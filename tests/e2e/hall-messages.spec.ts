@@ -179,7 +179,8 @@ test('a message dragged to its place in the small picture shows there; take off 
   await look.getByRole('combobox', { name: 'Behind the words' }).selectOption('box');
   // Dragged to about three quarters across and a third down.
   const preview = form.getByTestId('message-preview');
-  await preview.scrollIntoViewIfNeeded();
+  // In the middle of its column, so its band is not at the window's bottom edge (CI's 1024 × 645 Windows window).
+  await preview.evaluate((el) => el.scrollIntoView({ block: 'center' }));
   const frame = await preview.boundingBox();
   const handle = await preview.locator('[data-message-band]').boundingBox();
   if (!frame || !handle) throw new Error('no picture');

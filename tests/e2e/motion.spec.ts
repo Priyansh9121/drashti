@@ -14,6 +14,7 @@ import {
   openLibrary,
   operatorPage,
   operatorReady,
+  OWN_APPEARANCE,
   type PageGlobals,
   relaunchApp,
 } from './helpers';
@@ -1214,7 +1215,7 @@ const copyLook = (win: Page) =>
  */
 test('a fold’s copy draws in the window’s appearance and look: Follow the computer (Depth), White and Sandalwood, Calm and Lively (alpha.24, lead 2’s hands-on pass of uilook, problem 1; lead 2’s item 3)', async () => {
   test.setTimeout(120_000);
-  const { app } = await launchApp();
+  const { app } = await launchApp(OWN_APPEARANCE);
   const win = await operatorPage(app);
   await win.setViewportSize({ width: 1280, height: 720 });
   await operatorReady(win);
