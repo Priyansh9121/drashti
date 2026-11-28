@@ -12,7 +12,7 @@ import {
   operatorPage,
   operatorReady,
 } from './helpers';
-import { makeTestImage, makeTestVideo } from './test-media';
+import { makeTestImage, makeTestTone, makeTestVideo } from './test-media';
 import { dispatch, snapshot } from './time-bar-helpers';
 import { cueReady, setupVideoCue } from './video-cue-helpers';
 import { CI_WINDOW, liveColumnToTop, sizeOperatorWindow } from './window-size';
@@ -945,3 +945,242 @@ test('Pro Mode, LIVE at its 300 px minimum: pending, ready and error words and b
     await app.close();
   }
 });
+
+/** A real sound bar, kept playing until the test asks it to finish through the ordinary player commands. */
+const soundBar = (win: Page) => win.locator('[data-testid="time-bar-row"][data-playing="audio"]');
+async function playStillSound(win: Page, mediaId: string, loop: boolean): Promise<void> {
+  expect(
+    (
+      await dispatch(win, {
+        type: 'playAudio',
+        audio: { id: 'placeholder-still-sound', title: 'Placeholder sound', mediaId, volume: 1, loop },
+      })
+    ).ok,
+  ).toBe(true);
+  await expect(soundBar(win).getByRole('slider')).toBeVisible();
+}
+async function finishStillSound(win: Page, mediaId: string): Promise<void> {
+  // clearLayer cancels every manual video cue, even for audio. A normal non-looping showing moved near its end
+  // exercises the sound actually ending while the manual cue remains waiting.
+  await playStillSound(win, mediaId, false);
+  const duration = (await snapshot(win)).layers.audio?.durationMs;
+  if (duration === undefined || duration < 1000) throw new Error('no known sound duration');
+  expect(
+    (
+      await dispatch(win, {
+        type: 'moveTo',
+        playing: { layer: 'audio' },
+        toMs: Math.round(duration) - 500,
+      })
+    ).ok,
+  ).toBe(true);
+  await expect(soundBar(win)).toHaveCount(0);
+}
+async function stillBarMedia(win: Page, dir: string): Promise<{ picture: string; sound: string }> {
+  const picture = await makeTestImage(win, join(dir, 'Placeholder waiting picture.png'), {
+    width: 640,
+    height: 360,
+    color: '#1d4e89',
+  });
+  const sound = makeTestTone(join(dir, 'Placeholder waiting sound.wav'), { seconds: 30, hz: 440 });
+  const [pictureId = '', soundId = ''] = await importAndGetIds(win, [picture, sound]);
+  return { picture: pictureId, sound: soundId };
+}
+const waitingCueParts = `${stillOf('pro')}, button[aria-label="Go cued video"], button[aria-label="Cancel video cue"]`;
+const waitingZoomParts = (mode: 'pro' | 'simple') =>
+  `${stillOf(mode)}, [data-testid="live-zoom"] button[data-show-control]`;
+
+/** Fit the old single-line sound bar closely before any cue/zoom control is up, so a new A-B badge must wrap it.
+ * Read intrinsic minimums and real insets; the repaired layout may already reserve two lines. */
+async function soundBarJustFits(win: Page): Promise<void> {
+  const target = await soundBar(win).evaluate((row) => {
+    const pause = row.querySelector('[data-testid="time-bar-pause"]');
+    const name = row.querySelector(':scope > span[title]');
+    const slider = row.querySelector('[role="slider"]');
+    const more = row.querySelector('[data-testid="time-bar-more"]');
+    const column = document.querySelector('[data-testid="column-right"]');
+    if (!pause || !name || !slider?.parentElement || !more || !column) throw new Error('no sound bar parts');
+    const minimum =
+      pause.getBoundingClientRect().width +
+      name.getBoundingClientRect().width +
+      parseFloat(getComputedStyle(slider.parentElement).minWidth) +
+      more.getBoundingClientRect().width +
+      3 * parseFloat(getComputedStyle(row).columnGap);
+    const insets = column.getBoundingClientRect().width - row.getBoundingClientRect().width;
+    return Math.max(300, Math.ceil(minimum + insets + 1));
+  });
+  expect(target, 'the fitted sound bar remains inside the supported LIVE widths').toBeLessThanOrEqual(620);
+  const splitter = win.getByRole('separator', { name: 'Resize the live column', exact: true });
+  await splitter.focus();
+  await splitter.press('Home');
+  await expect(splitter).toHaveAttribute('aria-valuenow', '300');
+  const box = await splitter.boundingBox();
+  if (!box) throw new Error('no LIVE splitter');
+  const x = box.x + box.width / 2,
+    y = box.y + box.height / 2;
+  await win.mouse.move(x, y);
+  await win.mouse.down();
+  await win.mouse.move(x - (target - 300), y);
+  await win.mouse.up();
+  await expect(splitter).toHaveAttribute('aria-valuenow', String(target));
+}
+
+test('Pro Mode: a retained manual cue stays still as its first sound bar appears, a second video bar arrives, and both finish', async () => {
+  test.setTimeout(180_000);
+  const { app, win, ids, dir } = await setupVideoCue();
+  const rows: Geometry[] = [];
+  try {
+    const media = await stillBarMedia(win, dir);
+    await slidesUp(win);
+    for (const size of SIZES) {
+      await sizeOperatorWindow(app, win, size);
+      await liveColumnToTop(liveColumn(win));
+      expect((await dispatch(win, { type: 'cueVideo', mediaId: ids[1] ?? '' })).ok).toBe(true);
+      await cueReady(win);
+      const waiting = (await snapshot(win)).videoCue?.id;
+      expect(waiting, 'the manual cue is waiting').toBeTruthy();
+      const before = await settledStill(win, waitingCueParts, `cue before new bars at ${sizeName(size)}`);
+      expect(before).toHaveLength(6);
+      expect(await startWatching(win, waitingCueParts)).toBe(6);
+      await playStillSound(win, media.sound, true);
+      await expect(win.getByTestId('time-bar-row')).toHaveCount(1);
+      expect((await snapshot(win)).videoCue?.id, 'sound keeps the manual cue').toBe(waiting);
+      await sampleFrames(win, 'first sound bar under the waiting cue');
+      rows.push(await geometry(win, 'cue with its first sound bar'));
+      expect(
+        (
+          await dispatch(win, {
+            type: 'setBackground',
+            background: { kind: 'media', mediaId: ids[0] ?? '', media: 'video', fit: 'fill', loop: true },
+          })
+        ).ok,
+      ).toBe(true);
+      await expect(win.getByTestId('time-bar-row')).toHaveCount(2);
+      expect((await snapshot(win)).videoCue?.id, 'second bar keeps the manual cue').toBe(waiting);
+      await sampleFrames(win, 'second bar under the waiting cue');
+      rows.push(await geometry(win, 'cue with two bars'));
+      await finishStillSound(win, media.sound);
+      expect((await snapshot(win)).videoCue?.id, 'sound ended with the same cue waiting').toBe(waiting);
+      await expect(win.getByTestId('time-bar-row')).toHaveCount(1);
+      await sampleFrames(win, 'sound ended under the cue');
+      expect(
+        (await dispatch(win, { type: 'setBackground', background: { kind: 'color', color: '#205020' } })).ok,
+      ).toBe(true);
+      await expect(win.getByTestId('time-bars')).toHaveCount(0);
+      expect((await snapshot(win)).videoCue?.id, 'both bars gone, same cue').toBe(waiting);
+      await sampleFrames(win, 'both bars gone under the cue');
+      rows.push(await geometry(win, 'cue after both bars'));
+      const watched = await stopWatching(win);
+      expect(watched.looks, 'more than ten observed samples').toBeGreaterThan(10);
+      expect(watched.moved, `Go/Cancel as bars arrive and finish at ${sizeName(size)}`).toEqual([]);
+      expect(await stillParts(win, waitingCueParts)).toEqual(before);
+      await cancelButton(win).click();
+      await expect(win.getByTestId('video-cue')).toHaveCount(0);
+    }
+  } finally {
+    await attachGeometry(rows);
+    await app.close();
+  }
+});
+
+for (const mode of ['pro', 'simple'] as const)
+  test(`${mode} Mode: a sound starting and ending under a kept picture never moves its zoom buttons`, async () => {
+    test.setTimeout(180_000);
+    const { app } = await launchApp();
+    const rows: Geometry[] = [];
+    try {
+      const win = await operatorPage(app);
+      await operatorReady(win);
+      const media = await stillBarMedia(win, mkdtempSync(join(tmpdir(), 'drashti-waiting-zoom-')));
+      await slidesUp(win);
+      if (mode === 'simple') {
+        await win.evaluate(() => (globalThis as PageGlobals).drashti.app.setMode('simple'));
+        await expect(win.getByTestId('simple-mode')).toBeVisible();
+      }
+      const selector = waitingZoomParts(mode);
+      for (const size of SIZES) {
+        await sizeOperatorWindow(app, win, size);
+        await liveColumnToTop(liveColumn(win));
+        expect(
+          (
+            await dispatch(win, {
+              type: 'setBackground',
+              background: { kind: 'media', mediaId: media.picture, media: 'image', fit: 'fit', loop: false },
+            })
+          ).ok,
+        ).toBe(true);
+        await expect(win.getByTestId('live-zoom')).toBeVisible();
+        await expect(win.getByTestId('live-zoom').locator('button[data-show-control]')).toHaveCount(3);
+        const before = await settledStill(win, selector, `${mode} zoom before a sound at ${sizeName(size)}`);
+        expect(before).toHaveLength(mode === 'pro' ? 7 : 6);
+        expect(await startWatching(win, selector)).toBe(before.length);
+        await playStillSound(win, media.sound, true);
+        await expect(win.getByTestId('time-bar-row')).toHaveCount(1);
+        await sampleFrames(win, `${mode} sound bar under zoom`);
+        rows.push(await geometry(win, `${mode} zoom with sound`));
+        await finishStillSound(win, media.sound);
+        await expect(win.getByTestId('time-bars')).toHaveCount(0);
+        await sampleFrames(win, `${mode} sound ended under zoom`);
+        rows.push(await geometry(win, `${mode} zoom after sound`));
+        const watched = await stopWatching(win);
+        expect(watched.looks, 'more than ten observed samples').toBeGreaterThan(10);
+        expect(watched.moved, `${mode} zoom as sound starts/ends at ${sizeName(size)}`).toEqual([]);
+        expect(await stillParts(win, selector)).toEqual(before);
+      }
+    } finally {
+      await attachGeometry(rows);
+      await app.close();
+    }
+  });
+
+for (const control of ['cue', 'zoom'] as const)
+  test(`Pro Mode: an A-B badge growing an existing sound bar never moves the waiting ${control} controls`, async () => {
+    test.setTimeout(180_000);
+    const { app, win, ids, dir } = await setupVideoCue();
+    const rows: Geometry[] = [];
+    try {
+      const media = await stillBarMedia(win, dir);
+      await slidesUp(win);
+      await sizeOperatorWindow(app, win, OWNERS_WINDOW);
+      await playStillSound(win, media.sound, true);
+      await soundBarJustFits(win);
+      await liveColumnToTop(liveColumn(win));
+      if (control === 'cue') {
+        expect((await dispatch(win, { type: 'cueVideo', mediaId: ids[1] ?? '' })).ok).toBe(true);
+        await cueReady(win);
+      } else {
+        expect(
+          (
+            await dispatch(win, {
+              type: 'setBackground',
+              background: { kind: 'media', mediaId: media.picture, media: 'image', fit: 'fit', loop: false },
+            })
+          ).ok,
+        ).toBe(true);
+        await expect(win.getByTestId('live-zoom')).toBeVisible();
+      }
+      const waiting = (await snapshot(win)).videoCue?.id;
+      const selector = control === 'cue' ? waitingCueParts : waitingZoomParts('pro');
+      const before = await settledStill(win, selector, `${control} before A-B growth`);
+      expect(before).toHaveLength(control === 'cue' ? 6 : 7);
+      const short = (await soundBar(win).boundingBox())?.height;
+      rows.push(await geometry(win, `${control} before A-B`));
+      expect(await startWatching(win, selector)).toBe(before.length);
+      expect(
+        (await dispatch(win, { type: 'repeatAb', playing: { layer: 'audio' }, fromMs: 0, toMs: 5000 })).ok,
+      ).toBe(true);
+      await expect(soundBar(win).getByTestId('time-bar-ab')).toBeVisible();
+      if (control === 'cue')
+        expect((await snapshot(win)).videoCue?.id, 'A-B keeps the manual cue').toBe(waiting);
+      await sampleFrames(win, `${control} after A-B growth`);
+      const grown = (await soundBar(win).boundingBox())?.height;
+      rows.push(await geometry(win, `${control} after A-B`));
+      const watched = await stopWatching(win);
+      expect(watched.looks, 'more than ten observed samples').toBeGreaterThan(10);
+      expect(watched.moved, `${control}: A-B bar height ${String(short)} -> ${String(grown)}`).toEqual([]);
+      expect(await stillParts(win, selector)).toEqual(before);
+    } finally {
+      await attachGeometry(rows);
+      await app.close();
+    }
+  });
