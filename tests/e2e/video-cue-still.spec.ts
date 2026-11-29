@@ -960,9 +960,24 @@ async function playStillSound(win: Page, mediaId: string, loop: boolean): Promis
   await expect(soundBar(win).getByRole('slider')).toBeVisible();
 }
 async function finishStillSound(win: Page, mediaId: string): Promise<void> {
-  // clearLayer cancels every manual video cue, even for audio. A normal non-looping showing moved near its end
-  // exercises the sound actually ending while the manual cue remains waiting.
-  await playStillSound(win, mediaId, false);
+  // Standalone sounds keep a replayable bar after ending. A one-track, non-looping audio playlist clears its
+  // last track normally; unlike clearLayer, that leaves the manual video cue waiting.
+  expect(
+    (
+      await dispatch(win, {
+        type: 'playMusic',
+        music: {
+          playlistId: 'placeholder-waiting-playlist',
+          name: 'Placeholder waiting playlist',
+          tracks: [{ mediaId, title: 'Placeholder sound' }],
+          loop: false,
+          shuffle: false,
+        },
+        index: 0,
+      })
+    ).ok,
+  ).toBe(true);
+  await expect(soundBar(win).getByRole('slider')).toBeVisible();
   const duration = (await snapshot(win)).layers.audio?.durationMs;
   if (duration === undefined || duration < 1000) throw new Error('no known sound duration');
   expect(
