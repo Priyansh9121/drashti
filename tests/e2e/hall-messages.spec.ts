@@ -165,12 +165,6 @@ test('a message keeps its own look: top left in a box, yellow, bigger, sliding i
 });
 
 test('a message dragged to its place in the small picture shows there; take off plays its out; the band along the bottom stays for the standard look', async () => {
-  // The owner's exception for alpha.24 (QA24-PUBLISH-EXC-1): in Black on Windows the picture's foot sits under the
-  // bar of clears and its band cannot be taken there. Fixed in alpha.25; everywhere else this test runs as before.
-  test.skip(
-    process.platform === 'win32' && process.env['DRASHTI_TEST_APPEARANCE'] === 'black',
-    'alpha.25: the Messages picture under the bar of clears in Black on Windows',
-  );
   test.setTimeout(120_000);
   const { app } = await launchApp({ DRASHTI_WINDOWED_OUTPUTS: '1' });
   const win = await operatorPage(app);
@@ -185,7 +179,9 @@ test('a message dragged to its place in the small picture shows there; take off 
   await look.getByRole('combobox', { name: 'Behind the words' }).selectOption('box');
   // Dragged to about three quarters across and a third down.
   const preview = form.getByTestId('message-preview');
-  await preview.scrollIntoViewIfNeeded();
+  // The band itself into view, as an operator scrolls to take it: in a short window (CI's Windows, 1008 × 681) the
+  // sections under LIVE show 144 px, less than the whole picture, and a centred picture hides its band.
+  await preview.locator('[data-message-band]').scrollIntoViewIfNeeded();
   const frame = await preview.boundingBox();
   const handle = await preview.locator('[data-message-band]').boundingBox();
   if (!frame || !handle) throw new Error('no picture');
