@@ -2,6 +2,7 @@ import { useWhatIsThis } from '../help/WhatIsThis';
 import type { ReactNode } from 'react';
 import { shortcutText } from '../../../shared/keymap';
 import { LookMotion } from '../appearance/LookMotion';
+import { LiveSurfaces } from '../appearance/LiveSurfaces';
 import { Band, HeaderStates } from '../ui/Decoration';
 import { Button } from '../ui/Button';
 import { WordMark } from '../ui/Mark';
@@ -247,6 +248,7 @@ export function Header({
       </header>
       <Band />
       <LookMotion where="band" />
+      <LiveSurfaces />
       {cards.length > 0 && <div className="shrink-0 pt-2">{cards}</div>}
     </>
   );

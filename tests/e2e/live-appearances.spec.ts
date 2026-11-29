@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
+import type { BrowserWindow } from 'electron';
 import { holdStill, launchApp, operatorPage, operatorReady, type PageGlobals } from './helpers';
 
 const state = (win: Page) => win.locator('html').getAttribute('data-live-surfaces');
@@ -57,34 +58,35 @@ test('a live appearance lights the ground and panel headings by transform alone,
           ),
         ).toEqual([]);
     }
-    const controls = await win.locator('[data-show-control]:visible').evaluateAll((els) =>
-      els.map((el) => {
-        const s = getComputedStyle(el);
-        return { id: el.getAttribute('data-testid'), transform: s.transform, opacity: s.opacity };
+    const controls = () =>
+      win.locator('[data-show-control]:visible').evaluateAll((els) =>
+        els.map((control) => {
+          const ancestors: string[][] = [];
+          for (let node: Element | null = control; node; node = node.parentElement) {
+            const style = getComputedStyle(node);
+            ancestors.push([style.transform, style.opacity, style.translate, style.scale, style.rotate]);
+          }
+          return { id: control.getAttribute('data-testid'), ancestors };
+        }),
+      );
+    const before = await controls();
+    expect(before.length).toBeGreaterThan(0);
+    // Disabled controls may be dim at rest. Every opacity and transform must stay exactly as it was.
+    await holdStill(
+      async () => JSON.stringify(await controls()) === JSON.stringify(before),
+      1500,
+      'every show control and ancestor holds its exact appearance during moving light',
+    );
+    const animationsOnControls = await win.evaluate(() =>
+      [...document.querySelectorAll('[data-show-control]')].flatMap((control) => {
+        const found: string[] = [];
+        for (let node: Element | null = control; node; node = node.parentElement)
+          for (const a of node.getAnimations())
+            if (!(a.effect as KeyframeEffect | null)?.pseudoElement) found.push(node.tagName);
+        return found;
       }),
     );
-    expect(controls.length).toBeGreaterThan(0);
-    for (const control of controls) {
-      expect(control.transform, control.id ?? '').toBe('none');
-      expect(control.opacity, control.id ?? '').toBe('1');
-    }
-    // A full second of actual moving frames, checking the controls and all their ancestors each time.
-    await holdStill(
-      () =>
-        win.evaluate(() =>
-          [...document.querySelectorAll('[data-show-control]')].every((control) => {
-            for (let node: Element | null = control; node; node = node.parentElement) {
-              const s = getComputedStyle(node);
-              if (s.transform !== 'none' || s.opacity !== '1') return false;
-              if (node.getAnimations().some((a) => !(a.effect as KeyframeEffect | null)?.pseudoElement))
-                return false;
-            }
-            return true;
-          }),
-        ),
-      1500,
-      'show controls never move or fade during the live light',
-    );
+    expect(animationsOnControls).toEqual([]);
     const middle = win.getByTestId('column-middle');
     expect(await middle.evaluate((el) => getComputedStyle(el, '::before').pointerEvents)).toBe('none');
   } finally {
@@ -147,11 +149,13 @@ test('minimising the operator window pauses surface animations and restoring it 
     const chip = (await win.locator('html').getAttribute('data-chip')) === 'yes';
     await expect.poll(() => state(win)).toBe(chip ? 'moving' : null);
     const window = await app.browserWindow(win);
-    await window.evaluate((w) => w.minimize());
+    await window.evaluate((w: BrowserWindow) => {
+      w.minimize();
+    });
     await expect.poll(() => win.evaluate(() => document.visibilityState)).toBe('hidden');
     await expect.poll(() => state(win)).toBe(chip ? 'paused' : null);
     for (const a of await moving(win)) expect(a.state).toBe('paused');
-    await window.evaluate((w) => {
+    await window.evaluate((w: BrowserWindow) => {
       w.restore();
       w.show();
     });

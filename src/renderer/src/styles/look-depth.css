@@ -71,8 +71,10 @@
     --state-live-base: var(--color-panel-3);
   }
   :root[data-window-look='depth'][data-base='light'] :is(body, [data-zone]) {
-    --state-hover: color-mix(in srgb, var(--color-panel-3) 50%, var(--color-panel-2));
-    --state-press: color-mix(in srgb, var(--color-panel-3) 80%, var(--color-panel-2));
+    /* White’s surfaces are exact white; its controls still need three distinct, readable states. */
+    --state-fill: color-mix(in srgb, var(--color-fg) 10%, var(--color-panel-3));
+    --state-hover: color-mix(in srgb, var(--color-fg) 6%, var(--color-panel-2));
+    --state-press: color-mix(in srgb, var(--color-fg) 14%, var(--color-panel-2));
     --state-live-base: var(--color-panel-2);
   }
 

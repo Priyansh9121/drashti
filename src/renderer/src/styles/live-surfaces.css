@@ -1,0 +1,63 @@
+/*
+ * Slow light on a live appearance’s operator ground and panel headings. Only the decorative pseudo-element
+ * moves; its colours are existing measured surfaces, never a white overlay on readable content. The gradient
+ * stays within its host even at the ends of its travel, with no clipping, filters or additional paint effects.
+ * The LIVE column and the show’s controls retain their own surfaces.
+ */
+@media (prefers-reduced-motion: no-preference) and (forced-colors: none) {
+  :root[data-live-surfaces][data-opened][data-chip='yes'][data-moving='on']:is(
+      [data-interface-motion='calm'],
+      [data-interface-motion='lively']
+    )
+    :is(
+      [data-testid='column-left'],
+      [data-testid='column-middle'],
+      [data-testid='column-left'] [data-strip],
+      [data-testid='column-middle'] [data-strip]
+    ) {
+    position: relative;
+    isolation: isolate;
+  }
+  :root[data-live-surfaces][data-opened][data-chip='yes'][data-moving='on']:is(
+      [data-interface-motion='calm'],
+      [data-interface-motion='lively']
+    )
+    :is(
+      [data-testid='column-left'],
+      [data-testid='column-middle'],
+      [data-testid='column-left'] [data-strip],
+      [data-testid='column-middle'] [data-strip]
+    )::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    pointer-events: none;
+    background-image: linear-gradient(
+      110deg,
+      transparent,
+      var(--color-panel-2) 38%,
+      var(--color-ink) 62%,
+      transparent
+    );
+    animation: live-surface-drift var(--dur-look-drift) var(--ease-look) infinite alternate;
+  }
+  :root[data-live-surfaces='paused']
+    :is(
+      [data-testid='column-left'],
+      [data-testid='column-middle'],
+      [data-testid='column-left'] [data-strip],
+      [data-testid='column-middle'] [data-strip]
+    )::before {
+    animation-play-state: paused;
+  }
+}
+
+@keyframes live-surface-drift {
+  from {
+    transform: scaleX(0.78) translateX(-12%);
+  }
+  to {
+    transform: scaleX(0.78) translateX(12%);
+  }
+}

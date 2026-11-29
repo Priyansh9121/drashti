@@ -35,17 +35,25 @@ describe('live surface light uses the appearance’s already measured surfaces',
     it(`${a.name}: every point of the moving light keeps words and control edges readable`, () => {
       for (const zone of ZONES) {
         const c = inZone(a, zone).colours;
-        for (let step = 0; step <= 100; step++) {
-          const light = over(c['panel-2'], step / 100, c.ink);
-          for (const word of ['fg', 'muted', 'faint', 'accent', 'danger', 'rec'] as const)
-            expect(contrastRatio(c[word], light), `${zone} ${word} at ${step}%`).toBeGreaterThanOrEqual(4.5);
-          expect(
-            contrastRatio(a.decoration.heading, light),
-            `${zone} heading at ${step}%`,
-          ).toBeGreaterThanOrEqual(4.5);
-          for (const edge of ['field', 'primary-edge', 'live-edge'] as const)
-            expect(contrastRatio(c[edge], light), `${zone} ${edge} at ${step}%`).toBeGreaterThanOrEqual(3);
-        }
+        for (const under of [c.ink, c.panel, a.decoration.strip, a.decoration['strip-2']])
+          for (const top of [c.ink, c['panel-2']])
+            for (let step = 0; step <= 100; step++) {
+              const light = over(top, step / 100, under);
+              for (const word of ['fg', 'muted', 'faint', 'accent', 'danger', 'rec'] as const)
+                expect(
+                  contrastRatio(c[word], light),
+                  `${zone} ${word}: ${top} over ${under} at ${step}%`,
+                ).toBeGreaterThanOrEqual(4.5);
+              expect(
+                contrastRatio(a.decoration.heading, light),
+                `${zone} heading at ${step}%`,
+              ).toBeGreaterThanOrEqual(4.5);
+              for (const edge of ['field', 'primary-edge', 'live-edge'] as const)
+                expect(
+                  contrastRatio(c[edge], light),
+                  `${zone} ${edge}: ${top} over ${under} at ${step}%`,
+                ).toBeGreaterThanOrEqual(3);
+            }
       }
     });
   }

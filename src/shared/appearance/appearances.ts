@@ -367,14 +367,14 @@ export const BLACK: Appearance = {
 };
 
 const WHITE_COLOURS: Colours = {
-  ink: '#dee1e5',
-  panel: '#e6e8ea',
-  'panel-2': '#eceef0',
-  'panel-3': '#d9dadd',
-  line: '#c7c9cb',
-  'line-strong': '#acaeb0',
+  ink: '#ffffff',
+  panel: '#ffffff',
+  'panel-2': '#ffffff',
+  'panel-3': '#ffffff',
+  line: '#85898f',
+  'line-strong': '#696e75',
   field: '#78797a',
-  fg: '#242629',
+  fg: '#37393c',
   muted: '#43464b',
   faint: '#565a61',
   accent: '#1b47c9',
@@ -385,7 +385,7 @@ const WHITE_COLOURS: Colours = {
   'primary-edge': '#24252a',
   ...LIGHT_STATES,
 };
-/** White: light surfaces and dark words; the next thing to do is the one near-black button. */
+/** White: pure #FFFFFF ground and panels, crisp edges and dark words (QA25-LIVELOOKS-1). */
 export const WHITE: Appearance = {
   id: 'white',
   name: 'White',

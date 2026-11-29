@@ -1,4 +1,3 @@
-import type { waapi as waapiType } from 'animejs/waapi';
 import { useEffect, useRef, useState } from 'react';
 import type { MotionKind } from '../../../shared/appearance/appearances';
 import { HEADER_MOTIONS, MOTION_KINDS } from '../../../shared/appearance/appearances';
@@ -8,8 +7,8 @@ import { duration, easing } from '../ui/motion';
 
 /*
  * A live appearance's moving touch (Session 60, the owner's Q60-36 (3), his motion safety rule "Yes, A" and Q60-45),
- * with Anime.js 4.5.0 in its WAAPI mode (transform and opacity only; loaded the moment a touch first moves, never as
- * the window opens). Two layers, both decoration only (aria-hidden, inert, no pointer events, gone in forced colours):
+ * with the browser’s Web Animations API (transform and opacity only, started when a touch first moves).
+ * Two layers, both decoration only (aria-hidden, inert, no pointer events, gone in forced colours):
  * one behind everything in the header (its words, its controls and LIVE's panel stay on top, still), one over the
  * band (which carries no words). The header's touch draws only in the header's colours and the look's touch colour,
  * which rules.ts measures with the header's words and controls (measureMoving), so no word ever loses its contrast.
@@ -124,6 +123,7 @@ function useHidden(): boolean {
 export function useLookMoving(): { now: MovingNow; look: readonly MotionKind[] } {
   const root = useRootFacts();
   const reduced = useMedia('(prefers-reduced-motion: reduce)');
+  const forced = useMedia('(forced-colors: active)');
   const hidden = useHidden();
   const busy = useStream((s) =>
     s.status === null ? false : s.status.live.state !== 'off' || s.status.recording.state !== 'off',
@@ -132,7 +132,7 @@ export function useLookMoving(): { now: MovingNow; look: readonly MotionKind[] }
     look: root.look,
     on: root.on,
     interfaceOff: root.interfaceOff,
-    reduced,
+    reduced: reduced || forced,
     noGpu: !root.chip,
     busy,
     slow: root.slow,
@@ -142,15 +142,23 @@ export function useLookMoving(): { now: MovingNow; look: readonly MotionKind[] }
   return { now, look: root.look };
 }
 
-type Waapi = typeof waapiType;
-type Running = ReturnType<Waapi['animate']>;
+type Running = Animation;
+
+type TouchAnimation = KeyframeAnimationOptions & { transform?: string[]; opacity?: number[] };
+
+/** Whole native properties, so every moving touch stays on the compositor. */
+export function animateTouch(el: HTMLElement, { transform, opacity, ...options }: TouchAnimation): Running {
+  return el.animate(
+    { ...(transform ? { transform } : {}), ...(opacity ? { opacity } : {}) },
+    { fill: 'both', ...options },
+  );
+}
 
 /*
- * Each kind's animations, started on its touches. Only `transform` and `opacity`, each given whole (never Anime's
- * per-axis shorthands, which it animates through registered custom properties the compositor cannot take), so the
- * graphics chip moves them without the page drawing again.
+ * Each kind's animations, started on its touches. Only whole `transform` and `opacity` properties,
+ * so the graphics chip moves them without the page drawing again.
  */
-function animateKind(waapi: Waapi, kind: MotionKind, touches: HTMLElement[]): Running[] {
+function animateKind(kind: MotionKind, touches: HTMLElement[]): Running[] {
   const fade = duration('dur-look-fade');
   const calm = easing('ease-look');
   const steady = easing('ease-look-steady');
@@ -162,13 +170,13 @@ function animateKind(waapi: Waapi, kind: MotionKind, touches: HTMLElement[]): Ru
   switch (kind) {
     case 'drift':
       // The header's colours drift by one period (the header's width), round and round, after fading in.
-      each((el) => waapi.animate(el, { opacity: [0, 1], duration: fade, ease: calm }));
+      each((el) => animateTouch(el, { opacity: [0, 1], duration: fade, easing: calm }));
       each((el) =>
-        waapi.animate(el, {
+        animateTouch(el, {
           transform: ['translateX(0%)', 'translateX(-33.333%)'],
           duration: duration('dur-look-drift'),
-          ease: steady,
-          loop: true,
+          easing: steady,
+          iterations: Infinity,
         }),
       );
       break;
@@ -176,7 +184,7 @@ function animateKind(waapi: Waapi, kind: MotionKind, touches: HTMLElement[]): Ru
     case 'glint':
       // A light passes along the band, then rests: the first quarter of each turn sweeps, the rest waits.
       each((el) =>
-        waapi.animate(el, {
+        animateTouch(el, {
           transform: [
             'translateX(-100%)',
             'translateX(700%)',
@@ -186,72 +194,72 @@ function animateKind(waapi: Waapi, kind: MotionKind, touches: HTMLElement[]): Ru
           ],
           opacity: [0, 1, 0, 0, 0],
           duration: duration(kind === 'shimmer' ? 'dur-look-shimmer' : 'dur-look-glint'),
-          ease: calm,
-          loop: true,
+          easing: calm,
+          iterations: Infinity,
         }),
       );
       break;
     case 'sparkle':
       each((el, i) =>
-        waapi.animate(el, {
+        animateTouch(el, {
           opacity: [0, 1, 0, 0],
           transform: ['scale(0.6)', 'scale(1)', 'scale(0.6)', 'scale(0.6)'],
           duration: duration('dur-look-sparkle'),
           delay: i * stagger,
-          ease: calm,
-          loop: true,
+          easing: calm,
+          iterations: Infinity,
         }),
       );
       break;
     case 'glow':
       each((el) =>
-        waapi.animate(el, {
+        animateTouch(el, {
           opacity: [0.35, 0.95, 0.35],
           duration: duration('dur-look-glow'),
-          ease: calm,
-          loop: true,
+          easing: calm,
+          iterations: Infinity,
         }),
       );
       break;
     case 'petals':
       each((el, i) =>
-        waapi.animate(el, {
+        animateTouch(el, {
           transform: ['translate(0px, -24px) rotate(0deg)', 'translate(48px, 64px) rotate(160deg)'],
           opacity: [0, 0.9, 0.9, 0],
           duration: duration('dur-look-petal'),
           delay: i * stagger,
-          ease: steady,
-          loop: true,
+          easing: steady,
+          iterations: Infinity,
         }),
       );
       break;
     case 'puffs':
       each((el, i) =>
-        waapi.animate(el, {
+        animateTouch(el, {
           transform: ['translateX(-10vw) scale(0.7)', 'translateX(30vw) scale(1.1)'],
           opacity: [0, 0.8, 0],
           duration: duration('dur-look-puff'),
           delay: i * stagger,
-          ease: calm,
-          loop: true,
+          easing: calm,
+          iterations: Infinity,
         }),
       );
       break;
     case 'rain':
       each((el, i) =>
-        waapi.animate(el, {
+        animateTouch(el, {
           transform: ['translateY(-24px)', 'translateY(64px)'],
           opacity: [0, 0.7, 0],
           duration: duration('dur-look-rain'),
           delay: (i * stagger) / 6,
-          ease: steady,
-          loop: true,
+          easing: steady,
+          iterations: Infinity,
         }),
       );
       break;
     case 'kites':
       each((el, i) =>
-        waapi.animate(el, {
+        animateTouch(el, {
           transform: [
             'translate(-8vw, 0px)',
             'translate(21vw, -5px)',
@@ -261,20 +269,20 @@ function animateKind(waapi: Waapi, kind: MotionKind, touches: HTMLElement[]): Ru
           ],
           duration: duration('dur-look-kite'),
           delay: i * stagger * 3,
-          ease: steady,
-          loop: true,
+          easing: steady,
+          iterations: Infinity,
         }),
       );
       break;
     case 'clouds':
       each((el, i) =>
-        waapi.animate(el, {
+        animateTouch(el, {
           transform: ['translateX(-20vw)', 'translateX(110vw)'],
           opacity: [0, 0.85, 0.85, 0],
           duration: duration('dur-look-cloud'),
           delay: i * stagger * 6,
-          ease: steady,
-          loop: true,
+          easing: steady,
+          iterations: Infinity,
         }),
       );
       break;
@@ -289,18 +297,13 @@ function Layer({ where, kinds }: { where: 'header' | 'band'; kinds: readonly Mot
   useEffect(() => {
     const el = ref.current;
     if (!el) return;
-    let gone = false;
     const running: Running[] = [];
-    void import('animejs/waapi').then(({ waapi }) => {
-      if (gone) return;
-      for (const kind of key.split(' ') as MotionKind[]) {
-        const touches = [...el.querySelectorAll<HTMLElement>(`[data-look-touch="${kind}"]`)];
-        running.push(...animateKind(waapi, kind, touches));
-      }
-    });
+    for (const kind of key.split(' ') as MotionKind[]) {
+      const touches = [...el.querySelectorAll<HTMLElement>(`[data-look-touch="${kind}"]`)];
+      running.push(...animateKind(kind, touches));
+    }
     return () => {
-      gone = true;
-      for (const a of running) a.revert();
+      for (const a of running) a.cancel();
     };
   }, [key]);
   // data-touch-layer, not data-look-motion: <html> carries data-look-motion (the shown look's motions, draw.ts).

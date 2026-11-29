@@ -42,7 +42,14 @@ const LOOK_KEYS = listIn('LOOK_KEYS');
 const FRAME_DROPS = listIn('FRAME_DROPS');
 
 /** The interface motion's attributes on <html> (ui/motion.ts, ui/fold.ts, app.css): a copy's host never carries them. */
-const MOTION_KEYS = ['data-interface-motion', 'data-chip', 'data-opened', 'data-band-sweep'];
+const MOTION_KEYS = [
+  'data-interface-motion',
+  'data-chip',
+  'data-opened',
+  'data-band-sweep',
+  'data-live-surfaces',
+  'data-moving',
+];
 
 /** Split at commas outside brackets. */
 function topLevel(list: string): string[] {

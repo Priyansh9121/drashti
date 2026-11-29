@@ -26,6 +26,8 @@ Each has its own picture under **Show tools** in the Appearance window. Choose o
 
 ![The Appearance window: every appearance as a small picture of the operator window](../screenshots/appearance-window.png)
 
+**White** has a pure white (#FFFFFF) ground, header and panels, with dark words and crisp edges. Choose it by name in **Appearance…**.
+
 ## Your own appearance
 
 **What it is.** An appearance you make from one Drashti came with: your name, **Dark** or **Light**, and the colour of the next thing to do. Drashti works out the rest, and says if a colour could be taken for LIVE or a warning.
@@ -43,7 +45,7 @@ Each has its own picture under **Show tools** in the Appearance window. Choose o
 
 ## Moving appearances
 
-**What it is.** Twenty-eight of the sixty-four appearances move gently: the top bar's colours drift, the thin band under it shimmers, or a touch of the occasion passes across the top bar (a diya's glow, petals, kites, rain or clouds). The Appearance window says what the chosen one moves. Only the top bar and the band move, behind their words; LIVE, Next, Back, the clears, the slides and the hall's screens never do.
+**What it is.** Twenty-eight of the sixty-eight appearances move gently: the top bar's colours drift, the thin band under it shimmers, or a touch of the occasion passes across the top bar (a diya's glow, petals, kites, rain or clouds). The Appearance window says what the chosen one moves. Slow light also crosses the ground and panel headings. LIVE, Next, Back, the clears and the slides stay still.
 
 **When you would use it.** For a festival's look, or turn **Moving** off to keep the window still.
 
@@ -51,7 +53,8 @@ Each has its own picture under **Show tools** in the Appearance window. Choose o
 
 1. Choose **View**, **Appearance**, then **Appearance…**.
 2. Turn **Moving** on or off. It stays as you leave it.
-3. Drashti keeps it still by itself on a computer without a graphics chip, while streaming or recording on a computer with four cores or fewer, and when the computer is set to reduce motion.
+3. Moving looks pause when the operator window is hidden. **Moving** off and **Interface motion** off keep them still.
+4. Drashti keeps it still by itself on a computer without a graphics chip, while streaming or recording on a computer with four cores or fewer, and when the computer is set to reduce motion.
 
 ![The Appearance window: every appearance as a small picture of the operator window](../screenshots/appearance-window.png)
 
