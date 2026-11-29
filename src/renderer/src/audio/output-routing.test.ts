@@ -42,6 +42,7 @@ class HallContext extends EventTarget {
 
   createGain() {
     return {
+      context: this,
       gain: {
         value: 1,
         setTargetAtTime: vi.fn(),
@@ -101,6 +102,7 @@ async function setup(context?: HallContext) {
     muted: false,
     readyState: 4,
     currentTime: 0,
+    playbackRate: 1,
     volume: 1,
     remove: vi.fn(),
   };
@@ -157,7 +159,7 @@ async function setup(context?: HallContext) {
           playlist: null,
           required: [],
           ready: [],
-          background: { ...state.layers.background, cueId: 'placeholder-cue' },
+          background: { ...state.layers.background, media: 'video', cueId: 'placeholder-cue' },
         };
         state.layers.background = null;
       }
