@@ -1199,3 +1199,56 @@ for (const control of ['cue', 'zoom'] as const)
       await app.close();
     }
   });
+
+for (const mode of ['pro', 'simple'] as const)
+  test(`${mode} Mode at 1008 × 681: the sections have room to scroll while every LIVE show control stands still`, async () => {
+    const { app } = await launchApp();
+    const rows: Geometry[] = [];
+    try {
+      const win = await operatorPage(app);
+      await operatorReady(win);
+      await slidesUp(win);
+      if (mode === 'simple') {
+        await win.evaluate(() => (globalThis as PageGlobals).drashti.app.setMode('simple'));
+        await expect(win.getByTestId('simple-mode')).toBeVisible();
+      }
+      await sizeOperatorWindow(app, win, { width: 1008, height: 681 });
+      await win.evaluate(async () => {
+        const d = (globalThis as PageGlobals).drashti;
+        for (let i = 1; i <= 12; i++) {
+          const made = await d.music.create(`Placeholder room list ${String(i)}`);
+          if (!made.ok) throw new Error('could not make an audio playlist');
+        }
+      });
+      const audio = win.getByTestId('group-audio-toggle');
+      if ((await audio.getAttribute('aria-expanded')) !== 'true') await audio.click();
+      const live = liveColumn(win);
+      await liveColumnToTop(live);
+      const selector =
+        '[data-testid="live-still"] [data-show-control], [data-testid="sound-levels"] input, [data-testid="sound-levels"] button';
+      const before = await settledStill(win, selector, `${mode} short-window LIVE controls`);
+      expect(before).toHaveLength(mode === 'pro' ? 8 : 7);
+      rows.push(await geometry(win, `${mode} sections at 1008 × 681`));
+      const rest = win.getByTestId('live-rest');
+      expect(
+        await rest.evaluate((el) => el.clientHeight),
+        'at least 190 px for sections beneath LIVE',
+      ).toBeGreaterThanOrEqual(190);
+      await expect(live).toHaveAttribute('data-still', 'true');
+      expect(await startWatching(win, selector)).toBe(before.length);
+      await rest.evaluate((el) => {
+        el.scrollTop = el.scrollHeight;
+      });
+      await expect.poll(() => rest.evaluate((el) => el.scrollTop)).toBeGreaterThan(0);
+      await sampleFrames(win, `${mode} sections scrolled beneath LIVE`);
+      const watched = await stopWatching(win);
+      expect(watched.looks, 'more than ten observed samples').toBeGreaterThan(10);
+      expect(watched.moved, 'scrolling the sections never moves a LIVE show control').toEqual([]);
+      expect(await stillParts(win, selector)).toEqual(before);
+      await expect(win.getByTestId('show-next')).toBeInViewport({ ratio: 1 });
+      await expect(win.getByTestId('sound-levels')).toBeInViewport({ ratio: 1 });
+    } finally {
+      await attachGeometry(rows);
+      await app.close();
+    }
+  });
