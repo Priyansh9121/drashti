@@ -109,6 +109,13 @@ describe('QA25-FOLDERLIST: one playlist for a library folder', () => {
     expect(repo.itemsOf(first?.playlistId ?? '')).toHaveLength(3);
   });
 
+  it('deduplicates an original against its playable converted copy', () => {
+    db.exec("INSERT INTO media_conversions (id, original_id, converted_id) VALUES ('conversion', 'clip', 'picture')");
+    const first = repo.addToFolder(folder, [{ kind: 'media', mediaId: 'clip' }]);
+    expect(repo.addToFolder(folder, [{ kind: 'media', mediaId: 'picture' }, { kind: 'media', mediaId: 'clip' }])).toEqual({ playlistId: first?.playlistId, ids: [] });
+    expect(repo.itemsOf(first?.playlistId ?? '')).toHaveLength(1);
+  });
+
   it('rejects a playlist, a template or a missing ID as the destination folder', () => {
     const list = repo.create('Placeholder playlist', null, false) ?? '';
     const template = repo.create('Placeholder template', null, false, true) ?? '';

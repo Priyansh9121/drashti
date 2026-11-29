@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { IPC } from '../shared/ipc';
-import { bridgeMethodAllowed, ipcChannelAllowed } from '../shared/ipc-policy';
+import { bridgeMethodAllowed, ipcChannelAllowed, PAGE_METHODS, type IpcPage } from '../shared/ipc-policy';
 import { SIMPLE_MODE_BOUNDED, type SimpleScope } from './simple-mode';
 
 const scope: SimpleScope = {
@@ -25,9 +25,9 @@ describe('library folder additions in both modes', () => {
   });
 
   it('exposes the write to the operator window alone', () => {
-    expect(bridgeMethodAllowed('operator', 'playlists.addToFolder')).toBe(true);
-    expect(ipcChannelAllowed('operator', IPC.playlists.addToFolder)).toBe(true);
-    for (const page of ['output', 'audio', 'stage', 'phone'] as const)
-      expect(bridgeMethodAllowed(page as 'output', 'playlists.addToFolder')).toBe(false);
+    expect(bridgeMethodAllowed('index', 'playlists.addToFolder')).toBe(true);
+    expect(ipcChannelAllowed('index', IPC.playlists.addToFolder)).toBe(true);
+    for (const page of Object.keys(PAGE_METHODS) as IpcPage[])
+      if (page !== 'index') expect(bridgeMethodAllowed(page, 'playlists.addToFolder')).toBe(false);
   });
 });
