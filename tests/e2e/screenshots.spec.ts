@@ -76,7 +76,6 @@ import { makeTestPptx } from '../../src/main/import/testing/make-pptx';
 import { addTestPptxShadow } from '../../src/main/import/testing/pptx-shadow';
 import { makeZip } from '../../src/main/import/testing/zip-writer';
 import { dropboxStandIn, folderLink } from './dropbox-stand-in';
-import { longPress } from './phone-gestures';
 import { expectPhoneRefuses } from './phone-refuses';
 import { PDF_ENV, phoneAsks, placeholderPdf, playlistOf } from './pro-phone';
 import { linkFinished, linkView, pasteLink } from './paste-link';
@@ -701,8 +700,10 @@ test('converting media: the Media tab during conversion and after it finishes', 
 test('the local network: the Phones panel, announcements, the ticker, and the pages on a phone and a tablet', async () => {
   test.setTimeout(240_000);
   // The screens' clock can be held (a test switch), to take the ticker with its words in view.
+  // The phone's generated PDF stays as pages, with no desktop converter opened for the pictures.
   const { app } = await launchApp({
     ...NETWORK_ENV,
+    ...PDF_ENV,
     DRASHTI_WINDOWED_OUTPUTS: '1',
     DRASHTI_TEST_CLOCK_HOLD: '1',
   });
@@ -718,15 +719,41 @@ test('the local network: the Phones panel, announcements, the ticker, and the pa
   const stage = await device('webkit', TABLET);
   const sender = await device('webkit');
   const fresh = await device('webkit');
+  const limited: string[] = [];
+  for (const { page } of [phone, tablet, stage, sender, fresh])
+    page.on('response', (response) => {
+      const path = new URL(response.url()).pathname;
+      if (response.status() === 429 && !path.startsWith('/api/')) limited.push(path);
+    });
+  // These uncached browsers share one loopback address. The server's page bucket is 200 requests, refilling at
+  // 50/s (network/server.ts): let it refill between devices, after their fonts too, without retrying any page.
+  const beforeNextDevice = async (page: Page) => {
+    await page.evaluate(async () => {
+      await document.fonts.ready;
+    });
+    await letTimePass(
+      page,
+      4_000,
+      'the loopback address’s page-request allowance refills before another device',
+    );
+  };
   try {
     await pairByQr(phone.page, base, await pairingCode(win, 'remote', 'Placeholder phone'), '/remote');
+    await expect(phone.page.getByTestId('connection')).toHaveText('Connected');
+    await beforeNextDevice(phone.page);
     await pairByQr(tablet.page, base, await pairingCode(win, 'remote', 'Placeholder tablet'), '/remote');
+    await expect(tablet.page.getByTestId('connection')).toHaveText('Connected');
+    await beforeNextDevice(tablet.page);
     await pairByQr(stage.page, base, await pairingCode(win, 'stage', 'Placeholder stage tablet'), '/stage');
+    await expect(stage.page.getByTestId('stage-view')).toBeVisible();
+    await beforeNextDevice(stage.page);
     const key = await win.evaluate(async () => {
       const r = await (globalThis as PageGlobals).drashti.network.makePoster();
-      return r.ok && r.status.poster ? (r.status.poster.url.split('#k=')[1] ?? '') : '';
+      if (!r.ok || !r.status.poster) throw new Error(r.ok ? 'No announcements poster link' : r.message);
+      return r.status.poster.url.split('#k=')[1] ?? '';
     });
     await sender.page.goto(`${base}/announce#k=${key}`);
+    await expect(sender.page.getByTestId('announce-text')).toBeEditable();
     const send = async (text: string) => {
       await sender.page.getByTestId('announce-text').fill(text);
       await sender.page.getByTestId('announce-from').fill('Placeholder name');
@@ -804,11 +831,29 @@ test('the local network: the Phones panel, announcements, the ticker, and the pa
       { playlistId: show.playlistId, presentationId: pdfId },
     );
     await expect(phone.page.getByTestId('connection')).toHaveText('Connected');
+    await phone.page.getByTestId('remote-tab-show').click();
+    await expect(phone.page.getByTestId('remote-tab-show')).toHaveAttribute('aria-selected', 'true');
+    await expect(phone.page.getByTestId('remote-live').locator('[data-layer="slide"]')).toContainText(
+      'Placeholder first verse',
+    );
+    await expect(phone.page.getByTestId('remote-next-button')).toHaveCount(0);
+    await expect(phone.page.getByTestId('remote-time-bars')).toHaveCount(0);
     await shot(phone.page, 'phone-remote');
     await phone.page.getByTestId('remote-tab-playlist').click();
+    await phone.page.getByTestId('remote-playlist').selectOption(show.playlistId);
     await expect(phone.page.getByTestId('remote-items')).toContainText('Placeholder announcements PDF');
+    await expect(phone.page.getByTestId('remote-playlist')).toHaveValue(show.playlistId);
+    await expect(phone.page.getByTestId('remote-row')).toHaveCount(3);
+    await expect(phone.page.getByTestId('remote-items')).not.toContainText(KIRTAN);
+    await expect(phone.page.getByTestId('remote-row-menu')).toHaveCount(0);
     await shot(phone.page, 'phone-remote-playlist');
+    await expect(tablet.page.getByTestId('connection')).toHaveText('Connected');
+    await expect(tablet.page.getByTestId('remote')).toHaveAttribute('data-layout', 'wide');
     await expect(tablet.page.getByTestId('remote-items')).toBeVisible();
+    await tablet.page.getByTestId('remote-playlist').selectOption(show.playlistId);
+    await expect(tablet.page.getByTestId('remote-playlist')).toHaveValue(show.playlistId);
+    await expect(tablet.page.getByTestId('remote-row')).toHaveCount(3);
+    await expect(tablet.page.getByTestId('remote-items')).not.toContainText(KIRTAN);
     await shot(tablet.page, 'tablet-remote');
     await expect(stage.page.getByTestId('stage-view')).toBeVisible();
     await shot(stage.page, 'tablet-stage-display');
@@ -818,6 +863,7 @@ test('the local network: the Phones panel, announcements, the ticker, and the pa
     await fresh.page.goto(`${base}/pair`);
     await expect(fresh.page.getByTestId('pair-code')).toBeVisible();
     await shot(fresh.page, 'phone-pair');
+    expect(limited, 'every device page and its assets loaded without a rate-limit refusal').toEqual([]);
   } finally {
     for (const d of [phone, tablet, stage, sender, fresh]) await d.close();
   }
@@ -3110,14 +3156,36 @@ test('alpha.14’s phone playlist rows at 375 by 812 as alpha.23 has them: a PDF
       await expect(rows.locator('[data-testid="remote-item"][data-kind="media"]')).toHaveCount(0);
       const second = pages.filter({ hasText: 'Placeholder rows PDF_2' });
       await second.click();
+      await expect
+        .poll(async () => {
+          const { state } = await win.evaluate(() => (globalThis as PageGlobals).drashti.engine.snapshot());
+          return { presentationId: state.live.presentationId, slideIndex: state.layers.slide?.slideIndex };
+        })
+        .toEqual({ presentationId: pdfId, slideIndex: 1 });
       await expect(second).toHaveAttribute('data-live', 'true');
       await expect(second).toBeInViewport();
+
+      // Hold and lift without the old longPress helper: that helper waits for a menu that alpha.23 removed.
+      const finger = await second.evaluate((el) => {
+        const r = el.getBoundingClientRect();
+        return {
+          pointerId: 41,
+          pointerType: 'touch',
+          isPrimary: true,
+          clientX: r.left + r.width / 2,
+          clientY: r.top + r.height / 2,
+        };
+      });
+      await second.dispatchEvent('pointerdown', finger);
+      await letTimePass(p, 800, 'a finger stays on the PDF row: no row menu on a phone');
+      await expect(p.getByTestId('remote-row-menu')).toHaveCount(0);
+      await second.dispatchEvent('pointerup', finger);
+      await expect(p.getByTestId('remote-row-menu')).toHaveCount(0);
+      await expect(second).toHaveAttribute('data-live', 'true');
       await shot(p, 'phone-playlist-rows-375x812');
 
-      // A long press offers no menu any more, and what its menu did is refused (phone-row-menu-375x812 was taken here
-      // before alpha.23): the picture's look, Save picture, the quick bar, Rename and Remove.
-      await longPress(second);
-      await expect(p.getByTestId('remote-row-menu')).toHaveCount(0);
+      // What the old menu did is still refused (phone-row-menu-375x812 was taken here before alpha.23): the
+      // picture's look, Save picture, the quick bar, Rename and Remove.
       const pictureRow = (await items()).find((i) => i.kind === 'media' && i.mediaId === show.pictureMediaId);
       await expectPhoneRefuses(asks, 'GET', `/api/v1/media/${show.pictureMediaId}/look`, undefined, 'media');
       await expectPhoneRefuses(asks, 'POST', '/api/v1/quick-bar', { pins: [] }, 'computer');
@@ -3191,6 +3259,17 @@ test('alpha.14’s phone playlist rows at 375 by 812 as alpha.23 has them: a PDF
       await expect(p.getByTestId('remote-time-bars')).toHaveCount(0);
       await expect(p.getByTestId('remote-quick-bar')).toHaveCount(0);
       await expect(p.getByTestId('remote-tab-playlist')).toHaveCount(0);
+      await expect(p.getByTestId('remote-tab-show')).toHaveAttribute('aria-selected', 'true');
+      await expect(p.getByTestId('remote-tab-chat')).toBeVisible();
+      await expect(p.getByTestId('remote-flow')).toBeVisible();
+      for (const id of [
+        'remote-row',
+        'remote-row-menu',
+        'remote-back',
+        'remote-next-button',
+        'remote-slides',
+      ])
+        await expect(p.getByTestId(id)).toHaveCount(0);
       await expectPhoneRefuses(
         asks,
         'POST',
@@ -3198,6 +3277,9 @@ test('alpha.14’s phone playlist rows at 375 by 812 as alpha.23 has them: a PDF
         { playing: { layer: 'background' } },
         'simple',
       );
+      await p.getByRole('tabpanel', { name: 'Show', exact: true }).evaluate((el) => {
+        el.scrollTop = 0;
+      });
       await shot(p, 'phone-simple-controls-375x812');
       // (phone-simple-row-menu-375x812 was taken here before alpha.23: a Simple Mode phone has no rows.)
     } finally {
