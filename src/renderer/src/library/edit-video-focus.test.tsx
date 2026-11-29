@@ -6,7 +6,7 @@ import { PLAIN_VIDEO_EDIT, type VideoEditSnapshot } from '../../../shared/video-
  * effects after an event handler queues an update, before rendering that update. A preview tick leaves exactly that
  * window: Add must keep its request until its new field exists. Chromium/keeper coverage stays in the e2e specs. */
 type View = ReactElement<Record<string, unknown>>;
-type Effect = () => void | (() => void);
+type Effect = () => unknown;
 interface State {
   value: unknown;
   updates: unknown[];
@@ -17,19 +17,19 @@ class Hooks {
   slots: unknown[] = [];
   passive: Effect[] = [];
   layout: Effect[] = [];
-  render(node: View): View {
-    current = this;
-    this.cursor = 0;
-    return (node.type as (props: Record<string, unknown>) => View)(node.props);
-  }
   flush(phase: 'passive' | 'layout'): void {
     for (const run of this[phase].splice(0)) run();
   }
 }
+function render(hooks: Hooks, node: View): View {
+  current = hooks;
+  hooks.cursor = 0;
+  return (node.type as (props: Record<string, unknown>) => View)(node.props);
+}
 function effect(phase: 'passive' | 'layout', run: Effect, deps?: readonly unknown[]): void {
   const at = current.cursor++;
   const before = current.slots[at] as readonly unknown[] | undefined;
-  if (!deps || !before || deps.length !== before.length || deps.some((dep, i) => !Object.is(dep, before[i])))
+  if (!deps || deps.length !== before?.length || deps.some((dep, i) => !Object.is(dep, before[i])))
     current[phase].push(run);
   current.slots[at] = deps;
 }
@@ -115,29 +115,30 @@ beforeEach(async () => {
   vi.stubGlobal('window', {
     drashti: {
       media: {
-        videoEdit: async () => ({ ok: true, edit }),
+        videoEdit: () => Promise.resolve({ ok: true, edit }),
         onVideoEdit: () => () => undefined,
-        markers: async () => null,
-        details: async () => ({ ok: false }),
+        markers: () => Promise.resolve(null),
+        details: () => Promise.resolve({ ok: false }),
       },
     },
   });
   const { EditVideoDialog } = await import('./EditVideoDialog');
   const outer = new Hooks();
-  const loaderNode = outer.render(createElement(EditVideoDialog));
+  const loaderNode = render(outer, createElement(EditVideoDialog));
   outer.flush('passive');
   const loader = new Hooks();
-  loader.render(loaderNode);
+  render(loader, loaderNode);
   loader.flush('passive');
   await Promise.resolve();
-  const editorNode = loader.render(loaderNode);
+  const editorNode = render(loader, loaderNode);
   hooks = new Hooks();
   focused = null;
   draw = () => {
-    tree = elements(hooks.render(editorNode));
-    const names = tree.map((node) =>
-      String(node.props['data-focus-name'] ?? node.props['focusName'] ?? node.props['aria-label'] ?? ''),
-    );
+    tree = elements(render(hooks, editorNode));
+    const names = tree.map((node) => {
+      const name = node.props['data-focus-name'] ?? node.props['focusName'] ?? node.props['aria-label'];
+      return typeof name === 'string' ? name : '';
+    });
     if (focused && !names.includes(focused)) focused = null;
     for (const node of tree) {
       const ref = node.props['ref'] as { current: unknown } | undefined;
