@@ -24,13 +24,15 @@ class HallContext extends EventTarget {
   readonly sampleRate = 48_000;
   readonly destination = {};
   readonly setSinkId = vi.fn<(id: string) => Promise<void>>().mockResolvedValue(undefined);
-  readonly resume = vi.fn(async () => {
+  readonly resume = vi.fn(() => {
     this.stopped = false;
     this.state = 'running';
+    return Promise.resolve();
   });
-  readonly suspend = vi.fn(async () => {
+  readonly suspend = vi.fn(() => {
     this.state = 'suspended';
     this.dispatchEvent(new Event('statechange'));
+    return Promise.resolve();
   });
 
   get currentTime(): number {
@@ -82,24 +84,23 @@ async function setup(context?: HallContext) {
   if (context)
     vi.stubGlobal(
       'AudioContext',
-      class {
-        constructor() {
-          return context;
-        }
-      },
+      vi.fn(function HallAudioContext() {
+        return context;
+      }),
     );
+  const element = {
+    dataset: {},
+    paused: false,
+    ended: false,
+    muted: false,
+    readyState: 4,
+    currentTime: 0,
+    volume: 1,
+    remove: vi.fn(),
+  };
   vi.stubGlobal('document', {
     body: { dataset, append: vi.fn() },
-    createElement: () => ({
-      dataset: {},
-      paused: false,
-      ended: false,
-      muted: false,
-      readyState: 4,
-      currentTime: 0,
-      volume: 1,
-      remove: vi.fn(),
-    }),
+    createElement: () => element,
   });
   vi.stubGlobal('Audio', Probe);
   vi.stubGlobal('window', {
@@ -109,12 +110,13 @@ async function setup(context?: HallContext) {
           onChosen = callback;
         },
         onTestTone: vi.fn(),
-        getOutput: async (): Promise<AudioOutputStatus> => ({
-          chosen: null,
-          devices: [],
-          state: 'default',
-          checked: false,
-        }),
+        getOutput: (): Promise<AudioOutputStatus> =>
+          Promise.resolve({
+            chosen: null,
+            devices: [],
+            state: 'default',
+            checked: false,
+          }),
         reportDevices: report,
       },
     },
@@ -123,6 +125,7 @@ async function setup(context?: HallContext) {
   await vi.advanceTimersByTimeAsync(0);
   return {
     enumerate,
+    element,
     probe,
     dataset,
     report,
@@ -258,7 +261,7 @@ describe('the hall output during a device change', () => {
     expect(context.setSinkId).not.toHaveBeenCalled();
   });
 
-  it('leaves a healthy clock alone through silence and a slow page, and after the sound is cleared', async () => {
+  it('leaves a healthy clock alone, and does not restart a context after the sound is cleared', async () => {
     const context = new HallContext();
     const h = await setup(context);
     await h.choose(hall);
@@ -270,6 +273,72 @@ describe('the hall output during a device change', () => {
     vi.mocked(useEngine.subscribe).mock.calls.at(-1)?.[0](view, view);
     context.stopped = true;
     await vi.advanceTimersByTimeAsync(5000);
+    expect(context.suspend).not.toHaveBeenCalled();
+  });
+
+  it('keeps the output after a failed enumeration and retries without another devicechange', async () => {
+    const h = await setup();
+    await h.choose(hall);
+    h.enumerate.mockRejectedValueOnce(new Error('temporary device list failure'));
+    await h.changed();
+    expect(h.dataset['sinkId']).toBe(hall.id);
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(h.enumerate.mock.calls.length).toBeGreaterThan(3);
+    expect(h.dataset['output']).toBe('chosen');
+  });
+
+  it('does not extend the missing-device hold when more devicechange events arrive', async () => {
+    const h = await setup();
+    await h.choose(hall);
+    h.enumerate.mockResolvedValue([]);
+    await h.changed();
+    await vi.advanceTimersByTimeAsync(900);
+    await h.changed();
+    await vi.advanceTimersByTimeAsync(900);
+    await h.changed();
+    await vi.advanceTimersByTimeAsync(300);
+    expect(h.dataset['sinkId']).toBe('');
+    expect(h.dataset['output']).toBe('missing');
+  });
+
+  it('finishes a slow real output switch before applying the operator’s newer choice', async () => {
+    const context = new HallContext();
+    const h = await setup(context);
+    await h.choose(hall);
+    await h.play();
+    h.enumerate.mockResolvedValue([listed(hall), listed(other)]);
+    context.setSinkId.mockClear();
+    let finish: (() => void) | undefined;
+    context.setSinkId.mockImplementationOnce(
+      () =>
+        new Promise<void>((resolve) => {
+          finish = resolve;
+        }),
+    );
+    await h.choose(other);
+    await h.choose(null);
+    expect(context.setSinkId.mock.calls).toEqual([[other.id]]);
+    finish?.();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(context.setSinkId.mock.calls).toEqual([[other.id], ['']]);
+    expect(h.dataset['sinkId']).toBe('');
+    expect(h.dataset['output']).toBe('default');
+  });
+
+  it('does not recover a frozen clock when the only player is paused, muted, or at zero volume', async () => {
+    const context = new HallContext();
+    const h = await setup(context);
+    await h.choose(hall);
+    await h.play();
+    h.element.paused = true;
+    context.stopped = true;
+    await vi.advanceTimersByTimeAsync(1000);
+    h.element.paused = false;
+    h.element.muted = true;
+    await vi.advanceTimersByTimeAsync(1000);
+    h.element.muted = false;
+    h.element.volume = 0;
+    await vi.advanceTimersByTimeAsync(1000);
     expect(context.suspend).not.toHaveBeenCalled();
   });
 });
