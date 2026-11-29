@@ -202,13 +202,12 @@ describe('more colourful appearances (Session 42): more places for colour', () =
     });
   });
 
-  it('White is softened to paper (Q60-36, Q2 A) and stays plain: its panel for a header, no band, the focus ring’s colour to mark', () => {
+  it('White is exact white (QA25-LIVELOOKS-1), stays plain and keeps the panel words at 10–13:1', () => {
     expect(WHITE.decoration).toEqual(plainDecoration(WHITE.colours));
-    expect(luminance(WHITE.colours.panel)).toBeGreaterThan(0.78);
-    expect(luminance(WHITE.colours.panel)).toBeLessThan(0.82);
-    expect(luminance(WHITE.colours['panel-2'])).toBeLessThan(0.87);
-    expect(contrastRatio(WHITE.colours.fg, WHITE.colours.panel)).toBeGreaterThan(12);
-    expect(contrastRatio(WHITE.colours.fg, WHITE.colours.panel)).toBeLessThan(WORDS_AIM.most);
+    for (const token of ['ink', 'panel', 'panel-2', 'panel-3'] as const)
+      expect(WHITE.colours[token], token).toBe('#ffffff');
+    expect(contrastRatio(WHITE.colours.fg, WHITE.colours.panel)).toBeGreaterThanOrEqual(WORDS_AIM.least);
+    expect(contrastRatio(WHITE.colours.fg, WHITE.colours.panel)).toBeLessThanOrEqual(WORDS_AIM.most);
     expect(hexToOklch(WHITE.colours.panel).c).toBeLessThan(0.01);
   });
 
@@ -505,10 +504,10 @@ describe('colour difference (CIEDE2000)', () => {
 
 describe('comfortable appearances (Session 60, the owner’s Q60-30 and Q60-36)', () => {
   it.each(BUILT_IN.filter((a) => a.id !== BLACK.id).map((a) => [a.name, a] as const))(
-    '%s: every panel a deep tint or soft paper, and the words on it at 10–13:1',
+    '%s: every panel a deep tint, soft paper or exact White, and the words on it at 10–13:1',
     (_name, a) => {
       const panels = [a.colours.panel, ...ZONES.map((z) => a.zones[z].panel)];
-      const [lo, hi] = a.base === 'dark' ? [0.03, 0.06] : [0.75, 0.85];
+      const [lo, hi] = a.id === WHITE.id ? [1, 1] : a.base === 'dark' ? [0.03, 0.06] : [0.75, 0.85];
       for (const p of panels) {
         expect(luminance(p), `${a.name} panel ${p}`).toBeGreaterThanOrEqual(lo);
         expect(luminance(p), `${a.name} panel ${p}`).toBeLessThanOrEqual(hi);
