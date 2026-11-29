@@ -197,8 +197,13 @@ function silentRuns(samples: Sample[]): { ms: number; why: string }[] {
   let from: Sample | undefined;
   let why = '';
   let lastBad: Sample | undefined;
+  let prev: Sample | undefined;
   for (const s of samples) {
     const reasons: string[] = [];
+    // The context's clock stands still while it says "running": the output is being rebuilt or has stopped.
+    if (prev && s.state === 'running' && s.ctxTime === prev.ctxTime && s.ctxTime >= 0)
+      reasons.push('context clock stood still');
+    prev = s;
     if (s.level <= -100) reasons.push('level -100');
     if (s.paused) reasons.push('element paused');
     if (s.seeking) reasons.push('element seeking');
