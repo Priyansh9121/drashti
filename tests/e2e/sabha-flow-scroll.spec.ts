@@ -83,7 +83,7 @@ const geometry = (panel: Locator) =>
     };
   });
 
-/** Full boxes and real pointer hits, including near each edge: visibility alone misses a covered or clipped row. */
+/** Full boxes and real hits near each edge’s middle (inside rounded buttons), plus the centre. */
 const controlProblems = (panel: Locator) =>
   panel.evaluate((root) => {
     const out: string[] = [];
@@ -106,10 +106,10 @@ const controlProblems = (panel: Locator) =>
           out.push(`${name} is cut by the panel or scroller`);
       }
       for (const [x, y] of [
-        [r.left + 4, r.top + 4],
-        [r.right - 4, r.top + 4],
-        [r.left + 4, r.bottom - 4],
-        [r.right - 4, r.bottom - 4],
+        [r.left + 4, r.top + r.height / 2],
+        [r.right - 4, r.top + r.height / 2],
+        [r.left + r.width / 2, r.top + 4],
+        [r.left + r.width / 2, r.bottom - 4],
         [r.left + r.width / 2, r.top + r.height / 2],
       ]) {
         const hit = document.elementFromPoint(x ?? 0, y ?? 0);
