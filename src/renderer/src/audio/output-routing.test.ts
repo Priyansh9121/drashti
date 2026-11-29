@@ -42,7 +42,13 @@ class HallContext extends EventTarget {
 
   createGain() {
     return {
-      gain: { value: 1, setTargetAtTime: vi.fn() },
+      gain: {
+        value: 1,
+        setTargetAtTime: vi.fn(),
+        cancelScheduledValues: vi.fn(),
+        setValueAtTime: vi.fn(),
+        linearRampToValueAtTime: vi.fn(),
+      },
       connect: (node: unknown) => node,
       disconnect: vi.fn(),
     };
@@ -133,7 +139,7 @@ async function setup(context?: HallContext) {
       onChosen(device);
       await vi.advanceTimersByTimeAsync(0);
     },
-    play: async () => {
+    play: async (prepared = false) => {
       const { useEngine } = await import('../engine/engine-store');
       const state = initialEngineState();
       state.layers.background = {
@@ -144,6 +150,17 @@ async function setup(context?: HallContext) {
         loop: true,
         startedAt: 0,
       };
+      if (prepared) {
+        state.videoCue = {
+          id: 'placeholder-cue',
+          label: 'Placeholder cue',
+          playlist: null,
+          required: [],
+          ready: [],
+          background: { ...state.layers.background, cueId: 'placeholder-cue' },
+        };
+        state.layers.background = null;
+      }
       const view = { ...useEngine.getState(), state, rev: 1 };
       vi.mocked(useEngine.subscribe).mock.calls.at(-1)?.[0](view, view);
       await vi.advanceTimersByTimeAsync(0);
@@ -325,7 +342,7 @@ describe('the hall output during a device change', () => {
     expect(h.dataset['output']).toBe('default');
   });
 
-  it('does not recover a frozen clock when the only player is paused, muted, or at zero volume', async () => {
+  it('does not recover a frozen clock when the only player is paused, muted, held, or at zero volume', async () => {
     const context = new HallContext();
     const h = await setup(context);
     await h.choose(hall);
@@ -338,6 +355,19 @@ describe('the hall output during a device change', () => {
     await vi.advanceTimersByTimeAsync(1000);
     h.element.muted = false;
     h.element.volume = 0;
+    await vi.advanceTimersByTimeAsync(1000);
+    h.element.volume = 1;
+    h.element.playbackRate = 0;
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(context.suspend).not.toHaveBeenCalled();
+  });
+
+  it('does not restart the graph for an intentionally silent prepared cue', async () => {
+    const context = new HallContext();
+    const h = await setup(context);
+    await h.choose(hall);
+    await h.play(true);
+    context.stopped = true;
     await vi.advanceTimersByTimeAsync(1000);
     expect(context.suspend).not.toHaveBeenCalled();
   });
