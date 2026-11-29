@@ -180,6 +180,22 @@ test('the first wide and 4:3 native Covers make no new shaded GPU pipelines afte
     const madeAtStart = pipelines(warmTrace);
     if (process.platform === 'darwin')
       expect(madeAtStart.length, 'pipelines made at the start').toBeGreaterThan(0);
+    // Select the first live appearance after warm-up, rather than pre-creating its drawing in the start trace.
+    // The new surface light and the existing header touch must reuse pipelines already made at the start.
+    const lightTrace = join(test.info().outputDir, 'first-live-appearance-pipelines.json');
+    await startTrace(app);
+    recording = true;
+    await win.evaluate(async () => {
+      const chosen = await (globalThis as PageGlobals).drashti.appearance.choose('dusk-slate');
+      if (!chosen.ok) throw new Error(chosen.message);
+    });
+    await expect(win.locator('html')).toHaveAttribute('data-appearance', 'dusk-slate');
+    const chip = await win.locator('html').getAttribute('data-chip');
+    if (chip === 'yes') await expect(win.locator('html')).toHaveAttribute('data-live-surfaces', 'moving');
+    await letTimePass(win, 1500, 'the first live appearance and its moving surfaces draw in the trace');
+    await stopTrace(app, lightTrace);
+    recording = false;
+    expect(pipelines(lightTrace), 'the first live appearance made a GPU pipeline after warm-up').toEqual([]);
     for (const { width, id } of decks) {
       await win.evaluate(
         (id) =>

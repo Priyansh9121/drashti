@@ -195,7 +195,55 @@ function newWaysToDraw(page: Page) {
         if (st.backgroundImage.includes('gradient(')) {
           const primary = pseudo === null && el.getAttribute('data-variant') === 'primary';
           const decoration = pseudo === null && el.matches('[data-header], [data-strip], [data-decoration]');
-          if (!primary && !decoration) found.push(`${name(el, pseudo)}: ${st.backgroundImage.slice(0, 80)}`);
+          // The owner's alpha.25 surface light is a separate decoration category. Do not exempt its host:
+          // every old blur, layer, SVG, text-fill and static-decoration check below still applies.
+          const surface =
+            pseudo === '::before' &&
+            st.animationName === 'live-surface-drift' &&
+            el.matches(
+              '[data-testid="column-left"], [data-testid="column-middle"], [data-testid="column-left"] [data-strip], [data-testid="column-middle"] [data-strip]',
+            );
+          if (surface) {
+            const root = document.documentElement.dataset;
+            const state = root['liveSurfaces'];
+            const safe =
+              root['chip'] === 'yes' &&
+              root['opened'] !== undefined &&
+              root['moving'] === 'on' &&
+              (root['interfaceMotion'] === 'calm' || root['interfaceMotion'] === 'lively') &&
+              !matchMedia('(prefers-reduced-motion: reduce)').matches &&
+              !matchMedia('(forced-colors: active)').matches &&
+              (state === 'moving' || state === 'paused');
+            if (!safe) found.push(`${name(el, pseudo)}: surface light outside its motion holds`);
+            if (
+              st.pointerEvents !== 'none' ||
+              st.position !== 'absolute' ||
+              st.zIndex !== '-1' ||
+              st.content !== '""'
+            )
+              found.push(`${name(el, pseudo)}: surface light is not decoration below its content`);
+            const host = getComputedStyle(el);
+            if (host.transform !== 'none' || host.opacity !== '1')
+              found.push(`${name(el, pseudo)}: a surface host moves or fades its content`);
+            const animations = el
+              .getAnimations()
+              .filter((a) => (a.effect as KeyframeEffect | null)?.pseudoElement === '::before');
+            if (animations.length !== 1) found.push(`${name(el, pseudo)}: expected one surface timeline`);
+            for (const animation of animations) {
+              const expected = state === 'paused' ? 'paused' : 'running';
+              if (animation.playState !== expected)
+                found.push(`${name(el, pseudo)}: surface timeline is not ${expected}`);
+              for (const frame of (animation.effect as KeyframeEffect).getKeyframes())
+                if (
+                  Object.keys(frame).some(
+                    (key) => !['offset', 'computedOffset', 'easing', 'composite', 'transform'].includes(key),
+                  )
+                )
+                  found.push(`${name(el, pseudo)}: surface animation uses a non-compositor property`);
+            }
+          }
+          if (!primary && !decoration && !surface)
+            found.push(`${name(el, pseudo)}: ${st.backgroundImage.slice(0, 80)}`);
           if (decoration) {
             const seconds = (list: string) =>
               Math.max(...list.split(',').map((t) => Number.parseFloat(t) || 0));
