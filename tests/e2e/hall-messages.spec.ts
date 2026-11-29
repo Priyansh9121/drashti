@@ -179,7 +179,9 @@ test('a message dragged to its place in the small picture shows there; take off 
   await look.getByRole('combobox', { name: 'Behind the words' }).selectOption('box');
   // Dragged to about three quarters across and a third down.
   const preview = form.getByTestId('message-preview');
-  await preview.scrollIntoViewIfNeeded();
+  // The band itself into view, as an operator scrolls to take it: in a short window (CI's Windows, 1008 × 681) the
+  // sections under LIVE show 144 px, less than the whole picture, and a centred picture hides its band.
+  await preview.locator('[data-message-band]').scrollIntoViewIfNeeded();
   const frame = await preview.boundingBox();
   const handle = await preview.locator('[data-message-band]').boundingBox();
   if (!frame || !handle) throw new Error('no picture');
