@@ -192,6 +192,7 @@ import type { NodesResult, NodesStatus, NodeView, NodeViewResult, ScreenThumb } 
 import type { AnnouncementResult, AnnouncementsView } from './announcements';
 import type { ChatOperatorView, ChatResult } from './chat';
 import type {
+  FolderPlaylistResult,
   ItemOrder,
   MediaSummary,
   NewItem,
@@ -750,6 +751,8 @@ export interface DrashtiBridge {
     restore(ids: string[]): Promise<PlaylistResult>;
     /** Add at a position, or at the end when it is null. */
     addItems(playlistId: string, at: number | null, items: NewItem[]): Promise<PlaylistResult>;
+    /** Add unseen items to the folder’s one same-name playlist, creating it when first needed. */
+    addToFolder(folderId: string, items: NewItem[]): Promise<FolderPlaylistResult>;
     /** Move items so the first lands at `to` among the others. */
     moveItems(playlistId: string, ids: string[], to: number): Promise<PlaylistResult>;
     removeItems(ids: string[]): Promise<PlaylistResult>;

@@ -6,8 +6,15 @@ import { useMode } from '../operator/mode-store';
 import { addToLibraryFolder, importIntoLibraryFolder, usePlaylists } from './playlist-store';
 
 const node = (id: string, isFolder: boolean): PlaylistNode => ({
-  id, name: `Placeholder ${id}`, isFolder, kind: 'normal', parentId: isFolder ? null : 'folder',
-  itemCount: 0, placeholders: 0, imported: false, template: false,
+  id,
+  name: `Placeholder ${id}`,
+  isFolder,
+  kind: 'normal',
+  parentId: isFolder ? null : 'folder',
+  itemCount: 0,
+  placeholders: 0,
+  imported: false,
+  template: false,
 });
 const addToFolder = vi.fn();
 const removeItems = vi.fn();
@@ -19,45 +26,74 @@ beforeEach(() => {
   release = null;
   addToFolder.mockReset().mockResolvedValue({ ok: true, playlistId: 'child', ids: ['new-row'] });
   removeItems.mockReset().mockResolvedValue({ ok: true, ids: ['new-row'] });
-  importFiles.mockReset().mockImplementation(() => new Promise((resolve) => {
-    release = () => resolve({ ok: true, run: { id: 'run' } });
-  }));
+  importFiles.mockReset().mockImplementation(
+    () =>
+      new Promise((resolve) => {
+        release = () => resolve({ ok: true, run: { id: 'run' } });
+      }),
+  );
   useMode.setState({ mode: 'pro' });
   useUndo.setState({ stack: [] });
   usePlaylists.setState({
-    tree: [node('folder', true), node('elsewhere', true)], templates: [],
-    openId: null, selectedNodeId: 'folder', items: [], closed: ['folder'], problem: null,
+    tree: [node('folder', true), node('elsewhere', true)],
+    templates: [],
+    openId: null,
+    selectedNodeId: 'folder',
+    items: [],
+    closed: ['folder'],
+    problem: null,
   });
-  (globalThis as { window?: unknown }).window = { drashti: {
-    playlists: {
-      addToFolder, removeItems,
-      tree: async () => [node('folder', true), node('elsewhere', true), node('child', false)],
-      templates: async () => [], items: async () => [], opened: async () => null,
+  (globalThis as { window?: unknown }).window = {
+    drashti: {
+      playlists: {
+        addToFolder,
+        removeItems,
+        tree: () => Promise.resolve([node('folder', true), node('elsewhere', true), node('child', false)]),
+        templates: () => Promise.resolve([]),
+        items: () => Promise.resolve([]),
+        opened: () => Promise.resolve(null),
+      },
+      library: {
+        importPaths: importFiles,
+        getImportReport: () =>
+          Promise.resolve({
+            id: 'run',
+            status: 'done',
+            paths: ['/placeholder/clip.webm'],
+            totals: emptyTotals(),
+            items: [
+              {
+                id: 'report-row',
+                sourcePath: '/placeholder/clip.webm',
+                format: 'media',
+                outcome: 'imported',
+                name: 'Placeholder clip',
+                target: { kind: 'media', id: 'clip' },
+                counts: NO_COUNTS,
+                message: null,
+                issues: [],
+              },
+            ],
+          }),
+      },
     },
-    library: {
-      importPaths: importFiles,
-      getImportReport: async () => ({
-        id: 'run', status: 'done', paths: ['/placeholder/clip.webm'], totals: emptyTotals(), items: [{
-          id: 'report-row', sourcePath: '/placeholder/clip.webm', format: 'media', outcome: 'imported',
-          name: 'Placeholder clip', target: { kind: 'media', id: 'clip' }, counts: NO_COUNTS,
-          message: null, issues: [],
-        }],
-      }),
-    },
-  } };
+  };
 });
 
 describe('a folder destination captured by drops and imports', () => {
-  it.each(['pro', 'simple'] as const)('opens its playlist and adds only the operation’s rows to Undo in %s', async (mode) => {
-    useMode.setState({ mode });
-    await addToLibraryFolder('folder', made);
-    expect(addToFolder).toHaveBeenCalledExactlyOnceWith('folder', made);
-    expect(usePlaylists.getState().openId).toBe('child');
-    expect(usePlaylists.getState().closed).not.toContain('folder');
-    expect(useUndo.getState().stack).toHaveLength(1);
-    await undoRemoval();
-    expect(removeItems).toHaveBeenCalledExactlyOnceWith(['new-row']);
-  });
+  it.each(['pro', 'simple'] as const)(
+    'opens its playlist and adds only the operation’s rows to Undo in %s',
+    async (mode) => {
+      useMode.setState({ mode });
+      await addToLibraryFolder('folder', made);
+      expect(addToFolder).toHaveBeenCalledExactlyOnceWith('folder', made);
+      expect(usePlaylists.getState().openId).toBe('child');
+      expect(usePlaylists.getState().closed).not.toContain('folder');
+      expect(useUndo.getState().stack).toHaveLength(1);
+      await undoRemoval();
+      expect(removeItems).toHaveBeenCalledExactlyOnceWith(['new-row']);
+    },
+  );
 
   it('a duplicate-only delivery succeeds and makes no Undo step', async () => {
     addToFolder.mockResolvedValue({ ok: true, playlistId: 'child', ids: [] });

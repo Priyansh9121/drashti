@@ -34,6 +34,7 @@ import { TabPanel, Tabs } from '../ui/Tabs';
 import { Truncate } from '../ui/Truncate';
 import { RowDelete, RowRename } from '../ui/RowDelete';
 import { useExtras } from '../library/extras-store';
+import { importWithDialog } from '../library/import-store';
 import { useWhatIsThis } from '../help/WhatIsThis';
 import { plural } from '../ui/text';
 import { BoxOverlay, boxChoice, ChosenBar, isSelectAll, rowsTouching, useBoxSelect } from '../ui/select-many';
@@ -54,6 +55,9 @@ import {
 } from './TemplateDialogs';
 import {
   addFromLibrary,
+  addToLibraryFolder,
+  importIntoLibraryFolder,
+  libraryFolderDestination,
   createNode,
   duplicatePlaylist,
   createRepeatPlaylist,
@@ -137,6 +141,16 @@ function nodeMenu(node: PlaylistNode, simple: boolean): MenuEntry[] {
       remove,
     ];
   return [
+    {
+      label: 'Import files here…',
+      icon: ListPlus,
+      onSelect: () => void importWithDialog('files', libraryFolderDestination(node.id)),
+    },
+    {
+      label: 'Import a folder here…',
+      icon: FolderPlus,
+      onSelect: () => void importWithDialog('folder', libraryFolderDestination(node.id)),
+    },
     { label: 'New playlist here', icon: ListPlus, onSelect: () => void createNode(false, node.id) },
     { label: 'New folder here', icon: FolderPlus, onSelect: () => void createNode(true, node.id) },
     rename,
@@ -407,7 +421,7 @@ function PlaylistTree({ platform, simple }: { platform: string; simple: boolean 
                     else requestRemoveNode(node.id);
                   }}
                   onDragOver={(e) => {
-                    if (node.isFolder || (!fromLibrary(e) && !hasFiles(e))) return;
+                    if (!fromLibrary(e) && !hasFiles(e)) return;
                     e.preventDefault();
                     e.dataTransfer.dropEffect = 'copy';
                     setDropOn(node.id);
@@ -417,7 +431,15 @@ function PlaylistTree({ platform, simple }: { platform: string; simple: boolean 
                   }}
                   onDrop={(e) => {
                     setDropOn(null);
-                    if (node.isFolder) return;
+                    // A library folder owns one playlist for everything dropped or imported into it.
+                    if (node.isFolder) {
+                      if (!hasFiles(e) && !fromLibrary(e)) return;
+                      e.preventDefault();
+                      e.stopPropagation();
+                      if (hasFiles(e)) void importIntoLibraryFolder(node.id, droppedPaths(e));
+                      else void addToLibraryFolder(node.id, droppedItems(e)).catch(() => undefined);
+                      return;
+                    }
                     // Files from the Finder or Explorer: imported, then added at its end (Session 26a); a folder, a
                     // smart playlist following it, at once (Session 56, item 5).
                     if (hasFiles(e)) {
