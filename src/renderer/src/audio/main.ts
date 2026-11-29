@@ -244,13 +244,16 @@ function recheckOutputs(ms: number): void {
 /** Resume alone is a no-op on a context that still says running: stop and resume that same graph once. */
 function keepContextPlaying(): void {
   const c = context;
+  const soundingAt = engineNow();
   const sounding = [...players.values(), ...fadingOut].some(
     (p) =>
       p.level &&
+      videoSoundGain(p.sound, soundingAt) > 0 &&
       p.levelSet > 0 &&
       p.el.volume > 0 &&
       !p.el.muted &&
       !p.el.paused &&
+      p.el.playbackRate !== 0 &&
       !p.el.ended &&
       p.el.readyState >= 2,
   );
