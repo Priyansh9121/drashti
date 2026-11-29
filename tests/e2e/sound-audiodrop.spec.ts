@@ -31,6 +31,7 @@ interface Sample {
   /** performance.now() in the audio window. */
   at: number;
   level: number;
+  gain: number;
   state: string;
   ctxTime: number;
   paused: boolean;
@@ -129,6 +130,15 @@ async function prepare(win: Page, audio: Page): Promise<string> {
     ({ id, ms }) => {
       const drop: Drop = { samples: [], sinkCalls: [], omit: false, failProbe: false, ctx: null };
       (globalThis as DropWindow).drop = drop;
+      // Capture the existing graph through its real meter, even when no output switch is made.
+      const analyser = AnalyserNode.prototype as unknown as {
+        getFloatTimeDomainData: (this: AnalyserNode, samples: Float32Array<ArrayBuffer>) => void;
+      };
+      const readMeter = analyser.getFloatTimeDomainData;
+      analyser.getFloatTimeDomainData = function (samples) {
+        drop.ctx = this.context as AudioContext;
+        readMeter.call(this, samples);
+      };
       const mark = () => String(Math.round(performance.now()));
       const ctxProto = AudioContext.prototype as unknown as {
         setSinkId?: (this: AudioContext, s: string) => Promise<void>;
@@ -168,7 +178,8 @@ async function prepare(win: Page, audio: Page): Promise<string> {
         drop.samples.push({
           at: performance.now(),
           level: Number(document.body.dataset['level'] ?? '-100'),
-          state: drop.ctx?.state ?? 'running',
+          gain: Number(el?.dataset['gain'] ?? '-1'),
+          state: drop.ctx?.state ?? 'unknown',
           ctxTime: drop.ctx?.currentTime ?? -1,
           paused: el?.paused ?? true,
           seeking: el?.seeking ?? false,
@@ -228,8 +239,28 @@ async function expectNoDrop(audio: Page, chosenId: string): Promise<void> {
     return { samples: d.samples, sinkCalls: d.sinkCalls };
   });
   expect(samples.length, 'the watch ran').toBeGreaterThan(40);
+  expect(samples.filter((s) => s.ctxTime >= 0).length, 'the real audio context was watched').toBeGreaterThan(
+    40,
+  );
   const runs = silentRuns(samples);
   const sinks = [...new Set(samples.map((s) => s.sinkId))];
+  const evidence = {
+    trigger: test.info().title,
+    samples: samples.length,
+    longestGapMs: Math.max(0, ...runs.map((r) => r.ms)),
+    gaps: runs.filter((r) => r.ms >= GAP_MS),
+    states: [...new Set(samples.map((s) => s.state))],
+    gains: [...new Set(samples.map((s) => s.gain))],
+    sinks,
+    sinkCalls,
+    first: samples[0],
+    last: samples.at(-1),
+  };
+  console.log(`AUDIODROP ${JSON.stringify(evidence)}`);
+  await test.info().attach('audio-window-samples', {
+    body: JSON.stringify({ ...evidence, samples }),
+    contentType: 'application/json',
+  });
   const said = `gaps: [${runs
     .filter((r) => r.ms >= GAP_MS)
     .map((r) => `${String(r.ms)} ms (${r.why})`)
