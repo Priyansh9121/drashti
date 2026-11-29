@@ -1,11 +1,14 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { AudioDevice, AudioOutputStatus } from '../../../shared/audio';
+import { initialEngineState } from '../../../shared/engine/state';
 
 vi.mock('../engine/engine-store', () => ({
   connectEngine: vi.fn(),
   useEngine: { subscribe: vi.fn(), getState: () => ({ state: null }) },
 }));
-vi.mock('../render/playback', () => ({ startPlayback: vi.fn() }));
+vi.mock('../render/playback', () => ({
+  startPlayback: vi.fn(() => Object.assign(vi.fn(), { resync: vi.fn() })),
+}));
 vi.mock('./link-sound', () => ({ startLinkSound: vi.fn() }));
 
 const hall: AudioDevice = { id: 'placeholder-hall', label: 'Placeholder hall output' };
@@ -13,8 +16,56 @@ const other: AudioDevice = { id: 'placeholder-other', label: 'Placeholder other 
 const listed = (device: AudioDevice): MediaDeviceInfo =>
   ({ deviceId: device.id, label: device.label, kind: 'audiooutput' }) as MediaDeviceInfo;
 
+/** A device that can stop advancing its clock without reporting a statechange, as Chromium can. */
+class HallContext extends EventTarget {
+  state: AudioContextState = 'running';
+  stopped = false;
+  private frozenAt = 0;
+  readonly sampleRate = 48_000;
+  readonly destination = {};
+  readonly setSinkId = vi.fn<(id: string) => Promise<void>>().mockResolvedValue(undefined);
+  readonly resume = vi.fn(async () => {
+    this.stopped = false;
+    this.state = 'running';
+  });
+  readonly suspend = vi.fn(async () => {
+    this.state = 'suspended';
+    this.dispatchEvent(new Event('statechange'));
+  });
+
+  get currentTime(): number {
+    if (!this.stopped) this.frozenAt = performance.now() / 1000;
+    return this.frozenAt;
+  }
+
+  createGain() {
+    return {
+      gain: { value: 1, setTargetAtTime: vi.fn() },
+      connect: (node: unknown) => node,
+      disconnect: vi.fn(),
+    };
+  }
+
+  createMediaElementSource() {
+    return { connect: (node: unknown) => node };
+  }
+
+  createAnalyser() {
+    return {
+      context: this,
+      fftSize: 2048,
+      getFloatTimeDomainData: (samples: Float32Array) => {
+        samples.fill(0.1);
+      },
+      getFloatFrequencyData: (samples: Float32Array) => {
+        samples.fill(-40);
+      },
+    };
+  }
+}
+
 /** Exercise the real audio entry point; only the browser's devices and IPC are stand-ins. */
-async function setup() {
+async function setup(context?: HallContext) {
   const mediaDevices = new EventTarget();
   const enumerate = vi.fn<() => Promise<MediaDeviceInfo[]>>().mockResolvedValue([listed(hall)]);
   Object.assign(mediaDevices, { enumerateDevices: enumerate });
@@ -28,7 +79,28 @@ async function setup() {
     .mockResolvedValue(undefined);
   const dataset: Record<string, string> = {};
   vi.stubGlobal('navigator', { mediaDevices });
-  vi.stubGlobal('document', { body: { dataset } });
+  if (context)
+    vi.stubGlobal(
+      'AudioContext',
+      class {
+        constructor() {
+          return context;
+        }
+      },
+    );
+  vi.stubGlobal('document', {
+    body: { dataset, append: vi.fn() },
+    createElement: () => ({
+      dataset: {},
+      paused: false,
+      ended: false,
+      muted: false,
+      readyState: 4,
+      currentTime: 0,
+      volume: 1,
+      remove: vi.fn(),
+    }),
+  });
   vi.stubGlobal('Audio', Probe);
   vi.stubGlobal('window', {
     drashti: {
@@ -56,6 +128,21 @@ async function setup() {
     report,
     choose: async (device: AudioDevice | null) => {
       onChosen(device);
+      await vi.advanceTimersByTimeAsync(0);
+    },
+    play: async () => {
+      const { useEngine } = await import('../engine/engine-store');
+      const state = initialEngineState();
+      state.layers.background = {
+        kind: 'media',
+        mediaId: 'placeholder-video',
+        media: 'video',
+        fit: 'fill',
+        loop: true,
+        startedAt: 0,
+      };
+      const view = { ...useEngine.getState(), state, rev: 1 };
+      vi.mocked(useEngine.subscribe).mock.calls.at(-1)?.[0](view, view);
       await vi.advanceTimersByTimeAsync(0);
     },
     changed: async () => {
@@ -151,5 +238,38 @@ describe('the hall output during a device change', () => {
     await vi.advanceTimersByTimeAsync(0);
     expect(h.dataset['sinkId']).toBe('');
     expect(h.dataset['output']).toBe('default');
+  });
+
+  it('restarts the same context when its device clock stops while its state still says running', async () => {
+    const context = new HallContext();
+    const h = await setup(context);
+    await h.choose(hall);
+    await h.play();
+    await vi.advanceTimersByTimeAsync(200);
+    context.stopped = true;
+    const before = context.currentTime;
+    context.resume.mockClear();
+    context.setSinkId.mockClear();
+    await vi.advanceTimersByTimeAsync(1500);
+    expect(context.suspend).toHaveBeenCalledTimes(1);
+    expect(context.resume).toHaveBeenCalledTimes(1);
+    expect(context.currentTime).toBeGreaterThan(before);
+    expect(h.dataset['sinkId']).toBe(hall.id);
+    expect(context.setSinkId).not.toHaveBeenCalled();
+  });
+
+  it('leaves a healthy clock alone through silence and a slow page, and after the sound is cleared', async () => {
+    const context = new HallContext();
+    const h = await setup(context);
+    await h.choose(hall);
+    await h.play();
+    await vi.advanceTimersByTimeAsync(5000);
+    expect(context.suspend).not.toHaveBeenCalled();
+    const { useEngine } = await import('../engine/engine-store');
+    const view = { ...useEngine.getState(), state: null, rev: 2 };
+    vi.mocked(useEngine.subscribe).mock.calls.at(-1)?.[0](view, view);
+    context.stopped = true;
+    await vi.advanceTimersByTimeAsync(5000);
+    expect(context.suspend).not.toHaveBeenCalled();
   });
 });
