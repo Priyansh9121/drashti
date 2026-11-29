@@ -804,11 +804,25 @@ test('the local network: the Phones panel, announcements, the ticker, and the pa
       { playlistId: show.playlistId, presentationId: pdfId },
     );
     await expect(phone.page.getByTestId('connection')).toHaveText('Connected');
+    await expect(phone.page.getByTestId('remote-tab-show')).toHaveAttribute('aria-selected', 'true');
+    await expect(phone.page.getByTestId('remote-live').locator('[data-layer="slide"]')).toContainText(
+      'Placeholder first verse',
+    );
+    await expect(phone.page.getByTestId('remote-next-button')).toHaveCount(0);
+    await expect(phone.page.getByTestId('remote-time-bars')).toHaveCount(0);
     await shot(phone.page, 'phone-remote');
     await phone.page.getByTestId('remote-tab-playlist').click();
     await expect(phone.page.getByTestId('remote-items')).toContainText('Placeholder announcements PDF');
+    await expect(phone.page.getByTestId('remote-playlist')).toHaveValue(show.playlistId);
+    await expect(phone.page.getByTestId('remote-row')).toHaveCount(3);
+    await expect(phone.page.getByTestId('remote-items')).not.toContainText(KIRTAN);
+    await expect(phone.page.getByTestId('remote-row-menu')).toHaveCount(0);
     await shot(phone.page, 'phone-remote-playlist');
+    await expect(tablet.page.getByTestId('connection')).toHaveText('Connected');
     await expect(tablet.page.getByTestId('remote-items')).toBeVisible();
+    await expect(tablet.page.getByTestId('remote-playlist')).toHaveValue(show.playlistId);
+    await expect(tablet.page.getByTestId('remote-row')).toHaveCount(3);
+    await expect(tablet.page.getByTestId('remote-items')).not.toContainText(KIRTAN);
     await shot(tablet.page, 'tablet-remote');
     await expect(stage.page.getByTestId('stage-view')).toBeVisible();
     await shot(stage.page, 'tablet-stage-display');
@@ -3110,6 +3124,12 @@ test('alpha.14’s phone playlist rows at 375 by 812 as alpha.23 has them: a PDF
       await expect(rows.locator('[data-testid="remote-item"][data-kind="media"]')).toHaveCount(0);
       const second = pages.filter({ hasText: 'Placeholder rows PDF_2' });
       await second.click();
+      await expect
+        .poll(async () => {
+          const { state } = await win.evaluate(() => (globalThis as PageGlobals).drashti.engine.snapshot());
+          return { presentationId: state.live.presentationId, slideIndex: state.layers.slide?.slideIndex };
+        })
+        .toEqual({ presentationId: pdfId, slideIndex: 1 });
       await expect(second).toHaveAttribute('data-live', 'true');
       await expect(second).toBeInViewport();
       await shot(p, 'phone-playlist-rows-375x812');
@@ -3118,6 +3138,7 @@ test('alpha.14’s phone playlist rows at 375 by 812 as alpha.23 has them: a PDF
       // before alpha.23): the picture's look, Save picture, the quick bar, Rename and Remove.
       await longPress(second);
       await expect(p.getByTestId('remote-row-menu')).toHaveCount(0);
+      await expect(second).toHaveAttribute('data-live', 'true');
       const pictureRow = (await items()).find((i) => i.kind === 'media' && i.mediaId === show.pictureMediaId);
       await expectPhoneRefuses(asks, 'GET', `/api/v1/media/${show.pictureMediaId}/look`, undefined, 'media');
       await expectPhoneRefuses(asks, 'POST', '/api/v1/quick-bar', { pins: [] }, 'computer');
@@ -3191,6 +3212,11 @@ test('alpha.14’s phone playlist rows at 375 by 812 as alpha.23 has them: a PDF
       await expect(p.getByTestId('remote-time-bars')).toHaveCount(0);
       await expect(p.getByTestId('remote-quick-bar')).toHaveCount(0);
       await expect(p.getByTestId('remote-tab-playlist')).toHaveCount(0);
+      await expect(p.getByTestId('remote-tab-show')).toHaveAttribute('aria-selected', 'true');
+      await expect(p.getByTestId('remote-tab-chat')).toBeVisible();
+      await expect(p.getByTestId('remote-flow')).toBeVisible();
+      for (const id of ['remote-row', 'remote-row-menu', 'remote-back', 'remote-next-button', 'remote-slides'])
+        await expect(p.getByTestId(id)).toHaveCount(0);
       await expectPhoneRefuses(
         asks,
         'POST',
