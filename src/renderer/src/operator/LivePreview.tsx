@@ -193,7 +193,9 @@ export function LivePreview({ bars = false }: { bars?: boolean } = {}) {
       <div
         className={cx(
           // The live border and its red underglow come and go in the same frame as the screens: no fade.
-          'relative overflow-hidden rounded-lg border-2 bg-black',
+          // A short operator window leaves useful room for the sections below LIVE without putting show
+          // controls in that scroller. The cap depends only on window height, never on rows coming or going.
+          'relative mx-auto w-full overflow-hidden rounded-lg border-2 bg-black [@media(max-height:740px)]:max-w-52',
           somethingUp && !blackout ? 'border-live-edge shadow-live' : 'border-line-strong shadow-card',
         )}
         data-testid="live-preview"
