@@ -1,18 +1,18 @@
 {
   "schema": 1,
-  "updated": "2026-11-30 22:53:09 AEDT",
+  "updated": "2026-11-30 22:57:25 AEDT",
   "publishedBase": "b27ef6de20933ca83dc523df589eae7a6f1e4aa3",
   "refs": {
     "refs/heads/phase1": "dd92a0e6f61ec4852a77fae8feae80f08596c13f",
     "refs/heads/s59-a25-livelooks": "21789995726b7104339373b2e7f632fdc7dec2c3",
     "refs/heads/s59-a22-a25x86": "446a3d629e95595bddf9f598eb7c16f9a4c066c2",
     "refs/heads/s59-a22-a25fade": "a722f5b7674cac1578a589b7f106445702fb40d7",
-    "refs/heads/s59-a25-ui3": "691cd6eb9da8ff2b87cf379ab349c71d18773052",
-    "refs/heads/s59-a25-wifiqr": "f5826f244db1c534aa3c2fa996ef37c126dc9e0a",
+    "refs/heads/s59-a25-ui3": "35921f0bd0cc51f927240ec66cefe4459e6f074e",
+    "refs/heads/s59-a25-wifiqr": "f56e4250b007bb6f728520fefeeb927179211515",
     "refs/heads/s59-a22-motionpanels": "1088cbfd11b2efcc623a5cda98908346a03907b0",
     "refs/heads/s59-a25-ui2": "cada795d52e31c1975220ff54c92852b84421f8a",
     "refs/heads/s59-cap-a25realc": "2cf5aff68b58711557a254509bb43732af178ba1"
   },
-  "bundleSha256": "883ed96b6eb11c0a691e3d4c91b7bda8277d1ad91f605e8d451d2b17335f1f3f",
+  "bundleSha256": "a1a39e5bbc6a432f3f8a6ead3fc5e24472d8a467113248e805ebb86769bfefd7",
   "excludesUncommittedFiles": true
 }
