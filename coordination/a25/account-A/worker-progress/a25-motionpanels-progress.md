@@ -87,3 +87,13 @@ BLOCKED: s59-a22-motionpanels 1088cbfd11b2efcc623a5cda98908346a03907b0: Windows 
 - 2026-12-01T10:08:34+11:00: Thursday windows: 142247673437 Secret scan (gitleaks, whole history): completed/success; 142247673849 Typecheck, lint, unit tests (Ubuntu): in_progress/None
 
 - 2026-12-01T10:09:12+11:00: CI-reader lifecycle correction: exact-process detection initially failed before stop, so restart briefly left two local READERS. Stopped only verified oldPID8349; active guardedreaderPID10869/session4162 preservesexistingcachedhistory andchecksLOW_USAGE_STOP before eachpoll. No source/test/remoteCI restart/cancellation/resubmission occurred. Currentremote46531886761 unchanged; Ubuntuunitsstillrunning.
+
+- 2026-12-01T10:12:27+11:00: Thursday windows: 142247673437 Secret scan (gitleaks, whole history): completed/success; 142247673849 Typecheck, lint, unit tests (Ubuntu): completed/success; 142256268016 End-to-end and installers (windows-latest): in_progress/None; 142256270455 End-to-end, part ${{ matrix.part }} of 3 (${{ matrix.os }}): completed/skipped; 142256271244 End-to-end in Black, part ${{ matrix.part }} of 3 (windows-latest): completed/skipped
+
+- 2026-12-01T10:12:32+11:00: Thursday windows: actual log saved for142247673849; issues[]; summaries['2026-11-30T23:09:12.4059157Z the captions model model.bin: try 2 of 3 failed (fetch failed); trying again in 15 s', '2026-11-30T23:09:12.4397091Z the captions model model.bin: try 1 of 3 failed (503); trying again in 5 s', '2026-11-30T23:09:12.4406736Z the captions model model.bin: try 2 of 3 failed (503); trying again in 15 s', '2026-11-30T23:11:38.1335424Z  Test Files  1205 passed | 2 skipped (1207)', '2026-11-30T23:11:38.1386989Z       Tests  10612 passed | 32 skipped (10644)']
+
+- 2026-12-01T10:14:17+11:00: Thursday windows: 142247673437 Secret scan (gitleaks, whole history): completed/success; 142247673849 Typecheck, lint, unit tests (Ubuntu): completed/success; 142256268016 End-to-end and installers (windows-latest): in_progress/None; 142256270455 End-to-end, part ${{ matrix.part }} of 3 (${{ matrix.os }}): completed/skipped; 142256271244 End-to-end in Black, part ${{ matrix.part }} of 3 (windows-latest): completed/skipped
+
+- 2026-12-01T10:14:17+11:00: Thursday windows: 142256270455: unused full-matrix workflow branch skipped; no log is produced by GitHub
+
+- 2026-12-01T10:14:17+11:00: Thursday windows: 142256271244: unused full-matrix workflow branch skipped; no log is produced by GitHub
