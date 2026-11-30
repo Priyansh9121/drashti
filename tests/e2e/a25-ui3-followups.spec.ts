@@ -1,4 +1,6 @@
 import { expect, test } from '@playwright/test';
+import type { Page } from '@playwright/test';
+import { gzipSync, gunzipSync } from 'node:zlib';
 import { shortcutText } from '../../src/shared/keymap';
 import type { PageGlobals } from './helpers';
 import { holdStill, LIVE_SECTIONS, openSection } from './helpers';
@@ -16,6 +18,110 @@ const SIZES = [
   { width: 1280, height: 720 },
   { width: 1410, height: 900 },
 ] as const;
+
+/** Actual native words/icons/keys inside the production buttons; no cloned or forced-visible content. */
+const nextBackFit = (win: Page) =>
+  win.evaluate(() => {
+    const rect = (r: DOMRect) => ({ x: r.x, y: r.y, width: r.width, height: r.height });
+    const buttons = ['show-back', 'show-next'].map((id) => {
+      const el = document.querySelector(`[data-testid="${id}"]`);
+      if (!(el instanceof HTMLElement)) throw new Error(`Missing actual ${id}`);
+      const box = el.getBoundingClientRect();
+      const style = getComputedStyle(el);
+      const innerLeft = box.left + parseFloat(style.borderLeftWidth) + parseFloat(style.paddingLeft);
+      const innerRight = box.right - parseFloat(style.borderRightWidth) - parseFloat(style.paddingRight);
+      const parts = [];
+      for (const child of el.childNodes) {
+        if (child instanceof Element) {
+          if (child.getClientRects().length === 0) continue;
+          const partStyle = getComputedStyle(child);
+          if (partStyle.position === 'absolute' || partStyle.position === 'fixed') continue;
+          parts.push({
+            kind: child.tagName.toLowerCase(),
+            text: child.textContent.trim(),
+            rect: rect(child.getBoundingClientRect()),
+            marginLeft: partStyle.marginLeft,
+            marginRight: partStyle.marginRight,
+          });
+        } else if (child.nodeType === Node.TEXT_NODE && child.textContent?.trim()) {
+          const range = document.createRange();
+          range.selectNodeContents(child);
+          parts.push({
+            kind: 'word',
+            text: child.textContent.trim(),
+            rect: rect(range.getBoundingClientRect()),
+            marginLeft: '0px',
+            marginRight: '0px',
+          });
+        }
+      }
+      if (parts.length === 0) throw new Error(`No actual content measured in ${id}`);
+      const left = Math.min(...parts.map((p) => p.rect.x));
+      const right = Math.max(...parts.map((p) => p.rect.x + p.rect.width));
+      return {
+        id,
+        rect: rect(box),
+        innerLeft,
+        innerRight,
+        paddingLeft: style.paddingLeft,
+        paddingRight: style.paddingRight,
+        gap: style.columnGap,
+        requiredWidth: right - left + box.width - (innerRight - innerLeft),
+        fitsPadding: left >= innerLeft - 0.5 && right <= innerRight + 0.5,
+        keyShown: parts.some((p) => p.kind === 'kbd'),
+        parts,
+      };
+    });
+    const next = document.querySelector('[data-testid="show-next"]');
+    const group = next?.parentElement;
+    const picture = document.querySelector('[data-testid="next-up"]');
+    if (!group || !picture) throw new Error('Missing actual Next/Back row or next picture');
+    const style = getComputedStyle(group);
+    return {
+      contentWidth: group.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight),
+      gap: style.columnGap,
+      picture: rect(picture.getBoundingClientRect()),
+      buttons,
+    };
+  });
+
+/** Full supported width sweep in this owned new spec; the original native width guards remain read-only. */
+async function sweepNextBackFit(win: Page) {
+  const splitter = win.getByRole('separator', { name: 'Resize the live column', exact: true });
+  await expect(splitter).toHaveAttribute('aria-valuemin', '300');
+  await expect(splitter).toHaveAttribute('aria-valuemax', '620');
+  const initial = Number(await splitter.getAttribute('aria-valuenow'));
+  const box = await splitter.boundingBox();
+  if (!box) throw new Error('Missing actual live-column splitter');
+  const x = box.x + box.width / 2;
+  const y = box.y + box.height / 2;
+  const records = [];
+  await win.mouse.move(x, y);
+  await win.mouse.down();
+  try {
+    for (let width = 300; width <= 620; width++) {
+      await win.mouse.move(x + initial - width, y);
+      await expect(splitter).toHaveAttribute('aria-valuenow', String(width));
+      const fit = await nextBackFit(win);
+      const [back, next] = fit.buttons;
+      if (!back || !next) throw new Error('Both real navigation buttons must be measured');
+      expect(back.keyShown, `both keys or neither at column ${String(width)}`).toBe(next.keyShown);
+      expect(back.rect.width, `equal navigation targets at column ${String(width)}`).toBe(next.rect.width);
+      for (const button of fit.buttons)
+        expect(
+          button.fitsPadding,
+          `${button.id} contains every word/icon/key at column ${String(width)}`,
+        ).toBe(true);
+      expect(back.rect.x + back.rect.width).toBeLessThanOrEqual(next.rect.x);
+      expect(next.rect.x + next.rect.width).toBeLessThanOrEqual(fit.picture.x);
+      if (width >= 380) expect(next.keyShown, 'both keys at the default width and wider').toBe(true);
+      records.push({ width, ...fit });
+    }
+  } finally {
+    await win.mouse.up();
+  }
+  return records;
+}
 
 for (const { name, contentWidth } of [
   {
@@ -161,6 +267,7 @@ for (const { name, contentWidth } of [
         await settleControls();
       }
       const atRest = await read();
+      const fitAtRest = await nextBackFit(win);
       expect(atRest.keysHidden).toBe(true);
       expect(atRest.next.seen).toBe(false);
       expect(atRest.undo.seen).toBe(false);
@@ -175,6 +282,7 @@ for (const { name, contentWidth } of [
       );
       const alt = await read();
       expect(alt.controls).toEqual(atRest.controls);
+      expect(await nextBackFit(win)).toEqual(fitAtRest);
       await win.keyboard.up('Alt');
       await expect.poll(async () => (await read()).keysHidden).toBe(true);
       const released = await read();
@@ -183,10 +291,11 @@ for (const { name, contentWidth } of [
       await expect.poll(async () => (await read()).undo.seen).toBe(true);
       const helpOn = await read();
       expect(helpOn.controls).toEqual(atRest.controls);
+      expect(await nextBackFit(win)).toEqual(fitAtRest);
       await help.click();
       await expect(help).toHaveAttribute('aria-pressed', 'false');
       expect(await snapshot(win)).toEqual(hallBefore);
-      const evidence = { atRest, alt, released, helpOn };
+      const evidence = { atRest, alt, released, helpOn, fitAtRest };
       console.log('ui3-alt-hint-diagnosis', JSON.stringify(evidence));
       await test.info().attach('ui3-alt-hint-diagnosis.json', {
         body: Buffer.from(JSON.stringify(evidence)),
@@ -199,6 +308,38 @@ for (const { name, contentWidth } of [
           message: "Pro Mode at 1024 × 645: Next's key shown with Alt (same verdict as help-switch:319)",
         })
         .toBe(true);
+      await win.keyboard.up('Alt');
+      if (contentWidth === null) {
+        await help.click();
+        await expect(help).toHaveAttribute('aria-pressed', 'true');
+        await sizeOperatorWindow(app, win, { width: 1280, height: 800 });
+        const pro = await sweepNextBackFit(win);
+        await chooseMenuItem(app, 'switch-mode');
+        await expect(win.getByTestId('simple-mode')).toBeVisible();
+        const simple = await sweepNextBackFit(win);
+        const json = JSON.stringify({ pro, simple });
+        const packed = gzipSync(Buffer.from(json));
+        expect(packed.length, 'lossless full sweep evidence stays within the report bound').toBeLessThan(
+          262_144,
+        );
+        expect(gunzipSync(packed).toString()).toBe(json);
+        await test.info().attach('ui3-nextback-full-width-sweep.json.gz', {
+          body: packed,
+          contentType: 'application/gzip',
+        });
+        const sampleWidths = [300, 320, 326, 328, 330, 332, 336, 340, 346, 356, 364, 380, 620];
+        console.log(
+          'ui3-nextback-full-width-sweep',
+          JSON.stringify({ pro: pro.length, simple: simple.length }),
+        );
+        console.log(
+          'ui3-nextback-fit-samples',
+          JSON.stringify({
+            pro: pro.filter((r) => sampleWidths.includes(r.width)),
+            simple: simple.filter((r) => sampleWidths.includes(r.width)),
+          }),
+        );
+      }
     } finally {
       await app.close();
     }
