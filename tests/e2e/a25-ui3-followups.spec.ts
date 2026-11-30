@@ -17,158 +17,193 @@ const SIZES = [
   { width: 1410, height: 900 },
 ] as const;
 
-test('Alt hint diagnosis: native Alt reveals Next at 1024 × 645 after quick-bar and Undo setup', async () => {
-  const { app } = await launchApp({ DRASHTI_TEST_UNDO_LINE: '1' });
-  try {
-    const win = await operatorPage(app);
-    await operatorReady(win);
-    expect(
-      (
-        await win.evaluate(() =>
-          (globalThis as PageGlobals).drashti.quickBar.set([
-            { kind: 'message', templateId: 'placeholder-message-1', label: 'Placeholder hello' },
-            { kind: 'message', templateId: 'placeholder-message-2', label: 'Placeholder thanks' },
-          ]),
-        )
-      ).ok,
-    ).toBe(true);
-    await expect(win.getByTestId('quick-bar').getByRole('button')).toHaveCount(2);
-    expect(
-      (
-        await win.evaluate(
-          (look) =>
-            (globalThis as PageGlobals).drashti.lowerThirds.save(null, {
-              lines: ['Placeholder one', 'Placeholder title', ''],
-              look,
-              where: 'hall',
-              animation: 'fade-quick',
-            }),
-          DEFAULT_LOWER_THIRD_LOOK,
-        )
-      ).ok,
-    ).toBe(true);
-    await openSection(win, 'lower-thirds');
-    await win.getByTestId('lower-thirds-panel').getByTestId('lower-third-delete').click();
-    await expect(win.getByTestId('undo-removal')).toContainText('Deleted “Placeholder one”');
-    // Match the failed test's viewport request, rather than changing its column or native-window geometry.
-    await win.setViewportSize(SIZES[0]);
-    await expect.poll(() => win.evaluate(() => [window.innerWidth, window.innerHeight])).toEqual([1024, 645]);
-    const help = win.getByTestId('help-toggle');
-    await expect(help).toHaveAttribute('aria-pressed', 'false');
-    const read = () =>
-      win.evaluate(() => {
-        const rect = (el: Element) => {
-          const r = el.getBoundingClientRect();
-          return { x: r.x, y: r.y, width: r.width, height: r.height };
-        };
-        const key = (selector: string) => {
-          const el = document.querySelector(selector);
-          if (!el) throw new Error(`Missing real key: ${selector}`);
-          const style = getComputedStyle(el);
-          const ancestors = [];
-          for (let at: Element | null = el; at; at = at.parentElement) {
-            const s = getComputedStyle(at);
-            ancestors.push({ tag: at.tagName, visibility: s.visibility, opacity: s.opacity });
-          }
-          return {
-            rect: rect(el),
-            display: style.display,
-            visibility: style.visibility,
-            opacity: style.opacity,
-            className: el.getAttribute('class'),
-            seen:
-              el.getBoundingClientRect().width > 1 &&
-              ancestors.every((a) => a.visibility === 'visible' && Number(a.opacity) >= 0.05),
+for (const { name, contentWidth } of [
+  {
+    name: 'Alt hint diagnosis: native Alt reveals Next at 1024 × 645 after quick-bar and Undo setup',
+    contentWidth: null,
+  },
+  {
+    name: 'Windows width diagnosis: native Alt reveals Next with the retained 330px effective content width',
+    contentWidth: 330,
+  },
+] as const) {
+  test(name, async () => {
+    const { app } = await launchApp({ DRASHTI_TEST_UNDO_LINE: '1' });
+    try {
+      const win = await operatorPage(app);
+      await operatorReady(win);
+      expect(
+        (
+          await win.evaluate(() =>
+            (globalThis as PageGlobals).drashti.quickBar.set([
+              { kind: 'message', templateId: 'placeholder-message-1', label: 'Placeholder hello' },
+              { kind: 'message', templateId: 'placeholder-message-2', label: 'Placeholder thanks' },
+            ]),
+          )
+        ).ok,
+      ).toBe(true);
+      await expect(win.getByTestId('quick-bar').getByRole('button')).toHaveCount(2);
+      expect(
+        (
+          await win.evaluate(
+            (look) =>
+              (globalThis as PageGlobals).drashti.lowerThirds.save(null, {
+                lines: ['Placeholder one', 'Placeholder title', ''],
+                look,
+                where: 'hall',
+                animation: 'fade-quick',
+              }),
+            DEFAULT_LOWER_THIRD_LOOK,
+          )
+        ).ok,
+      ).toBe(true);
+      await openSection(win, 'lower-thirds');
+      await win.getByTestId('lower-thirds-panel').getByTestId('lower-third-delete').click();
+      await expect(win.getByTestId('undo-removal')).toContainText('Deleted “Placeholder one”');
+      // Match the failed test's viewport request, rather than changing its column or native-window geometry.
+      await win.setViewportSize(SIZES[0]);
+      await expect
+        .poll(() => win.evaluate(() => [window.innerWidth, window.innerHeight]))
+        .toEqual([1024, 645]);
+      const help = win.getByTestId('help-toggle');
+      await expect(help).toHaveAttribute('aria-pressed', 'false');
+      const read = () =>
+        win.evaluate(() => {
+          const rect = (el: Element) => {
+            const r = el.getBoundingClientRect();
+            return { x: r.x, y: r.y, width: r.width, height: r.height };
           };
-        };
-        const next = document.querySelector('[data-testid="show-next"]');
-        const group = next?.parentElement;
-        if (!next || !group) throw new Error('Missing real Next group');
-        const groupStyle = getComputedStyle(group);
-        return {
-          viewport: [window.innerWidth, window.innerHeight],
-          focused: document.hasFocus(),
-          keysHidden: document.documentElement.hasAttribute('data-keys-hidden'),
-          rootFontSize: getComputedStyle(document.documentElement).fontSize,
-          next: key('[data-testid="show-next"] kbd'),
-          undo: key('[data-testid="undo-removal"] kbd'),
-          group: {
-            rect: rect(group),
-            computedWidth: groupStyle.width,
-            contentWidth:
-              group.clientWidth - parseFloat(groupStyle.paddingLeft) - parseFloat(groupStyle.paddingRight),
-            containerName: groupStyle.containerName,
-            containerType: groupStyle.containerType,
-            paddingLeft: groupStyle.paddingLeft,
-            paddingRight: groupStyle.paddingRight,
-          },
-          controls: [
-            ...document.querySelectorAll(
-              '[data-zone="bar"] button, [data-testid="quick-bar"] button, [data-testid="show-back"], [data-testid="show-next"], [data-testid="show-oops"], [data-testid="undo-removal"] button',
-            ),
-          ]
-            .filter((el) => el.getClientRects().length > 0 && !el.matches('[data-what-is-this]'))
-            .map((el) => ({
-              name: el.getAttribute('data-testid') ?? el.getAttribute('aria-label') ?? el.textContent.trim(),
+          const key = (selector: string) => {
+            const el = document.querySelector(selector);
+            if (!el) throw new Error(`Missing real key: ${selector}`);
+            const style = getComputedStyle(el);
+            const ancestors = [];
+            for (let at: Element | null = el; at; at = at.parentElement) {
+              const s = getComputedStyle(at);
+              ancestors.push({ tag: at.tagName, visibility: s.visibility, opacity: s.opacity });
+            }
+            return {
               rect: rect(el),
-            })),
-        };
+              display: style.display,
+              visibility: style.visibility,
+              opacity: style.opacity,
+              className: el.getAttribute('class'),
+              seen:
+                el.getBoundingClientRect().width > 1 &&
+                ancestors.every((a) => a.visibility === 'visible' && Number(a.opacity) >= 0.05),
+            };
+          };
+          const next = document.querySelector('[data-testid="show-next"]');
+          const group = next?.parentElement;
+          if (!next || !group) throw new Error('Missing real Next group');
+          const groupStyle = getComputedStyle(group);
+          return {
+            viewport: [window.innerWidth, window.innerHeight],
+            focused: document.hasFocus(),
+            keysHidden: document.documentElement.hasAttribute('data-keys-hidden'),
+            rootFontSize: getComputedStyle(document.documentElement).fontSize,
+            next: key('[data-testid="show-next"] kbd'),
+            undo: key('[data-testid="undo-removal"] kbd'),
+            group: {
+              rect: rect(group),
+              computedWidth: groupStyle.width,
+              contentWidth:
+                group.clientWidth - parseFloat(groupStyle.paddingLeft) - parseFloat(groupStyle.paddingRight),
+              containerName: groupStyle.containerName,
+              containerType: groupStyle.containerType,
+              paddingLeft: groupStyle.paddingLeft,
+              paddingRight: groupStyle.paddingRight,
+            },
+            controls: [
+              ...document.querySelectorAll(
+                '[data-zone="bar"] button, [data-testid="quick-bar"] button, [data-testid="show-back"], [data-testid="show-next"], [data-testid="show-oops"], [data-testid="undo-removal"] button',
+              ),
+            ]
+              .filter((el) => el.getClientRects().length > 0 && !el.matches('[data-what-is-this]'))
+              .map((el) => ({
+                name:
+                  el.getAttribute('data-testid') ?? el.getAttribute('aria-label') ?? el.textContent.trim(),
+                rect: rect(el),
+              })),
+          };
+        });
+      const settleControls = async () => {
+        let last = '';
+        let since = Date.now();
+        await expect
+          .poll(async () => {
+            const controls = JSON.stringify((await read()).controls);
+            if (controls !== last) {
+              last = controls;
+              since = Date.now();
+            }
+            return Date.now() - since >= 600;
+          })
+          .toBe(true);
+      };
+      await settleControls();
+      // The retained same-source Windows run loses 10px to its thin scroll gutter (Mac loses none).
+      // Reach that effective content width with the actual splitter, using native pointer input only.
+      if (contentWidth !== null) {
+        const splitter = win.getByRole('separator', { name: 'Resize the live column', exact: true });
+        const before = Number(await splitter.getAttribute('aria-valuenow'));
+        const delta = (await read()).group.contentWidth - contentWidth;
+        const box = await splitter.boundingBox();
+        if (!box) throw new Error('Missing real live-column splitter');
+        const x = box.x + box.width / 2;
+        const y = box.y + box.height / 2;
+        await win.mouse.move(x, y);
+        await win.mouse.down();
+        await win.mouse.move(x + delta, y);
+        await win.mouse.up();
+        await expect(splitter).toHaveAttribute('aria-valuenow', String(before - delta));
+        await expect.poll(async () => (await read()).group.contentWidth).toBe(contentWidth);
+        await settleControls();
+      }
+      const atRest = await read();
+      expect(atRest.keysHidden).toBe(true);
+      expect(atRest.next.seen).toBe(false);
+      expect(atRest.undo.seen).toBe(false);
+      const hallBefore = await snapshot(win);
+      await win.keyboard.down('Alt');
+      await expect.poll(async () => (await read()).keysHidden).toBe(false);
+      await expect.poll(async () => (await read()).undo.seen).toBe(true);
+      await holdStill(
+        async () => (await read()).undo.seen,
+        600,
+        'native Alt is held and an independent, non-width-gated real key remains visible',
+      );
+      const alt = await read();
+      expect(alt.controls).toEqual(atRest.controls);
+      await win.keyboard.up('Alt');
+      await expect.poll(async () => (await read()).keysHidden).toBe(true);
+      const released = await read();
+      await help.click();
+      await expect(help).toHaveAttribute('aria-pressed', 'true');
+      await expect.poll(async () => (await read()).undo.seen).toBe(true);
+      const helpOn = await read();
+      expect(helpOn.controls).toEqual(atRest.controls);
+      await help.click();
+      await expect(help).toHaveAttribute('aria-pressed', 'false');
+      expect(await snapshot(win)).toEqual(hallBefore);
+      const evidence = { atRest, alt, released, helpOn };
+      console.log('ui3-alt-hint-diagnosis', JSON.stringify(evidence));
+      await test.info().attach('ui3-alt-hint-diagnosis.json', {
+        body: Buffer.from(JSON.stringify(evidence)),
+        contentType: 'application/json',
       });
-    let last = '';
-    let since = Date.now();
-    await expect
-      .poll(async () => {
-        const controls = JSON.stringify((await read()).controls);
-        if (controls !== last) {
-          last = controls;
-          since = Date.now();
-        }
-        return Date.now() - since >= 600;
-      })
-      .toBe(true);
-    const atRest = await read();
-    expect(atRest.keysHidden).toBe(true);
-    expect(atRest.next.seen).toBe(false);
-    expect(atRest.undo.seen).toBe(false);
-    const hallBefore = await snapshot(win);
-    await win.keyboard.down('Alt');
-    await expect.poll(async () => (await read()).keysHidden).toBe(false);
-    await expect.poll(async () => (await read()).undo.seen).toBe(true);
-    await holdStill(
-      async () => (await read()).undo.seen,
-      600,
-      'native Alt is held and an independent, non-width-gated real key remains visible',
-    );
-    const alt = await read();
-    expect(alt.controls).toEqual(atRest.controls);
-    await win.keyboard.up('Alt');
-    await expect.poll(async () => (await read()).keysHidden).toBe(true);
-    const released = await read();
-    await help.click();
-    await expect(help).toHaveAttribute('aria-pressed', 'true');
-    await expect.poll(async () => (await read()).undo.seen).toBe(true);
-    const helpOn = await read();
-    expect(helpOn.controls).toEqual(atRest.controls);
-    await help.click();
-    await expect(help).toHaveAttribute('aria-pressed', 'false');
-    expect(await snapshot(win)).toEqual(hallBefore);
-    const evidence = { atRest, alt, released, helpOn };
-    console.log('ui3-alt-hint-diagnosis', JSON.stringify(evidence));
-    await test.info().attach('ui3-alt-hint-diagnosis.json', {
-      body: Buffer.from(JSON.stringify(evidence)),
-      contentType: 'application/json',
-    });
-    // Retain the existing test's unconditional visibility verdict and its normal 20-second polling limit.
-    await win.keyboard.down('Alt');
-    await expect
-      .poll(async () => (await read()).next.seen, {
-        message: "Pro Mode at 1024 × 645: Next's key shown with Alt (same verdict as help-switch:319)",
-      })
-      .toBe(true);
-  } finally {
-    await app.close();
-  }
-});
+      // Retain the existing test's unconditional visibility verdict and its normal 20-second polling limit.
+      await win.keyboard.down('Alt');
+      await expect
+        .poll(async () => (await read()).next.seen, {
+          message: "Pro Mode at 1024 × 645: Next's key shown with Alt (same verdict as help-switch:319)",
+        })
+        .toBe(true);
+    } finally {
+      await app.close();
+    }
+  });
+}
 
 test('native Mod+Enter goes only the ready manual cue, with Help, motion and window changes; Space keeps Next', async () => {
   const { app, win, ids } = await setupVideoCue();
