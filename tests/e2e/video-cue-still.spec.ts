@@ -1252,3 +1252,69 @@ for (const mode of ['pro', 'simple'] as const)
       await app.close();
     }
   });
+
+for (const mode of ['pro', 'simple'] as const)
+  test(`${mode} Mode: short LIVE keeps its frame at the controls' edges and its minimum-width buttons hold their words`, async () => {
+    const { app } = await launchApp();
+    try {
+      const win = await operatorPage(app);
+      await operatorReady(win);
+      await slidesUp(win);
+      if (mode === 'simple') {
+        await win.evaluate(() => (globalThis as PageGlobals).drashti.app.setMode('simple'));
+        await expect(win.getByTestId('simple-mode')).toBeVisible();
+      }
+      await sizeOperatorWindow(app, win, { width: 1280, height: 720 });
+      await settledStill(win, stillOf(mode), `${mode} short preview frame`);
+      const faults = await win.evaluate(() => {
+        const box = (id: string) => {
+          const el = document.querySelector(`[data-testid="${id}"]`);
+          if (!el) throw new Error(`no ${id}`);
+          return el.getBoundingClientRect();
+        };
+        const picture = box('live-preview');
+        const out: string[] = [];
+        if (picture.width < 280) out.push(`preview width ${String(picture.width)} < 280`);
+        if (Math.abs(picture.left - box('show-back').left) > 0.5) out.push('preview left misses Back');
+        if (Math.abs(picture.right - box('next-up').right) > 0.5) out.push('preview right misses Next up');
+        return out;
+      });
+      const splitter = win.getByRole('separator', { name: 'Resize the live column', exact: true });
+      await splitter.focus();
+      await splitter.press('Home');
+      await expect(splitter).toHaveAttribute('aria-valuenow', '300');
+      await settledStill(win, stillOf(mode), `${mode} minimum-width control padding`);
+      faults.push(
+        ...(await win.evaluate(() => {
+          const out: string[] = [];
+          for (const id of ['show-back', 'show-next']) {
+            const button = document.querySelector(`[data-testid="${id}"]`);
+            if (!button) throw new Error(`no ${id}`);
+            const box = button.getBoundingClientRect();
+            const style = getComputedStyle(button);
+            const left = box.left + parseFloat(style.borderLeftWidth) + parseFloat(style.paddingLeft);
+            const right = box.right - parseFloat(style.borderRightWidth) - parseFloat(style.paddingRight);
+            for (const part of button.childNodes) {
+              let rect: DOMRect | null = null;
+              if (part instanceof Element) {
+                const position = getComputedStyle(part).position;
+                if (!part.getClientRects().length || position === 'absolute' || position === 'fixed')
+                  continue;
+                rect = part.getBoundingClientRect();
+              } else if (part.nodeType === Node.TEXT_NODE && (part.nodeValue ?? '').trim()) {
+                const range = document.createRange();
+                range.selectNodeContents(part);
+                rect = range.getBoundingClientRect();
+              }
+              if (rect && rect.width > 0 && (rect.left < left - 0.5 || rect.right > right + 0.5))
+                out.push(`${id}: content runs past its padding`);
+            }
+          }
+          return out;
+        })),
+      );
+      expect(faults, 'full-width frame and minimum-width button contents').toEqual([]);
+    } finally {
+      await app.close();
+    }
+  });
