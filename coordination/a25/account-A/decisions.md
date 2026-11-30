@@ -1,7 +1,9 @@
-# Account A decisions 2026-11-30 23:09:14 AEDT
+# Account A decisions — 2026-11-30 23:32:14 AEDT
 
-B10 practicecue is audit-only now: A ui3 successor owns the confirmed raw-pointer Go/Cancel practice-isolation fix within VideoCueStrip/actions/ownspec. Do not duplicate its source. The first W request was superseded before this finding; it is being withdrawn,1/2Wused. A authorizes secondW only after causalred/fix and full gates.
+SCAN CLEARED: lossless Git-blob object inventories pass full all-ref and export secret scans with unchanged guards. Unpublished bad metadata was backed up and rebuilt without force. No application branch changed.
 
-Motionpanels Windows independently certified118/0/0,all16actualcasepaths,11files144selectedunits,Ubuntu10493/32inheritedskips; exacttree/parent. Macpending,noMERGE. Supporting JSON now exported under notes/logs/lead.
+One infrastructure replacement authorized per unchanged clean head: cap2cf5aff68 Mac diagnosticrepeat1/keep=1/global slot2; ui2 0ddab81de Windowsrepeat1 full13spec/13units; ui3 add61b9472 Windows full saved final manifest; wifi21a9b7807 Windows9spec/23units. All NOT RUN and prior red/withdrawn counts stay recorded. Other Mac asks remain held pending lead slots.
 
-Kit/manifest/Depthproposal/designHTML support files are now present in notes, with original/export hashes. Native/private installed dependencies stay on A. B may prepare source/patches; A does final native checks/render/release.
+B10 remains audit-only: A ui3 owns and fixed actual Go/Cancel/Enter practice isolation at add61b9472;399 units+6 own cases green. B may independently audit other supported practice paths and report causal proof.
+
+B07 must review lossless reporting delta red21246ed74/fix0ddab81de and follow corrected-source replacement CI, rather than certify old cada795d5 from173/519 counts. B06 motionpanels frozen1088cbfd1 unchanged; Windows independently certified118/0/0,Mac still pending.

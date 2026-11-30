@@ -1,8 +1,8 @@
 {
-  "date": "2026-11-30 23:01:22 AEDT",
+  "date": "2026-11-30 23:11:45 AEDT",
   "branch": "s59-a25-ui3",
-  "head": "0cb58013573fa35cc7cec4504b935a18dc60412d",
-  "status": "SUPERSEDED by lead item42 MUST; Windows1 withdrawal requested; no native verdict; source reopened only in owned action/strip/tests scope",
+  "head": "add61b9472c4ed0c70a0a7df2a5c0fc6d6c55c05",
+  "status": "BLOCKED: Windows2 NOT RUN; pre-push all-ref secret scan refused14matches; Mac0/2held; no new-head native verdict",
   "repeat": 1,
   "specs": [
     "tests/e2e/a25-ui3-followups.spec.ts",
@@ -68,25 +68,40 @@
   ],
   "requests": {
     "windows": [
-      "a25-ui3-1130-230138-58686"
+      "a25-ui3-1130-230138-58686",
+      "a25-ui3-1130-231202-62129"
     ],
     "macos": []
   },
   "local": {
     "units": {
       "files": 33,
-      "passed": 397,
+      "passed": 399,
       "failed": 0,
       "skipped": 0,
-      "log": "finish-joined.log"
+      "log": "practice-joined.log"
     },
     "native": {
-      "passed": 5,
+      "passed": 6,
       "failed": 0,
       "skipped": 0,
       "retries": 0,
-      "seconds": 26.3,
-      "log": "finish-joined.log"
+      "seconds": 30.6,
+      "log": "practice-joined.log"
+    },
+    "item42_red": {
+      "head": "3b163391a",
+      "unit_passed": 7,
+      "unit_failed": 1,
+      "native_failed": 1,
+      "native_passed": 0,
+      "native_skipped": 0,
+      "log": "practice-red.log"
+    },
+    "item42_fix": {
+      "head": "add61b9472c4ed0c70a0a7df2a5c0fc6d6c55c05",
+      "file": "src/renderer/src/operator/actions.ts",
+      "behavior": "blocks direct Go/Cancel command at dispatch while Practice is on; geometry and outside-practice normal/automatic semantics retained"
     },
     "notice_red": {
       "head": "35921f0bd",
@@ -95,7 +110,7 @@
       "skipped": 0,
       "log": "finish-red-observed.log"
     },
-    "static": "all3exact nonincremental typechecks/eslint/Prettier/Unicode/build/diff0; finish-joined.log"
+    "static": "all3exacttypes/eslint/Prettier/Unicode/build/diff0; practice-joined.log"
   },
   "open": [
     "Mac globally reserved lead slot and actual Windows/Mac acceptance results",
@@ -107,18 +122,18 @@
     "13": "Defer all redesign to alpha.26 (Recommended)",
     "55_title": "Keep current layout; defer title reclaim to alpha.26 (Recommended)"
   },
-  "tree": "fa7f25f0d85927350b1704cd41ded83c7454d443",
+  "tree": "08e2fc0f741fa12647ba9c3ecd17b9af549f75e1",
   "phase1": "dd92a0e6f61ec4852a77fae8feae80f08596c13f",
   "allowance": {
     "windows_total": 2,
-    "windows_used": 1,
+    "windows_used": 2,
     "macos_total": 2,
     "macos_used": 0
   },
   "file_commits": {
     "tests/e2e/a25-ui3-followups.spec.ts": {
       "gitObjectType": "blob",
-      "oid": "67c7fbb1ecde7d4dd8504bbdb03e0e50d2b68b5c"
+      "oid": "58a62708c67f9f5161989349275f0480f8325d15"
     },
     "tests/e2e/keys-sheet.spec.ts": {
       "gitObjectType": "blob",
@@ -258,7 +273,7 @@
     },
     "src/renderer/src/operator/cue-go-action.test.ts": {
       "gitObjectType": "blob",
-      "oid": "84c3aa17fb7a2e57ba8b269eb4059cf977cc14eb"
+      "oid": "3f43208bd6b41a92e648e39d30bf932f9c022f62"
     },
     "src/renderer/src/operator/actions-import.test.ts": {
       "gitObjectType": "blob",
@@ -357,5 +372,23 @@
     "source": "0cb58013573fa35cc7cec4504b935a18dc60412d",
     "use": "old-source information only; superseded by item42 MUST; ask1/2 remains used",
     "native_counts": null
+  },
+  "request_policy": "Windows1withdrawn remains used; only Windows2 now, no blind rerun; Mac held until specific global lead slot",
+  "windows2_result": {
+    "request": "a25-ui3-1130-231202-62129",
+    "run": null,
+    "status": "NOT RUN",
+    "cause": "Dispatcher pre-push gitleaks --all found14redacted matches",
+    "native_counts": null,
+    "source": "add61b9472c4ed0c70a0a7df2a5c0fc6d6c55c05"
+  },
+  "external_scan_blocker": {
+    "commit": "cceae57d97baab72f6d3aa1d4de6a22aa7787df4",
+    "ref": "refs/heads/s59-a25-account-sync",
+    "findings": 14,
+    "ownHeadAncestorFindings": 0,
+    "allValuesVerifiedGitBlobIds": true,
+    "sanitized_report": "secret-scan-locations-sanitized.json",
+    "classification": "secret-scan-finding-classification.json"
   }
 }

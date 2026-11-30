@@ -1,5 +1,5 @@
 {
-  "updated": "2026-11-30 22:55:55 AEDT",
+  "updated": "2026-11-30 23:21:47 AEDT",
   "piece": "caprealc",
   "who": "cap-a25realc",
   "branch": "s59-cap-a25realc",
@@ -50,23 +50,32 @@
     ],
     "expected_e2e_cases": 2,
     "expected_selected_units": 35,
-    "request": null,
-    "used": 0,
+    "request": "cap-a25realc-1130-231328-63044",
+    "used": 1,
     "allowance": 1,
-    "capacity": "WAITING_FOR_LEAD_RESERVATION",
-    "capacity_last_checked": "2026-11-30 22:55:55 AEDT",
+    "capacity": "RESERVED_BY_RELEASE_LEAD_GLOBAL_MAC_SLOT_2",
+    "capacity_last_checked": "2026-11-30 23:11:08 AEDT",
     "observed_active_mac": [
-      {
-        "id": "a25-ui2-1130-200523-98201",
-        "status": "running",
-        "run": 46389472256
-      },
       {
         "id": "a22-motionpanels-1130-221154-18781",
         "status": "running",
         "run": 46407175830
       }
-    ]
+    ],
+    "capacity_reserved_at": "2026-11-30 23:13:28 AEDT",
+    "submitted_at": "2026-11-30 23:13:28 AEDT",
+    "keep_reports": false,
+    "retention": "No remote run/artifacts exist. Request result copied to diagnose-request-result.txt; retention watcher exited on failed dispatcher state.",
+    "dispatch_status": "failed",
+    "run": null,
+    "result": "NOT RUN: pre-push gitleaks rejected push with14findings",
+    "actual_e2e_counts": null,
+    "actual_selected_unit_counts": null,
+    "finding_metadata": "diagnose-gitleaks-safe-metadata.json",
+    "findings_outside_source": 14,
+    "finding_ref": "s59-a25-account-sync",
+    "finding_commit": "cceae57d97baab72f6d3aa1d4de6a22aa7787df4",
+    "artifact_retention_result": "No remote artifacts were created; actual request failure and safe detector metadata retained locally."
   },
   "reserved_final": {
     "specs": [
@@ -104,5 +113,14 @@
     "availablePct": 63,
     "swapUsedMB": 25.12,
     "holdNewHeavy": false
+  },
+  "status": "BLOCKED_LEAD_INFRA_HOLD",
+  "final_line": "BLOCKED: s59-cap-a25realc 2cf5aff68b58711557a254509bb43732af178ba1; lead infrastructure hold pending explicit SCAN CLEARED and separate replacement authorization. Diagnostic cap-a25realc-1130-231328-63044 NOT RUN, diagnostic1/1 used; final Windows/Mac repeat2 pair0/1 each untouched. Local425/425 and all required checks remain recorded; native cause unresolved.",
+  "infra_hold": {
+    "recorded_at": "2026-11-30 23:21:47 AEDT",
+    "source": "Release lead instruction in current chat",
+    "scanner_cleared": false,
+    "replacement_authorized": false,
+    "rule": "Hold every new CI submission/queue append; SCAN CLEARED and separate replacement authorization both required; no NOT RUN retry or allowance spend."
   }
 }

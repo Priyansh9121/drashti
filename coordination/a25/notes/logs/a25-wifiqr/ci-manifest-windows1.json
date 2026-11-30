@@ -1,0 +1,75 @@
+{
+  "status": "ASSEMBLED LOCAL GREEN; source frozen before authorized Windows1final ask; Mac held without lead slot",
+  "worktree": "a25-wifiqr",
+  "branch": "s59-a25-wifiqr",
+  "windows_used": 1,
+  "windows_limit": 2,
+  "mac_used": 0,
+  "mac_limit": 2,
+  "repeat": 1,
+  "specs": [
+    "tests/e2e/wifi-qr.spec.ts",
+    "tests/e2e/network-pairing.spec.ts",
+    "tests/e2e/network.spec.ts",
+    "tests/e2e/phone-pages.spec.ts",
+    "tests/e2e/report-problem.spec.ts",
+    "tests/e2e/live-sections.spec.ts",
+    "tests/e2e/operator-fit.spec.ts",
+    "tests/e2e/a11y-keyboard.spec.ts",
+    "tests/e2e/simple-mode-switch.spec.ts"
+  ],
+  "unit": [
+    "src/shared/wifi-qr.test.ts",
+    "src/main/network/wifi-credential-store.test.ts",
+    "src/main/network/wifi-join.test.ts",
+    "src/main/network/wifi-privacy.test.ts",
+    "src/renderer/src/network/wifi-join.test.ts",
+    "src/renderer/src/network/qr-private.test.ts",
+    "src/main/network/network-service.test.ts",
+    "src/main/network/server.test.ts",
+    "src/main/network/phone-rule-service.test.ts",
+    "src/main/network/phone-rule-join.test.ts",
+    "src/main/network/phone-routes.test.ts",
+    "src/main/report/private-parts.test.ts",
+    "src/main/library/backup.test.ts",
+    "src/main/simple-mode.test.ts",
+    "src/main/security/ipc-boundary.test.ts",
+    "src/main/security/ipc-policy.test.ts",
+    "src/main/manual.test.ts",
+    "src/main/guides.test.ts",
+    "src/main/words.test.ts",
+    "src/main/strings.test.ts",
+    "src/main/report/report-features.test.ts",
+    "src/main/release-checks/page-groups.test.ts"
+  ],
+  "mac_route": "lead-coordinated ci/macq-a24.txt; at most two Mac lanes",
+  "recorded": "2026-11-30 22:57:12 AEDT",
+  "head": "f56e4250b007bb6f728520fefeeb927179211515",
+  "tree": "8d692f99ddeb2bfd99142ac7184b9f0f2b90544f",
+  "parents": [
+    "b879f184b9f35b10600693ad35f08f01e53c44be"
+  ],
+  "phase1": "dd92a0e6f61ec4852a77fae8feae80f08596c13f",
+  "source_clean": true,
+  "request_os": "windows",
+  "windows_used_before": 0,
+  "windows_used_after_submission": 1,
+  "local_units": {
+    "files": 22,
+    "passed": 246,
+    "failed": 0,
+    "skipped": 0
+  },
+  "local_own_e2e": {
+    "passed": 3,
+    "failed": 0,
+    "flaky": 0,
+    "skipped": 0
+  },
+  "checks": {
+    "checks-wifiqr-assembled.log": "3ca45f4b0c71a8d176eb2e731a8c1eecb036067872af4d21f26f561eca2cde65",
+    "own-assembled-e2e.log": "67c483ac5dbf6dba99bc10b56762e1245d6a1b4092c06c69f1ab1aa2cc98efd0"
+  },
+  "authorization": "vscode/codex-a25-wifiqr-finish.md; lead22:53:09 temporary hook/docs transfer and Windows1final within2total; Mac globally reserved lead slot required",
+  "windows_request_id": "a25-wifiqr-1130-225712-56649"
+}

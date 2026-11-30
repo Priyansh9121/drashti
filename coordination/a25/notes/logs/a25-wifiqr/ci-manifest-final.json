@@ -1,8 +1,8 @@
 {
-  "status": "ASSEMBLED LOCAL GREEN; source frozen before authorized Windows1final ask; Mac held without lead slot",
+  "status": "BLOCKED: corrected source locally green; Windows2/2 used (first Ubuntu naming RED now fixed; second NOT RUN due external shared-ref pre-push scan block); Mac0/2 held; independent review pending",
   "worktree": "a25-wifiqr",
   "branch": "s59-a25-wifiqr",
-  "windows_used": 1,
+  "windows_used": 2,
   "windows_limit": 2,
   "mac_used": 0,
   "mac_limit": 2,
@@ -40,23 +40,24 @@
     "src/main/words.test.ts",
     "src/main/strings.test.ts",
     "src/main/report/report-features.test.ts",
-    "src/main/release-checks/page-groups.test.ts"
+    "src/main/release-checks/page-groups.test.ts",
+    "src/shared/ipc.test.ts"
   ],
   "mac_route": "lead-coordinated ci/macq-a24.txt; at most two Mac lanes",
-  "recorded": "2026-11-30 22:57:12 AEDT",
-  "head": "f56e4250b007bb6f728520fefeeb927179211515",
-  "tree": "8d692f99ddeb2bfd99142ac7184b9f0f2b90544f",
+  "recorded": "2026-11-30 23:15:23 AEDT",
+  "head": "21a9b78078f36254c0a3c6d3f1b045e41519b6ef",
+  "tree": "a4b1fa4c64e36d4eef8832b98617660ca5dac4dd",
   "parents": [
-    "b879f184b9f35b10600693ad35f08f01e53c44be"
+    "f56e4250b007bb6f728520fefeeb927179211515"
   ],
   "phase1": "dd92a0e6f61ec4852a77fae8feae80f08596c13f",
   "source_clean": true,
   "request_os": "windows",
-  "windows_used_before": 0,
-  "windows_used_after_submission": 1,
+  "windows_used_before": 1,
+  "windows_used_after_submission": 2,
   "local_units": {
-    "files": 22,
-    "passed": 246,
+    "files": 23,
+    "passed": 247,
     "failed": 0,
     "skipped": 0
   },
@@ -67,9 +68,23 @@
     "skipped": 0
   },
   "checks": {
-    "checks-wifiqr-assembled.log": "3ca45f4b0c71a8d176eb2e731a8c1eecb036067872af4d21f26f561eca2cde65",
-    "own-assembled-e2e.log": "67c483ac5dbf6dba99bc10b56762e1245d6a1b4092c06c69f1ab1aa2cc98efd0"
+    "checks-wifiqr-namespace-final.log": "7584c99c58eba085fb04d2f9ca07f1ba8cf3e605aa20e8b8a14040d755cb251f",
+    "own-namespace-final-e2e.log": "467afb8c53f57f69afcbc652e0f007834364976eefc14ad3f209d9edf4bdc36b"
   },
-  "authorization": "vscode/codex-a25-wifiqr-finish.md; lead22:53:09 temporary hook/docs transfer and Windows1final within2total; Mac globally reserved lead slot required",
-  "windows_request_id": "a25-wifiqr-1130-225712-56649"
+  "authorization": "Common permits up to TWO Windows asks; finish Windows final inside2total. First failed completed Ubuntu; proven own-scope wire-namespace fix before second/final request. Mac still requires explicit globally reserved lead slot.",
+  "windows_request_id": "a25-wifiqr-1130-231540-64173",
+  "prior_request": {
+    "id": "a25-wifiqr-1130-225712-56649",
+    "run": 46414053792,
+    "conclusion": "Ubuntu1strictnamespacefailure; Windows native skipped",
+    "evidence": "windows1-final-evidence.json"
+  },
+  "strict_red_test_unchanged": {
+    "path": "src/shared/ipc.test.ts",
+    "blob": "6f58b9686069371f56e9148c875d3c9e5d23a8d4"
+  },
+  "fix_scope": "Only wifi-join:read/save/forget -> wifi:read/save/forget; unchanged strict IPC regex, no protocol/authority/privacy/behavior/test weakening",
+  "windows_final_evidence": "windows2-final-evidence.json",
+  "windows_final_run": null,
+  "mac_request_id": null
 }

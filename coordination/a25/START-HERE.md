@@ -38,3 +38,7 @@ A's Mac baseline16GB/63%available/25MBswap/50GiBdisk. One heavy Mac run global t
 At1%REMAINING(99%used), or owner signal: start no new work/CI, stop own workers safely, preserve edits/jobs, complete account-B/handover.md and HANDOVER event, push that checkpoint and stop. Account usage is UNKNOWN unless observed/reported. Include all branches/dirty files/claims/jobs/budgets/evidence/next exact commands. A uses same rule. No implicit role transfer: authority.json + explicit A handover or human appointment is required. No publish permission transfers silently.
 
 First respond with actual environment/source verification, then start assigned separate worker chats if tools support it and their source/context is available; otherwise give1-3exact prompts and clearly report which tasks started. Do not claim10workers are running without receipts. No subagents. Source clone/network access and GitHub write auth must come from the user's existing connection; never ask for raw tokens in chat.
+
+## Latest infrastructure/source correction 2026-11-30 23:32:14 AEDT
+
+Read account-A/a25-codex-lead-state.md before certifying any piece. Sync secret scan is CLEARED. B07 follows corrected ui2 source0ddab81de (lossless reporter fix) and its new CI, not the old parent counts; source review includes byte-preserving gzip/red proof. B06 motionpanels source1088cbfd1 stays unchanged. A has resumed existing five workers; B must not duplicate their implementation or request CI directly.

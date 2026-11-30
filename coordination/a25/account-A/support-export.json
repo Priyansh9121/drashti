@@ -1,5 +1,5 @@
 {
-  "updated": "2026-11-30 23:09:14 AEDT",
+  "updated": "2026-11-30 23:31:33 AEDT",
   "files": [
     {
       "path": "bin/kit-swap-a25.sh",
@@ -87,24 +87,29 @@
       "exportSha256": "c7b9160ca2019731e932496c20f21fed0234afc41566060d022eca1e60b966b7"
     },
     {
+      "path": "logs/a25-ui2/fixreview-reporting-manifest.json",
+      "originalSha256": "67371b4b9abc5809ef4892136dd39696ce45250d614b9ba971afadd473b3a248",
+      "exportSha256": "b5ed456b2e19338826ae49f0f844f8b048122083429653865562ad73c7666d3d"
+    },
+    {
       "path": "logs/a25-ui3/acceptance-proposed.json",
       "originalSha256": "d0c3e8d8af713faf76806533773b3d690a4571b1b3b03e44283b0967dbd4d423",
       "exportSha256": "d0c3e8d8af713faf76806533773b3d690a4571b1b3b03e44283b0967dbd4d423"
     },
     {
       "path": "logs/a25-ui3/ci-manifest-final.json",
-      "originalSha256": "f34ffb79c8529f4d186334bad7bb675b3ea8b3d3623903dd68520ef3f89d4f7d",
-      "exportSha256": "f34ffb79c8529f4d186334bad7bb675b3ea8b3d3623903dd68520ef3f89d4f7d"
+      "originalSha256": "da0a905fa38554618361e7dd694cb31e9aafc756471429763c4d42f7b5b1e9bb",
+      "exportSha256": "ce0754272cacecf2c3d4b60ddb2f2dd786f4bc703c4b2d89d48bbb47003f0224"
     },
     {
       "path": "logs/a25-ui3/ci-manifest-windows1-withdrawn.json",
       "originalSha256": "f34ffb79c8529f4d186334bad7bb675b3ea8b3d3623903dd68520ef3f89d4f7d",
-      "exportSha256": "f34ffb79c8529f4d186334bad7bb675b3ea8b3d3623903dd68520ef3f89d4f7d"
+      "exportSha256": "d8156586c7741840c17ad0703780fd53b11a46fc109972d2a9fe63ebfc3ce598"
     },
     {
       "path": "logs/a25-wifiqr/ci-manifest-final.json",
-      "originalSha256": "e682292257adbea4c182d2a1431db26eda6b1150c53d94cae40498bce2b851c8",
-      "exportSha256": "e682292257adbea4c182d2a1431db26eda6b1150c53d94cae40498bce2b851c8"
+      "originalSha256": "a61c4750b9d72e15851c4b00df733b994bde85f26ad04161feca092ca34469a0",
+      "exportSha256": "a61c4750b9d72e15851c4b00df733b994bde85f26ad04161feca092ca34469a0"
     },
     {
       "path": "logs/a25-wifiqr/ci-manifest-proposed.json",
@@ -112,9 +117,14 @@
       "exportSha256": "a58208bc9da874e41f4e99e07e8cd4526980a8b4ace449ad545fa1155a5c966f"
     },
     {
+      "path": "logs/a25-wifiqr/ci-manifest-windows1.json",
+      "originalSha256": "e682292257adbea4c182d2a1431db26eda6b1150c53d94cae40498bce2b851c8",
+      "exportSha256": "e682292257adbea4c182d2a1431db26eda6b1150c53d94cae40498bce2b851c8"
+    },
+    {
       "path": "logs/cap-a25realc/diagnose-manifest.json",
-      "originalSha256": "abb8fd0082fd718090620f5920b24afbad58fa1d51162bffff7ddb04412ef02e",
-      "exportSha256": "abb8fd0082fd718090620f5920b24afbad58fa1d51162bffff7ddb04412ef02e"
+      "originalSha256": "849a9866b584ceeb73392604c08f48b863d9ba1c2782082050acb59b38819b5d",
+      "exportSha256": "849a9866b584ceeb73392604c08f48b863d9ba1c2782082050acb59b38819b5d"
     },
     {
       "path": "logs/cap-a25realc/refresh-manifest.json",

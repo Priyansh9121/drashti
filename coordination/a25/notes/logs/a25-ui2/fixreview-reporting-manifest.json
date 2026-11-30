@@ -1,0 +1,141 @@
+{
+  "createdAt": "2026-11-30 23:16:09 AEDT",
+  "status": "BLOCKED: explicit LEAD INFRA HOLD; replacement Windows authorization and Mac slot pending",
+  "branch": "s59-a25-ui2",
+  "sha": "0ddab81dec2d5556a1b6d18956c98ef5be9f18d2",
+  "tree": "8836b68b148a19090a058ed70fd8c58150d440a7",
+  "applicationSourceIdenticalTo": "cada795d52e31c1975220ff54c92852b84421f8a",
+  "baseMerge": "b2444ef998bc40a40fd5bbb94d59a9c27e967f1a",
+  "specs": [
+    "tests/e2e/a25-ui2-bar-spacing.spec.ts",
+    "tests/e2e/bottom-bar.spec.ts",
+    "tests/e2e/bar-looks.spec.ts",
+    "tests/e2e/simple-mode.spec.ts",
+    "tests/e2e/simple-features.spec.ts",
+    "tests/e2e/help-switch.spec.ts",
+    "tests/e2e/focus-keeper.spec.ts",
+    "tests/e2e/remote-mirror.spec.ts",
+    "tests/e2e/look-depth.spec.ts",
+    "tests/e2e/live-sections.spec.ts",
+    "tests/e2e/operator-fit.spec.ts",
+    "tests/e2e/a11y-keyboard.spec.ts",
+    "tests/e2e/what-is-this.spec.ts"
+  ],
+  "units": [
+    "src/renderer/src/operator/layer-clears.test.ts",
+    "src/renderer/src/help/what-is-this.test.ts",
+    "src/renderer/src/help/what-is-this-interaction.test.ts",
+    "src/renderer/src/help/what-is-this-target.test.ts",
+    "src/renderer/src/help/card-place.test.ts",
+    "src/renderer/src/help/help-store.test.ts",
+    "src/renderer/src/ui/focus-keeper.test.ts",
+    "src/main/motion.test.ts",
+    "src/main/strings.test.ts",
+    "src/main/words.test.ts",
+    "src/main/contrast.test.ts",
+    "src/shared/appearance/rules.test.ts",
+    "src/main/look-depth.test.ts"
+  ],
+  "repeat": {
+    "windows": 1,
+    "macos": 3
+  },
+  "requests": {
+    "windows": "a25-ui2-1130-231609-64316"
+  },
+  "runs": {},
+  "priorEvidenceManifest": "fixreview-manifest.json",
+  "oldNativeEvidence": {
+    "head": "cada795d52e31c1975220ff54c92852b84421f8a",
+    "windowsE2E": [
+      173,
+      0,
+      0
+    ],
+    "macosE2E": [
+      519,
+      0,
+      0
+    ],
+    "macosWorkflow": "failure: RangeError Invalid string length after passed summary; NOT GREEN"
+  },
+  "allowance": {
+    "priorTotalAsks": {
+      "windows": 3,
+      "macos": 3
+    },
+    "additionalAuthorizedNow": {
+      "windows": 1,
+      "macos": 1
+    },
+    "additionalUsedNow": {
+      "windows": 1,
+      "macos": 0
+    },
+    "macosSlot": "REQUIRED; behind caprealc single diagnostic",
+    "furtherAsksAuthorized": false
+  },
+  "authorizationSourceThread": "01a22c2a-018d-7253-976d-588a4b9c493f",
+  "authorization": "Lead decision on reporter failure: preserve actual519/0/0case evidence + exact RangeError/source, but mark final workflow BLOCKED. Lossless compression of your diagnostic attachments is appropriate: commit/observe a meaningful failing serialization/report-size contract BEFORE fix; prove gunzip bytes/JSON exactly preserve every original geometry record, numeric value and verdict, no dropping/truncation/rounding. No application/assertion/timeout/retry change or new library (Node built-in zlib only). Because the final test tree changes, lead AUTHORIZES exactly ONE additional Windowsrepeat1 + ONE Macrepeat3 full13spec/13unit pair on the corrected clean frozen source after all local gates, maintaining exact-head proof. Windows may submit once ready. Mac is queued BEHIND caprealc's already-reserved single diagnostic; do not ask Mac until lead slot confirmation. No further asks without lead. Record all prior allowance use; old Windows173 and Mac519 are old-source information, not final readiness.",
+  "redCommit": "21246ed74",
+  "redObserved": {
+    "failed": 1,
+    "plainEvidenceBytes": 2335124,
+    "compressedBudget": 262144
+  },
+  "fixCommit": "0ddab81dec2d5556a1b6d18956c98ef5be9f18d2",
+  "correction": "Built-in node:zlib gzip, binary application/gzip, out-of-line HTML attachment; strict <=256KiB and exact byte-for-byte gunzip JSON roundtrip; every original geometry record/numeric value/verdict retained",
+  "local": {
+    "allThreeTypes": true,
+    "lint": true,
+    "prettier": true,
+    "unicode": true,
+    "build": true,
+    "unitFiles": 13,
+    "unitsPassed": 649,
+    "ownE2EPassed": 12,
+    "htmlRepeat3MatrixCasesPassed": 6,
+    "htmlReporterExit": 0,
+    "losslessProof": "fixreview-gzip-local-proof.json"
+  },
+  "expectedOnly": {
+    "windowsE2E": 173,
+    "macosE2E": 519,
+    "ownCasesPerRepeat": 106,
+    "matrixContextsPerRepeat": 96,
+    "matrixCombinationsPerRepeat": 31872,
+    "forcedColourCasesPerRepeat": 8
+  },
+  "openIntegration": [
+    "Six shared-document sentences with lead/current owners",
+    "Depth-all fixture coordination on future appearance join",
+    "Independent review and merge by release lead"
+  ],
+  "windowsDispatchFailure": {
+    "checkedAt": "2026-11-30 23:22:21 AEDT",
+    "request": "a25-ui2-1130-231609-64316",
+    "sha": "0ddab81dec2d5556a1b6d18956c98ef5be9f18d2",
+    "tree": "8836b68b148a19090a058ed70fd8c58150d440a7",
+    "resultFile": "${NOTES_ROOT}/ci/results/a25-ui2-1130-231609-64316.txt",
+    "resultSha256": "8bb80f076961d3b7edd2add3849d1f7b74147f1aec849f875cf28736942fe597",
+    "remoteRuns": [],
+    "pushFailure": true,
+    "gitleaks": true,
+    "prePushMentioned": false,
+    "allRefsMentioned": false,
+    "verdict": "NOT RUN: dispatcher push rejected; no final-source Windows native verdict",
+    "macos": "NOT ASKED; explicit lead slot confirmation required; additional authorized Mac ask still unused"
+  },
+  "pendingLeadActions": [
+    "Resolve shared dispatcher/pre-push gitleaks rejection without bypassing checks",
+    "Explicitly authorize replacement Windows repeat1 full13spec/13unit ask on 0ddab81de; failed ask remains consumed",
+    "Confirm held Mac repeat3 slot behind caprealc before submitting its still-unused authorized full13spec/13unit ask",
+    "Review and integrate exact green final tree plus existing shared-doc/Depth-all handoffs"
+  ],
+  "infrastructureHold": {
+    "receivedAt": "2026-11-30 23:22:51 AEDT",
+    "sourceThread": "01a22c2a-018d-7253-976d-588a4b9c493f",
+    "message": "LEAD INFRA HOLD: the new coordination export has14scanner findings in transport metadata and is blocking the repository-wide pre-push gate. I stopped the sync exporter and am resolving it without weakening/changing the scanner or touching application branches. Hold ALL new CI submissions/queue appends until I explicitly record SCAN CLEARED. Continue only already-authorized local/source/evidence work within your claims, preserve all counts and existing CI. Do not retry a NOT RUN ask or spend another allowance. I will separately authorize replacements after the gate is verified clean.",
+    "cleared": false
+  }
+}

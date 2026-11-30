@@ -17,9 +17,10 @@
     "holdNewHeavy": false
   },
   "pending": [
-    "motionpanels exact final pair",
-    "ui2 final Mac",
-    "caprealc diagnostic Mac slot"
+    "motionpanels final Mac full16spec repeat3",
+    "ui2 corrected-head W and reserved-later Macrepeat3",
+    "cap numeric diagnostic Macrepeat1 infrastructure replacement",
+    "ui3 and wifiqr replacement W then Mac slot and review"
   ],
   "sourceClaimOwner": "see latest A checkpoint and board",
   "stateSignature": "f497c245493e292abed5a0ae63e6b41198af9357a06aeb088224680702673cd4"
