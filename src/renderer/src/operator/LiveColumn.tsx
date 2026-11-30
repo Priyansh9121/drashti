@@ -1,6 +1,5 @@
 import { type ReactNode, useLayoutEffect, useRef, useState } from 'react';
 import { cx } from '../ui/cx';
-import { blockAsItStands } from './live-stand';
 import { useNoticePlace } from './notice-place';
 
 /**
@@ -52,15 +51,10 @@ export function LiveColumn({ still, rest }: { still: ReactNode; rest: ReactNode 
     const b = block.current;
     const f = foot.current;
     if (!c || !s || !b || !f) return;
-    // The block judged by its height as it stands (alpha.24, live-stand.ts): a scrollbar beside it while the whole
-    // column scrolls narrows it and its picture, so judged as it is then the choice would flip back and forth.
+    // The scroller keeps its gutter in both layouts (alpha.25). Standing or scrolling therefore gives the
+    // picture and show controls exactly the same width, and the measured block height needs no scrollbar estimate.
     const choose = () => {
-      const picture = b.querySelector<HTMLElement>('[data-testid="live-preview"]');
-      const height = blockAsItStands({
-        block: b.offsetHeight,
-        scrollbar: s.offsetWidth - s.clientWidth,
-        picture: picture ? { width: picture.offsetWidth, height: picture.offsetHeight } : null,
-      });
+      const height = b.offsetHeight;
       const most = Math.max(
         NOTICES_MIN_PX,
         lastCard(f),
@@ -97,7 +91,7 @@ export function LiveColumn({ still, rest }: { still: ReactNode; rest: ReactNode 
       <div
         ref={scroller}
         className={cx(
-          'relative flex min-h-0 flex-1 flex-col',
+          'relative flex min-h-0 flex-1 flex-col [scrollbar-gutter:stable]',
           stands ? 'overflow-hidden' : 'overflow-y-auto pb-3',
         )}
         data-testid="live-scroll"
