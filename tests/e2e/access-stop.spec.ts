@@ -43,6 +43,8 @@ import {
 import { logText } from './log-lines';
 import { freePort, rtmpListener, setUpStream, testFfmpeg } from './stream-helpers';
 import { CI_WINDOW, sizeOperatorWindow } from './window-size';
+import { overlapsVisibleRect } from './visible-overlap';
+import type { Bounds, ClipBounds } from './visible-overlap';
 
 /*
  * Live checks (Session 54, access by Gmail, E3): Drashti checks its access before it opens and while open; revoked
@@ -170,9 +172,11 @@ async function oneLineOverNothing(win: Page, what: string): Promise<void> {
   const found = await win.evaluate(() => {
     const line = document.querySelector('[data-testid="access-offline-notice"]');
     const slot = document.querySelector('[data-testid="access-offline-notices"]');
-    if (!line || !slot) return { problems: ['no line'] };
+    if (!line || !slot) return { problems: ['no line'], cover: null, controls: [] };
     const box = line.getBoundingClientRect();
     const problems: string[] = [];
+    const bounds = ({ left, top, right, bottom }: DOMRect): Bounds => ({ left, top, right, bottom });
+    const controls: { name: string; box: Bounds; clips: ClipBounds[] }[] = [];
     // In sight, its short words (alpha.24, in the version's room), whole and inside it; read out and in its tooltip, the
     // whole line.
     const words = line.querySelector('[data-testid="access-offline-short"]');
@@ -207,11 +211,25 @@ async function oneLineOverNothing(win: Page, what: string): Promise<void> {
       if (el.closest('[data-testid="access-offline-notices"]')) continue;
       const r = el.getBoundingClientRect();
       if (r.width === 0 || r.height === 0) continue;
-      if (box.left < r.right && r.left < box.right && box.top < r.bottom && r.top < box.bottom)
-        problems.push(`it is over “${el.textContent.trim().slice(0, 30)}”`);
+      const clips: ClipBounds[] = [
+        { left: 0, top: 0, right: innerWidth, bottom: innerHeight, clipX: true, clipY: true },
+      ];
+      for (let parent = el.parentElement; parent; parent = parent.parentElement) {
+        const style = getComputedStyle(parent);
+        const clipX = style.overflowX !== 'visible';
+        const clipY = style.overflowY !== 'visible';
+        if (clipX || clipY) clips.push({ ...bounds(parent.getBoundingClientRect()), clipX, clipY });
+      }
+      controls.push({ name: el.textContent.trim().slice(0, 30), box: bounds(r), clips });
     }
-    return { problems };
+    return { problems, cover: bounds(box), controls };
   });
+  if (found.cover) {
+    for (const control of found.controls) {
+      if (overlapsVisibleRect(found.cover, control.box, control.clips))
+        found.problems.push(`it is over “${control.name}”`);
+    }
+  }
   expect(found.problems, what).toEqual([]);
 }
 
