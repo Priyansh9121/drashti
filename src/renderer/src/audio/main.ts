@@ -55,7 +55,10 @@ interface Player {
 const LEVEL_MS = 50;
 
 /** An AudioContext that can play on a chosen output (Chromium's setSinkId, which TypeScript's DOM types lack). */
-type SinkContext = AudioContext & { setSinkId?: (sinkId: string) => Promise<void> };
+type SinkContext = AudioContext & {
+  readonly sinkId?: string;
+  setSinkId?: (sinkId: string) => Promise<void>;
+};
 
 /**
  * Every sound's way out (Part 7): one AudioContext on the chosen output, made with the first sound. Null where it
@@ -63,6 +66,10 @@ type SinkContext = AudioContext & { setSinkId?: (sinkId: string) => Promise<void
  */
 let context: SinkContext | null = null;
 let contextTried = false;
+/** A running context must advance every few audio buffers. Device loss can stop it without a statechange. */
+const CONTEXT_STALL_MS = 150;
+let contextProgress: { time: number; at: number } | null = null;
+let contextRecovering = false;
 /** What every sound goes through on its way out, and a meter on it (for the self-tests and the tests: data-level). */
 let master: GainNode | null = null;
 let meter: AnalyserNode | null = null;
@@ -83,11 +90,15 @@ function audioContext(): AudioContext | null {
     master.connect(meter);
     // Never left waiting: the page plays without a gesture, and an output that came back carries on.
     made.addEventListener('statechange', () => {
-      if (made.state === 'suspended') void made.resume();
+      if (made.state === 'suspended' && !contextRecovering) void made.resume().catch(() => undefined);
     });
-    void made.resume();
+    void made.resume().catch(() => undefined);
     context = made;
-    void playOn(sinkId);
+    moveOutput(outputTarget);
+    // The choice can predate the first sound. A failed first application must enter the same recovery path.
+    void outputMoves.then(() => {
+      if (outputFailed) void findOutputs();
+    });
   } catch {
     context = null;
   }
@@ -95,10 +106,20 @@ function audioContext(): AudioContext | null {
 }
 
 /** The context's output: the chosen one, or the system default when it cannot be used. */
-async function playOn(id: string): Promise<void> {
+async function playOn(id: string): Promise<string | null> {
   const set = context?.setSinkId?.bind(context);
-  if (!set) return;
-  await set(id).catch(() => set('').catch(() => undefined));
+  if (!set) return id;
+  try {
+    await set(id);
+    return id;
+  } catch {
+    try {
+      await set('');
+      return '';
+    } catch {
+      return null;
+    }
+  }
 }
 
 /** The music's own level as it steps aside and comes back (Part 7, K). */
@@ -152,6 +173,7 @@ function applyLevels(): void {
   const now = engineNow();
   const musicLevel = aside.levelAt(musicAside(cueState.at(useEngine.getState().state, now), now), now);
   for (const player of [...players.values(), ...fadingOut]) setLevel(player, musicLevel);
+  keepContextPlaying();
   document.body.dataset['aside'] = String(musicLevel < 1);
   if (meter) {
     meter.getFloatTimeDomainData(meterSamples);
@@ -214,8 +236,94 @@ const DECK_FADE_MS = 50;
 const fadingOut = new Set<Player>();
 
 const players = new Map<string, Player>();
+/** The route actually applied, rather than the one a native switch was merely asked to use. */
 let sinkId = '';
+let outputTarget = '';
+let outputFailed = false;
 let chosen: AudioDevice | null = null;
+/** The choice the current output belongs to: a different operator choice never inherits its hold. */
+let sinkChoice: AudioDevice | null = null;
+/** A TV can disappear briefly while its HDMI connection renegotiates. Confirm the loss before moving sound. */
+const OUTPUT_HOLD_MS = 2000;
+const OUTPUT_RECHECK_MS = 500;
+let missingOutputAt: number | null = null;
+let outputRecheck: ReturnType<typeof setTimeout> | null = null;
+/** Older device lists and probes must never override a newer list or the operator's next choice. */
+let outputCheck = 0;
+/** Device moves finish in order, even when the operator chooses again during a slow switch. */
+let outputMoves = Promise.resolve();
+
+function moveOutput(id: string): void {
+  outputTarget = id;
+  outputMoves = outputMoves.then(async () => {
+    if (id !== outputTarget) return;
+    // Several lists can arrive during one native move. Once it succeeds, queued copies must not rebuild it again.
+    if (id === sinkId && !outputFailed && (!context || context.sinkId === id)) return;
+    const applied = await Promise.all([
+      playOn(id),
+      ...[...players.values(), ...fadingOut]
+        .filter((p) => !p.level)
+        .map(async (p) => {
+          try {
+            await p.el.setSinkId(id);
+            return id;
+          } catch {
+            return null;
+          }
+        }),
+    ]);
+    outputFailed = applied.some((route) => route !== id);
+    sinkId = outputFailed ? (applied.find((route) => route !== id) ?? sinkId) : id;
+    if (outputFailed) recheckOutputs(OUTPUT_RECHECK_MS);
+  });
+}
+
+function recheckOutputs(ms: number): void {
+  if (outputRecheck) clearTimeout(outputRecheck);
+  outputRecheck = setTimeout(() => {
+    outputRecheck = null;
+    void findOutputs();
+  }, ms);
+}
+
+/** Resume alone is a no-op on a context that still says running: stop and resume that same graph once. */
+function keepContextPlaying(): void {
+  const c = context;
+  const soundingAt = engineNow();
+  const sounding = [...players.values(), ...fadingOut].some(
+    (p) =>
+      p.level &&
+      videoSoundGain(p.sound, soundingAt) > 0 &&
+      p.levelSet > 0 &&
+      p.el.volume > 0 &&
+      !p.el.muted &&
+      !p.el.paused &&
+      p.el.playbackRate !== 0 &&
+      !p.el.ended &&
+      p.el.readyState >= 2,
+  );
+  if (c?.state !== 'running' || !sounding || contextRecovering) {
+    contextProgress = null;
+    return;
+  }
+  const time = c.currentTime;
+  const now = performance.now();
+  if (time !== contextProgress?.time) {
+    contextProgress = { time, at: now };
+    return;
+  }
+  if (now - contextProgress.at < CONTEXT_STALL_MS) return;
+  contextProgress = null;
+  contextRecovering = true;
+  void c
+    .suspend()
+    .then(() => c.resume())
+    .catch(() => undefined)
+    .finally(() => {
+      contextRecovering = false;
+      contextProgress = null;
+    });
+}
 
 function play(state: EngineState | null): void {
   cueState.at(state, engineNow());
@@ -366,30 +474,54 @@ function play(state: EngineState | null): void {
   if (!levels && (players.size > 0 || fadingOut.size > 0)) levels = setInterval(applyLevels, LEVEL_MS);
 }
 
-/** Look at the sound outputs, play on the chosen one (or the default), and tell the operator. */
+/** Look at the sound outputs, keeping a playing choice through a brief HDMI/device-list interruption. */
 async function findOutputs(): Promise<void> {
-  const all = await navigator.mediaDevices.enumerateDevices();
+  const check = ++outputCheck;
+  const choice = chosen;
+  if (outputRecheck) clearTimeout(outputRecheck);
+  outputRecheck = null;
+  let all: MediaDeviceInfo[];
+  try {
+    all = await navigator.mediaDevices.enumerateDevices();
+  } catch {
+    // A failed scan says nothing about the output that is already playing.
+    if (check === outputCheck) recheckOutputs(OUTPUT_RECHECK_MS);
+    return;
+  }
+  if (check !== outputCheck) return;
   const devices = all
     .filter((d) => d.kind === 'audiooutput' && d.deviceId !== '')
     .map((d) => ({ id: d.deviceId, label: d.label || 'Sound output' }));
-  let { sinkId: next, state } = resolveOutput(chosen, devices);
-  if (next !== '') {
-    // Make sure the output can really be used before moving every sound to it.
+  let { sinkId: next, state } = resolveOutput(choice, devices);
+  if (next !== '' && (next !== sinkId || outputFailed)) {
+    // Probe a new route only. Re-probing the route already playing can fail during HDMI renegotiation and would
+    // needlessly move the entire graph to the default, then back to the very same device.
     const probe = new Audio();
     await probe.setSinkId(next).catch(() => {
       next = '';
       state = 'missing';
     });
+    if (check !== outputCheck) return;
   }
-  if (next !== sinkId) {
-    sinkId = next;
-    await Promise.all([
-      playOn(sinkId),
-      ...[...players.values(), ...fadingOut]
-        .filter((p) => !p.level)
-        .map((p) => p.el.setSinkId(sinkId).catch(() => undefined)),
-    ]);
-  }
+  const sameChoice = choice?.id === sinkChoice?.id && choice?.label === sinkChoice?.label;
+  if (state === 'missing' && sinkId !== '' && !outputFailed && sameChoice) {
+    const now = performance.now();
+    missingOutputAt ??= now;
+    const left = OUTPUT_HOLD_MS - (now - missingOutputAt);
+    if (left > 0) {
+      next = sinkId;
+      state = 'chosen';
+      // The operator's controlled selector needs the held route as an option, including an id resolved by label.
+      if (choice) devices.push({ id: sinkId, label: choice.label });
+      recheckOutputs(left);
+    } else missingOutputAt = null;
+  } else missingOutputAt = null;
+  if (next !== sinkId || next !== outputTarget || outputFailed) moveOutput(next);
+  await outputMoves;
+  if (check !== outputCheck) return;
+  if (outputFailed || next !== sinkId) state = 'missing';
+  sinkChoice = state === 'chosen' ? choice : null;
+  if (state === 'missing') recheckOutputs(OUTPUT_RECHECK_MS);
   document.body.dataset['sinkId'] = sinkId;
   document.body.dataset['output'] = state;
   await window.drashti.audio.reportDevices(devices, state);
