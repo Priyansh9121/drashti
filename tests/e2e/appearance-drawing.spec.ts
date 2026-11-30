@@ -4,6 +4,7 @@ import type { Appearance } from '../../src/shared/appearance/appearances';
 import { APPEARANCE_FAMILIES, BUILT_IN, familyOf } from '../../src/shared/appearance/appearances';
 import type { PageGlobals } from './helpers';
 import { chooseMenuItem, launchApp, operatorPage, operatorReady } from './helpers';
+import { settled } from './a11y';
 
 /*
  * What Drashti's own windows draw, in every appearance (Sessions 39–40; Session 26g's checks): the mark beside the
@@ -225,10 +226,18 @@ function newWaysToDraw(page: Page) {
             const host = getComputedStyle(el);
             if (host.transform !== 'none' || host.opacity !== '1' || host.animationName !== 'none')
               found.push(`${name(el, pseudo)}: a surface host moves or fades its content`);
-            const animations = el
+            const animations = document
               .getAnimations()
-              .filter((a) => a instanceof CSSAnimation && a.animationName === 'live-surface-drift');
-            if (animations.length !== 1) found.push(`${name(el, pseudo)}: expected one surface timeline`);
+              .filter(
+                (a) =>
+                  a instanceof CSSAnimation &&
+                  a.animationName === 'live-surface-drift' &&
+                  (a.effect as KeyframeEffect | null)?.target === el,
+              );
+            if (animations.length !== 1)
+              found.push(
+                `${name(el, pseudo)}: expected one surface timeline, got ${String(animations.length)}`,
+              );
             for (const animation of animations) {
               const expected = state === 'paused' ? 'paused' : 'running';
               if (animation.playState !== expected)
@@ -356,7 +365,9 @@ for (const { family, list } of FAMILY_IDS)
         await expect(win.getByRole('dialog')).toHaveCount(0);
         await chooseMenuItem(app, 'appearance-window');
         await expect(win.getByTestId('appearance-dialog')).toBeVisible();
-        expect(await newWaysToDraw(win), 'the Appearance window').toEqual([]);
+        // Mac's large appearance sheet needs its actual entrance paint before background timelines are enumerated.
+        await settled(win);
+        await expect.poll(() => newWaysToDraw(win), { message: 'the Appearance window' }).toEqual([]);
         await win.keyboard.press('Escape');
         await expect(win.getByRole('dialog')).toHaveCount(0);
 

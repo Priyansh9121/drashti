@@ -1,4 +1,5 @@
-import type { CSSProperties } from 'react';
+import { useLayoutEffect, useRef, useState, type CSSProperties } from 'react';
+import { createPortal } from 'react-dom';
 
 /** The three colour programs seen cold in the first-live Mac trace. No theme calculation or animation. */
 export const LIVE_WARM_GRADIENTS = {
@@ -7,6 +8,24 @@ export const LIVE_WARM_GRADIENTS = {
   header:
     'linear-gradient(90deg, #102130 0%, #29495c 16.667%, #102130 33.333%, #29495c 50%, #102130 66.667%, #29495c 83.333%, #102130 100%)',
 } as const;
+
+/** Native window pixels, rather than the LIVE paper's scaled opacity-group target. */
+export function nativeWarmPlacement(
+  bounds: { left: number; top: number; width: number; height: number },
+  width: number,
+  height: number,
+  pixelRatio: number,
+): CSSProperties | null {
+  if (bounds.width <= 0 || bounds.height <= 0 || width <= 0 || height <= 0 || pixelRatio <= 0) return null;
+  const x = bounds.width / width;
+  const y = bounds.height / height;
+  return {
+    left: (Math.round(bounds.left * pixelRatio) / pixelRatio - bounds.left) / x,
+    top: (Math.round(bounds.top * pixelRatio) / pixelRatio - bounds.top) / y,
+    transform: `scale(${String(1 / x)}, ${String(1 / y)})`,
+    transformOrigin: '0 0',
+  };
+}
 
 const BOX: CSSProperties = { position: 'absolute', width: 18, height: 14 };
 
@@ -26,7 +45,7 @@ function Path() {
  * The cells sit above the opaque scene drawings and below the existing black cover.
  * All cells fit within 160 x 96 CSS pixels. Nothing moves, captures a document, or survives the warm-up.
  */
-export function LiveAppearanceWarmUp() {
+function Drawing({ placement }: { placement?: CSSProperties }) {
   let cell = 0;
   const samples = Object.entries(LIVE_WARM_GRADIENTS).flatMap(([name, gradient]) =>
     [false, true].flatMap((path) =>
@@ -99,10 +118,60 @@ export function LiveAppearanceWarmUp() {
         width: 160,
         height: 96,
         pointerEvents: 'none',
+        ...placement,
       }}
     >
       {samples}
       {clips}
+      {[2, 3].map((zIndex) => (
+        <div
+          key={zIndex}
+          data-live-warm-black-cover=""
+          style={{ position: 'absolute', inset: -2, background: '#000000', opacity: 0.999, zIndex }}
+        />
+      ))}
     </div>
+  );
+}
+
+/**
+ * The approved call stays in the covered LIVE tree. Its static drawing joins the existing native UI siblings,
+ * outside the 0.999 opacity group's render target, with two black covers of its own below the final cover.
+ * No new frame callback, timer or warm-up duration: the existing paint turns prepare these programs too.
+ */
+export function LiveAppearanceWarmUp() {
+  const anchor = useRef<HTMLSpanElement>(null);
+  const [native, setNative] = useState<{ parent: HTMLElement; placement: CSSProperties } | null>(null);
+  useLayoutEffect(() => {
+    const tree = anchor.current?.getRootNode();
+    if (!(tree instanceof ShadowRoot)) return;
+    const parent = tree.host.parentElement;
+    if (!parent) return;
+    const fit = () => {
+      const placement = nativeWarmPlacement(
+        parent.getBoundingClientRect(),
+        parent.offsetWidth,
+        parent.offsetHeight,
+        devicePixelRatio,
+      );
+      if (!placement) return;
+      setNative((before) =>
+        before?.parent === parent && JSON.stringify(before.placement) === JSON.stringify(placement)
+          ? before
+          : { parent, placement },
+      );
+    };
+    fit();
+    const resize = new ResizeObserver(fit);
+    resize.observe(parent);
+    return () => {
+      resize.disconnect();
+    };
+  }, []);
+  return (
+    <>
+      <span ref={anchor} aria-hidden="true" style={{ display: 'none' }} />
+      {native ? createPortal(<Drawing placement={native.placement} />, native.parent) : <Drawing />}
+    </>
   );
 }
