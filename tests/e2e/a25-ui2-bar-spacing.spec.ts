@@ -1,6 +1,6 @@
 import type { ElectronApplication, Page } from '@playwright/test';
 import { expect, test } from '@playwright/test';
-import { gunzipSync } from 'node:zlib';
+import { gunzipSync, gzipSync } from 'node:zlib';
 import type { EngineSnapshotMessage } from '../../src/shared/engine/protocol';
 import type { EngineState } from '../../src/shared/engine/state';
 import { initialEngineState } from '../../src/shared/engine/state';
@@ -14,7 +14,8 @@ const LAYERS = ['slide', 'background', 'audio', 'messages', 'ticker'] as const;
 const WIDTHS = [1008, 1024, 1280, 1410] as const;
 const HEIGHTS = [645, 720, 900] as const;
 const LOOKS = ['depth-light', 'depth-dark', 'black', 'white'] as const;
-// At most 96 MiB after base64 for all 96 contexts repeated three times, with every exact record retained.
+// Binary gzip stays outside the HTML report's inline JSON, with every exact record retained. Even an inline
+// base64 fallback stays at most 96 MiB for all 96 contexts repeated three times.
 const MAX_GEOMETRY_EVIDENCE_BYTES = 256 * 1024;
 type Look = (typeof LOOKS)[number];
 
@@ -400,7 +401,7 @@ for (const simple of [false, true])
             }
             await win.keyboard.up('Alt');
             const plainEvidence = JSON.stringify({ baseline, records, differences }, null, 2);
-            const evidence = Buffer.from(plainEvidence);
+            const evidence = gzipSync(Buffer.from(plainEvidence));
             expect(
               evidence.byteLength,
               'Lossless geometry evidence must fit the HTML report through three complete native matrices',
@@ -409,9 +410,9 @@ for (const simple of [false, true])
               gunzipSync(evidence).toString('utf8'),
               'Every exact geometry record survives packing',
             ).toBe(plainEvidence);
-            await test.info().attach('all-control-boxes.json', {
+            await test.info().attach('all-control-boxes.json.gz', {
               body: evidence,
-              contentType: 'application/json',
+              contentType: 'application/gzip',
             });
             expect(
               differences.length,
