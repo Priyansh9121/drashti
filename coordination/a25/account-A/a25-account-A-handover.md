@@ -1,6 +1,6 @@
 # Account A current handover
 
-Usage UNKNOWN; active, not a quota stop.
+UsageUNKNOWN; active, notquota-stop.
 
 # alpha.25 current release-lead checkpoint
 
@@ -62,3 +62,21 @@ Eight isolated actual-Git regression tests PASS,0fail/0error,3.015s, no network 
 A public snapshot is usable only when SHA256 and ALL advertised refs equal source-refs.json. Refresh the source bundle after this repaired checkpoint if an earlier copy mismatched. Do not infer source certification from a moving ref.
 
 The polling interval remains120seconds; source scanning/export waits for the one global heavy lock and resource guard. No claim of a fixed delivery latency during heavy work. Freeze Thu3Dec2026 19:00AEDT, publication timing unset; subagents allowed ifrequired, A10mainchats.
+
+
+## Six handovers processed — 2026-12-01 09:40:34 AEDT
+
+|Handover|Verdict|Lead action / next|
+|---|---|---|
+|UI3 native330px diagnosis16b46e99a|BLOCKED; sourcecontract resolved via productfit path|NextBack handed from completedliverows2 toUI3; preserveoriginalNext-visible/geometry/anti-overflowtests, measuredfix; conditionalW25spec33unit1unused|
+|WiFi diagnostic4a0162524|BLOCKED/MUSTsopen; diagnosticPREP-READY|Explicitly agree oneThursdayWindows9spec23unit diagnosticrepeat1/keep1initial; sourcefrozenwhilejob; M2privateexitreportimage+leftovertempfixture open|
+|A06Wifi review|MUST-1Windowsstorage/MUST-2reportexitprivacy; SHOULDtempfixture|Continueindependentdiagnosticdelta+minimalprivacyremedyproposal; no sharedmotioneditwithouttransfer|
+|A07UI3review|CODE-REVIEW-COMPLETE/CI-PENDING; noMERGE|ReviewnewNextBackdelta + take B09unstartedGo evidenceaudit|
+|A08scopeaudit|AUDIT-COMPLETE42UIclosed/13outstandingnumbers/10distinct +nonUIcaptionregister|Take B08unstartedstreamPCMcausaldiagnosis; preserveunassignedrelay/model/accountdecisions|
+|A09integration|PREP-READY30FORECASTS; noactualmerge|Take B11unstartedrail/titleconcreteplan; actualsourceplan/claimsleadapprovalbeforeimplementation|
+
+Remaining three workerscontinue: UI2Mac46526160091repeat3/519expectedonly; capMacdiagnostic46526901114instrumentation49contractsPASS/local432units, nativecapacityunproven; motionnativealpha targetnowreproduced inrealplaylist, candidate clippedstrokeunit4/4, nofreshCI/platformgreen. APPphase1remainsdd92ALLCLEAN;0newmergesfromthesehandovers. Mainchatcap10, requiredsubagentsallowed;resource44%/17MBswapstable.
+
+Bleadreceipt VERIFIED (Linux/source9heads) butzeroBworkers; newsubagentfallback published. Prompt-onlyB08/B09/B11 transferredtoA08/A07/A09 toavoididlework, remainingBrolesretained. Newhandoverfollowupprompts authored andbeingdelivered to SAMEsixchats; nonewmainchats. CurrentfreezeThu3Dec19,publicationUNSET, gate/publishgoabsent.
+
+- 2026-12-01 09:44:45 AEDT RELEASE LEAD: Motionpanels explicitly released/pinned src/renderer/src/ui/motion.ts at679615e39d523c05fa883802f9f168800673fb8c, blob6fbf0468c5b362642aaf12f856a02f18a6a7de4a, per09:41:31progress. Lead accepts TEMPORARY WiFi-only handoff for tiny proven private-exit correction in WiFi worktree AFTER its diagnostic workflow ends. A06 remainsreadonlyproposal/reviewer. Preserve entire pinnedmotionbehavior, show-control/chip/quiet/Off/reduced guards; no edit/reset in motionworktree, no blind whole-file overwrite from eitherbaseline. Compare bothcommittedvariants and preflight integration; newactualcodeconflict still ownerstop rule. Add actual leavingQR/name/revealedpassword reportpixels regression beforefix and retain mountedPhone tests; privacyMUST staysopenuntilproved. No extraCIallowance or broadmotionredesign.
