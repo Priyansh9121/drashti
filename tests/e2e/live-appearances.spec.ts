@@ -82,13 +82,18 @@ test('a live appearance lights the ground and panel headings by transform alone,
         const found: string[] = [];
         for (let node: Element | null = control; node; node = node.parentElement)
           for (const a of node.getAnimations())
-            if (!(a.effect as KeyframeEffect | null)?.pseudoElement) found.push(node.tagName);
+            if (!(
+              a instanceof CSSAnimation &&
+              a.animationName === 'live-surface-drift' &&
+              getComputedStyle(node).animationName === 'none'
+            ))
+              found.push(node.tagName);
         return found;
       }),
     );
     expect(animationsOnControls).toEqual([]);
     const middle = win.getByTestId('column-middle');
-    expect(await middle.evaluate((el) => getComputedStyle(el, '::before').pointerEvents)).toBe('none');
+    expect(await middle.evaluate((el) => getComputedStyle(el, '::after').pointerEvents)).toBe('none');
   } finally {
     await app.close();
   }
@@ -140,7 +145,7 @@ test('Moving Off, Motion Off, reduced motion, forced colours and no chip suppres
   }
 });
 
-test('minimising the operator window pauses surface animations and restoring it resumes them', async () => {
+test('hiding the operator window pauses surface animations and showing it resumes them', async () => {
   const { app } = await launchApp({ DRASHTI_TEST_APPEARANCE: 'dusk-slate' });
   try {
     const win = await operatorPage(app);
@@ -150,15 +155,18 @@ test('minimising the operator window pauses surface animations and restoring it 
     await expect.poll(() => state(win)).toBe(chip ? 'moving' : null);
     const window = await app.browserWindow(win);
     await window.evaluate((w: BrowserWindow) => {
-      w.minimize();
+      // Playwright/quiet fixtures can keep background pages visible. Enable real visibility for this case.
+      w.webContents.setBackgroundThrottling(true);
+      w.hide();
     });
+    await expect.poll(() => window.evaluate((w: BrowserWindow) => w.isVisible())).toBe(false);
     await expect.poll(() => win.evaluate(() => document.visibilityState)).toBe('hidden');
     await expect.poll(() => state(win)).toBe(chip ? 'paused' : null);
     for (const a of await moving(win)) expect(a.state).toBe('paused');
     await window.evaluate((w: BrowserWindow) => {
-      w.restore();
       w.show();
     });
+    await expect.poll(() => window.evaluate((w: BrowserWindow) => w.isVisible())).toBe(true);
     await expect.poll(() => win.evaluate(() => document.visibilityState)).toBe('visible');
     await expect.poll(() => state(win)).toBe(chip ? 'moving' : null);
     if (chip) {

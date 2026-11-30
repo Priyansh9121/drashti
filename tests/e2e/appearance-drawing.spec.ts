@@ -198,10 +198,10 @@ function newWaysToDraw(page: Page) {
           // The owner's alpha.25 surface light is a separate decoration category. Do not exempt its host:
           // every old blur, layer, SVG, text-fill and static-decoration check below still applies.
           const surface =
-            pseudo === '::before' &&
+            pseudo === '::after' &&
             st.animationName === 'live-surface-drift' &&
             el.matches(
-              '[data-testid="column-left"], [data-testid="column-middle"], [data-testid="column-left"] [data-strip], [data-testid="column-middle"] [data-strip]',
+              '[data-testid="column-left"], [data-testid="column-middle"], [data-testid="column-left"] > [data-depth-column-content], [data-testid="column-middle"] > [data-depth-column-content], [data-testid="column-left"] [data-strip], [data-testid="column-middle"] [data-strip]',
             );
           if (surface) {
             const root = document.documentElement.dataset;
@@ -223,11 +223,11 @@ function newWaysToDraw(page: Page) {
             )
               found.push(`${name(el, pseudo)}: surface light is not decoration below its content`);
             const host = getComputedStyle(el);
-            if (host.transform !== 'none' || host.opacity !== '1')
+            if (host.transform !== 'none' || host.opacity !== '1' || host.animationName !== 'none')
               found.push(`${name(el, pseudo)}: a surface host moves or fades its content`);
             const animations = el
               .getAnimations()
-              .filter((a) => (a.effect as KeyframeEffect | null)?.pseudoElement === '::before');
+              .filter((a) => a instanceof CSSAnimation && a.animationName === 'live-surface-drift');
             if (animations.length !== 1) found.push(`${name(el, pseudo)}: expected one surface timeline`);
             for (const animation of animations) {
               const expected = state === 'paused' ? 'paused' : 'running';

@@ -10,8 +10,10 @@
       [data-interface-motion='lively']
     )
     :is(
-      [data-testid='column-left'],
-      [data-testid='column-middle'],
+      :root[data-window-look='flat'] [data-testid='column-left']:not(:has(> [data-depth-column-content])),
+      :root[data-window-look='flat'] [data-testid='column-middle']:not(:has(> [data-depth-column-content])),
+      [data-testid='column-left'] > [data-depth-column-content],
+      [data-testid='column-middle'] > [data-depth-column-content],
       [data-testid='column-left'] [data-strip],
       [data-testid='column-middle'] [data-strip]
     ) {
@@ -23,11 +25,13 @@
       [data-interface-motion='lively']
     )
     :is(
-      [data-testid='column-left'],
-      [data-testid='column-middle'],
+      :root[data-window-look='flat'] [data-testid='column-left']:not(:has(> [data-depth-column-content])),
+      :root[data-window-look='flat'] [data-testid='column-middle']:not(:has(> [data-depth-column-content])),
+      [data-testid='column-left'] > [data-depth-column-content],
+      [data-testid='column-middle'] > [data-depth-column-content],
       [data-testid='column-left'] [data-strip],
       [data-testid='column-middle'] [data-strip]
-    )::before {
+    )::after {
     content: '';
     position: absolute;
     inset: 0;
@@ -44,11 +48,13 @@
   }
   :root[data-live-surfaces='paused']
     :is(
-      [data-testid='column-left'],
-      [data-testid='column-middle'],
+      :root[data-window-look='flat'] [data-testid='column-left']:not(:has(> [data-depth-column-content])),
+      :root[data-window-look='flat'] [data-testid='column-middle']:not(:has(> [data-depth-column-content])),
+      [data-testid='column-left'] > [data-depth-column-content],
+      [data-testid='column-middle'] > [data-depth-column-content],
       [data-testid='column-left'] [data-strip],
       [data-testid='column-middle'] [data-strip]
-    )::before {
+    )::after {
     animation-play-state: paused;
   }
 }

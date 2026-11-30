@@ -1,0 +1,97 @@
+import type { CSSProperties } from 'react';
+
+/** The three colour programs seen cold in the first-live Mac trace. No theme calculation or animation. */
+export const LIVE_WARM_GRADIENTS = {
+  surface: 'linear-gradient(110deg, transparent, #304960 38%, #102130 62%, transparent)',
+  primary: 'linear-gradient(180deg in oklab, #d8edf6, #7ca8cf 55%, #284a70)',
+  header:
+    'linear-gradient(90deg, #102130 0%, #29495c 16.667%, #102130 33.333%, #29495c 50%, #102130 66.667%, #29495c 83.333%, #102130 100%)',
+} as const;
+
+const BOX: CSSProperties = { position: 'absolute', width: 18, height: 14 };
+
+/** A path in the same tile asks for the multisampled version as the operator's icons do. */
+function Path() {
+  return (
+    <svg width="18" height="14" style={{ position: 'absolute', inset: 0 }} aria-hidden="true">
+      <path d="M 1.5 11.5 L 8.5 1.5 L 16.5 11.5" fill="none" stroke="#bdcfe2" strokeWidth="1" />
+    </svg>
+  );
+}
+
+/**
+ * Only the operator LIVE warm-up mounts this, inside its existing covered drawing. Gradients draw in their own
+ * tiles, both with and without a path, at whole and half pixels and over opaque/clear backing. The promoted copies
+ * under small rounded and slanted clips ask for the HardwareImage/AnalyticClip program before a live look needs it.
+ * All cells fit within 160 x 96 CSS pixels. Nothing moves, captures a document, or survives the warm-up.
+ */
+export function LiveAppearanceWarmUp() {
+  let cell = 0;
+  const samples = Object.entries(LIVE_WARM_GRADIENTS).flatMap(([name, gradient]) =>
+    [false, true].flatMap((path) =>
+      [0, 0.5].flatMap((half) =>
+        [false, true].map((clear) => {
+          const i = cell++;
+          return (
+            <div
+              key={`${name}-${String(path)}-${String(half)}-${String(clear)}`}
+              data-live-warm-gradient={name}
+              style={{
+                ...BOX,
+                left: (i % 8) * 20 + half,
+                top: Math.floor(i / 8) * 16 + half,
+                background: clear ? 'transparent' : '#102130',
+                willChange: 'transform',
+              }}
+            >
+              <span style={{ position: 'absolute', inset: 0, backgroundImage: gradient }} />
+              {path && <Path />}
+            </div>
+          );
+        }),
+      ),
+    ),
+  );
+  const clips = [false, true].flatMap((rounded) =>
+    [0, 0.5].map((half) => {
+      const i = cell++;
+      return (
+        <div
+          key={`clip-${String(rounded)}-${String(half)}`}
+          data-live-warm-composite=""
+          style={{
+            ...BOX,
+            left: (i % 8) * 20 + half,
+            top: Math.floor(i / 8) * 16 + half,
+            overflow: 'hidden',
+            borderRadius: rounded ? 3 : 0,
+            clipPath: rounded ? undefined : 'polygon(0 0, 100% 0, 100% 80%, 70% 100%, 0 100%)',
+            willChange: 'transform',
+          }}
+        >
+          <span
+            style={{
+              position: 'absolute',
+              inset: -2,
+              backgroundImage: LIVE_WARM_GRADIENTS.surface,
+              transform: 'translate3d(0.5px, 0.5px, 0)',
+              willChange: 'transform',
+            }}
+          />
+          <Path />
+        </div>
+      );
+    }),
+  );
+  return (
+    <div
+      data-live-appearance-warm-up=""
+      aria-hidden="true"
+      inert
+      style={{ position: 'absolute', left: 0, top: 0, width: 160, height: 96, pointerEvents: 'none' }}
+    >
+      {samples}
+      {clips}
+    </div>
+  );
+}
