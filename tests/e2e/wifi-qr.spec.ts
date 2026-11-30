@@ -1,0 +1,141 @@
+import { expect, test, type Page } from '@playwright/test';
+import { decodeQR } from 'qr/decode.js';
+import { readPng } from '../../src/main/library/qr-raster';
+import { REPORT_PRIVATE_ATTR } from '../../src/shared/report-private';
+import { expectNoSeriousA11yIssues } from './a11y';
+import { chooseMenuItem, launchApp, operatorPage, operatorReady, type PageGlobals } from './helpers';
+import { freePort } from './stream-helpers';
+import { sizeOperatorWindow } from './window-size';
+
+const NETWORK = { DRASHTI_TEST_NETWORK_LOCAL: '1' };
+const SSID = 'Placeholder;,:"\\network';
+const PASSWORD = 'placeholder;,:"\\password';
+const PAYLOAD = 'WIFI:T:WPA;S:Placeholder\\;\\,\\:\\"\\\\network;P:placeholder\\;\\,\\:\\"\\\\password;H:true;;';
+
+async function openPhones(win: Page) {
+  await win.getByTestId('open-network').click();
+  const panel = win.getByTestId('network-panel');
+  await expect(panel).toBeVisible();
+  return panel;
+}
+
+test('Wi-Fi join is optional and separate from pairing; configured QR fits, decodes, remains private, and Simple only displays', async () => {
+  const { app } = await launchApp(NETWORK);
+  try {
+    const win = await operatorPage(app);
+    await operatorReady(win);
+    const panel = await openPhones(win);
+    const card = panel.getByTestId('wifi-join-card');
+    await expect(card).toBeVisible();
+    await expect(card.getByTestId('qr-code')).toHaveCount(0);
+    await card.getByRole('button', { name: 'Set up Wi-Fi QR' }).click();
+    await card.getByLabel('Network name').fill(SSID);
+    await card.getByLabel('Wi-Fi password', { exact: true }).fill(PASSWORD);
+    await expect(card.getByLabel('Wi-Fi password', { exact: true })).toHaveAttribute('type', 'password');
+    await card.getByRole('checkbox', { name: 'Hidden network' }).check();
+    await card.getByRole('button', { name: 'Remember on this computer' }).click();
+    await expect(card.getByTestId('qr-code')).toBeVisible();
+    expect(await win.evaluate(() => (globalThis as PageGlobals).drashti.network.status())).toMatchObject({ on: false, pairing: null, devices: [] });
+    for (const size of [{ width: 1024, height: 645 }, { width: 1280, height: 720 }, { width: 1410, height: 900 }]) {
+      await sizeOperatorWindow(app, win, size);
+      await card.getByTestId('qr-code').scrollIntoViewIfNeeded();
+      const box = await card.getByTestId('qr-code').boundingBox();
+      expect(box).not.toBeNull();
+      expect(box?.width ?? 0).toBeGreaterThanOrEqual(192);
+      expect((box?.x ?? -1) >= 0 && (box?.x ?? 0) + (box?.width ?? 0) <= size.width).toBe(true);
+      const png = readPng(await card.getByTestId('qr-code').screenshot());
+      expect(png).not.toBeNull();
+      expect(png && decodeQR(png, { format: 'RGBA' })).toBe(PAYLOAD);
+      await expectNoSeriousA11yIssues(win, 'Wi-Fi join in Phones', '[data-testid="network-panel"]');
+    }
+    await win.emulateMedia({ reducedMotion: 'reduce', forcedColors: 'active' });
+    await expect(card.getByTestId('qr-code')).toBeVisible();
+    const forced = readPng(await card.getByTestId('qr-code').screenshot());
+    expect(forced && decodeQR(forced, { format: 'RGBA' })).toBe(PAYLOAD);
+    await win.emulateMedia({ forcedColors: 'none' });
+    await expect(card).toHaveAttribute(REPORT_PRIVATE_ATTR, '');
+    await expect(card.getByTestId('wifi-network-name')).toHaveAttribute(REPORT_PRIVATE_ATTR, '');
+    const port = await freePort();
+    await win.evaluate(async (p) => {
+      const d = (globalThis as PageGlobals).drashti;
+      await d.network.setPort(p); await d.network.setOn(true);
+    }, port);
+    await expect.poll(() => win.evaluate(() => (globalThis as PageGlobals).drashti.network.status().then(s => s.state))).toBe('listening');
+    await panel.getByTestId('pair-remote').click();
+    await expect(panel.getByTestId('pairing-offer')).toBeVisible();
+    await expect(panel.getByTestId('pairing-offer').getByTestId('qr-code')).toBeVisible();
+    expect(await win.evaluate(() => (globalThis as PageGlobals).drashti.network.status().then(JSON.stringify))).not.toContain(SSID);
+    await panel.getByRole('button', { name: 'Close phones and tablets', exact: true }).click();
+    await win.evaluate(() => (globalThis as PageGlobals).drashti.app.setMode('simple'));
+    await expect(win.getByTestId('simple-mode')).toBeVisible();
+    await win.getByRole('button', { name: 'Show Wi-Fi join QR' }).click();
+    await expect(card.getByTestId('qr-code')).toBeVisible();
+    await expect(panel.getByTestId('network-switch')).toHaveCount(0);
+    await expect(card.locator('input, select, form')).toHaveCount(0);
+    await expect(card.getByRole('button', { name: /Edit|Forget|Remember/u })).toHaveCount(0);
+    await win.keyboard.press('Escape');
+    await expect(panel).toHaveCount(0);
+    await expect(win.getByRole('button', { name: 'Show Wi-Fi join QR' })).toBeFocused();
+  } finally { await app.close(); }
+});
+
+test('remember/relaunch/forget and report picture masks cover the form, visible password, name and QR', async () => {
+  const first = await launchApp(NETWORK);
+  let app = first.app;
+  try {
+    let win = await operatorPage(app);
+    await operatorReady(win);
+    let panel = await openPhones(win);
+    let card = panel.getByTestId('wifi-join-card');
+    await card.getByRole('button', { name: 'Set up Wi-Fi QR' }).click();
+    await card.getByLabel('Network name').fill(SSID);
+    await card.getByLabel('Wi-Fi password', { exact: true }).fill(PASSWORD);
+    for (const input of await card.locator('input, select').all()) await expect(input).toHaveAttribute(REPORT_PRIVATE_ATTR, '');
+    await card.getByRole('button', { name: 'Remember on this computer' }).click();
+    await expect(card.getByTestId('qr-code')).toBeVisible();
+    await app.close();
+    app = (await launchApp(NETWORK, first.userData)).app;
+    win = await operatorPage(app);
+    await operatorReady(win);
+    panel = await openPhones(win);
+    card = panel.getByTestId('wifi-join-card');
+    await expect(card.getByTestId('wifi-network-name')).toHaveText(SSID);
+    await expect(card.getByTestId('qr-code')).toBeVisible();
+    await card.getByRole('button', { name: 'Edit Wi-Fi details' }).click();
+    await card.getByRole('checkbox', { name: 'Show Wi-Fi password' }).check();
+    await expect(card.getByLabel('Wi-Fi password', { exact: true })).toHaveAttribute('type', 'text');
+    const share = await card.evaluate(el => {
+      const r = el.getBoundingClientRect();
+      return { left: r.left / innerWidth, right: r.right / innerWidth, top: Math.max(0, r.top) / innerHeight, bottom: Math.min(innerHeight, r.bottom) / innerHeight };
+    });
+    await chooseMenuItem(app, 'report-problem');
+    const report = win.getByRole('dialog', { name: 'Report a Problem' });
+    const thumb = report.locator('img[src^="data:image/jpeg"]');
+    await expect(thumb).toHaveCount(1);
+    const pixels = await thumb.evaluate(async (el: HTMLImageElement, at) => {
+      await el.decode();
+      const canvas = document.createElement('canvas'); canvas.width = el.naturalWidth; canvas.height = el.naturalHeight;
+      const g = canvas.getContext('2d'); if (!g) return { off: 255, count: 0 };
+      g.drawImage(el, 0, 0);
+      const x = Math.ceil(at.left * canvas.width) + 4, y = Math.ceil(at.top * canvas.height) + 4;
+      const data = g.getImageData(x, y, Math.floor(at.right * canvas.width) - x - 4, Math.floor(at.bottom * canvas.height) - y - 4).data;
+      let off = 0;
+      for (let i = 0; i < data.length; i += 4) for (let c = 0; c < 3; c++) off = Math.max(off, Math.abs((data[i + c] ?? 0) - 128));
+      return { off, count: data.length / 4 };
+    }, share);
+    expect(pixels.count).toBeGreaterThan(200);
+    expect(pixels.off).toBeLessThanOrEqual(12);
+    await win.keyboard.press('Escape');
+    await expect(report).toHaveCount(0);
+    await card.getByRole('button', { name: 'Forget Wi-Fi details' }).click();
+    await expect(card.getByTestId('qr-code')).toHaveCount(0);
+    await expect(card.getByRole('button', { name: 'Set up Wi-Fi QR' })).toBeVisible();
+    await app.close();
+    app = (await launchApp(NETWORK, first.userData)).app;
+    win = await operatorPage(app); await operatorReady(win);
+    panel = await openPhones(win);
+    await expect(panel.getByTestId('wifi-join-card').getByTestId('qr-code')).toHaveCount(0);
+    await expect(panel.getByTestId('pair-remote')).toHaveCount(0);
+    expect(await win.evaluate(() => (globalThis as PageGlobals).drashti.network.status())).toMatchObject({ on: false, devices: [], pairing: null });
+  } finally { await app.close(); }
+});
