@@ -99,3 +99,9 @@ BLOCKED: s59-a22-motionpanels 1088cbfd11b2efcc623a5cda98908346a03907b0: Windows 
 - 2026-12-01T10:14:17+11:00: Thursday windows: 142256271244: unused full-matrix workflow branch skipped; no log is produced by GitHub
 
 - 2026-12-01T10:15:45+11:00: Actual Ubuntu142247673849 certified1205files10612passed/32inheritedskips/0failed; secretgreen. NativeWindows142256268016 active. Reader parser corrected for intentionally unrequested full-matrix/Black branches (noGitHublogs/404); requested native cases/units/retry/skip/whole-workflow requirements remain unchanged. Ownhandoversession29660/PID12342 refreshed; no source/CIrestart or newrequest.
+
+- 2026-12-01T10:30:41+11:00: Thursday windows: 142247673437 Secret scan (gitleaks, whole history): completed/success; 142247673849 Typecheck, lint, unit tests (Ubuntu): completed/success; 142256268016 End-to-end and installers (windows-latest): completed/failure; 142256270455 End-to-end, part ${{ matrix.part }} of 3 (${{ matrix.os }}): completed/skipped; 142256271244 End-to-end in Black, part ${{ matrix.part }} of 3 (windows-latest): completed/skipped
+
+- 2026-12-01T10:30:43+11:00: Thursday windows: actual log saved for142256268016; issues['Requested complete case identities/counts do not match exact manifest', 'Native failure/skipped/flaky/retry record present', 'Native e2e summary differs from requested121xrepeat/0/0/0', 'Completed job conclusion is not success']; summaries['2026-11-30T23:14:58.2069354Z  Test Files  11 passed (11)', '2026-11-30T23:14:58.2070614Z       Tests  146 passed (146)', '2026-11-30T23:29:48.7745164Z   2 failed', '2026-11-30T23:29:48.7747643Z   119 passed (14.4m)']
+
+- 2026-12-01T10:30:43+11:00: Thursday windows: FINAL REJECTED: Requested complete case identities/counts do not match exact manifest; Native failure/skipped/flaky/retry record present; Native e2e summary differs from requested121xrepeat/0/0/0; Completed job conclusion is not success; Whole workflow did not succeed
