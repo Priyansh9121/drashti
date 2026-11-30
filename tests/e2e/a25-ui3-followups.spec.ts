@@ -1,0 +1,164 @@
+import { expect, test } from '@playwright/test';
+import { shortcutText } from '../../src/shared/keymap';
+import type { PageGlobals } from './helpers';
+import { chooseMenuItem, closeLibrary, launchApp, openLibrary, operatorPage, operatorReady } from './helpers';
+import { settled } from './a11y';
+import { dispatch, snapshot } from './time-bar-helpers';
+import { cueReady, setupVideoCue } from './video-cue-helpers';
+import { sizeOperatorWindow } from './window-size';
+
+const MOD_ENTER = process.platform === 'darwin' ? 'Meta+Enter' : 'Control+Enter';
+const SIZES = [{ width: 1024, height: 645 }, { width: 1280, height: 720 }, { width: 1410, height: 900 }];
+
+test('native Mod+Enter goes only the ready manual cue, with Help, motion and window changes; Space keeps Next', async () => {
+  const { app, win, ids } = await setupVideoCue();
+  try {
+    const mediaId = ids[0] ?? '';
+    const presentationId = await win.evaluate(async () => (await (globalThis as PageGlobals).drashti.library.listPresentations())[0]?.id ?? '');
+    expect((await dispatch(win, { type: 'goLive', presentationId, slideIndex: 0 })).ok).toBe(true);
+    expect((await dispatch(win, { type: 'cueVideo', mediaId })).ok).toBe(true);
+    await cueReady(win);
+    const go = win.getByRole('button', { name: 'Go cued video', exact: true });
+    await go.focus();
+    await win.keyboard.press('Space');
+    await expect.poll(async () => (await snapshot(win)).live.slideIndex).toBe(1);
+    expect((await snapshot(win)).layers.background).toBeNull();
+    // A field and a modal retain their own Enter combinations.
+    expect((await dispatch(win, { type: 'cueVideo', mediaId })).ok).toBe(true);
+    await cueReady(win);
+    const guardedId = (await snapshot(win)).videoCue?.id;
+    await openLibrary(win);
+    await win.getByTestId('library-search').focus();
+    await win.keyboard.press(MOD_ENTER);
+    expect((await snapshot(win)).videoCue?.id).toBe(guardedId);
+    await closeLibrary(win);
+    await chooseMenuItem(app, 'keyboard-shortcuts');
+    await expect(win.getByTestId('keys-sheet')).toBeVisible();
+    await win.keyboard.press(MOD_ENTER);
+    expect((await snapshot(win)).videoCue?.id).toBe(guardedId);
+    await win.keyboard.press('Escape');
+    await expect(win.getByTestId('keys-sheet')).toHaveCount(0);
+    for (const [i, size] of SIZES.entries()) {
+      await sizeOperatorWindow(app, win, size);
+      await win.emulateMedia({ reducedMotion: i === 2 ? 'reduce' : 'no-preference' });
+      expect(await win.evaluate((motion) => (globalThis as PageGlobals).drashti.appearance.setMotion(motion), i === 1 ? 'calm' : 'off')).toEqual({ ok: true });
+      for (const help of [false, true]) {
+        const toggle = win.getByTestId('help-toggle');
+        if ((await toggle.getAttribute('aria-pressed')) !== String(help)) await toggle.click();
+        await expect(toggle).toHaveAttribute('aria-pressed', String(help));
+        if (!(await snapshot(win)).videoCue) {
+          await expect.poll(async () => (await snapshot(win)).videoStart ?? null).toBeNull();
+          expect((await dispatch(win, { type: 'cueVideo', mediaId })).ok).toBe(true);
+          await cueReady(win);
+        }
+        const id = (await snapshot(win)).videoCue?.id;
+        await expect(go).toHaveAttribute('aria-keyshortcuts', process.platform === 'darwin' ? 'Meta+Enter' : 'Control+Enter');
+        await expect(go).toHaveAttribute('title', `Go cued video (${shortcutText('goVideoCue', process.platform)})`);
+        // Keyboard focus and mouse focus both use the same operator key listener.
+        if (help) await go.focus();
+        else await win.getByTestId('live-preview').click();
+        await win.keyboard.press(MOD_ENTER);
+        await expect.poll(async () => {
+          const state = await snapshot(win);
+          const bg = state.layers.background;
+          return { cue: state.videoCue ?? null, id: bg?.kind === 'media' ? bg.cueId : null };
+        }).toEqual({ cue: null, id });
+      }
+    }
+  } finally { await app.close(); }
+});
+
+test('native Go in practice never starts the hall pending cue, and Simple Mode never offers the binding', async () => {
+  const { app, win, ids } = await setupVideoCue();
+  try {
+    await win.evaluate(async () => {
+      const d = (globalThis as PageGlobals).drashti;
+      const first = (await d.library.listPresentations())[0];
+      if (!first) throw new Error('No placeholder presentation');
+      const created = await d.playlists.create('Placeholder key practice', null, false);
+      if (!created.ok) throw new Error(created.message);
+      const result = await d.playlists.addItems(created.ids[0] ?? '', null, [{ kind: 'presentation', presentationId: first.id }]);
+      if (!result.ok) throw new Error(result.message);
+    });
+    await win.getByTestId('playlist-node').filter({ hasText: 'Placeholder key practice' }).click();
+    await expect(win.getByTestId('open-playlist').getByTestId('playlist-item')).toHaveCount(1);
+    expect((await dispatch(win, { type: 'cueVideo', mediaId: ids[0] ?? '' })).ok).toBe(true);
+    await cueReady(win);
+    const before = await snapshot(win);
+    await win.getByTestId('open-playlist').getByRole('button', { name: 'Playlist actions' }).click();
+    await win.getByRole('menuitem', { name: 'Practise this playlist' }).click();
+    await expect(win.getByTestId('practice-banner')).toBeVisible();
+    await win.keyboard.press(MOD_ENTER);
+    await win.keyboard.press('ArrowRight');
+    await expect(win.getByTestId('practice-thumb').first()).toHaveAttribute('aria-current', 'true');
+    const after = await snapshot(win);
+    expect(after.videoCue).toEqual(before.videoCue);
+    expect(after.layers).toEqual(before.layers);
+    expect(after.videoStart ?? null).toBeNull();
+    await expect(win.getByTestId('video-cue')).toHaveCount(0);
+    await win.getByTestId('practice-leave').click();
+    await expect(win.getByTestId('video-cue')).toBeVisible();
+    await chooseMenuItem(app, 'switch-mode');
+    await expect(win.getByTestId('simple-mode')).toBeVisible();
+    const simple = await snapshot(win);
+    await win.keyboard.press(MOD_ENTER);
+    await chooseMenuItem(app, 'keyboard-shortcuts');
+    await expect(win.getByTestId('keys-sheet')).not.toContainText('Go cued video');
+    expect((await snapshot(win)).layers).toEqual(simple.layers);
+    expect((await snapshot(win)).videoCue).toEqual(simple.videoCue);
+  } finally { await app.close(); }
+});
+
+// Read-only evidence for item55's currently claimed source, plus Middle's retained full title and held Help room.
+test('Library tabs and Middle title: measure ordinary/long names, search and Help at 1024 × 645 for the owning builders', async () => {
+  const { app } = await launchApp();
+  try {
+    const win = await operatorPage(app);
+    await operatorReady(win);
+    await sizeOperatorWindow(app, win, SIZES[0]!);
+    await win.evaluate(() => (globalThis as PageGlobals).drashti.app.setExtras(true));
+    const id = await win.evaluate(async () => (await (globalThis as PageGlobals).drashti.library.listPresentations())[0]?.id ?? '');
+    const evidence: unknown[] = [];
+    for (const name of ['Placeholder title', 'Placeholder title with a deliberately long presentation name for the full accessible heading']) {
+      expect((await win.evaluate(({ id, name }) => (globalThis as PageGlobals).drashti.library.renamePresentation(id, name), { id, name })).ok).toBe(true);
+      const sheet = await openLibrary(win);
+      await sheet.getByRole('tab', { name: 'Presentations', exact: true }).click();
+      await win.getByTestId('library-search').fill('');
+      await sheet.getByTestId('presentation-row').filter({ hasText: name }).click();
+      await closeLibrary(win);
+      const heading = win.getByTestId('slide-grid').getByRole('heading', { level: 2 });
+      await expect(heading).toHaveAccessibleName(name);
+      await expect(heading.locator('[title]')).toHaveAttribute('title', name);
+      for (const help of [false, true]) {
+        const toggle = win.getByTestId('help-toggle');
+        if ((await toggle.getAttribute('aria-pressed')) !== String(help)) await toggle.dispatchEvent('click');
+        await settled(win);
+        const middle = await heading.evaluate((el) => {
+          const box = el.getBoundingClientRect();
+          const text = el.querySelector('span')?.getBoundingClientRect();
+          return { width: box.width, top: box.top, height: box.height, textHeight: text?.height, lineHeight: getComputedStyle(el.querySelector('span') ?? el).lineHeight };
+        });
+        expect(middle.textHeight).toBeLessThanOrEqual(parseFloat(middle.lineHeight) + 1);
+        evidence.push({ name, help, middle });
+      }
+      await openLibrary(win);
+      for (const tab of ['Presentations', 'Media', 'Books']) {
+        await sheet.getByRole('tab', { name: tab, exact: true }).click();
+        const search = tab === 'Books' ? win.getByTestId('shastra-search') : win.getByTestId('library-search');
+        for (const query of ['', 'Placeholder']) {
+          await search.fill(query);
+          for (const help of [false, true]) {
+            const toggle = win.getByTestId('help-toggle');
+            if ((await toggle.getAttribute('aria-pressed')) !== String(help)) await toggle.dispatchEvent('click');
+            await settled(win);
+            const box = await search.boundingBox();
+            expect(box?.width).toBeGreaterThan(100);
+            evidence.push({ name, tab, query, help, search: box });
+          }
+        }
+      }
+      await closeLibrary(win);
+    }
+    await test.info().attach('ui3-library-title-owner-evidence.json', { body: Buffer.from(JSON.stringify(evidence)), contentType: 'application/json' });
+  } finally { await app.close(); }
+});
