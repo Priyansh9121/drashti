@@ -73,16 +73,16 @@ async function sendState(
 
 async function appearance(app: ElectronApplication, win: Page, look: Look): Promise<void> {
   const depth = look.startsWith('depth-');
-  if (depth)
-    await app.evaluate(({ nativeTheme }, dark) => {
-      nativeTheme.themeSource = dark ? 'dark' : 'light';
-    }, look === 'depth-dark');
   expect(
     await win.evaluate(
       (id) => (globalThis as PageGlobals).drashti.appearance.choose(id),
       depth ? 'follow' : look,
     ),
   ).toMatchObject({ ok: true });
+  if (depth)
+    await app.evaluate(({ nativeTheme }, dark) => {
+      nativeTheme.themeSource = dark ? 'dark' : 'light';
+    }, look === 'depth-dark');
   await expect(win.locator('html')).toHaveAttribute(
     'data-appearance',
     depth ? (look === 'depth-dark' ? 'black' : 'white') : look,
@@ -183,7 +183,9 @@ test('measured A/B layouts at 1024, 1280 and 1410, with unchanged product presen
                 room: numberBox(room),
                 compactButton: numberBox(button),
                 litWidth: held.getBoundingClientRect().width,
-                paintedCompactWidth: option === 'A' ? button.getBoundingClientRect().width : 32,
+                paintedCompactWidth: (
+                  button.querySelector('[data-proposal-compact]') ?? button
+                ).getBoundingClientRect().width,
               };
             });
             const gaps = rooms.slice(1).map((room, i) => {
@@ -219,6 +221,15 @@ test('measured A/B layouts at 1024, 1280 and 1410, with unchanged product presen
                 const held = room.querySelector<HTMLElement>('span[aria-hidden="true"]');
                 if (!button || !held) throw new Error('Missing proposal clear');
                 if (option === 'B' && width >= 1280) held.querySelector('svg')?.remove();
+                if (option === 'B') {
+                  const square = document.createElement('span');
+                  square.setAttribute('data-proposal-compact', '');
+                  square.className = button.className;
+                  square.append(...button.childNodes);
+                  button.className =
+                    'relative inline-flex h-8 shrink-0 items-center justify-center rounded-md border border-transparent p-0';
+                  button.append(square);
+                }
                 button.style.width = '100%';
                 button.style.justifySelf = 'stretch';
               }
