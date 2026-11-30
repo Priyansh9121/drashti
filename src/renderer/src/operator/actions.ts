@@ -63,6 +63,10 @@ function within(promise: Promise<unknown>, ms: number): Promise<void> {
 let sent: Promise<void> = Promise.resolve();
 
 export function dispatch(command: EngineCommand): Promise<void> {
+  // The strip's pointer/Enter handlers use this path too. Even a retained control cannot change the hall's cue
+  // during practice; ordinary and automatic cue controls outside practice keep the engine's existing rules.
+  if (usePractice.getState().on && (command.type === 'goVideoCue' || command.type === 'cancelVideoCue'))
+    return Promise.resolve();
   const done = (async () => {
     const result = await window.drashti.engine.dispatch(command);
     useNotice.setState({ text: result.ok ? null : result.message });
