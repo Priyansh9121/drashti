@@ -130,3 +130,32 @@ it('queued Go rechecks practice at execution time', async () => {
   await go;
   expect(send).not.toHaveBeenCalled();
 });
+
+it('the strip’s direct Go and Cancel commands never reach the hall while practising', async () => {
+  const { dispatch, send, usePractice } = await setup();
+  const { useEngine } = await import('../engine/engine-store');
+  const before = useEngine.getState().state;
+  usePractice.setState({ on: true });
+  await dispatch({ type: 'goVideoCue', cueId: 'current' });
+  await dispatch({ type: 'cancelVideoCue' });
+  expect(send).not.toHaveBeenCalled();
+  expect(useEngine.getState().state).toEqual(before);
+});
+
+it('the strip’s normal and automatic Go and Cancel commands keep their supported dispatch outside practice', async () => {
+  const { dispatch, send, setCue } = await setup();
+  for (const automatic of [false, true]) {
+    setCue({
+      ...cue(),
+      ...(automatic ? { automatic: { from: 'previous', at: 1000, durationMs: 500 } } : {}),
+    });
+    await dispatch({ type: 'goVideoCue', cueId: 'current' });
+    await dispatch({ type: 'cancelVideoCue' });
+  }
+  expect(send.mock.calls).toEqual([
+    [{ type: 'goVideoCue', cueId: 'current' }],
+    [{ type: 'cancelVideoCue' }],
+    [{ type: 'goVideoCue', cueId: 'current' }],
+    [{ type: 'cancelVideoCue' }],
+  ]);
+});

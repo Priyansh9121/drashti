@@ -7,6 +7,7 @@ import { settled } from './a11y';
 import { dispatch, snapshot } from './time-bar-helpers';
 import { cueReady, setupVideoCue } from './video-cue-helpers';
 import { sizeOperatorWindow } from './window-size';
+import { resolve } from 'node:path';
 
 const MOD_ENTER = process.platform === 'darwin' ? 'Meta+Enter' : 'Control+Enter';
 const SIZES = [
@@ -458,6 +459,121 @@ test('stacked long notices keep Go fixed and reachable by pointer and keyboard, 
       body: Buffer.from(JSON.stringify(evidence)),
       contentType: 'application/json',
     });
+    await app.close();
+  }
+});
+
+test('item42: the actual visible cue strip cannot Go or Cancel the hall cue by pointer or Enter while practising', async () => {
+  // App normally unmounts the strip for Practice. Mount the real production component separately to exercise its
+  // event boundary too, with the actual pending hall cue and real bridge. No app hook, copied handler or decoder.
+  // Vite is already installed; this in-memory test entry instruments only the bridge call to count and forward it.
+  const { build } = await import('vite');
+  const source = (file: string) =>
+    JSON.stringify(resolve(__dirname, '../../src/renderer/src', file).replaceAll('\\', '/'));
+  const entry = `
+    import { createElement } from 'react';
+    import { createRoot } from 'react-dom/client';
+    import { VideoCueStrip } from ${source('operator/VideoCueStrip.tsx')};
+    import { useEngine } from ${source('engine/engine-store.ts')};
+    import { useMode } from ${source('operator/mode-store.ts')};
+    import { startPractice } from ${source('practice/practice-store.ts')};
+    import { runInTurn } from ${source('operator/actions.ts')};
+    const bridge = globalThis.drashti;
+    const commands = [];
+    globalThis.__ui3CueSend = (command) => { commands.push(command); return bridge.engine.dispatch(command); };
+    globalThis.__ui3CueProbe = {
+      commands,
+      settled: () => runInTurn(async () => {}),
+      async mount() {
+        const snapshot = await bridge.engine.snapshot();
+        useEngine.setState({ state: snapshot.state, rev: snapshot.rev });
+        useMode.setState({ mode: 'pro' });
+        startPractice();
+        const host = document.createElement('section');
+        host.dataset.testid = 'ui3-cue-practice-harness';
+        host.style.cssText = 'position:fixed;right:12px;top:220px;width:356px;z-index:10000';
+        document.body.append(host);
+        createRoot(host).render(createElement(VideoCueStrip));
+      }
+    };
+  `;
+  const built = await build({
+    configFile: false,
+    logLevel: 'error',
+    cacheDir: test.info().outputPath('cue-vite-cache'),
+    define: { 'window.drashti.engine.dispatch': 'globalThis.__ui3CueSend' },
+    plugins: [
+      {
+        name: 'ui3-real-cue-practice-test',
+        resolveId: (id) => (id === 'virtual:ui3-cue-practice' ? '\0ui3-cue-practice' : undefined),
+        load: (id) => (id === '\0ui3-cue-practice' ? entry : undefined),
+      },
+    ],
+    build: {
+      write: false,
+      minify: false,
+      rollupOptions: {
+        input: 'virtual:ui3-cue-practice',
+        output: { format: 'iife', inlineDynamicImports: true },
+      },
+    },
+  });
+  if (Array.isArray(built) || !('output' in built)) throw new Error('No native cue component bundle');
+  const script = built.output.find((part) => part.type === 'chunk' && part.isEntry);
+  if (script?.type !== 'chunk') throw new Error('No native cue component entry');
+  type ProbeGlobals = typeof globalThis & {
+    __ui3CueProbe: { commands: unknown[]; mount: () => Promise<void>; settled: () => Promise<void> };
+  };
+  const { app, win, ids } = await setupVideoCue();
+  try {
+    expect((await dispatch(win, { type: 'cueVideo', mediaId: ids[0] ?? '' })).ok).toBe(true);
+    await cueReady(win);
+    // Start real Practice through its supported UI, retaining a real, ready show cue in the main process.
+    await win.evaluate(async () => {
+      const d = (globalThis as PageGlobals).drashti;
+      const first = (await d.library.listPresentations())[0];
+      if (!first) throw new Error('No placeholder presentation');
+      const created = await d.playlists.create('Placeholder pointer practice', null, false);
+      if (!created.ok) throw new Error(created.message);
+      const added = await d.playlists.addItems(created.ids[0] ?? '', null, [
+        { kind: 'presentation', presentationId: first.id },
+      ]);
+      if (!added.ok) throw new Error(added.message);
+    });
+    await win.getByTestId('playlist-node').filter({ hasText: 'Placeholder pointer practice' }).click();
+    await win.getByTestId('open-playlist').getByRole('button', { name: 'Playlist actions' }).click();
+    await win.getByRole('menuitem', { name: 'Practise this playlist' }).click();
+    await expect(win.getByTestId('practice-banner')).toBeVisible();
+    const before = await win.evaluate(() => (globalThis as PageGlobals).drashti.engine.snapshot());
+    expect(before.state.videoCue?.id).toBeTruthy();
+    await win.evaluate(script.code);
+    await win.evaluate(() => (globalThis as ProbeGlobals).__ui3CueProbe.mount());
+    const strip = win.getByTestId('ui3-cue-practice-harness').getByTestId('video-cue');
+    await expect(strip).toBeVisible();
+    const fixed = await strip.boundingBox();
+    for (const name of ['Go cued video', 'Cancel video cue'])
+      for (const input of ['pointer', 'keyboard']) {
+        const button = strip.getByRole('button', { name, exact: true });
+        await expect(button).toBeEnabled();
+        if (input === 'pointer') await button.click();
+        else {
+          await button.focus();
+          await win.keyboard.press('Enter');
+        }
+        await win.evaluate(() => (globalThis as ProbeGlobals).__ui3CueProbe.settled());
+        const after = await win.evaluate(() => (globalThis as PageGlobals).drashti.engine.snapshot());
+        const commands = await win.evaluate(() => (globalThis as ProbeGlobals).__ui3CueProbe.commands);
+        expect(commands, `${input} ${name} sends no show command during Practice`).toEqual([]);
+        expect(after.rev).toBe(before.rev);
+        expect(after.state.videoCue).toEqual(before.state.videoCue);
+        expect(after.state.videoStart ?? null).toBeNull();
+        expect(after.state.layers).toEqual(before.state.layers);
+        expect(await strip.boundingBox(), 'guarding an activation does not move the strip').toEqual(fixed);
+      }
+    await win.keyboard.press(MOD_ENTER);
+    await expect(win.getByTestId('practice-banner')).toBeVisible();
+    expect((await snapshot(win)).videoCue).toEqual(before.state.videoCue);
+  } finally {
     await app.close();
   }
 });
