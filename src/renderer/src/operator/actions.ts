@@ -9,6 +9,9 @@ import { openLibrary, selectPresentation, useLibrary } from '../library/library-
 import { playOrder } from '../../../shared/order';
 import type { OperatorAction } from '../../../shared/keymap';
 import { SIMPLE_IDLE } from '../../../shared/keymap';
+import { videoCueReady } from '../../../shared/video-cue';
+import { usePractice } from '../practice/practice-store';
+import { useMode } from './mode-store';
 import { showKeysSheet } from './keys-sheet-store';
 // logo-store uses dispatch from here; both only call each other when an action runs.
 import { toggleSwitch, turnOnIfOff } from './screen-switches-store';
@@ -139,6 +142,13 @@ export function runAction(action: OperatorAction, ui: OperatorUi): Promise<void>
 async function perform(action: OperatorAction, ui: OperatorUi): Promise<void> {
   // The quick bar's keys (Session 55, Part 8) are its own (quick-bar-store.ts): Pro Mode's window sends them there.
   if (action === 'quickBar') return;
+  if (action === 'goVideoCue') {
+    // Recheck in this action's turn: a queued key never starts a stale cue or the hall's cue during practice.
+    if (useMode.getState().mode !== 'pro' || usePractice.getState().on) return;
+    const cue = getCurrentEngineState()?.videoCue;
+    if (!cue || cue.automatic || !videoCueReady(cue)) return;
+    return dispatch({ type: 'goVideoCue', cueId: cue.id });
+  }
   const live = getCurrentEngineState()?.live;
   const { selectedId, doc, item } = useLibrary.getState();
   const somethingLive = live?.presentationId != null || live?.playlist != null;

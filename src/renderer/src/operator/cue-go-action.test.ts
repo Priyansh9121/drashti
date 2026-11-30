@@ -3,12 +3,27 @@ import { initialEngineState } from '../../../shared/engine/state';
 import type { VideoCue } from '../../../shared/video-cue';
 
 const cue = (id = 'current'): VideoCue => ({
-  id, label: 'Placeholder video', playlist: null, required: ['hall', 'stream'], ready: ['hall', 'stream'],
-  background: { kind: 'media', mediaId: 'placeholder', media: 'video', fit: 'fit', loop: false, startedAt: 1, cueId: id },
+  id,
+  label: 'Placeholder video',
+  playlist: null,
+  required: ['hall', 'stream'],
+  ready: ['hall', 'stream'],
+  background: {
+    kind: 'media',
+    mediaId: 'placeholder',
+    media: 'video',
+    fit: 'fit',
+    loop: false,
+    startedAt: 1,
+    cueId: id,
+  },
 });
 const ui = { openScreens: () => undefined, showKeys: () => undefined };
 
-afterEach(() => { vi.unstubAllGlobals(); vi.resetModules(); });
+afterEach(() => {
+  vi.unstubAllGlobals();
+  vi.resetModules();
+});
 
 async function setup() {
   vi.resetModules();
@@ -20,7 +35,8 @@ async function setup() {
   const { usePractice } = await import('../practice/practice-store');
   useMode.setState({ mode: 'pro' });
   usePractice.setState({ on: false });
-  const setCue = (videoCue: VideoCue | null) => useEngine.setState({ state: { ...initialEngineState(), videoCue }, rev: 1 });
+  const setCue = (videoCue: VideoCue | null) =>
+    useEngine.setState({ state: { ...initialEngineState(), videoCue }, rev: 1 });
   setCue(cue());
   return { ...actions, send, setCue, useMode, usePractice };
 }
@@ -33,7 +49,12 @@ it('Go dispatches the current ready manual cue through the actual serialized act
 
 it('missing, unready, failed and automatic cues never dispatch', async () => {
   const { runAction, send, setCue } = await setup();
-  for (const candidate of [null, { ...cue(), ready: ['hall'] }, { ...cue(), error: 'Placeholder failure' }, { ...cue(), automatic: { from: 'previous', at: 1000, durationMs: 500 } }]) {
+  for (const candidate of [
+    null,
+    { ...cue(), ready: ['hall'] },
+    { ...cue(), error: 'Placeholder failure' },
+    { ...cue(), automatic: { from: 'previous', at: 1000, durationMs: 500 } },
+  ]) {
     setCue(candidate);
     await runAction('goVideoCue', ui);
   }
@@ -57,7 +78,12 @@ it('practice, Simple Mode and an unknown mode cannot start the hall cue, includi
 it('queued Go reads the new cue id when its turn executes and waits for the preceding command', async () => {
   const { runAction, runInTurn, send, setCue } = await setup();
   let release!: () => void;
-  const prior = runInTurn(() => new Promise<void>((resolve) => { release = resolve; }));
+  const prior = runInTurn(
+    () =>
+      new Promise<void>((resolve) => {
+        release = resolve;
+      }),
+  );
   const go = runAction('goVideoCue', ui);
   await vi.waitFor(() => expect(release).toBeTypeOf('function'));
   expect(send).not.toHaveBeenCalled();
@@ -71,7 +97,12 @@ it('queued Go reads the new cue id when its turn executes and waits for the prec
 it('queued Go rechecks practice at execution time', async () => {
   const { runAction, runInTurn, send, usePractice } = await setup();
   let release!: () => void;
-  const prior = runInTurn(() => new Promise<void>((resolve) => { release = resolve; }));
+  const prior = runInTurn(
+    () =>
+      new Promise<void>((resolve) => {
+        release = resolve;
+      }),
+  );
   const go = runAction('goVideoCue', ui);
   await vi.waitFor(() => expect(release).toBeTypeOf('function'));
   usePractice.setState({ on: true });
