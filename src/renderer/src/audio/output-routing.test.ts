@@ -23,7 +23,10 @@ class HallContext extends EventTarget {
   private frozenAt = 0;
   readonly sampleRate = 48_000;
   readonly destination = {};
-  readonly setSinkId = vi.fn<(id: string) => Promise<void>>().mockResolvedValue(undefined);
+  sinkId = '';
+  readonly setSinkId = vi.fn(async (id: string) => {
+    this.sinkId = id;
+  });
   readonly resume = vi.fn(() => {
     this.stopped = false;
     this.state = 'running';
@@ -220,6 +223,95 @@ describe('the hall output during a device change', () => {
     expect(h.dataset['sinkId']).toBe(hall.id);
     expect(h.dataset['output']).toBe('chosen');
   });
+
+  it('reports the applied fallback and retries when the probe succeeds but the native switch rejects', async () => {
+    const context = new HallContext();
+    const h = await setup(context);
+    await h.play();
+    context.setSinkId.mockClear();
+    context.setSinkId.mockRejectedValueOnce(new DOMException('device renegotiating', 'NotFoundError'));
+    await h.choose(hall);
+    expect(h.probe).toHaveBeenCalledWith(hall.id);
+    expect(context.setSinkId.mock.calls).toEqual([[hall.id], ['']]);
+    expect(context.sinkId).toBe('');
+    expect(h.dataset['sinkId']).toBe('');
+    expect(h.dataset['output']).toBe('missing');
+    expect(h.report).toHaveBeenLastCalledWith([hall], 'missing');
+    await vi.advanceTimersByTimeAsync(500);
+    expect(context.sinkId).toBe(hall.id);
+    expect(h.dataset['sinkId']).toBe(hall.id);
+    expect(h.dataset['output']).toBe('chosen');
+    h.probe.mockClear();
+    context.setSinkId.mockClear();
+    await h.changed();
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(h.probe).not.toHaveBeenCalled();
+    expect(context.setSinkId).not.toHaveBeenCalled();
+  });
+
+  it('lets the operator reselect the same choice after its native application failed', async () => {
+    const context = new HallContext();
+    const h = await setup(context);
+    await h.play();
+    context.setSinkId.mockRejectedValueOnce(new DOMException('device renegotiating', 'NotFoundError'));
+    await h.choose(hall);
+    expect(context.sinkId).toBe('');
+    await h.choose(hall);
+    expect(context.sinkId).toBe(hall.id);
+    expect(h.dataset['output']).toBe('chosen');
+  });
+
+  it('continues recovery when a failed native application is followed by one failed probe', async () => {
+    const context = new HallContext();
+    const h = await setup(context);
+    await h.play();
+    context.setSinkId.mockRejectedValueOnce(new DOMException('device renegotiating', 'NotFoundError'));
+    await h.choose(hall);
+    h.probe.mockRejectedValueOnce(new DOMException('probe renegotiating', 'NotFoundError'));
+    await h.changed();
+    expect(context.sinkId).toBe('');
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(context.sinkId).toBe(hall.id);
+    expect(h.dataset['output']).toBe('chosen');
+  });
+
+  it('rechecks a chosen route if the first real context cannot apply it', async () => {
+    const context = new HallContext();
+    const h = await setup(context);
+    await h.choose(hall);
+    context.setSinkId.mockRejectedValueOnce(new DOMException('device renegotiating', 'NotFoundError'));
+    await h.play();
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(context.sinkId).toBe(hall.id);
+    expect(h.dataset['sinkId']).toBe(hall.id);
+    expect(h.dataset['output']).toBe('chosen');
+  });
+
+  it.each([hall.id, 'placeholder-renamed-hall'])(
+    'keeps a held non-default choice selectable after enumeration omits %s, and accepts an explicit default override',
+    async (id) => {
+      const context = new HallContext();
+      const h = await setup(context);
+      const connected = { ...hall, id };
+      h.enumerate.mockResolvedValue([listed(connected)]);
+      await h.play();
+      await h.choose(hall);
+      expect(context.sinkId).toBe(id);
+      h.enumerate.mockResolvedValue([]);
+      await h.changed();
+      expect(h.report).toHaveBeenLastCalledWith([connected], 'chosen');
+      expect(context.sinkId).toBe(id);
+      // SoundOutput resolves the selected id by label; this report must retain a matching option.
+      const devices = h.report.mock.calls.at(-1)?.[0] ?? [];
+      expect(devices.find((device) => device.label === hall.label)?.id).toBe(id);
+      await h.choose(null);
+      expect(context.sinkId).toBe('');
+      expect(h.dataset['output']).toBe('default');
+      await vi.advanceTimersByTimeAsync(3000);
+      expect(context.sinkId).toBe('');
+      expect(h.report).toHaveBeenLastCalledWith([], 'default');
+    },
+  );
 
   it('rechecks a genuinely unplugged output and falls back without needing another devicechange', async () => {
     const h = await setup();
