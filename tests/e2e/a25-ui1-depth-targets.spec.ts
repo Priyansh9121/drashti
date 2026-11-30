@@ -39,7 +39,7 @@ async function overflowing(win: Page) {
     // scrollbar so local red/green runs exercise tracks and thumbs too; Windows retains the actual product style.
     await win.addStyleTag({
       content: `
-      :is([data-testid="playlist-tree"], [data-testid="slide-list"]) { scrollbar-width: auto; }
+      :is([data-testid="playlist-tree"], [data-testid="slide-list"]) { scrollbar-width: auto; scrollbar-color: auto; }
       :is([data-testid="playlist-tree"], [data-testid="slide-list"])::-webkit-scrollbar { width: 11px; }
       :is([data-testid="playlist-tree"], [data-testid="slide-list"])::-webkit-scrollbar-track { background: var(--color-panel); }
       :is([data-testid="playlist-tree"], [data-testid="slide-list"])::-webkit-scrollbar-thumb { background: var(--color-field); }
@@ -337,7 +337,7 @@ for (const simple of [false, true]) {
             ).toBe(true);
             expect(
               got.fixture.every((f) => f.bar > 0),
-              `${where}: customized scrollbar tracks/thumbs are visible (native product style on Windows)`,
+              `${where}: customized scrollbar tracks/thumbs are visible (native product style on Windows): ${JSON.stringify(got.fixture)}`,
             ).toBe(true);
             expect(got.measured, `${where}: both separators`).toBe(2);
             expect(got.faults, `${where}: ${JSON.stringify(got)}`).toEqual([]);
