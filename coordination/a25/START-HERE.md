@@ -15,7 +15,7 @@ git -C app-source bundle verify "$COORD_ROOT/snapshots/alpha25-source.bundle"
 git -C app-source fetch "$COORD_ROOT/snapshots/alpha25-source.bundle" 'refs/heads/*:refs/remotes/a25-snapshot/*'
 ```
 
-Audit snapshots/source-refs.json and restore exact phase1/piece source refs into isolated implementation worktrees. No implementation starts from the orphan transport branch. Original branch heads/progress are preserved. Only COMMITTED state is in the bundle; A's uncommitted work is excluded and remains owned by A. Verify configured git owner before commits: Priyansh9121 and the source's existing public noreply identity; never tool attribution or author override/global auth change.
+Audit snapshots/source-refs.json and restore exact phase1/piece source refs into isolated implementation worktrees. No implementation starts from the orphan transport branch. Original branch heads/progress are preserved. Only COMMITTED state is in the bundle; A's uncommitted work is excluded and remains owned by A. Fresh cloud clones must use repo-local owner configuration before any commit: user.name=Priyansh9121; user.email=108530128+Priyansh9121@users.noreply.github.com. Set those exact values in each transport/source repository if missing; never change global authentication or use --author/tool attribution.
 
 ## Account B tasks and priorities
 
