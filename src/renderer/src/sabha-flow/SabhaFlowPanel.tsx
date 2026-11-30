@@ -70,10 +70,12 @@ export function SabhaFlowPanel() {
   const [header, setHeader] = useState<HTMLElement | null>(null);
   const headerHeight = useHeightOf(header);
   const [bodyNeed, setBodyNeed] = useState(0);
-  useEffect(() => {
-    // The area's border under it (1 px) is in its height.
-    setFlowNeed(open && bodyNeed > 0 ? Math.ceil(headerHeight + bodyNeed + 1) : 0);
-  }, [open, headerHeight, bodyNeed]);
+  useLayoutEffect(() => {
+    // Read the current box before paint: an observer’s previous frame can otherwise grow the area after a tab press.
+    // The area’s border under it (1 px) is in its height.
+    const currentHeader = header?.getBoundingClientRect().height ?? 0;
+    setFlowNeed(open && bodyNeed > 0 ? Math.ceil(currentHeader + bodyNeed + 1) : 0);
+  }, [open, header, headerHeight, bodyNeed]);
   useEffect(
     () => () => {
       setFlowNeed(0);
@@ -169,7 +171,7 @@ export function SabhaFlowPanel() {
       {open && (
         <div
           id={bodyId}
-          className="flex min-h-0 flex-1 flex-col overflow-y-auto"
+          className="flex min-h-0 flex-1 flex-col overflow-y-auto [scrollbar-gutter:stable]"
           data-testid="sabha-flow-body"
         >
           <FlowBody onNeed={setBodyNeed} />
@@ -198,9 +200,8 @@ function useHeightOf(el: HTMLElement | null): number {
   return el !== null && measured?.el === el ? measured.height : 0;
 }
 
-/** The read list's own least room under the pinned part (its min-h-24), the page view's (min-h-48). */
+/** The read list’s own least room under the pinned part (its min-h-24). */
 const LIST_ROOM = 96;
-const PAGE_ROOM = 192;
 
 function FlowBody({ onNeed }: { onNeed: (px: number) => void }) {
   const flow = useFlow((s) => s.flow);
@@ -244,11 +245,12 @@ function FlowBody({ onNeed }: { onNeed: (px: number) => void }) {
   // Only once Now and Next up's room is set (their faces loaded): until then the panel keeps its share, so the area
   // changes once, before Now and Next can be used, and never after while this flow is current.
   const [measured, setMeasured] = useState(false);
-  const keepWhole = flow?.status === 'read' && pinnedHeight > 0 && measured;
-  const need = keepWhole ? pinnedHeight + (shown === 'list' ? LIST_ROOM : PAGE_ROOM) : 0;
-  useEffect(() => {
-    onNeed(need);
-  }, [need, onNeed]);
+  useLayoutEffect(() => {
+    // The list establishes the panel’s room before its ready controls can be used. Read the current DOM box, not
+    // the observer’s previous frame (which can still be the shorter, unreserved lines). PDF page keeps that allocation.
+    if (flow?.status !== 'read' || !measured || !pinned) onNeed(0);
+    else if (shown === 'list') onNeed(pinned.getBoundingClientRect().height + LIST_ROOM);
+  }, [flow?.status, measured, pinned, pinnedHeight, shown, onNeed]);
 
   if (!loaded) return <Loading label="Reading the Sabha flow…" />;
   if (flow === null)
@@ -284,7 +286,7 @@ function FlowBody({ onNeed }: { onNeed: (px: number) => void }) {
 
   return (
     <>
-      {/* The pinned part: the file, Now and Next up and the view's tabs; only the read list (or the page) scrolls. */}
+      {/* The list keeps this part still; in PDF page the whole body can scroll it along with the zoom row. */}
       <div ref={setPinned} className="flex shrink-0 flex-col">
         <div className="flex shrink-0 items-center gap-1 px-3 pt-1">
           <FileText size={14} aria-hidden="true" className="shrink-0 text-muted" />
@@ -331,6 +333,7 @@ function FlowBody({ onNeed }: { onNeed: (px: number) => void }) {
             onBack={flowBack}
             onNext={flowNext}
             onMeasured={setMeasured}
+            compact={shown === 'page'}
           />
         )}
         {views.length > 1 && (
@@ -355,11 +358,13 @@ function FlowBody({ onNeed }: { onNeed: (px: number) => void }) {
         </Notice>
       )}
       {views.length > 1 ? (
-        // The read list scrolls on its own, Now and Next up staying in view above it; the page view has its own.
+        // The list scrolls under its steady lines. The page frame keeps its room inside the body’s whole scroll.
         <TabPanel
           group="sabha-flow"
           id={shown}
-          className={shown === 'list' ? 'min-h-24 flex-1 overflow-y-auto' : 'flex min-h-48 flex-1 flex-col'}
+          className={
+            shown === 'list' ? 'min-h-24 flex-1 overflow-y-auto' : 'flex min-h-48 flex-1 shrink-0 flex-col'
+          }
         >
           {shown === 'list' ? (
             <FlowReadList flow={flow} now={now} onPick={(i) => void setFlowNow(i)} />
@@ -368,7 +373,7 @@ function FlowBody({ onNeed }: { onNeed: (px: number) => void }) {
           )}
         </TabPanel>
       ) : (
-        <div className="flex min-h-48 flex-1 flex-col pt-1">
+        <div className="flex min-h-48 flex-1 shrink-0 flex-col pt-1">
           <FlowPage key={flow.id} flow={flow} />
         </div>
       )}

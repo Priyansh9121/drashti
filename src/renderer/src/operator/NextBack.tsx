@@ -72,6 +72,8 @@ export function NextBack({
           icon={ChevronLeft}
           kbd={shortcutText('previous', platform)}
           kbdClassName={KEY_WHEN_ROOM}
+          // The kept scrollbar gutter leaves a little less room at LIVE's minimum width.
+          className="@max-[19rem]/nextback:px-3.5"
           disabled={!live}
           data-testid="show-back"
           onClick={() => {
@@ -87,6 +89,8 @@ export function NextBack({
           iconEnd={ChevronRight}
           kbd={shortcutText('next', platform)}
           kbdClassName={KEY_WHEN_ROOM}
+          // The kept scrollbar gutter leaves a little less room at LIVE's minimum width.
+          className="@max-[19rem]/nextback:px-3.5"
           disabled={!canNext}
           data-testid="show-next"
           onClick={() => {
