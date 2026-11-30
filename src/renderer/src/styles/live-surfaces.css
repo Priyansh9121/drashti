@@ -46,7 +46,7 @@
     );
     animation: live-surface-drift var(--dur-look-drift) var(--ease-look) infinite alternate;
   }
-  :root[data-live-surfaces='paused']
+  :root:is([data-live-surfaces='paused'], [data-window-visible='no'])
     :is(
       :root[data-window-look='flat'] [data-testid='column-left']:not(:has(> [data-depth-column-content])),
       :root[data-window-look='flat'] [data-testid='column-middle']:not(:has(> [data-depth-column-content])),

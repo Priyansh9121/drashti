@@ -1,4 +1,4 @@
-import { ipcMain, type IpcMainInvokeEvent } from 'electron';
+import { ipcMain, type IpcMainEvent, type IpcMainInvokeEvent } from 'electron';
 import { STOPPED_REFUSAL } from '../../shared/access';
 import type { InvokeChannel, InvokeResult } from '../../shared/ipc';
 import { ipcRequestAllowed } from '../security/ipc-authority';
@@ -196,8 +196,8 @@ export function handle<C extends InvokeChannel>(
  * A request a page's preload makes synchronously, answered at once (Sessions 39–40: the appearance a page draws
  * in, before it draws anything). Only Drashti's own pages are answered; any other gets null.
  */
-export function handleSync(channel: string, answer: () => unknown): void {
+export function handleSync(channel: string, answer: (event: IpcMainEvent) => unknown): void {
   ipcMain.on(channel, (event) => {
-    event.returnValue = ipcRequestAllowed(event, channel) ? answer() : null;
+    event.returnValue = ipcRequestAllowed(event, channel) ? answer(event) : null;
   });
 }

@@ -145,35 +145,55 @@ test('Moving Off, Motion Off, reduced motion, forced colours and no chip suppres
   }
 });
 
-test('hiding the operator window pauses surface animations and showing it resumes them', async () => {
+test('native hide pauses live surfaces even while page visibility stays visible, and show resumes them', async () => {
   const { app } = await launchApp({ DRASHTI_TEST_APPEARANCE: 'dusk-slate' });
   try {
     const win = await operatorPage(app);
     await operatorReady(win);
+    await expect(win.locator('html')).toHaveAttribute('data-window-visible', 'yes');
     await expect(win.locator('html')).toHaveAttribute('data-chip', /^(yes|no)$/u);
     const chip = (await win.locator('html').getAttribute('data-chip')) === 'yes';
     await expect.poll(() => state(win)).toBe(chip ? 'moving' : null);
+    // Chromium can report visible after a real native hide. Keep that hard case deterministic.
+    await win.evaluate(() => {
+      Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => 'visible' });
+    });
     const window = await app.browserWindow(win);
     await window.evaluate((w: BrowserWindow) => {
-      // Playwright/quiet fixtures can keep background pages visible. Enable real visibility for this case.
-      w.webContents.setBackgroundThrottling(true);
       w.hide();
     });
     await expect.poll(() => window.evaluate((w: BrowserWindow) => w.isVisible())).toBe(false);
-    await expect.poll(() => win.evaluate(() => document.visibilityState)).toBe('hidden');
+    await expect(win.locator('html')).toHaveAttribute('data-window-visible', 'no');
+    expect(await win.evaluate(() => document.visibilityState)).toBe('visible');
     await expect.poll(() => state(win)).toBe(chip ? 'paused' : null);
     for (const a of await moving(win)) expect(a.state).toBe('paused');
+    const frozen = () =>
+      win.evaluate(() =>
+        document
+          .getAnimations()
+          .filter((a) => a instanceof CSSAnimation && a.animationName === 'live-surface-drift')
+          .map((a) => a.currentTime),
+      );
+    const stopped = JSON.stringify(await frozen());
+    await holdStill(
+      async () => JSON.stringify(await frozen()) === stopped,
+      1500,
+      'native hide holds every surface timeline without relying on document visibility',
+    );
     await window.evaluate((w: BrowserWindow) => {
       w.show();
     });
     await expect.poll(() => window.evaluate((w: BrowserWindow) => w.isVisible())).toBe(true);
-    await expect.poll(() => win.evaluate(() => document.visibilityState)).toBe('visible');
+    await expect(win.locator('html')).toHaveAttribute('data-window-visible', 'yes');
     await expect.poll(() => state(win)).toBe(chip ? 'moving' : null);
     if (chip) {
       const animations = await moving(win);
       expect(animations.length).toBeGreaterThan(0);
       expect(animations.every((a) => a.state === 'running')).toBe(true);
     }
+    await win.evaluate(() => {
+      Reflect.deleteProperty(document, 'visibilityState');
+    });
     await window.dispose();
   } finally {
     await app.close();

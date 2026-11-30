@@ -49,7 +49,7 @@ export interface ComputerTheme {
 /** A window this tells: Drashti's own, never a screen's. */
 export type AppearanceWindow = Pick<
   BrowserWindow,
-  'setBackgroundColor' | 'isDestroyed' | 'webContents' | 'once'
+  'setBackgroundColor' | 'isDestroyed' | 'isVisible' | 'isMinimized' | 'webContents' | 'on' | 'once'
 >;
 
 export interface AppearanceDeps {
@@ -188,6 +188,15 @@ export class AppearanceService {
     };
   }
 
+  /** Native visibility is per window; Chromium can keep a hidden page's visibilityState at visible. */
+  nowFor(win: AppearanceWindow | null): AppearanceNow {
+    return { ...this.now(), windowVisible: this.visible(win) };
+  }
+
+  private visible(win: AppearanceWindow | null): boolean {
+    return win !== null && !win.isDestroyed() && win.isVisible() && !win.isMinimized();
+  }
+
   view(): AppearanceView {
     return {
       choice: this.settings.choice,
@@ -280,7 +289,16 @@ export class AppearanceService {
 
   /** One of Drashti's own windows: told of every change until it closes. */
   track(win: AppearanceWindow): void {
+    if (this.windows.has(win)) return;
     this.windows.add(win);
+    const changed = () => {
+      if (this.windows.has(win) && !win.isDestroyed())
+        sendToPage(win as BrowserWindow, IPC.appearance.changed, this.nowFor(win));
+    };
+    win.on('show', changed);
+    win.on('hide', changed);
+    win.on('minimize', changed);
+    win.on('restore', changed);
     win.once('closed', () => {
       this.windows.delete(win);
     });
@@ -307,7 +325,7 @@ export class AppearanceService {
     for (const win of this.windows) {
       if (win.isDestroyed()) continue;
       win.setBackgroundColor(background);
-      sendToPage(win as BrowserWindow, IPC.appearance.changed, now);
+      sendToPage(win as BrowserWindow, IPC.appearance.changed, { ...now, windowVisible: this.visible(win) });
     }
     for (const listener of this.listeners) listener(now);
   }

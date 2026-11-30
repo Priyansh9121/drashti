@@ -46,6 +46,7 @@ interface RootFacts {
   slow: boolean;
   chip: boolean;
   opened: boolean;
+  visible: boolean;
 }
 
 function rootFacts(): RootFacts {
@@ -59,6 +60,7 @@ function rootFacts(): RootFacts {
     slow: d['slow'] === 'true',
     chip: d['chip'] === 'yes',
     opened: d['opened'] !== undefined,
+    visible: d['windowVisible'] !== 'no',
   };
 }
 
@@ -80,6 +82,7 @@ function useRootFacts(): RootFacts {
         'data-chip',
         'data-slow',
         'data-opened',
+        'data-window-visible',
       ],
     });
     return () => {
@@ -137,7 +140,7 @@ export function useLookMoving(): { now: MovingNow; look: readonly MotionKind[] }
     busy,
     slow: root.slow,
     opened: root.opened,
-    hidden,
+    hidden: hidden || !root.visible,
   });
   return { now, look: root.look };
 }

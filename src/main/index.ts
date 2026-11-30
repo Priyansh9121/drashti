@@ -1037,7 +1037,7 @@ const appearance = new AppearanceService({
     log.info(line);
   },
 });
-handleSync(IPC.appearance.now, () => appearance.now());
+handleSync(IPC.appearance.now, (event) => appearance.nowFor(BrowserWindow.fromWebContents(event.sender)));
 /** File > Run Ahead of Other Programs (Windows; a choice for this computer, kept and applied at once). */
 const priorityItem = (after: (text: string) => void) =>
   process.platform === 'win32'

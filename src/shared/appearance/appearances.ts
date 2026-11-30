@@ -243,6 +243,8 @@ export interface AppearanceNow {
    * never moves before it is known (no chip: it never moves).
    */
   chip: 'unknown' | 'yes' | 'no';
+  /** Native own-window visibility, independent of the page API; omitted from global settings snapshots. */
+  windowVisible?: boolean;
   /**
    * The window's look (alpha.24, the owner's QA24-UI-4): B · Depth while the window follows the computer, the default
    * (styles/look-depth.css: panels on a darker ground, pills, LIVE a red ring and tint); flat, exactly as before, in an
