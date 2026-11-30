@@ -1,0 +1,14 @@
+{
+  "updated": "2026-11-30 22:53:09 AEDT",
+  "files": 169,
+  "sourceBundleBytes": 523249,
+  "helperConcurrentAppendTest": "8/8 events preserved, no collisions",
+  "macResources": {
+    "time": "2026-11-30T22:53:09+11:00",
+    "availablePct": 66,
+    "swapUsedMB": 25.12,
+    "holdNewHeavy": false
+  },
+  "transportBranch": "s59-a25-account-sync",
+  "noWorkflowsInTransport": true
+}

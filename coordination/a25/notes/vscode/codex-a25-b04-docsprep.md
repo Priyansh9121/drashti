@@ -1,0 +1,9 @@
+# Account B worker 04: Prepare accurate final documentation and release notes
+
+---
+
+Read N/vscode/codex-a25-account-b-common.md first (N=${NOTES_ROOT}) and do all binding rules. You are worker B04 for docsprep, not a lead; no subagents or new chats. Log every meaningful step to your progress plus shared journal using actor b04-docsprep. Account A remains sole release writer until a verified transfer.
+
+Own ONLY release/a25-docs-todo.md, release/a25-changelog-draft.md and reports/a25-docsprep-progress.md/a25-docsprep.md. Read stopped releaseprep handoff and every current piece's exact proposed doc/CHANGELOG words, local phase1 first-parent history, current lead state/shared journal. Refresh the existing prepared notes against ACTUAL merged/ALL CLEAN state: ui1 item34 source+split-only docs now integrated/ALL CLEAN10553units; Depth/live animations still OPEN. Retain exact proposed sentences in pending sections for unmerged pieces; no final shipped claim for proposals, hardware, GPU or pending CI. Draft candidate changelog<=4000characters from operator-facing handoffs, separate unmerged candidates. No APP edits, final version/date commits, generator/kit-tool edits, tests, CI or picture runs. Give A a concrete ordered minimal docs patch PROPOSAL in your report after checking source paragraphs; do not apply it to claimed docs or a builder branch. Explicitly retain all implemented features' necessary docs, and list pending owner answers. The release lead applies final doc/version changes.
+
+Before editing or asking CI, read the latest shared events and a25-board. If another owner is active, stop only the dependent part and progress on permitted evidence work. Tell B lead each result/blocker through shared log with exact facts and next command. <=1%remaining => complete safe handoff and STOP, no new work/asks. Final line must be truthful WINDOWS-GREEN, REVIEW MERGE, PREP-READY or BLOCKED/STOPPED; no unverified claims.

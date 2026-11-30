@@ -1,0 +1,25 @@
+{
+  "updated": "2026-11-30 22:54:18 AEDT",
+  "phase1": "dd92a0e6f61ec4852a77fae8feae80f08596c13f",
+  "state": "ALL CLEAN10553units; A lead active",
+  "activeWorkers": [
+    "motionpanels",
+    "ui2",
+    "caprealc",
+    "ui3-successor",
+    "wifiqr-successor"
+  ],
+  "handoffsBeingResumed": [],
+  "memory": {
+    "time": "2026-11-30T22:53:09+11:00",
+    "availablePct": 66,
+    "swapUsedMB": 25.12,
+    "holdNewHeavy": false
+  },
+  "pending": [
+    "motionpanels exact final pair",
+    "ui2 final Mac",
+    "caprealc diagnostic Mac slot"
+  ],
+  "sourceClaimOwner": "see notes/a21/a25-board.md"
+}

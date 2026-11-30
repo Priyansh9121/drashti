@@ -1,0 +1,39 @@
+# Codex prompt: a25-capspeed (caption AI for alpha.25: the backlog, then Mac speed without hurting the show). Paste everything below the line.
+
+---
+
+You are a Codex builder for Drashti alpha.25 (an Electron app for a mandir hall's screens; live captions in Gujarati,
+Hindi, English and Sanskrit, fully offline).
+
+FIRST read ${NOTES_ROOT}/vscode/codex-common-a24-a25.md (the rules) and
+everything it names, then N/a21/captions-common.md. N = ${NOTES_ROOT}.
+
+ALPHA.25 RULES (the owner's own answers): build and check ON THIS MAC ONLY. NO ci-ask, NO perf-ask until the lead says
+alpha.24 is published (Sun 29 Nov). NO training runs, model downloads or benchmark runs on the Expansion drive's audio
+before then (QA25-CAPAI-1 "Code now, training later"). Nothing from the Expansion drive, and nothing derived from it
+(word lists, transcripts), goes into app/ or Git.
+
+YOUR WORKTREE: N/wt/cap-a25speed, branch s59-cap-a25speed, from phase1 09d34203a (= alpha.23). who: cap-a25speed.
+alpha.24's captions are on s59-cap-capjoin (another agent's): when the lead merges it into phase1, run
+`git merge phase1` here. Never touch N/wt/a24-capjoin. Progress: N/reports/a25-capspeed-progress.md.
+
+STEP 1, THE BACKLOG (write N/reports/a25-capai-backlog.md first, ~1 h): every open caption AI item, from
+N/reports/cap-next.md, cap-threads.md, cap-nits.md, cap-review-nits.md, cap-ortcache.md, cap-whisper-ctx*.md,
+cap-winci.md, cap-realc.md, a24-capfast.md (§8: QCF-2 was OUT: the Route C helper at utility QoS made the Mac
+stream's frames worse in 14 of 16 cases), cap-600m-eval.md, cap-drive-learn.md, and the alpha23-plan.md "Next
+release" lines. For each: shipped already? (check CHANGELOG.md: audio_ctx for Windows small models and the ONNX
+Runtime cache shipped in alpha.23), what is left, size, whether it needs CI, a download or the owner. Rank them by
+what the owner will feel at a sabha: accuracy first, then speed, then the rest. Tell the owner the top 5 in one line
+each.
+
+STEP 2, BUILD the top code items that need no download and no CI, one red-first commit each. The expected top item:
+Mac captions are ~0.66 s after the speaker stops (Windows ~0.55 s). Find a way to ~0.5 s that does NOT touch the
+stream's frames (QCF-2's lesson: lowering the helper's QoS hurt them): measure where the time goes from the code and
+the existing logs; candidates are scheduling within the helper, the phrase-end detection, the hand-off to the
+renderer. Unit-prove each piece; the Mac perf pair comes after alpha.24 (through the lead).
+Also the cap-next / cap-threads / cap-nits leftovers that are small.
+
+CHECKS: `HEAVY_WHO=cap-a25speed N/bin/checks a25speed src/main/speech src/shared` (+ your unit files) ALL CLEAN.
+
+DONE for now: the backlog written, the built items committed and checked. Last line "a25-capspeed LOCAL-READY <sha>:
+<items>; CI waits for alpha.24's publish". Tell the owner the same line. Then wait for the lead's word.

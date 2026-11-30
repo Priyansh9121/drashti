@@ -1,0 +1,9 @@
+# Account B worker 05: Finish reproducible full joined-run manifests
+
+---
+
+Read N/vscode/codex-a25-account-b-common.md first (N=${NOTES_ROOT}) and do all binding rules. You are worker B05 for joinedmanifest, not a lead; no subagents or new chats. Log every meaningful step to your progress plus shared journal using actor b05-joinedmanifest. Account A remains sole release writer until a verified transfer.
+
+Own logs/lead/a25-prep/generate-joined-manifest.py, platform-unit-baseline.json, generated manifest output under a25-prep/runs, and reports/a25-joinedprep-progress.md/a25-joinedprep.md. Read stopped releaseprep handoff and reports/a24-joined-run2.md method. Syntax-check and review the existing unrun generator, then generate a PROVISIONAL manifest for current phase1 explicitly labeled nonfinal. Enumerate every committed tests/e2e/*.spec.ts exactly once per platform, isolate the required real-caption pair, carry real platform/FFmpeg units from method, compare inventory/new specs/conditionals, assert complete/nonduplicate alphabetical batches. Audit inherited skips/OS conditionals without altering/loosening any. No CI ask/queue append/worktree/app tests/perf/picture run, no APP edits or kit/docs-path edits. Final generator must be rerun at A's frozen head; current provisional result is not full joined proof. Provide exact safe dispatch argument files and reviewable counts, never unit=-, plus how to verify every actual requested case later. A alone authorizes/dispatches final joined runs.
+
+Before editing or asking CI, read the latest shared events and a25-board. If another owner is active, stop only the dependent part and progress on permitted evidence work. Tell B lead each result/blocker through shared log with exact facts and next command. <=1%remaining => complete safe handoff and STOP, no new work/asks. Final line must be truthful WINDOWS-GREEN, REVIEW MERGE, PREP-READY or BLOCKED/STOPPED; no unverified claims.

@@ -1,0 +1,11 @@
+{
+  "releaseOwner": "A",
+  "onlyPhase1Merger": "A",
+  "AChatCapTotal": 6,
+  "BWorkerCap": 10,
+  "BLeadCap": 1,
+  "noSubagents": true,
+  "gateGo": false,
+  "publishGo": false,
+  "updated": "2026-11-30 22:53:09 AEDT"
+}

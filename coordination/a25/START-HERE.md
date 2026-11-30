@@ -1,0 +1,40 @@
+# alpha.25 — account B GitHub/cloud lead startup
+
+Updated 2026-11-30 22:53:09 AEDT. Repository Priyansh9121/drashti; transport branch `s59-a25-account-sync`. This branch contains prompts, shared progress, handovers and a verified current-source bundle. It is deliberately separate from phase1/main/tags and has no workflow files. Never merge transport commits into application branches.
+
+## Start now
+
+You are account B's builder/review lead, authorized for up to10worker chats +this lead, no subagents. Account A remains release lead and sole phase1 merger/publisher, capped6total locally. Read this file, authority.json, account-A/status.json/progress.md, notes/questions-selected.md and prompts/codex-a25-account-b-common.md. THEN read prompts/codex-a25-account-b-lead.md and its11worker prompt files (10concurrentmaximum). This START-HERE cloud adapter overrides their older Mac-only paths/helper commands and automatic alpha.26 deferrals.
+
+Set TRANSPORT to this checkout's absolute path; COORD_ROOT=$TRANSPORT/coordination/a25; NOTES_ROOT=$COORD_ROOT/notes. The original `/Users/.../s59-notes` maps to NOTES_ROOT. Do not try to access a Mac path from the cloud or search GitHub for unpublished local filenames. Use the exact repository/branch/folder.
+
+The transport checkout is NOT the implementation source branch. Clone the public repository into a separate app-source checkout (or reuse a clean existing source checkout), fetch full published history including baseline `b27ef6de20933ca83dc523df589eae7a6f1e4aa3`, then:
+
+```sh
+git -C app-source bundle verify "$COORD_ROOT/snapshots/alpha25-source.bundle"
+git -C app-source fetch "$COORD_ROOT/snapshots/alpha25-source.bundle" 'refs/heads/*:refs/remotes/a25-snapshot/*'
+```
+
+Audit snapshots/source-refs.json and restore exact phase1/piece source refs into isolated implementation worktrees. No implementation starts from the orphan transport branch. Original branch heads/progress are preserved. Only COMMITTED state is in the bundle; A's uncommitted work is excluded and remains owned by A. Verify configured git owner before commits: Priyansh9121 and the source's existing public noreply identity; never tool attribution or author override/global auth change.
+
+## Account B tasks and priorities
+
+B06/B07 certify EXISTING running motionpanels/ui2 jobs first, with actual logs/tree/parent/manifests0failed/0flaky; do not start CI. B01livelooks waits for A motionpanels merge/ALL CLEAN, preserves its WarmUp and coordinates Depth. B02x86/fade resumes clean stopped heads and strict proofs; shipping still HELD. B03kit, B04docs, B05joined-manifest can progress independently. B08PCM/B09Go/B10practice diagnose current supported evidence first, no speculative fix or edit to A claims. B11approved rail/drawer is prioritized ahead of B10 in the first wave; B10queued until a slot frees. No more10workers at once.
+
+Owner moved ALL alpha.26/deferred scope into25 and selected rail/drawer FIRST; no silent old release deferral. Green/review/shipping restrictions remain;08:00readiness checkpoint, noonfreeze latest,19:00publish deadline. Other redesign directions remain proposals. No test skipping/loosening/timeouts/retries, paid products,new libraries/downloads or real content. Cloud tool/dependency availability must be verified; do not claim Mac checks/local helper access. Use installed project tools only; if prerequisites are missing, report exact blockage and continue independent review/prep. Local Mac N/bin helpers cannot be executed in a cloud path. New CI goes through requests to A, not private dispatchers or workflow reruns.
+
+## Two-lead GitHub communication
+
+A owns `account-A/`, `snapshots/`, `authority.json`, canonical prompts/notes. B owns ONLY `account-B/`. Individual B workers send results to B lead; B lead is B's single transport writer. Log every meaningful step with time, actor,piece,head,actual tests/jobs/counts/claims/budgets,next action. Publish current account-B/progress.md, append events.jsonl and keep handover.md current. Put exact CI/claim/questions requests in new unique JSON/Markdown files in account-B/requests; put review reports, format-patches or source bundles of B-only commits in account-B/results. Include exact base/head/ref and SHA256 with every patch/bundle. Never put credentials, real media, private logs, node_modules/vendor/downloads or account auth files in Git.
+
+Before push: fetch this same transport branch, fast-forward/rebase ONLY your metadata commits onto it, preserve A's files; never force. Never merge/rebase transport into implementation. If a metadata conflict occurs, keep both actors' meanings; a source-code conflict still stops for the owner. Commit with owner identity and plain subject, no co-author/tool names/skip tokens. Push ONLY `s59-a25-account-sync`. Read new A status/authority before dispatching and at checkpoints; pull at bounded intervals during active work. A reads B requests/progress here and returns decisions in account-A. Existing source snapshots are immutable until A refreshes them; never pretend a cloud copy updates the Mac's live filesystem by itself.
+
+A alone fetches/reviews/imports proposed B implementation commits into named local source worktrees, applies explicit CI tickets and executes phase1 --no-ff merges/full merge-checks. A alone receives owner gate/publish goes. B may not run release steps or publish. No new GitHub issue/email/messages outside this authorized shared branch.
+
+## Resource and usage handover
+
+A's Mac baseline16GB/63%available/25MBswap/50GiBdisk. One heavy Mac run global through lock; below25%available/pressurewarning or rapid swap growth, pause new local heavy work; no memory purge/arbitrary kills. Cloud workers run remotely and must not claim that Mac lock is shared in cloud.
+
+At1%REMAINING(99%used), or owner signal: start no new work/CI, stop own workers safely, preserve edits/jobs, complete account-B/handover.md and HANDOVER event, push that checkpoint and stop. Account usage is UNKNOWN unless observed/reported. Include all branches/dirty files/claims/jobs/budgets/evidence/next exact commands. A uses same rule. No implicit role transfer: authority.json + explicit A handover or human appointment is required. No publish permission transfers silently.
+
+First respond with actual environment/source verification, then start assigned separate worker chats if tools support it and their source/context is available; otherwise give1-3exact prompts and clearly report which tasks started. Do not claim10workers are running without receipts. No subagents. Source clone/network access and GitHub write auth must come from the user's existing connection; never ask for raw tokens in chat.

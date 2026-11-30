@@ -1,0 +1,1 @@
+Account B owns files in this directory. Add progress.md, events.jsonl, handover.md, requests/ and results/ here. Never edit account-A, authority.json, snapshots or canonical prompts. No private payloads. See START-HERE.md.

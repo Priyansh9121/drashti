@@ -1,0 +1,10 @@
+# a25-relayplan progress (Claude planner in the Codex seat; plan only, no code, no branch, no worktree)
+
+- Thu 26 Nov 22:58 AEDT: started. Read N/a21/lead2-claude-seat.md, N/vscode/codex-a25-relayplan.md, N/vscode/codex-common-a24-a25.md, N/lead-plan.md 26 Nov 19:4x-19:5x lines (design notes: E2E relay on Cloudflare free plan + Join-the-Wi-Fi QR; no phone app). Nothing written before me. APP at fbcbebb69 (read only).
+- Thu 26 Nov 23:08 AEDT: read APP (fbcbebb69, read only): src/main/network/server.ts (gate, routes, limits, feed), tokens.ts, limits.ts, addresses.ts, shared/network.ts, shared/chat.ts, shared/phone-rule.ts, web/device.ts + feed.ts + previews.ts + flow-store.ts (the phone pages' only transports), nodes/pake.ts, docs/design.md §16 + §51, README "The local network" + "Security model".
+- Thu 26 Nov 23:08 AEDT: read Cloudflare's public docs (WebFetch, no account): Workers limits + pricing, Durable Objects pricing + limits + WebSockets best practices + state API + data location, static assets billing, Realtime TURN, Quick Tunnels; ZXing's WIFI: format. Numbers cited with URLs in the plan.
+- Thu 26 Nov 23:12 AEDT: wrote N/reports/a25-relay-plan.md (sections 1-7 + sources S1-S11; 7 verify items V1-V7 for numbers not read today; 7 owner questions Q1-Q7, recommendation first). No code, branch or worktree touched; no account, sign-up or download.
+DONE: N/reports/a25-relay-plan.md (7 open questions)
+
+- 2026-11-30 10:17:42 AEDT: Alpha.25 lead brought Q1 after alpha.24 publish. Owner answered exactly: "Wi-Fi join QR first, then the encrypted relay (plan recommendation)". Plan scope is now authorized; planner itself remains complete. Next Q6 asked for Wi-Fi QR display/storage; account/terms and Q3-Q5/Q7 still await owner decisions. No code or deployment by this lead.
+- 2026-11-30 10:24:01 AEDT: Owner Q6 answered exactly: "Phones panel and pairing dialog only; remember details on this computer (Recommended)". R0 brief complete at vscode/codex-a25-wifiqr.md; queued after current shared claims clear. Remaining Q2-Q5/Q7 pending; no account/deployment/relay enabled.

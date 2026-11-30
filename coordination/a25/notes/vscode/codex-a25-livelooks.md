@@ -1,0 +1,23 @@
+# Codex prompt: a25-livelooks (owner QA25-LIVELOOKS-1). Paste everything below the line.
+
+---
+
+You are a Codex builder for Drashti alpha.25. ZERO FLAKY. N = ${NOTES_ROOT}.
+Read N/vscode/codex-common-a24-a25.md (binding rules: owner identity only, NO Co-Authored-By, never "Codex" in a commit,
+never push or merge into phase1, never loosen a test or raise a timeout, red first, no local e2e, heavy runs through the
+lock) and the QA25-LIVELOOKS-1 line in N/questions.md. NO NEW LIBRARY OR DOWNLOAD (the owner's answer): CSS and the
+browser's Web Animations only. Read for IDEAS only (copy no code): /Users/priyanshranpura/Desktop/All Skills/
+anime-master, gsap-skills-main, motion-design-skill-main, three.js-dev (their SKILL.md / docs).
+Worktree: `N/bin/mkwt a25-livelooks s59-a25-livelooks` (from N). Claim files on N/a21/a25-board.md.
+THE ASK (owner): appearances are only colours today; add LIVE ANIMATED appearances (e.g. a slowly moving gradient or light
+on the operator window's ground and panels), something new and professional, plus ONE PURE WHITE appearance (#FFFFFF
+ground, crisp, not greyish), every word 4.5:1 and every edge 3:1 (src/main/contrast.test.ts rules) in all of them.
+HARD LIMITS (alpha.24's lessons): show controls (data-show-control) never move or fade; nothing moves without a graphics
+chip, with reduced motion, or with Motion Off; no View Transitions or document captures; the hall/stage/stream outputs
+are never touched; the Mac CI's GPU-pipeline checks stay green (a new pipeline must be made during warm-up: see
+src/renderer/src/render/WarmUp.tsx and tests/e2e/deck-cover-pipelines.spec.ts, warm-up.spec.ts); the perf checks keep
+their budgets (an animation runs on transform/opacity only, compositor-friendly, paused when the window is hidden).
+Red first, then the build, your checks (contrast, appearance units), up to TWO Windows asks (appearance, appearance-window,
+appearance-drawing, appearance-professional, look-depth, motion, live-sections, operator-fit, a11y-keyboard, warm-up)
+and TWO Mac asks (os=macos repeat=2; with deck-cover-pipelines and warm-up). End with "WINDOWS-GREEN s59-a25-livelooks
+<sha>: Windows <id> e2e P/0/0; Mac <id> P/0/0; Mac specs: <list> unit=<file> ..." or "BLOCKED: <why>". Tell the owner that line.
