@@ -38,25 +38,34 @@ describe('the Wi-Fi join payload (placeholder details only)', () => {
     expect(encodeWifiQr(details)).toBe('WIFI:T:WPA;S:Placeholder Wi-Fi;P:placeholder-password;;');
   });
 
-  it.each(['WPA', 'WEP', 'nopass'] as const)('round trips %s, including every escaped separator', (authentication) => {
-    const value = {
-      ...details,
-      authentication,
-      ssid: 'Placeholder;,:"\\name',
-      password: authentication === 'nopass' ? '' : authentication === 'WEP' ? 'a;,:"' : 'p;,:"\\placeholder',
-      hidden: true,
-    };
-    const payload = encodeWifiQr(value);
-    expect(payload).toContain('S:Placeholder\\;\\,\\:\\"\\\\name;');
-    expect(fields(payload)).toMatchObject({ T: authentication, S: value.ssid, H: 'true' });
-    if (authentication === 'nopass') expect(payload).not.toContain('P:');
-    else expect(fields(payload)['P']).toBe(value.password);
-  });
+  it.each(['WPA', 'WEP', 'nopass'] as const)(
+    'round trips %s, including every escaped separator',
+    (authentication) => {
+      const value = {
+        ...details,
+        authentication,
+        ssid: 'Placeholder;,:"\\name',
+        password:
+          authentication === 'nopass' ? '' : authentication === 'WEP' ? 'a;,:"' : 'p;,:"\\placeholder',
+        hidden: true,
+      };
+      const payload = encodeWifiQr(value);
+      expect(payload).toContain('S:Placeholder\\;\\,\\:\\"\\\\name;');
+      expect(fields(payload)).toMatchObject({ T: authentication, S: value.ssid, H: 'true' });
+      if (authentication === 'nopass') expect(payload).not.toContain('P:');
+      else expect(fields(payload)['P']).toBe(value.password);
+    },
+  );
 
   it('quotes hex-looking ASCII names and passwords and preserves their case', () => {
     const payload = encodeWifiQr({ ...details, ssid: 'ABCD1234', password: 'deadBEEF' });
     expect(payload).toBe('WIFI:T:WPA;S:"ABCD1234";P:"deadBEEF";;');
     expect(fields(payload)).toMatchObject({ S: 'ABCD1234', P: 'deadBEEF' });
+  });
+
+  it('keeps explicitly supported raw WEP hex keys distinct from hex-looking ASCII passphrases', () => {
+    expect(encodeWifiQr({ ...details, authentication: 'WEP', password: 'ABCDE12345' })).toContain('P:ABCDE12345;');
+    expect(encodeWifiQr({ ...details, authentication: 'WEP', password: 'ABCDE' })).toContain('P:"ABCDE";');
   });
 
   it('preserves spaces, Unicode and a literal surrounding quote', () => {
@@ -65,18 +74,26 @@ describe('the Wi-Fi join payload (placeholder details only)', () => {
   });
 
   it('decodes the installed QR encoder’s actual pixels back to the full maximum escaped payload', () => {
-    const payload = encodeWifiQr({ ...details, ssid: ';'.repeat(32), password: '\\'.repeat(63), hidden: true });
+    const payload = encodeWifiQr({
+      ...details,
+      ssid: ';'.repeat(32),
+      password: '\\'.repeat(63),
+      hidden: true,
+    });
     const qr = encode(payload, { ecc: 'M', border: 2 });
     const scale = 4;
     const size = qr.size * scale;
     const data = new Uint8Array(size * size * 4).fill(255);
-    qr.data.forEach((row, y) => row.forEach((dark, x) => {
-      if (!dark) return;
-      for (let dy = 0; dy < scale; dy++) for (let dx = 0; dx < scale; dx++) {
-        const i = ((y * scale + dy) * size + x * scale + dx) * 4;
-        data.set([0, 0, 0, 255], i);
-      }
-    }));
+    qr.data.forEach((row, y) =>
+      row.forEach((dark, x) => {
+        if (!dark) return;
+        for (let dy = 0; dy < scale; dy++)
+          for (let dx = 0; dx < scale; dx++) {
+            const i = ((y * scale + dy) * size + x * scale + dx) * 4;
+            data.set([0, 0, 0, 255], i);
+          }
+      }),
+    );
     expect(decodeQR({ width: size, height: size, data }, { format: 'RGBA' })).toBe(payload);
   });
 });
@@ -106,12 +123,16 @@ describe('typed Wi-Fi details', () => {
   });
 
   it('accepts exact boundaries, open and hidden networks, and refuses enterprise in plain words', () => {
-    for (const value of [details, { ...details, ssid: 'é'.repeat(16), password: 'p'.repeat(63) },
-      { ...details, authentication: 'nopass', password: '', hidden: true }]) {
+    for (const value of [
+      details,
+      { ...details, ssid: 'é'.repeat(16), password: 'p'.repeat(63) },
+      { ...details, authentication: 'nopass', password: '', hidden: true },
+    ]) {
       expect(readWifiJoin(value)).toEqual({ ok: true, details: value });
     }
     expect(readWifiJoin({ ...details, authentication: 'WPA2-EAP' })).toEqual({
-      ok: false, message: 'Work or school Wi-Fi (enterprise) cannot be joined with this QR code.',
+      ok: false,
+      message: 'Work or school Wi-Fi (enterprise) cannot be joined with this QR code.',
     });
   });
 });
