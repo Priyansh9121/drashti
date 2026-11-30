@@ -85,8 +85,9 @@ async function look(app: ElectronApplication, win: Page, id: string, source: 'li
   }
   await closePlaylistIfOpen(win);
   await expect(win.getByTestId('slide-grid')).toBeVisible();
-  if (source) await app.evaluate(({ nativeTheme }, value) => (nativeTheme.themeSource = value), source);
   await chooseMenuItem(app, `appearance-${id}`);
+  // Choosing Follow restores system nativeTheme first; the test computer's source is set only after that.
+  if (source) await app.evaluate(({ nativeTheme }, value) => (nativeTheme.themeSource = value), source);
   await expect(win.locator('html')).toHaveAttribute(
     'data-appearance',
     source === 'light' ? 'white' : source === 'dark' ? 'black' : id,
