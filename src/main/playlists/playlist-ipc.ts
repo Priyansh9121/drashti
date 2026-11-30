@@ -2,7 +2,12 @@ import type { IpcMainInvokeEvent } from 'electron';
 import { IPC } from '../../shared/ipc';
 import type { RenderSlide } from '../../shared/model';
 import { importPathsSchema } from '../../shared/import-schema';
-import type { PlaylistResult, SmartFromDrop, SmartPlaylistView } from '../../shared/playlists';
+import type {
+  FolderPlaylistResult,
+  PlaylistResult,
+  SmartFromDrop,
+  SmartPlaylistView,
+} from '../../shared/playlists';
 import { repeatSettingsSchema } from '../../shared/repeat';
 import {
   idListSchema,
@@ -55,8 +60,8 @@ export interface PlaylistIpcDeps {
 }
 
 const ONLY_OPERATOR = 'Only the operator window can change playlists.';
-const refused: PlaylistResult = { ok: false, message: ONLY_OPERATOR };
-const failed = (message: string): PlaylistResult => ({ ok: false, message });
+const refused: Extract<PlaylistResult, { ok: false }> = { ok: false, message: ONLY_OPERATOR };
+const failed = (message: string): Extract<PlaylistResult, { ok: false }> => ({ ok: false, message });
 
 /**
  * The playlists' changes a phone makes too (Session 54, the phone as a full Drashti: network/desktop-answers.ts),
@@ -205,6 +210,16 @@ export function registerPlaylistIpc({
   handle(IPC.playlists.addItems, (e, playlistId, at, items) =>
     change(e, () => changes.addItems(playlistId, at, items)),
   );
+  handle(IPC.playlists.addToFolder, (e, folderId, items): FolderPlaylistResult => {
+    if (!fromOperator(e)) return refused;
+    const id = playlistIdSchema.safeParse(folderId);
+    const list = newItemsSchema.safeParse(items);
+    if (!id.success || !list.success) return failed('Those items cannot be added to the folder.');
+    const added = repo.addToFolder(id.data, list.data);
+    if (!added) return failed('That folder, or something added, no longer exists.');
+    if (added.ids.length > 0) changed();
+    return { ok: true, ...added };
+  });
   handle(IPC.playlists.moveItems, (e, playlistId, ids, to) =>
     change(e, () => changes.moveItems(playlistId, ids, to)),
   );
