@@ -214,8 +214,14 @@ async function oneLineOverNothing(win: Page, what: string): Promise<void> {
       const clips: ClipBounds[] = [
         { left: 0, top: 0, right: innerWidth, bottom: innerHeight, clipX: true, clipY: true },
       ];
-      for (let parent = el.parentElement; parent; parent = parent.parentElement) {
+      for (let parent: Element | null = el; parent; parent = parent.parentElement) {
         const style = getComputedStyle(parent);
+        // Keep the existing full-rectangle check for out-of-flow controls and their contents.
+        if (style.position === 'absolute' || style.position === 'fixed') {
+          clips.length = 1;
+          break;
+        }
+        if (parent === el) continue;
         const clipX = style.overflowX !== 'visible';
         const clipY = style.overflowY !== 'visible';
         if (clipX || clipY) clips.push({ ...bounds(parent.getBoundingClientRect()), clipX, clipY });

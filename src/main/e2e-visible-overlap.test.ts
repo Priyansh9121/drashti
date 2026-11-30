@@ -43,15 +43,13 @@ describe('the access notice and the part of a control in sight', () => {
   });
 
   it('clips only the scrolling axis: a vertical clip leaves horizontal overflow visible', () => {
-    expect(
-      overlapsVisibleRect(notice, button, [{ ...viewport, left: 0, right: 5, clipX: false }]),
-    ).toBe(true);
+    expect(overlapsVisibleRect(notice, button, [{ ...viewport, left: 0, right: 5, clipX: false }])).toBe(
+      true,
+    );
   });
 
   it('clips only the scrolling axis: a horizontal clip leaves vertical overflow visible', () => {
-    expect(overlapsVisibleRect(notice, button, [{ ...viewport, bottom: 80, clipY: false }])).toBe(
-      true,
-    );
+    expect(overlapsVisibleRect(notice, button, [{ ...viewport, bottom: 80, clipY: false }])).toBe(true);
   });
 
   it('honours every clipping ancestor, whatever their order', () => {

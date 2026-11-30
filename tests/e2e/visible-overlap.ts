@@ -14,16 +14,27 @@ export interface ClipBounds extends Bounds {
 
 /** Whether a cover overlaps the part of a control that its ancestors leave in sight. */
 export function overlapsVisibleRect(cover: Bounds, control: Bounds, clips: readonly ClipBounds[]): boolean {
-  // The access notice's existing guard: the whole measured control, including the part outside a scroller.
-  void clips;
+  // A DOM rectangle includes the part outside its scrollers. Only the intersection can cover the notice.
+  let { left, top, right, bottom } = control;
+  for (const clip of clips) {
+    if (clip.clipX) {
+      left = Math.max(left, clip.left);
+      right = Math.min(right, clip.right);
+    }
+    if (clip.clipY) {
+      top = Math.max(top, clip.top);
+      bottom = Math.min(bottom, clip.bottom);
+    }
+    if (left >= right || top >= bottom) return false;
+  }
   return (
     cover.left < cover.right &&
     cover.top < cover.bottom &&
-    control.left < control.right &&
-    control.top < control.bottom &&
-    cover.left < control.right &&
-    control.left < cover.right &&
-    cover.top < control.bottom &&
-    control.top < cover.bottom
+    left < right &&
+    top < bottom &&
+    cover.left < right &&
+    left < cover.right &&
+    cover.top < bottom &&
+    top < cover.bottom
   );
 }
