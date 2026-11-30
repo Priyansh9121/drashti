@@ -4,6 +4,7 @@ import { settled } from './a11y';
 import {
   chooseMenuItem,
   closeLibrary,
+  closePlaylistIfOpen,
   launchApp,
   openAllSections,
   openLibrary,
@@ -21,7 +22,7 @@ const SIZES = [
   { width: 1410, height: 900 },
 ] as const;
 const LABELS = ['Resize the playlists', 'Resize the live column'] as const;
-const LISTS = ['playlist-tree', 'slide-list'] as const;
+const LISTS = ['playlist-tree', 'slide-list', 'playlist-items'] as const;
 const PRESENTATION = 'Placeholder splitter slides';
 const CONTROLS =
   'button, a[href], input:not([type="hidden"]), select, textarea, [role="button"], [role="slider"], [role="switch"], [role="checkbox"], [role="radio"], [role="tab"], [role="combobox"], [role="spinbutton"], [data-show-control], [data-testid="next-up"]';
@@ -39,10 +40,10 @@ async function overflowing(win: Page) {
     // scrollbar so local red/green runs exercise tracks and thumbs too; Windows retains the actual product style.
     await win.addStyleTag({
       content: `
-      :is([data-testid="playlist-tree"], [data-testid="slide-list"]) { scrollbar-width: auto; scrollbar-color: auto; }
-      :is([data-testid="playlist-tree"], [data-testid="slide-list"])::-webkit-scrollbar { width: 11px; }
-      :is([data-testid="playlist-tree"], [data-testid="slide-list"])::-webkit-scrollbar-track { background: var(--color-panel); }
-      :is([data-testid="playlist-tree"], [data-testid="slide-list"])::-webkit-scrollbar-thumb { background: var(--color-field); }
+      :is([data-testid="playlist-tree"], [data-testid="slide-list"], [data-testid="playlist-items"]) { scrollbar-width: auto; scrollbar-color: auto; }
+      :is([data-testid="playlist-tree"], [data-testid="slide-list"], [data-testid="playlist-items"])::-webkit-scrollbar { width: 11px; }
+      :is([data-testid="playlist-tree"], [data-testid="slide-list"], [data-testid="playlist-items"])::-webkit-scrollbar-track { background: var(--color-panel); }
+      :is([data-testid="playlist-tree"], [data-testid="slide-list"], [data-testid="playlist-items"])::-webkit-scrollbar-thumb { background: var(--color-field); }
     `,
     });
   }
@@ -60,6 +61,12 @@ async function overflowing(win: Page) {
         false,
       );
       if (!list.ok) throw new Error(list.message);
+      if (i === 0) {
+        const added = await d.playlists.addItems(list.ids[0] ?? '', null, [
+          { kind: 'presentation', presentationId: made.id },
+        ]);
+        if (!added.ok) throw new Error(added.message);
+      }
     }
   }, PRESENTATION);
   await openLibrary(win);
@@ -76,12 +83,38 @@ async function look(app: ElectronApplication, win: Page, id: string, source: 'li
     await chooseMenuItem(app, 'switch-mode');
     await expect(simple).toBeHidden();
   }
+  await closePlaylistIfOpen(win);
+  await expect(win.getByTestId('slide-grid')).toBeVisible();
   if (source) await app.evaluate(({ nativeTheme }, value) => (nativeTheme.themeSource = value), source);
   await chooseMenuItem(app, `appearance-${id}`);
   await expect(win.locator('html')).toHaveAttribute(
     'data-appearance',
     source === 'light' ? 'white' : source === 'dark' ? 'black' : id,
   );
+}
+
+async function sizeColumns(app: ElectronApplication, win: Page, size: { width: number; height: number }) {
+  await sizeOperatorWindow(app, win, size);
+  await laidOut(win);
+  // As in live-column-widths: a late native resize must not leave React judging the emulated viewport's old width.
+  await win.evaluate(() => window.dispatchEvent(new Event('resize')));
+  await expect(win.getByRole('separator', { name: LABELS[1], exact: true })).toHaveAttribute(
+    'aria-valuemax',
+    String(Math.min(620, size.width - 400 - 220 - 40)),
+  );
+  await laidOut(win);
+}
+
+async function least(win: Page) {
+  for (const label of LABELS) {
+    const splitter = win.getByRole('separator', { name: label, exact: true });
+    await splitter.press('Home');
+    await expect(splitter).toHaveAttribute(
+      'aria-valuenow',
+      (await splitter.getAttribute('aria-valuemin')) ?? '',
+    );
+  }
+  await laidOut(win);
 }
 
 async function scrollEnds(win: Page, end: boolean) {
@@ -186,13 +219,17 @@ function geometry(win: Page) {
             custom: s.scrollbarWidth,
           });
       }
-      const fixture = lists.map((id) => {
+      const fixture = lists.flatMap((id) => {
         const el = document.querySelector<HTMLElement>(`[data-testid="${id}"]`);
-        return {
-          id,
-          overflow: el ? el.scrollHeight - el.clientHeight : 0,
-          bar: bars.find((b) => b.id === id)?.width ?? 0,
-        };
+        return el && el.getClientRects().length > 0
+          ? [
+              {
+                id,
+                overflow: el.scrollHeight - el.clientHeight,
+                bar: bars.find((b) => b.id === id)?.width ?? 0,
+              },
+            ]
+          : [];
       });
       for (const s of separators) {
         const name = named(s);
@@ -244,15 +281,21 @@ function geometry(win: Page) {
   );
 }
 
-async function scrollbarClicks(win: Page) {
-  for (const id of LISTS) {
+async function scrollbarClicks(win: Page, where: string) {
+  const ids = await win.evaluate(
+    (ids) =>
+      ids.filter((id) => (document.querySelector(`[data-testid="${id}"]`)?.getClientRects().length ?? 0) > 0),
+    LISTS,
+  );
+  expect(ids, 'one overflowing left list and one overflowing middle list').toHaveLength(2);
+  for (const id of ids) {
     const list = win.getByTestId(id);
     const before = await Promise.all(
       LABELS.map((name) => win.getByRole('separator', { name, exact: true }).getAttribute('aria-valuenow')),
     );
     const track = await list.evaluate((el) => {
       if (!(el instanceof HTMLElement)) throw new Error('No HTML scrollbar host');
-      el.scrollTop = 0;
+      el.scrollTo({ top: 0, behavior: 'instant' });
       const s = getComputedStyle(el);
       const width =
         el.offsetWidth - el.clientWidth - parseFloat(s.borderLeftWidth) - parseFloat(s.borderRightWidth);
@@ -265,11 +308,42 @@ async function scrollbarClicks(win: Page) {
         : null;
     });
     if (track) {
+      await laidOut(win);
+      const atTrack = await win.evaluate(({ x, y }) => {
+        const hit = document.elementFromPoint(x, y);
+        return {
+          hit: hit?.getAttribute('data-testid') ?? hit?.tagName,
+          width: innerWidth,
+          height: innerHeight,
+          ratio: devicePixelRatio,
+          scale: visualViewport?.scale,
+        };
+      }, track);
+      await list.evaluate((el) => {
+        (el as HTMLElement).dataset['ui1ScrollEnded'] = 'false';
+        el.addEventListener(
+          'scrollend',
+          () => {
+            (el as HTMLElement).dataset['ui1ScrollEnded'] = 'true';
+          },
+          { once: true },
+        );
+      });
+      await win.mouse.move(track.x, track.y);
       await win.mouse.click(track.x, track.y);
       await expect
-        .poll(() => list.evaluate((el) => el.scrollTop), `${id}: track click scrolls its own list`)
+        .poll(
+          () => list.evaluate((el) => el.scrollTop),
+          `${where}: ${id}: track click scrolls its own list at ${JSON.stringify({ track, atTrack })}`,
+        )
         .toBeGreaterThan(0);
-      await list.evaluate((el) => (el.scrollTop = 0));
+      await expect(
+        list,
+        `${where}: native track scroll has finished before measuring its thumb`,
+      ).toHaveAttribute('data-ui1-scroll-ended', 'true');
+      await list.evaluate((el) => el.scrollTo({ top: 0, behavior: 'instant' }));
+      await expect.poll(() => list.evaluate((el) => el.scrollTop)).toBe(0);
+      await laidOut(win);
       const thumb = await list.evaluate((el) => {
         if (!(el instanceof HTMLElement)) throw new Error('No HTML scrollbar host');
         const s = getComputedStyle(el);
@@ -278,7 +352,13 @@ async function scrollbarClicks(win: Page) {
         const b = el.getBoundingClientRect();
         return {
           x: b.right - parseFloat(s.borderRightWidth) - width / 2,
-          y: b.top + el.clientTop + 20,
+          y:
+            b.top +
+            el.clientTop +
+            Math.max(width * 1.5, Math.min(40, (el.clientHeight * el.clientHeight) / el.scrollHeight / 2)),
+          top: el.scrollTop,
+          height: el.clientHeight,
+          total: el.scrollHeight,
           to: b.top + el.clientTop + el.clientHeight * 0.7,
         };
       });
@@ -287,7 +367,10 @@ async function scrollbarClicks(win: Page) {
       await win.mouse.move(thumb.x, thumb.to, { steps: 6 });
       await win.mouse.up();
       await expect
-        .poll(() => list.evaluate((el) => el.scrollTop), `${id}: thumb drag scrolls its own list`)
+        .poll(
+          () => list.evaluate((el) => el.scrollTop),
+          `${where}: ${id}: thumb drag scrolls its own list ${JSON.stringify(thumb)}`,
+        )
         .toBeGreaterThan(0);
       expect(
         await Promise.all(
@@ -323,9 +406,14 @@ for (const simple of [false, true]) {
         if (simple) {
           await chooseMenuItem(app, 'switch-mode');
           await expect(win.getByTestId('simple-mode')).toBeVisible();
+          await win
+            .getByTestId('playlist-node')
+            .filter({ hasText: /^Placeholder target 01/u })
+            .click();
+          await expect(win.getByTestId('playlist-items').getByTestId('slide-thumb')).toHaveCount(48);
         }
         for (const size of SIZES) {
-          await sizeOperatorWindow(app, win, size);
+          await sizeColumns(app, win, size);
           for (const preference of ['normal', 'reduced-off', 'forced'] as const) {
             await win.emulateMedia({
               forcedColors: preference === 'forced' ? 'active' : 'none',
@@ -340,6 +428,7 @@ for (const simple of [false, true]) {
               const got = await geometry(win);
               const where = `${id}/${source ?? 'named'} ${String(size.width)}x${String(size.height)} ${preference} ${end ? 'end' : 'top'}`;
               measurements.push({ where, ...got });
+              expect(got.fixture, `${where}: exactly two fixture lists`).toHaveLength(2);
               expect(
                 got.fixture.every((f) => f.overflow > 0),
                 `${where}: both lists genuinely overflow`,
@@ -351,7 +440,10 @@ for (const simple of [false, true]) {
               expect(got.measured, `${where}: both separators`).toBe(2);
               expect(got.faults, `${where}: ${JSON.stringify(got)}`).toEqual([]);
             }
-            await scrollbarClicks(win);
+            await scrollbarClicks(
+              win,
+              `${id}/${source ?? 'named'} ${String(size.width)}x${String(size.height)} ${preference}`,
+            );
           }
         }
       }
@@ -360,11 +452,18 @@ for (const simple of [false, true]) {
         contentType: 'application/json',
       });
       await win.emulateMedia({ forcedColors: 'none', reducedMotion: 'no-preference' });
-      await win.getByTestId('slide-list').evaluate((el) => (el.scrollTop = 0));
-      const row = win.getByTestId('slide-list').getByTestId('slide-thumb').first();
+      await win
+        .locator('[data-testid=slide-list], [data-testid=playlist-items]')
+        .evaluate((el) => (el.scrollTop = 0));
+      await laidOut(win);
+      const row = win
+        .locator('[data-testid=slide-list], [data-testid=playlist-items]')
+        .getByTestId('slide-thumb')
+        .first();
       const box = await row.boundingBox();
       if (!box) throw new Error('No slide row');
-      await row.click({ position: { x: box.width - 1, y: box.height / 2 } });
+      // Locator click positions start inside the border; a DOMRect starts outside it. Use the actual border edge.
+      await win.mouse.click(box.x + box.width - 1, box.y + box.height / 2);
       await expect(row).toHaveAttribute('aria-current', 'true');
     } finally {
       await app.close();
@@ -378,13 +477,13 @@ test('both column splitters retain edge drag, arrows, Shift, Home/End and Enter/
     const win = await operatorPage(app);
     await operatorReady(win);
     for (const size of SIZES) {
-      await sizeOperatorWindow(app, win, size);
+      await sizeColumns(app, win, size);
       for (const [index, name] of LABELS.entries()) {
         const splitter = win.getByRole('separator', { name, exact: true });
-        for (const label of LABELS)
-          await win.getByRole('separator', { name: label, exact: true }).press('Home');
+        await least(win);
         const min = Number(await splitter.getAttribute('aria-valuemin'));
-        const max = Number(await splitter.getAttribute('aria-valuemax'));
+        const max = Math.min(index === 0 ? 520 : 620, size.width - 400 - (index === 0 ? 300 : 220) - 40);
+        await expect(splitter).toHaveAttribute('aria-valuemax', String(max));
         const more = index === 0 ? 'ArrowRight' : 'ArrowLeft';
         await splitter.press(more);
         await expect(splitter).toHaveAttribute('aria-valuenow', String(Math.min(max, min + 16)));
@@ -398,8 +497,7 @@ test('both column splitters retain edge drag, arrows, Shift, Home/End and Enter/
           String(Math.min(max, index === 0 ? 300 : 380)),
         );
         for (const edge of [0.5, 23.5]) {
-          for (const label of LABELS)
-            await win.getByRole('separator', { name: label, exact: true }).press('Home');
+          await least(win);
           const box = await splitter.boundingBox();
           if (!box) throw new Error(`No ${name}`);
           await win.mouse.move(box.x + edge, box.y + box.height / 2);
