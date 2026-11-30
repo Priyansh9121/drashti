@@ -376,6 +376,117 @@ for (const simple of [false, true])
           }
         });
 
+for (const simple of [false, true])
+  for (const look of LOOKS)
+    test(`compact clear paint in forced colours: ${simple ? 'Simple' : 'Pro'}, ${look}`, async () => {
+      const { app } = await launchApp(OWN_APPEARANCE);
+      try {
+        const win = await operatorPage(app);
+        await operatorReady(win);
+        await win.evaluate(() => document.fonts.ready.then(() => undefined));
+        await appearance(app, win, look);
+        if (simple) {
+          expect(
+            await win.evaluate(() => (globalThis as PageGlobals).drashti.app.setMode('simple')),
+          ).toMatchObject({ ok: true });
+          await expect(win.getByTestId('simple-buttons')).toBeVisible();
+        }
+        let rev = 1_000_000;
+        const paintDefects: string[] = [];
+        const records = [];
+        for (const width of [1024, 1280]) {
+          await win.setViewportSize({ width, height: 720 });
+          for (const forcedColors of ['none', 'active'] as const) {
+            await win.emulateMedia({ forcedColors });
+            expect(await win.evaluate(() => matchMedia('(forced-colors: active)').matches)).toBe(
+              forcedColors === 'active',
+            );
+            await sendState(app, win, fixture(0, 0), rev++);
+            const baseline = await layout(win);
+            const boxes = (value: typeof baseline) =>
+              value.controls.map(({ id, button, room }) => ({ id, button, room }));
+            for (const state of [fixture(31, 3), fixture(0, 0, true), fixture(0, 0)]) {
+              await sendState(app, win, state, rev++);
+              const current = await layout(win);
+              expect(boxes(current), `${width}, ${forcedColors}: exact button and room boxes`).toEqual(
+                boxes(baseline),
+              );
+              expect(current.overflow).toBe(false);
+              expect(current.clipping).toEqual([]);
+              for (const control of current.controls.filter((c) =>
+                LAYERS.includes(c.id as (typeof LAYERS)[number]),
+              )) {
+                expect(control.button).toEqual(control.room);
+                if (control.compact) expect(control.compact).toMatchObject({ width: 32, height: 32 });
+              }
+            }
+            const paint = await win.locator('[data-clear-room]').evaluateAll((rooms) => {
+              const visibleColour = (colour: string) =>
+                colour !== 'transparent' && colour !== 'rgba(0, 0, 0, 0)';
+              const borders = (element: Element) => {
+                const style = getComputedStyle(element);
+                return ['top', 'right', 'bottom', 'left'].map((side) => ({
+                  side,
+                  width: Number.parseFloat(style.getPropertyValue(`border-${side}-width`)),
+                  style: style.getPropertyValue(`border-${side}-style`),
+                  visibleColour: visibleColour(style.getPropertyValue(`border-${side}-color`)),
+                }));
+              };
+              return rooms.map((room) => {
+                const button = room.querySelector('button');
+                const square = button?.querySelector('[data-compact-clear]');
+                if (!button || !square) throw new Error('Missing compact clear target or painted frame');
+                return {
+                  layer: room.getAttribute('data-clear-room'),
+                  paintedOuterEdges: borders(button).filter(
+                    (edge) => edge.width > 0 && edge.style !== 'none' && edge.visibleColour,
+                  ),
+                  outerFill: visibleColour(getComputedStyle(button).backgroundColor),
+                  squareBorders: borders(square),
+                };
+              });
+            });
+            records.push({ width, forcedColors, paint });
+            for (const frame of paint) {
+              if (frame.paintedOuterEdges.length > 0 || frame.outerFill)
+                paintDefects.push(`${width}, ${forcedColors}: ${JSON.stringify(frame)}`);
+              expect(frame.squareBorders).toEqual(
+                ['top', 'right', 'bottom', 'left'].map((side) => ({
+                  side,
+                  width: 1,
+                  style: 'solid',
+                  visibleColour: true,
+                })),
+              );
+            }
+            // Pro's empty clears are native-disabled. Simple's remain keyboard stops with their ring.
+            if (!simple) await sendState(app, win, fixture(31, 3), rev++);
+            const clear = win.locator('[data-clear-room="slide"] button');
+            await win.keyboard.press('Tab');
+            await clear.focus();
+            await expect(clear).toBeFocused();
+            expect(
+              await clear.evaluate((button) => ({
+                focusVisible: button.matches(':focus-visible'),
+                width: getComputedStyle(button).outlineWidth,
+                style: getComputedStyle(button).outlineStyle,
+              })),
+            ).toEqual({ focusVisible: true, width: '2px', style: 'solid' });
+          }
+        }
+        await test.info().attach('compact-forced-colour-paint.json', {
+          body: JSON.stringify({ records, paintDefects }, null, 2),
+          contentType: 'application/json',
+        });
+        expect(
+          paintDefects,
+          'Only the centred 32 px frame is painted, including Windows contrast colours',
+        ).toEqual([]);
+      } finally {
+        await app.close();
+      }
+    });
+
 test('approved B: each held layer room saves exactly 21 px from 1280, with words and shortcuts intact', async () => {
   const { app } = await launchApp(OWN_APPEARANCE);
   try {
