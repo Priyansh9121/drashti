@@ -1,0 +1,326 @@
+import type { ElectronApplication, Page } from '@playwright/test';
+import { expect, test } from '@playwright/test';
+import type { EngineSnapshotMessage } from '../../src/shared/engine/protocol';
+import type { EngineState } from '../../src/shared/engine/state';
+import { initialEngineState } from '../../src/shared/engine/state';
+import type { PageGlobals } from './helpers';
+import { launchApp, OWN_APPEARANCE, operatorPage, operatorReady } from './helpers';
+
+// Own new spec only. Snapshot fixtures reach the real operator renderer through its normal IPC subscription;
+// they never enter the engine, audio player, audience, stage, phone or stream. No media or sound is played.
+const LAYERS = ['slide', 'background', 'audio', 'messages', 'ticker'] as const;
+const WIDTHS = [1008, 1024, 1280, 1410] as const;
+const HEIGHTS = [645, 720, 900] as const;
+const LOOKS = ['depth-light', 'depth-dark', 'black', 'white'] as const;
+type Look = (typeof LOOKS)[number];
+
+function fixture(mask: number, covers: number, putBack = false): EngineState {
+  const state = initialEngineState();
+  state.blackout = (covers & 1) !== 0;
+  state.wallpaper = (covers & 2) !== 0;
+  state.canPutBack = putBack;
+  if ((mask & 1) !== 0)
+    state.layers.slide = {
+      presentationId: 'placeholder-geometry',
+      slideIndex: 0,
+      shownAt: 0,
+      notes: '',
+      slide: { id: 'placeholder-geometry', width: 1920, height: 1080, background: '#000000', elements: [] },
+    };
+  if ((mask & 2) !== 0) state.layers.background = { kind: 'color', color: '#123456' };
+  if ((mask & 4) !== 0)
+    state.layers.audio = {
+      id: 'placeholder-silent',
+      title: 'Placeholder silent geometry',
+      mediaId: null,
+      volume: 0,
+      loop: false,
+      startedAt: 0,
+      pausedAtMs: 0,
+    };
+  if ((mask & 8) !== 0) state.layers.messages = [{ id: 'placeholder-message', text: 'Placeholder message' }];
+  if ((mask & 16) !== 0)
+    state.layers.ticker = { items: [{ id: 'placeholder-ticker', text: 'Placeholder ticker' }], startedAt: 0 };
+  return state;
+}
+
+async function sendState(
+  app: ElectronApplication,
+  win: Page,
+  state: EngineState,
+  rev: number,
+): Promise<void> {
+  const message: EngineSnapshotMessage = {
+    kind: 'snapshot',
+    version: state.version,
+    state,
+    rev,
+    sentAt: Date.now(),
+    session: 'placeholder-bar-geometry',
+  };
+  await app.evaluate(
+    ({ BrowserWindow }, { url, message }) => {
+      const target = BrowserWindow.getAllWindows().find((w) => w.webContents.getURL() === url);
+      if (!target) throw new Error('The operator window is missing');
+      target.webContents.send('engine:message', message);
+    },
+    { url: win.url(), message },
+  );
+  await win.evaluate(
+    () => new Promise<void>((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve()))),
+  );
+}
+
+async function appearance(app: ElectronApplication, win: Page, look: Look): Promise<void> {
+  const depth = look.startsWith('depth-');
+  if (depth)
+    await app.evaluate(({ nativeTheme }, dark) => {
+      nativeTheme.themeSource = dark ? 'dark' : 'light';
+    }, look === 'depth-dark');
+  expect(
+    await win.evaluate(
+      (id) => (globalThis as PageGlobals).drashti.appearance.choose(id),
+      depth ? 'follow' : look,
+    ),
+  ).toMatchObject({ ok: true });
+  await expect(win.locator('html')).toHaveAttribute(
+    'data-appearance',
+    depth ? (look === 'depth-dark' ? 'black' : 'white') : look,
+  );
+  if (depth) await expect(win.locator('html')).toHaveAttribute('data-window-look', 'depth');
+  else await expect(win.locator('html')).not.toHaveAttribute('data-window-look', 'depth');
+}
+
+async function helpState(win: Page, on: boolean, alt = false): Promise<void> {
+  const toggle = win.getByTestId('help-toggle');
+  if ((await toggle.getAttribute('aria-pressed')) !== String(on)) await toggle.dispatchEvent('click');
+  await expect(toggle).toHaveAttribute('aria-pressed', String(on));
+  if (alt) await win.keyboard.down('Alt');
+  else await win.keyboard.up('Alt');
+  if (on || alt) await expect(win.locator('html')).not.toHaveAttribute('data-keys-hidden');
+  else await expect(win.locator('html')).toHaveAttribute('data-keys-hidden', '');
+}
+
+const layout = (win: Page) =>
+  win.locator('[data-zone="bar"]').evaluate((bar) => {
+    const box = (el: Element) => {
+      const r = el.getBoundingClientRect();
+      return { x: r.x, y: r.y, width: r.width, height: r.height };
+    };
+    const buttons = [...bar.querySelectorAll<HTMLButtonElement>('button[data-show-control]')];
+    const controls = buttons.map((button) => {
+      const room = button.closest('[data-clear-room], [data-bar-room]') ?? button;
+      const layer = room.getAttribute('data-clear-room');
+      const id = layer ?? room.getAttribute('data-bar-room') ?? button.dataset['testid'] ?? '';
+      return {
+        id,
+        button: box(button),
+        room: box(room),
+        lit: button.hasAttribute('data-lit'),
+        disabled: button.disabled || button.getAttribute('aria-disabled') === 'true',
+      };
+    });
+    const help = bar.querySelector('[data-what-is-this]');
+    const clipping: string[] = [];
+    for (const button of [...buttons, ...(help ? [help] : [])]) {
+      const r = button.getBoundingClientRect();
+      if (r.left - 4 < 0 || r.right + 4 > innerWidth || r.top - 4 < 0 || r.bottom + 4 > innerHeight)
+        clipping.push(`${button.getAttribute('aria-label') ?? button.textContent}: ring outside viewport`);
+      for (let parent = button.parentElement; parent; parent = parent.parentElement) {
+        const style = getComputedStyle(parent);
+        const p = parent.getBoundingClientRect();
+        if (
+          style.overflowX !== 'visible' &&
+          (r.left - 4 < p.left + parent.clientLeft ||
+            r.right + 4 > p.left + parent.clientLeft + parent.clientWidth)
+        )
+          clipping.push(
+            `${button.getAttribute('aria-label') ?? button.textContent}: horizontal ring clipped by ${parent.tagName}`,
+          );
+        if (
+          style.overflowY !== 'visible' &&
+          (r.top - 4 < p.top + parent.clientTop ||
+            r.bottom + 4 > p.top + parent.clientTop + parent.clientHeight)
+        )
+          clipping.push(
+            `${button.getAttribute('aria-label') ?? button.textContent}: vertical ring clipped by ${parent.tagName}`,
+          );
+      }
+    }
+    return {
+      controls,
+      help: help ? box(help) : null,
+      bar: box(bar),
+      overflow: bar.scrollWidth > bar.clientWidth || document.documentElement.scrollWidth > innerWidth,
+      clipping,
+    };
+  });
+
+// A/B are isolated DOM measurement copies, removed in finally. They have no handlers and never replace the product.
+// A fills each empty clear's visible frame. B keeps the 32 px visible frame and omits decorative lit icons from 1280.
+test('measured A/B layouts at 1024, 1280 and 1410, with unchanged product presentation', async () => {
+  const { app } = await launchApp(OWN_APPEARANCE);
+  try {
+    const win = await operatorPage(app);
+    await operatorReady(win);
+    await win.evaluate(() => document.fonts.ready.then(() => undefined));
+    const measured = [];
+    for (const width of [1024, 1280, 1410]) {
+      await win.setViewportSize({ width, height: 720 });
+      measured.push(
+        await win.locator('[data-zone="bar"]').evaluate((bar, width) => {
+          const numberBox = (el: Element) => {
+            const r = el.getBoundingClientRect();
+            return { x: r.x, y: r.y, width: r.width, height: r.height };
+          };
+          const measure = (root: Element, option: string) => {
+            const rooms = [...root.querySelectorAll<HTMLElement>('[data-clear-room]')].map((room) => {
+              const button = room.querySelector('button');
+              const held = room.querySelector('span[aria-hidden="true"]');
+              if (!button || !held) throw new Error('A clear room or its held lit look is missing');
+              return {
+                layer: room.dataset['clearRoom'],
+                room: numberBox(room),
+                compactButton: numberBox(button),
+                litWidth: held.getBoundingClientRect().width,
+                paintedCompactWidth: option === 'A' ? button.getBoundingClientRect().width : 32,
+              };
+            });
+            const gaps = rooms.slice(1).map((room, i) => {
+              const previous = rooms[i];
+              if (!previous) throw new Error('Previous clear room missing');
+              return (
+                room.room.x +
+                room.room.width / 2 -
+                room.paintedCompactWidth / 2 -
+                (previous.room.x + previous.room.width / 2 + previous.paintedCompactWidth / 2)
+              );
+            });
+            return {
+              option,
+              group: numberBox(root.querySelector('[aria-label="Clear one layer"]') ?? root),
+              rooms,
+              paintedGaps: gaps,
+              overflow: root.scrollWidth > root.clientWidth,
+            };
+          };
+          const before = measure(bar, 'current');
+          const proposals = ['A', 'B'].map((option) => {
+            const clone = bar.cloneNode(true) as HTMLElement;
+            clone.style.position = 'fixed';
+            clone.style.left = '0';
+            clone.style.top = '0';
+            clone.style.width = `${width}px`;
+            clone.style.visibility = 'hidden';
+            document.body.append(clone);
+            try {
+              for (const room of clone.querySelectorAll<HTMLElement>('[data-clear-room]')) {
+                const button = room.querySelector<HTMLButtonElement>('button');
+                const held = room.querySelector<HTMLElement>('span[aria-hidden="true"]');
+                if (!button || !held) throw new Error('Missing proposal clear');
+                if (option === 'B' && width >= 1280) held.querySelector('svg')?.remove();
+                button.style.width = '100%';
+                button.style.justifySelf = 'stretch';
+              }
+              return measure(clone, option);
+            } finally {
+              clone.remove();
+            }
+          });
+          return { width, before, proposals };
+        }, width),
+      );
+    }
+    console.log(`A25_UI2_MEASUREMENTS ${JSON.stringify(measured)}`);
+    await test.info().attach('a25-ui2-measured-options.json', {
+      body: JSON.stringify(measured, null, 2),
+      contentType: 'application/json',
+    });
+    expect(measured.map((m) => m.width)).toEqual([1024, 1280, 1410]);
+  } finally {
+    await app.close();
+  }
+});
+
+for (const simple of [false, true])
+  for (const look of LOOKS)
+    for (const width of WIDTHS)
+      for (const height of HEIGHTS)
+        test(`exact bottom-bar boxes: ${simple ? 'Simple' : 'Pro'}, ${look}, ${width} x ${height}, every layer/cover/Help/key combination`, async () => {
+          const { app } = await launchApp(OWN_APPEARANCE);
+          try {
+            const win = await operatorPage(app);
+            await win.setViewportSize({ width, height });
+            await operatorReady(win);
+            await win.evaluate(() => document.fonts.ready.then(() => undefined));
+            await appearance(app, win, look);
+            if (simple) {
+              expect(
+                await win.evaluate(() => (globalThis as PageGlobals).drashti.app.setMode('simple')),
+              ).toMatchObject({ ok: true });
+              await expect(win.getByTestId('simple-buttons')).toBeVisible();
+            }
+            let rev = 1_000_000;
+            const records: {
+              mask: number;
+              covers: number;
+              putBack: boolean;
+              help: string;
+              layout: Awaited<ReturnType<typeof layout>>;
+            }[] = [];
+            const differences: string[] = [];
+            await sendState(app, win, fixture(0, 0), rev++);
+            await helpState(win, false);
+            const baseline = await layout(win);
+            let helpBox: Awaited<ReturnType<typeof layout>>['help'] = null;
+            for (const hints of ['hidden', 'Alt', 'Help'] as const) {
+              await helpState(win, hints === 'Help', hints === 'Alt');
+              for (let covers = 0; covers < 4; covers++) {
+                const masks = Array.from({ length: simple ? 8 : 32 }, (_, n) => n ^ (n >> 1));
+                for (const mask of [...masks, -1]) {
+                  const putBack = mask === -1;
+                  await sendState(app, win, fixture(putBack ? 0 : mask, covers, putBack), rev++);
+                  const now = await layout(win);
+                  records.push({ mask, covers, putBack, help: hints, layout: now });
+                  const state = `${hints}, covers=${covers}, layers=${mask}, putBack=${String(putBack)}`;
+                  if (now.controls.length !== baseline.controls.length)
+                    differences.push(`${state}: control count changed`);
+                  for (const control of now.controls) {
+                    const was = baseline.controls.find((c) => c.id === control.id);
+                    // Exact floating-point DOM geometry, not rounded values or a pixel tolerance.
+                    if (!was || JSON.stringify(control.button) !== JSON.stringify(was.button))
+                      differences.push(
+                        `${state}: ${control.id} button ${JSON.stringify(control.button)} != ${JSON.stringify(was?.button)}`,
+                      );
+                    if (!was || JSON.stringify(control.room) !== JSON.stringify(was.room))
+                      differences.push(`${state}: ${control.id} room moved`);
+                    if (LAYERS.includes(control.id as (typeof LAYERS)[number])) {
+                      const index = LAYERS.indexOf(control.id as (typeof LAYERS)[number]);
+                      if (control.lit !== (!putBack && (mask & (1 << index)) !== 0))
+                        throw new Error(`${state}: fixture did not draw ${control.id}`);
+                    }
+                  }
+                  if (now.help) {
+                    helpBox ??= now.help;
+                    if (JSON.stringify(now.help) !== JSON.stringify(helpBox))
+                      differences.push(`${state}: Help button moved`);
+                  }
+                  if (now.overflow || now.clipping.length > 0)
+                    differences.push(`${state}: overflow/ring ${JSON.stringify(now.clipping)}`);
+                }
+              }
+            }
+            await win.keyboard.up('Alt');
+            await test.info().attach('all-control-boxes.json', {
+              body: JSON.stringify({ baseline, records, differences }, null, 2),
+              contentType: 'application/json',
+            });
+            expect(
+              differences.length,
+              'Every exact button/room box, including pressable Clear all, Put it back, mixed clears, covers and Help/keys: ' +
+                differences.slice(0, 12).join('\n'),
+            ).toBe(0);
+          } finally {
+            await app.close();
+          }
+        });
