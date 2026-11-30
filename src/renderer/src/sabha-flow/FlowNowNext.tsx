@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useMemo, useState, type ReactNode } from 'react';
+import { useLayoutEffect, useMemo, useState, type ReactNode } from 'react';
 import type { SabhaFlow, SabhaFlowLang } from '../../../shared/sabha-flow';
 import type { FlowLine } from '../../../shared/sabha-flow-lines';
 import {
@@ -93,6 +93,8 @@ export interface FlowNowNextProps {
   live?: boolean;
   /** The panel's: whether its steady room is set (Now and Next shown and usable); false until it is. */
   onMeasured?: (measured: boolean) => void;
+  /** The scrolling PDF view uses the current lines’ height, leaving no unused room before its tabs. */
+  compact?: boolean;
 }
 
 type Look = (typeof LOOK)[keyof typeof LOOK];
@@ -171,6 +173,7 @@ function NowNextLines({
   look,
   live,
   steady,
+  compact,
   onMeasured,
   children,
 }: {
@@ -179,6 +182,7 @@ function NowNextLines({
   look: Look;
   live: boolean;
   steady: boolean;
+  compact: boolean;
   onMeasured?: (measured: boolean) => void;
   /** Back and Next (the panel's): shown with the lines, once the room is set. */
   children?: ReactNode;
@@ -206,7 +210,8 @@ function NowNextLines({
     [measure, current],
   );
   const measured = !steady || reserve?.id === current.id;
-  useEffect(() => {
+  // Establish the panel’s allocation before the ready lines and controls can be painted or used.
+  useLayoutEffect(() => {
     onMeasured?.(measured);
   }, [measured, onMeasured]);
   // The unseen copies, made once per flow (and look).
@@ -237,7 +242,7 @@ function NowNextLines({
         data-measured={steady ? String(measured) : undefined}
         data-reserve={steady && measured && reserve ? String(reserve.px) : undefined}
         data-reserve-by={steady && measured && reserve ? reserve.by : undefined}
-        style={steady && measured && reserve ? { minHeight: reserve.px } : undefined}
+        style={steady && !compact && measured && reserve ? { minHeight: reserve.px } : undefined}
       >
         <NowLine flow={flow} nn={nn} look={look} testId={`${look.id}-now`} />
         <NextLine flow={flow} nn={nn} look={look} testId={`${look.id}-next`} />
@@ -268,7 +273,16 @@ function NowNextLines({
   );
 }
 
-export function FlowNowNext({ flow, now, size, onBack, onNext, onMeasured, live = true }: FlowNowNextProps) {
+export function FlowNowNext({
+  flow,
+  now,
+  size,
+  onBack,
+  onNext,
+  onMeasured,
+  compact = false,
+  live = true,
+}: FlowNowNextProps) {
   const look = LOOK[size];
   const nn = nowNext(flow, now);
   const canBack = nn.now !== null;
@@ -282,6 +296,7 @@ export function FlowNowNext({ flow, now, size, onBack, onNext, onMeasured, live 
         look={look}
         live={live}
         steady={size === 'panel'}
+        compact={compact}
         onMeasured={onMeasured}
       >
         {onBack && onNext && (
