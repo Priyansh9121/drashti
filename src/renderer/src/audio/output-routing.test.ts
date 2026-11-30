@@ -24,8 +24,9 @@ class HallContext extends EventTarget {
   readonly sampleRate = 48_000;
   readonly destination = {};
   sinkId = '';
-  readonly setSinkId = vi.fn(async (id: string) => {
+  readonly setSinkId = vi.fn((id: string) => {
     this.sinkId = id;
+    return Promise.resolve();
   });
   readonly resume = vi.fn(() => {
     this.stopped = false;
@@ -287,6 +288,24 @@ describe('the hall output during a device change', () => {
     expect(h.dataset['output']).toBe('chosen');
   });
 
+  it('retains the last applied route when both the requested switch and its fallback reject', async () => {
+    const context = new HallContext();
+    const h = await setup(context);
+    await h.play();
+    await h.choose(hall);
+    h.enumerate.mockResolvedValue([listed(hall), listed(other)]);
+    const rejected = new DOMException('device renegotiating', 'NotFoundError');
+    context.setSinkId.mockRejectedValueOnce(rejected).mockRejectedValueOnce(rejected);
+    await h.choose(other);
+    expect(context.sinkId).toBe(hall.id);
+    expect(h.dataset['sinkId']).toBe(hall.id);
+    expect(h.dataset['output']).toBe('missing');
+    await vi.advanceTimersByTimeAsync(500);
+    expect(context.sinkId).toBe(other.id);
+    expect(h.dataset['sinkId']).toBe(other.id);
+    expect(h.dataset['output']).toBe('chosen');
+  });
+
   it.each([hall.id, 'placeholder-renamed-hall'])(
     'keeps a held non-default choice selectable after enumeration omits %s, and accepts an explicit default override',
     async (id) => {
@@ -434,6 +453,31 @@ describe('the hall output during a device change', () => {
     expect(context.setSinkId.mock.calls).toEqual([[other.id], ['']]);
     expect(h.dataset['sinkId']).toBe('');
     expect(h.dataset['output']).toBe('default');
+  });
+
+  it('does not apply duplicate native moves queued while the first move is pending', async () => {
+    const context = new HallContext();
+    const h = await setup(context);
+    await h.play();
+    context.setSinkId.mockClear();
+    let finish: (() => void) | undefined;
+    context.setSinkId.mockImplementationOnce(
+      (id) =>
+        new Promise<void>((resolve) => {
+          finish = () => {
+            context.sinkId = id;
+            resolve();
+          };
+        }),
+    );
+    await h.choose(hall);
+    await h.changed();
+    await h.changed();
+    finish?.();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(context.sinkId).toBe(hall.id);
+    expect(context.setSinkId.mock.calls).toEqual([[hall.id]]);
+    expect(h.dataset['output']).toBe('chosen');
   });
 
   it('does not recover a frozen clock when the only player is paused, muted, held, or at zero volume', async () => {

@@ -19,8 +19,9 @@ import { makeTestVideo } from './test-media';
  * silent run while the engine plays, or on the sound being moved off an output that came back in a moment.
  */
 
-const ffmpeg = testFfmpeg();
-test.skip(!ffmpeg && !process.env['CI'], 'FFmpeg is not fetched here: run node scripts/fetch-ffmpeg.mjs');
+test.beforeAll(() => {
+  if (!testFfmpeg()) throw new Error('The audio-drop tests require the existing bundled FFmpeg.');
+});
 
 /** A silent run longer than this is a gap a hall hears (one buffer is 10 ms; a switch of output has been 0.1-3 s). */
 const GAP_MS = 250;
@@ -38,14 +39,21 @@ interface Sample {
   seeking: boolean;
   elTime: number;
   sinkId: string;
+  appliedSinkId: string | null;
 }
 
 /** What the audio window keeps while watched (a page global, `drop`). */
 interface Drop {
   samples: Sample[];
   sinkCalls: string[];
+  startupSamples: Sample[];
+  startupSinkCalls: string[];
+  armed: boolean;
   omit: boolean;
   failProbe: boolean;
+  rejectSwitch: boolean;
+  switchFailures: number;
+  nativeId: string;
   ctx: AudioContext | null;
 }
 type DropWindow = typeof globalThis & { drop: Drop };
@@ -112,23 +120,48 @@ async function playLongTone(app: ElectronApplication) {
  * Choose an output the audio window lists, then in that window: count each setSinkId (on the context, on an element,
  * on a probe), let the list leave the chosen output out or one probe fail on command, and sample every 50 ms.
  */
-async function prepare(win: Page, audio: Page): Promise<string> {
-  const chosenId = await audio.evaluate(async () => {
+async function prepare(
+  win: Page,
+  audio: Page,
+  options: { nonDefault?: boolean; rejectSwitch?: boolean } = {},
+): Promise<string> {
+  const nativeId = await audio.evaluate(async () => {
     const outs = (await navigator.mediaDevices.enumerateDevices()).filter(
       (d) => d.kind === 'audiooutput' && d.deviceId !== '',
     );
-    return outs.find((d) => d.deviceId === 'default')?.deviceId ?? outs[0]?.deviceId ?? 'default';
+    return (
+      outs.find((d) => !['default', 'communications'].includes(d.deviceId))?.deviceId ??
+      outs.find((d) => d.deviceId === 'default')?.deviceId ??
+      outs[0]?.deviceId ??
+      'default'
+    );
   });
-  await win.evaluate(
-    (id) => (globalThis as PageGlobals).drashti.audio.setOutput({ id, label: 'Placeholder hall output' }),
-    chosenId,
-  );
-  // The window plays on the chosen output before it is watched.
-  await expect.poll(() => audio.evaluate(() => document.body.dataset['sinkId'])).toBe(chosenId);
-  await letTimePass(audio, 500, 'the first look at the outputs settles');
+  // A runner with only a virtual default still exercises a distinct, selectable non-default choice. Its generated
+  // device/probe boundary maps onto that real native sink; appliedSinkId always reads the actual context getter.
+  const chosenId =
+    options.nonDefault && ['default', 'communications'].includes(nativeId)
+      ? 'placeholder-hall-output'
+      : nativeId;
+  if (chosenId !== nativeId)
+    test.info().annotations.push({
+      type: 'device stand-in',
+      description: 'Generated non-default output on the native virtual sink.',
+    });
   await audio.evaluate(
-    ({ id, ms }) => {
-      const drop: Drop = { samples: [], sinkCalls: [], omit: false, failProbe: false, ctx: null };
+    ({ id, native, ms, rejectSwitch }) => {
+      const drop: Drop = {
+        samples: [],
+        sinkCalls: [],
+        startupSamples: [],
+        startupSinkCalls: [],
+        armed: false,
+        omit: false,
+        failProbe: false,
+        rejectSwitch,
+        switchFailures: 0,
+        nativeId: native,
+        ctx: null,
+      };
       (globalThis as DropWindow).drop = drop;
       // Capture the existing graph through its real meter, even when no output switch is made.
       const analyser = AnalyserNode.prototype as unknown as {
@@ -140,6 +173,7 @@ async function prepare(win: Page, audio: Page): Promise<string> {
         readMeter.call(this, samples);
       };
       const mark = () => String(Math.round(performance.now()));
+      const record = (call: string) => (drop.armed ? drop.sinkCalls : drop.startupSinkCalls).push(call);
       const ctxProto = AudioContext.prototype as unknown as {
         setSinkId?: (this: AudioContext, s: string) => Promise<void>;
       };
@@ -147,8 +181,13 @@ async function prepare(win: Page, audio: Page): Promise<string> {
       if (ctxSet)
         ctxProto.setSinkId = function (this: AudioContext, s: string) {
           drop.ctx = this;
-          drop.sinkCalls.push(`ctx:${s}@${mark()}`);
-          return ctxSet.call(this, s);
+          record(`ctx:${s}@${mark()}`);
+          if (s === id && drop.rejectSwitch) {
+            drop.rejectSwitch = false;
+            drop.switchFailures++;
+            return Promise.reject(new DOMException('native output renegotiating', 'NotFoundError'));
+          }
+          return ctxSet.call(this, s === id ? native : s);
         };
       const elProto = HTMLMediaElement.prototype as unknown as {
         setSinkId?: (this: HTMLMediaElement, s: string) => Promise<void>;
@@ -158,24 +197,42 @@ async function prepare(win: Page, audio: Page): Promise<string> {
         elProto.setSinkId = function (this: HTMLMediaElement, s: string) {
           // A probe is an element with nothing to play (new Audio()).
           const probe = !this.src && !this.srcObject;
-          drop.sinkCalls.push(`${probe ? 'probe' : 'el'}:${s}@${mark()}`);
+          record(`${probe ? 'probe' : 'el'}:${s}@${mark()}`);
           if (probe && drop.failProbe) {
             drop.failProbe = false;
             return Promise.reject(new DOMException('probe failed', 'NotFoundError'));
           }
-          return elSet.call(this, s);
+          return elSet.call(this, s === id ? native : s);
         };
       const real = navigator.mediaDevices.enumerateDevices.bind(navigator.mediaDevices);
       navigator.mediaDevices.enumerateDevices = async () => {
         const all = await real();
         const listed = all.some((d) => d.kind === 'audiooutput' && d.deviceId === id)
           ? all
-          : [...all, { deviceId: id, kind: 'audiooutput', label: '', groupId: '' } as MediaDeviceInfo];
-        return drop.omit ? listed.filter((d) => d.deviceId !== id) : listed;
+          : [
+              ...all,
+              {
+                deviceId: id,
+                kind: 'audiooutput',
+                label: 'Placeholder hall output',
+                groupId: '',
+              } as MediaDeviceInfo,
+            ];
+        return drop.omit
+          ? [
+              ...listed.filter((d) => d.deviceId !== id),
+              {
+                deviceId: 'placeholder-other-output',
+                kind: 'audiooutput',
+                label: 'Placeholder other output',
+                groupId: '',
+              } as MediaDeviceInfo,
+            ]
+          : listed;
       };
       setInterval(() => {
         const el = document.querySelector<HTMLMediaElement>('audio[data-media-id]');
-        drop.samples.push({
+        (drop.armed ? drop.samples : drop.startupSamples).push({
           at: performance.now(),
           level: Number(document.body.dataset['level'] ?? '-100'),
           gain: Number(el?.dataset['gain'] ?? '-1'),
@@ -185,11 +242,49 @@ async function prepare(win: Page, audio: Page): Promise<string> {
           seeking: el?.seeking ?? false,
           elTime: el?.currentTime ?? -1,
           sinkId: document.body.dataset['sinkId'] ?? '?',
+          appliedSinkId: drop.ctx?.sinkId ?? null,
         });
       }, ms);
     },
-    { id: chosenId, ms: SAMPLE_MS },
+    { id: chosenId, native: nativeId, ms: SAMPLE_MS, rejectSwitch: options.rejectSwitch ?? false },
   );
+  await win.evaluate(
+    (id) => (globalThis as PageGlobals).drashti.audio.setOutput({ id, label: 'Placeholder hall output' }),
+    chosenId,
+  );
+  // Wait for audible, progressing media AND the actual native route. Startup is captured separately, from before
+  // the choice, so a slow/rejected switch is diagnostic evidence rather than hidden by an arbitrary settling delay.
+  await expect
+    .poll(() =>
+      audio.evaluate(() => {
+        const d = (globalThis as DropWindow).drop;
+        const recent = d.startupSamples.slice(-3);
+        const first = recent[0];
+        const last = recent.at(-1);
+        return (
+          document.body.dataset['output'] === 'chosen' &&
+          recent.length === 3 &&
+          recent.every(
+            (s) =>
+              s.state === 'running' &&
+              s.level > -60 &&
+              s.gain > 0 &&
+              !s.paused &&
+              !s.seeking &&
+              s.appliedSinkId === d.nativeId,
+          ) &&
+          first !== undefined &&
+          last !== undefined &&
+          last.ctxTime > first.ctxTime &&
+          last.elTime > first.elTime
+        );
+      }),
+    )
+    .toBe(true);
+  await expect.poll(() => audio.evaluate(() => document.body.dataset['sinkId'])).toBe(chosenId);
+  await audio.evaluate(() => {
+    (globalThis as DropWindow).drop.armed = true;
+  });
   return chosenId;
 }
 
@@ -234,9 +329,15 @@ function silentRuns(samples: Sample[]): { ms: number; why: string }[] {
 
 /** The sound played on through it all: no gap, the output kept, and the output never asked to move. */
 async function expectNoDrop(audio: Page, chosenId: string): Promise<void> {
-  const { samples, sinkCalls } = await audio.evaluate(() => {
+  const { samples, sinkCalls, startupSamples, startupSinkCalls, nativeId } = await audio.evaluate(() => {
     const d = (globalThis as DropWindow).drop;
-    return { samples: d.samples, sinkCalls: d.sinkCalls };
+    return {
+      samples: d.samples,
+      sinkCalls: d.sinkCalls,
+      startupSamples: d.startupSamples,
+      startupSinkCalls: d.startupSinkCalls,
+      nativeId: d.nativeId,
+    };
   });
   expect(samples.length, 'the watch ran').toBeGreaterThan(40);
   expect(samples.filter((s) => s.ctxTime >= 0).length, 'the real audio context was watched').toBeGreaterThan(
@@ -244,6 +345,7 @@ async function expectNoDrop(audio: Page, chosenId: string): Promise<void> {
   );
   const runs = silentRuns(samples);
   const sinks = [...new Set(samples.map((s) => s.sinkId))];
+  const appliedSinks = [...new Set(samples.map((s) => s.appliedSinkId))];
   const evidence = {
     trigger: test.info().title,
     samples: samples.length,
@@ -252,13 +354,17 @@ async function expectNoDrop(audio: Page, chosenId: string): Promise<void> {
     states: [...new Set(samples.map((s) => s.state))],
     gains: [...new Set(samples.map((s) => s.gain))],
     sinks,
+    appliedSinks,
+    nativeId,
     sinkCalls,
+    startupSinkCalls,
+    startupLongestGapMs: Math.max(0, ...silentRuns(startupSamples).map((r) => r.ms)),
     first: samples[0],
     last: samples.at(-1),
   };
   console.log(`AUDIODROP ${JSON.stringify(evidence)}`);
   await test.info().attach('audio-window-samples', {
-    body: JSON.stringify({ ...evidence, samples }),
+    body: JSON.stringify({ ...evidence, startupSamples, samples }),
     contentType: 'application/json',
   });
   const said = `gaps: [${runs
@@ -269,11 +375,81 @@ async function expectNoDrop(audio: Page, chosenId: string): Promise<void> {
     )}]; sink ids seen: ${sinks.join(' | ')} (chosen ${chosenId}); output moves: ${sinkCalls.join(' ')}`;
   expect(Math.max(0, ...runs.map((r) => r.ms)), said).toBeLessThan(GAP_MS);
   expect(sinks, said).toEqual([chosenId]);
+  expect(appliedSinks, 'the real AudioContext kept the requested native sink').toEqual([nativeId]);
   expect(
     sinkCalls.filter((c) => c.startsWith('ctx:') || c.startsWith('el:')),
     said,
   ).toEqual([]);
 }
+
+test('a successful probe followed by one rejected native switch recovers the actual output', async () => {
+  const { app } = await launchApp({ DRASHTI_WINDOWED_OUTPUTS: '1', DRASHTI_TEST_FAKE_DEVICES: '1' });
+  try {
+    const { win, audio } = await playLongTone(app);
+    const chosenId = await prepare(win, audio, { nonDefault: true, rejectSwitch: true });
+    const evidence = await audio.evaluate(() => {
+      const d = (globalThis as DropWindow).drop;
+      return {
+        switchFailures: d.switchFailures,
+        calls: d.startupSinkCalls,
+        applied: (d.ctx as AudioContext & { sinkId: string }).sinkId,
+        nativeId: d.nativeId,
+      };
+    });
+    expect(evidence.switchFailures).toBe(1);
+    expect(evidence.calls.some((call) => call.startsWith(`probe:${chosenId}@`))).toBe(true);
+    expect(evidence.calls.some((call) => call.startsWith('ctx:@'))).toBe(true);
+    expect(evidence.calls.filter((call) => call.startsWith(`ctx:${chosenId}@`))).toHaveLength(2);
+    expect(evidence.applied).toBe(evidence.nativeId);
+    console.log(`AUDIODROP-REJECT ${JSON.stringify(evidence)}`);
+  } finally {
+    await app.close();
+  }
+});
+
+test('a held non-default choice stays selected and the operator can override it with System default', async () => {
+  const { app } = await launchApp({ DRASHTI_WINDOWED_OUTPUTS: '1', DRASHTI_TEST_FAKE_DEVICES: '1' });
+  try {
+    const { win, audio } = await playLongTone(app);
+    const chosenId = await prepare(win, audio, { nonDefault: true });
+    expect(['default', 'communications']).not.toContain(chosenId);
+    await win.getByRole('button', { name: 'Screens', exact: true }).click();
+    const select = win.getByRole('combobox', { name: 'Sound output' });
+    await expect(select).toHaveValue(chosenId);
+    await devicechange(audio, { omit: true });
+    await expect
+      .poll(() =>
+        win.evaluate(async () => {
+          const status = await (globalThis as PageGlobals).drashti.audio.getOutput();
+          return { state: status.state, devices: status.devices.map((d) => d.id) };
+        }),
+      )
+      .toMatchObject({
+        state: 'chosen',
+        devices: expect.arrayContaining([chosenId, 'placeholder-other-output']),
+      });
+    await expect(select).toHaveValue(chosenId);
+    await select.selectOption('');
+    await expect
+      .poll(() =>
+        audio.evaluate(() => ({
+          reported: document.body.dataset['sinkId'],
+          applied: ((globalThis as DropWindow).drop.ctx as AudioContext & { sinkId: string }).sinkId,
+          state: document.body.dataset['output'],
+        })),
+      )
+      .toEqual({ reported: '', applied: '', state: 'default' });
+    await devicechange(audio, { omit: false });
+    await expect(select).toHaveValue('');
+    await expect
+      .poll(() =>
+        win.evaluate(async () => (await (globalThis as PageGlobals).drashti.audio.getOutput()).chosen),
+      )
+      .toBeNull();
+  } finally {
+    await app.close();
+  }
+});
 
 test('the hall sound plays on when the system lists the outputs again (a TV renegotiating)', async () => {
   const { app } = await launchApp({ DRASHTI_WINDOWED_OUTPUTS: '1', DRASHTI_TEST_FAKE_DEVICES: '1' });
