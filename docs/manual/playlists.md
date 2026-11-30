@@ -17,6 +17,8 @@ The left column holds the playlists, in folders, and under them the wallpapers. 
 
 ![The operator window: the playlists on the left, one open in the middle](../screenshots/operator-1280x720.png)
 
+In Pro Mode and Simple Mode, dropping files or library rows onto a library folder makes one playlist inside it, named after the folder, and opens it ready to use. Later drops add to that same playlist, leaving out items already in it. Right-click the folder (or press Shift+F10 on it) for **Import files here…** or **Import a folder here…**. Renaming the folder keeps its playlist and gives it the new name. **Undo** takes out only the rows just added; deleting the folder still asks first, and Undo brings it and its playlists back.
+
 ## The open playlist
 
 **What it is.** The middle of the window. A presentation, a PDF or a deck is a row with its name, and a row under it for each slide. A picture, a video, a sound and a video input are a row each. **One click on any row puts it on the screens at once.** The row on the screens has a red edge and a small red dot; the top bar's **LIVE** says it in words.
