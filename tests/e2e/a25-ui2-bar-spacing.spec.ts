@@ -191,6 +191,9 @@ test('measured historical pre-B, current and A/B layouts at 1024, 1280 and 1410'
                 paintedCompactWidth: (
                   button.querySelector('[data-compact-clear], [data-proposal-compact]') ?? button
                 ).getBoundingClientRect().width,
+                paintedCompactHeight: (
+                  button.querySelector('[data-compact-clear], [data-proposal-compact]') ?? button
+                ).getBoundingClientRect().height,
               };
             });
             const gaps = rooms.slice(1).map((room, i) => {
@@ -274,6 +277,13 @@ test('measured historical pre-B, current and A/B layouts at 1024, 1280 and 1410'
     });
     expect(measured.map((m) => m.width)).toEqual([1024, 1280, 1410]);
     for (const { width, current, historicalPreB, proposals } of measured) {
+      for (const sample of [current, historicalPreB, ...proposals]) {
+        expect(sample.group.height, `${width}, ${sample.option}: one 32 px row`).toBe(32);
+        expect(sample.rooms.map((room) => room.room.height)).toEqual([32, 32, 32, 32, 32]);
+        expect(sample.rooms.map((room) => room.compactButton.height)).toEqual([32, 32, 32, 32, 32]);
+        expect(sample.rooms.map((room) => room.paintedCompactHeight)).toEqual([32, 32, 32, 32, 32]);
+        expect(sample.overflow).toBe(false);
+      }
       const b = proposals.find((option) => option.option === 'B');
       expect(current.rooms.map((room) => room.paintedCompactWidth)).toEqual([32, 32, 32, 32, 32]);
       expect(current.rooms.map((room) => room.room.width)).toEqual(b?.rooms.map((room) => room.room.width));
