@@ -19,6 +19,8 @@ describe('the live-appearance warm-up drawing', () => {
     for (const name of Object.keys(LIVE_WARM_GRADIENTS))
       expect(html.match(new RegExp(`data-live-warm-gradient="${name}"`, 'gu'))).toHaveLength(8);
     expect(html.match(/data-live-warm-composite=""/gu)).toHaveLength(8);
+    expect(html.match(/data-live-warm-opacity="0.5"/gu)).toHaveLength(4);
+    expect(html.match(/data-live-warm-opacity="0.999"/gu)).toHaveLength(4);
     expect(html).toContain('translate3d(0.5px, 0.5px, 0)');
     expect(html).toContain('clip-path:polygon');
     expect(html).toContain('border-radius:3px');
