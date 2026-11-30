@@ -1,4 +1,4 @@
-import type { IpcMainInvokeEvent } from 'electron';
+import type { IpcMainEvent, IpcMainInvokeEvent } from 'electron';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { STOPPED_REFUSAL } from '../../shared/access';
 import type { AudioOutputStatus } from '../../shared/audio';
@@ -10,7 +10,7 @@ import type { SimpleScope } from '../simple-mode';
 import { simpleModeBounds, simpleModeRefusals } from '../simple-mode';
 import { assignIpcPage } from '../security/ipc-authority';
 import type { IpcPage } from '../../shared/ipc-policy';
-import { gateChannels, handle, lockChannels, refusedNow, tellRequests } from './handle';
+import { gateChannels, handle, handleSync, lockChannels, refusedNow, tellRequests } from './handle';
 
 /*
  * Every request from a window passes through handle() (Session 54, access by Gmail): while this computer is not let
@@ -21,12 +21,15 @@ import { gateChannels, handle, lockChannels, refusedNow, tellRequests } from './
 
 type Handler = (event: IpcMainInvokeEvent, ...args: unknown[]) => unknown;
 const handlers = new Map<string, Handler>();
+const syncHandlers = new Map<string, (event: IpcMainEvent) => void>();
 vi.mock('electron', () => ({
   ipcMain: {
     handle: (channel: string, handler: Handler) => {
       handlers.set(channel, handler);
     },
-    on: () => undefined,
+    on: (channel: string, handler: (event: IpcMainEvent) => void) => {
+      syncHandlers.set(channel, handler);
+    },
   },
   app: { isPackaged: false, getPath: () => '/tmp' },
 }));
@@ -50,6 +53,23 @@ afterEach(() => {
 });
 
 describe('the gate before every request (Session 54)', () => {
+  it('gives a synchronous answer its own authorized sender and still refuses foreign pages', () => {
+    const answer = vi.fn((event: IpcMainEvent) => event.sender.id);
+    handleSync(IPC.appearance.now, answer);
+    const handler = syncHandlers.get(IPC.appearance.now);
+    const own = from('index.html', 42) as unknown as IpcMainEvent;
+    handler?.(own);
+    expect(own.returnValue).toBe(42);
+    expect(answer).toHaveBeenCalledExactlyOnceWith(own);
+    const foreign = {
+      senderFrame: { url: 'https://example.com/' },
+      sender: { id: 43 },
+    } as unknown as IpcMainEvent;
+    handler?.(foreign);
+    expect(foreign.returnValue).toBeNull();
+    expect(answer).toHaveBeenCalledTimes(1);
+  });
+
   it('refuses a request the gate does not allow, before its handler runs, with plain words', async () => {
     const ran: string[] = [];
     handle(IPC.engine.command, () => {
