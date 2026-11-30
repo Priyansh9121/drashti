@@ -285,9 +285,13 @@ describe('Go followed by the same playback settings before its start moment (a25
       if (!next) throw new Error('No next cue');
       expect(next.id).not.toBe(cue.id);
       engine.reportVideoCue(cue.id, 'hall', true);
-      expect(videoCueReady(engine.current.videoCue!)).toBe(false);
+      const unready = engine.current.videoCue;
+      if (!unready) throw new Error('Next cue was lost');
+      expect(videoCueReady(unready)).toBe(false);
       ready(engine, next.id);
-      expect(videoCueReady(engine.current.videoCue!)).toBe(true);
+      const nextReady = engine.current.videoCue;
+      if (!nextReady) throw new Error('Next cue was lost after readiness');
+      expect(videoCueReady(nextReady)).toBe(true);
       expect(engine.dispatch({ type: 'goVideoCue', cueId: next.id })).toMatchObject({
         ok: true,
         changed: true,
