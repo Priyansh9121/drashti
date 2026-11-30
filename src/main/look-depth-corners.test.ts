@@ -222,4 +222,61 @@ describe('Depth: the e2e corner probe sees what paints', () => {
     parent.styles['isolation'] = 'isolate';
     expect(overlaps(col)).toEqual([]);
   });
+
+  it.each(['top', 'foot'] as const)(
+    '4 px of %s room also needs 4 px at each side before the ring can sit under scrolling square rows',
+    (edge) => {
+      const col = column(-1);
+      col.pseudos['::before'] = col.pseudos['::after'] ?? {};
+      delete col.pseudos['::after'];
+      const viewport = col.append(
+        new ElementBox(
+          'square-inner-viewport',
+          { left: 4, top: 4, width: 92, height: 92 },
+          { overflowX: 'clip', overflowY: 'clip' },
+        ),
+      );
+      viewport.append(
+        new ElementBox(
+          'pointer-free-crossing-row',
+          { left: 4, top: edge === 'top' ? -20 : 80, width: 92, height: 40 },
+          { pointerEvents: 'none', backgroundColor: 'rgb(70, 30, 40)' },
+        ),
+      );
+      // Top/foot room alone leaves the side-most pixels outside the radius. This must stay a positive detector fixture.
+      expect(overlaps(col)).toEqual([expect.stringContaining('pointer-free-crossing-row')]);
+      viewport.box.left += 4;
+      viewport.box.width -= 8;
+      expect(overlaps(col)).toEqual([]);
+    },
+  );
+
+  it.each(['top', 'foot'] as const)(
+    'keeps a 3 px painted sliver at the %s within the inset square viewport, with the ring underneath',
+    (edge) => {
+      const col = column(-1);
+      col.pseudos['::before'] = col.pseudos['::after'] ?? {};
+      delete col.pseudos['::after'];
+      const viewport = col.append(
+        new ElementBox(
+          'three-pixel-inset-viewport',
+          { left: 8, top: edge === 'top' ? 4 : 93, width: 84, height: 3 },
+          { overflowX: 'clip', overflowY: 'clip' },
+        ),
+      );
+      viewport.append(
+        new ElementBox(
+          'crossing-live-row',
+          { left: 4, top: edge === 'top' ? -20 : 80, width: 92, height: 40 },
+          { ...rounded('8px'), backgroundColor: 'rgb(70, 30, 40)' },
+        ),
+      );
+      expect(overlaps(col)).toEqual([]);
+      // Taking away that guard must expose the sliver again: do not accept an empty/transparent fixture as proof.
+      viewport.box.left = 4;
+      viewport.box.width = 92;
+      viewport.box.top = edge === 'top' ? 0 : 97;
+      expect(overlaps(col)).toEqual([expect.stringContaining('crossing-live-row')]);
+    },
+  );
 });
