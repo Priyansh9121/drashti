@@ -3,6 +3,7 @@ import { expect, test } from '@playwright/test';
 import type { EngineSnapshotMessage } from '../../src/shared/engine/protocol';
 import type { EngineState } from '../../src/shared/engine/state';
 import { initialEngineState } from '../../src/shared/engine/state';
+import { DEFAULT_LOWER_THIRD_LOOK } from '../../src/shared/lower-thirds';
 import type { PageGlobals } from './helpers';
 import { launchApp, OWN_APPEARANCE, operatorPage, operatorReady } from './helpers';
 
@@ -303,12 +304,28 @@ for (const simple of [false, true])
               }
               for (let covers = 0; covers < 4; covers++) {
                 const masks = Array.from({ length: simple ? 8 : 32 }, (_, n) => n ^ (n >> 1));
-                for (const mask of [...masks, -1]) {
+                for (const mask of [...masks, -2, -1]) {
                   const putBack = mask === -1;
-                  await sendState(app, win, fixture(putBack ? 0 : mask, covers, putBack), rev++);
+                  const shown = fixture(mask < 0 ? 0 : mask, covers, putBack);
+                  // A lower third alone enables Clear all while every layer-clear remains compact.
+                  if (mask === -2)
+                    shown.layers.lowerThird = {
+                      id: 'placeholder-compact-clears',
+                      lines: ['Placeholder lower third'],
+                      look: DEFAULT_LOWER_THIRD_LOOK,
+                      where: 'hall',
+                      animation: 'fade-quick',
+                      shownAt: 0,
+                    };
+                  await sendState(app, win, shown, rev++);
                   const now = await layout(win);
                   records.push({ mask, covers, putBack, help: hints, layout: now });
                   const state = `${hints}, covers=${covers}, layers=${mask}, putBack=${String(putBack)}`;
+                  if (
+                    !putBack &&
+                    now.controls.find((control) => control.id === 'clear-all')?.disabled !== (mask === 0)
+                  )
+                    throw new Error(`${state}: fixture did not draw Clear all's enabled/disabled state`);
                   if (now.controls.length !== baseline.controls.length)
                     differences.push(`${state}: control count changed`);
                   for (const control of now.controls) {
@@ -324,7 +341,7 @@ for (const simple of [false, true])
                       differences.push(`${state}: ${control.id} lost its exact 32 px compact painted frame`);
                     if (LAYERS.includes(control.id as (typeof LAYERS)[number])) {
                       const index = LAYERS.indexOf(control.id as (typeof LAYERS)[number]);
-                      if (control.lit !== (!putBack && (mask & (1 << index)) !== 0))
+                      if (control.lit !== (mask >= 0 && (mask & (1 << index)) !== 0))
                         throw new Error(`${state}: fixture did not draw ${control.id}`);
                     }
                   }
