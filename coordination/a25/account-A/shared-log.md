@@ -509,3 +509,9 @@ Head: 4b1e7e212f8ab47ac9e2c688c1620ee9c165de5b; event: ae69868f-2041-44fe-8265-8
 Head: 4b1e7e212f8ab47ac9e2c688c1620ee9c165de5b; event: 31711ca6-3114-4ea9-8813-0856b6627976
 
 > 2026-12-01 09:46:28 AEDT: Mac142237843171 reached requested End-to-end quick check (run46526901114/attempt1); setup/native/build stagesSUCCESS, exact selector83+6units repeat1/keep1initial unchanged. Actual native unit/E2E counts and numeric traces pending completed rawlog/report. Ubuntu49contracts/10555units(+32inheritedskips) and allstatic/secretgatesgreen. Source frozen4b1e7e212, correcteddiagnostic1/1used, finalW/Mrepeat2pair0/1each untouched.
+
+### 2026-12-01 09:49:21 AEDT | A/a08-pcmqueue | HANDOVER | pcmqueue
+
+Head: dd92a0e6f61ec4852a77fae8feae80f08596c13f; event: 4e995113-7634-413f-a65b-6e02e0dd7c94
+
+> A08 took explicit09:40:34 B08 transfer and completed read-only STREAM PCM diagnosis on clean phase1 dd92a0e6f. Core sender/receiver/sample-clock/30chunk buffer and unchanged33ms guard retained; independently recomputed old Mac first126.250792ms and configured retry39.716750ms with duration guards passing. Current native cause cannot distinguish utility scheduling from MessagePort delivery without heartbeat/correlated numeric packets. No source/worktree/heavy/test/CI action or budget spend. Exact diagnostic-source exception and one future slot/head/manifest-bound Mac observation proposal in reports/a25-pcmqueue-a08.md; existing audit preserved, caption tap separate. BLOCKED pending lead diagnostic scope/ticket, not deferred26.
