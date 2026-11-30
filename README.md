@@ -1033,6 +1033,8 @@ Open **Sabha flow** under **Library** and choose a PDF to read its running order
 
 ## Cue a video
 
+In Pro Mode, Cmd+Enter on a Mac or Ctrl+Enter on Windows starts the current ready cued video. It does nothing during practice, in Simple Mode, while typing or in a dialog, or for an automatic crossfade cue; Space keeps Next on show controls.
+
 In Pro Mode, right-click a video and choose **Cue**. It loads paused at its first start point without changing LIVE. The cue card in LIVE says **Cue ready** once the playing pages have its first frame. **Go** starts that same loaded video at one shared moment; **Cancel** removes the cue. A page that reloads must get ready again. A manual cue comes back paused after an unexpected restart.
 
 A playlist crossfade between videos comes in a later release.
