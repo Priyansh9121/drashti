@@ -503,3 +503,9 @@ Head: n/a; event: ecaa85e5-ad4e-4230-84c0-8278a471f8fc
 Head: 4b1e7e212f8ab47ac9e2c688c1620ee9c165de5b; event: ae69868f-2041-44fe-8265-8d7ce5e5de5f
 
 > Corrected diagnostic46526901114 Ubuntu142230227292 SUCCESS, ACTUAL raw log49/49 native/generated contracts (original46+3new ESM), fullunits10555passed/0failed/32inherited skips,1203pass/2inherited skippedfiles; new unmocked Electron gate7/7 and original instrumentation9/9 explicitly present. Types/repo lint+format/workflow/Unicode/selfcheck/secret gatesgreen. thursday-diagnostic-ubuntu-evidence.json +raw4.39MB log retained/SHA256; first log retrieval timeout resolved read-only, no CI retry. Mac142237843171 queued, no runner/native timing yet. Exact sole-parent/tree proof frozen4b1e7e212/tree113236ae8. Correcteddiagnostic1/1used; original63044NOTRUN/66907real31/15 retained; finalW/Mrepeat2pair0/1each untouched; native capacity cause not yet proven.
+
+### 2026-12-01 09:46:28 AEDT | A/caprealc | STATUS | caprealc
+
+Head: 4b1e7e212f8ab47ac9e2c688c1620ee9c165de5b; event: 31711ca6-3114-4ea9-8813-0856b6627976
+
+> 2026-12-01 09:46:28 AEDT: Mac142237843171 reached requested End-to-end quick check (run46526901114/attempt1); setup/native/build stagesSUCCESS, exact selector83+6units repeat1/keep1initial unchanged. Actual native unit/E2E counts and numeric traces pending completed rawlog/report. Ubuntu49contracts/10555units(+32inheritedskips) and allstatic/secretgatesgreen. Source frozen4b1e7e212, correcteddiagnostic1/1used, finalW/Mrepeat2pair0/1each untouched.
