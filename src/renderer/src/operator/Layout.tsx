@@ -78,11 +78,10 @@ export function Columns({ left, middle, right }: { left: ReactNode; middle: Reac
         data-testid="column-middle"
         data-zone="middle"
       >
-        <div data-depth-column-content className="flex min-h-0 min-w-0 flex-1 flex-col">
-          {middle}
-          {/* The chat popup's place (alpha.24, pop-place.ts): over the middle's foot, just above the bars at the bottom. */}
-          <div ref={popPlaceRef} className="relative h-0 shrink-0" data-testid="pop-place" />
-        </div>
+        {middle}
+        {/* Keep this direct last child: pop-place.test.ts protects the chat card's place above the bottom bars.
+            Depth can inset/clip the existing direct main, without moving this anchor into a scrolling wrapper. */}
+        <div ref={popPlaceRef} className="relative h-0 shrink-0" data-testid="pop-place" />
       </div>
       <Splitter
         value={rightWidth}
