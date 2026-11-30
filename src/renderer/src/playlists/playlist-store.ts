@@ -3,6 +3,7 @@ import type { ImportOptions } from '../../../shared/import';
 import type { PlaylistCursor } from '../../../shared/engine/state';
 import type { PresentationDoc } from '../../../shared/library';
 import type {
+  FolderPlaylistResult,
   ItemOrder,
   NewItem,
   PlaylistItemInfo,
@@ -722,6 +723,45 @@ export async function addFromLibrary(
     },
   });
   return ids;
+}
+
+/** A drop or import on a library folder: open its one playlist, with one Undo for just the new rows. */
+export async function addToLibraryFolder(folderId: string, items: NewItem[]): Promise<string[]> {
+  if (items.length === 0) return [];
+  let result: FolderPlaylistResult;
+  try {
+    result = await api().addToFolder(folderId, items);
+  } catch {
+    const message = 'The items couldn’t be added to the folder. Try again.';
+    usePlaylists.setState({ problem: message });
+    throw new Error(message);
+  }
+  if (!settled(result)) throw new Error(result.message);
+  await loadTree();
+  usePlaylists.setState((s) => ({ closed: s.closed.filter((id) => id !== folderId) }));
+  await openPlaylist(result.playlistId);
+  const { ids, playlistId } = result;
+  if (ids.length > 0) {
+    usePlaylists.setState({ marked: ids, anchorId: ids[0] ?? null });
+    pushRemoval({
+      text: `Added ${describeSome([], ids.length, 'item')} to “${nodeOf(playlistId)?.name ?? 'the playlist'}”`,
+      restore: async () => {
+        if (settled(await api().removeItems(ids))) await reload();
+      },
+    });
+  }
+  return ids;
+}
+
+/** Keep the intended folder even if the operator chooses something else while the files arrive. */
+export const libraryFolderDestination =
+  (folderId: string): ImportDestination =>
+  async (items) => {
+    await addToLibraryFolder(folderId, items);
+  };
+
+export async function importIntoLibraryFolder(folderId: string, paths: string[]): Promise<void> {
+  await importPaths(paths, undefined, libraryFolderDestination(folderId));
 }
 
 /** Capture where to add an import before its files are read. */

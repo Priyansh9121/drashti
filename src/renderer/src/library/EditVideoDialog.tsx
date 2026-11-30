@@ -4,7 +4,7 @@ import type { MediaMarkers } from '../../../shared/markers';
 import { useAnalysis } from '../video-analysis/use-analysis';
 import { Waveform } from '../video-analysis/Waveform';
 import { SceneSuggestions } from '../video-analysis/SceneSuggestions';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { mediaUrl, STILL_WIDTH } from '../../../shared/media';
 import type { SoundTrack } from '../../../shared/media-details';
 import {
@@ -167,16 +167,18 @@ function Editor({ initial, name }: { initial: VideoEditSnapshot; name: string })
   const partKey = useRef(0);
   /*
    * Where the keyboard goes once the parts are drawn again (a24-review-vidparts S1): a new part's start field (also
-   * when it is the tenth and Add a part is no longer offered), or Add a part after ×, never the page.
+   * when it is the tenth and Add a part is disabled), or Add a part after ×, never the page. Restore during the parts'
+   * commit: an older preview's passive effect can run after Add requests focus but before its new field exists. The
+   * layout effect also precedes the keeper's recovery when the tenth part disables Add.
    */
   const partsBox = useRef<HTMLDivElement>(null);
   const focusAfter = useRef<string | null>(null);
-  useEffect(() => {
+  useLayoutEffect(() => {
     const name = focusAfter.current;
     if (name === null) return;
     focusAfter.current = null;
     partsBox.current?.querySelector<HTMLElement>(`[data-focus-name="${name}"]`)?.focus();
-  });
+  }, [parts]);
   /** Start's or End's words are not a time: Save and Export wait for one there. */
   const [badTrim, setBadTrim] = useState({ start: false, end: false });
   const video = useRef<HTMLVideoElement>(null);
