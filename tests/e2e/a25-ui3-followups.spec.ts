@@ -180,6 +180,12 @@ test('Library tabs and Middle title: measure ordinary/long names, search and Hel
             height: box.height,
             textHeight: text?.height,
             lineHeight: getComputedStyle(el.querySelector('span') ?? el).lineHeight,
+            gap: getComputedStyle(el.parentElement ?? el).columnGap,
+            parts: [...(el.parentElement?.children ?? [])].map((part) => ({
+              tag: part.tagName,
+              name: part.getAttribute('aria-label') ?? part.textContent.trim().slice(0, 40),
+              width: part.getBoundingClientRect().width,
+            })),
           };
         });
         expect(middle.textHeight).toBeLessThanOrEqual(parseFloat(middle.lineHeight) + 1);
@@ -207,6 +213,7 @@ test('Library tabs and Middle title: measure ordinary/long names, search and Hel
       }
       await closeLibrary(win);
     }
+    console.log('ui3-library-title-owner-evidence', JSON.stringify(evidence));
     await test.info().attach('ui3-library-title-owner-evidence.json', {
       body: Buffer.from(JSON.stringify(evidence)),
       contentType: 'application/json',
@@ -272,6 +279,7 @@ test('measure stacked long notices around a ready Go for the LIVE layout owner',
       evidence.push({ long, ...measured });
       expect((await snapshot(win)).videoCue?.id).toBe(id);
     }
+    console.log('ui3-stacked-notice-owner-evidence', JSON.stringify(evidence));
     await test.info().attach('ui3-stacked-notice-owner-evidence.json', {
       body: Buffer.from(JSON.stringify(evidence)),
       contentType: 'application/json',
