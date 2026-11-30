@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useMemo, useState, type ReactNode } from 'react';
+import { useLayoutEffect, useMemo, useState, type ReactNode } from 'react';
 import type { SabhaFlow, SabhaFlowLang } from '../../../shared/sabha-flow';
 import type { FlowLine } from '../../../shared/sabha-flow-lines';
 import {
@@ -210,7 +210,8 @@ function NowNextLines({
     [measure, current],
   );
   const measured = !steady || reserve?.id === current.id;
-  useEffect(() => {
+  // Establish the panel’s allocation before the ready lines and controls can be painted or used.
+  useLayoutEffect(() => {
     onMeasured?.(measured);
   }, [measured, onMeasured]);
   // The unseen copies, made once per flow (and look).

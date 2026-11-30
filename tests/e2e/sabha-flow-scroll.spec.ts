@@ -83,6 +83,15 @@ const geometry = (panel: Locator) =>
     };
   });
 
+/** Bring both rows into view together; centring just the zoom row can leave reachable tabs above the viewport. */
+const showControls = (panel: Locator) =>
+  panel.evaluate((root) => {
+    const body = root.querySelector<HTMLElement>('[data-testid="sabha-flow-body"]');
+    const tabs = root.querySelector('[role="tablist"]');
+    if (!body || !tabs) throw new Error('Missing flow controls or scroller');
+    body.scrollTop += tabs.getBoundingClientRect().top - body.getBoundingClientRect().top - body.clientTop;
+  });
+
 /** Full boxes and real hits near each edge’s middle (inside rounded buttons), plus the centre. */
 const controlProblems = (panel: Locator) =>
   panel.evaluate((root) => {
@@ -155,8 +164,7 @@ for (const mode of ['pro', 'simple'] as const) {
           )
           .toBe(true);
         const input = panel.getByTestId('flow-zoom');
-        const toolbar = input.locator('..');
-        await toolbar.scrollIntoViewIfNeeded();
+        await showControls(panel);
         const initial = await geometry(panel);
         expect.soft(initial.gap, 'No unused reserve between Next up and the tabs').toBeLessThanOrEqual(16);
         expect(initial.tabsBottom, 'Tabs end before the zoom row').toBeLessThanOrEqual(initial.zoomTop + 0.5);
@@ -172,7 +180,7 @@ for (const mode of ['pro', 'simple'] as const) {
         await input.fill('400');
         await input.press('Enter');
         await expect(input).toHaveValue('400%');
-        await toolbar.scrollIntoViewIfNeeded();
+        await showControls(panel);
         await expect.poll(() => controlProblems(panel)).toEqual([]);
         expect.soft(await outside(win), 'Zoom leaves the surrounding layout still').toEqual(beforeView);
 
@@ -205,7 +213,7 @@ for (const mode of ['pro', 'simple'] as const) {
         await expect(panel.getByTestId('flow-zoom-out')).toBeFocused();
         await win.keyboard.press('Tab');
         await expect(input).toBeFocused();
-        await toolbar.scrollIntoViewIfNeeded();
+        await showControls(panel);
         await expect.poll(() => controlProblems(panel)).toEqual([]);
         expect(await outside(win), 'Scrolling and focus leave the surrounding layout still').toEqual(
           shortLayout,
@@ -224,7 +232,7 @@ for (const mode of ['pro', 'simple'] as const) {
           .soft((await geometry(panel)).gap, 'The longer next item leaves no unused gap either')
           .toBeLessThanOrEqual(16);
         expect(await outside(win), 'Marking Now leaves the surrounding layout still').toEqual(shortLayout);
-        await toolbar.scrollIntoViewIfNeeded();
+        await showControls(panel);
         await expect.poll(() => controlProblems(panel)).toEqual([]);
       } finally {
         await app.close();

@@ -70,10 +70,12 @@ export function SabhaFlowPanel() {
   const [header, setHeader] = useState<HTMLElement | null>(null);
   const headerHeight = useHeightOf(header);
   const [bodyNeed, setBodyNeed] = useState(0);
-  useEffect(() => {
-    // The area's border under it (1 px) is in its height.
-    setFlowNeed(open && bodyNeed > 0 ? Math.ceil(headerHeight + bodyNeed + 1) : 0);
-  }, [open, headerHeight, bodyNeed]);
+  useLayoutEffect(() => {
+    // Read the current box before paint: an observer’s previous frame can otherwise grow the area after a tab press.
+    // The area’s border under it (1 px) is in its height.
+    const currentHeader = header?.getBoundingClientRect().height ?? 0;
+    setFlowNeed(open && bodyNeed > 0 ? Math.ceil(currentHeader + bodyNeed + 1) : 0);
+  }, [open, header, headerHeight, bodyNeed]);
   useEffect(
     () => () => {
       setFlowNeed(0);
@@ -243,13 +245,12 @@ function FlowBody({ onNeed }: { onNeed: (px: number) => void }) {
   // Only once Now and Next up's room is set (their faces loaded): until then the panel keeps its share, so the area
   // changes once, before Now and Next can be used, and never after while this flow is current.
   const [measured, setMeasured] = useState(false);
-  const keepWhole = flow?.status === 'read' && pinnedHeight > 0 && measured;
-  const need = keepWhole ? pinnedHeight + LIST_ROOM : 0;
-  useEffect(() => {
-    // The list establishes the panel’s room. PDF page uses that same allocation: its natural-height lines, tabs and
-    // non-shrinking page frame scroll inside it, without moving the splitter or the sections below it.
-    if (!keepWhole || shown === 'list') onNeed(need);
-  }, [need, keepWhole, shown, onNeed]);
+  useLayoutEffect(() => {
+    // The list establishes the panel’s room before its ready controls can be used. Read the current DOM box, not
+    // the observer’s previous frame (which can still be the shorter, unreserved lines). PDF page keeps that allocation.
+    if (flow?.status !== 'read' || !measured || !pinned) onNeed(0);
+    else if (shown === 'list') onNeed(pinned.getBoundingClientRect().height + LIST_ROOM);
+  }, [flow?.status, measured, pinned, pinnedHeight, shown, onNeed]);
 
   if (!loaded) return <Loading label="Reading the Sabha flow…" />;
   if (flow === null)
