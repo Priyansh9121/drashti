@@ -535,6 +535,7 @@ export const SIMPLE_MODE_BOUNDED: ReadonlyMap<InvokeChannel, SimpleBound> = new 
   // in the list, an import that ends after another was opened, an Undo there): what its imports made added to it,
   // dragged about, taken out (Delete) and put back (Undo). Never a template's.
   [IPC.playlists.addItems, ([playlistId, , items], scope) => aPlaylist(scope, playlistId) && itsAdds(items)],
+  [IPC.playlists.addToFolder, ([folderId, items], scope) => aFolder(scope, folderId) && itsAdds(items)],
   [IPC.playlists.moveItems, ([playlistId], scope) => aPlaylist(scope, playlistId)],
   [IPC.playlists.removeItems, ([ids], scope) => playlistsItems(scope, ids)],
   [IPC.playlists.restoreItems, ([ids], scope) => playlistsItems(scope, ids)],
