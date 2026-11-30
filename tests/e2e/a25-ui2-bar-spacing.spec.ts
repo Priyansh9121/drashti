@@ -161,9 +161,9 @@ const layout = (win: Page) =>
     };
   });
 
-// A/B are isolated DOM measurement copies, removed in finally. They have no handlers and never replace the product.
-// A fills each empty clear's visible frame. B keeps the 32 px visible frame and omits decorative lit icons from 1280.
-test('measured A/B layouts at 1024, 1280 and 1410, with unchanged product presentation', async () => {
+// Historical pre-B and A/B are isolated DOM copies, removed in finally, with no handlers or product changes.
+// Reconstruct pre-B's held lit icons and 32 px buttons; A fills those rooms, B omits the lit icons from 1280.
+test('measured historical pre-B, current and A/B layouts at 1024, 1280 and 1410', async () => {
   const { app } = await launchApp(OWN_APPEARANCE);
   try {
     const win = await operatorPage(app);
@@ -189,7 +189,7 @@ test('measured A/B layouts at 1024, 1280 and 1410, with unchanged product presen
                 compactButton: numberBox(button),
                 litWidth: held.getBoundingClientRect().width,
                 paintedCompactWidth: (
-                  button.querySelector('[data-proposal-compact]') ?? button
+                  button.querySelector('[data-compact-clear], [data-proposal-compact]') ?? button
                 ).getBoundingClientRect().width,
               };
             });
@@ -211,44 +211,59 @@ test('measured A/B layouts at 1024, 1280 and 1410, with unchanged product presen
               overflow: root.scrollWidth > root.clientWidth,
             };
           };
-          const before = measure(bar, 'current');
-          const proposals = ['A', 'B'].map((option) => {
-            const clone = bar.cloneNode(true) as HTMLElement;
-            clone.style.position = 'fixed';
-            clone.style.left = '0';
-            clone.style.top = '0';
-            clone.style.width = `${width}px`;
-            clone.style.visibility = 'hidden';
-            document.body.append(clone);
-            try {
-              for (const room of clone.querySelectorAll<HTMLElement>('[data-clear-room]')) {
-                const button = room.querySelector<HTMLButtonElement>('button');
-                const held = room.querySelector<HTMLElement>('span[aria-hidden="true"]');
-                if (!button || !held) throw new Error('Missing proposal clear');
-                if (option === 'B' && width >= 1280) held.querySelector('svg')?.remove();
-                const painted = button.querySelector<HTMLElement>('[data-compact-clear]');
-                if (painted) {
-                  button.className = painted.className;
-                  button.replaceChildren(...painted.childNodes);
-                }
-                if (option === 'B') {
-                  const square = document.createElement('span');
-                  square.setAttribute('data-proposal-compact', '');
-                  square.className = button.className;
-                  square.append(...button.childNodes);
-                  button.className =
-                    'relative inline-flex h-8 shrink-0 items-center justify-center rounded-md border border-transparent p-0';
-                  button.append(square);
-                }
-                button.style.width = '100%';
-                button.style.justifySelf = 'stretch';
-              }
-              return measure(clone, option);
-            } finally {
-              clone.remove();
+          const current = measure(bar, 'current product (approved B)');
+          const legacy = bar.cloneNode(true) as HTMLElement;
+          legacy.style.position = 'fixed';
+          legacy.style.left = '0';
+          legacy.style.top = '0';
+          legacy.style.width = `${width}px`;
+          legacy.style.visibility = 'hidden';
+          document.body.append(legacy);
+          try {
+            for (const room of legacy.querySelectorAll<HTMLElement>('[data-clear-room]')) {
+              const button = room.querySelector<HTMLButtonElement>('button');
+              const held = room.querySelector<HTMLElement>('span[aria-hidden="true"]');
+              const painted = button?.querySelector<HTMLElement>('[data-compact-clear]');
+              if (!button || !held || !painted) throw new Error('Missing historical compact clear');
+              const icon = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+              icon.setAttribute('width', '15');
+              icon.setAttribute('height', '15');
+              icon.setAttribute('class', 'hidden shrink-0 min-[1280px]:block');
+              held.prepend(icon);
+              button.className = `${painted.className} col-start-1 row-start-1`;
+              button.replaceChildren(...painted.childNodes);
             }
-          });
-          return { width, before, proposals };
+            const historicalPreB = measure(legacy, 'historical pre-B (reconstructed)');
+            const proposals = ['A', 'B'].map((option) => {
+              const clone = legacy.cloneNode(true) as HTMLElement;
+              document.body.append(clone);
+              try {
+                for (const room of clone.querySelectorAll<HTMLElement>('[data-clear-room]')) {
+                  const button = room.querySelector<HTMLButtonElement>('button');
+                  const held = room.querySelector<HTMLElement>('span[aria-hidden="true"]');
+                  if (!button || !held) throw new Error('Missing proposal clear');
+                  if (option === 'B' && width >= 1280) held.querySelector('svg')?.remove();
+                  if (option === 'B') {
+                    const square = document.createElement('span');
+                    square.setAttribute('data-proposal-compact', '');
+                    square.className = button.className;
+                    square.append(...button.childNodes);
+                    button.className =
+                      'relative col-start-1 row-start-1 inline-flex h-8 shrink-0 items-center justify-center rounded-md border-0 p-0';
+                    button.append(square);
+                  }
+                  button.style.width = '100%';
+                  button.style.justifySelf = 'stretch';
+                }
+                return measure(clone, option);
+              } finally {
+                clone.remove();
+              }
+            });
+            return { width, current, historicalPreB, proposals };
+          } finally {
+            legacy.remove();
+          }
         }, width),
       );
     }
@@ -258,6 +273,15 @@ test('measured A/B layouts at 1024, 1280 and 1410, with unchanged product presen
       contentType: 'application/json',
     });
     expect(measured.map((m) => m.width)).toEqual([1024, 1280, 1410]);
+    for (const { width, current, historicalPreB, proposals } of measured) {
+      const b = proposals.find((option) => option.option === 'B');
+      expect(current.rooms.map((room) => room.paintedCompactWidth)).toEqual([32, 32, 32, 32, 32]);
+      expect(current.rooms.map((room) => room.room.width)).toEqual(b?.rooms.map((room) => room.room.width));
+      expect(current.paintedGaps).toEqual(b?.paintedGaps);
+      expect(
+        historicalPreB.rooms.map((room, i) => room.room.width - (current.rooms[i]?.room.width ?? 0)),
+      ).toEqual(Array<number>(5).fill(width >= 1280 ? 21 : 0));
+    }
   } finally {
     await app.close();
   }

@@ -171,12 +171,13 @@ function LayerClear({
           }}
           aria-label={`Clear ${label.toLowerCase()}${on ? ' (on screen)' : ''}`}
           aria-keyshortcuts={keys}
-          // Lit: wide enough that the dot keeps clear of its key.
+          // Lit: wide enough that the dot keeps clear of its key. Compact: no outer border, since forced
+          // colours would paint even a transparent one around the full target instead of just the inner square.
           className={cx(
             ROOM_FILL,
             on
               ? cx(BAR_BUTTON, 'pr-3.5', LIT)
-              : 'relative inline-flex h-8 w-full shrink-0 cursor-not-allowed items-center justify-center rounded-md border border-transparent p-0',
+              : 'relative inline-flex h-8 w-full shrink-0 cursor-not-allowed items-center justify-center rounded-md border-0 p-0',
           )}
         >
           {on ? (
