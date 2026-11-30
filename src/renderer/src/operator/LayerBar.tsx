@@ -299,7 +299,7 @@ export function LayerBar({
       layers.pip !== null ||
       (layers.timer ?? null) !== null
     : false;
-  // What is this? (Sessions 31–36): its ? in the bar, its words just above it, in the flow (never over a button).
+  // What is this? Its ? stays in the bar; the card is portalled over the window without moving the controls.
   const help = useWhatIsThis('controls');
   const clearAll: ReactNode = canPutBack ? (
     // Put it back takes Clear all's place while it is offered: right after Clear all, with nothing left to clear.
@@ -343,7 +343,6 @@ export function LayerBar({
   );
   return (
     <>
-      {help.card && <div className="shrink-0 border-t border-line pt-2">{help.card}</div>}
       {/* It scrolls sideways only in a window narrower than Drashti allows (larger text): a last guard. */}
       <section
         aria-label="Show controls"
