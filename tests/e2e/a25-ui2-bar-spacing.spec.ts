@@ -422,7 +422,7 @@ for (const simple of [false, true])
             }
             const paint = await win.locator('[data-clear-room]').evaluateAll((rooms) => {
               const visibleColour = (colour: string) =>
-                colour !== 'transparent' && colour !== 'rgba(0, 0, 0, 0)';
+                colour !== 'transparent' && !/^rgba\(.+,\s*0(?:\.0+)?\)$/.test(colour);
               const borders = (element: Element) => {
                 const style = getComputedStyle(element);
                 return ['top', 'right', 'bottom', 'left'].map((side) => ({
@@ -442,6 +442,7 @@ for (const simple of [false, true])
                     (edge) => edge.width > 0 && edge.style !== 'none' && edge.visibleColour,
                   ),
                   outerFill: visibleColour(getComputedStyle(button).backgroundColor),
+                  outerFillColour: getComputedStyle(button).backgroundColor,
                   squareBorders: borders(square),
                 };
               });
