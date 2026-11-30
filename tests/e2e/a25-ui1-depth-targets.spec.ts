@@ -34,6 +34,18 @@ async function laidOut(win: Page) {
 }
 
 async function overflowing(win: Page) {
+  if (process.platform !== 'win32') {
+    // Mac normally overlays its scrollbar. Give these two fixture lists an explicit author-customized 11 px
+    // scrollbar so local red/green runs exercise tracks and thumbs too; Windows retains the actual product style.
+    await win.addStyleTag({
+      content: `
+      :is([data-testid="playlist-tree"], [data-testid="slide-list"]) { scrollbar-width: auto; }
+      :is([data-testid="playlist-tree"], [data-testid="slide-list"])::-webkit-scrollbar { width: 11px; }
+      :is([data-testid="playlist-tree"], [data-testid="slide-list"])::-webkit-scrollbar-track { background: var(--color-panel); }
+      :is([data-testid="playlist-tree"], [data-testid="slide-list"])::-webkit-scrollbar-thumb { background: var(--color-field); }
+    `,
+    });
+  }
   await win.evaluate(async (name) => {
     const d = (globalThis as PageGlobals).drashti;
     const made = await d.library.newFromWords(
@@ -323,11 +335,10 @@ for (const simple of [false, true]) {
               got.fixture.every((f) => f.overflow > 0),
               `${where}: both lists genuinely overflow`,
             ).toBe(true);
-            if (process.platform === 'win32')
-              expect(
-                got.fixture.every((f) => f.bar > 0),
-                `${where}: customized Windows scrollbars are visible`,
-              ).toBe(true);
+            expect(
+              got.fixture.every((f) => f.bar > 0),
+              `${where}: customized scrollbar tracks/thumbs are visible (native product style on Windows)`,
+            ).toBe(true);
             expect(got.measured, `${where}: both separators`).toBe(2);
             expect(got.faults, `${where}: ${JSON.stringify(got)}`).toEqual([]);
           }
