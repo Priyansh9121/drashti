@@ -563,6 +563,8 @@ import { type EngineState, nothingUp, rowVideoLive } from '../shared/engine/stat
 import { saveWaitEndsAt, saveWaitsFor } from '../shared/save-waits';
 import { DeviceRepo } from './db/devices';
 import { NetworkService } from './network/network-service';
+import { WifiCredentialStore } from './network/wifi-credential-store';
+import { registerWifiJoinIpc } from './network/wifi-join';
 import { OscService } from './osc/service';
 import { captureWithShowAbort } from './network/slide-picture';
 import { PhoneFiles } from './network/phone-files';
@@ -8749,6 +8751,11 @@ function start(): void {
       ? keepScreens.change(() => screens.assignNodeDisplay(groupId, nodeId, displayId))
       : notAllowed,
   );
+  registerWifiJoinIpc({
+    store: new WifiCredentialStore(userDataDir),
+    fromOperator,
+    proMode: () => mode === 'pro',
+  });
   const notNetworkOperator = {
     ok: false as const,
     message: 'Only the operator window can change the network.',
