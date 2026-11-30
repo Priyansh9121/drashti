@@ -4,10 +4,11 @@
   "AChatCapTotal": 10,
   "BWorkerCap": 10,
   "BLeadCap": 1,
-  "noSubagents": true,
+  "noSubagents": false,
   "gateGo": false,
   "publishGo": false,
-  "updated": "2026-12-01 09:16:30 AEDT",
+  "updated": "2026-12-01 09:23:35 AEDT",
   "freezeAt": "2026-12-03T19:00:00+11:00",
-  "publicationDeadline": null
+  "publicationDeadline": null,
+  "subagentPolicy": "allowed_if_required; distinct scope; parent responsible; shared resource/CI guards"
 }
