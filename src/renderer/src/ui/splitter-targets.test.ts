@@ -1,12 +1,21 @@
+import type * as ReactExports from 'react';
 import type { KeyboardEvent, PointerEvent, ReactElement } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 import { Splitter } from './Splitter';
 
 // Exercise the real handlers without a browser; the e2e spec measures the actual painted/hit geometry.
 vi.mock('react', async (original) => ({
-  ...(await original<typeof import('react')>()),
+  ...(await original<typeof ReactExports>()),
   useRef: () => ({ current: null }),
 }));
+
+interface PointerStub extends PointerEvent<HTMLDivElement> {
+  preventDefault: () => void;
+}
+interface KeyStub extends KeyboardEvent<HTMLDivElement> {
+  preventDefault: () => void;
+  stopPropagation: () => void;
+}
 
 interface Handlers {
   role: string;
@@ -51,14 +60,14 @@ function handle(orientation: 'vertical' | 'horizontal' = 'vertical', grow: 1 | -
       clientY: y,
       currentTarget: target,
       preventDefault: vi.fn(),
-    }) as unknown as PointerEvent<HTMLDivElement>;
+    }) as unknown as PointerStub;
   const key = (key: string, shiftKey = false) =>
     ({
       key,
       shiftKey,
       preventDefault: vi.fn(),
       stopPropagation: vi.fn(),
-    }) as unknown as KeyboardEvent<HTMLDivElement>;
+    }) as unknown as KeyStub;
   return { handlers: element.props, changed, target, pointer, key };
 }
 
