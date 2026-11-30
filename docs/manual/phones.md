@@ -17,6 +17,25 @@
 
 ![The Phones panel](../screenshots/phones-panel.png)
 
+## Join the Wi-Fi
+
+**What it is.** **1. Join the Wi-Fi**, above **2. Pair a device** in Phones, is an optional QR for joining this computer's Wi-Fi. Joining Wi-Fi grants no Drashti permissions and does not turn phone access on. The separate pairing QR still pairs each device as before, with or without a Wi-Fi QR configured.
+
+**When you would use it.** Before pairing a phone whose Wi-Fi details have not been entered yet.
+
+**How:**
+
+1. In Pro Mode, open **Phones** and press **Set up Wi-Fi QR**.
+2. Type the **Network name** and **Wi-Fi password** exactly. Choose personal Wi-Fi, older WEP or open Wi-Fi, and tick **Hidden network** if needed. Work or school enterprise Wi-Fi is refused. The password stays masked unless you tick **Show Wi-Fi password**.
+3. Press **Remember on this computer**. The details stay in this OS user's private local data, outside the library, backups, exports, diagnostics and reports.
+4. Let the phone scan the Wi-Fi QR first. Then use the separate pairing QR below. Anyone who photographs the Wi-Fi QR can join that Wi-Fi.
+5. In Simple Mode, press the existing **Network on** badge to display the saved QR in Phones. This view has no settings or pairing controls; existing phone permissions stay the same.
+6. In Pro Mode, **Edit Wi-Fi details** changes the card. **Forget Wi-Fi details** removes the saved details and the card's QR, including after a restart. Pairing still works without it.
+
+The Wi-Fi QR appears only in the operator's Phones and pairing panel. It never goes on the hall, stage, stream, a phone page or an announcements poster. Report a Problem blanks the whole card and its fields in the picture. If a phone has joined but the pairing page cannot open, use a Wi-Fi network that lets phones reach this computer.
+
+![The Phones panel](../screenshots/phones-panel.png)
+
 ## Pairing a phone or tablet
 
 **What it is.** A phone or tablet joined to Drashti once, by its QR code, as a **Remote**, a **Stage** display or an **Announcements** device.

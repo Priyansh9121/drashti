@@ -1,13 +1,30 @@
 import { execFileSync } from 'node:child_process';
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync, symlinkSync, writeFileSync } from 'node:fs';
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  readdirSync,
+  rmSync,
+  statSync,
+  symlinkSync,
+  writeFileSync,
+} from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { WifiCredentialStore, WIFI_PRIVATE_DIR } from './wifi-credential-store';
 
-const value = { ssid: 'Placeholder private Wi-Fi', password: 'placeholder-private-password', authentication: 'WPA' as const, hidden: false };
+const value = {
+  ssid: 'Placeholder private Wi-Fi',
+  password: 'placeholder-private-password',
+  authentication: 'WPA' as const,
+  hidden: false,
+};
 let root: string;
-beforeEach(() => { root = mkdtempSync(join(tmpdir(), 'drashti-wifi-')); });
+beforeEach(() => {
+  root = mkdtempSync(join(tmpdir(), 'drashti-wifi-'));
+});
 afterEach(() => rmSync(root, { recursive: true, force: true }));
 
 describe('remembered Wi-Fi on this OS user’s computer', () => {
@@ -40,7 +57,12 @@ describe('remembered Wi-Fi on this OS user’s computer', () => {
       const acl = join(root, 'placeholder-acl.txt');
       execFileSync('icacls.exe', [dir, '/save', acl, '/q'], { windowsHide: true });
       const text = readFileSync(acl).toString('utf16le');
-      const sid = execFileSync('whoami.exe', ['/user', '/fo', 'csv', '/nh'], { encoding: 'utf8', windowsHide: true }).match(/S-1-\d+(?:-\d+)+/u)?.[0];
+      const sid = /S-1-\d+(?:-\d+)+/u.exec(
+        execFileSync('whoami.exe', ['/user', '/fo', 'csv', '/nh'], {
+          encoding: 'utf8',
+          windowsHide: true,
+        }),
+      )?.[0];
       expect(sid).toBeTruthy();
       expect(text).toContain(`D:PAI(A;OICI;FA;;;${sid ?? 'missing'})`);
     } else {

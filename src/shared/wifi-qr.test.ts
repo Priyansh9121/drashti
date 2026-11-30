@@ -64,7 +64,9 @@ describe('the Wi-Fi join payload (placeholder details only)', () => {
   });
 
   it('keeps explicitly supported raw WEP hex keys distinct from hex-looking ASCII passphrases', () => {
-    expect(encodeWifiQr({ ...details, authentication: 'WEP', password: 'ABCDE12345' })).toContain('P:ABCDE12345;');
+    expect(encodeWifiQr({ ...details, authentication: 'WEP', password: 'ABCDE12345' })).toContain(
+      'P:ABCDE12345;',
+    );
     expect(encodeWifiQr({ ...details, authentication: 'WEP', password: 'ABCDE' })).toContain('P:"ABCDE";');
   });
 

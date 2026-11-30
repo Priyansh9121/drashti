@@ -1,5 +1,8 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Page, type Locator, type ElectronApplication } from '@playwright/test';
 import { decodeQR } from 'qr/decode.js';
+import { readFileSync, readdirSync } from 'node:fs';
+import { join } from 'node:path';
+import WebSocket from 'ws';
 import { readPng } from '../../src/main/library/qr-raster';
 import { REPORT_PRIVATE_ATTR } from '../../src/shared/report-private';
 import { expectNoSeriousA11yIssues } from './a11y';
@@ -10,13 +13,55 @@ import { sizeOperatorWindow } from './window-size';
 const NETWORK = { DRASHTI_TEST_NETWORK_LOCAL: '1' };
 const SSID = 'Placeholder;,:"\\network';
 const PASSWORD = 'placeholder;,:"\\password';
-const PAYLOAD = 'WIFI:T:WPA;S:Placeholder\\;\\,\\:\\"\\\\network;P:placeholder\\;\\,\\:\\"\\\\password;H:true;;';
+const PAYLOAD =
+  'WIFI:T:WPA;S:Placeholder\\;\\,\\:\\"\\\\network;P:placeholder\\;\\,\\:\\"\\\\password;H:true;;';
 
 async function openPhones(win: Page) {
   await win.getByTestId('open-network').click();
   const panel = win.getByTestId('network-panel');
   await expect(panel).toBeVisible();
   return panel;
+}
+
+async function expectPrivatePicture(app: ElectronApplication, win: Page, card: Locator) {
+  const share = await card.evaluate((el) => {
+    const r = el.getBoundingClientRect();
+    return {
+      left: r.left / innerWidth,
+      right: r.right / innerWidth,
+      top: Math.max(0, r.top) / innerHeight,
+      bottom: Math.min(innerHeight, r.bottom) / innerHeight,
+    };
+  });
+  await chooseMenuItem(app, 'report-problem');
+  const report = win.getByRole('dialog', { name: 'Report a Problem' });
+  const thumb = report.locator('img[src^="data:image/jpeg"]');
+  await expect(thumb).toHaveCount(1);
+  const pixels = await thumb.evaluate(async (el: HTMLImageElement, at) => {
+    await el.decode();
+    const canvas = document.createElement('canvas');
+    canvas.width = el.naturalWidth;
+    canvas.height = el.naturalHeight;
+    const g = canvas.getContext('2d');
+    if (!g) return { off: 255, count: 0 };
+    g.drawImage(el, 0, 0);
+    const x = Math.ceil(at.left * canvas.width) + 4,
+      y = Math.ceil(at.top * canvas.height) + 4;
+    const data = g.getImageData(
+      x,
+      y,
+      Math.floor(at.right * canvas.width) - x - 4,
+      Math.floor(at.bottom * canvas.height) - y - 4,
+    ).data;
+    let off = 0;
+    for (let i = 0; i < data.length; i += 4)
+      for (let c = 0; c < 3; c++) off = Math.max(off, Math.abs((data[i + c] ?? 0) - 128));
+    return { off, count: data.length / 4 };
+  }, share);
+  expect(pixels.count).toBeGreaterThan(200);
+  expect(pixels.off).toBeLessThanOrEqual(12);
+  await win.keyboard.press('Escape');
+  await expect(report).toHaveCount(0);
 }
 
 test('Wi-Fi join is optional and separate from pairing; configured QR fits, decodes, remains private, and Simple only displays', async () => {
@@ -35,8 +80,16 @@ test('Wi-Fi join is optional and separate from pairing; configured QR fits, deco
     await card.getByRole('checkbox', { name: 'Hidden network' }).check();
     await card.getByRole('button', { name: 'Remember on this computer' }).click();
     await expect(card.getByTestId('qr-code')).toBeVisible();
-    expect(await win.evaluate(() => (globalThis as PageGlobals).drashti.network.status())).toMatchObject({ on: false, pairing: null, devices: [] });
-    for (const size of [{ width: 1024, height: 645 }, { width: 1280, height: 720 }, { width: 1410, height: 900 }]) {
+    expect(await win.evaluate(() => (globalThis as PageGlobals).drashti.network.status())).toMatchObject({
+      on: false,
+      pairing: null,
+      devices: [],
+    });
+    for (const size of [
+      { width: 1024, height: 645 },
+      { width: 1280, height: 720 },
+      { width: 1410, height: 900 },
+    ]) {
       await sizeOperatorWindow(app, win, size);
       await card.getByTestId('qr-code').scrollIntoViewIfNeeded();
       const box = await card.getByTestId('qr-code').boundingBox();
@@ -58,13 +111,26 @@ test('Wi-Fi join is optional and separate from pairing; configured QR fits, deco
     const port = await freePort();
     await win.evaluate(async (p) => {
       const d = (globalThis as PageGlobals).drashti;
-      await d.network.setPort(p); await d.network.setOn(true);
+      await d.network.setPort(p);
+      await d.network.setOn(true);
     }, port);
-    await expect.poll(() => win.evaluate(() => (globalThis as PageGlobals).drashti.network.status().then(s => s.state))).toBe('listening');
+    await expect
+      .poll(() =>
+        win.evaluate(() => (globalThis as PageGlobals).drashti.network.status().then((s) => s.state)),
+      )
+      .toBe('listening');
     await panel.getByTestId('pair-remote').click();
     await expect(panel.getByTestId('pairing-offer')).toBeVisible();
     await expect(panel.getByTestId('pairing-offer').getByTestId('qr-code')).toBeVisible();
-    expect(await win.evaluate(() => (globalThis as PageGlobals).drashti.network.status().then(JSON.stringify))).not.toContain(SSID);
+    expect(
+      await win.evaluate(() => (globalThis as PageGlobals).drashti.network.status().then(JSON.stringify)),
+    ).not.toContain(SSID);
+    await win.evaluate(() => (globalThis as PageGlobals).drashti.network.makePoster());
+    await expect(panel.getByTestId('poster')).toBeVisible();
+    await win.emulateMedia({ media: 'print' });
+    await expect(card.getByTestId('qr-code')).toBeHidden();
+    await expect(panel.getByTestId('poster').getByTestId('qr-code')).toBeVisible();
+    await win.emulateMedia({ media: 'screen' });
     await panel.getByRole('button', { name: 'Close phones and tablets', exact: true }).click();
     await win.evaluate(() => (globalThis as PageGlobals).drashti.app.setMode('simple'));
     await expect(win.getByTestId('simple-mode')).toBeVisible();
@@ -76,7 +142,9 @@ test('Wi-Fi join is optional and separate from pairing; configured QR fits, deco
     await win.keyboard.press('Escape');
     await expect(panel).toHaveCount(0);
     await expect(win.getByRole('button', { name: 'Show Wi-Fi join QR' })).toBeFocused();
-  } finally { await app.close(); }
+  } finally {
+    await app.close();
+  }
 });
 
 test('remember/relaunch/forget and report picture masks cover the form, visible password, name and QR', async () => {
@@ -90,7 +158,8 @@ test('remember/relaunch/forget and report picture masks cover the form, visible 
     await card.getByRole('button', { name: 'Set up Wi-Fi QR' }).click();
     await card.getByLabel('Network name').fill(SSID);
     await card.getByLabel('Wi-Fi password', { exact: true }).fill(PASSWORD);
-    for (const input of await card.locator('input, select').all()) await expect(input).toHaveAttribute(REPORT_PRIVATE_ATTR, '');
+    for (const input of await card.locator('input, select').all())
+      await expect(input).toHaveAttribute(REPORT_PRIVATE_ATTR, '');
     await card.getByRole('button', { name: 'Remember on this computer' }).click();
     await expect(card.getByTestId('qr-code')).toBeVisible();
     await app.close();
@@ -101,41 +170,150 @@ test('remember/relaunch/forget and report picture masks cover the form, visible 
     card = panel.getByTestId('wifi-join-card');
     await expect(card.getByTestId('wifi-network-name')).toHaveText(SSID);
     await expect(card.getByTestId('qr-code')).toBeVisible();
+    await expectPrivatePicture(app, win, card);
     await card.getByRole('button', { name: 'Edit Wi-Fi details' }).click();
     await card.getByRole('checkbox', { name: 'Show Wi-Fi password' }).check();
     await expect(card.getByLabel('Wi-Fi password', { exact: true })).toHaveAttribute('type', 'text');
-    const share = await card.evaluate(el => {
-      const r = el.getBoundingClientRect();
-      return { left: r.left / innerWidth, right: r.right / innerWidth, top: Math.max(0, r.top) / innerHeight, bottom: Math.min(innerHeight, r.bottom) / innerHeight };
-    });
-    await chooseMenuItem(app, 'report-problem');
-    const report = win.getByRole('dialog', { name: 'Report a Problem' });
-    const thumb = report.locator('img[src^="data:image/jpeg"]');
-    await expect(thumb).toHaveCount(1);
-    const pixels = await thumb.evaluate(async (el: HTMLImageElement, at) => {
-      await el.decode();
-      const canvas = document.createElement('canvas'); canvas.width = el.naturalWidth; canvas.height = el.naturalHeight;
-      const g = canvas.getContext('2d'); if (!g) return { off: 255, count: 0 };
-      g.drawImage(el, 0, 0);
-      const x = Math.ceil(at.left * canvas.width) + 4, y = Math.ceil(at.top * canvas.height) + 4;
-      const data = g.getImageData(x, y, Math.floor(at.right * canvas.width) - x - 4, Math.floor(at.bottom * canvas.height) - y - 4).data;
-      let off = 0;
-      for (let i = 0; i < data.length; i += 4) for (let c = 0; c < 3; c++) off = Math.max(off, Math.abs((data[i + c] ?? 0) - 128));
-      return { off, count: data.length / 4 };
-    }, share);
-    expect(pixels.count).toBeGreaterThan(200);
-    expect(pixels.off).toBeLessThanOrEqual(12);
-    await win.keyboard.press('Escape');
-    await expect(report).toHaveCount(0);
+    await expectPrivatePicture(app, win, card);
     await card.getByRole('button', { name: 'Forget Wi-Fi details' }).click();
     await expect(card.getByTestId('qr-code')).toHaveCount(0);
     await expect(card.getByRole('button', { name: 'Set up Wi-Fi QR' })).toBeVisible();
+    const port = await freePort();
+    await win.evaluate(async (p) => {
+      const d = (globalThis as PageGlobals).drashti;
+      await d.network.setPort(p);
+      await d.network.setOn(true);
+    }, port);
+    await expect
+      .poll(() =>
+        win.evaluate(() => (globalThis as PageGlobals).drashti.network.status().then((s) => s.state)),
+      )
+      .toBe('listening');
+    await panel.getByTestId('pair-remote').click();
+    await expect(panel.getByTestId('pairing-offer').getByTestId('qr-code')).toBeVisible();
+    await expect(card.getByTestId('qr-code')).toHaveCount(0);
+    await win.evaluate(async () => {
+      const d = (globalThis as PageGlobals).drashti;
+      await d.network.cancelPairing();
+      await d.network.setOn(false);
+    });
     await app.close();
     app = (await launchApp(NETWORK, first.userData)).app;
-    win = await operatorPage(app); await operatorReady(win);
+    win = await operatorPage(app);
+    await operatorReady(win);
     panel = await openPhones(win);
     await expect(panel.getByTestId('wifi-join-card').getByTestId('qr-code')).toHaveCount(0);
     await expect(panel.getByTestId('pair-remote')).toHaveCount(0);
-    expect(await win.evaluate(() => (globalThis as PageGlobals).drashti.network.status())).toMatchObject({ on: false, devices: [], pairing: null });
-  } finally { await app.close(); }
+    expect(await win.evaluate(() => (globalThis as PageGlobals).drashti.network.status())).toMatchObject({
+      on: false,
+      devices: [],
+      pairing: null,
+    });
+  } finally {
+    await app.close();
+  }
+});
+
+test('operator-only details never reach logs, library state, phone API, pages or feed; Simple IPC cannot mutate', async () => {
+  const { app, userData } = await launchApp(NETWORK);
+  const details = {
+    ssid: 'PlaceholderWifiPrivateName',
+    password: 'placeholderWifiPrivatePassword',
+    authentication: 'WPA' as const,
+    hidden: false,
+  };
+  let feed: WebSocket | null = null;
+  const containsNoDetails = (text: string) => {
+    for (const secret of [details.ssid, details.password, 'WIFI:T:']) expect(text).not.toContain(secret);
+  };
+  try {
+    const win = await operatorPage(app);
+    await operatorReady(win);
+    expect(
+      await win.evaluate((value) => (globalThis as PageGlobals).drashti.wifiJoin.save(value), details),
+    ).toEqual({ ok: true, details });
+    await win.evaluate(() => (globalThis as PageGlobals).drashti.app.setMode('simple'));
+    const refused = await win.evaluate(async (value) => {
+      const d = (globalThis as PageGlobals).drashti;
+      return {
+        save: await d.wifiJoin.save({ ...value, ssid: 'Placeholder forbidden replacement' }),
+        forget: await d.wifiJoin.forget(),
+        read: await d.wifiJoin.read(),
+      };
+    }, details);
+    expect(refused).toMatchObject({
+      save: { ok: false },
+      forget: { ok: false },
+      read: { ok: true, details },
+    });
+    await win.evaluate(() => (globalThis as PageGlobals).drashti.app.setMode('pro'));
+    const port = await freePort();
+    await win.evaluate(async (p) => {
+      const d = (globalThis as PageGlobals).drashti;
+      await d.network.setPort(p);
+      await d.network.setOn(true);
+    }, port);
+    await expect
+      .poll(() =>
+        win.evaluate(() => (globalThis as PageGlobals).drashti.network.status().then((s) => s.state)),
+      )
+      .toBe('listening');
+    const code = await win.evaluate(async () => {
+      const offer = await (globalThis as PageGlobals).drashti.network.startPairing(
+        'remote',
+        'Placeholder phone',
+      );
+      if (!offer.ok || !offer.status.pairing) throw new Error('No placeholder pairing offer');
+      return offer.status.pairing.code;
+    });
+    const base = `http://127.0.0.1:${port}`;
+    const paired = await fetch(`${base}/api/v1/pair`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ code }),
+    });
+    expect(paired.status).toBe(200);
+    const answer = (await paired.json()) as { token: string };
+    for (const route of ['/api/v1/state', '/api/v1/me']) {
+      const response = await fetch(`${base}${route}`, {
+        headers: { Authorization: `Bearer ${answer.token}` },
+      });
+      expect(response.status).toBe(200);
+      containsNoDetails(await response.text());
+    }
+    for (const route of ['/pair', '/remote', '/stage', '/announce', '/chat'])
+      containsNoDetails(await (await fetch(`${base}${route}`)).text());
+    const forbidden = await fetch(`${base}/api/v1/wifi-join`, {
+      headers: { Authorization: `Bearer ${answer.token}` },
+    });
+    expect(forbidden.status).toBeGreaterThanOrEqual(400);
+    containsNoDetails(await forbidden.text());
+    const messages: string[] = [];
+    feed = new WebSocket(`ws://127.0.0.1:${port}/api/v1/feed`);
+    feed.on('message', (data: Buffer) => messages.push(data.toString()));
+    await new Promise<void>((resolve, reject) => {
+      feed?.once('open', resolve);
+      feed?.once('error', reject);
+    });
+    feed.send(JSON.stringify({ type: 'hello', token: answer.token }));
+    await expect.poll(() => messages.some((text) => text.includes('snapshot'))).toBe(true);
+    messages.forEach(containsNoDetails);
+    containsNoDetails(
+      await win.evaluate(async () => {
+        const d = (globalThis as PageGlobals).drashti;
+        return JSON.stringify({
+          state: await d.engine.snapshot(),
+          network: await d.network.status(),
+          library: await d.library.listPresentations(),
+        });
+      }),
+    );
+    const logs = join(userData, 'logs');
+    for (const file of readdirSync(logs))
+      if (file.endsWith('.log')) containsNoDetails(readFileSync(join(logs, file), 'utf8'));
+    containsNoDetails(readFileSync(join(userData, 'drashti.sqlite')).toString('utf8'));
+  } finally {
+    feed?.terminate();
+    await app.close();
+  }
 });

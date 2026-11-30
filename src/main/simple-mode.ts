@@ -213,6 +213,9 @@ export const SIMPLE_MODE_LOCKED: readonly InvokeChannel[] = [
   IPC.media.setLook,
   IPC.media.keepLiveZoom,
   IPC.media.savePicture,
+  // Wi-Fi details may be displayed, but never saved or forgotten, in Simple Mode.
+  IPC.wifiJoin.save,
+  IPC.wifiJoin.forget,
   IPC.network.setOn,
   IPC.network.setPort,
   IPC.network.startPairing,
