@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import { useElementSize } from '../render/useElementSize';
 import { usePersistentState } from '../ui/persist';
-import { Splitter } from '../ui/Splitter';
+import { COLUMN_SPLITTER_SPACE, Splitter } from '../ui/Splitter';
 import { FLOW_SHARE, flowAreaHeight } from './flow-area';
 import { popPlaceRef } from './pop-place';
 
@@ -44,9 +44,10 @@ export function Columns({ left, middle, right }: { left: ReactNode; middle: Reac
   const width = useWindowWidth();
   const [leftWant, setLeft] = usePersistentState('layout.left', LEFT.initial, isNumber);
   const [rightWant, setRight] = usePersistentState('layout.right', RIGHT.initial, isNumber);
-  const rightMax = Math.min(RIGHT.max, width - MIDDLE_MIN - LEFT.min);
+  const room = width - 2 * COLUMN_SPLITTER_SPACE;
+  const rightMax = Math.min(RIGHT.max, room - MIDDLE_MIN - LEFT.min);
   const rightWidth = clamp(rightWant, RIGHT.min, rightMax);
-  const leftMax = Math.min(LEFT.max, width - MIDDLE_MIN - rightWidth);
+  const leftMax = Math.min(LEFT.max, room - MIDDLE_MIN - rightWidth);
   const leftWidth = clamp(leftWant, LEFT.min, leftMax);
   return (
     <div className="flex min-h-0 min-w-0 flex-1">
@@ -54,11 +55,14 @@ export function Columns({ left, middle, right }: { left: ReactNode; middle: Reac
           the column clips whatever is left as a last guard. */}
       <div
         style={{ width: leftWidth }}
-        className="flex min-h-0 shrink-0 flex-col overflow-hidden bg-panel"
+        className="flex min-h-0 shrink-0 flex-col overflow-hidden bg-panel pr-1"
         data-testid="column-left"
         data-zone="left"
       >
-        {left}
+        {/* The preceding 4 px edge is reserved for the splitter, never a row or scrollbar target. */}
+        <div data-depth-column-content className="flex min-h-0 min-w-0 flex-1 flex-col">
+          {left}
+        </div>
       </div>
       <Splitter
         value={leftWidth}
@@ -70,12 +74,13 @@ export function Columns({ left, middle, right }: { left: ReactNode; middle: Reac
       />
       {/* The window's ink, in the middle's own colour (Session 44: its zone; Black and White their own ink). */}
       <div
-        className="flex min-h-0 min-w-0 flex-1 flex-col bg-ink"
+        className="flex min-h-0 min-w-0 flex-1 flex-col bg-ink pr-1"
         data-testid="column-middle"
         data-zone="middle"
       >
         {middle}
-        {/* The chat popup's place (alpha.24, pop-place.ts): over the middle's foot, just above the bars at the bottom. */}
+        {/* Keep this direct last child: pop-place.test.ts protects the chat card's place above the bottom bars.
+            Depth can inset/clip the existing direct main, without moving this anchor into a scrolling wrapper. */}
         <div ref={popPlaceRef} className="relative h-0 shrink-0" data-testid="pop-place" />
       </div>
       <Splitter
@@ -93,7 +98,9 @@ export function Columns({ left, middle, right }: { left: ReactNode; middle: Reac
         data-testid="column-right"
         data-zone="right"
       >
-        {right}
+        <div data-depth-column-content className="flex min-h-0 min-w-0 flex-1 flex-col">
+          {right}
+        </div>
       </div>
     </div>
   );
