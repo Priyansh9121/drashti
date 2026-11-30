@@ -162,6 +162,7 @@ import type { NodesResult, NodesStatus, NodeView, NodeViewResult, ScreenThumb } 
 import type { AnnouncementResult, AnnouncementsView } from './announcements';
 import type { ChatOperatorView, ChatResult } from './chat';
 import type {
+  FolderPlaylistResult,
   ItemOrder,
   MediaSummary,
   NewItem,
@@ -892,6 +893,7 @@ export const IPC = {
     remove: 'playlists:remove',
     restore: 'playlists:restore',
     addItems: 'playlists:add-items',
+    addToFolder: 'playlists:add-to-folder',
     moveItems: 'playlists:move-items',
     removeItems: 'playlists:remove-items',
     restoreItems: 'playlists:restore-items',
@@ -1831,6 +1833,10 @@ export interface InvokeContract {
   [IPC.playlists.addItems]: {
     args: [playlistId: string, at: number | null, items: NewItem[]];
     result: PlaylistResult;
+  };
+  [IPC.playlists.addToFolder]: {
+    args: [folderId: string, items: NewItem[]];
+    result: FolderPlaylistResult;
   };
   [IPC.playlists.moveItems]: {
     args: [playlistId: string, ids: string[], to: number];

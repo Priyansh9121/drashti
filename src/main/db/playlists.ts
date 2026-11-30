@@ -876,6 +876,71 @@ export class PlaylistRepo {
   }
 
   /**
+   * A library folder’s one playlist (QA25-FOLDERLIST-1/2). Its identity lives on the folder, so a rename or
+   * restart cannot make another. Items already present, including a converted original’s copy, stay single.
+   * Null for an invalid destination or batch; creation, association and additions commit together.
+   */
+  addToFolder(folderId: string, given: readonly NewItem[]): { playlistId: string; ids: string[] } | null {
+    if (given.length === 0) return null;
+    const invalid = new Error('The folder items could not be added.');
+    try {
+      return this.db.transaction(() => {
+        const folder = this.db
+          .prepare(
+            `SELECT name, json_extract(settings, '$.libraryPlaylistId') AS playlistId FROM playlists
+            WHERE id = ? AND is_folder = 1 AND is_template = 0 AND deleted_at IS NULL`,
+          )
+          .get(folderId) as { name: string; playlistId: string | null } | undefined;
+        if (!folder) return null;
+        const child = this.db
+          .prepare(
+            `SELECT id FROM playlists WHERE parent_id = ? AND is_folder = 0 AND is_template = 0
+             AND kind = 'normal' AND deleted_at IS NULL AND ${folder.playlistId ? 'id = ?' : 'name = ?'}
+           ORDER BY position, rowid LIMIT 1`,
+          )
+          .get(folderId, folder.playlistId ?? folder.name) as { id: string } | undefined;
+        const playlistId = child?.id ?? this.create(folder.name, folderId, false);
+        if (!playlistId) return null;
+        const copy = copyFinder(this.db);
+        const key = (item: NewItem): string => {
+          switch (item.kind) {
+            case 'presentation':
+              return `presentation:${item.presentationId}`;
+            case 'media':
+              return `media:${copy(item.mediaId)}`;
+            case 'header':
+              return `header:${item.label}`;
+            case 'shastra':
+              return `shastra:${item.passageId}`;
+            case 'input':
+              return `input:${item.name}`;
+          }
+        };
+        const seen = new Set(
+          this.itemsOf(playlistId).flatMap((item) => (item.kind === 'placeholder' ? [] : [key(item)])),
+        );
+        const fresh = given.filter((item) => {
+          const identity = key(item);
+          if (seen.has(identity)) return false;
+          seen.add(identity);
+          return true;
+        });
+        const ids = fresh.length > 0 ? this.addItems(playlistId, null, fresh) : [];
+        if (ids.length !== fresh.length) throw invalid;
+        this.db
+          .prepare(
+            "UPDATE playlists SET settings = json_set(COALESCE(settings, '{}'), '$.libraryPlaylistId', ?) WHERE id = ?",
+          )
+          .run(playlistId, folderId);
+        return { playlistId, ids };
+      })();
+    } catch (error) {
+      if (error === invalid) return null;
+      throw error;
+    }
+  }
+
+  /**
    * A new playlist at the top of the list, not in a folder (Session 26c: a Dropbox folder's playlist, opened
    * as it is made). Its id.
    */
@@ -1307,11 +1372,22 @@ export class PlaylistRepo {
   }
 
   rename(id: string, name: string): boolean {
-    return (
+    return this.db.transaction(() => {
+      // The folder’s automatically chosen playlist keeps its identity and follows the folder’s name.
       this.db
-        .prepare(`UPDATE playlists SET name = ?, updated_at = ${NOW} WHERE id = ? AND deleted_at IS NULL`)
-        .run(name, id).changes === 1
-    );
+        .prepare(
+          `UPDATE playlists SET name = ?, updated_at = ${NOW}
+          WHERE parent_id = ? AND deleted_at IS NULL AND id = (
+            SELECT json_extract(settings, '$.libraryPlaylistId') FROM playlists
+             WHERE id = ? AND is_folder = 1 AND deleted_at IS NULL)`,
+        )
+        .run(name, id, id);
+      return (
+        this.db
+          .prepare(`UPDATE playlists SET name = ?, updated_at = ${NOW} WHERE id = ? AND deleted_at IS NULL`)
+          .run(name, id).changes === 1
+      );
+    })();
   }
 
   /** Remove playlists or folders (a folder with everything in it). Returns every id removed, for Undo. */

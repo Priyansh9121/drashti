@@ -254,6 +254,10 @@ export interface MediaSummary {
 
 export type PlaylistResult = { ok: true; ids: string[] } | { ok: false; message: string };
 
+/** A library folder’s own playlist and only the rows added by this operation (none for duplicates). */
+export type FolderPlaylistResult =
+  { ok: true; playlistId: string; ids: string[] } | { ok: false; message: string };
+
 /** Saving a playlist as a template: its name, and which items become slots (filled each week). */
 export interface TemplateRequest {
   name: string;
