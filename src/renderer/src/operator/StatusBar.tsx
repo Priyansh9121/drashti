@@ -333,7 +333,6 @@ export function StatusBar({
   const pro = useMode((s) => s.mode === 'pro');
   return (
     <>
-      {help.card && <div className="shrink-0 border-t border-line pt-2">{help.card}</div>}
       <footer
         className="flex h-7 shrink-0 items-center gap-3 border-t border-line bg-ink px-2 text-xs text-muted max-[1280px]:gap-2"
         aria-label="Status"
