@@ -1,5 +1,6 @@
 import type { ElectronApplication, Page } from '@playwright/test';
 import { expect, test } from '@playwright/test';
+import { gunzipSync } from 'node:zlib';
 import type { EngineSnapshotMessage } from '../../src/shared/engine/protocol';
 import type { EngineState } from '../../src/shared/engine/state';
 import { initialEngineState } from '../../src/shared/engine/state';
@@ -13,6 +14,8 @@ const LAYERS = ['slide', 'background', 'audio', 'messages', 'ticker'] as const;
 const WIDTHS = [1008, 1024, 1280, 1410] as const;
 const HEIGHTS = [645, 720, 900] as const;
 const LOOKS = ['depth-light', 'depth-dark', 'black', 'white'] as const;
+// At most 96 MiB after base64 for all 96 contexts repeated three times, with every exact record retained.
+const MAX_GEOMETRY_EVIDENCE_BYTES = 256 * 1024;
 type Look = (typeof LOOKS)[number];
 
 function fixture(mask: number, covers: number, putBack = false): EngineState {
@@ -396,8 +399,18 @@ for (const simple of [false, true])
               }
             }
             await win.keyboard.up('Alt');
+            const plainEvidence = JSON.stringify({ baseline, records, differences }, null, 2);
+            const evidence = Buffer.from(plainEvidence);
+            expect(
+              evidence.byteLength,
+              'Lossless geometry evidence must fit the HTML report through three complete native matrices',
+            ).toBeLessThanOrEqual(MAX_GEOMETRY_EVIDENCE_BYTES);
+            expect(
+              gunzipSync(evidence).toString('utf8'),
+              'Every exact geometry record survives packing',
+            ).toBe(plainEvidence);
             await test.info().attach('all-control-boxes.json', {
-              body: JSON.stringify({ baseline, records, differences }, null, 2),
+              body: evidence,
               contentType: 'application/json',
             });
             expect(
