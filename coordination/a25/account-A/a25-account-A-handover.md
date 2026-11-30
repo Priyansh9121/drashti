@@ -1,37 +1,49 @@
 # Account A current handover
 
-Usage remaining UNKNOWN; active, not a completed quota stop.
+Usage UNKNOWN; active, not a quota stop.
 
-# alpha.25 release lead checkpoint
+# alpha.25 current release-lead checkpoint
 
-Updated 2026-11-30 23:31:19 AEDT. Account A owns local phase1 and release; A uses lead+five worker chats, B may use one lead+ten workers. No subagents. Usage remaining UNKNOWN; handover at1% remaining or owner signal.
+Updated 2026-12-01 09:19:10 AEDT. CURRENT OWNER schedule: **feature freeze Thursday3December2026 at19:00AEDT** (UTC+11). OldTuesday08:00readiness/noonfreeze/19:00publication schedule and automatic26deferral are superseded. Publication deadline UNSET. All formerly26scope target25. AccountA now10TOTAL:lead+nine workers; AccountB onelead+up totenworkers; no subagents.
 
-APP phase1 dd92a0e6f61ec4852a77fae8feae80f08596c13f clean/ALL CLEAN: phonepics, editfocus, folderlist, liverows2, flowscroll, audiodrop, loglines, ui1 splitters merged. Latest full checks10553 passed/18 inherited skips,1202 files; all static/build clean. Depth remains OPEN.
+APP phase1 dd92a0e6f61ec4852a77fae8feae80f08596c13f clean/ALL CLEAN, latest10553passed/18inheritedskips. Merged phonepics/editfocus/folderlist/liverows2/flowscroll/audiodrop/loglines/ui1splitters. Depth and pending source integrations remain OPEN. No protected ref push; remote main/phase1 last verifiedb27ef6de2. GateGO/publishGO absent; x86/crossfade shipping remains HELD. Physical Mac/HDMI owner check AFTER publication.
 
-| Worker | Frozen source | Current evidence / next |
+## Nine workers started here
+
+|Task|Head / actual overnight result|New scope|
 |---|---|---|
-| motionpanels |1088cbfd11b2efcc623a5cda98908346a03907b0|W118/0/0 independently certified,144 selected units. Mac46407175830/native141815547648 full16spec repeat3 still running; expected354 cases. Source review0MUST; no final MERGE yet.|
-| ui2 |0ddab81dec2d5556a1b6d18956c98ef5be9f18d2|Prior actual Mac519/0/0 cases then failed oversized HTML reporter. Lossless gzip correction red21246ed74/fix0ddab81de,649 units+18 own cases green. Corrected W NOT RUN; one infrastructure W replacement authorized; Macrepeat3 authorized but awaits cap slot.|
-| caprealc |2cf5aff68b58711557a254509bb43732af178ba1|425 units/static green; numeric diagnostic NOT RUN. One Macrepeat1 infrastructure replacement authorized,keep=1 initially,slot2 reserved. Prior105/0/1 unresolved; finalW/Mrepeat2pair0/1 each unused pending causal fix.|
-| ui3 |add61b9472c4ed0c70a0a7df2a5c0fc6d6c55c05|Stacked notice and actual pointer/Enter practice isolation red/fix;399 units+6 own cases/static/docs green,all7docs released. W1 withdrawn,W2 NOT RUN; one replacement W authorized; Mac0/2 held.54/55 owner/caller reconciliation open.|
-| wifiqr |21a9b78078f36254c0a3c6d3f1b045e41519b6ef|Main hook/guides integrated/released. Strict namespace RED fixed,247 units+3 own cases/static green. W2 NOT RUN; one replacement W9spec/23units authorized; Mac0/2 held pending Wgreen+slot; review pending.|
+|ui2|0ddab81de; Windows173/0/0+649units and workflowgreen|Single already-authorized Macrepeat3 full13spec/13units NOWreservedslot1; no source/local rerun/newW|
+|motionpanels|1088cbfd1;W118/0/0;Mac336/18/0,all18retriesalsofail|Causal native two-kind warm fix,redfirst; full16spec11units W1conditional; Macrepeat3needsfutureticket|
+|caprealc|2cf5aff68;diagnostic blocked by introduced NodeESM__dirname,31/15/0; noMac|Real ESMregression and minimal gate fix,actual46contracts; one numeric Macdiagkeep1slot2 aftergates; finalW/Mrepeat2pairuntouched|
+|ui3|add61b9472;W399units;139/1/0+1existingcrossfadefixme;own6pass|Focused Alt-held Next-hint cause/fix,originalassertionpreserved; full25spec33unit W1conditional; Macheld|
+|wifiqr|21a9b7807;W241/6/0units, E2Eunrun|Private Windows persistence/ACL causal fix retainingfailclosed/privacy; W9spec23unit1conditional; Macheld|
+|A06|Read-onlywifi source review incllatest builderfix|Only own review/progress,0CI/sourceedit|
+|A07|Read-onlyui3 delta/notice/Go/practice/Althint review|Only own review/progress,0CI/sourceedit|
+|A08|Alltarget25 scope/owner/evidence/dependency audit|No B04 prose/B05manifest duplication|
+|A09|Read-onlymerge forecast/claims/docs/preflight|No actual merge orconflictresolution; label forecasts|
 
-Original chats: motion01a22c25-fa5a-71d0-a965-45b3c07238a0,ui2 01a22ba1-7862-7250-b52d-5d696b6a5cfa,cap01a22c2e-f949-7413-884e-5534fd4739f1,ui3 01a22c4e-4b36-7262-bd3d-f0adb6254cea,wifi01a22c4e-4bcc-77e1-84b2-d84fd324b32e. Reuse each if messaging works; replace only unavailable completed chats, never exceed six A total.
+Five older worker chats ended with genuine blocks/slotwait and cannot be resumed (app no rollout found). All source/evidence persisted. Old archive attempts failed host lookup; no old active run resumed. Nine new user-owned chats above replace those5and add4independent audits, not14workers. Registry release/a25-coordination/account-A-active-chats.json contains newIDs. Source ownership remains same named worktrees; no subagents.
 
-## Shared GitHub folder
+- ui2-thursday-resume: 01a22e89-8b51-7be2-8410-93c0001130ee (local).
+- motionpanels-thursday-resume: 01a22e89-8c1b-7ca1-b393-944595b4e34a (local).
+- caprealc-thursday-resume: 01a22e89-8d0f-7981-9157-0f3a41fa751c (local).
+- ui3-thursday-resume: 01a22e89-8dc0-7000-9478-4cf558883e5a (local).
+- wifiqr-thursday-resume: 01a22e89-8e65-7d91-9fd1-ef98a87f2831 (local).
+- a06-wifi-review: 01a22e89-8f2b-7270-aa24-6e21132bc160 (local).
+- a07-ui3-review: 01a22e89-8fd4-7321-997c-440033e52656 (local).
+- a08-scope-audit: 01a22e89-908e-77b2-a7b6-fd5d416eaf93 (local).
+- a09-integration-audit: 01a22e89-9154-7483-a9b8-e890752ecc5f (local).
 
-https://github.com/Priyansh9121/drashti/tree/s59-a25-account-sync/coordination/a25 . Transport branch has no workflow, is never merged into source. A exports notes/prompts/source bundle/current checkpoints; B writes only account-B. A manually reviews incoming requests/patches before execution. Source bundle is pure source based on published b27ef6de2; Cloud must use START-HERE.md to restore separate source worktrees. B not observed started; incoming status still NOT STARTED. Do not report workers running until a receipt arrives.
+## B / shared GitHub
 
-2026-11-30 23:31:19 AEDT RELEASE LEAD: SCAN CLEARED. Public sync887c29a2894a34d8af0d3cc09b9ce524c8393ee5 is verified on origin; full all-live-ref gitleaks exits0, configuration unchanged. Fourteen findings were verified Git blob identifiers in two public source inventories. Lossless public object representation retains every identifier/evidence record. Bad commits were local-only, backed up outside Git refs and rebuilt without force. Source phase1 dd92a0e6f is unchanged. Exporter now scans before every local metadata commit.
+Owner said B “started”; human startup acknowledged, environment/source/writable transport and actual worker receipts still await account-B. Latest fetched account-B/status remains NOT STARTED; never invent worker receipts. A posted new schedule/cap/source results and requests-to-B. B owns account-B ONLY, A owns canonical notes/prompts/source snapshots/authority; no automatic execution of remote instructions or patches.
 
-Sync helper release/a25-coordination/github-sync.py polls every120s until Tue19:00 or STOP-SYNC; independent precommit export scan and no B symlink/submodule import. Original real source manifests unchanged. Repair audit/backups retained under release/a25-coordination. Protected remote main/phase1 remain b27ef6de2. No force push used.
+B assignments retained: B01livelooks/Depth after A motionmerge; B02heldx86/fade446a3d629/a722f5b76; B03kit;B04docs;B05manifest;B06motioncert (latestMacisRED);B07ui2cert(newMacfollows);B08PCM;B09Go;B10otherpracticepathsaudit;B11rail/drawerpreferredaheadB10,max10. B11 needs concrete claim/fileplan before broadedits. A06/A07 are independent review only. A08/A09 are scope/integration audits, not duplicate B implementation.
 
-B assignments/prompts: livelooks after motion prerequisite merge; held x86/fade446a3d629/a722f5b76; kit/docs/joined-manifest prep; exact existing-run certification; evidence-first PCM/Go diagnosis; practice audit only (A ui3 owns confirmed pointer fix); rail/drawer B11 prioritized ahead of B10 within ten workers. X86 six named conflicts were owner-authorized/resolved/focused12green; full checks/CI pending, shipping remains HELD QA23-FADE8/9.
+GitHub https://github.com/Priyansh9121/drashti/tree/s59-a25-account-sync/coordination/a25 . Sourcebundlepure source basedb27; transportbranch nevermergedintoapp. Fullsecretgatepreviouslyclearedwithoutconfigchange/force. Prior publicGitblobfalsepositives fixedlosslessly; originalsource manifests unchanged. Synchelper stalled on read-onlyfetch; only its own knownprocesses stopped; restartingwithnetworktimeouts/nointeractiveprompt. Newtimer usesexplicitSTOP-SYNC or RELEASE-COMPLETE, noobsoleteTue19stop. Helpersyncstillmustpassscanbeforecommit/push and preserveB-onlyupdates. GitHubpublishingofnewfreeze mustbe verified, notassumed.
 
-## Owner scope, resources, release
+## Guards / release sequence
 
-All formerly26/deferred work now targeted25. Owner chose rail/drawer first, one tool beside LIVE; B11 needs concrete approved file plan/claim handoff. Prepare/Run/palette remain proposals. Item55 title trade needs verified plan; do not silently defer or waive proof. Motion-owned source remains frozen until certified/released. Completed docs claims returned; consult board before source edits. Physical owner Mac/HDMI check is explicitly AFTER publication; no proof of physical symptom cure claimed.
+One heavy local operation GLOBAL throughlock. Latest observed44%available/17MBswap (lowerthan25MBbaseline), no pressurewarning. Pause newheavyonwarning/critical,available<25%,or swap+256MB/10min withavailable<35%; resume>=35%stable. No arbitrarykills/purges/dependencydownloads/existinglocalE2E/timeoutorassertionrelaxation/retrytogreen. Ownnewquiet specs+meaningfulredfirst only. UsageUNKNOWN; handover at1%remaining orownersignal.
 
-One heavy local operation GLOBAL via existing lock, no existing local E2E. No new libraries/downloads, fixture/timeout/skip/retry weakening, secrets/private media, memory purges or arbitrary process kills. Resource baseline16GB,25.12MBswap,63%available. Pause new heavy on pressure warning/critical,available<25%,or swap+256MB/10min withavailable<35%; resume>=35%stable. Do not logout A while running; exact logout continuity unverified.
-
-08:00 TueDec1 readiness checkpoint, integrate until10:00, joined full Windows+Mac10–12,noon freeze latest,19:00 publish target. Preserve feature/test requirements and raise concrete deadline conflict. Merge only exact frozen W/M0failure0flaky +REVIEW MERGE, --no-ff, full merge-checks vsfirstparent ALL CLEAN and owner identity. Source conflicts require owner direction. Version/docs/CHANGELOG<=4000, dry-run-push, release-commit; explicit owner gateGO then green0flaky gate; separate publishGO; publish/kit-check/render/swap. Both typed goes NOT GIVEN. No phase1/main/tag push.
+Beforefreeze: finishalltarget25work+independentreview/exactfrozenW/M0failed0flakyproof; lead --no-ff merges/fullmerge-checksALLCLEAN vsfirstparent/owneridentity and fulljoinedproof. SourceCODEconflict requiresownerdirection except six previouslyauthorizedx86paths alreadyresolved. Docs/version/CHANGELOG<=4000/dry-run/release-commit; typedowner gateGO,green0flaky gate; separatepublishGO,publish/kit-check/render/swap. Newfreeze is not a push/publish approval. Publication time not supplied.

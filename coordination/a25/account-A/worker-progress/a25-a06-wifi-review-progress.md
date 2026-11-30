@@ -1,0 +1,4 @@
+
+- 2026-12-01 09:16:30 AEDT RELEASE LEAD: New independent A task authorized; prompt vscode/codex-a25-a06-wifi-review.md. Existing builders retain source claims; no source/CI mutation.
+
+- 2026-12-01 09:19:27 AEDT A06: Read independent review/common chain, full Wi-Fi report/progress, board, retained acceptance manifests and first/current failure metadata. Existing wt/a25-wifiqr clean at 21a9b78078f36254c0a3c6d3f1b045e41519b6ef / tree a4b1fa4c64e36d4eef8832b98617660ca5dac4dd. Reviewing read-only; only own review/progress reports may change. No source/tests/build/browser/CI/merge work, no new chats/subagents. Thursday 3 December 2026 19:00 AEDT freeze applies; prior Tuesday dates are historical. Current native Windows 241/6/0 selected units and skipped E2E remain a shipping blocker; Mac 0/2 held. Beginning storage/authority/QR/privacy source trace and will recheck committed head before verdict.
