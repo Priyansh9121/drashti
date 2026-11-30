@@ -221,6 +221,11 @@ test('measured A/B layouts at 1024, 1280 and 1410, with unchanged product presen
                 const held = room.querySelector<HTMLElement>('span[aria-hidden="true"]');
                 if (!button || !held) throw new Error('Missing proposal clear');
                 if (option === 'B' && width >= 1280) held.querySelector('svg')?.remove();
+                const painted = button.querySelector<HTMLElement>('[data-compact-clear]');
+                if (painted) {
+                  button.className = painted.className;
+                  button.replaceChildren(...painted.childNodes);
+                }
                 if (option === 'B') {
                   const square = document.createElement('span');
                   square.setAttribute('data-proposal-compact', '');
@@ -335,3 +340,69 @@ for (const simple of [false, true])
             await app.close();
           }
         });
+
+test('approved B: each held layer room saves exactly 21 px from 1280, with words and shortcuts intact', async () => {
+  const { app } = await launchApp(OWN_APPEARANCE);
+  try {
+    const win = await operatorPage(app);
+    await operatorReady(win);
+    await win.evaluate(() => document.fonts.ready.then(() => undefined));
+    await sendState(app, win, fixture(31, 3), 1_000_000);
+    for (const width of WIDTHS) {
+      await win.setViewportSize({ width, height: 720 });
+      const geometry = await win.locator('[data-zone="bar"]').evaluate((bar) => {
+        const rooms = [...bar.querySelectorAll<HTMLElement>('[data-clear-room]')];
+        const current = rooms.map((room) => room.getBoundingClientRect().width);
+        const litIcons = rooms.map(
+          (room) =>
+            [...room.querySelectorAll('button svg')].filter(
+              (icon) => getComputedStyle(icon).display !== 'none',
+            ).length,
+        );
+        const clone = bar.cloneNode(true) as HTMLElement;
+        clone.style.position = 'fixed';
+        clone.style.left = '0';
+        clone.style.top = '0';
+        clone.style.width = `${innerWidth}px`;
+        clone.style.visibility = 'hidden';
+        document.body.append(clone);
+        try {
+          for (const room of clone.querySelectorAll<HTMLElement>('[data-clear-room]')) {
+            const held = room.querySelector('span[aria-hidden="true"]');
+            if (!held) throw new Error('Missing held words and key');
+            const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+            svg.setAttribute('width', '15');
+            svg.setAttribute('height', '15');
+            svg.setAttribute('class', 'hidden shrink-0 min-[1280px]:block');
+            held.prepend(svg);
+          }
+          const legacy = [...clone.querySelectorAll('[data-clear-room]')].map(
+            (room) => room.getBoundingClientRect().width,
+          );
+          return { current, legacy, saved: current.map((w, i) => (legacy[i] ?? 0) - w), litIcons };
+        } finally {
+          clone.remove();
+        }
+      });
+      expect(geometry.litIcons, `${width}: words and keys replace decorative lit icons`).toEqual([
+        0, 0, 0, 0, 0,
+      ]);
+      expect(
+        geometry.saved,
+        `${width}: the old decorative icon and gap consume exactly 21 px per room from 1280`,
+      ).toEqual(Array<number>(5).fill(width >= 1280 ? 21 : 0));
+      for (const [index, layer] of LAYERS.entries()) {
+        const button = win.locator(`[data-clear-room="${layer}"] button`);
+        await expect(button).toHaveAccessibleName(`Clear ${layer} (on screen)`);
+        await expect(button).toHaveAttribute(
+          'aria-keyshortcuts',
+          ['F2', 'F3', 'F5', 'F6', 'F7'][index] ?? '',
+        );
+        await expect(button.locator('kbd')).toHaveText(['F2', 'F3', 'F5', 'F6', 'F7'][index] ?? '');
+      }
+      console.log(`A25_UI2_APPROVED_B ${JSON.stringify({ width, ...geometry })}`);
+    }
+  } finally {
+    await app.close();
+  }
+});
