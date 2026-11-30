@@ -45,7 +45,7 @@ function Path() {
  * The cells sit above the opaque scene drawings and below the existing black cover.
  * All cells fit within 160 x 96 CSS pixels. Nothing moves, captures a document, or survives the warm-up.
  */
-function Drawing({ placement }: { placement?: CSSProperties }) {
+function Drawing() {
   let cell = 0;
   const samples = Object.entries(LIVE_WARM_GRADIENTS).flatMap(([name, gradient]) =>
     [false, true].flatMap((path) =>
@@ -91,12 +91,14 @@ function Drawing({ placement }: { placement?: CSSProperties }) {
             }}
           >
             <span
+              data-live-warm-opacity={scale === 1 ? '0.5' : '0.999'}
               style={{
                 position: 'absolute',
+                opacity: scale === 1 ? 0.5 : 0.999,
                 inset: -2,
                 backgroundImage: LIVE_WARM_GRADIENTS.surface,
                 transform: `translate3d(0.5px, 0.5px, 0) scaleX(${String(scale)})`,
-                willChange: 'transform',
+                willChange: 'transform, opacity',
               }}
             />
             <Path />
@@ -118,7 +120,6 @@ function Drawing({ placement }: { placement?: CSSProperties }) {
         width: 160,
         height: 96,
         pointerEvents: 'none',
-        ...placement,
       }}
     >
       {samples}
@@ -141,12 +142,31 @@ function Drawing({ placement }: { placement?: CSSProperties }) {
  */
 export function LiveAppearanceWarmUp() {
   const anchor = useRef<HTMLSpanElement>(null);
-  const [native, setNative] = useState<{ parent: HTMLElement; placement: CSSProperties } | null>(null);
+  const [native, setNative] = useState<ShadowRoot | null>(null);
   useLayoutEffect(() => {
     const tree = anchor.current?.getRootNode();
     if (!(tree instanceof ShadowRoot)) return;
     const parent = tree.host.parentElement;
     if (!parent) return;
+    // Like the existing scene warm-up, its private tree isolates generated drawing from page styles.
+    // The native host is explicitly removed as its owning warm-up retires.
+    const host = document.createElement('div');
+    host.dataset['liveAppearanceNativeWarmUp'] = '';
+    host.setAttribute('aria-hidden', 'true');
+    host.inert = true;
+    Object.assign(host.style, {
+      position: 'absolute',
+      left: '0',
+      top: '0',
+      width: '160px',
+      height: '96px',
+      zIndex: '1',
+      pointerEvents: 'none',
+      visibility: 'hidden',
+    });
+    const drawing = host.attachShadow({ mode: 'closed' });
+    parent.append(host);
+    setNative(drawing);
     const fit = () => {
       const placement = nativeWarmPlacement(
         parent.getBoundingClientRect(),
@@ -155,23 +175,26 @@ export function LiveAppearanceWarmUp() {
         devicePixelRatio,
       );
       if (!placement) return;
-      setNative((before) =>
-        before?.parent === parent && JSON.stringify(before.placement) === JSON.stringify(placement)
-          ? before
-          : { parent, placement },
-      );
+      Object.assign(host.style, {
+        left: `${String(placement.left)}px`,
+        top: `${String(placement.top)}px`,
+        transform: placement.transform,
+        transformOrigin: placement.transformOrigin,
+        visibility: 'visible',
+      });
     };
     fit();
     const resize = new ResizeObserver(fit);
     resize.observe(parent);
     return () => {
       resize.disconnect();
+      host.remove();
     };
   }, []);
   return (
     <>
       <span ref={anchor} aria-hidden="true" style={{ display: 'none' }} />
-      {native ? createPortal(<Drawing placement={native.placement} />, native.parent) : <Drawing />}
+      {native ? createPortal(<Drawing />, native) : <Drawing />}
     </>
   );
 }

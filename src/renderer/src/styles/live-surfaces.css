@@ -55,7 +55,8 @@
       [data-testid='column-left'] [data-strip],
       [data-testid='column-middle'] [data-strip]
     )::after {
-    animation-play-state: paused;
+    /* This hold must beat the more specific guarded animation shorthand above. */
+    animation-play-state: paused !important;
   }
 }
 

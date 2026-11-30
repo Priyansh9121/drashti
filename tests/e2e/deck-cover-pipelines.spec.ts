@@ -183,6 +183,10 @@ test('the first wide and 4:3 native Covers make no new shaded GPU pipelines afte
     // Select the first live appearance after warm-up, rather than pre-creating its drawing in the start trace.
     // The new surface light and the existing header touch must reuse pipelines already made at the start.
     const lightTrace = join(test.info().outputDir, 'first-live-appearance-pipelines.json');
+    await expect(
+      win.locator('[data-live-appearance-native-warm-up]'),
+      'native appearance warm-up must retire before first use',
+    ).toHaveCount(0);
     await startTrace(app);
     recording = true;
     await win.evaluate(async () => {
