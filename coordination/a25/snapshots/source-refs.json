@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "updated": "2026-12-01T10:12:23.831927+11:00",
+  "updated": "2026-12-01T10:16:52.863303+11:00",
   "publishedBase": "b27ef6de20933ca83dc523df589eae7a6f1e4aa3",
   "refs": {
     "refs/heads/phase1": "dd92a0e6f61ec4852a77fae8feae80f08596c13f",
@@ -8,11 +8,11 @@
     "refs/heads/s59-a22-a25x86": "446a3d629e95595bddf9f598eb7c16f9a4c066c2",
     "refs/heads/s59-a22-a25fade": "a722f5b7674cac1578a589b7f106445702fb40d7",
     "refs/heads/s59-a25-ui3": "d0618baf0cf7892229e0070bc58730b6fa5afc26",
-    "refs/heads/s59-a25-wifiqr": "f6d2325e6b9c9fa0c541c7874f4348325e268847",
+    "refs/heads/s59-a25-wifiqr": "d7f8bf0ea9c617fcb40f3219df09a6b88935424e",
     "refs/heads/s59-a22-motionpanels": "77943f1c1b235b1ee31551770f3f37fba9b41621",
     "refs/heads/s59-a25-ui2": "0ddab81dec2d5556a1b6d18956c98ef5be9f18d2",
     "refs/heads/s59-cap-a25realc": "4b1e7e212f8ab47ac9e2c688c1620ee9c165de5b"
   },
-  "bundleSha256": "c40a622654f033cb8b1cefdd8cb4c2fbd2e16e327c1ed523900c30ed2d615253",
+  "bundleSha256": "5d0db082d5b5dacb295ba0293bb6428bd1ad89eeb79067033fcd709032c4346a",
   "excludesUncommittedFiles": true
 }

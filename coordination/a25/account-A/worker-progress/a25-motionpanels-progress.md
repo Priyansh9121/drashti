@@ -97,3 +97,5 @@ BLOCKED: s59-a22-motionpanels 1088cbfd11b2efcc623a5cda98908346a03907b0: Windows 
 - 2026-12-01T10:14:17+11:00: Thursday windows: 142256270455: unused full-matrix workflow branch skipped; no log is produced by GitHub
 
 - 2026-12-01T10:14:17+11:00: Thursday windows: 142256271244: unused full-matrix workflow branch skipped; no log is produced by GitHub
+
+- 2026-12-01T10:15:45+11:00: Actual Ubuntu142247673849 certified1205files10612passed/32inheritedskips/0failed; secretgreen. NativeWindows142256268016 active. Reader parser corrected for intentionally unrequested full-matrix/Black branches (noGitHublogs/404); requested native cases/units/retry/skip/whole-workflow requirements remain unchanged. Ownhandoversession29660/PID12342 refreshed; no source/CIrestart or newrequest.
