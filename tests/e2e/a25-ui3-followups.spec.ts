@@ -50,8 +50,8 @@ test('native Mod+Enter goes only the ready manual cue, with Help, motion and win
       await win.emulateMedia({ reducedMotion: i === 2 ? 'reduce' : 'no-preference' });
       expect(
         await win.evaluate(
-          (motion: 'calm' | 'off') => (globalThis as PageGlobals).drashti.appearance.setMotion(motion),
-          i === 1 ? 'calm' : 'off',
+          (calm) => (globalThis as PageGlobals).drashti.appearance.setMotion(calm ? 'calm' : 'off'),
+          i === 1,
         ),
       ).toEqual({ ok: true });
       for (const help of [false, true]) {
@@ -272,12 +272,10 @@ test('measure stacked long notices around a ready Go for the LIVE layout owner',
       evidence.push({ long, ...measured });
       expect((await snapshot(win)).videoCue?.id).toBe(id);
     }
-    await test
-      .info()
-      .attach('ui3-stacked-notice-owner-evidence.json', {
-        body: Buffer.from(JSON.stringify(evidence)),
-        contentType: 'application/json',
-      });
+    await test.info().attach('ui3-stacked-notice-owner-evidence.json', {
+      body: Buffer.from(JSON.stringify(evidence)),
+      contentType: 'application/json',
+    });
   } finally {
     await app.close();
   }
