@@ -118,6 +118,10 @@ const layout = (win: Page) =>
         room: box(room),
         lit: button.hasAttribute('data-lit'),
         disabled: button.disabled || button.getAttribute('aria-disabled') === 'true',
+        compact:
+          layer && !button.hasAttribute('data-lit')
+            ? box(button.querySelector('[data-compact-clear]') ?? button)
+            : null,
       };
     });
     const help = bar.querySelector('[data-what-is-this]');
@@ -289,8 +293,14 @@ for (const simple of [false, true])
             await helpState(win, false);
             const baseline = await layout(win);
             let helpBox: Awaited<ReturnType<typeof layout>>['help'] = null;
-            for (const hints of ['hidden', 'Alt', 'Help'] as const) {
-              await helpState(win, hints === 'Help', hints === 'Alt');
+            for (const hints of simple
+              ? (['hidden', 'Alt', 'Help'] as const)
+              : (['hidden', 'Alt', 'Help', 'card'] as const)) {
+              await helpState(win, hints === 'Help' || hints === 'card', hints === 'Alt');
+              if (hints === 'card') {
+                await win.getByTestId('what-is-this-controls').dispatchEvent('click');
+                await expect(win.getByTestId('what-is-this')).toBeVisible();
+              }
               for (let covers = 0; covers < 4; covers++) {
                 const masks = Array.from({ length: simple ? 8 : 32 }, (_, n) => n ^ (n >> 1));
                 for (const mask of [...masks, -1]) {
@@ -310,6 +320,8 @@ for (const simple of [false, true])
                       );
                     if (!was || JSON.stringify(control.room) !== JSON.stringify(was.room))
                       differences.push(`${state}: ${control.id} room moved`);
+                    if (control.compact && (control.compact.width !== 32 || control.compact.height !== 32))
+                      differences.push(`${state}: ${control.id} lost its exact 32 px compact painted frame`);
                     if (LAYERS.includes(control.id as (typeof LAYERS)[number])) {
                       const index = LAYERS.indexOf(control.id as (typeof LAYERS)[number]);
                       if (control.lit !== (!putBack && (mask & (1 << index)) !== 0))
@@ -324,6 +336,12 @@ for (const simple of [false, true])
                   if (now.overflow || now.clipping.length > 0)
                     differences.push(`${state}: overflow/ring ${JSON.stringify(now.clipping)}`);
                 }
+              }
+              if (hints === 'card') {
+                await expect(win.getByRole('button', { name: 'Got it', exact: true })).toBeFocused();
+                await win.keyboard.press('Escape');
+                await expect(win.getByTestId('what-is-this')).toHaveCount(0);
+                await expect(win.getByTestId('what-is-this-controls')).toBeFocused();
               }
             }
             await win.keyboard.up('Alt');
