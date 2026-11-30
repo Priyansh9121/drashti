@@ -107,3 +107,12 @@ Owner selected item13 exactly: "Rail/drawer first: one open tool beside LIVE (Re
 Mac baseline:16GB RAM,63%available,25.12MBswap,50GiBdisk at22:38. One heavy local run GLOBAL through existing lock. Both leads check memory_pressure -Q/sysctl vm.swapusage before starting heavy work and at milestones; helper release/a25-coordination/resource-snapshot.py returns numeric snapshot. Existing lock blocks below25%available/5GBdisk. Pause new local heavy/app work on warning/critical pressure or available<25%; also pause if swap rises>=256MBwithin10min while available<35%. Resume when available>=35% and swap is stable. Use CI/read-only work while paused. No system memory purges, swap changes, arbitrary kills, duplicate app/watch/build processes or simultaneous heavy runs.
 
 B11 rail/drawer prompt now exists: codex-a25-b11-rail.md. Keep at most10workers concurrently. Prioritize B11 ahead of evidence-only B10 in the first wave; B10 remains queued for the next freed slot. Both are targeted25. Do not start11workers just because11prompts exist.
+
+
+## CURRENT OWNER OVERRIDE — 2026-12-01 09:16:30 AEDT
+
+Owner: “remove 19:0 freeze, new freeze thursday 19:00”; then “start with 10 chats here. freeze is thursday 19:00”.
+
+The alpha.25 feature freeze is THURSDAY 3 DECEMBER 2026 at19:00 AEDT (UTC+11), 2026-12-03T19:00:00+11:00. This replaces the old Tuesday1December release timetable, including the08:00 readiness cutoff/noon freeze/19:00 publication deadline and its automatic alpha.26 deferral. Those older dates are HISTORY, not current instructions. Publication timing is UNSET and will be planned after the new freeze; no invented new publish deadline. All formerly26scope remains targeted25, with proof/review/shipping holds unchanged.
+
+Account A now has TEN TOTAL chats: this lead+nine workers. Account B keeps its separate one lead+up toten workers. No subagents. Reuse the existing five A builders; four new A chats perform independent reviews/scope/integration audits, not duplicate B implementation. Sole phase1/release owner A, both typed gate/publish goes still absent. One global local-heavy lock and memory/swap pause rules remain.

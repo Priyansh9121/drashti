@@ -70,3 +70,12 @@ EDIT ALLOWLIST (app-relative; create a listed missing file only if the implement
 The owner has ALREADY chosen "B: narrower rooms" for items 7/51 (also confirmed in the alpha.25 lead chat). Lit clears omit decorative icons at the chosen breakpoint so their permanently held rooms narrow; words/keys remain in tooltips and accessible names, and empty layers keep the dimmed compact icon. No show control moves between states at a fixed width, and button/room hit-box invariants still need the measured proof. This supersedes the earlier unanswered A/B gate wording above. Do not re-ask A/B; continue the approved B after red evidence. Preserve the shared-file boundaries and all geometry/a11y/contrast checks.
 
 Lead recorded 2026-11-30 11:59:59 AEDT; source: N/questions.md QA25-UI-GATES and owner hand-in in lead chat.
+
+
+## CURRENT OWNER OVERRIDE — 2026-12-01 09:16:30 AEDT
+
+Owner: “remove 19:0 freeze, new freeze thursday 19:00”; then “start with 10 chats here. freeze is thursday 19:00”.
+
+The alpha.25 feature freeze is THURSDAY 3 DECEMBER 2026 at19:00 AEDT (UTC+11), 2026-12-03T19:00:00+11:00. This replaces the old Tuesday1December release timetable, including the08:00 readiness cutoff/noon freeze/19:00 publication deadline and its automatic alpha.26 deferral. Those older dates are HISTORY, not current instructions. Publication timing is UNSET and will be planned after the new freeze; no invented new publish deadline. All formerly26scope remains targeted25, with proof/review/shipping holds unchanged.
+
+Account A now has TEN TOTAL chats: this lead+nine workers. Account B keeps its separate one lead+up toten workers. No subagents. Reuse the existing five A builders; four new A chats perform independent reviews/scope/integration audits, not duplicate B implementation. Sole phase1/release owner A, both typed gate/publish goes still absent. One global local-heavy lock and memory/swap pause rules remain.

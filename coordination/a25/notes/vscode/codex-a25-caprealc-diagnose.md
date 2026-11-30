@@ -9,3 +9,12 @@ First implement only the smallest opt-in E2E numeric instrumentation required to
 After that one diagnostic, identify a supported causal fix or stop with evidence. A product or harness fix needs its own committed red, preserves every existing busy/rest safeguard, all3s/CER/frame/listening limits and no skip/retry/timeout increase. Only a proven fix permits spending the reserved full-scope final Windows/Mac repeat2 pair. No new download/library/training, perf/soak/loud/local existing e2e; no push or phase1 merge. A diagnostic pass does not erase the earlier flaky result and is not final readiness. If native cold/contended inference has no supported harness correction, remain BLOCKED rather than prewarming speculatively.
 
 Windows AND Mac green by08:00 AEDT Tue1Dec or alpha.26. Report each step with date times, exact heads, actual counts and remaining allowance; end with WINDOWS-GREEN or BLOCKED. Authorization date: 2026-11-30 22:17:43 AEDT.
+
+
+## CURRENT OWNER OVERRIDE — 2026-12-01 09:16:30 AEDT
+
+Owner: “remove 19:0 freeze, new freeze thursday 19:00”; then “start with 10 chats here. freeze is thursday 19:00”.
+
+The alpha.25 feature freeze is THURSDAY 3 DECEMBER 2026 at19:00 AEDT (UTC+11), 2026-12-03T19:00:00+11:00. This replaces the old Tuesday1December release timetable, including the08:00 readiness cutoff/noon freeze/19:00 publication deadline and its automatic alpha.26 deferral. Those older dates are HISTORY, not current instructions. Publication timing is UNSET and will be planned after the new freeze; no invented new publish deadline. All formerly26scope remains targeted25, with proof/review/shipping holds unchanged.
+
+Account A now has TEN TOTAL chats: this lead+nine workers. Account B keeps its separate one lead+up toten workers. No subagents. Reuse the existing five A builders; four new A chats perform independent reviews/scope/integration audits, not duplicate B implementation. Sole phase1/release owner A, both typed gate/publish goes still absent. One global local-heavy lock and memory/swap pause rules remain.

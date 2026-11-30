@@ -11,3 +11,12 @@ Write your own progress N/reports/a25-releaseprep-progress.md with date times an
 4. Prepare a reproducible joined-run MANIFEST generator in your own N/logs/lead/a25-prep/ scope (not new CI asks or a scratch worktree yet), following reports/a24-joined-run2.md: every tests/e2e/*.spec.ts exactly once per platform, separate real-caption pair as required, platform/FFmpeg unit list from the established method, alphabetical batch lists and an assert that coverage is complete and nonduplicated. Current source will change; generator must be rerun by the lead at the frozen head. No accepted skips/flake exceptions are inherited silently from alpha.24.
 
 Do not invent final dates/counts/GPU results/kit hashes or mark outstanding pieces complete. Write report N/reports/a25-releaseprep.md with exact new paths, syntax results, source adaptation audit and remaining fill points. A script containing pending facts should REFUSE until filled rather than silently use alpha.24 results. The lead reviews/executes only after all gates and the owner's typed go where required. Owner schedule: green-by08:00 Tue1Dec, merges to10:00, joined run10-12, freeze12:00, publish before19:00; alpha.26 before15:00Sun6Dec. End RELEASE-PREP-READY or BLOCKED. Authorization 2026-11-30 22:20:53 AEDT.
+
+
+## CURRENT OWNER OVERRIDE — 2026-12-01 09:16:30 AEDT
+
+Owner: “remove 19:0 freeze, new freeze thursday 19:00”; then “start with 10 chats here. freeze is thursday 19:00”.
+
+The alpha.25 feature freeze is THURSDAY 3 DECEMBER 2026 at19:00 AEDT (UTC+11), 2026-12-03T19:00:00+11:00. This replaces the old Tuesday1December release timetable, including the08:00 readiness cutoff/noon freeze/19:00 publication deadline and its automatic alpha.26 deferral. Those older dates are HISTORY, not current instructions. Publication timing is UNSET and will be planned after the new freeze; no invented new publish deadline. All formerly26scope remains targeted25, with proof/review/shipping holds unchanged.
+
+Account A now has TEN TOTAL chats: this lead+nine workers. Account B keeps its separate one lead+up toten workers. No subagents. Reuse the existing five A builders; four new A chats perform independent reviews/scope/integration audits, not duplicate B implementation. Sole phase1/release owner A, both typed gate/publish goes still absent. One global local-heavy lock and memory/swap pause rules remain.

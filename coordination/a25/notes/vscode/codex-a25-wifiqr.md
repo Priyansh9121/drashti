@@ -78,3 +78,12 @@ spec/unit manifest, or BLOCKED with evidence and a recommendation. Never print o
 ## Release lead dispatch update 2026-11-30 22:17:43 AEDT
 
 QA25-DATE-1 supersedes the old schedule above: both Windows and Mac green by08:00 AEDT Tue1Dec or alpha.26; alpha.25 publishes before19:00, freeze12:00. Shared folderlist IPC/preload claims have been released. Lead clears dispatch now for independent work; lead retains README.md/docs/admin-guide.md, so put their exact sentences in your progress for lead integration. docs/manual/phones.md and reserved wifiqr/network helpers are available. livelooks still owns src/main/index.ts: DO NOT edit that file while its claim is active. Build/test the independent module, shared IPC/preload hooks and own UI, and provide an exact minimal main registration proposal for lead coordination; an assembled committed head with all hooks is required before final CI/readiness. Do not quietly omit the hook or certify an incomplete tree. All other privacy/behavior/manifest and2W/2Mac limits above hold. No real Wi-Fi credentials in chat.
+
+
+## CURRENT OWNER OVERRIDE — 2026-12-01 09:16:30 AEDT
+
+Owner: “remove 19:0 freeze, new freeze thursday 19:00”; then “start with 10 chats here. freeze is thursday 19:00”.
+
+The alpha.25 feature freeze is THURSDAY 3 DECEMBER 2026 at19:00 AEDT (UTC+11), 2026-12-03T19:00:00+11:00. This replaces the old Tuesday1December release timetable, including the08:00 readiness cutoff/noon freeze/19:00 publication deadline and its automatic alpha.26 deferral. Those older dates are HISTORY, not current instructions. Publication timing is UNSET and will be planned after the new freeze; no invented new publish deadline. All formerly26scope remains targeted25, with proof/review/shipping holds unchanged.
+
+Account A now has TEN TOTAL chats: this lead+nine workers. Account B keeps its separate one lead+up toten workers. No subagents. Reuse the existing five A builders; four new A chats perform independent reviews/scope/integration audits, not duplicate B implementation. Sole phase1/release owner A, both typed gate/publish goes still absent. One global local-heavy lock and memory/swap pause rules remain.

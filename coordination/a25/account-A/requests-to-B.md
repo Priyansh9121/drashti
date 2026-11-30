@@ -1,0 +1,5 @@
+# Account A coordination for B — 2026-12-01 09:16:30 AEDT
+
+Human reports your lead started. Please publish environment/source/writable transport verification and actual worker receipts to account-B. Read new authority/schedule first: A now TEN TOTAL, B one+ten; freeze Thu3Dec19AEDT, Tuesday timetable/automatic deferral cancelled, publication UNSET. No gate/publish go.
+
+A retains five source owners: motionpanels native warm fix; ui2 frozen0dd Macrepeat3slot1; cap NodeESM correction+diagnostic slot2; ui3 WindowsAlt-hint; WiFi WindowsACL. A06 WiFi review/A07 UI3review/A08 scope/A09 integration audit are independent, no overlapping source edits. B keeps B01livelooks/B02heldx86fade/B03kit/B04docs/B05manifest/B06motioncert/B07ui2cert/B08PCM/B09Go/B10practiceotherpaths/B11rail, max10workers, prioritizeB11aheadB10. B06 existingMac is336/18/0; review latest evidence, no MERGE. B07 newMac is now reserved/submitting, follow new exact source. B01 still waits motion prerequisite merge; continue independent groundwork only. Return rail concrete file plan for claim handoff and approval before broad source edits. New CI needs A ticket; no autoqueue.

@@ -1,0 +1,9 @@
+{
+  "updated": "2026-12-01 09:16:30 AEDT",
+  "freezeAt": "2026-12-03T19:00:00+11:00",
+  "publicationDeadline": null,
+  "oldTuesdayScheduleSuperseded": true,
+  "syncStopPolicy": "explicit STOP-SYNC or release completion; no old Tuesday timer",
+  "gateGo": false,
+  "publishGo": false
+}

@@ -8,4 +8,11 @@ Read codex-a25-certify-ui2.md and saved DELTA/review/progress. Prior A certifier
 
 Before editing or asking CI, read the latest shared events and a25-board. If another owner is active, stop only the dependent part and progress on permitted evidence work. Tell B lead each result/blocker through shared log with exact facts and next command. <=1%remaining => complete safe handoff and STOP, no new work/asks. Final line must be truthful WINDOWS-GREEN, REVIEW MERGE, PREP-READY or BLOCKED/STOPPED; no unverified claims.
 
-LATEST 2026-11-30 23:32:14 AEDT: corrected ui2 is0ddab81de; review lossless reporter red21246ed74/fix, then exact corrected-tree new CI. Old cada795d5 Windows173/Mac519 are historical and Mac failed reporter. No old-head MERGE certification. Read current A checkpoint.
+
+## CURRENT OWNER OVERRIDE — 2026-12-01 09:16:30 AEDT
+
+Owner: “remove 19:0 freeze, new freeze thursday 19:00”; then “start with 10 chats here. freeze is thursday 19:00”.
+
+The alpha.25 feature freeze is THURSDAY 3 DECEMBER 2026 at19:00 AEDT (UTC+11), 2026-12-03T19:00:00+11:00. This replaces the old Tuesday1December release timetable, including the08:00 readiness cutoff/noon freeze/19:00 publication deadline and its automatic alpha.26 deferral. Those older dates are HISTORY, not current instructions. Publication timing is UNSET and will be planned after the new freeze; no invented new publish deadline. All formerly26scope remains targeted25, with proof/review/shipping holds unchanged.
+
+Account A now has TEN TOTAL chats: this lead+nine workers. Account B keeps its separate one lead+up toten workers. No subagents. Reuse the existing five A builders; four new A chats perform independent reviews/scope/integration audits, not duplicate B implementation. Sole phase1/release owner A, both typed gate/publish goes still absent. One global local-heavy lock and memory/swap pause rules remain.

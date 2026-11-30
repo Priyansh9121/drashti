@@ -123,3 +123,12 @@ chosen, Rec.) alpha.22 publishes from the running gate 45399099984; the fix is i
 - QA25-DUAL-ACCOUNT-1 (2026-11-30 22:36:49 AEDT, owner): second account with full limit may use10+workers plus1lead; same Mac/sharedDrashti folder CONFIRMED. Current account remains6total/no subagents. Prompt pack delegates B01-B10; A retains sole release authority. Shared journal and per-account handovers prepared. Owner asks any account at1%remaining to write handover; all new prompts enforce safe checkpoint/stop with preserved state and usageUNKNOWN unless observed.
 
 - 2026-11-30 22:53:09 AEDT QA25-MAX-SCOPE-1 owner: "look at swap as well, my mac shoudlnt die. also tarnsfer all work which was in 26, to 25 to get max in 25". All26/deferred work retargeted25; proof/green/shipping approvals retained. Item13 owner selected exactly "Rail/drawer first: one open tool beside LIVE (Recommended)". GitHub shared-folder/source-sync push explicitly requested by owner next; only dedicated transport branch, no phase1/main/tag push.
+
+
+## CURRENT OWNER OVERRIDE — 2026-12-01 09:16:30 AEDT
+
+Owner: “remove 19:0 freeze, new freeze thursday 19:00”; then “start with 10 chats here. freeze is thursday 19:00”.
+
+The alpha.25 feature freeze is THURSDAY 3 DECEMBER 2026 at19:00 AEDT (UTC+11), 2026-12-03T19:00:00+11:00. This replaces the old Tuesday1December release timetable, including the08:00 readiness cutoff/noon freeze/19:00 publication deadline and its automatic alpha.26 deferral. Those older dates are HISTORY, not current instructions. Publication timing is UNSET and will be planned after the new freeze; no invented new publish deadline. All formerly26scope remains targeted25, with proof/review/shipping holds unchanged.
+
+Account A now has TEN TOTAL chats: this lead+nine workers. Account B keeps its separate one lead+up toten workers. No subagents. Reuse the existing five A builders; four new A chats perform independent reviews/scope/integration audits, not duplicate B implementation. Sole phase1/release owner A, both typed gate/publish goes still absent. One global local-heavy lock and memory/swap pause rules remain.
