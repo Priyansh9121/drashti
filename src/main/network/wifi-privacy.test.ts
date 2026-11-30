@@ -3,6 +3,8 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { LATEST_VERSION, openDatabase } from '../db/database';
+import { PresentationRepo } from '../db/presentations';
+import { exportKirtanBundle, withKirtanBundle } from '../import/kirtan-bundle';
 import { backupLibrary, LIBRARY_FILE } from '../library/backup';
 import { makeReportFiles, type ReportDiagnosticsInput } from '../report/report-files';
 import { WifiCredentialStore, WIFI_PRIVATE_DIR } from './wifi-credential-store';
@@ -15,13 +17,37 @@ const details = {
 };
 
 /** Actual collectors are given a data folder containing remembered details, rather than a mocked empty store. */
-describe('Wi-Fi details stay outside the library, backups and diagnostic/report collections', () => {
-  it('backs up and collects diagnostics without the credential file, name, password or payload', async () => {
+describe('Wi-Fi details stay outside the library, exports, backups and diagnostic/report collections', () => {
+  it('exports, backs up and collects diagnostics without the credential file, name, password or payload', async () => {
     const root = mkdtempSync(join(tmpdir(), 'drashti-wifi-privacy-'));
     const dbFile = join(root, LIBRARY_FILE);
     const db = openDatabase(dbFile);
     try {
       expect(await new WifiCredentialStore(root).save(details)).toMatchObject({ ok: true });
+      const repo = new PresentationRepo(db);
+      const id = repo.insert({
+        libraryId: repo.ensureLibrary('Placeholder library'),
+        name: 'Placeholder export',
+        groups: [{ name: 'Placeholder group', slides: [{ elements: [] }] }],
+        kirtan: {
+          category: 'Kirtan',
+          kavi: 'Placeholder poet',
+          raag: 'Placeholder raag',
+          occasions: [],
+          audioMediaId: null,
+        },
+      });
+      const output = join(root, 'Placeholder.drashti-kirtans');
+      await exportKirtanBundle({
+        db,
+        mediaDir: join(root, 'Media'),
+        presentationIds: [id],
+        output,
+        includeMedia: true,
+      });
+      const exported = await withKirtanBundle(output, { tempDir: root }, (bundle) => JSON.stringify(bundle));
+      for (const secret of [details.ssid, details.password, 'WIFI:T:', WIFI_PRIVATE_DIR])
+        expect(exported).not.toContain(secret);
       const backup = await backupLibrary(db, join(root, 'Backups'), {
         mediaDir: null,
         app: 'placeholder',
