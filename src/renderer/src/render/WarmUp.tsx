@@ -45,6 +45,7 @@ import {
 } from './warm-up-deck';
 import { WARM_UP_FAILS } from './warm-up-mode';
 import { WarmUpBoundary } from './WarmUpBoundary';
+import { LiveAppearanceWarmUp } from './LiveAppearanceWarmUp';
 
 /*
  * Warming the GPU, unseen (Session 27). A GPU makes each new kind of drawing (a "pipeline") the first time
@@ -1392,6 +1393,7 @@ export function WarmUp({
                     >
                       <PictureStrip jpeg={pictures[PICTURE.a] ?? ''} png={pictures[PICTURE.png] ?? ''} />
                     </div>
+                    {page === 'live' && <LiveAppearanceWarmUp />}
                     <MediaUrls.Provider value={urlOf}>
                       <WarmScenes
                         page={page}

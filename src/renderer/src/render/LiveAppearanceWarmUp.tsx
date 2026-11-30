@@ -23,6 +23,7 @@ function Path() {
  * Only the operator LIVE warm-up mounts this, inside its existing covered drawing. Gradients draw in their own
  * tiles, both with and without a path, at whole and half pixels and over opaque/clear backing. The promoted copies
  * under small rounded and slanted clips ask for the HardwareImage/AnalyticClip program before a live look needs it.
+ * The cells sit above the opaque scene drawings and below the existing black cover.
  * All cells fit within 160 x 96 CSS pixels. Nothing moves, captures a document, or survives the warm-up.
  */
 export function LiveAppearanceWarmUp() {
@@ -53,42 +54,52 @@ export function LiveAppearanceWarmUp() {
     ),
   );
   const clips = [false, true].flatMap((rounded) =>
-    [0, 0.5].map((half) => {
-      const i = cell++;
-      return (
-        <div
-          key={`clip-${String(rounded)}-${String(half)}`}
-          data-live-warm-composite=""
-          style={{
-            ...BOX,
-            left: (i % 8) * 20 + half,
-            top: Math.floor(i / 8) * 16 + half,
-            overflow: 'hidden',
-            borderRadius: rounded ? 3 : 0,
-            clipPath: rounded ? undefined : 'polygon(0 0, 100% 0, 100% 80%, 70% 100%, 0 100%)',
-            willChange: 'transform',
-          }}
-        >
-          <span
+    [0, 0.5].flatMap((half) =>
+      [1, 0.78].map((scale) => {
+        const i = cell++;
+        return (
+          <div
+            key={`clip-${String(rounded)}-${String(half)}-${String(scale)}`}
+            data-live-warm-composite=""
             style={{
-              position: 'absolute',
-              inset: -2,
-              backgroundImage: LIVE_WARM_GRADIENTS.surface,
-              transform: 'translate3d(0.5px, 0.5px, 0)',
+              ...BOX,
+              left: (i % 8) * 20 + half,
+              top: Math.floor(i / 8) * 16 + half,
+              overflow: 'hidden',
+              borderRadius: rounded ? 3 : 0,
+              clipPath: rounded ? undefined : 'polygon(0 0, 100% 0, 100% 80%, 70% 100%, 0 100%)',
               willChange: 'transform',
             }}
-          />
-          <Path />
-        </div>
-      );
-    }),
+          >
+            <span
+              style={{
+                position: 'absolute',
+                inset: -2,
+                backgroundImage: LIVE_WARM_GRADIENTS.surface,
+                transform: `translate3d(0.5px, 0.5px, 0) scaleX(${String(scale)})`,
+                willChange: 'transform',
+              }}
+            />
+            <Path />
+          </div>
+        );
+      }),
+    ),
   );
   return (
     <div
       data-live-appearance-warm-up=""
       aria-hidden="true"
       inert
-      style={{ position: 'absolute', left: 0, top: 0, width: 160, height: 96, pointerEvents: 'none' }}
+      style={{
+        position: 'absolute',
+        left: 0,
+        top: 0,
+        zIndex: 1,
+        width: 160,
+        height: 96,
+        pointerEvents: 'none',
+      }}
     >
       {samples}
       {clips}
