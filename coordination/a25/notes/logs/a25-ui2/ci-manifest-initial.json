@@ -1,0 +1,48 @@
+{
+  "sha": "1899cee06cc20c31f96d27b5871f4ccadd3d58d2",
+  "tree": "0c3a2de38e38e14ae014c9accb5703368c35089a",
+  "baseAtCreation": "74c3b35346829dcfa42343b12e4c030321b359a4",
+  "latestPhase1": "0be926329aac64a56f65faed5e1e099b20efa546",
+  "baseUpdate": "OPEN: automatic review denied; explicit owner question pending; this request validates current frozen builder head only",
+  "specs": [
+    "tests/e2e/a25-ui2-bar-spacing.spec.ts",
+    "tests/e2e/bottom-bar.spec.ts",
+    "tests/e2e/bar-looks.spec.ts",
+    "tests/e2e/simple-mode.spec.ts",
+    "tests/e2e/simple-features.spec.ts",
+    "tests/e2e/help-switch.spec.ts",
+    "tests/e2e/focus-keeper.spec.ts",
+    "tests/e2e/remote-mirror.spec.ts",
+    "tests/e2e/look-depth.spec.ts",
+    "tests/e2e/live-sections.spec.ts",
+    "tests/e2e/operator-fit.spec.ts",
+    "tests/e2e/a11y-keyboard.spec.ts",
+    "tests/e2e/what-is-this.spec.ts"
+  ],
+  "units": [
+    "src/renderer/src/operator/layer-clears.test.ts",
+    "src/renderer/src/help/what-is-this.test.ts",
+    "src/renderer/src/help/what-is-this-interaction.test.ts",
+    "src/renderer/src/help/what-is-this-target.test.ts",
+    "src/renderer/src/help/card-place.test.ts",
+    "src/renderer/src/help/help-store.test.ts",
+    "src/renderer/src/ui/focus-keeper.test.ts",
+    "src/main/motion.test.ts",
+    "src/main/strings.test.ts",
+    "src/main/words.test.ts",
+    "src/main/contrast.test.ts",
+    "src/shared/appearance/rules.test.ts",
+    "src/main/look-depth.test.ts"
+  ],
+  "localUnits": 649,
+  "localOwnE2E": "8/0/0, 1908 exhaustive-combination samples across 6 matrix contexts plus measurements and B accessibility regression",
+  "checks": "b-final1 ALL CLEAN",
+  "requests": {
+    "windows": "a25-ui2-1130-121538-79121",
+    "macos": "a25-ui2-1130-121538-79098"
+  },
+  "allowanceUsed": {
+    "windows": 1,
+    "macos": 1
+  }
+}

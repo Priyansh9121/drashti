@@ -1,0 +1,146 @@
+{
+  "preparedAt": "2026-11-28T16:39:17+11:00",
+  "mac": {
+    "specs": [
+      "tests/e2e/motionpanels.spec.ts",
+      "tests/e2e/motion.spec.ts",
+      "tests/e2e/warm-up.spec.ts",
+      "tests/e2e/deck-cover-pipelines.spec.ts",
+      "tests/e2e/stream-panel-warm.spec.ts",
+      "tests/e2e/live-sections.spec.ts",
+      "tests/e2e/operator-fit.spec.ts",
+      "tests/e2e/a11y-keyboard.spec.ts"
+    ],
+    "units": [
+      "src/renderer/src/ui/structure-motion.test.ts",
+      "src/renderer/src/ui/fold.test.ts",
+      "src/renderer/src/ui/copy-look.test.ts",
+      "src/main/motion.test.ts",
+      "src/renderer/src/operator/PanelWarmUp.test.ts",
+      "src/main/motionpanels-policy.test.ts",
+      "src/renderer/src/ui/structure-probe.test.ts",
+      "src/renderer/src/render/warm-up.test.ts",
+      "src/renderer/src/render/warm-up-deck.test.ts",
+      "src/renderer/src/render/warm-up-boundary.test.ts"
+    ],
+    "repeat": 3,
+    "used": 2,
+    "limit": 2,
+    "requestId": "a22-motionpanels-1128-181441-20358",
+    "sha": "653666377c36f5690212eec3bf8d6a9d822eabe6",
+    "sourceTree": "81ae1b6a0ad3b2f707b11aa76fb75ee0b02fe6d5",
+    "status": "SUBMITTED_FINAL"
+  },
+  "windows": {
+    "specs": [
+      "tests/e2e/motion.spec.ts",
+      "tests/e2e/live-sections.spec.ts",
+      "tests/e2e/operator-fit.spec.ts",
+      "tests/e2e/a11y-keyboard.spec.ts",
+      "tests/e2e/small-window.spec.ts",
+      "tests/e2e/library.spec.ts",
+      "tests/e2e/playlists.spec.ts",
+      "tests/e2e/playlist-rows.spec.ts",
+      "tests/e2e/playlist-drag.spec.ts",
+      "tests/e2e/library-and-tools.spec.ts",
+      "tests/e2e/look-depth.spec.ts",
+      "tests/e2e/warm-up.spec.ts",
+      "tests/e2e/motionpanels.spec.ts",
+      "tests/e2e/deck-cover-pipelines.spec.ts",
+      "tests/e2e/stream-panel-warm.spec.ts"
+    ],
+    "units": [
+      "src/renderer/src/ui/structure-motion.test.ts",
+      "src/renderer/src/ui/fold.test.ts",
+      "src/renderer/src/ui/copy-look.test.ts",
+      "src/main/motion.test.ts",
+      "src/renderer/src/operator/PanelWarmUp.test.ts",
+      "src/main/motionpanels-policy.test.ts",
+      "src/renderer/src/ui/structure-probe.test.ts",
+      "src/renderer/src/render/warm-up.test.ts",
+      "src/renderer/src/render/warm-up-deck.test.ts",
+      "src/renderer/src/render/warm-up-boundary.test.ts"
+    ],
+    "repeat": 1,
+    "used": 2,
+    "limit": 2,
+    "requestId": "a22-motionpanels-1128-181441-20367",
+    "sha": "653666377c36f5690212eec3bf8d6a9d822eabe6",
+    "sourceTree": "81ae1b6a0ad3b2f707b11aa76fb75ee0b02fe6d5",
+    "status": "SUBMITTED_FINAL"
+  },
+  "localCandidate": "b6b16b93e",
+  "firstRequests": {
+    "mac": {
+      "specs": [
+        "tests/e2e/motionpanels.spec.ts",
+        "tests/e2e/motion.spec.ts",
+        "tests/e2e/warm-up.spec.ts",
+        "tests/e2e/deck-cover-pipelines.spec.ts",
+        "tests/e2e/stream-panel-warm.spec.ts",
+        "tests/e2e/live-sections.spec.ts",
+        "tests/e2e/operator-fit.spec.ts",
+        "tests/e2e/a11y-keyboard.spec.ts"
+      ],
+      "units": [
+        "src/renderer/src/ui/structure-motion.test.ts",
+        "src/renderer/src/ui/fold.test.ts",
+        "src/renderer/src/ui/copy-look.test.ts",
+        "src/main/motion.test.ts",
+        "src/renderer/src/operator/PanelWarmUp.test.ts",
+        "src/main/motionpanels-policy.test.ts",
+        "src/renderer/src/ui/structure-probe.test.ts",
+        "src/renderer/src/render/warm-up.test.ts",
+        "src/renderer/src/render/warm-up-deck.test.ts",
+        "src/renderer/src/render/warm-up-boundary.test.ts"
+      ],
+      "repeat": 3,
+      "used": 1,
+      "limit": 2,
+      "requestId": "a22-motionpanels-1128-164135-99083",
+      "sha": "ea177def5a237d3613e2c2241a554d28f1d221c5",
+      "sourceTree": "8c916cff48e9736b8e100e5753fc27f32edf769e",
+      "status": "SUBMITTED"
+    },
+    "windows": {
+      "specs": [
+        "tests/e2e/motion.spec.ts",
+        "tests/e2e/live-sections.spec.ts",
+        "tests/e2e/operator-fit.spec.ts",
+        "tests/e2e/a11y-keyboard.spec.ts",
+        "tests/e2e/small-window.spec.ts",
+        "tests/e2e/library.spec.ts",
+        "tests/e2e/playlists.spec.ts",
+        "tests/e2e/playlist-rows.spec.ts",
+        "tests/e2e/playlist-drag.spec.ts",
+        "tests/e2e/library-and-tools.spec.ts",
+        "tests/e2e/look-depth.spec.ts",
+        "tests/e2e/warm-up.spec.ts",
+        "tests/e2e/motionpanels.spec.ts",
+        "tests/e2e/deck-cover-pipelines.spec.ts",
+        "tests/e2e/stream-panel-warm.spec.ts"
+      ],
+      "units": [
+        "src/renderer/src/ui/structure-motion.test.ts",
+        "src/renderer/src/ui/fold.test.ts",
+        "src/renderer/src/ui/copy-look.test.ts",
+        "src/main/motion.test.ts",
+        "src/renderer/src/operator/PanelWarmUp.test.ts",
+        "src/main/motionpanels-policy.test.ts",
+        "src/renderer/src/ui/structure-probe.test.ts",
+        "src/renderer/src/render/warm-up.test.ts",
+        "src/renderer/src/render/warm-up-deck.test.ts",
+        "src/renderer/src/render/warm-up-boundary.test.ts"
+      ],
+      "repeat": 1,
+      "used": 1,
+      "limit": 2,
+      "requestId": "a22-motionpanels-1128-164515-99443",
+      "sha": "ea177def5a237d3613e2c2241a554d28f1d221c5",
+      "sourceTree": "8c916cff48e9736b8e100e5753fc27f32edf769e",
+      "status": "FAILED_111_1_0"
+    }
+  },
+  "source": "653666377c36f5690212eec3bf8d6a9d822eabe6",
+  "sourceTree": "81ae1b6a0ad3b2f707b11aa76fb75ee0b02fe6d5"
+}

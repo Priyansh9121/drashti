@@ -1,0 +1,19 @@
+{
+  "source": "1088cbfd11b2efcc623a5cda98908346a03907b0",
+  "windowsRun": 46407120233,
+  "nativeJob": 141816808278,
+  "ubuntuJob": 141808245064,
+  "passed": 118,
+  "failed": 0,
+  "flaky": 0,
+  "retryMarkers": 0,
+  "selectedUnits": 144,
+  "ubuntuPassed": 10493,
+  "ubuntuInheritedSkips": 32,
+  "actualPassedCaseRecords": 118,
+  "all16SpecsPresent": true,
+  "wrapper": "7a4705ebe6155db63acab5241e50c1c6e70a7344",
+  "tree": "7ecdd78ba25744deb5b3cf122abe8f886ded0bd2",
+  "wrapperParentEqualsSource": true,
+  "macStatus": "pending; not MERGE certified"
+}

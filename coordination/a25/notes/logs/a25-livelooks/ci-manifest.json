@@ -1,0 +1,54 @@
+{
+  "worktree": "${NOTES_ROOT}/wt/a25-livelooks",
+  "branch": "s59-a25-livelooks",
+  "specs": [
+    "tests/e2e/appearance.spec.ts",
+    "tests/e2e/appearance-window.spec.ts",
+    "tests/e2e/appearance-drawing.spec.ts",
+    "tests/e2e/appearance-professional.spec.ts",
+    "tests/e2e/appearance-moving.spec.ts",
+    "tests/e2e/live-appearances.spec.ts",
+    "tests/e2e/look-depth.spec.ts",
+    "tests/e2e/motion.spec.ts",
+    "tests/e2e/live-sections.spec.ts",
+    "tests/e2e/operator-fit.spec.ts",
+    "tests/e2e/a11y-keyboard.spec.ts",
+    "tests/e2e/deck-cover-pipelines.spec.ts",
+    "tests/e2e/warm-up.spec.ts"
+  ],
+  "units": [
+    "src/main/contrast.test.ts",
+    "src/shared/appearance/live-surfaces.test.ts",
+    "src/shared/appearance/moving.test.ts",
+    "src/shared/appearance/professional.test.ts",
+    "src/renderer/src/appearance/live-surface-motion.test.ts",
+    "src/renderer/src/appearance/native-touch.test.ts",
+    "src/main/live-surfaces.test.ts",
+    "src/main/motion.test.ts",
+    "src/main/motionlooks-safety.test.ts",
+    "src/main/look-depth.test.ts",
+    "src/main/copy-look-styles.test.ts",
+    "src/main/live-appearance-warm-up.test.ts",
+    "src/renderer/src/render/live-appearance-warm-up.test.ts"
+  ],
+  "windows_repeat": 1,
+  "macos_repeat": 2,
+  "sha": "fd52c04df2cd71e094b4c804a8ee7b363935ae5f",
+  "windows_asks": [
+    "a25-livelooks-1130-102516-25270",
+    "a25-livelooks-1130-122915-87334"
+  ],
+  "macos_asks": [
+    "a25-livelooks-1130-104006-40216",
+    "a25-livelooks-1130-122915-87353"
+  ],
+  "ci_tree": "f6bd7c20ad157d202015dfd16dfb308d072a6f3d",
+  "windows_ci_commit": "b49e7e64782db62529ddded84324b892c07b171f",
+  "macos_ci_commit": "fabe557fb43d53e6c4fb553bf9d39456762eadd5",
+  "final_tree": "a4c1dc1dfdc725cc53a4a245cc07f7cbf5acc106",
+  "prior_windows_run": 46323257062,
+  "prior_macos_run": 46324593969,
+  "final_base": "0be926329aac64a56f65faed5e1e099b20efa546",
+  "windows_run": 46335239689,
+  "macos_run": 46335271755
+}

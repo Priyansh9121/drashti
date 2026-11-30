@@ -1,0 +1,361 @@
+{
+  "date": "2026-11-30 23:01:22 AEDT",
+  "branch": "s59-a25-ui3",
+  "head": "0cb58013573fa35cc7cec4504b935a18dc60412d",
+  "status": "SUPERSEDED by lead item42 MUST; Windows1 withdrawal requested; no native verdict; source reopened only in owned action/strip/tests scope",
+  "repeat": 1,
+  "specs": [
+    "tests/e2e/a25-ui3-followups.spec.ts",
+    "tests/e2e/keys-sheet.spec.ts",
+    "tests/e2e/help-switch.spec.ts",
+    "tests/e2e/what-is-this.spec.ts",
+    "tests/e2e/middle-help.spec.ts",
+    "tests/e2e/playlist-head.spec.ts",
+    "tests/e2e/library.spec.ts",
+    "tests/e2e/video-cue-loop-at-once.spec.ts",
+    "tests/e2e/video-cue-still.spec.ts",
+    "tests/e2e/video-cue-crossfade.spec.ts",
+    "tests/e2e/phone-pages.spec.ts",
+    "tests/e2e/stream-page.spec.ts",
+    "tests/e2e/stream-pictures.spec.ts",
+    "tests/e2e/focus-keeper.spec.ts",
+    "tests/e2e/focus-review.spec.ts",
+    "tests/e2e/live-sections.spec.ts",
+    "tests/e2e/operator-fit.spec.ts",
+    "tests/e2e/a11y-keyboard.spec.ts",
+    "tests/e2e/library-folder-playlist.spec.ts",
+    "tests/e2e/live-column.spec.ts",
+    "tests/e2e/live-column-widths.spec.ts",
+    "tests/e2e/notices.spec.ts",
+    "tests/e2e/import-notices.spec.ts",
+    "tests/e2e/status-bar-review.spec.ts",
+    "tests/e2e/status-bar-still.spec.ts"
+  ],
+  "units": [
+    "src/main/engine/video-cue.test.ts",
+    "src/main/engine/video-cue-edits.test.ts",
+    "src/main/engine/show-engine.test.ts",
+    "src/main/recovery/live-state.test.ts",
+    "src/shared/keymap.test.ts",
+    "src/shared/window-keys.test.ts",
+    "src/shared/video-cue-frames.test.ts",
+    "src/shared/engine/mirror.test.ts",
+    "src/shared/practice.test.ts",
+    "src/renderer/src/operator/useKeymap.test.ts",
+    "src/renderer/src/operator/cue-go-action.test.ts",
+    "src/renderer/src/operator/actions-import.test.ts",
+    "src/renderer/src/operator/keys-sheet.test.ts",
+    "src/renderer/src/engine/engine-store.test.ts",
+    "src/renderer/src/engine/engine-store-cue.test.ts",
+    "src/renderer/src/render/cue-started.test.ts",
+    "src/renderer/src/audio/cue-start-sounds.test.ts",
+    "src/main/menu-keys.test.ts",
+    "src/main/guide.test.ts",
+    "src/main/keys-manual.test.ts",
+    "src/renderer/src/help/card-place.test.ts",
+    "src/renderer/src/help/help-menu.test.ts",
+    "src/renderer/src/help/help-store.test.ts",
+    "src/renderer/src/help/help-switch.test.ts",
+    "src/renderer/src/help/what-is-this-interaction.test.ts",
+    "src/renderer/src/help/what-is-this-target.test.ts",
+    "src/renderer/src/help/what-is-this.test.ts",
+    "src/renderer/src/operator/LiveColumn.test.ts",
+    "src/renderer/src/operator/live-stand.test.ts",
+    "src/renderer/src/library/import-notices.test.ts",
+    "src/renderer/src/operator/import-status-text.test.ts",
+    "src/main/status-bar-layout.test.ts",
+    "src/main/import/automatic-notices.test.ts"
+  ],
+  "requests": {
+    "windows": [
+      "a25-ui3-1130-230138-58686"
+    ],
+    "macos": []
+  },
+  "local": {
+    "units": {
+      "files": 33,
+      "passed": 397,
+      "failed": 0,
+      "skipped": 0,
+      "log": "finish-joined.log"
+    },
+    "native": {
+      "passed": 5,
+      "failed": 0,
+      "skipped": 0,
+      "retries": 0,
+      "seconds": 26.3,
+      "log": "finish-joined.log"
+    },
+    "notice_red": {
+      "head": "35921f0bd",
+      "passed": 0,
+      "failed": 1,
+      "skipped": 0,
+      "log": "finish-red-observed.log"
+    },
+    "static": "all3exact nonincremental typechecks/eslint/Prettier/Unicode/build/diff0; finish-joined.log"
+  },
+  "open": [
+    "Mac globally reserved lead slot and actual Windows/Mac acceptance results",
+    "Item54 remaining null callers with current owners; no complete claim",
+    "Item55 Library keepRoom/source-owner handoff, confirmed still184px->154px; no true Library Help promise added",
+    "Item13 B11 approved rail/drawer source plan; title reclaim separate owner plan, all targeted25"
+  ],
+  "owner_answers": {
+    "13": "Defer all redesign to alpha.26 (Recommended)",
+    "55_title": "Keep current layout; defer title reclaim to alpha.26 (Recommended)"
+  },
+  "tree": "fa7f25f0d85927350b1704cd41ded83c7454d443",
+  "phase1": "dd92a0e6f61ec4852a77fae8feae80f08596c13f",
+  "allowance": {
+    "windows_total": 2,
+    "windows_used": 1,
+    "macos_total": 2,
+    "macos_used": 0
+  },
+  "file_commits": {
+    "tests/e2e/a25-ui3-followups.spec.ts": {
+      "gitObjectType": "blob",
+      "oid": "67c7fbb1ecde7d4dd8504bbdb03e0e50d2b68b5c"
+    },
+    "tests/e2e/keys-sheet.spec.ts": {
+      "gitObjectType": "blob",
+      "oid": "346c539808447e8741a2003a3696637b9db246cc"
+    },
+    "tests/e2e/help-switch.spec.ts": {
+      "gitObjectType": "blob",
+      "oid": "a8c5b0253939a867689900ecfea86a43744af275"
+    },
+    "tests/e2e/what-is-this.spec.ts": {
+      "gitObjectType": "blob",
+      "oid": "87a6549b959b1cedace2e2ebc414c9f42c9f9a46"
+    },
+    "tests/e2e/middle-help.spec.ts": {
+      "gitObjectType": "blob",
+      "oid": "3695b92889e705e6bffdf9de580132511b08b5f0"
+    },
+    "tests/e2e/playlist-head.spec.ts": {
+      "gitObjectType": "blob",
+      "oid": "9d68f9c43f05b15c72469cb01d888efbff2846db"
+    },
+    "tests/e2e/library.spec.ts": {
+      "gitObjectType": "blob",
+      "oid": "ef85d7a4d1bc7fed56e33e11cf17f489943bed1c"
+    },
+    "tests/e2e/video-cue-loop-at-once.spec.ts": {
+      "gitObjectType": "blob",
+      "oid": "9d37ccb871b7117c183ded4a3928fc5665e01420"
+    },
+    "tests/e2e/video-cue-still.spec.ts": {
+      "gitObjectType": "blob",
+      "oid": "629f0d6763f2c621a0307c90c8b1ff8015059207"
+    },
+    "tests/e2e/video-cue-crossfade.spec.ts": {
+      "gitObjectType": "blob",
+      "oid": "4b210b80bc8c6a59990fb83571ca8c546a07d3d2"
+    },
+    "tests/e2e/phone-pages.spec.ts": {
+      "gitObjectType": "blob",
+      "oid": "60853189749f6cecd2ff3ba9e7e39dc7f5637890"
+    },
+    "tests/e2e/stream-page.spec.ts": {
+      "gitObjectType": "blob",
+      "oid": "325969919fd8e55c40eefeed8ba424d3e875df3f"
+    },
+    "tests/e2e/stream-pictures.spec.ts": {
+      "gitObjectType": "blob",
+      "oid": "cd84612bef0bcc520e6a9586f1b22a85068a0781"
+    },
+    "tests/e2e/focus-keeper.spec.ts": {
+      "gitObjectType": "blob",
+      "oid": "06da49744e4d2e0d62a3ff8605157f35e4ba9b4d"
+    },
+    "tests/e2e/focus-review.spec.ts": {
+      "gitObjectType": "blob",
+      "oid": "1d7faa9ec51b0c3cd0f6bd332843b2b16e8dd74e"
+    },
+    "tests/e2e/live-sections.spec.ts": {
+      "gitObjectType": "blob",
+      "oid": "479983b8c93795110ef66409c666cd966a947908"
+    },
+    "tests/e2e/operator-fit.spec.ts": {
+      "gitObjectType": "blob",
+      "oid": "6ecfdde7b93d5c895ef117aad236da6e1c051889"
+    },
+    "tests/e2e/a11y-keyboard.spec.ts": {
+      "gitObjectType": "blob",
+      "oid": "883aa40ac147531c397fa0f3fc2f7b54f584057c"
+    },
+    "tests/e2e/library-folder-playlist.spec.ts": {
+      "gitObjectType": "blob",
+      "oid": "f0599aef7a64d0a1faf6e5a9446fa7a596aa7427"
+    },
+    "tests/e2e/live-column.spec.ts": {
+      "gitObjectType": "blob",
+      "oid": "0b22bc89d7f4c3186d2e5d9f8218de953add7829"
+    },
+    "tests/e2e/live-column-widths.spec.ts": {
+      "gitObjectType": "blob",
+      "oid": "2880a4337a720f40f1eb99c6cc71d36febf7b344"
+    },
+    "tests/e2e/notices.spec.ts": {
+      "gitObjectType": "blob",
+      "oid": "9f046688195529e17d5800b11d6eac4aa42301eb"
+    },
+    "tests/e2e/import-notices.spec.ts": {
+      "gitObjectType": "blob",
+      "oid": "d5bfc1bec237d2b8dd9d3bf458079c6b8506cfbd"
+    },
+    "tests/e2e/status-bar-review.spec.ts": {
+      "gitObjectType": "blob",
+      "oid": "dcbc565c156fec8aca24a087bfe2a502b54e8a6f"
+    },
+    "tests/e2e/status-bar-still.spec.ts": {
+      "gitObjectType": "blob",
+      "oid": "19d82577c694d41d72a54e38dc92df469eb06a6a"
+    },
+    "src/main/engine/video-cue.test.ts": {
+      "gitObjectType": "blob",
+      "oid": "19e8d10122d483541be2f31afbb5f225a898e300"
+    },
+    "src/main/engine/video-cue-edits.test.ts": {
+      "gitObjectType": "blob",
+      "oid": "439378028243793f745306e880c15b644a8eb296"
+    },
+    "src/main/engine/show-engine.test.ts": {
+      "gitObjectType": "blob",
+      "oid": "83fa9bb7a48d13088bc7d4c089a077b2b3102556"
+    },
+    "src/main/recovery/live-state.test.ts": {
+      "gitObjectType": "blob",
+      "oid": "26a365d7a82df3ff1783d5b17bf0346361c48cf5"
+    },
+    "src/shared/keymap.test.ts": {
+      "gitObjectType": "blob",
+      "oid": "9e80c50ddd9ff3907e39c0865474759be35c4839"
+    },
+    "src/shared/window-keys.test.ts": {
+      "gitObjectType": "blob",
+      "oid": "20c5bee40f3ee2a6fa7de9b98d4ec29dd2f89852"
+    },
+    "src/shared/video-cue-frames.test.ts": {
+      "gitObjectType": "blob",
+      "oid": "162454016ce907c37ce28ec39dd761a075bdb6cc"
+    },
+    "src/shared/engine/mirror.test.ts": {
+      "gitObjectType": "blob",
+      "oid": "fbef9b37c3e95f96fd7e0170572e5f460ff061ff"
+    },
+    "src/shared/practice.test.ts": {
+      "gitObjectType": "blob",
+      "oid": "a3f7d9382e71004471ab1b13b6294721e0d573fd"
+    },
+    "src/renderer/src/operator/useKeymap.test.ts": {
+      "gitObjectType": "blob",
+      "oid": "80259a80df5a8d62ced4994eddd7890807a3aff5"
+    },
+    "src/renderer/src/operator/cue-go-action.test.ts": {
+      "gitObjectType": "blob",
+      "oid": "84c3aa17fb7a2e57ba8b269eb4059cf977cc14eb"
+    },
+    "src/renderer/src/operator/actions-import.test.ts": {
+      "gitObjectType": "blob",
+      "oid": "f526cb2f2b44052ccea6121f60dc21c3866c640b"
+    },
+    "src/renderer/src/operator/keys-sheet.test.ts": {
+      "gitObjectType": "blob",
+      "oid": "bc75cc2e6afb89142fd4f87cfa3cdfcebf4f1250"
+    },
+    "src/renderer/src/engine/engine-store.test.ts": {
+      "gitObjectType": "blob",
+      "oid": "00ae905af6e9082bbe8fc16938d30ad0463e45e9"
+    },
+    "src/renderer/src/engine/engine-store-cue.test.ts": {
+      "gitObjectType": "blob",
+      "oid": "7168aa585d58e4fdc548a424aadf6d3b133fc0c4"
+    },
+    "src/renderer/src/render/cue-started.test.ts": {
+      "gitObjectType": "blob",
+      "oid": "8a7f77ccaa2303ac0e7cb86b97e528286966ac5a"
+    },
+    "src/renderer/src/audio/cue-start-sounds.test.ts": {
+      "gitObjectType": "blob",
+      "oid": "c9ac833c783915b33911be2e4754e805075121c4"
+    },
+    "src/main/menu-keys.test.ts": {
+      "gitObjectType": "blob",
+      "oid": "74eabbfdbaac2bee072ca2a843270a33c71eac65"
+    },
+    "src/main/guide.test.ts": {
+      "gitObjectType": "blob",
+      "oid": "ac4045748d93a2d79b83a4f741570036b554dc41"
+    },
+    "src/main/keys-manual.test.ts": {
+      "gitObjectType": "blob",
+      "oid": "ddaaa4eebfb5f3949e6f6e007c08ee5f803b670a"
+    },
+    "src/renderer/src/help/card-place.test.ts": {
+      "gitObjectType": "blob",
+      "oid": "d212d6d8aee2b342d950e27e5d54b8f531d2813d"
+    },
+    "src/renderer/src/help/help-menu.test.ts": {
+      "gitObjectType": "blob",
+      "oid": "5bd32412d00d48d94cb959c0f048d31dd64cfdd0"
+    },
+    "src/renderer/src/help/help-store.test.ts": {
+      "gitObjectType": "blob",
+      "oid": "4b79fdbc1db9b99d48f4837b69b7684f1f4e177f"
+    },
+    "src/renderer/src/help/help-switch.test.ts": {
+      "gitObjectType": "blob",
+      "oid": "2e163d24228cb1bb559e295eaf0265798fdbfb3b"
+    },
+    "src/renderer/src/help/what-is-this-interaction.test.ts": {
+      "gitObjectType": "blob",
+      "oid": "33d11eac7cd7a7b3720edecc44500fa206aef37c"
+    },
+    "src/renderer/src/help/what-is-this-target.test.ts": {
+      "gitObjectType": "blob",
+      "oid": "dd6797a72f2e7a71e016c778ae4898525b13bf4a"
+    },
+    "src/renderer/src/help/what-is-this.test.ts": {
+      "gitObjectType": "blob",
+      "oid": "6f84b1be9c154e326c38904feee5404847140af2"
+    },
+    "src/renderer/src/operator/LiveColumn.test.ts": {
+      "gitObjectType": "blob",
+      "oid": "3a7ca248751f73abbcc27d5f2dab26b901c718f8"
+    },
+    "src/renderer/src/operator/live-stand.test.ts": {
+      "gitObjectType": "blob",
+      "oid": "998b4c9fd23a7cec6aabca1f6f097d9c97d9e0eb"
+    },
+    "src/renderer/src/library/import-notices.test.ts": {
+      "gitObjectType": "blob",
+      "oid": "d2ee978e8b8133896b0d47b1323a3f9ff365b22b"
+    },
+    "src/renderer/src/operator/import-status-text.test.ts": {
+      "gitObjectType": "blob",
+      "oid": "a86a197df6afb680dcc80fc3e9c85b52e1be75a2"
+    },
+    "src/main/status-bar-layout.test.ts": {
+      "gitObjectType": "blob",
+      "oid": "b0b522143dd60624446a8e794915b421fb9bdc73"
+    },
+    "src/main/import/automatic-notices.test.ts": {
+      "gitObjectType": "blob",
+      "oid": "2b4da47b30cfc5cdd499388e9fcf88ebbff6440f"
+    }
+  },
+  "withdrawal_requested": "2026-11-30 23:07:53 AEDT",
+  "windows1_result": {
+    "run": 46414815038,
+    "status": "completed",
+    "conclusion": "cancelled",
+    "source": "0cb58013573fa35cc7cec4504b935a18dc60412d",
+    "use": "old-source information only; superseded by item42 MUST; ask1/2 remains used",
+    "native_counts": null
+  }
+}

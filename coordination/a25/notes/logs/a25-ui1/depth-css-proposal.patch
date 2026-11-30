@@ -1,0 +1,52 @@
+diff --git a/src/renderer/src/styles/look-depth.css b/src/renderer/src/styles/look-depth.css
+--- a/src/renderer/src/styles/look-depth.css
++++ b/src/renderer/src/styles/look-depth.css
+@@ -149,18 +149,24 @@
+   }
+   /*
+    * The panels' rounded corners, with no rounded clip (the release lead's review, S1: a rounded clip over a column's
+-   * scrolling parts may cost a layer drawn afresh at every frame): each column stays square and clips square, and a
+-   * no-blur ring of the ground's own colour lies over its four corners, above whatever reaches them.
+-   */
+-  :root[data-window-look='depth']
+-    :is([data-testid='column-left'], [data-testid='column-middle'], [data-testid='column-right'])::after {
++   * scrolling parts may cost a layer drawn afresh at every frame): square inner viewports keep content inside all
++   * four arcs, and a no-blur ground ring lies under that content. Verify the actual joined GPU/layer result.
++   */
++  :root[data-window-look='depth']
++    :is([data-testid='column-left'], [data-testid='column-middle'], [data-testid='column-right'])::before {
+     content: '';
+     position: absolute;
+     inset: 0;
+-    z-index: 100;
++    z-index: -1;
+     border-radius: var(--radius-panel);
+     box-shadow: 0 0 0 var(--radius-panel) var(--depth-ground);
+     pointer-events: none;
++  }
++  /* Square inner viewports protect all four arcs; the middle's popup anchor remains a direct last child. */
++  :root[data-window-look='depth']
++    :is([data-depth-column-content], [data-testid='column-middle'] > main) {
++    margin: var(--depth-gap);
++    overflow: clip;
+   }
+   :root[data-window-look='depth'] :is([data-testid='column-middle'], [data-testid='column-right']) {
+     overflow: clip;
+@@ -277,7 +283,7 @@
+    * column's edge and gaps drawn as before, the picture where it was before Depth.
+    */
+   :root[data-window-look='depth'] [data-testid='column-right'] [data-testid='live-preview'] {
+-    margin-inline: calc(-1 * var(--depth-gap));
++    margin-inline: calc(-2 * var(--depth-gap));
+   }
+   /*
+    * Back, Next and the next picture's row, and Oops's line, reach the gaps' room back with it, so Back and Oops start at
+@@ -288,7 +294,7 @@
+   :root[data-window-look='depth']
+     [data-testid='column-right']
+     :is(:has(> [data-testid='show-back']), :has(> [data-testid='show-oops'])) {
+-    padding-inline: calc(var(--spacing) * 3 - var(--depth-gap));
++    padding-inline: calc(var(--spacing) * 3 - 2 * var(--depth-gap));
+   }
+   :root[data-window-look='depth'] [data-testid='live-preview'].border-live-edge {
+     box-shadow:

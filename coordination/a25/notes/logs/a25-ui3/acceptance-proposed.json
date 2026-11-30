@@ -1,0 +1,102 @@
+{
+  "date": "2026-11-30 22:39:00 AEDT",
+  "branch": "s59-a25-ui3",
+  "head": "691cd6eb9da8ff2b87cf379ab349c71d18773052",
+  "status": "BLOCKED; not submitted. Required owner documentation tests fail. Source-owner handoffs remain OPEN.",
+  "repeat": 1,
+  "specs": [
+    "tests/e2e/a25-ui3-followups.spec.ts",
+    "tests/e2e/keys-sheet.spec.ts",
+    "tests/e2e/help-switch.spec.ts",
+    "tests/e2e/what-is-this.spec.ts",
+    "tests/e2e/middle-help.spec.ts",
+    "tests/e2e/playlist-head.spec.ts",
+    "tests/e2e/library.spec.ts",
+    "tests/e2e/video-cue-loop-at-once.spec.ts",
+    "tests/e2e/video-cue-still.spec.ts",
+    "tests/e2e/video-cue-crossfade.spec.ts",
+    "tests/e2e/phone-pages.spec.ts",
+    "tests/e2e/stream-page.spec.ts",
+    "tests/e2e/stream-pictures.spec.ts",
+    "tests/e2e/focus-keeper.spec.ts",
+    "tests/e2e/focus-review.spec.ts",
+    "tests/e2e/live-sections.spec.ts",
+    "tests/e2e/operator-fit.spec.ts",
+    "tests/e2e/a11y-keyboard.spec.ts",
+    "tests/e2e/library-folder-playlist.spec.ts"
+  ],
+  "units": [
+    "src/main/engine/video-cue.test.ts",
+    "src/main/engine/video-cue-edits.test.ts",
+    "src/main/engine/show-engine.test.ts",
+    "src/main/recovery/live-state.test.ts",
+    "src/shared/keymap.test.ts",
+    "src/shared/window-keys.test.ts",
+    "src/shared/video-cue-frames.test.ts",
+    "src/shared/engine/mirror.test.ts",
+    "src/shared/practice.test.ts",
+    "src/renderer/src/operator/useKeymap.test.ts",
+    "src/renderer/src/operator/cue-go-action.test.ts",
+    "src/renderer/src/operator/actions-import.test.ts",
+    "src/renderer/src/operator/keys-sheet.test.ts",
+    "src/renderer/src/engine/engine-store.test.ts",
+    "src/renderer/src/engine/engine-store-cue.test.ts",
+    "src/renderer/src/render/cue-started.test.ts",
+    "src/renderer/src/audio/cue-start-sounds.test.ts",
+    "src/main/menu-keys.test.ts",
+    "src/main/guide.test.ts",
+    "src/main/keys-manual.test.ts",
+    "src/renderer/src/help/card-place.test.ts",
+    "src/renderer/src/help/help-menu.test.ts",
+    "src/renderer/src/help/help-store.test.ts",
+    "src/renderer/src/help/help-switch.test.ts",
+    "src/renderer/src/help/what-is-this-interaction.test.ts",
+    "src/renderer/src/help/what-is-this-target.test.ts",
+    "src/renderer/src/help/what-is-this.test.ts"
+  ],
+  "requests": {
+    "windows": [],
+    "macos": []
+  },
+  "local": {
+    "units": {
+      "files": 27,
+      "passed": 363,
+      "failed": 2,
+      "skipped": 0,
+      "log": "checks-ui3-final.log",
+      "failed_tests": [
+        "src/main/guide.test.ts: operator guide names a key for every action",
+        "src/main/keys-manual.test.ts: operator keymap table"
+      ]
+    },
+    "native": {
+      "first": {
+        "passed": 4,
+        "failed": 0,
+        "skipped": 0,
+        "log": "native-first.log",
+        "source_head": "e105a73cc7c6014bbc849e25e19554c35137e5bd"
+      },
+      "retained_measurements": {
+        "passed": 2,
+        "failed": 0,
+        "skipped": 0,
+        "log": "measurements-retained.log",
+        "note": "Only diagnostic stdout/heading-part measurements added; prior four cases passed on first attempt. Tested working source committed as 691cd6eb9da8ff2b87cf379ab349c71d18773052"
+      }
+    },
+    "static": "node/web typechecks and build 0 in checks-ui3-final; exact nonincremental e2e typecheck, eslint and Prettier 0 in retained-measurement locked run; Unicode and diff checks 0"
+  },
+  "open": [
+    "Shared documentation integration (including two failing required key documentation tests)",
+    "Item55 Library keepRoom and item54 motionpanels claimed callers",
+    "Item54 remaining liverows2/livelooks/flowscroll/ui2 callers/comments integration",
+    "Measured long-notice Go clipping/hit-target defect belongs to liverows2",
+    "Owner deferred item13 and title reclaim to alpha.26"
+  ],
+  "owner_answers": {
+    "13": "Defer all redesign to alpha.26 (Recommended)",
+    "55_title": "Keep current layout; defer title reclaim to alpha.26 (Recommended)"
+  }
+}

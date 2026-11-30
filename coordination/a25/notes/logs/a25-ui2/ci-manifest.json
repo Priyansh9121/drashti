@@ -1,0 +1,153 @@
+{
+  "sha": "ca9e8ebeab0b370068a76c974e42ec94d74e4d81",
+  "tree": "f7ec7864e16a9205b7d3e6f4486266a34456012a",
+  "baseAtCreation": "74c3b35346829dcfa42343b12e4c030321b359a4",
+  "latestPhase1": "0be926329aac64a56f65faed5e1e099b20efa546",
+  "baseUpdate": "COMPLETE via owner explicit approval; merge6e066cb3d contains current phase1 0be926329",
+  "specs": [
+    "tests/e2e/a25-ui2-bar-spacing.spec.ts",
+    "tests/e2e/bottom-bar.spec.ts",
+    "tests/e2e/bar-looks.spec.ts",
+    "tests/e2e/simple-mode.spec.ts",
+    "tests/e2e/simple-features.spec.ts",
+    "tests/e2e/help-switch.spec.ts",
+    "tests/e2e/focus-keeper.spec.ts",
+    "tests/e2e/remote-mirror.spec.ts",
+    "tests/e2e/look-depth.spec.ts",
+    "tests/e2e/live-sections.spec.ts",
+    "tests/e2e/operator-fit.spec.ts",
+    "tests/e2e/a11y-keyboard.spec.ts",
+    "tests/e2e/what-is-this.spec.ts"
+  ],
+  "units": [
+    "src/renderer/src/operator/layer-clears.test.ts",
+    "src/renderer/src/help/what-is-this.test.ts",
+    "src/renderer/src/help/what-is-this-interaction.test.ts",
+    "src/renderer/src/help/what-is-this-target.test.ts",
+    "src/renderer/src/help/card-place.test.ts",
+    "src/renderer/src/help/help-store.test.ts",
+    "src/renderer/src/ui/focus-keeper.test.ts",
+    "src/main/motion.test.ts",
+    "src/main/strings.test.ts",
+    "src/main/words.test.ts",
+    "src/main/contrast.test.ts",
+    "src/shared/appearance/rules.test.ts",
+    "src/main/look-depth.test.ts"
+  ],
+  "localUnits": 649,
+  "localOwnE2E": "8/0/0, 1992 captured combinations; 544 per Pro context,120 per Simple context,6 matrix contexts plus measurements/approved-B test",
+  "checks": "joined-final1 ALL CLEAN;13 files/649 units; all3 types/lint/format/build/Unicode/diff clean",
+  "requests": {
+    "windows": "a25-ui2-1130-122837-86956",
+    "macos": "a25-ui2-1130-122837-86934"
+  },
+  "allowanceUsed": {
+    "windows": 2,
+    "macos": 2
+  },
+  "initialRequests": {
+    "windows": {
+      "id": "a25-ui2-1130-121538-79121",
+      "status": "WITHDRAWN"
+    },
+    "macos": {
+      "id": "a25-ui2-1130-121538-79098",
+      "status": "WITHDRAWN"
+    }
+  },
+  "fullMatrixStates": 31872,
+  "runs": {
+    "windows": {
+      "run": 46335167703,
+      "dispatcher": "9f05cb545100352f9fc2adb1d497a936aabd7f79",
+      "ubuntuJob": 141573741450,
+      "secretJob": 141573741142,
+      "treeVerified": true,
+      "url": "https://github.com/Priyansh9121/drashti/actions/runs/46335167703",
+      "ubuntuCounts": {
+        "filesPassed": 1198,
+        "filesSkipped": 2,
+        "testsPassed": 10422,
+        "testsSkipped": 32,
+        "testsFailed": 0,
+        "retryMarkers": 0
+      },
+      "platformJob": 141577837631,
+      "verdict": "success",
+      "platformCounts": {
+        "unitFiles": 13,
+        "unitPassed": 649,
+        "unitFailed": 0,
+        "unitSkipped": 0,
+        "e2ePassed": 165,
+        "e2eFailed": 0,
+        "e2eFlaky": 0,
+        "e2eSkipped": 0,
+        "retryMarkers": 0,
+        "bySpec": {
+          "tests/e2e/a25-ui2-bar-spacing.spec.ts": 98,
+          "tests/e2e/bottom-bar.spec.ts": 4,
+          "tests/e2e/bar-looks.spec.ts": 2,
+          "tests/e2e/simple-mode.spec.ts": 5,
+          "tests/e2e/simple-features.spec.ts": 3,
+          "tests/e2e/help-switch.spec.ts": 5,
+          "tests/e2e/focus-keeper.spec.ts": 6,
+          "tests/e2e/remote-mirror.spec.ts": 7,
+          "tests/e2e/look-depth.spec.ts": 2,
+          "tests/e2e/live-sections.spec.ts": 3,
+          "tests/e2e/operator-fit.spec.ts": 16,
+          "tests/e2e/a11y-keyboard.spec.ts": 8,
+          "tests/e2e/what-is-this.spec.ts": 6
+        },
+        "exactMatrixContexts": 96,
+        "combinations": 31872
+      }
+    },
+    "macos": {
+      "run": 46335139508,
+      "dispatcher": "7a812f7cc83902f2a9f59c29964b4e70b45c4d0f",
+      "ubuntuJob": 141573645115,
+      "secretJob": 141573644925,
+      "treeVerified": true,
+      "url": "https://github.com/Priyansh9121/drashti/actions/runs/46335139508",
+      "ubuntuCounts": {
+        "filesPassed": 1198,
+        "filesSkipped": 2,
+        "testsPassed": 10422,
+        "testsSkipped": 32,
+        "testsFailed": 0,
+        "retryMarkers": 0
+      },
+      "platformJob": 141577763819,
+      "verdict": "success",
+      "platformCounts": {
+        "unitFiles": 13,
+        "unitPassed": 649,
+        "unitFailed": 0,
+        "unitSkipped": 0,
+        "e2ePassed": 165,
+        "e2eFailed": 0,
+        "e2eFlaky": 0,
+        "e2eSkipped": 0,
+        "retryMarkers": 0,
+        "bySpec": {
+          "tests/e2e/a25-ui2-bar-spacing.spec.ts": 98,
+          "tests/e2e/bottom-bar.spec.ts": 4,
+          "tests/e2e/bar-looks.spec.ts": 2,
+          "tests/e2e/simple-mode.spec.ts": 5,
+          "tests/e2e/simple-features.spec.ts": 3,
+          "tests/e2e/help-switch.spec.ts": 5,
+          "tests/e2e/focus-keeper.spec.ts": 6,
+          "tests/e2e/remote-mirror.spec.ts": 7,
+          "tests/e2e/look-depth.spec.ts": 2,
+          "tests/e2e/live-sections.spec.ts": 3,
+          "tests/e2e/operator-fit.spec.ts": 16,
+          "tests/e2e/a11y-keyboard.spec.ts": 8,
+          "tests/e2e/what-is-this.spec.ts": 6
+        },
+        "exactMatrixContexts": 96,
+        "combinations": 31872
+      }
+    }
+  }
+}

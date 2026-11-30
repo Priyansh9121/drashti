@@ -1,0 +1,12 @@
+PROPOSED ONLY — not applied to the claimed stylesheet.
+
+CSS owner: livelooks / release lead.
+Baseline stylesheet: c1c81e4e70bd88dd4deaf1316c0f5d6dcd340ed2, unchanged at current CSS-owner 21789995726b7104339373b2e7f632fdc7dec2c3. The patch passes git apply --check against an isolated copy of that exact stylesheet; this is not rendered/GPU evidence.
+
+This patch prepares item19/53: static outer ::before/-1 ring, square4px inner room at left/right wrappers and existing middle main, plus picture/Back/Next/Oops compensation. The chat popup remains the middle column's direct last child; its existing unit is unchanged.
+
+Pair with ui1's corrected Layout. The moving-light owner must include column-middle > main in its separate inner-host inventory. Do not animate the outer ring or apply a rounded full-column scrolling clip.
+
+Still required: actual Library+Undo/slide-grid/coloured-row corners at both scrolled ends; latest joined liverows2 cue/zoom stability; all old pointer-free/3px fixtures, fixed show hit boxes, 300px LIVE minimum, alignment/no sideways overflow/hysteresis; Mac deck-cover-pipelines/stream-panel-warm/warm-up zero-new-pipeline checks. No layer/pipeline improvement is claimed from this patch text.
+
+Depth-all/native-palette/pure-white/stronger-ring activation is separate pending matching CSS, service, UI/schema and acceptance integration. Exact proposals and owner answers are in N/reports/a25-ui1-progress.md. No tests or thresholds are waived by this artifact.

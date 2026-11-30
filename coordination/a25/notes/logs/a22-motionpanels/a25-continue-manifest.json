@@ -1,0 +1,72 @@
+{
+  "authorization": "22:09 30 Nov release lead; exactly one replacement Windows repeat1 and one Mac repeat3",
+  "who": "a22-motionpanels",
+  "branch": "s59-a22-motionpanels",
+  "source": "1088cbfd11b2efcc623a5cda98908346a03907b0",
+  "tree": "7ecdd78ba25744deb5b3cf122abe8f886ded0bd2",
+  "phase1": "e327ffe93b1126af974ce294d71a1201181173b2",
+  "specs": [
+    "tests/e2e/motion.spec.ts",
+    "tests/e2e/live-sections.spec.ts",
+    "tests/e2e/operator-fit.spec.ts",
+    "tests/e2e/a11y-keyboard.spec.ts",
+    "tests/e2e/small-window.spec.ts",
+    "tests/e2e/library.spec.ts",
+    "tests/e2e/playlists.spec.ts",
+    "tests/e2e/playlist-rows.spec.ts",
+    "tests/e2e/playlist-drag.spec.ts",
+    "tests/e2e/library-and-tools.spec.ts",
+    "tests/e2e/look-depth.spec.ts",
+    "tests/e2e/warm-up.spec.ts",
+    "tests/e2e/motionpanels.spec.ts",
+    "tests/e2e/deck-cover-pipelines.spec.ts",
+    "tests/e2e/stream-panel-warm.spec.ts",
+    "tests/e2e/motionpanels-warm-pipelines.spec.ts"
+  ],
+  "units": [
+    "src/renderer/src/ui/structure-motion.test.ts",
+    "src/renderer/src/ui/fold.test.ts",
+    "src/renderer/src/ui/copy-look.test.ts",
+    "src/main/motion.test.ts",
+    "src/renderer/src/operator/PanelWarmUp.test.ts",
+    "src/main/motionpanels-policy.test.ts",
+    "src/renderer/src/ui/structure-probe.test.ts",
+    "src/renderer/src/render/warm-up.test.ts",
+    "src/renderer/src/render/warm-up-deck.test.ts",
+    "src/renderer/src/render/warm-up-boundary.test.ts",
+    "src/renderer/src/ui/structure-warm-up.test.ts"
+  ],
+  "expectedUnitTestsPerRun": 144,
+  "requests": [
+    {
+      "os": "windows",
+      "repeat": 1,
+      "id": "a22-motionpanels-1130-221154-18769",
+      "submittedAt": "2026-11-30T22:11:54+11:00",
+      "request": {
+        "who": "a22-motionpanels",
+        "branch": "s59-a22-motionpanels",
+        "sha": "1088cbfd11b2efcc623a5cda98908346a03907b0",
+        "os": "windows",
+        "specs": "tests/e2e/motion.spec.ts tests/e2e/live-sections.spec.ts tests/e2e/operator-fit.spec.ts tests/e2e/a11y-keyboard.spec.ts tests/e2e/small-window.spec.ts tests/e2e/library.spec.ts tests/e2e/playlists.spec.ts tests/e2e/playlist-rows.spec.ts tests/e2e/playlist-drag.spec.ts tests/e2e/library-and-tools.spec.ts tests/e2e/look-depth.spec.ts tests/e2e/warm-up.spec.ts tests/e2e/motionpanels.spec.ts tests/e2e/deck-cover-pipelines.spec.ts tests/e2e/stream-panel-warm.spec.ts tests/e2e/motionpanels-warm-pipelines.spec.ts",
+        "unit": "src/renderer/src/ui/structure-motion.test.ts src/renderer/src/ui/fold.test.ts src/renderer/src/ui/copy-look.test.ts src/main/motion.test.ts src/renderer/src/operator/PanelWarmUp.test.ts src/main/motionpanels-policy.test.ts src/renderer/src/ui/structure-probe.test.ts src/renderer/src/render/warm-up.test.ts src/renderer/src/render/warm-up-deck.test.ts src/renderer/src/render/warm-up-boundary.test.ts src/renderer/src/ui/structure-warm-up.test.ts",
+        "repeat": "1"
+      }
+    },
+    {
+      "os": "macos",
+      "repeat": 3,
+      "id": "a22-motionpanels-1130-221154-18781",
+      "submittedAt": "2026-11-30T22:11:54+11:00",
+      "request": {
+        "who": "a22-motionpanels",
+        "branch": "s59-a22-motionpanels",
+        "sha": "1088cbfd11b2efcc623a5cda98908346a03907b0",
+        "os": "macos",
+        "specs": "tests/e2e/motion.spec.ts tests/e2e/live-sections.spec.ts tests/e2e/operator-fit.spec.ts tests/e2e/a11y-keyboard.spec.ts tests/e2e/small-window.spec.ts tests/e2e/library.spec.ts tests/e2e/playlists.spec.ts tests/e2e/playlist-rows.spec.ts tests/e2e/playlist-drag.spec.ts tests/e2e/library-and-tools.spec.ts tests/e2e/look-depth.spec.ts tests/e2e/warm-up.spec.ts tests/e2e/motionpanels.spec.ts tests/e2e/deck-cover-pipelines.spec.ts tests/e2e/stream-panel-warm.spec.ts tests/e2e/motionpanels-warm-pipelines.spec.ts",
+        "unit": "src/renderer/src/ui/structure-motion.test.ts src/renderer/src/ui/fold.test.ts src/renderer/src/ui/copy-look.test.ts src/main/motion.test.ts src/renderer/src/operator/PanelWarmUp.test.ts src/main/motionpanels-policy.test.ts src/renderer/src/ui/structure-probe.test.ts src/renderer/src/render/warm-up.test.ts src/renderer/src/render/warm-up-deck.test.ts src/renderer/src/render/warm-up-boundary.test.ts src/renderer/src/ui/structure-warm-up.test.ts",
+        "repeat": "3"
+      }
+    }
+  ]
+}

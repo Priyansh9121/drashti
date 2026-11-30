@@ -1,0 +1,71 @@
+{
+  "who": "a22-motionpanels",
+  "worktree": "a22-motionpanels",
+  "branch": "s59-a22-motionpanels",
+  "os": "windows",
+  "repeat": 1,
+  "specs": [
+    "tests/e2e/motion.spec.ts",
+    "tests/e2e/live-sections.spec.ts",
+    "tests/e2e/operator-fit.spec.ts",
+    "tests/e2e/a11y-keyboard.spec.ts",
+    "tests/e2e/small-window.spec.ts",
+    "tests/e2e/library.spec.ts",
+    "tests/e2e/playlists.spec.ts",
+    "tests/e2e/playlist-rows.spec.ts",
+    "tests/e2e/playlist-drag.spec.ts",
+    "tests/e2e/library-and-tools.spec.ts",
+    "tests/e2e/look-depth.spec.ts",
+    "tests/e2e/warm-up.spec.ts",
+    "tests/e2e/motionpanels.spec.ts"
+  ],
+  "units": [
+    "src/renderer/src/ui/structure-motion.test.ts",
+    "src/renderer/src/ui/fold.test.ts",
+    "src/renderer/src/ui/copy-look.test.ts",
+    "src/main/motion.test.ts",
+    "src/renderer/src/operator/PanelWarmUp.test.ts",
+    "src/main/motionpanels-policy.test.ts"
+  ],
+  "sha": "4689717ed6c83f4bbee4166f3da433ec6acf09eb",
+  "status": "WINDOWS_GREEN",
+  "previousAsk": "a22-motionpanels-1128-092913-71171",
+  "previousRunId": 46076966220,
+  "reason": "One-line test correction after the authorized request proved a strict-mode locator failure. All panel markers must be gone under Off; no assertion or timeout weakened.",
+  "localChecks": {
+    "name": "motionpanels-tab-guard",
+    "typechecks": 3,
+    "lint": "pass",
+    "format": "pass",
+    "unitFiles": 6,
+    "unitPassed": 75,
+    "unitFailed": 0,
+    "build": "pass",
+    "unicode": "pass",
+    "gitDiff": "pass"
+  },
+  "askId": "a22-motionpanels-1128-100026-95755",
+  "submittedAt": "2026-11-28T10:00:26+1100",
+  "authorization": "Release lead 09:58 28 Nov, recorded in a22-motionpanels-progress.md; owner explicitly requested continuation.",
+  "runId": 46080045718,
+  "runUrl": "https://github.com/Priyansh9121/drashti/actions/runs/46080045718",
+  "testedCommit": "9f931cedf4cad9dff1f112b85a9de3b170b131b9",
+  "sourceTree": "f6f26521da160826cef392464b85665410c5bb69",
+  "sameSourceTree": true,
+  "windowsJobId": 140781428086,
+  "windowsE2E": {
+    "passed": 109,
+    "failed": 0,
+    "flaky": 0,
+    "skipped": 0,
+    "retryCount": 0
+  },
+  "windowsUnits": {
+    "files": 6,
+    "passed": 75,
+    "failed": 0
+  },
+  "macQueued": true,
+  "verifiedAt": "2026-11-28T10:34:21+1100",
+  "evidence": "logs/a22-motionpanels/windows-followup-evidence.json"
+}

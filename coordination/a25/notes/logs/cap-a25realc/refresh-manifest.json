@@ -1,0 +1,54 @@
+{
+  "piece": "caprealc",
+  "who": "cap-a25realc",
+  "branch": "s59-cap-a25realc",
+  "sha": "e327ffe93b1126af974ce294d71a1201181173b2",
+  "tree": "295e4857babbd9d799b91cbb18386c8402996f65",
+  "specs": [
+    "tests/e2e/caption-ai-chain.spec.ts",
+    "tests/e2e/caption-ai-real.spec.ts",
+    "tests/e2e/captions-ai.spec.ts",
+    "tests/e2e/captions.spec.ts",
+    "tests/e2e/captions-coordinator.spec.ts",
+    "tests/e2e/indic-captions.spec.ts",
+    "tests/e2e/record-sound.spec.ts",
+    "tests/e2e/no-sound.spec.ts",
+    "tests/e2e/sound-levels.spec.ts",
+    "tests/e2e/stream-program.spec.ts",
+    "tests/e2e/live-sections.spec.ts",
+    "tests/e2e/operator-fit.spec.ts",
+    "tests/e2e/a11y-keyboard.spec.ts"
+  ],
+  "units": [
+    "src/main/stream-test-sound.test.ts",
+    "src/main/testing/route-c-placement.test.ts",
+    "src/main/testing/route-c-frames.test.ts",
+    "src/main/release-checks/route-c-workflow.test.ts",
+    "src/main/fake-sound.test.ts",
+    "src/main/switches.test.ts"
+  ],
+  "planned_repeat": {
+    "windows": 1,
+    "macos": 2
+  },
+  "allowance": {
+    "windows": 2,
+    "macos": 2
+  },
+  "requests": [
+    {
+      "id": "cap-a25realc-1130-195504-87950",
+      "os": "windows",
+      "repeat": 1
+    },
+    {
+      "id": "cap-a25realc-1130-195504-87960",
+      "os": "macos",
+      "repeat": 2
+    }
+  ],
+  "previous_checked_sha": "0be926329aac64a56f65faed5e1e099b20efa546",
+  "merged_phase1": "e327ffe93b1126af974ce294d71a1201181173b2",
+  "status": "BLOCKED",
+  "final_line": "BLOCKED: s59-cap-a25realc e327ffe93b1126af974ce294d71a1201181173b2; Windows cap-a25realc-1130-195504-87950 e2e 53/0/0; Mac cap-a25realc-1130-195504-87960 e2e 105/0/1 (repeat 2): Gujarati real Route C entered busy/rest and never settled the final clip; recommend investigate and fix the Mac real-model overrun before the remaining Windows/Mac ask (1/2 used each); no verdict or timeout change."
+}

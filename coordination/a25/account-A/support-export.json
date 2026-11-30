@@ -1,0 +1,216 @@
+{
+  "updated": "2026-11-30 23:09:14 AEDT",
+  "files": [
+    {
+      "path": "bin/kit-swap-a25.sh",
+      "originalSha256": "7734a2ab6d0f19f1dd5b1a22f6a956e83c9a60b7a2cd950218800c53ffcd91b1",
+      "exportSha256": "458309403ae983d812693372ee045dc3acc2defc6f4a6a24445f1da630ac9fd8"
+    },
+    {
+      "path": "bin/plan-edit-a25.py",
+      "originalSha256": "5bb210b2d5c2458a549f52d4c4c724336348fd384ecba141c9a0242f5af9300c",
+      "exportSha256": "d9b6c780e7c16f1a48ede5cc0ebff652e751e691dcc31e5d5a4e9b600634b883"
+    },
+    {
+      "path": "logs/a22-motionpanels/a25-ci1-manifest.json",
+      "originalSha256": "70324b804e9fd55a946345f457b41c8b0af3e868fc58234c3c02dc6d44afa3c8",
+      "exportSha256": "9c5ab0d452d8577aea200ad3ebadb80099cb08bc0c56e71b6fd943f995b354f4"
+    },
+    {
+      "path": "logs/a22-motionpanels/a25-ci2-manifest.json",
+      "originalSha256": "a2e2ffa73951f215b50aab26592ea48488a661c93f24561e548ca16568f85f13",
+      "exportSha256": "e59c4cc40183573ea3847169362330164ffd376cc86a9e62f11957aecc88bd6e"
+    },
+    {
+      "path": "logs/a22-motionpanels/a25-continue-manifest.json",
+      "originalSha256": "8802e2db1487d028ce0c48468f04aabd46215ab1ea7a58e776fceba831086d6a",
+      "exportSha256": "8802e2db1487d028ce0c48468f04aabd46215ab1ea7a58e776fceba831086d6a"
+    },
+    {
+      "path": "logs/a22-motionpanels/a25-review-manifest.json",
+      "originalSha256": "2cb4d12c9e353674e2a312b54f1a5ffe29f078f2c7b060396ce222d6a73ffa4d",
+      "exportSha256": "2cb4d12c9e353674e2a312b54f1a5ffe29f078f2c7b060396ce222d6a73ffa4d"
+    },
+    {
+      "path": "logs/a22-motionpanels/finish-manifests.json",
+      "originalSha256": "f9bf10916fd52ce76c2672da156a9a9b242b3d2debb472afe54fc80443f2ce9c",
+      "exportSha256": "f9bf10916fd52ce76c2672da156a9a9b242b3d2debb472afe54fc80443f2ce9c"
+    },
+    {
+      "path": "logs/a22-motionpanels/review-windows-manifest.json",
+      "originalSha256": "c72b0e32cc87b15981baf9bbb935115fc4d0ad3c93984496ac844a7bd43a8ace",
+      "exportSha256": "c72b0e32cc87b15981baf9bbb935115fc4d0ad3c93984496ac844a7bd43a8ace"
+    },
+    {
+      "path": "logs/a22-motionpanels/windows-followup-manifest.json",
+      "originalSha256": "fde0a608b95abdbbb8a19b0d8e6853d580307889bca0e3eaed5871d137cac9e8",
+      "exportSha256": "fde0a608b95abdbbb8a19b0d8e6853d580307889bca0e3eaed5871d137cac9e8"
+    },
+    {
+      "path": "logs/a22-motionpanels/windows-manifest.json",
+      "originalSha256": "183f3398384d485bc032224a9ab3bc5257e276268f53b216dfae98de31a56e03",
+      "exportSha256": "183f3398384d485bc032224a9ab3bc5257e276268f53b216dfae98de31a56e03"
+    },
+    {
+      "path": "logs/a22-motionpanels/windows-replacement-manifest.json",
+      "originalSha256": "0570b0e9a1df2cea1f44a1e893cf5dd22753586de915b71db0c3a462915a69e7",
+      "exportSha256": "0570b0e9a1df2cea1f44a1e893cf5dd22753586de915b71db0c3a462915a69e7"
+    },
+    {
+      "path": "logs/a25-livelooks/ci-manifest.json",
+      "originalSha256": "309c31d12e96cca4a79e46efe3160c25cfdd4665bedb36c613d5c32c7b9a370f",
+      "exportSha256": "38754bce9506efde72dd28932e6104a620d3bce46998edcae6021685698e7a3c"
+    },
+    {
+      "path": "logs/a25-ui1/depth-css-proposal.patch",
+      "originalSha256": "8351902dea7b8be9df49a947cd207af9d62bf002401952028f4b2cb2091c3e5b",
+      "exportSha256": "8351902dea7b8be9df49a947cd207af9d62bf002401952028f4b2cb2091c3e5b"
+    },
+    {
+      "path": "logs/a25-ui1/depth-css-proposal.txt",
+      "originalSha256": "75cd376cfef17e3d6fc7fd9d967c6c022e61ba892d58f51492dac714ca8c0636",
+      "exportSha256": "75cd376cfef17e3d6fc7fd9d967c6c022e61ba892d58f51492dac714ca8c0636"
+    },
+    {
+      "path": "logs/a25-ui2/ci-manifest-initial.json",
+      "originalSha256": "0ef05ea48d06d0b4ddec5b7d7a72b08d3dd61a47581e9229532c9566fe5980ae",
+      "exportSha256": "0ef05ea48d06d0b4ddec5b7d7a72b08d3dd61a47581e9229532c9566fe5980ae"
+    },
+    {
+      "path": "logs/a25-ui2/ci-manifest.json",
+      "originalSha256": "c7a3556813b6da0e3f511f7852949f98ac58f1f7be60b77e0704404bba70767a",
+      "exportSha256": "c7a3556813b6da0e3f511f7852949f98ac58f1f7be60b77e0704404bba70767a"
+    },
+    {
+      "path": "logs/a25-ui2/fixreview-manifest.json",
+      "originalSha256": "c7b9160ca2019731e932496c20f21fed0234afc41566060d022eca1e60b966b7",
+      "exportSha256": "c7b9160ca2019731e932496c20f21fed0234afc41566060d022eca1e60b966b7"
+    },
+    {
+      "path": "logs/a25-ui3/acceptance-proposed.json",
+      "originalSha256": "d0c3e8d8af713faf76806533773b3d690a4571b1b3b03e44283b0967dbd4d423",
+      "exportSha256": "d0c3e8d8af713faf76806533773b3d690a4571b1b3b03e44283b0967dbd4d423"
+    },
+    {
+      "path": "logs/a25-ui3/ci-manifest-final.json",
+      "originalSha256": "f34ffb79c8529f4d186334bad7bb675b3ea8b3d3623903dd68520ef3f89d4f7d",
+      "exportSha256": "f34ffb79c8529f4d186334bad7bb675b3ea8b3d3623903dd68520ef3f89d4f7d"
+    },
+    {
+      "path": "logs/a25-ui3/ci-manifest-windows1-withdrawn.json",
+      "originalSha256": "f34ffb79c8529f4d186334bad7bb675b3ea8b3d3623903dd68520ef3f89d4f7d",
+      "exportSha256": "f34ffb79c8529f4d186334bad7bb675b3ea8b3d3623903dd68520ef3f89d4f7d"
+    },
+    {
+      "path": "logs/a25-wifiqr/ci-manifest-final.json",
+      "originalSha256": "e682292257adbea4c182d2a1431db26eda6b1150c53d94cae40498bce2b851c8",
+      "exportSha256": "e682292257adbea4c182d2a1431db26eda6b1150c53d94cae40498bce2b851c8"
+    },
+    {
+      "path": "logs/a25-wifiqr/ci-manifest-proposed.json",
+      "originalSha256": "a58208bc9da874e41f4e99e07e8cd4526980a8b4ace449ad545fa1155a5c966f",
+      "exportSha256": "a58208bc9da874e41f4e99e07e8cd4526980a8b4ace449ad545fa1155a5c966f"
+    },
+    {
+      "path": "logs/cap-a25realc/diagnose-manifest.json",
+      "originalSha256": "abb8fd0082fd718090620f5920b24afbad58fa1d51162bffff7ddb04412ef02e",
+      "exportSha256": "abb8fd0082fd718090620f5920b24afbad58fa1d51162bffff7ddb04412ef02e"
+    },
+    {
+      "path": "logs/cap-a25realc/refresh-manifest.json",
+      "originalSha256": "55ca33d5302fc4a83450ef95ea298b3e8d2a2d7e48f847e2181184c3b6863057",
+      "exportSha256": "55ca33d5302fc4a83450ef95ea298b3e8d2a2d7e48f847e2181184c3b6863057"
+    },
+    {
+      "path": "logs/lead/a25-motionpanels-windows-certified.json",
+      "originalSha256": "0b261dfb0a0c0c027c8d9f628772b077046b2bad7c9d5d1e019252c5b807b45b",
+      "exportSha256": "0b261dfb0a0c0c027c8d9f628772b077046b2bad7c9d5d1e019252c5b807b45b"
+    },
+    {
+      "path": "logs/lead/a25-prep/generate-joined-manifest.py",
+      "originalSha256": "8b26e9ff1d8833a93b290224d12b114f1ca61dadb8883856235a0455cd57841b",
+      "exportSha256": "7aad7c850970e2d5e76b2904e9a67bd75d80d385051e3d3585961d5838247eb6"
+    },
+    {
+      "path": "logs/lead/a25-prep/platform-unit-baseline.json",
+      "originalSha256": "9271fbc66422e7b9b456ede537b6188a271510e96f998bdfab76acf52acc4812",
+      "exportSha256": "9271fbc66422e7b9b456ede537b6188a271510e96f998bdfab76acf52acc4812"
+    },
+    {
+      "path": "release/kit-a25/README.txt",
+      "originalSha256": "a408aec362a8da9a9360e7302fc2c7897f3bb20cdee8876484d80df181ee24ae",
+      "exportSha256": "a408aec362a8da9a9360e7302fc2c7897f3bb20cdee8876484d80df181ee24ae"
+    },
+    {
+      "path": "release/printout-a25/readback.mjs",
+      "originalSha256": "33893ba6bccbcbb3313998563f16a42c1564711ef4a29d66b8be414de34e6f5f",
+      "exportSha256": "9ae9d18d0e230a19cae7319a02c92402259b979bb2d192f99d54442fd3ba8256"
+    },
+    {
+      "path": "release/printout-a25/run.sh",
+      "originalSha256": "2c51761889dd3623be228c5e52104c94d80aca6addd4bc1aac0ea73510da0e32",
+      "exportSha256": "78f7985cd32078b011b069d68e04e44665ae534e17281b5a330db8f2c560d14d"
+    },
+    {
+      "path": "release/printout-a25/scripts/check.cjs",
+      "originalSha256": "90348cc0a72e3da17551380f8867c294b625e20003ccf9c5012a3a7be7c9736e",
+      "exportSha256": "90348cc0a72e3da17551380f8867c294b625e20003ccf9c5012a3a7be7c9736e"
+    },
+    {
+      "path": "release/printout-a25/scripts/freeze.cjs",
+      "originalSha256": "a24ed4c2eec68754053557f7dbbe2c66bbd57011f68c03eafd88ffbc87208869",
+      "exportSha256": "c060d81934ae7f090ce0588d5f3ae1f4e0c6a99d4ef583eb2c7b9556df9484d2"
+    },
+    {
+      "path": "release/printout-a25/scripts/gen.cjs",
+      "originalSha256": "b09ccb20f705f228e0f98fe524cfb2734919a428279fc8b267719b2d0cf605b1",
+      "exportSha256": "b09ccb20f705f228e0f98fe524cfb2734919a428279fc8b267719b2d0cf605b1"
+    },
+    {
+      "path": "release/printout-a25/scripts/markdown.cjs",
+      "originalSha256": "eede838fff9e08b9f094becf59624e88a8be1851fe7b9e73ce0aa264e28d7386",
+      "exportSha256": "eede838fff9e08b9f094becf59624e88a8be1851fe7b9e73ce0aa264e28d7386"
+    },
+    {
+      "path": "release/printout-a25/scripts/plan.md",
+      "originalSha256": "7db1f777b03ff2518d185b14e00c315875131f08f5c3054da49f9c4d59f6e80d",
+      "exportSha256": "7db1f777b03ff2518d185b14e00c315875131f08f5c3054da49f9c4d59f6e80d"
+    },
+    {
+      "path": "release/printout-a25/scripts/print.cjs",
+      "originalSha256": "c631dc606973b7761e147f7caf765f98e2dc6e070915f017b2ef23e16c1840fb",
+      "exportSha256": "c631dc606973b7761e147f7caf765f98e2dc6e070915f017b2ef23e16c1840fb"
+    },
+    {
+      "path": "release/printout-a25/sources/found.md",
+      "originalSha256": "2d8987736bd6039e2dc52ff5fffa0cc4be10715c65597b8f2431e430637e03fd",
+      "exportSha256": "2d8987736bd6039e2dc52ff5fffa0cc4be10715c65597b8f2431e430637e03fd"
+    },
+    {
+      "path": "release/printout-a25/sources/quick.md",
+      "originalSha256": "55a30813ccfb1ddb909023750fa09e543c896e2e39428a10b5bd72cf7ead4445",
+      "exportSha256": "55a30813ccfb1ddb909023750fa09e543c896e2e39428a10b5bd72cf7ead4445"
+    },
+    {
+      "path": "release/printout-a25/tools/html.cjs",
+      "originalSha256": "6b3cf5e7f54c4a93ef713562c61c5ef923d3a0ebd1eeaa70ee547a346abc606c",
+      "exportSha256": "6b3cf5e7f54c4a93ef713562c61c5ef923d3a0ebd1eeaa70ee547a346abc606c"
+    },
+    {
+      "path": "release/printout-a25/tools/measure.m",
+      "originalSha256": "8b0df86a7ed8366e3086fc0b0cc62424324b16cc4ae6512fcb8dccd17f7f3741",
+      "exportSha256": "8b0df86a7ed8366e3086fc0b0cc62424324b16cc4ae6512fcb8dccd17f7f3741"
+    },
+    {
+      "path": "release/printout-a25/tools/paginate.js",
+      "originalSha256": "ebbe13a1cd145828af41486296064e0d2d934c52542dd7d314afeca7cb9a8c0f",
+      "exportSha256": "ebbe13a1cd145828af41486296064e0d2d934c52542dd7d314afeca7cb9a8c0f"
+    },
+    {
+      "path": "reports/ui-directions/compare-v1-moving-features.html",
+      "originalSha256": "0184f4366aca079c73804f3cb616f36a7b5922cdf1d9aebd7c8c01ff246f8608",
+      "exportSha256": "0184f4366aca079c73804f3cb616f36a7b5922cdf1d9aebd7c8c01ff246f8608"
+    }
+  ],
+  "note": "Portable text paths normalized; hashes distinguish local original/export. No node_modules/vendor/profile/cache/private/auth/third-party parser bundle or native binaries included. Native render dependencies remain on account A; cloud prep is source/syntax review."
+}

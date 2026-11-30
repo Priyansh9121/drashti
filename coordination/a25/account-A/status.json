@@ -1,5 +1,5 @@
 {
-  "updated": "2026-11-30 23:06:17 AEDT",
+  "updated": "2026-11-30 23:16:12 AEDT",
   "phase1": "dd92a0e6f61ec4852a77fae8feae80f08596c13f",
   "state": "ALL CLEAN10553units; A lead active",
   "activeWorkers": [
@@ -11,8 +11,8 @@
   ],
   "handoffsBeingResumed": [],
   "memory": {
-    "time": "2026-11-30T23:06:17+11:00",
-    "availablePct": 63,
+    "time": "2026-11-30T23:16:12+11:00",
+    "availablePct": 62,
     "swapUsedMB": 25.12,
     "holdNewHeavy": false
   },
@@ -22,5 +22,5 @@
     "caprealc diagnostic Mac slot"
   ],
   "sourceClaimOwner": "see latest A checkpoint and board",
-  "stateSignature": "bc278f3b1eec78502131575a8205391ef51f5cd1e0aa87e086f2b2db9bab7ba5"
+  "stateSignature": "f497c245493e292abed5a0ae63e6b41198af9357a06aeb088224680702673cd4"
 }

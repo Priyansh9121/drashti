@@ -1,0 +1,76 @@
+{
+  "notes": "${NOTES_ROOT}",
+  "worktree": "${NOTES_ROOT}/wt/a22-motionpanels",
+  "source": "df2ff2cdd976e1baf99fd1c36906cf22c6286212",
+  "sourceTree": "616b6d860d1d4ef5dbc44a1a157f232e094678fd",
+  "phase1": "0be926329aac64a56f65faed5e1e099b20efa546",
+  "evidencePrefix": "a25-ci1",
+  "createdAt": "2026-11-30T12:47:50+11:00",
+  "mac": {
+    "requestId": "a22-motionpanels-1130-124750-91469",
+    "specs": [
+      "tests/e2e/motionpanels.spec.ts",
+      "tests/e2e/motion.spec.ts",
+      "tests/e2e/warm-up.spec.ts",
+      "tests/e2e/deck-cover-pipelines.spec.ts",
+      "tests/e2e/stream-panel-warm.spec.ts",
+      "tests/e2e/live-sections.spec.ts",
+      "tests/e2e/operator-fit.spec.ts",
+      "tests/e2e/a11y-keyboard.spec.ts",
+      "tests/e2e/motionpanels-warm-pipelines.spec.ts"
+    ],
+    "units": [
+      "src/renderer/src/ui/structure-motion.test.ts",
+      "src/renderer/src/ui/fold.test.ts",
+      "src/renderer/src/ui/copy-look.test.ts",
+      "src/main/motion.test.ts",
+      "src/renderer/src/operator/PanelWarmUp.test.ts",
+      "src/main/motionpanels-policy.test.ts",
+      "src/renderer/src/ui/structure-probe.test.ts",
+      "src/renderer/src/render/warm-up.test.ts",
+      "src/renderer/src/render/warm-up-deck.test.ts",
+      "src/renderer/src/render/warm-up-boundary.test.ts",
+      "src/renderer/src/ui/structure-warm-up.test.ts"
+    ],
+    "repeat": 3,
+    "used": 1,
+    "limit": 2
+  },
+  "windows": {
+    "requestId": "a22-motionpanels-1130-124750-91478",
+    "specs": [
+      "tests/e2e/motion.spec.ts",
+      "tests/e2e/live-sections.spec.ts",
+      "tests/e2e/operator-fit.spec.ts",
+      "tests/e2e/a11y-keyboard.spec.ts",
+      "tests/e2e/small-window.spec.ts",
+      "tests/e2e/library.spec.ts",
+      "tests/e2e/playlists.spec.ts",
+      "tests/e2e/playlist-rows.spec.ts",
+      "tests/e2e/playlist-drag.spec.ts",
+      "tests/e2e/library-and-tools.spec.ts",
+      "tests/e2e/look-depth.spec.ts",
+      "tests/e2e/warm-up.spec.ts",
+      "tests/e2e/motionpanels.spec.ts",
+      "tests/e2e/deck-cover-pipelines.spec.ts",
+      "tests/e2e/stream-panel-warm.spec.ts",
+      "tests/e2e/motionpanels-warm-pipelines.spec.ts"
+    ],
+    "units": [
+      "src/renderer/src/ui/structure-motion.test.ts",
+      "src/renderer/src/ui/fold.test.ts",
+      "src/renderer/src/ui/copy-look.test.ts",
+      "src/main/motion.test.ts",
+      "src/renderer/src/operator/PanelWarmUp.test.ts",
+      "src/main/motionpanels-policy.test.ts",
+      "src/renderer/src/ui/structure-probe.test.ts",
+      "src/renderer/src/render/warm-up.test.ts",
+      "src/renderer/src/render/warm-up-deck.test.ts",
+      "src/renderer/src/render/warm-up-boundary.test.ts",
+      "src/renderer/src/ui/structure-warm-up.test.ts"
+    ],
+    "repeat": 1,
+    "used": 1,
+    "limit": 2
+  }
+}

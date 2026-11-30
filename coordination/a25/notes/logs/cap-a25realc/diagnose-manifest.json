@@ -1,0 +1,108 @@
+{
+  "updated": "2026-11-30 22:55:55 AEDT",
+  "piece": "caprealc",
+  "who": "cap-a25realc",
+  "branch": "s59-cap-a25realc",
+  "sha": "2cf5aff68b58711557a254509bb43732af178ba1",
+  "tree": "07c05cf7d6da1195e36703da15e687e3081c1c08",
+  "merged_phase1": "dd92a0e6f61ec4852a77fae8feae80f08596c13f",
+  "clean": true,
+  "red": "bdcd6798d",
+  "implementation": "033da7935",
+  "red_counts": {
+    "passed": 3,
+    "failed": 6
+  },
+  "early_focused_green": {
+    "files": 3,
+    "passed": 16,
+    "failed": 0
+  },
+  "final_local_checks": {
+    "status": "ALL CLEAN",
+    "log": "checks-caprealc-diagnose-integrated.log",
+    "files": 53,
+    "tests_passed": 425,
+    "tests_failed": 0,
+    "tests_skipped": 0,
+    "typechecks_passed": 3,
+    "eslint_exit": 0,
+    "prettier_exit": 0,
+    "build_exit": 0,
+    "unicode_exit": 0,
+    "diff_exit": 0,
+    "waited_seconds": 167,
+    "ran_seconds": 108
+  },
+  "diagnostic": {
+    "os": "macos",
+    "repeat": 1,
+    "specs": [
+      "tests/e2e/caption-ai-real.spec.ts:83"
+    ],
+    "units": [
+      "src/main/stream-test-sound.test.ts",
+      "src/main/testing/route-c-placement.test.ts",
+      "src/main/testing/route-c-frames.test.ts",
+      "src/main/release-checks/route-c-workflow.test.ts",
+      "src/main/fake-sound.test.ts",
+      "src/main/switches.test.ts"
+    ],
+    "expected_e2e_cases": 2,
+    "expected_selected_units": 35,
+    "request": null,
+    "used": 0,
+    "allowance": 1,
+    "capacity": "WAITING_FOR_LEAD_RESERVATION",
+    "capacity_last_checked": "2026-11-30 22:55:55 AEDT",
+    "observed_active_mac": [
+      {
+        "id": "a25-ui2-1130-200523-98201",
+        "status": "running",
+        "run": 46389472256
+      },
+      {
+        "id": "a22-motionpanels-1130-221154-18781",
+        "status": "running",
+        "run": 46407175830
+      }
+    ]
+  },
+  "reserved_final": {
+    "specs": [
+      "tests/e2e/caption-ai-chain.spec.ts",
+      "tests/e2e/caption-ai-real.spec.ts",
+      "tests/e2e/captions-ai.spec.ts",
+      "tests/e2e/captions.spec.ts",
+      "tests/e2e/captions-coordinator.spec.ts",
+      "tests/e2e/indic-captions.spec.ts",
+      "tests/e2e/record-sound.spec.ts",
+      "tests/e2e/no-sound.spec.ts",
+      "tests/e2e/sound-levels.spec.ts",
+      "tests/e2e/stream-program.spec.ts",
+      "tests/e2e/live-sections.spec.ts",
+      "tests/e2e/operator-fit.spec.ts",
+      "tests/e2e/a11y-keyboard.spec.ts"
+    ],
+    "units": [
+      "src/main/stream-test-sound.test.ts",
+      "src/main/testing/route-c-placement.test.ts",
+      "src/main/testing/route-c-frames.test.ts",
+      "src/main/release-checks/route-c-workflow.test.ts",
+      "src/main/fake-sound.test.ts",
+      "src/main/switches.test.ts"
+    ],
+    "repeat": 2,
+    "windows_used": 0,
+    "windows_allowance": 1,
+    "macos_used": 0,
+    "macos_allowance": 1,
+    "condition": "Only after a proven causal red-first fix; diagnostic pass does not erase prior flaky result"
+  },
+  "resource_snapshot": {
+    "time": "2026-11-30T22:59:08+11:00",
+    "availablePct": 63,
+    "swapUsedMB": 25.12,
+    "holdNewHeavy": false
+  }
+}

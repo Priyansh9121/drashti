@@ -1,0 +1,125 @@
+{
+  "who": "a22-motionpanels",
+  "worktree": "a22-motionpanels",
+  "branch": "s59-a22-motionpanels",
+  "os": "windows",
+  "repeat": 1,
+  "specs": [
+    "tests/e2e/motion.spec.ts",
+    "tests/e2e/live-sections.spec.ts",
+    "tests/e2e/operator-fit.spec.ts",
+    "tests/e2e/a11y-keyboard.spec.ts",
+    "tests/e2e/small-window.spec.ts",
+    "tests/e2e/library.spec.ts",
+    "tests/e2e/playlists.spec.ts",
+    "tests/e2e/playlist-rows.spec.ts",
+    "tests/e2e/playlist-drag.spec.ts",
+    "tests/e2e/library-and-tools.spec.ts",
+    "tests/e2e/look-depth.spec.ts",
+    "tests/e2e/warm-up.spec.ts",
+    "tests/e2e/motionpanels.spec.ts"
+  ],
+  "units": [
+    "src/renderer/src/ui/structure-motion.test.ts",
+    "src/renderer/src/ui/fold.test.ts",
+    "src/renderer/src/ui/copy-look.test.ts",
+    "src/main/motion.test.ts",
+    "src/renderer/src/operator/PanelWarmUp.test.ts",
+    "src/main/motionpanels-policy.test.ts"
+  ],
+  "sha": "f10760d3c39092eb4a947d46e10fa7059103bc95",
+  "sourceTree": "951204e18177bc9b6c7f6d854fbf69515a6b9916",
+  "status": "WINDOWS_GREEN",
+  "authorization": "Release lead 10:47 28 November review continuation, explicitly requested by owner: fix both MUSTs and SHOULD-1 red first, record red evidence honestly, then ONE Windows ask.",
+  "preparedAt": "2026-11-28T10:58:06+1100",
+  "mergedPhase1": "2dcb12ed1b63cc2a88e23f9642bb8eea94f1a0e8",
+  "redEvidence": {
+    "commit": "36853095a",
+    "finalUnfixedCommit": "abd7f9d2e",
+    "logs": [
+      "unit-105317.log",
+      "unit-105449.log"
+    ],
+    "failed": 12,
+    "passed": 23,
+    "integration": "Committed before implementation; not run on the unfixed tree. No local e2e permitted."
+  },
+  "localChecks": {
+    "log": "checks-motionpanels-review-final.log",
+    "status": "ALL CLEAN",
+    "typechecks": 3,
+    "unitFiles": 29,
+    "unitPassed": 195,
+    "unitFailed": 0,
+    "lint": "pass",
+    "format": "pass",
+    "build": "pass",
+    "unicode": "pass"
+  },
+  "expectedMotionpanelsCases": 12,
+  "expectedSelectedUnitTests": 90,
+  "askId": "a22-motionpanels-1128-105809-23964",
+  "submittedAt": "2026-11-28T10:58:25+1100",
+  "runId": 46085386035,
+  "runUrl": "https://github.com/Priyansh9121/drashti/actions/runs/46085386035",
+  "testedCommit": "0d6e21edfd5082a2d4e2bd0d4627987a8b9fb205",
+  "sameSourceTree": true,
+  "ubuntuJobId": 140793648442,
+  "secretScanJobId": 140793648694,
+  "secretScan": "success",
+  "windowsJobId": 140797095615,
+  "ubuntu": {
+    "jobId": 140793648442,
+    "conclusion": "success",
+    "filesPassed": 1174,
+    "filesSkipped": 2,
+    "passed": 10065,
+    "failed": 0,
+    "skipped": 32,
+    "log": "logs/a22-motionpanels/review-ubuntu-140793648442.log"
+  },
+  "windowsJobConclusion": "success",
+  "windowsE2E": {
+    "passed": 110,
+    "failed": 0,
+    "flaky": 0,
+    "skipped": 0,
+    "retryCount": 0
+  },
+  "windowsUnits": {
+    "files": 6,
+    "passed": 90,
+    "failed": 0,
+    "perFile": [
+      {
+        "file": "src/renderer/src/ui/structure-motion.test.ts",
+        "passed": 29
+      },
+      {
+        "file": "src/renderer/src/ui/fold.test.ts",
+        "passed": 20
+      },
+      {
+        "file": "src/renderer/src/ui/copy-look.test.ts",
+        "passed": 12
+      },
+      {
+        "file": "src/main/motion.test.ts",
+        "passed": 12
+      },
+      {
+        "file": "src/renderer/src/operator/PanelWarmUp.test.ts",
+        "passed": 11
+      },
+      {
+        "file": "src/main/motionpanels-policy.test.ts",
+        "passed": 6
+      }
+    ]
+  },
+  "macQueued": true,
+  "macQueueLineNumber": 161,
+  "verifiedAt": "2026-11-28T11:28:27+1100",
+  "evidence": "logs/a22-motionpanels/review-windows-evidence.json",
+  "ownerLine": "WINDOWS-GREEN s59-a22-motionpanels f10760d3c39092eb4a947d46e10fa7059103bc95: Windows a22-motionpanels-1128-105809-23964 e2e 110/0/0; Mac specs: tests/e2e/motion.spec.ts tests/e2e/live-sections.spec.ts tests/e2e/operator-fit.spec.ts tests/e2e/a11y-keyboard.spec.ts tests/e2e/small-window.spec.ts tests/e2e/library.spec.ts tests/e2e/playlists.spec.ts tests/e2e/playlist-rows.spec.ts tests/e2e/playlist-drag.spec.ts tests/e2e/library-and-tools.spec.ts tests/e2e/look-depth.spec.ts tests/e2e/warm-up.spec.ts tests/e2e/motionpanels.spec.ts unit=src/renderer/src/ui/structure-motion.test.ts unit=src/renderer/src/ui/fold.test.ts unit=src/renderer/src/ui/copy-look.test.ts unit=src/main/motion.test.ts unit=src/renderer/src/operator/PanelWarmUp.test.ts unit=src/main/motionpanels-policy.test.ts"
+}
