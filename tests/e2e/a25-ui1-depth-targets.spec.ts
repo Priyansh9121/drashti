@@ -278,7 +278,7 @@ async function scrollbarClicks(win: Page) {
         const b = el.getBoundingClientRect();
         return {
           x: b.right - parseFloat(s.borderRightWidth) - width / 2,
-          y: b.top + el.clientTop + 4,
+          y: b.top + el.clientTop + 20,
           to: b.top + el.clientTop + el.clientHeight * 0.7,
         };
       });
@@ -326,29 +326,40 @@ for (const simple of [false, true]) {
         }
         for (const size of SIZES) {
           await sizeOperatorWindow(app, win, size);
-          for (const end of [false, true]) {
-            await scrollEnds(win, end);
-            const got = await geometry(win);
-            const where = `${id}/${source ?? 'named'} ${String(size.width)}x${String(size.height)} ${end ? 'end' : 'top'}`;
-            measurements.push({ where, ...got });
-            expect(
-              got.fixture.every((f) => f.overflow > 0),
-              `${where}: both lists genuinely overflow`,
-            ).toBe(true);
-            expect(
-              got.fixture.every((f) => f.bar > 0),
-              `${where}: customized scrollbar tracks/thumbs are visible (native product style on Windows): ${JSON.stringify(got.fixture)}`,
-            ).toBe(true);
-            expect(got.measured, `${where}: both separators`).toBe(2);
-            expect(got.faults, `${where}: ${JSON.stringify(got)}`).toEqual([]);
+          for (const preference of ['normal', 'reduced-off', 'forced'] as const) {
+            await win.emulateMedia({
+              forcedColors: preference === 'forced' ? 'active' : 'none',
+              reducedMotion: preference === 'reduced-off' ? 'reduce' : 'no-preference',
+            });
+            await win.evaluate(
+              (off) => (globalThis as PageGlobals).drashti.appearance.setMotion(off ? 'off' : 'calm'),
+              preference === 'reduced-off',
+            );
+            for (const end of [false, true]) {
+              await scrollEnds(win, end);
+              const got = await geometry(win);
+              const where = `${id}/${source ?? 'named'} ${String(size.width)}x${String(size.height)} ${preference} ${end ? 'end' : 'top'}`;
+              measurements.push({ where, ...got });
+              expect(
+                got.fixture.every((f) => f.overflow > 0),
+                `${where}: both lists genuinely overflow`,
+              ).toBe(true);
+              expect(
+                got.fixture.every((f) => f.bar > 0),
+                `${where}: customized scrollbar tracks/thumbs are visible (native product style on Windows): ${JSON.stringify(got.fixture)}`,
+              ).toBe(true);
+              expect(got.measured, `${where}: both separators`).toBe(2);
+              expect(got.faults, `${where}: ${JSON.stringify(got)}`).toEqual([]);
+            }
+            await scrollbarClicks(win);
           }
-          await scrollbarClicks(win);
         }
       }
       await info.attach('splitter-scrollbar-geometry', {
         body: JSON.stringify(measurements, null, 2),
         contentType: 'application/json',
       });
+      await win.emulateMedia({ forcedColors: 'none', reducedMotion: 'no-preference' });
       await win.getByTestId('slide-list').evaluate((el) => (el.scrollTop = 0));
       const row = win.getByTestId('slide-list').getByTestId('slide-thumb').first();
       const box = await row.boundingBox();
