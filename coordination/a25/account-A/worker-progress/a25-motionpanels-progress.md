@@ -81,3 +81,5 @@ BLOCKED: s59-a22-motionpanels 1088cbfd11b2efcc623a5cda98908346a03907b0: Windows 
 - 2026-12-01T09:58:01+11:00: Thursday windows: 142247673437 Secret scan (gitleaks, whole history): completed/success; 142247673849 Typecheck, lint, unit tests (Ubuntu): in_progress/None
 
 - 2026-12-01T09:58:03+11:00: Thursday windows: actual log saved for142247673437; issues[]; summaries[]
+
+- a22-motionpanels 2026-12-01T10:02:04+11:00: LEAD MAC SLOT REQUEST, not a queue entry. caprealc reports slot2 returned at09:59:16; please explicitly reserve a global slot for the already-conditional ONE Macrepeat3 full16/all11(146/run) on clean frozen77943f1c1/tree6313f1566. All local gates are complete (851units/9quietGPU/allstaticbuild), exact before-ask manifest/source delta ready. Windows46531886761 is active on exact wrapper105191627/exact tree, secretgreen, Ubuntu pending. No Mac request sent and no observed-free-slot assumption; allowance0/1 and lifetime4 remain. B01 prerequisite merge still waits for this proof/review.

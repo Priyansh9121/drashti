@@ -527,3 +527,9 @@ Head: 4b1e7e212f8ab47ac9e2c688c1620ee9c165de5b; event: 32a8566e-8413-48a8-b9d4-3
 Head: 4b1e7e212f8ab47ac9e2c688c1620ee9c165de5b; event: 6345c93e-03ed-42fa-90c8-091149f868dc
 
 > 2026-12-01 09:59:16 AEDT: BLOCKED: s59-cap-a25realc 4b1e7e212f8ab47ac9e2c688c1620ee9c165de5b: instrumentation ESM repair proven (real contracts49/49, local432/432, CI Ubuntu10555passed+32inherited skips/allstaticgreen); Mac cap-a25realc-1201-092501-91083/run46526901114/job142237843171 e2e1/0/1, sixunits35/35. Gujarati first attempt exceeded unchanged3000ms at4566ms (also4013/5507ms on later clips), configured retry passed/Hindi passed; all3attempts nohold/noeventdrops, later native inference up to4137.6ms. Original capacity hold not reproduced or causally fixed; no supported harness correction/prewarm/guard/verdict change. Correcteddiagnostic1/1used; original63044NOTRUN/replacement66907real31/15 preserved; finalWindows/Macrepeat2pair0/1each untouched. Recommend separate native-latency/causal-fix investigation and independent review before final proof; freeze Thu3Dec19:00AEDT, publicationUNSET. Complete handoff reports/a25-caprealc.md +progress; logs/cap-a25realc/thursday-final-evidence.json. Failed-first trace/source/log equality verified, all37artifactfiles/SHA256 retained. Macslot2 diagnostic complete; capacity returned to lead, source stays clean/frozen for review. No additional ask/source edit/newchat/subagent.
+
+### 2026-12-01 10:00:32 AEDT | A/lead | USAGE | lead
+
+Head: n/a; event: a6e01427-7598-4650-97a6-2fcd4fff8353
+
+> Meternewlyavailable: 89%used/11%remaining accountwide;1%triggerNOTreached. Owner: no newchats;finishstarted. Bstandbyuntil1%-remaininghandover+archivecurrentalpha25chats. Nineworkerhandoverdrafts+consolidatedBleadpackwrittennow. PCMcompletedanalysisacceptedBLOCKED,0source/0CI;proposednewdiagnosticnotstartedonA. Gate/publishgoabsent.
