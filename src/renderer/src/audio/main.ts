@@ -55,7 +55,10 @@ interface Player {
 const LEVEL_MS = 50;
 
 /** An AudioContext that can play on a chosen output (Chromium's setSinkId, which TypeScript's DOM types lack). */
-type SinkContext = AudioContext & { setSinkId?: (sinkId: string) => Promise<void> };
+type SinkContext = AudioContext & {
+  readonly sinkId?: string;
+  setSinkId?: (sinkId: string) => Promise<void>;
+};
 
 /**
  * Every sound's way out (Part 7): one AudioContext on the chosen output, made with the first sound. Null where it

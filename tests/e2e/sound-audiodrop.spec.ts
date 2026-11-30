@@ -54,7 +54,7 @@ interface Drop {
   rejectSwitch: boolean;
   switchFailures: number;
   nativeId: string;
-  ctx: AudioContext | null;
+  ctx: (AudioContext & { readonly sinkId?: string }) | null;
 }
 type DropWindow = typeof globalThis & { drop: Drop };
 
@@ -392,7 +392,7 @@ test('a successful probe followed by one rejected native switch recovers the act
       return {
         switchFailures: d.switchFailures,
         calls: d.startupSinkCalls,
-        applied: (d.ctx as AudioContext & { sinkId: string }).sinkId,
+        applied: d.ctx?.sinkId ?? null,
         nativeId: d.nativeId,
       };
     });
@@ -434,7 +434,7 @@ test('a held non-default choice stays selected and the operator can override it 
       .poll(() =>
         audio.evaluate(() => ({
           reported: document.body.dataset['sinkId'],
-          applied: ((globalThis as DropWindow).drop.ctx as AudioContext & { sinkId: string }).sinkId,
+          applied: (globalThis as DropWindow).drop.ctx?.sinkId ?? null,
           state: document.body.dataset['output'],
         })),
       )
