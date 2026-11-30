@@ -1,5 +1,5 @@
 import { afterEach, expect, it, vi } from 'vitest';
-import { initialEngineState } from '../../../shared/engine/state';
+import { ENGINE_STATE_VERSION, initialEngineState } from '../../../shared/engine/state';
 import type { VideoCue } from '../../../shared/video-cue';
 
 const cue = (id = 'current'): VideoCue => ({
@@ -45,6 +45,25 @@ it('Go dispatches the current ready manual cue through the actual serialized act
   const { runAction, send } = await setup();
   await runAction('goVideoCue', ui);
   expect(send.mock.calls).toEqual([[{ type: 'goVideoCue', cueId: 'current' }]]);
+});
+
+it('uses the supported engine mirror when the drawing snapshot still shows an older cue', async () => {
+  const { runAction, send } = await setup();
+  const { connectEngineSource, useEngine } = await import('../engine/engine-store');
+  connectEngineSource({
+    onMessage: (receive) =>
+      receive({
+        kind: 'snapshot',
+        version: ENGINE_STATE_VERSION,
+        rev: 1,
+        sentAt: 0,
+        state: { ...initialEngineState(), videoCue: cue('current-mirror') },
+      }),
+    resync: vi.fn(),
+  });
+  useEngine.setState({ state: { ...initialEngineState(), videoCue: cue('old-drawing') } });
+  await runAction('goVideoCue', ui);
+  expect(send.mock.calls).toEqual([[{ type: 'goVideoCue', cueId: 'current-mirror' }]]);
 });
 
 it('missing, unready, failed and automatic cues never dispatch', async () => {

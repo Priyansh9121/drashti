@@ -1,6 +1,7 @@
 import { expect, test } from '@playwright/test';
 import { shortcutText } from '../../src/shared/keymap';
 import type { PageGlobals } from './helpers';
+import { LIVE_SECTIONS, openSection } from './helpers';
 import { chooseMenuItem, closeLibrary, launchApp, openLibrary, operatorPage, operatorReady } from './helpers';
 import { settled } from './a11y';
 import { dispatch, snapshot } from './time-bar-helpers';
@@ -12,7 +13,7 @@ const SIZES = [
   { width: 1024, height: 645 },
   { width: 1280, height: 720 },
   { width: 1410, height: 900 },
-];
+] as const;
 
 test('native Mod+Enter goes only the ready manual cue, with Help, motion and window changes; Space keeps Next', async () => {
   const { app, win, ids } = await setupVideoCue();
@@ -49,7 +50,7 @@ test('native Mod+Enter goes only the ready manual cue, with Help, motion and win
       await win.emulateMedia({ reducedMotion: i === 2 ? 'reduce' : 'no-preference' });
       expect(
         await win.evaluate(
-          (motion) => (globalThis as PageGlobals).drashti.appearance.setMotion(motion),
+          (motion: 'calm' | 'off') => (globalThis as PageGlobals).drashti.appearance.setMotion(motion),
           i === 1 ? 'calm' : 'off',
         ),
       ).toEqual({ ok: true });
@@ -140,8 +141,8 @@ test('Library tabs and Middle title: measure ordinary/long names, search and Hel
   try {
     const win = await operatorPage(app);
     await operatorReady(win);
-    await sizeOperatorWindow(app, win, SIZES[0]!);
-    await win.evaluate(() => (globalThis as PageGlobals).drashti.app.setExtras(true));
+    await sizeOperatorWindow(app, win, SIZES[0]);
+    await win.evaluate(() => (globalThis as PageGlobals).drashti.library.setExtras(true));
     const id = await win.evaluate(
       async () => (await (globalThis as PageGlobals).drashti.library.listPresentations())[0]?.id ?? '',
     );
@@ -198,15 +199,82 @@ test('Library tabs and Middle title: measure ordinary/long names, search and Hel
             await settled(win);
             const box = await search.boundingBox();
             expect(box?.width).toBeGreaterThan(100);
-            evidence.push({ name, tab, query, help, search: box });
+            const reference =
+              tab === 'Books' ? await win.getByTestId('shastra-reference').boundingBox() : null;
+            evidence.push({ name, tab, query, help, search: box, reference });
           }
         }
       }
       await closeLibrary(win);
     }
+    await test.info().attach('ui3-library-title-owner-evidence.json', {
+      body: Buffer.from(JSON.stringify(evidence)),
+      contentType: 'application/json',
+    });
+  } finally {
+    await app.close();
+  }
+});
+
+test('measure stacked long notices around a ready Go for the LIVE layout owner', async () => {
+  const { app, win, ids } = await setupVideoCue();
+  try {
+    await sizeOperatorWindow(app, win, SIZES[0]);
+    await win.evaluate(() => (globalThis as PageGlobals).drashti.appearance.setMotion('off'));
+    for (const section of LIVE_SECTIONS) await openSection(win, section);
+    expect((await dispatch(win, { type: 'cueVideo', mediaId: ids[0] ?? '' })).ok).toBe(true);
+    await cueReady(win);
+    const id = (await snapshot(win)).videoCue?.id;
+    const evidence: unknown[] = [];
+    for (const long of [false, true]) {
+      await app.evaluate(({ BrowserWindow }, long) => {
+        const win = BrowserWindow.getAllWindows().find((w) => w.webContents.getURL().includes('index.html'));
+        const text = long
+          ? 'Placeholder notice with a deliberately long explanation for the operator. '.repeat(12)
+          : 'Placeholder notice';
+        win?.webContents.send('app:notice', { text });
+        if (long)
+          win?.webContents.send('library:automatic-import-notice', {
+            refused: [1, 2, 3, 4].map((n) => ({
+              name: `Placeholder missing file ${String(n)}`,
+              reason: 'Placeholder import could not be read',
+            })),
+          });
+      }, long);
+      await expect(win.getByTestId('operator-notice')).toBeVisible();
+      if (long) await expect(win.getByTestId('import-notice-stack')).toBeVisible();
+      await win.getByRole('complementary', { name: 'Live', exact: true }).evaluate((root) => {
+        for (const node of [
+          root,
+          ...root.querySelectorAll('[data-testid="live-scroll"], [data-testid="live-rest"]'),
+        ])
+          node.scrollTop = 0;
+      });
+      await settled(win);
+      const measured = await win
+        .getByRole('button', { name: 'Go cued video', exact: true })
+        .evaluate((go) => {
+          const rect = (node: Element | null) => {
+            const r = node?.getBoundingClientRect();
+            return r ? { x: r.x, y: r.y, width: r.width, height: r.height, bottom: r.bottom } : null;
+          };
+          const g = go.getBoundingClientRect();
+          const hit = document.elementFromPoint(g.x + g.width / 2, g.y + g.height / 2);
+          return {
+            go: rect(go),
+            scroll: rect(document.querySelector('[data-testid="live-scroll"]')),
+            notices: rect(document.querySelector('[data-testid="notice-area"]')),
+            hit: hit?.closest('[data-testid]')?.getAttribute('data-testid'),
+            centreReceivesPointer: !!hit && go.contains(hit),
+            viewport: { width: innerWidth, height: innerHeight },
+          };
+        });
+      evidence.push({ long, ...measured });
+      expect((await snapshot(win)).videoCue?.id).toBe(id);
+    }
     await test
       .info()
-      .attach('ui3-library-title-owner-evidence.json', {
+      .attach('ui3-stacked-notice-owner-evidence.json', {
         body: Buffer.from(JSON.stringify(evidence)),
         contentType: 'application/json',
       });
