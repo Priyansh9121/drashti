@@ -40,16 +40,33 @@ class Computer extends EventEmitter implements ComputerTheme {
 function aWindow() {
   const sent: unknown[] = [];
   const colours: string[] = [];
+  const events = new EventEmitter();
+  let visible = true;
+  let minimized = false;
   const win = {
     isDestroyed: () => false,
+    isVisible: () => visible,
+    isMinimized: () => minimized,
+    on: events.on.bind(events),
     setBackgroundColor: (c: string) => colours.push(c),
-    once: () => win,
+    once: events.once.bind(events),
     webContents: {
       isDestroyed: () => false,
       send: (_channel: string, payload: unknown) => sent.push(payload),
     },
   };
-  return { win, sent, colours };
+  return {
+    win,
+    sent,
+    colours,
+    change: (event: 'hide' | 'show' | 'minimize' | 'restore' | 'closed') => {
+      if (event === 'hide') visible = false;
+      if (event === 'show') visible = true;
+      if (event === 'minimize') minimized = true;
+      if (event === 'restore') minimized = false;
+      events.emit(event);
+    },
+  };
 }
 
 const fresh = () => mkdtempSync(join(tmpdir(), 'drashti-appearance-'));
@@ -57,6 +74,42 @@ const kept = (dir: string) =>
   JSON.parse(readFileSync(join(dir, APPEARANCE_FILE), 'utf8')) as Record<string, unknown>;
 
 describe('AppearanceService', () => {
+  it('tells only the native window that hides or minimizes, even when page visibility stays visible', () => {
+    const service = new AppearanceService({ userData: fresh(), say: () => undefined });
+    const operator = aWindow();
+    const other = aWindow();
+    service.track(operator.win as never);
+    service.track(other.win as never);
+    service.setMotion('lively');
+    expect(operator.sent.at(-1)).toMatchObject({ windowVisible: true });
+    const otherCount = other.sent.length;
+    for (const event of ['hide', 'show', 'minimize', 'restore'] as const) {
+      const before = operator.sent.length;
+      operator.change(event);
+      expect(operator.sent).toHaveLength(before + 1);
+      expect(operator.sent.at(-1)).toMatchObject({ windowVisible: event === 'show' || event === 'restore' });
+      expect(other.sent).toHaveLength(otherCount);
+    }
+    operator.change('hide');
+    service.setMoving(false);
+    expect(operator.sent.at(-1)).toMatchObject({ moving: false, windowVisible: false });
+    expect(other.sent.at(-1)).toMatchObject({ moving: false, windowVisible: true });
+    operator.change('closed');
+    const closedCount = operator.sent.length;
+    service.setMoving(true);
+    expect(operator.sent).toHaveLength(closedCount);
+  });
+
+  it('includes native visibility in the first per-window snapshot, without changing global settings', () => {
+    const service = new AppearanceService({ userData: fresh(), say: () => undefined });
+    const operator = aWindow();
+    expect(service.nowFor(operator.win as never)).toMatchObject({ windowVisible: true });
+    operator.change('hide');
+    expect(service.nowFor(operator.win as never)).toMatchObject({ windowVisible: false });
+    expect(service.nowFor(null)).toMatchObject({ windowVisible: false });
+    expect(service.now()).not.toHaveProperty('windowVisible');
+  });
+
   it('follows the computer by default, turning with it, and tells each window at once', () => {
     const dir = fresh();
     const said: string[] = [];
