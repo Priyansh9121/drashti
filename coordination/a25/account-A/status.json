@@ -1,7 +1,7 @@
 {
-  "updated": "2026-12-01 09:21:06 AEDT",
+  "updated": "2026-12-01T09:32:09.889608+11:00",
   "phase1": "dd92a0e6f61ec4852a77fae8feae80f08596c13f",
-  "state": "ALL CLEAN10553units; A lead active",
+  "state": "Read current release checkpoint and exact-source CI evidence; source snapshot is not certification",
   "activeWorkers": [
     "ui2-thursday-resume",
     "motionpanels-thursday-resume",
@@ -15,8 +15,8 @@
   ],
   "handoffsBeingResumed": [],
   "memory": {
-    "time": "2026-12-01T09:21:06+11:00",
-    "availablePct": 42,
+    "time": "2026-12-01T09:32:09+11:00",
+    "availablePct": 44,
     "swapUsedMB": 17.06,
     "holdNewHeavy": false
   },
@@ -26,71 +26,71 @@
     "cap numeric diagnostic Macrepeat1 infrastructure replacement",
     "ui3 and wifiqr replacement W then Mac slot and review"
   ],
-  "sourceClaimOwner": "see latest A checkpoint and board",
-  "stateSignature": "a1ff810b8286f90c502157816240f5937293d12d59720b0a585a8b81b6126245",
+  "sourceClaimOwner": "see current A checkpoint and board",
+  "stateSignature": "8544cc53288fd0ef734f98e4bda8f9365d747027909b1001f0d3a09f9e4603da",
   "AChatCapTotal": 10,
   "freezeAt": "2026-12-03T19:00:00+11:00",
   "publicationDeadline": null,
   "activeWorkerThreads": [
     {
       "threadId": "01a22e89-8b51-7be2-8410-93c0001130ee",
-      "projectlessOutputDirectory": "/Users/priyanshranpura/Documents/Codex/2026-12-01/read-users-priyanshranpura-desktop-drashti-assister/outputs",
+      "projectlessOutputDirectory": "[local-evidence-on-A]",
       "hostId": "local",
       "task": "ui2-thursday-resume",
       "title": "Run alpha.25 ui2 Mac certification"
     },
     {
       "threadId": "01a22e89-8c1b-7ca1-b393-944595b4e34a",
-      "projectlessOutputDirectory": "/Users/priyanshranpura/Documents/Codex/2026-12-01/read-users-priyanshranpura-desktop-drashti-assister-2/outputs",
+      "projectlessOutputDirectory": "[local-evidence-on-A]",
       "hostId": "local",
       "task": "motionpanels-thursday-resume",
       "title": "Fix alpha.25 native GPU warm coverage"
     },
     {
       "threadId": "01a22e89-8d0f-7981-9157-0f3a41fa751c",
-      "projectlessOutputDirectory": "/Users/priyanshranpura/Documents/Codex/2026-12-01/read-users-priyanshranpura-desktop-drashti-assister-3/outputs",
+      "projectlessOutputDirectory": "[local-evidence-on-A]",
       "hostId": "local",
       "task": "caprealc-thursday-resume",
       "title": "Repair caption diagnostic and capture timings"
     },
     {
       "threadId": "01a22e89-8dc0-7000-9478-4cf558883e5a",
-      "projectlessOutputDirectory": "/Users/priyanshranpura/Documents/Codex/2026-12-01/read-users-priyanshranpura-desktop-drashti-assister-4/outputs",
+      "projectlessOutputDirectory": "[local-evidence-on-A]",
       "hostId": "local",
       "task": "ui3-thursday-resume",
       "title": "Fix alpha.25 Windows Alt hints"
     },
     {
       "threadId": "01a22e89-8e65-7d91-9fd1-ef98a87f2831",
-      "projectlessOutputDirectory": "/Users/priyanshranpura/Documents/Codex/2026-12-01/read-users-priyanshranpura-desktop-drashti-assister-5/outputs",
+      "projectlessOutputDirectory": "[local-evidence-on-A]",
       "hostId": "local",
       "task": "wifiqr-thursday-resume",
       "title": "Fix Windows Wi-Fi private persistence"
     },
     {
       "threadId": "01a22e89-8f2b-7270-aa24-6e21132bc160",
-      "projectlessOutputDirectory": "/Users/priyanshranpura/Documents/Codex/2026-12-01/read-users-priyanshranpura-desktop-drashti-assister-6/outputs",
+      "projectlessOutputDirectory": "[local-evidence-on-A]",
       "hostId": "local",
       "task": "a06-wifi-review",
       "title": "Review alpha.25 Wi-Fi source"
     },
     {
       "threadId": "01a22e89-8fd4-7321-997c-440033e52656",
-      "projectlessOutputDirectory": "/Users/priyanshranpura/Documents/Codex/2026-12-01/read-users-priyanshranpura-desktop-drashti-assister-7/outputs",
+      "projectlessOutputDirectory": "[local-evidence-on-A]",
       "hostId": "local",
       "task": "a07-ui3-review",
       "title": "Review alpha.25 ui3 source"
     },
     {
       "threadId": "01a22e89-908e-77b2-a7b6-fd5d416eaf93",
-      "projectlessOutputDirectory": "/Users/priyanshranpura/Documents/Codex/2026-12-01/read-users-priyanshranpura-desktop-drashti-assister-8/outputs",
+      "projectlessOutputDirectory": "[local-evidence-on-A]",
       "hostId": "local",
       "task": "a08-scope-audit",
       "title": "Audit complete alpha.25 scope"
     },
     {
       "threadId": "01a22e89-9154-7483-a9b8-e890752ecc5f",
-      "projectlessOutputDirectory": "/Users/priyanshranpura/Documents/Codex/2026-12-01/read-users-priyanshranpura-desktop-drashti-assister-9/outputs",
+      "projectlessOutputDirectory": "[local-evidence-on-A]",
       "hostId": "local",
       "task": "a09-integration-audit",
       "title": "Preflight alpha.25 integration"

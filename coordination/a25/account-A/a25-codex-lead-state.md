@@ -43,3 +43,18 @@ GitHub https://github.com/Priyansh9121/drashti/tree/s59-a25-account-sync/coordin
 One heavy local operation GLOBAL throughlock. Latest observed44%available/17MBswap (lowerthan25MBbaseline), no pressurewarning. Pause newheavyonwarning/critical,available<25%,or swap+256MB/10min withavailable<35%; resume>=35%stable. No arbitrarykills/purges/dependencydownloads/existinglocalE2E/timeoutorassertionrelaxation/retrytogreen. Ownnewquiet specs+meaningfulredfirst only. UsageUNKNOWN; handover at1%remaining orownersignal.
 
 Beforefreeze: finishalltarget25work+independentreview/exactfrozenW/M0failed0flakyproof; lead --no-ff merges/fullmerge-checksALLCLEAN vsfirstparent/owneridentity and fulljoinedproof. SourceCODEconflict requiresownerdirection except six previouslyauthorizedx86paths alreadyresolved. Docs/version/CHANGELOG<=4000/dry-run/release-commit; typedowner gateGO,green0flaky gate; separatepublishGO,publish/kit-check/render/swap. Newfreeze is not a push/publish approval. Publication time not supplied.
+
+
+## LATEST OWNER SUBAGENT PERMISSION — 2026-12-01 09:23:35 AEDT
+
+Owner: “use subagents if required”. Subagents are now permitted when needed; this supersedes earlier blanket no-subagents instructions. Keep TEN MAIN USER CHATS in accountA (lead+nineworkers); B retains onelead+up totenmainworkers. Use subagents for necessary, distinct scopes; no automatic fan-out or duplicated source ownership. Parent remains responsible for claims, correctness, CI budgets and final handoff. Subagents create no additional user-owned chats and cannot independently expand scope/CI/release permissions. The one global local-heavy lock and memory/swap guards apply across every chat/subagent. Prefer light read-only delegated analysis while existing builders own implementation. Freeze remains Thu3Dec2026 19:00AEDT; publication timing UNSET.
+
+# Transport source snapshot and delivery repair — 2026-12-01 09:31:11 AEDT
+
+Independent review observed a real local source inventory mismatch: moving motionpanels ref advanced during bundling. Four blocking paths were reviewed and corrected: immutable pinning and advertised-ref/hash verification before every commit; ownership includes staged/unstaged/untracked and both rename paths; all export privacy checks before history creation plus every outgoing commit; independent successful B-tree delivery cursor with exact immutable generations and atomic local pointer. No private exposure was established.
+
+Eight isolated actual-Git regression tests PASS,0fail/0error,3.015s, no network or real-repo mutation. They cover the live-ref race, manifest mapping, staged B/unrelated paths, A-to-B rename, text normalization, deletion mirroring and retry after partial copy failure. Existing scanner configuration and pre-push guard unchanged. Source worktree refs remain owned by builders.
+
+A public snapshot is usable only when SHA256 and ALL advertised refs equal source-refs.json. Refresh the source bundle after this repaired checkpoint if an earlier copy mismatched. Do not infer source certification from a moving ref.
+
+The polling interval remains120seconds; source scanning/export waits for the one global heavy lock and resource guard. No claim of a fixed delivery latency during heavy work. Freeze Thu3Dec2026 19:00AEDT, publication timing unset; subagents allowed ifrequired, A10mainchats.

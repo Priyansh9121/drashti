@@ -461,3 +461,27 @@ Head: add61b9472c4ed0c70a0a7df2a5c0fc6d6c55c05; event: edb179aa-c86a-4094-9c44-4
 Head: dd92a0e6f; event: 9cd4f4c5-aecc-4c15-badf-bb61540ddaeb
 
 > Owner schedule/cap update: freeze Thu3Dec2026 19:00AEDT; oldTue timeline superseded, publicationUNSET. A10TOTALlead+9, B1+10, no subagents. Existing5builders retain claims;4independent review/audits starting. Owner says Bstarted, environment/worker receiptpending. UI2Macslot1released, capslot2reserved for corrected diagnostic. Typed gate/publish goes remain absent.
+
+### 2026-12-01 09:25:01 AEDT | A/caprealc | CI_REQUEST | caprealc
+
+Head: 4b1e7e212f8ab47ac9e2c688c1620ee9c165de5b; event: 6076f690-548f-4cda-8861-ce66e65c50d1
+
+> 2026-12-01 09:25:01 AEDT: SUBMITTED ONCE cap-a25realc-1201-092501-91083, corrected clean 4b1e7e212f8ab47ac9e2c688c1620ee9c165de5b, tree 113236ae8741eaff11540409fae72c56271d9ae4; exact selector83+all6original units osmac repeat1 keep1 INITIAL, byte-verified against before-ask thursday-diagnostic-manifest.json. Real ESM red63678b9d2 (31pass18fail) -> fix4b1e7e212; exact49contracts/432units/all3types/lint/format/build/workflow/Unicode0 before ask. GLOBAL Macslot2 reserved, UI2slot1. This corrected diagnostic1/1now USED; prior63044 NOTRUN +66907 real31/15 failure retained. FinalW/Mrepeat2pair0/1each untouched pending separate proven causal capacity fix. Source frozen; following actual run/source/rawtimings/counts, no other ask. Freeze Thu3Dec19:00AEDT/publicationUNSET/quotaUNKNOWN.
+
+### 2026-12-01 09:25:17 AEDT | A/lead | AUTHORITY | lead
+
+Head: n/a; event: 1b1cbbca-d69f-47e1-9718-8db2592f308f
+
+> Owner: use subagents if required. Earlier no-subagents rule superseded, A10mainchats/B1+10 unchanged. Distinct necessary subagent scopes only, parent owns verification/claims/budgets and one global heavy/resource guard. Root started one read-only transport sync review; nine main workers retain all feature tasks. Freeze Thu3Dec19, publicationUNSET.
+
+### 2026-12-01 09:26:17 AEDT | A/caprealc | STATUS | caprealc
+
+Head: 4b1e7e212f8ab47ac9e2c688c1620ee9c165de5b; event: 1a090025-1b91-428a-a4a9-5da1bb1d5671
+
+> 2026-12-01 09:26:17 AEDT: Diagnostic run46526901114 attempt1 reached GitHub. Dispatcherfc28be7137f2166d2020622872b04e367cc58339 independently verified sole child of clean4b1e7e212 and identical tree113236ae8741eaff11540409fae72c56271d9ae4; initialkeep1/request exact. Secret job142230227228 SUCCESS (raw retained), Ubuntu142230227292 typecheck active; no Mac/selected-unit/E2E counts yet. Evidence thursday-diagnostic-source-proof.json. Corrected diagnostic1/1used; original63044NOTRUN/66907real31/15 preserved; finalW/Mrepeat2pair0/1each. Source frozen; no additional local/CI work.
+
+### 2026-12-01 09:31:11 AEDT | A/lead | REVIEW | lead
+
+Head: n/a; event: 2141c166-6c20-4e20-bd0b-fffde0de6a95
+
+> Independent required subagent transport review completed;4blocking paths fixed,8isolated actualGit tests passed0fail0errors. Immutable bundle refs/hash, all-state ownership/no-renames, precommit+outgoing privacy, exact retry-safe B delivery. Scanner/sourcebranches unchanged, no force. Fresh scan/publication resuming. FreezeThu3Dec19;A10mainchats;conditional subagents permitted.
