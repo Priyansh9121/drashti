@@ -4,11 +4,16 @@
   "AChatCapTotal": 10,
   "BWorkerCap": 10,
   "BLeadCap": 1,
-  "noSubagents": false,
+  "noSubagents": true,
   "gateGo": false,
   "publishGo": false,
-  "updated": "2026-12-01 09:23:35 AEDT",
+  "updated": "2026-12-01 10:00:29 AEDT",
   "freezeAt": "2026-12-03T19:00:00+11:00",
   "publicationDeadline": null,
-  "subagentPolicy": "allowed_if_required; distinct scope; parent responsible; shared resource/CI guards"
+  "subagentPolicy": "No new subagents; finish already-running current tasks only",
+  "noNewMainChats": true,
+  "successorAccount": "B",
+  "successorTriggerRemainingPercent": 1,
+  "successorStatus": "standby_until_trigger_handover",
+  "BActive": false
 }
