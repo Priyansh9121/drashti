@@ -1,0 +1,71 @@
+{
+  "updated": "2026-12-01 09:19:10 AEDT",
+  "capTotal": 10,
+  "leadThread": "01a22c2a-018d-7253-976d-588a4b9c493f",
+  "workers": [
+    {
+      "threadId": "01a22e89-8b51-7be2-8410-93c0001130ee",
+      "projectlessOutputDirectory": "/Users/priyanshranpura/Documents/Codex/2026-12-01/read-users-priyanshranpura-desktop-drashti-assister/outputs",
+      "hostId": "local",
+      "task": "ui2-thursday-resume",
+      "title": "Run alpha.25 ui2 Mac certification"
+    },
+    {
+      "threadId": "01a22e89-8c1b-7ca1-b393-944595b4e34a",
+      "projectlessOutputDirectory": "/Users/priyanshranpura/Documents/Codex/2026-12-01/read-users-priyanshranpura-desktop-drashti-assister-2/outputs",
+      "hostId": "local",
+      "task": "motionpanels-thursday-resume",
+      "title": "Fix alpha.25 native GPU warm coverage"
+    },
+    {
+      "threadId": "01a22e89-8d0f-7981-9157-0f3a41fa751c",
+      "projectlessOutputDirectory": "/Users/priyanshranpura/Documents/Codex/2026-12-01/read-users-priyanshranpura-desktop-drashti-assister-3/outputs",
+      "hostId": "local",
+      "task": "caprealc-thursday-resume",
+      "title": "Repair caption diagnostic and capture timings"
+    },
+    {
+      "threadId": "01a22e89-8dc0-7000-9478-4cf558883e5a",
+      "projectlessOutputDirectory": "/Users/priyanshranpura/Documents/Codex/2026-12-01/read-users-priyanshranpura-desktop-drashti-assister-4/outputs",
+      "hostId": "local",
+      "task": "ui3-thursday-resume",
+      "title": "Fix alpha.25 Windows Alt hints"
+    },
+    {
+      "threadId": "01a22e89-8e65-7d91-9fd1-ef98a87f2831",
+      "projectlessOutputDirectory": "/Users/priyanshranpura/Documents/Codex/2026-12-01/read-users-priyanshranpura-desktop-drashti-assister-5/outputs",
+      "hostId": "local",
+      "task": "wifiqr-thursday-resume",
+      "title": "Fix Windows Wi-Fi private persistence"
+    },
+    {
+      "threadId": "01a22e89-8f2b-7270-aa24-6e21132bc160",
+      "projectlessOutputDirectory": "/Users/priyanshranpura/Documents/Codex/2026-12-01/read-users-priyanshranpura-desktop-drashti-assister-6/outputs",
+      "hostId": "local",
+      "task": "a06-wifi-review",
+      "title": "Review alpha.25 Wi-Fi source"
+    },
+    {
+      "threadId": "01a22e89-8fd4-7321-997c-440033e52656",
+      "projectlessOutputDirectory": "/Users/priyanshranpura/Documents/Codex/2026-12-01/read-users-priyanshranpura-desktop-drashti-assister-7/outputs",
+      "hostId": "local",
+      "task": "a07-ui3-review",
+      "title": "Review alpha.25 ui3 source"
+    },
+    {
+      "threadId": "01a22e89-908e-77b2-a7b6-fd5d416eaf93",
+      "projectlessOutputDirectory": "/Users/priyanshranpura/Documents/Codex/2026-12-01/read-users-priyanshranpura-desktop-drashti-assister-8/outputs",
+      "hostId": "local",
+      "task": "a08-scope-audit",
+      "title": "Audit complete alpha.25 scope"
+    },
+    {
+      "threadId": "01a22e89-9154-7483-a9b8-e890752ecc5f",
+      "projectlessOutputDirectory": "/Users/priyanshranpura/Documents/Codex/2026-12-01/read-users-priyanshranpura-desktop-drashti-assister-9/outputs",
+      "hostId": "local",
+      "task": "a09-integration-audit",
+      "title": "Preflight alpha.25 integration"
+    }
+  ],
+  "oldFiveStoppedUnavailableNotResumed": true
+}
