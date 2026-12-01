@@ -370,6 +370,8 @@ test('a new phone scans the Chat QR: paired by itself for the chat alone, its na
     // The QR's address (whatever core makes it: /pair#c= or /chat#c=) ends on the chat page.
     await p.goto(invited.view.invite.url.replace(/^https?:\/\/[^/]+/u, base));
     await p.waitForURL(`${base}/chat`);
+    // The hash is removed before pairing finishes; Connected establishes that the pairing has been kept.
+    await expect(p.getByTestId('connection')).toHaveText('Connected');
     expect(
       await p.evaluate(
         () => (JSON.parse(localStorage.getItem('drashti.device') ?? '{}') as { kind?: string }).kind,
