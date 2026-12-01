@@ -551,3 +551,18 @@ Head: dd92a0e6f61ec4852a77fae8feae80f08596c13f; event: 464fac7f-9877-40da-8e97-e
 Head: dd92a0e6f61ec4852a77fae8feae80f08596c13f; event: 85422c0a-1250-479b-8fb2-b02cb1ca642f
 
 > Final handover recorded all ten chats: one outgoing release lead and nine idle workers. UI2 final Windows 173/0/0 and Mac 519/0/0 verified from saved exact-source evidence. Single successor lead entry point and ten-chat manifest prepared; no new chats/subagents/source/tests/CI/merges. Owner monitors usage; B activation remains pending explicit takeover.
+
+## Sole successor takeover — 2026-12-01 12:52:18 AEDT
+
+Authority epoch 2; chat `01a22f4c-23dc-7fc3-994b-5acf2d2d78bf`; local Mac. Owner explicitly appointed this chat sole alpha.25 release lead. Replaces outgoing lead; no worker chats/subagents. All ten handover hashes and recorded source worktrees verified; phase1 dd92a0e6f clean. Account service identity is not exposed in environment; local successor recorded without claiming an account switch or usage signal. Preserve budgets, source claims, x86/crossfade QA23-FADE-8/9 shipping HOLD, Thursday 3 Dec 19:00 AEDT freeze, publication unset, gateGo=false/publishGo=false. Next: reconcile UI2 exact-source native receipts and A06 review, six shared-doc sentences, then merge decision/full checks; motion sizing and other held work remain explicit. No source edits, tests, CI asks, merges or pushes during takeover.
+
+| Area | State |
+| --- | --- |
+| Leadership | Sole successor active; outgoing writer replaced |
+| UI2 | Recorded Windows/Mac green; lead reconciliation/docs/merge pending |
+| Motion / Depth | Reset sizing unresolved; Depth waits |
+| Wi-Fi / UI3 | Corrected-source native proof / Mac proof pending |
+| Captions / PCM / Go | Causal or numeric proof remains open |
+| Rail / remaining scope | Plan/claim approval and implementation pending |
+| x86 / crossfade | Proof pending; shipping HELD |
+| Release | Joined gates, docs, packaging and owner approvals pending |

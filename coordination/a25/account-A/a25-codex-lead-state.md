@@ -124,3 +124,18 @@ Use red-first fixes. No existing local E2E; only an owned new quiet spec may run
 Chat: **Review alpha.25 release lead notes**, ID `01a22c2a-018d-7253-976d-588a4b9c493f`, local host. Prepared this final record and captured all nine worker receipts, including UI2's newly completed Mac proof. Recorded exact source states and known pending decisions. Current application remains unchanged at `dd92a0e6f61ec4852a77fae8feae80f08596c13f`. No new chats/subagents, source edits, tests, CI asks, merges, gate pushes or publication. Nine workers are idle; this lead ends with the handover. History is retained; chats were not automatically archived because no owner 1% signal was supplied in this turn. Account B remains the one designated successor, pending explicit takeover.
 
 Single final document: `a25-final-handover.md`; all ten chats: `a25-handover/final-ten-chat-manifest.json`.
+
+## Sole successor takeover — 2026-12-01 12:52:18 AEDT
+
+Authority epoch 2; chat `01a22f4c-23dc-7fc3-994b-5acf2d2d78bf`; local Mac. Owner explicitly appointed this chat sole alpha.25 release lead. Replaces outgoing lead; no worker chats/subagents. All ten handover hashes and recorded source worktrees verified; phase1 dd92a0e6f clean. Account service identity is not exposed in environment; local successor recorded without claiming an account switch or usage signal. Preserve budgets, source claims, x86/crossfade QA23-FADE-8/9 shipping HOLD, Thursday 3 Dec 19:00 AEDT freeze, publication unset, gateGo=false/publishGo=false. Next: reconcile UI2 exact-source native receipts and A06 review, six shared-doc sentences, then merge decision/full checks; motion sizing and other held work remain explicit. No source edits, tests, CI asks, merges or pushes during takeover.
+
+| Area | State |
+| --- | --- |
+| Leadership | Sole successor active; outgoing writer replaced |
+| UI2 | Recorded Windows/Mac green; lead reconciliation/docs/merge pending |
+| Motion / Depth | Reset sizing unresolved; Depth waits |
+| Wi-Fi / UI3 | Corrected-source native proof / Mac proof pending |
+| Captions / PCM / Go | Causal or numeric proof remains open |
+| Rail / remaining scope | Plan/claim approval and implementation pending |
+| x86 / crossfade | Proof pending; shipping HELD |
+| Release | Joined gates, docs, packaging and owner approvals pending |
