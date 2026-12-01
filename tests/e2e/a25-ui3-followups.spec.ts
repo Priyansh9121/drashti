@@ -248,12 +248,25 @@ for (const { name, contentWidth } of [
           .toBe(true);
       };
       await settleControls();
-      // The retained same-source Windows run loses 10px to its thin scroll gutter (Mac loses none).
-      // Reach that effective content width with the actual splitter, using native pointer input only.
+      // The separate default case keeps the original 1024px Alt/Help and fixed-geometry checks.
+      // Native gutters vary: 330px needs a 365px column on the CI Mac, above the 1024px layout's 364px max.
+      // Use fixed, supported room for this exact-width fixture, then reach 330px with real pointer input.
       if (contentWidth !== null) {
+        await sizeOperatorWindow(app, win, { width: 1040, height: 645 });
+        await settleControls();
+        expect((await read()).viewport).toEqual([1040, 645]);
         const splitter = win.getByRole('separator', { name: 'Resize the live column', exact: true });
         const before = Number(await splitter.getAttribute('aria-valuenow'));
         const delta = (await read()).group.contentWidth - contentWidth;
+        const maximum = Number(await splitter.getAttribute('aria-valuemax'));
+        expect(
+          maximum,
+          'the exact 330px pointer target is reachable in the fixed viewport',
+        ).toBeGreaterThanOrEqual(before - delta);
+        console.log(
+          'ui3-330-pointer-reachability',
+          JSON.stringify({ before, maximum, delta, requested: before - delta, contentWidth }),
+        );
         const box = await splitter.boundingBox();
         if (!box) throw new Error('Missing real live-column splitter');
         const x = box.x + box.width / 2;
@@ -305,7 +318,10 @@ for (const { name, contentWidth } of [
       await win.keyboard.down('Alt');
       await expect
         .poll(async () => (await read()).next.seen, {
-          message: "Pro Mode at 1024 × 645: Next's key shown with Alt (same verdict as help-switch:319)",
+          message:
+            contentWidth === null
+              ? "Pro Mode at 1024 × 645: Next's key shown with Alt (same verdict as help-switch:319)"
+              : 'Pro Mode at 1040 × 645: Next’s key shown with Alt at exactly 330px effective content',
         })
         .toBe(true);
       await win.keyboard.up('Alt');
