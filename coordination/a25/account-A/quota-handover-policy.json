@@ -1,5 +1,5 @@
 {
-  "updated": "2026-12-01 11:24:09 AEDT",
+  "updated": "2026-12-01 12:06:32 AEDT",
   "thresholdRemainingPercent": 1,
   "thresholdUsedPercent": 99,
   "usageSource": "Owner checks usage manually and supplies the 1%-remaining signal; cached automatic readings are historical only.",
@@ -24,5 +24,9 @@
   "usageMonitoring": "owner_manual",
   "automaticUsageChecks": false,
   "heartbeatDeleted": true,
-  "lastOwnerInstruction": "all other chats have given handover, record them. i will check usage from now on."
+  "lastOwnerInstruction": "all other chats have given handover, record them. i will check usage from now on.",
+  "finalHandover": "${NOTES_ROOT}/release/a25-final-handover.md",
+  "recordedChatCount": 10,
+  "successorLeadCount": 1,
+  "plannedNewWorkerChats": 0
 }

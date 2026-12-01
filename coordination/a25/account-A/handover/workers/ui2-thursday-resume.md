@@ -1,3 +1,21 @@
+# FINAL current-task completion — 2026-12-01 12:00:24 AEDT
+
+Current assigned UI2 native certification COMPLETE; worker nowIDLE under latest owner instruction, no new work/chats/subagents. This is task completion, not the1%stop (marker absent); lead controls any later archival/B authority. Earlier draft running/pending fields below are historical.
+
+Exact source HEAD`0ddab81dec2d5556a1b6d18956c98ef5be9f18d2`, tree`8836b68b148a19090a058ed70fd8c58150d440a7`, branch`s59-a25-ui2`, worktree`${NOTES_ROOT}/wt/a25-ui2`; final11:58:47 guard CLEAN/no dirty or untracked source paths. No new source edit/commit/merge/push/local-gate repeat.
+
+Final actual platform pair: Windowsrequesta25-ui2-1130-233252-66879/run46419769295/native141859303051 SUCCESS173/0/0/0+649units; Macrequesta25-ui2-1201-092031-84152/run46526160091/native142237457861 SUCCESS519/0/0/0+649units in EACHof3repetitions/13filesEACH, zero retries. Both attempt1. Mac HTML/E2E step, native job, report upload and whole workflow succeeded. All519 exact identities/full13spec/13unit repeat3 and exact sole-parent0dd/identicaltree8836 verified, all96matrix/8forced-colour contexts exactly3times. UbuntuMac142227638423 actual10422passes/32inheritedskips; secret142227639036success. Current observer95785 and orchestrationg33:88 exited normally; no remaining observer or child agent. GLOBAL MAC SLOT1 run completed; lead may release/reassign, worker changed no global lane/reservation.
+
+Definitive full report`N/reports/a25-ui2.md`; proof`N/logs/a25-ui2/thursday-macos-parent-verification.json`, raw`thursday-macos-native-142237457861.log` SHA256`086339029283a6024d0d03f16a56971ec41888fa64dc86c402cb0c6c2463d127`, finalmetadata`thursday-macos-final-evidence.json`. Exact immutable before-ask manifest/26blobs/519expected identities remains `thursday-macos-manifest-before-ask.json`; exact13spec/13unit list is retained below and in the final report. All older manifests/failures/nominal requests preserved unchanged. LifetimeW5/M4 and currentMacpair1/1used/remaining0; NO further allowance.
+
+MUSTs/claims: original product MUST/SHOULD and A06gzip-only source delta are independently source-cleared; this worker issues platform certification only, no independent MERGE verdict. Source claims LayerBar.tsx +own spacing spec stay frozen for release lead; no foreign-worktree changes. Lead/current owners retain final independent CI/review/merge, six exact shared-document sentences, future Depth-all fixture coordination and joined-tree proof. No typed gate/publish GO. FreezeThu3Dec19:00AEDT, publicationUNSET.
+
+Next lead action: consume final exact-source proof/report and obtain final independent review decision; reconcile remaining integration before merging/shipping. Do not repeat CI or local gates from this worker without new authority. This completed worker accepts no new task under latest low-usage rule. After lead hands authority to B at1%, B can read these records and current phase1 without replacing the preserved history.
+
+WINDOWS-GREEN s59-a25-ui2 0ddab81dec2d5556a1b6d18956c98ef5be9f18d2: Windows a25-ui2-1130-233252-66879 e2e 173/0/0; Mac a25-ui2-1201-092031-84152 519/0/0; Mac specs: tests/e2e/a25-ui2-bar-spacing.spec.ts tests/e2e/bottom-bar.spec.ts tests/e2e/bar-looks.spec.ts tests/e2e/simple-mode.spec.ts tests/e2e/simple-features.spec.ts tests/e2e/help-switch.spec.ts tests/e2e/focus-keeper.spec.ts tests/e2e/remote-mirror.spec.ts tests/e2e/look-depth.spec.ts tests/e2e/live-sections.spec.ts tests/e2e/operator-fit.spec.ts tests/e2e/a11y-keyboard.spec.ts tests/e2e/what-is-this.spec.ts unit=src/renderer/src/operator/layer-clears.test.ts unit=src/renderer/src/help/what-is-this.test.ts unit=src/renderer/src/help/what-is-this-interaction.test.ts unit=src/renderer/src/help/what-is-this-target.test.ts unit=src/renderer/src/help/card-place.test.ts unit=src/renderer/src/help/help-store.test.ts unit=src/renderer/src/ui/focus-keeper.test.ts unit=src/main/motion.test.ts unit=src/main/strings.test.ts unit=src/main/words.test.ts unit=src/main/contrast.test.ts unit=src/shared/appearance/rules.test.ts unit=src/main/look-depth.test.ts
+
+---
+
 # Run alpha.25 ui2 Mac certification — live handover
 
 Prepared 2026-12-01 10:00:29 AEDT. This chat is not being closed yet;1%trigger not reached. Parent must update at safe checkpoints and finalize when signalled.
@@ -98,3 +116,43 @@ gh api 'repos/Priyansh9121/drashti/actions/runs/46526160091/jobs?per_page=100'
 After workflow completion, collect native142237457861 raw log and compare against saved519expected identities with existing `thursday-macos-watch.py` parser/poll. Do not start a duplicate observer while session71860 remains live. On final success write platform DONE plus pending independent/integration holds to own progress/board/report; on failure preserve actual logs and BLOCKED recommendation, no additional ask. If1%stop precedes completion, leave this run pending for the lead/B, update final observation/head/tree/dirty state and end; do not claim completion.
 
 Observer update 2026-12-01 10:03:51 AEDT: prior local observer session71860 ended; current ONLY observer session95785 runs the same read-only thursday-macos-watch.py. Added a LOW_USAGE_STOP check before every poll: it exits on the shared marker while preserving pending GitHub CI. This is monitoring-helper cleanup only; no source/test/CI rerun or new ask. Latest session95785 supersedes every earlier session reference in this draft.
+
+
+## FINAL COMPLETED NATIVE RECEIPT — recorded by release lead
+
+Recorded 2026-12-01 12:06:32 AEDT. This final receipt supersedes the earlier pending-CI checkpoint. All earlier evidence and failures above remain preserved. Worker chat is now idle. Verification source: `${NOTES_ROOT}/logs/a25-ui2/thursday-macos-parent-verification.json`.
+
+# UI2 current native CI certification — 2026-12-01 12:00:24 AEDT
+
+**Current assigned task COMPLETE; frozen source ready for the lead's final review/integration decision.** Submitted the single already-authorized Macrepeat3 ask once, followed it through successful HTML/native/whole-workflow completion, and verified all519 actual case identities. No new implementation, local test/build/type/lint/format gate, Windows request, workflow rerun, merge or push occurred in this continuation. No new work/chat/subagent is started; this chat now becomes idle under the owner's low-usage rule.
+
+Source: branch`s59-a25-ui2`, worktree`${NOTES_ROOT}/wt/a25-ui2`, HEAD`0ddab81dec2d5556a1b6d18956c98ef5be9f18d2`, tree`8836b68b148a19090a058ed70fd8c58150d440a7`. Final source guard at2026-12-01 11:58:47 AEDT: clean, no dirty/untracked paths. Configured owner identity retained; source/commit history unchanged.
+
+| Platform | Request | Run / native job | Actual E2E passed / failed / flaky / skipped | Actual selected units | Whole workflow |
+| --- | --- | --- | --- | --- | --- |
+| Windows repeat1, retained corrected-head proof | a25-ui2-1130-233252-66879 | 46419769295 /141859303051 |173/0/0/0 |13files/649passed, no skips |success, attempt1 |
+| Mac repeat3, current one-shot ask | a25-ui2-1201-092031-84152 |46526160091 /142237457861 |519/0/0/0 |13files/649passed in EACH of3 repetitions, no skips |success, attempt1 |
+
+Both native logs have zero Retry markers. Mac quick E2E/HTML reporter step and report upload each succeeded; the native job and entire workflow exited successfully. The earlier all519-pass/report-RangeError workflow remains a failure on its parent source, preserved as history. The current0dd pair supplies the required corrected-source certification.
+
+Mac raw summary anchors: selected-unit file/test lines31061–31062,61611–61612,92160–92161; zero failed unit runs at92166; actual`519 passed (2.3h)` at93399. Raw log SHA256`086339029283a6024d0d03f16a56971ec41888fa64dc86c402cb0c6c2463d127`. All519 passing numbered records1..519 exactly match the immutable expected(spec,line,column,title) multiset: every173case identity occurs3times, all13 specs, own318cases including every96matrix context3times and every8forced-colour context3times, diagnostic/B3times each. All diagnostic current/pre-B/A/B group/room/button/paint heights32 are verified. Source matrix retains31,872exact states per repetition; successful matrix executions total95,616states, with <=256KiB gzip and exact gunzip JSON roundtrip asserted in every context.
+
+Both dispatcher identities are exact: Windows`cb92ed3241a25628e0309b4fb896d6c8abdeaab1`, Mac`4dd109db6ee4c399883d2d9d88e22b65e9fb2c30`; each has sole parent`0ddab81dec2d5556a1b6d18956c98ef5be9f18d2` and identical tree`8836b68b148a19090a058ed70fd8c58150d440a7`. Mac Ubuntu142227638423 succeeded with1198files/10422unit passes,2inherited skippedfiles/32inherited skippedtests, matching corrected Windows baseline; secret142227639036 succeeded. These inherited whole-suite skips are distinct from the zero requested native unit/E2E skips.
+
+## Evidence and preserved history
+
+- Exact ordered13spec/13unit,`os=macos repeat=3`, immutable saved-before-ask manifest: `N/logs/a25-ui2/thursday-macos-manifest-before-ask.json`, SHA256`c6411feec2aba097cd81e515c15283ea6ccc13c960bd05e92a2bc46bce0e1bae`; all26file blobs/hashes and519expected-only identities retained unchanged. Actual identities are separately certified in`thursday-macos-native-counts.json` and`thursday-macos-parent-verification.json`.
+- Submission/request: `thursday-macos-submission.json`, `thursday-macos-request.txt`, `thursday-macos-submission.log`; exact request-field verification before observation, no keep/manifest alteration or duplicate request.
+- Native raw log: `thursday-macos-native-142237457861.log`; metadata/source/whole-workflow proof: `thursday-macos-final-evidence.json`, `thursday-macos-run.json`, `thursday-macos-jobs.json`, `thursday-macos-source-proof.json`.
+- Actual prior failures, first attempts, original manifests and nominal asks are intact. Every pre-existing manifest hash still matches its saved pre-ask hash; see`thursday-retained-evidence.json` and parent verification. Do not substitute old native165/173/519parent results for current source.
+- Retained local proof649units +12focused E2E +6representative repeat3 HTML executions and all original static/build gates were reused; no local gates repeated today. Gzip-only correction red21246ed74/fix0ddab81de is independently source-cleared in`N/reports/a25-review-ui2-reporting-a06.md` with no new source MUST/SHOULD. Original product MUST/SHOULD closure remains in`a25-review-ui2.md`; current LayerBar/application source is identical to its reviewed parent. This worker does not edit either independent review.
+
+## Allowance, ownership and remaining lead work
+
+LifetimeWindows5/lifetimeMac4 remain consumed, including all withdrawn/NOT-RUN/failing historical asks. The already-authorized current Macpair ask1/1 is USED; remaining0, no further ask or replacement authorized. No retries/cancellation/requeue or source change was used to obtain green. GLOBAL MAC SLOT1's run is COMPLETED; the lead may release/reassign it. This worker changes no global lane file/reservation. The only current observer(session95785) exited normally; no helper agent exists.
+
+Active UI2 source claims remain LayerBar.tsx and own a25-ui2-bar-spacing.spec.ts, frozen for the lead. Independent final certification/merge decision, six exact shared-document sentences and future Depth-all fixture coordination remain with the lead/current owners. No merged phase1 tree, MERGE verdict, release gate or publish GO is claimed here. Publication timing isUNSET; feature freeze remains Thu3Dec2026 at19:00AEDT. All formerly26 scope stays targeted25. Current low-stop marker was absent at final handoff; no independent quota polling was performed. Latest resource11:58:57:63%available,17.06MBswap, nohold; no local heavy/app operation.
+
+CHANGELOG: The bottom clears sit closer together from1280px without moving during a show; empty layers keep their dimmed icons.
+
+WINDOWS-GREEN s59-a25-ui2 0ddab81dec2d5556a1b6d18956c98ef5be9f18d2: Windows a25-ui2-1130-233252-66879 e2e 173/0/0; Mac a25-ui2-1201-092031-84152 519/0/0; Mac specs: tests/e2e/a25-ui2-bar-spacing.spec.ts tests/e2e/bottom-bar.spec.ts tests/e2e/bar-looks.spec.ts tests/e2e/simple-mode.spec.ts tests/e2e/simple-features.spec.ts tests/e2e/help-switch.spec.ts tests/e2e/focus-keeper.spec.ts tests/e2e/remote-mirror.spec.ts tests/e2e/look-depth.spec.ts tests/e2e/live-sections.spec.ts tests/e2e/operator-fit.spec.ts tests/e2e/a11y-keyboard.spec.ts tests/e2e/what-is-this.spec.ts unit=src/renderer/src/operator/layer-clears.test.ts unit=src/renderer/src/help/what-is-this.test.ts unit=src/renderer/src/help/what-is-this-interaction.test.ts unit=src/renderer/src/help/what-is-this-target.test.ts unit=src/renderer/src/help/card-place.test.ts unit=src/renderer/src/help/help-store.test.ts unit=src/renderer/src/ui/focus-keeper.test.ts unit=src/main/motion.test.ts unit=src/main/strings.test.ts unit=src/main/words.test.ts unit=src/main/contrast.test.ts unit=src/shared/appearance/rules.test.ts unit=src/main/look-depth.test.ts

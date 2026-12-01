@@ -1,0 +1,256 @@
+{
+  "schema": 2,
+  "recordedAt": "2026-12-01 12:06:32 AEDT",
+  "chatCount": 10,
+  "leadChatCount": 1,
+  "workerChatCount": 9,
+  "idleWorkerChats": 9,
+  "singleSuccessorLead": true,
+  "newChats": 0,
+  "newSubagents": 0,
+  "sourceChanges": false,
+  "newCIRequests": 0,
+  "phase1": {
+    "worktree": "${APP_ROOT}",
+    "branch": "phase1",
+    "head": "dd92a0e6f61ec4852a77fae8feae80f08596c13f",
+    "tree": "14d394cf954ccc857ba4bac4e1a5358edbbc1ad3",
+    "dirty": []
+  },
+  "usageMonitoring": "owner_manual",
+  "automaticUsageChecks": false,
+  "successorAccount": "B",
+  "successorActivated": false,
+  "gateGo": false,
+  "publishGo": false,
+  "freezeAt": "2026-12-03T19:00:00+11:00",
+  "publicationDeadline": null,
+  "chats": [
+    {
+      "threadId": "01a22c2a-018d-7253-976d-588a4b9c493f",
+      "title": "Review alpha.25 release lead notes",
+      "hostId": "local",
+      "task": "release-lead",
+      "chatStatusAtObservation": "active",
+      "handoverStatus": "final_prepared_outgoing_lead_ends_after_delivery",
+      "handover": "${NOTES_ROOT}/release/a25-handover/lead.md",
+      "sha256": "031d39fe996941ae77884ed99c784656532445266433ba43e954d3e1fd4d0070",
+      "bytes": 23403,
+      "source": {
+        "worktree": "${APP_ROOT}",
+        "branch": "phase1",
+        "head": "dd92a0e6f61ec4852a77fae8feae80f08596c13f",
+        "tree": "14d394cf954ccc857ba4bac4e1a5358edbbc1ad3",
+        "dirty": []
+      },
+      "relativeHandover": "lead.md",
+      "portableSha256": "a6edd4832e22b194c7daa448992c53ae2714fef65777f67ecea2f524c7732b6f",
+      "portableBytes": 23328
+    },
+    {
+      "threadId": "01a22e89-8b51-7be2-8410-93c0001130ee",
+      "projectlessOutputDirectory": "[local-evidence-on-A]",
+      "hostId": "local",
+      "task": "ui2-thursday-resume",
+      "title": "Run alpha.25 ui2 Mac certification",
+      "chatStatus": "idle",
+      "handover": "${NOTES_ROOT}/release/a25-handover/workers/ui2-thursday-resume.md",
+      "sha256": "f6bf8997afb026bb03991e1baf5fdd99b4af3f50337b21170eb558d948aeaf34",
+      "bytes": 23002,
+      "source": {
+        "worktree": "${NOTES_ROOT}/wt/a25-ui2",
+        "branch": "s59-a25-ui2",
+        "head": "0ddab81dec2d5556a1b6d18956c98ef5be9f18d2",
+        "tree": "8836b68b148a19090a058ed70fd8c58150d440a7",
+        "dirty": []
+      },
+      "relativeHandover": "workers/ui2-thursday-resume.md",
+      "portableSha256": "0b4525de2f15c606d1982e1b6503e7154302ba467b68b53937fff0faf6d57f4a",
+      "portableBytes": 22738
+    },
+    {
+      "threadId": "01a22e89-8c1b-7ca1-b393-944595b4e34a",
+      "projectlessOutputDirectory": "[local-evidence-on-A]",
+      "hostId": "local",
+      "task": "motionpanels-thursday-resume",
+      "title": "Fix alpha.25 native GPU warm coverage",
+      "chatStatus": "idle",
+      "handover": "${NOTES_ROOT}/release/a25-handover/workers/motionpanels-thursday-resume.md",
+      "sha256": "089ae75a914253fce273a84fc0ba325af57acc043086db1709b611154a80c27a",
+      "bytes": 8954,
+      "source": {
+        "worktree": "${NOTES_ROOT}/wt/a22-motionpanels",
+        "branch": "s59-a22-motionpanels",
+        "head": "77943f1c1b235b1ee31551770f3f37fba9b41621",
+        "tree": "6313f15666b1f354a9ba92939ae21093371f68ec",
+        "dirty": []
+      },
+      "relativeHandover": "workers/motionpanels-thursday-resume.md",
+      "portableSha256": "0c0c80af6312f16d6e74b86a2882a69be27f166ebf091065f50a95b5b2626557",
+      "portableBytes": 8734
+    },
+    {
+      "threadId": "01a22e89-8d0f-7981-9157-0f3a41fa751c",
+      "projectlessOutputDirectory": "[local-evidence-on-A]",
+      "hostId": "local",
+      "task": "caprealc-thursday-resume",
+      "title": "Repair caption diagnostic and capture\u2026",
+      "chatStatus": "idle",
+      "handover": "${NOTES_ROOT}/release/a25-handover/workers/caprealc-thursday-resume.md",
+      "sha256": "40fbee1e66fe31016c92f477e4487f1a157f49abe2408e4a8eb5da185187827f",
+      "bytes": 15409,
+      "source": {
+        "worktree": "${NOTES_ROOT}/wt/cap-a25realc",
+        "branch": "s59-cap-a25realc",
+        "head": "4b1e7e212f8ab47ac9e2c688c1620ee9c165de5b",
+        "tree": "113236ae8741eaff11540409fae72c56271d9ae4",
+        "dirty": []
+      },
+      "relativeHandover": "workers/caprealc-thursday-resume.md",
+      "portableSha256": "685bed8d8655c5b9df949f57d39ffe7768d9e73a4d398a1ab8450e1dea8bb47c",
+      "portableBytes": 14925
+    },
+    {
+      "threadId": "01a22e89-8dc0-7000-9478-4cf558883e5a",
+      "projectlessOutputDirectory": "[local-evidence-on-A]",
+      "hostId": "local",
+      "task": "ui3-thursday-resume",
+      "title": "Fix alpha.25 Windows Alt hints",
+      "chatStatus": "idle",
+      "handover": "${NOTES_ROOT}/release/a25-handover/workers/ui3-thursday-resume.md",
+      "sha256": "00e81f3ff58563545ee46a5ebc1193c3e414d7318afd7214f74dd00224b5badd",
+      "bytes": 16669,
+      "source": {
+        "worktree": "${NOTES_ROOT}/wt/a25-ui3",
+        "branch": "s59-a25-ui3",
+        "head": "d0618baf0cf7892229e0070bc58730b6fa5afc26",
+        "tree": "1118c8a888ad2c23098fe2667eaf2ace79ade3de",
+        "dirty": []
+      },
+      "relativeHandover": "workers/ui3-thursday-resume.md",
+      "portableSha256": "4c6c7215926961b5e0f1322febb201aad143f2f1b3b8e0150dfffca84a0935bb",
+      "portableBytes": 16493
+    },
+    {
+      "threadId": "01a22e89-8e65-7d91-9fd1-ef98a87f2831",
+      "projectlessOutputDirectory": "[local-evidence-on-A]",
+      "hostId": "local",
+      "task": "wifiqr-thursday-resume",
+      "title": "Fix Windows Wi-Fi private persistence",
+      "chatStatus": "idle",
+      "handover": "${NOTES_ROOT}/release/a25-handover/workers/wifiqr-thursday-resume.md",
+      "sha256": "174b4bf9b8a02e7e616025c0404c8716963c4e61045bd660c6dbd16a7dcb9c43",
+      "bytes": 23266,
+      "source": {
+        "worktree": "${NOTES_ROOT}/wt/a25-wifiqr",
+        "branch": "s59-a25-wifiqr",
+        "head": "6112d0845e7faede41a6a1fc90e468708c25c149",
+        "tree": "a873b51ce4f21c03ccff58d44f077a0ad172001d",
+        "dirty": []
+      },
+      "relativeHandover": "workers/wifiqr-thursday-resume.md",
+      "portableSha256": "674c2e08d34635d23c3d692f823e7b1c091e967c69b0caff76b07add641abadb",
+      "portableBytes": 23002
+    },
+    {
+      "threadId": "01a22e89-8f2b-7270-aa24-6e21132bc160",
+      "projectlessOutputDirectory": "[local-evidence-on-A]",
+      "hostId": "local",
+      "task": "a06-ui2-reporting-review",
+      "title": "Review alpha.25 ui2 reporting fix",
+      "chatStatus": "idle",
+      "handover": "${NOTES_ROOT}/release/a25-handover/workers/a06-ui2-reporting-review.md",
+      "sha256": "53f3d5994465d9f142edcc710c5d345cb77568129103353bcbd8261d8a7044d2",
+      "bytes": 14536,
+      "source": {
+        "worktree": "${NOTES_ROOT}/wt/a25-ui2",
+        "branch": "s59-a25-ui2",
+        "head": "0ddab81dec2d5556a1b6d18956c98ef5be9f18d2",
+        "tree": "8836b68b148a19090a058ed70fd8c58150d440a7",
+        "dirty": []
+      },
+      "relativeHandover": "workers/a06-ui2-reporting-review.md",
+      "portableSha256": "3bfe2659d96e36efb309e8e329fc47e46dd882e5f950885471d854d12a58e39a",
+      "portableBytes": 14140
+    },
+    {
+      "threadId": "01a22e89-8fd4-7321-997c-440033e52656",
+      "projectlessOutputDirectory": "[local-evidence-on-A]",
+      "hostId": "local",
+      "task": "a07-go-followup",
+      "title": "Review UI3 and diagnose Go timing",
+      "chatStatus": "idle",
+      "handover": "${NOTES_ROOT}/release/a25-handover/workers/a07-go-followup.md",
+      "sha256": "3df9522f1d7a842d0a113a87df0a379d58eb2698776b025cb3fd895d87912d14",
+      "bytes": 14540,
+      "source": {
+        "worktree": "${NOTES_ROOT}/wt/a25-ui3",
+        "branch": "s59-a25-ui3",
+        "head": "d0618baf0cf7892229e0070bc58730b6fa5afc26",
+        "tree": "1118c8a888ad2c23098fe2667eaf2ace79ade3de",
+        "dirty": []
+      },
+      "relativeHandover": "workers/a07-go-followup.md",
+      "portableSha256": "9607216d883b3e6e52814ad9f84d0ebef1fe7e0b13f53ce0277dc0a9460f41ce",
+      "portableBytes": 14496
+    },
+    {
+      "threadId": "01a22e89-908e-77b2-a7b6-fd5d416eaf93",
+      "projectlessOutputDirectory": "[local-evidence-on-A]",
+      "hostId": "local",
+      "task": "a08-pcm-followup",
+      "title": "Diagnose alpha.25 stream PCM queue",
+      "chatStatus": "idle",
+      "handover": "${NOTES_ROOT}/release/a25-handover/workers/a08-pcm-followup.md",
+      "sha256": "bb58a9cfd1c72891e11b3f4c311d51564b03c6b8c15e7596196fb4d03bec5243",
+      "bytes": 8299,
+      "source": null,
+      "relativeHandover": "workers/a08-pcm-followup.md",
+      "portableSha256": "bb58a9cfd1c72891e11b3f4c311d51564b03c6b8c15e7596196fb4d03bec5243",
+      "portableBytes": 8299
+    },
+    {
+      "threadId": "01a22e89-9154-7483-a9b8-e890752ecc5f",
+      "projectlessOutputDirectory": "[local-evidence-on-A]",
+      "hostId": "local",
+      "task": "a09-rail-followup",
+      "title": "Plan alpha.25 rail and drawer",
+      "chatStatus": "idle",
+      "handover": "${NOTES_ROOT}/release/a25-handover/workers/a09-rail-followup.md",
+      "sha256": "69f90b1dd53c75fa81a03df4595995e706fed991b75244d88edfd2efdd3173b9",
+      "bytes": 16340,
+      "source": null,
+      "relativeHandover": "workers/a09-rail-followup.md",
+      "portableSha256": "00e5ce7e6460fdadba6d766d825cc2c03213522069f2b0fe475b154f9bafdef6",
+      "portableBytes": 16133
+    }
+  ],
+  "ui2FinalVerification": {
+    "file": "${NOTES_ROOT}/logs/a25-ui2/thursday-macos-parent-verification.json",
+    "sha256": "8cf7e4ab73d57174a47c85f31e665ed806bd66bc34bff7430efca215d905aeb3",
+    "run": 46526160091,
+    "nativeJob": 142237457861,
+    "passed": 519,
+    "failed": 0,
+    "flaky": 0,
+    "skipped": 0,
+    "retryMarkers": 0,
+    "unitPassedEachRepetition": [
+      649,
+      649,
+      649
+    ],
+    "workflowConclusion": "success"
+  },
+  "heldRefs": {
+    "s59-a25-livelooks": "21789995726b7104339373b2e7f632fdc7dec2c3",
+    "s59-a22-a25x86": "446a3d629e95595bddf9f598eb7c16f9a4c066c2",
+    "s59-a22-a25fade": "a722f5b7674cac1578a589b7f106445702fb40d7"
+  },
+  "hashSemantics": {
+    "sha256": "Original local Mac handover bytes.",
+    "portableSha256": "Mirrored handover after notes/application paths are normalized."
+  },
+  "finalDocumentSha256": "ae424cde5423b4e329d7f2d73d69f08396b2ddfab8b8fe3192df34d0358dc8ee",
+  "portableFinalDocumentSha256": "db4c67d321b9b652825e1ed5bdaa3f7acde9f1dd7342972068a9a1d4b868c70e"
+}

@@ -7,7 +7,7 @@
   "noSubagents": true,
   "gateGo": false,
   "publishGo": false,
-  "updated": "2026-12-01 11:24:09 AEDT",
+  "updated": "2026-12-01 12:06:32 AEDT",
   "freezeAt": "2026-12-03T19:00:00+11:00",
   "publicationDeadline": null,
   "subagentPolicy": "No new subagents; finish already-running current tasks only",
@@ -18,5 +18,12 @@
   "BActive": false,
   "usageMonitoring": "owner_manual",
   "automaticUsageChecks": false,
-  "phase1": "dd92a0e6f61ec4852a77fae8feae80f08596c13f"
+  "phase1": "dd92a0e6f61ec4852a77fae8feae80f08596c13f",
+  "handoverMode": "single_successor_lead",
+  "recordedChatCount": 10,
+  "recordedWorkerCount": 9,
+  "idleWorkerCount": 9,
+  "finalHandover": "release/a25-final-handover.md",
+  "successorLeadCount": 1,
+  "plannedNewWorkerChats": 0
 }
