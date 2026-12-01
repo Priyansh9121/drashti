@@ -539,3 +539,9 @@ Head: n/a; event: a6e01427-7598-4650-97a6-2fcd4fff8353
 Head: 4b1e7e212f8ab47ac9e2c688c1620ee9c165de5b; event: cf18e3e6-a8fd-4528-8de0-4aade688f34b
 
 > 2026-12-01 10:03:18 AEDT: Owner low-usage continuation acknowledged; current assigned ESM repair/diagnostic complete at safe checkpoint, source 4b1e7e212f8ab47ac9e2c688c1620ee9c165de5b/tree113236ae8741eaff11540409fae72c56271d9ae4 clean with no dirty files or pending ownCI. Updated lead draft release/a25-handover/workers/caprealc-thursday-resume.md with actual run/jobs/spec+sixunit/repeat1/initialkeep1, nominal13spec+sixunit finalrepeat2 manifest, all prior failures/budgets, frozen claims/MUSTs and read-only nextcommands. Current correcteddiagnostic1/1spent; finalW/Mrepeat2pair0/1each untouched. Source remains BLOCKED native latency; chat IDLE after update, no newtasks/subagents/chats/edits/checks/CI, B standby. Latest measured11%fromlead, no usage polling; LOW_USAGE_STOP present=False; lead owns1%archival/transfer.
+
+### 2026-12-01 11:24:09 AEDT | A/lead | HANDOVER | lead
+
+Head: dd92a0e6f61ec4852a77fae8feae80f08596c13f; event: 464fac7f-9877-40da-8e97-e8933f462fd0
+
+> Recordedall9workerhandovers+SHA256/head/tree/dirtystate manifest andcurrentleadindex. Userwillmonitorusage; deletedusageheartbeat.8workersidle,UI2existingMacwatchactive. Bstandbyuntilowner1%signal; nocompleteactivation/archive/newsource/tests/CI/merge. PortablehandoverZIPandupdatedBleadpackready.
