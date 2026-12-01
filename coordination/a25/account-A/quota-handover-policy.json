@@ -1,10 +1,10 @@
 {
-  "updated": "2026-12-01 10:00:29 AEDT",
+  "updated": "2026-12-01 11:24:09 AEDT",
   "thresholdRemainingPercent": 1,
   "thresholdUsedPercent": 99,
   "usageSource": "mcp__codex_app__get_usage_limits; prefer rateLimitsByLimitId.codex, primary/secondary applicable windows; null means UNKNOWN",
-  "currentRemainingPercent": 11,
-  "status": "armed_not_triggered",
+  "currentRemainingPercent": 4,
+  "status": "manual_monitoring_waiting_for_owner_signal",
   "AReleaseOwnerUntilTrigger": true,
   "successorAccount": "B",
   "successorActivation": "At observed/user-signalled <=1% remaining, after worker checkpoints+lead handover saved; no concurrent A/B release writers",
@@ -18,5 +18,11 @@
   "gateGo": false,
   "publishGo": false,
   "freezeAt": "2026-12-03T19:00:00+11:00",
-  "publicationDeadline": null
+  "publicationDeadline": null,
+  "heartbeatAutomationId": "alpha-25-usage-handover-guard",
+  "lastUsageCheckAt": "2026-12-01T11:20:08+11:00",
+  "usageMonitoring": "owner_manual",
+  "automaticUsageChecks": false,
+  "heartbeatDeleted": true,
+  "lastOwnerInstruction": "all other chats have given handover, record them. i will check usage from now on."
 }

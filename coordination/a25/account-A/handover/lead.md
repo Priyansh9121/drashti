@@ -1,29 +1,35 @@
-# Account B successor lead handover — prepared, NOT activated
+# alpha.25 recorded worker handovers
 
-Updated 2026-12-01 10:00:29 AEDT. Current accountAusage: 11%remaining fromget_usage_limits; trigger1%remaining/99%used NOTreached. AccountAkeepssolephase1authority. AccountBstandby. The owner has explicitly authorized Btakeover atthat1%trigger afterallreleaseworkerhandovers andconsolidatedhandover are saved, thenarchiveA’salpha25chats. No moreA chats/subagents, no completedchat reusedfornewwork.
+Recorded 2026-12-01 11:24:09 AEDT. All **nine** worker handovers are present and indexed with SHA-256, current Git head/tree and dirty state in recorded-manifest.json. Original worker handovers and full dated evidence remain intact.
 
-## Current source/release facts
+**Current owner instruction:** automatic usage checking is stopped. The owner monitors usage and will give the1%-remaining signal. The automation was deleted, not merely paused. No chats were closed or authority transferred by this recording. AccountA is still release lead; B is standby. No new chats/subagents/tasks. Freeze **Thursday3December2026 at19:00AEDT**; publication timing unset. Both gate/publish goes absent.
 
-APP=${APP_ROOT}, N=${NOTES_ROOT}. phase1dd92a0e6f61ec4852a77fae8feae80f08596c13f clean/ALLCLEAN,10553units+18inheritedskips. Merged phonepics/editfocus/folderlist/liverows2/flowscroll/audiodrop/loglines/ui1splitters. Pendingactualsourceowners andlivehandoverindex: release/a25-handover/index.md plus account-A-active-chats.json. Never derivecurrenthead/readiness fromthissnapshot alone.
+## Latest recorded outcome
 
-- UI2 frozen0ddab81de: correctedW173/0/0+649units/fullworkflowgreen. Mac46526160091/native142237457861 runsfull13specrepeat3,519expectedonly. A06reviews losslessgzipdelta; waitactualfinalfullworkflow andindependentreview.
-- Motionpanels currentcandidate stillinvestigatesoldroundedRGBApipelinefirstuse aftertwo-kindfix. OldMac336/18/0reject; currentlocal109files850pass butownGPU4pass/5failatlastrecord. No newplatformgreen. Do notmergeuntilactualproof/review. Nativeoriginal10positive/unfiltered/clockcaps unchanged.
-- UI3 lastcommitted17f1393dc withmeasuredNextBackcandidate possiblydirty. Lead transferredNextBacktoUI3andchoseproductfitpreservingoriginalassertion.642baselinewidthrecordsretained; Wnew25spec33unit conditional1unused, Macheld. A07reviewsdelta/hascompletedGo evidence(no currentcauseproved).
-- WiFi frozen4a0162524 diagnostic46529668813/keep1/Wfull9spec23units. OriginalW241/6/0,E2Eunrun; currentnumericcausepending. MUST1storage/MUST2privateexitreport andtempfixtureSHOULDopen. Privacyplanaccepted afterdiagnosticends; motion.ts temporarilyreleased/pinned679615e39/blob6fbf0468c5b362642aaf12f856a02f18a6a7de4a; no wholefileoverwrite. ActualrawQR/name/revealedpassword→thumbnail+preparedPNG RED/fixrequired.
-- Caprealc frozen4b1e7e212: ESMinstrumentationfix49contracts/432localunits; diagnostic46526901114/native142237843171running. Original105/0/1capacityholdunresolved; finalW/Mrepeat2pair0/1eachuntouched. Awaitactualnative numericcause.
-- PCM A08analysisCOMPLETE/currentcauseBLOCKED, source0/CI0. Historical126.25/39.72mswaits>33.333; existingworkerbypassalreadythere. Exactnumericdiagnosticsource/oneMacrepeat10proposalpreserved, NOTauthorized/started. KeepidleonA.
-- Rail A09planningalreadyinprogress, no sourcetree/implementationauthorization. Finishplan only; sourceclaims/test-contractmigration needsleadreview. Earlier30mergeforecastsnotMERGEproof.
+|Work|Recorded verdict|Next unresolved step|
+|---|---|---|
+|UI2|Windows173/0/0+649units; corrected Mac46526160091 still pending in handover; source0ddab81de clean|Finish the existing Mac13spec/13unit repeat3 observation;519 is expected, not certified. Do not duplicate its observer or ask again.|
+|Motionpanels|77943f1c1; local851units+ownGPU9/0/0; Windows119/2/0, allGPUcasespass|Two original small-window reset tests expect380 but layoutmaximumis364 at1024. Needs sizing/reset-contract decision; no newWindows allowance, Mac notstarted.|
+|Captions|4b1e7e212; real ESM49contracts andlocal432units pass; Macdiagnostic1passed/0failed/1flaky|Gujarati firstattempt4566ms exceeds unchanged3000ms; retry/Hindi pass. No capacityhold reproduced/causalfix. FinalW/Mrepeat2pair remains unused.|
+|UI3|d0618baf0; Windows142/0/0 plus1existing hidden-crossfade skip;399units; wholeworkflow success; source reviewclear|Mac25spec/33unit proof/lane stillheld; remaining54/55/rail andcrossfadehold notwaived.|
+|Wi-Fi|6112d0845; local384units+own12/0/0; privacyrawpixels/thumbnail/preparedPNGgreen|PostfixWindows/Mac proof and independentcorrectionreview stillmissing; no finalCIallowance. Old244/7/0 belongs to diagnostic4a0162524.|
+|A06review|UI2gzipdelta source-clear/CIpending; WiFireview andprivacyproposalpreserved|ReconcilefinalUI2Mac and independently reviewcorrectedWiFihead beforemerge.|
+|A07review/Go|UI3fit source-clear; Go evidenceanalysiscomplete|CurrentGo overrun notdemonstrated; proposedfreshmeasurement notauthorized. No sourcechange/CI fromreviewer.|
+|A08PCM/scope|Analysiscomplete, currentnativecauseBLOCKED;0source/0CI; scope42closed/13outstandingUI numbers|Four-file boundeddiagnostic/oneMacrepeat10 proposal preserved, notstarted/authorized. Existingdirectworkerbypassalreadyexists.|
+|A09rail/integration|RailPLAN-READY, no implementation;30integrationFORECASTS complete|ConcreteApp/Panel/Help/Chat/source/test-contract handoffs andleadplanapproval neededbeforeimplementation. +28pxtitlegainisamodel, notnativeproof.|
 
-## Safety/authority and next lead actions
+APPphase1 **dd92a0e6f61ec4852a77fae8feae80f08596c13f**, dirty paths **none**. No newmerge, sourceedit, test, CIrequest or releasepush was performed while recording. UI2's chat remains active following its already-running nativeCI; the other eight observed chats are idle. All nine have handoverfiles, including the currentUI2checkpoint. Pending CI remains untouched.
 
-Freeze THU3DEC2026 19:00AEDT; publicationtimeUNSET. Allformerly26scoperemains target25butunstartedworkisnotlaunchedonAwhilebudgetlow. Scopeaudit42UIclosed/13outstandingnumbers/10distinct plusnonUI+16captionranks preserved. B08/B09/B11prompt-onlyassignmentswere movedtoA08/A07/A09; donotduplicate. FormerB leadreceiptLinux9heads/zeroworkers, old07:00source/instructionsareHISTORY.
+## Worker index
 
-PreferAccountBLOCALLYonthissameMac foractualcontinuation: cloudBhasnoaccess toMacworktrees/Nhelpers/nativeCIqueue. CloudcanreadGitHub butdoesnotautomaticallywrite/executeMacfiles. SharedGitHubtransportcoordination/a25 haspurecommittedsourcebundle; verifySHA256ANDalladvertisedrefs==source-refs.json. Nevermergetransportcommitsintoapp. Nativetiming/rawprivate media/authfilesarenotexported; keepreportsredacted. Existingdispatchers/processesandGitHubjobs shouldremainalive.
+## Authority, preservation and next lead
 
-BactivatesonlyAFTERA’s1%handoverfinalizedandAnewworkstopped, byexplicitownerinstructionalreadyrecorded. Recordrelease-owner/account/epoch/status; Ahasnostill-runningreleasewriter. Do not auto-startnewworkerchats orsubagents merelyfromolderBpromptpermissions; ownercurrentnonewchatrestrictionmustbehonoreduntilchanged. Continueunfinishedstartedtasks fromtheiractualsource/handover.
+The1%-remaining closure instruction remains conditional. Wait for the owner’s signal; do not infer it from a stale cachedusage number. Atthat signal, stopnewwork atsafecheckpoints, finalizehead/dirty-state/CIhandover, preservependingjobs, thenarchiveonlythealpha25releasechatswithhistory andrecordB assole successor. Do notcloseunrelatedchats, deletehistory, cancelCI, forceGit orpushphase1/main/tags. No concurrentA/Bsourcewriter.
 
-OwneridentityPriyansh9121 <108530128+Priyansh9121@users.noreply.github.com>, nocoauthor/toolnamesincommitmessages, noforce. CODEconflictsstopforowner exceptsixoldauthorizedx86conflictsalreadyresolved. x86/crossfadeSTILLHELDunderQA23FADE8/9evenifproofgreen. OwnerphysicalMac/HDMIcheckAFTERpublish.
+PreferB locallyonthesameMac for actualworktrees/Nhelpers. PriorcloudB receipt isLinux/source-restored/zeroworkers; do notpretend cloudcanaccessMacfiles. Pure committedsourcebundle andpublichandoverfolder are on s59-a25-account-sync/coordination/a25; validate SHA256 AND advertisedrefs againstsource-refs.json. Nevermergetransportcommitsintosource. Dirtysources,ifany,arelistedabove andretainedintheexistingworktrees.
 
-MergeonlyreviewMERGE+exactfrozenW/M0failed0flaky, --no-ffthenN/bin/merge-checks againstfirstparentALLCLEAN/identityaudit; finaljoinedW/Mallpromisedspecs. Docs/version/CHANGELOG<=4000,dryrun/releasecommit; separatetypedownergateGOthenfullgreen0flakygate, separatepublishGO. BOTHGOABSENT;handoverisnotpush/publishpermission. OneGLOBALheavylockandmemory/swapguards.
+Codeconflictsstopforowner exceptsixpreviouslyauthorizedx86conflictsalreadyresolved. x86/crossfade shipping remainsHELD underQA23FADE8/9. OwnerMac/HDMIcheckisAFTERpublication. No newlibraries/downloads/paidservices, no test/verdict/timeouts/skip/retry weakening; preserveexactgatesandpriorfailures. Oneglobalheavylockandmemory/swapguard.
 
-Fullcurrentevidence: N/release/a25-codex-lead-state.md, latestpieceprogress, reports/a25-scope-audit-a08.md, integration-preflight-a09.md, lead-plan.md, questions.md newestdecisions, andallworkerhandovers. Atactualtriggerrefreshthisleadfile,currentbranches/dirtypatches/CIstatus/budgetsandpublicsourcehandoverBEFOREarchivingA.
+MergeonlyafterexactfrozenW/Mproof, independentMERGEreview, owneridentity, --no-ff/fullmerge-checksALLCLEANagainstfirstparent. Sourcecandidate/localgreenorWindowsaloneisnotmergecertification. Finishjoinedfullproof/version/docs/CHANGELOG<=4000/dryrun/releasecommit; ownergateGOthenfullgreen0flakygate; separatepublishGO. BothgoesremainABSENT.
+
+Authoritativefullsource/evidence: release/a25-handover/workers/*.md, recorded-manifest.json, latestpieceprogress/manifests/rawlogs, reports/a25-scope-audit-a08.md, reports/a25-integration-preflight-a09.md, reports/a25-rail-plan-a09.md, lead-plan.md, questions.md andboard. Earlier datedhistory isretained; thisconsolidation supersedesstale pendingstatuses inolderleadheaders.

@@ -39,3 +39,42 @@ Do not treat a changing draft as frozen proof. Existing reports/manifests/rawlog
 ## Final closure fields
 
 Before1%closure parent records finalhead/tree/dirtypaths, currentCIrun/jobs/wholeworkflowstatus, exactspec/unit/repeatmanifest and allowanceused/remaining, outstandingMUSTs, activeclaims and nextcommand. Preserve pendingCI; do not retry, reset, discard or inventgreen. Local native helpers/claims are available only on thisMac. No newchats/subagents.
+
+## A06 verified safe-checkpoint handover — 2026-12-01 10:03:16 AEDT
+
+**Current assigned work COMPLETE; leave this chat IDLE.** UI2 bounded gzip/reporting delta is CODE-REVIEW-COMPLETE / CI-PENDING, zero new source MUST/SHOULD, no MERGE. The accepted Wi-Fi review/remedy was already delivered to its builder. Owner's latest instruction prohibits new main chats, subagents and tasks; no reuse for additional work. Lead reported11% remaining, not1%; B is STANDBY until lead activates the threshold handover. No LOW_USAGE_STOP file was present at this checkpoint. Freeze Thu3Dec2026 19:00AEDT, publicationUNSET; no gate/publish GO. A06 has no active test/build/CI watcher or running child task; the earlier single distinct read-only observer-review child completed and is not delegated more work.
+
+### Exact local source state (read-only guard at this checkpoint)
+
+- UI2 existing `wt/a25-ui2`, branch`s59-a25-ui2`: HEAD`0ddab81dec2d5556a1b6d18956c98ef5be9f18d2`, tree`8836b68b148a19090a058ed70fd8c58150d440a7`, **tracked/untracked CLEAN**. Reporting review compared source-cleared`cada795d52e31c1975220ff54c92852b84421f8a`; application source tree identical, one owned test packing delta only.
+- Wi-Fi existing `wt/a25-wifiqr`, branch`s59-a25-wifiqr`: committed HEAD`4a01625240514817259341511c0a5a866862eda9`, tree`77777730a01e66684ebb60156cc9dbead4d8885a`. **Builder-owned dirty/untracked path observed:** `?? src/renderer/src/ui/motion-private-exit.test.ts`. A06 did not open/edit/remove/commit it. This is not a clean final implementation tree; do not discard another owner's work or call it corrected proof. Prior production-source review and diagnostic delta remain tied to their exact committed heads.
+
+### Deliverables and findings
+
+- `N/reports/a25-review-ui2-reporting-a06.md`: completed independent reporting delta review. Committed size RED`21246ed74` precedes fix; strict<=256KiB, exact UTF8 gunzip and complete unrounded geometry/verdicts retained. Actual retained gzip artifacts contain544Pro/120Simple unique expected records,29321/5532bytes; actual588855byte HTML contains6 logical representative repeat3 executions referencing2 external gzips. No full-Mac conclusion is inferred from the representative reporter test.
+- `N/reports/a25-review-wifiqr-a06.md`: full initial Wi-Fi source review plus both bounded numeric-observer deltas. **MUST-1 Windows persistence; MUST-2 closed-shadow leaving Phones report-picture privacy; SHOULD-1 actual leftover-temp Forget fixture remain OPEN.** No new observer finding at4a0162524; actual251/251 local proof is a diagnostic-only tree, not persistence correction.
+- `N/reports/a25-wifiqr-privacy-remedy-a06.md`: accepted concrete measured light-DOM host containment/fail-closed proposal and genuine leaving QR/name/revealed-password raw-paint→thumbnail+prepared-PNG RED/fix regression. Lead09:49:06 approved it for existing Wi-Fi owner. Motion temporary release/pin is679615e39d523c05fa883802f9f168800673fb8c / blob6fbf0468c5b362642aaf12f856a02f18a6a7de4a; preserve all newer guards and preflight integration, no whole-file overwrite/foreign-worktree change. A06 owns no source implementation claim.
+- `N/reports/a25-a06-wifi-review-progress.md`: append-only task history. Previous Wi-Fi review reports remained unchanged during UI2 task. This handover update writes only this draft and A06 progress.
+
+### Actual CI and allowance ledger — no new request by A06
+
+**UI2:** corrected Windows request`a25-ui2-1130-233252-66879`, run`46419769295`, native`141859303051`, attempt1, **173passed/0failed/0flaky/0skipped;649units; wholeworkflow/report success**, exact parent/tree independently verified. Dispatcher`cb92ed3241a25628e0309b4fb896d6c8abdeaab1` sole parent0ddab81de/tree8836b68b1. Current Mac request`a25-ui2-1201-092031-84152`, run`46526160091`, native`142237457861`, attempt1, owner retained observation10:02:27 reports **in_progress/no conclusion**. Dispatcher`4dd109db6ee4c399883d2d9d88e22b65e9fb2c30` exact sole-parent/tree verified. Final519E2E identities,649units in each of3repeats, zero fail/flake/requested-skip/retry and successful HTML/wholeworkflow are **still missing from A06 certification**. UI2 owner already watches; no duplicate watcher. Exact13spec/13unit manifests: `logs/a25-ui2/thursday-macos-manifest-before-ask.json` and `fixreview-infra-manifest.json`; repeatWindows1/Mac3, unchanged ordered arrays. LifetimeWindows5/Mac4; latest authorizedMac1/1used; **no further allowance**. Historical parentMac519cases+RangeError/workflowfailure and NOT-RUN requests are retained, not green.
+
+**Wi-Fi:** Thursday diagnostic request`a25-wifiqr-1201-094135-98791`, run`46529668813`, attempt1, exact committed source4a0162524/tree77777730a. Dispatcher`c500bed2c5bd9dd583b70862812b201b36b6caf1` sole parent/tree verified. Retained dispatcher result now reports an **exit1 failure**, skipped E2E branches and scratch-branch cleanup, with0artifactsdeleted. A06 has **not** reviewed final native numeric trace/cause/counts or certified a Windows correction; read builder's newest final diagnostic evidence before any such claim. Exact original9spec/23unit Windowsrepeat1 with **keep1 INITIAL** is in `logs/a25-wifiqr/ci-manifest-native-diagnostic.json`; request/result under `ci/requests` and `ci/results` with this ID. Thursday1/1used/lifetimeWindows4; Mac0/2held; **no automatic final/fix-proof CI allowance**. Historical native Windows241passed/6failed/0skipped with E2E skipped belongs to old21a9b7807 and stays preserved.
+
+### Resume commands / authority fence for an authorized successor
+
+Do not start additional work in this idle A chat. Upon explicit lead activation/assignment, read current common, LOW_USAGE_STOP state, this handover, A06 progress and builder-owned latest evidence first; preserve pending CI and local untracked work. Never cancel/retry/archive another chat or infer new allowance.
+
+```sh
+git --no-optional-locks -C ${NOTES_ROOT}/wt/a25-ui2 status --short
+git -C ${NOTES_ROOT}/wt/a25-ui2 rev-parse HEAD 'HEAD^{tree}'
+cat ${NOTES_ROOT}/reports/a25-review-ui2-reporting-a06.md
+cat ${NOTES_ROOT}/logs/a25-ui2/thursday-macos-observation.json
+git --no-optional-locks -C ${NOTES_ROOT}/wt/a25-wifiqr status --short
+git -C ${NOTES_ROOT}/wt/a25-wifiqr rev-parse HEAD 'HEAD^{tree}'
+cat ${NOTES_ROOT}/reports/a25-wifiqr-progress.md
+cat ${NOTES_ROOT}/reports/a25-review-wifiqr-a06.md
+```
+
+UI2 next certification is owner's existing current Mac raw completion/manifest/wholeworkflow verification, not another ask. Wi-Fi next review is the owner's committed persistence/privacy correction and actual RED→fix/raw pixel/native evidence after diagnostic completion; do not certify the current untracked regression. Remain read-only unless an explicit successor implementation assignment changes claims. No new source/test/build/CI permission is granted by this handover.

@@ -39,3 +39,44 @@ PLAN-READY: A09 rail/drawer planning takeover complete; implementation waits for
 ## Final closure fields
 
 Before1%closure parent records finalhead/tree/dirtypaths, currentCIrun/jobs/wholeworkflowstatus, exactspec/unit/repeatmanifest and allowanceused/remaining, outstandingMUSTs, activeclaims and nextcommand. Preserve pendingCI; do not retry, reset, discard or inventgreen. Local native helpers/claims are available only on thisMac. No newchats/subagents.
+
+## Parent verified safe-checkpoint handover — 2026-12-01T10:02:56+11:00
+
+**Assigned A09 work is COMPLETE: integration forecast PREP-READY, rail/drawer PLAN-READY. This chat now stays IDLE.** This is not a1%stop or a new source assignment. Latest direct owner says no more main chats/subagents/tasks and finish only started work; central lead reports11% remaining, no independent usage polling by this worker. LOW_USAGE_STOP present at this check: False. AccountB remains STANDBY; A09 grants it no authority. Freeze Thursday3December2026 19:00AEDT; publication unset; gateGO/publishGO absent.
+
+### Exact source/work state
+
+- Owned source worktree/branch/HEAD/tree: **NONE / NONE / n/a / n/a**. No rail worktree was created; source edits/tests/build/browser/CI remain unstarted under the explicit plan-approval gate.
+- Read-only baseline APP phase1: `dd92a0e6f61ec4852a77fae8feae80f08596c13f`, tree `14d394cf954ccc857ba4bac4e1a5358edbbc1ad3`; tracked+untracked porcelain '' (empty =clean). This is not an A09 source candidate. No merge/cherry-pick/rebase/reset/checkout/push by A09.
+- Owned report outputs: `N/reports/a25-integration-preflight-a09.md` and `N/reports/a25-rail-plan-a09.md`; progress `N/reports/a25-a09-integration-audit-progress.md`. Old forecast and previous progress entries preserved. No source dirty files or source claims acquired. Note/report drafts are not app commits.
+- `N/reports/a25-integration-preflight-a09.md` SHA256 `6a5618097a2125f835a5c6a8e0531812936f2298e88c11f4c7f385334a4c834e`.
+- `N/reports/a25-rail-plan-a09.md` SHA256 `98dd58add8c758cbec4592a5e02cedcb7cbbd33bec061827abdcf67a5421c0d5`.
+- Both previously authorized distinct read-only child inventories completed and ended; they wrote nothing and ran no tests/app/CI. No child is waiting for work; no new delegation. No local app/heavy/helper process owned by A09 remains.
+
+### Actual tests/CI/allowance
+
+- A09 native tests/builds/CI requests/run IDs/jobs: **NONE**. Owned CI active/pending: **NONE**. No workflow status or e2e/unit passing result is claimed for rail. Existing other-worker CI is preserved, not cancelled or monitored by A09.
+- Rail CI ticket/allowance: **not granted**; submitted0. Future allowances are not inferred from old B11/common prompts or this handover.
+- Acceptance PLAN only:106existing+2proposed new native specs,60real existing+2proposed new state/status units, full lists in the rail plan. No executable dispatch manifest was generated; no os/repeat/retention/batch ticket exists for rail. A lead must define those for an approved exact clean source. Prior UI2/UI3/motion input manifests are historical neighbor coverage, not A09 green results or allowance.
+- Earlier integration task used30object-only merge-tree FORECASTS, no actual integration or tests. Original failures/first attempts/manifests/CI and source histories remain intact. Four future PCM paths and one UI3/x86 doc conflict are forecasts only. The initial fadeprep ancestry inference is superseded by the09:23 correction: approved rewritten0fa020703 is valid; same-tree pre-rewrite local branches must not be substituted.
+
+### Remaining review gates, claims and MUSTs
+
+- No source-review MUST result exists for this unimplemented plan. Remaining gates: A-lead engineering approval of the40px inside-live-rest rail/single-drawer plan, scoped Panel/Help lifecycle bridge, Simple eligibility, exact fixed show-target invariants and title55 modeled+28px candidate; explicit equally strong all-open→visit-every-tool test migration approval. Native minimum-size/40px status/rail overflow and title gain are UNPROVEN until source and authorized proof exist.
+- Required exact source handoffs: completed-liverows App/Simple rest sites; Panel/PresentationList only after corrected motion is actually integrated/released; UI3 Middle header only after its current work/release; additive WhatIsThis active option/shared helper and affected test-owner releases. NextBack, engine/key/actions, LiveColumn/notice fixes, all warm/motion/appearance/output sources remain with their current owners. A09 does not take over those files.
+- Preserve all13tools, Audio+existing<=3Simple choices/OperateOnly, running-state visibility, SpaceNext/Enterselect/localArrowroving/existingEscape, no unread loss/hidden Help portal, unchanged LIVE/Go/Cancel/Next/Clear/bottom controls and outputs. Title+28 is a measured-evidence-based prediction, not achieved width or40px promise; Library keepRoom does not promise184px.
+- B04 shared docs/B05 full joined manifests remain outside A09; old B11 prompt-only assignment was transferred to A09 planning, not a live B worker. With latest owner update no new source task/worktree/delegation starts from this completed planning task. Source continuation requires explicit later authority, plan approval and fresh claims.
+
+### Exact next read-only commands for an authorized successor
+
+```sh
+cat ${NOTES_ROOT}/reports/a25-rail-plan-a09.md
+cat ${NOTES_ROOT}/reports/a25-a09-integration-audit-progress.md
+tail -80 ${NOTES_ROOT}/a21/a25-board.md
+tail -60 ${NOTES_ROOT}/release/a25-shared-log.md
+GIT_OPTIONAL_LOCKS=0 git -C ${APP_ROOT} status --porcelain=v1 --untracked-files=normal
+```
+
+Read current root authority/LOW_USAGE_STOP before acting. Until a separately recorded source-plan/claim approval and explicit continuation authority exist: no mkwt, source edit, test/check/build/CI ask, archive, CI cancellation or B activation. B handover/authority is the root lead's responsibility after the1%trigger, not this worker's.
+
+PLAN-READY / IDLE: current A09 assigned work finished; safe-checkpoint handover current; no new work started and no active A09 CI.

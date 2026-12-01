@@ -1,41 +1,80 @@
-# Fix alpha.25 native GPU warm coverage — live handover
+# Motionpanels — final blocked checkpoint / takeover handover
 
-Prepared 2026-12-01 10:00:29 AEDT. This chat is not being closed yet;1%trigger not reached. Parent must update at safe checkpoints and finalize when signalled.
+Updated 2026-12-01T10:38:28+11:00. Current assigned work has reached a BLOCKED checkpoint; leave this chat idle. No1%stop was received and no accountB takeover authority is asserted. Central owner instruction remains no new main chats/subagents/tasks; finish current work only. A lead owns integration/release; B STANDBY until lead transfer. Freeze Thursday3December2026 at19:00AEDT (UTC+11); publicationUNSET; gate/publishGO absent.
 
-- Chat: 01a22e89-8c1b-7ca1-b393-944595b4e34a (local)
-- Task: motionpanels-thursday-resume
-- Source worktree: ${NOTES_ROOT}/wt/a22-motionpanels
-- Branch: s59-a22-motionpanels
-- HEAD: 77943f1c1b235b1ee31551770f3f37fba9b41621
-- Tree: 6313f15666b1f354a9ba92939ae21093371f68ec
-- Authoritative progress: N/reports/a25-motionpanels-progress.md
-- File ownership: N/a21/a25-board.md (latest handoff wins; no foreign-worktree edits).
+N=${NOTES_ROOT}
+Chat01a22e89-8c1b-7ca1-b393-944595b4e34a.
+Existing worktree ${NOTES_ROOT}/wt/a22-motionpanels
+Branch s59-a22-motionpanels
+HEAD 77943f1c1b235b1ee31551770f3f37fba9b41621
+Tree 6313f15666b1f354a9ba92939ae21093371f68ec
+Dirty source paths NONE, verified at this final checkpoint.
+Latest included phase1 dd92a0e6f61ec4852a77fae8feae80f08596c13f, clean merge679615e39;19incomingpaths unedited manually.
 
-## Dirty state at this observation
+Final authorised Windows result: **119passed/2failed/0flaky/0skipped**. Requesta22-motionpanels-1201-095526-7897, run46531886761, nativejob142256268016, attempt1, repeat1, full16specs/all11units. All121FIRSTcaseidentities and all16completefiles ran; two configured retries BOTHfailed, zero retry-pass. Selected11unitfiles146/146. All9ownedGPUcases, all12heldmotionpanelscases and all3warm-upspecs pass. Actual Ubuntu142247673849:1205passedfiles/10612passedtests/32inheritedskips/0failed; secret142247673437success. WholeworkflowFAILURE, no platform-green/MERGE claim. Wrapper105191627758c9cb86af0effd6f04849ae8d30bb is verified directparentHEAD and exacttree.
 
-```text
-(clean or no owned source worktree)
+ONLYFAILURES: heldsmall-window.spec.ts:69 Pro and Simple at1024x645, after Enter reset expects aria-valuenow380, actual364/aria-valuemax364. Allfour first/retry traces show same mismatch. Source/test exactlymatch mergedphase1dd92; newCOLUMN_SPLITTER_SPACE20x2 gives1024-40-MIDDLE_MIN400-LEFT.min220=364, whileRIGHT.initial and heldtest expectation remain380. This source/default/acceptance contract conflict is OUTSIDE authorized warm/probe edit fence. NO Layout/Splitter/heldtest change, weakerassertion, timeoutchange, localrerun or furtherCIask was made. Lead must coordinate the intended sizing/reset contract and equivalent proof, not silently accept a weaker number.
+
+LocalGPU correction is complete and clean: manualdelta only src/renderer/src/ui/structure-warm-up.tsx, its .test.ts, and tests/e2e/motionpanels-warm-pipelines.spec.ts. Finalall3nonincrementaltypes/lint/format/Unicode/build green;109files851units;OWN9/0/0/0quietGPU. All5fullscenes retain originalTEN+2exactwarmkind positives and originalfirstuse[]. Heldmotionpanels.spec.ts SHA256501f5679cbb25565fe932a3180a27640fa34e7e0c705c4278701976cb6da9259 and WarmUp.tsx/clocks/caps/pulse/intervals byte-identical.
+
+Causal fix: isolated complete nativeEmptyState arrival+nestedwisp creates exactcold PerEdgeAAQuad/partial-opacityClampkind; standaloneborder/repaint/fractionalgeometry/empty/wisp didnot. Actual red2d8c736cc1failed BEFOREalpha fixc570. Newnativeopacitysample lives on independentlydouble-covered BODYsibling inside same clampedrectangle/8pxinner margin; originalimage/SVGsubtree intact, NO PNGcropchange. Existing512canvas adds clippednativecubic/self-read8x8/clippedcubic only in existing slot6; originalringfill retains earlypulsebehavior. Dependencyred30fe4b6751failed/3passed BEFORE976; orderingred66e110d5a1failed/4passed BEFORE3a6. Separation9ac50/mount+format779 restoresall12positive kinds andzero-firstuse locally. No newclock/loop/timer/cap/timeout/skip/retry. Earlierselected-border context hypothesis wasrejected, notacceptedappred; speculative8783unit wasLOCKREFUSED(exit4), neverexecuted, no extraimageproductchangefollowed. Allrejected attempts retained.
+
+CIbudget: ThursdayWindows1/1USED, lifetimeWindows5 (fourolderpairs retainactualfailure/cancellation/history). **NO further Windows ask authorized.** MacconditionalONErepeat3 remains0/1UNUSED, lifetimeMac4, NOTASKED/NOTQUEUED/NOTRESERVED. Prior slotrequest is SUSPENDED after knownWindows integrationred; do NOT spend it on this known-red baseline without a newexplicit lead decision. Priorfrozen1088Mac336/18/0 remains historical; NO current-sourceMacproof. Corrected-head Windowsproof allowance and Macsource/reservation require lead/owner decision; do not infer a newbudget. B01 prerequisite merge stillheld.
+
+Evidence is durable:
+- N/reports/a25-motionpanels-progress.md and a25-motionpanels.md (currentThursdaysection first; olderhistory retained).
+- N/logs/a22-motionpanels/a25-thursday-final-audit.json, a25-thursday-manifest-before-ask.json (immutablebeforeask), a25-thursday-manifest.json, a25-thursday-source-proof.json, a25-thursday-source-delta.patch.
+- a25-thursday-final-gates.log (localallgreen), a25-thursday-final-gpu/ (passedrawGPUtraces).
+- a25-thursday-windows-evidence.json and rawjoblogs a25-thursday-windows-job-142247673437.log /142247673849.log /142256268016.log.
+- a25-thursday-windows-red-report/:41files,2,899,950bytes,4unique first/retry traces +HTML duplicates; SHAmanifest a25-thursday-windows-red-report-sha256.json. Dispatcher preservedfailedreport locally then performed its normalremoteartifact/scratchcleanup; worker deletednoCIhistory.
+- Prior36Macfailedattemptcomparisons/288artifacts and allnewrejected sourceattempts/reds retained. Priorrejectedmergedgate76files copied+hashverified beforeoutputreuse; a25-thursday-merged-red-preservation.json recordsmapping.
+
+OutstandingMUSTs/holds: sharedsplitter/reset contract above; current-sourceMacnativeproof; correctedwhole-platformacceptance; independentnew-delta review and A-leadmerge. WiFi private-exitMUST2 remains separatelyowned/open: src/renderer/src/ui/motion.ts temporarilyRELEASEDtoWiFi for tinyprivate-exit correction in ITSexistingworktree, pinned679615e39/blob6fbf0468c5b362642aaf12f856a02f18a6a7de4a. Preserveallpinnedmotion/show-control/chip/quiet/Off/reducedguards; no blindwholefileoverwrite. Thisworker made NOmotion.ts edit. Allotheroriginalmotionpanels23pathclaims remain for integration; readlatestboardbeforechanges. One read-onlyGPUaudit child completed earlier; nonewdelegation permitted.
+
+Exact complete specmanifest (samefull16onbothplatforms):
+```
+tests/e2e/motion.spec.ts
+tests/e2e/live-sections.spec.ts
+tests/e2e/operator-fit.spec.ts
+tests/e2e/a11y-keyboard.spec.ts
+tests/e2e/small-window.spec.ts
+tests/e2e/library.spec.ts
+tests/e2e/playlists.spec.ts
+tests/e2e/playlist-rows.spec.ts
+tests/e2e/playlist-drag.spec.ts
+tests/e2e/library-and-tools.spec.ts
+tests/e2e/look-depth.spec.ts
+tests/e2e/warm-up.spec.ts
+tests/e2e/motionpanels.spec.ts
+tests/e2e/deck-cover-pipelines.spec.ts
+tests/e2e/stream-panel-warm.spec.ts
+tests/e2e/motionpanels-warm-pipelines.spec.ts
+```
+Exactunitmanifest (all11;146perrun,438forMacrepeat3):
+```
+unit=src/renderer/src/ui/structure-motion.test.ts
+unit=src/renderer/src/ui/fold.test.ts
+unit=src/renderer/src/ui/copy-look.test.ts
+unit=src/main/motion.test.ts
+unit=src/renderer/src/operator/PanelWarmUp.test.ts
+unit=src/main/motionpanels-policy.test.ts
+unit=src/renderer/src/ui/structure-probe.test.ts
+unit=src/renderer/src/render/warm-up.test.ts
+unit=src/renderer/src/render/warm-up-deck.test.ts
+unit=src/renderer/src/render/warm-up-boundary.test.ts
+unit=src/renderer/src/ui/structure-warm-up.test.ts
 ```
 
-Do not treat a changing draft as frozen proof. Existing reports/manifests/rawlogs remain authoritative for actual tests/jobs/budgets. Read the newest progress and exact HEAD again before resuming.
+Next commands are READ-ONLY handover/review, not test/CI reruns:
+```
+cd ${NOTES_ROOT}/wt/a22-motionpanels
+git status --short
+git rev-parse HEAD HEAD^{tree}
+cat ${NOTES_ROOT}/logs/a22-motionpanels/a25-thursday-final-audit.json
+cat ${NOTES_ROOT}/logs/a22-motionpanels/a25-thursday-manifest.json
+```
+Read Layout.tsx rightMax/room formula and heldsmall-window.spec.ts69 together, coordinatewithlead/currentowner, preserveallgeometry/target/keyboard/showchecks. Anyactualcodescopefix needs explicitownercoordination; anyreplacementWindowsask needs NEWexplicitallowance. Do notrerununchanged, raise timeout, skiptests or changeheldmotion/GPUcontracts. Do notmergeintophase1/main/push/tag/publish.
 
-## Latest recorded evidence and next decisions
+No ownedCI or localheavy/app/reader remainsrunning: Windowsruncompletedfailure; Macneverstarted; readonlyreader execsession29660 exited1 aftersavingfinalevidence. Its two HTTP404reads were a parser issue on intentionallyunused fullmatrix/Blackbranches; parsernowhandlesexpectedconditionaljobskips while keepingeveryrequestednativecase/unit/skip/retry/wholeworkflowrequirementstrict. NoCIwasrerun. Guardedreader script is under projectwork/, if ever needed to READ an EXISTING request afterauthoritytransfer; do not create a duplicate or a newask.
 
-
-- 2026-12-01T09:47:17+11:00: Merged fullgate static/build GREEN: all3nonincrementaltypes, lint/format/Unicode/diff0,109files850units. GPU actual4passed/5failed: oldrounded-RGBA resumedkind stillcreated firstuse. NoCIask. Newordering RED66e110d5a actually1failed/4passed (unit-094452.log), then3a6da4e01 gates newcanvasread toexisting slot6 without changinganyturns/caps; unit5/5 but focusedGPUstillfailsoldroundedkind. Current9ac50bd9e separates NEWnested-opacity tile into independently double-covered BODYsibling, restoringoriginalnativeimage/SVG subtree; sameclampedbounds/pulse/cleanup, noPNGcropchange. Focusedunit/build/GPUunderlockpending. Unexecuted speculative extra-image unit8783 wasLOCKREFUSED(exit4,unit-094341.log), NOTred evidence; no extra-image/crop productchangeimplemented. All original10positive/unfiltered assertions/heldspec bytecheckedunchanged.
-
-- 2026-12-01T09:51:02+11:00: Independently covered sibling correction9ac50bd9e +mount/format77943f1c1 actual focusedGPU1/1 ALL12warmpositives+unfilteredfirstuse[],units5/5. Clean frozen source77943f1c1/tree6313f1566, currentphase1dd92contained; exactmanual3filedelta/incoming19mergepaths and heldspec/tenpositive-block/both-empty-lists/WarmUpbyteidentity verified in a25-thursday-source-proof.json; reviewdelta patch saved. Finalall-gates queuedbehindUI3thenstarted; noCIask. Source/reportreadyforreviewwhenactualfinalgatepasses.
-
-- a22-motionpanels 2026-12-01T09:55:06+11:00: LOCAL-GREEN s59-a22-motionpanels 77943f1c1b235b1ee31551770f3f37fba9b41621/tree6313f15666b1f354a9ba92939ae21093371f68ec; phase1dd92a0e6f61ec4852a77fae8feae80f08596c13f contained, clean. Committed causal native-empty/wisp red+stroke dependency reds before fixes; final3types/lint/format/Unicode/build clean,109files851units,OWN9/0/0/0quiet. All5complete scenes prove originalTEN+2exactwarmkinds and unfilteredfirstuse[]. Heldspec/caps/clock/intervals unchanged. Exact full16/all11(146/run) manifest saved BEFORE one authorized Windowsrepeat1 ask (0/1 before submission). MAC SLOT REQUEST TO LEAD: reserve one global slot for conditional full16/all11 repeat3 on THISsame clean source/manifest; NOT queued, Mac0/1. PreviousMac336/18/0 retained. Review-ready delta reports/a25-motionpanels.md +logs/a22-motionpanels/a25-thursday-source-delta.patch. No phase1 merge/push/publish by worker.
-
-- a22-motionpanels 2026-12-01T09:55:26+11:00: AUTHORIZED Thursday Windows1/1 SUBMITTED ONCE a22-motionpanels-1201-095526-7897, exact clean frozen77943f1c1b235b1ee31551770f3f37fba9b41621/tree6313f15666b1f354a9ba92939ae21093371f68ec; full16spec/all11unit files146expected, repeat1. Request fields byte-verified against before-ask manifest. New Windows allowance USED1/1, lifetime5; four older submissions/failures/cancellations retained. Mac0/1conditional NOT ASKED/NOT QUEUED; lead global-slot request pending for same source/manifest. Source frozen; no further asks/source mutations while CI runs. Actual platform counts pending.
-
-- 2026-12-01T09:58:00+11:00: Thursday windows: run46531886761 attempt1, exact source parent/tree verified; source remains frozen
-
-- 2026-12-01T09:58:01+11:00: Thursday windows: 142247673437 Secret scan (gitleaks, whole history): completed/success; 142247673849 Typecheck, lint, unit tests (Ubuntu): in_progress/None
-
-- 2026-12-01T09:58:03+11:00: Thursday windows: actual log saved for142247673437; issues[]; summaries[]
-
-## Final closure fields
-
-Before1%closure parent records finalhead/tree/dirtypaths, currentCIrun/jobs/wholeworkflowstatus, exactspec/unit/repeatmanifest and allowanceused/remaining, outstandingMUSTs, activeclaims and nextcommand. Preserve pendingCI; do not retry, reset, discard or inventgreen. Local native helpers/claims are available only on thisMac. No newchats/subagents.
+On LOW_USAGE_STOP/lead1%signal, preserve this state andendturn; sourcealreadyclean/frozen and no pendingownCI tocancel. Lead owns archiving and B authority. Current chat should remain idle after handing back this blocked checkpoint.
