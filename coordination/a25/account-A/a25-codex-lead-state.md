@@ -139,3 +139,7 @@ Authority epoch 2; chat `01a22f4c-23dc-7fc3-994b-5acf2d2d78bf`; local Mac. Owner
 | Rail / remaining scope | Plan/claim approval and implementation pending |
 | x86 / crossfade | Proof pending; shipping HELD |
 | Release | Joined gates, docs, packaging and owner approvals pending |
+
+## Parallel release round 2 — 2026-12-01T12:54:32+11:00
+
+Owner: “start with 10-15 chats with subagents to finish the project asap”. Supersedes no-new-chats/no-subagents/finish-only-started restrictions. Start12workerchats plus this solelead=13. Distinct subagents allowed. No secondlead, new CI budgets, source-plan/conflict waivers, gateGO or publishGO. Existing holds and global resource controls remain. Worker registry: release/a25-coordination/round2-workers.json. Shared APP/release writes and phase1 merges stay lead-only; workers use own reports and original owned worktrees.
