@@ -570,3 +570,51 @@ Authority epoch 2; chat `01a22f4c-23dc-7fc3-994b-5acf2d2d78bf`; local Mac. Owner
 ## Parallel release round 2 — 2026-12-01T12:54:32+11:00
 
 Owner: “start with 10-15 chats with subagents to finish the project asap”. Supersedes no-new-chats/no-subagents/finish-only-started restrictions. Start12workerchats plus this solelead=13. Distinct subagents allowed. No secondlead, new CI budgets, source-plan/conflict waivers, gateGO or publishGO. Existing holds and global resource controls remain. Worker registry: release/a25-coordination/round2-workers.json. Shared APP/release writes and phase1 merges stay lead-only; workers use own reports and original owned worktrees.
+
+## UI3 round2 scoped start — 2026-12-01T12:55:42+11:00
+
+ui3-r2 2026-12-01T12:55:42+11:00: scoped takeover of existing frozen wt/a25-ui3 at d0618baf0cf7892229e0070bc58730b6fa5afc26. CLAIM own new reports/a25-r2-ui3.md, reports/a25-r2-ui3-docs-proposal.patch and logs/a25-ui3/r2-* evidence only; preserve original progress/report/handover and frozen source claims. One distinct read-only child reviews source contracts; parent verifies retained Windows142/0/0+inheritedskip/full25spec33unit and prepares Mac ticket only, Mac0/2HELD/unreserved/no dispatch. Account identity UNVERIFIED, authority epoch2 sole release lead retained; no APP/shared headers/rail/shared docs edits.
+
+- 2026-12-01T12:55:52+11:00 r2-docs CLAIM: owns ONLY reports/a25-r2-docs.md and release/r2-docs/ draft files under epoch2 assignment; no APP/source/shared-final-doc/version/helper edits. Account identity unverified; log-event.py not used. One read-only subagent checks Help54/55 source; parent owns docs reconciliation. CI/heavy/build/test/app usage=0; no budget requested. Report is lead polling interface; separate54/55 implementation claims NOT acquired.
+
+## Wi-Fi round-2 review started — 2026-12-01 12:55:52 AEDT
+
+- a25-r2-wifi 2026-12-01 12:55:52 AEDT: CLAIM reports/a25-r2-wifi.md; read-only review take-over frozen 6112d0845e7faede41a6a1fc90e468708c25c149/treea873b51ce4f21c03ccff58d44f077a0ad172001d clean, sole lead epoch2. One distinct read-only source-review subagent; parent audits384units/12ownedE2E and first failures. No new source claim, tests/heavy/CI/merge/ref change; motion.ts stays lead/motion-owned; new final CI allowance ABSENT. Account identity unverified.
+
+## 2026-12-01T12:56:01+11:00 | unverified-local / r2-acceptance | CLAIM / STATUS
+
+Authority epoch 2. Scoped worker owns reports/a25-r2-acceptance.md and release/r2-acceptance/** only; original owner/report histories preserved. Read-only independent scope/coverage subagent assigned, no source/test/CI/queue authority delegated. APP phase1 dd92a0e6f61ec4852a77fae8feae80f08596c13f, tree 14d394cf954ccc857ba4bac4e1a5358edbbc1ad3, dirty none. Refresh 30 object-only forecasts, provisional joined manifest and inherited skip audit, reconcile saved completed lanes; no source mutations or CI asks. Account identity unverified; no A/B identity asserted.
+
+- r2-packaging 2026-12-01T12:56:01+11:00: CLAIM reports/a25-r2-packaging.md and release/r2-packaging/** only. Original releaseprep reports, canonical printout/kit/helpers/PLAN and APP remain lead-owned and read-only. One distinct read-only kit/facts subagent; no source worktree, CI request or helper execution. Authority epoch2; account identity unverified.
+
+## Depth round 2 preparation — 2026-12-01 12:56:11 AEDT
+
+2026-12-01 12:56:11 AEDT: Depth round2 owns reports/a25-r2-depth.md and append-only a25-livelooks-progress.md update; inherited livelooks claims preserved/parked. No source claim expansion or edits. Existing wt/a25-livelooks s59-a25-livelooks 21789995726b7104339373b2e7f632fdc7dec2c3/tree26fa6abb4b6d11fdb773450fc22f79d156038ff1 clean; phase1 dd92a0e6f61ec4852a77fae8feae80f08596c13f clean. PREPARING exact Depth2/19/49/50/53 patch/test plan plus one distinct read-only subagent inventory. Corrected motion phase1 merge +ALL CLEAN remains prerequisite. Wrepeat1/Mrepeat2 13spec16unit pair0/1each retained, no ticket/reservation/dispatch. Sole lead epoch2; account identity unverified.
+
+- rail-r2 2026-12-01T12:56:19+11:00: CLAIM reports/a25-r2-rail.md (notes only); read-only takeover of A09 rail plan, independent read-only reviewer active. APP phase1 dd92a0e6f61ec4852a77fae8feae80f08596c13f clean, no owned source branch/worktree. No source/test/CI claims or approval; exact file/test-contract handoff follows in report. Account UNVERIFIED; epoch2 sole lead retained.
+
+### 2026-12-01 12:56:19 AEDT | unverified-local/captions-r2 | START | captions
+
+Head: 4b1e7e212f8ab47ac9e2c688c1620ee9c165de5b; authority epoch 2; worker chat 01a22f4f-916b-74a2-903f-659d23ed0763
+
+> Captions takeover is read-only causal analysis plus concrete source/instrumentation and diagnostic ticket planning. Own new report reports/a25-r2-captions.md only; existing captions source claims/history preserved, no new source claims/edits/tests/CI. Distinct read-only causal subagent started; source clean/tree113236ae8741eaff11540409fae72c56271d9ae4. No guessed A/B identity or log-event.py invocation.
+
+### 2026-12-01 12:56:26 AEDT | unverified-local-worker/r2-x86fade | CLAIM | x86fade
+
+Head: 446a3d629e95595bddf9f598eb7c16f9a4c066c2; event: 186158d1-321e-4c33-9bca-c4a5831f19e6
+
+> CLAIM reports/a25-r2-x86fade.md only; inherited x86fade worktree readiness scope verified clean at x86 446a3d629e95595bddf9f598eb7c16f9a4c066c2/tree77e2f6e7d0e1b05ffdea633db286d3a73e9562e4 and fade a722f5b7674cac1578a589b7f106445702fb40d7/tree44f9cf0f437c069633d90c0307201f09067168dd. Read-only PCM guard subagent /root/pcm_guard_audit active; no source edit claims, CI, merge or shipping authorization. x86W0/2 M0/2, fadeW0/2 M0/2. Account identity unverified; lead polls report.
+
+## 2026-12-01 12:56:32 AEDT | unverified-local-successor / r2-numeric | CLAIM / STATUS
+
+Epoch 2 scoped numeric worker claims reports/a25-r2-numeric.md only and append-only named dated numeric entries in existing A08/A07 progress; no source/test claim, worktree, CI allowance or lane reservation. Parent PCM audit plus one read-only Go evidence subagent in progress. APP phase1 dd92a0e6f61ec4852a77fae8feae80f08596c13f, tree 14d394cf954ccc857ba4bac4e1a5358edbbc1ad3, dirty none. Exact diagnostic proposals and claim/ticket prerequisites pending; see unique report. No A/B identity guessed and log-event.py not invoked.
+
+## Round2 ui2 | unverified account | 2026-12-01 12:56:37 AEDT
+
+2026-12-01 12:56:37 AEDT — ROUND2 UI2 START / CLAIM: current sole lead epoch2 explicitly assigned read-only frozen UI2 review/certification. Claim reports/a25-r2-ui2.md and append-only continuation of existing reports/a25-ui2-progress.md; original reports/reviews/handover remain preserved. One distinct read-only native-proof subagent; parent owns review/proposal. No source claim transfer, source edits, test/build/heavy/CI, merge, global-lane edit or external message authorized/performed. Source s59-a25-ui2 0ddab81dec2d5556a1b6d18956c98ef5be9f18d2/tree8836b68b148a19090a058ed70fd8c58150d440a7 observed clean; APP phase1dd92 clean. Account service identity UNVERIFIED; no A/B claim or log-event.py call. Next: reconcile both independent reviews, retained raw proof/manifest hashes and six exact documentation sentences.
+
+### 2026-12-01T12:57:01+11:00 | unverified-account/r2-motion | CLAIM | motion
+
+Head: 77943f1c1b235b1ee31551770f3f37fba9b41621; event: 03bddaff-91ed-4983-964b-94e52baa5554
+
+> Round2 motion resumed at clean77943f1c1/tree6313f1566; initial exact ownership/sizing proposal reports/a25-r2-motion.md. Request lead approval of clamped preferred380 at1024->364 and narrow held-small-window/new quiet-spec claims; Layout/Splitter claims remain untransferred. Read-only geometry analysis continues with one scoped subagent. No source/tests/heavy/CI; Windows allowance absent, Mac conditional suspended.
