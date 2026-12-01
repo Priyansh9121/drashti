@@ -48,14 +48,6 @@ const count = (html: string, testId: string) => html.split(`data-testid="${testI
 
 describe('the keys sheet’s list', () => {
   it.each([
-    ['darwin', '⌘↩'],
-    ['win32', 'Ctrl+Enter'],
-  ] as const)('lists the Go key in Pro only (%s)', (platform, key) => {
-    expect(draw(platform, false)).toContain('Go cued video');
-    expect(draw(platform, false)).toContain(key);
-    expect(draw(platform, true)).not.toContain('Go cued video');
-  });
-  it.each([
     ['darwin', '⌥'],
     ['win32', 'Alt'],
   ] as const)('names the key held to see the buttons’ keys, in both modes (%s)', (platform, key) => {

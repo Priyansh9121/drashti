@@ -2904,8 +2904,6 @@ export class ShowEngine {
         ...clip,
         // The same file carrying on keeps a jump it made.
         ...(current.seek ? { seek: current.seek } : {}),
-        // This is still the prepared playback, including a Go whose shared start moment is ahead.
-        ...(current.cueId ? { cueId: current.cueId } : {}),
       };
     return { ...media, startedAt: fade?.at ?? this.now(), ...(fade ? { fade } : {}), ...length, ...clip };
   }

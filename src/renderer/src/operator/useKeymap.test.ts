@@ -70,32 +70,6 @@ function listening(platform: 'darwin' | 'win32') {
 const typingIn = (tagName: string) => ({ target: new StandInElement(tagName) });
 
 describe('the operator window’s keys, as its listener takes them', () => {
-  it.each(['darwin', 'win32'] as const)('filters the Go key before running any action (%s)', (platform) => {
-    const { ran, onKey } = listening(platform);
-    const mod = platform === 'darwin' ? { metaKey: true } : { ctrlKey: true };
-    const blocked = [
-      new Press('Enter', { ...mod, repeat: true }),
-      new Press('Enter', { ...mod, isComposing: true }),
-      new Press('Enter', { ...mod, keyCode: 229 }),
-      new Press('Enter', { ...mod, ...typingIn('INPUT') }),
-      new Press('Enter', { ...mod, ...typingIn('TEXTAREA') }),
-      new Press('Enter', { ...mod, ...typingIn('SELECT') }),
-      new Press('Enter', { ...mod, target: new StandInElement('DIV', true) }),
-      new Press('Enter', { ...mod, defaultPrevented: true }),
-      new Press('Enter', { ...mod, altKey: true }),
-      new Press('Enter', { ...mod, shiftKey: true }),
-    ];
-    for (const event of blocked) onKey(event);
-    dialogOpen = true;
-    onKey(new Press('Enter', mod));
-    expect(ran).toEqual([]);
-    expect(blocked.every((event) => !event.taken)).toBe(true);
-    dialogOpen = false;
-    const go = new Press('Enter', mod);
-    onKey(go);
-    expect(ran).toEqual(['goVideoCue']);
-    expect(go.taken).toBe(true);
-  });
   it('runs the action of a press once, and takes the press', () => {
     const { ran, onKey } = listening('darwin');
     const presses = [

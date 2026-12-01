@@ -1,13 +1,10 @@
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
-import { BLACK, WHITE, BUILT_IN } from '../../../shared/appearance/appearances';
+import { BLACK, WHITE } from '../../../shared/appearance/appearances';
 import { FollowPreview } from './AppearanceDialog';
 import { AppearancePreview } from './AppearancePreview';
-import { DEPTH_COLOURS, DepthPreview } from './DepthPreview';
-import type { Appearance } from '../../../shared/appearance/appearances';
-import { plainZones } from '../../../shared/appearance/zones';
-import { contrastRatio, over } from '../../../shared/contrast';
+import { DEPTH_COLOURS } from './DepthPreview';
 
 /*
  * The Appearance window's picture of Follow the computer (the alpha.25 list's item 9): Follow the computer draws the
@@ -124,77 +121,4 @@ describe('the Appearance window: Follow the computer’s picture', () => {
       expect(styleOf(root)['background'], `${a.name} by name: its own window colour`).toBe(a.colours.ink);
     }
   });
-});
-
-const pureColours = {
-  ...WHITE.colours,
-  ink: '#ffffff',
-  panel: '#ffffff',
-  'panel-2': '#ffffff',
-  'panel-3': '#ffffff',
-  line: '#85898f',
-};
-const PURE_WHITE: Appearance = {
-  ...WHITE,
-  name: 'Pure White fixture',
-  colours: pureColours,
-  zones: plainZones(pureColours),
-};
-const PALETTE_PREVIEWS: readonly Appearance[] = [
-  ...BUILT_IN,
-  { ...BLACK, id: 'own-placeholder-dark', name: 'Placeholder own dark' },
-  { ...WHITE, id: 'own-placeholder-light', name: 'Placeholder own light' },
-  PURE_WHITE,
-];
-
-describe('prepared Depth previews: existing depth field can activate every palette only with matching CSS', () => {
-  it.each(PALETTE_PREVIEWS)(
-    '$name ($id): retains native ground, zones, header, band, primary and measured LIVE frame/ring',
-    (a) => {
-      // Variable props deliberately allow the feature's red before the optional prop is implemented.
-      const props = { appearance: a, depth: true };
-      const picture = tags(renderToStaticMarkup(createElement(AppearancePreview, props)));
-      expect(picture[0]?.attrs['data-look']).toBe('depth');
-      expect(styleOf(picture[0])['background']).toBe(a.colours.ink);
-      expect(picture[0]?.attrs['aria-hidden']).toBe('true');
-      expect(styleOf(part(picture, 'header'))['background-color']).toBe(a.decoration.header);
-      for (const zone of ['left', 'middle', 'right'] as const) {
-        expect(styleOf(part(picture, zone))['background']).toBe(
-          zone === 'middle' ? a.zones[zone].panel : a.zones[zone]['panel-2'],
-        );
-        expect(classes(part(picture, zone))).toContain('rounded-[4px]');
-      }
-      expect(styleOf(part(picture, 'bar'))['background']).toBe(a.zones.bar.panel);
-      const ring =
-        a.base === 'dark' ? `color-mix(in srgb, ${a.colours['live-edge']} 44%, transparent)` : '#d42a314b';
-      const live = styleOf(part(picture, 'live'));
-      expect(live['border-color']).toBe(a.colours['live-edge']);
-      expect(live['box-shadow']).toBe(`0 0 0 1px ${ring}`);
-      const panel = a.zones.right['panel-2'];
-      const ringPaint = over(
-        a.base === 'dark' ? a.colours['live-edge'] : '#d42a31',
-        a.base === 'dark' ? 0.44 : 75 / 255,
-        panel,
-      );
-      expect(contrastRatio(ringPaint, panel)).toBeGreaterThanOrEqual(1.5);
-      expect(contrastRatio(a.colours['live-edge'], panel)).toBeGreaterThanOrEqual(3);
-      const allStyles = picture.map((t) => t.attrs['style'] ?? '').join(';');
-      for (const colour of a.decoration.band) expect(allStyles).toContain(`background:${colour}`);
-      expect(allStyles).toContain(`background:${a.colours.primary}`);
-      expect(contrastRatio(a.colours.primary, a.colours['on-primary'])).toBeGreaterThanOrEqual(4.5);
-      expect(picture.flatMap((t) => (t.attrs['tabindex'] === undefined ? [] : [t]))).toEqual([]);
-      expect(allStyles).not.toMatch(/(?:animation|transition|filter|will-change):/u);
-    },
-  );
-
-  it.each([BLACK, BUILT_IN.find((a) => a.id === 'dhaja') ?? BLACK, PURE_WHITE])(
-    '$name: prepared Follow rendering uses the same palette structure when explicitly enabled',
-    (appearance) => {
-      const props = { appearance, palette: true };
-      const picture = tags(renderToStaticMarkup(createElement(DepthPreview, props)));
-      expect(picture[0]?.attrs['data-look']).toBe('depth');
-      expect(styleOf(picture[0])['background']).toBe(appearance.colours.ink);
-      expect(styleOf(part(picture, 'header'))['background-color']).toBe(appearance.decoration.header);
-    },
-  );
 });

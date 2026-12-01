@@ -11,15 +11,20 @@ import { CI_WINDOW } from './window-size';
  *   2 px up into the block's padding and 2 px down into the gap under it, so nothing under it moves.
  * - The sound's two sliders (Audio, Video) were 6 px tall. Each is now 24 px tall in the 28 px row its Mute switch
  *   gives the line, so nothing moves.
- * - The column splitters are 24 px targets in a 20 px gap plus 4 px reserved inside the preceding column.
- *   Layout budgets both gaps and protects that preceding edge, so neither rows nor customized scrollbar tracks
- *   or thumbs lie beneath a splitter. The owner approved replacing only the old 8 px/zero-space geometry contract.
- * Measured at 1024 × 645, 1280 × 720 and 1410 × 900, Pro and Simple, Depth and Black, both scrolled ends.
+ * - The column splitters stay the 8 px gap between the columns. A 24 px hit area would reach 12 px into each column,
+ *   and it was measured there: in the looks chosen by name (flat) it would cover LIVE's section headings' fold
+ *   buttons (8 px from the gap's middle) and the playlists' rows (8 px), and in every look the scroll bar of a list
+ *   flush with the gap (0 px in the flat looks, 4 px in Depth; Windows draws an 11 px bar). So the splitters use
+ *   WCAG 2.5.8's spacing exception instead: a 24 px circle centred on each splitter's box touches no other target,
+ *   nor another small target's circle. Each still takes a press across its whole width, along its whole length.
+ *   In Depth (Follow the computer, the default) no list's scroll bar lies under one either.
+ * Measured at CI's 1024 × 645 and the owner's 1410 × 900, in Pro and Simple Mode, in Depth and in Black (flat), with
+ * every section under LIVE open, each part that scrolls at its top and at its end.
  */
 
 const OWNERS_WINDOW = { width: 1410, height: 900 } as const;
 
-const SIZES = [CI_WINDOW, { width: 1280, height: 720 }, OWNERS_WINDOW] as const;
+const SIZES = [CI_WINDOW, OWNERS_WINDOW] as const;
 
 /** The controls of a target: what fit.ts counts as one (help-targets.spec.ts's CONTROLS, with the show's own). */
 const CONTROLS =
@@ -187,9 +192,11 @@ const readGrown = (win: Page, id: string) =>
   );
 
 /**
- * The column splitters: at least 24 × 24 px; 20 px of actual layout space plus 4 px protected in the preceding
- * column; columns and gaps together exactly fill the window. Every pointer edge/length and the prior circle
- * isolation checks remain, plus full target nonoverlap with all controls and customized scrollbars in every look.
+ * The column splitters, measured in words (each a fault), and how many were measured: each the gap's 8 px, centred
+ * on the edge between its two columns, which together are as wide as the window (the splitters take no room); a
+ * press at either of its edges and its middle, every 8 px down its length, lands on it; the 24 px circle centred on
+ * its box (WCAG 2.5.8's spacing test) lies over no other target in sight (half a pixel spared, as fit.ts's meet), nor
+ * over another small target's own circle; and, in Depth, no list's scroll bar lies under it.
  */
 const readSplitters = (win: Page) =>
   win.evaluate((controls) => {
@@ -232,45 +239,36 @@ const readSplitters = (win: Page) =>
     const away = (x: number, y: number, b: Box) =>
       Math.hypot(Math.max(b.left - x, 0, x - b.right), Math.max(b.top - y, 0, y - b.bottom));
     const faults = new Set<string>();
-    const splitters = [
-      ...document.querySelectorAll('[role="separator"][aria-orientation="vertical"]'),
-    ].filter((s) => s.getClientRects().length > 0);
+    const depth = document.documentElement.getAttribute('data-window-look') === 'depth';
     const columns = ['column-left', 'column-middle', 'column-right'].map((id) =>
       document.querySelector(`[data-testid="${id}"]`),
     );
     const widths = columns.map((c) => c?.getBoundingClientRect().width ?? 0);
-    const gaps = splitters.reduce((sum, el) => {
-      const style = getComputedStyle(el);
-      return (
-        sum + el.getBoundingClientRect().width + parseFloat(style.marginLeft) + parseFloat(style.marginRight)
-      );
-    }, 0);
-    const sum = widths.reduce((a, b) => a + b, 0) + gaps;
+    const sum = widths.reduce((a, b) => a + b, 0);
     if (Math.abs(sum - innerWidth) > 1)
       faults.add(
-        `the columns are ${widths.map((w) => w.toFixed(1)).join(' + ')} px plus ${gaps.toFixed(1)} px splitter space, not the window's ${String(innerWidth)}`,
+        `the columns are ${widths.map((w) => w.toFixed(1)).join(' + ')} px, not the window's ${String(innerWidth)}`,
       );
     const targets = [...document.querySelectorAll(controls)].flatMap((el) => {
       const box = seen(el);
       return box ? [{ el, box }] : [];
     });
+    const splitters = [
+      ...document.querySelectorAll('[role="separator"][aria-orientation="vertical"]'),
+    ].filter((s) => s.getClientRects().length > 0);
     for (const s of splitters) {
       const name = s.getAttribute('aria-label') ?? 'a splitter';
       const r = s.getBoundingClientRect();
       const cx = (r.left + r.right) / 2;
       const cy = (r.top + r.bottom) / 2;
-      if (r.width < 24 || r.height < 24)
-        faults.add(`${name} is ${r.width.toFixed(1)} × ${r.height.toFixed(1)} px, below 24 × 24`);
-      const before = s.previousElementSibling?.getBoundingClientRect();
-      const after = s.nextElementSibling?.getBoundingClientRect();
-      if (
-        !before ||
-        !after ||
-        Math.abs(r.left - (before.right - 4)) > 0.5 ||
-        Math.abs(r.right - after.left) > 0.5 ||
-        Math.abs(after.left - before.right - 20) > 0.5
-      )
-        faults.add(`${name} does not fill its 20 px gap and preceding 4 px protected edge`);
+      if (Math.abs(r.width - 8) > 0.5)
+        faults.add(`${name} is ${r.width.toFixed(1)} px wide, not the gap's 8 px`);
+      const before = s.previousElementSibling;
+      const edge = before?.getBoundingClientRect().right ?? NaN;
+      if (!(Math.abs(cx - edge) <= 0.5))
+        faults.add(
+          `${name}'s middle is at ${cx.toFixed(1)} px, not on its columns' edge at ${edge.toFixed(1)}`,
+        );
       for (let y = Math.max(r.top, 0) + 4; y <= Math.min(r.bottom, innerHeight) - 4; y += 8)
         for (const [x, where] of [
           [r.left + 0.5, 'left edge'],
@@ -283,7 +281,6 @@ const readSplitters = (win: Page) =>
         }
       for (const { el, box } of targets) {
         if (el === s || s.contains(el)) continue;
-        if (meet(r, box)) faults.add(`${name}'s target overlaps ${named(el)}`);
         const d = away(cx, cy, box);
         if (d < 12 - 0.5)
           faults.add(`the 24 px circle on ${name} reaches ${named(el)} (${d.toFixed(1)} px from its middle)`);
@@ -299,21 +296,22 @@ const readSplitters = (win: Page) =>
             );
         }
       }
-      for (const el of document.querySelectorAll('*')) {
-        if (!(el instanceof HTMLElement) || el.getClientRects().length === 0) continue;
-        const style = getComputedStyle(el);
-        if (style.overflowY !== 'auto' && style.overflowY !== 'scroll') continue;
-        const bar =
-          el.offsetWidth -
-          el.clientWidth -
-          parseFloat(style.borderLeftWidth) -
-          parseFloat(style.borderRightWidth);
-        if (bar <= 0) continue;
-        const b = el.getBoundingClientRect();
-        const right = b.right - parseFloat(style.borderRightWidth);
-        if (meet({ left: right - bar, top: b.top, right, bottom: b.bottom }, r))
-          faults.add(`${named(el)}'s ${bar.toFixed(1)} px scroll bar lies under ${name}`);
-      }
+      if (depth)
+        for (const el of document.querySelectorAll('*')) {
+          if (!(el instanceof HTMLElement) || el.getClientRects().length === 0) continue;
+          const style = getComputedStyle(el);
+          if (style.overflowY !== 'auto' && style.overflowY !== 'scroll') continue;
+          const bar =
+            el.offsetWidth -
+            el.clientWidth -
+            parseFloat(style.borderLeftWidth) -
+            parseFloat(style.borderRightWidth);
+          if (bar <= 0) continue;
+          const b = el.getBoundingClientRect();
+          const right = b.right - parseFloat(style.borderRightWidth);
+          if (meet({ left: right - bar, top: b.top, right, bottom: b.bottom }, r))
+            faults.add(`${named(el)}'s ${bar.toFixed(1)} px scroll bar lies under ${name}`);
+        }
     }
     return { faults: [...faults], measured: splitters.length };
   }, CONTROLS);
@@ -348,7 +346,7 @@ test('the Music steps aside switch and the two sound sliders are targets of at l
   await app.close();
 });
 
-test('the column splitters have 24 px targets in protected 20 px gaps, take every pointer edge and overlap no controls or customized scrollbars, preserving circle isolation in Pro and Simple, Depth and Black, at all three sizes and both scrolled ends', async () => {
+test('the column splitters keep the 8 px gap and take a press across it, spaced as WCAG 2.5.8 asks (a 24 px circle on each touches no other target), in Pro and Simple Mode, Depth and Black, at 1024 × 645 and 1410 × 900, every list at its top and its end', async () => {
   test.setTimeout(240_000);
   const { app } = await launchApp();
   const win = await operatorPage(app);

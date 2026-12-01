@@ -276,6 +276,7 @@ function PlaylistTree({ platform, simple }: { platform: string; simple: boolean 
         </MenuButton>
         {help.button}
       </div>
+      {help.card}
       <TabPanel group="playlist-view" id="playlists" className="flex min-h-0 flex-1 flex-col">
         {/* A read that failed is said, with Try again (Session 39): what was read before stays below. */}
         {unread && <PlaylistsUnread what="playlists" className="mx-2 mb-2" />}

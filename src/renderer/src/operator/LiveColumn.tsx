@@ -1,5 +1,6 @@
 import { type ReactNode, useLayoutEffect, useRef, useState } from 'react';
 import { cx } from '../ui/cx';
+import { blockAsItStands } from './live-stand';
 import { useNoticePlace } from './notice-place';
 
 /**
@@ -11,18 +12,11 @@ export const LIVE_REST_MIN_PX = 140;
 /**
  * The notices' most (alpha.21, the review of the fit pass: four import notices, one more and a notice pushed Back and
  * Next out of CI's 1024 × 645 window, and in a shorter one cut off the last card's Dismiss): the room under the LIVE
- * block and no more than 40 % of the column, or the last card whole when it fits under LIVE (and this much at least).
- * A longer card scrolls on its own, from its end, instead of taking LIVE's room away.
+ * block and no more than 40 % of the column, but always the last card whole (and this much at least); past it they
+ * scroll on their own, from their end, so the last card is the one in sight.
  */
 export const NOTICES_MIN_PX = 72;
 const NOTICES_SHARE = 0.4;
-
-/** A tall last card may use the room under LIVE, but cannot shrink LIVE to make itself fit. */
-export function noticesMaxHeight(column: number, block: number, last: number): number {
-  return Math.floor(
-    Math.max(NOTICES_MIN_PX, Math.min(column - block, Math.max(last, column * NOTICES_SHARE))),
-  );
-}
 
 /** The last card's height in the notices' place (a notice, or an import's line), with the place's own room around it. */
 function lastCard(place: HTMLElement): number {
@@ -58,11 +52,21 @@ export function LiveColumn({ still, rest }: { still: ReactNode; rest: ReactNode 
     const b = block.current;
     const f = foot.current;
     if (!c || !s || !b || !f) return;
-    // The scroller keeps its gutter in both layouts (alpha.25). Standing or scrolling therefore gives the
-    // picture and show controls exactly the same width, and the measured block height needs no scrollbar estimate.
+    // The block judged by its height as it stands (alpha.24, live-stand.ts): a scrollbar beside it while the whole
+    // column scrolls narrows it and its picture, so judged as it is then the choice would flip back and forth.
     const choose = () => {
-      const height = b.offsetHeight;
-      f.style.maxHeight = `${String(noticesMaxHeight(c.clientHeight, height, lastCard(f)))}px`;
+      const picture = b.querySelector<HTMLElement>('[data-testid="live-preview"]');
+      const height = blockAsItStands({
+        block: b.offsetHeight,
+        scrollbar: s.offsetWidth - s.clientWidth,
+        picture: picture ? { width: picture.offsetWidth, height: picture.offsetHeight } : null,
+      });
+      const most = Math.max(
+        NOTICES_MIN_PX,
+        lastCard(f),
+        Math.min(c.clientHeight * NOTICES_SHARE, c.clientHeight - height),
+      );
+      f.style.maxHeight = `${String(Math.floor(most))}px`;
       setStands(c.clientHeight - f.offsetHeight - height >= LIVE_REST_MIN_PX);
     };
     choose();
@@ -93,7 +97,7 @@ export function LiveColumn({ still, rest }: { still: ReactNode; rest: ReactNode 
       <div
         ref={scroller}
         className={cx(
-          'relative flex min-h-0 flex-1 flex-col [scrollbar-gutter:stable]',
+          'relative flex min-h-0 flex-1 flex-col',
           stands ? 'overflow-hidden' : 'overflow-y-auto pb-3',
         )}
         data-testid="live-scroll"

@@ -306,6 +306,7 @@ export function WallpapersPanel({ fill = false }: { fill?: boolean } = {}) {
         </Button>
         {help.button}
       </div>
+      {help.card}
       {chosenOne && <MissingNotice wallpaper={chosenOne} />}
       {wallpapers.length === 0 ? (
         <div

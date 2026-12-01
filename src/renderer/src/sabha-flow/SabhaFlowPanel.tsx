@@ -167,6 +167,7 @@ export function SabhaFlowPanel() {
         </h2>
         {help.button}
       </header>
+      {help.card}
       {open && (
         <div
           id={bodyId}

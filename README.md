@@ -368,8 +368,6 @@ If you start Drashti from inside another Electron app's process (for example an 
 
 ## Running a show
 
-The clears along the bottom keep their places in every state; from 1280 px wide, lit clears use their words and keys without a decorative icon, while an empty layer keeps its dimmed icon.
-
 In the operator window, if a focused control disappears or becomes disabled, the keyboard stays in its part of the window and Tab continues from there; closing a dialog returns to its opener, or that part if the opener has gone.
 
 **The top bar’s LIVE** names anything up on the audience screens, the stream or the hall’s sound, including a lower third, a message, the ticker, audio, the audience’s timer or live captions. Once everything is cleared, **Off** sits beside **Cleared: …**. Turning **Help** on or off keeps the top bar’s buttons in place.
@@ -835,7 +833,6 @@ With placeholder content and generated media only, from `tests/e2e/screenshots.s
 The operator UI is built from one set of tokens and shared components. The rules are in `docs/design.md`, the tokens in `src/renderer/src/styles/app.css` (Tailwind 4 `@theme`), and the components in `src/renderer/src/ui/`.
 
 - **Appearances** (Sessions 39–40, `src/shared/appearance/`): each a complete set of the tokens, set on a window's `<html>` by the preload before it draws, so no component changes for one; kept per computer in the data folder (`drashti-appearance.json`, `src/main/appearance/`). Colours are named for their job (`panel`, `muted`, `live`, `warning`); in every appearance, and in one a person makes, every text colour meets 4.5:1 on every surface, control edges 3:1, and the primary stays at least 10 (CIEDE2000) from LIVE, ON AIR and a warning in usual and simulated colour vision (`src/shared/appearance/rules.ts`, `src/main/contrast.test.ts`). The audience screens keep their own look (`body.output` in `app.css`), and the phone pages are Black, fixed (`body.web`, Session 41; `contrast.test.ts` keeps it Black's). Session 42 gave every appearance a **decoration** too (`header`, `on-header`, `on-header-muted`, `header-ring`, `header-field`, `second`, `heading` and a band of 2 to 5 colours), drawn by the header, `ui/Decoration.tsx` (the band, and the states' own panel in the header) and the tabs, rows and headings, with rules of its own (`rules.ts`); Black and White keep exactly what they drew (`tests/e2e/appearance-decoration.spec.ts`).
-- **Column dividers** (alpha.25): the dividers have a wider grab strip that stays separate from list rows and scrollbars. Drag one to resize the columns, or focus it and use its arrow keys; Enter or a double-click restores its starting size.
 - **Show tools appearances** (alpha.24): **Broadcast** (graphite, red LIVE, pale green Next and amber warnings), **Stage desk** (dim warm panels and cream words), **Daylight** (light panels, dark words and strong edges) and **Signal** (blue and violet panels, a magenta top bar and lime Next). Each has its own preview under **Show tools** in **View › Appearance › Appearance…**, can be found by name and kept as a favourite, and stays chosen on this computer. They are still, use the existing named layout and colour tokens, keep **Depth** Follow-only, and leave the hall, stage, stream and phones in their own look. No new fonts, libraries or drawing effects. The Manual’s **Settings and appearance** chapter and both guides describe them.
 - **"Live" looks the same everywhere:** one colour (`live`) and always a label (LIVE, BLACK-OUT, ON THE SCREENS), never colour alone.
 - **The UI font is the bundled Noto Sans with its Gujarati and Devanagari companions**, so names in all three scripts look right offline.
@@ -1032,8 +1029,6 @@ The optional Gujarati and Hindi recognition engine needs macOS 13.4 or later on 
 Open **Sabha flow** under **Library** and choose a PDF to read its running order or view its pages. In the operator window, drag the PDF page with the mouse to move it both ways, or type 25% to 400% in **Zoom** and press Enter or leave the box; Escape restores the current zoom; after Enter or Escape the PDF page has the keys, so → and Space move the show at once. Zooming keeps your place.
 
 ## Cue a video
-
-In Pro Mode, Cmd+Enter on a Mac or Ctrl+Enter on Windows starts the current ready cued video. It does nothing during practice, in Simple Mode, while typing or in a dialog, or for an automatic crossfade cue; Space keeps Next on show controls.
 
 In Pro Mode, right-click a video and choose **Cue**. It loads paused at its first start point without changing LIVE. The cue card in LIVE says **Cue ready** once the playing pages have its first frame. **Go** starts that same loaded video at one shared moment; **Cancel** removes the cue. A page that reloads must get ready again. A manual cue comes back paused after an unexpected restart.
 

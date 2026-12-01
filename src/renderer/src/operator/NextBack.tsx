@@ -19,15 +19,13 @@ import { NextPicture, useNextCaption } from './NextPreview';
 /**
  * Back's and Next's keys, only where both have room for them beside their words (alpha.22, the owner's report on
  * alpha.21, 24 Nov 2026: "UI Front end issue."). Next needs the most, about 131 px with its key (its bold words,
- * chevron, key and padding). Below a 21rem row, omit the key's extra 4 px margin: the button already has an 8 px gap.
- * Next then needs about 127 px, fitting each 128 px button in a 20.5rem row (with the next picture's 56 px and two
- * 8 px gaps). This also fits the default Windows row's 330 px after its held scrollbar gutter. Narrower than
- * 20.5rem, Back and Next still show their words alone. The key's own inline-flex (Kbd)
+ * chevron, key and padding): two of them, the next picture's 56 px and the row's two 8 px gaps make about 21rem of the
+ * row, a live column of about 360 px. Narrower, Back and Next show their words alone. The key's own inline-flex (Kbd)
  * comes after a plain `hidden` in the CSS, so alpha.21's plain `hidden` (with a min-width query showing the key from
  * 19.5rem) never hid it and the keys ran past both buttons' padding below about 355 px; a width query's `hidden` comes
  * after it, and holds.
  */
-const KEY_WHEN_ROOM = '@max-[20.5rem]/nextback:hidden @max-[21rem]/nextback:ml-0';
+const KEY_WHEN_ROOM = '@max-[21rem]/nextback:hidden';
 
 export function NextBack({
   platform,
@@ -74,8 +72,6 @@ export function NextBack({
           icon={ChevronLeft}
           kbd={shortcutText('previous', platform)}
           kbdClassName={KEY_WHEN_ROOM}
-          // The kept scrollbar gutter leaves a little less room at LIVE's minimum width.
-          className="@max-[19rem]/nextback:px-3.5"
           disabled={!live}
           data-testid="show-back"
           onClick={() => {
@@ -91,8 +87,6 @@ export function NextBack({
           iconEnd={ChevronRight}
           kbd={shortcutText('next', platform)}
           kbdClassName={KEY_WHEN_ROOM}
-          // The kept scrollbar gutter leaves a little less room at LIVE's minimum width.
-          className="@max-[19rem]/nextback:px-3.5"
           disabled={!canNext}
           data-testid="show-next"
           onClick={() => {
@@ -139,6 +133,7 @@ export function NextBack({
           {help.button}
         </div>
       )}
+      {help.card && <div className="pt-2">{help.card}</div>}
     </>
   );
 }

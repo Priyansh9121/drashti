@@ -1,7 +1,6 @@
 import type { CSSProperties } from 'react';
 import type { Appearance, AppearanceBase } from '../../../shared/appearance/appearances';
 import { cx } from '../ui/cx';
-import { AppearancePreview } from './AppearancePreview';
 
 /*
  * Follow the computer's picture in the Appearance window (the alpha.25 list's item 9): the operator window as B · Depth
@@ -26,9 +25,7 @@ function Bar({ colour, width, className }: { colour: string; width: string; clas
   );
 }
 
-export function DepthPreview({ appearance, palette = false }: { appearance: Appearance; palette?: boolean }) {
-  // Opt in only with the matching owned stylesheet; existing Follow drawing remains truthful until that join.
-  if (palette) return <AppearancePreview appearance={appearance} depth />;
+export function DepthPreview({ appearance }: { appearance: Appearance }) {
   const c = appearance.colours;
   const d = appearance.decoration;
   const depth = DEPTH_COLOURS[appearance.base];

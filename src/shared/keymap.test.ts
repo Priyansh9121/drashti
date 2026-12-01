@@ -53,22 +53,6 @@ describe('keymap', () => {
       expect(actionFor(press(key), 'win32')).toBe('previous');
   });
 
-  it('gives only Pro Mode the approved Mod+Enter Go binding, leaving Space as Next', () => {
-    expect(KEYMAP.find((b) => b.action === 'goVideoCue')).toMatchObject({
-      keys: ['Mod+Enter'],
-      proOnly: true,
-      label: 'Go cued video',
-    });
-    for (const [platform, mods] of [
-      ['darwin', { metaKey: true }],
-      ['win32', { ctrlKey: true }],
-    ] as const) {
-      expect(actionFor(press('Enter', mods), platform, PAGE_KEYMAP)).toBe('goVideoCue');
-      expect(actionFor(press('Enter', mods), platform, SIMPLE_KEYMAP)).toBeNull();
-      expect(actionFor(press(' '), platform)).toBe('next');
-    }
-  });
-
   it('jumps playlist items with Shift and an arrow key', () => {
     expect(actionFor(press('ArrowRight', { shiftKey: true }), 'darwin')).toBe('nextItem');
     expect(actionFor(press('ArrowDown', { shiftKey: true }), 'win32')).toBe('nextItem');

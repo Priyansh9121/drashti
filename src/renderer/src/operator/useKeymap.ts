@@ -53,7 +53,6 @@ export function shortcutKey(e: ShortcutPress): string {
 export interface KeyPress extends KeyInput {
   repeat: boolean;
   isComposing: boolean;
-  keyCode?: number;
   defaultPrevented: boolean;
   target: unknown;
   preventDefault(): void;
@@ -110,7 +109,6 @@ export function keyListener(
     const letGo =
       event.repeat ||
       event.isComposing ||
-      event.keyCode === 229 ||
       isTyping(event.target) ||
       (action !== 'openScreens' && action !== 'uncoverControls' && dialogOpen());
     if (!letGo) {

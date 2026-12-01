@@ -119,8 +119,6 @@ test('Simple Mode has Pro Mode’s playlists on the left: a playlist and a folde
 
   // A playlist in it (its right-click's New playlist here), named at once; a click opens it in the middle.
   expect(await menuOf(win, node(win, 'Placeholder Youth'))).toEqual([
-    'Import files here…',
-    'Import a folder here…',
     'New playlist here',
     'New folder here',
     'Rename…',

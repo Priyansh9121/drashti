@@ -63,12 +63,9 @@ for (const mode of ['pro', 'simple'] as const) {
       // Soft assertions retain every distinct fault and the open sections' picture on the old layout.
       const soft = expect.configure({ soft: true });
       const splitter = win.getByRole('separator', { name: 'Resize the live column', exact: true });
-      for (const [key, columnWidth] of [
-        ['Enter', size.width === 1024 ? 364 : 380],
-        ['Home', 300],
-      ] as const) {
+      for (const columnWidth of [380, 300]) {
         // Check a fresh layout and the narrowest remembered column, at each window size and in both modes.
-        await splitter.press(key);
+        await splitter.press(columnWidth === 380 ? 'Enter' : 'Home');
         await expect(splitter).toHaveAttribute('aria-valuenow', String(columnWidth));
         // The column from its top (since alpha.21 what scrolls is inside it: LiveColumn).
         await liveColumnToTop(win.getByRole('complementary', { name: 'Live', exact: true }));

@@ -1,4 +1,4 @@
-import { type ChildProcess, type ChildProcessWithoutNullStreams, spawn } from 'node:child_process';
+import { type ChildProcessWithoutNullStreams, spawn } from 'node:child_process';
 import { createWriteStream, fdatasync, openSync, statfsSync, type WriteStream } from 'node:fs';
 import { setPriority } from 'node:os';
 import { dirname } from 'node:path';
@@ -880,15 +880,13 @@ export class StreamPipeline {
       windowsHide: true,
       env: ffmpegEnv(),
     });
-    // Node can omit piped stdio when spawning fails before the pipes are created.
-    const spawned: ChildProcess = child;
     belowNormal(child.pid);
     c.pusher = child;
     c.consumer = newConsumer();
     c.startedAt = Date.now();
     const to = this.connections.length > 1 ? ` to ${c.name}` : '';
     this.log('info', `Connecting${to} (try ${c.attempts + 1})`);
-    spawned.stdout?.resume();
+    child.stdout.resume();
     const reader = new ProgressReader(
       (p) => {
         // A connection that has been replaced (or ended) no longer speaks for the stream.
@@ -915,13 +913,14 @@ export class StreamPipeline {
         this.log('warn', `[connection${to}] ${safe}`);
       },
     );
-    spawned.stderr?.on('data', (chunk: Buffer) => {
+    child.stderr.on('data', (chunk: Buffer) => {
       reader.push(chunk.toString());
     });
-    spawned.stdin?.on('error', () => undefined);
-    // A failed spawn can report error and close without exit, including absent stdio.
-    // Both terminal paths share the same current-child guard and bounded reader drain.
-    const gone = () => {
+    child.stdin.on('error', () => undefined);
+    child.on('error', (error) => {
+      this.log('warn', `The connection${to} could not start: ${error.message}`);
+    });
+    child.on('exit', () => {
       if (c.pusher !== child) return;
       c.pusher = null;
       c.consumer = null;
@@ -942,13 +941,7 @@ export class StreamPipeline {
         setImmediate(reconnect);
       }, WORDS_AFTER_EXIT_MS);
       child.once('close', reconnect);
-    };
-    child.on('error', (error) => {
-      if (c.pusher !== child) return;
-      this.log('warn', `The connection${to} could not start: ${error.message}`);
-      gone();
     });
-    child.on('exit', gone);
   }
 
   private scheduleReconnect(c: Connection): void {
@@ -984,8 +977,7 @@ export class StreamPipeline {
     c.pusher = null;
     c.consumer = null;
     if (child) {
-      const spawned: ChildProcess = child;
-      spawned.stdin?.end();
+      child.stdin.end();
       setTimeout(() => {
         child.kill();
       }, 3000).unref();
