@@ -224,6 +224,57 @@ describe('why a connection stopped, when its FFmpeg’s exit is told before its 
       }
     });
 
+    it.each(['endLive', 'stop', 'replace'] as const)(
+      'handles same-turn %s before a null-stdio child reports its asynchronous spawn failure',
+      async (how) => {
+        fakeClock();
+        const child = exitFirstChild();
+        const streams = { stdin: child.stdin, stdout: child.stdout, stderr: child.stderr };
+        Object.assign(child, { stdin: null, stdout: null, stderr: null });
+        const replacement = exitFirstChild();
+        pushers.push(replacement);
+        spawn.mockReturnValueOnce(child).mockReturnValue(replacement);
+        const seen: { live: WorkerLive | null } = { live: null };
+        const logs: string[] = [];
+        const p = new StreamPipeline({
+          status: (s) => {
+            seen.live = s.live;
+          },
+          log: (_level, line) => {
+            logs.push(line);
+          },
+        });
+        try {
+          await p.start({
+            ffmpeg: 'placeholder-ffmpeg',
+            platform: process.platform,
+            preset,
+            encoder: 'libx264',
+            caFile: null,
+          });
+          p.goLive('rtmp://127.0.0.1:1935/live2', KEY);
+          expect(() => {
+            if (how === 'replace') p.goLive('rtmp://127.0.0.1:1936/live2', KEY);
+            else p[how]();
+          }).not.toThrow();
+          await failedStart(child);
+          await vi.advanceTimersByTimeAsync(3500);
+          expect(spawn).toHaveBeenCalledTimes(how === 'replace' ? 2 : 1);
+          expect(seen.live?.state).toBe(how === 'replace' ? 'connecting' : 'off');
+          expect(logs.filter((l) => l.includes(TRYING_AGAIN))).toEqual([]);
+          expect(logs.filter((l) => l.startsWith('Encoding started'))).toEqual([]);
+          // Keep the missing stdio through the actual shutdown as well, not only its assertions.
+          expect(() => p.stop()).not.toThrow();
+        } finally {
+          p.stop();
+          Object.assign(child, streams);
+          streams.stdin.destroy();
+          streams.stdout.destroy();
+          streams.stderr.destroy();
+        }
+      },
+    );
+
     it('retries a failed retry child once with the original next backoff, without starting an encoder', async () => {
       fakeClock();
       const { live, logs } = await goLive('rtmp://127.0.0.1:1935/live2');
