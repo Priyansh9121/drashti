@@ -18,7 +18,6 @@ function prepareFrameMarker() {
       zIndex: '2147483647',
       pointerEvents: 'none',
       contain: 'strict',
-      willChange: 'transform',
     });
     for (let index = 0; index < 16; index++) {
       const pixel = document.createElement('span');
