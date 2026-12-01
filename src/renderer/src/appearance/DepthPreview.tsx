@@ -4,15 +4,12 @@ import { cx } from '../ui/cx';
 import { AppearancePreview } from './AppearancePreview';
 
 /*
- * Follow the computer's picture in the Appearance window (the alpha.25 list's item 9): the operator window as B · Depth
- * draws it (styles/look-depth.css), in Black's or White's colours, as AppearancePreview draws an appearance chosen by
- * name: the columns as rounded panels a gap apart on the darker ground, each with its 1 px light along the top and no
- * edge, the side columns one surface up and what is raised in them one more, the top bar and the bar of clears on the
- * ground with no line, and LIVE's red frame with its light red ring round the live picture. Flat colours only (no
- * gradient, no blur), and a picture for screen readers (the choice's name says it).
+ * Compatibility Depth picture for callers that omit palette. Actual Appearance choices request the palette-aware
+ * structure through AppearancePreview, preserving native ground, zones, header, band, layer bar and LIVE frame/ring.
+ * This fallback keeps the legacy static drawing available without changing the component's omitted-prop API.
  */
 
-/** Depth's own colours, look-depth.css's (follow-preview.test.ts holds them to the file): the ground, a panel's light, LIVE's ring. */
+/** Compatibility colours for callers that do not request the palette-preserving drawing. */
 export const DEPTH_COLOURS: Readonly<
   Record<AppearanceBase, { ground: string; light: string; ring: string }>
 > = {
@@ -27,7 +24,7 @@ function Bar({ colour, width, className }: { colour: string; width: string; clas
 }
 
 export function DepthPreview({ appearance, palette = false }: { appearance: Appearance; palette?: boolean }) {
-  // Opt in only with the matching owned stylesheet; existing Follow drawing remains truthful until that join.
+  // Actual choice cards request the palette structure; the omitted-prop compatibility drawing remains available.
   if (palette) return <AppearancePreview appearance={appearance} depth />;
   const c = appearance.colours;
   const d = appearance.decoration;

@@ -246,9 +246,8 @@ export interface AppearanceNow {
   /** Native own-window visibility, independent of the page API; omitted from global settings snapshots. */
   windowVisible?: boolean;
   /**
-   * The window's look (alpha.24, the owner's QA24-UI-4): B · Depth while the window follows the computer, the default
-   * (styles/look-depth.css: panels on a darker ground, pills, LIVE a red ring and tint); flat, exactly as before, in an
-   * appearance chosen by name.
+   * Whether Drashti's operator window uses Depth's column structure. Every appearance keeps its own palette;
+   * outputs keep their fixed drawing.
    */
   depth: boolean;
 }

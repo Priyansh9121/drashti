@@ -1,7 +1,6 @@
 /*
- * B · Depth (alpha.24, the owner's QA24-UI-4, built as recommended): the operator window's look while it follows the
- * computer, the default, in Black's or White's colours (src/main/appearance/appearance-service.ts, now().depth; the
- * preload sets <html data-window-look>). An appearance chosen by name draws as it always did.
+ * Depth is the operator window's shared column structure for Follow, named and custom appearances. Each keeps
+ * its native palette (appearance-service.ts now().depth; preload sets <html data-window-look>). White stays pure white.
  *
  * The three columns are panels on a darker ground, with small gaps (the splitters between them are the gaps) and
  * rounded corners; the top bar, the bar of clears and the status bar sit on the ground with no line. Depth is tonal: a
@@ -31,6 +30,7 @@
     --radius-panel: var(--radius-lg);
     --radius-pill: 9999px;
     --depth-gap: 4px;
+    --depth-ground: var(--color-ink);
     --type-title: 1.0625rem;
   }
 
@@ -41,13 +41,11 @@
    * picture): LIVE's own, the same in Black and White.
    */
   :root[data-window-look='depth'][data-base='dark'] {
-    --depth-ground: #030304;
     --elev-light: #ffffff17;
     --state-live-tint: #d42a311c;
-    --state-live-ring: #d42a314b;
+    --state-live-ring: color-mix(in srgb, var(--color-live-edge) 44%, transparent);
   }
   :root[data-window-look='depth'][data-base='light'] {
-    --depth-ground: #d6d9dd;
     --elev-light: #ffffff;
     --state-live-tint: #d42a3114;
     --state-live-ring: #d42a314b;
@@ -104,22 +102,11 @@
   :root[data-window-look='depth'] [data-zone='middle'] {
     --color-ink: var(--zone-middle-panel);
   }
-  :root[data-window-look='depth'] [data-zone='bar'] {
-    --color-panel: var(--depth-ground);
-    border-top-color: transparent;
-  }
 
   /* The ground: the top bar (Pro Mode's and Simple Mode's), the quick bar and the status bar (the access line's place since alpha.24). */
-  :root[data-window-look='depth'] body {
-    --color-header: var(--depth-ground);
-    --color-header-2: var(--depth-ground);
-  }
   /* The window's own root (Pro Mode's and Simple Mode's: the top bar's parent), seen in the gaps and under the bars. */
   :root[data-window-look='depth'] :has(> [data-header]) {
     background-color: var(--depth-ground);
-  }
-  :root[data-window-look='depth'] [data-header] {
-    border-bottom-color: transparent;
   }
   :root[data-window-look='depth'] [data-testid='access-offline-notices'] {
     background-color: transparent;
@@ -147,20 +134,31 @@
     background-clip: padding-box;
     box-shadow: inset 0 1px 0 var(--elev-light);
   }
+  /* Native light-palette edges keep pure White crisp without adding a new copied root identity. */
+  :root[data-window-look='depth'][data-base='light']
+    :is([data-testid='column-left'], [data-testid='column-middle'], [data-testid='column-right']) {
+    box-shadow: inset 0 0 0 1px var(--color-line);
+  }
   /*
    * The panels' rounded corners, with no rounded clip (the release lead's review, S1: a rounded clip over a column's
-   * scrolling parts may cost a layer drawn afresh at every frame): each column stays square and clips square, and a
-   * no-blur ring of the ground's own colour lies over its four corners, above whatever reaches them.
+   * scrolling parts may cost a layer drawn afresh at every frame): square inner viewports keep content inside all
+   * four arcs, and a no-blur ground ring lies under that content. Verify the actual joined GPU/layer result.
    */
   :root[data-window-look='depth']
-    :is([data-testid='column-left'], [data-testid='column-middle'], [data-testid='column-right'])::after {
+    :is([data-testid='column-left'], [data-testid='column-middle'], [data-testid='column-right'])::before {
     content: '';
     position: absolute;
     inset: 0;
-    z-index: 100;
+    z-index: -1;
     border-radius: var(--radius-panel);
     box-shadow: 0 0 0 var(--radius-panel) var(--depth-ground);
     pointer-events: none;
+  }
+  /* Square inner viewports protect all four arcs; the middle's popup anchor remains a direct last child. */
+  :root[data-window-look='depth']
+    :is([data-depth-column-content], [data-testid='column-middle'] > main) {
+    margin: var(--depth-gap);
+    overflow: clip;
   }
   :root[data-window-look='depth'] :is([data-testid='column-middle'], [data-testid='column-right']) {
     overflow: clip;
@@ -277,7 +275,7 @@
    * column's edge and gaps drawn as before, the picture where it was before Depth.
    */
   :root[data-window-look='depth'] [data-testid='column-right'] [data-testid='live-preview'] {
-    margin-inline: calc(-1 * var(--depth-gap));
+    margin-inline: calc(-2 * var(--depth-gap));
   }
   /*
    * Back, Next and the next picture's row, and Oops's line, reach the gaps' room back with it, so Back and Oops start at
@@ -288,7 +286,7 @@
   :root[data-window-look='depth']
     [data-testid='column-right']
     :is(:has(> [data-testid='show-back']), :has(> [data-testid='show-oops'])) {
-    padding-inline: calc(var(--spacing) * 3 - var(--depth-gap));
+    padding-inline: calc(var(--spacing) * 3 - 2 * var(--depth-gap));
   }
   :root[data-window-look='depth'] [data-testid='live-preview'].border-live-edge {
     box-shadow:

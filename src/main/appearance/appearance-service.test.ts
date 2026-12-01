@@ -379,7 +379,7 @@ describe('AppearanceService', () => {
     expect(sent.length).toBe(told);
   });
 
-  it('draws the window in Depth while it follows the computer (alpha.24, QA24-UI-4), flat in one chosen by name', () => {
+  it('uses Depth in Follow and named choices while retaining their palettes and native notifications', () => {
     const dir = fresh();
     const service = new AppearanceService({ userData: dir, say: () => undefined });
     const computer = new Computer(true);
@@ -391,18 +391,18 @@ describe('AppearanceService', () => {
     computer.turn(false);
     expect(service.now()).toMatchObject({ id: 'white', depth: true });
     expect((sent.at(-1) as { depth: boolean }).depth).toBe(true);
-    // Black, White or any other chosen by name draws exactly as before, and every window is told at once.
+    // Black, White and other named choices keep Depth, and every window is told at once.
     for (const id of ['black', 'white', 'saffron']) {
       expect(service.choose(id)).toBe(true);
-      expect(service.now()).toMatchObject({ id, depth: false });
-      expect((sent.at(-1) as { depth: boolean }).depth).toBe(false);
+      expect(service.now()).toMatchObject({ id, depth: true });
+      expect((sent.at(-1) as { depth: boolean }).depth).toBe(true);
     }
     expect(service.choose('follow')).toBe(true);
     expect((sent.at(-1) as { depth: boolean }).depth).toBe(true);
-    // A test's own start in Black (CI's Black job, DRASHTI_TEST_APPEARANCE) is a choice by name: flat.
+    // A test's own start in Black (CI's Black job, DRASHTI_TEST_APPEARANCE) is a choice by name and keeps Depth.
     expect(
       new AppearanceService({ userData: fresh(), say: () => undefined, startIn: 'black' }).now().depth,
-    ).toBe(false);
+    ).toBe(true);
   });
 
   it('starts in the appearance a test names (never kept unless chosen)', () => {
@@ -416,18 +416,18 @@ describe('AppearanceService', () => {
   });
 });
 
-describe('professional appearances stay named and flat', () => {
+describe('professional appearances stay named and still', () => {
   it.each(['broadcast', 'stage-desk', 'daylight', 'signal'])(
-    '%s is selectable, kept over restart, and never enables Depth',
+    '%s is selectable, kept over restart, and keeps Depth without animated decoration',
     (id) => {
       const userData = fresh();
       const first = new AppearanceService({ userData, say: () => undefined });
       expect(first.choose(id)).toBe(true);
-      expect(first.now()).toMatchObject({ id, depth: false, look: [] });
+      expect(first.now()).toMatchObject({ id, depth: true, look: [] });
       expect(first.view().list.some((a) => a.id === id)).toBe(true);
       const again = new AppearanceService({ userData, say: () => undefined });
       expect(again.choice).toBe(id);
-      expect(again.now()).toMatchObject({ id, depth: false, look: [] });
+      expect(again.now()).toMatchObject({ id, depth: true, look: [] });
       expect(again.now().vars['--look-touch']).toBe('transparent');
       expect(again.choose('follow')).toBe(true);
       expect(again.now().depth).toBe(true);

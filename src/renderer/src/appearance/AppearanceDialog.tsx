@@ -43,14 +43,14 @@ import { OwnAppearanceForm, type OwnStart } from './OwnAppearanceForm';
  */
 
 /**
- * Follow the computer's picture: Black, and White beside it, in B · Depth, as Follow the computer draws the window
- * (alpha.24; the alpha.25 list's item 9: it drew them plain, as when chosen by name).
+ * Follow the computer's picture: Black and White in the same palette-preserving Depth structure as the
+ * named appearances and one's own choices.
  */
 export function FollowPreview() {
   return (
     <div className="grid grid-cols-2 gap-1.5" aria-hidden="true">
-      <DepthPreview appearance={BLACK} />
-      <DepthPreview appearance={WHITE} />
+      <DepthPreview appearance={BLACK} palette />
+      <DepthPreview appearance={WHITE} palette />
     </div>
   );
 }
@@ -192,8 +192,7 @@ function AppearanceSheet({ view }: { view: AppearanceView | null }) {
   const follow: Choice = {
     id: FOLLOW,
     name: 'Follow the computer',
-    // Drawn in Depth (alpha.24, styles/look-depth.css); Black or White chosen by name draws plain.
-    note: `Black or White in Depth, as this computer is set${following && shown ? ` (now ${shown.name})` : ''}`,
+    note: `Black or White, as this computer is set${following && shown ? ` (now ${shown.name})` : ''}`,
     appearance: null,
     family: null,
   };
@@ -244,7 +243,7 @@ function AppearanceSheet({ view }: { view: AppearanceView | null }) {
           checked ? 'border-accent' : 'border-line hover:border-field',
         )}
       >
-        {c.appearance ? <AppearancePreview appearance={c.appearance} /> : <FollowPreview />}
+        {c.appearance ? <AppearancePreview appearance={c.appearance} depth /> : <FollowPreview />}
         <span className="flex min-w-0 items-center gap-2">
           <span className="truncate font-bold text-fg">{c.name}</span>
           {checked && <Badge tone="info">Chosen</Badge>}
