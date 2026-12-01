@@ -886,7 +886,7 @@ export class StreamPipeline {
     c.startedAt = Date.now();
     const to = this.connections.length > 1 ? ` to ${c.name}` : '';
     this.log('info', `Connecting${to} (try ${c.attempts + 1})`);
-    child.stdout.resume();
+    child.stdout?.resume();
     const reader = new ProgressReader(
       (p) => {
         // A connection that has been replaced (or ended) no longer speaks for the stream.
@@ -913,14 +913,13 @@ export class StreamPipeline {
         this.log('warn', `[connection${to}] ${safe}`);
       },
     );
-    child.stderr.on('data', (chunk: Buffer) => {
+    child.stderr?.on('data', (chunk: Buffer) => {
       reader.push(chunk.toString());
     });
-    child.stdin.on('error', () => undefined);
-    child.on('error', (error) => {
-      this.log('warn', `The connection${to} could not start: ${error.message}`);
-    });
-    child.on('exit', () => {
+    child.stdin?.on('error', () => undefined);
+    // A failed spawn can report error and close without exit, including absent stdio.
+    // Both terminal paths share the same current-child guard and bounded reader drain.
+    const gone = () => {
       if (c.pusher !== child) return;
       c.pusher = null;
       c.consumer = null;
@@ -941,7 +940,13 @@ export class StreamPipeline {
         setImmediate(reconnect);
       }, WORDS_AFTER_EXIT_MS);
       child.once('close', reconnect);
+    };
+    child.on('error', (error) => {
+      if (c.pusher !== child) return;
+      this.log('warn', `The connection${to} could not start: ${error.message}`);
+      gone();
     });
+    child.on('exit', gone);
   }
 
   private scheduleReconnect(c: Connection): void {
