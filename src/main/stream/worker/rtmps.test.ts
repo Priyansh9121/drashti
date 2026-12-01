@@ -1,4 +1,6 @@
 import { type ChildProcess, spawn, spawnSync } from 'node:child_process';
+import { createHash } from 'node:crypto';
+import { type EventEmitter, errorMonitor } from 'node:events';
 import { existsSync, mkdtempSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { connect, createServer } from 'node:net';
 import { tmpdir } from 'node:os';
@@ -62,28 +64,28 @@ function freePort(): Promise<number> {
 }
 
 /** FFmpeg waiting for one plain RTMP stream on this port, saving it as FLV. */
-function listener(port: number, file: string): void {
-  children.push(
-    spawn(
-      ffmpeg,
-      [
-        '-hide_banner',
-        '-loglevel',
-        'error',
-        '-listen',
-        '1',
-        '-i',
-        `rtmp://127.0.0.1:${port}/live2/${KEY}`,
-        '-c',
-        'copy',
-        '-f',
-        'flv',
-        '-y',
-        file,
-      ],
-      { stdio: 'ignore' },
-    ),
+function listener(port: number, file: string, diagnostic?: (child: ChildProcess) => void): void {
+  const child = spawn(
+    ffmpeg,
+    [
+      '-hide_banner',
+      '-loglevel',
+      'error',
+      '-listen',
+      '1',
+      '-i',
+      `rtmp://127.0.0.1:${port}/live2/${KEY}`,
+      '-c',
+      'copy',
+      '-f',
+      'flv',
+      '-y',
+      file,
+    ],
+    { stdio: diagnostic ? ['ignore', 'ignore', 'pipe'] : 'ignore' },
   );
+  children.push(child);
+  diagnostic?.(child);
 }
 
 /** The stand-in's TLS front: what it decrypts goes on to the plain RTMP listener. */
@@ -217,85 +219,313 @@ describe.each(builds)('going live over RTMPS with FFmpeg $label', ({ path }) => 
 describe.skipIf(!ffmpegHere(ffmpeg))('several places at once (Session 28)', () => {
   it('one encode goes to a plain RTMP place and an RTMPS one; the first dropping leaves the other, the encoder and the recording going, and it comes back by itself', async () => {
     dir = mkdtempSync(join(tmpdir(), 'drashti-several-'));
-    const authority = makeAuthority();
-    const caFile = join(dir, 'made-up-authority.pem');
-    writeFileSync(caFile, authority.caPem);
-    const [plainPort, behindPort] = [await freePort(), await freePort()];
-    const plain = (file: string) => {
-      const child = spawn(
-        ffmpeg,
-        [
-          '-hide_banner',
-          '-loglevel',
-          'error',
-          '-listen',
-          '1',
-          '-i',
-          `rtmp://127.0.0.1:${plainPort}/live2/${KEY}`,
-          '-c',
-          'copy',
-          '-f',
-          'flv',
-          '-y',
-          join(dir, file),
-        ],
-        { stdio: 'ignore' },
-      );
-      children.push(child);
-      return child;
-    };
-    const first = plain('first.flv');
-    listener(behindPort, join(dir, 'secure.flv'));
-    const front = await tlsFront(authority.certPem, authority.keyPem, behindPort);
-    const logs: string[] = [];
-    const seen: { status: WorkerStatus | null } = { status: null };
-    const p = new StreamPipeline({
-      status: (s) => {
-        seen.status = s;
-      },
-      log: (_level, line) => logs.push(line),
-    });
-    await p.start({ ffmpeg, platform: process.platform, preset, encoder: null, caFile });
-    const stop = feed(p);
-    const states = () => seen.status?.destinations.map((d) => d.state).join(' ') ?? '';
-    const secure = () => (existsSync(join(dir, 'secure.flv')) ? statSync(join(dir, 'secure.flv')).size : 0);
-    try {
-      p.record(join(dir, 'recording.mkv'), 1024 ** 2);
-      p.goLive(`rtmp://127.0.0.1:${String(plainPort)}/live2`, KEY, [
-        { id: 'second', url: `rtmps://127.0.0.1:${String(front.port)}/live2`, key: KEY },
-      ]);
-      await until('both on air', () => states() === 'live live', 40_000).catch((error: unknown) => {
-        throw new Error(`${String(error)}\n${logs.join('\n')}`);
+    // Diagnostic-only, per-case state: no key/path is retained in an event or dedup cache.
+    function makeDiagnostic(key: string, folder: string) {
+      const started = performance.now();
+      const secrets = [
+        ...new Set([key, folder, folder.replaceAll('\\', '/'), folder.replaceAll('\\', '\\\\')]),
+      ]
+        .filter(Boolean)
+        .sort((a, b) => b.length - a.length);
+      const redact = (text: string) =>
+        secrets.reduce((safe, secret) => safe.replaceAll(secret, '[redacted]'), text);
+      const events: string[] = [];
+      const dropped = { events: 0, recordsTruncated: 0, oversizedLines: 0, incompleteLines: 0 };
+      let suppressedStatuses = 0;
+      const lastStatuses = new Map<string, string>();
+      let pendingBytes = 0;
+      const frames: { end: () => void }[] = [];
+      const record = (text: string) => {
+        if (events.length >= 160) {
+          dropped.events++;
+          return;
+        }
+        const safe = `${(performance.now() - started).toFixed(3)}ms ${redact(text)}`;
+        if (safe.length > 512) dropped.recordsTruncated++;
+        events.push(safe.slice(0, 512));
+      };
+      const stderr = (label: string) => {
+        const safeLabel = redact(label).slice(0, 80);
+        let pending = Buffer.alloc(0);
+        let discard = false;
+        let ended = false;
+        const framed = {
+          push(chunk: Buffer) {
+            if (ended) return;
+            let offset = 0;
+            while (offset < chunk.length) {
+              const newline = chunk.indexOf(10, offset);
+              const end = newline < 0 ? chunk.length : newline;
+              const part = chunk.subarray(offset, end);
+              if (!discard) {
+                if (pendingBytes + part.length > 8192) {
+                  pendingBytes -= pending.length;
+                  pending = Buffer.alloc(0);
+                  discard = true;
+                  dropped.oversizedLines++;
+                } else {
+                  pending = Buffer.concat([pending, part]);
+                  pendingBytes += part.length;
+                }
+              }
+              if (newline >= 0) {
+                if (!discard) record(`stderr ${safeLabel}: ${pending.toString('utf8').replace(/\r$/u, '')}`);
+                pendingBytes -= pending.length;
+                pending = Buffer.alloc(0);
+                discard = false;
+              }
+              offset = newline < 0 ? chunk.length : newline + 1;
+            }
+          },
+          end() {
+            if (ended) return;
+            ended = true;
+            if (pending.length || discard) dropped.incompleteLines++;
+            pendingBytes -= pending.length;
+            pending = Buffer.alloc(0);
+            discard = false;
+          },
+        };
+        frames.push(framed);
+        return framed;
+      };
+      const snapshot = () => ({
+        events: [...events],
+        dropped: { ...dropped },
+        suppressedStatuses,
+        pendingBytes,
       });
-      expect(seen.status?.destinations.map((d) => [d.id, d.name])).toEqual([
-        ['', 'the stream server'],
-        ['second', 'the stream server'],
-      ]);
-      expect(seen.status?.live).toMatchObject({ state: 'live', health: 'good' });
-      // The plain place drops: it reconnects; the stream is on air still, on the other.
-      first.kill('SIGKILL');
-      await until('the first reconnecting', () => states().startsWith('reconnecting'));
-      expect(seen.status?.live.state).toBe('live');
-      expect(seen.status?.live.health).toBe('struggling');
-      expect(seen.status?.live.message ?? '').toMatch(/^The connection to the stream server/u);
-      // What the other receives keeps growing (FFmpeg writes it 32 KB at a time).
-      const before = secure();
-      await until('the other place still receiving', () => secure() > before, 30_000);
-      // It comes back by itself.
-      plain('first-again.flv');
-      await until('both on air again', () => states() === 'live live', 40_000);
-      await sleep(2000);
-    } finally {
-      p.endLive();
-      p.stopRecording();
-      stop();
-      p.stop();
+      return {
+        stage: record,
+        status(components: Record<string, unknown>) {
+          for (const [name, value] of Object.entries(components)) {
+            const componentName = redact(name).slice(0, 80);
+            const safe = redact(JSON.stringify(value));
+            const fingerprint = createHash('sha256').update(safe).digest('hex');
+            if (lastStatuses.get(componentName) === fingerprint) {
+              suppressedStatuses++;
+              continue;
+            }
+            lastStatuses.set(componentName, fingerprint);
+            record(`status ${componentName} ${safe}`);
+          }
+        },
+        stderr,
+        child(label: string, child: ChildProcess) {
+          record(`child ${label}: created pid=${String(child.pid ?? 'none')}`);
+          child.once('spawn', () => record(`child ${label}: spawn pid=${String(child.pid ?? 'none')}`));
+          (child as EventEmitter).on(errorMonitor, (error: Error) =>
+            record(`child ${label}: spawn error ${error.message}`),
+          );
+          child.once('exit', (code, signal) =>
+            record(`child ${label}: exit code=${String(code)} signal=${String(signal)}`),
+          );
+          child.once('close', (code, signal) =>
+            record(`child ${label}: close code=${String(code)} signal=${String(signal)}`),
+          );
+          const framed = stderr(label);
+          child.stderr?.on('data', (chunk: Buffer) => framed.push(chunk));
+          child.stderr?.once('end', () => framed.end());
+          child.stderr?.once('close', () => framed.end());
+        },
+        snapshot,
+        attach(error: unknown) {
+          for (const framed of frames) framed.end();
+          if (error !== null && (typeof error === 'object' || typeof error === 'function')) {
+            try {
+              Object.defineProperty(error, 'streamDiagnostic', {
+                value: snapshot(),
+                enumerable: true,
+                configurable: true,
+              });
+            } catch {
+              // A frozen original error is still rethrown unchanged; the bounded console snapshot remains.
+            }
+          }
+        },
+        print() {
+          for (const framed of frames) framed.end();
+          console.info('[a25-stream-diagnostic]', JSON.stringify(snapshot()));
+        },
+      };
     }
-    await sleep(1000);
-    expect(statSync(join(dir, 'first-again.flv')).size).toBeGreaterThan(1000);
-    // One encoder throughout, and one recording.
-    expect(logs.filter((l) => l.startsWith('Encoding started'))).toHaveLength(1);
-    expect(statSync(join(dir, 'recording.mkv')).size).toBeGreaterThan(1000);
-    expect(logs.join('\n')).not.toContain(KEY);
+    // Meaningful privacy/bounds proof within the owned case; a fresh recorder cannot pollute native evidence.
+    const proof = makeDiagnostic(KEY, dir);
+    const proofStderr = proof.stderr('privacy-proof');
+    proofStderr.push(Buffer.from(`split ${KEY.slice(0, 11)}`));
+    expect(proof.snapshot().events).toEqual([]);
+    proofStderr.push(Buffer.from(`${KEY.slice(11)} ${dir}\r\n`));
+    const privateState = { stage: `${KEY} ${dir}` };
+    proof.status(privateState);
+    proof.status(privateState);
+    expect(proof.snapshot().suppressedStatuses).toBe(1);
+    const another = proof.stderr('aggregate-bound-proof');
+    proofStderr.push(Buffer.alloc(5000, 120));
+    another.push(Buffer.alloc(4000, 121));
+    expect(proof.snapshot().pendingBytes).toBeLessThanOrEqual(8192);
+    another.push(Buffer.from(`${KEY}\n`));
+    proofStderr.push(Buffer.from('\n'));
+    another.push(Buffer.from(`unfinished ${KEY}`));
+    another.end();
+    for (let n = 0; n < 170; n++) proof.stage(`${n} ${'x'.repeat(700)} ${KEY} ${dir}`);
+    const cause = new Error('unchanged diagnostic proof cause');
+    const original = Object.assign(new Error('unchanged diagnostic proof message'), { cause });
+    proof.attach(original);
+    expect(original.message).toBe('unchanged diagnostic proof message');
+    expect(original.cause).toBe(cause);
+    expect(Object.hasOwn(original, 'streamDiagnostic')).toBe(true);
+    expect(() => proof.attach(Object.freeze(new Error('frozen proof')))).not.toThrow();
+    const proofSnapshot = proof.snapshot();
+    const proofText = JSON.stringify(proofSnapshot);
+    expect(proofText.includes(KEY)).toBe(false);
+    expect(proofText.includes(dir)).toBe(false);
+    expect(proofText.includes('unfinished')).toBe(false);
+    expect(proofSnapshot.events).toHaveLength(160);
+    expect(proofSnapshot.events.every((event) => event.length <= 512)).toBe(true);
+    expect(proofSnapshot.dropped.events).toBeGreaterThan(0);
+    expect(proofSnapshot.dropped.recordsTruncated).toBeGreaterThan(0);
+    expect(proofSnapshot.dropped.oversizedLines).toBe(1);
+    expect(proofSnapshot.dropped.incompleteLines).toBe(1);
+    expect(proofSnapshot.pendingBytes).toBe(0);
+    // A long common message cannot hide a changed final destination or trailing error.
+    const tailProof = makeDiagnostic(KEY, dir);
+    const longMessage = 'same bounded explanatory prefix '.repeat(40);
+    tailProof.status({ message: longMessage, core: { lastDestination: 'connecting' }, error: null });
+    tailProof.status({
+      message: longMessage,
+      core: { lastDestination: 'live' },
+      error: 'late diagnostic proof error',
+    });
+    const tailSnapshot = tailProof.snapshot();
+    expect(tailSnapshot.suppressedStatuses).toBe(1);
+    expect(tailSnapshot.events.filter((event) => event.includes('status core '))).toHaveLength(2);
+    expect(tailSnapshot.events.some((event) => event.includes('"lastDestination":"live"'))).toBe(true);
+    expect(tailSnapshot.events.some((event) => event.includes('late diagnostic proof error'))).toBe(true);
+    const diagnostic = makeDiagnostic(KEY, dir);
+    diagnostic.stage('case started; bounded privacy proof passed');
+    try {
+      const authority = makeAuthority();
+      const caFile = join(dir, 'made-up-authority.pem');
+      writeFileSync(caFile, authority.caPem);
+      const [plainPort, behindPort] = [await freePort(), await freePort()];
+      const plain = (file: string) => {
+        const child = spawn(
+          ffmpeg,
+          [
+            '-hide_banner',
+            '-loglevel',
+            'error',
+            '-listen',
+            '1',
+            '-i',
+            `rtmp://127.0.0.1:${plainPort}/live2/${KEY}`,
+            '-c',
+            'copy',
+            '-f',
+            'flv',
+            '-y',
+            join(dir, file),
+          ],
+          { stdio: ['ignore', 'ignore', 'pipe'] },
+        );
+        children.push(child);
+        diagnostic.child(file, child);
+        return child;
+      };
+      const first = plain('first.flv');
+      listener(behindPort, join(dir, 'secure.flv'), (child) => diagnostic.child('secure.flv', child));
+      const front = await tlsFront(authority.certPem, authority.keyPem, behindPort);
+      const logs: string[] = [];
+      const seen: { status: WorkerStatus | null } = { status: null };
+      const p = new StreamPipeline({
+        status: (s) => {
+          seen.status = s;
+          diagnostic.status({
+            core: {
+              encoding: s.encoding,
+              live: [s.live.state, s.live.health, s.live.reconnects, s.live.retryAt],
+              destinations: s.destinations.map((d) => [d.id, d.state, d.health, d.reconnects, d.retryAt]),
+              recording: s.recording.state,
+              hasError: s.error !== null,
+            },
+            error: s.error,
+            liveMessage: s.live.message,
+            ...Object.fromEntries(
+              s.destinations.map((d, index) => [`destinationMessage${String(index)}`, d.message]),
+            ),
+          });
+        },
+        log: (_level, line) => {
+          logs.push(line);
+          diagnostic.stage(`pipeline log ${line}`);
+        },
+        connectionLine: (line) => diagnostic.stage(`connection ${line}`),
+      });
+      diagnostic.stage(
+        `pipeline start; plainPort=${String(plainPort)} behindPort=${String(behindPort)} tlsPort=${String(front.port)}`,
+      );
+      await p.start({ ffmpeg, platform: process.platform, preset, encoder: null, caFile });
+      diagnostic.stage('pipeline start resolved');
+      const stop = feed(p);
+      diagnostic.stage('feed started');
+      const states = () => seen.status?.destinations.map((d) => d.state).join(' ') ?? '';
+      const secure = () => (existsSync(join(dir, 'secure.flv')) ? statSync(join(dir, 'secure.flv')).size : 0);
+      try {
+        diagnostic.stage('record and goLive called');
+        p.record(join(dir, 'recording.mkv'), 1024 ** 2);
+        p.goLive(`rtmp://127.0.0.1:${String(plainPort)}/live2`, KEY, [
+          { id: 'second', url: `rtmps://127.0.0.1:${String(front.port)}/live2`, key: KEY },
+        ]);
+        await until('both on air', () => states() === 'live live', 40_000).catch((error: unknown) => {
+          throw new Error(`${String(error)}\n${logs.join('\n')}`);
+        });
+        diagnostic.stage(`both on air observed; TLS handshakes=${String(front.handshakes())}`);
+        expect(seen.status?.destinations.map((d) => [d.id, d.name])).toEqual([
+          ['', 'the stream server'],
+          ['second', 'the stream server'],
+        ]);
+        expect(seen.status?.live).toMatchObject({ state: 'live', health: 'good' });
+        // The plain place drops: it reconnects; the stream is on air still, on the other.
+        diagnostic.stage('first listener SIGKILL requested');
+        first.kill('SIGKILL');
+        await until('the first reconnecting', () => states().startsWith('reconnecting'));
+        diagnostic.stage('first reconnecting observed');
+        expect(seen.status?.live.state).toBe('live');
+        expect(seen.status?.live.health).toBe('struggling');
+        expect(seen.status?.live.message ?? '').toMatch(/^The connection to the stream server/u);
+        // What the other receives keeps growing (FFmpeg writes it 32 KB at a time).
+        const before = secure();
+        await until('the other place still receiving', () => secure() > before, 30_000);
+        diagnostic.stage(
+          `TLS continued after drop; prior bytes=${String(before)} handshakes=${String(front.handshakes())}`,
+        );
+        // It comes back by itself.
+        diagnostic.stage('replacement listener spawn follows');
+        plain('first-again.flv');
+        diagnostic.stage('waiting for both on air again');
+        await until('both on air again', () => states() === 'live live', 40_000);
+        diagnostic.stage('both on air again observed');
+        await sleep(2000);
+      } finally {
+        diagnostic.stage('original live/recording/feed/pipeline cleanup');
+        p.endLive();
+        p.stopRecording();
+        stop();
+        p.stop();
+      }
+      await sleep(1000);
+      expect(statSync(join(dir, 'first-again.flv')).size).toBeGreaterThan(1000);
+      // One encoder throughout, and one recording.
+      expect(logs.filter((l) => l.startsWith('Encoding started'))).toHaveLength(1);
+      expect(statSync(join(dir, 'recording.mkv')).size).toBeGreaterThan(1000);
+      expect(logs.join('\n')).not.toContain(KEY);
+      diagnostic.stage('all original several-destinations assertions passed');
+    } catch (error: unknown) {
+      diagnostic.stage(`caught ${error instanceof Error ? error.message : String(error)}`);
+      diagnostic.attach(error);
+      throw error;
+    } finally {
+      diagnostic.print();
+    }
   }, 150_000);
 });
