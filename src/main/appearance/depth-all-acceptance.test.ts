@@ -56,7 +56,9 @@ it.each([
     };
     const before = service.now();
     drawAppearance(root, before);
-    const states = Object.keys(before.vars).filter((name) => name.startsWith('--depth-'));
+    const states = Object.keys(before.vars).filter((name) =>
+      /^--depth-(?:(?:window|left|middle|right|bar)-state-|palette-live-tint$)/u.test(name),
+    );
     expect(states, `${from}: real published states`).toHaveLength(26);
     for (const name of states) expect(props[name], `${from}: ${name} is initially a colour`).toMatch(/^#[0-9a-f]{6}(?:[0-9a-f]{2})?$/iu);
     expect(service.choose(choice)).toBe(true);
