@@ -1,9 +1,11 @@
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { join, relative } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { contrastRatio, luminance, over, toLab } from '../shared/contrast';
+import { contrastRatio, luminance, over } from '../shared/contrast';
 import type { Appearance } from '../shared/appearance/appearances';
-import { BLACK, WHITE } from '../shared/appearance/appearances';
+import { BLACK, BUILT_IN, WHITE } from '../shared/appearance/appearances';
+import { deriveAppearance } from '../shared/appearance/derive';
+import { appearanceProblems, gradientPoints } from '../shared/appearance/rules';
 import { ZONES, type Zone } from '../shared/appearance/zones';
 
 /*
@@ -14,8 +16,8 @@ import { ZONES, type Zone } from '../shared/appearance/zones';
  * no backdrop filter, no layer of its own, no animation, no number of its own for a transition); its tokens are one
  * radius scale, one elevation scale and one state set; every surface it draws is one the appearance's rules measure
  * (ink, panel, panel-2 and panel-3 of the zone: rules.ts), and the words read on the few colours of its own (a
- * control's hover and press, a section's row, LIVE's tint) at 4.5:1 or more, in Black and in White (what Follow the
- * computer shows).
+ * control's hover and press, a section's row, LIVE's tint) at 4.5:1 or more in every named appearance and genuinely
+ * derived dark/light custom palettes. Each keeps its native ground, zones, header and band; White stays pure white.
  */
 
 const renderer = join(__dirname, '..', 'renderer', 'src');
@@ -84,11 +86,29 @@ const block = (selector: string): Record<string, string> =>
 
 const BASES = { dark: BLACK, light: WHITE } as const;
 type Base = keyof typeof BASES;
+const CUSTOM = (['dark', 'light'] as const).map((base) =>
+  deriveAppearance({
+    id: `own-depth-${base}`,
+    name: `Placeholder Depth ${base}`,
+    base,
+    accent: '#16a3a0',
+    second: '#3aa0d8',
+  }),
+);
+const PALETTES: readonly Appearance[] = [...BUILT_IN, ...CUSTOM];
+const COLUMNS = `${SCOPE} :is([data-testid='column-left'], [data-testid='column-middle'], [data-testid='column-right'])`;
+const LIGHT_COLUMNS = `${SCOPE}[data-base='light'] :is([data-testid='column-left'], [data-testid='column-middle'], [data-testid='column-right'])`;
+const VIEWPORTS = `${SCOPE} :is([data-depth-column-content], [data-testid='column-middle'] > main)`;
 const SURFACES = ['ink', 'panel', 'panel-2', 'panel-3'] as const;
 type Surface = (typeof SURFACES)[number];
 
-/** The ground in this base (lead 2's nearer-the-mockup round: darker than the window's own ink). */
-const groundOf = (base: Base): string => block(`${SCOPE}[data-base='${base}']`)['--depth-ground'] ?? '';
+/** Resolve the actual root token; a fixed base ground would discard a named or custom palette. */
+const groundOf = (a: Appearance): string => {
+  const value = block(`${SCOPE}[data-base='${a.base}']`)['--depth-ground'] ?? block(SCOPE)['--depth-ground'];
+  if (value === 'var(--color-ink)') return a.colours.ink;
+  if (value !== undefined && /^#[0-9a-f]{6}$/u.test(value)) return value;
+  throw new Error(`${a.id}: cannot resolve Depth ground ${String(value)}`);
+};
 
 /** A zone's surfaces as Depth draws them in this base: the zone's own, moved as look-depth.css says. */
 function surfacesOf(a: Appearance, base: Base, zone: Zone): Record<Surface, string> {
@@ -102,7 +122,7 @@ function surfacesOf(a: Appearance, base: Base, zone: Zone): Record<Surface, stri
     const v = moved[`--color-${s}`];
     if (v === undefined) continue;
     if (v === 'var(--depth-ground)') {
-      out[s] = groundOf(base);
+      out[s] = groundOf(a);
       continue;
     }
     const to = new RegExp(`^var\\(--zone-${zone}-(ink|panel|panel-2|panel-3)\\)$`, 'u').exec(v)?.[1];
@@ -214,6 +234,7 @@ describe('B · Depth: styles/look-depth.css', () => {
       '--radius-pill': '9999px',
       '--depth-gap': '4px',
       '--type-title': '1.0625rem',
+      '--depth-ground': 'var(--color-ink)',
     });
     const states = block(`${SCOPE} :is(body, [data-zone])`);
     expect(states).toMatchObject({
@@ -236,41 +257,50 @@ describe('B · Depth: styles/look-depth.css', () => {
       expect(light, `${base}: a panel's light`).toMatch(/^#ffffff([0-9a-f]{2})?$/u);
       const lightAlpha = light.length === 9 ? parseInt(light.slice(7), 16) / 255 : 1;
       expect(lightAlpha, `${base}: a panel's light`).toBeGreaterThanOrEqual(base === 'dark' ? 0.09 : 0.7);
-      expect(look['--depth-ground'], `${base}: the ground`).toMatch(/^#[0-9a-f]{6}$/u);
-      // LIVE's tint and ring: LIVE's own red (the same in Black and White), see-through.
-      for (const name of ['--state-live-tint', '--state-live-ring']) {
-        const v = look[name] ?? '';
-        expect(v.slice(0, 7), `${base}: ${name}`).toBe(BASES[base].colours.live);
-        const alpha = parseInt(v.slice(7), 16) / 255;
-        expect(alpha, `${base}: ${name}`).toBeGreaterThan(0);
-        expect(alpha, `${base}: ${name}`).toBeLessThan(0.3);
-      }
+      expect(look, `${base}: no fixed base overrides the palette ground`).not.toHaveProperty('--depth-ground');
+      // The tint retains its original LIVE hue and translucent bound. Ring strength is measured below instead.
+      const tint = look['--state-live-tint'] ?? '';
+      expect(tint.slice(0, 7), `${base}: LIVE tint hue`).toBe(BASES[base].colours.live);
+      const alpha = parseInt(tint.slice(7), 16) / 255;
+      expect(alpha, `${base}: LIVE tint alpha`).toBeGreaterThan(0);
+      expect(alpha, `${base}: LIVE tint alpha`).toBeLessThan(0.3);
+      const ring = look['--state-live-ring'] ?? '';
+      if (base === 'dark') {
+        const mix = /^color-mix\(in srgb, var\(--color-live-edge\) (\d+(?:\.\d+)?)%, transparent\)$/u.exec(ring);
+        expect(mix, 'dark ring keeps each palette’s actual LIVE-frame hue').not.toBeNull();
+        const share = Number(mix?.[1]) / 100;
+        expect(share, 'the ring stays translucent').toBeGreaterThan(0);
+        expect(share, 'the ring stays translucent').toBeLessThan(1);
+      } else expect(ring, 'light ring keeps its existing LIVE paint').toBe('#d42a314b');
     }
   });
 
-  it('rounds the columns with no rounded clip: square columns clipped to their box, a ring of the ground over their corners', () => {
+  it('rounds the columns with a static under-content ring and square four-pixel inner viewports', () => {
     // The release lead's review, S1: a rounded overflow clip over a column's scrolling parts may cost a layer drawn
     // afresh at every frame; a square clip and a no-blur ring in the ground's colour round the corners instead.
-    // The columns' own rules (their ::after ring is the one rounded thing, over them).
+    // Only the static outer ::before ring is rounded; all scrolling viewports stay square.
     const columns = rules.filter(
-      (r) => r.selector.includes("[data-testid='column-middle']") && !r.selector.endsWith('::after'),
+      (r) => r.selector.includes("[data-testid='column-middle']") && !r.selector.endsWith('::before'),
     );
     for (const r of columns) {
       const rounded = r.decls['border-radius'];
       if (rounded !== undefined) expect(rounded, r.selector).toBe('0');
       if (r.decls['overflow'] !== undefined) expect(r.decls['overflow'], r.selector).toBe('clip');
     }
-    const mask = rules.find(
-      (r) => r.selector.endsWith('::after') && r.selector.includes("[data-testid='column-left']"),
-    );
-    expect(mask?.decls).toMatchObject({
+    expect(block(`${COLUMNS}::after`)).toEqual({});
+    expect(block(`${COLUMNS}::before`)).toMatchObject({
       content: "''",
       position: 'absolute',
       inset: '0',
+      'z-index': '-1',
       'border-radius': 'var(--radius-panel)',
       'box-shadow': '0 0 0 var(--radius-panel) var(--depth-ground)',
       'pointer-events': 'none',
     });
+    expect(block(VIEWPORTS)).toMatchObject({ margin: 'var(--depth-gap)', overflow: 'clip' });
+    expect(block(VIEWPORTS)['border-radius'] ?? '0').toBe('0');
+    expect(block(LIGHT_COLUMNS)['box-shadow']).toContain('inset 0 0 0 1px var(--color-line)');
+    expect(rules.some((rule) => rule.selector.includes('[data-appearance'))).toBe(false);
   });
 
   it('keeps the live picture at the width and place it had before Depth: it reaches the gaps’ room back', () => {
@@ -281,35 +311,30 @@ describe('B · Depth: styles/look-depth.css', () => {
     )['border-inline'];
     expect(gap).toBe('var(--depth-gap) solid transparent');
     expect(block(`${SCOPE} [data-testid='column-right'] [data-testid='live-preview']`)['margin-inline']).toBe(
-      'calc(-1 * var(--depth-gap))',
+      'calc(-2 * var(--depth-gap))',
     );
     // Back, Next and the next picture's row and Oops's line with it, so they line up with the picture's edges as in a
     // flat look (lead 2's lookcheck of a24-lookgap: they were 4 px inside them; look-depth.spec measures it): by their
-    // own padding (px-3) less the gap, never a margin past the column's room.
+    // own padding (px-3) less both the outer gap and inner viewport inset, never a margin beyond the column.
     expect(
       block(
         `${SCOPE} [data-testid='column-right'] :is(:has(> [data-testid='show-back']), :has(> [data-testid='show-oops']))`,
       )['padding-inline'],
-    ).toBe('calc(var(--spacing) * 3 - var(--depth-gap))');
+    ).toBe('calc(var(--spacing) * 3 - 2 * var(--depth-gap))');
   });
 
-  it('Follow the computer’s picture in the Appearance window draws in Depth’s own colours, this file’s', () => {
-    // The alpha.25 list's item 9: appearance/DepthPreview.tsx draws Follow the computer's picture as Depth draws the
-    // window (follow-preview.test.ts reads what it draws); its ground, a panel's light and LIVE's ring are these.
-    const file = join(renderer, 'appearance', 'DepthPreview.tsx');
-    const preview = existsSync(file) ? readFileSync(file, 'utf8') : '';
-    for (const base of ['dark', 'light'] as const) {
-      const look = block(`${SCOPE}[data-base='${base}']`);
-      const own = new RegExp(
-        `\\b${base}: \\{ ground: '(#[0-9a-f]+)', light: '(#[0-9a-f]+)', ring: '(#[0-9a-f]+)' \\}`,
-        'u',
-      ).exec(preview);
-      expect(own?.slice(1), `${base}: DepthPreview.tsx's colours`).toEqual([
-        look['--depth-ground'],
-        look['--elev-light'],
-        look['--state-live-ring'],
-      ]);
-    }
+  it('covers every built-in plus derived dark/light custom palettes, without fixed header or bar repainting', () => {
+    expect(BUILT_IN).toHaveLength(68);
+    expect(CUSTOM.map((a) => a.base)).toEqual(['dark', 'light']);
+    for (const custom of CUSTOM) expect(appearanceProblems(custom), custom.id).toEqual([]);
+    for (const token of ['--color-header', '--color-header-2'])
+      expect(block(`${SCOPE} body`)).not.toHaveProperty(token);
+    expect(block(`${SCOPE} [data-header]`)).not.toHaveProperty('border-bottom-color');
+    expect(block(`${SCOPE} [data-zone='bar']`)).not.toHaveProperty('--color-panel');
+    expect(block(`${SCOPE} [data-zone='bar']`)).not.toHaveProperty('border-top-color');
+    // Actual Follow + all named/custom preview paint parity is exercised by real renderToStaticMarkup in
+    // src/renderer/src/appearance/follow-preview.test.ts. That renderer unit must run with this CSS unit; replacing
+    // the old fixed DEPTH_COLOURS source pin here does not substitute source matching for its runtime paint checks.
   });
 
   it('LIVE is a red ring and a light red tint, never a glow: the live picture and the live row', () => {
@@ -324,36 +349,43 @@ describe('B · Depth: styles/look-depth.css', () => {
     expect(row).toMatch(/^inset 0 0 0 \d+px var\(--state-live-tint\)$/u);
   });
 
-  for (const [base, a] of Object.entries(BASES) as [Base, Appearance][])
-    it(`${a.name} (Follow the computer, ${base}): only measured surfaces, the ground under the panels, the words at 4.5:1 on every state`, () => {
+  for (const a of PALETTES)
+    it(`${a.name} (${a.base}): native palette, words at 4.5:1, frames at 3:1 and ring at 1.5:1 on every state`, () => {
+      const base = a.base;
       const zones = Object.fromEntries(ZONES.map((z) => [z, surfacesOf(a, base, z)])) as Record<
         Zone,
         Record<Surface, string>
       >;
-      const ground = groundOf(base);
-      // A darker ground than the window's own ink, with a clear tonal step to each panel (CIELAB lightness).
-      expect(luminance(ground), 'the ground darker than the ink').toBeLessThan(luminance(a.colours.ink));
-      const step = (x: string) => Math.abs(toLab(x)[0] - toLab(ground)[0]);
-      expect(step(a.colours.panel), 'the middle off the ground').toBeGreaterThanOrEqual(4);
-      expect(step(a.colours['panel-2']), 'the side columns off the ground').toBeGreaterThanOrEqual(7);
-      // On the ground (the top bar, the bars along the bottom): every word at 4.5:1, every control's edge and the
-      // keyboard's ring at 3:1 (the header's own: rules.ts, measured here on the ground).
+      const ground = groundOf(a);
+      expect(ground, 'Depth uses this palette’s native root ink').toBe(a.colours.ink);
       const onGround = [
-        ...(['fg', 'muted', 'faint', 'accent'] as const).map((w) => [w, a.colours[w], 4.5] as const),
-        ['on-header', a.decoration['on-header'], 4.5] as const,
-        ['on-header-muted', a.decoration['on-header-muted'], 4.5] as const,
-        ['header-field', a.decoration['header-field'], 3] as const,
-        ['header-ring', a.decoration['header-ring'], 3] as const,
+        ...(['fg', 'muted', 'faint', 'accent'] as const).map((word) => [word, a.colours[word], 4.5] as const),
         ['field', a.colours.field, 3] as const,
       ].filter(([, colour, least]) => contrastRatio(colour, ground) < least);
-      expect(onGround.map(([w, colour]) => `${w} ${contrastRatio(colour, ground).toFixed(2)}:1`)).toEqual([]);
-      // The columns' panels on the ground: the side columns one surface up, the middle the panel; the bar on the ground.
-      expect(zones.left.panel).toBe(a.colours['panel-2']);
-      expect(zones.right.panel).toBe(a.colours['panel-2']);
-      expect(zones.middle.ink).toBe(a.colours.panel);
-      expect(zones.bar.panel).toBe(ground);
-      for (const z of ['left', 'middle', 'right'] as const)
-        expect(contrastRatio(zones[z].panel, ground), `${z} stands off the ground`).toBeGreaterThan(1.04);
+      expect(onGround.map(([word, colour]) => `${word} ${contrastRatio(colour, ground).toFixed(2)}:1`)).toEqual([]);
+      // Header words/edges stay on their own native gradient, not on a substituted fixed ground.
+      for (const paint of gradientPoints(a.decoration.header, a.decoration['header-2'], 101))
+        for (const [token, least] of [
+          ['on-header', 4.5], ['on-header-muted', 4.5], ['header-field', 3], ['header-ring', 3],
+        ] as const)
+          expect(contrastRatio(a.decoration[token], paint), `${token} on header ${paint}`).toBeGreaterThanOrEqual(least);
+      expect(zones.left.panel).toBe(a.zones.left['panel-2']);
+      expect(zones.right.panel).toBe(a.zones.right['panel-2']);
+      expect(zones.middle.ink).toBe(a.zones.middle.panel);
+      expect(zones.bar.panel).toBe(a.zones.bar.panel);
+      for (const word of ['fg', 'muted', 'faint', 'accent'] as const)
+        expect(contrastRatio(a.colours[word], zones.bar.panel), `bar ${word}`).toBeGreaterThanOrEqual(4.5);
+      expect(contrastRatio(a.zones.bar.field, zones.bar.panel), 'bar control edge').toBeGreaterThanOrEqual(3);
+      for (const zone of ['left', 'middle', 'right'] as const) {
+        for (const surface of SURFACES)
+          expect(contrastRatio(a.zones[zone].field, zones[zone][surface]), `${zone} ${surface}: control edge`).toBeGreaterThanOrEqual(3);
+        if (a.id === WHITE.id) {
+          expect(ground).toBe('#ffffff');
+          expect(luminance(ground)).toBe(1);
+          for (const surface of SURFACES) expect(zones[zone][surface], `${zone} ${surface}: pure White`).toBe('#ffffff');
+          expect(contrastRatio(a.zones[zone].line, zones[zone].panel), `${zone}: White's crisp column edge`).toBeGreaterThanOrEqual(3);
+        } else expect(contrastRatio(zones[zone].panel, ground), `${zone} stands off its native ground`).toBeGreaterThan(1.04);
+      }
 
       const own = {
         ...block(`${SCOPE} :is(body, [data-zone])`),
@@ -362,7 +394,7 @@ describe('B · Depth: styles/look-depth.css', () => {
       const look = block(`${SCOPE}[data-base='${base}']`);
       const low: string[] = [];
       for (const zone of ['left', 'middle', 'right'] as const) {
-        const colours: Record<string, string> = { ...a.colours, ...zones[zone] };
+        const colours: Record<string, string> = { ...a.colours, ...a.zones[zone], ...zones[zone] };
         const places: Record<string, string> = {
           rest: drawn(own['--state-fill'] ?? '', colours, zones[zone].panel),
           hover: drawn(own['--state-hover'] ?? '', colours, zones[zone].panel),
@@ -393,7 +425,7 @@ describe('B · Depth: styles/look-depth.css', () => {
       // The sections under LIVE (the alpha.25 list's item 10, uilook's hands-on row 7): a pill on a section's row stands
       // off the row, not only off its column, at rest and pressed (dark was 1.06:1 and 1.00:1), its three states apart,
       // and every word at 4.5:1 on each.
-      const right: Record<string, string> = { ...a.colours, ...zones.right };
+      const right: Record<string, string> = { ...a.colours, ...a.zones.right, ...zones.right };
       const row = drawn(own['--state-row'] ?? '', right, zones.right.panel);
       const onRow = {
         ...own,
@@ -419,12 +451,10 @@ describe('B · Depth: styles/look-depth.css', () => {
       expect(pill['hover'], 'on a row: hover').not.toBe(pill['rest']);
       expect(pill['press'], 'on a row: press').not.toBe(pill['rest']);
       expect(pill['press'], 'on a row: press').not.toBe(pill['hover']);
-      // LIVE's ring round the live picture by itself, as strong as its pin above (under 0.3) lets it be (item 10: it
-      // was 1.22:1 on a dark side column; LIVE itself is carried at 3:1 or more by its red frame).
+      // Measure the actual native LIVE hue composited over this zone's actual Depth panel; no alpha relaxation.
       const ring = drawn(look['--state-live-ring'] ?? '', right, zones.right.panel);
-      expect(contrastRatio(ring, zones.right.panel), 'LIVE’s ring by itself').toBeGreaterThanOrEqual(
-        base === 'dark' ? 1.28 : 1.5,
-      );
+      expect(contrastRatio(ring, zones.right.panel), 'LIVE’s ring by itself').toBeGreaterThanOrEqual(1.5);
+      expect(contrastRatio(a.colours['live-edge'], zones.right.panel), 'LIVE’s actual frame').toBeGreaterThanOrEqual(3);
       expect(low).toEqual([]);
     });
 });

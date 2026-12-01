@@ -4,23 +4,16 @@ import { describe, expect, it } from 'vitest';
 import { BLACK, WHITE, BUILT_IN } from '../../../shared/appearance/appearances';
 import { FollowPreview } from './AppearanceDialog';
 import { AppearancePreview } from './AppearancePreview';
-import { DEPTH_COLOURS, DepthPreview } from './DepthPreview';
+import { DepthPreview } from './DepthPreview';
 import type { Appearance } from '../../../shared/appearance/appearances';
 import { plainZones } from '../../../shared/appearance/zones';
 import { contrastRatio, over } from '../../../shared/contrast';
 
 /*
- * The Appearance window's picture of Follow the computer (the alpha.25 list's item 9): Follow the computer draws the
- * operator window in B · Depth (styles/look-depth.css), so its picture shows Depth, Black's and White's, as the window
- * will look: the columns as rounded panels a gap apart on the darker ground, each with its 1 px light along the top and
- * no edge, the side columns one surface up, the top bar and the bar of clears on the ground with no line, and LIVE's
- * light red ring round the live picture; never a gradient or a blur. Depth's own colours are look-depth.css's
- * (src/main/look-depth.test.ts holds them to the file). An appearance chosen by name keeps its flat picture. Drawn to markup: unit tests run without a page.
+ * The Appearance window's real Follow picture uses Black and White's native palettes in the same rounded Depth
+ * structure as named/custom choices. These rendering checks retain the static picture, accessible-name and
+ * no-blur/no-gradient contracts while replacing only the superseded fixed ground/header/bar/ring drawing.
  */
-
-/** Depth's own colours in a base (src/main/look-depth.test.ts holds DepthPreview.tsx's to look-depth.css's). */
-const token = (base: 'dark' | 'light', name: 'ground' | 'light' | 'ring'): string =>
-  DEPTH_COLOURS[base][name];
 
 interface Tag {
   attrs: Record<string, string>;
@@ -52,76 +45,90 @@ function pictures(): Tag[][] {
 const part = (picture: Tag[], name: string) => picture.find((t) => t.attrs['data-part'] === name);
 
 describe('the Appearance window: Follow the computer’s picture', () => {
-  it('draws Black and White in Depth, each on its ground, in that order', () => {
+  it('draws Black and White in Depth on their native ground, in that order, with pure White', () => {
     const drawn = pictures();
     expect(drawn).toHaveLength(2);
-    for (const [picture, base] of [
-      [drawn[0] ?? [], 'dark'],
-      [drawn[1] ?? [], 'light'],
+    for (const [picture, appearance] of [
+      [drawn[0] ?? [], BLACK],
+      [drawn[1] ?? [], WHITE],
     ] as const) {
-      expect(picture[0]?.attrs['data-look'], `${base}: drawn in Depth`).toBe('depth');
-      expect(styleOf(picture[0])['background'], `${base}: the ground`).toBe(token(base, 'ground'));
+      expect(picture[0]?.attrs['data-look'], `${appearance.name}: drawn in Depth`).toBe('depth');
+      expect(styleOf(picture[0])['background'], `${appearance.name}: native ground`).toBe(appearance.colours.ink);
+      expect(picture[0]?.attrs['aria-hidden'], `${appearance.name}: the choice names this picture`).toBe('true');
     }
+    expect(styleOf(drawn[1]?.[0])['background'], 'White stays exactly white').toBe('#ffffff');
   });
 
-  it('draws the columns as rounded panels with their light along the top and no edge, the side columns one surface up', () => {
-    for (const [picture, a, base] of [
-      [pictures()[0] ?? [], BLACK, 'dark'],
-      [pictures()[1] ?? [], WHITE, 'light'],
+  it('draws rounded native-zone columns with static native edges and no layout border', () => {
+    for (const [picture, appearance] of [
+      [pictures()[0] ?? [], BLACK],
+      [pictures()[1] ?? [], WHITE],
     ] as const) {
-      const light = `inset 0 1px 0 ${token(base, 'light')}`;
-      for (const [name, colour] of [
-        ['left', a.colours['panel-2']],
-        ['middle', a.colours.panel],
-        ['right', a.colours['panel-2']],
-      ] as const) {
-        const column = part(picture, name);
-        expect(styleOf(column), `${a.name}: the ${name} column`).toMatchObject({
-          background: colour,
-          'box-shadow': light,
+      for (const zone of ['left', 'middle', 'right'] as const) {
+        const colours = appearance.zones[zone];
+        const background = zone === 'middle' ? colours.panel : colours['panel-2'];
+        const shadow = appearance.base === 'light'
+          ? `inset 0 0 0 1px ${colours.line}`
+          : 'inset 0 1px 0 #ffffff17';
+        const column = part(picture, zone);
+        expect(styleOf(column), `${appearance.name}: ${zone} keeps its native paint`).toMatchObject({
+          background, 'border-color': colours.line, 'box-shadow': shadow,
         });
-        expect(classes(column), `${a.name}: the ${name} column has no edge`).not.toContain('border');
-        expect(
-          classes(column).some((c) => /^rounded-\[\d+px\]$/u.test(c)),
-          `${a.name}: the ${name} column rounded`,
-        ).toBe(true);
+        expect(classes(column), `${appearance.name}: ${zone} has no layout border`).not.toContain('border');
+        expect(classes(column).some((name) => /^rounded-\[\d+px\]$/u.test(name)), `${appearance.name}: ${zone} rounded`).toBe(true);
+        if (appearance.id === 'white')
+          expect(contrastRatio(colours.line, background), `White: ${zone} crisp edge`).toBeGreaterThanOrEqual(3);
       }
-      // The top bar and the bar of clears on the ground: no colour and no line of their own.
-      for (const name of ['header', 'bar']) {
-        const strip = part(picture, name);
-        expect(strip, `${a.name}: the ${name}`).toBeDefined();
-        expect(styleOf(strip)['background'], `${a.name}: the ${name} on the ground`).toBeUndefined();
-        expect(
-          classes(strip).filter((c) => c.startsWith('border')),
-          `${a.name}: the ${name}'s line`,
-        ).toEqual([]);
-      }
+      const header = part(picture, 'header');
+      const bar = part(picture, 'bar');
+      expect(styleOf(header), `${appearance.name}: native header`).toMatchObject({
+        'background-color': appearance.decoration.header, 'border-color': appearance.colours.line,
+      });
+      expect(styleOf(bar), `${appearance.name}: native layer bar`).toMatchObject({
+        background: appearance.zones.bar.panel, 'border-color': appearance.zones.bar.line,
+      });
+      expect(classes(header), `${appearance.name}: native header edge`).toContain('border-b');
+      expect(classes(bar), `${appearance.name}: native layer-bar edge`).toContain('border-t');
     }
   });
 
-  it('marks LIVE with its red frame and its light red ring round the live picture, never a glow, a gradient or a blur', () => {
-    for (const [picture, a, base] of [
-      [pictures()[0] ?? [], BLACK, 'dark'],
-      [pictures()[1] ?? [], WHITE, 'light'],
+  it('keeps the measured LIVE frame/ring and contains no gradients, blurred shadows or motion', () => {
+    for (const [picture, appearance] of [
+      [pictures()[0] ?? [], BLACK],
+      [pictures()[1] ?? [], WHITE],
     ] as const) {
+      const ring = appearance.base === 'dark'
+        ? `color-mix(in srgb, ${appearance.colours['live-edge']} 44%, transparent)`
+        : '#d42a314b';
       const live = styleOf(part(picture, 'live'));
-      expect(live['border-color'], `${a.name}: LIVE's frame`).toBe(a.colours['live-edge']);
-      expect(live['box-shadow'], `${a.name}: LIVE's ring`).toBe(`0 0 0 1px ${token(base, 'ring')}`);
-      const styles = picture.map((t) => t.attrs['style'] ?? '').join(';');
-      expect(styles, `${a.name}: no gradient`).not.toMatch(/gradient\(/u);
-      // Every shadow a ring or an inset light: no blur.
-      for (const shadow of picture.map((t) => styleOf(t)['box-shadow']).filter((s) => s !== undefined))
-        expect(shadow, `${a.name}: a shadow with no blur`).toMatch(
-          /^(?:inset )?0 (?:0|1px) 0 (?:1px )?#[0-9a-f]+$/u,
-        );
+      expect(live['border-color'], `${appearance.name}: LIVE frame`).toBe(appearance.colours['live-edge']);
+      expect(live['box-shadow'], `${appearance.name}: LIVE ring`).toBe(`0 0 0 1px ${ring}`);
+      const panel = appearance.zones.right['panel-2'];
+      const compositeRing = over(
+        appearance.base === 'dark' ? appearance.colours['live-edge'] : '#d42a31',
+        appearance.base === 'dark' ? 0.44 : 75 / 255, panel,
+      );
+      expect(contrastRatio(compositeRing, panel), `${appearance.name}: ring contrast`).toBeGreaterThanOrEqual(1.5);
+      expect(contrastRatio(appearance.colours['live-edge'], panel), `${appearance.name}: frame contrast`).toBeGreaterThanOrEqual(3);
+      const styles = picture.map((tag) => tag.attrs['style'] ?? '').join(';');
+      expect(styles, `${appearance.name}: no gradient`).not.toMatch(/gradient\(/u);
+      expect(styles, `${appearance.name}: static drawing`).not.toMatch(/(?:animation|transition|filter|will-change):/u);
+      const allowedShadows = new Set([
+        `0 0 0 1px ${ring}`,
+        ...(['left', 'middle', 'right'] as const).map((zone) => appearance.base === 'light'
+          ? `inset 0 0 0 1px ${appearance.zones[zone].line}`
+          : 'inset 0 1px 0 #ffffff17'),
+      ]);
+      for (const shadow of picture.map((tag) => styleOf(tag)['box-shadow']).filter((value) => value !== undefined))
+        expect(allowedShadows.has(shadow), `${appearance.name}: only the exact static edge/ring, no blur`).toBe(true);
     }
   });
 
-  it('keeps an appearance chosen by name its flat picture', () => {
-    for (const a of [BLACK, WHITE]) {
-      const [root] = tags(renderToStaticMarkup(createElement(AppearancePreview, { appearance: a })));
-      expect(root?.attrs['data-look'], `${a.name} by name`).toBeUndefined();
-      expect(styleOf(root)['background'], `${a.name} by name: its own window colour`).toBe(a.colours.ink);
+  it('retains the flat component fallback when Depth is not requested', () => {
+    for (const appearance of [BLACK, WHITE]) {
+      const [root] = tags(renderToStaticMarkup(createElement(AppearancePreview, { appearance })));
+      expect(root?.attrs['data-look'], `${appearance.name}: explicit component fallback`).toBeUndefined();
+      expect(styleOf(root)['background'], `${appearance.name}: its native ground`).toBe(appearance.colours.ink);
     }
   });
 });
@@ -163,6 +170,9 @@ describe('prepared Depth previews: existing depth field can activate every palet
           zone === 'middle' ? a.zones[zone].panel : a.zones[zone]['panel-2'],
         );
         expect(classes(part(picture, zone))).toContain('rounded-[4px]');
+        expect(styleOf(part(picture, zone))['box-shadow'], `${a.name}: ${zone} native edge`).toBe(
+          a.base === 'light' ? `inset 0 0 0 1px ${a.zones[zone].line}` : 'inset 0 1px 0 #ffffff17',
+        );
       }
       expect(styleOf(part(picture, 'bar'))['background']).toBe(a.zones.bar.panel);
       const ring =
