@@ -72,4 +72,4 @@ Keep each per-worker handover CURRENT now under release/a25-handover/workers/; r
 
 ## LATEST OWNER UPDATE 2026-12-01 11:24:09 AEDT
 
-All nine workerhandovers recorded underaccount-A/handover/. Ownernowchecksusage;automaticusageheartbeatdeleted. AccountBstandbyuntilownergives1%-remainingtakeoversignal; no newworkers/chats/subagentsoractivationnow. Usecurrentindex/lead/manifest, notolderdraftcounts.
+All nine worker handovers are recorded under `account-A/handover/`. The owner now monitors usage manually; the automatic usage heartbeat is deleted. Account B remains on standby until the owner's 1%-remaining signal. Do not start new workers, chats or subagents. Use the current index, lead handover and manifest for current counts and pending checks.

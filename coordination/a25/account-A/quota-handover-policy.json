@@ -2,7 +2,7 @@
   "updated": "2026-12-01 11:24:09 AEDT",
   "thresholdRemainingPercent": 1,
   "thresholdUsedPercent": 99,
-  "usageSource": "mcp__codex_app__get_usage_limits; prefer rateLimitsByLimitId.codex, primary/secondary applicable windows; null means UNKNOWN",
+  "usageSource": "Owner checks usage manually and supplies the 1%-remaining signal; cached automatic readings are historical only.",
   "currentRemainingPercent": 4,
   "status": "manual_monitoring_waiting_for_owner_signal",
   "AReleaseOwnerUntilTrigger": true,

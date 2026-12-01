@@ -1,4 +1,3 @@
+# Owner monitors usage manually
 
-- 2026-12-01 11:24:09 AEDT OWNER/LEAD RECORD: Owner reportsallotherchatshavehandover; verifiedall9files/currentGitstates,8workersidleandUI2existingCIwatchactive. RecordedSHA256manifestandconsolidatedindex/leadhandover. Deletedalpha-25-usage-handover-guard; manualusagefromnowon. Bstandby,1%signalnotgiven,noclosure/authoritytransfer. No newchat/subagent/source/test/CI/merge.
-
-AutomaticusageheartbeatDELETED;ownerchecksmeter. NoBactivationorchatclosureuntilownersignal.
+Updated 2026-12-01 11:24:09 AEDT. The automatic usage heartbeat was deleted. The owner will check usage and give the 1%-remaining signal. Account A remains lead; Account B is on standby. Do not launch workers, archive chats or transfer authority before that signal. All nine worker handovers are recorded in `handover/`.
