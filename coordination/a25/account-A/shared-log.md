@@ -618,3 +618,9 @@ Epoch 2 scoped numeric worker claims reports/a25-r2-numeric.md only and append-o
 Head: 77943f1c1b235b1ee31551770f3f37fba9b41621; event: 03bddaff-91ed-4983-964b-94e52baa5554
 
 > Round2 motion resumed at clean77943f1c1/tree6313f1566; initial exact ownership/sizing proposal reports/a25-r2-motion.md. Request lead approval of clamped preferred380 at1024->364 and narrow held-small-window/new quiet-spec claims; Layout/Splitter claims remain untransferred. Read-only geometry analysis continues with one scoped subagent. No source/tests/heavy/CI; Windows allowance absent, Mac conditional suspended.
+
+### 2026-12-01 12:59:27 AEDT | unverified-local-worker/r2-x86fade | STATUS | x86fade
+
+Head: 446a3d629e95595bddf9f598eb7c16f9a4c066c2; event: c143453d-e5af-4bd5-bcf7-35a49790c376
+
+> Forecast refreshed under heavy lock: current phase1 dd92a0e6f is contained; fade a722+x86 446a returns exact x86 tree77e2f6e7d0e1b05ffdea633db286d3a73e9562e4 clean; x86+approved0fa forecasts exactly4 PCM conflicts/tree6be19ad200d603ab1940cddca633c81e7f5a493c. No actual worktree merge. Full x86 final readiness check running through heavy lock on frozen446a; all3typechecks/lint/Prettier0 so far, final units/build pending. Read-only PCM audit complete. No CI submission or source edit.
