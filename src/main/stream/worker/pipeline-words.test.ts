@@ -202,7 +202,13 @@ describe('why a connection stopped, when its FFmpeg’s exit is told before its 
         },
       });
       try {
-        await p.start({ ffmpeg: 'placeholder-ffmpeg', platform: process.platform, preset, encoder: 'libx264', caFile: null });
+        await p.start({
+          ffmpeg: 'placeholder-ffmpeg',
+          platform: process.platform,
+          preset,
+          encoder: 'libx264',
+          caFile: null,
+        });
         expect(() => p.goLive('rtmp://127.0.0.1:1935/live2', KEY)).not.toThrow();
         await failedStart(child);
         expect(seen.live?.state).toBe('reconnecting');
