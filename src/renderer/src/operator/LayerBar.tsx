@@ -30,8 +30,9 @@ import { Tooltip } from '../ui/Tooltip';
  * and Masks and do nothing), then the Wallpaper F12 (in the Logo's place: the chosen wallpaper up instead of the
  * picture, black with none chosen: Part 6's wallpapers, under the playlists) and Black-out B. Each button is one line, its words with its key
  * beside them, 32 px tall, so the bar fits one row from 1008 px wide (Windows' smallest; CI's window is 1024 × 645) in
- * every state, both covers on and Put it back offered, and Part 8's quick bar has room above it. Its icons, and a
- * little more room, show from 1280 px wide. What is up shows at a glance: a clear is lit while its layer has something
+ * every state, both covers on and Put it back offered, and Part 8's quick bar has room above it. Clear all and the
+ * covers gain icons from 1280 px; lit layer clears keep words and keys without decorative icons (alpha.25, approved
+ * B), saving 21 px per held layer room there. What is up shows at a glance: a clear is lit while its layer has something
  * on the screens (LIVE's red edge and a dot, and "on screen" read out) and dimmed, not pressable, while it has nothing;
  * the Wallpaper and Black-out turn LIVE's red while on, saying so in words ("Black-out is on", read out once, no
  * aria-pressed besides), and are dimmed while off, pressable all the same. Right after Clear all, Put it back takes
@@ -46,8 +47,9 @@ import { Tooltip } from '../ui/Tooltip';
  * What is up, at a glance (alpha.24, the owner's calmer window): a layer's clear with nothing up is compact, its icon
  * alone in a 32 px square, its words and key in its tooltip (the mouse resting on it, or Simple Mode's keyboard on
  * it), the same name read out and the same test id; lit, it is as before. Each keeps the room its lit look takes (an
- * unseen copy of its words and key holds it). A clear turns lit or compact at once, in the same frame as the screens,
- * and nothing moves with it (a show control's state).
+ * unseen copy of its words and key holds it). The button fills that target in either state; only the centred
+ * 32 px dimmed frame is painted while compact. A clear turns lit or compact at once, in the same frame as the
+ * screens, and neither its button box nor its room moves (a show control's state).
  *
  * No button along the bar moves (alpha.24, clearroom), by so much as a pixel, whatever goes up or comes off: each
  * clear keeps its room; Clear all and Put it back share one, held by unseen copies of Clear all as it can be pressed
@@ -77,7 +79,7 @@ function WordsAndKey({ words, keyText }: { words: string; keyText: string }) {
   );
 }
 
-/** The bar's buttons' one shape: 32 px tall, its icon (and a little more room) from 1280 px wide. */
+/** The bar's buttons' one shape: 32 px tall, with a little more room from 1280 px wide. */
 const BAR_BUTTON =
   'relative inline-flex h-8 shrink-0 items-center justify-center gap-1 rounded-md border px-2 text-sm font-medium whitespace-nowrap min-[1280px]:gap-1.5 min-[1280px]:px-2.5';
 /*
@@ -123,8 +125,9 @@ function BarIcon({ shape }: { shape: Icon }) {
 }
 
 /**
- * A layer's clear in its room: lit, its words and key; compact, its icon (alpha.24). The room is its lit look's, held
- * by an unseen copy, so nothing beside it moves.
+ * A layer's clear in its room: lit, its words and key; compact, its 32 px icon frame (alpha.24). The button fills
+ * the held room in both states. Omitting decorative lit icons saves 21 px per room from 1280 px (approved B),
+ * while the unseen words/key copy holds its width and every actual button box stays fixed.
  */
 function LayerClear({
   layer,
@@ -151,7 +154,6 @@ function LayerClear({
       <span className="inline-grid shrink-0 place-items-center" data-clear-room={layer}>
         {/* The room its lit look takes, kept while it is compact. */}
         <span aria-hidden="true" className={cx(BAR_BUTTON, 'invisible col-start-1 row-start-1 pr-3.5')}>
-          <BarIcon shape={IconShape} />
           <WordsAndKey words={label} keyText={keyText} />
         </span>
         <button
@@ -169,15 +171,17 @@ function LayerClear({
           }}
           aria-label={`Clear ${label.toLowerCase()}${on ? ' (on screen)' : ''}`}
           aria-keyshortcuts={keys}
-          // Lit: wide enough that the dot keeps clear of its key.
+          // Lit: wide enough that the dot keeps clear of its key. Compact: no outer border, since forced
+          // colours would paint even a transparent one around the full target instead of just the inner square.
           className={cx(
-            'col-start-1 row-start-1',
-            on ? cx(BAR_BUTTON, 'pr-3.5', LIT) : cx(COMPACT, DIMMED, 'cursor-not-allowed'),
+            ROOM_FILL,
+            on
+              ? cx(BAR_BUTTON, 'pr-3.5', LIT)
+              : 'relative inline-flex h-8 w-full shrink-0 cursor-not-allowed items-center justify-center rounded-md border-0 p-0',
           )}
         >
           {on ? (
             <>
-              <BarIcon shape={IconShape} />
               <WordsAndKey words={label} keyText={keyText} />
               {/* In the corner beside its key. */}
               <span
@@ -186,7 +190,9 @@ function LayerClear({
               />
             </>
           ) : (
-            <IconShape size={15} aria-hidden="true" className="shrink-0" />
+            <span aria-hidden="true" data-compact-clear="" className={cx(COMPACT, DIMMED)}>
+              <IconShape size={15} aria-hidden="true" className="shrink-0" />
+            </span>
           )}
         </button>
       </span>
@@ -299,7 +305,7 @@ export function LayerBar({
       layers.pip !== null ||
       (layers.timer ?? null) !== null
     : false;
-  // What is this? (Sessions 31–36): its ? in the bar, its words just above it, in the flow (never over a button).
+  // What is this? Its ? stays in the bar; the card is portalled over the window without moving the controls.
   const help = useWhatIsThis('controls');
   const clearAll: ReactNode = canPutBack ? (
     // Put it back takes Clear all's place while it is offered: right after Clear all, with nothing left to clear.
@@ -343,7 +349,6 @@ export function LayerBar({
   );
   return (
     <>
-      {help.card && <div className="shrink-0 border-t border-line pt-2">{help.card}</div>}
       {/* It scrolls sideways only in a window narrower than Drashti allows (larger text): a last guard. */}
       <section
         aria-label="Show controls"

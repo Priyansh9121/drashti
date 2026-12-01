@@ -160,6 +160,8 @@ Every list, panel and dialog shows:
 
 ## 9. Layout of the operator window
 
+From 1280 px, each layer clear reserves the width of its words and key without the decorative lit icon; its button fills that held target in every state, with only the 32 px dimmed icon frame painted while empty, so the button and room boxes do not change.
+
 There are three columns between a header and a footer:
 
 - **Left (Session 26a; Session 44):** the **playlists** have the whole column (never replaced by the open one): the **Library** button at its top, then a heading, a labelled **+ New**, and rows that show **Rename** and **Delete** at their end on the chosen row and the row under the mouse (they keep their room, so no row changes size). A playlist shared with the phones (Session 54, §16) has a small muted share mark after its name ("Shared with phones and tablets", its tooltip, and its words for a screen reader); its right-click menu has **Share with Phones and Tablets** while a remote is paired and **Stop Sharing** once it is shared. With a folder playlist open, its folders are below them, past a splitter (the main folder's own items are in the middle, a subfolder's when it is chosen, with "Main › Sub" to go back). The **library** opens over the playlists and folders as a sheet (Presentations and Media, the search box, then Import…, New… and, when shown, the filters): not modal, so a row dragged from it goes into a playlist, the sheet standing aside while the drag goes on; Esc or × shuts it. The Undo bar stays at the column's foot (when it goes with the mouse over the column, its room stays empty until the mouse leaves, so nothing in the column moves under it), and nothing in the column ever draws over the layer bar.
