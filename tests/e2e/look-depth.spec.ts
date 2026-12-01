@@ -345,10 +345,23 @@ function overCorners(win: Page) {
       if (!(column instanceof HTMLElement)) continue;
       const box = column.getBoundingClientRect();
       const st = getComputedStyle(column);
-      // A missing or over-content ring is a failure, never an empty-corner pass.
-      const ring = getComputedStyle(column, '::before');
-      if (ring.content === 'none' || ring.zIndex !== '-1' || ring.pointerEvents !== 'none') {
-        found.push(`${id}: missing static under-content pointer-free corner ring`);
+      // Detect actual paint stacking for either ring placement, including the old covering-ring regressions.
+      // drawnNow/depthOf separately require the installed ::before/-1 ring and square four-pixel inner room.
+      const ring = ['::before', '::after']
+        .map((pseudo) => getComputedStyle(column, pseudo))
+        .find(
+          (part) =>
+            part.content !== 'none' &&
+            part.content !== 'normal' &&
+            part.content !== '' &&
+            px(part.borderTopLeftRadius) > 0,
+        );
+      if (!ring) {
+        found.push(`${id}: missing generated rounded corner ring`);
+        continue;
+      }
+      if (ring.pointerEvents !== 'none') {
+        found.push(`${id}: corner ring is not pointer-free`);
         continue;
       }
       const ringZ = Number(ring.zIndex) || 0;

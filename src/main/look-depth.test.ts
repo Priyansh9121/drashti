@@ -56,6 +56,16 @@ function topLevel(list: string): string[] {
   return out;
 }
 
+/** Ignore formatting at function delimiters, preserving quoted strings and separators between tokens. */
+const normalizeValue = (value: string): string =>
+  value
+    .split(/("(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*')/gu)
+    .map((part, index) =>
+      index % 2 === 0 ? part.replace(/\s+/gu, ' ').replace(/\(\s+/gu, '(').replace(/\s+\)/gu, ')') : part,
+    )
+    .join('')
+    .trim();
+
 interface Rule {
   selector: string;
   decls: Record<string, string>;
@@ -69,13 +79,7 @@ const rules: Rule[] = [...inner.matchAll(/([^{}]+)\{([^{}]*)\}/gu)].map((m) => (
       .filter((d) => d !== '')
       .map((d) => {
         const at = d.indexOf(':');
-        return [
-          d.slice(0, at).trim(),
-          d
-            .slice(at + 1)
-            .trim()
-            .replace(/\s+/gu, ' '),
-        ];
+        return [d.slice(0, at).trim(), normalizeValue(d.slice(at + 1))];
       }),
   ),
 }));
@@ -587,8 +591,10 @@ describe('B · Depth: styles/look-depth.css', () => {
     expect(CUSTOM_WITH_SECOND.map((a) => a.base)).toEqual(['dark', 'light']);
     expect(CUSTOM_CANDIDATES).toHaveLength(24);
     for (const base of ['dark', 'light'] as const)
-      expect(CUSTOM_SWEEP.filter((custom) => custom.base === base).length, `accepted sweep profiles: ${base}`)
-        .toBeGreaterThanOrEqual(4);
+      expect(
+        CUSTOM_SWEEP.filter((custom) => custom.base === base).length,
+        `accepted sweep profiles: ${base}`,
+      ).toBeGreaterThanOrEqual(4);
     for (const custom of CUSTOM) expect(appearanceProblems(custom), custom.id).toEqual([]);
     for (const token of ['--color-header', '--color-header-2'])
       expect(block(`${SCOPE} body`)).not.toHaveProperty(token);

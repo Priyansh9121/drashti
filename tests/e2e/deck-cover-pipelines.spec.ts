@@ -178,11 +178,16 @@ test('the first wide and 4:3 native Covers make no new shaded GPU pipelines afte
     await stopTrace(app, warmTrace);
     recording = false;
     const madeAtStart = pipelines(warmTrace);
-    console.log('DEPTH_PIPELINES', JSON.stringify({
-      phase: 'application-warm', platform: process.platform,
-      repeat: test.info().repeatEachIndex, retry: test.info().retry,
-      descriptors: madeAtStart,
-    }));
+    console.log(
+      'DEPTH_PIPELINES',
+      JSON.stringify({
+        phase: 'application-warm',
+        platform: process.platform,
+        repeat: test.info().repeatEachIndex,
+        retry: test.info().retry,
+        descriptors: madeAtStart,
+      }),
+    );
     if (process.platform === 'darwin')
       expect(madeAtStart.length, 'pipelines made at the start').toBeGreaterThan(0);
     // Select the first live appearance after warm-up, rather than pre-creating its drawing in the start trace.
@@ -205,11 +210,17 @@ test('the first wide and 4:3 native Covers make no new shaded GPU pipelines afte
     await stopTrace(app, lightTrace);
     recording = false;
     const firstLivePipelines = pipelines(lightTrace);
-    console.log('DEPTH_PIPELINES', JSON.stringify({
-      phase: 'first-live', platform: process.platform, chip,
-      repeat: test.info().repeatEachIndex, retry: test.info().retry,
-      descriptors: firstLivePipelines,
-    }));
+    console.log(
+      'DEPTH_PIPELINES',
+      JSON.stringify({
+        phase: 'first-live',
+        platform: process.platform,
+        chip,
+        repeat: test.info().repeatEachIndex,
+        retry: test.info().retry,
+        descriptors: firstLivePipelines,
+      }),
+    );
     expect(firstLivePipelines, 'the first live appearance made a GPU pipeline after warm-up').toEqual([]);
     for (const { width, id } of decks) {
       await win.evaluate(
@@ -238,11 +249,18 @@ test('the first wide and 4:3 native Covers make no new shaded GPU pipelines afte
       await stopTrace(app, file);
       recording = false;
       const made = pipelines(file);
-      console.log('DEPTH_PIPELINES', JSON.stringify({
-        phase: 'first-cover', platform: process.platform, chip, width,
-        repeat: test.info().repeatEachIndex, retry: test.info().retry,
-        descriptors: made,
-      }));
+      console.log(
+        'DEPTH_PIPELINES',
+        JSON.stringify({
+          phase: 'first-cover',
+          platform: process.platform,
+          chip,
+          width,
+          repeat: test.info().repeatEachIndex,
+          retry: test.info().retry,
+          descriptors: made,
+        }),
+      );
       const shaded = made.filter((desc) => desc.includes('MatrixColorFilter'));
       expect(
         shaded,
