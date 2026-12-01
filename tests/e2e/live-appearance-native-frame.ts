@@ -33,14 +33,16 @@ function prepareFrameMarker() {
     }
     document.body.append(marker);
   }
-  const light = marker.dataset['light'] !== 'true';
-  marker.dataset['light'] = String(light);
+  const stamp = Number(marker.dataset['stamp'] ?? '0') + 1;
+  if (!Number.isInteger(stamp) || stamp > 255) throw new Error('Native frame stamp exhausted or invalid');
+  marker.dataset['stamp'] = String(stamp);
   Array.from(marker.children).forEach((pixel, index) => {
-    const white = ((Math.floor(index / 4) + (index % 4)) % 2 === 0) === light;
+    const bit = ((stamp >> (index % 8)) & 1) === 1;
+    const white = index < 8 ? bit : !bit;
     (pixel as HTMLElement).style.backgroundColor = white ? '#fff' : '#000';
   });
   return {
-    light,
+    stamp,
     width: innerWidth,
     height: innerHeight,
     points: Array.from(
@@ -50,11 +52,15 @@ function prepareFrameMarker() {
   };
 }
 
-export function liveFrameMatches(pixels: readonly (readonly number[])[], light: boolean): boolean {
+export function liveFrameMatches(pixels: readonly (readonly number[])[], stamp: number): boolean {
   return (
+    Number.isInteger(stamp) &&
+    stamp >= 0 &&
+    stamp <= 255 &&
     pixels.length === 16 &&
     pixels.every((pixel, index) => {
-      const white = ((Math.floor(index / 4) + (index % 4)) % 2 === 0) === light;
+      const bit = ((stamp >> (index % 8)) & 1) === 1;
+      const white = index < 8 ? bit : !bit;
       return (
         pixel.length === 4 &&
         pixel.every(Number.isFinite) &&
@@ -88,12 +94,15 @@ export async function currentLiveFrame(app: ElectronApplication, page: Page) {
             });
           }, marker);
           captures += 1;
-          return liveFrameMatches(pixels, marker.light);
+          return liveFrameMatches(pixels, marker.stamp);
         },
         { message: 'a current native operator frame, not an earlier completed readback' },
       )
       .toBe(true);
-    return { light: marker.light, pixels, captures };
+    return { stamp: marker.stamp, pixels, captures };
+  } catch (error) {
+    console.log('DEPTH_NATIVE frame-not-current', { marker, pixels, captures });
+    throw error;
   } finally {
     await window.dispose();
   }

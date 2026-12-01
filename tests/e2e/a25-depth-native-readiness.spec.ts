@@ -26,7 +26,7 @@ function pipelines(path: string) {
 }
 function evidence(name: string, value: unknown) {
   const json = JSON.stringify(value);
-  writeFileSync(test.info().outputPath(`${name}.json`), json);
+  writeFileSync(test.info().outputPath(`${name}-evidence.json`), json);
   // Print before assertions too: a later runner interruption must not lose the only descriptor/phase sample.
   console.log(`DEPTH_NATIVE ${name} ${json}`);
 }
@@ -34,6 +34,7 @@ function evidence(name: string, value: unknown) {
 test('native frame observation preserves application warm evidence and the empty first-use verdict', async () => {
   const { app } = await launchApp({ DRASHTI_TEST_APPEARANCE: 'black' });
   let tracing = false;
+  let stage = 'application-warm';
   try {
     await startTrace(app);
     tracing = true;
@@ -49,17 +50,33 @@ test('native frame observation preserves application warm evidence and the empty
     evidence('application-warm', { pipelineCount: warmPipelines.length, descriptors: warmPipelines });
     if (process.platform === 'darwin') expect(warmPipelines.length).toBeGreaterThan(0);
     // Isolate observer priming: any program here must remain visible, never silently warm the first-use verdict.
+    stage = 'observer-prime';
     await startTrace(app);
     tracing = true;
     const first = await currentLiveFrame(app, win);
     const second = await currentLiveFrame(app, win);
-    expect(second.light).not.toBe(first.light);
-    expect(liveFrameMatches(first.pixels, second.light), 'stale actual pixels must be rejected').toBe(false);
     const prime = test.info().outputPath('observer-prime.json');
     await stopTrace(app, prime);
     tracing = false;
     const primingPipelines = pipelines(prime);
-    evidence('observer-prime', { first, second, descriptors: primingPipelines });
+    const primeControls = {
+      firstPositive: liveFrameMatches(first.pixels, first.stamp),
+      firstOpposite: liveFrameMatches(first.pixels, first.stamp ^ 255),
+      secondPositive: liveFrameMatches(second.pixels, second.stamp),
+      secondOpposite: liveFrameMatches(second.pixels, second.stamp ^ 255),
+      staleFirstAsSecond: liveFrameMatches(first.pixels, second.stamp),
+    };
+    evidence('observer-prime', { first, second, controls: primeControls, descriptors: primingPipelines });
+    expect(first.stamp).not.toBe(second.stamp);
+    expect(primeControls).toEqual({
+      firstPositive: true,
+      firstOpposite: false,
+      secondPositive: true,
+      secondOpposite: false,
+      staleFirstAsSecond: false,
+    });
+    expect(primingPipelines, 'observer priming must not conceal a cold program from first use').toEqual([]);
+    stage = 'first-live';
     await startTrace(app);
     tracing = true;
     await win.evaluate(async () => {
@@ -71,23 +88,30 @@ test('native frame observation preserves application warm evidence and the empty
     if (chip === 'yes') await expect(win.locator('html')).toHaveAttribute('data-live-surfaces', 'moving');
     await letTimePass(win, 1500, 'retain the original first-live surface drawing interval');
     const current = await currentLiveFrame(app, win);
-    expect(
-      liveFrameMatches(second.pixels, current.light),
-      'the preceding native frame must fail this stamp',
-    ).toBe(false);
     const light = test.info().outputPath('native-first-live.json');
     await stopTrace(app, light);
     tracing = false;
     const made = pipelines(light);
-    evidence('first-live', { chip, current, descriptors: made });
+    const staleControls = {
+      first: liveFrameMatches(first.pixels, current.stamp),
+      second: liveFrameMatches(second.pixels, current.stamp),
+    };
+    evidence('first-live', { chip, current, staleControls, descriptors: made });
+    expect(staleControls).toEqual({ first: false, second: false });
     expect(made, 'the first live appearance made a GPU pipeline after native warm-up').toEqual([]);
-    expect(
-      primingPipelines,
-      'observer priming must not conceal a cold program from the first-use assertion',
-    ).toEqual([]);
   } finally {
-    if (tracing) await stopTrace(app, test.info().outputPath('interrupted.json'));
-    await app.close();
+    try {
+      if (tracing) {
+        try {
+          const path = await stopTrace(app, test.info().outputPath('interrupted.json'));
+          evidence('interrupted', { stage, path, descriptors: pipelines(path) });
+        } catch (error) {
+          console.log('DEPTH_NATIVE interrupted-trace-cleanup', String(error));
+        }
+      }
+    } finally {
+      await app.close();
+    }
   }
 });
 
@@ -111,31 +135,35 @@ test('native hide retains the same surface clocks from the original post-hide sa
           (animation): animation is CSSAnimation =>
             animation instanceof CSSAnimation && animation.animationName === 'live-surface-drift',
         );
-      const samples = () => {
+      const snapshot = () => {
         const current = document.getAnimations();
-        return animations.map((animation, index) => {
-          const target = (animation.effect as KeyframeEffect).target;
-          return {
-            index,
-            state: animation.playState,
-            pending: animation.pending,
-            time: animation.currentTime,
-            start: animation.startTime,
-            timeline: document.timeline.currentTime,
-            present: current.includes(animation),
-            currentCount: current.filter(
-              (a) => a instanceof CSSAnimation && a.animationName === 'live-surface-drift',
-            ).length,
-            target:
-              target instanceof Element
-                ? {
-                    tag: target.tagName,
-                    testid: target.getAttribute('data-testid'),
-                    strip: target.hasAttribute('data-strip'),
-                  }
-                : null,
-          };
-        });
+        const count = current.filter(
+          (animation) =>
+            animation instanceof CSSAnimation && animation.animationName === 'live-surface-drift',
+        ).length;
+        return {
+          count,
+          samples: animations.map((animation, index) => {
+            const target = (animation.effect as KeyframeEffect).target;
+            return {
+              index,
+              state: animation.playState,
+              pending: animation.pending,
+              time: animation.currentTime,
+              start: animation.startTime,
+              timeline: document.timeline.currentTime,
+              present: current.includes(animation),
+              target:
+                target instanceof Element
+                  ? {
+                      tag: target.tagName,
+                      testid: target.getAttribute('data-testid'),
+                      strip: target.hasAttribute('data-strip'),
+                    }
+                  : null,
+            };
+          }),
+        };
       };
       const phases: unknown[] = [];
       const observer = new MutationObserver((records) =>
@@ -144,7 +172,7 @@ test('native hide retains the same surface clocks from the original post-hide sa
           records: records.map((record) => ({ attribute: record.attributeName, previous: record.oldValue })),
           nativeVisible: document.documentElement.dataset['windowVisible'] ?? null,
           surfaces: document.documentElement.dataset['liveSurfaces'] ?? null,
-          samples: samples(),
+          snapshot: snapshot(),
         }),
       );
       observer.observe(document.documentElement, {
@@ -153,7 +181,7 @@ test('native hide retains the same surface clocks from the original post-hide sa
         attributeFilter: ['data-window-visible', 'data-live-surfaces'],
       });
       return {
-        samples,
+        snapshot,
         phases,
         stop: () => {
           observer.disconnect();
@@ -162,22 +190,28 @@ test('native hide retains the same surface clocks from the original post-hide sa
         },
       };
     });
-    const before = await observed.evaluate((probe) => probe.samples());
+    const before = await observed.evaluate((probe) => probe.snapshot());
+    expect(before.count).toBe(before.samples.length);
     if (chip) {
-      expect(before.length).toBeGreaterThan(0);
+      expect(before.count).toBeGreaterThan(0);
       await expect
         .poll(() =>
-          observed.evaluate((probe) =>
-            probe
-              .samples()
-              .every((sample) => sample.present && sample.state === 'running' && !sample.pending),
-          ),
+          observed.evaluate((probe, count) => {
+            const current = probe.snapshot();
+            return (
+              current.count === count &&
+              current.samples.length === count &&
+              current.samples.every(
+                (sample) => sample.present && sample.state === 'running' && !sample.pending,
+              )
+            );
+          }, before.count),
         )
         .toBe(true);
       await expect
-        .poll(() => observed.evaluate((probe) => probe.samples().map((sample) => sample.time)))
-        .not.toEqual(before.map((sample) => sample.time));
-    } else expect(before).toEqual([]);
+        .poll(() => observed.evaluate((probe) => probe.snapshot().samples.map((sample) => sample.time)))
+        .not.toEqual(before.samples.map((sample) => sample.time));
+    } else expect(before).toEqual({ count: 0, samples: [] });
     const window = await app.browserWindow(win);
     try {
       await window.evaluate((native: BrowserWindow) => native.hide());
@@ -187,70 +221,79 @@ test('native hide retains the same surface clocks from the original post-hide sa
       await expect
         .poll(() => win.locator('html').getAttribute('data-live-surfaces'))
         .toBe(chip ? 'paused' : null);
-      // Baseline intentionally retains the CURRENT test's sampling schedule; this is not a manufactured pending state.
-      const baseline = await observed.evaluate((probe) => probe.samples());
+      // Preserve the original separate play-state/getKeyframes read, then the original frozen-time read.
+      const originalStates = await win.evaluate(() =>
+        document
+          .getAnimations()
+          .filter(
+            (animation) =>
+              animation instanceof CSSAnimation && animation.animationName === 'live-surface-drift',
+          )
+          .map((animation) => ({
+            state: animation.playState,
+            frames: (animation.effect as KeyframeEffect).getKeyframes(),
+          })),
+      );
+      for (const sample of originalStates) expect(sample.state).toBe('paused');
+      const baseline = await observed.evaluate((probe) => probe.snapshot());
+      const frozen = baseline.samples.map((sample) => sample.time);
       evidence('hide-baseline', {
         before,
         baseline,
         phases: await observed.evaluate((probe) => probe.phases),
       });
-      expect(baseline.map((sample) => sample.index)).toEqual(before.map((sample) => sample.index));
-      for (const sample of baseline) {
-        expect(sample.present).toBe(true);
-        expect(sample.state).toBe('paused');
-      }
-      const frozen = baseline.map((sample) => sample.time);
+      expect(baseline.count).toBe(before.count);
+      expect(baseline.samples.map((sample) => sample.index)).toEqual(
+        before.samples.map((sample) => sample.index),
+      );
+      for (const sample of baseline.samples) expect(sample.present).toBe(true);
       let baselineFailure: Error | undefined;
       try {
         await holdStill(
           async () => {
-            const samples = await observed.evaluate((probe) => probe.samples());
+            const current = await observed.evaluate((probe) => probe.snapshot());
             return (
-              samples.length === before.length &&
-              samples.every((sample) => sample.present && sample.currentCount === before.length) &&
-              JSON.stringify(samples.map((sample) => sample.time)) === JSON.stringify(frozen)
+              current.count === before.count &&
+              current.samples.length === before.count &&
+              current.samples.every((sample) => sample.present) &&
+              JSON.stringify(current.samples.map((sample) => sample.time)) === JSON.stringify(frozen)
             );
           },
           1500,
           'the original post-hide sample retains exact frozen times',
         );
       } catch (error) {
-        baselineFailure = error instanceof Error ? error : new Error('The original native hold failed', { cause: error });
-        evidence('original-hold-failed', { message: error instanceof Error ? error.message : String(error) });
+        baselineFailure =
+          error instanceof Error ? error : new Error('The original native hold failed', { cause: error });
+        evidence('original-hold-failed', { message: baselineFailure.message });
       }
       await expect
         .poll(() =>
-          observed.evaluate(
-            (probe, count) =>
-              probe
-                .samples()
-                .every(
-                  (sample) =>
-                    sample.present &&
-                    sample.currentCount === count &&
-                    sample.state === 'paused' &&
-                    !sample.pending,
-                ),
-            before.length,
-          ),
+          observed.evaluate((probe, count) => {
+            const current = probe.snapshot();
+            return (
+              current.count === count &&
+              current.samples.length === count &&
+              current.samples.every(
+                (sample) => sample.present && sample.state === 'paused' && !sample.pending,
+              )
+            );
+          }, before.count),
         )
         .toBe(true);
-      const settled = await observed.evaluate((probe) => probe.samples());
+      const settled = await observed.evaluate((probe) => probe.snapshot());
       evidence('settled-pause', { baselineFailed: baselineFailure !== undefined, settled });
       await holdStill(
         async () => {
-          const samples = await observed.evaluate((probe) => probe.samples());
+          const current = await observed.evaluate((probe) => probe.snapshot());
           return (
-            samples.length === before.length &&
-            samples.every(
-              (sample) =>
-                sample.present &&
-                sample.currentCount === before.length &&
-                !sample.pending &&
-                sample.state === 'paused',
+            current.count === before.count &&
+            current.samples.length === before.count &&
+            current.samples.every(
+              (sample) => sample.present && sample.state === 'paused' && !sample.pending,
             ) &&
-            JSON.stringify(samples.map((sample) => sample.time)) ===
-              JSON.stringify(settled.map((sample) => sample.time))
+            JSON.stringify(current.samples.map((sample) => sample.time)) ===
+              JSON.stringify(settled.samples.map((sample) => sample.time))
           );
         },
         1500,
@@ -265,26 +308,57 @@ test('native hide retains the same surface clocks from the original post-hide sa
       if (chip) {
         await expect
           .poll(() =>
-            observed.evaluate((probe) =>
-              probe
-                .samples()
-                .every((sample) => sample.present && sample.state === 'running' && !sample.pending),
-            ),
+            observed.evaluate((probe, count) => {
+              const current = probe.snapshot();
+              return (
+                current.count === count &&
+                current.samples.length === count &&
+                current.samples.every(
+                  (sample) => sample.present && sample.state === 'running' && !sample.pending,
+                )
+              );
+            }, before.count),
           )
           .toBe(true);
+        const resumed = await observed.evaluate((probe) => probe.snapshot());
         await expect
-          .poll(() => observed.evaluate((probe) => probe.samples().map((sample) => sample.time)))
-          .not.toEqual(frozen);
-      }
-      if (baselineFailure !== undefined) throw baselineFailure;
+          .poll(() =>
+            observed.evaluate((probe, baseline) => {
+              const current = probe.snapshot();
+              return (
+                current.count === baseline.count &&
+                current.samples.length === baseline.count &&
+                current.samples.every((sample, index) => {
+                  const previous = baseline.samples[index]?.time;
+                  return (
+                    sample.present &&
+                    sample.state === 'running' &&
+                    !sample.pending &&
+                    typeof sample.time === 'number' &&
+                    typeof previous === 'number' &&
+                    sample.time > previous
+                  );
+                })
+              );
+            }, resumed),
+          )
+          .toBe(true);
+      } else expect(await observed.evaluate((probe) => probe.snapshot())).toEqual({ count: 0, samples: [] });
+      if (baselineFailure) throw baselineFailure;
     } finally {
-      evidence(
-        'hide-final',
-        await observed.evaluate((probe) => ({ samples: probe.samples(), phases: probe.phases })),
-      );
-      await observed.evaluate((probe) => probe.stop());
-      await observed.dispose();
-      await window.dispose();
+      try {
+        evidence(
+          'hide-final',
+          await observed.evaluate((probe) => ({ snapshot: probe.snapshot(), phases: probe.phases })),
+        );
+      } finally {
+        try {
+          await observed.evaluate((probe) => probe.stop());
+        } finally {
+          await observed.dispose();
+          await window.dispose();
+        }
+      }
     }
   } finally {
     await app.close();
