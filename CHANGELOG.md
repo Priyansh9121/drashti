@@ -2,6 +2,14 @@
 
 Each version, newest first. A version's section is what Help › Check for Updates… and its release page show, so it is written for the people who run Drashti, in plain words: only "- " lists, no other formatting, and at most 4,000 characters. Changes not released yet wait under Unreleased, at the top; a release gives them their version's heading.
 
+## 1.0.0-alpha.25 (2 Dec 2026)
+
+- Hall sound keeps its chosen output through a brief device interruption and retries a failed output switch.
+- Dropping or importing files into a library folder opens one reusable playlist named after it; later drops add to that playlist without repeated items, with Undo.
+- The Sabha flow’s PDF view scrolls within its panel, keeping its tabs and zoom controls reachable.
+- Edit Video keeps the keyboard on a new part’s start while its preview updates, and returns it to Add a part after removal.
+- Known issue: Gujarati live captions on a Mac remain Trial. They can start late, rest for a minute and miss speech; this release does not fix this.
+
 ## 1.0.0-alpha.24 (29 Nov 2026)
 
 Update after a sabha, and update Main and nodes together.
