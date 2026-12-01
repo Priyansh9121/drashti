@@ -2,8 +2,8 @@
  * Depth is the operator window's shared column structure for Follow, named and custom appearances. Each keeps
  * its native palette (appearance-service.ts now().depth; preload sets <html data-window-look>). White stays pure white.
  *
- * The three columns are panels on a darker ground, with small gaps (the splitters between them are the gaps) and
- * rounded corners; the top bar, the bar of clears and the status bar sit on the ground with no line. Depth is tonal: a
+ * The three columns are panels on their native ground, with small gaps (the splitters between them are the gaps) and
+ * rounded corners; the header and layer bar retain their native decoration and edges. Depth is tonal: a
  * panel one surface up and a 1 px light along its top, never a blurred shadow, a glow, a gradient or a backdrop filter
  * (the Performance self-test: CI's Mac draws the window's first picture without a graphics chip). Controls in the
  * columns are filled, soft pills that brighten on hover; the sections under LIVE are soft rounded rows with no line
@@ -31,49 +31,116 @@
     --radius-pill: 9999px;
     --depth-gap: 4px;
     --depth-ground: var(--color-ink);
+    /* Declared here so leaving-copy token discovery retains every palette state. */
+    --depth-window-state-fill: initial;
+    --depth-window-state-hover: initial;
+    --depth-window-state-press: initial;
+    --depth-window-state-row: initial;
+    --depth-window-state-live-base: initial;
+    --depth-left-state-fill: initial;
+    --depth-left-state-hover: initial;
+    --depth-left-state-press: initial;
+    --depth-left-state-row: initial;
+    --depth-left-state-live-base: initial;
+    --depth-middle-state-fill: initial;
+    --depth-middle-state-hover: initial;
+    --depth-middle-state-press: initial;
+    --depth-middle-state-row: initial;
+    --depth-middle-state-live-base: initial;
+    --depth-right-state-fill: initial;
+    --depth-right-state-hover: initial;
+    --depth-right-state-press: initial;
+    --depth-right-state-row: initial;
+    --depth-right-state-live-base: initial;
+    --depth-bar-state-fill: initial;
+    --depth-bar-state-hover: initial;
+    --depth-bar-state-press: initial;
+    --depth-bar-state-row: initial;
+    --depth-bar-state-live-base: initial;
+    --depth-palette-live-tint: initial;
     --type-title: 1.0625rem;
   }
 
+  /* Palette-native state paints; Black and White retain the measured legacy defaults below. */
+  :root[data-window-look='depth'] body {
+    --depth-current-fill: var(--depth-window-state-fill);
+    --depth-current-hover: var(--depth-window-state-hover);
+    --depth-current-press: var(--depth-window-state-press);
+    --depth-current-row: var(--depth-window-state-row);
+    --depth-current-live-base: var(--depth-window-state-live-base);
+  }
+  :root[data-window-look='depth'] [data-zone='left'] {
+    --depth-current-fill: var(--depth-left-state-fill);
+    --depth-current-hover: var(--depth-left-state-hover);
+    --depth-current-press: var(--depth-left-state-press);
+    --depth-current-row: var(--depth-left-state-row);
+    --depth-current-live-base: var(--depth-left-state-live-base);
+  }
+  :root[data-window-look='depth'] [data-zone='middle'] {
+    --depth-current-fill: var(--depth-middle-state-fill);
+    --depth-current-hover: var(--depth-middle-state-hover);
+    --depth-current-press: var(--depth-middle-state-press);
+    --depth-current-row: var(--depth-middle-state-row);
+    --depth-current-live-base: var(--depth-middle-state-live-base);
+  }
+  :root[data-window-look='depth'] [data-zone='right'] {
+    --depth-current-fill: var(--depth-right-state-fill);
+    --depth-current-hover: var(--depth-right-state-hover);
+    --depth-current-press: var(--depth-right-state-press);
+    --depth-current-row: var(--depth-right-state-row);
+    --depth-current-live-base: var(--depth-right-state-live-base);
+  }
+  :root[data-window-look='depth'] [data-zone='bar'] {
+    --depth-current-fill: var(--depth-bar-state-fill);
+    --depth-current-hover: var(--depth-bar-state-hover);
+    --depth-current-press: var(--depth-bar-state-press);
+    --depth-current-row: var(--depth-bar-state-row);
+    --depth-current-live-base: var(--depth-bar-state-live-base);
+  }
+
   /*
-   * Elevation, one scale: 0 the ground (--depth-ground: darker than the window's own ink, nearer the mockup's; under the bars and in the gaps), 1 the middle (the
+   * Elevation, one scale: 0 the ground (--depth-ground: the palette's own ink, in the gaps), 1 the middle (the
    * panel), 2 the side columns (one surface up), 3 what is raised in them (cards, fields, a control at rest); a panel's
    * edge is the light along its top (--elev-light). LIVE's red at its tint (the live row) and its ring (round the live
-   * picture): LIVE's own, the same in Black and White.
+   * picture): the palette's LIVE frame hue in dark appearances, and the existing red paint in light ones.
    */
   :root[data-window-look='depth'][data-base='dark'] {
     --elev-light: #ffffff17;
-    --state-live-tint: #d42a311c;
-    --state-live-ring: color-mix(in srgb, var(--color-live-edge) 44%, transparent);
+    --state-live-tint: var(--depth-palette-live-tint, #d42a311c);
+    --state-live-ring: color-mix(in srgb, var(--color-live-edge) 45%, transparent);
   }
   :root[data-window-look='depth'][data-base='light'] {
     --elev-light: #ffffff;
-    --state-live-tint: #d42a3114;
+    --state-live-tint: var(--depth-palette-live-tint, #d42a3114);
     --state-live-ring: #d42a314b;
   }
 
   /*
-   * The state set, one for every control the look draws (said again in each zone, so it takes the zone's surfaces):
-   * at rest the pressed surface (a clear step off its column), hover a step brighter (dark: a 3 % lift; light: halfway
-   * to the lighter surface, as every word of rules.ts still reads 4.5:1 there, which a darker one would not), pressed
-   * between; selected as always (the raised surface and the second colour's edge); live the red ring and tint above
+   * The state set, one for every control the look draws (said again in each zone, so it takes the zone's surfaces).
+   * Named and custom paints are measured native mixes from appearance-service.ts; Black and White keep the
+   * original formulas below. Rest, hover and press are distinct; selected keeps its raised surface and second-colour
+   * edge; live uses the red ring and tint above
    * (inside the live row, on its own surface: --state-live-base); disabled at 40 %, the buttons' own (opacity-40).
    */
   :root[data-window-look='depth'] :is(body, [data-zone]) {
-    --state-fill: var(--color-panel-3);
+    --state-fill: var(--depth-current-fill, var(--color-panel-3));
     /* Opaque, so a fold's fading copy of a section's insides is drawn on the row's own colour (ui/fold.ts). */
-    --state-row: color-mix(in srgb, var(--color-fg) 3%, var(--color-panel));
+    --state-row: var(--depth-current-row, color-mix(in srgb, var(--color-fg) 3%, var(--color-panel)));
   }
   :root[data-window-look='depth'][data-base='dark'] :is(body, [data-zone]) {
-    --state-hover: color-mix(in srgb, var(--color-fg) 3%, var(--color-panel-3));
-    --state-press: color-mix(in srgb, var(--color-panel-3) 60%, var(--color-panel));
-    --state-live-base: var(--color-panel-3);
+    --state-hover: var(--depth-current-hover, color-mix(in srgb, var(--color-fg) 3%, var(--color-panel-3)));
+    --state-press: var(
+      --depth-current-press,
+      color-mix(in srgb, var(--color-panel-3) 60%, var(--color-panel))
+    );
+    --state-live-base: var(--depth-current-live-base, var(--color-panel-3));
   }
   :root[data-window-look='depth'][data-base='light'] :is(body, [data-zone]) {
     /* White’s surfaces are exact white; its controls still need three distinct, readable states. */
-    --state-fill: color-mix(in srgb, var(--color-fg) 10%, var(--color-panel-3));
-    --state-hover: color-mix(in srgb, var(--color-fg) 6%, var(--color-panel-2));
-    --state-press: color-mix(in srgb, var(--color-fg) 14%, var(--color-panel-2));
-    --state-live-base: var(--color-panel-2);
+    --state-fill: var(--depth-current-fill, color-mix(in srgb, var(--color-fg) 10%, var(--color-panel-3)));
+    --state-hover: var(--depth-current-hover, color-mix(in srgb, var(--color-fg) 6%, var(--color-panel-2)));
+    --state-press: var(--depth-current-press, color-mix(in srgb, var(--color-fg) 14%, var(--color-panel-2)));
+    --state-live-base: var(--depth-current-live-base, var(--color-panel-2));
   }
 
   /*
@@ -155,8 +222,7 @@
     pointer-events: none;
   }
   /* Square inner viewports protect all four arcs; the middle's popup anchor remains a direct last child. */
-  :root[data-window-look='depth']
-    :is([data-depth-column-content], [data-testid='column-middle'] > main) {
+  :root[data-window-look='depth'] :is([data-depth-column-content], [data-testid='column-middle'] > main) {
     margin: var(--depth-gap);
     overflow: clip;
   }
@@ -322,9 +388,9 @@
    * ghost, clear at rest, takes the pill's rest when pointed at.
    */
   :root[data-window-look='depth'][data-base='dark'] [data-testid='live-rest'] > div > * {
-    --state-fill: color-mix(in srgb, var(--color-fg) 3%, var(--color-panel-3));
-    --state-hover: var(--color-panel-3);
-    --state-press: var(--color-ink);
+    --state-fill: var(--depth-current-fill, color-mix(in srgb, var(--color-fg) 3%, var(--color-panel-3)));
+    --state-hover: var(--depth-current-hover, var(--color-panel-3));
+    --state-press: var(--depth-current-press, var(--color-ink));
   }
   :root[data-window-look='depth'][data-base='dark']
     [data-testid='live-rest']

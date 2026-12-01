@@ -62,7 +62,7 @@ export function AppearancePreview({
   const raised = (colours: ZoneColours) =>
     depth ? (appearance.base === 'dark' ? colours['panel-3'] : colours.panel) : colours['panel-2'];
   const ring =
-    appearance.base === 'dark' ? `color-mix(in srgb, ${c['live-edge']} 44%, transparent)` : '#d42a314b';
+    appearance.base === 'dark' ? `color-mix(in srgb, ${c['live-edge']} 45%, transparent)` : '#d42a314b';
   const gradient = headerImage(appearance);
   return (
     <div

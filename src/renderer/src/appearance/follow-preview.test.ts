@@ -54,8 +54,12 @@ describe('the Appearance window: Follow the computer’s picture', () => {
       [drawn[1] ?? [], WHITE],
     ] as const) {
       expect(picture[0]?.attrs['data-look'], `${appearance.name}: drawn in Depth`).toBe('depth');
-      expect(styleOf(picture[0])['background'], `${appearance.name}: native ground`).toBe(appearance.colours.ink);
-      expect(picture[0]?.attrs['aria-hidden'], `${appearance.name}: the choice names this picture`).toBe('true');
+      expect(styleOf(picture[0])['background'], `${appearance.name}: native ground`).toBe(
+        appearance.colours.ink,
+      );
+      expect(picture[0]?.attrs['aria-hidden'], `${appearance.name}: the choice names this picture`).toBe(
+        'true',
+      );
     }
     expect(styleOf(drawn[1]?.[0])['background'], 'White stays exactly white').toBe('#ffffff');
   });
@@ -68,25 +72,33 @@ describe('the Appearance window: Follow the computer’s picture', () => {
       for (const zone of ['left', 'middle', 'right'] as const) {
         const colours = appearance.zones[zone];
         const background = zone === 'middle' ? colours.panel : colours['panel-2'];
-        const shadow = appearance.base === 'light'
-          ? `inset 0 0 0 1px ${colours.line}`
-          : 'inset 0 1px 0 #ffffff17';
+        const shadow =
+          appearance.base === 'light' ? `inset 0 0 0 1px ${colours.line}` : 'inset 0 1px 0 #ffffff17';
         const column = part(picture, zone);
         expect(styleOf(column), `${appearance.name}: ${zone} keeps its native paint`).toMatchObject({
-          background, 'border-color': colours.line, 'box-shadow': shadow,
+          background,
+          'border-color': colours.line,
+          'box-shadow': shadow,
         });
         expect(classes(column), `${appearance.name}: ${zone} has no layout border`).not.toContain('border');
-        expect(classes(column).some((name) => /^rounded-\[\d+px\]$/u.test(name)), `${appearance.name}: ${zone} rounded`).toBe(true);
+        expect(
+          classes(column).some((name) => /^rounded-\[\d+px\]$/u.test(name)),
+          `${appearance.name}: ${zone} rounded`,
+        ).toBe(true);
         if (appearance.id === 'white')
-          expect(contrastRatio(colours.line, background), `White: ${zone} crisp edge`).toBeGreaterThanOrEqual(3);
+          expect(contrastRatio(colours.line, background), `White: ${zone} crisp edge`).toBeGreaterThanOrEqual(
+            3,
+          );
       }
       const header = part(picture, 'header');
       const bar = part(picture, 'bar');
       expect(styleOf(header), `${appearance.name}: native header`).toMatchObject({
-        'background-color': appearance.decoration.header, 'border-color': appearance.colours.line,
+        'background-color': appearance.decoration.header,
+        'border-color': appearance.colours.line,
       });
       expect(styleOf(bar), `${appearance.name}: native layer bar`).toMatchObject({
-        background: appearance.zones.bar.panel, 'border-color': appearance.zones.bar.line,
+        background: appearance.zones.bar.panel,
+        'border-color': appearance.zones.bar.line,
       });
       expect(classes(header), `${appearance.name}: native header edge`).toContain('border-b');
       expect(classes(bar), `${appearance.name}: native layer-bar edge`).toContain('border-t');
@@ -98,30 +110,46 @@ describe('the Appearance window: Follow the computer’s picture', () => {
       [pictures()[0] ?? [], BLACK],
       [pictures()[1] ?? [], WHITE],
     ] as const) {
-      const ring = appearance.base === 'dark'
-        ? `color-mix(in srgb, ${appearance.colours['live-edge']} 44%, transparent)`
-        : '#d42a314b';
+      const ring =
+        appearance.base === 'dark'
+          ? `color-mix(in srgb, ${appearance.colours['live-edge']} 45%, transparent)`
+          : '#d42a314b';
       const live = styleOf(part(picture, 'live'));
       expect(live['border-color'], `${appearance.name}: LIVE frame`).toBe(appearance.colours['live-edge']);
       expect(live['box-shadow'], `${appearance.name}: LIVE ring`).toBe(`0 0 0 1px ${ring}`);
       const panel = appearance.zones.right['panel-2'];
       const compositeRing = over(
         appearance.base === 'dark' ? appearance.colours['live-edge'] : '#d42a31',
-        appearance.base === 'dark' ? 0.44 : 75 / 255, panel,
+        appearance.base === 'dark' ? 0.45 : 75 / 255,
+        panel,
       );
-      expect(contrastRatio(compositeRing, panel), `${appearance.name}: ring contrast`).toBeGreaterThanOrEqual(1.5);
-      expect(contrastRatio(appearance.colours['live-edge'], panel), `${appearance.name}: frame contrast`).toBeGreaterThanOrEqual(3);
+      expect(contrastRatio(compositeRing, panel), `${appearance.name}: ring contrast`).toBeGreaterThanOrEqual(
+        1.5,
+      );
+      expect(
+        contrastRatio(appearance.colours['live-edge'], panel),
+        `${appearance.name}: frame contrast`,
+      ).toBeGreaterThanOrEqual(3);
       const styles = picture.map((tag) => tag.attrs['style'] ?? '').join(';');
       expect(styles, `${appearance.name}: no gradient`).not.toMatch(/gradient\(/u);
-      expect(styles, `${appearance.name}: static drawing`).not.toMatch(/(?:animation|transition|filter|will-change):/u);
+      expect(styles, `${appearance.name}: static drawing`).not.toMatch(
+        /(?:animation|transition|filter|will-change):/u,
+      );
       const allowedShadows = new Set([
         `0 0 0 1px ${ring}`,
-        ...(['left', 'middle', 'right'] as const).map((zone) => appearance.base === 'light'
-          ? `inset 0 0 0 1px ${appearance.zones[zone].line}`
-          : 'inset 0 1px 0 #ffffff17'),
+        ...(['left', 'middle', 'right'] as const).map((zone) =>
+          appearance.base === 'light'
+            ? `inset 0 0 0 1px ${appearance.zones[zone].line}`
+            : 'inset 0 1px 0 #ffffff17',
+        ),
       ]);
-      for (const shadow of picture.map((tag) => styleOf(tag)['box-shadow']).filter((value) => value !== undefined))
-        expect(allowedShadows.has(shadow), `${appearance.name}: only the exact static edge/ring, no blur`).toBe(true);
+      for (const shadow of picture
+        .map((tag) => styleOf(tag)['box-shadow'])
+        .filter((value) => value !== undefined))
+        expect(
+          allowedShadows.has(shadow),
+          `${appearance.name}: only the exact static edge/ring, no blur`,
+        ).toBe(true);
     }
   });
 
@@ -129,7 +157,9 @@ describe('the Appearance window: Follow the computer’s picture', () => {
     for (const appearance of [BLACK, WHITE]) {
       const [root] = tags(renderToStaticMarkup(createElement(AppearancePreview, { appearance })));
       expect(root?.attrs['data-look'], `${appearance.name}: explicit component fallback`).toBeUndefined();
-      expect(styleOf(root)['background'], `${appearance.name}: its native ground`).toBe(appearance.colours.ink);
+      expect(styleOf(root)['background'], `${appearance.name}: its native ground`).toBe(
+        appearance.colours.ink,
+      );
     }
   });
 });
@@ -150,8 +180,20 @@ const PURE_WHITE: Appearance = {
 };
 const PALETTE_PREVIEWS: readonly Appearance[] = [
   ...BUILT_IN,
-  deriveAppearance({ id: 'own-placeholder-dark', name: 'Placeholder own dark', base: 'dark', accent: '#16a3a0', second: '#3aa0d8' }),
-  deriveAppearance({ id: 'own-placeholder-light', name: 'Placeholder own light', base: 'light', accent: '#16a3a0', second: '#3aa0d8' }),
+  deriveAppearance({
+    id: 'own-placeholder-dark',
+    name: 'Placeholder own dark',
+    base: 'dark',
+    accent: '#16a3a0',
+    second: '#3aa0d8',
+  }),
+  deriveAppearance({
+    id: 'own-placeholder-light',
+    name: 'Placeholder own light',
+    base: 'light',
+    accent: '#16a3a0',
+    second: '#3aa0d8',
+  }),
   PURE_WHITE,
 ];
 
@@ -177,14 +219,14 @@ describe('prepared Depth previews: existing depth field can activate every palet
       }
       expect(styleOf(part(picture, 'bar'))['background']).toBe(a.zones.bar.panel);
       const ring =
-        a.base === 'dark' ? `color-mix(in srgb, ${a.colours['live-edge']} 44%, transparent)` : '#d42a314b';
+        a.base === 'dark' ? `color-mix(in srgb, ${a.colours['live-edge']} 45%, transparent)` : '#d42a314b';
       const live = styleOf(part(picture, 'live'));
       expect(live['border-color']).toBe(a.colours['live-edge']);
       expect(live['box-shadow']).toBe(`0 0 0 1px ${ring}`);
       const panel = a.zones.right['panel-2'];
       const ringPaint = over(
         a.base === 'dark' ? a.colours['live-edge'] : '#d42a31',
-        a.base === 'dark' ? 0.44 : 75 / 255,
+        a.base === 'dark' ? 0.45 : 75 / 255,
         panel,
       );
       expect(contrastRatio(ringPaint, panel)).toBeGreaterThanOrEqual(1.5);

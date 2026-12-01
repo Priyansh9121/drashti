@@ -9,20 +9,29 @@ const read = (path: string) => {
 };
 
 describe('operator live surfaces have bounded compositor work', () => {
-  it.each(['container', 'drawing', 'hidden'] as const)('keeps the actual direct middle main in the %s host inventory', (phase) => {
-    const css = read('styles/live-surfaces.css').replace(/\/\*[\s\S]*?\*\//gu, '');
-    const rules = [...css.matchAll(/([^{}]+)\{([^{}]*)\}/gu)].map((match) => ({
-      selector: (match[1] ?? '').replace(/\s+/gu, ' '), declarations: match[2] ?? '',
-    }));
-    const actualMiddle = "[data-testid='column-middle'] > main";
-    const rule = rules.find(({ selector, declarations }) => selector.includes(actualMiddle) &&
-      (phase === 'container' ? declarations.includes('isolation: isolate') :
-        phase === 'drawing' ? declarations.includes('animation: live-surface-drift') :
-          declarations.includes('animation-play-state: paused')));
-    expect(rule, `UI1's middle has direct main, not a wrapper: ${phase}`).toBeDefined();
-    if (phase === 'drawing') expect(rule?.declarations).toContain('pointer-events: none');
-    if (phase === 'hidden') expect(rule?.declarations).toContain('paused !important');
-  });
+  it.each(['container', 'drawing', 'hidden'] as const)(
+    'keeps the actual direct middle main in the %s host inventory',
+    (phase) => {
+      const css = read('styles/live-surfaces.css').replace(/\/\*[\s\S]*?\*\//gu, '');
+      const rules = [...css.matchAll(/([^{}]+)\{([^{}]*)\}/gu)].map((match) => ({
+        selector: (match[1] ?? '').replace(/\s+/gu, ' '),
+        declarations: match[2] ?? '',
+      }));
+      const actualMiddle = "[data-testid='column-middle'] > main";
+      const rule = rules.find(
+        ({ selector, declarations }) =>
+          selector.includes(actualMiddle) &&
+          (phase === 'container'
+            ? declarations.includes('isolation: isolate')
+            : phase === 'drawing'
+              ? declarations.includes('animation: live-surface-drift')
+              : declarations.includes('animation-play-state: paused')),
+      );
+      expect(rule, `UI1's middle has direct main, not a wrapper: ${phase}`).toBeDefined();
+      if (phase === 'drawing') expect(rule?.declarations).toContain('pointer-events: none');
+      if (phase === 'hidden') expect(rule?.declarations).toContain('paused !important');
+    },
+  );
 
   it('uses browser Web Animations without an animation-library import', () => {
     const touches = read('appearance/LookMotion.tsx');

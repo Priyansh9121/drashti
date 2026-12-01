@@ -167,8 +167,23 @@ async function depthPalette(win: Page, appearance: (typeof BUILT_IN)[number]): P
     if (!header || !bar || !right) throw new Error('Missing real operator palette surfaces');
     const rootProbe = document.createElement('span');
     const ringProbe = document.createElement('span');
-    Object.assign(rootProbe.style, { position: 'fixed', width: '0', height: '0', visibility: 'hidden', pointerEvents: 'none', backgroundColor: 'var(--depth-ground)' });
-    Object.assign(ringProbe.style, { position: 'fixed', width: '0', height: '0', visibility: 'hidden', pointerEvents: 'none', backgroundColor: 'var(--state-live-ring)', borderTopColor: 'var(--color-live-edge)' });
+    Object.assign(rootProbe.style, {
+      position: 'fixed',
+      width: '0',
+      height: '0',
+      visibility: 'hidden',
+      pointerEvents: 'none',
+      backgroundColor: 'var(--depth-ground)',
+    });
+    Object.assign(ringProbe.style, {
+      position: 'fixed',
+      width: '0',
+      height: '0',
+      visibility: 'hidden',
+      pointerEvents: 'none',
+      backgroundColor: 'var(--state-live-ring)',
+      borderTopColor: 'var(--color-live-edge)',
+    });
     document.body.append(rootProbe);
     right.append(ringProbe);
     try {
@@ -179,41 +194,87 @@ async function depthPalette(win: Page, appearance: (typeof BUILT_IN)[number]): P
         if (!room) throw new Error(`Missing square ${zone} inner room`);
         const edge = getComputedStyle(column, '::before');
         const inner = getComputedStyle(room);
-        return { zone, paint: getComputedStyle(column).backgroundColor, edgeShadow: getComputedStyle(column).boxShadow,
-          ring: { content: edge.content, z: edge.zIndex, pointer: edge.pointerEvents, radius: edge.borderTopLeftRadius },
-          room: { margins: [inner.marginTop, inner.marginRight, inner.marginBottom, inner.marginLeft], x: inner.overflowX, y: inner.overflowY } };
+        return {
+          zone,
+          paint: getComputedStyle(column).backgroundColor,
+          edgeShadow: getComputedStyle(column).boxShadow,
+          ring: {
+            content: edge.content,
+            z: edge.zIndex,
+            pointer: edge.pointerEvents,
+            radius: edge.borderTopLeftRadius,
+          },
+          room: {
+            margins: [inner.marginTop, inner.marginRight, inner.marginBottom, inner.marginLeft],
+            x: inner.overflowX,
+            y: inner.overflowY,
+          },
+        };
       });
-      return { look: document.documentElement.dataset['windowLook'], ground: getComputedStyle(rootProbe).backgroundColor,
-        header: getComputedStyle(header).backgroundColor, bar: getComputedStyle(bar).backgroundColor,
-        columns, ring: getComputedStyle(ringProbe).backgroundColor, frame: getComputedStyle(ringProbe).borderTopColor,
-        surface: getComputedStyle(right).backgroundColor };
+      return {
+        look: document.documentElement.dataset['windowLook'],
+        ground: getComputedStyle(rootProbe).backgroundColor,
+        header: getComputedStyle(header).backgroundColor,
+        bar: getComputedStyle(bar).backgroundColor,
+        columns,
+        ring: getComputedStyle(ringProbe).backgroundColor,
+        frame: getComputedStyle(ringProbe).borderTopColor,
+        surface: getComputedStyle(right).backgroundColor,
+      };
     } finally {
-      ringProbe.remove(); rootProbe.remove();
+      ringProbe.remove();
+      rootProbe.remove();
     }
   });
   expect(native.look, `${appearance.name}: every named/Follow choice uses Depth`).toBe('depth');
   expect(native.ground, `${appearance.name}: native ground`).toBe(rgb(appearance.colours.ink));
-  if (appearance.id === 'white') expect(native.ground, 'White stays exactly white').toBe('rgb(255, 255, 255)');
+  if (appearance.id === 'white')
+    expect(native.ground, 'White stays exactly white').toBe('rgb(255, 255, 255)');
   expect(native.header, `${appearance.name}: native header`).toBe(rgb(appearance.decoration.header));
   expect(native.bar, `${appearance.name}: native layer bar`).toBe(rgb(appearance.zones.bar.panel));
   expect(native.columns).toHaveLength(3);
   for (const column of native.columns) {
-    if (column.zone !== 'left' && column.zone !== 'middle' && column.zone !== 'right') throw new Error(`Unknown column ${column.zone}`);
-    expect(column.paint, `${appearance.name}: ${column.zone} native zone`).toBe(rgb(column.zone === 'middle' ? appearance.zones.middle.panel : appearance.zones[column.zone]['panel-2']));
+    if (column.zone !== 'left' && column.zone !== 'middle' && column.zone !== 'right')
+      throw new Error(`Unknown column ${column.zone}`);
+    expect(column.paint, `${appearance.name}: ${column.zone} native zone`).toBe(
+      rgb(
+        column.zone === 'middle' ? appearance.zones.middle.panel : appearance.zones[column.zone]['panel-2'],
+      ),
+    );
     if (appearance.base === 'light') {
-      expect(column.edgeShadow, `${appearance.name}: ${column.zone} native light edge`).toBe(`${rgb(appearance.zones[column.zone].line)} 0px 0px 0px 1px inset`);
+      expect(column.edgeShadow, `${appearance.name}: ${column.zone} native light edge`).toBe(
+        `${rgb(appearance.zones[column.zone].line)} 0px 0px 0px 1px inset`,
+      );
       if (appearance.id === 'white')
-        expect(computedRatio(channels(rgb(appearance.zones[column.zone].line)).slice(0, 3), channels(column.paint).slice(0, 3)), `White: ${column.zone} crisp edge`).toBeGreaterThanOrEqual(3);
+        expect(
+          computedRatio(
+            channels(rgb(appearance.zones[column.zone].line)).slice(0, 3),
+            channels(column.paint).slice(0, 3),
+          ),
+          `White: ${column.zone} crisp edge`,
+        ).toBeGreaterThanOrEqual(3);
     }
     expect(column.ring.content, `${appearance.name}: ${column.zone} ring exists`).not.toBe('none');
     expect(column.ring).toMatchObject({ z: '-1', pointer: 'none', radius: '12px' });
-    expect(column.room, `${appearance.name}: ${column.zone} square inner room`).toEqual({ margins: ['4px', '4px', '4px', '4px'], x: 'clip', y: 'clip' });
+    expect(column.room, `${appearance.name}: ${column.zone} square inner room`).toEqual({
+      margins: ['4px', '4px', '4px', '4px'],
+      x: 'clip',
+      y: 'clip',
+    });
   }
   expect(native.surface).toBe(rgb(appearance.zones.right['panel-2']));
   const surface = channels(native.surface).slice(0, 3);
-  expect(computedRatio(composite(native.ring, surface), surface), `${appearance.name}: actual composited ring paint`).toBeGreaterThanOrEqual(1.5);
-  expect(native.frame, `${appearance.name}: native LIVE frame paint`).toBe(rgb(appearance.colours['live-edge']));
-  expect(computedRatio(composite(native.frame, surface), surface), `${appearance.name}: native LIVE frame paint contrast`).toBeGreaterThanOrEqual(3);
+  expect(
+    computedRatio(composite(native.ring, surface), surface),
+    `${appearance.name}: actual composited ring paint`,
+  ).toBeGreaterThanOrEqual(1.5);
+  expect(native.frame, `${appearance.name}: native LIVE frame paint`).toBe(
+    rgb(appearance.colours['live-edge']),
+  );
+  expect(
+    computedRatio(composite(native.frame, surface), surface),
+    `${appearance.name}: native LIVE frame paint contrast`,
+  ).toBeGreaterThanOrEqual(3);
 }
 
 /** Include every ancestor background: idle rows are transparent; hovering and selection supply their own fill. */

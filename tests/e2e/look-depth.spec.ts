@@ -27,7 +27,13 @@ const CLEAR = 'rgba(0, 0, 0, 0)';
 /** Read actual Chromium computed paints, including CSS color-mix serialization. */
 function channels(colour: string): [number, number, number, number] {
   const srgb = /^color\(srgb ([\d.e-]+) ([\d.e-]+) ([\d.e-]+)(?: \/ ([\d.e-]+))?\)$/u.exec(colour);
-  if (srgb) return [Number(srgb[1]) * 255, Number(srgb[2]) * 255, Number(srgb[3]) * 255, srgb[4] === undefined ? 1 : Number(srgb[4])];
+  if (srgb)
+    return [
+      Number(srgb[1]) * 255,
+      Number(srgb[2]) * 255,
+      Number(srgb[3]) * 255,
+      srgb[4] === undefined ? 1 : Number(srgb[4]),
+    ];
   const rgb = /^rgba?\(([\d.]+), ([\d.]+), ([\d.]+)(?:, ([\d.]+))?\)$/u.exec(colour);
   if (!rgb) throw new Error(`Cannot read computed colour: ${colour}`);
   return [Number(rgb[1]), Number(rgb[2]), Number(rgb[3]), rgb[4] === undefined ? 1 : Number(rgb[4])];
@@ -37,10 +43,15 @@ function composite(colour: string, under: readonly number[]): number[] {
   return [red, green, blue].map((value, index) => value * alpha + (under[index] ?? 0) * (1 - alpha));
 }
 function computedRatio(a: readonly number[], b: readonly number[]): number {
-  const light = (values: readonly number[]) => values.reduce((sum, channel, index) => {
-    const value = channel / 255;
-    return sum + (value <= 0.04045 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4) * ([0.2126, 0.7152, 0.0722][index] ?? 0);
-  }, 0);
+  const light = (values: readonly number[]) =>
+    values.reduce((sum, channel, index) => {
+      const value = channel / 255;
+      return (
+        sum +
+        (value <= 0.04045 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4) *
+          ([0.2126, 0.7152, 0.0722][index] ?? 0)
+      );
+    }, 0);
   const [high = 0, low = 0] = [light(a), light(b)].sort((x, y) => y - x);
   return (high + 0.05) / (low + 0.05);
 }
@@ -53,7 +64,8 @@ function shadowParts(value: string): string[] {
     if (character === '(') nesting += 1;
     else if (character === ')') nesting -= 1;
     else if (character === ',' && nesting === 0) {
-      parts.push(value.slice(start, index).trim()); start = index + 1;
+      parts.push(value.slice(start, index).trim());
+      start = index + 1;
     }
   }
   parts.push(value.slice(start).trim());
@@ -125,7 +137,10 @@ function drawnNow(win: Page) {
       sections: [...new Set(sections)],
       // The left column's panel starts its gap in from the window's edge.
       playlistsAt: playlists ? Math.round(playlists.x) : null,
-      popDirect: document.querySelector('[data-testid="column-middle"]')?.lastElementChild?.getAttribute('data-testid') === 'pop-place',
+      popDirect:
+        document
+          .querySelector('[data-testid="column-middle"]')
+          ?.lastElementChild?.getAttribute('data-testid') === 'pop-place',
     };
   });
 }
@@ -440,10 +455,14 @@ test('B · Depth while the window follows the computer, in Pro Mode and Simple M
       if (!preview || !column) throw new Error('Missing real LIVE picture or column');
       const style = getComputedStyle(preview);
       return {
-        picture: style.boxShadow, frame: style.borderTopColor,
-        frameWidth: style.borderTopWidth, frameStyle: style.borderTopStyle,
+        picture: style.boxShadow,
+        frame: style.borderTopColor,
+        frameWidth: style.borderTopWidth,
+        frameStyle: style.borderTopStyle,
         surface: getComputedStyle(column).backgroundColor,
-        row: getComputedStyle(document.querySelector('[data-testid="slide-thumb"][aria-current="true"]') ?? document.body).boxShadow,
+        row: getComputedStyle(
+          document.querySelector('[data-testid="slide-thumb"][aria-current="true"]') ?? document.body,
+        ).boxShadow,
       };
     });
     const pictureShadows = shadowParts(live.picture);
@@ -456,14 +475,20 @@ test('B · Depth while the window follows the computer, in Pro Mode and Simple M
     const paintedRing = channels(ring.colour);
     const expectedRing = channels(rgb(a.base === 'dark' ? a.colours['live-edge'] : '#d42a31'));
     for (const index of [0, 1, 2]) expect(paintedRing[index]).toBeCloseTo(expectedRing[index] ?? 0, 2);
-    expect(paintedRing[3]).toBeCloseTo(a.base === 'dark' ? 0.44 : 75 / 255, 3);
+    expect(paintedRing[3]).toBeCloseTo(a.base === 'dark' ? 0.45 : 75 / 255, 3);
     expect(live.surface, `${a.name}: native right-column surface`).toBe(rgb(a.zones.right['panel-2']));
     const under = channels(live.surface).slice(0, 3);
-    expect(computedRatio(composite(ring.colour, under), under), `${a.name}: actual composited ring`).toBeGreaterThanOrEqual(1.5);
+    expect(
+      computedRatio(composite(ring.colour, under), under),
+      `${a.name}: actual composited ring`,
+    ).toBeGreaterThanOrEqual(1.5);
     expect(live.frame, `${a.name}: native LIVE frame`).toBe(rgb(a.colours['live-edge']));
     expect(live.frameWidth).toBe('2px');
     expect(live.frameStyle).toBe('solid');
-    expect(computedRatio(composite(live.frame, under), under), `${a.name}: actual LIVE frame`).toBeGreaterThanOrEqual(3);
+    expect(
+      computedRatio(composite(live.frame, under), under),
+      `${a.name}: actual LIVE frame`,
+    ).toBeGreaterThanOrEqual(3);
     expect(live.row, `${a.name}: the live row`).toMatch(
       /^rgba\(212, 42, 49, 0\.\d+\) 0px 0px 0px \d+px inset$/u,
     );
