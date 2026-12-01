@@ -1,35 +1,35 @@
 # alpha.25 recorded worker handovers
 
-Recorded 2026-12-01 11:24:09 AEDT. All **nine** worker handovers are present and indexed with SHA-256, current Git head/tree and dirty state in recorded-manifest.json. Original worker handovers and full dated evidence remain intact.
+Recorded 2026-12-01 11:24:09 AEDT. All **nine worker handovers** are preserved. The accompanying manifest records each file's SHA-256, source head, tree and working-tree state.
 
-**Current owner instruction:** automatic usage checking is stopped. The owner monitors usage and will give the1%-remaining signal. The automation was deleted, not merely paused. No chats were closed or authority transferred by this recording. AccountA is still release lead; B is standby. No new chats/subagents/tasks. Freeze **Thursday3December2026 at19:00AEDT**; publication timing unset. Both gate/publish goes absent.
+You now monitor usage manually. The automatic usage-check automation has been deleted. Account A remains release lead; Account B stays on standby until your 1%-remaining signal. No chats were archived and no authority was transferred while recording these handovers. No new chats, subagents or tasks were started.
 
-## Latest recorded outcome
+Freeze: **Thursday 3 December 2026, 19:00 AEDT**. Publication timing is unset. Gate GO and publish GO have not been given.
 
-|Work|Recorded verdict|Next unresolved step|
-|---|---|---|
-|UI2|Windows173/0/0+649units; corrected Mac46526160091 still pending in handover; source0ddab81de clean|Finish the existing Mac13spec/13unit repeat3 observation;519 is expected, not certified. Do not duplicate its observer or ask again.|
-|Motionpanels|77943f1c1; local851units+ownGPU9/0/0; Windows119/2/0, allGPUcasespass|Two original small-window reset tests expect380 but layoutmaximumis364 at1024. Needs sizing/reset-contract decision; no newWindows allowance, Mac notstarted.|
-|Captions|4b1e7e212; real ESM49contracts andlocal432units pass; Macdiagnostic1passed/0failed/1flaky|Gujarati firstattempt4566ms exceeds unchanged3000ms; retry/Hindi pass. No capacityhold reproduced/causalfix. FinalW/Mrepeat2pair remains unused.|
-|UI3|d0618baf0; Windows142/0/0 plus1existing hidden-crossfade skip;399units; wholeworkflow success; source reviewclear|Mac25spec/33unit proof/lane stillheld; remaining54/55/rail andcrossfadehold notwaived.|
-|Wi-Fi|6112d0845; local384units+own12/0/0; privacyrawpixels/thumbnail/preparedPNGgreen|PostfixWindows/Mac proof and independentcorrectionreview stillmissing; no finalCIallowance. Old244/7/0 belongs to diagnostic4a0162524.|
-|A06review|UI2gzipdelta source-clear/CIpending; WiFireview andprivacyproposalpreserved|ReconcilefinalUI2Mac and independently reviewcorrectedWiFihead beforemerge.|
-|A07review/Go|UI3fit source-clear; Go evidenceanalysiscomplete|CurrentGo overrun notdemonstrated; proposedfreshmeasurement notauthorized. No sourcechange/CI fromreviewer.|
-|A08PCM/scope|Analysiscomplete, currentnativecauseBLOCKED;0source/0CI; scope42closed/13outstandingUI numbers|Four-file boundeddiagnostic/oneMacrepeat10 proposal preserved, notstarted/authorized. Existingdirectworkerbypassalreadyexists.|
-|A09rail/integration|RailPLAN-READY, no implementation;30integrationFORECASTS complete|ConcreteApp/Panel/Help/Chat/source/test-contract handoffs andleadplanapproval neededbeforeimplementation. +28pxtitlegainisamodel, notnativeproof.|
+| Work | Recorded verdict | Outstanding work |
+| --- | --- | --- |
+| UI2 | Windows **173/0/0**, 649 units passed; source `0ddab81de` clean. | Mac run `46526160091` remains pending in its handover. Follow the existing observer; 519 expected cases are not a certified result. |
+| Motionpanels | Source `77943f1c1`; 851 local units and all GPU cases passed. Windows **119/2/0**. | Two existing small-window reset tests expect 380 px where the current layout permits 364 px at 1024 px. A sizing/reset contract decision and new Windows allowance are needed. Mac has not started. |
+| Captions | Source `4b1e7e212`; 49 ESM contracts and 432 local units passed. Mac diagnostic: **1 passed, 0 failed, 1 flaky**. | Gujarati first attempt took 4566 ms against the unchanged 3000 ms limit. The capacity hold was not reproduced or causally fixed. The final Windows/Mac repeat-2 pair remains unused. |
+| UI3 | Source `d0618baf0`; Windows **142/0/0**, one existing hidden-crossfade skip, 399 units passed. Source review clear. | Mac proof for 25 specs/33 unit files remains held. Remaining scope and the crossfade shipping hold are unchanged. |
+| Wi-Fi | Source `6112d0845`; 384 local units and 12 owned E2E cases passed. Privacy pixel, thumbnail and prepared-PNG checks passed. | Corrected-source Windows/Mac proof and independent review remain outstanding. No final CI allowance. The older 244/7/0 result belongs to diagnostic source `4a0162524`. |
+| A06 review | UI2 gzip change: source review clear, CI pending. Wi-Fi findings and proposed correction preserved. | Reconcile the final UI2 Mac result and independently review the corrected Wi-Fi source before merging. |
+| A07 review / Go | UI3 fit change: source review clear. Go evidence analysis complete. | A current Go timing overrun has not been demonstrated. The proposed fresh measurement has not been authorized. No source changes or CI requests from this reviewer. |
+| A08 PCM / scope | Analysis complete; current native cause remains blocked. No source changes or CI. UI scope: 42 closed, 13 outstanding numbered items. | Four-file diagnostic and one Mac repeat-10 proposal preserved for the successor; neither authorized nor started. The direct worker bypass already exists. |
+| A09 rail / integration | Rail plan ready; implementation has not started. Thirty integration forecasts complete. | App/Panel/Help/Chat ownership and test-contract handoffs need a lead decision. The proposed 28 px title gain is a model requiring native proof. |
 
-APPphase1 **dd92a0e6f61ec4852a77fae8feae80f08596c13f**, dirty paths **none**. No newmerge, sourceedit, test, CIrequest or releasepush was performed while recording. UI2's chat remains active following its already-running nativeCI; the other eight observed chats are idle. All nine have handoverfiles, including the currentUI2checkpoint. Pending CI remains untouched.
+Application `phase1` is **dd92a0e6f61ec4852a77fae8feae80f08596c13f**, with no dirty paths. Recording made no application edits, merges, tests, CI requests or release pushes. At the recorded checkpoint, eight worker chats were idle and UI2 was still following its existing Mac CI run. All nine have handover files; UI2's is a checkpoint with pending CI.
 
-## Worker index
+## Authority and next lead
 
-## Authority, preservation and next lead
+The 1%-remaining closure instruction remains conditional on the owner's signal. At that signal, finish safe checkpoints, record current heads, dirty state and pending CI, finalize the lead handover, archive only the alpha.25 release chats with their history preserved, and record B as sole successor. Keep pending CI running. No concurrent Account A/B release writers.
 
-The1%-remaining closure instruction remains conditional. Wait for the owner’s signal; do not infer it from a stale cachedusage number. Atthat signal, stopnewwork atsafecheckpoints, finalizehead/dirty-state/CIhandover, preservependingjobs, thenarchiveonlythealpha25releasechatswithhistory andrecordB assole successor. Do notcloseunrelatedchats, deletehistory, cancelCI, forceGit orpushphase1/main/tags. No concurrentA/Bsourcewriter.
+Prefer Account B locally on the same Mac for the existing worktrees and notes helpers. The earlier cloud B receipt was from Linux with restored source and zero workers; it does not grant access to Mac files. The committed source bundle and public handover folder are on `s59-a25-account-sync/coordination/a25`. Validate SHA-256 and advertised refs against `source-refs.json`. Keep transport commits out of application source history.
 
-PreferB locallyonthesameMac for actualworktrees/Nhelpers. PriorcloudB receipt isLinux/source-restored/zeroworkers; do notpretend cloudcanaccessMacfiles. Pure committedsourcebundle andpublichandoverfolder are on s59-a25-account-sync/coordination/a25; validate SHA256 AND advertisedrefs againstsource-refs.json. Nevermergetransportcommitsintosource. Dirtysources,ifany,arelistedabove andretainedintheexistingworktrees.
+Stop on code conflicts for owner direction, except the six previously authorized x86 conflicts that have already been resolved. x86/crossfade shipping remains HELD under QA23-FADE-8/9. The owner's Mac/HDMI check is after publication. Preserve existing gates, failures, timeouts and test strength. Add no libraries, downloads or paid services. Use the global heavy-operation lock and memory/swap guard.
 
-Codeconflictsstopforowner exceptsixpreviouslyauthorizedx86conflictsalreadyresolved. x86/crossfade shipping remainsHELD underQA23FADE8/9. OwnerMac/HDMIcheckisAFTERpublication. No newlibraries/downloads/paidservices, no test/verdict/timeouts/skip/retry weakening; preserveexactgatesandpriorfailures. Oneglobalheavylockandmemory/swapguard.
+Merge only after proof on the exact frozen Windows/Mac source, independent MERGE review, verified owner identity, and a clean full merge-check run against the first parent. Use `--no-ff`. Complete integrated proof, version/docs, CHANGELOG (at most 4000 characters), dry run and release commit. Then obtain gate GO, pass the full gate without flaky cases, and obtain separate publish GO. Both approvals remain absent. Never push phase1/main/tags or publish without the corresponding authorization.
 
-MergeonlyafterexactfrozenW/Mproof, independentMERGEreview, owneridentity, --no-ff/fullmerge-checksALLCLEANagainstfirstparent. Sourcecandidate/localgreenorWindowsaloneisnotmergecertification. Finishjoinedfullproof/version/docs/CHANGELOG<=4000/dryrun/releasecommit; ownergateGOthenfullgreen0flakygate; separatepublishGO. BothgoesremainABSENT.
+The worker handovers, recorded manifest, piece progress, acceptance manifests, raw logs, scope audit, integration preflight, rail plan, lead plan, questions and board retain the detailed evidence and history. This checkpoint supersedes older pending counts in lead headers; it does not replace the worker evidence.
 
-Authoritativefullsource/evidence: release/a25-handover/workers/*.md, recorded-manifest.json, latestpieceprogress/manifests/rawlogs, reports/a25-scope-audit-a08.md, reports/a25-integration-preflight-a09.md, reports/a25-rail-plan-a09.md, lead-plan.md, questions.md andboard. Earlier datedhistory isretained; thisconsolidation supersedesstale pendingstatuses inolderleadheaders.
+Worker index: `a25-handover/index.md`.

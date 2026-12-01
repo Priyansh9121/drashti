@@ -1,5 +1,5 @@
 {
-  "updated": "2026-12-01T11:25:26.614193+11:00",
+  "updated": "2026-12-01T11:26:42.805323+11:00",
   "phase1": "dd92a0e6f61ec4852a77fae8feae80f08596c13f",
   "state": "Read current release checkpoint and exact-source CI evidence; source snapshot is not certification",
   "activeWorkers": [
@@ -15,8 +15,8 @@
   ],
   "handoffsBeingResumed": [],
   "memory": {
-    "time": "2026-12-01T11:25:26+11:00",
-    "availablePct": 62,
+    "time": "2026-12-01T11:26:42+11:00",
+    "availablePct": 63,
     "swapUsedMB": 17.06,
     "holdNewHeavy": false
   },
@@ -27,7 +27,7 @@
     "ui3 and wifiqr replacement W then Mac slot and review"
   ],
   "sourceClaimOwner": "see current A checkpoint and board",
-  "stateSignature": "cddffd45e42b3678f84b7d8b39202df34ed4d66b747d7f54e3372639843ffe26",
+  "stateSignature": "2b6b0cdc820b7a5c4ecec930af5da02da252ed9b126465964165a87d7e7c5af9",
   "AChatCapTotal": 10,
   "freezeAt": "2026-12-03T19:00:00+11:00",
   "publicationDeadline": null,
