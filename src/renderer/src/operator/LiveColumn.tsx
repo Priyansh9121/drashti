@@ -11,11 +11,18 @@ export const LIVE_REST_MIN_PX = 140;
 /**
  * The notices' most (alpha.21, the review of the fit pass: four import notices, one more and a notice pushed Back and
  * Next out of CI's 1024 × 645 window, and in a shorter one cut off the last card's Dismiss): the room under the LIVE
- * block and no more than 40 % of the column, but always the last card whole (and this much at least); past it they
- * scroll on their own, from their end, so the last card is the one in sight.
+ * block and no more than 40 % of the column, or the last card whole when it fits under LIVE (and this much at least).
+ * A longer card scrolls on its own, from its end, instead of taking LIVE's room away.
  */
 export const NOTICES_MIN_PX = 72;
 const NOTICES_SHARE = 0.4;
+
+/** A tall last card may use the room under LIVE, but cannot shrink LIVE to make itself fit. */
+export function noticesMaxHeight(column: number, block: number, last: number): number {
+  return Math.floor(
+    Math.max(NOTICES_MIN_PX, Math.min(column - block, Math.max(last, column * NOTICES_SHARE))),
+  );
+}
 
 /** The last card's height in the notices' place (a notice, or an import's line), with the place's own room around it. */
 function lastCard(place: HTMLElement): number {
@@ -55,12 +62,7 @@ export function LiveColumn({ still, rest }: { still: ReactNode; rest: ReactNode 
     // picture and show controls exactly the same width, and the measured block height needs no scrollbar estimate.
     const choose = () => {
       const height = b.offsetHeight;
-      const most = Math.max(
-        NOTICES_MIN_PX,
-        lastCard(f),
-        Math.min(c.clientHeight * NOTICES_SHARE, c.clientHeight - height),
-      );
-      f.style.maxHeight = `${String(Math.floor(most))}px`;
+      f.style.maxHeight = `${String(noticesMaxHeight(c.clientHeight, height, lastCard(f)))}px`;
       setStands(c.clientHeight - f.offsetHeight - height >= LIVE_REST_MIN_PX);
     };
     choose();
