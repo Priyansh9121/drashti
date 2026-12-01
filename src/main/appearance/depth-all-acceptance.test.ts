@@ -2,7 +2,8 @@ import { mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { expect, it } from 'vitest';
-import { BUILT_IN } from '../../shared/appearance/appearances';
+import { BUILT_IN, FOLLOW } from '../../shared/appearance/appearances';
+import { drawAppearance, type AppearanceRoot } from '../../shared/appearance/draw';
 import { AppearanceService } from './appearance-service';
 
 const fresh = () => mkdtempSync(join(tmpdir(), 'drashti-depth-all-'));
@@ -30,4 +31,40 @@ it.each(['dark', 'light'] as const)('a genuinely created %s custom keeps its pal
   expect(restarted.choice).toBe(created.id);
   expect(restarted.now()).toMatchObject({ id: created.id, base, depth: true, look: [] });
   expect(restarted.now().vars).toEqual(before.vars);
+});
+
+it.each([
+  { choice: 'black', dark: true, shown: 'black' },
+  { choice: 'white', dark: false, shown: 'white' },
+  { choice: FOLLOW, dark: true, shown: 'black' },
+  { choice: FOLLOW, dark: false, shown: 'white' },
+])('switching a coloured palette to $choice ($shown) resets the same real page to legacy states', ({ choice, dark, shown }) => {
+  const named = BUILT_IN.find((a) => a.id !== 'black' && a.id !== 'white');
+  if (!named) throw new Error('Missing named coloured appearance');
+  for (const from of ['named', 'custom'] as const) {
+    const service = new AppearanceService({ userData: fresh(), say: () => undefined, startIn: named.id });
+    service.start({ themeSource: 'system', shouldUseDarkColors: dark, on: () => undefined });
+    if (from === 'custom') {
+      const made = service.make({ name: 'Placeholder switching custom', base: 'dark', accent: '#16a3a0' });
+      expect(made.ok).toBe(true);
+      if (!made.ok) throw new Error(made.message);
+    }
+    const props: Record<string, string> = {};
+    const root: AppearanceRoot = {
+      dataset: {},
+      style: { setProperty: (name, value) => { props[name] = value; } },
+    };
+    const before = service.now();
+    drawAppearance(root, before);
+    const states = Object.keys(before.vars).filter((name) => name.startsWith('--depth-'));
+    expect(states, `${from}: real published states`).toHaveLength(26);
+    for (const name of states) expect(props[name], `${from}: ${name} is initially a colour`).toMatch(/^#[0-9a-f]{6}(?:[0-9a-f]{2})?$/iu);
+    expect(service.choose(choice)).toBe(true);
+    const after = service.now();
+    drawAppearance(root, after);
+    expect(root.dataset).toMatchObject({ appearance: shown, windowLook: 'depth' });
+    expect(props['--color-ink']).toBe(after.vars['--color-ink']);
+    for (const name of states)
+      expect(props[name], `${from} → ${choice}/${shown}: no earlier inline state remains`).toBe('initial');
+  }
 });
