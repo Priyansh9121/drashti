@@ -982,7 +982,7 @@ export class StreamPipeline {
     c.pusher = null;
     c.consumer = null;
     if (child) {
-      child.stdin.end();
+      child.stdin?.end();
       setTimeout(() => {
         child.kill();
       }, 3000).unref();
