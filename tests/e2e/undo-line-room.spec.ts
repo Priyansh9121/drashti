@@ -76,6 +76,13 @@ test('when the Undo line goes with the pointer over the left column, its room st
     if (!box) throw new Error('the wallpapers are not in view');
     return box.y;
   };
+  /** The column area above Undo: its bottom measures the exact room reserved by the footer. */
+  const areaBottom = () =>
+    walls.evaluate((el) => {
+      const area = el.parentElement;
+      if (!area) throw new Error('the wallpapers have no column area');
+      return area.getBoundingClientRect().bottom;
+    });
   /** The pointer over the wallpapers, in the left column. */
   const overWallpapers = async () => {
     const box = await walls.boundingBox();
@@ -95,15 +102,17 @@ test('when the Undo line goes with the pointer over the left column, its room st
     await expect(line).toContainText(`Deleted “${name}”`);
   };
 
-  // No line yet: where the wallpapers are without it. The line comes with a change, and the wallpapers move up by
-  // its height (the change's own doing, asked for).
+  // No line yet: where the wallpapers and their area are without it. The footer reserves its exact height; the
+  // wallpapers move up, but their percentage-capped height can also change as that area shrinks.
   await expect(line).toHaveCount(0);
   const without = await top();
+  const withoutAreaBottom = await areaBottom();
   await deleteOne(NAMES[0]);
   const lineBox = await line.boundingBox();
   if (!lineBox) throw new Error('the Undo line is not in view');
   const withLine = await top();
-  expect(without - withLine).toBeCloseTo(lineBox.height, 0);
+  expect(withoutAreaBottom - (await areaBottom())).toBeCloseTo(lineBox.height, 0);
+  expect(withLine).toBeLessThan(without);
 
   // 1. The line's own Undo takes back the only change there is: the line goes at once, under the pointer. Its room
   //    stays, so what the pointer is over does not change (a second click lands on nothing, never on a wallpaper).
@@ -148,7 +157,8 @@ test('when the Undo line goes with the pointer over the left column, its room st
   // Its words are another lower third's, so its own height (they could wrap differently).
   const otherLine = await line.boundingBox();
   if (!otherLine) throw new Error('the Undo line is not in view');
-  expect(without - (await top())).toBeCloseTo(otherLine.height, 0);
+  expect(withoutAreaBottom - (await areaBottom())).toBeCloseTo(otherLine.height, 0);
+  expect(await top()).toBeLessThan(without);
   await later(win, 60_000);
   await drawn(win);
   await expect(line).toHaveCount(0);

@@ -9,6 +9,7 @@ import { expectNoSeriousA11yIssues } from './a11y';
 import type { PageGlobals } from './helpers';
 import { holdStill, importAndGetIds, launchApp, operatorPage, operatorReady, slidesOf } from './helpers';
 import { makeTestImage, makeTestVideo } from './test-media';
+import { sizeOperatorWindow } from './window-size';
 
 /*
  * Repeat Slides (Session 26d): a playlist whose pictures and slides go
@@ -173,6 +174,8 @@ test('Simple Mode starts and stops Repeat Slides, and changes none of its settin
   const { app } = await launchApp();
   const win = await operatorPage(app);
   await operatorReady(win);
+  // This checks Repeat's controls and settings at the same size as the Pro Mode case, not minimum-width labels.
+  await sizeOperatorWindow(app, win, { width: 1280, height: 720 });
   const { oneId, twoId } = await makeRepeat(win);
   const playlistId = await win.evaluate(
     async ({ oneId, twoId }) => {
