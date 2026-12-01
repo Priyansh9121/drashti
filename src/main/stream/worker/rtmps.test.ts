@@ -1,10 +1,22 @@
 import { type ChildProcess, spawn, spawnSync } from 'node:child_process';
-import { createHash } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 import { type EventEmitter, errorMonitor } from 'node:events';
-import { existsSync, mkdtempSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import {
+  existsSync,
+  mkdtempSync,
+  rmSync,
+  statSync,
+  writeFileSync,
+  mkdirSync,
+  readFileSync,
+  realpathSync,
+  lstatSync,
+  linkSync,
+  unlinkSync,
+} from 'node:fs';
 import { connect, createServer } from 'node:net';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { join, relative, resolve, isAbsolute } from 'node:path';
 import { createServer as createTlsServer, type Server as TlsServer } from 'node:tls';
 import { afterEach, describe, expect, it } from 'vitest';
 import { STREAM_PRESETS } from '../../../shared/stream';
@@ -295,6 +307,147 @@ describe.skipIf(!ffmpegHere(ffmpeg))('several places at once (Session 28)', () =
         suppressedStatuses,
         pendingBytes,
       });
+      let originalFailure = false;
+      const capture = (caseId: string, sourceFile: string) => {
+        if (!['pipeline-playpath', 'rtmps-several'].includes(caseId)) throw new Error('CAPTURE_CASE');
+        if (
+          !['src/main/stream/worker/pipeline.test.ts', 'src/main/stream/worker/rtmps.test.ts'].includes(
+            sourceFile,
+          )
+        )
+          throw new Error('CAPTURE_SOURCE');
+        const project = realpathSync(process.cwd());
+        const scratchRoot = join(project, '.scratch');
+        const scratch = join(scratchRoot, 'a25-stream-diagnostic');
+        for (const directory of [scratchRoot, scratch]) {
+          if (existsSync(directory)) {
+            const entry = lstatSync(directory);
+            if (entry.isSymbolicLink() || !entry.isDirectory()) throw new Error('CAPTURE_ROOT');
+          } else {
+            mkdirSync(directory, { mode: 0o700 });
+          }
+          if (realpathSync(directory) !== directory) throw new Error('CAPTURE_ROOT');
+        }
+        const canonicalScratch = scratch;
+        const withinScratch = (path: string) => {
+          const part = relative(canonicalScratch, path);
+          return (
+            part !== '' &&
+            part !== '..' &&
+            !part.startsWith('../') &&
+            !part.startsWith('..\\') &&
+            !isAbsolute(part)
+          );
+        };
+        const sourceSha256 = createHash('sha256')
+          .update(readFileSync(resolve(project, sourceFile)))
+          .digest('hex');
+        const requested = process.env['DRASHTI_STREAM_DIAGNOSTIC_RUN_DIR'];
+        let runDir: string;
+        if (requested) {
+          runDir = realpathSync(resolve(requested));
+          if (!withinScratch(runDir)) throw new Error('CAPTURE_ROOT');
+        } else {
+          const parent = join(canonicalScratch, sourceSha256);
+          mkdirSync(parent, { recursive: true, mode: 0o700 });
+          const canonicalParent = realpathSync(parent);
+          if (!withinScratch(canonicalParent)) throw new Error('CAPTURE_ROOT');
+          const runId = `unbound-${String(process.pid)}-${randomUUID()}`;
+          runDir = join(canonicalParent, runId);
+          mkdirSync(runDir, { mode: 0o700 });
+          writeFileSync(
+            join(runDir, 'run-manifest.json'),
+            JSON.stringify({
+              schema: 1,
+              kind: 'automatic-capture',
+              binding: 'source-file-only',
+              runId,
+              sourceHead: null,
+              sourceTree: null,
+              sourceFiles: { [sourceFile]: { sha256: sourceSha256 } },
+            }) + '\n',
+            { flag: 'wx', mode: 0o400 },
+          );
+        }
+        const manifestPath = join(runDir, 'run-manifest.json');
+        if (lstatSync(manifestPath).isSymbolicLink() || statSync(manifestPath).size > 1024 * 1024)
+          throw new Error('CAPTURE_MANIFEST');
+        const manifestBytes = readFileSync(manifestPath);
+        if (manifestBytes.byteLength > 1024 * 1024) throw new Error('CAPTURE_MANIFEST');
+        const parsed: unknown = JSON.parse(manifestBytes.toString('utf8'));
+        if (parsed === null || typeof parsed !== 'object' || Array.isArray(parsed))
+          throw new Error('CAPTURE_MANIFEST');
+        const manifest = parsed as Record<string, unknown>;
+        const runId = manifest['runId'];
+        if (manifest['schema'] !== 1 || typeof runId !== 'string' || !/^[A-Za-z0-9-]{1,80}$/u.test(runId))
+          throw new Error('CAPTURE_MANIFEST');
+        const files = manifest['sourceFiles'];
+        if (files === null || typeof files !== 'object' || Array.isArray(files))
+          throw new Error('CAPTURE_MANIFEST');
+        const file = (files as Record<string, unknown>)[sourceFile];
+        if (
+          file === null ||
+          typeof file !== 'object' ||
+          (file as Record<string, unknown>)['sha256'] !== sourceSha256
+        )
+          throw new Error('CAPTURE_SOURCE');
+        const bound =
+          manifest['kind'] === 'full-src-unit-diagnostic' && manifest['binding'] === 'git-head-tree';
+        const unbound =
+          ['automatic-capture', 'capture-contract'].includes(String(manifest['kind'])) &&
+          manifest['binding'] === 'source-file-only';
+        if (!bound && !unbound) throw new Error('CAPTURE_MANIFEST');
+        const sourceHead = bound ? manifest['sourceHead'] : null;
+        const sourceTree = bound ? manifest['sourceTree'] : null;
+        if (
+          bound &&
+          (typeof sourceHead !== 'string' ||
+            !/^[0-9a-f]{40}$/u.test(sourceHead) ||
+            typeof sourceTree !== 'string' ||
+            !/^[0-9a-f]{40}$/u.test(sourceTree))
+        )
+          throw new Error('CAPTURE_MANIFEST');
+        const runManifestSha256 = createHash('sha256').update(manifestBytes).digest('hex');
+        const payload =
+          redact(
+            JSON.stringify(
+              {
+                schema: 1,
+                caseId,
+                runId,
+                binding: bound ? 'git-head-tree' : 'source-file-only',
+                sourceHead,
+                sourceTree,
+                sourceFile,
+                sourceSha256,
+                runManifestSha256,
+                snapshot: snapshot(),
+              },
+              null,
+              2,
+            ),
+          ) + '\n';
+        const bytes = Buffer.byteLength(payload, 'utf8');
+        if (bytes > 512 * 1024) throw new Error('CAPTURE_SIZE');
+        const nonce = randomUUID();
+        const staged = join(runDir, `.snapshot-tmp-${nonce}`);
+        const final = join(runDir, `${caseId}-${String(process.pid)}-${nonce}.snapshot.json`);
+        let created = false;
+        try {
+          writeFileSync(staged, payload, { flag: 'wx', mode: 0o400 });
+          created = true;
+          linkSync(staged, final);
+        } finally {
+          if (created) unlinkSync(staged);
+        }
+        return {
+          artifact: redact(relative(project, final)),
+          sha256: createHash('sha256').update(payload).digest('hex'),
+          bytes,
+          caseId: redact(caseId),
+          runId: redact(runId),
+        };
+      };
       return {
         stage: record,
         status(components: Record<string, unknown>) {
@@ -330,6 +483,7 @@ describe.skipIf(!ffmpegHere(ffmpeg))('several places at once (Session 28)', () =
         },
         snapshot,
         attach(error: unknown) {
+          originalFailure = true;
           for (const framed of frames) framed.end();
           if (error !== null && (typeof error === 'object' || typeof error === 'function')) {
             try {
@@ -343,9 +497,17 @@ describe.skipIf(!ffmpegHere(ffmpeg))('several places at once (Session 28)', () =
             }
           }
         },
-        print() {
+        print(caseId: string, sourceFile: string) {
           for (const framed of frames) framed.end();
-          console.info('[a25-stream-diagnostic]', JSON.stringify(snapshot()));
+          try {
+            const receipt = capture(caseId, sourceFile);
+            console.info('[a25-stream-diagnostic]', redact(JSON.stringify(receipt)));
+            return receipt;
+          } catch {
+            console.error('[a25-stream-diagnostic-capture-error] CAPTURE_IO');
+            if (!originalFailure) throw new Error('Stream diagnostic capture failed (CAPTURE_IO)');
+            return null;
+          }
         },
       };
     }
@@ -525,7 +687,7 @@ describe.skipIf(!ffmpegHere(ffmpeg))('several places at once (Session 28)', () =
       diagnostic.attach(error);
       throw error;
     } finally {
-      diagnostic.print();
+      diagnostic.print('rtmps-several', 'src/main/stream/worker/rtmps.test.ts');
     }
   }, 150_000);
 });
