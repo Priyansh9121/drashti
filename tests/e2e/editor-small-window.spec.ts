@@ -76,6 +76,8 @@ async function openEditor(
  * Mac run 45934112148 read the slide 30, 345 and 361 ms after 200% text landed at its 100% place and size (372 × 209
  * at 208, 164, in an area now 274 wide, the room round it still 32 px: the fold not heard of either), so two reads
  * 250 ms apart agreed. No frame was drawn in that time; at 200% the editor places it 258 × 145 at 184, 97.
+ * A centered slide can also still use the old 32 px room after its area has resized. Check the current fit before
+ * placement: at 200% the folded editor's specified room is 8 px, independently of when React hears the query.
  */
 async function zoomEditor(app: ElectronApplication, ed: Page, factor: number): Promise<void> {
   const before = await ed.evaluate(() => innerWidth);
@@ -85,8 +87,75 @@ async function zoomEditor(app: ElectronApplication, ed: Page, factor: number): P
     page.setZoomFactor(f);
   }, factor);
   await expect.poll(() => ed.evaluate(() => innerWidth)).toBeLessThan(before * 0.75);
+  const reads: {
+    before?: Awaited<ReturnType<typeof currentEditorFit>>;
+    ready?: Awaited<ReturnType<typeof currentEditorFit>>;
+  } = {};
+  const attach = () =>
+    test.info().attach('editor-fit-readiness.json', {
+      body: Buffer.from(JSON.stringify(reads)),
+      contentType: 'application/json',
+    });
+  try {
+    await expect
+      .poll(
+        async () => {
+          const read = await currentEditorFit(ed);
+          reads.before ??= read;
+          reads.ready = read;
+          return read.ready ? 'ready' : JSON.stringify(read);
+        },
+        { message: 'the fitted slide uses the current area and media-query padding' },
+      )
+      .toBe('ready');
+  } catch (error) {
+    await attach().catch(() => undefined);
+    throw error;
+  }
+  await attach();
   await placedEditorSlide(ed);
   await settled(ed);
+}
+
+/** Independently specified fit, read with its unscaled document plane and actual canvas in one page evaluation. */
+async function currentEditorFit(ed: Page) {
+  return ed.evaluate(() => {
+    const area = document.querySelector<HTMLElement>('[data-testid="editor-canvas-area"]');
+    const canvas = area?.querySelector<HTMLElement>(':scope > [data-testid="editor-canvas"]');
+    const plane = canvas?.querySelector<HTMLElement>(':scope > div');
+    if (!area || !canvas || !plane) return { ready: false, why: 'no fitted document plane' };
+    const page = { width: parseFloat(plane.style.width), height: parseFloat(plane.style.height) };
+    const size = { width: area.clientWidth, height: area.clientHeight };
+    const actual = { width: parseFloat(canvas.style.width), height: parseFloat(canvas.style.height) };
+    const folded = matchMedia('(max-height: 400px)').matches || matchMedia('(max-width: 640px)').matches;
+    const pad = folded ? 8 : 32;
+    const valid = [page.width, page.height, size.width, size.height, actual.width, actual.height].every(
+      (value) => Number.isFinite(value) && value > 0,
+    );
+    const fit = valid
+      ? Math.max(0.05, Math.min((size.width - 2 * pad) / page.width, (size.height - 2 * pad) / page.height))
+      : null;
+    const fitted = area.firstElementChild === canvas;
+    const ready =
+      fitted &&
+      fit !== null &&
+      canvas.dataset['fit'] === fit.toFixed(4) &&
+      canvas.dataset['scale'] === fit.toFixed(4) &&
+      Math.abs(actual.width - page.width * fit) < 0.01 &&
+      Math.abs(actual.height - page.height * fit) < 0.01;
+    return {
+      ready,
+      fitted,
+      folded,
+      pad,
+      page,
+      size,
+      actual,
+      expectedFit: fit,
+      fit: canvas.dataset['fit'],
+      scale: canvas.dataset['scale'],
+    };
+  });
 }
 
 /** The slide's box (the editor's canvas) where the editor has placed it for its area as it is now, read in one step. */
