@@ -5,6 +5,7 @@ import { contrastRatio, luminance, over } from '../shared/contrast';
 import type { Appearance } from '../shared/appearance/appearances';
 import { BLACK, BUILT_IN, WHITE } from '../shared/appearance/appearances';
 import { deriveAppearance } from '../shared/appearance/derive';
+import { oklchToHex } from '../shared/appearance/oklch';
 import { appearanceProblems, gradientPoints } from '../shared/appearance/rules';
 import { appearanceVars } from '../shared/appearance/vars';
 import { ZONES, type Zone } from '../shared/appearance/zones';
@@ -88,7 +89,7 @@ const block = (selector: string): Record<string, string> =>
 
 const BASES = { dark: BLACK, light: WHITE } as const;
 type Base = keyof typeof BASES;
-const CUSTOM = (['dark', 'light'] as const).map((base) =>
+const CUSTOM_WITH_SECOND = (['dark', 'light'] as const).map((base) =>
   deriveAppearance({
     id: `own-depth-${base}`,
     name: `Placeholder Depth ${base}`,
@@ -97,6 +98,21 @@ const CUSTOM = (['dark', 'light'] as const).map((base) =>
     second: '#3aa0d8',
   }),
 );
+// Derive exactly 24 candidates once. Rejected profiles never enter checkAccent's nearest-colour search.
+const CUSTOM_CANDIDATES = (['dark', 'light'] as const).flatMap((base) =>
+  Array.from({ length: 12 }, (_, index) => {
+    const hue = index * 30;
+    return deriveAppearance({
+      id: `own-depth-sweep-${base}-${hue}`,
+      name: `Depth hue ${hue}`,
+      base,
+      accent: oklchToHex({ l: 0.65, c: 0.1, h: hue }),
+    });
+  }),
+);
+// These are the same appearance-rule failures that make checkAccent refuse an accent.
+const CUSTOM_SWEEP = CUSTOM_CANDIDATES.filter((custom) => appearanceProblems(custom).length === 0);
+const CUSTOM = [...CUSTOM_WITH_SECOND, ...CUSTOM_SWEEP];
 const PALETTES: readonly Appearance[] = [...BUILT_IN, ...CUSTOM];
 const COLUMNS = `${SCOPE} :is([data-testid='column-left'], [data-testid='column-middle'], [data-testid='column-right'])`;
 const LIGHT_COLUMNS = `${SCOPE}[data-base='light'] :is([data-testid='column-left'], [data-testid='column-middle'], [data-testid='column-right'])`;
@@ -568,7 +584,11 @@ describe('B · Depth: styles/look-depth.css', () => {
 
   it('covers every built-in plus derived dark/light custom palettes, without fixed header or bar repainting', () => {
     expect(BUILT_IN).toHaveLength(68);
-    expect(CUSTOM.map((a) => a.base)).toEqual(['dark', 'light']);
+    expect(CUSTOM_WITH_SECOND.map((a) => a.base)).toEqual(['dark', 'light']);
+    expect(CUSTOM_CANDIDATES).toHaveLength(24);
+    for (const base of ['dark', 'light'] as const)
+      expect(CUSTOM_SWEEP.filter((custom) => custom.base === base).length, `accepted sweep profiles: ${base}`)
+        .toBeGreaterThanOrEqual(4);
     for (const custom of CUSTOM) expect(appearanceProblems(custom), custom.id).toEqual([]);
     for (const token of ['--color-header', '--color-header-2'])
       expect(block(`${SCOPE} body`)).not.toHaveProperty(token);
