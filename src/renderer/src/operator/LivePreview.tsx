@@ -190,7 +190,6 @@ export function LivePreview({ bars = false }: { bars?: boolean } = {}) {
         {blackout && <Badge tone="live">Black-out</Badge>}
         {help.button}
       </div>
-      {help.card && <div className="-mx-3">{help.card}</div>}
       {/* LIVE's own rows (Repeat Slides, a timer alone, the audience's timer) and lines are under the show controls
           since alpha.24 (lead 2's liverows: LiveLines below), as the cued video's card and the live zoom's buttons are
           (cuestill), so the picture, Back, Next and Oops never move as one comes or goes. */}
