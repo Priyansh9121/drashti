@@ -175,6 +175,7 @@ test('native hide pauses live surfaces even while page visibility stays visible,
           .map((a) => a.currentTime),
       );
     const stopped = JSON.stringify(await frozen());
+    console.log('DEPTH_NATIVE original-native-hide-baseline', { chip, frozen: stopped });
     await holdStill(
       async () => JSON.stringify(await frozen()) === stopped,
       1500,
