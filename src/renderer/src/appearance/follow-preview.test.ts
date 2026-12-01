@@ -7,6 +7,7 @@ import { AppearancePreview } from './AppearancePreview';
 import { DepthPreview } from './DepthPreview';
 import type { Appearance } from '../../../shared/appearance/appearances';
 import { plainZones } from '../../../shared/appearance/zones';
+import { deriveAppearance } from '../../../shared/appearance/derive';
 import { contrastRatio, over } from '../../../shared/contrast';
 
 /*
@@ -149,8 +150,8 @@ const PURE_WHITE: Appearance = {
 };
 const PALETTE_PREVIEWS: readonly Appearance[] = [
   ...BUILT_IN,
-  { ...BLACK, id: 'own-placeholder-dark', name: 'Placeholder own dark' },
-  { ...WHITE, id: 'own-placeholder-light', name: 'Placeholder own light' },
+  deriveAppearance({ id: 'own-placeholder-dark', name: 'Placeholder own dark', base: 'dark', accent: '#16a3a0', second: '#3aa0d8' }),
+  deriveAppearance({ id: 'own-placeholder-light', name: 'Placeholder own light', base: 'light', accent: '#16a3a0', second: '#3aa0d8' }),
   PURE_WHITE,
 ];
 

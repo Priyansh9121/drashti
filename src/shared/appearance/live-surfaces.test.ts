@@ -58,3 +58,28 @@ describe('live surface light uses the appearance’s already measured surfaces',
     });
   }
 });
+
+
+describe('Depth live light uses the actual lifted column surfaces', () => {
+  for (const a of BUILT_IN.filter((appearance) => appearance.moving)) {
+    it(`${a.name}: all lifted endpoints retain word, heading and edge contrast`, () => {
+      for (const zone of ['left', 'middle'] as const) {
+        const native = inZone(a, zone).colours;
+        // These mappings are the actual CSS elevation, held independently by main/look-depth.test.ts.
+        const ink = zone === 'middle' || a.base === 'dark' ? native.panel : native.ink;
+        const panel2 = zone === 'middle' ? native['panel-2'] : a.base === 'dark' ? native['panel-3'] : native.panel;
+        const column = zone === 'left' ? native['panel-2'] : native.panel;
+        for (const under of [column, a.decoration.strip, a.decoration['strip-2']])
+          for (const top of [ink, panel2])
+            for (let step = 0; step <= 100; step++) {
+              const paint = over(top, step / 100, under);
+              for (const word of ['fg', 'muted', 'faint', 'accent', 'danger', 'rec'] as const)
+                expect(contrastRatio(native[word], paint), `${zone} Depth ${word}: ${top} over ${under} at ${step}%`).toBeGreaterThanOrEqual(4.5);
+              expect(contrastRatio(a.decoration.heading, paint), `${zone} Depth heading ${step}%`).toBeGreaterThanOrEqual(4.5);
+              for (const edge of ['field', 'primary-edge', 'live-edge'] as const)
+                expect(contrastRatio(native[edge], paint), `${zone} Depth ${edge} ${step}%`).toBeGreaterThanOrEqual(3);
+            }
+      }
+    });
+  }
+});
