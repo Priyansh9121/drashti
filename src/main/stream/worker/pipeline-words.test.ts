@@ -150,15 +150,111 @@ describe('why a connection stopped, when its FFmpeg’s exit is told before its 
     },
   );
 
-  it('a program that never started (an error, then its close, and no exit) gets no reconnect from its close', async () => {
-    // Today's behaviour, kept: such a connection is not tried again from here (a22-review-exitreaders nit-4 lists
-    // a start that fails at a retry as its own item).
-    const { live, logs } = await goLive('rtmp://127.0.0.1:1935/live2');
-    pushers[0]?.failToStart();
-    // Past the 2 s cap, and the 1 s retry it would have planned.
-    await sleep(3500);
-    expect(spawn).toHaveBeenCalledTimes(1);
-    expect(logs.filter((l) => l.includes(TRYING_AGAIN))).toEqual([]);
-    expect(live()?.reconnects).toBe(0);
+  describe('a connection whose child cannot start', () => {
+    afterEach(() => {
+      vi.useRealTimers();
+    });
+
+    const fakeClock = () => {
+      vi.useFakeTimers({ toFake: ['Date', 'setTimeout', 'clearTimeout', 'setInterval', 'clearInterval'] });
+    };
+
+    const failedStart = async (child: ExitFirstChild) => {
+      const all = closed(child);
+      child.failToStart();
+      await all;
+      await turn();
+    };
+
+    it('reconnects after an initial error and close without exit, with the original one-second backoff', async () => {
+      fakeClock();
+      const { live, logs } = await goLive('rtmp://127.0.0.1:1935/live2');
+      const child = pushers[0];
+      if (!child) throw new Error('no connection');
+      await failedStart(child);
+      expect(live()?.state).toBe('reconnecting');
+      expect(live()?.reconnects).toBe(1);
+      expect(live()?.retryAt).toBe(Date.now() + 1000);
+      await vi.advanceTimersByTimeAsync(999);
+      expect(spawn).toHaveBeenCalledTimes(1);
+      await vi.advanceTimersByTimeAsync(1);
+      expect(spawn).toHaveBeenCalledTimes(2);
+      pushers[1]?.stderr.write('total_size=100\nprogress=continue\n');
+      expect(live()?.state).toBe('live');
+      expect(logs.filter((l) => l.includes(TRYING_AGAIN))).toHaveLength(1);
+      expect(logs.join('\n')).not.toContain(KEY);
+    });
+
+    it('retries a failed retry child once with the original next backoff, without starting an encoder', async () => {
+      fakeClock();
+      const { live, logs } = await goLive('rtmp://127.0.0.1:1935/live2');
+      const first = pushers[0];
+      if (!first) throw new Error('no connection');
+      const all = closed(first);
+      first.end(1, { stderr: REFUSED });
+      await all;
+      await turn();
+      await vi.advanceTimersByTimeAsync(1000);
+      const second = pushers[1];
+      if (!second) throw new Error('no retry');
+      await failedStart(second);
+      expect(live()?.state).toBe('reconnecting');
+      expect(live()?.reconnects).toBe(2);
+      expect(live()?.retryAt).toBe(Date.now() + 2000);
+      await vi.advanceTimersByTimeAsync(1999);
+      expect(spawn).toHaveBeenCalledTimes(2);
+      await vi.advanceTimersByTimeAsync(1);
+      expect(spawn).toHaveBeenCalledTimes(3);
+      expect(logs.filter((l) => l.includes(TRYING_AGAIN))).toHaveLength(2);
+      expect(logs.filter((l) => l.startsWith('Encoding started'))).toEqual([]);
+    });
+
+    it('plans only one reconnect when error is followed by exit and close, and keeps its last words redacted', async () => {
+      fakeClock();
+      const { live, logs } = await goLive('rtmp://127.0.0.1:1935/live2');
+      const child = pushers[0];
+      if (!child) throw new Error('no connection');
+      const all = closed(child);
+      child.emit('error', new Error(`placeholder failure ${KEY}`));
+      child.end(1, { stderr: REFUSED });
+      await all;
+      await turn();
+      expect(live()?.message ?? '').toMatch(/^YouTube refused the connection\./u);
+      expect(live()?.reconnects).toBe(1);
+      await vi.advanceTimersByTimeAsync(3500);
+      expect(spawn).toHaveBeenCalledTimes(2);
+      expect(logs.filter((l) => l.includes(TRYING_AGAIN))).toHaveLength(1);
+      expect(logs.join('\n')).not.toContain(KEY);
+    });
+
+    it.each(['endLive', 'stop'] as const)(
+      'plans no retry after %s while the failed child output is still held',
+      async (how) => {
+        fakeClock();
+        const { pipeline: p, live, logs } = await goLive('rtmp://127.0.0.1:1935/live2');
+        const child = pushers[0];
+        if (!child) throw new Error('no connection');
+        child.emit('error', new Error('placeholder failure'));
+        p[how]();
+        await vi.advanceTimersByTimeAsync(3500);
+        expect(spawn).toHaveBeenCalledTimes(1);
+        expect(logs.filter((l) => l.includes(TRYING_AGAIN))).toEqual([]);
+        expect(live()?.state).toBe('off');
+      },
+    );
+
+    it('ignores a failed child replaced by a new request, without disturbing its replacement', async () => {
+      fakeClock();
+      const { pipeline: p, live, logs } = await goLive('rtmp://127.0.0.1:1935/live2');
+      const child = pushers[0];
+      if (!child) throw new Error('no connection');
+      p.goLive('rtmp://127.0.0.1:1936/live2', KEY);
+      await failedStart(child);
+      await vi.advanceTimersByTimeAsync(3500);
+      expect(spawn).toHaveBeenCalledTimes(2);
+      expect(live()?.state).toBe('connecting');
+      expect(live()?.reconnects).toBe(0);
+      expect(logs.filter((l) => l.includes(TRYING_AGAIN))).toEqual([]);
+    });
   });
 });
