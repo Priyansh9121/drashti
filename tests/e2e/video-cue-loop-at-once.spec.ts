@@ -87,11 +87,13 @@ async function goThenLoopAtOnce(win: Page, mediaId: string): Promise<{ goAt: num
   const done = await win.evaluate(
     async ({ cueId, mediaId }) => {
       const d = (globalThis as PageGlobals).drashti;
-      const go = await d.engine.dispatch({ type: 'goVideoCue', cueId });
-      const loop = await d.engine.dispatch({
+      // Send both commands before awaiting replies: a reply round trip can consume Go's lead.
+      const goReply = d.engine.dispatch({ type: 'goVideoCue', cueId });
+      const loopReply = d.engine.dispatch({
         type: 'setBackground',
         background: { kind: 'media', mediaId, media: 'video', fit: 'fill', loop: true },
       });
+      const [go, loop] = await Promise.all([goReply, loopReply]);
       return { go: go.ok, loop: loop.ok, at: Date.now() };
     },
     { cueId: cue.id, mediaId },
