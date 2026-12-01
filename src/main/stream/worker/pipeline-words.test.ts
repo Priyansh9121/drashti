@@ -185,6 +185,39 @@ describe('why a connection stopped, when its FFmpeg’s exit is told before its 
       expect(logs.join('\n')).not.toContain(KEY);
     });
 
+    it('handles an initial spawn with absent stdio before its error and close, without throwing or starting an encoder', async () => {
+      fakeClock();
+      const child = exitFirstChild();
+      const streams = { stdin: child.stdin, stdout: child.stdout, stderr: child.stderr };
+      Object.assign(child, { stdin: null, stdout: null, stderr: null });
+      spawn.mockReturnValue(child);
+      const seen: { live: WorkerLive | null } = { live: null };
+      const logs: string[] = [];
+      const p = new StreamPipeline({
+        status: (s) => {
+          seen.live = s.live;
+        },
+        log: (_level, line) => {
+          logs.push(line);
+        },
+      });
+      try {
+        await p.start({ ffmpeg: 'placeholder-ffmpeg', platform: process.platform, preset, encoder: 'libx264', caFile: null });
+        expect(() => p.goLive('rtmp://127.0.0.1:1935/live2', KEY)).not.toThrow();
+        await failedStart(child);
+        expect(seen.live?.state).toBe('reconnecting');
+        expect(seen.live?.reconnects).toBe(1);
+        expect(seen.live?.retryAt).toBe(Date.now() + 1000);
+        expect(logs.filter((l) => l.startsWith('Encoding started'))).toEqual([]);
+      } finally {
+        Object.assign(child, streams);
+        p.stop();
+        streams.stdin.destroy();
+        streams.stdout.destroy();
+        streams.stderr.destroy();
+      }
+    });
+
     it('retries a failed retry child once with the original next backoff, without starting an encoder', async () => {
       fakeClock();
       const { live, logs } = await goLive('rtmp://127.0.0.1:1935/live2');
