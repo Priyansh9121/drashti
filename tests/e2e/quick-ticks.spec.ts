@@ -79,25 +79,43 @@ async function firstHandledLast(app: ElectronApplication, channel: string, ms: n
 }
 
 /**
- * The main process refuses the next request on this channel, `ms` late, as it refuses a change it cannot make; every
- * one after it goes to it as before, at once.
+ * Hold the next refusal until the test has observed the optimistic state. A timed delay can expire before a slow
+ * click returns. Each handle owns its wrapper; releasing an unused refusal restores the real handler too.
  */
-async function refusedOnce(app: ElectronApplication, channel: string, ms: number): Promise<void> {
-  await app.evaluate(
-    ({ ipcMain }, { channel, ms }) => {
-      type Handler = (...args: unknown[]) => unknown;
-      const handlers = (ipcMain as unknown as { _invokeHandlers?: Map<string, Handler> })._invokeHandlers;
-      const run = handlers?.get(channel);
-      if (!handlers || !run) throw new Error(`No handler to refuse for ${channel}`);
-      handlers.set(channel, async () => {
-        handlers.set(channel, run);
-        // eslint-disable-next-line no-restricted-syntax -- in the main process: the refusal held back, as a busy one is
-        await new Promise((resolve) => setTimeout(resolve, ms));
-        return { ok: false, message: 'Placeholder: that change cannot be made now.' };
-      });
-    },
-    { channel, ms },
-  );
+async function refusedOnce(app: ElectronApplication, channel: string) {
+  const control = await app.evaluateHandle(({ ipcMain }, channel) => {
+    type Handler = (...args: unknown[]) => unknown;
+    const handlers = (ipcMain as unknown as { _invokeHandlers?: Map<string, Handler> })._invokeHandlers;
+    const run = handlers?.get(channel);
+    if (!handlers || !run) throw new Error(`No handler to refuse for ${channel}`);
+    let resume!: () => void;
+    const held = new Promise<void>((resolve) => {
+      resume = resolve;
+    });
+    const control = {
+      received: false,
+      released: false,
+      release: () => {
+        if (handlers.get(channel) === refuse) handlers.set(channel, run);
+        control.released = true;
+        resume();
+      },
+    };
+    const refuse = async () => {
+      control.received = true;
+      if (handlers.get(channel) === refuse) handlers.set(channel, run);
+      await held;
+      return { ok: false, message: 'Placeholder: that change cannot be made now.' };
+    };
+    handlers.set(channel, refuse);
+    return control;
+  }, channel);
+  return {
+    received: () => control.evaluate((held) => held.received),
+    state: () => control.evaluate((held) => ({ received: held.received, released: held.released })),
+    release: () => control.evaluate((held) => held.release()),
+    dispose: () => control.dispose(),
+  };
 }
 
 /** Whether the request firstHandledLast held back has been handled. */
@@ -223,25 +241,86 @@ test('a tick the main process refuses goes back once refused; refused with anoth
   const { groupId, picker, box } = await hallLanguages(win);
   const some = picker.getByTestId('languages-some');
   const all = picker.getByTestId('languages-all');
+  const refusals: Awaited<ReturnType<typeof refusedOnce>>[] = [];
+  let cleanupError: PromiseRejectedResult | undefined;
+  try {
+    // Refused: shown at once, then back as it was once the refusal comes, saying why; nothing saved.
+    const first = await refusedOnce(app, LANGUAGES);
+    refusals.push(first);
+    await some.click();
+    await expect.poll(first.received, SAVED).toBe(true);
+    await expect(some).toBeChecked();
+    expect(await savedLanguages(win, groupId)).toBeNull();
+    expect(await first.state()).toEqual({ received: true, released: false });
+    await test.info().attach('refusal-first-pending.json', {
+      body: Buffer.from(
+        JSON.stringify({
+          barrier: await first.state(),
+          some: await some.isChecked(),
+          saved: await savedLanguages(win, groupId),
+        }),
+      ),
+      contentType: 'application/json',
+    });
+    await first.release();
+    await expect(win.getByRole('dialog', { name: 'Screens' })).toContainText(
+      'Placeholder: that change cannot be made now.',
+    );
+    await expect(all).toBeChecked();
+    expect(await savedLanguages(win, groupId)).toBeNull();
 
-  // Refused: shown at once, then back as it was once the refusal comes, saying why; nothing saved.
-  await refusedOnce(app, LANGUAGES, LATE_MS);
-  await some.click();
-  await expect(some).toBeChecked();
-  await expect(win.getByRole('dialog', { name: 'Screens' })).toContainText(
-    'Placeholder: that change cannot be made now.',
-  );
-  await expect(all).toBeChecked();
-  expect(await savedLanguages(win, groupId)).toBeNull();
-
-  // Refused, with Hindi off straight after: that goes once the refusal has come, made to what the boxes showed,
-  // and the boxes end on what the main process saved.
-  await refusedOnce(app, LANGUAGES, LATE_MS);
-  await some.click();
-  await box('Hindi').click();
-  await expect.poll(() => savedLanguages(win, groupId), SAVED).toEqual(['gu', 'translit', 'en']);
-  await expect(some).toBeChecked();
-  await expect(box('Hindi')).not.toBeChecked();
-  await expect(box('English')).toBeChecked();
-  await app.close();
+    // Refused, with Hindi off straight after: that goes once the refusal has come, made to what the boxes showed,
+    // and the boxes end on what the main process saved.
+    const second = await refusedOnce(app, LANGUAGES);
+    refusals.push(second);
+    await some.click();
+    await expect.poll(second.received, SAVED).toBe(true);
+    await box('Hindi').click();
+    await expect(some).toBeChecked();
+    await expect(box('Hindi')).not.toBeChecked();
+    await expect(box('English')).toBeChecked();
+    expect(await savedLanguages(win, groupId)).toBeNull();
+    expect(await second.state()).toEqual({ received: true, released: false });
+    await test.info().attach('refusal-second-pending.json', {
+      body: Buffer.from(
+        JSON.stringify({
+          barrier: await second.state(),
+          some: await some.isChecked(),
+          hindi: await box('Hindi').isChecked(),
+          english: await box('English').isChecked(),
+          saved: await savedLanguages(win, groupId),
+        }),
+      ),
+      contentType: 'application/json',
+    });
+    await second.release();
+    await expect.poll(() => savedLanguages(win, groupId), SAVED).toEqual(['gu', 'translit', 'en']);
+    await expect(some).toBeChecked();
+    await expect(box('Hindi')).not.toBeChecked();
+    await expect(box('English')).toBeChecked();
+  } finally {
+    const released = await Promise.allSettled(
+      refusals.map(async (refusal) => {
+        try {
+          await refusal.release();
+        } finally {
+          await refusal.dispose();
+        }
+      }),
+    );
+    const closed = await Promise.allSettled([app.close()]);
+    const errors = [...released, ...closed].filter((result) => result.status === 'rejected');
+    const firstError = errors[0];
+    if (firstError) {
+      cleanupError = firstError;
+      await test
+        .info()
+        .attach('refusal-cleanup-errors.json', {
+          body: Buffer.from(JSON.stringify(errors.map((result) => String(result.reason)))),
+          contentType: 'application/json',
+        })
+        .catch(() => undefined);
+    }
+  }
+  if (cleanupError) throw cleanupError.reason;
 });
