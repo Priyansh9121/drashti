@@ -306,3 +306,7 @@ ui2: 2026-12-01 09:41:40 AEDT — NativeMac142237457861/run46526160091 selected-
 ui2: 2026-12-01 10:00:22 AEDT — Monitoring checkpoint: fresh metadata2026-12-01 10:00:06 AEDT confirms run46526160091 attempt1/native142237457861 still ACTIVE in full repeat3 E2E. Ubuntu10422actualpasses/32inheritedskips and secret gates SUCCESS; selected-unit STEP success, actual native649x3/519 expected-case identities still wait for completed raw log. Same clean frozen0ddab81dec2d5556a1b6d18956c98ef5be9f18d2; no source mutation, local-gate repeat, further request or workflow rerun. GLOBAL MAC SLOT1 still occupied. Thursdayfreeze/publicationUNSET and source/CI history retained.
 
 ui2: 2026-12-01 10:03:16 AEDT — Owner low-usage continuation received: A11%remaining/NOT1%, B STANDBY. No new chats/subagents/tasks; finish current frozen CI only, no new allowance. Updated prepared worker handover release/a25-handover/workers/ui2-thursday-resume.md with exact clean head/tree, actual run/jobs, complete13spec/13unit/repeat3 manifest+519EXPECTEDidentities, lifetimeW5/M4/currentMac1of1used, claims/MUST/integration holds and read-only next commands. LOW_USAGE_STOP absent at checkpoint; on flag/lead1% stop finalize handover and end without cancelling CI. Current run46526160091 still active; native counts pending.
+
+ui2: 2026-12-01 11:58:18 AEDT — Actual native log job142237457861: E2Epassed[519], failed[], flaky[], skipped[], retries0; units[649, 649, 649]; identity/manifest errors=[].
+
+ui2: 2026-12-01 11:58:18 AEDT — STOP: whole workflow/log identities VERIFIED SUCCESS
