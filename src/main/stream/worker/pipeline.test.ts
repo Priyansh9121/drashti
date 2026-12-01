@@ -1,6 +1,13 @@
 import { type ChildProcess, spawn, spawnSync } from 'node:child_process';
+import { createHash, randomUUID } from 'node:crypto';
+import { type EventEmitter, errorMonitor } from 'node:events';
 import {
   existsSync,
+  mkdirSync,
+  realpathSync,
+  lstatSync,
+  linkSync,
+  unlinkSync,
   fdatasync,
   mkdtempSync,
   readdirSync,
@@ -11,7 +18,7 @@ import {
 } from 'node:fs';
 import { createServer } from 'node:net';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { join, relative, resolve, isAbsolute } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import { STREAM_PRESETS } from '../../../shared/stream';
 import type { MkvCluster } from './mkv';
@@ -268,61 +275,431 @@ describe.skipIf(!ffmpegHere(ffmpeg))('the stream pipeline, with FFmpeg', () => {
 
   it('the key goes to FFmpeg apart from the address (-rtmp_playpath): what FFmpeg itself says never holds it, and the listener gets the stream by it (Session 28, decision 17)', async () => {
     dir = mkdtempSync(join(tmpdir(), 'drashti-pipeline-'));
-    const port = await freePort();
-    const said: string[] = [];
-    const seen: { state: string } = { state: '' };
-    const p = new StreamPipeline({
-      status: (st) => {
-        seen.state = st.live.state;
-      },
-      log: () => undefined,
-      connectionLine: (line) => said.push(line),
-    });
-    await p.start({ ffmpeg, platform: process.platform, preset, encoder: null, caFile: null });
-    const { stop } = feed(p);
-    let heard = '';
-    try {
-      // Nothing listening yet: FFmpeg says it cannot connect, naming the address.
-      p.goLive(`rtmp://127.0.0.1:${port}/live2`, KEY);
-      await until('a refused connection', () => seen.state === 'reconnecting');
-      // Then the listener, which warns of any other stream name than its own (live2/KEY).
-      const listening = spawn(
-        ffmpeg,
-        [
-          '-hide_banner',
-          '-loglevel',
-          'info',
-          '-listen',
-          '1',
-          '-i',
-          `rtmp://127.0.0.1:${port}/live2/${KEY}`,
-          '-c',
-          'copy',
-          '-f',
-          'flv',
-          '-y',
-          join(dir, 'got.flv'),
-        ],
-        { stdio: ['ignore', 'ignore', 'pipe'], env: withoutReport() },
-      );
-      children.push(listening);
-      listening.stderr.on('data', (d: Buffer) => {
-        heard += d.toString();
+    // Diagnostic-only, per-case state: no key/path is retained in an event or dedup cache.
+    function makeDiagnostic(key: string, folder: string) {
+      const started = performance.now();
+      const secrets = [
+        ...new Set([key, folder, folder.replaceAll('\\', '/'), folder.replaceAll('\\', '\\\\')]),
+      ]
+        .filter(Boolean)
+        .sort((a, b) => b.length - a.length);
+      const redact = (text: string) =>
+        secrets.reduce((safe, secret) => safe.replaceAll(secret, '[redacted]'), text);
+      const events: string[] = [];
+      const dropped = { events: 0, recordsTruncated: 0, oversizedLines: 0, incompleteLines: 0 };
+      let suppressedStatuses = 0;
+      const lastStatuses = new Map<string, string>();
+      let pendingBytes = 0;
+      const frames: { end: () => void }[] = [];
+      const record = (text: string) => {
+        if (events.length >= 160) {
+          dropped.events++;
+          return;
+        }
+        const safe = `${(performance.now() - started).toFixed(3)}ms ${redact(text)}`;
+        if (safe.length > 512) dropped.recordsTruncated++;
+        events.push(safe.slice(0, 512));
+      };
+      const stderr = (label: string) => {
+        const safeLabel = redact(label).slice(0, 80);
+        let pending = Buffer.alloc(0);
+        let discard = false;
+        let ended = false;
+        const framed = {
+          push(chunk: Buffer) {
+            if (ended) return;
+            let offset = 0;
+            while (offset < chunk.length) {
+              const newline = chunk.indexOf(10, offset);
+              const end = newline < 0 ? chunk.length : newline;
+              const part = chunk.subarray(offset, end);
+              if (!discard) {
+                if (pendingBytes + part.length > 8192) {
+                  pendingBytes -= pending.length;
+                  pending = Buffer.alloc(0);
+                  discard = true;
+                  dropped.oversizedLines++;
+                } else {
+                  pending = Buffer.concat([pending, part]);
+                  pendingBytes += part.length;
+                }
+              }
+              if (newline >= 0) {
+                if (!discard) record(`stderr ${safeLabel}: ${pending.toString('utf8').replace(/\r$/u, '')}`);
+                pendingBytes -= pending.length;
+                pending = Buffer.alloc(0);
+                discard = false;
+              }
+              offset = newline < 0 ? chunk.length : newline + 1;
+            }
+          },
+          end() {
+            if (ended) return;
+            ended = true;
+            if (pending.length || discard) dropped.incompleteLines++;
+            pendingBytes -= pending.length;
+            pending = Buffer.alloc(0);
+            discard = false;
+          },
+        };
+        frames.push(framed);
+        return framed;
+      };
+      const snapshot = () => ({
+        events: [...events],
+        dropped: { ...dropped },
+        suppressedStatuses,
+        pendingBytes,
       });
-      await until('on air', () => seen.state === 'live', 40_000);
-      await sleep(1500);
-      p.endLive();
-    } finally {
-      stop();
-      p.stop();
+      let originalFailure = false;
+      const capture = (caseId: string, sourceFile: string) => {
+        if (!['pipeline-playpath', 'rtmps-several'].includes(caseId)) throw new Error('CAPTURE_CASE');
+        if (
+          !['src/main/stream/worker/pipeline.test.ts', 'src/main/stream/worker/rtmps.test.ts'].includes(
+            sourceFile,
+          )
+        )
+          throw new Error('CAPTURE_SOURCE');
+        const project = realpathSync(process.cwd());
+        const scratchRoot = join(project, '.scratch');
+        const scratch = join(scratchRoot, 'a25-stream-diagnostic');
+        for (const directory of [scratchRoot, scratch]) {
+          if (existsSync(directory)) {
+            const entry = lstatSync(directory);
+            if (entry.isSymbolicLink() || !entry.isDirectory()) throw new Error('CAPTURE_ROOT');
+          } else {
+            mkdirSync(directory, { mode: 0o700 });
+          }
+          if (realpathSync(directory) !== directory) throw new Error('CAPTURE_ROOT');
+        }
+        const canonicalScratch = scratch;
+        const withinScratch = (path: string) => {
+          const part = relative(canonicalScratch, path);
+          return (
+            part !== '' &&
+            part !== '..' &&
+            !part.startsWith('../') &&
+            !part.startsWith('..\\') &&
+            !isAbsolute(part)
+          );
+        };
+        const sourceSha256 = createHash('sha256')
+          .update(readFileSync(resolve(project, sourceFile)))
+          .digest('hex');
+        const requested = process.env['DRASHTI_STREAM_DIAGNOSTIC_RUN_DIR'];
+        let runDir: string;
+        if (requested) {
+          runDir = realpathSync(resolve(requested));
+          if (!withinScratch(runDir)) throw new Error('CAPTURE_ROOT');
+        } else {
+          const parent = join(canonicalScratch, sourceSha256);
+          mkdirSync(parent, { recursive: true, mode: 0o700 });
+          const canonicalParent = realpathSync(parent);
+          if (!withinScratch(canonicalParent)) throw new Error('CAPTURE_ROOT');
+          const runId = `unbound-${String(process.pid)}-${randomUUID()}`;
+          runDir = join(canonicalParent, runId);
+          mkdirSync(runDir, { mode: 0o700 });
+          writeFileSync(
+            join(runDir, 'run-manifest.json'),
+            JSON.stringify({
+              schema: 1,
+              kind: 'automatic-capture',
+              binding: 'source-file-only',
+              runId,
+              sourceHead: null,
+              sourceTree: null,
+              sourceFiles: { [sourceFile]: { sha256: sourceSha256 } },
+            }) + '\n',
+            { flag: 'wx', mode: 0o400 },
+          );
+        }
+        const manifestPath = join(runDir, 'run-manifest.json');
+        if (lstatSync(manifestPath).isSymbolicLink() || statSync(manifestPath).size > 1024 * 1024)
+          throw new Error('CAPTURE_MANIFEST');
+        const manifestBytes = readFileSync(manifestPath);
+        if (manifestBytes.byteLength > 1024 * 1024) throw new Error('CAPTURE_MANIFEST');
+        const parsed: unknown = JSON.parse(manifestBytes.toString('utf8'));
+        if (parsed === null || typeof parsed !== 'object' || Array.isArray(parsed))
+          throw new Error('CAPTURE_MANIFEST');
+        const manifest = parsed as Record<string, unknown>;
+        const runId = manifest['runId'];
+        if (manifest['schema'] !== 1 || typeof runId !== 'string' || !/^[A-Za-z0-9-]{1,80}$/u.test(runId))
+          throw new Error('CAPTURE_MANIFEST');
+        const files = manifest['sourceFiles'];
+        if (files === null || typeof files !== 'object' || Array.isArray(files))
+          throw new Error('CAPTURE_MANIFEST');
+        const file = (files as Record<string, unknown>)[sourceFile];
+        if (
+          file === null ||
+          typeof file !== 'object' ||
+          (file as Record<string, unknown>)['sha256'] !== sourceSha256
+        )
+          throw new Error('CAPTURE_SOURCE');
+        const bound =
+          manifest['kind'] === 'full-src-unit-diagnostic' && manifest['binding'] === 'git-head-tree';
+        const unbound =
+          ['automatic-capture', 'capture-contract'].includes(String(manifest['kind'])) &&
+          manifest['binding'] === 'source-file-only';
+        if (!bound && !unbound) throw new Error('CAPTURE_MANIFEST');
+        const sourceHead = bound ? manifest['sourceHead'] : null;
+        const sourceTree = bound ? manifest['sourceTree'] : null;
+        if (
+          bound &&
+          (typeof sourceHead !== 'string' ||
+            !/^[0-9a-f]{40}$/u.test(sourceHead) ||
+            typeof sourceTree !== 'string' ||
+            !/^[0-9a-f]{40}$/u.test(sourceTree))
+        )
+          throw new Error('CAPTURE_MANIFEST');
+        const runManifestSha256 = createHash('sha256').update(manifestBytes).digest('hex');
+        const payload =
+          redact(
+            JSON.stringify(
+              {
+                schema: 1,
+                caseId,
+                runId,
+                binding: bound ? 'git-head-tree' : 'source-file-only',
+                sourceHead,
+                sourceTree,
+                sourceFile,
+                sourceSha256,
+                runManifestSha256,
+                snapshot: snapshot(),
+              },
+              null,
+              2,
+            ),
+          ) + '\n';
+        const bytes = Buffer.byteLength(payload, 'utf8');
+        if (bytes > 512 * 1024) throw new Error('CAPTURE_SIZE');
+        const nonce = randomUUID();
+        const staged = join(runDir, `.snapshot-tmp-${nonce}`);
+        const final = join(runDir, `${caseId}-${String(process.pid)}-${nonce}.snapshot.json`);
+        let created = false;
+        try {
+          writeFileSync(staged, payload, { flag: 'wx', mode: 0o400 });
+          created = true;
+          linkSync(staged, final);
+        } finally {
+          if (created) unlinkSync(staged);
+        }
+        return {
+          artifact: redact(relative(project, final)),
+          sha256: createHash('sha256').update(payload).digest('hex'),
+          bytes,
+          caseId: redact(caseId),
+          runId: redact(runId),
+        };
+      };
+      return {
+        stage: record,
+        status(components: Record<string, unknown>) {
+          for (const [name, value] of Object.entries(components)) {
+            const componentName = redact(name).slice(0, 80);
+            const safe = redact(JSON.stringify(value));
+            const fingerprint = createHash('sha256').update(safe).digest('hex');
+            if (lastStatuses.get(componentName) === fingerprint) {
+              suppressedStatuses++;
+              continue;
+            }
+            lastStatuses.set(componentName, fingerprint);
+            record(`status ${componentName} ${safe}`);
+          }
+        },
+        stderr,
+        child(label: string, child: ChildProcess) {
+          record(`child ${label}: created pid=${String(child.pid ?? 'none')}`);
+          child.once('spawn', () => record(`child ${label}: spawn pid=${String(child.pid ?? 'none')}`));
+          (child as EventEmitter).on(errorMonitor, (error: Error) =>
+            record(`child ${label}: spawn error ${error.message}`),
+          );
+          child.once('exit', (code, signal) =>
+            record(`child ${label}: exit code=${String(code)} signal=${String(signal)}`),
+          );
+          child.once('close', (code, signal) =>
+            record(`child ${label}: close code=${String(code)} signal=${String(signal)}`),
+          );
+          const framed = stderr(label);
+          child.stderr?.on('data', (chunk: Buffer) => framed.push(chunk));
+          child.stderr?.once('end', () => framed.end());
+          child.stderr?.once('close', () => framed.end());
+        },
+        snapshot,
+        attach(error: unknown) {
+          originalFailure = true;
+          for (const framed of frames) framed.end();
+          if (error !== null && (typeof error === 'object' || typeof error === 'function')) {
+            try {
+              Object.defineProperty(error, 'streamDiagnostic', {
+                value: snapshot(),
+                enumerable: true,
+                configurable: true,
+              });
+            } catch {
+              // A frozen original error is still rethrown unchanged; the bounded console snapshot remains.
+            }
+          }
+        },
+        print(caseId: string, sourceFile: string) {
+          for (const framed of frames) framed.end();
+          try {
+            const receipt = capture(caseId, sourceFile);
+            console.info('[a25-stream-diagnostic]', redact(JSON.stringify(receipt)));
+            return receipt;
+          } catch {
+            console.error('[a25-stream-diagnostic-capture-error] CAPTURE_IO');
+            if (!originalFailure) throw new Error('Stream diagnostic capture failed (CAPTURE_IO)');
+            return null;
+          }
+        },
+      };
     }
-    // The listener's file, once what it got is written.
-    await sleep(1000);
-    expect(said.length).toBeGreaterThan(0);
-    expect(said.join('\n')).not.toContain(KEY);
-    expect(said.join('\n')).toContain(`127.0.0.1:${String(port)}`);
-    expect(heard).not.toContain('Unexpected stream');
-    expect(statSync(join(dir, 'got.flv')).size).toBeGreaterThan(1000);
+    // Meaningful privacy/bounds proof within the owned case; a fresh recorder cannot pollute native evidence.
+    const proof = makeDiagnostic(KEY, dir);
+    const proofStderr = proof.stderr('privacy-proof');
+    proofStderr.push(Buffer.from(`split ${KEY.slice(0, 11)}`));
+    expect(proof.snapshot().events).toEqual([]);
+    proofStderr.push(Buffer.from(`${KEY.slice(11)} ${dir}\r\n`));
+    const privateState = { stage: `${KEY} ${dir}` };
+    proof.status(privateState);
+    proof.status(privateState);
+    expect(proof.snapshot().suppressedStatuses).toBe(1);
+    const another = proof.stderr('aggregate-bound-proof');
+    proofStderr.push(Buffer.alloc(5000, 120));
+    another.push(Buffer.alloc(4000, 121));
+    expect(proof.snapshot().pendingBytes).toBeLessThanOrEqual(8192);
+    another.push(Buffer.from(`${KEY}\n`));
+    proofStderr.push(Buffer.from('\n'));
+    another.push(Buffer.from(`unfinished ${KEY}`));
+    another.end();
+    for (let n = 0; n < 170; n++) proof.stage(`${n} ${'x'.repeat(700)} ${KEY} ${dir}`);
+    const cause = new Error('unchanged diagnostic proof cause');
+    const original = Object.assign(new Error('unchanged diagnostic proof message'), { cause });
+    proof.attach(original);
+    expect(original.message).toBe('unchanged diagnostic proof message');
+    expect(original.cause).toBe(cause);
+    expect(Object.hasOwn(original, 'streamDiagnostic')).toBe(true);
+    expect(() => proof.attach(Object.freeze(new Error('frozen proof')))).not.toThrow();
+    const proofSnapshot = proof.snapshot();
+    const proofText = JSON.stringify(proofSnapshot);
+    expect(proofText.includes(KEY)).toBe(false);
+    expect(proofText.includes(dir)).toBe(false);
+    expect(proofText.includes('unfinished')).toBe(false);
+    expect(proofSnapshot.events).toHaveLength(160);
+    expect(proofSnapshot.events.every((event) => event.length <= 512)).toBe(true);
+    expect(proofSnapshot.dropped.events).toBeGreaterThan(0);
+    expect(proofSnapshot.dropped.recordsTruncated).toBeGreaterThan(0);
+    expect(proofSnapshot.dropped.oversizedLines).toBe(1);
+    expect(proofSnapshot.dropped.incompleteLines).toBe(1);
+    expect(proofSnapshot.pendingBytes).toBe(0);
+    // A long common message cannot hide a changed final destination or trailing error.
+    const tailProof = makeDiagnostic(KEY, dir);
+    const longMessage = 'same bounded explanatory prefix '.repeat(40);
+    tailProof.status({ message: longMessage, core: { lastDestination: 'connecting' }, error: null });
+    tailProof.status({
+      message: longMessage,
+      core: { lastDestination: 'live' },
+      error: 'late diagnostic proof error',
+    });
+    const tailSnapshot = tailProof.snapshot();
+    expect(tailSnapshot.suppressedStatuses).toBe(1);
+    expect(tailSnapshot.events.filter((event) => event.includes('status core '))).toHaveLength(2);
+    expect(tailSnapshot.events.some((event) => event.includes('"lastDestination":"live"'))).toBe(true);
+    expect(tailSnapshot.events.some((event) => event.includes('late diagnostic proof error'))).toBe(true);
+    const diagnostic = makeDiagnostic(KEY, dir);
+    diagnostic.stage('case started; bounded privacy proof passed');
+    try {
+      const port = await freePort();
+      const said: string[] = [];
+      const seen: { state: string } = { state: '' };
+      const p = new StreamPipeline({
+        status: (st) => {
+          seen.state = st.live.state;
+          diagnostic.status({
+            core: {
+              encoding: st.encoding,
+              live: [st.live.state, st.live.health, st.live.reconnects, st.live.retryAt],
+              destinations: st.destinations.map((d) => [d.id, d.state, d.health, d.reconnects, d.retryAt]),
+              recording: st.recording.state,
+              hasError: st.error !== null,
+            },
+            error: st.error,
+            liveMessage: st.live.message,
+            ...Object.fromEntries(
+              st.destinations.map((d, index) => [`destinationMessage${String(index)}`, d.message]),
+            ),
+          });
+        },
+        log: (_level, line) => diagnostic.stage(`pipeline log ${line}`),
+        connectionLine: (line) => {
+          said.push(line);
+          diagnostic.stage(`connection ${line}`);
+        },
+      });
+      diagnostic.stage(`pipeline start; port=${String(port)}`);
+      await p.start({ ffmpeg, platform: process.platform, preset, encoder: null, caFile: null });
+      diagnostic.stage('pipeline start resolved');
+      const { stop } = feed(p);
+      diagnostic.stage('feed started');
+      let heard = '';
+      try {
+        // Nothing listening yet: FFmpeg says it cannot connect, naming the address.
+        diagnostic.stage('goLive called before listener');
+        p.goLive(`rtmp://127.0.0.1:${port}/live2`, KEY);
+        diagnostic.stage('waiting for refused connection');
+        await until('a refused connection', () => seen.state === 'reconnecting');
+        diagnostic.stage('refused connection observed; listener spawn follows');
+        // Then the listener, which warns of any other stream name than its own (live2/KEY).
+        const listening = spawn(
+          ffmpeg,
+          [
+            '-hide_banner',
+            '-loglevel',
+            'info',
+            '-listen',
+            '1',
+            '-i',
+            `rtmp://127.0.0.1:${port}/live2/${KEY}`,
+            '-c',
+            'copy',
+            '-f',
+            'flv',
+            '-y',
+            join(dir, 'got.flv'),
+          ],
+          { stdio: ['ignore', 'ignore', 'pipe'], env: withoutReport() },
+        );
+        children.push(listening);
+        diagnostic.child('playpath-listener', listening);
+        listening.stderr.on('data', (d: Buffer) => {
+          heard += d.toString();
+        });
+        diagnostic.stage('waiting for on air');
+        await until('on air', () => seen.state === 'live', 40_000);
+        diagnostic.stage('on air observed');
+        await sleep(1500);
+        p.endLive();
+      } finally {
+        diagnostic.stage('original feed/pipeline cleanup');
+        stop();
+        p.stop();
+      }
+      // The listener's file, once what it got is written.
+      await sleep(1000);
+      expect(said.length).toBeGreaterThan(0);
+      expect(said.join('\n')).not.toContain(KEY);
+      expect(said.join('\n')).toContain(`127.0.0.1:${String(port)}`);
+      expect(heard).not.toContain('Unexpected stream');
+      expect(statSync(join(dir, 'got.flv')).size).toBeGreaterThan(1000);
+      diagnostic.stage('all original playpath assertions passed');
+    } catch (error: unknown) {
+      diagnostic.stage(`caught ${error instanceof Error ? error.message : String(error)}`);
+      diagnostic.attach(error);
+      throw error;
+    } finally {
+      diagnostic.print('pipeline-playpath', 'src/main/stream/worker/pipeline.test.ts');
+    }
   }, 90_000);
 
   it('records without going live; when the disk runs low the recording stops and says why, and the stream goes on', async () => {
