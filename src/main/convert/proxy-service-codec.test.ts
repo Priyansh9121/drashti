@@ -621,11 +621,39 @@ describe('a way back to the original once a codec copy is ready (N34 S2)', () =>
     expect(state(slowRun)).toMatchObject({ state: 'ready', readyMediaId: 'copy', message: null });
     expect(state(slowRun)).not.toHaveProperty('stoppable');
     slowRun.close();
+    // Used, never kept as ready: the user's Stop is still the kept word (the lead's ruling on streamdiag's NIT 2).
     expect(keptOf(lib.kept()).get('source')).toMatchObject({
-      stopped: false,
+      stopped: true,
       readyId: 'copy',
       copySha: COPY_SHA,
     });
+    await new Promise((resolve) => setTimeout(resolve, 30));
+    expect(lib.queued).toHaveLength(1);
+  });
+  it('the user’s Stop outlasts a slow spell: on a run that is not slow again the copy is stopped, until Retry (the lead’s ruling on streamdiag’s NIT 2)', async () => {
+    const lib = library(VP9_4K(60));
+    const first = await codecCopyReady(lib);
+    expect(first.stop('source')).toBe(true);
+    first.close();
+    // The slow spell: the copy plays.
+    const slowRun = lib.open(() => TWO_CORES);
+    expect(slowRun.readyFor('source')).toEqual({ mediaId: 'copy', message: null });
+    slowRun.close();
+    // Not slow again: the original plays, and the panel says the copy was stopped, as before the slow spell.
+    const normal = lib.open(() => VP9_SOFT);
+    expect(normal.readyFor('source')).toEqual({ mediaId: 'source', message: null });
+    expect(state(normal)).toMatchObject({
+      state: 'stopped',
+      readyMediaId: 'copy',
+      message: 'The lighter copy was stopped. Press Retry to use it again.',
+    });
+    expect(normal.readyFor('source')).toEqual({ mediaId: 'source', message: null });
+    // Retry, and only Retry, uses the copy again: the same copy, never made again.
+    expect(normal.get('source', true)).toMatchObject({
+      ok: true,
+      proxy: { state: 'ready', readyMediaId: 'copy', stoppable: true },
+    });
+    expect(normal.readyFor('source')).toEqual({ mediaId: 'copy', message: null });
     await new Promise((resolve) => setTimeout(resolve, 30));
     expect(lib.queued).toHaveLength(1);
   });
@@ -644,6 +672,15 @@ describe('a way back to the original once a codec copy is ready (N34 S2)', () =>
     expect(service.readyFor('source')).toEqual({ mediaId: 'source', message: null });
     computer = { ...VP9_SOFT, softwareVideo: true };
     expect(service.readyFor('source')).toEqual({ mediaId: 'copy', message: null });
+    expect(state(service)).toMatchObject({ state: 'ready', readyMediaId: 'copy', message: null });
+    expect(keptOf(lib.kept()).get('source')).toMatchObject({ stopped: true, readyId: 'copy' });
+    // Not slow again (a test's turn: the Stop was never wiped, in this run either).
+    computer = VP9_SOFT;
+    expect(service.readyFor('source')).toEqual({ mediaId: 'source', message: null });
+    expect(state(service)).toMatchObject({
+      state: 'stopped',
+      message: 'The lighter copy was stopped. Press Retry to use it again.',
+    });
     expect(lib.queued).toHaveLength(1);
   });
 });
