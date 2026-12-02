@@ -57,8 +57,8 @@ export interface VideoCopyIpcDeps {
  * is asked here, as for DRASHTI_TEST_GPU_SAID, and a packaged Drashti's switches give no DRASHTI_TEST_* either.
  * Chromium's question, its answer and the HEVC page are untouched.
  */
-export function copiesTestComputer(packaged: boolean, switches: Switches): ProxyComputer | null {
-  if (packaged || switches('DRASHTI_TEST_DECODE_HARDWARE') !== 'none') return null;
+export function copiesTestComputer(packaged: boolean, sw: Switches): ProxyComputer | null {
+  if (packaged || sw('DRASHTI_TEST_DECODE_HARDWARE') !== 'none') return null;
   return {
     logicalCores: 4,
     softwareVideo: false,

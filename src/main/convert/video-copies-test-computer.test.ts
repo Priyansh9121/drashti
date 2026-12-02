@@ -1,4 +1,5 @@
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import type * as Os from 'node:os';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -8,6 +9,7 @@ import type { CopyOptions, FitResult } from './convert-service';
 import { DECODE_PROFILE_NAMES } from './decode-hardware';
 import type { MediaInfo } from './plan';
 import { codecGateOn, codecWants, slowComputer, type ProxyComputer } from './proxy-plan';
+import type * as ProxyServiceModule from './proxy-service';
 import type { ProxyDeps } from './proxy-service';
 import { copiesTestComputer, registerVideoCopies, type VideoCopyIpcDeps } from './video-copies-ipc';
 
@@ -24,7 +26,7 @@ import { copiesTestComputer, registerVideoCopies, type VideoCopyIpcDeps } from '
 
 const { made } = vi.hoisted(() => ({ made: { computer: null as null | (() => ProxyComputer) } }));
 vi.mock('node:os', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('node:os')>()),
+  ...(await importOriginal<typeof Os>()),
   availableParallelism: () => 2,
 }));
 vi.mock('../ipc/handle', () => ({ handle: vi.fn() }));
@@ -133,7 +135,7 @@ afterEach(() => {
 
 /** The app's own copy service (not the stand-in) on the spec's file, its conversion a fake that holds until told. */
 async function copyService(computer: ProxyComputer) {
-  const { ProxyService } = await vi.importActual<typeof import('./proxy-service')>('./proxy-service');
+  const { ProxyService } = await vi.importActual<typeof ProxyServiceModule>('./proxy-service');
   const dir = mkdtempSync(join(tmpdir(), 'drashti-test-computer-'));
   cleanup.push(() => {
     rmSync(dir, { recursive: true, force: true });
@@ -252,10 +254,8 @@ describe('under DRASHTI_TEST_DECODE_HARDWARE=none, the spec’s file gets a read
         proxy: { state: 'ready', readyMediaId: 'copy' },
       });
     });
-    expect(service.get('source')).toMatchObject({
-      ok: true,
-      proxy: expect.not.objectContaining({ stoppable: true }),
-    });
+    expect(service.get('source')).toMatchObject({ ok: true, proxy: { state: 'ready' } });
+    expect(service.get('source')).not.toHaveProperty('proxy.stoppable');
     expect(service.stop('source')).toBe(false);
   });
 });
