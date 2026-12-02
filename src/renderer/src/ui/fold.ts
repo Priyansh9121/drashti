@@ -267,10 +267,13 @@ function glideAfter(
       const from = by[i] ?? 0;
       if (from === 0 || !part.isConnected) continue;
       if (lease && !lease.current()) return;
-      const animation = part.animate([{ transform: `translateY(${String(from)}px)` }, { transform: 'none' }], {
-        duration: time,
-        easing: curve,
-      });
+      const animation = part.animate(
+        [{ transform: `translateY(${String(from)}px)` }, { transform: 'none' }],
+        {
+          duration: time,
+          easing: curve,
+        },
+      );
       if (lease) {
         // Own exactly this glide: a later operation on the same root cancels it; its natural end unregisters it.
         const release = lease.own(() => {

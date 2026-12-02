@@ -4,7 +4,7 @@ import { mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { PageGlobals } from './helpers';
-import { importAndGetIds, launchApp, letTimePass, openSection, operatorPage, operatorReady } from './helpers';
+import { importAndGetIds, launchApp, letTimePass, operatorPage, operatorReady } from './helpers';
 import { makeTestImage, makeTestVideo } from './test-media';
 import { dispatch, snapshot } from './time-bar-helpers';
 import { cueReady, setupVideoCue } from './video-cue-helpers';
