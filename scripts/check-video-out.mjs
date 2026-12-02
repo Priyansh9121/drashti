@@ -83,6 +83,22 @@ const nameOf = (rgb) => named(rgb) ?? JSON.stringify(rgb);
 
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
+/**
+ * Whether a program has exited: true at once if it already has, true when it does, false if it has not within ms.
+ * Call it before stopping the program, so its exit is never missed: on Windows kill() ends a program without waiting
+ * for it, and until it has exited it may still hold its files open.
+ */
+function stopped(child, ms) {
+  if (child.exitCode !== null || child.signalCode !== null) return Promise.resolve(true);
+  return new Promise((resolve) => {
+    const timer = setTimeout(() => resolve(false), ms);
+    child.once('exit', () => {
+      clearTimeout(timer);
+      resolve(true);
+    });
+  });
+}
+
 function seen(file) {
   try {
     return JSON.parse(readFileSync(file, 'utf8'));
@@ -199,7 +215,11 @@ async function aloneAsPackaged(dir, sender) {
       timer = setTimeout(() => resolve('still running 30 s after its input ended'), 30_000);
     });
     clearTimeout(timer);
-    if (typeof code !== 'number') child.kill();
+    if (typeof code !== 'number') {
+      const gone = stopped(child, 10_000);
+      child.kill();
+      await gone;
+    }
     const said = out.trim().split(/\r?\n/u).join(' | ') || 'nothing';
     const ok = code === 0 && /^ready$/mu.test(out);
     console.log(
@@ -265,8 +285,15 @@ async function main() {
       }
     }
   } finally {
+    // The receiver writes received.json until it has exited (EBUSY on Windows if the folder goes before it does).
+    const gone = stopped(receiver, 10_000);
     receiver.kill();
-    rmSync(temp, { recursive: true, force: true });
+    if (!(await gone)) problems.push('the receiver did not stop within 10 s of being stopped');
+    try {
+      rmSync(temp, { recursive: true, force: true });
+    } catch (error) {
+      console.log(`could not remove the check's temp folder: ${String(error?.code ?? error)}`);
+    }
   }
   if (platform === 'win32') describeSender(dir, programs.sender);
   const alone = await aloneAsPackaged(dir, programs.sender);
