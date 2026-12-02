@@ -23,8 +23,7 @@
 /* An ancestor never moves a show control. A sheet standing aside for a drag never replays its entrance. */
 [data-structure]:has([data-show-control], [data-a11y-picture]),
 [data-structure][data-aside='true'],
-[role='tabpanel'][data-lively]:has([data-show-control], [data-a11y-picture]),
-[data-item-row][data-lively]:has([data-show-control]) {
+[role='tabpanel'][data-lively]:has([data-show-control], [data-a11y-picture]) {
   animation: none !important;
 }
 @media (prefers-reduced-motion: reduce) {
