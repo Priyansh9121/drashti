@@ -50,8 +50,13 @@ const SIZE = { width: 1280, height: 800 } as const;
 
 type Path = 'kept' | 'plain';
 const OTHER: Record<Path, Path> = { kept: 'plain', plain: 'kept' };
-/** The components each row mounts, by their functions' names (SlideRow.tsx): what tells the switch took. */
+/**
+ * The components each row mounts, by their functions' names (SlideRow.tsx): what tells the switch took. The build
+ * may add a number to a name its own module also binds (Rollup gave `function SlideRow2` and `function SlideRowBody2`
+ * beside `let SlideRow` and `const SlideRowBody`), so a name counts with or without one.
+ */
 const ROW_PARTS = ['SlideRow', 'SlideRowBody', 'SlideRowPlain'] as const;
+const partOf = (name: string): string => name.replace(/\d+$/u, '');
 const PARTS_OF: Record<Path, Record<(typeof ROW_PARTS)[number], number>> = {
   kept: { SlideRow: LONG_ROWS, SlideRowBody: LONG_ROWS, SlideRowPlain: 0 },
   plain: { SlideRow: 0, SlideRowBody: 0, SlideRowPlain: LONG_ROWS },
@@ -443,8 +448,10 @@ test('the first mount of a long kirtan’s rows, today’s row against alpha.25�
           after[k] !== undefined && before[k] !== undefined
             ? r1(((after[k] ?? 0) - (before[k] ?? 0)) * scale)
             : null;
-        const byName = new Map(c.mountedByName);
-        const rowParts = Object.fromEntries(ROW_PARTS.map((n) => [n, byName.get(n) ?? 0]));
+        const byPart = new Map<string, number>();
+        for (const [name, n] of c.mountedByName)
+          byPart.set(partOf(name), (byPart.get(partOf(name)) ?? 0) + n);
+        const rowParts = Object.fromEntries(ROW_PARTS.map((n) => [n, byPart.get(n) ?? 0]));
         const frame = [...c.loaf].sort((a, b) => b.duration - a.duration)[0];
         const mount: Mount = {
           phase,
