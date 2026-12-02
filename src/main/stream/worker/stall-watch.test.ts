@@ -123,6 +123,16 @@ describe('what the stall watch says never holds a key, an address, a host’s us
     }
   });
 
+  it('safeLine with no home folder or user to be had still takes out an address with its user:password@, an @ token and a key in both forms', () => {
+    const address = `rtmps://${USER}:${PASSWORD}@${HOST}/live2/${KEY}`;
+    const token = [words('made', 'up', 'token'), HOST].join('@');
+    const line = `Stall watch: place 1 ${address} ${token} ${KEY} ${encodeURIComponent(KEY)} stage=dial.`;
+    const out = safeLine(line, [KEY], { home: '', user: null });
+    for (const secret of [...SECRETS, '@'])
+      expect(out, `${secret} in what was said with no home or user`).not.toContain(secret);
+    expect(out).toBe('Stall watch: place 1 [address] [hidden] [stream key] [stream key] stage=dial.');
+  });
+
   it('safeLine takes out a user’s name with letters beyond A–Z, and leaves the watch’s own words', () => {
     const user = ['Jos', 'é'].join('');
     const out = safeLine(`Stall watch: place 2 stage=dial looks=net ${user}.`, [], { home: HOME, user });
