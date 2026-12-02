@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import type * as Switches from '../switches';
 import { createProgramWindow, STREAM_PARTITION } from './program-window';
 import {
   createStreamSoundWindow,
@@ -30,7 +31,7 @@ vi.mock('electron', () => ({
 vi.mock('../windows/renderer', () => ({ loadPage: load }));
 vi.mock('../windows/web-preferences', () => ({ secureWebPreferences: () => ({}) }));
 vi.mock('../switches', async (actual) => ({
-  ...(await actual<typeof import('../switches')>()),
+  ...(await actual<typeof Switches>()),
   packaged: () => run.packaged,
 }));
 afterEach(() => {
