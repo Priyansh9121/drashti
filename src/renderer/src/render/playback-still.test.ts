@@ -252,6 +252,7 @@ describe("an operator preview's copy of a large picture, held still (s60-video4k
     const held = { on: true };
     const s = played(v, held);
     run(v, 20_000);
+    expect(v.paused, 'held').toBe(true);
     // Paused and idle 15 s: its decoder let go, no frame data where it is.
     v.readyState = 1;
     held.on = false;
@@ -259,6 +260,28 @@ describe("an operator preview's copy of a large picture, held still (s60-video4k
     expect(v.paused, 'played').toBe(false);
     run(v, 3000);
     expect(Math.abs(s.offset()), `${s.offset().toFixed(3)} s off`).toBeLessThan(2 / 30);
+    s.stop();
+  });
+
+  it('held within a moment of a jump landing, then let go: one jump back, aimed by its seek alone (mount S4)', () => {
+    const v = new StillMedia(120);
+    const held = { on: false };
+    const s = played(v, held);
+    run(v, 2000);
+    s.sendTo(30_000);
+    // Landed (100 ms), not yet played on long enough to be measured (300 ms): then held.
+    run(v, 110);
+    held.on = true;
+    run(v, 10_000);
+    expect(v.paused, 'held').toBe(true);
+    const seeks = v.seeks;
+    held.on = false;
+    run(v, 400);
+    expect(v.seeks - seeks, 'one jump back').toBe(1);
+    expect(Math.abs(s.offset()), `${s.offset().toFixed(3)} s off as it lands`).toBeLessThan(0.15);
+    run(v, 3000);
+    expect(v.seeks - seeks, 'not aimed again').toBe(1);
+    expect(Math.abs(s.offset())).toBeLessThan(2 / 30);
     s.stop();
   });
 

@@ -53,6 +53,11 @@ export function setScreenShowingHere(on: boolean): void {
  * says when it started at Go, QA23-CUELIVE-1), while one of this computer's screens shows it: a screen here is up and
  * the show's own background is this file (`onScreens`: the engine's, so never a practice show's that only LIVE draws).
  * Every other copy and every screen play as before.
+ *
+ * A copy held as its picture begins to leave (`leaving`: a dissolve or a crossfade to the next background, which the
+ * screens draw out too; `held`: as its last check found) stays held until it is gone (mount S1): let go then, it would
+ * make a 4K jump, or with a crossfade's limits play on from its stale frame, a second decode at the busiest moment. One
+ * not held as it began to leave never begins to be.
  */
 export function holdsStill(copy: {
   preview: boolean;
@@ -61,7 +66,10 @@ export function holdsStill(copy: {
   width: number;
   height: number;
   showingHere?: boolean;
+  leaving?: boolean;
+  held?: boolean;
 }): boolean {
+  if (copy.leaving === true) return copy.preview && copy.held === true;
   return (
     copy.preview &&
     !copy.cued &&

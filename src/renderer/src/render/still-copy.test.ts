@@ -164,3 +164,33 @@ describe('an operator preview held still', () => {
     expect(holdsStill(asked)).toBe(false);
   });
 });
+
+describe('an operator preview held still while its picture leaves (mount S1)', () => {
+  /** A held copy whose slot now leaves: the engine's background is the next file, the screens still dissolve this out. */
+  const leaving = {
+    preview: true,
+    cued: false,
+    onScreens: false,
+    width: 3840,
+    height: 2160,
+    showingHere: true,
+    leaving: true,
+  };
+  it('stays held for the whole dissolve or crossfade, so it neither jumps nor plays on from a stale frame', () => {
+    expect(holdsStill({ ...leaving, held: true }), 'held as it began to leave').toBe(true);
+    expect(
+      holdsStill({ ...leaving, held: true, showingHere: false }),
+      'even as the screens close meanwhile',
+    ).toBe(true);
+  });
+  it('never begins to be held as it leaves, and is let go as before when it is not leaving', () => {
+    expect(holdsStill({ ...leaving, held: false }), 'not held when it began to leave (a practice show)').toBe(
+      false,
+    );
+    expect(holdsStill({ ...leaving, leaving: false, held: true }), 'the next file up: let go').toBe(false);
+    expect(
+      holdsStill({ ...leaving, held: true, preview: false }),
+      'never a screen, the stage, the stream',
+    ).toBe(false);
+  });
+});

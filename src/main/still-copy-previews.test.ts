@@ -21,21 +21,71 @@ function tsxFiles(dir: string): string[] {
   });
 }
 
+/** Every .tsx file of the renderer: its path under src/renderer/src (with /), and its source. */
+const sources = tsxFiles(renderer).map((path) => ({
+  path: relative(renderer, path).split('\\').join('/'),
+  source: readFileSync(path, 'utf8'),
+}));
+
+/** The two files that pass the flag on: a Scene to its background, the background to its slots. */
+const PASS_ON: readonly string[] = ['render/Scene.tsx', 'render/BackgroundMedia.tsx'];
+
+/**
+ * Where cueStartFirst is set, and how (mount S3 and N1): `setters`, the files that name it at all, but the two that pass
+ * it on; `notBare`, setters that give it anything but the bare word (a value, an expression: VideoSlot reads `preview`
+ * once, as its playback starts, so it must never change for a slot's life); `passOn`, the two that give it on as
+ * anything but itself.
+ */
+function flagUses(files: readonly { path: string; source: string }[]): {
+  setters: string[];
+  notBare: string[];
+  passOn: string[];
+} {
+  const paths = (list: readonly { path: string }[]) => list.map((f) => f.path).sort();
+  const setters = files.filter((f) => !PASS_ON.includes(f.path) && /\bcueStartFirst\b/u.test(f.source));
+  return {
+    setters: paths(setters),
+    notBare: paths(setters.filter((f) => /\bcueStartFirst\s*[=:]/u.test(f.source))),
+    passOn: paths(
+      files.filter(
+        (f) => PASS_ON.includes(f.path) && /\bcueStartFirst=(?!\{cueStartFirst\})/u.test(f.source),
+      ),
+    ),
+  };
+}
+
 describe("the still copy's preview flag (s60-video4k2)", () => {
-  it("only the operator window's LIVE and Screens card Scenes set cueStartFirst", () => {
-    const setters = tsxFiles(renderer)
-      .filter((path) => !relative(renderer, path).startsWith('render'))
-      .filter((path) => /^\s*cueStartFirst(\s*$|=)/mu.test(readFileSync(path, 'utf8')))
-      .map((path) => relative(renderer, path).split('\\').join('/'))
-      .sort();
-    expect(setters).toEqual(['operator/LivePreview.tsx', 'screens/ScreenCards.tsx']);
+  it("only the operator window's LIVE and Screens card Scenes set cueStartFirst, each as the bare word", () => {
+    expect(flagUses(sources)).toEqual({
+      setters: ['operator/LivePreview.tsx', 'screens/ScreenCards.tsx'],
+      notBare: [],
+      passOn: [],
+    });
+  });
+  it('a setter is found wherever it is: under render/, on a one-line Scene; and any but the bare word is refused', () => {
+    const found = flagUses([
+      { path: 'render/AudienceBox.tsx', source: '      <Scene state={state} look={look} cueStartFirst />\n' },
+      { path: 'web/viewer/pages.tsx', source: '  return <Scene state={state} cueStartFirst />;\n' },
+      { path: 'operator/LivePreview.tsx', source: '<Scene\n  state={state}\n  cueStartFirst={live}\n/>\n' },
+      { path: 'screens/ScreenCards.tsx', source: '<Scene\n  state={state}\n  cueStartFirst\n/>\n' },
+      { path: 'render/Scene.tsx', source: '<BackgroundPlayer\n  cueStartFirst={cueStartFirst}\n/>\n' },
+      { path: 'render/BackgroundMedia.tsx', source: '<BackgroundPlayer cueStartFirst={true} />\n' },
+    ]);
+    expect(found.setters).toEqual([
+      'operator/LivePreview.tsx',
+      'render/AudienceBox.tsx',
+      'screens/ScreenCards.tsx',
+      'web/viewer/pages.tsx',
+    ]);
+    expect(found.notBare, 'a value, not the bare word').toEqual(['operator/LivePreview.tsx']);
+    expect(found.passOn, 'passed on as anything but itself').toEqual(['render/BackgroundMedia.tsx']);
   });
   it('the background passes it on as the copy being a preview, and nothing else asks a copy to stand still', () => {
     const background = readFileSync(join(renderer, 'render', 'BackgroundMedia.tsx'), 'utf8');
     expect(background).toMatch(/preview=\{cueStartFirst\}/u);
-    const askers = tsxFiles(renderer)
-      .filter((path) => /\bholdsStill\(/u.test(readFileSync(path, 'utf8')))
-      .map((path) => relative(renderer, path).split('\\').join('/'));
+    // Its slot tells it whether it leaves (mount S1): a held copy stays held through a dissolve or crossfade.
+    expect(background).toMatch(/leaving=\{slot === leaving\}/u);
+    const askers = sources.filter((f) => /\bholdsStill\(/u.test(f.source)).map((f) => f.path);
     expect(askers).toEqual(['render/BackgroundMedia.tsx']);
   });
 });
