@@ -114,7 +114,12 @@ function VideoSlot({
     privateCue.current = slot.cued === true;
   });
   const playback = useRef<Playback | null>(null);
-  // Held still now (s60-video4k2): as its playback last asked, at its latest check.
+  // An operator preview's copy (s60-video4k2), read as its playback starts, as privateCue is; and whether it is held
+  // still now, as its playback last asked, at its latest check.
+  const previewCopy = useRef(preview);
+  useLayoutEffect(() => {
+    previewCopy.current = preview;
+  });
   const [held, setHeld] = useState(false);
   useEffect(() => {
     const v = ref.current;
@@ -166,7 +171,7 @@ function VideoSlot({
       prepareScheduledStart: layer.cueId !== undefined,
       prioritizeScheduledStart: tellStart,
       timing: () => ({ loop: timing.current.loop, clip: timing.current.clip, seek: timing.current.seek }),
-      ...(preview ? { still } : {}),
+      ...(previewCopy.current ? { still } : {}),
       onFrame: () => {
         if (hasNoPicture(v)) {
           settled = true;
@@ -220,7 +225,7 @@ function VideoSlot({
       unclock?.();
       setHeld(false);
     };
-  }, [key, mediaId, attempt, startedAt, layer.cueId, dispatch, tellStart, preview]);
+  }, [key, mediaId, attempt, startedAt, layer.cueId, dispatch, tellStart]);
   useEffect(() => {
     if (slot.cued && slot.state === 'ready' && ref.current)
       reportLoadedVideoCue(layer.cueId, 'picture', ref.current);
