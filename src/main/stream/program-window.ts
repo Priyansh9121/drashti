@@ -1,4 +1,5 @@
 import { BrowserWindow, type Session, type WebContents, type WebFrameMain } from 'electron';
+import { packaged } from '../switches';
 import { streamSoundPermissionAllowed } from './stream-sound-window';
 import { STREAM_PARTITION } from './stream-session';
 export { STREAM_PARTITION } from './stream-session';
@@ -22,11 +23,17 @@ import { secureWebPreferences } from '../windows/web-preferences';
 
 export const PROGRAM_FPS = 30;
 
-/** True for the address of the stream's page (from disk, or the development server). */
-export function isStreamPage(url: string): boolean {
+/**
+ * True for the address of the stream's page: from disk, or the development server when not packaged. A packaged
+ * Drashti's page is its file: page only, whatever `own` says (train security pass, NIT1's record-only item; as
+ * stream-sound-window.ts). `isPackaged` is for the tests; Drashti itself asks `packaged()`.
+ */
+export function isStreamPage(url: string, isPackaged: boolean = packaged()): boolean {
   try {
     const { protocol, pathname } = new URL(url);
-    return (protocol === 'file:' || protocol === 'http:') && pathname.endsWith('/stream.html');
+    return (
+      (protocol === 'file:' || (protocol === 'http:' && !isPackaged)) && pathname.endsWith('/stream.html')
+    );
   } catch {
     return false;
   }
