@@ -458,9 +458,12 @@ function PlaylistTree({ platform, simple }: { platform: string; simple: boolean 
                       dropTarget: dropOn === node.id,
                     }),
                     // Room for Rename, Delete and the mouse's ⋯ at the end (Session 26a), and Repeat
-                    // Slides' Start (Session 26d).
-                    'flex min-h-8 min-w-0 items-center gap-1.5 py-1 text-sm',
-                    node.kind === 'repeat' ? 'pr-32' : 'pr-24',
+                    // Slides' Start (Session 26d), held by the row's last part (rowEnd), not its name.
+                    // Where the name would have less than 3rem beside that room (a narrow column, a
+                    // folder's depth, Start: a25's narrow "Repeat" name), the room wraps to a line of its
+                    // own under the name and the buttons sit on it (bottom-0.5): the name keeps its line
+                    // and nothing is ever over it. On one line the row is as it was (32 px, as wide a name).
+                    'flex min-h-8 min-w-0 flex-wrap items-center gap-x-1.5 py-0.5 pr-2 text-sm',
                   )}
                 >
                   <span aria-hidden="true" className="flex w-4 shrink-0 justify-center text-muted">
@@ -481,7 +484,7 @@ function PlaylistTree({ platform, simple }: { platform: string; simple: boolean 
                       QA23-STAGE8-5: Simple Mode's day playlist at 1024 × 645); its test id is the fit check's. */}
                   <Truncate
                     text={node.name}
-                    className={cx('flex-1', node.isFolder && 'font-medium')}
+                    className={cx('flex-[1_1_3rem]', node.isFolder && 'font-medium')}
                     data-testid="playlist-node-name"
                   />
                   {node.kind === 'smart' && <span className="sr-only">, a smart playlist</span>}
@@ -502,6 +505,7 @@ function PlaylistTree({ platform, simple }: { platform: string; simple: boolean 
                   {!node.isFolder && (
                     <span className="shrink-0 text-xs text-muted tabular-nums">{node.itemCount}</span>
                   )}
+                  <span aria-hidden="true" className={rowEnd(node.kind === 'repeat')} data-row-end="" />
                 </button>
                 {/* Repeat Slides: Start, or Stop while it goes round, always shown (Session 26d). */}
                 {node.kind === 'repeat' && <RepeatRowButton playlistId={node.id} name={node.name} />}
@@ -510,7 +514,7 @@ function PlaylistTree({ platform, simple }: { platform: string; simple: boolean 
                 <RowRename
                   label={`Rename ${node.isFolder ? 'folder' : 'playlist'} “${node.name}”`}
                   chosen={selectedNodeId === node.id}
-                  className="absolute right-[3.75rem]"
+                  className="absolute right-[3.75rem] bottom-0.5"
                   onRename={() => {
                     selectNode(node.id);
                     startRenaming(node.id);
@@ -519,7 +523,7 @@ function PlaylistTree({ platform, simple }: { platform: string; simple: boolean 
                 <RowDelete
                   label={`Delete ${node.isFolder ? 'folder' : 'playlist'} “${node.name}”`}
                   chosen={selectedNodeId === node.id}
-                  className="absolute right-8"
+                  className="absolute right-8 bottom-0.5"
                   onDelete={() => {
                     selectNode(node.id);
                     if (markedNodes.length > 1 && markedNodes.includes(node.id))
@@ -529,7 +533,10 @@ function PlaylistTree({ platform, simple }: { platform: string; simple: boolean 
                 />
                 {/* For the mouse: the keyboard opens the same menu on the playlist itself (Shift+F10 or
                   the Menu key), which keeps one Tab stop a row. */}
-                <span className="absolute right-1 opacity-0 group-hover:opacity-100" aria-hidden="true">
+                <span
+                  className="absolute right-1 bottom-0.5 flex opacity-0 group-hover:opacity-100"
+                  aria-hidden="true"
+                >
                   <IconButton
                     icon={MoreHorizontal}
                     label={`More for ${node.name}`}
@@ -572,11 +579,21 @@ function PlaylistTree({ platform, simple }: { platform: string; simple: boolean 
   );
 }
 
+/**
+ * A playlist row's last part: the room its end buttons sit over (Rename, Delete, the mouse's ⋯ and a
+ * Repeat Slides row's Start), as tall as they are. It is the old end padding (8rem, 6rem) less the row's
+ * own pr-2 and one gap, so a row on one line keeps its name exactly as wide as before. It wraps under the
+ * name when the name would get less than its 3rem, and the buttons (at the row's foot) go with it.
+ */
+function rowEnd(repeat: boolean): string {
+  return cx('h-7 shrink-0', repeat ? 'w-[7.125rem]' : 'w-[5.125rem]');
+}
+
 /** A Repeat Slides playlist's Start, or its Stop while it goes round (Session 26d). */
 function RepeatRowButton({ playlistId, name }: { playlistId: string; name: string }) {
   const going = useEngine((s) => s.state?.repeat?.playlistId === playlistId);
   return (
-    <span className="absolute right-[5.5rem] flex shrink-0">
+    <span className="absolute right-[5.5rem] bottom-0.5 flex shrink-0">
       <IconButton
         icon={going ? Square : Play}
         label={going ? `Stop “${name}” going round` : `Start “${name}” going round`}

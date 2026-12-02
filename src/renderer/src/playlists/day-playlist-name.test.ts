@@ -84,7 +84,10 @@ describe('Simple Mode’s day playlist in the left column (QA23-STAGE8-5)', () =
   it('ends in “…” where it does not fit: cut by CSS (text-overflow: ellipsis), on one line, never wrapped', () => {
     // Tailwind's truncate: overflow hidden, text-overflow ellipsis, white-space nowrap; a block that may shrink.
     const name = nameOf(rowOf(leftColumn()));
-    expect(classes(name)).toEqual(expect.arrayContaining(['block', 'min-w-0', 'truncate', 'flex-1']));
+    // It grows from 3rem (a25 narrow Repeat name: the row's end room wraps under it rather than squeezing it).
+    expect(classes(name)).toEqual(
+      expect.arrayContaining(['block', 'min-w-0', 'truncate', 'flex-[1_1_3rem]']),
+    );
   });
 
   it('is whole on hover: its own title is the full name', () => {
