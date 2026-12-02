@@ -36,7 +36,7 @@ When a control disappears or becomes disabled while it has the keyboard, focus s
 
 **Space on a button.** Space presses a button reached with **Tab**, as **Enter** does. On the show’s own controls (slide rows, Next, Back, Black-out and the clears), the sound levels’ mute switches and the Simple/Pro switch, Space stays **Next**. Space stays **Next** on a button clicked with the mouse too. A menu or dialog keeps its own keys.
 
-Simple Mode has no keys for Screens, Search, the quick bar, Remove or Move; there **Ctrl+1** and **Ctrl+2** (**⌘1** and **⌘2** on a Mac) only turn the screens on, and Undo puts back what Clear all took down.
+Simple Mode has no keys for Screens, Search, the quick bar, Remove, Move or Go on a cued video; there **Ctrl+1** and **Ctrl+2** (**⌘1** and **⌘2** on a Mac) only turn the screens on, and Undo puts back what Clear all took down.
 
 | What it does                       | Every computer                           |
 | ---------------------------------- | ---------------------------------------- |
@@ -51,7 +51,7 @@ Simple Mode has no keys for Screens, Search, the quick bar, Remove or Move; ther
 | ---------------------------------------------------------------------------------------------- | ------------------------------------------------- | --------------------------------------------- | --------------------------------------------- |
 | The start of the next item                                                                     | **Shift+→** or **Shift+↓**                        | **⇧→** or **⇧↓**                              | **⇧→** or **⇧↓**                              |
 | The start of the item before                                                                   | **Shift+←** or **Shift+↑**                        | **⇧←** or **⇧↑**                              | **⇧←** or **⇧↑**                              |
-| Go cued video (Pro Mode, current ready manual cue only; never while practising)                | **Ctrl+Enter**                                    | **⌘↩**                                        | **⌘↩**                                        |
+| Go on a cued video once it says Cue ready (Pro Mode; never while practising)                   | **Ctrl+Enter**                                    | **⌘↩**                                        | **⌘↩**                                        |
 | Clear all                                                                                      | **F1**                                            | **F1** (fn or Touch Bar)                      | **F1** (fn or Touch Bar)                      |
 | Clear the slide's words (the background stays)                                                 | **F2**                                            | **F2** (fn or Touch Bar)                      | **F2** (fn or Touch Bar)                      |
 | Clear the background                                                                           | **F3**                                            | **F3** (fn or Touch Bar)                      | **F3** (fn or Touch Bar)                      |

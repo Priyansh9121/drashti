@@ -746,7 +746,12 @@ test('the local network: the Phones panel and the pages on a phone and a tablet'
     await expect(stage.page.getByTestId('stage-view')).toBeVisible();
     await beforeNextDevice(stage.page);
 
-    // The Phones panel, offering a code (covered in the picture), with the devices paired.
+    // The Phones panel, offering a code (covered in the picture), with the devices paired. Its first part is now
+    // "1. Join the Wi-Fi" (netrelay 29a06731d, NetworkPanel.tsx:320), about 185 px above the switch: at 720 high the
+    // code lay wholly under the window's bottom (gate4's A6, run 46947139626, ratio 0 at both attempts). So a window
+    // tall enough for the switch, the address and the code whole from the panel's top, as what-is-this's picture is
+    // taken (1280 × 1000); back to 1280 × 720 once the panel is closed.
+    await win.setViewportSize({ width: 1280, height: 1000 });
     await win.getByTestId('open-network').click();
     const panel = win.getByTestId('network-panel');
     await panel.getByTestId('pair-name').fill('Placeholder remote');
@@ -769,6 +774,7 @@ test('the local network: the Phones panel and the pages on a phone and a tablet'
     await fromItsTop();
     await win.keyboard.press('Escape');
     await expect(panel).toHaveCount(0);
+    await win.setViewportSize({ width: 1280, height: 720 });
 
     // A PDF in the open playlist, after the operator's pictures: what a phone's Playlist tab offers (alpha.23,
     // QA23-PHONE-1: a playlist's PowerPoints and PDFs only).
@@ -887,7 +893,13 @@ test('the presenter’s remote: a PDF put up from its playlist with its notes on
     const u = upright.page;
     await expect(u.getByTestId('remote')).toHaveAttribute('data-layout', 'wide');
     await expect(u.getByTestId('remote-side-library')).toHaveCount(0);
+    // Paired before the PDF went up, with nothing live, it opened the first playlist (remote-store.ts readPlaylists:
+    // its own choice, else the live one, else the first), the show's, which has no PowerPoint or PDF; only when its
+    // first read came after the phone put the PDF up did it open the presenter's (gate4's A6 on CI's Mac: not on either
+    // attempt). The presenter picks theirs, as the Phones test's tablet does.
+    await u.getByTestId('remote-playlist').selectOption(list.playlistId);
     await expect(u.getByTestId('remote-items')).toBeVisible();
+    await expect(u.getByTestId('remote-items')).toContainText('Placeholder presenter PDF');
   } finally {
     for (const d of [phone, sideways, upright]) await d.close();
   }
@@ -2346,7 +2358,9 @@ test('the time bar: under LIVE in Pro Mode and in Simple Mode, Music’s own, an
     ).toBeEnabled({ timeout: 15_000 });
   await letTimePass(win, 4000, 'the docs’ picture: a few seconds of each played');
   await liveColumnToTop(win.getByRole('complementary', { name: 'Live' }));
-  await part(win, 'time-bar', [win.getByTestId('live-preview'), bars]);
+  // Since alpha.26 the bars share one 68 px row (time-bar-room), a second bar scrolling inside it: clip to
+  // the row, as the operator sees it, never to the list of bars, which runs on below the row.
+  await part(win, 'time-bar', [win.getByTestId('live-preview'), win.getByTestId('time-bar-room')]);
   // Music's own bar, in its panel.
   await music.scrollIntoViewIfNeeded();
   await part(win, 'music-bar', [music]);

@@ -133,6 +133,8 @@ const LAYOUT_SETTING = 'stream.layout';
 const FOLDER_SETTING = 'stream.recordingFolder';
 /** What the Stream panel and No sound say while the stream's sound page is stopped at its cap (a22-review-x86 S2). */
 const SOUND_STOPPED = 'The stream’s sound has stopped. Press Try again.';
+/** On air or recording, where the profile in use goes (every place) and its preset stay as they are. */
+const WHERE_IT_GOES_KEPT = 'End the stream and stop recording before changing where it goes or its preset.';
 /** Recording stops before the disk has less than this free (as backups and imports do). */
 export const KEEP_FREE_BYTES = 2 * 1024 ** 3;
 /** After an unexpected stop, Drashti goes live again by itself only if it starts again this soon. */
@@ -354,10 +356,7 @@ export class StreamService {
         before &&
         this.liveSettingsChanged(before, input.data)
       )
-        return {
-          ok: false,
-          message: 'End the stream and stop recording before changing where it goes or its preset.',
-        };
+        return { ok: false, message: WHERE_IT_GOES_KEPT };
       this.deps.profiles.update(id.data, input.data);
       // A place taken out takes its key with it.
       const after = this.deps.profiles.get(id.data);
@@ -445,8 +444,8 @@ export class StreamService {
    * A place's address saved again without the key it ended with (the lead's N08), as Save profile saves it, so never
    * where the stream goes while it is on air; every other setting as saved.
    */
-  private saveAddress({ profile, placeId }: KeyPlace, address: string): void {
-    this.saveProfile(profile.id, {
+  private saveAddress({ profile, placeId }: KeyPlace, address: string): StreamProfilesResult {
+    return this.saveProfile(profile.id, {
       name: profile.name,
       url: placeId === null ? address : profile.url,
       preset: profile.preset,
@@ -467,13 +466,19 @@ export class StreamService {
       const from = name === 'YouTube' ? ' from YouTube Studio' : name === 'Facebook' ? ' from Facebook' : '';
       return { ok: false, message: `Paste the stream key${from}: letters, digits and dashes.` };
     }
+    // The key its saved address ends with (Stream settings' Move, security SEC-2): that address is saved
+    // without it with the key, so going live never sends it twice when the form is left unsaved (the
+    // lead's N08). The address goes first, as Save profile saves it. Refused (on air or recording, where
+    // the profile in use goes stays as it is, review3's S1; or a setting kept from before a rule came in)
+    // or failing, nothing is saved, never the key alone (hardening's and review3's NIT on S1).
+    const moved = keyInAddress(place.url);
+    if (moved?.key === key.data) {
+      const saved = this.saveAddress(place, moved.address);
+      if (!saved.ok) return saved;
+    }
     const kept = this.deps.keys.set(place.keyId, key.data);
     if (!kept.ok) return kept;
     this.deps.log('info', 'A stream key was saved');
-    // The key its saved address ends with (Stream settings' Move, security SEC-2): that address is saved without it
-    // with the key, so going live never sends it twice when the form is left unsaved (the lead's N08).
-    const moved = keyInAddress(place.url);
-    if (moved?.key === key.data) this.saveAddress(place, moved.address);
     this.changed();
     this.profilesVersion++;
     this.changed();

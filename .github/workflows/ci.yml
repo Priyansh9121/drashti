@@ -391,11 +391,21 @@ jobs:
           key: playwright-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}
       - name: Playwright's Chromium and WebKit
         run: pnpm exec playwright install chromium webkit
+      # The end-to-end tests' temporary folders on the runner's own temp folder (D: on Windows), as the unit tests' are
+      # (above): every app a test starts makes its data folder there (tests/global-setup.ts, scripts/temp-root.mjs).
+      # 3 Dec, trio 46926657554, Windows part 3, 16:58:42-17:02:08Z: one app took 25 s to open its library and 10.8 s
+      # to close it (0 ms of it working), and the next app's access never settled within 30 s (render.spec.ts:44 was
+      # flaky), while the work in between ran at normal speed. C: is the system disk; the workspace and the build are
+      # on D: already. The disk notes around the tests read the same folder, and Route C's steps and the quick check
+      # (below) run there too, as the parts' jobs do. On macOS nothing changes: Node takes TMPDIR first.
       # The disk's free space and the test runs' temporary folders, before and after (Session 54: on 28 Oct the Mac's
       # starts slowed from its 650th test on, and nothing in the log said why).
       - name: The disk before the end-to-end tests (reports, never fails)
         if: env.QUICK != 'true'
         continue-on-error: true
+        env:
+          TEMP: ${{ runner.temp }}
+          TMP: ${{ runner.temp }}
         run: node scripts/disk-note.mjs "before the end-to-end tests"
       # Session 58 (the owner: a faster gate, without running less): on each system the suite runs in three parts
       # side by side, by Playwright's --shard (whole spec files: fullyParallel is off); this job takes part 1, app-parts
@@ -407,10 +417,16 @@ jobs:
         run: node scripts/e2e-parts.mjs --check
       - name: End-to-end tests, part 1 of 3 (Playwright + Electron)
         if: env.QUICK != 'true'
+        env:
+          TEMP: ${{ runner.temp }}
+          TMP: ${{ runner.temp }}
         run: pnpm test:e2e --shard=1/3
       - name: The disk after the end-to-end tests (reports, never fails)
         if: always() && env.QUICK != 'true'
         continue-on-error: true
+        env:
+          TEMP: ${{ runner.temp }}
+          TMP: ${{ runner.temp }}
         run: node scripts/disk-note.mjs "after the end-to-end tests"
       - name: Unit quick check (the files named, each run as many times as asked; Session 16)
         if: env.QUICK == 'true' && inputs.unit != ''
@@ -467,6 +483,7 @@ jobs:
         run: >-
           node scripts/fetch-caption-models.mjs --cache ~/.cache/drashti-caption-models
           pack-gu-indicconformer-int8 pack-hi-indicconformer-int8
+      # TEMP and TMP as for the end-to-end tests' parts (above), so a quick check runs where the gate does.
       - name: End-to-end quick check (the specs named, or the screenshots)
         if: env.QUICK == 'true' && (inputs.specs != '' || inputs.screenshots)
         shell: bash
@@ -476,6 +493,8 @@ jobs:
           REPEAT: ${{ inputs.repeat }}
           QUIET: ${{ inputs.quiet }}
           SCREENSHOTS: ${{ inputs.screenshots }}
+          TEMP: ${{ runner.temp }}
+          TMP: ${{ runner.temp }}
         run: |
           specs=()
           for s in $SPECS; do
@@ -606,17 +625,22 @@ jobs:
         with:
           path: ~/.cache/drashti-caption-models
           key: caption-packs-${{ runner.os }}-${{ steps.packs-pin.outputs.sha256 }}
+      # Route C's apps keep their data folders on the runner's temp folder too (the end-to-end tests' parts, above).
       - name: Route C in the app, the generated test model (generated sound as the stream's input)
         if: env.QUICK != 'true'
         env:
           DRASHTI_E2E_REAL_CAPTIONS: '1'
           PLAYWRIGHT_HTML_REPORT: playwright-report/route-c-chain
+          TEMP: ${{ runner.temp }}
+          TMP: ${{ runner.temp }}
         run: pnpm exec playwright test tests/e2e/caption-ai-chain.spec.ts
       - name: Route C in the app, alpha.22's caption packs (generated speech as the stream's input; a run asked by hand)
         if: github.event_name == 'workflow_dispatch' && env.QUICK != 'true'
         env:
           DRASHTI_E2E_REAL_CAPTIONS: '1'
           PLAYWRIGHT_HTML_REPORT: playwright-report/route-c-real
+          TEMP: ${{ runner.temp }}
+          TMP: ${{ runner.temp }}
         run: pnpm exec playwright test tests/e2e/caption-ai-real.spec.ts
       # A failed test keeps its Drashti's crash files in its folder (Session 39: tests/e2e/helpers.ts; a
       # passing test's folder is removed, playwright.config.ts). The report is public, and a crash file
@@ -721,17 +745,27 @@ jobs:
           key: playwright-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}
       - name: Playwright's Chromium and WebKit
         run: pnpm exec playwright install chromium webkit
+      # The end-to-end tests' temporary folders on the runner's own temp folder (D: on Windows): why, at the app job's
+      # end-to-end steps (above).
       - name: The disk before the end-to-end tests (reports, never fails)
         continue-on-error: true
+        env:
+          TEMP: ${{ runner.temp }}
+          TMP: ${{ runner.temp }}
         run: node scripts/disk-note.mjs "before the end-to-end tests"
       - name: End-to-end tests, part ${{ matrix.part }} of 3 (Playwright + Electron)
         shell: bash
         env:
           PART: ${{ matrix.part }}
+          TEMP: ${{ runner.temp }}
+          TMP: ${{ runner.temp }}
         run: pnpm test:e2e "--shard=$PART/3"
       - name: The disk after the end-to-end tests (reports, never fails)
         if: always()
         continue-on-error: true
+        env:
+          TEMP: ${{ runner.temp }}
+          TMP: ${{ runner.temp }}
         run: node scripts/disk-note.mjs "after the end-to-end tests"
       - name: Cap the crash files in the report
         if: always()
@@ -833,8 +867,13 @@ jobs:
           key: playwright-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}
       - name: Playwright's Chromium and WebKit
         run: pnpm exec playwright install chromium webkit
+      # The end-to-end tests' temporary folders on the runner's own temp folder (D: on Windows): why, at the app job's
+      # end-to-end steps (above).
       - name: The disk before the end-to-end tests (reports, never fails)
         continue-on-error: true
+        env:
+          TEMP: ${{ runner.temp }}
+          TMP: ${{ runner.temp }}
         run: node scripts/disk-note.mjs "before the end-to-end tests"
       - name: Every end-to-end test is in exactly one part (scripts/e2e-parts.mjs)
         if: matrix.part == 1
@@ -843,10 +882,15 @@ jobs:
         shell: bash
         env:
           PART: ${{ matrix.part }}
+          TEMP: ${{ runner.temp }}
+          TMP: ${{ runner.temp }}
         run: pnpm test:e2e "--shard=$PART/3"
       - name: The disk after the end-to-end tests (reports, never fails)
         if: always()
         continue-on-error: true
+        env:
+          TEMP: ${{ runner.temp }}
+          TMP: ${{ runner.temp }}
         run: node scripts/disk-note.mjs "after the end-to-end tests"
       - name: Cap the crash files in the report
         if: always()

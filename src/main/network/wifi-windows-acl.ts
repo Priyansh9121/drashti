@@ -1,6 +1,7 @@
 import { execFile } from 'node:child_process';
-import { isAbsolute, join } from 'node:path';
+import { isAbsolute } from 'node:path';
 import { promisify } from 'node:util';
+import { powershellEnv, powershellPath } from '../system/powershell';
 
 const runFile = promisify(execFile);
 /** Replace the DACL in one native operation; do not reset through an inherited, temporarily broader ACL. */
@@ -32,18 +33,22 @@ try {
 } catch { exit 1 }
 `;
 
-/** Absolute OS tool, no shell/profile, bounded output. Private subprocess error details never escape the store. */
+/**
+ * Absolute OS tool, no shell/profile, bounded output. Private subprocess error details never escape the store.
+ * Without PSModulePath (system/powershell.ts): a Drashti started from PowerShell 7 hands 7's module folders to
+ * its children, and Windows PowerShell then loads 7's Get-Acl and Set-Acl, fails, and no network saves (gate3).
+ */
 export async function protectWifiWindows(path: string): Promise<void> {
   const root = process.env['SystemRoot'];
   if (!root || !isAbsolute(root)) throw new Error('Private permissions unavailable.');
   await runFile(
-    join(root, 'System32', 'WindowsPowerShell', 'v1.0', 'powershell.exe'),
+    powershellPath(),
     ['-NoLogo', '-NoProfile', '-NonInteractive', '-Command', PROTECT_WIFI_WINDOWS],
     {
       windowsHide: true,
       timeout: 5000,
       maxBuffer: 8192,
-      env: { ...process.env, DRASHTI_WIFI_ACL_PATH: path },
+      env: powershellEnv({ DRASHTI_WIFI_ACL_PATH: path }),
     },
   );
 }

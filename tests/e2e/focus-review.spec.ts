@@ -99,20 +99,20 @@ async function expectKeptRing(dialog: Locator): Promise<void> {
   await expect(dialog).toHaveCSS('outline-style', 'solid');
   await expect(dialog).toHaveCSS('outline-width', '2px');
   await expect(dialog).toHaveCSS('outline-offset', '-2px');
+  // Fully drawn once its entrance (180 ms) has played: awaited, never read at one instant.
+  await expect(dialog).toHaveCSS('opacity', '1');
   const drawn = await dialog.evaluate((el) => {
     const style = getComputedStyle(el);
     return {
       keyboard: el.matches(':focus-visible'),
       ring: style.outlineColor,
       surface: style.backgroundColor,
-      opacity: style.opacity,
       forcedAdjust: style.forcedColorAdjust,
     };
   });
   expect(drawn.keyboard).toBe(true);
   expect(drawn.ring).not.toBe(drawn.surface);
   expect(drawn.ring).not.toMatch(/transparent|rgba\([^)]*, 0\)$/u);
-  expect(drawn.opacity).toBe('1');
   expect(drawn.forcedAdjust).toBe('auto');
 }
 
@@ -128,6 +128,11 @@ for (const media of [
       await operatorReady(win);
       await sizeOperatorWindow(app, win, CI_WINDOW);
       await win.emulateMedia({ reducedMotion: media.reducedMotion, forcedColors: media.forcedColors });
+      // The Manual opens once the LIVE picture's GPU warm-up has ended (render/WarmUp.tsx: at most its cap, then its last
+      // step, WARM_UP_LONGEST_MS from its start). On CI's Mac its drawing held the compositor, and the Manual's entrance
+      // was still waiting at its first frame when its opacity was read (gate3; run 20522, opacity 0 at 390 ms).
+      await expect(win.getByTestId('live-preview')).toBeAttached();
+      await expect(win.locator('[data-testid="live-preview"] [data-warm-up]')).toHaveCount(0);
       // Hold only the native print callback: no real printer, timed delay, or application behavior changed.
       await app.evaluate(({ app: electronApp }) => {
         const g = globalThis as { drashtiFinishFocusPrint?: () => void };

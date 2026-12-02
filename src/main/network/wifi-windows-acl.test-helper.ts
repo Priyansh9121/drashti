@@ -1,7 +1,11 @@
 import { execFileSync } from 'node:child_process';
-import { isAbsolute, join } from 'node:path';
+import { isAbsolute } from 'node:path';
+import { powershellEnv, powershellPath } from '../system/powershell';
 
-/** .NET resolves native identities internally. Only the six integer policy facts per object can leave the child. */
+/**
+ * .NET resolves native identities internally. Only the six integer policy facts per object can leave the child.
+ * Windows PowerShell starts as the store starts it, without PSModulePath (wifi-windows-acl.ts).
+ */
 export function inspectNativeWifiAccess(directory: string, file: string): unknown {
   const root = process.env['SystemRoot'];
   if (!root || !isAbsolute(root)) throw new Error('Native private-access check unavailable.');
@@ -28,7 +32,7 @@ try {
 `;
   try {
     const raw = execFileSync(
-      join(root, 'System32', 'WindowsPowerShell', 'v1.0', 'powershell.exe'),
+      powershellPath(),
       ['-NoLogo', '-NoProfile', '-NonInteractive', '-Command', script],
       {
         windowsHide: true,
@@ -36,7 +40,7 @@ try {
         stdio: 'pipe',
         timeout: 5000,
         maxBuffer: 4096,
-        env: { ...process.env, DRASHTI_WIFI_ACL_DIR: directory, DRASHTI_WIFI_ACL_FILE: file },
+        env: powershellEnv({ DRASHTI_WIFI_ACL_DIR: directory, DRASHTI_WIFI_ACL_FILE: file }),
       },
     );
     const parsed: unknown = JSON.parse(raw);
