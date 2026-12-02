@@ -16,12 +16,18 @@ describe('splitter resting affordance contrast', () => {
     it(`${appearance.name}: the resting and hovered handle meet 3:1 on their native ground`, () => {
       expect(contrastRatio(appearance.colours.field, appearance.colours.ink)).toBeGreaterThanOrEqual(3);
       expect(
-        contrastRatio(over(appearance.colours.accent, hoverAlpha, appearance.colours.ink), appearance.colours.ink),
+        contrastRatio(
+          over(appearance.colours.accent, hoverAlpha, appearance.colours.ink),
+          appearance.colours.ink,
+        ),
       ).toBeGreaterThanOrEqual(3);
     });
   }
 
-  for (const [appearance, ground] of [[BLACK, '#030304'], [WHITE, '#d6d9dd']] as const) {
+  for (const [appearance, ground] of [
+    [BLACK, '#030304'],
+    [WHITE, '#d6d9dd'],
+  ] as const) {
     it(`${appearance.name}: the control edge also meets 3:1 on the legacy Depth ground`, () => {
       expect(contrastRatio(appearance.colours.field, ground)).toBeGreaterThanOrEqual(3);
     });
