@@ -1,5 +1,6 @@
 import {
   chmodSync,
+  linkSync,
   lstatSync,
   mkdirSync,
   mkdtempSync,
@@ -34,8 +35,10 @@ import { type SecureStorage, StreamKeyStore } from './stream/key-store';
  * and carried both into place. A link there had the secret written wherever it pointed. Each is now made new by the
  * write itself, owner-only before a byte of the secret is in it.
  *
- * Not on Windows: there Node's mode sets only the read-only flag, and the data folder's own permissions (the
- * user's %APPDATA%) decide who can read these files.
+ * The modes are checked on POSIX only: on Windows Node's mode sets only the read-only flag, and the data folder's own
+ * permissions (the user's %APPDATA%) decide who can read these files. The one step X08 adds there, removing a file
+ * left at the name it writes beside before writing, is checked on every OS: one that is a second name (a hard link)
+ * for a file elsewhere was written into, and that file took the secret.
  */
 
 let dir = '';
@@ -205,6 +208,24 @@ const WRITERS: readonly (readonly [name: string, writer: Writer])[] = [
 const modeOf = (file: string) => lstatSync(file).mode & 0o777;
 const LEFT = 'left from before';
 
+describe('on every OS, Windows included, a file left at the name a secret is written beside is removed first (X08)', () => {
+  it.each(WRITERS)(
+    '%s: one that is a second name for a file elsewhere is not written into, and nothing is left beside',
+    async (_n, w) => {
+      mkdirSync(join(w.beside(), '..'), { recursive: true });
+      const elsewhere = join(dir, 'elsewhere.txt');
+      writeFileSync(elsewhere, LEFT);
+      // A hard link: the same file under the name it writes beside. Any OS lets its user make one, no rights needed.
+      linkSync(elsewhere, w.beside());
+      await w.write();
+      expect(readFileSync(elsewhere, 'utf8')).toBe(LEFT);
+      expect(lstatSync(w.file()).isFile()).toBe(true);
+      expect(readFileSync(w.file(), 'utf8')).not.toBe(LEFT);
+      expect(() => lstatSync(w.beside())).toThrow();
+    },
+  );
+});
+
 describe.skipIf(process.platform === 'win32')(
   'secrets in the data folder stay this computer’s user’s only once moved into place (SEC-3, X08; not on Windows: its folder’s permissions decide)',
   () => {
@@ -216,9 +237,9 @@ describe.skipIf(process.platform === 'win32')(
         writeFileSync(w.beside(), LEFT);
         chmodSync(w.beside(), 0o644);
         await w.write();
+        // Its removal, the mode-free half, is checked on every OS above.
         expect(lstatSync(w.file()).isFile()).toBe(true);
         expect(modeOf(w.file()).toString(8)).toBe('600');
-        expect(() => lstatSync(w.beside())).toThrow();
       },
     );
 
