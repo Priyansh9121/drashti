@@ -163,6 +163,15 @@ describe('why a connection stopped, when FFmpeg on Windows says it by number (S0
       sending('Error number -10053 occurred'),
       'dropped',
     ],
+    [
+      'a connection reset while sending over rtmps (GnuTLS)',
+      [
+        `[tls @ ${at}] Error in the push function.`,
+        `[tls @ ${at}] IO error: Error number -10054 occurred`,
+        ...sending('Error number -10054 occurred'),
+      ],
+      'dropped',
+    ],
   ] as const)('%s', (_what, lines, said) => {
     expect(connectionMessage(lines)).toBe(
       {
