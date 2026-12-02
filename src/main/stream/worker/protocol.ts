@@ -36,6 +36,8 @@ export type ToStreamWorker =
    */
   | { type: 'record'; file: string; keepFreeBytes: number; partBytes?: number }
   | { type: 'stopRecording'; message?: string }
+  /** The computer woke from sleep: the encoder watchdog's wait starts afresh (alpha.27 encwatch). */
+  | { type: 'resume' }
   /** Stop everything and exit. */
   | { type: 'stop' };
 

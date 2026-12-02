@@ -9020,6 +9020,8 @@ function start(): void {
   // After the computer sleeps, the folder may have changed with no word of it.
   powerMonitor.on('resume', () => {
     dropFolder.rescan();
+    // The stream's encoder watchdog never counts a sleep as an encoder stuck (alpha.27 encwatch).
+    stream.resumed();
   });
   // The power source and the processor's limits in the log, at start and as they change (alpha.27 powerlog).
   stops.add('power log', logPower(powerMonitor, log.info, process.platform));
