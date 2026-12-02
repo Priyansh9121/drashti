@@ -58,7 +58,18 @@ export function beginImmediately(db: Db): void {
  * Before upgrading an existing database it writes a consistent copy next
  * to it (`<file>.v<old>.bak`), so a failed upgrade can never lose the library.
  */
-export function openDatabase(file: string, migrations: readonly Migration[] = MIGRATIONS): Db {
+export interface OpenOptions {
+  /** One line when the copy before an upgrade could not be made this user's only: its kind, never a path. */
+  warn?: (line: string) => void;
+  /** Where Drashti runs (the tests' Windows row); Windows leaves the copy's mode alone. */
+  platform?: NodeJS.Platform;
+}
+
+export function openDatabase(
+  file: string,
+  migrations: readonly Migration[] = MIGRATIONS,
+  options: OpenOptions = {},
+): Db {
   const db = new Database(file);
   try {
     db.pragma('journal_mode = WAL');
@@ -72,7 +83,7 @@ export function openDatabase(file: string, migrations: readonly Migration[] = MI
       const backup = `${file}.v${current}.bak`;
       if (!existsSync(backup)) {
         db.prepare('VACUUM INTO ?').run(backup);
-        ownersOnly(backup);
+        ownersOnly(backup, options);
       }
     }
     migrate(db, migrations);
@@ -86,14 +97,18 @@ export function openDatabase(file: string, migrations: readonly Migration[] = MI
 /**
  * The copy holds the library as it was, a stream key its address ended with included (the oldbak memo): this user's
  * only at once, not only at the next start's narrowing (private-files.ts), which runs before the library opens.
- * Never in the way of the upgrade. Not on Windows: Node's mode is only the read-only flag there.
+ * Never in the way of the upgrade: a refusal is one line in the log, by kind, and the open goes on. Not on Windows:
+ * Node's mode is only the read-only flag there, and the data folder's own permissions decide.
  */
-function ownersOnly(file: string): void {
-  if (process.platform === 'win32') return;
+function ownersOnly(file: string, { warn, platform = process.platform }: OpenOptions): void {
+  if (platform === 'win32') return;
   try {
     chmodSync(file, 0o600);
   } catch {
     // Left as SQLite made it: the next start's narrowing tries again.
+    warn?.(
+      'Private files: the library’s copy from before an upgrade can be read by others on this computer, and could not be made this user’s only',
+    );
   }
 }
 
