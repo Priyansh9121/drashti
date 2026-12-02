@@ -1,5 +1,6 @@
-import { chmodSync, existsSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { z } from 'zod';
+import { writePrivateState } from '../state-file';
 
 /*
  * Stream keys, kept with the system's secure storage (Electron safeStorage:
@@ -79,14 +80,7 @@ export class StreamKeyStore {
   }
 
   private write(keys: Record<string, string>): void {
-    const tmp = `${this.file}.tmp`;
-    writeFileSync(tmp, JSON.stringify({ version: 1, keys }), { mode: 0o600 });
-    renameSync(tmp, this.file);
-    try {
-      chmodSync(this.file, 0o600);
-    } catch {
-      // Windows keeps its own permissions.
-    }
+    writePrivateState(this.file, JSON.stringify({ version: 1, keys }), `${this.file}.tmp`);
   }
 
   has(profileId: string): boolean {

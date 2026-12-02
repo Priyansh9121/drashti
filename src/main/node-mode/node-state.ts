@@ -1,11 +1,11 @@
-import { readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
+import { readFileSync, rmSync } from 'node:fs';
 import { basename, join } from 'node:path';
 import { z } from 'zod';
 import type { EngineSnapshotMessage } from '../../shared/engine/protocol';
 import { ENGINE_STATE_VERSION, readsEngineVersion } from '../../shared/engine/state';
 import type { NodeScreen } from '../../shared/nodes';
 import { nodeScreenListSchema } from '../../shared/nodes-schema';
-import { readState, readStateTwice, setAside } from '../state-file';
+import { readState, readStateTwice, setAside, writePrivateState } from '../state-file';
 import type { PinnedMain } from './link-client';
 
 /*
@@ -49,12 +49,6 @@ const parseNodeFile = (raw: unknown): NodeFile | null => {
   return parsed.success ? parsed.data : null;
 };
 
-function writeWhole(file: string, text: string): void {
-  const temp = `${file}.writing`;
-  writeFileSync(temp, text, { mode: 0o600 });
-  renameSync(temp, file);
-}
-
 export class NodeStore {
   readonly file: string;
   readonly showFile: string;
@@ -93,7 +87,7 @@ export class NodeStore {
   write(state: NodeFile): void {
     // Every screen as it draws, but for the adjusting grid (x27): never kept, so a start without Main shows none.
     const kept = { ...state, screens: state.screens.map(({ grid: _grid, ...screen }) => screen) };
-    writeWhole(this.file, JSON.stringify(kept, null, 2));
+    writePrivateState(this.file, JSON.stringify(kept, null, 2));
   }
 
   /** Unpaired: the Main, the token, the screens and the last picture are forgotten. */
@@ -125,7 +119,10 @@ export class NodeStore {
   }
 
   writeShow(snapshot: EngineSnapshotMessage, offsetMs: number): void {
-    writeWhole(this.showFile, JSON.stringify({ savedAt: new Date().toISOString(), offsetMs, snapshot }));
+    writePrivateState(
+      this.showFile,
+      JSON.stringify({ savedAt: new Date().toISOString(), offsetMs, snapshot }),
+    );
   }
 }
 
