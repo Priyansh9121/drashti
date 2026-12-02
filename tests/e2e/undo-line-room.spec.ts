@@ -1,4 +1,4 @@
-import type { Page } from '@playwright/test';
+import type { Locator, Page } from '@playwright/test';
 import { expect, test } from '@playwright/test';
 import type { LowerThirdInput } from '../../src/shared/lower-thirds';
 import { DEFAULT_LOWER_THIRD_LOOK } from '../../src/shared/lower-thirds';
@@ -76,6 +76,12 @@ test('when the Undo line goes with the pointer over the left column, its room st
     if (!box) throw new Error('the wallpapers are not in view');
     return box.y;
   };
+  /** How tall something in the column is. */
+  const height = async (of: Locator) => {
+    const box = await of.boundingBox();
+    if (!box) throw new Error('not in view');
+    return box.height;
+  };
   /** The pointer over the wallpapers, in the left column. */
   const overWallpapers = async () => {
     const box = await walls.boundingBox();
@@ -96,14 +102,23 @@ test('when the Undo line goes with the pointer over the left column, its room st
   };
 
   // No line yet: where the wallpapers are without it. The line comes with a change, and the wallpapers move up by
-  // its height (the change's own doing, asked for).
+  // its height (the change's own doing, asked for). alpha.25 (UI1): at CI's 1024 px the column's content is 216 px
+  // wide (244 before UI1's two 20 px splitter gaps and its protected 4 px), so the wallpapers' card is taller, and the
+  // line can bring it to its most, 45% of its place (WallpapersPanel.tsx: max-h-[45%]). Then the card gives up exactly
+  // that difference, inside itself, and the wallpapers move up by the rest of the line's height.
   await expect(line).toHaveCount(0);
   const without = await top();
+  const wallsWithout = await height(walls);
   await deleteOne(NAMES[0]);
   const lineBox = await line.boundingBox();
   if (!lineBox) throw new Error('the Undo line is not in view');
   const withLine = await top();
-  expect(without - withLine).toBeCloseTo(lineBox.height, 0);
+  const given = wallsWithout - (await height(walls));
+  if (given < 0.5) expect(without - withLine).toBeCloseTo(lineBox.height, 0);
+  else {
+    expect(await height(walls)).toBeCloseTo(0.45 * (await height(walls.locator('xpath=..'))), 0);
+    expect(without - withLine + given).toBeCloseTo(lineBox.height, 0);
+  }
 
   // 1. The line's own Undo takes back the only change there is: the line goes at once, under the pointer. Its room
   //    stays, so what the pointer is over does not change (a second click lands on nothing, never on a wallpaper).
