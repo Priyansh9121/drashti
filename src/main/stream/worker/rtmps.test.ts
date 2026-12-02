@@ -10,6 +10,7 @@ import { makeAuthority } from '../testing/made-up-ca';
 import { StreamPipeline } from './pipeline';
 import type { WorkerStatus } from './protocol';
 import { ffmpegHere, testFfmpeg } from '../../testing/ffmpeg-here';
+import { killAndWait } from '../../testing/killed-children';
 
 /*
  * Going live over RTMPS (Session 23), with the bundled FFmpeg, against a
@@ -44,11 +45,18 @@ const preset = { ...STREAM_PRESETS.weak, width: 320, height: 180, videoKbps: 800
 let dir = '';
 const children: ChildProcess[] = [];
 const servers: TlsServer[] = [];
-afterEach(() => {
-  for (const c of children.splice(0)) c.kill('SIGKILL');
+afterEach(async () => {
+  // Each FFmpeg killed and gone before its folder goes, as in pipeline.test.ts (testing/killed-children.ts: at most
+  // 10 s): Windows lets a file go only once the process that had it open has exited. The folder is this test's, taken
+  // before the wait, so a late hook never removes the next test's. The retries cover StreamPipeline.stop()'s own
+  // encoder (recording.mkv), which is not in `children` and is killed only 3 s after its input ends. The hook's own
+  // limit (30 s) is above the wait's cap, so the wait can finish.
+  const d = dir;
+  const gone = killAndWait(children.splice(0));
   for (const s of servers.splice(0)) s.close();
-  if (dir) rmSync(dir, { recursive: true, force: true, maxRetries: 20, retryDelay: 100 });
-});
+  await gone;
+  if (d) rmSync(d, { recursive: true, force: true, maxRetries: 50, retryDelay: 200 });
+}, 30_000);
 
 function freePort(): Promise<number> {
   return new Promise((resolve) => {
@@ -282,8 +290,9 @@ describe.skipIf(!ffmpegHere(ffmpeg))('several places at once (Session 28)', () =
         ['second', 'the stream server'],
       ]);
       expect(seen.status?.live).toMatchObject({ state: 'live', health: 'good' });
-      // The plain place drops: it reconnects; the stream is on air still, on the other.
-      first.kill('SIGKILL');
+      // The plain place drops: it reconnects; the stream is on air still, on the other. Its FFmpeg is gone before the
+      // test goes on (at most 10 s), so its file and port are free.
+      await killAndWait([first]);
       await until('the first reconnecting', () => states().startsWith('reconnecting')).catch(told);
       expect(seen.status?.live.state).toBe('live');
       expect(seen.status?.live.health).toBe('struggling');
