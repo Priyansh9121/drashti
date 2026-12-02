@@ -53,7 +53,7 @@ const spaced = (code: string) => `${code.slice(0, 3)} ${code.slice(3)}`;
 /** A kind's help after "device:", its first letter small (Pro Mode, PowerPoint and PDF keep their capitals). */
 const firstLower = (text: string) => `${text.charAt(0).toLowerCase()}${text.slice(1)}`;
 
-function OnOff({ status }: { status: NetworkStatus }) {
+export function OnOff({ status }: { status: NetworkStatus }) {
   const [port, setPort] = useState(String(status.port));
   const listening = status.state === 'listening';
   return (
