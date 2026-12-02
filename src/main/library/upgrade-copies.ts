@@ -59,8 +59,8 @@ export interface UpgradeCopiesStart {
 
 /** The version a copy's name says, or null for a name that is not a copy's. */
 function copyVersion(name: string): number | null {
-  const match = UPGRADE_COPY.exec(name);
-  return match ? Number(match[1]) : null;
+  if (!UPGRADE_COPY.test(name)) return null;
+  return Number(/\.v(\d+)\.bak$/u.exec(name)?.[1]);
 }
 
 /** Remove the copies from before an upgrade once the update is known good; see above. */
