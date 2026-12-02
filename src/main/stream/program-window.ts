@@ -32,14 +32,23 @@ export function isStreamPage(url: string): boolean {
   }
 }
 
-/** The picture page may ask for its camera; the separate sound page owns microphone access. */
+/**
+ * The picture page may ask for its camera; the separate sound page owns microphone access. `null` is a check that
+ * names no device, and is refused (P02). `[]` is a request that names none: the page's own picture (getDisplayMedia),
+ * which setDisplayMediaRequestHandler then gives only to the Program window's main frame.
+ */
 export function streamPermissionAllowed(
   permission: string,
   isProgram: boolean,
   url: string,
-  mediaTypes: readonly string[] = [],
+  mediaTypes: readonly string[] | null,
 ): boolean {
-  return permission === 'media' && isProgram && isStreamPage(url) && mediaTypes.every((t) => t === 'video');
+  return (
+    permission === 'media' &&
+    isProgram &&
+    isStreamPage(url) &&
+    mediaTypes?.every((t) => t === 'video') === true
+  );
 }
 
 export interface StreamSessionRules {
@@ -76,7 +85,8 @@ export function applyStreamSessionSecurity(session: Session, rules: StreamSessio
   });
   session.setPermissionCheckHandler((contents, permission, _origin, details) => {
     const url = details.requestingUrl ?? contents?.getURL() ?? '';
-    const media = details.mediaType === undefined ? [] : [details.mediaType];
+    // A check that names no device is no check of one (P02), as on the default session.
+    const media = details.mediaType === undefined ? null : [details.mediaType];
     const allowed =
       permissionFrameAllowed(contents, url, details.isMainFrame, own) &&
       (rules.isSound?.(contents)
