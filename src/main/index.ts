@@ -559,6 +559,7 @@ import { quietTests, startQuietTests } from './windows/quiet';
 import { readRole, startingRole, writeRole } from './role';
 import { removeOldRoles } from './old-roles';
 import { startNode } from './node-mode/node-app';
+import { narrowPrivateFiles } from './private-files';
 import { NodeRepo } from './db/nodes';
 import { NodeService } from './nodes/node-service';
 import { PointAhead } from './point-ahead';
@@ -1545,6 +1546,10 @@ function boot(): void {
   }
   if (!selfTesting && readRole(userData) !== role) writeRole(userData, role);
   log.info(`Starting as ${role === 'node' ? 'a node' : 'Main'}`);
+  // Its secrets that others can read (written before X08, or a data folder copied without its modes): this user's.
+  narrowPrivateFiles(userData, (line) => {
+    log.info(line);
+  });
   if (role === 'node') startNodeMode();
   else void startMain(selfTesting);
 }

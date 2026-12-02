@@ -1,5 +1,6 @@
 import {
   chmodSync,
+  linkSync,
   lstatSync,
   mkdirSync,
   mkdtempSync,
@@ -11,7 +12,9 @@ import {
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { ASKED_FILE, AskedFile } from './access/service';
 import { ACCESS_FILE, AccessStore, storedAccess } from './access/store';
+import { ChatStore } from './chat/chat-store';
 import { ErrorReports } from './error-reports/service';
 import { NodeStore } from './node-mode/node-state';
 import { loadIdentity } from './nodes/identity';
@@ -24,14 +27,18 @@ import { type SecureStorage, StreamKeyStore } from './stream/key-store';
  * - Main's identity for its nodes (node-link/identity.json: the link's private key);
  * - a node's pairing (node.json: its token to Main);
  * - the stream keys, events out's addresses and YouTube's sign-in (each encrypted, in a file of its own);
- * - automatic error reports' state (state.json: the report secret).
+ * - automatic error reports' state (state.json: the report secret);
+ * - and, private though not secrets, the Gmail asked for from this computer (access-request.json) and the day's chat
+ *   (chat/today.json: its messages, and its phones' tokens' hashes), kept as it goes and as Drashti quits.
  * A write's `mode` sets only a file it makes. A file already at the name it writes beside (left by a power cut
  * between the two steps, or by a data folder copied without its modes) kept its own, wider mode, took the secret,
  * and carried both into place. A link there had the secret written wherever it pointed. Each is now made new by the
  * write itself, owner-only before a byte of the secret is in it.
  *
- * Not on Windows: there Node's mode sets only the read-only flag, and the data folder's own permissions (the
- * user's %APPDATA%) decide who can read these files.
+ * The modes are checked on POSIX only: on Windows Node's mode sets only the read-only flag, and the data folder's own
+ * permissions (the user's %APPDATA%) decide who can read these files. The one step X08 adds there, removing a file
+ * left at the name it writes beside before writing, is checked on every OS: one that is a second name (a hard link)
+ * for a file elsewhere was written into, and that file took the secret.
  */
 
 let dir = '';
@@ -58,8 +65,22 @@ interface Writer {
   /** The name it is written to first. */
   beside: () => string;
   /** Write it, through the store's own code. */
-  write: () => void;
+  write: () => void | Promise<void>;
 }
+
+/** The day's chat as Drashti keeps it, `later` deciding when what changed is written as it goes. */
+const chat = (later: (run: () => void) => void) => {
+  const store = new ChatStore({
+    file: join(dir, 'chat', 'today.json'),
+    now: () => Date.UTC(2026, 11, 3, 10, 0),
+    timeZone: 'UTC',
+    later,
+    log: () => undefined,
+  });
+  store.load();
+  store.add({ id: 'placeholder-phone', name: 'Placeholder' }, 'Placeholder words');
+  return store;
+};
 
 const WRITERS: readonly (readonly [name: string, writer: Writer])[] = [
   [
@@ -151,43 +172,95 @@ const WRITERS: readonly (readonly [name: string, writer: Writer])[] = [
       },
     },
   ],
+  [
+    'the Gmail asked for from this computer (access-request.json)',
+    {
+      file: () => join(dir, ASKED_FILE),
+      beside: () => join(dir, `${ASKED_FILE}.writing`),
+      write: () => {
+        new AskedFile(dir).write('placeholder.user@example.com');
+      },
+    },
+  ],
+  [
+    'the day’s chat, kept as it goes (chat/today.json)',
+    {
+      file: () => join(dir, 'chat', 'today.json'),
+      beside: () => join(dir, 'chat', 'today.json.writing'),
+      write: () =>
+        chat((run) => {
+          run();
+        }).settled(),
+    },
+  ],
+  [
+    'the day’s chat, kept as Drashti quits (chat/today.json)',
+    {
+      file: () => join(dir, 'chat', 'today.json'),
+      beside: () => join(dir, 'chat', 'today.json.quitting'),
+      write: () => {
+        chat(() => undefined).flush();
+      },
+    },
+  ],
 ];
 
 const modeOf = (file: string) => lstatSync(file).mode & 0o777;
 const LEFT = 'left from before';
+
+describe('on every OS, Windows included, a file left at the name a secret is written beside is removed first (X08)', () => {
+  it.each(WRITERS)(
+    '%s: one that is a second name for a file elsewhere is not written into, and nothing is left beside',
+    async (_n, w) => {
+      mkdirSync(join(w.beside(), '..'), { recursive: true });
+      const elsewhere = join(dir, 'elsewhere.txt');
+      writeFileSync(elsewhere, LEFT);
+      // A hard link: the same file under the name it writes beside. Any OS lets its user make one, no rights needed.
+      linkSync(elsewhere, w.beside());
+      await w.write();
+      expect(readFileSync(elsewhere, 'utf8')).toBe(LEFT);
+      expect(lstatSync(w.file()).isFile()).toBe(true);
+      expect(readFileSync(w.file(), 'utf8')).not.toBe(LEFT);
+      expect(() => lstatSync(w.beside())).toThrow();
+    },
+  );
+});
 
 describe.skipIf(process.platform === 'win32')(
   'secrets in the data folder stay this computer’s user’s only once moved into place (SEC-3, X08; not on Windows: its folder’s permissions decide)',
   () => {
     it.each(WRITERS)(
       '%s: a file left at the name it writes beside, readable by all, is not reused',
-      (_n, w) => {
+      async (_n, w) => {
         mkdirSync(join(w.beside(), '..'), { recursive: true });
         // As a power cut between the two steps, or a data folder copied without its modes, leaves it.
         writeFileSync(w.beside(), LEFT);
         chmodSync(w.beside(), 0o644);
-        w.write();
+        await w.write();
+        // Its removal, the mode-free half, is checked on every OS above.
         expect(lstatSync(w.file()).isFile()).toBe(true);
         expect(modeOf(w.file()).toString(8)).toBe('600');
-        expect(() => lstatSync(w.beside())).toThrow();
       },
     );
 
-    it.each(WRITERS)('%s: a link left at the name it writes beside is never written through', (_n, w) => {
-      mkdirSync(join(w.beside(), '..'), { recursive: true });
-      const elsewhere = join(dir, 'elsewhere.txt');
-      writeFileSync(elsewhere, LEFT);
-      chmodSync(elsewhere, 0o644);
-      symlinkSync(elsewhere, w.beside());
-      w.write();
-      expect(readFileSync(elsewhere, 'utf8')).toBe(LEFT);
-      expect(modeOf(elsewhere).toString(8)).toBe('644');
-      expect(lstatSync(w.file()).isFile()).toBe(true);
-      expect(modeOf(w.file()).toString(8)).toBe('600');
-    });
+    it.each(WRITERS)(
+      '%s: a link left at the name it writes beside is never written through',
+      async (_n, w) => {
+        mkdirSync(join(w.beside(), '..'), { recursive: true });
+        const elsewhere = join(dir, 'elsewhere.txt');
+        writeFileSync(elsewhere, LEFT);
+        chmodSync(elsewhere, 0o644);
+        symlinkSync(elsewhere, w.beside());
+        await w.write();
+        expect(readFileSync(elsewhere, 'utf8')).toBe(LEFT);
+        expect(modeOf(elsewhere).toString(8)).toBe('644');
+        expect(lstatSync(w.file()).isFile()).toBe(true);
+        expect(modeOf(w.file()).toString(8)).toBe('600');
+      },
+    );
 
-    it.each(WRITERS)('%s: written new, it is 0600', (_n, w) => {
-      w.write();
+    it.each(WRITERS)('%s: written new, it is 0600', async (_n, w) => {
+      await w.write();
       expect(modeOf(w.file()).toString(8)).toBe('600');
       expect(() => lstatSync(w.beside())).toThrow();
     });

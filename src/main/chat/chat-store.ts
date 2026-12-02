@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
-import { mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
-import { mkdir, rm, writeFile } from 'node:fs/promises';
+import { mkdirSync, readFileSync, renameSync, rmSync } from 'node:fs';
+import { mkdir, rm } from 'node:fs/promises';
 import { dirname } from 'node:path';
 import { z } from 'zod';
 import {
@@ -16,6 +16,7 @@ import {
   type ChatState,
   chatDay,
 } from '../../shared/chat';
+import { writePrivateBeside, writePrivateState } from '../state-file';
 
 /*
  * The chat's day on the Drashti computer (alpha.23, QA23-CHAT-1, shared/chat.ts): the messages, the people's names
@@ -277,7 +278,7 @@ export class ChatStore {
     const temp = `${file}.writing`;
     try {
       await mkdir(dirname(file), { recursive: true });
-      await writeFile(temp, text, { mode: 0o600 });
+      await writePrivateBeside(temp, text);
       if (stale()) {
         await rm(temp, { force: true });
         return;
@@ -301,8 +302,7 @@ export class ChatStore {
     const temp = `${file}.quitting`;
     try {
       mkdirSync(dirname(file), { recursive: true });
-      writeFileSync(temp, JSON.stringify(this.data), { mode: 0o600 });
-      renameSync(temp, file);
+      writePrivateState(file, JSON.stringify(this.data), temp);
     } catch (error) {
       this.deps.log('warn', `Chat: the day's chat could not be kept on disk (${codeOf(error)})`);
       try {
