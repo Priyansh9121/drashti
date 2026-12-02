@@ -1,6 +1,7 @@
 import type { InputHTMLAttributes, ReactNode } from 'react';
 import type { DataAttributes } from './cx';
 import { cx } from './cx';
+import './toggle-forced-colors.css';
 
 /** An on/off switch with its label beside it (role "switch"). */
 export function Toggle({
@@ -41,6 +42,7 @@ export function Toggle({
     >
       <span
         aria-hidden="true"
+        data-toggle-track=""
         className={cx(
           'relative inline-flex shrink-0 items-center rounded-full border p-0.5 transition-colors',
           track,

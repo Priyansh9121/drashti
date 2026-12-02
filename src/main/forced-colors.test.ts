@@ -196,3 +196,52 @@ describe('Adjust the picture…’s corner handles in forced colours (F7)', () =
     expect(focused['outline-offset']).toBe('2px');
   });
 });
+
+/*
+ * F1 · the switch (ui/Toggle.tsx, role "switch"): on and off were its track's fill and its knob's, backgrounds alone,
+ * so in a contrast theme both were the same empty outline and the label beside it does not say which. In forced
+ * colours the track is the theme's ground with a knob of its text colour when off, its highlight with a knob of its
+ * highlight's text when on, and its grey when it cannot be used. (The screen switches, which say On and Off in words,
+ * are not Toggle and are left as they are: the sheet finds the track by its own mark.)
+ */
+describe('the switch in forced colours (F1)', () => {
+  const rules = forcedRules('ui/toggle-forced-colors.css');
+  sheetChecks('ui/Toggle.tsx', 'ui/toggle-forced-colors.css', rules);
+  const TRACK = '[data-toggle-track]';
+  const KNOB = `${TRACK} > span`;
+  const ON = "[aria-checked='true']";
+  /** A state's track and knob: the base rules, then each state's over them (the sheet's own order). */
+  const drawn = (...states: string[]) => {
+    const of = (part: string): Record<string, string> => {
+      const declared = block(rules, part);
+      for (const s of states) Object.assign(declared, block(rules, `${s} > ${part}`));
+      return declared;
+    };
+    return { track: of(TRACK), knob: of(KNOB) };
+  };
+
+  it('marks its track for the sheet to find; the knob is the one span inside it', () => {
+    expect(read('ui/Toggle.tsx')).toMatch(/<span\s+aria-hidden="true"\s+data-toggle-track=""\s/u);
+  });
+
+  it('draws off, on and not usable each in the theme’s own colours, kept out of the Canvas', () => {
+    const off = drawn();
+    const on = drawn(ON);
+    expect(off.track['forced-color-adjust']).toBe('none');
+    expect([off.track['background-color'], off.track['border-color']]).toEqual(['Canvas', 'CanvasText']);
+    expect(off.knob['background-color']).toBe('CanvasText');
+    expect(off.knob['box-shadow'], 'no shadow in the appearance’s colour').toBe('none');
+    expect([on.track['background-color'], on.track['border-color']]).toEqual(['Highlight', 'Highlight']);
+    expect(on.knob['background-color']).toBe('HighlightText');
+    const offDisabled = drawn(':disabled');
+    const onDisabled = drawn(ON, ':disabled', `${ON}:disabled`);
+    expect([offDisabled.track['border-color'], offDisabled.knob['background-color']]).toEqual([
+      'GrayText',
+      'GrayText',
+    ]);
+    expect([onDisabled.track['background-color'], onDisabled.knob['background-color']]).toEqual([
+      'GrayText',
+      'Canvas',
+    ]);
+  });
+});
