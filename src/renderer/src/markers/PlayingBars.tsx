@@ -1,4 +1,4 @@
-import { type ReactNode, type RefObject, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { type ReactNode, useEffect, useMemo, useState } from 'react';
 import { useEngine } from '../engine/engine-store';
 import { useMedia } from '../library/library-store';
 import { openMediaInfo } from '../library/media-info';
@@ -39,89 +39,55 @@ import { useFrameMs } from './frame-length';
  */
 
 /**
- * The room the bars keep while a show control is up under them (alpha.24, lead 2's liverows; a25 list item 43): the
- * cued video's card (Go, Cancel) and the live zoom's + and − sit under the time bars (cuestill), so a bar going (a
- * sound ending, a video taken off) lifted them under the operator's hand, 36 px or more. While anything is drawn under
- * them (`below` holds an element), the bars' place never shrinks: it keeps its tallest height since then, and gives the
- * room back once nothing is under it. A bar coming still makes its room (there is none to keep for it). Read only
- * while something is under them, so a column at rest measures nothing.
- */
-function useHeldRoom(
-  place: RefObject<HTMLDivElement | null>,
-  below: RefObject<HTMLDivElement | null>,
-  playing: boolean,
-): number {
-  // Whether something is under the bars, and the room held since it came (one state, so a room read as it went can
-  // never be kept for the next time).
-  const [room, setRoom] = useState({ up: false, held: 0 });
-  useEffect(() => {
-    const el = below.current;
-    if (!el) return;
-    const look = () => {
-      const up = el.childElementCount > 0;
-      setRoom((was) => (was.up === up ? was : { up, held: 0 }));
-    };
-    look();
-    const seen = new MutationObserver(look);
-    seen.observe(el, { childList: true });
-    return () => {
-      seen.disconnect();
-    };
-  }, [below]);
-  // The bars' height as drawn (the room kept is its least, so it only grows), read in the frame a bar comes or grows;
-  // looked at again as the bars come or all go (the place drawn anew, or kept at its room).
-  useLayoutEffect(() => {
-    const el = place.current;
-    if (!room.up || !el) return;
-    const seen = new ResizeObserver(() => {
-      const height = el.offsetHeight;
-      setRoom((was) => (was.up && height > was.held ? { up: true, held: height } : was));
-    });
-    seen.observe(el);
-    return () => {
-      seen.disconnect();
-    };
-  }, [place, room.up, playing]);
-  return room.up ? room.held : 0;
-}
-
-/**
- * `className`: its place's own spacing (under Next and Back in Pro Mode; none under Simple Mode's LIVE picture).
- * `under`: what sits under the bars (the cued video's card, the live zoom's buttons), drawn in a place of its own with
- * the same spacing, gone while empty; the bars keep their room while it holds anything (useHeldRoom).
+ * LIVE keeps one wrapped bar's room whenever bars or the show controls under them are up (alpha.25, item 43).
+ * Unlike a remembered minimum height, this also holds before the first bar arrives and when another bar or A-B
+ * appears. Extra players scroll inside that room; native focus scrolling keeps every row reachable by Tab. Empty
+ * at rest, without a cue or picture zoom, so the sections under LIVE can use the room instead.
+ * `under` undefined leaves the ordinary, naturally sized bars used outside this fixed LIVE area.
  */
 export function PlayingBars({ className, under }: { className?: string; under?: ReactNode } = {}) {
   const state = useEngine((s) => s.state);
   const practising = usePractice((s) => s.on);
   const pro = useMode((s) => s.mode) === 'pro';
   const rows = useMemo(() => (practising ? [] : playingRows(state)), [state, practising]);
-  const place = useRef<HTMLDivElement>(null);
-  const below = useRef<HTMLDivElement>(null);
-  const held = useHeldRoom(place, below, rows.length > 0);
+  const fixed = under !== undefined;
   const bars =
-    rows.length > 0 || held > 0 ? (
-      <div
-        ref={place}
-        className={className}
-        style={held > 0 ? { minHeight: `${String(held)}px` } : undefined}
-      >
-        {rows.length > 0 && (
-          <div className="space-y-0.5" data-testid="time-bars">
-            {rows.map((row) => (
-              <Row key={row.key} row={row} pro={pro} repeating={repeatingOf(state, row.playing.ref)} />
-            ))}
-          </div>
-        )}
+    rows.length > 0 ? (
+      <div className="space-y-0.5" data-testid="time-bars">
+        {rows.map((row) => (
+          <Row
+            key={row.key}
+            row={row}
+            pro={pro}
+            fixed={fixed}
+            repeating={repeatingOf(state, row.playing.ref)}
+          />
+        ))}
       </div>
     ) : null;
-  if (under === undefined) return bars;
+  if (!fixed) return bars ? <div className={className}>{bars}</div> : null;
   return (
-    <>
-      {bars}
-      <div ref={below} className={cx('space-y-2 empty:hidden', className)}>
+    <div className="group/playing-bars">
+      {/* CSS sees the actual rendered controls before layout, including a cue/zoom with no bar yet. No measured
+          height or later effect can move their first frame. The test id time-bars still names real rows only. */}
+      <div
+        className={cx(
+          rows.length > 0 ? 'block' : 'hidden',
+          'group-has-[[data-live-under]:not(:empty)]/playing-bars:block',
+          className,
+        )}
+      >
+        <div
+          className="h-17 overflow-x-hidden overflow-y-auto [scrollbar-gutter:stable]"
+          data-testid="time-bar-room"
+        >
+          {bars}
+        </div>
+      </div>
+      <div data-live-under="" className={cx('space-y-2 empty:hidden', className)}>
         {under}
       </div>
-    </>
+    </div>
   );
 }
 
@@ -149,7 +115,17 @@ async function snapshot(ref: PlayingRef): Promise<void> {
   });
 }
 
-function Row({ row, pro, repeating }: { row: PlayingRow; pro: boolean; repeating: boolean }) {
+function Row({
+  row,
+  pro,
+  repeating,
+  fixed,
+}: {
+  row: PlayingRow;
+  pro: boolean;
+  repeating: boolean;
+  fixed: boolean;
+}) {
   // Where it is, from the engine's time, a few times a second.
   const now = useNow(250);
   const { playing } = row;
@@ -307,47 +283,68 @@ function Row({ row, pro, repeating }: { row: PlayingRow; pro: boolean; repeating
     <div
       role="group"
       aria-label={ending ? `${row.name}, ending` : row.name}
-      // Its time bar keeps room for its times: in a narrow column it goes to a line of its own (alpha.21, the owner's
-      // "look how cramped up the whole place is").
-      className="flex min-w-0 flex-wrap items-center gap-x-1.5 gap-y-1"
+      // LIVE always keeps the slider on its own line, with an A-B column already reserved. Five pixels above
+      // the header and four around the slider protect hover/focus outlines and the time shown during a drag.
+      className={cx(
+        'min-w-0 items-center gap-x-1.5',
+        fixed
+          ? 'grid h-17 grid-cols-[1.75rem_4.5rem_2rem_minmax(0,1fr)_auto] grid-rows-[1.75rem_1.75rem] gap-y-[3px] px-1 pt-[5px] pb-1'
+          : 'flex flex-wrap gap-y-1',
+      )}
       data-testid="time-bar-row"
       data-playing={row.which}
       data-paused={paused ? 'true' : undefined}
       data-last-seconds={ending ? 'true' : undefined}
     >
-      {stopped ? (
-        <IconButton
-          icon={Play}
-          label="Play"
-          size="sm"
-          variant="secondary"
-          disabled={!known}
-          // Show controls (alpha.24, QA24-UIMOTION-SKIP): what the hall sees and hears changes at once.
-          instant
-          data-testid="time-bar-play"
-          onClick={() => void dispatch(playCommand(playing.ref))}
-        />
-      ) : (
-        <IconButton
-          icon={Pause}
-          label="Pause"
-          size="sm"
-          variant="secondary"
-          disabled={!known}
-          instant
-          data-testid="time-bar-pause"
-          onClick={() => void dispatch(pauseCommand(playing.ref))}
-        />
-      )}
-      <span className="w-[4.5rem] shrink-0 truncate text-xs text-muted" title={row.short}>
+      <div className={cx('flex', fixed && 'col-start-1 row-start-1')}>
+        {stopped ? (
+          <IconButton
+            icon={Play}
+            label="Play"
+            size="sm"
+            variant="secondary"
+            disabled={!known}
+            // Show controls (alpha.24, QA24-UIMOTION-SKIP): what the hall sees and hears changes at once.
+            instant
+            data-testid="time-bar-play"
+            onClick={() => void dispatch(playCommand(playing.ref))}
+          />
+        ) : (
+          <IconButton
+            icon={Pause}
+            label="Pause"
+            size="sm"
+            variant="secondary"
+            disabled={!known}
+            instant
+            data-testid="time-bar-pause"
+            onClick={() => void dispatch(pauseCommand(playing.ref))}
+          />
+        )}
+      </div>
+      <span
+        className={cx('w-[4.5rem] shrink-0 truncate text-xs text-muted', fixed && 'col-start-2 row-start-1')}
+        title={row.short}
+      >
         {row.short}
       </span>
       {/* Paused: its Play button says so, with no word of its own (alpha.21, the owner's "remove where its written
           paused, it takes up much space"); the row's data-paused says it to the tests. */}
-      {repeating && <Badge data-testid="time-bar-ab">A-B</Badge>}
-      {playing.ref.layer !== 'audio' && !playing.sound && <VideoCaptionButton mediaId={playing.mediaId} />}
+      {repeating && (
+        <Badge
+          data-testid="time-bar-ab"
+          className={fixed ? 'col-start-3 row-start-1 justify-self-start' : undefined}
+        >
+          A-B
+        </Badge>
+      )}
+      {playing.ref.layer !== 'audio' && !playing.sound && (
+        <div className={cx('flex', fixed && 'col-start-4 row-start-1')}>
+          <VideoCaptionButton mediaId={playing.mediaId} />
+        </div>
+      )}
       <TimeBar
-        className="min-w-40 flex-1"
+        className={cx('min-w-40 flex-1', fixed && 'col-span-5 col-start-1 row-start-2')}
         label={row.name}
         atMs={bar.atMs}
         durationMs={bar.durationMs}
@@ -361,12 +358,14 @@ function Row({ row, pro, repeating }: { row: PlayingRow; pro: boolean; repeating
         {...(pro && video ? { onFrame: stepFrame } : {})}
       />
       {pro && (
-        <MenuButton
-          label={`More for ${row.short}`}
-          icon={MoreHorizontal}
-          entries={more}
-          testId="time-bar-more"
-        />
+        <div className={cx('flex', fixed && 'col-start-5 row-start-1')}>
+          <MenuButton
+            label={`More for ${row.short}`}
+            icon={MoreHorizontal}
+            entries={more}
+            testId="time-bar-more"
+          />
+        </div>
       )}
     </div>
   );
