@@ -34,7 +34,9 @@ test('Pro has eleven real tools beside LIVE and exactly one selected body after 
 
 for (const motion of ['calm', 'lively'] as const)
   test(`${motion}: header fold then immediate different rail tool removes only the root-owned exit`, async () => {
-    const { app } = await launchApp();
+    // Folds animate only with a graphics chip (motion.ts), and CI's Windows runner reports none, so the chip is chosen
+    // here as motionlooks.spec.ts and motionpanels.spec.ts choose it; the data-chip check below proves it took.
+    const { app } = await launchApp({ DRASHTI_TEST_GPU_COMPOSITING: 'enabled' });
     try {
       const win = await operatorPage(app);
       await operatorReady(win);
