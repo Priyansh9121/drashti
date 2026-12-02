@@ -2,7 +2,7 @@ import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 import { REPORT_PRIVATE_ATTR } from '../../../shared/report-private';
-import { WifiJoinForm, WifiJoinSummary } from './WifiJoinCard';
+import { WifiJoinCard, WifiJoinForm, WifiJoinSummary } from './WifiJoinCard';
 
 const details = {
   ssid: 'Placeholder private Wi-Fi',
@@ -41,5 +41,14 @@ describe('operator Wi-Fi display privacy', () => {
     for (const control of controls) expect(control).toContain(`${REPORT_PRIVATE_ATTR}=""`);
     expect(markup).toContain('type="password"');
     expect(markup).not.toContain('type="text" value="placeholder-private-password"');
+  });
+
+  it('keeps the whole Wi-Fi card off paper now that no poster print rule hides it', () => {
+    for (const editable of [true, false]) {
+      const markup = renderToStaticMarkup(createElement(WifiJoinCard, { editable }));
+      const card = /<section\b[^>]*data-testid="wifi-join-card"[^>]*>/u.exec(markup)?.[0] ?? '';
+      expect(card).toContain(`${REPORT_PRIVATE_ATTR}=""`);
+      expect(card).toMatch(/\sclass="(?:[^"]*\s)?print:hidden(?:\s[^"]*)?"/u);
+    }
   });
 });

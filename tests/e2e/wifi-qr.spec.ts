@@ -309,12 +309,12 @@ test('Wi-Fi join is optional and separate from pairing; configured QR fits, deco
     expect(
       await win.evaluate(() => (globalThis as PageGlobals).drashti.network.status().then(JSON.stringify)),
     ).not.toContain(SSID);
-    await win.evaluate(() => (globalThis as PageGlobals).drashti.network.makePoster());
-    await expect(panel.getByTestId('poster')).toBeVisible();
+    // The poster and the print rule that hid everything but it went with announcements (owner removal); the
+    // Wi-Fi card now keeps itself off paper, and shows again on screen.
     await win.emulateMedia({ media: 'print' });
     await expect(card.getByTestId('qr-code')).toBeHidden();
-    await expect(panel.getByTestId('poster').getByTestId('qr-code')).toBeVisible();
     await win.emulateMedia({ media: 'screen' });
+    await expect(card.getByTestId('qr-code')).toBeVisible();
     await panel.getByRole('button', { name: 'Close phones and tablets', exact: true }).click();
     await win.evaluate(() => (globalThis as PageGlobals).drashti.app.setMode('simple'));
     await expect(win.getByTestId('simple-mode')).toBeVisible();

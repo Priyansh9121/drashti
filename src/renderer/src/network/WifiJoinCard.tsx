@@ -202,7 +202,7 @@ function WifiJoinState({ editable }: { editable: boolean }) {
     }
   };
   return (
-    <section className="space-y-3" data-testid="wifi-join-card" {...PRIVATE}>
+    <section className="space-y-3 print:hidden" data-testid="wifi-join-card" {...PRIVATE}>
       <SectionTitle>1. Join the Wi-Fi</SectionTitle>
       {error && <Notice tone="warning">{error}</Notice>}
       {!loaded ? (
