@@ -1,3 +1,5 @@
+// First, before any other module's own code: a packaged Drashti refuses unsafe Chromium switches.
+import './launch-guard';
 import { droppedPdf } from './sabha-flow/dropped-pdf';
 import { ONLY_A_PDF } from '../shared/sabha-flow-drop';
 import { editPlan } from './convert/edit-plan';
