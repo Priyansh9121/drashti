@@ -5,7 +5,8 @@ import { handle } from '../ipc/handle';
 
 /*
  * Choosing the order a presentation plays in (its arrangement): only the operator window chooses. The slides follow
- * the new order; if it is live, Next follows it from the slide on screen.
+ * the new order; if it is live, Next follows it from the slide on screen. It is a library change naming the
+ * presentation.
  */
 
 export interface ArrangementIpcDeps {
@@ -15,6 +16,8 @@ export interface ArrangementIpcDeps {
   };
   slides: { invalidate: (presentationId: string) => void };
   engine: { reorderLive: (presentationId: string) => unknown; refreshNext: () => unknown };
+  /** A library change naming these presentations, sent at once (index.ts's libraryChanged). */
+  changed: (presentationIds: readonly string[]) => void;
 }
 
 export function registerArrangementIpc({
@@ -22,6 +25,7 @@ export function registerArrangementIpc({
   presentations,
   slides,
   engine,
+  changed,
 }: ArrangementIpcDeps): void {
   handle(IPC.library.setArrangement, (e, presentationId, arrangementId) => {
     const pid = idSchema.safeParse(presentationId);
@@ -34,6 +38,9 @@ export function registerArrangementIpc({
     // If it is live, Next follows the new order from the slide on screen.
     engine.reorderLive(pid.data);
     engine.refreshNext();
+    // Its first slide and its order are new: a playlist's card shows the new first slide, and the lists that show it
+    // read it again (F5's NIT 1, alpha.27; it used to tell no one).
+    changed([pid.data]);
     return { ok: true as const };
   });
 }

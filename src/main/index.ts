@@ -9125,7 +9125,13 @@ function start(): void {
     if (picked.canceled || !folder) return { ok: false as const, message: 'No folder was chosen.' };
     return imports.relink(folder, parsed.data);
   });
-  registerArrangementIpc({ fromOperator, presentations, slides, engine });
+  registerArrangementIpc({
+    fromOperator,
+    presentations,
+    slides,
+    engine,
+    changed: (ids) => libraryChanged(true, ids),
+  });
   // Presentations taken out of the library and put back: the window's and a phone's alike (Session 54).
   presentationChanges = {
     removePresentations: (ids) => {

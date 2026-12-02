@@ -103,6 +103,8 @@ export function registerPlaylistIpc({
     const id = playlistIdSchema.safeParse(playlistId);
     return id.success ? reads.read('playlist-items', () => repo.itemsOf(id.data)) : [];
   });
+  // Answered in one go, never awaited: the cards' pictures skip a card whose answer is on its way, safe only while an
+  // answer read before a write is sent before that write's event (F5's NIT 2, pinned by first-slides-ipc.test.ts).
   handle(IPC.playlists.firstSlides, (_e, presentationIds) => {
     const ids = idListSchema.max(500).safeParse(presentationIds);
     if (!ids.success) return {};

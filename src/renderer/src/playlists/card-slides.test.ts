@@ -13,6 +13,8 @@ import { useCardSlides, wantSlides } from './card-slides';
 type Heard = (what: string, ids?: readonly string[]) => void;
 let heard: Heard | null = null;
 let asks: string[][] = [];
+/** Answers held on their way until let go (F5's NIT 3); null: each answer comes at once. */
+let held: (() => void)[] | null = null;
 /** Each presentation's first slide as it is now: a change to one is a new background. */
 let version: Record<string, number> = {};
 const first = (id: string): RenderSlide => ({
@@ -32,18 +34,34 @@ const fake = {
   playlists: {
     firstSlides: (ids: string[]) => {
       asks.push([...ids].sort());
-      return Promise.resolve(Object.fromEntries(ids.map((id) => [id, first(id)])));
+      // Main reads them as it is asked (pinned by main/playlists/first-slides-ipc.test.ts).
+      const found = Object.fromEntries(ids.map((id) => [id, first(id)]));
+      if (held === null) return Promise.resolve(found);
+      const waiting = held;
+      return new Promise<typeof found>((resolve) => {
+        waiting.push(() => {
+          resolve(found);
+        });
+      });
     },
   },
 };
 
 /** Every answer asked for taken in (each is its own IPC answer). */
 const settle = () => new Promise((resolve) => setTimeout(resolve, 0));
+/** The answers held on their way, let go. */
+async function letGo(): Promise<void> {
+  const waiting = held ?? [];
+  held = null;
+  for (const go of waiting) go();
+  await settle();
+}
 const shown = () => useCardSlides.getState().slides;
 
 beforeEach(async () => {
   (globalThis as { window?: unknown }).window = { drashti: fake };
   version = {};
+  held = null;
   useCardSlides.setState({ slides: {} });
   wantSlides(['A', 'B', 'C']);
   await settle();
@@ -84,5 +102,38 @@ describe('the cards’ pictures through a library change (F5)', () => {
     heard?.('playlists');
     await settle();
     expect(asks).toEqual([]);
+  });
+});
+
+describe('an answer on its way (F5’s NIT 3)', () => {
+  it('is not asked for again by a change that names its card, and is taken when it comes', async () => {
+    held = [];
+    wantSlides(['A', 'B', 'C', 'E']);
+    expect(asks).toEqual([['E']]);
+    heard?.('presentations', ['E']);
+    heard?.('presentations');
+    expect(asks, 'E not asked twice at once').toEqual([['E'], ['A', 'B', 'C']]);
+    await letGo();
+    expect(shown()['E']).toEqual(first('E'));
+  });
+
+  it('is dropped when it comes for a card no longer shown', async () => {
+    held = [];
+    wantSlides(['A', 'B', 'C', 'F']);
+    expect(asks).toEqual([['F']]);
+    wantSlides(['A']);
+    await letGo();
+    expect(Object.keys(shown())).toEqual(['A']);
+  });
+
+  it('is taken for a card shown again while it was on its way, asked for once', async () => {
+    held = [];
+    wantSlides(['A', 'F']);
+    wantSlides(['A']);
+    wantSlides(['A', 'F']);
+    expect(asks).toEqual([['F']]);
+    await letGo();
+    expect(Object.keys(shown()).sort()).toEqual(['A', 'F']);
+    expect(shown()['F']).toEqual(first('F'));
   });
 });
