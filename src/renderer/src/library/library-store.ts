@@ -130,6 +130,20 @@ export function leaveItem(): void {
 }
 
 export async function selectPresentation(id: string): Promise<void> {
+  // A Repeat Slides playlist's steps (Session 26d), chosen as any presentation is and read again (a library change:
+  // watchLibrary; a playlists change: watchPlaylists; Try again), with nothing else touched: what the grid shows from
+  // another playlist (`item`: a video clicked there after the steps, which the show follows), the slide it is at, and
+  // the library's own marks, which never hold it (n-responsive2-review-a27-repeatgrid M1). A click on one of its items
+  // shows them through showRepeatSteps.
+  if (isRepeatId(id)) {
+    useLibrary.setState((s) => ({
+      selectedId: id,
+      nothingChosen: false,
+      unreadId: s.unreadId === id ? id : null,
+    }));
+    took(id, await readDoc(id));
+    return;
+  }
   useLibrary.setState((s) => ({
     nothingChosen: false,
     selectedId: id,
@@ -183,8 +197,9 @@ export async function loadLibrary(): Promise<void> {
     marked: marked.filter((id) => ids.has(id)),
     anchorId: anchorId && ids.has(anchorId) ? anchorId : null,
   });
-  // A Shastra passage stays shown (it is not in the list).
-  if (selectedId && (ids.has(selectedId) || isPassageId(selectedId))) return;
+  // A Shastra passage, or a Repeat Slides playlist's steps (Session 26d), stays shown: neither is in the list, and
+  // taken for a removed presentation, the steps going round gave way to the library's first at the next change.
+  if (selectedId && (ids.has(selectedId) || isPassageId(selectedId) || isRepeatId(selectedId))) return;
   // Nothing selected yet, or the selected presentation is gone (removed): select the first, unless
   // nothing is chosen on purpose.
   if (useLibrary.getState().nothingChosen && !selectedId) return;
