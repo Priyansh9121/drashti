@@ -1,10 +1,8 @@
 import { memo, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import type {
   DragEvent as ReactDragEvent,
-  FocusEvent as ReactFocusEvent,
   KeyboardEvent as ReactKeyboardEvent,
   MouseEvent as ReactMouseEvent,
-  PointerEvent as ReactPointerEvent,
 } from 'react';
 import type { MediaBackground } from '../../../shared/engine/state';
 import { type AudioCue, backgroundCueOf, type BackgroundCue, soundCueOf } from '../../../shared/library';
@@ -18,6 +16,7 @@ import { OversetMark, OversetWatch } from '../render/measure';
 import { Badge, LiveDot, MissingBadge } from '../ui/Badge';
 import { rowPointer } from './point-ahead';
 import { PreparingMark, preparingWords } from './PreparingMark';
+import { rowBodyProps, type RowHandlers, type SlideRowBodyProps } from './slide-row-body';
 import { cx } from '../ui/cx';
 import { AlertTriangle, Music, Video } from '../ui/icons';
 import { useInputNamed } from '../video-inputs/video-inputs-store';
@@ -166,23 +165,9 @@ export interface SlideRowProps {
 }
 
 /**
- * The row's handlers, the same functions for its whole life: each calls the parent's latest (a parent makes new ones
- * each time it draws), so a row draws again only when what it shows changed (responsiveness, owner's item 7: a Next in a
- * playlist of twenty kirtans drew all of its slide rows, about 2,200 parts, for one row's LIVE).
+ * The row keeps its handlers for its whole life, each calling the parent's latest, and its body draws again only when
+ * what it shows changed (responsiveness, owner's item 7: slide-row-body.ts).
  */
-interface RowHandlers {
-  onClick: (e: ReactMouseEvent<HTMLButtonElement>) => void;
-  onDoubleClick: () => void;
-  onContextMenu: (e: ReactMouseEvent<HTMLButtonElement>) => void;
-  onKeyDown: (e: ReactKeyboardEvent<HTMLButtonElement>) => void;
-  onDragStart: (e: ReactDragEvent<HTMLButtonElement>) => void;
-  onPointerEnter: () => void;
-  onPointerLeave: () => void;
-  onPointerDown: (e: ReactPointerEvent<HTMLButtonElement>) => void;
-  onFocus: (e: ReactFocusEvent<HTMLButtonElement>) => void;
-  onBlur: () => void;
-}
-
 export const SlideRow = memo(function SlideRow(props: SlideRowProps) {
   const latest = useRef(props);
   useLayoutEffect(() => {
@@ -224,32 +209,8 @@ export const SlideRow = memo(function SlideRow(props: SlideRowProps) {
       if (latest.current.pointAt) rowPointer.blur();
     },
   }));
-  const { onClick, onDoubleClick, onContextMenu, onKeyDown, onDragStart, pointAt, ...shown } = props;
-  return (
-    <SlideRowBody
-      {...shown}
-      handlers={handlers}
-      opens={onDoubleClick !== undefined}
-      menu={onContextMenu !== undefined}
-      keys={onKeyDown !== undefined}
-      drags={onDragStart !== undefined}
-      points={pointAt !== undefined}
-    />
-  );
+  return <SlideRowBody {...rowBodyProps(props, handlers)} />;
 });
-
-type SlideRowBodyProps = Omit<
-  SlideRowProps,
-  'onClick' | 'onDoubleClick' | 'onContextMenu' | 'onKeyDown' | 'onDragStart' | 'pointAt'
-> & {
-  handlers: RowHandlers;
-  /** It has a double click, a menu, keys of its own, a drag, a slide it points at: each handler is there only then. */
-  opens: boolean;
-  menu: boolean;
-  keys: boolean;
-  drags: boolean;
-  points: boolean;
-};
 
 const SlideRowBody = memo(function SlideRowBody({
   number,
