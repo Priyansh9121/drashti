@@ -4,7 +4,7 @@ How Drashti looks on this computer, how it opens, and what it does by itself: ba
 
 ## Appearance
 
-**What it is.** **View › Appearance**: Drashti's own colours on this computer. There are sixty-eight, in families: **Plain** (**Black** and **White**), **Flags** (**Dhaja** and **Tiranga**), **Dusk**, **Festivals**, **Nature**, **Jewels**, **Crafts and textiles**, **Mandir materials** and **Show tools**, besides **Follow the computer** (Black or White, as the computer is set). The operator window is drawn in **Depth** in every appearance, followed or chosen by name: the three columns are rounded panels on the appearance's own ground, with small gaps between them; the top bar and the bars along the bottom keep the appearance's own colours; buttons in the columns are soft filled pills that brighten under the pointer; the sections under LIVE are rounded rows with no lines between them; and what is live has a red frame with a clearer red ring or tint. Every one is easy on the eyes: the dark ones are deep colours rather than black, and the light ones soft paper, with words that read clearly without glaring; **White** is pure white with crisp edges. Black keeps its colours as they were. The hall's screens, the stream and the phones never change with it.
+**What it is.** **View › Appearance**: Drashti's own colours on this computer. There are sixty-eight, in families: **Plain** (**Black** and **White**), **Flags** (**Dhaja** and **Tiranga**), **Dusk**, **Festivals**, **Nature**, **Jewels**, **Crafts and textiles**, **Mandir materials** and **Show tools**, besides **Follow the computer** (Black or White, as the computer is set). The operator window is drawn in **Depth** in every appearance, followed or chosen by name: the three columns are rounded panels on the appearance's own ground, with small gaps between them; the top bar and the bar of show controls keep the appearance's own colours; buttons in the columns are soft filled pills that change shade under the pointer; under LIVE a strip of tool buttons opens one tool at a time beside it; and what is live has a red frame with a red ring or tint. Every one is easy on the eyes: the dark ones are deep colours rather than black, and the light ones soft paper, with words that read clearly without glaring. **Black** stays the true dark, and **White** is pure white with crisp edges. The hall's screens, the stream and the phones never change with it.
 
 **Show tools** has four still looks for a show desk:
 
@@ -26,8 +26,6 @@ Each has its own picture under **Show tools** in the Appearance window. Choose o
 
 ![The Appearance window: every appearance as a small picture of the operator window](../screenshots/appearance-window.png)
 
-**White** has a pure white (#FFFFFF) ground, header and panels, with dark words and crisp edges. Choose it by name in **Appearance…**.
-
 ## Your own appearance
 
 **What it is.** An appearance you make from one Drashti came with: your name, **Dark** or **Light**, and the colour of the next thing to do. Drashti works out the rest, and says if a colour could be taken for LIVE or a warning.
@@ -45,7 +43,7 @@ Each has its own picture under **Show tools** in the Appearance window. Choose o
 
 ## Moving appearances
 
-**What it is.** Twenty-eight of the sixty-eight appearances move gently: the top bar's colours drift, the thin band under it shimmers, or a touch of the occasion passes across the top bar (a diya's glow, petals, kites, rain or clouds). The Appearance window says what the chosen one moves. Slow light also crosses the ground and panel headings. LIVE, Next, Back, the clears and the slides stay still.
+**What it is.** Twenty-eight of the sixty-eight appearances move gently: the top bar's colours drift, the thin band under it shimmers, or a touch of the occasion passes across the top bar (a diya's glow, petals, kites, rain or clouds). The Appearance window says what the chosen one moves. A slow light also drifts across the left column and the middle, behind their words. LIVE, Next, Back, the clears and the slides stay still.
 
 **When you would use it.** For a festival's look, or turn **Moving** off to keep the window still.
 
@@ -53,14 +51,14 @@ Each has its own picture under **Show tools** in the Appearance window. Choose o
 
 1. Choose **View**, **Appearance**, then **Appearance…**.
 2. Turn **Moving** on or off. It stays as you leave it.
-3. Moving looks pause when the operator window is hidden. **Moving** off and **Interface motion** off keep them still.
+3. Moving looks pause while the operator window is hidden or minimised. **Moving** off, or **Interface motion** set to **Off**, keeps them still.
 4. Drashti keeps it still by itself on a computer without a graphics chip, while streaming or recording on a computer with four cores or fewer, and when the computer is set to reduce motion.
 
 ![The Appearance window: every appearance as a small picture of the operator window](../screenshots/appearance-window.png)
 
 ## Interface motion
 
-**What it is.** How Drashti's own window moves: **Calm**, **Lively** or **Off**. A new install starts in **Lively**; a computer that had Drashti before keeps what it had (**Calm** unless someone chose). In **Calm** a section under LIVE fades open and closed; in **Lively** it unrolls as the sections under it slide down, and a button lifts a little as you point at it. Next, Back, the clears, the slides and the live picture never move, whichever you choose, and on a computer without a graphics chip Lively looks and moves as Calm does, and the sections and buttons simply change.
+**What it is.** How Drashti's own window moves: **Calm**, **Lively** or **Off**. A new install starts in **Lively**; a computer that had Drashti before keeps what it had (**Calm** unless someone chose). In **Calm** the **Library** fades in and out and a tool under LIVE fades open and closed; in **Lively** the **Library** slides in, a tool unrolls as it opens, and a button lifts a little as you point at it. Next, Back, the clears, the slides and the live picture never move, whichever you choose, and on a computer without a graphics chip Lively looks and moves as Calm does, and the tools and buttons simply change.
 
 **When you would use it.** Choose **Off** if moving panels distract, or for someone who finds motion hard.
 

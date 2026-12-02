@@ -71,7 +71,7 @@ The stage screen is what the speaker and the singers see, never the hall. The **
 
 **How:**
 
-1. Name a video input first (**Add a Video Input…**, in the **Video inputs** section).
+1. Name a video input first (**Add a Video Input…**, in the **Video inputs** tool).
 2. In **Stage screen**, choose it under **Video input**.
 3. Use a layout with **The video input, live** in it, such as **Pravachan and anchoring**.
 

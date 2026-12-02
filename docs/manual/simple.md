@@ -91,7 +91,7 @@ Simple Mode is this window with only what a small sabha with one projector needs
 
 ## Pro Mode's tools in Simple Mode
 
-**What it is.** Up to three of Pro Mode's tools, brought into Simple Mode by an admin in Pro Mode, each with its own on/off switch: **Stage screen**, **Messages**, **Chat**, **Timers**, **Lower Thirds**, **Video inputs**, **Picture in Picture** and **Sabha flow**. In Simple Mode each is a folding section under **Audio**, folded until it is opened, with only what runs the show: **Chat**, say, reads the day's messages and sends as **Operator**; **Sabha flow** is at the top of the left column, as in Pro Mode, its PDF chosen in Pro Mode. None is on to begin with.
+**What it is.** Up to three of Pro Mode's tools, brought into Simple Mode by an admin in Pro Mode, each with its own on/off switch: **Stage screen**, **Messages**, **Chat**, **Timers**, **Lower Thirds**, **Video inputs**, **Picture in Picture** and **Sabha flow**. In Simple Mode each has a button after **Audio**'s under **LIVE**; press it to open that tool (**Audio** is open to begin with), with only what runs the show: **Chat**, say, reads the day's messages and sends as **Operator**; **Sabha flow** is at the top of the left column, as in Pro Mode, its PDF chosen in Pro Mode. None is on to begin with.
 
 **When you would use it.** When a volunteer's sabha needs one or two of Pro Mode's tools, a message or a countdown, say, and nothing more.
 
@@ -100,7 +100,7 @@ Simple Mode is this window with only what a small sabha with one projector needs
 1. In Pro Mode, choose **Edit**, then **Simple Mode Features…**.
 2. Turn on one or two tools with their switches (three at most).
 3. Press **Done**, then switch to Simple Mode.
-4. Open a tool's section under **Audio** to use it.
+4. Press the tool's button, after **Audio**'s under **LIVE**, to use it.
 5. To take one away again, turn its switch off in Pro Mode.
 
 ![Simple Mode as it comes, with none of Pro Mode's tools turned on](../screenshots/simple-mode-1280x720.png)
