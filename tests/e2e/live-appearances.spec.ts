@@ -193,9 +193,15 @@ test('Moving Off, Motion Off, reduced motion, forced colours and no chip suppres
  * vacuous on both runners. The Windows runner draws without a chip, so nothing moved (`[]`). On the Mac runner the
  * clocks had not started when the window was hidden (`[0,0,0,0,0,0]`), so they held still through any hide. Here the
  * tests' chip switch (warm-up.spec's WITH_A_CHIP) moves the surfaces on both. Every clock must be running and
- * advancing before the hide. Its frozen time is read once its pause has committed (no longer pending: until then a
- * paused animation's time still follows the timeline, 448.7 / 929.2 ms on the Mac runner), and must then hold
- * exactly. After show every clock runs on from there. Software drawing with no chip is the chipless case above.
+ * advancing before the hide. Software drawing with no chip is the chipless case above.
+ *
+ * What it proves (lead ruling 3 Dec 00:48, after motion's review): on a native hide the product asks for the pause,
+ * every clock paused while the page still says visible, and on show every clock runs on. A paused CSS animation
+ * commits its pause only on a drawn frame. Until then it is pending and its time still follows the timeline (448.7 /
+ * 929.2 ms on the Mac runner), and a natively hidden window may draw no frame at all. On Windows, warmjoin's 57329
+ * and its join's 81973 waited 20 s for that commit and never saw it, the second after LIVE's warm-up was over. So
+ * nothing waits for the commit while hidden. Where a pause has committed (a window that keeps drawing), that clock
+ * must hold exactly; a clock still pending gets no time check. The DEPTH_NATIVE line logs which clocks committed.
  */
 test('native hide pauses live surfaces even while page visibility stays visible, and show resumes them', async () => {
   const { app } = await launchApp({
@@ -208,6 +214,9 @@ test('native hide pauses live surfaces even while page visibility stays visible,
     await expect(win.locator('html')).toHaveAttribute('data-window-visible', 'yes');
     await expect(win.locator('html')).toHaveAttribute('data-chip', 'yes');
     await expect.poll(() => state(win)).toBe('moving');
+    // The steady state this test is about: LIVE's start-up warm-up over (seconds on CI; WarmUp.tsx), so the hide never
+    // races its frames. The same wait as deck-cover-pipelines.spec.ts:155.
+    await expect.poll(() => win.locator('[data-testid="live-preview"] [data-warm-up]').count()).toBe(0);
     /** Each surface clock: its play state, whether that is still pending, and its time (ms). */
     const clocks = () =>
       win.evaluate(() =>
@@ -254,24 +263,40 @@ test('native hide pauses live surfaces even while page visibility stays visible,
     expect(await win.evaluate(() => document.visibilityState)).toBe('visible');
     await expect.poll(() => state(win)).toBe('paused');
     for (const a of await moving(win)) expect(a.state).toBe('paused');
-    // Each pause committed: the readiness point of a paused animation, and when its frozen time is read.
+    // Every clock paused, the same clocks as before the hide: the product's request, which is what holds while hidden.
+    // No wait for the pauses to commit: that needs a drawn frame (see above).
+    let held: Awaited<ReturnType<typeof clocks>> = [];
     await expect
       .poll(async () => {
-        const now = await clocks();
+        held = await clocks();
         return (
-          now.length === running.length && now.every((clock) => clock.state === 'paused' && !clock.pending)
+          held.length > 0 &&
+          held.length === running.length &&
+          held.every((clock) => clock.state === 'paused' && clock.time !== null)
         );
       })
       .toBe(true);
-    const frozen = await times();
-    console.log('DEPTH_NATIVE native-hide', { running, frozen });
+    // That one reading, split: a committed clock (no longer pending) holds exactly; a pending one gets no time check.
+    const frozen = held.map((clock) => clock.time);
+    const split = held.map((clock, index) => ({ index, pending: clock.pending, time: clock.time }));
+    const committed = split.filter((clock) => !clock.pending);
+    const pending = split.filter((clock) => clock.pending);
+    console.log('DEPTH_NATIVE native-hide', { running, committed, pending });
     expect(
-      frozen.every((time, index) => time !== null && time > (running[index] ?? Number.POSITIVE_INFINITY)),
-      'every clock stopped past where it was seen running',
+      committed.every(
+        (clock) => clock.time !== null && clock.time > (running[clock.index] ?? Number.POSITIVE_INFINITY),
+      ),
+      'every committed clock stopped past where it was seen running',
     ).toBe(true);
-    const stopped = JSON.stringify(frozen);
+    const stopped = JSON.stringify(committed.map((clock) => clock.time));
     await holdStill(
-      async () => JSON.stringify(await times()) === stopped,
+      async () => {
+        const now = await times();
+        return (
+          now.length === frozen.length &&
+          JSON.stringify(committed.map((clock) => now[clock.index])) === stopped
+        );
+      },
       1500,
       'native hide holds every committed surface clock exactly, without relying on document visibility',
     );
@@ -280,11 +305,13 @@ test('native hide pauses live surfaces even while page visibility stays visible,
     });
     await expect.poll(() => window.evaluate((w: BrowserWindow) => w.isVisible())).toBe(true);
     await expect(win.locator('html')).toHaveAttribute('data-window-visible', 'yes');
+    // Where each clock was at show: a clock still pending while hidden was never held, so it must move on from here.
+    const shown = await times();
     await expect.poll(() => state(win)).toBe('moving');
     const animations = await moving(win);
     expect(animations.length).toBeGreaterThan(0);
     expect(animations.every((a) => a.state === 'running')).toBe(true);
-    // Resumed: every clock running again, on from where it was held.
+    // Resumed: every clock running again, on from where it was held and from where it was at show.
     await expect
       .poll(async () => {
         const now = await clocks();
@@ -295,7 +322,8 @@ test('native hide pauses live surfaces even while page visibility stays visible,
               clock.state === 'running' &&
               !clock.pending &&
               clock.time !== null &&
-              clock.time > (frozen[index] ?? Number.POSITIVE_INFINITY),
+              clock.time > (frozen[index] ?? Number.POSITIVE_INFINITY) &&
+              clock.time > (shown[index] ?? Number.POSITIVE_INFINITY),
           )
         );
       })
