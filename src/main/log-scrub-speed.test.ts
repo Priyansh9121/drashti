@@ -6,9 +6,9 @@ import { workNow } from './testing/work-time';
  * scrub() (./log.ts) runs in the main process on every log line, and over the whole of Save Diagnostics (up to
  * 16 MB of logs), so no line may make it slow (the security audit's SEC-4, X09 S1). A pattern that tries a match
  * from every character of a run, or can split one run many ways, takes time that grows with the square of the run,
- * or doubles with each piece of it. Before its patterns were made quick, the shapes below each took seconds of this
- * thread's work on the shared Mac: the long runs from 0.8 s (80,000 backslashes) to 8 s, and a name split many ways
- * about twice as long for each more piece of it. Each must now take under 200 ms of this thread's work
+ * or doubles with each piece of it. Before its patterns were made quick, each shape below took 3.1 to 8.8 s of this
+ * thread's work on the shared Mac (200,000 backslashes 5.4 s; 90 characters of "aB_" 8.8 s; 28 names joined by
+ * underscores 6.0 s, each more piece about doubling it). Each must now take under 200 ms of this thread's work
  * (testing/work-time.ts): at least ten times what it takes, and at least ten times under what it took. Nothing in
  * these lines is a secret, so each is said back as it is.
  */
