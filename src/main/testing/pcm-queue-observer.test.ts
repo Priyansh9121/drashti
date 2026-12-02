@@ -52,7 +52,9 @@ function observer() {
     });
   const result = () => {
     send('finish');
-    return sent.findLast((message) => message['kind'] === 'result')!;
+    const result = sent.findLast((message) => message['kind'] === 'result');
+    if (!result) throw new Error('No observer result');
+    return result;
   };
   return { send, at, packet, result, pulse: () => pulse(), sent };
 }
@@ -97,7 +99,9 @@ it('keeps both receiver clock domains and reports a utility heartbeat stall inde
   o.packet(1);
   const r = o.result();
   const beats = r['heartbeats'] as PcmDelivery[];
-  expect(beats[1]!.mono - beats[0]!.mono).toBeCloseTo(52.916291, 6);
+  const [first, last] = beats;
+  if (!first || !last) throw new Error('Missing observed heartbeats');
+  expect(last.mono - first.mono).toBeCloseTo(52.916291, 6);
   expect(r['frames']).toBe(480);
   expect(r['timeOrigin']).toBe(9900);
 });

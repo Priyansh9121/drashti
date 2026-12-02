@@ -102,11 +102,13 @@ test('The stream forwards continuous PCM while its drawing page handles a half-s
   let sender: PcmNativeSnapshot | undefined;
   const clocks: PcmClockExchange[] = [];
   const exchange = async (phase: 1 | 2) => {
+    const active = reader;
+    if (!active) throw new Error('No native PCM worker for clock exchange');
     for (const role of [1, 2] as const) {
       const before = { wall: Date.now(), mono: performance.now() };
       const remote =
         role === 1
-          ? await reader!.evaluate(() => ({
+          ? await active.evaluate(() => ({
               wall: Date.now(),
               mono: performance.now(),
               timeOrigin: performance.timeOrigin,
