@@ -155,9 +155,18 @@ export function connectionMessage(lastLines: readonly string[], name = 'YouTube'
     return 'The stream server’s certificate could not be checked, so nothing was sent. Check that this computer’s date and time are right.';
   if (/(resolve|name or service|getaddrinfo|nodename)/u.test(text))
     return `This computer cannot find ${name}’s address: the internet may be down.`;
-  if (/(timed out|timeout)/u.test(text)) return `The connection to ${name} timed out.`;
-  if (/(refused)/u.test(text)) return `${capital(name)} refused the connection.`;
-  if (/(broken pipe|reset by peer|end of file|i\/o error|input\/output error)/u.test(text))
+  // FFmpeg on Windows has no strerror_r, so it says these three by number (S04, n-a27-connecting §8.4): its own
+  // timeouts and a refusal it names are MinGW's errno (-138, -107); Winsock's own codes come through as they are (a
+  // connect Windows gave up -10060, a connect refused -10061, a reset -10054 and an abort -10053).
+  if (/(timed out|timeout|error number -(?:138|10060) occurred)/u.test(text))
+    return `The connection to ${name} timed out.`;
+  if (/(refused|error number -(?:107|10061) occurred)/u.test(text))
+    return `${capital(name)} refused the connection.`;
+  if (
+    /(broken pipe|reset by peer|end of file|i\/o error|input\/output error|error number -(?:10054|10053) occurred)/u.test(
+      text,
+    )
+  )
     return `The connection to ${name} dropped.`;
   if (/(tls|ssl|certificate|handshake)/u.test(text)) return `The secure connection to ${name} failed.`;
   if (/(unauthorized|forbidden|403|401)/u.test(text))
