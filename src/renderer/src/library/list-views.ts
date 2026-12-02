@@ -6,12 +6,15 @@ import type { LibraryFilters } from './KirtanFilters';
  * swept from one view's rows into another's.
  */
 
-/** The presentation list's view: its tab and whether it is searching. */
-export function presentationsView(tab: string, searching: boolean, _filters: LibraryFilters): string {
-  return `${tab}:${String(searching)}`;
+/**
+ * The presentation list's view: its tab, whether it is searching, and each kirtan filter. The rows a filter lets in or
+ * out appear and go at once, as a tab's or a search's do, never as if added to or taken out of the library.
+ */
+export function presentationsView(tab: string, searching: boolean, filters: LibraryFilters): string {
+  return JSON.stringify([tab, searching, filters.category, filters.kavi, filters.raag, filters.occasion]);
 }
 
-/** The media list's view. */
-export function mediaView(_dropOnly: boolean): string {
-  return 'media';
+/** The media list's view: all of Media, or only what came from the drop folder (From the drop folder). */
+export function mediaView(dropOnly: boolean): string {
+  return dropOnly ? 'media:drop-folder' : 'media';
 }
