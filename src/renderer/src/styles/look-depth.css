@@ -237,15 +237,18 @@
     background-color: transparent;
   }
 
-  /* The splitters between the columns are the gaps: no line until pointed at or reached by the keyboard. */
+  /*
+   * The splitters between the columns sit in the gaps: the control edge's line at rest, the accent whole when pointed
+   * at or reached by the keyboard (3:1 on the ground and the columns in every appearance: look-depth.test.ts, as A11Y-01).
+   */
   :root[data-window-look='depth'] :is([data-zone='left'], [data-zone='middle']) + [role='separator'] > span {
-    background-color: transparent;
+    background-color: var(--color-field);
   }
   :root[data-window-look='depth']
     :is([data-zone='left'], [data-zone='middle'])
     + [role='separator']:hover
     > span {
-    background-color: color-mix(in srgb, var(--color-accent) 70%, transparent);
+    background-color: var(--color-accent);
   }
   :root[data-window-look='depth']
     :is([data-zone='left'], [data-zone='middle'])
