@@ -1,4 +1,4 @@
-import type { PresentationDoc } from '../../../shared/library';
+import type { PresentationDoc, SlideInfo } from '../../../shared/library';
 import type { RenderSlide } from '../../../shared/model';
 import { itemPlayOrder, type OrderedSlide, playOrder } from '../../../shared/order';
 import type { PlaylistItemInfo } from '../../../shared/playlists';
@@ -130,8 +130,37 @@ function keptOrder(item: GroupItem, doc: PresentationDoc): ReturnType<typeof ite
   const had = byItem.get(item);
   if (had) return had;
   const order = itemOrder(item, doc);
-  byItem.set(item, order);
-  return order;
+  const kept = { arrangementId: order.arrangementId, slides: order.slides.map(keptAt) };
+  byItem.set(item, kept);
+  return kept;
+}
+
+/**
+ * Each row's `at` kept as it was (alpha.27 F3b): SlideRow's body is memoised on it, and an order built afresh (its
+ * presentation read again with one slide changed, or its item changed in what its rows do not show) gave every row a
+ * new one, so every body drew again. An `at` with the very same slide, at the same place, in the same run of the same
+ * group (its name and colour too), is the one made for it before. Below a slide put in or taken out each place moved
+ * on, so those rows draw again: their numbers and names did change. Held by the slide, weakly: a presentation let go
+ * of (the library's, a playlist's) takes its rows' `at`s with it. Every part of an `at` is compared (a test pins them).
+ */
+const madeAts = new WeakMap<SlideInfo, OrderedSlide[]>();
+/** The most places one slide keeps an `at` for: a chorus sung this many times, over every list that shows it. */
+const ATS_PER_SLIDE = 64;
+function keptAt(at: OrderedSlide): OrderedSlide {
+  const made = madeAts.get(at.slide) ?? [];
+  const same = made.find(
+    (was) =>
+      was.position === at.position &&
+      was.occurrence === at.occurrence &&
+      was.group.id === at.group.id &&
+      was.group.name === at.group.name &&
+      was.group.color === at.group.color,
+  );
+  if (same) return same;
+  made.push(at);
+  if (made.length > ATS_PER_SLIDE) made.shift();
+  madeAts.set(at.slide, made);
+  return at;
 }
 
 /**
@@ -272,7 +301,8 @@ export function repeatRows(
 
 /** The library's chosen presentation as rows, with no playlist open: a slide a row, numbered from 1. */
 export function presentationRows(doc: PresentationDoc, arrangementId: string | null): MiddleRow[] {
-  return slideRows(doc, null, -1, playOrder(doc, arrangementId), doc.name, 1, false);
+  const order = playOrder(doc, arrangementId);
+  return slideRows(doc, null, -1, { ...order, slides: order.slides.map(keptAt) }, doc.name, 1, false);
 }
 
 /** Every numbered row, in order: what a typed number puts up. */
