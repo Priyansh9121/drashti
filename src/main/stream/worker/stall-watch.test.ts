@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
+import type * as Os from 'node:os';
 import { join } from 'node:path';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import type { Progress } from './progress';
 import {
   endWord,
@@ -11,6 +12,7 @@ import {
   REPEAT_MS,
   REPORTS,
   safeLine,
+  SLOW_TRY_MS,
   STALL_AFTER_MS,
   StallWatch,
   type WatchedEncoder,
@@ -25,8 +27,27 @@ import {
  * (an address's last part of 16 characters or more always holds "placeholder" or "made-up").
  */
 
+/** While on, this computer has no home folder and no user to be had: Node throws for both. */
+const nobody = vi.hoisted(() => ({ on: false }));
+vi.mock('node:os', async (importOriginal) => {
+  const actual = await importOriginal<typeof Os>();
+  const none = () => {
+    if (nobody.on) throw new Error('placeholder: none to be had');
+  };
+  const homedir = () => {
+    none();
+    return actual.homedir();
+  };
+  const userInfo = () => {
+    none();
+    return actual.userInfo();
+  };
+  return { ...actual, homedir, userInfo, default: { ...actual, homedir, userInfo } };
+});
+
 const words = (...w: string[]) => w.join('-');
-const KEY = words('made', 'up', 'stream', 'key', 'placeholder');
+/** A "+" between its words, so its address form (encodeURIComponent) is another string to hide. */
+const KEY = [words('made', 'up', 'stream'), words('key', 'placeholder')].join('+');
 const USER = words('made', 'up', 'operator');
 const HOME = ['', 'Users', USER].join('/');
 const PASSWORD = words('placeholder', 'password');
@@ -118,9 +139,9 @@ describe('what the stall watch says never holds a key, an address, a host’s us
   });
 
   it('every kind of line it says, even for an FFmpeg that ends with a key or an address, holds none of them', () => {
-    const { clock, watch, encoder, run, said } = watched();
+    const { clock, watch, run, said } = watched();
     const [one, two, three, four] = [{}, {}, {}, {}];
-    const [first, second, third, fourth, fifth] = [{}, {}, {}, {}, {}];
+    const [first, second, third, fourth] = [{}, {}, {}, {}];
     const places: WatchedPlace[] = [
       { key: one, place: 1, child: first, retryAt: null, queued: 0 },
       { key: two, place: 2, child: second, retryAt: null, queued: 2048 },
@@ -134,7 +155,7 @@ describe('what the stall watch says never holds a key, an address, a host’s us
     ] as const)
       watch.tryStarted(key, child, n, 1);
     watch.tryProgress(one, first, progress({ totalSize: 100 }));
-    watch.tryKeyframe(two);
+    watch.tryKeyframe(two, second);
     // On air, a stall while on air, and one not on air; then the encoder goes quiet: its own stall.
     run(20, () => places, healthy(watch, clock));
     run(10, () => places);
@@ -151,8 +172,6 @@ describe('what the stall watch says never holds a key, an address, a host’s us
     watch.tryStarted(four, fourth, 4, 1);
     clock.now += 500;
     watch.tryEnded(four, fourth, 1);
-    watch.tryStarted(four, fifth, 4, 2);
-    encoder.running = false;
     const lines = said();
     for (const kind of [
       'not on air',
@@ -196,7 +215,20 @@ describe('how much the stall watch says', () => {
     watch.tick(places, encoder);
     const lines = said();
     expect(lines.length).toBeGreaterThan(0);
-    for (const line of lines) expect(line.length).toBeLessThanOrEqual(LINE_MAX);
+    for (const line of lines) {
+      expect(line.length).toBeLessThanOrEqual(LINE_MAX);
+      // Whole: the cut never took the computer's part, at the end (the evidence for C).
+      expect(line).toMatch(/ \| computer late-max=\S+ load=\S+ cores=-?\d+ free-memory=-?\d+%$/u);
+    }
+  });
+
+  it('cuts a longer line at LINE_MAX, ending it "…", after taking out what must not be said (no half key left)', () => {
+    const filler = 'x'.repeat(LINE_MAX - 30);
+    const out = safeLine(`Stall watch: ${filler} ${KEY} ${encodeURIComponent(KEY)} ${HOME}`, [KEY], WHO);
+    expect(out.length).toBeLessThanOrEqual(LINE_MAX);
+    expect(out.endsWith('…')).toBe(true);
+    expect(out.startsWith(`Stall watch: ${filler} [`)).toBe(true);
+    for (const part of [KEY.slice(0, 4), USER, HOME]) expect(out).not.toContain(part);
   });
 
   it('says at most LINES_PER_WINDOW lines in WINDOW_MS, however many places stall; the next line says how many it held back', () => {
@@ -253,22 +285,79 @@ describe('how much the stall watch says', () => {
     ]);
   });
 
-  it('remembers a late tick for the last LAG_SAMPLES ticks only', () => {
+  it('says a try on air that stalls again after sending more anew, still REPEAT_MS after its last line', () => {
+    const { clock, watch, run, said } = watched();
+    const key = {};
+    const child = {};
+    const places = () => [{ key, place: 1, child, retryAt: null, queued: 0 }];
+    watch.encoderStarted();
+    watch.tryStarted(key, child, 1, 1);
+    watch.tryProgress(key, child, progress({ totalSize: 1000 }));
+    // On air, then nothing more: said at 5 s, 20 s and 35 s.
+    run(36, places, healthy(watch, clock));
+    expect(said()).toHaveLength(REPORTS);
+    // It sends more at 36 s, then nothing again: a new stall, said once 15 s have passed since the last line (50 s),
+    // and again at 65 s.
+    watch.tryProgress(key, child, progress({ totalSize: 2000 }));
+    run(29, places, healthy(watch, clock));
+    expect(said()).toHaveLength(REPORTS + 2);
+    expect(said()[REPORTS]).toMatch(
+      /^Stall watch: place 1 try 1: on air, but nothing more sent for 14000ms; /u,
+    );
+    expect(said()[REPORTS + 1]).toMatch(
+      /^Stall watch: place 1 try 1: on air, but nothing more sent for 29000ms; /u,
+    );
+  });
+
+  it('remembers a late tick for the last LAG_SAMPLES ticks, and not one more', () => {
     const { watch, run, said } = watched();
-    const places = (key: object, child: object): WatchedPlace[] => [
-      { key, place: 1, child, retryAt: null, queued: 0 },
-    ];
     const [a, b] = [{}, {}];
+    const places = (...keys: object[]): WatchedPlace[] =>
+      keys.map((key, i) => ({ key, place: i + 1, child: key, retryAt: null, queued: 0 }));
     watch.tryStarted(a, a, 1, 1);
-    // The first tick has none before it to be late after; the second comes 1.5 s late.
-    run(1, () => places(a, a));
-    run(1, () => places(a, a), undefined, 1500);
-    run(STALL_AFTER_MS / 1000, () => places(a, a));
-    expect(said().at(-1)).toMatch(/looks=C /u);
-    run(LAG_SAMPLES, () => places(a, a));
-    watch.tryStarted(b, b, 1, 2);
-    run(STALL_AFTER_MS / 1000, () => places(b, b));
-    expect(said().at(-1)).toMatch(/looks=B /u);
+    watch.tryStarted(b, b, 2, 1);
+    // The first tick has none before it to be late after; the second comes 1.5 s late; then LAG_SAMPLES - 1 on time.
+    run(1, () => places(a, b));
+    run(1, () => places(a, b), undefined, 1500);
+    run(LAG_SAMPLES - 1, () => places(a, b));
+    // The late one is still the oldest kept: C.
+    watch.tryEnded(a, a, 1);
+    expect(said().at(-1)).toMatch(
+      /^Stall watch: place 1 try 1 ended \(exit1\) .* never on air; stage=keyframe looks=C /u,
+    );
+    // One tick more and it is forgotten: B.
+    run(1, () => places(b));
+    watch.tryEnded(b, b, 1);
+    expect(said().at(-1)).toMatch(
+      /^Stall watch: place 2 try 1 ended \(exit1\) .* never on air; stage=keyframe looks=B /u,
+    );
+  });
+
+  it('is made, and says its lines, on a computer with no home folder and no user to be had', () => {
+    nobody.on = true;
+    try {
+      const lines: string[] = [];
+      const clock = { now: 1_000_000 };
+      const watch = new StallWatch({
+        say: (_level, line) => {
+          lines.push(line);
+        },
+        keys: () => [KEY],
+        now: () => clock.now,
+        host: () => calm,
+      });
+      const key = {};
+      watch.tryStarted(key, key, 1, 1);
+      clock.now += SLOW_TRY_MS;
+      watch.tryEnded(key, key, 1);
+      expect(lines).toEqual([
+        expect.stringMatching(
+          /^Stall watch: place 1 try 1 ended \(exit1\) 8\.0 s after its FFmpeg started, never on air; /u,
+        ),
+      ]);
+    } finally {
+      nobody.on = false;
+    }
   });
 
   it('writes no file and starts no timer of its own: its lines go the stream log’s way, which drashti.log bounds', () => {
@@ -341,9 +430,9 @@ describe('what a stall looks like', () => {
   });
 
   it('net: the try has its keyframe, the encoder keeps giving them and the computer keeps time, but its FFmpeg opens nothing', () => {
-    const { watch, clock, key, run, places, said } = one();
+    const { watch, clock, key, child, run, places, said } = one();
     clock.now += 2000;
-    watch.tryKeyframe(key);
+    watch.tryKeyframe(key, child);
     run(STALL_AFTER_MS / 1000, places, healthy(watch, clock));
     expect(said()).toHaveLength(1);
     expect(said()[0]).toMatch(
@@ -354,7 +443,7 @@ describe('what a stall looks like', () => {
   it('says nothing of a try that gets on air and keeps sending, or of one refused at once', () => {
     const { watch, clock, key, child, run, places, said } = one();
     watch.trySpawned(key, child);
-    watch.tryKeyframe(key);
+    watch.tryKeyframe(key, child);
     run(600, places, (s) => {
       healthy(watch, clock)(s);
       watch.tryProgress(key, child, progress({ totalSize: (s + 1) * 1000, speed: 1 }));
@@ -370,7 +459,7 @@ describe('what a stall looks like', () => {
     const { watch, clock, key, child, run, places, said, lines } = one();
     watch.trySpawned(key, child);
     clock.now += 300;
-    watch.tryKeyframe(key);
+    watch.tryKeyframe(key, child);
     run(9, places, healthy(watch, clock));
     watch.tryEnded(key, child, 'SIGKILL');
     expect(said().at(-1)).toMatch(

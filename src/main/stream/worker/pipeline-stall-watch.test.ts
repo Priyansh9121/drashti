@@ -13,7 +13,8 @@ import { type HostSample, StallWatch } from './stall-watch';
  * with one that throws at every word (the same FFmpegs started with the same arguments, the same bytes given to
  * each, the same statuses and the same log, but for the watch's own lines); and a stall's line names its stage
  * from what the pipeline told it. Every FFmpeg is a stand-in (testing/exit-first-child.ts) on a made-up clock:
- * nothing is started and nothing goes anywhere. The key is put together from words when the test runs.
+ * nothing is started and nothing goes anywhere. The key is put together from words when the test runs, with a "+"
+ * between two of them, so its address form (encodeURIComponent) is another string that must not be said.
  */
 
 const spawn = vi.hoisted(() => vi.fn());
@@ -22,7 +23,9 @@ vi.mock('node:child_process', async (importOriginal) => {
   return { ...actual, spawn, default: { ...actual, spawn } };
 });
 
-const KEY = ['made', 'up', 'stall', 'watch', 'key', 'placeholder'].join('-');
+const KEY = [['made', 'up', 'stall', 'watch'].join('-'), ['key', 'placeholder'].join('-')].join('+');
+/** What must never be in the log: the key, in both forms. */
+const KEYS = [KEY, encodeURIComponent(KEY)];
 const FIRST = 'rtmp://127.0.0.1:1935/live2';
 const SECOND = 'rtmps://127.0.0.1:1936/live2';
 const preset = { ...STREAM_PRESETS.weak, width: 320, height: 180, videoKbps: 800 };
@@ -81,8 +84,15 @@ interface Seen {
   child(n: number): ExitFirstChild;
 }
 
-/** A pipeline gone live to two places, its every FFmpeg a stand-in whose input is taken at once and counted. */
-async function goLive(stallWatch?: StallWatch | null): Promise<Seen> {
+/**
+ * A pipeline gone live to two places, its every FFmpeg a stand-in whose input is taken at once and counted. Each
+ * starts as Node tells it ('spawn', a moment later), but for one `startsNot` picks: that one cannot start (no such
+ * program, as cause A was): 'error' and 'close', and neither 'spawn' nor 'exit'.
+ */
+async function goLive(
+  stallWatch?: StallWatch | null,
+  startsNot: (args: readonly string[]) => boolean = () => false,
+): Promise<Seen> {
   vi.useFakeTimers({ toFake: ['Date', 'setTimeout', 'clearTimeout', 'setInterval', 'clearInterval'] });
   vi.setSystemTime(new Date(2026, 11, 2, 21, 0, 0));
   const children: ExitFirstChild[] = [];
@@ -104,6 +114,11 @@ async function goLive(stallWatch?: StallWatch | null): Promise<Seen> {
     spawns.push(JSON.stringify([command, args]));
     children.push(child);
     made.push(child);
+    if (startsNot(args)) child.failToStart();
+    else
+      process.nextTick(() => {
+        child.emit('spawn');
+      });
     return child;
   });
   const statuses: string[] = [];
@@ -150,10 +165,16 @@ async function goLive(stallWatch?: StallWatch | null): Promise<Seen> {
 /**
  * The same show each time: the encoder gives a keyframe every 2 s for 8 s, then nothing; the first place goes on air
  * and its FFmpeg then sends nothing more; the second has its keyframe and never opens. At 20 s the first is refused
- * and the second is stopped; their retries wait for a keyframe that never comes, until the stream ends at 60 s.
+ * and the second is stopped. The second's first retry cannot start (its 'error', with no 'exit'); every other retry
+ * waits for a keyframe that never comes, until the stream ends at 60 s.
  */
 async function show(stallWatch?: StallWatch | null): Promise<Seen> {
-  const seen = await goLive(stallWatch);
+  let toSecond = 0;
+  const seen = await goLive(stallWatch, (args) => {
+    if (args.at(-1) !== SECOND) return false;
+    toSecond += 1;
+    return toSecond === 2;
+  });
   const [first, second, encoder] = [seen.child(0), seen.child(1), seen.child(2)];
   encoder.stdout.write(Buffer.concat([header(), cluster(0, true)]));
   await turn();
@@ -214,9 +235,11 @@ describe('the stall watch in the pipeline', () => {
     }
     const [own, none, thrown] = runs;
     if (!own || !none || !thrown) throw new Error('a run is missing');
-    // The show did what it says: the encoder, two first tries and their retries; both places reconnecting.
-    expect(own.spawns.length).toBeGreaterThanOrEqual(5);
+    // The show did what it says: the encoder, two first tries and their retries, one of which could not start; both
+    // places reconnecting.
+    expect(own.spawns.length).toBeGreaterThanOrEqual(6);
     expect(own.logs.some((l) => l.includes('Trying again in'))).toBe(true);
+    expect(own.logs.some((l) => l.includes('could not start'))).toBe(true);
     for (const other of [none, thrown]) {
       expect(other.spawns).toEqual(own.spawns);
       expect(other.given).toEqual(own.given);
@@ -236,7 +259,7 @@ describe('the stall watch in the pipeline', () => {
         own.watch.some((l) => l.includes(kind)),
         `a line that says "${kind}"`,
       ).toBe(true);
-    expect([...own.logs, ...own.watch].join('\n')).not.toContain(KEY);
+    for (const key of KEYS) expect([...own.logs, ...own.watch].join('\n')).not.toContain(key);
   });
 
   it('names each stall’s stage from what the pipeline told it: B while a retry waits for a keyframe that never comes, net while one with its keyframe never opens', async () => {
@@ -253,19 +276,24 @@ describe('the stall watch in the pipeline', () => {
     // so it had nothing more to read before dialling.
     expect(lines).toContainEqual(
       expect.stringMatching(
-        /^Stall watch: place 2 try 1: not on air 15\.0 s after its FFmpeg started; stage=dial looks=B \| try spawned=no keyframe=0ms first-progress=- progress=0 /u,
+        /^Stall watch: place 2 try 1: not on air 15\.0 s after its FFmpeg started; stage=dial looks=B \| try spawned=0ms keyframe=0ms first-progress=- progress=0 /u,
       ),
     );
-    // Each place's retry: no keyframe from an encoder quiet since 8 s.
-    for (const place of [1, 2])
+    // Each place's retry that started: no keyframe from an encoder quiet since 8 s. The second's try 2 could not
+    // start, at once: nothing to say of it.
+    for (const [place, attempt] of [
+      [1, 2],
+      [2, 3],
+    ] as const)
       expect(lines).toContainEqual(
         expect.stringMatching(
           new RegExp(
-            `^Stall watch: place ${String(place)} try 2: not on air 15\\.0 s after its FFmpeg started; stage=keyframe looks=B `,
+            `^Stall watch: place ${String(place)} try ${String(attempt)}: not on air 15\\.0 s after its FFmpeg started; stage=keyframe looks=B `,
             'u',
           ),
         ),
       );
+    expect(lines.filter((l) => l.includes('place 2 try 2'))).toEqual([]);
     // The first went on air, then sent nothing more; refused at 20 s, it says how long it had been on.
     expect(lines).toContainEqual(
       expect.stringMatching(
@@ -277,7 +305,7 @@ describe('the stall watch in the pipeline', () => {
         /^Stall watch: place 2 try 1 ended \(sigkill\) 20\.0 s after its FFmpeg started, never on air; stage=dial looks=B /u,
       ),
     );
-    expect(lines.join('\n')).not.toContain(KEY);
+    for (const key of KEYS) expect(lines.join('\n')).not.toContain(key);
   });
 
   it('names a place that has its keyframe from a working encoder, and never opens, as net', async () => {
@@ -302,7 +330,7 @@ describe('the stall watch in the pipeline', () => {
     }
     expect(lines).toEqual([
       expect.stringMatching(
-        /^Stall watch: place 2 try 1: not on air 15\.0 s after its FFmpeg started; stage=dial looks=net \| try spawned=no keyframe=0ms /u,
+        /^Stall watch: place 2 try 1: not on air 15\.0 s after its FFmpeg started; stage=dial looks=net \| try spawned=0ms keyframe=0ms /u,
       ),
     ]);
   });
