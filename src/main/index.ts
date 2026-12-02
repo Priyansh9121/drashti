@@ -5560,7 +5560,7 @@ function start(): void {
       for (const mediaId of mediaIds) engine.refreshMarkers(mediaId);
     },
     onAutoMarked: (mediaIds) => engine.holdPoints(mediaIds),
-    onFinished: (run) => {
+    onFinished: (run, names) => {
       // An import can change what comes next (a replaced presentation, a filled playlist). It can also find a file
       // the library was missing (Find missing media…, or the same file imported again): the slides are read again,
       // so one whose background it is puts it up from now on (Session 52: while it is missing, the background stays
@@ -5569,7 +5569,9 @@ function start(): void {
       engine.refreshVideoCaptions();
       engine.refreshFiles();
       engine.refreshNext();
-      libraryChanged(true);
+      // Each presentation it wrote was named as it came (onWrote): its end names none, unless media others show changed
+      // after its last write (F6, alpha.27: finishNames).
+      libraryChanged(true, names);
       // It may have loaded a book (or loaded one again): its passages in playlists are there now, so the playlists
       // are read again, in the window and on the phones (alpha.15, the owner's answer of 4 Nov 2026).
       listChanged('shastra');

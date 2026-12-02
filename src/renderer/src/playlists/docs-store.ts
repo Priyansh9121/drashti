@@ -56,8 +56,8 @@ function watch(): void {
   window.drashti.library.onChanged((what, ids) => {
     if (what === 'presentations') {
       // Only what this change may have changed (F1, alpha.27): those it names, or every one when it names none (media,
-      // a book, an import's end). Repeat Slides steps are other presentations' slides; one that could not be read is
-      // tried again.
+      // a book, an import's end after media others show changed: F6). Repeat Slides steps are other presentations'
+      // slides; one that could not be read is tried again.
       const { docs } = useDocs.getState();
       forget(
         (id) =>

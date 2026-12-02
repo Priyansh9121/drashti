@@ -215,7 +215,13 @@ async function start(message: StartMessage): Promise<void> {
               post({ type: 'marked', runId: message.runId, mediaIds });
             },
           });
-    result = { type: 'finished', run, ...(message.job === 'import' ? { timings } : {}) };
+    result = {
+      type: 'finished',
+      run,
+      ...(message.job === 'import' ? { timings } : {}),
+      // What no 'wrote' has said yet (F6, alpha.27): a file others show brought back or read anew after the last write.
+      shownChanged: common.media.takeShownChanged(),
+    };
   } catch (error) {
     const text = error instanceof Error ? error.message : String(error);
     try {

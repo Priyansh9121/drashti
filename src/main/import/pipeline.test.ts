@@ -52,7 +52,7 @@ function setup(options: Pick<MediaStoreOptions, 'readInfo'> = {}) {
     });
     return { summary, progress, wrote, report: new ImportRepo(db).report(summary.id) };
   };
-  return { db, dir, source, write, run, presentations: new PresentationRepo(db) };
+  return { db, dir, source, write, run, media, presentations: new PresentationRepo(db) };
 }
 
 const names = (db: Db) =>
@@ -862,5 +862,57 @@ describe('an import’s write, and media other presentations show (F1, alpha.27)
     // The same picture with a third: nothing of it changed.
     const song = await t.run([using('Placeholder Song', 'SONG-P')]);
     expect(told(song)).toEqual([false]);
+  });
+});
+
+describe('what an import leaves for its end to say of media others show (F6, alpha.27)', () => {
+  /** A PNG's own first bytes: a picture that plays, read as a PNG. */
+  const png = Buffer.concat([
+    Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]),
+    Buffer.alloc(64),
+  ]);
+  const deleted = (t: ReturnType<typeof setup>) =>
+    t.db.prepare("UPDATE media SET deleted_at = '2026-01-01T00:00:00.000Z'").run();
+
+  it('leaves nothing for a new photo: its end may name no presentation', async () => {
+    const t = setup();
+    const photo = await t.run([t.write('Placeholder Lamp.png', png)]);
+    expect(photo.summary.totals.imported).toBe(1);
+    expect(photo.wrote).toEqual([]);
+    expect(t.media.takeShownChanged(), 'the worker’s finished message says false').toBe(false);
+  });
+
+  it('leaves it to the end when a deleted file comes back, or what a file is read as becomes known, after the last write', async () => {
+    const t = setup();
+    const lamp = t.write('Placeholder Lamp.png', png);
+    await t.run([lamp]);
+    t.media.takeShownChanged();
+    deleted(t);
+    const back = await t.run([lamp]);
+    expect(back.wrote, 'no presentation written: no write said it').toEqual([]);
+    expect(t.db.prepare('SELECT deleted_at FROM media').get()).toEqual({ deleted_at: null });
+    expect(t.media.takeShownChanged(), 'brought back: its end must name none (any)').toBe(true);
+    // Imported before its kind was read (as an older library's items are): read now.
+    t.db.prepare('UPDATE media SET playable = NULL, format = NULL').run();
+    const read = await t.run([lamp]);
+    expect(read.wrote).toEqual([]);
+    expect(t.db.prepare('SELECT playable, format FROM media').get()).toEqual({
+      playable: 1,
+      format: 'PNG picture',
+    });
+    expect(t.media.takeShownChanged(), 'read anew: its end must name none (any)').toBe(true);
+  });
+
+  it('says it once, with a write after it or at the end, whichever comes last', async () => {
+    const t = setup();
+    const lamp = t.write('Placeholder Lamp.png', png);
+    await t.run([lamp]);
+    t.media.takeShownChanged();
+    deleted(t);
+    const both = await t.run([lamp, t.write('Placeholder Song.txt', SONG_A)]);
+    expect(both.wrote).toHaveLength(1);
+    const saidByWrite = both.wrote.filter((w) => 'mediaChanged' in w).length;
+    const leftForEnd = t.media.takeShownChanged() ? 1 : 0;
+    expect(saidByWrite + leftForEnd).toBe(1);
   });
 });

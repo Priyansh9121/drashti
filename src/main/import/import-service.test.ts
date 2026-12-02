@@ -129,7 +129,7 @@ describe('ImportService', () => {
     await expect(done).resolves.toEqual({ ok: true, run: summary(w?.runId ?? '') });
     expect(mocks.onProgress).toHaveBeenLastCalledWith(progress);
     expect(mocks.onWrote).toHaveBeenCalledWith({ presentationId: 'p1', replaced: false });
-    expect(mocks.onFinished).toHaveBeenCalledWith(summary(w?.runId ?? ''));
+    expect(mocks.onFinished).toHaveBeenCalledWith(summary(w?.runId ?? ''), undefined);
     expect(service.busy).toBe(false);
     // The result is the worker's last message: it is stopped then (it never exits by itself first).
     expect(w?.killed).toBe(true);
@@ -432,7 +432,7 @@ describe('ImportService', () => {
       'The import stopped unexpectedly: import the files again; if it stops again, choose Help › Report a Problem… (or Save Diagnostics when it can’t be sent).';
     await expect(done).resolves.toEqual({ ok: false, message: said });
     expect(mocks.failRun).toHaveBeenCalledWith(w?.runId, ['/a'], said);
-    expect(mocks.onFinished).toHaveBeenCalledWith(null);
+    expect(mocks.onFinished).toHaveBeenCalledWith(null, undefined);
   });
 
   it('reports a worker that cannot start', async () => {
@@ -650,5 +650,52 @@ describe('an import’s write, and media other presentations show (F1, alpha.27)
     expect(mocks.onWrote.mock.calls[1]?.[0]).not.toHaveProperty('mediaChanged');
     w?.emit({ type: 'finished', run: summary(w.runId) });
     await expect(done).resolves.toMatchObject({ ok: true });
+  });
+});
+
+describe('what an import’s end names (F6, alpha.27)', () => {
+  /** What each run's end named: onFinished's second argument, undefined when any may have changed. */
+  const named = (mocks: ReturnType<typeof setup>['mocks']) =>
+    mocks.onFinished.mock.calls.map((call) => call[1]);
+
+  it('names none of the presentations when its worker says nothing others show changed after its last write', async () => {
+    const { service, mocks, workers } = setup();
+    const done = service.start(['/placeholder-photos'], {});
+    const w = workers[0];
+    w?.emit({ type: 'wrote', runId: w.runId, presentationId: 'p1', replaced: false });
+    w?.emit({ type: 'finished', run: summary(w.runId), shownChanged: false });
+    await expect(done).resolves.toMatchObject({ ok: true });
+    expect(mocks.onFinished.mock.calls).toEqual([[summary(w?.runId ?? ''), []]]);
+  });
+
+  it('names none (any may have changed) when its worker says some did, or says nothing of it', async () => {
+    const { service, mocks, workers } = setup();
+    const first = service.start(['/placeholder-a'], {});
+    workers[0]?.emit({ type: 'finished', run: summary(workers[0].runId), shownChanged: true });
+    await first;
+    const second = service.start(['/placeholder-b'], {});
+    workers[1]?.emit({ type: 'finished', run: summary(workers[1].runId) });
+    await second;
+    expect(named(mocks)).toEqual([undefined, undefined]);
+  });
+
+  it('names none when the run failed, its worker died, or it was Find missing media…', async () => {
+    const { service, mocks, workers } = setup();
+    const failed = service.start(['/placeholder-a'], {});
+    workers[0]?.emit({ type: 'failed', runId: workers[0].runId, message: 'placeholder failure' });
+    await failed;
+    const died = service.start(['/placeholder-b'], {});
+    workers[1]?.exit(9);
+    await died;
+    // A relink fills in files and moves what used them, with no 'wrote' to name them: whatever its worker says.
+    const relinked = service.relink('/placeholder-folder', ['placeholder-media']);
+    workers[2]?.emit({ type: 'finished', run: summary(workers[2].runId), shownChanged: false });
+    await relinked;
+    expect(mocks.onFinished.mock.calls.map((call) => call[0])).toEqual([
+      null,
+      null,
+      summary(workers[2]?.runId ?? ''),
+    ]);
+    expect(named(mocks)).toEqual([undefined, undefined, undefined]);
   });
 });

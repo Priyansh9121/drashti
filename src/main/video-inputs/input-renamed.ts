@@ -5,7 +5,8 @@ import type { InputCarried } from '../db/input-renames';
  * write (`carry`), and only that write can refuse the rename. What it returns runs once the library has the new name,
  * the rename standing whatever happens there: those slides are read again from now on (first, so what comes next
  * reads them whatever fails after), the slides' copies kept for Undo name it so too, and the operator's library, the
- * phones and the nodes hear they changed. Moved here from index.ts so it is tested apart (input-renamed.test.ts).
+ * phones and the nodes hear those presentations changed. Moved here from index.ts so it is tested apart
+ * (input-renamed.test.ts).
  */
 
 export interface InputRenamedDeps {
@@ -24,7 +25,8 @@ export function whenInputRenamed(deps: InputRenamedDeps): (from: string, to: str
     return () => {
       for (const id of carried.presentations) deps.slides.invalidate(id);
       deps.revisions.carryInput(from, to);
-      if (carried.presentations.length > 0) deps.changed();
+      // Those whose slides took the new name, by name (F6's rider, alpha.27): no other presentation changed.
+      if (carried.presentations.length > 0) deps.changed(carried.presentations);
       if (carried.items.length + carried.cues.length > 0)
         deps.log(
           `A renamed video input’s new name went to ${String(carried.items.length)} playlist item(s) and ${String(carried.cues.length)} slide background(s)`,

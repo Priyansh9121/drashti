@@ -347,8 +347,8 @@ export function watchLibrary(): void {
     void loadLibrary().then(async () => {
       const { selectedId, unreadId } = useLibrary.getState();
       // Read again only if this change may have changed it (F1, alpha.27): one it names, or any when it names none
-      // (media, a book, an import's end). Repeat Slides steps are other presentations' slides; one that could not be
-      // read is tried again.
+      // (media, a book, an import's end after media others show changed: F6). Repeat Slides steps are other
+      // presentations' slides; one that could not be read is tried again.
       if (
         selectedId &&
         (ids === undefined || ids.includes(selectedId) || isRepeatId(selectedId) || unreadId === selectedId)
