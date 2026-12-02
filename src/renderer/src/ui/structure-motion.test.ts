@@ -26,6 +26,8 @@ class Node extends EventTarget {
   scrollTop = 0;
   scrollLeft = 0;
   top = 100;
+  /** Its box's height: a row's 40 px, unless a test gives a list the part of the window it shows. */
+  height = 40;
   hovered = false;
   focused = false;
   show = false;
@@ -36,7 +38,14 @@ class Node extends EventTarget {
   animations: { frames: Keyframe[]; options: KeyframeAnimationOptions; cancel: ReturnType<typeof vi.fn> }[] =
     [];
   getBoundingClientRect() {
-    return { top: this.top, left: 0, right: 300, bottom: this.top + 40, width: 300, height: 40 };
+    return {
+      top: this.top,
+      left: 0,
+      right: 300,
+      bottom: this.top + this.height,
+      width: 300,
+      height: this.height,
+    };
   }
   getAttribute(name: string): string | null {
     return name === 'data-item-row' ? 'one' : null;
@@ -506,6 +515,10 @@ describe('drop feedback is drawn only where the drop will be taken (review S2 of
 
 describe('a long list measures its rows only when they can have moved, never on a scroll (review S3 of s60-motion)', () => {
   const ROW = 40;
+  // The list's own box: the part of the column it shows, 15 rows. It is the element that scrolls (the <ul> that
+  // PresentationList, MediaList and OpenPlaylist give useListMotion), so its box is what the operator sees of it; the
+  // rows a virtual list draws past it are out of view (review N5: those never move).
+  const SHOWN = 15 * ROW;
   class Row extends Node {
     constructor(readonly id: string) {
       super();
@@ -523,6 +536,7 @@ describe('a long list measures its rows only when they can have moved, never on 
   // What a virtual list draws: the rows in view, each at its place in `order`, the list itself `listTop` down the window.
   const draw = (list: Node, order: readonly string[], scrollTop: number, listTop = 100) => {
     list.top = listTop;
+    list.height = SHOWN;
     list.scrollTop = scrollTop;
     const first = Math.floor(scrollTop / ROW);
     list.children = order.slice(first, first + 30).map((id, i) => {
@@ -610,5 +624,9 @@ describe('a long list measures its rows only when they can have moved, never on 
       { transform: `translateY(${String(ROW)}px)` },
       { transform: 'none' },
     ]);
+    // Drawn past the list's box (now 780 px down the window, the box ending at 740) where it was and where it is: it
+    // moved up one row too, but out of view it never moves.
+    expect(rowOf('p27').top).toBe(140 + 16 * ROW);
+    expect(rowOf('p27').animations).toEqual([]);
   });
 });
