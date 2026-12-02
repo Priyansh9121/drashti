@@ -285,6 +285,19 @@ function Row({
       ms,
     );
   };
+  // The ⋯ (Pro Mode). LIVE's fixed row draws it at the head's right end, above the slider, so it comes before the
+  // slider in the page too, and Tab reaches it as the row reads (alpha.27, N01). Its grid cell, not its place in the
+  // page, says where it is drawn. The wrapped rows keep it after the slider, where they draw it.
+  const moreMenu = pro ? (
+    <div className={cx('flex', fixed && 'col-start-5 row-start-1')}>
+      <MenuButton
+        label={`More for ${row.short}`}
+        icon={MoreHorizontal}
+        entries={more}
+        testId="time-bar-more"
+      />
+    </div>
+  ) : null;
   return (
     <div
       role="group"
@@ -349,6 +362,7 @@ function Row({
           <VideoCaptionButton mediaId={playing.mediaId} />
         </div>
       )}
+      {fixed && moreMenu}
       <TimeBar
         className={cx('min-w-40 flex-1', fixed && 'col-span-5 col-start-1 row-start-2')}
         label={row.name}
@@ -363,16 +377,7 @@ function Row({
         {...(follows ? { onScrub } : {})}
         {...(pro && video ? { onFrame: stepFrame } : {})}
       />
-      {pro && (
-        <div className={cx('flex', fixed && 'col-start-5 row-start-1')}>
-          <MenuButton
-            label={`More for ${row.short}`}
-            icon={MoreHorizontal}
-            entries={more}
-            testId="time-bar-more"
-          />
-        </div>
-      )}
+      {!fixed && moreMenu}
     </div>
   );
 }
