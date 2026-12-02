@@ -80,6 +80,8 @@ describe('a reference to a file on another computer (security PATH-3)', () => {
   const NETWORK = [
     '\\\\placeholder-host\\share\\Loop.mov',
     '\\\\?\\UNC\\placeholder-host\\share\\Loop.mov',
+    // Windows reads a path that starts \??\ as the system's own name for it: here, a share (PATH-4 review).
+    '\\??\\UNC\\placeholder-host\\share\\Loop.mov',
     '//placeholder-host/share/Loop.mov',
     'file://placeholder-host/share/Loop.mov',
     'file:////placeholder-host/share/Loop.mov',

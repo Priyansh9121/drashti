@@ -2,8 +2,8 @@ import { existsSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterAll, describe, expect, it } from 'vitest';
-import { makeZip } from '../testing/zip-writer';
-import { readZipEntries } from '../zip';
+import { makeZip, type ZipWriterEntry } from '../testing/zip-writer';
+import { iterateZipEntries, readZipEntries } from '../zip';
 import { deadLinks, isRemoteTarget, NO_FILE, withoutOutsideLinks, withoutRemoteLinks } from './links';
 
 /* A deck a phone sent (Session 54, C review): its links to files outside it made dead ends, its hyperlinks kept. */
@@ -60,6 +60,10 @@ describe('a deck imported on this computer (security PATH-4)', () => {
       'C:\\Users\\placeholder\\Private.png',
       'Beside%20clip.mp4',
       '../media/clip.mp4',
+      'file://localhost/Users/placeholder/Private.png',
+      'file:///C:/Users/placeholder/Private.png',
+      'C:/Users/placeholder/Private.png',
+      '\\Users\\placeholder\\Private.png',
     ])
       expect(isRemoteTarget(local)).toBe(false);
     const { xml, count } = deadLinks(RELS, isRemoteTarget);
@@ -82,4 +86,159 @@ describe('a deck imported on this computer (security PATH-4)', () => {
     expect(rels).not.toContain('placeholder.invalid');
     expect(rels).toContain('file:///Users/placeholder/Private%20clip.mp4');
   });
+});
+
+/*
+ * Links written so that a plain look at the text misses what PowerPoint reads (security PATH-4, review): character
+ * references, an apostrophe inside double quotes, a ">" inside a value, a prefixed element, a DTD, a links part
+ * named .RELS, in UTF-16, too big to read, compressed another way, or stored twice. Each is a dead end, in a deck a
+ * phone sent and in one imported on this computer. Hosts and addresses are made of words here.
+ */
+
+const HOST = ['placeholder', 'host'].join('-');
+const SITE = ['placeholder', 'invalid'].join('.');
+const WEB = ['http:', '', SITE, 'p.png'].join('/');
+const PACKAGE = 'http://schemas.openxmlformats.org/package/2006/relationships';
+const IMAGE = 'http://schemas.openxmlformats.org/officeDocument/2006/relationships/image';
+const LAYOUT =
+  '<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/slideLayout" Target="../slideLayouts/slideLayout1.xml"/>';
+const relsWith = (links: string, head = ''): string =>
+  `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n${head}<Relationships xmlns="${PACKAGE}">${LAYOUT}${links}</Relationships>`;
+const picture = (attributes: string): string => `<Relationship Id="rId9" Type="${IMAGE}" ${attributes}/>`;
+const share = (...path: string[]): string => ['', '', HOST, 'share', ...path].join('\\');
+const LINK = picture(`TargetMode="External" Target="${WEB}"`);
+
+const TRICKS: Record<string, string> = {
+  'a share written in character references': picture(
+    `TargetMode="External" Target="&#92;&#92;${HOST}&#92;share&#92;p.png"`,
+  ),
+  'an address written with a character reference': picture(
+    `TargetMode="External" Target="&#104;${WEB.slice(1)}"`,
+  ),
+  'a share with an apostrophe in its name': picture(`TargetMode="External" Target="${share("it's.png")}"`),
+  'External written with a character reference': picture(`TargetMode="&#69;xternal" Target="${WEB}"`),
+  'a ">" inside a value': picture(`Target="${WEB}?a>b" TargetMode="External"`),
+  'a prefixed element': `<r:Relationship xmlns:r="${PACKAGE}" Id="rId9" Type="${IMAGE}" TargetMode="External" Target="${WEB}"/>`,
+  'a share by the system’s own name for it': picture(
+    `TargetMode="External" Target="${['', '??', 'UNC', HOST, 'share', 'p.png'].join('\\')}"`,
+  ),
+  'an address with a tab in it': picture(`TargetMode="External" Target="h&#9;${WEB.slice(1)}"`),
+  'a link after a comment with a quote in it': `<!-- <Relationship a=" -->${LINK}<!-- " -->`,
+};
+
+/** Nothing of the outside host or site is left, and every link counted is a dead end. */
+function expectDead(what: string, dead: { xml: string; count: number }): void {
+  expect(dead.count, what).toBe(1);
+  expect(dead.xml, what).not.toContain(HOST);
+  expect(dead.xml, what).not.toContain(SITE);
+}
+
+describe('a link written so that a plain look misses it (security PATH-4, review)', () => {
+  it('is a dead end in a deck a phone sent, its part’s other links as they were', () => {
+    for (const [what, link] of Object.entries(TRICKS)) {
+      const dead = deadLinks(relsWith(link));
+      expectDead(what, dead);
+      expect(dead.xml.split(NO_FILE).length - 1, what).toBe(dead.count);
+      expect(dead.xml, what).toContain(LAYOUT);
+    }
+  });
+
+  it('is a dead end in a deck imported on this computer, its part’s other links as they were', () => {
+    for (const [what, link] of Object.entries(TRICKS)) {
+      const dead = deadLinks(relsWith(link), isRemoteTarget);
+      expectDead(what, dead);
+      expect(dead.xml.split(NO_FILE).length - 1, what).toBe(dead.count);
+      expect(dead.xml, what).toContain(LAYOUT);
+    }
+  });
+
+  it('is a dead end when the part has a DTD, which could name a link or make one outside', () => {
+    const target = relsWith(
+      picture('TargetMode="External" Target="&t;"'),
+      `<!DOCTYPE Relationships [<!ENTITY t "${WEB}">]>\n`,
+    );
+    const mode = relsWith(
+      picture(`Target="${WEB}"`),
+      '<!DOCTYPE Relationships [<!ATTLIST Relationship TargetMode CDATA "External">]>\n',
+    );
+    for (const [what, rels] of Object.entries({ target, mode })) {
+      expectDead(`${what}, phone`, deadLinks(rels));
+      expectDead(`${what}, this computer`, deadLinks(rels, isRemoteTarget));
+    }
+  });
+});
+
+/** A links part's text, in whichever of UTF-8 or UTF-16 it is written. */
+function textOf(bytes: Buffer): string {
+  if (bytes[0] === 0xff && bytes[1] === 0xfe) return bytes.toString('utf16le');
+  if (bytes[0] === 0xfe && bytes[1] === 0xff) return Buffer.from(bytes).swap16().toString('utf16le');
+  return bytes.toString('utf8');
+}
+
+/** A zip whose first entry is said to be compressed with `method` (9: Deflate64, which Drashti does not read). */
+function saidCompressedWith(zip: Buffer, method: number): Buffer {
+  const out = Buffer.from(zip);
+  out.writeUInt16LE(method, 8);
+  out.writeUInt16LE(method, out.indexOf(Buffer.from([0x50, 0x4b, 0x01, 0x02])) + 10);
+  return out;
+}
+
+describe('a deck whose links part is written another way (security PATH-4, review)', () => {
+  const part = 'ppt/slides/_rels/slide1.xml.rels';
+  const utf16 = relsWith(LINK).replace('UTF-8', 'UTF-16');
+  const decks: Record<string, Buffer> = {
+    'named .RELS': makeZip([
+      { name: 'ppt/slides/_rels/slide1.xml.RELS', data: relsWith(LINK), deflate: true },
+    ]),
+    'in UTF-16': makeZip([
+      {
+        name: part,
+        data: Buffer.concat([Buffer.from([0xff, 0xfe]), Buffer.from(utf16, 'utf16le')]),
+        deflate: true,
+      },
+    ]),
+    'in big-endian UTF-16': makeZip([
+      {
+        name: part,
+        data: Buffer.concat([Buffer.from([0xfe, 0xff]), Buffer.from(utf16, 'utf16le').swap16()]),
+        deflate: true,
+      },
+    ]),
+    'too big to read': makeZip([
+      { name: part, data: relsWith(`${' '.repeat(9 * 1024 * 1024)}${LINK}`), deflate: true },
+    ]),
+    'compressed in a way Drashti does not read': saidCompressedWith(
+      makeZip([{ name: part, data: relsWith(LINK) }]),
+      9,
+    ),
+    'stored twice': makeZip([
+      { name: part, data: relsWith(LINK), deflate: true },
+      { name: part, data: relsWith(''), deflate: true },
+    ] satisfies ZipWriterEntry[]),
+  };
+
+  it('has the link made a dead end, in a deck a phone sent and in one imported on this computer', async () => {
+    for (const [what, zip] of Object.entries(decks)) {
+      const deck = join(dir, 'Placeholder written.pptx');
+      writeFileSync(deck, zip);
+      for (const [where, copied] of Object.entries({
+        phone: withoutOutsideLinks,
+        desktop: withoutRemoteLinks,
+      })) {
+        const copy = join(dir, `Placeholder written ${where}.pptx`);
+        rmSync(copy, { force: true });
+        expect(await copied(deck, copy), `${what}, ${where}`).toBe(1);
+        const parts: Buffer[] = [];
+        for await (const [, bytes] of iterateZipEntries(copy, (name) => name.toLowerCase().endsWith('.rels')))
+          parts.push(bytes);
+        expect(parts.length, `${what}, ${where}`).toBe(what === 'stored twice' ? 2 : 1);
+        for (const bytes of parts) {
+          const text = textOf(bytes);
+          expect(text, `${what}, ${where}`).not.toContain(SITE);
+          if (what === 'named .RELS' || what.includes('UTF-16'))
+            expect(text, `${what}, ${where}`).toContain('../slideLayouts/slideLayout1.xml');
+        }
+      }
+    }
+  }, 60_000);
 });
