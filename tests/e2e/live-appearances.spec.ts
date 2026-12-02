@@ -195,13 +195,14 @@ test('Moving Off, Motion Off, reduced motion, forced colours and no chip suppres
  * tests' chip switch (warm-up.spec's WITH_A_CHIP) moves the surfaces on both. Every clock must be running and
  * advancing before the hide. Software drawing with no chip is the chipless case above.
  *
- * What it proves (lead ruling 3 Dec 00:48, after motion's review): on a native hide the product asks for the pause,
- * every clock paused while the page still says visible, and on show every clock runs on. A paused CSS animation
- * commits its pause only on a drawn frame. Until then it is pending and its time still follows the timeline (448.7 /
- * 929.2 ms on the Mac runner), and a natively hidden window may draw no frame at all. On Windows, warmjoin's 57329
- * and its join's 81973 waited 20 s for that commit and never saw it, the second after LIVE's warm-up was over. So
- * nothing waits for the commit while hidden. Where a pause has committed (a window that keeps drawing), that clock
- * must hold exactly; a clock still pending gets no time check. The DEPTH_NATIVE line logs which clocks committed.
+ * A paused CSS animation commits its pause only on a drawn frame. Until then it is pending and its time still follows
+ * the timeline (448.7 / 929.2 ms on the Mac runner), and a natively hidden window may draw no frame at all: on Windows,
+ * 57329 and 81973 waited 20 s for that commit and never saw it, and 76515's third Windows repeat found all six clocks
+ * still pending. So the product commits it (alpha.27 P1, src/preload/index.ts): the hide's own appearance call seeks
+ * each pending live-surface pause to its own time. This test proves that: at the first reading after the root says
+ * hidden, every clock is paused and already committed, past where it ran, and from there every clock holds exactly for
+ * 1500 ms (S1: every clock, not only those a frame happened to commit). The clocks are the very animations seen running
+ * before the hide (N31): each must still be one of the page's own, with no other added, through the hide and the show.
  */
 test('native hide pauses live surfaces even while page visibility stays visible, and show resumes them', async () => {
   const { app } = await launchApp({
@@ -229,7 +230,6 @@ test('native hide pauses live surfaces even while page visibility stays visible,
             time: typeof a.currentTime === 'number' ? a.currentTime : null,
           })),
       );
-    const times = async () => (await clocks()).map((clock) => clock.time);
     // Every clock running before the hide: committed, past 0, and advancing.
     await expect
       .poll(async () => {
@@ -240,13 +240,48 @@ test('native hide pauses live surfaces even while page visibility stays visible,
         );
       })
       .toBe(true);
-    const running = await times();
+    // The very animations now running (N31): every later reading is of these objects, not of whatever the page has.
+    const surfaces = await win.evaluateHandle(() =>
+      document
+        .getAnimations()
+        .filter(
+          (a): a is CSSAnimation => a instanceof CSSAnimation && a.animationName === 'live-surface-drift',
+        ),
+    );
+    /** Those surfaces' clocks, each still the page's own or not, with how many live surfaces the page has now. */
+    const same = () =>
+      surfaces.evaluate((list) => {
+        const now = document.getAnimations();
+        return {
+          count: now.filter((a) => a instanceof CSSAnimation && a.animationName === 'live-surface-drift')
+            .length,
+          clocks: list.map((a) => ({
+            state: a.playState,
+            pending: a.pending,
+            time: typeof a.currentTime === 'number' ? a.currentTime : null,
+            own: now.includes(a),
+          })),
+        };
+      });
+    type Same = Awaited<ReturnType<typeof same>>;
+    /** The same surfaces, every one still the page's own and no other added. */
+    const intact = (now: Same) =>
+      now.clocks.length > 0 && now.count === now.clocks.length && now.clocks.every((clock) => clock.own);
+    const times = (now: Same) => now.clocks.map((clock) => clock.time);
+    const first = await same();
+    expect(intact(first), 'the surfaces seen running are the page’s own').toBe(true);
+    const running = times(first);
     await expect
       .poll(async () => {
-        const now = await times();
+        const now = await same();
         return (
-          now.length === running.length &&
-          now.every((time, index) => time !== null && time > (running[index] ?? Number.POSITIVE_INFINITY))
+          intact(now) &&
+          now.clocks.every(
+            (clock, index) =>
+              clock.state === 'running' &&
+              clock.time !== null &&
+              clock.time > (running[index] ?? Number.POSITIVE_INFINITY),
+          )
         );
       })
       .toBe(true);
@@ -260,64 +295,58 @@ test('native hide pauses live surfaces even while page visibility stays visible,
     });
     await expect.poll(() => window.evaluate((w: BrowserWindow) => w.isVisible())).toBe(false);
     await expect(win.locator('html')).toHaveAttribute('data-window-visible', 'no');
+    // The first reading after the root says hidden, with no wait for a frame: P1 committed each pause in that same task.
+    const hidden = await same();
+    const frozen = times(hidden);
+    const split = hidden.clocks.map((clock, index) => ({ index, pending: clock.pending, time: clock.time }));
+    const committed = split.filter((clock) => !clock.pending);
+    const pending = split.filter((clock) => clock.pending);
+    console.log('DEPTH_NATIVE native-hide', { running, committed, pending, count: hidden.count });
+    expect(intact(hidden), 'the same surfaces, still the page’s own, after the hide').toBe(true);
+    expect(pending, 'every pause committed at the hide, with no frame drawn').toEqual([]);
+    expect(
+      hidden.clocks.every(
+        (clock, index) =>
+          clock.state === 'paused' &&
+          clock.time !== null &&
+          clock.time > (running[index] ?? Number.POSITIVE_INFINITY),
+      ),
+      'every clock paused past where it was seen running',
+    ).toBe(true);
     expect(await win.evaluate(() => document.visibilityState)).toBe('visible');
     await expect.poll(() => state(win)).toBe('paused');
     for (const a of await moving(win)) expect(a.state).toBe('paused');
-    // Every clock paused, the same clocks as before the hide: the product's request, which is what holds while hidden.
-    // No wait for the pauses to commit: that needs a drawn frame (see above).
-    let held: Awaited<ReturnType<typeof clocks>> = [];
-    await expect
-      .poll(async () => {
-        held = await clocks();
-        return (
-          held.length > 0 &&
-          held.length === running.length &&
-          held.every((clock) => clock.state === 'paused' && clock.time !== null)
-        );
-      })
-      .toBe(true);
-    // That one reading, split: a committed clock (no longer pending) holds exactly; a pending one gets no time check.
-    const frozen = held.map((clock) => clock.time);
-    const split = held.map((clock, index) => ({ index, pending: clock.pending, time: clock.time }));
-    const committed = split.filter((clock) => !clock.pending);
-    const pending = split.filter((clock) => clock.pending);
-    console.log('DEPTH_NATIVE native-hide', { running, committed, pending });
-    expect(
-      committed.every(
-        (clock) => clock.time !== null && clock.time > (running[clock.index] ?? Number.POSITIVE_INFINITY),
-      ),
-      'every committed clock stopped past where it was seen running',
-    ).toBe(true);
-    const stopped = JSON.stringify(committed.map((clock) => clock.time));
+    const stopped = JSON.stringify(frozen);
     await holdStill(
       async () => {
-        const now = await times();
+        const now = await same();
         return (
-          now.length === frozen.length &&
-          JSON.stringify(committed.map((clock) => now[clock.index])) === stopped
+          intact(now) &&
+          now.clocks.every((clock) => clock.state === 'paused' && !clock.pending) &&
+          JSON.stringify(times(now)) === stopped
         );
       },
       1500,
-      'native hide holds every committed surface clock exactly, without relying on document visibility',
+      'native hide holds every surface clock exactly from the hide, without relying on document visibility',
     );
     await window.evaluate((w: BrowserWindow) => {
       w.show();
     });
     await expect.poll(() => window.evaluate((w: BrowserWindow) => w.isVisible())).toBe(true);
     await expect(win.locator('html')).toHaveAttribute('data-window-visible', 'yes');
-    // Where each clock was at show: a clock still pending while hidden was never held, so it must move on from here.
-    const shown = await times();
+    // Where each clock was at show: it must move on from there, as well as from where it was held.
+    const shown = times(await same());
     await expect.poll(() => state(win)).toBe('moving');
     const animations = await moving(win);
     expect(animations.length).toBeGreaterThan(0);
     expect(animations.every((a) => a.state === 'running')).toBe(true);
-    // Resumed: every clock running again, on from where it was held and from where it was at show.
+    // Resumed: the same surfaces, every clock running again, on from where it was held and from where it was at show.
     await expect
       .poll(async () => {
-        const now = await clocks();
+        const now = await same();
         return (
-          now.length === frozen.length &&
-          now.every(
+          intact(now) &&
+          now.clocks.every(
             (clock, index) =>
               clock.state === 'running' &&
               !clock.pending &&
@@ -328,6 +357,7 @@ test('native hide pauses live surfaces even while page visibility stays visible,
         );
       })
       .toBe(true);
+    await surfaces.dispose();
     await win.evaluate(() => {
       Reflect.deleteProperty(document, 'visibilityState');
     });
