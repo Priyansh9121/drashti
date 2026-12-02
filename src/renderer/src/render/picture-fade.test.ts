@@ -355,6 +355,79 @@ describe('a crossfade’s picture on a slow computer, played by startPlayback wi
     expect(Math.abs(s.offset())).toBeLessThan(2 / 30);
     s.stop();
   });
+
+  // S5's first attempt (run 46839043276, its media trace): in the fade every picture page's players ran out of decoded
+  // sound (each page decodes its pictures and their sound on one Media thread, not run on a busy two-core PC) and
+  // Chromium paused their clocks until it refilled: the hall's incoming picture fell 0.566 s behind, was jumped past the
+  // fade's half second and stood still in the fade. Nothing on the page can unpause Chromium's clock. The lead's ruling
+  // (a), 2 Dec: inside a crossfade a picture only eases toward its clock, never jumps; a lag still left is put right by
+  // the normal rule once the fade is over.
+  it('the incoming one, its clock paused 0.7 s in the fade (its sound run dry), is never jumped in it: put right by the normal rule after', () => {
+    const v = new SlowPicture(30, { seekMs: 100, moveLateMs: 37 });
+    const go = START + 3000;
+    const pair: { now: VideoCrossfade | null } = { now: null };
+    const s = played(v, pair, START);
+    s.timing.seek = { at: START, toMs: 0, paused: true };
+    runFor(2880);
+    pair.now = crossfade(go);
+    s.timing.seek = { at: go, toMs: 0 };
+    s.resync();
+    runFor(120 + 600);
+    v.setOwn(0);
+    runFor(700);
+    v.setOwn(1);
+    runFor(700);
+    expect(v.frozenMs(go - 120, go + 2000), 'frozen in a jump during the fade (ms)').toBe(0);
+    const inFade = s.rates.filter((r) => r > 0);
+    expect(
+      inFade.every((r) => Math.abs(r - 1) <= FADE_PICTURE_LIMITS.maxRateChange + 1e-9),
+      `speeds in the fade: ${[...new Set(inFade)].join(', ')}`,
+    ).toBe(true);
+    expect(
+      s.offset(),
+      `${s.offset().toFixed(3)} s off at the fade’s end: still over half a second behind`,
+    ).toBeLessThan(-0.5);
+    const before = v.seeks;
+    runFor(1500);
+    expect(v.seeks - before, 'put in place by a jump once the fade is over').toBeGreaterThanOrEqual(1);
+    expect(Math.abs(s.offset())).toBeLessThan(2 / 30);
+    s.stop();
+  });
+
+  it('the outgoing one, its clock paused 0.7 s in the fade, is never jumped in it either', () => {
+    const v = new SlowPicture(30, { seekMs: 232 });
+    const pair: { now: VideoCrossfade | null } = { now: null };
+    const s = played(v, pair, START);
+    runFor(3000);
+    const at = Date.now() + 120;
+    pair.now = crossfade(at);
+    runFor(120 + 600);
+    v.setOwn(0);
+    runFor(700);
+    v.setOwn(1);
+    runFor(700);
+    expect(v.frozenMs(at - 120, at + 2000), 'frozen in a jump during the fade (ms)').toBe(0);
+    s.stop();
+  });
+
+  it('out of a crossfade, the same paused clock is put right by a jump as soon as it is a quarter second behind, as before', () => {
+    const v = new SlowPicture(30, { seekMs: 100 });
+    const pair: { now: VideoCrossfade | null } = { now: null };
+    const s = played(v, pair, START);
+    runFor(3000);
+    const from = Date.now();
+    v.setOwn(0);
+    runFor(700);
+    expect(v.seeks, 'jumped while its clock was still paused').toBeGreaterThanOrEqual(1);
+    expect(
+      v.jumps[0]?.from ?? Number.POSITIVE_INFINITY,
+      'by its quarter second and one check',
+    ).toBeLessThanOrEqual(from + 250 + 250);
+    v.setOwn(1);
+    runFor(1500);
+    expect(Math.abs(s.offset())).toBeLessThan(2 / 30);
+    s.stop();
+  });
 });
 
 describe('a crossfade’s outgoing picture on the page’s silent graph (the owner’s QA23-FADE-6, "Try B in parallel")', () => {
