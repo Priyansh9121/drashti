@@ -4,6 +4,7 @@ import { expectNoSeriousA11yIssues } from './a11y';
 import type { PageGlobals } from './helpers';
 import { launchApp, operatorPage, operatorReady, relaunchApp } from './helpers';
 import { CI_WINDOW, sizeOperatorWindow } from './window-size';
+import { selectLiveTool } from './live-tools';
 
 /*
  * The sections under LIVE (alpha.22; the owner, 24 Nov 2026: "remove more tools, bring out all the features with
@@ -42,21 +43,38 @@ const SECTIONS = [
   { title: 'OSC control', id: 'osc', shows: (s: Locator) => s.getByTestId('open-osc') },
 ] as const;
 
-const toggleOf = (live: Locator, id: string) => live.getByTestId(`group-${id}-toggle`);
+const toggleOf = (live: Locator, id: string) => live.getByTestId(`tool-rail-${id}`);
 
-/** Every section's fold button, in the column's order, by its id. */
+/** Literal tool order in the one-tab-stop toolbar; inactive roots are excluded from the accessibility tree. */
 const togglesInOrder = (live: Locator) =>
   live
-    .getByTestId('live-rest')
-    .locator('[data-testid^="group-"][data-testid$="-toggle"]')
+    .getByRole('toolbar', { name: 'Tools', exact: true })
+    .locator('[data-testid^="tool-rail-"]')
     .evaluateAll((all) => all.map((el) => el.getAttribute('data-testid')));
 
-/** Every section folded, and nothing of any section's insides shown. */
 async function expectAllFolded(live: Locator): Promise<void> {
+  await expect(live.locator('[data-tool-slot]:not([hidden])')).toHaveCount(0);
   for (const s of SECTIONS) {
-    await expect(toggleOf(live, s.id), `${s.title} starts folded`).toHaveAttribute('aria-expanded', 'false');
-    await expect(s.shows(live), `${s.title}'s insides are folded away`).toHaveCount(0);
-    if ('also' in s) await expect(s.also(live), `${s.title}'s insides are folded away`).toHaveCount(0);
+    await expect(toggleOf(live, s.id), `${s.title} starts closed`).toHaveAttribute('aria-expanded', 'false');
+    await expect(s.shows(live), `${s.title}'s body is absent`).toHaveCount(0);
+    if ('also' in s) await expect(s.also(live), `${s.title}'s complete body is absent`).toHaveCount(0);
+  }
+}
+
+async function expectSelected(live: Locator, id: (typeof SECTIONS)[number]['id']): Promise<void> {
+  await expect(live.locator('[data-tool-slot]:not([hidden])')).toHaveCount(1);
+  for (const s of SECTIONS) {
+    await expect(toggleOf(live, s.id)).toHaveAttribute('aria-expanded', s.id === id ? 'true' : 'false');
+    if (s.id === id) {
+      await expect(live.getByTestId(`group-${s.id}-toggle`)).toHaveAttribute('aria-expanded', 'true');
+      await expect(live.getByRole('heading', { name: s.title, exact: true })).toHaveCount(1);
+      await expect(s.shows(live), `${s.title} shows its real tool`).toBeVisible();
+      if ('also' in s) await expect(s.also(live), `${s.title} shows all of it`).toBeVisible();
+    } else {
+      await expect(live.getByRole('heading', { name: s.title, exact: true })).toHaveCount(0);
+      await expect(s.shows(live), `${s.title}'s inactive body is absent`).toHaveCount(0);
+      if ('also' in s) await expect(s.also(live)).toHaveCount(0);
+    }
   }
 }
 
@@ -64,89 +82,90 @@ async function setMode(win: Page, mode: 'pro' | 'simple'): Promise<void> {
   await win.evaluate((m) => (globalThis as PageGlobals).drashti.app.setMode(m), mode);
 }
 
-test('under LIVE: no More tools, each tool its own folding section after Timers, every section folded at the start, each opening to show its tool, by mouse and keyboard, at 1024 × 645', async () => {
+test('under LIVE: no More tools, eleven named tools in one toolbar, Pro starts closed and each real body opens alone by pointer and Enter at 1024 × 645', async () => {
   test.setTimeout(120_000);
   const { app } = await launchApp();
   const win = await operatorPage(app);
   await operatorReady(win);
   await sizeOperatorWindow(app, win, CI_WINDOW);
   const live = win.getByRole('complementary', { name: 'Live', exact: true });
-  // No More tools, by its words or its parts.
   await expect(win.getByTestId('more-tools')).toHaveCount(0);
   await expect(win.getByTestId('group-more-tools-toggle')).toHaveCount(0);
   await expect(live.getByText(/more tools/iu)).toHaveCount(0);
-  // The sections in their order, each a heading's button named as the section, all folded.
-  expect(await togglesInOrder(live)).toEqual(SECTIONS.map((s) => `group-${s.id}-toggle`));
-  for (const s of SECTIONS) {
-    const toggle = toggleOf(live, s.id);
-    await expect(toggle).toHaveAccessibleName(s.title);
-    await expect(live.getByRole('heading', { name: s.title, exact: true })).toHaveCount(1);
-  }
+  const toolbar = live.getByRole('toolbar', { name: 'Tools', exact: true });
+  await expect(toolbar).toHaveAttribute('aria-orientation', 'vertical');
+  expect(await togglesInOrder(live)).toEqual(SECTIONS.map((s) => `tool-rail-${s.id}`));
+  await expect(toolbar.locator('button[tabindex="0"]')).toHaveCount(1);
+  for (const s of SECTIONS) await expect(toggleOf(live, s.id)).toHaveAccessibleName(s.title);
   await expectAllFolded(live);
-  await expectNoSeriousA11yIssues(win, 'the sections under LIVE, folded', '[data-testid="live-rest"]');
-  // Each opens to show its tool, and folds it away again.
+  await expectNoSeriousA11yIssues(win, 'the tools under LIVE, closed', '[data-testid="live-rest"]');
+
   for (const s of SECTIONS) {
-    const toggle = toggleOf(live, s.id);
-    await toggle.click();
-    await expect(toggle).toHaveAttribute('aria-expanded', 'true');
-    await expect(s.shows(live), `${s.title} shows its tool`).toBeVisible();
-    if ('also' in s) await expect(s.also(live), `${s.title} shows all of it`).toBeVisible();
-    await toggle.click();
-    await expect(toggle).toHaveAttribute('aria-expanded', 'false');
-    await expect(s.shows(live)).toHaveCount(0);
-    if ('also' in s) await expect(s.also(live)).toHaveCount(0);
+    await toggleOf(live, s.id).click();
+    await expectSelected(live, s.id);
+    await expectNoSeriousA11yIssues(win, `${s.title} selected under LIVE`, '[data-testid="live-rest"]');
+    // Its own real header closes it; focus is returned before that header and body leave the visible drawer.
+    await live.getByTestId(`group-${s.id}-toggle`).click();
+    await expectAllFolded(live);
   }
-  // From the keyboard: each heading a button that Enter opens and folds again (Space stays Next in this window, as
-  // the keymap has it), and Tab goes down them in order.
-  const first = toggleOf(live, SECTIONS[0].id);
-  await first.focus();
-  await win.keyboard.press('Enter');
-  await expect(first).toHaveAttribute('aria-expanded', 'true');
-  await win.keyboard.press('Enter');
-  await expect(first).toHaveAttribute('aria-expanded', 'false');
+
+  // One Tab stop, complete Arrow traversal, Enter on every real tool. Space keeps Next in the show keymap.
+  await toggleOf(live, SECTIONS[0].id).focus();
   const reached: string[] = [];
-  for (let i = 0; i < 60 && reached.length < SECTIONS.length - 1; i++) {
-    await win.keyboard.press('Tab');
-    const id = await win.evaluate(() => document.activeElement?.getAttribute('data-testid') ?? '');
-    if (/^group-.+-toggle$/u.test(id)) reached.push(id);
+  for (const [index, s] of SECTIONS.entries()) {
+    const trigger = toggleOf(live, s.id);
+    await expect(trigger).toBeFocused();
+    reached.push((await trigger.getAttribute('data-testid')) ?? '');
+    await win.keyboard.press('Enter');
+    await expectSelected(live, s.id);
+    await win.keyboard.press('Enter');
+    await expectAllFolded(live);
+    if (index < SECTIONS.length - 1) await win.keyboard.press('ArrowDown');
   }
-  expect(reached).toEqual(SECTIONS.slice(1).map((s) => `group-${s.id}-toggle`));
-  // All open at once: every tool shown, and still nothing for axe.
-  for (const s of SECTIONS) await toggleOf(live, s.id).click();
-  for (const s of SECTIONS) {
-    await expect(s.shows(live)).toBeVisible();
-    if ('also' in s) await expect(s.also(live)).toBeVisible();
-  }
-  await expectNoSeriousA11yIssues(win, 'the sections under LIVE, all open', '[data-testid="live-rest"]');
+  expect(reached).toEqual(SECTIONS.map((s) => `tool-rail-${s.id}`));
+  await win.keyboard.press('Home');
+  await expect(toggleOf(live, 'audio')).toBeFocused();
+  await win.keyboard.press('End');
+  await expect(toggleOf(live, 'osc')).toBeFocused();
+  await win.keyboard.press('ArrowDown');
+  await expect(toggleOf(live, 'audio')).toBeFocused();
+  await expect(toolbar.locator('button[tabindex="0"]')).toHaveCount(1);
   await app.close();
 });
 
-test('a section stays as the operator leaves it while Drashti runs (Simple Mode and back too), and every section is folded again at the next start; Simple Mode’s Audio as before', async () => {
+test('the selected Pro tool is retained across Simple Mode and back, each mode keeps its own selection, and a real restart resets Pro closed and Simple Audio', async () => {
   test.setTimeout(120_000);
   const { app, userData } = await launchApp();
   const win = await operatorPage(app);
   await operatorReady(win);
   const live = win.getByRole('complementary', { name: 'Live', exact: true });
   await expectAllFolded(live);
-  const opened = ['messages', 'lower-thirds', 'video-inputs'];
-  for (const id of opened) await toggleOf(live, id).click();
-  // To Simple Mode and back: Simple Mode's Audio is as it was (open to begin with), and Pro Mode's sections kept.
+  for (const id of ['messages', 'lower-thirds', 'video-inputs'] as const) {
+    await selectLiveTool(win, id);
+    await expectSelected(live, id);
+  }
   await setMode(win, 'simple');
-  await expect(live.getByTestId('group-stage-toggle')).toHaveCount(0);
-  await expect(live.getByTestId('group-audio-toggle')).toHaveAttribute('aria-expanded', 'true');
+  await expect(toggleOf(live, 'stage')).toHaveCount(0);
+  await expect(toggleOf(live, 'audio')).toHaveAttribute('aria-expanded', 'true');
+  expect(await togglesInOrder(live)).toEqual(['tool-rail-audio']);
+  await toggleOf(live, 'audio').click();
+  await expect(toggleOf(live, 'audio')).toHaveAttribute('aria-expanded', 'false');
   await setMode(win, 'pro');
-  await expect(toggleOf(live, 'stage')).toBeVisible();
-  for (const s of SECTIONS)
-    await expect(toggleOf(live, s.id), `${s.title} as it was left`).toHaveAttribute(
-      'aria-expanded',
-      opened.includes(s.id) ? 'true' : 'false',
-    );
+  expect(await togglesInOrder(live)).toEqual(SECTIONS.map((s) => `tool-rail-${s.id}`));
+  await expectSelected(live, 'video-inputs');
+  await setMode(win, 'simple');
+  await expect(toggleOf(live, 'audio')).toHaveAttribute('aria-expanded', 'false');
+  await setMode(win, 'pro');
   await app.close();
-  // The next start: every section folded again.
+
   const again = await relaunchApp(userData);
   const win2 = await operatorPage(again.app);
   await operatorReady(win2);
-  await expectAllFolded(win2.getByRole('complementary', { name: 'Live', exact: true }));
+  const live2 = win2.getByRole('complementary', { name: 'Live', exact: true });
+  await expectAllFolded(live2);
+  await setMode(win2, 'simple');
+  await expect(toggleOf(live2, 'audio')).toHaveAttribute('aria-expanded', 'true');
+  await expect(live2.getByTestId('music-panel')).toBeVisible();
   await again.app.close();
 });
 
@@ -171,14 +190,14 @@ async function chromiumNames(win: Page): Promise<{ role: string; name: string }[
   }
 }
 
-test('a screen reader is given each section’s heading in its own words, never in the capitals it is drawn in: Chromium’s names of the heading, its button and the section (alpha.24, lead 2’s item 38)', async () => {
+test('a screen reader receives every selected tool heading, button and region in its own words, while inactive headings and bodies stay out of Chromium’s accessibility tree', async () => {
   const { app } = await launchApp();
   const win = await operatorPage(app);
   await operatorReady(win);
-  // The headings are drawn in capitals (text-transform), as before.
-  await expect(win.getByTestId('group-audio-toggle')).toHaveCSS('text-transform', 'uppercase');
-  const names = await chromiumNames(win);
   for (const s of SECTIONS) {
+    await selectLiveTool(win, s.id);
+    await expect(win.getByTestId(`group-${s.id}-toggle`)).toHaveCSS('text-transform', 'uppercase');
+    const names = await chromiumNames(win);
     for (const role of ['heading', 'button', 'region'])
       expect(
         names.filter((n) => n.role === role && n.name === s.title).length,
@@ -186,8 +205,13 @@ test('a screen reader is given each section’s heading in its own words, never 
       ).toBeGreaterThanOrEqual(1);
     expect(
       names.filter((n) => n.name === s.title.toUpperCase()),
-      `${s.title}: nothing named in its capitals`,
+      `${s.title}: no capitals in its name`,
     ).toEqual([]);
+    for (const inactive of SECTIONS.filter((other) => other.id !== s.id))
+      expect(
+        names.filter((n) => ['heading', 'region'].includes(n.role) && n.name === inactive.title),
+        `${inactive.title}: inactive heading and region excluded`,
+      ).toEqual([]);
   }
   await app.close();
 });

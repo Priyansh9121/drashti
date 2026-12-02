@@ -40,6 +40,7 @@ test('a message with a field goes up on the screens, next to another, and comes 
   await timers.getByRole('button', { name: 'New timer' }).click();
   await timers.getByRole('textbox', { name: 'Timer name' }).fill('Placeholder start');
   await timers.getByRole('button', { name: 'Save' }).click();
+  await openSection(win, 'messages');
   await panel.getByRole('button', { name: 'New message' }).click();
   await form.getByRole('textbox', { name: 'Message name' }).fill('Placeholder start time');
   await form.getByRole('textbox', { name: 'Message words' }).fill('Sabha starts in {time}');

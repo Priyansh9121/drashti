@@ -15,6 +15,22 @@ export const useSimpleFeatures = create<{ chosen: readonly SimpleFeature[]; open
   open: false,
 }));
 
+const beforeChosenListeners = new Set<(chosen: readonly SimpleFeature[]) => void>();
+
+/** Recover a disappearing tool's focus before any chosen-feature subscriber can remove its root. */
+export function beforeChosenChange(listener: (chosen: readonly SimpleFeature[]) => void): () => void {
+  beforeChosenListeners.add(listener);
+  return () => {
+    beforeChosenListeners.delete(listener);
+  };
+}
+
+/** The renderer publishes only after its mounted disclosure owner has prepared the new eligibility. */
+export function commitChosen(chosen: readonly SimpleFeature[]): void {
+  for (const listener of [...beforeChosenListeners]) listener(chosen);
+  useSimpleFeatures.setState({ chosen });
+}
+
 let connected = false;
 
 /** Read the tools once and follow their changes, and open the window when the menu asks (once per window). */
@@ -25,7 +41,7 @@ export function connectSimpleFeatures(): void {
   let told = false;
   window.drashti.app.onSimpleFeaturesChanged((chosen) => {
     told = true;
-    useSimpleFeatures.setState({ chosen });
+    commitChosen(chosen);
   });
   window.drashti.app.onShowSimpleFeatures(() => {
     useSimpleFeatures.setState({ open: true });
@@ -36,7 +52,7 @@ export function connectSimpleFeatures(): void {
   });
   void window.drashti.app.simpleFeatures().then(
     (chosen) => {
-      if (!told) useSimpleFeatures.setState({ chosen });
+      if (!told) commitChosen(chosen);
     },
     () => undefined,
   );

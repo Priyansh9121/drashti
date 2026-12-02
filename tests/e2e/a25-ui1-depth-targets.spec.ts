@@ -6,7 +6,6 @@ import {
   closeLibrary,
   closePlaylistIfOpen,
   launchApp,
-  openAllSections,
   openLibrary,
   operatorPage,
   operatorReady,
@@ -14,6 +13,7 @@ import {
   type PageGlobals,
 } from './helpers';
 import { sizeOperatorWindow } from './window-size';
+import { EXPECTED_LIVE_TOOLS, selectLiveTool } from './live-tools';
 
 // Item 34: real overflowing lists and customized scrollbar tracks, rather than an empty window's spacing proof.
 const SIZES = [
@@ -74,7 +74,6 @@ async function overflowing(win: Page) {
   await closeLibrary(win);
   await expect(win.getByTestId('slide-grid')).toBeVisible();
   await expect(win.getByTestId('slide-list').getByTestId('slide-thumb')).toHaveCount(48);
-  await openAllSections(win);
 }
 
 async function look(app: ElectronApplication, win: Page, id: string, source: 'light' | 'dark' | null) {
@@ -386,90 +385,92 @@ async function scrollbarClicks(win: Page, where: string) {
 }
 
 for (const simple of [false, true]) {
-  test(`${simple ? 'Simple' : 'Pro'}: overflowing columns retain 24 px splitters and separate row, scrollbar track and thumb targets at all three sizes`, async () => {
-    const info = test.info();
-    test.setTimeout(240_000);
-    const { app } = await launchApp(OWN_APPEARANCE);
-    try {
-      const win = await operatorPage(app);
-      await operatorReady(win);
-      await overflowing(win);
-      const measurements: unknown[] = [];
-      for (const [id, source] of [
-        ['follow', 'light'],
-        ['follow', 'dark'],
-        ['black', null],
-        ['white', null],
-        ['dhaja', null],
-        ['tiranga', null],
-      ] as const) {
-        await look(app, win, id, source);
-        if (simple) {
-          await chooseMenuItem(app, 'switch-mode');
-          await expect(win.getByTestId('simple-mode')).toBeVisible();
-          await win
-            .getByTestId('playlist-node')
-            .filter({ hasText: /^Placeholder target 01/u })
-            .click();
-          await expect(win.getByTestId('playlist-items').getByTestId('slide-thumb')).toHaveCount(48);
-        }
-        for (const size of SIZES) {
-          await sizeColumns(app, win, size);
-          for (const preference of ['normal', 'reduced-off', 'forced'] as const) {
-            await win.emulateMedia({
-              forcedColors: preference === 'forced' ? 'active' : 'none',
-              reducedMotion: preference === 'reduced-off' ? 'reduce' : 'no-preference',
-            });
-            await win.evaluate(
-              (off) => (globalThis as PageGlobals).drashti.appearance.setMotion(off ? 'off' : 'calm'),
-              preference === 'reduced-off',
-            );
-            for (const end of [false, true]) {
-              await scrollEnds(win, end);
-              const got = await geometry(win);
-              const where = `${id}/${source ?? 'named'} ${String(size.width)}x${String(size.height)} ${preference} ${end ? 'end' : 'top'}`;
-              measurements.push({ where, ...got });
-              expect(got.fixture, `${where}: exactly two fixture lists`).toHaveLength(2);
-              expect(
-                got.fixture.every((f) => f.overflow > 0),
-                `${where}: both lists genuinely overflow`,
-              ).toBe(true);
-              expect(
-                got.fixture.every((f) => f.bar > 0),
-                `${where}: customized scrollbar tracks/thumbs are visible (native product style on Windows): ${JSON.stringify(got.fixture)}`,
-              ).toBe(true);
-              expect(got.measured, `${where}: both separators`).toBe(2);
-              expect(got.faults, `${where}: ${JSON.stringify(got)}`).toEqual([]);
+  for (const tool of simple ? [EXPECTED_LIVE_TOOLS[0]] : EXPECTED_LIVE_TOOLS)
+    test(`${simple ? 'Simple' : 'Pro'}, ${tool.name} selected: overflowing columns retain 24 px splitters and separate row, scrollbar track and thumb targets at all three sizes`, async () => {
+      const info = test.info();
+      test.setTimeout(240_000);
+      const { app } = await launchApp(OWN_APPEARANCE);
+      try {
+        const win = await operatorPage(app);
+        await operatorReady(win);
+        await overflowing(win);
+        const measurements: unknown[] = [];
+        for (const [id, source] of [
+          ['follow', 'light'],
+          ['follow', 'dark'],
+          ['black', null],
+          ['white', null],
+          ['dhaja', null],
+          ['tiranga', null],
+        ] as const) {
+          await look(app, win, id, source);
+          if (simple) {
+            await chooseMenuItem(app, 'switch-mode');
+            await expect(win.getByTestId('simple-mode')).toBeVisible();
+            await win
+              .getByTestId('playlist-node')
+              .filter({ hasText: /^Placeholder target 01/u })
+              .click();
+            await expect(win.getByTestId('playlist-items').getByTestId('slide-thumb')).toHaveCount(48);
+          }
+          await selectLiveTool(win, tool.id);
+          for (const size of SIZES) {
+            await sizeColumns(app, win, size);
+            for (const preference of ['normal', 'reduced-off', 'forced'] as const) {
+              await win.emulateMedia({
+                forcedColors: preference === 'forced' ? 'active' : 'none',
+                reducedMotion: preference === 'reduced-off' ? 'reduce' : 'no-preference',
+              });
+              await win.evaluate(
+                (off) => (globalThis as PageGlobals).drashti.appearance.setMotion(off ? 'off' : 'calm'),
+                preference === 'reduced-off',
+              );
+              for (const end of [false, true]) {
+                await scrollEnds(win, end);
+                const got = await geometry(win);
+                const where = `${id}/${source ?? 'named'} ${String(size.width)}x${String(size.height)} ${preference} ${end ? 'end' : 'top'}`;
+                measurements.push({ where, ...got });
+                expect(got.fixture, `${where}: exactly two fixture lists`).toHaveLength(2);
+                expect(
+                  got.fixture.every((f) => f.overflow > 0),
+                  `${where}: both lists genuinely overflow`,
+                ).toBe(true);
+                expect(
+                  got.fixture.every((f) => f.bar > 0),
+                  `${where}: customized scrollbar tracks/thumbs are visible (native product style on Windows): ${JSON.stringify(got.fixture)}`,
+                ).toBe(true);
+                expect(got.measured, `${where}: both separators`).toBe(2);
+                expect(got.faults, `${where}: ${JSON.stringify(got)}`).toEqual([]);
+              }
+              await scrollbarClicks(
+                win,
+                `${id}/${source ?? 'named'} ${String(size.width)}x${String(size.height)} ${preference}`,
+              );
             }
-            await scrollbarClicks(
-              win,
-              `${id}/${source ?? 'named'} ${String(size.width)}x${String(size.height)} ${preference}`,
-            );
           }
         }
+        await info.attach('splitter-scrollbar-geometry', {
+          body: JSON.stringify(measurements, null, 2),
+          contentType: 'application/json',
+        });
+        await win.emulateMedia({ forcedColors: 'none', reducedMotion: 'no-preference' });
+        await win
+          .locator('[data-testid=slide-list], [data-testid=playlist-items]')
+          .evaluate((el) => (el.scrollTop = 0));
+        await laidOut(win);
+        const row = win
+          .locator('[data-testid=slide-list], [data-testid=playlist-items]')
+          .getByTestId('slide-thumb')
+          .first();
+        const box = await row.boundingBox();
+        if (!box) throw new Error('No slide row');
+        // Locator click positions start inside the border; a DOMRect starts outside it. Use the actual border edge.
+        await win.mouse.click(box.x + box.width - 1, box.y + box.height / 2);
+        await expect(row).toHaveAttribute('aria-current', 'true');
+      } finally {
+        await app.close();
       }
-      await info.attach('splitter-scrollbar-geometry', {
-        body: JSON.stringify(measurements, null, 2),
-        contentType: 'application/json',
-      });
-      await win.emulateMedia({ forcedColors: 'none', reducedMotion: 'no-preference' });
-      await win
-        .locator('[data-testid=slide-list], [data-testid=playlist-items]')
-        .evaluate((el) => (el.scrollTop = 0));
-      await laidOut(win);
-      const row = win
-        .locator('[data-testid=slide-list], [data-testid=playlist-items]')
-        .getByTestId('slide-thumb')
-        .first();
-      const box = await row.boundingBox();
-      if (!box) throw new Error('No slide row');
-      // Locator click positions start inside the border; a DOMRect starts outside it. Use the actual border edge.
-      await win.mouse.click(box.x + box.width - 1, box.y + box.height / 2);
-      await expect(row).toHaveAttribute('aria-current', 'true');
-    } finally {
-      await app.close();
-    }
-  });
+    });
 }
 
 test('both column splitters retain edge drag, arrows, Shift, Home/End and Enter/double-click reset with their original minima and maximum LIVE width', async () => {

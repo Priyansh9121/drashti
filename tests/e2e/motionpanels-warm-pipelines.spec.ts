@@ -255,11 +255,16 @@ for (const scene of [
       });
       await operation('library-close', () => closeLibrary(win));
       // Surviving real fold: stable words/button body, using the same Panel/fold geometry and GPU path.
+      // With the tool rail one LIVE tool body is open at a time: the rail opens the unselected tool inside this
+      // first-use trace (no settling helper runs here), and its own header folds it again.
+      const rail = win.getByTestId('tool-rail-video-inputs');
       const toggle = win.getByTestId('group-video-inputs-toggle');
       const foldButton = win.getByTestId('section-video-inputs').getByTestId('add-video-input');
       await expect(toggle).toHaveAttribute('aria-expanded', 'false');
+      await expect(rail).toHaveAttribute('aria-expanded', 'false');
       await operation('fold-open', async () => {
-        await toggle.click();
+        await rail.click();
+        await expect(rail).toHaveAttribute('aria-expanded', 'true');
         await expect(toggle).toHaveAttribute('aria-expanded', 'true');
         await expect(foldButton).toBeVisible();
         const bodyBox = await foldButton.boundingBox();
@@ -270,6 +275,8 @@ for (const scene of [
         await toggle.click();
         await expect(toggle).toHaveAttribute('aria-expanded', 'false');
         await expect(foldButton).toBeHidden();
+        await expect(rail).toHaveAttribute('aria-expanded', 'false');
+        await expect(win.locator('[data-tool-body="video-inputs"]')).toHaveCount(0);
       });
       await operation('membership-addition', async () => {
         await win.evaluate(async (playlistId) => {

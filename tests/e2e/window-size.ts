@@ -35,7 +35,9 @@ export async function liveColumnToTop(live: Locator): Promise<void> {
   await live.evaluate((column) => {
     for (const part of [
       column,
-      ...column.querySelectorAll('[data-testid="live-scroll"], [data-testid="live-rest"]'),
+      ...column.querySelectorAll(
+        '[data-testid="live-scroll"], [data-testid="live-rest"], [data-testid="tool-rail-scroll"], [data-testid="tool-drawer-scroll"]',
+      ),
     ])
       part.scrollTop = 0;
   });

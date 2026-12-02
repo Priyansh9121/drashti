@@ -1,3 +1,4 @@
+import { EXPECTED_LIVE_TOOLS, selectLiveTool, type ExpectedLiveTool } from './live-tools';
 import type { ElectronApplication, Locator, Page } from '@playwright/test';
 import { expect, test } from '@playwright/test';
 import axe from 'axe-core';
@@ -9,15 +10,7 @@ import type { ToDevice } from '../../src/shared/network';
 import { settled } from './a11y';
 import { NETWORK_ENV, networkOn, pairToken } from './devices';
 import type { PageGlobals } from './helpers';
-import {
-  importAndGetIds,
-  launchApp,
-  openAllSections,
-  openLibrary,
-  openSection,
-  operatorPage,
-  operatorReady,
-} from './helpers';
+import { importAndGetIds, launchApp, openLibrary, openSection, operatorPage, operatorReady } from './helpers';
 import { makeTestImage, makeTestTone, makeTestVideo, setWebmDuration } from './test-media';
 import { dispatch, row, slideWithVideos } from './time-bar-helpers';
 import type { MayEndInEllipsis } from './fit';
@@ -210,8 +203,6 @@ async function fill(app: ElectronApplication, win: Page, mode: 'pro' | 'simple')
   await openSection(win, 'audio');
   await win.getByTestId('music-playlist').filter({ hasText: LONG.audio[0] }).click();
   await expect(win.getByTestId('music-track')).toBeVisible();
-  // Every section under LIVE open (Pro Mode's; More tools until alpha.22).
-  if (mode === 'pro') await openAllSections(win);
   if (mode === 'simple') {
     await win.evaluate(() => (globalThis as PageGlobals).drashti.app.setMode('simple'));
     await expect(win.getByTestId('simple-mode')).toBeVisible();
@@ -234,12 +225,14 @@ async function fitsEverywhere(
   mode: 'pro' | 'simple',
   size: { width: number; height: number },
   help: boolean,
+  tool: ExpectedLiveTool,
 ) {
   const { app } = await launchApp(NETWORK_ENV);
   const win = await operatorPage(app);
   await operatorReady(win);
   await sizeOperatorWindow(app, win, size);
   await fill(app, win, mode);
+  await selectLiveTool(win, tool);
   // Help on (alpha.24: off at a first start): every ? and every key beside a button's words drawn, as in alpha.23.
   if (help) await helpOn(win);
   await win.evaluate(() => document.fonts.ready.then(() => undefined));
@@ -273,10 +266,11 @@ async function fitsEverywhere(
 
 for (const mode of ['pro', 'simple'] as const)
   for (const size of SIZES)
-    test(`${mode === 'pro' ? 'Pro' : 'Simple'} Mode at ${String(size.width)} × ${String(size.height)}: with the columns at their least and at their most, nothing is cut, over another, out of its column or under the notice, and every target is 24 px`, async () => {
-      test.setTimeout(180_000);
-      await fitsEverywhere(mode, size, false);
-    });
+    for (const tool of mode === 'pro' ? EXPECTED_LIVE_TOOLS : [EXPECTED_LIVE_TOOLS[0]])
+      test(`${mode === 'pro' ? 'Pro' : 'Simple'} Mode at ${String(size.width)} × ${String(size.height)}, ${tool.name} selected: with the columns at their least and at their most, nothing is cut, over another, out of its column or under the notice, and every target is 24 px`, async () => {
+        test.setTimeout(180_000);
+        await fitsEverywhere(mode, size, false, tool.id);
+      });
 
 // With Help on (alpha.24): every ?, and every button with its key, as alpha.23 drew them all the time (the release
 // lead's review of uihelp, MUST-1): in CI's window in both modes, and in the owner's.
@@ -285,10 +279,11 @@ for (const [mode, size] of [
   ['simple', CI_WINDOW],
   ['pro', OWNERS_WINDOW],
 ] as const)
-  test(`${mode === 'pro' ? 'Pro' : 'Simple'} Mode at ${String(size.width)} × ${String(size.height)} with Help on: every ? and key drawn, with the columns at their least and at their most, nothing is cut, over another, out of its column or under the notice, and every target is 24 px`, async () => {
-    test.setTimeout(180_000);
-    await fitsEverywhere(mode, size, true);
-  });
+  for (const tool of mode === 'pro' ? EXPECTED_LIVE_TOOLS : [EXPECTED_LIVE_TOOLS[0]])
+    test(`${mode === 'pro' ? 'Pro' : 'Simple'} Mode at ${String(size.width)} × ${String(size.height)} with Help on, ${tool.name} selected: every ? and key drawn, with the columns at their least and at their most, nothing is cut, over another, out of its column or under the notice, and every target is 24 px`, async () => {
+      test.setTimeout(180_000);
+      await fitsEverywhere(mode, size, true, tool.id);
+    });
 
 /** A tablet's feed opened as its stage display's page opens it (paired-seats.spec.ts): the hello, then the welcome. */
 async function connectTablet(port: number, token: string): Promise<WebSocket> {

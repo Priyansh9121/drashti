@@ -167,13 +167,13 @@ for (const simple of [false, true]) {
       await expect
         .poll(async () => (await engine(win)).state.layers.messages.map((m) => m.text))
         .toEqual([`Placeholder pinned words ${String(nearest + 1)}`]);
-      await expect(win.getByTestId('group-chat-toggle')).toHaveAttribute('aria-expanded', 'false');
+      await expect(win.getByTestId('tool-rail-chat')).toHaveAttribute('aria-expanded', 'false');
     }
     await send('Placeholder open the chat');
     await expect(pop).toBeVisible();
     await win.getByTestId('chat-pop-open').click();
     await expect(pop).toHaveCount(0);
-    await expect(win.getByTestId('group-chat-toggle')).toHaveAttribute('aria-expanded', 'true');
+    await expect(win.getByTestId('tool-rail-chat')).toHaveAttribute('aria-expanded', 'true');
     await expect(win.getByTestId('chat-text-box')).toBeVisible();
     await win.getByTestId('chat-text-box').fill('Placeholder operator reply');
     await win.getByTestId('chat-text-box').press('Enter');
@@ -254,7 +254,7 @@ test('a popup click opens Chat only where it is this mode’s: in Simple Mode wi
   expect(await win.evaluate(() => (globalThis as PageGlobals).drashti.app.simpleFeatures())).toEqual([]);
   // Pro Mode: Chat folded as at each start (nothing from Simple Mode's click), and a click opens it.
   await setMode('pro');
-  const toggle = win.getByTestId('group-chat-toggle');
+  const toggle = win.getByTestId('tool-rail-chat');
   await settled(win);
   await expect(toggle).toHaveAttribute('aria-expanded', 'false');
   await send('Placeholder in Pro Mode');

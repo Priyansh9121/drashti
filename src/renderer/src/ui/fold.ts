@@ -1,5 +1,6 @@
 import './motion.css';
 import { sinceShowChanged } from '../engine/show-changed';
+import type { FoldMotionLease, FoldMotionOwner } from './fold-motion-owner';
 import {
   animateMotion,
   duration,
@@ -275,27 +276,47 @@ function copyHolds(section: HTMLElement, body: HTMLElement, clipper: HTMLElement
  * Lively: once React has drawn the fold (before the next frame is painted), what moved glides from where it was, over
  * the insides' own time and curve.
  */
-function glideAfter(section: HTMLElement, clipper: HTMLElement | null, opening: boolean): void {
+function glideAfter(
+  section: HTMLElement,
+  clipper: HTMLElement | null,
+  opening: boolean,
+  lease?: FoldMotionLease,
+): void {
+  if (lease && !lease.current()) return;
   const parts = partsFrom(section, clipper);
   if (holdsShowControl(parts)) return;
-  const at = (): PartsAt => ({
-    tops: parts.map((p) => p.getBoundingClientRect().top),
-    scroll: clipper?.scrollTop ?? 0,
-  });
+  const at = (): PartsAt | null => {
+    const tops: number[] = [];
+    for (const part of parts) {
+      if (lease && !lease.current()) return null;
+      tops.push(part.getBoundingClientRect().top);
+    }
+    if (lease && !lease.current()) return null;
+    return { tops, scroll: clipper?.scrollTop ?? 0 };
+  };
   const before = at();
+  if (before === null || (lease && !lease.current())) return;
   const time = duration(opening ? 'dur-open' : 'dur-exit') * tokenNumber('lively-time');
   const curve = easing(opening ? 'ease-out' : 'ease-in');
-  requestAnimationFrame(() => {
-    if (
-      newMotionNow() !== 'lively' ||
-      holdsShowControl(parts) ||
-      parts.slice(1).some((p) => p.matches(':hover, :focus-within'))
-    )
-      return;
-    const by = glidesIn(before, at());
-    parts.forEach((part, i) => {
+  if (lease && !lease.current()) return;
+  let unregister: () => void = () => undefined;
+  const frame = requestAnimationFrame(() => {
+    unregister();
+    if (lease && !lease.current()) return;
+    if (newMotionNow() !== 'lively' || (lease && !lease.current())) return;
+    if (holdsShowControl(parts) || (lease && !lease.current())) return;
+    for (const part of parts.slice(1)) {
+      if (lease && !lease.current()) return;
+      if (part.matches(':hover, :focus-within')) return;
+    }
+    const after = at();
+    if (after === null) return;
+    const by = glidesIn(before, after);
+    for (const [i, part] of parts.entries()) {
+      if (lease && !lease.current()) return;
       const from = by[i] ?? 0;
-      if (from === 0 || !motionTargetSafe(part)) return;
+      if (from === 0 || !motionTargetSafe(part)) continue;
+      if (lease && !lease.current()) return;
       // Long folds keep intermediate keyframes no more than a third of the window apart.
       const steps = Math.max(1, Math.ceil(Math.abs(from) / Math.max(1, innerHeight / 3)));
       const frames = Array.from({ length: steps + 1 }, (_, step) => ({
@@ -308,19 +329,28 @@ function glideAfter(section: HTMLElement, clipper: HTMLElement | null, opening: 
           duration: time,
           easing: curve,
         },
-        { allowed: () => newMotionNow() === 'lively', scope: part },
+        { allowed: () => newMotionNow() === 'lively', scope: part, lease },
       );
-    });
+    }
   });
+  if (lease) unregister = lease.own(() => cancelAnimationFrame(frame));
 }
 
 /**
  * A fold's button pressed (a click, or Enter): call it just before the section opens or folds. It plays the fold's
  * motion and says how the insides arrive if it is opening (the body's data-fold: Calm's or Lively's), or null.
  */
-export function pressFold(button: HTMLElement, opening: boolean, bodyId: string): FoldMove | null {
+export function pressFold(
+  button: HTMLElement,
+  opening: boolean,
+  bodyId: string,
+  owner?: FoldMotionOwner,
+): FoldMove | null {
+  // Invalidate the previous operation before even reading this press's document or geometry.
+  const lease = owner?.begin();
+  if (lease && !lease.current()) return null;
   const move = newMotionNow();
-  if (move === null) return null;
+  if (move === null || (lease && !lease.current())) return null;
   const section = button.closest('section');
   const clipper = clipperOf(section);
   const body = opening ? null : document.getElementById(bodyId);
@@ -337,11 +367,18 @@ export function pressFold(button: HTMLElement, opening: boolean, bodyId: string)
       bottom: innerHeight,
       left: 0,
     };
-    leave(body, kind, {
-      clip: clipInside(box, { width: innerWidth, height: innerHeight }),
-      background: backgroundOf(body),
-    });
+    if (lease && !lease.current()) return null;
+    leave(
+      body,
+      kind,
+      {
+        clip: clipInside(box, { width: innerWidth, height: innerHeight }),
+        background: backgroundOf(body),
+      },
+      lease,
+    );
   }
-  if (move === 'lively' && section) glideAfter(section, clipper, opening);
+  if (move === 'lively' && section) glideAfter(section, clipper, opening, lease);
+  if (lease && !lease.current()) return null;
   return move;
 }
