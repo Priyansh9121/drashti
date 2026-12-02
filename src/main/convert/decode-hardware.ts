@@ -88,6 +88,20 @@ export class DecodeHardware {
 /** The answer the automatic copies read (video-copies-ipc.ts), as the HEVC page told it (hevc-page.ts). */
 export const decodeHardware = new DecodeHardware();
 
+/**
+ * The run's answer as one line of the log (hevc-page.ts): what each profile decodes in here, as Chromium said, for
+ * Diagnostics and for CI's check of it against the operator page's own answers.
+ */
+export function decodeHardwareLine(answer: DecodeAnswer | null): string {
+  if (answer === null)
+    return 'Which video codecs this computer decodes in hardware could not be told: lighter copies keep the whole-computer rule';
+  const said = DECODE_PROFILE_NAMES.map((name) => {
+    const efficient = answer[name];
+    return `${name} ${efficient === undefined ? 'not said' : efficient ? 'hardware' : 'software'}`;
+  });
+  return `Video codecs this computer decodes at 2160p60, as Chromium said (power-efficient = hardware): ${said.join(', ')}`;
+}
+
 const EIGHT_BIT = new Set(['yuv420p', 'yuvj420p', 'nv12']);
 const TEN_BIT = new Set(['yuv420p10le', 'yuv420p10be', 'p010le']);
 

@@ -71,9 +71,10 @@ export function judgeComputer(
   decodes: DecodeAnswer | null,
 ): ProxyComputer {
   const said = typeof status === 'object' && status !== null ? (status as Record<string, unknown>) : null;
-  const softwareVideo = ['gpu_compositing', 'video_decode'].some(
-    (key) => typeof said?.[key] === 'string' && String(said[key]).includes('software'),
-  );
+  const softwareVideo = ['gpu_compositing', 'video_decode'].some((key) => {
+    const value = said?.[key];
+    return typeof value === 'string' && value.includes('software');
+  });
   return {
     logicalCores,
     softwareVideo,

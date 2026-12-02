@@ -1,6 +1,7 @@
 import { WebContentsView } from 'electron';
+import { log } from '../log';
 import { secureWebPreferences } from '../windows/web-preferences';
-import { askDecodeHardware, decodeHardware } from './decode-hardware';
+import { askDecodeHardware, decodeHardware, decodeHardwareLine } from './decode-hardware';
 import { askHevcQuestions, type HevcKinds } from './plays-hevc';
 
 /*
@@ -84,6 +85,8 @@ export function askInOwnPage(script: string, kindsScript: string | null = null):
         .then(() => askDecodeHardware((s) => contents.executeJavaScript(s)))
         .then((answer) => {
           decodeHardware.tell(answer);
+          // The answer the run keeps (the first told), in the log for Diagnostics and CI.
+          log.info(decodeHardwareLine(decodeHardware.now));
         });
       // The page goes once all are said (or not known).
       await Promise.all([asked.answer, asked.kinds, decoding]);
