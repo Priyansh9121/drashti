@@ -1,10 +1,18 @@
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { createReadStream, mkdtempSync, type ReadStream, rmSync, writeFileSync } from 'node:fs';
+import type * as NodeFs from 'node:fs';
 import { createServer, request, type Server } from 'node:http';
+import type { Socket } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { MEDIA_LINK_MS } from '../../shared/device-pictures';
 import { MediaLinks, sendFile } from './media-serving';
+
+// The files sendFile opens, seen by the test (a device gone before its file is sent); otherwise as they are.
+vi.mock('node:fs', async (original) => {
+  const fs = await original<typeof NodeFs>();
+  return { ...fs, createReadStream: vi.fn(fs.createReadStream) };
+});
 
 /*
  * A media file sent to a phone in pieces as it plays (Session 54, D1): HTTP Range as a <video> asks for it, an
@@ -111,6 +119,59 @@ describe('a file sent in pieces (Session 54, D1)', () => {
   it('sends nothing for a file that is not there', async () => {
     const get = await serve(join(dir, 'gone.mp4'));
     expect((await get()).status).toBe(404);
+  });
+});
+
+// A caller may wait long before it sends (server.ts's picture waits while FFmpeg makes the picture's
+// step). A device gone by then has nothing to be sent, and the file must not be opened: the answer's close
+// has passed before sendFile could listen for it (alpha.27 pipeclose; n4's stream sweep, hardening's NIT-2).
+describe('a file for a device that has gone (alpha.27 pipeclose)', () => {
+  it('is not opened when the device went away before it was sent', async () => {
+    const file = join(dir, 'placeholder.mp4');
+    writeFileSync(file, Buffer.alloc(4096, 7));
+    const wait: { asked?: () => void; done?: () => void; sending?: Promise<boolean> } = {};
+    const asked = new Promise<void>((resolve) => {
+      wait.asked = resolve;
+    });
+    const s = createServer((req, res) => {
+      wait.asked?.();
+      void new Promise<void>((resolve) => {
+        wait.done = resolve;
+      }).then(() => {
+        wait.sending = sendFile(req, res, { path: file, type: 'video/mp4' }, { 'X-Test': '1' });
+      });
+    });
+    server = s;
+    await new Promise<void>((resolve) => s.listen(0, '127.0.0.1', resolve));
+    const address = s.address();
+    const port = typeof address === 'object' && address ? address.port : 0;
+    const accepted = new Promise<Socket>((resolve) => s.once('connection', resolve));
+    const req = request({ host: '127.0.0.1', port, path: '/' });
+    req.on('error', () => undefined);
+    req.end();
+    const socket = await accepted;
+    const gone = new Promise<void>((resolve) => socket.once('close', () => resolve()));
+    await asked;
+    // The device goes away while the caller waits, and the server sees it go.
+    req.destroy();
+    await gone;
+    wait.done?.();
+    const sent = await vi.waitFor(() => {
+      expect(wait.sending).toBeDefined();
+      return wait.sending ?? Promise.resolve(false);
+    });
+    const opened = () => vi.mocked(createReadStream).mock.calls.filter(([path]) => path === file);
+    try {
+      // Answered: nothing is left to say to a device that has gone.
+      expect(sent).toBe(true);
+      expect(opened()).toEqual([]);
+    } finally {
+      // Opened anyway (before the fix): closed here, so the folder can go.
+      const reads = vi.mocked(createReadStream).mock;
+      for (const [i, [path]] of reads.calls.entries()) {
+        if (path === file) (reads.results[i]?.value as ReadStream | undefined)?.destroy();
+      }
+    }
   });
 });
 
