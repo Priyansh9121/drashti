@@ -169,7 +169,9 @@ export function connectionMessage(lastLines: readonly string[], name = 'YouTube'
   )
     return `The connection to ${name} dropped.`;
   if (/(tls|ssl|certificate|handshake)/u.test(text)) return `The secure connection to ${name} failed.`;
-  if (/(unauthorized|forbidden|403|401)/u.test(text))
+  // A 401 or 403 only as a number of its own: FFmpeg starts each line with its context's address in hex
+  // ([tcp @ 000001f2a4015d80]), which can hold either (S05).
+  if (/(unauthorized|forbidden|\b40[13]\b)/u.test(text))
     return `${capital(name)} did not accept the stream key.`;
   return `The connection to ${name} stopped.`;
 }
