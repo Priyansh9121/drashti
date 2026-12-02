@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { CHANGED_NAMED_MAX, ChangedPresentations } from './library-changes';
+import { CHANGED_NAMED_MAX, ChangedPresentations, wroteNames } from './library-changes';
 
 /*
  * The presentations a library change names, gathered until Drashti tells the phones (QA24-PHONE-C,
@@ -39,5 +39,16 @@ describe('the presentations a library change names (QA24-PHONE-C)', () => {
     expect(changed.take()).toHaveLength(CHANGED_NAMED_MAX);
     changed.add(Array.from({ length: CHANGED_NAMED_MAX + 1 }, (_, i) => `p-${String(i)}`));
     expect(changed.take()).toBeUndefined();
+  });
+});
+
+describe('what an import’s write names (F1, alpha.27)', () => {
+  it('names the presentation it wrote', () => {
+    expect(wroteNames({ presentationId: 'p-one', replaced: false })).toEqual(['p-one']);
+    expect(wroteNames({ presentationId: 'p-two', replaced: true })).toEqual(['p-two']);
+  });
+
+  it('names none (any may have changed) when it changed media other presentations show', () => {
+    expect(wroteNames({ presentationId: 'p-one', replaced: false, mediaChanged: true })).toBeUndefined();
   });
 });

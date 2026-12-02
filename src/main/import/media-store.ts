@@ -167,6 +167,8 @@ export class MediaStore {
   private readonly freeBytes: (dir: string) => number;
   private readonly reserve: number;
   private copies: ((mediaId: string) => string) | null = null;
+  /** A row already there changed in what a presentation shows of it, since takeShownChanged() (F1, alpha.27). */
+  private shownChanged = false;
 
   constructor(
     private readonly db: Db,
@@ -178,6 +180,22 @@ export class MediaStore {
 
   get dir(): string {
     return this.options.dir;
+  }
+
+  /**
+   * Whether a row already in the library changed in what a presentation shows of it (its file brought back or found,
+   * whether it plays, its format) since this was last asked (F1, alpha.27). An import's write then names no
+   * presentation: any presentation using that file may show it otherwise now, and none may show it stale.
+   */
+  takeShownChanged(): boolean {
+    const changed = this.shownChanged;
+    this.shownChanged = false;
+    return changed;
+  }
+
+  /** Whether a row plays and its format, as a presentation shows them (F1). */
+  private playsAs(id: string): string {
+    return JSON.stringify(this.db.prepare('SELECT playable, format FROM media WHERE id = ?').get(id) ?? null);
   }
 
   /** Where a stored file lives, relative to the media folder. */
@@ -323,6 +341,7 @@ export class MediaStore {
    * HEVC" says nothing new of a file known to play or not.
    */
   private markPlayable(id: string, staged: StagedMedia): void {
+    const was = this.playsAs(id);
     const value = playableValue(staged.probe);
     if (staged.read && value !== null)
       this.db
@@ -334,6 +353,7 @@ export class MediaStore {
       this.db
         .prepare('UPDATE media SET playable = ?, format = ? WHERE id = ? AND playable IS NULL')
         .run(value, staged.probe.format, id);
+    if (this.playsAs(id) !== was) this.shownChanged = true;
   }
 
   /**
@@ -544,6 +564,7 @@ export class MediaStore {
             'UPDATE media SET deleted_at = NULL, path = ?, missing = 0 WHERE id = ? AND deleted_at IS NOT NULL',
           )
           .run(staged.rel, existing.id).changes > 0;
+      if (revived) this.shownChanged = true;
       return {
         outcome: revived ? 'imported' : 'skipped',
         mediaId: existing.id,
@@ -730,6 +751,7 @@ export class MediaStore {
       return true;
     })();
     if (!revived) return null;
+    this.shownChanged = true;
     return {
       outcome: 'imported',
       mediaId,
@@ -825,6 +847,8 @@ export class MediaStore {
         this.keepReadBy(existing.id, stored);
         return points ? this.takeMarkers(into, JSON.parse(points) as MediaMarkers) : null;
       })();
+      // What used the missing item uses the one found now.
+      this.shownChanged = true;
       return {
         outcome: 'skipped',
         mediaId: into,
@@ -864,6 +888,7 @@ export class MediaStore {
           fix: null,
         },
       };
+    this.shownChanged = true;
     this.keepLength(mediaId, stored);
     this.keepReadBy(mediaId, stored);
     return {

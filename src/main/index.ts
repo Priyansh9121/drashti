@@ -200,7 +200,7 @@ import { clearDeckLeftovers, OfficeCopies, officeCopiesFile } from './import/dec
 import { deckAppsOf, readDeckAnimations, writeDeckAnimations } from './import/deck/deck-setting';
 import { LinkService } from './links/link-service';
 import { libraryProblem } from './library-problem';
-import { ChangedPresentations } from './library-changes';
+import { ChangedPresentations, wroteNames } from './library-changes';
 import { parsePlain } from '../shared/plain-parse';
 import { DEFAULT_LINK_MAX_HEIGHT, isLinkHeight } from '../shared/links';
 import { spawnDownloadWorker } from './links/spawn-worker';
@@ -5107,10 +5107,13 @@ function start(): void {
       lastChanged = Date.now();
       // Renditions are known before an imported item is first drawn as a thumbnail.
       looksChanged();
-      sendToOperator(IPC.library.changed, { at: lastChanged, what: 'presentations' });
+      // The presentations it names, when it can (F1, alpha.27): the window reads again only those it shows.
+      const ids = changedPresentations.take();
+      const changed = { at: lastChanged, what: 'presentations' as const, ...(ids ? { ids } : {}) };
+      sendToOperator(IPC.library.changed, changed);
       // The slide editor's own window: its pictures, videos and sounds to choose from (Session 55, Part 17a).
-      slideEditor?.send(IPC.library.changed, { at: lastChanged, what: 'presentations' });
-      network?.hint('presentations', changedPresentations.take());
+      slideEditor?.send(IPC.library.changed, changed);
+      network?.hint('presentations', ids);
       // What the nodes should copy may have changed.
       wantedMedia?.invalidate();
       nodeService?.libraryChanged();
@@ -5538,10 +5541,11 @@ function start(): void {
     onProgress: (progress) => {
       sendToOperator(IPC.library.importProgress, progress);
     },
-    onWrote: ({ presentationId, replaced }) => {
+    onWrote: (wrote) => {
       perfWatch?.note('import wrote a presentation');
-      if (replaced) slides.invalidate(presentationId);
-      libraryChanged();
+      if (wrote.replaced) slides.invalidate(wrote.presentationId);
+      // It names the presentation it wrote (F1, alpha.27), unless it changed media others show (wroteNames).
+      libraryChanged(false, wroteNames(wrote));
     },
     // Points an import gave a file (Session 54): what is up playing it moves to them at once, as for points saved
     // while it plays (Markers), never only once it goes up again.
@@ -6521,6 +6525,8 @@ function start(): void {
   const pdfReadIdle = () => !streaming.inUse() && nothingUp(engine.snapshot().state.layers);
   const slideEdits = registerSlidesIpc({
     prepareDisplay: (candidate, signal) => displayCopies.prepare(candidate, signal),
+    // Media a deck's source preparation or Insert PDF pages brought back (review3's S1 on F1): told unnamed.
+    mediaShown: mediaRemovalChanged,
     mayChangeTranslations: () => mode === 'pro',
     choosePdfFile: async (e) => {
       const parent = BrowserWindow.fromWebContents(e.sender);

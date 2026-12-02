@@ -2,6 +2,7 @@ import { create } from 'zustand';
 import type { PresentationDoc, PresentationSummary } from '../../../shared/library';
 import type { MediaSummary, PlaylistItemInfo } from '../../../shared/playlists';
 import type { SearchHit, SearchResult } from '../../../shared/search';
+import { isRepeatId } from '../../../shared/repeat';
 import { isPassageId } from '../../../shared/shastra';
 import { keepRows, keepSame } from './keep-same';
 import { keepSlides } from './keep-slides';
@@ -320,7 +321,7 @@ let watching = false;
 export function watchLibrary(): void {
   if (watching) return;
   watching = true;
-  window.drashti.library.onChanged((what) => {
+  window.drashti.library.onChanged((what, ids) => {
     // A Shastra text loaded again, removed, or given another theme: the passage shown is made again.
     if (what === 'shastra') {
       const { selectedId } = useLibrary.getState();
@@ -329,8 +330,15 @@ export function watchLibrary(): void {
     }
     if (what !== 'presentations') return;
     void loadLibrary().then(async () => {
-      const { selectedId } = useLibrary.getState();
-      if (selectedId) await selectPresentation(selectedId);
+      const { selectedId, unreadId } = useLibrary.getState();
+      // Read again only if this change may have changed it (F1, alpha.27): one it names, or any when it names none
+      // (media, a book, an import's end). Repeat Slides steps are other presentations' slides; one that could not be
+      // read is tried again.
+      if (
+        selectedId &&
+        (ids === undefined || ids.includes(selectedId) || isRepeatId(selectedId) || unreadId === selectedId)
+      )
+        await selectPresentation(selectedId);
     });
     if (useMedia.getState().loaded) void loadMedia();
     // New or changed presentations show up in the results too.

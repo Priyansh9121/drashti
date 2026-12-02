@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import type { GroupInfo, PresentationDoc, PresentationSummary } from '../../../shared/library';
-import { loadLibrary, selectPresentation, useLibrary } from './library-store';
+import { repeatPresentationId } from '../../../shared/repeat';
+import { loadLibrary, selectPresentation, useLibrary, watchLibrary } from './library-store';
 
 /*
  * The library read again (responsiveness, owner's item 7): every library change (every 2 s during an import) reads
@@ -53,8 +54,17 @@ const docOf = (id: string): PresentationDoc => ({
 });
 
 let reads = 0;
+let lists = 0;
+let heard: ((what: string, ids?: readonly string[]) => void) | null = null;
 const fake = {
-  listPresentations: () => Promise.resolve(Object.keys(names).map(summary)),
+  listPresentations: () => {
+    lists += 1;
+    return Promise.resolve(Object.keys(names).map(summary));
+  },
+  onChanged: (listener: (what: string, ids?: readonly string[]) => void) => {
+    heard = listener;
+    return () => undefined;
+  },
   getPresentation: (id: string) => {
     reads += 1;
     return Promise.resolve(names[id] === undefined ? null : docOf(id));
@@ -132,5 +142,48 @@ describe('the library list read again', () => {
     const renamed = useLibrary.getState().presentations;
     expect(renamed[0]).toBe(first[0]);
     expect(renamed[1]?.name).toBe('Placeholder Renamed');
+  });
+});
+
+const settle = () => new Promise((resolve) => setTimeout(resolve, 0));
+/** A library change as main sends it (the list, then the open presentation, each its own IPC answer). */
+const change = async (ids?: readonly string[]) => {
+  heard?.('presentations', ids);
+  await settle();
+  await settle();
+};
+
+describe('the open presentation, read again as a library change names it (F1)', () => {
+  it('reads the list on every change, and the open presentation only when the change names it or names none', async () => {
+    watchLibrary();
+    await selectPresentation('A');
+    reads = 0;
+    lists = 0;
+    await change(['B']);
+    expect(lists).toBe(1);
+    expect(reads, 'another presentation written: the open one is not read').toBe(0);
+    await change(['A']);
+    expect(reads).toBe(1);
+    await change();
+    expect(reads, 'a change that names none: any may have changed').toBe(2);
+    expect(lists).toBe(3);
+  });
+
+  it('tries again, on any change, an open presentation that could not be read, and the Repeat Slides steps shown', async () => {
+    watchLibrary();
+    await selectPresentation('C');
+    expect(useLibrary.getState().unreadId).toBe('C');
+    names = { ...names, C: 'Placeholder Charlie' };
+    reads = 0;
+    await change(['B']);
+    expect(reads).toBe(1);
+    expect(useLibrary.getState()).toMatchObject({ selectedId: 'C', unreadId: null });
+    const repeat = repeatPresentationId('placeholder-playlist');
+    // Listed here: as the code stands, loadLibrary lets a Repeat Slides selection go (review3's N1; n-a27-libreread §9).
+    names = { ...names, [repeat]: 'Placeholder Repeat' };
+    await selectPresentation(repeat);
+    reads = 0;
+    await change(['B']);
+    expect(reads, 'its steps are other presentations’ slides').toBe(1);
   });
 });

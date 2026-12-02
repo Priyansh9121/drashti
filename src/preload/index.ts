@@ -394,8 +394,8 @@ const bridge: DrashtiBridge = {
       }),
     setDefaultTransition: (transition) => invoke(IPC.library.setDefaultTransition, transition),
     onChanged: (listener) =>
-      on(IPC.library.changed, ({ what }) => {
-        listener(what);
+      on(IPC.library.changed, ({ what, ids }) => {
+        listener(what, ids);
       }),
     importPaths: (paths, options) => invoke(IPC.library.importPaths, paths, options),
     cancelImport: (runId) => invoke(IPC.library.cancelImport, runId),

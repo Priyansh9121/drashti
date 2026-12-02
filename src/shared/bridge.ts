@@ -674,8 +674,11 @@ export interface DrashtiBridge {
     setDefaultTransition(
       transition: Transition,
     ): Promise<{ ok: true; transition: Transition } | { ok: false; message: string }>;
-    /** Presentations (for example by an import), props, messages or themes were added or changed. */
-    onChanged(listener: (what: LibraryChange) => void): () => void;
+    /**
+     * Presentations (for example by an import), props, messages or themes were added or changed. A 'presentations'
+     * change names the presentations it changed when it can (F1, alpha.27); `ids` left out, any may have changed.
+     */
+    onChanged(listener: (what: LibraryChange, ids?: readonly string[]) => void): () => void;
     /**
      * Import files and folders (operator window only). Resolves when the run
      * has ended; changed files come back as conflicts unless options say what to do.
