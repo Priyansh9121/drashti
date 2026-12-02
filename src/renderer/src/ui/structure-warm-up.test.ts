@@ -2,6 +2,7 @@ import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it, vi } from 'vitest';
 import {
+  nativeWindowBox,
   paintStructuralCurves,
   paintStructuralWarmUp,
   StructuralWarmUp,
@@ -187,4 +188,30 @@ it('keeps the early native image rasters free of the later canvas read dependenc
   expect(drawImage).not.toHaveBeenCalled();
   expect(stroke).not.toHaveBeenCalled();
   expect(fillText).not.toHaveBeenCalled();
+});
+
+// In a short window the LIVE paper is 199 × 112 (rows2's 112 px box), which once squeezed the native window to 151 × 72.
+// Its 224 × 128 drawing (preserveAspectRatio none) then stretched unevenly, its rounded clip lost its circular corners,
+// and the Mac GPU clipped the window's text through depth, never the analytic clip the Library's rounded clips use.
+it('keeps the native window the drawing’s own 224 × 128 shape when the LIVE paper is short or narrow', () => {
+  const picture = { left: 32, top: 24 };
+  expect(nativeWindowBox({ left: 0, top: 0, right: 199, bottom: 112 }, picture)).toEqual({
+    left: 32,
+    top: 24,
+    width: 126,
+    height: 72,
+  });
+  const narrow = nativeWindowBox({ left: 0, top: 0, right: 200, bottom: 300 }, picture);
+  expect(narrow.width).toBe(152);
+  expect(narrow.width / narrow.height).toBeCloseTo(224 / 128, 9);
+  expect(nativeWindowBox({ left: 0, top: 0, right: 400, bottom: 225 }, picture)).toEqual({
+    left: 32,
+    top: 24,
+    width: 224,
+    height: 128,
+  });
+  expect(nativeWindowBox({ left: 0, top: 0, right: 80, bottom: 30 }, picture)).toMatchObject({
+    width: 0,
+    height: 0,
+  });
 });
