@@ -309,6 +309,7 @@ import { READ_WORDS_PICTURES } from '../shared/read-words';
 import { KirtanBundleExporter } from './import/kirtan-bundle-export-service';
 import { registerKirtanBundleIpc } from './library/kirtan-bundle-ipc';
 import { registerKirtansIpc } from './library/kirtans-ipc';
+import { registerArrangementIpc } from './library/arrangement-ipc';
 import { runRelaunchSelfTest } from './relaunch-selftest';
 import { createdGroupId, runWatchdogSelfTest, type SelfTestResult } from './selftest';
 import {
@@ -9124,19 +9125,7 @@ function start(): void {
     if (picked.canceled || !folder) return { ok: false as const, message: 'No folder was chosen.' };
     return imports.relink(folder, parsed.data);
   });
-  handle(IPC.library.setArrangement, (e, presentationId, arrangementId) => {
-    const pid = idSchema.safeParse(presentationId);
-    const aid = idSchema.nullable().safeParse(arrangementId);
-    if (!fromOperator(e) || !pid.success || !aid.success)
-      return { ok: false as const, message: 'Only the operator window can choose an arrangement.' };
-    if (!presentations.setSelectedArrangement(pid.data, aid.data))
-      return { ok: false as const, message: 'That arrangement is not part of this presentation.' };
-    slides.invalidate(pid.data);
-    // If it is live, Next follows the new order from the slide on screen.
-    engine.reorderLive(pid.data);
-    engine.refreshNext();
-    return { ok: true as const };
-  });
+  registerArrangementIpc({ fromOperator, presentations, slides, engine });
   // Presentations taken out of the library and put back: the window's and a phone's alike (Session 54).
   presentationChanges = {
     removePresentations: (ids) => {
