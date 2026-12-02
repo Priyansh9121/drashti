@@ -225,12 +225,158 @@ jobs:
       # disk C:. 3 Dec (gate2 and gate3): about 335 s into this step, the Windows tests that write scratch files there
       # stalled together for about 50 s, while the tests that only compute ran on. The same reason Linux's unit tests
       # use /dev/shm (scripts/temp-root.mjs). On macOS nothing changes: Node takes TMPDIR first.
+      # SCRATCH B, never for phase1 (gate3 group B, 3 Dec): Windows' unit tests with a sampler beside them, TEMP on D: (wintemp).
+      # The sampler's code is text made into a script block inside a try, so not even a parse error can fail the step;
+      # the step ends with pnpm test's exit code. It prints counters, drive letters and Defender's settings only.
       - name: Unit tests (inside Electron's Node)
-        if: env.QUICK != 'true'
+        if: env.QUICK != 'true' && runner.os == 'Windows'
+        shell: pwsh
+        env:
+          TEMP: ${{ runner.temp }}
+          TMP: ${{ runner.temp }}
+        run: |
+          $PSNativeCommandUseErrorActionPreference = $false
+          # The sampler's code is text until it runs: even a parse error in it is caught here, and pnpm test runs anyway.
+          $samplerStart = @'
+          function Redact([string]$x) {
+            $y = $x -replace '(?i)\\Users\\[^\\]+', '\Users\<user>' -replace '(?i)S-1-[0-9-]+', '<sid>'
+            if ($env:USERNAME) { $y = $y -replace [regex]::Escape($env:USERNAME), '<user>' }
+            $y
+          }
+          function Get-DefenderState([string]$when) {
+            try {
+              $st = Get-CimInstance -Namespace root/Microsoft/Windows/Defender -ClassName MSFT_MpComputerStatus
+              $f = 'AMRunningMode', 'AMServiceEnabled', 'AntivirusEnabled', 'RealTimeProtectionEnabled',
+                'OnAccessProtectionEnabled', 'IoavProtectionEnabled', 'BehaviorMonitorEnabled', 'NISEnabled',
+                'IsTamperProtected', 'QuickScanStartTime', 'QuickScanEndTime', 'FullScanStartTime', 'FullScanEndTime'
+              "sampler, defender status ${when}: " + (($f | ForEach-Object { "$_=$($st.$_)" }) -join '; ')
+            } catch { "sampler, defender status ${when}: not read ($($_.Exception.GetType().Name))" }
+          }
+          Get-DefenderState 'before'
+          try {
+            $p = Get-CimInstance -Namespace root/Microsoft/Windows/Defender -ClassName MSFT_MpPreference
+            $f = 'DisableRealtimeMonitoring', 'DisableIOAVProtection', 'DisableBehaviorMonitoring', 'DisableScriptScanning',
+              'DisableArchiveScanning', 'ScanAvgCPULoadFactor', 'EnableLowCpuPriority'
+            'sampler, defender preferences: ' + (($f | ForEach-Object { "$_=$($p.$_)" }) -join '; ')
+            $ex = @($p.ExclusionPath | Where-Object { $_ })
+            'sampler, defender exclusion paths (' + $ex.Count + '): ' + (($ex | ForEach-Object { Redact $_ }) -join ' | ')
+            $pr = @($p.ExclusionProcess | Where-Object { $_ })
+            'sampler, defender exclusion processes (' + $pr.Count + '): ' + (($pr | ForEach-Object { Redact $_ }) -join ' | ')
+            $xt = @($p.ExclusionExtension | Where-Object { $_ })
+            'sampler, defender exclusion extensions (' + $xt.Count + '): ' + ($xt -join ' | ')
+            $covers = {
+              param([string]$t)
+              $t = $t.TrimEnd('\').ToLowerInvariant() + '\'
+              [bool]($ex | Where-Object { $t.StartsWith($_.TrimEnd('\').ToLowerInvariant() + '\') })
+            }
+            'sampler, excluded: C:\=' + (& $covers 'C:\') + '; D:\=' + (& $covers 'D:\') + '; TEMP=' + (& $covers $env:TEMP) +
+              '; RUNNER_TEMP=' + (& $covers $env:RUNNER_TEMP) + '; workspace=' + (& $covers $env:GITHUB_WORKSPACE)
+          } catch { "sampler, defender preferences: not read ($($_.Exception.GetType().Name))" }
+          try {
+            'sampler, folders: TEMP on ' + (Split-Path -Qualifier $env:TEMP) + ' (short 8.3 form: ' + ($env:TEMP -like '*~*') +
+              '); TMP on ' + (Split-Path -Qualifier $env:TMP) + '; RUNNER_TEMP on ' + (Split-Path -Qualifier $env:RUNNER_TEMP) +
+              '; workspace on ' + (Split-Path -Qualifier $env:GITHUB_WORKSPACE)
+            Get-CimInstance Win32_LogicalDisk -Filter 'DriveType=3' | ForEach-Object {
+              $ld = $_
+              $disk = Get-CimAssociatedInstance -InputObject $ld -ResultClassName Win32_DiskPartition |
+                ForEach-Object { Get-CimAssociatedInstance -InputObject $_ -ResultClassName Win32_DiskDrive } | Select-Object -First 1
+              "sampler, drive $($ld.DeviceID): $([math]::Round($ld.Size / 1GB)) GB, $([math]::Round($ld.FreeSpace / 1GB)) GB free, " +
+                "$($ld.FileSystem), physical disk $($disk.Index) ($($disk.Model), $([math]::Round($disk.Size / 1GB)) GB)"
+            }
+          } catch { "sampler, drives: not read ($($_.Exception.GetType().Name))" }
+          $flag = [hashtable]::Synchronized(@{ stop = $false })
+          $job = $null
+          try {
+            $job = Start-ThreadJob -ArgumentList $flag -ScriptBlock {
+              param($flag)
+              $ErrorActionPreference = 'SilentlyContinue'
+              $cols = @()
+              foreach ($d in 'c:', 'd:') {
+                $cols += "\logicaldisk($d)\avg. disk sec/write", "\logicaldisk($d)\avg. disk sec/read",
+                  "\logicaldisk($d)\current disk queue length", "\logicaldisk($d)\disk writes/sec",
+                  "\logicaldisk($d)\disk write bytes/sec", "\logicaldisk($d)\% idle time"
+              }
+              $cols += '\memory\available mbytes', '\memory\pages/sec', '\memory\% committed bytes in use',
+                '\paging file(_total)\% usage', '\cache\dirty pages', '\cache\lazy write flushes/sec',
+                '\processor(_total)\% processor time'
+              $paths = $cols + '\process(*)\% processor time', '\process(*)\io write bytes/sec'
+              $t0 = [DateTime]::UtcNow
+              while (-not $flag.stop -and ([DateTime]::UtcNow - $t0).TotalMinutes -lt 100) {
+                $tick = [DateTime]::UtcNow
+                try {
+                  $v = @{}; $cpu = @(); $iow = @()
+                  foreach ($s in (Get-Counter -Counter $paths -MaxSamples 1 -ErrorAction SilentlyContinue).CounterSamples) {
+                    if ($s.Status -ne 0) { continue }
+                    $k = $s.Path -replace '^\\\\[^\\]+', ''
+                    if ($k -like '\process(*') {
+                      $n = $s.InstanceName
+                      if ($n -in '_total', 'idle') { continue }
+                      if ($k -like '*% processor time') { $cpu += [pscustomobject]@{ n = $n; v = $s.CookedValue } }
+                      else { $iow += [pscustomobject]@{ n = $n; v = $s.CookedValue } }
+                    } else { $v[$k] = $s.CookedValue }
+                  }
+                  $row = @(([DateTime]::UtcNow).ToString('HH:mm:ss'), [math]::Round(([DateTime]::UtcNow - $t0).TotalSeconds))
+                  foreach ($c in $cols) {
+                    $x = $v[$c]
+                    if ($null -eq $x) { $row += '-' }
+                    elseif ($c -like '*sec/write' -or $c -like '*sec/read') { $row += [math]::Round($x * 1000, 1) }
+                    elseif ($c -like '*bytes/sec') { $row += [math]::Round($x / 1MB, 2) }
+                    else { $row += [math]::Round($x, 1) }
+                  }
+                  $mp = $cpu | Where-Object { $_.n -like 'msmpeng*' } | Measure-Object -Property v -Sum
+                  $mpio = $iow | Where-Object { $_.n -like 'msmpeng*' } | Measure-Object -Property v -Sum
+                  $row += $(if ($mp.Count) { [math]::Round($mp.Sum, 1) } else { '-' })
+                  $row += $(if ($mpio.Count) { [math]::Round($mpio.Sum / 1MB, 2) } else { '-' })
+                  $row += (($cpu | Sort-Object v -Descending | Select-Object -First 3 |
+                        ForEach-Object { "$($_.n)=$([math]::Round($_.v))" }) -join ' ')
+                  $row += (($iow | Sort-Object v -Descending | Select-Object -First 3 |
+                        ForEach-Object { "$($_.n)=$([math]::Round($_.v / 1MB, 1))" }) -join ' ')
+                  $row -join ','
+                } catch { "$(([DateTime]::UtcNow).ToString('HH:mm:ss')),sample failed ($($_.Exception.GetType().Name))" }
+                $rest = 2000 - ([DateTime]::UtcNow - $tick).TotalMilliseconds
+                if ($rest -gt 0) { Start-Sleep -Milliseconds ([int]$rest) }
+              }
+            }
+            "sampler: started $(([DateTime]::UtcNow).ToString('HH:mm:ss')) UTC, every 2 s"
+          } catch { "sampler: not started ($($_.Exception.GetType().Name))" }
+          '@
+          $samplerEnd = @'
+          try {
+            $flag.stop = $true
+            if ($job) {
+              $null = Wait-Job -Job $job -Timeout 20
+              $lines = @(Receive-Job -Job $job -ErrorAction Ignore)
+              Stop-Job -Job $job -ErrorAction Ignore
+              "sampler: $($lines.Count) samples (C: and D: sec/write and sec/read in ms, write bytes in MB/s; MsMpEng" +
+                ' and process CPU in % of one core; process IO write in MB/s)'
+              'sampler,utc,t_s,C_secWrite_ms,C_secRead_ms,C_queue,C_writes_s,C_writeMBs,C_idlePct,D_secWrite_ms,D_secRead_ms,' +
+                'D_queue,D_writes_s,D_writeMBs,D_idlePct,availMB,pages_s,commitPct,pagefilePct,dirtyPages,lazyFlushes_s,' +
+                'cpuPct,MsMpEng_cpuPct,MsMpEng_ioWriteMBs,top3_cpu,top3_ioWriteMBs'
+              $lines | ForEach-Object { "sampler,$_" }
+              'sampler: end'
+            }
+          } catch { "sampler: not printed ($($_.Exception.GetType().Name))" }
+          Get-DefenderState 'after'
+          '@
+          $flag = $null
+          $job = $null
+          try { . ([scriptblock]::Create($samplerStart)) } catch {
+            "sampler: not started ($($_.Exception.GetType().Name): $("$($_.Exception.Message)".Split([char]10)[0]))"
+          }
+          pnpm test
+          $code = $LASTEXITCODE
+          try { . ([scriptblock]::Create($samplerEnd)) } catch { "sampler: not printed ($($_.Exception.GetType().Name))" }
+          exit $code
+      - name: Unit tests (inside Electron's Node)
+        if: env.QUICK != 'true' && runner.os != 'Windows'
         env:
           TEMP: ${{ runner.temp }}
           TMP: ${{ runner.temp }}
         run: pnpm test
+      # SCRATCH: end the Windows job after its unit tests, so its log can be read at once (this step fails on purpose).
+      - name: 'SCRATCH: stop after the unit tests (fails on purpose)'
+        if: runner.os == 'Windows'
+        run: exit 1
       # Phones and tablets on the local network: Playwright's own Chromium (Chrome on Android) and
       # WebKit (Safari on an iPhone) talk to the app's server in the end-to-end tests.
       - name: Cache Playwright's browsers
@@ -494,11 +640,8 @@ jobs:
   app-parts:
     name: End-to-end, part ${{ matrix.part }} of 3 (${{ matrix.os }})
     needs: [secrets, checks]
-    if: >-
-      github.event_name == 'pull_request' ||
-      (github.event_name == 'push' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/phase1')) ||
-      (github.event_name == 'workflow_dispatch' && inputs.specs == '' &&
-      !inputs.screenshots && inputs.unit == '' && inputs.pixels_base == '')
+    # SCRATCH: not run here.
+    if: false
     strategy:
       fail-fast: false
       matrix:
@@ -605,11 +748,8 @@ jobs:
   app-black:
     name: End-to-end in Black, part ${{ matrix.part }} of 3 (windows-latest)
     needs: [secrets, checks]
-    if: >-
-      github.event_name == 'pull_request' ||
-      (github.event_name == 'push' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/phase1')) ||
-      (github.event_name == 'workflow_dispatch' && inputs.os != 'macos' && inputs.specs == '' &&
-      !inputs.screenshots && inputs.unit == '' && inputs.pixels_base == '')
+    # SCRATCH: not run here.
+    if: false
     # Session 58: in three parts side by side, as the jobs above.
     strategy:
       fail-fast: false
