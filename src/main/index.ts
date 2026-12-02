@@ -112,6 +112,7 @@ import type { Db } from './db/database';
 import { LATEST_VERSION, leaveCopyingToImports, LIBRARY_BUSY_TIMEOUT_MS, openDatabase } from './db/database';
 import { ImportRepo } from './db/imports';
 import { carryInputName } from './db/input-renames';
+import { whenInputRenamed } from './video-inputs/input-renamed';
 import { MediaRepo } from './db/media';
 import { PlaylistRepo } from './db/playlists';
 import { SearchIndex } from './db/search';
@@ -8932,18 +8933,13 @@ function start(): void {
   // read again from now on (first, so what comes next reads them whatever fails after), the slides' copies kept for
   // Undo name it so too, and the operator's library, the phones and the nodes hear they changed. What is on the
   // screens keeps playing.
-  inputRenamed = (from, to) => {
-    const carried = carryInputName(libraryDb, from, to);
-    return () => {
-      for (const id of carried.presentations) slides.invalidate(id);
-      revisions.carryInput(from, to);
-      if (carried.presentations.length > 0) libraryChanged(true);
-      if (carried.items.length + carried.cues.length > 0)
-        log.info(
-          `A renamed video input’s new name went to ${String(carried.items.length)} playlist item(s) and ${String(carried.cues.length)} slide background(s)`,
-        );
-    };
-  };
+  inputRenamed = whenInputRenamed({
+    carry: (from, to) => carryInputName(libraryDb, from, to),
+    slides,
+    revisions,
+    changed: (ids) => libraryChanged(true, ids),
+    log: (line) => log.info(line),
+  });
   // ---- Smart playlists (Session 26c): a playlist that follows a folder on the computer ----
   /** A test switch (never a packaged Drashti): a positive number of milliseconds, or null. */
   const smartFolders = new SmartFolders({
