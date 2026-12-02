@@ -15,7 +15,10 @@ import { sizeOperatorWindow } from './window-size';
  * and at its most, the keys show. Only widths are measured, never the column's height. Placeholder content only.
  */
 
-/** Wide enough for the live column's most (Layout.tsx: 620, with the middle's 400 and the playlists' 220 beside it). */
+/**
+ * Just wide enough for the live column's most (Layout.tsx: 620, with the middle's 400, the playlists' 220 and the two
+ * column splitters' 20 px each beside it: 1280 exactly, no pixel to spare).
+ */
 const WINDOW = { width: 1280, height: 800 } as const;
 
 /** The live column at its least and at its most (Layout.tsx's RIGHT), in a window as wide as WINDOW. */

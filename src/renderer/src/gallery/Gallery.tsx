@@ -487,8 +487,12 @@ function SplitterSection() {
   return (
     <Section id="splitter" title="Resizing panels">
       <div className="flex h-40 max-w-3xl overflow-hidden rounded-lg border border-line">
-        <div style={{ width }} className="shrink-0 bg-panel p-3 text-sm text-muted">
-          {width} px: drag the handle, or focus it and use the arrow keys.
+        {/* As between the operator window's columns: the panel keeps its last 4 px (pr-1) for the column
+            splitter, which reaches that far back over it, never over its words. */}
+        <div style={{ width }} className="shrink-0 bg-panel pr-1">
+          <div className="p-3 text-sm text-muted">
+            {width} px: drag the handle, or focus it and use the arrow keys.
+          </div>
         </div>
         <Splitter
           value={width}
@@ -497,6 +501,7 @@ function SplitterSection() {
           max={480}
           defaultValue={240}
           label="Resize the example panel"
+          variant="column"
         />
         <div className="flex-1 bg-ink p-3 text-sm text-muted">The rest</div>
       </div>
