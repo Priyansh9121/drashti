@@ -1008,11 +1008,19 @@ export function rowTops(list: HTMLElement | null, attribute: string): Map<string
 export function slideRows(list: HTMLElement | null, attribute: string, before: Map<string, number>): void {
   if (!list || motionOff()) return;
   const allowed = () => document.documentElement.dataset['opened'] !== undefined && livelyNow();
+  // Only what the operator can see of the list moves or takes an edge (review N5): removing one row of a long playlist
+  // acknowledges the rows in view, not every row after it with an edge, an animation and a frame loop of its own.
+  const view = list.getBoundingClientRect();
+  const top = Math.max(view.top, 0);
+  const bottom = Math.min(view.bottom, innerHeight);
   for (const row of list.querySelectorAll<HTMLElement>(`[${attribute}]`)) {
     const was = before.get(row.getAttribute(attribute) ?? '');
     if (was === undefined) continue;
-    const by = was - row.getBoundingClientRect().top - list.scrollTop;
+    const box = row.getBoundingClientRect();
+    const by = was - box.top - list.scrollTop;
     if (Math.abs(by) < 1) continue;
+    // Out of view where it was and where it is now.
+    if (Math.min(box.top, box.top + by) >= bottom || Math.max(box.bottom, box.bottom + by) <= top) continue;
     if (
       !allowed() ||
       !motionTargetSafe(row) ||
