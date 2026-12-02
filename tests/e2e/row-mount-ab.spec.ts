@@ -385,31 +385,49 @@ function noiseOf(xs: readonly number[]): number | null {
 }
 
 /**
- * The reading fixed before any run (reports/n-a27-firstmount.md §1), of one job's pair differences (kept − plain):
+ * The reading fixed before any run (reports/n-a27-firstmount.md §1), of one job's pair differences (kept − plain).
  * COST when the lower bound is above nothing and the median at least BAR_MS; NO COST when the upper bound is under
- * BAR_MS; else OPEN, as is a job noisier than NOISE_MS.
+ * BAR_MS; else OPEN, as is a job noisier than NOISE_MS. A pair is floored when either of its mounts recorded no long
+ * task (or no long frame, for those measures): Chromium reports them only from 50 ms, and the spec records 0, so the
+ * pair's difference is not known. A floored pair counts against both readings, as if it went the way that defeats
+ * each (review3 S1): it never makes a COST or a NO COST, and with k of them (4 of 16) neither can be read: OPEN.
  */
 function verdictOf(
   diffs: readonly number[],
+  floored: readonly boolean[],
   noise: number,
 ): {
   verdict: 'COST' | 'NO COST' | 'OPEN';
   lower: number | null;
   upper: number | null;
   cover: number | null;
+  /** The median COST is read on: each floored pair at its lowest (null when that is unknown). */
+  costMedian: number | null;
+  flooredPairs: number;
 } {
   const n = diffs.length;
   const k = boundRank(n);
-  if (k === 0) return { verdict: 'OPEN', lower: null, upper: null, cover: null };
-  const d = [...diffs].sort((a, b) => a - b);
-  const lower = d[k - 1] ?? 0;
-  const upper = d[n - k] ?? 0;
+  const flooredPairs = floored.filter(Boolean).length;
+  if (k === 0)
+    return { verdict: 'OPEN', lower: null, upper: null, cover: null, costMedian: null, flooredPairs };
+  // Each floored pair at its worst for the reading: lowest for COST, highest for NO COST.
+  const low = diffs.map((d, i) => (floored[i] ? -Infinity : d)).sort((a, b) => a - b);
+  const high = diffs.map((d, i) => (floored[i] ? Infinity : d)).sort((a, b) => a - b);
+  const lower = low[k - 1] ?? -Infinity;
+  const upper = high[n - k] ?? Infinity;
   const cover = Math.round((1 - 2 * below(n, k)) * 1000) / 1000;
-  const mid = median(d) ?? 0;
+  const mid = median(low) ?? -Infinity;
   let verdict: 'COST' | 'NO COST' | 'OPEN' = 'OPEN';
   if (noise <= NOISE_MS && lower > 0 && mid >= BAR_MS) verdict = 'COST';
   else if (noise <= NOISE_MS && upper < BAR_MS) verdict = 'NO COST';
-  return { verdict, lower, upper, cover };
+  return {
+    verdict,
+    lower: Number.isFinite(lower) ? lower : null,
+    upper: Number.isFinite(upper) ? upper : null,
+    cover,
+    costMedian: Number.isFinite(mid) ? mid : null,
+    flooredPairs,
+  };
 }
 
 interface Mount {
@@ -454,6 +472,19 @@ const MEASURES = [
   'taskMs',
   'wallMs',
 ] as const;
+
+/**
+ * The measures with Chromium's 50 ms floor, and how a mount shows it recorded nothing (no long task, or no long frame):
+ * a pair floored on either side reads neither way (verdictOf). The others (CDP's, wall time) have no floor.
+ */
+const FLOORED: Partial<Record<(typeof MEASURES)[number], (m: Mount) => boolean>> = {
+  longestTaskMs: (m) => m.longTasks === 0,
+  longTaskMs: (m) => m.longTasks === 0,
+  loafMs: (m) => m.loafMs === 0,
+  loafRenderMs: (m) => m.loafMs === 0,
+  loafStyleLayoutMs: (m) => m.loafMs === 0,
+  loafScriptMs: (m) => m.loafMs === 0,
+};
 
 test('the first mount of a long kirtan’s rows, today’s row against alpha.25’s, alternating on one runner: measured', async () => {
   test.setTimeout(20 * 60_000);
@@ -650,33 +681,45 @@ function summarise(setting: Setting, mounts: readonly Mount[]): Record<string, u
     rows: LONG_ROWS,
     reading:
       'diffs are kept − plain per pair (ms); keptHigher/plainHigher count the pairs; signP is the exact two-sided sign test; ' +
-      'lower/upper bound the median diff (distribution-free, `cover` its cover); noise is the larger path MAD × 1.4826',
-    rule: `COST: lower > 0 and diffMedian ≥ ${String(BAR_MS)} ms; NO COST: upper < ${String(BAR_MS)} ms; else OPEN, as is noise over ${String(NOISE_MS)} ms. The verdict is the evidence's measure's (longestTaskMs)`,
+      'lower/upper bound the median diff (distribution-free, `cover` its cover); noise is the larger path MAD × 1.4826; ' +
+      'counts, diffMedian and noise are over pairs not floored',
+    rule: `COST: lower > 0 and costMedian ≥ ${String(BAR_MS)} ms; NO COST: upper < ${String(BAR_MS)} ms; else OPEN, as is noise over ${String(NOISE_MS)} ms. A pair with no long task (or frame) on either side is floored (Chromium reports them from 50 ms): it counts against both readings, so 4 or more floored pairs read OPEN. The verdict is the evidence's measure's (longestTaskMs); the fresh window's decides, the same window's explains. crossCheck: CDP taskMs, which has no floor`,
   };
   for (const measure of MEASURES) {
     const diffs: number[] = [];
     const kept: number[] = [];
     const plain: number[] = [];
+    const floored: boolean[] = [];
+    const isFloored = FLOORED[measure];
     for (let pair = 1; pair <= PAIRS; pair++) {
-      const k = measured.find((m) => m.pair === pair && m.path === 'kept')?.[measure];
-      const p = measured.find((m) => m.pair === pair && m.path === 'plain')?.[measure];
-      if (typeof k !== 'number' || typeof p !== 'number') continue;
+      const km = measured.find((m) => m.pair === pair && m.path === 'kept');
+      const pm = measured.find((m) => m.pair === pair && m.path === 'plain');
+      const k = km?.[measure];
+      const p = pm?.[measure];
+      if (!km || !pm || typeof k !== 'number' || typeof p !== 'number') continue;
       kept.push(k);
       plain.push(p);
       diffs.push(r1(k - p));
+      floored.push(isFloored ? isFloored(km) || isFloored(pm) : false);
     }
-    const up = diffs.filter((x) => x > 0).length;
-    const down = diffs.filter((x) => x < 0).length;
-    const noise = Math.max(noiseOf(kept) ?? 0, noiseOf(plain) ?? 0);
-    const reading = verdictOf(diffs, noise);
-    if (measure === 'longestTaskMs') summary['verdict'] = reading.verdict;
+    // The counts, the plain median and the noise are of the pairs whose values are known (none floored).
+    const known = (xs: readonly number[]) => xs.filter((_, i) => floored[i] !== true);
+    const up = known(diffs).filter((x) => x > 0).length;
+    const down = known(diffs).filter((x) => x < 0).length;
+    const noise = Math.max(noiseOf(known(kept)) ?? 0, noiseOf(known(plain)) ?? 0);
+    const reading = verdictOf(diffs, floored, noise);
+    if (measure === 'longestTaskMs') {
+      summary['verdict'] = reading.verdict;
+      summary['flooredPairs'] = reading.flooredPairs;
+    }
+    if (measure === 'taskMs') summary['crossCheck'] = { taskMs: reading.verdict };
     summary[measure] = {
       keptMedian: median(kept),
       plainMedian: median(plain),
-      diffMedian: median(diffs),
+      diffMedian: median(known(diffs)),
       keptHigher: up,
       plainHigher: down,
-      ties: diffs.length - up - down,
+      ties: known(diffs).length - up - down,
       signP: Math.round(signP(up, down) * 10_000) / 10_000,
       noise,
       ...reading,
