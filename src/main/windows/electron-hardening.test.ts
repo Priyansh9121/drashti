@@ -42,6 +42,7 @@ function sessionStand() {
     setDevicePermissionHandler: (handler: DeviceHandler) => {
       device = handler;
     },
+    on: vi.fn(),
   } as unknown as Session;
   return {
     session,
