@@ -1,10 +1,12 @@
 import { createHash } from 'node:crypto';
-import { existsSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { createWriteStream, existsSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import type * as NodeFs from 'node:fs';
 import { createServer, type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { afterEach, describe, expect, it } from 'vitest';
+import { Writable } from 'node:stream';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { UPDATE_BASE, type UpdateManifest, type UpdateView } from '../../shared/updates';
 import { RateGate } from '../rate-gate';
 import { downloadFile } from './download';
@@ -12,6 +14,12 @@ import type { Installer } from './installer';
 import { UpdateService } from './update-service';
 
 /* Updates against a server on this computer (made-up files, never a real installer). */
+
+// The file a download writes, seen by the test (a disk that fills part way); otherwise as it is.
+vi.mock('node:fs', async (original) => {
+  const fs = await original<typeof NodeFs>();
+  return { ...fs, createWriteStream: vi.fn(fs.createWriteStream) };
+});
 
 const servers: Server[] = [];
 afterEach(() => {
@@ -507,5 +515,75 @@ describe('packaged, an update’s file is one of this repository’s own release
       phase: 'available',
       offer: { version: '1.0.1', size: body.length },
     });
+  });
+});
+
+describe('a disk that fails while an update downloads (alpha.27 dlerrors; stream sweep CRASH 1)', () => {
+  const name = 'Drashti-1.0.1-setup-x64.exe';
+  const body = Buffer.alloc(100_000, 6);
+  const had = 40_000;
+
+  /**
+   * A download carried on from its part onto a disk that fails since (full: ENOSPC): the first write fails a
+   * moment later, as a file system's error comes back. `room` is what the stand-in takes before a write waits
+   * for room. The rest of the update comes only when the test sends it.
+   */
+  async function onAFailingDisk(room: number, code = 'ENOSPC') {
+    const r = await releases({}, (base) => manifestFor(base, '1.0.1', name, body));
+    const feed: { rest?: ReadableStreamDefaultController<Uint8Array> } = {};
+    const t = service(r.base, {
+      fetch: (url, init) => {
+        if (!url.endsWith(`/files/${name}`)) return fetch(url, init);
+        const rest = new ReadableStream<Uint8Array>({
+          start(controller) {
+            controller.enqueue(new Uint8Array(body.subarray(had, had + 1000)));
+            feed.rest = controller;
+          },
+        });
+        return Promise.resolve(new Response(rest, { status: 206 }));
+      },
+    });
+    const part = join(t.dir, `1.0.1-${name}.part`);
+    writeFileSync(part, body.subarray(0, had));
+    const disk = new Writable({
+      highWaterMark: room,
+      write(_chunk, _encoding, done) {
+        setImmediate(() => {
+          done(Object.assign(new Error('placeholder words: the disk said no'), { code }));
+        });
+      },
+    });
+    vi.mocked(createWriteStream).mockReturnValueOnce(disk as unknown as ReturnType<typeof createWriteStream>);
+    const u = t.make();
+    await u.check();
+    expect(u.download()).toMatchObject({ ok: true });
+    // The disk has failed, and its file has closed, before the rest of the update comes.
+    await vi.waitFor(() => {
+      expect(disk.destroyed).toBe(true);
+    });
+    return { u, part, feed };
+  }
+
+  it('stops to a said error, never an uncaught one, when the disk fails while a read waits', async () => {
+    const { u, part, feed } = await onAFailingDisk(1024 * 1024);
+    feed.rest?.enqueue(new Uint8Array(body.subarray(had + 1000)));
+    feed.rest?.close();
+    await vi.waitFor(() => {
+      expect(u.view()).toMatchObject({ phase: 'error', progress: null });
+    });
+    expect(u.view().message).toMatch(/disk is full/u);
+    expect(existsSync(part)).toBe(false);
+  });
+
+  it.each([
+    ['ENOSPC', /disk is full/u],
+    ['EIO', /could not be saved on this computer’s disk/u],
+  ])('stops to a said error when the disk fails (%s) while a write waits for room', async (code, words) => {
+    const { u, part } = await onAFailingDisk(1, code);
+    await vi.waitFor(() => {
+      expect(u.view()).toMatchObject({ phase: 'error', progress: null });
+    });
+    expect(u.view().message).toMatch(words);
+    expect(existsSync(part)).toBe(false);
   });
 });
