@@ -4,17 +4,17 @@ import { mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { apiCall, NETWORK_ENV, networkOn, pairingCode } from './devices';
-import { chooseMenuItem, launchApp, operatorPage, operatorReady, type PageGlobals } from './helpers';
+import { chooseMenuItem, launchApp, operatorPage, operatorReady } from './helpers';
 import { filesUnder, findSecrets } from './secrets';
 
 /*
- * The secrets of the local network (Session 31, SEC-8): a phone's token, the poster link's token and a
- * pairing code are kept nowhere Drashti writes: its data folder (library, logs, settings, Chromium's profile),
+ * The secrets of the local network (Session 31, SEC-8): a phone's token and a pairing code are kept nowhere
+ * Drashti writes: its data folder (library, logs, settings, Chromium's profile),
  * the Diagnostics it saves, or a backup. Drashti keeps only a token's SHA-256. Every secret here is made at run
  * time and never printed. (Roles and their PINs went in Session 54, E5.)
  */
 
-test('no phone token, poster token or pairing code is kept in the data folder, the log, Diagnostics or a backup (Session 31, SEC-8)', async () => {
+test('no phone token or pairing code is kept in the data folder, the log, Diagnostics or a backup (Session 31, SEC-8)', async () => {
   test.setTimeout(120_000);
   const { app, userData } = await launchApp(NETWORK_ENV);
   const win = await operatorPage(app);
@@ -33,12 +33,6 @@ test('no phone token, poster token or pairing code is kept in the data folder, t
   expect(deviceToken.length).toBeGreaterThan(20);
   // The phone uses its token, as a remote does.
   expect((await apiCall(port, '/api/v1/status', { token: deviceToken })).status).toBe(200);
-  const posterToken = await win.evaluate(async () => {
-    const r = await (globalThis as PageGlobals).drashti.network.makePoster();
-    if (!r.ok || !r.status.poster) throw new Error('no poster link');
-    return r.status.poster.url.split('#k=')[1] ?? '';
-  });
-  expect(posterToken.length).toBeGreaterThan(20);
 
   // Diagnostics and a backup.
   const desktop = mkdtempSync(join(tmpdir(), 'drashti-secrets-desktop-'));
@@ -65,7 +59,6 @@ test('no phone token, poster token or pairing code is kept in the data folder, t
   expect(
     findSecrets(all, [
       { label: 'the phone’s token', value: deviceToken },
-      { label: 'the poster link’s token', value: posterToken },
       { label: 'the pairing code', value: code, digits: true },
     ]),
   ).toEqual([]);

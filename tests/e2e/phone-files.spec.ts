@@ -20,8 +20,8 @@ import { makeTestImage, makeTestTone } from './test-media';
  * (Safari's engine as an iPhone or iPad, Chrome's as an Android phone, against the app's real server on this computer)
  * is refused all of it in words, the show and the library as they were: Shared from Drashti and its items, a file's
  * own bytes and a link to them (a sound played there), a click's picture, and adding a file (its start, its pieces,
- * how it stands, Cancel), whatever its size or name and whether the switch is on or off; a Stage or Announcements
- * device never sees any of it. The phone's own pages for it went with the rule (its page, the UI builder's).
+ * how it stands, Cancel), whatever its size or name and whether the switch is on or off; a Stage device never sees
+ * any of it. The phone's own pages for it went with the rule (its page, the UI builder's).
  * Placeholder content and generated sound only; codes and tokens are made at run time and never printed.
  */
 
@@ -76,7 +76,7 @@ async function refusedSending(phone: { win: Page; page: Page }, file: string, de
   await expectPhoneRefuses(phone, 'GET', '/api/v1/uploads', undefined, 'files', desk);
 }
 
-test('a playlist shared with phones: Share and Stop Sharing in its menu, while a phone at 375 × 812 is refused Shared from Drashti, its items, their files and pictures in words; never for a Stage or Announcements device', async () => {
+test('a playlist shared with phones: Share and Stop Sharing in its menu, while a phone at 375 × 812 is refused Shared from Drashti, its items, their files and pictures in words; never for a Stage device', async () => {
   test.setTimeout(180_000);
   const { app } = await launchApp(NETWORK_ENV);
   const win = await operatorPage(app);
@@ -136,17 +136,15 @@ test('a playlist shared with phones: Share and Stop Sharing in its menu, while a
       'media',
     );
 
-    // Read-only, and now refused to every Remote: a script's token too. A Stage or Announcements device never sees it.
+    // Read-only, and now refused to every Remote: a script's token too. A Stage device never sees it.
     const script = await pairToken(win, port, 'remote', 'Placeholder script');
     await expectPhoneRefuses({ win, port, token: script }, 'GET', '/api/v1/shared', undefined, 'files');
     expect((await apiCall(port, items, { method: 'POST', token: script, body: { items: [] } })).status).toBe(
       405,
     );
-    for (const kind of ['stage', 'announcements'] as const) {
-      const token = await pairToken(win, port, kind, `Placeholder ${kind}`);
-      expect((await apiCall(port, '/api/v1/shared', { token })).status, kind).toBe(403);
-      expect((await apiCall(port, items, { token })).status, kind).toBe(403);
-    }
+    const stage = await pairToken(win, port, 'stage', 'Placeholder stage');
+    expect((await apiCall(port, '/api/v1/shared', { token: stage })).status, 'stage').toBe(403);
+    expect((await apiCall(port, items, { token: stage })).status, 'stage').toBe(403);
 
     // Stop Sharing: gone from its row; the phone and the script refused as before (no longer "no such playlist").
     await node.click({ button: 'right' });

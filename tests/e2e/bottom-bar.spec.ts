@@ -4,7 +4,6 @@ import { mkdtempSync, readFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { expectNoSeriousA11yIssues } from './a11y';
-import { apiCall, NETWORK_ENV, networkOn, pairToken } from './devices';
 import { dropboxStandIn, fileLink } from './dropbox-stand-in';
 import type { PageGlobals } from './helpers';
 import { helpOn } from './help';
@@ -66,24 +65,6 @@ const CLEARS = [
   ['Clear messages', 'F6'],
   ['Clear ticker', 'F7'],
 ] as const;
-
-/** An announcement from a phone, on this computer's own network, approved into the ticker (as function-keys.spec's). */
-async function tickerUp(win: Page, text: string): Promise<void> {
-  const { port } = await networkOn(win);
-  const token = await pairToken(win, port, 'announcements', 'Placeholder poster');
-  const sent = await apiCall(port, '/api/v1/announcements', {
-    method: 'POST',
-    token,
-    body: { text, from: 'Placeholder poster', minutes: 10 },
-  });
-  expect(sent.status).toBe(202);
-  const id = (sent.json['announcement'] as { id: string }).id;
-  const approved = await win.evaluate(
-    (id) => (globalThis as PageGlobals).drashti.announcements.approve({ id, as: 'ticker' }),
-    id,
-  );
-  expect(approved.ok).toBe(true);
-}
 
 const state = (win: Page) =>
   win.evaluate(async () => (await (globalThis as PageGlobals).drashti.engine.snapshot()).state);
@@ -255,9 +236,9 @@ async function oneRow(win: Page, where: string): Promise<number> {
   return (await bar.boundingBox())?.height ?? 0;
 }
 
-test('the bar of clears: one row at 1024 × 645 and 1280 × 720, smaller; its buttons with their keys; F4 and F8 do nothing; a button with nothing up dimmed, a clear compact, its words in its tooltip; every layer up, all eight words and keys whole in one row from 1008 px; no button along the bar moves, from nothing up, the first thing up and the last off, F1 and Put it back, the Wallpaper or Black-out on and off again', async () => {
+test('the bar of clears: one row at 1024 × 645 and 1280 × 720, smaller; its buttons with their keys; F4 and F8 do nothing; a button with nothing up dimmed, a clear compact, its words in its tooltip; every layer up but the ticker, their words and keys whole in one row from 1008 px; no button along the bar moves, from nothing up, the first thing up and the last off, F1 and Put it back, the Wallpaper or Black-out on and off again', async () => {
   test.setTimeout(150_000);
-  const { app } = await launchApp(NETWORK_ENV);
+  const { app } = await launchApp();
   const win = await operatorPage(app);
   await operatorReady(win);
   await helpOn(win);
@@ -353,8 +334,9 @@ test('the bar of clears: one row at 1024 × 645 and 1280 × 720, smaller; its bu
   await expect(button('Wallpaper')).toHaveAttribute('data-dimmed', 'true');
   await stayPut(win, bar, atRest, 'the Wallpaper off again');
 
-  // Every layer up too (the steps function-keys.spec takes): a background, a message, a sound going round and the
-  // ticker. Every clear lit with its words and key, all eight whole in one row from 1008 px, and no button moves.
+  // Every layer up too (the steps function-keys.spec takes): a background, a message and a sound going round. Nothing
+  // puts the ticker up since Announcements was taken out after alpha.25, so its clear stays compact. Every other clear
+  // lit with its words and key, all whole in one row from 1008 px, and no button moves.
   const dir = mkdtempSync(join(tmpdir(), 'drashti-bottom-bar-'));
   const [soundId = ''] = await importAndGetIds(win, [
     makeTestTone(join(dir, 'Placeholder tone.wav'), { seconds: 20, hz: 330 }),
@@ -369,10 +351,10 @@ test('the bar of clears: one row at 1024 × 645 and 1280 × 720, smaller; its bu
     },
   ])
     await win.evaluate((c) => (globalThis as PageGlobals).drashti.engine.dispatch(c as never), command);
-  await tickerUp(win, 'Placeholder announcement');
+  const lit = BAR.map((words) => (words === 'Ticker F7' ? '' : words));
   for (const [width, height] of SIZES) {
     await win.setViewportSize({ width, height });
-    await expect.poll(() => barWords(bar), { message: `${width} × ${height}, every layer up` }).toEqual(BAR);
+    await expect.poll(() => barWords(bar), { message: `${width} × ${height}, every layer up` }).toEqual(lit);
     await oneRow(win, `${width} × ${height}, every layer up`);
   }
   await stayPut(win, bar, atRest, 'every layer up');
@@ -392,7 +374,7 @@ test('the bar of clears: one row at 1024 × 645 and 1280 × 720, smaller; its bu
   await button('Clear slide').click();
   await expect(button('Clear slide')).toHaveAttribute('data-dimmed', 'true');
   expect(await barStarted(win), 'the slide off: nothing moves on or beside its clear').toEqual([]);
-  await expect.poll(() => barWords(bar)).toEqual(['Clear all F1', '', ...BAR.slice(2)]);
+  await expect.poll(() => barWords(bar)).toEqual(['Clear all F1', '', ...lit.slice(2)]);
   await stayPut(win, bar, atRest, 'the slide taken off, every other layer up');
   // F1: everything off, Put it back in Clear all's place, and no button moved; Put it back: all of it back, Clear all
   // in its place again, and still no button moved.

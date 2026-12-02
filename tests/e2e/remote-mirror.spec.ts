@@ -36,7 +36,7 @@ import { makeTestImage, makeTestTone } from './test-media';
  * media, the stage message, a timer alone, a lower third and an audio playlist, each put up and taken off from the
  * phone and seen on both sides as it changes (props and the idle rotation went in Session 55); laid out for a phone
  * and a tablet (375 × 812, 768 × 1024 and held sideways) in Safari's
- * engine and Chrome's, with axe, 44 px targets and nothing off the side; and none of it for a Stage or Announcements
+ * engine and Chrome's, with axe, 44 px targets and nothing off the side; and none of it for a Stage
  * device. Under the phone rule (alpha.23, QA23-PHONE-1, the owner: "no video access in either of simple or pro mode in
  * phone, they cant change videos, only ppts an pdfs"; "Only PPT and PDF") every one of the phone's requests for them is
  * refused in its group's words, nothing changed: what each did moved to the operator window (its own bottom bar, its
@@ -634,7 +634,7 @@ for (const engine of ['webkit', 'chromium'] as Engine[])
     await app.close();
   });
 
-test('a Stage or Announcements device can read and do none of the mirror’s requests, and a Remote is refused them in words', async () => {
+test('a Stage device can read and do none of the mirror’s requests, and a Remote is refused them in words', async () => {
   test.setTimeout(120_000);
   const { app } = await launchApp(NETWORK_ENV);
   const win = await operatorPage(app);
@@ -643,7 +643,6 @@ test('a Stage or Announcements device can read and do none of the mirror’s req
   const { port } = await networkOn(win);
   const remote = await pairToken(win, port, 'remote', 'Placeholder remote');
   const stage = await pairToken(win, port, 'stage', 'Placeholder stage');
-  const poster = await pairToken(win, port, 'announcements', 'Placeholder announcer');
   const asks: [string, string, unknown?][] = [
     ['GET', '/api/v1/keys'],
     ['GET', '/api/v1/media'],
@@ -656,9 +655,8 @@ test('a Stage or Announcements device can read and do none of the mirror’s req
     ['POST', '/api/v1/skip', { layer: 'background', jump: 'back' }],
   ];
   const before = (await snapshot(win)).rev;
-  for (const token of [stage, poster])
-    for (const [method, path, body] of asks)
-      expect((await apiCall(port, path, { method, token, body })).status, `${method} ${path}`).toBe(403);
+  for (const [method, path, body] of asks)
+    expect((await apiCall(port, path, { method, token: stage, body })).status, `${method} ${path}`).toBe(403);
   expect((await snapshot(win)).rev).toBe(before);
   // A Remote is refused them too, now in its group's words (alpha.23, QA23-PHONE-1), nothing changed: no longer the
   // keys read and the picture put up (the skip, refused before as nothing played, refused in the media words).

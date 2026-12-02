@@ -3,7 +3,6 @@ import { expect, test } from '@playwright/test';
 import { mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { apiCall, NETWORK_ENV, networkOn, pairToken } from './devices';
 import type { PageGlobals } from './helpers';
 import { helpOn } from './help';
 import {
@@ -22,12 +21,13 @@ import { makeTestTone } from './test-media';
 
 /*
  * The keys the operators already press (Session 50, from their presentation program's menus), pressed for real
- * (Session 51, S5-3: no test pressed F7): F5 takes the sound off, F6 the messages and F7 the ticker, each leaving
- * everything else up, on the engine and on the screens; F4 and F8 do nothing (Session 55: Props and Masks went);
- * F12 covers the picture with the Wallpaper (the Logo's key; black until Part 6 brings wallpapers) and F12 again
- * uncovers it. Simple Mode's key line names F12 for the Wallpaper. View › Audience and Stage show ⌘1 and ⌘2 (Ctrl+1 and
- * Ctrl+2) without binding them (S2-6), and the window takes every press of them. Placeholder words, a generated tone,
- * and this computer's own network only.
+ * (Session 51, S5-3: no test pressed F7): F5 takes the sound off and F6 the messages, each leaving everything else
+ * up, on the engine and on the screens; F7, the ticker's, leaves the rest up too (nothing puts the ticker up since
+ * Announcements was taken out after alpha.25, so it is pressed with none up); F4 and F8 do nothing (Session 55: Props
+ * and Masks went); F12 covers the picture with the Wallpaper (the Logo's key; black until Part 6 brings wallpapers)
+ * and F12 again uncovers it. Simple Mode's key line names F12 for the Wallpaper. View › Audience and Stage show ⌘1 and
+ * ⌘2 (Ctrl+1 and Ctrl+2) without binding them (S2-6), and the window takes every press of them. Placeholder words and
+ * a generated tone only.
  */
 
 /** The operator page's globals, with the presses of 1 and 2 a test keeps. */
@@ -40,24 +40,6 @@ async function dispatch(win: Page, command: unknown): Promise<void> {
     command,
   );
   expect(result.ok, JSON.stringify(command)).toBe(true);
-}
-
-/** An announcement from a phone, on this computer's own network, approved into the ticker. */
-async function tickerUp(win: Page, text: string): Promise<void> {
-  const { port } = await networkOn(win);
-  const token = await pairToken(win, port, 'announcements', 'Placeholder poster');
-  const sent = await apiCall(port, '/api/v1/announcements', {
-    method: 'POST',
-    token,
-    body: { text, from: 'Placeholder poster', minutes: 10 },
-  });
-  expect(sent.status).toBe(202);
-  const id = (sent.json['announcement'] as { id: string }).id;
-  const approved = await win.evaluate(
-    (id) => (globalThis as PageGlobals).drashti.announcements.approve({ id, as: 'ticker' }),
-    id,
-  );
-  expect(approved.ok).toBe(true);
 }
 
 /** The window that plays the show's sound. */
@@ -101,9 +83,9 @@ const drawn = async (out: Page, audio: Page, soundId: string) => {
   };
 };
 
-test('F5 takes the sound off, F6 the messages and F7 the ticker, each leaving the rest; F4 and F8 do nothing; F12 covers the picture with the Wallpaper and F12 again uncovers it (S5-3, Session 55)', async () => {
+test('F5 takes the sound off and F6 the messages, each leaving the rest, and F7 leaves the rest; F4 and F8 do nothing; F12 covers the picture with the Wallpaper and F12 again uncovers it (S5-3, Session 55)', async () => {
   test.setTimeout(180_000);
-  const { app } = await launchApp({ ...NETWORK_ENV, DRASHTI_WINDOWED_OUTPUTS: '1' });
+  const { app } = await launchApp({ DRASHTI_WINDOWED_OUTPUTS: '1' });
   const win = await operatorPage(app);
   await operatorReady(win);
   await setUpScreen(win);
@@ -116,7 +98,7 @@ test('F5 takes the sound off, F6 the messages and F7 the ticker, each leaving th
   ]);
   expect(soundId).not.toBe('');
 
-  // Everything up: a background, a slide, the tone (going round), a message, and the ticker.
+  // Everything up: a background, a slide, the tone (going round) and a message (nothing puts the ticker up now).
   await dispatch(win, { type: 'setBackground', background: { kind: 'color', color: '#1d4e89' } });
   const sample = await win.evaluate(async () => {
     const d = (globalThis as PageGlobals).drashti;
@@ -132,13 +114,12 @@ test('F5 takes the sound off, F6 the messages and F7 the ticker, each leaving th
     type: 'showMessage',
     message: { id: 'placeholder-message', text: 'Placeholder message' },
   });
-  await tickerUp(win, 'Placeholder announcement');
   const all = {
     background: true,
     slide: true,
     sound: true,
     messages: true,
-    ticker: true,
+    ticker: false,
     wallpaper: false,
   };
   await expect.poll(() => up(win)).toEqual(all);
@@ -151,8 +132,8 @@ test('F5 takes the sound off, F6 the messages and F7 the ticker, each leaving th
     { key: 'F4', left: all },
     { key: 'F5', left: { ...all, sound: false } },
     { key: 'F6', left: { ...all, sound: false, messages: false } },
-    { key: 'F7', left: { ...all, sound: false, messages: false, ticker: false } },
-    { key: 'F8', left: { ...all, sound: false, messages: false, ticker: false } },
+    { key: 'F7', left: { ...all, sound: false, messages: false } },
+    { key: 'F8', left: { ...all, sound: false, messages: false } },
   ];
   for (const { key, left } of steps) {
     await win.keyboard.press(key);
@@ -162,7 +143,7 @@ test('F5 takes the sound off, F6 the messages and F7 the ticker, each leaving th
 
   // F12: the Wallpaper over the picture, which carries on underneath (the background and the slide stay up); F12
   // again: the picture as it was.
-  const before = { ...all, sound: false, messages: false, ticker: false };
+  const before = { ...all, sound: false, messages: false };
   await win.keyboard.press('F12');
   await expect.poll(() => up(win)).toEqual({ ...before, wallpaper: true });
   await expect(out.getByTestId('wallpaper')).toBeVisible();
