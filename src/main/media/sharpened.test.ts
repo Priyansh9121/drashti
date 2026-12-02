@@ -5,10 +5,11 @@ import {
   readdirSync,
   readFileSync,
   rmSync,
+  symlinkSync,
   writeFileSync,
 } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { basename, join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { PLAIN } from '../../shared/picture-look';
 import type { CopyWant, SharpenJob } from './sharpened';
@@ -301,5 +302,33 @@ describe('sharpened copies', () => {
     expect(await t.copies.made(t.windows.id, job.key, png(1))).toBe(true);
     await t.copies.idle();
     expect(copiesOnDisk()).toEqual([`${SHA_B}-50.png`]);
+  });
+
+  it('are never made from a file outside the media folder, whatever its row says (security PATH-10)', async () => {
+    // A restored library made by someone else: a row climbing out of Media, and one through a link out of it.
+    const outside = mkdtempSync(join(tmpdir(), 'drashti-sharpened-outside-'));
+    try {
+      writeFileSync(join(outside, 'private.jpg'), 'placeholder private picture');
+      symlinkSync(outside, join(dir, 'away'), 'junction');
+      const read: string[] = [];
+      const t = setUp(
+        [
+          { ...A(0.5), mediaId: 'climbs', sha256: 'dd'.repeat(32), path: join('..', basename(outside), 'private.jpg') },
+          { ...A(0.5), mediaId: 'linked', sha256: 'ee'.repeat(32), path: 'away/private.jpg' },
+          B(0.5),
+        ],
+        (file) => {
+          read.push(file);
+          return Promise.resolve(new Uint8Array(readFileSync(file)));
+        },
+      );
+      await t.copies.refresh();
+      await t.drain();
+      expect(read).toEqual([join(dir, 'bb', `${SHA_B}.png`)]);
+      expect(t.jobs.map((j) => j.type)).toEqual(['image/png']);
+      expect(copiesOnDisk()).toEqual([`${SHA_B}-50.png`]);
+    } finally {
+      rmSync(outside, { recursive: true, force: true });
+    }
   });
 });
