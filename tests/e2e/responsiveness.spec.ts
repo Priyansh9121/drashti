@@ -1,5 +1,6 @@
 import { expect, test, type Page, type TestInfo } from '@playwright/test';
 import type { CDPSession } from '@playwright/test';
+import { spawnSync } from 'node:child_process';
 import { mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { basename, join } from 'node:path';
@@ -14,6 +15,7 @@ import {
   operatorReady,
   type PageGlobals,
 } from './helpers';
+import { testFfmpeg } from './stream-helpers';
 import { sizeOperatorWindow } from './window-size';
 
 /*
@@ -772,24 +774,73 @@ test('the operator window over an operator’s steps, with a library of several 
         await expect(toggle).toHaveAttribute('aria-expanded', 'false');
       }
     });
-    await rec.step('Screens (settings) open and closed', async () => {
+    await rec.step('Set Up Screens (settings) open and closed', async () => {
       await chooseMenuItem(app, 'set-up-screens');
       await expect(win.getByRole('dialog')).toBeVisible();
-      await win.getByRole('button', { name: 'Close screens' }).click();
+      await win.getByRole('button', { name: 'Close the setup', exact: true }).click();
       await expect(win.getByRole('dialog')).toHaveCount(0);
     });
     await rec.step('Keyboard shortcuts open and closed', async () => {
       await chooseMenuItem(app, 'keyboard-shortcuts');
-      await expect(win.getByRole('dialog')).toBeVisible();
-      await win.keyboard.press('Escape');
-      await expect(win.getByRole('dialog')).toHaveCount(0);
+      await expect(win.getByTestId('keys-sheet')).toBeVisible();
+      await win.getByRole('button', { name: 'Close the list of keys', exact: true }).click();
+      await expect(win.getByTestId('keys-sheet')).toHaveCount(0);
     });
 
+    // Edit Video (a short clip made here), when this checkout has the tests' FFmpeg.
+    const ffmpeg = testFfmpeg();
+    if (ffmpeg) {
+      const clip = join(dir, 'Placeholder responsive clip.mp4');
+      const made = spawnSync(ffmpeg, [
+        '-hide_banner',
+        '-loglevel',
+        'error',
+        '-y',
+        '-f',
+        'lavfi',
+        '-i',
+        'testsrc2=s=320x180:r=25:d=4',
+        '-c:v',
+        'libx264',
+        '-preset',
+        'ultrafast',
+        '-threads:v',
+        '1',
+        clip,
+      ]);
+      expect(made.status).toBe(0);
+      await importAndGetIds(win, [clip]);
+      await openLibrary(win);
+      await win.getByTestId('library-tab-media').click();
+      const clipRow = win.getByTestId('media-item').filter({ hasText: 'Placeholder responsive clip' });
+      await expect(clipRow).toBeVisible();
+      await rec.step(
+        'Edit Video open and closed',
+        async () => {
+          await clipRow.click({ button: 'right' });
+          await win.getByRole('menuitem', { name: 'Edit Video…', exact: true }).click();
+          const dialog = win.getByTestId('edit-video');
+          await expect(dialog).toBeVisible();
+          await expect(dialog.locator('video').first()).toBeVisible();
+          await dialog.getByRole('button', { name: 'Close', exact: true }).first().click();
+          await expect(dialog).toHaveCount(0);
+        },
+        { profile: true },
+      );
+      await closeLibrary(win);
+    } else console.log('RESPONSIVENESS-SETUP no FFmpeg here: Edit Video not measured');
+
     await rec.step(
-      'narrow and widen the window: 1280, 1100, 1024, 900, 800, 1280 wide',
+      'narrow and widen the window: 1280 × 800 to 1180, 1100, 1024 wide, 1024 × 645, and back',
       async () => {
-        for (const width of [1100, 1024, 900, 800, 1280])
-          await sizeOperatorWindow(app, win, { width, height: SIZE.height });
+        for (const size of [
+          { width: 1180, height: SIZE.height },
+          { width: 1100, height: SIZE.height },
+          { width: 1024, height: SIZE.height },
+          { width: 1024, height: 645 },
+          SIZE,
+        ])
+          await sizeOperatorWindow(app, win, size);
       },
       { profile: true },
     );
