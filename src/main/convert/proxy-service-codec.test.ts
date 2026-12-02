@@ -160,6 +160,10 @@ function library(header: { info: MediaInfo; words: string }) {
     dropCopy: () => {
       rmSync(join(dir, 'copy.mp4'), { force: true });
     },
+    /** The copy's row in Media now holds other bytes than the copy that was made (mount's NIT 1 on S2). */
+    changeCopy: () => {
+      rows.set('copy', row('copy.mp4', 'c'.repeat(64)));
+    },
   };
 }
 /** What the list keeps of each video, by its id. */
@@ -591,6 +595,52 @@ describe('a way back to the original once a codec copy is ready (N34 S2)', () =>
     expect(updated.stop('source')).toBe(false);
     updated.close();
     expect(keptOf(lib.kept()).get('source')).toMatchObject({ stopped: false, readyId: 'copy' });
+  });
+  it('Retry makes the copy again when Media no longer holds the copy that was made (mount’s NIT 1)', async () => {
+    const lib = library(VP9_4K(60));
+    const service = await codecCopyReady(lib);
+    expect(service.stop('source')).toBe(true);
+    lib.changeCopy();
+    expect(service.get('source', true)).toMatchObject({
+      ok: true,
+      proxy: { state: 'waiting', readyMediaId: null },
+    });
+    await vi.waitFor(() => {
+      expect(lib.queued).toHaveLength(2);
+    });
+    expect(service.readyFor('source')).toEqual({ mediaId: 'source', message: null });
+  });
+  it('a copy stopped while this computer was not slow plays again on a later run that is slow (mount’s MUST-1)', async () => {
+    const lib = library(VP9_4K(60));
+    const first = await codecCopyReady(lib);
+    expect(first.stop('source')).toBe(true);
+    first.close();
+    // Two cores now: today's rule needs the copy, so a showing never waits for a Retry while it is there.
+    const slowRun = lib.open(() => TWO_CORES);
+    expect(slowRun.readyFor('source')).toEqual({ mediaId: 'copy', message: null });
+    expect(state(slowRun)).toMatchObject({ state: 'ready', readyMediaId: 'copy', message: null });
+    expect(state(slowRun)).not.toHaveProperty('stoppable');
+    slowRun.close();
+    expect(keptOf(lib.kept()).get('source')).toMatchObject({ stopped: false, readyId: 'copy', copySha: COPY_SHA });
+    await new Promise((resolve) => setTimeout(resolve, 30));
+    expect(lib.queued).toHaveLength(1);
+  });
+  it('… and in the same run, once this computer turns slow (its GPU in software)', async () => {
+    const lib = library(VP9_4K(60));
+    let computer = VP9_SOFT;
+    const service = lib.open(() => computer);
+    await vi.waitFor(() => {
+      expect(lib.queued).toHaveLength(1);
+    });
+    lib.finish();
+    await vi.waitFor(() => {
+      expect(state(service)).toMatchObject({ state: 'ready', readyMediaId: 'copy' });
+    });
+    expect(service.stop('source')).toBe(true);
+    expect(service.readyFor('source')).toEqual({ mediaId: 'source', message: null });
+    computer = { ...VP9_SOFT, softwareVideo: true };
+    expect(service.readyFor('source')).toEqual({ mediaId: 'copy', message: null });
+    expect(lib.queued).toHaveLength(1);
   });
 });
 
