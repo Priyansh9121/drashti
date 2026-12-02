@@ -1,0 +1,129 @@
+import { createElement } from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import type { PlaylistNode } from '../../../shared/playlists';
+import { PlaylistPanel } from './PlaylistPanel';
+import { usePlaylists } from './playlist-store';
+import type * as PlaylistStore from './playlist-store';
+
+// Read the store's current state in server rendering, where Zustand normally uses its initial snapshot.
+vi.mock('./playlist-store', async (importOriginal) => {
+  const actual = await importOriginal<typeof PlaylistStore>();
+  return {
+    ...actual,
+    usePlaylists: Object.assign(
+      (selector: (state: ReturnType<typeof actual.usePlaylists.getState>) => unknown) =>
+        selector(actual.usePlaylists.getState()),
+      actual.usePlaylists,
+    ),
+  };
+});
+
+/*
+ * A playlist row's end room (a25's narrow "Repeat" name): the room Rename, Delete, the mouse's ⋯ and a Repeat
+ * Slides row's Start sit over is the row's last part, not padding beside its name, so where the name would
+ * get less than 3rem the room wraps to a line of its own under the name, and the buttons (at the row's foot)
+ * go with it. On one line the row is as it was: the old end padding (8rem for a Repeat Slides row, 6rem for
+ * the others) is exactly the row's pr-2, one gap and the end part, so the name is as wide. The real layout in
+ * a narrow column, on both systems, is tests/e2e/a25-narrow-playlist-names.spec.ts. Placeholder names only.
+ */
+
+const node = (over: Partial<PlaylistNode> & Pick<PlaylistNode, 'id' | 'name'>): PlaylistNode => ({
+  isFolder: false,
+  kind: 'normal',
+  parentId: null,
+  itemCount: 2,
+  placeholders: 0,
+  imported: false,
+  template: false,
+  ...over,
+});
+
+const ordinary = node({ id: 'placeholder-ordinary', name: 'Placeholder ordinary playlist' });
+const repeat = node({ id: 'placeholder-repeat', name: 'Placeholder Hall Pictures', kind: 'repeat' });
+const folder = node({ id: 'placeholder-folder', name: 'Placeholder folder', isFolder: true, itemCount: 0 });
+const inFolder = node({
+  id: 'placeholder-repeat-in-folder',
+  name: 'Placeholder repeat in a folder',
+  kind: 'repeat',
+  parentId: folder.id,
+});
+
+beforeEach(() => {
+  usePlaylists.setState({
+    view: 'playlists',
+    tree: [ordinary, repeat, folder, inFolder],
+    templates: [],
+    closed: [],
+    openId: null,
+    selectedNodeId: ordinary.id,
+    markedNodes: [],
+    renaming: null,
+    unread: { playlists: false, itemsOf: null },
+  });
+});
+
+const markup = () => renderToStaticMarkup(createElement(PlaylistPanel, { platform: 'win32', simple: false }));
+
+/** A row's whole list item (its button and the buttons over its end). */
+function itemOf(html: string, id: string): string {
+  const item = new RegExp(`<li\\b[^>]*data-select-id="${id}"[^>]*>[\\s\\S]*?</li>`, 'u').exec(html)?.[0];
+  expect(item, `the row of ${id}`).toBeDefined();
+  return item ?? '';
+}
+
+/** The row itself: its button. */
+const buttonOf = (item: string) =>
+  /<button\b[^>]*data-testid="playlist-node"[\s\S]*?<\/button>/u.exec(item)?.[0] ?? '';
+const classesOf = (element: string) => (/\bclass="([^"]*)"/u.exec(element)?.[1] ?? '').split(/\s+/u);
+const rem = (width: string) => Number(/^w-\[([\d.]+)rem\]$/u.exec(width)?.[1] ?? Number.NaN);
+
+describe('a playlist row’s end room (a25 narrow Repeat name)', () => {
+  it('wraps rather than squeezing the name: no end padding, and the name may grow from 3rem', () => {
+    const html = markup();
+    for (const { id } of [ordinary, repeat, folder, inFolder]) {
+      const row = buttonOf(itemOf(html, id));
+      const opening = /^<button\b[^>]*>/u.exec(row)?.[0] ?? '';
+      expect(classesOf(opening), id).toEqual(
+        expect.arrayContaining(['flex', 'flex-wrap', 'min-h-8', 'min-w-0', 'items-center', 'gap-x-1.5']),
+      );
+      expect(classesOf(opening), id).toEqual(expect.arrayContaining(['py-0.5', 'pr-2']));
+      expect(
+        classesOf(opening).filter((c) => /^pr-(?:24|32)$/u.test(c)),
+        id,
+      ).toEqual([]);
+      const name = /<span\b[^>]*data-testid="playlist-node-name"[^>]*>/u.exec(row)?.[0] ?? '';
+      expect(classesOf(name), id).toEqual(expect.arrayContaining(['min-w-0', 'truncate', 'flex-[1_1_3rem]']));
+    }
+  });
+
+  it('holds the end room in the row’s last part, as tall as the buttons, hidden from screen readers', () => {
+    const html = markup();
+    for (const { id, kind, isFolder } of [ordinary, repeat, folder, inFolder]) {
+      const row = buttonOf(itemOf(html, id));
+      const last = /<span\b[^>]*><\/span><\/button>$/u.exec(row)?.[0] ?? '';
+      expect(last, `${id}: the row ends in its end part`).toContain('data-row-end=""');
+      expect(last).toContain('aria-hidden="true"');
+      const classes = classesOf(last);
+      expect(classes).toEqual(expect.arrayContaining(['h-7', 'shrink-0']));
+      const width = classes.find((c) => c.startsWith('w-[')) ?? '';
+      // The old end padding, exactly: pr-2 (0.5rem) + one gap-x-1.5 (0.375rem) + the end part.
+      expect(rem(width) + 0.5 + 0.375, id).toBe(kind === 'repeat' ? 8 : 6);
+      // After the count, so the count stays beside the name.
+      if (!isFolder) expect(row.indexOf('tabular-nums'), id).toBeLessThan(row.indexOf('data-row-end'));
+    }
+  });
+
+  it('puts every end button at the row’s foot, where the end part is (centred on a one-line row)', () => {
+    const html = markup();
+    for (const { id, kind } of [ordinary, repeat, folder, inFolder]) {
+      const item = itemOf(html, id);
+      const after = item.slice(item.indexOf('</button>') + '</button>'.length);
+      const places = [...after.matchAll(/<span class="([^"]*\babsolute\b[^"]*)"/gu)].map((m) => m[1] ?? '');
+      // Start (Repeat Slides only), Rename, Delete and the mouse's ⋯.
+      expect(places, id).toHaveLength(kind === 'repeat' ? 4 : 3);
+      for (const place of places) expect(place.split(' '), `${id}: ${place}`).toContain('bottom-0.5');
+      if (kind === 'repeat') expect(after, id).toContain('data-testid="repeat-row-start"');
+    }
+  });
+});

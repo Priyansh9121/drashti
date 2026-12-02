@@ -1,0 +1,329 @@
+import type { ElectronApplication, Locator, Page } from '@playwright/test';
+import { expect, test } from '@playwright/test';
+import type { PageGlobals } from './helpers';
+import { launchApp, operatorPage, operatorReady } from './helpers';
+import { CI_WINDOW, sizeOperatorWindow } from './window-size';
+
+/*
+ * a25's narrow "Repeat" name (gate 46636238003, Windows: repeat-slides.spec.ts:171 found the Repeat Slides row's name
+ * there but never visible). A playlist row's end buttons (Rename, Delete, the mouse's ⋯ and a Repeat Slides row's
+ * Start) keep their room at the row's end; in a narrow column that room, a folder's depth and a scrollbar left the
+ * name nothing. Now the room is the row's last part (PlaylistPanel.tsx, rowEnd) and wraps under the name where the
+ * name would get less than 3rem, the buttons with it.
+ *
+ * Measured in the real window, in the narrow layouts the operator gets (CI's 1024 × 645 as it opens, and the
+ * playlists at their least there and at the owner's 1410 × 900), with enough playlists for a scrollbar, for each kind
+ * of row (a playlist, a Repeat Slides playlist, a folder, and both kinds inside the folder), idle, chosen (Rename and
+ * Delete shown) and under the pointer (⋯ shown): its name has 3rem at least, ends inside its row and takes the
+ * pointer; no button shown lies over its name or its count, each is inside the column and takes the pointer; and the
+ * row never changes size as it is chosen or hovered (that would cancel a drag). In a wide column the rows are as they
+ * were: one 32 px line, the buttons centred on it. Placeholder names only.
+ */
+
+const OWNERS_WINDOW = { width: 1410, height: 900 } as const;
+const FILLERS = 24;
+const PLAYLISTS_LEAST = 220;
+
+type Key = 'repeat' | 'repeatIn' | 'inside' | 'ordinary' | 'folder';
+type Ids = Record<Key | 'filler', string>;
+
+/** Children before their folder: choosing the folder with the pointer folds it. */
+const ROWS: readonly { key: Key; what: string; start: boolean; count: boolean }[] = [
+  { key: 'repeat', what: 'a Repeat Slides playlist', start: true, count: true },
+  { key: 'repeatIn', what: 'a Repeat Slides playlist in a folder', start: true, count: true },
+  { key: 'inside', what: 'a playlist in a folder', start: false, count: true },
+  { key: 'ordinary', what: 'a playlist', start: false, count: true },
+  { key: 'folder', what: 'a folder', start: false, count: false },
+];
+
+interface Rect {
+  left: number;
+  top: number;
+  right: number;
+  bottom: number;
+  width: number;
+  height: number;
+}
+interface Seen {
+  row: Rect;
+  name: Rect;
+  nameHit: boolean;
+  count: Rect | null;
+  column: Rect;
+  scrollbar: number;
+  scrolls: boolean;
+  rem: number;
+  controls: { label: string; rect: Rect; hit: boolean }[];
+}
+
+async function makeRows(win: Page): Promise<Ids> {
+  const ids = await win.evaluate(async (fillers) => {
+    const d = (globalThis as PageGlobals).drashti;
+    const first = (
+      made: { ok: true; ids: string[] } | { ok: false; message: string },
+      what: string,
+    ): string => {
+      const id = made.ok ? made.ids[0] : undefined;
+      if (id === undefined) throw new Error(`could not make ${what}`);
+      return id;
+    };
+    const folder = first(
+      await d.playlists.create('Placeholder folder for narrow rows', null, true),
+      'the folder',
+    );
+    const repeat = first(await d.playlists.createRepeat(null), 'a Repeat Slides playlist');
+    await d.playlists.rename(repeat, 'Placeholder Hall Pictures');
+    const repeatIn = first(await d.playlists.createRepeat(folder), 'a Repeat Slides playlist in the folder');
+    await d.playlists.rename(repeatIn, 'Placeholder Repeat Slides inside the folder');
+    const inside = first(
+      await d.playlists.create('Placeholder playlist inside the folder', folder, false),
+      'a playlist in the folder',
+    );
+    const ordinary = first(
+      await d.playlists.create('Placeholder ordinary playlist', null, false),
+      'a playlist',
+    );
+    let filler = '';
+    for (let i = 1; i <= fillers; i++)
+      filler = first(await d.playlists.create(`Placeholder filler ${String(i)}`, null, false), 'a filler');
+    return { folder, repeat, repeatIn, inside, ordinary, filler };
+  }, FILLERS);
+  for (const id of Object.values(ids)) await expect(rowOf(win, id)).toHaveCount(1);
+  return ids;
+}
+
+const rowOf = (win: Page, id: string): Locator =>
+  win.locator(`[data-testid="column-left"] [data-testid="playlist-node"][data-node-id="${id}"]`);
+
+const playlistsSplitter = (win: Page) =>
+  win.getByRole('separator', { name: 'Resize the playlists', exact: true });
+
+/** The pointer over the middle, so no row is under it. */
+async function pointerAway(win: Page): Promise<void> {
+  const middle = await win.getByTestId('column-middle').boundingBox();
+  if (!middle) throw new Error('no middle column');
+  await win.mouse.move(Math.round(middle.x + middle.width / 2), Math.round(middle.y + middle.height / 2));
+}
+
+/** The folder open, so the rows in it are drawn (choosing it with the pointer folds it). */
+async function folderOpen(win: Page, ids: Ids): Promise<void> {
+  const folder = rowOf(win, ids.folder);
+  if ((await folder.getAttribute('aria-expanded')) === 'false')
+    await folder.getByTestId('playlist-node-name').click();
+  await expect(folder).toHaveAttribute('aria-expanded', 'true');
+}
+
+async function layout(
+  app: ElectronApplication,
+  win: Page,
+  size: { width: number; height: number },
+  least: boolean,
+): Promise<void> {
+  await sizeOperatorWindow(app, win, size);
+  const splitter = playlistsSplitter(win);
+  if (least) {
+    await splitter.focus();
+    await splitter.press('Home');
+    await expect(splitter).toHaveAttribute('aria-valuenow', String(PLAYLISTS_LEAST));
+  }
+  await pointerAway(win);
+}
+
+/** Where a row's parts are, which of its end buttons are shown, and what the pointer finds on each. */
+const seen = (win: Page, id: string): Promise<Seen> =>
+  win.evaluate((id) => {
+    const box = (el: Element): Rect => {
+      const r = el.getBoundingClientRect();
+      return { left: r.left, top: r.top, right: r.right, bottom: r.bottom, width: r.width, height: r.height };
+    };
+    const takes = (el: Element) => {
+      const r = el.getBoundingClientRect();
+      const at = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
+      return at !== null && (at === el || el.contains(at));
+    };
+    const item = document.querySelector(`[data-testid="column-left"] li[data-select-id="${id}"]`);
+    const row = item?.querySelector('[data-testid="playlist-node"]');
+    const name = row?.querySelector('[data-testid="playlist-node-name"]');
+    const column = document.querySelector('[data-testid="column-left"]');
+    const list = item?.closest('ul');
+    if (!(item instanceof HTMLElement) || !row || !name || !column || !(list instanceof HTMLElement))
+      throw new Error(`no row ${id}`);
+    const count = [...row.querySelectorAll('span')].find(
+      (el) =>
+        /^\d+$/u.test(el.textContent.trim()) && el.closest('[data-testid="playlist-node-name"]') === null,
+    );
+    const shown = (el: HTMLElement) => {
+      if (getComputedStyle(el).visibility === 'hidden' || el.getClientRects().length === 0) return false;
+      for (let at: HTMLElement | null = el; at && at !== item; at = at.parentElement)
+        if (Number(getComputedStyle(at).opacity) === 0) return false;
+      return true;
+    };
+    const controls = [...item.querySelectorAll('button')]
+      .filter((el) => el !== row && shown(el))
+      .map((el) => ({ label: el.getAttribute('aria-label') ?? '', rect: box(el), hit: takes(el) }));
+    return {
+      row: box(row),
+      name: box(name),
+      nameHit: takes(name),
+      count: count ? box(count) : null,
+      column: box(column),
+      scrollbar: list.offsetWidth - list.clientWidth,
+      scrolls: list.scrollHeight > list.clientHeight + 1,
+      rem: Number.parseFloat(getComputedStyle(document.documentElement).fontSize),
+      controls,
+    };
+  }, id);
+
+const over = (a: Rect, b: Rect) =>
+  Math.min(a.right, b.right) - Math.max(a.left, b.left) > 0.5 &&
+  Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top) > 0.5;
+
+function check(s: Seen, where: string, kind: (typeof ROWS)[number], state: string): void {
+  const at = `${where}, ${kind.what}, ${state}`;
+  expect(s.name.width, `${at}: its name has 3rem at least`).toBeGreaterThanOrEqual(3 * s.rem - 0.5);
+  expect(s.name.height, `${at}: its name is drawn`).toBeGreaterThan(0);
+  expect(s.name.right, `${at}: its name ends inside its row`).toBeLessThanOrEqual(s.row.right + 0.5);
+  expect(s.nameHit, `${at}: the pointer on its name finds its name`).toBe(true);
+  if (kind.count) expect(s.count?.width ?? 0, `${at}: its count is shown`).toBeGreaterThan(0);
+  if (kind.start)
+    expect(
+      s.controls.some((c) => c.label.startsWith('Start ')),
+      `${at}: its Start is shown`,
+    ).toBe(true);
+  for (const c of s.controls) {
+    expect(over(s.name, c.rect), `${at}: “${c.label}” lies over its name`).toBe(false);
+    if (s.count) expect(over(s.count, c.rect), `${at}: “${c.label}” lies over its count`).toBe(false);
+    expect(c.rect.right, `${at}: “${c.label}” inside the column`).toBeLessThanOrEqual(s.column.right + 0.5);
+    expect(c.rect.top, `${at}: “${c.label}” inside its row`).toBeGreaterThanOrEqual(s.row.top - 0.5);
+    expect(c.rect.bottom, `${at}: “${c.label}” inside its row`).toBeLessThanOrEqual(s.row.bottom + 0.5);
+    expect(c.hit, `${at}: “${c.label}” takes the pointer`).toBe(true);
+  }
+}
+
+/** Each kind of row idle, chosen and under the pointer, in the layout as it is now. */
+async function everyRow(win: Page, ids: Ids, where: string, pro: boolean): Promise<Record<string, number>> {
+  const widths: Record<string, number> = {};
+  await folderOpen(win, ids);
+  for (const kind of ROWS) {
+    const id = ids[kind.key];
+    const row = rowOf(win, id);
+    const name = row.getByTestId('playlist-node-name');
+    // Idle: another row chosen, the pointer elsewhere.
+    await rowOf(win, ids.filler).getByTestId('playlist-node-name').click();
+    await expect(row).not.toHaveAttribute('aria-current', 'true');
+    await pointerAway(win);
+    await row.scrollIntoViewIfNeeded();
+    const idle = await seen(win, id);
+    expect(idle.scrolls, `${where}: the playlists scroll (a scrollbar where the system draws one)`).toBe(
+      true,
+    );
+    check(idle, where, kind, 'idle');
+    widths[`${kind.key} (scrollbar ${String(idle.scrollbar)})`] = Math.round(idle.name.width);
+    // Chosen with the pointer on its visible name (repeat-slides.spec.ts:171's own step), then the pointer away.
+    await name.click();
+    await expect(row).toHaveAttribute('aria-current', 'true');
+    if (pro && kind.key === 'repeat')
+      await expect(win.getByTestId('playlist-title')).toHaveText('Placeholder Hall Pictures');
+    await pointerAway(win);
+    await row.scrollIntoViewIfNeeded();
+    const chosen = await seen(win, id);
+    check(chosen, where, kind, 'chosen');
+    expect(
+      chosen.controls.map((c) => c.label.split(' ')[0]),
+      `${where}, ${kind.what}, chosen: Rename and Delete shown`,
+    ).toEqual(expect.arrayContaining(['Rename', 'Delete']));
+    // Under the pointer: the mouse's ⋯ too.
+    await name.hover();
+    const hovered = await seen(win, id);
+    check(hovered, where, kind, 'under the pointer');
+    expect(
+      hovered.controls.some((c) => c.label.startsWith('More for ')),
+      `${where}, ${kind.what}, under the pointer: ⋯ shown`,
+    ).toBe(true);
+    // The same size, idle, chosen and hovered.
+    for (const other of [chosen, hovered]) {
+      expect(other.row.height, `${where}, ${kind.what}: the row keeps its height`).toBeCloseTo(
+        idle.row.height,
+        1,
+      );
+      expect(other.row.width, `${where}, ${kind.what}: the row keeps its width`).toBeCloseTo(
+        idle.row.width,
+        1,
+      );
+    }
+  }
+  return widths;
+}
+
+test('Pro Mode, narrow playlists (1024 × 645 as it opens, and the playlists at their least there and at 1410 × 900), with a scrollbar: every kind of row keeps 3rem of its name, never under its buttons, idle, chosen and under the pointer', async () => {
+  test.setTimeout(240_000);
+  const { app } = await launchApp();
+  try {
+    const win = await operatorPage(app);
+    await operatorReady(win);
+    const ids = await makeRows(win);
+    for (const { size, least, where } of [
+      { size: CI_WINDOW, least: false, where: '1024 × 645, the playlists as they open' },
+      { size: CI_WINDOW, least: true, where: '1024 × 645, the playlists at their least' },
+      { size: OWNERS_WINDOW, least: true, where: '1410 × 900, the playlists at their least' },
+    ]) {
+      await layout(app, win, size, least);
+      const widths = await everyRow(win, ids, where, true);
+      test
+        .info()
+        .annotations.push({ type: 'name widths (px)', description: `${where}: ${JSON.stringify(widths)}` });
+    }
+  } finally {
+    await app.close();
+  }
+});
+
+test('Simple Mode, the playlists at their least in 1024 × 645, with a scrollbar: every kind of row keeps 3rem of its name, never under its buttons, idle, chosen and under the pointer', async () => {
+  test.setTimeout(180_000);
+  const { app } = await launchApp();
+  try {
+    const win = await operatorPage(app);
+    await operatorReady(win);
+    const ids = await makeRows(win);
+    await win.evaluate(() => (globalThis as PageGlobals).drashti.app.setMode('simple'));
+    await expect(win.getByTestId('simple-mode')).toBeVisible();
+    await layout(app, win, CI_WINDOW, true);
+    const where = 'Simple Mode, 1024 × 645, the playlists at their least';
+    const widths = await everyRow(win, ids, where, false);
+    test
+      .info()
+      .annotations.push({ type: 'name widths (px)', description: `${where}: ${JSON.stringify(widths)}` });
+  } finally {
+    await app.close();
+  }
+});
+
+test('a wide column (1410 × 900, the playlists as they open): every kind of row is one 32 px line as before, its name and its end buttons centred on it', async () => {
+  test.setTimeout(120_000);
+  const { app } = await launchApp();
+  try {
+    const win = await operatorPage(app);
+    await operatorReady(win);
+    const ids = await makeRows(win);
+    await layout(app, win, OWNERS_WINDOW, false);
+    await expect(playlistsSplitter(win)).toHaveAttribute('aria-valuenow', '300');
+    await folderOpen(win, ids);
+    for (const kind of ROWS) {
+      const row = rowOf(win, ids[kind.key]);
+      await row.getByTestId('playlist-node-name').hover();
+      const s = await seen(win, ids[kind.key]);
+      const where = `1410 × 900, ${kind.what}, under the pointer`;
+      check(s, '1410 × 900', kind, 'under the pointer');
+      expect(s.row.height, `${where}: one 2rem line`).toBeCloseTo(2 * s.rem, 1);
+      const middle = (r: Rect) => (r.top + r.bottom) / 2;
+      expect(Math.abs(middle(s.name) - middle(s.row)), `${where}: its name centred`).toBeLessThanOrEqual(1);
+      for (const c of s.controls)
+        expect(
+          Math.abs(middle(c.rect) - middle(s.row)),
+          `${where}: “${c.label}” centred`,
+        ).toBeLessThanOrEqual(1);
+    }
+  } finally {
+    await app.close();
+  }
+});
