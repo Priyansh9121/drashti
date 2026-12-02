@@ -7,6 +7,7 @@ import { useCaptionAvoidance } from './caption-avoidance';
 import type { EngineState } from '../../../shared/engine/state';
 import type { Size } from '../../../shared/scaling';
 import type { Lang } from '../../../shared/model';
+import { exceptStudioFaces, onFontArrival } from './font-arrivals';
 import { fontFamilyFor, HTML_LANG } from './fonts';
 
 /**
@@ -66,11 +67,12 @@ export function CaptionsView({
     const observer = new ResizeObserver(fit);
     // Observe the outside width; changing the text's font must not schedule a fitting loop.
     if (band.current) observer.observe(band.current);
-    document.fonts.addEventListener('loadingdone', fit);
+    // Its words are in the bundled fonts (fontFamilyFor(null, language)): not the studio's faces alone (R03).
+    const unheard = onFontArrival(exceptStudioFaces, fit);
     return () => {
       live = false;
       observer.disconnect();
-      document.fonts.removeEventListener('loadingdone', fit);
+      unheard();
     };
   }, [fitEnabled, captionText, px, canvas.width]);
   if (!captions) return null;
