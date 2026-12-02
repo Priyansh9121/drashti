@@ -76,7 +76,9 @@ describe('a deck imported on this computer (security PATH-4)', () => {
     expect(existsSync(copy)).toBe(false);
     writeFileSync(deck, makeZip([{ name: 'ppt/slides/_rels/slide1.xml.rels', data: remote, deflate: true }]));
     expect(await withoutRemoteLinks(deck, copy)).toBe(1);
-    const rels = (await readZipEntries(copy, () => true)).get('ppt/slides/_rels/slide1.xml.rels')?.toString('utf8');
+    const rels = (await readZipEntries(copy, () => true))
+      .get('ppt/slides/_rels/slide1.xml.rels')
+      ?.toString('utf8');
     expect(rels).not.toContain('placeholder.invalid');
     expect(rels).toContain('file:///Users/placeholder/Private%20clip.mp4');
   });

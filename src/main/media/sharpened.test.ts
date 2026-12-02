@@ -313,7 +313,12 @@ describe('sharpened copies', () => {
       const read: string[] = [];
       const t = setUp(
         [
-          { ...A(0.5), mediaId: 'climbs', sha256: 'dd'.repeat(32), path: join('..', basename(outside), 'private.jpg') },
+          {
+            ...A(0.5),
+            mediaId: 'climbs',
+            sha256: 'dd'.repeat(32),
+            path: join('..', basename(outside), 'private.jpg'),
+          },
           { ...A(0.5), mediaId: 'linked', sha256: 'ee'.repeat(32), path: 'away/private.jpg' },
           B(0.5),
         ],
