@@ -264,7 +264,7 @@ for (const mode of ['pro', 'simple'] as const) {
     }
   });
 
-  test(`${mode}: viewport clamping preserves the preference, while narrow Enter and double-click persist the clamped reset`, async () => {
+  test(`${mode}: viewport clamping preserves the preference, and narrow Enter and double-click store the default, shown clamped`, async () => {
     const { app } = await launchApp();
     try {
       const win = await operatorPage(app);
@@ -297,11 +297,12 @@ for (const mode of ['pro', 'simple'] as const) {
         await storedIs(300);
         if (reset === 'Enter') await splitter.press('Enter');
         else await splitter.dblclick();
+        // U02 (the lead's ruling A, 2 Dec): the default is stored; the narrow window shows it clamped, a wider one whole.
         await widthIs(win, 364);
-        await storedIs(364);
+        await storedIs(380);
         await resize(app, win, 1040, 380);
-        await widthIs(win, 364);
-        await storedIs(364);
+        await widthIs(win, 380);
+        await storedIs(380);
         if (reset === 'Enter') await splitter.press('Enter');
         else await splitter.dblclick();
         await widthIs(win, 380);
