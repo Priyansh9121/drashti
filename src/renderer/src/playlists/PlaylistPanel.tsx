@@ -58,6 +58,7 @@ import {
   addToLibraryFolder,
   importIntoLibraryFolder,
   libraryFolderDestination,
+  clickPlaylist,
   createNode,
   duplicatePlaylist,
   createRepeatPlaylist,
@@ -400,7 +401,7 @@ function PlaylistTree({ platform, simple }: { platform: string; simple: boolean 
                     }
                     usePlaylists.setState({ markedNodes: [node.id], nodeAnchor: node.id });
                     if (node.isFolder) toggleFolder(node.id);
-                    else void openPlaylist(node.id);
+                    else void clickPlaylist(node.id);
                   }}
                   onContextMenu={(e) => {
                     openMenu(e, node);
