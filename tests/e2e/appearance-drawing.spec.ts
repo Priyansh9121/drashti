@@ -202,7 +202,9 @@ function newWaysToDraw(page: Page) {
             pseudo === '::after' &&
             st.animationName === 'live-surface-drift' &&
             el.matches(
-              '[data-testid="column-left"], [data-testid="column-middle"], [data-testid="column-left"] > [data-depth-column-content], [data-testid="column-middle"] > [data-depth-column-content], [data-testid="column-left"] [data-strip], [data-testid="column-middle"] [data-strip]',
+              // The middle's host is its direct main in every look (live-surfaces.css, CI run 46805865714): the
+              // column itself is no host, so a light on it is reported as a new way of drawing (a second light).
+              '[data-testid="column-left"], [data-testid="column-middle"] > main, [data-testid="column-left"] > [data-depth-column-content], [data-testid="column-middle"] > [data-depth-column-content], [data-testid="column-left"] [data-strip], [data-testid="column-middle"] [data-strip]',
             );
           if (surface) {
             const root = document.documentElement.dataset;
@@ -274,6 +276,32 @@ function newWaysToDraw(page: Page) {
         if (pseudo === null && el instanceof SVGElement && `${st.fill} ${st.stroke}`.includes('url('))
           found.push(`${name(el, pseudo)}: a shape filled with a gradient`);
       }
+    }
+    // Wherever the surface light is on, the middle's is drawn, on its direct main, and only there: the column's own
+    // ::after (its host before CI run 46805865714) draws nothing, so the middle never has two lights.
+    const html = document.documentElement.dataset;
+    const lit =
+      html['chip'] === 'yes' &&
+      html['opened'] !== undefined &&
+      html['moving'] === 'on' &&
+      (html['interfaceMotion'] === 'calm' || html['interfaceMotion'] === 'lively') &&
+      !matchMedia('(prefers-reduced-motion: reduce)').matches &&
+      !matchMedia('(forced-colors: active)').matches &&
+      (html['liveSurfaces'] === 'moving' || html['liveSurfaces'] === 'paused');
+    const middle = document.querySelector('[data-testid="column-middle"]');
+    if (lit && middle) {
+      const host = middle.querySelector(':scope > main');
+      const light = host ? getComputedStyle(host, '::after') : null;
+      if (
+        !light ||
+        light.content !== '""' ||
+        light.animationName !== 'live-surface-drift' ||
+        !light.backgroundImage.includes('gradient(')
+      )
+        found.push("column-middle > main::after: the middle's surface light is not drawn on its host");
+      const old = getComputedStyle(middle, '::after');
+      if (old.content !== 'none' || old.animationName !== 'none' || old.backgroundImage !== 'none')
+        found.push('column-middle::after: the old surface host still draws (a second light)');
     }
     return [...new Set(found)];
   });

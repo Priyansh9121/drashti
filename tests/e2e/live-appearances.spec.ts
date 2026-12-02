@@ -92,8 +92,51 @@ test('a live appearance lights the ground and panel headings by transform alone,
       }),
     );
     expect(animationsOnControls).toEqual([]);
-    const middle = win.getByTestId('column-middle');
-    expect(await middle.evaluate((el) => getComputedStyle(el, '::after').pointerEvents)).toBe('none');
+    // The middle's light moved from the column itself to its direct main (live-surfaces.css; CI run 46805865714): it
+    // is drawn there, as pointer-free decoration below the content on one running timeline, and the column's own
+    // ::after draws nothing and has no timeline, so the middle never has two lights.
+    const middle = await win.getByTestId('column-middle').evaluate((column) => {
+      const host = column.querySelector(':scope > main');
+      const light = host ? getComputedStyle(host, '::after') : null;
+      const old = getComputedStyle(column, '::after');
+      const timelines = (target: Element | null) =>
+        document
+          .getAnimations()
+          .filter(
+            (a) =>
+              a instanceof CSSAnimation &&
+              a.animationName === 'live-surface-drift' &&
+              (a.effect as KeyframeEffect | null)?.target === target &&
+              (a.effect as KeyframeEffect | null)?.pseudoElement === '::after',
+          )
+          .map((a) => a.playState);
+      return {
+        light: light && {
+          content: light.content,
+          pointerEvents: light.pointerEvents,
+          position: light.position,
+          zIndex: light.zIndex,
+          animationName: light.animationName,
+          gradient: light.backgroundImage.includes('gradient('),
+        },
+        timelines: timelines(host),
+        old: { content: old.content, animationName: old.animationName, backgroundImage: old.backgroundImage },
+        oldTimelines: timelines(column),
+      };
+    });
+    expect(middle).toEqual({
+      light: {
+        content: '""',
+        pointerEvents: 'none',
+        position: 'absolute',
+        zIndex: '-1',
+        animationName: 'live-surface-drift',
+        gradient: true,
+      },
+      timelines: ['running'],
+      old: { content: 'none', animationName: 'none', backgroundImage: 'none' },
+      oldTimelines: [],
+    });
   } finally {
     await app.close();
   }

@@ -2,7 +2,8 @@
  * Slow light on a live appearance’s operator ground and panel headings. Only the decorative pseudo-element
  * moves; its colours are existing measured surfaces, never a white overlay on readable content. The gradient
  * stays within its host even at the ends of its travel, with no clipping, filters or additional paint effects.
- * The LIVE column and the show’s controls retain their own surfaces.
+ * The LIVE column and the show’s controls retain their own surfaces. The middle's light is its direct main's in every
+ * look (operator/Layout.tsx: the middle has no content wrapper), never also the middle column's own: one light, not two.
  */
 @media (prefers-reduced-motion: no-preference) and (forced-colors: none) {
   :root[data-live-surfaces][data-opened][data-chip='yes'][data-moving='on']:is(
@@ -11,7 +12,6 @@
     )
     :is(
       :root[data-window-look='flat'] [data-testid='column-left']:not(:has(> [data-depth-column-content])),
-      :root[data-window-look='flat'] [data-testid='column-middle']:not(:has(> [data-depth-column-content])),
       [data-testid='column-left'] > [data-depth-column-content],
       [data-testid='column-middle'] > [data-depth-column-content],
       [data-testid='column-middle'] > main,
@@ -27,7 +27,6 @@
     )
     :is(
       :root[data-window-look='flat'] [data-testid='column-left']:not(:has(> [data-depth-column-content])),
-      :root[data-window-look='flat'] [data-testid='column-middle']:not(:has(> [data-depth-column-content])),
       [data-testid='column-left'] > [data-depth-column-content],
       [data-testid='column-middle'] > [data-depth-column-content],
       [data-testid='column-middle'] > main,
@@ -51,7 +50,6 @@
   :root:is([data-live-surfaces='paused'], [data-window-visible='no'])
     :is(
       :root[data-window-look='flat'] [data-testid='column-left']:not(:has(> [data-depth-column-content])),
-      :root[data-window-look='flat'] [data-testid='column-middle']:not(:has(> [data-depth-column-content])),
       [data-testid='column-left'] > [data-depth-column-content],
       [data-testid='column-middle'] > [data-depth-column-content],
       [data-testid='column-middle'] > main,
