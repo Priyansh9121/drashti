@@ -115,8 +115,6 @@ describe('the phone rule (QA23-PHONE-1)', () => {
       'switch',
       'inputs',
       'input.add',
-      'windows',
-      'window.show',
       'midi',
       'midi.learn',
       'library.new',

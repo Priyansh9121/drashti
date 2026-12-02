@@ -9,9 +9,9 @@ import { playbackSpanMs } from './media';
  * up (shared/engine/state.ts nothingUp): a still slide, a picture, a message, music. The Wallpaper covers what is up
  * without taking it off, so with the owner's Wallpaper up over a slide a save never began, its row saying only
  * Preparing. They make their video at the computer's lowest priority, so only what plays holds them now: a video (a
- * file, a video input or another app's window) or a sound playing, whose playing the work could disturb, the
- * stream on air, or a recording. A still slide, a picture, the Wallpaper, black-out, a message, the ticker, a lower
- * third, a timer, or a video or sound paused never does. Each wait is said plainly, as the operator reads it.
+ * file or a video input) or a sound playing, whose playing the work could disturb, the stream on air, or a recording. A
+ * still slide, a picture, the Wallpaper, black-out, a message, the ticker, a lower third, a timer, or a video or sound
+ * paused never does. Each wait is said plainly, as the operator reads it.
  *
  * alpha.23 (the save-trim review's SHOULD-2): nor does a video or a sound that does not go round once it has played to
  * its end point. It may stay up there with nothing changing on LIVE: When it ends → Freeze keeps its last picture, as
@@ -157,9 +157,9 @@ export function playingHolds(
   // screens.
   if (state.videoCrossfade || state.videoStart) return 'video';
   const { background, pip } = state.layers;
-  // Live pictures: a video input or another app's window, as the background or in the box.
-  if (background?.kind === 'input' || background?.kind === 'window') return 'video';
-  if (pip?.source.kind === 'input' || pip?.source.kind === 'window') return 'video';
+  // Live pictures: a video input, as the background or in the box.
+  if (background?.kind === 'input') return 'video';
+  if (pip?.source.kind === 'input') return 'video';
   const playing = stillPlaying(state, now);
   if (playing.some((p) => p.ref.layer !== 'audio' && p.sound !== true)) return 'video';
   if (playing.length > 0) return 'sound';

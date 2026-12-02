@@ -153,8 +153,7 @@ export function ControllerView({ view }: { view: SharedView }) {
                           ? `Slide ${String(state.live.slideIndex + 1)} of ${String(state.live.slideCount)}`
                           : 'No slide up'}
                 </p>
-                {(state.layers.background?.kind === 'input' ||
-                  state.layers.background?.kind === 'window') && (
+                {state.layers.background?.kind === 'input' && (
                   <p className="text-xs text-muted">{state.layers.background.name} is on Main.</p>
                 )}
               </div>

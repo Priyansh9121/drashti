@@ -863,16 +863,7 @@ describe('Simple Mode Features (alpha.22): a chosen tool’s operate actions, an
 
   it('each tool’s operate requests are Pro Mode’s until it is chosen: locked, never one of Simple Mode’s own offers', () => {
     expect(Object.keys(SIMPLE_FEATURE_CHANNELS).sort()).toEqual([...ALL].sort());
-    expect(SIMPLE_FEATURE_CHANNELS['show-a-window']).toEqual([
-      IPC.liveWindow.list,
-      IPC.liveWindow.show,
-      IPC.liveWindow.access,
-    ]);
-    expect(SIMPLE_FEATURE_CHANNELS['picture-in-picture']).toEqual([
-      IPC.pip.savePlace,
-      IPC.liveWindow.list,
-      IPC.liveWindow.access,
-    ]);
+    expect(SIMPLE_FEATURE_CHANNELS['picture-in-picture']).toEqual([IPC.pip.savePlace]);
     expect(SIMPLE_FEATURE_CHANNELS['video-inputs']).toEqual([IPC.videoInputs.choose]);
     expect(SIMPLE_FEATURE_CHANNELS.timers).toEqual([IPC.timers.startCountdown]);
     // Messages, Lower Thirds and the Stage screen's message and timers run through engine commands Simple Mode never
@@ -900,13 +891,7 @@ describe('Simple Mode Features (alpha.22): a chosen tool’s operate actions, an
   });
 
   it('a chosen tool’s requests run from the window; another’s stay refused', () => {
-    expect(runs(['show-a-window'], IPC.liveWindow.show, 'window:1')).toBe(true);
-    expect(runs(['show-a-window'], IPC.liveWindow.list)).toBe(true);
-    expect(runs(['show-a-window'], IPC.videoInputs.choose, 'input-1')).toBe(false);
-    expect(runs(['video-inputs'], IPC.liveWindow.show, 'window:1')).toBe(false);
-    // Picture in Picture's window choice reads the same list Show a Window… does.
-    expect(runs(['picture-in-picture'], IPC.liveWindow.list)).toBe(true);
-    expect(runs(['picture-in-picture'], IPC.liveWindow.show, 'window:1')).toBe(false);
+    expect(runs(['picture-in-picture'], IPC.videoInputs.choose, 'input-1')).toBe(false);
     expect(runs(['picture-in-picture'], IPC.pip.savePlace, { corner: 'top-left' })).toBe(true);
     expect(runs(['video-inputs'], IPC.videoInputs.choose, 'input-1')).toBe(true);
     expect(runs(['messages'], IPC.videoInputs.choose, 'input-1')).toBe(false);

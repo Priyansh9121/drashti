@@ -429,10 +429,7 @@ import { SABHA_FLOW_LIMITS } from '../shared/sabha-flow';
 import { OPENING_MS, OPENING_START_HOLD_MS } from '../shared/opening';
 import { applyStreamSessionSecurity, createProgramWindow, STREAM_PARTITION } from './stream/program-window';
 import { StreamPageWarmUp } from './stream/stream-warm';
-import { LiveWindowService } from './live-window/live-window-service';
-import { electronWindowSources } from './live-window/electron-sources';
-import { standInWindowSources } from './live-window/stand-in-sources';
-import { applyCaptureRules } from './live-window/capture-rules';
+import { applyCaptureRules } from './stream/capture-rules';
 import { PipPlaces } from './pip/pip-places';
 import { VideoInputsService } from './video-inputs/video-inputs-service';
 import { electronCamera } from './video-inputs/electron-camera';
@@ -441,7 +438,6 @@ import { videoOutSender } from './video-out/sender';
 import { spawnVideoOutWorker, videoOutChannel } from './video-out/spawn';
 import { VideoOutService } from './video-out/video-out-service';
 import { startAccessList } from './access/access-list-main';
-import { openPlaceholderMeeting, PLACEHOLDER_MEETING } from './live-window/placeholder';
 import { StreamService } from './stream/stream-service';
 import { onFat } from './stream/recording-drive';
 import { Leftovers, leftoversFile } from './system/leftovers';
@@ -1406,8 +1402,6 @@ type PerfRun = Parameters<typeof runPerformanceTest>[0] & {
   setMovement: (movement: Movement) => void;
   /** The window for Zoom (DRASHTI_PERF_ZOOM, Session 48). */
   zoom: { open(): void };
-  /** live-window (Session 48): the placeholder meeting up as the background; false without the stand-in. */
-  showPlaceholderWindow: () => Promise<boolean>;
   /** The stream's page while it is open. */
   program: () => Pick<Electron.BrowserWindow, 'webContents'> | null;
 };
@@ -1426,12 +1420,7 @@ async function runPerformanceTestWithScenario(ctx: PerfRun): ReturnType<typeof r
     outputs: ctx.outputs,
     sharpened: ctx.library.sharpened,
     setMovement: ctx.setMovement,
-    showPlaceholderWindow: ctx.showPlaceholderWindow,
     program: ctx.program,
-    withoutWindow: sw('DRASHTI_PERF_NO_WINDOW') === '1',
-    streamSlides: () => {
-      ctx.stream.setLayout('slides');
-    },
     operator: ctx.operator,
     // The animations scenario's second hall screen and stage screen (Session 57, DK-6 and DK-2): pretend displays,
     // only under the motion probe's test switch, never in an installed Drashti.
@@ -1839,11 +1828,8 @@ function start(): void {
     log: permissionLog,
     // MIDI controllers: the operator window's page only (never SysEx).
     isOperator: (contents) => contents !== null && contents.id === operatorWindow?.webContents.id,
-    // A screen's picture (Session 48): a screen's page that just asked for the window up as the background,
-    // or the window for Zoom (the stream's picture).
-    mayCapture: (contents) =>
-      contents !== null &&
-      ((zoomWindow?.isZoomPage(contents) ?? false) || (liveWindows?.mayCapture(contents.mainFrame) ?? false)),
+    // A screen's picture (Session 48): the window for Zoom (the stream's picture), nothing else.
+    mayCapture: (contents) => contents !== null && (zoomWindow?.isZoomPage(contents) ?? false),
     // A camera for a video input (Session 50), video alone: the operator window's page (its LIVE picture, Media's
     // small live pictures) and every output of this computer (audience, stage, key and fill), each known by its
     // window and its address (windows/security.ts cameraAllowed). Nothing else in this session ever gets one (the
@@ -1864,7 +1850,7 @@ function start(): void {
   });
   // A screen's picture (getDisplayMedia, Session 48): only what the main process decides for that page.
   applyCaptureRules(session.defaultSession, {
-    grant: (frame) => zoomWindow?.grantFor(frame) ?? liveWindows?.grantFor(frame) ?? null,
+    grant: (frame) => zoomWindow?.grantFor(frame) ?? null,
     log: permissionLog,
   });
   const audioSession = session.fromPartition(AUDIO_PARTITION);
@@ -1881,9 +1867,6 @@ function start(): void {
     logCapture: (line) => {
       log.info(line);
     },
-    // Another app's window as the background (Session 48): the stream draws it too, where the hall's does.
-    // Only a page that asked is given it (and only the screens' pages may ask: IPC.liveWindow.ask).
-    liveWindow: (frame) => liveWindows?.grantFor(frame) ?? null,
   });
   // A hung window's JavaScript stack, for the log (Sessions 31–36, ROB-1): every session's own pages.
   for (const pages of [session.defaultSession, audioSession, streamSession]) allowHangStacks(pages);
@@ -2251,7 +2234,6 @@ function start(): void {
       pictureOpaque: (mediaId) => pictureOpaque(mediaId),
       // The picture-in-picture box (Session 50): what it holds, from the main process's own lists.
       mediaKind: (mediaId) => mediaKind(mediaId),
-      windows: (id) => liveWindows?.offeredWindow(id) ?? null,
       pipPlace: () => pipPlaces.place(),
       // A video input by its id, from this computer's list (Session 50): showInput and the picture-in-picture box
       // find it only there.
@@ -3038,7 +3020,7 @@ function start(): void {
   // Live's copy (alpha.23, lower-thirds/live-copy.ts): with no audience screen showing on this computer, the screens'
   // page drawn off screen (960 x 540, once a second, muted) for Live's still, open only while Live asks for one. It is
   // no screen: never in the screens' lists (so never counted, never a node's, never waited for by a video cue), every
-  // output report refused from it, no camera or window capture (cameraPage, screenPage), and no warm-up.
+  // output report refused from it, no camera (cameraPage), and no warm-up.
   let liveCopyWindow: BrowserWindow | null = null;
   const liveCopy = new LiveCopy({
     open: (gone) => {
@@ -3475,8 +3457,7 @@ function start(): void {
     },
   });
   let stream: StreamService | null = null;
-  // Show a Window… and the window for Zoom (Session 48): made with the stream, below.
-  let liveWindows: LiveWindowService | null = null;
+  // The window for Zoom (Session 48): made with the stream, below.
   let zoomWindow: ZoomWindow | null = null;
   // Video out (x30): the stream's picture to other software, made with the stream, below.
   let videoOutService: VideoOutService | null = null;
@@ -3880,18 +3861,14 @@ function start(): void {
       pip: put.pip,
       stageMessage: put.stageMessage,
       timers: put.timers,
-      window: put.window,
-      pipWindow: put.pipWindow,
       input: put.input,
       inputGone: put.inputGone,
       pipInputGone: put.pipInputGone ?? null,
     };
-    // Ids and counts only in the log (the notice itself names the presentation, and a window: its name can
-    // be anything, an inbox's say, Session 48; the picture-in-picture box's too, and a video input, Session 50).
+    // Ids and counts only in the log (the notice itself names the presentation, and a video input, Session 50:
+    // its name can be anything).
     const {
       slide: slideBack,
-      window: windowName,
-      pipWindow: boxWindowName,
       input: inputName,
       inputGone: inputNotListed,
       pipInputGone: boxInputNotListed,
@@ -3906,8 +3883,6 @@ function start(): void {
         slideGone: recovery.slideGone,
         playlistItem: saved.playlist?.itemId ?? null,
         ...alsoBack,
-        windowNotPutBack: windowName !== null,
-        boxWindowNotPutBack: boxWindowName !== null,
         inputPutBack: inputName !== null,
         inputNotListed: inputNotListed !== null,
         boxInputNotListed: boxInputNotListed !== undefined,
@@ -3932,12 +3907,9 @@ function start(): void {
             }
           : null,
       slideGone,
-      background:
-        old.background !== null && old.background.kind !== 'window' && old.background.kind !== 'input',
-      window: old.background?.kind === 'window' ? old.background.name : null,
-      // The picture-in-picture box (Session 50): a window in it named apart, as the background's is.
-      pip: old.pip !== null && old.pip.source.kind !== 'window',
-      pipWindow: old.pip?.source.kind === 'window' ? old.pip.source.name : null,
+      background: old.background !== null && old.background.kind !== 'input',
+      // The picture-in-picture box (Session 50).
+      pip: old.pip !== null,
       input: old.background?.kind === 'input' ? old.background.name : null,
       blackout: old.blackout,
       wallpaper: old.wallpaper,
@@ -4811,37 +4783,6 @@ function start(): void {
   handle(IPC.captionClean.export, (e) =>
     fromOperator(e) ? captionClean.exportFile() : captionCleanElsewhere(),
   );
-
-  // ---- another app's window as the background (Session 48) -------------------
-  // Tests only (never a packaged Drashti): windows the test opens, titled "Placeholder…", stand in for other
-  // apps' (no test may need Screen Recording, or see the computer's own windows).
-  const windowStandIn = packaged() ? undefined : sw('DRASHTI_TEST_WINDOW_STANDIN');
-  const shownWindows = new LiveWindowService({
-    sources: windowStandIn
-      ? standInWindowSources(windowStandIn, (line) => {
-          log.info(line);
-        })
-      : electronWindowSources(process.platform),
-    showWindow: (window) => engine.showWindow(window),
-    background: () => engine.current.layers.background,
-    // A window in the picture-in-picture box (Session 50) is up too: the screens' pages may ask for it.
-    pip: () => engine.current.layers.pip,
-    changed: (status) => {
-      sendToOperator(IPC.liveWindow.changed, status);
-    },
-    log: (level, message) => {
-      if (level === 'warn') log.warn(message);
-      else log.info(message);
-    },
-    now: Date.now,
-  });
-  liveWindows = shownWindows;
-  engine.onChange(() => {
-    shownWindows.follow();
-  });
-  stops.add('shown window', () => {
-    shownWindows.close();
-  });
 
   // Show a Stream Link… (alpha.20 to alpha.25) is gone (the owner's item 5). Its local streams' folders, which alpha.25
   // emptied at each start, go once more here so an updated computer keeps nothing of them (its FFmpeg, if a crash left
@@ -7437,8 +7378,8 @@ function start(): void {
           return null;
         }
         // No hall screen showing here: Live's copy (opened now if it is not open). While its page loads, "Getting the
-        // live picture…" once; then each new picture, saying what is live that it cannot draw (a video input,
-        // another app's window); the same picture again is not sent.
+        // live picture…" once; then each new picture, saying what is live that it cannot draw (a video input); the same
+        // picture again is not sent.
         const drawn = liveCopy.still();
         if (drawn === WAITING) {
           if (copyWaitingSaid) return undefined;
@@ -7985,10 +7926,6 @@ function start(): void {
         add: (fields) => inputs.add(fields),
         update: (id, fields) => inputs.update(id, fields),
         remove: (id) => inputs.remove(id),
-      },
-      windows: {
-        list: () => shownWindows.list(),
-        show: (id) => shownWindows.show(id),
       },
       queue: {
         view: () => announcements.view(),
@@ -9921,24 +9858,6 @@ function start(): void {
     youtubeAsks(e) ? youtube.endBroadcast(profileId) : notYouTube,
   );
 
-  // ---- Show a Window… (Session 48) ------------------------------------------------
-  const notOperatorWindow = 'Only the operator window can show another app’s window.';
-  handle(IPC.liveWindow.list, (e) =>
-    fromOperator(e)
-      ? shownWindows.list()
-      : { ok: false as const, reason: 'unlisted' as const, message: notOperatorWindow },
-  );
-  handle(IPC.liveWindow.show, (e, id) =>
-    fromOperator(e) && typeof id === 'string'
-      ? shownWindows.show(id)
-      : { ok: false as const, message: notOperatorWindow },
-  );
-  handle(IPC.liveWindow.access, (e) => {
-    if (fromOperator(e)) void shownWindows.askAccess();
-    return null;
-  });
-  handle(IPC.liveWindow.status, () => shownWindows.current());
-
   // ---- picture in picture's remembered place (Session 50) --------------------------------------
   handle(IPC.pip.place, () => pipPlaces.place());
   // Locked in Simple Mode (simple-mode.ts) unless Picture in Picture is chosen for it (alpha.22); moving the box up
@@ -9970,24 +9889,6 @@ function start(): void {
     preview: isStagePreview(e.sender.id),
     screen: screenPage(e),
   });
-  handle(IPC.liveWindow.ask, (e, sourceId) => {
-    // The Stage preview never captures another app's window: it names it (alpha.23, QA23-STAGE8-1). Its page never
-    // asks; were it to, said in the log and refused.
-    const answer = liveAnswer('window', livePage(e));
-    if (answer === 'refused') {
-      log.warn('Show a Window: the Stage preview asked to capture the window: refused (it names it)');
-      return false;
-    }
-    return answer === 'yes' && typeof sourceId === 'string'
-      ? shownWindows.ask(e.senderFrame, sourceId)
-      : false;
-  });
-  handle(IPC.liveWindow.ended, (e, sourceId) => {
-    if (liveAnswer('window', livePage(e)) === 'yes' && typeof sourceId === 'string')
-      shownWindows.ended(sourceId);
-    return null;
-  });
-
   // ---- video inputs (Session 50) ----------------------------------------------------------
   // Naming them: the operator window, Pro Mode (Simple Mode locks these channels).
   const notOperatorInputs = {
@@ -11455,12 +11356,7 @@ function start(): void {
         operator: () => (operatorWindow && !operatorWindow.isDestroyed() ? operatorWindow : null),
         outputs: () => [...outputWindows.values()].filter((w) => !w.isDestroyed()),
         // Three outputs for that scenario (windowed, with two extra displays, on a runner).
-        // Two for live-window (Session 48: a window on two outputs and the stream).
-        ensureOutput: () =>
-          ensureTestOutput(
-            'Performance test',
-            perfScenario === 'three-outputs' ? 3 : perfScenario === 'live-window' ? 2 : 1,
-          ),
+        ensureOutput: () => ensureTestOutput('Performance test', perfScenario === 'three-outputs' ? 3 : 1),
         workerRunning: () =>
           app.getAppMetrics().some((m) => m.type === 'Utility' && m.name === 'Drashti import'),
         diagnostics: { loopDelay, handlerTimes, gc },
@@ -11488,14 +11384,6 @@ function start(): void {
           open: () => {
             zoom.open();
           },
-        },
-        // live-window (Session 48): the placeholder meeting, offered by the stand-in, chosen and shown.
-        showPlaceholderWindow: async () => {
-          if (!windowStandIn) return false;
-          await openPlaceholderMeeting();
-          const list = await shownWindows.list();
-          const offered = list.ok ? list.windows.find((w) => w.name === PLACEHOLDER_MEETING) : undefined;
-          return offered ? shownWindows.show(offered.id).ok : false;
         },
         program: () => {
           const contents = streaming.programContents();

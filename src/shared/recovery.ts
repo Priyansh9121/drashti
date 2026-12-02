@@ -29,15 +29,11 @@ export interface RecoveryNotice {
   ticker?: number;
   /** A lower third (Session 44). */
   lowerThird?: boolean;
-  /** The picture-in-picture box (Session 50): put back (or, too long ago, up then) holding anything but a window. */
+  /** The picture-in-picture box (Session 50): put back (or, too long ago, up then). */
   pip?: boolean;
   stageMessage?: boolean;
   /** Timers, running or paused. */
   timers?: number;
-  /** Another app's window that was the background (Session 48), by name: never put back, only said. */
-  window?: string | null;
-  /** Another app's window that was in the picture-in-picture box (Session 50), by name: the same. */
-  pipWindow?: string | null;
   /** The video input that was the background (Session 50), by name: put back (or, after a stop too long ago, said). */
   input?: string | null;
   /** A video input that was the background and was not there after the restart (Session 50), by name: only said. */
@@ -84,12 +80,8 @@ export function recoveryText(notice: RecoveryNotice): string {
   count(notice.timers, 'a timer', 'timers');
   if (notice.wallpaper) parts.push('the wallpaper');
   if (notice.blackout) parts.push('black-out');
-  const window = notice.window ?? null;
-  const boxWindow = notice.pipWindow ?? null;
   const gone = notice.slideGone ? ' The slide that was live is no longer in the library.' : '';
   if (notice.putBack === false) {
-    if (window !== null) parts.push(`the window “${window}”`);
-    if (boxWindow !== null) parts.push(`the window “${boxWindow}” in the picture-in-picture box`);
     const when = stoppedWhen(notice.savedAt);
     const hours = String(RECOVERY_MAX_AGE_MS / 3_600_000);
     const live = parts.length > 0 ? ` What was live then: ${joinParts(parts)}.` : '';
@@ -102,14 +94,6 @@ export function recoveryText(notice: RecoveryNotice): string {
     parts.length > 0
       ? `Drashti stopped unexpectedly and has put back what was live: ${joinParts(parts)}.`
       : 'Drashti stopped unexpectedly.';
-  const notBack =
-    window === null
-      ? ''
-      : ` The window “${window}” was on the screens and was not put back, as it may be gone: Show a Window… shows it again.`;
-  const boxNotBack =
-    boxWindow === null
-      ? ''
-      : ` The window “${boxWindow}” was in the picture-in-picture box and was not put back, as it may be gone.`;
   const inputGone = notice.inputGone ?? null;
   const notThere =
     inputGone === null
@@ -120,5 +104,5 @@ export function recoveryText(notice: RecoveryNotice): string {
     boxInputGone === null
       ? ''
       : ` The video input “${boxInputGone}” in the picture-in-picture box was not there after the restart, so the box was not put back.`;
-  return `${put}${gone}${notBack}${boxNotBack}${notThere}${boxNotThere}`;
+  return `${put}${gone}${notThere}${boxNotThere}`;
 }

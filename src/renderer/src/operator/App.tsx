@@ -56,13 +56,10 @@ import { EngineUnread } from './EngineUnread';
 import { NoSoundNotice } from '../stream/NoSoundNotice';
 import { StreamPageStopped } from '../stream/StreamPageStopped';
 import { SoundPlayerStopped } from './SoundPlayerStopped';
-import { LiveWindowNotice } from '../live-window/LiveWindowNotice';
-import { WindowPicker } from '../live-window/WindowPicker';
 import { ReadyDialog } from './ReadyDialog';
 import { QrSlideDialog } from '../library/QrSlideDialog';
 import { M3uReport } from '../playlists/m3u-actions';
 import { PipDialog } from './PipDialog';
-import { connectLiveWindow } from '../live-window/live-window-store';
 import { VideoInputDialog } from '../video-inputs/VideoInputDialog';
 import { VideoInputNotice } from '../video-inputs/VideoInputNotice';
 import { connectVideoInputs } from '../video-inputs/video-inputs-store';
@@ -97,7 +94,6 @@ import {
   openTool,
   PictureInPictureSection,
   QrCodeSection,
-  ShowAWindowSection,
   VideoInputsSection,
 } from './SetupTools';
 import { askWhereFilesGo, DropNewDialog } from '../playlists/DropNewDialog';
@@ -153,7 +149,6 @@ function useConnections(setInfo: (info: AppInfo) => void): void {
     connectScreenSwitches();
     connectKeepScreens();
     connectStream();
-    connectLiveWindow();
     connectVideoInputs();
     connectNetwork();
     connectOsc();
@@ -407,7 +402,6 @@ function ProApp({ info }: { info: AppInfo | null }) {
       <StreamPageStopped />
       {/* Drashti's sound stopped: its sound player kept failing (x53): in the flow too. */}
       <SoundPlayerStopped />
-      <LiveWindowNotice />
       <VideoInputNotice platform={platform} />
       <RecoveryBanner />
       {practising ? (
@@ -492,7 +486,6 @@ function ProApp({ info }: { info: AppInfo | null }) {
                   <LowerThirdsPanel platform={platform} />
                   {/* Each with its line and the button that opens its window (operator/SetupTools.tsx); the Tools
                   menu opens them too. */}
-                  <ShowAWindowSection />
                   <VideoInputsSection />
                   <PictureInPictureSection />
                   <QrCodeSection />
@@ -526,9 +519,8 @@ function ProApp({ info }: { info: AppInfo | null }) {
       <SetupWizard platform={platform} />
       <Welcome />
       <AppearanceDialog />
-      <WindowPicker platform={platform} />
       <VideoInputDialog platform={platform} />
-      <PipDialog platform={platform} />
+      <PipDialog />
       {/* Edit › Simple Mode Features… (alpha.22). */}
       <SimpleFeaturesDialog />
       {/* The MIDI controller's section, or Tools › MIDI Controller… (Session 60, x36). */}

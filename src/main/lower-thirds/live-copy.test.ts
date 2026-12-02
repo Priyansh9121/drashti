@@ -302,7 +302,7 @@ describe('what the copy cannot draw', () => {
   const pip = (source: NonNullable<Layers['pip']>['source']) =>
     ({ source, place: {}, swapped: false, shownAt: 0 }) as unknown as NonNullable<Layers['pip']>;
 
-  it('a video input or another app’s window, as the background or in the picture-in-picture box; nothing else', () => {
+  it('a video input, as the background or in the picture-in-picture box; nothing else', () => {
     expect(unseenInCopy(layers({}))).toEqual([]);
     expect(unseenInCopy(layers({ background: { kind: 'color', color: '#000000' } }))).toEqual([]);
     expect(
@@ -326,34 +326,27 @@ describe('what the copy cannot draw', () => {
         }),
       ),
     ).toEqual(['input']);
-    expect(
-      unseenInCopy(
-        layers({
-          background: { kind: 'window', sourceId: 'window:1:0', name: 'Placeholder app', startedAt: 0 },
-        }),
-      ),
-    ).toEqual(['window']);
     expect(unseenInCopy(layers({ pip: pip({ kind: 'slides' }) }))).toEqual([]);
     expect(unseenInCopy(layers({ pip: pip({ kind: 'media', mediaId: 'm', media: 'image' }) }))).toEqual([]);
     expect(
       unseenInCopy(layers({ pip: pip({ kind: 'input', inputId: 'i', name: 'Input 1', device: 'fake' }) })),
     ).toEqual(['input']);
+    // In both places: said once.
     expect(
       unseenInCopy(
         layers({
-          background: { kind: 'window', sourceId: 'window:1:0', name: 'Placeholder app', startedAt: 0 },
+          background: {
+            kind: 'input',
+            inputId: 'i',
+            name: 'Input 1',
+            device: 'fake',
+            fit: 'fit',
+            startedAt: 0,
+          },
           pip: pip({ kind: 'input', inputId: 'i', name: 'Input 1', device: 'fake' }),
         }),
       ),
-    ).toEqual(['window', 'input']);
-    expect(
-      unseenInCopy(
-        layers({
-          background: { kind: 'window', sourceId: 'window:1:0', name: 'Placeholder app', startedAt: 0 },
-          pip: pip({ kind: 'window', sourceId: 'window:2:0', name: 'Placeholder app 2' }),
-        }),
-      ),
-    ).toEqual(['window']);
+    ).toEqual(['input']);
   });
 });
 

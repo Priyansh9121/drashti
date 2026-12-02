@@ -188,10 +188,6 @@ function setup(options: { simple?: boolean; letIn?: boolean } = {}) {
         update: () => ({ ok: false, message: 'No.' }),
         remove: () => ({ ok: false, message: 'No.' }),
       },
-      windows: {
-        list: () => Promise.resolve({ ok: true, windows: [] }),
-        show: () => ({ ok: false }) as never,
-      },
       library: {
         newFromWords: () => ({ ok: false, message: 'No.' }),
         removePresentations: () => ({ ok: false, message: 'No.' }),

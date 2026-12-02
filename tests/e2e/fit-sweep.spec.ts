@@ -553,7 +553,7 @@ test('the lock window, Request Access and I Have a Token, at its least, at CI’
   }
 });
 
-test('the rarer windows and dialogs (Ready?, stage layouts and a template, Show a Window…, Updates, templates and a slot, timers, Books, Music, the Lower Thirds studio and the window for Zoom), each at its window’s least, at CI’s 1024 × 645 and at the owner’s 1410 × 900: nothing cut, over another or out of its box', async () => {
+test('the rarer windows and dialogs (Ready?, stage layouts and a template, Updates, templates and a slot, timers, Books, Music, the Lower Thirds studio and the window for Zoom), each at its window’s least, at CI’s 1024 × 645 and at the owner’s 1410 × 900: nothing cut, over another or out of its box', async () => {
   test.setTimeout(900_000);
   const release = await releaseServer({ '9.9.9': randomBytes(64 * 1024) }, '9.9.9');
   const { app } = await launchApp({
@@ -628,7 +628,6 @@ test('the rarer windows and dialogs (Ready?, stage layouts and a template, Show 
 
     await dialog('Ready?', win.getByTestId('ready-dialog'), () => win.getByTestId('open-ready').click());
     await dialog('Help › Check for Updates…', win.getByTestId('updates-dialog'), menu('check-for-updates'));
-    await dialog('Tools › Show a Window…', win.getByTestId('window-picker'), menu('tools-show-a-window'));
 
     // Screens › Edit stage layouts…, and New from a Template… in it.
     const screens = win.getByRole('dialog', { name: 'Screens', exact: true });

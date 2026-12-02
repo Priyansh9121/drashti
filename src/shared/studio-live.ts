@@ -10,8 +10,8 @@
 /** Where the still was taken: a hall screen's window on this computer, or Live's copy (no hall screen here). */
 export type StudioLiveSource = 'screen' | 'copy';
 
-/** What is live that Live's copy does not draw (it is no screen): a video input or another app's window. */
-export type LiveUnseen = 'input' | 'window';
+/** What is live that Live's copy does not draw (it is no screen): a video input. */
+export type LiveUnseen = 'input';
 
 /** main -> the studio while Live's copy opens (its page loading): "Getting the live picture…". */
 export interface StudioLiveWaiting {

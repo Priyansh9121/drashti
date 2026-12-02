@@ -1,9 +1,9 @@
 import type { BackgroundLayer, PipLayer } from '../../../shared/engine/state';
 
 /*
- * What only this computer's screens show, for the screens dashboard: another app's window (Session 48) and a
- * video input (Session 50) are on this computer, and the nodes are other computers; the same in the
- * picture-in-picture box (Session 50), where a box of media or the slides shows on the nodes too.
+ * What only this computer's screens show, for the screens dashboard: a video input (Session 50) is on this computer,
+ * and the nodes are other computers; the same in the picture-in-picture box (Session 50), where a box of media or the
+ * slides shows on the nodes too.
  */
 
 const REST =
@@ -11,9 +11,7 @@ const REST =
 
 export function thisComputerOnly(
   background: BackgroundLayer | null | undefined,
-): { kind: 'window' | 'input'; text: string } | null {
-  if (background?.kind === 'window')
-    return { kind: 'window', text: `The window “${background.name}” ${REST}` };
+): { kind: 'input'; text: string } | null {
   if (background?.kind === 'input')
     return { kind: 'input', text: `The video input “${background.name}” ${REST}` };
   return null;
@@ -22,10 +20,8 @@ export function thisComputerOnly(
 /** The same for what the picture-in-picture box holds. */
 export function boxThisComputerOnly(
   box: PipLayer | null | undefined,
-): { kind: 'window' | 'input'; text: string } | null {
+): { kind: 'input'; text: string } | null {
   const source = box?.source;
-  if (source?.kind === 'window')
-    return { kind: 'window', text: `The window “${source.name}” in the picture-in-picture box ${REST}` };
   if (source?.kind === 'input')
     return { kind: 'input', text: `The video input “${source.name}” in the picture-in-picture box ${REST}` };
   return null;

@@ -3,7 +3,6 @@ import { devServerUrl, loadPage, rendererDir } from '../windows/renderer';
 import { isAppUrl } from '../windows/navigation';
 import { permissionFrameAllowed } from '../windows/security';
 import { secureWebPreferences } from '../windows/web-preferences';
-import type { CaptureGrant } from '../live-window/live-window-service';
 
 /*
  * The Program: what the stream shows, drawn off screen by the stream's page
@@ -56,11 +55,6 @@ export interface StreamSessionRules {
   log?(line: string): void;
   /** Each capture of the page's own picture, granted or refused: rare, so always kept (Session 18). */
   logCapture?(line: string): void;
-  /**
-   * Another app's window up as the background (Session 48): what the stream's page is given when it asked
-   * to capture it (src/main/live-window/), or null for its usual capture of its own picture.
-   */
-  liveWindow?(frame: WebFrameMain | null): CaptureGrant | null;
 }
 
 /**
@@ -102,12 +96,6 @@ export function applyStreamSessionSecurity(session: Session, rules: StreamSessio
           w.webContents.mainFrame === frame &&
           permissionFrameAllowed(w.webContents, frame.url, true, own),
       );
-    const window = program ? (rules.liveWindow?.(frame) ?? null) : null;
-    if (window) {
-      rules.logCapture?.('Stream capture of the window on the screens granted');
-      callback({ video: window });
-      return;
-    }
     const line = `Stream capture ${program ? 'granted' : 'refused'} for ${frame?.url ?? 'no frame'}`;
     rules.log?.(line);
     rules.logCapture?.(line);

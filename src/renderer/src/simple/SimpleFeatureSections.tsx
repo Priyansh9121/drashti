@@ -2,11 +2,10 @@ import { Fragment, type ReactNode } from 'react';
 import type { SimpleFeature } from '../../../shared/simple-features';
 import { SIMPLE_FEATURES } from '../../../shared/simple-features';
 import { ChatSection } from '../chat/ChatSection';
-import { WindowPicker } from '../live-window/WindowPicker';
 import { LowerThirdsPanel } from '../lower-thirds/LowerThirdsPanel';
 import { MessagesPanel } from '../operator/MessagesPanel';
 import { PipDialog } from '../operator/PipDialog';
-import { PictureInPictureSection, ShowAWindowSection, VideoInputsSection } from '../operator/SetupTools';
+import { PictureInPictureSection, VideoInputsSection } from '../operator/SetupTools';
 import { StageMessageControl } from '../operator/StageControls';
 import { TimersPanel } from '../operator/TimersPanel';
 import { OperateOnly, useSimpleFeatures } from './simple-features-store';
@@ -24,7 +23,6 @@ const SECTION: Record<SimpleFeature, (platform: string) => ReactNode> = {
   chat: () => <ChatSection />,
   timers: () => <TimersPanel />,
   'lower-thirds': (platform) => <LowerThirdsPanel platform={platform} />,
-  'show-a-window': () => <ShowAWindowSection />,
   'video-inputs': () => <VideoInputsSection />,
   'picture-in-picture': () => <PictureInPictureSection />,
   // The Sabha flow (alpha.23) is at the top of the left column, as in Pro Mode (SimpleApp.tsx), not under Audio.
@@ -43,16 +41,12 @@ export function SimpleFeatureSections({ platform }: { platform: string }) {
   );
 }
 
-/**
- * The windows a chosen tool opens from its section (Show a Window…, Picture in Picture…), Pro Mode's own, inside
- * OperateOnly too.
- */
-export function SimpleFeatureDialogs({ platform }: { platform: string }) {
+/** The window a chosen tool opens from its section (Picture in Picture…), Pro Mode's own, inside OperateOnly too. */
+export function SimpleFeatureDialogs() {
   const chosen = useSimpleFeatures((s) => s.chosen);
   return (
     <OperateOnly.Provider value={true}>
-      {chosen.includes('show-a-window') && <WindowPicker platform={platform} />}
-      {chosen.includes('picture-in-picture') && <PipDialog platform={platform} />}
+      {chosen.includes('picture-in-picture') && <PipDialog />}
     </OperateOnly.Provider>
   );
 }

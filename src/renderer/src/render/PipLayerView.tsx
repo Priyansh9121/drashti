@@ -7,7 +7,6 @@ import type { MediaElement } from '../../../shared/model';
 import { shapedFrame } from '../../../shared/video-shape';
 import type { Size } from '../../../shared/scaling';
 import { engineNow, onClockJump } from './clock';
-import { LiveWindowView } from './LiveWindowView';
 import {
   keptPipRun,
   pipMainOpacity,
@@ -34,8 +33,7 @@ import { shapeFor, useVideoShapes } from './video-shape';
  * only its opacity and transform move, and in a swap the main picture dissolves in its time (Session 52,
  * usePipMainDissolve; Session 51 moved it with the box). Black-out and the logo cover it, as they cover the slide.
  * A video in it plays muted from when it went up, between its file's start and end points (Session 53); a video
- * input and a window are opened as every picture of them is (render/video-input.ts, render/live-window.ts), video
- * only.
+ * input is opened as every picture of it is (render/video-input.ts), video only.
  */
 
 const FULL: CSSProperties = { position: 'absolute', inset: 0 };
@@ -295,15 +293,6 @@ export function PipSourcePicture({
       );
     case 'input':
       return <PipInputPicture inputId={source.inputId} device={source.device} shownAt={shownAt} />;
-    case 'window':
-      return (
-        <div data-pip-picture="window-box" style={BLACK}>
-          <LiveWindowView
-            as="pip"
-            layer={{ kind: 'window', sourceId: source.sourceId, name: source.name, startedAt: shownAt }}
-          />
-        </div>
-      );
     case 'slides':
       return null;
   }

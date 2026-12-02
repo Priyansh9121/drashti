@@ -8,8 +8,8 @@ import { sameData } from './reducer';
 
 /*
  * Picture in picture in the engine (Session 50). What the box holds is looked up by the main process, never
- * taken from a page: a video input in this computer's list, a window Show a Window… has just offered (Session
- * 48), a picture or video in Media, or the slides (the slide as designed, made small). A new box goes where the
+ * taken from a page: a video input in this computer's list, a picture or video in Media, or the slides (the slide
+ * as designed, made small). A new box goes where the
  * library remembers (src/main/pip/); Swap and moving it keep how it was (`changed`), so every screen animates
  * from there alike (moved while a swap runs, it keeps the swap's: Session 52); Take off plays its out (`pipOff`).
  * Clear all, Put it back and black-out are the engine's own, as for every layer. A video from Media in it plays
@@ -20,7 +20,7 @@ import { sameData } from './reducer';
  * - The slides in the box: unswapped, the main picture shows the background (with the props, messages and
  *   ticker) without the slide, and the slide is in the box; swapped, the slide shows full as usual and the
  *   background goes in the box.
- * - A video input, media or a window in the box: unswapped, it is in the box over the show as usual; swapped,
+ * - A video input or media in the box: unswapped, it is in the box over the show as usual; swapped,
  *   it fills the background's place (under the slide and everything else) and the background goes in the box.
  */
 
@@ -34,7 +34,6 @@ export interface PipLookups {
   mediaKind?: (mediaId: string) => 'image' | 'video' | 'audio' | null;
   /** A video input in this computer's list (Session 50), the same lookup showInput uses. */
   videoInput?: (inputId: string) => Pick<VideoInput, 'name' | 'device'> | null;
-  windows?: (id: string) => { sourceId: string; name: string } | null;
   pipPlace?: () => PipPlace;
 }
 
@@ -62,16 +61,6 @@ export function pipSourceFor(
             source: { kind: 'input', inputId: choice.inputId, name: input.name, device: input.device },
           }
         : { ok: false, error: 'unknown-input', message: 'That video input is not in the list any more.' };
-    }
-    case 'window': {
-      const window = lookups.windows?.(choice.id) ?? null;
-      return window
-        ? { ok: true, source: { kind: 'window', sourceId: window.sourceId, name: window.name } }
-        : {
-            ok: false,
-            error: 'unknown-item',
-            message: 'That window is not in the list any more. Choose it again.',
-          };
     }
   }
 }
@@ -163,24 +152,22 @@ export function hidePip(was: PipLayer | null, at: number): PipResolved {
  * The box restart recovery puts back (recovery/live-state.ts): the slides or media as it was, still (its video
  * carrying on from when it went up, between its file's points as the library has them now: show-engine.ts stamps
  * them, Session 53); a video input while it is still in this computer's list, as the list names it now (whether
- * its camera is there, the screens then say: src/main/video-inputs/); never a window (it may be gone, or be
- * another window now), only named. A video input no longer in the list is named too (`inputGone`, Session 51), as
- * the background's is. What it was animating is not put back.
+ * its camera is there, the screens then say: src/main/video-inputs/). A video input no longer in the list is
+ * named (`inputGone`, Session 51), as the background's is. What it was animating is not put back. (A window, Show a
+ * Window…'s until alpha.25, never came back; a saved one is now left out as the file is read: recovery/live-state.ts.)
  */
 export function restoredPip(
   saved: PipLayer | null,
   lookups: PipLookups,
-): { layer: PipLayer | null; window: string | null; inputGone: string | null } {
-  if (!saved) return { layer: null, window: null, inputGone: null };
+): { layer: PipLayer | null; inputGone: string | null } {
+  if (!saved) return { layer: null, inputGone: null };
   const { changed: _animating, ...still } = saved;
   const source = saved.source;
-  if (source.kind === 'window') return { layer: null, window: source.name, inputGone: null };
-  if (source.kind !== 'input') return { layer: still, window: null, inputGone: null };
+  if (source.kind !== 'input') return { layer: still, inputGone: null };
   const input = lookups.videoInput?.(source.inputId) ?? null;
-  if (!input) return { layer: null, window: null, inputGone: source.name };
+  if (!input) return { layer: null, inputGone: source.name };
   return {
     layer: { ...still, source: { ...source, name: input.name, device: input.device } },
-    window: null,
     inputGone: null,
   };
 }

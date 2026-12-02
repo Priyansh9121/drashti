@@ -1,16 +1,16 @@
 # Tools
 
-The tools a sabha needs now and then each have a section of their own in the right column, under **Timers**: **Lower Thirds**, **Show a Window**, **Video inputs**, **Picture in Picture**, **QR code**, **MIDI controller** and **OSC control**. They are Pro Mode's.
+The tools a sabha needs now and then each have a section of their own in the right column, under **Timers**: **Lower Thirds**, **Video inputs**, **Picture in Picture**, **QR code**, **MIDI controller** and **OSC control**. They are Pro Mode's.
 
 ## The tools' sections and the Tools menu
 
-**What it is.** A folding section for each tool under **LIVE**, after **Timers**, each with a line saying what its tool does and the button that opens it. Like every section under LIVE, each is folded every time Drashti starts. **Tools** in the menu bar has the same: Show a Window…, Add a Video Input…, Picture in Picture…, QR code…, then Lower Thirds Studio…, MIDI Controller… and OSC Control….
+**What it is.** A folding section for each tool under **LIVE**, after **Timers**, each with a line saying what its tool does and the button that opens it. Like every section under LIVE, each is folded every time Drashti starts. **Tools** in the menu bar has the same: Add a Video Input…, Picture in Picture…, QR code…, then Lower Thirds Studio…, MIDI Controller… and OSC Control….
 
 **When you would use it.** Whenever you need one of these tools.
 
 **How:**
 
-1. In the right column, press the tool's heading (**Show a Window**, say) to open its section.
+1. In the right column, press the tool's heading (**Video inputs**, say) to open its section.
 2. Press the tool's button.
 3. Press the heading again to fold it. It stays as you leave it until Drashti quits.
 4. Or choose the tool from **Tools** in the menu bar.
@@ -49,21 +49,6 @@ The tools a sabha needs now and then each have a section of their own in the rig
 
 ![The Lower Thirds studio: the list, the live preview and its five tabs](../screenshots/lower-thirds-studio.png)
 
-## Show a Window
-
-**What it is.** Another app's open window (a Zoom meeting, say) shown live on the hall's screens as the background. Never a whole screen, and never Drashti's own.
-
-**When you would use it.** When a speaker joins by Zoom and the hall should see them.
-
-**How:**
-
-1. Open the other app's window first, not minimised.
-2. Open the **Show a Window** section and press **Show a Window…**.
-3. Choose the window by its name and its small live picture.
-4. Press **Show on the screens**. **F3** or **Clear all** takes it off.
-
-![Show a Window: the open windows, each with a small live picture](../screenshots/window-picker.png)
-
 ## Video inputs
 
 **What it is.** A camera or capture input on this computer (the video mixer's USB output, say), named once and then one click away in **Media**. It goes up as the background, with the slide's words over it.
@@ -81,7 +66,7 @@ The tools a sabha needs now and then each have a section of their own in the rig
 
 ## Picture in Picture
 
-**What it is.** Something small in a corner of the hall's screens while the main picture carries on: the slides, a video input, a picture or video, or another app's window.
+**What it is.** Something small in a corner of the hall's screens while the main picture carries on: the slides, a video input, or a picture or video.
 
 **When you would use it.** To keep the slides in view while a video plays, or to show the camera small.
 

@@ -50,7 +50,6 @@ import {
   type UpNext,
   type VideoClips,
   type VideoSeeks,
-  type WindowBackground,
 } from '../../shared/engine/state';
 import type { EngineTransport } from '../../shared/engine/transport';
 import type { CalendarDay } from '../../shared/calendar';
@@ -339,11 +338,6 @@ export interface EngineOptions {
    * box (Session 50) takes a picture or a video as the library has it, never as a page says.
    */
   mediaKind?: (mediaId: string) => 'image' | 'video' | 'audio' | null;
-  /**
-   * A window Show a Window… has just offered (Session 48), by its id, or null: the only windows the
-   * picture-in-picture box can hold (src/main/live-window/).
-   */
-  windows?: (id: string) => { sourceId: string; name: string } | null;
   /** Where a new picture-in-picture box goes, as the library remembers (DEFAULT_PIP_PLACE when left out). */
   pipPlace?: () => PipPlace;
   /**
@@ -453,13 +447,6 @@ export interface Restored {
   pip: boolean;
   stageMessage: boolean;
   timers: number;
-  /**
-   * Another app's window that was the background (Session 48), by name: never put back (it may be gone),
-   * only said. Null when there was none.
-   */
-  window: string | null;
-  /** Another app's window that was in the picture-in-picture box (Session 50), by name: the same. */
-  pipWindow: string | null;
   /** The video input put back as the background (Session 50), by name (not counted in `background`), or null. */
   input: string | null;
   /** A video input that was the background but is no longer in this computer's list, by name: only said. */
@@ -1104,14 +1091,12 @@ export class ShowEngine {
     const wanted = request.timer?.timerId;
     const alone = wanted === undefined ? undefined : this.state.timers.find((t) => t.id === wanted);
     if (alone) actions.push({ type: 'slide/put', layer: this.timerLayer(alone, null) });
-    // Another app's window is never put back: it may be gone, or be another window now (Session 48).
-    const window = request.background?.kind === 'window' ? request.background.name : null;
     // A video input (Session 50) comes back while it is still in this computer's list, as the list has it now;
     // one no longer there is only said. Whether its camera is plugged in only the screens can tell: the first
     // to draw it says (src/main/video-inputs/), and one that is not there comes off again, named.
     const wasInput = request.background?.kind === 'input' ? request.background : null;
     const input = wasInput ? this.asListed(wasInput) : null;
-    let background = window !== null ? null : wasInput ? input : request.background;
+    let background = wasInput ? input : request.background;
     // A video keeps its start time and its last jump, so it carries on where it would be now, between its start
     // and end points (Session 51: since Session 14 it came back as if never jumped, over the whole file).
     if (background?.kind === 'media') {
@@ -1154,7 +1139,7 @@ export class ShowEngine {
     for (const message of back) actions.push({ type: 'message/show', message });
     if (request.ticker) actions.push({ type: 'ticker/set', ticker: request.ticker });
     if (request.lowerThird) actions.push({ type: 'lowerThird/show', layer: request.lowerThird });
-    // The picture-in-picture box (Session 50): never a window, a video input only while it is in the list (one no
+    // The picture-in-picture box (Session 50): a video input only while it is in the list (one no
     // longer there is only said, Session 51; whether its camera is there the screens tell, as for the background's).
     // A video from Media in it carries on between its file's points as the library has them now (Session 53).
     const box = restoredPip(request.pip ?? null, this.options);
@@ -1232,40 +1217,12 @@ export class ShowEngine {
       pip: box.layer !== null,
       stageMessage: Boolean(request.stageMessage),
       timers,
-      window,
-      pipWindow: box.window,
       input: kept ? (input?.name ?? null) : null,
       inputGone: wasInput && !input ? wasInput.name : null,
       ...(box.inputGone === null ? {} : { pipInputGone: box.inputGone }),
       ...(alone ? { timer: true } : {}),
       ...(timerBack ? { audienceTimer: true } : {}),
     };
-  }
-
-  /**
-   * Another app's window as the background (Session 48), live on every screen of this computer from now,
-   * in place of what was there. Only the main process calls this, with a window it offered and the operator
-   * chose (src/main/live-window/): no command from a window, a phone or the API can name one.
-   */
-  showWindow(window: Pick<WindowBackground, 'sourceId' | 'name'>): CommandResult {
-    return this.atOnce(() =>
-      this.apply(
-        [
-          {
-            type: 'background/set',
-            background: {
-              kind: 'window',
-              sourceId: window.sourceId,
-              name: window.name,
-              startedAt: this.now(),
-            },
-          },
-        ],
-        null,
-        // The operator chose it (Session 56): put up, as Media's click is.
-        true,
-      ),
-    );
   }
 
   /**
@@ -2599,7 +2556,7 @@ export class ShowEngine {
 
   /**
    * The picture-in-picture box with its video's points as the library has them now (Session 53), never a page's: a
-   * video from Media in it plays between them, as a slide's does; a picture, a video input, a window and the slides
+   * video from Media in it plays between them, as a slide's does; a picture, a video input and the slides
    * have none (the slides' own videos are the slide layer's). The same box while they are the same, as for a slide.
    */
   private pipClips(box: PipLayer, carry = true): PipLayer {
@@ -3634,8 +3591,8 @@ export class ShowEngine {
   }
 
   /**
-   * Make a change. `operator`: the operator's own (a command's, or Main's put up of the window the operator chose), never
-   * one the engine makes by itself: only the operator's own takes a cover off (Session 56, one-at-a-time.ts).
+   * Make a change. `operator`: the operator's own (a command's), never one the engine makes by itself: only the
+   * operator's own takes a cover off (Session 56, one-at-a-time.ts).
    */
   private apply(
     actions: readonly EngineAction[],

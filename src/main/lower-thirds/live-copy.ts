@@ -17,8 +17,7 @@ import type { CapturedImage } from './studio-live';
  * It is no screen, as the Stage preview is not (index.ts): never counted, never reporting (each output report is
  * refused from any page but a screen's), never sent to a node, never waited for by a video cue, and never warming up
  * (its page loads with warmUp=skip: at a frame a second a warm-up would take many seconds). It cannot open a video
- * input or capture another app's window (only the screens' and the operator's pages may), so with one of those live
- * the studio says so (`unseenInCopy`). It costs, while open, one more decode of a playing video and a small picture
+ * input (only the screens' and the operator's pages may), so with one live the studio says so (`unseenInCopy`). It costs, while open, one more decode of a playing video and a small picture
  * drawn once a second; nothing at all while closed.
  */
 
@@ -192,12 +191,11 @@ export function stoppedHallHere(
   );
 }
 
-/** What is live that the copy does not draw (it is no screen): a video input or another app's window, in either place. */
+/** What is live that the copy does not draw (it is no screen): a video input, in either place. */
 export function unseenInCopy(layers: Pick<Layers, 'background' | 'pip'>): LiveUnseen[] {
   const kinds = [layers.background?.kind, layers.pip?.source.kind];
   const unseen: LiveUnseen[] = [];
-  for (const kind of kinds)
-    if ((kind === 'input' || kind === 'window') && !unseen.includes(kind)) unseen.push(kind);
+  for (const kind of kinds) if (kind === 'input' && !unseen.includes(kind)) unseen.push(kind);
   return unseen;
 }
 

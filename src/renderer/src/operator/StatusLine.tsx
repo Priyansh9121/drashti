@@ -86,8 +86,6 @@ function backgroundName(background: BackgroundLayer, media: readonly MediaSummar
     }
     case 'input':
       return `Video input · ${background.name}`;
-    case 'window':
-      return `Window · ${background.name}`;
   }
 }
 

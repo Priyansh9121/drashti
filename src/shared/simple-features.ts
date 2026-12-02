@@ -20,7 +20,6 @@ export type SimpleFeature =
   | 'chat'
   | 'timers'
   | 'lower-thirds'
-  | 'show-a-window'
   | 'video-inputs'
   | 'picture-in-picture'
   | 'sabha-flow';
@@ -56,7 +55,6 @@ export const SIMPLE_FEATURES: readonly SimpleFeatureWords[] = [
     line: 'The timers started, paused, reset, shown and hidden, and the countdown to the start.',
   },
   { id: 'lower-thirds', name: 'Lower Thirds', line: 'The lower thirds made in Pro Mode shown and hidden.' },
-  { id: 'show-a-window', name: 'Show a Window', line: 'Another app’s window shown as the background.' },
   {
     id: 'video-inputs',
     name: 'Video inputs',

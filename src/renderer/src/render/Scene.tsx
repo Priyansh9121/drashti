@@ -35,7 +35,6 @@ import type { ScalingMode } from '../../../shared/screens';
 import { BackgroundMedia } from './BackgroundMedia';
 import { slotKey } from './background-slots';
 import { CanvasClip } from './canvas-clip';
-import { LiveWindowView } from './LiveWindowView';
 import { useEntrance } from './entrance';
 import { NothingUp, nothingUpShows, WallpaperCover } from './NothingUp';
 import { clockHeld, engineFrameNow, onClockJump } from './clock';
@@ -303,9 +302,9 @@ const FULL_UNSEEN = { position: 'absolute', inset: 0, visibility: 'hidden' } as 
 const HOLD_FOR_WALLPAPER_MS = 1000;
 
 /**
- * The background layer as a screen draws it: a colour, a picture or a video, or another app's window (Session
- * 48). On the main picture, or in the picture-in-picture box when the box and the main picture are swapped
- * (Session 50). Session 50: section 1's video input background is drawn here too, in either place.
+ * The background layer as a screen draws it: a colour, a picture or a video. On the main picture, or in the
+ * picture-in-picture box when the box and the main picture are swapped (Session 50). Session 50: section 1's video
+ * input background is drawn here too, in either place.
  */
 function BackgroundPicture({
   background,
@@ -366,7 +365,6 @@ function BackgroundPicture({
         cueStartFirst={cueStartFirst}
         cueStartTeller={cueStartTeller}
       />
-      {background?.kind === 'window' && <LiveWindowView layer={background} />}
     </>
   );
 }
@@ -524,7 +522,7 @@ const SceneBody = memo(function SceneBody({
       ? covers.held.cover
       : null;
   // The picture-in-picture box (Session 50, render/pip.ts): where this group's role shows it (else drawn as if
-  // there were none), a video input or a window only on this computer's own pages, and the slides in it only
+  // there were none), a video input only on this computer's own pages, and the slides in it only
   // while a slide is up and the group shows the slides.
   const live = useLiveHere();
   const boxHere = (box: PipLayer | null): box is PipLayer =>

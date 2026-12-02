@@ -505,7 +505,6 @@ describe('Tools (Session 60, x36: the owner’s "A, More tools + menu")', () => 
       const tools = item('tools');
       const list = Array.isArray(tools?.submenu) ? tools.submenu : [];
       expect(list.map((i) => (i.type === 'separator' ? '—' : `${i.id ?? ''} ${i.label ?? ''}`))).toEqual([
-        'tools-show-a-window Show a Window…',
         'tools-add-video-input Add a Video Input…',
         'tools-picture-in-picture Picture in Picture…',
         'tools-qr-code QR code…',
@@ -516,7 +515,6 @@ describe('Tools (Session 60, x36: the owner’s "A, More tools + menu")', () => 
       ]);
       for (const entry of list) (entry.click as (() => void) | undefined)?.();
       expect(opened).toEqual([
-        'show-a-window',
         'add-video-input',
         'picture-in-picture',
         'qr-code',

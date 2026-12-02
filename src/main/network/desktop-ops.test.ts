@@ -4,7 +4,6 @@ import { ENGINE_STATE_VERSION, initialEngineState } from '../../shared/engine/st
 import { IPC, type InvokeChannel } from '../../shared/ipc';
 import { DEVICE_OPS, type DeviceOp } from '../../shared/network-api';
 import type { Announcement, AnnouncementsView } from '../../shared/announcements';
-import type { WindowList } from '../../shared/live-window';
 import type { MidiLearnable, MidiSeen, MidiSettings } from '../../shared/midi';
 import type { CameraAccess, VideoInput } from '../../shared/video-inputs';
 import type { ScreenSwitch, ScreenSwitches } from '../../shared/screen-switches';
@@ -120,15 +119,11 @@ function setup(options: { locked?: boolean; letIn?: boolean; audioTrackIds?: rea
   let switches: ScreenSwitches = { audience: true, stage: true };
   let status: ScreenStatus[] = [{ screenId: 's-1', state: 'showing', displayId: 2 }];
   const asks: Record<ScreenSwitch, boolean> = { audience: true, stage: false };
-  // Media's video inputs, the computer's cameras as its window saw them, and the other apps' windows.
+  // Media's video inputs and the computer's cameras as its window saw them.
   const camera: VideoInput = { id: 'in-1', name: 'Input 1', device: 'Placeholder camera', fit: 'fit' };
   let inputs: VideoInput[] = [camera];
   let access: CameraAccess = 'granted';
   let cameras: string[] | null = ['Placeholder camera', 'Placeholder capture card'];
-  let windows: WindowList = {
-    ok: true,
-    windows: [{ id: 'window:7:0', name: 'Placeholder meeting', picture: 'data:image/png;base64,AAAA' }],
-  };
   const lookups = { playlists: 0, items: 0 };
   const scope: SimpleScope = {
     playlistId: 'pl-1',
@@ -298,13 +293,6 @@ function setup(options: { locked?: boolean; letIn?: boolean; audioTrackIds?: rea
           return { ok: true, view: { inputs } };
         },
       },
-      windows: {
-        list: () => Promise.resolve(windows),
-        show: (id) => {
-          calls.push({ what: 'showWindow', args: [id] });
-          return { ok: true };
-        },
-      },
       // The announcements' queue (Session 54): the service's own functions, recorded.
       queue: {
         view: () => QUEUE,
@@ -452,19 +440,13 @@ function setup(options: { locked?: boolean; letIn?: boolean; audioTrackIds?: rea
     return service.answer({ address: PHONE, deviceId, op, args });
   };
   const settle = () => new Promise((resolve) => setTimeout(resolve, 0));
-  const listWindows = (deviceId: string) =>
-    service.windows({ address: PHONE, deviceId, op: 'windows', args: {} });
   return {
-    listWindows,
     refused,
     lookups,
     setInputs: (v: { inputs?: VideoInput[]; access?: CameraAccess; cameras?: string[] | null }) => {
       inputs = v.inputs ?? inputs;
       access = v.access ?? access;
       cameras = v.cameras === undefined ? cameras : v.cameras;
-    },
-    setWindows: (w: WindowList) => {
-      windows = w;
     },
     setMidiSeen: (seen: MidiSeen | null) => {
       midiSeen = seen;
@@ -665,31 +647,26 @@ describe('the phone as a full Drashti: the computer’s screens and Audience and
   });
 });
 
-describe('the phone as a full Drashti: video inputs and the other apps’ windows (Session 54)', () => {
+describe('the phone as a full Drashti: video inputs (Session 54)', () => {
   const OPS3: [DeviceOp, Record<string, unknown>][] = [
     ['inputs', {}],
     ['input.add', { name: 'Input 2', device: 'Placeholder capture card', fit: 'fill' }],
     ['input.change', { inputId: 'in-1', name: 'Placeholder stage camera' }],
     ['input.remove', { inputId: 'in-1' }],
-    ['window.show', { id: 'window:7:0' }],
   ];
 
-  it('are a Remote’s requests alone, none while Drashti is not let in, and a Remote is refused each (QA23-PHONE-1)', async () => {
+  it('are a Remote’s requests alone, none while Drashti is not let in, and a Remote is refused each (QA23-PHONE-1)', () => {
     const t = setup();
-    for (const [op] of [...OPS3, ['windows', {}] as const]) expect(DEVICE_OPS[op], op).toEqual(['remote']);
+    for (const [op] of OPS3) expect(DEVICE_OPS[op], op).toEqual(['remote']);
     for (const [op, args] of OPS3) {
       expect(t.ask(t.stage, op, args).status, op).toBe(403);
       expect(t.ask(t.poster, op, args).status, op).toBe(403);
     }
-    expect((await t.listWindows(t.stage)).status).toBe(403);
-    expect((await t.listWindows(t.poster)).status).toBe(403);
     t.setLetIn(false);
     for (const [op, args] of OPS3) expect(t.ask(t.remote, op, args).status, op).toBe(503);
-    expect((await t.listWindows(t.remote)).status).toBe(503);
     expect(t.calls).toEqual([]);
     t.setLetIn(true);
     for (const [op, args] of OPS3) expect(t.ask(t.remote, op, args), op).toEqual(refusal(op));
-    expect(await t.listWindows(t.remote)).toEqual(refusal('windows'));
     expect(t.calls).toEqual([]);
   });
 
@@ -698,7 +675,7 @@ describe('the phone as a full Drashti: video inputs and the other apps’ window
     expect(t.ask(t.remote, 'inputs')).toEqual(refusal('inputs'));
   });
 
-  it('never names or changes an input from a phone, with a camera listed or not, nor puts a window up', () => {
+  it('never names or changes an input from a phone, with a camera listed or not', () => {
     const t = setup();
     const add = (device: string) => t.ask(t.remote, 'input.add', { name: 'Input 2', device, fit: 'fit' });
     expect(add('Placeholder camera of the phone’s own naming')).toEqual(refusal('input.add'));
@@ -712,24 +689,16 @@ describe('the phone as a full Drashti: video inputs and the other apps’ window
     expect(add('Placeholder capture card')).toEqual(refusal('input.add'));
     t.setInputs({ cameras: ['Placeholder capture card'], access: 'not-determined' });
     expect(add('Placeholder capture card')).toEqual(refusal('input.add'));
-    expect(t.ask(t.remote, 'window.show', { id: 'window:7:0', sourceId: 'screen:0:0' })).toEqual(
-      refusal('window.show'),
-    );
     expect(t.calls).toEqual([]);
   });
 
-  it('never lists the other apps’ windows to a phone, by either way of asking', async () => {
-    const t = setup();
-    expect(await t.listWindows(t.remote)).toEqual(refusal('windows'));
-    t.setWindows({ ok: false, reason: 'permission', message: 'Screen Recording, on the Mac.' });
-    expect(await t.listWindows(t.remote)).toEqual(refusal('windows'));
-    expect(t.ask(t.remote, 'windows')).toEqual(refusal('windows'));
+  it('has no way left to list or show another app’s window (Show a Window…, removed after alpha.25)', () => {
+    for (const op of ['windows', 'window.show']) expect(Object.hasOwn(DEVICE_OPS, op), op).toBe(false);
   });
 
-  it('refuses them in Simple Mode too, the inputs’ reading as well, in the phone rule’s words', async () => {
+  it('refuses them in Simple Mode too, the inputs’ reading as well, in the phone rule’s words', () => {
     const t = setup({ locked: true });
     for (const [op, args] of OPS3) expect(t.ask(t.remote, op, args), op).toEqual(refusal(op));
-    expect(await t.listWindows(t.remote)).toEqual(refusal('windows'));
     expect(t.calls).toEqual([]);
   });
 });

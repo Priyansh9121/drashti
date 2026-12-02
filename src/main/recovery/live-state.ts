@@ -102,7 +102,7 @@ export interface SavedLive {
   lowerThird: LowerThirdLayer | null;
   /**
    * The picture-in-picture box up (Session 50), with when it went up, without what it was animating: put back,
-   * it comes back still (never a window, an input only while it is in the list: show-engine.ts decides).
+   * it comes back still (an input only while it is in the list: show-engine.ts decides).
    */
   pip: PipLayer | null;
   /**
@@ -145,13 +145,6 @@ const backgroundSchema: z.ZodType<BackgroundLayer> = z.discriminatedUnion('kind'
     sourceItemId: idSchema.nullable().optional(),
     durationMs: z.number().positive().optional(),
     seek: seekSchema.optional(),
-  }),
-  // Another app's window (Session 48): read back only to be named; the engine never puts it back.
-  z.object({
-    kind: z.literal('window'),
-    sourceId: z.string().min(1).max(200),
-    name: z.string().max(500),
-    startedAt: z.number(),
   }),
   // A video input (Session 50): put back while it is still in this computer's list (the engine looks it up).
   z.object({
@@ -201,8 +194,6 @@ const savedPipSchema: z.ZodType<PipLayer> = z.object({
       name: z.string().max(500),
       device: z.string().max(500),
     }),
-    // Read back only to be named: the engine never puts a window back.
-    z.object({ kind: z.literal('window'), sourceId: z.string().min(1).max(200), name: z.string().max(500) }),
   ]),
   place: pipPlaceSchema,
   swapped: z.boolean(),
@@ -445,7 +436,8 @@ function quitCleanly(files: RecoveryFiles, saved: Saved): boolean {
  * another engine version is left out (its shape may differ). A logo, props, a mask or a Look an older file
  * holds are left out (Session 55, Part 12): nothing of them comes back, and the rest comes back whole. A stream link
  * as the background (Show a Stream Link…, removed after alpha.25), which alpha.25 only named and never put back, no
- * longer reads as a background: it is left out the same way, and the rest comes back.
+ * longer reads as a background: it is left out the same way, and the rest comes back. So is another app's window as
+ * the background or in the picture-in-picture box (Show a Window…, removed after alpha.25, never put back either).
  */
 function liveIn(s: Saved): SavedLive | null {
   // The layers' shapes belong to one engine version: from another, only the slide and cursors come back. 12

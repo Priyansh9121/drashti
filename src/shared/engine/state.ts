@@ -81,7 +81,8 @@ import type { ShapeOverride } from '../video-shape';
 // page does not know, so it says 'incompatible'. A state 30 or 29 saved is read whole (31 only adds to them).
 // Show a Stream Link… was removed after alpha.25 (the owner's item 5): no `kind: 'link'` is made any more and the
 // number stays, as the shape only narrowed; a saved state that still holds one is read with it left out
-// (src/main/recovery/live-state.ts).
+// (src/main/recovery/live-state.ts). So was Show a Window… (12, Session 48; the owner's item 4): no `kind: 'window'`
+// background or picture-in-picture source is made any more, the number stays, and a saved one is left out the same way.
 // The stage message's colours (alpha.22, `boxColor` and `textColor` in `stageCall`) need no new number: they are
 // optional fields an older node or page leaves out, so a node on 31 draws its own amber and black, as before.
 // 32 adds a private paused video cue and a playlist’s two crossfading showings.
@@ -375,22 +376,6 @@ export interface MediaBackground {
 /** What a command or cue asks the background layer to show. */
 export type BackgroundChoice = { kind: 'color'; color: string } | MediaBackground;
 
-/**
- * Another app's window, live (Session 48: a Zoom meeting's window, say), fitted inside with black around it.
- * Only the main process puts one up, from the windows it offered (src/main/live-window/): never a command
- * from a window, a phone or the API. Each screen on this computer captures it; output nodes, phones and
- * stage screens cannot show it, and restart recovery never puts it back (the window may be gone).
- */
-export interface WindowBackground {
-  kind: 'window';
-  /** The window's capture id on this computer ("window:<number>:<n>"), never a display's. */
-  sourceId: string;
-  /** Its name as the computer gives it ("Zoom Meeting"), for the operator, a stage screen and a phone. */
-  name: string;
-  /** When it went up (ms since the epoch, main-process clock): each screen captures it afresh from then. */
-  startedAt: number;
-}
-
 /** How a live picture sits on the screen: inside it with black around (fit), or filling it (fill). */
 export type LiveFit = 'fit' | 'fill';
 
@@ -418,12 +403,11 @@ export interface InputBackground {
 
 /**
  * What the background layer shows: a colour, an image or video from the
- * media library, another app's window (Session 48) or a video input (Session 50). A slide's
+ * media library or a video input (Session 50). A slide's
  * background cue sets it (PLAN.md 4.3); it stays up on later slides until something replaces or clears it.
  */
 export type BackgroundLayer =
   | { kind: 'color'; color: string }
-  | WindowBackground
   | InputBackground
   | (MediaBackground & {
       /**
@@ -550,14 +534,13 @@ export interface LowerThirdLayer extends LowerThird {
 }
 
 /**
- * What the picture-in-picture box holds (Session 50): a video input, a video or picture from Media, another app's
- * window, or the slides (the slide as designed, made small, while the main picture shows the background).
+ * What the picture-in-picture box holds (Session 50): a video input, a video or picture from Media, or the slides
+ * (the slide as designed, made small, while the main picture shows the background).
  */
 export type PipSource =
   | { kind: 'slides' }
   | { kind: 'media'; mediaId: string; media: 'image' | 'video' }
-  | { kind: 'input'; inputId: string; name: string; device: string }
-  | { kind: 'window'; sourceId: string; name: string };
+  | { kind: 'input'; inputId: string; name: string; device: string };
 
 export type PipCorner = 'top-left' | 'top-right' | 'bottom-left' | 'bottom-right';
 export const PIP_CORNERS = [

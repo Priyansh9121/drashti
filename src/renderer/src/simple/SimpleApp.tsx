@@ -62,7 +62,6 @@ import { OnAirBadges } from '../stream/OnAirBadges';
 import { RecordButton } from '../stream/RecordButton';
 import { StreamPageStopped } from '../stream/StreamPageStopped';
 import { SoundPlayerStopped } from '../operator/SoundPlayerStopped';
-import { LiveWindowNotice } from '../live-window/LiveWindowNotice';
 import { Badge } from '../ui/Badge';
 import { Button } from '../ui/Button';
 import { LookMotion } from '../appearance/LookMotion';
@@ -337,7 +336,6 @@ export function SimpleApp({ info }: { info: AppInfo | null }) {
       <StreamPageStopped />
       {/* Drashti's sound stopped: its sound player kept failing (x53): said here too. */}
       <SoundPlayerStopped />
-      <LiveWindowNotice />
       <VideoInputNotice platform={platform} />
       <SimpleFirstRun platform={platform} />
       <KeysSheet platform={platform} simple />
@@ -463,8 +461,8 @@ export function SimpleApp({ info }: { info: AppInfo | null }) {
       <ReportDialog />
       {/* Jump by number (Session 55, Part 4): a row's number and Enter, as in Pro Mode. */}
       <JumpBox />
-      {/* What a chosen tool opens from its section (alpha.22): Show a Window…, Picture in Picture…. */}
-      <SimpleFeatureDialogs platform={platform} />
+      {/* What a chosen tool opens from its section (alpha.22): Picture in Picture…. */}
+      <SimpleFeatureDialogs />
       {dashboardOpen && <ScreensDashboard simple onSetUp={null} />}
     </div>
   );
