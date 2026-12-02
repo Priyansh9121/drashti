@@ -6,6 +6,7 @@ import { pictureStep } from '../../shared/device-pictures';
 import { ffmpegEnv } from '../stream/worker/ffmpeg-env';
 import { BROWSER_PICTURES, PICTURE_TYPES, type PictureInfo, readPictureInfo } from './picture-info';
 import type { PreviewSource } from './previews';
+import { libraryInput } from '../media/ffmpeg-input';
 
 /*
  * Pictures for phones and tablets at full quality (Session 54, D1): a picture, or a video's frame, at the width
@@ -67,9 +68,8 @@ export function renditionArgs(source: PreviewSource, step: number, out: string):
     '-loglevel',
     'error',
     '-y',
-    // Only files may be opened (Session 31).
-    '-protocol_whitelist',
-    'file',
+    // Only files may be opened (Session 31), read only as a picture or a video (security NET-12).
+    ...libraryInput(source.kind),
     // A video's frame from a moment in, past any fade from black (as its preview).
     ...(source.kind === 'video' ? ['-ss', '0.5'] : []),
     '-i',

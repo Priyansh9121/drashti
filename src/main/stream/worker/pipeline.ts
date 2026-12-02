@@ -199,6 +199,9 @@ export function connectionArgs(url: string, key: string, caFile: string | null):
     // A connection that goes quiet for 10 s is treated as dropped.
     '-rw_timeout',
     '10000000',
+    // Security PROC-1: the address is the library's; FFmpeg opens nothing but a stream to it (never a file).
+    '-protocol_whitelist',
+    'rtmp,rtmps,tcp,tls',
     ...(secure ? ['-ca_file', caFile] : []),
     // The key apart from the address (Session 28, decision 17): FFmpeg names the address in what it says,
     // so the key never shows there. It is still on FFmpeg's command line, which other programs on this
@@ -876,11 +879,27 @@ export class StreamPipeline {
     c.retryTimer = null;
     c.lines = [];
     c.progress = null;
-    const child = spawn(this.ffmpeg, connectionArgs(c.url, c.key, this.caFile), {
-      stdio: 'pipe',
-      windowsHide: true,
-      env: ffmpegEnv(),
-    });
+    let child: ChildProcess;
+    try {
+      child = spawn(this.ffmpeg, connectionArgs(c.url, c.key, this.caFile), {
+        stdio: 'pipe',
+        windowsHide: true,
+        env: ffmpegEnv(),
+      });
+    } catch (error) {
+      // Node throws from spawn itself for some failures to start (EPERM, EINVAL, an argument it refuses) instead of
+      // telling 'error': the same reconnect as a child that could not start (stream report section 7, proposal 5).
+      c.pusher = null;
+      c.consumer = null;
+      c.startedAt = Date.now();
+      const to = this.connections.length > 1 ? ` to ${c.name}` : '';
+      this.log(
+        'warn',
+        `The connection${to} could not start: ${error instanceof Error ? error.message : String(error)}`,
+      );
+      this.scheduleReconnect(c);
+      return;
+    }
     // Node can omit piped stdio when spawning fails before the pipes are created.
     const spawned: ChildProcess = child;
     belowNormal(child.pid);

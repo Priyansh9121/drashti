@@ -206,4 +206,16 @@ describe('the editable Keynote export', () => {
     expect(result).toMatchObject({ ok: false, cancelled: true });
     expect(readdirSync(work)).not.toContain('keynote-editable.pptx');
   });
+
+  it('gives AppleScript its files after "--", so no file name is ever read as an osascript option (security PROC-2)', async () => {
+    standInKeynote('good');
+
+    await convertToPdf('keynote', input, work, { platform: 'darwin' });
+
+    const scripts = spawn.mock.calls.filter(
+      ([command, args]) => command === 'osascript' && args.includes('on run argv'),
+    );
+    expect(scripts.length).toBeGreaterThan(0);
+    for (const [, args] of scripts) expect(args[args.lastIndexOf('-e') + 2]).toBe('--');
+  });
 });

@@ -2,7 +2,7 @@ import { homedir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { describe, expect, it } from 'vitest';
-import { fileNameOf, pathFromReference, resolveMedia } from './media-resolver';
+import { fileNameOf, isNetworkPath, pathFromReference, resolveMedia } from './media-resolver';
 
 const files = (...paths: string[]) => {
   const set = new Set(paths);
@@ -71,5 +71,67 @@ describe('resolveMedia', () => {
   it('gives up when nothing matches', () => {
     expect(resolveMedia('/nowhere/gone.mp4', { nearby: ['/drop'], byName, isFile: files() })).toBeNull();
     expect(resolveMedia('', { nearby: [], byName, isFile: files() })).toBeNull();
+  });
+});
+
+describe('a reference to a file on another computer (security PATH-3)', () => {
+  // A ProPresenter file made elsewhere may name a network share: opening it on Windows would sign in to that
+  // computer with this user's credentials. Only a file of its name nearby or in the imported folders is used.
+  const NETWORK = [
+    '\\\\placeholder-host\\share\\Loop.mov',
+    '\\\\?\\UNC\\placeholder-host\\share\\Loop.mov',
+    // Windows reads a path that starts \??\ as the system's own name for it: here, a share (PATH-4 review).
+    '\\??\\UNC\\placeholder-host\\share\\Loop.mov',
+    '//placeholder-host/share/Loop.mov',
+    'file://placeholder-host/share/Loop.mov',
+    'file:////placeholder-host/share/Loop.mov',
+  ];
+
+  it('is never opened, and a file of its name nearby is used', () => {
+    const nearby = join('/drop', 'Loop.mov');
+    for (const reference of NETWORK) {
+      const asked: string[] = [];
+      const isFile = (path: string) => {
+        asked.push(path);
+        return path === nearby;
+      };
+      expect(resolveMedia(reference, { nearby: ['/drop'], byName: new Map(), isFile })).toEqual({
+        path: nearby,
+        how: 'nearby',
+        alternatives: 0,
+      });
+      expect(asked.filter((path) => path.includes('placeholder-host'))).toEqual([]);
+      expect(fileNameOf(reference)).toBe('Loop.mov');
+    }
+  });
+
+  it('is still found by its name in the imported folders, and is missing when it is nowhere here', () => {
+    const byName = new Map([['loop.mov', ['/drop/Backgrounds/Loop.mov']]]);
+    for (const reference of NETWORK) {
+      const asked: string[] = [];
+      const isFile = (path: string) => {
+        asked.push(path);
+        return false;
+      };
+      expect(resolveMedia(reference, { nearby: [], byName, isFile })).toMatchObject({
+        path: '/drop/Backgrounds/Loop.mov',
+        how: 'found',
+      });
+      expect(resolveMedia(reference, { nearby: ['/drop'], byName: new Map(), isFile })).toBeNull();
+      expect(asked.filter((path) => path.includes('placeholder-host'))).toEqual([]);
+    }
+  });
+
+  it('is told apart from this computer’s own paths and file URLs', () => {
+    for (const reference of NETWORK) expect(isNetworkPath(pathFromReference(reference))).toBe(true);
+    for (const local of [
+      'C:\\Media\\Loop.mov',
+      'file:///C:/Media/Loop.mov',
+      '/Volumes/USB/bg.jpg',
+      pathToFileURL(resolve('/Users/op/Movies/Loop One.mov')).href,
+      '~/Movies/Loop.mov',
+      'Loop.mov',
+    ])
+      expect(isNetworkPath(pathFromReference(local))).toBe(false);
   });
 });

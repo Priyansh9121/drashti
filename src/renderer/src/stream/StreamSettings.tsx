@@ -23,6 +23,7 @@ import { SectionTitle } from '../ui/Panel';
 import { Loading } from '../ui/States';
 import { Toggle } from '../ui/Toggle';
 import { loadProfiles, streamAction, useStream, watchProgram } from './stream-store';
+import { keyInAddress } from '../../../shared/stream-schema';
 import { cutText } from '../../../shared/text';
 import { RecordingFolder } from './RecordButton';
 import { VideoOutSettings } from './VideoOutSettings';
@@ -79,15 +80,62 @@ function keyHint(url: string): string {
   return 'From the platform’s own live settings.';
 }
 
+/**
+ * A stream key pasted on the end of an address (security SEC-2): said, and offered to move into its Stream key
+ * field (`onMove`; null when it cannot be, `why` saying so). The address is still taken as it is if it is saved.
+ */
+function KeyInAddressNotice({
+  url,
+  testId,
+  onMove,
+  why = '',
+}: {
+  url: string;
+  testId: string;
+  onMove: ((found: { address: string; key: string }) => void) | null;
+  why?: string;
+}) {
+  const found = keyInAddress(url);
+  if (!found) return null;
+  return (
+    <Notice
+      tone="warning"
+      data-testid={testId}
+      actions={
+        onMove && (
+          <Button
+            size="sm"
+            data-testid={`${testId}-move`}
+            onClick={() => {
+              onMove(found);
+            }}
+          >
+            Move the key to Stream key
+          </Button>
+        )
+      }
+    >
+      This address seems to end with the stream key. A key belongs in Stream key: kept in this computer’s
+      secure storage and never shown again, not in the library and its backups.{why}
+    </Notice>
+  );
+}
+
 /** A place's key (the profile's own when no `place`): saved (never shown), or a field to paste one into. */
 function KeyField({
   profile,
   place,
   index = 0,
+  offered,
+  onTaken,
 }: {
   profile: StreamProfile;
   place?: StreamDestination;
   index?: number;
+  /** A key moved out of the address (security SEC-2): put in the field, for the operator to save. */
+  offered?: string;
+  /** The offered key was saved, or the saved one kept. */
+  onTaken?: () => void;
 }) {
   const has = place ? place.hasKey : profile.hasKey;
   const url = place ? place.url : profile.url;
@@ -97,6 +145,15 @@ function KeyField({
   const [replacing, setReplacing] = useState(false);
   const [key, setKey] = useState('');
   const [message, setMessage] = useState<string | null>(null);
+  // A key moved here from the address: in the field once (adjusting state while rendering, as React recommends).
+  const [taken, setTaken] = useState<string | undefined>(undefined);
+  if (offered !== taken) {
+    setTaken(offered);
+    if (offered !== undefined) {
+      setKey(offered);
+      setReplacing(true);
+    }
+  }
   if (storage && !storage.available)
     return (
       <Notice tone="warning" data-testid="stream-key-unavailable">
@@ -134,6 +191,7 @@ function KeyField({
             useStream.setState({ profiles: result.profiles });
             setReplacing(false);
             setMessage(null);
+            onTaken?.();
           } else setMessage(result.message);
         });
       }}
@@ -170,6 +228,7 @@ function KeyField({
           onClick={() => {
             setReplacing(false);
             setKey('');
+            onTaken?.();
           }}
         >
           Keep the saved key
@@ -231,6 +290,13 @@ function ProfileForm({ profile, active }: { profile: StreamProfile; active: bool
   const set = (patch: Partial<StreamProfileInput>) => {
     setDraft((d) => ({ ...d, ...patch }));
   };
+  // Keys moved out of an address into a Stream key field (security SEC-2): '' for the profile's own, else a place's id.
+  const [moved, setMoved] = useState<Record<string, string>>({});
+  const forget = (where: string) => {
+    setMoved(({ [where]: _gone, ...rest }) => rest);
+  };
+  const storage = useStream((s) => s.profiles?.keyStorage);
+  const canKeep = !storage || storage.available;
   const changed = JSON.stringify(draft) !== JSON.stringify(saved);
   return (
     <div className="space-y-4" data-testid="stream-profile-form">
@@ -277,7 +343,35 @@ function ProfileForm({ profile, active }: { profile: StreamProfile; active: bool
             data-testid="stream-url"
           />
         </Field>
-        <OtherPlaces draft={draft} set={set} />
+        <KeyInAddressNotice
+          url={draft.url}
+          testId="stream-url-has-key"
+          onMove={
+            canKeep
+              ? (found) => {
+                  set({ url: found.address });
+                  setMoved((m) => ({ ...m, '': found.key }));
+                }
+              : null
+          }
+        />
+        <OtherPlaces
+          draft={draft}
+          set={set}
+          onMove={
+            canKeep
+              ? (i, found) => {
+                  const id = draft.more?.[i]?.id;
+                  if (!id || !profile.more.some((d) => d.id === id)) return;
+                  set({
+                    more: (draft.more ?? []).map((x, n) => (n === i ? { ...x, url: found.address } : x)),
+                  });
+                  setMoved((m) => ({ ...m, [id]: found.key }));
+                }
+              : null
+          }
+          saved={profile.more.map((d) => d.id)}
+        />
         <SectionTitle>Camera and sound</SectionTitle>
         {!status?.programOn && <Loading label="Looking for cameras and sound inputs…" />}
         <div className="grid grid-cols-2 gap-3">
@@ -344,9 +438,25 @@ function ProfileForm({ profile, active }: { profile: StreamProfile; active: bool
       </form>
       <section className="space-y-2">
         <SectionTitle>{profile.more.length > 0 ? 'Stream keys' : 'Stream key'}</SectionTitle>
-        <KeyField key={profile.id} profile={profile} />
+        <KeyField
+          key={profile.id}
+          profile={profile}
+          offered={moved['']}
+          onTaken={() => {
+            forget('');
+          }}
+        />
         {profile.more.map((d, i) => (
-          <KeyField key={d.id} profile={profile} place={d} index={i + 1} />
+          <KeyField
+            key={d.id}
+            profile={profile}
+            place={d}
+            index={i + 1}
+            offered={moved[d.id]}
+            onTaken={() => {
+              forget(d.id);
+            }}
+          />
         ))}
       </section>
     </div>
@@ -360,9 +470,15 @@ function ProfileForm({ profile, active }: { profile: StreamProfile; active: bool
 function OtherPlaces({
   draft,
   set,
+  onMove,
+  saved,
 }: {
   draft: StreamProfileInput;
   set: (patch: Partial<StreamProfileInput>) => void;
+  /** Move a key pasted on the end of the place's address into its Stream key field (security SEC-2). */
+  onMove: ((index: number, found: { address: string; key: string }) => void) | null;
+  /** The ids of the places saved already: only those have a Stream key field yet. */
+  saved: readonly string[];
 }) {
   const more = draft.more ?? [];
   const places = 1 + more.length;
@@ -370,30 +486,44 @@ function OtherPlaces({
   return (
     <div className="space-y-2" data-testid="stream-other-places">
       {more.map((d, i) => (
-        <div key={d.id ?? `new-${String(i)}`} className="flex items-end gap-2">
-          <Field
-            label={`Also send to (${placeName(d.url)})`}
-            hint="Facebook: Live Producer > Streaming software > Server URL (rtmps://…)."
-            className="flex-1"
-          >
-            <TextInput
-              value={d.url}
-              data-testid={`stream-place-url-${String(i + 1)}`}
-              onChange={(e) => {
-                set({ more: more.map((x, n) => (n === i ? { ...x, url: e.target.value } : x)) });
+        <div key={d.id ?? `new-${String(i)}`} className="space-y-2">
+          <div className="flex items-end gap-2">
+            <Field
+              label={`Also send to (${placeName(d.url)})`}
+              hint="Facebook: Live Producer > Streaming software > Server URL (rtmps://…)."
+              className="flex-1"
+            >
+              <TextInput
+                value={d.url}
+                data-testid={`stream-place-url-${String(i + 1)}`}
+                onChange={(e) => {
+                  set({ more: more.map((x, n) => (n === i ? { ...x, url: e.target.value } : x)) });
+                }}
+              />
+            </Field>
+            <Button
+              icon={Trash2}
+              aria-label={`Take out ${placeName(d.url)}`}
+              data-testid={`stream-place-remove-${String(i + 1)}`}
+              onClick={() => {
+                set({ more: more.filter((_, n) => n !== i) });
               }}
-            />
-          </Field>
-          <Button
-            icon={Trash2}
-            aria-label={`Take out ${placeName(d.url)}`}
-            data-testid={`stream-place-remove-${String(i + 1)}`}
-            onClick={() => {
-              set({ more: more.filter((_, n) => n !== i) });
-            }}
-          >
-            Take out
-          </Button>
+            >
+              Take out
+            </Button>
+          </div>
+          <KeyInAddressNotice
+            url={d.url}
+            testId={`stream-place-url-has-key-${String(i + 1)}`}
+            onMove={
+              onMove && d.id && saved.includes(d.id)
+                ? (found) => {
+                    onMove(i, found);
+                  }
+                : null
+            }
+            why={onMove && !(d.id && saved.includes(d.id)) ? ' Save the profile, then move it.' : ''}
+          />
         </div>
       ))}
       <div className="flex flex-wrap items-center gap-3">

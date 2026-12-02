@@ -29,6 +29,7 @@ import {
   streamKeySchema,
   streamLayoutSchema,
   streamProfileInputSchema,
+  streamUrlSchema,
 } from '../../shared/stream-schema';
 import { z } from 'zod';
 import type { ScreenRepo } from '../db/screens';
@@ -1083,6 +1084,15 @@ export class StreamService {
   ):
     | { ok: true; key: string; more: { id: string; url: string; key: string }[] }
     | { ok: false; message: string } {
+    // Every address checked again as when it is typed (security PROC-1): a restored library may be someone else's.
+    const odd = [profile.url, ...profile.more.map((d) => d.url)].find(
+      (u) => !streamUrlSchema.safeParse(u).success,
+    );
+    if (odd !== undefined)
+      return {
+        ok: false,
+        message: `“${profile.name}” has an address Drashti does not stream to (${safeAddress(odd)}). Check it in Stream settings.`,
+      };
     const key = this.deps.keys.get(profile.id);
     if (!key) {
       const storage = this.deps.keys.status();
