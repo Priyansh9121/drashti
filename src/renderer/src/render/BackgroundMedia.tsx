@@ -48,6 +48,8 @@ import { hasNoPicture, tellCannotPlay, tellNoPicture, tellPlaysHere, watchStart 
 import { NO_FIRST_FRAME, NO_START_IN_TIME } from '../../../shared/no-picture';
 import { SHAPED_PLACE, shapedVideoStyle, shapeFor, useVideoShapes } from './video-shape';
 import { quietEndOfWait, untilPresented } from './present-wait';
+import { holdsStill } from './still-copy';
+import { useEngine } from '../engine/engine-store';
 
 function style(fit: MediaFit, visible: boolean) {
   return {
@@ -71,12 +73,21 @@ function style(fit: MediaFit, visible: boolean) {
  * BackgroundPlayer).
  */
 function VideoSlot({
+  preview = false,
+  annotate = false,
   slot,
   visible,
   shape,
   dispatch,
   tellStart = false,
 }: {
+  /**
+   * An operator window preview's copy (LIVE, a Screens card: their Scenes alone pass cueStartFirst): held still while
+   * it is a large picture one of this computer's screens shows (s60-video4k2, render/still-copy.ts).
+   */
+  preview?: boolean;
+  /** LIVE's preview (it marks what the audience never sees): says so while its copy is held still. */
+  annotate?: boolean;
   slot: MediaSlot;
   visible: boolean;
   shape: number | null;
@@ -103,9 +114,32 @@ function VideoSlot({
     privateCue.current = slot.cued === true;
   });
   const playback = useRef<Playback | null>(null);
+  // An operator preview's copy (s60-video4k2), read as its playback starts, as privateCue is; and whether it is held
+  // still now, as its playback last asked, at its latest check.
+  const previewCopy = useRef(preview);
+  useLayoutEffect(() => {
+    previewCopy.current = preview;
+  });
+  const [held, setHeld] = useState(false);
   useEffect(() => {
     const v = ref.current;
     if (!v) return;
+    let heldNow = false;
+    const still = () => {
+      const shown = useEngine.getState().state?.layers.background;
+      const now = holdsStill({
+        preview: true,
+        cued: layer.cueId !== undefined,
+        onScreens: shown?.kind === 'media' && shown.mediaId === mediaId,
+        width: v.videoWidth,
+        height: v.videoHeight,
+      });
+      if (now !== heldNow) {
+        heldNow = now;
+        setHeld(now);
+      }
+      return now;
+    };
     // Keep a private cue in the compositor below pixel precision, and require its trimmed native frame.
     // The armed Go lead then warms the same decoder silently before the shared moment (playback.ts).
     let settled = false;
@@ -137,6 +171,7 @@ function VideoSlot({
       prepareScheduledStart: layer.cueId !== undefined,
       prioritizeScheduledStart: tellStart,
       timing: () => ({ loop: timing.current.loop, clip: timing.current.clip, seek: timing.current.seek }),
+      ...(previewCopy.current ? { still } : {}),
       onFrame: () => {
         if (hasNoPicture(v)) {
           settled = true;
@@ -188,6 +223,7 @@ function VideoSlot({
       playback.current = null;
       p();
       unclock?.();
+      setHeld(false);
     };
   }, [key, mediaId, attempt, startedAt, layer.cueId, dispatch, tellStart]);
   useEffect(() => {
@@ -227,13 +263,14 @@ function VideoSlot({
   }, [presenting, key, mediaId, dispatch]);
 
   const opacity = visible ? 1 : layer.cueId ? PRIVATE_VIDEO_OPACITY : 0;
-  return (
+  const video = (
     <video
       ref={ref}
       data-cue-id={layer.cueId}
       data-bg-slot={key}
       data-state={slot.state}
       data-media-id={mediaId}
+      data-held-still={held ? 'true' : undefined}
       muted
       playsInline
       crossOrigin={layer.cueId ? 'anonymous' : undefined}
@@ -246,6 +283,28 @@ function VideoSlot({
           : { ...shapedVideoStyle(shape, layer.fit === 'fill' ? 'fill' : 'fit'), opacity }
       }
     />
+  );
+  // LIVE says why its picture stands still (s60-video4k2): the screens play it, every frame of it theirs.
+  if (!(held && annotate && visible)) return video;
+  return (
+    <>
+      {video}
+      <div
+        data-testid="background-still"
+        style={{
+          position: 'absolute',
+          left: '2%',
+          top: '3%',
+          padding: '0.4em 0.8em',
+          background: 'rgba(0, 0, 0, 0.7)',
+          color: '#ffffff',
+          fontSize: 36,
+          borderRadius: 8,
+        }}
+      >
+        Still here: the screens play this 4K video
+      </div>
+    </>
   );
 }
 
@@ -610,6 +669,9 @@ function BackgroundPlayer({
         const element = isMediaSlot(slot) ? (
           slot.layer.media === 'video' ? (
             <VideoSlot
+              // The operator window's previews alone pass cueStartFirst (LIVE, a Screens card; still-copy.test.ts).
+              preview={cueStartFirst}
+              annotate={annotate}
               slot={slot}
               visible={visible}
               shape={shape}

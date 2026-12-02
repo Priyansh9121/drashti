@@ -3,6 +3,7 @@ import type { LiveGroupLook } from '../../../shared/looks';
 import { DEFAULT_LIVE_GROUP_LOOK } from '../../../shared/looks';
 import type { Lang } from '../../../shared/model';
 import { useEngine } from '../engine/engine-store';
+import { screenShowingHere, setScreenShowingHere } from '../render/still-copy';
 import type { CoverOptions, ScreenRole, ScreensResult, ScreensSnapshot } from '../../../shared/screens';
 
 interface PendingCover {
@@ -80,6 +81,11 @@ export function connectScreens(): void {
   });
   void window.drashti.screens.get().then((snapshot) => {
     useScreens.setState({ snapshot });
+  });
+  // The operator window's previews of a large picture stand still while one of this computer's screens shows the show
+  // (s60-video4k2, render/still-copy.ts): told here as the setup changes, whichever way it does.
+  useScreens.subscribe((s) => {
+    setScreenShowingHere(screenShowingHere(s.snapshot));
   });
 }
 

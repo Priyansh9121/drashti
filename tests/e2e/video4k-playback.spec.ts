@@ -27,7 +27,8 @@ import { audioPage, backgroundTiming, dispatch, type Timing } from './time-bar-h
  * them for Drashti: src/main/links/youtube.ts) and a camera's or a phone's (H.264, HEVC). Each is imported through the
  * library, put up as the background (looping), and measured for MEASURE_MS:
  * - `live-only`: no screen set up, so the operator window's LIVE preview is the only place it plays;
- * - `screen+live`: one screen in a window on a pretend display, and LIVE beside it (both play it, as at a sabha).
+ * - `screen+live`: one screen in a window on a pretend display, and LIVE beside it (both play it, as at a sabha; from
+ *   s60-video4k2 LIVE's copy of a 2160p clip is held still there, `held`, and the screen decodes it alone).
  * In every page that plays it: the decoder Chromium chose (CDP Media: kVideoDecoderName, kIsPlatformVideoDecoder),
  * the frames presented against the frame rate (requestVideoFrameCallback), getVideoPlaybackQuality's decoded and
  * dropped frames, the longest wait for a new frame and the time frozen, how far the media time moved against the clock,
@@ -283,6 +284,11 @@ interface Played {
   seeks?: number;
   waits?: number;
   size?: string;
+  /**
+   * Held still (s60-video4k2): the operator window's copy of a picture of 3840 × 2160 or more while a screen of this
+   * computer shows it (render/still-copy.ts): it decodes nothing, so its frames say nothing of the decoder.
+   */
+  held?: boolean;
   pageFrames?: number;
   pageLongestMs?: number;
   pageOver50?: number;
@@ -484,6 +490,7 @@ function measure(
         seeks,
         waits,
         size: `${String(v.videoWidth)}x${String(v.videoHeight)}`,
+        held: v.dataset['heldStill'] === 'true',
         pageFrames: drawn.length,
         pageLongestMs: Math.round(Math.max(0, ...pageGaps)),
         pageOver50: pageGaps.filter((g) => g > 50).length,

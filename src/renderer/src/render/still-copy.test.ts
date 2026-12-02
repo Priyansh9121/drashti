@@ -1,0 +1,115 @@
+import { afterEach, describe, expect, it } from 'vitest';
+import type { ScreenGroupConfig, ScreensSnapshot, ScreenState } from '../../../shared/screens';
+import {
+  holdsStill,
+  isLargePicture,
+  LARGE_PICTURE_PIXELS,
+  screenShowingHere,
+  setScreenShowingHere,
+} from './still-copy';
+
+/*
+ * s60-video4k2: one full decode of a large picture, not two. The operator window's copies of a background of 3840 × 2160
+ * pixels or more stand still while one of this computer's screens shows it; nothing else changes.
+ */
+
+describe('a large picture (3840 × 2160 pixels or more)', () => {
+  it('is 4K UHD, DCI 4K, upright 4K and 8K', () => {
+    expect(LARGE_PICTURE_PIXELS).toBe(3840 * 2160);
+    expect(isLargePicture(3840, 2160)).toBe(true);
+    expect(isLargePicture(4096, 2160)).toBe(true);
+    expect(isLargePicture(2160, 3840)).toBe(true);
+    expect(isLargePicture(7680, 4320)).toBe(true);
+  });
+  it('is not 1440p, 1080p, a wide 4K of fewer pixels, or a size not known yet', () => {
+    expect(isLargePicture(2560, 1440)).toBe(false);
+    expect(isLargePicture(1920, 1080)).toBe(false);
+    expect(isLargePicture(3840, 1600)).toBe(false);
+    expect(isLargePicture(3839, 2160)).toBe(false);
+    expect(isLargePicture(0, 0)).toBe(false);
+    expect(isLargePicture(3840, 0)).toBe(false);
+  });
+});
+
+/** A setup with one screen per entry: its node (null: this computer) and its state now. */
+function setup(screens: { nodeId: string | null; state: ScreenState }[]): ScreensSnapshot {
+  const group: ScreenGroupConfig = {
+    id: 'g1',
+    name: 'Hall',
+    role: 'audience',
+    screens: screens.map((s, i) => ({
+      id: `s${String(i)}`,
+      groupId: 'g1',
+      name: `Screen ${String(i)}`,
+      displayKey: null,
+      canvasWidth: 1920,
+      canvasHeight: 1080,
+      scaling: 'fit',
+      enabled: true,
+      feed: null,
+      nodeId: s.nodeId,
+    })),
+  };
+  return {
+    displays: [],
+    groups: [group],
+    status: screens.map((s, i) => ({ screenId: `s${String(i)}`, state: s.state, displayId: null })),
+    nodes: [],
+    uses: [],
+  };
+}
+
+describe("one of this computer's screens showing", () => {
+  it('only a screen of this computer whose window is open on its display', () => {
+    expect(screenShowingHere(null)).toBe(false);
+    expect(screenShowingHere(undefined)).toBe(false);
+    expect(screenShowingHere(setup([]))).toBe(false);
+    expect(screenShowingHere(setup([{ nodeId: null, state: 'showing' }]))).toBe(true);
+    expect(screenShowingHere(setup([{ nodeId: 'node-1', state: 'showing' }])), "a paired computer's").toBe(
+      false,
+    );
+    for (const state of [
+      'missing-display',
+      'unassigned',
+      'disabled',
+      'switched-off',
+      'node-offline',
+      'stopped',
+    ] as const)
+      expect(screenShowingHere(setup([{ nodeId: null, state }])), state).toBe(false);
+    expect(
+      screenShowingHere(
+        setup([
+          { nodeId: 'node-1', state: 'showing' },
+          { nodeId: null, state: 'switched-off' },
+          { nodeId: null, state: 'showing' },
+        ]),
+      ),
+    ).toBe(true);
+  });
+});
+
+describe('an operator preview held still', () => {
+  afterEach(() => {
+    setScreenShowingHere(false);
+  });
+  /** A preview's copy of a 4K picture that is the show's own background, with a screen here up. */
+  const held = { preview: true, cued: false, onScreens: true, width: 3840, height: 2160, showingHere: true };
+  it("only a preview's copy of a large picture the screens show, not a cued one, while a screen here is up", () => {
+    expect(holdsStill(held)).toBe(true);
+    expect(holdsStill({ ...held, preview: false }), 'a screen, the stage, the stream').toBe(false);
+    expect(holdsStill({ ...held, cued: true }), 'a cued video').toBe(false);
+    expect(holdsStill({ ...held, onScreens: false }), "a practice show's, which only LIVE draws").toBe(false);
+    expect(holdsStill({ ...held, showingHere: false }), 'no screen here up').toBe(false);
+    expect(holdsStill({ ...held, width: 2560, height: 1440 }), '1440p').toBe(false);
+    expect(holdsStill({ ...held, width: 0, height: 0 }), 'its size not known yet').toBe(false);
+  });
+  it("follows what the screens store says, false until it says so (every page but the operator window's)", () => {
+    const { showingHere: _, ...asked } = held;
+    expect(holdsStill(asked)).toBe(false);
+    setScreenShowingHere(true);
+    expect(holdsStill(asked)).toBe(true);
+    setScreenShowingHere(false);
+    expect(holdsStill(asked)).toBe(false);
+  });
+});
