@@ -8,28 +8,34 @@ import { measureMotion } from '../import/deck/cut';
 import { PreviewMaker } from '../network/previews';
 import { renditionArgs, RenditionMaker } from '../network/renditions';
 import { ffmpegHere, testFfmpeg } from '../testing/ffmpeg-here';
-import { libraryInput, PICTURE_READERS, VIDEO_READERS } from './ffmpeg-input';
+import { libraryInput, PICTURE_READERS, SOUND_READERS, VIDEO_READERS } from './ffmpeg-input';
 
 /*
- * What FFmpeg may read a library file as (security NET-12 / PROC-4): only as a picture or a video of the kinds
- * Drashti takes, never as a list of other files (concat…), which would have the phones' previews and the devices'
- * pictures show another file on this computer. Every extension Drashti takes is still read: a sample of each, made
- * here (by the FFmpeg under test, the HEIC fixture, or by hand where a build may have no encoder for it).
+ * What FFmpeg may read a library file as (security NET-12 / PROC-4): only as a picture, a video or a sound of the
+ * kinds Drashti takes, never as a list of other files (concat…), which would have the phones' previews and the
+ * devices' pictures show another file on this computer. Every picture and video extension Drashti takes is still
+ * read: a sample of each, made here (by the FFmpeg under test, the HEIC fixture, or by hand where a build may have no
+ * encoder for it). Every sound extension, and the operator's own reads, are in ffmpeg-reads.test.ts (X04).
  */
 
 const ffmpeg = testFfmpeg({ linux: true });
 
 describe('a library file’s FFmpeg input (security NET-12 / PROC-4)', () => {
-  it('is a file read only as a picture or a video, never by a reader that opens other files', () => {
-    for (const kind of ['image', 'video'] as const) {
-      const input = libraryInput(kind);
+  it('is a file read only as a picture, a video or a sound, never by a reader that opens other files', () => {
+    for (const kinds of [['image'], ['video'], ['audio'], ['video', 'audio'], ['image', 'video', 'audio']] as const) {
+      const input = libraryInput(...kinds);
       expect(input.slice(0, 2)).toEqual(['-protocol_whitelist', 'file']);
       expect(input[2]).toBe('-format_whitelist');
       for (const reader of ['concat', 'hls', 'dash', 'imf', 'tty', 'data', 'lavfi', 'image2pipe'])
-        expect(input[3]?.split(','), `${kind}: ${reader}`).not.toContain(reader);
+        expect(input[3]?.split(','), `${kinds.join(' or ')}: ${reader}`).not.toContain(reader);
     }
     expect(libraryInput('image')[3]).toBe(PICTURE_READERS.join(','));
     expect(libraryInput('video')[3]).toBe(VIDEO_READERS.join(','));
+    expect(libraryInput('audio')[3]).toBe(SOUND_READERS.join(','));
+    // More than one kind: each reader once.
+    const any = libraryInput('image', 'video', 'audio')[3]?.split(',') ?? [];
+    expect(any).toEqual([...new Set(any)]);
+    expect(new Set(any)).toEqual(new Set([...PICTURE_READERS, ...VIDEO_READERS, ...SOUND_READERS]));
   });
 
   it('is what a device’s picture of a library file is made with', () => {

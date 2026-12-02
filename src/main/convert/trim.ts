@@ -1,5 +1,6 @@
 import { existsSync } from 'node:fs';
 import { join } from 'node:path';
+import { libraryInput } from '../media/ffmpeg-input';
 import type { MediaInfo } from './plan';
 
 /*
@@ -57,8 +58,7 @@ export function keyframeArgs(file: string, atMs: number): string[] {
     '-hide_banner',
     '-nostats',
     '-copyts',
-    '-protocol_whitelist',
-    'file',
+    ...libraryInput('video'),
     '-noaccurate_seek',
     '-ss',
     secs(atMs),
@@ -118,8 +118,7 @@ export function trimArgs(
     '-progress',
     'pipe:2',
     '-y',
-    '-protocol_whitelist',
-    'file',
+    ...libraryInput('video'),
     ...(readRate ? ['-readrate', '1'] : []),
     '-ss',
     secs(fromMs),

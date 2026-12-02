@@ -18,7 +18,7 @@ import { makeDeckMedia } from '../import/testing/make-deck';
 import { findEdges, readSound } from '../sound/read-sound';
 import { ffmpegHere, testFfmpeg } from '../testing/ffmpeg-here';
 import { blurArgs } from './blurred';
-import { PICTURE_READERS, VIDEO_READERS } from './ffmpeg-input';
+import { PICTURE_READERS, SOUND_READERS, VIDEO_READERS } from './ffmpeg-input';
 import { readWithFfmpeg } from './media-details';
 import { savePictureArgs } from './save-picture';
 import { writeFrame } from './snapshot';
@@ -33,35 +33,7 @@ import { writeFrame } from './snapshot';
  * here; a deck's own media, a video and every sound Drashti takes still read.
  */
 
-/** The readers of the sounds Drashti takes (shared/media.ts SOUND_EXTENSIONS), as the bundled FFmpeg picks them. */
-const SOUND = [
-  // .mp3 .mp2 .mpa
-  'mp3',
-  'wav',
-  // .aif .aiff .aifc
-  'aiff',
-  // .m4a .m4b .m4r
-  'mov',
-  'aac',
-  'flac',
-  // .ogg .oga .opus
-  'ogg',
-  // .wma
-  'asf',
-  // .mka .weba
-  'matroska',
-  'ac3',
-  'eac3',
-  'dts',
-  'caf',
-  'amr',
-  'ape',
-  'wv',
-  'au',
-  // .ra
-  'rm',
-];
-const READERS = { image: PICTURE_READERS, video: VIDEO_READERS, audio: SOUND } as const;
+const READERS = { image: PICTURE_READERS, video: VIDEO_READERS, audio: SOUND_READERS } as const;
 type Kind = keyof typeof READERS;
 
 /** Each input of an FFmpeg command: its file and the options before its `-i` (back to the input before it). */

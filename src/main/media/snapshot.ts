@@ -8,6 +8,7 @@ import { playbackAtMs } from '../../shared/media';
 import type { SnapshotResult } from '../../shared/snapshot';
 import { frameAtOrBefore } from '../convert/frame-at';
 import { ffmpegEnv } from '../stream/worker/ffmpeg-env';
+import { libraryInput } from './ffmpeg-input';
 
 /*
  * Snapshot (alpha.20: the owner's Q60-34 items, his "Yes, all A" to Q60-39 P6 (d) A; the time bar's ⋯): the frame on
@@ -94,7 +95,7 @@ export function writeFrame(ffmpeg: string, file: string, atMs: number, out: stri
     const child = spawn(
       ffmpeg,
       [
-        ...['-hide_banner', '-loglevel', 'error', '-nostdin', '-protocol_whitelist', 'file', '-threads', '1'],
+        ...['-hide_banner', '-loglevel', 'error', '-nostdin', ...libraryInput('video'), '-threads', '1'],
         ...['-ss', (Math.floor(Math.max(0, atMs)) / 1000).toFixed(3), '-i', file],
         ...['-map', '0:V:0', '-frames:v', '1', '-y', out],
       ],

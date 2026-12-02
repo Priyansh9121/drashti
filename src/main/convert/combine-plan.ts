@@ -1,5 +1,6 @@
 import { basename, extname } from 'node:path';
 import { COMBINE_MOST, COMBINE_TRANSITION_MS, type CombineTransition } from '../../shared/video-copies';
+import { libraryInput } from '../media/ffmpeg-input';
 import { hasAlpha, PLAYER, type MediaInfo } from './plan';
 
 /*
@@ -232,7 +233,7 @@ export function combinePlan(inputs: readonly CombineInput[], choice: CombineChoi
       // every chosen file opens with files only and one decoding thread (a22-review-combine MUST-1).
       '-filter_complex_threads',
       '1',
-      ...inputs.flatMap((input) => ['-threads', '1', '-protocol_whitelist', 'file', '-i', input.file]),
+      ...inputs.flatMap((input) => ['-threads', '1', ...libraryInput('video'), '-i', input.file]),
       '-filter_complex',
       filter,
       '-map',

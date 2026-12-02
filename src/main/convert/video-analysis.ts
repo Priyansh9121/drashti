@@ -8,6 +8,7 @@ import {
   type VideoAnalysis,
   type VideoAnalysisResult,
 } from '../../shared/video-analysis';
+import { libraryInput } from '../media/ffmpeg-input';
 import type { DetailsRow } from '../media/media-details';
 import type { ConvertService, CopyOptions } from './convert-service';
 import type { MediaInfo } from './plan';
@@ -66,7 +67,7 @@ export interface VideoAnalysisDeps {
 
 /** FFmpeg's input options and input for the video an analysis reads (its waveform, scenes and contact sheet). */
 export function analysisInput(source: string): string[] {
-  return ['-protocol_whitelist', 'file,pipe', '-i', source];
+  return [...libraryInput('video'), '-i', source];
 }
 
 /** Operator-only derived data. All FFmpeg work is owned by conversion's single idle worker. */

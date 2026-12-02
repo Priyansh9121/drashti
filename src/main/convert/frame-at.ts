@@ -1,5 +1,6 @@
 import { spawn } from 'node:child_process';
 import { constants, setPriority } from 'node:os';
+import { libraryInput } from '../media/ffmpeg-input';
 import { ffmpegEnv } from '../stream/worker/ffmpeg-env';
 
 const FRAME_READ_MS = 15_000;
@@ -14,8 +15,7 @@ export function frameAtOrBefore(ffmpeg: string, file: string, atMs: number): Pro
         '-hide_banner',
         '-nostats',
         '-nostdin',
-        '-protocol_whitelist',
-        'file',
+        ...libraryInput('video'),
         '-copyts',
         '-start_at_zero',
         '-noaccurate_seek',

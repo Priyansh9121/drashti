@@ -2,6 +2,7 @@ import { type ChildProcess, spawn } from 'node:child_process';
 import { constants, setPriority } from 'node:os';
 import type { Loudness } from '../../shared/sound';
 import { parseFfmpegInfo } from '../convert/plan';
+import { libraryInput } from '../media/ffmpeg-input';
 import { ffmpegEnv } from '../stream/worker/ffmpeg-env';
 
 /*
@@ -130,8 +131,7 @@ export async function readSound(
       '-nostats',
       '-threads',
       '1',
-      '-protocol_whitelist',
-      'file',
+      ...libraryInput('video', 'audio'),
       '-i',
       file,
       '-map',
@@ -227,8 +227,7 @@ function edgeArgs(file: string, audio: boolean, window: { fromEnd?: number; firs
     '-nostats',
     '-threads',
     '1',
-    '-protocol_whitelist',
-    'file',
+    ...libraryInput('video'),
     ...(window.fromEnd !== undefined ? ['-sseof', `-${String(window.fromEnd)}`] : []),
     '-i',
     file,

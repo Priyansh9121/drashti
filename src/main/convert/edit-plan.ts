@@ -1,4 +1,5 @@
 import { videoEditRecipeSchema, type VideoEditRecipe, type VideoEditFrame } from '../../shared/video-edit';
+import { libraryInput } from '../media/ffmpeg-input';
 import { hasAlpha, type MediaInfo } from './plan';
 
 export interface EditPlanInput {
@@ -148,8 +149,7 @@ export function editPlan(input: EditPlanInput): EditPlan {
       '-progress',
       'pipe:2',
       '-y',
-      '-protocol_whitelist',
-      'file',
+      ...libraryInput('video'),
       '-threads',
       '1',
       ...(alpha && /^vp[89]$/u.test(video.codec)
