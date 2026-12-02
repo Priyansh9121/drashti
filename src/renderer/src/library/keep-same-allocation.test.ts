@@ -5,11 +5,18 @@ import { keepSame } from './keep-same';
  * N29 (alpha.27): a read builds only what it returns. keep-same.test.ts pins the values and objects a read gives,
  * which the old way gave too: it copied every level of a read, then dropped each copy that was the same as before
  * (reports/n-a27-keepsame.md). These rows count what a read builds, not how long it takes:
- *   - each array made from a read's arrays: map, slice and their like make it through the array's own constructor,
- *     here Watched, which notes each one it makes;
- *   - each plain object a read writes a field into: every object here has the field WATCHED, and for the length of
- *     one read Object.prototype holds a setter for it, which a new object reaches, as it has no such field of its own.
+ *   - each array made from a read's arrays by map, filter, slice, splice, concat, flat or flatMap: these make it
+ *     through the array's own constructor (its species), here Watched, which notes each one it makes;
+ *   - each new object a read copies the field WATCHED into by assignment ([[Set]]: out[key] = …, as keep-same.ts
+ *     copies a level key by key, or Object.assign): every object here has that field, and for the length of one
+ *     read Object.prototype holds a setter for it, which the assignment reaches, as a new object has no such field.
  * An unchanged read must build nothing, and a changed one nothing that it then drops.
+ *
+ * Limits: only those two ways are seen. A copy made otherwise passes these rows unseen: an object from a literal,
+ * a spread ({ ...x }), Object.fromEntries, structuredClone or JSON.parse (each defines its fields, never [[Set]]),
+ * or one that leaves WATCHED out; an array from a literal, a spread ([...a]), Array.from, Array.of or new Array.
+ * keep-same.ts builds by slice, by out[key] = … into a new {}, and, for another length, into a new [] (unseen: these
+ * rows keep every length); keepRows by map. A change to another way must widen these rows.
  */
 
 const WATCHED = 'placeholderWatched';
