@@ -69,7 +69,36 @@ export const LOG_DAYS = 30;
  * An e-mail address (a Gmail let in, say): never in a log or a diagnostics file (alpha.21, logs (b)); its @ also
  * full-width or URL-encoded (SEC-4).
  */
-const EMAIL = /[A-Za-z0-9._%+-]+(?:@|\uFF20|%40)[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)*\.[A-Za-z]{2,}/gu;
+const EMAIL_BODY = String.raw`[A-Za-z0-9._%+-]+(?:@|\uFF20|%40)[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)*\.[A-Za-z]{2,}`;
+/**
+ * Found only where its run of letters starts, so a long run is read once, not once from each of its characters
+ * (X09 S1, log-scrub-speed.test.ts).
+ */
+const EMAIL = new RegExp(String.raw`(?<![A-Za-z0-9._%+-])${EMAIL_BODY}`, 'gu');
+/** An address glued to the one before it (…org%2Cquinn@…, …org_quinn@…): tried once, where that one ended. */
+const EMAIL_GLUED = new RegExp(EMAIL_BODY, 'uy');
+
+/**
+ * Every e-mail address hidden, as a plain replace of EMAIL_BODY hides them, and in one pass (review3's M1 on X09 S1).
+ * The scan starts an address only where a run starts. Right after an address, the next one is tried once where it
+ * ended, as a plain replace would; if none starts there, none starts later in that run either.
+ */
+function hideEmails(text: string): string {
+  let out = '';
+  let from = 0;
+  EMAIL.lastIndex = 0;
+  for (let found = EMAIL.exec(text); found; found = EMAIL.exec(text)) {
+    out += `${text.slice(from, found.index)}[email]`;
+    let end = found.index + found[0].length;
+    for (EMAIL_GLUED.lastIndex = end; EMAIL_GLUED.test(text); EMAIL_GLUED.lastIndex = end) {
+      out += '[email]';
+      end = EMAIL_GLUED.lastIndex;
+    }
+    from = end;
+    EMAIL.lastIndex = end;
+  }
+  return out + text.slice(from);
+}
 
 /*
  * The rest of what scrub() takes out (the security audit's SEC-4, X09): a path, a user's name, a credential or an
@@ -120,9 +149,14 @@ const USER_FOLDER = new RegExp(
 
 /** A name, as it is, Capitalised or in capitals. */
 const anyCase = (w: string) => `${w}|${w.charAt(0).toUpperCase()}${w.slice(1)}|${w.toUpperCase()}`;
-/** A credential's name, alone or after a word (access_token, stream-key, streamKey, API_KEY). */
+/**
+ * A credential's name, alone or after words (access_token, stream-key, streamKey, myStreamKey, API_KEY,
+ * googleAccessToken: X09 N1). The words before it are bounded, each at most 32 characters and at most 8 of them: a
+ * word can be read as one hump or as two, and with no bound "aB_aB_…" or goLive_slideId_… is tried every way it
+ * splits, twice as long for each more piece (X09 S1, log-scrub-speed.test.ts). Keep both bounds.
+ */
 const SECRET_NAME = (names: readonly string[]) =>
-  String.raw`(?:[A-Za-z0-9]+[_-]|[a-z0-9]+(?=[A-Z]))*(?:${names.map(anyCase).join('|')})`;
+  String.raw`(?:[A-Za-z0-9]{1,32}[_-]|[A-Za-z0-9][a-z0-9]{0,31}(?=[A-Z])){0,8}(?:${names.map(anyCase).join('|')})`;
 /** Named so in a line or a JSON field: never code= or k= there (an exit code, a count). */
 const TEXT_SECRETS = 'token secret password passwd pwd passphrase signature key hmac'.split(' ');
 /** Named so in an address's query or fragment, where code= and k= are credentials as well. */
@@ -140,9 +174,12 @@ const TEXT_PARAM = new RegExp(
   String.raw`(?<![\p{L}\p{N}_.-])(${FIELD_SECRET}=)(?!\[hidden\])[^\s"'&,;)}\]]+`,
   'gu',
 );
-/** "token":"…", \"password\":\"…\" (JSON in JSON), "password":1234. */
+/**
+ * "token":"…", \"password\":\"…\" (JSON in JSON), "password":1234. It starts only at the first \ before its ", so
+ * a long run of \ is read once (X09 S1).
+ */
 const JSON_FIELD = new RegExp(
-  String.raw`(\\*"${FIELD_SECRET}\\*"\s*:\s*)(?:(\\*")(?:(?!\2)[^\r\n])*\2|(?!\[hidden\])[^\s,}\]"\\]+)`,
+  String.raw`((?<!\\)\\*"${FIELD_SECRET}\\*"\s*:\s*)(?:(\\*")(?:(?!\2)[^\r\n])*\2|(?!\[hidden\])[^\s,}\]"\\]+)`,
   'gu',
 );
 /** Authorization: Bearer …, "Authorization":"Basic …", proxy-authorization=…: the scheme stays, the value goes. */
@@ -152,8 +189,8 @@ const AUTHORIZATION =
 const BEARER = /\b(bearer\s+)(?=[A-Za-z0-9._~+/-]*[0-9._~+/-])[A-Za-z0-9._~+/-]{16,}=*/giu;
 /** A webhook's signing secret. */
 const HOOK_SECRET = /\bwhsec_[A-Za-z0-9+/=_-]+/gu;
-/** An address's user (and password): scheme://user:password@host. */
-const USER_INFO = /\b([a-z][a-z0-9+.-]*:\/\/)[^\s/?#@"'<>]+@/giu;
+/** An address's user (and password): scheme://user:password@host. A scheme is at most 32 characters (X09 S1). */
+const USER_INFO = /\b([a-z][a-z0-9+.-]{0,31}:\/\/)[^\s/?#@"'<>]+@/giu;
 /** The same, URL-encoded: %3A%2F%2Fuser%3Apassword%40host. */
 const USER_INFO_ENCODED = /(%3A%2F%2F)(?:(?!%2F|%40)[^\s&"'/@<>])+%40/giu;
 /** The key part of an rtmp(s) address, URL-encoded (redact() has it as it is). */
@@ -180,7 +217,7 @@ export function scrub(text: string): string {
   out = out.replace(JSON_FIELD, (_all: string, head: string, quote: string | undefined) =>
     quote === undefined ? `${head}[hidden]` : `${head}${quote}[hidden]${quote}`,
   );
-  out = out.replace(EMAIL, '[email]');
+  out = hideEmails(out);
   // The key part of any RTMP address, whatever wrote the line (Session 28; the skills review's MED-4).
   return redact(out).replace(RTMP_ENCODED, '$1%2F[stream key]');
 }
