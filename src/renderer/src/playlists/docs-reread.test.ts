@@ -86,3 +86,62 @@ describe('the open playlist’s presentations, read again as a library change na
     expect(useDocs.getState().docs['gone']?.id).toBe('gone');
   });
 });
+
+/*
+ * F2 (alpha.27): the docs a playlist's rows asked for are let go when it closes or another opens (useWantDocs lets go
+ * of what it held), so the store keeps what is shown, never every presentation of every playlist opened since Drashti
+ * started, and a change that names none reads again only those. A doc another list still holds, or one asked for again
+ * in the same turn (a row added: the rows ask for the new set as they let go of the old), stays as it was, unread.
+ */
+describe('the docs of a playlist no longer open, let go (F2)', () => {
+  const held = () => Object.keys(useDocs.getState().docs).sort();
+
+  it('lets go of a closed playlist’s docs: a change that names none reads only those still shown', async () => {
+    readable = new Set([...readable, 'C', 'D']);
+    const first = wantDocs(['C']);
+    await settle();
+    expect(useDocs.getState().docs['C']?.id).toBe('C');
+    // Another playlist opened: its rows let go of the first's and ask for its own.
+    first();
+    const second = wantDocs(['D']);
+    await settle();
+    expect(held()).toEqual(['A', 'B', 'D', REPEAT].sort());
+    reads = [];
+    await change();
+    expect(sortedReads()).toEqual(['A', 'B', 'D', REPEAT].sort());
+    // The first opened again: read again, as when it first opened.
+    second();
+    const again = wantDocs(['C']);
+    await settle();
+    expect(useDocs.getState().docs['C']?.id).toBe('C');
+    expect(held()).toEqual(['A', 'B', 'C', REPEAT].sort());
+    again();
+  });
+
+  it('keeps, unread, a doc asked for again in the same turn, and one another list still holds', async () => {
+    readable = new Set([...readable, 'C', 'D', 'E']);
+    const rows = wantDocs(['C', 'D']);
+    const other = wantDocs(['D']);
+    const also = wantDocs(['D']);
+    await settle();
+    const before = useDocs.getState().docs;
+    reads = [];
+    // A row added to the open playlist: the new set asked for as the old one is let go.
+    rows();
+    const more = wantDocs(['C', 'E']);
+    await settle();
+    expect(reads).toEqual(['E']);
+    const after = useDocs.getState().docs;
+    expect(after['C']).toBe(before['C']);
+    expect(after['D'], 'other lists still hold it').toBe(before['D']);
+    // Let go twice is let go once: the other holder keeps it.
+    other();
+    other();
+    await settle();
+    expect(useDocs.getState().docs['D']).toBe(before['D']);
+    also();
+    more();
+    await settle();
+    expect(held()).toEqual(['A', 'B', REPEAT].sort());
+  });
+});
