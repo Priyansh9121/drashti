@@ -151,16 +151,23 @@ test('in CI’s 1024 × 645 window, all of the column can be reached: under a st
       await control.scrollIntoViewIfNeeded();
       await expect(control, `${tool.name}: first and last controls reachable`).toBeInViewport();
     }
-    // Each tool's own verdict, not Audio's: LIVE stands over a tool's drawer unless what that tool must show whole
-    // ([data-live-whole], Chat's messages) cannot fit under it, and then the whole column scrolls (live-stand.ts).
-    const whole = await live.getByTestId(`tool-slot-${tool.id}`).locator('[data-live-whole]').count();
-    if (still && whole === 0)
-      await expect(live, `${tool.name}: LIVE still stands`).toHaveAttribute('data-still', 'true');
-    if (still && (await live.getAttribute('data-still')) === 'true')
-      expect(
-        await fixed(),
-        `${tool.name}: standing LIVE and levels remain in place while its drawer scrolls`,
-      ).toEqual(before);
+    if (still) {
+      // Each tool's designed verdict, not Audio's: LIVE stands over a tool's drawer unless what that tool must show
+      // whole ([data-live-whole], Chat's messages) cannot stand under it at 1024 × 645; then the whole column scrolls
+      // (live-stand.ts; live-stand.test.ts, 645 Pro with Chat in the rail: not standing).
+      const whole = await live.getByTestId(`tool-slot-${tool.id}`).locator('[data-live-whole]').count();
+      if (whole === 0) {
+        await expect(live, `${tool.name}: LIVE still stands`).toHaveAttribute('data-still', 'true');
+        expect(
+          await fixed(),
+          `${tool.name}: standing LIVE and levels remain in place while its drawer scrolls`,
+        ).toEqual(before);
+      } else
+        await expect(
+          live,
+          `${tool.name}: LIVE gives way, its whole part cannot stand under it at 1024 × 645`,
+        ).toHaveAttribute('data-still', 'false');
+    }
   }
   // OSC remains the final selected tool, with its actual last button in reach.
   await expect(live.getByTestId('section-osc').getByRole('button').last()).toBeInViewport();
