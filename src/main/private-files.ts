@@ -1,5 +1,6 @@
 import { chmodSync, lstatSync } from 'node:fs';
 import { join } from 'node:path';
+import { ASKED_FILE } from './access/service';
 import { ACCESS_FILE } from './access/store';
 
 /*
@@ -23,6 +24,8 @@ export const PRIVATE_FILES: readonly (readonly [kind: string, parts: readonly st
   ['events out’s addresses', ['events-out.json']],
   ['YouTube’s sign-in', ['youtube-sign-in.json']],
   ['automatic error reports', ['automatic-error-reports', 'state.json']],
+  ['the Gmail asked for from this computer', [ASKED_FILE]],
+  ['the day’s chat', ['chat', 'today.json']],
 ];
 
 /** Make each secret others or the group can read this user's only; how many were. Never throws. */

@@ -1,4 +1,5 @@
 import { existsSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
+import { rm, writeFile } from 'node:fs/promises';
 import { basename, dirname, extname, join } from 'node:path';
 import { fileStamp } from '../shared/format';
 
@@ -76,6 +77,16 @@ export function writePrivateState(file: string, text: string, beside = `${file}.
   rmSync(beside, { force: true });
   writeFileSync(beside, text, { mode: 0o600, flag: 'wx' });
   renameSync(beside, file);
+}
+
+/**
+ * writePrivateState's first step off Main's thread (the day's chat: a Windows PC's antivirus can hold a write), for a
+ * caller that moves `beside` into place itself: whatever is there goes first, and the write makes its own file,
+ * owner-only before a byte is in it.
+ */
+export async function writePrivateBeside(beside: string, text: string): Promise<void> {
+  await rm(beside, { force: true });
+  await writeFile(beside, text, { mode: 0o600, flag: 'wx' });
 }
 
 /**
