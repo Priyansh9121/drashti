@@ -124,7 +124,7 @@ const ONE: SimplePhoneScope = {
   refusal: () => SIMPLE_TABLE_WORDS,
 };
 
-function setup(mode: 'pro' | 'simple', options: { quickDecks?: boolean } = {}) {
+function setup(mode: 'pro' | 'simple', options: { quickDecks?: boolean; noPhoneLists?: boolean } = {}) {
   const db = openDatabase(':memory:');
   const devices = new DeviceRepo(db);
   const worker: NetworkWorker = {
@@ -196,19 +196,24 @@ function setup(mode: 'pro' | 'simple', options: { quickDecks?: boolean } = {}) {
     playMusic: () => ({ ok: true as const }),
     refused: () => false,
     simple: () => (mode === 'simple' ? ONE : null),
-    phoneLists: {
-      activePlaylist: (id: string) => id === 'sabha',
-      plays: (id: string, from?: { playlistId: string; itemId: string }) => ONE.plays(id, from),
-      // The library's own quick query (db/presentations.ts phoneDecks), as Main is given it.
-      ...(options.quickDecks
-        ? {
-            decks: (ids: readonly string[]) => {
-              quick.push([...ids]);
-              return new Set(ids.filter((id) => isPhoneDeck(DOCS[id])));
-            },
-          }
-        : {}),
-    },
+    // Without phoneLists (hardening's N1): a service built with none, as an older Main or a test might.
+    ...(options.noPhoneLists
+      ? {}
+      : {
+          phoneLists: {
+            activePlaylist: (id: string) => id === 'sabha',
+            plays: (id: string, from?: { playlistId: string; itemId: string }) => ONE.plays(id, from),
+            // The library's own quick query (db/presentations.ts phoneDecks), as Main is given it.
+            ...(options.quickDecks
+              ? {
+                  decks: (ids: readonly string[]) => {
+                    quick.push([...ids]);
+                    return new Set(ids.filter((id) => isPhoneDeck(DOCS[id])));
+                  },
+                }
+              : {}),
+          },
+        }),
     changed: () => undefined,
     log: () => undefined,
     now: () => 1_000_000,
@@ -736,5 +741,31 @@ describe('security NET-8 (alpha.27, X15): a Remote reads by the rule its command
       status: 404,
       body: { ok: false, message: 'There is no such presentation.' },
     });
+  });
+
+  it('fails closed with no phoneLists: no rows, and only the live presentation (the hardening read’s N1)', () => {
+    const t = setup('pro', { noPhoneLists: true });
+    // The sabha's playlist and a deck it lists: with nothing saying what is listed, not there, never read.
+    expect(t.ask('items', { playlistId: 'sabha' })).toEqual({
+      status: 404,
+      body: { ok: false, message: 'There is no such playlist.' },
+    });
+    expect(t.ask('presentation', { presentationId: 'deck' })).toEqual({
+      status: 404,
+      body: { ok: false, message: 'There is no such presentation.' },
+    });
+    expect(t.read).toEqual([]);
+    // The live one still reads (the lead's kept addition), and only while it is live.
+    t.live('deck');
+    expect(t.ask('presentation', { presentationId: 'deck' })).toMatchObject({
+      status: 200,
+      body: { presentation: { id: 'deck' } },
+    });
+    t.live(null);
+    expect(t.ask('presentation', { presentationId: 'deck' })).toEqual({
+      status: 404,
+      body: { ok: false, message: 'There is no such presentation.' },
+    });
+    expect(t.read).toEqual(['deck']);
   });
 });
