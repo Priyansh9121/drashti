@@ -45,16 +45,16 @@ const WIDTHS = [1008, 1024, 1280, 1366, 1440, 1600, 1920];
 
 for (const mode of ['pro', 'simple'] as const) {
   for (const size of [
-    { width: 1024, height: 645 },
-    { width: 1280, height: 720 },
-    { width: 1440, height: 820 },
+    { width: 1024, height: 645, resetWidth: 364, liveMax: 364 },
+    { width: 1280, height: 720, resetWidth: 380, liveMax: 620 },
+    { width: 1440, height: 820, resetWidth: 380, liveMax: 620 },
   ]) {
     test(`${mode}: LIVE controls, keys and panel headings fit at ${String(size.width)} × ${String(size.height)}`, async () => {
       const { app } = await launchApp();
       const win = await operatorPage(app);
       await operatorReady(win);
       await helpOn(win);
-      await sizeOperatorWindow(app, win, size);
+      await sizeOperatorWindow(app, win, { width: size.width, height: size.height });
       if (mode === 'simple') {
         await chooseMenuItem(app, 'switch-mode');
         await expect(win.getByTestId('simple-mode')).toBeVisible();
@@ -63,10 +63,60 @@ for (const mode of ['pro', 'simple'] as const) {
       // Soft assertions retain every distinct fault and the open sections' picture on the old layout.
       const soft = expect.configure({ soft: true });
       const splitter = win.getByRole('separator', { name: 'Resize the live column', exact: true });
-      for (const columnWidth of [380, 300]) {
+      await expect(splitter).toHaveAttribute('aria-valuemax', String(size.liveMax));
+      for (const [key, columnWidth] of [
+        ['Enter', size.resetWidth],
+        ['Home', 300],
+      ] as const) {
         // Check a fresh layout and the narrowest remembered column, at each window size and in both modes.
-        await splitter.press(columnWidth === 380 ? 'Enter' : 'Home');
+        await splitter.press(key);
         await expect(splitter).toHaveAttribute('aria-valuenow', String(columnWidth));
+        // Fixed size fixtures also check real rectangles; ARIA alone cannot certify the available layout room.
+        await expect
+          .poll(() =>
+            win.evaluate(() => {
+              const columns = ['column-left', 'column-middle', 'column-right'].map((id) => {
+                const el = document.querySelector<HTMLElement>(`[data-testid="${id}"]`);
+                if (!el) throw new Error(`Missing ${id}`);
+                return el;
+              });
+              const boxes = columns.map((el) => el.getBoundingClientRect());
+              const splitters = [
+                ...document.querySelectorAll<HTMLElement>('[role="separator"][aria-orientation="vertical"]'),
+              ];
+              return {
+                rightWidth: boxes[2]?.width,
+                columnMinima: [
+                  (boxes[0]?.width ?? 0) >= 219.5,
+                  (boxes[1]?.width ?? 0) >= 399.5,
+                  (boxes[2]?.width ?? 0) >= 299.5,
+                ],
+                targets: splitters.map((el) => {
+                  const box = el.getBoundingClientRect();
+                  const before = el.previousElementSibling?.getBoundingClientRect();
+                  const after = el.nextElementSibling?.getBoundingClientRect();
+                  return [
+                    box.width,
+                    before ? before.right - box.left : null,
+                    after && before ? after.left - before.right : null,
+                  ];
+                }),
+                fillsViewport:
+                  Math.abs(boxes.reduce((sum, box) => sum + box.width, 0) + 40 - innerWidth) <= 1,
+                noSidewaysScroll: columns.every((el) => el.scrollWidth <= el.clientWidth + 1),
+              };
+            }),
+          )
+          .toEqual({
+            rightWidth: columnWidth,
+            columnMinima: [true, true, true],
+            targets: [
+              [24, 4, 20],
+              [24, 4, 20],
+            ],
+            fillsViewport: true,
+            noSidewaysScroll: true,
+          });
         // The column from its top (since alpha.21 what scrolls is inside it: LiveColumn).
         await liveColumnToTop(win.getByRole('complementary', { name: 'Live', exact: true }));
         await expect(win.getByTestId('show-back')).toBeInViewport({ ratio: 1 });

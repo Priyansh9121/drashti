@@ -19,6 +19,18 @@ import { CI_WINDOW, sizeOperatorWindow } from './window-size';
 
 const NAMES = ['Placeholder one', 'Placeholder two'] as const;
 
+/*
+ * Where the room is checked: a window in which the wallpapers' card is never brought to its most, so the wallpapers
+ * move by exactly the line's height (alpha.25). The card is shrink-0 with max-h 45% of its place
+ * (WallpapersPanel.tsx), so that cap is the only thing that can shorten it. At CI's 1024 × 645, UI1's two 20 px
+ * splitter gaps leave the playlists their least, 220 px (244 at C, where this case passed), and the line can bring the
+ * card to its cap: the wallpapers moved 63.64 px for a 65 px line (broad run 46636238003; the 1024 case is the next
+ * test). At 1280 × 720 the playlists start at 300 px (Layout.tsx: 1280 less 40 leaves 460 beside the middle's 400
+ * and LIVE's 380), wider than C's 244, so the empty card's words wrap no taller; and the column is 75 px taller, so
+ * the card's most is about 34 px more. The cap cannot bind.
+ */
+const ROOMY = { width: 1280, height: 720 } as const;
+
 const input = (name: string): LowerThirdInput => ({
   lines: [name, 'Placeholder title', ''],
   look: DEFAULT_LOWER_THIRD_LOOK,
@@ -59,7 +71,7 @@ test('when the Undo line goes with the pointer over the left column, its room st
   const { app } = await launchApp({ DRASHTI_TEST_UNDO_LINE: '1' });
   const win = await operatorPage(app);
   await operatorReady(win);
-  await sizeOperatorWindow(app, win, CI_WINDOW);
+  await sizeOperatorWindow(app, win, ROOMY);
   for (const name of NAMES) await make(win, input(name));
   await openSection(win, 'lower-thirds');
   const panel = win.getByTestId('lower-thirds-panel');
@@ -160,5 +172,99 @@ test('when the Undo line goes with the pointer over the left column, its room st
   await expect(row(NAMES[1])).toHaveCount(1);
   await expect(line).toHaveCount(0);
   await expect(room).toHaveCount(0);
+  await app.close();
+});
+
+/*
+ * The same line at CI's 1024 × 645, with the playlists at their least, 220 px (alpha.25, UI1). There the line can
+ * bring the wallpapers' card to its most, so their top may move less than the line's height (above). Their bottom is
+ * what is anchored: it sits on the line's top and moves up by exactly the line's height.
+ */
+test('at 1024 × 645, with the playlists at their least, the wallpapers’ bottom stays on the Undo line’s top and moves up by exactly its height', async () => {
+  const { app } = await launchApp({ DRASHTI_TEST_UNDO_LINE: '1' });
+  const win = await operatorPage(app);
+  await operatorReady(win);
+  await sizeOperatorWindow(app, win, CI_WINDOW);
+  await expect(win.getByRole('separator', { name: 'Resize the playlists', exact: true })).toHaveAttribute(
+    'aria-valuenow',
+    '220',
+  );
+  await make(win, input(NAMES[0]));
+  await openSection(win, 'lower-thirds');
+  const row = win
+    .getByTestId('lower-thirds-panel')
+    .getByTestId('lower-third-row')
+    .filter({ hasText: NAMES[0] });
+  await expect(row).toHaveCount(1);
+  const walls = win.getByRole('region', { name: 'Playlists' }).getByTestId('wallpapers');
+  const line = win.getByTestId('undo-removal');
+  const bottom = async () => {
+    const box = await walls.boundingBox();
+    if (!box) throw new Error('the wallpapers are not in view');
+    return box.y + box.height;
+  };
+  await expect(line).toHaveCount(0);
+  const without = await bottom();
+  await row.getByTestId('lower-third-delete').click();
+  await expect(row).toHaveCount(0);
+  await expect(line).toContainText(`Deleted “${NAMES[0]}”`);
+  const lineBox = await line.boundingBox();
+  if (!lineBox) throw new Error('the Undo line is not in view');
+  const withLine = await bottom();
+  expect(withLine).toBeCloseTo(lineBox.y, 0);
+  expect(without - withLine).toBeCloseTo(lineBox.height, 0);
+  await app.close();
+});
+
+/*
+ * The first test's step 1 at CI's 1024 × 645 too (the review's S1): the line's own Undo, under the pointer, takes back
+ * the only change there is. Its room is the line's own height (UndoBar.tsx), so the wallpapers' bottom, what is
+ * anchored at this size (above), stays where the line had it until the pointer is elsewhere, then goes back down.
+ */
+test('at 1024 × 645, when the line’s own Undo takes it away under the pointer, its room keeps the wallpapers’ bottom where it was until the pointer is elsewhere', async () => {
+  const { app } = await launchApp({ DRASHTI_TEST_UNDO_LINE: '1' });
+  const win = await operatorPage(app);
+  await operatorReady(win);
+  await sizeOperatorWindow(app, win, CI_WINDOW);
+  await expect(win.getByRole('separator', { name: 'Resize the playlists', exact: true })).toHaveAttribute(
+    'aria-valuenow',
+    '220',
+  );
+  await make(win, input(NAMES[0]));
+  await openSection(win, 'lower-thirds');
+  const row = win
+    .getByTestId('lower-thirds-panel')
+    .getByTestId('lower-third-row')
+    .filter({ hasText: NAMES[0] });
+  await expect(row).toHaveCount(1);
+  const column = win.getByRole('region', { name: 'Playlists' });
+  const walls = column.getByTestId('wallpapers');
+  const line = win.getByTestId('undo-removal');
+  const room = win.getByTestId('undo-room');
+  const bottom = async () => {
+    const box = await walls.boundingBox();
+    if (!box) throw new Error('the wallpapers are not in view');
+    return box.y + box.height;
+  };
+  await expect(line).toHaveCount(0);
+  const without = await bottom();
+  await row.getByTestId('lower-third-delete').click();
+  await expect(row).toHaveCount(0);
+  await expect(line).toContainText(`Deleted “${NAMES[0]}”`);
+  const withLine = await bottom();
+
+  await line.getByRole('button', { name: /Undo/u }).click();
+  await expect(row).toHaveCount(1);
+  await expect(line).toHaveCount(0);
+  await drawn(win);
+  expect(await bottom()).toBeCloseTo(withLine, 0);
+  await expect(room).toHaveCount(1);
+  await expect(room).toBeEmpty();
+  // The pointer out of the left column, over the middle beside it: the room closes, and the bottom is back.
+  const box = await column.boundingBox();
+  if (!box) throw new Error('the left column is not in view');
+  await win.mouse.move(box.x + box.width + 60, box.y + 120);
+  await expect(room).toHaveCount(0);
+  await expect.poll(bottom).toBeCloseTo(without, 0);
   await app.close();
 });
