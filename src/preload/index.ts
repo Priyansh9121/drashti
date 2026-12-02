@@ -992,7 +992,14 @@ const OWN_WINDOWS: readonly (string | null)[] = [
 const dom = globalThis as unknown as {
   document: {
     documentElement: AppearanceRoot | null;
-    getAnimations(): { transitionProperty?: string; cancel(): void }[];
+    getAnimations(): {
+      transitionProperty?: string;
+      animationName?: string;
+      playState?: string;
+      pending?: boolean;
+      currentTime?: unknown;
+      cancel(): void;
+    }[];
   };
   MutationObserver: new (seen: () => void) => {
     observe(target: unknown, options: { childList: boolean }): void;
@@ -1045,8 +1052,21 @@ if (OWN_WINDOWS.includes(pageOf(here))) {
     draw(next);
     // getAnimations flushes styles, not pixels. End CSS transitions in this same task so old word colours never
     // interpolate over a newly drawn palette. Script effects (the live Help '?') and decorative loops stay separate.
-    for (const animation of dom.document.getAnimations())
+    for (const animation of dom.document.getAnimations()) {
       if (typeof animation.transitionProperty === 'string') animation.cancel();
+      // Hidden (alpha.27 P1): a live surface's CSS pause waits for a drawn frame, and a natively hidden window may
+      // draw none. A seek to its own time completes a pending pause at once (Web Animations, set the current time), so
+      // each clock holds from the hide. Show plays them on as before: a seek leaves animation-play-state in charge.
+      else if (
+        next.windowVisible === false &&
+        animation.animationName === 'live-surface-drift' &&
+        animation.playState === 'paused' &&
+        animation.pending === true
+      ) {
+        const at = animation.currentTime;
+        animation.currentTime = at;
+      }
+    }
     if (sweep) {
       const root = dom.document.documentElement;
       if (root) root.dataset['bandSweep'] = root.dataset['bandSweep'] === 'a' ? 'b' : 'a';
