@@ -1,5 +1,11 @@
+import type { Session, WebContents } from 'electron';
 import { describe, expect, it, vi } from 'vitest';
-import { createProgramWindow, isStreamPage, streamPermissionAllowed } from './program-window';
+import {
+  applyStreamSessionSecurity,
+  createProgramWindow,
+  isStreamPage,
+  streamPermissionAllowed,
+} from './program-window';
 
 const { made } = vi.hoisted(() => ({
   made: [] as {
@@ -67,4 +73,104 @@ describe('the Program window', () => {
     // Without a graphics chip each frame was a whole picture copied into the main process, and the next waited for it.
     expect(made[0]?.painting).toBe(false);
   });
+});
+
+it('routes microphone permission to the sound renderer in the original stream session, without granting its camera or display capture', () => {
+  const handlers: {
+    check?: (
+      contents: WebContents,
+      permission: string,
+      origin: string,
+      details: { requestingUrl: string; mediaType: 'audio' | 'video' | 'unknown'; isMainFrame: boolean },
+    ) => boolean;
+    request?: (
+      contents: WebContents,
+      permission: string,
+      answer: (allowed: boolean) => void,
+      details: { requestingUrl: string; mediaTypes: string[]; isMainFrame: boolean },
+    ) => void;
+    display?: (request: { frame: { parent: null; url: string } }, answer: (grant: object) => void) => void;
+  } = {};
+  const session = {
+    setPermissionRequestHandler: (next: NonNullable<typeof handlers.request>) => {
+      handlers.request = next;
+    },
+    setPermissionCheckHandler: (next: NonNullable<typeof handlers.check>) => {
+      handlers.check = next;
+    },
+    setDisplayMediaRequestHandler: (next: NonNullable<typeof handlers.display>) => {
+      handlers.display = next;
+    },
+  } as unknown as Session;
+  const url = 'file:///generated/stream-sound.html';
+  const pictureUrl = 'file:///generated/stream.html';
+  const picture = { getURL: () => pictureUrl } as WebContents,
+    sound = { getURL: () => url } as WebContents;
+  const rules = {
+    isProgram: (contents: WebContents | null) => contents === picture,
+    isSound: (contents: WebContents | null) => contents === sound,
+    isOwnPage: (href: string) => href === url || href === pictureUrl,
+  };
+  applyStreamSessionSecurity(session, rules);
+  if (!handlers.request || !handlers.display || !handlers.check)
+    throw new Error('The stream session did not install its rules');
+  expect(
+    handlers.check(sound, 'media', 'file://', { requestingUrl: url, mediaType: 'audio', isMainFrame: true }),
+  ).toBe(true);
+  expect(
+    handlers.check(sound, 'media', 'file://', { requestingUrl: url, mediaType: 'video', isMainFrame: true }),
+  ).toBe(false);
+  expect(
+    handlers.check(sound, 'media', 'file://', {
+      requestingUrl: url,
+      mediaType: 'unknown',
+      isMainFrame: true,
+    }),
+  ).toBe(false);
+  const answer = vi.fn();
+  handlers.request(sound, 'media', answer, { requestingUrl: url, mediaTypes: ['audio'], isMainFrame: true });
+  expect(answer).toHaveBeenLastCalledWith(true);
+  handlers.request(sound, 'media', answer, { requestingUrl: url, mediaTypes: ['video'], isMainFrame: true });
+  expect(answer).toHaveBeenLastCalledWith(false);
+  handlers.request({ getURL: () => url } as WebContents, 'media', answer, {
+    requestingUrl: url,
+    mediaTypes: ['audio'],
+    isMainFrame: true,
+  });
+  expect(answer).toHaveBeenLastCalledWith(false);
+  // Sound's role never bypasses phase1's own-document and main-frame checks.
+  handlers.request(sound, 'media', answer, {
+    requestingUrl: url,
+    mediaTypes: ['audio'],
+    isMainFrame: false,
+  });
+  expect(answer).toHaveBeenLastCalledWith(false);
+  handlers.request(sound, 'media', answer, {
+    requestingUrl: pictureUrl,
+    mediaTypes: ['audio'],
+    isMainFrame: true,
+  });
+  expect(answer).toHaveBeenLastCalledWith(false);
+  expect(
+    handlers.check(sound, 'media', 'file://', {
+      requestingUrl: url,
+      mediaType: 'audio',
+      isMainFrame: false,
+    }),
+  ).toBe(false);
+  expect(
+    handlers.check(
+      { getURL: () => 'https://example.invalid/stream-sound.html' } as WebContents,
+      'media',
+      'file://',
+      {
+        requestingUrl: url,
+        mediaType: 'audio',
+        isMainFrame: true,
+      },
+    ),
+  ).toBe(false);
+  const capture = vi.fn();
+  handlers.display({ frame: { parent: null, url } }, capture);
+  expect(capture).toHaveBeenCalledWith({});
 });

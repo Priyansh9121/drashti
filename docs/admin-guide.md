@@ -428,6 +428,8 @@ After installing a font, quit Drashti and start it again. Then look at a few of 
 
 ## 12. Checks, diagnostics, and when things go wrong
 
+The stream's sound restarts separately from its picture. If it fails a sixth time in a minute, **The stream’s sound has stopped** offers **Try again**, in Pro and Simple Mode; the picture keeps going. Check the sound input after restarting it. The hall's sound is separate.
+
 **After installing or updating, on each computer:**
 
 1. **The performance check** (section 11 of `docs/parallel-run.md`): run it twice and keep the second line. It should say `"passed":true`. Since alpha.13 it runs only on a computer let in (section 3): otherwise it says why, and stops.
@@ -845,10 +847,10 @@ Since alpha.22, the models for better Gujarati and Hindi captions, and for trans
 
 **What is installed.** Each pack shows its release, its size and the day it was imported, then each model with what it is for, its size, its format, its licence and who made it. Press a licence's button to read its own text, kept with the pack. **Remove…** asks, then takes the pack off this computer; it is refused while live captions or translation are using it. If a file of an installed pack changes or goes, the pack says so, and nothing uses it until it is imported again.
 
-## 33. Looking after video cues
+## 33. Looking after video cues and crossfades
 
-Cue is a Pro Mode control. Allow the next video to prepare before it is needed. The cue waits for the first frame on the local playing pages and connected audience screens on paired computers. A disconnected screen joins by the usual file-copy and first-frame rules when it returns. An output that reloads loses its earlier ready acknowledgement. A failed cue keeps the live picture and sound as they were; Cancel and cue the video again after checking it in Media.
+Cue and playlist Crossfade are Pro Mode controls. Crossfade is off until an operator saves a nonzero length in the playlist’s ⋯ menu. Allow the next video to prepare before it is needed. The cue waits for the first frame on the local playing pages and connected audience screens on paired computers. A disconnected screen joins by the usual file-copy and first-frame rules when it returns. An output that reloads loses its earlier ready acknowledgement. A failed cue keeps the live picture and sound as they were; Cancel and cue the video again after checking it in Media.
+
+Crossfades use two playing videos for the overlap. The length is limited to half the shorter video to keep that limit through a sequence. The hall and stream use their existing sound levels and mutes; the stream hears Drashti’s own sound only when that profile includes it. Playlist seconds are kept with the library. Manual cues recover paused with new readiness checks after an unexpected restart, and a scheduled Go saved before its moment cannot become an audible start on recovery. No source file is rewritten.
 
 While a video is cued, and while it plays from its Go, the hall's screens, the operator window and the stream page keep this computer's sound output open (a paired computer showing the cue keeps its own open too), sending it nothing that can be heard, so that a cue held for minutes still starts on time.
-
-Manual cues recover paused with new readiness checks after an unexpected restart, and a scheduled Go saved before its moment cannot become an audible start on recovery. No source file is rewritten.

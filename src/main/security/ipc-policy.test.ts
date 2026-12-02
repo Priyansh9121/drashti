@@ -107,4 +107,67 @@ describe('alpha.24 explicit window/channel policy', () => {
     expect(bridge.stream?.page.context).toBe(context);
     expect(bridge.stream).not.toHaveProperty('goLive');
   });
+
+  it('gives the separate stream sound page its sound contract without picture or operator authority', () => {
+    const method = () => undefined;
+    const bridge = bridgeFor(
+      {
+        app: { setMode: method },
+        engine: {
+          onMessage: method,
+          snapshot: method,
+          subscribe: method,
+          videoCueReady: method,
+          command: method,
+        },
+        media: { reportLength: method, remove: method },
+        output: { onGpuRestarted: method, onTestClock: method },
+        stream: {
+          goLive: method,
+          page: {
+            context: method,
+            onContext: method,
+            reportInputs: method,
+            testSound: method,
+            reportFrames: method,
+          },
+        },
+        liveWindow: { ask: method },
+      },
+      'stream-sound',
+    );
+    expect(bridge).toEqual({
+      engine: { onMessage: method, snapshot: method, subscribe: method, videoCueReady: method },
+      media: { reportLength: method },
+      output: { onGpuRestarted: method, onTestClock: method },
+      stream: {
+        page: { context: method, onContext: method, reportInputs: method, testSound: method },
+      },
+    });
+    expect(PAGE_METHODS).toHaveProperty('stream-sound', [
+      'engine.onMessage',
+      'engine.snapshot',
+      'engine.subscribe',
+      'engine.videoCueReady',
+      'media.reportLength',
+      'output.onGpuRestarted',
+      'output.onTestClock',
+      'stream.page.context',
+      'stream.page.onContext',
+      'stream.page.reportInputs',
+      'stream.page.testSound',
+    ]);
+    const requests = new Set<string>([
+      IPC.appearance.now,
+      IPC.engine.snapshot,
+      IPC.engine.subscribe,
+      IPC.engine.videoCueReady,
+      IPC.media.reportLength,
+      IPC.stream.pageContext,
+      IPC.stream.pageInputs,
+      IPC.stream.pageTestSound,
+    ]);
+    for (const channel of [...allChannels(), 'placeholder:unlisted', '__proto__', 'toString'])
+      expect(ipcChannelAllowed('stream-sound', channel), channel).toBe(requests.has(channel));
+  });
 });

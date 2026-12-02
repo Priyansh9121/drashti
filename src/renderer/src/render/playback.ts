@@ -88,6 +88,13 @@ export interface PlaybackOptions {
   /** When to jump, and how much the speed may change to catch up (pictures by default). */
   limits?: CorrectionLimits;
   /**
+   * QA22-FADE-1 (alpha.23; program/sound.ts alone asks: the stream's own sound in a crossfade), read at every check:
+   * while it gives limits, a playing file out of step is brought back by speed alone, its pitch kept: no re-aim after
+   * its start or a landing and no jump for a small move the engine sends. It jumps only when further off than those
+   * limits' `jumpOver`, and a loop still goes round at its end. Left out (every other caller), or null: as before.
+   */
+  ease?: () => CorrectionLimits | null;
+  /**
    * How it plays now (Session 14), read at every check so a change lands
    * without loading the file again: whether it loops, its start and end
    * points, and a jump to a marker (or the time bar's move, paused or not:
@@ -95,6 +102,20 @@ export interface PlaybackOptions {
    * 57) says so (`catchUp`).
    */
   timing?: () => { loop: boolean; clip?: PlaybackClip; seek?: PlaybackSeek; catchUp?: PlaybackCatchUp };
+}
+
+/**
+ * What takes this page's pictures onto another clock as they play (a22-x86sync, QA23-X86SYNC-1): set by the stream's
+ * picture page alone (program/main.tsx: render/cue-clock.ts StreamPictureClock, its pictures on its silent graph while
+ * it captures). It is given each muted picture as its playback starts, and the let-go it returns runs once that
+ * playback has stopped and let go of its file. None on every other page (the hall's screens, LIVE, the stage, the
+ * display copies, a paired computer's): their pictures play as before. A sound that is heard is never given.
+ */
+let pictureClock: ((v: HTMLMediaElement) => () => void) | null = null;
+
+/** The stream's picture page only: its pictures' clock (or none again: tests). */
+export function setPictureClock(take: ((v: HTMLMediaElement) => () => void) | null): void {
+  pictureClock = take;
 }
 
 /** A playback: call it to stop; resync() checks it against the clock at once (after a jump). */
@@ -442,7 +463,9 @@ export function startPlayback(v: HTMLMediaElement, options: PlaybackOptions): Pl
     }
     const span = end - start;
     const offset = playbackOffset(v.currentTime, at, span, c.loop);
-    const correction = playbackCorrection(offset, limits);
+    // QA22-FADE-1 (alpha.23): the stream's own sound in a crossfade is brought back by speed alone, by its own limits.
+    const ease = options.ease?.() ?? null;
+    const correction = playbackCorrection(offset, ease ?? limits);
     // eslint-disable-next-line no-restricted-properties -- a length of time: how long it has played on since it landed or began
     const now = performance.now();
     // Once it has played on a moment after landing (or before it jumps again): where it plays says how much
@@ -465,10 +488,13 @@ export function startPlayback(v: HTMLMediaElement, options: PlaybackOptions): Pl
       measured = offset;
     }
     let reaim = false;
+    // Easing (a crossfade's sound, QA22-FADE-1): never aimed again, a landing or a start measured as ever (so no stale
+    // measurement aims it after the fade), and never jumped for a small move the engine sends (a cue's Go among them,
+    // program/sound.ts's resync): a jump is silent until it lands, 1.9 s on CI's two-core Windows.
     if (measured !== null && !correction.seek) {
-      reaim = Math.abs(measured) > IN_STEP && reaims < REAIMS;
+      reaim = ease === null && Math.abs(measured) > IN_STEP && reaims < REAIMS;
       reaims = reaim ? reaims + 1 : 0;
-    } else if (moved && !correction.seek && Math.abs(offset) > IN_STEP) {
+    } else if (ease === null && moved && !correction.seek && Math.abs(offset) > IN_STEP) {
       // Sent a little way (Session 51), less than the half second that makes a sound jump: it lands there by a
       // jump too, measured as every landing is, not eased at 2% a second (0.3 s took 15 s). A picture less than
       // its quarter of a second alike (Session 52: 0.2 s took 4 s at 5%).
@@ -478,6 +504,8 @@ export function startPlayback(v: HTMLMediaElement, options: PlaybackOptions): Pl
     if (correction.seek || reaim)
       jump(c.loop && span > 0 ? start + ((at - start + lead()) % span) - lead() : at);
     else {
+      // Faster or slower by up to its limits while easing, at the pitch it has (Chromium's default, asked to be sure).
+      if (ease !== null && !v.preservesPitch) v.preservesPitch = true;
       // A late start catching up (Session 57) plays that much faster on top, never more than its fastest.
       const up = catchingUp(c);
       // A prepared cue (S5) starts at its own speed at Go, however late this check: a first rate of 1.02-1.03 started
@@ -523,6 +551,8 @@ export function startPlayback(v: HTMLMediaElement, options: PlaybackOptions): Pl
     armHold();
   };
   v.muted = !audible;
+  // The stream's picture page: a muted picture onto its silent graph's clock while it captures (none elsewhere).
+  const unclock = audible ? null : (pictureClock?.(v) ?? null);
   v.addEventListener('playing', onPlaying);
   if (options.catchesUp === true) v.addEventListener('playing', paceAtStart);
   v.addEventListener('loadedmetadata', onMetadata, { once: true });
@@ -564,6 +594,8 @@ export function startPlayback(v: HTMLMediaElement, options: PlaybackOptions): Pl
     v.pause();
     v.removeAttribute('src');
     v.load();
+    // Then its sound, of a picture that no longer plays (a22-x86sync).
+    unclock?.();
   };
   return Object.assign(stop, {
     resync: () => {

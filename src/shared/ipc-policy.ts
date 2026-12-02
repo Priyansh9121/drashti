@@ -1204,6 +1204,20 @@ export const PAGE_METHODS = {
     'liveLink.join',
     'media.reportLength',
   ],
+  // The separate stream sound window follows the show and owns its input; no pictures or operator changes.
+  'stream-sound': [
+    'engine.onMessage',
+    'engine.snapshot',
+    'engine.subscribe',
+    'engine.videoCueReady',
+    'media.reportLength',
+    'output.onGpuRestarted',
+    'output.onTestClock',
+    'stream.page.context',
+    'stream.page.onContext',
+    'stream.page.reportInputs',
+    'stream.page.testSound',
+  ],
   stream: [
     'app.renderError',
     'engine.onMessage',

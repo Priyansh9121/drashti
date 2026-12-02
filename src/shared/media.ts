@@ -379,6 +379,26 @@ export interface CorrectionLimits {
 /** Pictures jump sooner and change speed more than sound, where a skip or a pitch change is heard. */
 export const PICTURE_LIMITS: CorrectionLimits = { jumpOver: 0.25, maxRateChange: 0.05 };
 export const SOUND_LIMITS: CorrectionLimits = { jumpOver: 0.5, maxRateChange: 0.02 };
+/**
+ * QA22-FADE-1 (alpha.23, the owner: "±8%, jump past 0.5 s"): the stream's own sound in a crossfade, out of step, is
+ * brought back by speed alone, up to 8% faster or slower with its pitch kept, and jumps only past half a second (a
+ * jump is silent until it lands: 30 ms on a Mac, up to 1.9 s on CI's two-core Windows). render/playback.ts's `ease`.
+ */
+export const FADE_SOUND_LIMITS: CorrectionLimits = { jumpOver: 0.5, maxRateChange: 0.08 };
+/**
+ * The stream's own sounds (program/sound.ts) outside a crossfade: what a start's or a landing's re-aims leave is
+ * closed by up to 8% (the owner's crossfade bound, pitch kept), not 2%, so a crossfade asked a few seconds after a
+ * video's start begins in step (CI's two-core Windows: re-aims landed 0.1-0.2 s off, and 2% left 0.1-0.17 s at the
+ * fade). A jump only past half a second, as every sound's. The hall's sound keeps SOUND_LIMITS.
+ */
+export const STREAM_SOUND_LIMITS: CorrectionLimits = { jumpOver: 0.5, maxRateChange: 0.08 };
+/**
+ * A crossfade's two pictures, on every page (lead 2's QF-1, a22-fade-picture): out of step, by the sound's own numbers
+ * (QA23-FADE-2), so the stream's picture and its sound come back alike. A jump freezes a picture until it lands: on CI's
+ * two-core Windows 0.1 to 1 s, and landing behind it was aimed again at once, through the whole fade
+ * (a22-fade-1124-103850-84620: the hall's pictures 0.6 to 3 s of each 2 s fade). render/picture-fade.ts.
+ */
+export const FADE_PICTURE_LIMITS: CorrectionLimits = FADE_SOUND_LIMITS;
 
 /**
  * How to bring a playing file back in step. Far out (a stall, a reload):

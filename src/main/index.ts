@@ -436,6 +436,7 @@ import { DROP_SETTLE_MS } from '../shared/drop-folder';
 import { SABHA_FLOW_LIMITS } from '../shared/sabha-flow';
 import { OPENING_MS, OPENING_START_HOLD_MS } from '../shared/opening';
 import { applyStreamSessionSecurity, createProgramWindow, STREAM_PARTITION } from './stream/program-window';
+import { createStreamSoundWindow } from './stream/stream-sound-window';
 import { StreamPageWarmUp } from './stream/stream-warm';
 import { LiveWindowService } from './live-window/live-window-service';
 import { LiveLinkService } from './live-link/live-link-service';
@@ -1889,6 +1890,7 @@ function start(): void {
   const streamSession = session.fromPartition(STREAM_PARTITION);
   applyStreamSessionSecurity(streamSession, {
     isProgram: (contents) => stream?.isProgram(contents) ?? false,
+    isSound: (contents) => stream?.isStreamSound(contents) ?? false,
     log: permissionLog,
     logCapture: (line) => {
       log.info(line);
@@ -2210,7 +2212,9 @@ function start(): void {
           if (screen.nodeId && screen.enabled && audience.has(screen.id) && remote.has(screen.id))
             ids.push(`node:${screen.nodeId}:${screen.id}`);
         const program = streaming.programContents();
-        if (program && !program.isDestroyed()) ids.push(`picture:${program.id}`, `sound:${program.id}`);
+        if (program && !program.isDestroyed()) ids.push(`picture:${program.id}`);
+        const sound = streaming.soundContents();
+        if (sound && !sound.isDestroyed()) ids.push(`sound:${sound.id}`);
         return ids;
       },
       videoGoFrames: () => {
@@ -4248,6 +4252,10 @@ function start(): void {
     keys: streamKeys,
     settings,
     screens: screenRepo,
+    createStreamSound: () =>
+      createStreamSoundWindow((line) => {
+        log.info(`Stream sound: ${line}`);
+      }),
     createProgram: (size) =>
       createProgramWindow(size, (line) => {
         log.info(`Stream page: ${line}`);
@@ -4319,6 +4327,13 @@ function start(): void {
     programChanged: () => {
       zoomWindow?.programChanged();
       videoOutService?.programChanged();
+      // A cue's pages worked out again: one gone (a crash, its cap) is no longer waited for (a22-review-x86 S1).
+      engine.videoCuePageJoined('');
+    },
+    // The stream's sound page went (a crash, its cap, closed): the same, so a waiting cue, an automatic crossfade's
+    // among them, goes at its moment and the hall with it (S1). A new page joins by its own subscription.
+    soundChanged: () => {
+      engine.videoCuePageJoined('');
     },
     log: (level, message) => {
       if (level === 'warn') log.warn(message);
@@ -6530,7 +6545,7 @@ function start(): void {
       fromOperator(event) ||
       manager.screenIdFor(event.sender.id) !== undefined ||
       streaming.isProgram(event.sender);
-    const sound = event.sender.id === audioWindow?.webContents.id || streaming.isProgram(event.sender);
+    const sound = event.sender.id === audioWindow?.webContents.id || streaming.isStreamSound(event.sender);
     if ((kind === 'picture' && picture) || (kind === 'sound' && sound))
       engine.reportVideoCue(cueId, `${kind}:${event.sender.id}`, ready);
     return null;
@@ -8707,6 +8722,8 @@ function start(): void {
         program.send(IPC.output.testClock, { at });
         reached++;
       }
+      const sound = streaming.soundContents();
+      if (sound && !sound.isDestroyed()) sound.send(IPC.output.testClock, { at });
       return reached;
     };
   // Tests only: LIVE's clock in the operator window held the same way (Session 54, C review), on its own so a test that
@@ -9994,10 +10011,12 @@ function start(): void {
   });
   // Open in Simple Mode and to every role, as a stopped hall screen's Try again is (Session 31).
   handle(IPC.stream.tryAgain, (e) => (fromOperator(e) ? streaming.tryAgainPage() : notOperator));
-  handle(IPC.stream.pageContext, (e) => (streaming.isProgram(e.sender) ? streaming.context() : null));
+  handle(IPC.stream.pageContext, (e) =>
+    streaming.isProgram(e.sender) || streaming.isStreamSound(e.sender) ? streaming.context() : null,
+  );
   // Tests only (the stream-clock seam): never a clip in a packaged Drashti (streamTestSound is null there).
   handle(IPC.stream.pageTestSound, async (e) => {
-    if (!streamTestSound || !streaming.isProgram(e.sender)) return null;
+    if (!streamTestSound || !streaming.isStreamSound(e.sender)) return null;
     try {
       return readTestWav(await fsPromises.readFile(streamTestSound));
     } catch {

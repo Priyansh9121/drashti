@@ -47,6 +47,7 @@ import { useInputReport, useVideoInput } from './video-input';
 import { hasNoPicture, tellCannotPlay, tellNoPicture, tellPlaysHere, watchStart } from './no-picture';
 import { NO_FIRST_FRAME, NO_START_IN_TIME } from '../../../shared/no-picture';
 import { SHAPED_PLACE, shapedVideoStyle, shapeFor, useVideoShapes } from './video-shape';
+import { type CrossfadeClock, crossfadeClock, crossfadeOf, pictureEase } from './picture-fade';
 import { quietEndOfWait, untilPresented } from './present-wait';
 
 function style(fit: MediaFit, visible: boolean) {
@@ -74,12 +75,15 @@ function VideoSlot({
   slot,
   visible,
   shape,
+  fade,
   dispatch,
   tellStart = false,
 }: {
   slot: MediaSlot;
   visible: boolean;
   shape: number | null;
+  /** The crossfade it is one of now, outgoing or incoming (lead 2's QF-1: then brought back by speed, not jumps). */
+  fade: VideoCrossfade | null;
   dispatch: Dispatch<SlotEvent>;
   /** The operator's LIVE preview (QA23-CUELIVE-1): says when its cued picture has started at Go (cue-started.ts). */
   tellStart?: boolean;
@@ -101,6 +105,11 @@ function VideoSlot({
   const privateCue = useRef(slot.cued === true);
   useLayoutEffect(() => {
     privateCue.current = slot.cued === true;
+  });
+  // Read at every check of its playback (render/picture-fade.ts).
+  const pair = useRef(fade);
+  useLayoutEffect(() => {
+    pair.current = fade;
   });
   const playback = useRef<Playback | null>(null);
   useEffect(() => {
@@ -135,6 +144,9 @@ function VideoSlot({
       attempt,
       startedAt,
       prepareScheduledStart: layer.cueId !== undefined,
+      // In a crossfade, out of step, by speed and not a jump (a jump freezes it until it lands: on a two-core PC again
+      // and again through the fade, the hall's screens too); a picture made inside its fade is put in place as ever.
+      ease: pictureEase(() => pair.current),
       prioritizeScheduledStart: tellStart,
       timing: () => ({ loop: timing.current.loop, clip: timing.current.clip, seek: timing.current.seek }),
       onFrame: () => {
@@ -190,6 +202,23 @@ function VideoSlot({
       unclock?.();
     };
   }, [key, mediaId, attempt, startedAt, layer.cueId, dispatch, tellStart]);
+  // Once it is one of a real crossfade, its clock is the page's silent graph's until it is let go (the owner's
+  // QA23-FADE-6, render/picture-fade.ts crossfadeClock): never outside one, never at a manual Go's cut, never a graph
+  // started for it. After its playback's own effect, so the picture is stopped before its sound is let go.
+  const fadeClock = useRef<CrossfadeClock | null>(null);
+  useEffect(() => {
+    const v = ref.current;
+    if (!v) return;
+    const clock = crossfadeClock(v);
+    fadeClock.current = clock;
+    return () => {
+      fadeClock.current = null;
+      clock.letGo();
+    };
+  }, []);
+  useEffect(() => {
+    fadeClock.current?.pair(fade);
+  }, [fade]);
   useEffect(() => {
     if (slot.cued && slot.state === 'ready' && ref.current)
       reportLoadedVideoCue(layer.cueId, 'picture', ref.current);
@@ -613,6 +642,7 @@ function BackgroundPlayer({
               slot={slot}
               visible={visible}
               shape={shape}
+              fade={crossfadeOf(crossfade, slot)}
               dispatch={dispatch}
               tellStart={cueStartTeller}
             />

@@ -293,6 +293,8 @@ For a video whose first picture is late or which cannot play, see the Drashti Ma
 
 **The stream's picture has stopped.** A red notice under the header says so when the stream's own page kept failing (six times in a minute), in Simple Mode too: the stream shows its last picture. Press **Try again**; if it stops again, tell whoever looks after Drashti.
 
+**The stream’s sound has stopped.** If its sound keeps failing, a red notice says so while the picture keeps going. Press **Try again** to restart its sound; if it stops again, tell whoever looks after Drashti.
+
 **A red notice says Drashti couldn’t read the playlists, this playlist, a presentation or what the screens are showing.** The screens keep what they show. Press **Try again** on the notice; it goes by itself once Drashti can read it. Until then Simple Mode’s **Next** says it has nothing to start, and while Drashti can’t read what the screens are showing (it asks again by itself for a few seconds first), Next, Back and the clears wait. If Try again doesn’t work, tell whoever looks after Drashti.
 
 **The stream says Reconnecting.** Do nothing: Drashti tries again by itself and the recording carries on. The hall's screens are not affected. If it also says **the stream server's certificate could not be checked**, waiting will not help: tell whoever looks after Drashti (the admin guide, section 12).
@@ -614,10 +616,14 @@ The new video is added to **Media** beside them, named after them (**Opening + T
 
 To keep it as a file too, tick **Also save a copy to a file** before **Combine**: the save window opens first, in Downloads, at the new video's name. When it is done, **Show in Media** chooses it in **Media**, and **Export…** saves another copy to a file you choose. A copy is the same file, made once; a file already there is never replaced: the copy gets a free name beside it.
 
-## 15. Cue a video
+## 15. Cue a video and blend playlist videos
 
 In Pro Mode, right-click a ready video row and choose **Cue**. LIVE keeps showing the current scene while the video loads paused at its first start point. The cue card, under **Back**, **Next** and **Oops** (and the time bars while something plays; compact where LIVE is narrow), shows its first frame and **Preparing first frame…**, then **Cue ready**. Press **Go** to start it on the screens at one shared moment, or **Cancel** to remove it. Go uses the file and points selected when you cued it. A screen that reloads must get ready again. After an unexpected restart, a manual cue waits paused for another Go. At LIVE’s smallest width, the card’s preparing, ready or error words have their own row, with **Go** and **Cancel** kept in place.
 
-Cue waits for the desired **Edit Video…** copy to be **Ready for next showing**. Saving new edits cancels that video’s private cue; cue it again after the copy is ready. A video already up keeps its file. Prepare edits before starting the show, stream or recording.
+Cue waits for the desired **Edit Video…** copy to be **Ready for next showing**. Saving new edits cancels that video’s private cue; cue it again after the copy is ready. A video already up, including one crossfading, keeps its file. Prepare edits before starting the show, stream or recording.
 
-A playlist crossfade between videos comes in a later release. Original files are never changed.
+For a playlist, open **⋯ → Crossfade…** beside Shuffle and Repeat all. Enter seconds and **Save**; 0 seconds is off. The default is off. Set a video row’s **When it ends** to **Next item** to blend into the following video. The saved playing order applies with Shuffle and Repeat all too. The overlap is limited to half the shorter video, so it uses two videos at once. Pictures, the hall’s sound and Drashti’s own sound in the stream blend together. The Video level, mute, tone and sound delay still apply.
+
+The next video prepares silently. If it cannot get ready, the current picture holds and LIVE says why; it never quietly cuts in its place. Cancel holds the current video at its end until an explicit Next. A ready automatic cue can also crossfade early with Next. Pause holds both videos and the blend; Play carries them on together. A jump on the time bar ends that overlap and moves the current video. Original files are never changed.
+
+On a slower Windows PC with two cores and no graphics chip, the pictures may stand still for a moment during a crossfade, the stream’s most, while the sound carries on. During a crossfade, a picture or the stream’s sound that is a little out of step is brought back by playing slightly faster or slower, rather than skipping. The stream’s own sound does the same at any time, not only in a crossfade: just after a video starts or is moved, it may still skip once or twice to find its place, as before, and whatever is left is then closed by playing up to 8% faster or slower, at the same pitch. The hall’s sound is as before.

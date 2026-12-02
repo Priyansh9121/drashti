@@ -197,6 +197,12 @@ export interface ProgramContext {
   picture: boolean;
   /** Frames are wanted by the encoder (live or recording). */
   capturing: boolean;
+  /**
+   * The stream's sound is in use: live, recording, or a sound tap listening (live captions, sound recording). Only then
+   * (or while a cue waits) its sound page keeps its output awake with an inaudible constant (a22-cue, the lead's limit:
+   * an idle Drashti holds no sound output open). Left out: not in use.
+   */
+  soundInUse?: boolean;
   /** The operator is watching the preview (a port for it comes separately). */
   preview: boolean;
   /** Video out is on (x30): its port comes separately, and the page gives it each frame. Left out: off. */
@@ -229,7 +235,7 @@ export const RECORD_PART_BYTES = 3.5 * 1024 ** 3;
 
 /**
  * The stream's encoder keeps time with silence once its sound has been quiet this long (the page stalled, or has none).
- * The stream's sound capture holds this much sound for its worker (program/encoder-audio.ts), so a shorter stall loses none.
+ * The sound page's capture holds this much sound for its worker (program/encoder-audio.ts), so a shorter stall loses none.
  */
 export const STREAM_SOUND_QUIET_MS = 300;
 
@@ -302,6 +308,8 @@ export interface StreamStatus {
    * so, with Try again (stream.tryAgain), in Pro and Simple Mode. The stream keeps its last picture.
    */
   pageStopped: boolean;
+  /** The separate stream sound page reached its crash cap; the same Try again restarts it. */
+  soundPageStopped?: true;
 }
 
 /** One place the stream goes, as the operator sees it (Session 28): the profile's own has the id ''. */
