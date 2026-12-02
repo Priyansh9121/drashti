@@ -203,6 +203,11 @@ export class ProxyService {
       return false;
     }
   }
+  /** N34 S2: a stopped entry's copy is still in Media, the very copy that was made (its sha). */
+  private copyThere(entry: ProxyEntry): boolean {
+    const copy = entry.copySha && entry.snapshot.readyMediaId ? this.deps.row(entry.snapshot.readyMediaId) : null;
+    return this.available(copy) && copy.sha256 === entry.copySha;
+  }
   private available(row: DetailsRow | null): row is DetailsRow {
     return (
       !!row &&
@@ -264,10 +269,7 @@ export class ProxyService {
     if (scope === 'again') this.again(entry);
     if (retry && (entry.snapshot.state === 'failed' || entry.snapshot.state === 'stopped')) {
       // N34 S2: a copy stopped once ready is used again as it is, never made again, while it is still there.
-      const copy =
-        entry.copySha && entry.snapshot.readyMediaId ? this.deps.row(entry.snapshot.readyMediaId) : null;
-      if (entry.snapshot.state === 'stopped' && this.available(copy) && copy.sha256 === entry.copySha)
-        entry.snapshot.state = 'ready';
+      if (entry.snapshot.state === 'stopped' && this.copyThere(entry)) entry.snapshot.state = 'ready';
       else {
         entry.snapshot.state = 'waiting';
         if (entry.copySha !== null) {
@@ -275,6 +277,12 @@ export class ProxyService {
           entry.copySha = null;
         }
       }
+      entry.snapshot.message = null;
+      this.keep();
+    } else if (entry.snapshot.state === 'stopped' && this.slow() && this.copyThere(entry)) {
+      // N34 S2, mount's MUST-1: a copy stopped while this computer was not slow is used again once it is (a later
+      // run, or this one when its GPU goes to software): today's rule needs it, so no showing waits for a Retry.
+      entry.snapshot.state = 'ready';
       entry.snapshot.message = null;
       this.keep();
     }
