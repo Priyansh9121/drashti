@@ -47,7 +47,11 @@ vi.mock('electron', async () => {
         return child;
       }),
     },
-    MessageChannelMain: class {},
+    // Imported by video-out/spawn.ts; its videoOutChannel is not called here.
+    MessageChannelMain: class {
+      port1 = new EventEmitter();
+      port2 = new EventEmitter();
+    },
   };
 });
 vi.mock('./log', () => ({
