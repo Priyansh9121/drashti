@@ -325,7 +325,7 @@ To zoom the Sabha flow with the mouse, hold **Ctrl** (**⌘** on a Mac) and turn
 
 ### A keyboard on a phone or tablet
 
-The phone remote's time bar takes the keys of LIVE's time bar, above.
+A phone has no time bar since alpha.23. These are its only keys.
 
 | What it does                                                             | Every computer      |
 | ------------------------------------------------------------------------ | ------------------- |
