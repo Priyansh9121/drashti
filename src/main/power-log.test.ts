@@ -32,7 +32,10 @@ afterEach(() => {
 });
 
 function start(platform: NodeJS.Platform, setUp: (s: StandIn) => void = () => undefined) {
-  vi.useFakeTimers({ toFake: ['Date', 'setTimeout', 'clearTimeout', 'setInterval', 'clearInterval'] });
+  // The wall clock (Date) and the monotonic one (performance) are both made up; setSystemTime moves only the wall clock.
+  vi.useFakeTimers({
+    toFake: ['Date', 'performance', 'setTimeout', 'clearTimeout', 'setInterval', 'clearInterval'],
+  });
   vi.setSystemTime(new Date(2026, 11, 3, 4, 0, 0));
   const monitor = new StandIn();
   setUp(monitor);
@@ -149,5 +152,34 @@ describe('the power source, the processor’s speed limit and its thermal state,
     await wait(COALESCE_MS);
     monitor.emit('thermal-state-change', { state: 'critical' });
     expect(lines.at(-1)).toBe('Thermal state: critical');
+  });
+
+  it('says the first real change at once, even soon after start: the start reading holds nothing back (review N, ui1)', async () => {
+    const { monitor, lines } = start('darwin');
+    // Unplugged 10 s after start, and warm at once.
+    await wait(10_000);
+    monitor.emit('on-battery');
+    monitor.emit('thermal-state-change', { state: 'serious' });
+    expect(lines).toEqual([
+      'Power: on mains power',
+      'Thermal state: nominal',
+      'Power: on battery',
+      'Thermal state: serious',
+    ]);
+  });
+
+  it('holds a change no longer than the coalescing time when the wall clock steps back: it times by a monotonic clock (review S, ui1)', async () => {
+    const { monitor, lines } = start('win32');
+    await wait(COALESCE_MS);
+    monitor.emit('on-battery');
+    // The wall clock steps back an hour (the network's time, or set by hand after a sleep); a change comes.
+    vi.setSystemTime(Date.now() - 60 * 60_000);
+    monitor.emit('on-ac');
+    await wait(COALESCE_MS);
+    expect(lines).toEqual([
+      'Power: on mains power',
+      'Power: on battery',
+      'Power: on mains power (it changed 1 time since its last line)',
+    ]);
   });
 });
