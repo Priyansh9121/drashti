@@ -71,8 +71,19 @@ export const streamKeySchema = z
  * Stream key, where it is kept in this computer's secure storage instead of the library (and its backups).
  */
 export function keyInAddress(url: string): { address: string; key: string } | null {
-  void url;
-  return null;
+  const trimmed = url.trim().replace(/\/+$/u, '');
+  let parsed: URL;
+  try {
+    parsed = new URL(trimmed);
+  } catch {
+    return null;
+  }
+  if (parsed.protocol !== 'rtmps:' && parsed.protocol !== 'rtmp:') return null;
+  if (parsed.search !== '' || parsed.hash !== '') return null;
+  if (parsed.pathname.split('/').filter((part) => part !== '').length < 2) return null;
+  const [, address = '', key = ''] = /^(.*)\/([^/]*)$/u.exec(trimmed) ?? [];
+  if (key.length < 16 || !streamKeySchema.safeParse(key).success) return null;
+  return { address, key };
 }
 
 export const streamLayoutSchema = z.enum(STREAM_LAYOUTS);
