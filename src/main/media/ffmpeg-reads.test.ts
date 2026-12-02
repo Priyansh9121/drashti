@@ -170,6 +170,41 @@ describe('the operator’s FFmpeg reads of a library file (the lead’s X04): fi
       expectLibraryReads(copy?.args('/out/.part.mp4') ?? [], ['/media/a.mp4'], ['video']);
     }
   });
+
+  // A VP8 or VP9 video with alpha is read by libvpx (their own decoders leave out WebM's alpha plane): an
+  // input option of its own beside libraryInput's, pinned so that neither drops it (review3, hardening's N1).
+  it('a smaller playing copy and a trim’s exact copy of a VP8 or VP9 video with alpha', () => {
+    const slow = { logicalCores: 2, softwareVideo: false };
+    const saveCopy = vi.fn<ConvertService['saveCopy']>(() => ({
+      id: 'copy',
+      done: Promise.resolve({ ok: true, copy: null }),
+    }));
+    const decoders: string[] = [];
+    for (const codec of ['vp9', 'vp8']) {
+      const info: MediaInfo = {
+        container: 'matroska,webm',
+        durationMs: 3000,
+        video: { codec, pixFmt: 'yuva420p', width: 3840, height: 2160, still: false },
+        audio: { codec: 'opus' },
+      };
+      saveCopy.mockClear();
+      queueTrimCopy({ saveCopy }, { path: '/media/a.webm', name: 'A', info, startMs: 250, endMs: 650 });
+      const reads = {
+        'smaller copy': proxyArgs('/media/a.webm', '/out/a.webm', info, slow),
+        trim: saveCopy.mock.calls[0]?.[3]?.args('/out/.part.webm') ?? [],
+      };
+      for (const [read, args] of Object.entries(reads)) {
+        expectLibraryReads(args, ['/media/a.webm'], ['video']);
+        decoders.push(`${codec} ${read}: ${String(valueOf(inputsOf(args)[0]?.options ?? [], '-c:V:0'))}`);
+      }
+    }
+    expect(decoders).toEqual([
+      'vp9 smaller copy: libvpx-vp9',
+      'vp9 trim: libvpx-vp9',
+      'vp8 smaller copy: libvpx',
+      'vp8 trim: libvpx',
+    ]);
+  });
 });
 
 const ffmpeg = testFfmpeg({ linux: true });
