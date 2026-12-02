@@ -65,16 +65,124 @@ export const LOG_TOTAL_BYTES = 100 * 1024 * 1024;
 /** The days kept: today and the 29 before it. */
 export const LOG_DAYS = 30;
 
-/** An e-mail address (a Gmail let in, say): never in a log or a diagnostics file (alpha.21, logs (b)). */
-const EMAIL = /[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)*\.[A-Za-z]{2,}/gu;
+/**
+ * An e-mail address (a Gmail let in, say): never in a log or a diagnostics file (alpha.21, logs (b)); its @ also
+ * full-width or URL-encoded (SEC-4).
+ */
+const EMAIL = /[A-Za-z0-9._%+-]+(?:@|\uFF20|%40)[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)*\.[A-Za-z]{2,}/gu;
 
-/** No paths in the log: the home folder becomes ~, and file URLs go; nor any e-mail address. */
+/*
+ * The rest of what scrub() takes out (the security audit's SEC-4, X09): a path, a user's name, a credential or an
+ * address's user in any form a line can carry it: with \ doubled (or more) as JSON writes it, with / for \,
+ * URL-encoded, in a file address, in any case. Only those shapes: ordinary words, numbers, slide text and the log's
+ * own fields (id=, fps=, code=1, a media file's sha256 name) stay as they are (log-scrub.test.ts holds both sides).
+ */
+
+/** A path's separator as a line may carry it: / or \, or either URL-encoded. */
+const SEP = String.raw`(?:[\\/]|%2[Ff]|%5[Cc])`;
+const escapeText = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/gu, '\\$&');
+/** One part of a path as a line may carry it: as it is, or URL-encoded. */
+const pathPart = (p: string) => `(?:${[...new Set([p, encodeURIComponent(p)])].map(escapeText).join('|')})`;
+const homeParts = (home: string) => home.split(/[\\/]+/u).filter((p) => p !== '');
+const DRIVE = /^[A-Za-z]:$/u;
+
+/** This computer's home folder in any of those forms, or null when it has none worth the name ("/", "C:\"). */
+function homeIn(home: string): RegExp | null {
+  const parts = homeParts(home);
+  if (!parts.some((p) => !DRIVE.test(p))) return null;
+  const lead = /^[\\/]/u.test(home) ? SEP : '';
+  return new RegExp(`${lead}${parts.map(pathPart).join(`${SEP}+`)}(?![\\p{L}\\p{N}_-])`, 'giu');
+}
+
+/** This computer's user's name (its home folder's last part) as a whole folder anywhere else; null if too short. */
+function nameIn(home: string): RegExp | null {
+  const name = homeParts(home).at(-1) ?? '';
+  if (name.length < 3 || DRIVE.test(name)) return null;
+  return new RegExp(`(?<=${SEP})${pathPart(name)}(?=${SEP}|$|[\\s"',;)\\]}])`, 'giu');
+}
+
+const HOME_AT = homeIn(HOME);
+const NAME_AT = nameIn(HOME);
+
+/** One letter of a user's name in a path: not a separator, a space, a quote or a character no file name holds. */
+const NAME_CH = String.raw`(?:[^\\/\s"'<>|:*?%]|%(?!2[Ff]|5[Cc])[0-9A-Fa-f]{2})`;
+/**
+ * Anyone's own folder, this computer's or another's (a node's, an old path): /Users, /home or C:\Users, then the name
+ * (with spaces in it when the path goes on). Never Shared, Public or Default; never a web address's /home/ (the path
+ * must start the word).
+ */
+const USER_FOLDER = new RegExp(
+  String.raw`(?<=^|[\s"'=(:\[,;{<>|]|%3[Aa]|%22|%3[Dd]|%20)(${SEP}+(?:Users|home)${SEP}+)` +
+    String.raw`(?!(?:Shared|Public|Default)(?:${SEP}|$|[\s"']))` +
+    String.raw`(?:${NAME_CH}+(?: +${NAME_CH}+)*(?=${SEP})|${NAME_CH}+)`,
+  'giu',
+);
+
+/** A name, as it is, Capitalised or in capitals. */
+const anyCase = (w: string) => `${w}|${w.charAt(0).toUpperCase()}${w.slice(1)}|${w.toUpperCase()}`;
+/** A credential's name, alone or after a word (access_token, stream-key, streamKey, API_KEY). */
+const SECRET_NAME = (names: readonly string[]) =>
+  String.raw`(?:[A-Za-z0-9]+[_-]|[a-z0-9]+(?=[A-Z]))*(?:${names.map(anyCase).join('|')})`;
+/** Named so in a line or a JSON field: never code= or k= there (an exit code, a count). */
+const TEXT_SECRETS = 'token secret password passwd pwd passphrase signature key hmac'.split(' ');
+/** Named so in an address's query or fragment, where code= and k= are credentials as well. */
+const URL_SECRETS = [...TEXT_SECRETS, 'sig', 'auth', 'code', 'k', 'streamid', 'apikey', 'streamkey'];
+/** A credential's name in a line or a JSON field. */
+const FIELD_SECRET = SECRET_NAME([...TEXT_SECRETS, 'apikey', 'streamkey', 'streamid']);
+
+/** ?code=…, &k=…, #access_token=…, plain or URL-encoded (%3Fcode%3D…). */
+const URL_PARAM = new RegExp(
+  String.raw`((?:[?&#]|%3[Ff]|%26|%23)${SECRET_NAME(URL_SECRETS)}(?:=|%3[Dd]))(?:(?!%26|%23)[^&#\s"'<>])+`,
+  'gu',
+);
+/** key=…, token=…, stream_key=… in a line. */
+const TEXT_PARAM = new RegExp(
+  String.raw`(?<![\p{L}\p{N}_.-])(${FIELD_SECRET}=)(?!\[hidden\])[^\s"'&,;)}\]]+`,
+  'gu',
+);
+/** "token":"…", \"password\":\"…\" (JSON in JSON), "password":1234. */
+const JSON_FIELD = new RegExp(
+  String.raw`(\\*"${FIELD_SECRET}\\*"\s*:\s*)(?:(\\*")(?:(?!\2)[^\r\n])*\2|(?!\[hidden\])[^\s,}\]"\\]+)`,
+  'gu',
+);
+/** Authorization: Bearer …, "Authorization":"Basic …", proxy-authorization=…: the scheme stays, the value goes. */
+const AUTHORIZATION =
+  /(\bauthorization\\*"?\s*[:=]\s*\\*"?\s*)((?:bearer|basic|digest|token|negotiate)\s+)?[^\s"',;}\\]+/giu;
+/** A bearer token anywhere: 16 or more of a token's characters, with a digit or a mark among them (not a word). */
+const BEARER = /\b(bearer\s+)(?=[A-Za-z0-9._~+/-]*[0-9._~+/-])[A-Za-z0-9._~+/-]{16,}=*/giu;
+/** A webhook's signing secret. */
+const HOOK_SECRET = /\bwhsec_[A-Za-z0-9+/=_-]+/gu;
+/** An address's user (and password): scheme://user:password@host. */
+const USER_INFO = /\b([a-z][a-z0-9+.-]*:\/\/)[^\s/?#@"'<>]+@/giu;
+/** The same, URL-encoded: %3A%2F%2Fuser%3Apassword%40host. */
+const USER_INFO_ENCODED = /(%3A%2F%2F)(?:(?!%2F|%40)[^\s&"'/@<>])+%40/giu;
+/** The key part of an rtmp(s) address, URL-encoded (redact() has it as it is). */
+const RTMP_ENCODED =
+  /(rtmps?%3A%2F%2F(?:(?!%2F)[^\s&"'/<>])+%2F(?:(?!%2F)[^\s&"'/<>])*)%2F(?!\[stream key\])(?:(?!%26|%23)[^\s&#"'<>])+/giu;
+
+/**
+ * No paths in the log: the home folder becomes ~, anyone's own folder [user], and file URLs go; nor any credential,
+ * an address's user, an e-mail address or a stream key, in any form a line carries them (SEC-4).
+ */
 export function scrub(text: string): string {
-  let out = HOME.length > 1 ? text.split(HOME).join('~') : text;
+  let out = HOME_AT ? text.replace(HOME_AT, '~') : text;
+  out = out.replace(USER_FOLDER, '$1[user]');
+  if (NAME_AT) out = out.replace(NAME_AT, '[user]');
   out = out.replace(/file:\/\/[^\s"')]+/gu, 'file://…');
+  out = out.replace(/file%3A%2F%2F[^\s"')&]+/giu, 'file://…');
+  out = out.replace(USER_INFO, '$1[hidden]@').replace(USER_INFO_ENCODED, '$1[hidden]%40');
+  out = out.replace(
+    AUTHORIZATION,
+    (_all: string, head: string, scheme: string | undefined) => `${head}${scheme ?? ''}[hidden]`,
+  );
+  out = out.replace(BEARER, '$1[hidden]').replace(HOOK_SECRET, '[hidden]');
+  out = out.replace(URL_PARAM, '$1[hidden]').replace(TEXT_PARAM, '$1[hidden]');
+  out = out.replace(JSON_FIELD, (_all: string, head: string, quote: string | undefined) =>
+    quote === undefined ? `${head}[hidden]` : `${head}${quote}[hidden]${quote}`,
+  );
   out = out.replace(EMAIL, '[email]');
   // The key part of any RTMP address, whatever wrote the line (Session 28; the skills review's MED-4).
-  return redact(out);
+  return redact(out).replace(RTMP_ENCODED, '$1%2F[stream key]');
 }
 
 function detailText(detail: unknown): string {
