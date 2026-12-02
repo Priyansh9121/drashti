@@ -1,0 +1,68 @@
+import type * as Fs from 'node:fs';
+import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import type * as FsPromises from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { writePrivateBeside, writePrivateState } from './state-file';
+
+/*
+ * A secret's file is written beside it, then moved into place (X08, SEC-3). The move can reach the disk before the
+ * words do, so a power cut between the two could leave the file in place short or empty. A short identity.json means
+ * pairing every node again, and a short key-store file loses every other profile's key. So the write is flushed to
+ * the disk (`flush`: synced before it is closed) before the move: a power cut then leaves the old file or the whole
+ * new one. Node's own writes are used, and the options each was given are seen.
+ */
+const seen = vi.hoisted(() => ({ writes: [] as { file: unknown; options: unknown }[] }));
+vi.mock('node:fs', async (importOriginal) => {
+  const real = await importOriginal<typeof Fs>();
+  return {
+    ...real,
+    writeFileSync: (...args: Parameters<typeof Fs.writeFileSync>) => {
+      seen.writes.push({ file: args[0], options: args[2] });
+      real.writeFileSync(...args);
+    },
+  };
+});
+vi.mock('node:fs/promises', async (importOriginal) => {
+  const real = await importOriginal<typeof FsPromises>();
+  return {
+    ...real,
+    writeFile: async (...args: Parameters<typeof FsPromises.writeFile>) => {
+      seen.writes.push({ file: args[0], options: args[2] });
+      await real.writeFile(...args);
+    },
+  };
+});
+
+let dir = '';
+beforeEach(() => {
+  dir = mkdtempSync(join(tmpdir(), 'drashti-flush-'));
+  seen.writes.length = 0;
+});
+afterEach(() => {
+  rmSync(dir, { recursive: true, force: true });
+});
+
+/** Words, made when the test runs: nothing here is a real secret, or looks like one. */
+const words = (...parts: string[]) => parts.join('-');
+
+describe('a private state file is on the disk before it is moved into place (X08: a power cut between the two)', () => {
+  it('writePrivateState flushes what it writes beside, owner-only and new, then moves it', () => {
+    const file = join(dir, 'identity.json');
+    const text = words('placeholder', 'state', 'words');
+    writePrivateState(file, text);
+    expect(seen.writes).toEqual([
+      { file: `${file}.writing`, options: { mode: 0o600, flag: 'wx', flush: true } },
+    ]);
+    expect(readFileSync(file, 'utf8')).toBe(text);
+  });
+
+  it('so does writePrivateBeside, off Main’s thread (the day’s chat, as it goes)', async () => {
+    const beside = join(dir, 'today.json.writing');
+    const text = words('placeholder', 'chat', 'words');
+    await writePrivateBeside(beside, text);
+    expect(seen.writes).toEqual([{ file: beside, options: { mode: 0o600, flag: 'wx', flush: true } }]);
+    expect(readFileSync(beside, 'utf8')).toBe(text);
+  });
+});
