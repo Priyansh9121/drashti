@@ -649,6 +649,67 @@ async function playing(page: Page, selector: string): Promise<boolean> {
   }
 }
 
+/**
+ * The probe (lead's ask, 2026-12-02: seek cost apart from decode throughput): the same file played by a plain muted,
+ * looping `<video>` of the test's own, in the same window and the same box as the app's player had, with nothing
+ * keeping it in step, so no seek in its window (a 12 s clip, measured 2.5–10.5 s in, never wraps round). What this
+ * computer decodes and shows of the file unasked. Test-only: added after the app's player has gone, removed after.
+ */
+const PROBE = 'video[data-video4k-probe]';
+
+/** The app's player's file and box, to play the probe from. */
+function probeSource(
+  page: Page,
+  selector: string,
+): Promise<{ src: string; left: number; top: number; width: number; height: number } | null> {
+  return page.evaluate((s) => {
+    const v = document.querySelector<HTMLVideoElement>(s);
+    const src = v ? v.currentSrc || v.getAttribute('src') : null;
+    if (!v || !src) return null;
+    const box = v.getBoundingClientRect();
+    return { src, left: box.left, top: box.top, width: box.width, height: box.height };
+  }, selector);
+}
+
+async function startProbe(
+  page: Page,
+  from: { src: string; left: number; top: number; width: number; height: number },
+): Promise<boolean> {
+  await page.evaluate((f) => {
+    const v = document.createElement('video');
+    v.muted = true;
+    v.loop = true;
+    v.playsInline = true;
+    v.preload = 'auto';
+    v.dataset['video4kProbe'] = '';
+    Object.assign(v.style, {
+      position: 'fixed',
+      left: `${String(f.left)}px`,
+      top: `${String(f.top)}px`,
+      width: `${String(f.width)}px`,
+      height: `${String(f.height)}px`,
+      objectFit: 'fill',
+      zIndex: '2147483647',
+      pointerEvents: 'none',
+    });
+    v.src = f.src;
+    document.body.append(v);
+    void v.play().catch(() => undefined);
+  }, from);
+  return playing(page, PROBE);
+}
+
+function stopProbe(page: Page): Promise<void> {
+  return page.evaluate((s) => {
+    for (const v of document.querySelectorAll<HTMLVideoElement>(s)) {
+      v.pause();
+      v.removeAttribute('src');
+      v.load();
+      v.remove();
+    }
+  }, PROBE);
+}
+
 test('4K and larger-than-1080p video: decoders, frames and the operator window, per codec (measurement)', async () => {
   test.setTimeout(1_500_000);
   const dir = mkdtempSync(join(tmpdir(), 'drashti-video4k-'));
@@ -773,8 +834,43 @@ test('4K and larger-than-1080p video: decoders, frames and the operator window, 
             screenDecoders: watched ? decodersSince(watched.seen, before) : null,
           })}`,
         );
+        const liveFrom = await probeSource(win, LIVE_VIDEO(id));
+        const screenFrom = screen ? await probeSource(screen, SCREEN_VIDEO(id)) : null;
         expect((await dispatch(win, { type: 'clearLayer', layer: 'background' })).ok).toBe(true);
         await expect(win.locator(LIVE_VIDEO(id))).toHaveCount(0, { timeout: 15_000 });
+        if (screen) await expect(screen.locator(SCREEN_VIDEO(id))).toHaveCount(0, { timeout: 15_000 });
+        // The probe: the same file in the same windows and boxes, with no sync loop (PROBE).
+        if (liveFrom) {
+          const probed = new Set([...operator.seen.players.keys(), ...(watched?.seen.players.keys() ?? [])]);
+          const [livePlaying, screenPlaying] = await Promise.all([
+            startProbe(win, liveFrom),
+            screen && screenFrom ? startProbe(screen, screenFrom) : Promise.resolve(null),
+          ]);
+          await letTimePass(win, SETTLE_MS, 'the probe plays this long before its measured window');
+          const free = { startedAt: Date.now(), loop: true };
+          const [probeLive, probeScreen] = await Promise.all([
+            measure(win, PROBE, clip.fps, MEASURE_MS, false, free),
+            screen && screenFrom
+              ? measure(screen, PROBE, clip.fps, MEASURE_MS, false, free)
+              : Promise.resolve(null),
+          ]);
+          // Its offsets are from nothing the app keeps (no engine clock): left out.
+          const bare = (p: Played | null) => (p ? { ...p, sync: undefined } : null);
+          console.log(
+            `VIDEO4K ${JSON.stringify({
+              kind: 'probe',
+              config,
+              key: clip.key,
+              livePlays: livePlaying,
+              screenPlays: screenPlaying,
+              live: bare(probeLive),
+              screen: bare(probeScreen),
+              liveDecoders: decodersSince(operator.seen, probed),
+              screenDecoders: watched ? decodersSince(watched.seen, probed) : null,
+            })}`,
+          );
+          await Promise.all([stopProbe(win), screen ? stopProbe(screen) : Promise.resolve()]);
+        }
       }
       await watched?.session.detach();
     };
