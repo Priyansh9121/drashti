@@ -1,24 +1,30 @@
 import { BrowserWindow } from 'electron';
 import { STREAM_PARTITION } from './stream-session';
+import { packaged } from '../switches';
 import { loadPage } from '../windows/renderer';
 import { secureWebPreferences } from '../windows/web-preferences';
 
 /** A separate BrowserWindow owns the renderer; the existing session preserves saved microphone ids. */
 export const STREAM_SOUND_PARTITION = STREAM_PARTITION;
 
-/** Only its own microphone: a request or a check that names no device (`[]`, `null`) is refused (P02). */
+/**
+ * Only its own microphone: a request or a check that names no device (`[]`, `null`) is refused (P02). A packaged
+ * Drashti's page is its file: page only: the dev server's http: page is refused here too, whatever `own` says (train
+ * security pass, NIT1). `isPackaged` is for the tests; Drashti itself asks `packaged()`.
+ */
 export function streamSoundPermissionAllowed(
   permission: string,
   own: boolean,
   url: string,
   media: readonly string[] | null,
+  isPackaged: boolean = packaged(),
 ): boolean {
   try {
     const page = new URL(url);
     return (
       permission === 'media' &&
       own &&
-      (page.protocol === 'file:' || page.protocol === 'http:') &&
+      (page.protocol === 'file:' || (page.protocol === 'http:' && !isPackaged)) &&
       page.pathname.endsWith('/stream-sound.html') &&
       media !== null &&
       media.length > 0 &&
