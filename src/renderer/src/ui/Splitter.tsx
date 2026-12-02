@@ -3,6 +3,7 @@ import type { KeyboardEvent, PointerEvent } from 'react';
 import type { DataAttributes } from './cx';
 import { cx } from './cx';
 import './splitter-targets.css';
+import './splitter-forced-colors.css';
 
 /*
  * The handle between two panels. Drag it, or focus it and use the arrow
