@@ -16,6 +16,9 @@
 // microphone and for the fake microphone to play a placeholder WAV file (DRASHTI_TEST_FAKE_DEVICES,
 // DRASHTI_TEST_FAKE_SOUND_FILE) and for the stream-clock seam's clip (DRASHTI_TEST_STREAM_SOUND_FILE), and must turn on
 // none of Chromium's fake media switches and have no clip for its stream's page (src/main/fake-sound.ts).
+// Unsafe switches (alpha.27, ELEC-3): each packaged app started with --remote-debugging-port=0 and
+// --ignore-certificate-errors must refuse before it starts anything: exit 78, name both switches (names only) and
+// never open the debugging port (src/main/launch-policy.ts).
 //
 //   node scripts/check-ffmpeg.mjs             the built app in out/ (pnpm build first)
 //   node scripts/check-ffmpeg.mjs --packaged  every app electron-builder left in release/
@@ -142,6 +145,49 @@ function check(label, command, args) {
   });
 }
 
+/** The two unsafe switches a packaged app is started with, in launch-policy.ts's order (its refused line's). */
+const UNSAFE = ['remote-debugging-port', 'ignore-certificate-errors'];
+
+/**
+ * ELEC-3 (alpha.27): a packaged app given unsafe switches refuses before it starts anything. Started as
+ * the FFmpeg self-test (headless: no box waits for a click), it must exit 78 at once, say which switches on
+ * stdout, and never run the self-test or open the debugging port (Chromium says "DevTools listening on").
+ */
+function checkRefused(label, command, args) {
+  const limit = command === 'arch' ? EMULATED_TIMEOUT_MS : TIMEOUT_MS;
+  const root = makeTempRoot();
+  const env = { ...process.env, DRASHTI_SELFTEST: 'ffmpeg', DRASHTI_USER_DATA_DIR: join(root, 'data') };
+  delete env['ELECTRON_RUN_AS_NODE'];
+  return new Promise((resolve) => {
+    const child = spawn(command, [...args, '--remote-debugging-port=0', '--ignore-certificate-errors'], {
+      env,
+      stdio: ['ignore', 'pipe', 'pipe'],
+    });
+    let out = '';
+    child.stdout.on('data', (d) => (out += d.toString()));
+    child.stderr.on('data', (d) => (out += d.toString()));
+    const timer = setTimeout(() => child.kill('SIGKILL'), limit);
+    child.on('exit', (code) => {
+      clearTimeout(timer);
+      removeTempRoot(root);
+      const said = out.split(/\r?\n/u).find((l) => l.startsWith('DRASHTI_REFUSED_SWITCHES '));
+      const problems = [];
+      const ended = code === null ? `still running after ${String(limit / 1000)} s` : `exit ${code}, not 78`;
+      if (code !== 78) problems.push(ended);
+      const expected = `DRASHTI_REFUSED_SWITCHES ${UNSAFE.join(',')}`;
+      if (said !== expected) problems.push(`said ${said ?? 'no refused line'}`);
+      if (out.includes('DevTools listening on')) problems.push('its debugging port opened');
+      if (out.includes('DRASHTI_SELFTEST_RESULT ')) problems.push('its self-test ran');
+      console.log(
+        problems.length === 0
+          ? `${label}: refuses unsafe switches OK (exit 78; ${said})`
+          : `${label}: refuses unsafe switches FAILED (${problems.join('; ')})\n${out.slice(-2000)}`,
+      );
+      resolve(problems.length === 0);
+    });
+  });
+}
+
 /** 0.1 s of silence as a WAV file (16 kHz, 16-bit, one channel): the fake microphone's file a packaged app ignores. */
 function placeholderWav() {
   const data = Buffer.alloc(3200);
@@ -213,6 +259,8 @@ const targets = packaged
   : [['built app', createRequire(import.meta.url)('electron'), ['.']]];
 let ok = true;
 for (const [label, command, args] of targets) ok = (await check(label, command, args)) && ok;
+if (packaged)
+  for (const [label, command, args] of targets) ok = (await checkRefused(label, command, args)) && ok;
 for (const [label, command, args] of videoOutPrograms) ok = (await checkVideoOut(label, command, args)) && ok;
 for (const [label, command, args] of translatePrograms)
   ok = (await checkTranslate(label, command, args)) && ok;
