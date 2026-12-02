@@ -106,11 +106,12 @@ describe('alpha.24 explicit window/channel policy', () => {
     expect(bridge.stream).not.toHaveProperty('goLive');
   });
 
+  // And its faults' reports for the log, as the other screens' pages send their render errors (N11, alpha.27).
   it('gives the separate stream sound page its sound contract without picture or operator authority', () => {
     const method = () => undefined;
     const bridge = bridgeFor(
       {
-        app: { setMode: method },
+        app: { setMode: method, getMode: method, renderError: method },
         engine: {
           onMessage: method,
           snapshot: method,
@@ -134,6 +135,7 @@ describe('alpha.24 explicit window/channel policy', () => {
       'stream-sound',
     );
     expect(bridge).toEqual({
+      app: { renderError: method },
       engine: { onMessage: method, snapshot: method, subscribe: method, videoCueReady: method },
       media: { reportLength: method },
       output: { onGpuRestarted: method, onTestClock: method },
@@ -142,6 +144,7 @@ describe('alpha.24 explicit window/channel policy', () => {
       },
     });
     expect(PAGE_METHODS).toHaveProperty('stream-sound', [
+      'app.renderError',
       'engine.onMessage',
       'engine.snapshot',
       'engine.subscribe',
@@ -155,6 +158,7 @@ describe('alpha.24 explicit window/channel policy', () => {
       'stream.page.testSound',
     ]);
     const requests = new Set<string>([
+      IPC.app.renderError,
       IPC.appearance.now,
       IPC.engine.snapshot,
       IPC.engine.subscribe,
