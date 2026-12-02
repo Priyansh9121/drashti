@@ -454,21 +454,19 @@ export class StreamService {
       const from = name === 'YouTube' ? ' from YouTube Studio' : name === 'Facebook' ? ' from Facebook' : '';
       return { ok: false, message: `Paste the stream key${from}: letters, digits and dashes.` };
     }
-    // The key its saved address ends with (Stream settings' Move, security SEC-2): that address is saved without it
-    // with the key, so going live never sends it twice when the form is left unsaved (the lead's N08). On air or
-    // recording, where the profile in use goes stays as it is (saveProfile's rule), so neither is saved then:
-    // never the key alone (review3's S1).
+    // The key its saved address ends with (Stream settings' Move, security SEC-2): that address is saved
+    // without it with the key, so going live never sends it twice when the form is left unsaved (the
+    // lead's N08). The address goes first, as Save profile saves it. Refused (on air or recording, where
+    // the profile in use goes stays as it is, review3's S1; or a setting kept from before a rule came in)
+    // or failing, nothing is saved, never the key alone (hardening's and review3's NIT on S1).
     const moved = keyInAddress(place.url);
-    const address = moved?.key === key.data ? moved.address : null;
-    if (address !== null && this.inUse() && place.profile.id === this.activeProfile().id)
-      return { ok: false, message: WHERE_IT_GOES_KEPT };
+    if (moved?.key === key.data) {
+      const saved = this.saveAddress(place, moved.address);
+      if (!saved.ok) return saved;
+    }
     const kept = this.deps.keys.set(place.keyId, key.data);
     if (!kept.ok) return kept;
     this.deps.log('info', 'A stream key was saved');
-    if (address !== null) {
-      const saved = this.saveAddress(place, address);
-      if (!saved.ok) return saved;
-    }
     this.changed();
     this.profilesVersion++;
     this.changed();
