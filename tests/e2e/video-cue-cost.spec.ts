@@ -5,7 +5,7 @@ import { spawnSync } from 'node:child_process';
 import { existsSync, readFileSync } from 'node:fs';
 import { cpus } from 'node:os';
 import { join } from 'node:path';
-import { windowShowing, type PageGlobals } from './helpers';
+import { letTimePass, windowShowing, type PageGlobals } from './helpers';
 import { dispatch, snapshot } from './time-bar-helpers';
 import { COST_BANDS, COST_SWEEPS, cueReady, setupVideoCue } from './video-cue-helpers';
 import { heardFades, readSweeps, type FadeInput, type FadeSound } from './sweep-position';
@@ -13,6 +13,7 @@ import { freePort, readFlv, rtmpListener, setUpStream, testFfmpeg } from './stre
 import { type PlaybackClock, playbackBounds, playbackOffset, playbackPosition } from '../../src/shared/media';
 import type { VideoCrossfade } from '../../src/shared/video-cue';
 import { watchPictureJumps, type PictureJump } from '../../src/main/testing/picture-jumps';
+import { finishFadeObservation } from '../../src/main/testing/fade-observation';
 
 /** Where one stream sound played (its element on the stream's sound page), every 50 ms. */
 interface SoundStep {
@@ -721,6 +722,22 @@ test('S5 drawing and sound cost: actual 1080p cues and two-decoder crossfades wh
         }
         const pages = await sampling,
           state = await status();
+        if (mode === 'crossfade') {
+          const observed = fadeClocks.at(-1)?.fade;
+          if (!observed) throw new Error('No actual engine crossfade to observe');
+          // The 2300ms sample began before Next; its engine lead can leave 300–700ms of the 2s fade still to run.
+          // Resetting the next scenario there replaces both sounds and creates new seeking pictures inside this fade.
+          const finishedAt = await finishFadeObservation(observed, Date.now, (ms) =>
+            letTimePass(stream, ms, 'observe the entire actual crossfade before the next scenario resets it'),
+          );
+          actions.push({
+            at: finishedAt,
+            round,
+            mode,
+            action: 'whole crossfade observed',
+            engineAt: observed.at + observed.durationMs,
+          });
+        }
         if (tracing && tracePath) {
           await app.evaluate(
             async ({ contentTracing }, path) => contentTracing.stopRecording(path),
