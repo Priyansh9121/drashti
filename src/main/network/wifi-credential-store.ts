@@ -1,9 +1,8 @@
-import { execFile } from 'node:child_process';
 import { constants } from 'node:fs';
 import { chmod, lstat, mkdir, open, readdir, rename, unlink } from 'node:fs/promises';
-import { isAbsolute, join } from 'node:path';
+import { join } from 'node:path';
 import { randomUUID } from 'node:crypto';
-import { promisify } from 'node:util';
+import { protectWifiWindows } from './wifi-windows-acl';
 import { readWifiJoin, type WifiJoinResult } from '../../shared/wifi-qr';
 
 /** A sibling of the library, never within Media, backups, reports, the network previews or export collections. */
@@ -11,7 +10,6 @@ export const WIFI_PRIVATE_DIR = 'wifi-join-private';
 const RECORD = 'details.json';
 const FAILED =
   'The Wi-Fi details could not be read or saved privately on this computer. You can forget them and try again.';
-const runFile = promisify(execFile);
 const missing = (error: unknown) =>
   typeof error === 'object' && error !== null && 'code' in error && error.code === 'ENOENT';
 
@@ -23,7 +21,6 @@ const missing = (error: unknown) =>
 export class WifiCredentialStore {
   private readonly dir: string;
   private pending: Promise<void> = Promise.resolve();
-  private sid: string | null = null;
 
   constructor(userData: string) {
     this.dir = join(userData, WIFI_PRIVATE_DIR);
@@ -46,30 +43,7 @@ export class WifiCredentialStore {
     }
     if (!info.isDirectory() || info.isSymbolicLink()) throw new Error(FAILED);
     if (process.platform === 'win32') {
-      const systemRoot = process.env['SystemRoot'];
-      if (!systemRoot || !isAbsolute(systemRoot)) throw new Error(FAILED);
-      const system = join(systemRoot, 'System32');
-      if (this.sid === null) {
-        // A shell's PATH can put another whoami ahead of the Windows identity tool.
-        const { stdout } = await runFile(join(system, 'whoami.exe'), ['/user', '/fo', 'csv', '/nh'], {
-          windowsHide: true,
-          timeout: 5000,
-          maxBuffer: 8192,
-        });
-        this.sid = /\bS-1-\d+(?:-\d+)+\b/u.exec(stdout)?.[0] ?? null;
-        if (this.sid === null) throw new Error(FAILED);
-      }
-      // A new directory has inherited ACEs only. Give this user full access, then remove all inherited ACEs.
-      // No shell, credential values, account name, keychain or network details are passed to the process.
-      await runFile(
-        join(system, 'icacls.exe'),
-        [this.dir, '/grant:r', `*${this.sid}:(OI)(CI)F`, '/inheritance:r', '/q'],
-        {
-          windowsHide: true,
-          timeout: 5000,
-          maxBuffer: 8192,
-        },
-      );
+      await protectWifiWindows(this.dir);
     } else {
       if (info.uid !== process.getuid?.()) throw new Error(FAILED);
       await chmod(this.dir, 0o700);
@@ -95,7 +69,8 @@ export class WifiCredentialStore {
         throw error;
       }
       if (!info.isFile() || info.isSymbolicLink() || info.size > 4096) throw new Error(FAILED);
-      if (process.platform !== 'win32') await chmod(file, 0o600);
+      if (process.platform === 'win32') await protectWifiWindows(file);
+      else await chmod(file, 0o600);
       const handle = await open(
         file,
         constants.O_RDONLY | (process.platform === 'win32' ? 0 : constants.O_NOFOLLOW),
@@ -129,6 +104,8 @@ export class WifiCredentialStore {
       try {
         const handle = await open(temp, 'wx', 0o600);
         try {
+          // A Windows token's default owner need not equal its user. Secure the empty file before writing bytes.
+          if (process.platform === 'win32') await protectWifiWindows(temp);
           await handle.writeFile(JSON.stringify({ version: 1, details: parsed.details }), 'utf8');
           await handle.sync();
         } finally {

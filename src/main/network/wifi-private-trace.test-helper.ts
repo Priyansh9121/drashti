@@ -74,7 +74,7 @@ export async function traceWifiPrivate(run: () => Promise<number>): Promise<Trac
     // Node publishes this channel in the constructor, before spawnfile is assigned.
     const stage = (): number => {
       const name = typeof process.spawnfile === 'string' ? basename(process.spawnfile).toLowerCase() : '';
-      return name === 'whoami.exe' ? 20 : name === 'icacls.exe' ? 21 : 0;
+      return name === 'whoami.exe' ? 20 : name === 'icacls.exe' ? 21 : name === 'powershell.exe' ? 22 : 0;
     };
     const spawn = (): void => {
       const id = stage();
