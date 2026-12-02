@@ -60,7 +60,7 @@ Each has its own picture under **Show tools** in the Appearance window. Choose o
 
 ## Interface motion
 
-**What it is.** How Drashti's own window moves: **Calm**, **Lively** or **Off**. A new install starts in **Lively**; a computer that had Drashti before keeps what it had (**Calm** unless someone chose). In **Calm** a tool under LIVE fades open and closed; in **Lively** it unrolls as it opens, and a button lifts a little as you point at it. Next, Back, the clears, the slides and the live picture never move, whichever you choose, and on a computer without a graphics chip Lively looks and moves as Calm does, and the tools and buttons simply change.
+**What it is.** How Drashti's own window moves: **Calm**, **Lively** or **Off**. A new install starts in **Lively**; a computer that had Drashti before keeps what it had (**Calm** unless someone chose). In **Calm** the **Library** fades in and out and a tool under LIVE fades open and closed; in **Lively** the **Library** slides in, a tool unrolls as it opens, and a button lifts a little as you point at it. Next, Back, the clears, the slides and the live picture never move, whichever you choose, and on a computer without a graphics chip Lively looks and moves as Calm does, and the tools and buttons simply change.
 
 **When you would use it.** Choose **Off** if moving panels distract, or for someone who finds motion hard.
 

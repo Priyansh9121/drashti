@@ -106,7 +106,7 @@ const MOTIONS: readonly { id: InterfaceMotion; name: string; words: string }[] =
     id: 'lively',
     name: 'Lively',
     words:
-      'More: tabs and the chosen playlist glide, cards arrive one after another, buttons answer a press, panels open smoothly, and one appearance fades into the next.',
+      'More: the Library slides in, tabs, the chosen playlist and moved rows glide, buttons answer a press, panels open smoothly, and one appearance fades into the next.',
   },
   { id: 'off', name: 'Off', words: 'Nothing in Drashti’s windows moves.' },
 ];
