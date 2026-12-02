@@ -10,9 +10,42 @@ import { arriveTransient, leaveTransient } from './transient-motion';
  * Esc, leaving, or a click. It never takes clicks itself. When it says more
  * than the thing's own label, it is linked to it (aria-describedby); for an
  * IconButton, whose label it repeats, it is not.
+ *
+ * The pointer can move onto its words and rest there (WCAG 1.4.13, codex a11y27 MUST 2): it goes a moment after the
+ * pointer has left both its element and its words, the gap between them counted as theirs. The words still let the
+ * pointer through to what is under them; a press there puts it away, and so does reaching another tooltip's element.
  */
 
 const DELAY_MS = 450;
+// Time to cross onto its words; under DELAY_MS, so a tip along a row has gone before the next one opens.
+const GRACE_MS = 300;
+
+interface Box {
+  left: number;
+  top: number;
+  right: number;
+  bottom: number;
+}
+const boxOf = (node: Element | null): Box | null => {
+  const r = node?.getBoundingClientRect();
+  return r ? { left: r.left, top: r.top, right: r.left + r.width, bottom: r.bottom } : null;
+};
+const within = (box: Box, x: number, y: number) =>
+  x >= box.left && x <= box.right && y >= box.top && y <= box.bottom;
+/** Over its element, its words, or the gap between them (where the two overlap across). */
+function onIt(own: Box | null, words: Box | null, x: number, y: number): boolean {
+  if (!own || !words) return false;
+  const between = {
+    left: Math.max(own.left, words.left),
+    right: Math.min(own.right, words.right),
+    top: Math.min(own.top, words.top),
+    bottom: Math.max(own.bottom, words.bottom),
+  };
+  return within(own, x, y) || within(words, x, y) || within(between, x, y);
+}
+
+/** The tip the pointer opened, if one is open: another tooltip's element the pointer reaches takes over at once. */
+let pointed: { owner: object; release: () => void } | null = null;
 
 export function Tooltip({
   content,
@@ -38,6 +71,9 @@ export function Tooltip({
   const anchor = useRef<HTMLSpanElement>(null);
   const tip = useRef<HTMLDivElement>(null);
   const timer = useRef<number | null>(null);
+  // The pointer on its element or its words, having come from its element; and the moment after it left them.
+  const held = useRef(false);
+  const lingering = useRef(false);
   const [open, setOpen] = useState(false);
   const [place, setPlace] = useState<{ x: number; y: number; below: boolean } | null>(null);
   // onlyWhen as its owner last rendered it, for the checks after the render that set them up.
@@ -50,6 +86,7 @@ export function Tooltip({
   const clear = useCallback(() => {
     if (timer.current !== null) window.clearTimeout(timer.current);
     timer.current = null;
+    lingering.current = false;
   }, []);
   const show = (now: boolean) => {
     clear();
@@ -63,10 +100,16 @@ export function Tooltip({
   };
   const hide = useCallback(() => {
     clear();
+    held.current = false;
     if (tip.current?.classList.contains('motionui-tooltip')) leaveTransient(tip.current, 'pop');
     setOpen(false);
     setPlace(null);
   }, [clear]);
+  const linger = useCallback(() => {
+    clear();
+    lingering.current = true;
+    timer.current = window.setTimeout(hide, GRACE_MS);
+  }, [clear, hide]);
   useEffect(() => clear, [clear]);
   useLayoutEffect(() => {
     const node = tip.current;
@@ -86,6 +129,31 @@ export function Tooltip({
       window.removeEventListener('keydown', onKey, true);
     };
   }, [open, hide]);
+
+  // While it is open: the pointer followed from its element onto its words and off them, and a press on them.
+  useEffect(() => {
+    if (!open) return;
+    const mine = held.current ? { owner: anchor, release: hide } : null;
+    if (mine) pointed = mine;
+    const onMove = (e: PointerEvent) => {
+      if (!held.current && !lingering.current) return;
+      const on = onIt(boxOf(anchor.current), boxOf(tip.current), e.clientX, e.clientY);
+      if (on === held.current) return;
+      held.current = on;
+      if (on) clear();
+      else linger();
+    };
+    const onPress = () => {
+      if (held.current) hide();
+    };
+    window.addEventListener('pointermove', onMove, true);
+    window.addEventListener('pointerdown', onPress, true);
+    return () => {
+      window.removeEventListener('pointermove', onMove, true);
+      window.removeEventListener('pointerdown', onPress, true);
+      if (mine && pointed === mine) pointed = null;
+    };
+  }, [open, clear, hide, linger]);
 
   // Shown only while onlyWhen holds, it goes when that stops as it stands open: the row it is in is widened and the
   // words come back (review N6 of s60-rail). The box around its element is watched, which changes with them, and only
@@ -126,8 +194,16 @@ export function Tooltip({
     <span
       ref={anchor}
       className="inline-flex"
-      onPointerEnter={() => show(false)}
-      onPointerLeave={hide}
+      onPointerEnter={() => {
+        if (pointed && pointed.owner !== anchor) pointed.release();
+        held.current = true;
+        show(false);
+      }}
+      onPointerLeave={() => {
+        held.current = false;
+        if (open) linger();
+        else clear();
+      }}
       onPointerDown={hide}
       onFocus={(e) => {
         if (e.target.matches(':focus-visible')) show(true);
