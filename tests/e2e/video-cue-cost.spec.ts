@@ -12,6 +12,7 @@ import { heardFades, readSweeps, type FadeInput, type FadeSound } from './sweep-
 import { freePort, readFlv, rtmpListener, setUpStream, testFfmpeg } from './stream-helpers';
 import { type PlaybackClock, playbackBounds, playbackOffset, playbackPosition } from '../../src/shared/media';
 import type { VideoCrossfade } from '../../src/shared/video-cue';
+import { watchPictureJumps } from '../../src/main/testing/picture-jumps';
 
 /** Where one stream sound played (its element on the stream's sound page), every 50 ms. */
 interface SoundStep {
@@ -518,32 +519,6 @@ test('S5 drawing and sound cost: actual 1080p cues and two-decoder crossfades wh
     // seeking again), and one let go of before it landed was frozen until then.
     const pictureJumpWatch = (page: Page) =>
       page.evaluate(() => {
-        const jumps: { key: string; from: number; to: number | null }[] = [];
-        (globalThis as { s5PictureJumps?: typeof jumps }).s5PictureJumps = jumps;
-        const open = new Map<EventTarget, (typeof jumps)[number]>();
-        const land = (e: Event) => {
-          const el = e.target;
-          if (!(el instanceof HTMLVideoElement) || (e.type === 'seeked' && el.seeking)) return;
-          const jump = open.get(el);
-          if (!jump) return;
-          jump.to = Date.now();
-          open.delete(el);
-        };
-        document.addEventListener(
-          'seeking',
-          (e) => {
-            const el = e.target;
-            if (!(el instanceof HTMLVideoElement) || open.has(el)) return;
-            const key = el.dataset['bgSlot'];
-            if (key === undefined || jumps.length >= 5000) return;
-            const jump = { key, from: Date.now(), to: null };
-            open.set(el, jump);
-            jumps.push(jump);
-          },
-          true,
-        );
-        document.addEventListener('seeked', land, true);
-        document.addEventListener('emptied', land, true);
         // QA23-FADE-6 (B), evidence: each picture's clock as it changes (data-cue-clock: 'graph' a cue's, 'fade' its
         // crossfade's, none its own muted one).
         const clocks: {
@@ -574,6 +549,7 @@ test('S5 drawing and sound cost: actual 1080p cues and two-decoder crossfades wh
           }
         }).observe(document.body, { subtree: true, attributes: true, attributeFilter: ['data-cue-clock'] });
       });
+    await Promise.all([hall, win, stream].map((page) => page.evaluate(watchPictureJumps)));
     await Promise.all([hall, win, stream].map(pictureJumpWatch));
     const fadeClocks: { askedAt: number; fade: VideoCrossfade; to: PlaybackClock & { mediaId: string } }[] =
       [];
