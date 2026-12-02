@@ -12,7 +12,7 @@ Each version, newest first. A version's section is what Help › Check for Updat
 - LIVE keeps Go, Cancel and the zoom buttons in place as time bars come and go; the bars share one row (scroll or Tab to each), and a lit clear shows no icon.
 - The operator window’s column dividers are wider and easier to grab, show a line at rest that stands out when pointed at, and never cover a list’s rows or its scroll bar.
 - Every built-in appearance draws rounded panels on its own ground; White is pure white; moving ones add a slow light behind the left and middle columns.
-- Pro Mode: Cmd+Enter (Ctrl+Enter on Windows) starts the ready cued video, never while practising, typing or in a dialog.
+- Pro Mode: Cmd+Enter (Ctrl+Enter on Windows) starts the ready manual video cue, never while practising, typing or in a dialog.
 - Interface motion: Calm fades the Library in and Lively slides it in; rows added or moved show a brief outline or glide in; show controls never move.
 - The tools under LIVE are now a strip of buttons, each opening its tool beside it, one at a time; marks above show what runs, such as music or new chat.
 - Phones: the Phones panel can show a QR code that joins the hall’s Wi-Fi; Forget Wi-Fi details removes its details from this computer.
