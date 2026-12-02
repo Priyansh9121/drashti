@@ -463,7 +463,7 @@ describe('a stale search index as Drashti starts', () => {
         `swap ${report.swapMs.toFixed(1)} ms, over ${report.elapsedMs.toFixed(0)} ms ` +
         `(all at once: ${atOnceMs.toFixed(0)} ms)`,
     );
-    expect(report.presentations).toBe(5000);
+    expect(report.read).toBe(5000);
     expect(report.steps).toBeGreaterThan(1);
     expect(dump()).toEqual(built);
   }, 180_000);

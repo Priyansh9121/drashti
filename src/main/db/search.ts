@@ -3,8 +3,15 @@ import type { KirtanField, SearchHit, SearchResult } from '../../shared/search';
 import { ftsQuery, matchesAll, SEARCH_LIMIT, searchWords } from '../../shared/search';
 import type { TextRun } from '../../shared/model';
 import type { Statement } from 'better-sqlite3';
+import {
+  type BuildNames,
+  dropBuild,
+  type Rebuild,
+  type RebuildOptions,
+  startRebuild,
+  stopRebuild,
+} from './background-rebuild';
 import type { Db } from './database';
-import { isBusy, RETRY_MS } from './later-writes';
 
 /**
  * Bump to rebuild every library's index at the next start (when what is
@@ -16,41 +23,7 @@ import { isBusy, RETRY_MS } from './later-writes';
 export const SEARCH_VERSION = 5;
 const VERSION_KEY = 'search.version';
 
-/** How a stale index is built again as Drashti starts (R02); tests run its steps by hand. */
-export interface RebuildOptions {
-  /** Runs the next step on a later turn (default: setImmediate). */
-  soon?: (run: () => void) => void;
-  /** Runs a step again `ms` later, when the library was busy with another's write (default: setTimeout). */
-  later?: (run: () => void, ms: number) => void;
-  /** How long one step indexes before it gives the main thread back, ms (at least one presentation a step). */
-  budgetMs?: number;
-  /** The new index is in place. */
-  done?: (report: RebuildReport) => void;
-  /** The build stopped on an error: the old index stays, and the next start builds again. */
-  failed?: (error: unknown) => void;
-}
-
-/** What a rebuild did, for the log. */
-export interface RebuildReport {
-  /** Presentations the build read. */
-  presentations: number;
-  /** Presentations written while it ran, indexed again before the new index went in. */
-  caughtUp: number;
-  steps: number;
-  /** The steps' own time in all, the longest step's, and the swap's (in the last step), ms. */
-  workMs: number;
-  longestStepMs: number;
-  swapMs: number;
-  /** From the start to the new index, the turns between steps included, ms. */
-  elapsedMs: number;
-}
-
-/** A rebuild under way: stopped as Drashti quits. */
-export interface Rebuild {
-  /** Reading every presentation, catching up with what was written meanwhile, or over. */
-  readonly state: 'scanning' | 'catching up' | 'done' | 'stopped';
-  stop(): void;
-}
+export type { Rebuild, RebuildOptions, RebuildReport } from './background-rebuild';
 
 /** The tables an index is in: the live pair search reads, or the pair a rebuild fills beside them (R02). */
 interface Tables {
@@ -91,7 +64,7 @@ END;
 `;
 
 /** Everything BUILD makes, the triggers first: none may outlive the table it writes to. */
-const BUILD_NAMES: readonly (readonly ['TRIGGER' | 'TABLE', string])[] = [
+const BUILD_NAMES: BuildNames = [
   ['TRIGGER', 'search_docs_follow_insert'],
   ['TRIGGER', 'search_docs_follow_update'],
   ['TRIGGER', 'search_presentations_follow'],
@@ -122,228 +95,10 @@ CREATE TRIGGER search_docs_gone AFTER DELETE ON search_docs BEGIN
 END;
 `;
 
-/** How long a rebuild's step indexes before it gives the main thread back (half a frame), ms. */
-const STEP_BUDGET_MS = 8;
-/** Presentations read from the library at a time by a step. */
-const PAGE = 64;
-const NEXT_PAGE = `SELECT id FROM presentations WHERE id > ? ORDER BY id LIMIT ${String(PAGE)}`;
-const NOTED_PAGE = `SELECT presentation_id FROM search_next_dirty LIMIT ${String(PAGE)}`;
-
-/** The rebuild under way for each library, if one is: a second start, and rebuild(), stop it first. */
-const building = new WeakMap<Db, Rebuild>();
-
-/** Drop a rebuild's tables and triggers, when there are any (a quit's that could not, a crash's, a backup's). */
-function dropBuild(db: Db): void {
-  const names = BUILD_NAMES.map(([, name]) => name);
-  const left = db
-    .prepare(`SELECT COUNT(*) FROM sqlite_master WHERE name IN (${names.map(() => '?').join(', ')})`)
-    .pluck()
-    .get(...names) as number;
-  if (left === 0) return;
-  db.transaction(() => {
-    for (const [kind, name] of BUILD_NAMES) db.exec(`DROP ${kind} IF EXISTS ${name}`);
-  })();
-}
-
-/** Run `work` taking the library's write lock without waiting for it: undefined when another connection has it. */
-function withoutWaiting<T>(db: Db, work: () => T): { value: T } | undefined {
-  const previous = db.pragma('busy_timeout', { simple: true }) as number;
-  db.pragma('busy_timeout = 0');
-  try {
-    return { value: db.transaction(work)() };
-  } catch (error) {
-    if (isBusy(error)) return undefined;
-    throw error;
-  } finally {
-    db.pragma(`busy_timeout = ${String(previous)}`);
-  }
-}
-
-/** What one step did; it is kept only once the step's transaction has committed. */
-interface Progress {
-  cursor?: string;
-  read?: number;
-  readAll?: boolean;
-  caughtUp?: number;
-  swapMs?: number;
-}
-
-/**
- * A stale index built again beside the live one (R02), a few milliseconds at a time on the main thread's idle turns,
- * then swapped in whole: search reads the old index, kept current, until then. Each step is its own transaction,
- * which never waits for the import's write lock (it tries again RETRY_MS later), so no write can come between a
- * step's reads and its writes.
- */
-class BackgroundRebuild implements Rebuild {
-  state: Rebuild['state'] = 'scanning';
-  private cursor = '';
-  private readonly began = performance.now();
-  private readonly report: RebuildReport = {
-    presentations: 0,
-    caughtUp: 0,
-    steps: 0,
-    workMs: 0,
-    longestStepMs: 0,
-    swapMs: 0,
-    elapsedMs: 0,
-  };
-  private readonly budgetMs: number;
-
-  constructor(
-    private readonly db: Db,
-    /** Index one presentation into the new tables. */
-    private readonly into: (presentationId: string) => void,
-    private readonly stmt: (sql: string) => Statement,
-    private readonly options: RebuildOptions,
-  ) {
-    this.budgetMs = options.budgetMs ?? STEP_BUDGET_MS;
-  }
-
-  /** Make the new tables and schedule the first step; false (and `failed` told) when they could not be made. */
-  begin(): boolean {
-    try {
-      this.db.transaction(() => {
-        this.db.exec(BUILD);
-      })();
-    } catch (error) {
-      this.fail(error);
-      return false;
-    }
-    building.set(this.db, this);
-    this.soon();
-    return true;
-  }
-
-  stop(): void {
-    if (this.state === 'done' || this.state === 'stopped') return;
-    this.end('stopped');
-    // What was built goes (the old index and its version stay, so the next start builds again); with the library
-    // busy or closed it is left, and the next start drops it.
-    if (!this.db.open || this.db.inTransaction) return;
-    withoutWaiting(this.db, () => {
-      dropBuild(this.db);
-    });
-  }
-
-  private soon(): void {
-    if (this.options.soon) this.options.soon(this.step);
-    else setImmediate(this.step);
-  }
-
-  private later(): void {
-    if (this.options.later) this.options.later(this.step, RETRY_MS);
-    else setTimeout(this.step, RETRY_MS);
-  }
-
-  private end(state: 'done' | 'stopped'): void {
-    this.state = state;
-    if (building.get(this.db) === this) building.delete(this.db);
-  }
-
-  private fail(error: unknown): void {
-    this.end('stopped');
-    try {
-      if (this.db.open && !this.db.inTransaction)
-        withoutWaiting(this.db, () => {
-          dropBuild(this.db);
-        });
-    } catch {
-      // Left for the next start, which drops it.
-    }
-    this.options.failed?.(error);
-  }
-
-  private readonly step = (): void => {
-    if (this.state === 'done' || this.state === 'stopped') return;
-    if (!this.db.open) {
-      this.end('stopped');
-      return;
-    }
-    // Never inside another's transaction: its rollback would take this step's work with it.
-    if (this.db.inTransaction) {
-      this.later();
-      return;
-    }
-    const start = performance.now();
-    const work = () => (this.state === 'scanning' ? this.scan(start) : this.catchUp(start));
-    let done: { value: Progress } | undefined;
-    try {
-      done = withoutWaiting(this.db, work);
-    } catch (error) {
-      this.fail(error);
-      return;
-    }
-    if (!done) {
-      this.later();
-      return;
-    }
-    const ms = performance.now() - start;
-    const r = this.report;
-    r.steps += 1;
-    r.workMs += ms;
-    r.longestStepMs = Math.max(r.longestStepMs, ms);
-    const p = done.value;
-    if (p.cursor !== undefined) this.cursor = p.cursor;
-    r.presentations += p.read ?? 0;
-    r.caughtUp += p.caughtUp ?? 0;
-    if (p.readAll) this.state = 'catching up';
-    if (p.swapMs !== undefined) {
-      r.swapMs = p.swapMs;
-      r.elapsedMs = performance.now() - this.began;
-      this.end('done');
-      this.options.done?.({ ...r });
-      return;
-    }
-    this.soon();
-  };
-
-  private spent(start: number): boolean {
-    return performance.now() - start >= this.budgetMs;
-  }
-
-  /** Index presentations into the new tables in id order from the cursor, at least one, while within the budget. */
-  private scan(start: number): Progress {
-    let cursor = this.cursor;
-    let read = 0;
-    const page = this.stmt(NEXT_PAGE).pluck();
-    for (;;) {
-      const ids = page.all(cursor) as string[];
-      for (const id of ids) {
-        this.into(id);
-        cursor = id;
-        read += 1;
-        if (this.spent(start)) return { cursor, read };
-      }
-      if (ids.length < PAGE) return { cursor, read, readAll: true };
-    }
-  }
-
-  /**
-   * Index again, from what is stored now, each presentation written since the build began, while within the budget;
-   * with none left, swap the new index in, in this same transaction (which holds the write lock, so none can be
-   * written between the last and the swap).
-   */
-  private catchUp(start: number): Progress {
-    let caughtUp = 0;
-    const noted = this.stmt(NOTED_PAGE).pluck();
-    const seen = this.stmt('DELETE FROM search_next_dirty WHERE presentation_id = ?');
-    for (;;) {
-      const ids = noted.all() as string[];
-      if (ids.length === 0) {
-        const swapStart = performance.now();
-        this.db.exec(SWAP);
-        setVersion(this.db);
-        return { caughtUp, swapMs: performance.now() - swapStart };
-      }
-      for (const id of ids) {
-        this.into(id);
-        seen.run(id);
-        caughtUp += 1;
-        if (this.spent(start)) return { caughtUp };
-      }
-    }
-  }
-}
+/** The library's search in a rebuild's plan: presentations by id; the noted ones. */
+const REBUILD = 'search';
+const NEXT_PAGE = 'SELECT id FROM presentations WHERE id > ? ORDER BY id';
+const NOTED_PAGE = 'SELECT presentation_id FROM search_next_dirty';
 
 function setVersion(db: Db): void {
   db.prepare(
@@ -504,28 +259,39 @@ export class SearchIndex {
    * a crash are dropped first, whatever the version.
    */
   rebuildSoonIfStale(options: RebuildOptions = {}): Rebuild | null {
-    building.get(this.db)?.stop();
-    dropBuild(this.db);
+    stopRebuild(this.db, REBUILD);
+    dropBuild(this.db, BUILD_NAMES);
     if (this.current()) return null;
     if (!this.db.prepare('SELECT EXISTS (SELECT 1 FROM presentations)').pluck().get()) {
       this.rebuild();
       return null;
     }
-    const rebuild = new BackgroundRebuild(
+    return startRebuild(
       this.db,
-      (id) => {
-        this.indexInto(NEXT, id);
+      {
+        name: REBUILD,
+        build: BUILD,
+        made: BUILD_NAMES,
+        first: '',
+        page: NEXT_PAGE,
+        noted: NOTED_PAGE,
+        forget: 'DELETE FROM search_next_dirty WHERE presentation_id = ?',
+        into: (id) => {
+          this.indexInto(NEXT, String(id));
+        },
+        swap: () => {
+          this.db.exec(SWAP);
+          setVersion(this.db);
+        },
       },
-      (sql) => this.stmt(sql),
       options,
     );
-    return rebuild.begin() ? rebuild : null;
   }
 
   /** Build the whole index again, at once (a rebuild under way stops first). */
   rebuild(): void {
-    building.get(this.db)?.stop();
-    dropBuild(this.db);
+    stopRebuild(this.db, REBUILD);
+    dropBuild(this.db, BUILD_NAMES);
     this.db.transaction(() => {
       this.db.prepare('DELETE FROM search_docs').run();
       this.db.prepare('DELETE FROM search_fts').run();

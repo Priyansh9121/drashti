@@ -1983,7 +1983,7 @@ function start(): void {
   const searchRebuild = search.rebuildSoonIfStale({
     done: (r) => {
       log.info(
-        `Search index built again: ${String(r.presentations)} presentation(s), ${Math.round(r.workMs)} ms of work in ${String(r.steps)} step(s) (longest ${Math.round(r.longestStepMs)} ms, swap ${Math.round(r.swapMs)} ms) over ${Math.round(r.elapsedMs)} ms`,
+        `Search index built again: ${String(r.read)} presentation(s), ${Math.round(r.workMs)} ms of work in ${String(r.steps)} step(s) (longest ${Math.round(r.longestStepMs)} ms, swap ${Math.round(r.swapMs)} ms) over ${Math.round(r.elapsedMs)} ms`,
       );
     },
     failed: (error) => {
@@ -2002,7 +2002,7 @@ function start(): void {
   const shastraRebuild = shastraRepo.reindexSoonIfStale({
     done: (r) => {
       log.info(
-        `Books' search index folded again: ${String(r.presentations)} item(s), ${Math.round(r.workMs)} ms of work in ${String(r.steps)} step(s) (longest ${Math.round(r.longestStepMs)} ms, swap ${Math.round(r.swapMs)} ms) over ${Math.round(r.elapsedMs)} ms`,
+        `Books' search index folded again: ${String(r.read)} item(s), ${Math.round(r.workMs)} ms of work in ${String(r.steps)} step(s) (longest ${Math.round(r.longestStepMs)} ms, swap ${Math.round(r.swapMs)} ms) over ${Math.round(r.elapsedMs)} ms`,
       );
     },
     failed: (error) => {
