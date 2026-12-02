@@ -434,7 +434,9 @@ describe('AppearanceService', () => {
     // targets-24.spec.ts covers named Black in Depth for this reason; the flat path is the test above's alone.
     const failures: string[] = [];
     expect(BUILT_IN).toHaveLength(68);
-    const flat = BUILT_IN.filter((a) => !depthFor(a, (message) => failures.push(message)).depth).map((a) => a.id);
+    const flat = BUILT_IN.filter((a) => !depthFor(a, (message) => failures.push(message)).depth).map(
+      (a) => a.id,
+    );
     expect(flat).toEqual([]);
     expect(failures).toEqual([]);
   });

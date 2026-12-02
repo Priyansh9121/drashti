@@ -78,7 +78,10 @@ async function eachWay(
         await chooseMenuItem(app, 'switch-mode');
         await expect(simple).toBeVisible();
       }
-      await expect(win.locator('html')).toHaveAttribute('data-appearance', look === 'follow' ? /.+/u : 'black');
+      await expect(win.locator('html')).toHaveAttribute(
+        'data-appearance',
+        look === 'follow' ? /.+/u : 'black',
+      );
       await expect(win.locator('html')).toHaveAttribute('data-window-look', 'depth');
       for (const size of SIZES) {
         await win.setViewportSize(size);

@@ -182,7 +182,7 @@ const AT_9ED5D00: Record<string, unknown> = {
  * tabs, rows and headings.
  */
 const inDepth = (box: unknown) => {
-  const [x, y, width, height] = box as number[];
+  const [x, y, width, height] = box as [number, number, number, number];
   const gap = 4;
   return [x + gap, y + gap, width - 2 * gap, height - 2 * gap];
 };

@@ -293,8 +293,7 @@ function newWaysToDraw(page: Page) {
       const host = middle.querySelector(':scope > main');
       const light = host ? getComputedStyle(host, '::after') : null;
       if (
-        !light ||
-        light.content !== '""' ||
+        light?.content !== '""' ||
         light.animationName !== 'live-surface-drift' ||
         !light.backgroundImage.includes('gradient(')
       )

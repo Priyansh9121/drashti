@@ -37,14 +37,21 @@ describe('operator live surfaces have bounded compositor work', () => {
     // The middle's light moved from the column itself to its direct main (CI run 46805865714). A flat-only rule that
     // still lit the column would draw a second light under the first wherever Depth draws flat.
     const css = read('styles/live-surfaces.css').replace(/\/\*[\s\S]*?\*\//gu, '');
-    const selectors = [...css.matchAll(/([^{}]+)\{[^{}]*\}/gu)].map((match) => (match[1] ?? '').replace(/\s+/gu, ' '));
+    const selectors = [...css.matchAll(/([^{}]+)\{[^{}]*\}/gu)].map((match) =>
+      (match[1] ?? '').replace(/\s+/gu, ' '),
+    );
     const middle = "[data-testid='column-middle']";
     const uses = selectors.flatMap((selector) =>
       [...selector.matchAll(/\[data-testid='column-middle'\]([^,)]*)/gu)].map((m) => (m[1] ?? '').trim()),
     );
     expect(uses.length, `${middle} hosts in container, drawing and hidden rules`).toBeGreaterThan(0);
-    for (const rest of uses) expect(['> main', '> [data-depth-column-content]', '[data-strip]']).toContain(rest);
-    for (const phase of ['isolation: isolate', 'animation: live-surface-drift', 'animation-play-state: paused'])
+    for (const rest of uses)
+      expect(['> main', '> [data-depth-column-content]', '[data-strip]']).toContain(rest);
+    for (const phase of [
+      'isolation: isolate',
+      'animation: live-surface-drift',
+      'animation-play-state: paused',
+    ])
       expect(
         [...css.matchAll(/([^{}]+)\{([^{}]*)\}/gu)].some(
           (m) => (m[2] ?? '').includes(phase) && (m[1] ?? '').includes(`${middle} > main`),
