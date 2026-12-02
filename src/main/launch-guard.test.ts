@@ -1,3 +1,4 @@
+import type * as NodeFs from 'node:fs';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 /*
@@ -26,7 +27,7 @@ vi.mock('./switches', () => ({
   sw: (name: string) => start.env[name],
 }));
 vi.mock('node:fs', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('node:fs')>()),
+  ...(await importOriginal<typeof NodeFs>()),
   writeSync: (fd: number, line: string) => {
     start.did.push(`write ${String(fd)} ${line}`);
     return line.length;

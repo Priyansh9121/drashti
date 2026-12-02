@@ -109,7 +109,7 @@ describe('ELEC-1 C: where the mark is kept', () => {
       readdirSync(dir).flatMap((name) => {
         const path = join(dir, name);
         if (statSync(path).isDirectory()) return sources(path);
-        return /\.ts$/u.test(name) && !/\.test(-helper)?\.ts$/u.test(name) ? [path] : [];
+        return name.endsWith('.ts') && !/\.test(-helper)?\.ts$/u.test(name) ? [path] : [];
       });
     const root = join(__dirname, '..');
     const unmarked: string[] = [];
