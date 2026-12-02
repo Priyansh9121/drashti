@@ -1,0 +1,40 @@
+/*
+ * A row in a list (ListRow.tsx's rowClass, which every list's rows use) in Windows' contrast themes (forced colours).
+ * The one shown, the ones marked and the one a drag would land on were an edge and a fill in the appearance's colours,
+ * and the system paints every edge in one colour and every background in the theme's Canvas: all rows looked alike.
+ * Here a row in one of those states (rowClass's list-row-selected, list-row-marked and list-row-drop) is taken out of
+ * the system's colouring (forced-color-adjust: none) and drawn in the theme's: its ground, its text colour, its focus
+ * ring in its text colour, and a frame of its own, a ring inside its edge (an inset shadow, so nothing moves and the
+ * focus ring, an outline, stays its own). The one shown: the theme's highlight. Marked: its text colour. A drop: a
+ * dashed highlight. Only the row leaves the system's colouring: what is inside it is put back (forced-color-adjust:
+ * auto), so its words and badges stay as the system draws them. Unlayered, so it wins over the Tailwind utilities.
+ * Pinned by src/main/forced-colors.test.ts (F2).
+ */
+@media (forced-colors: active) {
+  :is(.list-row-selected, .list-row-marked, .list-row-drop) {
+    forced-color-adjust: none;
+    background-color: Canvas;
+    color: CanvasText;
+    outline-color: CanvasText;
+  }
+
+  :is(.list-row-selected, .list-row-marked, .list-row-drop) > * {
+    forced-color-adjust: auto;
+  }
+
+  .list-row-selected {
+    border-color: Highlight;
+    box-shadow: inset 0 0 0 2px Highlight;
+  }
+
+  .list-row-marked {
+    border-color: CanvasText;
+    box-shadow: inset 0 0 0 2px CanvasText;
+  }
+
+  .list-row-drop {
+    border-style: dashed;
+    border-color: Highlight;
+    box-shadow: inset 0 0 0 2px Highlight;
+  }
+}

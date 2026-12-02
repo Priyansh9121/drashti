@@ -1,0 +1,17 @@
+/*
+ * A progress bar in Windows' contrast themes (forced colours). Its track and its fill are backgrounds alone, and the
+ * system paints every background in the theme's Canvas: the whole bar went, its value left to a screen reader. Here
+ * the track has an edge in the theme's text colour (the inside of it is the Canvas, as before), and the part done is
+ * kept out of the Canvas (forced-color-adjust: none) and filled with the theme's highlight. Unlayered, so it wins
+ * over the Tailwind utilities that paint the bar. Pinned by src/main/forced-colors.test.ts (F5).
+ */
+@media (forced-colors: active) {
+  [data-progress] {
+    border: 1px solid CanvasText;
+  }
+
+  [data-progress] > div {
+    forced-color-adjust: none;
+    background-color: Highlight;
+  }
+}

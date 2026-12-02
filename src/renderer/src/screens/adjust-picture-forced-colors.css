@@ -1,0 +1,23 @@
+/*
+ * Adjust the picture…'s corner handles in Windows' contrast themes (forced colours). Tab reaches each, and its focus
+ * was a change of stroke between two of the appearance's colours, its outline taken away (focus:outline-none): in a
+ * contrast theme the keyboard's place on a corner could not be told. Here the handles are kept out of the system's
+ * own colouring (forced-color-adjust: none) and drawn in the theme's: its ground inside a stroke of its text colour.
+ * The one the keyboard is on has a thicker stroke in the theme's highlight and an outline of it round it, so it shows
+ * by its width and its ring as well as its colour (2.4.7). Unlayered, so it wins over the Tailwind utilities.
+ * Pinned by src/main/forced-colors.test.ts (F7).
+ */
+@media (forced-colors: active) {
+  circle[data-corner][role='button'] {
+    forced-color-adjust: none;
+    fill: Canvas;
+    stroke: CanvasText;
+  }
+
+  circle[data-corner][role='button']:focus-visible {
+    stroke: Highlight;
+    stroke-width: 5;
+    outline: 2px solid Highlight;
+    outline-offset: 2px;
+  }
+}

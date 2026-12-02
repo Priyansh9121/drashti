@@ -1,6 +1,7 @@
 import type { ButtonHTMLAttributes, ReactNode, Ref } from 'react';
 import { cx } from './cx';
 import { Truncate } from './Truncate';
+import './list-row-forced-colors.css';
 
 /*
  * A row in a list (presentations, playlist items, media, themes, props):
@@ -40,11 +41,11 @@ export function rowClass({
   return cx(
     'w-full rounded-md border text-left transition-colors',
     dropTarget
-      ? 'border-accent bg-panel-3'
+      ? 'list-row-drop border-accent bg-panel-3'
       : selected
-        ? 'border-second/70 bg-panel-3'
+        ? 'list-row-selected border-second/70 bg-panel-3'
         : marked
-          ? 'border-line-strong bg-panel-2'
+          ? 'list-row-marked border-line-strong bg-panel-2'
           : 'border-transparent hover:bg-panel-2',
   );
 }
