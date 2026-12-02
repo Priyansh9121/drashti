@@ -2845,6 +2845,17 @@ export class ShowEngine {
     return shown.ok ? { ok: true, actions: [...shown.actions, { type: 'cue/set', cue: null }] } : shown;
   }
 
+  /**
+   * A crossfade whose Go is sent but whose blend has not begun (nextskip27): the engine's own Go a second ahead of a
+   * playlist's crossfade (QA23-FADE-9), or a press's, up to a second ahead (QFP-5), paused or not. Its item is already
+   * live, but nothing has moved on the screens or been heard yet, so a Next then is the operator's Next for that item:
+   * it lands there, never on the item after. From the crossfade's moment on, Next steps on from it as before.
+   */
+  private fadeNotBegun(): boolean {
+    const fade = this.state.videoCrossfade;
+    return !!fade && fade.durationMs > 0 && (fade.pausedAt ?? this.now()) < fade.at;
+  }
+
   /** Next is being pressed (Session 56): a deck's slide still being prepared waits (showSlide). */
   private byNext = false;
 
@@ -3181,6 +3192,8 @@ export class ShowEngine {
         // A phone's, inside its deck (QA23-PHONE-1), never goes to a video cue.
         if (command.within === undefined && this.state.videoCue?.automatic)
           return this.goVideoCue(this.state.videoCue.id, true, true);
+        // A crossfade sent but not begun is that Next already (nextskip27, the owner: "Yes, fix in alpha.27").
+        if (command.within === undefined && this.fadeNotBegun()) return NO_CHANGE;
         return this.step(1, command.within);
       case 'previous':
         return this.step(-1, command.within);
