@@ -54,7 +54,8 @@ export interface ImportServiceDeps {
    */
   transitionsEndAt?(): number | null;
   onProgress(progress: ImportProgress): void;
-  onWrote(wrote: { presentationId: string; replaced: boolean }): void;
+  /** A presentation committed; `mediaChanged`: media other presentations show changed with it (F1, alpha.27). */
+  onWrote(wrote: { presentationId: string; replaced: boolean; mediaChanged?: true }): void;
   /**
    * Files the import gave start and end points or markers they had none of (Session 54), as each group is
    * committed: what is up playing them moves to them at once.
@@ -379,7 +380,11 @@ export class ImportService {
           } else this.deps.onProgress(m.progress);
           break;
         case 'wrote':
-          this.deps.onWrote({ presentationId: m.presentationId, replaced: m.replaced });
+          this.deps.onWrote({
+            presentationId: m.presentationId,
+            replaced: m.replaced,
+            ...(m.mediaChanged ? { mediaChanged: true as const } : {}),
+          });
           break;
         case 'marked':
           if (job.options.automatic) this.deps.onAutoMarked?.(m.mediaIds);

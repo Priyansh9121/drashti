@@ -121,8 +121,11 @@ export interface PipelineContext {
   /** Folders never to import from (Drashti's own data folder). */
   skipDir?: (dir: string) => boolean;
   onProgress?: (progress: ImportProgress) => void;
-  /** After each presentation is committed. */
-  onWrote?: (wrote: { presentationId: string; replaced: boolean }) => void;
+  /**
+   * After each presentation is committed. `mediaChanged`: media other presentations show changed since the last one
+   * told (a deleted file brought back, what a file is read as), so any presentation may have changed (F1, alpha.27).
+   */
+  onWrote?: (wrote: { presentationId: string; replaced: boolean; mediaChanged?: true }) => void;
   /**
    * After a group is committed in which this import gave files start and end points or markers they had none of
    * (Session 54), by media id: what is up playing them moves to them at once, as for points saved while it plays.
@@ -415,6 +418,10 @@ export async function runImport(ctx: PipelineContext): Promise<ImportRunSummary>
   };
   const imports = new ImportRepo(ctx.db);
   const presentations = new PresentationRepo(ctx.db);
+  /** A write told, with whether media other presentations show changed since the last (F1, alpha.27). */
+  const tellWrote = (wrote: { presentationId: string; replaced: boolean }) => {
+    ctx.onWrote?.(ctx.media.takeShownChanged() ? { ...wrote, mediaChanged: true } : wrote);
+  };
   const originals = new OriginalsStore(
     ctx.db,
     ctx.media.dir,
@@ -927,7 +934,7 @@ export async function runImport(ctx: PipelineContext): Promise<ImportRunSummary>
         committed: ({ item, wrote, marked }) => {
           if (!phase || !('early' in phase)) addToTotals(totals, item);
           if (ctx.options.automatic) told(marked);
-          ctx.onWrote?.(wrote);
+          tellWrote(wrote);
           if (!ctx.options.automatic) told(marked);
         },
         failed: (error) => {
@@ -986,7 +993,7 @@ export async function runImport(ctx: PipelineContext): Promise<ImportRunSummary>
       await picturesOf(file, where, steps, told, early);
     } finally {
       if (early.shown && !early.done && presentations.clearPreparing(early.shown.id) > 0)
-        ctx.onWrote?.({ presentationId: early.shown.id, replaced: true });
+        tellWrote({ presentationId: early.shown.id, replaced: true });
       ctx.log?.(
         stepsLine(
           {
@@ -1013,7 +1020,7 @@ export async function runImport(ctx: PipelineContext): Promise<ImportRunSummary>
     early.done = true;
     const gone = revisionOf(shown.id) === null;
     if (!gone && presentations.clearPreparing(shown.id) > 0)
-      ctx.onWrote?.({ presentationId: shown.id, replaced: true });
+      tellWrote({ presentationId: shown.id, replaced: true });
     record({
       sourcePath: where.sourcePath,
       format: 'pictures',
@@ -2204,7 +2211,7 @@ export async function runImport(ctx: PipelineContext): Promise<ImportRunSummary>
                     item.target?.kind === 'presentation' &&
                     (item.outcome === 'imported' || item.outcome === 'replaced')
                   )
-                    ctx.onWrote?.({ presentationId: item.target.id, replaced: item.outcome === 'replaced' });
+                    tellWrote({ presentationId: item.target.id, replaced: item.outcome === 'replaced' });
                 },
                 failed: (error) =>
                   failed(

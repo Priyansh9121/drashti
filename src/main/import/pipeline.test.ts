@@ -817,3 +817,50 @@ describe('the import’s hold on the write lock (Session 58, h-stall2)', () => {
     main.close();
   });
 });
+
+describe('an import’s write, and media other presentations show (F1, alpha.27)', () => {
+  it('says the media changed with a write that brought back a picture deleted from the library, and only then', async () => {
+    const t = setup();
+    t.write(
+      'Placeholder Lamp.png',
+      Buffer.concat([Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]), Buffer.alloc(64)]),
+    );
+    // Presentations whose slide has that picture behind it (found next to the file).
+    const using = (name: string, uuid: string) =>
+      t.write(
+        `${name}.pro6`,
+        pp6Presentation({
+          uuid,
+          groups: [
+            {
+              name: 'Verse',
+              slides: [
+                {
+                  background: { path: '/Volumes/Old/Placeholder Lamp.png', kind: 'image' },
+                  text: [{ rtf: cocoaRtf([['Placeholder line', 72, [255, 255, 255]]]) }],
+                },
+              ],
+            },
+          ],
+        }),
+      );
+    const told = (run: Awaited<ReturnType<typeof t.run>>) => run.wrote.map((w) => 'mediaChanged' in w);
+
+    const hymn = await t.run([using('Placeholder Hymn', 'HYMN-P')]);
+    expect(told(hymn), 'a new picture: no other presentation shows it').toEqual([false]);
+    const pictures = t.db.prepare("SELECT id FROM media WHERE name = 'Placeholder Lamp.png'").all();
+    expect(pictures).toHaveLength(1);
+
+    // Deleted from Media (the hymn now shows it as missing), then imported again with another presentation.
+    t.db.prepare("UPDATE media SET deleted_at = '2026-01-01T00:00:00.000Z'").run();
+    const psalm = await t.run([using('Placeholder Psalm', 'PSALM-P')]);
+    expect(psalm.wrote).toEqual([
+      { presentationId: psalm.report?.items[0]?.target?.id, replaced: false, mediaChanged: true },
+    ]);
+    expect(t.db.prepare('SELECT deleted_at FROM media').get()).toEqual({ deleted_at: null });
+
+    // The same picture with a third: nothing of it changed.
+    const song = await t.run([using('Placeholder Song', 'SONG-P')]);
+    expect(told(song)).toEqual([false]);
+  });
+});

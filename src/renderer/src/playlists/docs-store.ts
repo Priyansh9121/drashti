@@ -51,9 +51,17 @@ function forget(which: (id: string) => boolean): void {
 function watch(): void {
   if (watching) return;
   watching = true;
-  window.drashti.library.onChanged((what) => {
-    if (what === 'presentations') forget((id) => !isPassageId(id));
-    else if (what === 'shastra') forget(isPassageId);
+  window.drashti.library.onChanged((what, ids) => {
+    if (what === 'presentations') {
+      // Only what this change may have changed (F1, alpha.27): those it names, or every one when it names none (media,
+      // a book, an import's end). Repeat Slides steps are other presentations' slides; one that could not be read is
+      // tried again.
+      const { docs } = useDocs.getState();
+      forget(
+        (id) =>
+          !isPassageId(id) && (ids === undefined || ids.includes(id) || isRepeatId(id) || docs[id] === null),
+      );
+    } else if (what === 'shastra') forget(isPassageId);
   });
   // A Repeat Slides playlist's steps are its items: read again when the playlists change.
   window.drashti.playlists.onChanged(() => {

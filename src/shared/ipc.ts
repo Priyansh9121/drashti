@@ -2298,7 +2298,8 @@ export interface EventContract {
   [IPC.library.importProgress]: ImportProgress;
   [IPC.library.readWordsProgress]: { progress: ReadWordsProgress | null };
   [IPC.library.automaticImportNotice]: AutomaticImportNotice;
-  [IPC.library.changed]: { at: number; what: LibraryChange };
+  /** `ids`: the presentations a 'presentations' change names (F1, alpha.27); left out, any may have changed. */
+  [IPC.library.changed]: { at: number; what: LibraryChange; ids?: string[] };
   [IPC.library.extrasChanged]: { on: boolean };
   [IPC.app.safeAreasChanged]: { on: boolean };
   [IPC.app.noGpuChanged]: { on: true };

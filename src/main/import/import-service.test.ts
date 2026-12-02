@@ -635,3 +635,20 @@ describe('ImportService and pictures (Session 15)', () => {
     });
   });
 });
+
+describe('an import’s write, and media other presentations show (F1, alpha.27)', () => {
+  it('passes on that a write changed media other presentations show, and nothing of it for one that did not', async () => {
+    const { service, mocks, workers } = setup();
+    const done = service.start(['/presentations'], {});
+    const w = workers[0];
+    w?.emit({ type: 'wrote', runId: w.runId, presentationId: 'p1', replaced: false, mediaChanged: true });
+    w?.emit({ type: 'wrote', runId: w.runId, presentationId: 'p2', replaced: true });
+    expect(mocks.onWrote.mock.calls).toEqual([
+      [{ presentationId: 'p1', replaced: false, mediaChanged: true }],
+      [{ presentationId: 'p2', replaced: true }],
+    ]);
+    expect(mocks.onWrote.mock.calls[1]?.[0]).not.toHaveProperty('mediaChanged');
+    w?.emit({ type: 'finished', run: summary(w.runId) });
+    await expect(done).resolves.toMatchObject({ ok: true });
+  });
+});
