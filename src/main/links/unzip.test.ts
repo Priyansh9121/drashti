@@ -354,6 +354,28 @@ describe('unpacking a Dropbox folder (a zip) safely', () => {
     ]);
   });
 
+  it('unpacks all the same when no mark can be written, as on a disk without streams (X07, B)', async () => {
+    const dir = tmp();
+    const zip = zipFile(dir, [
+      { name: 'Videos/clip.mp4', data: 'v' },
+      { name: 'Placeholder deck.pptx', data: 'pptx bytes' },
+    ]);
+    let tried = 0;
+    const result = await unpackFolderZip(zip, dir, 'Placeholder folder', {
+      ...LIMITS,
+      mark: () => {
+        tried++;
+        return Promise.reject(new Error('Placeholder: this disk keeps no streams'));
+      },
+    });
+    expect(tried).toBe(2);
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect(listed(result.folder)).toEqual(['Placeholder deck.pptx', 'Videos/clip.mp4']);
+    for (const file of result.files) expect(existsSync(file), file).toBe(true);
+    expect(readdirSync(dir).filter((name) => name.startsWith('.drashti-unpacking-'))).toEqual([]);
+  });
+
   it('makes names inside the zip safe for Windows too', async () => {
     const dir = tmp();
     const zip = zipFile(dir, [

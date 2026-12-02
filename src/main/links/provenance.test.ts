@@ -3,7 +3,8 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { savedKind } from '../../shared/links';
-import { IMAGE_EXTENSIONS } from '../../shared/media';
+import { IMAGE_EXTENSIONS, SOUND_EXTENSIONS, VIDEO_EXTENSIONS } from '../../shared/media';
+import { importableExtensions, simpleImportExtensions } from '../import/scan';
 import { markFromInternet, zoneIdentifier } from './zone';
 
 /*
@@ -21,27 +22,103 @@ const temp = () => {
   return dir;
 };
 
+/**
+ * What a link saves, written out (hardening N1): the 33 kinds the lead ruled for alpha.27. Not built from Drashti's
+ * own lists (IMAGE_EXTENSIONS and the rest belong to Import…), so a kind added there never widens what a link writes
+ * until this list changes too, in review.
+ */
+const LINK_SAVES = [
+  // Taken: PowerPoint, MP4, and the nine sounds.
+  'pptx',
+  'mp4',
+  'mp3',
+  'm4a',
+  'aac',
+  'wav',
+  'aif',
+  'aiff',
+  'flac',
+  'ogg',
+  'opus',
+  // Kept waiting: PDFs and pictures.
+  'pdf',
+  'jpg',
+  'jpeg',
+  'png',
+  'gif',
+  'bmp',
+  'tif',
+  'tiff',
+  'heic',
+  'heif',
+  'webp',
+  'avif',
+  'jfif',
+  'jpe',
+  'pjpeg',
+  'pjp',
+  'apng',
+  'ico',
+  'tga',
+  'psd',
+  'jp2',
+  'j2k',
+];
+
 describe('what a link saves (C)', () => {
-  it('saves the kinds a link imports or keeps waiting, in any case', () => {
-    const saved = [
-      'pptx',
-      'mp4',
-      'mp3',
-      'm4a',
-      'aac',
-      'wav',
-      'aif',
-      'aiff',
-      'flac',
-      'ogg',
-      'opus',
-      'pdf',
-      ...IMAGE_EXTENSIONS,
-    ];
-    for (const ext of saved) {
+  it('saves the 33 kinds a link imports or keeps waiting, in any case', () => {
+    expect(LINK_SAVES).toHaveLength(33);
+    expect(new Set(LINK_SAVES).size).toBe(33);
+    for (const ext of LINK_SAVES) {
       expect(savedKind(`Placeholder.${ext}`), ext).toBe(true);
       expect(savedKind(`Week 1/Placeholder.${ext.toUpperCase()}`), ext).toBe(true);
     }
+  });
+
+  it('saves nothing more: no kind Drashti knows elsewhere, or a likely next one, unless the list above has it', () => {
+    const known = new Set([
+      ...IMAGE_EXTENSIONS,
+      ...VIDEO_EXTENSIONS,
+      ...SOUND_EXTENSIONS,
+      ...importableExtensions(),
+      ...simpleImportExtensions(),
+      // Pictures and documents Import… might take one day (hardening N1: some carry code or have had parser bugs).
+      ...[
+        'ani',
+        'cur',
+        'eps',
+        'ps',
+        'ai',
+        'svg',
+        'svgz',
+        'jxl',
+        'dng',
+        'raw',
+        'cr2',
+        'nef',
+        'arw',
+        'exr',
+        'hdr',
+      ],
+      ...[
+        'emf',
+        'wmf',
+        'xps',
+        'oxps',
+        'rtf',
+        'odp',
+        'pps',
+        'ppsx',
+        'potx',
+        'pptm',
+        'ppsm',
+        'm3u',
+        'm3u8',
+        'srt',
+      ],
+    ]);
+    const saved = [...known].filter((ext) => savedKind(`Placeholder.${ext}`)).sort();
+    expect(saved).toEqual([...LINK_SAVES].sort());
   });
 
   it('saves no program, script, shortcut, macro document or other kind', () => {

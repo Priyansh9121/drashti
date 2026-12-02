@@ -585,12 +585,32 @@ describe('Import from a Link: Dropbox', () => {
     expect(h.imported).toEqual([]);
   });
 
-  it('a pasted file link of a kind it does not take in fails in the same words, keeping nothing (X07, C)', async () => {
-    fileName = 'Placeholder notes.docx';
-    const h = await harness();
+  it('a pasted file link of a kind it does not take in fails in the same words, never fetched (X07, C)', async () => {
+    const { workers, spawn } = controlledWorkers();
+    const h = await harness({ spawn });
+    const fetched = () => workers.some((w) => w.messages.some((message) => message.type === 'download'));
     expect(h.service.start(FILE_LINK, false, false).ok).toBe(true);
-    await until(() => h.service.view().phase === 'failed');
-    expect(h.service.view()).toMatchObject({ message: NOT_TAKEN_REASON, retryable: false });
+    workers[0]?.send({ type: 'looked', name: 'Placeholder notes.docx', size: VIDEO.length, zip: false });
+    // Ends at once, refused by its name before any download: a download asked of a worker stops the wait too.
+    await until(() => ['failed', 'done'].includes(h.service.view().phase) || fetched());
+    expect(fetched()).toBe(false);
+    expect(h.service.view()).toMatchObject({ phase: 'failed', message: NOT_TAKEN_REASON, retryable: false });
+    expect(readdirSync(h.folder)).toEqual([]);
+    expect(h.imported).toEqual([]);
+  });
+
+  it('the window’s Download of a file link of a kind it does not take in fetches none of it (X07, C)', async () => {
+    fileName = 'Placeholder setup.exe';
+    const h = await harness();
+    // The window checks the link as it is pasted, then its Download starts the download.
+    h.service.look('dropbox', FILE_LINK);
+    await until(() => h.service.view().phase === 'looked');
+    const asked = requests;
+    expect(h.service.start(FILE_LINK, false, false).ok).toBe(true);
+    await until(() => ['failed', 'done'].includes(h.service.view().phase));
+    await new Promise((r) => setTimeout(r, 100));
+    expect(requests).toBe(asked);
+    expect(h.service.view()).toMatchObject({ phase: 'failed', message: NOT_TAKEN_REASON, retryable: false });
     expect(readdirSync(h.folder)).toEqual([]);
     expect(h.imported).toEqual([]);
   });
@@ -610,8 +630,8 @@ describe('Import from a Link: Dropbox', () => {
       bytes: VIDEO.length,
       zip: false,
     });
-    await until(() => h.service.view().phase === 'failed');
-    expect(h.service.view()).toMatchObject({ message: NOT_TAKEN_REASON, retryable: false });
+    await until(() => ['failed', 'done'].includes(h.service.view().phase));
+    expect(h.service.view()).toMatchObject({ phase: 'failed', message: NOT_TAKEN_REASON, retryable: false });
     expect(existsSync(job.part)).toBe(false);
     expect(readdirSync(h.folder)).toEqual([]);
     expect(h.imported).toEqual([]);
