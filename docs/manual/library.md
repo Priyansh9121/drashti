@@ -115,7 +115,7 @@ It is for preparing slides: read pages before the sabha, not while slides are ch
 
 **Combine videos…** shows the chosen videos in the order they will play: move one with its up and down arrows, choose a **Transition** (**Dissolve**, **Fade through black** or **Cut**, 0.5 to 3 seconds), then press **Combine**. One new video, playing them one after the other, is added to **Media**; the originals stay unchanged. Each transition overlaps the two videos by its length; a video too short for it is joined with a plain cut (a video between two others needs twice its length). It has the first video's picture size: another shape gets black bars, never stretched, and a video with no sound is silent for its length. It waits while a video or a sound plays, the stream is on air or a recording goes on. The window shows its progress, **Stop**, and when it is done, **Show in Media** and **Export…**, which saves a copy to a file (Downloads unless you choose); tick **Also save a copy to a file** to choose that file before it combines.
 
-![Media while files convert, each with its progress](../screenshots/convert-media-list-done.png)
+![Media once its files have converted: each says what it became](../screenshots/convert-media-list-done.png)
 
 ## The right-click menu
 

@@ -20,7 +20,7 @@ When the stream starts following a show already running, the current picture is 
 
 ## Going live
 
-**What it is.** The stream starting on the platform. Going live always asks first, and has no key.
+**What it is.** The stream starting on the platform. Going live always asks first, and has no key. It starts nothing for an address Drashti does not stream to (only rtmp:// and rtmps:// ones), as a library from another computer might hold, and says to check it in **Stream settings**.
 
 **When you would use it.** A few minutes before a streamed sabha starts.
 
@@ -71,7 +71,7 @@ When the stream starts following a show already running, the current picture is 
 **How:**
 
 1. In the Stream panel, press **Stream settings**.
-2. Paste the platform's stream key in **Stream key**, then press **Save key**.
+2. Paste the platform's stream key in **Stream key**, then press **Save key**. If an address seems to end with the key, a notice says so: press **Move the key to Stream key**.
 3. Choose the camera and the **Sound input** (the mixer's line in).
 4. Press **Save profile**.
 

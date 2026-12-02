@@ -30,7 +30,7 @@
 3. Scan the QR code with the phone's camera, and open the page it offers.
 4. Use Safari 16.4 or later on an iPhone or iPad, or Chrome on Android.
 
-![A phone's pairing: the QR code and its page](../screenshots/phone-pair.png)
+![The pairing page on a phone, for the code Drashti shows](../screenshots/phone-pair.png)
 
 ## The phone remote
 
@@ -46,7 +46,7 @@
 4. Tap **Look closer** to see the screens' picture full screen, on the phone alone.
 5. Companion and a Stream Deck use **OSC** instead (see **Tools**).
 
-![The phone remote with a placeholder slide live](../screenshots/phone-remote.png)
+![The phone remote with a placeholder PDF live, and its notes](../screenshots/phone-remote-notes.png)
 
 ## A stage display on a tablet
 

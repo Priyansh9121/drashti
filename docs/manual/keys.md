@@ -75,7 +75,7 @@ Simple Mode has no keys for Screens, Search, the quick bar, Remove or Move; ther
 
 ## Single-letter keys
 
-**What it is.** A switch at the top of Pro Mode’s keys sheet that turns **B**, **.** and **?** off. **Black-out** still works from its button, a MIDI pad and the phone remote.
+**What it is.** A switch at the top of Pro Mode’s keys sheet that turns **B**, **.** and **?** off. **Black-out** still works from its button, a MIDI pad and OSC.
 
 **When you would use it.** For someone who works the computer by speaking to it or with a switch, so that a word said never blacks out the hall.
 
@@ -326,7 +326,7 @@ To zoom the Sabha flow with the mouse, hold **Ctrl** (**⌘** on a Mac) and turn
 
 ### A keyboard on a phone or tablet
 
-The phone remote's time bar takes the keys of LIVE's time bar, above.
+A phone has no time bar since alpha.23. These are its only keys.
 
 | What it does                                                             | Every computer      |
 | ------------------------------------------------------------------------ | ------------------- |

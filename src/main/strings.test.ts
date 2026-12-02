@@ -1,8 +1,10 @@
 import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { join, relative } from 'node:path';
 import { describe, expect, it } from 'vitest';
+import { LAYER_NAMES } from '../shared/engine/state';
 import { GUIDES } from '../shared/guides';
 import { MANUAL_CHAPTERS } from '../shared/manual';
+import { MIDI_ACTION_NAMES } from '../shared/midi';
 
 /*
  * One name for each action, and the words as they are written (Sessions 31–36, DOC-2): the screens'
@@ -105,5 +107,31 @@ describe('one name for each action, and the words as written', () => {
       });
     });
     expect(found).toEqual([]);
+  });
+
+  it('the window’s words name no layer that is gone: the props, the masks or the ticker', () => {
+    // Props and masks went in Session 55, the ticker after alpha.25: the layers left are LAYER_NAMES.
+    expect(LAYER_NAMES).not.toContain('props');
+    expect(LAYER_NAMES).not.toContain('masks');
+    expect(LAYER_NAMES).not.toContain('ticker');
+    const found = files(join(src, 'renderer')).flatMap((path) =>
+      codeLines(path)
+        .filter(({ line }) => /\bthe (props|masks|ticker)\b/iu.test(line))
+        .map(({ n }) => `${relative(src, path)}:${String(n)}`),
+    );
+    expect(found).toEqual([]);
+  });
+
+  it('the MIDI dialog’s Simple Mode note names every pad action Simple Mode does', () => {
+    const simple = readFileSync(join(src, 'renderer', 'src', 'simple', 'SimpleApp.tsx'), 'utf8');
+    const handler = simple.slice(simple.indexOf('setMidiHandler((action)'));
+    const kinds = [...handler.slice(0, handler.indexOf('});')).matchAll(/action\.kind === '(\w+)'/gu)].map(
+      (m) => m[1] as keyof typeof MIDI_ACTION_NAMES,
+    );
+    expect(kinds).toEqual(['next', 'back', 'clearAll', 'blackout', 'wallpaper']);
+    const note = codeLines(join(src, 'renderer', 'src', 'midi', 'MidiDialog.tsx')).find(({ line }) =>
+      line.includes('work in Simple Mode too'),
+    )?.line;
+    for (const kind of kinds) expect(note, kind).toContain(MIDI_ACTION_NAMES[kind]);
   });
 });
