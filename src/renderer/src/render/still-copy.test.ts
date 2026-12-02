@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it } from 'vitest';
-import type { ScreenGroupConfig, ScreensSnapshot, ScreenState } from '../../../shared/screens';
+import type { ScreenGroupConfig, ScreenRole, ScreensSnapshot, ScreenState } from '../../../shared/screens';
 import {
   holdsStill,
   isLargePicture,
@@ -86,6 +86,55 @@ describe("one of this computer's screens showing", () => {
         ]),
       ),
     ).toBe(true);
+  });
+
+  /** A setup of groups of these roles, each with its screens: their node (null: this computer) and state now. */
+  function roles(
+    groups: { role: ScreenRole; screens: { nodeId: string | null; state: ScreenState }[] }[],
+  ): ScreensSnapshot {
+    const snapshot: ScreensSnapshot = { ...setup([]), groups: [], status: [] };
+    groups.forEach((g, gi) => {
+      const own = setup(g.screens);
+      const groupId = `g${String(gi)}`;
+      snapshot.groups.push({
+        ...own.groups[0],
+        id: groupId,
+        role: g.role,
+        screens: own.groups[0].screens.map((s) => ({ ...s, id: `${groupId}-${s.id}`, groupId })),
+      });
+      snapshot.status.push(...own.status.map((st) => ({ ...st, screenId: `${groupId}-${st.screenId}` })));
+    });
+    return snapshot;
+  }
+  const here = { nodeId: null, state: 'showing' } as const;
+  it('not a stage screen or a key and fill pair (hardening N1): they draw no background', () => {
+    expect(screenShowingHere(roles([{ role: 'stage', screens: [here] }])), 'a stage monitor alone').toBe(
+      false,
+    );
+    expect(screenShowingHere(roles([{ role: 'keyfill', screens: [here, here] }])), 'key and fill alone').toBe(
+      false,
+    );
+    expect(
+      screenShowingHere(
+        roles([
+          { role: 'stage', screens: [here] },
+          { role: 'keyfill', screens: [here, here] },
+          { role: 'audience', screens: [{ nodeId: 'node-1', state: 'showing' }] },
+        ]),
+      ),
+      "stage and key and fill here, the hall on a paired computer's",
+    ).toBe(false);
+    expect(screenShowingHere(roles([{ role: 'audience', screens: [here] }])), 'a hall screen').toBe(true);
+    expect(
+      screenShowingHere(
+        roles([
+          { role: 'stage', screens: [here] },
+          { role: 'audience', screens: [here] },
+        ]),
+      ),
+      'a stage monitor and a hall screen',
+    ).toBe(true);
+    expect(screenShowingHere(roles([{ role: 'other', screens: [here] }])), 'another screen').toBe(true);
   });
 });
 
