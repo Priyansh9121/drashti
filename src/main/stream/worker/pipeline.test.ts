@@ -476,7 +476,9 @@ describe.skipIf(!ffmpegHere(ffmpeg))('the stream pipeline, with FFmpeg', () => {
           throw new Error(`${String(error)}\n${logs.join('\n')}\n${said()}`);
         },
       );
-      expect(current()?.live.state).toBe('live');
+      // The place is on air again once its new connection's FFmpeg says it has written something (S02 B2): its
+      // progress line can come after the stand-in has been sent 20,000 bytes (Ubuntu, P01 runs 78199 and 78209).
+      await until('on air again', () => current()?.live.state === 'live', 5_000);
       p.endLive();
     } finally {
       listening = false;
