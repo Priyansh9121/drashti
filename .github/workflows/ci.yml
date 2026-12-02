@@ -221,8 +221,15 @@ jobs:
         with:
           path: ${{ steps.ort.outputs.path }}
           key: ${{ steps.ort.outputs.key }}
+      # The unit tests' temporary folders on the runner's own temp folder (D: on Windows), not %TEMP% on the system
+      # disk C:. 3 Dec (gate2 and gate3): about 335 s into this step, the Windows tests that write scratch files there
+      # stalled together for about 50 s, while the tests that only compute ran on. The same reason Linux's unit tests
+      # use /dev/shm (scripts/temp-root.mjs). On macOS nothing changes: Node takes TMPDIR first.
       - name: Unit tests (inside Electron's Node)
         if: env.QUICK != 'true'
+        env:
+          TEMP: ${{ runner.temp }}
+          TMP: ${{ runner.temp }}
         run: pnpm test
       # Phones and tablets on the local network: Playwright's own Chromium (Chrome on Android) and
       # WebKit (Safari on an iPhone) talk to the app's server in the end-to-end tests.
