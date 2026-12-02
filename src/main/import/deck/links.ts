@@ -7,7 +7,8 @@ import { copyZipReplacing } from './zip-copy';
  * A deck sent from a phone (Session 54, C review: D4's "may add files"): a .pptx may name files outside it
  * (TargetMode="External": a linked video, sound or picture), and PowerPoint draws or plays what it names, from
  * anywhere on this computer. Its copy for PowerPoint and Drashti has every such link made a dead end, so nothing
- * of this computer's own comes in through it; links a person clicks (hyperlinks) stay as they are.
+ * of this computer's own comes in through it. Links a person clicks (hyperlinks) are dead ends too (hardening's
+ * residual RISKS, alpha.27): the copy is only for the apps to draw, and Drashti runs none of a deck's hyperlinks.
  *
  * A links part is read as PowerPoint's XML reader reads it (security PATH-4, review): every element's attributes
  * quote by quote (an apostrophe inside double quotes, a ">" inside a value), comments skipped, character references
@@ -22,12 +23,6 @@ export const NO_FILE = 'no file';
 /** A links part with no links: what the copy has for a part that cannot be read plainly. */
 const NO_LINKS =
   '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\r\n<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"/>';
-
-/** A link a person clicks (Transitional and Strict): it stays. */
-const HYPERLINKS = new Set([
-  'http://schemas.openxmlformats.org/officeDocument/2006/relationships/hyperlink',
-  'http://purl.oclc.org/ooxml/officeDocument/relationships/hyperlink',
-]);
 
 /** The encodings a links part may declare whose reading is the same as Drashti's, byte for byte, where it matters. */
 const PLAIN_ENCODING = /^(?:utf-?8|utf-?16(?:le|be)?|unicode|(?:us-)?ascii|iso-?8859-\d+|windows-125\d)$/iu;
@@ -108,13 +103,11 @@ function deadIn(rels: string, which: (target: string) => boolean): { xml: string
     if (targets.length === 0) continue;
     const decoded = (key: string): string[] =>
       attributes.filter((a) => own(a.name) === key).map((a) => decodeEntities(a.value));
-    // External unless it says Internal exactly (or nothing); a hyperlink only when every type it gives is one.
+    // External unless it says Internal exactly (or nothing), whatever its type: a hyperlink is a link like any other.
     const external = decoded('targetmode').some((mode) => mode !== 'Internal');
-    const types = decoded('type');
-    const hyperlink = types.length > 0 && types.every((type) => HYPERLINKS.has(type));
     const named = targets.map((a) => decodeEntities(a.value));
     // A link inside the deck names one of its parts: one naming the web or a share is made a dead end too.
-    if (external ? hyperlink || !named.some(which) : !named.some(isRemoteTarget)) continue;
+    if (external ? !named.some(which) : !named.some(isRemoteTarget)) continue;
     count++;
     for (const target of targets) {
       pieces.push(rels.slice(at, target.from), NO_FILE);
@@ -235,7 +228,7 @@ export function withoutOutsideLinks(deck: string, copy: string): Promise<number>
 /**
  * A deck imported on this computer (security PATH-4): when it links to another computer or the web (a linked
  * picture on a share, a tracking picture), a copy with those links made dead ends, for PowerPoint and Keynote to
- * open; its links to this computer's files and its hyperlinks stay. Returns how many there were; with none, no
+ * open (its hyperlinks too); its links to this computer's files stay. Returns how many there were; with none, no
  * copy is made and the deck is opened as it is.
  */
 export function withoutRemoteLinks(deck: string, copy: string): Promise<number> {
