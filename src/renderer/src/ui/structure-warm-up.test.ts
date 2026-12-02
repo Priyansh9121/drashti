@@ -1,11 +1,15 @@
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it, vi } from 'vitest';
+import { drawBeforeFrames, framesOnTime, STEADY_FRAMES } from '../render/frames-on-time';
+import type { FrameSource } from '../render/frames-on-time';
 import {
   paintStructuralCurves,
   paintStructuralWarmUp,
+  STRUCTURAL_WARM_TURNS,
   StructuralWarmUp,
   structuralWarmSlot,
+  structuralWarmTurns,
 } from './structure-warm-up';
 
 describe('the structural warm-up is the graphics chip’s own, as the Stream panel’s is', () => {
@@ -70,6 +74,62 @@ describe('structural warm-up exercises a repaint as well as its first raster', (
     for (let frame = 0; frame < 12; frame++) paintStructuralWarmUp(root, frame);
     expect(pen.fillRect).not.toHaveBeenCalled();
   });
+});
+
+describe('every native Cover and drawing has its turns once the pictures are decoded (review S1 of s60-motion)', () => {
+  // The LIVE warm-up's during step, as render/WarmUp.tsx draws it: two bounded frames, a steady pass, the pictures'
+  // decode, the bounded frames the turns ask for, then two more steady passes. Its frames come every 16 ms, but for the
+  // first `late`, 120 ms each, as a GPU still making pipelines draws them: the first pass then takes more of them.
+  const turnsAfterDecode = async (late: number) => {
+    const turns = structuralWarmTurns();
+    const after: number[] = [];
+    let decoded = false;
+    let t = 0;
+    let made = 0;
+    const frame: FrameSource = (tick) => {
+      made += 1;
+      t += made <= late ? 120 : 16;
+      const at = t;
+      queueMicrotask(() => {
+        tick(at);
+      });
+      return made;
+    };
+    const each = () => {
+      const turn = turns.next();
+      if (decoded) after.push(structuralWarmSlot(turn));
+    };
+    const live = () => true;
+    const keep = () => undefined;
+    const bounded = (count: number) =>
+      new Promise<void>((ready) => {
+        drawBeforeFrames({ count, each, live, keep, ready, frame });
+      });
+    const steady = () => framesOnTime({ maxMs: 5000, each, live, keep, frame });
+    await bounded(2);
+    await steady();
+    decoded = true;
+    const more = turns.decoded(2 * (STEADY_FRAMES + 1));
+    if (more > 0) await bounded(more);
+    await steady();
+    await steady();
+    return after;
+  };
+  const cycle = Array.from({ length: STRUCTURAL_WARM_TURNS }, (_, turn) => structuralWarmSlot(turn));
+
+  it.each([0, 9, 15])(
+    'gives each its whole cycle of turns after the decode (the first %i frames late)',
+    async (late) => {
+      const after = await turnsAfterDecode(late);
+      // Copies 0 and 1 are the wide and four-three Covers, 2 the painted wide Cover at its four places, 3 to 6 the
+      // structural drawings: in C every Cover had two frames in every pass, the passes after the decode too.
+      for (let slot = 0; slot <= 6; slot++)
+        expect(
+          after.filter((seen) => seen === slot).length,
+          `copy ${String(slot)}'s frames after the decode`,
+        ).toBeGreaterThanOrEqual(cycle.filter((seen) => seen === slot).length);
+    },
+  );
 });
 
 it('keeps the native rounded image drawn through its upload and a resumed compositor pass', () => {
