@@ -382,6 +382,7 @@ import { AppearanceService } from './appearance/appearance-service';
 import { isNewInstall, ownSchema } from './appearance/appearance-file';
 import { familyOf, FOLLOW } from '../shared/appearance/appearances';
 import { createOperatorWindow } from './windows/operator-window';
+import { diagnosticsMarked, markedTitle } from './windows/diagnostics-mark';
 import { StopList, stopTimes } from './lifecycle';
 import { hearRenderErrors } from './render-errors-ipc';
 import {
@@ -4204,7 +4205,7 @@ function start(): void {
     recordingDrive: (folder) => onFat(folder),
     titleMarks: (marks) => {
       if (operatorWindow && !operatorWindow.isDestroyed())
-        operatorWindow.setTitle(marks ? `Drashti — ${marks}` : 'Drashti');
+        operatorWindow.setTitle(markedTitle(marks ? `Drashti — ${marks}` : 'Drashti', diagnosticsMarked()));
     },
     statusChanged: (status) => {
       slideEditor?.send(IPC.stream.changed, status);

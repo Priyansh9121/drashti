@@ -1,5 +1,6 @@
 import { BrowserWindow } from 'electron';
 import { windowIcon } from './app-icon';
+import { diagnosticsMarked, keepTitleMarked } from './diagnostics-mark';
 import { loadPage } from './renderer';
 import { secureWebPreferences } from './web-preferences';
 import { quietTests } from './quiet';
@@ -22,6 +23,8 @@ export function createOperatorWindow(background: string): BrowserWindow {
     // made, LIVE's videos did not show their frames in a quiet run while the screens' did.
     webPreferences: { ...secureWebPreferences(), ...(quietTests ? { backgroundThrottling: false } : {}) },
   });
+  // A packaged Drashti with diagnostics on says so in its title (ELEC-1 C, alpha.27).
+  keepTitleMarked(win, diagnosticsMarked(), 'operator window');
   win.once('ready-to-show', () => {
     win.show();
   });

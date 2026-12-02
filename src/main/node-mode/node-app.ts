@@ -78,6 +78,7 @@ import { runNodeWatchdogSelfTest } from '../selftest';
 import { IpcTransport } from '../transport/ipc-transport';
 import type { RendererWatchdog, WatchdogEvent, WatchTarget } from '../watchdog';
 import { windowIcon } from '../windows/app-icon';
+import { diagnosticsMarked, keepTitleMarked } from '../windows/diagnostics-mark';
 import { pageAlive, sendToPage } from '../windows/send';
 import { loadPage } from '../windows/renderer';
 import { watchLoadFailures } from '../outputs/load-failures';
@@ -1295,6 +1296,8 @@ export function startNode(deps: NodeAppDeps): NodeAppHandle {
   });
   deps.appearance.track(nodeWindow);
   deps.watchdog.watch(nodeWindow.webContents, 'node window');
+  // A packaged node with diagnostics on says so in its title (ELEC-1 C, alpha.27).
+  keepTitleMarked(nodeWindow, diagnosticsMarked(), 'node window');
   nodeWindow.once('ready-to-show', () => {
     nodeWindow?.show();
   });
