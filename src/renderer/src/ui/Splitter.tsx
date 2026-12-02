@@ -8,7 +8,9 @@ import './splitter-targets.css';
  * The handle between two panels. Drag it, or focus it and use the arrow
  * keys (Shift for bigger steps), Home and End; Enter or a double-click puts
  * the default size back. `value` is the size of the panel it resizes, and
- * `grow` says which way makes that panel bigger.
+ * `grow` says which way makes that panel bigger. Put back, it asks for the
+ * default itself, even where `max` is less (a narrow window): the panel's
+ * owner shows it clamped and keeps it, so a wider window brings it back (U02).
  */
 
 /** A 24 px target reaches 4 px into a protected preceding edge and takes 20 px between the columns. */
@@ -75,7 +77,7 @@ export function Splitter({
     if (next === null) return;
     e.preventDefault();
     e.stopPropagation();
-    onChange(clamp(next));
+    onChange(e.key === 'Enter' ? Math.round(next) : clamp(next));
   };
 
   const vertical = orientation === 'vertical';
@@ -92,7 +94,7 @@ export function Splitter({
       onPointerMove={onPointerMove}
       onPointerUp={onPointerUp}
       onPointerCancel={onPointerUp}
-      onDoubleClick={() => onChange(clamp(defaultValue))}
+      onDoubleClick={() => onChange(Math.round(defaultValue))}
       onKeyDown={onKeyDown}
       className={cx(
         'group relative z-10 shrink-0 touch-none',
