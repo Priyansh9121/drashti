@@ -1,4 +1,5 @@
 import { type RefObject, useLayoutEffect } from 'react';
+import { exceptStudioFaces, onFontArrival } from './font-arrivals';
 import { type FitBox, queueFit } from './shrink-to-fit';
 
 /*
@@ -124,11 +125,12 @@ export function useStageMessageFit(
           })
         : null;
     if (container) observer?.observe(container);
-    document.fonts.addEventListener('loadingdone', fit);
+    // A message is drawn in the bundled fonts (fontFamilyFor(null, null)): not at the studio's faces alone (R03).
+    const unheard = onFontArrival(exceptStudioFaces, fit);
     return () => {
       forget?.();
       observer?.disconnect();
-      document.fonts.removeEventListener('loadingdone', fit);
+      unheard();
     };
   }, [place, over, again]);
 }

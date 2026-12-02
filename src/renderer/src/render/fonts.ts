@@ -1,5 +1,5 @@
-import { fontChoice, LOWER_THIRD_FONTS } from '../../../shared/lower-third-fonts';
-import type { Lang } from '../../../shared/model';
+import { fontChoice, LOWER_THIRD_FONT_CHOICES, LOWER_THIRD_FONTS } from '../../../shared/lower-third-fonts';
+import type { Lang, TextElement } from '../../../shared/model';
 
 export const BUNDLED_FAMILIES = ['Noto Sans', 'Noto Sans Gujarati', 'Noto Sans Devanagari'] as const;
 export const BUNDLED_WEIGHTS = [400, 500, 700] as const;
@@ -119,5 +119,42 @@ export function facesChange(
 ): boolean {
   return (
     faces === undefined || faces.length === 0 || faces.some((face) => families.has(familyKey(face.family)))
+  );
+}
+
+/**
+ * Every CSS font-family list a text box's words can be drawn in (fontFamilyFor's, as textBoxStyle, runStyle and a
+ * bullet's marker give them): its own font's, each run's and each bullet's. A language only orders the bundled fonts
+ * each list ends in (or leaves some out), so each is taken with no language's, which has them all.
+ */
+export function textFontLists(el: TextElement): string[] {
+  const named = new Set<string | null>([el.style.fontFamily]);
+  for (const run of el.runs ?? []) {
+    named.add(run.font ?? el.style.fontFamily);
+    if (run.paragraph?.bulletFont !== undefined) named.add(run.paragraph.bulletFont);
+  }
+  return [...named].map((family) => fontFamilyFor(family, null));
+}
+
+/**
+ * The Lower Thirds studio's own families (its choices bundled as 'studio': render/studio-fonts.ts loads every face of
+ * them in each of Drashti's windows once it has drawn), each as familyKey gives it. None is a bundled Noto Sans family.
+ */
+export const STUDIO_FAMILIES: ReadonlySet<string> = new Set(
+  LOWER_THIRD_FONT_CHOICES.filter((choice) => choice.bundled === 'studio').flatMap((choice) =>
+    choice.families.map(familyKey),
+  ),
+);
+
+/**
+ * Whether faces that have just loaded are the studio's alone. Words drawn only in Drashti's own fonts (the bundled
+ * Noto, the window's own) cannot change at those. An arrival that names no face (a plain Event, as a test sends)
+ * could be any, so it is not; nor is one that names any other face.
+ */
+export function studioOnly(faces: readonly { readonly family: string }[] | undefined): boolean {
+  return (
+    faces !== undefined &&
+    faces.length > 0 &&
+    faces.every((face) => STUDIO_FAMILIES.has(familyKey(face.family)))
   );
 }
