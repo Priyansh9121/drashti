@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { blockAsItStands } from './live-stand';
+import { blockAsItStands, REST_EDGES_PX, wholeFitsUnderLive } from './live-stand';
 
 /*
  * Whether the LIVE block stands still is judged by its height as it is while it stands (alpha.24, the uilook piece; CI's
@@ -86,5 +86,39 @@ describe('blockAsItStands, swept a pixel at a time', () => {
             }
           }
     expect(flips.slice(0, 5)).toEqual([]);
+  });
+});
+
+/*
+ * What is open under a still LIVE block must fit there to be seen (alpha.25, live rows2 with the Chat section). The
+ * rooms are those CI measured on Windows and Mac (n-rows-ui2-1202-145002-36622, cuestill-geometry.json): the column
+ * 528 px at 1024 × 645 and 564 px at 1008 × 681, the block 333 px in Pro Mode and 365 px in Simple Mode. The Chat
+ * section's messages are clamp(10rem, 30vh, 20rem): 194 px at 645 px tall, 204 px at 681 and 270 px at 900.
+ */
+describe('wholeFitsUnderLive', () => {
+  it('lets the block stand whenever nothing open must be seen whole', () => {
+    expect(wholeFitsUnderLive({ room: 140, whole: 0, short: true })).toBe(true);
+    expect(wholeFitsUnderLive({ room: 528 - 365, whole: 0, short: true })).toBe(true);
+  });
+
+  it('in CI’s 1024 × 645 window, the Chat section open: the whole column scrolls in both modes (as in C)', () => {
+    // Simple Mode: 163 px under the block, the messages 194 px (chat-operator.spec.ts:258 found them cut off).
+    expect(wholeFitsUnderLive({ room: 528 - 365, whole: 194, short: true })).toBe(false);
+    // Pro Mode: 195 px, the messages only just inside it, the newest message and the people never in sight together
+    // (chat-safety.spec.ts:179).
+    expect(wholeFitsUnderLive({ room: 528 - 333, whole: 194, short: true })).toBe(false);
+  });
+
+  it('at 1008 × 681 in Pro Mode the room holds the messages whole, so the block stands', () => {
+    expect(wholeFitsUnderLive({ room: 564 - 333, whole: 204, short: true })).toBe(true);
+  });
+
+  it('counts the room’s own edges: whole by a pixel stands, a pixel short does not', () => {
+    expect(wholeFitsUnderLive({ room: 200 + REST_EDGES_PX, whole: 200, short: true })).toBe(true);
+    expect(wholeFitsUnderLive({ room: 199 + REST_EDGES_PX, whole: 200, short: true })).toBe(false);
+  });
+
+  it('from 741 px up never takes the stand away: the owner’s 1410 × 900, every section open', () => {
+    expect(wholeFitsUnderLive({ room: 783 - 525, whole: 270, short: false })).toBe(true);
   });
 });

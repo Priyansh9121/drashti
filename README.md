@@ -366,6 +366,8 @@ If you start Drashti from inside another Electron app's process (for example an 
 
 ## Running a show
 
+The clears along the bottom keep their places in every state; from 1280 px wide, lit clears use their words and keys without a decorative icon, while an empty layer keeps its dimmed icon.
+
 In the operator window, if a focused control disappears or becomes disabled, the keyboard stays in its part of the window and Tab continues from there; closing a dialog returns to its opener, or that part if the opener has gone.
 
 **The top bar’s LIVE** names anything up on the audience screens, the stream or the hall’s sound, including a lower third, a message, audio, the audience’s timer or live captions. Once everything is cleared, **Off** sits beside **Cleared: …**. Turning **Help** on or off keeps the top bar’s buttons in place.
