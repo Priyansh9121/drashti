@@ -205,7 +205,7 @@ test('the stream picture opens its camera and its sound renderer opens its micro
   expect(operator.sounds).toEqual([]);
   expect(operator.asked).not.toBe('granted');
   expect(operator.shared).toBe('refused');
-  // The stream's page: it sees and opens them.
+  // The picture page opens its camera; only the separate sound page may open the microphone.
   const inputs = (await status(win)).inputs;
   const cameraId = inputs.cameras[0]?.id;
   const microphoneId = inputs.microphones[0]?.id;
@@ -213,6 +213,7 @@ test('the stream picture opens its camera and its sound renderer opens its micro
   const stream = await ask(program, { cameraId });
   expect(stream.labels.length).toBeGreaterThan(0);
   expect(stream.asked).toBe('granted');
+  expect((await ask(program, { microphoneId })).asked).not.toBe('granted');
   const soundPage = await streamSoundPage(app);
   const sound = await ask(soundPage, { microphoneId });
   expect(sound.sounds.length).toBeGreaterThan(0);
