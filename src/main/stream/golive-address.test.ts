@@ -7,7 +7,7 @@ import type { StreamProfile } from '../../shared/stream';
 import { keyInAddress } from '../../shared/stream-schema';
 import { openDatabase } from '../db/database';
 import { StreamProfileRepo } from '../db/stream-profiles';
-import { type SecureStorage, StreamKeyStore } from './key-store';
+import { NO_SECURE_STORAGE, type SecureStorage, StreamKeyStore } from './key-store';
 import { StreamService, type StreamServiceDeps } from './stream-service';
 import { connectionArgs } from './worker/pipeline';
 
@@ -296,5 +296,57 @@ describe('a key moved out of a saved address into Stream key, the form left unsa
     expect(repo.get(profile.id)?.url).toBe(`${OWN}/${KEY}`);
     stream.close();
     db.close();
+  });
+
+  /*
+   * The other way round (Codex upgrade27c's UP-MUST-1): the address was saved without the key, and then the key store
+   * refused (no secure storage, or its encryption failing) or failed to write (a full disk). The key was then in
+   * neither: the address no longer ended with it, and the store kept none (a key only ever in the address, as Move
+   * offers it) or the one before. Now both stay as they were, and Save key works once the store does.
+   */
+  function failing(how: 'unavailable' | 'refused' | 'full disk', keys: StreamKeyStore) {
+    if (how === 'unavailable') return vi.spyOn(storage, 'isEncryptionAvailable').mockReturnValue(false);
+    if (how === 'refused')
+      return vi.spyOn(storage, 'encryptString').mockImplementation(() => {
+        throw new Error('placeholder encryption failure');
+      });
+    return vi.spyOn(keys, 'set').mockImplementation(() => {
+      throw Object.assign(new Error('placeholder full disk'), { code: 'ENOSPC' });
+    });
+  }
+
+  it.each(
+    (['own', 'other'] as const).flatMap((on) =>
+      (['unavailable', 'refused', 'full disk'] as const).map((how) => ({ on, how })),
+    ),
+  )('keeps the saved address and key when the key store fails after it: $how ($on)', ({ on, how }) => {
+    for (const had of ['none', 'older'] as const) {
+      const { db, repo, profile, stream, sent, keys } = savedWithKey(on);
+      const place = on === 'own' ? undefined : profile.more[0]?.id;
+      const keyId = place ?? profile.id;
+      if (had === 'none') keys.remove(keyId);
+      const before = repo.get(profile.id);
+      const failure = failing(how, keys);
+      try {
+        if (how === 'full disk')
+          expect(() => stream.setKey(profile.id, KEY, place), had).toThrow('placeholder full disk');
+        else
+          expect(stream.setKey(profile.id, KEY, place), had).toEqual({ ok: false, message: NO_SECURE_STORAGE });
+        expect(repo.get(profile.id), had).toEqual(before);
+        failure.mockRestore();
+        expect(keys.get(keyId), had).toBe(had === 'none' ? null : 'made-up');
+        // Once the store works: both saved, and the next Go Live sends the key once.
+        expect(stream.setKey(profile.id, KEY, place), had).toMatchObject({ ok: true });
+        expect(keys.get(keyId), had).toBe(KEY);
+        expect(repo.get(profile.id), had).toMatchObject({ url: OWN, more: [{ url: OTHER }] });
+        expect(stream.goLive(), had).toMatchObject({ ok: true });
+        expect(keyTimes(sent), had).toEqual(on === 'own' ? [1, 0] : [0, 1]);
+        stream.end();
+      } finally {
+        failure.mockRestore();
+        stream.close();
+        db.close();
+      }
+    }
   });
 });
