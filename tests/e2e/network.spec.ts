@@ -21,7 +21,7 @@ const net = (win: Page) => ({
   setPort: (port: number) =>
     win.evaluate((p) => (globalThis as PageGlobals).drashti.network.setPort(p), port),
   setOn: (on: boolean) => win.evaluate((o) => (globalThis as PageGlobals).drashti.network.setOn(o), on),
-  pairing: (kind: 'remote' | 'stage' | 'announcements', name: string) =>
+  pairing: (kind: 'remote' | 'stage', name: string) =>
     win.evaluate(
       async ({ kind, name }) => {
         const r = await (globalThis as PageGlobals).drashti.network.startPairing(kind, name);
@@ -243,17 +243,15 @@ test('each kind of device may do only its own things', async () => {
   await n.setPort(port);
   await n.setOn(true);
   await expect.poll(async () => (await n.status()).state).toBe('listening');
-  const tokenFor = async (kind: 'remote' | 'stage' | 'announcements') => {
+  const tokenFor = async (kind: 'remote' | 'stage') => {
     const code = await n.pairing(kind, `Placeholder ${kind}`);
     const paired = await call(port, '/api/v1/pair', { method: 'POST', body: { code } });
     return String(paired.json['token']);
   };
   const remote = await tokenFor('remote');
   const stage = await tokenFor('stage');
-  const poster = await tokenFor('announcements');
   // A Remote reads its playlists (Pro Mode) and steps through a PowerPoint or a PDF only (alpha.23, QA23-PHONE-1): its
-  // Next with none up is refused in its own words, never a kind's 403; a Stage device only watches; Announcements
-  // only sends.
+  // Next with none up is refused in its own words, never a kind's 403; a Stage device only watches.
   await expectPhoneRefuses({ win, port, token: remote }, 'POST', '/api/v1/trigger/next', undefined, 'noDeck');
   expect((await call(port, '/api/v1/playlists', { token: remote })).status).toBe(200);
   expect((await call(port, '/api/v1/state', { token: stage })).status).toBe(200);
@@ -264,24 +262,6 @@ test('each kind of device may do only its own things', async () => {
     ['/api/v1/playlists', 'GET'],
   ] as const)
     expect((await call(port, path, { method, token: stage })).status, `stage ${path}`).toBe(403);
-  for (const [path, method] of [
-    ['/api/v1/state', 'GET'],
-    ['/api/v1/trigger/next', 'POST'],
-    ['/api/v1/messages', 'GET'],
-  ] as const)
-    expect((await call(port, path, { method, token: poster })).status, `announcements ${path}`).toBe(403);
   expect((await call(port, '/api/v1/stage', { token: remote })).status).toBe(403);
-  // Only an Announcements device sends announcements, and asks only about its own.
-  const body = { text: 'Placeholder announcement', from: 'Placeholder name', minutes: 5 };
-  const sent = await call(port, '/api/v1/announcements', { method: 'POST', token: poster, body });
-  expect(sent.status).toBe(202);
-  const id = (sent.json['announcement'] as { id: string }).id;
-  for (const token of [remote, stage]) {
-    expect((await call(port, '/api/v1/announcements', { method: 'POST', token, body })).status).toBe(403);
-    expect((await call(port, `/api/v1/announcements/${id}`, { token })).status).toBe(403);
-  }
-  expect((await call(port, `/api/v1/announcements/${id}`, { token: poster })).status).toBe(200);
-  const other = await tokenFor('announcements');
-  expect((await call(port, `/api/v1/announcements/${id}`, { token: other })).status).toBe(404);
   await app.close();
 });

@@ -1,16 +1,16 @@
 # Tools
 
-The tools a sabha needs now and then each have a section of their own in the right column, under **Timers**: **Lower Thirds**, **Show a Window**, **Show a Stream Link**, **Video inputs**, **Picture in Picture**, **QR code**, **MIDI controller** and **OSC control**. They are Pro Mode's.
+The tools a sabha needs now and then each have a section of their own in the right column, under **Timers**: **Lower Thirds**, **Video inputs**, **Picture in Picture**, **QR code**, **MIDI controller** and **OSC control**. They are Pro Mode's.
 
 ## The tools' sections and the Tools menu
 
-**What it is.** A folding section for each tool under **LIVE**, after **Timers**, each with a line saying what its tool does and the button that opens it. Like every section under LIVE, each is folded every time Drashti starts. **Tools** in the menu bar has the same: Show a Window…, Show a Stream Link…, Add a Video Input…, Picture in Picture…, QR code…, then Lower Thirds Studio…, MIDI Controller… and OSC Control….
+**What it is.** A folding section for each tool under **LIVE**, after **Timers**, each with a line saying what its tool does and the button that opens it. Like every section under LIVE, each is folded every time Drashti starts. **Tools** in the menu bar has the same: Add a Video Input…, Picture in Picture…, QR code…, then Lower Thirds Studio…, MIDI Controller… and OSC Control….
 
 **When you would use it.** Whenever you need one of these tools.
 
 **How:**
 
-1. In the right column, press the tool's heading (**Show a Window**, say) to open its section.
+1. In the right column, press the tool's heading (**Video inputs**, say) to open its section.
 2. Press the tool's button.
 3. Press the heading again to fold it. It stays as you leave it until Drashti quits.
 4. Or choose the tool from **Tools** in the menu bar.
@@ -49,40 +49,6 @@ The tools a sabha needs now and then each have a section of their own in the rig
 
 ![The Lower Thirds studio: the list, the live preview and its five tabs](../screenshots/lower-thirds-studio.png)
 
-## Show a Window
-
-**What it is.** Another app's open window (a Zoom meeting, say) shown live on the hall's screens as the background. Never a whole screen, and never Drashti's own.
-
-**When you would use it.** When a speaker joins by Zoom and the hall should see them.
-
-**How:**
-
-1. Open the other app's window first, not minimised.
-2. Open the **Show a Window** section and press **Show a Window…**.
-3. Choose the window by its name and its small live picture.
-4. Press **Show on the screens**. **F3** or **Clear all** takes it off.
-
-![Show a Window: the open windows, each with a small live picture](../screenshots/window-picker.png)
-
-## Show a Stream Link
-
-**What it is.** A live stream from an HLS link or a YouTube live stream's link, received on this computer's hall screens as the background, with its sound in the hall. Drashti's own stream shows the Wallpaper while it is up.
-
-**When you would use it.** When the hall should watch another mandir's webcast live.
-
-**How:**
-
-1. Open the **Show a Stream Link** section and press **Show a Stream Link…**, or choose it from the **Tools** menu. This is Pro Mode's.
-2. Paste the HLS link ending in **.m3u8**, or the YouTube live stream's **Share** link. A YouTube link can be checked only while Drashti is off air and not recording.
-3. Press **Show on the screens**. The earlier picture stays until the link's pictures come.
-4. If it drops, the last picture stays while Drashti reconnects. After 20 seconds the Wallpaper goes up. The link returns by itself, unless something else went up.
-5. **F3**, **Clear all**, or **Take it off** on its notice removes it. These clear controls still work in Simple Mode.
-6. After Drashti stops unexpectedly, open this tool and show the link again; it is not put back by itself.
-
-Output nodes show the rest of the show without this link; stage screens name it, and a phone can name and clear it. The last link is offered again during this run only. It may contain a private way in, so Drashti never writes it down. See **Stream › The Stream panel** for sending Drashti's own show.
-
-![Show a Stream Link with an unsubmitted placeholder link](../screenshots/manual-stream-link.png)
-
 ## Video inputs
 
 **What it is.** A camera or capture input on this computer (the video mixer's USB output, say), named once and then one click away in **Media**. It goes up as the background, with the slide's words over it.
@@ -100,7 +66,7 @@ Output nodes show the rest of the show without this link; stage screens name it,
 
 ## Picture in Picture
 
-**What it is.** Something small in a corner of the hall's screens while the main picture carries on: the slides, a video input, a picture or video, or another app's window.
+**What it is.** Something small in a corner of the hall's screens while the main picture carries on: the slides, a video input, or a picture or video.
 
 **When you would use it.** To keep the slides in view while a video plays, or to show the camera small.
 

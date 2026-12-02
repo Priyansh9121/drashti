@@ -69,7 +69,6 @@ import { freePort, rtmpListener, TEST_KEY, testFfmpeg } from './stream-helpers';
 import { makeTestImage, makeTestTone, makeTestVideo } from './test-media';
 import { launchMain, launchNode, nodeCode, nodeView, pairNode, typePairing } from './nodes';
 import { releaseServer } from './release-server';
-import { holdClock } from './placeholder-slides';
 import { makeDeckMedia, makeTestDeck, TRIAL_SLIDES } from '../../src/main/import/testing/make-deck';
 import { makeTestPdf } from '../../src/main/import/testing/make-pdf';
 import { makeTestPptx } from '../../src/main/import/testing/make-pptx';
@@ -697,30 +696,27 @@ test('converting media: the Media tab during conversion and after it finishes', 
   await app.close();
 });
 
-test('the local network: the Phones panel, announcements, the ticker, and the pages on a phone and a tablet', async () => {
+test('the local network: the Phones panel and the pages on a phone and a tablet', async () => {
   test.setTimeout(240_000);
-  // The screens' clock can be held (a test switch), to take the ticker with its words in view.
   // The phone's generated PDF stays as pages, with no desktop converter opened for the pictures.
   const { app } = await launchApp({
     ...NETWORK_ENV,
     ...PDF_ENV,
     DRASHTI_WINDOWED_OUTPUTS: '1',
-    DRASHTI_TEST_CLOCK_HOLD: '1',
   });
   const win = await operatorPage(app);
   await win.setViewportSize({ width: 1280, height: 720 });
   await operatorReady(win);
   const show = await running(win);
   await setUpScreen(win);
-  const output = await outputPage(app);
+  await outputPage(app);
   const { base } = await networkOn(win);
   const phone = await device('webkit');
   const tablet = await device('webkit', TABLET);
   const stage = await device('webkit', TABLET);
-  const sender = await device('webkit');
   const fresh = await device('webkit');
   const limited: string[] = [];
-  for (const { page } of [phone, tablet, stage, sender, fresh])
+  for (const { page } of [phone, tablet, stage, fresh])
     page.on('response', (response) => {
       const path = new URL(response.url()).pathname;
       if (response.status() === 429 && !path.startsWith('/api/')) limited.push(path);
@@ -747,29 +743,6 @@ test('the local network: the Phones panel, announcements, the ticker, and the pa
     await pairByQr(stage.page, base, await pairingCode(win, 'stage', 'Placeholder stage tablet'), '/stage');
     await expect(stage.page.getByTestId('stage-view')).toBeVisible();
     await beforeNextDevice(stage.page);
-    const key = await win.evaluate(async () => {
-      const r = await (globalThis as PageGlobals).drashti.network.makePoster();
-      if (!r.ok || !r.status.poster) throw new Error(r.ok ? 'No announcements poster link' : r.message);
-      return r.status.poster.url.split('#k=')[1] ?? '';
-    });
-    await sender.page.goto(`${base}/announce#k=${key}`);
-    await expect(sender.page.getByTestId('announce-text')).toBeEditable();
-    const send = async (text: string) => {
-      await sender.page.getByTestId('announce-text').fill(text);
-      await sender.page.getByTestId('announce-from').fill('Placeholder name');
-      await sender.page.getByTestId('announce-send').click();
-      await expect(sender.page.getByRole('status')).toContainText('waiting for the operator');
-    };
-    await send('Placeholder: prasad is in the hall after arti');
-    await send('Placeholder: car 12 please move');
-    await send('Placeholder: lost and found is at the front desk');
-    // The first in the ticker; the others wait.
-    await win.evaluate(async () => {
-      const d = (globalThis as PageGlobals).drashti;
-      const [first] = (await d.announcements.list()).waiting;
-      if (first) await d.announcements.approve({ id: first.id, as: 'ticker' });
-    });
-    await expect(output.getByTestId('ticker')).toBeVisible();
 
     // The Phones panel, offering a code (covered in the picture), with the devices paired.
     await win.getByTestId('open-network').click();
@@ -789,35 +762,12 @@ test('the local network: the Phones panel, announcements, the ticker, and the pa
         await expect(panel.getByTestId(id), `${id} whole in the picture`).toBeInViewport({ ratio: 1 });
     };
     await fromItsTop();
-    // The pairing code, its QR code and the poster's QR code (its key) are covered in the picture.
+    // The pairing code and its QR code are covered in the picture.
     await shot(win, 'phones-panel', [panel.getByTestId('qr-code'), panel.getByTestId('pairing-code')]);
     await fromItsTop();
     await win.keyboard.press('Escape');
     await expect(panel).toHaveCount(0);
 
-    // The announcements queue.
-    await win.getByTestId('open-announcements').click();
-    await expect(win.getByTestId('announcement-waiting')).toHaveCount(2);
-    await shot(win, 'announcements-queue');
-    await win.keyboard.press('Escape');
-
-    // An audience screen with the ticker, its words held a little in from the left edge (Session 55: the picture had
-    // the band empty), then let go; the pages.
-    const words = output.getByTestId('ticker-words');
-    const inView = await words.evaluate((el) => {
-      const effect = el.getAnimations()[0]?.effect;
-      const frames = effect instanceof KeyframeEffect ? effect.getKeyframes() : [];
-      const x = (i: number) =>
-        Number(/translateX\((-?[\d.]+)px\)/u.exec(String(frames[i]?.['transform'] ?? ''))?.[1] ?? NaN);
-      // From the right edge (the canvas's width) to the words' width past the left: a pass, from when it started.
-      const [from, to] = [x(0), x(1)];
-      return Number(el.dataset['startedAt']) + (Number(el.dataset['passMs']) * from * 0.97) / (from - to);
-    });
-    expect(Number.isFinite(inView)).toBe(true);
-    await holdClock(app, inView);
-    await expect.poll(() => words.evaluate((el) => el.getAnimations()[0]?.playState)).toBe('paused');
-    await shot(output, 'output-ticker', [], false, true);
-    await holdClock(app, null);
     // A PDF in the open playlist, after the operator's pictures: what a phone's Playlist tab offers (alpha.23,
     // QA23-PHONE-1: a playlist's PowerPoints and PDFs only).
     const pdfId = await placeholderPdf(win, 'Placeholder announcements PDF');
@@ -857,15 +807,12 @@ test('the local network: the Phones panel, announcements, the ticker, and the pa
     await shot(tablet.page, 'tablet-remote');
     await expect(stage.page.getByTestId('stage-view')).toBeVisible();
     await shot(stage.page, 'tablet-stage-display');
-    await sender.page.reload();
-    await expect(sender.page.getByTestId('announce-sent')).toHaveCount(3);
-    await shot(sender.page, 'phone-announce', [], true);
     await fresh.page.goto(`${base}/pair`);
     await expect(fresh.page.getByTestId('pair-code')).toBeVisible();
     await shot(fresh.page, 'phone-pair');
     expect(limited, 'every device page and its assets loaded without a rate-limit refusal').toEqual([]);
   } finally {
-    for (const d of [phone, tablet, stage, sender, fresh]) await d.close();
+    for (const d of [phone, tablet, stage, fresh]) await d.close();
   }
   await app.close();
 });
@@ -2189,10 +2136,10 @@ test('Lower Thirds: the panel with one up, and the studio finding an animation (
   await app.close();
 });
 
-test('Zoom, both ways: the window for Zoom with the stream’s picture, and Show a Window… with a placeholder (Session 48)', async () => {
+test('Zoom: the window for Zoom with the stream’s picture (Session 48; Show a Window…’s picture went with it after alpha.25)', async () => {
   test.setTimeout(120_000);
-  // Chromium's fake camera; a window this test opens, titled "Placeholder meeting", stands in for a meeting's.
-  const { app } = await launchApp({ DRASHTI_TEST_FAKE_DEVICES: '1', DRASHTI_TEST_WINDOW_STANDIN: '1' });
+  // Chromium's fake camera.
+  const { app } = await launchApp({ DRASHTI_TEST_FAKE_DEVICES: '1' });
   const win = await operatorPage(app);
   await win.setViewportSize({ width: 1600, height: 900 });
   await operatorReady(win);
@@ -2237,31 +2184,6 @@ test('Zoom, both ways: the window for Zoom with the stream’s picture, and Show
       .find((w) => w.webContents.getURL().includes('zoom.html'))
       ?.close();
   });
-
-  // Show a Window…: the placeholder meeting offered, by name with its small picture, and chosen.
-  await app.evaluate(async ({ BrowserWindow }) => {
-    const w = new BrowserWindow({
-      width: 640,
-      height: 360,
-      show: false,
-      title: 'Placeholder meeting',
-      webPreferences: { sandbox: true, contextIsolation: true, backgroundThrottling: false },
-    });
-    const html = `<!doctype html><html><head><meta charset="utf-8"><title>Placeholder meeting</title><style>html,body{margin:0;height:100%;overflow:hidden;background:#1d4ed8}#bar{position:absolute;top:35%;left:30%;width:20%;height:30%;background:#facc15}p{position:absolute;left:4%;bottom:4%;margin:0;font:32px sans-serif;color:#ffffff}</style></head><body><div id="bar"></div><p>Placeholder meeting</p></body></html>`;
-    await w.loadURL(`data:text/html;charset=utf-8,${encodeURIComponent(html)}`);
-    w.showInactive();
-  });
-  await openSection(win, 'show-a-window');
-  await win.getByTestId('show-a-window').click();
-  const picker = win.getByTestId('window-picker');
-  const choice = picker.getByTestId('window-choice').filter({ hasText: 'Placeholder meeting' });
-  await expect(choice.locator('img')).toHaveAttribute('src', /^data:image\/png;base64,/u, {
-    timeout: 15_000,
-  });
-  await choice.click();
-  await expect(picker.getByTestId('window-show')).toBeEnabled();
-  await shot(win, 'window-picker');
-  await picker.getByRole('button', { name: 'Cancel' }).click();
   await app.close();
 });
 
@@ -3373,14 +3295,6 @@ test('the Drashti Manual’s pictures: the manual, the guides, the levels, a tim
   await expect(firstTool).toBeInViewport({ ratio: 1 });
   await part(win, 'manual-more-tools', [firstTool, lastTool]);
   await win.setViewportSize({ width: 1280, height: 720 });
-
-  // The new received-link tool: an unsubmitted placeholder only, no connection or stream.
-  await openSection(win, 'show-a-stream-link');
-  await win.getByTestId('show-a-stream-link').click();
-  const streamLink = win.getByTestId('stream-link-dialog');
-  await streamLink.getByTestId('stream-link-text').fill('https://example.org/placeholder.m3u8');
-  await expect(streamLink.getByTestId('stream-link-show')).toBeEnabled();
-  await dialogShot('stream-link-dialog', 'manual-stream-link');
 
   await openSection(win, 'picture-in-picture');
   await win.getByTestId('pip-open').click();

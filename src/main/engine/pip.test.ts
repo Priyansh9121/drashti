@@ -11,15 +11,14 @@ import { ShowEngine } from './show-engine';
 import { makeSource, RecordingTransport } from './testing';
 
 /*
- * Picture in picture in the engine (Session 50): the box holds the slides, a picture or video from Media, a video
- * input from this computer's list or a window Show a Window… just offered, each looked up by the main process and
- * never taken from a page; it goes where the library remembers; Swap and moving it keep how it was, for the
+ * Picture in picture in the engine (Session 50): the box holds the slides, a picture or video from Media or a video
+ * input from this computer's list, each looked up by the main process and never taken from a page (a window, Show a
+ * Window…'s, was removed after alpha.25); it goes where the library remembers; Swap and moving it keep how it was, for the
  * animation; Take off plays its out; Clear all takes it off at once and Put it back brings it back; black-out
  * and the logo cover it and never take it off. Placeholder names only.
  */
 
 const CAMERA = { id: 'in-1', name: 'Input 1', device: 'Placeholder capture device', fit: 'fit' as const };
-const MEETING = { id: 'window:4021:0', name: 'Placeholder meeting' };
 const REMEMBERED: PipPlace = { ...DEFAULT_PIP_PLACE, corner: 'top-left', size: 'small', motion: 'slide' };
 const DRAGGED: PipPlace = {
   ...DEFAULT_PIP_PLACE,
@@ -45,16 +44,10 @@ function setup(options: { simple?: boolean; bold?: boolean } = {}) {
     ['m-tune', 'audio'],
   ]);
   const inputs = new Map([['in-1', CAMERA]]);
-  /** The windows Show a Window… offered last, by id. */
-  const offered = new Map([[MEETING.id, MEETING.name]]);
   const transport = new RecordingTransport();
   const engine = new ShowEngine(makeSource(), transport, () => (clock += 10), undefined, {
     mediaKind: (id) => media.get(id) ?? null,
     videoInput: (id) => inputs.get(id) ?? null,
-    windows: (id) => {
-      const name = offered.get(id);
-      return name === undefined ? null : { sourceId: id, name };
-    },
     pipPlace: () => REMEMBERED,
     pictureLook: (id) => (id === 'm-photo' ? { ...PLAIN, brightness: 0.2 } : null),
     refuse: (c) =>
@@ -67,14 +60,14 @@ function setup(options: { simple?: boolean; bold?: boolean } = {}) {
   const pass = (ms: number) => {
     clock += ms;
   };
-  return { engine, transport, inputs, offered, pass };
+  return { engine, transport, inputs, pass };
 }
 
 const show = (source: Extract<EngineCommand, { type: 'showPip' }>['source'], place?: PipPlace) =>
   ({ type: 'showPip', source, ...(place ? { place } : {}) }) as const;
 
 describe('the picture-in-picture box in the engine', () => {
-  it('takes the slides, a picture or video from Media, a video input or an offered window, from now, where the library remembers', () => {
+  it('takes the slides, a picture or video from Media or a video input, from now, where the library remembers', () => {
     const { engine } = setup();
     expect(engine.dispatch(show({ kind: 'slides' }))).toMatchObject({ ok: true, changed: true });
     const slides = engine.current.layers.pip;
@@ -88,18 +81,16 @@ describe('the picture-in-picture box in the engine', () => {
     expect(
       parseEngineCommand({ type: 'showPip', source: { kind: 'input', inputId: 'in-1', device: 'Another' } }),
     ).toEqual({ ok: true, command: { type: 'showPip', source: { kind: 'input', inputId: 'in-1' } } });
+    // Another app's window (Show a Window…'s, removed after alpha.25) is no longer a choice: not a command at all.
+    expect(parseEngineCommand({ type: 'showPip', source: { kind: 'window', id: 'window:4021:0' } }).ok).toBe(
+      false,
+    );
     engine.dispatch(show({ kind: 'input', inputId: 'in-1' }));
     expect(engine.current.layers.pip?.source).toEqual({
       kind: 'input',
       inputId: 'in-1',
       name: CAMERA.name,
       device: CAMERA.device,
-    });
-    engine.dispatch(show({ kind: 'window', id: MEETING.id }));
-    expect(engine.current.layers.pip?.source).toEqual({
-      kind: 'window',
-      sourceId: MEETING.id,
-      name: MEETING.name,
     });
     // Still where it went up, each new picture from its own moment.
     expect(engine.current.layers.pip?.place).toEqual(REMEMBERED);
@@ -124,17 +115,12 @@ describe('the picture-in-picture box in the engine', () => {
     });
   });
 
-  it('refuses what is not there: an input not in the list, a window not just offered, media not in Media, a sound', () => {
-    const { engine, transport, inputs, offered } = setup();
+  it('refuses what is not there: an input not in the list, media not in Media, a sound', () => {
+    const { engine, transport, inputs } = setup();
     expect(engine.dispatch(show({ kind: 'input', inputId: 'in-gone' }))).toMatchObject({
       ok: false,
       error: 'unknown-input',
     });
-    for (const id of ['window:999:0', 'screen:0:0'])
-      expect(engine.dispatch(show({ kind: 'window', id }))).toMatchObject({
-        ok: false,
-        error: 'unknown-item',
-      });
     expect(engine.dispatch(show({ kind: 'media', mediaId: 'm-gone' }))).toMatchObject({
       ok: false,
       error: 'unknown-item',
@@ -143,14 +129,10 @@ describe('the picture-in-picture box in the engine', () => {
       ok: false,
       error: 'not-playable',
     });
-    // An input removed, or the windows listed again without it: no longer.
+    // An input removed: no longer.
     inputs.clear();
-    offered.clear();
     expect(engine.dispatch(show({ kind: 'input', inputId: 'in-1' }))).toMatchObject({
       error: 'unknown-input',
-    });
-    expect(engine.dispatch(show({ kind: 'window', id: MEETING.id }))).toMatchObject({
-      error: 'unknown-item',
     });
     expect(engine.current.layers.pip).toBeNull();
     expect(transport.messages).toHaveLength(0);
@@ -158,7 +140,6 @@ describe('the picture-in-picture box in the engine', () => {
     const bare = new ShowEngine(makeSource(), new RecordingTransport(), () => 5);
     expect(bare.dispatch(show({ kind: 'media', mediaId: 'm-photo' }))).toMatchObject({ ok: false });
     expect(bare.dispatch(show({ kind: 'input', inputId: 'in-1' }))).toMatchObject({ ok: false });
-    expect(bare.dispatch(show({ kind: 'window', id: MEETING.id }))).toMatchObject({ ok: false });
     expect(bare.dispatch(show({ kind: 'slides' }))).toMatchObject({ ok: true });
     expect(bare.current.layers.pip?.place).toEqual(DEFAULT_PIP_PLACE);
   });
@@ -382,7 +363,7 @@ describe('the picture-in-picture box in the engine', () => {
     expect(mediaInState(engine.current).now).toEqual([]);
     // Taken off, it keeps its look while its out plays.
     expect(engine.current.pictures).toEqual({ 'm-photo': { ...PLAIN, brightness: 0.2 } });
-    // A video input or a window is on this computer only: no media for a node to copy.
+    // A video input is on this computer only: no media for a node to copy.
     engine.dispatch(show({ kind: 'input', inputId: 'in-1' }));
     expect(mediaInState(engine.current)).toEqual({ now: [], next: [] });
   });
@@ -428,7 +409,7 @@ describe('the picture-in-picture box in the engine', () => {
         const { engine } = setup();
         const saved = { ...at({ source }), changed: { at: 700, place: REMEMBERED, swapped: false } };
         const put = engine.restore({ slide: null, background: null, blackout: false, pip: saved });
-        expect(put).toMatchObject({ pip: true, pipWindow: null, window: null });
+        expect(put).toMatchObject({ pip: true });
         // As it was, without the animation it was playing then.
         expect(engine.current.layers.pip).toEqual(at({ source }));
       }
@@ -468,41 +449,21 @@ describe('the picture-in-picture box in the engine', () => {
         pip: saved,
       });
       // By the name it had then: the list no longer has it.
-      expect(put).toMatchObject({ slide: true, pip: false, pipWindow: null, pipInputGone: 'Old name' });
+      expect(put).toMatchObject({ slide: true, pip: false, pipInputGone: 'Old name' });
       expect(gone.engine.current.layers.pip).toBeNull();
       // Still listed: put back, and whether its camera is there the screens say (src/main/video-inputs/).
       const listed = setup().engine.restore({ slide: null, background: null, blackout: false, pip: saved });
       expect(listed.pip).toBe(true);
       expect(listed.pipInputGone).toBeUndefined();
       // Anything else in the box: nothing to name.
-      for (const source of [
-        { kind: 'slides' },
-        { kind: 'window', sourceId: MEETING.id, name: MEETING.name },
-      ] as const)
-        expect(
-          setup().engine.restore({ slide: null, background: null, blackout: false, pip: at({ source }) })
-            .pipInputGone,
-        ).toBeUndefined();
-    });
-
-    it('never puts back a window (it may be gone, or be another window now), and says which it was', () => {
-      const { engine } = setup();
-      const put = engine.restore({
-        slide: { presentationId: 'p1', slideIndex: 0 },
-        background: null,
-        blackout: false,
-        pip: at({ source: { kind: 'window', sourceId: MEETING.id, name: MEETING.name } }),
-      });
-      // Said apart from a window that was the background (that one, Show a Window… shows again).
-      expect(put).toMatchObject({ slide: true, pip: false, pipWindow: MEETING.name, window: null });
-      expect(engine.current.layers.pip).toBeNull();
-      const both = setup().engine.restore({
-        slide: null,
-        background: { kind: 'window', sourceId: 'window:5:0', name: 'Placeholder slides app', startedAt: 7 },
-        blackout: false,
-        pip: at({ source: { kind: 'window', sourceId: MEETING.id, name: MEETING.name } }),
-      });
-      expect(both).toMatchObject({ window: 'Placeholder slides app', pipWindow: MEETING.name });
+      expect(
+        setup().engine.restore({
+          slide: null,
+          background: null,
+          blackout: false,
+          pip: at({ source: { kind: 'slides' } }),
+        }).pipInputGone,
+      ).toBeUndefined();
     });
   });
 });

@@ -339,7 +339,7 @@ function Output() {
           {/* Main's way of writing the time (Sessions 31–36, I18N-8): a node in another time zone shows Main's. */}
           <ClockStyleContext.Provider value={context?.clockStyle ?? null}>
             <LiveHere.Provider value={liveHere}>
-              {/* The Stage preview (alpha.23, QA23-STAGE8-1): no window's capture, no input reports. */}
+              {/* The Stage preview (alpha.23, QA23-STAGE8-1): no video input's capture, no input reports. */}
               <StagePreviewPage.Provider value={context?.preview === true}>
                 <PlacedInParent
                   content={canvas}

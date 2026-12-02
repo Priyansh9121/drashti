@@ -12,8 +12,8 @@ import { type PipRect, pipRect } from '../render/pip';
  * how it looks"), worked out as pure functions: the box where the screens put it, with their border and corners
  * (render/PipLayerView.tsx PipBox draws the same), what is behind it (the picture the screens show now, as the first
  * audience group shows it), and what it shows in words. The preview (PipPreview.tsx) draws only stills of it: a
- * picture, a video's still frame, the slide; a video input, another app's window and a stream link are named, never
- * opened, so the preview adds no camera, capture or playing video to the show's computer.
+ * picture, a video's still frame, the slide; a video input is named, never opened, so the preview adds no camera or
+ * playing video to the show's computer.
  */
 
 /** What the preview's box holds: the dialog's choice, the box up's own, or nothing yet (the section, no box up). */
@@ -21,7 +21,6 @@ export type PreviewSource =
   | { kind: 'slides' }
   | { kind: 'media'; mediaId: string; media: 'image' | 'video'; name: string }
   | { kind: 'input'; name: string }
-  | { kind: 'window'; name: string }
   | { kind: 'none' };
 
 /** The box on a screen of this canvas, as the screens draw it (canvas pixels). */
@@ -118,8 +117,6 @@ function holding(source: PreviewSource, behind: PreviewBehind): string | null {
       return `holding “${source.name}”`;
     case 'input':
       return `holding the video input “${source.name}”`;
-    case 'window':
-      return `holding the window “${source.name}”`;
     case 'none':
       return null;
   }
@@ -133,10 +130,6 @@ function backgroundWords(background: BackgroundLayer): string {
       return background.media === 'video' ? 'a video' : 'a picture';
     case 'input':
       return `the video input “${background.name}”`;
-    case 'window':
-      return `the window “${background.name}”`;
-    case 'link':
-      return `the stream link “${background.name}”`;
   }
 }
 
@@ -149,9 +142,9 @@ function behindWords(behind: PreviewBehind): string {
   return `over what the screens show now (${parts.join(' and ')})`;
 }
 
-/** Whether it names something live instead of showing it (a video input, a window or a stream link). */
+/** Whether it names something live instead of showing it (a video input). */
 export const namesLive = (source: PreviewSource, behind: PreviewBehind): boolean =>
-  source.kind === 'input' || source.kind === 'window' || namedBackground(behind.background) !== null;
+  source.kind === 'input' || namedBackground(behind.background) !== null;
 
 /** What the preview shows, in words: its text for everyone (the picture itself is for the eyes). */
 export function previewWords(
@@ -164,7 +157,7 @@ export function previewWords(
   const first = [where(place), PIP_SIZE_NAMES[place.size].label, looks(place), ...(held ? [held] : [])];
   const sentences = [`${LEADS[lead]}: ${first.join(', ')}, ${behindWords(behind)}.`];
   if (namesLive(source, behind))
-    sentences.push('The preview opens no camera, window or stream link: they show here by name.');
+    sentences.push('The preview opens no camera: a video input shows here by name.');
   if (behind.covered === 'blackout')
     sentences.push('Black-out is on now: the screens show the box once it is off.');
   if (behind.covered === 'wallpaper')

@@ -22,8 +22,8 @@ export type InSimpleMode =
   /** An operation that checks the playlist, its rows or what is playing. */
   | 'within'
   /**
-   * Puts nothing on the screens and changes nothing Simple Mode shows: an announcement sent to wait for Pro Mode's
-   * approval, and a phone's file (the owner's answer to question 15: uploads carry on in Simple Mode).
+   * Puts nothing on the screens and changes nothing Simple Mode shows: a phone's file (the owner's answer to question
+   * 15: uploads carry on in Simple Mode).
    */
   | 'apart'
   /** An engine command: COMMANDS_IN_SIMPLE_MODE says of each. */
@@ -73,8 +73,6 @@ export const PHONE_OPS_IN_SIMPLE_MODE: Readonly<Record<DeviceOp, InSimpleMode>> 
   preview: 'reads',
   'media.picture': 'reads',
   'media.original': 'reads',
-  announce: 'apart',
-  announcement: 'reads',
   keys: 'reads',
   media: 'reads',
   // Its window puts up its playlist's rows, never Media's (not even a file its playlist has: its row does that).
@@ -113,9 +111,6 @@ export const PHONE_OPS_IN_SIMPLE_MODE: Readonly<Record<DeviceOp, InSimpleMode>> 
   'input.add': 'pro',
   'input.change': 'pro',
   'input.remove': 'pro',
-  // Show a Window… is Pro Mode's, its list too (the lock refuses both).
-  windows: 'pro',
-  'window.show': 'pro',
   'library.new': 'pro',
   'library.remove': 'pro',
   'library.restore': 'pro',
@@ -133,10 +128,6 @@ export const PHONE_OPS_IN_SIMPLE_MODE: Readonly<Record<DeviceOp, InSimpleMode>> 
   'midi.device': 'pro',
   'midi.forget': 'pro',
   'midi.learn': 'pro',
-  queue: 'reads',
-  'queue.approve': 'pro',
-  'queue.reject': 'pro',
-  'queue.takeOff': 'pro',
   'stage.layouts': 'reads',
   'stage.layout': 'pro',
   // The quick bar and the Picture editor stay Pro Mode's. Wallpaper and playlist row changes are available.

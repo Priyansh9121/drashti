@@ -26,7 +26,11 @@ const look: LiveLook = {
   id: 'placeholder-look',
   name: 'Placeholder Look',
   groups: {
-    hall: { ...DEFAULT_LIVE_GROUP_LOOK, layers: ['background', 'slide', 'ticker'], languages: ['gu', 'en'] },
+    hall: {
+      ...DEFAULT_LIVE_GROUP_LOOK,
+      layers: ['background', 'slide', 'messages'],
+      languages: ['gu', 'en'],
+    },
     side: { ...DEFAULT_LIVE_GROUP_LOOK, languages: ['hi'] },
     stage: { ...DEFAULT_LIVE_GROUP_LOOK, languages: ['en'], movement: 'bold' },
   },

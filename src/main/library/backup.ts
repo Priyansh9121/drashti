@@ -6,6 +6,7 @@ import {
   createReadStream,
   createWriteStream,
   existsSync,
+  lstatSync,
   mkdirSync,
   readdirSync,
   readFileSync,
@@ -396,7 +397,9 @@ export function checkBackup(folder: string, latestSchema: number): BackupCheck {
     note.mediaPool !== undefined &&
     (note.media || (note.originals?.files.length ?? 0) > 0)
   ) {
-    if (note.originals && note.mediaPool !== '../Media')
+    // Drashti only ever shares the Media folder beside its backups: a note naming another folder is not its own
+    // (security PATH-2), so nothing of the computer's is read in as the backup's media.
+    if (note.mediaPool !== '../Media')
       return {
         ok: false,
         code: 'unfinished',
@@ -430,7 +433,8 @@ export function checkBackup(folder: string, latestSchema: number): BackupCheck {
   if (media && !pool && !existsSync(join(folder, MEDIA)))
     return { ok: false, code: 'unfinished', message: 'The backup’s media is missing.' };
   const root = pool?.dir ?? join(folder, MEDIA);
-  if (note.originals && !realPlace(pool ? dirname(folder) : folder, root)?.inside)
+  // Its Media folder (or the shared pool) is really where the backup is, not a link to another place (PATH-2).
+  if ((media || note.originals) && !realPlace(pool ? dirname(folder) : folder, root)?.inside)
     return {
       ok: false,
       code: 'unfinished',
@@ -535,11 +539,21 @@ export function applyPendingRestore(
     if (check.pool && check.media) {
       // A scheduled backup: the files it lists, from the pool shared by the backups beside it.
       for (const file of check.pool.files) {
+        // Only a plain file really in the pool: never a link to a file of the computer's (security PATH-2).
+        const source = join(check.pool.dir, file);
+        if (!realPlace(check.pool.dir, source)?.inside || !lstatSync(source).isFile())
+          throw new Error(`The backup’s shared media holds a link, not a file: ${file}`);
         mkdirSync(dirname(join(incomingMedia, file)), { recursive: true });
-        copyFileSync(join(check.pool.dir, file), join(incomingMedia, file));
+        copyFileSync(source, join(incomingMedia, file));
       }
       mkdirSync(incomingMedia, { recursive: true });
-    } else if (check.media) cpSync(join(from, MEDIA), incomingMedia, { recursive: true });
+    } else if (check.media)
+      // Its files, never its links: a link brought into Media would let the start-up purge, or a picture's
+      // route, reach a file outside it (security PATH-1).
+      cpSync(join(from, MEDIA), incomingMedia, {
+        recursive: true,
+        filter: (source) => !lstatSync(source).isSymbolicLink(),
+      });
     if (check.originals) mergeOriginalSetSync(check.originals.root, incomingMedia, check.originals.set);
     try {
       previousOriginals = originalSet(current);

@@ -25,21 +25,13 @@ export interface RecoveryNotice {
   /** The sound, carrying on. */
   audio?: boolean;
   messages?: number;
-  /** Announcements in the ticker. */
-  ticker?: number;
   /** A lower third (Session 44). */
   lowerThird?: boolean;
-  /** The picture-in-picture box (Session 50): put back (or, too long ago, up then) holding anything but a window. */
+  /** The picture-in-picture box (Session 50): put back (or, too long ago, up then). */
   pip?: boolean;
   stageMessage?: boolean;
   /** Timers, running or paused. */
   timers?: number;
-  /** Another app's window that was the background (Session 48), by name: never put back, only said. */
-  window?: string | null;
-  /** Another app's window that was in the picture-in-picture box (Session 50), by name: the same. */
-  pipWindow?: string | null;
-  /** A stream link that was the background (alpha.20, slice 8), by its name: never put back, only said. */
-  link?: string | null;
   /** The video input that was the background (Session 50), by name: put back (or, after a stop too long ago, said). */
   input?: string | null;
   /** A video input that was the background and was not there after the restart (Session 50), by name: only said. */
@@ -79,21 +71,14 @@ export function recoveryText(notice: RecoveryNotice): string {
     if (n && n > 0) parts.push(n === 1 ? one : `${n} ${many}`);
   };
   count(notice.messages, 'a message', 'messages');
-  if (notice.ticker && notice.ticker > 0) parts.push('the ticker');
   if (notice.lowerThird) parts.push('the lower third');
   if (notice.pip) parts.push('the picture-in-picture box');
   if (notice.stageMessage) parts.push('the stage message');
   count(notice.timers, 'a timer', 'timers');
   if (notice.wallpaper) parts.push('the wallpaper');
   if (notice.blackout) parts.push('black-out');
-  const window = notice.window ?? null;
-  const boxWindow = notice.pipWindow ?? null;
   const gone = notice.slideGone ? ' The slide that was live is no longer in the library.' : '';
-  const link = notice.link ?? null;
   if (notice.putBack === false) {
-    if (window !== null) parts.push(`the window “${window}”`);
-    if (link !== null) parts.push(`the stream link from “${link}”`);
-    if (boxWindow !== null) parts.push(`the window “${boxWindow}” in the picture-in-picture box`);
     const when = stoppedWhen(notice.savedAt);
     const hours = String(RECOVERY_MAX_AGE_MS / 3_600_000);
     const live = parts.length > 0 ? ` What was live then: ${joinParts(parts)}.` : '';
@@ -106,18 +91,6 @@ export function recoveryText(notice: RecoveryNotice): string {
     parts.length > 0
       ? `Drashti stopped unexpectedly and has put back what was live: ${joinParts(parts)}.`
       : 'Drashti stopped unexpectedly.';
-  const notBack =
-    window === null
-      ? ''
-      : ` The window “${window}” was on the screens and was not put back, as it may be gone: Show a Window… shows it again.`;
-  const linkNotBack =
-    link === null
-      ? ''
-      : ` The stream link from “${link}” was on the screens and was not put back: Show a Stream Link… shows it again.`;
-  const boxNotBack =
-    boxWindow === null
-      ? ''
-      : ` The window “${boxWindow}” was in the picture-in-picture box and was not put back, as it may be gone.`;
   const inputGone = notice.inputGone ?? null;
   const notThere =
     inputGone === null
@@ -128,5 +101,5 @@ export function recoveryText(notice: RecoveryNotice): string {
     boxInputGone === null
       ? ''
       : ` The video input “${boxInputGone}” in the picture-in-picture box was not there after the restart, so the box was not put back.`;
-  return `${put}${gone}${notBack}${linkNotBack}${boxNotBack}${notThere}${boxNotThere}`;
+  return `${put}${gone}${notThere}${boxNotThere}`;
 }

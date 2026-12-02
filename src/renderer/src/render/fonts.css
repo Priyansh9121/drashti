@@ -13,7 +13,7 @@
 
 /*
  * Noto Sans by subset, without its own Devanagari (Sessions 31–36, I18N-7): Hindi and Sanskrit are drawn by
- * Noto Sans Devanagari wherever they appear (a message, the ticker, the stage, the operator window). Its other
+ * Noto Sans Devanagari wherever they appear (a message, the stage, the operator window). Its other
  * faces are fontsource's own (@fontsource/noto-sans 400.css, 500.css and 700.css), in their order and with
  * their unicode ranges, so every other letter is drawn exactly as before.
  */

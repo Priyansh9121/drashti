@@ -11,7 +11,7 @@ import { dissolveCurve } from './transition-frame';
  * The picture-in-picture box on the audience screens (Session 50), worked out as pure functions so every screen
  * draws the same: where it sits on a screen's canvas, what each frame of its in, out, swap and move looks like
  * from the engine's time (its shownAt, its last change and the pipOff it leaves by), and which pictures go where.
- * The box holds a video input, a picture or video from Media, a window, or the slides (the main picture then
+ * The box holds a video input, a picture or video from Media, or the slides (the main picture then
  * shows the background without the slide). Swap puts the box's picture in the background's place and the
  * background in the box; the main picture's own change dissolves in the box's time, never a cut (Session 51 moved
  * it with the box; Session 52: every picture only dissolves). Only opacity and transform move, as the lower thirds
@@ -389,7 +389,7 @@ const ORDER: readonly PipPicture[] = ['background', 'source', 'slide'];
  * the box: the main picture is the background without the slide (a camera full, the words in the corner);
  * swapped, the slide full as usual and the background small. Anything else in the box: it sits in the box over
  * the show; swapped, it fills the background's place, under the slide and everything else, and the background is
- * small in the box. (Props, the lower third, messages and the ticker stay on the main picture throughout.)
+ * small in the box. (Props, the lower third and messages stay on the main picture throughout.)
  */
 export function pipDraw(
   kind: PipSource['kind'] | null,
@@ -418,7 +418,7 @@ export interface PipSlot {
 
 /**
  * Each place's pictures, bottom to top, as drawn now (`drawn`: swapped as drawn) and, while a swap is going out,
- * those it will show after its middle (`next`), ready unseen: a video, a camera or a window there has its picture
+ * those it will show after its middle (`next`), ready unseen: a video or a camera there has its picture
  * by then, so neither the main picture nor the box goes black as they change places.
  */
 export function pipPlaces(
@@ -523,7 +523,7 @@ export function pipMainPlaces(
   });
 }
 
-/** A video input and another app's window are this computer's: only its own pages draw them (never a node or a phone). */
+/** A video input is this computer's: only its own pages draw it (never a node or a phone). */
 export const pipShowsHere = (source: PipSource, live: boolean): boolean =>
   live || source.kind === 'slides' || source.kind === 'media';
 
@@ -540,7 +540,7 @@ export const pipShownFor = (look: Pick<LiveGroupLook, 'layers'>, known = LOOKS_K
 
 /**
  * What the box holds, in words, for LIVE and a phone ("Picture in picture: a video", "Picture in picture:
- * Input 1"): by its kind, or the input's or window's own name (the state carries no media name).
+ * Input 1"): by its kind, or the input's own name (the state carries no media name).
  */
 export function pipName(source: PipSource): string {
   switch (source.kind) {
@@ -549,7 +549,6 @@ export function pipName(source: PipSource): string {
     case 'media':
       return source.media === 'video' ? 'a video' : 'a picture';
     case 'input':
-    case 'window':
       return source.name;
   }
 }

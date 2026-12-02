@@ -1,7 +1,6 @@
 import type { Page } from '@playwright/test';
 import { expect, test } from '@playwright/test';
 import { expectNoSeriousA11yIssues } from './a11y';
-import { device, networkOn, NETWORK_ENV } from './devices';
 import {
   launchApp,
   openLibrary,
@@ -134,9 +133,9 @@ test('in forced colours (a Windows contrast theme) the playlist’s rows on the 
   await app.close();
 });
 
-test('with the computer set to reduce motion, the audience screens still dissolve and the ticker still runs', async () => {
+test('with the computer set to reduce motion, the audience screens still dissolve', async () => {
   test.setTimeout(150_000);
-  const { app } = await launchApp({ ...NETWORK_ENV, DRASHTI_WINDOWED_OUTPUTS: '1' });
+  const { app } = await launchApp({ DRASHTI_WINDOWED_OUTPUTS: '1' });
   const win = await operatorPage(app);
   await operatorReady(win);
   const id = await makeSlides(
@@ -178,36 +177,5 @@ test('with the computer set to reduce motion, the audience screens still dissolv
       { timeout: 10_000, intervals: [50] },
     )
     .toBe(true);
-
-  // The ticker, from a phone's announcement: it moves under reduced motion too.
-  const { base } = await networkOn(win);
-  const key = await win.evaluate(async () => {
-    const r = await (globalThis as PageGlobals).drashti.network.makePoster();
-    if (!r.ok || !r.status.poster) throw new Error(r.ok ? 'no poster link' : r.message);
-    return r.status.poster.url.split('#k=')[1] ?? '';
-  });
-  const phone = await device('chromium');
-  try {
-    await phone.page.goto(`${base}/announce#k=${key}`);
-    await phone.page.getByTestId('announce-text').fill('Placeholder announcement');
-    await phone.page.getByTestId('announce-from').fill('Placeholder name');
-    await phone.page.getByTestId('announce-send').click();
-    await expect(phone.page.getByRole('status')).toContainText('waiting for the operator');
-  } finally {
-    await phone.close();
-  }
-  await win.evaluate(async () => {
-    const d = (globalThis as PageGlobals).drashti;
-    const [waiting] = (await d.announcements.list()).waiting;
-    await d.announcements.approve({ id: waiting?.id ?? '', as: 'ticker' });
-  });
-  const at = () =>
-    out.evaluate(() => {
-      const a = document.querySelector('[data-testid="ticker-words"]')?.getAnimations()[0];
-      return { playing: a?.playState === 'running', time: Number(a?.currentTime ?? 0) };
-    });
-  await expect.poll(async () => (await at()).playing).toBe(true);
-  const first = (await at()).time;
-  await expect.poll(async () => (await at()).time).not.toBe(first);
   await app.close();
 });

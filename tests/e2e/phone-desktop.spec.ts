@@ -35,12 +35,12 @@ import { makeTestTone, makeTestVideo } from './test-media';
  * full of drashti connection") ended in alpha.23 (QA23-PHONE-1, the owner: "no video access in either of simple or
  * pro mode in phone, they cant change videos, only ppts an pdfs, that also in pro mode, in simple mode only show the
  * flow, whats running in live, and chat"). Every request the phone's sheets made (the computer's screens, Keep these
- * screens?, Audience and Stage, video inputs and windows, picture in picture, the library and the playlists, an Audio
- * track, a folder, MIDI and the announcements' queue) is refused in words, in Pro Mode and Simple Mode, from Safari's
- * engine and Chrome's at 375 × 812 and 768 × 1024, and nothing changes; the same steps made in the operator window
- * (moved from the phone) give what the phone's gave. A Stage or Announcements device can do none of it, and nothing a
- * phone sends asks the computer's own box to cover the controls. Drashti's pretend displays and windowed outputs;
- * placeholder names; codes and tokens made at run time and never printed.
+ * screens?, Audience and Stage, video inputs, picture in picture, the library and the playlists, an Audio track, a
+ * folder and MIDI) is refused in words, in Pro Mode and Simple Mode, from Safari's engine and Chrome's at 375 × 812 and
+ * 768 × 1024, and nothing changes; the same steps made in the operator window (moved from the phone) give what the
+ * phone's gave (its windows sheet's went with Show a Window… after alpha.25). A Stage device can do none of it, and
+ * nothing a phone sends asks the computer's own box to cover the controls. Drashti's pretend displays and windowed
+ * outputs; placeholder names; codes and tokens made at run time and never printed.
  */
 
 /** The first pretend display's id (src/main/outputs/electron-outputs.ts, EXTRA_DISPLAY_ID). */
@@ -320,25 +320,8 @@ for (const engine of ['webkit', 'chromium'] as Engine[])
     await app.close();
   });
 
-/** Chromium's fake camera, as the computer names it (DRASHTI_TEST_FAKE_DEVICES), and the window stand-in's name. */
+/** Chromium's fake camera, as the computer names it (DRASHTI_TEST_FAKE_DEVICES). */
 const FAKE_CAMERA = 'fake_device_0';
-const MEETING = 'Placeholder meeting';
-
-/** A placeholder meeting window, opened in Drashti's own process without the focus (show-a-window.spec.ts's). */
-const openMeeting = (app: ElectronApplication) =>
-  app.evaluate(async ({ BrowserWindow }, title) => {
-    const w = new BrowserWindow({
-      width: 640,
-      height: 360,
-      show: false,
-      title,
-      webPreferences: { sandbox: true, contextIsolation: true, backgroundThrottling: false },
-    });
-    const html = `<!doctype html><title>${title}</title><body style="background:#1d4ed8">`;
-    await w.loadURL(`data:text/html;charset=utf-8,${encodeURIComponent(html)}`);
-    w.showInactive();
-    return w.id;
-  }, MEETING);
 
 const backgroundNow = (win: Page) =>
   win.evaluate(
@@ -352,16 +335,14 @@ const dispatch = (win: Page, command: Parameters<PageGlobals['drashti']['engine'
   win.evaluate((c) => (globalThis as PageGlobals).drashti.engine.dispatch(c), command);
 
 for (const engine of ['webkit', 'chromium'] as Engine[])
-  test(`video inputs and windows in the window as in Media: one named from the computer’s cameras, put up, changed and deleted, and a window from its list; a phone at 375 × 812 and 768 × 1024 is refused each in words (${engine})`, async () => {
+  test(`video inputs in the window as in Media: one named from the computer’s cameras, put up, changed and deleted; a phone at 375 × 812 and 768 × 1024 is refused each in words (${engine})`, async () => {
     test.setTimeout(300_000);
     const { app } = await launchApp({
       ...NETWORK_ENV,
       DRASHTI_TEST_FAKE_DEVICES: '1',
-      DRASHTI_TEST_WINDOW_STANDIN: '1',
     });
     const win = await operatorPage(app);
     await operatorReady(win);
-    await openMeeting(app);
     const { base } = await networkOn(win);
     const inputs = () => inputsNow(win);
     const browser = await (engine === 'webkit' ? webkit : chromium).launch();
@@ -370,7 +351,7 @@ for (const engine of ['webkit', 'chromium'] as Engine[])
         const { context, page: p } = await phoneAt(browser, win, base, size);
         try {
           const asks = { win, page: p };
-          // The phone's Video inputs and windows sheet, as it asked: refused in words, nothing changed.
+          // The phone's Video inputs sheet, as it asked: refused in words, nothing changed.
           await expectPhoneRefuses(asks, 'GET', '/api/v1/video-inputs', undefined, 'computer');
           await expectPhoneRefuses(
             asks,
@@ -380,7 +361,6 @@ for (const engine of ['webkit', 'chromium'] as Engine[])
             'computer',
             inputs,
           );
-          await expectPhoneRefuses(asks, 'GET', '/api/v1/windows', undefined, 'computer');
           if (index === 0) {
             // In the window's Add a Video Input… (moved from the phone): named from the cameras the computer lists,
             // the fake one among them.
@@ -431,27 +411,6 @@ for (const engine of ['webkit', 'chromium'] as Engine[])
               .poll(async () => (await inputs()).map((i) => i.name))
               .toEqual(['Placeholder stage camera']);
           }
-          // Show a Window…'s list, by name: the placeholder meeting, put up and cleared in the window (the phone's
-          // refused).
-          const listed = await win.evaluate(() => (globalThis as PageGlobals).drashti.liveWindow.list());
-          const meeting = listed.ok ? listed.windows.find((w) => w.name === MEETING) : undefined;
-          expect(meeting, 'the placeholder meeting is listed').toBeDefined();
-          await expectPhoneRefuses(
-            asks,
-            'POST',
-            '/api/v1/windows/show',
-            { id: meeting?.id ?? '' },
-            'computer',
-          );
-          const shown = await win.evaluate(
-            (id) => (globalThis as PageGlobals).drashti.liveWindow.show(id),
-            meeting?.id ?? '',
-          );
-          expect(shown.ok).toBe(true);
-          await expect.poll(async () => (await backgroundNow(win))?.kind).toBe('window');
-          await expectPhoneRefuses(asks, 'POST', '/api/v1/clear/background', {}, 'computer');
-          await dispatch(win, { type: 'clearLayer', layer: 'background' });
-          await expect.poll(() => backgroundNow(win)).toBeNull();
           if (index === SIZES.length - 1) {
             // Deleted from Media in the window (the phone's Delete refused).
             const id = (await inputs())[0]?.id ?? '';
@@ -606,7 +565,7 @@ test('in Simple Mode a phone is refused every screens request in words, reading,
       await expectPhoneRefuses({ win, page: p }, 'POST', path, body, 'computer', reader(path));
       await expectPhoneRefuses({ win, port, token }, 'POST', path, body, 'computer', reader(path));
     }
-    for (const path of ['/api/v1/screens', '/api/v1/video-inputs', '/api/v1/windows'])
+    for (const path of ['/api/v1/screens', '/api/v1/video-inputs'])
       await expectPhoneRefuses({ win, port, token }, 'GET', path, undefined, 'computer');
     expect((await screens()).groups.map((g) => g.name)).toEqual(['Placeholder Hall']);
     expect(await switchesNow(win)).toEqual({ audience: true, stage: true });
@@ -646,7 +605,7 @@ test('in Simple Mode a phone is refused every screens request in words, reading,
   await app.close();
 });
 
-test('a Stage or Announcements device can do none of it, and a phone never gives the operator’s consent to cover the controls: refused in words, the window assigning the display', async () => {
+test('a Stage device can do none of it, and a phone never gives the operator’s consent to cover the controls: refused in words, the window assigning the display', async () => {
   test.setTimeout(120_000);
   const { app } = await launchApp({
     ...NETWORK_ENV,
@@ -659,7 +618,6 @@ test('a Stage or Announcements device can do none of it, and a phone never gives
   const { port } = await networkOn(win);
   const remote = await pairToken(win, port, 'remote', 'Placeholder script');
   const stage = await pairToken(win, port, 'stage', 'Placeholder tablet');
-  const poster = await pairToken(win, port, 'announcements', 'Placeholder poster');
   const asked: [string, string, unknown][] = [
     ['GET', '/api/v1/screens', undefined],
     ['POST', '/api/v1/screen-groups', { name: 'Placeholder Stage' }],
@@ -668,8 +626,7 @@ test('a Stage or Announcements device can do none of it, and a phone never gives
     ['POST', '/api/v1/switches/audience', { on: true }],
   ];
   for (const [method, path, body] of asked)
-    for (const token of [stage, poster])
-      expect((await apiCall(port, path, { method, token, body })).status, path).toBe(403);
+    expect((await apiCall(port, path, { method, token: stage, body })).status, path).toBe(403);
   expect((await screensNow(win)).groups.map((g) => g.name)).toEqual(['Placeholder Hall']);
   // The window's own consent, sent by a phone (before alpha.23, 400), and the plain request (before, 200): refused in
   // words, nothing changes.
@@ -1315,114 +1272,6 @@ for (const engine of ['webkit', 'chromium'] as Engine[])
       });
       expect(none.ok).toBe(true);
       await expect.poll(async () => (await midi()).deviceName).toBeNull();
-    } finally {
-      await phone.close();
-      await app.close();
-    }
-  });
-
-/** The announcements in the ticker on the screens now, by id. */
-const inTicker = (win: Page) =>
-  win.evaluate(async () =>
-    ((await (globalThis as PageGlobals).drashti.engine.snapshot()).state.layers.ticker?.items ?? []).map(
-      (i) => i.id,
-    ),
-  );
-
-for (const engine of ['webkit', 'chromium'] as Engine[])
-  test(`the announcements’ queue decided in the window as Announcements does: one put in the ticker and taken off, one rejected; a phone at 375 × 812 and 768 × 1024 is refused each in words, in Pro Mode and Simple Mode (${engine})`, async () => {
-    test.setTimeout(180_000);
-    const { app } = await launchApp(NETWORK_ENV);
-    const win = await operatorPage(app);
-    await operatorReady(win);
-    const { port, base } = await networkOn(win);
-    const poster = await pairToken(win, port, 'announcements', 'Placeholder poster');
-    const send = async (text: string) => {
-      const sent = await apiCall(port, '/api/v1/announcements', {
-        method: 'POST',
-        token: poster,
-        body: { text, from: 'Placeholder volunteer', minutes: 10 },
-      });
-      expect(sent.status).toBe(202);
-      return (sent.json['announcement'] as { id: string }).id;
-    };
-    const queue = () => win.evaluate(() => (globalThis as PageGlobals).drashti.announcements.list());
-    const waitingIds = async () => (await queue()).waiting.map((a) => a.id);
-    const code = await pairingCode(win, 'remote', 'Placeholder phone');
-    const phone = await device(engine);
-    const p = phone.page;
-    const asks = { win, page: p };
-    try {
-      await pairByQr(p, base, code, '/remote');
-      await expect(p.getByTestId('connection')).toHaveText('Connected');
-      for (const size of SIZES) {
-        const first = await send(`Placeholder car notice ${size.layout}`);
-        const second = await send(`Placeholder lost keys ${size.layout}`);
-        await p.setViewportSize(size);
-        await expect.poll(waitingIds).toEqual(expect.arrayContaining([first, second]));
-        // The phone's queue, read and decided: refused in words, the queue as it was.
-        await expectPhoneRefuses(asks, 'GET', '/api/v1/announcement-queue', undefined, 'computer');
-        await expectPhoneRefuses(
-          asks,
-          'POST',
-          `/api/v1/announcement-queue/${first}/approve`,
-          { as: 'ticker' },
-          'computer',
-          queue,
-        );
-        // In the ticker from the window (moved from the phone): on the hall's screens; then taken off.
-        const approved = await win.evaluate(
-          (id) => (globalThis as PageGlobals).drashti.announcements.approve({ id, as: 'ticker' }),
-          first,
-        );
-        expect(approved.ok).toBe(true);
-        await expect.poll(() => inTicker(win)).toContain(first);
-        await expectPhoneRefuses(
-          asks,
-          'POST',
-          `/api/v1/announcement-queue/${first}/take-off`,
-          {},
-          'computer',
-        );
-        expect(await inTicker(win)).toContain(first);
-        const off = await win.evaluate(
-          (id) => (globalThis as PageGlobals).drashti.announcements.takeOff({ id }),
-          first,
-        );
-        expect(off.ok).toBe(true);
-        await expect.poll(() => inTicker(win)).not.toContain(first);
-        // Rejected in the window (the phone's refused): gone from the queue.
-        await expectPhoneRefuses(
-          asks,
-          'POST',
-          `/api/v1/announcement-queue/${second}/reject`,
-          {},
-          'computer',
-          queue,
-        );
-        const rejected = await win.evaluate(
-          (id) => (globalThis as PageGlobals).drashti.announcements.reject({ id }),
-          second,
-        );
-        expect(rejected.ok).toBe(true);
-        await expect.poll(waitingIds).not.toContain(second);
-      }
-      // Simple Mode: approving refused to the phone in words, nothing up.
-      const third = await send('Placeholder refused notice');
-      await win
-        .getByTestId('app-header')
-        .getByRole('button', { name: 'Simple Mode', exact: true })
-        .dblclick();
-      await expect(win.getByTestId('simple-mode')).toBeVisible();
-      await expectPhoneRefuses(
-        asks,
-        'POST',
-        `/api/v1/announcement-queue/${third}/approve`,
-        { as: 'ticker' },
-        'computer',
-        queue,
-      );
-      expect(await inTicker(win)).not.toContain(third);
     } finally {
       await phone.close();
       await app.close();

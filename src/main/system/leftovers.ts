@@ -20,6 +20,10 @@ import { powershellEnv, powershellPath, runPowerShell } from './powershell';
  * it is (Session 54, C review).
  */
 
+/**
+ * 'stream-link': Show a Stream Link…'s FFmpeg (alpha.20 to alpha.25), which no build starts any more; still read, so one
+ * alpha.25 left running after a crash is stopped at the first start after the update (and the file is not refused whole).
+ */
 export type ChildKind = 'conversion' | 'yt-dlp' | 'PowerPoint' | 'Keynote' | 'stream-link';
 
 export interface ChildEntry {

@@ -2,7 +2,6 @@ import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
-import { CHAT_REFUSAL } from '../../shared/chat';
 import { ENGINE_STATE_VERSION, initialEngineState } from '../../shared/engine/state';
 import { IPC, type InvokeChannel } from '../../shared/ipc';
 import type { DeviceOp } from '../../shared/network-api';
@@ -121,10 +120,6 @@ function setup(mode: 'pro' | 'simple') {
     reads: {} as NetworkDeps['reads'],
     mirror: {} as NetworkDeps['mirror'],
     playMusic: () => ({ ok: true as const }),
-    announcements: {
-      submit: () => ({ status: 202, body: { ok: true } }),
-      statusFor: () => ({ status: 404, body: { ok: false } }),
-    },
     chat,
     chatChanged: () => undefined,
     flow,
@@ -171,34 +166,21 @@ describe('the phone rule with the chat and the Sabha flow (QA23-PHONE-1 joined)'
     }
   });
 
-  it('leaves the other kinds as they were: Announcements and Chat devices chat, a Stage device and the poster do not; the flow is a Remote’s only', async () => {
+  it('leaves the other kinds as they were: a Chat device chats, a Stage device does not; the flow is a Remote’s only', async () => {
     for (const mode of ['simple', 'pro'] as const) {
       const { service, ask, page } = setup(mode);
       const stage = service.pairForCheck('stage', 'Placeholder tablet').id;
-      const sender = service.pairForCheck('announcements', 'Placeholder sender').id;
-      service.makePoster();
-      const poster = service.status().devices.find((d) => d.poster)?.id ?? '';
       const shown = service.startChatInvite();
       if (!shown.ok || !shown.status.chatInvite) throw new Error('no Chat QR');
       const paired = service.pair(shown.status.chatInvite.code, PHONE);
       if (!paired.ok) throw new Error(paired.message);
       const chatPhone = paired.device.id;
 
-      // Each with a name of its own (a name someone else has is taken).
-      for (const [id, name] of [
-        [sender, 'Person 2'],
-        [chatPhone, 'Person 3'],
-      ] as const) {
-        expect(ask(id, 'chat').status, `${mode} chat`).toBe(200);
-        expect(ask(id, 'chat.name', { name }).status, `${mode} chat.name`).toBe(200);
-        expect(ask(id, 'chat.send', { text: 'Placeholder' }).status, `${mode} chat.send`).toBe(200);
-      }
+      expect(ask(chatPhone, 'chat').status, `${mode} chat`).toBe(200);
+      expect(ask(chatPhone, 'chat.name', { name: 'Person 3' }).status, `${mode} chat.name`).toBe(200);
+      expect(ask(chatPhone, 'chat.send', { text: 'Placeholder' }).status, `${mode} chat.send`).toBe(200);
       expect(ask(stage, 'chat').status, mode).toBe(403);
-      expect(ask(poster, 'chat'), mode).toEqual({
-        status: 403,
-        body: { ok: false, message: CHAT_REFUSAL.notIn },
-      });
-      for (const id of [stage, sender, poster, chatPhone]) {
+      for (const id of [stage, chatPhone]) {
         const flow = ask(id, 'flow');
         expect(flow.status, mode).toBe(403);
         // Refused by its kind, never in the phone rule's words (those are a Remote's alone).
