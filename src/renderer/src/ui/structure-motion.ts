@@ -112,19 +112,27 @@ export function useSheetMotion(aside: boolean): readonly [RefObject<HTMLElement 
 /**
  * Compare data membership, not virtual rows mounting while scrolling. Read every old/final box before starting a
  * move. A view change starts a fresh snapshot; it never sweeps one view's rows into another view's positions.
+ * `layout`, a virtual list's own row layout (its rows' heights): with it, the rows are measured only when the members,
+ * the view or that layout change, never on a render a scroll alone made, and `ids` the same array needs no walk (review S3
+ * of s60-motion). Their places are kept in the list, where a scroll does not move them; a row first drawn by a scroll
+ * since has no old place, and settles where it is. Without one, every render measures, as before.
  */
 export function useListMotion(
   ref: RefObject<HTMLElement | null>,
   ids: readonly string[],
   view: string,
   attribute = 'data-structure-row',
+  layout?: object,
 ): void {
   const previous = useRef<{
     list: HTMLElement;
     view: string;
+    ids: readonly string[];
     order: string;
-    ids: Set<string>;
+    members: Set<string>;
     tops: Map<string, number>;
+    at: number;
+    layout: object | undefined;
   } | null>(null);
   useLayoutEffect(() => {
     const list = ref.current;
@@ -133,16 +141,28 @@ export function useListMotion(
       return;
     }
     const before = previous.current;
-    const order = JSON.stringify(ids);
+    const same = before?.list === list && before.view === view;
+    const order = same && before.ids === ids ? before.order : JSON.stringify(ids);
+    if (same && layout !== undefined && before.layout === layout && before.order === order) {
+      before.ids = ids;
+      return;
+    }
+    const at = list.getBoundingClientRect().top;
     const tops = rowTops(list, attribute);
-    previous.current = { list, view, order, ids: new Set(ids), tops };
-    if (before?.list !== list || before.view !== view || before.order === order) return;
+    previous.current = { list, view, ids, order, members: new Set(ids), tops, at, layout };
+    if (!same || before.order === order) return;
     const move = newMotionNow();
     if (move === null) return;
-    slideRows(list, attribute, before.tops);
+    // Measured where the list then lay in the window: as far again as it has moved since.
+    const by = at - before.at;
+    slideRows(
+      list,
+      attribute,
+      by === 0 ? before.tops : new Map([...before.tops].map(([id, top]) => [id, top + by])),
+    );
     for (const row of list.querySelectorAll<HTMLElement>(`[${attribute}]`)) {
       const id = row.getAttribute(attribute) ?? '';
-      if (before.ids.has(id)) continue;
+      if (before.members.has(id)) continue;
       if (move === 'calm' || !motionTargetSafe(row) || list.matches(':hover, :focus-within')) {
         settleRow(row);
         continue;

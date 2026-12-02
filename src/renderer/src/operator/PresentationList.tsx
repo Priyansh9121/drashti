@@ -240,10 +240,10 @@ export function PresentationList({ platform }: { platform: string }) {
   const tab = useLibraryTab((s) => s.tab);
   const setTab = setLibraryTab;
   const searching = useSearch((s) => s.query.trim() !== '');
-  useListMotion(
-    listRef,
-    presentations.map((p) => p.id),
-    presentationsView(tab, searching, filters),
+  const rowIds = useMemo(
+    // For its list motion, below once its rows' layout is known: one array while the presentations stay the same.
+    () => presentations.map((p) => p.id),
+    [presentations],
   );
   const help = useWhatIsThis('library', { keepRoom: true });
   const extras = useExtras((s) => s.on);
@@ -272,6 +272,8 @@ export function PresentationList({ platform }: { platform: string }) {
     [rows, playlistOpen, selectedId],
   );
   const layout = useMemo(() => layoutRows(heights), [heights]);
+  // Its rows measured only when they can have moved, never on a scroll (structure-motion.ts, review S3).
+  useListMotion(listRef, rowIds, presentationsView(tab, searching, filters), 'data-structure-row', layout);
   const { start, end } = visibleRows(layout, view.top, view.height, MARGIN);
   // Many chosen at once (Session 44): a box dragged from an empty place in the list (rows drawn or not, by
   // their places), Cmd-A, and Shift and Cmd clicks as before.

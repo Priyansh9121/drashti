@@ -120,6 +120,22 @@ export function structuralWarmTurns(): { next: () => number; decoded: (after: nu
   };
 }
 
+/**
+ * Calls `fit` whenever what places `node` in the window can have changed: an ancestor's own style, or the window's size.
+ * A wider window moves the fixed-width right column and its LIVE box with neither their size nor a style changed, and a
+ * body-portaled tile left behind would lie black over the middle column (review S5 of s60-motion). Returns its end.
+ */
+export function followPlace(node: HTMLElement, fit: () => void): () => void {
+  const changed = new MutationObserver(fit);
+  for (let parent = node.parentElement; parent; parent = parent.parentElement)
+    changed.observe(parent, { attributes: true, attributeFilter: ['style'] });
+  window.addEventListener('resize', fit);
+  return () => {
+    changed.disconnect();
+    window.removeEventListener('resize', fit);
+  };
+}
+
 /** Shares the existing warm-up pulse; the other opaque copies cannot occlude this turn's drawing. */
 export function paintStructuralWarmUp(root: HTMLElement, frame: number): void {
   const shown = structuralWarmSlot(frame) - 3;
@@ -248,11 +264,9 @@ function Picture() {
     };
     fit();
     nativePictures.set(source, paint);
-    const changed = new MutationObserver(fit);
-    for (let parent = source.parentElement; parent; parent = parent.parentElement)
-      changed.observe(parent, { attributes: true, attributeFilter: ['style'] });
+    const stop = followPlace(source, fit);
     return () => {
-      changed.disconnect();
+      stop();
       nativePictures.delete(source);
     };
   }, [picture]);
@@ -548,12 +562,10 @@ function StructuralDrawing({ rootRef }: { rootRef?: RefObject<HTMLDivElement | n
     paintStructuralWarmUp(host, 0);
     const resized = new ResizeObserver(fit);
     resized.observe(host);
-    const changed = new MutationObserver(fit);
-    for (let parent = host.parentElement; parent; parent = parent.parentElement)
-      changed.observe(parent, { attributes: true, attributeFilter: ['style'] });
+    const stop = followPlace(host, fit);
     return () => {
       resized.disconnect();
-      changed.disconnect();
+      stop();
     };
   }, [root]);
   return (
