@@ -13,7 +13,12 @@ import { freePort, readFlv, rtmpListener, setUpStream, testFfmpeg } from './stre
 import { type PlaybackClock, playbackBounds, playbackOffset, playbackPosition } from '../../src/shared/media';
 import type { VideoCrossfade } from '../../src/shared/video-cue';
 import { watchPictureJumps, type PictureJump } from '../../src/main/testing/picture-jumps';
-import { finishFadeObservation } from '../../src/main/testing/fade-observation';
+import {
+  finishFadeObservation,
+  NEXT_MARGIN_MS,
+  notNextsOwnFade,
+  settleBy,
+} from '../../src/main/testing/fade-observation';
 import { installPictureSeekProbe, type PictureSeekProbe } from '../../src/main/testing/picture-seek-probe';
 
 /** Where one stream sound played (its element on the stream's sound page), every 50 ms. */
@@ -603,16 +608,31 @@ test('S5 drawing and sound cost: actual 1080p cues and two-decoder crossfades wh
         );
         // The outgoing sound's clock and the fade's length before the crossfade (QA22-FADE-1's offsets).
         let fadeBefore: Awaited<ReturnType<typeof snapshot>> | null = null;
+        // This round's Next and the crossfade it measures (S5: notNextsOwnFade, below).
+        let nextRound: Parameters<typeof notNextsOwnFade>[0] | null = null;
         if (mode === 'crossfade') {
           await dispatch(win, { type: 'playItem', playlistId: playlist.id, itemId: playlist.first });
           await cueReady(win);
           fadeBefore = await snapshot(win);
+          if (round === 0) {
+            // Only 'media' (lead 2, 24 Nov): what the sound renderer's no-picture-decoding check reads
+            // (vpx_codec_decode). The wider trace ('cc', 'blink', 'devtools.timeline') starved the stream sound
+            // page's 50 ms sampler on CI's two-core Windows: 6 samples in this fade (a22-fade-1124-145657-55108)
+            // against the 20 its checks need. Started before the settle wait, not between it and Next: on CI's
+            // two-core Windows (AMD EPYC 7763) the start took up to 3.6 s there, and Next came after the engine's own
+            // crossfade (S5, 3 Dec 2026).
+            await app.evaluate(async ({ contentTracing }) => {
+              await contentTracing.startRecording({ included_categories: ['media'] });
+            });
+            tracing = true;
+          }
           // The outgoing sound given its chance to settle first, as a video that has played a while has when it
           // crossfades: playing, not jumping, within 0.05 s of its clock (the fade's own strict bound is 0.1 s). It
           // began only ~3 s before, and on CI's two-core Windows its start's jumps landed 0.9-1.5 s late one by one,
-          // so it came into a fade 1.5 s off and jumped there (a22-fade-1124-103850-84601). The wait ends a second
-          // before the playlist's own crossfade would start by itself; settled or not, Next then crossfades and the
-          // fade's own sound is judged as before (`settled` in the report).
+          // so it came into a fade 1.5 s off and jumped there (a22-fade-1124-103850-84601). The wait ends
+          // NEXT_MARGIN_MS before the engine commits the playlist's own crossfade (automatic.at −
+          // CROSSFADE_GO_LEAD_MS), so Next reaches it first (src/main/testing/fade-observation.ts settleBy); settled or
+          // not, Next then crossfades and the fade's own sound is judged as before (`settled` in the report).
           const outgoing = fadeBefore.layers.background;
           if (outgoing?.kind !== 'media') throw new Error('No outgoing video before the crossfade');
           const outgoingClock: PlaybackClock = {
@@ -621,7 +641,7 @@ test('S5 drawing and sound cost: actual 1080p cues and two-decoder crossfades wh
             clip: outgoing.clip,
             seek: outgoing.seek,
           };
-          const by = (fadeBefore.videoCue?.automatic?.at ?? Date.now()) - 1000;
+          const by = settleBy(fadeBefore.videoCue?.automatic?.at ?? Date.now());
           let settled = false;
           try {
             await expect
@@ -678,15 +698,6 @@ test('S5 drawing and sound cost: actual 1080p cues and two-decoder crossfades wh
             dropped: state.live.droppedFrames,
           });
         }
-        if (round === 0 && mode === 'crossfade') {
-          // Only 'media' (lead 2, 24 Nov): what the sound renderer's no-picture-decoding check reads (vpx_codec_decode).
-          // The wider trace ('cc', 'blink', 'devtools.timeline') starved the stream sound page's 50 ms sampler on CI's
-          // two-core Windows: 6 samples in this fade (a22-fade-1124-145657-55108) against the 20 its checks need.
-          await app.evaluate(async ({ contentTracing }) => {
-            await contentTracing.startRecording({ included_categories: ['media'] });
-          });
-          tracing = true;
-        }
         // Start a fresh window after readiness, so slow preparation cannot consume the Go measurement.
         const sampling = Promise.all([hall, win, stream].map((p) => frames(p, 2300)));
         if (mode === 'cue') {
@@ -708,6 +719,7 @@ test('S5 drawing and sound cost: actual 1080p cues and two-decoder crossfades wh
           const from = fadeBefore?.layers.background,
             to = after.layers.background,
             durationMs = fade?.durationMs ?? fadeBefore?.videoCue?.automatic?.durationMs;
+          const clocksBefore = fadeClocks.length;
           if (
             from?.kind === 'media' &&
             from.media === 'video' &&
@@ -720,11 +732,22 @@ test('S5 drawing and sound cost: actual 1080p cues and two-decoder crossfades wh
               fade: { id: fade?.id ?? '', from: { ...from, media: 'video' }, at: to.seek.at, durationMs },
               to,
             });
+          nextRound = {
+            askedAt,
+            fadeAt: fadeClocks.length > clocksBefore ? (fadeClocks.at(-1)?.fade.at ?? null) : null,
+            automaticAt: fadeBefore?.videoCue?.automatic?.at ?? null,
+          };
           classes.push({ round, at: Date.now(), classes: schedulingClasses(decoderProcesses) });
         }
         const pages = await sampling,
           state = await status();
         if (mode === 'crossfade') {
+          // The round measures the crossfade its own Next made, or is named here: never the engine's own, nor an
+          // earlier round's clock (S5, the lead's ruling of 3 Dec 2026, 09:39; CI's two-core Windows, AMD EPYC 7763).
+          expect(
+            notNextsOwnFade(nextRound ?? { askedAt: Number.NaN, fadeAt: null, automaticAt: null }),
+            `round ${String(round)}’s crossfade is the one its Next made, not the engine’s own (the settle wait ends ${String(NEXT_MARGIN_MS)} ms before the engine commits that)${note}`,
+          ).toBeNull();
           const observed = fadeClocks.at(-1)?.fade;
           if (!observed) throw new Error('No actual engine crossfade to observe');
           // The 2300ms sample began before Next; its engine lead can leave 300–700ms of the 2s fade still to run.
