@@ -879,11 +879,27 @@ export class StreamPipeline {
     c.retryTimer = null;
     c.lines = [];
     c.progress = null;
-    const child = spawn(this.ffmpeg, connectionArgs(c.url, c.key, this.caFile), {
-      stdio: 'pipe',
-      windowsHide: true,
-      env: ffmpegEnv(),
-    });
+    let child: ChildProcess;
+    try {
+      child = spawn(this.ffmpeg, connectionArgs(c.url, c.key, this.caFile), {
+        stdio: 'pipe',
+        windowsHide: true,
+        env: ffmpegEnv(),
+      });
+    } catch (error) {
+      // Node throws from spawn itself for some failures to start (EPERM, EINVAL, an argument it refuses) instead of
+      // telling 'error': the same reconnect as a child that could not start (stream report section 7, proposal 5).
+      c.pusher = null;
+      c.consumer = null;
+      c.startedAt = Date.now();
+      const to = this.connections.length > 1 ? ` to ${c.name}` : '';
+      this.log(
+        'warn',
+        `The connection${to} could not start: ${error instanceof Error ? error.message : String(error)}`,
+      );
+      this.scheduleReconnect(c);
+      return;
+    }
     // Node can omit piped stdio when spawning fails before the pipes are created.
     const spawned: ChildProcess = child;
     belowNormal(child.pid);
