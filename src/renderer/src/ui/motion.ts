@@ -914,9 +914,9 @@ export function leave(
       r.right >= innerWidth &&
       r.bottom >= innerHeight
     )) {
-      host.remove();
-      // A leased exit lets its owner go with it (nothing else of it was started yet); a no-op without a lease.
-      unregister();
+      // Not over the whole window: no copy at all. Through gone(), as any exit ends: a leased exit ends and lets its
+      // owner go; without a lease it is the host's removal (no guard was started yet).
+      gone();
       return;
     }
   }
