@@ -6,7 +6,7 @@ import { makeZip, type ZipWriterEntry } from '../testing/zip-writer';
 import { iterateZipEntries, readZipEntries } from '../zip';
 import { deadLinks, isRemoteTarget, NO_FILE, withoutOutsideLinks, withoutRemoteLinks } from './links';
 
-/* A deck a phone sent (Session 54, C review): its links to files outside it made dead ends, its hyperlinks kept. */
+/* A deck a phone sent (Session 54, C review): its links to files outside it made dead ends, its hyperlinks too. */
 
 const dir = mkdtempSync(join(tmpdir(), 'drashti-links-'));
 afterAll(() => {
@@ -17,13 +17,13 @@ const RELS = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/slideLayout" Target="../slideLayouts/slideLayout1.xml"/><Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/video" Target="file:///Users/placeholder/Private%20clip.mp4" TargetMode="External"/><Relationship Id="rId3" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/image" TargetMode="External" Target="/Users/placeholder/Private.png"/><Relationship Id="rId4" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/hyperlink" Target="https://example.com/placeholder" TargetMode="External"/></Relationships>`;
 
 describe('a deck a phone sent', () => {
-  it('has every link to a file outside it made a dead end, its parts and hyperlinks as they were', () => {
+  it('has every link to a file outside it made a dead end, a hyperlink too, its parts as they were', () => {
     const { xml, count } = deadLinks(RELS);
-    expect(count).toBe(2);
+    expect(count).toBe(3);
     expect(xml).not.toContain('Private');
-    expect(xml.match(new RegExp(`Target="${NO_FILE}"`, 'gu'))).toHaveLength(2);
+    expect(xml.match(new RegExp(`Target="${NO_FILE}"`, 'gu'))).toHaveLength(3);
     expect(xml).toContain('Target="../slideLayouts/slideLayout1.xml"');
-    expect(xml).toContain('Target="https://example.com/placeholder"');
+    expect(xml).not.toContain('example.com');
   });
 
   it('is copied with its dead links, every other part as it was', async () => {
@@ -36,7 +36,7 @@ describe('a deck a phone sent', () => {
       ]),
     );
     const copy = join(dir, 'Placeholder sent copy.pptx');
-    expect(await withoutOutsideLinks(deck, copy)).toBe(2);
+    expect(await withoutOutsideLinks(deck, copy)).toBe(3);
     const parts = await readZipEntries(copy, () => true);
     expect(parts.get('ppt/slides/_rels/slide1.xml.rels')?.toString('utf8')).toBe(deadLinks(RELS).xml);
     expect(parts.get('ppt/slides/slide1.xml')?.toString('utf8')).toBe('<p:sld/>');
@@ -67,15 +67,17 @@ describe('a deck imported on this computer (security PATH-4)', () => {
       '\\Users\\placeholder\\Private.png',
     ])
       expect(isRemoteTarget(local)).toBe(false);
+    // Its hyperlink to the web is a dead end too; its links to this computer's files stay.
     const { xml, count } = deadLinks(RELS, isRemoteTarget);
-    expect(count).toBe(0);
-    expect(xml).toBe(RELS);
+    expect(count).toBe(1);
+    expect(xml).toBe(RELS.replace('https://example.com/placeholder', NO_FILE));
   });
 
   it('is copied only when it has such a link', async () => {
     const deck = join(dir, 'Placeholder desktop.pptx');
-    const remote = RELS.replace('/Users/placeholder/Private.png', 'http://placeholder.invalid/beacon.png');
-    writeFileSync(deck, makeZip([{ name: 'ppt/slides/_rels/slide1.xml.rels', data: RELS, deflate: true }]));
+    const local = RELS.replace('https://example.com/placeholder', 'file:///Users/placeholder/Notes.html');
+    const remote = local.replace('/Users/placeholder/Private.png', 'http://placeholder.invalid/beacon.png');
+    writeFileSync(deck, makeZip([{ name: 'ppt/slides/_rels/slide1.xml.rels', data: local, deflate: true }]));
     const copy = join(dir, 'Placeholder desktop copy.pptx');
     expect(await withoutRemoteLinks(deck, copy)).toBe(0);
     expect(existsSync(copy)).toBe(false);
