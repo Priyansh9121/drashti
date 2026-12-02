@@ -1,3 +1,4 @@
+import { spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import {
   copyFileSync,
@@ -13,9 +14,11 @@ import { tmpdir } from 'node:os';
 import { extname, join } from 'node:path';
 import { describe, expect, it, vi } from 'vitest';
 import { parseFfmpegInfo } from '../convert/plan';
+import { readInfo } from '../convert/read-info';
 import { openDatabase } from '../db/database';
 import { MediaRepo } from '../db/media';
 import { MediaRemoval } from '../library/media-removal';
+import { ffmpegHere, testFfmpeg } from '../testing/ffmpeg-here';
 import { MediaStore, type MediaStoreOptions } from './media-store';
 
 const GiB = 1024 ** 3;
@@ -784,6 +787,26 @@ describe('every picture type, every way in (Session 55, Part 5)', () => {
     });
     expect(storedFiles(t.mediaDir)).toEqual([]);
   });
+
+  const ffmpeg = testFfmpeg({ linux: true });
+  it.skipIf(!ffmpegHere(ffmpeg))(
+    'reads the picture chosen, even when its name is a numbered sequence’s beside a file that name numbers (N09)',
+    async () => {
+      // A real TIFF, which FFmpeg reads at import; beside it, a file its name numbers (Scan000.tif) is no picture.
+      const made = spawnSync(ffmpeg, [
+        ...['-hide_banner', '-loglevel', 'error', '-f', 'lavfi', '-i', 'color=c=red:s=32x32'],
+        ...['-frames:v', '1', '-c:v', 'tiff', '-f', 'image2pipe', '-'],
+      ]);
+      const t = checking({ readInfo: (file) => readInfo(ffmpeg, file) });
+      writeFileSync(join(t.mediaDir, '..', 'source', 'Scan000.tif'), 'placeholder text, not a picture');
+      expect(await t.take('Scan%03d.tif', made.stdout)).toMatchObject({
+        outcome: 'imported',
+        convert: true,
+        probe: { playable: false, format: 'TIFF picture', kind: 'image' },
+      });
+    },
+    60_000,
+  );
 
   it('keeps the file’s own header’s judgement where there is no FFmpeg to read it', async () => {
     const { store, file } = setup();
