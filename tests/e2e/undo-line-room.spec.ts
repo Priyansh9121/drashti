@@ -215,3 +215,56 @@ test('at 1024 × 645, with the playlists at their least, the wallpapers’ botto
   expect(without - withLine).toBeCloseTo(lineBox.height, 0);
   await app.close();
 });
+
+/*
+ * The first test's step 1 at CI's 1024 × 645 too (the review's S1): the line's own Undo, under the pointer, takes back
+ * the only change there is. Its room is the line's own height (UndoBar.tsx), so the wallpapers' bottom, what is
+ * anchored at this size (above), stays where the line had it until the pointer is elsewhere, then goes back down.
+ */
+test('at 1024 × 645, when the line’s own Undo takes it away under the pointer, its room keeps the wallpapers’ bottom where it was until the pointer is elsewhere', async () => {
+  const { app } = await launchApp({ DRASHTI_TEST_UNDO_LINE: '1' });
+  const win = await operatorPage(app);
+  await operatorReady(win);
+  await sizeOperatorWindow(app, win, CI_WINDOW);
+  await expect(win.getByRole('separator', { name: 'Resize the playlists', exact: true })).toHaveAttribute(
+    'aria-valuenow',
+    '220',
+  );
+  await make(win, input(NAMES[0]));
+  await openSection(win, 'lower-thirds');
+  const row = win
+    .getByTestId('lower-thirds-panel')
+    .getByTestId('lower-third-row')
+    .filter({ hasText: NAMES[0] });
+  await expect(row).toHaveCount(1);
+  const column = win.getByRole('region', { name: 'Playlists' });
+  const walls = column.getByTestId('wallpapers');
+  const line = win.getByTestId('undo-removal');
+  const room = win.getByTestId('undo-room');
+  const bottom = async () => {
+    const box = await walls.boundingBox();
+    if (!box) throw new Error('the wallpapers are not in view');
+    return box.y + box.height;
+  };
+  await expect(line).toHaveCount(0);
+  const without = await bottom();
+  await row.getByTestId('lower-third-delete').click();
+  await expect(row).toHaveCount(0);
+  await expect(line).toContainText(`Deleted “${NAMES[0]}”`);
+  const withLine = await bottom();
+
+  await line.getByRole('button', { name: /Undo/u }).click();
+  await expect(row).toHaveCount(1);
+  await expect(line).toHaveCount(0);
+  await drawn(win);
+  expect(await bottom()).toBeCloseTo(withLine, 0);
+  await expect(room).toHaveCount(1);
+  await expect(room).toBeEmpty();
+  // The pointer out of the left column, over the middle beside it: the room closes, and the bottom is back.
+  const box = await column.boundingBox();
+  if (!box) throw new Error('the left column is not in view');
+  await win.mouse.move(box.x + box.width + 60, box.y + 120);
+  await expect(room).toHaveCount(0);
+  await expect.poll(bottom).toBeCloseTo(without, 0);
+  await app.close();
+});
