@@ -17,9 +17,18 @@ const HOME = 'system/powershell.ts';
 /** Start it with an environment of their own, which leaves PSModulePath out (checked below). */
 const OWN_ENV = new Map([
   ['import/deck-converters.ts', 'PowerPoint’s scripts: copies this environment and deletes PSModulePath'],
-  ['update/installer.ts', 'the signature check: its own powershellEnv(file), without PSModulePath in any case'],
-  ['speech/captions-bench.run.ts', 'the captions bench (never shipped): copies this environment without PSModulePath'],
-  ['links/link-service.test.ts', 'a test reading a process’s priority: copies this environment and deletes it'],
+  [
+    'update/installer.ts',
+    'the signature check: its own powershellEnv(file), without PSModulePath in any case',
+  ],
+  [
+    'speech/captions-bench.run.ts',
+    'the captions bench (never shipped): copies this environment without PSModulePath',
+  ],
+  [
+    'links/link-service.test.ts',
+    'a test reading a process’s priority: copies this environment and deletes it',
+  ],
 ]);
 /** Name Windows PowerShell's program but never start it themselves. */
 const NAMES_ONLY = new Map([
