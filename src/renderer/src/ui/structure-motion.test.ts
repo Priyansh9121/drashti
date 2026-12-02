@@ -38,7 +38,7 @@ class Node extends EventTarget {
   getBoundingClientRect() {
     return { top: this.top, left: 0, right: 300, bottom: this.top + 40, width: 300, height: 40 };
   }
-  getAttribute(name: string) {
+  getAttribute(name: string): string | null {
     return name === 'data-item-row' ? 'one' : null;
   }
   hasAttribute(name: string) {
@@ -423,7 +423,7 @@ describe('a long list measures its rows only when they can have moved, never on 
     constructor(readonly id: string) {
       super();
     }
-    override getAttribute(name: string) {
+    override getAttribute(name: string): string | null {
       return name === 'data-structure-row' ? this.id : null;
     }
   }
