@@ -32,7 +32,7 @@ export function isStreamPage(url: string): boolean {
   }
 }
 
-/** What the stream's page may ask for: the camera and a sound input, nothing else. */
+/** The picture page may ask for its camera; the separate sound page owns microphone access. */
 export function streamPermissionAllowed(
   permission: string,
   isProgram: boolean,
@@ -43,7 +43,7 @@ export function streamPermissionAllowed(
     permission === 'media' &&
     isProgram &&
     isStreamPage(url) &&
-    mediaTypes.every((t) => t === 'video' || t === 'audio')
+    mediaTypes.every((t) => t === 'video')
   );
 }
 
@@ -61,8 +61,8 @@ export interface StreamSessionRules {
 }
 
 /**
- * The stream session's rules: the stream's page may use the camera and
- * microphone and capture its own picture; every other request is refused.
+ * The stream session's rules: the picture page may use its camera and capture its own picture;
+ * the separate sound page may use its microphone. Every other request is refused.
  */
 export function applyStreamSessionSecurity(session: Session, rules: StreamSessionRules): void {
   const own =
