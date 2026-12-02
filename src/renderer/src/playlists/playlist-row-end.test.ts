@@ -87,7 +87,9 @@ describe('a playlist row’s end room (a25 narrow Repeat name)', () => {
       expect(classesOf(opening), id).toEqual(
         expect.arrayContaining(['flex', 'flex-wrap', 'min-h-8', 'min-w-0', 'items-center', 'gap-x-1.5']),
       );
-      expect(classesOf(opening), id).toEqual(expect.arrayContaining(['py-0.5', 'pr-2']));
+      // No padding of its own: the 28 px end part and the row's 1 px border make its 32 px (min-h-8); a wrapped
+      // end part keeps 2 px from the name (gap-y-0.5), so the buttons at the row's foot are clear of it.
+      expect(classesOf(opening), id).toEqual(expect.arrayContaining(['py-0', 'gap-y-0.5', 'pr-2', 'border']));
       expect(
         classesOf(opening).filter((c) => /^pr-(?:24|32)$/u.test(c)),
         id,

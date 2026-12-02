@@ -462,8 +462,10 @@ function PlaylistTree({ platform, simple }: { platform: string; simple: boolean 
                     // Where the name would have less than 3rem beside that room (a narrow column, a
                     // folder's depth, Start: a25's narrow "Repeat" name), the room wraps to a line of its
                     // own under the name and the buttons sit on it (bottom-0.5): the name keeps its line
-                    // and nothing is ever over it. On one line the row is as it was (32 px, as wide a name).
-                    'flex min-h-8 min-w-0 flex-wrap items-center gap-x-1.5 py-0.5 pr-2 text-sm',
+                    // and nothing is ever over it. On one line the row is as it was (32 px, as wide a name):
+                    // the 28 px room and the row's 1 px border fill its min-h-8, so it has no padding of its
+                    // own, and a wrapped room keeps a gap-y-0.5 from the name, clear of the buttons.
+                    'flex min-h-8 min-w-0 flex-wrap items-center gap-x-1.5 gap-y-0.5 py-0 pr-2 text-sm',
                   )}
                 >
                   <span aria-hidden="true" className="flex w-4 shrink-0 justify-center text-muted">
