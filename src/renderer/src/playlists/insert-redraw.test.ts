@@ -3,12 +3,12 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { GroupInfo, PresentationDoc, SlideInfo } from '../../../shared/library';
 import type { RenderSlide } from '../../../shared/model';
-import { playOrder } from '../../../shared/order';
+import { itemPlayOrder, playOrder } from '../../../shared/order';
 import type { PlaylistItemInfo } from '../../../shared/playlists';
 import { selectPresentation, useLibrary } from '../library/library-store';
 import { SlideView } from '../render/SlideView';
 import { readDocAgain, useDocs } from './docs-store';
-import { type MiddleRow, playlistRows, presentationRows } from './rows';
+import { type MiddleRow, playlistRows, presentationRows, repeatRows } from './rows';
 import { SlideRow } from './SlideRow';
 
 /*
@@ -24,6 +24,10 @@ import { SlideRow } from './SlideRow';
  * number, name, first line, its slide's `at`; slide-row-body.ts), and each read built every row's `at` afresh, so one
  * slide's words changed drew all 241 bodies again. A body must draw again only where what it shows changed: the row
  * changed, or its number and name moved on below a slide put in or taken out.
+ *
+ * A Repeat Slides playlist's steps (alpha.27 F3c, reports/n-a27-repeatkeys.md): the same, in the open playlist's grid
+ * (repeatRows) and the library's (the steps shown as a presentation). Main names a step by its slide
+ * (main/playlists/repeat-slides.ts, pinned by its test); its rows must keep their pictures and bodies as above.
  */
 
 const VERSES = 60;
@@ -293,9 +297,15 @@ describe.each<[Path, Shape]>([
 
 it('an `at` holds only what rows.ts keeps it by (keptAt), so a kept one is the same in every part', () => {
   // A part added to OrderedSlide must be compared in keptAt too, or a kept `at` could show it as it was.
-  const at = playOrder(longDoc('kirtan', 'none'), 'a-sung').slides[0];
-  expect(Object.keys(at ?? {}).sort()).toEqual(['group', 'occurrence', 'position', 'slide']);
-  expect(Object.keys(at?.group ?? {}).sort()).toEqual(['color', 'id', 'name']);
+  const doc = longDoc('kirtan', 'none');
+  const ats = [
+    playOrder(doc, 'a-sung').slides[0],
+    itemPlayOrder(doc, { mode: 'slides', slideIds: ['chorus'] }, 'i-own').slides[0],
+  ];
+  for (const at of ats) {
+    expect(Object.keys(at ?? {}).sort()).toEqual(['group', 'occurrence', 'position', 'slide']);
+    expect(Object.keys(at?.group ?? {}).sort()).toEqual(['color', 'id', 'name']);
+  }
 });
 
 describe.each<[Path, Shape]>([
@@ -326,6 +336,208 @@ describe.each<[Path, Shape]>([
       bodiesAgain: LONG_ROWS - 3,
       bodiesNeedless: 0,
     });
+  });
+});
+
+/** A Repeat Slides playlist (Session 26d) going round a deck of 120 pages and a presentation of 60 slides. */
+const REPEAT_ID = 'repeat:placeholder-lobby';
+const DECK_PAGES = 120;
+const WORDS_SLIDES = 60;
+const repeatItem = (id: string, presentationId: string, name: string): PlaylistItemInfo => ({
+  id,
+  kind: 'presentation',
+  label: name,
+  presentationId,
+  presentationName: name,
+  order: { mode: 'presentation' },
+  arrangementName: null,
+  timers: [],
+});
+const REPEAT_ITEMS = [
+  repeatItem('deckItem', 'deck', 'Placeholder deck'),
+  repeatItem('wordsItem', 'words', 'Placeholder words'),
+];
+type StepNames = 'by place' | 'by slide';
+
+/**
+ * Its steps as main sends them for the grid (main/playlists/repeat-slides.ts `doc`): a group an item, a step a slide,
+ * each step's picture the slide's with the step's name. `names`: as main named them before F3c (by place) or after (by
+ * slide). The change is to the deck's third page.
+ */
+function repeatDoc(names: StepNames, change: Change): PresentationDoc {
+  const deck = Array.from({ length: DECK_PAGES }, (_, i) => `page${String(i + 1)}`);
+  const changed = deck[2] ?? '';
+  if (change === 'insert') deck.splice(2, 0, 'put-in');
+  if (change === 'remove') deck.splice(2, 1);
+  const parts = [
+    { item: 'deckItem', name: 'Placeholder deck', ids: deck },
+    {
+      item: 'wordsItem',
+      name: 'Placeholder words',
+      ids: Array.from({ length: WORDS_SLIDES }, (_, i) => `w${String(i + 1)}`),
+    },
+  ];
+  let index = 0;
+  return {
+    id: REPEAT_ID,
+    name: 'Placeholder lobby',
+    width: 1920,
+    height: 1080,
+    groups: parts.map((p) => ({
+      id: p.item,
+      name: p.name,
+      color: null,
+      slides: p.ids.map((sid, i): SlideInfo => {
+        const id = names === 'by place' ? `${p.item}/${String(i)}` : `${p.item}/${sid}`;
+        return {
+          id,
+          index: index++,
+          label: '',
+          notes: '',
+          slide: { ...slide(sid, change === 'edit' && sid === changed), id },
+          cues: [],
+          transition: null,
+          autoAdvanceMs: 8000,
+          macroId: null,
+        };
+      }),
+    })),
+    arrangements: [],
+    selectedArrangementId: null,
+    transition: null,
+    loop: true,
+    kirtan: null,
+    source: null,
+    repeat: { playlistId: 'placeholder-lobby' },
+  };
+}
+
+type RepeatPath = 'repeat playlist' | 'repeat library';
+
+/** The open Repeat Slides playlist's rows by the docs they were made from, as OpenPlaylist's `useMemo` keeps them. */
+const repeatPlaylistRows = new WeakMap<Record<string, PresentationDoc | null>, MiddleRow[]>();
+const openRepeatRows = (): MiddleRow[] => {
+  const { docs } = useDocs.getState();
+  const had = repeatPlaylistRows.get(docs);
+  if (had) return had;
+  const rows = repeatRows(REPEAT_ITEMS, docs[REPEAT_ID], new Set());
+  repeatPlaylistRows.set(docs, rows);
+  return rows;
+};
+
+/** The steps' rows, read again: the open Repeat Slides playlist's (OpenPlaylist's repeatRows), or the library's. */
+async function readRepeatRows(path: RepeatPath): Promise<MiddleRow[]> {
+  if (path === 'repeat library') {
+    await selectPresentation(REPEAT_ID);
+    const doc = useLibrary.getState().doc;
+    if (!doc) throw new Error('nothing read');
+    const had = libraryRows.get(doc);
+    if (had) return had;
+    const rows = presentationRows(doc, doc.selectedArrangementId);
+    libraryRows.set(doc, rows);
+    return rows;
+  }
+  await readDocAgain(REPEAT_ID);
+  return openRepeatRows();
+}
+
+async function measureRepeat(path: RepeatPath, names: StepNames, change: Change) {
+  served = () => repeatDoc(names, 'none');
+  const before = await readRepeatRows(path);
+  served = () => repeatDoc(names, change);
+  const after = await readRepeatRows(path);
+  const { pictures, ...counts } = compare(before, after);
+  console.log(`INSERT-REDRAW ${JSON.stringify({ path, names, change, ...counts })}`);
+  return { ...counts, pictures };
+}
+
+const STEPS = DECK_PAGES + WORDS_SLIDES;
+
+describe.each<[RepeatPath]>([['repeat playlist'], ['repeat library']])(
+  'a Repeat Slides playlist’s steps read again, %s, named by their slides (F3c)',
+  (path) => {
+    it('a page put in near the top: only its step is drawn; the rows below draw their bodies again, their numbers moved on', async () => {
+      const r = await measureRepeat(path, 'by slide', 'insert');
+      expect({
+        rows: r.rows,
+        drawnAgain: r.drawnAgain,
+        mounted: r.mounted,
+        unmounted: r.unmounted,
+        bodiesAgain: r.bodiesAgain,
+        bodiesNeedless: r.bodiesNeedless,
+      }).toEqual({
+        rows: STEPS + 1,
+        drawnAgain: 0,
+        mounted: 1,
+        unmounted: 0,
+        bodiesAgain: STEPS - 2,
+        bodiesNeedless: 0,
+      });
+    });
+
+    it('a page taken out near the top: only its step goes', async () => {
+      const r = await measureRepeat(path, 'by slide', 'remove');
+      expect({
+        rows: r.rows,
+        drawnAgain: r.drawnAgain,
+        mounted: r.mounted,
+        unmounted: r.unmounted,
+        bodiesAgain: r.bodiesAgain,
+        bodiesNeedless: r.bodiesNeedless,
+      }).toEqual({
+        rows: STEPS - 1,
+        drawnAgain: 0,
+        mounted: 0,
+        unmounted: 1,
+        bodiesAgain: STEPS - 3,
+        bodiesNeedless: 0,
+      });
+    });
+
+    it('one page’s words changed: that step alone draws again, picture and body', async () => {
+      const r = await measureRepeat(path, 'by slide', 'edit');
+      expect({
+        drawnAgain: r.drawnAgain,
+        bodiesAgain: r.bodiesAgain,
+        bodiesNeedless: r.bodiesNeedless,
+      }).toEqual({
+        drawnAgain: 1,
+        bodiesAgain: 1,
+        bodiesNeedless: 0,
+      });
+    });
+
+    it('read again unchanged: nothing draws again', async () => {
+      const r = await measureRepeat(path, 'by slide', 'none');
+      expect({ drawnAgain: r.drawnAgain, bodiesAgain: r.bodiesAgain, mounted: r.mounted }).toEqual({
+        drawnAgain: 0,
+        bodiesAgain: 0,
+        mounted: 0,
+      });
+    });
+
+    it('as main named its steps before F3c (by place): the counts, for the report', async () => {
+      for (const change of ['insert', 'remove', 'edit', 'none'] as const) {
+        const r = await measureRepeat(path, 'by place', change);
+        expect(r.rows).toBeGreaterThan(0);
+      }
+    });
+  },
+);
+
+it('the open Repeat Slides playlist, another presentation read again with a change (its steps the same): no step’s body draws again', async () => {
+  served = () => repeatDoc('by slide', 'none');
+  const before = await readRepeatRows('repeat playlist');
+  // Another presentation the window has read (another playlist's) comes back changed: the docs are new, the steps not.
+  useDocs.setState((st) => ({ docs: { ...st.docs, other: longDoc('one group', 'edit') } }));
+  const after = openRepeatRows();
+  const { pictures, ...counts } = compare(before, after);
+  console.log(
+    `INSERT-REDRAW ${JSON.stringify({ path: 'repeat playlist', names: 'by slide', change: 'another doc', ...counts })}`,
+  );
+  expect({ drawnAgain: counts.drawnAgain, bodiesAgain: counts.bodiesAgain }).toEqual({
+    drawnAgain: 0,
+    bodiesAgain: 0,
   });
 });
 
