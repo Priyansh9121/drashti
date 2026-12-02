@@ -172,7 +172,7 @@ function plainlyLocal(target: string): boolean {
   if (scheme === null) return !isNetworkPath(t);
   if ((scheme[1] ?? '').toLowerCase() !== 'file') return false;
   const rest = t.slice(scheme[0].length).replace(/\\/gu, '/');
-  const authority = /^\/\/([^/?#]*)(.*)$/su.exec(rest);
+  const authority = /^\/\/([^/]*)(.*)$/su.exec(rest);
   if (authority === null) return !isNetworkPath(rest);
   const host = (authority[1] ?? '').toLowerCase();
   return (

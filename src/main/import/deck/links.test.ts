@@ -62,6 +62,7 @@ describe('a deck imported on this computer (security PATH-4)', () => {
       '../media/clip.mp4',
       'file://localhost/Users/placeholder/Private.png',
       'file:///C:/Users/placeholder/Private.png',
+      'file:///C:/Users/placeholder/My%23Pictures/Private.png',
       'C:/Users/placeholder/Private.png',
       '\\Users\\placeholder\\Private.png',
     ])
