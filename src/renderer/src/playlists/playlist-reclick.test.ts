@@ -8,9 +8,9 @@ import { clickPlaylist, usePlaylists } from './playlist-store';
  * review3's N1 on F2 (alpha.27): a plain click on the playlist already open (its folder playlist's "back to the top
  * folder") opened it again. Its items were emptied while they were read again, so the open playlist let go of every
  * presentation's slides and read them all again: tens of milliseconds of the main process, with "Reading its slides…"
- * meanwhile. Now that click only goes back to the top folder. The open playlist's hold on its docs is OpenPlaylist's
- * useWantDocs, modelled here in React's order (the old hold let go, then the new one taken). The main process is stood
- * in for by a fake. Placeholder ids.
+ * meanwhile. Now that click only goes back to the top folder, and tells Main it is open, as opening it did. The open
+ * playlist's hold on its docs is OpenPlaylist's useWantDocs, modelled here in React's order (the old hold let go, then
+ * the new one taken). The main process is stood in for by a fake. Placeholder ids.
  */
 
 type PresentationItem = Extract<PlaylistItemInfo, { kind: 'presentation' }>;
@@ -44,6 +44,8 @@ const LISTS: Record<string, PresentationItem[]> = {
   Q: [item('i3', 'C')],
 };
 let itemReads: string[] = [];
+/** What Main was told is open (its "this week's" mark: output nodes copy that playlist's media ahead). */
+let opened: (string | null)[] = [];
 let docReads: string[] = [];
 let unreadable = new Set<string>();
 const fake = {
@@ -54,7 +56,10 @@ const fake = {
         ? Promise.reject(new Error('unread'))
         : Promise.resolve(structuredClone(LISTS[id] ?? []));
     },
-    opened: () => Promise.resolve(),
+    opened: (id: string | null) => {
+      opened.push(id);
+      return Promise.resolve();
+    },
     onChanged: () => () => undefined,
   },
   library: {
@@ -106,6 +111,7 @@ beforeEach(async () => {
   await settle();
   itemReads = [];
   docReads = [];
+  opened = [];
   emptied = 0;
 });
 
@@ -131,6 +137,7 @@ describe('a click on a playlist in the tree (review3’s N1 on F2)', () => {
     await clickPlaylist('P');
     await settle();
     expect({ itemReads, docReads, emptied }).toEqual({ itemReads: [], docReads: [], emptied: 0 });
+    expect(opened, 'Main still told it is open, so it stays this week’s (netrelay3’s N1)').toEqual(['P']);
     expect(usePlaylists.getState().items, 'its items the very same').toBe(items);
     expect(useDocs.getState().docs, 'its slides kept, the very same').toBe(docs);
     expect(usePlaylists.getState()).toMatchObject({
@@ -146,6 +153,7 @@ describe('a click on a playlist in the tree (review3’s N1 on F2)', () => {
     await clickPlaylist('Q');
     await settle();
     expect(itemReads).toEqual(['Q']);
+    expect(opened).toEqual(['Q']);
     expect(docReads).toEqual(['C']);
     expect(usePlaylists.getState()).toMatchObject({ openId: 'Q', selectedNodeId: 'Q', folder: '' });
     expect(Object.keys(useDocs.getState().docs)).toEqual(['C']);

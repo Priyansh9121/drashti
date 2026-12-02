@@ -494,6 +494,10 @@ export async function clickPlaylist(id: string): Promise<void> {
       marked: s.marked.length === 0 ? s.marked : [],
       anchorId: null,
     }));
+    // Still opened, as far as Main knows: it stays this week's, so output nodes copy its media ahead (netrelay3's N1).
+    void api()
+      .opened(id)
+      .catch(() => undefined);
     return;
   }
   await openPlaylist(id);
