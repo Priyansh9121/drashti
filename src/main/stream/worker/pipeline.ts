@@ -71,8 +71,13 @@ const PUSH_STRUGGLING = 1.5 * 1024 * 1024;
 const RECORD_BACKLOG = 256 * 1024 * 1024;
 /** Waits before connecting again: longer each time, up to about 30 s. */
 export const RECONNECT_DELAYS_MS = [1000, 2000, 4000, 8000, 15_000, 30_000];
-/** A connection that lasted this long counts as working: the next drop starts the waits again. */
+/** A try on air this long counts as working: the next drop starts the waits again (S02 B1: on air, not started). */
 const STEADY_MS = 30_000;
+/**
+ * A place not on air this long after its try started connects again, saying why (S02, n-a27-connecting option B): a
+ * wait FFmpeg cannot see (no picture from the Program, no keyframe from the encoder) never goes on without end.
+ */
+export const PLACE_BOUND_MS = 30_000;
 /** How long a connection's FFmpeg's last words are waited for once it has exited (its reason is read from them). */
 const WORDS_AFTER_EXIT_MS = 2000;
 
@@ -240,7 +245,10 @@ class Connection {
   pusher: ChildProcess | null = null;
   consumer: Consumer | null = null;
   progress: Progress | null = null;
-  startedAt = 0;
+  /** Since when the place has waited for its try to be on air (a try an encoder started again takes over its clock). */
+  boundFrom = 0;
+  /** When its try went on air (null: not on air). */
+  onAirAt: number | null = null;
   lines: string[] = [];
   attempts = 0;
   retryTimer: NodeJS.Timeout | null = null;
@@ -610,6 +618,20 @@ export class StreamPipeline {
         child.kill();
       }, 3000).unref();
       if (this.stopping) continue;
+      if (c.live.state === 'live') {
+        // On air, it says so until its new try is on air, which has the place's bound from now (S02 B2). Not on air,
+        // the place's clock goes on: an encoder started again and again never keeps a place waiting without end (P8).
+        this.offAir(c);
+        c.boundFrom = Date.now();
+        c.live = {
+          ...c.live,
+          state: 'reconnecting',
+          health: 'reconnecting',
+          bitrateKbps: null,
+          speed: null,
+          message: `The encoder started again, so the connection to ${c.name} is starting again.`,
+        };
+      }
       this.log(
         'info',
         this.connections.length > 1
@@ -931,6 +953,7 @@ export class StreamPipeline {
         health: 'reconnecting',
         message: `Connecting to ${c.name}…`,
       };
+      c.boundFrom = Date.now();
       this.connect(c);
     }
     this.maybeStartEncoder();
@@ -940,7 +963,11 @@ export class StreamPipeline {
   private connect(c: Connection): void {
     if (!this.connections.includes(c) || this.stopping) return;
     c.retryTimer = null;
-    c.lines = [];
+    // This try's own last words (review3 N1): a try let go may still speak after the next has started, and what it
+    // says is logged but is not the next try's reason. Its exit reads them through c.lines, this array until the
+    // next try begins.
+    const lines: string[] = [];
+    c.lines = lines;
     c.progress = null;
     let child: ChildProcess;
     try {
@@ -968,7 +995,6 @@ export class StreamPipeline {
     belowNormal(child.pid);
     c.pusher = child;
     c.consumer = newConsumer();
-    c.startedAt = Date.now();
     const place = this.connections.indexOf(c) + 1;
     const attempt = c.attempts + 1;
     this.watching((w) => {
@@ -992,6 +1018,7 @@ export class StreamPipeline {
           w.tryProgress(c, child, p);
         });
         if ((p.totalSize ?? 0) > 0 && c.live.state !== 'live') {
+          c.onAirAt = Date.now();
           c.live = {
             ...c.live,
             state: 'live',
@@ -1007,8 +1034,8 @@ export class StreamPipeline {
       (line) => {
         this.hooks.connectionLine?.(line);
         const safe = redact(line, this.keys);
-        c.lines.push(safe);
-        if (c.lines.length > 20) c.lines.shift();
+        lines.push(safe);
+        if (lines.length > 20) lines.shift();
         this.log('warn', `[connection${to}] ${safe}`);
       },
     );
@@ -1061,11 +1088,11 @@ export class StreamPipeline {
     child.on('exit', gone);
   }
 
-  private scheduleReconnect(c: Connection): void {
-    if (Date.now() - c.startedAt > STEADY_MS) c.attempts = 0;
+  private scheduleReconnect(c: Connection, said?: string): void {
+    this.offAir(c);
     const wait = reconnectDelay(c.attempts);
     c.attempts++;
-    const reason = connectionMessage(c.lines, c.name);
+    const reason = said ?? connectionMessage(c.lines, c.name);
     const at = Date.now() + wait;
     c.live = {
       ...c.live,
@@ -1081,9 +1108,47 @@ export class StreamPipeline {
     this.report();
     c.retryTimer = setTimeout(() => {
       c.live = { ...c.live, retryAt: null, message: `Connecting to ${c.name} again…` };
+      c.boundFrom = Date.now();
       this.connect(c);
       this.report();
     }, wait);
+  }
+
+  /**
+   * A place not on air PLACE_BOUND_MS after its try started (S02): that try is let go, as one an encoder started again
+   * is (reconnectForNewEncoder), and the place connects again through the usual reconnect, its waits and its count,
+   * saying why. Before its keyframe, no picture reached it (the Program sent none, or the encoder gave none); after,
+   * it did not open, unless its FFmpeg has said why. FFmpeg itself lets a quiet place go first (-rw_timeout, 10 s).
+   */
+  private bound(c: Connection): void {
+    const child = c.pusher;
+    if (!child) return;
+    const pictured = c.consumer?.started ?? false;
+    // Told to the stall watch while the child is still the place's own, as its exit would be.
+    this.watching((w) => {
+      w.tryEnded(c, child, null);
+    });
+    c.pusher = null;
+    c.consumer = null;
+    child.stdin?.end();
+    setTimeout(() => {
+      child.kill();
+    }, 3000).unref();
+    const said = connectionMessage(c.lines, c.name);
+    this.scheduleReconnect(
+      c,
+      !pictured
+        ? `No picture reached the connection to ${c.name}.`
+        : said === connectionMessage([], c.name)
+          ? `The connection to ${c.name} did not open.`
+          : said,
+    );
+  }
+
+  /** Its try is no longer on air: on air longer than STEADY_MS, it counted as working; the waits start again (S02 B1). */
+  private offAir(c: Connection): void {
+    if (c.onAirAt !== null && Date.now() - c.onAirAt > STEADY_MS) c.attempts = 0;
+    c.onAirAt = null;
   }
 
   /** A place's connection ends (no reconnecting): its pusher finishes and goes. */
@@ -1189,6 +1254,9 @@ export class StreamPipeline {
         },
       );
     });
+    // A place not on air PLACE_BOUND_MS after its try started connects again (S02).
+    for (const c of [...this.connections])
+      if (c.pusher && c.live.state !== 'live' && Date.now() - c.boundFrom >= PLACE_BOUND_MS) this.bound(c);
     // Each connection's health, from FFmpeg's progress and what is waiting to go out.
     for (const c of this.connections) {
       if (c.live.state !== 'live' || !c.pusher) continue;
