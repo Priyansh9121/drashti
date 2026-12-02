@@ -23,3 +23,35 @@ export function blockAsItStands({
   if (scrollbar <= 0 || !picture || picture.width <= 0) return block;
   return block + Math.ceil((scrollbar * picture.height) / picture.width) + 1;
 }
+
+/**
+ * A short window: LivePreview's pictureBox (`[@media(max-height:740px)]`), where the short picture leaves the sections
+ * their room and the LIVE block stands in windows as low as CI's 1024 × 645 (alpha.25, live rows2).
+ */
+export const SHORT_WINDOW = '(max-height: 740px)';
+
+/** The room's own edges while the block stands (LiveColumn's live-rest): its top line, 1 px, and its foot, 12 px. */
+export const REST_EDGES_PX = 13;
+
+/**
+ * Whether what is open under a still LIVE block can be seen there (alpha.25, live rows2 with the Chat section). In a
+ * short window a part that scrolls on its own and must be seen whole (the Chat section's messages, `data-live-whole`)
+ * never goes into a room shorter than itself: the whole column scrolls instead, as in alpha.25 C, so the chat's
+ * messages, its box for writing and its people can be brought into sight together (chat-operator.spec.ts,
+ * chat-safety.spec.ts). From 741 px up the block stands as it always has (the owner's alpha.20.2 rule;
+ * live-column.spec.ts at 1410 × 900).
+ */
+export function wholeFitsUnderLive({
+  room,
+  whole,
+  short,
+}: {
+  /** The room under the block while it stands (px): the column, less the block and the notices. */
+  room: number;
+  /** The tallest open part that must be seen whole (px; 0 with none open). */
+  whole: number;
+  /** The window is short (SHORT_WINDOW). */
+  short: boolean;
+}): boolean {
+  return !short || whole <= 0 || room - REST_EDGES_PX >= whole;
+}

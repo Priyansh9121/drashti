@@ -1,5 +1,6 @@
 import { type ReactNode, useLayoutEffect, useRef, useState } from 'react';
 import { cx } from '../ui/cx';
+import { SHORT_WINDOW, wholeFitsUnderLive } from './live-stand';
 import { useNoticePlace } from './notice-place';
 
 /**
@@ -32,8 +33,10 @@ function lastCard(place: HTMLElement): number {
  * The live column (alpha.20.2, the owner's "this stays still everything else is scrollable in this window"): the
  * LIVE block (the picture, Back and Next, what plays and its time, the levels) stands still at the top, and the rest
  * (Audio and what follows) scrolls on its own under it. A window too short to leave the rest LIVE_REST_MIN_PX scrolls
- * the whole column instead, as before, so nothing is ever out of reach. Positioned, both ways, so what is placed out
- * of the flow in it (Audio's lists' screen-reader status lines, select-many.tsx) is held and scrolled by what scrolls.
+ * the whole column instead, as before, so nothing is ever out of reach; so does a short window whose open Chat
+ * section's messages would not fit whole under the block (live-stand.ts, wholeFitsUnderLive). Positioned, both ways,
+ * so what is placed out of the flow in it (Audio's lists' screen-reader status lines, select-many.tsx) is held and
+ * scrolled by what scrolls.
  *
  * The notices stand at its foot (alpha.21, the fit pass: floating over the column, a long one covered its controls):
  * they take their room from what scrolls, never from the LIVE block (NOTICES_MIN_PX: at most the room under it), and
@@ -45,6 +48,12 @@ export function LiveColumn({ still, rest }: { still: ReactNode; rest: ReactNode 
   const block = useRef<HTMLDivElement>(null);
   const foot = useRef<HTMLDivElement>(null);
   const [stands, setStands] = useState(true);
+  const room = useRef<HTMLDivElement>(null);
+  const contents = useRef<HTMLDivElement>(null);
+  const [wholeFits, setWholeFits] = useState(true);
+  const judged = useRef(true);
+  const carried = useRef<number | null>(null);
+  const standing = stands && wholeFits;
   useLayoutEffect(() => {
     const c = column.current;
     const s = scroller.current;
@@ -80,19 +89,64 @@ export function LiveColumn({ still, rest }: { still: ReactNode; rest: ReactNode 
       if (useNoticePlace.getState().place === f) useNoticePlace.setState({ place: null });
     };
   }, []);
+  // What is open under the block must fit there to be seen (alpha.25, live-stand.ts: wholeFitsUnderLive), judged apart
+  // from the room above and heard as a section opens or folds (what the room holds changes size).
+  useLayoutEffect(() => {
+    const c = column.current;
+    const s = scroller.current;
+    const b = block.current;
+    const f = foot.current;
+    const r = room.current;
+    const inside = contents.current;
+    if (!c || !s || !b || !f || !r || !inside) return;
+    const short = window.matchMedia(SHORT_WINDOW);
+    const judge = () => {
+      const parts = [...inside.querySelectorAll<HTMLElement>('[data-live-whole]')];
+      const fits = wholeFitsUnderLive({
+        room: c.clientHeight - f.offsetHeight - b.offsetHeight,
+        whole: Math.max(0, ...parts.map((part) => part.offsetHeight)),
+        short: short.matches,
+      });
+      if (fits === judged.current) return;
+      // Where the sections were scrolled to (one of the two scrolls, the other at 0), kept as the column takes the
+      // scrolling over or gives it back, so the heading just pressed stays under the pointer.
+      carried.current = r.scrollTop + s.scrollTop;
+      judged.current = fits;
+      setWholeFits(fits);
+    };
+    judge();
+    const seen = new ResizeObserver(judge);
+    seen.observe(c);
+    seen.observe(b);
+    seen.observe(f);
+    seen.observe(inside);
+    short.addEventListener('change', judge);
+    return () => {
+      seen.disconnect();
+      short.removeEventListener('change', judge);
+    };
+  }, []);
+  // The carried scroll, given to what scrolls now: run on every judgement, so one made while the room was too short
+  // anyway (the column already scrolling, a no-op here) is never left over for a later change.
+  useLayoutEffect(() => {
+    const at = carried.current;
+    carried.current = null;
+    const now = standing ? room.current : scroller.current;
+    if (at !== null && now) now.scrollTop = at;
+  }, [standing, wholeFits]);
   return (
     <aside
       ref={column}
       className="relative flex min-h-0 flex-1 flex-col overflow-hidden"
       aria-label="Live"
       data-testid="live-column"
-      data-still={stands ? 'true' : 'false'}
+      data-still={standing ? 'true' : 'false'}
     >
       <div
         ref={scroller}
         className={cx(
           'relative flex min-h-0 flex-1 flex-col [scrollbar-gutter:stable]',
-          stands ? 'overflow-hidden' : 'overflow-y-auto pb-3',
+          standing ? 'overflow-hidden' : 'overflow-y-auto pb-3',
         )}
         data-testid="live-scroll"
       >
@@ -100,13 +154,15 @@ export function LiveColumn({ still, rest }: { still: ReactNode; rest: ReactNode 
           {still}
         </div>
         <div
+          ref={room}
           className={cx(
             'relative border-t border-line',
-            stands ? 'min-h-0 flex-1 overflow-y-auto pb-3' : 'shrink-0',
+            standing ? 'min-h-0 flex-1 overflow-y-auto pb-3' : 'shrink-0',
           )}
           data-testid="live-rest"
         >
-          {rest}
+          {/* What the room holds, heard as a section opens or folds (the whole-part effect above). */}
+          <div ref={contents}>{rest}</div>
         </div>
       </div>
       {/* The notices (operator/StatusBar.tsx, NoticeArea), when there are any: from their end (column-reverse), so the
