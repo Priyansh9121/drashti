@@ -998,8 +998,13 @@ export async function runImport(ctx: PipelineContext): Promise<ImportRunSummary>
     try {
       await picturesOf(file, where, steps, told, early);
     } finally {
-      if (early.shown && !early.done && presentations.clearPreparing(early.shown.id) > 0)
-        tellWrote({ presentationId: early.shown.id, replaced: true });
+      // What the file wrote is committed first (a report line may have opened a group), so the 'wrote' saying its marks
+      // are gone is never told before main can read it (F6's S1, splitter's review).
+      if (early.shown && !early.done) {
+        commit();
+        if (presentations.clearPreparing(early.shown.id) > 0)
+          tellWrote({ presentationId: early.shown.id, replaced: true });
+      }
       ctx.log?.(
         stepsLine(
           {
@@ -1025,6 +1030,8 @@ export async function runImport(ctx: PipelineContext): Promise<ImportRunSummary>
     if (!shown || revisionOf(shown.id) === shown.rev) return false;
     early.done = true;
     const gone = revisionOf(shown.id) === null;
+    // Committed first, as importPictures' finally does (F6's S1).
+    commit();
     if (!gone && presentations.clearPreparing(shown.id) > 0)
       tellWrote({ presentationId: shown.id, replaced: true });
     record({

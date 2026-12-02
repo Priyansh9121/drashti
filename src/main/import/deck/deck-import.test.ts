@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { crc32, deflateSync } from 'node:zlib';
-import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
+import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { type DeckSlide, stepCount } from '../../../shared/deck';
 import type { ConflictChoice } from '../../../shared/import';
 import type { PicturesResult } from '../../../shared/pictures';
@@ -72,6 +72,12 @@ describe.skipIf(!ffmpegHere(ffmpeg))(
       for (const db of opened) db.close();
       rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
     }, 60_000);
+    // Every 'wrote' told once its rows are committed (F6's S1; review3: keptAsChanged is reached only here). The writes
+    // told while a group was still open, from the tests that hear them.
+    const toldOpen: string[] = [];
+    afterEach(() => {
+      expect(toldOpen.splice(0), 'a write told while its group was still open').toEqual([]);
+    });
 
     function setup() {
       const root = mkdtempSync(join(dir, 'library-'));
@@ -118,7 +124,14 @@ describe.skipIf(!ffmpegHere(ffmpeg))(
           log: options.log,
           converters: options.converters,
           ...(options.freeBytes === undefined ? {} : { freeBytes: () => options.freeBytes ?? 0 }),
-          ...(options.onWrote ? { onWrote: options.onWrote } : {}),
+          ...(options.onWrote
+            ? {
+                onWrote: (wrote: { presentationId: string; replaced: boolean }) => {
+                  if (db.inTransaction) toldOpen.push(wrote.presentationId);
+                  options.onWrote?.(wrote);
+                },
+              }
+            : {}),
           onAir: (() => {
             let asked = 0;
             const on = options.onAir;
