@@ -1,0 +1,117 @@
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { describe, expect, it, vi } from 'vitest';
+import {
+  askDecodeHardware,
+  DECODE_HARDWARE_SCRIPT,
+  DECODE_PROFILE_NAMES,
+  DECODE_PROFILES,
+  DecodeHardware,
+  decodeProfileOf,
+} from './decode-hardware';
+
+/*
+ * N34 (alpha.27, the lead's option 2): which codecs this computer decodes in hardware, asked once a run in the HEVC
+ * question's own hidden page. The question is one fixed piece of code: its media types are an allow-listed set,
+ * never anything from a file's metadata or its path.
+ */
+
+/** The question exactly as it is asked: a change to it is a change to this pin. */
+const PINNED = `Promise.all(['video/mp4; codecs="avc1.640034"', 'video/mp4; codecs="hvc1.1.6.L156.B0"', 'video/mp4; codecs="hvc1.2.4.L156.B0"', 'video/mp4; codecs="vp09.00.52.08"', 'video/mp4; codecs="vp09.02.52.10"', 'video/mp4; codecs="av01.0.13M.08"', 'video/mp4; codecs="av01.0.13M.10"'].map((contentType) => navigator.mediaCapabilities.decodingInfo({ type: 'file', video: { contentType, width: 3840, height: 2160, bitrate: 20000000, framerate: 60 } }).then((said) => (typeof said.powerEfficient === 'boolean' ? said.powerEfficient : null), () => null)))`;
+
+/** What CI's machines said (n-video4k.md): Windows decodes everything in software; the Mac VM only HEVC in hardware. */
+const WINDOWS_CI = [false, false, false, false, false, false, false];
+const MAC_VM = [false, true, null, false, false, false, false];
+
+describe('the decode question is fixed', () => {
+  it('is exactly the pinned code, with no part made at run time', () => {
+    expect(DECODE_HARDWARE_SCRIPT).toBe(PINNED);
+    // Written out whole in its source: a template literal with no substitution, not built from anything.
+    const source = readFileSync(join(__dirname, 'decode-hardware.ts'), 'utf8');
+    const declared = /export const DECODE_HARDWARE_SCRIPT =\s*`([^`]*)`;/u.exec(source);
+    expect(declared?.[1]).toBe(PINNED);
+    expect(declared?.[1]).not.toContain('${');
+  });
+  it('asks of the allow-listed media types only, in their order', () => {
+    const asked = [...DECODE_HARDWARE_SCRIPT.matchAll(/'(video\/[^']*)'/gu)].map((m) => m[1]);
+    expect(asked).toEqual(DECODE_PROFILE_NAMES.map((name) => DECODE_PROFILES[name]));
+    expect(Object.keys(DECODE_PROFILES)).toEqual([...DECODE_PROFILE_NAMES]);
+    for (const type of asked) expect(type).toMatch(/^video\/mp4; codecs="[a-z0-9]+(\.[A-Za-z0-9]+)+"$/u);
+  });
+  it('runs that code and nothing else, once', async () => {
+    const run = vi.fn(() => Promise.resolve(MAC_VM));
+    await askDecodeHardware(run);
+    expect(run).toHaveBeenCalledTimes(1);
+    expect(run).toHaveBeenCalledWith(PINNED);
+  });
+});
+
+describe("the page's answer", () => {
+  it("is each profile's power efficiency, as Chromium said it", async () => {
+    expect(await askDecodeHardware(() => Promise.resolve(WINDOWS_CI))).toEqual({
+      'h264-8': false,
+      'hevc-8': false,
+      'hevc-10': false,
+      'vp9-8': false,
+      'vp9-10': false,
+      'av1-8': false,
+      'av1-10': false,
+    });
+    // A profile Chromium could not say (null) is left unknown: it adds no case.
+    expect(await askDecodeHardware(() => Promise.resolve(MAC_VM))).toEqual({
+      'h264-8': false,
+      'hevc-8': true,
+      'vp9-8': false,
+      'vp9-10': false,
+      'av1-8': false,
+      'av1-10': false,
+    });
+  });
+  it('is not known (null) when the page fails, says something else, or is too late: the rule stays as it was', async () => {
+    const said = (value: unknown) => () => Promise.resolve(value);
+    expect(await askDecodeHardware(() => Promise.reject(new Error('Placeholder page gone')))).toBeNull();
+    expect(
+      await askDecodeHardware(() => {
+        throw new Error('Placeholder: object has been destroyed');
+      }),
+    ).toBeNull();
+    expect(await askDecodeHardware(said(null))).toBeNull();
+    expect(await askDecodeHardware(said('probably'))).toBeNull();
+    expect(await askDecodeHardware(said(WINDOWS_CI.slice(1)))).toBeNull();
+    expect(await askDecodeHardware(said([...WINDOWS_CI, false]))).toBeNull();
+    expect(await askDecodeHardware(said(['probably', ...WINDOWS_CI.slice(1)]))).toBeNull();
+    expect(await askDecodeHardware(() => new Promise<unknown>(() => undefined), 20)).toBeNull();
+  });
+});
+
+describe('the answer kept for the run', () => {
+  it('is null until told, then the first answer for good', () => {
+    const kept = new DecodeHardware();
+    expect(kept.now).toBeNull();
+    kept.tell(null);
+    expect(kept.now).toBeNull();
+    kept.tell({ 'vp9-8': false });
+    kept.tell({ 'vp9-8': true });
+    expect(kept.now).toEqual({ 'vp9-8': false });
+    expect(Object.isFrozen(kept.now)).toBe(true);
+  });
+});
+
+describe('the profile a video is asked by', () => {
+  it('is its codec and bit depth, only among those asked', () => {
+    expect(decodeProfileOf('h264', 'yuv420p')).toBe('h264-8');
+    expect(decodeProfileOf('h264', 'yuvj420p')).toBe('h264-8');
+    expect(decodeProfileOf('hevc', 'yuv420p')).toBe('hevc-8');
+    expect(decodeProfileOf('hevc', 'yuv420p10le')).toBe('hevc-10');
+    expect(decodeProfileOf('vp9', 'yuv420p')).toBe('vp9-8');
+    expect(decodeProfileOf('vp9', 'yuv420p10le')).toBe('vp9-10');
+    expect(decodeProfileOf('av1', 'yuv420p')).toBe('av1-8');
+    expect(decodeProfileOf('av1', 'yuv420p10be')).toBe('av1-10');
+    // Not asked: none (Chromium decodes a VP9 with transparency in software whatever it says of VP9).
+    expect(decodeProfileOf('vp9', 'yuva420p')).toBeNull();
+    expect(decodeProfileOf('h264', 'yuv420p10le')).toBeNull();
+    expect(decodeProfileOf('hevc', 'yuv422p10le')).toBeNull();
+    expect(decodeProfileOf('vp8', 'yuv420p')).toBeNull();
+    expect(decodeProfileOf('prores', 'yuv422p10le')).toBeNull();
+  });
+});

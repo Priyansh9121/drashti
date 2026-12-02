@@ -1,0 +1,274 @@
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import type { DetailsRow } from '../media/media-details';
+import type { CopyOptions, FitResult } from './convert-service';
+import type { DecodeAnswer } from './decode-hardware';
+import type { MediaInfo } from './plan';
+import type { ProxyComputer } from './proxy-plan';
+import { ProxyService, type ProxyDeps } from './proxy-service';
+
+/*
+ * N34 (alpha.27, the lead's option 2) in the service: a copy wanted only because this computer decodes the video's
+ * codec in software never refuses, delays or blocks a showing (the original plays until the copy is ready); not
+ * knowing the codec answer leaves today's rule exactly as it was; and today's rule still refuses where it did.
+ * Node only: FFmpeg is stood in for by a fake conversion that reports what the header read would.
+ */
+
+const SOURCE_SHA = 'a'.repeat(64);
+const COPY_SHA = 'b'.repeat(64);
+const VP9_4K = (fps: number): { info: MediaInfo; words: string } => ({
+  info: {
+    container: 'matroska,webm',
+    durationMs: 8000,
+    video: { codec: 'vp9', pixFmt: 'yuv420p', width: 3840, height: 2160, still: false },
+    audio: null,
+  },
+  words: `Input #0, matroska,webm, from 'placeholder.webm':\n  Duration: 00:00:08.00, start: 0.000000, bitrate: 20000 kb/s\n  Stream #0:0: Video: vp9 (Profile 0), yuv420p(tv), 3840x2160, SAR 1:1 DAR 16:9, ${String(fps)} fps, ${String(fps)} tbr, 1k tbn (default)\n`,
+});
+const fast = (decodes: DecodeAnswer | null): ProxyComputer => ({
+  logicalCores: 4,
+  softwareVideo: false,
+  decodes,
+});
+const TWO_CORES: ProxyComputer = { logicalCores: 2, softwareVideo: false, decodes: null };
+const VP9_SOFT = fast({ 'vp9-8': false, 'h264-8': true, 'hevc-8': true });
+
+const cleanup: (() => void)[] = [];
+afterEach(() => {
+  for (const close of cleanup.splice(0).reverse()) close();
+});
+
+/** A library of one 4K VP9 and, once made, its copy; the conversion is a fake that holds until told to finish. */
+function library(header: { info: MediaInfo; words: string }) {
+  const dir = mkdtempSync(join(tmpdir(), 'drashti-codec-copy-'));
+  cleanup.push(() => {
+    rmSync(dir, { recursive: true, force: true });
+  });
+  writeFileSync(join(dir, 'source.webm'), 'placeholder source');
+  const rows = new Map<string, DetailsRow>();
+  const row = (path: string, sha256: string): DetailsRow => ({
+    name: path,
+    kind: 'video',
+    path,
+    sha256,
+    bytes: 1,
+    missing: false,
+    deleted: false,
+    playable: true,
+    format: null,
+    durationMs: 8000,
+    importedAt: null,
+    importedFrom: null,
+    convertedTo: null,
+    copyOf: null,
+    playCount: 0,
+    lastPlayedAt: null,
+  });
+  rows.set('source', row('source.webm', SOURCE_SHA));
+  const addCopy = () => {
+    writeFileSync(join(dir, 'copy.mp4'), 'placeholder copy');
+    rows.set('copy', row('copy.mp4', COPY_SHA));
+  };
+  let finish: (() => void) | null = null;
+  const queued: string[][] = [];
+  const conversions = {
+    saveCopy(_source: string, _dest: string, _info: MediaInfo, copy: CopyOptions) {
+      const done = (async (): Promise<FitResult> => {
+        await Promise.resolve();
+        const verdict = copy.inspect?.(header.info, { words: header.words, more: [] });
+        if (verdict === false) return { ok: true, copy: null };
+        if (typeof verdict === 'string') return { ok: false, message: verdict };
+        const tmp = join(dir, 'copy-in-progress.mp4');
+        queued.push(copy.args(tmp));
+        copy.progress?.(0.5);
+        await new Promise<void>((resolve) => {
+          finish = resolve;
+        });
+        writeFileSync(tmp, 'placeholder copy');
+        const made: MediaInfo = {
+          ...header.info,
+          video: { codec: 'h264', pixFmt: 'yuv420p', width: 1920, height: 1080, still: false },
+        };
+        const issue = copy.validate?.(made);
+        if (typeof issue === 'string' && issue) return { ok: false, message: issue };
+        await copy.preparePublish?.(tmp, new AbortController().signal);
+        copy.beforePublish?.(tmp, _dest);
+        return { ok: true, copy: tmp };
+      })();
+      return { id: `job-${String(queued.length)}`, done };
+    },
+    cancelFile: () => true,
+  };
+  let kept: unknown = null;
+  const deps = (computer: () => ProxyComputer): ProxyDeps => ({
+    mediaDir: dir,
+    row: (id) => rows.get(id) ?? null,
+    sourceIds: () => ['source'],
+    computer,
+    idle: () => true,
+    conversions: conversions as unknown as ProxyDeps['conversions'],
+    kept: {
+      load: () => kept,
+      save: (value: unknown) => {
+        kept = JSON.parse(JSON.stringify(value)) as unknown;
+      },
+    },
+    register: () => {
+      addCopy();
+      return Promise.resolve('copy');
+    },
+  });
+  const open = (computer: () => ProxyComputer) => {
+    const service = new ProxyService(deps(computer));
+    cleanup.push(() => {
+      service.close();
+    });
+    service.resume();
+    return service;
+  };
+  return {
+    open,
+    addCopy,
+    queued,
+    finish: () => finish?.(),
+    kept: () => kept,
+    setKept: (value: unknown) => {
+      kept = value;
+    },
+  };
+}
+const state = (service: ProxyService) => {
+  const got = service.get('source');
+  if (!got.ok) throw new Error(got.message);
+  return got.proxy;
+};
+
+describe('a 4K60 VP9 on a computer that decodes VP9 only in software', () => {
+  it('gets a 1080p copy while idle, and every showing plays the original until it is ready, then the copy', async () => {
+    const lib = library(VP9_4K(60));
+    const service = lib.open(() => VP9_SOFT);
+    await vi.waitFor(() => {
+      expect(state(service)).toMatchObject({ state: 'preparing', required: true });
+    });
+    // Never refused, never held: the original plays meanwhile.
+    expect(service.readyFor('source')).toEqual({ mediaId: 'source', message: null });
+    expect(lib.queued).toHaveLength(1);
+    expect(lib.queued[0]).toContain('-threads');
+    lib.finish();
+    await vi.waitFor(() => {
+      expect(state(service)).toMatchObject({
+        state: 'ready',
+        readyMediaId: 'copy',
+        width: 1920,
+        height: 1080,
+      });
+    });
+    expect(service.readyFor('source')).toEqual({ mediaId: 'copy', message: null });
+    expect(service.sourceOf('copy')).toBe('source');
+  });
+  it('makes none at 30 fps, nor where Chromium says VP9 is power-efficient', async () => {
+    const thirty = library(VP9_4K(30));
+    const atThirty = thirty.open(() => VP9_SOFT);
+    await vi.waitFor(() => {
+      expect(state(atThirty)).toMatchObject({ state: 'not-needed', readyMediaId: 'source' });
+    });
+    expect(thirty.queued).toEqual([]);
+    expect(atThirty.readyFor('source')).toEqual({ mediaId: 'source', message: null });
+    const efficient = library(VP9_4K(60));
+    const hardware = efficient.open(() => fast({ 'vp9-8': true, 'h264-8': true }));
+    expect(state(hardware)).toMatchObject({ state: 'not-needed', readyMediaId: 'source' });
+    expect(hardware.readyFor('source')).toEqual({ mediaId: 'source', message: null });
+    await new Promise((resolve) => setTimeout(resolve, 30));
+    expect(efficient.queued).toEqual([]);
+    expect(efficient.kept()).toBeNull();
+  });
+});
+
+describe('the fallback when the codec answer is not known', () => {
+  it('is today’s rule, unchanged: nothing is checked or made on a computer that is not slow', async () => {
+    const lib = library(VP9_4K(60));
+    const service = lib.open(() => fast(null));
+    expect(state(service)).toMatchObject({ state: 'not-needed', required: false, readyMediaId: 'source' });
+    expect(service.readyFor('source')).toEqual({ mediaId: 'source', message: null });
+    await new Promise((resolve) => setTimeout(resolve, 30));
+    expect(lib.queued).toEqual([]);
+    expect(lib.kept()).toBeNull();
+  });
+  it('still refuses a showing on a two-core computer while its copy prepares, as today', async () => {
+    const lib = library(VP9_4K(25));
+    const service = lib.open(() => TWO_CORES);
+    await vi.waitFor(() => {
+      expect(state(service)).toMatchObject({ state: 'preparing', required: true });
+    });
+    expect(service.readyFor('source').mediaId).toBeNull();
+    lib.finish();
+    await vi.waitFor(() => {
+      expect(service.readyFor('source')).toEqual({ mediaId: 'copy', message: null });
+    });
+  });
+});
+
+describe('a later run with another answer', () => {
+  it('leaves a codec copy out once Chromium says the codec is power-efficient, and the original plays', async () => {
+    const lib = library(VP9_4K(60));
+    const first = lib.open(() => VP9_SOFT);
+    await vi.waitFor(() => {
+      expect(state(first)).toMatchObject({ state: 'preparing' });
+    });
+    lib.finish();
+    await vi.waitFor(() => {
+      expect(first.readyFor('source').mediaId).toBe('copy');
+    });
+    first.close();
+    // Still a computer with a codec in software (AV1), so the gate is on: the VP9 copy is left out.
+    const updated = lib.open(() => fast({ 'vp9-8': true, 'av1-8': false }));
+    expect(state(updated)).toMatchObject({ state: 'not-needed', readyMediaId: 'source' });
+    expect(updated.readyFor('source')).toEqual({ mediaId: 'source', message: null });
+    updated.close();
+    // A two-core run uses the same copy, as today's rule would have made it.
+    const slowRun = lib.open(() => TWO_CORES);
+    expect(slowRun.readyFor('source')).toEqual({ mediaId: 'copy', message: null });
+  });
+  it('checks again, under today’s rule, a 4K video the codec gate left alone', async () => {
+    const lib = library(VP9_4K(30));
+    const first = lib.open(() => VP9_SOFT);
+    await vi.waitFor(() => {
+      expect(state(first)).toMatchObject({ state: 'not-needed' });
+    });
+    first.close();
+    const slowRun = lib.open(() => TWO_CORES);
+    await vi.waitFor(() => {
+      expect(state(slowRun)).toMatchObject({ state: 'preparing', required: true });
+    });
+    expect(slowRun.readyFor('source').mediaId).toBeNull();
+  });
+  it('reads a list kept before alpha.27 as before: its copy is used under today’s rule only', async () => {
+    const lib = library(VP9_4K(60));
+    lib.addCopy();
+    lib.setKept([
+      {
+        mediaId: 'source',
+        sha: SOURCE_SHA,
+        required: true,
+        readyId: 'copy',
+        copySha: COPY_SHA,
+        width: 1920,
+        height: 1080,
+        stopped: false,
+      },
+    ]);
+    // What the codec gate would make of it is not known (no frame rate kept): left as a computer that is not slow
+    // left it before, never checked or made again.
+    const codecRun = lib.open(() => VP9_SOFT);
+    expect(state(codecRun)).toMatchObject({ state: 'not-needed', readyMediaId: 'source' });
+    expect(codecRun.readyFor('source')).toEqual({ mediaId: 'source', message: null });
+    await new Promise((resolve) => setTimeout(resolve, 30));
+    expect(lib.queued).toEqual([]);
+    codecRun.close();
+    const slowRun = lib.open(() => TWO_CORES);
+    expect(state(slowRun)).toMatchObject({ state: 'ready', readyMediaId: 'copy' });
+    expect(slowRun.readyFor('source')).toEqual({ mediaId: 'copy', message: null });
+  });
+});
