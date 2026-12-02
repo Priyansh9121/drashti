@@ -2654,6 +2654,16 @@ export class ShowEngine {
   }
 
   /**
+   * A jump the operator asks for on the background (Back or Forward 15 s, a marker) ends a crossfade, as the time
+   * bar's Move does (mount's C1, the lead's option 1, 2 Dec 2026): a crossfade's pictures are no longer jumped to catch
+   * up inside it (the lead's ruling (a), S5), so left in the fade the picture would be eased at 8% toward a place up
+   * to 15 s away while its sound jumped there. Ended, every page puts picture and sound there together.
+   */
+  private endFadeForJump(): EngineAction[] {
+    return this.state.videoCrossfade ? [{ type: 'videoCrossfade/set', fade: null }] : [];
+  }
+
+  /**
    * Back 15 s or Forward 15 s (Session 50) on the background video or the sound playing: a jump,
    * made as a jump to a marker is (the layer's seek), so every screen, the audio player, the nodes and the
    * stream play on from there in step. At the end, the end does what it always does: a looping file goes
@@ -2680,6 +2690,7 @@ export class ShowEngine {
         ok: true,
         actions: [
           { type: 'background/set', background: { ...bg, seek: { at: now, toMs: to.toMs, ...held } } },
+          ...this.endFadeForJump(),
         ],
       };
     }
@@ -3402,7 +3413,10 @@ export class ShowEngine {
         const bg = this.state.layers.background;
         if (bg?.kind !== 'media')
           return { ok: false, error: 'unknown-marker', message: 'Nothing is playing there' };
-        return { ok: true, actions: [{ type: 'background/set', background: { ...bg, seek } }] };
+        return {
+          ok: true,
+          actions: [{ type: 'background/set', background: { ...bg, seek } }, ...this.endFadeForJump()],
+        };
       }
       case 'skip':
         return this.skip(command.layer, command.jump);

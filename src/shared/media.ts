@@ -393,12 +393,21 @@ export const FADE_SOUND_LIMITS: CorrectionLimits = { jumpOver: 0.5, maxRateChang
  */
 export const STREAM_SOUND_LIMITS: CorrectionLimits = { jumpOver: 0.5, maxRateChange: 0.08 };
 /**
- * A crossfade's two pictures, on every page (lead 2's QF-1, a22-fade-picture): out of step, by the sound's own numbers
- * (QA23-FADE-2), so the stream's picture and its sound come back alike. A jump freezes a picture until it lands: on CI's
- * two-core Windows 0.1 to 1 s, and landing behind it was aimed again at once, through the whole fade
- * (a22-fade-1124-103850-84620: the hall's pictures 0.6 to 3 s of each 2 s fade). render/picture-fade.ts.
+ * A crossfade's two pictures, on every page (lead 2's QF-1, a22-fade-picture): out of step, brought back by the sound's
+ * own speed (QA23-FADE-2), up to 8% faster or slower. A jump freezes a picture until it lands: on CI's two-core Windows
+ * 0.1 to 1 s, and landing behind it was aimed again at once, through the whole fade (a22-fade-1124-103850-84620: the
+ * hall's pictures 0.6 to 3 s of each 2 s fade). So a picture is no longer jumped to catch up inside a crossfade (the
+ * lead's ruling (a), 2 Dec 2026, S5: a picture whose clock Chromium paused in a fade, its sound run dry on a busy
+ * two-core PC, was jumped past half a second and stood still there); whatever is left is put right by its own limits
+ * once the fade is over. The stream's own sound in a fade still jumps past half a second (FADE_SOUND_LIMITS), so past
+ * that the two come back differently: the sound at once, the picture at 8%. A jump the operator asks for (Back or
+ * Forward 15 s, a marker, the time bar's Move) ends the crossfade (main/engine/show-engine.ts), so its picture and
+ * sound land there together. render/picture-fade.ts.
  */
-export const FADE_PICTURE_LIMITS: CorrectionLimits = FADE_SOUND_LIMITS;
+export const FADE_PICTURE_LIMITS: CorrectionLimits = {
+  jumpOver: Number.POSITIVE_INFINITY,
+  maxRateChange: FADE_SOUND_LIMITS.maxRateChange,
+};
 
 /**
  * How to bring a playing file back in step. Far out (a stall, a reload):

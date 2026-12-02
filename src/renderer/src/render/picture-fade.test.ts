@@ -15,7 +15,8 @@ import { startPlayback } from './playback';
 
 /*
  * A crossfade's two pictures (lead 2's QF-1, a22-fade-picture), on every page: out of step, brought back by speed and
- * not by jumps, from the crossfade's state to its end, by the sound's numbers. On CI's two-core Windows
+ * not by jumps, from the crossfade's state to its end, at the sound's speed, and no longer jumped to catch up inside a
+ * crossfade (the lead's ruling (a), S5). On CI's two-core Windows
  * (a22-fade-1124-103850-84620) the outgoing picture's own time ran at 0.3 to 0.8 of the clock between jumps (its muted
  * sound's stand-in sink, pulled late on a busy thread), was jumped past a quarter of a second, landed 0.1 to 1 s later
  * still behind and was aimed again at once: frozen for most of each 2 s fade on the hall, LIVE and the stream. A
@@ -225,9 +226,13 @@ describe('a crossfade’s two pictures: whether and when they are brought back b
     expect(crossfadeOf(fade, { key: slotKey(input), layer: input })).toBeNull();
   });
 
-  it('a picture already playing or prepared as its crossfade comes is eased by the sound’s numbers through it, then not', () => {
-    expect(FADE_PICTURE_LIMITS).toEqual(FADE_SOUND_LIMITS);
-    expect(FADE_PICTURE_LIMITS).toEqual({ jumpOver: 0.5, maxRateChange: 0.08 });
+  it('a picture already playing or prepared as its crossfade comes is eased by the sound’s speed through it, no longer jumped to catch up, then not', () => {
+    expect(FADE_PICTURE_LIMITS.maxRateChange).toBe(FADE_SOUND_LIMITS.maxRateChange);
+    expect(FADE_PICTURE_LIMITS).toEqual({ jumpOver: Number.POSITIVE_INFINITY, maxRateChange: 0.08 });
+    expect(FADE_SOUND_LIMITS, 'the stream’s own sound in a fade keeps its half second').toEqual({
+      jumpOver: 0.5,
+      maxRateChange: 0.08,
+    });
     let now = START;
     let pair: VideoCrossfade | null = null;
     const ease = pictureEase(
@@ -360,9 +365,9 @@ describe('a crossfade’s picture on a slow computer, played by startPlayback wi
   // sound (each page decodes its pictures and their sound on one Media thread, not run on a busy two-core PC) and
   // Chromium paused their clocks until it refilled: the hall's incoming picture fell 0.566 s behind, was jumped past the
   // fade's half second and stood still in the fade. Nothing on the page can unpause Chromium's clock. The lead's ruling
-  // (a), 2 Dec: inside a crossfade a picture only eases toward its clock, never jumps; a lag still left is put right by
-  // the normal rule once the fade is over.
-  it('the incoming one, its clock paused 0.7 s in the fade (its sound run dry), is never jumped in it: put right by the normal rule after', () => {
+  // (a), 2 Dec: a picture is no longer jumped to catch up inside a crossfade, only eased toward its clock; a lag still
+  // left is put right by the normal rule once the fade is over.
+  it('the incoming one, its clock paused 0.7 s in the fade (its sound run dry), is no longer jumped to catch up in it: put right by the normal rule after', () => {
     const v = new SlowPicture(30, { seekMs: 100, moveLateMs: 37 });
     const go = START + 3000;
     const pair: { now: VideoCrossfade | null } = { now: null };
@@ -399,7 +404,7 @@ describe('a crossfade’s picture on a slow computer, played by startPlayback wi
     s.stop();
   });
 
-  it('the outgoing one, its clock paused 0.7 s in the fade, is never jumped in it either', () => {
+  it('the outgoing one, its clock paused 0.7 s in the fade, is no longer jumped to catch up in it either', () => {
     const v = new SlowPicture(30, { seekMs: 232 });
     const pair: { now: VideoCrossfade | null } = { now: null };
     const s = played(v, pair, START);

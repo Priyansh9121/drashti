@@ -6,13 +6,14 @@ import { fadeClock } from './cue-clock';
 
 /*
  * A crossfade's two pictures, on every page (lead 2's QF-1, the next release; a22-fade-picture). Out of step, they are
- * brought back by speed and not by jumps, by the sound's own numbers (shared/media.ts FADE_PICTURE_LIMITS: up to 8%
- * faster or slower, a jump only past half a second), from the crossfade's state to its end; outside fades nothing
- * changes. A jump freezes a picture until it lands: on CI's two-core Windows (a22-fade-1124-103850-84620) a fade's
- * outgoing picture, its own time running at 0.3 to 0.8 of the clock (its muted sound's stand-in sink, pulled late on a
- * busy thread), was jumped past a quarter of a second, landed 0.1 to 1 s later still behind and was aimed again at once,
- * so the hall's, LIVE's and the stream page's pictures stood still for 0.6 to 4.4 s of each 2 s fade. By speed it moves
- * on throughout, a little behind at most, and no seek's decoding from a keyframe is spent on three pages at once.
+ * brought back by speed and not by jumps, by the sound's own speed (shared/media.ts FADE_PICTURE_LIMITS: up to 8%
+ * faster or slower), from the crossfade's state to its end: no longer jumped to catch up inside a crossfade; what is
+ * left once it is over is put right as ever (the lead's ruling (a), S5). Outside fades nothing changes. A jump freezes
+ * a picture until it lands: on CI's two-core Windows (a22-fade-1124-103850-84620) a fade's outgoing picture, its own
+ * time running at 0.3 to 0.8 of the clock (its muted sound's stand-in sink, pulled late on a busy thread), was jumped
+ * past a quarter of a second, landed 0.1 to 1 s later still behind and was aimed again at once, so the hall's, LIVE's
+ * and the stream page's pictures stood still for 0.6 to 4.4 s of each 2 s fade. By speed it moves on throughout, a
+ * little behind at most, and no seek's decoding from a keyframe is spent on three pages at once.
  * render/playback.ts's `ease` does it; render/BackgroundMedia.tsx asks for it.
  *
  * And its clock (the owner's QA23-FADE-6, "Try B in parallel (Rec.)"): from its crossfade's state on, a picture's sound
