@@ -113,3 +113,59 @@ export function libraryInput(...kinds: [LibraryKind, ...LibraryKind[]]): string[
     [...new Set(kinds.flatMap((kind) => READERS[kind]))].join(','),
   ];
 }
+
+/*
+ * A file read under the name its owner gave it (the lead's N09, alpha.27). A library copy is named by its hash, but
+ * import reads a chosen picture before it is copied in (media-store.ts judgePicture). FFmpeg's image2 reader takes a
+ * picture's name that is a numbered sequence's (`Scan%03d.tif`) by the name alone, without opening the file, and
+ * then reads the files it numbers (Scan000.tif, Scan001.tif… beside it) in its place. `-pattern_type none` has it
+ * read the file itself. It is given only for such a name: FFmpeg refuses the option ("Option pattern_type not
+ * found") when another reader takes the file, so a name that is not a sequence's, or any other name with a %, is
+ * read as before.
+ */
+
+/**
+ * The extensions Drashti takes that the bundled FFmpeg's image2 takes by the name alone when it is a sequence's (as
+ * tried for each in ffmpeg-input.test.ts; any case). Not gif, heic, heif, avif, jfif, jpe, pjpeg, pjp, apng, ico or
+ * psd, nor a video's or a sound's: FFmpeg opens those and reads what is in them.
+ */
+const IMAGE2_BY_NAME = new Set(['jpg', 'jpeg', 'png', 'bmp', 'tif', 'tiff', 'webp', 'tga', 'jp2', 'j2k']);
+
+/** The most a width (the 3 of %3d) may be read to before FFmpeg gives up on the name: INT_MAX / 10 - 255. */
+const WIDTH_MOST = Math.floor(2_147_483_647 / 10) - 255;
+
+/**
+ * Whether FFmpeg takes this path as a numbered sequence's (its av_filename_number_test): exactly one %d, of any width
+ * (%3d, %03d), and every other % in the whole path doubled (%%, or %5%). `50%.png`, `a%%b.png`, two %d, or a lone %
+ * in a folder's name are not.
+ */
+function sequenceName(path: string): boolean {
+  const PERCENT = 37;
+  const ZERO = 48;
+  const NINE = 57;
+  const D = 100;
+  let found = false;
+  for (let i = 0; i < path.length; ) {
+    if (path.charCodeAt(i++) !== PERCENT) continue;
+    let width = 0;
+    for (let c = path.charCodeAt(i); c >= ZERO && c <= NINE; c = path.charCodeAt(++i)) {
+      if (width >= WIDTH_MOST) return false;
+      width = width * 10 + c - ZERO;
+    }
+    const after = path.charCodeAt(i++);
+    if (after === PERCENT) continue;
+    if (after !== D || found) return false;
+    found = true;
+  }
+  return found;
+}
+
+/**
+ * The input option a file read under its owner's name needs besides libraryInput (with the picture readers, so image2
+ * among them): `-pattern_type none` when image2 would take its name as a sequence's, nothing otherwise.
+ */
+export function ownNameInput(file: string): string[] {
+  const dot = file.lastIndexOf('.');
+  const ext = dot < 0 ? '' : file.slice(dot + 1).toLowerCase();
+  return IMAGE2_BY_NAME.has(ext) && sequenceName(file) ? ['-pattern_type', 'none'] : [];
+}

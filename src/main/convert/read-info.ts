@@ -1,5 +1,5 @@
 import { type ChildProcess, spawn } from 'node:child_process';
-import { libraryInput } from '../media/ffmpeg-input';
+import { libraryInput, ownNameInput } from '../media/ffmpeg-input';
 import { ffmpegEnv } from '../stream/worker/ffmpeg-env';
 import { type MediaInfo, parseFfmpegInfo } from './plan';
 
@@ -23,7 +23,9 @@ export function readInfo(
   options: { timeoutMs?: number; onSpawn?(child: ChildProcess): void } = {},
 ): Promise<MediaInfo & { timedOut?: true }> {
   return new Promise((resolve) => {
-    const child = spawn(ffmpeg, ['-hide_banner', ...libraryInput('image', 'video', 'audio'), '-i', file], {
+    // A file on its way in still has its owner's name: a picture's that is a numbered sequence's is read as itself.
+    const input = [...libraryInput('image', 'video', 'audio'), ...ownNameInput(file)];
+    const child = spawn(ffmpeg, ['-hide_banner', ...input, '-i', file], {
       windowsHide: true,
       env: ffmpegEnv(),
     });
