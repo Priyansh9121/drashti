@@ -14,7 +14,10 @@ import './splitter-forced-colors.css';
  * owner shows it clamped and keeps it, so a wider window brings it back (U02).
  */
 
-/** A 24 px target reaches 4 px into a protected preceding edge and takes 20 px between the columns. */
+/**
+ * A column splitter's own room between the columns (variant 'column'): its 24 px target takes 20 px and reaches 4 px
+ * back over the column before it, whose end keeps those 4 px empty (ui/splitter-targets.css).
+ */
 export const COLUMN_SPLITTER_SPACE = 20;
 
 const STEP = 16;
@@ -28,6 +31,7 @@ export function Splitter({
   defaultValue,
   label,
   orientation = 'vertical',
+  variant,
   grow = 1,
   className,
   ...data
@@ -41,6 +45,12 @@ export function Splitter({
   label: string;
   /** vertical: a handle between columns (moves left and right); horizontal: between rows. */
   orientation?: 'vertical' | 'horizontal';
+  /**
+   * column: a handle between the operator window's columns (operator/Layout.tsx), a 24 px target in 20 px of its own
+   * that reaches 4 px over the column before it, which must keep those 4 px empty. Without it a vertical handle is an
+   * 8 px band over both panels' edges that takes no room, as a horizontal one is.
+   */
+  variant?: 'column';
   /** 1: moving right (or down) makes the panel bigger; -1: smaller. */
   grow?: 1 | -1;
   className?: string;
@@ -99,7 +109,11 @@ export function Splitter({
       onKeyDown={onKeyDown}
       className={cx(
         'group relative z-10 shrink-0 touch-none',
-        vertical ? 'splitter-column-target cursor-col-resize' : '-my-1 h-2 cursor-row-resize',
+        vertical
+          ? variant === 'column'
+            ? 'splitter-column-target cursor-col-resize'
+            : '-mx-1 w-2 cursor-col-resize'
+          : '-my-1 h-2 cursor-row-resize',
         className,
       )}
       {...data}
