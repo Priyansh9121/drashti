@@ -332,7 +332,12 @@ export function ChatContentsView({
           )}
           {/* One height, empty or full (a22-review-chat O-S1): a message coming in never moves Timers, Lower Thirds
               and the tools under the section while the operator's pointer is on them. */}
-          <div className={MESSAGES_BOX} data-testid="chat-messages-box">
+          <div
+            className={MESSAGES_BOX}
+            // Seen whole or not at all under a still LIVE block in a short window (operator/live-stand.ts).
+            data-live-whole=""
+            data-testid="chat-messages-box"
+          >
             {view.messages.length === 0 ? <ChatEmpty operateOnly={operateOnly} /> : <Messages view={view} />}
           </div>
           <Composer draft={draft} onDraft={onDraft} />

@@ -130,12 +130,16 @@ export function LivePreview({ bars = false }: { bars?: boolean } = {}) {
     if (warming) return;
     return preloadStudioFontsOnceDrawn();
   }, [warming]);
+  // Keep the frame at the controls' full width. A short window uses a shallower box, with the whole canvas
+  // fitted inside it, so it releases section room without changing the frame's edges or cropping the picture.
+  const pictureBox =
+    'relative aspect-video w-full [@media(max-height:740px)]:aspect-auto [@media(max-height:740px)]:h-28';
   const picture = (
     <>
       {/* The same scene as the outputs: if it fails as it draws, the preview is black (the rest of
             the window carries on) and tries again with the next change (Session 23). */}
-      <SceneBoundary resetKey={rev} fallbackClassName="aspect-video w-full bg-black">
-        <PlacedInParent content={canvas} mode="fit" className="relative aspect-video w-full">
+      <SceneBoundary resetKey={rev} fallbackClassName={cx(pictureBox, 'bg-black')}>
+        <PlacedInParent content={canvas} mode="fit" className={pictureBox}>
           {warming && (
             <WarmUp
               page="live"
@@ -191,6 +195,7 @@ export function LivePreview({ bars = false }: { bars?: boolean } = {}) {
       <div
         className={cx(
           // The live border and its red underglow come and go in the same frame as the screens: no fade.
+          // Its full-width frame stays aligned with Back, Oops and Next up in every window.
           'relative overflow-hidden rounded-lg border-2 bg-black',
           somethingUp && !blackout ? 'border-live-edge shadow-live' : 'border-line-strong shadow-card',
         )}

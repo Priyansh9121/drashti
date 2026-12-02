@@ -455,8 +455,9 @@ function ProApp({ info }: { info: AppInfo | null }) {
                   2's cuestill): under Next, Back, Oops and the time bars, so the picture, they and the bars' Play and
                   Pause never move as either comes or goes (the card came above the picture, the buttons between it
                   and Next, 66 and 36 px); Go stays in sight at CI's 1024 × 645 with a video's bar up and every section
-                  open (video-cue-still.spec.ts). The bars keep their room while either is up (liverows), so a bar going
-                  never lifts Go, Cancel or + and −. Gone while both are empty, so it keeps no room at rest. */}
+                  open (video-cue-still.spec.ts). One wrapped bar's room is kept while bars or either control are up
+                  (alpha.25, liverows2), so the first, growing or extra bar never moves Go, Cancel or + and −. Extra
+                  bars scroll within it; no bars and no controls below them leave no kept room at rest. */}
                   <PlayingBars
                     className="px-3 pt-2"
                     under={
