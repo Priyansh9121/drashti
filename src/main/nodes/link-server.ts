@@ -139,7 +139,10 @@ const MAX_BODY = 4 * 1024;
 /** A node's report (x49): the most a report's call may be (its files as base64), and a little more. */
 const MAX_REPORT = ACCESS_REPORT.textChars + 256 * 1024;
 const MAX_FEED_MESSAGE = 512 * 1024;
-/** Before its hello a feed has proved nothing: a hello is a token and versions, so a larger frame is refused unread. */
+/**
+ * Before its hello a feed has proved nothing: a hello is a token and versions, so a larger frame is refused unparsed
+ * (ws has already received it, up to MAX_FEED_MESSAGE) and its socket ended.
+ */
 const MAX_HELLO_MESSAGE = 4 * 1024;
 const MAX_CLIENTS = 120;
 const MAX_CLIENTS_PER_ADDRESS = 4;
