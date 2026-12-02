@@ -11,7 +11,9 @@ import type { PowerMonitor } from 'electron';
  * - A signal that flaps (a loose charger, a processor at the edge of its thermal limit) is coalesced: its first
  *   change is said at once; after that, at most one line per signal each COALESCE_MS, said at the end of that time
  *   with where it then stood and how often it changed. The only timer is that one, set by a change; it holds nothing
- *   open (unref).
+ *   open (unref). The start reading opens no window: the first real change is said at once (ui1's N).
+ * - The window is timed by a monotonic clock (performance.now, as StopList's): a wall clock set back (the network's
+ *   time, or by hand after a sleep) never holds a change longer than COALESCE_MS (ui1's S).
  */
 
 /** Electron's powerMonitor, as far as the power log reads it (injected, so its units need no Electron). */
@@ -33,25 +35,28 @@ class Signal {
   private lastAt = Number.NEGATIVE_INFINITY;
   private timer: NodeJS.Timeout | null = null;
 
-  constructor(private readonly say: (line: string) => void) {}
+  constructor(
+    private readonly say: (line: string) => void,
+    /** A monotonic clock in ms. */
+    private readonly clock: () => number,
+  ) {}
 
-  /** Its first reading, at start: said, and the coalescing time starts. */
+  /** Its first reading, at start: said. It opens no coalescing window, so the first real change is said at once. */
   first(line: string): void {
     this.seen = line;
-    this.lastAt = Date.now();
     this.say(line);
   }
 
   /** What it says now; nothing when that is what it said last (not a change). */
-  now(line: string): void {
+  tell(line: string): void {
     if (line === this.seen) return;
     this.seen = line;
     this.changes += 1;
     if (this.timer) return;
-    const wait = this.lastAt + COALESCE_MS - Date.now();
+    const wait = this.lastAt + COALESCE_MS - this.clock();
     if (wait <= 0) {
       this.changes = 0;
-      this.lastAt = Date.now();
+      this.lastAt = this.clock();
       this.say(line);
       return;
     }
@@ -69,7 +74,7 @@ class Signal {
     if (this.changes === 0 || this.seen === null) return;
     const n = this.changes;
     this.changes = 0;
-    this.lastAt = Date.now();
+    this.lastAt = this.clock();
     this.say(`${this.seen} (it changed ${String(n)} ${n === 1 ? 'time' : 'times'} since its last line)`);
   }
 }
@@ -90,20 +95,22 @@ export function logPower(
   monitor: PowerSignals,
   say: (line: string) => void,
   platform: NodeJS.Platform,
+  /** A monotonic clock in ms (Drashti's own, as StopList's). */
+  now: () => number = () => performance.now(),
 ): () => void {
-  const power = new Signal(say);
-  const limit = new Signal(say);
-  const thermal = new Signal(say);
+  const power = new Signal(say, now);
+  const limit = new Signal(say, now);
+  const thermal = new Signal(say, now);
   const powerWords = (battery: boolean) => `Power: ${battery ? 'on battery' : 'on mains power'}`;
   const thermalWords = (state: unknown) => `Thermal state: ${thermalWord(state)}`;
 
   const battery = read(() => monitor.isOnBatteryPower());
   if (battery !== null) power.first(powerWords(battery));
   const onBattery = () => {
-    power.now(powerWords(true));
+    power.tell(powerWords(true));
   };
   const onMains = () => {
-    power.now(powerWords(false));
+    power.tell(powerWords(false));
   };
   monitor.on('on-battery', onBattery);
   monitor.on('on-ac', onMains);
@@ -117,7 +124,7 @@ export function logPower(
     const onLimit = (details: { limit?: unknown }) => {
       const percent = details.limit;
       if (typeof percent !== 'number' || !Number.isFinite(percent)) return;
-      limit.now(`Processor speed limit: ${String(Math.round(percent))}%`);
+      limit.tell(`Processor speed limit: ${String(Math.round(percent))}%`);
     };
     monitor.on('speed-limit-change', onLimit);
     stops.push(() => monitor.removeListener('speed-limit-change', onLimit));
@@ -128,7 +135,7 @@ export function logPower(
     const state = read(() => monitor.getCurrentThermalState());
     if (state !== null) thermal.first(thermalWords(state));
     const onThermal = (details: { state?: unknown }) => {
-      thermal.now(thermalWords(details.state));
+      thermal.tell(thermalWords(details.state));
     };
     monitor.on('thermal-state-change', onThermal);
     stops.push(() => monitor.removeListener('thermal-state-change', onThermal));
