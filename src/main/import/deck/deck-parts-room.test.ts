@@ -251,3 +251,78 @@ describe('the sentence names the operator’s own file, whichever import takes t
     expect(readdirSync(dir)).toEqual(['Opening.mp4']);
   });
 });
+
+describe('a part with no name of its own is named after the operator’s file, never the copy read (X06 follow-up)', () => {
+  const POSTER = 'ppt/media/image1.png';
+  const CHIME = 'ppt/media/media3.wav';
+  // Room enough on the made-up disk: these rows are about names, never the runner's own disk.
+  beforeEach(() => {
+    room.free = () => KEEP_FREE_BYTES + 10 * 1024 * KB;
+  });
+  /** The copy Drashti reads: a video and a sound with no name of their own, the video's poster, the slide's sound. */
+  function unnamedDeck(name: string): string {
+    const file = join(root, name);
+    writeFileSync(
+      file,
+      makeZip([
+        { name: 'ppt/slides/slide1.xml', data: '<p:sld/>' },
+        { name: VIDEO, data: Buffer.alloc(KB), deflate: true },
+        { name: SOUND, data: Buffer.alloc(KB), deflate: true },
+        { name: POSTER, data: Buffer.alloc(KB), deflate: true },
+        { name: CHIME, data: Buffer.alloc(KB), deflate: true },
+      ]),
+    );
+    return file;
+  }
+  /** Its one shown slide: the video (its poster with it), the sound, and the sound its transition plays. */
+  const unnamed = (videoName = '') =>
+    ({
+      slides: [
+        {
+          hidden: false,
+          deck: {
+            media: [
+              { kind: 'video', name: videoName, part: VIDEO, link: null, poster: POSTER },
+              { kind: 'audio', name: '', part: SOUND, link: null, poster: null },
+            ],
+            steps: [],
+            transition: { sound: { part: CHIME } },
+          },
+        },
+      ],
+    }) as unknown as PptxDeck;
+
+  it('taken out of the stored copy: each comes in under the operator’s deck’s name', async () => {
+    const files = await deckMediaFiles(unnamedDeck(STORED), unnamed(), dir, 'Sunday service.pptx');
+    expect(files.map((file) => file.slice(dir.length + 1)).sort()).toEqual([
+      'Sunday service sound 2.m4a',
+      'Sunday service video 1.mp4',
+    ]);
+    expect(readdirSync(dir).sort()).toEqual([
+      'Sunday service poster.png',
+      'Sunday service sound 2.m4a',
+      'Sunday service transition sound.wav',
+      'Sunday service video 1.mp4',
+    ]);
+  });
+
+  it('taken out of Keynote’s copy (keynote.pptx): under the Keynote file’s own name', async () => {
+    await deckMediaFiles(unnamedDeck('keynote.pptx'), unnamed(), dir, 'Sunday service.key');
+    expect(readdirSync(dir).sort()).toEqual([
+      'Sunday service poster.png',
+      'Sunday service sound 2.m4a',
+      'Sunday service transition sound.wav',
+      'Sunday service video 1.mp4',
+    ]);
+  });
+
+  it('a video with a name of its own keeps it, and its poster with it, as before', async () => {
+    await deckMediaFiles(unnamedDeck(STORED), unnamed('Opening'), dir, 'Sunday service.pptx');
+    expect(readdirSync(dir).sort()).toEqual([
+      'Opening poster.png',
+      'Opening.mp4',
+      'Sunday service sound 2.m4a',
+      'Sunday service transition sound.wav',
+    ]);
+  });
+});
