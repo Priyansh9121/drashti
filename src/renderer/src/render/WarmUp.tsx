@@ -29,6 +29,7 @@ import {
   motionPieces,
 } from '../../../shared/lower-third-styles';
 import { DEFAULT_LOWER_THIRD_LOOK } from '../../../shared/lower-thirds';
+import { paintStructuralWarmUp, StructuralWarmUp, structuralWarmSlot } from '../ui/structure-warm-up';
 import { engineNow, pauseClock } from './clock';
 import { deckTransitionFrame } from './transition-frame';
 import { drawBeforeFrames, framesOnTime } from './frames-on-time';
@@ -552,8 +553,8 @@ function primeNativeCovers(
     });
     made = { root, painted, width, height, copies };
   }
-  // Both surfaces are drawn, two frames at a time: one cannot hide the other's leading edge from the GPU.
-  const shown = Math.floor(frame / 2) % made.copies.length;
+  // Each native Cover has its own turn; the painted wide copy draws all four places before the structural copies.
+  const shown = structuralWarmSlot(frame);
   made.copies.forEach((copy, i) => {
     copy.box.style.visibility = i === shown ? 'visible' : 'hidden';
     if (copy.curve)
@@ -1053,6 +1054,7 @@ export function WarmUp({
   matte = null,
   hold = false,
   stop = false,
+  chipless = false,
   onDone,
   onEnded,
   onStopped,
@@ -1064,6 +1066,8 @@ export function WarmUp({
   matte?: 'fill' | 'key' | null;
   hold?: boolean;
   stop?: boolean;
+  /** Main told the LIVE page it draws without a graphics chip: its structural drawing is left out (nothing to warm). */
+  chipless?: boolean;
   onDone: () => void;
   onEnded?: (how: WarmUpEnd, ms: number) => void;
   onStopped?: () => void;
@@ -1145,6 +1149,7 @@ export function WarmUp({
   const [uiParent, setUiParent] = useState<HTMLElement | null>(null);
   const uiDrawing = useRef<HTMLDivElement | null>(null);
   const uiPainted = useRef<HTMLDivElement | null>(null);
+  const uiStructure = useRef<HTMLDivElement | null>(null);
   const uiCopies = useRef<NativeCoverCopies | null>(null);
   useLayoutEffect(() => {
     uiCopies.current = null;
@@ -1222,6 +1227,8 @@ export function WarmUp({
     // it before this step's frames would begin, so the clock it let go stays free for the show.
     if (step.phase === 'pictures' || (finished.current && step.phase !== 'settle')) return;
     let frame = 0;
+    // The existing three steady passes share their native drawing turns.
+    let uiFrame = 0;
     // False once this step is left (read through a function: the checker cannot follow the cleanup).
     const run = { live: true };
     const live = () => run.live;
@@ -1239,7 +1246,9 @@ export function WarmUp({
       const host = canvasHost.current;
       if (page === 'live' && step.phase === 'during' && tree && drawing && painted && host) {
         try {
-          uiCopies.current = primeNativeCovers(tree, host, drawing, painted, uiCopies.current, n);
+          const turn = uiFrame++;
+          uiCopies.current = primeNativeCovers(tree, host, drawing, painted, uiCopies.current, turn);
+          if (uiStructure.current) paintStructuralWarmUp(uiStructure.current, turn);
         } catch {
           finish('error');
         }
@@ -1292,6 +1301,14 @@ export function WarmUp({
       const steadyFrames = () => framesOnTime({ maxMs: MAX_MS, each, live: warming, keep });
       void (async () => {
         pauseClock(step.at);
+        // The native image needs its upload and a resumed draw, not two compositor cache hits.
+        // Two bounded frames in the existing source complete its four-frame turn; caps stay the same.
+        if (page === 'live' && uiParent) {
+          await new Promise<void>((ready) => {
+            drawBeforeFrames({ count: 2, each: () => each(uiFrame), live: warming, keep, ready });
+          });
+          if (!warming()) return;
+        }
         await steadyFrames();
         if (!warming()) return;
         // The screen's compositor decodes a big picture on its own after its first frames, drawing nothing of
@@ -1301,6 +1318,7 @@ export function WarmUp({
           ...(tree?.querySelectorAll('img') ?? []),
           ...(uiDrawing.current?.querySelectorAll('img') ?? []),
           ...(uiPainted.current?.querySelectorAll('img') ?? []),
+          ...(uiStructure.current?.querySelectorAll('img') ?? []),
         ];
         await Promise.all(drawn.map((img) => img.decode().catch(() => undefined)));
         if (!warming()) return;
@@ -1473,6 +1491,7 @@ export function WarmUp({
               inert
               style={{ position: 'absolute', inset: 0, zIndex: 0, pointerEvents: 'none' }}
             />
+            <StructuralWarmUp rootRef={uiStructure} chipless={chipless} />
           </Fragment>,
           uiParent,
         )}

@@ -1,6 +1,15 @@
 import './motion.css';
 import { sinceShowChanged } from '../engine/show-changed';
-import { duration, easing, leave, motionOff, QUIET_MS, tokenNumber } from './motion';
+import {
+  animateMotion,
+  duration,
+  easing,
+  leave,
+  motionOff,
+  motionTargetSafe,
+  QUIET_MS,
+  tokenNumber,
+} from './motion';
 
 /*
  * A section's fold (alpha.24, uimotion; the owner's QA24-UI-3: "a complete redesign doesnt have to move around
@@ -103,6 +112,8 @@ export function copyHeld(h: CopyHolds): boolean {
 /** The insides as the browser has them: their own animations. */
 export interface ArrivingBody {
   getAnimations(): readonly { finished: Promise<unknown>; animationName?: string }[];
+  ownerDocument?: Document;
+  removeAttribute?(name: string): void;
 }
 
 /**
@@ -113,24 +124,58 @@ export interface ArrivingBody {
  * stop, for a section folded or gone first.
  */
 export function whenArrived(body: ArrivingBody, done: () => void, latest = foldArrivalMs()): () => void {
+  const consume = () => {
+    // React may batch `done`. Remove the CSS trigger now, before a preference can re-enable it meanwhile.
+    for (const marker of ['data-fold', 'data-lively', 'data-structure']) body.removeAttribute?.(marker);
+  };
   // Its own CSS animations (a transition has no name): the arrival.
   const arriving = body.getAnimations().filter((a) => typeof a.animationName === 'string');
   if (arriving.length === 0) {
+    consume();
     done();
     return () => undefined;
   }
   let over = false;
+  let changes: MutationObserver | undefined;
+  const reduced = body.ownerDocument?.defaultView?.matchMedia('(prefers-reduced-motion: reduce)');
+  const clean = () => {
+    clearTimeout(timer);
+    changes?.disconnect();
+    reduced?.removeEventListener('change', end);
+  };
   const end = () => {
     if (over) return;
     over = true;
-    clearTimeout(timer);
+    clean();
+    consume();
     done();
   };
   const timer = setTimeout(end, latest);
+  const root = body.ownerDocument?.documentElement;
+  if (root) {
+    const attributes = ['data-interface-motion', 'data-chip'];
+    const initial = new Map(attributes.map((name) => [name, root.getAttribute(name)]));
+    changes = new MutationObserver((records) => {
+      // A cancelled pending CSS animation need not reject `finished` before the next IPC preference arrives.
+      // Include oldValue: an away-and-back change can be delivered in one batch with the initial value restored.
+      if (
+        records.some((record) => {
+          const name = record.attributeName;
+          return (
+            name !== null &&
+            (record.oldValue !== initial.get(name) || root.getAttribute(name) !== initial.get(name))
+          );
+        })
+      )
+        end();
+    });
+    changes.observe(root, { attributes: true, attributeOldValue: true, attributeFilter: attributes });
+    reduced?.addEventListener('change', end);
+  }
   void Promise.all(arriving.map((a) => a.finished)).then(end, end);
   return () => {
     over = true;
-    clearTimeout(timer);
+    clean();
   };
 }
 
@@ -241,15 +286,30 @@ function glideAfter(section: HTMLElement, clipper: HTMLElement | null, opening: 
   const time = duration(opening ? 'dur-open' : 'dur-exit') * tokenNumber('lively-time');
   const curve = easing(opening ? 'ease-out' : 'ease-in');
   requestAnimationFrame(() => {
-    if (holdsShowControl(parts)) return;
+    if (
+      newMotionNow() !== 'lively' ||
+      holdsShowControl(parts) ||
+      parts.slice(1).some((p) => p.matches(':hover, :focus-within'))
+    )
+      return;
     const by = glidesIn(before, at());
     parts.forEach((part, i) => {
       const from = by[i] ?? 0;
-      if (from === 0 || !part.isConnected) return;
-      part.animate([{ transform: `translateY(${String(from)}px)` }, { transform: 'none' }], {
-        duration: time,
-        easing: curve,
-      });
+      if (from === 0 || !motionTargetSafe(part)) return;
+      // Long folds keep intermediate keyframes no more than a third of the window apart.
+      const steps = Math.max(1, Math.ceil(Math.abs(from) / Math.max(1, innerHeight / 3)));
+      const frames = Array.from({ length: steps + 1 }, (_, step) => ({
+        transform: step === steps ? 'none' : `translateY(${String(from * (1 - step / steps))}px)`,
+      }));
+      animateMotion(
+        part,
+        frames,
+        {
+          duration: time,
+          easing: curve,
+        },
+        { allowed: () => newMotionNow() === 'lively', scope: part },
+      );
     });
   });
 }
@@ -265,7 +325,10 @@ export function pressFold(button: HTMLElement, opening: boolean, bodyId: string)
   const clipper = clipperOf(section);
   const body = opening ? null : document.getElementById(bodyId);
   // No copy where a show control could come under it, nor where the column will scroll back under it (copyHeld).
-  const held = body !== null && section !== null && copyHeld(copyHolds(section, body, clipper));
+  const held =
+    body !== null &&
+    section !== null &&
+    (!motionTargetSafe(body) || copyHeld(copyHolds(section, body, clipper)));
   const kind = body && section ? foldCopy(move, held) : null;
   if (body && kind) {
     const box = clipper?.getBoundingClientRect() ?? {

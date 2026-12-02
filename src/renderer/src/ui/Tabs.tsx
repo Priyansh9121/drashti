@@ -1,7 +1,7 @@
-import { useEffect, useLayoutEffect, useRef, useState } from 'react';
-import type { KeyboardEvent, ReactNode } from 'react';
+import { useLayoutEffect, useRef, useState } from 'react';
+import type { KeyboardEvent, ReactNode, RefObject } from 'react';
 import { cx } from './cx';
-import { newMotionNow } from './fold';
+import { newMotionNow, whenArrived } from './fold';
 import type { Icon } from './icons';
 import { duration, glideFrom } from './motion';
 
@@ -128,21 +128,19 @@ export function Tabs<T extends string>({
  * drawn (a dialog opening with it rises already), and held as every newer motion is (ui/fold.ts: the window opened,
  * a graphics chip, not Off or reduced motion, the show quiet).
  */
-function useTabArrival(id: string): boolean {
+function useTabArrival(id: string, panel: RefObject<HTMLDivElement | null>): boolean {
   const [seen, setSeen] = useState({ id, arriving: false });
   if (seen.id !== id) setSeen({ id, arriving: newMotionNow() === 'lively' });
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (!seen.arriving) return;
-    const done = setTimeout(
+    return whenArrived(
+      panel.current ?? { getAnimations: () => [] },
       () => {
         setSeen((s) => ({ ...s, arriving: false }));
       },
       duration('dur-arrive') + 200,
     );
-    return () => {
-      clearTimeout(done);
-    };
-  }, [seen]);
+  }, [panel, seen]);
   return seen.arriving && seen.id === id;
 }
 
@@ -158,9 +156,11 @@ export function TabPanel({
   children: ReactNode;
   className?: string;
 }) {
-  const arriving = useTabArrival(id);
+  const panel = useRef<HTMLDivElement>(null);
+  const arriving = useTabArrival(id, panel);
   return (
     <div
+      ref={panel}
       role="tabpanel"
       id={tabPanelId(group, id)}
       aria-labelledby={tabId(group, id)}

@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { clipInside, copyHeld, foldCopy, foldMove, glides, glidesIn, scrollsBack, whenArrived } from './fold';
 import { hostless, livelyWith } from './motion';
 
@@ -235,5 +235,102 @@ describe('what holds the copy of what folds away', () => {
   it('never a show control higher in the column alone, which stays where it is', () => {
     expect(copyHeld({ ...NONE, showControlAbove: true })).toBe(false);
     expect(copyHeld({ ...NONE, showControlAbove: true, movingShowControl: true })).toBe(true);
+  });
+});
+
+/** A CSS finished promise can settle after the next preference update has already reached the renderer. */
+describe('a pending fold arrival is consumed before a preference can replay it', () => {
+  let changes: MutationCallback | undefined;
+  let attributes: Map<string, string>;
+  let removeAttribute: ReturnType<typeof vi.fn>;
+  let disconnect: ReturnType<typeof vi.fn>;
+  const pending = { animationName: 'lively-open', finished: new Promise(() => undefined) };
+
+  const begin = () => {
+    const root = { getAttribute: (name: string) => attributes.get(name) ?? null };
+    const body = {
+      getAnimations: () => [pending],
+      removeAttribute,
+      ownerDocument: { documentElement: root },
+    };
+    const done = vi.fn();
+    const stop = whenArrived(body as unknown as HTMLElement, done, 450);
+    return { done, stop };
+  };
+  const change = (name: string, value: string) => {
+    const oldValue = attributes.get(name) ?? null;
+    attributes.set(name, value);
+    changes?.(
+      [{ type: 'attributes', attributeName: name, oldValue } as MutationRecord],
+      {} as MutationObserver,
+    );
+  };
+
+  beforeEach(() => {
+    vi.useFakeTimers();
+    changes = undefined;
+    attributes = new Map([
+      ['data-interface-motion', 'lively'],
+      ['data-chip', 'yes'],
+    ]);
+    removeAttribute = vi.fn();
+    disconnect = vi.fn();
+    vi.stubGlobal(
+      'MutationObserver',
+      class {
+        constructor(callback: MutationCallback) {
+          changes = callback;
+        }
+        observe = vi.fn();
+        disconnect = disconnect;
+      },
+    );
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.unstubAllGlobals();
+  });
+
+  for (const [name, value] of [
+    ['data-interface-motion', 'calm'],
+    ['data-interface-motion', 'off'],
+    ['data-chip', 'no'],
+  ]) {
+    it(`consumes on ${name}=${value} while the CSS finished promise is still pending`, () => {
+      const { done } = begin();
+      change(name ?? '', value ?? '');
+      expect(done).toHaveBeenCalledOnce();
+      for (const marker of ['data-fold', 'data-lively', 'data-structure'])
+        expect(removeAttribute).toHaveBeenCalledWith(marker);
+      expect(disconnect).toHaveBeenCalledOnce();
+    });
+  }
+
+  it('consumes an away-and-back preference change even when the observer receives both changes together', () => {
+    const { done } = begin();
+    changes?.(
+      [
+        { type: 'attributes', attributeName: 'data-interface-motion', oldValue: 'lively' } as MutationRecord,
+        { type: 'attributes', attributeName: 'data-interface-motion', oldValue: 'calm' } as MutationRecord,
+      ],
+      {} as MutationObserver,
+    );
+    expect(done).toHaveBeenCalledOnce();
+  });
+
+  it('leaves the initial arrival alone when the same preference is applied again', () => {
+    const { done, stop } = begin();
+    change('data-interface-motion', 'lively');
+    expect(done).not.toHaveBeenCalled();
+    stop();
+  });
+
+  it('disconnects without consuming when the section unmounts first', () => {
+    const { done, stop } = begin();
+    stop();
+    expect(disconnect).toHaveBeenCalledOnce();
+    change('data-interface-motion', 'calm');
+    vi.advanceTimersByTime(1000);
+    expect(done).not.toHaveBeenCalled();
   });
 });
