@@ -254,14 +254,22 @@ for (const scene of [
         await expect(win.getByTestId('playlist-item')).toHaveCount(1);
       });
       await operation('library-close', () => closeLibrary(win));
-      const toggle = win.getByTestId('group-show-a-window-toggle');
+      // Surviving real fold: stable words/button body, using the same Panel/fold geometry and GPU path.
+      const toggle = win.getByTestId('group-video-inputs-toggle');
+      const foldButton = win.getByTestId('section-video-inputs').getByTestId('add-video-input');
+      await expect(toggle).toHaveAttribute('aria-expanded', 'false');
       await operation('fold-open', async () => {
         await toggle.click();
         await expect(toggle).toHaveAttribute('aria-expanded', 'true');
+        await expect(foldButton).toBeVisible();
+        const bodyBox = await foldButton.boundingBox();
+        expect(bodyBox?.width, 'the real fold body has width').toBeGreaterThan(0);
+        expect(bodyBox?.height, 'the real fold body has height').toBeGreaterThan(0);
       });
       await operation('fold-close', async () => {
         await toggle.click();
         await expect(toggle).toHaveAttribute('aria-expanded', 'false');
+        await expect(foldButton).toBeHidden();
       });
       await operation('membership-addition', async () => {
         await win.evaluate(async (playlistId) => {
