@@ -15,7 +15,9 @@ describe('the structural warm-up is the graphics chip’s own, as the Stream pan
   it('draws nothing where Chromium draws without a graphics chip, and all of it with one', () => {
     expect(renderToStaticMarkup(createElement(StructuralWarmUp, { chipless: true }))).toBe('');
     const html = renderToStaticMarkup(createElement(StructuralWarmUp, { chipless: false }));
-    expect(html).toMatch(/^<div[^>]*aria-hidden="true"[^>]*inert=""[^>]*data-chip-warm-up=""[^>]*data-warm-structure=""/u);
+    expect(html).toMatch(
+      /^<div[^>]*aria-hidden="true"[^>]*inert=""[^>]*data-chip-warm-up=""[^>]*data-warm-structure=""/u,
+    );
     // Until a page is told, with a chip, as the warm-up assumes.
     expect(renderToStaticMarkup(createElement(StructuralWarmUp))).toBe(html);
   });
@@ -23,7 +25,9 @@ describe('the structural warm-up is the graphics chip’s own, as the Stream pan
   it('can be reached by nothing: every field in it is out of the tab order, under the inert root', () => {
     const html = renderToStaticMarkup(createElement(StructuralWarmUp));
     const takers = [
-      ...html.matchAll(/<(?:button|a|input|select|textarea)\b[^>]*>|<[a-z]+\b[^>]*\btabindex="[^"]*"[^>]*>/gu),
+      ...html.matchAll(
+        /<(?:button|a|input|select|textarea)\b[^>]*>|<[a-z]+\b[^>]*\btabindex="[^"]*"[^>]*>/gu,
+      ),
     ].map((m) => m[0]);
     // The Library's search field, twice (the sheet at rest and its opacity surface), and nothing else.
     expect(takers.map((tag) => /^<[a-z]+/u.exec(tag)?.[0])).toEqual(['<input', '<input']);

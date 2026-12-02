@@ -1054,6 +1054,7 @@ export function WarmUp({
   matte = null,
   hold = false,
   stop = false,
+  chipless = false,
   onDone,
   onEnded,
   onStopped,
@@ -1065,6 +1066,8 @@ export function WarmUp({
   matte?: 'fill' | 'key' | null;
   hold?: boolean;
   stop?: boolean;
+  /** Main told the LIVE page it draws without a graphics chip: its structural drawing is left out (nothing to warm). */
+  chipless?: boolean;
   onDone: () => void;
   onEnded?: (how: WarmUpEnd, ms: number) => void;
   onStopped?: () => void;
@@ -1488,7 +1491,7 @@ export function WarmUp({
               inert
               style={{ position: 'absolute', inset: 0, zIndex: 0, pointerEvents: 'none' }}
             />
-            <StructuralWarmUp rootRef={uiStructure} />
+            <StructuralWarmUp rootRef={uiStructure} chipless={chipless} />
           </Fragment>,
           uiParent,
         )}

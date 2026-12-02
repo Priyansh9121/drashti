@@ -612,6 +612,15 @@ test('native warm-up includes the nested empty-state and wisp opacity surfaces w
   const { app } = await launchApp({ DRASHTI_TEST_HOLD_WARM_UP: '1' });
   try {
     const win = await operatorPage(app);
+    await expect(win.locator('html')).toHaveAttribute('data-chip', /^(yes|no)$/u);
+    if ((await win.locator('html').getAttribute('data-chip')) === 'no') {
+      // Without a graphics chip (CI's Windows) there is no pipeline to make: the held LIVE warm-up draws none of it,
+      // as it draws none of the Stream panel's (review M1 of s60-motion).
+      await expect(win.locator('[data-testid="live-preview"] [data-warm-up]')).toHaveCount(1);
+      await expect(win.locator('[data-warm-structure]')).toHaveCount(0);
+      await expect(win.locator('[data-warm-native-window], [data-warm-native-empty]')).toHaveCount(0);
+      return;
+    }
     await expect(win.locator('[data-warm-structure]')).toHaveCount(1);
     await expect(win.locator('[data-warm-native-window]')).toHaveCount(1);
     const coverage = await win.evaluate(() =>
