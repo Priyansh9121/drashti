@@ -15,7 +15,7 @@ import {
   setUpScreen,
 } from './helpers';
 import { testFfmpeg } from './stream-helpers';
-import { backgroundTiming, dispatch, type Timing } from './time-bar-helpers';
+import { audioPage, backgroundTiming, dispatch, type Timing } from './time-bar-helpers';
 
 /*
  * Owner item 6 (successor scope, video4k): a downloaded 4K or larger-than-1080p video lags in Drashti. This spec
@@ -506,6 +506,117 @@ function measure(
   );
 }
 
+interface Heard {
+  found: boolean;
+  tag?: string;
+  /** How many of its pictures' tracks are selected (none: it decodes no picture); null where it has no such list. */
+  videoTracksSelected?: number | null;
+  seeks?: number;
+  seekLog?: { atMs: number; fromS: number; toS: number; tookMs: number }[];
+  waits?: number;
+  sync?: Played['sync'];
+}
+
+/**
+ * The sound window's player of the same file over the same window (audio/main.ts: audible, its pictures' tracks not
+ * selected, render/audio-only-tracks.ts): its seeks and their landing times, and how far it is from the engine's clock,
+ * sampled every 50 ms. A downloaded video has sound: whether that copy seeks as its 4K pictures do.
+ */
+function measureSound(page: Page, selector: string, ms: number, timing: Timing): Promise<Heard> {
+  return page.evaluate(
+    async ({ selector, ms, timing }) => {
+      const a = document.querySelector<HTMLMediaElement>(selector);
+      if (!a) return { found: false };
+      const t0 = performance.now();
+      const r3 = (x: number) => Math.round(x * 1000) / 1000;
+      const tracks = (
+        a as HTMLMediaElement & { videoTracks?: { length: number; [i: number]: { selected: boolean } } }
+      ).videoTracks;
+      let videoTracksSelected: number | null = null;
+      if (tracks) {
+        videoTracksSelected = Array.from(tracks).filter((track) => track.selected).length;
+      }
+      let last = a.currentTime;
+      let seeks = 0;
+      let waits = 0;
+      let seekAt = 0;
+      const seekLog: { atMs: number; fromS: number; toS: number; tookMs: number }[] = [];
+      const onSeek = () => {
+        seeks++;
+        seekAt = performance.now();
+        if (seekLog.length < 40)
+          seekLog.push({
+            atMs: Math.round(seekAt - t0),
+            fromS: r3(last),
+            toS: r3(a.currentTime),
+            tookMs: -1,
+          });
+      };
+      const onSeeked = () => {
+        const s = seekLog.at(-1);
+        if (s && s.tookMs < 0) s.tookMs = Math.round(performance.now() - seekAt);
+      };
+      const onWait = () => {
+        waits++;
+      };
+      a.addEventListener('seeking', onSeek);
+      a.addEventListener('seeked', onSeeked);
+      a.addEventListener('waiting', onWait);
+      const offsets: number[] = [];
+      const offsetNow = (): number | null => {
+        if (!Number.isFinite(a.duration) || a.paused) return null;
+        const from0 = Math.min(a.duration, (timing.clip?.startMs ?? 0) / 1000);
+        const to0 = Math.min(a.duration, (timing.clip?.endMs ?? a.duration * 1000) / 1000);
+        const len = to0 - from0;
+        const from = timing.seek ? Math.min(to0, Math.max(from0, timing.seek.toMs / 1000)) : from0;
+        const elapsed = (Date.now() - (timing.seek ? timing.seek.at : timing.startedAt)) / 1000;
+        const want =
+          timing.loop && len > 0 ? from0 + ((from - from0 + elapsed) % len) : Math.min(from + elapsed, to0);
+        const off = a.currentTime - want;
+        return timing.loop && len > 0 ? ((((off + len / 2) % len) + len) % len) - len / 2 : off;
+      };
+      await new Promise<void>((resolve) => {
+        const sample = setInterval(() => {
+          if (!a.seeking) last = a.currentTime;
+          const off = offsetNow();
+          if (off !== null) offsets.push(off);
+        }, 50);
+        setTimeout(() => {
+          clearInterval(sample);
+          resolve();
+        }, ms);
+      });
+      a.removeEventListener('seeking', onSeek);
+      a.removeEventListener('seeked', onSeeked);
+      a.removeEventListener('waiting', onWait);
+      const away = offsets.map((o) => Math.abs(o)).sort((x, y) => x - y);
+      const signed = [...offsets].sort((x, y) => x - y);
+      const at = (list: number[], q: number) =>
+        list[Math.min(list.length - 1, Math.floor(q * list.length))] ?? 0;
+      const share = (over: number) =>
+        away.length > 0 ? Math.round((away.filter((o) => o > over).length / away.length) * 1000) / 10 : 0;
+      return {
+        found: true,
+        tag: a.tagName.toLowerCase(),
+        videoTracksSelected,
+        seeks,
+        seekLog,
+        waits,
+        sync: {
+          samples: away.length,
+          medianMs: Math.round(at(away, 0.5) * 1000),
+          p95Ms: Math.round(at(away, 0.95) * 1000),
+          maxMs: Math.round((away.at(-1) ?? 0) * 1000),
+          signedMedianMs: Math.round(at(signed, 0.5) * 1000),
+          over100Pct: share(0.1),
+          over250Pct: share(0.25),
+        },
+      };
+    },
+    { selector, ms, timing },
+  );
+}
+
 /** Tab presses in the operator window while it measures: one every 700 ms. */
 async function presses(win: Page, ms: number): Promise<void> {
   const until = Date.now() + ms - 500;
@@ -618,6 +729,7 @@ test('4K and larger-than-1080p video: decoders, frames and the operator window, 
       console.log(`VIDEO4K ${JSON.stringify({ kind: 'capabilities', key: clip.key, ...said })}`);
     }
     const operator = await watchMedia(win);
+    const hearing = await audioPage(app);
 
     const run = async (config: 'live-only' | 'screen+live', screen: Page | null) => {
       const watched = screen ? await watchMedia(screen) : null;
@@ -638,11 +750,12 @@ test('4K and larger-than-1080p video: decoders, frames and the operator window, 
         const timing = await backgroundTiming(win);
         const cpu0 = await cpuNow(app);
         const t0 = Date.now();
-        const [live, onScreen] = await Promise.all([
+        const [live, onScreen, heard] = await Promise.all([
           measure(win, LIVE_VIDEO(id), clip.fps, MEASURE_MS, true, timing),
           screen
             ? measure(screen, SCREEN_VIDEO(id), clip.fps, MEASURE_MS, false, timing)
             : Promise.resolve(null),
+          measureSound(hearing, `audio[data-media-id="${id}"]`, MEASURE_MS, timing),
           presses(win, MEASURE_MS),
         ]);
         const cpu1 = await cpuNow(app);
@@ -654,6 +767,7 @@ test('4K and larger-than-1080p video: decoders, frames and the operator window, 
             screenPlays,
             live,
             screen: onScreen,
+            sound: heard,
             cpu: cpuOver(cpu0, cpu1, wall),
             liveDecoders: decodersSince(operator.seen, before),
             screenDecoders: watched ? decodersSince(watched.seen, before) : null,
