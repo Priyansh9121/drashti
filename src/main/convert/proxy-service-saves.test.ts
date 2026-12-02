@@ -84,7 +84,7 @@ function library(computer: ProxyComputer) {
     sourceIds: () => [...rows.keys()],
     computer: () => computer,
     idle: () => true,
-    conversions: conversions as unknown as ProxyDeps['conversions'],
+    conversions,
     kept: {
       load: () => null,
       save: (value: unknown) => {
