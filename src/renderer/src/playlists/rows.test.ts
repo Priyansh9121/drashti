@@ -171,12 +171,13 @@ describe('the rows of a playlist', () => {
     const open = rowNumbers(playlistRows(ITEMS, DOCS, new Set()));
     const folded = rowNumbers(playlistRows(ITEMS, DOCS, new Set(['i-katha'])));
     expect(open).toEqual([
-      { number: 1, key: 'i-katha/0' },
-      { number: 2, key: 'i-katha/1' },
-      { number: 3, key: 'i-katha/2' },
+      // A slide's key is its slide in its group's run (alpha.27 F3), never its place: see "a slide row's key".
+      { number: 1, key: 'i-katha/katha-g/0/k1' },
+      { number: 2, key: 'i-katha/katha-g/0/k2' },
+      { number: 3, key: 'i-katha/katha-g/0/k3' },
       { number: 4, key: 'video' },
-      { number: 5, key: 'i-words/0' },
-      { number: 6, key: 'i-words/1' },
+      { number: 5, key: 'i-words/words-g/0/w1' },
+      { number: 6, key: 'i-words/words-g/0/w2' },
       { number: 7, key: 'input' },
       { number: 8, key: 'sound' },
     ]);
@@ -248,6 +249,55 @@ describe('an item’s own order of slides (Session 55, Part 4b)', () => {
       '2 Placeholder katha_1 item:i-katha 1 i-katha',
       '3 Placeholder katha_2 item:i-k2 0 i-k2',
     ]);
+  });
+});
+
+describe('a slide row’s key (alpha.27 F3: React keeps a row by it, and Find its find)', () => {
+  const keys = (rows: ReturnType<typeof presentationRows>) =>
+    rows.flatMap((r) => (r.kind === 'slide' ? [`${r.key} ${r.label}`] : []));
+
+  it('follows its slide, not its place: a slide put in before others leaves their keys as they were', () => {
+    const before = keys(presentationRows(KATHA, null));
+    const after = keys(
+      presentationRows(
+        doc('katha', 'Placeholder katha', [page('k1'), page('k-in'), page('k2'), page('k3')]),
+        null,
+      ),
+    );
+    expect(before).toEqual([
+      'katha/katha-g/0/k1 Placeholder katha_1',
+      'katha/katha-g/0/k2 Placeholder katha_2',
+      'katha/katha-g/0/k3 Placeholder katha_3',
+    ]);
+    // Each slide below keeps its key (its name moves on with its place, as it should).
+    expect(after.map((k) => k.split(' ')[0])).toEqual([
+      'katha/katha-g/0/k1',
+      'katha/katha-g/0/k-in',
+      'katha/katha-g/0/k2',
+      'katha/katha-g/0/k3',
+    ]);
+  });
+
+  it('tells apart a group sung again (its run) and a slide an own order names twice in one run', () => {
+    const song = doc('song', 'Placeholder song', [], {
+      groups: [
+        { id: 'v', name: 'Verse', color: null, slides: [info(words('v1', 'Placeholder verse'), 0)] },
+        { id: 'c', name: 'Chorus', color: null, slides: [info(words('c1', 'Placeholder chorus'), 1)] },
+      ],
+      arrangements: [{ id: 'a', name: 'Placeholder order', groupIds: ['c', 'v', 'c'] }],
+    });
+    expect(keys(presentationRows(song, 'a')).map((k) => k.split(' ')[0])).toEqual([
+      'song/c/0/c1',
+      'song/v/0/v1',
+      'song/c/1/c1',
+    ]);
+    const twice: PlaylistItemInfo = {
+      ...presentation('i-katha', 'katha', 'Placeholder katha'),
+      ...{ order: { mode: 'slides', slideIds: ['k1', 'k1', 'k2'] } },
+    };
+    const rows = playlistRows([twice], DOCS, new Set()).flatMap((r) => (r.kind === 'slide' ? [r.key] : []));
+    expect(rows).toEqual(['i-katha/katha-g/0/k1', 'i-katha/katha-g/0/k1#1', 'i-katha/katha-g/0/k2']);
+    expect(new Set(rows).size).toBe(rows.length);
   });
 });
 

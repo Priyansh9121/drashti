@@ -134,6 +134,22 @@ function keptOrder(item: GroupItem, doc: PresentationDoc): ReturnType<typeof ite
   return order;
 }
 
+/**
+ * A slide row's key, React's and Find's: its slide in its group's run, never its place in the order (alpha.27 F3). Keyed
+ * by place, a slide put in near the top handed every row below it its neighbour's slide, and each drew its picture
+ * again; keyed by the slide, each row keeps its own. A slide an item's own order names twice in one run is told apart
+ * by its count there.
+ */
+function slideKeys(owner: string, slides: readonly OrderedSlide[]): string[] {
+  const seen = new Map<string, number>();
+  return slides.map((at) => {
+    const key = `${owner}/${at.group.id}/${String(at.occurrence)}/${at.slide.id}`;
+    const times = seen.get(key) ?? 0;
+    seen.set(key, times + 1);
+    return times === 0 ? key : `${key}#${String(times)}`;
+  });
+}
+
 /** A presentation's slides as rows, in an order, numbered on from `from`. */
 function slideRows(
   doc: PresentationDoc,
@@ -144,11 +160,12 @@ function slideRows(
   from: number,
   hidden: boolean,
 ): Extract<MiddleRow, { kind: 'slide' }>[] {
+  const keys = slideKeys(item?.id ?? doc.id, order.slides);
   return order.slides.map((at, i) => {
     const before = order.slides[i - 1];
     return {
       kind: 'slide',
-      key: `${item?.id ?? doc.id}/${String(at.position)}`,
+      key: keys[i] ?? `${item?.id ?? doc.id}/${String(at.position)}`,
       item,
       index,
       presentationId: doc.id,
