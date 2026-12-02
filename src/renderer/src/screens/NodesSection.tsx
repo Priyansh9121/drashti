@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import type { NodeInfo, NodePairingOffer } from '../../../shared/nodes';
+import { REPORT_PRIVATE_ATTR } from '../../../shared/report-private';
 import type { NodeDisplays, ScreenGroupConfig } from '../../../shared/screens';
 import { connectNodes, nodesAction, useNodes } from '../nodes/nodes-store';
 import { Badge } from '../ui/Badge';
@@ -59,6 +60,7 @@ export function PairingCard({ pairing }: { pairing: NodePairingOffer }) {
             className="font-mono text-3xl font-bold tracking-widest"
             data-testid="node-pairing-code"
             data-a11y-picture
+            {...{ [REPORT_PRIVATE_ATTR]: '' }}
           >
             {pairing.code.slice(0, 3)} {pairing.code.slice(3)}
           </div>
