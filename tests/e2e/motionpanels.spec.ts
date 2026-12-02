@@ -495,6 +495,8 @@ test('the first structural transitions reuse the pipelines made at warm-up', asy
       return made.ids[0] ?? '';
     });
     await structuralMotionReady(win);
+    // Initialize the readback's own drawing in the warm trace, before observing any first structural use.
+    await structuralPaint(app, win);
     await stopTrace(app, warm);
     tracing = false;
     if (process.platform === 'darwin')
