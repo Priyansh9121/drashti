@@ -151,7 +151,12 @@ test('in CI’s 1024 × 645 window, all of the column can be reached: under a st
       await control.scrollIntoViewIfNeeded();
       await expect(control, `${tool.name}: first and last controls reachable`).toBeInViewport();
     }
-    if (still)
+    // Each tool's own verdict, not Audio's: LIVE stands over a tool's drawer unless what that tool must show whole
+    // ([data-live-whole], Chat's messages) cannot fit under it, and then the whole column scrolls (live-stand.ts).
+    const whole = await live.getByTestId(`tool-slot-${tool.id}`).locator('[data-live-whole]').count();
+    if (still && whole === 0)
+      await expect(live, `${tool.name}: LIVE still stands`).toHaveAttribute('data-still', 'true');
+    if (still && (await live.getAttribute('data-still')) === 'true')
       expect(
         await fixed(),
         `${tool.name}: standing LIVE and levels remain in place while its drawer scrolls`,
