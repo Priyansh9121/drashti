@@ -188,15 +188,59 @@ test('Moving Off, Motion Off, reduced motion, forced colours and no chip suppres
   }
 });
 
+/*
+ * Native hide, the moving surfaces really running first (lead ruling 2 Dec 19:20). Run 46820875480 left this test
+ * vacuous on both runners. The Windows runner draws without a chip, so nothing moved (`[]`). On the Mac runner the
+ * clocks had not started when the window was hidden (`[0,0,0,0,0,0]`), so they held still through any hide. Here the
+ * tests' chip switch (warm-up.spec's WITH_A_CHIP) moves the surfaces on both. Every clock must be running and
+ * advancing before the hide. Its frozen time is read once its pause has committed (no longer pending: until then a
+ * paused animation's time still follows the timeline, 448.7 / 929.2 ms on the Mac runner), and must then hold
+ * exactly. After show every clock runs on from there. Software drawing with no chip is the chipless case above.
+ */
 test('native hide pauses live surfaces even while page visibility stays visible, and show resumes them', async () => {
-  const { app } = await launchApp({ DRASHTI_TEST_APPEARANCE: 'dusk-slate' });
+  const { app } = await launchApp({
+    DRASHTI_TEST_APPEARANCE: 'dusk-slate',
+    DRASHTI_TEST_GPU_COMPOSITING: 'enabled',
+  });
   try {
     const win = await operatorPage(app);
     await operatorReady(win);
     await expect(win.locator('html')).toHaveAttribute('data-window-visible', 'yes');
-    await expect(win.locator('html')).toHaveAttribute('data-chip', /^(yes|no)$/u);
-    const chip = (await win.locator('html').getAttribute('data-chip')) === 'yes';
-    await expect.poll(() => state(win)).toBe(chip ? 'moving' : null);
+    await expect(win.locator('html')).toHaveAttribute('data-chip', 'yes');
+    await expect.poll(() => state(win)).toBe('moving');
+    /** Each surface clock: its play state, whether that is still pending, and its time (ms). */
+    const clocks = () =>
+      win.evaluate(() =>
+        document
+          .getAnimations()
+          .filter((a) => a instanceof CSSAnimation && a.animationName === 'live-surface-drift')
+          .map((a) => ({
+            state: a.playState,
+            pending: a.pending,
+            time: typeof a.currentTime === 'number' ? a.currentTime : null,
+          })),
+      );
+    const times = async () => (await clocks()).map((clock) => clock.time);
+    // Every clock running before the hide: committed, past 0, and advancing.
+    await expect
+      .poll(async () => {
+        const now = await clocks();
+        return (
+          now.length > 0 &&
+          now.every((clock) => clock.state === 'running' && !clock.pending && (clock.time ?? 0) > 0)
+        );
+      })
+      .toBe(true);
+    const running = await times();
+    await expect
+      .poll(async () => {
+        const now = await times();
+        return (
+          now.length === running.length &&
+          now.every((time, index) => time !== null && time > (running[index] ?? Number.POSITIVE_INFINITY))
+        );
+      })
+      .toBe(true);
     // Chromium can report visible after a real native hide. Keep that hard case deterministic.
     await win.evaluate(() => {
       Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => 'visible' });
@@ -208,33 +252,54 @@ test('native hide pauses live surfaces even while page visibility stays visible,
     await expect.poll(() => window.evaluate((w: BrowserWindow) => w.isVisible())).toBe(false);
     await expect(win.locator('html')).toHaveAttribute('data-window-visible', 'no');
     expect(await win.evaluate(() => document.visibilityState)).toBe('visible');
-    await expect.poll(() => state(win)).toBe(chip ? 'paused' : null);
+    await expect.poll(() => state(win)).toBe('paused');
     for (const a of await moving(win)) expect(a.state).toBe('paused');
-    const frozen = () =>
-      win.evaluate(() =>
-        document
-          .getAnimations()
-          .filter((a) => a instanceof CSSAnimation && a.animationName === 'live-surface-drift')
-          .map((a) => a.currentTime),
-      );
-    const stopped = JSON.stringify(await frozen());
-    console.log('DEPTH_NATIVE original-native-hide-baseline', { chip, frozen: stopped });
+    // Each pause committed: the readiness point of a paused animation, and when its frozen time is read.
+    await expect
+      .poll(async () => {
+        const now = await clocks();
+        return (
+          now.length === running.length && now.every((clock) => clock.state === 'paused' && !clock.pending)
+        );
+      })
+      .toBe(true);
+    const frozen = await times();
+    console.log('DEPTH_NATIVE native-hide', { running, frozen });
+    expect(
+      frozen.every((time, index) => time !== null && time > (running[index] ?? Number.POSITIVE_INFINITY)),
+      'every clock stopped past where it was seen running',
+    ).toBe(true);
+    const stopped = JSON.stringify(frozen);
     await holdStill(
-      async () => JSON.stringify(await frozen()) === stopped,
+      async () => JSON.stringify(await times()) === stopped,
       1500,
-      'native hide holds every surface timeline without relying on document visibility',
+      'native hide holds every committed surface clock exactly, without relying on document visibility',
     );
     await window.evaluate((w: BrowserWindow) => {
       w.show();
     });
     await expect.poll(() => window.evaluate((w: BrowserWindow) => w.isVisible())).toBe(true);
     await expect(win.locator('html')).toHaveAttribute('data-window-visible', 'yes');
-    await expect.poll(() => state(win)).toBe(chip ? 'moving' : null);
-    if (chip) {
-      const animations = await moving(win);
-      expect(animations.length).toBeGreaterThan(0);
-      expect(animations.every((a) => a.state === 'running')).toBe(true);
-    }
+    await expect.poll(() => state(win)).toBe('moving');
+    const animations = await moving(win);
+    expect(animations.length).toBeGreaterThan(0);
+    expect(animations.every((a) => a.state === 'running')).toBe(true);
+    // Resumed: every clock running again, on from where it was held.
+    await expect
+      .poll(async () => {
+        const now = await clocks();
+        return (
+          now.length === frozen.length &&
+          now.every(
+            (clock, index) =>
+              clock.state === 'running' &&
+              !clock.pending &&
+              clock.time !== null &&
+              clock.time > (frozen[index] ?? Number.POSITIVE_INFINITY),
+          )
+        );
+      })
+      .toBe(true);
     await win.evaluate(() => {
       Reflect.deleteProperty(document, 'visibilityState');
     });
