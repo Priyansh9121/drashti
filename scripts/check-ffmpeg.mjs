@@ -18,7 +18,8 @@
 // none of Chromium's fake media switches and have no clip for its stream's page (src/main/fake-sound.ts).
 // Unsafe switches (alpha.27, ELEC-3): each packaged app started with --remote-debugging-port=0 and
 // --ignore-certificate-errors must refuse before it starts anything: exit 78, name both switches (names only) and
-// never open the debugging port (src/main/launch-policy.ts).
+// never open the debugging port (src/main/launch-policy.ts). Again with -name, and on Windows /Name: every form
+// Chromium's own parser reads, so the packaged app shows its matching and the guard's agree.
 //
 //   node scripts/check-ffmpeg.mjs             the built app in out/ (pnpm build first)
 //   node scripts/check-ffmpeg.mjs --packaged  every app electron-builder left in release/
@@ -147,19 +148,28 @@ function check(label, command, args) {
 
 /** The two unsafe switches a packaged app is started with, in launch-policy.ts's order (its refused line's). */
 const UNSAFE = ['remote-debugging-port', 'ignore-certificate-errors'];
+/**
+ * How they are given (alpha.27, hardening N2): Chromium reads --name and -name everywhere, and /name on Windows,
+ * where it also lowercases names. Each form must be refused alike.
+ */
+const UNSAFE_FORMS = [
+  ['--remote-debugging-port=0', '--ignore-certificate-errors'],
+  ['-remote-debugging-port=0', '-ignore-certificate-errors'],
+  ...(process.platform === 'win32' ? [['/Remote-Debugging-Port=0', '/Ignore-Certificate-Errors']] : []),
+];
 
 /**
  * ELEC-3 (alpha.27): a packaged app given unsafe switches refuses before it starts anything. Started as
  * the FFmpeg self-test (headless: no box waits for a click), it must exit 78 at once, say which switches on
  * stdout, and never run the self-test or open the debugging port (Chromium says "DevTools listening on").
  */
-function checkRefused(label, command, args) {
+function checkRefused(label, command, args, given) {
   const limit = command === 'arch' ? EMULATED_TIMEOUT_MS : TIMEOUT_MS;
   const root = makeTempRoot();
   const env = { ...process.env, DRASHTI_SELFTEST: 'ffmpeg', DRASHTI_USER_DATA_DIR: join(root, 'data') };
   delete env['ELECTRON_RUN_AS_NODE'];
   return new Promise((resolve) => {
-    const child = spawn(command, [...args, '--remote-debugging-port=0', '--ignore-certificate-errors'], {
+    const child = spawn(command, [...args, ...given], {
       env,
       stdio: ['ignore', 'pipe', 'pipe'],
     });
@@ -180,8 +190,8 @@ function checkRefused(label, command, args) {
       if (out.includes('DRASHTI_SELFTEST_RESULT ')) problems.push('its self-test ran');
       console.log(
         problems.length === 0
-          ? `${label}: refuses unsafe switches OK (exit 78; ${said})`
-          : `${label}: refuses unsafe switches FAILED (${problems.join('; ')})\n${out.slice(-2000)}`,
+          ? `${label}: refuses ${given.join(' ')} OK (exit 78; ${said})`
+          : `${label}: refuses ${given.join(' ')} FAILED (${problems.join('; ')})\n${out.slice(-2000)}`,
       );
       resolve(problems.length === 0);
     });
@@ -260,7 +270,8 @@ const targets = packaged
 let ok = true;
 for (const [label, command, args] of targets) ok = (await check(label, command, args)) && ok;
 if (packaged)
-  for (const [label, command, args] of targets) ok = (await checkRefused(label, command, args)) && ok;
+  for (const [label, command, args] of targets)
+    for (const given of UNSAFE_FORMS) ok = (await checkRefused(label, command, args, given)) && ok;
 for (const [label, command, args] of videoOutPrograms) ok = (await checkVideoOut(label, command, args)) && ok;
 for (const [label, command, args] of translatePrograms)
   ok = (await checkTranslate(label, command, args)) && ok;

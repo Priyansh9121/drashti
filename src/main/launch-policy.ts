@@ -36,8 +36,15 @@ export const REFUSED_SWITCHES: readonly string[] = [
   'js-flags',
 ];
 
-/** Support's, allowed packaged only with DRASHTI_DIAGNOSTICS=1: a network log, and GPU crash triage. */
-export const DIAGNOSTICS_SWITCHES: readonly string[] = ['log-net-log', 'disable-gpu-sandbox'];
+/**
+ * Support's, allowed packaged only with DRASHTI_DIAGNOSTICS=1: a network log, and GPU crash triage. The GPU sandbox
+ * off, or the GPU run inside the browser process (in-process-gpu), which is never sandboxed: the same sandbox gone.
+ */
+export const DIAGNOSTICS_SWITCHES: readonly string[] = [
+  'log-net-log',
+  'disable-gpu-sandbox',
+  'in-process-gpu',
+];
 
 /** The refused switches this start was given (names, never values), in the lists' order; none unless packaged. */
 export function refusedSwitches(
