@@ -1,4 +1,5 @@
 import { defineConfig } from 'vitest/config';
+import { unitTempEnv } from './scripts/temp-root.mjs';
 
 /**
  * The speed tests time the main process's own work against a budget. They
@@ -30,6 +31,9 @@ export default defineConfig({
           name: 'unit',
           include: ['src/**/*.test.{ts,tsx}'],
           exclude: SERIAL_TESTS,
+          // Its temporary files in /dev/shm when the run found a tmpfs with room there (Linux only;
+          // scripts/vitest-electron.mjs says which in its log). The speed project stays on disk.
+          env: unitTempEnv(),
           sequence: { groupOrder: 0 },
         },
       },
