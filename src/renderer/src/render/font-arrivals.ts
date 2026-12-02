@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import type { TextElement } from '../../../shared/model';
 import { facesChange, familiesIn, studioOnly, textFontLists } from './fonts';
 
@@ -63,14 +63,26 @@ export function onFontArrival(
   };
 }
 
-/** A count of the arrivals `changes` takes while `on`, for a drawing that measures its words again at each. */
+/**
+ * A count of the arrivals `changes` takes while `on`, for a drawing that measures its words again at each. One listener
+ * while on; the filter it asks is swapped in the commit (a layout effect), so an arrival just after a change of filter
+ * (a stage layout's box from one slide to the next) is judged by the new one. A swap in the passive effects left a task
+ * in which the old filter judged, and a studio face of the new slide's font landing there went unheard (review3 S1).
+ */
 export function useFontArrivals(changes: ArrivalFilter, on = true): number {
   const [count, setCount] = useState(0);
+  const judge = useRef(changes);
+  useLayoutEffect(() => {
+    judge.current = changes;
+  }, [changes]);
   useEffect(() => {
     if (!on) return undefined;
-    return onFontArrival(changes, () => {
-      setCount((n) => n + 1);
-    });
-  }, [changes, on]);
+    return onFontArrival(
+      (faces) => judge.current(faces),
+      () => {
+        setCount((n) => n + 1);
+      },
+    );
+  }, [on]);
   return count;
 }
