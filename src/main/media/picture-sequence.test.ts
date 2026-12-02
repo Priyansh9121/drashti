@@ -51,7 +51,7 @@ const NAMES: { name: string; beside: string[] }[] = [
   { name: 'Scan%03d.gif', beside: ['Scan000.gif'] },
 ];
 
-describe.skipIf(!ffmpegHere(ffmpeg))('a picture whose own name is a numbered sequence’s (the lead’s N09)', () => {
+describe.skipIf(!ffmpegHere(ffmpeg))('a picture named as a numbered sequence (the lead’s N09)', () => {
   let dir = '';
   const pictures: { name: string; file: string }[] = [];
   beforeAll(() => {
@@ -79,7 +79,7 @@ describe.skipIf(!ffmpegHere(ffmpeg))('a picture whose own name is a numbered seq
     rmSync(dir, { recursive: true, force: true });
   });
 
-  it('is read as itself at import, never as the files its name numbers, and is never turned down for its %', async () => {
+  it('is read as itself, never as the files its name numbers, and never turned down for its %', async () => {
     const read: string[] = [];
     for (const { name, file } of pictures) {
       const info = await readInfo(ffmpeg, file);

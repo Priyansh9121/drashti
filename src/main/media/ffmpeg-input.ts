@@ -145,7 +145,7 @@ function sequenceName(path: string): boolean {
   const NINE = 57;
   const D = 100;
   let found = false;
-  for (let i = 0; i < path.length; ) {
+  for (let i = 0; i < path.length;) {
     if (path.charCodeAt(i++) !== PERCENT) continue;
     let width = 0;
     for (let c = path.charCodeAt(i); c >= ZERO && c <= NINE; c = path.charCodeAt(++i)) {
