@@ -954,7 +954,13 @@ export async function runImport(ctx: PipelineContext): Promise<ImportRunSummary>
    * C2): taken out of it, each imported as a dropped file is (in the Media list, with the time bar). Returns how many.
    */
   const importDeckMedia = async (deck: { deck: PptxDeck; file: string }, where: Where, work: string) => {
-    const files = await deckMediaFiles(deck.file, deck.deck, join(work, 'deck-media'));
+    // A refusal for room names the operator's file, never the stored copy the deck is read from (review3 S1).
+    const files = await deckMediaFiles(
+      deck.file,
+      deck.deck,
+      join(work, 'deck-media'),
+      basename(where.sourcePath),
+    );
     for (const path of files) {
       const s = await stat(path);
       await importMedia(

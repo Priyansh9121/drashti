@@ -48,12 +48,13 @@ interface Taken {
 /**
  * The parts of a deck, taken out into `dir` under readable names: each part once. Only with room for them all,
  * beside the 2 GB kept free, and nothing left half done when it fails (security PATH-5: ./parts-room.ts).
+ * `fileName` is the operator's own file, which a refusal names; `deckFile` may be a copy of it.
  */
 export async function takeParts(
   deckFile: string,
   wanted: ReadonlyMap<string, string>,
   dir: string,
-  options: { freeBytes?: FreeBytes } = {},
+  options: { fileName: string; freeBytes?: FreeBytes },
 ): Promise<Map<string, string>> {
   await mkdir(dir, { recursive: true });
   const out = new Map<string, string>();
@@ -73,7 +74,7 @@ export async function takeParts(
         used.add(file.toLowerCase());
         // Room for this part and the rest: before the first, before a byte is written; before each after it, as
         // something else may be filling the disk meanwhile.
-        roomFor(deckFile, left, dir, options.freeBytes);
+        roomFor(options.fileName, left, dir, options.freeBytes);
         const target = join(dir, file);
         written.push(target);
         await writeEntry(fh, entry, target);
@@ -166,6 +167,8 @@ export async function followLink(link: string, deckDir: string): Promise<string>
 
 async function takeMedia(
   deckFile: string,
+  /** The operator's own file's name, which a refusal for room names (review3 S1). */
+  ownName: string,
   /** The deck's own folder (the operator's file's, not a copy's): links are followed only inside it. */
   deckDir: string,
   slides: readonly PptxSlide[],
@@ -191,7 +194,10 @@ async function takeMedia(
     if (sound && !wanted.has(sound))
       wanted.set(sound, fileName(`${deckName} transition sound`, sound, 'transition sound'));
   }
-  const taken = wanted.size > 0 ? await takeParts(deckFile, wanted, dir) : new Map<string, string>();
+  const taken =
+    wanted.size > 0
+      ? await takeParts(deckFile, wanted, dir, { fileName: ownName })
+      : new Map<string, string>();
   const media = new Map<string, Taken>();
   for (const index of shown)
     for (const m of slides[index]?.deck?.media ?? []) {
@@ -353,6 +359,7 @@ export async function bakedPresentation(
   const choice = baked.choice ?? null;
   const { media, posters, sounds } = await takeMedia(
     baked.deckFile,
+    basename(fileName),
     deckDir,
     deck.slides,
     shown,
@@ -938,7 +945,15 @@ export async function addNativeDeckMedia(
     })
   )
     return;
-  const { media, posters, sounds } = await takeMedia(deckFile, deckDir, deck.slides, active, work, ffmpeg);
+  const { media, posters, sounds } = await takeMedia(
+    deckFile,
+    basename(sourcePath),
+    deckDir,
+    deck.slides,
+    active,
+    work,
+    ffmpeg,
+  );
   const refs = new MediaRefs(parsed.media);
   for (const [n, index] of indices.entries()) {
     const slide = slides[n];
@@ -1003,7 +1018,15 @@ export async function addDeckMedia(
   const shown = deck.slides.flatMap((s, i) => (s.hidden ? [] : [i]));
   const slides = parsed.groups.flatMap((g) => g.slides);
   if (slides.length !== shown.length) return { videos: 0, cued: 0, left: 0, unmatched: deckMediaCount(deck) };
-  const { media } = await takeMedia(deckFile, deckDir, deck.slides, shown, join(work, 'media'), ffmpeg);
+  const { media } = await takeMedia(
+    deckFile,
+    basename(sourcePath),
+    deckDir,
+    deck.slides,
+    shown,
+    join(work, 'media'),
+    ffmpeg,
+  );
   let videos = 0;
   let cued = 0;
   let left = 0;
@@ -1087,10 +1110,18 @@ export function deckMediaCount(deck: PptxDeck): number {
   return deck.slides.reduce((n, s) => n + (s.hidden ? 0 : (s.deck?.media.length ?? 0)), 0);
 }
 
-/** The deck's videos and sounds as files of their own (a computer with neither PowerPoint nor Keynote). */
-export async function deckMediaFiles(deckFile: string, deck: PptxDeck, dir: string): Promise<string[]> {
+/**
+ * The deck's videos and sounds as files of their own (a computer with neither PowerPoint nor Keynote). `fileName` is
+ * the operator's own file, which a refusal for room names.
+ */
+export async function deckMediaFiles(
+  deckFile: string,
+  deck: PptxDeck,
+  dir: string,
+  fileName: string,
+): Promise<string[]> {
   const shown = deck.slides.flatMap((s, i) => (s.hidden ? [] : [i]));
   // Taken out of the deck only: a link is never followed here.
-  const { media } = await takeMedia(deckFile, dir, deck.slides, shown, dir, null);
+  const { media } = await takeMedia(deckFile, fileName, dir, deck.slides, shown, dir, null);
   return [...media.values()].map((m) => m.path).filter((p) => dirname(p) === dir);
 }
