@@ -71,7 +71,7 @@ const SYSTEM = new Set(
   ].map((name) => name.toLowerCase()),
 );
 
-/** The declarations that carry a colour; the colour is the value's last word (`1px solid CanvasText`). */
+/** The declarations that carry a colour (or none); the colour is the value's last word (`1px solid CanvasText`). */
 const COLOURED = new Set([
   'background-color',
   'color',
@@ -81,6 +81,7 @@ const COLOURED = new Set([
   'outline-color',
   'border',
   'border-color',
+  'box-shadow',
 ]);
 const colourOf = (value: string): string => value.split(/\s+/u).at(-1) ?? '';
 
@@ -97,7 +98,8 @@ function sheetChecks(component: string, sheet: string, rules: Rules): void {
     expect(rules.length, 'one forced-colours block of rules').toBeGreaterThan(0);
     const wrong = rules.flatMap((r) =>
       Object.entries(r.decls)
-        .filter(([property, value]) => COLOURED.has(property) && !SYSTEM.has(colourOf(value).toLowerCase()))
+        .filter(([property, value]) => COLOURED.has(property) && value !== 'none')
+        .filter(([, value]) => !SYSTEM.has(colourOf(value).toLowerCase()))
         .map(([property, value]) => `${r.selector} { ${property}: ${value} }`),
     );
     expect(wrong).toEqual([]);
@@ -243,5 +245,45 @@ describe('the switch in forced colours (F1)', () => {
       'GrayText',
       'Canvas',
     ]);
+  });
+});
+
+/*
+ * F2 · a row in a list (ui/ListRow.tsx's rowClass, which every list's rows use: presentations, playlists, media,
+ * music, search, …): the one shown, the ones marked and the one a drag would land on were an edge and a fill in the
+ * appearance's colours, so in a contrast theme every row had the same system edge and Canvas and the three were lost.
+ * In forced colours each of those rows draws its own frame, a ring inside its edge, which moves nothing and leaves the
+ * focus ring (an outline) its own: the theme's highlight for the one shown, its text colour for the marked, and a
+ * dashed highlight for a drop. Only the row itself leaves the system's colouring: what is inside it is left to it.
+ */
+describe('a row in a list in forced colours (F2)', () => {
+  const rules = forcedRules('ui/list-row-forced-colors.css');
+  sheetChecks('ui/ListRow.tsx', 'ui/list-row-forced-colors.css', rules);
+  const ROW = ':is(.list-row-selected, .list-row-marked, .list-row-drop)';
+
+  it('rowClass marks each state with a class of its own, and a plain row with none', () => {
+    const tsx = read('ui/ListRow.tsx');
+    expect(tsx).toMatch(/dropTarget\s*\?\s*'list-row-drop /u);
+    expect(tsx).toMatch(/selected\s*\?\s*'list-row-selected /u);
+    expect(tsx).toMatch(/marked\s*\?\s*'list-row-marked /u);
+    expect(tsx).toMatch(/:\s*'border-transparent hover:bg-panel-2'/u);
+  });
+
+  it('takes the row alone out of the system’s colouring, its insides left to the system', () => {
+    const row = block(rules, ROW);
+    expect(row['forced-color-adjust']).toBe('none');
+    expect([row['background-color'], row['color']]).toEqual(['Canvas', 'CanvasText']);
+    expect(row['outline-color'], 'the focus ring in the theme’s colour').toBe('CanvasText');
+    expect(block(rules, `${ROW} > *`)['forced-color-adjust']).toBe('auto');
+  });
+
+  it('frames the one shown, the marked and a drop each its own way, inside the edge', () => {
+    const frame = (state: string) => {
+      const decls = block(rules, `.list-row-${state}`);
+      return [decls['border-style'] ?? 'solid', decls['border-color'], decls['box-shadow']];
+    };
+    expect(frame('selected')).toEqual(['solid', 'Highlight', 'inset 0 0 0 2px Highlight']);
+    expect(frame('marked')).toEqual(['solid', 'CanvasText', 'inset 0 0 0 2px CanvasText']);
+    expect(frame('drop')).toEqual(['dashed', 'Highlight', 'inset 0 0 0 2px Highlight']);
   });
 });
