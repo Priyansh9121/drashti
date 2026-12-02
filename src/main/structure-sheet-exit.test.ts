@@ -82,7 +82,7 @@ function shorthandDuration(value: string): string {
     } else part += ch;
   }
   if (part) parts.push(part);
-  const found = parts.find((p) => /^[\d.]+m?s$/u.test(p) || /^var\(--dur/u.test(p));
+  const found = parts.find((p) => /^[\d.]+m?s$/u.test(p) || p.startsWith('var(--dur'));
   if (!found) throw new Error(`No duration in: ${value}`);
   return found;
 }
