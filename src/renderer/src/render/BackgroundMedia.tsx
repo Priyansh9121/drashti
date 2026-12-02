@@ -49,6 +49,7 @@ import { NO_FIRST_FRAME, NO_START_IN_TIME } from '../../../shared/no-picture';
 import { SHAPED_PLACE, shapedVideoStyle, shapeFor, useVideoShapes } from './video-shape';
 import { quietEndOfWait, untilPresented } from './present-wait';
 import { holdsStill } from './still-copy';
+import { watchSlowVideo } from './slow-video-watch';
 import { useEngine } from '../engine/engine-store';
 
 function style(fit: MediaFit, visible: boolean) {
@@ -230,6 +231,14 @@ function VideoSlot({
     if (slot.cued && slot.state === 'ready' && ref.current)
       reportLoadedVideoCue(layer.cueId, 'picture', ref.current);
   }, [slot, layer.cueId]);
+  // A large picture losing frames here (s60-video4k3, render/slow-video-watch.ts): watched while it is the copy in sight
+  // and playing, never a cued one or one held still, on a page that listens (the operator window's) only.
+  const watched = visible && !layer.cueId && !held;
+  useEffect(() => {
+    const v = ref.current;
+    if (!watched || !v) return;
+    return watchSlowVideo(v, mediaId);
+  }, [watched, key, mediaId]);
   // The operator's LIVE preview (QA23-CUELIVE-1): its cued picture says it has started once its rate is set above 0
   // while it plays (a prepared start's rate at Go; a start with no lead plays at its rate), after its own check for Go;
   // and, once its first moving frame is presented past where it was held, that it is shown (golive: the operator

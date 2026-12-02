@@ -15,6 +15,7 @@ import { installFitFailureTestIfAsked } from '../render/fit-failure-test';
 import { installUndoLineTestIfAsked } from '../library/undo-line-test';
 import { holdClock } from '../render/clock';
 import { OPERATOR_TRACKS, startMotionProbeIfAsked } from '../render/motion-probe';
+import { connectSlowVideoNotice } from './slow-video-notice';
 
 // Tests only (main sends it only under a test switch): LIVE's clock held at one moment, so its picture can be compared
 // with the screens' at held moments (Session 54, C review).
@@ -25,6 +26,9 @@ startMotionProbeIfAsked(OPERATOR_TRACKS);
 // Where the keyboard goes when the control that has it goes away (alpha.24, lead 2's focus piece): the part of the
 // window it was in, never the window's body. Listeners only: nothing is drawn or measured as the window opens.
 installFocusKeeper();
+// A 4K background this computer decodes in software losing frames: said once in the window's notices (s60-video4k3).
+// Before the window draws, so LIVE's first video is watched too (a child's effects run before its parent's).
+connectSlowVideoNotice();
 
 const root = document.getElementById('root');
 if (!root) throw new Error('Missing #root');
