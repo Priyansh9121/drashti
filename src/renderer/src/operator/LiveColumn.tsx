@@ -56,7 +56,6 @@ export function LiveColumn({ still, rest }: { still: ReactNode; rest: ReactNode 
   const foot = useRef<HTMLDivElement>(null);
   const [stands, setStands] = useState(true);
   const room = useRef<HTMLDivElement>(null);
-  const contents = useRef<HTMLDivElement>(null);
   const [wholeFits, setWholeFits] = useState(true);
   const judged = useRef(true);
   const carried = useRef<number | null>(null);
@@ -99,11 +98,10 @@ export function LiveColumn({ still, rest }: { still: ReactNode; rest: ReactNode 
     const b = block.current;
     const f = foot.current;
     const r = room.current;
-    const inside = contents.current;
-    if (!c || !s || !b || !f || !r || !inside) return;
+    if (!c || !s || !b || !f || !r) return;
     const short = window.matchMedia(SHORT_WINDOW);
     const judge = () => {
-      const parts = [...inside.querySelectorAll<HTMLElement>('[data-live-whole]')];
+      const parts = [...r.querySelectorAll<HTMLElement>('[data-live-whole]')];
       const fits = wholeFitsUnderLive({
         room: c.clientHeight - f.offsetHeight - b.offsetHeight,
         whole: Math.max(0, ...parts.map((part) => part.offsetHeight)),
@@ -121,10 +119,21 @@ export function LiveColumn({ still, rest }: { still: ReactNode; rest: ReactNode 
     seen.observe(c);
     seen.observe(b);
     seen.observe(f);
-    seen.observe(inside);
+    // What the room holds, its own child (the rest's root, whose children are the sections: no box of ours goes
+    // between, as look-depth.css styles live-rest > div > *), heard again if it is ever a new one.
+    const held = () => {
+      for (const child of r.children) seen.observe(child);
+    };
+    held();
+    const swapped = new MutationObserver(() => {
+      held();
+      judge();
+    });
+    swapped.observe(r, { childList: true });
     short.addEventListener('change', judge);
     return () => {
       seen.disconnect();
+      swapped.disconnect();
       short.removeEventListener('change', judge);
     };
   }, []);
@@ -163,8 +172,7 @@ export function LiveColumn({ still, rest }: { still: ReactNode; rest: ReactNode 
           )}
           data-testid="live-rest"
         >
-          {/* What the room holds, heard as a section opens or folds (the whole-part effect above). */}
-          <div ref={contents}>{rest}</div>
+          {rest}
         </div>
       </div>
       {/* The notices (operator/StatusBar.tsx, NoticeArea), when there are any: from their end (column-reverse), so the
