@@ -1,9 +1,10 @@
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { drawBeforeFrames, framesOnTime, STEADY_FRAMES } from '../render/frames-on-time';
 import type { FrameSource } from '../render/frames-on-time';
 import {
+  followPlace,
   paintStructuralCurves,
   paintStructuralWarmUp,
   STRUCTURAL_WARM_TURNS,
@@ -73,6 +74,49 @@ describe('structural warm-up exercises a repaint as well as its first raster', (
     const { root, pen } = drawing();
     for (let frame = 0; frame < 12; frame++) paintStructuralWarmUp(root, frame);
     expect(pen.fillRect).not.toHaveBeenCalled();
+  });
+});
+
+describe('the warm-up’s window tiles follow their place in the window (review S5 of s60-motion)', () => {
+  afterEach(() => vi.unstubAllGlobals());
+  // Body-portaled, black and above the operator's panels: widening the window moves the fixed-width right column and its
+  // LIVE box, with no size or style of theirs changed, and a tile left where it was would cover the middle column.
+  it('fits again when the window is resized, and when an ancestor’s style changes, until it ends', () => {
+    const heard = new Map<string, unknown>();
+    vi.stubGlobal('window', {
+      addEventListener: (type: string, listener: unknown) => heard.set(type, listener),
+      removeEventListener: (type: string, listener: unknown) => {
+        if (heard.get(type) === listener) heard.delete(type);
+      },
+    });
+    const observed: { fit: () => void; nodes: unknown[] }[] = [];
+    vi.stubGlobal(
+      'MutationObserver',
+      class {
+        nodes: unknown[] = [];
+        constructor(readonly fit: () => void) {
+          observed.push(this);
+        }
+        observe(node: unknown) {
+          this.nodes.push(node);
+        }
+        disconnect() {
+          this.nodes = [];
+        }
+      },
+    );
+    const column = { parentElement: null };
+    const box = { parentElement: column };
+    const fit = vi.fn();
+    const stop = followPlace({ parentElement: box } as unknown as HTMLElement, fit);
+    expect(observed.flatMap((o) => o.nodes)).toEqual([box, column]);
+    const resized = heard.get('resize');
+    expect(typeof resized, 'a resize listener').toBe('function');
+    if (typeof resized === 'function') (resized as () => void)();
+    expect(fit).toHaveBeenCalledOnce();
+    stop();
+    expect([...heard.keys()]).toEqual([]);
+    expect(observed.flatMap((o) => o.nodes)).toEqual([]);
   });
 });
 

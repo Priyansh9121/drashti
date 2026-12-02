@@ -105,6 +105,16 @@ export function structuralWarmTurns(): { next: () => number; decoded: (after: nu
   };
 }
 
+/** Calls `fit` whenever an ancestor of `node` has its own style changed. Returns its end. */
+export function followPlace(node: HTMLElement, fit: () => void): () => void {
+  const changed = new MutationObserver(fit);
+  for (let parent = node.parentElement; parent; parent = parent.parentElement)
+    changed.observe(parent, { attributes: true, attributeFilter: ['style'] });
+  return () => {
+    changed.disconnect();
+  };
+}
+
 /** Shares the existing warm-up pulse; the other opaque copies cannot occlude this turn's drawing. */
 export function paintStructuralWarmUp(root: HTMLElement, frame: number): void {
   const shown = structuralWarmSlot(frame) - 3;
@@ -236,11 +246,9 @@ function Picture() {
     };
     fit();
     nativePictures.set(source, paint);
-    const changed = new MutationObserver(fit);
-    for (let parent = source.parentElement; parent; parent = parent.parentElement)
-      changed.observe(parent, { attributes: true, attributeFilter: ['style'] });
+    const stop = followPlace(source, fit);
     return () => {
-      changed.disconnect();
+      stop();
       nativePictures.delete(source);
     };
   }, [picture]);
@@ -536,12 +544,10 @@ function StructuralDrawing({ rootRef }: { rootRef?: RefObject<HTMLDivElement | n
     paintStructuralWarmUp(host, 0);
     const resized = new ResizeObserver(fit);
     resized.observe(host);
-    const changed = new MutationObserver(fit);
-    for (let parent = host.parentElement; parent; parent = parent.parentElement)
-      changed.observe(parent, { attributes: true, attributeFilter: ['style'] });
+    const stop = followPlace(host, fit);
     return () => {
       resized.disconnect();
-      changed.disconnect();
+      stop();
     };
   }, [root]);
   return (
