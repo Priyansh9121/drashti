@@ -63,9 +63,12 @@ for (const mode of ['pro', 'simple'] as const) {
       // Soft assertions retain every distinct fault and the open sections' picture on the old layout.
       const soft = expect.configure({ soft: true });
       const splitter = win.getByRole('separator', { name: 'Resize the live column', exact: true });
-      for (const columnWidth of [380, 300]) {
+      // A fresh layout's live column: 380, or at CI's 1024 px what UI1's two 20 px splitter gaps leave it, 364
+      // (alpha.25, Layout.tsx; a25-ui1-depth-targets pins the column's most, the window less 400, 220 and 40).
+      const fresh = Math.min(380, size.width - 400 - 220 - 40);
+      for (const columnWidth of [fresh, 300]) {
         // Check a fresh layout and the narrowest remembered column, at each window size and in both modes.
-        await splitter.press(columnWidth === 380 ? 'Enter' : 'Home');
+        await splitter.press(columnWidth === fresh ? 'Enter' : 'Home');
         await expect(splitter).toHaveAttribute('aria-valuenow', String(columnWidth));
         // The column from its top (since alpha.21 what scrolls is inside it: LiveColumn).
         await liveColumnToTop(win.getByRole('complementary', { name: 'Live', exact: true }));
