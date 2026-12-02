@@ -172,9 +172,12 @@ function sources(folder: string): string[] {
 }
 
 describe('every utility process Main starts', () => {
+  // Electron's utilityProcess by any name is a fork that skips the listener: an alias (`utilityProcess as up`, then
+  // `up.fork(`), a destructured `fork`, or `electron.utilityProcess`. So only utility-fork.ts may name it at all
+  // (hardening's review of forkerrors, NIT-1).
   it('is started by the one fork that hears its fatal error (the performance harnesses included)', () => {
     const direct = sources(__dirname)
-      .filter((path) => readFileSync(path, 'utf8').includes('utilityProcess.fork('))
+      .filter((path) => /\butilityProcess\b/u.test(readFileSync(path, 'utf8')))
       .map((path) => relative(__dirname, path).split(sep).join('/'));
     expect(direct).toEqual(['utility-fork.ts']);
   });
