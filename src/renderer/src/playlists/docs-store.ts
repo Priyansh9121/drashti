@@ -3,6 +3,7 @@ import { create } from 'zustand';
 import type { PresentationDoc } from '../../../shared/library';
 import { isRepeatId } from '../../../shared/repeat';
 import { isPassageId } from '../../../shared/shastra';
+import { keepSame } from '../library/keep-same';
 
 /*
  * The slides of the presentations the middle shows as rows (Session 55, Part 4): the open playlist's presentations and
@@ -32,7 +33,13 @@ async function read(id: string): Promise<void> {
   } finally {
     asking.delete(id);
   }
-  useDocs.setState((s) => ({ docs: { ...s.docs, [id]: doc } }));
+  // Read again as it was (another presentation changed: every 2 s during an import), it stays the very same, and each
+  // unchanged slide of a changed one too, so its rows draw again only where it changed (responsiveness, item 7).
+  const { docs } = useDocs.getState();
+  const had = docs[id];
+  const kept = had && doc ? keepSame(had, doc) : doc;
+  if (Object.hasOwn(docs, id) && kept === had) return;
+  useDocs.setState((s) => ({ docs: { ...s.docs, [id]: kept } }));
 }
 
 /** Read again what the library changed: every presentation, a passage's text, or a Repeat Slides playlist's steps. */
