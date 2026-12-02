@@ -50,12 +50,13 @@ test('the HEVC question’s page answers even when the main process collects its
 });
 
 /** The run's codec answer, as the log says it (decode-hardware.ts decodeHardwareLine): each profile and its word. */
-const CODECS_SAID = /Video codecs this computer decodes at 2160p60, as Chromium said \(power-efficient = hardware\): (.+?)\r?$/u;
-const CODECS_NOT_TOLD = /Which video codecs this computer decodes in hardware could not be told/u;
+const CODECS_SAID =
+  /Video codecs this computer decodes at 2160p60, as Chromium said \(power-efficient = hardware\): (.+?)\r?$/u;
+const CODECS_NOT_TOLD = 'Which video codecs this computer decodes in hardware could not be told';
 
 /** This start's codec line, and what it says of each profile ('hardware', 'software', 'not said'); null before it. */
 function codecsLogged(userData: string): { line: string; said: Record<string, string> | null } | null {
-  const line = instanceLines(userData).find((l) => CODECS_SAID.test(l) || CODECS_NOT_TOLD.test(l));
+  const line = instanceLines(userData).find((l) => CODECS_SAID.test(l) || l.includes(CODECS_NOT_TOLD));
   if (line === undefined) return null;
   const listed = CODECS_SAID.exec(line)?.[1];
   if (listed === undefined) return { line, said: null };
@@ -110,7 +111,9 @@ test('the run’s codec answer in the log is what Chromium tells the operator pa
         ),
       DECODE_PROFILE_NAMES.map((name) => [name, DECODE_PROFILES[name]] as const),
     );
-    console.log(`DECODE-HARDWARE ${JSON.stringify({ log: logged?.line ?? null, operatorPage: answers, page })}`);
+    console.log(
+      `DECODE-HARDWARE ${JSON.stringify({ log: logged?.line ?? null, operatorPage: answers, page })}`,
+    );
     if (!Array.isArray(answers) || answers.length !== DECODE_PROFILE_NAMES.length)
       throw new Error(`The operator page gave no answer to the question: ${JSON.stringify(answers)}`);
     const told = Object.fromEntries(
@@ -119,9 +122,10 @@ test('the run’s codec answer in the log is what Chromium tells the operator pa
         return [name, one === true ? 'hardware' : one === false ? 'software' : 'not said'];
       }),
     );
-    expect(logged?.said, 'the log’s codec line, profile by profile, against the operator page’s answers').toEqual(
-      told,
-    );
+    expect(
+      logged?.said,
+      'the log’s codec line, profile by profile, against the operator page’s answers',
+    ).toEqual(told);
   } finally {
     await app.close();
   }
