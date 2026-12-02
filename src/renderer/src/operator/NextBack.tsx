@@ -135,7 +135,6 @@ export function NextBack({
           {help.button}
         </div>
       )}
-      {help.card && <div className="pt-2">{help.card}</div>}
     </>
   );
 }
