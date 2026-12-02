@@ -28,6 +28,10 @@ import { narrowPrivateFiles, PRIVATE_FILES } from './private-files';
  * `.tmp`, `.quitting`), or a copy set aside as unreadable (`<name>.unreadable-<date>.json`). They are narrowed as
  * well, and nothing else in their folder is. One that cannot be narrowed (another user's, after a copy as root) stays
  * as it is, and the log says so by its kind (NIT-2).
+ *
+ * The library's copy from before an upgrade (`drashti.sqlite.v<N>.bak`, openDatabase) holds the library as it was then,
+ * a stream key its address ended with included (the oldbak memo). Each one beside the library is narrowed too; copies
+ * the operator kept in Backups/ are theirs, and are left as they are.
  */
 
 /** chmod as Node does it, or refused as for a file this user does not own. */
@@ -168,6 +172,33 @@ describe.skipIf(process.platform === 'win32')(
       for (const said of [dir, ...first[1], LEFT]) expect(lines[0]).not.toContain(said);
     });
 
+    it('the library’s copies from before an upgrade beside it are narrowed too, and nothing else of the library is', () => {
+      const copies = ['drashti.sqlite.v94.bak', 'drashti.sqlite.v1.bak'].map((name) => place([name], 0o644));
+      const others = [
+        ['drashti.sqlite'],
+        ['drashti.sqlite-wal'],
+        ['drashti.sqlite.v94.bak.old'],
+        ['drashti.sqlite.vX.bak'],
+        ['other.sqlite.v94.bak'],
+        ['Backups', 'Before restore 2026-12-03 04-30', 'drashti.sqlite.v93.bak'],
+      ].map((parts) => place(parts, 0o644));
+      const elsewhere = place(['elsewhere.txt'], 0o644);
+      symlinkSync(elsewhere, pathOf(['drashti.sqlite.v95.bak']));
+      const lines: string[] = [];
+      expect(narrowPrivateFiles(dir, (line) => lines.push(line))).toBe(copies.length);
+      for (const file of copies) {
+        expect(modeOf(file)).toBe('600');
+        expect(readFileSync(file, 'utf8')).toBe(LEFT);
+      }
+      for (const file of [...others, elsewhere]) expect(modeOf(file)).toBe('644');
+      expect(lines).toHaveLength(copies.length);
+      for (const line of lines) {
+        expect(line).toContain('the library’s copy from before an upgrade');
+        for (const said of [dir, 'drashti', 'sqlite', '.bak', 'v94', 'v1', LEFT])
+          expect(line).not.toContain(said);
+      }
+    });
+
     it('never stops the start: a data folder that cannot be read is no narrowing, and no throw', () => {
       expect(narrowPrivateFiles(join(dir, 'not-there'), () => undefined)).toBe(0);
     });
@@ -179,10 +210,11 @@ describe('the secrets it narrows', () => {
     const [first] = PRIVATE_FILES;
     if (!first) throw new Error('the list is empty');
     const file = place(first[1], 0o644);
-    const before = modeOf(file);
+    const copy = place(['drashti.sqlite.v94.bak'], 0o644);
+    const before = [modeOf(file), modeOf(copy)];
     const lines: string[] = [];
     expect(narrowPrivateFiles(dir, (line) => lines.push(line), 'win32')).toBe(0);
-    expect(modeOf(file)).toBe(before);
+    expect([modeOf(file), modeOf(copy)]).toEqual(before);
     expect(lines).toEqual([]);
   });
 
@@ -222,6 +254,14 @@ describe('the secrets it narrows', () => {
     );
     expect(readFileSync(join(__dirname, 'error-reports', 'service.ts'), 'utf8')).toContain(
       `join(d.dir, 'state.json')`,
+    );
+    // The library's copies from before an upgrade: beside the library, in the data folder, named as Restore moves them.
+    expect(main).toContain(`join(app.getPath('userData'), 'drashti.sqlite')`);
+    expect(readFileSync(join(__dirname, 'db', 'database.ts'), 'utf8')).toContain(
+      'const backup = `${file}.v${current}.bak`;',
+    );
+    expect(readFileSync(join(__dirname, 'library', 'backup.ts'), 'utf8')).toContain(
+      '/^drashti\\.sqlite\\.v\\d+\\.bak$/u',
     );
     // Narrowed at each start, before Main or a node opens anything.
     expect(main).toMatch(/narrowPrivateFiles\(userData, /u);
