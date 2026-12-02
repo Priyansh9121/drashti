@@ -318,15 +318,21 @@ export class StreamPipeline {
   private readonly watch: StallWatch | null;
 
   constructor(private readonly hooks: PipelineHooks) {
-    this.watch =
-      hooks.stallWatch === undefined
-        ? new StallWatch({
-            say: (level, line) => {
-              this.log(level, line);
-            },
-            keys: () => this.keys,
-          })
-        : hooks.stallWatch;
+    this.watch = hooks.stallWatch === undefined ? this.ownWatch() : hooks.stallWatch;
+  }
+
+  /** The pipeline's own stall watch; none if it cannot be made, for the stream never waits on it. */
+  private ownWatch(): StallWatch | null {
+    try {
+      return new StallWatch({
+        say: (level, line) => {
+          this.log(level, line);
+        },
+        keys: () => this.keys,
+      });
+    } catch {
+      return null;
+    }
   }
 
   /** Tell the stall watch: whatever it does, never in the stream's way. */
@@ -690,9 +696,10 @@ export class StreamPipeline {
         if (starting) this.log('info', `Sending${to}, from a keyframe`);
         else if (resuming) this.log('info', `Sending${to} again, from a keyframe, after falling behind`);
         for (const part of out) stdin.write(part);
-        if (starting)
+        const pusher = c.pusher;
+        if (starting && pusher)
           this.watching((w) => {
-            w.tryKeyframe(c);
+            w.tryKeyframe(c, pusher);
           });
       }
     }

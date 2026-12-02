@@ -41,7 +41,10 @@ import type { Progress } from './progress';
 
 /** A place's try not on air this long after its FFmpeg was started is a stall. */
 export const STALL_AFTER_MS = 15_000;
-/** A stall still there is said again this long after, at most REPORTS times for one try (or one encoder stall). */
+/**
+ * A stall still there is said again this long after, at most REPORTS times for one stall: a try's until it sends more,
+ * the encoder's until its next cluster.
+ */
 export const REPEAT_MS = 15_000;
 export const REPORTS = 3;
 /** On air, but nothing more sent this long; or the encoder gives no cluster this long. */
@@ -53,10 +56,14 @@ export const SLOW_TRY_MS = 8000;
 /** The worker's tick this late, or FFmpeg's once-a-second progress this far apart, is a busy computer. */
 export const BUSY_LAG_MS = 1000;
 export const BUSY_GAP_MS = 3000;
-/** No more than this many lines in this long; each line at most this long. */
+/**
+ * No more than this many lines in this long; each line at most this long. The longest line the watch can make (every
+ * number at its widest, a held-back count before it) is under 700 characters, so the cut is only a net: it never
+ * takes the computer's part, at the end, from a line the watch made.
+ */
 export const LINES_PER_WINDOW = 40;
 export const WINDOW_MS = 60 * 60 * 1000;
-export const LINE_MAX = 600;
+export const LINE_MAX = 800;
 /** The ticks (and the encoder's progress gaps) kept, for their largest. */
 export const LAG_SAMPLES = 30;
 
@@ -202,13 +209,21 @@ function hostNow(): HostSample {
 }
 
 function whoNow(): { home: string; user: string | null } {
+  // Neither may stop the watch being made, and so the pipeline that makes it: Node throws for both on a computer with
+  // no home folder (HOME unset) and no user to be had (a service account with none). Then there is nothing to hide.
+  let home = '';
   let user: string | null = null;
+  try {
+    home = homedir();
+  } catch {
+    // No home folder to be had.
+  }
   try {
     user = userInfo().username;
   } catch {
-    // No user to be had (a service account with none): nothing to hide.
+    // No user to be had.
   }
-  return { home: homedir(), user };
+  return { home, user };
 }
 
 export class StallWatch {
@@ -270,6 +285,8 @@ export class StallWatch {
     e.gaps.length = 0;
     e.frame = null;
     e.frameAdvancedAt = null;
+    e.speed = null;
+    e.fps = null;
     e.reports = 0;
     e.lastReportAt = null;
   }
@@ -340,8 +357,8 @@ export class StallWatch {
   }
 
   /** Its FFmpeg was handed the stream's header and a keyframe. */
-  tryKeyframe(key: object): void {
-    const t = this.tries.get(key);
+  tryKeyframe(key: object, child: object): void {
+    const t = this.current(key, child);
     if (t?.endedAt === null) t.keyframeAt ??= this.now();
   }
 
@@ -358,6 +375,9 @@ export class StallWatch {
     if (size > t.lastSize) {
       t.lastSize = size;
       t.lastGrowthAt = now;
+      // Sending again: its next stall is a new one, said anew (still REPEAT_MS after its last line, and within the
+      // window's LINES_PER_WINDOW), as the encoder's is after a cluster.
+      t.reports = 0;
     }
     if (size > 0) t.liveAt ??= now;
   }
