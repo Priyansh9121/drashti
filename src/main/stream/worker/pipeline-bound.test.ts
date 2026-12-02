@@ -7,7 +7,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { STREAM_PRESETS } from '../../../shared/stream';
 import { type ExitFirstChild, exitFirstChild } from '../../testing/exit-first-child';
 import { MkvWriter } from './mkv';
-import { StreamPipeline } from './pipeline';
+import { STOP_EXIT_MS, STOP_KILL_MS, STOP_TERM_MS, StreamPipeline } from './pipeline';
 import type { WorkerStatus } from './protocol';
 
 /*
@@ -427,5 +427,111 @@ describe('a place not on air 30 s after its try started (S02)', () => {
     expect(run.try(1, 1).stdin.writableEnded).toBe(true);
     expect(run.retries().at(-1)).toBe(`warn ${W2('YouTube')} Trying again in 2 s`);
     expect(run.live().message).toBe(`${W2('YouTube')} Trying again in 2 s (try 2).`);
+  });
+});
+
+/**
+ * A stand-in that ignores SIGTERM, as an FFmpeg wedged in a write that never returns, or in the GPU, does (robust27
+ * R27-1): FFmpeg's SIGTERM only sets a flag, which it never reads. Only SIGKILL ends it. The signals it is sent, in order.
+ */
+function deaf(child: ExitFirstChild | undefined): NodeJS.Signals[] {
+  if (!child) throw new Error('no stand-in child');
+  const signals: NodeJS.Signals[] = [];
+  const kill = child.kill.bind(child);
+  child.kill = (signal: NodeJS.Signals = 'SIGTERM') => {
+    signals.push(signal);
+    return signal === 'SIGKILL' ? kill(signal) : true;
+  };
+  return signals;
+}
+
+describe('robust27 R27-1: no FFmpeg that ignores SIGTERM outlives the worker, or its own letting go', () => {
+  for (const target of ['connection', 'encoder'] as const)
+    it(`kills a ${target} that ignores SIGTERM before the worker exits it at 3.5 s, after a moment to finish`, async () => {
+      const run = await goLive();
+      const child = target === 'connection' ? run.try(1, 0) : run.encoders()[0];
+      const signals = deaf(child);
+      run.p.stop();
+      expect(child?.stdin.writableEnded).toBe(true);
+      // Its input has ended: a moment to finish by itself.
+      await run.wait(2000);
+      expect(signals).toEqual([]);
+      // Asked, and then killed, before worker.ts exits the worker at 3500 ms.
+      await run.wait(1499);
+      expect(signals).toEqual(['SIGTERM', 'SIGKILL']);
+      expect(child?.signalCode).toBe('SIGKILL');
+    });
+
+  it('kills a try let go at its 30 s bound that ignores SIGTERM, 3 s after asking it, and only it', async () => {
+    const run = await goLive({ picture: false });
+    const signals = deaf(run.try(1, 0));
+    await run.wait(BOUND);
+    expect(run.try(1, 0).stdin.writableEnded).toBe(true);
+    await run.wait(3000);
+    expect(signals).toEqual(['SIGTERM']);
+    await run.wait(3000);
+    expect(signals).toEqual(['SIGTERM', 'SIGKILL']);
+    expect(run.try(1, 0).signalCode).toBe('SIGKILL');
+    await run.wait(10_000);
+    expect(signals).toEqual(['SIGTERM', 'SIGKILL']);
+  });
+
+  it('kills a try let go when the encoder starts again, or when the stream ends, once it ignores SIGTERM for 3 s', async () => {
+    for (const how of ['the encoder starts again', 'the stream ends'] as const) {
+      const run = await goLive();
+      await keyframe(run.encoders()[0]);
+      await onAir(run.try(1, 0));
+      const signals = deaf(run.try(1, 0));
+      if (how === 'the encoder starts again') run.p.fromProgram({ kind: 'format', width: 32, height: 32, format: 'I420' });
+      else run.p.endLive();
+      await turn();
+      expect(run.try(1, 0).stdin.writableEnded, how).toBe(true);
+      await run.wait(3000);
+      expect(signals, how).toEqual(['SIGTERM']);
+      await run.wait(3000);
+      expect(signals, how).toEqual(['SIGTERM', 'SIGKILL']);
+      pipeline?.stop();
+    }
+  });
+
+  it('after stop(), says when every child it started has gone and the recording’s file has closed', async () => {
+    const run = await goLive({ record: true });
+    await keyframe(run.encoders()[0]);
+    const signals = deaf(run.try(1, 0));
+    let gone = false;
+    run.p.stop();
+    void run.p.allGone().then(() => {
+      gone = true;
+    });
+    // The encoder finishes by itself; the connection does not, nor obeys its SIGTERM.
+    run.encoders()[0]?.end(0);
+    await run.wait(2999);
+    expect(gone).toBe(false);
+    await run.wait(1000);
+    expect(signals).toEqual(['SIGTERM', 'SIGKILL']);
+    await run.p.allGone();
+    expect(gone).toBe(true);
+  });
+
+  it('after stop(), says so at once when its children finish by themselves', async () => {
+    const run = await goLive();
+    await keyframe(run.encoders()[0]);
+    const signals = [deaf(run.encoders()[0]), deaf(run.try(1, 0))];
+    let gone = false;
+    run.p.stop();
+    void run.p.allGone().then(() => {
+      gone = true;
+    });
+    run.encoders()[0]?.end(0);
+    run.try(1, 0).end(0);
+    await run.wait(10);
+    expect(gone).toBe(true);
+    expect(signals).toEqual([[], []]);
+  });
+
+  it('asks by STOP_TERM_MS and kills by STOP_KILL_MS, before worker.ts exits the worker at STOP_EXIT_MS', () => {
+    expect(STOP_TERM_MS).toBeLessThan(STOP_KILL_MS);
+    expect(STOP_KILL_MS).toBeLessThan(STOP_EXIT_MS);
+    expect(STOP_EXIT_MS).toBe(3500);
   });
 });
