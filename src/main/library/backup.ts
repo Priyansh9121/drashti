@@ -487,6 +487,11 @@ const reason = (error: unknown) => {
   return code ?? 'an unexpected error';
 };
 
+/** Why a file a scheduled backup lists is not taken from its shared media pool (security PATH-2). */
+export function poolRefusal(dir: string, file: string): string {
+  return `The backup’s shared media holds a link, not a file: ${file}`;
+}
+
 /**
  * At start, before the library opens: carry out a restore that was asked
  * for. The current library (and its media, when the backup brings its own)
@@ -542,7 +547,7 @@ export function applyPendingRestore(
         // Only a plain file really in the pool: never a link to a file of the computer's (security PATH-2).
         const source = join(check.pool.dir, file);
         if (!realPlace(check.pool.dir, source)?.inside || !lstatSync(source).isFile())
-          throw new Error(`The backup’s shared media holds a link, not a file: ${file}`);
+          throw new Error(poolRefusal(check.pool.dir, file));
         mkdirSync(dirname(join(incomingMedia, file)), { recursive: true });
         copyFileSync(source, join(incomingMedia, file));
       }
