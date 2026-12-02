@@ -36,7 +36,18 @@ function ZoomPicture() {
             return;
           }
           stream = s;
-          v.srcObject = s;
+          // RED MUTANT A (CI-only branch s60-qc-a27-zoomblack-redA, never merged): the window plays a black
+          // picture of the Program's size in place of the Program's, as alpha.26's picture run on the CI Mac saved.
+          const black = document.createElement('canvas');
+          black.width = width;
+          black.height = height;
+          const paint = () => {
+            const g = black.getContext('2d');
+            if (g) g.fillRect(0, 0, width, height);
+          };
+          paint();
+          setInterval(paint, 100);
+          v.srcObject = black.captureStream(30);
           void v.play().catch(() => undefined);
         },
         // Not given (the Program went meanwhile): black until it is ready again.
