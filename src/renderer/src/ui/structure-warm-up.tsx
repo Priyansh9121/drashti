@@ -75,6 +75,21 @@ export function structuralWarmGeometry(
   };
 }
 
+/**
+ * The separately covered native window over the generated picture, inside the structural area's 16 px margin. It
+ * shrinks as one piece, so its 224 × 128 drawing keeps circular rounded corners in a short or narrow LIVE paper: a
+ * stretched clip is clipped through depth on the Mac GPU, not analytically as the Library's own rounded clips are.
+ */
+export function nativeWindowBox(
+  area: { left: number; top: number; right: number; bottom: number },
+  picture: { left: number; top: number },
+): { left: number; top: number; width: number; height: number } {
+  const left = Math.max(area.left + 16, picture.left);
+  const top = Math.max(area.top + 16, picture.top);
+  const scale = Math.max(0, Math.min(1, (area.right - 16 - left) / 224, (area.bottom - 16 - top) / 128));
+  return { left, top, width: 224 * scale, height: 128 * scale };
+}
+
 /** Three native Covers, then four native drawings; the image remains through upload and reuse. */
 export function structuralWarmSlot(frame: number): number {
   const at = frame % 22;
@@ -197,10 +212,7 @@ function Picture() {
       const box = source.getBoundingClientRect();
       const area = source.closest<HTMLElement>('[data-warm-structure]')?.getBoundingClientRect();
       if (!area) return;
-      const left = Math.max(area.left + 16, box.left);
-      const top = Math.max(area.top + 16, box.top);
-      const width = Math.max(0, Math.min(224, area.right - 16 - left));
-      const height = Math.max(0, Math.min(128, area.bottom - 16 - top));
+      const { left, top, width, height } = nativeWindowBox(area, box);
       const place = {
         left: String(left + window.scrollX) + 'px',
         top: String(top + window.scrollY) + 'px',
