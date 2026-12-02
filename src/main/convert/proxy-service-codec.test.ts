@@ -143,6 +143,9 @@ function library(header: { info: MediaInfo; words: string }) {
     failSaves: () => {
       saveFails = true;
     },
+    dropCopy: () => {
+      rmSync(join(dir, 'copy.mp4'), { force: true });
+    },
   };
 }
 /** What the list keeps of each video, by its id. */
@@ -490,5 +493,89 @@ describe('a list kept by a later alpha, read after a downgrade to this one', () 
     // Its gate was read: a codec run that decodes VP9 in software uses the copy.
     const codecRun = lib.open(() => VP9_SOFT);
     expect(codecRun.readyFor('source')).toEqual({ mediaId: 'copy', message: null });
+  });
+});
+
+describe('a way back to the original once a codec copy is ready (N34 S2)', () => {
+  it('on a computer that is not slow, Stop plays the original again, keeps the copy, and Retry uses that same copy', async () => {
+    const lib = library(VP9_4K(60));
+    const service = await codecCopyReady(lib);
+    expect(state(service)).toMatchObject({ state: 'ready', readyMediaId: 'copy', stoppable: true });
+    expect(service.stop('source')).toBe(true);
+    expect(state(service)).toMatchObject({
+      state: 'stopped',
+      message: 'The lighter copy was stopped. Press Retry to use it again.',
+    });
+    expect(service.readyFor('source')).toEqual({ mediaId: 'source', message: null });
+    // Still the original's copy (its video edits), never scanned as a source of its own.
+    expect(service.sourceOf('copy')).toBe('source');
+    await new Promise((resolve) => setTimeout(resolve, 30));
+    expect(lib.queued).toHaveLength(1);
+    service.close();
+    expect(keptOf(lib.kept()).get('source')).toMatchObject({
+      stopped: true,
+      readyId: 'copy',
+      copySha: COPY_SHA,
+    });
+    // The next run keeps it stopped: the original plays, and the copy is still known as the original's.
+    const again = lib.open(() => VP9_SOFT);
+    expect(state(again)).toMatchObject({
+      state: 'stopped',
+      readyMediaId: 'copy',
+      message: 'The lighter copy was stopped. Press Retry to use it again.',
+    });
+    expect(again.readyFor('source')).toEqual({ mediaId: 'source', message: null });
+    expect(again.sourceOf('copy')).toBe('source');
+    await new Promise((resolve) => setTimeout(resolve, 30));
+    expect([...keptOf(lib.kept()).keys()]).toEqual(['source']);
+    // Retry: the same copy, at once, never made again.
+    const retried = again.get('source', true);
+    expect(retried).toMatchObject({
+      ok: true,
+      proxy: { state: 'ready', readyMediaId: 'copy', stoppable: true },
+    });
+    expect(again.readyFor('source')).toEqual({ mediaId: 'copy', message: null });
+    await new Promise((resolve) => setTimeout(resolve, 30));
+    expect(lib.queued).toHaveLength(1);
+  });
+  it('Retry makes the copy again when the stopped one is gone', async () => {
+    const lib = library(VP9_4K(60));
+    const service = await codecCopyReady(lib);
+    expect(service.stop('source')).toBe(true);
+    lib.dropCopy();
+    expect(service.get('source', true)).toMatchObject({
+      ok: true,
+      proxy: { state: 'waiting', readyMediaId: null },
+    });
+    await vi.waitFor(() => {
+      expect(lib.queued).toHaveLength(2);
+    });
+    expect(service.readyFor('source')).toEqual({ mediaId: 'source', message: null });
+  });
+  it('a two-core computer’s ready copy cannot be stopped: today’s rule needs it', async () => {
+    const lib = library(VP9_4K(60));
+    const service = lib.open(() => TWO_CORES);
+    await vi.waitFor(() => {
+      expect(lib.queued).toHaveLength(1);
+    });
+    lib.finish();
+    await vi.waitFor(() => {
+      expect(state(service)).toMatchObject({ state: 'ready', readyMediaId: 'copy' });
+    });
+    expect(state(service)).not.toHaveProperty('stoppable');
+    expect(service.stop('source')).toBe(false);
+    expect(state(service)).toMatchObject({ state: 'ready' });
+    expect(service.readyFor('source')).toEqual({ mediaId: 'copy', message: null });
+  });
+  it('a copy this run leaves out (the original already plays) is not offered, and cannot be stopped', async () => {
+    const lib = library(VP9_4K(60));
+    const first = await codecCopyReady(lib);
+    first.close();
+    const updated = lib.open(() => fast({ 'vp9-8': true, 'av1-8': false }));
+    expect(state(updated)).toMatchObject({ state: 'not-needed', readyMediaId: 'source' });
+    expect(state(updated)).not.toHaveProperty('stoppable');
+    expect(updated.stop('source')).toBe(false);
+    updated.close();
+    expect(keptOf(lib.kept()).get('source')).toMatchObject({ stopped: false, readyId: 'copy' });
   });
 });
