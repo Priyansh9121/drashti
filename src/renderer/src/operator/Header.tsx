@@ -6,11 +6,10 @@ import { LiveSurfaces } from '../appearance/LiveSurfaces';
 import { Band, HeaderStates } from '../ui/Decoration';
 import { Button } from '../ui/Button';
 import { WordMark } from '../ui/Mark';
-import { Inbox, LayoutGrid, ListChecks, Monitor, Radio, Smartphone } from '../ui/icons';
+import { LayoutGrid, ListChecks, Monitor, Radio, Smartphone } from '../ui/icons';
 import { NetworkBadge } from '../network/NetworkBadge';
 import { OscBadge } from '../osc/OscControl';
 import { openNetwork, useNetwork } from '../network/network-store';
-import { openAnnouncements, useAnnouncements } from '../network/announcements-store';
 import { OnAirBadges } from '../stream/OnAirBadges';
 import { openStreamPanel } from '../stream/stream-store';
 import { enterSimpleMode } from './mode-store';
@@ -21,23 +20,13 @@ import { cx } from '../ui/cx';
 import { LiveStatus } from './StatusLine';
 import { ScreenSwitchButtons } from './ScreenSwitches';
 import {
-  COLOURS_AT_ONCE,
   COMPACT_HEADER_GAP,
-  COUNT_IF_NARROW,
   HELP_ROOM,
   HIDDEN_IF_NARROWER,
   iconClass,
   type IconAloneButton,
   wordsClass,
 } from './top-bar';
-
-/** Whether the Announcements button shows: while the network is on, or while any is waiting or on the screens. */
-function useAnnouncementsShown(): boolean {
-  const networkOn = useNetwork((s) => s.status?.on ?? false);
-  const waiting = useAnnouncements((s) => s.view?.waiting.length ?? 0);
-  const showing = useAnnouncements((s) => s.view?.showing.length ?? 0);
-  return networkOn || waiting > 0 || showing > 0;
-}
 
 /** A button's words: for screen readers only below the width where the top bar has room for them (top-bar.ts). */
 function Words({
@@ -66,43 +55,6 @@ function Help({ crowded, children }: { crowded: boolean; children: ReactNode }) 
 }
 
 /**
- * Announcements from phones: shown while the network is on, or while any is
- * waiting or on the screens, with how many are waiting. Its colours change at once as one comes to wait (top-bar.ts,
- * COLOURS_AT_ONCE).
- */
-function AnnouncementsButton({ help, crowded }: { help: ReactNode; crowded: boolean }) {
-  const shown = useAnnouncementsShown();
-  const waiting = useAnnouncements((s) => s.view?.waiting.length ?? 0);
-  if (!shown) return null;
-  return (
-    <span className="flex items-center gap-0.5">
-      <Tooltip content="Announcements sent from phones, waiting for you to approve them" side="bottom">
-        <Button
-          variant={waiting > 0 ? 'warning' : 'ghost'}
-          icon={Inbox}
-          onClick={openAnnouncements}
-          data-testid="open-announcements"
-          className={cx(COLOURS_AT_ONCE, waiting > 0 ? COUNT_IF_NARROW : iconClass('announcements', crowded))}
-        >
-          {waiting > 0 ? (
-            // How many wait stays in sight beside the icon, one line of words with it ("Announcements (2)").
-            <span>
-              <span className={wordsClass('announcements', crowded)}>Announcements </span>
-              {`(${String(waiting)})`}
-            </span>
-          ) : (
-            <Words button="announcements" crowded={crowded}>
-              Announcements
-            </Words>
-          )}
-        </Button>
-      </Tooltip>
-      <Help crowded={crowded}>{help}</Help>
-    </span>
-  );
-}
-
-/**
  * Across the top: the name, what is on the screens, and the settings the operator opens; in the appearance's
  * header colour (Session 42), with its band under it. Since alpha.24 (uitop, the owner's "too congested") the
  * settings are one quiet group: a hairline round them and between their parts, every button without a box of its own
@@ -119,15 +71,14 @@ export function Header({
   /** More on the right (the Simple Mode switch). */
   extra?: ReactNode;
 }) {
-  // What is this? (Sessions 31–36) for Stream, Phones and Announcements: each ? beside its button, its words
-  // under the header, in the window's flow; its room held while Help is off, so Help moves nothing in the bar (topbar).
+  // What is this? (Sessions 31–36) for Stream and Phones: each ? beside its button, its words under the header, in the
+  // window's flow; its room held while Help is off, so Help moves nothing in the bar (topbar).
   const stream = useWhatIsThis('stream', HELP_ROOM);
   const phones = useWhatIsThis('phones', HELP_ROOM);
-  const announcements = useWhatIsThis('announcements', HELP_ROOM);
-  const cards = [stream.card, phones.card, announcements.card].filter(Boolean);
-  // Phones on (Session 51, S2-3): the network's badge and Announcements too, so the others give up their words at
-  // wider windows than with Phones off (top-bar.ts).
-  const crowded = useAnnouncementsShown();
+  const cards = [stream.card, phones.card].filter(Boolean);
+  // Phones on (Session 51, S2-3): the network's badge too, so the others give up their words at wider windows than
+  // with Phones off (top-bar.ts).
+  const crowded = useNetwork((s) => s.status?.on ?? false);
   // To Simple Mode: a double-click (or Enter twice), nothing else (the owner, 11 Nov 2026); one click says so.
   const toSimple = useDoubleClickSwitch('Simple Mode', () => void enterSimpleMode());
   return (
@@ -146,9 +97,8 @@ export function Header({
         </h1>
         <HeaderStates>
           <OnAirBadges />
-          {/* How many announcements wait is on the Announcements button beside it. Crowded and below 1280 px,
-              how many devices alone (top-bar.ts). */}
-          <NetworkBadge waiting={false} compact={crowded} />
+          {/* Crowded and below 1280 px, how many devices alone (top-bar.ts). */}
+          <NetworkBadge compact={crowded} />
           <OscBadge />
           {/* Its end is cut, if it must be, rather than drawn over the buttons beside it. */}
           <div className="min-w-0 flex-1 overflow-hidden">
@@ -178,10 +128,7 @@ export function Header({
             <Help crowded={crowded}>{stream.button}</Help>
           </span>
           <span className="flex items-center gap-0.5">
-            <Tooltip
-              content="Phones and tablets on this Wi-Fi: a remote, a stage screen, announcements"
-              side="bottom"
-            >
+            <Tooltip content="Phones and tablets on this Wi-Fi: a remote, a stage screen" side="bottom">
               <Button
                 variant="ghost"
                 icon={Smartphone}
@@ -196,7 +143,6 @@ export function Header({
             </Tooltip>
             <Help crowded={crowded}>{phones.button}</Help>
           </span>
-          <AnnouncementsButton help={announcements.button} crowded={crowded} />
           <Divider />
           {/* Ready? (Session 55, Part 8): one press before the sabha checks the screens, sound, files and power. */}
           <Tooltip

@@ -59,9 +59,8 @@ export function ChatInviteView({
       ) : (
         <>
           <p className="text-sm text-muted">
-            Everyone paired as a Remote or for Announcements is in the chat already. For more people, show a
-            QR code for the chat: each phone that scans it joins the chat only, and its person gives their
-            name there.
+            Everyone paired as a Remote is in the chat already. For more people, show a QR code for the chat:
+            each phone that scans it joins the chat only, and its person gives their name there.
           </p>
           <Button icon={MessagesSquare} onClick={onShow} data-testid="chat-invite-show">
             Show the Chat QR code

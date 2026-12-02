@@ -557,13 +557,13 @@ test('Lively: the tab’s underline and the chosen playlist glide, cards arrive 
   expect((await started).some((a) => a.what === 'underline' && a.ms === 240)).toBe(!noChip);
 
   // A folded panel's insides arrive as it opens (every section under LIVE is folded at the start, alpha.22), unrolling
-  // (alpha.24): Show a Window's. Audio's hold the music's show controls (alpha.24's review, S4), so they are there at
+  // (alpha.24): Video inputs'. Audio's hold the music's show controls (alpha.24's review, S4), so they are there at
   // once (S2). Without a graphics chip (CI's Windows), simply there.
   // Watch from the click itself: an arrival that has ended is now forgotten at once (item 8), so a later snapshot
   // cannot say whether it played. Audio's show controls never arrive, and its unused marker goes at once too.
-  const windowOpened = await pressFold(win);
-  await expect(win.getByTestId('show-a-window')).toBeVisible();
-  expect(windowOpened.arrivals).toEqual(noChip ? [] : ['lively-open 250']);
+  const inputsOpened = await pressFold(win);
+  await expect(win.getByTestId(BUTTON)).toBeVisible();
+  expect(inputsOpened.arrivals).toEqual(noChip ? [] : ['lively-open 250']);
   expect(await arrival(win)).toBe('none none none 0s');
   await letTimePass(win, 900, 'the show has not changed for a moment, as Lively waits for');
   const audioOpened = await pressFold(win, 'audio');
@@ -778,15 +778,18 @@ const watchFold = (win: Page, ms: number) =>
   );
 
 /*
- * Show a Window: its insides are words and a button, the same however long it has been open (Messages' list comes a
- * moment after it opens, and would move what is under it then).
+ * Video inputs, in Pro Mode: its insides are words and a button (Add a Video Input…), the same however long it has been
+ * open (Messages' list comes a moment after it opens, and would move what is under it then). Show a Window's were the
+ * same until it went after alpha.25 (the owner's item 4); this section, next under Lower Thirds, took its place here.
  */
-const SECTION = 'show-a-window';
+const SECTION = 'video-inputs';
+/** The button in its insides. */
+const BUTTON = 'add-video-input';
 
-/** The top of the section under Show a Window (its heading's button), now. */
+/** The top of the section under Video inputs (its heading's button), now. */
 const belowTop = (win: Page) =>
   win
-    .getByTestId('group-show-a-stream-link-toggle')
+    .getByTestId('group-picture-in-picture-toggle')
     .evaluate((el) => Math.round(el.getBoundingClientRect().top));
 
 /** The opened insides as they are now: their data-fold, data-lively, animation's name and length. */
@@ -801,7 +804,7 @@ const arrival = (win: Page, id = SECTION) =>
       return `${body.dataset['fold'] ?? 'none'} ${body.dataset['lively'] ?? 'none'} ${st.animationName} ${st.animationDuration}`;
     });
 
-/** Press a section's heading (Show a Window's unless named), and what it set moving; then everything settled. */
+/** Press a section's heading (Video inputs' unless named), and what it set moving; then everything settled. */
 async function pressFold(win: Page, id = SECTION): Promise<FoldMoves & { topAtOnce: number }> {
   const watch = watchFold(win, 800);
   await win.getByTestId(`group-${id}-toggle`).click();
@@ -895,7 +898,7 @@ test('a section under LIVE: Calm fades its insides in and a copy of them out, ev
   const stands = (await standing(win)) && !(await willScrollBack(win));
   pressed = await pressFold(win);
   await expect(toggle).toHaveAttribute('aria-expanded', 'false');
-  await expect(win.getByTestId(SECTION)).toHaveCount(0);
+  await expect(win.getByTestId(BUTTON)).toHaveCount(0);
   expect(pressed.topAtOnce).toBe(await belowTop(win));
   expect(pressed.glides).toEqual([]);
   expect(pressed.copies).toEqual(stands ? copy('fold') : []);
@@ -1058,7 +1061,7 @@ test('a show control near a fold: insides holding one are there at once, nothing
     pressed = await pressFold(win, 'timers');
     expect(pressed.copies, motion).toEqual([]);
     expect(pressed.glides, motion).toEqual([]);
-    // Show a Window (under Lower Thirds) opened and folded: Lower Thirds' Show, higher in the column, stays where it is,
+    // Video inputs (under Lower Thirds) opened and folded: Lower Thirds' Show, higher in the column, stays where it is,
     // so the copy is drawn as for any fold (where the LIVE block stands and the column does not scroll back: lead 2's
     // item 8, the copy held as the glides are), and it lies over no show control (the review's MUST-2).
     await pressFold(win);
@@ -1108,7 +1111,7 @@ test('a Lively fold at the column’s end: the column scrolls back at once and n
   const noChip = await chipless(win);
   await interfaceMotion(win, 'lively');
   // Sections that hold no show control, enough to make the column scroll; then the column at its end.
-  for (const id of ['messages', 'show-a-window', 'show-a-stream-link', 'qr-code', 'midi', 'osc']) {
+  for (const id of ['messages', 'video-inputs', 'qr-code', 'midi', 'osc']) {
     await win.getByTestId(`group-${id}-toggle`).click();
     await expect(win.getByTestId(`group-${id}-toggle`)).toHaveAttribute('aria-expanded', 'true');
   }
@@ -1153,7 +1156,7 @@ test('a Lively fold at the column’s end: the column scrolls back at once and n
 });
 
 /**
- * At the press that folds Show a Window: its insides' first button's look (its fill, words, edge and corner) and the
+ * At the press that folds Video inputs: its insides' first button's look (its fill, words, edge and corner) and the
  * section's bottom corners, and, a frame later, the same of the copy left behind (null when no copy is drawn). The copy's
  * closed shadow root is kept by wrapping attachShadow in this page from now on.
  */
@@ -1185,7 +1188,7 @@ const copyLook = (win: Page) =>
           return `${st.borderBottomLeftRadius} ${st.borderBottomRightRadius}`;
         };
         // Read now: once the press has folded it, the button is gone from the page and has no look of its own.
-        const section = document.querySelector('[data-testid="section-show-a-window"]');
+        const section = document.querySelector('[data-testid="section-video-inputs"]');
         const live = look(section?.querySelector('[id$="-body"] [data-variant]'));
         const row = corners(section);
         const before = w.shadows.length;
@@ -1233,7 +1236,7 @@ test('a fold’s copy draws in the window’s appearance and look: Follow the co
       await interfaceMotion(win, motion);
       await letTimePass(win, 900, 'the show has not changed for a moment, as a fold waits for');
       await pressFold(win);
-      await expect(win.getByTestId(SECTION)).toBeVisible();
+      await expect(win.getByTestId(BUTTON)).toBeVisible();
       const drawn = (await standing(win)) && !(await willScrollBack(win)) && !noChip;
       const seen = copyLook(win);
       await win.getByTestId(`group-${SECTION}-toggle`).click();
@@ -1256,7 +1259,7 @@ test('a fold’s copy draws in the window’s appearance and look: Follow the co
 });
 
 /**
- * At the press that folds Show a Window: a frame later, the colour of the middle of the copy's probe canvas (as `r g b a`),
+ * At the press that folds Video inputs: a frame later, the colour of the middle of the copy's probe canvas (as `r g b a`),
  * or null when no copy is drawn. The copy's closed shadow root is kept by wrapping attachShadow, as copyLook does.
  */
 const copiedCanvas = (win: Page) =>
@@ -1305,9 +1308,9 @@ test('a fold’s copy shows what its canvases showed, never blank (alpha.24, lea
     await interfaceMotion(win, motion);
     await letTimePass(win, 900, 'the show has not changed for a moment, as a fold waits for');
     await pressFold(win);
-    await expect(win.getByTestId(SECTION)).toBeVisible();
+    await expect(win.getByTestId(BUTTON)).toBeVisible();
     // A canvas in its insides, as a level meter or a picture is: a placeholder colour drawn on it.
-    await win.getByTestId(SECTION).evaluate((el) => {
+    await win.getByTestId(BUTTON).evaluate((el) => {
       const c = document.createElement('canvas');
       c.width = 8;
       c.height = 8;

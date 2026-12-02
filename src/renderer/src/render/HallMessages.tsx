@@ -267,7 +267,7 @@ const groupKey = (look: MessageLook): string =>
 
 /**
  * Every message with a look of its own, up or going out, in its place. `lift`: canvas pixels kept clear at the bottom
- * (the ticker's band).
+ * (the standard messages' band).
  */
 export function HallMessages({
   messages,

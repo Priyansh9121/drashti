@@ -2,7 +2,6 @@ import { useEffect, useId, useState } from 'react';
 import type { EngineCommand } from '../../../shared/engine/commands';
 import type { PipMotion, PipPlace, PipSource } from '../../../shared/engine/state';
 import { PIP_CORNERS, PIP_MOTIONS, PIP_SIZES } from '../../../shared/engine/state';
-import { type WindowList, WINDOWS_FAILED } from '../../../shared/live-window';
 import { DEFAULT_PIP_PLACE, PIP_CORNER_NAMES, PIP_SIZE_NAMES } from '../../../shared/pip';
 import type { VideoInput } from '../../../shared/video-inputs';
 import { useEngine } from '../engine/engine-store';
@@ -12,17 +11,7 @@ import { cx } from '../ui/cx';
 import { Dialog } from '../ui/Dialog';
 import { Field, Select } from '../ui/Field';
 import type { Icon } from '../ui/icons';
-import {
-  AppWindow,
-  ArrowLeftRight,
-  Image,
-  PictureInPicture2,
-  Presentation,
-  RotateCw,
-  Video,
-  X,
-} from '../ui/icons';
-import { ScreenRecordingNotice } from '../live-window/ScreenRecordingNotice';
+import { ArrowLeftRight, Image, PictureInPicture2, Presentation, Video, X } from '../ui/icons';
 import { Notice } from '../ui/Notice';
 import { radioKeys, radioTabIndex } from '../ui/radio';
 import { Toggle } from '../ui/Toggle';
@@ -33,11 +22,11 @@ import { PipPreview } from './PipPreview';
 
 /*
  * Picture in Picture… (Session 50): what goes in the box on the audience screens (a video input, a picture or
- * video from Media, a window from Show a Window…'s list, or the slides, made small while the main picture shows
- * the background), and where it sits and how it looks: a corner (or dragged anywhere in LIVE), Small, Medium or
+ * video from Media, or the slides, made small while the main picture shows the background), and where it sits and how it looks: a corner (or dragged anywhere in LIVE), Small, Medium or
  * Large, a thin border and rounded corners, and how it comes on and goes off. Those are on the screens at once
  * while a box is up, and remembered in the library for the next. Swap and Take off are here and under LIVE.
- * Nothing goes up until Show in the box. Pro Mode only (the library's Media tools, beside Show a Window…).
+ * Nothing goes up until Show in the box. Pro Mode only (its section under LIVE and the Tools menu). (Another app's
+ * window, from Show a Window…'s list, could go in it until alpha.25: both were removed, the owner's item 4.)
  * Beside the choices (QA24-PIPPREVIEW-1), a preview of the box as chosen over what the screens show now, following
  * each choice as it is made, sending nothing (operator/PipPreview.tsx); kept in view as the choices scroll.
  */
@@ -53,12 +42,6 @@ const KINDS: { id: Kind; label: string; hint: string; icon: Icon }[] = [
   },
   { id: 'input', label: 'A video input', hint: 'A camera or a capture input on this computer', icon: Video },
   { id: 'media', label: 'A picture or video', hint: 'From Media; a video plays without sound', icon: Image },
-  {
-    id: 'window',
-    label: 'A window',
-    hint: 'Another app’s window, as Show a Window… offers',
-    icon: AppWindow,
-  },
 ];
 
 const MOTION_NAMES: Record<PipMotion, string> = {
@@ -156,42 +139,13 @@ function useInputs(open: boolean): VideoInput[] | null {
   return inputs;
 }
 
-/** The other apps' open windows, as Show a Window… offers them (read when asked; Look again reads them anew). */
-function useWindows(wanted: boolean): { list: WindowList | null; again: () => void } {
-  const [list, setList] = useState<WindowList | null>(null);
-  const [asks, setAsks] = useState(0);
-  useEffect(() => {
-    if (!wanted) return;
-    let live = true;
-    window.drashti.liveWindow.list().then(
-      (next) => {
-        if (live) setList(next);
-      },
-      () => {
-        if (live) setList({ ok: false, reason: 'unlisted', message: WINDOWS_FAILED });
-      },
-    );
-    return () => {
-      live = false;
-    };
-  }, [wanted, asks]);
-  return {
-    list,
-    again: () => {
-      setList(null);
-      setAsks((n) => n + 1);
-    },
-  };
-}
-
-/** platform: the computer's (AppInfo's), for the Mac's own words in the Screen Recording box. */
-export function PipDialog({ platform }: { platform: string }) {
+export function PipDialog() {
   const open = usePipUi((s) => s.open);
   if (!open) return null;
-  return <PipDialogBody platform={platform} />;
+  return <PipDialogBody />;
 }
 
-function PipDialogBody({ platform }: { platform: string }) {
+function PipDialogBody() {
   const box = useEngine((s) => s.state?.layers.pip ?? null);
   const allMedia = useMedia((s) => s.media);
   const mediaLoaded = useMedia((s) => s.loaded);
@@ -203,9 +157,6 @@ function PipDialogBody({ platform }: { platform: string }) {
   const [mediaId, setMediaId] = useState<string | null>(() =>
     box?.source.kind === 'media' ? box.source.mediaId : null,
   );
-  const [windowId, setWindowId] = useState<string | null>(() =>
-    box?.source.kind === 'window' ? box.source.sourceId : null,
-  );
   // The place shown: the box's while one is up, else the one the library remembers.
   const [place, setPlace] = useState<PipPlace>(() => box?.place ?? DEFAULT_PIP_PLACE);
   // Changed here: the place the library remembers, read meanwhile, never undoes it.
@@ -213,7 +164,6 @@ function PipDialogBody({ platform }: { platform: string }) {
   const [problem, setProblem] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const inputs = useInputs(true);
-  const windows = useWindows(kind === 'window');
   const kindsId = useId();
   const whereId = useId();
   const sizeId = useId();
@@ -238,20 +188,16 @@ function PipDialogBody({ platform }: { platform: string }) {
   const media = allMedia.filter(
     (m) => (m.kind === 'image' || m.kind === 'video') && !m.missing && m.unplayable === null,
   );
-  const offered = windows.list?.ok ? windows.list.windows : [];
   // What is chosen of each kind: as picked, else the Media list's chosen row, else the first there is.
   const input = inputs?.find((i) => i.id === inputId) ?? inputs?.[0] ?? null;
   const picture =
     media.find((m) => m.id === mediaId) ?? media.find((m) => m.id === chosenRow) ?? media[0] ?? null;
-  const win = offered.find((w) => w.id === windowId) ?? (offered.length === 1 ? offered[0] : null) ?? null;
   const source: Extract<EngineCommand, { type: 'showPip' }>['source'] | null =
     kind === 'slides'
       ? { kind: 'slides' }
       : kind === 'input'
         ? input && { kind: 'input', inputId: input.id }
-        : kind === 'media'
-          ? picture && { kind: 'media', mediaId: picture.id }
-          : win && { kind: 'window', id: win.id };
+        : picture && { kind: 'media', mediaId: picture.id };
   // Already in the box: nothing to put up.
   const same =
     box !== null &&
@@ -261,13 +207,12 @@ function PipDialogBody({ platform }: { platform: string }) {
       (source.kind === 'input' && box.source.kind === 'input' && source.inputId === box.source.inputId) ||
       (source.kind === 'media' && box.source.kind === 'media' && source.mediaId === box.source.mediaId));
 
-  // The preview's box: what is chosen, by its name (a video input or a window named, never opened there).
+  // The preview's box: what is chosen, by its name (a video input named, never opened there).
   let shown: PreviewSource = { kind: 'none' };
   if (kind === 'slides') shown = { kind: 'slides' };
   else if (kind === 'input' && input) shown = { kind: 'input', name: input.name };
   else if (kind === 'media' && picture && picture.kind !== 'audio')
     shown = { kind: 'media', mediaId: picture.id, media: picture.kind, name: picture.name };
-  else if (kind === 'window' && win) shown = { kind: 'window', name: win.name };
 
   const change = (next: Partial<PipPlace>) => {
     const changed = { ...place, ...next };
@@ -290,7 +235,7 @@ function PipDialogBody({ platform }: { platform: string }) {
   return (
     <Dialog
       title="Picture in Picture"
-      subtitle="Something small in a corner of the hall’s screens while the main picture carries on: a camera, a picture or video, a window, or the slides. Nothing goes up until you press Show in the box."
+      subtitle="Something small in a corner of the hall’s screens while the main picture carries on: a camera, a picture or video, or the slides. Nothing goes up until you press Show in the box."
       onClose={closePipDialog}
       closeLabel="Close Picture in Picture"
       size="lg"
@@ -364,8 +309,8 @@ function PipDialogBody({ platform }: { platform: string }) {
             />
             {kind === 'slides' && (
               <p className="text-xs text-muted">
-                The slide as designed, made small. The main picture shows the background, the props, messages
-                and the ticker without it.
+                The slide as designed, made small. The main picture shows the background, the props and
+                messages without it.
               </p>
             )}
             {kind === 'input' &&
@@ -416,15 +361,6 @@ function PipDialogBody({ platform }: { platform: string }) {
                   </Select>
                 </Field>
               ))}
-            {kind === 'window' && (
-              <WindowChoice
-                list={windows.list}
-                chosen={win?.id ?? null}
-                choose={setWindowId}
-                again={windows.again}
-                platform={platform}
-              />
-            )}
           </section>
 
           <section className="space-y-2">
@@ -504,72 +440,5 @@ function PipDialogBody({ platform }: { platform: string }) {
         </div>
       </div>
     </Dialog>
-  );
-}
-
-/** A window for the box, from the other apps' open windows (never Drashti's own, never a whole display). */
-function WindowChoice({
-  list,
-  chosen,
-  choose,
-  again,
-  platform,
-}: {
-  list: WindowList | null;
-  chosen: string | null;
-  choose: (id: string) => void;
-  again: () => void;
-  platform: string;
-}) {
-  if (list === null) return <p className="text-xs text-muted">Looking for open windows…</p>;
-  if (!list.ok && list.reason === 'permission')
-    return (
-      <ScreenRecordingNotice
-        message={list.message}
-        platform={platform}
-        testId="pip-window-permission"
-        onOpen={() => void window.drashti.liveWindow.access()}
-        onAgain={again}
-      />
-    );
-  if (!list.ok)
-    return (
-      <Notice tone="warning" compact>
-        {list.message}
-      </Notice>
-    );
-  if (list.windows.length === 0)
-    return (
-      <div className="flex flex-wrap items-center gap-2">
-        <p className="min-w-0 flex-1 text-xs text-muted" data-testid="pip-no-windows">
-          No other app has a window open: open it first (in Zoom, join the meeting), then look again.
-        </p>
-        <Button size="sm" icon={RotateCw} onClick={again}>
-          Look again
-        </Button>
-      </div>
-    );
-  return (
-    <div className="flex items-end gap-2">
-      <Field label="Window" className="min-w-0 flex-1">
-        <Select
-          data-testid="pip-window"
-          value={chosen ?? ''}
-          onChange={(e) => {
-            choose(e.target.value);
-          }}
-        >
-          {chosen === null && <option value="">Choose a window…</option>}
-          {list.windows.map((w) => (
-            <option key={w.id} value={w.id}>
-              {w.name}
-            </option>
-          ))}
-        </Select>
-      </Field>
-      <Button size="md" icon={RotateCw} onClick={again}>
-        Look again
-      </Button>
-    </div>
   );
 }

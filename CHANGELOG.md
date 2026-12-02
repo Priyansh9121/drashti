@@ -2,6 +2,15 @@
 
 Each version, newest first. A version's section is what Help › Check for Updates… and its release page show, so it is written for the people who run Drashti, in plain words: only "- " lists, no other formatting, and at most 4,000 characters. Changes not released yet wait under Unreleased, at the top; a release gives them their version's heading.
 
+## 1.0.0-alpha.26 (3 Dec 2026)
+
+- Announcements from phones are gone: Pair an Announcements device, Make a poster link, the Announcements button and its queue, and the ticker along the bottom of the screens. F7 now does nothing. Phones paired for announcements and printed poster links stop working after the update; Remote and Stage phones stay paired.
+- Show a Window… and Show a Stream Link… are gone, and so is A window in Picture in Picture. The window for Zoom, video inputs and Picture in Picture’s other sources stay. Drashti no longer asks a Mac for Screen Recording.
+- A stream connection whose FFmpeg cannot start is retried like a dropped connection instead of being left stuck.
+- Safer: restoring a backup brings in its files but never its links, and only from the Media folder beside it; clearing deleted media never reaches outside Media; the link to output nodes refuses oversized messages and too many unfinished pairings before a node is known; and phones from the Chat QR code no longer take the places kept for paired phones, so they cannot keep a Remote out.
+- Known issue: phones and tablets reach Drashti over plain HTTP on the local network, so someone on the same Wi-Fi could copy a paired phone’s access. Pair phones only on a private Wi-Fi that visitors do not join.
+- Known issue: Gujarati live captions on a Mac remain Trial. They can start late, rest for a minute and miss speech; this release does not fix this.
+
 ## 1.0.0-alpha.25 (2 Dec 2026)
 
 - Hall sound keeps its chosen output through a brief device interruption and retries a failed output switch.

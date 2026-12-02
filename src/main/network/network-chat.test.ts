@@ -109,10 +109,6 @@ function setup(
     reads: {} as NetworkDeps['reads'],
     mirror: {} as NetworkDeps['mirror'],
     playMusic: () => ({ ok: true as const }),
-    announcements: {
-      submit: () => ({ status: 202, body: { ok: true } }),
-      statusFor: () => ({ status: 404, body: { ok: false } }),
-    },
     chat,
     chatChanged: () => {
       chatChanges++;
@@ -253,20 +249,16 @@ describe('the chat’s requests', () => {
       status: 200,
       body: { ok: true, message: { from: { id: phone.id, name: 'Person 1' }, text: 'Placeholder' } },
     });
-    for (const op of ['command', 'playlists', 'announce', 'queue'] as const)
+    for (const op of ['command', 'playlists'] as const)
       expect(ask(phone.id, op, { type: 'next' }).status, op).toBe(403);
   });
 
-  it('a Remote and an Announcements device are in it; a Stage device and the poster link are not', () => {
+  it('a Remote is in it; a Stage device is not', () => {
     const { service, ask } = setup();
     const remote = service.pairForCheck('remote', 'Placeholder phone').id;
-    const announce = service.pairForCheck('announcements', 'Placeholder sender').id;
     const stage = service.pairForCheck('stage', 'Placeholder tablet').id;
-    service.makePoster();
-    const poster = service.status().devices.find((d) => d.poster)?.id ?? '';
-    for (const id of [remote, announce]) expect(ask(id, 'chat').status).toBe(200);
+    expect(ask(remote, 'chat').status).toBe(200);
     expect(ask(stage, 'chat').status).toBe(403);
-    expect(ask(poster, 'chat')).toEqual({ status: 403, body: { ok: false, message: CHAT_REFUSAL.notIn } });
   });
 
   it('refuses in plain words what the chat’s rules refuse (sizes, rates, no name)', () => {
@@ -285,7 +277,7 @@ describe('the chat’s requests', () => {
 
   it('works on a phone in Simple Mode whatever Simple Mode locks in the window (the owner: chat in the phone’s Simple Mode)', () => {
     for (const op of ['chat', 'chat.name', 'chat.send'] as const) {
-      // Network-only, as an announcement is: Simple Mode's window lock never stands between a phone and the chat.
+      // Network-only: Simple Mode's window lock never stands between a phone and the chat.
       expect(OP_CHANNEL[op], op).toBeNull();
       expect(['reads', 'apart'], op).toContain(PHONE_OPS_IN_SIMPLE_MODE[op]);
     }
@@ -383,7 +375,7 @@ describe('the chat’s events and a person removed', () => {
             ? [`chat:${m.event.kind}`]
             : [],
       );
-    chat.setName({ id: removed.id, kind: 'chat', poster: false }, { name: 'Person 2' });
+    chat.setName({ id: removed.id, kind: 'chat' }, { name: 'Person 2' });
     sent.length = 0;
     service.removeChatPerson(removed.id);
     expect(order()).toEqual(['devices+day', 'chat:people']);

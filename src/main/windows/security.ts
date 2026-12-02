@@ -14,9 +14,8 @@ export interface PermissionRules {
    */
   isOperator?(contents: WebContents | null): boolean;
   /**
-   * Only for the default session (Session 48): whether a page may ask for a screen's picture now (a screen's
-   * page that asked for the window up as the background, or the window for Zoom). What it is given, if
-   * anything, the session's capture rules decide (src/main/live-window/capture-rules.ts).
+   * Only for the default session (Session 48): whether a page may ask for a screen's picture now (the window
+   * for Zoom). What it is given, if anything, the session's capture rules decide (src/main/stream/capture-rules.ts).
    */
   mayCapture?(contents: WebContents | null): boolean;
   /**

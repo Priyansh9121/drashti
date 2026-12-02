@@ -74,6 +74,7 @@ import { up as captionWords } from './migrations/091-caption-words';
 import { up as pdfPageCrops } from './migrations/092-pdf-page-crops';
 import { up as captionLanguage } from './migrations/093-caption-language';
 import { up as captionCleanWords } from './migrations/094-caption-clean-words';
+import { up as announcementsOut } from './migrations/095-announcements-out';
 import { plural } from '../../shared/text';
 
 export interface Migration {
@@ -171,6 +172,7 @@ export const MIGRATIONS: readonly Migration[] = [
   { version: 92, name: 'PDF page crops', up: pdfPageCrops },
   { version: 93, name: 'captions in another language', up: captionLanguage },
   { version: 94, name: 'words left out of captions', up: captionCleanWords },
+  { version: 95, name: 'announcements from phones taken out', up: announcementsOut },
 ];
 
 export const LATEST_VERSION = Math.max(...MIGRATIONS.map((m) => m.version));

@@ -51,16 +51,16 @@ import { LiveAppearanceWarmUp } from './LiveAppearanceWarmUp';
  * Warming the GPU, unseen (Session 27). A GPU makes each new kind of drawing (a "pipeline") the first time
  * it is asked for one, and every window waits meanwhile: 100-600 ms each on CI's Mac, so the first Bold push
  * of a show would stutter in the hall. Before a page first shows the show, it draws every transition kind
- * in both Movements part-way, a Look's lower third coming, changing and going, messages and the ticker's band
- * coming in, a picture with a look and the background dissolving (the idle rotation's dissolve went with it in
- * Session 55; Part 6's wallpapers that go round may bring one back), a deck's own Wipe and Cover from a slide whose
- * shapes are part-way through Splits (Session 57: masks and a shade nothing else draws, warm-up-deck.ts), with
+ * in both Movements part-way, a Look's lower third coming, changing and going, messages coming in, a picture with
+ * a look and the background dissolving (the idle rotation's dissolve went with it in Session 55; Part 6's
+ * wallpapers that go round may bring one back), a deck's own Wipe and Cover from a slide whose shapes are part-way
+ * through Splits (Session 57: masks and a shade nothing else draws, warm-up-deck.ts), with
  * placeholder words and pictures made here, through the same Scene the show uses, until its frames come on
  * time (the GPU has made what they need); then it lets go. The GPU reuses those pipelines across
  * the windows.
  *
  * It draws in a shadow tree of its own, closed, so no page script or test finds its placeholder slides,
- * tickers and lower thirds among the show's (open only when a test keeps it drawn, to look at it).
+ * messages and lower thirds among the show's (open only when a test keeps it drawn, to look at it).
  *
  * All of it under a black layer at opacity 0.999, over black, then another outside that opacity group. The
  * compositor still draws the opaque scenes underneath. A rastered tile can round the first result to level 1
@@ -603,7 +603,8 @@ export function warmScenes(): WarmScene[] {
   const transitions: WarmScene[] = [];
   for (const movement of MOVEMENTS) {
     // Every kind that takes time, part-way: the slides, the background behind them, and on the fades the
-    // rest of what comes in (a message, the ticker's band, a picture with a look; a prop until Session 55).
+    // rest of what comes in (a message, a picture with a look; a prop until Session 55, the ticker's band until
+    // alpha.25).
     for (const kind of TRANSITION_KINDS.filter((k): k is Exclude<TransitionKind, 'cut'> => k !== 'cut')) {
       const all = kind === 'dissolve';
       transitions.push({
@@ -637,14 +638,6 @@ export function warmScenes(): WarmScene[] {
               : layerOf(slide(`${kind}-${movement}-a`, false), at - LONG_AGO),
             messages:
               all && during ? [{ id: `${W}-message`, text: 'Placeholder message', shownAt: at - 100 }] : [],
-            ticker:
-              all && during
-                ? {
-                    items: [{ id: `${W}-ticker`, text: 'Placeholder announcement' }],
-                    startedAt: at - 100,
-                    shownAt: at - 100,
-                  }
-                : null,
           },
         }),
       });
@@ -981,7 +974,6 @@ function WarmScenes({
   canvas,
   scaling,
   matte,
-  ticker,
 }: {
   page: WarmPage;
   during: boolean;
@@ -989,7 +981,6 @@ function WarmScenes({
   canvas: Size;
   scaling: ScalingMode;
   matte: 'fill' | 'key' | null;
-  ticker: boolean;
 }) {
   const list = useMemo(() => warmScenes().filter((s) => s.pages?.includes(page) ?? true), [page]);
   return (
@@ -1011,7 +1002,6 @@ function WarmScenes({
                 scaling={scaling}
                 look={s.look}
                 matte={matte}
-                ticker={ticker}
               />
             )}
             {during && s.key === WARM_UP_FAILS && <FailForTests />}
@@ -1062,7 +1052,6 @@ export function WarmUp({
   canvas,
   scaling,
   matte = null,
-  ticker = true,
   hold = false,
   stop = false,
   onDone,
@@ -1074,7 +1063,6 @@ export function WarmUp({
   canvas: Size;
   scaling: ScalingMode;
   matte?: 'fill' | 'key' | null;
-  ticker?: boolean;
   hold?: boolean;
   stop?: boolean;
   onDone: () => void;
@@ -1402,7 +1390,6 @@ export function WarmUp({
                         canvas={canvas}
                         scaling={scaling}
                         matte={matte}
-                        ticker={ticker}
                       />
                     </MediaUrls.Provider>
                   </div>

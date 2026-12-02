@@ -157,7 +157,6 @@ describe('the preview’s box is the screens’ own', () => {
     const sources: PreviewSource[] = [
       { kind: 'media', mediaId: 'boxed', media: 'image', name: 'Placeholder picture.png' },
       { kind: 'input', name: 'Placeholder input' },
-      { kind: 'window', name: 'Placeholder meeting' },
       { kind: 'none' },
     ];
     for (const source of sources) expect(boxOf(view(place(), source)).source).toBe(source.kind);
@@ -250,13 +249,10 @@ describe('what the preview draws, from stills only', () => {
     );
   });
 
-  it('a video input, a window or a stream link is named, never opened: no camera, no capture, no video', () => {
+  it('a video input is named, never opened: no camera, no video', () => {
     const input = view(place(), { kind: 'input', name: 'Placeholder input' });
     expect(input).toContain('Placeholder input');
     expect(input).not.toContain('<video');
-    const window = view(place(), { kind: 'window', name: 'Placeholder meeting' });
-    expect(window).toContain('Placeholder meeting');
-    expect(window).not.toContain('<video');
     const camera = show({
       background: {
         kind: 'input',
@@ -319,13 +315,10 @@ describe('the preview’s words', () => {
     ).toContain('where it was dragged (40% across, 20% down)');
   });
 
-  it('say a camera or a window shows by its name, and when black-out or the Wallpaper covers the box', () => {
-    expect(previewWords('preview', place(), { kind: 'input', name: 'Placeholder input' }, behind)).toContain(
-      'holding the video input “Placeholder input”',
-    );
-    expect(
-      previewWords('preview', place(), { kind: 'window', name: 'Placeholder meeting' }, behind),
-    ).toContain('The preview opens no camera, window or stream link: they show here by name.');
+  it('say a camera shows by its name, and when black-out or the Wallpaper covers the box', () => {
+    const camera = previewWords('preview', place(), { kind: 'input', name: 'Placeholder input' }, behind);
+    expect(camera).toContain('holding the video input “Placeholder input”');
+    expect(camera).toContain('The preview opens no camera: a video input shows here by name.');
     const covered = previewBehind(show({}, { blackout: true }), DEFAULT_LIVE_GROUP_LOOK, false);
     expect(previewWords('preview', place(), { kind: 'slides' }, covered)).toContain(
       'Black-out is on now: the screens show the box once it is off.',
@@ -366,11 +359,10 @@ describe('the preview sends nothing to the screens or the stream', () => {
   it('drawing it and changing its choices asks Drashti for nothing', () => {
     for (const p of PLACES) for (const kind of ['slides', 'none'] as const) view(p, { kind });
     view(place(), { kind: 'input', name: 'Placeholder input' });
-    view(place(), { kind: 'window', name: 'Placeholder meeting' });
     expect(calls).toEqual([]);
   });
 
-  it('its parts use no command, no camera and no window capture', () => {
+  it('its parts use no command, no camera and no capture', () => {
     const files = import.meta.glob<string>(['./PipPreview.tsx', './pip-preview.ts'], {
       query: '?raw',
       import: 'default',

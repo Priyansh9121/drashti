@@ -25,7 +25,7 @@ import { NetworkService, OP_CHANNEL } from './network-service';
  * Simple Mode allows. Placeholder names, made-up ids.
  *
  * Since alpha.23 (QA23-PHONE-1, the owner's "Only PPT and PDF") a Remote is refused each of them, in both modes: the
- * tests below show each refused and nothing done; a Stage device, the poster and the hall as before.
+ * tests below show each refused and nothing done; a Stage device and the hall as before.
  */
 
 const PHONE = '192.168.1.20';
@@ -153,10 +153,6 @@ function setup(options: { simple?: boolean; letIn?: boolean } = {}) {
       repeatStep: () => null,
     },
     playMusic: () => ({ ok: true as const }),
-    announcements: {
-      submit: () => ({ status: 202, body: { ok: true } }),
-      statusFor: () => ({ status: 404, body: { ok: false } }),
-    },
     // The playlists' changes a phone makes as the window does (Session 54), recorded.
     desktop: {
       screens: {
@@ -187,10 +183,6 @@ function setup(options: { simple?: boolean; letIn?: boolean } = {}) {
         add: () => ({ ok: false, message: 'No.' }),
         update: () => ({ ok: false, message: 'No.' }),
         remove: () => ({ ok: false, message: 'No.' }),
-      },
-      windows: {
-        list: () => Promise.resolve({ ok: true, windows: [] }),
-        show: () => ({ ok: false }) as never,
       },
       library: {
         newFromWords: () => ({ ok: false, message: 'No.' }),
@@ -260,7 +252,6 @@ function setup(options: { simple?: boolean; letIn?: boolean } = {}) {
   });
   const remote = service.pairForCheck('remote', 'Placeholder phone').id;
   const stage = service.pairForCheck('stage', 'Placeholder tablet').id;
-  const poster = service.pairForCheck('announcements', 'Placeholder poster').id;
   const ask = (deviceId: string, op: DeviceOp, args: Record<string, unknown> = {}) => {
     clock += 1000;
     return service.answer({ address: PHONE, deviceId, op, args });
@@ -270,7 +261,6 @@ function setup(options: { simple?: boolean; letIn?: boolean } = {}) {
     calls,
     remote,
     stage,
-    poster,
     ask,
     setSimple: (on: boolean) => {
       simple = on;
@@ -390,12 +380,11 @@ describe('the phone’s own requests (Session 55, Part 9)', () => {
     expect(calls).toEqual([]);
   });
 
-  it('is a Remote’s alone (never a Stage device or the announcements poster), and nothing while Drashti is not let in', () => {
-    const { ask, remote, stage, poster, calls, setLetIn } = setup();
+  it('is a Remote’s alone (never a Stage device), and nothing while Drashti is not let in', () => {
+    const { ask, remote, stage, calls, setLetIn } = setup();
     for (const op of PHONE_OPS) {
       expect(DEVICE_OPS[op], op).toEqual(['remote']);
       expect(ask(stage, op, { wallpaperId: 'w-1' }).status, op).toBe(403);
-      expect(ask(poster, op, { wallpaperId: 'w-1' }).status, op).toBe(403);
     }
     setLetIn(false);
     for (const op of PHONE_OPS)

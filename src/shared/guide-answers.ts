@@ -55,11 +55,6 @@ export const GUIDE_ANSWERS: readonly GuideAnswer[] = [
     words: '**Lower Thirds.**',
   },
   {
-    question: 'When announcements from phones are waiting, what do I do?',
-    doc: 'operator',
-    words: '**Announcements from phones.**',
-  },
-  {
     question: 'When the music must stop during the sabha, what do I do?',
     doc: 'operator',
     words: '**Music during the sabha.**',
