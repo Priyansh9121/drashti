@@ -319,7 +319,11 @@ describe('a stationary pointer is checked against the sheet’s final layout bef
 });
 
 describe('drop feedback is drawn only where the drop will be taken (review S2 of s60-motion)', () => {
-  type Heard = { type: string; listener: (event: unknown) => void; capture: boolean };
+  interface Heard {
+    type: string;
+    listener: (event: unknown) => void;
+    capture: boolean;
+  }
   let heard: Heard[];
   /** A row or a list that a drag can be over: the drop target's own selector finds it. */
   class Over extends Node {
