@@ -131,11 +131,16 @@ function Pairing({ status }: { status: NetworkStatus }) {
   const offer = status.pairing;
   // A new code comes into view whole, under step 1's Wi-Fi QR too, by the least scroll, at once (never smoothly, so
   // reduced motion is kept), and in the same frame as it shows; one already whole is left where it is, and the
-  // keyboard stays where it was (alpha.27).
+  // keyboard stays where it was (alpha.27). Only a code that comes while Phones is open: one already standing as it
+  // opens is left where it is, so step 1 shows first (the Wi-Fi card reads its QR a moment later, and would push a
+  // code scrolled to at once back under the fold; the owner's ruling B).
   const offerRef = useRef<HTMLElement>(null);
   const code = offer?.code;
+  const seen = useRef(code);
   useLayoutEffect(() => {
-    if (code) offerRef.current?.scrollIntoView({ block: 'nearest', behavior: 'instant' });
+    if (code && code !== seen.current)
+      offerRef.current?.scrollIntoView({ block: 'nearest', behavior: 'instant' });
+    seen.current = code;
   }, [code]);
   if (status.state !== 'listening')
     return (
