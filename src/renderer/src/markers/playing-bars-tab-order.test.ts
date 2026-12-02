@@ -88,6 +88,8 @@ function tabOrder(html: string): string[] {
       order.push(`row: ${attr('aria-label') ?? ''}`);
       continue;
     }
+    // A negative tabindex takes focus from a click or a script, never from Tab.
+    if (Number(attr('tabindex')) < 0) continue;
     const button = name === 'button' && !/\sdisabled=""/.test(attrs);
     if (button || attr('tabindex') === '0')
       order.push(`${attr('data-testid') ?? tag}: ${attr('aria-label') ?? ''}`);
@@ -95,12 +97,38 @@ function tabOrder(html: string): string[] {
   return order;
 }
 
-/** Each row's cells' grid places (column, then row), in the page's order. */
+/** HTML's elements with no closing tag (none is in a row today; a cell's depth must not count one as opened). */
+const VOID = new Set(['area', 'br', 'col', 'embed', 'hr', 'img', 'input', 'source', 'track', 'wbr']);
+
+/**
+ * Each row's cells, the row's own children, as their grid places (column, then row) in the page's order: a cell
+ * with none, which the grid would place by its order in the page, is "unplaced" and its opening tag.
+ */
 function places(html: string): string[][] {
-  return html
-    .split('role="group"')
-    .slice(1)
-    .map((row) => [...row.matchAll(/(col-span-5 )?col-start-(\d) row-start-(\d)/g)].map((m) => m[0]));
+  const rows: string[][] = [];
+  let row: string[] | null = null;
+  let depth = 0;
+  for (const [tag, close = '', name = '', attrs = ''] of html.matchAll(/<(\/?)(\w+)([^>]*)>/g)) {
+    if (row === null) {
+      if (close === '' && /\srole="group"/.test(attrs)) {
+        row = [];
+        rows.push(row);
+        depth = 0;
+      }
+      continue;
+    }
+    if (close !== '') {
+      if (depth === 0) row = null;
+      else depth -= 1;
+      continue;
+    }
+    if (depth === 0) {
+      const classes = /\sclass="([^"]*)"/.exec(attrs)?.[1] ?? '';
+      row.push(/(col-span-5 )?col-start-\d row-start-\d/.exec(classes)?.[0] ?? `unplaced: ${tag}`);
+    }
+    if (!VOID.has(name)) depth += 1;
+  }
+  return rows;
 }
 
 beforeEach(() => {
@@ -158,7 +186,8 @@ describe('Tab through the time bars', () => {
     const html = fixedRoom();
     const cells = places(html);
     expect(cells).toHaveLength(2);
-    // The background's row has all six cells (A-B on); the sound's has no CC.
+    // Every cell, the row's own children, has its place: the background's row all six (A-B on), the sound's four
+    // (no A-B, no CC). One the grid placed by its order in the page would be listed "unplaced" here.
     expect(cells.map((row) => [...row].sort())).toEqual([
       [
         'col-span-5 col-start-1 row-start-2',
