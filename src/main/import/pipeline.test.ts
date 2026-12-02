@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { mkdirSync, mkdtempSync, readFileSync, truncateSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { extname, join } from 'node:path';
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { ImportOptions, ImportProgress } from '../../shared/import';
 import type { Db } from '../db/database';
 import { openDatabase } from '../db/database';
@@ -12,8 +12,29 @@ import { parseFfmpegInfo } from '../convert/plan';
 import { MediaStore, type MediaStoreOptions } from './media-store';
 import { SIMPLE_IMPORT_LEFT_OUT } from '../../shared/mode';
 import { MAX_TEXT_BYTES, readabilityIssues, runImport } from './pipeline';
+import type * as DeckFlowModule from './deck/deck-flow';
+import { type DeckMediaFiles, makeTestDeck } from './testing/make-deck';
 import { makeTestDocx } from './testing/make-docx';
 import { cocoaRtf, pp6Presentation } from './testing/pp6-fixtures';
+
+/** A deck's flow stood in for by one test (F6's S1); left null, the real one. */
+const deckFlow = vi.hoisted(() => ({ fake: null as null | typeof DeckFlowModule.runDeck }));
+vi.mock('./deck/deck-flow', async (importOriginal) => {
+  const real = await importOriginal<typeof DeckFlowModule>();
+  return {
+    ...real,
+    runDeck: (...args: Parameters<typeof real.runDeck>) => (deckFlow.fake ?? real.runDeck)(...args),
+  };
+});
+
+/**
+ * Every 'wrote' is told once its rows are committed (F6's S1, splitter's review): main reads them at once, on its own
+ * connection, and an end that names none no longer reads them all again after. The writes told while a group was open.
+ */
+const toldOpen: string[] = [];
+afterEach(() => {
+  expect(toldOpen.splice(0), 'a write told while its group was still open').toEqual([]);
+});
 
 const SONG_A = '[Verse 1]\nPlaceholder line one\nPlaceholder line two\n\n[Chorus]\nPlaceholder chorus\n';
 const SONG_B = '[Verse]\nOther placeholder\n\nSecond slide\n\nThird slide\n';
@@ -47,7 +68,10 @@ function setup(options: Pick<MediaStoreOptions, 'readInfo'> = {}) {
       options,
       progressEveryMs: 0,
       onProgress: (p) => progress.push(p),
-      onWrote: (w) => wrote.push(w),
+      onWrote: (w) => {
+        wrote.push(w);
+        if (db.inTransaction) toldOpen.push(w.presentationId);
+      },
       ...extra,
     });
     return { summary, progress, wrote, report: new ImportRepo(db).report(summary.id) };
@@ -914,5 +938,116 @@ describe('what an import leaves for its end to say of media others show (F6, alp
     const saidByWrite = both.wrote.filter((w) => 'mediaChanged' in w).length;
     const leftForEnd = t.media.takeShownChanged() ? 1 : 0;
     expect(saidByWrite + leftForEnd).toBe(1);
+  });
+});
+
+describe('a deck’s pictures shown first, then the file failing: its marks told gone once committed (F6’s S1)', () => {
+  afterEach(() => {
+    deckFlow.fake = null;
+  });
+  /** The test deck's media bytes: its one slide uses none of them. */
+  const noMedia = Object.fromEntries(
+    ['pic1', 'pic2', 'clip1', 'clip2', 'tone', 'chime', 'speaker', 'poster1', 'poster2'].map((k) => [
+      k,
+      Buffer.from('placeholder'),
+    ]),
+  ) as unknown as DeckMediaFiles;
+
+  it('commits what the file wrote before clearing its Preparing marks and telling it, so main reads them gone', async () => {
+    const t = setup();
+    const deck = t.write(
+      'Placeholder Deck.pptx',
+      makeTestDeck(
+        [
+          {
+            key: 'one',
+            bg: '203040',
+            transition: { kind: 'fade', dur: 500 },
+            notes: '',
+            shapes: [],
+            effects: [],
+          },
+        ],
+        noMedia,
+      ),
+    );
+    // Its slide shown at once as its picture, marked as preparing (Session 56); then its animations cancelled with no
+    // PDF saved, and nothing here to make its pictures: the file fails, its report line written first.
+    deckFlow.fake = async (_request, options) => {
+      await options.early?.(
+        {
+          name: 'Placeholder Deck',
+          ref: null,
+          width: 1920,
+          height: 1080,
+          notes: '',
+          groups: [
+            {
+              name: 'Slides',
+              color: null,
+              slides: [
+                {
+                  label: '',
+                  notes: '',
+                  background: null,
+                  enabled: true,
+                  elements: [],
+                  cues: [],
+                  deck: { preparing: true, steps: [], media: [] },
+                },
+              ],
+            },
+          ],
+          arrangements: [],
+          selectedArrangement: null,
+          media: [],
+          issues: [],
+        },
+        [0],
+      );
+      return {
+        kind: 'pictures',
+        pdf: null,
+        converter: null,
+        deck: null,
+        deckFile: null,
+        issues: [],
+        cancelled: true,
+      };
+    };
+    // Main's own connection, reading each write as it is told of it.
+    const main = openDatabase(join(t.dir, 'drashti.sqlite'));
+    const marks: (number | null)[][] = [];
+    try {
+      await t.run(
+        [deck],
+        {},
+        {
+          baker: 'stand-in',
+          converters: false,
+          ffmpeg: 'placeholder-ffmpeg',
+          drawPdf: () => Promise.resolve({ ok: false, message: 'Placeholder: not drawn here.' }),
+          onWrote: (w) => {
+            if (t.db.inTransaction) toldOpen.push(w.presentationId);
+            marks.push(
+              (
+                main
+                  .prepare(
+                    `SELECT json_extract(s.deck, '$.preparing') AS preparing FROM slides s
+                    JOIN slide_groups g ON g.id = s.group_id WHERE g.presentation_id = ?`,
+                  )
+                  .all(w.presentationId) as { preparing: number | null }[]
+              ).map((r) => r.preparing),
+            );
+          },
+        },
+      );
+    } finally {
+      main.close();
+    }
+    expect(marks, 'shown preparing, then told its marks are gone: main reads them gone').toEqual([
+      [1],
+      [null],
+    ]);
   });
 });
