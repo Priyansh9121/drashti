@@ -69,6 +69,8 @@ export interface OpenOptions {
   warn?: (line: string) => void;
   /** Where Drashti runs (the tests' Windows row); Windows leaves the copy's mode alone. */
   platform?: NodeJS.Platform;
+  /** RED: not called yet. */
+  onUpgrade?: (from: number) => void;
 }
 
 export function openDatabase(
