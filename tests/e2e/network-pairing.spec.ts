@@ -1,8 +1,9 @@
-import { expect, test } from '@playwright/test';
+import { expect, test, type Locator, type Page } from '@playwright/test';
 import { expectNoSeriousA11yIssues } from './a11y';
 import { device, type Engine, networkOn, NETWORK_ENV, pairByQr, pairingCode, TABLET } from './devices';
 import { expectFits } from './fit';
-import { launchApp, operatorPage, operatorReady } from './helpers';
+import { launchApp, operatorPage, operatorReady, type PageGlobals } from './helpers';
+import { sizeOperatorWindow } from './window-size';
 
 /*
  * Pairing phones through the operator window's Network panel: by the QR
@@ -91,6 +92,159 @@ test('the Network panel turns it on, pairs a phone by QR code and another by typ
   await win.getByTestId('remove-device-confirm').getByRole('button', { name: 'Remove' }).click();
   await expect(panel.getByTestId('device-row')).toHaveCount(1);
   await app.close();
+});
+
+/**
+ * Where a pairing offer and its code are as each new code first shows, in px from the top of the Phones panel's
+ * scroll box (the nearest box around the offer that scrolls up and down), with that box's height and scroll, and
+ * the panel's own top.
+ */
+type Sight = {
+  code: [number, number];
+  offer: [number, number];
+  box: number;
+  scrollTop: number;
+  panelTop: number;
+};
+type Sights = typeof globalThis & { pairingSights?: Sight[] };
+
+/**
+ * Notes each new pairing code where it is as it first shows: in a MutationObserver's callback, so in the same task as
+ * React puts it in the page, before a frame is drawn. A smooth scroll, or one a frame later, has not moved it there.
+ * The codes are only compared, never kept.
+ */
+async function watchSights(panel: Locator): Promise<void> {
+  await panel.evaluate((root) => {
+    const sights: Sight[] = [];
+    (globalThis as Sights).pairingSights = sights;
+    let last: string | null = null;
+    new MutationObserver(() => {
+      const code = root.querySelector('[data-testid="pairing-code"]');
+      const offer = root.querySelector('[data-testid="pairing-offer"]');
+      if (!code || !offer || code.textContent === last) return;
+      last = code.textContent;
+      let box = offer.parentElement;
+      while (box && !['auto', 'scroll'].includes(getComputedStyle(box).overflowY)) box = box.parentElement;
+      if (!box) return;
+      const top = box.getBoundingClientRect().top + box.clientTop;
+      const at = (e: Element): [number, number] => {
+        const r = e.getBoundingClientRect();
+        return [r.top - top, r.bottom - top];
+      };
+      sights.push({
+        code: at(code),
+        offer: at(offer),
+        box: box.clientHeight,
+        scrollTop: box.scrollTop,
+        panelTop: root.getBoundingClientRect().top,
+      });
+    }).observe(root, { childList: true, subtree: true, characterData: true });
+  });
+}
+
+/** The `n`th code's sight (from 1), once it has shown. */
+async function sight(win: Page, n: number): Promise<Sight> {
+  await expect
+    .poll(() => win.evaluate(() => (globalThis as Sights).pairingSights?.length ?? 0), {
+      message: `pairing code ${n} shows`,
+    })
+    .toBeGreaterThanOrEqual(n);
+  const seen = await win.evaluate((i) => (globalThis as Sights).pairingSights?.[i], n - 1);
+  if (!seen) throw new Error(`no sight of pairing code ${n}`);
+  return seen;
+}
+
+/** A part whole in the box: [top, bottom] within [0, box], to a half pixel. */
+const whole = ([top, bottom]: [number, number], box: number) => top >= -0.5 && bottom <= box + 0.5;
+
+test('a new pairing code comes into view whole, at once and the least way, with a Wi-Fi QR above it at 1440 x 900', async () => {
+  test.setTimeout(120_000);
+  const { app } = await launchApp(NETWORK_ENV);
+  try {
+    const win = await operatorPage(app);
+    await operatorReady(win);
+    // The operator window's own first size (operator-window.ts), and step 1 with a Wi-Fi QR in it (an open network,
+    // so no password): about 210 px more than without one, which puts step 2's code under the panel's fold
+    // (alpha.27).
+    await sizeOperatorWindow(app, win, { width: 1440, height: 900 });
+    await win.evaluate((details) => (globalThis as PageGlobals).drashti.wifiJoin.save(details), {
+      ssid: 'Placeholder hall network',
+      password: '',
+      authentication: 'nopass' as const,
+      hidden: false,
+    });
+    await win.getByTestId('open-network').click();
+    const panel = win.getByTestId('network-panel');
+    await expect(panel.getByTestId('wifi-join-card').getByTestId('qr-code')).toBeVisible();
+    await networkOn(win);
+    await panel.getByTestId('pair-name').fill('Placeholder phone');
+    // Remote just whole at the panel's foot, as an operator scrolls to it to press it (Playwright's own scrolling
+    // would put it in the middle, and the code with it). Then nothing scrolls the panel but the panel.
+    const remote = panel.getByTestId('pair-remote');
+    const before = await remote.evaluate((button) => {
+      let box = button.parentElement;
+      while (box && !['auto', 'scroll'].includes(getComputedStyle(box).overflowY)) box = box.parentElement;
+      if (!box) throw new Error('no scroll box around Remote');
+      box.scrollTop = 0;
+      button.scrollIntoView({ block: 'nearest', behavior: 'instant' });
+      return {
+        scrollTop: box.scrollTop,
+        panelTop: (box.closest('[data-testid="network-panel"]') ?? box).getBoundingClientRect().top,
+      };
+    });
+    await watchSights(panel);
+    await remote.click();
+
+    // As it first shows, before a frame is drawn: the code whole in the panel's scroll box. Brought in the least
+    // way, so the offer, which was under the fold, ends at the box's foot; by the panel's own scroll, so the panel
+    // itself stays put.
+    const first = await sight(win, 1);
+    const facts =
+      `Remote at the foot before, at scrollTop ${before.scrollTop}; ` +
+      `as the code first shows: ${JSON.stringify(first)}`;
+    expect(whole(first.code, first.box), `the pairing code whole in the panel's scroll box. ${facts}`).toBe(
+      true,
+    );
+    expect(
+      Math.abs(first.offer[1] - first.box),
+      `the offer at the box's foot, no further. ${facts}`,
+    ).toBeLessThanOrEqual(1);
+    expect(first.panelTop, `the panel itself never moves. ${facts}`).toBe(before.panelTop);
+    const offer = panel.getByTestId('pairing-offer');
+    await expect(panel.getByTestId('pairing-code')).toBeInViewport({ ratio: 1 });
+    // Shown, never focused: the keyboard is not moved into the offer.
+    expect(await offer.evaluate((o) => o.contains(document.activeElement))).toBe(false);
+
+    // A new code for an offer already whole leaves the scroll as it is: the panel scrolled on a little, so the offer
+    // is whole at neither edge, and a new code asked for (the same name and kind: the same offer, a new code in it).
+    const scrolled = await offer.evaluate((o) => {
+      let box = o.parentElement;
+      while (box && !['auto', 'scroll'].includes(getComputedStyle(box).overflowY)) box = box.parentElement;
+      if (!box) throw new Error('no scroll box around the offer');
+      const room = box.scrollHeight - box.clientHeight - box.scrollTop;
+      box.scrollTop += Math.min(48, room);
+      return { room, scrollTop: box.scrollTop };
+    });
+    expect(scrolled.room, 'room under the offer to scroll the panel on').toBeGreaterThan(48);
+    await pairingCode(win, 'remote', 'Placeholder phone');
+    const second = await sight(win, 2);
+    const facts2 = `scrolled on to ${scrolled.scrollTop}; as the new code first shows: ${JSON.stringify(second)}`;
+    expect(whole(second.offer, second.box), `the offer whole in the box. ${facts2}`).toBe(true);
+    expect(second.scrollTop, `the scroll left alone. ${facts2}`).toBe(scrolled.scrollTop);
+    // And a frame on, still alone.
+    await win.evaluate(
+      () => new Promise<void>((done) => requestAnimationFrame(() => requestAnimationFrame(() => done()))),
+    );
+    expect(
+      await offer.evaluate((o) => {
+        let box = o.parentElement;
+        while (box && !['auto', 'scroll'].includes(getComputedStyle(box).overflowY)) box = box.parentElement;
+        return box?.scrollTop;
+      }),
+    ).toBe(scrolled.scrollTop);
+  } finally {
+    await app.close();
+  }
 });
 
 for (const engine of ['chromium', 'webkit'] as Engine[]) {
