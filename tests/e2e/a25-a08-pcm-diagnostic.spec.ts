@@ -67,12 +67,12 @@ test('Native PCM packet ordinals and utility heartbeats record the unchanged hal
       contentType: 'application/json',
       body: Buffer.from(
         JSON.stringify({
-          version: 2,
+          version: 3,
           native: { ...native, cpuCount: cpus().length, osRelease: release(), quiet: QUIET },
           clockNote:
             'Native capture microseconds are separate; epoch offset intervals include full round-trip and 1ms edges. Different monotonic origins are never subtracted.',
           perturbation:
-            'Native descriptor observations, cloned metadata, per-heartbeat CPU/ELU/resource reads and optional GC observation add work. Read windows and GC collector callback cost are lower-bound observed cost, excluding all observer dispatch/adaptor/clock overhead; never subtracted from any wait or verdict. No product cure is inferred.',
+            'Native descriptor observations, cloned metadata, two begin-reply call stamps, per-heartbeat CPU/ELU/resource reads and optional GC observation add work. Read windows and GC collector callback cost are lower-bound observed cost, excluding all observer dispatch/adaptor/clock overhead; never subtracted from any wait or verdict. No product cure is inferred.',
           serviceNote:
             'Utility cumulative process CPU user/system: microseconds across process threads, may exceed wall elapsed. ELU idle/active: milliseconds, utilization is event-loop activity not CPU. maxRSS: KiB high water; faults/context-switches: cumulative counts, unsupported APIs/fields=null. Samples share begin/heartbeat/end entry stamps and utility timeOrigin. GC startTime/duration and later observedMono are distinct same-origin milliseconds; optional asynchronous GC absence/overlap does not prove cause.',
           longFrame,
@@ -100,6 +100,11 @@ test('Native PCM packet ordinals and utility heartbeats record the unchanged hal
       true,
     );
     expect(summary.correlated).toBe(summary.arrivals);
+    const reply = receiver.beginReply;
+    if (!reply?.after) throw new Error('No native begin-reply call span');
+    expect(reply.before.mono).toBeGreaterThanOrEqual(receiver.begin.mono);
+    expect(reply.after.mono).toBeGreaterThanOrEqual(reply.before.mono);
+    expect(reply.after.mono).toBeLessThanOrEqual(receiver.end.mono);
     expect(sender.restored).toBe(true);
   } catch (error) {
     const unavailable: string[] = [];
@@ -122,7 +127,7 @@ test('Native PCM packet ordinals and utility heartbeats record the unchanged hal
         contentType: 'application/json',
         body: Buffer.from(
           JSON.stringify({
-            version: 2,
+            version: 3,
             incomplete: true,
             phase,
             unavailable,

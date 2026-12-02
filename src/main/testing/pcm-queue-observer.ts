@@ -7,6 +7,7 @@ export const PCM_QUEUE_OBSERVER = `
       // Every delivery from the start of the watch to its end, on both clocks: the waits that overlap the long frame are
       // what the test judges (src/main/testing/pcm-gaps.ts).
       let deliveries = [];
+      let beginReply = null;
       // Supplemental attribution in THIS control, including its first failed attempt; never a verdict correction.
       let packets = [], heartbeats = [], packetDropped = 0, heartbeatDropped = 0;
       const limit = 4096;
@@ -22,12 +23,14 @@ export const PCM_QUEUE_OBSERVER = `
         } else if (event.data === 'begin') {
           frames = 0; longest = 0; gaps = []; packets = []; heartbeats = []; packetDropped = heartbeatDropped = 0; started = previous = performance.now(); previousWall = Date.now();
           deliveries = [{ wall: previousWall, mono: started }];
+          beginReply = { before: { wall: Date.now(), mono: performance.now() }, after: null };
           send({ kind: 'begun' });
+          beginReply.after = { wall: Date.now(), mono: performance.now() };
         } else if (event.data === 'finish') {
           const now = performance.now();
           if (started > 0) deliveries.push({ wall: Date.now(), mono: now });
           send({ kind: 'result', frames, elapsed: now - started, packets, heartbeats, packetDropped, heartbeatDropped, timeOrigin: performance.timeOrigin,
-            longestGap: Math.max(longest, now - previous), gaps, deliveries, begunAt: Date.now() - (now - started) });
+            longestGap: Math.max(longest, now - previous), gaps, deliveries, beginReply, begunAt: Date.now() - (now - started) });
         } else if (event.ports[0]) {
           port = event.ports[0]; ports.push(port);
           port.on('message', ({ data }) => {

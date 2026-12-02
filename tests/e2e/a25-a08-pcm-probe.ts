@@ -45,6 +45,7 @@ function pcmReceiverMain(createService: typeof createPcmServiceCollector): void 
     ready = false,
     watching = false;
   let begin = stamp();
+  let beginReply: PcmReceiverSnapshot['beginReply'] = null;
   let timer: ReturnType<typeof setInterval> | null = null;
   let finished: PcmReceiverSnapshot | null = null;
   let service: PcmServiceCollector | undefined;
@@ -119,7 +120,9 @@ function pcmReceiverMain(createService: typeof createPcmServiceCollector): void 
         add(8, 0, 0, 0, 0, 0, at);
         service?.sample(1, at);
       }, 5);
+      beginReply = { before: stamp(), after: null };
       send('begin', begin);
+      beginReply.after = stamp();
     } else if (event.data === 'finish') {
       if (finished) {
         send('finish', finished);
@@ -144,6 +147,7 @@ function pcmReceiverMain(createService: typeof createPcmServiceCollector): void 
         deliveryDropped,
         timeOrigin: performance.timeOrigin,
         service: service.stop(end),
+        beginReply,
       };
       send('finish', finished);
     } else {

@@ -3,7 +3,7 @@ import { expect, it } from 'vitest';
 import { PCM_QUEUE_OBSERVER } from './pcm-queue-observer';
 import { longestPcmWait, type PcmDelivery } from './pcm-gaps';
 
-function observer() {
+function observer(beginReplyDelay = 0) {
   let wall = 10_000,
     mono = 100;
   let command: (event: { data?: unknown; ports: unknown[] }) => void = () => undefined;
@@ -16,7 +16,13 @@ function observer() {
         on: (_name: string, callback: typeof command) => {
           command = callback;
         },
-        postMessage: (value: Record<string, unknown>) => sent.push(structuredClone(value)),
+        postMessage: (value: Record<string, unknown>) => {
+          sent.push(structuredClone(value));
+          if (value['kind'] === 'begun') {
+            wall += beginReplyDelay;
+            mono += beginReplyDelay;
+          }
+        },
       },
     },
     performance: { now: () => mono, timeOrigin: 9900 },
@@ -127,4 +133,25 @@ it('bounds supplemental traces, exposes dropped observations, and never caps the
   expect(fresh['packetDropped']).toBe(0);
   expect(fresh['heartbeatDropped']).toBe(0);
   expect(fresh['frames']).toBe(0);
+});
+
+it('retains a forced native begin-reply delay in the original first delivery wait', () => {
+  const delay = 43.48175;
+  const o = observer(delay);
+  o.send('begin');
+  o.packet(1);
+  for (let at = 50; at <= 500; at += 10) {
+    o.at(at);
+    o.packet(at);
+  }
+  const result = o.result();
+  expect(result['beginReply']).toEqual({
+    before: { wall: 10_000, mono: 100 },
+    after: { wall: 10_000 + delay, mono: 100 + delay },
+  });
+  const wait = longestPcmWait(result['deliveries'] as PcmDelivery[], 10_010, 10_500);
+  expect(wait).toBeCloseTo(delay, 6);
+  expect(wait).toBeGreaterThan(1000 / 30);
+  expect(result['elapsed']).toBe(500);
+  expect(result['frames']).toBe(47 * 480);
 });

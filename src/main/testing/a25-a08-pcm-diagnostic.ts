@@ -43,6 +43,8 @@ export interface PcmReceiverSnapshot {
   begin: PcmStamp;
   end: PcmStamp;
   timeOrigin: number;
+  /** Supplemental same-origin native begin-reply call span; never subtracted from delivery waits. */
+  beginReply?: { before: PcmStamp; after: PcmStamp | null } | null;
   service: PcmServiceSnapshot;
 }
 
