@@ -536,3 +536,23 @@ describe('the log', () => {
     }
   });
 });
+
+describe('security NET-5 (alpha.27, X15): a wrong code counts against the offered pairing code only', () => {
+  it('a loop of wrong codes never ends the Chat QR; the offered pairing code is still dropped after ten', () => {
+    const { service } = setup();
+    const code = invite(service);
+    const offered = service.startPairing('remote', 'Placeholder phone');
+    if (!offered.ok || !offered.status.pairing) throw new Error('no code');
+    const pairing = offered.status.pairing.code;
+    // Six digits that are neither code (made up).
+    const wrong = ['000000', '111111', '222222'].find((c) => c !== code && c !== pairing) ?? '';
+    for (let i = 0; i < 25; i++)
+      expect(service.pair(wrong, `10.0.5.${String(i)}`)).toMatchObject({ ok: false, status: 403 });
+    // The offered code went at its tenth wrong try, as before.
+    expect(service.status().pairing).toBeNull();
+    expect(service.pair(pairing, PHONE)).toMatchObject({ ok: false });
+    // The Chat QR the hall was shown is still shown, and a phone that scans it still joins.
+    expect(service.status().chatInvite?.code).toBe(code);
+    expect(scan(service, code, '10.0.5.200').device.kind).toBe('chat');
+  });
+});
