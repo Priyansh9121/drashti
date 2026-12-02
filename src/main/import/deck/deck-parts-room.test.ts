@@ -1,11 +1,38 @@
 import { mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { formatBytes } from '../../../shared/format';
+import type { ParsedPresentation } from '../model';
+import type { PptxDeck } from '../pictures';
 import { makeZip } from '../testing/zip-writer';
-import { KEEP_FREE_BYTES } from './bake';
-import { takeParts } from './deck-import';
+import { type BakedDeck, KEEP_FREE_BYTES } from './bake';
+import {
+  addDeckMedia,
+  addNativeDeckMedia,
+  bakedPresentation,
+  deckMediaFiles,
+  takeParts,
+} from './deck-import';
+
+// The disk as each import's own call sees it (media-store's diskFreeBytes), where a test says; the real one otherwise.
+const room = vi.hoisted(() => ({ free: null as (() => number) | null }));
+vi.mock('../media-store', async (importOriginal) => {
+  const real = await importOriginal<{ diskFreeBytes: (dir: string) => number }>();
+  return { ...real, diskFreeBytes: (dir: string) => (room.free ? room.free() : real.diskFreeBytes(dir)) };
+});
+// A file the system will not let go of yet (a Windows PC's antivirus holding a video just written): removing it fails.
+const held = vi.hoisted(() => new Set<string>());
+vi.mock('node:fs/promises', async (importOriginal) => {
+  const real = await importOriginal<{ rm: (path: string, options?: object) => Promise<void> }>();
+  return {
+    ...real,
+    rm: (path: string, options?: object) =>
+      held.has(path)
+        ? Promise.reject(Object.assign(new Error('resource busy or locked'), { code: 'EBUSY' }))
+        : real.rm(path, options),
+  };
+});
 
 /*
  * A deck's videos and sounds are taken out of it before they come in (deck-import.ts takeParts). A deck is a zip, so a
@@ -22,6 +49,8 @@ beforeEach(() => {
   dir = join(root, 'media');
 });
 afterEach(() => {
+  room.free = null;
+  held.clear();
   rmSync(root, { recursive: true, force: true });
 });
 
@@ -34,9 +63,17 @@ const WANTED = new Map([
   [SOUND, 'Welcome.m4a'],
 ]);
 
-/** A deck made when the test runs: two parts of zeros (each deflates to almost nothing), and a slide. */
-function deck(): string {
-  const file = join(root, 'Placeholder deck.pptx');
+/** The operator's own deck, as the sentence names it. */
+const OPERATOR = 'Placeholder deck.pptx';
+/**
+ * Drashti's copy of it, which is what is read: the originals store's (named by its contents), Keynote's export
+ * (keynote.pptx), a deck PowerPoint saved again (deck.pptx). Never a name the operator chose.
+ */
+const STORED = 'stored copy of the deck.pptx';
+
+/** A deck made when the test runs, as Drashti keeps it: two parts of zeros (each deflates to almost nothing), and a slide. */
+function deck(name = STORED): string {
+  const file = join(root, name);
   writeFileSync(
     file,
     makeZip([
@@ -63,12 +100,17 @@ const disk =
   () =>
     KEEP_FREE_BYTES + room - inFolder() - others();
 
-const NO_ROOM = (bytes: number) =>
-  `Not enough free disk space to copy Placeholder deck.pptx (${formatBytes(bytes)}). Drashti keeps ${formatBytes(KEEP_FREE_BYTES)} free for the show.`;
+/** media-store's sentence for a file it has no room to copy, word for word. */
+const sentence = (name: string, bytes: number) =>
+  `Not enough free disk space to copy ${name} (${formatBytes(bytes)}). Drashti keeps ${formatBytes(KEEP_FREE_BYTES)} free for the show.`;
+const NO_ROOM = (bytes: number) => sentence(OPERATOR, bytes);
 
 describe('a deck’s parts leave the 2 GB kept free (security PATH-5, X06)', () => {
   it('with room for them, every part is taken out whole, as before', async () => {
-    const taken = await takeParts(deck(), WANTED, dir, { freeBytes: disk(10 * 1024 * KB) });
+    const taken = await takeParts(deck(), WANTED, dir, {
+      fileName: OPERATOR,
+      freeBytes: disk(10 * 1024 * KB),
+    });
     expect([...taken.keys()].sort()).toEqual([VIDEO, SOUND]);
     expect(readdirSync(dir).sort()).toEqual(['Opening.mp4', 'Welcome.m4a']);
     expect(inFolder()).toBe(2 * PART);
@@ -76,25 +118,28 @@ describe('a deck’s parts leave the 2 GB kept free (security PATH-5, X06)', () 
 
   it('without room for one part, it is refused in the import’s own words, and nothing is written', async () => {
     await expect(
-      takeParts(deck(), new Map([[VIDEO, 'Opening.mp4']]), dir, { freeBytes: disk(100 * KB) }),
+      takeParts(deck(), new Map([[VIDEO, 'Opening.mp4']]), dir, {
+        fileName: OPERATOR,
+        freeBytes: disk(100 * KB),
+      }),
     ).rejects.toThrow(NO_ROOM(PART));
     expect(inFolder()).toBe(0);
     expect(readdirSync(dir)).toEqual([]);
   });
 
   it('room for each part but not for both: refused before either is written', async () => {
-    await expect(takeParts(deck(), WANTED, dir, { freeBytes: disk(500 * KB) })).rejects.toThrow(
-      NO_ROOM(2 * PART),
-    );
+    await expect(
+      takeParts(deck(), WANTED, dir, { fileName: OPERATOR, freeBytes: disk(500 * KB) }),
+    ).rejects.toThrow(NO_ROOM(2 * PART));
     expect(readdirSync(dir)).toEqual([]);
   });
 
   it('the disk filling while they are taken out: it stops before the next part, and the first is removed', async () => {
     // Room for both at the start; then something else writes 300 KB once the first part is out.
     const others = () => (inFolder() > 0 ? PART : 0);
-    await expect(takeParts(deck(), WANTED, dir, { freeBytes: disk(700 * KB, others) })).rejects.toThrow(
-      'Not enough free disk space to copy Placeholder deck.pptx',
-    );
+    await expect(
+      takeParts(deck(), WANTED, dir, { fileName: OPERATOR, freeBytes: disk(700 * KB, others) }),
+    ).rejects.toThrow('Not enough free disk space to copy Placeholder deck.pptx');
     expect(readdirSync(dir)).toEqual([]);
   });
 
@@ -107,9 +152,102 @@ describe('a deck’s parts leave the 2 GB kept free (security PATH-5, X06)', () 
     for (let at = bytes.indexOf(central); at >= 0; at = bytes.indexOf(central, at + 4))
       if (bytes.subarray(at + 46, at + 46 + name.length).equals(name)) bytes.writeUInt32LE(KB, at + 24);
     writeFileSync(file, bytes);
-    await expect(takeParts(file, WANTED, dir, { freeBytes: disk(10 * 1024 * KB) })).rejects.toThrow(
-      'An entry is bigger than the archive says.',
+    await expect(
+      takeParts(file, WANTED, dir, { fileName: OPERATOR, freeBytes: disk(10 * 1024 * KB) }),
+    ).rejects.toThrow('An entry is bigger than the archive says.');
+    expect(readdirSync(dir)).toEqual([]);
+  });
+});
+
+describe('the sentence names the operator’s own file, whichever import takes the parts out (X06 review3 S1, N1)', () => {
+  /** A deck's one shown slide, with its video. */
+  const read = {
+    slides: [
+      {
+        hidden: false,
+        deck: {
+          media: [{ kind: 'video', name: 'Opening', part: VIDEO, link: null, poster: null }],
+          steps: [],
+          transition: null,
+        },
+      },
+    ],
+  } as unknown as PptxDeck;
+  /** What the import made of it so far: that one slide, with no steps of its own. */
+  const parsed = () => ({ groups: [{ slides: [{ deck: { steps: [] } }] }] }) as unknown as ParsedPresentation;
+  const work = () => join(root, 'work');
+  const noRoom = () => {
+    room.free = () => KEEP_FREE_BYTES + 100 * KB;
+  };
+
+  it('a deck with its steps (bakedPresentation): Keynote’s copy is read, the operator’s file is named', async () => {
+    noRoom();
+    const baked = {
+      deckFile: deck('keynote.pptx'),
+      deck: read,
+      plan: { slides: [{ index: 0 }] },
+      cuts: {},
+      files: [],
+      movie: { width: 1920, height: 1080, fps: 30, durationMs: 0 },
+      choice: null,
+    } as unknown as BakedDeck;
+    await expect(
+      bakedPresentation('Sunday service.key', join(root, 'Sunday service.key'), baked, work(), null, root),
+    ).rejects.toThrow(sentence('Sunday service.key', PART));
+    expect(readdirSync(join(work(), 'media'))).toEqual([]);
+  });
+
+  it('a deck’s editable slides (addNativeDeckMedia): its stored copy is read, the operator’s file is named', async () => {
+    noRoom();
+    await expect(
+      addNativeDeckMedia(
+        parsed(),
+        read,
+        deck(),
+        join(root, 'Decks', 'Sunday service.pptx'),
+        join(work(), 'native-media'),
+        null,
+        root,
+        [0],
+      ),
+    ).rejects.toThrow(sentence('Sunday service.pptx', PART));
+    expect(readdirSync(join(work(), 'native-media'))).toEqual([]);
+  });
+
+  it('a deck come in as its pictures (addDeckMedia), from inside a bundle: the deck’s own name in it', async () => {
+    noRoom();
+    await expect(
+      addDeckMedia(
+        parsed(),
+        read,
+        deck('deck.pptx'),
+        `${join(root, 'Sunday.pro6plx')}!/Media/Sunday service.pptx`,
+        work(),
+        null,
+        root,
+      ),
+    ).rejects.toThrow(sentence('Sunday service.pptx', PART));
+    expect(readdirSync(join(work(), 'media'))).toEqual([]);
+  });
+
+  it('a deck’s videos as media of their own (deckMediaFiles): its stored copy is read, the operator’s file is named', async () => {
+    noRoom();
+    const dir = join(work(), 'deck-media');
+    await expect(deckMediaFiles(deck(), read, dir, 'Sunday service.pptx')).rejects.toThrow(
+      sentence('Sunday service.pptx', PART),
     );
     expect(readdirSync(dir)).toEqual([]);
+  });
+
+  it('a part that cannot be removed after a refusal leaves the refusal’s words as they were', async () => {
+    // Room for both at the start; then something else writes 300 KB once the first part is out, and the first part
+    // is held, so removing it fails.
+    const others = () => (inFolder() > 0 ? PART : 0);
+    held.add(join(dir, 'Opening.mp4'));
+    await expect(
+      takeParts(deck(), WANTED, dir, { fileName: OPERATOR, freeBytes: disk(700 * KB, others) }),
+    ).rejects.toThrow(NO_ROOM(PART));
+    // Still there: the import's work folder takes it with the rest, as it always does.
+    expect(readdirSync(dir)).toEqual(['Opening.mp4']);
   });
 });
