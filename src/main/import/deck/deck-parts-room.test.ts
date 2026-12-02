@@ -356,4 +356,53 @@ describe('a part with no name of its own is named after the operator’s file, n
       'Sunday service transition sound.wav',
     ]);
   });
+
+  /** A slide whose one video is the zip's part `part`, its shape named `name`. */
+  const onlyVideo = (name: string, part = VIDEO) =>
+    ({
+      slides: [
+        {
+          hidden: false,
+          deck: {
+            media: [{ kind: 'video', name, part, link: null, poster: null }],
+            steps: [],
+            transition: null,
+          },
+        },
+      ],
+    }) as unknown as PptxDeck;
+
+  it('a shape named only "?" in a deck whose own name has one: the fallback is cleaned, not only cut (hardening)', async () => {
+    await deckMediaFiles(unnamedDeck(STORED), onlyVideo('?'), dir, 'Sunday? service.pptx');
+    expect(readdirSync(dir)).toEqual(['Sunday service video 1.mp4']);
+  });
+
+  // A part's name is whatever the deck's relationships and zip say (pictures.ts relationships(): the Target joined to
+  // the slide's folder, nothing taken out). Its extension is kept as Drashti keeps one (MEDIA_EXT_PATTERN): letters
+  // and digits, at most 8, up to the first other character; ".bin" when none.
+  const BYTES = Buffer.from('the video’s own bytes, made when the test runs. '.repeat(32));
+  it.each([
+    // On Windows the file would be an empty "….mp4" with the video in a hidden stream named x beside it.
+    ['":" and a stream’s name', 'ppt/media/media1.mp4:x', 'Sunday service video 1.mp4'],
+    ['characters no Windows disk takes', 'ppt/media/media1.mp4?*<>|"', 'Sunday service video 1.mp4'],
+    // Put whole beside the name it is 273 bytes: past every disk's limit for a name.
+    ['250 letters', `ppt/media/media1.${'video'.repeat(50)}`, 'Sunday service video 1.videovid'],
+    ['not one letter or digit', 'ppt/media/media1.:x', 'Sunday service video 1.bin'],
+  ])(
+    'a part whose own extension has %s: only its letters and digits are kept, short',
+    async (_, part, name) => {
+      const file = join(root, STORED);
+      writeFileSync(
+        file,
+        makeZip([
+          { name: 'ppt/slides/slide1.xml', data: '<p:sld/>' },
+          { name: part, data: BYTES, deflate: true },
+        ]),
+      );
+      const files = await deckMediaFiles(file, onlyVideo('', part), dir, 'Sunday service.pptx');
+      expect(readdirSync(dir)).toEqual([name]);
+      expect(files).toEqual([join(dir, name)]);
+      expect(readFileSync(join(dir, name))).toEqual(BYTES);
+    },
+  );
 });
