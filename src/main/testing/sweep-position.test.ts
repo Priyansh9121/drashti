@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import {
   heardFades,
+  heardGains,
+  heardGainsMisses,
   readSweeps,
   sweepHz,
   type FadeInput,
@@ -196,5 +198,101 @@ describe('the position sweep read back from a recording', () => {
     // Two fades asked, one heard.
     const one = heardFades(readSweeps(record(10, 3217, scene(inClock)), RATE, BANDS), [fade(), fade()]);
     expect('error' in one ? one.error : '').toMatch(/fades/u);
+  });
+});
+
+/*
+ * S5's gains floor, read from the recording (the lead's rulings of 3 Dec 2026, 06:48 and 10:00): each fade's two gains
+ * from their bands' levels, not from the sound page's writes of them. The product's ramp passes, as does the silence
+ * design B writes for sound the capture lost; a ramp in steps, cut at once, reversed, never begun or late, and a fade
+ * mostly unheard, each miss by name.
+ */
+describe('a fade’s two gains read from the recording (S5)', () => {
+  type Gain = (at: number) => number;
+  const END = FADE_AT + DURATION;
+  const ramp =
+    (lateMs = 0): Gain =>
+    (at) =>
+      Math.min(1, Math.max(0, (at - FADE_AT - lateMs) / DURATION));
+  /** The recording's two gains for a fade with these gains (the outgoing's 1 − the incoming's unless given), both sounds silent in `hole`. */
+  function gainsOf(incoming: Gain, outgoing: Gain = (at) => 1 - incoming(at), hole: [number, number] | null = null) {
+    const silent =
+      (gain: Gain): Gain =>
+      (at) =>
+        hole && at >= hole[0] && at < hole[1] ? 0 : gain(at);
+    const voices: Voice[] = [
+      { tone: 440, sweep: A, position: outClock, gain: silent(outgoing) },
+      { tone: 880, sweep: B, position: (at) => (at < FADE_AT ? null : inClock(at)), gain: silent(incoming) },
+    ];
+    const gains = heardGains(readSweeps(record(10, 3217, voices), RATE, BANDS), fade(), 3217);
+    return { gains, misses: heardGainsMisses(gains) };
+  }
+
+  it('the product’s ramp follows the engine’s fade: no misses', () => {
+    const { gains, misses } = gainsOf(ramp());
+    expect(misses).toEqual([]);
+    expect(Math.abs(gains.inRate - 1)).toBeLessThanOrEqual(0.02);
+    expect(Math.abs(gains.inLateMs)).toBeLessThanOrEqual(10);
+    expect(gains.heard).toBe(gains.middle);
+  });
+
+  it('an incoming clip at 0.9 of the outgoing’s level, a ramp 50 ms late: no misses', () => {
+    expect(gainsOf((at) => 0.9 * ramp()(at), (at) => 1 - ramp()(at)).misses).toEqual([]);
+    expect(gainsOf(ramp(50)).misses).toEqual([]);
+  });
+
+  it('300 ms of silence mid-fade (design B’s for sound the capture lost) is left out: no misses', () => {
+    const { gains, misses } = gainsOf(ramp(), undefined, [FADE_AT + 900, FADE_AT + 1200]);
+    expect(misses).toEqual([]);
+    expect(gains.heard).toBeLessThan(gains.middle);
+  });
+
+  it('a ramp in 8 steps of 250 ms misses: off a straight ramp, and late', () => {
+    const misses = gainsOf((at) => Math.floor(ramp()(at) * 8) / 8).misses.join('\n');
+    expect(misses).toMatch(/the incoming is [\d.]+ off a straight ramp/u);
+    expect(misses).toMatch(/the incoming is halfway up \d+ ms/u);
+  });
+
+  it('a fade cut at once at its middle misses: its rate, off a straight ramp', () => {
+    const misses = gainsOf((at) => (at >= FADE_AT + DURATION / 2 ? 1 : 0)).misses.join('\n');
+    expect(misses).toMatch(/the incoming rises at [\d.]+ of the fade's rate/u);
+    expect(misses).toMatch(/the incoming is [\d.]+ off a straight ramp/u);
+  });
+
+  it('a reversed fade misses: its rate, and the incoming falls', () => {
+    const misses = gainsOf((at) => (at < FADE_AT ? 0 : at >= END ? 1 : 1 - ramp()(at))).misses.join('\n');
+    expect(misses).toMatch(/the incoming rises at -[\d.]+ of the fade's rate/u);
+    expect(misses).toMatch(/the incoming falls [\d.]+ in 100 ms/u);
+  });
+
+  it('a fade never begun misses: its rate, and halfway', () => {
+    const misses = gainsOf((at) => (at < END ? 0 : 1)).misses.join('\n');
+    expect(misses).toMatch(/the incoming rises at -?[\d.]+ of the fade's rate/u);
+    expect(misses).toMatch(/the incoming is halfway up/u);
+  });
+
+  it('a ramp 80 ms late (the old floor’s edge) or 100 ms late (two writes) misses halfway, and only that', () => {
+    for (const late of [80, 100]) {
+      const { misses } = gainsOf(ramp(late));
+      expect(misses.length, String(late)).toBeGreaterThan(0);
+      expect(misses.filter((m) => !/halfway/u.test(m)), String(late)).toEqual([]);
+    }
+  });
+
+  it('an outgoing sound cut at once while the incoming rises misses: its fall, and the sum', () => {
+    const misses = gainsOf(ramp(), (at) => (at < FADE_AT ? 1 : 0)).misses.join('\n');
+    expect(misses).toMatch(/the outgoing falls at [\d.]+ of the fade's rate/u);
+    expect(misses).toMatch(/the two sum [\d.]+ off one/u);
+  });
+
+  it('a fade silent over more than half its middle, or heard only in its last third, misses: heard in at least half', () => {
+    for (const hole of [
+      [FADE_AT + 600, FADE_AT + 1500],
+      [FADE_AT, FADE_AT + (DURATION * 2) / 3],
+    ] as [number, number][]) {
+      expect(gainsOf(ramp(), undefined, hole).misses.join('\n'), JSON.stringify(hole)).toMatch(
+        /its sounds heard in \d+ of the middle's \d+ windows \(at least half\)/u,
+      );
+    }
   });
 });
