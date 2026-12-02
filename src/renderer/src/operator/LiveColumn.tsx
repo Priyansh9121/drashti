@@ -1,6 +1,6 @@
 import { type ReactNode, useLayoutEffect, useRef, useState } from 'react';
 import { cx } from '../ui/cx';
-import { hearRoom, SHORT_WINDOW, wholeFitsUnderLive } from './live-stand';
+import { hearRoom, SHORT_WINDOW, wholeFitsUnderLive, wholeNeeds } from './live-stand';
 import { useNoticePlace } from './notice-place';
 
 /**
@@ -104,7 +104,7 @@ export function LiveColumn({ still, rest }: { still: ReactNode; rest: ReactNode 
       const parts = [...r.querySelectorAll<HTMLElement>('[data-live-whole]')];
       const fits = wholeFitsUnderLive({
         room: c.clientHeight - f.offsetHeight - b.offsetHeight,
-        whole: Math.max(0, ...parts.map((part) => part.offsetHeight)),
+        whole: Math.max(0, ...parts.map((part) => wholeNeeds(r, part))),
         short: short.matches,
       });
       if (fits === judged.current) return;

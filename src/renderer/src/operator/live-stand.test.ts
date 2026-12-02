@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { blockAsItStands, hearRoom, REST_EDGES_PX, wholeFitsUnderLive } from './live-stand';
+import { blockAsItStands, hearRoom, REST_EDGES_PX, WHOLE_BOX, wholeFitsUnderLive, wholeNeeds } from './live-stand';
 
 /*
  * Whether the LIVE block stands still is judged by its height as it is while it stands (alpha.24, the uilook piece; CI's
@@ -124,6 +124,135 @@ describe('wholeFitsUnderLive', () => {
 });
 
 /*
+ * What a part to be seen whole needs of the room (wholeNeeds), with the tool rail (alpha.26; ui3-help-rail's reading of
+ * chat-safety.spec.ts:180, reports/n-ui3-help-rail-chatsafety220.md). Chat's messages scroll in the rail's drawer, not
+ * in the room: under the rail's status line (ten 24 px chips, two rows in a 380 px column: 24 + 2 + 24) and, under
+ * Depth, the room's 4 px top gap and 4 px under each of the dock's two rows (look-depth.css). Counting only the room's
+ * own edges, LIVE stood in CI Windows' unsized 1008 × 681 window, Pro Mode, over a 168 px drawer (148 under Depth) with
+ * the 204 px messages in it. Plain stand-ins for the room, the dock, the drawer and the messages: node has no DOM.
+ */
+describe('wholeNeeds', () => {
+  /** The room's top line and its foot (REST_EDGES_PX: 1 + 12), as LiveColumn's live-rest has them. */
+  const TOP_LINE = 1;
+  const rect = (top: number, bottom: number) => ({ top, bottom }) as DOMRect;
+  /**
+   * The room at `top` (its scroll at `scroll`), the rail's dock filling it while the block stands; the drawer under
+   * `above` px of the dock (the status line and Depth's gaps over it) and `below` px over the dock's foot; the part
+   * `own` px tall, in the drawer or (inDrawer false) straight in the room.
+   */
+  const laidOut = ({
+    room: height,
+    top = 400,
+    scroll = 0,
+    above,
+    gap = 0,
+    below = 0,
+    own,
+    inDrawer = true,
+  }: {
+    room: number;
+    top?: number;
+    scroll?: number;
+    above: number;
+    gap?: number;
+    below?: number;
+    own: number;
+    inDrawer?: boolean;
+  }) => {
+    // What the room shows of the dock starts under its top line and Depth's top gap, moved up by the room's scroll.
+    const dockTop = top + TOP_LINE + gap - scroll;
+    const dockBottom = top + height - (REST_EDGES_PX - TOP_LINE) - scroll;
+    const drawer = { getBoundingClientRect: () => rect(dockTop + above, dockBottom - below) };
+    const dock = {
+      contains: (box: object) => box === drawer,
+      getBoundingClientRect: () => rect(dockTop, dockBottom),
+    };
+    const room = {
+      children: [dock],
+      clientTop: TOP_LINE,
+      scrollTop: scroll,
+      getBoundingClientRect: () => rect(top, top + height),
+    };
+    const part = {
+      offsetHeight: own,
+      closest: (selector: string) => (inDrawer && selector === `[${WHOLE_BOX}]` ? drawer : null),
+    };
+    return wholeNeeds(room as unknown as Element, part as unknown as HTMLElement);
+  };
+
+  it('is the part’s own height where it scrolls in the room itself (no rail): rows2’s judgements are unchanged', () => {
+    expect(laidOut({ room: 564 - 333, above: 50, own: 204, inDrawer: false })).toBe(204);
+    expect(wholeFitsUnderLive({ room: 564 - 333, whole: 204, short: true })).toBe(true);
+  });
+
+  it('is nothing for a part not drawn (a hidden tool’s body)', () => {
+    expect(laidOut({ room: 564 - 333, above: 50, own: 0 })).toBe(0);
+  });
+
+  it('in the rail’s drawer, adds what stands over and under the drawer in the room: its status line and Depth’s gaps', () => {
+    // Two rows of chips over the drawer, nothing under it.
+    expect(laidOut({ room: 564 - 333, above: 50, own: 204 })).toBe(254);
+    // One row.
+    expect(laidOut({ room: 564 - 333, above: 24, own: 204 })).toBe(228);
+    // Depth: the room's 4 px top gap, the status line's 4 px under it, and 4 px under the drawer's row.
+    expect(laidOut({ room: 556 - 333, gap: 4, above: 50 + 4, below: 4, own: 204 })).toBe(266);
+  });
+
+  /*
+   * The acceptance rows (the lead, 23:3x, with ui3-help-rail's numbers). Chat open in the rail in a short window: the
+   * whole column scrolls wherever the drawer would be shorter than the messages (1008 × 681, about 700 px, 1280 × 720;
+   * Pro and Simple; with and without Depth). 1024 × 645 already scrolled, and from 741 px up nothing is judged
+   * (1410 × 900). Without the rail the part needs its own height only, so rows2's judgements are as they were. The
+   * column is the window's height less 117 px (528 at 645 and 564 at 681, as CI measured), 8 px less under Depth (its
+   * column margin); the block is 333 px in Pro Mode and 365 in Simple, 525 at 900 (rows2); the messages are
+   * clamp(10rem, 30vh, 20rem). The status line is two rows of chips in Pro Mode's 380 px column (50 px); Simple Mode's
+   * is given one row (24 px), the least it takes, so a row that scrolls with it scrolls with two.
+   */
+  const ROWS: readonly (readonly [number, 'Pro' | 'Simple', number, boolean, boolean, boolean])[] = [
+    // [the window's height, the mode, the block, Depth, stands without the rail, stands with Chat in the rail]
+    [645, 'Pro', 333, false, false, false],
+    [645, 'Pro', 333, true, false, false],
+    [645, 'Simple', 365, false, false, false],
+    [681, 'Pro', 333, false, true, false],
+    [681, 'Pro', 333, true, true, false],
+    [681, 'Simple', 365, false, false, false],
+    [681, 'Simple', 365, true, false, false],
+    [700, 'Pro', 333, false, true, false],
+    [700, 'Pro', 333, true, true, false],
+    [700, 'Simple', 365, false, false, false],
+    [700, 'Simple', 365, true, false, false],
+    [720, 'Pro', 333, false, true, false],
+    [720, 'Pro', 333, true, true, false],
+    [720, 'Simple', 365, false, true, false],
+    [720, 'Simple', 365, true, true, false],
+    [900, 'Pro', 525, false, true, true],
+    [900, 'Pro', 525, true, true, true],
+  ];
+  it.each(ROWS)(
+    '%i px tall, %s Mode (block %i), Depth %s: stands without the rail %s, with Chat in the rail %s',
+    (height, mode, block, depth, plain, rail) => {
+      const short = height <= 740;
+      const room = height - 117 - (depth ? 8 : 0) - block;
+      const messages = Math.round(Math.min(320, Math.max(160, 0.3 * height)));
+      const status = mode === 'Pro' ? 50 : 24;
+      const gap = depth ? 4 : 0;
+      const alone = laidOut({ room, above: 0, own: messages, inDrawer: false });
+      expect(alone, 'without the rail, the part’s own height').toBe(messages);
+      expect(wholeFitsUnderLive({ room, whole: alone, short }), 'without the rail').toBe(plain);
+      const drawn = laidOut({ room, gap, above: status + gap, below: gap, own: messages });
+      expect(drawn, 'with the rail, what stands around the drawer counted').toBe(messages + status + 3 * gap);
+      expect(wholeFitsUnderLive({ room, whole: drawn, short }), 'with Chat in the rail').toBe(rail);
+    },
+  );
+
+  it('needs the same whether the block stands or the whole column scrolls (the room moved, or scrolled), so never flips', () => {
+    const standing = laidOut({ room: 564 - 333, above: 50, own: 204 });
+    expect(laidOut({ room: 564 - 333, top: 120, above: 50, own: 204 })).toBe(standing);
+    expect(laidOut({ room: 564 - 333, scroll: 30, above: 50, own: 204 })).toBe(standing);
+  });
+});
+
+/*
  * What LiveColumn hears the room by (hearRoom). With the tool rail, the room's one child is the rail's dock, the room's
  * full height while the block stands (operator/ToolDock.tsx), and a tool's body opens in the dock's drawer, deeper
  * down: Chat's messages (data-live-whole) come and go there while the dock keeps its size. Heard only by the dock's
@@ -189,16 +318,21 @@ describe('hearRoom', () => {
     vi.stubGlobal('MutationObserver', StandInMutationObserver);
     const dock = { name: 'the rail’s dock' };
     const parts: object[] = [];
+    const boxes: object[] = [];
     const children: object[] = [dock];
+    const asked = (selector: string) => selector.split(',').map((one) => one.trim());
     const room = {
       children,
-      querySelectorAll: (selector: string) => (selector === '[data-live-whole]' ? [...parts] : []),
+      querySelectorAll: (selector: string) => [
+        ...(asked(selector).includes(`[${WHOLE_BOX}]`) ? boxes : []),
+        ...(asked(selector).includes('[data-live-whole]') ? parts : []),
+      ],
     };
     let judged = 0;
     const unheard = hearRoom(room as unknown as Element, () => {
       judged += 1;
     });
-    return { room, dock, parts, children, judgedTimes: () => judged, unheard };
+    return { room, dock, parts, boxes, children, judgedTimes: () => judged, unheard };
   };
 
   it('hears the room’s own child change size, and a new child', () => {
@@ -229,6 +363,22 @@ describe('hearRoom', () => {
     expect(judgedTimes(), 'leaving Chat is judged').toBe(3);
     resized(messages);
     expect(judgedTimes(), 'messages that went are no longer heard').toBe(3);
+    unheard();
+    // Stopped (LiveColumn unmounted): neither a part coming nor a box's size is heard any more.
+    parts.push(messages);
+    changed(room, 'deep');
+    resized(messages);
+    expect(judgedTimes(), 'nothing is heard once stopped').toBe(3);
+  });
+
+  it('hears the rail’s drawer change size while the dock keeps its size (its status line wrapping to two rows)', () => {
+    const { room, boxes, judgedTimes, unheard } = standIns();
+    const drawer = { name: 'tool-drawer-scroll' };
+    boxes.push(drawer);
+    changed(room, 'deep');
+    expect(judgedTimes(), 'the drawer coming is judged').toBe(1);
+    resized(drawer);
+    expect(judgedTimes(), 'what stands over it changing is judged').toBe(2);
     unheard();
   });
 

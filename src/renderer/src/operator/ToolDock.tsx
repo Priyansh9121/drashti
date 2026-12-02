@@ -213,8 +213,10 @@ export function ToolDock({
             else triggers.current.delete(id);
           }}
         />
+        {/* The box Chat's messages scroll in while LIVE stands (live-stand.ts, wholeNeeds: what stands around it counts). */}
         <div
           data-testid="tool-drawer-scroll"
+          data-live-whole-box=""
           className={`min-w-0 flex-1 ${standing ? 'min-h-0 overflow-y-auto' : ''}`}
         >
           {(renderSlots ?? ((slot) => eligible.map((id) => slot(id, renderTool?.(id)))))((id, child) =>
