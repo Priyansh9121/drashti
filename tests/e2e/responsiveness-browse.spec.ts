@@ -180,7 +180,7 @@ function instrument(): void {
   observe('longtask', (e) => m.long.push({ start: e.startTime, duration: e.duration }));
   // A font that finished loading (every measured text box draws and measures again at one: SlideView's useShrinkToFit).
   document.fonts.addEventListener('loadingdone', (e) => {
-    for (const f of (e as FontFaceSetLoadEvent).fontfaces) m.fonts.push(`${f.family} ${f.weight} ${f.style}`);
+    for (const f of e.fontfaces) m.fonts.push(`${f.family} ${f.weight} ${f.style}`);
   });
   observe('long-animation-frame', (e) => {
     const f = e as PerformanceEntry & {
