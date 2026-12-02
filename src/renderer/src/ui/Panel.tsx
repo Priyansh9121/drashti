@@ -191,7 +191,6 @@ export function Panel({
         {help.button}
         {shown && actions && <div className="ml-auto flex shrink-0 items-center gap-1">{actions}</div>}
       </header>
-      {help.card}
       {shown && (
         <div
           ref={insides}
@@ -336,7 +335,6 @@ export function PanelGroup({
         {help.button}
         {actions}
       </header>
-      {help.card}
       {open && (
         <div
           ref={insides}

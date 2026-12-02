@@ -19,6 +19,7 @@
  */
 export type OperatorAction =
   | 'next'
+  | 'goVideoCue'
   | 'previous'
   | 'nextItem'
   | 'previousItem'
@@ -90,6 +91,7 @@ export interface KeyBinding {
 
 export const KEYMAP: readonly KeyBinding[] = [
   { action: 'next', keys: ['ArrowRight', 'ArrowDown', 'Space', 'PageDown'], label: 'Next slide' },
+  { action: 'goVideoCue', keys: ['Mod+Enter'], label: 'Go cued video', proOnly: true },
   { action: 'previous', keys: ['ArrowLeft', 'ArrowUp', 'PageUp'], label: 'Previous slide' },
   // The first slide of the next or previous playlist item (headers and placeholders are stepped over).
   { action: 'nextItem', keys: ['Shift+ArrowRight', 'Shift+ArrowDown'], label: 'Next item' },
@@ -188,7 +190,7 @@ export const KEY_GROUPS: readonly {
 }[] = [
   {
     title: 'Running the show',
-    actions: ['next', 'previous', 'nextItem', 'previousItem', 'stopRepeat', 'oops', 'quickBar'],
+    actions: ['next', 'previous', 'nextItem', 'previousItem', 'goVideoCue', 'stopRepeat', 'oops', 'quickBar'],
   },
   {
     title: 'Clearing the screens',
@@ -212,6 +214,7 @@ export const KEY_GROUPS: readonly {
  * Screens, Search and a list's Remove and Move keys do nothing there, and its keys sheet leaves them out.
  */
 export const SIMPLE_IDLE: readonly OperatorAction[] = [
+  'goVideoCue',
   'openScreens',
   'findInLibrary',
   'removeSelected',

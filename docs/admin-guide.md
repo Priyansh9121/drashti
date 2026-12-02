@@ -846,6 +846,8 @@ Since alpha.22, the models for better Gujarati and Hindi captions, and for trans
 
 ## 33. Looking after video cues
 
+The Pro-only cued-video key is Cmd+Enter on a Mac and Ctrl+Enter on Windows; it starts only the current ready manual cue and never the hall cue while practising. Space keeps Next on show controls, and the cue must finish preparing before Go can act.
+
 Cue is a Pro Mode control. Allow the next video to prepare before it is needed. The cue waits for the first frame on the local playing pages and connected audience screens on paired computers. A disconnected screen joins by the usual file-copy and first-frame rules when it returns. An output that reloads loses its earlier ready acknowledgement. A failed cue keeps the live picture and sound as they were; Cancel and cue the video again after checking it in Media.
 
 While a video is cued, and while it plays from its Go, the hall's screens, the operator window and the stream page keep this computer's sound output open (a paired computer showing the cue keeps its own open too), sending it nothing that can be heard, so that a cue held for minutes still starts on time.

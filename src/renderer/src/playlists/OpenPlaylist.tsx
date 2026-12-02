@@ -1261,9 +1261,6 @@ function PlaylistItems({ platform, openId, simple }: { platform: string; openId:
         </p>
       )}
       {byFolder && <FolderCrumbs path={shownFolder} top={node?.name ?? ''} />}
-      {/* Its words shrink and scroll in the playlist's share of the middle (Session 51: in a 1024 × 645 window its
-          buttons had run under the slides' strip below). */}
-      {help.card && <div className="min-h-0 overflow-y-auto pt-2">{help.card}</div>}
       {node?.kind === 'smart' && <SmartBar playlistId={openId} simple={simple} />}
       {node?.kind === 'repeat' && node.repeat && (
         <RepeatBar playlistId={openId} settings={node.repeat} simple={simple} />
