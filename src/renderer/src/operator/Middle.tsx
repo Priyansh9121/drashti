@@ -198,7 +198,6 @@ function PresentationRows({ doc, platform }: { doc: PresentationDoc; platform: s
         className="flex shrink-0 flex-wrap items-center gap-x-3 gap-y-2 border-b border-line px-3 py-2"
         data-strip=""
       >
-        <Presentation size={16} aria-hidden="true" className="shrink-0 text-muted" />
         {/* Its name gives way down to 6rem, ending in "…" (alpha.24, middlehelp, as the open playlist's does): from
             10rem, with the ? beside it, the presentation's menu (⋯) had gone to a second row in CI's 1024 × 645. */}
         <h2 className="min-w-24 flex-[1_1_6rem] text-base font-bold">
