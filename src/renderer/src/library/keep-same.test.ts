@@ -192,6 +192,11 @@ describe('what a read keeps, wherever the first difference is', () => {
     expect(later.b).toBe(before.b);
   });
 
+  it('gives back prev itself when only the order of its keys differs', () => {
+    const before = { a: { x: 1 }, b: { y: 2 }, c: 1 };
+    expect(keepSame(before, { c: 1, b: { y: 2 }, a: { x: 1 } })).toBe(before);
+  });
+
   it('keeps the slides before one inserted near the top, and the equal parts of those after', () => {
     const before = doc(['one', 'two', 'three']);
     const after = keepSame(before, doc(['one', 'new', 'two', 'three']));
