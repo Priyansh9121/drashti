@@ -109,7 +109,7 @@ const PUTS_UP: ReadonlySet<EngineAction['type']> = new Set([
  * a picture, a colour or another app's window as the background, or what Back brings back; and something is up there
  * after it (Oops and Put it back set the covers themselves: coversBack). Only the operator's own changes count
  * (show-engine.ts: never the time bar's moves, a jump to a marker or what the engine does by itself), and never what is
- * heard or laid over the picture (a sound, a message, a lower third, the ticker, the picture-in-picture box).
+ * heard or laid over the picture (a sound, a message, a lower third, the picture-in-picture box).
  */
 export function putsUp(actions: readonly EngineAction[], next: EngineState): boolean {
   return seenIn(next.layers) && actions.some((a) => PUTS_UP.has(a.type));

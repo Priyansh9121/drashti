@@ -229,6 +229,40 @@ describe('each group’s settings (Session 55, Part 12)', () => {
     expect(t.repo.get(festival)?.groups[t.hall]?.languages).toEqual(['en']);
   });
 
+  // The ticker went after alpha.25 (with announcements from phones). A Look alpha.25 kept names it: in a group's
+  // layers, or left out of them. Either reads without error and is kept as it was; no group's screens draw a ticker.
+  it('read a Look alpha.25 kept with the ticker in a group’s layers, or left out, and keep it as it was; no screen draws a ticker', () => {
+    const t = setup();
+    const keyfill = t.screens.createGroup('Switcher', 'keyfill');
+    const stored = {
+      groups: {
+        [t.hall]: {
+          layers: ['background', 'slide', 'props', 'messages', 'ticker', 'masks'],
+          languages: ['gu'],
+        },
+        [keyfill]: { layers: ['slide', 'messages'], slides: 'lowerThird' },
+      },
+    };
+    t.db.prepare('UPDATE looks SET definition = ? WHERE id = ?').run(JSON.stringify(stored), t.standard);
+    expect(() => {
+      t.looks.groupsChanged();
+    }).not.toThrow();
+    const groups = t.engine.current.look.groups;
+    expect(groups[t.hall]).toEqual({ ...DEFAULT_LIVE_GROUP_LOOK, languages: ['gu'] });
+    for (const g of Object.values(groups)) expect(g.layers as readonly string[]).not.toContain('ticker');
+    expect(GROUP_LAYERS as readonly string[]).not.toContain('ticker');
+    // Read as alpha.25 kept it, the ticker named or not, and kept so: an older Drashti reads it as it was.
+    expect(t.repo.get(t.standard)?.groups[t.hall]?.layers).toContain('ticker');
+    expect(t.repo.get(t.standard)?.groups[keyfill]?.layers).not.toContain('ticker');
+    expect(definitionOf(t.db, t.standard)).toEqual(stored);
+    // A change of languages in Screens changes the languages alone; the ticker stays named as it was kept.
+    t.looks.setLiveLanguages(t.hall, ['hi']);
+    expect(t.repo.get(t.standard)?.groups[t.hall]).toMatchObject({
+      layers: ['background', 'slide', 'props', 'pip', 'messages', 'ticker', 'masks'],
+      languages: ['hi'],
+    });
+  });
+
   it('give a group the wizard makes its languages in every Look; a deleted group leaves them all', () => {
     const t = setup();
     t.repo.create('Second');

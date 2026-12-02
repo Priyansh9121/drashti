@@ -389,7 +389,7 @@ const ORDER: readonly PipPicture[] = ['background', 'source', 'slide'];
  * the box: the main picture is the background without the slide (a camera full, the words in the corner);
  * swapped, the slide full as usual and the background small. Anything else in the box: it sits in the box over
  * the show; swapped, it fills the background's place, under the slide and everything else, and the background is
- * small in the box. (Props, the lower third, messages and the ticker stay on the main picture throughout.)
+ * small in the box. (Props, the lower third and messages stay on the main picture throughout.)
  */
 export function pipDraw(
   kind: PipSource['kind'] | null,

@@ -264,7 +264,6 @@ describe('ShowEngine', () => {
       ];
       for (const c of commands) s.engine.dispatch(c);
       s.engine.dispatch({ type: 'showLowerThird', lowerThird: PLACEHOLDER_LOWER_THIRD });
-      s.engine.showTicker({ id: 'a1', text: 'Placeholder announcement' });
       // The picture-in-picture box (Session 50), with the slides in it.
       s.engine.dispatch({ type: 'showPip', source: { kind: 'slides' } });
       return s;
@@ -1266,12 +1265,17 @@ describe('ShowEngine', () => {
       expect(seen).toEqual([0]);
     });
 
-    it('puts back the ticker, carrying on in step from when it started', () => {
+    // The ticker went after alpha.25: one in a request as alpha.25 made it is never put back, and nothing else fails.
+    it('puts back no ticker from an alpha.25 request, and the rest as asked', () => {
       const { engine } = setup();
       const ticker = { items: [{ id: 'a1', text: 'Placeholder announcement' }], startedAt: 77 };
-      const put = engine.restore({ slide: null, background: null, blackout: false, ticker });
-      expect(put.ticker).toBe(1);
-      expect(engine.current.layers.ticker).toEqual(ticker);
+      const old = { slide: null, background: null, blackout: true, ticker } as Parameters<
+        typeof engine.restore
+      >[0];
+      const put = engine.restore(old);
+      expect(put).not.toHaveProperty('ticker');
+      expect(put.blackout).toBe(true);
+      expect(engine.current.layers.ticker).toBeNull();
     });
 
     it('puts back the sound, messages, the stage message, timers and the lower third, carrying on from their start', () => {
@@ -1316,7 +1320,6 @@ describe('ShowEngine', () => {
         wallpaper: false,
         audio: true,
         messages: 1,
-        ticker: 0,
         stageMessage: true,
         timers: 1,
         lowerThird: true,
@@ -1717,64 +1720,6 @@ describe('ShowEngine', () => {
       expect(engine.current.layers.messages).toHaveLength(1);
       engine.dispatch({ type: 'hideMessage', messageId: 'm' });
       expect(engine.current.layers.messages).toEqual([]);
-    });
-
-    it('runs the ticker: an announcement joins it, Clear all takes it down and Put it back brings it back', () => {
-      const { engine } = setup();
-      engine.showTicker({ id: 'a1', text: 'Placeholder announcement one' });
-      const started = engine.current.layers.ticker?.startedAt ?? 0;
-      expect(engine.current.layers.ticker?.items).toEqual([
-        { id: 'a1', text: 'Placeholder announcement one' },
-      ]);
-      engine.dispatch({ type: 'clearAll' });
-      expect(engine.current.layers.ticker).toBeNull();
-      engine.dispatch({ type: 'putBack' });
-      // Back as it was, in step from when it started.
-      expect(engine.current.layers.ticker).toEqual({
-        items: [{ id: 'a1', text: 'Placeholder announcement one' }],
-        startedAt: started,
-        shownAt: started,
-      });
-      engine.dispatch({ type: 'clearLayer', layer: 'ticker' });
-      expect(engine.current.layers.ticker).toBeNull();
-    });
-
-    it('takes an announcement down when its time is up, from the screens and from what Put it back would bring', () => {
-      const { engine } = setup();
-      engine.dispatch(goLive('p1', 0));
-      engine.showTicker({ id: 'a1', text: 'Placeholder one' });
-      engine.dispatch({ type: 'showMessage', message: { id: 'a2', text: 'Placeholder two' } });
-      expect(engine.takeDown('a2')).toMatchObject({ ok: true, changed: true });
-      expect(engine.current.layers.messages).toEqual([]);
-      // Cleared, then its time runs out: Put it back brings back the slide, not the announcement.
-      engine.dispatch({ type: 'clearAll' });
-      expect(engine.takeDown('a1')).toMatchObject({ ok: true, changed: false });
-      expect(engine.current.canPutBack).toBe(true);
-      engine.dispatch({ type: 'putBack' });
-      expect(engine.current.layers.slide).not.toBeNull();
-      expect(engine.current.layers.ticker).toBeNull();
-    });
-
-    // alpha.24 bug hunt S2-1: Oops brought an ended announcement back, and nothing took it down again but Clear ticker.
-    it('takes an ended announcement out of what Oops would bring back too: every step brings back the slides alone', () => {
-      const { engine } = setup();
-      engine.dispatch(goLive('p1', 0));
-      engine.showTicker({ id: 'a1', text: 'Placeholder one' });
-      engine.dispatch({ type: 'showMessage', message: { id: 'a2', text: 'Placeholder two' } });
-      // The operator moves on while both are up: each change is a step for Oops, with both in it.
-      engine.dispatch(goLive('p1', 1));
-      engine.dispatch(goLive('p1', 2));
-      // Their time runs out (or the operator takes them off), then a wrong click.
-      engine.takeDown('a1');
-      engine.takeDown('a2');
-      engine.dispatch(goLive('p1', 0));
-      const slides: (string | null)[] = [];
-      while (engine.dispatch({ type: 'oops' }).ok) {
-        slides.push(engine.current.layers.slide?.slide.id ?? null);
-        expect(engine.current.layers.ticker).toBeNull();
-        expect(engine.current.layers.messages).toEqual([]);
-      }
-      expect(slides).toEqual(['p1s3', 'p1s2', 'p1s1', 'p1s1', null]);
     });
 
     it('keeps a stage message apart from the layers: Clear all leaves it', () => {

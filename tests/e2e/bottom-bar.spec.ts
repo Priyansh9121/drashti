@@ -23,7 +23,7 @@ import { makeTestTone } from './test-media';
 /*
  * The bottom bar and the Audio panel (Session 55, Part 13). The bar of clears is smaller, in one row at 1024 × 645
  * (CI's operator window) and at 1280 × 720, with room above it for Part 8's quick bar: Clear all F1, Slide F2,
- * Background F3, Audio F5, Messages F6, Ticker F7, Wallpaper F12 and Black-out B; F4 and F8 do nothing. A button
+ * Background F3, Audio F5, Messages F6, Wallpaper F12 and Black-out B; F4, F7 and F8 do nothing. A button
  * whose layer has nothing up is dimmed, so what is live shows at a glance. The Wallpaper puts the chosen wallpaper
  * up instead of the picture (black until Part 6 brings wallpapers) and takes it off, as the Logo did; Simple
  * Mode's too. Audio lists its audio playlists directly, with no Music heading and no ? of its own; with none it
@@ -42,13 +42,12 @@ const BAR = [
   'Background F3',
   'Audio F5',
   'Messages F6',
-  'Ticker F7',
   'Wallpaper F12',
   'Black-out B',
 ];
 
 /** The bar with nothing up: the clears compact, their icons alone (alpha.24). */
-const AT_REST = ['Clear all F1', '', '', '', '', '', 'Wallpaper F12', 'Black-out B'];
+const AT_REST = ['Clear all F1', '', '', '', '', 'Wallpaper F12', 'Black-out B'];
 
 /** The bar's widths the clears are held to: Windows' smallest operator window, CI's, and 1280 × 720. */
 const SIZES = [
@@ -63,7 +62,6 @@ const CLEARS = [
   ['Clear background', 'F3'],
   ['Clear audio', 'F5'],
   ['Clear messages', 'F6'],
-  ['Clear ticker', 'F7'],
 ] as const;
 
 const state = (win: Page) =>
@@ -236,7 +234,7 @@ async function oneRow(win: Page, where: string): Promise<number> {
   return (await bar.boundingBox())?.height ?? 0;
 }
 
-test('the bar of clears: one row at 1024 × 645 and 1280 × 720, smaller; its buttons with their keys; F4 and F8 do nothing; a button with nothing up dimmed, a clear compact, its words in its tooltip; every layer up but the ticker, their words and keys whole in one row from 1008 px; no button along the bar moves, from nothing up, the first thing up and the last off, F1 and Put it back, the Wallpaper or Black-out on and off again', async () => {
+test('the bar of clears: one row at 1024 × 645 and 1280 × 720, smaller; its buttons with their keys; F4, F7 and F8 do nothing; a button with nothing up dimmed, a clear compact, its words in its tooltip; every layer up, their words and keys whole in one row from 1008 px; no button along the bar moves, from nothing up, the first thing up and the last off, F1 and Put it back, the Wallpaper or Black-out on and off again', async () => {
   test.setTimeout(150_000);
   const { app } = await launchApp();
   const win = await operatorPage(app);
@@ -257,15 +255,10 @@ test('the bar of clears: one row at 1024 × 645 and 1280 × 720, smaller; its bu
 
   // Nothing up: every button dimmed, Clear all and the clears off; the Wallpaper and Black-out still pressable.
   const button = (words: string) => bar.getByRole('button', { name: new RegExp(`^${words}`, 'u') });
-  for (const words of [
-    'Clear all',
-    'Clear slide',
-    'Clear background',
-    'Clear audio',
-    'Clear messages',
-    'Clear ticker',
-  ])
+  for (const words of ['Clear all', 'Clear slide', 'Clear background', 'Clear audio', 'Clear messages'])
     await expect(button(words), words).toBeDisabled();
+  // The ticker went after alpha.25: no clear of it.
+  await expect(button('Clear ticker')).toHaveCount(0);
   for (const words of ['Wallpaper', 'Black-out']) {
     await expect(button(words), words).toBeEnabled();
     await expect(button(words), words).toHaveAttribute('data-dimmed', 'true');
@@ -316,9 +309,10 @@ test('the bar of clears: one row at 1024 × 645 and 1280 × 720, smaller; its bu
   await win.getByTestId('slide-thumb').first().click();
   await expect(button('Clear slide')).toHaveAttribute('data-lit', 'true');
 
-  // F4 and F8 do nothing; F12 puts the wallpaper up over the slide (black: no wallpaper chosen yet), and off.
+  // F4, F7 and F8 do nothing; F12 puts the wallpaper up over the slide (black: no wallpaper chosen yet), and off.
   const before = await state(win);
   await win.keyboard.press('F4');
+  await win.keyboard.press('F7');
   await win.keyboard.press('F8');
   expect((await state(win)).layers).toEqual(before.layers);
   await win.keyboard.press('F12');
@@ -334,9 +328,8 @@ test('the bar of clears: one row at 1024 × 645 and 1280 × 720, smaller; its bu
   await expect(button('Wallpaper')).toHaveAttribute('data-dimmed', 'true');
   await stayPut(win, bar, atRest, 'the Wallpaper off again');
 
-  // Every layer up too (the steps function-keys.spec takes): a background, a message and a sound going round. Nothing
-  // puts the ticker up since Announcements was taken out after alpha.25, so its clear stays compact. Every other clear
-  // lit with its words and key, all whole in one row from 1008 px, and no button moves.
+  // Every layer up too (the steps function-keys.spec takes): a background, a message and a sound going round. Every
+  // clear lit with its words and key, all whole in one row from 1008 px, and no button moves.
   const dir = mkdtempSync(join(tmpdir(), 'drashti-bottom-bar-'));
   const [soundId = ''] = await importAndGetIds(win, [
     makeTestTone(join(dir, 'Placeholder tone.wav'), { seconds: 20, hz: 330 }),
@@ -351,7 +344,7 @@ test('the bar of clears: one row at 1024 × 645 and 1280 × 720, smaller; its bu
     },
   ])
     await win.evaluate((c) => (globalThis as PageGlobals).drashti.engine.dispatch(c as never), command);
-  const lit = BAR.map((words) => (words === 'Ticker F7' ? '' : words));
+  const lit = BAR;
   for (const [width, height] of SIZES) {
     await win.setViewportSize({ width, height });
     await expect.poll(() => barWords(bar), { message: `${width} × ${height}, every layer up` }).toEqual(lit);

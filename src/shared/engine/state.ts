@@ -118,7 +118,7 @@ export function readsEngineVersion(version: unknown): boolean {
   );
 }
 
-export type LayerName = 'audio' | 'background' | 'slide' | 'pip' | 'lowerThird' | 'messages' | 'ticker';
+export type LayerName = 'audio' | 'background' | 'slide' | 'pip' | 'lowerThird' | 'messages';
 
 /** Bottom to top, the order outputs composite visible layers in. Audio has no picture. */
 export const LAYER_NAMES = [
@@ -128,7 +128,6 @@ export const LAYER_NAMES = [
   'pip',
   'lowerThird',
   'messages',
-  'ticker',
 ] as const satisfies readonly LayerName[];
 
 /** A playlist item being played. */
@@ -534,29 +533,6 @@ export interface MessageItem {
   until?: number;
 }
 
-/** An announcement in the ticker. */
-export interface TickerItem {
-  id: string;
-  text: string;
-}
-
-/**
- * Announcements scrolling along the bottom of the audience screens, one
- * after another. Every screen works out where the words are from startedAt
- * (main-process clock), so they scroll in step everywhere; it starts again
- * from the right edge whenever an announcement joins or leaves.
- */
-export interface TickerLayer {
-  items: TickerItem[];
-  /** When the words began their current run (again each time an announcement joins or leaves). */
-  startedAt: number;
-  /**
-   * When the band came up, by the engine's clock (Session 27): its own entrance, kept while the words
-   * change. Left out for a band that comes back still (recovery).
-   */
-  shownAt?: number;
-}
-
 /**
  * A lower third on the screens (Session 44, shared/lower-thirds.ts): the library's, as it was when shown, so
  * every screen, node and phone draws it without the library; and when it went up, by the engine's clock, so
@@ -645,7 +621,11 @@ export interface Layers {
   pip: PipLayer | null;
   lowerThird: LowerThirdLayer | null;
   messages: MessageItem[];
-  ticker: TickerLayer | null;
+  /**
+   * Always null: the announcements ticker was taken out after alpha.25. Kept on the wire so an alpha.25 node or page
+   * that reads it finds nothing up there (no state version change); anything in it from an older Main is never drawn.
+   */
+  ticker: null;
   /**
    * A timer for the audience (Session 55, Part 15): over the layers below the messages, or over the wallpaper. Left
    * out (a state saved before 17) or null: none. Clear all takes it off, Put it back and Oops bring it back.

@@ -364,8 +364,8 @@ function PipDialogBody({ platform }: { platform: string }) {
             />
             {kind === 'slides' && (
               <p className="text-xs text-muted">
-                The slide as designed, made small. The main picture shows the background, the props, messages
-                and the ticker without it.
+                The slide as designed, made small. The main picture shows the background, the props and
+                messages without it.
               </p>
             )}
             {kind === 'input' &&

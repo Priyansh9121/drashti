@@ -93,17 +93,16 @@ function backgroundName(background: BackgroundLayer, media: readonly MediaSummar
   }
 }
 
-/** How many, in words: "2 messages", "3 announcements". */
+/** How many, in words: "2 messages". */
 const howMany = (n: number, one: string) => `${String(n)} ${one}s`;
 
 /**
  * Everything up on the audience screens, the stream or the hall's sound, in words, in this order: the background, the
- * picture-in-picture box, the lower third, the audience's timer, the messages, the ticker, the audio (topbar: before,
- * only the background and the box); null with none of those. A slide is not among them: the line names it.
+ * picture-in-picture box, the lower third, the audience's timer, the messages, the audio (topbar: before, only the
+ * background and the box); null with none of those. A slide is not among them: the line names it.
  */
 function upWords(layers: Layers, media: readonly MediaSummary[], timer: string | undefined): string | null {
   const third = layers.lowerThird?.lines.map((l) => l.trim()).find((l) => l !== '');
-  const ticker = layers.ticker?.items ?? [];
   const parts = [
     ...(layers.background ? [backgroundName(layers.background, media)] : []),
     ...(layers.pip ? [`Picture in picture · ${boxName(layers.pip.source, media)}`] : []),
@@ -115,15 +114,6 @@ function upWords(layers: Layers, media: readonly MediaSummary[], timer: string |
       : layers.messages.length > 1
         ? [howMany(layers.messages.length, 'message')]
         : []),
-    ...(layers.ticker
-      ? [
-          ticker.length === 1
-            ? `Ticker · ${ticker[0]?.text ?? ''}`
-            : ticker.length > 1
-              ? `Ticker · ${howMany(ticker.length, 'announcement')}`
-              : 'Ticker',
-        ]
-      : []),
     // Its title is beside the line (the audio status), so the line says only that it is the audio.
     ...(layers.audio ? [layers.audio.pausedAtMs === undefined ? 'Audio' : 'Audio · paused'] : []),
   ];
@@ -133,7 +123,7 @@ function upWords(layers: Layers, media: readonly MediaSummary[], timer: string |
 /**
  * Whether anything is on the audience screens, the stream or the hall's sound (topbar, the owner's delegate's A to the
  * a25 list's item 4): a slide, a background, the picture-in-picture box, a lower third (the stream's alone too), a
- * message, the ticker, the audio or the audience's timer. Never the wallpaper shown with nothing up, nor Black-out alone
+ * message, the audio or the audience's timer. Never the wallpaper shown with nothing up, nor Black-out alone
  * (its own badge says that), nor what only the stage screens show (their message and timers are for those on stage).
  */
 function somethingLive(layers: Layers): boolean {
@@ -143,7 +133,6 @@ function somethingLive(layers: Layers): boolean {
     layers.pip !== null ||
     layers.lowerThird !== null ||
     layers.messages.length > 0 ||
-    layers.ticker !== null ||
     layers.audio !== null ||
     (layers.timer ?? null) !== null
   );

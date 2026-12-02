@@ -136,9 +136,6 @@ describe('Audience and Stage (Session 50)', () => {
     const message = nothing();
     message.layers.messages = [{ id: 'm1', text: 'Placeholder message' }];
     expect(showsSomething(message)).toBe(true);
-    const ticker = nothing();
-    ticker.layers.ticker = { items: [{ id: 't1', text: 'Placeholder' }], startedAt: 0 };
-    expect(showsSomething(ticker)).toBe(true);
   });
 
   it('asks first only while its screens are open and show something; Stage whenever one is open', () => {

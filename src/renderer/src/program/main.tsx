@@ -227,7 +227,6 @@ function Program() {
             page="stream"
             canvas={CANVAS}
             scaling="fit"
-            ticker={false}
             hold={HOLD_WARM_UP}
             stop={toldNoGpu}
             onDone={warmedUp}

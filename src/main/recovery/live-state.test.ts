@@ -88,7 +88,6 @@ describe('restart recovery', () => {
       wallpaper: false,
       audio: null,
       messages: [],
-      ticker: null,
       stageMessage: null,
       timers: [],
       autoAdvance: null,
@@ -678,15 +677,32 @@ describe('restart recovery', () => {
     expect(back?.messages.map((m) => m.shownAt)).toEqual([666]);
   });
 
-  it('keeps the announcements ticker, with when it started, so it carries on in step', async () => {
-    const state = live({ slideIndex: null, withBackground: false });
-    const ticker = { items: [{ id: 'a1', text: 'Placeholder announcement' }], startedAt: 4321 };
-    const writer = new LiveStateWriter(files, { throttleMs: 10 });
-    await saved(writer, { ...state, layers: { ...state.layers, ticker } });
-    expect(toRestore(files)).toMatchObject({ slide: null, ticker });
-    // Nothing else on the screens: the ticker alone is worth putting back.
-    await saved(writer, { ...initialEngineState(), layers: { ...initialEngineState().layers, ticker } });
-    expect(toRestore(files)?.ticker).toEqual(ticker);
+  // The ticker went after alpha.25 (with announcements from phones): a file alpha.25 saved with it up still reads.
+  it('reads a file alpha.25 saved (engine 32) with the ticker up: the rest comes back, the ticker never does', () => {
+    const was = savedFrom(live(), 'crashed-run', new Date('2026-12-01T10:00:00.000Z'));
+    const ticker = {
+      items: [{ id: 'a1', text: 'Placeholder announcement' }],
+      startedAt: 4321,
+      shownAt: 4321,
+    };
+    const message = { id: 'm1', text: 'Placeholder message' };
+    writeFileSync(files.state, JSON.stringify({ ...was, engineVersion: 32, messages: [message], ticker }));
+    const back = toRestore(files, new Date('2026-12-01T10:05:00.000Z'));
+    expect(back).toMatchObject({ slide: was.slide, background: was.background, messages: [message] });
+    expect(back).not.toHaveProperty('ticker');
+    // Alone (nothing else up), it is nothing to put back.
+    writeFileSync(
+      files.state,
+      JSON.stringify({
+        ...was,
+        slide: null,
+        background: null,
+        playlist: null,
+        engineVersion: 32,
+        ticker,
+      }),
+    );
+    expect(toRestore(files, new Date('2026-12-01T10:05:00.000Z'))).toBeNull();
   });
 
   it('leaves out the layers saved by another engine version', () => {

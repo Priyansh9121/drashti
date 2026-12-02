@@ -150,9 +150,11 @@ for (const engine of ['webkit', 'chromium'] as Engine[])
       // alone (alpha.24); lit, its words and key, below.
       await expect
         .poll(() => windowClearWords(win))
-        .toEqual(['Clear all F1', '', '', '', '', '', 'Wallpaper F12', 'Black-out B']);
-      for (const layer of ['slide', 'background', 'audio', 'messages', 'ticker'])
+        .toEqual(['Clear all F1', '', '', '', '', 'Wallpaper F12', 'Black-out B']);
+      for (const layer of ['slide', 'background', 'audio', 'messages'])
         await expect(clearOf(layer), layer).toBeDisabled();
+      // The ticker went after alpha.25: no clear of it.
+      await expect(clearOf('ticker')).toHaveCount(0);
       // The Wallpaper (Session 55, in the Logo's place): the phone's refused; moved to the window, up and off.
       await expectPhoneRefuses(fromPhone, 'POST', '/api/v1/wallpaper', {}, 'media');
       await win.getByTestId('wallpaper-button').click();
@@ -179,7 +181,7 @@ for (const engine of ['webkit', 'chromium'] as Engine[])
       });
       for (const layer of ['slide', 'background', 'messages'])
         await expect(clearOf(layer, true), layer).toHaveAttribute('data-lit', 'true');
-      for (const layer of ['audio', 'ticker']) await expect(clearOf(layer), layer).toBeDisabled();
+      await expect(clearOf('audio')).toBeDisabled();
       // Lit, each with its words and the key the window answers, in the desktop's order.
       await expect
         .poll(() => windowClearWords(win))
@@ -189,7 +191,6 @@ for (const engine of ['webkit', 'chromium'] as Engine[])
           'Background F3',
           '',
           'Messages F6',
-          '',
           'Wallpaper F12',
           'Black-out B',
         ]);

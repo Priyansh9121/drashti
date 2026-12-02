@@ -1780,7 +1780,6 @@ export function summary(state: EngineState): Record<string, unknown> {
           { kind: state.next.kind, itemId: state.next.itemId, label: state.next.label }
       : null,
     messages: state.layers.messages.map((m) => ({ id: m.id, text: m.text })),
-    ticker: state.layers.ticker?.items.map((i) => ({ id: i.id, text: i.text })) ?? [],
     timers: state.timers.map((t) => ({
       id: t.id,
       name: t.name,

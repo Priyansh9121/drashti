@@ -3879,7 +3879,6 @@ function start(): void {
       wallpaper: put.wallpaper,
       audio: put.audio,
       messages: put.messages,
-      ticker: put.ticker,
       lowerThird: put.lowerThird,
       pip: put.pip,
       stageMessage: put.stageMessage,
@@ -3955,7 +3954,6 @@ function start(): void {
       wallpaper: old.wallpaper,
       audio: old.audio !== null,
       messages: old.messages.length,
-      ticker: old.ticker?.items.length ?? 0,
       stageMessage: old.stageMessage !== null,
       timers: old.timers.length,
     };
