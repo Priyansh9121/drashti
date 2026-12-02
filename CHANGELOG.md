@@ -9,6 +9,7 @@ Each version, newest first. A version's section is what Help › Check for Updat
 - A stream connection whose FFmpeg cannot start is retried like a dropped connection instead of being left stuck.
 - A 4K background video on a computer that decodes it slowly catches up by playing a little faster or slower instead of jumping and freezing.
 - The operator window does far less work with a long playlist or a large library: Next, sound levels and imports.
+- LIVE keeps Go, Cancel and the zoom buttons in place as time bars come and go, and from 1280 px wide the lit clears show their words and keys.
 - Safer: restoring a backup brings in its files but never its links, and only from the Media folder beside it; clearing deleted media never reaches outside Media; the link to output nodes refuses oversized messages and too many unfinished pairings before a node is known; and phones from the Chat QR code no longer take the places kept for paired phones, so they cannot keep a Remote out.
 - Known issue: a 4K video catching up can be up to about 1.4 seconds off its sound; on a screen and in LIVE at once it can still drop frames without the graphics chip’s help; HEVC in a Mac’s operator window is not yet measured.
 - Known issue: phones and tablets reach Drashti over plain HTTP on the local network, so someone on the same Wi-Fi could copy a paired phone’s access. Pair phones only on a private Wi-Fi that visitors do not join.
