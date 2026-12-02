@@ -10,7 +10,8 @@ import { launchApp, OWN_APPEARANCE, operatorPage, operatorReady } from './helper
 
 // Own new spec only. Snapshot fixtures reach the real operator renderer through its normal IPC subscription;
 // they never enter the engine, audio player, audience, stage, phone or stream. No media or sound is played.
-const LAYERS = ['slide', 'background', 'audio', 'messages', 'ticker'] as const;
+// Four layer clears: the ticker (F7) went after alpha.25 (s60-gate1), as in bottom-bar.spec.ts.
+const LAYERS = ['slide', 'background', 'audio', 'messages'] as const;
 const WIDTHS = [1008, 1024, 1280, 1410] as const;
 const HEIGHTS = [645, 720, 900] as const;
 const LOOKS = ['depth-light', 'depth-dark', 'black', 'white'] as const;
@@ -44,8 +45,6 @@ function fixture(mask: number, covers: number, putBack = false): EngineState {
       pausedAtMs: 0,
     };
   if ((mask & 8) !== 0) state.layers.messages = [{ id: 'placeholder-message', text: 'Placeholder message' }];
-  if ((mask & 16) !== 0)
-    state.layers.ticker = { items: [{ id: 'placeholder-ticker', text: 'Placeholder ticker' }], startedAt: 0 };
   return state;
 }
 
@@ -283,18 +282,18 @@ test('measured historical pre-B, current and A/B layouts at 1024, 1280 and 1410'
     for (const { width, current, historicalPreB, proposals } of measured) {
       for (const sample of [current, historicalPreB, ...proposals]) {
         expect(sample.group.height, `${width}, ${sample.option}: one 32 px row`).toBe(32);
-        expect(sample.rooms.map((room) => room.room.height)).toEqual([32, 32, 32, 32, 32]);
-        expect(sample.rooms.map((room) => room.compactButton.height)).toEqual([32, 32, 32, 32, 32]);
-        expect(sample.rooms.map((room) => room.paintedCompactHeight)).toEqual([32, 32, 32, 32, 32]);
+        expect(sample.rooms.map((room) => room.room.height)).toEqual([32, 32, 32, 32]);
+        expect(sample.rooms.map((room) => room.compactButton.height)).toEqual([32, 32, 32, 32]);
+        expect(sample.rooms.map((room) => room.paintedCompactHeight)).toEqual([32, 32, 32, 32]);
         expect(sample.overflow).toBe(false);
       }
       const b = proposals.find((option) => option.option === 'B');
-      expect(current.rooms.map((room) => room.paintedCompactWidth)).toEqual([32, 32, 32, 32, 32]);
+      expect(current.rooms.map((room) => room.paintedCompactWidth)).toEqual([32, 32, 32, 32]);
       expect(current.rooms.map((room) => room.room.width)).toEqual(b?.rooms.map((room) => room.room.width));
       expect(current.paintedGaps).toEqual(b?.paintedGaps);
       expect(
         historicalPreB.rooms.map((room, i) => room.room.width - (current.rooms[i]?.room.width ?? 0)),
-      ).toEqual(Array<number>(5).fill(width >= 1280 ? 21 : 0));
+      ).toEqual(Array<number>(4).fill(width >= 1280 ? 21 : 0));
     }
   } finally {
     await app.close();
@@ -341,7 +340,7 @@ for (const simple of [false, true])
                 await expect(win.getByTestId('what-is-this')).toBeVisible();
               }
               for (let covers = 0; covers < 4; covers++) {
-                const masks = Array.from({ length: simple ? 8 : 32 }, (_, n) => n ^ (n >> 1));
+                const masks = Array.from({ length: simple ? 8 : 16 }, (_, n) => n ^ (n >> 1));
                 for (const mask of [...masks, -2, -1]) {
                   const putBack = mask === -1;
                   const shown = fixture(mask < 0 ? 0 : mask, covers, putBack);
@@ -453,7 +452,7 @@ for (const simple of [false, true])
             const baseline = await layout(win);
             const boxes = (value: typeof baseline) =>
               value.controls.map(({ id, button, room }) => ({ id, button, room }));
-            for (const state of [fixture(31, 3), fixture(0, 0, true), fixture(0, 0)]) {
+            for (const state of [fixture(15, 3), fixture(0, 0, true), fixture(0, 0)]) {
               await sendState(app, win, state, rev++);
               const current = await layout(win);
               expect(boxes(current), `${width}, ${forcedColors}: exact button and room boxes`).toEqual(
@@ -509,7 +508,7 @@ for (const simple of [false, true])
               );
             }
             // Pro's empty clears are native-disabled. Simple's remain keyboard stops with their ring.
-            if (!simple) await sendState(app, win, fixture(31, 3), rev++);
+            if (!simple) await sendState(app, win, fixture(15, 3), rev++);
             const clear = win.locator('[data-clear-room="slide"] button');
             await win.keyboard.press('Tab');
             await clear.focus();
@@ -542,7 +541,7 @@ test('approved B: each held layer room saves exactly 21 px from 1280, with words
     const win = await operatorPage(app);
     await operatorReady(win);
     await win.evaluate(() => document.fonts.ready.then(() => undefined));
-    await sendState(app, win, fixture(31, 3), 1_000_000);
+    await sendState(app, win, fixture(15, 3), 1_000_000);
     for (const width of WIDTHS) {
       await win.setViewportSize({ width, height: 720 });
       const geometry = await win.locator('[data-zone="bar"]').evaluate((bar) => {
@@ -580,20 +579,17 @@ test('approved B: each held layer room saves exactly 21 px from 1280, with words
         }
       });
       expect(geometry.litIcons, `${width}: words and keys replace decorative lit icons`).toEqual([
-        0, 0, 0, 0, 0,
+        0, 0, 0, 0,
       ]);
       expect(
         geometry.saved,
         `${width}: the old decorative icon and gap consume exactly 21 px per room from 1280`,
-      ).toEqual(Array<number>(5).fill(width >= 1280 ? 21 : 0));
+      ).toEqual(Array<number>(4).fill(width >= 1280 ? 21 : 0));
       for (const [index, layer] of LAYERS.entries()) {
         const button = win.locator(`[data-clear-room="${layer}"] button`);
         await expect(button).toHaveAccessibleName(`Clear ${layer} (on screen)`);
-        await expect(button).toHaveAttribute(
-          'aria-keyshortcuts',
-          ['F2', 'F3', 'F5', 'F6', 'F7'][index] ?? '',
-        );
-        await expect(button.locator('kbd')).toHaveText(['F2', 'F3', 'F5', 'F6', 'F7'][index] ?? '');
+        await expect(button).toHaveAttribute('aria-keyshortcuts', ['F2', 'F3', 'F5', 'F6'][index] ?? '');
+        await expect(button.locator('kbd')).toHaveText(['F2', 'F3', 'F5', 'F6'][index] ?? '');
       }
       console.log(`A25_UI2_APPROVED_B ${JSON.stringify({ width, ...geometry })}`);
     }
