@@ -1,5 +1,8 @@
 import type { Session, WebContents } from 'electron';
-import { describe, expect, it, vi } from 'vitest';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import type * as Switches from '../switches';
 import {
   applyStreamSessionSecurity,
   createProgramWindow,
@@ -7,12 +10,14 @@ import {
   streamPermissionAllowed,
 } from './program-window';
 
-const { made } = vi.hoisted(() => ({
+const { made, run } = vi.hoisted(() => ({
   made: [] as {
     options: { webPreferences?: { offscreen?: unknown } };
     painting: boolean;
     listeners: Map<string, unknown>;
   }[],
+  /** What `packaged()` answers: not packaged, as in development and the tests, unless a row says so. */
+  run: { packaged: false },
 }));
 
 vi.mock('electron', () => ({
@@ -39,6 +44,13 @@ vi.mock('electron', () => ({
 }));
 vi.mock('../windows/renderer', () => ({ loadPage: () => Promise.resolve() }));
 vi.mock('../windows/web-preferences', () => ({ secureWebPreferences: () => ({}) }));
+vi.mock('../switches', async (actual) => ({
+  ...(await actual<typeof Switches>()),
+  packaged: () => run.packaged,
+}));
+afterEach(() => {
+  run.packaged = false;
+});
 
 describe('the stream session’s permissions', () => {
   const page = 'file:///Applications/Drashti.app/Contents/Resources/app.asar/out/renderer/stream.html';
@@ -67,6 +79,51 @@ describe('the stream session’s permissions', () => {
       'clipboard-read',
     ])
       expect(streamPermissionAllowed(other, true, page, []), other).toBe(false);
+  });
+});
+
+describe('the stream session’s permissions, packaged (train security, NIT1’s record-only item)', () => {
+  // A packaged Drashti's picture page is its file: page only, as its sound page is (stream-sound-window.ts). The dev
+  // server's http: page is refused by these checks themselves, not only because `own` knows no dev server when
+  // packaged: defense in depth.
+  const devPages = [
+    'http://localhost:5173/stream.html',
+    'http://127.0.0.1:5173/stream.html',
+    'http://localhost/out/renderer/stream.html',
+  ];
+
+  it('its file: page only: an http: page is no stream page, so neither its camera nor its own picture', () => {
+    run.packaged = true;
+    for (const url of [
+      'file:///Applications/Drashti.app/Contents/Resources/app.asar/out/renderer/stream.html',
+      'file:///C:/Program%20Files/Drashti/resources/app.asar/out/renderer/stream.html',
+    ]) {
+      expect(isStreamPage(url)).toBe(true);
+      expect(streamPermissionAllowed('media', true, url, ['video'])).toBe(true);
+      expect(streamPermissionAllowed('media', true, url, [])).toBe(true);
+    }
+    for (const url of devPages) {
+      expect(isStreamPage(url)).toBe(false);
+      expect(isStreamPage(url, true)).toBe(false);
+      expect(isStreamPage(url, false)).toBe(true);
+      expect(streamPermissionAllowed('media', true, url, ['video'])).toBe(false);
+      expect(streamPermissionAllowed('media', true, url, [])).toBe(false);
+    }
+  });
+
+  it('in development (not packaged), the dev server’s page is still the stream page', () => {
+    for (const url of devPages) {
+      expect(isStreamPage(url)).toBe(true);
+      expect(streamPermissionAllowed('media', true, url, ['video'])).toBe(true);
+    }
+  });
+
+  it('the handlers and the capture ask with this Drashti’s packaged answer (no answer of their own)', () => {
+    const source = readFileSync(join(__dirname, 'program-window.ts'), 'utf8');
+    expect(
+      source.match(/streamPermissionAllowed\(permission, rules\.isProgram\(contents\), url, media\)/gu),
+    ).toHaveLength(2);
+    expect(source.match(/isStreamPage\(frame\.url\) &&/gu)).toHaveLength(1);
   });
 });
 
