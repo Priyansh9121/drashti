@@ -160,9 +160,9 @@ describe('the library’s copy from before an upgrade, known good (OLDBAK (B), D
   });
 
   it('control row: after the upgrade and the keys’ move, the copy holds the keys and no other file does', () => {
-    const { copy, upgraded } = upgradedAndMoved();
+    // That the open said it upgraded is the row below's.
+    const { copy } = upgradedAndMoved();
     expect(existsSync(copy)).toBe(true);
-    expect(upgraded).toBe(true);
     expect(filesHolding(dir, KEY)).toEqual(['drashti.sqlite.v94.bak']);
     expect(filesHolding(dir, OTHER_KEY)).toEqual(['drashti.sqlite.v94.bak']);
   });
@@ -276,10 +276,11 @@ describe('not yet known good: the copy stays', () => {
     const { db, upgraded } = openAsThisDrashti(file);
     db.close();
     expect(statSync(copy).mtimeMs).toBe(before);
-    expect(upgraded).toBe(true);
     removeUpgradeCopies({ dir, version: LATEST_VERSION, upgraded, cleanQuit: true, now, log: logged().log });
     expect(existsSync(copy)).toBe(true);
     expect(filesHolding(dir, KEY)).toContain('drashti.sqlite.v94.bak');
+    // Kept because this start upgraded, not because it made a copy.
+    expect(upgraded).toBe(true);
   });
 
   it('after a last run that did not quit cleanly (a crash or a power cut): the user may be about to go back', () => {
