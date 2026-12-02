@@ -6,11 +6,12 @@ import { secureWebPreferences } from '../windows/web-preferences';
 /** A separate BrowserWindow owns the renderer; the existing session preserves saved microphone ids. */
 export const STREAM_SOUND_PARTITION = STREAM_PARTITION;
 
+/** Only its own microphone: a request or a check that names no device (`[]`, `null`) is refused (P02). */
 export function streamSoundPermissionAllowed(
   permission: string,
   own: boolean,
   url: string,
-  media: readonly string[] = [],
+  media: readonly string[] | null,
 ): boolean {
   try {
     const page = new URL(url);
@@ -19,6 +20,8 @@ export function streamSoundPermissionAllowed(
       own &&
       (page.protocol === 'file:' || page.protocol === 'http:') &&
       page.pathname.endsWith('/stream-sound.html') &&
+      media !== null &&
+      media.length > 0 &&
       media.every((kind) => kind === 'audio')
     );
   } catch {
