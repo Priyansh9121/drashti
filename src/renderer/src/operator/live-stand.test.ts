@@ -198,17 +198,52 @@ describe('wholeNeeds', () => {
     expect(laidOut({ room: 556 - 333, gap: 4, above: 50 + 4, below: 4, own: 204 })).toBe(266);
   });
 
-  it('so at 1008 × 681 in Pro Mode, Chat chosen in the rail, the whole column scrolls (with and without Depth)', () => {
-    const plain = laidOut({ room: 564 - 333, above: 50, own: 204 });
-    expect(wholeFitsUnderLive({ room: 564 - 333, whole: plain, short: true })).toBe(false);
-    const depth = laidOut({ room: 556 - 333, gap: 4, above: 54, below: 4, own: 204 });
-    expect(wholeFitsUnderLive({ room: 556 - 333, whole: depth, short: true })).toBe(false);
-  });
-
-  it('and at 1024 × 645 it scrolls as before (chat-safety.spec.ts:180)', () => {
-    const plain = laidOut({ room: 528 - 333, above: 50, own: 194 });
-    expect(wholeFitsUnderLive({ room: 528 - 333, whole: plain, short: true })).toBe(false);
-  });
+  /*
+   * The acceptance rows (the lead, 23:3x, with ui3-help-rail's numbers). Chat open in the rail in a short window: the
+   * whole column scrolls wherever the drawer would be shorter than the messages (1008 × 681, about 700 px, 1280 × 720;
+   * Pro and Simple; with and without Depth). 1024 × 645 already scrolled, and from 741 px up nothing is judged
+   * (1410 × 900). Without the rail the part needs its own height only, so rows2's judgements are as they were. The
+   * column is the window's height less 117 px (528 at 645 and 564 at 681, as CI measured), 8 px less under Depth (its
+   * column margin); the block is 333 px in Pro Mode and 365 in Simple, 525 at 900 (rows2); the messages are
+   * clamp(10rem, 30vh, 20rem). The status line is two rows of chips in Pro Mode's 380 px column (50 px); Simple Mode's
+   * is given one row (24 px), the least it takes, so a row that scrolls with it scrolls with two.
+   */
+  const ROWS: readonly (readonly [number, 'Pro' | 'Simple', number, boolean, boolean, boolean])[] = [
+    // [the window's height, the mode, the block, Depth, stands without the rail, stands with Chat in the rail]
+    [645, 'Pro', 333, false, false, false],
+    [645, 'Pro', 333, true, false, false],
+    [645, 'Simple', 365, false, false, false],
+    [681, 'Pro', 333, false, true, false],
+    [681, 'Pro', 333, true, true, false],
+    [681, 'Simple', 365, false, false, false],
+    [681, 'Simple', 365, true, false, false],
+    [700, 'Pro', 333, false, true, false],
+    [700, 'Pro', 333, true, true, false],
+    [700, 'Simple', 365, false, false, false],
+    [700, 'Simple', 365, true, false, false],
+    [720, 'Pro', 333, false, true, false],
+    [720, 'Pro', 333, true, true, false],
+    [720, 'Simple', 365, false, true, false],
+    [720, 'Simple', 365, true, true, false],
+    [900, 'Pro', 525, false, true, true],
+    [900, 'Pro', 525, true, true, true],
+  ];
+  it.each(ROWS)(
+    '%i px tall, %s Mode (block %i), Depth %s: stands without the rail %s, with Chat in the rail %s',
+    (height, mode, block, depth, plain, rail) => {
+      const short = height <= 740;
+      const room = height - 117 - (depth ? 8 : 0) - block;
+      const messages = Math.round(Math.min(320, Math.max(160, 0.3 * height)));
+      const status = mode === 'Pro' ? 50 : 24;
+      const gap = depth ? 4 : 0;
+      const alone = laidOut({ room, above: 0, own: messages, inDrawer: false });
+      expect(alone, 'without the rail, the part’s own height').toBe(messages);
+      expect(wholeFitsUnderLive({ room, whole: alone, short }), 'without the rail').toBe(plain);
+      const drawn = laidOut({ room, gap, above: status + gap, below: gap, own: messages });
+      expect(drawn, 'with the rail, what stands around the drawer counted').toBe(messages + status + 3 * gap);
+      expect(wholeFitsUnderLive({ room, whole: drawn, short }), 'with Chat in the rail').toBe(rail);
+    },
+  );
 
   it('needs the same whether the block stands or the whole column scrolls (the room moved, or scrolled), so never flips', () => {
     const standing = laidOut({ room: 564 - 333, above: 50, own: 204 });
@@ -329,6 +364,11 @@ describe('hearRoom', () => {
     resized(messages);
     expect(judgedTimes(), 'messages that went are no longer heard').toBe(3);
     unheard();
+    // Stopped (LiveColumn unmounted): neither a part coming nor a box's size is heard any more.
+    parts.push(messages);
+    changed(room, 'deep');
+    resized(messages);
+    expect(judgedTimes(), 'nothing is heard once stopped').toBe(3);
   });
 
   it('hears the rail’s drawer change size while the dock keeps its size (its status line wrapping to two rows)', () => {

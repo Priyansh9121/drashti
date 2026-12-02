@@ -39,7 +39,9 @@ export const REST_EDGES_PX = 13;
  * never goes into a room shorter than itself: the whole column scrolls instead, as in alpha.25 C, so the chat's
  * messages, its box for writing and its people can be brought into sight together (chat-operator.spec.ts,
  * chat-safety.spec.ts). From 741 px up the block stands as it always has (the owner's alpha.20.2 rule;
- * live-column.spec.ts at 1410 × 900).
+ * live-column.spec.ts at 1410 × 900). `whole` must not depend on whether the block stands, or the judgement could flip
+ * round and round: Chat's messages are clamp(10rem, 30vh, 20rem), the window's height only, and what stands around them
+ * is laid out the same either way (wholeNeeds).
  */
 export function wholeFitsUnderLive({
   room,
@@ -96,7 +98,8 @@ export function wholeNeeds(room: Element, part: HTMLElement): number {
  * such a part scrolls in (WHOLE_BOX: the rail's drawer, whose size changes as its status line wraps). With the tool rail
  * the room's child is the dock, the room's full height while the block stands, and Chat's messages open deeper, in its
  * drawer, without the dock changing size (alpha.26, the gate3 union's chat-safety.spec.ts:180). A change deeper in the
- * room that brings or takes no such part (a timer ticking) judges nothing. Returns what stops hearing it.
+ * room that brings or takes no such part (a row added to a list; a timer's text alone never reaches it) judges nothing.
+ * Returns what stops hearing it.
  */
 export function hearRoom(room: Element, judge: () => void): () => void {
   const seen = new ResizeObserver(judge);
