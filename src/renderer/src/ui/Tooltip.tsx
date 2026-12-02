@@ -27,7 +27,10 @@ export function Tooltip({
   side?: 'top' | 'bottom';
   /** Link it to the element for screen readers (false when it only repeats the element's label). */
   describes?: boolean;
-  /** Shown only while this holds (a button's words kept only where there is room: music/PlayPauseButton.tsx). */
+  /**
+   * Shown only while this holds: checked as it would show, and again as its element is resized while it is shown
+   * (a button's words kept only where there is room, music/play-words.ts: its box changes as they go or come back).
+   */
   onlyWhen?: () => boolean;
   children: ReactElement<{ 'aria-describedby'?: string }>;
 }) {
@@ -37,6 +40,12 @@ export function Tooltip({
   const timer = useRef<number | null>(null);
   const [open, setOpen] = useState(false);
   const [place, setPlace] = useState<{ x: number; y: number; below: boolean } | null>(null);
+  // onlyWhen as its owner last rendered it, for the checks after the render that set them up.
+  const holds = useRef(onlyWhen);
+  useLayoutEffect(() => {
+    holds.current = onlyWhen;
+  });
+  const watched = onlyWhen !== undefined;
 
   const clear = useCallback(() => {
     if (timer.current !== null) window.clearTimeout(timer.current);
@@ -46,7 +55,11 @@ export function Tooltip({
     clear();
     if (onlyWhen && !onlyWhen()) return;
     if (now) setOpen(true);
-    else timer.current = window.setTimeout(() => setOpen(true), DELAY_MS);
+    else
+      timer.current = window.setTimeout(() => {
+        // The row can be resized in the moment before it shows.
+        if (holds.current?.() !== false) setOpen(true);
+      }, DELAY_MS);
   };
   const hide = useCallback(() => {
     clear();
@@ -73,6 +86,21 @@ export function Tooltip({
       window.removeEventListener('keydown', onKey, true);
     };
   }, [open, hide]);
+
+  // Shown only while onlyWhen holds, it goes when that stops as it stands open: the row it is in is widened and the
+  // words come back (review N6 of s60-rail). The box around its element is watched, which changes with them, and only
+  // while it is open: on a resize, never every frame.
+  useEffect(() => {
+    const node = anchor.current;
+    if (!open || !watched || !node) return;
+    const resized = new ResizeObserver(() => {
+      if (holds.current?.() === false) hide();
+    });
+    resized.observe(node);
+    return () => {
+      resized.disconnect();
+    };
+  }, [open, watched, hide]);
 
   useLayoutEffect(() => {
     if (!open) return;
