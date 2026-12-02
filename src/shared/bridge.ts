@@ -185,6 +185,7 @@ import type { ResumePoint } from './play-history';
 import type { SnapshotResult } from './snapshot';
 import type { PlayingRef } from './engine/playing';
 import type { DeviceKind, NetworkResult, NetworkStatus } from './network';
+import type { WifiJoinDetails, WifiJoinResult } from './wifi-qr';
 import type { OscResult, OscSettings, OscStatus } from './osc';
 import type { NodesResult, NodesStatus, NodeView, NodeViewResult, ScreenThumb } from './nodes';
 import type { ChatOperatorView, ChatResult } from './chat';
@@ -1146,6 +1147,12 @@ export interface DrashtiBridge {
     /** The rows shown, by Gmail in their order, saved as a CSV where the owner chooses. */
     exportCsv(gmails: string[]): Promise<AccessListSaved>;
     onChanged(listener: (view: AccessListView) => void): () => void;
+  };
+  /** Private local Wi-Fi details: authenticated operator only, with edits in Pro Mode. */
+  wifiJoin: {
+    read(): Promise<WifiJoinResult>;
+    save(details: WifiJoinDetails): Promise<WifiJoinResult>;
+    forget(): Promise<WifiJoinResult>;
   };
   /** The local network: phones and tablets on the mandir's Wi-Fi (operator window only). */
   network: {

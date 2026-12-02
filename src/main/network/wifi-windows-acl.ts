@@ -1,0 +1,49 @@
+import { execFile } from 'node:child_process';
+import { isAbsolute, join } from 'node:path';
+import { promisify } from 'node:util';
+
+const runFile = promisify(execFile);
+/** Replace the DACL in one native operation; do not reset through an inherited, temporarily broader ACL. */
+export const PROTECT_WIFI_WINDOWS = `
+$ErrorActionPreference = 'Stop'
+try {
+  $identity = [System.Security.Principal.WindowsIdentity]::GetCurrent().User
+  $path = $env:DRASHTI_WIFI_ACL_PATH
+  $item = Get-Item -LiteralPath $path -Force
+  if (($item.Attributes -band [IO.FileAttributes]::ReparsePoint) -ne 0) { exit 1 }
+  if ($item.PSIsContainer) {
+    $acl = New-Object System.Security.AccessControl.DirectorySecurity
+    $rule = New-Object System.Security.AccessControl.FileSystemAccessRule($identity, 'FullControl', 'ContainerInherit,ObjectInherit', 'None', 'Allow')
+  } else {
+    $acl = New-Object System.Security.AccessControl.FileSecurity
+    $rule = New-Object System.Security.AccessControl.FileSystemAccessRule($identity, 'FullControl', 'Allow')
+  }
+  $acl.SetOwner($identity)
+  $acl.SetAccessRuleProtection($true, $false)
+  $acl.AddAccessRule($rule)
+  Set-Acl -LiteralPath $path -AclObject $acl
+  $actual = Get-Acl -LiteralPath $path
+  $rules = @($actual.GetAccessRules($true, $true, [System.Security.Principal.SecurityIdentifier]))
+  if (-not $actual.AreAccessRulesProtected -or $actual.GetOwner([System.Security.Principal.SecurityIdentifier]) -ne $identity -or $rules.Count -ne 1) { exit 1 }
+  $installed = $rules[0]
+  if ($installed.IdentityReference -ne $identity -or $installed.AccessControlType -ne 'Allow' -or
+      $installed.FileSystemRights -ne [System.Security.AccessControl.FileSystemRights]::FullControl -or
+      $installed.PropagationFlags -ne 'None' -or $installed.InheritanceFlags -ne $rule.InheritanceFlags) { exit 1 }
+} catch { exit 1 }
+`;
+
+/** Absolute OS tool, no shell/profile, bounded output. Private subprocess error details never escape the store. */
+export async function protectWifiWindows(path: string): Promise<void> {
+  const root = process.env['SystemRoot'];
+  if (!root || !isAbsolute(root)) throw new Error('Private permissions unavailable.');
+  await runFile(
+    join(root, 'System32', 'WindowsPowerShell', 'v1.0', 'powershell.exe'),
+    ['-NoLogo', '-NoProfile', '-NonInteractive', '-Command', PROTECT_WIFI_WINDOWS],
+    {
+      windowsHide: true,
+      timeout: 5000,
+      maxBuffer: 8192,
+      env: { ...process.env, DRASHTI_WIFI_ACL_PATH: path },
+    },
+  );
+}

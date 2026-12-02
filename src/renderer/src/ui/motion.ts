@@ -1,6 +1,7 @@
 import './structure-motion.css';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import type { RefObject } from 'react';
+import { REPORT_PRIVATE_ATTR } from '../../../shared/report-private';
 import { sinceShowChanged } from '../engine/show-changed';
 
 /*
@@ -658,7 +659,11 @@ export function leave(node: Element | null, kind: Leaving, place?: LeavingPlace)
   const box = node.getBoundingClientRect();
   if (box.width === 0 || box.height === 0) return;
   const seen = getComputedStyle(node);
+  const privateSelector = `[${REPORT_PRIVATE_ATTR}]`;
+  const privateCopy = node.closest(privateSelector) !== null || node.querySelector(privateSelector) !== null;
   const host = document.createElement('div');
+  // The report collector sees this light-DOM host, while the painted copy stays in its closed root.
+  if (privateCopy) host.setAttribute(REPORT_PRIVATE_ATTR, '');
   host.setAttribute('aria-hidden', 'true');
   host.inert = true;
   host.dataset['leavingHost'] = kind;
@@ -751,6 +756,20 @@ export function leave(node: Element | null, kind: Leaving, place?: LeavingPlace)
   }
   shadow.append(outer);
   document.body.append(host);
+  if (privateCopy) {
+    const r = host.getBoundingClientRect();
+    if (!(
+      r.width > 0 &&
+      r.height > 0 &&
+      r.left <= 0 &&
+      r.top <= 0 &&
+      r.right >= innerWidth &&
+      r.bottom >= innerHeight
+    )) {
+      host.remove();
+      return;
+    }
+  }
   for (const { to, top, left } of scrolled) {
     to.scrollTop = top;
     to.scrollLeft = left;
