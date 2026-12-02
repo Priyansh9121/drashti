@@ -87,3 +87,37 @@ export function preloadFonts(): Promise<void> {
   ).then(() => undefined);
   return loading;
 }
+
+/** A family as a font-family list names it and as a loaded face (FontFace.family) does: unquoted, in lower case. */
+function familyKey(name: string): string {
+  return name
+    .trim()
+    .replace(/^["']|["']$/gu, '')
+    .trim()
+    .toLowerCase();
+}
+
+/** The families named in CSS font-family lists (fontFamilyFor's), each as familyKey gives it. */
+export function familiesIn(lists: readonly string[]): ReadonlySet<string> {
+  const families = new Set<string>();
+  for (const list of lists)
+    for (const name of list.split(',')) {
+      const key = familyKey(name);
+      if (key !== '') families.add(key);
+    }
+  return families;
+}
+
+/**
+ * Whether faces that have just loaded (a `loadingdone` event's) can change words drawn in these families: only a face
+ * of one of them can, as the browser draws an element's words in the faces of its own font-family list and in no
+ * other web font. An event that names none (a plain Event, as a test sends) could be any: it changes them.
+ */
+export function facesChange(
+  families: ReadonlySet<string>,
+  faces: readonly { readonly family: string }[] | undefined,
+): boolean {
+  return (
+    faces === undefined || faces.length === 0 || faces.some((face) => families.has(familyKey(face.family)))
+  );
+}

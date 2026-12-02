@@ -18,7 +18,7 @@ import type {
   TextShadow,
   TimerElement,
 } from '../../../shared/model';
-import { fontFamilyFor } from './fonts';
+import { facesChange, familiesIn, fontFamilyFor } from './fonts';
 import { TranslitSourceContext, useHtmlLang } from './lang';
 import { translitSource } from '../../../shared/tracks';
 import { OBJECT_FIT } from './media-style';
@@ -483,6 +483,20 @@ function ListedRuns({ el, runs, reveal }: { el: TextElement; runs: readonly Text
 }
 
 /**
+ * Every CSS font-family list a text box's words can be drawn in (fontFamilyFor's, as textBoxStyle, runStyle and a
+ * bullet's marker give them): its own font's, each run's and each bullet's. A language only orders the bundled fonts
+ * each list ends in (or leaves some out), so each is taken with no language's, which has them all.
+ */
+export function textFontLists(el: TextElement): string[] {
+  const named = new Set<string | null>([el.style.fontFamily]);
+  for (const run of el.runs ?? []) {
+    named.add(run.font ?? el.style.fontFamily);
+    if (run.paragraph?.bulletFont !== undefined) named.add(run.paragraph.bulletFont);
+  }
+  return [...named].map((family) => fontFamilyFor(family, null));
+}
+
+/**
  * Shrink-to-fit: the largest --fit (at most 1) at which the words fit the
  * box, found by measuring. Measured in layout pixels, so a box drawn scaled
  * (a thumbnail) or turned gets the same answer as the output. Every box is
@@ -503,17 +517,22 @@ export function useShrinkToFit(
   const report = useMeasureReport();
   const passive = !on && report === null;
   const [fontsLoaded, setFontsLoaded] = useState(0);
-  // Measured text must refit or report when a font arrives. The observer covers passive size changes.
+  // The fonts its words can be drawn in: a face of none of them arriving changes nothing in it.
+  const families = useMemo(() => familiesIn(textFontLists(el)), [el]);
+  // Measured text must refit or report when a font it is drawn in arrives (only then: each of the Lower Thirds
+  // studio's 50 faces arriving after the window has drawn, render/studio-fonts.ts, drew and measured every thumbnail's
+  // words again). The observer covers passive size changes.
   useEffect(() => {
     if (passive) return;
-    const again = () => {
-      setFontsLoaded((n) => n + 1);
+    const again = (e: FontFaceSetLoadEvent) => {
+      // A plain Event (a test's) names no faces: any could have come.
+      if (facesChange(families, (e as Partial<FontFaceSetLoadEvent>).fontfaces)) setFontsLoaded((n) => n + 1);
     };
     document.fonts.addEventListener('loadingdone', again);
     return () => {
       document.fonts.removeEventListener('loadingdone', again);
     };
-  }, [passive]);
+  }, [passive, families]);
   useEffect(() => () => report?.(el.id, null), [report, el.id]);
   useLayoutEffect(() => {
     if (!passive) return undefined;
