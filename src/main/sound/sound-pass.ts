@@ -70,12 +70,29 @@ export class SoundPass {
   private readonly queue: Job[] = [];
   private running = false;
   private closed = false;
-  private child: ChildProcess | null = null;
+  /** Every FFmpeg running for the pass, the queue's and a trim's beside it: all stopped at the quit. */
+  private readonly children = new Set<ChildProcess>();
   private waiting: (() => void) | null = null;
   /** Files whose bytes FFmpeg took too long over this run: tried again at the next start, not now. */
   private readonly slow = new Set<string>();
 
   constructor(private readonly deps: SoundPassDeps) {}
+
+  /**
+   * An FFmpeg started for the pass: kept in mind until it ends, so that close() stops it. One started
+   * after the quit (findEdges' second look, begun as the first was killed) is stopped at once (alpha.27,
+   * the stream sweep's §3 #5).
+   */
+  private readonly spawned = (child: ChildProcess): void => {
+    if (this.closed) {
+      child.kill('SIGKILL');
+      return;
+    }
+    this.children.add(child);
+    child.once('exit', () => {
+      this.children.delete(child);
+    });
+  };
 
   private schedule(ms: number, run: () => void): () => void {
     if (this.deps.schedule) return this.deps.schedule(ms, run);
@@ -148,7 +165,6 @@ export class SoundPass {
       })
       .finally(() => {
         this.running = false;
-        this.child = null;
         if (this.closed) return;
         this.waiting = this.schedule(this.deps.betweenMs ?? BETWEEN_MS, () => {
           this.waiting = null;
@@ -167,9 +183,7 @@ export class SoundPass {
     if (file) {
       const read = await (this.deps.read ?? readSound)(ffmpeg, join(this.deps.mediaDir, file.path), {
         knownMs: file.durationMs,
-        onSpawn: (child) => {
-          this.child = child;
-        },
+        onSpawn: this.spawned,
       });
       if (this.closed) return;
       audio = read.audio;
@@ -216,20 +230,12 @@ export class SoundPass {
     let hasAudio = audio;
     // What it holds, read as an import reads it (quick: nothing decoded).
     if (length === null || hasAudio === null) {
-      const info = await (this.deps.info ?? readInfo)(ffmpeg, path, {
-        onSpawn: (child) => {
-          this.child = child;
-        },
-      });
+      const info = await (this.deps.info ?? readInfo)(ffmpeg, path, { onSpawn: this.spawned });
       length ??= info.durationMs;
       hasAudio = info.audio !== null;
     }
     if (length === null || this.closed) return null;
-    return (this.deps.edges ?? findEdges)(ffmpeg, path, length, hasAudio, {
-      onSpawn: (child) => {
-        this.child = child;
-      },
-    });
+    return (this.deps.edges ?? findEdges)(ffmpeg, path, length, hasAudio, { onSpawn: this.spawned });
   }
 
   /**
@@ -239,6 +245,7 @@ export class SoundPass {
   async edgesNow(
     mediaId: string,
   ): Promise<{ ok: true; points: EdgePoints | null } | { ok: false; message: string }> {
+    if (this.closed) return { ok: false, message: 'Drashti is quitting: nothing more is read.' };
     const ffmpeg = this.deps.ffmpegPath();
     if (!ffmpeg) return { ok: false, message: 'Drashti’s FFmpeg is missing: install Drashti again.' };
     const file = this.deps.repo.file(mediaId);
@@ -254,6 +261,7 @@ export class SoundPass {
     this.queue.length = 0;
     this.waiting?.();
     this.waiting = null;
-    this.child?.kill('SIGKILL');
+    for (const child of this.children) child.kill('SIGKILL');
+    this.children.clear();
   }
 }
