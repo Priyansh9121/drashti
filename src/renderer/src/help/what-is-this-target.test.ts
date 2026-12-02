@@ -5,7 +5,7 @@ import { endWindow, freshWindow } from './fresh-window';
 
 /*
  * Every "What is this?" a target of at least 24 × 24 px (WCAG 2.5.8, the redesign's rule; qtargets, alpha.24): the
- * compact ?, the top bar's beside Stream, Phones and Announcements and the sabha flow's, was 20 × 20 px until then. It
+ * compact ?, the top bar's beside Stream and Phones and the sabha flow's, was 20 × 20 px until then. It
  * is now 24 px square in the 20 px room it had (its margin gives 2 px back on each side), so no bar grows
  * (help-targets.spec.ts measures it in the window). Drawn to markup: unit tests run without a page.
  */

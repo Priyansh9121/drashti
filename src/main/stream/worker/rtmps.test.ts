@@ -249,15 +249,25 @@ describe.skipIf(!ffmpegHere(ffmpeg))('several places at once (Session 28)', () =
     const front = await tlsFront(authority.certPem, authority.keyPem, behindPort);
     const logs: string[] = [];
     const seen: { status: WorkerStatus | null } = { status: null };
+    // The same words with their times, shown only if a later wait times out: whether a retry's FFmpeg could not
+    // start, never had a picture to send, or was never let in by the place come back (a25 stream timeout).
+    const startedAt = Date.now();
+    const timed: string[] = [];
     const p = new StreamPipeline({
       status: (s) => {
         seen.status = s;
       },
-      log: (_level, line) => logs.push(line),
+      log: (_level, line) => {
+        logs.push(line);
+        timed.push(`+${String(Date.now() - startedAt)}ms ${line}`);
+      },
     });
     await p.start({ ffmpeg, platform: process.platform, preset, encoder: null, caFile });
     const stop = feed(p);
     const states = () => seen.status?.destinations.map((d) => d.state).join(' ') ?? '';
+    const told = (error: unknown) => {
+      throw new Error(`${String(error)} (${states()})\n${timed.join('\n')}`, { cause: error });
+    };
     const secure = () => (existsSync(join(dir, 'secure.flv')) ? statSync(join(dir, 'secure.flv')).size : 0);
     try {
       p.record(join(dir, 'recording.mkv'), 1024 ** 2);
@@ -274,16 +284,16 @@ describe.skipIf(!ffmpegHere(ffmpeg))('several places at once (Session 28)', () =
       expect(seen.status?.live).toMatchObject({ state: 'live', health: 'good' });
       // The plain place drops: it reconnects; the stream is on air still, on the other.
       first.kill('SIGKILL');
-      await until('the first reconnecting', () => states().startsWith('reconnecting'));
+      await until('the first reconnecting', () => states().startsWith('reconnecting')).catch(told);
       expect(seen.status?.live.state).toBe('live');
       expect(seen.status?.live.health).toBe('struggling');
       expect(seen.status?.live.message ?? '').toMatch(/^The connection to the stream server/u);
       // What the other receives keeps growing (FFmpeg writes it 32 KB at a time).
       const before = secure();
-      await until('the other place still receiving', () => secure() > before, 30_000);
+      await until('the other place still receiving', () => secure() > before, 30_000).catch(told);
       // It comes back by itself.
       plain('first-again.flv');
-      await until('both on air again', () => states() === 'live live', 40_000);
+      await until('both on air again', () => states() === 'live live', 40_000).catch(told);
       await sleep(2000);
     } finally {
       p.endLive();

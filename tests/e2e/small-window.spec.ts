@@ -317,13 +317,15 @@ const SIMPLE_CLEARS = [
   ['audio', 'F5'],
 ] as const;
 
-/** The layer bar's clears, in the order of their keys (Session 55: F4 and F8 went with Props and Masks). */
+/**
+ * The layer bar's clears, in the order of their keys (Session 55: F4 and F8 went with Props and Masks; F7 with the
+ * ticker after alpha.25).
+ */
 const CLEARS = [
   ['slide', 'F2'],
   ['background', 'F3'],
   ['audio', 'F5'],
   ['messages', 'F6'],
-  ['ticker', 'F7'],
 ] as const;
 
 /**

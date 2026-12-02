@@ -196,7 +196,6 @@ const NEVER = [
   'remote-clear-background',
   'remote-clear-audio',
   'remote-clear-messages',
-  'remote-clear-ticker',
   'remote-window-clear',
   'remote-pip-take-off',
   'remote-repeat-stop',

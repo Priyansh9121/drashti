@@ -91,7 +91,6 @@ export function ProgramView({
           canvas={canvas}
           scaling="fit"
           look={{ ...DEFAULT_LIVE_GROUP_LOOK, languages, movement }}
-          ticker={false}
           place="stream"
         />
       </div>
@@ -121,7 +120,6 @@ export function ProgramView({
             canvas={canvas}
             scaling="fit"
             look={{ ...DEFAULT_LIVE_GROUP_LOOK, layers: FULL_FRAME_LAYERS, languages, movement }}
-            ticker={false}
             place="stream"
             captions={false}
           />

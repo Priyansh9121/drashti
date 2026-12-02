@@ -19,10 +19,10 @@ import {
 
 /*
  * Words say their language (Sessions 31–36, I18N-4): on the hall's screens and the stage (a slide's words, a
- * message, the ticker, a stage message, notes), on a phone's pages (the remote's notes and search, the
- * announcement box), the library's search and a slide's row in the middle. Transliteration says what it transliterates
- * (hi-Latn for a Hindi kirtan's), and the outputs and the remote are never machine-translated. Every tag passes axe's
- * valid-lang. Edit words by language went in Session 55 (Part 12). Placeholder words only.
+ * message, a stage message, notes), on a phone's pages (the remote's notes and search), the library's search and a
+ * slide's row in the middle. Transliteration says what it transliterates (hi-Latn for a Hindi kirtan's), and the
+ * outputs and the remote are never machine-translated. Every tag passes axe's valid-lang. Edit words by language went
+ * in Session 55 (Part 12). Placeholder words only.
  */
 
 const HINDI = '[Verse]\nनमूना पंक्ति\nNamūnā paṅkti\n';
@@ -57,7 +57,6 @@ async function twoKirtans(win: Page): Promise<{ hindi: string; gujarati: string 
 test('the hall’s and the stage’s words say their language, a Hindi kirtan’s transliteration is hi-Latn, and the outputs are never translated', async () => {
   test.setTimeout(180_000);
   const { app } = await launchApp({
-    ...NETWORK_ENV,
     DRASHTI_WINDOWED_OUTPUTS: '1',
     DRASHTI_EXTRA_DISPLAYS: '1',
   });
@@ -112,34 +111,6 @@ test('the hall’s and the stage’s words say their language, a Hindi kirtan’
   await expect(hall.locator('[data-message="placeholder-message"] > [lang]')).toHaveAttribute('lang', 'gu');
   await dispatch(win, { type: 'setStageMessage', text: 'नमूना संदेश' });
   await expect(stage.getByTestId('stage-message')).toHaveAttribute('lang', 'hi');
-
-  // The ticker, from a phone: the announcement box says the language typed in it, and so does the ticker.
-  const { base } = await networkOn(win);
-  const key = await win.evaluate(async () => {
-    const r = await (globalThis as PageGlobals).drashti.network.makePoster();
-    if (!r.ok || !r.status.poster) throw new Error(r.ok ? 'no poster link' : r.message);
-    return r.status.poster.url.split('#k=')[1] ?? '';
-  });
-  const phone = await device('webkit');
-  try {
-    await phone.page.goto(`${base}/announce#k=${key}`);
-    const box = phone.page.getByTestId('announce-text');
-    await box.fill('નમૂના જાહેરાત');
-    await expect(box).toHaveAttribute('lang', 'gu');
-    expect(await expectValidLang(phone.page, 'the announcements page')).toBeGreaterThan(0);
-    await phone.page.getByTestId('announce-from').fill('Placeholder name');
-    await phone.page.getByTestId('announce-send').click();
-    await expect(phone.page.getByRole('status')).toContainText('waiting for the operator');
-  } finally {
-    await phone.close();
-  }
-  const approved = await win.evaluate(async () => {
-    const d = (globalThis as PageGlobals).drashti;
-    const [waiting] = (await d.announcements.list()).waiting;
-    return d.announcements.approve({ id: waiting?.id ?? '', as: 'ticker' });
-  });
-  expect(approved.ok).toBe(true);
-  await expect(hall.locator('[data-ticker-item]')).toHaveAttribute('lang', 'gu');
 
   // Every tag a real language.
   expect(await expectValidLang(hall, 'the hall’s screen')).toBeGreaterThan(0);

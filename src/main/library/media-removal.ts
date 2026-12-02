@@ -9,7 +9,7 @@ import { stillPath } from '../media/media-protocol';
 import { removeCopiesOf, SHARPENED_DIR } from '../media/sharpened';
 import { BLURRED_DIR, removeBlurredOf } from '../media/blurred';
 import { DISPLAY_DIR, removeDisplayCopiesOf } from '../media/display-copies';
-import { isInside } from '../media/contained';
+import { isInside, realPlaceAsync } from '../media/contained';
 import { MEDIA_NAMED_SQL, MEDIA_USED_SQL } from './media-uses';
 import type { Db } from '../db/database';
 import { MediaStore } from '../import/media-store';
@@ -60,7 +60,9 @@ const rowKey = ({ id, path, sha256 }: TrimRow) => ({ id, path, sha256 });
 
 /** The files Drashti made from a media file, kept by its sha256: its still frame, sharpened and blurred copies. */
 export async function removeDerived(mediaDir: string, sha256: string): Promise<void> {
-  await rm(join(mediaDir, stillPath(sha256)), { force: true }).catch(() => undefined);
+  // Hex only, as the copies' removals check: a hash a restored library gives is never a path (security PATH-1).
+  if (/^[0-9a-f]{1,64}$/u.test(sha256))
+    await rm(join(mediaDir, stillPath(sha256)), { force: true }).catch(() => undefined);
   // Its sharpened copies (Session 26f), and its blurred copy (Session 55).
   await removeCopiesOf(mediaDir, sha256);
   await removeBlurredOf(mediaDir, sha256);
@@ -647,6 +649,10 @@ export class MediaRemoval {
       // its full path or by one that climbs out of the folder.
       const own = resolve(mediaDir, r.path);
       if (keep.has(r.id) || isAbsolute(r.path) || !isInside(resolve(mediaDir), own)) continue;
+      // Nor through a link in Media (a restored backup's) that leads out of it (security PATH-1). A file already gone
+      // has no real place: its row is forgotten as before.
+      const place = await realPlaceAsync(mediaDir, own);
+      if (place && !place.inside) continue;
       if (forget.run(r.id).changes !== 1) continue;
       // Another row with the same bytes would share the file (never, one row per sha256), so it can go.
       await rm(own, { force: true }).catch(() => undefined);

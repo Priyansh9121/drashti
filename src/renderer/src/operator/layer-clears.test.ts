@@ -5,9 +5,9 @@ import { KEYMAP, shortcutText, SIMPLE_KEYMAP } from '../../../shared/keymap';
 import { ariaKeys, clearLook, LAYER_CLEARS, putBackKeys } from './layer-clears';
 
 /*
- * The layer bar's clears follow the keys (Session 51): left to right Slide F2, Background F3, Audio F5,
- * Messages F6 and Ticker F7, so the bar reads as the keyboard does (Session 55, Part 13: Props F4 and Masks F8
- * went with Props and Masks). Session 50 moved the keys to the ones the operators already press and had left the
+ * The layer bar's clears follow the keys (Session 51): left to right Slide F2, Background F3, Audio F5 and
+ * Messages F6, so the bar reads as the keyboard does (Session 55, Part 13: Props F4 and Masks F8 went with Props
+ * and Masks; Ticker F7 went after alpha.25). Session 50 moved the keys to the ones the operators already press and had left the
  * buttons where they were (F6, F7 and F5 out of turn).
  */
 
@@ -20,7 +20,6 @@ describe('the layer bar’s clears', () => {
       'Background F3',
       'Audio F5',
       'Messages F6',
-      'Ticker F7',
     ]);
   });
 
@@ -54,14 +53,13 @@ describe('a layer’s clear, lit or compact', () => {
     expect(clearLook({ ...empty, background: {} as never }, 'background')).toBe('lit');
     expect(clearLook({ ...empty, audio: {} as never }, 'audio')).toBe('lit');
     expect(clearLook({ ...empty, messages: [{ id: 'm', text: 'Placeholder' }] }, 'messages')).toBe('lit');
-    expect(clearLook({ ...empty, ticker: {} as never }, 'ticker')).toBe('lit');
     // Only its own layer lights it.
     expect(clearLook({ ...empty, slide: {} as never }, 'background')).toBe('compact');
   });
 
   it('is compact before the show’s state is known', () => {
     expect(clearLook(undefined, 'slide')).toBe('compact');
-    expect(clearLook(null, 'ticker')).toBe('compact');
+    expect(clearLook(null, 'messages')).toBe('compact');
   });
 });
 
@@ -73,7 +71,7 @@ describe('the bar’s buttons’ keys for a screen reader', () => {
   it('are each clear’s key, Clear all’s, the Wallpaper’s and Black-out’s, in both modes', () => {
     for (const keymap of [KEYMAP, SIMPLE_KEYMAP]) {
       const clears = LAYER_CLEARS.map((c) => ariaKeys(c.action, 'darwin', keymap));
-      expect(clears).toEqual(['F2', 'F3', 'F5', 'F6', 'F7']);
+      expect(clears).toEqual(['F2', 'F3', 'F5', 'F6']);
       expect(ariaKeys('clearAll', 'win32', keymap)).toBe('F1');
       expect(ariaKeys('toggleWallpaper', 'win32', keymap)).toBe('F12');
       expect(ariaKeys('toggleBlackout', 'win32', keymap)).toBe('B .');

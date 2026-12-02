@@ -10,7 +10,7 @@ import type { DeviceOp } from './network-api';
  * token alike: Q1's default), twice: by the network's own process before it reads a request's body or answers it
  * itself (server.ts: the 'never' rows, as it cannot tell the modes apart), and by the main process before anything
  * runs (network-service.ts checked(): 'never' in both modes, 'pro' in Pro Mode only, then the deck checks of a command).
- * Stage and Announcements devices, OSC and the paired controller (runShowAction) are not phones: none of this applies.
+ * Stage devices, OSC and the paired controller (runShowAction) are not phones: none of this applies.
  * The Simple Mode table (main/simple-mode-phones.ts) still applies after this, as before.
  */
 
@@ -30,7 +30,7 @@ export const PHONE_REFUSAL = {
   media: 'A phone cannot play, put up or change videos, pictures or sounds. Use Drashti’s computer.',
   /** Files from phones, and the playlists Drashti shares with them. */
   files: 'Phones cannot add files to Drashti or open the files it shares. Use Drashti’s computer.',
-  /** Timers, messages, the stage, the announcements' queue, the screens and the library's set-up. */
+  /** Timers, messages, the stage, the screens and the library's set-up. */
   computer: 'A phone cannot change this. Use Drashti’s computer.',
   /** The library sheet and the books' list (reads): a phone chooses from a playlist (the owner's Q2). */
   library:
@@ -41,7 +41,7 @@ export type PhoneWords = keyof typeof PHONE_REFUSAL;
 
 /**
  * Every request a device can make, as a phone may make it (the typecheck makes each new request decide). A request
- * a Remote never makes (a Stage or Announcements device's) is 'never' too: its kind is refused first anyway.
+ * a Remote never makes (a Stage device's) is 'never' too: its kind is refused first anyway.
  */
 export const REMOTE_PHONE_OPS = {
   // What is live, in both modes: who it is, where the show is, the hall's picture, previews and full-quality pictures.
@@ -70,8 +70,6 @@ export const REMOTE_PHONE_OPS = {
   search: 'never',
   // Never: another kind's.
   stage: 'never',
-  announce: 'never',
-  announcement: 'never',
   // Never: videos, pictures, sounds and music.
   'music.play': 'never',
   'music.audio': 'never',
@@ -109,7 +107,7 @@ export const REMOTE_PHONE_OPS = {
   'upload.status': 'never',
   'upload.piece': 'never',
   'upload.cancel': 'never',
-  // Never: timers, messages, lower thirds, the stage, the announcements' queue.
+  // Never: timers, messages, lower thirds, the stage.
   messages: 'never',
   timers: 'never',
   'message.show': 'never',
@@ -117,10 +115,6 @@ export const REMOTE_PHONE_OPS = {
   keys: 'never',
   lowerThirds: 'never',
   'lowerThird.show': 'never',
-  queue: 'never',
-  'queue.approve': 'never',
-  'queue.reject': 'never',
-  'queue.takeOff': 'never',
   'stage.layouts': 'never',
   'stage.layout': 'never',
   // Never: the screens, inputs and MIDI.
@@ -172,8 +166,6 @@ export const NEVER_OP_WORDS: Readonly<Record<NeverOp, PhoneWords>> = {
   presentations: 'library',
   search: 'library',
   stage: 'computer',
-  announce: 'computer',
-  announcement: 'computer',
   'music.play': 'media',
   'music.audio': 'media',
   'music.new': 'media',
@@ -215,10 +207,6 @@ export const NEVER_OP_WORDS: Readonly<Record<NeverOp, PhoneWords>> = {
   keys: 'computer',
   lowerThirds: 'computer',
   'lowerThird.show': 'computer',
-  queue: 'computer',
-  'queue.approve': 'computer',
-  'queue.reject': 'computer',
-  'queue.takeOff': 'computer',
   'stage.layouts': 'computer',
   'stage.layout': 'computer',
   screens: 'computer',

@@ -8,12 +8,12 @@ import { EXPECTED_LIVE_TOOLS, selectLiveTool } from './live-tools';
 
 /*
  * Every "What is this?" a target of at least 24 × 24 px (WCAG 2.5.8, the redesign's rule; qtargets, alpha.24): the top
- * bar's beside Stream, Phones and Announcements were 20 × 20 px until then (uitop's hands-on pass, row 21). Each is now a
+ * bar's beside Stream and Phones were 20 × 20 px until then (uitop's hands-on pass, row 21). Each is now a
  * 24 px target in the 20 px room it had, held while Help is off too (topbar, alpha.24, item 6), so the bar's group and
  * every persistent control keep their places as Help changes. The sections under LIVE hold still as Help turns on
  * (0 px, help-switch.spec.ts's rule for the show controls' keys): each heading keeps its one row with its ?, and no
  * section moves. In CI's 1024 × 645 and the
- * owner's 1410 × 900, Pro Mode with Phones off and on (the Announcements ? then too, from 1280 px) and every section
+ * owner's 1410 × 900, Pro Mode with Phones off and on and every section
  * under LIVE open, and Simple Mode, which has no ? of its own.
  */
 
@@ -177,7 +177,7 @@ for (const { mode, phones } of [
       await operatorReady(win);
       if (phones) {
         await networkOn(win);
-        await expect(win.getByTestId('open-announcements')).toBeVisible();
+        await expect(win.getByTestId('network-badge')).toBeVisible();
       }
       if (mode === 'simple') {
         await chooseMenuItem(app, 'switch-mode');
@@ -218,10 +218,7 @@ for (const { mode, phones } of [
         expect(on.top.places, `${where}: Help on, every top-bar control where it was`).toEqual(
           atRest.top.places,
         );
-        const inBar =
-          mode === 'pro' && !(phones && size.width < 1280)
-            ? ['stream', 'phones', ...(phones ? ['announcements'] : [])]
-            : [];
+        const inBar = mode === 'pro' && !(phones && size.width < 1280) ? ['stream', 'phones'] : [];
         if (mode === 'pro') {
           for (const id of inBar) await expect(header(id), `${where}: ${id}'s ?`).toBeVisible();
           if (inBar.length === 0) await expect(header('stream')).toBeHidden();

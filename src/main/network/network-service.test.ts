@@ -123,7 +123,6 @@ function setup(
     kill: () => undefined,
   };
   const commands: EngineCommand[] = [];
-  const announced: { device: string; address: string; input: unknown }[] = [];
   let now = 1_000_000;
   const statuses: NetworkStatus[] = [];
   const state = initialEngineState();
@@ -230,13 +229,6 @@ function setup(
       repeatStep: () => null,
     },
     playMusic: () => ({ ok: true as const }),
-    announcements: {
-      submit: (device, address, input) => {
-        announced.push({ device: device.id, address, input });
-        return { status: 202, body: { ok: true } };
-      },
-      statusFor: () => ({ status: 404, body: { ok: false } }),
-    },
     // As refusedNow answers a request with none of its arguments: every channel Simple Mode locks or bounds.
     refused: (channel: InvokeChannel) =>
       options.lockEverything === true || (options.locked === true && simpleModeRefusesWhole(channel)),
@@ -257,7 +249,6 @@ function setup(
     settings,
     sent,
     commands,
-    announced,
     statuses,
     state,
     switches,
@@ -608,7 +599,7 @@ describe('the network in the main process', () => {
     expect(service.status().pairing).toBeNull();
   });
 
-  it('shows the address and name it is given in place of this computer’s own, in its pairing and poster links too (the guides’ pictures, Session 55)', () => {
+  it('shows the address and name it is given in place of this computer’s own, in its pairing link too (the guides’ pictures, Session 55)', () => {
     const { service } = setup({ shown: { addresses: ['192.168.1.20'], localName: 'placeholder-mac.local' } });
     expect(service.status()).toMatchObject({
       addresses: ['http://192.168.1.20:8740'],
@@ -617,9 +608,6 @@ describe('the network in the main process', () => {
     const offered = service.startPairing('remote', 'Placeholder phone');
     if (!offered.ok || !offered.status.pairing) throw new Error('no code');
     expect(offered.status.pairing.url).toMatch(/^http:\/\/192\.168\.1\.20:8740\/pair#c=\d{6}$/u);
-    const poster = service.makePoster();
-    if (!poster.ok) throw new Error(poster.message);
-    expect(poster.status.poster?.url).toMatch(/^http:\/\/192\.168\.1\.20:8740\/announce#k=/u);
   });
 
   it('cleans a device’s name as Rename… cleans one, and refuses one with nothing visible (C15, FT-1)', () => {
@@ -775,7 +763,6 @@ describe('the network in the main process', () => {
     const { service, commands } = setup();
     const remote = service.pairForCheck('remote', 'Placeholder phone').id;
     const stage = service.pairForCheck('stage', 'Placeholder tablet').id;
-    const poster = service.pairForCheck('announcements', 'Placeholder poster').id;
     const controller = (op: 'command' | 'message.show' | 'message.hide', args: Record<string, unknown>) =>
       fromController(service, op, args);
     // A phone's Next with no PowerPoint or PDF on the screens: refused in words, nothing sent (Next inside one that
@@ -791,7 +778,7 @@ describe('the network in the main process', () => {
     expect(
       service.answer({ address: PHONE, deviceId: stage, op: 'command', args: { type: 'next' } }).status,
     ).toBe(403);
-    expect(service.answer({ address: PHONE, deviceId: poster, op: 'playlists', args: {} }).status).toBe(403);
+    expect(service.answer({ address: PHONE, deviceId: stage, op: 'playlists', args: {} }).status).toBe(403);
     // Not running the show: refused, though the engine would take it from the operator window. (The stage message
     // is a Remote's since Session 54, D5: mirror-ops.test.ts.)
     for (const [args, words] of [
@@ -1105,10 +1092,6 @@ describe('the network in the main process', () => {
       'midi.device',
       'midi.forget',
       'midi.learn',
-      // The announcements' decisions (Session 54), as the window's are.
-      'queue.approve',
-      'queue.reject',
-      'queue.takeOff',
       // The stage layout every stage screen shows (Session 55), chosen as the Stage screen panel's Layout does.
       'stage.layout',
       // The phone's own (Session 55, Part 9): the wallpapers (bounded: Simple Mode's window has them, so with the
@@ -1160,7 +1143,7 @@ describe('the network in the main process', () => {
       body: { ok: false, message: SIMPLE_MODE_REFUSAL },
     });
     expect(everything.commands).toEqual([]);
-    expect(DEVICE_KINDS).toEqual(['remote', 'stage', 'announcements']);
+    expect(DEVICE_KINDS).toEqual(['remote', 'stage']);
   });
 
   it('in Simple Mode, a phone reads only what is live and runs nothing (QA23-PHONE-1); the paired controller does only what Simple Mode’s window does, refusing the rest in words before anything runs (Session 55, the owner’s answer of 30 Oct 2026); Shastra, Audio and the reads as before with the rule aside', () => {
@@ -1545,15 +1528,4 @@ it('shows the general paired-device notice from its worker without changing netw
   t.fromWorker({ type: 'busy' });
   expect(notices).toEqual(['Drashti is busy with new connections. Paired devices keep their places.']);
   expect(t.service.status().state).toBe('listening');
-});
-
-it('identifies public poster links separately from individually paired announcement devices', () => {
-  const t = setup();
-  t.service.setOn(true);
-  t.fromWorker({ type: 'started', result: { ok: true, port: 8740 } });
-  const personal = t.service.pairForCheck('announcements', 'Placeholder paired announcer');
-  t.service.makePoster();
-  const last = t.sent.filter((message) => message.type === 'devices').at(-1);
-  expect(last?.devices.some((device) => device.poster === true)).toBe(true);
-  expect(last?.devices.find((device) => device.id === personal.id)?.poster === true).toBe(false);
 });

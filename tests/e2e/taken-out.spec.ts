@@ -254,7 +254,7 @@ test('a library holding props, a logo, masks, Looks, the idle rotation and a the
     ['Stream', null],
   ]);
   // Nothing of them on the screens: the hall shows black with nothing up (not the idle rotation), no mask, every
-  // layer the hall's role has (its ticker too), Calm; nothing covering it.
+  // layer the hall's role has (no ticker: it went after alpha.25), Calm; nothing covering it.
   await expect.poll(() => outputPages(app).length).toBe(2);
   const hallScreen = await win.evaluate(
     async () => (await (globalThis as PageGlobals).drashti.screens.get()).groups[0]?.screens[0]?.id ?? '',
@@ -263,7 +263,7 @@ test('a library holding props, a logo, masks, Looks, the idle rotation and a the
   const scene = hall.getByTestId('scene');
   await expect(scene).toHaveAttribute('data-nothing-up', 'black');
   await expect(scene).toHaveAttribute('data-movement', 'calm');
-  await expect(scene).toHaveAttribute('data-look-layers', /ticker/u);
+  await expect(scene).toHaveAttribute('data-look-layers', 'background,slide,pip,messages');
   for (const layer of ['idle', 'logo', 'masks', 'look'])
     await expect(hall.locator(`[data-layer="${layer}"]`)).toHaveCount(0);
   const state = (await snapshot(win)).state as unknown as Record<string, unknown>;

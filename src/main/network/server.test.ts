@@ -23,6 +23,7 @@ import type * as PhoneRule from '../../shared/phone-rule';
 import { alpha17LowerThirdSchema } from '../../shared/testing/alpha17-lower-third';
 import { NetworkServer, type ServerHost, SOCKET_LIMITS } from './server';
 import { hashToken } from './tokens';
+import { WEB_PAGES } from './web-files';
 
 vi.mock('node:fs', async (original) => {
   const fs = await original<typeof NodeFs>();
@@ -52,17 +53,10 @@ vi.mock('../../shared/phone-rule', async (original) => {
 
 const REMOTE_TOKEN = 'test-made-up-remote-token-0000000000';
 const STAGE_TOKEN = 'test-made-up-stage-token-00000000000';
-const ANNOUNCE_TOKEN = 'test-made-up-announce-token-0000000';
 
 const devices: DeviceAuth[] = [
   { id: 'd-remote', name: 'Placeholder phone', kind: 'remote', tokenHash: hashToken(REMOTE_TOKEN) },
   { id: 'd-stage', name: 'Placeholder tablet', kind: 'stage', tokenHash: hashToken(STAGE_TOKEN) },
-  {
-    id: 'd-announce',
-    name: 'Placeholder poster',
-    kind: 'announcements',
-    tokenHash: hashToken(ANNOUNCE_TOKEN),
-  },
 ];
 
 let dir = '';
@@ -416,6 +410,35 @@ describe('the network server', () => {
     expect(response.headers.get('Content-Type')).not.toBe('image/png');
   });
 
+  // Announcements from phones were taken out after alpha.25: no page, no sending, no queue, for any device.
+  it('has no announcements page and no announcements requests', async () => {
+    const { port, host } = await start();
+    expect(Object.keys(WEB_PAGES)).not.toContain('/announce');
+    for (const path of ['/announce', '/announce.html'])
+      expect((await call(port, path)).status, path).toBe(404);
+    const ask = (method: 'GET' | 'POST', path: string, token: string) =>
+      call(port, path, {
+        method,
+        headers: { ...bearer(token), 'Content-Type': 'application/json' },
+        ...(method === 'POST' ? { body: JSON.stringify({ text: 'Placeholder words' }) } : {}),
+      });
+    for (const token of [REMOTE_TOKEN, STAGE_TOKEN]) {
+      for (const [method, path] of [
+        ['POST', '/api/v1/announcements'],
+        ['GET', '/api/v1/announcements/placeholder-id'],
+        ['GET', '/api/v1/announcement-queue'],
+        ['POST', '/api/v1/announcement-queue/placeholder-id/approve'],
+        ['POST', '/api/v1/announcement-queue/placeholder-id/reject'],
+        ['POST', '/api/v1/announcement-queue/placeholder-id/take-off'],
+      ] as const) {
+        const answer = await ask(method, path, token);
+        expect(answer.status, `${method} ${path}`).toBe(404);
+        expect(answer.body).toContain('There is no such request.');
+      }
+    }
+    expect(host.requests).toEqual([]);
+  });
+
   it('serves the pages, and nothing by a path that escapes', async () => {
     const { port } = await start();
     const page = await call(port, '/remote');
@@ -480,19 +503,15 @@ describe('the network server', () => {
         device: { kind: 'stage', name: 'Placeholder tablet' },
       },
     );
-    // Stage watches; it cannot run the show or read playlists. Announcements only submits.
+    // Stage watches; it cannot run the show or read playlists.
     expect(
       (await call(port, '/api/v1/trigger/next', { method: 'POST', headers: bearer(STAGE_TOKEN) })).status,
     ).toBe(403);
     expect((await call(port, '/api/v1/playlists', { headers: bearer(STAGE_TOKEN) })).status).toBe(403);
-    expect((await call(port, '/api/v1/state', { headers: bearer(ANNOUNCE_TOKEN) })).status).toBe(403);
-    expect(
-      (await call(port, '/api/v1/trigger/next', { method: 'POST', headers: bearer(ANNOUNCE_TOKEN) })).status,
-    ).toBe(403);
     // The remote's request reaches the main process as an op with its arguments.
     const next = await call(port, '/api/v1/trigger/next', { method: 'POST', headers: bearer(REMOTE_TOKEN) });
     expect(next.status).toBe(200);
-    // With the address it came from (for the limit on announcements per phone).
+    // With the address it came from.
     expect(host.requests.at(-1)).toEqual({
       deviceId: 'd-remote',
       op: 'command',
@@ -570,16 +589,16 @@ describe('the network server', () => {
     expect(
       (await call(port, '/api/v1/presentations', { method: 'POST', headers: bearer(REMOTE_TOKEN) })).status,
     ).toBe(405);
-    const big = await call(port, '/api/v1/announcements', {
+    const big = await call(port, '/api/v1/trigger/next', {
       method: 'POST',
-      headers: { ...bearer(ANNOUNCE_TOKEN), 'Content-Type': 'application/json' },
+      headers: { ...bearer(REMOTE_TOKEN), 'Content-Type': 'application/json' },
       body: JSON.stringify({ text: 'x'.repeat(20_000) }),
     });
     expect(big.status).toBe(413);
   });
 
   // Session 51 (S4-4): a tablet's stage display draws the audience picture box from the same small previews as a
-  // remote's live picture, under the same rules (a paired device's token, a media id); an announcements poster none.
+  // remote's live picture, under the same rules (a paired device's token, a media id).
   it('takes the time bar’s move, Pause and Play from a remote as the engine’s commands, and none from a stage display (Session 54)', async () => {
     const { port, host } = await start();
     const send = (path: string, token: string, body: unknown) =>
@@ -603,7 +622,7 @@ describe('the network server', () => {
     expect(host.requests).toHaveLength(asked);
   });
 
-  it('gives a stage display the same small previews as a remote, and an announcements poster none', async () => {
+  it('gives a stage display the same small previews as a remote, and a stranger none', async () => {
     const { port } = await start();
     const preview = (headers: Record<string, string>) =>
       call(port, '/api/v1/media/placeholder-media/preview', { headers });
@@ -613,7 +632,6 @@ describe('the network server', () => {
       expect(answer.status, token).toBe(404);
       expect(answer.body).toContain('There is no such media item.');
     }
-    expect((await preview(bearer(ANNOUNCE_TOKEN))).status).toBe(403);
     expect((await preview({})).status).toBe(401);
   });
 
@@ -814,15 +832,24 @@ describe('the network server', () => {
   });
 
   it('closes a feed that does not say hello with a token, and one from a device that may not watch', async () => {
-    const { port } = await start();
+    const { port, server: network } = await start();
     const bad = await feed(port);
     bad.ws.send(JSON.stringify({ type: 'hello', token: 'test-made-up-wrong-token-000000000' }));
     await until(() => bad.messages.some((m) => m.type === 'bye'));
     expect(bad.messages.at(-1)).toEqual({ type: 'bye', reason: 'unauthorized' });
-    const poster = await feed(port);
-    poster.ws.send(JSON.stringify({ type: 'hello', token: ANNOUNCE_TOKEN }));
-    await until(() => poster.messages.some((m) => m.type === 'bye'));
-    expect(poster.messages.at(-1)).toEqual({ type: 'bye', reason: 'not-allowed' });
+    // A device of a kind Drashti no longer has (an alpha.25 Announcements phone; Drashti never loads one since
+    // migration 95, devices.ts) is not let watch, should one ever reach the server.
+    const oldToken = 'test-made-up-old-kind-token-000000000';
+    network.addDevice({
+      id: 'd-old-kind',
+      name: 'Placeholder old phone',
+      kind: 'announcements' as DeviceAuth['kind'],
+      tokenHash: hashToken(oldToken),
+    });
+    const old = await feed(port);
+    old.ws.send(JSON.stringify({ type: 'hello', token: oldToken }));
+    await until(() => old.messages.some((m) => m.type === 'bye'));
+    expect(old.messages.at(-1)).toEqual({ type: 'bye', reason: 'not-allowed' });
   });
 });
 
@@ -912,7 +939,6 @@ describe('full quality for phones and tablets (Session 54, D1 and D2)', () => {
         message: 'That picture is not ready yet: try again in a moment.',
       });
     }
-    expect((await picture('1280', bearer(ANNOUNCE_TOKEN))).status).toBe(403);
     expect((await picture('1280', {})).status).toBe(401);
     expect(
       (await call(port, '/api/v1/media/m-nothing/picture?width=640', { headers: bearer(REMOTE_TOKEN) }))
@@ -943,13 +969,13 @@ describe('full quality for phones and tablets (Session 54, D1 and D2)', () => {
     expect((await call(port, '/api/v1/media/m-video/original', { headers: bearer(REMOTE_TOKEN) })).body).toBe(
       CLIP,
     );
-    // A Stage device draws pictures only; an announcements poster nothing.
-    for (const token of [STAGE_TOKEN, ANNOUNCE_TOKEN]) {
-      expect((await call(port, '/api/v1/media/m-video/original', { headers: bearer(token) })).status).toBe(
-        403,
-      );
-      expect((await call(port, '/api/v1/media/m-video/link', { headers: bearer(token) })).status).toBe(403);
-    }
+    // A Stage device draws pictures only.
+    expect(
+      (await call(port, '/api/v1/media/m-video/original', { headers: bearer(STAGE_TOKEN) })).status,
+    ).toBe(403);
+    expect((await call(port, '/api/v1/media/m-video/link', { headers: bearer(STAGE_TOKEN) })).status).toBe(
+      403,
+    );
     // A <video> cannot send the token: the link, made for this device and this file, plays without it.
     const made = await call(port, '/api/v1/media/m-video/link', { headers: bearer(REMOTE_TOKEN) });
     expect(made.status).toBe(200);
@@ -1035,11 +1061,10 @@ describe('full quality for phones and tablets (Session 54, D1 and D2)', () => {
     const rest = await call(port, url, { headers: { Range: 'bytes=10-' } });
     expect(rest.status).toBe(206);
     expect(rest.body).toBe(TONE.slice(10));
-    // Never a Stage or Announcements device's, and never a picture of it.
-    for (const token of [STAGE_TOKEN, ANNOUNCE_TOKEN])
-      expect((await call(port, '/api/v1/media/m-sound/original', { headers: bearer(token) })).status).toBe(
-        403,
-      );
+    // Never a Stage device's, and never a picture of it.
+    expect(
+      (await call(port, '/api/v1/media/m-sound/original', { headers: bearer(STAGE_TOKEN) })).status,
+    ).toBe(403);
     expect(
       (await call(port, '/api/v1/media/m-sound/picture?width=640', { headers: bearer(REMOTE_TOKEN) })).status,
     ).toBe(404);
@@ -1530,45 +1555,6 @@ it('admits a paired device after waiting feeds from many loopback addresses', as
   }
 });
 
-it('keeps paired places when public announcement links are waiting for answers', async () => {
-  const { port, host, server: network } = await start({ sockets: { total: 8, perAddress: 32 } });
-  const token = 'test-made-up-public-poster-token-0000000000';
-  const poster: DeviceAuth & { poster: true } = {
-    id: 'placeholder-public-poster',
-    name: 'Placeholder poster link',
-    kind: 'announcements',
-    tokenHash: hashToken(token),
-    poster: true,
-  };
-  network.addDevice(poster);
-  let classified: () => void = () => undefined;
-  const answers: ((value: Awaited<ReturnType<ServerHost['request']>>) => void)[] = [];
-  host.request = () =>
-    new Promise((resolve) => {
-      answers.push(resolve);
-      classified();
-    });
-  const attempts: Promise<unknown>[] = [];
-  try {
-    for (let i = 0; i < 8; i++) {
-      const entered = new Promise<void>((resolve) => {
-        classified = resolve;
-      });
-      const attempt = call(port, '/api/v1/announcements/placeholder', { headers: bearer(token) });
-      const done = attempt.then(
-        () => undefined,
-        () => undefined,
-      );
-      attempts.push(done);
-      await Promise.race([entered, done]);
-    }
-    expect((await call(port, '/api/v1/me', { headers: bearer(REMOTE_TOKEN) })).status).toBe(200);
-  } finally {
-    for (const answer of answers) answer({ status: 200, body: { ok: true } });
-    await Promise.all(attempts);
-  }
-});
-
 it('waits for a served page file to close before shutdown completes', async () => {
   const { port, server: network } = await start();
   // A response can finish before Windows releases the file handle. Hold that close event explicitly.
@@ -1637,3 +1623,35 @@ it.each([false, true])(
     }
   },
 );
+
+/** A request on a connection of its own, kept open after its answer (or its refusal) as a browser keeps one. */
+function keptAsk(port: number, token: string): Promise<Socket> {
+  return new Promise((resolve, reject) => {
+    const socket = connect(port, '127.0.0.1', () => {
+      socket.write(
+        `GET /api/v1/me HTTP/1.1\r\nHost: 127.0.0.1:${String(port)}\r\nAuthorization: Bearer ${token}\r\nConnection: keep-alive\r\n\r\n`,
+      );
+    });
+    socket.once('data', () => resolve(socket));
+    socket.once('close', () => resolve(socket));
+    socket.once('error', reject);
+  });
+}
+
+it('gives a chat phone no paired place, so the Chat QR cannot keep the Remote out (security NET-2)', async () => {
+  const { port, server: network } = await start({ sockets: { total: 8, perAddress: 32 } });
+  const CHAT_TOKEN = 'test-made-up-chat-token-000000000000';
+  network.setDevices([
+    ...devices,
+    { id: 'd-chat', name: 'Placeholder chat phone', kind: 'chat', tokenHash: hashToken(CHAT_TOKEN) },
+  ]);
+  const kept: Socket[] = [];
+  try {
+    // One chat phone's token (the Chat QR is shown to everyone) asking on every place there is, each kept open.
+    for (let i = 0; i < 8; i++) kept.push(await keptAsk(port, CHAT_TOKEN));
+    // The operator's Remote still gets in on a new connection.
+    expect((await call(port, '/api/v1/me', { headers: bearer(REMOTE_TOKEN) })).status).toBe(200);
+  } finally {
+    for (const socket of kept) socket.destroy();
+  }
+});

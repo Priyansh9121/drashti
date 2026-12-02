@@ -772,7 +772,6 @@ export interface SavedLive {
   blackout?: boolean;
   audio?: { mediaId?: string; startedAt?: number } | null;
   messages?: { id: string; text: string }[];
-  ticker?: { items: { id: string; text: string }[]; startedAt: number } | null;
   stageMessage?: string | null;
   timers?: { id: string; startedAt: number | null; elapsedMs: number }[];
   lookId?: string | null;

@@ -28,12 +28,19 @@ import type { EventsWorker } from './spawn-worker';
  * stands. No address, no worker: nothing runs until one is added and a kind ticked.
  */
 
+/**
+ * Kinds as kept: one Drashti no longer has (announcement.waiting, when announcements were taken out; logo.changed
+ * before it) is left out, and the address and its secret stay. A kind taken out must never make the whole address
+ * unreadable, which would drop it without a word.
+ */
+const keptKinds = z.array(z.string()).transform((kinds) => EVENT_KINDS.filter((k) => kinds.includes(k)));
+
 const savedSchema = z.object({
   url: z.string(),
   secret: z.string(),
   oldSecret: z.object({ secret: z.string(), until: z.number() }).nullable(),
-  kinds: z.array(z.enum(EVENT_KINDS)),
-  words: z.array(z.enum(EVENT_KINDS)),
+  kinds: keptKinds,
+  words: keptKinds,
   allowInternet: z.boolean(),
   off: z.boolean(),
 });

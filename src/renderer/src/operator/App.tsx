@@ -132,9 +132,7 @@ import { openSetup } from '../setup/setup-store';
 import { StreamPanel } from '../stream/StreamPanel';
 import { NetworkPanel } from '../network/NetworkPanel';
 import { connectNetwork, useNetwork } from '../network/network-store';
-import { AnnouncementsPanel } from '../network/AnnouncementsPanel';
 import { ChatSection } from '../chat/ChatSection';
-import { connectAnnouncements, useAnnouncements } from '../network/announcements-store';
 import { StreamSettings } from '../stream/StreamSettings';
 import { SabhaFlowPanel } from '../sabha-flow/SabhaFlowPanel';
 import { useFlowPanel } from '../sabha-flow/flow-store';
@@ -155,7 +153,6 @@ function useConnections(setInfo: (info: AppInfo) => void): void {
     connectVideoInputs();
     connectNetwork();
     connectOsc();
-    connectAnnouncements();
     watchLibrary();
     watchImports();
     watchPlaylists();
@@ -268,7 +265,6 @@ function ProApp({ info }: { info: AppInfo | null }) {
   const dashboardOpen = useNodes((s) => s.dashboard);
   const streamOpen = useStream((s) => s.panelOpen);
   const networkOpen = useNetwork((s) => s.open);
-  const announcementsOpen = useAnnouncements((s) => s.open);
   // The Sabha flow panel (alpha.23): open or folded, remembered on this computer.
   const flowOpen = useFlowPanel((s) => s.open);
   const flowNeed = useFlowPanel((s) => s.need);
@@ -556,7 +552,6 @@ function ProApp({ info }: { info: AppInfo | null }) {
       <M3uReport audio />
       {streamOpen && <StreamPanel />}
       {networkOpen && <NetworkPanel />}
-      {announcementsOpen && <AnnouncementsPanel />}
       <StreamSettings />
       <StageLayoutEditor platform={platform} />
       <CalendarDialog />

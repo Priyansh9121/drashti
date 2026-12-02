@@ -6,7 +6,8 @@
  * and F6 (messages), and F7 (the ticker, their "announcements"), changed places from Drashti's own; Mod+1
  * and Mod+2 turn the Audience and Stage screens off and on. Session 55 (Part 12): Props (F4), Masks (F8) and
  * the Logo (F12 and L) went, and F4 and F8 do nothing now; F12 is the Wallpaper's (Part 13), in the Logo's
- * place. Nothing else in the app hard-codes a key.
+ * place. The ticker went after alpha.25 with announcements from phones, and F7 does nothing now either.
+ * Nothing else in the app hard-codes a key.
  *
  * Key names are KeyboardEvent.key values, except "Space". Letters match
  * either case (with Cmd, Ctrl or Alt, Shift as the binding has it). "Mod+"
@@ -26,7 +27,6 @@ export type OperatorAction =
   | 'clearSlide'
   | 'clearBackground'
   | 'clearMessages'
-  | 'clearTicker'
   | 'clearAudio'
   | 'toggleBlackout'
   | 'toggleWallpaper'
@@ -101,8 +101,6 @@ export const KEYMAP: readonly KeyBinding[] = [
   { action: 'clearBackground', keys: ['F3'], label: 'Clear background' },
   { action: 'clearAudio', keys: ['F5'], label: 'Clear audio' },
   { action: 'clearMessages', keys: ['F6'], label: 'Clear messages' },
-  // The announcements ticker (Session 10).
-  { action: 'clearTicker', keys: ['F7'], label: 'Clear ticker' },
   { action: 'toggleBlackout', keys: ['B', '.'], label: 'Black-out' },
   // The chosen wallpaper instead of the picture, and back (Session 55, Part 13): F12, the Logo's key, as the
   // operators press it.
@@ -154,7 +152,7 @@ export const KEYMAP: readonly KeyBinding[] = [
 ];
 
 /**
- * The show's own keys that never type a letter: its F-keys (Clear all F1 to Clear ticker F7, Oops F9, the Wallpaper
+ * The show's own keys that never type a letter: its F-keys (Clear all F1 to Clear messages F6, Oops F9, the Wallpaper
  * F12). The slide editor's window passes them to the operator window (Session 55, Part 17a), so the show is cleared,
  * put back or covered while slides are edited, without leaving the editor.
  */
@@ -196,7 +194,7 @@ export const KEY_GROUPS: readonly {
   },
   {
     title: 'Clearing the screens',
-    actions: ['clearAll', 'clearSlide', 'clearBackground', 'clearAudio', 'clearMessages', 'clearTicker'],
+    actions: ['clearAll', 'clearSlide', 'clearBackground', 'clearAudio', 'clearMessages'],
   },
   { title: 'Covering the picture', actions: ['toggleBlackout', 'toggleWallpaper'] },
   {

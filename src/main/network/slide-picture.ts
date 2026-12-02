@@ -116,9 +116,8 @@ function wallpaperTimes(
 
 /** When the timed changes on the screens will have ended. A live source may keep moving. */
 export function slidePictureReadyAt(state: EngineState, now: number): number {
-  const { slide, background, pip, lowerThird, ticker, timer, messages } = state.layers;
+  const { slide, background, pip, lowerThird, timer, messages } = state.layers;
   if (
-    ticker ||
     timer ||
     slide?.timer ||
     background?.kind === 'input' ||

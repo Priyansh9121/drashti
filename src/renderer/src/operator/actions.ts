@@ -192,8 +192,6 @@ async function perform(action: OperatorAction, ui: OperatorUi): Promise<void> {
       return dispatch({ type: 'clearLayer', layer: 'messages' });
     case 'clearAudio':
       return dispatch({ type: 'clearLayer', layer: 'audio' });
-    case 'clearTicker':
-      return dispatch({ type: 'clearLayer', layer: 'ticker' });
     case 'toggleBlackout':
       return dispatch({ type: 'toggleBlackout' });
     // The chosen wallpaper instead of the picture, and back (Session 55, Part 13: the Logo's place).

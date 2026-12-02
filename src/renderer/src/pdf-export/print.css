@@ -1,4 +1,5 @@
-/* The shared announcement-poster print rule hides other windows' content.
+/* The private PDF-copy page prints all of its own content. (app.css once hid everything but the announcements
+ * poster when printing; that rule went with announcements, and this stays so no shared print rule can hide it.)
  * This stylesheet is loaded only by the private PDF-copy page. */
 @media print {
   #root,

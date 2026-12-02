@@ -38,7 +38,11 @@ import { groupLanguagesSchema } from './screens-schema';
  * transition's length is the slide's, whatever the Movement.
  */
 
-/** The picture layers a Look can leave out of a group (audio has no picture; the box since Session 50). */
+/**
+ * The picture layers a Look can leave out of a group (audio has no picture; the box since Session 50), as the library
+ * keeps them. Props and masks (gone in Session 55) and the ticker (gone after alpha.25) stay named here so a Look kept
+ * with them reads and is kept as it was; the screens draw only the group's layers below (GroupLayer).
+ */
 export type LookLayer = 'background' | 'slide' | 'props' | 'pip' | 'messages' | 'ticker' | 'masks';
 
 /** Bottom to top, as the screens draw them. */
@@ -123,15 +127,17 @@ export interface LookInfo {
   groups: Record<string, GroupLook>;
 }
 
-/** The picture layers a group's screens draw (Session 55: by its role; the props and masks layers are gone). */
-export type GroupLayer = 'background' | 'slide' | 'pip' | 'messages' | 'ticker';
+/**
+ * The picture layers a group's screens draw (Session 55: by its role; the props and masks layers are gone, and the
+ * ticker after alpha.25).
+ */
+export type GroupLayer = 'background' | 'slide' | 'pip' | 'messages';
 /** Bottom to top, as the screens draw them. */
 export const GROUP_LAYERS = [
   'background',
   'slide',
   'pip',
   'messages',
-  'ticker',
 ] as const satisfies readonly GroupLayer[];
 
 /** A screen group's settings in the engine state, ready to draw. */
@@ -154,7 +160,7 @@ export const DEFAULT_LIVE_GROUP_LOOK: LiveGroupLook = {
 /**
  * What a group of this role draws, in these languages (Session 55, Part 12): a key and fill pair keys its graphics
  * over a video switcher's picture, so it draws the words as a lower third and the messages alone (no background, no
- * picture-in-picture box, no ticker), as a group made a key and fill pair always started in every Look (Session 23);
+ * picture-in-picture box), as a group made a key and fill pair always started in every Look (Session 23);
  * every other group draws everything, its slides as designed. Every group moves Calm.
  */
 export function roleLook(role: ScreenRole, languages: readonly Lang[] | null): LiveGroupLook {

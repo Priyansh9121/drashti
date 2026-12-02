@@ -1,5 +1,4 @@
 import { z } from 'zod';
-import { ANNOUNCEMENT_FROM_MAX } from './announcements';
 import { cleanNameSchema } from './rename-name';
 
 /*
@@ -7,10 +6,10 @@ import { cleanNameSchema } from './rename-name';
  * on the local Wi-Fi only, through Drashti's own phone server. WhatsApp-style: each message carries its sender's
  * name, the time and the words (text and emoji, plain text only).
  *
- * Who is in it: every individually paired Remote (the phone's Simple Mode included) and Announcements device, and
- * the phones that scanned the pairing dialog's "Chat" QR (a chat-only device: it reads and writes the chat and does
- * nothing else). Never the announcements poster link (anyone could hold it) and never a Stage device (a stage screen
- * never shows the chat). The operator writes as "Operator" from the operator window's Chat section.
+ * Who is in it: every individually paired Remote (the phone's Simple Mode included), and the phones that scanned the
+ * pairing dialog's "Chat" QR (a chat-only device: it reads and writes the chat and does nothing else). Never a Stage
+ * device (a stage screen never shows the chat). The operator writes as "Operator" from the operator window's Chat
+ * section.
  *
  * Each person gives their name once on their phone (the phone remembers it and sends it again when the page opens).
  * The chat is kept on the Drashti computer for the day only: in memory and a small file in the data folder (never
@@ -22,12 +21,12 @@ import { cleanNameSchema } from './rename-name';
  * and shown by every page as text (React's own escaping; never innerHTML or dangerouslySetInnerHTML).
  */
 
-// ---- limits (as the announcements' limits: enforced in Main, the pages only help) ------------------------------
+// ---- limits (enforced in Main, the pages only help) --------------------------------------------------------------
 
 /** A message's words, at most (UTF-16 units, as a text box's maxLength and every limit in Drashti count). */
 export const CHAT_TEXT_MAX = 500;
-/** A person's name, at most (as an announcement's "Who it is from"). */
-export const CHAT_NAME_MAX = ANNOUNCEMENT_FROM_MAX;
+/** A person's name, at most (60, as a device's name). */
+export const CHAT_NAME_MAX = 60;
 /** At most this many lines in a message (blank lines beyond one in a row are dropped). */
 export const CHAT_LINES_MAX = 20;
 /** People with a name in the chat in a day, at most (the operator not counted). */
@@ -48,7 +47,7 @@ export const CHAT_READ_RATE = { perSecond: 1, burst: 5 } as const;
 export const CHAT_JOINS_PER_ADDRESS = 2;
 /** Phones joining by the Chat QR together: a few at once, then one a second (review M2). */
 export const CHAT_JOIN_RATE = { perSecond: 1, burst: 10 } as const;
-/** Feeds that follow only the chat (chat phones', Announcements devices'), at most: the show's devices keep the rest. */
+/** Feeds that follow only the chat (chat phones'), at most: the show's devices keep the rest. */
 export const CHAT_FEEDS_MAX = 60;
 
 // ---- who ---------------------------------------------------------------------------------------------------------
@@ -58,8 +57,8 @@ export const CHAT_OPERATOR_ID = 'operator';
 /** The operator's name in the chat. */
 export const CHAT_OPERATOR_NAME = 'Operator';
 
-/** The kinds of device in the chat (an individually paired one; never the poster link). */
-export const CHAT_DEVICE_KINDS = ['remote', 'announcements', 'chat'] as const;
+/** The kinds of device in the chat (an individually paired one). */
+export const CHAT_DEVICE_KINDS = ['remote', 'chat'] as const;
 export type ChatDeviceKind = (typeof CHAT_DEVICE_KINDS)[number];
 
 /** A person in the chat: their device's id (or CHAT_OPERATOR_ID) and the name they gave. */
