@@ -6480,6 +6480,8 @@ function start(): void {
   const pdfReadIdle = () => !streaming.inUse() && nothingUp(engine.snapshot().state.layers);
   const slideEdits = registerSlidesIpc({
     prepareDisplay: (candidate, signal) => displayCopies.prepare(candidate, signal),
+    // Media a deck's source preparation or Insert PDF pages brought back (review3's S1 on F1): told unnamed.
+    mediaShown: mediaRemovalChanged,
     mayChangeTranslations: () => mode === 'pro',
     choosePdfFile: async (e) => {
       const parent = BrowserWindow.fromWebContents(e.sender);

@@ -179,6 +179,7 @@ describe('the open presentation, read again as a library change names it (F1)', 
     expect(reads).toBe(1);
     expect(useLibrary.getState()).toMatchObject({ selectedId: 'C', unreadId: null });
     const repeat = repeatPresentationId('placeholder-playlist');
+    // Listed here: as the code stands, loadLibrary lets a Repeat Slides selection go (review3's N1; n-a27-libreread §9).
     names = { ...names, [repeat]: 'Placeholder Repeat' };
     await selectPresentation(repeat);
     reads = 0;
