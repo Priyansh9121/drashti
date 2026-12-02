@@ -13,7 +13,7 @@ import {
   STREAM_SOUND_LIMITS,
 } from '../../../shared/media';
 import { musicAside, soundGain, StepAside } from '../../../shared/sound';
-import type { DeviceChoice, StreamTestSound } from '../../../shared/stream';
+import { STREAM_SOUND_LATENCY, type DeviceChoice, type StreamTestSound } from '../../../shared/stream';
 import type { Sound } from '../audio/sounds';
 import { soundMoved, soundsOf } from '../audio/sounds';
 import { engineNow } from '../render/clock';
@@ -87,7 +87,7 @@ const streamTestSound = (): Promise<StreamTestSound | null> =>
     .catch(() => null));
 
 export class StreamSound {
-  readonly ctx = new AudioContext({ sampleRate: STREAM_SAMPLE_RATE, latencyHint: 'playback' });
+  readonly ctx = new AudioContext({ sampleRate: STREAM_SAMPLE_RATE, latencyHint: STREAM_SOUND_LATENCY });
   /** Everything the stream hears. */
   private readonly mix = this.ctx.createGain();
   private readonly delay = this.ctx.createDelay(1.5);

@@ -239,6 +239,14 @@ export const RECORD_PART_BYTES = 3.5 * 1024 ** 3;
  */
 export const STREAM_SOUND_QUIET_MS = 300;
 
+/**
+ * How often the stream's sound graph renders (program/sound.ts's AudioContext latencyHint), and so how often its sound
+ * reaches the encoder: Chromium hands the encoder's worker each render's whole 10 ms chunks at once, and the encoder
+ * keeps time by that sound (stream/worker/pipeline.ts, one picture per 1/fps s of it). 'playback' renders 20 ms rounded
+ * up to a power of two of frames, 1024 at 48 kHz: on CI's Mac the sound came in two or three chunks every 21.3 ms.
+ */
+export const STREAM_SOUND_LATENCY = 'playback';
+
 export interface StreamStatus {
   /** The stream's page is drawing the Program. */
   programOn: boolean;

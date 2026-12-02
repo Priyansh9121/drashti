@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { STREAM_SOUND_LATENCY } from '../../shared/stream';
 import { longestPcmWait, type PcmDelivery } from './pcm-gaps';
 
 /** Deliveries every `every` ms from `start`, with one wait of exactly `hole.ms` from `hole.at` (wall = steady clock). */
@@ -98,5 +99,76 @@ describe("the stream's PCM through the long drawing frame (video-cue-audio-queue
     list.push({ wall: 554.3, mono: 554.3 });
     expect(longestPcmWait(list, 0, 554.3), 'the whole watch, as judged until now').toBeCloseTo(35.195458, 5);
     expect(longestPcmWait(list, 46.306, 546.306), 'over the long frame').toBeCloseTo(23.834, 5);
+  });
+});
+
+/**
+ * Frames per render of the stream's sound graph at 48 kHz, as Chromium sizes it for each latencyHint
+ * (media/base/audio_latency.cc): 'playback' is 20 ms rounded up to a power of two of frames, 'balanced' WebRTC's 10 ms.
+ * The native rows of CI's Mac agree with 'playback': in run 46820833690's two failed attempts the sound page's worker
+ * posted its 10 ms chunks two or three at a time, 2.15 chunks (1030 frames) every 21.33 ms on average.
+ */
+const RENDER_FRAMES: Record<'balanced' | 'playback', number> = { balanced: 480, playback: 1024 };
+
+/**
+ * The deliveries the encoder's stand-in takes when the sound graph renders `frames` at a time (each render hands on every
+ * whole 10 ms chunk it completes, at once) and the stand-in takes nothing from `stall.at` for `stall.ms` (what comes
+ * meanwhile is taken at its end): a scheduling stall of the receiving process, as its heartbeats recorded on CI's Mac.
+ */
+function rendered(frames: number, until: number, stall: { at: number; ms: number }): PcmDelivery[] {
+  const list: PcmDelivery[] = [];
+  let made = 0;
+  for (let k = 1; (k * frames * 1000) / 48_000 <= until; k++) {
+    const t = (k * frames * 1000) / 48_000;
+    const chunks = Math.floor((made + frames) / 480) - Math.floor(made / 480);
+    made += frames;
+    const at = t >= stall.at && t < stall.at + stall.ms ? stall.at + stall.ms : t;
+    for (let c = 0; c < chunks; c++) list.push({ wall: at, mono: at });
+  }
+  return list;
+}
+
+/**
+ * The longest wait over the long frame (+46 to +546) for a stall of `ms` wherever it begins in one render's time: from
+ * the frame's tenth render (exactly, the worst place: that render is held whole) through to its eleventh.
+ */
+function worstWait(frames: number, ms: number): number {
+  const period = (frames * 1000) / 48_000;
+  const tenth = (10 * frames * 1000) / 48_000;
+  let worst = 0;
+  for (let i = 0; i <= 256; i++) {
+    const at = i === 0 ? tenth : tenth + (period * i) / 256;
+    worst = Math.max(worst, longestPcmWait(rendered(frames, 600, { at, ms }), 46, 546));
+  }
+  return worst;
+}
+
+describe("the stream's sound renders often enough that a short stall of its receiver keeps within the bound", () => {
+  // The least stall that explains each failed Mac wait at Chromium's 'playback' renders (the wait less one render).
+  const period = (RENDER_FRAMES.playback * 1000) / 48_000;
+  const failed = [
+    // Run 46818413754, Mac first attempt (original control): +383 to +418 in the frame; the next render came on time.
+    35.115584,
+    // Run 46820833690, diagnostic repeat 2 first attempt: +489 to +529, while the stand-in's own 5 ms heartbeat paused
+    // 16.2 then 13.0 ms (+499, +516, +529): its process was not run, not the drawing page's long frame.
+    40.244042,
+  ];
+
+  it("reproduces the failed Mac waits from Chromium's 'playback' renders and the least stall that explains each", () => {
+    for (const wait of failed) expect(worstWait(RENDER_FRAMES.playback, wait - period)).toBeCloseTo(wait, 6);
+    // With no stall at all, a 'playback' render alone takes 21.3 of the bound's 33.3 ms.
+    expect(worstWait(RENDER_FRAMES.playback, 0)).toBeCloseTo(period, 6);
+  });
+
+  it('keeps those same stalls within 1000/30 ms wherever they fall, at the latency the stream asks for', () => {
+    for (const wait of failed)
+      expect(worstWait(RENDER_FRAMES[STREAM_SOUND_LATENCY], wait - period), `${String(wait)} ms`).toBeLessThanOrEqual(
+        BOUND,
+      );
+  });
+
+  it('is no cure for a longer stall: one of 44 ms (diagnostic repeat 6, at the watch\'s start) fails at any latency', () => {
+    for (const frames of Object.values(RENDER_FRAMES))
+      expect(worstWait(frames, 44.018708)).toBeGreaterThan(BOUND);
   });
 });
