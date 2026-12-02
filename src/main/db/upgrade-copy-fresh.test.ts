@@ -31,9 +31,10 @@ import { LATEST_VERSION, type Migration, MIGRATIONS, schemaVersion } from './mig
 
 /**
  * rename as Node does it, or refused as Windows does for a file another program holds; chmod as Node does it, or
- * refused as for a file this user does not own.
+ * refused as for a file this user does not own; and, for a start that stops part way, the clean-up of a half-made
+ * copy that is there refused (removing one that is not there still goes through).
  */
-const refuse = vi.hoisted(() => ({ rename: false, chmod: false }));
+const refuse = vi.hoisted(() => ({ rename: false, chmod: false, cleanup: false }));
 vi.mock('node:fs', async (importOriginal) => {
   const real = await importOriginal<typeof Fs>();
   const refused = () => Object.assign(new Error('EPERM: operation not permitted'), { code: 'EPERM' });
@@ -47,6 +48,11 @@ vi.mock('node:fs', async (importOriginal) => {
       if (refuse.chmod) throw refused();
       real.chmodSync(...args);
     }),
+    rmSync: vi.fn((...args: Parameters<typeof Fs.rmSync>) => {
+      const [path] = args;
+      if (refuse.cleanup && String(path).endsWith('.new') && real.existsSync(path)) throw refused();
+      real.rmSync(...args);
+    }),
   };
 });
 
@@ -57,6 +63,7 @@ beforeEach(() => {
 afterEach(() => {
   refuse.rename = false;
   refuse.chmod = false;
+  refuse.cleanup = false;
   vi.mocked(renameSync).mockClear();
   vi.mocked(chmodSync).mockClear();
   rmSync(dir, { recursive: true, force: true });
@@ -187,6 +194,26 @@ describe('the library’s copy from before an upgrade, made before the library l
       openDatabase(file).close();
       expect(idsIn(copy)).toEqual(['l', 'm']);
       expect(modeOf(copy)).toBe('600');
+    },
+  );
+
+  // The lead's condition on oldbak-fresh (integrate27's NIT-1): a start that stops between writing the fresh copy and
+  // putting it in place leaves `<copy>.new` beside the library. Neither the start's narrowing of copies nor Restore
+  // knew that name, so it must never be readable by others. The chmod, the rename and the clean-up all refused stand
+  // for that stop.
+  it.skipIf(process.platform === 'win32')(
+    'a fresh copy left half done by a start that stopped part way is this user’s only',
+    () => {
+      const { file, copy } = failedThenUsed();
+      utimesSync(copy, JANUARY, JANUARY);
+      utimesSync(file, FEBRUARY, FEBRUARY);
+      refuse.chmod = true;
+      refuse.rename = true;
+      refuse.cleanup = true;
+      openDatabase(file).close();
+      expect(copiesIn(dir)).toEqual(['drashti.sqlite.v1.bak', 'drashti.sqlite.v1.bak.new']);
+      expect(modeOf(`${copy}.new`)).toBe('600');
+      expect(idsIn(copy)).toEqual(['l']);
     },
   );
 
