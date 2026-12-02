@@ -91,8 +91,9 @@ async function appearance(app: ElectronApplication, win: Page, look: Look): Prom
     'data-appearance',
     depth ? (look === 'depth-dark' ? 'black' : 'white') : look,
   );
-  if (depth) await expect(win.locator('html')).toHaveAttribute('data-window-look', 'depth');
-  else await expect(win.locator('html')).not.toHaveAttribute('data-window-look', 'depth');
+  // Depth-all (s60-ui1-depth): every built-in appearance draws Depth, so the named Black and White do too, as
+  // appearance-service.test.ts pins ("Black, White and other named choices keep Depth").
+  await expect(win.locator('html')).toHaveAttribute('data-window-look', 'depth');
 }
 
 async function helpState(win: Page, on: boolean, alt = false): Promise<void> {
