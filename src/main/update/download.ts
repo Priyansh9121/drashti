@@ -64,65 +64,74 @@ export async function downloadFile(o: DownloadOptions): Promise<void> {
     await o.gate();
     if (o.cancelled()) throw new DownloadStopped('cancelled', 'The download was stopped.');
     const response = await o.fetch(o.url, { headers: have > 0 ? { Range: `bytes=${String(have)}-` } : {} });
-    if (response.status === 200 && have > 0) {
-      // The server sends it all again: start over.
-      await truncate(part, 0);
-      have = 0;
-    } else if (response.status !== 200 && response.status !== 206)
-      throw new DownloadStopped(
-        'http',
-        `The update could not be downloaded (the server said ${String(response.status)}).`,
-      );
-    if (!response.body)
-      throw new DownloadStopped('http', 'The update could not be downloaded (no data came).');
-    const out = createWriteStream(part, { flags: have > 0 ? 'a' : 'w' });
-    // The disk can fail at any time, while a read or the stream's gate waits too (alpha.27): heard for the
-    // file's whole life, never thrown where nothing catches it, and its close (which comes with the error)
-    // never waited for after it has passed.
-    let failed: DownloadStopped | undefined;
-    out.on('error', (error: NodeJS.ErrnoException) => {
-      failed ??= new DownloadStopped('disk', diskWords(error));
-    });
-    /** Asked afresh each time (the disk fails whenever it does). */
-    const diskFailed = (): DownloadStopped | undefined => failed;
-    const closed = new Promise<void>((resolve) => {
-      out.once('close', resolve);
-    });
-    let done = have;
-    o.progress(done, o.size);
-    const reader = response.body.getReader() as ReadableStreamDefaultReader<Uint8Array>;
+    // An answer not read to its end is let go of, once, whatever stops the download: its status, its size, a
+    // stop, the disk (alpha.27, the stream sweep's LEAK #4). Otherwise its connection stays open, paused,
+    // until the server gives up on it. What to let go of: the body, then its reader once there is one.
+    let unread: { cancel(): Promise<void> } | null = response.body;
     try {
-      for (;;) {
-        const { value, done: ended } = await reader.read();
-        if (ended || diskFailed()) break;
-        await o.gate();
-        if (o.cancelled()) {
-          await reader.cancel();
-          throw new DownloadStopped('cancelled', 'The download was stopped.');
+      if (response.status === 200 && have > 0) {
+        // The server sends it all again: start over.
+        await truncate(part, 0);
+        have = 0;
+      } else if (response.status !== 200 && response.status !== 206)
+        throw new DownloadStopped(
+          'http',
+          `The update could not be downloaded (the server said ${String(response.status)}).`,
+        );
+      if (!response.body)
+        throw new DownloadStopped('http', 'The update could not be downloaded (no data came).');
+      const out = createWriteStream(part, { flags: have > 0 ? 'a' : 'w' });
+      // The disk can fail at any time, while a read or the stream's gate waits too (alpha.27): heard for the
+      // file's whole life, never thrown where nothing catches it, and its close (which comes with the error)
+      // never waited for after it has passed.
+      let failed: DownloadStopped | undefined;
+      out.on('error', (error: NodeJS.ErrnoException) => {
+        failed ??= new DownloadStopped('disk', diskWords(error));
+      });
+      /** Asked afresh each time (the disk fails whenever it does). */
+      const diskFailed = (): DownloadStopped | undefined => failed;
+      const closed = new Promise<void>((resolve) => {
+        out.once('close', resolve);
+      });
+      let done = have;
+      o.progress(done, o.size);
+      const reader = response.body.getReader() as ReadableStreamDefaultReader<Uint8Array>;
+      unread = reader;
+      try {
+        for (;;) {
+          const { value, done: ended } = await reader.read();
+          if (ended) {
+            unread = null;
+            break;
+          }
+          if (diskFailed()) break;
+          await o.gate();
+          if (o.cancelled()) throw new DownloadStopped('cancelled', 'The download was stopped.');
+          const wait = o.rate.take(value.length);
+          if (wait > 0) await new Promise((resolve) => setTimeout(resolve, wait));
+          done += value.length;
+          if (done > o.size) throw new DownloadStopped('size', 'The update is bigger than its release says.');
+          if (diskFailed()) break;
+          // Room again, or the file's close after a failure (no drain comes then).
+          if (!out.write(value)) await Promise.race([once(out, 'drain').catch(() => undefined), closed]);
+          if (diskFailed()) break;
+          o.progress(done, o.size);
         }
-        const wait = o.rate.take(value.length);
-        if (wait > 0) await new Promise((resolve) => setTimeout(resolve, wait));
-        done += value.length;
-        if (done > o.size) throw new DownloadStopped('size', 'The update is bigger than its release says.');
-        if (diskFailed()) break;
-        // Room again, or the file's close after a failure (no drain comes then).
-        if (!out.write(value)) await Promise.race([once(out, 'drain').catch(() => undefined), closed]);
-        if (diskFailed()) break;
-        o.progress(done, o.size);
+      } finally {
+        out.end();
+        await closed;
       }
+      const failure = diskFailed();
+      if (failure) {
+        // The part goes: on a full disk it is the space wanted back.
+        await rm(part, { force: true }).catch(() => undefined);
+        throw failure;
+      }
+      if (done !== o.size)
+        throw new DownloadStopped('size', 'The download stopped short; it carries on next time.');
     } finally {
-      out.end();
-      await closed;
+      await unread?.cancel().catch(() => undefined);
     }
-    const failure = diskFailed();
-    if (failure) {
-      // Nothing more is read, and the part goes: on a full disk it is the space wanted back.
-      await reader.cancel().catch(() => undefined);
-      await rm(part, { force: true }).catch(() => undefined);
-      throw failure;
-    }
-    if (done !== o.size)
-      throw new DownloadStopped('size', 'The download stopped short; it carries on next time.');
   }
   if ((await sha512Of(part)) !== o.sha512) {
     await rm(part, { force: true });
