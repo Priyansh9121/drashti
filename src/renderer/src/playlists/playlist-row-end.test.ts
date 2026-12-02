@@ -20,12 +20,13 @@ vi.mock('./playlist-store', async (importOriginal) => {
 });
 
 /*
- * A playlist row's end room (a25's narrow "Repeat" name): the room Rename, Delete, the mouse's ⋯ and a Repeat
- * Slides row's Start sit over is the row's last part, not padding beside its name, so where the name would
- * get less than 3rem the room wraps to a line of its own under the name, and the buttons (at the row's foot)
- * go with it. On one line the row is as it was: the old end padding (8rem for a Repeat Slides row, 6rem for
- * the others) is exactly the row's pr-2, one gap and the end part, so the name is as wide. The real layout in
- * a narrow column, on both systems, is tests/e2e/a25-narrow-playlist-names.spec.ts. Placeholder names only.
+ * A Repeat Slides row's end room (a25's narrow "Repeat" name): the room Start, Rename, Delete and the mouse's ⋯ sit
+ * over is the row's last part, not padding beside its name, so where the name would get less than 3rem the room wraps
+ * to a line of its own under the name, and the buttons (at the row's foot) go with it. On one line the row is as it
+ * was: the old end padding (8rem) is exactly the row's pr-2, one gap and the end part, so the name is as wide. Every
+ * other row keeps alpha.25's end padding and its one line (the owner's ruling, 2 Dec 2026: Repeat rows only; a day
+ * playlist's name may end in "…", QA23-STAGE8-5). The real layout in a narrow column, on both systems, is
+ * tests/e2e/a25-narrow-playlist-names.spec.ts. Placeholder names only.
  */
 
 const node = (over: Partial<PlaylistNode> & Pick<PlaylistNode, 'id' | 'name'>): PlaylistNode => ({
@@ -78,10 +79,13 @@ const buttonOf = (item: string) =>
 const classesOf = (element: string) => (/\bclass="([^"]*)"/u.exec(element)?.[1] ?? '').split(/\s+/u);
 const rem = (width: string) => Number(/^w-\[([\d.]+)rem\]$/u.exec(width)?.[1] ?? Number.NaN);
 
-describe('a playlist row’s end room (a25 narrow Repeat name)', () => {
-  it('wraps rather than squeezing the name: no end padding, and the name may grow from 3rem', () => {
+describe('a Repeat Slides row’s end room (a25 narrow Repeat name)', () => {
+  const repeats = [repeat, inFolder];
+  const others = [ordinary, folder];
+
+  it('wraps a Repeat Slides row rather than squeezing its name: no end padding, and the name may grow from 3rem', () => {
     const html = markup();
-    for (const { id } of [ordinary, repeat, folder, inFolder]) {
+    for (const { id } of repeats) {
       const row = buttonOf(itemOf(html, id));
       const opening = /^<button\b[^>]*>/u.exec(row)?.[0] ?? '';
       expect(classesOf(opening), id).toEqual(
@@ -99,9 +103,9 @@ describe('a playlist row’s end room (a25 narrow Repeat name)', () => {
     }
   });
 
-  it('holds the end room in the row’s last part, as tall as the buttons, hidden from screen readers', () => {
+  it('holds a Repeat Slides row’s end room in its last part, as tall as the buttons, hidden from screen readers', () => {
     const html = markup();
-    for (const { id, kind, isFolder } of [ordinary, repeat, folder, inFolder]) {
+    for (const { id } of repeats) {
       const row = buttonOf(itemOf(html, id));
       const last = /<span\b[^>]*><\/span><\/button>$/u.exec(row)?.[0] ?? '';
       expect(last, `${id}: the row ends in its end part`).toContain('data-row-end=""');
@@ -110,22 +114,43 @@ describe('a playlist row’s end room (a25 narrow Repeat name)', () => {
       expect(classes).toEqual(expect.arrayContaining(['h-7', 'shrink-0']));
       const width = classes.find((c) => c.startsWith('w-[')) ?? '';
       // The old end padding, exactly: pr-2 (0.5rem) + one gap-x-1.5 (0.375rem) + the end part.
-      expect(rem(width) + 0.5 + 0.375, id).toBe(kind === 'repeat' ? 8 : 6);
+      expect(rem(width) + 0.5 + 0.375, id).toBe(8);
       // After the count, so the count stays beside the name.
-      if (!isFolder) expect(row.indexOf('tabular-nums'), id).toBeLessThan(row.indexOf('data-row-end'));
+      expect(row.indexOf('tabular-nums'), id).toBeLessThan(row.indexOf('data-row-end'));
     }
   });
 
-  it('puts every end button at the row’s foot, where the end part is (centred on a one-line row)', () => {
+  it('puts every end button of a Repeat Slides row at the row’s foot, where the end part is (centred on one line)', () => {
     const html = markup();
-    for (const { id, kind } of [ordinary, repeat, folder, inFolder]) {
+    for (const { id } of repeats) {
       const item = itemOf(html, id);
       const after = item.slice(item.indexOf('</button>') + '</button>'.length);
       const places = [...after.matchAll(/<span class="([^"]*\babsolute\b[^"]*)"/gu)].map((m) => m[1] ?? '');
-      // Start (Repeat Slides only), Rename, Delete and the mouse's ⋯.
-      expect(places, id).toHaveLength(kind === 'repeat' ? 4 : 3);
+      // Start, Rename, Delete and the mouse's ⋯.
+      expect(places, id).toHaveLength(4);
       for (const place of places) expect(place.split(' '), `${id}: ${place}`).toContain('bottom-0.5');
-      if (kind === 'repeat') expect(after, id).toContain('data-testid="repeat-row-start"');
+      expect(after, id).toContain('data-testid="repeat-row-start"');
+    }
+  });
+
+  it('leaves every other row as alpha.25 drew it: its end padding, one line, the name flex-1, the buttons centred', () => {
+    const html = markup();
+    for (const { id } of others) {
+      const item = itemOf(html, id);
+      const row = buttonOf(item);
+      const opening = /^<button\b[^>]*>/u.exec(row)?.[0] ?? '';
+      expect(classesOf(opening), id).toEqual(
+        expect.arrayContaining(['flex', 'min-h-8', 'min-w-0', 'items-center', 'gap-1.5', 'py-1', 'pr-24']),
+      );
+      expect(classesOf(opening), id).not.toContain('flex-wrap');
+      const name = /<span\b[^>]*data-testid="playlist-node-name"[^>]*>/u.exec(row)?.[0] ?? '';
+      expect(classesOf(name), id).toEqual(expect.arrayContaining(['min-w-0', 'truncate', 'flex-1']));
+      expect(row, id).not.toContain('data-row-end');
+      const after = item.slice(item.indexOf('</button>') + '</button>'.length);
+      const places = [...after.matchAll(/<span class="([^"]*\babsolute\b[^"]*)"/gu)].map((m) => m[1] ?? '');
+      // Rename, Delete and the mouse's ⋯.
+      expect(places, id).toHaveLength(3);
+      for (const place of places) expect(place.split(' '), `${id}: ${place}`).not.toContain('bottom-0.5');
     }
   });
 });
