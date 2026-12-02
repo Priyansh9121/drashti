@@ -310,7 +310,7 @@ function MediaFiles({ platform }: { platform: string }) {
   const layout = useMemo(() => layoutRows(heights), [heights]);
   // Its rows measured only when they can have moved, never on a scroll (structure-motion.ts, review S3).
   const rowIds = useMemo(() => media.map((m) => m.id), [media]);
-  useListMotion(listRef, rowIds, mediaView(dropOnly), 'data-structure-row', layout);
+  useListMotion(listRef, rowIds, mediaView(dropOnly, dropped), 'data-structure-row', layout);
   const { start, end } = visibleRows(layout, view.top, view.height, MARGIN);
   const markedSet = new Set(marked);
   // Many chosen at once (Session 44): a box dragged from an empty place (rows by their places), Cmd-A.

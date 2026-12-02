@@ -14,7 +14,10 @@ export function presentationsView(tab: string, searching: boolean, filters: Libr
   return JSON.stringify([tab, searching, filters.category, filters.kavi, filters.raag, filters.occasion]);
 }
 
-/** The media list's view: all of Media, or only what came from the drop folder (From the drop folder). */
-export function mediaView(dropOnly: boolean): string {
+/**
+ * The media list's view: all of Media, or only what came from the drop folder (From the drop folder). `dropped`: how
+ * many items came from it.
+ */
+export function mediaView(dropOnly: boolean, _dropped: number): string {
   return dropOnly ? 'media:drop-folder' : 'media';
 }
