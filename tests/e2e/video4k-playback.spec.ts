@@ -135,8 +135,9 @@ const CLIPS: Clip[] = [
         'libaom-av1',
         '-usage',
         'realtime',
+        // 9 at most in the Windows build CI's FFmpeg has (10 was refused: "Result too large", run 46806499425).
         '-cpu-used',
-        '10',
+        '8',
         '-row-mt',
         '1',
         '-b:v',
@@ -287,6 +288,10 @@ interface Played {
   pageOver50?: number;
   inputs?: { delayMs: number; toFrameMs: number }[];
   eventDurations?: number[];
+  /** Each seek: when (ms into the window), from the frame on screen to where (s), and how long it took to land. */
+  seekLog?: { atMs: number; fromS: number; toS: number; tookMs: number }[];
+  /** Each wait for data: when, where (s), and how long until it played again. */
+  waitLog?: { atMs: number; atS: number; forMs: number }[];
 }
 
 /**
@@ -299,21 +304,52 @@ function measure(page: Page, selector: string, fps: number, ms: number, inputs: 
       const v = document.querySelector<HTMLVideoElement>(selector);
       if (!v) return { found: false };
       const q0 = v.getVideoPlaybackQuality();
+      const t0 = performance.now();
+      const r3 = (s: number) => Math.round(s * 1000) / 1000;
+      // The frame on screen (its media time), so a seek says where it jumped from.
+      let shown = v.currentTime;
       let seeks = 0;
       let waits = 0;
+      const seekLog: { atMs: number; fromS: number; toS: number; tookMs: number }[] = [];
+      const waitLog: { atMs: number; atS: number; forMs: number }[] = [];
+      let seekAt = 0;
+      let waitAt = -1;
       const onSeek = () => {
         seeks++;
+        seekAt = performance.now();
+        if (seekLog.length < 40)
+          seekLog.push({
+            atMs: Math.round(seekAt - t0),
+            fromS: r3(shown),
+            toS: r3(v.currentTime),
+            tookMs: -1,
+          });
+      };
+      const onSeeked = () => {
+        const last = seekLog.at(-1);
+        if (last && last.tookMs < 0) last.tookMs = Math.round(performance.now() - seekAt);
       };
       const onWait = () => {
         waits++;
+        waitAt = performance.now();
+        if (waitLog.length < 40)
+          waitLog.push({ atMs: Math.round(waitAt - t0), atS: r3(v.currentTime), forMs: -1 });
+      };
+      const onPlaying = () => {
+        const last = waitLog.at(-1);
+        if (waitAt >= 0 && last && last.forMs < 0) last.forMs = Math.round(performance.now() - waitAt);
+        waitAt = -1;
       };
       v.addEventListener('seeking', onSeek);
+      v.addEventListener('seeked', onSeeked);
       v.addEventListener('waiting', onWait);
+      v.addEventListener('playing', onPlaying);
       const calls: { now: number; presented: number; media: number }[] = [];
       let on = true;
       const frame: VideoFrameRequestCallback = (now, meta) => {
         if (!on) return;
         calls.push({ now, presented: meta.presentedFrames, media: meta.mediaTime });
+        shown = meta.mediaTime;
         v.requestVideoFrameCallback(frame);
       };
       v.requestVideoFrameCallback(frame);
@@ -355,7 +391,9 @@ function measure(page: Page, selector: string, fps: number, ms: number, inputs: 
       on = false;
       const elapsedMs = performance.now() - start;
       v.removeEventListener('seeking', onSeek);
+      v.removeEventListener('seeked', onSeeked);
       v.removeEventListener('waiting', onWait);
+      v.removeEventListener('playing', onPlaying);
       window.removeEventListener('keydown', onKey, true);
       observer.disconnect();
       const q1 = v.getVideoPlaybackQuality();
@@ -406,6 +444,8 @@ function measure(page: Page, selector: string, fps: number, ms: number, inputs: 
         pageOver50: pageGaps.filter((g) => g > 50).length,
         inputs: keyed,
         eventDurations: durations,
+        seekLog,
+        waitLog,
       };
     },
     { selector, fps, ms, inputs },
