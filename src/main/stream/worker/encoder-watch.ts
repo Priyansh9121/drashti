@@ -12,6 +12,9 @@ export const CAP_RESTARTS = 2;
 /** …in any this long. */
 export const CAP_MS = 2 * 60_000;
 
+/** The worker's clock: performance.now called on its own object (taken from it, it throws: ERR_INVALID_THIS). */
+export const monotonic = (): number => performance.now();
+
 export interface EncoderWatchOptions {
   /** A monotonic clock in ms. */
   now: () => number;

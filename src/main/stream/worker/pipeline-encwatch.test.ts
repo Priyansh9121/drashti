@@ -3,7 +3,7 @@ import { Writable } from 'node:stream';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { STREAM_PRESETS } from '../../../shared/stream';
 import { type ExitFirstChild, exitFirstChild } from '../../testing/exit-first-child';
-import { CAP_MS, STUCK_MS } from './encoder-watch';
+import { CAP_MS, EncoderWatch, monotonic, STUCK_MS } from './encoder-watch';
 import { MkvWriter } from './mkv';
 import { PLACE_BOUND_MS, StreamPipeline } from './pipeline';
 import type { WorkerStatus } from './protocol';
@@ -13,7 +13,7 @@ import type { WorkerStatus } from './protocol';
  * STUCK_MS while it is given pictures is started again, once, and the places keep their clocks (S02 B2, P8). It does
  * not act on an encoder that is slow but whose frame count still rises, one given no pictures (the worker held up),
  * one waking from sleep, or one stopped or started again on purpose. It starts the encoder again at most twice in any
- * 2 minutes. Every FFmpeg is a stand-in (testing/exit-first-child.ts) on made-up clocks: nothing is started and
+ * 2 minutes, and the Stall watch's line is in the log before it does. Every FFmpeg is a stand-in (testing/exit-first-child.ts) on made-up clocks: nothing is started and
  * nothing goes anywhere. The key and the addresses are put together from words when the test runs.
  */
 
@@ -212,6 +212,9 @@ describe('the encoder watchdog (alpha.27 encwatch)', () => {
     expect(run.restarts()).toEqual([RESTART]);
     expect(run.encoders()).toHaveLength(2);
     expect(first?.signalCode).toBe('SIGTERM');
+    // No new words where the operator looks: no error, and a place says only B2's (avfade27's pre-read, 8).
+    expect(run.p.status().error).toBeNull();
+    expect(JSON.stringify(run.p.status())).not.toContain('gave nothing');
     // Place 1 was on air: it says so until its new try is on air (B2).
     expect(run.place(1).state).toBe('reconnecting');
     expect(run.place(1).message).toBe(W3(run.place(1).name));
@@ -223,6 +226,16 @@ describe('the encoder watchdog (alpha.27 encwatch)', () => {
     expect(run.retries()[0]).toContain(second);
     // The new encoder takes 25 s to give its first picture, as a slow computer may: that is S02's, not the watchdog's.
     await run.wait(10_000);
+    expect(run.encoders()).toHaveLength(2);
+    expect(run.restarts()).toHaveLength(1);
+    // Its first picture at last, then slow: no cluster for 20 s, but its own frame count, counted from 0, rises every
+    // 5 s. The first encoder's count (12) is not its own (avfade27's pre-read, 3).
+    const next = run.encoders()[1];
+    await keyframe(next);
+    for (let s = 1; s <= 20; s++) {
+      await run.wait(1000);
+      await progress(next, Math.floor(s / 5));
+    }
     expect(run.encoders()).toHaveLength(2);
     expect(run.restarts()).toHaveLength(1);
   });
@@ -320,9 +333,14 @@ describe('the encoder watchdog (alpha.27 encwatch)', () => {
     run.p.endLive();
     await run.wait(60_000);
     expect(run.encoders()).toHaveLength(1);
-    // On air again, and the Program changes size: the encoder is started again on purpose. Its first picture takes
-    // 25 s: S02's, not the watchdog's.
+    expect(run.restarts()).toEqual([]);
+    // On air again with the encoder still giving nothing: its wait starts at the Go, not before it (pre-read, 4).
     run.p.goLive(at(1935), KEY, []);
+    await run.wait(STUCK_MS - 1000);
+    expect(run.encoders()).toHaveLength(1);
+    expect(run.restarts()).toEqual([]);
+    // The Program changes size: the encoder is started again on purpose. Its first picture takes 25 s: S02's, not the
+    // watchdog's.
     run.p.fromProgram({ kind: 'format', width: 32, height: 32, format: 'I420' });
     await turn();
     expect(run.encoders()).toHaveLength(2);
@@ -335,5 +353,31 @@ describe('the encoder watchdog (alpha.27 encwatch)', () => {
     await run.wait(60_000);
     expect(run.encoders()).toHaveLength(2);
     expect(run.restarts()).toEqual([]);
+  });
+});
+
+describe('the encoder watchdog in the log and on the worker’s own clock', () => {
+  it('logs the Stall watch’s line for the encoder before it starts the encoder again (lead)', async () => {
+    const run = await goLive();
+    await keyframe(run.encoders()[0]);
+    await onAir(run.try(1, 0));
+    await run.wait(STUCK_MS);
+    const stall = run.logs.findIndex((l) => l.startsWith('warn Stall watch: the encoder gave no cluster'));
+    const restart = run.logs.indexOf(RESTART);
+    expect(stall).toBeGreaterThanOrEqual(0);
+    expect(restart).toBeGreaterThan(stall);
+  });
+
+  it('runs on the real monotonic clock the worker gives it, which a performance.now taken from its object would not (pre-read, 1)', () => {
+    const lines: string[] = [];
+    const watch = new EncoderWatch({ now: monotonic, say: (line) => lines.push(line) });
+    watch.started();
+    watch.cluster();
+    watch.fed();
+    watch.progress(1);
+    watch.resumed();
+    expect(watch.tick(true)).toBe(false);
+    expect(lines).toEqual([]);
+    expect(Number.isFinite(monotonic())).toBe(true);
   });
 });
