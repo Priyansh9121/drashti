@@ -69,7 +69,12 @@ export interface OpenOptions {
   warn?: (line: string) => void;
   /** Where Drashti runs (the tests' Windows row); Windows leaves the copy's mode alone. */
   platform?: NodeJS.Platform;
-  /** RED: not called yet. */
+  /**
+   * Told once this open has upgraded the library (one an older Drashti wrote, now at this one's version), with the
+   * version it found: whether or not this open made the copy, as one already there is kept (the oldbak memo's risk
+   * row: a failed upgrade's copy, or one Restore put back). Never for a new library or one already at this version.
+   * The start uses it so the upgrading start never removes the copy (library/upgrade-copies.ts).
+   */
   onUpgrade?: (from: number) => void;
 }
 
@@ -89,7 +94,8 @@ export function openDatabase(
     beginImmediately(db);
     const current = schemaVersion(db);
     const latest = Math.max(0, ...migrations.map((m) => m.version));
-    if (file !== ':memory:' && current > 0 && current < latest) {
+    const upgrading = current > 0 && current < latest;
+    if (file !== ':memory:' && upgrading) {
       const backup = `${file}.v${current}.bak`;
       if (!existsSync(backup)) {
         db.prepare('VACUUM INTO ?').run(backup);
@@ -99,6 +105,7 @@ export function openDatabase(
       }
     }
     migrate(db, migrations);
+    if (upgrading) options.onUpgrade?.(current);
     return db;
   } catch (error) {
     db.close();

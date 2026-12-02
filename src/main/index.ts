@@ -175,6 +175,7 @@ import {
 } from '../shared/midi';
 import { seedLibrary, seedOptions } from './db/seed';
 import { removeUntouchedPlaceholders } from './library/placeholders';
+import { removeUpgradeCopies } from './library/upgrade-copies';
 import { ShowEngine } from './engine/show-engine';
 import { runEngineCommand } from './ipc/engine-ipc';
 import {
@@ -1277,11 +1278,17 @@ function appInfo(): AppInfo {
 
 const libraryFile = () => join(app.getPath('userData'), 'drashti.sqlite');
 
+/** This start's open upgraded the library: never the start that removes its copy (library/upgrade-copies.ts). */
+let libraryUpgraded = false;
+
 function openLibrary(): { db: Db } | { error: unknown } {
   try {
     const opened = openDatabase(libraryFile(), undefined, {
       warn: (line) => {
         log.warn(line);
+      },
+      onUpgrade: () => {
+        libraryUpgraded = true;
       },
     });
     try {
@@ -3872,6 +3879,24 @@ function start(): void {
     restored.restored || selfTestRun
       ? { cleanQuit: true, recentStop: false, putBack: null, tooOld: null }
       : startupRecovery(recoveryFiles);
+  // The library's copy from before an upgrade goes once the update is known good (the owner's item 17, OLDBAK (B),
+  // D = 14 days): not at the upgrading start, and only after a real clean quit, so never at a restore's start (its
+  // clean quit above is assumed, and the library put back may be the one that failed) or a self-test's.
+  removeUpgradeCopies({
+    dir: app.getPath('userData'),
+    version: LATEST_VERSION,
+    upgraded: libraryUpgraded,
+    cleanQuit: startup.cleanQuit && !restored.restored && !selfTestRun,
+    now: Date.now(),
+    log: {
+      info: (line) => {
+        log.info(line);
+      },
+      warn: (line) => {
+        log.warn(line);
+      },
+    },
+  });
   const saved = startup.putBack;
   if (saved) {
     const put = engine.restore(saved);
