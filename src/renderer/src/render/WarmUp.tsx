@@ -1327,6 +1327,7 @@ export function WarmUp({
           ...(tree?.querySelectorAll('img') ?? []),
           ...(uiDrawing.current?.querySelectorAll('img') ?? []),
           ...(uiPainted.current?.querySelectorAll('img') ?? []),
+          ...(uiStructure.current?.querySelectorAll('img') ?? []),
         ];
         await Promise.all(drawn.map((img) => img.decode().catch(() => undefined)));
         if (!warming()) return;
