@@ -11,6 +11,7 @@ export function Toggle({
   disabled,
   size = 'md',
   className,
+  describedBy,
   ...data
 }: {
   checked: boolean;
@@ -21,6 +22,8 @@ export function Toggle({
   disabled?: boolean;
   size?: 'md' | 'lg';
   className?: string;
+  /** The id of words that describe the switch, said with it when it has focus (aria-describedby). */
+  describedBy?: string;
 } & DataAttributes) {
   const track = size === 'lg' ? 'h-7 w-12' : 'h-5 w-9';
   const knob = size === 'lg' ? 'h-5 w-5' : 'h-3.5 w-3.5';
@@ -31,6 +34,7 @@ export function Toggle({
       role="switch"
       aria-checked={checked}
       aria-label={hideLabel ? label : undefined}
+      aria-describedby={describedBy}
       disabled={disabled}
       onClick={() => onChange(!checked)}
       className={cx(

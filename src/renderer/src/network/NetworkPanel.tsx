@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useId, useState } from 'react';
 import {
   DEVICE_KIND_HELP,
   DEVICE_KIND_LABEL,
@@ -50,11 +50,16 @@ export function seenWords(iso: string | null, now: number): string {
 
 const spaced = (code: string) => `${code.slice(0, 3)} ${code.slice(3)}`;
 
+/** Phones reach Drashti over plain HTTP (security NET-1, disclosed in docs/admin-guide.md and the manual). */
+const NOT_ENCRYPTED =
+  'Phones connect without encryption. Pair them only on a Wi-Fi that visitors do not join.';
+
 /** A kind's help after "device:", its first letter small (Pro Mode, PowerPoint and PDF keep their capitals). */
 const firstLower = (text: string) => `${text.charAt(0).toLowerCase()}${text.slice(1)}`;
 
 export function OnOff({ status }: { status: NetworkStatus }) {
   const [port, setPort] = useState(String(status.port));
+  const notEncryptedId = useId();
   const listening = status.state === 'listening';
   return (
     <section className="space-y-3">
@@ -63,6 +68,7 @@ export function OnOff({ status }: { status: NetworkStatus }) {
         checked={status.on}
         label="Let paired phones and tablets connect"
         onChange={(on) => void networkAction(() => window.drashti.network.setOn(on))}
+        describedBy={notEncryptedId}
         data-testid="network-switch"
       />
       <div className="text-sm" data-testid="network-state" aria-live="polite">
@@ -90,6 +96,11 @@ export function OnOff({ status }: { status: NetworkStatus }) {
         )}
       </div>
       {status.state === 'failed' && status.message && <Notice tone="warning">{status.message}</Notice>}
+      {/* Security NET-1 (alpha.27, option D; the words are the owner's to confirm): always there, on or
+          off, and said with the switch. Not a live region: the state line above is the one that changes. */}
+      <Notice tone="info" role="none" data-testid="network-not-encrypted">
+        <span id={notEncryptedId}>{NOT_ENCRYPTED}</span>
+      </Notice>
       <form
         className="flex items-end gap-2"
         onSubmit={(e) => {
