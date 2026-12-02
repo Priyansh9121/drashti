@@ -13,6 +13,7 @@ import { formatBytes } from '../../shared/format';
 import type { ImportIssue } from '../../shared/import';
 import { type Db, LIBRARY_BUSY_TIMEOUT_MS } from '../db/database';
 import { CONVERTING_DIR, MediaStore, sha256File } from '../import/media-store';
+import { libraryInput } from '../media/ffmpeg-input';
 import { ffmpegEnv } from '../stream/worker/ffmpeg-env';
 import { ProgressReader } from '../stream/worker/progress';
 import { fileProblem } from '../plain-errors';
@@ -304,6 +305,11 @@ interface RunningFile {
   tmp: string;
   stop: Stop | null;
   limitMs: number;
+}
+
+/** FFmpeg's arguments for a preparation's header and index read of `file` (it prints what the file holds and stops). */
+export function preparationInfoArgs(file: string): string[] {
+  return ['-hide_banner', '-nostdin', '-threads', '1', ...libraryInput('video'), '-i', file];
 }
 
 export class ConvertService {
@@ -1213,11 +1219,7 @@ export class ConvertService {
     running: RunningFile,
   ): Promise<{ info: MediaInfo; priorityFailed: boolean; timedOut: boolean; words: string }> {
     return new Promise((resolve) => {
-      const launched = this.preparationProcess(
-        ffmpeg,
-        ['-hide_banner', '-nostdin', '-threads', '1', '-protocol_whitelist', 'file', '-i', file],
-        true,
-      );
+      const launched = this.preparationProcess(ffmpeg, preparationInfoArgs(file), true);
       const child = launched.child;
       running.child = child;
       this.deps.children?.started(child.pid, running.tmp);

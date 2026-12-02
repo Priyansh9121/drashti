@@ -1,3 +1,4 @@
+import { type LibraryKind, libraryInput } from '../media/ffmpeg-input';
 import type { HevcKinds } from './plays-hevc';
 
 /*
@@ -26,6 +27,18 @@ export const TARGET_EXT: Record<ConvertTarget, string> = {
   jpeg: 'jpg',
   png: 'png',
   m4a: 'm4a',
+};
+
+/**
+ * What a conversion's source may be read as, by what it makes (chooseTarget): a picture from a picture, a video
+ * from a video, a sound from a sound or from a "video" that is only sound (a WMA, say). The lead's X04.
+ */
+const TARGET_READS: Record<ConvertTarget, [LibraryKind, ...LibraryKind[]]> = {
+  mp4: ['video'],
+  'webm-alpha': ['video'],
+  jpeg: ['image'],
+  png: ['image'],
+  m4a: ['video', 'audio'],
 };
 
 /** What the converted file is, for people. */
@@ -453,8 +466,8 @@ export function convertArgs(
   info: MediaInfo,
   options: { maxHeight?: number } = {},
 ): string[] {
-  // Only files may be opened (Session 31, MED-6): a file naming another place (a playlist, concat:,
-  // a network address) is never followed.
+  // Only files may be opened (Session 31, MED-6), and only by the readers of what it is (X04): a file naming another
+  // place (a playlist, concat:, a network address) or a list of other files is never followed.
   const head = [
     '-hide_banner',
     '-loglevel',
@@ -463,8 +476,7 @@ export function convertArgs(
     '-progress',
     'pipe:2',
     '-y',
-    '-protocol_whitelist',
-    'file',
+    ...libraryInput(...TARGET_READS[target]),
     '-i',
     input,
   ];

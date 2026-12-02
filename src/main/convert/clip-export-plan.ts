@@ -1,4 +1,5 @@
 import { clipPartsInOrder, type ClipPart } from '../../shared/clip-parts';
+import { libraryInput } from '../media/ffmpeg-input';
 import { hasAlpha, type MediaInfo } from './plan';
 export interface ClipPlan {
   source: string;
@@ -76,8 +77,7 @@ export function clipExportArgs(input: ClipPlan, dest: string): string[] {
     '1',
     '-filter_threads',
     '1',
-    '-protocol_whitelist',
-    'file',
+    ...libraryInput('video'),
     ...decoder,
     '-ss',
     seconds(startMs),
@@ -167,8 +167,7 @@ function joinedArgs(
       ...decoder,
       '-threads',
       '1',
-      '-protocol_whitelist',
-      'file',
+      ...libraryInput('video'),
       '-ss',
       seconds(part.startMs),
       '-t',

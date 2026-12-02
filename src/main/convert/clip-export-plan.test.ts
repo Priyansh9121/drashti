@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { libraryInput } from '../media/ffmpeg-input';
 import type { MediaInfo } from './plan';
 import { clipExportArgs } from './clip-export-plan';
 const picture = { codec: 'h264', pixFmt: 'yuv420p', width: 1920, height: 1080, still: false };
@@ -95,8 +96,7 @@ describe('a clip of two or more parts of one video', () => {
       '1',
       '-filter_threads',
       '1',
-      '-protocol_whitelist',
-      'file',
+      ...libraryInput('video'),
       '-ss',
       '0.350',
       '-i',
@@ -173,8 +173,7 @@ describe('a clip of two or more parts of one video', () => {
       '1',
       '-threads',
       '1',
-      '-protocol_whitelist',
-      'file',
+      ...libraryInput('video'),
       '-ss',
       '0.000',
       '-t',
@@ -183,8 +182,7 @@ describe('a clip of two or more parts of one video', () => {
       'placeholder source.mp4',
       '-threads',
       '1',
-      '-protocol_whitelist',
-      'file',
+      ...libraryInput('video'),
       '-ss',
       '1200.000',
       '-t',

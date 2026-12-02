@@ -5,6 +5,7 @@ import { constants, setPriority } from 'node:os';
 import { isAbsolute, join } from 'node:path';
 import { ffmpegEnv } from '../stream/worker/ffmpeg-env';
 import { realPlaceAsync } from './contained';
+import { libraryInput } from './ffmpeg-input';
 
 /*
  * Blurred copies (Session 55, Part 5, the owner's idea D): a photo that does not fill its screen (a phone's
@@ -41,8 +42,7 @@ export function blurArgs(input: string, output: string): string[] {
     '-hide_banner',
     '-loglevel',
     'error',
-    '-protocol_whitelist',
-    'file',
+    ...libraryInput('image'),
     '-y',
     '-i',
     input,
