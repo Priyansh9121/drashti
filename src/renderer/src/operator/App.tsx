@@ -204,7 +204,7 @@ function useConnections(setInfo: (info: AppInfo) => void): void {
     const offProgress = window.drashti.app.onProgress((next) => {
       useTaskProgress.setState({ progress: next });
     });
-    // Help > Keyboard Shortcuts… (Pro Mode).
+    // Help > Keyboard Shortcuts… (both Pro and Simple Mode).
     const offKeys = window.drashti.app.onShowKeys(showKeysSheet);
     // Help > Guides… (both modes, Sessions 31–36).
     const offGuides = window.drashti.app.onShowGuides(() => {
