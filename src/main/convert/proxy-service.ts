@@ -4,8 +4,19 @@ import { z } from 'zod';
 import type { VideoProxy, VideoProxyResult } from '../../shared/video-copies';
 import type { DetailsRow } from '../media/media-details';
 import type { ConvertService } from './convert-service';
+import { DECODE_PROFILE_NAMES, type DecodeProfile } from './decode-hardware';
 import { hasAlpha, type MediaInfo } from './plan';
-import { proxyArgs, proxyPlan, type ProxyComputer } from './proxy-plan';
+import {
+  codecGate,
+  codecGateOn,
+  codecWants,
+  frameRateOf,
+  oversized,
+  proxyArgs,
+  proxyPlan,
+  slowComputer,
+  type ProxyComputer,
+} from './proxy-plan';
 
 const keptSchema = z
   .array(
@@ -21,12 +32,20 @@ const keptSchema = z
       width: z.number().int().positive().nullable(),
       height: z.number().int().positive().nullable(),
       stopped: z.boolean(),
+      // N34 (alpha.27): what its header said, for each run's rule; left out in a list kept before. Read leniently: a
+      // value this alpha cannot read (a codec profile a later alpha added) is not known, and the list survives it.
+      oversized: z.boolean().optional().catch(undefined),
+      gate: z.enum(DECODE_PROFILE_NAMES).nullable().optional().catch(undefined),
     }),
   )
   .max(10_000);
 interface ProxyEntry {
   sha: string;
   snapshot: VideoProxy;
+  /** N34: beyond the 1080p bound (today's rule wants its copy on a slow computer); undefined until its header is read. */
+  oversized: boolean | undefined;
+  /** N34: its codec gate (proxy-plan.ts codecGate); undefined until its header is read with N34. */
+  gate: DecodeProfile | null | undefined;
   copySha: string | null;
   job: string | null;
   file: string | null;
@@ -77,6 +96,9 @@ export class ProxyService {
               : 'waiting',
         });
         entry.copySha = saved.copySha;
+        // Kept before N34: a required copy was an oversized video's, a not-needed one's was not; the rest unread.
+        entry.oversized = saved.oversized ?? (saved.required ? true : saved.readyId ? false : undefined);
+        entry.gate = saved.gate;
         this.entries.set(saved.mediaId, entry);
       }
   }
@@ -89,12 +111,46 @@ export class ProxyService {
     void this.step();
   }
   private slow(): boolean {
+    return slowComputer(this.deps.computer());
+  }
+  /** Whether a rule can want a copy this run: today's (a slow computer), or N34's (a codec decoded in software). */
+  private active(): boolean {
     const computer = this.deps.computer();
-    return computer.softwareVideo || (computer.logicalCores > 0 && computer.logicalCores <= 2);
+    return slowComputer(computer) || codecGateOn(computer);
+  }
+  /**
+   * What this run's rule makes of an entry (N34, alpha.27): 'use' it as it is; 'again', a video the other rule left
+   * without a copy that this one wants (it is checked again); or 'out', left as a computer that is not slow left every
+   * entry before N34: the original plays, and a copy made is kept for a run that wants it.
+   */
+  private scope(entry: ProxyEntry): 'use' | 'again' | 'out' {
+    const computer = this.deps.computer();
+    const slow = slowComputer(computer);
+    const wanted = slow
+      ? entry.oversized
+      : entry.gate === undefined
+        ? undefined
+        : codecWants(entry.gate, computer);
+    const state = entry.snapshot.state;
+    if (wanted === undefined) return slow || state === 'checking' || state === 'waiting' ? 'use' : 'out';
+    if (wanted) return state === 'not-needed' ? 'again' : 'use';
+    return state === 'not-needed' ? 'use' : 'out';
+  }
+  private again(entry: ProxyEntry): void {
+    Object.assign(entry.snapshot, {
+      state: 'checking',
+      required: false,
+      readyMediaId: entry.snapshot.mediaId,
+      note: 'Checks this video while idle.',
+      message: null,
+    });
+    this.keep();
   }
   private newEntry(mediaId: string, sha: string): ProxyEntry {
     return {
       sha,
+      oversized: undefined,
+      gate: undefined,
       copySha: null,
       job: null,
       file: null,
@@ -129,6 +185,8 @@ export class ProxyService {
           width: entry.snapshot.width,
           height: entry.snapshot.height,
           stopped: entry.snapshot.state === 'stopped',
+          oversized: entry.oversized,
+          gate: entry.gate,
         })),
       );
       return true;
@@ -153,7 +211,7 @@ export class ProxyService {
         ok: false,
         message: 'This video’s file is unavailable or still converting. Check Media before trying again.',
       };
-    if (!this.slow())
+    if (!this.active())
       return {
         ok: true,
         proxy: { ...this.newEntry(mediaId, row.sha256 ?? '').snapshot, state: 'not-needed', note: null },
@@ -187,6 +245,14 @@ export class ProxyService {
         entry.copySha = null;
       }
     }
+    // N34: this run's rule decides what of the entry holds.
+    const scope = this.scope(entry);
+    if (scope === 'out')
+      return {
+        ok: true,
+        proxy: { ...this.newEntry(mediaId, row.sha256 ?? '').snapshot, state: 'not-needed', note: null },
+      };
+    if (scope === 'again') this.again(entry);
     if (retry && (entry.snapshot.state === 'failed' || entry.snapshot.state === 'stopped')) {
       entry.snapshot.state = 'waiting';
       entry.snapshot.message = null;
@@ -203,6 +269,8 @@ export class ProxyService {
     const proxy = result.proxy;
     if (!proxy.required || proxy.state === 'ready' || proxy.state === 'not-needed')
       return { mediaId: proxy.readyMediaId ?? mediaId, message: null };
+    // N34 (alpha.27): a copy wanted only for its codec never holds a showing; the original plays until it is ready.
+    if (!this.slow()) return { mediaId, message: null };
     return {
       mediaId: null,
       message:
@@ -230,12 +298,19 @@ export class ProxyService {
     return this.available(row) && row.sha256 === entry.sha;
   }
   private async step(): Promise<void> {
-    if (this.closed || this.working || !this.deps.idle() || !this.slow()) return;
+    if (this.closed || this.working || !this.deps.idle() || !this.active()) return;
     this.working = true;
     try {
-      let found = [...this.entries.values()].find(
-        (e) => e.snapshot.state === 'checking' || e.snapshot.state === 'waiting',
-      );
+      let found: ProxyEntry | undefined;
+      for (const e of this.entries.values()) {
+        const scope = this.scope(e);
+        if (scope === 'out') continue;
+        if (scope === 'again') this.again(e);
+        if (e.snapshot.state === 'checking' || e.snapshot.state === 'waiting') {
+          found = e;
+          break;
+        }
+      }
       if (!found && this.entries.size < 10_000) {
         const derived = new Set(
           [...this.entries.values()].flatMap((e) =>
@@ -264,6 +339,7 @@ export class ProxyService {
       const info: MediaInfo = { durationMs: source.durationMs, video: null, audio: null };
       const encoded: { info: MediaInfo | null; id: string | null } = { info: null, id: null };
       snapshot.note = null;
+      let fps: number | null = null;
       const queued = this.deps.conversions.saveCopy(
         join(this.deps.mediaDir, source.path),
         join(this.work, `${entry.sha}.mp4`),
@@ -274,9 +350,13 @@ export class ProxyService {
           background: true,
           kind: 'proxy',
           lengthMs: source.durationMs ?? 0,
-          inspect: (read) => {
+          inspect: (read, said) => {
             Object.assign(info, read);
-            const plan = proxyPlan(read, this.deps.computer());
+            // N34: the facts each run's rule reads (kept), the frame rate from FFmpeg's own words.
+            fps = frameRateOf(said.words);
+            entry.oversized = oversized(read);
+            entry.gate = codecGate(read, fps);
+            const plan = proxyPlan(read, this.deps.computer(), fps);
             if (!plan) {
               snapshot.required = false;
               return false;
@@ -288,7 +368,8 @@ export class ProxyService {
             this.keep();
             return undefined;
           },
-          args: (tmp) => proxyArgs(join(this.deps.mediaDir, source.path), tmp, info, this.deps.computer()),
+          args: (tmp) =>
+            proxyArgs(join(this.deps.mediaDir, source.path), tmp, info, this.deps.computer(), fps),
           validate: (read) => {
             if (
               !read.video ||

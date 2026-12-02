@@ -11,6 +11,8 @@ import { handle } from '../ipc/handle';
 import { AFTER_START_MS, type ConvertService } from './convert-service';
 import { ClipExports, type ExportSourceResult } from './clip-export-service';
 import { CombineVideos } from './combine-service';
+import { decodeHardware } from './decode-hardware';
+import { judgeComputer } from './proxy-plan';
 import { ProxyService } from './proxy-service';
 import { copyRequests, discardUnlisted, registerProxyFile, unlistedMadeFrom } from './video-copy-files';
 
@@ -76,19 +78,8 @@ export function registerVideoCopies(deps: VideoCopyIpcDeps) {
           )
           .all() as { id: string }[]
       ).map((row) => row.id),
-    computer: () => {
-      const status = deps.gpuStatus();
-      const soft =
-        typeof status === 'object' &&
-        status !== null &&
-        ['gpu_compositing', 'video_decode'].some(
-          (key) =>
-            key in status &&
-            typeof (status as Record<string, unknown>)[key] === 'string' &&
-            String((status as Record<string, unknown>)[key]).includes('software'),
-        );
-      return { logicalCores: cores, softwareVideo: soft };
-    },
+    // Today's reading of Chromium's status, and (N34, alpha.27) which codecs it decodes in hardware this run.
+    computer: () => judgeComputer(deps.gpuStatus(), cores, decodeHardware.now),
     idle: () => deps.idle(),
     conversions: deps.conversions,
     kept: copyRequests(join(deps.mediaDir, 'video-proxies.json')),
