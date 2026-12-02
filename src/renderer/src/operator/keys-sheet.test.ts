@@ -2,6 +2,7 @@ import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 import { keyGroups, KEYMAP, SIMPLE_KEYMAP, withoutSingleKeys } from '../../../shared/keymap';
+import { REMOTE_PHONE_COMMANDS } from '../../../shared/phone-rule';
 import { KeysList } from './KeysSheet';
 
 /*
@@ -94,5 +95,14 @@ describe('the keys sheet’s list', () => {
     expect(count(html, 'keys-off')).toBe(2);
     expect(count(html, 'keys-single')).toBe(0);
     expect(count(html, 'keys-single-off')).toBe(0);
+  });
+
+  it('says, with the single-letter keys off, that Black-out still works from its button, a MIDI pad and OSC, never a phone', () => {
+    // A phone (any Remote device) has been refused Black-out since alpha.23, the phone rule; OSC still does it.
+    expect(REMOTE_PHONE_COMMANDS.toggleBlackout).toBe('never');
+    expect(REMOTE_PHONE_COMMANDS.setBlackout).toBe('never');
+    const off = wordsOf(draw('darwin', false, false), 'keys-single-off');
+    expect(off).toContain('Black-out still works from its button, a MIDI pad and OSC.');
+    expect(off).not.toMatch(/phone|remote/iu);
   });
 });
