@@ -17,6 +17,10 @@ import { ACCESS_FILE } from './access/store';
  * (`.writing`, `.tmp`, `.quitting`: state-file.ts and the stores), or a copy set aside as unreadable
  * (state-file.ts setAside: `<name>.unreadable-<date>.json`). Each is narrowed as well; nothing else in the folder
  * is. One that cannot be narrowed (another user's, after a copy as root) stays, and the log says so by kind (NIT-2).
+ *
+ * The library's copy from before an upgrade (db/database.ts openDatabase: `drashti.sqlite.v<N>.bak`, beside the
+ * library) holds the library as it was then, a stream key its address ended with included (the oldbak memo). Each one
+ * in the data folder is narrowed as well. Copies the operator kept in Backups/ are theirs, and are left as they are.
  */
 
 /** The names a write gives the file it makes beside a secret before moving it into place. */
@@ -36,6 +40,9 @@ export const PRIVATE_FILES: readonly (readonly [kind: string, parts: readonly st
   ['the day’s messages', ['chat', 'today.json']],
 ];
 
+/** The names openDatabase gives the library's copy from before an upgrade (as library/backup.ts upgradeCopies). */
+const UPGRADE_COPY = /^drashti\.sqlite\.v\d+\.bak$/u;
+
 /** Make each secret others or the group can read this user's only; how many were. Never throws. */
 export function narrowPrivateFiles(
   userData: string,
@@ -45,20 +52,38 @@ export function narrowPrivateFiles(
   if (platform === 'win32') return 0;
   let narrowed = 0;
   const folders = new Map<string, readonly string[]>();
+  const one = (file: string, what: string) => {
+    const done = narrow(file);
+    if (done === 'narrowed') {
+      narrowed++;
+      log(`Private files: ${what} could be read by others on this computer; it is this user’s only again`);
+    } else if (done === 'refused')
+      log(
+        `Private files: ${what} can be read by others on this computer, and could not be made this user’s only`,
+      );
+  };
   for (const [kind, parts] of PRIVATE_FILES) {
-    for (const [file, copy] of withCopies(join(userData, ...parts), folders)) {
-      const what = copy ? `a copy of ${kind} left beside it` : kind;
-      const done = narrow(file);
-      if (done === 'narrowed') {
-        narrowed++;
-        log(`Private files: ${what} could be read by others on this computer; it is this user’s only again`);
-      } else if (done === 'refused')
-        log(
-          `Private files: ${what} can be read by others on this computer, and could not be made this user’s only`,
-        );
-    }
+    for (const [file, copy] of withCopies(join(userData, ...parts), folders))
+      one(file, copy ? `a copy of ${kind} left beside it` : kind);
   }
+  for (const name of namesIn(userData, folders))
+    if (UPGRADE_COPY.test(name)) one(join(userData, name), 'the library’s copy from before an upgrade');
   return narrowed;
+}
+
+/** What a folder holds, read once per start; nothing when it cannot be read (never written). */
+function namesIn(folder: string, folders: Map<string, readonly string[]>): readonly string[] {
+  let names = folders.get(folder);
+  if (!names) {
+    try {
+      names = readdirSync(folder);
+    } catch {
+      // No such folder (never written): nothing in it either.
+      names = [];
+    }
+    folders.set(folder, names);
+  }
+  return names;
 }
 
 /** A secret's file, then each file beside it that may hold the same secret: [where, whether a copy]. */
@@ -66,16 +91,7 @@ function withCopies(file: string, folders: Map<string, readonly string[]>): [str
   const folder = dirname(file);
   const ext = extname(file);
   const setAside = `${basename(file, ext)}.unreadable-`;
-  let names = folders.get(folder);
-  if (!names) {
-    try {
-      names = readdirSync(folder);
-    } catch {
-      // No such folder (never written): nothing beside it either.
-      names = [];
-    }
-    folders.set(folder, names);
-  }
+  const names = namesIn(folder, folders);
   return [
     [file, false],
     ...BESIDE.map((end): [string, boolean] => [`${file}${end}`, true]),
