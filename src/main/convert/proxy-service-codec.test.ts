@@ -6,7 +6,7 @@ import type { DetailsRow } from '../media/media-details';
 import type { CopyOptions, FitResult } from './convert-service';
 import type { DecodeAnswer } from './decode-hardware';
 import type { MediaInfo } from './plan';
-import type { ProxyComputer } from './proxy-plan';
+import { judgeComputer, type ProxyComputer } from './proxy-plan';
 import { ProxyService, type ProxyDeps } from './proxy-service';
 
 /*
@@ -102,17 +102,20 @@ function library(header: { info: MediaInfo; words: string }) {
     cancelFile: () => true,
   };
   let kept: unknown = null;
+  let saveFails = false;
   const deps = (computer: () => ProxyComputer): ProxyDeps => ({
     mediaDir: dir,
     row: (id) => rows.get(id) ?? null,
-    sourceIds: () => ['source'],
+    // Every video row, as the app's (video-copies-ipc.ts): a copy, once registered, is one of them.
+    sourceIds: () => [...rows.keys()],
     computer,
     idle: () => true,
     conversions: conversions as unknown as ProxyDeps['conversions'],
     kept: {
       load: () => kept,
       save: (value: unknown) => {
-        kept = JSON.parse(JSON.stringify(value)) as unknown;
+        if (saveFails) throw new Error('Placeholder: the disk is full.');
+        kept = JSON.parse(JSON.stringify(value));
       },
     },
     register: () => {
@@ -137,8 +140,30 @@ function library(header: { info: MediaInfo; words: string }) {
     setKept: (value: unknown) => {
       kept = value;
     },
+    failSaves: () => {
+      saveFails = true;
+    },
   };
 }
+/** What the list keeps of each video, by its id. */
+const keptOf = (kept: unknown) =>
+  new Map(((kept as { mediaId: string }[] | null) ?? []).map((item) => [item.mediaId, item]));
+/** Chromium saying every codec profile asked about is power-efficient here. */
+const ALL_HARDWARE: DecodeAnswer = {
+  'h264-8': true,
+  'hevc-8': true,
+  'hevc-10': true,
+  'vp9-8': true,
+  'vp9-10': true,
+  'av1-8': true,
+  'av1-10': true,
+};
+/** A two-core PC with a real graphics chip (Chromium decodes video in hardware), as the app judges it. */
+const TWO_CORES_REAL_GPU = judgeComputer(
+  { gpu_compositing: 'enabled', video_decode: 'enabled' },
+  2,
+  ALL_HARDWARE,
+);
 const state = (service: ProxyService) => {
   const got = service.get('source');
   if (!got.ok) throw new Error(got.message);
@@ -269,6 +294,129 @@ describe('a later run with another answer', () => {
     codecRun.close();
     const slowRun = lib.open(() => TWO_CORES);
     expect(state(slowRun)).toMatchObject({ state: 'ready', readyMediaId: 'copy' });
+    expect(slowRun.readyFor('source')).toEqual({ mediaId: 'copy', message: null });
+  });
+});
+
+describe('a codec copy counts wherever a copy is counted (sourceOf, the idle scan, the kept list)', () => {
+  it('maps back to its original for the video edits, is never scanned as a source, and reloads ready', async () => {
+    const lib = library(VP9_4K(60));
+    const service = lib.open(() => VP9_SOFT);
+    await vi.waitFor(() => {
+      expect(state(service)).toMatchObject({ state: 'preparing', required: true });
+    });
+    lib.finish();
+    await vi.waitFor(() => {
+      expect(state(service)).toMatchObject({ state: 'ready', readyMediaId: 'copy', required: true });
+    });
+    // sourceOf: VideoEditsRepo gives the copy its original's trims and edits.
+    expect(service.sourceOf('copy')).toBe('source');
+    expect(service.readyFor('copy')).toEqual({ mediaId: 'copy', message: null });
+    // The idle scan: the copy is one of the video rows, yet never checked as a source of its own.
+    expect(state(service)).toMatchObject({ state: 'ready' });
+    await new Promise((resolve) => setTimeout(resolve, 30));
+    expect(lib.queued).toHaveLength(1);
+    service.close();
+    expect([...keptOf(lib.kept()).keys()]).toEqual(['source']);
+    expect(keptOf(lib.kept()).get('source')).toMatchObject({
+      required: true,
+      readyId: 'copy',
+      copySha: COPY_SHA,
+      stopped: false,
+      oversized: true,
+      gate: 'vp9-8',
+    });
+    // The kept list, reloaded with the same answer: ready (not 'not-needed'), and still the copy's original.
+    const again = lib.open(() => VP9_SOFT);
+    expect(again.sourceOf('copy')).toBe('source');
+    expect(state(again)).toMatchObject({ state: 'ready', readyMediaId: 'copy', required: true });
+    expect(again.readyFor('source')).toEqual({ mediaId: 'copy', message: null });
+    await new Promise((resolve) => setTimeout(resolve, 30));
+    expect(lib.queued).toHaveLength(1);
+    again.close();
+    expect([...keptOf(lib.kept()).keys()]).toEqual(['source']);
+  });
+});
+
+describe('a codec copy never holds a showing', () => {
+  it('while stopped, or failed because its identity could not be kept: the original plays', async () => {
+    const stopping = library(VP9_4K(60));
+    const service = stopping.open(() => VP9_SOFT);
+    await vi.waitFor(() => {
+      expect(state(service)).toMatchObject({ state: 'preparing', required: true });
+    });
+    expect(service.stop('source')).toBe(true);
+    expect(state(service)).toMatchObject({ state: 'stopped', required: true });
+    expect(service.readyFor('source')).toEqual({ mediaId: 'source', message: null });
+
+    const failing = library(VP9_4K(60));
+    const other = failing.open(() => VP9_SOFT);
+    await vi.waitFor(() => {
+      expect(state(other)).toMatchObject({ state: 'preparing', required: true });
+    });
+    failing.failSaves();
+    failing.finish();
+    await vi.waitFor(() => {
+      expect(state(other)).toMatchObject({ state: 'failed', required: true, readyMediaId: null });
+    });
+    expect(other.readyFor('source')).toEqual({ mediaId: 'source', message: null });
+  });
+  it('where today’s rule still holds one: a two-core computer’s stopped copy', async () => {
+    const lib = library(VP9_4K(60));
+    const service = lib.open(() => TWO_CORES);
+    await vi.waitFor(() => {
+      expect(state(service)).toMatchObject({ state: 'preparing', required: true });
+    });
+    expect(service.stop('source')).toBe(true);
+    expect(service.readyFor('source')).toEqual({
+      mediaId: null,
+      message: 'The lighter copy was stopped. Press Retry while idle to prepare it.',
+    });
+  });
+});
+
+describe('slow computers keep their copy, whatever Chromium says of codecs', () => {
+  it('a two-core PC with a real graphics chip still gets one for a 4K30 video, and still waits for it', async () => {
+    expect(TWO_CORES_REAL_GPU).toEqual({ logicalCores: 2, softwareVideo: false, decodes: ALL_HARDWARE });
+    const lib = library(VP9_4K(30));
+    const service = lib.open(() => TWO_CORES_REAL_GPU);
+    await vi.waitFor(() => {
+      expect(state(service)).toMatchObject({ state: 'preparing', required: true });
+    });
+    expect(service.readyFor('source')).toEqual({
+      mediaId: null,
+      message: 'This video’s lighter playing copy is preparing. Wait until it is ready before showing it.',
+    });
+    lib.finish();
+    await vi.waitFor(() => {
+      expect(service.readyFor('source')).toEqual({ mediaId: 'copy', message: null });
+    });
+  });
+  it('a copy today’s rule made is kept as it was through a run whose codec answer wants none', async () => {
+    const lib = library(VP9_4K(60));
+    const first = lib.open(() => TWO_CORES);
+    await vi.waitFor(() => {
+      expect(state(first)).toMatchObject({ state: 'preparing', required: true });
+    });
+    lib.finish();
+    await vi.waitFor(() => {
+      expect(first.readyFor('source')).toEqual({ mediaId: 'copy', message: null });
+    });
+    first.close();
+    const made = keptOf(lib.kept()).get('source');
+    expect(made).toMatchObject({ required: true, readyId: 'copy', copySha: COPY_SHA, stopped: false });
+    // VP9 power-efficient, AV1 not: the gate is on, and wants no copy of this video. The original plays; the copy is
+    // neither stopped, deleted nor turned into another kind.
+    const codecRun = lib.open(() => fast({ 'vp9-8': true, 'av1-8': false }));
+    expect(state(codecRun)).toMatchObject({ state: 'not-needed', readyMediaId: 'source' });
+    expect(codecRun.readyFor('source')).toEqual({ mediaId: 'source', message: null });
+    expect(codecRun.stop('source')).toBe(false);
+    expect(codecRun.sourceOf('copy')).toBe('source');
+    await new Promise((resolve) => setTimeout(resolve, 30));
+    codecRun.close();
+    expect(lib.queued).toHaveLength(1);
+    expect(keptOf(lib.kept()).get('source')).toEqual(made);
+    const slowRun = lib.open(() => TWO_CORES);
     expect(slowRun.readyFor('source')).toEqual({ mediaId: 'copy', message: null });
   });
 });

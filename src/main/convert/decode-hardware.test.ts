@@ -7,6 +7,7 @@ import {
   DECODE_PROFILE_NAMES,
   DECODE_PROFILES,
   DecodeHardware,
+  decodeHardwareLine,
   decodeProfileOf,
 } from './decode-hardware';
 
@@ -94,6 +95,17 @@ describe('the answer kept for the run', () => {
     kept.tell({ 'vp9-8': true });
     expect(kept.now).toEqual({ 'vp9-8': false });
     expect(Object.isFrozen(kept.now)).toBe(true);
+  });
+});
+
+describe("the answer's line in the log", () => {
+  it('names every profile as Chromium said it, or that it could not be told', () => {
+    expect(decodeHardwareLine({ 'h264-8': true, 'vp9-8': false })).toBe(
+      'Video codecs this computer decodes at 2160p60, as Chromium said (power-efficient = hardware): h264-8 hardware, hevc-8 not said, hevc-10 not said, vp9-8 software, vp9-10 not said, av1-8 not said, av1-10 not said',
+    );
+    expect(decodeHardwareLine(null)).toBe(
+      'Which video codecs this computer decodes in hardware could not be told: lighter copies keep the whole-computer rule',
+    );
   });
 });
 

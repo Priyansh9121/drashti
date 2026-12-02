@@ -195,3 +195,61 @@ describe('this computer, as the copies judge it', () => {
     });
   });
 });
+
+describe('slow computers keep their copy, whatever Chromium says of codecs', () => {
+  const every = (efficient: boolean): DecodeAnswer => ({
+    'h264-8': efficient,
+    'hevc-8': efficient,
+    'hevc-10': efficient,
+    'vp9-8': efficient,
+    'vp9-10': efficient,
+    'av1-8': efficient,
+    'av1-10': efficient,
+  });
+  const machines = [
+    { name: 'the whole GPU in software', computer: { logicalCores: 8, softwareVideo: true } },
+    { name: 'one core', computer: { logicalCores: 1, softwareVideo: false } },
+    { name: 'two cores with a real graphics chip', computer: { logicalCores: 2, softwareVideo: false } },
+  ];
+  const answers = [
+    { name: 'every codec in hardware', decodes: every(true) },
+    { name: 'none in hardware', decodes: every(false) },
+    { name: 'not known', decodes: null },
+  ];
+  const files = [
+    { codec: 'h264', width: 3840, height: 2160, fps: 60, plan: { width: 1920, height: 1080 } },
+    { codec: 'hevc', width: 3840, height: 2160, fps: 25, plan: { width: 1920, height: 1080 } },
+    { codec: 'vp9', width: 2560, height: 1440, fps: 30, plan: { width: 1920, height: 1080 } },
+    { codec: 'av1', width: 2160, height: 3840, fps: null, plan: { width: 1080, height: 1920 } },
+    { codec: 'h264', width: 1920, height: 1200, fps: 60, plan: { width: 1728, height: 1080 } },
+    { codec: 'prores', width: 4096, height: 2160, fps: 60, plan: { width: 1920, height: 1012 } },
+    { codec: 'h264', width: 1920, height: 1080, fps: 60, plan: null },
+  ];
+  for (const machine of machines)
+    for (const answer of answers)
+      it(`${machine.name}, ${answer.name}: today’s copy of every video above 1080p`, () => {
+        const computer: ProxyComputer = { ...machine.computer, decodes: answer.decodes };
+        for (const file of files) {
+          const info = video(file.codec, file.width, file.height);
+          expect(proxyPlan(info, computer, file.fps)).toEqual(
+            file.plan ? { ...file.plan, target: 'mp4' } : null,
+          );
+          // The same plan today's rule makes without any codec facts.
+          expect(proxyPlan(info, computer, file.fps)).toEqual(proxyPlan(info, machine.computer));
+        }
+      });
+  it('judges a two-core PC with a real graphics chip slow, whatever Chromium says of its codecs', () => {
+    const computer = judgeComputer({ gpu_compositing: 'enabled', video_decode: 'enabled' }, 2, every(true));
+    expect(computer).toEqual({ logicalCores: 2, softwareVideo: false, decodes: every(true) });
+    expect(proxyPlan(video('vp9', 2560, 1440), computer, 30)).toEqual({
+      width: 1920,
+      height: 1080,
+      target: 'mp4',
+    });
+    expect(proxyPlan(video('h264', 3840, 2160), computer, 60)).toEqual({
+      width: 1920,
+      height: 1080,
+      target: 'mp4',
+    });
+  });
+});
