@@ -14,7 +14,7 @@ import {
   relaunchApp,
 } from './helpers';
 import { CI_WINDOW, liveColumnToTop } from './window-size';
-import { EXPECTED_LIVE_TOOLS, selectLiveTool } from './live-tools';
+import { EXPECTED_LIVE_TOOLS, expectProToolInventory, selectLiveTool } from './live-tools';
 
 /*
  * Help on demand (alpha.24, the owner's "we also want a really innovative and non-congusted UI"): the status bar's Help
@@ -332,7 +332,15 @@ test('nothing moves as the keys come and go: Help off, Alt held and Help on draw
       if (mode === 'pro') await expect(undoLine.getByRole('button', { name: /^Undo/u })).toBeVisible();
       // Measured once the resize has settled (the Mac's CI once read the boxes 17 ms after it, mid-layout).
       const atRest = await settledButtons(win, size);
-      expect(atRest.length, `${where}: what is measured`).toBeGreaterThanOrEqual(mode === 'pro' ? 14 : 8);
+      // Pro Mode's 14 less the bar's Ticker clear (F7), which went with the ticker after alpha.25 (layer-clears.ts,
+      // 37eb236f7). Simple Mode's bar never had it (Slide, Background and Audio only), so its 8 stand.
+      expect(atRest.length, `${where}: what is measured`).toBeGreaterThanOrEqual(mode === 'pro' ? 13 : 8);
+      // And Pro Mode's one-layer clears by name, exactly: the Ticker's gone, each other one still measured.
+      if (mode === 'pro')
+        expect(
+          atRest.map((b) => b.slice(0, b.indexOf(': '))).filter((name) => /^Clear (?!all)/u.test(name)),
+          `${where}: the bar's one-layer clears`,
+        ).toEqual(['Clear slide', 'Clear background', 'Clear audio', 'Clear messages']);
       // Alt held for a look: the keys come, and nothing moves all the while it is held.
       await win.keyboard.down('Alt');
       await expect.poll(() => seen(nextKey), { message: `${where}: Next's key shown with Alt` }).toBe(true);
@@ -404,6 +412,9 @@ for (const mode of ['pro', 'simple'] as const)
         await chooseMenuItem(app, 'switch-mode');
         await expect(win.getByTestId('simple-mode')).toBeVisible();
       }
+      // Pro Mode's rail holds exactly the tools EXPECTED_LIVE_TOOLS names, in order, so neither Show a Window nor Show a
+      // Stream Link, which went after alpha.25 (37eb236f7): s60-helpcount's sections by name, as the rail draws them.
+      if (mode === 'pro') await expectProToolInventory(win);
       await selectLiveTool(win, tool.id);
       await expect(win.getByTestId('timers').getByTestId('timer-show')).toHaveCount(
         tool.id === 'timers' ? 1 : 0,
