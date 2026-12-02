@@ -1,3 +1,4 @@
+import { spawn } from 'node:child_process';
 import { describe, expect, it, type Mock, vi } from 'vitest';
 import { youtubeSelfTest } from './links/youtube-selftest';
 import { windowsInstaller } from './update/installer';
@@ -57,6 +58,13 @@ describe("a program's error at the edges of Drashti is heard, never thrown in Ma
     state.warnings.length = 0;
     const installer = windowsInstaller({ self: null, signatures: {} as never });
     expect(installer.atQuit('C:\\Placeholder\\update.exe')).toEqual({ ok: true });
+    // Started as before: on its own, so it outlives Drashti's quit (detached), with no window and nothing piped
+    // (hardening's review of forkerrors, NIT-2).
+    expect(vi.mocked(spawn).mock.calls.at(-1)).toEqual([
+      'C:\\Placeholder\\update.exe',
+      ['--updated', '/S'],
+      { detached: true, stdio: 'ignore', windowsHide: true },
+    ]);
     const child = last();
     expect(child.unref).toHaveBeenCalledTimes(1);
     // An antivirus took the file between the check and the run: Node says so a moment after spawn returns.
