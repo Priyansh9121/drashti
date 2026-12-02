@@ -1,6 +1,7 @@
 import { mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import type * as ChildProcess from 'node:child_process';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { STREAM_PRESETS } from '../../../shared/stream';
 import { AUDIO_TRACK, MkvWriter, VIDEO_TRACK } from './mkv';
@@ -8,10 +9,10 @@ import { StreamPipeline } from './pipeline';
 
 /*
  * What a stall of the stream worker's own process puts in the stream (the lead's ruling on the PCM control, 2 Dec
- * 2026): is a 26-44 ms stall of the receiving utility process (52.9 ms the worst CI's Mac showed) seen or heard? The
- * worker takes the picture page's pictures and the sound page's sound from two ports. FFmpeg reads what it is given
- * from a pipe (-f matroska -i pipe:0) at the times written in it, not as it comes: the stream's timeline is the
- * pipeline's own, its sound frames in the order taken, and one picture (the last one taken) for every 1/fps s of
+ * 2026): is a 26-44 ms stall of the receiving utility process (56.3 ms the longest wait kept from CI's Mac) heard or
+ * seen? The worker takes the picture page's pictures and the sound page's sound from two ports. FFmpeg reads what it
+ * is given from a pipe (-f matroska -i pipe:0) at the times written in it, not as it comes: the stream's timeline is
+ * the pipeline's own, its sound frames in the order taken, and one picture (the last one taken) for every 1/fps s of
  * sound. Here FFmpeg is a stand-in that takes everything, and each block the pipeline writes for it is kept: that is
  * what the stream is made of.
  *
@@ -21,12 +22,15 @@ import { StreamPipeline } from './pipeline';
  *
  * The sound is untouched by such a stall (every render once, in order, no silence: the encoder's silence waits
  * 300 ms), and the pictures are only chosen differently while it lasts: within two frames of the run's median through
- * 60 ms, inside the recording's tolerance, and the same as without it once it has passed. Longer stalls were tried
- * on 2 Dec too: from 64 ms, a picture can be three frames (100 ms) from the median (reports/n-avfade27.md).
+ * 60 ms, inside the recording's tolerance, and the same as without it once it has passed. That is the stall's own
+ * share, every other spread of a recording's pictures at zero here: from 44 ms it uses a second frame, which leaves
+ * 16.7 ms of the tolerance for the rest (mount's R4). Longer stalls were tried on 2 Dec too: from 64 ms, a picture can
+ * be three frames (100 ms) from the median (reports/n-avfade27.md). The PCM control's receiver verdict is held at 60 ms
+ * by this test (tests/e2e/video-cue-audio-queue.spec.ts).
  */
 
 vi.mock('node:child_process', async (importOriginal) => {
-  const actual = await importOriginal<typeof import('node:child_process')>();
+  const actual = await importOriginal<typeof ChildProcess>();
   const { EventEmitter } = await import('node:events');
   const { PassThrough, Writable } = await import('node:stream');
   return {
@@ -166,7 +170,7 @@ const furthest = (xs: number[]) => {
   return xs.reduce((a, b) => (Math.abs(b - middle) > Math.abs(a) ? b - middle : a), 0);
 };
 
-describe("a stall of the stream worker's own process (the PCM control's 26-44 ms, 52.9 ms the worst on CI's Mac)", () => {
+describe("a stall of the stream worker's own process (the PCM control's 26-44 ms, 56.3 ms the longest kept from CI's Mac)", () => {
   beforeEach(() => {
     vi.useFakeTimers({ toFake: ['Date', 'setTimeout', 'clearTimeout', 'setInterval', 'clearInterval'] });
     vi.setSystemTime(new Date('2026-12-02T11:00:00Z'));
