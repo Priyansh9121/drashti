@@ -299,11 +299,6 @@ function MediaFiles({ platform }: { platform: string }) {
   const marked = useMedia((s) => s.marked);
   const anchorId = useMedia((s) => s.anchorId);
   const listRef = useRef<HTMLUListElement>(null);
-  useListMotion(
-    listRef,
-    media.map((m) => m.id),
-    mediaView(dropOnly),
-  );
   const [view, setView] = useState({ top: 0, height: 800 });
   // The chosen row is taller while a playlist is open: Add to playlist has a line under it.
   const playlistOpen = usePlaylistOpen();
@@ -313,6 +308,9 @@ function MediaFiles({ platform }: { platform: string }) {
     [media, playlistOpen, chosenId],
   );
   const layout = useMemo(() => layoutRows(heights), [heights]);
+  // Its rows measured only when they can have moved, never on a scroll (structure-motion.ts, review S3).
+  const rowIds = useMemo(() => media.map((m) => m.id), [media]);
+  useListMotion(listRef, rowIds, mediaView(dropOnly), 'data-structure-row', layout);
   const { start, end } = visibleRows(layout, view.top, view.height, MARGIN);
   const markedSet = new Set(marked);
   // Many chosen at once (Session 44): a box dragged from an empty place (rows by their places), Cmd-A.
