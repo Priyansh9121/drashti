@@ -43,6 +43,7 @@ import {
   slideEditorWindow,
   slidesOf,
   editorGroup,
+  videoMiddle,
   windowShowing,
 } from './helpers';
 import {
@@ -647,6 +648,22 @@ async function mkdirAndShot(page: Page, name: string) {
   mkdirSync(folder, { recursive: true });
   await letTimePass(page, 700, 'the docs’ picture: the stream’s page settles');
   await page.screenshot({ path: join(folder, `${name}.png`), scale: 'css', animations: 'disabled' });
+}
+
+/** The colour in the middle of a docs' picture as saved, as [r, g, b]: the page reads its PNG back. */
+function pictureMiddle(page: Page, name: string): Promise<number[]> {
+  const png = readFileSync(join(folder, `${name}.png`)).toString('base64');
+  return page.evaluate(async (data) => {
+    const bytes = Uint8Array.from(atob(data), (c) => c.charCodeAt(0));
+    const picture = await createImageBitmap(new Blob([bytes], { type: 'image/png' }));
+    const c = document.createElement('canvas');
+    c.width = 32;
+    c.height = 18;
+    const g = c.getContext('2d');
+    if (!g) return [];
+    g.drawImage(picture, 0, 0, 32, 18);
+    return [...g.getImageData(16, 9, 1, 1).data.slice(0, 3)];
+  }, png);
 }
 
 test('converting media: the Media tab during conversion and after it finishes', async () => {
@@ -2194,7 +2211,22 @@ test('Zoom: the window for Zoom with the stream’s picture (Session 48; Show a 
     )
     .toBe('on');
   await letTimePass(zoom, 2000, 'the docs’ picture: the camera and the lower third settle');
+  // Not black (alpha.26's picture run on the CI Mac saved a black zoom-window.png, and this test passed). The middle
+  // is the camera, Chromium's fake one: green, its darker green's brightest part about 130 of 255; black reads 0.
+  const NOT_BLACK = 64;
+  const brightest = (rgb: number[] | null) => Math.max(0, ...(rgb ?? []));
+  await expect
+    .poll(async () => brightest(await videoMiddle(zoom)), {
+      message: 'the middle of the window for Zoom’s video is the camera, not black',
+      timeout: 30_000,
+    })
+    .toBeGreaterThan(NOT_BLACK);
   await mkdirAndShot(zoom, 'zoom-window');
+  // And the picture as saved: a page's screenshot can miss a video the page itself still plays.
+  expect(
+    brightest(await pictureMiddle(zoom, 'zoom-window')),
+    'the middle of zoom-window.png',
+  ).toBeGreaterThan(NOT_BLACK);
   await app.evaluate(({ BrowserWindow }) => {
     BrowserWindow.getAllWindows()
       .find((w) => w.webContents.getURL().includes('zoom.html'))
