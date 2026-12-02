@@ -53,6 +53,11 @@ export function pathFromReference(reference: string): string {
     if (/^\/{4,}[^/]/u.test(rest)) return safeDecode(`//${rest.replace(/^\/+/u, '')}`);
     if (host !== '' && host.toLowerCase() !== 'localhost' && !/^[a-z]:$/iu.test(host))
       return safeDecode(`//${rest.slice(2)}`);
+    // One whose path starts with "?" after its slashes (file:/\\?\UNC\host\…) is a share's long name to a reader
+    // that keeps backslashes, and a query to a URL reader (security PATH-4, review2 N4): kept as written, which
+    // isNetworkPath refuses, so it is never looked at.
+    const read = rest.replace(/[\t\n\r]/gu, '');
+    if (/^(?:[\\/]{2}localhost)?[\\/]*\?/iu.test(read)) return safeDecode(read);
     try {
       return fileURLToPath(ref);
     } catch {
@@ -67,11 +72,13 @@ export function pathFromReference(reference: string): string {
 /**
  * A path to a file on another computer (security PATH-3): \\host\share, //host/share, a Windows \\?\ or \\.\
  * device path, or one starting \??\, which Windows reads as its own name for a file (\??\UNC\host\share; PATH-4
- * review). A reference from an imported document is never opened there: on Windows that signs in to the other
- * computer with this user's credentials. Only a file of its name found here is used.
+ * review). So is one that starts with "?", \?\ or \.\: such a device name with a separator taken by a file URL
+ * (file:/\\?\UNC\host\…; PATH-4 review2 N4), never a file of this computer's. A reference from an imported
+ * document is never opened there: on Windows that signs in to the other computer with this user's credentials.
+ * Only a file of its name found here is used.
  */
 export function isNetworkPath(path: string): boolean {
-  return /^(?:[\\/]{2}|[\\/]\?\?[\\/])/u.test(path);
+  return /^(?:[\\/]{2}|[\\/]?\?|[\\/]\.[\\/])/u.test(path);
 }
 
 function safeDecode(s: string): string {
