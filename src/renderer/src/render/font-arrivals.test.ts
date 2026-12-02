@@ -1,4 +1,3 @@
-import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import type { FontHeights } from '../../../shared/first-line';
 import { LOWER_THIRD_FONT_CHOICES } from '../../../shared/lower-third-fonts';
@@ -56,7 +55,7 @@ function deck(runs: Partial<TextRun>[], fontFamily: string | null = 'Arial', lan
       lineHeight: 1.2,
       shadow: false,
     },
-  } as TextElement;
+  };
 }
 
 /** The font lists deckWordsShift measures for a box (its first and last lines' first words'), as it asks for them. */
@@ -184,26 +183,18 @@ describe('never ignored: anything but the studio’s faces alone (U2)', () => {
   });
 });
 
-/** The operator window's own words' font list (styles/app.css --font-sans), as the page's CSS gives it. */
-function windowFont(): string {
-  const css = readFileSync(new URL('../styles/app.css', import.meta.url), 'utf8');
-  const list = /--font-sans:\s*([^;]+);/u.exec(css)?.[1];
-  expect(list, '--font-sans in styles/app.css').toBeDefined();
-  return list ?? '';
-}
-
 describe('words drawn only in Drashti’s own fonts are in none of the studio’s (U3)', () => {
   const LANGS = Object.keys(LANG_FONT_STACK) as (keyof typeof LANG_FONT_STACK)[];
   // AudienceBox's and a layout's words (fontFamilyFor(null, null)), the captions' (fontFamilyFor(null, language)), a
-  // layout's language lines (LANG_FONT_STACK), a stage message's, and the status bar's (the window's --font-sans).
+  // layout's language lines (LANG_FONT_STACK) and a stage message's. The status bar's (the window's --font-sans, in
+  // styles/app.css) is read on the Node side, in src/main/window-font.test.ts: a renderer's tests have no Node.
   const LISTS: [string, string][] = [
     ...LANGS.map((lang): [string, string] => [`LANG_FONT_STACK.${lang}`, LANG_FONT_STACK[lang]]),
     ...LANGS.filter((lang) => lang !== 'default').map((lang): [string, string] => [
       `fontFamilyFor(null, ${lang})`,
-      fontFamilyFor(null, lang as Exclude<typeof lang, 'default'>),
+      fontFamilyFor(null, lang),
     ]),
     ['fontFamilyFor(null, null)', fontFamilyFor(null, null)],
-    ['--font-sans', windowFont()],
   ];
 
   it.each(LISTS)('%s: each of its families is still heard', (_, list) => {
