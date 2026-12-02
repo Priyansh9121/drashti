@@ -1,9 +1,91 @@
-import { useRef } from 'react';
+import { useLayoutEffect, useRef, useState } from 'react';
 import type { KeyboardEvent } from 'react';
 import { IconButton } from '../ui/Button';
+import { ChevronDown, ChevronUp } from '../ui/icons';
 import type { RovingToolKey, ToolId } from './tool-dock-state';
 import { nextRovingTool } from './tool-dock-state';
 import { TOOL_BY_ID } from './live-tools';
+
+/** The rail's padding above its first tool (py-1), a tool's height (a 32 px button), and one tool and its gap. */
+const RAIL_PAD = 4;
+const RAIL_TOOL = 32;
+export const RAIL_STEP = RAIL_TOOL + 2;
+
+/** What the rail's two steps do now (alpha.27, N02): drawn at all, and each one able to move the rail. */
+export interface RailSteps {
+  show: boolean;
+  up: boolean;
+  down: boolean;
+}
+
+const NO_STEPS: RailSteps = { show: false, up: false, down: false };
+
+/**
+ * The steps, from what the rail measures: its tools' height (`tools`, the scroller's scrollHeight), the room the dock
+ * gives the rail (`room`: the column around the scroller and its steps, whose height never depends on whether they are
+ * drawn, so drawing them cannot take them away again), how far it is scrolled (`top`) and how much of it is seen
+ * (`seen`). Only while LIVE stands does the rail scroll on its own; otherwise the whole column scrolls, with its bar.
+ */
+export function railSteps(m: {
+  standing: boolean;
+  tools: number;
+  room: number;
+  top: number;
+  seen: number;
+}): RailSteps {
+  if (!m.standing || m.tools <= m.room) return NO_STEPS;
+  return { show: true, up: m.top > 0.5, down: m.top + m.seen < m.tools - 0.5 };
+}
+
+/** Where one step takes the rail: one tool further up or down, never past either end. */
+export function stepTop(m: { top: number; tools: number; seen: number }, way: 'up' | 'down'): number {
+  const end = Math.max(0, m.tools - m.seen);
+  return Math.min(end, Math.max(0, m.top + (way === 'down' ? RAIL_STEP : -RAIL_STEP)));
+}
+
+/** Which of `count` tools are wholly in view with the rail scrolled to `top`, `seen` px of it showing. */
+export function toolsInView(count: number, top: number, seen: number): number[] {
+  const shown: number[] = [];
+  for (let i = 0; i < count; i += 1) {
+    const from = RAIL_PAD + i * RAIL_STEP;
+    if (from >= top && from + RAIL_TOOL <= top + seen) shown.push(i);
+  }
+  return shown;
+}
+
+/**
+ * One of the rail's two steps (alpha.27, N02): a route to tools out of view for a mouse without a wheel. Never a Tab
+ * stop, and a press takes no focus, so the keyboard stays where it was and the tools' own Tab stop and arrow keys are
+ * unchanged. At its end it is disabled, not taken away, so nothing under the pointer moves. Drawn as the tools are, with
+ * an edge of the system's own colours in forced colours.
+ */
+export function RailStep({
+  way,
+  enabled,
+  onStep,
+}: {
+  way: 'up' | 'down';
+  enabled: boolean;
+  onStep: (way: 'up' | 'down') => void;
+}) {
+  return (
+    <IconButton
+      icon={way === 'up' ? ChevronUp : ChevronDown}
+      label={way === 'up' ? 'Scroll tools up' : 'Scroll tools down'}
+      size="sm"
+      variant="ghost"
+      tooltipSide={way === 'up' ? 'bottom' : 'top'}
+      data-testid={`tool-steps-${way}`}
+      tabIndex={-1}
+      disabled={!enabled}
+      className="forced-colors:border-[ButtonText] forced-colors:disabled:border-[GrayText] forced-colors:disabled:text-[GrayText]"
+      onMouseDown={(event) => {
+        event.preventDefault();
+      }}
+      onClick={() => onStep(way)}
+    />
+  );
+}
 
 export function ToolRail({
   eligible,
@@ -24,8 +106,45 @@ export function ToolRail({
   onSelect: (id: ToolId) => void;
   registerTrigger: (id: ToolId, node: HTMLButtonElement | null) => void;
 }) {
+  const column = useRef<HTMLDivElement>(null);
   const rail = useRef<HTMLDivElement>(null);
   const triggers = useRef(new Map<ToolId, HTMLButtonElement>());
+  const [steps, setSteps] = useState<RailSteps>(NO_STEPS);
+  // Measured as the rail is laid out, and again as its room, its tools or its scroll change (N02).
+  useLayoutEffect(() => {
+    const box = column.current;
+    const scroller = rail.current;
+    if (!box || !scroller) return;
+    const measure = () => {
+      const next = railSteps({
+        standing,
+        tools: scroller.scrollHeight,
+        room: box.clientHeight,
+        top: scroller.scrollTop,
+        seen: scroller.clientHeight,
+      });
+      setSteps((prev) =>
+        prev.show === next.show && prev.up === next.up && prev.down === next.down ? prev : next,
+      );
+    };
+    measure();
+    const resized = new ResizeObserver(measure);
+    resized.observe(box);
+    resized.observe(scroller);
+    scroller.addEventListener('scroll', measure, { passive: true });
+    return () => {
+      resized.disconnect();
+      scroller.removeEventListener('scroll', measure);
+    };
+  }, [standing, eligible.length]);
+  const step = (way: 'up' | 'down') => {
+    const scroller = rail.current;
+    if (!scroller) return;
+    scroller.scrollTop = stepTop(
+      { top: scroller.scrollTop, tools: scroller.scrollHeight, seen: scroller.clientHeight },
+      way,
+    );
+  };
   const reveal = (button: HTMLButtonElement) => {
     const scroller = rail.current;
     if (!scroller) return;
@@ -62,48 +181,64 @@ export function ToolRail({
     button?.focus({ preventScroll: true });
     if (button) reveal(button);
   };
+  // A step's own 40 px strip continues the rail's edge beside it.
+  const strip = 'flex w-10 shrink-0 justify-center border-r border-line';
   return (
-    <div
-      ref={rail}
-      role="toolbar"
-      aria-label="Tools"
-      aria-orientation="vertical"
-      data-testid="tool-rail-scroll"
-      data-space-next=""
-      // While LIVE stands it scrolls up and down on its own, with no bar of its own: Windows' thin bar (11 px) would leave
-      // 22 px across the 40 px rail for its 32 px buttons, and it would scroll sideways (CI run 46808692068). The wheel,
-      // a drag on a trackpad and the arrow keys (reveal) still scroll it; a button cut at its edge says there is more.
-      className={`flex w-10 shrink-0 flex-col items-center gap-0.5 border-r border-line px-[3px] py-1 ${standing ? 'min-h-0 overflow-y-auto [scrollbar-width:none]' : ''}`}
-      onKeyDown={keys}
-    >
-      {eligible.map((id) => {
-        const tool = TOOL_BY_ID[id];
-        const open = selected === id;
-        return (
-          <IconButton
-            key={id}
-            icon={tool.icon}
-            label={`${open ? 'Close' : 'Open'} ${tool.name} tool`}
-            aria-label={tool.name}
-            size="md"
-            variant={open ? 'secondary' : 'ghost'}
-            data-testid={`tool-rail-${id}`}
-            aria-expanded={open}
-            aria-controls={open ? bodyId(id) : undefined}
-            tabIndex={roving === id ? 0 : -1}
-            ref={(node) => {
-              if (node) triggers.current.set(id, node);
-              else triggers.current.delete(id);
-              registerTrigger(id, node);
-            }}
-            onFocus={(event) => {
-              onFocusTool(id);
-              reveal(event.currentTarget);
-            }}
-            onClick={() => onSelect(id)}
-          />
-        );
-      })}
+    // The rail's column: its height is the dock's (it never depends on the steps), the tools scroll inside it.
+    <div ref={column} className={`flex shrink-0 flex-col ${standing ? 'min-h-0' : ''}`}>
+      {steps.show && (
+        <div className={strip}>
+          <RailStep way="up" enabled={steps.up} onStep={step} />
+        </div>
+      )}
+      <div
+        ref={rail}
+        role="toolbar"
+        aria-label="Tools"
+        aria-orientation="vertical"
+        data-testid="tool-rail-scroll"
+        data-space-next=""
+        // While LIVE stands it scrolls up and down on its own, with no bar of its own: Windows' thin bar (11 px) would leave
+        // 22 px across the 40 px rail for its 32 px buttons, and it would scroll sideways (CI run 46808692068). The wheel,
+        // a drag on a trackpad and the arrow keys (reveal) still scroll it, and so do its two steps while it overflows.
+        // In its column it fills the dock's height as it did beside the drawer (its edge runs the whole way down).
+        className={`flex w-10 shrink-0 flex-col items-center gap-0.5 border-r border-line px-[3px] py-1 ${standing ? 'min-h-0 flex-1 overflow-y-auto [scrollbar-width:none]' : 'grow'}`}
+        onKeyDown={keys}
+      >
+        {eligible.map((id) => {
+          const tool = TOOL_BY_ID[id];
+          const open = selected === id;
+          return (
+            <IconButton
+              key={id}
+              icon={tool.icon}
+              label={`${open ? 'Close' : 'Open'} ${tool.name} tool`}
+              aria-label={tool.name}
+              size="md"
+              variant={open ? 'secondary' : 'ghost'}
+              data-testid={`tool-rail-${id}`}
+              aria-expanded={open}
+              aria-controls={open ? bodyId(id) : undefined}
+              tabIndex={roving === id ? 0 : -1}
+              ref={(node) => {
+                if (node) triggers.current.set(id, node);
+                else triggers.current.delete(id);
+                registerTrigger(id, node);
+              }}
+              onFocus={(event) => {
+                onFocusTool(id);
+                reveal(event.currentTarget);
+              }}
+              onClick={() => onSelect(id)}
+            />
+          );
+        })}
+      </div>
+      {steps.show && (
+        <div className={strip}>
+          <RailStep way="down" enabled={steps.down} onStep={step} />
+        </div>
+      )}
     </div>
   );
 }
