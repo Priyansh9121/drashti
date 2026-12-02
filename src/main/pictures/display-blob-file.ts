@@ -1,6 +1,7 @@
 import type { DownloadItem, Event, Session, WebContents } from 'electron';
 import { isAbsolute } from 'node:path';
 import { MAX_DISPLAY_COPY_BYTES, type DisplayCopyBlob } from '../../shared/pictures';
+import { decidesItsOwnDownloads } from '../windows/electron-hardening';
 
 interface PendingFile {
   contents: WebContents;
@@ -43,6 +44,9 @@ export class DisplayBlobFiles {
   private closed = false;
 
   constructor(private readonly pages: Session) {
+    // Every Session refuses every download from when it is made (windows/electron-hardening.ts): this one decides its
+    // own, below, and refuses all but the file Main asked for (security ELEC-4).
+    decidesItsOwnDownloads(pages);
     pages.on('will-download', this.willDownload);
   }
 
