@@ -115,7 +115,10 @@ describe('every window’s page: devTools off when packaged (ELEC1-A’s guard)'
       if (e.isDirectory()) return sources(path);
       return e.name.endsWith('.ts') && !e.name.endsWith('.test.ts') ? [path] : [];
     });
-  const files = sources(MAIN).map((path) => ({ name: relative(MAIN, path), text: readFileSync(path, 'utf8') }));
+  const files = sources(MAIN).map((path) => ({
+    name: relative(MAIN, path),
+    text: readFileSync(path, 'utf8'),
+  }));
 
   /** Each webPreferences given in `text` (as a property, or a variable with its type): the expression's start. */
   function preferencesIn(text: string): string[] {
@@ -154,9 +157,10 @@ describe('every window’s page: devTools off when packaged (ELEC1-A’s guard)'
       const own = /\bdevTools:\s*!packaged\(\)/u.test(p);
       // Never turned on again after secureWebPreferences: only its own rule says devTools.
       const sets = /\bdevTools\s*:/u.test(p);
-      expect(name === join('windows', 'web-preferences.ts') || (secure && !sets) || own, `${name}: ${p}`).toBe(
-        true,
-      );
+      expect(
+        name === join('windows', 'web-preferences.ts') || (secure && !sets) || own,
+        `${name}: ${p}`,
+      ).toBe(true);
     }
   });
 });
