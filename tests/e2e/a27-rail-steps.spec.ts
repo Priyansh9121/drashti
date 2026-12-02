@@ -167,7 +167,10 @@ test('the Tools rail’s steps: only where LIVE stands and the rail overflows wi
     const live = win.getByRole('complementary', { name: 'Live', exact: true });
     const down = win.getByTestId('tool-steps-down');
     const up = win.getByTestId('tool-steps-up');
-    const tool = (id: string) => win.getByTestId(`tool-rail-${id}`);
+    const tool = (id: string | undefined) => {
+      if (id === undefined) throw new Error('One of the rail’s eleven tools');
+      return win.getByTestId(`tool-rail-${id}`);
+    };
 
     // Every tool fits in a tall window: no steps.
     const tall = await railAt(app, win, 1200);
