@@ -319,6 +319,8 @@ test('the operator window and its panels', async () => {
   // what is under it scrolls: at 720 high the words' first lines were hidden under it, the heading too).
   await win.setViewportSize({ width: 1280, height: 1000 });
   await toTop();
+  // Its heading is in the Messages tool's body, one body open at a time under the rail (running() left it chosen).
+  await openSection(win, 'messages');
   await win.getByTestId('what-is-this-messages').click();
   const card = win.getByTestId('what-is-this');
   await expect(card).toBeVisible();
@@ -1273,7 +1275,9 @@ test('Books, timers in the running order, Samvat and tithi (Session 12; the idle
   await shot(win, 'timer-cues');
   await win.getByTestId('timer-cues').getByRole('button', { name: 'Cancel' }).click();
 
-  // Samvat and tithi: the Calendar dialog, and the stage screen's clock, Samvat and quote boxes.
+  // Samvat and tithi: the Calendar dialog, and the stage screen's clock, Samvat and quote boxes. Its button is in the
+  // Timers tool's body, one body open at a time under the rail (running() left Messages chosen).
+  await openSection(win, 'timers');
   await win.getByTestId('open-calendar').click();
   await expect(win.getByTestId('calendar-dialog')).toBeVisible();
   await shot(win, 'calendar-dialog');
@@ -3255,13 +3259,15 @@ test('the Drashti Manual’s pictures: the manual, the guides, the levels, a tim
   await win.getByTestId('sound-mute-video').click();
   await expect(win.getByTestId('sound-mute-video')).not.toHaveText('Muted');
 
-  // A timer's look for the audience.
+  // A timer's look for the audience: from the Timers tool's body, one body open at a time under the rail.
+  await openSection(win, 'timers');
   const timerRow = win.getByTestId('timers').getByTestId('timer-row').first();
   await timerRow.scrollIntoViewIfNeeded();
   await timerRow.getByRole('button', { name: 'How it looks for the audience…' }).click();
   await dialogShot('timer-look', 'manual-timers');
 
-  // A new message's look, in its form: then Cancel.
+  // A new message's look, in its form: then Cancel. From the Messages tool's body, chosen again after Timers.
+  await openSection(win, 'messages');
   const messages = win.getByTestId('messages');
   await messages.scrollIntoViewIfNeeded();
   await messages.getByRole('button', { name: 'New message' }).click();
