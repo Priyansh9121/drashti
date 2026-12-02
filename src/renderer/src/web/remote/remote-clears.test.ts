@@ -21,7 +21,6 @@ describe('the phone’s clears', () => {
       'Background F3',
       'Audio F5',
       'Messages F6',
-      'Ticker F7',
       'Wallpaper F12',
       'Black-out B',
     ]);
@@ -33,11 +32,11 @@ describe('the phone’s clears', () => {
 
   it('follow the layer bar’s clears and the keys sheet’s, so neither can drift from them', () => {
     const list = remoteClears(initialEngineState(), { platform: 'darwin', singleKeys: true });
-    expect(list.slice(1, 6).map((c) => c.action)).toEqual(LAYER_CLEARS.map((c) => c.action));
+    expect(list.slice(1, 5).map((c) => c.action)).toEqual(LAYER_CLEARS.map((c) => c.action));
     const clearing = KEY_GROUPS.find((g) => g.title === 'Clearing the screens')?.actions ?? [];
-    expect(list.slice(0, 6).map((c) => c.action)).toEqual([...clearing]);
+    expect(list.slice(0, 5).map((c) => c.action)).toEqual([...clearing]);
     const covering = KEY_GROUPS.find((g) => g.title === 'Covering the picture')?.actions ?? [];
-    expect(list.slice(6).map((c) => c.action)).toEqual([...covering].reverse());
+    expect(list.slice(5).map((c) => c.action)).toEqual([...covering].reverse());
   });
 
   it('name no key the window no longer answers: with the single-letter keys off, Black-out has none', () => {
@@ -55,7 +54,6 @@ describe('the phone’s clears', () => {
     state.layers = {
       ...emptyLayers(),
       messages: [{ id: 'm', text: 'Placeholder message' }],
-      ticker: { items: [{ id: 't', text: 'Placeholder ticker' }], startedAt: 0 },
     };
     state.blackout = true;
     state.wallpaper = true;
@@ -63,7 +61,6 @@ describe('the phone’s clears', () => {
     expect(list.filter((c) => c.lit).map((c) => c.action)).toEqual([
       'clearAll',
       'clearMessages',
-      'clearTicker',
       'toggleWallpaper',
       'toggleBlackout',
     ]);
@@ -75,6 +72,6 @@ describe('the phone’s clears', () => {
     state.canPutBack = true;
     const list = remoteClears(state, { platform: 'darwin', singleKeys: true });
     expect(list[0]).toMatchObject({ action: 'putBack', words: 'Put it back', key: '', lit: true });
-    expect(list).toHaveLength(8);
+    expect(list).toHaveLength(7);
   });
 });

@@ -1,6 +1,6 @@
 # Drashti on your phone or iPad: a guide for presenters
 
-This guide describes **1.0.0-alpha.23**, where a phone shows the sabha and, in Pro Mode, moves a PowerPoint or a PDF: since alpha.23 everything else is done on Drashti's computer.
+This guide describes **1.0.0-alpha.26**. A phone shows the sabha and, in Pro Mode, moves a PowerPoint or a PDF. Since alpha.23 everything else is done on Drashti's computer.
 
 Live captions are **Trial** and start off. They can slow the screens while on. Ask the operator about a slowdown. The switch is on the Drashti computer.
 
@@ -12,7 +12,7 @@ Since alpha.23 a phone does less than before, the same for every phone, iPad, la
 
 - **In Simple Mode** (on the Drashti computer): the phone shows the **Sabha flow**, what is on the screens and the **Chat**, with no controls. Nothing on it changes the show.
 - **In Pro Mode**: all of that, and it also puts up a PowerPoint or a PDF (a Keynote deck too) from the playlist open on the phone, moves through it with **Next** and **Back**, and can take its slide off the screens.
-- **In neither mode** does a phone play, put up or change videos, pictures, sounds or music, the wallpapers, timers, the stage message, messages or announcements, or change Drashti's set-up. Kirtans, lyrics, a passage from **Books** and presentations of words do not go up from a phone either: the operator puts those up on the computer. Phones no longer send files to Drashti or see playlists shared with them.
+- **In neither mode** does a phone play, put up or change videos, pictures, sounds or music, the wallpapers, timers, the stage message or messages, or change Drashti's set-up. Kirtans, lyrics, a passage from **Books** and presentations of words do not go up from a phone either: the operator puts those up on the computer. Phones no longer send files to Drashti or see playlists shared with them.
 - **A PowerPoint goes as it was made.** Its own videos and sounds (the ones made in the deck) play as they were made when its slide goes up, and a deck with its own slide timings moves on by itself, both just as from the computer. At the deck's end, whether the playlist goes on by itself is the operator's own setting on the computer: **Next** on your phone stops at the last slide. Nothing else on a phone plays, puts up or controls a video or a sound.
 
 ## Once: pair your phone or iPad
@@ -57,14 +57,14 @@ The operator can always change the screens from the computer; your page follows 
 
 ## The chat
 
-**Chat** is one group chat for everyone whose phone is paired with this Drashti computer, as a WhatsApp group is: the operator, the Remote phones and iPads (in Simple Mode too), the Announcements phones, and the phones that scanned the operator's Chat QR code. Everyone in it sees every message and every name. It goes over the mandir's Wi-Fi to the Drashti computer only, never the internet, and it is never on the screens or the stream.
+**Chat** is one group chat for everyone whose phone is paired with this Drashti computer, as a WhatsApp group is: the operator, the Remote phones and iPads (in Simple Mode too), and the phones that scanned the operator's Chat QR code. Everyone in it sees every message and every name. It goes over the mandir's Wi-Fi to the Drashti computer only, never the internet, and it is never on the screens or the stream.
 
 - **The first time**, type your name under **Your name in the chat** and tap **Join the chat**. Everyone sees it above your messages, and your phone remembers it. **Change name**, then **Save name**, changes it. Your name is your own for the day: **Operator** (or anything that reads like it) is the operator's, and a name someone else has today is taken.
 - **The messages**: the newest at the bottom, each with the sender's name above it and the time under it; yours are on the right. The operator's messages, written at the Drashti computer, are marked **On the computer**: a name alone never is. The day's messages are there when you open the chat. Scrolled up to read, **New messages** takes you back down.
 - **To write**: type in **Message** (up to 500 characters, emoji too) and tap **Send**. After a few at once, the page asks you to wait a moment.
 - **To speak instead**: the page says **Tap 🎤 on your keyboard to speak**. Tap the microphone on your phone's keyboard, say the words, and when they are typed, tap **Send**. Drashti never listens to your microphone: your keyboard types what you say (and, depending on your phone, may send your voice to the keyboard's maker, such as Apple or Google, to do it).
 - **A new message from someone else**, while the page is open: an Android phone buzzes, an iPhone or iPad plays a short sound, at most once every few seconds however busy the chat is, and **Chat** shows how many you have not read. On another tab (**Playlist**, say), a banner in place of the page's top line shows who it is from and the words (tap it to open **Chat**). While **Show** is open (and on an iPad, where the show is always beside the rest) there is no banner and no sound, so nothing moves under your finger and nothing is heard in the sabha: an Android phone only buzzes. Neither the buzz nor the sound starts until you have tapped the page once after opening it: phones allow neither before that. With the phone locked, or the browser put away, nothing comes: the messages are there when you open the page again.
-- **From the Chat QR code**: the phone opens **Drashti chat**, a page with the chat alone. It works for today only; tomorrow, scan a new code. A Remote phone needs none: its **Chat** tab is the same chat, and scanning the code never undoes its pairing. An Announcements phone opens the same page with **Open the chat** on its announcements page.
+- **From the Chat QR code**: the phone opens **Drashti chat**, a page with the chat alone. It works for today only; tomorrow, scan a new code. A Remote phone needs none: its **Chat** tab is the same chat, and scanning the code never undoes its pairing.
 - The chat is kept on the Drashti computer for today only. The operator can clear it, and can remove a person from it (that phone is no longer paired).
 
 ## If something is not right
@@ -82,6 +82,6 @@ The operator can always change the screens from the computer; your page follows 
   - "No PowerPoint or PDF is on the screens: put one up from the playlist first." Next, Back or Clear slide with no PowerPoint or PDF up.
   - "A phone cannot play, put up or change videos, pictures or sounds. Use Drashti’s computer."
   - "Phones cannot add files to Drashti or open the files it shares. Use Drashti’s computer." Files go into Drashti on the computer.
-  - "A phone cannot change this. Use Drashti’s computer." Timers (a timer the operator shows over your PowerPoint or PDF too: Next, Back, Clear slide, its slides and the Playlist’s slide rows wait until it is off, and the page says so), messages, the stage, announcements, the screens and setting Drashti up.
+  - "A phone cannot change this. Use Drashti’s computer." Timers (a timer the operator shows over your PowerPoint or PDF too: Next, Back, Clear slide, its slides and the Playlist’s slide rows wait until it is off, and the page says so), messages, the stage, the screens and setting Drashti up.
 
-What the page never does on its own: nothing you look at or zoom on your phone changes the screens. In Simple Mode the phone changes nothing; in Pro Mode it puts up only a PowerPoint or a PDF you tap, and moves only inside it. No phone plays, puts up or changes videos, pictures or sounds, sends or receives files, or changes timers, messages, the stage, announcements or Drashti's set-up: the operator does those on the computer, and the Access List stays on the owner's computer.
+What the page never does on its own: nothing you look at or zoom on your phone changes the screens. In Simple Mode the phone changes nothing; in Pro Mode it puts up only a PowerPoint or a PDF you tap, and moves only inside it. No phone plays, puts up or changes videos, pictures or sounds, sends or receives files, or changes timers, messages, the stage or Drashti's set-up: the operator does those on the computer, and the Access List stays on the owner's computer.

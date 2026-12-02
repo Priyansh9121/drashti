@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { placeName, STREAM_PRESETS, uploadNeededMbps, YOUTUBE_RTMPS_URL } from './stream';
-import { streamKeySchema, streamProfileInputSchema, streamUrlSchema } from './stream-schema';
+import { keyInAddress, streamKeySchema, streamProfileInputSchema, streamUrlSchema } from './stream-schema';
 
 describe('stream settings', () => {
   it('take an rtmps:// or rtmp:// address with no key, query or login in it', () => {
@@ -80,5 +80,36 @@ describe('stream settings', () => {
     expect(STREAM_PRESETS.weak).toMatchObject({ width: 1280, height: 720, fps: 30, videoKbps: 3000 });
     for (const p of Object.values(STREAM_PRESETS))
       expect(p).toMatchObject({ audioKbps: 128, keyframeSeconds: 2, sampleRate: 48_000 });
+  });
+});
+
+describe('a stream key pasted on the end of the address (security SEC-2)', () => {
+  // Made-up keys, put together here so no key-shaped text is kept in the repository (the secret scan).
+  const madeUp = (join: string): string => ['placeholder', 'made', 'up', 'key'].join(join);
+
+  it('is found, with the address the service gave apart from it', () => {
+    const youtube = 'rtmps://a.rtmps.youtube.com/live2';
+    expect(keyInAddress(`${youtube}/${madeUp('-')}`)).toEqual({ address: youtube, key: madeUp('-') });
+    const facebook = 'rtmps://live-api-s.facebook.com:443/rtmp';
+    expect(keyInAddress(` ${facebook}/${madeUp('_')}/ `)).toEqual({ address: facebook, key: madeUp('_') });
+    const local = 'rtmp://127.0.0.1:1935/app/instance';
+    expect(keyInAddress(`${local}/${madeUp('-')}`)).toEqual({ address: local, key: madeUp('-') });
+  });
+
+  it('is not found in an address as services give it, or in what is no stream address', () => {
+    for (const url of [
+      YOUTUBE_RTMPS_URL,
+      'rtmps://live-api-s.facebook.com:443/rtmp/',
+      'rtmp://127.0.0.1:1935/live2',
+      'rtmp://host.example/app/_definst_',
+      'rtmp://host.example/app/short-name',
+      `rtmp://host.example/${madeUp('-')}`,
+      `https://example.com/live2/${madeUp('-')}`,
+      `rtmps://a.rtmps.youtube.com/live2/${madeUp('-')}?x=1`,
+      'rtmps://a.rtmps.youtube.com/live2/has space in it 0000',
+      'nonsense',
+      '',
+    ])
+      expect(keyInAddress(url), url).toBeNull();
   });
 });

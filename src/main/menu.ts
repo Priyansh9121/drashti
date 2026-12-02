@@ -167,8 +167,8 @@ export interface MenuActions {
    */
   help?: { on: boolean; toggle: () => void } | null;
   /**
-   * The Tools menu (Session 60, x36; the owner's "A, More tools + menu"; Pro Mode): Show a Window…, Add a Video Input…,
-   * Picture in Picture… and QR code…, then the Lower Thirds studio, the MIDI controller and OSC, each opening its
+   * The Tools menu (Session 60, x36; the owner's "A, More tools + menu"; Pro Mode): Add a Video Input…, Picture in
+   * Picture… and QR code…, then the Lower Thirds studio, the MIDI controller and OSC, each opening its
    * window in the operator window. Left out (or null): no Tools menu.
    */
   tools?: ((item: ToolsMenuItem) => void) | null;

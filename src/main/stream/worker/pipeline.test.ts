@@ -271,11 +271,18 @@ describe.skipIf(!ffmpegHere(ffmpeg))('the stream pipeline, with FFmpeg', () => {
     const port = await freePort();
     const said: string[] = [];
     const seen: { state: string } = { state: '' };
+    // The pipeline's own (redacted) words with their times, shown only if a wait below times out: whether the
+    // connection's FFmpeg could not start, never had a picture to send, or was never refused (a25 stream timeout).
+    const startedAt = Date.now();
+    const logs: string[] = [];
+    const told = (error: unknown) => {
+      throw new Error(`${String(error)} (state ${seen.state})\n${logs.join('\n')}`, { cause: error });
+    };
     const p = new StreamPipeline({
       status: (st) => {
         seen.state = st.live.state;
       },
-      log: () => undefined,
+      log: (_level, line) => logs.push(`+${String(Date.now() - startedAt)}ms ${line}`),
       connectionLine: (line) => said.push(line),
     });
     await p.start({ ffmpeg, platform: process.platform, preset, encoder: null, caFile: null });
@@ -284,7 +291,7 @@ describe.skipIf(!ffmpegHere(ffmpeg))('the stream pipeline, with FFmpeg', () => {
     try {
       // Nothing listening yet: FFmpeg says it cannot connect, naming the address.
       p.goLive(`rtmp://127.0.0.1:${port}/live2`, KEY);
-      await until('a refused connection', () => seen.state === 'reconnecting');
+      await until('a refused connection', () => seen.state === 'reconnecting').catch(told);
       // Then the listener, which warns of any other stream name than its own (live2/KEY).
       const listening = spawn(
         ffmpeg,
@@ -309,7 +316,7 @@ describe.skipIf(!ffmpegHere(ffmpeg))('the stream pipeline, with FFmpeg', () => {
       listening.stderr.on('data', (d: Buffer) => {
         heard += d.toString();
       });
-      await until('on air', () => seen.state === 'live', 40_000);
+      await until('on air', () => seen.state === 'live', 40_000).catch(told);
       await sleep(1500);
       p.endLive();
     } finally {

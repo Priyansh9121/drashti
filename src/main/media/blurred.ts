@@ -4,6 +4,7 @@ import { mkdir, readdir, readFile, rename, rm, stat } from 'node:fs/promises';
 import { constants, setPriority } from 'node:os';
 import { isAbsolute, join } from 'node:path';
 import { ffmpegEnv } from '../stream/worker/ffmpeg-env';
+import { realPlaceAsync } from './contained';
 
 /*
  * Blurred copies (Session 55, Part 5, the owner's idea D): a photo that does not fill its screen (a phone's
@@ -226,6 +227,8 @@ export class BlurredCopies {
     const target = join(this.dir, `${file.sha256}.jpg`);
     const partial = `${target}.part-${randomUUID()}.jpg`;
     try {
+      // Only a file really inside the media folder (security PATH-10: a restored library's row may lead out of it).
+      if (!(await realPlaceAsync(this.deps.mediaDir, source))?.inside) throw new Error('no picture to read');
       const s = await stat(source);
       if (!s.isFile() || s.size > BLUR_MAX_SOURCE_BYTES) throw new Error('no picture to read');
       await mkdir(this.dir, { recursive: true });

@@ -19,12 +19,10 @@ import { hashToken } from './tokens';
 
 const REMOTE_TOKEN = 'test-made-up-remote-token-desktop-00';
 const STAGE_TOKEN = 'test-made-up-stage-token-desktop-000';
-const POSTER_TOKEN = 'test-made-up-poster-token-desktop-00';
 
 const devices: DeviceAuth[] = [
   { id: 'd-remote', name: 'Placeholder phone', kind: 'remote', tokenHash: hashToken(REMOTE_TOKEN) },
   { id: 'd-stage', name: 'Placeholder tablet', kind: 'stage', tokenHash: hashToken(STAGE_TOKEN) },
-  { id: 'd-poster', name: 'Placeholder poster', kind: 'announcements', tokenHash: hashToken(POSTER_TOKEN) },
 ];
 
 let dir = '';
@@ -164,7 +162,7 @@ const ASKED: [method: string, path: string, body: unknown, op: string, args: unk
     { on: false, confirmed: true, which: 'audience' },
   ],
   ['POST', '/api/v1/switches/stage', { on: true }, 'switch', { on: true, which: 'stage' }],
-  // Media's video inputs and Show a Window….
+  // Media's video inputs.
   ['GET', '/api/v1/video-inputs', undefined, 'inputs', {}],
   [
     'POST',
@@ -188,8 +186,6 @@ const ASKED: [method: string, path: string, body: unknown, op: string, args: unk
     'command',
     { type: 'showInput', inputId: 'in-1' },
   ],
-  ['GET', '/api/v1/windows', undefined, 'windows', {}],
-  ['POST', '/api/v1/windows/show', { id: 'window:7:0' }, 'window.show', { id: 'window:7:0' }],
   // The stage layout every stage screen shows (Session 55).
   ['GET', '/api/v1/stage-layouts', undefined, 'stage.layouts', {}],
   ['POST', '/api/v1/stage-layouts/choose', { layoutId: 'l-1' }, 'stage.layout', { layoutId: 'l-1' }],
@@ -218,11 +214,10 @@ describe('the phone as a full Drashti’s requests (Session 54)', () => {
     expect(requests.map((r) => r.args)).toEqual([{ type: 'showInput', inputId: 'in-1' }]);
   });
 
-  it('are refused to a Stage or Announcements device, and changes taken only by POST', async () => {
+  it('are refused to a Stage device, and changes taken only by POST', async () => {
     const { port, requests } = await start();
     for (const [method, path] of ASKED) {
       expect((await call(port, path, STAGE_TOKEN, method)).status, path).toBe(403);
-      expect((await call(port, path, POSTER_TOKEN, method)).status, path).toBe(403);
       // By GET, a change's path is refused (one that is also a read's path, Media's video inputs, reads).
       if (method === 'POST' && !ASKED.some(([m, p]) => m === 'GET' && p === path))
         expect((await call(port, path, REMOTE_TOKEN, 'GET')).status, path).toBe(405);
@@ -231,6 +226,17 @@ describe('the phone as a full Drashti’s requests (Session 54)', () => {
     expect(
       (await call(port, '/api/v1/switches/everything', REMOTE_TOKEN, 'POST', { on: false })).status,
     ).toBe(404);
+    expect(requests).toEqual([]);
+  });
+
+  it('has no route left for another app’s window (Show a Window…, removed after alpha.25): an old page is told none', async () => {
+    const { port, requests } = await start();
+    for (const route of ['GET /api/v1/windows', 'POST /api/v1/windows/show']) {
+      expect(API_ROUTES).not.toContain(route);
+      const [method, path] = route.split(' ') as ['GET' | 'POST', string];
+      const body = method === 'POST' ? { id: 'window:7:0' } : undefined;
+      expect((await call(port, path, REMOTE_TOKEN, method, body)).status, route).toBe(404);
+    }
     expect(requests).toEqual([]);
   });
 

@@ -8,3 +8,23 @@ id = "drashti-events-out-secret"
 description = "An events out secret (Standard Webhooks: whsec_ and 32 random bytes in base64)"
 regex = '''whsec_[A-Za-z0-9+/]{43}='''
 keywords = ["whsec_"]
+
+# Security SEC-8 (2 Dec 2026): two shapes gitleaks' own rules miss (checked with 8.30.1; its own rules already find
+# a Facebook or Twitch stream key, a 64-hex JSON secret and a .p12 file, which the self-check pins). Tests use
+# made-up values, which the stopwords below name; never allow a real one.
+
+[[rules]]
+id = "drashti-google-oauth-client-secret"
+description = "A Google OAuth client secret (YouTube sign-in)"
+regex = '''GOCSPX-[A-Za-z0-9_-]{28}'''
+keywords = ["gocspx-"]
+
+[[rules]]
+id = "drashti-stream-key-in-address"
+description = "A stream key inside an RTMP or RTMPS address (it belongs in Stream key)"
+regex = '''rtmps?://[A-Za-z0-9.-]+(?::\d+)?/[A-Za-z0-9_.-]+/([A-Za-z0-9_-]{16,})'''
+secretGroup = 1
+entropy = 3.0
+keywords = ["rtmp://", "rtmps://"]
+[[rules.allowlists]]
+stopwords = ["placeholder", "made-up", "plac-ehol"]

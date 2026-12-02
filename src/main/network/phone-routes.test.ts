@@ -10,19 +10,17 @@ import { hashToken } from './tokens';
 
 /*
  * The phone's own requests (Session 55, Part 9) as the network server takes them: each reaches the main process as its
- * op with its arguments (the id from its path), from a Remote only, never a Stage device or the announcements poster.
+ * op with its arguments (the id from its path), from a Remote only, never a Stage device.
  * On this computer only, with a stand-in for the main process; made-up tokens and placeholder ids. Since alpha.23
  * (QA23-PHONE-1, the owner's "Only PPT and PDF") a Remote is refused each, by the network's own process.
  */
 
 const REMOTE_TOKEN = 'test-made-up-remote-token-phone-0000';
 const STAGE_TOKEN = 'test-made-up-stage-token-phone-00000';
-const POSTER_TOKEN = 'test-made-up-poster-token-phone-0000';
 
 const devices: DeviceAuth[] = [
   { id: 'd-remote', name: 'Placeholder phone', kind: 'remote', tokenHash: hashToken(REMOTE_TOKEN) },
   { id: 'd-stage', name: 'Placeholder tablet', kind: 'stage', tokenHash: hashToken(STAGE_TOKEN) },
-  { id: 'd-poster', name: 'Announcements poster', kind: 'announcements', tokenHash: hashToken(POSTER_TOKEN) },
 ];
 
 let dir = '';
@@ -176,11 +174,10 @@ describe('the phone’s own requests (Session 55, Part 9)', () => {
     expect(requests).toEqual([]);
   });
 
-  it('are refused to a Stage device and to the announcements poster, and changes are taken only by POST', async () => {
+  it('are refused to a Stage device, and changes are taken only by POST', async () => {
     const { port, requests } = await start();
     for (const [method, path, body] of ASKED) {
       expect(await call(port, path, STAGE_TOKEN, method, body), path).toBe(403);
-      expect(await call(port, path, POSTER_TOKEN, method, body), path).toBe(403);
       if (method === 'POST' && !READ_TOO.has(path))
         expect(await call(port, path, REMOTE_TOKEN, 'GET'), path).toBe(405);
     }

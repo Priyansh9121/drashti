@@ -5,7 +5,7 @@ import { REPORT_PRIVATE_ATTR } from '../../../shared/report-private';
 import { QrCode } from './QrCode';
 
 /*
- * A QR code carries a pairing code, the Chat QR's code or the poster link's key (alpha.23): Report a Problem's picture
+ * A QR code carries a pairing code or the Chat QR's code (alpha.23): Report a Problem's picture
  * of the window blanks it (main/report/private-parts.ts), as it blanks the chat.
  */
 

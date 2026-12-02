@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto';
-import { existsSync, mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { basename, join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { BLUR_SIDE, BLURRED_DIR, BlurredCopies, blurArgs, removeBlurredOf } from './blurred';
 
@@ -100,6 +100,26 @@ describe('blurred copies (Session 55, Part 5, D)', () => {
     t.copies.want(['a', 'b', 'missing']);
     await t.copies.idle();
     expect(t.runs).toHaveLength(2);
+  });
+
+  it('are never made from a file outside the media folder, whatever its row says (security PATH-10)', async () => {
+    // A restored library made by someone else: a row climbing out of Media, and one through a link out of it.
+    const outside = mkdtempSync(join(tmpdir(), 'drashti-blurred-outside-'));
+    try {
+      writeFileSync(join(outside, 'private.jpg'), 'placeholder private picture');
+      symlinkSync(outside, join(dir, 'away'), 'junction');
+      FILES['climbs'] = { sha256: 'dd'.repeat(32), path: join('..', basename(outside), 'private.jpg') };
+      FILES['linked'] = { sha256: 'ee'.repeat(32), path: 'away/private.jpg' };
+      const t = setUp();
+      t.copies.want(['climbs', 'linked', 'a']);
+      await t.copies.idle();
+      expect(t.runs.map((a) => a[a.indexOf('-i') + 1])).toEqual([join(dir, 'aa', `${SHA_A}.jpg`)]);
+      expect(onDisk()).toEqual([`${SHA_A}.jpg`]);
+    } finally {
+      delete FILES['climbs'];
+      delete FILES['linked'];
+      rmSync(outside, { recursive: true, force: true });
+    }
   });
 
   it('wait while the stream is on air or recording, then are made', async () => {

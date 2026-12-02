@@ -56,16 +56,10 @@ import { EngineUnread } from './EngineUnread';
 import { NoSoundNotice } from '../stream/NoSoundNotice';
 import { StreamPageStopped } from '../stream/StreamPageStopped';
 import { SoundPlayerStopped } from './SoundPlayerStopped';
-import { LiveWindowNotice } from '../live-window/LiveWindowNotice';
-import { StreamLinkNotice } from '../live-link/StreamLinkNotice';
-import { StreamLinkDialog } from '../live-link/StreamLinkDialog';
-import { connectStreamLink } from '../live-link/live-link-store';
-import { WindowPicker } from '../live-window/WindowPicker';
 import { ReadyDialog } from './ReadyDialog';
 import { QrSlideDialog } from '../library/QrSlideDialog';
 import { M3uReport } from '../playlists/m3u-actions';
 import { PipDialog } from './PipDialog';
-import { connectLiveWindow } from '../live-window/live-window-store';
 import { VideoInputDialog } from '../video-inputs/VideoInputDialog';
 import { VideoInputNotice } from '../video-inputs/VideoInputNotice';
 import { connectVideoInputs } from '../video-inputs/video-inputs-store';
@@ -100,8 +94,6 @@ import {
   openTool,
   PictureInPictureSection,
   QrCodeSection,
-  ShowAWindowSection,
-  StreamLinkSection,
   VideoInputsSection,
 } from './SetupTools';
 import { askWhereFilesGo, DropNewDialog } from '../playlists/DropNewDialog';
@@ -137,9 +129,7 @@ import { openSetup } from '../setup/setup-store';
 import { StreamPanel } from '../stream/StreamPanel';
 import { NetworkPanel } from '../network/NetworkPanel';
 import { connectNetwork, useNetwork } from '../network/network-store';
-import { AnnouncementsPanel } from '../network/AnnouncementsPanel';
 import { ChatSection } from '../chat/ChatSection';
-import { connectAnnouncements, useAnnouncements } from '../network/announcements-store';
 import { StreamSettings } from '../stream/StreamSettings';
 import { SabhaFlowPanel } from '../sabha-flow/SabhaFlowPanel';
 import { useFlowPanel } from '../sabha-flow/flow-store';
@@ -157,12 +147,9 @@ function useConnections(setInfo: (info: AppInfo) => void): void {
     connectScreenSwitches();
     connectKeepScreens();
     connectStream();
-    connectLiveWindow();
-    connectStreamLink();
     connectVideoInputs();
     connectNetwork();
     connectOsc();
-    connectAnnouncements();
     watchLibrary();
     watchImports();
     watchPlaylists();
@@ -275,7 +262,6 @@ function ProApp({ info }: { info: AppInfo | null }) {
   const dashboardOpen = useNodes((s) => s.dashboard);
   const streamOpen = useStream((s) => s.panelOpen);
   const networkOpen = useNetwork((s) => s.open);
-  const announcementsOpen = useAnnouncements((s) => s.open);
   // The Sabha flow panel (alpha.23): open or folded, remembered on this computer.
   const flowOpen = useFlowPanel((s) => s.open);
   const flowNeed = useFlowPanel((s) => s.need);
@@ -412,8 +398,6 @@ function ProApp({ info }: { info: AppInfo | null }) {
       <StreamPageStopped />
       {/* Drashti's sound stopped: its sound player kept failing (x53): in the flow too. */}
       <SoundPlayerStopped />
-      <LiveWindowNotice />
-      <StreamLinkNotice />
       <VideoInputNotice platform={platform} />
       <RecoveryBanner />
       {practising ? (
@@ -457,8 +441,9 @@ function ProApp({ info }: { info: AppInfo | null }) {
                   2's cuestill): under Next, Back, Oops and the time bars, so the picture, they and the bars' Play and
                   Pause never move as either comes or goes (the card came above the picture, the buttons between it
                   and Next, 66 and 36 px); Go stays in sight at CI's 1024 × 645 with a video's bar up and every section
-                  open (video-cue-still.spec.ts). The bars keep their room while either is up (liverows), so a bar going
-                  never lifts Go, Cancel or + and −. Gone while both are empty, so it keeps no room at rest. */}
+                  open (video-cue-still.spec.ts). One wrapped bar's room is kept while bars or either control are up
+                  (alpha.25, liverows2), so the first, growing or extra bar never moves Go, Cancel or + and −. Extra
+                  bars scroll within it; no bars and no controls below them leave no kept room at rest. */}
                   <PlayingBars
                     className="px-3 pt-2"
                     under={
@@ -498,8 +483,6 @@ function ProApp({ info }: { info: AppInfo | null }) {
                   <LowerThirdsPanel platform={platform} />
                   {/* Each with its line and the button that opens its window (operator/SetupTools.tsx); the Tools
                   menu opens them too. */}
-                  <ShowAWindowSection />
-                  <StreamLinkSection />
                   <VideoInputsSection />
                   <PictureInPictureSection />
                   <QrCodeSection />
@@ -533,10 +516,8 @@ function ProApp({ info }: { info: AppInfo | null }) {
       <SetupWizard platform={platform} />
       <Welcome />
       <AppearanceDialog />
-      <WindowPicker platform={platform} />
-      <StreamLinkDialog />
       <VideoInputDialog platform={platform} />
-      <PipDialog platform={platform} />
+      <PipDialog />
       {/* Edit › Simple Mode Features… (alpha.22). */}
       <SimpleFeaturesDialog />
       {/* The MIDI controller's section, or Tools › MIDI Controller… (Session 60, x36). */}
@@ -551,7 +532,6 @@ function ProApp({ info }: { info: AppInfo | null }) {
       <M3uReport audio />
       {streamOpen && <StreamPanel />}
       {networkOpen && <NetworkPanel />}
-      {announcementsOpen && <AnnouncementsPanel />}
       <StreamSettings />
       <StageLayoutEditor platform={platform} />
       <CalendarDialog />

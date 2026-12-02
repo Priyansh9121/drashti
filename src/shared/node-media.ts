@@ -42,7 +42,7 @@ export function mediaInState(state: EngineState): { now: string[]; next: string[
   const bg = state.layers.background;
   if (bg?.kind === 'media') now.add(bg.mediaId);
   if (state.layers.slide) fromSlide(state.layers.slide.slide, now);
-  // The picture-in-picture box's picture or video (Session 50); a video input or a window is no media.
+  // The picture-in-picture box's picture or video (Session 50); a video input is no media.
   const box = state.layers.pip?.source;
   if (box?.kind === 'media') now.add(box.mediaId);
   // The chosen wallpaper's pictures (Session 55, Part 6): drawn whenever nothing is up, and under the Wallpaper.

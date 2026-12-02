@@ -62,7 +62,6 @@ import { OnAirBadges } from '../stream/OnAirBadges';
 import { RecordButton } from '../stream/RecordButton';
 import { StreamPageStopped } from '../stream/StreamPageStopped';
 import { SoundPlayerStopped } from '../operator/SoundPlayerStopped';
-import { LiveWindowNotice } from '../live-window/LiveWindowNotice';
 import { Badge } from '../ui/Badge';
 import { Button } from '../ui/Button';
 import { LookMotion } from '../appearance/LookMotion';
@@ -74,7 +73,7 @@ import { Tooltip } from '../ui/Tooltip';
 import { VideoInputNotice } from '../video-inputs/VideoInputNotice';
 import { WallpapersPanel } from '../wallpapers/WallpapersPanel';
 import { SimpleFirstRun } from './SimpleFirstRun';
-import { SimpleFeatureDialogs, SimpleFeatureNotices, SimpleFeatureSections } from './SimpleFeatureSections';
+import { SimpleFeatureDialogs, SimpleFeatureSections } from './SimpleFeatureSections';
 import { OperateOnly, useSimpleFeatures } from './simple-features-store';
 import { SabhaFlowPanel } from '../sabha-flow/SabhaFlowPanel';
 import { useFlowPanel } from '../sabha-flow/flow-store';
@@ -337,9 +336,6 @@ export function SimpleApp({ info }: { info: AppInfo | null }) {
       <StreamPageStopped />
       {/* Drashti's sound stopped: its sound player kept failing (x53): said here too. */}
       <SoundPlayerStopped />
-      <LiveWindowNotice />
-      {/* A chosen Show a Stream Link's notice (alpha.22), as in Pro Mode. */}
-      <SimpleFeatureNotices />
       <VideoInputNotice platform={platform} />
       <SimpleFirstRun platform={platform} />
       <KeysSheet platform={platform} simple />
@@ -411,8 +407,9 @@ export function SimpleApp({ info }: { info: AppInfo | null }) {
                 {/* The time bar for what plays (Session 54), under Next and Back: Play while paused (question 14).
                 Under it (`under`) the live zoom's buttons while a picture is up (alpha.24, lead 2's cuestill): under
                 Next, Back and the time bars, as in Pro Mode, so they never move them as they come and go (they were
-                between the picture and Next and Back, 36 px); the bars keep their room while they are up (liverows).
-                Gone while empty, so it keeps no room at rest. */}
+                between the picture and Next and Back, 36 px). One wrapped bar's room is kept while bars or zoom
+                controls are up (alpha.25, liverows2), so a first, growing or extra bar never moves + and −. Extra
+                bars scroll within it; no bars and no zoom leave no kept room at rest. */}
                 <PlayingBars className="px-3 pt-2" under={<LiveZoomControls />} />
                 {/* LIVE's own rows and lines (alpha.24, liverows), as in Pro Mode: under Next, Back and the bars. */}
                 <LiveLines />
@@ -465,8 +462,8 @@ export function SimpleApp({ info }: { info: AppInfo | null }) {
       <ReportDialog />
       {/* Jump by number (Session 55, Part 4): a row's number and Enter, as in Pro Mode. */}
       <JumpBox />
-      {/* What a chosen tool opens from its section (alpha.22): Show a Window…, Show a Stream Link…, Picture in Picture…. */}
-      <SimpleFeatureDialogs platform={platform} />
+      {/* What a chosen tool opens from its section (alpha.22): Picture in Picture…. */}
+      <SimpleFeatureDialogs />
       {dashboardOpen && <ScreensDashboard simple onSetUp={null} />}
     </div>
   );

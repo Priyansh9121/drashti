@@ -6,6 +6,7 @@ import { copyBox, copyBoxOf, sharpenStep } from '../../shared/picture-look';
 import { isJpegExtension } from '../../shared/media';
 import { extOf } from '../import/scan';
 import { sha256File } from '../import/media-store';
+import { realPlaceAsync } from './contained';
 
 /*
  * Sharpened copies (Session 26f). Sharpening was the screens' own SVG
@@ -393,6 +394,8 @@ export class SharpenedCopies {
       let data: Uint8Array;
       this.reading = true;
       try {
+        // Only a file really inside the media folder (security PATH-10: a restored library's row may lead out of it).
+        if (!(await realPlaceAsync(this.deps.mediaDir, file))?.inside) throw new Error('no picture to read');
         data = await (this.deps.read ?? readPicture)(file);
       } catch (error) {
         this.failed.add(keyOf(job));

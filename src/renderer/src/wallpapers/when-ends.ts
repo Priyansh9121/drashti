@@ -76,7 +76,10 @@ export function addWhenEndsToMenu(): void {
  * null when no video is (none up, going round, paused at more than 10 s, not yet known how long, or played out).
  */
 export function lastSecondsOf(
-  state: EngineState | null | undefined,
+  state:
+    | { layers: Pick<EngineState['layers'], 'background'>; live: EngineState['live'] | null }
+    | null
+    | undefined,
   now: number,
 ): { leftMs: number; itemId: string | null } | null {
   const bg = state?.layers.background;
@@ -94,11 +97,14 @@ export function lastSecondsOf(
  * coming into its last seconds, or ending), never several times a second, so a long playlist stays light.
  */
 export function useLastSecondsRow(): string | null {
-  const state = useEngine((s) => s.state);
+  // The background and what is live, never the whole state (responsiveness, owner's item 7): the open playlist calls
+  // this, and a live caption line or a level moved (a change of neither) must not draw the whole playlist again.
+  const background = useEngine((s) => s.state?.layers.background ?? null);
+  const live = useEngine((s) => s.state?.live ?? null);
   const [, redraw] = useState(0);
-  const last = lastSecondsOf(state, engineNow());
+  const last = lastSecondsOf({ layers: { background }, live }, engineNow());
   useEffect(() => {
-    const bg = state?.layers.background;
+    const bg = background;
     if (bg?.kind !== 'media' || bg.media !== 'video' || bg.loop || bg.seek?.paused === true) return;
     if (bg.durationMs === undefined || bg.durationMs <= 0) return;
     const left = playbackLeftMs(bg, bg.durationMs, engineNow());

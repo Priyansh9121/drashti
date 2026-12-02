@@ -127,6 +127,26 @@ function selfCheck(binary) {
     `{"address":"x","value":"${secret}"}\n`,
     secret.slice(6),
   );
+  // Security SEC-8: the two shapes .gitleaks.toml adds, and four gitleaks' own rules find, each made up here.
+  const some = (n, from = letters) => Array.from({ length: n }, () => from[randomInt(from.length)]).join('');
+  const google = `GOCSPX-${some(28)}`;
+  planted(binary, 'Google client secret', 'notes.txt', `${google}\n`, google.slice(7));
+  const streamKey = some(24);
+  planted(
+    binary,
+    'stream key in an address',
+    'stream.txt',
+    `rtmps://a.rtmps.example.invalid/live2/${streamKey}\n`,
+    streamKey,
+  );
+  const facebook = `FB-${some(16, '0123456789')}-0-${some(40)}`;
+  planted(binary, 'Facebook stream key', 'facebook.txt', `key=${facebook}\n`, facebook.slice(22));
+  const twitch = `live_${some(9, '0123456789')}_${some(30)}`;
+  planted(binary, 'Twitch stream key', 'twitch.txt', `key=${twitch}\n`, twitch.slice(16));
+  const hex = randomBytes(32).toString('hex');
+  planted(binary, 'hex secret', 'grant.json', `{"secret":"${hex}"}\n`, hex);
+  const keyFile = some(32);
+  planted(binary, 'key file', 'signing.p12', keyFile, keyFile);
 }
 
 try {

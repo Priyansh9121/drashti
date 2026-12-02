@@ -266,6 +266,39 @@ describe('events out', () => {
     expect(h.service.view().addresses[0]?.status.lastSuccess?.status).toBe(204);
   });
 
+  // Announcements from phones were taken out after alpha.25: an address kept by alpha.25 with "An announcement is
+  // waiting" ticked still loads and still gets the kinds Drashti has; only that kind is gone from it.
+  it('keeps an alpha.25 address that ticked a kind Drashti no longer has, without that kind', async () => {
+    const kept = new Map<string, string>([
+      [
+        'placeholder-address',
+        JSON.stringify({
+          url: 'http://n8n.local:5678/webhook/drashti',
+          secret: 'test-made-up-events-secret-0000000000',
+          oldSecret: null,
+          kinds: ['blackout.changed', 'announcement.waiting'],
+          words: ['announcement.waiting'],
+          allowInternet: false,
+          off: false,
+        }),
+      ],
+    ]);
+    const h = harness(undefined, { kept });
+    h.service.load();
+    expect(h.service.view().addresses).toMatchObject([
+      {
+        id: 'placeholder-address',
+        host: 'n8n.local:5678',
+        kinds: ['blackout.changed'],
+        words: [],
+        off: false,
+      },
+    ]);
+    h.service.emit([{ kind: 'blackout.changed', data: { on: true } }]);
+    await settle();
+    expect(h.posts).toHaveLength(1);
+  });
+
   it('a 404 is a setup problem; a failing receiver is retried, then the event dropped and counted', async () => {
     const h = harness(() => ({ status: 404 }));
     const added = await h.service.add('http://n8n.local:5678/webhook/drashti', false);

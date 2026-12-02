@@ -79,6 +79,10 @@ import type { ShapeOverride } from '../video-shape';
 // its file says, so it says 'incompatible'. A state 29 saved is read whole (30 only adds to it).
 // 31 (alpha.20, the playback set's slice 8): a stream link as the background (`kind: 'link'`), which an older node or
 // page does not know, so it says 'incompatible'. A state 30 or 29 saved is read whole (31 only adds to them).
+// Show a Stream Link… was removed after alpha.25 (the owner's item 5): no `kind: 'link'` is made any more and the
+// number stays, as the shape only narrowed; a saved state that still holds one is read with it left out
+// (src/main/recovery/live-state.ts). So was Show a Window… (12, Session 48; the owner's item 4): no `kind: 'window'`
+// background or picture-in-picture source is made any more, the number stays, and a saved one is left out the same way.
 // The stage message's colours (alpha.22, `boxColor` and `textColor` in `stageCall`) need no new number: they are
 // optional fields an older node or page leaves out, so a node on 31 draws its own amber and black, as before.
 // 32 adds a private paused video cue and a playlist’s two crossfading showings.
@@ -118,7 +122,7 @@ export function readsEngineVersion(version: unknown): boolean {
   );
 }
 
-export type LayerName = 'audio' | 'background' | 'slide' | 'pip' | 'lowerThird' | 'messages' | 'ticker';
+export type LayerName = 'audio' | 'background' | 'slide' | 'pip' | 'lowerThird' | 'messages';
 
 /** Bottom to top, the order outputs composite visible layers in. Audio has no picture. */
 export const LAYER_NAMES = [
@@ -128,7 +132,6 @@ export const LAYER_NAMES = [
   'pip',
   'lowerThird',
   'messages',
-  'ticker',
 ] as const satisfies readonly LayerName[];
 
 /** A playlist item being played. */
@@ -372,22 +375,6 @@ export interface MediaBackground {
 /** What a command or cue asks the background layer to show. */
 export type BackgroundChoice = { kind: 'color'; color: string } | MediaBackground;
 
-/**
- * Another app's window, live (Session 48: a Zoom meeting's window, say), fitted inside with black around it.
- * Only the main process puts one up, from the windows it offered (src/main/live-window/): never a command
- * from a window, a phone or the API. Each screen on this computer captures it; output nodes, phones and
- * stage screens cannot show it, and restart recovery never puts it back (the window may be gone).
- */
-export interface WindowBackground {
-  kind: 'window';
-  /** The window's capture id on this computer ("window:<number>:<n>"), never a display's. */
-  sourceId: string;
-  /** Its name as the computer gives it ("Zoom Meeting"), for the operator, a stage screen and a phone. */
-  name: string;
-  /** When it went up (ms since the epoch, main-process clock): each screen captures it afresh from then. */
-  startedAt: number;
-}
-
 /** How a live picture sits on the screen: inside it with black around (fit), or filling it (fill). */
 export type LiveFit = 'fit' | 'fill';
 
@@ -414,34 +401,13 @@ export interface InputBackground {
 }
 
 /**
- * A stream link, live (alpha.20, the playback set's slice 8; the owner's Q60-39 P3 A): an HLS or YouTube live link the
- * operator typed in Show a Stream Link…, received by the main process's own FFmpeg into a short local stream
- * (src/main/live-link/), which each of this computer's audience screens, LIVE and Screens' cards play as a video, its
- * sound in the hall at the Video level. Only the main process puts one up, once its local stream has begun: never a
- * command from a window, a phone or the API. Drashti's own stream never carries it (the stream shows the Wallpaper
- * meanwhile, with none of its sound), nor does a key and fill pair; output nodes show nothing of it and phones its name;
- * and restart recovery never puts it back. A cover going on takes it off, as it takes a video off (one-at-a-time.ts).
- */
-export interface LinkBackground {
-  kind: 'link';
-  /** Its local stream's id (its folder, and the drashti-media://live/<id>/ address): a new one each time one goes up. */
-  linkId: string;
-  /** Where it comes from, for the operator, a stage screen and a phone: "YouTube live", or the link's host. */
-  name: string;
-  /** When it went up (ms since the epoch, main-process clock): each screen plays it from then. */
-  startedAt: number;
-}
-
-/**
  * What the background layer shows: a colour, an image or video from the
- * media library, another app's window (Session 48), a video input (Session 50) or a stream link (alpha.20). A slide's
+ * media library or a video input (Session 50). A slide's
  * background cue sets it (PLAN.md 4.3); it stays up on later slides until something replaces or clears it.
  */
 export type BackgroundLayer =
   | { kind: 'color'; color: string }
-  | WindowBackground
   | InputBackground
-  | LinkBackground
   | (MediaBackground & {
       /**
        * When playback started (ms since the epoch, main-process clock). The
@@ -534,29 +500,6 @@ export interface MessageItem {
   until?: number;
 }
 
-/** An announcement in the ticker. */
-export interface TickerItem {
-  id: string;
-  text: string;
-}
-
-/**
- * Announcements scrolling along the bottom of the audience screens, one
- * after another. Every screen works out where the words are from startedAt
- * (main-process clock), so they scroll in step everywhere; it starts again
- * from the right edge whenever an announcement joins or leaves.
- */
-export interface TickerLayer {
-  items: TickerItem[];
-  /** When the words began their current run (again each time an announcement joins or leaves). */
-  startedAt: number;
-  /**
-   * When the band came up, by the engine's clock (Session 27): its own entrance, kept while the words
-   * change. Left out for a band that comes back still (recovery).
-   */
-  shownAt?: number;
-}
-
 /**
  * A lower third on the screens (Session 44, shared/lower-thirds.ts): the library's, as it was when shown, so
  * every screen, node and phone draws it without the library; and when it went up, by the engine's clock, so
@@ -567,14 +510,13 @@ export interface LowerThirdLayer extends LowerThird {
 }
 
 /**
- * What the picture-in-picture box holds (Session 50): a video input, a video or picture from Media, another app's
- * window, or the slides (the slide as designed, made small, while the main picture shows the background).
+ * What the picture-in-picture box holds (Session 50): a video input, a video or picture from Media, or the slides
+ * (the slide as designed, made small, while the main picture shows the background).
  */
 export type PipSource =
   | { kind: 'slides' }
   | { kind: 'media'; mediaId: string; media: 'image' | 'video' }
-  | { kind: 'input'; inputId: string; name: string; device: string }
-  | { kind: 'window'; sourceId: string; name: string };
+  | { kind: 'input'; inputId: string; name: string; device: string };
 
 export type PipCorner = 'top-left' | 'top-right' | 'bottom-left' | 'bottom-right';
 export const PIP_CORNERS = [
@@ -645,7 +587,11 @@ export interface Layers {
   pip: PipLayer | null;
   lowerThird: LowerThirdLayer | null;
   messages: MessageItem[];
-  ticker: TickerLayer | null;
+  /**
+   * Always null: the announcements ticker was taken out after alpha.25. Kept on the wire so an alpha.25 node or page
+   * that reads it finds nothing up there (no state version change); anything in it from an older Main is never drawn.
+   */
+  ticker: null;
   /**
    * A timer for the audience (Session 55, Part 15): over the layers below the messages, or over the wallpaper. Left
    * out (a state saved before 17) or null: none. Clear all takes it off, Put it back and Oops bring it back.

@@ -25,6 +25,13 @@ test('the Network panel turns it on, pairs a phone by QR code and another by typ
   await expect(panel.getByTestId('network-state')).toContainText('Off');
   const { base } = await networkOn(win);
   await expect(win.getByTestId('network-badge')).toHaveText(/Network on · 0 devices/u);
+  // A Remote or a Stage display to pair, and no Announcements: its pairing, its poster, its top-bar button and its
+  // phone page were taken out after alpha.25.
+  await expect(panel.getByTestId('pair-stage')).toBeVisible();
+  await expect(panel.getByTestId('pair-announcements')).toHaveCount(0);
+  await expect(panel.getByTestId('make-poster')).toHaveCount(0);
+  await expect(win.getByTestId('open-announcements')).toHaveCount(0);
+  expect((await fetch(`${base}/announce`)).status).toBe(404);
   await panel.getByTestId('pair-name').fill('Placeholder phone');
   await panel.getByTestId('pair-remote').click();
   await expect(panel.getByTestId('pairing-offer')).toBeVisible();

@@ -446,9 +446,9 @@ const TIMED_OUT = -1712;
 /** The app is not running, or quit while asked. */
 const GONE = new Set([-600, -609]);
 
-/** Run an AppleScript, its lines given, with `args` as its argv. */
+/** Run an AppleScript, its lines given, with `args` as its argv (after `--`: never read as an option, PROC-2). */
 function appleScript(lines: string[], args: string[], timeoutMs: number, signal?: AbortSignal): Promise<Ran> {
-  return run('osascript', [...lines.flatMap((l) => ['-e', l]), ...args], timeoutMs, signal);
+  return run('osascript', [...lines.flatMap((l) => ['-e', l]), '--', ...args], timeoutMs, signal);
 }
 
 /** A few lines to the app, in `with timeout of`, with `argv`. */

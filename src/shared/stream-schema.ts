@@ -64,6 +64,28 @@ export const streamKeySchema = z
   .max(200)
   .regex(/^[A-Za-z0-9_-]+$/u, 'A stream key is letters, digits and dashes.');
 
+/**
+ * A stream key pasted on the end of the address (security SEC-2): the address without it, and the key, when the
+ * address's last folder (after the service's own) is key-shaped, 16 or more of a key's letters, digits, dashes and
+ * underscores. Such an address is still taken as it is; Stream settings say so and offer to move the key into
+ * Stream key, where it is kept in this computer's secure storage instead of the library (and its backups).
+ */
+export function keyInAddress(url: string): { address: string; key: string } | null {
+  const trimmed = url.trim().replace(/\/+$/u, '');
+  let parsed: URL;
+  try {
+    parsed = new URL(trimmed);
+  } catch {
+    return null;
+  }
+  if (parsed.protocol !== 'rtmps:' && parsed.protocol !== 'rtmp:') return null;
+  if (parsed.search !== '' || parsed.hash !== '') return null;
+  if (parsed.pathname.split('/').filter((part) => part !== '').length < 2) return null;
+  const [, address = '', key = ''] = /^(.*)\/([^/]*)$/u.exec(trimmed) ?? [];
+  if (key.length < 16 || !streamKeySchema.safeParse(key).success) return null;
+  return { address, key };
+}
+
 export const streamLayoutSchema = z.enum(STREAM_LAYOUTS);
 
 /** Going live and ending are public: a window must say the operator confirmed. */

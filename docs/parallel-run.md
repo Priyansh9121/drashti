@@ -1,6 +1,6 @@
 # Running Drashti alongside the old presentation program
 
-This guide is for **1.0.0-alpha.25**. Imports ask nothing and open no report; a notice says what did not come in. **From a Link…** checks a pasted link, then lets you choose **Save in** and press **Download**. The tools each have a section under **LIVE** (folded at each start) and are in **Tools**. Use **Help › Drashti Manual…** for their steps, and **Help › Report a Problem…** after a problem. Keep Main and nodes on the same version, and the existing fallback program and its library untouched.
+This guide is for **1.0.0-alpha.26**. Imports ask nothing and open no report; a notice says what did not come in. **From a Link…** checks a pasted link, then lets you choose **Save in** and press **Download**. The tools each have a section under **LIVE** (folded at each start) and are in **Tools**. Use **Help › Drashti Manual…** for their steps, and **Help › Report a Problem…** after a problem. Keep Main and nodes on the same version, and the existing fallback program and its library untouched.
 
 This guide is for the volunteers who try Drashti on the mandir's two computers, the Mac and the Windows PC, before it is used for a real sabha. It follows the plan's "parallel run" (PLAN.md, section 5.1): Drashti runs on the real computers and screens on evenings **without** a sabha, and the old presentation program stays installed, untouched, the whole time.
 
@@ -151,7 +151,7 @@ Replay last week's sabha from its imported playlist, from start to end, as the o
 4. **Shift+→** jumps to the start of the next item; **Shift+←** goes back to the start of the previous one. A row's number (at its left), typed, then **Enter**, puts that row up.
 5. Pictures and videos in the playlist go up as the background; songs and sounds play through the mixer. One click on any row puts it up at once (**Enter** on it too); a double click puts it up once, never again from its start, and a video that has played to its end starts again with a click. **Alt**-click (**Option**-click on a Mac), **Cmd**-click (**Ctrl**-click on Windows) and **Shift**-click only choose a row.
 6. What comes next shows beside **Next**, on the stage screen (its **Next**) and on a presenter's phone or tablet.
-7. Try the other controls a sabha uses: **Black-out** (B); the **Wallpaper** (F12), once a wallpaper is chosen (below); the clear buttons along the bottom (**Clear all** F1, then F2, F3, F5, F6 and F7 in the order of their keys, each lit with its word and key while its layer is on the screens, its key showing with **Help** on (the status bar) or **Alt** held (**Option ⌥** on a Mac), and its icon alone, dimmed, while it has nothing up: rest the mouse on it for its name and key); **Oops** (F9, under **Back**), which puts back what was up before the last change; a **timer** (**Show for the audience** puts it on the hall's screens); a **message** (for example "Car {plate} please move"); a **stage message** if there is a stage display; the **quick bar** (right-click a row, **Pin to the quick bar**, then press it or **Alt+1**, ⌥1 on a Mac); and **Ready?** in the top bar, which checks the screens, the sound, the open playlist's files and the computer's power before a sabha.
+7. Try the other controls a sabha uses: **Black-out** (B); the **Wallpaper** (F12), once a wallpaper is chosen (below); the clear buttons along the bottom (**Clear all** F1, then F2, F3, F5 and F6 in the order of their keys, each lit with its word and key while its layer is on the screens, its key showing with **Help** on (the status bar) or **Alt** held (**Option ⌥** on a Mac), and its icon alone, dimmed, while it has nothing up: rest the mouse on it for its name and key); **Oops** (F9, under **Back**), which puts back what was up before the last change; a **timer** (**Show for the audience** puts it on the hall's screens); a **message** (for example "Car {plate} please move"); a **stage message** if there is a stage display; the **quick bar** (right-click a row, **Pin to the quick bar**, then press it or **Alt+1**, ⌥1 on a Mac); and **Ready?** in the top bar, which checks the screens, the sound, the open playlist's files and the computer's power before a sabha.
 8. Compare with the old presentation program as you go. Things to look at:
    - Do the words look the same: size, font, line breaks, Gujarati and Hindi letters?
    - Are the backgrounds and videos the same, and do they start and loop the same way?
@@ -242,7 +242,7 @@ There is no key for going live or ending: always the buttons, and always a quest
 
 ## 7. Phones and tablets on the Wi-Fi
 
-Drashti can take a phone as a remote, a tablet as a stage screen, and announcements sent from phones. It is off until you turn it on, and only phones you pair (or the printed poster's link) get in. Try it on one of these evenings with two or three phones.
+Drashti can take a phone as a remote and a tablet as a stage screen. It is off until you turn it on, and only phones you pair get in. Try it on one of these evenings with two or three phones.
 
 **Turning it on (once on each computer):**
 
@@ -267,18 +267,7 @@ Drashti can take a phone as a remote, a tablet as a stage screen, and announceme
 
 **Companion and a Stream Deck** paired as a Remote lose their buttons with alpha.23 (a Remote's pairing runs only a PowerPoint or a PDF): move them to OSC (**OSC control…**, and `docs/api.md`).
 
-**A tablet as a stage screen:** the same, with **Pair a Stage device**. The tablet shows what the stage screens show, a layout's audience picture too, drawn from small previews as the phone remote's live picture is (a video input or another app's window is not drawn there: that part stays black). Press **Full screen** on it, and set the tablet never to lock while it is on the stage.
-
-**The announcements poster:**
-
-1. In **Phones**, press **Make a poster link**, then **Print the poster**, and put it up where people can see it. The link is shown only then, so print it before closing Drashti.
-2. Anyone on the Wi-Fi can scan it and send an announcement: the words, who it is from, and how long to show it.
-3. **Announcements** at the top of Drashti says how many are waiting. Open it, and for each one:
-   - **Approve** puts it **In the ticker**, scrolling along the bottom of the hall's screens (not on the stream), or **As a message**. It comes off by itself when its time is up, or press **Take off**.
-   - **Edit** fixes a typo first.
-   - **Reject** keeps it off the screens.
-4. Only Pro Mode approves announcements. In Simple Mode the top says how many are waiting: ask the coordinator.
-5. **Make a new one** stops the old poster's link, for example if a photo of the poster was shared somewhere it should not be.
+**A tablet as a stage screen:** the same, with **Pair a Stage device**. The tablet shows what the stage screens show, a layout's audience picture too, drawn from small previews as the phone remote's live picture is (a video input is not drawn there: that part stays black). Press **Full screen** on it, and set the tablet never to lock while it is on the stage.
 
 **When a phone cannot connect:**
 
@@ -418,7 +407,7 @@ Once per computer, during these evenings:
 
 **Help › Keyboard Shortcuts…** opens the sheet for this mode, Simple Mode’s too. **Seeing the keys** names **Alt** (**⌥** on a Mac): with Help off, hold it to see the buttons’ keys, then let go before pressing one. Space on a button clicked with the mouse stays Next.
 
-On the Mac, **Cmd** is the ⌘ key; on Windows, use **Ctrl** instead. These keys follow what the operators already press. **F5** clears the sound and **F6** messages; **F7** clears the ticker. The clear buttons along the bottom go in the same order, **F1** to **F7**, each showing its key with **Help** on (the status bar) or **Alt** held (**Option ⌥** on a Mac), then **F12** for the **Wallpaper** and **B** for **Black-out**. F4 and F8 do nothing since alpha.14 (props and masks went), and neither does L: **F12** puts the chosen wallpaper up where the logo was. **F9** is **Oops**. **Cmd+1** (Ctrl+1 on Windows) turns the audience screens off and on, and **Cmd+2** (Ctrl+2) the stage screens; **View** shows them beside **Audience** and **Stage**. On a Mac laptop the F-keys may need Fn held down, unless **Use F1, F2, etc. keys as standard function keys** is on (System Settings, **Keyboard**, **Keyboard Shortcuts…**, **Function Keys**); a Windows laptop may need Fn Lock.
+On the Mac, **Cmd** is the ⌘ key; on Windows, use **Ctrl** instead. These keys follow what the operators already press. **F5** clears the sound and **F6** messages. The clear buttons along the bottom go in the same order, **F1** to **F6**, each showing its key with **Help** on (the status bar) or **Alt** held (**Option ⌥** on a Mac), then **F12** for the **Wallpaper** and **B** for **Black-out**. F4 and F8 do nothing since alpha.14 (props and masks went), F7 since the ticker went, and neither does L: **F12** puts the chosen wallpaper up where the logo was. **F9** is **Oops**. **Cmd+1** (Ctrl+1 on Windows) turns the audience screens off and on, and **Cmd+2** (Ctrl+2) the stage screens; **View** shows them beside **Audience** and **Stage**. On a Mac laptop the F-keys may need Fn held down, unless **Use F1, F2, etc. keys as standard function keys** is on (System Settings, **Keyboard**, **Keyboard Shortcuts…**, **Function Keys**); a Windows laptop may need Fn Lock.
 
 | Key                                            | What it does                                                                                                                                                                                                                                               |
 | ---------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -433,7 +422,6 @@ On the Mac, **Cmd** is the ⌘ key; on Windows, use **Ctrl** instead. These keys
 | **F3**                                         | Clear the background                                                                                                                                                                                                                                       |
 | **F5**                                         | Clear the sound                                                                                                                                                                                                                                            |
 | **F6**                                         | Clear messages                                                                                                                                                                                                                                             |
-| **F7**                                         | Clear the ticker (announcements scrolling along the bottom)                                                                                                                                                                                                |
 | **F9**                                         | Oops: what was on the screens before the last change comes back, one step a press (the last 20)                                                                                                                                                            |
 | **Alt+1**, **Alt+2**, **Alt+3**, **Alt+4**     | The quick bar's first to fourth pins, one press each (Pro Mode; on a Mac, Alt is the ⌥ Option key: ⌥1 to ⌥4)                                                                                                                                               |
 | **Alt+5**, **Alt+6**, **Alt+7**, **Alt+8**     | The quick bar's fifth to eighth pins (⌥5 to ⌥8 on a Mac)                                                                                                                                                                                                   |
