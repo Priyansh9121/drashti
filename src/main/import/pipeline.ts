@@ -32,7 +32,7 @@ import { parseLyricsText } from './formats/text';
 import { OriginalsStore, type OriginalDescriptor } from './originals-store';
 import { diskFreeBytes, type MediaStore, sha256File, type StagedMedia, UPLOADS_DIR } from './media-store';
 import { isInside } from '../media/contained';
-import { withoutOutsideLinks } from './deck/links';
+import { withoutOutsideLinks, withoutRemoteLinks } from './deck/links';
 import { fileNameOf, isNetworkPath, pathFromReference, resolveMedia } from './media-resolver';
 import type { MediaMarkers } from '../../shared/markers';
 import type { ParsedMediaRef, ParsedPlaylist, ParsedPlaylistDoc, ParsedPresentation } from './model';
@@ -1149,6 +1149,12 @@ export async function runImport(ctx: PipelineContext): Promise<ImportRunSummary>
         if (source === 'pptx' && fromPhone) {
           deckPath = join(work, basename(file.path));
           if ((await withoutOutsideLinks(kept.file, deckPath)) > 0) read = await readPptxDeck(deckPath);
+        } else if (source === 'pptx') {
+          // A deck imported here (security PATH-4): PowerPoint and Keynote open a copy whose links to another
+          // computer or the web are dead ends, made only when it has one (an ordinary deck is opened as it is).
+          // Drashti's own reading keeps the deck: it follows a link only inside the deck's folder (followLink).
+          const copy = join(work, basename(file.path));
+          if ((await withoutRemoteLinks(kept.file, copy)) > 0) deckPath = copy;
         }
         // Still PowerPoint decks use the selected picture converter when there is one, even with movies off.
         let selectedPictureApps: Promise<Converter[]> | undefined;
