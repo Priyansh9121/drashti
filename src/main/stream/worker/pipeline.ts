@@ -235,7 +235,6 @@ class Connection {
   pusher: ChildProcess | null = null;
   consumer: Consumer | null = null;
   progress: Progress | null = null;
-  startedAt = 0;
   /** Since when the place has waited for its try to be on air (a try an encoder started again takes over its clock). */
   boundFrom = 0;
   /** When its try went on air (null: not on air). */
@@ -950,7 +949,11 @@ export class StreamPipeline {
   private connect(c: Connection): void {
     if (!this.connections.includes(c) || this.stopping) return;
     c.retryTimer = null;
-    c.lines = [];
+    // This try's own last words (review3 N1): a try let go may still speak after the next has started, and what it
+    // says is logged but is not the next try's reason. Its exit reads them through c.lines, this array until the
+    // next try begins.
+    const lines: string[] = [];
+    c.lines = lines;
     c.progress = null;
     const child = spawn(this.ffmpeg, connectionArgs(c.url, c.key, this.caFile), {
       stdio: 'pipe',
@@ -962,7 +965,6 @@ export class StreamPipeline {
     belowNormal(child.pid);
     c.pusher = child;
     c.consumer = newConsumer();
-    c.startedAt = Date.now();
     const place = this.connections.indexOf(c) + 1;
     const attempt = c.attempts + 1;
     this.watching((w) => {
@@ -1002,8 +1004,8 @@ export class StreamPipeline {
       (line) => {
         this.hooks.connectionLine?.(line);
         const safe = redact(line, this.keys);
-        c.lines.push(safe);
-        if (c.lines.length > 20) c.lines.shift();
+        lines.push(safe);
+        if (lines.length > 20) lines.shift();
         this.log('warn', `[connection${to}] ${safe}`);
       },
     );
