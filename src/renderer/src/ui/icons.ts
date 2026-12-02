@@ -10,10 +10,10 @@ import { RectangleHorizontal } from 'lucide-react';
 
 export type { LucideIcon as Icon } from 'lucide-react';
 export { Camera, CircleDot, HardDrive, KeyRound, Mic, Radio, Video, Wifi, WifiOff } from 'lucide-react';
-// The local network: phones and tablets, pairing by QR code, the announcements poster.
-export { Megaphone, Printer, QrCode, Smartphone, TabletSmartphone } from 'lucide-react';
-// Announcements from phones: the queue, and the ticker they can scroll in.
-export { Inbox, ScrollText, Send } from 'lucide-react';
+// The local network: phones and tablets, pairing by QR code; printing.
+export { Printer, QrCode, Smartphone, TabletSmartphone } from 'lucide-react';
+// The ticker's clear, and sending (the chat, a report, an object to the back).
+export { ScrollText, Send } from 'lucide-react';
 // The chat with paired phones (alpha.23, QA23-CHAT-1): the operator's section and the phone's page.
 export { MessageCircle, MessagesSquare } from 'lucide-react';
 // Looks (what each screen group shows), stage layouts, masks, key and fill, and MIDI.

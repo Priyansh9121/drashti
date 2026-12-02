@@ -216,26 +216,10 @@ describe('Audience and Stage (Session 50)', () => {
     // The hall's projector alone and one tablet paired as Stage: one.
     expect(stageScreensSet(snapshot(groups, { 'hall-1': 'showing' }), 1)).toBe(1);
     expect(stageScreensSet(snapshot(groups, { 'stage-1': 'showing' }), 2)).toBe(3);
-    // Only a Stage device counts: never a Remote, an Announcements phone or the announcements poster link.
+    // Only a Stage device counts: never a Remote or a chat phone.
+    expect(stageDevicesPaired({ on: true, devices: [{ kind: 'remote' }, { kind: 'chat' }] })).toBe(0);
     expect(
-      stageDevicesPaired({
-        on: true,
-        devices: [
-          { kind: 'remote', poster: false },
-          { kind: 'announcements', poster: false },
-          { kind: 'announcements', poster: true },
-        ],
-      }),
-    ).toBe(0);
-    expect(
-      stageDevicesPaired({
-        on: true,
-        devices: [
-          { kind: 'stage', poster: false },
-          { kind: 'remote', poster: false },
-          { kind: 'stage', poster: false },
-        ],
-      }),
+      stageDevicesPaired({ on: true, devices: [{ kind: 'stage' }, { kind: 'remote' }, { kind: 'stage' }] }),
     ).toBe(2);
   });
 
@@ -252,10 +236,9 @@ describe('Audience and Stage (Session 50)', () => {
   // counts only the stage tablets connected now (the Network on); the no-stage line still counts every paired one.
   it('counts the stage tablets that show the audience picture now: connected, the Network on', () => {
     const tablets = [
-      { kind: 'stage', poster: false, connected: true },
-      { kind: 'stage', poster: false, connected: false },
-      { kind: 'remote', poster: false, connected: true },
-      { kind: 'announcements', poster: true, connected: true },
+      { kind: 'stage', connected: true },
+      { kind: 'stage', connected: false },
+      { kind: 'remote', connected: true },
     ] as const;
     expect(stageTabletsShowing({ on: true, devices: tablets })).toBe(1);
     expect(stageTabletsShowing({ on: false, devices: tablets })).toBe(0);
@@ -265,10 +248,7 @@ describe('Audience and Stage (Session 50)', () => {
   // a22-review-stage8 S5 (lead 2's call): with the Network (phones and tablets) off, a tablet paired as Stage shows
   // nothing, so it never counts: Stage On says no screen is set to Stage, as before.
   it('counts a tablet paired as Stage only while the Network is on', () => {
-    const tablets = [
-      { kind: 'stage', poster: false },
-      { kind: 'stage', poster: false },
-    ] as const;
+    const tablets = [{ kind: 'stage' }, { kind: 'stage' }] as const;
     expect(stageDevicesPaired({ on: false, devices: tablets })).toBe(0);
     expect(stageDevicesPaired({ on: true, devices: tablets })).toBe(2);
   });

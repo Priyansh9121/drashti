@@ -1,8 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
-  COLOURS_AT_ONCE,
   COMPACT_HEADER_GAP,
-  COUNT_IF_NARROW,
   HELP_ROOM,
   HIDDEN_IF_NARROWER,
   iconClass,
@@ -14,14 +12,15 @@ import {
 } from './top-bar';
 
 /*
- * The top bar's words (alpha.24, uitop; the owner's "too congested"): Stream, Phones, Announcements, Ready?, Screens,
- * Audience, Stage and Simple Mode are one quiet group, and each of its ghost buttons keeps its words wherever the bar
+ * The top bar's words (alpha.24, uitop; the owner's "too congested"): Stream, Phones, Ready?, Screens, Audience,
+ * Stage and Simple Mode are one quiet group, and each of its ghost buttons keeps its words wherever the bar
  * still fits with them, from CI's 1024 px to 1680 px, giving them up one at a time as the window narrows, the least
- * used first. Before alpha.24, with Phones on, all five showed their icon alone below 1680 px, wherever they fitted.
+ * used first. Before alpha.24, with Phones on, all of them showed their icon alone below 1680 px, wherever they fitted.
+ * Announcements' button, beside Phones while Phones was on, was taken out after alpha.25.
  *
  * The widths below are the bar's parts as drawn at 1280 × 720 (docs/screenshots/operator-1280x720.png, phones-panel.png
- * and simple-mode-on-air.png, alpha.22, read to a pixel or two); Announcements' word, "On air · reconnecting" and the
- * Audience and Stage dots are worked out from the same letters. The real bar is checked at 1024 and 1280 by
+ * and simple-mode-on-air.png, alpha.22, read to a pixel or two); "On air · reconnecting" and the Audience and Stage
+ * dots are worked out from the same letters. The real bar is checked at 1024 and 1280 by
  * audience-stage.spec.ts (Phones on, on air) and simple-mode-switch.spec.ts / operator-fit.spec.ts (Phones off).
  */
 
@@ -45,12 +44,9 @@ const PX = {
   /** What is live ("Live: … · slide 2 of 5"): at least this much of it is always in sight. */
   line: 48,
   /** Each ghost button with its words; any of them with its icon alone (square). */
-  words: { simple: 134, ready: 95, phones: 98, announcements: 148, stream: 96 } as Record<
-    IconAloneButton,
-    number
-  >,
+  words: { simple: 134, ready: 95, phones: 98, stream: 96 } as Record<IconAloneButton, number>,
   icon: 32,
-  /** A ? beside Stream, Phones and Announcements, and the gap before it. */
+  /** A ? beside Stream and Phones, and the gap before it. */
   help: 20 + 2,
   screens: 100,
   /** Audience On and Stage On, each with its dot, and the gap between them. */
@@ -74,7 +70,6 @@ function groupWidth(width: number, crowded: boolean, force?: IconAloneButton): n
   const parts = [
     button('stream') + help,
     button('phones') + help,
-    ...(crowded ? [button('announcements') + help] : []),
     PX.divider,
     button('ready'),
     PX.divider,
@@ -107,15 +102,13 @@ const MODES = [
 ] as const;
 
 describe('the top bar’s words', () => {
-  it('Screens, Audience and Stage always keep their words: only Simple Mode, Ready?, Phones, Announcements and Stream may show an icon alone', () => {
-    expect([...MAY_SHOW_ICON_ALONE]).toEqual(['simple', 'ready', 'phones', 'announcements', 'stream']);
+  it('Screens, Audience and Stage always keep their words: only Simple Mode, Ready?, Phones and Stream may show an icon alone', () => {
+    expect([...MAY_SHOW_ICON_ALONE]).toEqual(['simple', 'ready', 'phones', 'stream']);
   });
 
   it('give up their words one at a time as the window narrows, the least used first, in that order', () => {
     for (const { crowded } of MODES) {
-      const from = MAY_SHOW_ICON_ALONE.filter((b) => crowded || b !== 'announcements').map(
-        (b) => WORDS_FROM[b][crowded ? 'crowded' : 'quiet'],
-      );
+      const from = MAY_SHOW_ICON_ALONE.map((b) => WORDS_FROM[b][crowded ? 'crowded' : 'quiet']);
       expect(from).toEqual([...from].sort((a, b) => b - a));
       expect(new Set(from).size).toBe(from.length);
     }
@@ -138,8 +131,6 @@ describe('the top bar’s words', () => {
         expect(wordsClass(b, crowded)).toBe(`max-[${from}px]:sr-only`);
         expect(iconClass(b, crowded)).toBe(`max-[${from}px]:w-8 max-[${from}px]:px-0`);
       }
-    // Announcements waiting keeps its count beside its icon below the same width.
-    expect(COUNT_IF_NARROW).toBe(`max-[${String(WORDS_FROM.announcements.crowded)}px]:px-2`);
     // Below 1280 px with Phones on, the ? go and the network's badge says its count alone, as before.
     expect(HIDDEN_IF_NARROWER).toBe('max-[1280px]:hidden');
     expect(WORDS_IF_NARROWER).toBe('max-[1280px]:sr-only');
@@ -154,7 +145,6 @@ describe('the top bar’s words', () => {
   it('and each button’s words come back at the first 16 px step where they fit, never later', () => {
     for (const { crowded, words } of MODES)
       for (const b of MAY_SHOW_ICON_ALONE) {
-        if (!crowded && b === 'announcements') continue;
         const from = WORDS_FROM[b][crowded ? 'crowded' : 'quiet'];
         expect(from % 16, `${words}: ${b}`).toBe(0);
         const before = from - 16;
@@ -172,14 +162,7 @@ describe('the top bar holding still (topbar, alpha.24)', () => {
     expect(PX.frame - PX.compactFrame).toBe(8);
   });
 
-  it('the ? beside Stream, Phones and Announcements keep their room while Help is off, so turning Help on or off moves nothing in the bar (a25 list item 6), in the compact room the bar’s widths above count', () => {
+  it('the ? beside Stream and Phones keep their room while Help is off, so turning Help on or off moves nothing in the bar (a25 list item 6), in the compact room the bar’s widths above count', () => {
     expect(HELP_ROOM).toEqual({ compact: true, keepRoom: true });
-  });
-
-  it('the Announcements button’s colours change at once as one comes to wait (a25 list item 30): it eases no colour, only what any button may ease, its opacity and its move, and over the motion rules too', () => {
-    expect(COLOURS_AT_ONCE.endsWith('!')).toBe(true);
-    const eased = /^\[transition-property:([a-z,-]+)\]!$/u.exec(COLOURS_AT_ONCE)?.[1]?.split(',') ?? [];
-    expect(eased).toEqual(['opacity', 'transform', 'translate']);
-    for (const p of eased) expect(p, p).not.toMatch(/color|shadow|filter|all/u);
   });
 });

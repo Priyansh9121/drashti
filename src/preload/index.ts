@@ -609,7 +609,6 @@ const bridge: DrashtiBridge = {
     cancelPairing: () => invoke(IPC.network.cancelPairing),
     renameDevice: (deviceId, name) => invoke(IPC.network.renameDevice, deviceId, name),
     revokeDevice: (deviceId) => invoke(IPC.network.revokeDevice, deviceId),
-    makePoster: () => invoke(IPC.network.makePoster),
     setAddFiles: (on) => invoke(IPC.network.setAddFiles, on),
   },
   nodes: {
@@ -640,14 +639,6 @@ const bridge: DrashtiBridge = {
     updateDownload: () => invoke(IPC.node.updateDownload),
     updateInstall: () => invoke(IPC.node.updateInstall),
     updateShowFile: () => invoke(IPC.node.updateShowFile),
-  },
-  announcements: {
-    list: () => invoke(IPC.announcements.list),
-    onChanged: (listener) => on(IPC.announcements.changed, listener),
-    edit: (edit) => invoke(IPC.announcements.edit, edit),
-    approve: (approval) => invoke(IPC.announcements.approve, approval),
-    reject: (which) => invoke(IPC.announcements.reject, which),
-    takeOff: (which) => invoke(IPC.announcements.takeOff, which),
   },
   chat: {
     view: () => invoke(IPC.chat.view),

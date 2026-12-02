@@ -3,7 +3,6 @@ import { STOPPED_REFUSAL } from '../../shared/access';
 import { ENGINE_STATE_VERSION, initialEngineState } from '../../shared/engine/state';
 import { IPC, type InvokeChannel } from '../../shared/ipc';
 import { DEVICE_OPS, type DeviceOp } from '../../shared/network-api';
-import type { Announcement, AnnouncementsView } from '../../shared/announcements';
 import type { WindowList } from '../../shared/live-window';
 import type { MidiLearnable, MidiSeen, MidiSettings } from '../../shared/midi';
 import type { CameraAccess, VideoInput } from '../../shared/video-inputs';
@@ -27,8 +26,8 @@ import { NetworkService, OP_CHANNEL } from './network-service';
 /*
  * The phone as a full Drashti (Session 54, the owner's item 3): a Remote sets up the computer's own screens as
  * Screens does, answers Keep these screens?, and turns Audience and Stage, each through the very functions the
- * window's requests call (a stand-in here, which records what it was asked). Never a Stage or Announcements
- * device, nothing while Drashti is not let in, Simple Mode refusing on a phone what it refuses in the window, the
+ * window's requests call (a stand-in here, which records what it was asked). Never a Stage device,
+ * nothing while Drashti is not let in, Simple Mode refusing on a phone what it refuses in the window, the
  * window's questions answered on the phone, and never the operator's consent to cover the controls from a phone:
  * only the computer's own box gives that. Placeholder names, made-up ids.
  *
@@ -84,27 +83,6 @@ interface Call {
   what: string;
   args: unknown[];
 }
-
-/** One announcement waiting, one showing, and one decided earlier (never sent to a phone). */
-const announcement = (id: string, status: Announcement['status']): Announcement => ({
-  id,
-  text: `Placeholder announcement ${id}`,
-  sentText: `Placeholder announcement ${id}`,
-  from: 'Placeholder volunteer',
-  minutes: 5,
-  deviceName: 'Placeholder poster',
-  status,
-  shownAs: status === 'showing' ? 'ticker' : null,
-  sentAt: '2026-10-28T10:00:00.000Z',
-  decidedAt: null,
-  until: null,
-  endedAt: null,
-});
-const QUEUE: AnnouncementsView = {
-  waiting: [announcement('a-1', 'waiting')],
-  showing: [announcement('a-2', 'showing')],
-  earlier: [announcement('a-3', 'ended')],
-};
 
 function setup(options: { locked?: boolean; letIn?: boolean; audioTrackIds?: readonly string[] } = {}) {
   const db = openDatabase(':memory:');
@@ -305,22 +283,6 @@ function setup(options: { locked?: boolean; letIn?: boolean; audioTrackIds?: rea
           return { ok: true };
         },
       },
-      // The announcements' queue (Session 54): the service's own functions, recorded.
-      queue: {
-        view: () => QUEUE,
-        approve: (input) => {
-          calls.push({ what: 'approve', args: [input] });
-          return { ok: true, view: QUEUE };
-        },
-        reject: (input) => {
-          calls.push({ what: 'reject', args: [input] });
-          return { ok: true, view: QUEUE };
-        },
-        takeOff: (input) => {
-          calls.push({ what: 'takeOff', args: [input] });
-          return { ok: true, view: QUEUE };
-        },
-      },
       // MIDI (Session 54): the settings kept, the window's devices as it said them, learning asked of it.
       midi: {
         view: () => ({ settings: midiSettings, seen: midiSeen, learning: midiLearning }),
@@ -419,10 +381,6 @@ function setup(options: { locked?: boolean; letIn?: boolean; audioTrackIds?: rea
         }
       : undefined,
     playMusic: () => ({ ok: true as const }),
-    announcements: {
-      submit: () => ({ status: 202, body: { ok: true } }),
-      statusFor: () => ({ status: 404, body: { ok: false } }),
-    },
     refused,
     simple: () =>
       locked
@@ -446,7 +404,6 @@ function setup(options: { locked?: boolean; letIn?: boolean; audioTrackIds?: rea
   });
   const remote = service.pairForCheck('remote', 'Placeholder phone').id;
   const stage = service.pairForCheck('stage', 'Placeholder tablet').id;
-  const poster = service.pairForCheck('announcements', 'Placeholder poster').id;
   const ask = (deviceId: string, op: DeviceOp, args: Record<string, unknown> = {}) => {
     if (ticking) clock += 1000;
     return service.answer({ address: PHONE, deviceId, op, args });
@@ -473,7 +430,6 @@ function setup(options: { locked?: boolean; letIn?: boolean; audioTrackIds?: rea
     ask,
     remote,
     stage,
-    poster,
     calls,
     boxes,
     hints,
@@ -534,10 +490,7 @@ describe('the phone as a full Drashti: the computer’s screens and Audience and
   it('lets a Remote alone do them, and none at all while Drashti is not let in', () => {
     const t = setup();
     for (const [op] of OPS) expect(DEVICE_OPS[op], op).toEqual(['remote']);
-    for (const [op, args] of OPS) {
-      expect(t.ask(t.stage, op, args).status, op).toBe(403);
-      expect(t.ask(t.poster, op, args).status, op).toBe(403);
-    }
+    for (const [op, args] of OPS) expect(t.ask(t.stage, op, args).status, op).toBe(403);
     expect(t.calls).toEqual([]);
     t.setLetIn(false);
     for (const [op, args] of OPS)
@@ -677,12 +630,8 @@ describe('the phone as a full Drashti: video inputs and the other apps’ window
   it('are a Remote’s requests alone, none while Drashti is not let in, and a Remote is refused each (QA23-PHONE-1)', async () => {
     const t = setup();
     for (const [op] of [...OPS3, ['windows', {}] as const]) expect(DEVICE_OPS[op], op).toEqual(['remote']);
-    for (const [op, args] of OPS3) {
-      expect(t.ask(t.stage, op, args).status, op).toBe(403);
-      expect(t.ask(t.poster, op, args).status, op).toBe(403);
-    }
+    for (const [op, args] of OPS3) expect(t.ask(t.stage, op, args).status, op).toBe(403);
     expect((await t.listWindows(t.stage)).status).toBe(403);
-    expect((await t.listWindows(t.poster)).status).toBe(403);
     t.setLetIn(false);
     for (const [op, args] of OPS3) expect(t.ask(t.remote, op, args).status, op).toBe(503);
     expect((await t.listWindows(t.remote)).status).toBe(503);
@@ -848,14 +797,14 @@ describe('the library from a phone (Session 54, the phone as a full Drashti)', (
   });
 
   it('is a Remote’s alone, nothing while Drashti is not let in, and a Remote is refused in both modes', () => {
-    const { ask, remote, stage, poster, calls, setLocked, setLetIn } = setup();
+    const { ask, remote, stage, calls, setLocked, setLetIn } = setup();
     const add = { playlistId: 'pl-1', items: [{ kind: 'presentation', presentationId: 'p-1' }] };
     for (const op of ['library.remove', 'playlist.add'] as const) {
       expect(DEVICE_OPS[op]).toEqual(['remote']);
       expect(OP_CHANNEL[op], op).not.toBeNull();
     }
     expect(ask(stage, 'playlist.add', add).status).toBe(403);
-    expect(ask(poster, 'library.remove', { ids: ['p-1'] }).status).toBe(403);
+    expect(ask(stage, 'library.remove', { ids: ['p-1'] }).status).toBe(403);
     setLocked(true);
     // Within Simple Mode's bounds and outside them alike.
     for (const [op, args] of [
@@ -960,30 +909,6 @@ describe('MIDI from a phone (Session 54, the phone as a full Drashti)', () => {
   });
 });
 
-describe('the announcements’ queue from a phone (Session 54, the phone as a full Drashti)', () => {
-  it('never reads or decides the queue from a phone: Announcements at the computer does', () => {
-    const { ask, remote, calls } = setup();
-    expect(ask(remote, 'queue')).toEqual(refusal('queue'));
-    expect(ask(remote, 'queue.approve', { id: 'a-1', as: 'ticker' })).toEqual(refusal('queue.approve'));
-    expect(ask(remote, 'queue.reject', { id: 'a-1' })).toEqual(refusal('queue.reject'));
-    expect(ask(remote, 'queue.takeOff', { id: 'a-2' })).toEqual(refusal('queue.takeOff'));
-    expect(calls).toEqual([]);
-  });
-
-  it('is a Remote’s alone, never the poster’s, and a Remote is refused in Simple Mode too, its reading as well', () => {
-    const { ask, remote, stage, poster, calls, setLocked } = setup();
-    for (const device of [stage, poster]) {
-      expect(ask(device, 'queue').status).toBe(403);
-      expect(ask(device, 'queue.approve', { id: 'a-1', as: 'ticker' }).status).toBe(403);
-    }
-    setLocked(true);
-    expect(ask(remote, 'queue')).toEqual(refusal('queue'));
-    for (const op of ['queue.approve', 'queue.reject', 'queue.takeOff'] as const)
-      expect(ask(remote, op, { id: 'a-1', as: 'ticker' }), op).toEqual(refusal(op));
-    expect(calls).toEqual([]);
-  });
-});
-
 describe('the stage layout from a phone (Session 55)', () => {
   it('never reads the layouts for a phone nor chooses one from it', () => {
     const t = setup();
@@ -995,8 +920,7 @@ describe('the stage layout from a phone (Session 55)', () => {
 
   it('is a Remote’s alone, nothing while Drashti is not let in, and a Remote is refused in Simple Mode too', () => {
     const t = setup();
-    for (const device of [t.stage, t.poster])
-      expect(t.ask(device, 'stage.layout', { layoutId: 'l-1' })).toMatchObject({ status: 403 });
+    expect(t.ask(t.stage, 'stage.layout', { layoutId: 'l-1' })).toMatchObject({ status: 403 });
     t.setLocked(true);
     expect(t.ask(t.remote, 'stage.layouts')).toEqual(refusal('stage.layouts'));
     expect(t.ask(t.remote, 'stage.layout', { layoutId: 'l-1' })).toEqual(refusal('stage.layout'));

@@ -161,7 +161,7 @@ export interface NetworkDeps {
   /** This computer's name on the local network as shown (name.local), or null. */
   localName(): string | null;
   /**
-   * This computer's addresses on its local networks as shown, and in its pairing and poster links: its own
+   * This computer's addresses on its local networks as shown, and in its pairing links: its own
    * (localInterfaceAddresses) unless given. A test's placeholders (Session 55): the guides' pictures never show a real
    * computer's address.
    */
@@ -201,11 +201,6 @@ export interface NetworkDeps {
   ): { ok: true } | { ok: false; message: string };
   /** Audio under LIVE, backed by the same music service as the operator window. */
   audio?: AudioActs;
-  /** Announcements from phones (announcement-service.ts). */
-  announcements: {
-    submit(device: { id: string; name: string }, address: string, input: unknown): DeviceAnswer;
-    statusFor(device: { id: string }, args: unknown): DeviceAnswer;
-  };
   /**
    * The computer's own things a phone sets up (Session 54, the phone as a full Drashti: desktop-answers.ts), as the
    * window's own requests do them. Left out (a test of something else): a phone cannot.
@@ -288,7 +283,7 @@ export interface NetworkDeps {
 /**
  * The window's request that does what each op does: a device gets what the
  * operator window would get, Simple Mode included. Null for what only the
- * network does (who am I, previews, announcements), which Simple Mode does
+ * network does (who am I, previews), which Simple Mode does
  * not touch.
  */
 export const OP_CHANNEL: Record<DeviceOp, InvokeChannel | null> = {
@@ -328,8 +323,6 @@ export const OP_CHANNEL: Record<DeviceOp, InvokeChannel | null> = {
   // Full quality (Session 54, D1): looking, as a preview is.
   'media.picture': null,
   'media.original': null,
-  announce: null,
-  announcement: null,
   // The mirror (Session 54, D5): the window's own reads, and what goes up as the window puts it up.
   keys: IPC.app.singleKeys,
   media: IPC.library.listMedia,
@@ -388,11 +381,6 @@ export const OP_CHANNEL: Record<DeviceOp, InvokeChannel | null> = {
   'midi.device': IPC.midi.set,
   'midi.forget': IPC.midi.set,
   'midi.learn': IPC.midi.set,
-  // The announcements' queue (Session 54): reading it is open; deciding is Pro Mode's, as in the window.
-  queue: IPC.announcements.list,
-  'queue.approve': IPC.announcements.approve,
-  'queue.reject': IPC.announcements.reject,
-  'queue.takeOff': IPC.announcements.takeOff,
   // The stage layout every stage screen shows (Session 55): read as the window lists them; chosen as its Layout does
   // (Simple Mode refuses that, as in the window).
   'stage.layouts': IPC.stageLayouts.list,
@@ -411,7 +399,7 @@ export const OP_CHANNEL: Record<DeviceOp, InvokeChannel | null> = {
   'media.rename': IPC.media.rename,
   'presentation.rename': IPC.library.renamePresentation,
   'playlist.whenEnds': IPC.playlists.setWhenEnds,
-  // The chat (alpha.23): the network's own, as announcements are: a phone chats in Simple Mode too (the owner's "in
+  // The chat (alpha.23): the network's own: a phone chats in Simple Mode too (the owner's "in
   // phone simple mode, we want chat"), whatever Simple Mode locks in the window.
   chat: null,
   'chat.name': null,
@@ -511,7 +499,6 @@ export class NetworkService implements EngineTransport {
   private endedChatCodes: string[] = [];
   /** Phones joining by the Chat QR together (review M2). */
   private readonly chatJoins: RateLimiter;
-  private poster: { url: string; madeAt: string } | null = null;
   private stopping: Promise<void> | null = null;
   private seenWriter: NodeJS.Timeout | null = null;
   private seenNotice: NodeJS.Timeout | null = null;
@@ -588,7 +575,6 @@ export class NetworkService implements EngineTransport {
       pairedAt: d.pairedAt,
       lastSeenAt: this.lastSeen.get(d.id) ?? d.lastSeenAt,
       connected: this.connected.has(d.id),
-      poster: d.poster,
     }));
     const pairing =
       this.pairing && this.pairing.expiresAt > this.deps.now()
@@ -619,7 +605,6 @@ export class NetworkService implements EngineTransport {
       connected: devices.filter((d) => d.connected).length,
       devices,
       pairing,
-      poster: this.poster,
       ...(this.deps.files ? { addFiles: this.deps.files.view() } : {}),
       ...(this.deps.chat ? { chatInvite } : {}),
     };
@@ -874,7 +859,6 @@ export class NetworkService implements EngineTransport {
       name: d.name,
       kind: d.kind,
       tokenHash: d.tokenHash,
-      ...(d.poster ? { poster: true } : {}),
     }));
     // The chat's phones (alpha.23), paired for the day: known by their tokens' hashes as any device is.
     for (const d of this.deps.chat?.devices() ?? [])
@@ -899,7 +883,6 @@ export class NetworkService implements EngineTransport {
           name: phone.name,
           kind: 'chat',
           tokenHash: phone.tokenHash,
-          poster: false,
           pairedAt: phone.pairedAt,
           lastSeenAt: null,
         }
@@ -1073,36 +1056,12 @@ export class NetworkService implements EngineTransport {
     const device = this.deps.devices.get(id.data);
     if (!device || !this.deps.devices.remove(id.data))
       return { ok: false, message: 'That device is no longer paired.' };
-    if (device.poster) this.poster = null;
     this.lastSeen.delete(id.data);
     this.unsaved.delete(id.data);
     this.deps.log('info', `Network: removed ${label}`);
     this.pushDevices();
     // Out of the chat too (alpha.23).
     this.deps.chat?.forget(id.data);
-    this.changed();
-    return { ok: true, status: this.status() };
-  }
-
-  /**
-   * A new announcements poster link (the old one stops working). Its key is
-   * in the link's #fragment, which browsers never send to a server; Drashti
-   * keeps only its hash, so the link is shown now, while Drashti runs.
-   */
-  makePoster(): NetworkResult {
-    this.deps.devices.removePosters();
-    const token = newToken();
-    this.deps.devices.add({
-      name: 'Announcements poster',
-      kind: 'announcements',
-      tokenHash: hashToken(token),
-      poster: true,
-    });
-    const status = this.status();
-    const base = status.addresses[0] ?? status.localName ?? `http://localhost:${status.port}`;
-    this.poster = { url: `${base}/announce#k=${token}`, madeAt: new Date(this.deps.now()).toISOString() };
-    this.deps.log('info', 'Network: made a new announcements poster link');
-    this.pushDevices();
     this.changed();
     return { ok: true, status: this.status() };
   }
@@ -1542,10 +1501,6 @@ export class NetworkService implements EngineTransport {
       case 'midi.device':
       case 'midi.forget':
       case 'midi.learn':
-      case 'queue':
-      case 'queue.approve':
-      case 'queue.reject':
-      case 'queue.takeOff':
       case 'stage.layouts':
       case 'stage.layout':
         return this.desktop
@@ -1571,10 +1526,6 @@ export class NetworkService implements EngineTransport {
       case 'chat.name':
       case 'chat.send':
         return this.chatAnswer(device, request.op, args);
-      case 'announce':
-        return this.deps.announcements.submit(device, request.address, args);
-      case 'announcement':
-        return this.deps.announcements.statusFor(device, args);
       // Session 54: the playlists shared with phones, read-only.
       case 'shared':
         return ok({ playlists: this.deps.files?.shared() ?? [] });
@@ -1677,7 +1628,7 @@ export class NetworkService implements EngineTransport {
   private chatAnswer(device: DeviceRow, op: 'chat' | 'chat.name' | 'chat.send', args: unknown): DeviceAnswer {
     const chat = this.deps.chat;
     if (!chat) return deny(404, 'Drashti has no chat here.');
-    const who = { id: device.id, kind: device.kind, poster: device.poster };
+    const who = { id: device.id, kind: device.kind };
     const answer =
       op === 'chat'
         ? chat.read(who, args)
@@ -1764,7 +1715,7 @@ export class NetworkService implements EngineTransport {
     const state = chat?.state() ?? { day: '', messages: [], people: [] };
     const kindOf = (id: string) => {
       const d = this.deps.devices.get(id);
-      return d && !d.poster ? d.kind : null;
+      return d ? d.kind : null;
     };
     return {
       ...state,
@@ -1775,8 +1726,8 @@ export class NetworkService implements EngineTransport {
   }
 
   /**
-   * The operator's Remove in the Chat section: out of the chat at once. A chat phone is unpaired; a Remote or an
-   * Announcements device is unpaired as Phones and tablets' Remove does, so only where that may (Pro Mode).
+   * The operator's Remove in the Chat section: out of the chat at once. A chat phone is unpaired; a Remote is unpaired
+   * as Phones and tablets' Remove does, so only where that may (Pro Mode).
    */
   removeChatPerson(rawId: unknown): ChatResult {
     const chat = this.deps.chat;

@@ -4,9 +4,8 @@ import type { AddFilesView } from './phone-files';
 
 /*
  * The local network (PLAN.md 5.2, Session 10): phones, tablets and browsers
- * on the mandir's Wi-Fi, once paired, run the show (Remote), watch it as a
- * stage screen does (Stage) or send announcements (Announcements). The
- * network is off until the operator turns it on in Pro Mode, and anyone on
+ * on the mandir's Wi-Fi, once paired, run the show (Remote) or watch it as a
+ * stage screen does (Stage). The network is off until the operator turns it on in Pro Mode, and anyone on
  * the network is a stranger until their device is paired: every request
  * that reads or does anything carries the device's token.
  *
@@ -19,14 +18,13 @@ import type { AddFilesView } from './phone-files';
  * else. It is paired for the day only, kept with the chat (never in the library), so it is not one of DEVICE_KINDS,
  * the kinds the operator pairs one at a time under Phones and tablets.
  */
-export type DeviceKind = 'remote' | 'stage' | 'announcements' | 'chat';
+export type DeviceKind = 'remote' | 'stage' | 'chat';
 
-export const DEVICE_KINDS = ['remote', 'stage', 'announcements'] as const satisfies readonly DeviceKind[];
+export const DEVICE_KINDS = ['remote', 'stage'] as const satisfies readonly DeviceKind[];
 
 export const DEVICE_KIND_LABEL: Record<DeviceKind, string> = {
   remote: 'Remote',
   stage: 'Stage',
-  announcements: 'Announcements',
   chat: 'Chat',
 };
 
@@ -36,7 +34,6 @@ export const DEVICE_KIND_HELP: Record<DeviceKind, string> = {
   remote:
     'Shows the Sabha flow, what is on the screens and the chat; in Pro Mode it also puts up a PowerPoint or a PDF from a playlist, moves through it with Next and Back and clears its slide. It never puts up or changes videos, pictures, sounds, timers or messages.',
   stage: 'Watches only: shows what a stage screen shows.',
-  announcements: 'Sends announcements for the operator to approve; nothing else.',
   chat: 'Reads and writes the chat; nothing else. Paired for today only.',
 };
 
@@ -63,8 +60,6 @@ export interface DeviceInfo {
   lastSeenAt: string | null;
   /** It has the state feed open now. */
   connected: boolean;
-  /** The announcements poster link (one at a time), not a paired phone. */
-  poster: boolean;
 }
 
 /** A code being offered to pair a device, as the operator window shows it. */
@@ -92,8 +87,6 @@ export interface NetworkStatus {
   connected: number;
   devices: DeviceInfo[];
   pairing: PairingOffer | null;
-  /** The poster link just made, shown once (only its hash is kept). */
-  poster: { url: string; madeAt: string } | null;
   /** Whether phones and tablets may add files, and how large (Session 54: "Phones and tablets may add files"). */
   addFiles?: AddFilesView;
   /** The pairing dialog's "Chat" QR while it is shown (alpha.23, shared/chat.ts), or null. */
@@ -116,10 +109,7 @@ export type FromDevice =
       type: 'hello';
       token: string;
       lowerThirdMotions?: typeof PHONE_LOWER_THIRD_MOTIONS;
-      /**
-       * This page follows the chat (alpha.23): it hears each chat event. A chat phone's always does; an Announcements
-       * device's feed is only for the chat, so it is refused without this.
-       */
+      /** This page follows the chat (alpha.23): it hears each chat event. A chat phone's always does. */
       chat?: true;
     }
   /** Clock sync: the device's time when it asked. */
@@ -148,8 +138,6 @@ export type NetworkChange =
    * controls changed; a Remote that set them up reads them again (never a Stage device: its 'screens' says enough).
    */
   | 'setup'
-  /** The announcements' queue changed (Session 54): a Remote deciding on them reads it again. */
-  | 'queue'
   /**
    * The phone (Session 55, Part 9): Pro Mode or Simple Mode now, and Simple Mode's one playlist (a Remote reads the
    * hall again: it shows what Simple Mode allows and opens that playlist); the wallpapers; the quick bar's pins.

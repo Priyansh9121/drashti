@@ -151,16 +151,8 @@ export const PANEL_HELP = {
     chapter: 'phones',
     feature: 'Phones and tablets',
     doc: 'operator',
-    text: 'Phones and tablets on the local Wi-Fi pair as a remote, stage display, for announcements or for the chat: in Pro Mode turn on Let paired phones and tablets connect, then check Connected. A remote shows the Sabha flow, what is on the screens and the chat, and in Pro Mode also puts up a PowerPoint or a PDF from a playlist and moves through it; it never plays or changes videos, pictures, sounds, timers or messages. Phones no longer send or receive files, whether Phones and tablets may add files is on or off.',
+    text: 'Phones and tablets on the local Wi-Fi pair as a remote, stage display or for the chat: in Pro Mode turn on Let paired phones and tablets connect, then check Connected. A remote shows the Sabha flow, what is on the screens and the chat, and in Pro Mode also puts up a PowerPoint or a PDF from a playlist and moves through it; it never plays or changes videos, pictures, sounds, timers or messages. Phones no longer send or receive files, whether Phones and tablets may add files is on or off.',
     guide: '**Phones** (if a phone remote or a stage tablet is used)',
-  },
-  announcements: {
-    title: 'Announcements',
-    chapter: 'phones',
-    feature: 'Announcements from phones',
-    doc: 'operator',
-    text: 'Announcements sent from paired phones, waiting for you. Read each one, fix a typo with Edit, then Approve it into the ticker or as a message, or Reject it.',
-    guide: '**Announcements from phones.**',
   },
   statusbar: {
     title: 'The status bar',

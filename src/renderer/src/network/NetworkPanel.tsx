@@ -12,7 +12,7 @@ import { Button } from '../ui/Button';
 import { cx } from '../ui/cx';
 import { ConfirmDialog, Dialog } from '../ui/Dialog';
 import { Field, NumberInput, TextInput } from '../ui/Field';
-import { Megaphone, MessageSquare, Pencil, Printer, Smartphone, TabletSmartphone, Trash2 } from '../ui/icons';
+import { MessageSquare, Pencil, Smartphone, TabletSmartphone, Trash2 } from '../ui/icons';
 import type { Icon } from '../ui/icons';
 import { Notice } from '../ui/Notice';
 import { SectionTitle } from '../ui/Panel';
@@ -26,15 +26,13 @@ import { REPORT_PRIVATE_ATTR } from '../../../shared/report-private';
 
 /*
  * The local network's panel (Pro Mode): on or off, the address a phone
- * opens, pairing a device with a QR code or a code to type, the paired
- * devices (renamed, removed), and the announcements poster. A sheet on the
- * right, like Screens and Stream.
+ * opens, pairing a device with a QR code or a code to type, and the paired
+ * devices (renamed, removed). A sheet on the right, like Screens and Stream.
  */
 
 const KIND_ICON: Record<DeviceKind, Icon> = {
   remote: Smartphone,
   stage: TabletSmartphone,
-  announcements: Megaphone,
   chat: MessageSquare,
 };
 
@@ -186,7 +184,7 @@ function Pairing({ status }: { status: NetworkStatus }) {
               <KindIcon size={18} aria-hidden="true" className="mt-0.5 shrink-0 text-muted" />
               <span className="min-w-0">
                 <span className="block text-sm font-medium text-fg">
-                  Pair {kind === 'announcements' ? 'an' : 'a'} {DEVICE_KIND_LABEL[kind]} device
+                  Pair a {DEVICE_KIND_LABEL[kind]} device
                 </span>
                 <span className="block text-xs text-muted">{DEVICE_KIND_HELP[kind]}</span>
               </span>
@@ -239,13 +237,13 @@ function DeviceRow({ device, now }: { device: DeviceInfo; now: number }) {
           <span className="block truncate text-sm text-fg">{device.name}</span>
         )}
         <span className="flex items-center gap-1.5 text-xs text-muted">
-          <Badge tone="neutral">{device.poster ? 'Poster link' : DEVICE_KIND_LABEL[device.kind]}</Badge>
+          <Badge tone="neutral">{DEVICE_KIND_LABEL[device.kind]}</Badge>
           <span className={cx(device.connected ? 'text-success-fg' : 'text-muted')} data-testid="device-seen">
             {device.connected ? 'Connected' : seenWords(device.lastSeenAt, now)}
           </span>
         </span>
       </div>
-      {!renaming && !device.poster && (
+      {!renaming && (
         <Button variant="ghost" size="sm" icon={Pencil} onClick={() => setRenaming(true)}>
           Rename
         </Button>
@@ -272,10 +270,7 @@ function DeviceRow({ device, now }: { device: DeviceInfo; now: number }) {
           }}
           testId="remove-device-confirm"
         >
-          <p>
-            It is cut off at once{device.poster ? ', and the printed posters stop working' : ''}. To use it
-            again, pair it again.
-          </p>
+          <p>It is cut off at once. To use it again, pair it again.</p>
         </ConfirmDialog>
       )}
     </li>
@@ -300,77 +295,13 @@ function Devices({ status }: { status: NetworkStatus }) {
   );
 }
 
-function Poster({ status }: { status: NetworkStatus }) {
-  const existing = status.devices.find((d) => d.poster);
-  const [replacing, setReplacing] = useState(false);
-  const make = () => void networkAction(() => window.drashti.network.makePoster());
-  return (
-    <section className="space-y-2">
-      <SectionTitle>Announcements poster</SectionTitle>
-      <p className="text-sm text-muted">
-        A QR code to print and put up: anyone who scans it can send an announcement, and nothing reaches the
-        screens until you approve it.
-      </p>
-      {status.poster ? (
-        <div
-          className="print-poster space-y-2 rounded-lg border border-line bg-panel-2 p-3"
-          data-testid="poster"
-        >
-          <div className="flex flex-wrap items-center gap-4">
-            <QrCode text={status.poster.url} label="QR code for sending announcements" size={160} />
-            <div className="min-w-0 space-y-2">
-              <p className="text-sm font-medium text-fg">Send an announcement</p>
-              <p className="text-xs text-muted">
-                This link is shown only now: print it before you close Drashti. Making a new one stops this
-                one.
-              </p>
-              <Button icon={Printer} onClick={() => window.print()} disabled={status.state !== 'listening'}>
-                Print the poster
-              </Button>
-            </div>
-          </div>
-        </div>
-      ) : existing ? (
-        <div className="flex items-center gap-2 text-sm">
-          <span className="flex-1 text-muted">A poster link is in use.</span>
-          <Button onClick={() => setReplacing(true)} disabled={status.state !== 'listening'}>
-            Make a new one
-          </Button>
-        </div>
-      ) : (
-        <Button
-          icon={Megaphone}
-          onClick={make}
-          disabled={status.state !== 'listening'}
-          data-testid="make-poster"
-        >
-          Make a poster link
-        </Button>
-      )}
-      {replacing && (
-        <ConfirmDialog
-          title="Make a new poster link?"
-          confirmLabel="Make a new one"
-          onCancel={() => setReplacing(false)}
-          onConfirm={() => {
-            setReplacing(false);
-            make();
-          }}
-        >
-          <p>Posters already printed stop working, and need printing again.</p>
-        </ConfirmDialog>
-      )}
-    </section>
-  );
-}
-
 export function NetworkPanel() {
   const status = useNetwork((s) => s.status);
   const error = useNetwork((s) => s.error);
   return (
     <Dialog
       title="Phones and tablets"
-      subtitle="Paired phones, tablets and browsers on this Wi-Fi: a remote, a stage screen, announcements."
+      subtitle="Paired phones, tablets and browsers on this Wi-Fi: a remote, a stage screen."
       placement="right"
       size="md"
       onClose={closeNetwork}
@@ -391,7 +322,6 @@ export function NetworkPanel() {
           <ChatInviteSection status={status} />
           <Devices status={status} />
           <AddFilesSection status={status} />
-          <Poster status={status} />
           <p className="text-xs text-faint">
             If a phone cannot connect: it must be on the same Wi-Fi as this computer. The first time the
             network is on, the computer may ask whether Drashti may accept connections: choose Allow on a Mac,

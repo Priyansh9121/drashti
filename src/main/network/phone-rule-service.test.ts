@@ -18,7 +18,7 @@ import { hashToken } from './tokens';
  * of simple or pro mode in phone, they cant change videos, only ppts an pdfs, that also in pro mode, in simple mode
  * only show the flow, whats running in live, and chat", then "Only PPT and PDF"): one refusal for each group, in both
  * modes, nothing reaching the engine; Simple Mode reading only; Pro Mode putting up a PowerPoint or a PDF from its
- * playlist row and stepping inside it; Stage and Announcements devices, the poster and OSC as before. Made-up tokens,
+ * playlist row and stepping inside it; Stage devices and OSC as before. Made-up tokens,
  * placeholder names and ids only.
  */
 
@@ -134,7 +134,6 @@ function setup(mode: 'pro' | 'simple', options: { quickDecks?: boolean } = {}) {
     kill: () => undefined,
   };
   const commands: EngineCommand[] = [];
-  const announced: string[] = [];
   let state: EngineState = initialEngineState();
   /** Each presentation read, and each quick query the library answered (the review's S2). */
   const read: string[] = [];
@@ -195,13 +194,6 @@ function setup(mode: 'pro' | 'simple', options: { quickDecks?: boolean } = {}) {
       repeatStep: () => 0,
     },
     playMusic: () => ({ ok: true as const }),
-    announcements: {
-      submit: (device) => {
-        announced.push(device.id);
-        return { status: 202, body: { ok: true } };
-      },
-      statusFor: () => ({ status: 404, body: { ok: false } }),
-    },
     refused: () => false,
     simple: () => (mode === 'simple' ? ONE : null),
     phoneLists: {
@@ -223,29 +215,15 @@ function setup(mode: 'pro' | 'simple', options: { quickDecks?: boolean } = {}) {
   });
   const phone = devices.add({ name: 'Placeholder phone', kind: 'remote', tokenHash: hashToken('p-remote') });
   const stage = devices.add({ name: 'Placeholder tablet', kind: 'stage', tokenHash: hashToken('p-stage') });
-  const poster = devices.add({
-    name: 'Announcements poster',
-    kind: 'announcements',
-    tokenHash: hashToken('p-poster'),
-    poster: true,
-  });
-  const sender = devices.add({
-    name: 'Placeholder sender',
-    kind: 'announcements',
-    tokenHash: hashToken('p-sender'),
-  });
   const ask = (op: DeviceOp, args: Record<string, unknown> = {}, deviceId = phone.id) =>
     service.answer({ deviceId, op, args, address: PHONE } satisfies DeviceRequest);
   return {
     service,
     commands,
-    announced,
     read,
     quick,
     phone,
     stage,
-    poster,
-    sender,
     ask,
     /** What is live, as the engine would have it. */
     live: (presentationId: string | null, slideIndex = 0) => {
@@ -402,17 +380,6 @@ describe('the phone rule in the main process (QA23-PHONE-1)', () => {
         ['stage.layout', { id: 'placeholder-layout' }],
         ['command', { type: 'setStageMessage', text: 'Placeholder words' }],
         ['command', { type: 'clearStageMessage' }],
-      ],
-      'computer',
-    );
-  });
-
-  it('refuses the announcements’ queue, in both modes', () => {
-    refusesInBoth(
-      [
-        ['queue', {}],
-        ['queue.approve', { id: 'placeholder-announcement' }],
-        ['queue.takeOff', { id: 'placeholder-announcement' }],
       ],
       'computer',
     );
@@ -718,14 +685,11 @@ describe('the phone rule in the main process (QA23-PHONE-1)', () => {
     expect(t.commands).toHaveLength(1);
   });
 
-  it('leaves Stage and Announcements devices, the poster and OSC as they were', () => {
+  it('leaves Stage devices and OSC as they were', () => {
     for (const mode of ['pro', 'simple'] as const) {
       const t = setup(mode);
       expect(t.ask('status', {}, t.stage.id).status, mode).toBe(200);
       expect(t.ask('stage', {}, t.stage.id).status, mode).toBe(200);
-      expect(t.ask('announce', { text: 'Placeholder' }, t.sender.id).status, mode).toBe(202);
-      expect(t.ask('announce', { text: 'Placeholder' }, t.poster.id).status, mode).toBe(202);
-      expect(t.announced).toEqual([t.sender.id, t.poster.id]);
     }
     // OSC and the paired controller run the show as before: a Next without `within`, never weighed as a phone.
     const t = setup('pro');

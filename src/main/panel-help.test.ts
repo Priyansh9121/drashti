@@ -94,18 +94,9 @@ describe('"What is this?" on the operator panels', () => {
     }
   });
 
-  it('has a ? where the guides were asked for: the open playlist, the show controls, Next and Back, the header’s Stream, Phones and Announcements, the status bar, and the Audio group', () => {
+  it('has a ? where the guides were asked for: the open playlist, the show controls, Next and Back, the header’s Stream and Phones, the status bar, and the Audio group', () => {
     expect(Object.keys(PANEL_HELP)).toEqual(
-      expect.arrayContaining([
-        'playlist',
-        'controls',
-        'nextback',
-        'stream',
-        'phones',
-        'announcements',
-        'statusbar',
-        'audio',
-      ]),
+      expect.arrayContaining(['playlist', 'controls', 'nextback', 'stream', 'phones', 'statusbar', 'audio']),
     );
   });
 
