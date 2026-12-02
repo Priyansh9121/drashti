@@ -8,7 +8,7 @@ import { BookOpen, FileText, Search, X } from './icons';
 
 const nativePictures = new WeakMap<HTMLCanvasElement, (frame: number) => void>();
 
-/** Resume the stencil-backed canvas pass across an actual self-read before drawing the clipped stroke again. */
+/** Draw clipped stroke and text on both sides of the stencil-backed canvas self-read. */
 export function paintStructuralCurves(
   pen: CanvasRenderingContext2D,
   target: HTMLCanvasElement,
@@ -19,7 +19,7 @@ export function paintStructuralCurves(
   pen.fill(ring, 'evenodd');
   // Preserve the original early native image raster before introducing the late resolve dependency.
   if (structuralWarmSlot(frame) !== 6) return;
-  const stroke = () => {
+  const clippedPaint = () => {
     pen.save();
     pen.beginPath();
     pen.roundRect(0.5, 0.5, 223, 127, 6);
@@ -30,12 +30,16 @@ export function paintStructuralCurves(
     pen.lineWidth = 2;
     pen.strokeStyle = 'rgba(60,74,90,0.99)';
     pen.stroke();
+    // Exercise clipped glyphs across the read; native traces verify the resulting pass.
+    pen.font = '500 14px sans-serif';
+    pen.fillStyle = '#3c4a5a';
+    pen.fillText('Aa', -4, 14);
     pen.restore();
   };
-  stroke();
+  clippedPaint();
   // This non-overlapping read of the freshly drawn ring resolves the current pass. An identity copy may vanish.
   pen.drawImage(target, 252, 24, 8, 8, 8, 96, 8, 8);
-  stroke();
+  clippedPaint();
 }
 
 /** Native operator pixels inside the LIVE picture's scaled paper, as the Cover copies use. */
