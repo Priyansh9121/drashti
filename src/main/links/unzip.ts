@@ -2,7 +2,9 @@ import { mkdir, mkdtemp, rename, rm, rmdir } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 import { entryPath, withZip, writeEntry, type ZipEntry } from '../import/zip';
 import { formatBytes } from '../../shared/format';
+import { savedKind } from '../../shared/links';
 import { claimFolder, safeName } from './names';
+import { markFromInternet } from './zone';
 
 /*
  * Unpacking a Dropbox folder (Session 25b): Dropbox sends a shared folder as
@@ -16,7 +18,11 @@ import { claimFolder, safeName } from './names';
  * - at most so many files and so many bytes, and never so many that less than
  *   the space Drashti keeps free would be left;
  * - names are made safe for both systems, and nothing gets execute bits:
- *   nothing unpacked is ever run.
+ *   nothing unpacked is ever run;
+ * - only what a link takes in or keeps waiting is written (X07, security
+ *   PATH-6; alpha.27): every other file is left out and named for Not taken,
+ *   and each file written carries Windows' mark of a file from the internet
+ *   (zone.ts) before the folder takes its name.
  *
  * It unpacks into a hidden work folder first and takes its real name only
  * when every file is out, so a stopped or failed unpack leaves nothing under
@@ -135,17 +141,21 @@ const damaged = (error: unknown) =>
   error instanceof Error &&
   (error.name === 'ZipError' || ((error as NodeJS.ErrnoException).code ?? '').startsWith('Z_'));
 
+/** An entry's place inside the folder, each part made safe for both systems. */
+const safeParts = (e: ZipEntry): string[] =>
+  e.name
+    .replace(/\\/gu, '/')
+    .split('/')
+    .filter((p) => p !== '' && p !== '.')
+    .map((p) => safeName(p, '_'));
+
 /** Safe, distinct paths inside the folder for each file (both systems, case-blind). */
 function placeFiles(files: ZipEntry[]): Map<ZipEntry, string[]> {
   const taken = new Set<string>();
   const out = new Map<ZipEntry, string[]>();
   const key = (parts: string[]) => parts.join('/').toLowerCase();
   for (const e of files) {
-    const parts = e.name
-      .replace(/\\/gu, '/')
-      .split('/')
-      .filter((p) => p !== '' && p !== '.')
-      .map((p) => safeName(p, '_'));
+    const parts = safeParts(e);
     const leaf = parts.pop() ?? '_';
     let name = leaf;
     for (let n = 2; taken.has(key([...parts, name])); n++) {
@@ -171,7 +181,11 @@ export async function unpackFolderZip(
     return await withZip(zip, async (entries, fh) => {
       const refused = refusal(entries, limits, parent);
       if (refused) return { ok: false as const, ...refused };
-      const files = filesIn(entries);
+      // Only what a link takes in or keeps waiting, by its name as it would be written (X07, C); the rest is named.
+      const all = filesIn(entries);
+      const kept = new Set(all.filter((e) => savedKind(safeParts(e).at(-1) ?? '')));
+      const files = all.filter((e) => kept.has(e));
+      const left = all.filter((e) => !kept.has(e)).map((e) => safeParts(e).join('/'));
       const places = placeFiles(files);
       const work = await mkdtemp(join(parent, '.drashti-unpacking-'));
       pending.work = work;
@@ -185,6 +199,8 @@ export async function unpackFolderZip(
         const target = join(work, ...parts);
         await mkdir(dirname(target), { recursive: true });
         await writeEntry(fh, e, target, { exclusive: true });
+        // Windows' mark (X07, B), before the folder takes its name: a mark not written never stops the unpack.
+        await (limits.mark ?? markFromInternet)(target).catch(() => undefined);
         bytes += e.size;
         written.push(parts);
       }
@@ -195,7 +211,7 @@ export async function unpackFolderZip(
         folder,
         files: written.map((parts) => join(folder, ...parts)),
         bytes,
-        left: [] as string[],
+        left,
       };
     });
   } catch (error) {

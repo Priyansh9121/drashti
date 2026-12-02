@@ -1,3 +1,5 @@
+import { writeFile } from 'node:fs/promises';
+
 /*
  * Windows' mark of a file from the internet (X07, security PATH-6; alpha.27): a link's files carry it as a
  * browser's downloads do, so Windows warns (SmartScreen, Office's Protected View) when one is opened from Explorer.
@@ -7,7 +9,7 @@
 
 /** The Zone.Identifier stream's text. */
 export function zoneIdentifier(): string {
-  return '';
+  return '[ZoneTransfer]\r\nZoneId=3\r\n';
 }
 
 export interface MarkOptions {
@@ -16,7 +18,15 @@ export interface MarkOptions {
   write?(path: string, text: string): Promise<void>;
 }
 
+const writeText = (path: string, text: string) => writeFile(path, text);
+
 /** Mark `file` as from the internet (Windows only): true when the mark was written. Never throws. */
-export function markFromInternet(_file: string, _o: MarkOptions = {}): Promise<boolean> {
-  return Promise.resolve(false);
+export async function markFromInternet(file: string, o: MarkOptions = {}): Promise<boolean> {
+  if ((o.platform ?? process.platform) !== 'win32') return false;
+  try {
+    await (o.write ?? writeText)(`${file}:Zone.Identifier`, zoneIdentifier());
+    return true;
+  } catch {
+    return false;
+  }
 }

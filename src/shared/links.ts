@@ -478,8 +478,8 @@ export function takenKind(name: string): 'powerpoint' | 'video' | 'sound' | null
  * What a link saves at all (X07, security PATH-6; alpha.27): only what it imports or keeps waiting, so no program
  * or script a Dropbox folder or file holds reaches the computer's folders. Every other file is left out, and said.
  */
-export function savedKind(_name: string): boolean {
-  return true;
+export function savedKind(name: string): boolean {
+  return takenKind(name) !== null || waitingKind(name);
 }
 
 /**
