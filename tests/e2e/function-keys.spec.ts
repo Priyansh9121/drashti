@@ -147,10 +147,10 @@ test('F5 takes the sound off and F6 the messages, each leaving the rest; F4, F7 
   await win.keyboard.press('F12');
   await expect.poll(() => up(win)).toEqual({ ...before, wallpaper: true });
   await expect(out.getByTestId('wallpaper')).toBeVisible();
-  await expect.poll(() => drawn(out, audio, soundId)).toEqual({ ...before, wallpaper: true });
+  await expect.poll(() => drawn(out, audio, soundId)).toEqual({ ...before, wallpaper: true, ticker: false });
   await win.keyboard.press('F12');
   await expect.poll(() => up(win)).toEqual(before);
-  await expect.poll(() => drawn(out, audio, soundId)).toEqual(before);
+  await expect.poll(() => drawn(out, audio, soundId)).toEqual({ ...before, ticker: false });
   await app.close();
 });
 
