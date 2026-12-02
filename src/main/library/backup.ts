@@ -542,7 +542,7 @@ export function applyPendingRestore(
         // Only a plain file really in the pool: never a link to a file of the computer's (security PATH-2).
         const source = join(check.pool.dir, file);
         if (!realPlace(check.pool.dir, source)?.inside || !lstatSync(source).isFile())
-          throw new Error(`The backup's shared media holds a link, not a file: ${file}`);
+          throw new Error(`The backup’s shared media holds a link, not a file: ${file}`);
         mkdirSync(dirname(join(incomingMedia, file)), { recursive: true });
         copyFileSync(source, join(incomingMedia, file));
       }
