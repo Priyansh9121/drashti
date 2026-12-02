@@ -39,7 +39,8 @@ vi.mock('react', async (importOriginal) => {
   const effect = (run: EffectCallback, deps?: readonly unknown[]) => {
     const index = hooks.at++;
     const was = hooks.effects.get(index);
-    if (!was || changed(deps, was.deps)) hooks.effects.set(index, { deps, run, stop: was?.stop, pending: true });
+    if (!was || changed(deps, was.deps))
+      hooks.effects.set(index, { deps, run, stop: was?.stop, pending: true });
   };
   return {
     ...(await importOriginal<Record<string, unknown>>()),
@@ -106,6 +107,11 @@ let props: Parameters<typeof Tooltip>[0];
 let tree: ReactNode;
 let tipRef: { current: unknown } | undefined;
 let frames: ReturnType<typeof vi.fn>;
+// The button it is for, as Tooltip takes it: an element it can describe.
+const button = (label: string) =>
+  createElement('button', { 'aria-label': label, 'aria-describedby': undefined });
+// Whether a render or an effect set state (read through a call: the loop below cleared it before them).
+const redrawn = () => hooks.dirty;
 
 function nodes(at: ReactNode): Props[] {
   if (Array.isArray(at)) return (at as ReactNode[]).flatMap(nodes);
@@ -131,7 +137,7 @@ function draw() {
         const stop = effect.run();
         effect.stop = typeof stop === 'function' ? stop : undefined;
       }
-  } while (hooks.dirty);
+  } while (redrawn());
 }
 const wrapper = () => nodes(tree).find((p) => p.onPointerEnter) ?? {};
 const open = () => nodes(tree).some((p) => p.role === 'tooltip');
@@ -178,7 +184,7 @@ beforeEach(() => {
     content: 'Pause',
     describes: false,
     onlyWhen: () => wordsHidden,
-    children: createElement('button', { 'aria-label': 'Pause' }),
+    children: button('Pause'),
   };
   draw();
 });
@@ -249,7 +255,7 @@ describe('a tooltip shown only while its onlyWhen holds (rail review N6)', () =>
 
 describe('a tooltip with no onlyWhen (every other tooltip)', () => {
   it('watches nothing and is unchanged: shown after its moment, gone as the pointer leaves', () => {
-    props = { content: 'Next track', children: createElement('button', { 'aria-label': 'Next track' }) };
+    props = { content: 'Next track', children: button('Next track') };
     draw();
     hover();
     expect(open()).toBe(true);
