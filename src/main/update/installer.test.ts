@@ -245,6 +245,50 @@ describe('the Mac installer’s feed', () => {
       rmSync(dir, { recursive: true, force: true });
     }
   });
+
+  // hardening's review of pipeclose, NIT-1: the size was read where nothing catches a throw.
+  it('answers once, not with an error nothing catches, when the update’s file is gone', async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'drashti-installer-'));
+    const zip = join(dir, 'Drashti-update.zip');
+    writeFileSync(zip, Buffer.alloc(4096, 0x5a));
+    const told: { feed?: string; failed?: (error: unknown) => void } = {};
+    const updater: SquirrelUpdater = {
+      setFeedURL: ({ url }) => {
+        told.feed = url;
+      },
+      checkForUpdates: () => undefined,
+      on: (event, listener) => {
+        if (event === 'error') told.failed = listener;
+      },
+      removeAllListeners: () => undefined,
+    };
+    const preparing = macInstaller(() => true, updater).prepare(zip, '1.0.1');
+    const feed = vi.mocked(createServer).mock.results.at(-1)?.value as Server;
+    // What Squirrel was answered.
+    const answered: number[] = [];
+    try {
+      const feedUrl = await vi.waitFor(() => {
+        expect(told.feed).toBeDefined();
+        return told.feed ?? '';
+      });
+      rmSync(zip);
+      const req = request(new URL('/update.zip', feedUrl), (res) => {
+        answered.push(res.statusCode ?? 0);
+        res.resume();
+      });
+      req.on('error', () => undefined);
+      req.end();
+      await vi.waitFor(() => {
+        expect(answered).toEqual([404]);
+      });
+    } finally {
+      told.failed?.(new Error('placeholder words: the test is over'));
+      await preparing;
+      feed.closeAllConnections();
+      await new Promise((resolve) => feed.close(resolve));
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
 });
 
 describe.runIf(process.platform === 'win32')("Windows' own signature check", () => {
