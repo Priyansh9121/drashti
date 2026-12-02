@@ -443,3 +443,52 @@ describe('slow computers keep their copy, whatever Chromium says of codecs', () 
     expect(slowRun.readyFor('source')).toEqual({ mediaId: 'copy', message: null });
   });
 });
+
+describe('a list kept by a later alpha, read after a downgrade to this one', () => {
+  const later = (fields: Record<string, unknown>) => [
+    {
+      mediaId: 'source',
+      sha: SOURCE_SHA,
+      required: true,
+      readyId: 'copy',
+      copySha: COPY_SHA,
+      width: 1920,
+      height: 1080,
+      stopped: false,
+      ...fields,
+    },
+  ];
+  it('survives an entry that names a codec profile this alpha does not know: only that gate is not known', async () => {
+    const lib = library(VP9_4K(60));
+    lib.addCopy();
+    lib.setKept(later({ oversized: true, gate: 'placeholder-codec-8' }));
+    // A two-core run uses the copy, as the list said.
+    const slowRun = lib.open(() => TWO_CORES);
+    expect(state(slowRun)).toMatchObject({ state: 'ready', readyMediaId: 'copy' });
+    expect(slowRun.readyFor('source')).toEqual({ mediaId: 'copy', message: null });
+    slowRun.close();
+    // A codec run cannot tell what that gate wants: the original plays, the copy is kept, nothing is made.
+    const codecRun = lib.open(() => VP9_SOFT);
+    expect(codecRun.sourceOf('copy')).toBe('source');
+    expect(codecRun.readyFor('source')).toEqual({ mediaId: 'source', message: null });
+    await new Promise((resolve) => setTimeout(resolve, 30));
+    expect(lib.queued).toEqual([]);
+    codecRun.close();
+    expect(keptOf(lib.kept()).get('source')).toMatchObject({
+      required: true,
+      readyId: 'copy',
+      copySha: COPY_SHA,
+    });
+  });
+  it('survives an entry whose oversized is not a yes or no: read as a list kept before alpha.27', () => {
+    const lib = library(VP9_4K(60));
+    lib.addCopy();
+    lib.setKept(later({ oversized: 'placeholder', gate: 'vp9-8' }));
+    const slowRun = lib.open(() => TWO_CORES);
+    expect(state(slowRun)).toMatchObject({ state: 'ready', readyMediaId: 'copy' });
+    slowRun.close();
+    // Its gate was read: a codec run that decodes VP9 in software uses the copy.
+    const codecRun = lib.open(() => VP9_SOFT);
+    expect(codecRun.readyFor('source')).toEqual({ mediaId: 'copy', message: null });
+  });
+});
