@@ -746,7 +746,12 @@ test('the local network: the Phones panel and the pages on a phone and a tablet'
     await expect(stage.page.getByTestId('stage-view')).toBeVisible();
     await beforeNextDevice(stage.page);
 
-    // The Phones panel, offering a code (covered in the picture), with the devices paired.
+    // The Phones panel, offering a code (covered in the picture), with the devices paired. Its first part is now
+    // "1. Join the Wi-Fi" (netrelay 29a06731d, NetworkPanel.tsx:320), about 185 px above the switch: at 720 high the
+    // code lay wholly under the window's bottom (gate4's A6, run 46947139626, ratio 0 at both attempts). So a window
+    // tall enough for the switch, the address and the code whole from the panel's top, as what-is-this's picture is
+    // taken (1280 × 1000); back to 1280 × 720 once the panel is closed.
+    await win.setViewportSize({ width: 1280, height: 1000 });
     await win.getByTestId('open-network').click();
     const panel = win.getByTestId('network-panel');
     await panel.getByTestId('pair-name').fill('Placeholder remote');
@@ -769,6 +774,7 @@ test('the local network: the Phones panel and the pages on a phone and a tablet'
     await fromItsTop();
     await win.keyboard.press('Escape');
     await expect(panel).toHaveCount(0);
+    await win.setViewportSize({ width: 1280, height: 720 });
 
     // A PDF in the open playlist, after the operator's pictures: what a phone's Playlist tab offers (alpha.23,
     // QA23-PHONE-1: a playlist's PowerPoints and PDFs only).
