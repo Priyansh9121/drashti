@@ -3,7 +3,7 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { TextElement } from '../../../shared/model';
 import type { OrderedSlide } from '../../../shared/order';
-import { chooseRowPath, installRowPathTestIfAsked } from './row-path-test';
+import { chooseRowPath, FIRST_PATH_KEY, installRowPathTestIfAsked } from './row-path-test';
 import { givenHandlers, rowBodyProps } from './slide-row-body';
 import { rowPath, SlideRow, type SlideRowProps } from './SlideRow';
 
@@ -138,6 +138,13 @@ const cases: [string, SlideRowProps][] = [
 
 const drawn = (props: SlideRowProps) => renderToStaticMarkup(createElement(SlideRow, props));
 
+/** The page's sessionStorage, holding `path` as the one a test left (null: none); its reads. */
+function left(path: string | null) {
+  const getItem = vi.fn((key: string) => (key === FIRST_PATH_KEY ? path : null));
+  vi.stubGlobal('sessionStorage', { getItem });
+  return getItem;
+}
+
 afterEach(() => {
   chooseRowPath('kept');
   vi.unstubAllGlobals();
@@ -164,14 +171,40 @@ describe('the row path switch', () => {
 
   it('is put in for a test only when the page was loaded for it (rowPathTest=1)', () => {
     const put = () => (globalThis as { drashtiTestRowPath?: unknown }).drashtiTestRowPath;
+    const read = left(null);
     for (const search of ['', '?undoLineTest=1', '?rowPathTest=0', '?rowPathTest=yes']) {
       vi.stubGlobal('location', { search });
       installRowPathTestIfAsked();
       expect(put(), search).toBeUndefined();
     }
+    // Nor is a path a test left read by a page not loaded for it.
+    expect(read).not.toHaveBeenCalled();
     vi.stubGlobal('location', { search: '?undoLineTest=1&rowPathTest=1' });
     installRowPathTestIfAsked();
     expect(put()).toBe(chooseRowPath);
+    expect(rowPath()).toBe('kept');
+  });
+
+  it('draws a page’s first rows in the path a test left for the page it loads again (a fresh window’s first mount)', () => {
+    vi.stubGlobal('location', { search: '?rowPathTest=1' });
+    const read = left('plain');
+    installRowPathTestIfAsked();
+    expect(read).toHaveBeenCalledWith(FIRST_PATH_KEY);
+    expect(rowPath()).toBe('plain');
+    left('kept');
+    installRowPathTestIfAsked();
+    expect(rowPath()).toBe('kept');
+  });
+
+  it('leaves today’s row for a path left it does not know, and never stops the page loading', () => {
+    vi.stubGlobal('location', { search: '?rowPathTest=1' });
+    for (const wrong of ['fast', '', 'Plain']) {
+      left(wrong);
+      expect(() => {
+        installRowPathTestIfAsked();
+      }).not.toThrow();
+      expect(rowPath(), wrong).toBe('kept');
+    }
   });
 });
 

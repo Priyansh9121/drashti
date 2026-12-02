@@ -19,12 +19,20 @@ import { sizeOperatorWindow } from './window-size';
  * 66–75 ms of long task on the old code and 83–158 ms on the new, each side on other jobs, so other runners. Here a
  * test switch (DRASHTI_TEST_ROW_PATH, never in an installed Drashti; playlists/row-path-test.ts) has the window draw
  * rows as today ('kept') or as alpha.25 did ('plain', one component per row), and the long kirtan is opened from the
- * library again and again, the two rows alternating, so the runner's speed falls on both alike.
+ * library again and again, the two rows alternating, so the runner's speed falls on both alike. responsive-ui's
+ * keepSame takes no part in a first mount (library/first-mount-keep-same.test.ts): the row is all that differs.
+ *
+ * Two phases (alpha.27 R01, reports/n-a27-firstmount.md §1), each one warm-up pair and then PAIRS pairs:
+ * - fresh window (the measure the verdict reads): the window is loaded again before each mount, drawing even its
+ *   first rows in the path asked, so each is the long kirtan's first mount in a new page, as in the evidence;
+ * - same window: the long kirtan opened again and again in one page, its code warm.
  *
  * Measured, never judged: each mount's longest long task (the evidence's own measure), its long animation frame
  * (render, style and layout), Chromium's script, layout and style time (CDP), and React's commits and the components
- * mounted, by name. Two checks only, of the instrument: every mount shows all of the kirtan's rows, and the switch
- * took (today's row mounts a shell and a body per row, alpha.25's one component), else the comparison is void.
+ * mounted, by name. Each phase's summary also gives the reading by the rule fixed before any run (`verdict`); the
+ * spec never fails on it. Checks of the instrument only: every mount shows all of the kirtan's rows, the switch took
+ * (today's row mounts a shell and a body per row, alpha.25's one component), and a page loaded again drew its first
+ * rows in the path asked; else the comparison is void.
  *
  * Only when asked, so it never slows the suite:
  *   DRASHTI_ROW_MOUNT_AB=1 node_modules/.bin/playwright test tests/e2e/row-mount-ab.spec.ts
@@ -38,17 +46,30 @@ test.skip(!asked, 'Only when asked: DRASHTI_ROW_MOUNT_AB=1, or named in a CI qui
 
 /** The long kirtan of responsiveness.spec.ts, word for word: 60 verses of three slides, a chorus after each. */
 const LONG_VERSES = 60;
-const LONG_NAME = '0 Placeholder Long Kirtan';
+/**
+ * Named after the short one: a window loaded again shows the list's first presentation by itself
+ * (library-store.ts loadLibrary), which must be the short one, so that the long kirtan's first mount is the click.
+ */
+const LONG_NAME = '1 Placeholder Long Kirtan';
 const LONG_ROWS = 1 + LONG_VERSES * 4;
 /** The one shown between mounts: a short kirtan. */
 const SHORT_VERSES = 4;
-const SHORT_NAME = '1 Placeholder Short Kirtan';
+const SHORT_NAME = '0 Placeholder Short Kirtan';
 const SHORT_ROWS = 1 + SHORT_VERSES * 4;
-/** Measured pairs (each pair both rows, its order turned each time), after one warm-up mount of each. */
-const PAIRS = 12;
+/** Measured pairs in each phase (each pair both rows, its order turned each time), after one warm-up pair. */
+const PAIRS = 16;
+/** Where the switch finds the path for a page loaded again (playlists/row-path-test.ts FIRST_PATH_KEY). */
+const FIRST_PATH_KEY = 'drashtiTestRowPathFirst';
+/**
+ * The rule fixed before any run (reports/n-a27-firstmount.md §1): a cost under one frame at 60 Hz is none worth a
+ * change, and a job noisier than the noise the rule was simulated for reads OPEN.
+ */
+const BAR_MS = 16;
+const NOISE_MS = 40;
 const SIZE = { width: 1280, height: 800 } as const;
 
 type Path = 'kept' | 'plain';
+type Setting = 'fresh window' | 'same window';
 const OTHER: Record<Path, Path> = { kept: 'plain', plain: 'kept' };
 /**
  * The components each row mounts, by their functions' names (SlideRow.tsx): what tells the switch took. The build
@@ -56,11 +77,12 @@ const OTHER: Record<Path, Path> = { kept: 'plain', plain: 'kept' };
  * beside `let SlideRow` and `const SlideRowBody`), so a name counts with or without one.
  */
 const ROW_PARTS = ['SlideRow', 'SlideRowBody', 'SlideRowPlain'] as const;
+type RowPart = (typeof ROW_PARTS)[number];
 const partOf = (name: string): string => name.replace(/\d+$/u, '');
-const PARTS_OF: Record<Path, Record<(typeof ROW_PARTS)[number], number>> = {
-  kept: { SlideRow: LONG_ROWS, SlideRowBody: LONG_ROWS, SlideRowPlain: 0 },
-  plain: { SlideRow: 0, SlideRowBody: 0, SlideRowPlain: LONG_ROWS },
-};
+const partsFor = (path: Path, rows: number): Record<RowPart, number> =>
+  path === 'kept'
+    ? { SlideRow: rows, SlideRowBody: rows, SlideRowPlain: 0 }
+    : { SlideRow: 0, SlideRowBody: 0, SlideRowPlain: rows };
 
 function song(title: string, verses: number): string {
   const lines = ['[Chorus]', `${title} chorus`, 'Placeholder chorus line two', ''];
@@ -225,6 +247,16 @@ async function readCounts(win: Page): Promise<PageCounts> {
   return c;
 }
 
+/** The row components mounted since the counts were last zeroed, by part (a build's number dropped from a name). */
+function rowPartsOf(c: PageCounts): Record<RowPart, number> {
+  const byPart = new Map<string, number>();
+  for (const [name, n] of c.mountedByName) byPart.set(partOf(name), (byPart.get(partOf(name)) ?? 0) + n);
+  return Object.fromEntries(ROW_PARTS.map((part) => [part, byPart.get(part) ?? 0])) as Record<
+    RowPart,
+    number
+  >;
+}
+
 /** Wait until the window has had three idle moments, each with a frame after it: the step's own work is done. */
 async function settle(win: Page): Promise<void> {
   await win.evaluate(
@@ -323,7 +355,65 @@ function signP(up: number, down: number): number {
   return Math.min(1, (2 * tail) / 2 ** n);
 }
 
+/** The binomial's lower tail P(X < k) for n fair coins. */
+function below(n: number, k: number): number {
+  let choose = 1;
+  let tail = 0;
+  for (let i = 0; i < k; i++) {
+    tail += choose;
+    choose = (choose * (n - i)) / (i + 1);
+  }
+  return tail / 2 ** n;
+}
+
+/**
+ * The rank k of the distribution-free bounds [d(k), d(n+1−k)] for the median of n pair differences: the largest
+ * with at least 95% cover (16 pairs: k = 4, 97.9%); 0 when n is too small for any.
+ */
+function boundRank(n: number): number {
+  let k = 0;
+  for (let j = 1; j <= Math.floor(n / 2); j++) if (1 - 2 * below(n, j) >= 0.95) k = j;
+  return k;
+}
+
+/** A path's noise: its median absolute deviation, scaled to a normal SD (× 1.4826). */
+function noiseOf(xs: readonly number[]): number | null {
+  const m = median(xs);
+  if (m === null) return null;
+  const mad = median(xs.map((x) => Math.abs(x - m)));
+  return mad === null ? null : r1(mad * 1.4826);
+}
+
+/**
+ * The reading fixed before any run (reports/n-a27-firstmount.md §1), of one job's pair differences (kept − plain):
+ * COST when the lower bound is above nothing and the median at least BAR_MS; NO COST when the upper bound is under
+ * BAR_MS; else OPEN, as is a job noisier than NOISE_MS.
+ */
+function verdictOf(
+  diffs: readonly number[],
+  noise: number,
+): {
+  verdict: 'COST' | 'NO COST' | 'OPEN';
+  lower: number | null;
+  upper: number | null;
+  cover: number | null;
+} {
+  const n = diffs.length;
+  const k = boundRank(n);
+  if (k === 0) return { verdict: 'OPEN', lower: null, upper: null, cover: null };
+  const d = [...diffs].sort((a, b) => a - b);
+  const lower = d[k - 1] ?? 0;
+  const upper = d[n - k] ?? 0;
+  const cover = Math.round((1 - 2 * below(n, k)) * 1000) / 1000;
+  const mid = median(d) ?? 0;
+  let verdict: 'COST' | 'NO COST' | 'OPEN' = 'OPEN';
+  if (noise <= NOISE_MS && lower > 0 && mid >= BAR_MS) verdict = 'COST';
+  else if (noise <= NOISE_MS && upper < BAR_MS) verdict = 'NO COST';
+  return { verdict, lower, upper, cover };
+}
+
 interface Mount {
+  setting: Setting;
   phase: 'warm-up' | 'measured' | 'profiled';
   pair: number;
   path: Path;
@@ -365,7 +455,7 @@ const MEASURES = [
   'wallMs',
 ] as const;
 
-test('the first mount of a long kirtan’s rows, today’s row against alpha.25’s, alternating in one window: measured', async () => {
+test('the first mount of a long kirtan’s rows, today’s row against alpha.25’s, alternating on one runner: measured', async () => {
   test.setTimeout(20 * 60_000);
   const testInfo = test.info();
   const { app } = await launchApp({ DRASHTI_TEST_ROW_PATH: '1' });
@@ -414,8 +504,9 @@ test('the first mount of a long kirtan’s rows, today’s row against alpha.25�
     await show(SHORT_NAME, SHORT_ROWS);
 
     const mounts: Mount[] = [];
-    const mountLong = async (path: Path, phase: Mount['phase'], pair: number): Promise<void> => {
-      await test.step(`${phase} ${String(pair)}: the long kirtan's rows mounted, ${path}`, async () => {
+    /** Time the long kirtan's rows mounting in `path`, the short kirtan shown before; then the short one again. */
+    const measureLong = async (setting: Setting, path: Path, phase: Mount['phase'], pair: number) => {
+      await test.step(`${setting}, ${phase} ${String(pair)}: the long kirtan's rows mounted, ${path}`, async () => {
         const now = await win.evaluate(
           (p) =>
             (globalThis as unknown as { drashtiTestRowPath: (p: string) => string }).drashtiTestRowPath(p),
@@ -448,12 +539,10 @@ test('the first mount of a long kirtan’s rows, today’s row against alpha.25�
           after[k] !== undefined && before[k] !== undefined
             ? r1(((after[k] ?? 0) - (before[k] ?? 0)) * scale)
             : null;
-        const byPart = new Map<string, number>();
-        for (const [name, n] of c.mountedByName)
-          byPart.set(partOf(name), (byPart.get(partOf(name)) ?? 0) + n);
-        const rowParts = Object.fromEntries(ROW_PARTS.map((n) => [n, byPart.get(n) ?? 0]));
+        const rowParts = rowPartsOf(c);
         const frame = [...c.loaf].sort((a, b) => b.duration - a.duration)[0];
         const mount: Mount = {
+          setting,
           phase,
           pair,
           path,
@@ -481,70 +570,120 @@ test('the first mount of a long kirtan’s rows, today’s row against alpha.25�
         mounts.push(mount);
         console.log(`ROW-MOUNT-AB ${JSON.stringify(mount)}`);
         // The instrument's own check: the row asked for is the row mounted, one for each of the kirtan's rows.
-        expect(rowParts, `${path}: the row components mounted`).toEqual(PARTS_OF[path]);
+        expect(rowParts, `${path}: the row components mounted`).toEqual(partsFor(path, LONG_ROWS));
         // Back to the short kirtan: the long one's rows go (not measured).
         await show(SHORT_NAME, SHORT_ROWS);
       });
     };
 
-    await mountLong('plain', 'warm-up', 0);
-    await mountLong('kept', 'warm-up', 0);
-    for (let pair = 1; pair <= PAIRS; pair++) {
-      const first: Path = pair % 2 === 1 ? 'plain' : 'kept';
-      await mountLong(first, 'measured', pair);
-      await mountLong(OTHER[first], 'measured', pair);
-    }
-    await mountLong('plain', 'profiled', PAIRS + 1);
-    await mountLong('kept', 'profiled', PAIRS + 1);
-
-    const measured = mounts.filter((m) => m.phase === 'measured');
-    const summary: Record<string, unknown> = {
-      platform: process.platform,
-      pairs: PAIRS,
-      rows: LONG_ROWS,
-      reading:
-        'diffs are kept − plain per pair (ms); keptHigher/plainHigher count the pairs; signP is the exact two-sided sign test',
+    /**
+     * The long kirtan's first mount in a page loaded again: the path left for the page draws even its first rows, so
+     * nothing of the other path ran in it; then the same timing as in one window.
+     */
+    const freshLong = async (path: Path, phase: Mount['phase'], pair: number) => {
+      await test.step(`fresh window, ${phase} ${String(pair)}: the window loaded again, its rows ${path}`, async () => {
+        await win.evaluate(
+          ([key, p]) => {
+            sessionStorage.setItem(key, p);
+          },
+          [FIRST_PATH_KEY, path] as const,
+        );
+        await win.reload();
+        await operatorReady(win);
+        await cdp?.send('Performance.enable').catch(() => undefined);
+        await closePlaylistIfOpen(win);
+        await openLibrary(win);
+        // The list's first, shown by itself, or chosen here: the short kirtan, in the page's own path either way.
+        await show(SHORT_NAME, SHORT_ROWS);
+        const parts = rowPartsOf(await readCounts(win));
+        const own = path === 'kept' ? parts.SlideRowBody : parts.SlideRowPlain;
+        const other = path === 'kept' ? parts.SlideRowPlain : parts.SlideRow + parts.SlideRowBody;
+        // The instrument's own check: the page drew its first rows in the path asked, and none in the other.
+        expect({ own: own >= SHORT_ROWS, other }, `${path}: the rows the page drew as it loaded`).toEqual({
+          own: true,
+          other: 0,
+        });
+      });
+      await measureLong('fresh window', path, phase, pair);
     };
-    for (const measure of MEASURES) {
-      const diffs: number[] = [];
-      const kept: number[] = [];
-      const plain: number[] = [];
+    const sameLong = (path: Path, phase: Mount['phase'], pair: number) =>
+      measureLong('same window', path, phase, pair);
+    /** Each pair's first path, turned each time, so neither path always goes first and a drift falls on both. */
+    const firstOf = (pair: number): Path => (pair % 2 === 1 ? 'plain' : 'kept');
+
+    for (const run of [freshLong, sameLong]) {
+      await run('plain', 'warm-up', 0);
+      await run('kept', 'warm-up', 0);
       for (let pair = 1; pair <= PAIRS; pair++) {
-        const k = measured.find((m) => m.pair === pair && m.path === 'kept')?.[measure];
-        const p = measured.find((m) => m.pair === pair && m.path === 'plain')?.[measure];
-        if (typeof k !== 'number' || typeof p !== 'number') continue;
-        kept.push(k);
-        plain.push(p);
-        diffs.push(r1(k - p));
+        await run(firstOf(pair), 'measured', pair);
+        await run(OTHER[firstOf(pair)], 'measured', pair);
       }
-      const up = diffs.filter((x) => x > 0).length;
-      const down = diffs.filter((x) => x < 0).length;
-      summary[measure] = {
-        keptMedian: median(kept),
-        plainMedian: median(plain),
-        diffMedian: median(diffs),
-        keptHigher: up,
-        plainHigher: down,
-        ties: diffs.length - up - down,
-        signP: Math.round(signP(up, down) * 10_000) / 10_000,
-        kept,
-        plain,
-        diffs,
-      };
     }
-    console.log(`ROW-MOUNT-AB-SUMMARY ${JSON.stringify(summary)}`);
+    await sameLong('plain', 'profiled', PAIRS + 1);
+    await sameLong('kept', 'profiled', PAIRS + 1);
+
+    const summaries = (['fresh window', 'same window'] as const).map((setting) => summarise(setting, mounts));
+    for (const summary of summaries) console.log(`ROW-MOUNT-AB-SUMMARY ${JSON.stringify(summary)}`);
     console.log(
-      'ROW-MOUNT-AB table: | seq | phase | pair | path | longest task | long tasks | LoAF (style+layout) | script | layout | style | wall |',
+      'ROW-MOUNT-AB table: | seq | window | phase | pair | path | longest task | long tasks | LoAF (style+layout) | script | layout | style | wall |',
     );
     for (const m of mounts)
       console.log(
-        `| ${String(m.seq)} | ${m.phase} | ${String(m.pair)} | ${m.path} | ${String(m.longestTaskMs)} | ${String(m.longTaskMs)} | ${String(m.loafMs)} (${String(m.loafStyleLayoutMs)}) | ${String(m.scriptMs)} | ${String(m.layoutMs)} | ${String(m.styleMs)} | ${String(m.wallMs)} |`,
+        `| ${String(m.seq)} | ${m.setting} | ${m.phase} | ${String(m.pair)} | ${m.path} | ${String(m.longestTaskMs)} | ${String(m.longTaskMs)} | ${String(m.loafMs)} (${String(m.loafStyleLayoutMs)}) | ${String(m.scriptMs)} | ${String(m.layoutMs)} | ${String(m.styleMs)} | ${String(m.wallMs)} |`,
       );
     await testInfo.attach('row-mount-ab.json', {
-      body: JSON.stringify({ summary, mounts }, null, 2),
+      body: JSON.stringify({ summaries, mounts }, null, 2),
       contentType: 'application/json',
     });
   } finally {
     await app.close();
   }
 });
+
+/** One phase's pairs, measure by measure: both paths, the differences (kept − plain), the noise and the reading. */
+function summarise(setting: Setting, mounts: readonly Mount[]): Record<string, unknown> {
+  const measured = mounts.filter((m) => m.setting === setting && m.phase === 'measured');
+  const summary: Record<string, unknown> = {
+    setting,
+    platform: process.platform,
+    pairs: PAIRS,
+    rows: LONG_ROWS,
+    reading:
+      'diffs are kept − plain per pair (ms); keptHigher/plainHigher count the pairs; signP is the exact two-sided sign test; ' +
+      'lower/upper bound the median diff (distribution-free, `cover` its cover); noise is the larger path MAD × 1.4826',
+    rule: `COST: lower > 0 and diffMedian ≥ ${String(BAR_MS)} ms; NO COST: upper < ${String(BAR_MS)} ms; else OPEN, as is noise over ${String(NOISE_MS)} ms. The verdict is the evidence's measure's (longestTaskMs)`,
+  };
+  for (const measure of MEASURES) {
+    const diffs: number[] = [];
+    const kept: number[] = [];
+    const plain: number[] = [];
+    for (let pair = 1; pair <= PAIRS; pair++) {
+      const k = measured.find((m) => m.pair === pair && m.path === 'kept')?.[measure];
+      const p = measured.find((m) => m.pair === pair && m.path === 'plain')?.[measure];
+      if (typeof k !== 'number' || typeof p !== 'number') continue;
+      kept.push(k);
+      plain.push(p);
+      diffs.push(r1(k - p));
+    }
+    const up = diffs.filter((x) => x > 0).length;
+    const down = diffs.filter((x) => x < 0).length;
+    const noise = Math.max(noiseOf(kept) ?? 0, noiseOf(plain) ?? 0);
+    const reading = verdictOf(diffs, noise);
+    if (measure === 'longestTaskMs') summary['verdict'] = reading.verdict;
+    summary[measure] = {
+      keptMedian: median(kept),
+      plainMedian: median(plain),
+      diffMedian: median(diffs),
+      keptHigher: up,
+      plainHigher: down,
+      ties: diffs.length - up - down,
+      signP: Math.round(signP(up, down) * 10_000) / 10_000,
+      noise,
+      ...reading,
+      kept,
+      plain,
+      diffs,
+    };
+  }
+  return summary;
+}

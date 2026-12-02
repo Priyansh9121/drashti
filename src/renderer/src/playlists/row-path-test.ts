@@ -7,6 +7,12 @@ import { rowPath, type RowPath, setRowPath } from './SlideRow';
  * packaged (main/windows/renderer.ts). Without it nothing is put in and the rows are today's.
  */
 
+/**
+ * Where a test leaves the path for the page it loads again (sessionStorage outlives a reload): that page draws even
+ * its first rows in it, so a fresh window's first mount is timed on both paths alike (the spec's fresh-window phase).
+ */
+export const FIRST_PATH_KEY = 'drashtiTestRowPathFirst';
+
 /** The rows drawn from now on, by the path a test names (checked: a page script's call is not typed); the path now. */
 export function chooseRowPath(path: unknown): RowPath {
   if (path !== 'kept' && path !== 'plain') throw new Error(`No such row path: ${String(path)}`);
@@ -18,4 +24,7 @@ export function chooseRowPath(path: unknown): RowPath {
 export function installRowPathTestIfAsked(): void {
   if (new URLSearchParams(location.search).get('rowPathTest') !== '1') return;
   Object.assign(globalThis, { drashtiTestRowPath: chooseRowPath });
+  // Before the first draw. A value it does not know leaves today's row (the spec then finds the wrong rows mounted).
+  const first = sessionStorage.getItem(FIRST_PATH_KEY);
+  if (first === 'kept' || first === 'plain') setRowPath(first);
 }
