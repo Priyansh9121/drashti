@@ -163,4 +163,38 @@ describe('an M3U file URL whose path starts with "?" or names a share (security 
     ]);
     expect(result.notTaken).toEqual([]);
   });
+
+  // review3 M1: a bare entry that starts with "/" and then a backslash (/\host\share\…, /\?\UNC\…, /\.\UNC\…, or
+  // /./\ or /../\ before it) is a share to Windows, which opens a path through its long name (\\?\UNC\host\…).
+  it('is not taken when a bare path that starts with "/" names a share to Windows', () => {
+    const refused = [
+      `/${B}${[HOST, 'share', 'four.wav'].join(B)}`,
+      `/${B}?${B}${['UNC', HOST, 'share', 'four.wav'].join(B)}`,
+      `/./${B}${[HOST, 'share', 'four.wav'].join(B)}`,
+      `/../${B}${[HOST, 'share', 'four.wav'].join(B)}`,
+      `/${B}.${B}${['UNC', HOST, 'share', 'four.wav'].join(B)}`,
+    ];
+    const result = parseM3u(['one.wav', ...refused].join('\n'), '/tmp/list.m3u');
+    expect(result.entries.map((i) => i.path)).toEqual(['/tmp/one.wav']);
+    expect(result.notTaken.map((i) => i.entry)).toEqual(refused);
+  });
+
+  it('still takes this computer’s own paths that start with "/", a dot folder too', () => {
+    const result = parseM3u(
+      [
+        '/Users/op/Music/one.wav',
+        '/music/two.wav',
+        '/.hidden/three.wav',
+        '/Users/op/../op/Music/four.wav',
+      ].join('\n'),
+      '/tmp/list.m3u',
+    );
+    expect(result.entries.map((i) => i.path)).toEqual([
+      '/Users/op/Music/one.wav',
+      '/music/two.wav',
+      '/.hidden/three.wav',
+      '/Users/op/Music/four.wav',
+    ]);
+    expect(result.notTaken).toEqual([]);
+  });
 });
