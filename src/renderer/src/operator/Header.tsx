@@ -123,7 +123,6 @@ export function Header({
   const stream = useWhatIsThis('stream', HELP_ROOM);
   const phones = useWhatIsThis('phones', HELP_ROOM);
   const announcements = useWhatIsThis('announcements', HELP_ROOM);
-  const cards = [stream.card, phones.card, announcements.card].filter(Boolean);
   // Phones on (Session 51, S2-3): the network's badge and Announcements too, so the others give up their words at
   // wider windows than with Phones off (top-bar.ts).
   const crowded = useAnnouncementsShown();
@@ -247,7 +246,6 @@ export function Header({
       </header>
       <Band />
       <LookMotion where="band" />
-      {cards.length > 0 && <div className="shrink-0 pt-2">{cards}</div>}
     </>
   );
 }
