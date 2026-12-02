@@ -269,3 +269,62 @@ describe('a deck whose links part is written another way (security PATH-4, revie
     }
   }, 60_000);
 });
+
+/*
+ * A file URL whose path starts with "?" (security PATH-4, review2 N4). file:/\\?\UNC\host\… folds to an empty host
+ * and the path /?/UNC/…: a URL reader takes the "?" as the start of a query, and a reader that keeps the backslashes
+ * takes \\?\UNC\…, the long name of a share. No file of this computer's has a first folder named "?", so each is a
+ * dead end however it is written; so is \\.\, the other device name, beside it. Hosts are made of words here.
+ */
+const B = '\\';
+const longName = (sep: string, ...path: string[]): string => ['', '', '?', ...path].join(sep);
+const STARTS_WITH_QUERY: Record<string, string> = {
+  'review2’s own: file:/ then \\?\UNC\…': `file:/${longName(B, 'UNC', HOST, 'share', 'p.png')}`,
+  'with slashes': `file:/${longName('/', 'UNC', HOST, 'share', 'p.png')}`,
+  'after one slash': `file:${['', '?', 'UNC', HOST, 'share', 'p.png'].join('/')}`,
+  'right after file:': `file:${['?', 'UNC', HOST, 'share', 'p.png'].join(B)}`,
+  'slashes and backslashes mixed': `file:${B}/${B}?${B}${['UNC', HOST, 'share', 'p.png'].join('/')}`,
+  'after three backslashes': `file:${B}${longName(B, 'UNC', HOST, 'share', 'p.png')}`,
+  'unc in lower case': `file:/${longName(B, 'unc', HOST, 'share', 'p.png')}`,
+  'escaped as %3F': `file:${['', '', '', '%3F', 'UNC', HOST, 'share', 'p.png'].join('/')}`,
+  'escaped throughout': `file:/${['', '', '%3F', 'UNC', HOST, 'share', 'p.png'].join('%5C')}`,
+  'in character references': `file:/${['', '', '&#63;', 'UNC', HOST, 'share', 'p.png'].join('&#92;')}`,
+  'as a fullwidth question mark': `file:${['', '', '', '\uFF1F', 'UNC', HOST, 'share', 'p.png'].join('/')}`,
+  'after localhost': `file://localhost${['', '?', 'UNC', HOST, 'share', 'p.png'].join('/')}`,
+  'the long name of a share through the object manager': `file:/${longName(B, 'GLOBALROOT', 'Device', 'Mup', HOST, 'share', 'p.png')}`,
+  'the long name of a drive path': `file:/${longName(B, 'C:', 'Users', 'placeholder', 'Private.png')}`,
+  'the device name \\\\.\\ beside it': `file:/${['', '', '.', 'UNC', HOST, 'share', 'p.png'].join(B)}`,
+};
+
+describe('a file URL whose path starts with "?" (security PATH-4, review2 N4)', () => {
+  it.each(Object.entries(STARTS_WITH_QUERY))(
+    'is a dead end in a deck imported on this computer: %s',
+    (_, target) => {
+      expect(isRemoteTarget(target)).toBe(true);
+      const dead = deadLinks(relsWith(picture(`TargetMode="External" Target="${target}"`)), isRemoteTarget);
+      expect(dead.count).toBe(1);
+      expect(dead.xml).not.toContain(HOST);
+      expect(dead.xml).toContain(`Target="${NO_FILE}"`);
+      expect(dead.xml).toContain(LAYOUT);
+    },
+  );
+
+  it('leaves this computer’s own file URLs and paths as they were, a "?" or a dot folder inside them too', () => {
+    for (const local of [
+      'file:///Users/placeholder/Private%20clip.mp4',
+      'file:///Users/placeholder/Why%3F/Private.png',
+      'file:///Users/placeholder/.hidden/Private.png',
+      'file://localhost/Users/placeholder/Private.png',
+      'file:///C:/Users/placeholder/Private.png',
+      'file://localhost/C:/Users/placeholder/Private.png',
+      'C:\\Users\\placeholder\\Private.png',
+      'C:/Users/placeholder/Private.png',
+      '/Users/placeholder/Private.png',
+      '/Volumes/USB/Private.png',
+      '../media/clip.mp4',
+      './media/clip.mp4',
+      '.\\media\\clip.mp4',
+    ])
+      expect(isRemoteTarget(local), local).toBe(false);
+  });
+});

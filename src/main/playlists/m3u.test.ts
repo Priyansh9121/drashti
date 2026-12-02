@@ -124,3 +124,43 @@ it('hands only local regular files to the existing importer once, then keeps rep
     rmSync(dir, { recursive: true, force: true });
   }
 });
+
+describe('an M3U file URL whose path starts with "?" or names a share (security PATH-4, review2 N4)', () => {
+  // file:/\\?\UNC\host\…: the address reader takes its path as "/" and the rest as a query; a reader that keeps the
+  // backslashes takes \\?\UNC\…, the long name of a share. file:////host/share is //host/share, which Windows opens
+  // as \\host\share. Hosts are made of words here.
+  const B = '\\';
+  const HOST = ['placeholder', 'host'].join('-');
+  const longName = (sep: string, ...path: string[]): string => ['', '', '?', ...path].join(sep);
+
+  it('is not taken, however it is written', () => {
+    const refused = [
+      `file:/${longName(B, 'UNC', HOST, 'share', 'four.wav')}`,
+      `file:/${longName('/', 'UNC', HOST, 'share', 'four.wav')}`,
+      `file:${['', '?', 'UNC', HOST, 'share', 'four.wav'].join('/')}`,
+      `file:${['?', 'UNC', HOST, 'share', 'four.wav'].join(B)}`,
+      `file:${B}/${B}?${B}${['UNC', HOST, 'share', 'four.wav'].join('/')}`,
+      `file:/${longName(B, 'unc', HOST, 'share', 'four.wav')}`,
+      `file:${['', '', '', '%3F', 'UNC', HOST, 'share', 'four.wav'].join('/')}`,
+      `file://localhost${['', '?', 'UNC', HOST, 'share', 'four.wav'].join('/')}`,
+      `file:/${longName(B, 'C:', 'Clips', 'four.wav')}`,
+      `file:${['', '', '', '', HOST, 'share', 'four.wav'].join('/')}`,
+    ];
+    const result = parseM3u(['one.wav', ...refused].join('\n'), '/tmp/list.m3u');
+    expect(result.entries.map((i) => i.path)).toEqual(['/tmp/one.wav']);
+    expect(result.notTaken.map((i) => i.entry)).toEqual(refused);
+  });
+
+  it('still takes this computer’s own file URLs, a "?" inside a name too', () => {
+    const result = parseM3u(
+      ['file:///tmp/Why%3F.wav', 'file://localhost/tmp/two.wav', 'file:///C:/Clips/three.wav'].join('\n'),
+      '/tmp/list.m3u',
+    );
+    expect(result.entries.map((i) => i.path)).toEqual([
+      '/tmp/Why?.wav',
+      '/tmp/two.wav',
+      'C:\\Clips\\three.wav',
+    ]);
+    expect(result.notTaken).toEqual([]);
+  });
+});
