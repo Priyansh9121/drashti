@@ -812,4 +812,42 @@ describe('B · Depth: styles/look-depth.css', () => {
       ).toBeGreaterThanOrEqual(3);
       expect(low).toEqual([]);
     });
+
+  /*
+   * The two column splitters (the a11y review's A11Y-01, carried into Depth): Depth paints their line itself, over
+   * ui/Splitter.tsx's. The line is the splitter's only mark: 1 px (3 px with the keyboard on it) in the middle of its
+   * 20 px gap (ui/splitter-targets.css), so the ground lies on both sides of it, with the columns' panels at the gap's
+   * edges. WCAG 1.4.11: at rest, pointed at, and with the keyboard on it or pressed, the line as drawn stands 3:1 off
+   * the ground and off the columns on each side, in every built-in and derived palette.
+   */
+  it('the column splitters: the line stands 3:1 off the ground and the columns, at rest, pointed at and focused', () => {
+    const splitter = `${SCOPE} :is([data-zone='left'], [data-zone='middle']) + [role='separator']`;
+    const paints = {
+      rest: block(`${splitter} > span`)['background-color'],
+      hover: block(`${splitter}:hover > span`)['background-color'],
+      'focus or press': block(`${splitter}:is(:focus-visible, :active) > span`)['background-color'],
+    };
+    for (const [state, paint] of Object.entries(paints))
+      expect(paint, `${state}: Depth paints the line`).toBeDefined();
+    const low: string[] = [];
+    for (const a of PALETTES) {
+      const ground = groundOf(a);
+      const variables = stateContext(a);
+      const beside = {
+        ground,
+        'the left column': surfacesOf(a, a.base, 'left').panel,
+        'the middle': surfacesOf(a, a.base, 'middle').ink,
+        'the right column': surfacesOf(a, a.base, 'right').panel,
+      };
+      for (const [state, paint] of Object.entries(paints)) {
+        const line = drawn(paint ?? '', variables, ground);
+        for (const [place, surface] of Object.entries(beside)) {
+          const ratio = contrastRatio(line, surface);
+          if (ratio < 3)
+            low.push(`${a.name} (${a.base}) ${state}: ${line} on ${place} ${surface}, ${ratio.toFixed(2)}:1`);
+        }
+      }
+    }
+    expect(low).toEqual([]);
+  });
 });
