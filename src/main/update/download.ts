@@ -13,7 +13,7 @@ import type { RateGate } from '../rate-gate';
 
 export class DownloadStopped extends Error {
   constructor(
-    readonly code: 'cancelled' | 'checksum' | 'http' | 'size',
+    readonly code: 'cancelled' | 'checksum' | 'disk' | 'http' | 'size',
     message: string,
   ) {
     super(message);
@@ -43,6 +43,13 @@ export async function sha512Of(file: string): Promise<string> {
   return hash.digest('base64');
 }
 
+/** What a person is told when the disk fails under a download: full (or a quota), or another write error. */
+function diskWords(error: NodeJS.ErrnoException): string {
+  return error.code === 'ENOSPC' || error.code === 'EDQUOT'
+    ? 'The disk is full, so the update could not be saved. Free up some space, then download it again.'
+    : 'The update could not be saved on this computer’s disk. Try the download again.';
+}
+
 /** Download `url` to `dest`, carrying on from a ".part" already there. */
 export async function downloadFile(o: DownloadOptions): Promise<void> {
   const part = `${o.dest}.part`;
@@ -69,13 +76,25 @@ export async function downloadFile(o: DownloadOptions): Promise<void> {
     if (!response.body)
       throw new DownloadStopped('http', 'The update could not be downloaded (no data came).');
     const out = createWriteStream(part, { flags: have > 0 ? 'a' : 'w' });
+    // The disk can fail at any time, while a read or the stream's gate waits too (alpha.27): heard for the
+    // file's whole life, never thrown where nothing catches it, and its close (which comes with the error)
+    // never waited for after it has passed.
+    let failed: DownloadStopped | undefined;
+    out.on('error', (error: NodeJS.ErrnoException) => {
+      failed ??= new DownloadStopped('disk', diskWords(error));
+    });
+    /** Asked afresh each time (the disk fails whenever it does). */
+    const diskFailed = (): DownloadStopped | undefined => failed;
+    const closed = new Promise<void>((resolve) => {
+      out.once('close', resolve);
+    });
     let done = have;
     o.progress(done, o.size);
+    const reader = response.body.getReader() as ReadableStreamDefaultReader<Uint8Array>;
     try {
-      const reader = response.body.getReader() as ReadableStreamDefaultReader<Uint8Array>;
       for (;;) {
         const { value, done: ended } = await reader.read();
-        if (ended) break;
+        if (ended || diskFailed()) break;
         await o.gate();
         if (o.cancelled()) {
           await reader.cancel();
@@ -85,12 +104,22 @@ export async function downloadFile(o: DownloadOptions): Promise<void> {
         if (wait > 0) await new Promise((resolve) => setTimeout(resolve, wait));
         done += value.length;
         if (done > o.size) throw new DownloadStopped('size', 'The update is bigger than its release says.');
-        if (!out.write(value)) await once(out, 'drain');
+        if (diskFailed()) break;
+        // Room again, or the file's close after a failure (no drain comes then).
+        if (!out.write(value)) await Promise.race([once(out, 'drain').catch(() => undefined), closed]);
+        if (diskFailed()) break;
         o.progress(done, o.size);
       }
     } finally {
       out.end();
-      await once(out, 'close');
+      await closed;
+    }
+    const failure = diskFailed();
+    if (failure) {
+      // Nothing more is read, and the part goes: on a full disk it is the space wanted back.
+      await reader.cancel().catch(() => undefined);
+      await rm(part, { force: true }).catch(() => undefined);
+      throw failure;
     }
     if (done !== o.size)
       throw new DownloadStopped('size', 'The download stopped short; it carries on next time.');

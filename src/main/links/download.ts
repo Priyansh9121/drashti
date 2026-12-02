@@ -65,6 +65,10 @@ const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 /** Asked afresh each time (it changes while a download runs). */
 const stoppedNow = (signal: AbortSignal): boolean => signal.aborted;
 
+/** A disk that failed under the part-file: full (or over a quota), or another write error. */
+const diskError = (error: NodeJS.ErrnoException): LinkError =>
+  new LinkError(error.code === 'ENOSPC' || error.code === 'EDQUOT' ? 'space' : 'short');
+
 /** Download the link into `part` (carrying on from what is there). Throws LinkError. */
 export async function fetchToFile(
   link: string,
@@ -98,6 +102,20 @@ export async function fetchToFile(
     }
     const total = reply.status === 206 ? rangeTotal(reply.header('content-range')) : looked.size;
     const out = createWriteStream(o.part, { flags: have > 0 ? 'a' : 'w', mode: 0o644 });
+    // The disk can fail at any time, while Dropbox's next part is awaited too (alpha.27): heard for the
+    // file's whole life, never thrown where nothing catches it (that would end the download process), and its
+    // close (which comes with the error) never waited for after it has passed. Main removes the part-file.
+    let failed: LinkError | undefined;
+    out.on('error', (error: NodeJS.ErrnoException) => {
+      failed ??= diskError(error);
+    });
+    /** Asked afresh each time (the disk fails whenever it does). */
+    const heard = (): void => {
+      if (failed) throw failed;
+    };
+    const closed = new Promise<void>((resolve) => {
+      out.once('close', resolve);
+    });
     let done = have;
     let lastProgress = 0;
     let lastSpace = done;
@@ -116,7 +134,10 @@ export async function fetchToFile(
           lastSpace = done;
           if (o.freeBytes() < o.keepFree) throw new LinkError('space');
         }
-        if (!out.write(chunk)) await once(out, 'drain');
+        heard();
+        // Room again, or the file's close after a failure (no drain comes then).
+        if (!out.write(chunk)) await Promise.race([once(out, 'drain').catch(() => undefined), closed]);
+        heard();
         const now = Date.now();
         if (now - lastProgress >= 200) {
           lastProgress = now;
@@ -129,8 +150,10 @@ export async function fetchToFile(
     } finally {
       reply.cancel();
       out.end();
-      await once(out, 'close');
+      await closed;
     }
+    // A failure as the last part was written, or as the file was ended.
+    heard();
     if (wasHeld) continue;
     if (total !== null && done !== total) throw new LinkError('short');
     o.progress(done, total);
