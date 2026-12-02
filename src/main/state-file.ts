@@ -74,11 +74,17 @@ export function readStateTwice<T>(
  * only the read-only flag: the data folder's own permissions (the user's %APPDATA%) decide. The write is flushed to
  * the disk before the move, which could otherwise reach it first: a power cut then leaves the old file or the whole
  * new one, never a short one (a short identity.json means pairing every node again; a short key-store file loses
- * every other profile's key).
+ * every other profile's key). Only a file with no secret, written often on Main's thread, leaves that out
+ * (`flush: false`: a node's last picture, up to once a second during a show).
  */
-export function writePrivateState(file: string, text: string, beside = `${file}.writing`): void {
+export function writePrivateState(
+  file: string,
+  text: string,
+  beside = `${file}.writing`,
+  { flush = true }: { flush?: boolean } = {},
+): void {
   rmSync(beside, { force: true });
-  writeFileSync(beside, text, { mode: 0o600, flag: 'wx', flush: true });
+  writeFileSync(beside, text, { mode: 0o600, flag: 'wx', flush });
   renameSync(beside, file);
 }
 

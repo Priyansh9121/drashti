@@ -119,9 +119,13 @@ export class NodeStore {
   }
 
   writeShow(snapshot: EngineSnapshotMessage, offsetMs: number): void {
+    // Not synced to the disk: no secret, and written up to once a second during a show, on Main's thread. A short
+    // one after a power cut is read as none (readShow), as on a first start.
     writePrivateState(
       this.showFile,
       JSON.stringify({ savedAt: new Date().toISOString(), offsetMs, snapshot }),
+      `${this.showFile}.writing`,
+      { flush: false },
     );
   }
 }
