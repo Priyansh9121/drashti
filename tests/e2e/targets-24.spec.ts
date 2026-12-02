@@ -55,8 +55,10 @@ async function scrollAll(win: Page, end: boolean): Promise<void> {
 }
 
 /**
- * Each way the operator window can be: Depth (Follow the computer) and Black (chosen by name, flat), each in Pro Mode
- * and then Simple Mode (which keeps the look chosen in Pro Mode), at each size; `visit` measures it.
+ * Each way the operator window can be: Depth while it follows the computer, and Black chosen by name, which is Depth
+ * too now that every appearance is (no named look draws flat: appearance-service.test.ts proves all 68, and covers the
+ * flat path an unmeasurable palette still takes), each in Pro Mode and then Simple Mode (which keeps the look chosen in
+ * Pro Mode), at each size; `visit` measures it.
  */
 async function eachWay(
   app: ElectronApplication,
@@ -76,10 +78,8 @@ async function eachWay(
         await chooseMenuItem(app, 'switch-mode');
         await expect(simple).toBeVisible();
       }
-      await expect(win.locator('html')).toHaveAttribute(
-        'data-window-look',
-        look === 'follow' ? 'depth' : 'flat',
-      );
+      await expect(win.locator('html')).toHaveAttribute('data-appearance', look === 'follow' ? /.+/u : 'black');
+      await expect(win.locator('html')).toHaveAttribute('data-window-look', 'depth');
       for (const size of SIZES) {
         await win.setViewportSize(size);
         await expect

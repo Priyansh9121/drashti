@@ -430,6 +430,15 @@ describe('AppearanceService', () => {
     expect(failures).toHaveLength(1);
   });
 
+  it('draws every built-in appearance in Depth: no named look reaches the flat path', () => {
+    // targets-24.spec.ts covers named Black in Depth for this reason; the flat path is the test above's alone.
+    const failures: string[] = [];
+    expect(BUILT_IN).toHaveLength(68);
+    const flat = BUILT_IN.filter((a) => !depthFor(a, (message) => failures.push(message)).depth).map((a) => a.id);
+    expect(flat).toEqual([]);
+    expect(failures).toEqual([]);
+  });
+
   it('starts in the appearance a test names (never kept unless chosen)', () => {
     const dir = fresh();
     const service = new AppearanceService({ userData: dir, say: () => undefined, startIn: 'black' });
