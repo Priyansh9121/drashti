@@ -1,6 +1,11 @@
 import { expect, test } from '@playwright/test';
+import {
+  DECODE_HARDWARE_SCRIPT,
+  DECODE_PROFILE_NAMES,
+  DECODE_PROFILES,
+} from '../../src/main/convert/decode-hardware';
 import { launchApp, operatorPage, operatorReady } from './helpers';
-import { logText } from './log-lines';
+import { instanceLines, logText } from './log-lines';
 
 /*
  * The HEVC question's own page (hevc-page.ts) answers however the main process tidies its memory (alpha.21's first
@@ -41,5 +46,83 @@ test('the HEVC question’s page answers even when the main process collects its
     await app.close();
   } finally {
     await app.close().catch(() => undefined);
+  }
+});
+
+/** The run's codec answer, as the log says it (decode-hardware.ts decodeHardwareLine): each profile and its word. */
+const CODECS_SAID = /Video codecs this computer decodes at 2160p60, as Chromium said \(power-efficient = hardware\): (.+?)\r?$/u;
+const CODECS_NOT_TOLD = /Which video codecs this computer decodes in hardware could not be told/u;
+
+/** This start's codec line, and what it says of each profile ('hardware', 'software', 'not said'); null before it. */
+function codecsLogged(userData: string): { line: string; said: Record<string, string> | null } | null {
+  const line = instanceLines(userData).find((l) => CODECS_SAID.test(l) || CODECS_NOT_TOLD.test(l));
+  if (line === undefined) return null;
+  const listed = CODECS_SAID.exec(line)?.[1];
+  if (listed === undefined) return { line, said: null };
+  return {
+    line,
+    said: Object.fromEntries(
+      listed.split(', ').map((item) => [item.slice(0, item.indexOf(' ')), item.slice(item.indexOf(' ') + 1)]),
+    ),
+  };
+}
+
+test('the run’s codec answer in the log is what Chromium tells the operator page of the same seven questions (N34)', async () => {
+  // N34 (alpha.27): the lighter copies read which codecs this computer decodes in hardware from the answer the HEVC
+  // question's page gets (hevc-page.ts), logged once a run. The operator page, asked the very same question the same
+  // way (DECODE_HARDWARE_SCRIPT by executeJavaScript), must be told the same, profile by profile, on every runner.
+  test.setTimeout(120_000);
+  const { app, userData } = await launchApp();
+  try {
+    const win = await operatorPage(app);
+    await operatorReady(win);
+    await expect.poll(() => codecsLogged(userData)?.line ?? null, { timeout: 60_000 }).not.toBeNull();
+    const logged = codecsLogged(userData);
+    const answers: unknown = await app.evaluate(
+      ({ webContents }, { url, script }) => {
+        const operator = webContents.getAllWebContents().find((c) => c.getURL() === url);
+        if (!operator) throw new Error('The operator page’s contents were not found.');
+        return operator.executeJavaScript(script) as Promise<unknown>;
+      },
+      { url: win.url(), script: DECODE_HARDWARE_SCRIPT },
+    );
+    // Beside them in the job log: what the operator page is told of each (HEVC's support among them).
+    const page = await win.evaluate(
+      async (asked) =>
+        Promise.all(
+          asked.map(async ([profile, contentType]) => {
+            try {
+              const said = await navigator.mediaCapabilities.decodingInfo({
+                type: 'file',
+                video: { contentType, width: 3840, height: 2160, bitrate: 20_000_000, framerate: 60 },
+              });
+              return {
+                profile,
+                can: document.createElement('video').canPlayType(contentType),
+                supported: said.supported,
+                smooth: said.smooth,
+                powerEfficient: said.powerEfficient,
+              };
+            } catch (error) {
+              return { profile, error: String(error) };
+            }
+          }),
+        ),
+      DECODE_PROFILE_NAMES.map((name) => [name, DECODE_PROFILES[name]] as const),
+    );
+    console.log(`DECODE-HARDWARE ${JSON.stringify({ log: logged?.line ?? null, operatorPage: answers, page })}`);
+    if (!Array.isArray(answers) || answers.length !== DECODE_PROFILE_NAMES.length)
+      throw new Error(`The operator page gave no answer to the question: ${JSON.stringify(answers)}`);
+    const told = Object.fromEntries(
+      DECODE_PROFILE_NAMES.map((name, index) => {
+        const one: unknown = answers[index];
+        return [name, one === true ? 'hardware' : one === false ? 'software' : 'not said'];
+      }),
+    );
+    expect(logged?.said, 'the log’s codec line, profile by profile, against the operator page’s answers').toEqual(
+      told,
+    );
+  } finally {
+    await app.close();
   }
 });
