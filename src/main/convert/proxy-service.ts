@@ -205,7 +205,8 @@ export class ProxyService {
   }
   /** N34 S2: a stopped entry's copy is still in Media, the very copy that was made (its sha). */
   private copyThere(entry: ProxyEntry): boolean {
-    const copy = entry.copySha && entry.snapshot.readyMediaId ? this.deps.row(entry.snapshot.readyMediaId) : null;
+    const copy =
+      entry.copySha && entry.snapshot.readyMediaId ? this.deps.row(entry.snapshot.readyMediaId) : null;
     return this.available(copy) && copy.sha256 === entry.copySha;
   }
   private available(row: DetailsRow | null): row is DetailsRow {

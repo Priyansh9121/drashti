@@ -621,7 +621,11 @@ describe('a way back to the original once a codec copy is ready (N34 S2)', () =>
     expect(state(slowRun)).toMatchObject({ state: 'ready', readyMediaId: 'copy', message: null });
     expect(state(slowRun)).not.toHaveProperty('stoppable');
     slowRun.close();
-    expect(keptOf(lib.kept()).get('source')).toMatchObject({ stopped: false, readyId: 'copy', copySha: COPY_SHA });
+    expect(keptOf(lib.kept()).get('source')).toMatchObject({
+      stopped: false,
+      readyId: 'copy',
+      copySha: COPY_SHA,
+    });
     await new Promise((resolve) => setTimeout(resolve, 30));
     expect(lib.queued).toHaveLength(1);
   });
