@@ -107,3 +107,21 @@ it('leaves non-picture setters and native errors intact; slot-key reuse has dist
     [2, true],
   ]);
 });
+
+it('retains an in-flight landing when a later native setter rejects its value', () => {
+  const { scope, Video, at } = setup();
+  const el = new Video();
+  el.currentTime = 2;
+  el.seeking = true;
+  at(200);
+  expect(() => {
+    el.currentTime = -1;
+  }).toThrow('native rejection');
+  at(500);
+  el.seeking = false;
+  el.dispatchEvent(new Event('seeked'));
+  expect(scope.s5PictureSeekProbe?.rows.map((r) => [r.threw, r.supersededMono, r.finishedMono])).toEqual([
+    [false, null, 500],
+    [true, null, null],
+  ]);
+});

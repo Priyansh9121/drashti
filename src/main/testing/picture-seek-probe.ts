@@ -54,8 +54,10 @@ export function installPictureSeekProbe(environment?: PictureSeekEnvironment): v
     probe.errors++;
     return;
   }
-  const get = descriptor.get;
-  const set = descriptor.set;
+  const get = (el: Video): number => descriptor.get?.call(el) as number;
+  const set = (el: Video, value: unknown): void => {
+    descriptor.set?.call(el, value);
+  };
   const pending = new WeakMap<Video, PictureSeekObservation>();
   const bound = new WeakSet<Video>();
   const finish = (el: Video, why: 'seeked' | 'emptied') => {
@@ -69,6 +71,8 @@ export function installPictureSeekProbe(environment?: PictureSeekEnvironment): v
     ...descriptor,
     set(this: Video, value: unknown) {
       let row: PictureSeekObservation | undefined;
+      let prior: PictureSeekObservation | undefined;
+      let superseded = false;
       if (this instanceof scope.HTMLVideoElement && this.dataset['bgSlot'] !== undefined) {
         try {
           if (probe.rows.length >= 4096) probe.dropped++;
@@ -79,15 +83,17 @@ export function installPictureSeekProbe(environment?: PictureSeekEnvironment): v
               this.addEventListener('emptied', () => finish(this, 'emptied'));
             }
             const mono = scope.performance.now();
-            const prior = pending.get(this);
-            if (prior && prior.finishedMono === null && prior.supersededMono === null)
+            prior = pending.get(this);
+            if (prior?.finishedMono === null && prior.supersededMono === null) {
               prior.supersededMono = mono;
+              superseded = true;
+            }
             row = {
               key: this.dataset['bgSlot'],
               element: scope.s5PictureIdentity?.(this) ?? 0,
               at: Date.now(),
               mono,
-              before: get.call(this) as number,
+              before: get(this),
               target: typeof value === 'number' && Number.isFinite(value) ? value : null,
               duration: Number.isFinite(this.duration) ? this.duration : null,
               rate: this.playbackRate,
@@ -109,9 +115,16 @@ export function installPictureSeekProbe(environment?: PictureSeekEnvironment): v
       }
       try {
         // Delegate exactly once, with the original receiver and value, including native coercion/errors.
-        set.call(this, value);
+        set(this, value);
       } catch (error) {
-        if (row) row.threw = true;
+        if (row) {
+          row.threw = true;
+          // A rejected setter did not supersede the native seek that was already in flight.
+          if (prior) {
+            if (superseded) prior.supersededMono = null;
+            pending.set(this, prior);
+          } else pending.delete(this);
+        }
         throw error;
       } finally {
         if (row) row.returnedMono = scope.performance.now();
