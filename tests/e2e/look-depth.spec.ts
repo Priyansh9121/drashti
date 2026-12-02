@@ -147,10 +147,11 @@ function drawnNow(win: Page) {
 
 /** What the native palette draws in Depth, in both Follow bases and a named/custom choice. */
 const depthOf = (a: Appearance, ground: string) => {
+  // No border gap: the square inner viewport's 4 px is Depth's only inset (the lead's ruling on run 46805865714).
   const panel = (bg: string) => [
     rgb(bg),
-    '4px',
-    '4px',
+    '0px',
+    '0px',
     CLEAR,
     '0px',
     'padding-box',
@@ -172,7 +173,7 @@ const depthOf = (a: Appearance, ground: string) => {
     right: panel(a.zones.right['panel-2']),
     splitter: CLEAR,
     sections: ['0px 0px 8px 4px'],
-    playlistsAt: 8,
+    playlistsAt: 4,
     popDirect: true,
   };
 };
@@ -240,7 +241,7 @@ function newWaysToDraw(win: Page) {
  * Back's and Oops's left edges and the next picture's right edge, each against the live picture's own (0: in line with
  * it), and the picture's box. a24-lookgap put Depth's picture back at the width and place it has in a flat look (356 x
  * 202 in CI's 380 px live column), 4 px past the row under it on each side (lead 2's lookcheck); the row and Oops's
- * line reach the gaps' room back too, so they line up with the picture again, as in a flat look.
+ * line reach the inner viewport's room back too, so they line up with the picture again, as in a flat look.
  */
 function liveEdges(win: Page) {
   return win.evaluate(() => {
@@ -559,11 +560,16 @@ test('B · Depth while the window follows the computer, in Pro Mode and Simple M
   await chooseMenuItem(app, 'switch-mode');
   await expect(win.getByTestId('simple-mode')).toHaveCount(0);
 
-  // Forced colours (a Windows contrast theme): the system's colours, and none of Depth's gaps or rows.
+  // Forced colours (a Windows contrast theme): the system's colours, and none of Depth's insets or rows. Depth's
+  // own columns have no border now, so the inner viewport's 4 px margin is what says whether Depth applies.
+  const inset = () =>
+    win.getByTestId('column-left').evaluate((el) => {
+      const room = el.querySelector(':scope > [data-depth-column-content]');
+      return [getComputedStyle(el).borderLeftWidth, room ? getComputedStyle(room).marginLeft : null];
+    });
+  expect(await inset(), 'Depth: no border gap, a 4 px inner viewport').toEqual(['0px', '4px']);
   await win.emulateMedia({ forcedColors: 'active' });
-  await expect
-    .poll(() => win.getByTestId('column-left').evaluate((el) => getComputedStyle(el).borderLeftWidth))
-    .toBe('0px');
+  await expect.poll(inset).toEqual(['0px', '0px']);
   await win.emulateMedia({ forcedColors: 'none' });
 
   // Named Black keeps its palette and uses the same Depth structure; Follow preserves exact picture geometry.

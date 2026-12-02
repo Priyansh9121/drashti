@@ -22,7 +22,7 @@
 @media not (forced-colors: active) {
   /*
    * The tokens. Radius, one scale: 4 key hints, 6 badges, 8 rows and the sections under LIVE, 12 the columns' panels,
-   * 18 dialogs, and pills for controls. The gap each column keeps on either side: 8 px between two, a splitter's width.
+   * 18 dialogs, and pills for controls. The gap: each column's square inner viewport, 4 px in from its panel's edge.
    * Type: the open playlist's name a size above the panels' headings and words.
    */
   :root[data-window-look='depth'] {
@@ -189,15 +189,18 @@
   }
 
   /*
-   * The columns as panels: the gap inside each column's own box (so no column is narrower or wider than the layout
-   * says: operator/Layout.tsx), the ground showing through it, with the light along the top. The middle and the live
-   * column clip square to their box (clip: no scrolling of its own), as the left column already does (overflow-hidden).
+   * The columns as panels, each its own box's full width (so no column is narrower or wider than the layout says:
+   * operator/Layout.tsx), with the light along the top; the splitters' gaps between them show the ground. The 4 px each
+   * side that a transparent border-inline gap once took is the square inner viewport's margin below instead (the lead's
+   * ruling on CI run 46805865714): its content has the room it had with that gap, never 4 px less on each side. The middle
+   * and the live column clip square to their box (clip: no scrolling of its own), as the left column already does
+   * (overflow-hidden).
    */
   :root[data-window-look='depth']
     :is([data-testid='column-left'], [data-testid='column-middle'], [data-testid='column-right']) {
     position: relative;
     isolation: isolate;
-    border-inline: var(--depth-gap) solid transparent;
+    border-inline: 0 solid transparent;
     background-clip: padding-box;
     box-shadow: inset 0 1px 0 var(--elev-light);
   }
@@ -333,26 +336,26 @@
     box-shadow: inset 0 1px 0 var(--depth-light);
   }
   /*
-   * The live picture at the width and place it had before Depth (a24-lookgap): the columns' 4 px gaps (border-inline
-   * above) take 4 px off each side of the live column's room, and a picture 8 px narrower and 4 px over changed where a
-   * deck's Cover falls on the screen's pixels and on the picture's rounded corners: the graphics chip drew a wide deck's
-   * first Cover a new way, a pipeline the warm-up had not made, mid-show (CI's Mac, deck-cover-pipelines.spec.ts:144,
-   * bisected to uilook's border). So the picture reaches the gap's 4 px into its section's room on each side: the
-   * column's edge and gaps drawn as before, the picture where it was before Depth.
+   * The live picture at the width and place it had before Depth (a24-lookgap): the inner viewport's 4 px (above) takes
+   * 4 px off each side of the live column's room, and a picture 8 px narrower and 4 px over changed where a deck's Cover
+   * falls on the screen's pixels and on the picture's rounded corners: the graphics chip drew a wide deck's first Cover a
+   * new way, a pipeline the warm-up had not made, mid-show (CI's Mac, deck-cover-pipelines.spec.ts:144, bisected to
+   * uilook's border). So the picture reaches the inset's 4 px into its section's room on each side, and no further: the
+   * picture where it was before Depth.
    */
   :root[data-window-look='depth'] [data-testid='column-right'] [data-testid='live-preview'] {
-    margin-inline: calc(-2 * var(--depth-gap));
+    margin-inline: calc(-1 * var(--depth-gap));
   }
   /*
-   * Back, Next and the next picture's row, and Oops's line, reach the gaps' room back with it, so Back and Oops start at
-   * the picture's left edge and the next picture ends at its right, as in a flat look (they were 4 px inside them): their
-   * own padding (px-3, operator/NextBack.tsx) less the gap, inside their box, so nothing reaches past the column's room
-   * (a margin would, and a scrolling LIVE column would scroll sideways by it).
+   * Back, Next and the next picture's row, and Oops's line, reach the inset's room back with it, so Back and Oops start
+   * at the picture's left edge and the next picture ends at its right, as in a flat look (they were 4 px inside them):
+   * their own padding (px-3, operator/NextBack.tsx) less the inset, inside their box, so nothing reaches past the
+   * column's room (a margin would, and a scrolling LIVE column would scroll sideways by it).
    */
   :root[data-window-look='depth']
     [data-testid='column-right']
     :is(:has(> [data-testid='show-back']), :has(> [data-testid='show-oops'])) {
-    padding-inline: calc(var(--spacing) * 3 - 2 * var(--depth-gap));
+    padding-inline: calc(var(--spacing) * 3 - var(--depth-gap));
   }
   :root[data-window-look='depth'] [data-testid='live-preview'].border-live-edge {
     box-shadow:

@@ -569,21 +569,25 @@ describe('B · Depth: styles/look-depth.css', () => {
   it('keeps the live picture at the width and place it had before Depth: it reaches the gaps’ room back', () => {
     // a24-lookgap: the columns' 4 px gaps (border-inline) made the live picture 8 px narrower and 4 px over, and the
     // graphics chip drew a wide deck's first Cover a new way mid-show (CI's Mac, deck-cover-pipelines.spec.ts:144).
+    // The square inner viewport's 4 px replaces that border gap (the lead's ruling on CI run 46805865714, where both
+    // together left every column's content 8 px narrower than the layout's least widths allow): no column border, so
+    // the inset is the only room Depth takes from the content, and the picture reaches exactly that inset back.
     const gap = block(
       `${SCOPE} :is([data-testid='column-left'], [data-testid='column-middle'], [data-testid='column-right'])`,
     )['border-inline'];
-    expect(gap).toBe('var(--depth-gap) solid transparent');
+    expect(gap).toBe('0 solid transparent');
+    expect(block(VIEWPORTS)).toMatchObject({ margin: 'var(--depth-gap)' });
     expect(block(`${SCOPE} [data-testid='column-right'] [data-testid='live-preview']`)['margin-inline']).toBe(
-      'calc(-2 * var(--depth-gap))',
+      'calc(-1 * var(--depth-gap))',
     );
     // Back, Next and the next picture's row and Oops's line with it, so they line up with the picture's edges as in a
     // flat look (lead 2's lookcheck of a24-lookgap: they were 4 px inside them; look-depth.spec measures it): by their
-    // own padding (px-3) less both the outer gap and inner viewport inset, never a margin beyond the column.
+    // own padding (px-3) less the inner viewport's inset, never a margin beyond the column.
     expect(
       block(
         `${SCOPE} [data-testid='column-right'] :is(:has(> [data-testid='show-back']), :has(> [data-testid='show-oops']))`,
       )['padding-inline'],
-    ).toBe('calc(var(--spacing) * 3 - 2 * var(--depth-gap))');
+    ).toBe('calc(var(--spacing) * 3 - var(--depth-gap))');
   });
 
   it('covers every built-in plus derived dark/light custom palettes, without fixed header or bar repainting', () => {
