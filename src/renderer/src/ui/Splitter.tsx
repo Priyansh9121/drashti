@@ -104,7 +104,7 @@ export function Splitter({
       <span
         aria-hidden="true"
         className={cx(
-          'absolute bg-line transition-colors group-hover:bg-accent/70 group-focus-visible:bg-accent group-active:bg-accent',
+          'absolute bg-field transition-colors group-hover:bg-accent group-focus-visible:bg-accent group-active:bg-accent',
           // With the keyboard on it, the line thickens inside the usual focus ring.
           vertical
             ? 'inset-y-0 left-1/2 w-px -translate-x-1/2 group-focus-visible:w-[3px]'
