@@ -1,9 +1,24 @@
-import { existsSync, mkdtempSync, writeFileSync } from 'node:fs';
+import { createReadStream, existsSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import type * as NodeFs from 'node:fs';
+import { createServer, request, type Server } from 'node:http';
+import type * as NodeHttp from 'node:http';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { describe, expect, it } from 'vitest';
+import { PassThrough } from 'node:stream';
+import { describe, expect, it, vi } from 'vitest';
 import type { Authenticode, SignatureReader, SquirrelUpdater } from './installer';
 import { macInstaller, samePublisher, windowsInstaller, windowsSignatures } from './installer';
+
+// The Mac's feed (below): the file it serves held by the test, and its server closed by it. Both as they are
+// otherwise.
+vi.mock('node:fs', async (original) => {
+  const fs = await original<typeof NodeFs>();
+  return { ...fs, createReadStream: vi.fn(fs.createReadStream) };
+});
+vi.mock('node:http', async (original) => {
+  const http = await original<typeof NodeHttp>();
+  return { ...http, createServer: vi.fn(http.createServer) };
+});
 
 /* Windows: a signed Drashti installs only an update signed by the same publisher (made-up names only). */
 
@@ -120,6 +135,62 @@ describe('the Mac installer without a Developer ID (QA24-SIGN-1)', () => {
       message:
         'This copy of Drashti is not signed with an Apple Developer ID, so a Mac cannot install the update by itself: quit Drashti, open the downloaded file and drag Drashti into Applications.',
     });
+  });
+});
+
+/*
+ * The feed a signed Mac's Squirrel reads the update from, on this computer only (alpha.27 pipeclose;
+ * n-splitter-fd-sweep.md finding 9): a read of the update that stops part way must not leave the file open
+ * for as long as Drashti runs.
+ */
+describe('the Mac installer’s feed', () => {
+  it('lets go of the update’s file when Squirrel stops reading it part way', async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'drashti-installer-'));
+    const zip = join(dir, 'Drashti-update.zip');
+    writeFileSync(zip, Buffer.alloc(4096, 0x5a));
+    // What Squirrel is told: the feed's address, and how to say it gave up.
+    const told: { feed?: string; failed?: (error: unknown) => void } = {};
+    const updater: SquirrelUpdater = {
+      setFeedURL: ({ url }) => {
+        told.feed = url;
+      },
+      checkForUpdates: () => undefined,
+      on: (event, listener) => {
+        if (event === 'error') told.failed = listener;
+      },
+      removeAllListeners: () => undefined,
+    };
+    const file = new PassThrough();
+    vi.mocked(createReadStream).mockReturnValueOnce(file as unknown as ReturnType<typeof createReadStream>);
+    file.write(Buffer.alloc(1024, 0x5a));
+    const preparing = macInstaller(() => true, updater).prepare(zip, '1.0.1');
+    const feed = vi.mocked(createServer).mock.results.at(-1)?.value as Server;
+    try {
+      const feedUrl = await vi.waitFor(() => {
+        expect(told.feed).toBeDefined();
+        return told.feed ?? '';
+      });
+      const status = await new Promise<number | undefined>((resolve, reject) => {
+        const req = request(new URL('/update.zip', feedUrl), (res) => {
+          // Squirrel stops reading after the update's first part.
+          res.destroy();
+          resolve(res.statusCode);
+        });
+        req.on('error', reject);
+        req.end();
+      });
+      expect(status).toBe(200);
+      await vi.waitFor(() => {
+        expect(file.destroyed).toBe(true);
+      });
+    } finally {
+      file.destroy();
+      told.failed?.(new Error('placeholder words: the test is over'));
+      await preparing;
+      feed.closeAllConnections();
+      await new Promise((resolve) => feed.close(resolve));
+      rmSync(dir, { recursive: true, force: true });
+    }
   });
 });
 
