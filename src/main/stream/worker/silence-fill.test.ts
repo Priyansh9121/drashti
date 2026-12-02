@@ -44,7 +44,8 @@ describe("the stream encoder's silence keeps time only while there is no sound (
 
   it('writes the whole quiet stretch once the sound has been gone 300 ms, and again for every 300 ms after', () => {
     expect(STREAM_SOUND_QUIET_MS).toBe(300);
-    expect(silenceWritten([...running(0, 1000), ...running(1000, 2000, false)])).toEqual([300, 300, 300]);
+    // The last sound is taken at 990: the tick at 1300 writes 310 ms, then 1600 and 1900 write 300 each.
+    expect(silenceWritten([...running(0, 1000), ...running(1000, 2000, false)])).toEqual([310, 300, 300]);
   });
 
   it("writes none for sound that waited in its port while the encoder's own process was not run (S5 retry, run 46839043276)", () => {
