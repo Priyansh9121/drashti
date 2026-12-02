@@ -117,4 +117,4 @@ Simple Mode is this window with only what a small sabha with one projector needs
 2. Switch the computer to Simple Mode. The phone then shows the flow, LIVE's picture and the chat.
 3. Run the show on this computer: everything goes up and comes off here.
 
-![Simple Mode on a phone: what it does there, and a placeholder clip's time bar](../screenshots/phone-simple-controls-375x812.png)
+![Simple Mode on a phone before alpha.23, when it still had Play and a time bar](../screenshots/phone-simple-controls-375x812.png)
