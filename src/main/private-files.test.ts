@@ -1,0 +1,153 @@
+import {
+  chmodSync,
+  lstatSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  symlinkSync,
+  writeFileSync,
+} from 'node:fs';
+import { tmpdir } from 'node:os';
+import { dirname, join } from 'node:path';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { ACCESS_FILE } from './access/store';
+import { narrowPrivateFiles, PRIVATE_FILES } from './private-files';
+
+/*
+ * The secrets in the data folder (X08, SEC-3) are written owner-only (state-file.ts writePrivateState). One written
+ * before that, or a data folder copied without its modes, can still be readable by others, and some are written only
+ * once (Main's identity for its nodes). So at each start, on a Mac (and any POSIX system), each of them that others
+ * can read is made this user's only (0600). It never stops the start, and the log says only which kind was narrowed,
+ * never a path. On Windows Node's mode is only the read-only flag, and the data folder's own permissions decide: it
+ * does nothing there.
+ */
+
+let dir = '';
+beforeEach(() => {
+  dir = mkdtempSync(join(tmpdir(), 'drashti-narrow-'));
+});
+afterEach(() => {
+  rmSync(dir, { recursive: true, force: true });
+});
+
+const modeOf = (file: string) => (lstatSync(file).mode & 0o777).toString(8);
+const pathOf = (parts: readonly string[]) => join(dir, ...parts);
+const LEFT = 'left from before';
+
+function place(parts: readonly string[], mode: number): string {
+  const file = pathOf(parts);
+  mkdirSync(dirname(file), { recursive: true });
+  writeFileSync(file, LEFT);
+  chmodSync(file, mode);
+  return file;
+}
+
+describe.skipIf(process.platform === 'win32')(
+  'at each start, a secret in the data folder that others can read is made this user’s only (X08; not on Windows: its folder’s permissions decide)',
+  () => {
+    it.each(PRIVATE_FILES)(
+      '%s: readable by others (0644) becomes 0600, and its words are kept',
+      (kind, parts) => {
+        const file = place(parts, 0o644);
+        const lines: string[] = [];
+        expect(narrowPrivateFiles(dir, (line) => lines.push(line))).toBe(1);
+        expect(modeOf(file)).toBe('600');
+        expect(readFileSync(file, 'utf8')).toBe(LEFT);
+        expect(lines).toHaveLength(1);
+        expect(lines[0]).toContain(kind);
+        // The kind only: never the folder, the file's name or what is in it.
+        for (const said of [dir, ...parts, LEFT]) expect(lines[0]).not.toContain(said);
+      },
+    );
+
+    it('every bit others or the group have is taken (0640, 0604, 0666, 0755), and they are all narrowed at once', () => {
+      const modes = [0o640, 0o604, 0o666, 0o755];
+      const files = PRIVATE_FILES.map(([, parts], i) => place(parts, modes[i % modes.length] ?? 0o644));
+      const lines: string[] = [];
+      expect(narrowPrivateFiles(dir, (line) => lines.push(line))).toBe(PRIVATE_FILES.length);
+      for (const file of files) expect(modeOf(file)).toBe('600');
+      expect(lines).toHaveLength(PRIVATE_FILES.length);
+    });
+
+    it('one already this user’s only, or not there, is left alone and nothing is said', () => {
+      const [first, second] = PRIVATE_FILES;
+      if (!first || !second) throw new Error('the list is empty');
+      const file = place(first[1], 0o600);
+      const lines: string[] = [];
+      expect(narrowPrivateFiles(dir, (line) => lines.push(line))).toBe(0);
+      expect(modeOf(file)).toBe('600');
+      expect(() => lstatSync(pathOf(second[1]))).toThrow();
+      expect(lines).toEqual([]);
+    });
+
+    it('a link or a folder in a secret’s place is not followed or changed', () => {
+      const [first, second] = PRIVATE_FILES;
+      if (!first || !second) throw new Error('the list is empty');
+      const elsewhere = join(dir, 'elsewhere.txt');
+      writeFileSync(elsewhere, LEFT);
+      chmodSync(elsewhere, 0o644);
+      mkdirSync(dirname(pathOf(first[1])), { recursive: true });
+      symlinkSync(elsewhere, pathOf(first[1]));
+      mkdirSync(pathOf(second[1]), { recursive: true });
+      chmodSync(pathOf(second[1]), 0o755);
+      const lines: string[] = [];
+      expect(narrowPrivateFiles(dir, (line) => lines.push(line))).toBe(0);
+      expect(modeOf(elsewhere)).toBe('644');
+      expect(modeOf(pathOf(second[1]))).toBe('755');
+      expect(lines).toEqual([]);
+    });
+
+    it('never stops the start: a data folder that cannot be read is no narrowing, and no throw', () => {
+      expect(narrowPrivateFiles(join(dir, 'not-there'), () => undefined)).toBe(0);
+    });
+  },
+);
+
+describe('the secrets it narrows', () => {
+  it('on Windows, nothing is touched', () => {
+    const [first] = PRIVATE_FILES;
+    if (!first) throw new Error('the list is empty');
+    const file = place(first[1], 0o644);
+    const before = modeOf(file);
+    const lines: string[] = [];
+    expect(narrowPrivateFiles(dir, (line) => lines.push(line), 'win32')).toBe(0);
+    expect(modeOf(file)).toBe(before);
+    expect(lines).toEqual([]);
+  });
+
+  it('are where Drashti writes them: the access file, the node files, and the three key files and error reports Main makes', () => {
+    const main = readFileSync(join(__dirname, 'index.ts'), 'utf8');
+    const names = PRIVATE_FILES.map(([, parts]) => parts.join('/'));
+    expect(names).toEqual([
+      ACCESS_FILE,
+      'node-link/identity.json',
+      'node.json',
+      'node-show.json',
+      'stream-keys.json',
+      'events-out.json',
+      'youtube-sign-in.json',
+      'automatic-error-reports/state.json',
+    ]);
+    for (const file of ['stream-keys.json', 'events-out.json', 'youtube-sign-in.json'])
+      expect(main).toContain(`join(app.getPath('userData'), '${file}')`);
+    expect(main).toContain(`dir: join(userDataDir, 'automatic-error-reports')`);
+    expect(readFileSync(join(__dirname, 'nodes', 'identity.ts'), 'utf8')).toContain(
+      `{ dir, file: join(dir, 'identity.json')`,
+    );
+    expect(readFileSync(join(__dirname, 'nodes', 'identity.ts'), 'utf8')).toContain(
+      `join(userData, 'node-link')`,
+    );
+    const node = readFileSync(join(__dirname, 'node-mode', 'node-state.ts'), 'utf8');
+    expect(node).toContain(`join(dir, 'node.json')`);
+    expect(node).toContain(`join(dir, 'node-show.json')`);
+    expect(readFileSync(join(__dirname, 'node-mode', 'node-app.ts'), 'utf8')).toContain(
+      'new NodeStore(deps.userData)',
+    );
+    expect(readFileSync(join(__dirname, 'error-reports', 'service.ts'), 'utf8')).toContain(
+      `join(d.dir, 'state.json')`,
+    );
+    // Narrowed at each start, before Main or a node opens anything.
+    expect(main).toMatch(/narrowPrivateFiles\(userData, /u);
+  });
+});
