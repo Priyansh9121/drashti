@@ -65,12 +65,13 @@ export function pathFromReference(reference: string): string {
 }
 
 /**
- * A path to a file on another computer (security PATH-3): \\host\share, //host/share, or a Windows \\?\ or \\.\
- * device path. A reference from an imported document is never opened there: on Windows that signs in to the
- * other computer with this user's credentials. Only a file of its name found here is used.
+ * A path to a file on another computer (security PATH-3): \\host\share, //host/share, a Windows \\?\ or \\.\
+ * device path, or one starting \??\, which Windows reads as its own name for a file (\??\UNC\host\share; PATH-4
+ * review). A reference from an imported document is never opened there: on Windows that signs in to the other
+ * computer with this user's credentials. Only a file of its name found here is used.
  */
 export function isNetworkPath(path: string): boolean {
-  return /^[\\/]{2}/u.test(path);
+  return /^(?:[\\/]{2}|[\\/]\?\?[\\/])/u.test(path);
 }
 
 function safeDecode(s: string): string {
