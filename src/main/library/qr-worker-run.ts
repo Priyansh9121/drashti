@@ -1,6 +1,6 @@
-import { utilityProcess } from 'electron';
 import { join } from 'node:path';
 import type { QrJob, QrMade } from './qr-maker';
+import { forkUtility } from '../utility-fork';
 
 /*
  * One QR code's pictures from the QR worker (qr-worker.ts, Q60-28): a utility process started for the job and stopped
@@ -16,7 +16,7 @@ const TRY_AGAIN = 'The QR code could not be made: try again.';
 /** Make a code's pictures in a QR worker of its own. */
 export function runQrJob(job: QrJob, timeoutMs = 60_000): Promise<QrMade> {
   return new Promise((resolve) => {
-    const child = utilityProcess.fork(qrWorkerPath(), [], {
+    const child = forkUtility(qrWorkerPath(), [], {
       serviceName: 'Drashti QR code',
       stdio: 'ignore',
     });

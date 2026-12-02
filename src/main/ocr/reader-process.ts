@@ -1,7 +1,7 @@
-import { utilityProcess } from 'electron';
 import type { OcrFiles } from './ocr-engine';
 import type { ReaderSays } from './reader-protocol';
 import { isReaderSays, READER_SERVICE_NAME } from './reader-protocol';
+import { forkUtility } from '../utility-fork';
 
 /*
  * Main's side of the reading process (book OCR, alpha.21; ocr-worker.ts): started for one reading, given its pictures,
@@ -18,7 +18,7 @@ export function startReader(
   pages: string[],
   said: (m: ReaderSays | { kind: 'gone' }) => void,
 ): ReaderHandle {
-  const child = utilityProcess.fork(workerPath, [], { serviceName: READER_SERVICE_NAME, stdio: 'ignore' });
+  const child = forkUtility(workerPath, [], { serviceName: READER_SERVICE_NAME, stdio: 'ignore' });
   let over = false;
   const end = () => {
     over = true;

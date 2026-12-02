@@ -1,8 +1,8 @@
-import { utilityProcess } from 'electron';
 import { createServer } from 'node:net';
 import { join } from 'node:path';
 import type { NetworkService } from './network-service';
 import type { FromPerfDevices, PerfDeviceStats, ToPerfDevices } from './perf-devices-worker';
+import { forkUtility } from '../utility-fork';
 
 /*
  * For the hand-run performance check (DRASHTI_SELFTEST=performance with
@@ -57,7 +57,7 @@ export async function startPerfDevices(
   const paired = Array.from({ length: count }, (_, i) =>
     network.pairForCheck('remote', `Performance device ${i + 1}`),
   );
-  const child = utilityProcess.fork(workerPath(), [], {
+  const child = forkUtility(workerPath(), [], {
     serviceName: 'Drashti performance devices',
     stdio: 'ignore',
   });

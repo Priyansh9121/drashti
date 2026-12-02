@@ -1,7 +1,7 @@
-import { utilityProcess } from 'electron';
 import { join } from 'node:path';
 import type { FromNetworkWorker, ToNetworkWorker } from './worker/protocol';
 import { runNetworkWorker } from './worker/run';
+import { forkUtility } from '../utility-fork';
 
 /** The built worker sits next to the main bundle (see electron.vite.config.ts). */
 export const networkWorkerPath = (): string => join(__dirname, 'network-worker.js');
@@ -15,7 +15,7 @@ export interface NetworkWorker {
 
 /** Start the network worker as an Electron utility process. */
 export function spawnNetworkWorker(log: (line: string) => void): NetworkWorker {
-  const child = utilityProcess.fork(networkWorkerPath(), [], {
+  const child = forkUtility(networkWorkerPath(), [], {
     serviceName: 'Drashti network',
     stdio: 'pipe',
   });
