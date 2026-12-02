@@ -19,7 +19,7 @@ import { NetworkService, OP_CHANNEL } from './network-service';
  * The phone as a mirror of the operator window (Session 54, D5): a Remote reads the library's media, lower thirds
  * and audio playlists (its props and masks went in Session 55), and the keys the window answers; puts each up by its
  * id, as the main process reads it from the library, and takes it off; shows a timer alone, the stage message,
- * Back 15 s and the rest. Never a Stage or Announcements device, and Simple Mode's refusals as in the window.
+ * Back 15 s and the rest. Never a Stage device, and Simple Mode's refusals as in the window.
  * Placeholder names, made-up ids.
  *
  * Since alpha.23 (QA23-PHONE-1, the owner: "no video access in either of simple or pro mode in phone ... only ppts an
@@ -201,10 +201,6 @@ function setup(options: { locked?: boolean; lockEverything?: boolean } = {}) {
       playIndexes.push(index);
       return { ok: true as const };
     },
-    announcements: {
-      submit: () => ({ status: 202, body: { ok: true } }),
-      statusFor: () => ({ status: 404, body: { ok: false } }),
-    },
     refused,
     // Simple Mode as a phone's request is weighed (Session 55, the owner's answer of 30 Oct 2026).
     simple: () => (options.locked === true ? ONE : null),
@@ -214,7 +210,6 @@ function setup(options: { locked?: boolean; lockEverything?: boolean } = {}) {
   });
   const remote = service.pairForCheck('remote', 'Placeholder phone').id;
   const stage = service.pairForCheck('stage', 'Placeholder tablet').id;
-  const poster = service.pairForCheck('announcements', 'Placeholder poster').id;
   const ask = (deviceId: string, op: DeviceOp, args: Record<string, unknown> = {}) =>
     service.answer({ address: PHONE, deviceId, op, args });
   /** A command from the paired controller (x28) or OSC, which the phone rule never weighs. */
@@ -230,7 +225,6 @@ function setup(options: { locked?: boolean; lockEverything?: boolean } = {}) {
     state,
     remote,
     stage,
-    poster,
     ask,
     controller,
     audioView,
@@ -440,14 +434,12 @@ describe('the phone as a mirror of the operator window (Session 54, D5)', () => 
     expect(commands).toEqual([{ type: 'hideLowerThird' }]);
   });
 
-  it('never lets a Stage or Announcements device read or do any of it', () => {
-    const { ask, stage, poster, commands } = setup();
-    for (const device of [stage, poster]) {
-      for (const op of [...READS, ...PUTS])
-        expect(ask(device, op, { lowerThirdId: 'lt-1' }).status, op).toBe(403);
-      for (const type of ['hideLowerThird', 'showTimer', 'setStageMessage', 'skip'])
-        expect(ask(device, 'command', { type }).status, type).toBe(403);
-    }
+  it('never lets a Stage device read or do any of it', () => {
+    const { ask, stage, commands } = setup();
+    for (const op of [...READS, ...PUTS])
+      expect(ask(stage, op, { lowerThirdId: 'lt-1' }).status, op).toBe(403);
+    for (const type of ['hideLowerThird', 'showTimer', 'setStageMessage', 'skip'])
+      expect(ask(stage, 'command', { type }).status, type).toBe(403);
     for (const op of [...READS, ...PUTS]) expect(DEVICE_OPS[op], op).toEqual(['remote']);
     expect(commands).toEqual([]);
   });
@@ -557,7 +549,7 @@ describe('the phone as a mirror of the operator window (Session 54, D5)', () => 
   it.each([false, true])(
     'refuses a Remote Audio and its Play (QA23-PHONE-1); with the rule aside, lets it use Audio and play the chosen index, with Simple Mode %s',
     (locked) => {
-      const { ask, remote, stage, poster, audioView, audioCalls, played, playIndexes, service } = setup({
+      const { ask, remote, stage, audioView, audioCalls, played, playIndexes, service } = setup({
         locked,
       });
       const cases = [
@@ -601,7 +593,6 @@ describe('the phone as a mirror of the operator window (Session 54, D5)', () => 
           body: { ok: true, view: audioView, stepsAside: true, id: 'music-1' },
         });
         expect(ask(stage, op, args).status, op).toBe(403);
-        expect(ask(poster, op, args).status, op).toBe(403);
       }
       expect(audioCalls).toEqual(cases.map(([, , call]) => call));
       expect(ask(remote, 'music.stepsAside', { on: false })).toMatchObject({

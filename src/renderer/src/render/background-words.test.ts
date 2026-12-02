@@ -14,11 +14,8 @@ const input: InputBackground = {
 };
 
 describe('a stage screen’s words for the background', () => {
-  it('says a video input is on the screens (Session 50), as it says a window is', () => {
+  it('says a video input is on the screens (Session 50)', () => {
     expect(backgroundWords(input)).toBe('Video input on the screens');
-    expect(
-      backgroundWords({ kind: 'window', sourceId: 'window:1:0', name: 'Placeholder meeting', startedAt: 1 }),
-    ).toBe('Window on the screens');
   });
 
   it('keeps its words for pictures, videos and nothing', () => {

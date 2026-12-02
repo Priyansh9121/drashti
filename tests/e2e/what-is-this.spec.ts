@@ -41,7 +41,7 @@ test('What is this? opens a panel’s words by its heading, never over the show 
   await win.setViewportSize({ width: 1280, height: 720 });
   await operatorReady(win);
   await helpOn(win);
-  // A playlist open, and the network on, so the open playlist's and Announcements' ? show (Sessions 31–36).
+  // A playlist open, so the open playlist's ? shows, and the network on (Sessions 31–36).
   await setUpPlaceholderShow(win);
   await networkOn(win);
   await showRunning(win);
@@ -241,7 +241,7 @@ test('every ? card is drawn over the window, not in it: nothing moves as it open
   const win = await operatorPage(app);
   await operatorReady(win);
   await helpOn(win);
-  // The open playlist's and Announcements' ? too, a slide up, every section under LIVE open (each has its ?), and a
+  // The open playlist's ? too, the network on, a slide up, every section under LIVE open (each has its ?), and a
   // pin in the quick bar (the bottom bar's card moved it 151-171 px: a25 item 22).
   await setUpPlaceholderShow(win);
   await networkOn(win);

@@ -56,7 +56,7 @@ export function desktopRoutes<R>(route: MakeRoute<R>): R[] {
     // The stage layout every stage screen shows (Session 55), as the Stage screen panel's Layout chooses it.
     route('GET', '/api/v1/stage-layouts', 'stage.layouts'),
     route('POST', '/api/v1/stage-layouts/choose', 'stage.layout', (b) => b),
-    // Media's video inputs and Show a Window….
+    // Media's video inputs.
     route('GET', '/api/v1/video-inputs', 'inputs'),
     route('POST', '/api/v1/video-inputs', 'input.add', (b) => b),
     route('POST', '/api/v1/video-inputs/:id/change', 'input.change', (b, p) => ({ ...b, inputId: p['id'] })),
@@ -65,8 +65,6 @@ export function desktopRoutes<R>(route: MakeRoute<R>): R[] {
       type: 'showInput',
       inputId: p['id'],
     })),
-    route('GET', '/api/v1/windows', 'windows'),
-    route('POST', '/api/v1/windows/show', 'window.show', (b) => b),
     // The picture-in-picture box's setup, as Picture in Picture… does: what it holds (by id), Swap and its place;
     // Take off is the box's own clear (POST /api/v1/clear/pip). Engine commands, checked as every Remote's is.
     route('POST', '/api/v1/pip/show', 'command', (b) => ({
@@ -96,13 +94,5 @@ export function desktopRoutes<R>(route: MakeRoute<R>): R[] {
     route('POST', '/api/v1/midi/device', 'midi.device', (b) => b),
     route('POST', '/api/v1/midi/forget', 'midi.forget', (b) => b),
     route('POST', '/api/v1/midi/learn', 'midi.learn', (b) => b),
-    // The announcements' queue, as Announcements decides on the computer.
-    route('GET', '/api/v1/announcement-queue', 'queue'),
-    route('POST', '/api/v1/announcement-queue/:id/approve', 'queue.approve', (b, p) => ({
-      ...b,
-      id: p['id'],
-    })),
-    route('POST', '/api/v1/announcement-queue/:id/reject', 'queue.reject', (_b, p) => ({ id: p['id'] })),
-    route('POST', '/api/v1/announcement-queue/:id/take-off', 'queue.takeOff', (_b, p) => ({ id: p['id'] })),
   ];
 }

@@ -19,7 +19,6 @@ export const EVENT_KINDS = [
   'stream.ended',
   'recording.started',
   'recording.stopped',
-  'announcement.waiting',
   'screen.stopped',
   'screen.showing',
   'backup.finished',
@@ -37,22 +36,16 @@ export const EVENT_NAMES: Record<EventKind, string> = {
   'stream.ended': 'The stream ends',
   'recording.started': 'Recording starts',
   'recording.stopped': 'Recording stops',
-  'announcement.waiting': 'An announcement is waiting',
   'screen.stopped': 'A hall screen stopped',
   'screen.showing': 'A stopped screen is back',
   'backup.finished': 'A scheduled backup ends (done, skipped or stopped)',
 };
 
 /**
- * The kinds that can carry words, and which: a slide's lines (200 characters at most), an announcement's
- * words, a screen's name. Tokens, keys, PINs, pairing codes, addresses and file paths never.
+ * The kinds that can carry words, and which: a slide's lines (200 characters at most), a screen's name. Tokens,
+ * keys, PINs, pairing codes, addresses and file paths never.
  */
-export const WORDY_KINDS: readonly EventKind[] = [
-  'slide.changed',
-  'announcement.waiting',
-  'screen.stopped',
-  'screen.showing',
-];
+export const WORDY_KINDS: readonly EventKind[] = ['slide.changed', 'screen.stopped', 'screen.showing'];
 
 /** A slide's words in an event: at most this many characters. */
 export const EVENT_WORDS_MAX = 200;

@@ -139,6 +139,8 @@ const MAX_BODY = 4 * 1024;
 /** A node's report (x49): the most a report's call may be (its files as base64), and a little more. */
 const MAX_REPORT = ACCESS_REPORT.textChars + 256 * 1024;
 const MAX_FEED_MESSAGE = 512 * 1024;
+/** Before its hello a feed has proved nothing: a hello is a token and versions, so a larger frame is refused unread. */
+const MAX_HELLO_MESSAGE = 4 * 1024;
 const MAX_CLIENTS = 120;
 const MAX_CLIENTS_PER_ADDRESS = 4;
 const MAX_BUFFERED = 8 * 1024 * 1024;
@@ -148,6 +150,8 @@ const HEARTBEAT_MS = 5000;
 /** A pairing's two steps must follow within this. */
 const PAIRING_STEP_MS = 30_000;
 const MAX_PAIRINGS = 20;
+/** Unfinished pairing starts one computer may hold at once (a node finishes its start straight away). */
+const MAX_PAIRINGS_PER_ADDRESS = 4;
 /** Wrong tries before a code is dropped. */
 const WRONG_TRIES = 10;
 const THUMB_MAX = 400 * 1024;
@@ -200,6 +204,11 @@ interface Pairing {
   version: string;
   address: string;
   expiresAt: number;
+}
+
+/** A feed frame's size as ws hands it over: one buffer, its fragments, or an ArrayBuffer. */
+function frameBytes(data: Buffer | ArrayBuffer | Buffer[]): number {
+  return Array.isArray(data) ? data.reduce((sum, part) => sum + part.byteLength, 0) : data.byteLength;
 }
 
 function readJson(req: IncomingMessage): Promise<unknown> {
@@ -523,6 +532,14 @@ export class LinkServer {
         403,
         'Main is not offering a code for a node now. On Main, open Screens, then Pair a node, and type the code it shows.',
       );
+    // A start the table cannot keep is refused before the pairing's arithmetic (security audit NET-4).
+    const now = Date.now();
+    for (const [id, p] of this.pairings) if (p.expiresAt <= now) this.pairings.delete(id);
+    if (
+      this.pairings.size >= MAX_PAIRINGS ||
+      [...this.pairings.values()].filter((p) => p.address === address).length >= MAX_PAIRINGS_PER_ADDRESS
+    )
+      throw new HttpError(429, 'Too many pairings at once: wait a moment.');
     const own = startPake(offer.code, options.fingerprint);
     const key = pakeKey(own, body.data.x, {
       fingerprint: options.fingerprint,
@@ -530,10 +547,6 @@ export class LinkServer {
       mainShare: own.share,
     });
     if (!key) throw new HttpError(400, 'That is not a pairing request.');
-    const now = Date.now();
-    for (const [id, p] of this.pairings) if (p.expiresAt <= now) this.pairings.delete(id);
-    if (this.pairings.size >= MAX_PAIRINGS)
-      throw new HttpError(429, 'Too many pairings at once: wait a moment.');
     const session = randomUUID();
     this.pairings.set(session, {
       key,
@@ -713,7 +726,11 @@ export class LinkServer {
     }, HELLO_WITHIN_MS);
     const key = randomUUID();
     ws.on('message', (data, isBinary) => {
-      if (isBinary || !this.feedMessages.take(key)) {
+      if (
+        isBinary ||
+        !this.feedMessages.take(key) ||
+        (!client.node && frameBytes(data) > MAX_HELLO_MESSAGE)
+      ) {
         ws.terminate();
         return;
       }

@@ -6,8 +6,8 @@ import { getCurrentEngineState, useEngine } from '../engine/engine-store';
 import { pipName } from '../render/pip';
 
 /*
- * Picture in picture in the operator window (Session 50): its dialog (Picture in Picture…, in the library's
- * Media tools beside Show a Window…, Pro Mode), the box's place as the library remembers it for next time, and
+ * Picture in picture in the operator window (Session 50): its dialog (Picture in Picture…, its section under LIVE
+ * and the Tools menu, Pro Mode), the box's place as the library remembers it for next time, and
  * what the box holds in words. The box itself is the engine's (layers.pip): showPip, hidePip, swapPip, placePip.
  */
 

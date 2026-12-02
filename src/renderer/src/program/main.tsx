@@ -32,7 +32,6 @@ import { reportRenderError } from '../ui/render-errors';
 import { HOLD_WARM_UP, NO_GPU_ENDS_HOLD, SKIP_WARM_UP } from '../render/warm-up-mode';
 import { setDrawsWithoutChip } from '../render/chipless';
 import { ClockStyleContext } from '../render/clock-style';
-import { setLiveWindowSize } from '../render/live-window';
 import { useStopFade } from '../render/StopFade';
 import { framesOnTime } from '../render/frames-on-time';
 import { watchFrameGrid } from './frame-grid';
@@ -65,8 +64,6 @@ const pictures = new StreamPictureClock();
 function apply(context: ProgramContext): void {
   useProgram.setState({ context });
   setCaptureSize({ width: context.width, height: context.height });
-  // Another app's window up as the background (Session 48), at the stream's own size.
-  setLiveWindowSize({ width: context.width, height: context.height, frameRate: 30 });
   if (!context.preview) stopPreview();
   if (!context.capturing) stopEncoder();
   if (!context.videoOut) stopVideoOut();
@@ -225,7 +222,6 @@ function Program() {
             page="stream"
             canvas={CANVAS}
             scaling="fit"
-            ticker={false}
             hold={HOLD_WARM_UP}
             stop={toldNoGpu}
             onDone={warmedUp}

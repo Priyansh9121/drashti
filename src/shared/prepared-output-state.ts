@@ -77,7 +77,6 @@ export function translationBottom(
   messagesAtTop = false,
 ): number {
   let edge = height;
-  if (state.layers.ticker) edge = Math.min(edge, height * 0.9);
   if ((!messagesAtTop && state.layers.messages.length) || state.layers.lowerThird)
     edge = Math.min(edge, height * 0.7);
   if (captionPlace(state, screen) === 'bottom') edge = Math.min(edge, height * 0.65);

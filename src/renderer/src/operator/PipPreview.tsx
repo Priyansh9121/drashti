@@ -37,10 +37,9 @@ import { boxName, followRememberedPlace, usePipPlace } from './pip-store';
  *
  * It sends nothing anywhere, and adds nothing to the show's computer: it draws stills only, as Next up's picture does
  * (operator/NextPreview.tsx): a picture with its look, a video's still frame, the slide with its videos as stills, the
- * wallpaper. A video input, another app's window and a stream link are named in their place, never opened: opening a
- * camera here would be a second capture of it on this computer whenever LIVE does not hold it already (practice, or the
- * box's input before it goes up), and a window or a link a new capture or stream, all for a small picture LIVE shows
- * live once it is up. The box is placed by shares of the picture and drawn with the screens' own border and corners
+ * wallpaper. A video input is named in its place, never opened: opening a camera here would be a second capture of it
+ * on this computer whenever LIVE does not hold it already (practice, or the box's input before it goes up), for a
+ * small picture LIVE shows live once it is up. The box is placed by shares of the picture and drawn with the screens' own border and corners
  * (pip-preview.ts previewFrame, the same as render/PipLayerView.tsx PipBox), at whatever size the preview is drawn.
  * A picture for the eyes (hidden from screen readers): its words say what it shows.
  */
@@ -180,8 +179,6 @@ function InBox({
       );
     case 'input':
       return <StandIn kind="input" label="Video input:" name={source.name} />;
-    case 'window':
-      return <StandIn kind="window" label="A window:" name={source.name} />;
     case 'none':
       // Only the section's, with no box up: where the next one goes.
       return <StandIn kind="none" label="Picture in picture" name="" />;
@@ -324,8 +321,7 @@ export function PipSectionPreview() {
   let source: PreviewSource = { kind: 'none' };
   if (box?.source.kind === 'slides') source = { kind: 'slides' };
   else if (box?.source.kind === 'media') source = { ...box.source, name: boxName(box.source, media) };
-  else if (box?.source.kind === 'input' || box?.source.kind === 'window')
-    source = { kind: box.source.kind, name: box.source.name };
+  else if (box?.source.kind === 'input') source = { kind: 'input', name: box.source.name };
   return (
     <PipPreviewView
       place={box?.place ?? remembered ?? DEFAULT_PIP_PLACE}

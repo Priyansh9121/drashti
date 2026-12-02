@@ -1,4 +1,3 @@
-import type { AnnouncementsView } from '../../shared/announcements';
 import type { ScheduledBackupsView } from '../../shared/backups';
 import { nativeDeckMotion } from '../../shared/deck';
 import { deckSlideAt, stepOf } from '../../shared/deck-show';
@@ -10,8 +9,8 @@ import { cutText } from '../../shared/text';
 
 /*
  * What happens in the show, as events out (Session 28): each source's state before and after a change,
- * turned into the events it makes. Ids and kinds in `data`; anything in words (a slide's lines, an
- * announcement, a screen's name) apart in `words`, which goes only where "Include the words" is
+ * turned into the events it makes. Ids and kinds in `data`; anything in words (a slide's lines, a
+ * screen's name) apart in `words`, which goes only where "Include the words" is
  * ticked. Engine listeners get the state after a change only, so the caller keeps the one before.
  */
 
@@ -157,18 +156,6 @@ export function screenEvents(
       out.push({ kind: 'screen.showing', data: { screenId: s.screenId }, words: { name: s.name } });
   }
   return out;
-}
-
-export function announcementEvents(before: AnnouncementsView | null, after: AnnouncementsView): Emitted[] {
-  if (!before) return [];
-  const known = new Set(before.waiting.map((a) => a.id));
-  return after.waiting
-    .filter((a) => !known.has(a.id))
-    .map((a) => ({
-      kind: 'announcement.waiting' as const,
-      data: { announcementId: a.id },
-      words: { text: a.text },
-    }));
 }
 
 export function backupEvents(before: ScheduledBackupsView | null, after: ScheduledBackupsView): Emitted[] {

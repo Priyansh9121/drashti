@@ -1,7 +1,6 @@
 import type { SoundState } from '../../../shared/stream';
 import { PREVIEW_FPS, PREVIEW_WIDTH } from '../../../shared/stream';
 import { cutText } from '../../../shared/text';
-import { inTurn } from '../render/live-window';
 import { useProgram } from './program-store';
 
 /*
@@ -301,21 +300,18 @@ function toEncoder(frame: VideoFrame): Promise<void> {
 async function capture(): Promise<void> {
   const mine = ++generation;
   say(`capture ${String(mine)} asks for the picture (${String(size.width)}x${String(size.height)})`);
-  // In turn with a capture of another app's window up as the background (Session 48): the main process
-  // gives each request what this page asked for last, its own picture unless it asked for the window.
+  // Its own picture, always (until alpha.25 its requests went in turn with Show a Window…'s capture of another app's
+  // window, which the main process gave this page when it asked for it; that feature is gone).
   const askingSize = { ...size };
   let display: MediaStream;
   /** When this capture was asked for, by this page's clock: it takes nothing before then. */
-  let askedAt = 0;
+  // eslint-disable-next-line no-restricted-properties -- capture's plumbing: the earliest its frames can have been captured, never a frame drawn
+  const askedAt = performance.now();
   capturePending = true;
   try {
-    display = await inTurn(() => {
-      // eslint-disable-next-line no-restricted-properties -- capture's plumbing: the earliest its frames can have been captured, never a frame drawn
-      askedAt = performance.now();
-      return navigator.mediaDevices.getDisplayMedia({
-        video: { width: askingSize.width, height: askingSize.height, frameRate: 30 },
-        audio: false,
-      });
+    display = await navigator.mediaDevices.getDisplayMedia({
+      video: { width: askingSize.width, height: askingSize.height, frameRate: 30 },
+      audio: false,
     });
   } finally {
     capturePending = false;

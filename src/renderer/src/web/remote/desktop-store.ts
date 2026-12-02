@@ -1,11 +1,5 @@
 import { create } from 'zustand';
-import type { Announcement } from '../../../../shared/announcements';
-import type {
-  RemoteInputs,
-  RemoteMidi,
-  RemoteScreens,
-  RemoteWindows,
-} from '../../../../shared/network-desktop';
+import type { RemoteInputs, RemoteMidi, RemoteScreens } from '../../../../shared/network-desktop';
 import type { ScreenSwitch } from '../../../../shared/screen-switches';
 import { api } from '../device';
 import { onListsChanged, onOnline } from '../feed';
@@ -21,7 +15,7 @@ import { loadMedia } from './mirror-store';
  */
 
 /** The sheets a phone opens over the remote to set up the computer's things. */
-export type DesktopSheet = 'screens' | 'inputs' | 'pip' | 'library' | 'playlists' | 'midi' | 'queue';
+export type DesktopSheet = 'screens' | 'inputs' | 'pip' | 'library' | 'playlists' | 'midi';
 
 interface DesktopView {
   /** The sheet open now, or null. */
@@ -38,19 +32,8 @@ interface DesktopView {
   askingOff: ScreenSwitch | null;
   /** Media's video inputs and the computer's cameras (null until read). */
   inputs: RemoteInputs | null;
-  /** The other apps' windows as last listed (null until looked for), and whether a look is on its way. */
-  windows: RemoteWindows | null;
-  lookingForWindows: boolean;
   /** MIDI as the computer has it (Session 54; null until read). */
   midi: RemoteMidi | null;
-  /** The announcements waiting and showing (Session 54; null until read). */
-  queue: RemoteQueue | null;
-}
-
-/** The announcements' queue as a Remote reads it. */
-export interface RemoteQueue {
-  waiting: Announcement[];
-  showing: Announcement[];
 }
 
 export const useDesktop = create<DesktopView>(() => ({
@@ -61,10 +44,7 @@ export const useDesktop = create<DesktopView>(() => ({
   mine: false,
   askingOff: null,
   inputs: null,
-  windows: null,
-  lookingForWindows: false,
   midi: null,
-  queue: null,
 }));
 
 /**
@@ -107,31 +87,11 @@ export async function changeMidi(path: string, body: unknown): Promise<boolean> 
   return true;
 }
 
-export async function loadQueue(): Promise<void> {
-  const r = await api<{ queue: RemoteQueue }>('/api/v1/announcement-queue');
-  if (r.ok) useDesktop.setState({ queue: r.queue });
-}
-
-/** A decision on an announcement, sent and answered with the queue as it is after it; false with the problem said. */
-export async function decideQueue(path: string, body?: unknown): Promise<boolean> {
-  if (useDesktop.getState().busy) return false;
-  useDesktop.setState({ busy: true, problem: null });
-  const r = await api<{ queue: RemoteQueue }>(path, { method: 'POST', body });
-  useDesktop.setState({ busy: false });
-  if (!r.ok) {
-    useDesktop.setState({ problem: r.message });
-    return false;
-  }
-  useDesktop.setState({ queue: r.queue });
-  return true;
-}
-
 export function openSheet(sheet: DesktopSheet): void {
-  useDesktop.setState({ sheet, problem: null, ...(sheet !== 'screens' ? { windows: null } : {}) });
+  useDesktop.setState({ sheet, problem: null });
   if (sheet === 'screens') void loadScreens();
   else if (sheet === 'inputs' || sheet === 'pip') void loadInputs();
   else if (sheet === 'midi') void loadMidi();
-  else if (sheet === 'queue') void loadQueue();
   // The box takes a picture or video from Media too (Session 54); the library's sheet reads its own lists.
   if (sheet === 'pip') void loadMedia();
 }
@@ -151,16 +111,6 @@ export async function changeInputs(path: string, body?: unknown): Promise<boolea
   }
   useDesktop.setState({ inputs: { inputs: r.inputs, access: r.access, cameras: r.cameras } });
   return true;
-}
-
-/** The other apps' windows, as the computer lists them now (Show a Window…'s list, by name). */
-export async function lookForWindows(): Promise<void> {
-  if (useDesktop.getState().lookingForWindows) return;
-  useDesktop.setState({ lookingForWindows: true, problem: null });
-  const r = await api<{ windows: RemoteWindows }>('/api/v1/windows');
-  useDesktop.setState({ lookingForWindows: false });
-  if (r.ok) useDesktop.setState({ windows: r.windows });
-  else useDesktop.setState({ problem: r.message });
 }
 
 export function closeSheet(): void {
@@ -233,13 +183,11 @@ export function startDesktop(): void {
   onOnline(() => {
     if (needed()) void loadScreens();
     if (useDesktop.getState().sheet === 'inputs' || useDesktop.getState().sheet === 'pip') void loadInputs();
-    if (useDesktop.getState().sheet === 'queue') void loadQueue();
   });
   onListsChanged((what) => {
     if ((what === 'setup' || what === 'screens') && needed()) void loadScreens();
     const sheet = useDesktop.getState().sheet;
     if (what === 'setup' && (sheet === 'inputs' || sheet === 'pip')) void loadInputs();
     if (what === 'setup' && sheet === 'midi') void loadMidi();
-    if (what === 'queue' && sheet === 'queue') void loadQueue();
   });
 }

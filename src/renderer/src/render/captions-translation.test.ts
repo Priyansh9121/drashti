@@ -126,7 +126,7 @@ describe('translated live captions on each kind of screen (alpha.24, 2b A)', () 
     const state = withCaptions(TRANSLATED);
     const hall = renderToStaticMarkup(createElement(Scene, { state, canvas: CANVAS, scaling: 'fit' }));
     const stream = renderToStaticMarkup(
-      createElement(Scene, { state, canvas: CANVAS, scaling: 'fit', place: 'stream', ticker: false }),
+      createElement(Scene, { state, canvas: CANVAS, scaling: 'fit', place: 'stream' }),
     );
     const stage = renderToStaticMarkup(
       createElement(StageScreen, { state, look: DEFAULT_LIVE_GROUP_LOOK, canvas: CANVAS }),

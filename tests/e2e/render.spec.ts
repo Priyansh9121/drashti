@@ -9,7 +9,6 @@ import { LOWER_THIRD_FONT_CHOICES } from '../../src/shared/lower-third-fonts';
 import type { SlideElement } from '../../src/shared/model';
 import { TEST_LINES } from '../../src/main/db/seed';
 import { cocoaRtf, pp6Presentation } from '../../src/main/import/testing/pp6-fixtures';
-import { device, networkOn, NETWORK_ENV } from './devices';
 import type { PageGlobals } from './helpers';
 import {
   importAndGetIds,
@@ -311,10 +310,9 @@ async function fontsDrawing(page: Page, selector: string): Promise<{ family: str
 const devanagariDrew = (fonts: { family: string; glyphs: number }[]) =>
   fonts.some((f) => /^Noto Sans Devanagari( [A-Za-z]+)?$/u.test(f.family) && f.glyphs > 0);
 
-test('Hindi is drawn by Noto Sans Devanagari in a message, the ticker, the stage’s message and inside a Gujarati line (Sessions 31–36, I18N-7)', async () => {
+test('Hindi is drawn by Noto Sans Devanagari in a message, the stage’s message and inside a Gujarati line (Sessions 31–36, I18N-7)', async () => {
   test.setTimeout(180_000);
   const { app } = await launchApp({
-    ...NETWORK_ENV,
     DRASHTI_WINDOWED_OUTPUTS: '1',
     DRASHTI_EXTRA_DISPLAYS: '1',
   });
@@ -358,33 +356,6 @@ test('Hindi is drawn by Noto Sans Devanagari in a message, the ticker, the stage
   await expect(stage.getByTestId('stage-message')).toHaveText('नमूना संदेश');
   await expect
     .poll(async () => devanagariDrew(await fontsDrawing(stage, '[data-testid="stage-message"]')))
-    .toBe(true);
-  // The ticker, from a phone's announcement.
-  const { base } = await networkOn(win);
-  const key = await win.evaluate(async () => {
-    const r = await (globalThis as PageGlobals).drashti.network.makePoster();
-    if (!r.ok || !r.status.poster) throw new Error(r.ok ? 'no poster link' : r.message);
-    return r.status.poster.url.split('#k=')[1] ?? '';
-  });
-  const phone = await device('chromium');
-  try {
-    await phone.page.goto(`${base}/announce#k=${key}`);
-    await phone.page.getByTestId('announce-text').fill('नमूना घोषणा');
-    await phone.page.getByTestId('announce-from').fill('Placeholder name');
-    await phone.page.getByTestId('announce-send').click();
-    await expect(phone.page.getByRole('status')).toContainText('waiting for the operator');
-  } finally {
-    await phone.close();
-  }
-  const approved = await win.evaluate(async () => {
-    const d = (globalThis as PageGlobals).drashti;
-    const [waiting] = (await d.announcements.list()).waiting;
-    return d.announcements.approve({ id: waiting?.id ?? '', as: 'ticker' });
-  });
-  expect(approved.ok).toBe(true);
-  await expect(hall.getByTestId('ticker')).toContainText('नमूना घोषणा');
-  await expect
-    .poll(async () => devanagariDrew(await fontsDrawing(hall, '[data-testid="ticker-words"]')))
     .toBe(true);
   await app.close();
 });
