@@ -48,4 +48,15 @@ describe(`scrub() on the worst shapes a line can take (X09 S1): under ${String(B
     expect(said).toBe(line);
     expect(took, `${String(line.length)} characters took ${took.toFixed(1)} ms`).toBeLessThan(BUDGET_MS);
   });
+
+  it('e-mail addresses glued one to the next (review3 M1): each tried once where the last one ended', () => {
+    const glued = `a@${['b', 'co'].join('.')}_`;
+    const count = Math.ceil(RUN / glued.length);
+    const line = glued.repeat(count);
+    const start = workNow();
+    const said = scrub(line);
+    const took = workNow() - start;
+    expect(said).toBe(`${'[email]'.repeat(count)}_`);
+    expect(took, `${String(line.length)} characters took ${took.toFixed(1)} ms`).toBeLessThan(BUDGET_MS);
+  });
 });

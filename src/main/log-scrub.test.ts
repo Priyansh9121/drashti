@@ -134,6 +134,25 @@ const AT_ADDRESSES: Rows = [
   [`?email=${enc(`${PERSON}@${DOMAIN}`)}`, '?email=[email]'],
 ];
 
+/** A name with no dot, so a glue that a domain may hold (- or a digit) cannot carry the domain on past it. */
+const NAME = ['placeholder', 'name'].join('');
+
+/**
+ * E-mail addresses glued one to the next, by an encoded comma or by a character an address's first part may hold
+ * (review3's M1 on the X09 fix): each is hidden, as alpha.26 and 65d6d82ea hide them.
+ */
+const GLUED: Rows = [
+  [`to=${PERSON}@${DOMAIN}${enc(',')}${PERSON}@${DOMAIN}`, 'to=[email][email]'],
+  [`${PERSON}@${DOMAIN}_${PERSON}@${DOMAIN}`, '[email][email]'],
+  [`${PERSON}@${DOMAIN}+${PERSON}@${DOMAIN}`, '[email][email]'],
+  [`${PERSON}@${DOMAIN}-${NAME}@${DOMAIN}`, '[email][email]'],
+  [`${PERSON}@${DOMAIN}1${NAME}@${DOMAIN}`, '[email][email]'],
+  [
+    `cc=${NAME}@${DOMAIN}${enc(',')}${NAME}${enc('@')}${DOMAIN}${enc(',')}${NAME}\uFF20${DOMAIN} done`,
+    'cc=[email][email] done',
+  ],
+];
+
 /** What must stay as it is: ordinary words, numbers, slide text, the log's own fields, hashes and ids. */
 const STAYS: Rows = [
   'Show: goLive slideId=s-12 layer=front: done (revision 42)',
@@ -282,6 +301,10 @@ describe('scrub() takes out what must go, and leaves what must stay (SEC-4, X09)
 
   it('@-addresses: the user:password@ of any address, plain or URL-encoded, and an e-mail address with a full-width or encoded @', async () => {
     for (const home of [MAC_HOME, WIN_HOME]) check(await scrubOn(home), AT_ADDRESSES);
+  });
+
+  it('an e-mail address glued to the one before it: by an encoded comma, _, +, - or a digit (review3 M1)', async () => {
+    for (const home of [MAC_HOME, WIN_HOME]) check(await scrubOn(home), GLUED);
   });
 
   it('leaves ordinary words, numbers, slide text, the log’s own fields, hashes and ids as they are', async () => {

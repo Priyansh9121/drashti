@@ -67,11 +67,38 @@ export const LOG_DAYS = 30;
 
 /**
  * An e-mail address (a Gmail let in, say): never in a log or a diagnostics file (alpha.21, logs (b)); its @ also
- * full-width or URL-encoded (SEC-4). It starts only where its run of letters starts, so a long run is read once,
- * not once from each of its characters (X09 S1, log-scrub-speed.test.ts).
+ * full-width or URL-encoded (SEC-4).
  */
-const EMAIL =
-  /(?<![A-Za-z0-9._%+-])[A-Za-z0-9._%+-]+(?:@|\uFF20|%40)[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)*\.[A-Za-z]{2,}/gu;
+const EMAIL_BODY = String.raw`[A-Za-z0-9._%+-]+(?:@|\uFF20|%40)[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)*\.[A-Za-z]{2,}`;
+/**
+ * Found only where its run of letters starts, so a long run is read once, not once from each of its characters
+ * (X09 S1, log-scrub-speed.test.ts).
+ */
+const EMAIL = new RegExp(String.raw`(?<![A-Za-z0-9._%+-])${EMAIL_BODY}`, 'gu');
+/** An address glued to the one before it (…org%2Cquinn@…, …org_quinn@…): tried once, where that one ended. */
+const EMAIL_GLUED = new RegExp(EMAIL_BODY, 'uy');
+
+/**
+ * Every e-mail address hidden, as a plain replace of EMAIL_BODY hides them, and in one pass (review3's M1 on X09 S1).
+ * The scan starts an address only where a run starts. Right after an address, the next one is tried once where it
+ * ended, as a plain replace would; if none starts there, none starts later in that run either.
+ */
+function hideEmails(text: string): string {
+  let out = '';
+  let from = 0;
+  EMAIL.lastIndex = 0;
+  for (let found = EMAIL.exec(text); found; found = EMAIL.exec(text)) {
+    out += `${text.slice(from, found.index)}[email]`;
+    let end = found.index + found[0].length;
+    for (EMAIL_GLUED.lastIndex = end; EMAIL_GLUED.test(text); EMAIL_GLUED.lastIndex = end) {
+      out += '[email]';
+      end = EMAIL_GLUED.lastIndex;
+    }
+    from = end;
+    EMAIL.lastIndex = end;
+  }
+  return out + text.slice(from);
+}
 
 /*
  * The rest of what scrub() takes out (the security audit's SEC-4, X09): a path, a user's name, a credential or an
@@ -190,7 +217,7 @@ export function scrub(text: string): string {
   out = out.replace(JSON_FIELD, (_all: string, head: string, quote: string | undefined) =>
     quote === undefined ? `${head}[hidden]` : `${head}${quote}[hidden]${quote}`,
   );
-  out = out.replace(EMAIL, '[email]');
+  out = hideEmails(out);
   // The key part of any RTMP address, whatever wrote the line (Session 28; the skills review's MED-4).
   return redact(out).replace(RTMP_ENCODED, '$1%2F[stream key]');
 }
