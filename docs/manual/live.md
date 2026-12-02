@@ -68,7 +68,7 @@ When a cued video says Cue ready in Pro Mode, press Cmd+Enter on a Mac or Ctrl+E
 
 **What it is.** **Clear all** (**F1**) takes everything off the hall's screens. The clear buttons take one layer off each: **Slide** (**F2**), **Background** (**F3**), **Audio** (**F5**) and **Messages** (**F6**). A clear button with nothing of its own up shows its icon alone, in the same place, and is dimmed: rest the mouse on it to see its name and key. So the clears' words along the bottom are what is on the screens.
 
-From 1280 px wide, the lit clears show their words and keys without a decorative icon, leaving less space between the compact clears; an empty layer still shows its dimmed icon, with its name and key in its tooltip.
+A lit clear shows its word and its key, with no icon, at any width. From 1280 px wide, **Clear all**, the **Wallpaper** and **Black-out** show their icons too.
 
 **When you would use it.** At the end of an item, or the end of the sabha.
 
@@ -96,7 +96,7 @@ From 1280 px wide, the lit clears show their words and keys without a decorative
 
 ## The time bar
 
-**What it is.** While a video or a sound plays, a bar under **Back** and **Next** shows the time played and the time left, with **Play** or **Pause**. In a video's last 10 seconds its times turn amber. The bars keep one row of room while a video cue or picture zoom is waiting: starting, ending or adding a player, or showing **A-B**, never moves **Go**, **Cancel** or the zoom buttons. With several players, scroll the time bars or Tab through them to reach each one.
+**What it is.** While a video or a sound plays, a bar under **Back** and **Next** shows the time played and the time left, with **Play** or **Pause**. In a video's last 10 seconds its times turn amber. The time bars share one row: with two or more playing, scroll it or press Tab to reach each one. The row stays while a cued video or a picture zoom is waiting, so starting, ending or adding a player, or showing **A-B**, never moves **Go**, **Cancel** or the zoom buttons.
 
 **When you would use it.** To pause a video, or to move to a part of it.
 
@@ -147,7 +147,7 @@ This is offered in Simple Mode too. For an audio playlist that carries on from i
 
 **How:**
 
-1. Play it to where the part starts, then press **⋯** at the end of its time bar, and **Repeat from here (A)**.
+1. Play it to where the part starts, then press **⋯** at the right of its time bar's row, and **Repeat from here (A)**.
 2. Play it on to where the part ends, then **⋯**, **…to here (B)**.
 3. **⋯**, **Stop repeating A-B** plays on from where it is.
 

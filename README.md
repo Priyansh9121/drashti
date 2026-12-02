@@ -366,7 +366,7 @@ If you start Drashti from inside another Electron app's process (for example an 
 
 ## Running a show
 
-The clears along the bottom keep their places in every state; from 1280 px wide, lit clears use their words and keys without a decorative icon, while an empty layer keeps its dimmed icon.
+The clears along the bottom keep their places in every state; a lit clear shows its word and key with no icon and an empty one its dimmed icon, and from 1280 px wide Clear all, the Wallpaper and Black-out add their icons.
 
 In the operator window, if a focused control disappears or becomes disabled, the keyboard stays in its part of the window and Tab continues from there; closing a dialog returns to its opener, or that part if the opener has gone.
 
