@@ -1,5 +1,5 @@
 import { mkdir, rename } from 'node:fs/promises';
-import { basename, dirname, extname, isAbsolute, join, resolve } from 'node:path';
+import { basename, dirname, extname, isAbsolute, join, relative, resolve } from 'node:path';
 import type { DeckMedia, DeckSlide, DeckStep } from '../../../shared/deck';
 import type { ImportIssue } from '../../../shared/import';
 import type { MediaElement, SlideElement } from '../../../shared/model';
@@ -143,8 +143,11 @@ export async function followLink(link: string, deckDir: string): Promise<string>
   // A link to another computer is never looked at (security PATH-3).
   if (isNetworkPath(named)) return join(deckDir, fileNameOf(link));
   const full = isAbsolute(named) ? named : resolve(deckDir, named);
-  // Nor is one in a folder macOS mounts from another computer when it is opened (security PATH-4, review2 N05).
-  if (isAutomountPath(full)) return join(deckDir, fileNameOf(link));
+  // Nor is one in a folder macOS mounts from another computer when it is opened (security PATH-4, review2 N05), unless
+  // it is inside the deck's own folder: that is on a mount the person already opened (rmaudit SHOULD-1).
+  const within = relative(deckDir, full);
+  const leaves = within === '' || within.split(/[\\/]/u)[0] === '..' || isAbsolute(within);
+  if (leaves && isAutomountPath(full)) return join(deckDir, fileNameOf(link));
   const place = await realPlaceAsync(deckDir, full);
   return place?.inside ? place.path : join(deckDir, fileNameOf(link));
 }

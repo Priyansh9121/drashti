@@ -334,12 +334,20 @@ describe('a file URL whose path starts with "?" (security PATH-4, review2 N4)', 
 /*
  * A folder macOS mounts from another computer when it is opened (security PATH-4, review2 N05): /net/<host>/… is
  * automount's -hosts map, which an administrator may turn on, and /Network/… is its -fstab servers'. Its first folder
- * is read as a reader resolves it: in any case, with either slash, "." and ".." resolved, and a relative link that
- * climbs out to it from any folder deep enough. A folder of that name anywhere else is this computer's.
+ * is read as a reader resolves it: in any case, with either slash, "." and ".." resolved. A relative link that climbs
+ * out to it is one from a folder of any depth, since a deck's links part cannot know its deck's folder (rmaudit NIT-1,
+ * by decision); so is \net\… on Windows, the current drive's folder there. A folder of that name anywhere else is this
+ * computer's.
  */
 
 const AUTOMOUNTED: Record<string, string> = {
   'the -hosts map': `/net/${HOST}/share/p.png`,
+  'the -hosts map’s own folder': '/net',
+  'the -hosts map’s own folder, with a trailing slash': '/net/',
+  'the -fstab servers’ top folder': '/Network',
+  'the -fstab servers’ top folder, with a trailing slash': '/Network/',
+  'with a doubled slash': `/network//Servers/${HOST}/p.png`,
+  'climbing one folder out to it': `../net/${HOST}/p.png`,
   'the -hosts map in capitals': `/NET/${HOST}/share/p.png`,
   'the -fstab servers': `/Network/Servers/${HOST}/p.png`,
   '/Network in lower case': `/network/${HOST}/p.png`,
