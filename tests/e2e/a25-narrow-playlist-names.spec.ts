@@ -6,18 +6,21 @@ import { CI_WINDOW, sizeOperatorWindow } from './window-size';
 
 /*
  * a25's narrow "Repeat" name (gate 46636238003, Windows: repeat-slides.spec.ts:171 found the Repeat Slides row's name
- * there but never visible). A playlist row's end buttons (Rename, Delete, the mouse's ⋯ and a Repeat Slides row's
- * Start) keep their room at the row's end; in a narrow column that room, a folder's depth and a scrollbar left the
- * name nothing. Now the room is the row's last part (PlaylistPanel.tsx, rowEnd) and wraps under the name where the
- * name would get less than 3rem, the buttons with it.
+ * there but never visible). A Repeat Slides row's end buttons (Start, Rename, Delete and the mouse's ⋯) kept their
+ * room at the row's end; in a narrow column that room, a folder's depth and a scrollbar left the name nothing. Now
+ * that room is the row's last part (PlaylistPanel.tsx, REPEAT_ROW_END) and wraps under the name where the name would
+ * get less than 3rem, the buttons with it. Only Repeat Slides rows: the owner's ruling (2 Dec 2026, "Repeat rows
+ * only"); every other row keeps alpha.25's end padding and one line, so a day playlist's name may end in "…"
+ * (QA23-STAGE8-5, operator-fit.spec.ts).
  *
  * Measured in the real window, in the narrow layouts the operator gets (CI's 1024 × 645 as it opens, and the
  * playlists at their least there and at the owner's 1410 × 900), with enough playlists for a scrollbar, for each kind
  * of row (a playlist, a Repeat Slides playlist, a folder, and both kinds inside the folder), idle, chosen (Rename and
- * Delete shown) and under the pointer (⋯ shown): its name has 3rem at least, ends inside its row and takes the
- * pointer; no button shown lies over its name or its count, each is inside the column and takes the pointer; and the
- * row never changes size as it is chosen or hovered (that would cancel a drag). In a wide column the rows are as they
- * were: one 32 px line, the buttons centred on it. Placeholder names only.
+ * Delete shown) and under the pointer (⋯ shown). A Repeat Slides row's name has 3rem at least, is drawn and takes the
+ * pointer. For every row, as alpha.25 promised: its name ends inside its row, no button shown lies over its name or
+ * its count, each is inside the column and its row and takes the pointer, and the row never changes size as it is
+ * chosen or hovered (that would cancel a drag). In a wide column every row is as it was: one 32 px line, its name and
+ * its buttons centred on it. Placeholder names only.
  */
 
 const OWNERS_WINDOW = { width: 1410, height: 900 } as const;
@@ -180,10 +183,13 @@ const over = (a: Rect, b: Rect) =>
 
 function check(s: Seen, where: string, kind: (typeof ROWS)[number], state: string): void {
   const at = `${where}, ${kind.what}, ${state}`;
-  expect(s.name.width, `${at}: its name has 3rem at least`).toBeGreaterThanOrEqual(3 * s.rem - 0.5);
-  expect(s.name.height, `${at}: its name is drawn`).toBeGreaterThan(0);
+  // A Repeat Slides row's name, always in sight (the owner's ruling: Repeat rows only).
+  if (kind.start) {
+    expect(s.name.width, `${at}: its name has 3rem at least`).toBeGreaterThanOrEqual(3 * s.rem - 0.5);
+    expect(s.name.height, `${at}: its name is drawn`).toBeGreaterThan(0);
+    expect(s.nameHit, `${at}: the pointer on its name finds its name`).toBe(true);
+  }
   expect(s.name.right, `${at}: its name ends inside its row`).toBeLessThanOrEqual(s.row.right + 0.5);
-  expect(s.nameHit, `${at}: the pointer on its name finds its name`).toBe(true);
   if (kind.count) expect(s.count?.width ?? 0, `${at}: its count is shown`).toBeGreaterThan(0);
   if (kind.start)
     expect(
@@ -255,7 +261,7 @@ async function everyRow(win: Page, ids: Ids, where: string, pro: boolean): Promi
   return widths;
 }
 
-test('Pro Mode, narrow playlists (1024 × 645 as it opens, and the playlists at their least there and at 1410 × 900), with a scrollbar: every kind of row keeps 3rem of its name, never under its buttons, idle, chosen and under the pointer', async () => {
+test('Pro Mode, narrow playlists (1024 × 645 as it opens, and the playlists at their least there and at 1410 × 900), with a scrollbar: a Repeat Slides row keeps 3rem of its name, and no row’s name or count is under its buttons, idle, chosen and under the pointer', async () => {
   test.setTimeout(240_000);
   const { app } = await launchApp();
   try {
@@ -278,7 +284,7 @@ test('Pro Mode, narrow playlists (1024 × 645 as it opens, and the playlists at 
   }
 });
 
-test('Simple Mode, the playlists at their least in 1024 × 645, with a scrollbar: every kind of row keeps 3rem of its name, never under its buttons, idle, chosen and under the pointer', async () => {
+test('Simple Mode, the playlists at their least in 1024 × 645, with a scrollbar: a Repeat Slides row keeps 3rem of its name, and no row’s name or count is under its buttons, idle, chosen and under the pointer', async () => {
   test.setTimeout(180_000);
   const { app } = await launchApp();
   try {
