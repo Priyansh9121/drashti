@@ -173,7 +173,10 @@ describe.skipIf(process.platform === 'win32')(
     });
 
     it('the library’s copies from before an upgrade beside it are narrowed too, and nothing else of the library is', () => {
-      const copies = ['drashti.sqlite.v94.bak', 'drashti.sqlite.v1.bak'].map((name) => place([name], 0o644));
+      // `.new`: a fresh copy a start left half done when it stopped part way (oldbak-fresh; the lead's condition).
+      const copies = ['drashti.sqlite.v94.bak', 'drashti.sqlite.v1.bak', 'drashti.sqlite.v94.bak.new'].map(
+        (name) => place([name], 0o644),
+      );
       const others = [
         ['drashti.sqlite'],
         ['drashti.sqlite-wal'],
@@ -259,6 +262,9 @@ describe('the secrets it narrows', () => {
     expect(main).toContain(`join(app.getPath('userData'), 'drashti.sqlite')`);
     expect(readFileSync(join(__dirname, 'db', 'database.ts'), 'utf8')).toContain(
       'const backup = `${file}.v${current}.bak`;',
+    );
+    expect(readFileSync(join(__dirname, 'db', 'database.ts'), 'utf8')).toContain(
+      'const fresh = `${copy}.new`;',
     );
     expect(readFileSync(join(__dirname, 'library', 'backup.ts'), 'utf8')).toContain(
       '/^drashti\\.sqlite\\.v\\d+\\.bak$/u',

@@ -20,7 +20,9 @@ import { ACCESS_FILE } from './access/store';
  *
  * The library's copy from before an upgrade (db/database.ts openDatabase: `drashti.sqlite.v<N>.bak`, beside the
  * library) holds the library as it was then, a stream key its address ended with included (the oldbak memo). Each one
- * in the data folder is narrowed as well. Copies the operator kept in Backups/ are theirs, and are left as they are.
+ * in the data folder is narrowed as well, and so is a fresh one a start left half done (`<copy>.new`, oldbak-fresh).
+ * openDatabase makes that one this user's only before it writes, so this is the second guard, as for the copy itself.
+ * Copies the operator kept in Backups/ are theirs, and are left as they are.
  */
 
 /** The names a write gives the file it makes beside a secret before moving it into place. */
@@ -40,8 +42,11 @@ export const PRIVATE_FILES: readonly (readonly [kind: string, parts: readonly st
   ['the day’s messages', ['chat', 'today.json']],
 ];
 
-/** The names openDatabase gives the library's copy from before an upgrade (as library/backup.ts upgradeCopies). */
-const UPGRADE_COPY = /^drashti\.sqlite\.v\d+\.bak$/u;
+/**
+ * The names openDatabase gives the library's copy from before an upgrade (as library/backup.ts upgradeCopies), and the
+ * fresh one it makes beside it before putting it in place.
+ */
+const UPGRADE_COPY = /^drashti\.sqlite\.v\d+\.bak(?:\.new)?$/u;
 
 /** Make each secret others or the group can read this user's only; how many were. Never throws. */
 export function narrowPrivateFiles(

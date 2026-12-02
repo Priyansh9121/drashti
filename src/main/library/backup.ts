@@ -144,8 +144,9 @@ export function readManifest(folder: string): string[] | null {
 
 /**
  * The copies openDatabase keeps before upgrading a library (drashti.sqlite.v<N>.bak). They
- * belong to the library beside them, and one already there stops the next upgrade making
- * its own, so they move with their library.
+ * belong to the library beside them: the next upgrade keeps one made since the library last
+ * changed, and replaces an older one with the library as it finds it. So they move with
+ * their library.
  */
 function upgradeCopies(dir: string): string[] {
   try {
