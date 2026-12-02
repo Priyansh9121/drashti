@@ -8,6 +8,7 @@ import { BookOpen, Upload, X } from '../ui/icons';
 import { Notice } from '../ui/Notice';
 import { useDragging } from '../playlists/drag';
 import { cx } from '../ui/cx';
+import { useSheetMotion } from '../ui/structure-motion';
 import { PresentationList } from './PresentationList';
 
 /*
@@ -56,7 +57,7 @@ function OpenLibrarySheet({ platform }: { platform: string }) {
   // A row dragged from it: the sheet stands aside until the drag is over, so a playlist in the list (or
   // a folder) under it takes the drop as well as the open playlist (playlists/drag.ts).
   const aside = useDragging((s) => s.aside);
-  const ref = useRef<HTMLElement>(null);
+  const [ref, arrival] = useSheetMotion(aside);
   const [dropping, setDropping] = useState(false);
   const [dropProblem, setDropProblem] = useState<string | null>(null);
   const depth = useRef(0);
@@ -75,7 +76,7 @@ function OpenLibrarySheet({ platform }: { platform: string }) {
       if (active === null || active === document.body || sheet?.contains(active) === true)
         document.querySelector<HTMLElement>('[data-testid="library-button"]')?.focus();
     };
-  }, []);
+  }, [ref]);
 
   const hasFiles = (e: DragEvent) => e.dataTransfer.types.includes('Files');
   const onDragEnter = (e: DragEvent) => {
@@ -114,6 +115,7 @@ function OpenLibrarySheet({ platform }: { platform: string }) {
       id="library-sheet"
       aria-labelledby="library-sheet-title"
       data-testid="library-sheet"
+      data-structure={arrival ? `sheet-${arrival}` : undefined}
       // Over the playlists and folders, in the left column: never over the open playlist in the middle, the
       // Library button above or the notices below.
       data-aside={aside ? 'true' : undefined}

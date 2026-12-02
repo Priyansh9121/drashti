@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, useState } from 'react';
+import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import type { PanelHelpId } from '../../../shared/panel-help';
 import { useWhatIsThis } from '../help/WhatIsThis';
@@ -101,7 +101,7 @@ export function Panel({
   // (lead 2's hands-on pass, problem 4: Off, then Calm, faded an open section's insides in with no press); since lead
   // 2's item 8 as soon as their arrival ends or is stopped, not only 0.45 s on (ui/fold.ts, whenArrived).
   const insides = useRef<HTMLDivElement>(null);
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (opening === null) return;
     return whenArrived(insides.current ?? NOTHING_ARRIVING, () => {
       setOpening(null);
@@ -291,7 +291,7 @@ export function PanelGroup({
   // (lead 2's hands-on pass, problem 4: Off, then Calm, faded an open section's insides in with no press); since lead
   // 2's item 8 as soon as their arrival ends or is stopped, not only 0.45 s on (ui/fold.ts, whenArrived).
   const insides = useRef<HTMLDivElement>(null);
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (opening === null) return;
     return whenArrived(insides.current ?? NOTHING_ARRIVING, () => {
       setOpening(null);

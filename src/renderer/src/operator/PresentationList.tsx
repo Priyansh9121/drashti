@@ -35,6 +35,7 @@ import { rowClass } from '../ui/ListRow';
 import { RowDelete } from '../ui/RowDelete';
 import { EmptyState } from '../ui/States';
 import { TabPanel, Tabs } from '../ui/Tabs';
+import { useListMotion } from '../ui/structure-motion';
 import { Truncate } from '../ui/Truncate';
 import { layoutRows, scrollToShow, visibleRows } from '../ui/virtual';
 import {
@@ -238,6 +239,11 @@ export function PresentationList({ platform }: { platform: string }) {
   const tab = useLibraryTab((s) => s.tab);
   const setTab = setLibraryTab;
   const searching = useSearch((s) => s.query.trim() !== '');
+  useListMotion(
+    listRef,
+    presentations.map((p) => p.id),
+    `${tab}:${String(searching)}`,
+  );
   const help = useWhatIsThis('library', { keepRoom: true });
   const extras = useExtras((s) => s.on);
 
@@ -419,6 +425,7 @@ export function PresentationList({ platform }: { platform: string }) {
               return (
                 <li
                   key={p.id}
+                  data-structure-row={p.id}
                   style={{ ...place, paddingBottom: 4 }}
                   aria-setsize={presentations.length}
                   aria-posinset={row.index + 1}

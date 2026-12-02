@@ -312,14 +312,35 @@ function newWaysToDraw(page: Page) {
  * warms up (in its black box, under brightness(0)), and the keeper of the primary button's kind (a speck under a
  * cover of the heading's own colour). Where Chromium draws without a graphics chip there is none of it at all; where it
  * draws with one, the keeper is always there; and each is unreachable and unread, and as small and unseen as built.
+ * The structural motion's warm-up (s60-motion, ui/structure-warm-up.tsx) is the chip's own too, made another way, so it
+ * has rules of its own: the Library sheet's pieces in colour under the LIVE warm-up's black covers, and two tiles on the
+ * window each under black covers of its own, only while the LIVE picture warms up. It draws the Library's own search
+ * field as the native input it is, as the Library draws it, so its rule is that nothing in it can take focus (inert,
+ * out of the tab order), not that none of it is a field.
  */
 async function chipWarmUps(page: Page, what: string): Promise<void> {
-  const { chipless, marks } = await page.evaluate(async () => ({
+  const { chipless, warming, marks } = await page.evaluate(async () => ({
     chipless: await (globalThis as PageGlobals).drashti.app.noGpu(),
+    warming: document.querySelector('[data-testid="live-preview"] [data-warm-up]') !== null,
     marks: [...document.querySelectorAll('[data-chip-warm-up]')].map((el) => {
       const box = el.getBoundingClientRect();
+      const black = (c: Element) => {
+        const st = getComputedStyle(c);
+        return st.backgroundColor === 'rgb(0, 0, 0)' && Number(st.opacity) >= 0.999;
+      };
+      const over = (c: Element) => {
+        const b = c.getBoundingClientRect();
+        return b.left <= box.left && b.top <= box.top && b.right >= box.right && b.bottom >= box.bottom;
+      };
+      const tile = el.matches('[data-warm-native-window], [data-warm-native-empty]');
       return {
-        id: el.getAttribute('data-testid') ?? el.tagName.toLowerCase(),
+        id:
+          el.getAttribute('data-testid') ??
+          (el.matches('[data-warm-structure]')
+            ? 'structure-warm-up'
+            : tile
+              ? 'structure-warm-tile'
+              : el.tagName.toLowerCase()),
         hidden: el.getAttribute('aria-hidden') === 'true',
         inert: el instanceof HTMLElement && el.inert,
         width: box.width,
@@ -335,6 +356,21 @@ async function chipWarmUps(page: Page, what: string): Promise<void> {
           return st.willChange !== 'auto' && st.filter !== 'brightness(0)';
         }).length,
         reachable: el.querySelectorAll('button, a[href], input, select, textarea, [tabindex]').length,
+        // What could take focus: anything not under an inert root, or in the tab order.
+        focusable: [...el.querySelectorAll('button, a[href], input, select, textarea, [tabindex]')].filter(
+          (t) => t.closest('[inert]') === null || (t instanceof HTMLElement && t.tabIndex >= 0),
+        ).length,
+        onBody: el.parentElement === document.body,
+        // Under black: the root under the LIVE warm-up's last cover, beside it and above it; each tile under its own.
+        covered: tile
+          ? [...el.children].some((c) => black(c) && over(c))
+          : [...(el.parentElement?.children ?? [])].some(
+              (c) =>
+                c.matches('[data-warm-final-cover]') &&
+                black(c) &&
+                over(c) &&
+                Number(getComputedStyle(c).zIndex) > Number(getComputedStyle(el).zIndex),
+            ),
       };
     }),
   }));
@@ -346,8 +382,27 @@ async function chipWarmUps(page: Page, what: string): Promise<void> {
     marks.map((m) => m.id),
     `${what}: the primary's kind kept, with a graphics chip`,
   ).toContain('panel-kind-keeper');
+  const structure = marks.filter((m) => m.id === 'structure-warm-up').length;
+  const tiles = marks.filter((m) => m.id === 'structure-warm-tile').length;
+  expect(
+    structure,
+    `${what}: one structural warm-up at most, and only while the LIVE picture warms up`,
+  ).toBeLessThanOrEqual(warming ? 1 : 0);
+  expect([0, 2 * structure], `${what}: the structural warm-up's two window tiles, only with it`).toContain(
+    tiles,
+  );
   for (const m of marks) {
-    expect(m, `${what}: ${m.id}`).toMatchObject({ hidden: true, inert: true, reachable: 0 });
+    expect(m, `${what}: ${m.id}`).toMatchObject({ hidden: true, inert: true, focusable: 0 });
+    if (m.id === 'structure-warm-up' || m.id === 'structure-warm-tile') {
+      const unseen = `${what}: the structural warm-up, in colour under black, nothing in it can take focus`;
+      expect(m, unseen).toMatchObject(
+        m.id === 'structure-warm-up'
+          ? { where: 'the LIVE picture', covered: true }
+          : { onBody: true, covered: true },
+      );
+      continue;
+    }
+    expect(m, `${what}: ${m.id}`).toMatchObject({ reachable: 0 });
     if (m.id === 'panel-kind-keeper') {
       const speck = `${what}: the keeper, a speck in the LIVE heading`;
       expect(m, speck).toMatchObject({ where: 'the LIVE heading' });

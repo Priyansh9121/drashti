@@ -1,4 +1,5 @@
 import { VideoHover } from '../video-analysis/VideoHover';
+import { useListMotion } from '../ui/structure-motion';
 import { memo, useEffect, useMemo, useRef, useState } from 'react';
 import { openMarkers } from '../markers/MarkersDialog';
 import type { MediaSummary } from '../../../shared/playlists';
@@ -297,6 +298,11 @@ function MediaFiles({ platform }: { platform: string }) {
   const marked = useMedia((s) => s.marked);
   const anchorId = useMedia((s) => s.anchorId);
   const listRef = useRef<HTMLUListElement>(null);
+  useListMotion(
+    listRef,
+    media.map((m) => m.id),
+    'media',
+  );
   const [view, setView] = useState({ top: 0, height: 800 });
   // The chosen row is taller while a playlist is open: Add to playlist has a line under it.
   const playlistOpen = usePlaylistOpen();
@@ -435,6 +441,7 @@ function MediaFiles({ platform }: { platform: string }) {
           return (
             <li
               key={m.id}
+              data-structure-row={m.id}
               style={{ position: 'absolute', top: layout.offsets[i], left: 8, right: 8, height: heights[i] }}
               className="pb-1"
               aria-setsize={media.length}

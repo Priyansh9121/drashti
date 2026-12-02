@@ -147,6 +147,7 @@ export function LivePreview({ bars = false }: { bars?: boolean } = {}) {
               scaling={scaling}
               hold={HOLD_WARM_UP}
               stop={noGpu}
+              chipless={chipless}
               onDone={warmedUp}
               onStopped={warmUpStopped}
             />
