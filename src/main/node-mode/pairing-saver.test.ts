@@ -91,6 +91,24 @@ describe('a node keeps its pairing on disk: Main’s screens only when changed, 
     expect(written).toEqual([]);
   });
 
+  it('screens sent again as they were last written (a second later, or by now()) are not written again', () => {
+    // n4's review (m8, m9): each write is remembered as what is kept, so the same screens sent to every node after
+    // it are no change; without that, every node would write and sync node.json once a second again.
+    const s = saver(pairing(screen(1920)));
+    s.screens(pairing(screen(1921)));
+    vi.advanceTimersByTime(1000);
+    for (let i = 0; i < 10; i++) {
+      s.screens(pairing(screen(1921)));
+      vi.advanceTimersByTime(1000);
+    }
+    s.now(pairing(screen(1922)));
+    for (let i = 0; i < 10; i++) {
+      s.screens(pairing(screen(1922)));
+      vi.advanceTimersByTime(1000);
+    }
+    expect(written).toEqual([keptPairing(pairing(screen(1921))), keptPairing(pairing(screen(1922)))]);
+  });
+
   it('the adjusting grid going on or off is no change: node.json never keeps it', () => {
     const s = saver(pairing(screen(1920)));
     s.screens(pairing(screen(1920, true)));
