@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it } from 'vitest';
-import type { ScreenGroupConfig, ScreensSnapshot, ScreenState } from '../../../shared/screens';
+import type { ScreenGroupConfig, ScreenRole, ScreensSnapshot, ScreenState } from '../../../shared/screens';
 import {
   holdsStill,
   isLargePicture,
@@ -87,6 +87,57 @@ describe("one of this computer's screens showing", () => {
       ),
     ).toBe(true);
   });
+
+  /** A setup of groups of these roles, each with its screens: their node (null: this computer) and state now. */
+  function roles(
+    groups: { role: ScreenRole; screens: { nodeId: string | null; state: ScreenState }[] }[],
+  ): ScreensSnapshot {
+    const snapshot: ScreensSnapshot = { ...setup([]), groups: [], status: [] };
+    groups.forEach((g, gi) => {
+      const own = setup(g.screens);
+      const [group] = own.groups;
+      if (!group) throw new Error('setup() makes one group');
+      const groupId = `g${String(gi)}`;
+      snapshot.groups.push({
+        ...group,
+        id: groupId,
+        role: g.role,
+        screens: group.screens.map((s) => ({ ...s, id: `${groupId}-${s.id}`, groupId })),
+      });
+      snapshot.status.push(...own.status.map((st) => ({ ...st, screenId: `${groupId}-${st.screenId}` })));
+    });
+    return snapshot;
+  }
+  const here = { nodeId: null, state: 'showing' } as const;
+  it('not a stage screen or a key and fill pair (hardening N1): they draw no background', () => {
+    expect(screenShowingHere(roles([{ role: 'stage', screens: [here] }])), 'a stage monitor alone').toBe(
+      false,
+    );
+    expect(screenShowingHere(roles([{ role: 'keyfill', screens: [here, here] }])), 'key and fill alone').toBe(
+      false,
+    );
+    expect(
+      screenShowingHere(
+        roles([
+          { role: 'stage', screens: [here] },
+          { role: 'keyfill', screens: [here, here] },
+          { role: 'audience', screens: [{ nodeId: 'node-1', state: 'showing' }] },
+        ]),
+      ),
+      "stage and key and fill here, the hall on a paired computer's",
+    ).toBe(false);
+    expect(screenShowingHere(roles([{ role: 'audience', screens: [here] }])), 'a hall screen').toBe(true);
+    expect(
+      screenShowingHere(
+        roles([
+          { role: 'stage', screens: [here] },
+          { role: 'audience', screens: [here] },
+        ]),
+      ),
+      'a stage monitor and a hall screen',
+    ).toBe(true);
+    expect(screenShowingHere(roles([{ role: 'other', screens: [here] }])), 'another screen').toBe(true);
+  });
 });
 
 describe('an operator preview held still', () => {
@@ -111,5 +162,35 @@ describe('an operator preview held still', () => {
     expect(holdsStill(asked)).toBe(true);
     setScreenShowingHere(false);
     expect(holdsStill(asked)).toBe(false);
+  });
+});
+
+describe('an operator preview held still while its picture leaves (mount S1)', () => {
+  /** A held copy whose slot now leaves: the engine's background is the next file, the screens still dissolve this out. */
+  const leaving = {
+    preview: true,
+    cued: false,
+    onScreens: false,
+    width: 3840,
+    height: 2160,
+    showingHere: true,
+    leaving: true,
+  };
+  it('stays held for the whole dissolve or crossfade, so it neither jumps nor plays on from a stale frame', () => {
+    expect(holdsStill({ ...leaving, held: true }), 'held as it began to leave').toBe(true);
+    expect(
+      holdsStill({ ...leaving, held: true, showingHere: false }),
+      'even as the screens close meanwhile',
+    ).toBe(true);
+  });
+  it('never begins to be held as it leaves, and is let go as before when it is not leaving', () => {
+    expect(holdsStill({ ...leaving, held: false }), 'not held when it began to leave (a practice show)').toBe(
+      false,
+    );
+    expect(holdsStill({ ...leaving, leaving: false, held: true }), 'the next file up: let go').toBe(false);
+    expect(
+      holdsStill({ ...leaving, held: true, preview: false }),
+      'never a screen, the stage, the stream',
+    ).toBe(false);
   });
 });

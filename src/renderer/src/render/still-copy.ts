@@ -1,4 +1,4 @@
-import type { ScreensSnapshot } from '../../../shared/screens';
+import type { ScreenRole, ScreensSnapshot } from '../../../shared/screens';
 
 /*
  * One full decode of a large picture, not two (s60-video4k2, owner item 6's follow-up, n-video4k.md line 29): every
@@ -19,13 +19,22 @@ export function isLargePicture(width: number, height: number): boolean {
 }
 
 /**
- * Whether one of this computer's own screens (not a paired computer's) has its output window open on its display now:
- * then the operator window's preview of a background is a second decode of it.
+ * Groups whose screens draw no background (hardening N1): a stage screen shows no pictures (output/main.tsx
+ * StageScreen; a stage layout's audience picture is left out too, so it plays as before), and a key and fill pair draws
+ * its words and messages alone (shared/looks.ts roleLook).
+ */
+const DRAWS_NO_BACKGROUND: readonly ScreenRole[] = ['stage', 'keyfill'];
+
+/**
+ * Whether one of this computer's own screens (not a paired computer's) that draws the background has its output window
+ * open on its display now: then the operator window's preview of a background is a second decode of it.
  */
 export function screenShowingHere(snapshot: ScreensSnapshot | null | undefined): boolean {
   if (!snapshot) return false;
   const here = new Set(
-    snapshot.groups.flatMap((group) => group.screens.filter((s) => s.nodeId === null).map((s) => s.id)),
+    snapshot.groups
+      .filter((group) => !DRAWS_NO_BACKGROUND.includes(group.role))
+      .flatMap((group) => group.screens.filter((s) => s.nodeId === null).map((s) => s.id)),
   );
   return snapshot.status.some((status) => status.state === 'showing' && here.has(status.screenId));
 }
@@ -44,6 +53,11 @@ export function setScreenShowingHere(on: boolean): void {
  * says when it started at Go, QA23-CUELIVE-1), while one of this computer's screens shows it: a screen here is up and
  * the show's own background is this file (`onScreens`: the engine's, so never a practice show's that only LIVE draws).
  * Every other copy and every screen play as before.
+ *
+ * A copy held as its picture begins to leave (`leaving`: a dissolve or a crossfade to the next background, which the
+ * screens draw out too; `held`: as its last check found) stays held until it is gone (mount S1): let go then, it would
+ * make a 4K jump, or with a crossfade's limits play on from its stale frame, a second decode at the busiest moment. One
+ * not held as it began to leave never begins to be.
  */
 export function holdsStill(copy: {
   preview: boolean;
@@ -52,7 +66,10 @@ export function holdsStill(copy: {
   width: number;
   height: number;
   showingHere?: boolean;
+  leaving?: boolean;
+  held?: boolean;
 }): boolean {
+  if (copy.leaving === true) return copy.preview && copy.held === true;
   return (
     copy.preview &&
     !copy.cued &&

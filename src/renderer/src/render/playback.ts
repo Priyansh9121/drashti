@@ -489,6 +489,10 @@ export function startPlayback(v: HTMLMediaElement, options: PlaybackOptions): Pl
       heldStill = true;
       if (wrap) clearTimeout(wrap);
       wrap = null;
+      // A held copy measures nothing (mount S4): a jump landed a moment before, measured after the hold, would teach a
+      // lead at its 0.5 s cap, and the jump back would land that far ahead (as resync() says).
+      settleFrom = 0;
+      startFrom = 0;
       if (!v.paused) v.pause();
       if (moved && Math.abs(v.currentTime - at) > HOLD_TOLERANCE) v.currentTime = at;
       return;

@@ -76,6 +76,7 @@ function style(fit: MediaFit, visible: boolean) {
  */
 function VideoSlot({
   preview = false,
+  leaving = false,
   annotate = false,
   slot,
   visible,
@@ -89,6 +90,8 @@ function VideoSlot({
    * it is a large picture one of this computer's screens shows (s60-video4k2, render/still-copy.ts).
    */
   preview?: boolean;
+  /** Its picture leaving (a dissolve or a crossfade to the next background): a copy held still stays so (mount S1). */
+  leaving?: boolean;
   /** LIVE's preview (it marks what the audience never sees): says so while its copy is held still. */
   annotate?: boolean;
   slot: MediaSlot;
@@ -125,10 +128,17 @@ function VideoSlot({
   });
   const playback = useRef<Playback | null>(null);
   // An operator preview's copy (s60-video4k2), read as its playback starts, as privateCue is; and whether it is held
-  // still now, as its playback last asked, at its latest check.
+  // still now, as its playback last asked, at its latest check. `preview` never changes for a slot's life: its Scene's
+  // cueStartFirst is the bare word at both setters (src/main/still-copy-previews.test.ts refuses any other form), so
+  // reading it once as the playback starts misses nothing (mount N1).
   const previewCopy = useRef(preview);
   useLayoutEffect(() => {
     previewCopy.current = preview;
+  });
+  // Whether its picture is leaving now, read at each check (mount S1): through a ref, so the effect below is unchanged.
+  const leavingNow = useRef(leaving);
+  useLayoutEffect(() => {
+    leavingNow.current = leaving;
   });
   const [held, setHeld] = useState(false);
   useEffect(() => {
@@ -143,6 +153,8 @@ function VideoSlot({
         onScreens: shown?.kind === 'media' && shown.mediaId === mediaId,
         width: v.videoWidth,
         height: v.videoHeight,
+        leaving: leavingNow.current,
+        held: heldNow,
       });
       if (now !== heldNow) {
         heldNow = now;
@@ -709,6 +721,7 @@ function BackgroundPlayer({
             <VideoSlot
               // The operator window's previews alone pass cueStartFirst (LIVE, a Screens card; still-copy.test.ts).
               preview={cueStartFirst}
+              leaving={slot === leaving}
               annotate={annotate}
               slot={slot}
               visible={visible}
