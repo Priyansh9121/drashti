@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { STREAM_SOUND_QUIET_MS } from '../../../shared/stream';
-import { SilenceFill } from './silence-fill';
+import { SilenceFill, STALLED_MS } from './silence-fill';
 
 /** What the encoder's process runs, in the order it runs it: its silence tick, or sound taken from its port. */
 type Step = { tick: number } | { sound: number };
@@ -63,5 +63,26 @@ describe("the stream encoder's silence keeps time only while there is no sound (
       ...running(1460, 2500).filter((s) => 'sound' in s),
     ].sort((a, b) => ('tick' in a ? a.tick : a.sound) - ('tick' in b ? b.tick : b.sound));
     expect(silenceWritten(steps)).toEqual([]);
+  });
+
+  it('still writes a real silence that spans such a stall, one tick later and whole', () => {
+    // No sound after 990, and none waiting at 1453: the late tick writes nothing, the next (on time) the whole 513 ms.
+    const steps: Step[] = [...running(0, 1000), { tick: 1453 }, ...running(1503, 2500, false)];
+    expect(silenceWritten(steps)).toEqual([513, 300, 300, 300]);
+  });
+
+  it('still writes silence when every tick is late: no quiet stretch goes unwritten past two of its ticks', () => {
+    const steps: Step[] = Array.from({ length: 20 }, (_, i) => ({ tick: (i + 1) * 120 }));
+    const written = silenceWritten(steps);
+    expect(written.length).toBeGreaterThan(0);
+    // All the quiet up to the last silence is written, and none waited more than two late ticks past the 300 ms.
+    expect(written.reduce((sum, ms) => sum + ms, 0)).toBe(2400);
+    for (const ms of written) expect(ms).toBeLessThanOrEqual(STREAM_SOUND_QUIET_MS + 2 * 120);
+  });
+
+  it(`counts a tick as late only past ${String(STALLED_MS)} ms after the one before (the timer is every 50 ms)`, () => {
+    expect(STALLED_MS).toBe(100);
+    // Sound gone from 0, ticks 100 ms apart (on the bound): not late, so the 300 ms tick writes at once.
+    expect(silenceWritten(Array.from({ length: 4 }, (_, i) => ({ tick: (i + 1) * 100 })))).toEqual([300]);
   });
 });
