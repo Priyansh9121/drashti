@@ -8,7 +8,13 @@ import { measureMotion } from '../import/deck/cut';
 import { PreviewMaker } from '../network/previews';
 import { renditionArgs, RenditionMaker } from '../network/renditions';
 import { ffmpegHere, testFfmpeg } from '../testing/ffmpeg-here';
-import { libraryInput, PICTURE_READERS, SOUND_READERS, VIDEO_READERS } from './ffmpeg-input';
+import {
+  type LibraryKind,
+  libraryInput,
+  PICTURE_READERS,
+  SOUND_READERS,
+  VIDEO_READERS,
+} from './ffmpeg-input';
 
 /*
  * What FFmpeg may read a library file as (security NET-12 / PROC-4): only as a picture, a video or a sound of the
@@ -22,7 +28,14 @@ const ffmpeg = testFfmpeg({ linux: true });
 
 describe('a library file’s FFmpeg input (security NET-12 / PROC-4)', () => {
   it('is a file read only as a picture, a video or a sound, never by a reader that opens other files', () => {
-    for (const kinds of [['image'], ['video'], ['audio'], ['video', 'audio'], ['image', 'video', 'audio']] as const) {
+    const choices: [LibraryKind, ...LibraryKind[]][] = [
+      ['image'],
+      ['video'],
+      ['audio'],
+      ['video', 'audio'],
+      ['image', 'video', 'audio'],
+    ];
+    for (const kinds of choices) {
       const input = libraryInput(...kinds);
       expect(input.slice(0, 2)).toEqual(['-protocol_whitelist', 'file']);
       expect(input[2]).toBe('-format_whitelist');
