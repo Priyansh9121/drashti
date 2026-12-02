@@ -61,9 +61,9 @@ const layout = (win: Page) =>
         `${px(r.left - r0.left)}, ${px(r.top - r0.top + rest.scrollTop)}, ${px(r.width)} × ${px(r.height)}`;
       for (const section of rest.querySelectorAll('section')) {
         if (!seen(section)) continue;
-        // A drawn screen is not a section of LIVE's column: the Stage screen's preview ([data-a11y-picture]) draws the
-        // stage screen itself, whose NOW part is a <section> (StageView.tsx).
-        if (section.closest('[data-a11y-picture]')) continue;
+        // A drawn screen is not a section of LIVE's column: the Stage screen's preview (an aria-hidden
+        // [data-a11y-picture]) draws the stage screen itself, whose NOW part is a <section> (StageView.tsx).
+        if (section.closest('[data-a11y-picture][aria-hidden="true"]')) continue;
         const title = section.querySelector('h2')?.textContent.trim() ?? nameOf(section);
         const heading = section.querySelector(':scope > header');
         live.push(`${title}: ${at(section.getBoundingClientRect())}`);
