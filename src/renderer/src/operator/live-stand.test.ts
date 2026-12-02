@@ -1,5 +1,5 @@
-import { describe, expect, it } from 'vitest';
-import { blockAsItStands, REST_EDGES_PX, wholeFitsUnderLive } from './live-stand';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { blockAsItStands, hearRoom, REST_EDGES_PX, wholeFitsUnderLive } from './live-stand';
 
 /*
  * Whether the LIVE block stands still is judged by its height as it is while it stands (alpha.24, the uilook piece; CI's
@@ -120,5 +120,122 @@ describe('wholeFitsUnderLive', () => {
 
   it('from 741 px up never takes the stand away: the owner’s 1410 × 900, every section open', () => {
     expect(wholeFitsUnderLive({ room: 783 - 525, whole: 270, short: false })).toBe(true);
+  });
+});
+
+/*
+ * What LiveColumn hears the room by (hearRoom). With the tool rail, the room's one child is the rail's dock, the room's
+ * full height while the block stands (operator/ToolDock.tsx), and a tool's body opens in the dock's drawer, deeper
+ * down: Chat's messages (data-live-whole) come and go there while the dock keeps its size. Heard only by the dock's
+ * size, choosing Chat in CI's 1024 × 645 window was never judged, the block stood over a drawer shorter than the
+ * messages, and the newest message and the people were never in sight together (chat-safety.spec.ts:180, the gate3
+ * union 585fb90cf on Windows, run 46865364616). Plain stand-ins for the observers and the room: node has no DOM.
+ */
+type Heard = () => void;
+const sizes: { judge: Heard; targets: Set<object> }[] = [];
+const changes: { judge: Heard; target: object | null; subtree: boolean }[] = [];
+class StandInResizeObserver {
+  private readonly own: { judge: Heard; targets: Set<object> };
+  constructor(judge: Heard) {
+    this.own = { judge, targets: new Set() };
+    sizes.push(this.own);
+  }
+  observe(target: object): void {
+    this.own.targets.add(target);
+  }
+  unobserve(target: object): void {
+    this.own.targets.delete(target);
+  }
+  disconnect(): void {
+    this.own.targets.clear();
+  }
+}
+class StandInMutationObserver {
+  private readonly own: { judge: Heard; target: object | null; subtree: boolean };
+  constructor(judge: Heard) {
+    this.own = { judge, target: null, subtree: false };
+    changes.push(this.own);
+  }
+  observe(target: object, options: { childList?: boolean; subtree?: boolean }): void {
+    this.own.target = target;
+    this.own.subtree = options.subtree === true;
+  }
+  disconnect(): void {
+    this.own.target = null;
+  }
+}
+/** A box's size changes: every observer watching it hears it. */
+const resized = (box: object) => {
+  for (const o of sizes) if (o.targets.has(box)) o.judge();
+};
+/** The room's DOM changes: in its own children, or deeper (heard only by an observer of the whole subtree). */
+const changed = (room: object, where: 'child' | 'deep') => {
+  for (const o of changes) if (o.target === room && (where === 'child' || o.subtree)) o.judge();
+};
+
+describe('hearRoom', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    sizes.length = 0;
+    changes.length = 0;
+  });
+
+  const standIns = () => {
+    vi.stubGlobal('ResizeObserver', StandInResizeObserver);
+    vi.stubGlobal('MutationObserver', StandInMutationObserver);
+    const dock = { name: 'the rail’s dock' };
+    const parts: object[] = [];
+    const children: object[] = [dock];
+    const room = {
+      children,
+      querySelectorAll: (selector: string) => (selector === '[data-live-whole]' ? [...parts] : []),
+    };
+    let judged = 0;
+    const unheard = hearRoom(room as unknown as Element, () => {
+      judged += 1;
+    });
+    return { room, dock, parts, children, judgedTimes: () => judged, unheard };
+  };
+
+  it('hears the room’s own child change size, and a new child', () => {
+    const { room, dock, children, judgedTimes, unheard } = standIns();
+    resized(dock);
+    expect(judgedTimes()).toBe(1);
+    const next = { name: 'a new root' };
+    children.splice(0, 1, next);
+    changed(room, 'child');
+    expect(judgedTimes()).toBe(2);
+    resized(next);
+    expect(judgedTimes()).toBe(3);
+    unheard();
+    resized(next);
+    expect(judgedTimes()).toBe(3);
+  });
+
+  it('hears Chat’s messages open deep in the rail’s drawer while the dock keeps its size, then their own size', () => {
+    const { room, parts, judgedTimes, unheard } = standIns();
+    const messages = { name: 'chat-messages-box' };
+    parts.push(messages);
+    changed(room, 'deep');
+    expect(judgedTimes(), 'choosing Chat is judged').toBe(1);
+    resized(messages);
+    expect(judgedTimes(), 'the messages shown or grown are judged').toBe(2);
+    parts.length = 0;
+    changed(room, 'deep');
+    expect(judgedTimes(), 'leaving Chat is judged').toBe(3);
+    resized(messages);
+    expect(judgedTimes(), 'messages that went are no longer heard').toBe(3);
+    unheard();
+  });
+
+  it('judges nothing for a change deep in the room that leaves what must be seen whole as it was (a timer ticking)', () => {
+    const { room, parts, judgedTimes, unheard } = standIns();
+    parts.push({ name: 'chat-messages-box' });
+    changed(room, 'deep');
+    const before = judgedTimes();
+    changed(room, 'deep');
+    changed(room, 'deep');
+    expect(judgedTimes()).toBe(before);
+    unheard();
   });
 });

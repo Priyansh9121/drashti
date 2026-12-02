@@ -1,6 +1,6 @@
 import { type ReactNode, useLayoutEffect, useRef, useState } from 'react';
 import { cx } from '../ui/cx';
-import { SHORT_WINDOW, wholeFitsUnderLive } from './live-stand';
+import { hearRoom, SHORT_WINDOW, wholeFitsUnderLive } from './live-stand';
 import { useNoticePlace } from './notice-place';
 
 /**
@@ -119,21 +119,12 @@ export function LiveColumn({ still, rest }: { still: ReactNode; rest: ReactNode 
     seen.observe(c);
     seen.observe(b);
     seen.observe(f);
-    // What the room holds, its own child (the rest's root, whose children are the sections: no box of ours goes
-    // between, as look-depth.css styles live-rest > div > *), heard again if it is ever a new one.
-    const held = () => {
-      for (const child of r.children) seen.observe(child);
-    };
-    held();
-    const swapped = new MutationObserver(() => {
-      held();
-      judge();
-    });
-    swapped.observe(r, { childList: true });
+    // What the room holds (live-stand.ts).
+    const unheard = hearRoom(r, judge);
     short.addEventListener('change', judge);
     return () => {
       seen.disconnect();
-      swapped.disconnect();
+      unheard();
       short.removeEventListener('change', judge);
     };
   }, []);

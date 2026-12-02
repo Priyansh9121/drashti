@@ -55,3 +55,25 @@ export function wholeFitsUnderLive({
 }): boolean {
   return !short || whole <= 0 || room - REST_EDGES_PX >= whole;
 }
+
+/**
+ * Hear what the room under the block holds change, so LiveColumn judges again whether it fits there
+ * (wholeFitsUnderLive): its own child (the rest's root, whose children are the sections: no box of ours goes between,
+ * as look-depth.css styles live-rest > div > *), heard again if it is ever a new one. Returns what stops hearing it.
+ */
+export function hearRoom(room: Element, judge: () => void): () => void {
+  const seen = new ResizeObserver(judge);
+  const held = () => {
+    for (const child of room.children) seen.observe(child);
+  };
+  held();
+  const swapped = new MutationObserver(() => {
+    held();
+    judge();
+  });
+  swapped.observe(room, { childList: true });
+  return () => {
+    seen.disconnect();
+    swapped.disconnect();
+  };
+}
