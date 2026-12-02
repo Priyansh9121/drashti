@@ -387,7 +387,7 @@ it('opens no media file for a node that went away while Main found it', async ()
   const paired = await pair(port, '482913');
   if (!paired.ok) throw new Error(paired.message);
   s.setNodes([{ id: paired.node.id, name: paired.node.name, tokenHash: host.kept[0]?.tokenHash ?? '' }]);
-  const find = host.mediaFile;
+  const find = host.mediaFile.bind(host);
   const wait: { asked?: () => void; done?: () => void } = {};
   const asked = new Promise<void>((resolve) => {
     wait.asked = resolve;
