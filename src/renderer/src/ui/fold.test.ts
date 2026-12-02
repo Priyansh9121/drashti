@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   clipInside,
   copyHeld,
@@ -10,8 +10,9 @@ import {
   scrollsBack,
   whenArrived,
 } from './fold';
+import type { FoldMotionLease } from './fold-motion-owner';
 import { FoldMotionOwner } from './fold-motion-owner';
-import { hostless, leave, livelyWith } from './motion';
+import { animateMotion, hostless, leave, livelyWith } from './motion';
 
 /*
  * A section's fold (alpha.24, uimotion; the owner's QA24-UI-3 "more interactive and more animated, more transitions"):
@@ -249,14 +250,107 @@ describe('what holds the copy of what folds away', () => {
   });
 });
 
+/** A CSS finished promise can settle after the next preference update has already reached the renderer. */
+describe('a pending fold arrival is consumed before a preference can replay it', () => {
+  let changes: MutationCallback | undefined;
+  let attributes: Map<string, string>;
+  let removeAttribute: ReturnType<typeof vi.fn>;
+  let disconnect: ReturnType<typeof vi.fn>;
+  const pending = { animationName: 'lively-open', finished: new Promise(() => undefined) };
+
+  const begin = () => {
+    const root = { getAttribute: (name: string) => attributes.get(name) ?? null };
+    const body = {
+      getAnimations: () => [pending],
+      removeAttribute,
+      ownerDocument: { documentElement: root },
+    };
+    const done = vi.fn();
+    const stop = whenArrived(body as unknown as HTMLElement, done, 450);
+    return { done, stop };
+  };
+  const change = (name: string, value: string) => {
+    const oldValue = attributes.get(name) ?? null;
+    attributes.set(name, value);
+    changes?.(
+      [{ type: 'attributes', attributeName: name, oldValue } as MutationRecord],
+      {} as MutationObserver,
+    );
+  };
+
+  beforeEach(() => {
+    vi.useFakeTimers();
+    changes = undefined;
+    attributes = new Map([
+      ['data-interface-motion', 'lively'],
+      ['data-chip', 'yes'],
+    ]);
+    removeAttribute = vi.fn();
+    disconnect = vi.fn();
+    vi.stubGlobal(
+      'MutationObserver',
+      class {
+        constructor(callback: MutationCallback) {
+          changes = callback;
+        }
+        observe = vi.fn();
+        disconnect = disconnect;
+      },
+    );
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.unstubAllGlobals();
+  });
+
+  for (const [name, value] of [
+    ['data-interface-motion', 'calm'],
+    ['data-interface-motion', 'off'],
+    ['data-chip', 'no'],
+  ]) {
+    it(`consumes on ${name}=${value} while the CSS finished promise is still pending`, () => {
+      const { done } = begin();
+      change(name ?? '', value ?? '');
+      expect(done).toHaveBeenCalledOnce();
+      for (const marker of ['data-fold', 'data-lively', 'data-structure'])
+        expect(removeAttribute).toHaveBeenCalledWith(marker);
+      expect(disconnect).toHaveBeenCalledOnce();
+    });
+  }
+
+  it('consumes an away-and-back preference change even when the observer receives both changes together', () => {
+    const { done } = begin();
+    changes?.(
+      [
+        { type: 'attributes', attributeName: 'data-interface-motion', oldValue: 'lively' } as MutationRecord,
+        { type: 'attributes', attributeName: 'data-interface-motion', oldValue: 'calm' } as MutationRecord,
+      ],
+      {} as MutationObserver,
+    );
+    expect(done).toHaveBeenCalledOnce();
+  });
+
+  it('leaves the initial arrival alone when the same preference is applied again', () => {
+    const { done, stop } = begin();
+    change('data-interface-motion', 'lively');
+    expect(done).not.toHaveBeenCalled();
+    stop();
+  });
+
+  it('disconnects without consuming when the section unmounts first', () => {
+    const { done, stop } = begin();
+    stop();
+    expect(disconnect).toHaveBeenCalledOnce();
+    change('data-interface-motion', 'calm');
+    vi.advanceTimersByTime(1000);
+    expect(done).not.toHaveBeenCalled();
+  });
+});
+
 /*
  * Optional ownership regression tests. The initial scaffold was committed and observed assertion-RED before the
  * optional API was implemented. The controlled DOM/RAF/Animation surfaces below are unit platform boundaries, not
  * native paint/GPU proof. Existing native motion and private-exit acceptance stays required.
- *
- * alpha.25's fold has no per-frame motion guard and no animateMotion (motion's delta adds both): here a glide is a
- * plain WAAPI animation and an exit copy has no guard frame. The joined-source versions of the four guard-frame
- * cases and the five animateMotion cases are kept with the motion overlap proposal for integration.
  */
 const pressOwnedFold = pressFold;
 const leaveOwned = leave;
@@ -496,6 +590,15 @@ function leaseScene() {
     return id;
   };
   const asElement = (node: LeaseSurface) => node as unknown as HTMLElement;
+  const start = (node: LeaseSurface, lease?: FoldMotionLease, done = () => undefined) => {
+    const guards = { allowed: () => true, scope: asElement(node), done, lease };
+    return animateMotion(
+      asElement(node),
+      [{ transform: 'translateY(20px)' }, { transform: 'none' }],
+      { duration: 180 },
+      guards,
+    );
+  };
   return {
     body,
     html,
@@ -509,6 +612,7 @@ function leaseScene() {
     firstFrame,
     runFrame,
     asElement,
+    start,
   };
 }
 
@@ -542,8 +646,7 @@ describe('optional fold ownership cancels exact resources', () => {
     page.section.top += 20;
     page.runFrame();
     expect(page.section.animations).toHaveLength(1);
-    // No per-frame guard follows a plain alpha.25 glide.
-    expect(page.frames.size).toBe(0);
+    expect(page.frames.size).toBe(1);
   });
 
   it('passes an owned header-close lease to the exact Calm exit copy', () => {
@@ -598,32 +701,20 @@ describe('optional fold ownership cancels exact resources', () => {
     expect(page.frames.size).toBe(2);
   });
 
-  it('unregisters the completed glide frame and owns its exact animation', () => {
+  it('unregisters the completed glide frame and owns its exact animation and guard frame', () => {
     const page = leaseScene();
     const owner = new FoldMotionOwner();
     pressOwnedFold(page.asElement(page.button), true, 'owned-body', owner);
     page.section.top += 20;
     const completed = page.runFrame();
     expect(page.section.animations).toHaveLength(1);
-    expect(page.frames.size).toBe(0);
+    const [guard] = page.firstFrame();
     owner.invalidate();
     expect(page.section.animations[0]?.cancel).toHaveBeenCalledTimes(1);
+    expect(page.cancel).toHaveBeenCalledWith(guard);
     expect(page.cancel.mock.calls.map(([id]) => id)).not.toContain(completed);
     expect(page.frames.size).toBe(0);
     expect(page.section.listenerCount()).toBe(0);
-  });
-
-  it('leaves a naturally finished glide unowned, so a later operation never cancels it', async () => {
-    const page = leaseScene();
-    const owner = new FoldMotionOwner();
-    pressOwnedFold(page.asElement(page.button), true, 'owned-body', owner);
-    page.section.top += 20;
-    page.runFrame();
-    const animation = page.section.animations[0];
-    animation?.finish();
-    await Promise.resolve();
-    owner.invalidate();
-    expect(animation?.cancel).not.toHaveBeenCalled();
   });
 
   it('rechecks ownership after layout reads before creating a glide animation', () => {
@@ -637,7 +728,98 @@ describe('optional fold ownership cancels exact resources', () => {
     expect(page.frames.size).toBe(0);
   });
 
-  it('owns only the exact fold host, exit cap and animation-end listener', () => {
+  it('cancels only the owned WAAPI animation, its guard and listeners', () => {
+    const page = leaseScene();
+    const owner = new FoldMotionOwner();
+    const done = vi.fn();
+    const peer = new LeaseSurface();
+    page.body.append(peer);
+    page.start(peer);
+    expect(page.start(page.section, owner.begin(), done)).not.toBeNull();
+    owner.invalidate();
+    expect(page.section.animations[0]?.cancel).toHaveBeenCalledTimes(1);
+    expect(peer.animations[0]?.cancel).not.toHaveBeenCalled();
+    expect(page.section.listenerCount()).toBe(0);
+    expect(peer.listenerCount()).toBeGreaterThan(0);
+    expect(page.frames.size).toBe(1);
+    expect(done).toHaveBeenCalledTimes(1);
+  });
+
+  it('does not stop an unrelated animation when a stale lease tries to reuse its target', () => {
+    const page = leaseScene();
+    const owner = new FoldMotionOwner();
+    const stale = owner.begin();
+    owner.invalidate();
+    page.start(page.section);
+    const existing = page.section.animations[0];
+    expect(page.start(page.section, stale)).toBeNull();
+    expect(existing?.cancel).not.toHaveBeenCalled();
+    expect(page.section.animations).toHaveLength(1);
+  });
+
+  it('keeps a newer target animation registered when creation synchronously supersedes the caller', () => {
+    const page = leaseScene();
+    const owner = new FoldMotionOwner();
+    const lease = owner.begin();
+    const animate = page.section.animate.bind(page.section);
+    vi.spyOn(page.section, 'animate').mockImplementationOnce((frames, options) => {
+      const obsolete = animate(frames, options);
+      owner.invalidate();
+      page.start(page.section);
+      return obsolete;
+    });
+    expect(page.start(page.section, lease)).toBeNull();
+    const [obsolete, newer] = page.section.animations;
+    expect(obsolete?.cancel).toHaveBeenCalledOnce();
+    expect(newer?.cancel).not.toHaveBeenCalled();
+    page.start(page.section);
+    expect(newer?.cancel).toHaveBeenCalledOnce();
+  });
+
+  it('stops a guard before target reads when its admission callback invalidates ownership', () => {
+    const page = leaseScene();
+    const owner = new FoldMotionOwner();
+    const closest = vi.spyOn(page.section, 'closest');
+    let checking = false;
+    const allowed = () => {
+      if (checking) owner.invalidate();
+      return true;
+    };
+    animateMotion(
+      page.asElement(page.section),
+      [{ opacity: 0 }, { opacity: 1 }],
+      { duration: 180 },
+      {
+        allowed,
+        lease: owner.begin(),
+        scope: page.asElement(page.section),
+      },
+    );
+    const reads = closest.mock.calls.length;
+    checking = true;
+    page.runFrame();
+    expect(closest).toHaveBeenCalledTimes(reads);
+    expect(page.section.animations[0]?.cancel).toHaveBeenCalledOnce();
+    expect(page.frames.size).toBe(0);
+    expect(page.section.listenerCount()).toBe(0);
+  });
+
+  it('unregisters natural animation completion before later owner invalidation', async () => {
+    const page = leaseScene();
+    const owner = new FoldMotionOwner();
+    const done = vi.fn();
+    page.start(page.section, owner.begin(), done);
+    const animation = page.section.animations[0];
+    animation?.finish();
+    await Promise.resolve();
+    owner.invalidate();
+    expect(animation?.cancel).not.toHaveBeenCalled();
+    expect(page.frames.size).toBe(0);
+    expect(page.section.listenerCount()).toBe(0);
+    expect(done).toHaveBeenCalledTimes(1);
+  });
+
+  it('owns only the exact fold host, guard frame, exit cap and animation-end listener', () => {
     const page = leaseScene();
     const owner = new FoldMotionOwner();
     const place = { clip: 'inset(0px)', background: 'rgb(0, 0, 0)' };
@@ -650,13 +832,15 @@ describe('optional fold ownership cancels exact resources', () => {
     expect(host?.isConnected).toBe(true);
     const copy = leaseExitCopy(host);
     expect(copy?.listenerCount()).toBeGreaterThan(0);
-    expect(vi.getTimerCount()).toBe(2);
+    const [, capturedGuard] = page.firstFrame();
     owner.invalidate();
+    const reads = page.elementReads.mock.calls.length;
+    capturedGuard(0);
+    expect(page.elementReads).toHaveBeenCalledTimes(reads);
     expect(host?.isConnected).toBe(false);
     expect(unrelated?.isConnected).toBe(true);
     expect(copy?.listenerCount()).toBe(0);
-    expect(page.frames.size).toBe(0);
-    // Only the unrelated exit's own cap remains.
+    expect(page.frames.size).toBe(1);
     expect(vi.getTimerCount()).toBe(1);
   });
 
@@ -671,7 +855,7 @@ describe('optional fold ownership cancels exact resources', () => {
     });
     const peer = new LeaseSurface();
     page.body.append(peer);
-    peer.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 180 });
+    page.start(peer);
     leaveOwned(
       page.asElement(page.contents),
       'fold',
@@ -685,7 +869,7 @@ describe('optional fold ownership cancels exact resources', () => {
     expect(copy?.animations[0]?.cancel).toHaveBeenCalledOnce();
     expect(peer.animations[0]?.cancel).not.toHaveBeenCalled();
     expect(host?.isConnected).toBe(false);
-    expect(page.frames.size).toBe(0);
+    expect(page.frames.size).toBe(1);
     expect(vi.getTimerCount()).toBe(0);
   });
 

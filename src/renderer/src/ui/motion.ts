@@ -1,3 +1,4 @@
+import './structure-motion.css';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import type { RefObject } from 'react';
 import { sinceShowChanged } from '../engine/show-changed';
@@ -144,8 +145,15 @@ export function useLivelyArrival(key: string | null): boolean {
       },
       duration('dur-arrive') + 8 * duration('stagger-arrive') + 200,
     );
+    let frame = 0;
+    const check = () => {
+      if (!livelyNow()) setSeen((s) => ({ ...s, arriving: false }));
+      else frame = requestAnimationFrame(check);
+    };
+    frame = requestAnimationFrame(check);
     return () => {
       clearTimeout(done);
+      cancelAnimationFrame(frame);
     };
   }, [seen]);
   return seen.arriving && seen.key === key;
@@ -165,7 +173,8 @@ export function glideFrom(el: HTMLElement | null, from: DOMRect | null): void {
   if (Math.abs(dx) < 1 && Math.abs(dy) < 1) return;
   const sx = from.width / to.width;
   const sy = from.height / to.height;
-  el.animate(
+  animateMotion(
+    el,
     [
       {
         transformOrigin: '0 0',
@@ -174,6 +183,148 @@ export function glideFrom(el: HTMLElement | null, from: DOMRect | null): void {
       { transformOrigin: '0 0', transform: 'none' },
     ],
     { duration: duration('dur-glide'), easing: easing('ease-glide') },
+  );
+}
+
+/** Neither a show control nor anything carrying one or an output picture can be a motion target. */
+export function motionTargetSafe(node: HTMLElement): boolean {
+  return (
+    node.isConnected &&
+    node.closest('[data-show-control], body.output, [data-a11y-picture]') === null &&
+    node.querySelector('[data-show-control], [data-a11y-picture]') === null
+  );
+}
+
+const movingNodes = new WeakMap<HTMLElement, () => void>();
+
+/**
+ * A bounded JavaScript animation in the existing motion system. Recheck before every paint, and settle before a
+ * pointer or key can use a moving list. The guard owns only this animation, never an output's animations.
+ */
+export function animateMotion(
+  node: HTMLElement,
+  frames: Keyframe[],
+  options: KeyframeAnimationOptions,
+  {
+    allowed = () => document.documentElement.dataset['opened'] !== undefined && livelyNow(),
+    scope = null,
+    done = () => undefined,
+    lease,
+  }: { allowed?: () => boolean; scope?: HTMLElement | null; done?: () => void; lease?: FoldMotionLease } = {},
+): Animation | null {
+  // A stale caller cannot retarget another operation's animation or read its DOM.
+  if (lease && !lease.current()) return null;
+  movingNodes.get(node)?.();
+  if (lease && !lease.current()) return null;
+  const held = () => scope?.matches(':hover, :focus-within') === true;
+  const current = () => !lease || lease.current();
+  const safe = () =>
+    current() &&
+    !motionOff() &&
+    current() &&
+    allowed() &&
+    current() &&
+    motionTargetSafe(node) &&
+    current() &&
+    !held();
+  if (!safe() || Number(options.duration) <= 0) {
+    if (lease && !lease.current()) return null;
+    done();
+    return null;
+  }
+  if (lease && !lease.current()) return null;
+  const animation = node.animate(frames, options);
+  let frame: number | null = null;
+  let ended = false;
+  // Platform callbacks may synchronously finish this operation between adjacent statements.
+  const isEnded = (): boolean => ended;
+  let unregister: () => void = () => undefined;
+  const events = ['pointerenter', 'pointerdown', 'focusin', 'scroll', 'dragstart'] as const;
+  const finish = () => {
+    if (isEnded()) return;
+    ended = true;
+    if (frame !== null) cancelAnimationFrame(frame);
+    else if (!lease) cancelAnimationFrame(0);
+    if (movingNodes.get(node) === stop) movingNodes.delete(node);
+    for (const event of events) scope?.removeEventListener(event, stop, true);
+    unregister();
+    done();
+  };
+  const stop = () => {
+    if (isEnded()) return;
+    if (lease) {
+      try {
+        animation.cancel();
+      } finally {
+        finish();
+      }
+    } else {
+      animation.cancel();
+      finish();
+    }
+  };
+  const check = () => {
+    if (isEnded()) return;
+    if (lease && !lease.current()) {
+      stop();
+      return;
+    }
+    if (lease) frame = null;
+    if (!safe()) stop();
+    else if (!isEnded() && (!lease || lease.current())) {
+      frame = requestAnimationFrame(check);
+      if (isEnded() || (lease && !lease.current())) cancelAnimationFrame(frame);
+    }
+  };
+  void animation.finished.then(finish, finish);
+  // The platform call can synchronously supersede this lease. Never replace a newer target's registration.
+  if (lease && !lease.current()) {
+    stop();
+    return null;
+  }
+  movingNodes.set(node, stop);
+  if (lease) unregister = lease.own(stop);
+  if (isEnded()) return null;
+  for (const event of events) {
+    if (isEnded() || (lease && !lease.current())) break;
+    scope?.addEventListener(event, stop, true);
+    if (isEnded() || (lease && !lease.current())) scope?.removeEventListener(event, stop, true);
+  }
+  if (isEnded() || (lease && !lease.current())) {
+    stop();
+    return null;
+  }
+  frame = requestAnimationFrame(check);
+  if (isEnded() || (lease && !lease.current())) cancelAnimationFrame(frame);
+  return animation;
+}
+
+/**
+ * A stationary, inert edge acknowledges an edit. Retargets the old Up/Down effect, including its chipless feedback,
+ * without translating the row's show button. New membership effects use the newer motion's chip gate.
+ */
+export function settleRow(row: HTMLElement, legacy = false): void {
+  if (row.closest('[data-show-control], body.output, [data-a11y-picture]') !== null) return;
+  const mode = chosenMotion();
+  const allowed = () =>
+    document.documentElement.dataset['opened'] !== undefined &&
+    chosenMotion() === mode &&
+    (legacy || (sinceShowChanged() > QUIET_MS && document.documentElement.dataset['chip'] === 'yes'));
+  if (motionOff() || !allowed()) return;
+  const mark = document.createElement('span');
+  mark.setAttribute('aria-hidden', 'true');
+  mark.inert = true;
+  mark.dataset['structureFeedback'] = 'settle';
+  mark.className = 'pointer-events-none absolute inset-0 rounded-md border border-accent';
+  row.append(mark);
+  animateMotion(
+    mark,
+    [{ opacity: mode === 'calm' ? 0.12 : 0.24 }, { opacity: 0 }],
+    {
+      duration: duration('dur-move'),
+      easing: easing('ease-out'),
+    },
+    { allowed, done: () => mark.remove() },
   );
 }
 
@@ -235,7 +386,8 @@ export function glideHighlight(
     mark.remove();
     delete list.dataset['gliding'];
   };
-  const glide = mark.animate(
+  animateMotion(
+    mark,
     [
       {
         transform: `translateY(${String(from.top - end.top)}px) scaleY(${String(from.height / end.height)})`,
@@ -244,9 +396,8 @@ export function glideHighlight(
       { transform: 'none', transformOrigin: '0 0' },
     ],
     { duration: duration('dur-glide'), easing: easing('ease-glide') },
+    { done },
   );
-  glide.addEventListener('finish', done);
-  glide.addEventListener('cancel', done);
 }
 
 /*
@@ -571,6 +722,7 @@ export function leave(
   const seen = getComputedStyle(node);
   if (lease && !lease.current()) return;
   const host = document.createElement('div');
+  let guarding: number | null = null;
   let cap: ReturnType<typeof setTimeout> | null = null;
   let ended = false;
   let ownedCopy: HTMLElement | null = null;
@@ -580,11 +732,13 @@ export function leave(
   const gone = () => {
     if (!lease) {
       // Keep the legacy exit's lifetime and timing unchanged when no owner was supplied.
+      cancelAnimationFrame(guarding ?? 0);
       host.remove();
       return;
     }
     if (ended) return;
     ended = true;
+    if (guarding !== null) cancelAnimationFrame(guarding);
     if (cap !== null) clearTimeout(cap);
     if (ownedCopy && animationEnd) ownedCopy.removeEventListener('animationend', animationEnd);
     let failed = false;
@@ -762,6 +916,27 @@ export function leave(
       void animation.finished.then(completed, completed);
     }
   }
+  const guard = () => {
+    if (!current()) {
+      gone();
+      return;
+    }
+    if (lease) guarding = null;
+    if (!host.isConnected) {
+      if (lease) gone();
+      return;
+    }
+    if (motionOff() || (place && sinceShowChanged() <= QUIET_MS)) gone();
+    else if (current()) {
+      guarding = requestAnimationFrame(guard);
+      if (!current()) cancelAnimationFrame(guarding);
+    }
+  };
+  guarding = requestAnimationFrame(guard);
+  if (!current()) {
+    cancelAnimationFrame(guarding);
+    return;
+  }
   animationEnd = (e) => {
     if (!current()) {
       gone();
@@ -797,27 +972,43 @@ export function useLeaving<T extends HTMLElement>(kind: Leaving): RefObject<T | 
  * row that moved slides from where it was to where it is, over --dur-move.
  */
 
-/** Where each row of a list is now, by its attribute (data-item-row="<id>"). */
+/** Where each row is inside its scroller: scrolling is never mistaken for a membership change. */
 export function rowTops(list: HTMLElement | null, attribute: string): Map<string, number> {
   const tops = new Map<string, number>();
   for (const row of list?.querySelectorAll<HTMLElement>(`[${attribute}]`) ?? [])
-    tops.set(row.getAttribute(attribute) ?? '', row.getBoundingClientRect().top);
+    tops.set(row.getAttribute(attribute) ?? '', row.getBoundingClientRect().top + (list?.scrollTop ?? 0));
   return tops;
 }
 
-/** Slide the rows that moved since `before` (rowTops) to their new places. */
+/**
+ * Quiet, idle library rows glide into their final layout. Show rows and lists in use acknowledge the edit with a
+ * stationary edge instead: the final hit boxes are in place immediately and no show target travels under a pointer.
+ */
 export function slideRows(list: HTMLElement | null, attribute: string, before: Map<string, number>): void {
-  if (motionOff()) return;
-  const time = duration('dur-move');
-  const curve = easing('ease-out');
-  for (const row of list?.querySelectorAll<HTMLElement>(`[${attribute}]`) ?? []) {
+  if (!list || motionOff()) return;
+  const allowed = () => document.documentElement.dataset['opened'] !== undefined && livelyNow();
+  for (const row of list.querySelectorAll<HTMLElement>(`[${attribute}]`)) {
     const was = before.get(row.getAttribute(attribute) ?? '');
     if (was === undefined) continue;
-    const by = was - row.getBoundingClientRect().top;
+    const by = was - row.getBoundingClientRect().top - list.scrollTop;
     if (Math.abs(by) < 1) continue;
-    row.animate([{ transform: `translateY(${String(by)}px)` }, { transform: 'none' }], {
-      duration: time,
-      easing: curve,
-    });
+    if (
+      !allowed() ||
+      !motionTargetSafe(row) ||
+      list.matches(':hover, :focus-within') ||
+      Math.abs(by) > innerHeight / 3
+    ) {
+      settleRow(row);
+      continue;
+    }
+    animateMotion(
+      row,
+      [{ transform: `translateY(${String(by)}px)` }, { transform: 'none' }],
+      {
+        duration: duration('dur-move'),
+        easing: easing('ease-out'),
+      },
+      { allowed, scope: list },
+    );
   }
 }
