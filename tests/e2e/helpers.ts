@@ -698,8 +698,6 @@ export const LIVE_SECTIONS = [
   'chat',
   'timers',
   'lower-thirds',
-  'show-a-window',
-  'show-a-stream-link',
   'video-inputs',
   'picture-in-picture',
   'qr-code',

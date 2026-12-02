@@ -22,10 +22,10 @@ import { makeTestImage } from './test-media';
 
 /*
  * The audience picture, live, as a stage layout's box (Session 50), where Session 51 finished it: a video input
- * (Chromium's fake camera: DRASHTI_TEST_FAKE_DEVICES, never a real one), another app's window (Session 48's
- * stand-in: DRASHTI_TEST_WINDOW_STANDIN) and a picture-in-picture box show under it as on the hall's screen; with
+ * (Chromium's fake camera: DRASHTI_TEST_FAKE_DEVICES, never a real one) and a picture-in-picture box show under it as
+ * on the hall's screen (another app's window did too, until Show a Window… went after alpha.25); with
  * Audience off it keeps the picture and says so in a corner, and the box of the audience screens' state says off;
- * a tablet draws it from its pictures, as the phone remote's picture does, naming a window it cannot draw; a
+ * a tablet draws it from its pictures, as the phone remote's picture does, naming a live picture it cannot draw; a
  * node with no audience screen of its own draws Main's hall as its group draws it (as the live Look set it until
  * Session 55), never every layer. Since
  * Session 52 it says Audience off in the picture's bottom left corner, where a stage message along the top never
@@ -33,14 +33,13 @@ import { makeTestImage } from './test-media';
  * this computer's stage screen (read in a small box, inside a tiny one), a tablet's and a node's. Since Session 53
  * Audience off keeps to 30 px at least while it fits, read in a box as small as the layout editor makes one, and
  * the box of the audience screens' state says there are none too: on this computer's stage screen, a node's and a
- * tablet's. Since Session 54 a tablet's muted line naming a window it cannot draw keeps to 30 px at least too while
+ * tablet's. Since Session 54 a tablet's muted line naming what it cannot draw keeps to 30 px at least too while
  * it fits, in that box, wrapped and never cut (the review); under Audience off, and with a picture-in-picture input's
  * line too, all whole. Placeholder words and generated media only. Quiet: outputs as windows, nothing wider than
  * 1024 assumed.
  */
 
 const OUTPUTS = { DRASHTI_WINDOWED_OUTPUTS: '1', DRASHTI_EXTRA_DISPLAYS: '1' };
-const MEETING = 'Placeholder meeting';
 const INPUT = 'Placeholder input';
 /** The stage layout's box of the audience picture, on a stage page. */
 const BOX = '[data-stage-box="audience"]';
@@ -247,17 +246,15 @@ const sceneOn = (scene: Locator) =>
   });
 
 /**
- * A live picture on a page (a video input's or a window's, found by `selector`): how its capture stands, and its
- * picture now, made small: whether it has light in it (the fake camera's moving pattern, never black), and
- * whether its top left is the placeholder window's blue.
+ * A live picture on a page (a video input's, found by `selector`): how its capture stands, and its picture now, made
+ * small: whether it has light in it (the fake camera's moving pattern, never black).
  */
 function livePicture(page: Page, selector: string) {
   return page.evaluate((sel) => {
     const el = document.querySelector(sel);
-    const state = el?.getAttribute('data-input-state') ?? el?.getAttribute('data-window-state') ?? null;
+    const state = el?.getAttribute('data-input-state') ?? null;
     const video = el?.querySelector('video');
     let lit = false;
-    let blue = false;
     if (video && video.videoWidth > 0) {
       const c = document.createElement('canvas');
       c.width = 64;
@@ -268,11 +265,9 @@ function livePicture(page: Page, selector: string) {
         const data = g.getImageData(0, 0, 64, 36).data;
         for (let i = 0; i < data.length; i += 4)
           if (Math.max(data[i] ?? 0, data[i + 1] ?? 0, data[i + 2] ?? 0) > 60) lit = true;
-        const [r = 0, gr = 0, b = 0] = g.getImageData(4, 4, 1, 1).data;
-        blue = b > 150 && r < 90 && gr < 140;
       }
     }
-    return { state, lit, blue };
+    return { state, lit };
   }, selector);
 }
 
@@ -285,29 +280,11 @@ async function fakeCamera(win: Page): Promise<string> {
   return label || 'fake_device_0';
 }
 
-/** A placeholder window, opened in Drashti's own process without taking the focus: blue, a bar going across. */
-function openPlaceholder(app: ElectronApplication): Promise<number> {
-  const html = `<!doctype html><html><head><meta charset="utf-8"><title>${MEETING}</title><style>html,body{margin:0;height:100%;overflow:hidden;background:#1d4ed8}#bar{position:absolute;top:35%;left:0;width:20%;height:30%;background:#facc15}</style></head><body><div id="bar"></div><script>let x=0;setInterval(()=>{x=(x+2)%80;document.getElementById('bar').style.left=x+'%'},40)</script></body></html>`;
-  return app.evaluate(async ({ BrowserWindow }, page) => {
-    const w = new BrowserWindow({
-      width: 640,
-      height: 360,
-      show: false,
-      title: 'Placeholder meeting',
-      webPreferences: { sandbox: true, contextIsolation: true, backgroundThrottling: false },
-    });
-    await w.loadURL(`data:text/html;charset=utf-8,${encodeURIComponent(page)}`);
-    w.showInactive();
-    return w.id;
-  }, html);
-}
-
-test('a video input, a window and a picture-in-picture box show under the stage box, as on the hall’s screen', async () => {
+test('a video input and a picture-in-picture box show under the stage box, as on the hall’s screen', async () => {
   test.setTimeout(240_000);
   const { app } = await launchApp({
     ...OUTPUTS,
     DRASHTI_TEST_FAKE_DEVICES: '1',
-    DRASHTI_TEST_WINDOW_STANDIN: '1',
   });
   const win = await operatorPage(app);
   await operatorReady(win);
@@ -332,26 +309,8 @@ test('a video input, a window and a picture-in-picture box show under the stage 
     .poll(() => livePicture(stage, `${BOX} ${inputUp}`), { timeout: 15_000 })
     .toMatchObject({ state: 'live', lit: true });
 
-  // Another app's window (the placeholder, from Show a Window…'s list) as the background, in place of the input.
-  const meeting = await openPlaceholder(app);
-  const shown = await win.evaluate(async (name) => {
-    const d = (globalThis as PageGlobals).drashti;
-    const list = await d.liveWindow.list();
-    const choice = list.ok ? list.windows.find((w) => w.name === name) : undefined;
-    if (!choice) throw new Error('the placeholder window is not offered');
-    return d.liveWindow.show(choice.id);
-  }, MEETING);
-  expect(shown).toEqual({ ok: true });
-  const windowUp = '[data-layer="background"][data-kind="window"]';
-  await expect
-    .poll(() => livePicture(hall, windowUp), { timeout: 15_000 })
-    .toMatchObject({ state: 'live', blue: true });
-  await expect
-    .poll(() => livePicture(stage, `${BOX} ${windowUp}`), { timeout: 15_000 })
-    .toMatchObject({ state: 'live', blue: true });
-  await expect(stage.locator(`${BOX} ${inputUp}`)).toHaveCount(0);
-
-  // A picture-in-picture box holding the input, over the window: both in the stage box, as on the hall's screen.
+  // A picture-in-picture box holding the input, over it as the background: both in the stage box, as on the hall's
+  // screen (another app's window was the background under it until Show a Window… went after alpha.25).
   await dispatch(win, { type: 'showPip', source: { kind: 'input', inputId }, place: PLACE });
   const inBox = '[data-testid="pip-box"] [data-pip-picture="input"]';
   await expect
@@ -364,11 +323,10 @@ test('a video input, a window and a picture-in-picture box show under the stage 
     'data-pip-corner',
     'bottom-right',
   );
-  expect(await livePicture(stage, `${BOX} ${windowUp}`)).toMatchObject({ state: 'live' });
+  expect(await livePicture(stage, `${BOX} ${inputUp}`)).toMatchObject({ state: 'live' });
 
   await dispatch(win, { type: 'hidePip' });
   await expect(stage.locator(`${BOX} [data-testid="pip-box"]`)).toHaveCount(0);
-  await app.evaluate(({ BrowserWindow }, id) => BrowserWindow.fromId(id)?.destroy(), meeting);
   await app.close();
 });
 
@@ -776,12 +734,11 @@ test('on a node with no audience screen, the stage box draws Main’s hall as it
   }
 });
 
-test('a tablet’s box names a window it cannot draw, whole and at 30 px at least in a small box while it fits, and the box of the audience screens says when they are off, and when there are none', async () => {
+test('a tablet’s box names a video input it cannot draw, whole and at 30 px at least in a small box while it fits, and the box of the audience screens says when they are off, and when there are none', async () => {
   test.setTimeout(180_000);
   const { app } = await launchApp({
     ...NETWORK_ENV,
     ...OUTPUTS,
-    DRASHTI_TEST_WINDOW_STANDIN: '1',
     DRASHTI_TEST_FAKE_DEVICES: '1',
   });
   const win = await operatorPage(app);
@@ -812,16 +769,17 @@ test('a tablet’s box names a window it cannot draw, whole and at 30 px at leas
     },
     { boxes },
   );
-  // Another app's window (the placeholder) as the hall's background.
-  const meeting = await openPlaceholder(app);
-  const shown = await win.evaluate(async (name) => {
-    const d = (globalThis as PageGlobals).drashti;
-    const list = await d.liveWindow.list();
-    const choice = list.ok ? list.windows.find((w) => w.name === name) : undefined;
-    if (!choice) throw new Error('the placeholder window is not offered');
-    return d.liveWindow.show(choice.id);
-  }, MEETING);
-  expect(shown).toEqual({ ok: true });
+  // A video input (Chromium's fake camera) as the hall's background: another app's window was, until Show a Window…
+  // went after alpha.25.
+  const inputId = await win.evaluate(
+    async ({ device, name }) => {
+      const made = await (globalThis as PageGlobals).drashti.videoInputs.add({ name, device, fit: 'fit' });
+      if (!made.ok) throw new Error(made.message);
+      return made.view.inputs.find((i) => i.name === name)?.id ?? '';
+    },
+    { device: await fakeCamera(win), name: INPUT },
+  );
+  await dispatch(win, { type: 'showInput', inputId });
   const { base } = await networkOn(win);
   const code = await pairingCode(win, 'stage', 'Placeholder tablet');
   const tablet = await device('chromium', TABLET);
@@ -829,21 +787,21 @@ test('a tablet’s box names a window it cannot draw, whole and at 30 px at leas
     await pairByQr(tablet.page, base, code, '/stage');
     const box = tablet.page.locator(BOX);
     // Never drawn there, as on the phone remote's picture: named in its words, in the box's corner.
-    await expect(box.getByTestId('stage-audience-unseen')).toHaveText(`A window: ${MEETING}`);
-    await expect(box.locator('[data-kind="window"]')).toHaveCount(0);
+    await expect(box.getByTestId('stage-audience-unseen')).toHaveText(`Video input: ${INPUT}`);
+    await expect(box.locator('[data-kind="input"]')).toHaveCount(0);
     const screensState = tablet.page.locator('[data-stage-box="screensState"]');
     await expect(screensState).toHaveText('Audience screens showing');
 
-    // Audience off: the box says so above the window's name, and the box of the screens' state says they are off.
+    // Audience off: the box says so above the input's name, and the box of the screens' state says they are off.
     await audience(win, false);
     await expect(screensState).toHaveText('Audience screens off');
     await expect(box.getByTestId('stage-audience-off')).toHaveText('Audience off');
-    await expect(box.getByTestId('stage-audience-unseen')).toHaveText(`A window: ${MEETING}`);
+    await expect(box.getByTestId('stage-audience-unseen')).toHaveText(`Video input: ${INPUT}`);
     await audience(win, true);
     await expect(screensState).toHaveText('Audience screens showing');
     await expect(box.getByTestId('stage-audience-off')).toHaveCount(0);
 
-    // In a box as small as the layout editor makes one (Session 54): the window's name keeps to 30 px at least while
+    // In a box as small as the layout editor makes one (Session 54): the input's name keeps to 30 px at least while
     // it fits, as Audience off does, where at 40 px on the picture it was a sixth of that; wrapped, never cut with
     // "…" (Session 54 review), wholly inside the picture, in its bottom left.
     const small = {
@@ -853,7 +811,7 @@ test('a tablet’s box names a window it cannot draw, whole and at 30 px at leas
     await giveLayout(win, stageGroup, [small, stateUnder]);
     const named = {
       box: '320x180',
-      text: `A window: ${MEETING}`,
+      text: `Video input: ${INPUT}`,
       fitted: true,
       inside: true,
       whole: true,
@@ -874,19 +832,11 @@ test('a tablet’s box names a window it cannot draw, whole and at 30 px at leas
       inside: true,
       size: under?.size,
     });
-    // A picture-in-picture box holding a video input too (Chromium's fake camera): its line under the window's, both
-    // whole and inside, the same size, coming down together as far as both must to fit under Audience off.
-    const inputId = await win.evaluate(
-      async ({ device, name }) => {
-        const made = await (globalThis as PageGlobals).drashti.videoInputs.add({ name, device, fit: 'fit' });
-        if (!made.ok) throw new Error(made.message);
-        return made.view.inputs.find((i) => i.name === name)?.id ?? '';
-      },
-      { device: await fakeCamera(win), name: INPUT },
-    );
+    // A picture-in-picture box holding the video input too: its line under the background's, both whole and inside,
+    // the same size, coming down together as far as both must to fit under Audience off.
     await dispatch(win, { type: 'showPip', source: { kind: 'input', inputId }, place: PLACE });
     await expect(box.getByTestId('stage-audience-unseen')).toHaveText([
-      `A window: ${MEETING}`,
+      `Video input: ${INPUT}`,
       `Picture in picture: ${INPUT}`,
     ]);
     await expect
@@ -909,6 +859,5 @@ test('a tablet’s box names a window it cannot draw, whole and at 30 px at leas
   } finally {
     await tablet.close();
   }
-  await app.evaluate(({ BrowserWindow }, id) => BrowserWindow.fromId(id)?.destroy(), meeting);
   await app.close();
 });

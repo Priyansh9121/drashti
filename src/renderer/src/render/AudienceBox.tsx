@@ -37,12 +37,11 @@ import { useElementSize } from './useElementSize';
  * smallest while they fit (Session 53: on the picture, scaled with it, they were 10.7 px in a box a sixth of the
  * stage each way).
  *
- * In a phone's or tablet's browser (the stage display, Session 51) it draws the same Scene as the remote's live
- * picture does: pictures and videos as small previews (render/previews.tsx, given by the page), and no video
- * input or window, which are on Drashti's computer. There, and on a node, the box names a video input or a window
- * the hall's picture holds, in a small muted line under "Audience off", in the phone remote's words
- * (render/named-background.ts), so the performers see why it is black there: never below the stage's smallest
- * words while it fits (Session 54), as Audience off.
+ * In a phone's or tablet's browser (the stage display, Session 51) it draws the same Scene as the remote's live picture
+ * does: pictures and videos as small previews (render/previews.tsx, given by the page), and no video input, which is on
+ * Drashti's computer. There, and on a node, the box names a video input the hall's picture holds, in a small muted line
+ * under "Audience off", in the phone remote's words (render/named-background.ts), so the performers see why it is black
+ * there: never below the stage's smallest words while it fits (Session 54), as Audience off.
  *
  * With no audience group at all (Session 52) there is no hall's picture: the box is black, and says so in one
  * short plain line in its bottom left corner, where it drew every layer. Until a page is told the hall (a
@@ -75,7 +74,7 @@ export const AudienceBox = memo(function AudienceBox({
   const area = useRef<HTMLDivElement>(null);
   const size = useElementSize(area);
   const view = useMemo(() => hallView(state.look, hall), [state.look, hall]);
-  // A video input or a window this page cannot draw (a tablet's, a node's), named (Session 51).
+  // A video input this page cannot draw (a tablet's, a node's), named (Session 51).
   const live = useLiveHere();
   const unseen = view.kind === 'hall' ? unseenLive(state, view.look, live) : [];
   const sized = size.width > 0 && size.height > 0;

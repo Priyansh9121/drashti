@@ -1,11 +1,6 @@
 import { create } from 'zustand';
 import type { Announcement } from '../../../../shared/announcements';
-import type {
-  RemoteInputs,
-  RemoteMidi,
-  RemoteScreens,
-  RemoteWindows,
-} from '../../../../shared/network-desktop';
+import type { RemoteInputs, RemoteMidi, RemoteScreens } from '../../../../shared/network-desktop';
 import type { ScreenSwitch } from '../../../../shared/screen-switches';
 import { api } from '../device';
 import { onListsChanged, onOnline } from '../feed';
@@ -38,9 +33,6 @@ interface DesktopView {
   askingOff: ScreenSwitch | null;
   /** Media's video inputs and the computer's cameras (null until read). */
   inputs: RemoteInputs | null;
-  /** The other apps' windows as last listed (null until looked for), and whether a look is on its way. */
-  windows: RemoteWindows | null;
-  lookingForWindows: boolean;
   /** MIDI as the computer has it (Session 54; null until read). */
   midi: RemoteMidi | null;
   /** The announcements waiting and showing (Session 54; null until read). */
@@ -61,8 +53,6 @@ export const useDesktop = create<DesktopView>(() => ({
   mine: false,
   askingOff: null,
   inputs: null,
-  windows: null,
-  lookingForWindows: false,
   midi: null,
   queue: null,
 }));
@@ -127,7 +117,7 @@ export async function decideQueue(path: string, body?: unknown): Promise<boolean
 }
 
 export function openSheet(sheet: DesktopSheet): void {
-  useDesktop.setState({ sheet, problem: null, ...(sheet !== 'screens' ? { windows: null } : {}) });
+  useDesktop.setState({ sheet, problem: null });
   if (sheet === 'screens') void loadScreens();
   else if (sheet === 'inputs' || sheet === 'pip') void loadInputs();
   else if (sheet === 'midi') void loadMidi();
@@ -151,16 +141,6 @@ export async function changeInputs(path: string, body?: unknown): Promise<boolea
   }
   useDesktop.setState({ inputs: { inputs: r.inputs, access: r.access, cameras: r.cameras } });
   return true;
-}
-
-/** The other apps' windows, as the computer lists them now (Show a Window…'s list, by name). */
-export async function lookForWindows(): Promise<void> {
-  if (useDesktop.getState().lookingForWindows) return;
-  useDesktop.setState({ lookingForWindows: true, problem: null });
-  const r = await api<{ windows: RemoteWindows }>('/api/v1/windows');
-  useDesktop.setState({ lookingForWindows: false });
-  if (r.ok) useDesktop.setState({ windows: r.windows });
-  else useDesktop.setState({ problem: r.message });
 }
 
 export function closeSheet(): void {

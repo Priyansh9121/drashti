@@ -132,15 +132,13 @@ export const DEVICE_OPS = {
   'screens.identify': ['remote'],
   switch: ['remote'],
   /**
-   * Media's video inputs (named, changed, removed; put up with the command showInput) and Show a Window… (the other
-   * apps' windows by name, one put up by its id in that list), Pro Mode's as in the window (Session 54).
+   * Media's video inputs (named, changed, removed; put up with the command showInput), Pro Mode's as in the window
+   * (Session 54).
    */
   inputs: ['remote'],
   'input.add': ['remote'],
   'input.change': ['remote'],
   'input.remove': ['remote'],
-  windows: ['remote'],
-  'window.show': ['remote'],
   /**
    * The library's changes (Session 54), as the window makes them: a presentation from words, presentations and
    * playlists deleted and put back (the phone's Undo), a playlist made or renamed, items added from the library (by
@@ -281,9 +279,9 @@ export const REMOTE_COMMANDS = [
   // A video input up as the background, by its id in this computer's list (Session 54, the phone as a full Drashti:
   // Media's click), Pro Mode's (the engine refuses it in Simple Mode).
   'showInput',
-  // The picture-in-picture box's setup (Session 54, the phone as a full Drashti): what it holds (by its id: an input
-  // in this computer's list, a Media file, a window in the list just offered, or the slides), Swap and its place, as
-  // Picture in Picture… does; Pro Mode's (the engine refuses them in Simple Mode). Take off is hidePip, above.
+  // The picture-in-picture box's setup (Session 54, the phone as a full Drashti): what it holds (by its id: an input in
+  // this computer's list, a Media file or the slides), Swap and its place, as Picture in Picture… does; Pro Mode's (the
+  // engine refuses them in Simple Mode). Take off is hidePip, above.
   'showPip',
   'swapPip',
   'placePip',

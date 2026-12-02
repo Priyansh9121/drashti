@@ -113,9 +113,6 @@ export const PHONE_OPS_IN_SIMPLE_MODE: Readonly<Record<DeviceOp, InSimpleMode>> 
   'input.add': 'pro',
   'input.change': 'pro',
   'input.remove': 'pro',
-  // Show a Window… is Pro Mode's, its list too (the lock refuses both).
-  windows: 'pro',
-  'window.show': 'pro',
   'library.new': 'pro',
   'library.remove': 'pro',
   'library.restore': 'pro',

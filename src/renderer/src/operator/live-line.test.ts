@@ -72,7 +72,7 @@ describe('LIVE’s line in the top bar, LIVE said once (alpha.24, livesay)', () 
     expect(line(emptyLayers())).toEqual({ onAir: false, text: 'Nothing live' });
   });
 
-  it('says LIVE and names a background up alone: a picture, a video, a colour, a video input, a window, a stream link', () => {
+  it('says LIVE and names a background up alone: a picture, a video, a colour, a video input', () => {
     expect(line(picture('pic'))).toEqual({ onAir: true, text: 'Live: Picture · Placeholder backdrop' });
     expect(
       line(
@@ -108,19 +108,6 @@ describe('LIVE’s line in the top bar, LIVE said once (alpha.24, livesay)', () 
         }),
       ),
     ).toEqual({ onAir: true, text: 'Live: Video input · Placeholder input' });
-    expect(
-      line(
-        layers({
-          background: { kind: 'window', sourceId: 'window:1:0', name: 'Placeholder window', startedAt: 1 },
-        }),
-      ),
-    ).toEqual({ onAir: true, text: 'Live: Window · Placeholder window' });
-    expect(
-      line(layers({ background: { kind: 'link', linkId: 'l', name: 'YouTube live', startedAt: 1 } })),
-    ).toEqual({
-      onAir: true,
-      text: 'Live: Stream link · YouTube live',
-    });
   });
 
   it('says LIVE and names the picture-in-picture box up alone, with what it holds', () => {

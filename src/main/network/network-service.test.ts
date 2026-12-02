@@ -661,7 +661,6 @@ describe('the network in the main process', () => {
     const send = (args: Record<string, unknown>) => fromController(service, 'command', args).status;
     const sent = [
       { type: 'showPip', source: { kind: 'slides' } },
-      { type: 'showPip', source: { kind: 'window', id: 'window:4021:0' } },
       { type: 'showPip', source: { kind: 'input', inputId: 'in-1' } },
       { type: 'showPip', source: { kind: 'media', mediaId: 'placeholder-video' }, place: DEFAULT_PIP_PLACE },
       { type: 'swapPip' },
@@ -678,6 +677,8 @@ describe('the network in the main process', () => {
     // Never a file or an address for what it holds: refused before the engine hears of it.
     expect(send({ type: 'showPip', source: { kind: 'media', path: '/placeholder/file.mp4' } })).toBe(400);
     expect(send({ type: 'showPip', source: { kind: 'window', url: 'https://example.com' } })).toBe(400);
+    // Nor another app's window (Show a Window…, removed after alpha.25): not a source any more.
+    expect(send({ type: 'showPip', source: { kind: 'window', id: 'window:4021:0' } })).toBe(400);
     // A Stage device: none of it.
     const stage = service.pairForCheck('stage', 'Placeholder stage').id;
     expect(
@@ -1084,12 +1085,10 @@ describe('the network in the main process', () => {
       'screens.change',
       'screens.displayJob',
       'screens.remove',
-      // Media's video inputs and Show a Window… (Session 54), Pro Mode's as in the window.
+      // Media's video inputs (Session 54), Pro Mode's as in the window.
       'input.add',
       'input.change',
       'input.remove',
-      'windows',
-      'window.show',
       // The library's changes (Session 54), as the window's are.
       'library.new',
       'library.remove',

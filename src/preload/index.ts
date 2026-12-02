@@ -702,23 +702,6 @@ const bridge: DrashtiBridge = {
     useBroadcast: (profileId, broadcastId) => invoke(IPC.youtube.useBroadcast, profileId, broadcastId),
     endBroadcast: (profileId) => invoke(IPC.youtube.endBroadcast, profileId),
   },
-  liveLink: {
-    show: (link) => invoke(IPC.liveLink.show, link),
-    stop: () => invoke(IPC.liveLink.stop),
-    status: () => invoke(IPC.liveLink.status),
-    last: () => invoke(IPC.liveLink.last),
-    join: (linkId) => invoke(IPC.liveLink.join, linkId),
-    onChanged: (listener) => on(IPC.liveLink.changed, listener),
-  },
-  liveWindow: {
-    list: () => invoke(IPC.liveWindow.list),
-    show: (id) => invoke(IPC.liveWindow.show, id),
-    access: () => invoke(IPC.liveWindow.access),
-    status: () => invoke(IPC.liveWindow.status),
-    onChanged: (listener) => on(IPC.liveWindow.changed, listener),
-    ask: (sourceId) => invoke(IPC.liveWindow.ask, sourceId),
-    ended: (sourceId) => invoke(IPC.liveWindow.ended, sourceId),
-  },
   videoInputs: {
     list: () => invoke(IPC.videoInputs.list),
     onChanged: (listener) => on(IPC.videoInputs.changed, listener),

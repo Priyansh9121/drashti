@@ -71,13 +71,13 @@ export const pipPlaceSchema: z.ZodType<PipPlace> = z.object({
 
 /**
  * What the operator asks the box to hold (Session 50): the main process looks up a video input by its id in this
- * computer's list, and a window by its id among the windows Show a Window… just offered, never a page's own.
+ * computer's list, never a page's own. (A window, by Show a Window…'s id, was removed after alpha.25: refused as
+ * not a command.)
  */
 const pipSourceChoice = z.discriminatedUnion('kind', [
   z.object({ kind: z.literal('slides') }),
   z.object({ kind: z.literal('media'), mediaId: id }),
   z.object({ kind: z.literal('input'), inputId: id }),
-  z.object({ kind: z.literal('window'), id: z.string().min(1).max(200) }),
 ]);
 
 /** An audio playlist as the main process reads it from the library (its tracks in play order). */

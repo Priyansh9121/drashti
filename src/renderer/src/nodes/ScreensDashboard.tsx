@@ -437,7 +437,7 @@ export function ScreensDashboard({ simple, onSetUp }: { simple: boolean; onSetUp
   const error = useNodes((s) => s.error);
   const snapshot = useScreens((s) => s.snapshot);
   const now = useNow(2000);
-  // Another app's window (Session 48) or a video input (Session 50): on this computer's screens only.
+  // A video input (Session 50): on this computer's screens only.
   const background = useEngine((s) => s.state?.layers.background ?? null);
   const onlyHere = thisComputerOnly(background);
   // The same in the picture-in-picture box (Session 50).

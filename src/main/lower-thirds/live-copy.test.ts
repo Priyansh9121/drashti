@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from 'vitest';
+import { describe, expect, it } from 'vitest';
 import type { Layers } from '../../shared/engine/state';
 import type { ScreenConfig, ScreenGroupConfig } from '../../shared/screens';
 import {
@@ -12,7 +12,6 @@ import {
   liveCopyContext,
   liveCopyOptions,
   liveCopyQuery,
-  linkJoinFor,
   stoppedHallHere,
   unseenInCopy,
 } from './live-copy';
@@ -294,16 +293,6 @@ describe('a hall screen here stopped', () => {
   });
 });
 
-describe('a stream link and the copy (lead 2, N5)', () => {
-  it('the copy is never given a place in a stream link: its player never loads it; every other page joins as before', () => {
-    const join = vi.fn(() => ({ segment: 7, startAt: 100 }));
-    expect(linkJoinFor(true, join)).toBeNull();
-    expect(join).not.toHaveBeenCalled();
-    expect(linkJoinFor(false, join)).toEqual({ segment: 7, startAt: 100 });
-    expect(join).toHaveBeenCalledTimes(1);
-  });
-});
-
 describe('what the copy cannot draw', () => {
   const layers = (more: Partial<Pick<Layers, 'background' | 'pip'>>): Pick<Layers, 'background' | 'pip'> => ({
     background: null,
@@ -313,7 +302,7 @@ describe('what the copy cannot draw', () => {
   const pip = (source: NonNullable<Layers['pip']>['source']) =>
     ({ source, place: {}, swapped: false, shownAt: 0 }) as unknown as NonNullable<Layers['pip']>;
 
-  it('a video input or another app’s window, as the background or in the picture-in-picture box; nothing else', () => {
+  it('a video input, as the background or in the picture-in-picture box; nothing else', () => {
     expect(unseenInCopy(layers({}))).toEqual([]);
     expect(unseenInCopy(layers({ background: { kind: 'color', color: '#000000' } }))).toEqual([]);
     expect(
@@ -323,20 +312,6 @@ describe('what the copy cannot draw', () => {
         }),
       ),
     ).toEqual([]);
-    // A stream link (lead 2, N5): never played by the copy (a second player and decode on the show computer).
-    expect(
-      unseenInCopy(
-        layers({ background: { kind: 'link', linkId: 'l', name: 'Placeholder link', startedAt: 0 } }),
-      ),
-    ).toEqual(['link']);
-    expect(
-      unseenInCopy(
-        layers({
-          background: { kind: 'link', linkId: 'l', name: 'Placeholder link', startedAt: 0 },
-          pip: pip({ kind: 'input', inputId: 'i', name: 'Input 1', device: 'fake' }),
-        }),
-      ),
-    ).toEqual(['link', 'input']);
     expect(
       unseenInCopy(
         layers({
@@ -351,34 +326,27 @@ describe('what the copy cannot draw', () => {
         }),
       ),
     ).toEqual(['input']);
-    expect(
-      unseenInCopy(
-        layers({
-          background: { kind: 'window', sourceId: 'window:1:0', name: 'Placeholder app', startedAt: 0 },
-        }),
-      ),
-    ).toEqual(['window']);
     expect(unseenInCopy(layers({ pip: pip({ kind: 'slides' }) }))).toEqual([]);
     expect(unseenInCopy(layers({ pip: pip({ kind: 'media', mediaId: 'm', media: 'image' }) }))).toEqual([]);
     expect(
       unseenInCopy(layers({ pip: pip({ kind: 'input', inputId: 'i', name: 'Input 1', device: 'fake' }) })),
     ).toEqual(['input']);
+    // In both places: said once.
     expect(
       unseenInCopy(
         layers({
-          background: { kind: 'window', sourceId: 'window:1:0', name: 'Placeholder app', startedAt: 0 },
+          background: {
+            kind: 'input',
+            inputId: 'i',
+            name: 'Input 1',
+            device: 'fake',
+            fit: 'fit',
+            startedAt: 0,
+          },
           pip: pip({ kind: 'input', inputId: 'i', name: 'Input 1', device: 'fake' }),
         }),
       ),
-    ).toEqual(['window', 'input']);
-    expect(
-      unseenInCopy(
-        layers({
-          background: { kind: 'window', sourceId: 'window:1:0', name: 'Placeholder app', startedAt: 0 },
-          pip: pip({ kind: 'window', sourceId: 'window:2:0', name: 'Placeholder app 2' }),
-        }),
-      ),
-    ).toEqual(['window']);
+    ).toEqual(['input']);
   });
 });
 

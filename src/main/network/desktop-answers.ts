@@ -15,11 +15,8 @@ import {
   type RemoteInputs,
   type RemoteMidi,
   type RemoteScreens,
-  type RemoteWindows,
-  SCREEN_RECORDING_AT_COMPUTER,
   SWITCH_ASKS_FIRST,
 } from '../../shared/network-desktop';
-import type { LiveWindowResult, WindowList } from '../../shared/live-window';
 import {
   type CameraAccess,
   VIDEO_INPUT_DEVICE_MAX,
@@ -103,12 +100,6 @@ export interface DesktopInputs {
   remove(id: unknown): VideoInputResult;
 }
 
-/** Show a Window… (live-window-service.ts): the other apps' windows, and one of those just listed put up. */
-export interface DesktopWindows {
-  list(): Promise<WindowList>;
-  show(id: string): LiveWindowResult;
-}
-
 /**
  * The library's changes (Session 54): a presentation made from words, presentations and playlists deleted and put
  * back (a phone's Undo), a playlist made or renamed, and items added (from the library, by id), moved and taken out
@@ -161,7 +152,6 @@ export interface DesktopActs {
   screens: DesktopScreens;
   switches: DesktopSwitches;
   inputs: DesktopInputs;
-  windows: DesktopWindows;
   /** The library's changes (left out, a test of something else: a phone cannot). */
   library?: DesktopLibrary;
   /** MIDI (left out, a test of something else: a phone cannot). */
@@ -205,8 +195,6 @@ export type DesktopOp =
   | 'input.add'
   | 'input.change'
   | 'input.remove'
-  | 'windows'
-  | 'window.show'
   | 'library.new'
   | 'library.remove'
   | 'library.restore'
@@ -246,7 +234,7 @@ export const LIBRARY_OPS = [
 export type LibraryOp = (typeof LIBRARY_OPS)[number];
 const isLibraryOp = (op: string): op is LibraryOp => LIBRARY_OPS.some((entry) => entry === op);
 
-/** The ops that read only (all others are limited per phone; the windows' list too, which takes the computer a while). */
+/** The ops that read only (all others are limited per phone). */
 const READS: ReadonlySet<DesktopOp> = new Set(['screens', 'inputs', 'midi', 'queue', 'stage.layouts']);
 
 const ok = (body: Record<string, unknown> = {}): DeviceAnswer => ({
@@ -296,7 +284,6 @@ const inputChange = z
   })
   .strict();
 const inputRef = z.object({ inputId: idSchema }).strict();
-const windowRef = z.object({ id: z.string().min(1).max(200) }).strict();
 // The library's (Session 54): names and words as the window's requests take them, things by their ids only, at most
 // 50 at once from a phone; what is added to a playlist is a presentation or a file of Media's, never a path.
 // Cleaned as Rename… cleans a name (C15, FT-3): one with nothing visible is a bad request here, in the name rule's
@@ -522,17 +509,6 @@ export class DesktopAnswers {
       case 'input.change':
       case 'input.remove':
         return this.input(op, args, who);
-      case 'windows':
-        // Looked for in a while: answered by windows(), never here.
-        return deny(400, 'Drashti answers that in a moment.');
-      case 'window.show': {
-        const a = windowRef.safeParse(args);
-        if (!a.success) return deny(400, 'Which window?');
-        const shown = this.acts.windows.show(a.data.id);
-        if (!shown.ok) return deny(409, shown.message);
-        this.ctx.log(`Network: ${who} put another app’s window up as the background`);
-        return ok({});
-      }
       case 'midi':
       case 'midi.device':
       case 'midi.forget':
@@ -777,24 +753,6 @@ export class DesktopAnswers {
     const a = inputRef.safeParse(args);
     if (!a.success) return deny(400, 'Which video input?');
     return done(inputs.remove(a.data.inputId), 'removed a video input');
-  }
-
-  /**
-   * The other apps' windows, as Show a Window… lists them (the list a window is then put up from): by name, never a
-   * picture of them. macOS's Screen Recording is the computer's to allow, and said so.
-   */
-  async windows(device: { id: string }): Promise<DeviceAnswer> {
-    if (!this.changes.take(device.id))
-      return deny(429, 'Too many changes at once: wait a moment, then try again.');
-    const list = await this.acts.windows.list();
-    const windows: RemoteWindows = list.ok
-      ? { ok: true, windows: list.windows.map(({ id, name }) => ({ id, name })) }
-      : {
-          ok: false,
-          reason: list.reason,
-          message: list.reason === 'permission' ? SCREEN_RECORDING_AT_COMPUTER : list.message,
-        };
-    return ok({ windows });
   }
 
   /** Audience or Stage off or on, as the window turns it: off asks first (answered on the phone), Simple Mode only on. */

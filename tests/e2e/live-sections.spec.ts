@@ -29,12 +29,6 @@ const SECTIONS = [
   { title: 'Chat', id: 'chat', shows: (s: Locator) => s.getByTestId('chat-contents') },
   { title: 'Timers', id: 'timers', shows: (s: Locator) => s.getByTestId('open-calendar') },
   { title: 'Lower Thirds', id: 'lower-thirds', shows: (s: Locator) => s.getByTestId('lower-third-new') },
-  { title: 'Show a Window', id: 'show-a-window', shows: (s: Locator) => s.getByTestId('show-a-window') },
-  {
-    title: 'Show a Stream Link',
-    id: 'show-a-stream-link',
-    shows: (s: Locator) => s.getByTestId('show-a-stream-link'),
-  },
   { title: 'Video inputs', id: 'video-inputs', shows: (s: Locator) => s.getByTestId('add-video-input') },
   {
     title: 'Picture in Picture',

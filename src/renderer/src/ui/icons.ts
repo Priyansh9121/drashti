@@ -27,7 +27,7 @@ export { ListChecks, Pin, PinOff } from 'lucide-react';
 export { Group, Heart, Star, Table2, Ungroup } from 'lucide-react';
 // Pictures (Session 55, Part 5): the Picture editor's Crop, Turn and Flip, and Save picture….
 export { Crop, FlipHorizontal2, FlipVertical2, ImageDown } from 'lucide-react';
-// Zoom both ways (Session 48): another app's window on the screens, and the window for Zoom to share.
+// The window for Zoom to share (Session 48), and the Stage preview's own window (alpha.22).
 export { AppWindow, ScreenShare } from 'lucide-react';
 // Picture in picture (Session 50): the box on the screens, and its Swap.
 export { ArrowLeftRight, PictureInPicture2 } from 'lucide-react';
