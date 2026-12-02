@@ -122,7 +122,11 @@ async function tabTo(page: Page, found: (f: Focus) => boolean, max = 200): Promi
   );
 }
 
-/** Tab once round the whole window (until the first stop comes again); every stop. */
+/**
+ * Tab once round the whole window (until the first stop comes again); every stop. The tool rail is one Tab stop, a
+ * toolbar whose tools the arrows, Home and End move between (ToolRail.tsx), so where Tab lands on it its tools are
+ * walked with those keys, each a stop of its own: every tool is checked as every other stop is.
+ */
 async function tabRound(page: Page, max = 400): Promise<Focus[]> {
   const seen: Focus[] = [];
   for (let i = 0; i < max; i++) {
@@ -132,9 +136,23 @@ async function tabRound(page: Page, max = 400): Promise<Focus[]> {
     const first = seen[0];
     if (f.name === first?.name && f.testid === first.testid && f.region === first.region && seen.length > 3)
       return seen;
-    seen.push(f);
+    if (f.testid.startsWith('tool-rail-')) seen.push(...(await railWalk(page)));
+    else seen.push(f);
   }
   return seen;
+}
+
+/** The tool rail's tools by its own keys: Home to the first, then ArrowDown until it comes round to the first again. */
+async function railWalk(page: Page): Promise<Focus[]> {
+  const tools: Focus[] = [];
+  await page.keyboard.press('Home');
+  for (let i = 0; i < 40; i++) {
+    const f = await focusOf(page);
+    if (!f || tools.some((tool) => tool.testid === f.testid)) return tools;
+    tools.push(f);
+    await page.keyboard.press('ArrowDown');
+  }
+  throw new Error(`The tool rail never came round: ${tools.map((tool) => tool.testid).join(' | ')}`);
 }
 
 /** The regions in the order the keyboard first reaches them (the slides' region is named after what it shows). */
@@ -167,6 +185,11 @@ test('Pro Mode: the keyboard goes through the window as it is laid out, its focu
   await win.reload();
   await operatorReady(win);
   const stops = await tabRound(win);
+  // The tool rail: its one Tab stop walked by its own keys reaches every Pro tool once, in the rail's order.
+  expect(
+    stops.filter((s) => s.testid.startsWith('tool-rail-')).map((s) => s.testid),
+    'the tool rail, walked by its own keys',
+  ).toEqual(EXPECTED_LIVE_TOOLS.map((tool) => `tool-rail-${tool.id}`));
   expect(stops.length).toBeGreaterThan(30);
   // Every stop shows where the keyboard is, and can be seen (scrolled to if need be).
   expect(
