@@ -42,15 +42,38 @@ export interface PcmPacketStamp {
 }
 
 /**
- * The longest a packet was held between its post and its arrival (mount's R1b,
- * S/proposals/avfade27-test-migration.md). RED: R1's judgement as shipped, the longest wait between arrivals,
- * which also counts up to one render's wait.
+ * The longest a packet was held between its post by the sound page's worker (stage 3) and its arrival at the
+ * encoder's stand-in, matched by ordinal (mount's R1b, S/proposals/avfade27-test-migration.md): what
+ * pipeline-receive-stall.test.ts proves unheard, with no render's wait in it. Every packet whose hold
+ * overlaps the long frame, `from` to `to` on the wall clock, counts. It fails closed: no frame, no packet in it, an
+ * arrival in it with no known post, or one before its post is an error; a packet posted by the frame's end
+ * that never came (since the first one the stand-in recorded, or in the frame) is an endless hold.
  */
 export function longestPcmHold(
-  _posts: readonly PcmPacketStamp[],
+  posts: readonly PcmPacketStamp[],
   arrivals: readonly PcmPacketStamp[],
   from: number,
   to: number,
 ): number {
-  return longestPcmWait(arrivals.map((a) => ({ wall: a.wall, mono: a.wall })), from, to);
+  if (!Number.isFinite(from) || !Number.isFinite(to) || to <= from)
+    throw new Error(`No long frame to judge the PCM by (from ${String(from)} to ${String(to)})`);
+  const posted = new Map(posts.map((p) => [p.ordinal, p.wall]));
+  const arrived = new Set<number>();
+  let longest = Number.NEGATIVE_INFINITY;
+  for (const a of arrivals) {
+    arrived.add(a.ordinal);
+    if (a.wall < from) continue;
+    const at = posted.get(a.ordinal);
+    if (at === undefined)
+      throw new Error(`Packet ${String(a.ordinal)} came in the long frame with no known post`);
+    if (a.wall < at) throw new Error(`Packet ${String(a.ordinal)} came before its post`);
+    if (at <= to) longest = Math.max(longest, a.wall - at);
+  }
+  const first = Math.min(...arrived);
+  for (const p of posts)
+    if (p.wall <= to && (p.ordinal >= first || p.wall >= from) && !arrived.has(p.ordinal))
+      return Number.POSITIVE_INFINITY;
+  if (longest === Number.NEGATIVE_INFINITY)
+    throw new Error('No packet in the long frame to judge the PCM by');
+  return longest;
 }
