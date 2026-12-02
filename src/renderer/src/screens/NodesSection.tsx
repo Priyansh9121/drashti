@@ -34,7 +34,7 @@ function useSecondsLeft(until: number): number {
   return Math.max(0, Math.round((until - now) / 1000));
 }
 
-function PairingCard({ pairing }: { pairing: NodePairingOffer }) {
+export function PairingCard({ pairing }: { pairing: NodePairingOffer }) {
   const left = useSecondsLeft(pairing.expiresAt);
   return (
     <div
