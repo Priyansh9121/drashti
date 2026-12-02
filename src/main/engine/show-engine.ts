@@ -2849,11 +2849,20 @@ export class ShowEngine {
    * A crossfade whose Go is sent but whose blend has not begun (nextskip27): the engine's own Go a second ahead of a
    * playlist's crossfade (QA23-FADE-9), or a press's, up to a second ahead (QFP-5), paused or not. Its item is already
    * live, but nothing has moved on the screens or been heard yet, so a Next then is the operator's Next for that item:
-   * it lands there, never on the item after. From the crossfade's moment on, Next steps on from it as before.
+   * it lands there, never on the item after. From the crossfade's moment on, Next steps on from it as before. Only a
+   * Next that would step the playlist on from that item: a presentation cued or put live over it is Next's (MUST-1).
    */
   private fadeNotBegun(): boolean {
     const fade = this.state.videoCrossfade;
-    return !!fade && fade.durationMs > 0 && (fade.pausedAt ?? this.now()) < fade.at;
+    const { live, cue } = this.state;
+    return (
+      !!fade &&
+      fade.durationMs > 0 &&
+      (fade.pausedAt ?? this.now()) < fade.at &&
+      cue === null &&
+      live.presentationId === null &&
+      live.playlist !== null
+    );
   }
 
   /** Next is being pressed (Session 56): a deck's slide still being prepared waits (showSlide). */
