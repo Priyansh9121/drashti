@@ -20,10 +20,11 @@
     transform: translateX(calc(var(--rise) * -1));
   }
 }
-/* The Library sheet leaves in Calm as a fold's fade (structure-motion.ts), but it is still a sheet: its copy (motion.ts
-   names it by its test id) takes the operator's sheet exit, never a section's longer fold exit (alpha.24's 120 ms
-   budget, tests/e2e/transient-motion.spec.ts; src/main/structure-sheet-exit.test.ts). */
-[data-leaving='fold'][data-copy-testid='library-sheet'] {
+/* A sheet leaves in Calm as a fold's fade (structure-motion.ts, the Library sheet), but it is still a sheet: its copy
+   (motion.ts marks it with the pace its hook names, never by its test id) takes the operator's sheet exit, never a
+   section's longer fold exit (alpha.24's 120 ms budget, tests/e2e/transient-motion.spec.ts;
+   src/main/structure-sheet-exit.test.ts). */
+[data-leaving='fold'][data-leaving-pace='sheet'] {
   animation-duration: var(--dur-surface-sheet-exit, var(--dur-exit));
 }
 /* An ancestor never moves a show control. A sheet standing aside for a drag never replays its entrance. */

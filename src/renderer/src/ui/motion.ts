@@ -419,6 +419,12 @@ export type Leaving = 'dialog' | 'sheet' | 'pop' | 'notice' | 'fold' | 'fold-liv
 export interface LeavingPlace {
   clip: string;
   background: string;
+  /**
+   * A sheet that leaves as a fold's fade (the Library sheet in Calm, ui/structure-motion.ts) still leaves at a
+   * sheet's pace: its copy says so (data-leaving-pace), and the rule that takes it is keyed on that, never a test id
+   * (structure-motion.css).
+   */
+  pace?: 'sheet';
 }
 
 /** A section's copy sits just over the column, under menus, notices and dialogs. */
@@ -881,6 +887,8 @@ export function leave(
   }
   if (!current()) return;
   copy.dataset['leaving'] = kind;
+  if (!current()) return;
+  if (place?.pace !== undefined) copy.dataset['leavingPace'] = place.pace;
   if (!current()) return;
   // Drawn inside a frame of the node's ancestors up to <body> (frameLike): a look's rules about the column, the zone and
   // the row it sat in reach it there as they reach it in the page.
