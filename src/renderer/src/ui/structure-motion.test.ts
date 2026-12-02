@@ -1,9 +1,23 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { rowTops, settleRow, slideRows } from './motion';
-import { beginDragFeedback, trackStructuralPointer } from './structure-motion';
+import { beginDragFeedback, trackStructuralPointer, useListMotion } from './structure-motion';
 
 const clock = vi.hoisted(() => ({ sinceShow: 5000 }));
 vi.mock('../engine/show-changed', () => ({ sinceShowChanged: () => clock.sinceShow }));
+// useListMotion's own hooks, run as a render runs them: its ref kept from one render to the next, its layout effect
+// after the render (no DOM and no React renderer in these tests).
+const hooks = vi.hoisted(() => ({
+  refs: [] as { current: unknown }[],
+  at: 0,
+  effects: [] as (() => void)[],
+}));
+vi.mock('react', async (importOriginal) => ({
+  ...(await importOriginal<Record<string, unknown>>()),
+  useRef: (initial: unknown) => (hooks.refs[hooks.at++] ??= { current: initial }),
+  useLayoutEffect: (effect: () => void) => {
+    hooks.effects.push(effect);
+  },
+}));
 
 class Node extends EventTarget {
   dataset: Record<string, string> = {};
@@ -400,5 +414,114 @@ describe('drop feedback is drawn only where the drop will be taken (review S2 of
   it('hears nothing once the drag is over', () => {
     beginDragFeedback(new Node() as unknown as HTMLElement)();
     expect(heard).toEqual([]);
+  });
+});
+
+describe('a long list measures its rows only when they can have moved, never on a scroll (review S3 of s60-motion)', () => {
+  const ROW = 40;
+  class Row extends Node {
+    constructor(readonly id: string) {
+      super();
+    }
+    override getAttribute(name: string) {
+      return name === 'data-structure-row' ? this.id : null;
+    }
+  }
+  let made: Map<string, Row>;
+  const rowOf = (id: string): Row => {
+    const row = made.get(id) ?? new Row(id);
+    made.set(id, row);
+    return row;
+  };
+  // What a virtual list draws: the rows in view, each at its place in `order`, the list itself `listTop` down the window.
+  const draw = (list: Node, order: readonly string[], scrollTop: number, listTop = 100) => {
+    list.top = listTop;
+    list.scrollTop = scrollTop;
+    const first = Math.floor(scrollTop / ROW);
+    list.children = order.slice(first, first + 30).map((id, i) => {
+      const row = rowOf(id);
+      row.top = listTop + (first + i) * ROW - scrollTop;
+      row.parentElement = list;
+      return row;
+    });
+  };
+  // One render of a list component that uses it, its layout effect included.
+  const ListRender = (list: Node, ids: readonly string[], view: string, layout: object) => {
+    hooks.at = 0;
+    hooks.effects = [];
+    useListMotion({ current: list as unknown as HTMLElement }, ids, view, 'data-structure-row', layout);
+    for (const effect of hooks.effects) effect();
+  };
+  const names = (count: number) => Array.from({ length: count }, (_, i) => `p${String(i)}`);
+  beforeEach(() => {
+    hooks.refs = [];
+    made = new Map();
+  });
+  afterEach(() => vi.restoreAllMocks());
+
+  it('reads no row and walks no id while a 5,000-row list only scrolls', () => {
+    const order = names(5000);
+    // Every read of one of the list's ids, by place.
+    let walked = 0;
+    const ids = new Proxy(order, {
+      get(target, key, receiver) {
+        if (typeof key === 'string' && /^\d+$/u.test(key)) walked += 1;
+        return Reflect.get(target, key, receiver) as unknown;
+      },
+    });
+    const layout = {};
+    const list = new Node();
+    draw(list, order, 0);
+    ListRender(list, ids, 'presentations', layout);
+    const reads = vi.spyOn(Node.prototype, 'getBoundingClientRect');
+    walked = 0;
+    // A scroll to row 100, a row at a time: each scroll is a render of the list (its view state), nothing else changed.
+    for (let scrollTop = ROW; scrollTop <= 100 * ROW; scrollTop += ROW) {
+      draw(list, order, scrollTop);
+      ListRender(list, ids, 'presentations', layout);
+    }
+    expect(reads).not.toHaveBeenCalled();
+    expect(walked).toBe(0);
+  });
+
+  it('measures again once its members, its view or its rows’ layout change', () => {
+    const order = names(100);
+    const list = new Node();
+    draw(list, order, 0);
+    ListRender(list, order, 'presentations', {});
+    const reads = vi.spyOn(Node.prototype, 'getBoundingClientRect');
+    const fewer = order.slice(1);
+    draw(list, fewer, 0);
+    const layout = {};
+    ListRender(list, fewer, 'presentations', layout);
+    expect(reads.mock.calls.length, 'a member gone').toBeGreaterThan(0);
+    reads.mockClear();
+    ListRender(list, fewer, 'books', layout);
+    expect(reads.mock.calls.length, 'another view').toBeGreaterThan(0);
+    reads.mockClear();
+    // The chosen row taller (Add to playlist under it), nothing else changed.
+    ListRender(list, fewer, 'books', {});
+    expect(reads.mock.calls.length, 'its rows’ layout').toBeGreaterThan(0);
+  });
+
+  it('glides a row by its own move only, after the list scrolled and itself moved down the window', () => {
+    const order = names(100);
+    const layout = {};
+    const list = new Node();
+    draw(list, order, 0);
+    ListRender(list, order, 'presentations', layout);
+    draw(list, order, 10 * ROW);
+    ListRender(list, order, 'presentations', layout);
+    // Something above the list grew: the list lies 40 px lower, its rows where they were in it.
+    draw(list, order, 10 * ROW, 140);
+    ListRender(list, order, 'presentations', layout);
+    // The first presentation is removed elsewhere (the list not in use): every row after it moves up one row.
+    const fewer = order.slice(1);
+    draw(list, fewer, 10 * ROW, 140);
+    ListRender(list, fewer, 'presentations', {});
+    expect(rowOf('p15').animations.at(-1)?.frames).toEqual([
+      { transform: `translateY(${String(ROW)}px)` },
+      { transform: 'none' },
+    ]);
   });
 });

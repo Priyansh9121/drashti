@@ -118,6 +118,8 @@ export function useListMotion(
   ids: readonly string[],
   view: string,
   attribute = 'data-structure-row',
+  // A virtual list's own row layout (taken, not yet used: every render measures its rows).
+  _layout?: object,
 ): void {
   const previous = useRef<{
     list: HTMLElement;
