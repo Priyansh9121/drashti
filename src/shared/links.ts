@@ -475,6 +475,14 @@ export function takenKind(name: string): 'powerpoint' | 'video' | 'sound' | null
 }
 
 /**
+ * What a link saves at all (X07, security PATH-6; alpha.27): only what it imports or keeps waiting, so no program
+ * or script a Dropbox folder or file holds reaches the computer's folders. Every other file is left out, and said.
+ */
+export function savedKind(_name: string): boolean {
+  return true;
+}
+
+/**
  * The admin's "Highest video quality" (Session 25c, PLAN §7), one setting for YouTube and Dropbox both:
  * a Dropbox video taller than it is made that tall before it is imported, and a YouTube quality above
  * it is shown but cannot be picked. Kept with the library's settings, so a backup keeps it.

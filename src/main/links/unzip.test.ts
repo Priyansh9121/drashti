@@ -42,15 +42,17 @@ describe('unpacking a Dropbox folder (a zip) safely', () => {
     expect(result.ok).toBe(true);
     if (!result.ok) return;
     expect(result.folder).toBe(join(dir, 'Placeholder folder'));
-    expect(listed(result.folder)).toEqual(['Placeholder deck.pptx', 'Videos/clip.mp4', 'notes.txt']);
+    // X07 (C): only what a link takes in or keeps waiting; the text file is left out, and named.
+    expect(listed(result.folder)).toEqual(['Placeholder deck.pptx', 'Videos/clip.mp4']);
     expect(result.files.map((f) => relative(result.folder, f).split(/[\\/]/u).join('/')).sort()).toEqual([
       'Placeholder deck.pptx',
       'Videos/clip.mp4',
-      'notes.txt',
     ]);
+    expect(result.left).toEqual(['notes.txt']);
     expect(readFileSync(join(result.folder, 'Videos', 'clip.mp4'), 'utf8')).toBe('v'.repeat(4000));
     // Nothing unpacked can be run: no file gets the execute bits.
-    if (process.platform !== 'win32') expect(statSync(join(result.folder, 'notes.txt')).mode & 0o111).toBe(0);
+    if (process.platform !== 'win32')
+      expect(statSync(join(result.folder, 'Placeholder deck.pptx')).mode & 0o111).toBe(0);
     // The zip itself is the caller's to remove; no work folder is left beside it.
     expect(readdirSync(dir).sort()).toEqual(['.drashti-placeholder.part', 'Placeholder folder']);
   });
@@ -158,11 +160,14 @@ describe('unpacking a Dropbox folder (a zip) safely', () => {
     const result = await unpackFolderZip(zip, dir, 'Placeholder Dropbox folder', LIMITS);
     expect(result.ok ? '' : result.message).toBe('');
     if (!result.ok) return;
-    // Every file, in its subfolders, three deep, its name as it was (spaces, Gujarati, Hindi).
-    expect(listed(result.folder)).toEqual(files.map((f) => f.path).sort());
-    for (const f of files)
+    // Every file a link saves, in its subfolders, three deep, its name as it was (spaces, Gujarati, Hindi); the text
+    // file is left out (X07, C).
+    const saved = files.filter((f) => !f.path.endsWith('.txt'));
+    expect(listed(result.folder)).toEqual(saved.map((f) => f.path).sort());
+    for (const f of saved)
       expect(readFileSync(join(result.folder, ...f.path.split('/')), 'utf8')).toBe(f.data);
-    expect(result.files).toHaveLength(files.length);
+    expect(result.files).toHaveLength(saved.length);
+    expect(result.left).toEqual(['Week 2/Read me.txt']);
     expect(readdirSync(dir).sort()).toEqual(['.drashti-dropbox.part', 'Placeholder Dropbox folder']);
   });
 
@@ -251,6 +256,93 @@ describe('unpacking a Dropbox folder (a zip) safely', () => {
     writeFileSync(broken, Buffer.from('not a zip at all'));
     const b = await unpackFolderZip(broken, dir, 'Folder', LIMITS);
     expect(b.ok ? null : b.rule).toBe('damaged');
+  });
+
+  it('saves only what a link takes in or keeps waiting; every other file is left out, and named (X07, C)', async () => {
+    const dir = tmp();
+    const zip = zipFile(dir, [
+      { name: 'a.exe', data: 'placeholder' },
+      { name: 'b.bat', data: 'placeholder' },
+      { name: 'c.lnk', data: 'placeholder' },
+      { name: 'd.command', data: 'placeholder' },
+      { name: 'Mac/e.pkg', data: 'placeholder' },
+      { name: 'Mac/', data: '' },
+      { name: 'f.terminal', data: 'placeholder' },
+      { name: 'g.pptm', data: 'placeholder' },
+      { name: 'Sub: one/h?.ps1', data: 'placeholder' },
+      { name: 'Placeholder deck.pptx', data: 'pptx bytes' },
+      { name: 'Week 1/Handout.PDF', data: 'pdf bytes' },
+      { name: 'Darshan.Jpg', data: 'picture bytes' },
+      { name: 'Bhajan.MP3', data: 'sound bytes' },
+      { name: 'Placeholder notes.pdf.', data: 'pdf bytes' },
+    ]);
+    const result = await unpackFolderZip(zip, dir, 'Placeholder folder', LIMITS);
+    expect(result.ok ? '' : result.message).toBe('');
+    if (!result.ok) return;
+    expect(listed(result.folder)).toEqual(
+      ['Bhajan.MP3', 'Darshan.Jpg', 'Placeholder deck.pptx', 'Placeholder notes.pdf', 'Week 1/Handout.PDF'].sort(),
+    );
+    // Left out by its name as it would have been written (made safe as every name is).
+    expect([...result.left].sort()).toEqual(
+      ['a.exe', 'b.bat', 'c.lnk', 'd.command', 'Mac/e.pkg', 'f.terminal', 'g.pptm', 'Sub_ one/h_.ps1'].sort(),
+    );
+    // No folder made for what was left out, no part of it written, and no work folder left.
+    expect(readdirSync(result.folder).sort()).toEqual(
+      ['Bhajan.MP3', 'Darshan.Jpg', 'Placeholder deck.pptx', 'Placeholder notes.pdf', 'Week 1'].sort(),
+    );
+    expect(readdirSync(dir).sort()).toEqual(['.drashti-placeholder.part', 'Placeholder folder']);
+  });
+
+  it('unpacks a folder of nothing a link saves as an empty folder, and names all it left out (X07, C)', async () => {
+    const dir = tmp();
+    const zip = zipFile(dir, [
+      { name: 'Placeholder setup.exe', data: 'placeholder' },
+      { name: 'Read me.txt', data: 'placeholder words' },
+    ]);
+    const result = await unpackFolderZip(zip, dir, 'Placeholder folder', LIMITS);
+    expect(result.ok ? '' : result.message).toBe('');
+    if (!result.ok) return;
+    expect(listed(result.folder)).toEqual([]);
+    expect(result.files).toEqual([]);
+    expect([...result.left].sort()).toEqual(['Placeholder setup.exe', 'Read me.txt']);
+    expect(readdirSync(dir).sort()).toEqual(['.drashti-placeholder.part', 'Placeholder folder']);
+  });
+
+  it('still refuses the whole zip for a link or a path out of the folder, whatever its kind (X07, C)', async () => {
+    for (const bad of [
+      { name: 'run.exe', data: '/etc/passwd', unixMode: 0o120777 },
+      { name: '../escaped.exe', data: 'x' },
+    ]) {
+      const dir = tmp();
+      const zip = zipFile(dir, [{ name: 'clip.mp4', data: 'x' }, bad]);
+      const result = await unpackFolderZip(zip, dir, 'Folder', LIMITS);
+      expect(result.ok ? null : result.rule, bad.name).toBe(bad.unixMode ? 'link' : 'leave');
+      expect(readdirSync(dir)).toEqual(['.drashti-placeholder.part']);
+    }
+  });
+
+  it('marks each file it writes, before the folder takes its name, and nothing it left out (X07, B)', async () => {
+    const dir = tmp();
+    const zip = zipFile(dir, [
+      { name: 'Videos/clip.mp4', data: 'v' },
+      { name: 'Placeholder setup.exe', data: 'placeholder' },
+      { name: 'Placeholder deck.pptx', data: 'pptx bytes' },
+    ]);
+    const marked: { path: string; there: boolean }[] = [];
+    const result = await unpackFolderZip(zip, dir, 'Placeholder folder', {
+      ...LIMITS,
+      mark: (file) => {
+        marked.push({ path: file, there: existsSync(file) });
+        return Promise.resolve(true);
+      },
+    });
+    expect(result.ok).toBe(true);
+    expect(marked).toHaveLength(2);
+    for (const m of marked) {
+      expect(m.there, m.path).toBe(true);
+      expect(relative(dir, m.path).split(/[\\/]/u)[0], m.path).toMatch(/^\.drashti-unpacking-/u);
+    }
+    expect(marked.map((m) => m.path.split(/[\\/]/u).at(-1)).sort()).toEqual(['Placeholder deck.pptx', 'clip.mp4']);
   });
 
   it('makes names inside the zip safe for Windows too', async () => {

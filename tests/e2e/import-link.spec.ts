@@ -185,10 +185,13 @@ test('Dropbox: a file link and a folder link are pasted and imported from the de
   await pasteLink(win, folderLink('foldAAAAAAAAAAA'));
   await linkFinished(win);
   const folder = join(chosen, 'Placeholder folder');
-  expect(filesIn(folder)).toEqual(['Placeholder deck.pptx', 'Read me.txt', 'Videos/Placeholder 1080p.mp4']);
+  // X07 (C): a link saves only what it takes in or keeps waiting; the text file is left out, and said.
+  expect(filesIn(folder)).toEqual(['Placeholder deck.pptx', 'Videos/Placeholder 1080p.mp4']);
   expect(readFileSync(join(folder, 'Videos', 'Placeholder 1080p.mp4')).equals(full)).toBe(true);
   const notices = win.getByTestId('import-notice');
-  await expect(notices.filter({ hasText: 'Read me.txt' })).toContainText('cannot be imported from a link');
+  await expect(notices.filter({ hasText: 'Read me.txt' })).toContainText(
+    'Not a PowerPoint file (.pptx), an MP4 video or a sound, so it was not imported.',
+  );
   await expect(notices.filter({ hasText: 'Placeholder deck' })).toContainText('no Keynote or PowerPoint');
   await expect.poll(async () => (await listMedia(win)).map((m) => m.name)).toContain('Placeholder 1080p.mp4');
   await expect(win.getByTestId('playlist-title')).toHaveText('Placeholder clip');
@@ -253,14 +256,14 @@ test('Dropbox: a folder zipped as Dropbox zips it (a "/" entry, loose parts, dat
       'Opening video.mp4',
       'Week 1/Decks/Placeholder katha.pptx',
       'Week 1/Videos/Deep folder/પ્રવચન ભાગ 1.mp4',
-      'Week 2/सभा नोट्स.txt',
     ].sort(),
   );
   expect(readFileSync(join(folder, 'Week 1', 'Videos', 'Deep folder', 'પ્રવચન ભાગ 1.mp4')).equals(clip)).toBe(
     true,
   );
+  // X07 (C): the text file is left out of the folder, and said.
   await expect(win.getByTestId('import-notice').filter({ hasText: 'सभा नोट्स.txt' })).toContainText(
-    'cannot be imported from a link',
+    'Not a PowerPoint file (.pptx), an MP4 video or a sound, so it was not imported.',
   );
   await expect(win.getByTestId('import-notice').filter({ hasText: 'Placeholder katha' })).toContainText(
     'no Keynote or PowerPoint',

@@ -131,6 +131,8 @@ export interface LinkServiceDeps {
   }): { id: string; name: string } | null;
   /** Its PDFs and pictures, imported by the one button: each at the end of its folder's part. How many. */
   addToFolderPlaylist?(input: { playlistId: string; runId: string; files: FolderFile[] }): number;
+  /** Marks a saved file as from the internet before it takes its name (X07: zone.ts; tests: a spy). */
+  markFromInternet?(file: string): Promise<unknown>;
 }
 
 type DownloadFolder = { ok: true; folder: string; fallback: boolean } | { ok: false; message: string };

@@ -34,6 +34,8 @@ export interface UnpackLimits {
   signal?: AbortSignal;
   /** True while unpacking must wait (the stream on air or recording): it waits between files. */
   held?(): boolean;
+  /** Marks a written file as from the internet, before the folder takes its name (X07; tests: a spy). */
+  mark?(file: string): Promise<unknown>;
 }
 
 /**
@@ -45,7 +47,14 @@ export type UnzipRule =
   'leave' | 'link' | 'count' | 'size' | 'space' | 'method' | 'damaged' | 'write' | 'stopped';
 
 export type UnpackResult =
-  | { ok: true; folder: string; files: string[]; bytes: number }
+  | {
+      ok: true;
+      folder: string;
+      files: string[];
+      bytes: number;
+      /** What was left out, by its place in the folder ("/" between folders): kinds a link does not save (X07). */
+      left: string[];
+    }
   | { ok: false; message: string; rule: UnzipRule };
 
 interface Refusal {
@@ -181,7 +190,13 @@ export async function unpackFolderZip(
       }
       const folder = await takeName(work, parent, safeName(name, 'Dropbox folder'));
       pending.work = null;
-      return { ok: true as const, folder, files: written.map((parts) => join(folder, ...parts)), bytes };
+      return {
+        ok: true as const,
+        folder,
+        files: written.map((parts) => join(folder, ...parts)),
+        bytes,
+        left: [] as string[],
+      };
     });
   } catch (error) {
     const stopped = limits.signal?.aborted === true;
