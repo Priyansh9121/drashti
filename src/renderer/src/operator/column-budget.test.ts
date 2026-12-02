@@ -1,5 +1,3 @@
-import { readFileSync } from 'node:fs';
-import { join } from 'node:path';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -16,8 +14,17 @@ import { Columns } from './Layout';
  * Windows' frame), with the columns at their first widths.
  */
 
-const ui = join(__dirname, '..');
-const strip = (path: string) => readFileSync(join(ui, path), 'utf8').replace(/\/\*[\s\S]*?\*\//gu, '');
+/** The sources it reads, as text (a renderer's tests have no Node: Vite's raw import, as pip-preview.test.ts's). */
+const SOURCES = import.meta.glob<string>(
+  ['../ui/splitter-targets.css', '../styles/look-depth.css', '../gallery/Gallery.tsx'],
+  { query: '?raw', import: 'default', eager: true },
+);
+const source = (path: string) => {
+  const text = SOURCES[`../${path}`];
+  if (text === undefined) throw new Error(`not read: ${path}`);
+  return text;
+};
+const strip = (path: string) => source(path).replace(/\/\*[\s\S]*?\*\//gu, '');
 
 afterEach(() => {
   vi.unstubAllGlobals();
@@ -266,7 +273,7 @@ describe('the column splitter’s geometry is asked for, never taken from the or
   });
 
   it('the gallery’s example keeps the 4 px its column splitter reaches over', () => {
-    const gallery = readFileSync(join(ui, 'gallery/Gallery.tsx'), 'utf8');
+    const gallery = source('gallery/Gallery.tsx');
     const section = /function SplitterSection\(\) \{[\s\S]*?\n\}\n/u.exec(gallery)?.[0] ?? '';
     const panel = /<div style=\{\{ width \}\} className="([^"]*)"/u.exec(section)?.[1]?.split(' ') ?? [];
     expect(section).toContain('variant="column"');
