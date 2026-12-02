@@ -1,8 +1,10 @@
 import { memo, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import type {
   DragEvent as ReactDragEvent,
+  FocusEvent as ReactFocusEvent,
   KeyboardEvent as ReactKeyboardEvent,
   MouseEvent as ReactMouseEvent,
+  PointerEvent as ReactPointerEvent,
 } from 'react';
 import type { MediaBackground } from '../../../shared/engine/state';
 import { type AudioCue, backgroundCueOf, type BackgroundCue, soundCueOf } from '../../../shared/library';
@@ -163,7 +165,93 @@ export interface SlideRowProps {
   pointAt?: PointAt;
 }
 
-export const SlideRow = memo(function SlideRow({
+/**
+ * The row's handlers, the same functions for its whole life: each calls the parent's latest (a parent makes new ones
+ * each time it draws), so a row draws again only when what it shows changed (responsiveness, owner's item 7: a Next in a
+ * playlist of twenty kirtans drew all of its slide rows, about 2,200 parts, for one row's LIVE).
+ */
+interface RowHandlers {
+  onClick: (e: ReactMouseEvent<HTMLButtonElement>) => void;
+  onDoubleClick: () => void;
+  onContextMenu: (e: ReactMouseEvent<HTMLButtonElement>) => void;
+  onKeyDown: (e: ReactKeyboardEvent<HTMLButtonElement>) => void;
+  onDragStart: (e: ReactDragEvent<HTMLButtonElement>) => void;
+  onPointerEnter: () => void;
+  onPointerLeave: () => void;
+  onPointerDown: (e: ReactPointerEvent<HTMLButtonElement>) => void;
+  onFocus: (e: ReactFocusEvent<HTMLButtonElement>) => void;
+  onBlur: () => void;
+}
+
+export const SlideRow = memo(function SlideRow(props: SlideRowProps) {
+  const latest = useRef(props);
+  useLayoutEffect(() => {
+    latest.current = props;
+  });
+  const [handlers] = useState<RowHandlers>(() => ({
+    onClick: (e) => {
+      latest.current.onClick(e);
+    },
+    onDoubleClick: () => {
+      latest.current.onDoubleClick?.();
+    },
+    onContextMenu: (e) => {
+      latest.current.onContextMenu?.(e);
+    },
+    onKeyDown: (e) => {
+      latest.current.onKeyDown?.(e);
+    },
+    onDragStart: (e) => {
+      latest.current.onDragStart?.(e);
+    },
+    onPointerEnter: () => {
+      const { pointAt } = latest.current;
+      if (pointAt) rowPointer.enter(pointAt);
+    },
+    onPointerLeave: () => {
+      if (latest.current.pointAt) rowPointer.leave();
+    },
+    onPointerDown: (e) => {
+      const { pointAt } = latest.current;
+      if (pointAt && e.button === 0) rowPointer.press(pointAt);
+    },
+    // The keyboard on it (Tab): its focus ring shows; a click's focus is the pointer's.
+    onFocus: (e) => {
+      const { pointAt } = latest.current;
+      if (pointAt && e.currentTarget.matches(':focus-visible')) rowPointer.focus(pointAt);
+    },
+    onBlur: () => {
+      if (latest.current.pointAt) rowPointer.blur();
+    },
+  }));
+  const { onClick, onDoubleClick, onContextMenu, onKeyDown, onDragStart, pointAt, ...shown } = props;
+  return (
+    <SlideRowBody
+      {...shown}
+      handlers={handlers}
+      opens={onDoubleClick !== undefined}
+      menu={onContextMenu !== undefined}
+      keys={onKeyDown !== undefined}
+      drags={onDragStart !== undefined}
+      points={pointAt !== undefined}
+    />
+  );
+});
+
+type SlideRowBodyProps = Omit<
+  SlideRowProps,
+  'onClick' | 'onDoubleClick' | 'onContextMenu' | 'onKeyDown' | 'onDragStart' | 'pointAt'
+> & {
+  handlers: RowHandlers;
+  /** It has a double click, a menu, keys of its own, a drag, a slide it points at: each handler is there only then. */
+  opens: boolean;
+  menu: boolean;
+  keys: boolean;
+  drags: boolean;
+  points: boolean;
+};
+
+const SlideRowBody = memo(function SlideRowBody({
   number,
   label,
   line,
@@ -172,16 +260,16 @@ export const SlideRow = memo(function SlideRow({
   live,
   found = false,
   hidden = false,
-  onClick,
-  onDoubleClick,
-  onContextMenu,
-  onKeyDown,
   itemId,
-  onDragStart,
   dropLine = null,
   keyShortcuts,
-  pointAt,
-}: SlideRowProps) {
+  handlers,
+  opens,
+  menu,
+  keys,
+  drags,
+  points,
+}: SlideRowBodyProps) {
   const ref = useRef<HTMLButtonElement>(null);
   const info = at.slide;
   const { group } = at;
@@ -217,8 +305,8 @@ export const SlideRow = memo(function SlideRow({
       <button
         ref={ref}
         type="button"
-        draggable={onDragStart !== undefined}
-        onDragStart={onDragStart}
+        draggable={drags}
+        onDragStart={drags ? handlers.onDragStart : undefined}
         data-testid="slide-thumb"
         data-show-control
         data-index={at.position}
@@ -228,46 +316,15 @@ export const SlideRow = memo(function SlideRow({
         aria-current={live ? 'true' : undefined}
         aria-keyshortcuts={keyShortcuts}
         aria-label={`${label}${line !== '' ? `: ${line}` : ''}${groupName !== '' ? `, ${groupName}` : ''}${live ? ' (live)' : ''}${preparingWords(info.slide)}${over ? ', words run past a box' : ''}${fileGone !== null ? `, its background file “${fileGone}” is missing` : ''}${soundGone !== null ? `, its sound file “${soundGone}” is missing` : ''}`}
-        onClick={onClick}
-        onDoubleClick={onDoubleClick}
-        onContextMenu={onContextMenu}
-        onKeyDown={onKeyDown}
-        onPointerEnter={
-          pointAt
-            ? () => {
-                rowPointer.enter(pointAt);
-              }
-            : undefined
-        }
-        onPointerLeave={
-          pointAt
-            ? () => {
-                rowPointer.leave();
-              }
-            : undefined
-        }
-        onPointerDown={
-          pointAt
-            ? (e) => {
-                if (e.button === 0) rowPointer.press(pointAt);
-              }
-            : undefined
-        }
-        // The keyboard on it (Tab): its focus ring shows; a click's focus is the pointer's.
-        onFocus={
-          pointAt
-            ? (e) => {
-                if (e.currentTarget.matches(':focus-visible')) rowPointer.focus(pointAt);
-              }
-            : undefined
-        }
-        onBlur={
-          pointAt
-            ? () => {
-                rowPointer.blur();
-              }
-            : undefined
-        }
+        onClick={handlers.onClick}
+        onDoubleClick={opens ? handlers.onDoubleClick : undefined}
+        onContextMenu={menu ? handlers.onContextMenu : undefined}
+        onKeyDown={keys ? handlers.onKeyDown : undefined}
+        onPointerEnter={points ? handlers.onPointerEnter : undefined}
+        onPointerLeave={points ? handlers.onPointerLeave : undefined}
+        onPointerDown={points ? handlers.onPointerDown : undefined}
+        onFocus={points ? handlers.onFocus : undefined}
+        onBlur={points ? handlers.onBlur : undefined}
         className={cx(
           // Live at once, with no fade (Session 26g): the border and the red edge in one frame.
           'group flex min-h-12 w-full items-center gap-2 overflow-hidden rounded-md border-2 py-1 pr-2 text-left',
