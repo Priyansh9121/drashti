@@ -313,7 +313,15 @@ test('nothing moves as the keys come and go: Help off, Alt held and Help on draw
       if (mode === 'pro') await expect(undoLine.getByRole('button', { name: /^Undo/u })).toBeVisible();
       // Measured once the resize has settled (the Mac's CI once read the boxes 17 ms after it, mid-layout).
       const atRest = await settledButtons(win, size);
-      expect(atRest.length, `${where}: what is measured`).toBeGreaterThanOrEqual(mode === 'pro' ? 14 : 8);
+      // Pro Mode's 14 less the bar's Ticker clear (F7), which went with the ticker after alpha.25 (layer-clears.ts,
+      // 37eb236f7). Simple Mode's bar never had it (Slide, Background and Audio only), so its 8 stand.
+      expect(atRest.length, `${where}: what is measured`).toBeGreaterThanOrEqual(mode === 'pro' ? 13 : 8);
+      // And Pro Mode's one-layer clears by name, exactly: the Ticker's gone, each other one still measured.
+      if (mode === 'pro')
+        expect(
+          atRest.map((b) => b.slice(0, b.indexOf(': '))).filter((name) => /^Clear (?!all)/u.test(name)),
+          `${where}: the bar's one-layer clears`,
+        ).toEqual(['Clear slide', 'Clear background', 'Clear audio', 'Clear messages']);
       // Alt held for a look: the keys come, and nothing moves all the while it is held.
       await win.keyboard.down('Alt');
       await expect.poll(() => seen(nextKey), { message: `${where}: Next's key shown with Alt` }).toBe(true);
@@ -398,9 +406,30 @@ test('turning Help on or off moves nothing under LIVE: the timers’ Show and ev
       await liveColumnToTop(live);
       await expect(help).toHaveAttribute('aria-pressed', 'false');
       const atRest = await stillFor(() => liveParts(win), `under LIVE, ${where}`);
+      // Pro Mode's sections less Show a Window and Show a Stream Link, which went after alpha.25 (SetupTools.tsx,
+      // 37eb236f7): 12, each named below (14 measured before, against its 13). Simple Mode's (no feature chosen, so
+      // neither was there) stands at 1.
       expect(atRest.length, `${where}: the sections measured`).toBeGreaterThanOrEqual(
-        mode === 'pro' ? 13 : 1,
+        mode === 'pro' ? 12 : 1,
       );
+      if (mode === 'pro')
+        expect(
+          atRest.map((part) => part.slice(0, part.indexOf(': '))),
+          `${where}: each section's toggle and the timers' Show, in order`,
+        ).toEqual([
+          'group-audio-toggle',
+          'group-stage-toggle',
+          'group-messages-toggle',
+          'group-chat-toggle',
+          'group-timers-toggle',
+          'timer-show',
+          'group-lower-thirds-toggle',
+          'group-video-inputs-toggle',
+          'group-picture-in-picture-toggle',
+          'group-qr-code-toggle',
+          'group-midi-toggle',
+          'group-osc-toggle',
+        ]);
       // Help on: the ? come (the Timers heading's among them), and nothing under LIVE moves.
       await help.dispatchEvent('click');
       await expect(help).toHaveAttribute('aria-pressed', 'true');

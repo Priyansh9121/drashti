@@ -118,6 +118,22 @@ export function groupName(item: GroupItem, doc: PresentationDoc | null): string 
 /** Whether a row of this item is numbered (it can be put up from it, or says why not). */
 const numbered = (item: PlaylistItemInfo): boolean => item.kind === 'media' || item.kind === 'input';
 
+/**
+ * Each item's slides in order, kept while its item and its presentation are the same objects (responsiveness, owner's
+ * item 7): its rows' slides stay the same objects, so a row draws again only when it changed, not each time another
+ * presentation of the playlist is read (one by one as it opens, all of them at each library change).
+ */
+const orders = new WeakMap<PresentationDoc, WeakMap<GroupItem, ReturnType<typeof itemOrder>>>();
+function keptOrder(item: GroupItem, doc: PresentationDoc): ReturnType<typeof itemOrder> {
+  const byItem = orders.get(doc) ?? new WeakMap<GroupItem, ReturnType<typeof itemOrder>>();
+  orders.set(doc, byItem);
+  const had = byItem.get(item);
+  if (had) return had;
+  const order = itemOrder(item, doc);
+  byItem.set(item, order);
+  return order;
+}
+
 /** A presentation's slides as rows, in an order, numbered on from `from`. */
 function slideRows(
   doc: PresentationDoc,
@@ -169,7 +185,7 @@ export function playlistRows(
     const read: RowsRead = gone ? 'gone' : doc === undefined ? 'loading' : doc === null ? 'unread' : 'ready';
     const isFolded = folded.has(item.id);
     const slides = doc
-      ? slideRows(doc, item, index, itemOrder(item, doc), groupName(item, doc), next, isFolded)
+      ? slideRows(doc, item, index, keptOrder(item, doc), groupName(item, doc), next, isFolded)
       : [];
     next += slides.length;
     rows.push({

@@ -1,4 +1,5 @@
 import { defineConfig } from 'vitest/config';
+import { unitTempEnv } from './scripts/temp-root.mjs';
 
 /**
  * The speed tests time the main process's own work against a budget. They
@@ -9,9 +10,13 @@ import { defineConfig } from 'vitest/config';
  */
 // The colour sweep is CPU-heavy too: keep it out of the concurrent FFmpeg/filesystem tests.
 // Its per-test timeout and every accent checked stay the same.
+// The speed tests' own clock is checked here too: it compares the thread's CPU time over two short stretches of
+// hashing, and beside the other workers the first stretch read 17.6 ms where the second, twice the work, read 20.9
+// (gate run 46835193826, macos-latest; also once on the shared Mac at load average 20). Its check stays 1.4 times.
 const SERIAL_TESTS = [
   'src/main/db/library-list.test.ts',
   'src/main/db/search-budget.test.ts',
+  'src/main/testing/work-time.test.ts',
   'src/shared/appearance/derive.test.ts',
 ];
 
@@ -30,6 +35,9 @@ export default defineConfig({
           name: 'unit',
           include: ['src/**/*.test.{ts,tsx}'],
           exclude: SERIAL_TESTS,
+          // Its temporary files in /dev/shm when the run found a tmpfs with room there (Linux only;
+          // scripts/vitest-electron.mjs says which in its log). The speed project stays on disk.
+          env: unitTempEnv(),
           sequence: { groupOrder: 0 },
         },
       },
