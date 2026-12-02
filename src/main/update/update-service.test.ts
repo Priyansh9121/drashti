@@ -5,7 +5,7 @@ import type { AddressInfo } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
-import type { UpdateManifest, UpdateView } from '../../shared/updates';
+import { UPDATE_BASE, type UpdateManifest, type UpdateView } from '../../shared/updates';
 import { RateGate } from '../rate-gate';
 import { downloadFile } from './download';
 import type { Installer } from './installer';
@@ -467,4 +467,45 @@ it.each([
   await u.check();
   expect(followed).toBe(false);
   expect(u.view().phase).toBe('error');
+});
+
+describe('packaged, an update’s file is one of this repository’s own release downloads (security UPD-2)', () => {
+  const body = Buffer.alloc(1000, 4);
+  const name = 'Drashti-1.0.1-setup-x64.exe';
+  // Built from words at run time: this repository's name comes from UPDATE_BASE.
+  const other = ['someone', 'else'].join('-');
+  const [, , repo = ''] = new URL(UPDATE_BASE).pathname.split('/');
+  /** A packaged Drashti's check, its manifest answered here (never the network), naming its file at `url`. */
+  const check = async (url: string) => {
+    const manifest = manifestFor(UPDATE_BASE, '1.0.1', name, body);
+    manifest.files = manifest.files.map((f) => ({ ...f, url }));
+    const t = service(UPDATE_BASE, {
+      packaged: true,
+      fetch: () =>
+        Promise.resolve(
+          new Response(JSON.stringify(manifest), {
+            status: 200,
+            headers: { 'content-type': 'application/json' },
+          }),
+        ),
+    });
+    return ((await t.make().check()) as { ok: true; view: UpdateView }).view;
+  };
+
+  it.each([
+    [
+      'another owner’s repository of the same name',
+      `https://github.com/${other}/${repo}/releases/download/v1.0.1/${name}`,
+    ],
+    ['the newest release’s download, not this version’s', `${UPDATE_BASE}/latest/download/${name}`],
+  ])('is not offered when its file is %s', async (_title, url) => {
+    expect(await check(url)).toMatchObject({ phase: 'error', offer: null });
+  });
+
+  it('is offered when its file is where the release workflow puts it', async () => {
+    expect(await check(`${UPDATE_BASE}/download/v1.0.1/${encodeURIComponent(name)}`)).toMatchObject({
+      phase: 'available',
+      offer: { version: '1.0.1', size: body.length },
+    });
+  });
 });
