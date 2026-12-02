@@ -192,6 +192,59 @@ describe('the Mac installer’s feed', () => {
       rmSync(dir, { recursive: true, force: true });
     }
   });
+
+  it('ends its answer when the update’s file can’t be read, not with an error nothing catches', async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'drashti-installer-'));
+    const zip = join(dir, 'Drashti-update.zip');
+    writeFileSync(zip, Buffer.alloc(4096, 0x5a));
+    const told: { feed?: string; failed?: (error: unknown) => void } = {};
+    const updater: SquirrelUpdater = {
+      setFeedURL: ({ url }) => {
+        told.feed = url;
+      },
+      checkForUpdates: () => undefined,
+      on: (event, listener) => {
+        if (event === 'error') told.failed = listener;
+      },
+      removeAllListeners: () => undefined,
+    };
+    const file = new PassThrough();
+    vi.mocked(createReadStream).mockReturnValueOnce(file as unknown as ReturnType<typeof createReadStream>);
+    file.write(Buffer.alloc(1024, 0x5a));
+    const preparing = macInstaller(() => true, updater).prepare(zip, '1.0.1');
+    const feed = vi.mocked(createServer).mock.results.at(-1)?.value as Server;
+    // How Squirrel's read of the update ended: whole, or cut short by the feed.
+    let ended: 'whole' | 'cut short' | undefined;
+    try {
+      const feedUrl = await vi.waitFor(() => {
+        expect(told.feed).toBeDefined();
+        return told.feed ?? '';
+      });
+      const req = request(new URL('/update.zip', feedUrl), (res) => {
+        // The disk fails after the update's first part.
+        res.once('data', () => {
+          file.destroy(new Error('placeholder words: the disk said no'));
+        });
+        res.on('error', () => undefined);
+        res.once('close', () => {
+          ended = res.complete ? 'whole' : 'cut short';
+        });
+        res.resume();
+      });
+      req.on('error', () => undefined);
+      req.end();
+      await vi.waitFor(() => {
+        expect(ended).toBe('cut short');
+      });
+    } finally {
+      file.destroy();
+      told.failed?.(new Error('placeholder words: the test is over'));
+      await preparing;
+      feed.closeAllConnections();
+      await new Promise((resolve) => feed.close(resolve));
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
 });
 
 describe.runIf(process.platform === 'win32')("Windows' own signature check", () => {
