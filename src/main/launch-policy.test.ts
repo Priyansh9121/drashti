@@ -34,8 +34,11 @@ const RULED_REFUSED = [
   'browser-subprocess-path',
   'js-flags',
 ];
-/** Allowed packaged only with DRASHTI_DIAGNOSTICS=1. */
-const RULED_DIAGNOSTICS = ['log-net-log', 'disable-gpu-sandbox'];
+/**
+ * Allowed packaged only with DRASHTI_DIAGNOSTICS=1. in-process-gpu (hardening S1) runs the GPU inside the browser
+ * process, which is never sandboxed: the GPU sandbox gone, as disable-gpu-sandbox does.
+ */
+const RULED_DIAGNOSTICS = ['log-net-log', 'disable-gpu-sandbox', 'in-process-gpu'];
 /** Never refused: graphics and logging fixes, routing and cache tuning, the checks' own switches. */
 const ALLOWED = [
   'disable-gpu',
@@ -160,5 +163,15 @@ describe('ELEC-3: the guard runs first', () => {
     expect(guard).not.toContain('process.argv');
     const imports = [...guard.matchAll(/^import .* from '([^']+)';$/gmu)].map((m) => m[1]);
     expect(imports).toEqual(['node:fs', 'electron', './launch-policy', './switches']);
+  });
+
+  it('the packaged proof starts each app with every prefix Chromium reads, and Windows’ own (hardening N2)', () => {
+    const proof = readFileSync(join(__dirname, '..', '..', 'scripts', 'check-ffmpeg.mjs'), 'utf8');
+    expect(proof).toContain("['--remote-debugging-port=0', '--ignore-certificate-errors']");
+    expect(proof).toContain("['-remote-debugging-port=0', '-ignore-certificate-errors']");
+    expect(proof).toContain(
+      "process.platform === 'win32' ? [['/Remote-Debugging-Port=0', '/Ignore-Certificate-Errors']] : []",
+    );
+    expect(proof).toContain('for (const given of UNSAFE_FORMS)');
   });
 });
