@@ -515,9 +515,12 @@ export function startPlayback(v: HTMLMediaElement, options: PlaybackOptions): Pl
       reaim = true;
     }
     // Aiming ahead past the end of a loop wraps round to its start.
-    if (correction.seek || reaim)
+    if (correction.seek || reaim) {
+      // A slow picture's catching-up speed (s60-video4k, up to SLOW_PICTURE_RATE_CHANGE) is not carried across its
+      // jump: it lands at its own speed, as a picture whose speed changes by its own few percent does near enough.
+      if (slow !== null && Math.abs(v.playbackRate - 1) > limits.maxRateChange) v.playbackRate = 1;
       jump(c.loop && span > 0 ? start + ((at - start + lead()) % span) - lead() : at);
-    else {
+    } else {
       // A late start catching up (Session 57) plays that much faster on top, never more than its fastest.
       const up = catchingUp(c);
       // A prepared cue (S5) starts at its own speed at Go, however late this check: a first rate of 1.02-1.03 started

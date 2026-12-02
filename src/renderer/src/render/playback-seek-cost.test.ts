@@ -230,6 +230,26 @@ describe('a picture whose seeks land slowly (owner item 6: downloaded 4K)', () =
     s.stop();
   });
 
+  it('sent far again while it catches up: one jump, landing at its own speed (its quarter faster not carried over)', () => {
+    const v = new GopMedia(LENGTH, SOFTWARE_4K);
+    const s = played(v);
+    runFor(s, 3000);
+    s.sendTo(32_500);
+    runFor(s, 1600);
+    expect(v.playbackRate, 'catching up its slow landing by speed').toBeGreaterThan(
+      1 + PICTURE_LIMITS.maxRateChange,
+    );
+    const before = v.seeks;
+    // Forward again, 40 s on: far past anything speed would bring back.
+    s.sendTo(72_500);
+    expect(v.seeking, 'jumped there at once').toBe(true);
+    expect(v.playbackRate, 'and lands at its own speed').toBe(1);
+    const after = runFor(s, 8000);
+    expect(v.seeks - before, 'one jump for the move').toBe(1);
+    expect(after.end, `${after.end.toFixed(3)} s off 8 s after`).toBeLessThan(2 / 30);
+    s.stop();
+  });
+
   it('a picture whose seeks land quickly is jumped and aimed again as before', () => {
     const v = new GopMedia(LENGTH, HARDWARE_4K);
     const s = played(v);
