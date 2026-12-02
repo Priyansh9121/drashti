@@ -10,7 +10,7 @@ import { prepareVideoEdits } from './engine/video-edit-ready';
 import { prepareVideoProxies } from './convert/proxy-showing';
 import { registerEditVideoIpc } from './convert/edit-video-ipc';
 
-import { registerVideoCopies } from './convert/video-copies-ipc';
+import { copiesTestComputer, registerVideoCopies } from './convert/video-copies-ipc';
 import { VideoAnalysisService } from './convert/video-analysis';
 import { EditService } from './convert/edit-service';
 import { registerEditedFile } from './convert/edit-files';
@@ -5794,6 +5794,8 @@ function start(): void {
     // Export clip… (and Also add the clip to Media) is a save the operator asked for (alpha.22).
     saveIdle,
     gpuStatus,
+    // Tests only (never a packaged Drashti; tests/e2e/video-copies.spec.ts): DRASHTI_TEST_DECODE_HARDWARE=none.
+    testComputer: copiesTestComputer(packaged(), sw),
     freeBytes: diskFreeBytes,
     pickDest: async (name, container) => {
       if (!operatorWindow || operatorWindow.isDestroyed()) return null;
