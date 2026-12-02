@@ -1,6 +1,7 @@
 import Database from 'better-sqlite3';
 import type * as Fs from 'node:fs';
 import {
+  chmodSync,
   copyFileSync,
   existsSync,
   lstatSync,
@@ -28,15 +29,23 @@ import { LATEST_VERSION, type Migration, MIGRATIONS, schemaVersion } from './mig
  * one of the library as the upgrade finds it. A copy made since is kept as it is.
  */
 
-/** rename as Node does it, or refused as Windows does for a file another program holds. */
-const refuse = vi.hoisted(() => ({ rename: false }));
+/**
+ * rename as Node does it, or refused as Windows does for a file another program holds; chmod as Node does it, or
+ * refused as for a file this user does not own.
+ */
+const refuse = vi.hoisted(() => ({ rename: false, chmod: false }));
 vi.mock('node:fs', async (importOriginal) => {
   const real = await importOriginal<typeof Fs>();
+  const refused = () => Object.assign(new Error('EPERM: operation not permitted'), { code: 'EPERM' });
   return {
     ...real,
     renameSync: vi.fn((...args: Parameters<typeof Fs.renameSync>) => {
-      if (refuse.rename) throw Object.assign(new Error('EPERM: operation not permitted'), { code: 'EPERM' });
+      if (refuse.rename) throw refused();
       real.renameSync(...args);
+    }),
+    chmodSync: vi.fn((...args: Parameters<typeof Fs.chmodSync>) => {
+      if (refuse.chmod) throw refused();
+      real.chmodSync(...args);
     }),
   };
 });
@@ -47,7 +56,9 @@ beforeEach(() => {
 });
 afterEach(() => {
   refuse.rename = false;
+  refuse.chmod = false;
   vi.mocked(renameSync).mockClear();
+  vi.mocked(chmodSync).mockClear();
   rmSync(dir, { recursive: true, force: true });
 });
 
@@ -163,6 +174,22 @@ describe('the library’s copy from before an upgrade, made before the library l
       expect(warned[0]).not.toContain(word);
   });
 
+  // integrate27's NIT-1: a start that stops after the copy is written and before its chmod must not leave the library,
+  // a stream key included, readable by others. The chmod refused stands for that stop: the copy keeps the mode it
+  // was made with.
+  it.skipIf(process.platform === 'win32')(
+    'a fresh copy is this user’s only from its first byte, before any chmod',
+    () => {
+      const { file, copy } = failedThenUsed();
+      utimesSync(copy, JANUARY, JANUARY);
+      utimesSync(file, FEBRUARY, FEBRUARY);
+      refuse.chmod = true;
+      openDatabase(file).close();
+      expect(idsIn(copy)).toEqual(['l', 'm']);
+      expect(modeOf(copy)).toBe('600');
+    },
+  );
+
   it('a fresh copy half made by a start that stopped part way does not stop the next', () => {
     const { file, copy } = failedThenUsed();
     utimesSync(copy, JANUARY, JANUARY);
@@ -177,6 +204,17 @@ describe('the library’s copy from before an upgrade, made before the library l
 });
 
 describe('the library’s copy from before an upgrade, made since the library last changed', () => {
+  // integrate27's NIT-2: a copy made in the same instant as the library's last change is kept, as before alpha.27.
+  it('is kept as it is when made in the same instant as the library’s last change', () => {
+    const { file, copy } = failedThenUsed();
+    utimesSync(file, FEBRUARY, FEBRUARY);
+    utimesSync(copy, FEBRUARY, FEBRUARY);
+    const before = readFileSync(copy);
+    openDatabase(file).close();
+    expect(readFileSync(copy).equals(before)).toBe(true);
+    expect(vi.mocked(renameSync)).not.toHaveBeenCalled();
+  });
+
   it('is kept as it is', () => {
     const { file, copy } = failedThenUsed();
     // Made after the library's last change, by its mtime: nothing has been used since that the copy lacks.
