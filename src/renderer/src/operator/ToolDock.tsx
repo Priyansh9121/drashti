@@ -8,6 +8,7 @@ import {
   createToolRootRegistration,
   ToolDisclosureContext,
 } from '../ui/tool-disclosure';
+import { useLiveStanding } from './live-standing';
 import { TOOL_BY_ID } from './live-tools';
 import { beforeModeChange } from './mode-store';
 import type { ToolDockStatus as Status } from './tool-dock-status';
@@ -58,7 +59,8 @@ export function ToolDock({
   const modalOwner = useRef(modalBoundary);
   const [navigation] = useState(createToolNavigationRegistry);
   const lastHeaderClosedRoot = useRef<ToolId | null>(null);
-  const [standing, setStanding] = useState(true);
+  // LiveColumn's verdict, in the render that makes it, so the dock never lays out for the other one (live-standing.ts).
+  const standing = useLiveStanding();
   const chosen = useSimpleFeatures((s) => s.chosen);
   const prefix = useId();
   const bodyId = (id: ToolId) => `${prefix}-${id}`;
@@ -84,16 +86,6 @@ export function ToolDock({
     trigger.focus({ preventScroll: true });
     if (trigger.ownerDocument.activeElement === trigger) controller.finishModeFocus(target.handoff);
   }, [controller]);
-
-  useLayoutEffect(() => {
-    const column = root.current?.closest('[data-testid="live-column"]');
-    if (!column) return;
-    const read = () => setStanding(column.getAttribute('data-still') !== 'false');
-    read();
-    const observer = new MutationObserver(read);
-    observer.observe(column, { attributes: true, attributeFilter: ['data-still'] });
-    return () => observer.disconnect();
-  }, []);
 
   useLayoutEffect(() => {
     const doc = root.current?.ownerDocument;

@@ -1,6 +1,7 @@
 import { type ReactNode, useLayoutEffect, useRef, useState } from 'react';
 import { cx } from '../ui/cx';
 import { hearRoom, SHORT_WINDOW, wholeFitsUnderLive, wholeNeeds } from './live-stand';
+import { LiveStanding } from './live-standing';
 import { useNoticePlace } from './notice-place';
 
 /**
@@ -163,7 +164,8 @@ export function LiveColumn({ still, rest }: { still: ReactNode; rest: ReactNode 
           )}
           data-testid="live-rest"
         >
-          {rest}
+          {/* The verdict, to what the rest lays out by it (the rail's dock), in this same render (live-standing.ts). */}
+          <LiveStanding.Provider value={standing}>{rest}</LiveStanding.Provider>
         </div>
       </div>
       {/* The notices (operator/StatusBar.tsx, NoticeArea), when there are any: from their end (column-reverse), so the
