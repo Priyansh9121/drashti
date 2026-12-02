@@ -2,7 +2,12 @@ import { once } from 'node:events';
 import { afterEach, describe, expect, it } from 'vitest';
 import WebSocket from 'ws';
 import { RelayHostClient, relayPublicAddress, relayWireCost } from './client';
-import type { RelayClientSocket, RelayHostClientOptions, RelayHostQueueFrame } from './client';
+import type {
+  RelayClientSocket,
+  RelayHostClientOptions,
+  RelayHostQueueFrame,
+  RelaySocketOptions,
+} from './client';
 import { ReferenceRelayServer } from './reference-server';
 import { hashRelayTicket } from './room';
 import type { RelayPacket } from './room';
@@ -32,7 +37,9 @@ class Clock {
     this.jobs.set(id, { at: this.now + delay, run });
     return id;
   };
-  cancel = (id: unknown): void => { if (typeof id === 'number') this.jobs.delete(id); };
+  cancel = (id: unknown): void => {
+    if (typeof id === 'number') this.jobs.delete(id);
+  };
   advance(ms: number): void {
     this.now += ms;
     for (const [id, job] of [...this.jobs].sort((a, b) => a[1].at - b[1].at)) {
@@ -71,34 +78,75 @@ class Socket implements RelayClientSocket {
     if (!callback) throw new Error('Expected deferred transport callback');
     callback(error);
   }
-  ping(): void { this.pings += 1; }
-  terminate(): void { this.terminated += 1; this.readyState = 3; }
+  ping(): void {
+    this.pings += 1;
+  }
+  terminate(): void {
+    this.terminated += 1;
+    this.readyState = 3;
+  }
 }
 
 function fixture(overrides: Partial<RelayHostClientOptions> = {}) {
   const clock = new Clock();
-  const opened: { socket: Socket; url: string; protocols: readonly string[]; options: Readonly<WebSocket.ClientOptions> }[] = [];
+  const opened: {
+    socket: Socket;
+    url: string;
+    protocols: readonly string[];
+    options: Readonly<RelaySocketOptions>;
+  }[] = [];
   const packets: Readonly<RelayPacket>[] = [];
   let resolved = 0;
   let addresses = [{ address: '8.8.8.8', family: 4 }];
-  const client = new RelayHostClient({ endpoint: ENDPOINT, origin: ORIGIN, hostTicket: HOST, onPacket: (packet) => { packets.push(packet); }, ...overrides }, {
-    now: () => clock.now,
-    schedule: clock.schedule,
-    cancel: clock.cancel,
-    resolve: () => { resolved += 1; return Promise.resolve(addresses); },
-    socketFactory: (url, protocols, options) => {
-      const socket = new Socket();
-      opened.push({ socket, url, protocols, options });
-      return socket;
+  const client = new RelayHostClient(
+    {
+      endpoint: ENDPOINT,
+      origin: ORIGIN,
+      hostTicket: HOST,
+      onPacket: (packet) => {
+        packets.push(packet);
+      },
+      ...overrides,
     },
-  });
+    {
+      now: () => clock.now,
+      schedule: clock.schedule,
+      cancel: clock.cancel,
+      resolve: () => {
+        resolved += 1;
+        return Promise.resolve(addresses);
+      },
+      socketFactory: (url, protocols, options) => {
+        const socket = new Socket();
+        opened.push({ socket, url, protocols, options });
+        return socket;
+      },
+    },
+  );
   clients.push(client);
-  return { client, clock, opened, packets, resolutions: () => resolved, setAddresses: (value: typeof addresses) => { addresses = value; } };
+  return {
+    client,
+    clock,
+    opened,
+    packets,
+    resolutions: () => resolved,
+    setAddresses: (value: typeof addresses) => {
+      addresses = value;
+    },
+  };
 }
 
 /** Existing transport contracts now supply a trusted lazy sealer; source bytes are copied by the private queue. */
 function job(frame: Pick<RelayHostQueueFrame, 'kind' | 'key' | 'deviceId' | 'bytes'>): RelayHostQueueFrame {
-  return { ...frame, maxEncryptedBytes: frame.bytes.byteLength, seal: async (owned) => new Uint8Array(owned), close: () => {}, current: () => true };
+  return {
+    ...frame,
+    maxEncryptedBytes: frame.bytes.byteLength,
+    seal: (owned) => Promise.resolve(new Uint8Array(owned)),
+    close: () => {
+      /* Inert test/fallback callback. */
+    },
+    current: () => true,
+  };
 }
 
 async function settle(): Promise<void> {
@@ -120,14 +168,17 @@ describe('independent relay host client', () => {
     expect(state.client.status().state).toBe('connected');
   });
 
-  it.each(['', 'drashti-relay-v0', 'unexpected'])('refuses selected WebSocket protocol %s before any application handoff', async (protocol) => {
-    const state = fixture();
-    await state.client.start();
-    first(state).protocol = protocol;
-    first(state).emit('open');
-    expect(state.client.status().state).toBe('waiting');
-    expect(first(state).sent).toHaveLength(0);
-  });
+  it.each(['', 'drashti-relay-v0', 'unexpected'])(
+    'refuses selected WebSocket protocol %s before any application handoff',
+    async (protocol) => {
+      const state = fixture();
+      await state.client.start();
+      first(state).protocol = protocol;
+      first(state).emit('open');
+      expect(state.client.status().state).toBe('waiting');
+      expect(first(state).sent).toHaveLength(0);
+    },
+  );
 
   it('keeps strict TLS/redirect/compression bounds and sends a ticket only as a subprotocol', async () => {
     const state = fixture();
@@ -136,7 +187,16 @@ describe('independent relay host client', () => {
     if (!opened) throw new Error('Expected injected connection');
     expect(opened.url).toBe(ENDPOINT);
     expect(opened.protocols).toEqual(['drashti-relay-v1', 'role.host', `ticket.${HOST}`]);
-    expect(opened.options).toMatchObject({ origin: ORIGIN, rejectUnauthorized: true, followRedirects: false, maxRedirects: 0, perMessageDeflate: false, handshakeTimeout: 5000, maxPayload: 1024 * 1024, servername: 'relay.example' });
+    expect(opened.options).toMatchObject({
+      origin: ORIGIN,
+      rejectUnauthorized: true,
+      followRedirects: false,
+      maxRedirects: 0,
+      perMessageDeflate: false,
+      handshakeTimeout: 5000,
+      maxPayload: 1024 * 1024,
+      servername: 'relay.example',
+    });
     expect(opened.options.ca).toBeUndefined();
     expect(opened.options.headers).toBeUndefined();
     expect(opened.options.checkServerIdentity).toBeUndefined();
@@ -164,15 +224,40 @@ describe('independent relay host client', () => {
   });
 
   it.each([
-    '0.0.0.0', '10.0.0.1', '100.64.0.1', '127.0.0.1', '169.254.169.254', '172.16.0.1',
-    '192.0.0.1', '192.0.2.1', '192.168.1.1', '198.18.0.1', '198.51.100.1', '203.0.113.1',
-    '224.0.0.1', '240.0.0.1', '255.255.255.255', '::', '::1', 'fc00::1', 'fe80::1', 'ff02::1',
-    '2001:db8::1', '2002:7f00:1::', '3fff::1', '64:ff9b::808:808', '::ffff:8.8.8.8',
-    '0:0:0:0:0:ffff:0808:0808', 'not-an-ip',
+    '0.0.0.0',
+    '10.0.0.1',
+    '100.64.0.1',
+    '127.0.0.1',
+    '169.254.169.254',
+    '172.16.0.1',
+    '192.0.0.1',
+    '192.0.2.1',
+    '192.168.1.1',
+    '198.18.0.1',
+    '198.51.100.1',
+    '203.0.113.1',
+    '224.0.0.1',
+    '240.0.0.1',
+    '255.255.255.255',
+    '::',
+    '::1',
+    'fc00::1',
+    'fe80::1',
+    'ff02::1',
+    '2001:db8::1',
+    '2002:7f00:1::',
+    '3fff::1',
+    '64:ff9b::808:808',
+    '::ffff:8.8.8.8',
+    '0:0:0:0:0:ffff:0808:0808',
+    'not-an-ip',
   ])('rejects unsafe or mapped DNS answer %s even mixed with a public answer', async (address) => {
     const state = fixture();
     const family = address.includes(':') ? 6 : 4;
-    state.setAddresses([{ address: '8.8.8.8', family: 4 }, { address, family }]);
+    state.setAddresses([
+      { address: '8.8.8.8', family: 4 },
+      { address, family },
+    ]);
     await state.client.start();
     expect(state.opened).toHaveLength(0);
     expect(state.client.status().state).toBe('waiting');
@@ -180,17 +265,31 @@ describe('independent relay host client', () => {
   });
 
   it('requires a canonical WSS endpoint and explicit HTTPS publisher origin without normalizing private settings', () => {
-    for (const endpoint of ['ws://relay.example/relay/v1', 'https://relay.example/relay/v1', 'wss://user:pass@relay.example/relay/v1', 'wss://relay.example/relay/v1?x=1', 'wss://relay.example/relay/v1#x', 'wss://relay.example/other', 'ws://127.0.0.1:12345/relay/v1']) {
+    for (const endpoint of [
+      'ws://relay.example/relay/v1',
+      'https://relay.example/relay/v1',
+      'wss://user:pass@relay.example/relay/v1',
+      'wss://relay.example/relay/v1?x=1',
+      'wss://relay.example/relay/v1#x',
+      'wss://relay.example/other',
+      'ws://127.0.0.1:12345/relay/v1',
+    ]) {
       expect(() => fixture({ endpoint })).toThrow('Relay client refused');
     }
-    for (const origin of ['http://publisher.example', 'https://publisher.example/', 'https://user:pass@publisher.example', 'null']) {
+    for (const origin of [
+      'http://publisher.example',
+      'https://publisher.example/',
+      'https://user:pass@publisher.example',
+      'null',
+    ]) {
       expect(() => fixture({ origin })).toThrow('Relay client refused');
     }
     expect(() => fixture({ hostTicket: 'placeholder' })).toThrow('Relay client refused');
   });
 
   it('accepts only actual public unicast in the policy and conservatively charges complete application-wire cost', () => {
-    for (const address of ['8.8.8.8', '1.1.1.1', '2606:4700:4700::1111']) expect(relayPublicAddress(address)).toBe(true);
+    for (const address of ['8.8.8.8', '1.1.1.1', '2606:4700:4700::1111'])
+      expect(relayPublicAddress(address)).toBe(true);
     expect(relayPublicAddress('::ffff:8.8.8.8')).toBe(false);
     expect(relayWireCost(1)).toBe(799);
     expect(relayWireCost(65536)).toBe(85_278);
@@ -241,15 +340,36 @@ describe('independent relay host client', () => {
     const clock = new Clock();
     let finish: ((value: { address: string; family: number }[]) => void) | undefined;
     let factories = 0;
-    const client = new RelayHostClient({ endpoint: ENDPOINT, origin: ORIGIN, hostTicket: HOST, onPacket: () => {} }, {
-      now: () => clock.now, schedule: clock.schedule, cancel: clock.cancel,
-      resolve: () => new Promise((resolve) => { finish = resolve; }),
-      socketFactory: () => { factories += 1; return new Socket(); },
-    });
+    const client = new RelayHostClient(
+      {
+        endpoint: ENDPOINT,
+        origin: ORIGIN,
+        hostTicket: HOST,
+        onPacket: () => {
+          /* Inert test/fallback callback. */
+        },
+      },
+      {
+        now: () => clock.now,
+        schedule: clock.schedule,
+        cancel: clock.cancel,
+        resolve: () =>
+          new Promise((resolve) => {
+            finish = resolve;
+          }),
+        socketFactory: () => {
+          factories += 1;
+          return new Socket();
+        },
+      },
+    );
     clients.push(client);
     const started = client.start().catch(() => undefined);
     client.stop();
-    if (!finish) { await started; throw new Error('Client did not begin the required DNS lookup'); }
+    if (!finish) {
+      await started;
+      throw new Error('Client did not begin the required DNS lookup');
+    }
     finish([{ address: '8.8.8.8', family: 4 }]);
     await started;
     expect(factories).toBe(0);
@@ -318,7 +438,12 @@ describe('independent relay host client', () => {
     socket.deferSendCallbacks = true;
     state.client.setUsage({ peers: 1, onAir: true, recording: false });
     let closes = 0;
-    const queued = { ...job({ kind: 'feed', key: 'async-once', deviceId: DEVICE, bytes: new Uint8Array([7]) }), close: () => { closes += 1; } };
+    const queued = {
+      ...job({ kind: 'feed', key: 'async-once', deviceId: DEVICE, bytes: new Uint8Array([7]) }),
+      close: () => {
+        closes += 1;
+      },
+    };
     expect(state.client.queue(queued)).toBe('queued');
     state.clock.advance(1000);
     await settle();
@@ -352,7 +477,14 @@ describe('independent relay host client', () => {
     state.client.setUsage({ peers: 1, onAir: true, recording: false });
     let oldCloses = 0;
     let newCloses = 0;
-    expect(state.client.queue({ ...job({ kind: 'feed', key: 'old', deviceId: DEVICE, bytes: new Uint8Array([1]) }), close: () => { oldCloses += 1; } })).toBe('queued');
+    expect(
+      state.client.queue({
+        ...job({ kind: 'feed', key: 'old', deviceId: DEVICE, bytes: new Uint8Array([1]) }),
+        close: () => {
+          oldCloses += 1;
+        },
+      }),
+    ).toBe('queued');
     state.clock.advance(1000);
     await settle();
     expect(old.sent).toHaveLength(1);
@@ -365,7 +497,14 @@ describe('independent relay host client', () => {
     current.emit('open');
     current.deferSendCallbacks = true;
     state.client.setUsage({ peers: 1, onAir: true, recording: false });
-    expect(state.client.queue({ ...job({ kind: 'feed', key: 'new', deviceId: DEVICE, bytes: new Uint8Array([2]) }), close: () => { newCloses += 1; } })).toBe('queued');
+    expect(
+      state.client.queue({
+        ...job({ kind: 'feed', key: 'new', deviceId: DEVICE, bytes: new Uint8Array([2]) }),
+        close: () => {
+          newCloses += 1;
+        },
+      }),
+    ).toBe('queued');
     state.clock.advance(1000);
     await settle();
     expect(current.sent).toHaveLength(1);
@@ -390,7 +529,9 @@ describe('independent relay host client', () => {
     slow.client.setUsage({ peers: 1, onAir: true, recording: false });
     first(slow).bufferedAmount = 1024 * 1024;
     slow.clock.advance(1000);
-    expect(slow.client.queue(job({ kind: 'feed', key: 'a', deviceId: DEVICE, bytes: new Uint8Array([1]) }))).toBe('queued');
+    expect(
+      slow.client.queue(job({ kind: 'feed', key: 'a', deviceId: DEVICE, bytes: new Uint8Array([1]) })),
+    ).toBe('queued');
     expect(slow.client.status().state).toBe('waiting');
     expect(first(slow).sent).toHaveLength(0);
     const malformed = fixture();
@@ -398,10 +539,18 @@ describe('independent relay host client', () => {
     first(malformed).emit('open');
     first(malformed).emit('message', Buffer.alloc(16), true);
     expect(malformed.client.status().state).toBe('waiting');
-    const badCallback = fixture({ onPacket: () => { throw new Error(`placeholder ${HOST}`); } });
+    const badCallback = fixture({
+      onPacket: () => {
+        throw new Error(`placeholder ${HOST}`);
+      },
+    });
     await badCallback.client.start();
     first(badCallback).emit('open');
-    first(badCallback).emit('message', Buffer.concat([Buffer.from(DEVICE, 'base64url'), Buffer.from([1])]), true);
+    first(badCallback).emit(
+      'message',
+      Buffer.concat([Buffer.from(DEVICE, 'base64url'), Buffer.from([1])]),
+      true,
+    );
     expect(badCallback.client.status().state).toBe('waiting');
     expect(JSON.stringify(badCallback.client)).not.toContain(HOST);
     expect(JSON.stringify(badCallback.client.status())).not.toContain('placeholder');
@@ -412,7 +561,8 @@ describe('independent relay host client', () => {
     await state.client.start();
     first(state).emit('open');
     const json = JSON.stringify(state.client);
-    for (const privateValue of [HOST, ENDPOINT, ORIGIN, 'socketFactory', 'protocols', 'onPacket']) expect(json).not.toContain(privateValue);
+    for (const privateValue of [HOST, ENDPOINT, ORIGIN, 'socketFactory', 'protocols', 'onPacket'])
+      expect(json).not.toContain(privateValue);
     expect(Object.keys(state.client)).toEqual([]);
     expect(Object.isFrozen(state.client.status())).toBe(true);
     expect(state.client.status()).toMatchObject({ state: 'connected', attempts: 1, queuedFrames: 0 });
@@ -438,38 +588,82 @@ describe('independent relay host client', () => {
   });
 
   it('actually dials the explicit loopback reference, carries encrypted opaque packets, revokes and stops', async () => {
-    reference = new ReferenceRelayServer({ roomId: Buffer.alloc(16, 1).toString('base64url'), hostTicketHash: hashRelayTicket(HOST), browserOrigin: ORIGIN });
+    reference = new ReferenceRelayServer({
+      roomId: Buffer.alloc(16, 1).toString('base64url'),
+      hostTicketHash: hashRelayTicket(HOST),
+      browserOrigin: ORIGIN,
+    });
     const { url } = await reference.start();
     let now = 0;
     let connected: (() => void) | undefined;
-    const ready = new Promise<void>((resolve) => { connected = resolve; });
+    const ready = new Promise<void>((resolve) => {
+      connected = resolve;
+    });
     let incoming: ((packet: Readonly<RelayPacket>) => void) | undefined;
-    const inbound = new Promise<Readonly<RelayPacket>>((resolve) => { incoming = resolve; });
-    const client = new RelayHostClient({ endpoint: url, origin: ORIGIN, hostTicket: HOST, onPacket: (packet) => { incoming?.(packet); }, onStatus: (status) => { if (status.state === 'connected') connected?.(); } }, { reference: true, now: () => now });
+    const inbound = new Promise<Readonly<RelayPacket>>((resolve) => {
+      incoming = resolve;
+    });
+    const client = new RelayHostClient(
+      {
+        endpoint: url,
+        origin: ORIGIN,
+        hostTicket: HOST,
+        onPacket: (packet) => {
+          incoming?.(packet);
+        },
+        onStatus: (status) => {
+          if (status.state === 'connected') connected?.();
+        },
+      },
+      { reference: true, now: () => now },
+    );
     clients.push(client);
     await client.start();
     await ready;
     const hostSocket = reference.hostSocket();
     if (!hostSocket) throw new Error('Reference host did not attach');
-    expect(reference.room.setTickets(hostSocket, [{ deviceId: DEVICE, ticketHash: hashRelayTicket(PHONE), expiresAt: Date.now() + 120_000 }])).toBe(true);
-    const phone = new WebSocket(url, ['drashti-relay-v1', 'role.phone', `ticket.${PHONE}`, `device.${DEVICE}`], { origin: ORIGIN });
+    expect(
+      reference.room.setTickets(hostSocket, [
+        { deviceId: DEVICE, ticketHash: hashRelayTicket(PHONE), expiresAt: Date.now() + 120_000 },
+      ]),
+    ).toBe(true);
+    const phone = new WebSocket(
+      url,
+      ['drashti-relay-v1', 'role.phone', `ticket.${PHONE}`, `device.${DEVICE}`],
+      { origin: ORIGIN },
+    );
     realSockets.push(phone);
     await once(phone, 'open');
-    const key = await globalThis.crypto.subtle.generateKey({ name: 'AES-GCM', length: 256 }, false, ['encrypt', 'decrypt']);
+    const key = await globalThis.crypto.subtle.generateKey({ name: 'AES-GCM', length: 256 }, false, [
+      'encrypt',
+      'decrypt',
+    ]);
     const iv = globalThis.crypto.getRandomValues(new Uint8Array(12));
     const plaintext = new TextEncoder().encode('placeholder relay control');
-    const cipher = new Uint8Array(await globalThis.crypto.subtle.encrypt({ name: 'AES-GCM', iv }, key, plaintext));
+    const cipher = new Uint8Array(
+      await globalThis.crypto.subtle.encrypt({ name: 'AES-GCM', iv }, key, plaintext),
+    );
     client.setUsage({ peers: 1, onAir: true, recording: false });
     now = 1000;
     const delivered = once(phone, 'message');
-    expect(client.queue(job({ kind: 'feed', key: 'encrypted', deviceId: DEVICE, bytes: cipher }))).toBe('queued');
+    expect(client.queue(job({ kind: 'feed', key: 'encrypted', deviceId: DEVICE, bytes: cipher }))).toBe(
+      'queued',
+    );
     const events: readonly unknown[] = await delivered;
     const packet = events[0];
     if (!Buffer.isBuffer(packet)) throw new Error('Expected binary reference packet');
     expect(packet.subarray(0, 16)).toEqual(Buffer.from(DEVICE, 'base64url'));
     expect(packet.subarray(16)).toEqual(Buffer.from(cipher));
     expect(packet.includes(Buffer.from(plaintext))).toBe(false);
-    expect(new Uint8Array(await globalThis.crypto.subtle.decrypt({ name: 'AES-GCM', iv }, key, new Uint8Array(packet.subarray(16))))).toEqual(plaintext);
+    expect(
+      new Uint8Array(
+        await globalThis.crypto.subtle.decrypt(
+          { name: 'AES-GCM', iv },
+          key,
+          new Uint8Array(packet.subarray(16)),
+        ),
+      ),
+    ).toEqual(plaintext);
     phone.send(packet);
     expect(await inbound).toEqual({ deviceId: DEVICE, sealed: cipher });
     const revoked = once(phone, 'close');

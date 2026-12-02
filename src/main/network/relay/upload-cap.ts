@@ -55,7 +55,8 @@ function captureState(raw: unknown): RelayUploadState {
     peers < 0 ||
     typeof onAir !== 'boolean' ||
     typeof recording !== 'boolean'
-  ) throw new Error('Relay upload state refused');
+  )
+    throw new Error('Relay upload state refused');
   return { peers, onAir, recording };
 }
 
@@ -86,8 +87,16 @@ function captureFrame(raw: unknown): Readonly<RelayUploadFrame> | null {
     materialCost < bytes.byteLength ||
     materialCost > RELAY_UPLOAD_LIMITS.queueBytes ||
     (token !== undefined && (!token || typeof token !== 'object' || Array.isArray(token)))
-  ) return null;
-  return Object.freeze({ kind, key, bytes: new Uint8Array(bytes), cost, materialCost, ...(token ? { token } : {}) });
+  )
+    return null;
+  return Object.freeze({
+    kind,
+    key,
+    bytes: new Uint8Array(bytes),
+    cost,
+    materialCost,
+    ...(token ? { token } : {}),
+  });
 }
 
 /**
@@ -115,7 +124,10 @@ export class RelayUploadCap {
   #droppedPictures = 0;
   #slowFeeds = 0;
 
-  constructor(now: () => number = () => performance.now(), dispose?: (frame: Readonly<RelayUploadFrame>, reason: RelayUploadDisposal) => void) {
+  constructor(
+    now: () => number = () => performance.now(),
+    dispose?: (frame: Readonly<RelayUploadFrame>, reason: RelayUploadDisposal) => void,
+  ) {
     this.#now = now;
     this.#dispose = dispose;
     this.#at = now();
@@ -126,9 +138,10 @@ export class RelayUploadCap {
 
   setState(state: RelayUploadState): void {
     const captured = captureState(state);
-    const rate = captured.onAir || captured.recording
-      ? RELAY_UPLOAD_LIMITS.liveBytesPerSecond
-      : RELAY_UPLOAD_LIMITS.idleBytesPerSecond;
+    const rate =
+      captured.onAir || captured.recording
+        ? RELAY_UPLOAD_LIMITS.liveBytesPerSecond
+        : RELAY_UPLOAD_LIMITS.idleBytesPerSecond;
     // Clamp before crediting time. Idle elapsed time can never be credited at 4 Mbit/s on entering a live mode.
     this.#refill(Math.min(this.#rate, rate));
     this.#rate = rate;
@@ -163,15 +176,24 @@ export class RelayUploadCap {
     // Work already accepted into the feed is never discarded to make room for another frame.
     if (
       this.#feed.length + (this.#inflight ? 1 : 0) + 1 > RELAY_UPLOAD_LIMITS.queueFrames ||
-      this.#feedCost + (this.#inflight?.kind === 'picture' ? this.#inflight.cost : 0) + captured.cost > RELAY_UPLOAD_LIMITS.queueBytes ||
-      this.#feedMaterial + (this.#inflight?.kind === 'picture' ? this.#material(this.#inflight) : 0) + this.#material(captured) > RELAY_UPLOAD_LIMITS.queueBytes
-    ) { captured.bytes.fill(0); return this.#refused(captured.kind); }
+      this.#feedCost + (this.#inflight?.kind === 'picture' ? this.#inflight.cost : 0) + captured.cost >
+        RELAY_UPLOAD_LIMITS.queueBytes ||
+      this.#feedMaterial +
+        (this.#inflight?.kind === 'picture' ? this.#material(this.#inflight) : 0) +
+        this.#material(captured) >
+        RELAY_UPLOAD_LIMITS.queueBytes
+    ) {
+      captured.bytes.fill(0);
+      return this.#refused(captured.kind);
+    }
 
     while (
-      this.#feed.length + this.#pictures.length + (this.#inflight ? 1 : 0) + 1 > RELAY_UPLOAD_LIMITS.queueFrames ||
+      this.#feed.length + this.#pictures.length + (this.#inflight ? 1 : 0) + 1 >
+        RELAY_UPLOAD_LIMITS.queueFrames ||
       this.#queuedCost + captured.cost > RELAY_UPLOAD_LIMITS.queueBytes ||
       this.#queuedMaterial + this.#material(captured) > RELAY_UPLOAD_LIMITS.queueBytes
-    ) this.#dropPicture(0);
+    )
+      this.#dropPicture(0);
 
     if (captured.kind === 'feed') {
       this.#feed.push(captured);
@@ -199,7 +221,8 @@ export class RelayUploadCap {
     const frame = this.#inflight;
     if (!frame || this.#peers === 0) return false;
     if (!this.#refill()) throw new Error('Relay upload clock refused');
-    if (!Number.isSafeInteger(actualCost) || actualCost < 1 || actualCost > frame.cost) throw new Error('Relay upload cost refused');
+    if (!Number.isSafeInteger(actualCost) || actualCost < 1 || actualCost > frame.cost)
+      throw new Error('Relay upload cost refused');
     if (actualCost > this.#tokens) return false;
     // Pop/debit before caller sends. No refund, no sealed-frame eviction, and no automatic resubmission exists.
     this.#tokens -= actualCost;
@@ -229,7 +252,9 @@ export class RelayUploadCap {
     });
   }
 
-  toJSON(): RelayUploadSnapshot { return this.snapshot(); }
+  toJSON(): RelayUploadSnapshot {
+    return this.snapshot();
+  }
 
   #refill(rate = this.#rate): boolean {
     if (this.#clockFailed) return false;
@@ -242,7 +267,7 @@ export class RelayUploadCap {
     const at = Math.max(this.#at, now);
     const elapsed = Math.min(1000, at - this.#at);
     this.#at = at;
-    this.#tokens = this.#peers === 0 ? 0 : Math.min(rate, this.#tokens + elapsed * rate / 1000);
+    this.#tokens = this.#peers === 0 ? 0 : Math.min(rate, this.#tokens + (elapsed * rate) / 1000);
     return true;
   }
 
@@ -255,10 +280,16 @@ export class RelayUploadCap {
     this.#finish(picture, 'discarded');
   }
 
-  #material(frame: Readonly<RelayUploadFrame>): number { return frame.materialCost ?? frame.bytes.byteLength; }
+  #material(frame: Readonly<RelayUploadFrame>): number {
+    return frame.materialCost ?? frame.bytes.byteLength;
+  }
   #finish(frame: Readonly<RelayUploadFrame>, reason: RelayUploadDisposal): void {
     // Close callbacks run before wiping a possibly sealed job. Detached queue state prevents reentrant replay.
-    try { this.#dispose?.(frame, reason); } catch { /* A failed owner callback cannot restore discarded work. */ }
+    try {
+      this.#dispose?.(frame, reason);
+    } catch {
+      /* A failed owner callback cannot restore discarded work. */
+    }
     frame.bytes.fill(0);
   }
   #refused(kind: unknown): RelayUploadResult {

@@ -1,4 +1,4 @@
-# Encrypted phone relay core (alpha.25 development)
+# Inactive successor encrypted phone relay core
 
 This is an isolated, inactive development slice. No production module imports it. It does not enable phones from
 another network, configure a public endpoint, serve phone pages, deploy a service, persist credentials, or certify a
@@ -97,3 +97,15 @@ The root lead owns narrow releases for these existing files after the Wi-Fi sour
 Recommended documentation after actual integration: explain the opt-in outbound connection, exact allowed phone
 permissions, encrypted content versus visible routing/IP/timing metadata, local credential/Forget behavior,
 independent LAN fallback and page-origin trust. Shared README/manual/admin/API/CHANGELOG edits remain root-owned.
+
+## Successor reconciliation
+
+Announcements, poster links, Show a window and Show a stream link are outside this slice. Pairing, operator guards,
+authority and the unmounted selector explicitly allow Remote/Stage only, independent of the legacy LAN kind list.
+The removed announcement-service quota fixture is replaced by the retained real-crypto reconnect identity contract:
+address is stable for the paired device while connection identity changes and the old capability is revoked.
+
+The controller and card are dependency-injected and unmounted. No application bootstrap imports them. Publisher
+policy contracts execute locally, but shipping release pins remain null; no publisher bootstrap or assets are built.
+Adapters, secure store, host identity, backup exclusion and activation remain unimplemented behind this boundary.
+A policy unit pass does not establish independent publisher ownership, trusted endpoints, or a deployable service.

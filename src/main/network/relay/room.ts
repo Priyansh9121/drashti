@@ -8,8 +8,8 @@ export interface RelayPacket {
 
 export interface RelaySocket {
   readonly bufferedAmount: number;
-  send(packet: RelayPacket): void;
-  close(code: number, reason: string): void;
+  send: (packet: RelayPacket) => void;
+  close: (code: number, reason: string) => void;
 }
 
 export interface RelayAdmission {

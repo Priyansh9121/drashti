@@ -1,4 +1,5 @@
-import { DEVICE_KINDS, DEVICE_NAME_MAX, PAIRING_CODE_TTL_MS } from '../../../shared/network';
+import { RELAY_DEVICE_KINDS } from '../../../shared/phone-relay';
+import { DEVICE_NAME_MAX, PAIRING_CODE_TTL_MS } from '../../../shared/network';
 import type { DeviceKind } from '../../../shared/network';
 import { cleanNameSchema } from '../../../shared/rename-name';
 import { derivePairKey, randomId, verifyPairingProof } from '../../../shared/relay/crypto';
@@ -44,7 +45,7 @@ export class RelayPairing {
   begin(kind: DeviceKind, name: string): RelayOffer {
     // Chat invitations have separate existing authority/day/cap semantics; not individual offers.
     const parsed = cleanNameSchema(DEVICE_NAME_MAX).safeParse(name);
-    if (!DEVICE_KINDS.some((value) => value === kind) || !parsed.success) throw relayError();
+    if (!RELAY_DEVICE_KINDS.some((value) => value === kind) || !parsed.success) throw relayError();
     const offer: RelayOffer = {
       pairingId: randomId(),
       secret: randomId(32),

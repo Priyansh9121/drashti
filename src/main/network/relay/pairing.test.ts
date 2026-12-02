@@ -2,6 +2,7 @@ import { createHmac } from 'node:crypto';
 import { encodeParts, unbase64url } from '../../../shared/relay/protocol';
 import { describe, expect, it } from 'vitest';
 import { generateIdentity, pairingProof, randomId } from '../../../shared/relay/crypto';
+import type { DeviceKind } from '../../../shared/network';
 import type { RelayOffer } from './pairing';
 import { RelayPairing } from './pairing';
 
@@ -27,6 +28,12 @@ const fixture = async () => {
 };
 
 describe('operator-issued encrypted relay pairing', () => {
+  it('refuses removed announcement and separate chat invitation authority', async () => {
+    const { pairing } = await fixture();
+    for (const kind of ['announcements', 'chat']) {
+      expect(() => pairing.begin(kind as DeviceKind, 'Placeholder')).toThrow('Relay refused');
+    }
+  });
   it('matches Node HMAC on the exact canonical pairing transcript', async () => {
     const host = await generateIdentity();
     const phone = await generateIdentity();

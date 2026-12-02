@@ -2,14 +2,22 @@ import { describe, expect, it } from 'vitest';
 import { RELAY_UPLOAD_LIMITS, RelayUploadCap } from './upload-cap';
 import type { RelayUploadFrame } from './upload-cap';
 
-function setup(onAir = true, recording = false): {
+function setup(
+  onAir = true,
+  recording = false,
+): {
   cap: RelayUploadCap;
   advance: (ms: number) => void;
 } {
   let now = 0;
   const cap = new RelayUploadCap(() => now);
   cap.setState({ peers: 1, onAir, recording });
-  return { cap, advance: (ms) => { now += ms; } };
+  return {
+    cap,
+    advance: (ms) => {
+      now += ms;
+    },
+  };
 }
 
 function frame(key: string, kind: 'feed' | 'picture' = 'feed', cost = 1000, byte = 1): RelayUploadFrame {
@@ -120,7 +128,12 @@ describe('bounded encrypted-wire relay upload', () => {
       expect(cap.enqueue(item)).toBe('queued');
     }
     advance(1000);
-    expect([handoff(cap)?.key, handoff(cap)?.key, handoff(cap)?.key, handoff(cap)?.key]).toEqual(['f-1', 'f-2', 'p-1', 'p-2']);
+    expect([handoff(cap)?.key, handoff(cap)?.key, handoff(cap)?.key, handoff(cap)?.key]).toEqual([
+      'f-1',
+      'f-2',
+      'p-1',
+      'p-2',
+    ]);
   });
 
   it('replaces an older queued picture of the same key without touching any feed', () => {
@@ -164,7 +177,8 @@ describe('bounded encrypted-wire relay upload', () => {
   it('bounds queued complete wire bytes to one MiB as well as the frame count', () => {
     const { cap } = setup();
     const bytes = new Uint8Array(RELAY_UPLOAD_LIMITS.encryptedFrameBytes);
-    for (let i = 0; i < 8; i += 1) expect(cap.enqueue({ kind: 'feed', key: `f-${i}`, bytes, cost: 125_000 })).toBe('queued');
+    for (let i = 0; i < 8; i += 1)
+      expect(cap.enqueue({ kind: 'feed', key: `f-${i}`, bytes, cost: 125_000 })).toBe('queued');
     expect(cap.snapshot().queuedBytes).toBe(1_000_000);
     expect(cap.enqueue({ kind: 'feed', key: 'over', bytes, cost: 125_000 })).toBe('slow');
     expect(cap.snapshot().queuedFrames).toBe(8);
@@ -218,11 +232,21 @@ describe('bounded encrypted-wire relay upload', () => {
   it('refuses invalid wire cost, oversized ciphertext or unbounded keys without modifying accepted work', () => {
     const { cap } = setup();
     expect(cap.enqueue(frame('accepted'))).toBe('queued');
-    for (const cost of [0, -1, 0.5, Number.NaN, Number.POSITIVE_INFINITY, Number.MAX_SAFE_INTEGER + 1, 125_001]) {
+    for (const cost of [
+      0,
+      -1,
+      0.5,
+      Number.NaN,
+      Number.POSITIVE_INFINITY,
+      Number.MAX_SAFE_INTEGER + 1,
+      125_001,
+    ]) {
       expect(cap.enqueue({ kind: 'feed', key: 'invalid', bytes: new Uint8Array([1]), cost })).toBe('slow');
     }
     expect(cap.enqueue({ kind: 'feed', key: 'under', bytes: new Uint8Array(2), cost: 1 })).toBe('slow');
-    expect(cap.enqueue({ kind: 'feed', key: 'large', bytes: new Uint8Array(65_537), cost: 100_000 })).toBe('slow');
+    expect(cap.enqueue({ kind: 'feed', key: 'large', bytes: new Uint8Array(65_537), cost: 100_000 })).toBe(
+      'slow',
+    );
     expect(cap.enqueue(frame('x'.repeat(65)))).toBe('slow');
     expect(cap.enqueue(frame('contains space'))).toBe('slow');
     expect(cap.enqueue(frame(''))).toBe('slow');
@@ -234,9 +258,21 @@ describe('bounded encrypted-wire relay upload', () => {
     const { cap } = setup();
     expect(cap.enqueue(frame('opaque-private-id'))).toBe('queued');
     const snapshot = cap.snapshot();
-    expect(Object.values(snapshot).every((value) => typeof value === 'number' && Number.isFinite(value))).toBe(true);
+    expect(
+      Object.values(snapshot).every((value) => typeof value === 'number' && Number.isFinite(value)),
+    ).toBe(true);
     expect(JSON.stringify(snapshot)).not.toContain('opaque-private-id');
-    expect(Object.keys(snapshot).sort()).toEqual(['droppedPictures', 'feedFrames', 'peers', 'pictureFrames', 'queuedBytes', 'queuedFrames', 'rate', 'slowFeeds', 'tokens']);
+    expect(Object.keys(snapshot).sort()).toEqual([
+      'droppedPictures',
+      'feedFrames',
+      'peers',
+      'pictureFrames',
+      'queuedBytes',
+      'queuedFrames',
+      'rate',
+      'slowFeeds',
+      'tokens',
+    ]);
   });
 
   it('counts one selected job inside both hard bounds and cannot begin a second until commit', () => {
@@ -273,7 +309,13 @@ describe('bounded encrypted-wire relay upload', () => {
   it('bounds owned material plus possible ciphertext while selected and checks actual cost before debit', () => {
     const { cap, advance } = setup();
     for (let i = 0; i < 4; i += 1) {
-      expect(cap.enqueue({ ...frame(`f-${i}`, 'feed', 125_000), bytes: new Uint8Array(65536), materialCost: 262_144 })).toBe('queued');
+      expect(
+        cap.enqueue({
+          ...frame(`f-${i}`, 'feed', 125_000),
+          bytes: new Uint8Array(65536),
+          materialCost: 262_144,
+        }),
+      ).toBe('queued');
     }
     expect(cap.snapshot().queuedBytes).toBe(1024 * 1024);
     advance(1000);
