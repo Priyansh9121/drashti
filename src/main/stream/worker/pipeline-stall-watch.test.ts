@@ -1,11 +1,13 @@
 import type * as ChildProcesses from 'node:child_process';
 import { createHash, type Hash } from 'node:crypto';
+import type * as Os from 'node:os';
 import { Writable } from 'node:stream';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { STREAM_PRESETS } from '../../../shared/stream';
 import { type ExitFirstChild, exitFirstChild } from '../../testing/exit-first-child';
 import { MkvWriter } from './mkv';
 import { StreamPipeline } from './pipeline';
+import type * as StallWatchModule from './stall-watch';
 import { type HostSample, StallWatch } from './stall-watch';
 
 /*
@@ -14,13 +16,45 @@ import { type HostSample, StallWatch } from './stall-watch';
  * each, the same statuses and the same log, but for the watch's own lines); and a stall's line names its stage
  * from what the pipeline told it. Every FFmpeg is a stand-in (testing/exit-first-child.ts) on a made-up clock:
  * nothing is started and nothing goes anywhere. The key is put together from words when the test runs, with a "+"
- * between two of them, so its address form (encodeURIComponent) is another string that must not be said.
+ * between two of them, so its address form (encodeURIComponent) is another string that must not be said. And the
+ * stream is built and goes the same where the watch cannot be had as it is: on a computer with no home folder and no
+ * user (Node throws for both; the watch goes on, with nothing to hide), and where the watch cannot be made at all
+ * (it is simply off).
  */
 
 const spawn = vi.hoisted(() => vi.fn());
 vi.mock('node:child_process', async (importOriginal) => {
   const actual = await importOriginal<typeof ChildProcesses>();
   return { ...actual, spawn, default: { ...actual, spawn } };
+});
+/** While on, this computer has no home folder and no user to be had: Node throws for both. */
+const nobody = vi.hoisted(() => ({ on: false }));
+vi.mock('node:os', async (importOriginal) => {
+  const actual = await importOriginal<typeof Os>();
+  const none = () => {
+    if (nobody.on) throw new Error('placeholder: none to be had');
+  };
+  const homedir = () => {
+    none();
+    return actual.homedir();
+  };
+  const userInfo = () => {
+    none();
+    return actual.userInfo();
+  };
+  return { ...actual, homedir, userInfo, default: { ...actual, homedir, userInfo } };
+});
+/** While on, no stall watch can be made: its constructor throws. */
+const unmade = vi.hoisted(() => ({ on: false }));
+vi.mock('./stall-watch', async (importOriginal) => {
+  const actual = await importOriginal<typeof StallWatchModule>();
+  class StallWatch extends actual.StallWatch {
+    constructor(options: ConstructorParameters<typeof actual.StallWatch>[0]) {
+      if (unmade.on) throw new Error('placeholder: the stall watch cannot be made');
+      super(options);
+    }
+  }
+  return { ...actual, StallWatch };
 });
 
 const KEY = [['made', 'up', 'stall', 'watch'].join('-'), ['key', 'placeholder'].join('-')].join('+');
@@ -205,6 +239,30 @@ async function show(stallWatch?: StallWatch | null): Promise<Seen> {
   return seen;
 }
 
+/** What a show did: its FFmpegs, what each was given, its statuses, its log, and the watch's own lines apart. */
+interface Played {
+  spawns: string[];
+  given: string[];
+  statuses: string[];
+  logs: string[];
+  watch: string[];
+}
+
+/** The show, with this watch (undefined: the pipeline's own), then the clock and the stand-ins put back. */
+async function played(stallWatch?: StallWatch | null): Promise<Played> {
+  const seen = await show(stallWatch);
+  const out = {
+    spawns: seen.spawns,
+    given: seen.given(),
+    statuses: seen.statuses,
+    logs: seen.logs.filter((l) => !isWatch(l)),
+    watch: seen.logs.filter(isWatch),
+  };
+  vi.useRealTimers();
+  spawn.mockReset();
+  return out;
+}
+
 /** A watch whose every word throws. */
 const throwing = new Proxy(new StallWatch({ say: () => undefined }), {
   get(target, name, receiver) {
@@ -219,22 +277,9 @@ const throwing = new Proxy(new StallWatch({ say: () => undefined }), {
 
 describe('the stall watch in the pipeline', () => {
   it('changes nothing the stream does: with it, without it, or with one that throws, the same FFmpegs, bytes, statuses and log', async () => {
-    const runs: { spawns: string[]; given: string[]; statuses: string[]; logs: string[]; watch: string[] }[] =
-      [];
-    for (const watch of [undefined, null, throwing]) {
-      const seen = await show(watch);
-      runs.push({
-        spawns: seen.spawns,
-        given: seen.given(),
-        statuses: seen.statuses,
-        logs: seen.logs.filter((l) => !isWatch(l)),
-        watch: seen.logs.filter(isWatch),
-      });
-      vi.useRealTimers();
-      spawn.mockReset();
-    }
-    const [own, none, thrown] = runs;
-    if (!own || !none || !thrown) throw new Error('a run is missing');
+    const own = await played();
+    const none = await played(null);
+    const thrown = await played(throwing);
     // The show did what it says: the encoder, two first tries and their retries, one of which could not start; both
     // places reconnecting.
     expect(own.spawns.length).toBeGreaterThanOrEqual(6);
@@ -260,6 +305,31 @@ describe('the stall watch in the pipeline', () => {
         `a line that says "${kind}"`,
       ).toBe(true);
     for (const key of KEYS) expect([...own.logs, ...own.watch].join('\n')).not.toContain(key);
+  });
+
+  it('is built and streams the same on a computer with no home folder and no user to be had, its watch still saying its lines', async () => {
+    // The pipeline makes its own watch in its constructor, and the watch asks for both there.
+    nobody.on = true;
+    const own = await played().finally(() => {
+      nobody.on = false;
+    });
+    const none = await played(null);
+    expect(own.spawns.length).toBeGreaterThanOrEqual(6);
+    expect(own.spawns).toEqual(none.spawns);
+    expect(own.given).toEqual(none.given);
+    expect(own.statuses).toEqual(none.statuses);
+    expect(own.logs).toEqual(none.logs);
+    expect(own.watch.some((l) => l.includes('never on air'))).toBe(true);
+  });
+
+  it('is built and streams as with no watch when its own watch cannot be made: the watch is simply off', async () => {
+    unmade.on = true;
+    const off = await played().finally(() => {
+      unmade.on = false;
+    });
+    const none = await played(null);
+    expect(off.spawns.length).toBeGreaterThanOrEqual(6);
+    expect(off).toEqual(none);
   });
 
   it('names each stall’s stage from what the pipeline told it: B while a retry waits for a keyframe that never comes, net while one with its keyframe never opens', async () => {
