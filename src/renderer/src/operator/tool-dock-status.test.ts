@@ -169,6 +169,19 @@ describe('tool status facts without content or commands', () => {
     }
   });
 
+  it('says nothing of a refused camera while no input is on the audience: nothing runs, so it is no running tool', () => {
+    // The Windows CI runner refuses the camera to desktop apps (run 46808692068): its status button was then a Tab stop
+    // in every window, though nothing ran. The Video inputs body says a refusal where an input is added or stops.
+    for (const access of ['denied', 'restricted'] as const) {
+      const facts = readyFacts();
+      facts.input.access = access;
+      expect(projectToolStatuses(facts), `camera ${access}, no input on the audience`).toEqual([]);
+      const offline = emptyToolDockFacts();
+      offline.input.access = access;
+      expect(projectToolStatuses(offline), `camera ${access}, no engine yet`).toEqual([]);
+    }
+  });
+
   it('does not equate MIDI access with a configured, connected controller', () => {
     const granted = readyFacts();
     granted.midi.access = 'on';
