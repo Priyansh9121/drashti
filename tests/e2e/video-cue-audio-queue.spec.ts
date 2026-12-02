@@ -190,9 +190,26 @@ test('The stream forwards continuous PCM while its drawing page handles a half-s
     expect(longFrame.to - longFrame.from).toBeGreaterThanOrEqual(500);
     expect(deliveries[0]?.wall ?? Number.POSITIVE_INFINITY).toBeLessThanOrEqual(longFrame.from);
     expect(deliveries.at(-1)?.wall ?? Number.NEGATIVE_INFINITY).toBeGreaterThanOrEqual(longFrame.to);
+    // avfade27's shipped-spec migration (S/proposals/avfade27-test-migration.md; accepted by the lead and by mount as
+    // reviewer, 2 Dec 2026). How long the receiving process waited is judged by what it would change: a stall of the
+    // stream worker's own process up to 60 ms reaches neither the stream's sound nor its lip sync (the stall's own share,
+    // src/main/stream/worker/pipeline-receive-stall.test.ts), so only a wait of 33.4 to 60 ms is given up here.
     expect(
       longestPcmWait(deliveries, longFrame.from, longFrame.to),
-      'the encoder receives sound through the long drawing frame',
+      'the encoder receives sound through the long drawing frame within the stall pipeline-receive-stall.test.ts proves unheard (60 ms)',
+    ).toBeLessThanOrEqual(60);
+    // The long frame must not hold up the sound page's sound. Judged where it would act: stage 3, the sound page's
+    // worker's entry into its port's postMessage, audio packets only, on its own steady clock: before the native
+    // transport, which the receiver's verdict above judges.
+    const posts = sender.rows
+      .filter((row) => row.stage === 3)
+      .map((row) => ({ wall: row.wall, mono: row.mono }));
+    // Fail closed, as the deliveries do: posts that stopped at the frame must not read as no wait at all.
+    expect(posts[0]?.wall ?? Number.POSITIVE_INFINITY).toBeLessThanOrEqual(longFrame.from);
+    expect(posts.at(-1)?.wall ?? Number.NEGATIVE_INFINITY).toBeGreaterThanOrEqual(longFrame.to);
+    expect(
+      longestPcmWait(posts, longFrame.from, longFrame.to),
+      'the sound page sends its sound through the long drawing frame',
     ).toBeLessThanOrEqual(1000 / 30);
   } finally {
     if (reader && !sender) {
