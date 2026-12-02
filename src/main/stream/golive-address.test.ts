@@ -166,8 +166,7 @@ describe('a key moved out of a saved address into Stream key, the form left unsa
   /** How many times each place's FFmpeg is given the key, in what going live sent: the profile's own first. */
   function keyTimes(sent: readonly unknown[]): number[] {
     const live = sent.find((m) => (m as { type?: string }).type === 'live') as
-      | { url: string; key: string; more: { url: string; key: string }[] }
-      | undefined;
+      { url: string; key: string; more: { url: string; key: string }[] } | undefined;
     if (!live) return [];
     const times = (c: { url: string; key: string }) =>
       connectionArgs(c.url, c.key, null).filter((a) => a.includes(KEY)).length;
