@@ -280,7 +280,13 @@ describe('unpacking a Dropbox folder (a zip) safely', () => {
     expect(result.ok ? '' : result.message).toBe('');
     if (!result.ok) return;
     expect(listed(result.folder)).toEqual(
-      ['Bhajan.MP3', 'Darshan.Jpg', 'Placeholder deck.pptx', 'Placeholder notes.pdf', 'Week 1/Handout.PDF'].sort(),
+      [
+        'Bhajan.MP3',
+        'Darshan.Jpg',
+        'Placeholder deck.pptx',
+        'Placeholder notes.pdf',
+        'Week 1/Handout.PDF',
+      ].sort(),
     );
     // Left out by its name as it would have been written (made safe as every name is).
     expect([...result.left].sort()).toEqual(
@@ -342,7 +348,10 @@ describe('unpacking a Dropbox folder (a zip) safely', () => {
       expect(m.there, m.path).toBe(true);
       expect(relative(dir, m.path).split(/[\\/]/u)[0], m.path).toMatch(/^\.drashti-unpacking-/u);
     }
-    expect(marked.map((m) => m.path.split(/[\\/]/u).at(-1)).sort()).toEqual(['Placeholder deck.pptx', 'clip.mp4']);
+    expect(marked.map((m) => m.path.split(/[\\/]/u).at(-1)).sort()).toEqual([
+      'Placeholder deck.pptx',
+      'clip.mp4',
+    ]);
   });
 
   it('makes names inside the zip safe for Windows too', async () => {

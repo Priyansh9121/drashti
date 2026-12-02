@@ -604,7 +604,12 @@ describe('Import from a Link: Dropbox', () => {
     const job = workers[1]?.messages.find((message) => message.type === 'download');
     if (!job) throw new Error('The automatic download did not start');
     writeFileSync(job.part, VIDEO);
-    workers[1]?.send({ type: 'downloaded', name: 'Placeholder clip.mp4.lnk', bytes: VIDEO.length, zip: false });
+    workers[1]?.send({
+      type: 'downloaded',
+      name: 'Placeholder clip.mp4.lnk',
+      bytes: VIDEO.length,
+      zip: false,
+    });
     await until(() => h.service.view().phase === 'failed');
     expect(h.service.view()).toMatchObject({ message: NOT_TAKEN_REASON, retryable: false });
     expect(existsSync(job.part)).toBe(false);
