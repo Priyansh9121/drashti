@@ -215,30 +215,34 @@ export function beginDragFeedback(source: HTMLElement): () => void {
   const lift = feedback(source, 'lift');
   let drop: HTMLElement | null = null;
   let target: HTMLElement | null = null;
+  const targetOf = (event: DragEvent) =>
+    event.target instanceof Element
+      ? event.target.closest<HTMLElement>(
+          '[data-item-row], [data-testid="playlist-node"], [data-testid="playlist-items"]',
+        )
+      : null;
+  // Heard after every handler on its way (the window's bubble phase): only a target that takes the drop, cancelling its
+  // dragover, is marked, never one that refuses the drag (a playlist in the left list, for a playlist's own items).
   const over = (event: DragEvent) => {
-    const next =
-      event.target instanceof Element
-        ? event.target.closest<HTMLElement>(
-            '[data-item-row], [data-testid="playlist-node"], [data-testid="playlist-items"]',
-          )
-        : null;
+    const next = event.defaultPrevented ? targetOf(event) : null;
     if (next === target) return;
     target = next;
     drop?.remove();
     drop = next ? feedback(next, 'drop') : null;
   };
+  // A drop comes only where its last dragover was taken. Heard before its target's handler, which may stop it.
   const landed = (event: DragEvent) => {
-    over(event);
+    target = targetOf(event);
     drop?.remove();
     drop = null;
     if (target) feedback(target, 'settle');
   };
-  window.addEventListener('dragover', over, true);
+  window.addEventListener('dragover', over);
   window.addEventListener('drop', landed, true);
   return () => {
     lift?.remove();
     drop?.remove();
-    window.removeEventListener('dragover', over, true);
+    window.removeEventListener('dragover', over);
     window.removeEventListener('drop', landed, true);
   };
 }
