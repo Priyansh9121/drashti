@@ -86,7 +86,20 @@ test('in forced colours (a Windows contrast theme) the chosen tab and the focus 
   await operatorReady(win);
   // The library's tabs (Session 44: in its sheet over the left column).
   await openLibrary(win);
+  // Depth (the default look) paints nothing here: look-depth.css is one `not (forced-colors: active)` block, so a
+  // column's 4 px inner viewport and its ground ring (a ::before) go, though the window keeps its Depth look.
+  const depthPaint = () =>
+    win.getByTestId('column-right').evaluate((el) => {
+      const room = el.querySelector(':scope > [data-depth-column-content]');
+      return [
+        document.documentElement.getAttribute('data-window-look'),
+        room ? getComputedStyle(room).marginTop : null,
+        getComputedStyle(el, '::before').content,
+      ];
+    });
+  expect(await depthPaint(), "Depth's inset and ring").toEqual(['depth', '4px', '""']);
   await win.emulateMedia({ forcedColors: 'active' });
+  expect(await depthPaint(), 'forced colours: none of Depth paints').toEqual(['depth', '0px', 'none']);
   const marks = await tabMarks(win);
   const chosen = marks.filter((m) => m.chosen).map((m) => m.mark);
   const others = marks.filter((m) => !m.chosen).map((m) => m.mark);
