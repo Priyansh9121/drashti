@@ -167,7 +167,10 @@ export async function followLink(link: string, deckDir: string): Promise<string>
 
 async function takeMedia(
   deckFile: string,
-  /** The operator's own file's name, which a refusal for room names (review3 S1). */
+  /**
+   * The operator's own file's name: a refusal for room names it (review3 S1), and a part with no name of its own is
+   * named after it, never after the copy read (its stored name, keynote.pptx).
+   */
   ownName: string,
   /** The deck's own folder (the operator's file's, not a copy's): links are followed only inside it. */
   deckDir: string,
@@ -177,7 +180,7 @@ async function takeMedia(
   ffmpeg: string | null,
 ): Promise<{ media: Map<string, Taken>; posters: Map<string, string>; sounds: Map<string, string> }> {
   const wanted = new Map<string, string>();
-  const deckName = nameFromFile(basename(deckFile));
+  const deckName = nameFromFile(ownName);
   for (const index of shown) {
     const deck = slides[index]?.deck;
     if (!deck) continue;
