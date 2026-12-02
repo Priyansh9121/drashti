@@ -16,7 +16,7 @@ The right column starts with **LIVE**: what the hall sees this moment. Under it 
 
 A video cue’s words take their own row at LIVE’s smallest width. **Preparing first frame…**, **Cue ready** and any error stay whole, with **Go** and **Cancel** kept in place. In a short window the LIVE frame uses less height, with the whole picture fitted inside it, leaving more room for the open tool under the show controls. If **Chat** is open and its messages would not fit whole in that room, the whole column scrolls instead.
 
-When a cued video says Cue ready in Pro Mode, press Cmd+Enter on a Mac or Ctrl+Enter on Windows to Go. Practice and Simple Mode leave this key alone; Space remains Next on show controls.
+When a manual cue says Cue ready in Pro Mode, press Cmd+Enter on a Mac or Ctrl+Enter on Windows to Go. Practice and Simple Mode leave this key alone; Space remains Next on show controls.
 
 ![The operator window: LIVE at the top of the right column](../screenshots/operator-1280x720.png)
 
