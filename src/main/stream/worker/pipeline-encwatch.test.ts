@@ -464,7 +464,7 @@ describe('an encoder started again that does not end when asked (reviewer27’s 
     await turn();
     expect(sent).toEqual(['SIGTERM', 'SIGKILL']);
     expect(first?.signalCode).toBe('SIGKILL');
-    // The encoder in use keeps stop()'s own 3 s to finish the recording, as before.
+    // The encoder in use is given a moment to finish (robust27 R27-1: asked at STOP_TERM_MS).
     expect(next).toEqual([]);
     await run.wait(3000);
     expect(next).toEqual(['SIGTERM']);
