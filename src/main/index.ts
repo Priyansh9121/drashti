@@ -4785,8 +4785,9 @@ function start(): void {
   );
 
   // Show a Stream Link… (alpha.20 to alpha.25) is gone (the owner's item 5). Its local streams' folders, which alpha.25
-  // emptied at each start, go once more here so an updated computer keeps nothing of them (its FFmpeg, if a crash left
-  // one running, was stopped above with the other leftovers: system/leftovers.ts still reads 'stream-link').
+  // emptied at each start, go here at each start so an updated computer keeps nothing of them (with none, nothing
+  // happens). Its FFmpeg, if a crash left one running, is stopped with the other leftovers further on
+  // (leftovers.stopLeft; system/leftovers.ts still reads 'stream-link'): a folder it still held goes at the next start.
   for (const gone of ['Stream links', 'Stream link look'])
     void fsPromises
       .rm(join(userDataDir, gone), { recursive: true, force: true, maxRetries: 3 })

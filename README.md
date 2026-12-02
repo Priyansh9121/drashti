@@ -382,7 +382,7 @@ Media's silent frame strip and the editor's waveform and scene suggestions prepa
 
 In Pro Mode, **Combine videos…** (alpha.22) joins two or more videos chosen in Media into one new video in Media that plays them one after the other, in the order you set, with a **Dissolve**, a **Fade through black** or a **Cut** between them (0.5 to 3 seconds): each fitted to the first one's picture size without stretching, silence where one has no sound. It waits while a video or sound plays, the stream is on air or a recording goes on, as Edit Video's export does, with its progress and Stop; **Export…** (or **Also save a copy to a file**) saves a copy to a file you choose; the originals stay unchanged.
 
-The Manual's [Library chapter](docs/manual/library.md#edit-video) has the steps; the [operator guide, section 14](docs/operator-guide.md#14-preparing-and-editing-videos) and [admin guide, section 28](docs/admin-guide.md#28-preparing-videos) cover preparation and recovery. For a file drawn with the wrong proportions, see [Sound and picture…](docs/manual/audio.md#sound-and-picture); for received live streams, see [Show a Stream Link](docs/manual/tools.md#show-a-stream-link).
+The Manual's [Library chapter](docs/manual/library.md#edit-video) has the steps; the [operator guide, section 14](docs/operator-guide.md#14-preparing-and-editing-videos) and [admin guide, section 28](docs/admin-guide.md#28-preparing-videos) cover preparation and recovery. For a file drawn with the wrong proportions, see [Sound and picture…](docs/manual/audio.md#sound-and-picture).
 
 ## Streaming and recording
 

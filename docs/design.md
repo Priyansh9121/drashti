@@ -839,10 +839,10 @@ The owner, 24 Nov 2026, with a picture of the right column: "remove more tools, 
 collapsable, like this. and by default it should be collapsed, we can uncollapse it when we want."
 
 - **No More tools.** Under the LIVE block: **Audio**, **Stage screen**, **Messages**, **Timers**, then each tool in a
-  section of its own: **Lower Thirds**; the ones that put something on the screens, in the Tools menu's order (**Show a
-  Window**, **Video inputs**, **Picture in Picture**); **QR code**; then **MIDI controller** and
+  section of its own: **Lower Thirds**; the ones that put something on the screens, in the Tools menu's order (**Video
+  inputs**, **Picture in Picture**; **Show a Window** was first until alpha.25); **QR code**; then **MIDI controller** and
   **OSC control**. Each is the same collapsible `Panel` as Messages and Timers: a heading that is a button
-  (`aria-expanded`, `group-<name>-toggle`), its icon, its own **?** (`src/shared/panel-help.ts`: `showwindow`,
+  (`aria-expanded`, `group-<name>-toggle`), its icon, its own **?** (`src/shared/panel-help.ts`:
   `videoinputs`, `pip`, `qrcode`, `midi`, `osc`), and a body of one muted line saying what the tool does
   (the button's `aria-describedby`) over the secondary `sm` button that opens its window (`operator/SetupTools.tsx`).
 - **Headings keep their own words for screen readers** (alpha.24, item 38): `Panel`, `PanelGroup` and plain-text `SectionTitle` headings keep their drawn capitals, but expose the title in its original case; a panel's badge remains part of its heading, fold button and region name.
