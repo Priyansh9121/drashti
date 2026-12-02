@@ -108,3 +108,100 @@ describe('the library list read again', () => {
     });
   });
 });
+
+/*
+ * N29 (alpha.27): keepSame builds its copy only from the first part that differs, so a read that changed nothing (each
+ * library change, every 2 s of an import) walks the two and builds nothing. What it keeps is as before, wherever the
+ * first difference is: these pin that.
+ */
+describe('what a read keeps, wherever the first difference is', () => {
+  const item = (id: string, v: number) => ({ id, v, at: { x: 0, y: 0 } });
+
+  it('gives back prev itself, and each part of it, when nothing changed', () => {
+    const before = { a: { x: 1, y: [1, 2, 3] }, b: [item('p', 1), item('q', 2)], c: 'words' };
+    const again = { a: { x: 1, y: [1, 2, 3] }, b: [item('p', 1), item('q', 2)], c: 'words' };
+    expect(keepSame(before, again)).toBe(before);
+    expect(keepSame(before.b, again.b)).toBe(before.b);
+    expect(keepSame(before.a.y, again.a.y)).toBe(before.a.y);
+  });
+
+  it('keeps every part after a change at the first place', () => {
+    const before = [item('p', 1), item('q', 2), item('r', 3)];
+    const after = keepSame(before, [item('p', 9), item('q', 2), item('r', 3)]);
+    expect(after).not.toBe(before);
+    expect(after).toEqual([item('p', 9), item('q', 2), item('r', 3)]);
+    expect(after[0]).not.toBe(before[0]);
+    expect(after[0]?.at).toBe(before[0]?.at);
+    expect(after[1]).toBe(before[1]);
+    expect(after[2]).toBe(before[2]);
+    const was = { a: { x: 1 }, b: { y: 2 }, c: { z: 3 } };
+    const now = keepSame(was, { a: { x: 9 }, b: { y: 2 }, c: { z: 3 } });
+    expect(now).toEqual({ a: { x: 9 }, b: { y: 2 }, c: { z: 3 } });
+    expect(Object.keys(now)).toEqual(['a', 'b', 'c']);
+    expect(now.b).toBe(was.b);
+    expect(now.c).toBe(was.c);
+  });
+
+  it('keeps every part before a change at the last place', () => {
+    const before = [item('p', 1), item('q', 2), item('r', 3)];
+    const after = keepSame(before, [item('p', 1), item('q', 2), item('r', 9)]);
+    expect(after).toEqual([item('p', 1), item('q', 2), item('r', 9)]);
+    expect(after).toHaveLength(3);
+    expect(after[0]).toBe(before[0]);
+    expect(after[1]).toBe(before[1]);
+    expect(after[2]).not.toBe(before[2]);
+    const was = { a: { x: 1 }, b: { y: 2 }, c: { z: 3 } };
+    const now = keepSame(was, { a: { x: 1 }, b: { y: 2 }, c: { z: 9 } });
+    expect(now).toEqual({ a: { x: 1 }, b: { y: 2 }, c: { z: 9 } });
+    expect(Object.keys(now)).toEqual(['a', 'b', 'c']);
+    expect(now.a).toBe(was.a);
+    expect(now.b).toBe(was.b);
+  });
+
+  it('makes a longer or a shorter list new, keeping the places both have', () => {
+    const before = [item('p', 1), item('q', 2)];
+    const longer = keepSame(before, [item('p', 1), item('q', 2), item('r', 3)]);
+    expect(longer).not.toBe(before);
+    expect(longer).toEqual([item('p', 1), item('q', 2), item('r', 3)]);
+    expect(longer[0]).toBe(before[0]);
+    expect(longer[1]).toBe(before[1]);
+    const shorter = keepSame(before, [item('p', 1)]);
+    expect(shorter).not.toBe(before);
+    expect(shorter).toEqual([item('p', 1)]);
+    expect(shorter[0]).toBe(before[0]);
+  });
+
+  it('makes an object with fewer keys than prev new, with prev’s values where they are the same', () => {
+    const before: Record<string, unknown> = { a: { x: 1 }, b: { y: 2 }, c: { z: 3 } };
+    const after = keepSame(before, { a: { x: 1 }, b: { y: 2 } });
+    expect(after).not.toBe(before);
+    expect(after).toEqual({ a: { x: 1 }, b: { y: 2 } });
+    expect(Object.keys(after)).toEqual(['a', 'b']);
+    expect(after['a']).toBe(before['a']);
+    expect(after['b']).toBe(before['b']);
+  });
+
+  it('keeps next’s order of keys, with prev’s values where they are the same', () => {
+    const before = { a: { x: 1 }, b: { y: 2 }, c: 1 };
+    const after = keepSame(before, { c: 2, b: { y: 2 }, a: { x: 1 } });
+    expect(Object.keys(after)).toEqual(['c', 'b', 'a']);
+    expect(after.b).toBe(before.b);
+    expect(after.a).toBe(before.a);
+    const later = keepSame(before, { b: { y: 2 }, a: { x: 1 }, c: 2 });
+    expect(Object.keys(later)).toEqual(['b', 'a', 'c']);
+    expect(later.b).toBe(before.b);
+  });
+
+  it('keeps the slides before one inserted near the top, and the equal parts of those after', () => {
+    const before = doc(['one', 'two', 'three']);
+    const after = keepSame(before, doc(['one', 'new', 'two', 'three']));
+    expect(after).toEqual(doc(['one', 'new', 'two', 'three']));
+    const [was] = before.groups;
+    const [now] = after.groups;
+    expect(now?.slides).toHaveLength(4);
+    expect(now?.slides[0]).toBe(was?.slides[0]);
+    expect(now?.slides[1]).not.toBe(was?.slides[1]);
+    expect(now?.slides[1]?.elements[0]?.box).toBe(was?.slides[1]?.elements[0]?.box);
+    expect(after.arrangements).toBe(before.arrangements);
+  });
+});
