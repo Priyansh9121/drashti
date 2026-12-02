@@ -346,5 +346,73 @@ describe('why a connection stopped, when its FFmpeg’s exit is told before its 
       expect(live()?.reconnects).toBe(0);
       expect(logs.filter((l) => l.includes(TRYING_AGAIN))).toEqual([]);
     });
+
+    // Node throws from spawn itself, rather than telling 'error', for some failures to start (EPERM, EINVAL, an
+    // argument it refuses): the same reconnect as a child that could not start (stream report section 7, proposal 5).
+    const throwsOnSpawn = () => {
+      throw Object.assign(new Error(`spawn placeholder-program EPERM ${KEY}`), { code: 'EPERM' });
+    };
+
+    it('reconnects when spawn itself throws on going live, with the original one-second backoff, never throwing', async () => {
+      fakeClock();
+      spawn.mockImplementation(() => {
+        const child = exitFirstChild();
+        pushers.push(child);
+        return child;
+      });
+      spawn.mockImplementationOnce(throwsOnSpawn);
+      const seen: { live: WorkerLive | null } = { live: null };
+      const logs: string[] = [];
+      const p = new StreamPipeline({
+        status: (s) => {
+          seen.live = s.live;
+        },
+        log: (_level, line) => {
+          logs.push(line);
+        },
+      });
+      pipeline = p;
+      await p.start({
+        ffmpeg: 'placeholder-ffmpeg',
+        platform: process.platform,
+        preset,
+        encoder: 'libx264',
+        caFile: null,
+      });
+      expect(() => {
+        p.goLive('rtmp://127.0.0.1:1935/live2', KEY);
+      }).not.toThrow();
+      expect(seen.live?.state).toBe('reconnecting');
+      expect(seen.live?.reconnects).toBe(1);
+      expect(seen.live?.retryAt).toBe(Date.now() + 1000);
+      expect(logs.some((l) => l.includes('could not start'))).toBe(true);
+      await vi.advanceTimersByTimeAsync(1000);
+      expect(spawn).toHaveBeenCalledTimes(2);
+      pushers[0]?.stderr.write('total_size=100\nprogress=continue\n');
+      expect(seen.live?.state).toBe('live');
+      expect(logs.filter((l) => l.startsWith('Encoding started'))).toEqual([]);
+      expect(logs.join('\n')).not.toContain(KEY);
+    });
+
+    it('plans the next try with the next backoff when a retry’s spawn throws, never throwing from its timer', async () => {
+      fakeClock();
+      const { live, logs } = await goLive('rtmp://127.0.0.1:1935/live2');
+      const first = pushers[0];
+      if (!first) throw new Error('no connection');
+      const all = closed(first);
+      first.end(1, { stderr: REFUSED });
+      await all;
+      await turn();
+      spawn.mockImplementationOnce(throwsOnSpawn);
+      await vi.advanceTimersByTimeAsync(1000);
+      expect(spawn).toHaveBeenCalledTimes(2);
+      expect(live()?.state).toBe('reconnecting');
+      expect(live()?.reconnects).toBe(2);
+      expect(live()?.retryAt).toBe(Date.now() + 2000);
+      await vi.advanceTimersByTimeAsync(2000);
+      expect(spawn).toHaveBeenCalledTimes(3);
+      expect(logs.filter((l) => l.includes(TRYING_AGAIN))).toHaveLength(2);
+      expect(logs.join('\n')).not.toContain(KEY);
+    });
   });
 });
