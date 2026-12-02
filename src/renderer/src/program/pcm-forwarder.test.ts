@@ -8,6 +8,8 @@ class Samples {
   constructor(
     readonly channels: number[][],
     readonly format: AudioSampleFormat = 'f32-planar',
+    /** When its first sample was captured (µs, the capture's own clock). */
+    readonly timestamp = 0,
   ) {
     this.numberOfFrames = channels[0]?.length ?? 0;
     this.numberOfChannels = channels.length;
@@ -41,7 +43,7 @@ function source() {
   };
 }
 function port(events: string[] = [], label = 'port') {
-  const packets: { frames: number; data: ArrayBuffer }[] = [];
+  const packets: { frames: number; data: ArrayBuffer; at?: number }[] = [];
   let resolve!: () => void;
   const delivered = new Promise<void>((done) => {
     resolve = done;
@@ -53,7 +55,7 @@ function port(events: string[] = [], label = 'port') {
     close,
     postMessage: (value: unknown) => {
       events.push(`${label} packet`);
-      packets.push(value as { frames: number; data: ArrayBuffer });
+      packets.push(value as { frames: number; data: ArrayBuffer; at?: number });
       resolve();
     },
   };
@@ -140,4 +142,14 @@ it('closes the port and reader when its native source fails', async () => {
   expect(await pump.done).toBe('failed');
   expect(output.close).toHaveBeenCalledTimes(1);
   expect(input.stream.locked).toBe(false);
+});
+it("passes on each chunk's capture time, so the stream keeps its sound at that time (S5 on CI's 7763, 3 Dec)", async () => {
+  const input = source(),
+    output = port();
+  const pump = new PcmForwarder(input.stream, output.endpoint);
+  input.enqueue(new Samples([[0.25], [0.5]], 'f32-planar', 7_200_010_000));
+  await output.delivered;
+  expect(output.packets[0]?.at).toBe(7_200_010_000);
+  pump.stop();
+  expect(await pump.done).toBe('stopped');
 });
