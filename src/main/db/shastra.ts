@@ -20,6 +20,7 @@ import { passageId, referenceLine, refKey } from '../../shared/shastra';
 import type { TranslitStyle } from '../../shared/translit';
 import { capitalize, transliterate } from '../../shared/translit';
 import type { Db } from './database';
+import type { Rebuild, RebuildOptions } from './search';
 import { cutText } from '../../shared/text';
 
 /*
@@ -353,6 +354,26 @@ export class ShastraRepo {
         .run(SEARCH_VERSION_KEY, String(SHASTRA_SEARCH_VERSION));
     })();
     return true;
+  }
+
+  /**
+   * As Drashti starts: when the books' index was folded another way (or never marked), fold it again. Returns the
+   * rebuild (to stop as Drashti quits), or null when there is none to make.
+   */
+  reindexSoonIfStale(options: RebuildOptions = {}): Rebuild | null {
+    const start = performance.now();
+    if (!this.reindexIfStale()) return null;
+    const ms = performance.now() - start;
+    options.done?.({
+      presentations: this.db.prepare('SELECT COUNT(*) FROM shastra_items').pluck().get() as number,
+      caughtUp: 0,
+      steps: 1,
+      workMs: ms,
+      longestStepMs: ms,
+      swapMs: 0,
+      elapsedMs: ms,
+    });
+    return { state: 'done', stop: () => undefined };
   }
 
   // ---- reading -----------------------------------------------------------------
