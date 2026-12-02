@@ -4,6 +4,7 @@ import { Mark } from '../../ui/Mark';
 import { Button } from '../../ui/Button';
 import { Notice } from '../../ui/Notice';
 import { api, current, keepPairing, PAGE_OF } from '../device';
+import { byeReason } from './bye-reason';
 
 /*
  * Pairing a phone, tablet or browser: the code the operator's window shows
@@ -11,10 +12,7 @@ import { api, current, keepPairing, PAGE_OF } from '../device';
  * server) for this device's own token. Then on to the device's page.
  */
 
-const why = (): ByeReason | null => {
-  const w = new URLSearchParams(location.search).get('why');
-  return w && w in BYE_TEXT ? (w as ByeReason) : null;
-};
+const why = (): ByeReason | null => byeReason(new URLSearchParams(location.search).get('why'));
 
 /** The code in the address (#c=123456), taken out of it at once. */
 function codeFromAddress(): string | null {
