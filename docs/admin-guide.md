@@ -317,7 +317,7 @@ Section 7 of `docs/parallel-run.md` has the steps: **Phones** in the header, **L
 
 **PDF marks with Next** (alpha.21). The slide editor’s **Motion › Comes in on click** is off until chosen for a mark. Marks follow the same Next and Back sequence on screens, connected computers, the stream and phones. These settings stay in Drashti’s copy; the original PDF stays unchanged. Each choice has Undo. Make these changes while preparing, with the stream off air and not recording.
 
-**Pictures at full quality** (since alpha.13). Phones and tablets show pictures, slides and PDF pages as sharp as their screens show them, up to the original, no longer as small previews. Drashti makes each at the width a device asks for, once, in the background, and keeps them in its data folder's `Network/previews/sized`, up to 400 MB in all (the least used go first); none is made while its disk has less than 2 GB free (the device keeps the one it has).
+**Pictures at full quality** (since alpha.13). Phones and tablets show pictures, slides and PDF pages as sharp as their screens show them, up to the original, no longer as small previews. Drashti makes each at the width a device asks for, once, in the background, and keeps them in its data folder's `Network/previews/sized`, up to 400 MB in all (the least used go first); none is made while its disk has less than 2 GB free (the device keeps the one it has). Since alpha.26 each is made by reading its library file only as a picture or a video, never as a list naming other files.
 
 ---
 
