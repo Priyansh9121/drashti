@@ -2,6 +2,7 @@ import type { ClockStyle } from './format';
 import type { Lang } from './model';
 import type { ScreenGeometry } from './screen-geometry';
 import type { HallPicture } from './stage-layouts';
+import { MEDIA_ID_PATTERN } from './media';
 
 /** How a screen's canvas is scaled into its output window. */
 export type ScalingMode = 'fit' | 'fill' | 'stretch';
@@ -124,6 +125,8 @@ export interface ScreenStatus {
    * and kept as it is (often black: a page that has not drawn since its last restart). Left out otherwise.
    */
   notAnswering?: true;
+  /** Showing, with a large background losing frames on its page (s60-video4k3, as checked). Left out otherwise. */
+  slowVideo?: SlowVideoReport;
 }
 
 /** A node and the displays it last reported, as Screens lists them under it (Session 13). */
@@ -296,6 +299,43 @@ export interface OutputReport {
   missingFonts?: string[];
   /** How its warm-up ended and how long it took, once it has (Session 58, WU-2: said once in the log). */
   warmUp?: OutputWarmUpEnd | null;
+  /** A large background losing frames on its page (s60-video4k3); null or left out: none (checked: slowVideoIn). */
+  slowVideo?: SlowVideoReport | null;
+}
+
+/**
+ * A background of 3840 × 2160 pixels or more losing frames on a screen's page (s60-video4k3, render/slow-video.ts):
+ * which file (its media id), its picture's size, its frame rate and the share of its frames shown. Numbers and an id
+ * only, never words or a path: the operator window reads the file's kind itself and words its notice
+ * (operator/slow-video-notice.ts).
+ */
+export interface SlowVideoReport {
+  mediaId: string;
+  width: number;
+  height: number;
+  fps: number;
+  shown: number;
+}
+
+const SLOW_VIDEO_KEYS: readonly string[] = ['mediaId', 'width', 'height', 'fps', 'shown'];
+
+/**
+ * A page's slow-video report as checked (a page is never trusted): exactly its five keys, a media id of the library's
+ * own form, whole picture sizes of 1 to 16384, a frame rate of 1 to 240 and a share of 0 to 1; anything else is none.
+ */
+export function slowVideoIn(raw: unknown): SlowVideoReport | null {
+  if (typeof raw !== 'object' || raw === null || Array.isArray(raw)) return null;
+  const keys = Object.keys(raw);
+  if (keys.length !== SLOW_VIDEO_KEYS.length || keys.some((key) => !SLOW_VIDEO_KEYS.includes(key)))
+    return null;
+  const { mediaId, width, height, fps, shown } = raw as Record<string, unknown>;
+  const size = (n: unknown): n is number =>
+    typeof n === 'number' && Number.isInteger(n) && n >= 1 && n <= 16384;
+  const within = (n: unknown, least: number, most: number): n is number =>
+    typeof n === 'number' && Number.isFinite(n) && n >= least && n <= most;
+  if (typeof mediaId !== 'string' || !MEDIA_ID_PATTERN.test(mediaId)) return null;
+  if (!size(width) || !size(height) || !within(fps, 1, 240) || !within(shown, 0, 1)) return null;
+  return { mediaId, width, height, fps, shown };
 }
 
 /**
