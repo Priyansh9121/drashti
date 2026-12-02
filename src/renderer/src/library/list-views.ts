@@ -15,9 +15,10 @@ export function presentationsView(tab: string, searching: boolean, filters: Libr
 }
 
 /**
- * The media list's view: all of Media, or only what came from the drop folder (From the drop folder). `dropped`: how
- * many items came from it.
+ * The media list's view: all of Media, or only what came from the drop folder (From the drop folder) while any did, as
+ * shownMedia (library-store.ts) shows it. `dropped`: how many items came from it. With none left, the list shows all of
+ * Media again and is in its whole view (hardening's N1 on s60-motion-s).
  */
-export function mediaView(dropOnly: boolean, _dropped: number): string {
-  return dropOnly ? 'media:drop-folder' : 'media';
+export function mediaView(dropOnly: boolean, dropped: number): string {
+  return dropOnly && dropped > 0 ? 'media:drop-folder' : 'media';
 }
