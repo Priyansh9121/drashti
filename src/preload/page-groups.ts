@@ -1,3 +1,6 @@
+import type { BridgePage } from '../shared/bridge-page';
+export { pageOf } from '../shared/bridge-page';
+export type { BridgePage } from '../shared/bridge-page';
 import type { DrashtiBridge } from '../shared/bridge';
 import { bridgeMethodAllowed } from '../shared/ipc-policy';
 
@@ -9,23 +12,6 @@ import { bridgeMethodAllowed } from '../shared/ipc-policy';
  */
 
 export type BridgeGroup = keyof DrashtiBridge;
-export type BridgePage =
-  | 'index'
-  | 'output'
-  | 'audio'
-  | 'stream'
-  | 'stream-sound'
-  | 'node'
-  | 'pdf'
-  | 'pdf-export'
-  | 'sharpen'
-  | 'display-copy'
-  | 'gallery'
-  | 'zoom'
-  | 'lock'
-  | 'access-list'
-  | 'lower-thirds'
-  | 'slide-editor';
 
 export const PAGE_GROUPS: Record<BridgePage, readonly BridgeGroup[]> = {
   // The operator window: everything but the node's window, the PDF window and the sharpening window.
@@ -152,18 +138,6 @@ export const PAGE_GROUPS: Record<BridgePage, readonly BridgeGroup[]> = {
     'videoInputs',
   ],
 };
-
-/** The page a window shows, from its address (its file's name; Vite's root is the operator's), or null. */
-export function pageOf(href: string): BridgePage | null {
-  let name: string;
-  try {
-    name = new URL(href).pathname.split('/').pop() ?? '';
-  } catch {
-    return null;
-  }
-  const page = name === '' ? 'index' : name.replace(/\.html$/u, '');
-  return Object.hasOwn(PAGE_GROUPS, page) ? (page as BridgePage) : null;
-}
 
 /** The page's own groups of the bridge: nothing for a page that is not one of Drashti's. */
 export function bridgeFor<T extends object>(bridge: T, page: BridgePage | null): Partial<T> {
