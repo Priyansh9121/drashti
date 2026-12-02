@@ -12,7 +12,9 @@ import { ChevronDown } from './icons';
  * theme's own colours, and GrayText is the theme's colour for what can't be used: at 40 % it is fainter than the theme
  * chose it to be read. So there every disabled button is GrayText, its words and its edge, at full strength: it still
  * reads as disabled, in the theme's own disabled colour, and stays legible. Tailwind puts the forced-colors variant
- * after disabled in the built sheet, so these win over a variant's own disabled look, and only in forced colours.
+ * after disabled in the built sheet, so these win over a variant's own disabled look, and only in forced colours; the
+ * words and edge are important, so they win over the unlayered rules too (splitter's L1, the header's Audience and
+ * Stage: src/main/button-forced-colors-header.test.ts).
  * Read from the class names and from what React draws, with no page (tests/e2e/a11y-gaps.spec.ts reads the window).
  */
 
@@ -26,10 +28,11 @@ const VARIANTS: readonly ButtonVariant[] = [
   'warning',
 ];
 const SIZES: readonly ButtonSize[] = ['sm', 'md', 'lg', 'xl', 'xxl'];
+/** Its words and edge important: unlayered rules colour some buttons (the header's), and they beat any utility that isn't. */
 const FORCED_DISABLED = [
   'forced-colors:disabled:opacity-100',
-  'forced-colors:disabled:text-[GrayText]',
-  'forced-colors:disabled:border-[GrayText]',
+  'forced-colors:disabled:text-[GrayText]!',
+  'forced-colors:disabled:border-[GrayText]!',
 ];
 
 /** The class names of the first <button> in `html`. */
