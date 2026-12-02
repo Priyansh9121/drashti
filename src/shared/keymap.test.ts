@@ -80,7 +80,7 @@ describe('keymap', () => {
   // Session 50: the keys the mandir's operators already press (their Presentation and Screens menus, seen 22 Oct
   // 2026). F5 and F6, and F7 and F8, changed places from Drashti's own; Mod+1 and Mod+2 turn the Audience and
   // Stage screens off and on. Session 55: F4 (props) and F8 (masks) went with them and do nothing; F12, the logo's,
-  // is the Wallpaper's.
+  // is the Wallpaper's. After alpha.25: F7 (the ticker) went with announcements from phones and does nothing.
   it('uses the keys the operators already press', () => {
     const at = (key: string) => actionFor(press(key), 'win32');
     expect([at('F1'), at('F2'), at('F3'), at('F4')]).toEqual([
@@ -91,7 +91,7 @@ describe('keymap', () => {
     ]);
     expect(at('F5')).toBe('clearAudio');
     expect(at('F6')).toBe('clearMessages');
-    expect(at('F7')).toBe('clearTicker');
+    expect(at('F7')).toBeNull();
     expect(at('F8')).toBeNull();
     expect(at('F12')).toBe('toggleWallpaper');
     expect(actionFor(press('1', { metaKey: true }), 'darwin')).toBe('toggleAudience');
@@ -455,7 +455,7 @@ describe('what the F-keys need on this computer', () => {
 
 describe('the show’s F-keys from the slide editor’s window (Session 55, Part 17a)', () => {
   it('are the clears, Oops and the Wallpaper: keys that never type a letter', () => {
-    expect([...SHOW_F_KEYS].sort()).toEqual(['F1', 'F12', 'F2', 'F3', 'F5', 'F6', 'F7', 'F9']);
+    expect([...SHOW_F_KEYS].sort()).toEqual(['F1', 'F12', 'F2', 'F3', 'F5', 'F6', 'F9']);
     for (const key of SHOW_F_KEYS) {
       const action = actionFor(press(key), 'darwin', KEYMAP);
       expect(action, key).not.toBeNull();
@@ -465,7 +465,6 @@ describe('the show’s F-keys from the slide editor’s window (Session 55, Part
         'clearBackground',
         'clearAudio',
         'clearMessages',
-        'clearTicker',
         'oops',
         'toggleWallpaper',
       ]).toContain(action);

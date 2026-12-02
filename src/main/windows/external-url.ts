@@ -6,13 +6,13 @@ export interface ExternalUrlRules {
   loopbackOrigin?: string | undefined;
 }
 
-const SETTINGS = new Set([
-  MAC_CAMERA_SETTINGS,
-  WINDOWS_CAMERA_SETTINGS,
-  'x-apple.systempreferences:com.apple.preference.security?Privacy_ScreenCapture',
-]);
+/**
+ * The camera's privacy pages. (The Mac's Screen Recording page was one too until Show a Window…, which alone opened it,
+ * went after alpha.25.)
+ */
+const SETTINGS = new Set([MAC_CAMERA_SETTINGS, WINDOWS_CAMERA_SETTINGS]);
 
-/** Last decision before invoking an OS URL handler: web links and the three required privacy pages only. */
+/** Last decision before invoking an OS URL handler: web links and the two camera privacy pages only. */
 export async function openSafeExternal(url: string, rules: ExternalUrlRules = {}): Promise<void> {
   let allowed = SETTINGS.has(url);
   const unsafeText = Array.from(url).some((char) => {

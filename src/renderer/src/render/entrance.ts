@@ -5,14 +5,14 @@ import { engineNow, onClockJump } from './clock';
 import { EASE, seg } from './easing';
 
 /*
- * How a message banner and the ticker's band come in (Session 27, the design lab's): Calm fades in in
- * 250 ms; Bold fades in over 300 ms rising from its edge (a banner along the bottom from below, one along
- * the top settling from above, the ticker's band from below). Timed by the engine's clock from when it went
- * up (a message's shownAt, the band's own), so every screen draws the same; an update never plays it again.
- * They go at once (a cut), as before.
+ * How a message banner comes in (Session 27, the design lab's): Calm fades in in 250 ms; Bold fades in over
+ * 300 ms rising from its edge (a banner along the bottom from below, one along the top settling from above).
+ * Timed by the engine's clock from when it went up (a message's shownAt), so every screen draws the same; an
+ * update never plays it again. They go at once (a cut), as before. The ticker's band came in the same way until
+ * it went after alpha.25.
  */
 
-export type EntranceKind = 'banner' | 'banner-top' | 'band';
+export type EntranceKind = 'banner' | 'banner-top';
 
 export const entranceLength = (movement: Movement): number => (movement === 'bold' ? 300 : 250);
 
@@ -24,7 +24,7 @@ export function entranceFrame(
 ): { opacity: number; offset: number } {
   const p = seg(t, 0, entranceLength(movement), EASE.out);
   if (movement !== 'bold') return { opacity: p, offset: 0 };
-  const rise = (kind === 'band' ? 24 : 16) * (1 - p);
+  const rise = 16 * (1 - p);
   return { opacity: p, offset: kind === 'banner-top' ? -rise : rise };
 }
 

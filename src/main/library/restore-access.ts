@@ -3,13 +3,17 @@ import type { Db } from '../db/database';
 
 /*
  * After a restore, who may connect is today's, not the backup's (Sessions 31–36, SEC-6). A backup brings
- * back the phones, the poster link and the nodes paired when it was made: a phone removed since would be
- * let in again, and one paired since refused. So the restored library takes them from the library kept
- * aside before the swap (Backups/Before restore …): today's phones and poster link exactly, and each node's
+ * back the phones and the nodes paired when it was made: a phone removed since would be let in again, and
+ * one paired since refused. So the restored library takes them from the library kept aside before the swap
+ * (Backups/Before restore …): today's Remote and Stage phones exactly (an Announcements phone or the poster
+ * link of a library from before announcements were taken out, migration 95, never comes back), and each node's
  * token as today. A node unpaired since keeps its row without a token (refused), as its screens go with
  * its row, and a node paired since is put back. If the library from before cannot be read, every phone and
  * node is refused instead, and they pair again.
  */
+
+/** The phones kept across a restore: Remote and Stage devices (announcements were taken out, migration 95). */
+const PHONES = "kind IN ('remote', 'stage') AND poster = 0";
 
 export type KeptAccess =
   { ok: true; phones: number; nodes: number; refused: number } | { ok: false; refused: number };
@@ -33,14 +37,16 @@ export function keepAccessAfterRestore(db: Db, keptLibrary: string): KeptAccess 
   }
   try {
     return db.transaction((): KeptAccess => {
-      // The phones and the poster link: today's exactly. Each kept row keeps its id, so the restored
-      // announcements still name the phone that sent them.
+      // The phones: today's Remote and Stage devices exactly, each with its id.
       const gone = db
-        .prepare('DELETE FROM main.network_devices WHERE id NOT IN (SELECT id FROM kept.network_devices)')
+        .prepare(
+          `DELETE FROM main.network_devices WHERE id NOT IN (SELECT id FROM kept.network_devices WHERE ${PHONES})
+           OR NOT (${PHONES})`,
+        )
         .run().changes;
       db.prepare(
         `INSERT INTO main.network_devices (id, name, kind, token_hash, poster, paired_at, last_seen_at)
-         SELECT id, name, kind, token_hash, poster, paired_at, last_seen_at FROM kept.network_devices WHERE true
+         SELECT id, name, kind, token_hash, poster, paired_at, last_seen_at FROM kept.network_devices WHERE ${PHONES}
          ON CONFLICT (id) DO UPDATE SET name = excluded.name, kind = excluded.kind, token_hash = excluded.token_hash,
            poster = excluded.poster, paired_at = excluded.paired_at, last_seen_at = excluded.last_seen_at`,
       ).run();

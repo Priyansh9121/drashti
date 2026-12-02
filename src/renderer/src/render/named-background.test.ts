@@ -1,13 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import type { InputBackground, PipLayer, WindowBackground } from '../../../shared/engine/state';
+import type { InputBackground, PipLayer } from '../../../shared/engine/state';
 import { initialEngineState } from '../../../shared/engine/state';
 import { DEFAULT_LIVE_GROUP_LOOK, GROUP_LAYERS } from '../../../shared/looks';
 import { DEFAULT_PIP_PLACE } from '../../../shared/pip';
 import { namedBackground, unseenLive } from './named-background';
 
 /*
- * A phone names a live background it cannot draw (Session 48: another app's window; Session 50: a video input)
- * and can clear it, never choose one. A stage layout's audience picture box on a page that cannot draw them (a
+ * A phone names a live background it cannot draw (Session 50: a video input) and can clear it, never choose one. A stage layout's audience picture box on a page that cannot draw them (a
  * tablet's stage display, a node's stage screen) names them in the same words (Session 51).
  */
 
@@ -19,12 +18,6 @@ const input: InputBackground = {
   fit: 'fill',
   startedAt: 1,
 };
-const meeting: WindowBackground = {
-  kind: 'window',
-  sourceId: 'window:1:0',
-  name: 'Placeholder meeting',
-  startedAt: 1,
-};
 
 describe('a phone’s line for a background it cannot draw', () => {
   it('names a video input as “Video input: <name>”', () => {
@@ -33,12 +26,7 @@ describe('a phone’s line for a background it cannot draw', () => {
     expect(line && `${line.label} ${line.name}`).toBe('Video input: Placeholder input');
   });
 
-  it('names a window as before, and nothing else', () => {
-    expect(namedBackground(meeting)).toEqual({
-      kind: 'window',
-      label: 'A window:',
-      name: 'Placeholder meeting',
-    });
+  it('names nothing else', () => {
     expect(namedBackground(null)).toBeNull();
     expect(namedBackground(undefined)).toBeNull();
     expect(namedBackground({ kind: 'color', color: '#000000' })).toBeNull();
@@ -56,24 +44,20 @@ describe('the lines a stage box names over the hall’s picture where it cannot 
     swapped: false,
     shownAt: 1,
   });
-  const up = (background: InputBackground | WindowBackground | null, pip: PipLayer | null = null) => ({
+  const up = (background: InputBackground | null, pip: PipLayer | null = null) => ({
     ...state,
     layers: { ...state.layers, background, pip },
   });
   const look = DEFAULT_LIVE_GROUP_LOOK;
 
-  it('names the background’s video input or window, and the box’s, in the phone remote’s words', () => {
+  it('names the background’s video input, and the box’s, in the phone remote’s words', () => {
     expect(unseenLive(up(input), look, false)).toEqual(['Video input: Placeholder input']);
-    expect(unseenLive(up(meeting), look, false)).toEqual(['A window: Placeholder meeting']);
     const inBox = box({ kind: 'input', inputId: 'i1', name: 'Placeholder input', device: 'fake_device_0' });
-    expect(unseenLive(up(meeting, inBox), look, false)).toEqual([
-      'A window: Placeholder meeting',
+    expect(unseenLive(up(input, inBox), look, false)).toEqual([
+      'Video input: Placeholder input',
       'Picture in picture: Placeholder input',
     ]);
-    const windowInBox = box({ kind: 'window', sourceId: 'window:1:0', name: 'Placeholder meeting' });
-    expect(unseenLive(up(null, windowInBox), look, false)).toEqual([
-      'Picture in picture: Placeholder meeting',
-    ]);
+    expect(unseenLive(up(null, inBox), look, false)).toEqual(['Picture in picture: Placeholder input']);
   });
 
   it('names nothing a page draws, nor what the hall does not show', () => {

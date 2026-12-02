@@ -200,7 +200,7 @@ export const WINDOW_KEYS: readonly WindowKey[] = [
 
   {
     window: 'The slide editor',
-    what: 'The show’s F-keys: Clear all to Clear ticker, Oops and the Wallpaper act on the screens',
+    what: 'The show’s F-keys: Clear all to Clear messages, Oops and the Wallpaper act on the screens',
     keys: SHOW_F_KEYS,
   },
   { window: 'The slide editor', what: 'Save', keys: EDITOR_KEYS.save },

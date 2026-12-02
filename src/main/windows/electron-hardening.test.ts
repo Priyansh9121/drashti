@@ -3,7 +3,7 @@ import { EventEmitter } from 'node:events';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { applySessionSecurity, secureWebContents } from './security';
 import { installElectronHardening } from './electron-hardening';
-import { applyStreamSessionSecurity, type StreamSessionRules } from '../stream/program-window';
+import { applyStreamSessionSecurity } from '../stream/program-window';
 import { isAppUrl } from './navigation';
 
 const { getAllWindows } = vi.hoisted(() => ({
@@ -183,7 +183,6 @@ describe('E-01: permission decisions bind the app main frame as well as window i
 
 describe('E-01: Program display capture binds the window and its owned main frame', () => {
   const streamUrl = `${ROOT}stream.html`;
-  const approvedWindow = { id: 'window:placeholder:0', name: 'Placeholder window' };
 
   beforeEach(() => {
     getAllWindows.mockReset();
@@ -194,16 +193,13 @@ describe('E-01: Program display capture binds the window and its owned main fram
     const frame = { url, parent: null } as unknown as WebFrameMain;
     const contents = { id: 1, getURL: () => currentUrl, mainFrame: frame } as unknown as WebContents;
     getAllWindows.mockReturnValue([{ webContents: contents } as BrowserWindow]);
-    const liveWindow = vi.fn<NonNullable<StreamSessionRules['liveWindow']>>(() => approvedWindow);
     const stand = sessionStand();
     applyStreamSessionSecurity(stand.session, {
       isProgram: (c) => c === contents,
       isOwnPage: own,
-      liveWindow,
     });
     return {
       frame,
-      liveWindow,
       capture(askingFrame: WebFrameMain | null = frame) {
         const callback = vi.fn<Parameters<CaptureHandler>[1]>();
         stand.handlers().capture?.({ frame: askingFrame } as Parameters<CaptureHandler>[0], callback);
@@ -215,24 +211,13 @@ describe('E-01: Program display capture binds the window and its owned main fram
 
   function expectRefused(stand: ReturnType<typeof programCapture>, frame: WebFrameMain | null = stand.frame) {
     expect(stand.capture(frame)).toHaveBeenCalledExactlyOnceWith({});
-    expect(stand.liveWindow).not.toHaveBeenCalled();
   }
 
-  it('grants Program its own main-frame picture when no external window is selected', () => {
+  it('grants Program its own main-frame picture, and only that (Show a Window…, removed after alpha.25, also asked here)', () => {
     const stand = programCapture();
-    stand.liveWindow.mockReturnValue(null);
     const callback = stand.capture();
     expect(callback).toHaveBeenCalledExactlyOnceWith({ video: stand.frame });
     expect(callback.mock.calls[0]?.[0].video).toBe(stand.frame);
-    expect(stand.liveWindow).toHaveBeenCalledExactlyOnceWith(stand.frame);
-  });
-
-  it('grants the approved external-window picture to Program’s own main frame', () => {
-    const stand = programCapture();
-    const callback = stand.capture();
-    expect(callback).toHaveBeenCalledExactlyOnceWith({ video: approvedWindow });
-    expect(callback.mock.calls[0]?.[0].video).toBe(approvedWindow);
-    expect(stand.liveWindow).toHaveBeenCalledExactlyOnceWith(stand.frame);
   });
 
   it('refuses a child frame even when it names the current stream page', () => {

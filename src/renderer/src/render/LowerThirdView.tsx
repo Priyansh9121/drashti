@@ -234,7 +234,7 @@ export function LowerThirdView({
   canvas: Size;
   /** Which picture this is: a hall screen, or the stream (a key and fill pair is the stream's). */
   place: 'hall' | 'stream';
-  /** Canvas pixels to keep clear at the bottom (the ticker's band). */
+  /** Canvas pixels to keep clear at the bottom. */
   lift?: number;
   /** A template thumbnail paints one frame at this clock time. */
   frozenAt?: number | undefined;

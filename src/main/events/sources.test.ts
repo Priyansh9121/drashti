@@ -1,15 +1,14 @@
 import { describe, expect, it } from 'vitest';
-import type { AnnouncementsView, Announcement } from '../../shared/announcements';
 import type { DeckEffect, DeckSlide } from '../../shared/deck';
 import { initialEngineState, type EngineState, type SlideLayer } from '../../shared/engine/state';
 import type { RenderSlide, TextElement, TextRun } from '../../shared/model';
 import type { StreamStatus } from '../../shared/stream';
-import { announcementEvents, engineEvents, screenEvents, streamEvents } from './sources';
+import { engineEvents, screenEvents, streamEvents } from './sources';
 
 /*
  * What the show makes as events out (Session 28): a slide going up (again counts) or off, with the Repeat
  * Slides flag; the playlist item; black-out and the logo; the stream and recording; screens stopping and
- * coming back; announcements waiting. Words apart from ids, always.
+ * coming back. Words apart from ids, always.
  */
 
 const slide = (shownAt: number, text = 'Placeholder line'): SlideLayer => ({
@@ -116,15 +115,6 @@ describe('events from the show', () => {
       { kind: 'screen.showing', data: { screenId: 'sc1' }, words: { name: 'Hall left' } },
     ]);
     expect(screenEvents(was, was)).toEqual([]);
-  });
-
-  it('an announcement newly waiting, its words apart', () => {
-    const a = { id: 'a1', text: 'Placeholder notice' } as Announcement;
-    const none: AnnouncementsView = { waiting: [], showing: [], earlier: [] };
-    expect(announcementEvents(none, { ...none, waiting: [a] })).toEqual([
-      { kind: 'announcement.waiting', data: { announcementId: 'a1' }, words: { text: 'Placeholder notice' } },
-    ]);
-    expect(announcementEvents({ ...none, waiting: [a] }, { ...none, waiting: [a] })).toEqual([]);
   });
 });
 

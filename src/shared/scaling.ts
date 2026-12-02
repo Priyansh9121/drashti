@@ -75,21 +75,3 @@ export function cropLines(content: Size, box: Size, mode: ScalingMode): { across
     down: cut(shown.x, shown.width, content.width),
   };
 }
-
-/**
- * A band along the bottom of a box (a share of its height), in content pixels: where it falls on the content
- * as the box places it. Null when it falls below the content (a letterboxed slide's bar holds it).
- */
-export function bottomBand(
-  content: Size,
-  box: Size,
-  mode: ScalingMode,
-  share: number,
-): { top: number; bottom: number } | null {
-  const p = placeContent(content, box, mode);
-  if (p.scaleY <= 0) return null;
-  const top = (box.height * (1 - share) - p.y) / p.scaleY;
-  const bottom = (box.height - p.y) / p.scaleY;
-  if (top >= content.height) return null;
-  return { top: Math.max(0, top), bottom: Math.min(content.height, bottom) };
-}

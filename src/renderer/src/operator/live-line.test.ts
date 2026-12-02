@@ -10,8 +10,8 @@ import { captionsFor, type CaptionsShown } from '../../../shared/captions';
  * as well as for what it said before (a timer alone, the presentation's slide, a playlist's row still up). With only a
  * background or the box up it names it; never for the wallpaper shown with nothing up, nor Black-out alone (its own
  * badge says that). Since topbar (alpha.24, a25 list item 4, the owner's delegate's A): anything on the audience
- * screens, the stream or the hall's sound is LIVE and named, a lower third, a message, the ticker, the audio or the
- * audience's timer too; and with everything cleared the line no longer says "Live:" beside Off (item 32).
+ * screens, the stream or the hall's sound is LIVE and named, a lower third, a message, the audio or the
+ * audience's timer too (and the ticker, until it went after alpha.25); and with everything cleared the line no longer says "Live:" beside Off (item 32).
  */
 
 const nowhere: LiveCursor = {
@@ -72,7 +72,7 @@ describe('LIVE’s line in the top bar, LIVE said once (alpha.24, livesay)', () 
     expect(line(emptyLayers())).toEqual({ onAir: false, text: 'Nothing live' });
   });
 
-  it('says LIVE and names a background up alone: a picture, a video, a colour, a video input, a window, a stream link', () => {
+  it('says LIVE and names a background up alone: a picture, a video, a colour, a video input', () => {
     expect(line(picture('pic'))).toEqual({ onAir: true, text: 'Live: Picture · Placeholder backdrop' });
     expect(
       line(
@@ -108,19 +108,6 @@ describe('LIVE’s line in the top bar, LIVE said once (alpha.24, livesay)', () 
         }),
       ),
     ).toEqual({ onAir: true, text: 'Live: Video input · Placeholder input' });
-    expect(
-      line(
-        layers({
-          background: { kind: 'window', sourceId: 'window:1:0', name: 'Placeholder window', startedAt: 1 },
-        }),
-      ),
-    ).toEqual({ onAir: true, text: 'Live: Window · Placeholder window' });
-    expect(
-      line(layers({ background: { kind: 'link', linkId: 'l', name: 'YouTube live', startedAt: 1 } })),
-    ).toEqual({
-      onAir: true,
-      text: 'Live: Stream link · YouTube live',
-    });
   });
 
   it('says LIVE and names the picture-in-picture box up alone, with what it holds', () => {
@@ -195,7 +182,7 @@ describe('LIVE’s line in the top bar, LIVE said once (alpha.24, livesay)', () 
     });
   });
 
-  it('says LIVE and names a lower third, a message, the ticker, the audio or the audience’s timer up alone: anything on the audience screens, the stream or the hall’s sound (topbar, item 4)', () => {
+  it('says LIVE and names a lower third, a message, the audio or the audience’s timer up alone: anything on the audience screens, the stream or the hall’s sound (topbar, item 4)', () => {
     const third = (lines: string[], where: 'hall' | 'stream' | 'both' = 'both') =>
       layers({ lowerThird: { id: 'lt', lines, where, shownAt: 1 } as unknown as Layers['lowerThird'] });
     // A lower third by its first line with words; one for the stream alone is broadcast, so it is live too.
@@ -222,17 +209,12 @@ describe('LIVE’s line in the top bar, LIVE said once (alpha.24, livesay)', () 
         }),
       ),
     ).toEqual({ onAir: true, text: 'Live: 2 messages' });
-    // The ticker by its one announcement, or how many.
-    const ticker = (texts: string[]) =>
-      layers({ ticker: { items: texts.map((text, i) => ({ id: String(i), text })), startedAt: 1 } });
-    expect(line(ticker(['Placeholder announcement']))).toEqual({
-      onAir: true,
-      text: 'Live: Ticker · Placeholder announcement',
-    });
-    expect(line(ticker(['Placeholder one', 'Placeholder two', 'Placeholder three']))).toEqual({
-      onAir: true,
-      text: 'Live: Ticker · 3 announcements',
-    });
+    // The ticker went after alpha.25: one an alpha.25 Main still sends (a node following it) is never named or LIVE.
+    const oldTicker = {
+      items: [{ id: '0', text: 'Placeholder announcement' }],
+      startedAt: 1,
+    } as unknown as null;
+    expect(line(layers({ ticker: oldTicker }))).toEqual({ onAir: false, text: 'Nothing live' });
     // The audio as Audio (its title beside the line, the audio status); paused, it says so.
     const audio = {
       id: 'a',
@@ -263,7 +245,7 @@ describe('LIVE’s line in the top bar, LIVE said once (alpha.24, livesay)', () 
       text: 'Live: Timer · Placeholder countdown',
     });
     expect(line(timer)).toEqual({ onAir: true, text: 'Live: Timer' });
-    // Several up: each, the background first, then the box, the lower third, the timer, the messages, the ticker, the audio.
+    // Several up: each, the background first, then the box, the lower third, the timer, the messages, the audio.
     expect(
       line({
         ...picture('pic'),
