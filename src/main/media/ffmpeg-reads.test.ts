@@ -2,17 +2,19 @@ import { spawnSync } from 'node:child_process';
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { SOUND_EXTENSIONS } from '../../shared/media';
 import { PLAIN_VIDEO_EDIT } from '../../shared/video-edit';
 import { clipExportArgs } from '../convert/clip-export-plan';
 import { combinePlan, type CombineInput } from '../convert/combine-plan';
-import { preparationInfoArgs } from '../convert/convert-service';
+import { type ConvertService, preparationInfoArgs } from '../convert/convert-service';
 import { editPlan } from '../convert/edit-plan';
 import { frameAtOrBefore } from '../convert/frame-at';
 import { convertArgs, type MediaInfo } from '../convert/plan';
+import { proxyArgs } from '../convert/proxy-plan';
 import { readInfo } from '../convert/read-info';
 import { keyframeArgs, trimArgs } from '../convert/trim';
+import { queueTrimCopy } from '../convert/trim-copy';
 import { analysisInput } from '../convert/video-analysis';
 import { makeDeckMedia } from '../import/testing/make-deck';
 import { findEdges, readSound } from '../sound/read-sound';
@@ -146,6 +148,27 @@ describe('the operator’s FFmpeg reads of a library file (the lead’s X04): fi
       ['/in/a.wma'],
       ['video', 'audio'],
     );
+  });
+
+  // They take a conversion's input options through convertArgs: pinned, so that a later change to either keeps them.
+  it('a smaller playing copy and a trim’s exact copy (hardening’s N1)', () => {
+    const large: MediaInfo = {
+      ...VIDEO_INFO,
+      video: { codec: 'h264', pixFmt: 'yuv420p', width: 3840, height: 2160, still: false },
+    };
+    const slow = { logicalCores: 2, softwareVideo: false };
+    expectLibraryReads(proxyArgs('/media/a.mp4', '/out/a.mp4', large, slow), ['/media/a.mp4'], ['video']);
+    const saveCopy = vi.fn<ConvertService['saveCopy']>(() => ({
+      id: 'copy',
+      done: Promise.resolve({ ok: true, copy: null }),
+    }));
+    for (const alpha of [false, true]) {
+      saveCopy.mockClear();
+      const trim = { path: '/media/a.mp4', name: 'A', info: VIDEO_INFO, alpha, startMs: 250, endMs: 650 };
+      queueTrimCopy({ saveCopy }, trim);
+      const copy = saveCopy.mock.calls[0]?.[3];
+      expectLibraryReads(copy?.args('/out/.part.mp4') ?? [], ['/media/a.mp4'], ['video']);
+    }
   });
 });
 

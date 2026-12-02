@@ -1,9 +1,11 @@
 import { spawnSync } from 'node:child_process';
-import { copyFileSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { copyFileSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { IMAGE_EXTENSIONS, VIDEO_EXTENSIONS } from '../../shared/media';
+import type { MediaInfo } from '../convert/plan';
+import { readInfo } from '../convert/read-info';
 import { measureMotion } from '../import/deck/cut';
 import { PreviewMaker } from '../network/previews';
 import { renditionArgs, RenditionMaker } from '../network/renditions';
@@ -136,7 +138,7 @@ describe.skipIf(!ffmpegHere(ffmpeg))('with the FFmpeg under test', () => {
     await expect(measureMotion(ffmpeg, join(dir, 'list.mov'))).rejects.toThrow('could not read the movie');
   }, 60_000);
 
-  it('still reads a picture and a video of every extension Drashti takes', () => {
+  it('still reads a picture and a video of every extension Drashti takes, under a sequence’s name too', async () => {
     const picture = ['-f', 'lavfi', '-i', 'testsrc=size=64x48:rate=1', '-frames:v', '1'];
     const video = ['-f', 'lavfi', '-i', 'testsrc=size=64x48:rate=10', '-t', '0.5'];
     const heic = (file: string): void => {
@@ -210,5 +212,23 @@ describe.skipIf(!ffmpegHere(ffmpeg))('with the FFmpeg under test', () => {
       read[ext] = readerOf('video', file);
     }
     expect(Object.entries(read).filter(([, reader]) => reader.startsWith('not read'))).toEqual([]);
+    // Named as a numbered sequence (N09), beside a file that name numbers: import still reads the file itself, as it
+    // reads it under its own name, never the other file (picture-sequence.test.ts has the reads one by one).
+    const other = join(dir, 'other.png');
+    make(['-f', 'lavfi', '-i', 'color=c=blue:s=16x16', '-frames:v', '1', other]);
+    const seen = (info: MediaInfo) => JSON.stringify({ video: info.video, audio: info.audio });
+    const differ: string[] = [];
+    for (const ext of Object.keys(read)) {
+      const named = join(dir, `sequence-${ext}`, `Seq%03d.${ext}`);
+      mkdirSync(dirname(named));
+      copyFileSync(join(dir, `sample.${ext}`), named);
+      copyFileSync(other, join(dirname(named), `Seq000.${ext}`));
+      const [own, asSequence] = await Promise.all([
+        readInfo(ffmpeg, join(dir, `sample.${ext}`)),
+        readInfo(ffmpeg, named),
+      ]);
+      if (seen(asSequence) !== seen(own)) differ.push(`${ext}: ${seen(asSequence)}, not ${seen(own)}`);
+    }
+    expect(differ).toEqual([]);
   }, 120_000);
 });
