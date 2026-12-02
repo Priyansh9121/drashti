@@ -107,7 +107,7 @@ A lit clear shows its word and its key, with no icon, at any width. From 1280 px
 3. **Back 15 s** and **Forward 15 s** jump the background video or a sound.
 4. With the keyboard on the bar, the arrow keys move 5 seconds, Home and End to its start and end.
 
-![The time bars under Back and Next: a background video and the music](../screenshots/time-bar.png)
+![The time bar under Back and Next: the background video's, with the music's a scroll below it](../screenshots/time-bar.png)
 
 ## Markers
 
@@ -137,7 +137,7 @@ A lit clear shows its word and its key, with no icon, at any width. From 1280 px
 
 This is offered in Simple Mode too. For an audio playlist that carries on from its track, see **Audio and the levels › Audio playlists**. **Library › Media information** says how often a file has played and when it last did.
 
-![The time bars under Back and Next: a background video and the music](../screenshots/time-bar.png)
+![The time bar under Back and Next: the background video's, with the music's a scroll below it](../screenshots/time-bar.png)
 
 ## A-B repeat
 
@@ -151,7 +151,7 @@ This is offered in Simple Mode too. For an audio playlist that carries on from i
 2. Play it on to where the part ends, then **⋯**, **…to here (B)**.
 3. **⋯**, **Stop repeating A-B** plays on from where it is.
 
-![The time bars under Back and Next: a background video and the music](../screenshots/time-bar.png)
+![The time bar under Back and Next: the background video's, with the music's a scroll below it](../screenshots/time-bar.png)
 
 ## One frame back and on, and Snapshot
 
@@ -165,7 +165,7 @@ This is offered in Simple Mode too. For an audio playlist that carries on from i
 2. Press **⋯** at the end of its bar, then **One frame back** or **One frame on**, or press **Alt** (Option on a Mac) with **←** or **→** on the bar.
 3. **⋯**, **Snapshot** puts that frame in **Media**; **Undo** takes it away.
 
-![The time bars under Back and Next: a background video and the music](../screenshots/time-bar.png)
+![The time bar under Back and Next: the background video's, with the music's a scroll below it](../screenshots/time-bar.png)
 
 ## Zooming a picture
 

@@ -2346,7 +2346,9 @@ test('the time bar: under LIVE in Pro Mode and in Simple Mode, Music’s own, an
     ).toBeEnabled({ timeout: 15_000 });
   await letTimePass(win, 4000, 'the docs’ picture: a few seconds of each played');
   await liveColumnToTop(win.getByRole('complementary', { name: 'Live' }));
-  await part(win, 'time-bar', [win.getByTestId('live-preview'), bars]);
+  // Since alpha.26 the bars share one 68 px row (time-bar-room), a second bar scrolling inside it: clip to
+  // the row, as the operator sees it, never to the list of bars, which runs on below the row.
+  await part(win, 'time-bar', [win.getByTestId('live-preview'), win.getByTestId('time-bar-room')]);
   // Music's own bar, in its panel.
   await music.scrollIntoViewIfNeeded();
   await part(win, 'music-bar', [music]);
