@@ -58,7 +58,8 @@ export function AppearancePreview({
         : 'inset 0 1px 0 #ffffff17'
       : undefined,
   });
-  const columnShape = depth ? 'rounded-[4px]' : 'rounded-[3px] border';
+  // Depth's columns are drawn by their fill and inset shadow, which forced colours drop: an edge there keeps them.
+  const columnShape = depth ? 'rounded-[4px] forced-colors:border' : 'rounded-[3px] border';
   const raised = (colours: ZoneColours) =>
     depth ? (appearance.base === 'dark' ? colours['panel-3'] : colours.panel) : colours['panel-2'];
   const ring =
