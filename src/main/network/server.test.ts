@@ -1623,3 +1623,35 @@ it.each([false, true])(
     }
   },
 );
+
+/** A request on a connection of its own, kept open after its answer (or its refusal) as a browser keeps one. */
+function keptAsk(port: number, token: string): Promise<Socket> {
+  return new Promise((resolve, reject) => {
+    const socket = connect(port, '127.0.0.1', () => {
+      socket.write(
+        `GET /api/v1/me HTTP/1.1\r\nHost: 127.0.0.1:${String(port)}\r\nAuthorization: Bearer ${token}\r\nConnection: keep-alive\r\n\r\n`,
+      );
+    });
+    socket.once('data', () => resolve(socket));
+    socket.once('close', () => resolve(socket));
+    socket.once('error', reject);
+  });
+}
+
+it('gives a chat phone no paired place, so the Chat QR cannot keep the Remote out (security NET-2)', async () => {
+  const { port, server: network } = await start({ sockets: { total: 8, perAddress: 32 } });
+  const CHAT_TOKEN = 'test-made-up-chat-token-000000000000';
+  network.setDevices([
+    ...devices,
+    { id: 'd-chat', name: 'Placeholder chat phone', kind: 'chat', tokenHash: hashToken(CHAT_TOKEN) },
+  ]);
+  const kept: Socket[] = [];
+  try {
+    // One chat phone's token (the Chat QR is shown to everyone) asking on every place there is, each kept open.
+    for (let i = 0; i < 8; i++) kept.push(await keptAsk(port, CHAT_TOKEN));
+    // The operator's Remote still gets in on a new connection.
+    expect((await call(port, '/api/v1/me', { headers: bearer(REMOTE_TOKEN) })).status).toBe(200);
+  } finally {
+    for (const socket of kept) socket.destroy();
+  }
+});

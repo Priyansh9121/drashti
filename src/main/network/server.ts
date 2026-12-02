@@ -723,7 +723,10 @@ export class NetworkServer {
         return;
       }
       const device = this.authenticate(req) ?? this.linked(req, segments);
-      if (device) this.protectConnection(req, device.id);
+      // A chat phone holds no paired place (security NET-2): the Chat QR is shown to the whole hall, so anyone may
+      // pair chat phones; their feeds have a limit of their own (CHAT_FEEDS_MAX) and their requests wait as a
+      // newcomer's do, so the show's Remote and Stage devices always keep their places.
+      if (device && device.kind !== 'chat') this.protectConnection(req, device.id);
       else if (this.letIn && this.sockets.openFull(socketSeat(req.socket))) {
         this.capacityBusy();
         this.json(res, 503, { ok: false, message: PAIRED_SEATS_BUSY });
@@ -960,7 +963,8 @@ export class NetworkServer {
       throw new HttpError(answer.status, answer.message);
     }
     this.addDevice(answer.device);
-    this.protectConnection(req, answer.device.id);
+    // Never a chat phone's (security NET-2), as for its later requests.
+    if (answer.device.kind !== 'chat') this.protectConnection(req, answer.device.id);
     this.json(res, 200, {
       ok: true,
       token: answer.token,
