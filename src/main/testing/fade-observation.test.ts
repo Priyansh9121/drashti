@@ -39,9 +39,17 @@ it('does not add a wait when the actual fade already ended while the native samp
 
 it('fails closed if an observation wait ends early or has no real engine window', async () => {
   await expect(
-    finishFadeObservation({ at: 1000, durationMs: 2000 }, () => 2500, async () => undefined),
+    finishFadeObservation(
+      { at: 1000, durationMs: 2000 },
+      () => 2500,
+      () => Promise.resolve(),
+    ),
   ).rejects.toThrow('before the actual crossfade');
   await expect(
-    finishFadeObservation({ at: 1000, durationMs: 0 }, () => 2500, async () => undefined),
+    finishFadeObservation(
+      { at: 1000, durationMs: 0 },
+      () => 2500,
+      () => Promise.resolve(),
+    ),
   ).rejects.toThrow('No complete crossfade');
 });
