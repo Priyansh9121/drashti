@@ -677,9 +677,17 @@ export function leave(node: Element | null, kind: Leaving, place?: LeavingPlace)
     to.scrollTop = top;
     to.scrollLeft = left;
   }
+  let guarding = 0;
   const gone = () => {
+    cancelAnimationFrame(guarding);
     host.remove();
   };
+  const guard = () => {
+    if (!host.isConnected) return;
+    if (motionOff() || (place && sinceShowChanged() <= QUIET_MS)) gone();
+    else guarding = requestAnimationFrame(guard);
+  };
+  guarding = requestAnimationFrame(guard);
   copy.addEventListener('animationend', (e) => {
     if (e.target === copy) gone();
   });
