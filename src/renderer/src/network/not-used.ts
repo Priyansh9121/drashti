@@ -20,9 +20,9 @@ export function notUsed(
   device: Pick<DeviceInfo, 'kind' | 'connected' | 'lastSeenAt' | 'pairedAt'>,
   now: number,
 ): boolean {
-  void device;
-  void now;
-  return false;
+  if (device.connected || device.kind === 'chat') return false;
+  // A time after `now`, or one that cannot be read (NaN), compares false: it never counts.
+  return now - Date.parse(device.lastSeenAt ?? device.pairedAt) >= NOT_USED_MS;
 }
 
 /** The devices not used for 8 weeks at `now`, in the order given. */

@@ -33,8 +33,12 @@ describe('a device not used for 8 weeks (NET-1 question 2, option A)', () => {
   });
 
   it('goes by when it was paired when it was never seen', () => {
-    expect(notUsed(device({ lastSeenAt: null, pairedAt: at(60 * DAY) }), NOW), 'paired 60 days ago').toBe(true);
-    expect(notUsed(device({ lastSeenAt: null, pairedAt: at(3 * DAY) }), NOW), 'paired 3 days ago').toBe(false);
+    expect(notUsed(device({ lastSeenAt: null, pairedAt: at(60 * DAY) }), NOW), 'paired 60 days ago').toBe(
+      true,
+    );
+    expect(notUsed(device({ lastSeenAt: null, pairedAt: at(3 * DAY) }), NOW), 'paired 3 days ago').toBe(
+      false,
+    );
   });
 
   it('never counts a connected device, whatever its stored time', () => {
@@ -44,7 +48,9 @@ describe('a device not used for 8 weeks (NET-1 question 2, option A)', () => {
 
   it('never counts a time after now (the clock put back) or one that cannot be read', () => {
     expect(notUsed(device({ lastSeenAt: at(-1 * DAY) }), NOW), 'seen tomorrow').toBe(false);
-    expect(notUsed(device({ lastSeenAt: null, pairedAt: at(-90 * DAY) }), NOW), 'paired in 90 days').toBe(false);
+    expect(notUsed(device({ lastSeenAt: null, pairedAt: at(-90 * DAY) }), NOW), 'paired in 90 days').toBe(
+      false,
+    );
     expect(notUsed(device({ lastSeenAt: 'not a time' }), NOW), 'an unreadable time').toBe(false);
     // A later last-seen time is the one that counts: a device seen yesterday is in use, however long ago it paired.
     expect(notUsed(device({ lastSeenAt: at(1 * DAY), pairedAt: at(400 * DAY) }), NOW)).toBe(false);
