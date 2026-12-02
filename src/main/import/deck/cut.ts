@@ -4,6 +4,7 @@ import { join } from 'node:path';
 import { ffmpegEnv } from '../../stream/worker/ffmpeg-env';
 import type { MoviePlan } from './plan';
 import { HOLD_SETTLE_MS, plannedLength } from './plan';
+import { libraryInput } from '../../media/ffmpeg-input';
 
 /*
  * Cutting a deck's movie into its steps (Session 54, C2, from C1's cut-clips.mjs and its findings: assister/
@@ -173,8 +174,8 @@ export async function measureMotion(ffmpeg: string, movie: string, signal?: Abor
     [
       '-hide_banner',
       '-nostats',
-      '-protocol_whitelist',
-      'file',
+      // Files only, read only as a video (security NET-12).
+      ...libraryInput('video'),
       '-i',
       movie,
       '-an',
@@ -405,8 +406,7 @@ async function cutStretch(
       '-loglevel',
       'error',
       '-y',
-      '-protocol_whitelist',
-      'file',
+      ...libraryInput('video'),
       '-ss',
       seconds(fromMs),
       '-i',
@@ -437,7 +437,20 @@ async function cutStretch(
 async function lastFrame(ffmpeg: string, clip: string, out: string, signal?: AbortSignal): Promise<void> {
   const r = await runFfmpeg(
     ffmpeg,
-    ['-hide_banner', '-loglevel', 'error', '-y', '-sseof', '-0.5', '-i', clip, '-update', '1', out],
+    [
+      '-hide_banner',
+      '-loglevel',
+      'error',
+      '-y',
+      ...libraryInput('video'),
+      '-sseof',
+      '-0.5',
+      '-i',
+      clip,
+      '-update',
+      '1',
+      out,
+    ],
     { signal },
   );
   if (r.stopped) throw new Error('stopped');
