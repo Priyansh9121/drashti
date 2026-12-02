@@ -151,6 +151,35 @@ describe('Next while a playlist’s crossfade is sent but not begun (nextskip27;
     expect(x.shown()).toEqual(['first', 'second']);
   });
 
+  // Only a Next that would step the playlist on from the item fading in is held (reviewer27's MUST-1): a presentation
+  // put live over the video, or one cued, in the lead is Next's to step or to play, paused or not.
+  for (const paused of [false, true]) {
+    const how = paused ? ', the video paused' : '';
+    it(`control: a presentation put live in the lead${how}: Next steps its slides, the crossfade under it`, () => {
+      const x = setup();
+      x.advance(15_000);
+      if (paused)
+        expect(x.engine.dispatch({ type: 'pausePlaying', playing: { layer: 'background' } }).ok).toBe(true);
+      expect(x.engine.dispatch({ type: 'goLive', presentationId: 'p1', slideIndex: 0 }).ok).toBe(true);
+      expect(x.engine.current.videoCrossfade, 'the crossfade not begun stays under it').toMatchObject({ at: AT });
+      expect(x.engine.dispatch({ type: 'next' }).ok).toBe(true);
+      expect(x.engine.current.live).toMatchObject({ presentationId: 'p1', slideIndex: 1 });
+    });
+
+    it(`control: a presentation cued in the lead${how}: Next plays the cue`, () => {
+      const x = setup();
+      x.advance(15_000);
+      if (paused)
+        expect(x.engine.dispatch({ type: 'pausePlaying', playing: { layer: 'background' } }).ok).toBe(true);
+      expect(x.engine.dispatch({ type: 'cueNext', presentationId: 'p1', label: 'Placeholder cue' }).ok).toBe(true);
+      expect(x.engine.current.cue?.presentationId).toBe('p1');
+      expect(x.engine.current.videoCrossfade, 'the crossfade has not begun').toMatchObject({ at: AT });
+      expect(x.engine.dispatch({ type: 'next' }).ok).toBe(true);
+      expect(x.engine.current.live).toMatchObject({ presentationId: 'p1', slideIndex: 0 });
+      expect(x.engine.current.cue, 'the cue is played').toBeNull();
+    });
+  }
+
   it('control: a Next before the engine’s own Go is the press, as today: b, a second after the press', () => {
     const x = setup();
     x.advance(AT - CROSSFADE_GO_LEAD_MS - 1);
