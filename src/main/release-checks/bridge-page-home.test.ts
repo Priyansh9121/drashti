@@ -22,8 +22,12 @@ function productionFiles(folder: string): string[] {
     .map((entry) => join(entry.parentPath, entry.name));
 }
 
-/** What a file imports (static, re-export or dynamic), by the name it gives. */
-const SPECIFIER = /(?:\bfrom\s+|\bimport\s*\(\s*)['"]([^'"]+)['"]/gu;
+/**
+ * What a file imports, by the name it gives: `from` (an import or re-export), `import(…)`, a bare
+ * `import '…'` and `require(…)` (`import x = require(…)` too). A path built at run time (join(),
+ * require.resolve()) is not one.
+ */
+const SPECIFIER = /(?:\bfrom\s*|\bimport\s*(?:\(\s*)?|\brequire\s*\(\s*)['"]([^'"]+)['"]/gu;
 const PRELOAD = join(SRC, 'preload');
 
 /**
