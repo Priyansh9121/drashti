@@ -2,7 +2,7 @@ import type * as ChildProcesses from 'node:child_process';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { STREAM_PRESETS } from '../../../shared/stream';
 import { type ExitFirstChild, exitFirstChild } from '../../testing/exit-first-child';
-import { StreamPipeline } from './pipeline';
+import { StreamPipeline, connectionMessage } from './pipeline';
 import type { WorkerLive } from './protocol';
 
 /*
@@ -414,5 +414,51 @@ describe('why a connection stopped, when its FFmpeg’s exit is told before its 
       expect(logs.filter((l) => l.includes(TRYING_AGAIN))).toHaveLength(2);
       expect(logs.join('\n')).not.toContain(KEY);
     });
+  });
+});
+
+/*
+ * S05: the stream key's rule reads a 401 or a 403 only as a number standing on its own. FFmpeg starts each line with
+ * its context's address ("[tcp @ 000001f2a4015d80]" on Windows, "[tcp @ 0x7fa401c0e600]" on a Mac), and that hex can
+ * hold 401 or 403, so a failure no rule names was told as a key the server did not accept. Lines in FFmpeg 9.0.2's
+ * shapes (its source), on a made-up address.
+ */
+describe('when a place says its stream key was not accepted (S05)', () => {
+  const here = ['127', '0', '0', '1'].join('.');
+  /** A connect that failed for a reason no rule names, said by FFmpeg contexts at `at`. */
+  const unnamed = (at: string, said: string) => [
+    `[tcp @ ${at}] Connection to tcp://${here}:1935?tcp_nodelay=0 failed: ${said}`,
+    `[rtmp @ ${at}] Cannot open connection tcp://${here}:1935?tcp_nodelay=0`,
+    `[out#0/flv @ ${at}] Error opening output rtmp://${here}:1935/live2: ${said}`,
+  ];
+
+  it.each([
+    ['Windows, 401', '000001f2a4015d80', 'Error number -10065 occurred'],
+    ['Windows, 403', '0000022e50403d80', 'Error number -10065 occurred'],
+    ['a Mac, 401', '0x7fa401c0e600', 'No route to host'],
+    ['a Mac, 403', '0x6000034030c0', 'No route to host'],
+  ] as const)(
+    'does not take a 401 or 403 inside FFmpeg’s context address for the key (%s)',
+    (_where, at, said) => {
+      expect(connectionMessage(unnamed(at, said))).toBe('The connection to YouTube stopped.');
+    },
+  );
+
+  it('still says the key was not accepted when FFmpeg says 401 or 403', () => {
+    const at = '0000022e507a5d80';
+    const opening = `[out#0/flv @ ${at}] Error opening output rtmp://${here}:1935/live2:`;
+    for (const lines of [
+      // FFmpeg's own words for an HTTP 401 and 403 (libavutil/error.c).
+      [`${opening} Server returned 401 Unauthorized (authorization failed)`],
+      [`${opening} Server returned 403 Forbidden (access denied)`],
+      // A server that wants a login refuses the connect with "code=403 need auth" (rtmpproto.c reads it), and FFmpeg
+      // says what the server said.
+      [
+        `[rtmp @ ${at}] No credentials set`,
+        `[rtmp @ ${at}] Server error: [ AccessManager.Reject ] : [ code=403 need auth; authmod=adobe ] : `,
+        `${opening} Unknown error occurred`,
+      ],
+    ])
+      expect(connectionMessage(lines)).toBe('YouTube did not accept the stream key.');
   });
 });
