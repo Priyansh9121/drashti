@@ -21,29 +21,51 @@ function isPlain(value: unknown): value is Plain {
 /** `next`, with every part equal to `prev`'s part in the same place replaced by `prev`'s own; `prev` when all are. */
 export function keepSame<T>(prev: T, next: T): T {
   if (Object.is(prev, next)) return prev;
-  if (Array.isArray(prev) && Array.isArray(next)) {
-    let same = prev.length === next.length;
-    const out = next.map((value: unknown, i) => {
-      const kept = i < prev.length ? keepSame<unknown>(prev[i], value) : value;
-      if (kept !== prev[i]) same = false;
-      return kept;
-    });
-    return (same ? prev : out) as T;
+  // The copy starts at the first part that differs (N29, alpha.27): a read that changed nothing, the usual one, walks
+  // both and builds nothing. Building a copy of every level and dropping it cost a quarter more (a 2,000-slide kirtan
+  // read again: 5.1 ms, now 3.9; reports/n-a27-keepsame.md).
+  if (Array.isArray(prev) && Array.isArray(next)) return keepArray(prev, next) as T;
+  if (isPlain(prev) && isPlain(next)) return keepObject(prev, next) as T;
+  return next;
+}
+
+function keepArray(prev: readonly unknown[], next: readonly unknown[]): readonly unknown[] {
+  // Another length is never the same: its copy starts at once.
+  let out: unknown[] | undefined = prev.length === next.length ? undefined : [];
+  for (let i = 0; i < next.length; i++) {
+    const kept = i < prev.length ? keepSame(prev[i], next[i]) : next[i];
+    if (out) out.push(kept);
+    else if (kept !== prev[i]) {
+      // Every place before this one was prev's own.
+      out = prev.slice(0, i);
+      out.push(kept);
+    }
   }
-  if (isPlain(prev) && isPlain(next)) {
-    const before = Object.keys(prev);
-    const keys = Object.keys(next);
-    let same = before.length === keys.length;
-    const out: Plain = {};
-    for (const key of keys) {
-      const had = Object.hasOwn(prev, key);
-      const kept = had ? keepSame<unknown>(prev[key], next[key]) : next[key];
-      if (!had || kept !== prev[key]) same = false;
+  return out ?? prev;
+}
+
+function keepObject(prev: Plain, next: Plain): Plain {
+  const keys = Object.keys(next);
+  let out: Plain | undefined;
+  let j = 0;
+  for (const key of keys) {
+    const had = Object.hasOwn(prev, key);
+    const kept = had ? keepSame(prev[key], next[key]) : next[key];
+    if (out) out[key] = kept;
+    else if (!had || kept !== prev[key]) {
+      // Every key before this one was prev's own and the same: in next's order.
+      out = {};
+      for (const before of keys.slice(0, j)) out[before] = prev[before];
       out[key] = kept;
     }
-    return (same ? prev : out) as T;
+    j++;
   }
-  return next;
+  if (out) return out;
+  // Each of next's keys is prev's, the same: prev, unless prev has keys next has not.
+  if (Object.keys(prev).length === keys.length) return prev;
+  const fewer: Plain = {};
+  for (const key of keys) fewer[key] = prev[key];
+  return fewer;
 }
 
 /**
