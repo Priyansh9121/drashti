@@ -344,9 +344,9 @@ describe('how much the stall watch says', () => {
         w.watch.encoderProgress(progress({ frame: s * 30, fps: 30, speed: 1 }));
         if (s % 6 === 0) w.watch.encoderCluster(true, w.clock.now);
       });
-      expect(
-        lines.filter((l) => l.startsWith('Stall watch: the encoder gave no cluster')),
-      ).toHaveLength(REPORTS);
+      expect(lines.filter((l) => l.startsWith('Stall watch: the encoder gave no cluster'))).toHaveLength(
+        REPORTS,
+      );
     });
 
     it('an encoder that starts again every 9 s and never gives a cluster: one stall, said REPORTS times', () => {
@@ -358,9 +358,9 @@ describe('how much the stall watch says', () => {
           w.watch.encoderStarted();
         }
       });
-      expect(
-        lines.filter((l) => l.startsWith('Stall watch: the encoder gave no cluster')),
-      ).toHaveLength(REPORTS);
+      expect(lines.filter((l) => l.startsWith('Stall watch: the encoder gave no cluster'))).toHaveLength(
+        REPORTS,
+      );
     });
 
     it('a place on air that sends a little after each 5 s of quiet: one stall, said REPORTS times', () => {
