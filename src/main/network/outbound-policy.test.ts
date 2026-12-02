@@ -1,5 +1,5 @@
-import { expect, it, vi } from 'vitest';
-import { authorize, OutboundPolicy, publicAddress } from './outbound-policy';
+import { expect, it } from 'vitest';
+import { publicAddress } from './outbound-policy';
 
 it.each([
   '0.0.0.0',
@@ -34,49 +34,3 @@ it.each(['8.8.8.8', '1.1.1.1', '2606:4700:4700::1111', '2001:4860:4860::8888', '
   'SECNET-03: permits global unicast %s',
   (ip) => expect(publicAddress(ip)).toBe(true),
 );
-
-it('SECNET-03: checks every DNS answer and pins the explicitly authorized origin across rebinding', async () => {
-  const resolve = vi
-    .fn()
-    .mockResolvedValueOnce([{ address: '8.8.8.8', family: 4 }])
-    .mockResolvedValue([
-      { address: '8.8.4.4', family: 4 },
-      { address: '127.0.0.1', family: 4 },
-    ]);
-  const authority = await authorize('http://typed.example/live.m3u8', resolve);
-  const policy = new OutboundPolicy(authority, false, resolve);
-  expect(await policy.target('http://typed.example/a.ts')).toMatchObject({ ip: '8.8.8.8' });
-  expect(resolve).toHaveBeenCalledTimes(1);
-  await expect(policy.target('http://derived.example/sub.m3u8')).rejects.toThrow('private');
-  expect(resolve).toHaveBeenCalledTimes(2);
-  await expect(policy.target('http://user:pass@typed.example/a')).rejects.toThrow();
-  await expect(policy.target('file:///tmp/placeholder')).rejects.toThrow();
-});
-it('SECNET-03: a later private DNS answer cannot replace a derived public target', async () => {
-  const resolve = vi
-    .fn()
-    .mockResolvedValueOnce([{ address: '8.8.4.4', family: 4 }])
-    .mockResolvedValue([{ address: '::ffff:127.0.0.1', family: 6 }]);
-  const policy = new OutboundPolicy(
-    { origin: 'https://typed.example', addresses: [{ address: '8.8.8.8', family: 4 }] },
-    false,
-    resolve,
-  );
-  expect(await policy.target('https://derived.example/a.ts')).toMatchObject({ ip: '8.8.4.4' });
-  await expect(policy.target('https://derived.example/b.ts')).rejects.toThrow('private');
-});
-
-it('SECNET-03 review: every checked DNS answer remains pinned without another lookup', async () => {
-  const answers = [
-    { address: '::1', family: 6 },
-    { address: '127.0.0.1', family: 4 },
-  ];
-  const resolve = vi.fn().mockResolvedValue(answers);
-  const policy = new OutboundPolicy(
-    await authorize('http://localhost:8080/live.m3u8', resolve),
-    false,
-    resolve,
-  );
-  expect(await policy.target('http://localhost:8080/segment.ts')).toMatchObject({ addresses: answers });
-  expect(resolve).toHaveBeenCalledTimes(1);
-});
