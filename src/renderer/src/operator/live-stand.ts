@@ -59,19 +59,29 @@ export function wholeFitsUnderLive({
 /**
  * Hear what the room under the block holds change, so LiveColumn judges again whether it fits there
  * (wholeFitsUnderLive): its own child (the rest's root, whose children are the sections: no box of ours goes between,
- * as look-depth.css styles live-rest > div > *), heard again if it is ever a new one. Returns what stops hearing it.
+ * as look-depth.css styles live-rest > div > *), heard again if it is ever a new one; and each part that must be seen
+ * whole (`data-live-whole`) wherever it is in the room, by its own size, judged as it comes or goes. With the tool rail
+ * the room's child is the dock, the room's full height while the block stands, and Chat's messages open deeper, in its
+ * drawer, without the dock changing size (alpha.26, the gate3 union's chat-safety.spec.ts:180). A change deeper in the
+ * room that brings or takes no such part (a timer ticking) judges nothing. Returns what stops hearing it.
  */
 export function hearRoom(room: Element, judge: () => void): () => void {
   const seen = new ResizeObserver(judge);
-  const held = () => {
-    for (const child of room.children) seen.observe(child);
+  let held: Element[] = [];
+  const hold = (): boolean => {
+    const now = [...room.children, ...room.querySelectorAll('[data-live-whole]')];
+    for (const gone of held) if (!now.includes(gone)) seen.unobserve(gone);
+    // Only what is new: observing a box again starts it over, and its first size is heard again (a judgement each tick).
+    for (const box of now) if (!held.includes(box)) seen.observe(box);
+    const changed = now.length !== held.length || now.some((box, i) => box !== held[i]);
+    held = now;
+    return changed;
   };
-  held();
+  hold();
   const swapped = new MutationObserver(() => {
-    held();
-    judge();
+    if (hold()) judge();
   });
-  swapped.observe(room, { childList: true });
+  swapped.observe(room, { childList: true, subtree: true });
   return () => {
     seen.disconnect();
     swapped.disconnect();

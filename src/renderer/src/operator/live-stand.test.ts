@@ -134,6 +134,8 @@ describe('wholeFitsUnderLive', () => {
 type Heard = () => void;
 const sizes: { judge: Heard; targets: Set<object> }[] = [];
 const changes: { judge: Heard; target: object | null; subtree: boolean }[] = [];
+/** Every box ever given to observe(): a box observed again is started over, and heard again. */
+const observing: object[] = [];
 class StandInResizeObserver {
   private readonly own: { judge: Heard; targets: Set<object> };
   constructor(judge: Heard) {
@@ -141,6 +143,7 @@ class StandInResizeObserver {
     sizes.push(this.own);
   }
   observe(target: object): void {
+    observing.push(target);
     this.own.targets.add(target);
   }
   unobserve(target: object): void {
@@ -178,6 +181,7 @@ describe('hearRoom', () => {
     vi.unstubAllGlobals();
     sizes.length = 0;
     changes.length = 0;
+    observing.length = 0;
   });
 
   const standIns = () => {
@@ -233,9 +237,11 @@ describe('hearRoom', () => {
     parts.push({ name: 'chat-messages-box' });
     changed(room, 'deep');
     const before = judgedTimes();
+    const observed = observing.length;
     changed(room, 'deep');
     changed(room, 'deep');
     expect(judgedTimes()).toBe(before);
+    expect(observing.length, 'no box is observed again').toBe(observed);
     unheard();
   });
 });
