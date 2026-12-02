@@ -61,7 +61,12 @@ function freePort(): Promise<number> {
   });
 }
 
-/** FFmpeg waiting for one plain RTMP stream on this port, saving it as FLV. */
+/**
+ * FFmpeg waiting for one plain RTMP stream on this port, saving it as FLV, each packet handed on to the file as it
+ * comes (-flush_packets 1). By itself FFmpeg writes a file 262,144 bytes at a time: at the bitrate a Mac's
+ * VideoToolbox gives this picture (about 155 kbps) the file stayed empty for its first 13 s or so, and "the other place
+ * still receiving" waited that long on a Mac only (n-stream2 §4; measured in n-streamdiag).
+ */
 function listener(port: number, file: string): void {
   children.push(
     spawn(
@@ -76,6 +81,8 @@ function listener(port: number, file: string): void {
         `rtmp://127.0.0.1:${port}/live2/${KEY}`,
         '-c',
         'copy',
+        '-flush_packets',
+        '1',
         '-f',
         'flv',
         '-y',
@@ -288,7 +295,7 @@ describe.skipIf(!ffmpegHere(ffmpeg))('several places at once (Session 28)', () =
       expect(seen.status?.live.state).toBe('live');
       expect(seen.status?.live.health).toBe('struggling');
       expect(seen.status?.live.message ?? '').toMatch(/^The connection to the stream server/u);
-      // What the other receives keeps growing (FFmpeg writes it 32 KB at a time).
+      // What the other receives keeps growing (its stand-in hands each packet on to the file as it comes: listener()).
       const before = secure();
       await until('the other place still receiving', () => secure() > before, 30_000).catch(told);
       // It comes back by itself.

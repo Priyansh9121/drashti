@@ -16,6 +16,7 @@ import { type Progress, ProgressReader } from './progress';
 import type { FromProgram, WorkerLive, WorkerRecording, WorkerStatus } from './protocol';
 import { ffmpegEnv } from './ffmpeg-env';
 import { SoundMeter } from './sound-meter';
+import { StallWatch } from './stall-watch';
 
 /*
  * The stream's pipeline, in the worker process:
@@ -47,6 +48,8 @@ export interface PipelineHooks {
   cluster?(cluster: MkvCluster): void;
   /** Tests: ask the disk to keep what is written (fdatasync otherwise), to see how often it is asked. */
   datasync?(fd: number, done: (error: NodeJS.ErrnoException | null) => void): void;
+  /** Tests: a stall watch in place of the pipeline's own (null: none), to show the stream is the same without it. */
+  stallWatch?: StallWatch | null;
 }
 
 /**
@@ -314,8 +317,36 @@ export class StreamPipeline {
   private bytesSeen: { at: number; bytes: number }[] = [];
   /** How loud what the encoder is given is, and how long it has been quiet (No sound, Session 31). */
   private readonly meter = new SoundMeter(SAMPLE_RATE, CHANNELS);
+  /** What each part was doing when a place does not get on air, or stops (./stall-watch.ts): it says, never decides. */
+  private readonly watch: StallWatch | null;
 
-  constructor(private readonly hooks: PipelineHooks) {}
+  constructor(private readonly hooks: PipelineHooks) {
+    this.watch = hooks.stallWatch === undefined ? this.ownWatch() : hooks.stallWatch;
+  }
+
+  /** The pipeline's own stall watch; none if it cannot be made, for the stream never waits on it. */
+  private ownWatch(): StallWatch | null {
+    try {
+      return new StallWatch({
+        say: (level, line) => {
+          this.log(level, line);
+        },
+        keys: () => this.keys,
+      });
+    } catch {
+      return null;
+    }
+  }
+
+  /** Tell the stall watch: whatever it does, never in the stream's way. */
+  private watching(tell: (watch: StallWatch) => void): void {
+    if (!this.watch) return;
+    try {
+      tell(this.watch);
+    } catch {
+      // It only says; the stream goes on without it.
+    }
+  }
 
   private log(level: 'info' | 'warn', message: string): void {
     this.hooks.log(level, redact(message, this.keys));
@@ -465,6 +496,9 @@ export class StreamPipeline {
       'info',
       `Encoding started (${encoder.label}, ${preset.width}x${preset.height}, ${preset.videoKbps} kbps)`,
     );
+    this.watching((w) => {
+      w.encoderStarted();
+    });
     // This encoder's own reader: what an encoder that has been replaced still writes reaches nobody.
     const splitter = new MkvSplitter(
       (header) => {
@@ -487,6 +521,10 @@ export class StreamPipeline {
     const reader = new ProgressReader(
       (p) => {
         this.encodeProgress = p;
+        if (this.encodeProcess === child)
+          this.watching((w) => {
+            w.encoderProgress(p);
+          });
       },
       (line) => {
         lines.push(line);
@@ -517,11 +555,17 @@ export class StreamPipeline {
     };
     child.on('error', (error) => {
       if (!gone()) return;
+      this.watching((w) => {
+        w.encoderEnded((error as NodeJS.ErrnoException).code ?? null);
+      });
       this.log('warn', `The encoder could not start: ${error.message}`);
       startAgain();
     });
     child.on('exit', (code) => {
       if (!gone()) return;
+      this.watching((w) => {
+        w.encoderEnded(code);
+      });
       this.log('warn', `The encoder stopped (code ${String(code)}); starting it again`);
       startAgain();
     });
@@ -607,6 +651,9 @@ export class StreamPipeline {
 
   private toConsumers(cluster: MkvCluster): void {
     this.hooks.cluster?.(cluster);
+    this.watching((w) => {
+      w.encoderCluster(cluster.startsPicture, cluster.timestamp);
+    });
     // Starting a process alone is not recovery: wait for encoded pictures after fresh Program input.
     if (this.error && this.pictureSinceStart && this.header && pictureStart(cluster)) {
       this.error = null;
@@ -652,6 +699,11 @@ export class StreamPipeline {
         if (starting) this.log('info', `Sending${to}, from a keyframe`);
         else if (resuming) this.log('info', `Sending${to} again, from a keyframe, after falling behind`);
         for (const part of out) stdin.write(part);
+        const pusher = c.pusher;
+        if (starting && pusher)
+          this.watching((w) => {
+            w.tryKeyframe(c, pusher);
+          });
       }
     }
   }
@@ -906,6 +958,17 @@ export class StreamPipeline {
     c.pusher = child;
     c.consumer = newConsumer();
     c.startedAt = Date.now();
+    const place = this.connections.indexOf(c) + 1;
+    const attempt = c.attempts + 1;
+    this.watching((w) => {
+      w.tryStarted(c, child, place, attempt);
+    });
+    child.once('spawn', () => {
+      if (c.pusher === child)
+        this.watching((w) => {
+          w.trySpawned(c, child);
+        });
+    });
     const to = this.connections.length > 1 ? ` to ${c.name}` : '';
     this.log('info', `Connecting${to} (try ${c.attempts + 1})`);
     spawned.stdout?.resume();
@@ -914,6 +977,9 @@ export class StreamPipeline {
         // A connection that has been replaced (or ended) no longer speaks for the stream.
         if (c.pusher !== child) return;
         c.progress = p;
+        this.watching((w) => {
+          w.tryProgress(c, child, p);
+        });
         if ((p.totalSize ?? 0) > 0 && c.live.state !== 'live') {
           c.live = {
             ...c.live,
@@ -963,6 +1029,19 @@ export class StreamPipeline {
       }, WORDS_AFTER_EXIT_MS);
       child.once('close', reconnect);
     };
+    // Told to the stall watch first, while the child is still the place's own (the handlers below let it go).
+    child.on('error', (error: NodeJS.ErrnoException) => {
+      if (c.pusher === child)
+        this.watching((w) => {
+          w.tryEnded(c, child, error.code ?? null);
+        });
+    });
+    child.on('exit', (code, signal) => {
+      if (c.pusher === child)
+        this.watching((w) => {
+          w.tryEnded(c, child, code ?? signal);
+        });
+    });
     child.on('error', (error) => {
       if (c.pusher !== child) return;
       this.log('warn', `The connection${to} could not start: ${error.message}`);
@@ -1083,6 +1162,22 @@ export class StreamPipeline {
   // ---- every second ------------------------------------------------------------------------
 
   private tick(): void {
+    this.watching((w) => {
+      w.tick(
+        this.connections.map((c, i) => ({
+          key: c,
+          place: i + 1,
+          child: c.pusher,
+          retryAt: c.retryTimer ? c.live.retryAt : null,
+          queued: backlog(c.pusher?.stdin),
+        })),
+        {
+          running: this.encodeProcess !== null,
+          queued: backlog(this.encodeProcess?.stdin),
+          dropped: this.dropped + (this.encodeProgress?.dropFrames ?? 0),
+        },
+      );
+    });
     // Each connection's health, from FFmpeg's progress and what is waiting to go out.
     for (const c of this.connections) {
       if (c.live.state !== 'live' || !c.pusher) continue;
