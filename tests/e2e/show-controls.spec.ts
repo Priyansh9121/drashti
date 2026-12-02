@@ -19,20 +19,26 @@ async function watch(
   win: Page,
   selector: string,
   property: 'backgroundColor' | 'borderTopColor',
+  paintedChild?: string,
 ): Promise<void> {
   await win.evaluate(
-    ({ selector, property }) => {
+    ({ selector, property, paintedChild }) => {
       const el = document.querySelector<HTMLElement>(selector);
       if (!el) throw new Error(`nothing matches ${selector}`);
       const g = globalThis as { seen?: Seen };
       delete g.seen;
       const observer = new MutationObserver(() => {
-        g.seen = { colour: getComputedStyle(el)[property], running: el.getAnimations().length };
         observer.disconnect();
+        const painted = paintedChild ? el.querySelector<HTMLElement>(paintedChild) : el;
+        if (!painted) throw new Error(`the changed control has no painted child: ${paintedChild}`);
+        g.seen = {
+          colour: getComputedStyle(painted)[property],
+          running: el.getAnimations().length + (painted === el ? 0 : painted.getAnimations().length),
+        };
       });
       observer.observe(el, { attributes: true, attributeFilter: ['class'] });
     },
-    { selector, property },
+    { selector, property, paintedChild },
   );
 }
 
@@ -58,8 +64,9 @@ async function changesAtOnce(
   property: 'backgroundColor' | 'borderTopColor',
   token: string,
   act: () => Promise<void>,
+  paintedChild?: string,
 ): Promise<void> {
-  await watch(win, selector, property);
+  await watch(win, selector, property, paintedChild);
   await act();
   await expect.poll(() => seen(win)).not.toBeNull();
   expect(await seen(win)).toEqual({ colour: await tokenColour(win, token, property), running: 0 });
@@ -98,8 +105,9 @@ test('Black-out, the slide clear and the live border change in the same frame, i
     win,
     '[data-testid="layer-bar"] [data-lit]',
     'borderTopColor',
-    'border border-line',
+    'border border-layer-edge',
     () => win.keyboard.press('F2'),
+    '[data-compact-clear]',
   );
 
   // Simple Mode: the same Black-out, at once, in words.

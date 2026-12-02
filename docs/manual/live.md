@@ -14,7 +14,7 @@ The right column starts with **LIVE**: what the hall sees this moment. Under it 
 2. Read the line above it: what is live, and which slide ("slide 2 of 5").
 3. A notice under it, below **Back**, **Next** and the time bars (such as **File missing**), says what to tell whoever looks after Drashti afterwards.
 
-A video cue’s words take their own row at LIVE’s smallest width. **Preparing first frame…**, **Cue ready** and any error stay whole, with **Go** and **Cancel** kept in place.
+A video cue’s words take their own row at LIVE’s smallest width. **Preparing first frame…**, **Cue ready** and any error stay whole, with **Go** and **Cancel** kept in place. In a short window the LIVE frame uses less height, with the whole picture fitted inside it, leaving more room for the sections to scroll beneath the show controls. If **Chat** is open and its messages would not fit whole in that room, the whole column scrolls instead.
 
 ![The operator window: LIVE at the top of the right column](../screenshots/operator-1280x720.png)
 
@@ -66,6 +66,8 @@ A video cue’s words take their own row at LIVE’s smallest width. **Preparing
 
 **What it is.** **Clear all** (**F1**) takes everything off the hall's screens. The clear buttons take one layer off each: **Slide** (**F2**), **Background** (**F3**), **Audio** (**F5**) and **Messages** (**F6**). A clear button with nothing of its own up shows its icon alone, in the same place, and is dimmed: rest the mouse on it to see its name and key. So the clears' words along the bottom are what is on the screens.
 
+From 1280 px wide, the lit clears show their words and keys without a decorative icon, leaving less space between the compact clears; an empty layer still shows its dimmed icon, with its name and key in its tooltip.
+
 **When you would use it.** At the end of an item, or the end of the sabha.
 
 **How:**
@@ -92,7 +94,7 @@ A video cue’s words take their own row at LIVE’s smallest width. **Preparing
 
 ## The time bar
 
-**What it is.** While a video or a sound plays, a bar under **Back** and **Next** shows the time played and the time left, with **Play** or **Pause**. In a video's last 10 seconds its times turn amber.
+**What it is.** While a video or a sound plays, a bar under **Back** and **Next** shows the time played and the time left, with **Play** or **Pause**. In a video's last 10 seconds its times turn amber. The bars keep one row of room while a video cue or picture zoom is waiting: starting, ending or adding a player, or showing **A-B**, never moves **Go**, **Cancel** or the zoom buttons. With several players, scroll the time bars or Tab through them to reach each one.
 
 **When you would use it.** To pause a video, or to move to a part of it.
 
