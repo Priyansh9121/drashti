@@ -175,6 +175,18 @@ const AT_9ED5D00: Record<string, unknown> = {
   },
 };
 
+/**
+ * Depth for every appearance (alpha.25, livelooks): Black and White chosen by name are drawn in Depth now, so the first
+ * section under the header lies in its column's square inner viewport, 4 px in from the panel's every edge
+ * (styles/look-depth.css). Everything else in the fingerprint is drawn as recorded: Depth keeps each palette's header,
+ * tabs, rows and headings.
+ */
+const inDepth = (box: unknown) => {
+  const [x, y, width, height] = box as number[];
+  const gap = 4;
+  return [x + gap, y + gap, width - 2 * gap, height - 2 * gap];
+};
+
 async function fingerprint(win: Page) {
   const panelHeading = PANEL_HEADING;
   // Every colour change has finished (a chosen row's colours change over 120 ms).
@@ -247,9 +259,11 @@ test('Black draws exactly as at 9ed5d00: header, chosen tab and row, headings, a
   await chooseMenuItem(app, `appearance-${BLACK.id}`);
   await expect(win.locator('html')).toHaveAttribute('data-appearance', BLACK.id);
   await inAShow(win);
+  await expect(win.locator('html')).toHaveAttribute('data-window-look', 'depth');
   const now = await fingerprint(win);
   console.info(`Black: ${JSON.stringify(now)}`);
-  expect(now).toEqual(AT_9ED5D00['black']);
+  const black = AT_9ED5D00['black'] as Record<string, unknown>;
+  expect(now).toEqual({ ...black, under: inDepth(black['under']) });
   // The Sabha flow's heading draws exactly as the measured panel heading does (alpha.23).
   expect(await headingDrawn(win, FLOW_HEADING)).toEqual(await headingDrawn(win, PANEL_HEADING));
   expect((await headingDrawn(win, FLOW_HEADING))?.[0]).toBe(
@@ -277,6 +291,7 @@ test('White, softened to paper (Session 60, Q60-36 Q2 A), draws its new colours 
   await chooseMenuItem(app, `appearance-${WHITE.id}`);
   await expect(win.locator('html')).toHaveAttribute('data-appearance', WHITE.id);
   await inAShow(win);
+  await expect(win.locator('html')).toHaveAttribute('data-window-look', 'depth');
   const now = await fingerprint(win);
   console.info(`White: ${JSON.stringify(now)}`);
   const c = WHITE.colours;
@@ -293,7 +308,7 @@ test('White, softened to paper (Session 60, Q60-36 Q2 A), draws its new colours 
     underline: [rgb(c.accent)],
     row: [await drawnAs(win, 'border border-second/70'), rgb(c['panel-3'])],
     heading: [rgb(c.muted)],
-    under: was['under'],
+    under: inDepth(was['under']),
     headingText: 'Stage screen',
   });
   // The Sabha flow's heading draws exactly as the measured panel heading does (alpha.23).
@@ -347,10 +362,13 @@ for (const id of ['saffron', 'holi', 'black', 'white']) {
     const d = a.decoration;
     const gradient = (from: string, to: string) => `linear-gradient(90deg, ${rgb(from)}, ${rgb(to)})`;
     const plain = id === 'black' || id === 'white';
+    // In Depth (every appearance since alpha.25): the side columns one surface up, the middle its zone's panel
+    // (styles/look-depth.css, the surfaces; look-depth.spec.ts's depthOf draws the same).
+    await expect(win.locator('html')).toHaveAttribute('data-window-look', 'depth');
     expect(await zonesDrawn(win)).toEqual({
-      left: rgb(a.zones.left.panel),
-      middle: rgb(a.zones.middle.ink),
-      right: rgb(a.zones.right.panel),
+      left: rgb(a.zones.left['panel-2']),
+      middle: rgb(a.zones.middle.panel),
+      right: rgb(a.zones.right['panel-2']),
       bar: rgb(a.zones.bar.panel),
       header: plain ? 'none' : gradient(d.header, d['header-2']),
       strip: plain ? 'none' : gradient(d.strip, d['strip-2']),
