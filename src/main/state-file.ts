@@ -1,4 +1,4 @@
-import { existsSync, readFileSync, renameSync } from 'node:fs';
+import { existsSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { basename, dirname, extname, join } from 'node:path';
 import { fileStamp } from '../shared/format';
 
@@ -61,6 +61,21 @@ export function readStateTwice<T>(
   if (first.status === 'ok' || first.status === 'missing') return first;
   pause(retryMs);
   return readState(file, parse);
+}
+
+/**
+ * Write a state file that holds a secret (the security audit's SEC-3, X08): whole (written beside it, then moved into
+ * place) and readable by this computer's user only. A write's mode sets only a file it makes, so a file already at
+ * `beside` (left by a power cut between the two steps, or by a data folder copied without its modes) kept its own,
+ * wider mode, took the secret and carried both into place, and a link there had the secret written wherever it
+ * pointed. Whatever is there goes first, and the write makes its own file ('wx'), owner-only before a byte of the
+ * secret is in it. The move keeps that file and its mode, so nothing needs setting after it. On Windows the mode is
+ * only the read-only flag: the data folder's own permissions (the user's %APPDATA%) decide.
+ */
+export function writePrivateState(file: string, text: string, beside = `${file}.writing`): void {
+  rmSync(beside, { force: true });
+  writeFileSync(beside, text, { mode: 0o600, flag: 'wx' });
+  renameSync(beside, file);
 }
 
 /**

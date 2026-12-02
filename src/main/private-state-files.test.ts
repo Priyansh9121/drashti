@@ -1,0 +1,195 @@
+import {
+  chmodSync,
+  lstatSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  symlinkSync,
+  writeFileSync,
+} from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { ACCESS_FILE, AccessStore, storedAccess } from './access/store';
+import { ErrorReports } from './error-reports/service';
+import { NodeStore } from './node-mode/node-state';
+import { loadIdentity } from './nodes/identity';
+import { type SecureStorage, StreamKeyStore } from './stream/key-store';
+
+/*
+ * The secrets Drashti keeps in its data folder (the security audit's SEC-3, X08) are each written beside their file,
+ * then moved into place, and must be readable by this computer's user only (0600) once there:
+ * - this computer's way in (access.json: the grant's secret);
+ * - Main's identity for its nodes (node-link/identity.json: the link's private key);
+ * - a node's pairing (node.json: its token to Main);
+ * - the stream keys, events out's addresses and YouTube's sign-in (each encrypted, in a file of its own);
+ * - automatic error reports' state (state.json: the report secret).
+ * A write's `mode` sets only a file it makes. A file already at the name it writes beside (left by a power cut
+ * between the two steps, or by a data folder copied without its modes) kept its own, wider mode, took the secret,
+ * and carried both into place. A link there had the secret written wherever it pointed. Each is now made new by the
+ * write itself, owner-only before a byte of the secret is in it.
+ *
+ * Not on Windows: there Node's mode sets only the read-only flag, and the data folder's own permissions (the
+ * user's %APPDATA%) decide who can read these files.
+ */
+
+let dir = '';
+beforeEach(() => {
+  dir = mkdtempSync(join(tmpdir(), 'drashti-private-'));
+});
+afterEach(() => {
+  rmSync(dir, { recursive: true, force: true });
+});
+
+/** Words, made when the test runs: nothing here is a real secret, or looks like one. */
+const words = (...parts: string[]) => parts.join('-');
+
+/** A stand-in for safeStorage: reversible, never the plain text on disk. */
+const storage: SecureStorage = {
+  isEncryptionAvailable: () => true,
+  encryptString: (s) => Buffer.from([...Buffer.from(s, 'utf8')].map((b) => b ^ 0x5a)),
+  decryptString: (b) => Buffer.from([...b].map((x) => x ^ 0x5a)).toString('utf8'),
+};
+
+interface Writer {
+  /** Where the secret is kept. */
+  file: () => string;
+  /** The name it is written to first. */
+  beside: () => string;
+  /** Write it, through the store's own code. */
+  write: () => void;
+}
+
+const WRITERS: readonly (readonly [name: string, writer: Writer])[] = [
+  [
+    'this computer’s way in (access.json)',
+    {
+      file: () => join(dir, ACCESS_FILE),
+      beside: () => join(dir, `${ACCESS_FILE}.writing`),
+      write: () => {
+        new AccessStore(dir).save(
+          storedAccess({
+            grant: { gmail: 'placeholder.user@example.com', grantId: 'a'.repeat(32), secret: 'b'.repeat(64) },
+            computerId: 'c'.repeat(64),
+            owner: false,
+            since: 1_000,
+          }),
+        );
+      },
+    },
+  ],
+  [
+    'Main’s identity for its nodes (node-link/identity.json)',
+    {
+      file: () => join(dir, 'node-link', 'identity.json'),
+      beside: () => join(dir, 'node-link', 'identity.json.writing'),
+      write: () => {
+        const made = loadIdentity(dir, 'Placeholder Mac', { log: () => undefined, retryMs: 5 });
+        expect(made.ok).toBe(true);
+      },
+    },
+  ],
+  [
+    'a node’s pairing (node.json)',
+    {
+      file: () => join(dir, 'node.json'),
+      beside: () => join(dir, 'node.json.writing'),
+      write: () => {
+        new NodeStore(dir).write({
+          main: {
+            id: 'placeholder-main',
+            name: 'Placeholder Mac',
+            certPem: 'placeholder certificate',
+            fingerprint: 'f'.repeat(64),
+            addresses: ['192.0.2.10'],
+            port: 4000,
+          },
+          token: words('placeholder', 'node', 'pairing', 'words'),
+          node: { id: 'placeholder-node', name: 'Placeholder node' },
+          screens: [],
+          pairedAt: '2026-12-03T00:00:00.000Z',
+        });
+      },
+    },
+  ],
+  [
+    'the stream keys (stream-keys.json; events out and YouTube keep theirs the same way)',
+    {
+      file: () => join(dir, 'stream-keys.json'),
+      beside: () => join(dir, 'stream-keys.json.tmp'),
+      write: () => {
+        const kept = new StreamKeyStore(join(dir, 'stream-keys.json'), storage).set(
+          'placeholder-profile',
+          words('made', 'up', 'stream', 'key'),
+        );
+        expect(kept).toEqual({ ok: true });
+      },
+    },
+  ],
+  [
+    'automatic error reports’ state (state.json)',
+    {
+      file: () => join(dir, 'state.json'),
+      beside: () => join(dir, 'state.json.tmp'),
+      write: () => {
+        const reports = new ErrorReports({
+          dir,
+          now: () => 100_000,
+          owner: () => true,
+          onAir: () => false,
+          letIn: () => true,
+          send: () => Promise.resolve(true),
+        });
+        expect(
+          reports.configure({
+            endpoint: 'https://script.google.com/macros/s/placeholder-install/exec',
+            installId: 'b'.repeat(32),
+            secret: 'd'.repeat(64),
+          }),
+        ).toBe(true);
+      },
+    },
+  ],
+];
+
+const modeOf = (file: string) => lstatSync(file).mode & 0o777;
+const LEFT = 'left from before';
+
+describe.skipIf(process.platform === 'win32')(
+  'secrets in the data folder stay this computer’s user’s only once moved into place (SEC-3, X08; not on Windows: its folder’s permissions decide)',
+  () => {
+    it.each(WRITERS)(
+      '%s: a file left at the name it writes beside, readable by all, is not reused',
+      (_n, w) => {
+        mkdirSync(join(w.beside(), '..'), { recursive: true });
+        // As a power cut between the two steps, or a data folder copied without its modes, leaves it.
+        writeFileSync(w.beside(), LEFT);
+        chmodSync(w.beside(), 0o644);
+        w.write();
+        expect(lstatSync(w.file()).isFile()).toBe(true);
+        expect(modeOf(w.file()).toString(8)).toBe('600');
+        expect(() => lstatSync(w.beside())).toThrow();
+      },
+    );
+
+    it.each(WRITERS)('%s: a link left at the name it writes beside is never written through', (_n, w) => {
+      mkdirSync(join(w.beside(), '..'), { recursive: true });
+      const elsewhere = join(dir, 'elsewhere.txt');
+      writeFileSync(elsewhere, LEFT);
+      chmodSync(elsewhere, 0o644);
+      symlinkSync(elsewhere, w.beside());
+      w.write();
+      expect(readFileSync(elsewhere, 'utf8')).toBe(LEFT);
+      expect(modeOf(elsewhere).toString(8)).toBe('644');
+      expect(lstatSync(w.file()).isFile()).toBe(true);
+      expect(modeOf(w.file()).toString(8)).toBe('600');
+    });
+
+    it.each(WRITERS)('%s: written new, it is 0600', (_n, w) => {
+      w.write();
+      expect(modeOf(w.file()).toString(8)).toBe('600');
+      expect(() => lstatSync(w.beside())).toThrow();
+    });
+  },
+);

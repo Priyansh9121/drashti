@@ -1,8 +1,8 @@
 import { randomUUID } from 'node:crypto';
-import { mkdirSync, renameSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { basename, join } from 'node:path';
 import { z } from 'zod';
-import { readState, readStateTwice, setAside } from '../state-file';
+import { readState, readStateTwice, setAside, writePrivateState } from '../state-file';
 import { type Identity, makeIdentity, pemFingerprint } from './certificate';
 import { cutText } from '../../shared/text';
 
@@ -63,13 +63,10 @@ export function heldProblem(setAsideAs: string | null): string {
 
 function write(f: ReturnType<typeof files>, identity: MainIdentity): void {
   mkdirSync(f.dir, { recursive: true });
-  const temp = `${f.file}.writing`;
-  writeFileSync(
-    temp,
+  writePrivateState(
+    f.file,
     JSON.stringify({ id: identity.id, certPem: identity.certPem, keyPem: identity.keyPem }, null, 2),
-    { mode: 0o600 },
   );
-  renameSync(temp, f.file);
 }
 
 function make(commonName: string): MainIdentity {
