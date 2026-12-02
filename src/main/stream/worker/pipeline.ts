@@ -86,6 +86,12 @@ const STEADY_MS = 30_000;
 export const PLACE_BOUND_MS = 30_000;
 /** How long a connection's FFmpeg's last words are waited for once it has exited (its reason is read from them). */
 const WORDS_AFTER_EXIT_MS = 2000;
+/**
+ * How long an encoder that was started again has to end once asked (SIGTERM) before it is killed (SIGKILL): FFmpeg's
+ * SIGTERM only sets a flag, which an encoder wedged in the GPU (VideoToolbox) never reads (encwatch2, reviewer27's
+ * SHOULD-1). On Windows kill() ends it at once either way (TerminateProcess).
+ */
+const REPLACED_ENCODER_KILL_MS = 3000;
 
 export function reconnectDelay(attempt: number): number {
   return RECONNECT_DELAYS_MS[Math.min(attempt, RECONNECT_DELAYS_MS.length - 1)] ?? 30_000;
@@ -276,6 +282,8 @@ export class StreamPipeline {
   private encoder: EncoderChoice | null = null;
   private encoderName: string | null = null;
   private encodeProcess: ChildProcessWithoutNullStreams | null = null;
+  /** Encoders started again that have not gone yet (letGoOfEncoder): stop() kills them. */
+  private readonly replacedEncoders = new Set<ChildProcessWithoutNullStreams>();
   private writer: MkvWriter | null = null;
   private header: Buffer | null = null;
   private format: { width: number; height: number; format: 'I420' | 'NV12' | 'BGRA' | 'RGBA' } | null = null;
@@ -614,11 +622,26 @@ export class StreamPipeline {
   private restartEncoder(): void {
     const child = this.encodeProcess;
     this.encodeProcess = null;
-    child?.stdin.end();
-    child?.kill();
+    if (child) this.letGoOfEncoder(child);
     this.holdRecording();
     this.reconnectForNewEncoder();
     this.maybeStartEncoder();
+  }
+
+  /**
+   * An encoder replaced while it still runs: asked to end, and killed REPLACED_ENCODER_KILL_MS later if it has not.
+   * Kept until it goes, so that stop() kills it too: Drashti quitting may not wait those seconds (encwatch2).
+   */
+  private letGoOfEncoder(child: ChildProcessWithoutNullStreams): void {
+    this.replacedEncoders.add(child);
+    child.once('exit', () => {
+      this.replacedEncoders.delete(child);
+    });
+    child.stdin.end();
+    child.kill();
+    setTimeout(() => {
+      if (this.replacedEncoders.has(child)) child.kill('SIGKILL');
+    }, REPLACED_ENCODER_KILL_MS).unref();
   }
 
   /**
@@ -1340,6 +1363,10 @@ export class StreamPipeline {
       setTimeout(() => {
         child.kill();
       }, 3000).unref();
+    // Encoders already started again that have not gone: what they write reaches nobody, and the worker may be gone
+    // before their own wait ends (encwatch2).
+    for (const replaced of this.replacedEncoders) replaced.kill('SIGKILL');
+    this.replacedEncoders.clear();
   }
 
   /** The encoder in use (for the main process to remember). */
