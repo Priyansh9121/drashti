@@ -44,25 +44,40 @@ it('keeps the native rounded image drawn through its upload and a resumed compos
 it('draws the clipped native stroke on both sides of a real canvas read dependency', () => {
   const calls: { name: string; args: unknown[]; depth: number }[] = [];
   let depth = 0;
+  let clipped = false;
+  const savedClips: boolean[] = [];
+  const textClips: boolean[] = [];
   const pen = {
     fillStyle: '',
     strokeStyle: '',
     lineWidth: 0,
     save: () => {
+      savedClips.push(clipped);
       depth++;
     },
     restore: () => {
+      clipped = savedClips.pop() ?? false;
       depth--;
     },
     ...Object.fromEntries(
-      ['fill', 'beginPath', 'roundRect', 'clip', 'moveTo', 'bezierCurveTo', 'stroke', 'drawImage'].map(
-        (name) => [
-          name,
-          (...args: unknown[]) => {
-            calls.push({ name, args, depth });
-          },
-        ],
-      ),
+      [
+        'fill',
+        'beginPath',
+        'roundRect',
+        'clip',
+        'moveTo',
+        'bezierCurveTo',
+        'stroke',
+        'fillText',
+        'drawImage',
+      ].map((name) => [
+        name,
+        (...args: unknown[]) => {
+          if (name === 'clip') clipped = true;
+          if (name === 'fillText') textClips.push(clipped);
+          calls.push({ name, args, depth });
+        },
+      ]),
     ),
   };
   const target = { width: 512, height: 512 } as HTMLCanvasElement;
@@ -76,6 +91,18 @@ it('draws the clipped native stroke on both sides of a real canvas read dependen
   expect(strokes[1]).toBeGreaterThan(read);
   expect(calls.filter((call) => call.name === 'stroke').map((call) => call.depth)).toEqual([1, 1]);
   expect(calls.filter((call) => call.name === 'clip')).toHaveLength(2);
+  const text = calls.flatMap((call, index) => (call.name === 'fillText' ? [index] : []));
+  expect(text).toHaveLength(2);
+  expect(text[0]).toBeLessThan(read);
+  expect(text[1]).toBeGreaterThan(read);
+  expect(calls.filter((call) => call.name === 'fillText').map((call) => call.depth)).toEqual([1, 1]);
+  expect(textClips).toEqual([true, true]);
+  expect(calls.filter((call) => call.name === 'fillText').map((call) => call.args)).toEqual([
+    ['Aa', -4, 14],
+    ['Aa', -4, 14],
+  ]);
+  expect(clipped).toBe(false);
+  expect(savedClips).toEqual([]);
   expect(depth).toBe(0);
   const [source, sx, sy, sw, sh, dx, dy, dw, dh] = calls[read]?.args ?? [];
   expect(source).toBe(target);
@@ -100,6 +127,7 @@ it('keeps the early native image rasters free of the later canvas read dependenc
   const fill = vi.fn();
   const drawImage = vi.fn();
   const stroke = vi.fn();
+  const fillText = vi.fn();
   const pen = {
     fillStyle: '',
     strokeStyle: '',
@@ -107,6 +135,7 @@ it('keeps the early native image rasters free of the later canvas read dependenc
     fill,
     drawImage,
     stroke,
+    fillText,
     ...Object.fromEntries(
       ['save', 'restore', 'beginPath', 'roundRect', 'clip', 'moveTo', 'bezierCurveTo'].map((name) => [
         name,
@@ -121,4 +150,5 @@ it('keeps the early native image rasters free of the later canvas read dependenc
   expect(fill).toHaveBeenCalledTimes(18);
   expect(drawImage).not.toHaveBeenCalled();
   expect(stroke).not.toHaveBeenCalled();
+  expect(fillText).not.toHaveBeenCalled();
 });
