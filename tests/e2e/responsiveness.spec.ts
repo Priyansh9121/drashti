@@ -10,6 +10,7 @@ import {
   closePlaylistIfOpen,
   importAndGetIds,
   launchApp,
+  letTimePass,
   openLibrary,
   operatorPage,
   operatorReady,
@@ -651,12 +652,27 @@ test('the operator window over an operator’s steps, with a library of several 
       },
       { profile: true },
     );
+    // The same at other moments: the loop above presses as soon as the last is live, so always at about the same
+    // point of the screens' frames; here each press waits 0 to 33 ms first (two frames, spread evenly), as an
+    // operator's own presses fall. The wait is before the press, so it is not in the click-to-LIVE time.
+    await rec.step(
+      'Next 30 times, each 0–33 ms after the last was live',
+      async () => {
+        const next = win.getByTestId('show-next');
+        for (let i = 60; i < 90; i++) {
+          await letTimePass(win, ((i - 60) * 7) % 34, 'the next press at another point of the frame');
+          await next.click();
+          await liveRowIs(win, i);
+        }
+      },
+      { profile: true },
+    );
     await rec.step(
       `import ${String(LATER_SONGS)} kirtans more while the long kirtan is open and Next goes on`,
       async () => {
         const importing = importAndGetIds(win, later);
         const next = win.getByTestId('show-next');
-        let i = 60;
+        let i = 90;
         const importDone = { yes: false };
         void importing.then(() => {
           importDone.yes = true;
