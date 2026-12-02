@@ -981,7 +981,7 @@ export class StreamPipeline {
       // telling 'error': the same reconnect as a child that could not start (stream report section 7, proposal 5).
       c.pusher = null;
       c.consumer = null;
-      c.startedAt = Date.now();
+      // offAir keeps the attempts: a spawn that throws was never on air, onAirAt is null.
       const to = this.connections.length > 1 ? ` to ${c.name}` : '';
       this.log(
         'warn',
