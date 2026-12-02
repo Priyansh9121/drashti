@@ -289,6 +289,7 @@ describe('a key moved out of a saved address into Stream key, the form left unsa
       update: () => {
         throw new Error('placeholder database failure');
       },
+      together: <T>(work: () => T) => repo.together(work),
     };
     const { stream, keys } = serviceFor(profile, failing);
     expect(() => stream.setKey(profile.id, KEY)).toThrow('placeholder database failure');
@@ -304,7 +305,7 @@ describe('a key moved out of a saved address into Stream key, the form left unsa
    * neither: the address no longer ended with it, and the store kept none (a key only ever in the address, as Move
    * offers it) or the one before. Now both stay as they were, and Save key works once the store does.
    */
-  function failing(how: 'unavailable' | 'refused' | 'full disk', keys: StreamKeyStore) {
+  function storeFailing(how: 'unavailable' | 'refused' | 'full disk', keys: StreamKeyStore) {
     if (how === 'unavailable') return vi.spyOn(storage, 'isEncryptionAvailable').mockReturnValue(false);
     if (how === 'refused')
       return vi.spyOn(storage, 'encryptString').mockImplementation(() => {
@@ -326,7 +327,7 @@ describe('a key moved out of a saved address into Stream key, the form left unsa
       const keyId = place ?? profile.id;
       if (had === 'none') keys.remove(keyId);
       const before = repo.get(profile.id);
-      const failure = failing(how, keys);
+      const failure = storeFailing(how, keys);
       try {
         if (how === 'full disk')
           expect(() => stream.setKey(profile.id, KEY, place), had).toThrow('placeholder full disk');
