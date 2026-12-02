@@ -57,6 +57,20 @@ export function wholeFitsUnderLive({
 }
 
 /**
+ * A box in the room that a part to be seen whole scrolls in, when it is not the room itself (alpha.26): the tool rail's
+ * drawer (ToolDock.tsx), under the rail's status line and beside the rail.
+ */
+export const WHOLE_BOX = 'data-live-whole-box';
+
+/**
+ * How much of the room under the block a part that must be seen whole (`data-live-whole`) needs, for
+ * wholeFitsUnderLive. A part not drawn (hidden: 0 px) needs nothing.
+ */
+export function wholeNeeds(room: Element, part: HTMLElement): number {
+  return Math.max(0, part.offsetHeight);
+}
+
+/**
  * Hear what the room under the block holds change, so LiveColumn judges again whether it fits there
  * (wholeFitsUnderLive): its own child (the rest's root, whose children are the sections: no box of ours goes between,
  * as look-depth.css styles live-rest > div > *), heard again if it is ever a new one; and each part that must be seen
