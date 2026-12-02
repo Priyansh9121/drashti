@@ -1,5 +1,5 @@
 import { readdirSync, readFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { join, sep } from 'node:path';
 import { describe, expect, it } from 'vitest';
 
 /*
@@ -18,9 +18,10 @@ import { describe, expect, it } from 'vitest';
 const RENDERER = join(__dirname, '../renderer/src');
 const read = (path: string): string => readFileSync(join(RENDERER, path), 'utf8');
 
-/** Every stylesheet of the renderer's, by its path there. */
+/** Every stylesheet of the renderer's, by its path there, with forward slashes on every system (Windows lists `\`). */
 const SHEETS = (readdirSync(RENDERER, { recursive: true }) as string[])
   .filter((path) => path.endsWith('.css'))
+  .map((path) => path.split(sep).join('/'))
   .sort();
 
 interface Rule {
