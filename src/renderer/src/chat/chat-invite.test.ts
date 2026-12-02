@@ -34,7 +34,7 @@ describe('the Chat QR in Phones', () => {
     const html = render();
     expect(html).toContain('data-testid="chat-invite-show"');
     expect(html).toContain('Show the Chat QR code');
-    expect(html).toContain('Everyone paired as a Remote or for Announcements is in the chat already.');
+    expect(html).toContain('Everyone paired as a Remote is in the chat already.');
     expect(html).not.toContain('data-testid="qr-code"');
   });
 

@@ -42,8 +42,6 @@ import {
   type PlaylistCursor,
   type RepeatRun,
   type SlideLayer,
-  type TickerItem,
-  type TickerLayer,
   UPCOMING_ITEMS,
   backgroundItemId,
   type UpcomingItem,
@@ -130,23 +128,6 @@ type MediaItem = Extract<PlayItem, { kind: 'media' }>;
 type InputItem = Extract<PlayItem, { kind: 'input' }>;
 
 const NO_CHANGE: Resolved = { ok: true, actions: [] };
-
-/** These layers without one announcement (as a message or in the ticker). */
-function withoutItem(layers: Layers, id: string): Layers {
-  const messages = layers.messages.filter((m) => m.id !== id);
-  const ticker = layers.ticker;
-  const items = ticker?.items.filter((i) => i.id !== id) ?? [];
-  return {
-    ...layers,
-    messages: messages.length === layers.messages.length ? layers.messages : messages,
-    ticker:
-      !ticker || items.length === ticker.items.length
-        ? ticker
-        : items.length > 0
-          ? { ...ticker, items }
-          : null,
-  };
-}
 
 /**
  * The file a slide's background cue (backgroundCueOf) names, by the library's name for it, when that file is missing
@@ -410,8 +391,6 @@ export interface RestoreRequest {
   /** The sound, with when it started: it carries on from where it would be now. */
   audio?: AudioLayer | null;
   messages?: readonly MessageItem[];
-  /** The announcements ticker, carrying on in step from when it started. */
-  ticker?: TickerLayer | null;
   /** The lower third up (Session 44): it comes back still, as it was. */
   lowerThird?: LowerThirdLayer | null;
   /** The picture-in-picture box up (Session 50): it comes back still, as it was (see pip.ts restoredPip). */
@@ -441,7 +420,6 @@ export interface Restored {
   wallpaper: boolean;
   audio: boolean;
   messages: number;
-  ticker: number;
   lowerThird: boolean;
   /** The picture-in-picture box (Session 50). */
   pip: boolean;
@@ -1137,7 +1115,6 @@ export class ShowEngine {
     // A message up for a set time comes back for the rest of it (Session 55); one whose time is up by now does not.
     const back = (request.messages ?? []).filter((m) => m.until === undefined || m.until > this.now());
     for (const message of back) actions.push({ type: 'message/show', message });
-    if (request.ticker) actions.push({ type: 'ticker/set', ticker: request.ticker });
     if (request.lowerThird) actions.push({ type: 'lowerThird/show', layer: request.lowerThird });
     // The picture-in-picture box (Session 50): a video input only while it is in the list (one no
     // longer there is only said, Session 51; whether its camera is there the screens tell, as for the background's).
@@ -1212,7 +1189,6 @@ export class ShowEngine {
       // Not an audio playlist that would have ended meanwhile (caughtUp took it off): the notice says no sound.
       audio: Boolean(request.audio) && this.state.layers.audio !== null,
       messages: request.messages?.length ?? 0,
-      ticker: request.ticker?.items.length ?? 0,
       lowerThird: Boolean(request.lowerThird),
       pip: box.layer !== null,
       stageMessage: Boolean(request.stageMessage),
@@ -1400,31 +1376,6 @@ export class ShowEngine {
       ...(fileFound || fileMissing === undefined ? {} : { fileMissing }),
       ...(soundFound || soundMissing === undefined ? {} : { soundMissing }),
     };
-  }
-
-  /**
-   * An announcement in the ticker (approved by the operator). The ticker
-   * starts again from the right edge, on every screen at once.
-   */
-  showTicker(item: TickerItem): CommandResult {
-    return this.atOnce(() => this.apply([{ type: 'ticker/show', item, at: this.now() }]));
-  }
-
-  /**
-   * An announcement's time is up (or the operator took it off): off the
-   * screens, as a message or in the ticker, and out of what Put it back
-   * and Oops would bring back (alpha.24 bug hunt S2-1: Oops brought it back,
-   * and nothing took it down again but Clear ticker).
-   */
-  takeDown(id: string): CommandResult {
-    return this.atOnce(() => {
-      if (this.cleared) this.cleared = { ...this.cleared, from: withoutItem(this.cleared.from, id) };
-      this.oopsSteps = this.oopsSteps.map((step) => ({ ...step, layers: withoutItem(step.layers, id) }));
-      return this.apply([
-        { type: 'message/hide', messageId: id },
-        { type: 'ticker/hide', itemId: id, at: this.now() },
-      ]);
-    });
   }
 
   /**

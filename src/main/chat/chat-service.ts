@@ -37,7 +37,6 @@ import type { ChatDevice, ChatStore } from './chat-store';
 export interface ChatDeviceLike {
   id: string;
   kind: DeviceKind;
-  poster: boolean;
 }
 
 export interface ChatRefusal {
@@ -80,9 +79,9 @@ export class ChatService {
     this.reads = new RateLimiter(CHAT_READ_RATE.perSecond, CHAT_READ_RATE.burst, now);
   }
 
-  /** In the chat: an individually paired Remote or Announcements device, or a chat phone; never the poster link. */
+  /** In the chat: an individually paired Remote, or a chat phone. */
   inChat(device: ChatDeviceLike): boolean {
-    return !device.poster && isChatKind(device.kind);
+    return isChatKind(device.kind);
   }
 
   /** Called now and then (and before every request): a new day empties the chat and unpairs its phones. */

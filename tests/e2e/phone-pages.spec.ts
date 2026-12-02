@@ -11,7 +11,7 @@ import { setUpPlaceholderShow } from './placeholder-show';
 
 /*
  * Every phone page in Black, fixed (Session 41; Session 26g's plum and the lamp's light until then): the pairing
- * page, the remote on each of its tabs and the announcement page take Black's colours, whatever Main's own
+ * page and the remote on each of its tabs take Black's colours, whatever Main's own
  * appearance is (Saffron here), with no lamp light, `theme-color` Black's window colour and the mark the logo's
  * own. On a phone (375 × 812) and on a tablet (810 × 1080, and held sideways at 1080 × 810), in Safari's engine
  * and Chrome's, every page passes axe and every target is 44 px or more. The stage display is a screen and keeps
@@ -222,17 +222,6 @@ for (const engine of ['webkit', 'chromium'] as const satisfies readonly Engine[]
         // Back to Pro Mode: Simple Mode pairs nothing, and the next pages are paired.
         const pro = await win.evaluate(() => (globalThis as PageGlobals).drashti.app.setMode('pro'));
         expect(pro.ok, 'back to Pro Mode').toBe(true);
-
-        // The announcement page.
-        await page.goto('about:blank');
-        await pairByQr(
-          page,
-          base,
-          await pairingCode(win, 'announcements', 'Placeholder announcer'),
-          '/announce',
-        );
-        await expect(page.getByTestId('announce-page').locator('svg[data-mark]')).toBeVisible();
-        await check('the announcement page');
 
         // The stage display: a screen, as it was; axe all the same.
         await page.goto('about:blank');

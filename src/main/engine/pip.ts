@@ -17,8 +17,8 @@ import { sameData } from './reducer';
  * Session 53) as on a slide.
  *
  * Swap: `swapped` says which picture is the main one, and the screens draw from it.
- * - The slides in the box: unswapped, the main picture shows the background (with the props, messages and
- *   ticker) without the slide, and the slide is in the box; swapped, the slide shows full as usual and the
+ * - The slides in the box: unswapped, the main picture shows the background (with the props and messages)
+ *   without the slide, and the slide is in the box; swapped, the slide shows full as usual and the
  *   background goes in the box.
  * - A video input or media in the box: unswapped, it is in the box over the show as usual; swapped,
  *   it fills the background's place (under the slide and everything else) and the background goes in the box.

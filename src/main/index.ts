@@ -295,7 +295,6 @@ import type { BackupUi } from './library/backup-ui';
 import { backUp, handBackupRunning, restore } from './library/backup-ui';
 import { ScheduledBackups } from './backup/scheduled-backups';
 import type { ScheduledBackupsView } from '../shared/backups';
-import type { AnnouncementsView } from '../shared/announcements';
 import { spawnBackupWorker } from './backup/spawn-backup-worker';
 import { Revisions } from './library/revisions';
 import { styleNewText, themeLook } from './library/themes';
@@ -414,14 +413,7 @@ import { GOOGLE_ENDPOINTS, standInEndpoints } from './youtube/google-transport';
 import { YouTubeService } from './youtube/youtube-service';
 import { lookup as dnsLookup } from 'node:dns/promises';
 import { EventsOut, NO_SECURE_STORAGE_EVENTS } from './events/events-service';
-import {
-  announcementEvents,
-  backupEvents,
-  engineEvents,
-  type ScreenState,
-  screenEvents,
-  streamEvents,
-} from './events/sources';
+import { backupEvents, engineEvents, type ScreenState, screenEvents, streamEvents } from './events/sources';
 import { spawnEventsWorker } from './events/spawn-worker';
 import { DropFolder } from './import/drop-folder';
 import { DROP_SETTLE_MS } from '../shared/drop-folder';
@@ -550,10 +542,8 @@ import { NetworkService } from './network/network-service';
 import { OscService } from './osc/service';
 import { captureWithShowAbort } from './network/slide-picture';
 import { PhoneFiles } from './network/phone-files';
-import { AnnouncementService } from './network/announcement-service';
 import { ChatService } from './chat/chat-service';
 import { ChatStore } from './chat/chat-store';
-import { AnnouncementRepo } from './db/announcements';
 import { inProcessNetworkWorker, spawnNetworkWorker } from './network/network-worker';
 import { startPerfDevices } from './network/perf-devices';
 import { localName } from './network/local-name';
@@ -594,8 +584,8 @@ const ffmpegCheck = sw('DRASHTI_SELFTEST') === 'ffmpeg';
 // The restart after a restore, for real (scripts/check-relaunch.mjs; see relaunch-selftest.ts).
 const relaunchTest = sw('DRASHTI_SELFTEST') === 'restore-relaunch';
 /**
- * Any self-test (Session 54, E review): it puts back no show after a crash, runs no schedule, imports nothing from the
- * drop folder and shows no announcement: a computer not let in shows only the self-test's own placeholder content.
+ * Any self-test (Session 54, E review): it puts back no show after a crash, runs no schedule and imports nothing from
+ * the drop folder: a computer not let in shows only the self-test's own placeholder content.
  */
 const selfTestRun = sw('DRASHTI_SELFTEST') !== undefined;
 // Tests (and multiple installs) can point Drashti at its own data folder.
@@ -1075,7 +1065,7 @@ const noSafeStorage = sw('DRASHTI_TEST_NO_SAFE_STORAGE') === '1';
 const networkLocalOnly = sw('DRASHTI_TEST_NETWORK_LOCAL') === '1';
 const networkRefuseLoopback = sw('DRASHTI_TEST_NETWORK_REFUSE_LOOPBACK') === '1';
 // Tests only (never a packaged Drashti): the address and name this computer is shown at in the Phones panel, and in
-// its pairing and poster links, in place of its own ("192.168.1.20 placeholder-mac": http://192.168.1.20:<port> and
+// its pairing links, in place of its own ("192.168.1.20 placeholder-mac": http://192.168.1.20:<port> and
 // http://placeholder-mac.local:<port>), so the guides' pictures never show a real computer's (Session 55). What the
 // server answers to is unchanged.
 const networkShown = ((): { addresses: string[]; localName: string } | null => {
@@ -1084,11 +1074,6 @@ const networkShown = ((): { addresses: string[]; localName: string } | null => {
     ? { addresses: [address], localName: `${name.replace(/\.local$/u, '')}.local` }
     : null;
 })();
-// Tests only: an announcement's minute is this many ms, so one can run out while a test watches.
-const announceMinuteMs = Math.min(
-  60_000,
-  Math.max(100, Number(sw('DRASHTI_TEST_ANNOUNCE_MINUTE_MS') ?? 60_000) || 60_000),
-);
 // Tests only: the schedules (backups; the arti's and macros' too, until Session 44; the chat) read this computer's
 // clock moved on by this much (ms), and a test can move it with globalThis.drashtiArtiClock(wallMs) and hold it with
 // globalThis.drashtiArtiClockHold(true), let go with false (a22-phonemac). The engine's clock is never moved.
@@ -1925,7 +1910,7 @@ function start(): void {
     return;
   }
   if (keptAccess) {
-    // Today's phones, poster link and node tokens, not the backup's (Sessions 31–36, SEC-6).
+    // Today's phones and node tokens, not the backup's (Sessions 31–36, SEC-6).
     const access = keepAccessAfterRestore(opened.db, keptAccess);
     if (access.ok)
       log.info(
@@ -3856,7 +3841,6 @@ function start(): void {
       wallpaper: put.wallpaper,
       audio: put.audio,
       messages: put.messages,
-      ticker: put.ticker,
       lowerThird: put.lowerThird,
       pip: put.pip,
       stageMessage: put.stageMessage,
@@ -3915,7 +3899,6 @@ function start(): void {
       wallpaper: old.wallpaper,
       audio: old.audio !== null,
       messages: old.messages.length,
-      ticker: old.ticker?.items.length ?? 0,
       stageMessage: old.stageMessage !== null,
       timers: old.timers.length,
     };
@@ -7560,43 +7543,6 @@ function start(): void {
   // ---- the local network ----------------------------------------------------------
   // Phones and tablets on the mandir's Wi-Fi, once paired (README "The local network"). Off until
   // the operator turns it on (Pro Mode only); the server runs in a worker of its own.
-  // Announcements from phones: the queue the operator approves from (Pro Mode only).
-  let eventsAnnouncementsWas: AnnouncementsView | null = null;
-  const announcements = new AnnouncementService({
-    repo: new AnnouncementRepo(db),
-    engine: {
-      state: () => engine.current,
-      dispatch: (command) => engine.dispatch(command),
-      showTicker: (item) => engine.showTicker(item),
-      takeDown: (id) => engine.takeDown(id),
-    },
-    templates: {
-      list: () => messageTemplates.list(),
-      create: (template) => messageTemplates.create(template),
-      changed: () => {
-        listChanged('messages');
-      },
-    },
-    now: Date.now,
-    minuteMs: announceMinuteMs,
-    changed: (view) => {
-      sendToOperator(IPC.announcements.changed, view);
-      // A phone deciding on them reads them again (Session 54).
-      net.hint('queue');
-      eventsOut.emit(announcementEvents(eventsAnnouncementsWas, view));
-      eventsAnnouncementsWas = view;
-    },
-    log: (level, message) => {
-      if (level === 'warn') log.warn(message);
-      else log.info(message);
-    },
-  });
-  eventsAnnouncementsWas = announcements.view();
-  // What recovery put back carries on until its time; the rest that was showing has ended.
-  if (!selfTestRun) announcements.resume();
-  stops.add('announcements', () => {
-    announcements.close();
-  });
   // Files between Drashti and its phones (Session 54): playlists shared with them, and files a phone adds, sent into
   // the media folder's uploads folder and imported as a dropped file is (network/phone-files.ts).
   const phoneDevices = new DeviceRepo(db);
@@ -7880,10 +7826,6 @@ function start(): void {
       if (played.ok) log.info(`Music: ${who} played it`);
       return played.ok ? { ok: true as const } : { ok: false as const, message: played.message };
     },
-    announcements: {
-      submit: (device, address, input) => announcements.submit(device, address, input),
-      statusFor: (device, args) => announcements.statusFor(device, args),
-    },
     chat,
     chatChanged,
     chatNow: scheduleNow,
@@ -7927,12 +7869,6 @@ function start(): void {
         add: (fields) => inputs.add(fields),
         update: (id, fields) => inputs.update(id, fields),
         remove: (id) => inputs.remove(id),
-      },
-      queue: {
-        view: () => announcements.view(),
-        approve: (input) => announcements.approve(input),
-        reject: (input) => announcements.reject(input),
-        takeOff: (input) => announcements.takeOff(input),
       },
       midi: {
         view: () => ({ settings: midiNow(), seen: seenMidi, learning: midiLearning }),
@@ -8578,25 +8514,7 @@ function start(): void {
     fromOperator(e) ? net.renameDevice(id, name) : notNetworkOperator,
   );
   handle(IPC.network.revokeDevice, (e, id) => (fromOperator(e) ? net.revokeDevice(id) : notNetworkOperator));
-  handle(IPC.network.makePoster, (e) => (fromOperator(e) ? net.makePoster() : notNetworkOperator));
   handle(IPC.network.setAddFiles, (e, on) => (fromOperator(e) ? net.setAddFiles(on) : notNetworkOperator));
-  const notQueueOperator = {
-    ok: false as const,
-    message: 'Only the operator window can decide on announcements.',
-  };
-  handle(IPC.announcements.list, () => announcements.view());
-  handle(IPC.announcements.edit, (e, edit) =>
-    fromOperator(e) ? announcements.edit(edit) : notQueueOperator,
-  );
-  handle(IPC.announcements.approve, (e, approval) =>
-    fromOperator(e) ? announcements.approve(approval) : notQueueOperator,
-  );
-  handle(IPC.announcements.reject, (e, which) =>
-    fromOperator(e) ? announcements.reject(which) : notQueueOperator,
-  );
-  handle(IPC.announcements.takeOff, (e, which) =>
-    fromOperator(e) ? announcements.takeOff(which) : notQueueOperator,
-  );
 
   // The chat (alpha.23): the operator window's Chat section only. Simple Mode's lock answers Clear chat, Remove and
   // the Chat QR (simple-mode.ts); sending as the operator is Simple Mode Features' (a22-chat-operator).

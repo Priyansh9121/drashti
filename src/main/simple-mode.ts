@@ -219,7 +219,6 @@ export const SIMPLE_MODE_LOCKED: readonly InvokeChannel[] = [
   IPC.network.cancelPairing,
   IPC.network.renameDevice,
   IPC.network.revokeDevice,
-  IPC.network.makePoster,
   // Session 54: whether phones may add files, and which playlists they see, are Pro Mode's.
   IPC.network.setAddFiles,
   // The chat (alpha.23): Clear chat and showing the Chat QR are Pro Mode's. Stopping the Chat QR is never refused, and
@@ -316,11 +315,6 @@ export const SIMPLE_MODE_LOCKED: readonly InvokeChannel[] = [
   IPC.updates.showFile,
   // The chat (alpha.23): a message as the operator, Simple Mode's while Chat is chosen (SIMPLE_FEATURE_CHANNELS).
   IPC.chat.send,
-  // The announcements queue: Simple Mode never approves, edits, rejects or takes one off.
-  IPC.announcements.edit,
-  IPC.announcements.approve,
-  IPC.announcements.reject,
-  IPC.announcements.takeOff,
   // The window for Zoom (Session 48) is Pro Mode's.
   IPC.zoom.open,
   // The Access List's edits (Session 54, E4): Pro Mode's, as every change; reading it and saving its CSV are not.
@@ -565,8 +559,8 @@ export const SIMPLE_MODE_BOUNDED: ReadonlyMap<InvokeChannel, SimpleBound> = new 
   [IPC.wallpapers.restore, anything],
   [IPC.wallpapers.choose, anything],
   ...SESSION_56_BOUNDED,
-  // The chat (alpha.23, review S5): Remove of a chat phone, which touches nothing on the screens; a Remote or an
-  // Announcements device is removed in Pro Mode, under Phones and tablets or the Chat section.
+  // The chat (alpha.23, review S5): Remove of a chat phone, which touches nothing on the screens; a Remote is removed
+  // in Pro Mode, under Phones and tablets or the Chat section.
   [IPC.chat.remove, ([id], scope) => typeof id === 'string' && (scope.isChatPhone?.(id) ?? false)],
 ]);
 

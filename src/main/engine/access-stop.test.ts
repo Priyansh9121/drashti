@@ -56,7 +56,6 @@ describe('the stop (Session 54)', () => {
     });
     expect(engine.dispatch({ type: 'toggleBlackout' })).toMatchObject({ ok: false, error: 'forbidden' });
     engine.refreshNext();
-    engine.showTicker({ id: 'placeholder', text: 'Placeholder announcement' });
     engine.setQuote(null);
     expect(engine.rev).toBe(rev);
     expect(engine.current.layers.slide?.slideIndex).toBe(0);

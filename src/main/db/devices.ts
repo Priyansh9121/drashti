@@ -7,14 +7,20 @@ import type { Db } from './database';
  * is written now and then, not on every request: a write in the main process
  * can take a few hundred milliseconds on a Windows PC whose antivirus scans
  * each commit, and taps on a phone must never wait for one.
+ *
+ * Only Remote and Stage devices are read: announcements were taken out
+ * (migration 95 removed their devices and the poster link), so a row of
+ * another kind (a library copied in from before, say) is never let in.
  */
+
+/** The kinds kept in the library (a chat phone is the chat's, never a row here). */
+const KEPT_KINDS = "kind IN ('remote', 'stage') AND poster = 0";
 
 export interface DeviceRow {
   id: string;
   name: string;
   kind: DeviceKind;
   tokenHash: string;
-  poster: boolean;
   pairedAt: string;
   lastSeenAt: string | null;
 }
@@ -24,7 +30,6 @@ interface Row {
   name: string;
   kind: DeviceKind;
   token_hash: string;
-  poster: number;
   paired_at: string;
   last_seen_at: string | null;
 }
@@ -34,7 +39,6 @@ const toDevice = (r: Row): DeviceRow => ({
   name: r.name,
   kind: r.kind,
   tokenHash: r.token_hash,
-  poster: r.poster === 1,
   pairedAt: r.paired_at,
   lastSeenAt: r.last_seen_at,
 });
@@ -46,7 +50,7 @@ export class DeviceRepo {
     return (
       this.db
         .prepare(
-          'SELECT id, name, kind, token_hash, poster, paired_at, last_seen_at FROM network_devices ORDER BY poster, paired_at',
+          `SELECT id, name, kind, token_hash, paired_at, last_seen_at FROM network_devices WHERE ${KEPT_KINDS} ORDER BY paired_at`,
         )
         .all() as Row[]
     ).map(toDevice);
@@ -55,17 +59,17 @@ export class DeviceRepo {
   get(id: string): DeviceRow | null {
     const row = this.db
       .prepare(
-        'SELECT id, name, kind, token_hash, poster, paired_at, last_seen_at FROM network_devices WHERE id = ?',
+        `SELECT id, name, kind, token_hash, paired_at, last_seen_at FROM network_devices WHERE id = ? AND ${KEPT_KINDS}`,
       )
       .get(id) as Row | undefined;
     return row ? toDevice(row) : null;
   }
 
-  add(device: { name: string; kind: DeviceKind; tokenHash: string; poster?: boolean }): DeviceRow {
+  add(device: { name: string; kind: DeviceKind; tokenHash: string }): DeviceRow {
     const id = randomUUID();
     this.db
-      .prepare('INSERT INTO network_devices (id, name, kind, token_hash, poster) VALUES (?, ?, ?, ?, ?)')
-      .run(id, device.name, device.kind, device.tokenHash, device.poster ? 1 : 0);
+      .prepare('INSERT INTO network_devices (id, name, kind, token_hash) VALUES (?, ?, ?, ?)')
+      .run(id, device.name, device.kind, device.tokenHash);
     const added = this.get(id);
     if (!added) throw new Error('The device was not kept.');
     return added;
@@ -78,11 +82,6 @@ export class DeviceRepo {
   /** Remove (revoke) a device: its token works no more. */
   remove(id: string): boolean {
     return this.db.prepare('DELETE FROM network_devices WHERE id = ?').run(id).changes === 1;
-  }
-
-  /** Remove the announcements poster link (before a new one is made). */
-  removePosters(): number {
-    return this.db.prepare('DELETE FROM network_devices WHERE poster = 1').run().changes;
   }
 
   /** Write when devices were last seen (ISO times), in one go. */

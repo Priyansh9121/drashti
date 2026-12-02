@@ -130,8 +130,6 @@ const chatSources = () =>
   [
     ...sourcesIn(join(app, 'src', 'renderer', 'src', 'chat')),
     ...sourcesIn(join(app, 'src', 'renderer', 'src', 'web', 'chat')),
-    // An Announcements phone's way into the chat (Open the chat).
-    join(app, 'src', 'renderer', 'src', 'web', 'announce', 'AnnouncePage.tsx'),
     join(app, 'src', 'renderer', 'src', 'web', 'remote', 'RemoteApp.tsx'),
     join(app, 'src', 'shared', 'chat.ts'),
     join(app, 'src', 'shared', 'simple-features.ts'),
@@ -152,7 +150,6 @@ const OTHER_NAMES: Record<string, string> = {
   'Simple Mode Features…': 'the Edit menu’s item',
   Edit: 'the menu',
   'Pair a Remote device': 'the Phones panel’s pairing button',
-  'Pair an Announcements device': 'the Phones panel’s pairing button',
 };
 
 describe('the chat’s words (alpha.23, QA23-CHAT-1)', () => {
@@ -204,10 +201,8 @@ describe('the chat’s words (alpha.23, QA23-CHAT-1)', () => {
       [/Wi-Fi/u, 'it goes over the mandir’s Wi-Fi'],
       [/no internet|never (?:over |to )?the internet/u, 'and never the internet'],
       [/\bRemote\b/u, 'a phone remote is in it'],
-      [/\bAnnouncements\b/u, 'an Announcements device is in it'],
       [/Chat QR code/u, 'more people join by the Chat QR code'],
       [/Stage device/u, 'a stage tablet never is'],
-      [/poster/u, 'nor the poster’s link'],
       [/for (?:the day|today) only/u, 'it is kept for the day only'],
       [/Clear chat/u, 'the operator empties it'],
       [/never written to a log/u, 'its words and names are never logged'],
@@ -222,6 +217,12 @@ describe('the chat’s words (alpha.23, QA23-CHAT-1)', () => {
       ],
     ];
     expect(facts.filter(([fact]) => !fact.test(text)).map(([, why]) => why)).toEqual([]);
+  });
+
+  // Announcements from phones were taken out after alpha.25: no Announcements device and no poster link is in the chat.
+  it('no guide puts an Announcements device or the announcements poster in the chat', () => {
+    for (const [guide, blocks] of Object.entries(passages()))
+      expect(textOf(blocks), guide).not.toMatch(/\bAnnouncements\b|\bannouncements? (?:page|device)|poster/u);
   });
 
   it('the guides’ lists of Pro Mode’s tools in Simple Mode name Simple Mode Features’ own, in its order', () => {

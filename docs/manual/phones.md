@@ -1,12 +1,12 @@
 # Phones and network
 
-**Phones**, in the top bar, lets phones and tablets on the mandir's Wi-Fi work with Drashti: as a remote, as a stage display, to send announcements, or to chat. It needs no internet and costs nothing. Pair them in Pro Mode.
+**Phones**, in the top bar, lets phones and tablets on the mandir's Wi-Fi work with Drashti: as a remote, as a stage display, or to chat. It needs no internet and costs nothing. Pair them in Pro Mode.
 
 ## Phones and tablets
 
 **What it is.** The Phones panel: **Let paired phones and tablets connect**, the paired devices (each **Connected** or when it was last seen), **Pair a device**, **Show the Chat QR code** and **Files from phones**.
 
-**When you would use it.** Before a sabha where a phone remote, a stage tablet, announcements or the chat are used.
+**When you would use it.** Before a sabha where a phone remote, a stage tablet or the chat are used.
 
 **How:**
 
@@ -19,14 +19,14 @@
 
 ## Pairing a phone or tablet
 
-**What it is.** A phone or tablet joined to Drashti once, by its QR code, as a **Remote**, a **Stage** display or an **Announcements** device.
+**What it is.** A phone or tablet joined to Drashti once, by its QR code, as a **Remote** or a **Stage** display.
 
 **When you would use it.** The first time a phone or tablet is used.
 
 **How:**
 
 1. In **Phones**, type a **Name (optional)**, such as "Placeholder tablet".
-2. Press **Pair a Remote device**, **Pair a Stage device** or **Pair an Announcements device**.
+2. Press **Pair a Remote device** or **Pair a Stage device**.
 3. Scan the QR code with the phone's camera, and open the page it offers.
 4. Use Safari 16.4 or later on an iPhone or iPad, or Chrome on Android.
 
@@ -62,24 +62,9 @@
 
 ![A tablet as a stage display](../screenshots/tablet-stage-display.png)
 
-## Announcements from phones
-
-**What it is.** Announcements sent from paired phones (or from a poster's link on the Wi-Fi), waiting for you. Nothing goes up until you approve it.
-
-**When you would use it.** When volunteers send notices during the sabha.
-
-**How:**
-
-1. **Announcements** in the top bar says how many are waiting: open it.
-2. Read each one. Fix a typo with **Edit**.
-3. Press **Approve** to put it in the ticker or up as a message, or **Reject**.
-4. **Make a poster link**, in **Phones**, lets anyone on the Wi-Fi send one.
-
-![Announcements from phones, waiting for approval](../screenshots/announcements-queue.png)
-
 ## The chat
 
-**What it is.** One group chat for this computer and the phones paired with it, as a WhatsApp group: each message with its sender's name and time. Phone remotes and Announcements devices are in it, and the phones that scan the **Chat QR code**. It goes over the mandir's Wi-Fi only, is kept for today only, and never shows on the screens or the stream.
+**What it is.** One group chat for this computer and the phones paired with it, as a WhatsApp group: each message with its sender's name and time. Phone remotes are in it, and the phones that scan the **Chat QR code**. It goes over the mandir's Wi-Fi only, is kept for today only, and never shows on the screens or the stream.
 
 **When you would use it.** When volunteers with phones need to tell each other, or the operator, something during the sabha.
 

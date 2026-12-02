@@ -182,7 +182,7 @@ describe('a paired phone in Simple Mode (Session 55, the owner’s answer of 30 
     expect(mayOp('music.play', {})).toBe(true);
   });
 
-  it('reads as the window reads, answers Keep these screens?, Identify and turns the screens on as the window does, and takes a phone’s file and an announcement to wait for Pro Mode (question 15)', () => {
+  it('reads as the window reads, answers Keep these screens?, Identify and turns the screens on as the window does, and takes a phone’s file (question 15)', () => {
     for (const op of [
       'me',
       'status',
@@ -210,8 +210,6 @@ describe('a paired phone in Simple Mode (Session 55, the owner’s answer of 30 
       'switch',
       'upload',
       'upload.piece',
-      'announce',
-      'announcement',
       // The phone's own reads (Part 9): the wallpapers, the quick bar's pins, a picture's look.
       'wallpapers',
       'quickBar',

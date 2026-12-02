@@ -12,7 +12,7 @@ import type { DeviceKind } from './network';
  */
 export const DEVICE_OPS = {
   /** Who this device is. */
-  me: ['remote', 'stage', 'announcements', 'chat'],
+  me: ['remote', 'stage', 'chat'],
   /** A short summary of what is on the screens. */
   status: ['remote', 'stage'],
   /** The whole engine state, with its revision. */
@@ -77,10 +77,6 @@ export const DEVICE_OPS = {
    * (Session 54, D1); a sound's only while a playlist shared with phones has it (D3), never another sound's.
    */
   'media.original': ['remote'],
-  /** Send an announcement for the operator to approve. */
-  announce: ['announcements'],
-  /** What became of an announcement this device sent. */
-  announcement: ['announcements'],
   // The mirror of the operator window (Session 54, D5: shared/network-mirror.ts), read and put up, never changed.
   /** The keys the operator window answers now, so the phone's clears name them. */
   keys: ['remote'],
@@ -102,7 +98,7 @@ export const DEVICE_OPS = {
   /**
    * Session 54 (shared/phone-files.ts): the playlists shared with phones, and a shared one's items, to view and
    * play on the device (read-only); and files a phone adds, while the switch is on: its own files and how each
-   * stands, a new one, its pieces, and Cancel. Never a Stage or Announcements device.
+   * stands, a new one, its pieces, and Cancel. Never a Stage device.
    */
   shared: ['remote'],
   'shared.items': ['remote'],
@@ -115,7 +111,7 @@ export const DEVICE_OPS = {
    * The phone as a full Drashti (Session 54, the owner's item 3: shared/network-desktop.ts): the computer's own
    * screens set up as Screens does (its displays chosen by their ids), Keep these screens? answered, and Audience
    * and Stage turned. Each as the window's own request does it, Simple Mode's refusals too; an output a phone would
-   * put over the controls is asked of the computer itself. Never a Stage or Announcements device.
+   * put over the controls is asked of the computer itself. Never a Stage device.
    */
   screens: ['remote'],
   'screens.addGroup': ['remote'],
@@ -164,14 +160,6 @@ export const DEVICE_OPS = {
   'midi.forget': ['remote'],
   'midi.learn': ['remote'],
   /**
-   * The announcements' queue (Session 54): what waits and what shows, each approved (in the ticker or as a message),
-   * rejected or taken off, as the window's Announcements does. Never the poster's device: it only sends.
-   */
-  queue: ['remote'],
-  'queue.approve': ['remote'],
-  'queue.reject': ['remote'],
-  'queue.takeOff': ['remote'],
-  /**
    * The stage layouts by name and the one every stage screen shows (Session 55), and that one chosen, as the Stage
    * screen panel's Layout does. Simple Mode refuses the choice, as in the window.
    */
@@ -181,7 +169,7 @@ export const DEVICE_OPS = {
    * The phone (Session 55, Part 9; shared/network-phone.ts), as the window's own requests do each: the wallpapers
    * read, one chosen, renamed, deleted and put back (Undo); the quick bar's pins read and changed (the whole bar);
    * a picture's look read and kept (the Picture editor); Rename… of a picture, video, sound or presentation; a video
-   * row's When it ends. A Remote's only: never a Stage device or the poster's.
+   * row's When it ends. A Remote's only: never a Stage device.
    */
   wallpapers: ['remote'],
   'wallpaper.choose': ['remote'],
@@ -196,17 +184,17 @@ export const DEVICE_OPS = {
   'presentation.rename': ['remote'],
   'playlist.whenEnds': ['remote'],
   /**
-   * The chat (alpha.23, shared/chat.ts): read, a name given, a message written. The devices in it: a Remote, an
-   * Announcements device (never the poster link: the main process refuses it) and a phone from the Chat QR.
+   * The chat (alpha.23, shared/chat.ts): read, a name given, a message written. The devices in it: a Remote and a
+   * phone from the Chat QR.
    */
-  chat: ['remote', 'announcements', 'chat'],
-  'chat.name': ['remote', 'announcements', 'chat'],
-  'chat.send': ['remote', 'announcements', 'chat'],
+  chat: ['remote', 'chat'],
+  'chat.name': ['remote', 'chat'],
+  'chat.send': ['remote', 'chat'],
   /**
    * Sabha flow (alpha.23; shared/sabha-flow.ts): the running order the operator chose in the operator window's panel,
    * read from its PDF, and where the sabha is (Now), as the window's flow:get answers it; and one of its pages as a
    * PNG, as flow:page draws it. Read only, never changed from a phone. A Remote's only: never a Stage device (it is
-   * never on a screen) or the poster's.
+   * never on a screen).
    */
   flow: ['remote'],
   'flow.page': ['remote'],
@@ -313,7 +301,7 @@ export interface DeviceRequest {
   deviceId: string;
   op: DeviceOp;
   args: unknown;
-  /** The address it came from (for the limit on announcements waiting from one phone; never logged). */
+  /** The address it came from (never logged). */
   address: string;
 }
 
@@ -337,8 +325,6 @@ export type PairAnswer =
 
 /** A device as the network server knows it: enough to check its token. */
 export interface DeviceAuth {
-  /** A public announcements link, rather than an individually paired device. */
-  poster?: boolean;
   id: string;
   name: string;
   kind: DeviceKind;

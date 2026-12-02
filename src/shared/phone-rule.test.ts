@@ -65,9 +65,9 @@ describe('the phone rule (QA23-PHONE-1)', () => {
       expect(phoneOpRefusal(op, true), op).toBeNull();
     }
     // The phone rule weighs a Remote alone: the kinds that may make these requests are as the chat and the flow made them.
-    expect(DEVICE_OPS.chat).toEqual(['remote', 'announcements', 'chat']);
-    expect(DEVICE_OPS['chat.name']).toEqual(['remote', 'announcements', 'chat']);
-    expect(DEVICE_OPS['chat.send']).toEqual(['remote', 'announcements', 'chat']);
+    expect(DEVICE_OPS.chat).toEqual(['remote', 'chat']);
+    expect(DEVICE_OPS['chat.name']).toEqual(['remote', 'chat']);
+    expect(DEVICE_OPS['chat.send']).toEqual(['remote', 'chat']);
     expect(DEVICE_OPS.flow).toEqual(['remote']);
     expect(DEVICE_OPS['flow.page']).toEqual(['remote']);
   });
@@ -108,8 +108,6 @@ describe('the phone rule (QA23-PHONE-1)', () => {
       'lowerThird.show',
       'stage.layouts',
       'stage.layout',
-      'queue',
-      'queue.approve',
       'screens',
       'screens.change',
       'switch',
@@ -176,7 +174,6 @@ describe('the phone rule (QA23-PHONE-1)', () => {
       ['timers', 'computer'],
       ['message.show', 'computer'],
       ['lowerThird.show', 'computer'],
-      ['queue.approve', 'computer'],
       ['screens.change', 'computer'],
       ['midi.learn', 'computer'],
       ['library.new', 'computer'],

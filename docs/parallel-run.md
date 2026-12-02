@@ -242,7 +242,7 @@ There is no key for going live or ending: always the buttons, and always a quest
 
 ## 7. Phones and tablets on the Wi-Fi
 
-Drashti can take a phone as a remote, a tablet as a stage screen, and announcements sent from phones. It is off until you turn it on, and only phones you pair (or the printed poster's link) get in. Try it on one of these evenings with two or three phones.
+Drashti can take a phone as a remote and a tablet as a stage screen. It is off until you turn it on, and only phones you pair get in. Try it on one of these evenings with two or three phones.
 
 **Turning it on (once on each computer):**
 
@@ -268,17 +268,6 @@ Drashti can take a phone as a remote, a tablet as a stage screen, and announceme
 **Companion and a Stream Deck** paired as a Remote lose their buttons with alpha.23 (a Remote's pairing runs only a PowerPoint or a PDF): move them to OSC (**OSC control…**, and `docs/api.md`).
 
 **A tablet as a stage screen:** the same, with **Pair a Stage device**. The tablet shows what the stage screens show, a layout's audience picture too, drawn from small previews as the phone remote's live picture is (a video input is not drawn there: that part stays black). Press **Full screen** on it, and set the tablet never to lock while it is on the stage.
-
-**The announcements poster:**
-
-1. In **Phones**, press **Make a poster link**, then **Print the poster**, and put it up where people can see it. The link is shown only then, so print it before closing Drashti.
-2. Anyone on the Wi-Fi can scan it and send an announcement: the words, who it is from, and how long to show it.
-3. **Announcements** at the top of Drashti says how many are waiting. Open it, and for each one:
-   - **Approve** puts it **In the ticker**, scrolling along the bottom of the hall's screens (not on the stream), or **As a message**. It comes off by itself when its time is up, or press **Take off**.
-   - **Edit** fixes a typo first.
-   - **Reject** keeps it off the screens.
-4. Only Pro Mode approves announcements. In Simple Mode the top says how many are waiting: ask the coordinator.
-5. **Make a new one** stops the old poster's link, for example if a photo of the poster was shared somewhere it should not be.
 
 **When a phone cannot connect:**
 
@@ -418,7 +407,7 @@ Once per computer, during these evenings:
 
 **Help › Keyboard Shortcuts…** opens the sheet for this mode, Simple Mode’s too. **Seeing the keys** names **Alt** (**⌥** on a Mac): with Help off, hold it to see the buttons’ keys, then let go before pressing one. Space on a button clicked with the mouse stays Next.
 
-On the Mac, **Cmd** is the ⌘ key; on Windows, use **Ctrl** instead. These keys follow what the operators already press. **F5** clears the sound and **F6** messages; **F7** clears the ticker. The clear buttons along the bottom go in the same order, **F1** to **F7**, each showing its key with **Help** on (the status bar) or **Alt** held (**Option ⌥** on a Mac), then **F12** for the **Wallpaper** and **B** for **Black-out**. F4 and F8 do nothing since alpha.14 (props and masks went), and neither does L: **F12** puts the chosen wallpaper up where the logo was. **F9** is **Oops**. **Cmd+1** (Ctrl+1 on Windows) turns the audience screens off and on, and **Cmd+2** (Ctrl+2) the stage screens; **View** shows them beside **Audience** and **Stage**. On a Mac laptop the F-keys may need Fn held down, unless **Use F1, F2, etc. keys as standard function keys** is on (System Settings, **Keyboard**, **Keyboard Shortcuts…**, **Function Keys**); a Windows laptop may need Fn Lock.
+On the Mac, **Cmd** is the ⌘ key; on Windows, use **Ctrl** instead. These keys follow what the operators already press. **F5** clears the sound and **F6** messages. The clear buttons along the bottom go in the same order, **F1** to **F6**, each showing its key with **Help** on (the status bar) or **Alt** held (**Option ⌥** on a Mac), then **F12** for the **Wallpaper** and **B** for **Black-out**. F4 and F8 do nothing since alpha.14 (props and masks went), and neither does L: **F12** puts the chosen wallpaper up where the logo was. **F9** is **Oops**. **Cmd+1** (Ctrl+1 on Windows) turns the audience screens off and on, and **Cmd+2** (Ctrl+2) the stage screens; **View** shows them beside **Audience** and **Stage**. On a Mac laptop the F-keys may need Fn held down, unless **Use F1, F2, etc. keys as standard function keys** is on (System Settings, **Keyboard**, **Keyboard Shortcuts…**, **Function Keys**); a Windows laptop may need Fn Lock.
 
 | Key                                            | What it does                                                                                                                                                                                                                                               |
 | ---------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -433,7 +422,6 @@ On the Mac, **Cmd** is the ⌘ key; on Windows, use **Ctrl** instead. These keys
 | **F3**                                         | Clear the background                                                                                                                                                                                                                                       |
 | **F5**                                         | Clear the sound                                                                                                                                                                                                                                            |
 | **F6**                                         | Clear messages                                                                                                                                                                                                                                             |
-| **F7**                                         | Clear the ticker (announcements scrolling along the bottom)                                                                                                                                                                                                |
 | **F9**                                         | Oops: what was on the screens before the last change comes back, one step a press (the last 20)                                                                                                                                                            |
 | **Alt+1**, **Alt+2**, **Alt+3**, **Alt+4**     | The quick bar's first to fourth pins, one press each (Pro Mode; on a Mac, Alt is the ⌥ Option key: ⌥1 to ⌥4)                                                                                                                                               |
 | **Alt+5**, **Alt+6**, **Alt+7**, **Alt+8**     | The quick bar's fifth to eighth pins (⌥5 to ⌥8 on a Mac)                                                                                                                                                                                                   |

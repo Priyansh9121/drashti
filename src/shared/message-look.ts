@@ -135,7 +135,7 @@ export function draggedTo(x: number, y: number): { x: number; y: number } {
  * Where a message's box goes on a picture (canvas pixels), for the screens and the editor's small picture alike:
  * a band runs across the whole width at its row (its words left, centred or right inside it); a box and words with
  * nothing behind sit at their place, 5% in from the sides (the title-safe edge) and from the top and bottom, or with
- * their middle where they were dragged. `lift`: pixels kept clear at the bottom (the ticker's band).
+ * their middle where they were dragged. `lift`: pixels kept clear at the bottom (the standard messages' band).
  */
 export function messageBoxStyle(
   look: Pick<MessageLook, 'place' | 'behind'>,

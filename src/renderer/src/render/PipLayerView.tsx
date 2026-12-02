@@ -27,7 +27,7 @@ import { shapeFor, useVideoShapes } from './video-shape';
 
 /*
  * The picture-in-picture box on a screen (Session 50, render/pip.ts): a 16:9 box over the props and under the
- * lower third, messages and the ticker, with a thin border and rounded corners when chosen (a border-radius
+ * lower third and messages, with a thin border and rounded corners when chosen (a border-radius
  * clipping it and a border over it: no shadow, no filter). It comes in from when it went up, swaps and moves
  * from its last change, and goes out from when it was taken off, each frame worked out from the engine's clock;
  * only its opacity and transform move, and in a swap the main picture dissolves in its time (Session 52,

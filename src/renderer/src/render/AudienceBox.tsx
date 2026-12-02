@@ -26,7 +26,7 @@ import { useElementSize } from './useElementSize';
 /*
  * The audience picture, live, as a stage layout's box (Session 50): exactly what the hall's screens show at
  * that moment, drawn by the same Scene from the same state as the hall's own output (one Scene for the box):
- * the background (a video, a video input, a window), the slide, props, the lower third, messages, the ticker
+ * the background (a video, a video input, a window), the slide, props, the lower third, messages
  * and anything else the Scene draws, black-out and the logo too (the stage's other boxes ignore those; here
  * they show, because the hall sees them). The hall's canvas sits in a 16:9 picture as on a 16:9 screen, and
  * the picture in the box with black around it. Boxes after it in the layout draw over it.

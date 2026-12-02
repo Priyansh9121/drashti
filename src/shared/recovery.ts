@@ -25,8 +25,6 @@ export interface RecoveryNotice {
   /** The sound, carrying on. */
   audio?: boolean;
   messages?: number;
-  /** Announcements in the ticker. */
-  ticker?: number;
   /** A lower third (Session 44). */
   lowerThird?: boolean;
   /** The picture-in-picture box (Session 50): put back (or, too long ago, up then). */
@@ -73,7 +71,6 @@ export function recoveryText(notice: RecoveryNotice): string {
     if (n && n > 0) parts.push(n === 1 ? one : `${n} ${many}`);
   };
   count(notice.messages, 'a message', 'messages');
-  if (notice.ticker && notice.ticker > 0) parts.push('the ticker');
   if (notice.lowerThird) parts.push('the lower third');
   if (notice.pip) parts.push('the picture-in-picture box');
   if (notice.stageMessage) parts.push('the stage message');

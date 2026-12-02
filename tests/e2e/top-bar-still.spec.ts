@@ -8,14 +8,14 @@ import { KIRTAN, PLAYLIST, setUpPlaceholderShow } from './placeholder-show';
 import { CI_WINDOW } from './window-size';
 
 /*
- * The top bar (alpha.24, topbar; the a25 list's items 4, 6, 30, 32 and 39). Its LIVE says anything on the audience
+ * The top bar (alpha.24, topbar; the a25 list's items 4, 6, 32 and 39). Its LIVE says anything on the audience
  * screens, the stream or the hall's sound, and names it: a lower third (one for the stream alone too), a message, the
  * audio, the audience's timer, as well as a slide, a background or the picture-in-picture box (the owner's delegate's
  * A to item 4). The badge's room holds whether it says LIVE or Off, so nothing in the bar moves as the names come and
  * go, the longest cut short at CI's 1024 × 645. With everything cleared it says Off and "Cleared: …", never "Live:"
- * beside Off (item 32). Turning Help on or off moves none of the bar's buttons: the ? beside Stream, Phones and
- * Announcements keep their room while Help is off (item 6). The Announcements button's colours change at once as one
- * comes to wait, never eased (item 30). Audience and Stage say their names first in their tooltips (item 39).
+ * beside Off (item 32). Turning Help on or off moves none of the bar's buttons: the ? beside Stream and Phones keep
+ * their room while Help is off (item 6). Audience and Stage say their names first in their tooltips (item 39). The
+ * Announcements button, and its colours changing at once (item 30), were taken out after alpha.25.
  * Placeholder content only.
  */
 
@@ -187,7 +187,7 @@ test('anything on the audience screens, the stream or the hall’s sound is LIVE
   await app.close();
 });
 
-test('turning Help on or off moves nothing in the top bar: Stream, Phones, Announcements and every other button keep their places, with Phones off and on, at 1024 × 645 and 1410 × 900 (topbar, item 6)', async () => {
+test('turning Help on or off moves nothing in the top bar: Stream, Phones and every other button keep their places, with Phones off and on, at 1024 × 645 and 1410 × 900 (topbar, item 6)', async () => {
   test.setTimeout(150_000);
   const { app } = await launchApp(NETWORK_ENV);
   const win = await operatorPage(app);
@@ -197,7 +197,7 @@ test('turning Help on or off moves nothing in the top bar: Stream, Phones, Annou
   for (const phones of ['off', 'on'] as const) {
     if (phones === 'on') {
       await networkOn(win);
-      await expect(header.getByTestId('open-announcements')).toBeVisible();
+      await expect(header.getByTestId('network-badge')).toBeVisible();
     }
     for (const size of [CI_WINDOW, { width: 1410, height: 900 }]) {
       const where = `Phones ${phones}, ${String(size.width)} × ${String(size.height)}`;
@@ -232,38 +232,11 @@ test('turning Help on or off moves nothing in the top bar: Stream, Phones, Annou
   await app.close();
 });
 
-test('the Announcements button’s colours change at once, never eased, Calm or Lively; Audience and Stage say their names first in their tooltips (topbar, items 30 and 39)', async () => {
-  const { app } = await launchApp(NETWORK_ENV);
+test('Audience and Stage say their names first in their tooltips (topbar, item 39)', async () => {
+  const { app } = await launchApp();
   const win = await operatorPage(app);
   await win.setViewportSize({ width: 1280, height: 720 });
   await operatorReady(win);
-  await networkOn(win);
-  const announcements = win.getByTestId('open-announcements');
-  await expect(announcements).toBeVisible();
-  // What its look eases, as the window draws it, and as Lively draws it on a computer with a graphics chip (CI's
-  // Windows draws without one, so the window there never says Lively's rules apply: they are asked for here).
-  const eased = () =>
-    announcements.evaluate((el) => {
-      const root = document.documentElement;
-      const motion = root.dataset['interfaceMotion'];
-      const chip = root.dataset['chip'];
-      const now = getComputedStyle(el).transitionProperty;
-      root.dataset['interfaceMotion'] = 'lively';
-      root.dataset['chip'] = 'yes';
-      const lively = getComputedStyle(el).transitionProperty;
-      if (motion === undefined) delete root.dataset['interfaceMotion'];
-      else root.dataset['interfaceMotion'] = motion;
-      if (chip === undefined) delete root.dataset['chip'];
-      else root.dataset['chip'] = chip;
-      const colours = (list: string) =>
-        list
-          .split(',')
-          .map((p) => p.trim())
-          .filter((p) => /color|shadow|filter|^all$/u.test(p));
-      return { now: colours(now), lively: colours(lively) };
-    });
-  expect(await eased(), 'no colour of the Announcements button eases').toEqual({ now: [], lively: [] });
-
   // Audience and Stage: their names first, then what pressing does.
   for (const [which, name] of [
     ['audience', 'Audience'],

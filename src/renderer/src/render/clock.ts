@@ -29,7 +29,7 @@ export const engineNow = (): number => held ?? paused ?? Date.now() + offset;
 
 /**
  * The engine's time at the frame being drawn (Session 27; the skills review's MOT-7): what the page's own
- * animations (the ticker) are timed by, so the words land in their place even on a screen that draws few
+ * animations are timed by, so the words land in their place even on a screen that draws few
  * frames a second. The engine's time now, less how long ago this frame began by the page's own frame
  * clock; held, the moment held. Before, it was the page's start (performance.timeOrigin) plus the frame's
  * time, which can drift from the computer's clock over a long sabha.

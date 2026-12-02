@@ -18,7 +18,6 @@ import type {
   MessageItem,
   PipLayer,
   PlaylistCursor,
-  TickerLayer,
   VideoSeeks,
 } from '../../shared/engine/state';
 import { ENGINE_STATE_VERSION, readsEngineVersion } from '../../shared/engine/state';
@@ -86,8 +85,6 @@ export interface SavedLive {
   /** The sound playing, with when it started and where it last jumped to (Session 51): it carries on from there. */
   audio: AudioLayer | null;
   messages: MessageItem[];
-  /** The announcements ticker, with when it started: it carries on in step. */
-  ticker: TickerLayer | null;
   stageMessage: string | null;
   /** Timers that were running or paused (their definitions are in the library). */
   timers: { id: string; startedAt: number | null; elapsedMs: number }[];
@@ -158,16 +155,6 @@ const backgroundSchema: z.ZodType<BackgroundLayer> = z.discriminatedUnion('kind'
   }),
 ]);
 
-const tickerSchema: z.ZodType<TickerLayer> = z.object({
-  items: z
-    .array(z.object({ id: idSchema, text: z.string().min(1).max(500) }))
-    .min(1)
-    .max(50),
-  startedAt: z.number(),
-  // When the band came up (Session 27): put back as it was, so it comes back still.
-  shownAt: z.number().optional(),
-});
-
 /**
  * A saved message, with the time it went up (Session 27): put back, it comes back still, with no entrance; and when
  * it goes by itself (Session 55): put back for the rest of its time.
@@ -232,10 +219,10 @@ const savedSchema = z.object({
   // Files saved before Session 55 (Part 13) have none.
   wallpaper: z.boolean().default(false),
   // Files saved before these were kept have none. A file saved before Session 55 (Part 12) may also hold a logo,
-  // props, a mask and the live Look's id: read and left out (they are gone; nothing of them comes back).
+  // props, a mask and the live Look's id, and one saved by alpha.25 or before the ticker: read and left out (they
+  // are gone; nothing of them comes back).
   audio: z.unknown().default(null),
   messages: z.unknown().default([]),
-  ticker: z.unknown().default(null),
   stageMessage: z.string().max(300).nullable().default(null),
   timers: z
     .array(z.object({ id: idSchema, startedAt: z.number().nullable(), elapsedMs: z.number().min(0) }))
@@ -354,7 +341,6 @@ export function savedFrom(state: EngineState, session: string, now = new Date())
     wallpaper: state.wallpaper,
     audio: state.layers.audio ? ownPlaying(state.layers.audio) : null,
     messages: state.layers.messages,
-    ticker: state.layers.ticker,
     stageMessage: state.stageMessage,
     timers: state.timers
       .filter((t) => t.startedAt !== null || t.elapsedMs > 0)
@@ -452,7 +438,6 @@ function liveIn(s: Saved): SavedLive | null {
   const background = layer(backgroundSchema.nullable(), s.background, null);
   const audio = layer(audioLayerSchema.nullable(), s.audio, null);
   const messages = layer(z.array(savedMessageSchema).max(50), s.messages, []);
-  const ticker = layer(tickerSchema.nullable(), s.ticker, null);
   const lowerThird = layer(savedLowerThirdSchema.nullable(), s.lowerThird, null);
   const pip = layer(savedPipSchema.nullable(), s.pip, null);
   const timers = same ? s.timers : [];
@@ -470,7 +455,6 @@ function liveIn(s: Saved): SavedLive | null {
     s.wallpaper,
     audio !== null,
     messages.length > 0,
-    ticker !== null,
     lowerThird !== null,
     pip !== null,
     stageMessage !== null,
@@ -479,14 +463,13 @@ function liveIn(s: Saved): SavedLive | null {
     audienceTimer !== null,
   ].some(Boolean);
   if (!anything) return null;
-  // The schema keeps only what it names: an older file's logo, props, mask and Look are not carried on.
+  // The schema keeps only what it names: an older file's logo, props, mask, Look and ticker are not carried on.
   return {
     ...s,
     ...(videoCue ? { videoCue } : {}),
     background,
     audio,
     messages,
-    ticker,
     lowerThird,
     pip,
     stageMessage,

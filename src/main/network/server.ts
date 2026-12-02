@@ -300,8 +300,6 @@ const ROUTES: Route[] = [
   ...phoneRoutes(route),
   // Sabha flow (alpha.23): the operator's current flow and its Now, and a page as a PNG, read only.
   ...flowRoutes(route),
-  route('POST', '/api/v1/announcements', 'announce', (b) => b),
-  route('GET', '/api/v1/announcements/:id', 'announcement', (_b, p) => ({ id: p['id'] })),
   // The chat (alpha.23, shared/chat.ts): read, a name given, a message written; the main process checks the rest.
   route('GET', CHAT_API.read, 'chat', (q) => (q['after'] === undefined ? {} : { after: q['after'] })),
   route('POST', CHAT_API.name, 'chat.name', (b) => b),
@@ -581,7 +579,7 @@ export class NetworkServer {
     this.devices = new Map(list.map((d) => [d.tokenHash, d]));
     const ids = new Map(list.map((d) => [d.id, d]));
     this.uploads?.keepDevices(new Set(ids.keys()));
-    const pairedIds = new Set(list.filter((device) => !device.poster).map((device) => device.id));
+    const pairedIds = new Set(list.map((device) => device.id));
     for (const [key, known] of this.socketDevices) {
       for (const id of known.ids) if (!pairedIds.has(id)) known.ids.delete(id);
       if (known.ids.size === 0) {
@@ -671,7 +669,7 @@ export class NetworkServer {
   /** A chat event (alpha.23): to each page of a device in the chat that follows it, and to no other. */
   chat(event: ChatEvent): void {
     const text = JSON.stringify({ type: 'chat', event } satisfies ToDevice);
-    for (const c of this.clients) if (c.device && c.chat && !c.device.poster) this.sendText(c, text);
+    for (const c of this.clients) if (c.device && c.chat) this.sendText(c, text);
   }
 
   // ---- checks every request passes -------------------------------------------------------
@@ -725,7 +723,7 @@ export class NetworkServer {
         return;
       }
       const device = this.authenticate(req) ?? this.linked(req, segments);
-      if (device && !device.poster) this.protectConnection(req, device.id);
+      if (device) this.protectConnection(req, device.id);
       else if (this.letIn && this.sockets.openFull(socketSeat(req.socket))) {
         this.capacityBusy();
         this.json(res, 503, { ok: false, message: PAIRED_SEATS_BUSY });
@@ -1162,12 +1160,12 @@ export class NetworkServer {
         return;
       }
       // The show to a Remote and a Stage device; the chat (alpha.23) to a page that follows it, of a device in it (a
-      // chat phone's always does; an Announcements device's feed is for the chat only). Never the poster link.
+      // chat phone's always does).
       const show = device.kind === 'remote' || device.kind === 'stage';
       const chat =
         (CHAT_DEVICE_KINDS as readonly string[]).includes(device.kind) &&
         (device.kind === 'chat' || message.chat === true);
-      if (device.poster || (!show && !chat)) {
+      if (!show && !chat) {
         this.bye(client, 'not-allowed');
         return;
       }

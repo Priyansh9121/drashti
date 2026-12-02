@@ -10,8 +10,8 @@ import { playbackSpanMs } from './media';
  * without taking it off, so with the owner's Wallpaper up over a slide a save never began, its row saying only
  * Preparing. They make their video at the computer's lowest priority, so only what plays holds them now: a video (a
  * file or a video input) or a sound playing, whose playing the work could disturb, the stream on air, or a recording. A
- * still slide, a picture, the Wallpaper, black-out, a message, the ticker, a lower third, a timer, or a video or sound
- * paused never does. Each wait is said plainly, as the operator reads it.
+ * still slide, a picture, the Wallpaper, black-out, a message, a lower third, a timer, or a video or sound paused never
+ * does. Each wait is said plainly, as the operator reads it.
  *
  * alpha.23 (the save-trim review's SHOULD-2): nor does a video or a sound that does not go round once it has played to
  * its end point. It may stay up there with nothing changing on LIVE: When it ends → Freeze keeps its last picture, as

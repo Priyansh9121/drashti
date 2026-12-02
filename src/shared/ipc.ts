@@ -159,7 +159,6 @@ import type { SavePictureResult, SaveStillResult } from './media';
 import type { DeviceKind, NetworkResult, NetworkStatus } from './network';
 import type { OscResult, OscSettings, OscStatus } from './osc';
 import type { NodesResult, NodesStatus, NodeView, NodeViewResult, ScreenThumb } from './nodes';
-import type { AnnouncementResult, AnnouncementsView } from './announcements';
 import type { ChatOperatorView, ChatResult } from './chat';
 import type {
   FolderPlaylistResult,
@@ -1348,25 +1347,10 @@ export const IPC = {
     renameDevice: 'network:rename-device',
     /** Remove a device: cut off at once. */
     revokeDevice: 'network:revoke-device',
-    /** A new announcements poster link (the old one stops working). */
-    makePoster: 'network:make-poster',
     /** "Phones and tablets may add files" (Session 54), every person's. */
     setAddFiles: 'network:set-add-files',
     /** main -> operator: the network's state changed. */
     changed: 'network:changed',
-  },
-  /** Announcements sent from phones: the operator's queue (operator window only). */
-  announcements: {
-    list: 'announcements:list',
-    /** Pro Mode only, as are the rest that change it. */
-    edit: 'announcements:edit',
-    /** On the screens, as a message or in the ticker, until its time is up. */
-    approve: 'announcements:approve',
-    reject: 'announcements:reject',
-    /** Off the screens before its time is up. */
-    takeOff: 'announcements:take-off',
-    /** main -> operator: the queue changed. */
-    changed: 'announcements:changed',
   },
   /** The chat with paired phones (alpha.23, shared/chat.ts): the operator window's Chat section. */
   chat: {
@@ -2261,19 +2245,7 @@ export interface InvokeContract {
   [IPC.network.cancelPairing]: { args: []; result: NetworkResult };
   [IPC.network.renameDevice]: { args: [deviceId: string, name: string]; result: NetworkResult };
   [IPC.network.revokeDevice]: { args: [deviceId: string]; result: NetworkResult };
-  [IPC.network.makePoster]: { args: []; result: NetworkResult };
   [IPC.network.setAddFiles]: { args: [on: boolean]; result: NetworkResult };
-  [IPC.announcements.list]: { args: []; result: AnnouncementsView };
-  [IPC.announcements.edit]: {
-    args: [edit: { id: string; text: string; minutes: number }];
-    result: AnnouncementResult;
-  };
-  [IPC.announcements.approve]: {
-    args: [approval: { id: string; as: 'message' | 'ticker'; templateId?: string | null }];
-    result: AnnouncementResult;
-  };
-  [IPC.announcements.reject]: { args: [which: { id: string }]; result: AnnouncementResult };
-  [IPC.announcements.takeOff]: { args: [which: { id: string }]; result: AnnouncementResult };
   [IPC.chat.view]: { args: []; result: ChatOperatorView };
   [IPC.chat.send]: { args: [text: string]; result: ChatResult };
   [IPC.chat.clear]: { args: []; result: ChatResult };
@@ -2415,7 +2387,6 @@ export interface EventContract {
   [IPC.zoom.programChanged]: ZoomProgram | null;
   [IPC.accessList.changed]: AccessListView;
   [IPC.network.changed]: NetworkStatus;
-  [IPC.announcements.changed]: AnnouncementsView;
   [IPC.chat.changed]: ChatOperatorView;
   [IPC.nodes.changed]: NodesStatus;
   [IPC.nodes.thumbs]: ScreenThumb[];

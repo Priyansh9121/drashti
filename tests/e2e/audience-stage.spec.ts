@@ -445,7 +445,6 @@ test('the top bar fits at 1024 × 645 and 1280 × 720 with Phones on: nothing cu
   await networkOn(win);
   const header = win.getByTestId('app-header');
   await expect(header.getByTestId('network-badge')).toBeVisible();
-  await expect(header.getByTestId('open-announcements')).toBeVisible();
   // No button says who is at the controls (Session 54, E5: roles are gone).
   await expect(header.getByTestId('role-chip')).toHaveCount(0);
   const sizes = [
@@ -456,7 +455,7 @@ test('the top bar fits at 1024 × 645 and 1280 × 720 with Phones on: nothing cu
     await win.setViewportSize({ width, height });
     await expectTopBarFits(win, `the top bar at ${String(width)} × ${String(height)}, with Phones on`);
     // Crowded, its buttons keep their names for the keyboard and screen readers; Screens and the switches their words.
-    for (const words of ['Stream', 'Phones', 'Announcements', 'Simple Mode'])
+    for (const words of ['Stream', 'Phones', 'Simple Mode'])
       await expect(header.getByRole('button', { name: words, exact: true })).toBeVisible();
     await expect(header.getByRole('button', { name: 'Screens', exact: true })).toContainText('Screens');
     await expect(header.getByTestId('switch-audience')).toContainText('On');
@@ -482,16 +481,15 @@ test('the top bar fits at 1024 × 645 and 1280 × 720 with Phones on: nothing cu
 });
 
 /*
- * The top bar's words (alpha.24, uitop; the release lead's review S3): each of Simple Mode, Ready?, Phones,
- * Announcements and Stream shows its words from the width top-bar.ts gives it, with Phones off and with Phones on. At
- * that width, on air as the stream says it longest (reconnecting and REC, or No sound), the bar fits and what is live
- * keeps 48 px; 1 px narrower, that button shows its icon alone, square.
+ * The top bar's words (alpha.24, uitop; the release lead's review S3): each of Simple Mode, Ready?, Phones and Stream
+ * shows its words from the width top-bar.ts gives it, with Phones off and with Phones on. At that width, on air as the
+ * stream says it longest (reconnecting and REC, or No sound), the bar fits and what is live keeps 48 px; 1 px narrower,
+ * that button shows its icon alone, square.
  */
 const TOP_BAR_BUTTON: Record<IconAloneButton, (header: Locator) => Locator> = {
   simple: (h) => h.getByRole('button', { name: 'Simple Mode', exact: true }),
   ready: (h) => h.getByTestId('open-ready'),
   phones: (h) => h.getByTestId('open-network'),
-  announcements: (h) => h.getByTestId('open-announcements'),
   stream: (h) => h.getByTestId('open-stream'),
 };
 
@@ -509,11 +507,10 @@ test('the top bar’s words come back where top-bar.ts says, Phones off and on, 
   for (const crowded of [false, true]) {
     if (crowded) {
       await networkOn(win);
-      await expect(header.getByTestId('open-announcements')).toBeVisible();
+      await expect(header.getByTestId('network-badge')).toBeVisible();
     }
     const phones = crowded ? 'Phones on' : 'Phones off';
     for (const b of MAY_SHOW_ICON_ALONE) {
-      if (!crowded && b === 'announcements') continue;
       const from = WORDS_FROM[b][crowded ? 'crowded' : 'quiet'];
       const button = TOP_BAR_BUTTON[b](header);
       await win.setViewportSize({ width: from, height: 720 });

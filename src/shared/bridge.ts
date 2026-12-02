@@ -187,7 +187,6 @@ import type { PlayingRef } from './engine/playing';
 import type { DeviceKind, NetworkResult, NetworkStatus } from './network';
 import type { OscResult, OscSettings, OscStatus } from './osc';
 import type { NodesResult, NodesStatus, NodeView, NodeViewResult, ScreenThumb } from './nodes';
-import type { AnnouncementResult, AnnouncementsView } from './announcements';
 import type { ChatOperatorView, ChatResult } from './chat';
 import type {
   FolderPlaylistResult,
@@ -1158,7 +1157,6 @@ export interface DrashtiBridge {
     cancelPairing(): Promise<NetworkResult>;
     renameDevice(deviceId: string, name: string): Promise<NetworkResult>;
     revokeDevice(deviceId: string): Promise<NetworkResult>;
-    makePoster(): Promise<NetworkResult>;
     /** "Phones and tablets may add files" (Session 54). */
     setAddFiles(on: boolean): Promise<NetworkResult>;
   };
@@ -1198,19 +1196,6 @@ export interface DrashtiBridge {
     updateDownload(): Promise<NodeViewResult>;
     updateInstall(): Promise<NodeViewResult>;
     updateShowFile(): Promise<null>;
-  };
-  /** Announcements sent from phones: the operator's queue (operator window only; changes in Pro Mode only). */
-  announcements: {
-    list(): Promise<AnnouncementsView>;
-    onChanged(listener: (view: AnnouncementsView) => void): () => void;
-    edit(edit: { id: string; text: string; minutes: number }): Promise<AnnouncementResult>;
-    approve(approval: {
-      id: string;
-      as: 'message' | 'ticker';
-      templateId?: string | null;
-    }): Promise<AnnouncementResult>;
-    reject(which: { id: string }): Promise<AnnouncementResult>;
-    takeOff(which: { id: string }): Promise<AnnouncementResult>;
   };
   /**
    * The chat with paired phones (alpha.23, shared/chat.ts; operator window only): the day's messages and people, a
