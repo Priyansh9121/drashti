@@ -33,6 +33,43 @@ interface Trap extends Stacked<HTMLElement> {
 /** The open dialogs, innermost last: only that one holds the keyboard. */
 const stack = new DialogStack<HTMLElement, Trap>();
 
+const modalFocusListeners = new Set<() => void>();
+let modalCleanupDepth = 0;
+let completedHeldCleanup = false;
+let failedCleanup = false;
+
+function publishModalFocusReturn(): void {
+  let failed = false;
+  let firstError: unknown;
+  for (const listener of [...modalFocusListeners]) {
+    try {
+      listener();
+    } catch (error) {
+      if (!failed) firstError = error;
+      failed = true;
+    }
+  }
+  if (failed) throw firstError;
+}
+
+/** Stable public lifecycle boundary for renderer disclosure; it never opens, closes or focuses a dialog. */
+export const dialogModalBoundary = Object.freeze({
+  hasModal(): boolean {
+    if (modalCleanupDepth > 0 || stack.innermost()) return true;
+    if (typeof document === 'undefined') return true;
+    // A portal can commit before its passive trap effect registers in the private stack.
+    return [...document.querySelectorAll<HTMLElement>('[aria-modal="true"]')].some(
+      (node) => node.getClientRects().length > 0 && node.closest('[inert]') === null,
+    );
+  },
+  afterModalFocusReturn(listener: () => void): () => void {
+    modalFocusListeners.add(listener);
+    return () => {
+      modalFocusListeners.delete(listener);
+    };
+  },
+});
+
 function focusables(root: HTMLElement): HTMLElement[] {
   return [...root.querySelectorAll<HTMLElement>(FOCUSABLE)].filter(
     (el) => el.offsetParent !== null || el === document.activeElement,
@@ -111,19 +148,36 @@ export function useFocusTrap(
     };
     document.addEventListener('keydown', onKey, true);
     return () => {
-      document.removeEventListener('keydown', onKey, true);
-      if (onTop) document.removeEventListener('focusin', onFocusIn, true);
-      // Its own elements, even as it goes (React has taken them out of the page by now): a dialog opened from it
-      // gives the keyboard back where this one had it from (dialog-stack.ts: an editor and its "Keep your
-      // changes?", Throw away closing both, the editor first).
-      const { held, next } = stack.remove(trap, (element) => root.contains(element));
-      // Only the one holding the keyboard gives it back, where it was. One on top gives it to a dialog opened
-      // meanwhile instead (where it was is under that one). Where what had it went meanwhile, the operator window's
-      // focus keeper gives it to the part of the window that was in (ui/focus-keeper.ts), never the window's body.
-      if (!held) return;
-      const from = trap.before;
-      if (onTop && next && !(from && next.root.contains(from))) next.focusFirst();
-      else if (from) giveFocusBack(from);
+      modalCleanupDepth += 1;
+      try {
+        document.removeEventListener('keydown', onKey, true);
+        if (onTop) document.removeEventListener('focusin', onFocusIn, true);
+        // Its own elements, even as it goes (React has taken them out of the page by now): a dialog opened from it
+        // gives the keyboard back where this one had it from (dialog-stack.ts: an editor and its "Keep your
+        // changes?", Throw away closing both, the editor first).
+        const { held, next } = stack.remove(trap, (element) => root.contains(element));
+        // Only the one holding the keyboard gives it back, where it was. One on top gives it to a dialog opened
+        // meanwhile instead (where it was is under that one). Where what had it went meanwhile, the operator window's
+        // focus keeper gives it to the part of the window that was in (ui/focus-keeper.ts), never the window's body.
+        if (!held) return;
+        const from = trap.before;
+        if (onTop && next && !(from && next.root.contains(from))) next.focusFirst();
+        else if (from) giveFocusBack(from);
+        completedHeldCleanup = true;
+      } catch (error) {
+        failedCleanup = true;
+        throw error;
+      } finally {
+        modalCleanupDepth -= 1;
+        if (modalCleanupDepth === 0) {
+          const publish = completedHeldCleanup && !failedCleanup;
+          completedHeldCleanup = false;
+          failedCleanup = false;
+          // No publication from DOM removal, a timer, an observer, or a dialog that did not hold the trap.
+          // A synchronous nested cleanup must finish its normal focus return before listeners can navigate.
+          if (publish) publishModalFocusReturn();
+        }
+      }
     };
   }, [ref, onTop]);
 }

@@ -567,7 +567,7 @@ for (const simple of [false, true]) {
       await operatorReady(win);
       await expect(win.locator('html')).not.toHaveAttribute('data-opened');
       // A DOM click, without pointer/key down, reads the initial chat view without settling opening.
-      const toggle = win.getByTestId('group-chat-toggle');
+      const toggle = win.getByTestId('tool-rail-chat');
       await toggle.evaluate((node: HTMLElement) => node.click());
       await expect(win.getByTestId('chat-text-box')).toBeVisible();
       await expect(win.getByTestId('section-chat')).toContainText('Placeholder initial chat view');

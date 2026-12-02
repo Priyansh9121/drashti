@@ -30,13 +30,22 @@ const SECTION: Record<SimpleFeature, (platform: string) => ReactNode> = {
 };
 
 /** The chosen tools' sections, after Simple Mode's Audio; none chosen, nothing. */
-export function SimpleFeatureSections({ platform }: { platform: string }) {
+export function SimpleFeatureSections({
+  platform,
+  renderSlot,
+}: {
+  platform: string;
+  renderSlot?: (id: Exclude<SimpleFeature, 'sabha-flow'>, section: ReactNode) => ReactNode;
+}) {
   const chosen = useSimpleFeatures((s) => s.chosen);
   return (
     <OperateOnly.Provider value={true}>
-      {SIMPLE_FEATURES.filter((f) => chosen.includes(f.id)).map((f) => (
-        <Fragment key={f.id}>{SECTION[f.id](platform)}</Fragment>
-      ))}
+      {SIMPLE_FEATURES.filter((f) => chosen.includes(f.id)).map((f) => {
+        // Sabha flow stays in the left column and still occupies one of the existing three choices.
+        if (f.id === 'sabha-flow') return null;
+        const section = SECTION[f.id](platform);
+        return <Fragment key={f.id}>{renderSlot ? renderSlot(f.id, section) : section}</Fragment>;
+      })}
     </OperateOnly.Provider>
   );
 }

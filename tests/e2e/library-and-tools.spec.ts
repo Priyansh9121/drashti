@@ -125,7 +125,7 @@ test('the setup tools in their own sections under LIVE and a Tools menu: Add a V
   const order = await win.evaluate(
     (ids) =>
       ids.map((id) => document.querySelector(`[data-testid="${id}"]`)?.getBoundingClientRect().top ?? null),
-    ['lower-thirds-panel', ...TOOLS.map((t) => `section-${t.section}`), 'section-midi'],
+    ['tool-rail-lower-thirds', ...TOOLS.map((t) => `tool-rail-${t.section}`), 'tool-rail-midi'],
   );
   expect(order, 'every section there').not.toContain(null);
   for (let i = 1; i < order.length; i++)
@@ -135,7 +135,7 @@ test('the setup tools in their own sections under LIVE and a Tools menu: Add a V
     ).toBeLessThan(order[i] ?? 0);
   for (const tool of TOOLS) {
     const section = live.getByTestId(`section-${tool.section}`);
-    await expect(win.getByTestId(`group-${tool.section}-toggle`)).toHaveAttribute('aria-expanded', 'false');
+    await expect(win.getByTestId(`tool-rail-${tool.section}`)).toHaveAttribute('aria-expanded', 'false');
     await expect(section.getByTestId(tool.testId)).toHaveCount(0);
     await openSection(win, tool.section);
     await expect(section.getByTestId(tool.testId)).toHaveText(tool.name);
@@ -144,6 +144,7 @@ test('the setup tools in their own sections under LIVE and a Tools menu: Add a V
     expect((await line.innerText()).trim().length, `${tool.name}: its line`).toBeGreaterThan(20);
     await section.getByTestId(tool.testId).click();
     await opensAndShuts(win, tool.dialog);
+    await expectNoSeriousA11yIssues(win, `${tool.name}'s selected section`, '[data-testid="live-rest"]');
   }
   await expectNoSeriousA11yIssues(win, 'the setup tools’ sections, open', '[data-testid="live-rest"]');
 

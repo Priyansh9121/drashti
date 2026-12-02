@@ -40,7 +40,8 @@ const menuLabel = (app: ElectronApplication, id: string) =>
 const sectionsIn = (live: Locator) =>
   live
     .getByTestId('live-rest')
-    .locator('[data-testid^="group-"][data-testid$="-toggle"]')
+    .getByRole('toolbar', { name: 'Tools', exact: true })
+    .locator('[data-testid^="tool-rail-"]')
     .evaluateAll((all) => all.map((el) => el.getAttribute('data-testid')));
 
 test('Edit › Simple Mode Features… in Pro Mode: a line saying to keep it to a few, an on/off switch for each tool, none on to begin with, at most three; Simple Mode has no such item and cannot change it', async () => {
@@ -121,7 +122,7 @@ test('in Simple Mode each chosen tool is its own section under Audio, folded to 
   await operatorReady(win);
   await sizeOperatorWindow(app, win, CI_WINDOW);
   const live = win.getByRole('complementary', { name: 'Live', exact: true });
-  const toggleOf = (id: string) => live.getByTestId(`group-${id}-toggle`);
+  const toggleOf = (id: string) => live.getByTestId(`tool-rail-${id}`);
   // A message made in Pro Mode, to show from Simple Mode.
   await win.evaluate(async () => {
     const made = await (globalThis as PageGlobals).drashti.messages.create({
@@ -135,7 +136,7 @@ test('in Simple Mode each chosen tool is its own section under Audio, folded to 
   // Before anything is chosen, Simple Mode is as it was: Audio alone under LIVE.
   await setMode(win, 'simple');
   await expect(toggleOf('audio')).toBeVisible();
-  expect(await sectionsIn(live)).toEqual(['group-audio-toggle']);
+  expect(await sectionsIn(live)).toEqual(['tool-rail-audio']);
   await setMode(win, 'pro');
 
   // Two chosen in Pro Mode (Picture in Picture first: Simple Mode shows them in Pro Mode's order).
@@ -144,9 +145,9 @@ test('in Simple Mode each chosen tool is its own section under Audio, folded to 
   await setMode(win, 'simple');
   await expect(toggleOf('messages')).toBeVisible();
   expect(await sectionsIn(live)).toEqual([
-    'group-audio-toggle',
-    'group-messages-toggle',
-    'group-picture-in-picture-toggle',
+    'tool-rail-audio',
+    'tool-rail-messages',
+    'tool-rail-picture-in-picture',
   ]);
   for (const id of ['messages', 'picture-in-picture'])
     await expect(toggleOf(id), id).toHaveAttribute('aria-expanded', 'false');
@@ -217,7 +218,7 @@ test('in Simple Mode each chosen tool is its own section under Audio, folded to 
   expect(await set(win, 'picture-in-picture', false)).toEqual({ ok: true, chosen: ['messages'] });
   await setMode(win, 'simple');
   await expect(toggleOf('messages')).toBeVisible();
-  expect(await sectionsIn(live)).toEqual(['group-audio-toggle', 'group-messages-toggle']);
+  expect(await sectionsIn(live)).toEqual(['tool-rail-audio', 'tool-rail-messages']);
   const box = await win.evaluate(() =>
     (globalThis as PageGlobals).drashti.engine.dispatch({ type: 'showPip', source: { kind: 'slides' } }),
   );
@@ -263,7 +264,7 @@ test('the Stage screen in Simple Mode: the message and the stage’s timers; its
   await operatorReady(win);
   await sizeOperatorWindow(app, win, CI_WINDOW);
   const live = win.getByRole('complementary', { name: 'Live', exact: true });
-  const toggle = live.getByTestId('group-stage-toggle');
+  const toggle = live.getByTestId('tool-rail-stage');
   const panel = live.getByTestId('stage-message-control');
   const colours = () => panel.getByRole('combobox', { name: 'Colours of the stage message' });
   // Its colours chosen in Pro Mode (kept on this computer for the next message), then folded again.

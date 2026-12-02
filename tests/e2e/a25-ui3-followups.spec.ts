@@ -3,7 +3,8 @@ import type { Page } from '@playwright/test';
 import { gzipSync, gunzipSync } from 'node:zlib';
 import { shortcutText } from '../../src/shared/keymap';
 import type { PageGlobals } from './helpers';
-import { holdStill, LIVE_SECTIONS, openSection } from './helpers';
+import { holdStill, openSection } from './helpers';
+import { EXPECTED_LIVE_TOOLS, selectLiveTool } from './live-tools';
 import { DEFAULT_LOWER_THIRD_LOOK } from '../../src/shared/lower-thirds';
 import { chooseMenuItem, closeLibrary, launchApp, openLibrary, operatorPage, operatorReady } from './helpers';
 import { settled } from './a11y';
@@ -570,244 +571,251 @@ test('Library tabs and Middle title: measure ordinary/long names, search and Hel
   }
 });
 
-test('measure stacked long notices around a ready Go for the LIVE layout owner', async () => {
-  const { app, win, ids } = await setupVideoCue();
-  try {
-    await sizeOperatorWindow(app, win, SIZES[0]);
-    await win.evaluate(() => (globalThis as PageGlobals).drashti.appearance.setMotion('off'));
-    for (const section of LIVE_SECTIONS) await openSection(win, section);
-    expect((await dispatch(win, { type: 'cueVideo', mediaId: ids[0] ?? '' })).ok).toBe(true);
-    await cueReady(win);
-    const id = (await snapshot(win)).videoCue?.id;
-    const evidence: unknown[] = [];
-    for (const long of [false, true]) {
-      await app.evaluate(({ BrowserWindow }, long) => {
-        const win = BrowserWindow.getAllWindows().find((w) => w.webContents.getURL().includes('index.html'));
-        const text = long
-          ? 'Placeholder notice with a deliberately long explanation for the operator. '.repeat(12)
-          : 'Placeholder notice';
-        win?.webContents.send('app:notice', { text });
-        if (long)
-          win?.webContents.send('library:automatic-import-notice', {
-            refused: [1, 2, 3, 4].map((n) => ({
-              name: `Placeholder missing file ${String(n)}`,
-              reason: 'Placeholder import could not be read',
-            })),
-          });
-      }, long);
-      await expect(win.getByTestId('operator-notice')).toBeVisible();
-      if (long) await expect(win.getByTestId('import-notice-stack')).toBeVisible();
-      await win.getByRole('complementary', { name: 'Live', exact: true }).evaluate((root) => {
-        for (const node of [
-          root,
-          ...root.querySelectorAll('[data-testid="live-scroll"], [data-testid="live-rest"]'),
-        ])
-          node.scrollTop = 0;
-      });
-      await settled(win);
-      const measured = await win
-        .getByRole('button', { name: 'Go cued video', exact: true })
-        .evaluate((go) => {
-          const rect = (node: Element | null) => {
-            const r = node?.getBoundingClientRect();
-            return r ? { x: r.x, y: r.y, width: r.width, height: r.height, bottom: r.bottom } : null;
-          };
-          const g = go.getBoundingClientRect();
-          const hit = document.elementFromPoint(g.x + g.width / 2, g.y + g.height / 2);
-          return {
-            go: rect(go),
-            scroll: rect(document.querySelector('[data-testid="live-scroll"]')),
-            notices: rect(document.querySelector('[data-testid="notice-area"]')),
-            hit: hit?.closest('[data-testid]')?.getAttribute('data-testid'),
-            centreReceivesPointer: !!hit && go.contains(hit),
-            viewport: { width: innerWidth, height: innerHeight },
-          };
-        });
-      evidence.push({ long, ...measured });
-      expect((await snapshot(win)).videoCue?.id).toBe(id);
-    }
-    console.log('ui3-stacked-notice-owner-evidence', JSON.stringify(evidence));
-    await test.info().attach('ui3-stacked-notice-owner-evidence.json', {
-      body: Buffer.from(JSON.stringify(evidence)),
-      contentType: 'application/json',
-    });
-  } finally {
-    await app.close();
-  }
-});
-
-test('stacked long notices keep Go fixed and reachable by pointer and keyboard, with usable LIVE and every notice reachable', async () => {
-  const { app, win, hall, ids } = await setupVideoCue();
-  const longNotice = 'Placeholder notice with a deliberately long explanation for the operator. '.repeat(12);
-  const refused = [1, 2, 3, 4].map((n) => ({
-    name: `Placeholder missing file ${String(n)}`,
-    reason: 'Placeholder import could not be read',
-  }));
-  const evidence: unknown[] = [];
-  try {
-    for (const [i, size] of SIZES.entries()) {
-      await sizeOperatorWindow(app, win, size);
-      await win.emulateMedia({ reducedMotion: i === 2 ? 'reduce' : 'no-preference' });
-      expect(
-        await win.evaluate(
-          (calm) => (globalThis as PageGlobals).drashti.appearance.setMotion(calm ? 'calm' : 'off'),
-          i === 1,
-        ),
-      ).toEqual({ ok: true });
-      for (const section of LIVE_SECTIONS) await openSection(win, section);
-      for (const input of ['pointer', 'keyboard'] as const) {
-        const toggle = win.getByTestId('help-toggle');
-        const help = input === 'keyboard';
-        if ((await toggle.getAttribute('aria-pressed')) !== String(help)) await toggle.click();
-        expect((await dispatch(win, { type: 'cueVideo', mediaId: ids[i % 2] ?? '' })).ok).toBe(true);
-        await cueReady(win);
-        const before = await snapshot(win);
-        const cue = before.videoCue;
-        if (!cue) throw new Error('No ready manual cue');
-        const go = win.getByRole('button', { name: 'Go cued video', exact: true });
-        const live = win.getByTestId('live-column');
-        const place = live.getByTestId('notice-place');
-        const scroll = live.getByTestId('live-scroll');
-        await app.evaluate(({ BrowserWindow }) => {
-          BrowserWindow.getAllWindows()
-            .find((w) => w.webContents.getURL().includes('index.html'))
-            ?.webContents.send('app:notice', { text: 'Placeholder notice' });
-        });
-        await expect(place.getByTestId('operator-notice')).toHaveText('Placeholder noticeReport this…');
-        await scroll.evaluate((el) => (el.scrollTop = 0));
-        await settled(win);
-        const fixed = await go.boundingBox();
-        if (!fixed) throw new Error('No Go box');
-        await app.evaluate(
-          ({ BrowserWindow }, { text, refused }) => {
-            const operator = BrowserWindow.getAllWindows().find((w) =>
-              w.webContents.getURL().includes('index.html'),
-            );
-            operator?.webContents.send('app:notice', { text });
-            operator?.webContents.send('library:automatic-import-notice', { refused });
-          },
-          { text: longNotice, refused },
-        );
-        await expect(place.getByTestId('import-notice')).toHaveCount(4);
-        const notice = place.getByTestId('operator-notice');
-        expect(await notice.locator('p').textContent()).toBe(longNotice);
-        for (const item of refused) {
-          await expect(place.getByTestId('import-notice').filter({ hasText: item.name })).toContainText(
-            item.reason,
+for (const tool of EXPECTED_LIVE_TOOLS)
+  test(`measure stacked long notices around a ready Go for the LIVE layout owner (${tool.name} selected)`, async () => {
+    const { app, win, ids } = await setupVideoCue();
+    try {
+      await sizeOperatorWindow(app, win, SIZES[0]);
+      await win.evaluate(() => (globalThis as PageGlobals).drashti.appearance.setMotion('off'));
+      await selectLiveTool(win, tool.id);
+      expect((await dispatch(win, { type: 'cueVideo', mediaId: ids[0] ?? '' })).ok).toBe(true);
+      await cueReady(win);
+      const id = (await snapshot(win)).videoCue?.id;
+      const evidence: unknown[] = [];
+      for (const long of [false, true]) {
+        await app.evaluate(({ BrowserWindow }, long) => {
+          const win = BrowserWindow.getAllWindows().find((w) =>
+            w.webContents.getURL().includes('index.html'),
           );
-        }
+          const text = long
+            ? 'Placeholder notice with a deliberately long explanation for the operator. '.repeat(12)
+            : 'Placeholder notice';
+          win?.webContents.send('app:notice', { text });
+          if (long)
+            win?.webContents.send('library:automatic-import-notice', {
+              refused: [1, 2, 3, 4].map((n) => ({
+                name: `Placeholder missing file ${String(n)}`,
+                reason: 'Placeholder import could not be read',
+              })),
+            });
+        }, long);
+        await expect(win.getByTestId('operator-notice')).toBeVisible();
+        if (long) await expect(win.getByTestId('import-notice-stack')).toBeVisible();
+        await win.getByRole('complementary', { name: 'Live', exact: true }).evaluate((root) => {
+          for (const node of [
+            root,
+            ...root.querySelectorAll('[data-testid="live-scroll"], [data-testid="live-rest"]'),
+          ])
+            node.scrollTop = 0;
+        });
         await settled(win);
-        const geometry = async () =>
-          go.evaluate((button) => {
+        const measured = await win
+          .getByRole('button', { name: 'Go cued video', exact: true })
+          .evaluate((go) => {
             const rect = (node: Element | null) => {
               const r = node?.getBoundingClientRect();
-              if (!r) throw new Error('Missing LIVE allocation');
-              return { x: r.x, y: r.y, width: r.width, height: r.height, bottom: r.bottom };
+              return r ? { x: r.x, y: r.y, width: r.width, height: r.height, bottom: r.bottom } : null;
             };
-            const g = button.getBoundingClientRect();
+            const g = go.getBoundingClientRect();
             const hit = document.elementFromPoint(g.x + g.width / 2, g.y + g.height / 2);
-            const scroll = document.querySelector('[data-testid="live-scroll"]');
             return {
-              go: rect(button),
-              scroll: rect(scroll),
-              notices: rect(document.querySelector('[data-testid="notice-place"]')),
-              scrollTop: scroll?.scrollTop,
-              receivesPointer: !!hit && button.contains(hit),
+              go: rect(go),
+              scroll: rect(document.querySelector('[data-testid="live-scroll"]')),
+              notices: rect(document.querySelector('[data-testid="notice-area"]')),
+              hit: hit?.closest('[data-testid]')?.getAttribute('data-testid'),
+              centreReceivesPointer: !!hit && go.contains(hit),
+              viewport: { width: innerWidth, height: innerHeight },
             };
           });
-        const measured = await geometry();
-        evidence.push({ size, input, ...measured });
-        expect(measured.receivesPointer, 'the long notice stack leaves Go under the pointer').toBe(true);
-        expect(await go.boundingBox(), 'notices do not move or resize Go').toEqual(fixed);
-        expect(measured.scrollTop, 'LIVE stays at its top').toBe(0);
-        expect(measured.scroll.height, 'LIVE retains usable space').toBeGreaterThanOrEqual(280);
-        expect(measured.go.y).toBeGreaterThanOrEqual(measured.scroll.y);
-        expect(measured.go.bottom).toBeLessThanOrEqual(measured.scroll.bottom);
-
-        // All five cards' actions remain whole inside the notice scroller, including keyboard focus there.
-        const dismisses = place.getByRole('button', { name: /^Dismiss/u });
-        await expect(dismisses).toHaveCount(5);
-        for (const dismiss of await dismisses.all()) {
-          await dismiss.scrollIntoViewIfNeeded();
-          await dismiss.focus();
-          await expect(dismiss).toBeFocused();
-          expect(
-            await dismiss.evaluate((button) => {
-              const p = button.closest('[data-testid="notice-place"]')?.getBoundingClientRect();
-              const b = button.getBoundingClientRect();
-              const hit = document.elementFromPoint(b.x + b.width / 2, b.y + b.height / 2);
-              return !!p && b.top >= p.top && b.bottom <= p.bottom && !!hit && button.contains(hit);
-            }),
-            'each Dismiss can be seen and pointed at inside its allocation',
-          ).toBe(true);
-        }
-        // The long card's first and last words can each be scrolled into sight; none are hidden or truncated.
-        for (const end of [false, true]) {
-          expect(
-            await notice.locator('p').evaluate((p, end) => {
-              const text = p.firstChild;
-              const place = p.closest('[data-testid="notice-place"]');
-              const clip = place?.getBoundingClientRect();
-              if (!text || !place || !clip) return false;
-              const range = document.createRange();
-              const offset = end ? (text.textContent?.trimEnd().length ?? 1) - 1 : 0;
-              range.setStart(text, offset);
-              range.setEnd(text, offset + 1);
-              const before = range.getBoundingClientRect();
-              place.scrollTop += end ? before.bottom - clip.bottom : before.top - clip.top;
-              const r = range.getBoundingClientRect();
-              return r.top >= clip.top && r.bottom <= clip.bottom;
-            }, end),
-            `the long notice's ${end ? 'last' : 'first'} words are reachable`,
-          ).toBe(true);
-        }
-        expect(await go.boundingBox(), 'reading notices leaves Go fixed').toEqual(fixed);
-        expect((await geometry()).receivesPointer).toBe(true);
-        const unchanged = await snapshot(win);
-        expect(unchanged.videoCue).toEqual(cue);
-        expect(unchanged.layers, 'reading notices never changes the hall').toEqual(before.layers);
-        // The pending video remains held on the actual hall page until this deliberate Go.
-        await expect(hall.locator(`video[data-cue-id="${cue.id}"]`)).toHaveCount(1);
-        expect(
-          await hall
-            .locator(`video[data-cue-id="${cue.id}"]`)
-            .evaluate((video) => (video as HTMLVideoElement).paused),
-        ).toBe(true);
-        if (input === 'pointer') await win.mouse.click(fixed.x + fixed.width / 2, fixed.y + fixed.height / 2);
-        else {
-          await go.focus();
-          await expect(go).toBeFocused();
-          await win.keyboard.press(MOD_ENTER);
-        }
-        await expect
-          .poll(async () => {
-            const state = await snapshot(win);
-            const bg = state.layers.background;
-            return { cue: state.videoCue ?? null, id: bg?.kind === 'media' ? bg.cueId : null };
-          })
-          .toEqual({ cue: null, id: cue.id });
-        await place
-          .getByRole('button', { name: /^Dismiss/u })
-          .first()
-          .click();
-        while ((await place.getByTestId('import-notice').count()) > 0)
-          await place
-            .getByTestId('import-notice')
-            .first()
-            .getByRole('button', { name: /^Dismiss/u })
-            .click();
-        await expect.poll(async () => (await snapshot(win)).videoStart ?? null).toBeNull();
+        evidence.push({ long, ...measured });
+        expect((await snapshot(win)).videoCue?.id).toBe(id);
       }
+      console.log('ui3-stacked-notice-owner-evidence', JSON.stringify(evidence));
+      await test.info().attach('ui3-stacked-notice-owner-evidence.json', {
+        body: Buffer.from(JSON.stringify(evidence)),
+        contentType: 'application/json',
+      });
+    } finally {
+      await app.close();
     }
-  } finally {
-    console.log('ui3-stacked-notice-regression', JSON.stringify(evidence));
-    await test.info().attach('ui3-stacked-notice-regression.json', {
-      body: Buffer.from(JSON.stringify(evidence)),
-      contentType: 'application/json',
-    });
-    await app.close();
-  }
-});
+  });
+
+for (const tool of EXPECTED_LIVE_TOOLS)
+  test(`stacked long notices keep Go fixed and reachable by pointer and keyboard, with usable LIVE and every notice reachable (${tool.name} selected)`, async () => {
+    const { app, win, hall, ids } = await setupVideoCue();
+    const longNotice = 'Placeholder notice with a deliberately long explanation for the operator. '.repeat(
+      12,
+    );
+    const refused = [1, 2, 3, 4].map((n) => ({
+      name: `Placeholder missing file ${String(n)}`,
+      reason: 'Placeholder import could not be read',
+    }));
+    const evidence: unknown[] = [];
+    try {
+      for (const [i, size] of SIZES.entries()) {
+        await sizeOperatorWindow(app, win, size);
+        await win.emulateMedia({ reducedMotion: i === 2 ? 'reduce' : 'no-preference' });
+        expect(
+          await win.evaluate(
+            (calm) => (globalThis as PageGlobals).drashti.appearance.setMotion(calm ? 'calm' : 'off'),
+            i === 1,
+          ),
+        ).toEqual({ ok: true });
+        await selectLiveTool(win, tool.id);
+        for (const input of ['pointer', 'keyboard'] as const) {
+          const toggle = win.getByTestId('help-toggle');
+          const help = input === 'keyboard';
+          if ((await toggle.getAttribute('aria-pressed')) !== String(help)) await toggle.click();
+          expect((await dispatch(win, { type: 'cueVideo', mediaId: ids[i % 2] ?? '' })).ok).toBe(true);
+          await cueReady(win);
+          const before = await snapshot(win);
+          const cue = before.videoCue;
+          if (!cue) throw new Error('No ready manual cue');
+          const go = win.getByRole('button', { name: 'Go cued video', exact: true });
+          const live = win.getByTestId('live-column');
+          const place = live.getByTestId('notice-place');
+          const scroll = live.getByTestId('live-scroll');
+          await app.evaluate(({ BrowserWindow }) => {
+            BrowserWindow.getAllWindows()
+              .find((w) => w.webContents.getURL().includes('index.html'))
+              ?.webContents.send('app:notice', { text: 'Placeholder notice' });
+          });
+          await expect(place.getByTestId('operator-notice')).toHaveText('Placeholder noticeReport this…');
+          await scroll.evaluate((el) => (el.scrollTop = 0));
+          await settled(win);
+          const fixed = await go.boundingBox();
+          if (!fixed) throw new Error('No Go box');
+          await app.evaluate(
+            ({ BrowserWindow }, { text, refused }) => {
+              const operator = BrowserWindow.getAllWindows().find((w) =>
+                w.webContents.getURL().includes('index.html'),
+              );
+              operator?.webContents.send('app:notice', { text });
+              operator?.webContents.send('library:automatic-import-notice', { refused });
+            },
+            { text: longNotice, refused },
+          );
+          await expect(place.getByTestId('import-notice')).toHaveCount(4);
+          const notice = place.getByTestId('operator-notice');
+          expect(await notice.locator('p').textContent()).toBe(longNotice);
+          for (const item of refused) {
+            await expect(place.getByTestId('import-notice').filter({ hasText: item.name })).toContainText(
+              item.reason,
+            );
+          }
+          await settled(win);
+          const geometry = async () =>
+            go.evaluate((button) => {
+              const rect = (node: Element | null) => {
+                const r = node?.getBoundingClientRect();
+                if (!r) throw new Error('Missing LIVE allocation');
+                return { x: r.x, y: r.y, width: r.width, height: r.height, bottom: r.bottom };
+              };
+              const g = button.getBoundingClientRect();
+              const hit = document.elementFromPoint(g.x + g.width / 2, g.y + g.height / 2);
+              const scroll = document.querySelector('[data-testid="live-scroll"]');
+              return {
+                go: rect(button),
+                scroll: rect(scroll),
+                notices: rect(document.querySelector('[data-testid="notice-place"]')),
+                scrollTop: scroll?.scrollTop,
+                receivesPointer: !!hit && button.contains(hit),
+              };
+            });
+          const measured = await geometry();
+          evidence.push({ size, input, ...measured });
+          expect(measured.receivesPointer, 'the long notice stack leaves Go under the pointer').toBe(true);
+          expect(await go.boundingBox(), 'notices do not move or resize Go').toEqual(fixed);
+          expect(measured.scrollTop, 'LIVE stays at its top').toBe(0);
+          expect(measured.scroll.height, 'LIVE retains usable space').toBeGreaterThanOrEqual(280);
+          expect(measured.go.y).toBeGreaterThanOrEqual(measured.scroll.y);
+          expect(measured.go.bottom).toBeLessThanOrEqual(measured.scroll.bottom);
+
+          // All five cards' actions remain whole inside the notice scroller, including keyboard focus there.
+          const dismisses = place.getByRole('button', { name: /^Dismiss/u });
+          await expect(dismisses).toHaveCount(5);
+          for (const dismiss of await dismisses.all()) {
+            await dismiss.scrollIntoViewIfNeeded();
+            await dismiss.focus();
+            await expect(dismiss).toBeFocused();
+            expect(
+              await dismiss.evaluate((button) => {
+                const p = button.closest('[data-testid="notice-place"]')?.getBoundingClientRect();
+                const b = button.getBoundingClientRect();
+                const hit = document.elementFromPoint(b.x + b.width / 2, b.y + b.height / 2);
+                return !!p && b.top >= p.top && b.bottom <= p.bottom && !!hit && button.contains(hit);
+              }),
+              'each Dismiss can be seen and pointed at inside its allocation',
+            ).toBe(true);
+          }
+          // The long card's first and last words can each be scrolled into sight; none are hidden or truncated.
+          for (const end of [false, true]) {
+            expect(
+              await notice.locator('p').evaluate((p, end) => {
+                const text = p.firstChild;
+                const place = p.closest('[data-testid="notice-place"]');
+                const clip = place?.getBoundingClientRect();
+                if (!text || !place || !clip) return false;
+                const range = document.createRange();
+                const offset = end ? (text.textContent?.trimEnd().length ?? 1) - 1 : 0;
+                range.setStart(text, offset);
+                range.setEnd(text, offset + 1);
+                const before = range.getBoundingClientRect();
+                place.scrollTop += end ? before.bottom - clip.bottom : before.top - clip.top;
+                const r = range.getBoundingClientRect();
+                return r.top >= clip.top && r.bottom <= clip.bottom;
+              }, end),
+              `the long notice's ${end ? 'last' : 'first'} words are reachable`,
+            ).toBe(true);
+          }
+          expect(await go.boundingBox(), 'reading notices leaves Go fixed').toEqual(fixed);
+          expect((await geometry()).receivesPointer).toBe(true);
+          const unchanged = await snapshot(win);
+          expect(unchanged.videoCue).toEqual(cue);
+          expect(unchanged.layers, 'reading notices never changes the hall').toEqual(before.layers);
+          // The pending video remains held on the actual hall page until this deliberate Go.
+          await expect(hall.locator(`video[data-cue-id="${cue.id}"]`)).toHaveCount(1);
+          expect(
+            await hall
+              .locator(`video[data-cue-id="${cue.id}"]`)
+              .evaluate((video) => (video as HTMLVideoElement).paused),
+          ).toBe(true);
+          if (input === 'pointer')
+            await win.mouse.click(fixed.x + fixed.width / 2, fixed.y + fixed.height / 2);
+          else {
+            await go.focus();
+            await expect(go).toBeFocused();
+            await win.keyboard.press(MOD_ENTER);
+          }
+          await expect
+            .poll(async () => {
+              const state = await snapshot(win);
+              const bg = state.layers.background;
+              return { cue: state.videoCue ?? null, id: bg?.kind === 'media' ? bg.cueId : null };
+            })
+            .toEqual({ cue: null, id: cue.id });
+          await place
+            .getByRole('button', { name: /^Dismiss/u })
+            .first()
+            .click();
+          while ((await place.getByTestId('import-notice').count()) > 0)
+            await place
+              .getByTestId('import-notice')
+              .first()
+              .getByRole('button', { name: /^Dismiss/u })
+              .click();
+          await expect.poll(async () => (await snapshot(win)).videoStart ?? null).toBeNull();
+        }
+      }
+    } finally {
+      console.log('ui3-stacked-notice-regression', JSON.stringify(evidence));
+      await test.info().attach('ui3-stacked-notice-regression.json', {
+        body: Buffer.from(JSON.stringify(evidence)),
+        contentType: 'application/json',
+      });
+      await app.close();
+    }
+  });
 
 test('item42: the actual visible cue strip cannot Go or Cancel the hall cue by pointer or Enter while practising', async () => {
   // App normally unmounts the strip for Practice. Mount the real production component separately to exercise its

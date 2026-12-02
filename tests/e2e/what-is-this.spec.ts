@@ -9,7 +9,6 @@ import {
   chooseMenuItem,
   holdStill,
   launchApp,
-  openAllSections,
   openLibrary,
   operatorPage,
   operatorReady,
@@ -18,6 +17,7 @@ import {
 import { helpOn, settledRead } from './help';
 import { KIRTAN, PLAYLIST, setUpPlaceholderShow } from './placeholder-show';
 import { CI_WINDOW } from './window-size';
+import { EXPECTED_LIVE_TOOLS, selectLiveTool, visitEachLiveTool, mountLegacyLiveTools } from './live-tools';
 
 /*
  * "What is this?" on the operator panels (Session 25): the ? on a panel's heading opens its two or
@@ -50,10 +50,43 @@ test('What is this? opens a panel’s words by its heading, never over the show 
   // or not: alpha.22), and the places added in Sessions 31–36.
   // The library's is in its sheet (Session 44).
   await openLibrary(win);
-  for (const id of Object.keys(PANEL_HELP)) {
-    if (id === 'slides') continue; // the slide grid's heading shows once something is chosen
-    await expect(win.getByTestId(`what-is-this-${id}`)).toHaveCount(1);
-  }
+  const globalTopics = [
+    'playlists',
+    'library',
+    'live',
+    'wallpapers',
+    'sabhaflow',
+    'playlist',
+    'controls',
+    'nextback',
+    'stream',
+    'phones',
+    'statusbar',
+  ] as const;
+  const expectedTopics = [...globalTopics, ...EXPECTED_LIVE_TOOLS.map((tool) => tool.help)].sort();
+  expect(
+    Object.keys(PANEL_HELP)
+      .filter((id) => id !== 'slides')
+      .sort(),
+    'the complete original Help topic union',
+  ).toEqual(expectedTopics);
+  const coveredTopics = new Set<string>();
+  await visitEachLiveTool(win, async (tool) => {
+    for (const id of globalTopics) {
+      await expect(win.getByTestId(`what-is-this-${id}`)).toHaveCount(1);
+      coveredTopics.add(id);
+    }
+    for (const root of EXPECTED_LIVE_TOOLS)
+      await expect(
+        win.getByTestId(`what-is-this-${root.help}`),
+        `${tool.name}: only its own root Help is present`,
+      ).toHaveCount(root.id === tool.id ? 1 : 0);
+    coveredTopics.add(tool.help);
+  });
+  expect([...coveredTopics].sort(), 'all13 root topics and every original global topic were visited').toEqual(
+    expectedTopics,
+  );
+  await selectLiveTool(win, 'messages');
 
   // (Looks' was the one asked here until Session 55 took Looks out.)
   const ask = win.getByTestId('what-is-this-messages');
@@ -130,7 +163,8 @@ test('Open the manual opens the Drashti Manual at the panel’s chapter, at its 
   // Got it puts Next and Back's words away (one card open at a time below).
   await card.getByRole('button', { name: 'Got it' }).click();
   await expect(card).toHaveCount(0);
-  // Another panel's, in another chapter: Messages.
+  // Another panel's, in another chapter: Messages, selected explicitly from its rail.
+  await selectLiveTool(win, 'messages');
   await win.getByTestId('what-is-this-messages').click();
   await expect(card).toHaveCount(1);
   await expect(card).toContainText(PANEL_HELP.messages.text);
@@ -235,78 +269,112 @@ async function steadyLayout(win: Page): Promise<string[]> {
   return got;
 }
 
-test('every ? card is drawn over the window, not in it: nothing moves as it opens, and it is whole in sight in the middle, clear of the top bar, LIVE’s column and the bottom bar, at 1024 × 645 and 1410 × 900 (helpcards)', async () => {
-  test.setTimeout(240_000);
-  const { app } = await launchApp(NETWORK_ENV);
-  const win = await operatorPage(app);
-  await operatorReady(win);
-  await helpOn(win);
-  // The open playlist's ? too, the network on, a slide up, every section under LIVE open (each has its ?), and a
-  // pin in the quick bar (the bottom bar's card moved it 151-171 px: a25 item 22).
-  await setUpPlaceholderShow(win);
-  await networkOn(win);
-  await showRunning(win);
-  await openAllSections(win);
-  const set = await win.evaluate(() =>
-    (globalThis as PageGlobals).drashti.quickBar.set([
-      { kind: 'message', templateId: 'placeholder-message-1', label: 'Placeholder hello' },
-    ]),
-  );
-  expect(set.ok).toBe(true);
-  await expect(win.getByTestId('quick-bar').getByRole('button')).toHaveCount(1);
-  const card = win.getByTestId('what-is-this');
-  for (const size of [CI_WINDOW, { width: 1410, height: 900 }]) {
-    const at = `${String(size.width)} × ${String(size.height)}`;
-    await win.setViewportSize(size);
-    await settledRead(win, size, () => layout(win), `the window at ${at}`);
-    const ids = await win
-      .locator('[data-what-is-this]')
-      .evaluateAll((asks) =>
-        asks.filter((a) => a.getClientRects().length > 0).map((a) => a.getAttribute('data-testid') ?? ''),
+for (const tool of EXPECTED_LIVE_TOOLS)
+  test(`every ? card with ${tool.name} selected is drawn over the window, not in it: nothing moves as it opens, and it is whole in sight in the middle, clear of the top bar, LIVE’s column and the bottom bar, at 1024 × 645 and 1410 × 900 (helpcards)`, async () => {
+    test.setTimeout(240_000);
+    const { app } = await launchApp(NETWORK_ENV);
+    const win = await operatorPage(app);
+    await operatorReady(win);
+    await helpOn(win);
+    // The open playlist's ? too, the network on, a slide up, the selected section under LIVE open (its ?), and a
+    // pin in the quick bar (the bottom bar's card moved it 151-171 px: a25 item 22).
+    await setUpPlaceholderShow(win);
+    await networkOn(win);
+    await showRunning(win);
+    await selectLiveTool(win, tool.id);
+    const set = await win.evaluate(() =>
+      (globalThis as PageGlobals).drashti.quickBar.set([
+        { kind: 'message', templateId: 'placeholder-message-1', label: 'Placeholder hello' },
+      ]),
+    );
+    expect(set.ok).toBe(true);
+    await expect(win.getByTestId('quick-bar').getByRole('button')).toHaveCount(1);
+    const card = win.getByTestId('what-is-this');
+    for (const size of [CI_WINDOW, { width: 1410, height: 900 }]) {
+      const at = `${String(size.width)} × ${String(size.height)}`;
+      await win.setViewportSize(size);
+      await settledRead(win, size, () => layout(win), `the window at ${at}`);
+      const ids = await win
+        .locator('[data-what-is-this]')
+        .evaluateAll((asks) =>
+          asks.filter((a) => a.getClientRects().length > 0).map((a) => a.getAttribute('data-testid') ?? ''),
+        );
+      const expected = [
+        'playlists',
+        'wallpapers',
+        'sabhaflow',
+        'playlist',
+        'controls',
+        'nextback',
+        'live',
+        tool.help,
+        ...(size.width >= 1280 ? ['stream', 'phones', 'statusbar'] : []),
+      ]
+        .map((id) => `what-is-this-${id}`)
+        .sort();
+      expect([...ids].sort(), `the exact branch global + ${tool.name} Help identity set at ${at}`).toEqual(
+        expected,
       );
-    expect(ids.length, `the ? in the window at ${at}`).toBeGreaterThanOrEqual(15);
-    for (const id of ids) {
-      const where = `${id} at ${at}`;
-      const ask = win.getByTestId(id);
-      await ask.scrollIntoViewIfNeeded();
-      const before = await steadyLayout(win);
-      await ask.click();
-      await expect(card).toBeVisible();
-      await expect(
-        card.getByRole('button', { name: 'Got it' }),
-        `${where}: the keyboard on Got it`,
-      ).toBeFocused();
-      // Over the window, not in it: nothing moves (a25 items 20 and 22), then or after.
-      expect(await layout(win), `${where}: nothing moves as its card opens`).toEqual(before);
-      await holdStill(
-        async () => JSON.stringify(await layout(win)) === JSON.stringify(before),
-        300,
-        `${where}: nothing moves while its card is open`,
-      );
-      // Whole in sight (Stage's had its top under the top bar at 1024 × 645: a25 item 26), in the middle.
-      expect(await cardFaults(win), `${where}: its card whole in sight, in the middle`).toEqual([]);
-      // Its name said once: no description repeating it (a25 item 37).
-      await expect(ask, `${where}: no description repeating its name`).toHaveAccessibleDescription('');
-      await win.keyboard.press('Escape');
-      await expect(card).toHaveCount(0);
-      await expect(ask, `${where}: the keyboard back on its ?`).toBeFocused();
+      for (const id of ids) {
+        const where = `${id} at ${at}`;
+        const ask = win.getByTestId(id);
+        await ask.scrollIntoViewIfNeeded();
+        const before = await steadyLayout(win);
+        await ask.click();
+        await expect(card).toBeVisible();
+        await expect(
+          card.getByRole('button', { name: 'Got it' }),
+          `${where}: the keyboard on Got it`,
+        ).toBeFocused();
+        // Over the window, not in it: nothing moves (a25 items 20 and 22), then or after.
+        expect(await layout(win), `${where}: nothing moves as its card opens`).toEqual(before);
+        await holdStill(
+          async () => JSON.stringify(await layout(win)) === JSON.stringify(before),
+          300,
+          `${where}: nothing moves while its card is open`,
+        );
+        // Whole in sight (Stage's had its top under the top bar at 1024 × 645: a25 item 26), in the middle.
+        expect(await cardFaults(win), `${where}: its card whole in sight, in the middle`).toEqual([]);
+        // Its name said once: no description repeating it (a25 item 37).
+        await expect(ask, `${where}: no description repeating its name`).toHaveAccessibleDescription('');
+        await win.keyboard.press('Escape');
+        await expect(card).toHaveCount(0);
+        await expect(ask, `${where}: the keyboard back on its ?`).toBeFocused();
+      }
     }
-  }
-  // Keep the same card open while the columns apply their new widths after each native resize event.
-  await win.getByTestId('what-is-this-live').click();
-  await expect(card).toBeVisible();
-  for (const size of [CI_WINDOW, { width: 1410, height: 900 }]) {
-    await win.setViewportSize(size);
-    await settledRead(win, size, () => layout(win), 'the resized window with its card still open');
-    await expect
-      .poll(() => cardFaults(win), { message: 'the open card follows the resized columns' })
-      .toEqual([]);
+    // A native Tools menu request while the keyboard is still in the outgoing Help portal must remove that
+    // portal before the incoming tool appears. Its real dialog then returns focus through the normal modal boundary.
+    const ownAsk = win.getByTestId(`what-is-this-${tool.help}`);
+    await ownAsk.click();
     await expect(card.getByRole('button', { name: 'Got it' })).toBeFocused();
-  }
-  await win.keyboard.press('Escape');
-  await expect(card).toHaveCount(0);
-  await app.close();
-});
+    const other = tool.id === 'qr-code' ? 'picture-in-picture' : 'qr-code';
+    // The Tools menu's own item (menu.ts: tools-<tool>); a bare tool name names no item, and nothing opens.
+    await chooseMenuItem(app, `tools-${other}`);
+    await expect(card).toHaveCount(0);
+    await expect(ownAsk).toHaveCount(0);
+    const dialog = win.getByTestId(other === 'qr-code' ? 'qr-dialog' : 'pip-dialog');
+    await expect(dialog).toBeVisible();
+    await win.keyboard.press('Escape');
+    await expect(dialog).toHaveCount(0);
+    await expect(win.getByTestId(`tool-rail-${tool.id}`)).toBeFocused();
+    await selectLiveTool(win, tool.id);
+    await expect(card, 'reopening a stable root never resurrects its old card').toHaveCount(0);
+    await expect(ownAsk).toHaveAttribute('aria-expanded', 'false');
+    // Keep the same card open while the columns apply their new widths after each native resize event.
+    await win.getByTestId('what-is-this-live').click();
+    await expect(card).toBeVisible();
+    for (const size of [CI_WINDOW, { width: 1410, height: 900 }]) {
+      await win.setViewportSize(size);
+      await settledRead(win, size, () => layout(win), 'the resized window with its card still open');
+      await expect
+        .poll(() => cardFaults(win), { message: 'the open card follows the resized columns' })
+        .toEqual([]);
+      await expect(card.getByRole('button', { name: 'Got it' })).toBeFocused();
+    }
+    await win.keyboard.press('Escape');
+    await expect(card).toHaveCount(0);
+    await app.close();
+  });
 
 test('the keyboard and a ? card: in and out of it beside its ?, a click elsewhere closes it, and Help › Show Help off puts the keyboard on the Help switch, never on nothing (helpcards)', async () => {
   test.setTimeout(120_000);
@@ -463,38 +531,114 @@ test('keyboard opening an adjacent card closes the older card and keeps backward
   await win.setViewportSize(CI_WINDOW);
   await operatorReady(win);
   await helpOn(win);
-  const midi = win.getByTestId('what-is-this-midi');
-  const osc = win.getByTestId('what-is-this-osc');
-  const oscToggle = win.getByTestId('group-osc-toggle');
-  await midi.focus();
-  await win.keyboard.press('Enter');
-  const card = win.getByTestId('what-is-this');
-  await expect(card).toContainText(PANEL_HELP.midi.text);
-  await win.keyboard.press('Tab');
-  await expect(oscToggle).toBeFocused();
-  await win.keyboard.press('Tab');
-  await expect(osc).toBeFocused();
-  await win.keyboard.press('Enter');
-  await expect(card).toHaveCount(1);
-  await expect(card).toContainText(PANEL_HELP.osc.text);
-  await expect(midi).toHaveAttribute('aria-expanded', 'false');
-  await expect(card.getByRole('button', { name: 'Got it' })).toBeFocused();
-  for (const target of [card.getByRole('button', { name: 'Open the manual' }), osc, oscToggle, midi]) {
-    await win.keyboard.press('Shift+Tab');
-    await expect(target).toBeFocused();
-    expect(
-      await target.evaluate((el) => {
-        const r = el.getBoundingClientRect();
-        const at = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
-        const style = getComputedStyle(el);
-        const ring =
-          (style.outlineStyle !== 'none' && parseFloat(style.outlineWidth) >= 2) ||
-          (style.boxShadow !== '' && style.boxShadow !== 'none');
-        return at !== null && el.contains(at) && ring;
-      }),
-      'the focused action is visible with its ring',
-    ).toBe(true);
+  let legacy: Awaited<ReturnType<typeof mountLegacyLiveTools>> | null = null;
+  try {
+    legacy = await mountLegacyLiveTools(win, test.info());
+    const fixture = legacy.root;
+    const midi = fixture.getByTestId('what-is-this-midi');
+    const osc = fixture.getByTestId('what-is-this-osc');
+    const oscToggle = fixture.getByTestId('group-osc-toggle');
+    await midi.focus();
+    await win.keyboard.press('Enter');
+    const card = win.getByTestId('what-is-this');
+    await expect(card).toContainText(PANEL_HELP.midi.text);
+    await win.keyboard.press('Tab');
+    await expect(oscToggle).toBeFocused();
+    await win.keyboard.press('Tab');
+    await expect(osc).toBeFocused();
+    await win.keyboard.press('Enter');
+    await expect(card).toHaveCount(1);
+    await expect(card).toContainText(PANEL_HELP.osc.text);
+    await expect(midi).toHaveAttribute('aria-expanded', 'false');
+    await expect(card.getByRole('button', { name: 'Got it' })).toBeFocused();
+    for (const target of [card.getByRole('button', { name: 'Open the manual' }), osc, oscToggle, midi]) {
+      await win.keyboard.press('Shift+Tab');
+      await expect(target).toBeFocused();
+      expect(
+        await target.evaluate((el) => {
+          const r = el.getBoundingClientRect();
+          const at = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
+          const style = getComputedStyle(el);
+          const ring =
+            (style.outlineStyle !== 'none' && parseFloat(style.outlineWidth) >= 2) ||
+            (style.boxShadow !== '' && style.boxShadow !== 'none');
+          return at !== null && el.contains(at) && ring;
+        }),
+        'the focused action is visible with its ring',
+      ).toBe(true);
+    }
+    await expect(card).toHaveCount(1);
+  } finally {
+    try {
+      await legacy?.dispose();
+    } finally {
+      await app.close();
+    }
   }
-  await expect(card).toHaveCount(1);
-  await app.close();
+});
+
+test('keyboard rail navigation removes an outgoing Help portal before another tool opens, and the new card keeps backward focus visible', async () => {
+  const { app } = await launchApp();
+  try {
+    const win = await operatorPage(app);
+    await win.setViewportSize(CI_WINDOW);
+    await operatorReady(win);
+    await helpOn(win);
+    await selectLiveTool(win, 'midi');
+    const midi = win.getByTestId('what-is-this-midi');
+    const card = win.getByTestId('what-is-this');
+    await midi.focus();
+    await win.keyboard.press('Enter');
+    await expect(card).toHaveCount(1);
+    await expect(card).toContainText(PANEL_HELP.midi.text);
+    await expect(midi).toHaveAttribute('aria-expanded', 'true');
+    await expect(card.getByRole('button', { name: 'Got it' })).toBeFocused();
+    for (const target of [
+      card.getByRole('button', { name: 'Open the manual' }),
+      midi,
+      win.getByTestId('group-midi-toggle'),
+      win.getByTestId('tool-rail-midi'),
+    ]) {
+      await win.keyboard.press('Shift+Tab');
+      await expect(target).toBeFocused();
+    }
+    await win.keyboard.press('ArrowDown');
+    const oscRail = win.getByTestId('tool-rail-osc');
+    await expect(oscRail).toBeFocused();
+    await win.keyboard.press('Enter');
+    await expect(oscRail).toHaveAttribute('aria-expanded', 'true');
+    await expect(win.getByTestId('tool-rail-midi')).toHaveAttribute('aria-expanded', 'false');
+    await expect(card).toHaveCount(0);
+    await expect(midi).toHaveCount(0);
+    const oscToggle = win.getByTestId('group-osc-toggle');
+    const osc = win.getByTestId('what-is-this-osc');
+    await win.keyboard.press('Tab');
+    await expect(oscToggle).toBeFocused();
+    await win.keyboard.press('Tab');
+    await expect(osc).toBeFocused();
+    await win.keyboard.press('Enter');
+    await expect(card).toHaveCount(1);
+    await expect(card).toContainText(PANEL_HELP.osc.text);
+    await expect(osc).toHaveAttribute('aria-expanded', 'true');
+    await expect(card.getByRole('button', { name: 'Got it' })).toBeFocused();
+    for (const target of [card.getByRole('button', { name: 'Open the manual' }), osc, oscToggle, oscRail]) {
+      await win.keyboard.press('Shift+Tab');
+      await expect(target).toBeFocused();
+      expect(
+        await target.evaluate((el) => {
+          const r = el.getBoundingClientRect();
+          const hit = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
+          const style = getComputedStyle(el);
+          const ring =
+            (style.outlineStyle !== 'none' && parseFloat(style.outlineWidth) >= 2) ||
+            (style.boxShadow !== '' && style.boxShadow !== 'none');
+          return hit !== null && el.contains(hit) && ring;
+        }),
+        'the focused action is visible with its ring',
+      ).toBe(true);
+    }
+    await expect(card).toHaveCount(1);
+  } finally {
+    await app.close();
+  }
 });

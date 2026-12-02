@@ -4,18 +4,12 @@ import { mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { PageGlobals } from './helpers';
-import {
-  importAndGetIds,
-  launchApp,
-  letTimePass,
-  openAllSections,
-  operatorPage,
-  operatorReady,
-} from './helpers';
+import { importAndGetIds, launchApp, letTimePass, openSection, operatorPage, operatorReady } from './helpers';
 import { makeTestImage, makeTestTone, makeTestVideo } from './test-media';
 import { dispatch, snapshot } from './time-bar-helpers';
 import { cueReady, setupVideoCue } from './video-cue-helpers';
 import { CI_WINDOW, liveColumnToTop, sizeOperatorWindow } from './window-size';
+import { EXPECTED_LIVE_TOOLS, selectLiveTool } from './live-tools';
 
 /*
  * The cued video's card and the live zoom's buttons never move LIVE's picture or Next, Back and Oops (alpha.24, lead 2's
@@ -470,52 +464,53 @@ test('Pro Mode: the cued video’s Go and Cancel are the keyboard’s next stops
   }
 });
 
-test('Pro Mode at 1024 × 645 with every LIVE section open and a video playing: the cued video’s Go is in sight, whole, without scrolling', async () => {
-  test.setTimeout(180_000);
-  const { app, win, ids } = await setupVideoCue();
-  const rows: Geometry[] = [];
-  try {
-    await slidesUp(win);
-    await sizeOperatorWindow(app, win, CI_WINDOW);
-    expect(
-      (
-        await dispatch(win, {
-          type: 'setBackground',
-          background: { kind: 'media', mediaId: ids[0] ?? '', media: 'video', fit: 'fill', loop: true },
-        })
-      ).ok,
-    ).toBe(true);
-    await expect(win.locator('[data-testid="time-bar-row"][data-playing="background"]')).toBeVisible();
-    await openAllSections(win);
-    const live = liveColumn(win);
-    await liveColumnToTop(live);
-    rows.push(await geometry(win, 'Pro Mode at 1024 × 645, every section open, a video playing'));
-    expect((await dispatch(win, { type: 'cueVideo', mediaId: ids[1] ?? '' })).ok).toBe(true);
-    await cueReady(win);
-    await expect(goButton(win)).toBeEnabled();
-    rows.push(await geometry(win, 'the same, a video cued'));
-    await expect(goButton(win)).toBeInViewport({ ratio: 1 });
-    const seen = await live.evaluate((column) => {
-      const scroll = column.querySelector('[data-testid="live-scroll"]');
-      const go = column.querySelector('button[aria-label="Go cued video"]');
-      if (!scroll || !go) return 'no live-scroll or no Go';
-      const s = scroll.getBoundingClientRect();
-      const g = go.getBoundingClientRect();
-      const out: string[] = [];
-      if (g.top < s.top - 0.5 || g.bottom > s.bottom + 0.5)
-        out.push(
-          `Go ${g.top.toFixed(1)}-${g.bottom.toFixed(1)} outside live-scroll ${s.top.toFixed(1)}-${s.bottom.toFixed(1)}`,
-        );
-      if (scroll.scrollTop !== 0) out.push(`live-scroll scrolled ${String(scroll.scrollTop)}`);
-      if (column.scrollTop !== 0) out.push(`the column scrolled ${String(column.scrollTop)}`);
-      return out.join('; ');
-    });
-    expect(seen, 'Go in sight without scrolling').toBe('');
-  } finally {
-    await attachGeometry(rows);
-    await app.close();
-  }
-});
+for (const tool of EXPECTED_LIVE_TOOLS)
+  test(`Pro Mode at 1024 × 645 with ${tool.name} selected and a video playing: the cued video’s Go is in sight, whole, without scrolling`, async () => {
+    test.setTimeout(180_000);
+    const { app, win, ids } = await setupVideoCue();
+    const rows: Geometry[] = [];
+    try {
+      await slidesUp(win);
+      await sizeOperatorWindow(app, win, CI_WINDOW);
+      expect(
+        (
+          await dispatch(win, {
+            type: 'setBackground',
+            background: { kind: 'media', mediaId: ids[0] ?? '', media: 'video', fit: 'fill', loop: true },
+          })
+        ).ok,
+      ).toBe(true);
+      await expect(win.locator('[data-testid="time-bar-row"][data-playing="background"]')).toBeVisible();
+      await selectLiveTool(win, tool.id);
+      const live = liveColumn(win);
+      await liveColumnToTop(live);
+      rows.push(await geometry(win, `Pro Mode at 1024 × 645, ${tool.name} selected, a video playing`));
+      expect((await dispatch(win, { type: 'cueVideo', mediaId: ids[1] ?? '' })).ok).toBe(true);
+      await cueReady(win);
+      await expect(goButton(win)).toBeEnabled();
+      rows.push(await geometry(win, 'the same, a video cued'));
+      await expect(goButton(win)).toBeInViewport({ ratio: 1 });
+      const seen = await live.evaluate((column) => {
+        const scroll = column.querySelector('[data-testid="live-scroll"]');
+        const go = column.querySelector('button[aria-label="Go cued video"]');
+        if (!scroll || !go) return 'no live-scroll or no Go';
+        const s = scroll.getBoundingClientRect();
+        const g = go.getBoundingClientRect();
+        const out: string[] = [];
+        if (g.top < s.top - 0.5 || g.bottom > s.bottom + 0.5)
+          out.push(
+            `Go ${g.top.toFixed(1)}-${g.bottom.toFixed(1)} outside live-scroll ${s.top.toFixed(1)}-${s.bottom.toFixed(1)}`,
+          );
+        if (scroll.scrollTop !== 0) out.push(`live-scroll scrolled ${String(scroll.scrollTop)}`);
+        if (column.scrollTop !== 0) out.push(`the column scrolled ${String(column.scrollTop)}`);
+        return out.join('; ');
+      });
+      expect(seen, 'Go in sight without scrolling').toBe('');
+    } finally {
+      await attachGeometry(rows);
+      await app.close();
+    }
+  });
 
 /*
  * LIVE's own rows and lines (alpha.24, lead 2's liverows; a25 list items 27, 42, 43, 46). Until then a timer for the
@@ -664,77 +659,78 @@ test('Pro Mode at 1024 × 645 and 1410 × 900: a cued video waiting while a vide
   }
 });
 
-test('Pro Mode at 1024 × 645 with every LIVE section open, a video playing, LIVE’s rows up and a notice: the cued video’s card is one row and its Go is in sight, whole, without scrolling', async () => {
-  test.setTimeout(180_000);
-  const { app, win, ids } = await setupVideoCue();
-  const rows: Geometry[] = [];
-  try {
-    const timerId = await makeTimer(win);
-    await slidesUp(win);
-    await sizeOperatorWindow(app, win, CI_WINDOW);
-    expect(
-      (
-        await dispatch(win, {
-          type: 'setBackground',
-          background: { kind: 'media', mediaId: ids[0] ?? '', media: 'video', fit: 'fill', loop: true },
-        })
-      ).ok,
-    ).toBe(true);
-    await expect(win.locator('[data-testid="time-bar-row"][data-playing="background"]')).toBeVisible();
-    await openAllSections(win);
-    await rowsUp(win, timerId);
-    await app.evaluate(({ BrowserWindow }) => {
-      for (const w of BrowserWindow.getAllWindows())
-        if (w.webContents.getURL().includes('index.html'))
-          w.webContents.send('app:notice', { text: 'Placeholder notice' });
-    });
-    await expect(win.getByTestId('operator-notice')).toBeVisible();
-    const live = liveColumn(win);
-    await liveColumnToTop(live);
-    expect((await dispatch(win, { type: 'cueVideo', mediaId: ids[1] ?? '' })).ok).toBe(true);
-    await cueReady(win);
-    await expect(goButton(win)).toBeEnabled();
-    rows.push(
-      await geometry(
-        win,
-        'Pro Mode at 1024 × 645: every section open, a video, LIVE’s rows, a notice, a cue',
-      ),
-    );
-    // One row at CI's width: no taller than its Go and Cancel with the card's own room around them.
-    const card = await win.getByTestId('video-cue').boundingBox();
-    const go = await goButton(win).boundingBox();
-    if (!card || !go) throw new Error('no card or no Go');
-    expect(
-      card.height,
-      `the card (${String(card.height)} px) is one row, about its Go (${String(go.height)} px)`,
-    ).toBeLessThanOrEqual(go.height + 18.5);
-    await expect(goButton(win)).toBeInViewport({ ratio: 1 });
-    const seen = await live.evaluate((column) => {
-      const scroll = column.querySelector('[data-testid="live-scroll"]');
-      const go = column.querySelector('button[aria-label="Go cued video"]');
-      if (!scroll || !go) return 'no live-scroll or no Go';
-      const s = scroll.getBoundingClientRect();
-      const g = go.getBoundingClientRect();
-      const out: string[] = [];
-      if (g.top < s.top - 0.5 || g.bottom > s.bottom + 0.5)
-        out.push(
-          `Go ${g.top.toFixed(1)}-${g.bottom.toFixed(1)} outside live-scroll ${s.top.toFixed(1)}-${s.bottom.toFixed(1)}`,
-        );
-      if (scroll.scrollTop !== 0) out.push(`live-scroll scrolled ${String(scroll.scrollTop)}`);
-      if (column.scrollTop !== 0) out.push(`the column scrolled ${String(column.scrollTop)}`);
-      const hit = document.elementFromPoint(g.left + g.width / 2, g.top + g.height / 2);
-      if (!hit || !go.contains(hit))
-        out.push(
-          `Go's middle is under ${hit?.closest('[data-testid]')?.getAttribute('data-testid') ?? 'nothing'}`,
-        );
-      return out.join('; ');
-    });
-    expect(seen, 'Go in sight without scrolling').toBe('');
-  } finally {
-    await attachGeometry(rows);
-    await app.close();
-  }
-});
+for (const tool of EXPECTED_LIVE_TOOLS)
+  test(`Pro Mode at 1024 × 645 with ${tool.name} selected, a video playing, LIVE’s rows up and a notice: the cued video’s card is one row and its Go is in sight, whole, without scrolling`, async () => {
+    test.setTimeout(180_000);
+    const { app, win, ids } = await setupVideoCue();
+    const rows: Geometry[] = [];
+    try {
+      const timerId = await makeTimer(win);
+      await slidesUp(win);
+      await sizeOperatorWindow(app, win, CI_WINDOW);
+      expect(
+        (
+          await dispatch(win, {
+            type: 'setBackground',
+            background: { kind: 'media', mediaId: ids[0] ?? '', media: 'video', fit: 'fill', loop: true },
+          })
+        ).ok,
+      ).toBe(true);
+      await expect(win.locator('[data-testid="time-bar-row"][data-playing="background"]')).toBeVisible();
+      await selectLiveTool(win, tool.id);
+      await rowsUp(win, timerId);
+      await app.evaluate(({ BrowserWindow }) => {
+        for (const w of BrowserWindow.getAllWindows())
+          if (w.webContents.getURL().includes('index.html'))
+            w.webContents.send('app:notice', { text: 'Placeholder notice' });
+      });
+      await expect(win.getByTestId('operator-notice')).toBeVisible();
+      const live = liveColumn(win);
+      await liveColumnToTop(live);
+      expect((await dispatch(win, { type: 'cueVideo', mediaId: ids[1] ?? '' })).ok).toBe(true);
+      await cueReady(win);
+      await expect(goButton(win)).toBeEnabled();
+      rows.push(
+        await geometry(
+          win,
+          `Pro Mode at 1024 × 645: ${tool.name} selected, a video, LIVE’s rows, a notice, a cue`,
+        ),
+      );
+      // One row at CI's width: no taller than its Go and Cancel with the card's own room around them.
+      const card = await win.getByTestId('video-cue').boundingBox();
+      const go = await goButton(win).boundingBox();
+      if (!card || !go) throw new Error('no card or no Go');
+      expect(
+        card.height,
+        `the card (${String(card.height)} px) is one row, about its Go (${String(go.height)} px)`,
+      ).toBeLessThanOrEqual(go.height + 18.5);
+      await expect(goButton(win)).toBeInViewport({ ratio: 1 });
+      const seen = await live.evaluate((column) => {
+        const scroll = column.querySelector('[data-testid="live-scroll"]');
+        const go = column.querySelector('button[aria-label="Go cued video"]');
+        if (!scroll || !go) return 'no live-scroll or no Go';
+        const s = scroll.getBoundingClientRect();
+        const g = go.getBoundingClientRect();
+        const out: string[] = [];
+        if (g.top < s.top - 0.5 || g.bottom > s.bottom + 0.5)
+          out.push(
+            `Go ${g.top.toFixed(1)}-${g.bottom.toFixed(1)} outside live-scroll ${s.top.toFixed(1)}-${s.bottom.toFixed(1)}`,
+          );
+        if (scroll.scrollTop !== 0) out.push(`live-scroll scrolled ${String(scroll.scrollTop)}`);
+        if (column.scrollTop !== 0) out.push(`the column scrolled ${String(column.scrollTop)}`);
+        const hit = document.elementFromPoint(g.left + g.width / 2, g.top + g.height / 2);
+        if (!hit || !go.contains(hit))
+          out.push(
+            `Go's middle is under ${hit?.closest('[data-testid]')?.getAttribute('data-testid') ?? 'nothing'}`,
+          );
+        return out.join('; ');
+      });
+      expect(seen, 'Go in sight without scrolling').toBe('');
+    } finally {
+      await attachGeometry(rows);
+      await app.close();
+    }
+  });
 
 test('Pro Mode, practising: the show’s cued video’s card is not drawn (its Go would act on the hall’s screens); the cue waits, and its card is back when practice ends', async () => {
   test.setTimeout(150_000);
@@ -1220,8 +1216,7 @@ for (const mode of ['pro', 'simple'] as const)
           if (!made.ok) throw new Error('could not make an audio playlist');
         }
       });
-      const audio = win.getByTestId('group-audio-toggle');
-      if ((await audio.getAttribute('aria-expanded')) !== 'true') await audio.click();
+      await openSection(win, 'audio');
       const live = liveColumn(win);
       await liveColumnToTop(live);
       const selector =
@@ -1236,10 +1231,15 @@ for (const mode of ['pro', 'simple'] as const)
       ).toBeGreaterThanOrEqual(190);
       await expect(live).toHaveAttribute('data-still', 'true');
       expect(await startWatching(win, selector)).toBe(before.length);
-      await rest.evaluate((el) => {
+      const drawer = win.getByTestId('tool-drawer-scroll');
+      expect(
+        await drawer.evaluate((el) => el.scrollHeight - el.clientHeight),
+        'Audio genuinely overflows its drawer',
+      ).toBeGreaterThan(0);
+      await drawer.evaluate((el) => {
         el.scrollTop = el.scrollHeight;
       });
-      await expect.poll(() => rest.evaluate((el) => el.scrollTop)).toBeGreaterThan(0);
+      await expect.poll(() => drawer.evaluate((el) => el.scrollTop)).toBeGreaterThan(0);
       await sampleFrames(win, `${mode} sections scrolled beneath LIVE`);
       const watched = await stopWatching(win);
       expect(watched.looks, 'more than ten observed samples').toBeGreaterThan(10);

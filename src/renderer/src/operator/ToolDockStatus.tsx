@@ -1,0 +1,167 @@
+import type { EngineState } from '../../../shared/engine/state';
+import { playingOf } from '../../../shared/engine/playing';
+import { REPORT_PRIVATE_ATTR } from '../../../shared/report-private';
+import { useChat, useChatUnread } from '../chat/chat-store';
+import { useEngine } from '../engine/engine-store';
+import { useMidi } from '../midi/midi-store';
+import { useOsc } from '../osc/osc-store';
+import { cx } from '../ui/cx';
+import { AlertTriangle, Clock, Pause, Play } from '../ui/icons';
+import { Tooltip } from '../ui/Tooltip';
+import { useVideoInputs } from '../video-inputs/video-inputs-store';
+import { TOOL_BY_ID } from './live-tools';
+import { TOOL_IDS, type ToolId } from './tool-dock-state';
+import type {
+  ToolDockStatus as ToolStatus,
+  ToolDockStatusTone,
+  ToolDockStatusFacts,
+} from './tool-dock-status';
+import { projectToolStatuses } from './tool-dock-status';
+
+const TONE_ICON = { running: Play, paused: Pause, pending: Clock, attention: AlertTriangle };
+const TONE_CLASS: Record<ToolDockStatusTone, string> = {
+  running: 'border-live bg-live text-white',
+  paused: 'border-field bg-panel-2 text-fg',
+  pending: 'border-field bg-panel-2 text-fg',
+  attention: 'border-warning bg-warning-bg text-warning-fg',
+};
+
+/** Closed audio facts from the same engine representation used by the existing time bar. */
+export function canonicalAudioFacts(engine: EngineState | null): ToolDockStatusFacts['audio'] {
+  const audio = engine?.layers.audio;
+  return {
+    present: audio !== null && audio !== undefined,
+    music: audio?.music !== undefined,
+    paused: playingOf(engine, { layer: 'audio' })?.paused ?? false,
+    over: audio?.over !== undefined,
+  };
+}
+
+/** Read existing drawing stores only; no connection, command, clock or private source payload enters a status. */
+function useCanonicalToolStatuses(eligible: readonly ToolId[]): readonly ToolStatus[] {
+  // This is the window's drawing snapshot. LIVE's immediate state and imperative engine decisions have other timing.
+  const engine = useEngine((s) => s.state);
+  const chatAvailable = useChat((s) => s.view !== null);
+  const chatUnread = useChatUnread();
+  const chatError = useChat((s) => s.error !== null);
+  const background = engine?.layers.background;
+  const inputId = background?.kind === 'input' ? background.inputId : null;
+  const inputStopped = useVideoInputs((s) => inputId !== null && s.status.stopped?.inputId === inputId);
+  const inputAccess = useVideoInputs((s) => s.access ?? 'unread');
+  const midiAccess = useMidi((s) => s.access);
+  const midiConfigured = useMidi((s) => s.settings.deviceName !== null);
+  const midiConnected = useMidi((s) => s.connected);
+  const midiLearning = useMidi((s) => s.learning !== null);
+  const midiProblem = useMidi((s) => s.problem !== null);
+  const oscAvailable = useOsc((s) => s.status !== null);
+  const oscEnabled = useOsc((s) => s.status?.settings.enabled ?? false);
+  const oscState = useOsc((s) => s.status?.state ?? 'off');
+  const oscError = useOsc((s) => s.error !== null || (s.status?.message ?? null) !== null);
+  const timers = engine?.timers ?? [];
+  return projectToolStatuses(
+    {
+      engineAvailable: engine !== null,
+      audio: canonicalAudioFacts(engine),
+      stageMessageShown: engine !== null && engine.stageMessage !== null,
+      messageCount: engine?.layers.messages.length ?? 0,
+      timers: {
+        runningCount: timers.filter((timer) => timer.startedAt !== null).length,
+        stoppedCount: timers.filter((timer) => timer.startedAt === null).length,
+        stoppedCountingWithElapsedCount: timers.filter(
+          (timer) =>
+            (timer.kind === 'countdown' || timer.kind === 'countup') &&
+            timer.startedAt === null &&
+            timer.elapsedMs > 0,
+        ).length,
+        audienceOverlayShown: Boolean(engine?.layers.timer),
+        timerAloneShown: engine?.layers.slide?.timer !== undefined,
+      },
+      lowerThirdShown: Boolean(engine?.layers.lowerThird),
+      chat: { available: chatAvailable, unreadCount: chatUnread, hasError: chatError },
+      input: { onAudience: inputId !== null, stoppedCurrentInput: inputStopped, access: inputAccess },
+      pipShown: Boolean(engine?.layers.pip),
+      midi: {
+        access: midiAccess,
+        configured: midiConfigured,
+        connected: midiConnected,
+        learning: midiLearning,
+        hasProblem: midiProblem,
+      },
+      osc: { available: oscAvailable, enabled: oscEnabled, state: oscState, hasError: oscError },
+    },
+    eligible,
+  );
+}
+
+/** Fixed rooms keep one tool's status changes from moving any other status target. Selection only opens its body. */
+export function ToolDockStatus({
+  statuses,
+  eligible,
+  onSelect,
+}: {
+  statuses?: readonly ToolStatus[];
+  eligible: readonly ToolId[];
+  onSelect: (id: ToolId) => void;
+}) {
+  const canonicalStatuses = useCanonicalToolStatuses(eligible);
+  const allowed = new Set(eligible);
+  const rooms = TOOL_IDS.filter((id) => id !== 'qr-code' && allowed.has(id));
+  const byTool = new Map<ToolId, ToolStatus>(
+    (statuses ?? canonicalStatuses).map((status) => [status.toolId, status]),
+  );
+  if (rooms.length === 0) return null;
+  return (
+    <div
+      role="group"
+      aria-label="Running tools"
+      data-testid="tool-dock-status"
+      data-space-next=""
+      className="flex shrink-0 flex-wrap content-start gap-0.5"
+    >
+      {rooms.map((id) => {
+        const status = byTool.get(id);
+        const privateStatus = id === 'chat' || status?.private === true;
+        const privatePart = privateStatus ? { [REPORT_PRIVATE_ATTR]: '' } : {};
+        const Icon = TOOL_BY_ID[id].icon;
+        const ToneIcon = status ? TONE_ICON[status.tone] : null;
+        return (
+          <span
+            key={id}
+            data-tool-status-room={id}
+            data-testid={`tool-status-room-${id}`}
+            className="inline-flex h-[24px] w-[40px] shrink-0 items-center justify-center"
+            {...privatePart}
+          >
+            {status ? (
+              <Tooltip content={<span {...privatePart}>{status.label}</span>} describes={false}>
+                <button
+                  type="button"
+                  aria-label={status.label}
+                  data-testid={`tool-status-${id}`}
+                  data-tool-status={status.tone}
+                  className={cx(
+                    'inline-flex h-[24px] w-[40px] shrink-0 items-center justify-center gap-0.5 rounded-sm border text-[11px] font-medium tabular-nums hover:brightness-110',
+                    TONE_CLASS[status.tone],
+                  )}
+                  onClick={() => onSelect(id)}
+                  {...privatePart}
+                >
+                  <Icon size={12} aria-hidden="true" className="shrink-0" />
+                  {status.badge !== undefined ? (
+                    <span aria-hidden="true" className="shrink-0 leading-none">
+                      {status.badge}
+                    </span>
+                  ) : (
+                    ToneIcon && <ToneIcon size={10} aria-hidden="true" className="shrink-0" />
+                  )}
+                </button>
+              </Tooltip>
+            ) : (
+              <span aria-hidden="true" inert className="block h-[24px] w-[40px]" />
+            )}
+          </span>
+        );
+      })}
+    </div>
+  );
+}
