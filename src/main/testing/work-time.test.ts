@@ -20,8 +20,15 @@ function hashing(times: number): number {
 describe('the speed tests’ clock', () => {
   it('counts the work the thread does: twice the work, about twice the time', () => {
     hashing(1);
-    const once = hashing(4);
-    const twice = hashing(8);
+    // Three rounds, taken in turn (4, 8, 4, 8, 4, 8), and each stretch keeps its lowest reading. Other work on the
+    // computer (shared cache and memory, a host's other guests) only ever adds to a stretch, so the lowest reading is
+    // the one nearest the work alone. Every round always runs, whatever it reads; nothing is tried again.
+    let once = Infinity;
+    let twice = Infinity;
+    for (let round = 0; round < 3; round++) {
+      once = Math.min(once, hashing(4));
+      twice = Math.min(twice, hashing(8));
+    }
     expect(once).toBeGreaterThan(0);
     expect(twice).toBeGreaterThan(1.4 * once);
   });
