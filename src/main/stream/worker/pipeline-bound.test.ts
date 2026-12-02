@@ -1,4 +1,5 @@
 import type * as ChildProcesses from 'node:child_process';
+import type * as Fs from 'node:fs';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -20,6 +21,17 @@ import type { WorkerStatus } from './protocol';
  */
 
 const spawn = vi.hoisted(() => vi.fn());
+// The recording's files, as the pipeline makes them (each one real, in a folder of the test's own).
+const files = vi.hoisted(() => [] as Fs.WriteStream[]);
+vi.mock('node:fs', async (importOriginal) => {
+  const actual = await importOriginal<typeof Fs>();
+  const createWriteStream = ((...args: Parameters<typeof actual.createWriteStream>) => {
+    const file = actual.createWriteStream(...args);
+    files.push(file);
+    return file;
+  }) as typeof actual.createWriteStream;
+  return { ...actual, createWriteStream, default: { ...actual, createWriteStream } };
+});
 vi.mock('node:child_process', async (importOriginal) => {
   const actual = await importOriginal<typeof ChildProcesses>();
   return { ...actual, spawn, default: { ...actual, spawn } };
@@ -72,6 +84,7 @@ afterEach(() => {
     c.stderr.destroy();
   }
   spawn.mockReset();
+  files.length = 0;
   vi.useRealTimers();
   if (dir) rmSync(dir, { recursive: true, force: true });
   dir = '';
@@ -527,6 +540,43 @@ describe('robust27 R27-1: no FFmpeg that ignores SIGTERM outlives the worker, or
     await run.wait(10);
     expect(gone).toBe(true);
     expect(signals).toEqual([[], []]);
+  });
+
+  it('after stop(), waits for the recording’s file to close, even once every child has gone', async () => {
+    const run = await goLive({ record: true });
+    await keyframe(run.encoders()[0]);
+    const file = files.at(-1);
+    if (!file) throw new Error('no recording file');
+    let closed = false;
+    file.once('close', () => {
+      closed = true;
+    });
+    run.p.stop();
+    // Every child goes at once, by itself; the file's close comes from the disk, later.
+    run.encoders()[0]?.end(0);
+    run.try(1, 0).end(0);
+    await run.p.allGone();
+    expect(closed).toBe(true);
+  });
+
+  it('does not kill a child that obeys its SIGTERM in a moment: it is asked at STOP_TERM_MS, before its own 3 s', async () => {
+    const run = await goLive();
+    const connection = run.try(1, 0);
+    const signals: NodeJS.Signals[] = [];
+    const kill = connection.kill.bind(connection);
+    // It ends 0.5 s after its SIGTERM, as an FFmpeg sending its last bytes may.
+    connection.kill = (signal: NodeJS.Signals = 'SIGTERM') => {
+      signals.push(signal);
+      if (signal === 'SIGKILL') return kill(signal);
+      setTimeout(() => {
+        connection.end(0);
+      }, 500);
+      return true;
+    };
+    run.p.stop();
+    await run.wait(STOP_EXIT_MS);
+    expect(signals).toEqual(['SIGTERM']);
+    expect(connection.exitCode).toBe(0);
   });
 
   it('asks by STOP_TERM_MS and kills by STOP_KILL_MS, before worker.ts exits the worker at STOP_EXIT_MS', () => {
