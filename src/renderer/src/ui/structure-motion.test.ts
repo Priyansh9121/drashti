@@ -293,19 +293,54 @@ describe('a stationary pointer is checked against the sheet’s final layout bef
     pointer.stop();
   });
 
+  // Review N1 of s60-motion: a window hears a page's pointer events in its capture phase, from the element under the
+  // pointer; it is never their target, and pointerleave does not bubble to it. Only blur is sent to the window itself.
+  const windowLike = () => {
+    let heard: { type: string; listener: (event: unknown) => void; capture: boolean }[] = [];
+    const win = {
+      addEventListener: (
+        type: string,
+        listener: (event: unknown) => void,
+        options?: boolean | AddEventListenerOptions,
+      ) => {
+        heard.push({
+          type,
+          listener,
+          capture: options === true || (typeof options === 'object' && options.capture === true),
+        });
+      },
+      removeEventListener: (type: string, listener: unknown) => {
+        heard = heard.filter((h) => h.type !== type || h.listener !== listener);
+      },
+    };
+    const send = (type: string, at: unknown, values: Record<string, unknown> = {}, bubbles = true) => {
+      const event = { type, target: at, ...values };
+      for (const h of heard.filter((x) => x.type === type && x.capture)) h.listener(event);
+      if (at === win || bubbles)
+        for (const h of heard.filter((x) => x.type === type && !x.capture)) h.listener(event);
+    };
+    return { win: win as unknown as EventTarget, send, heard: () => heard };
+  };
+
   it('does not invent a hover before a pointer arrives, or retain one after it leaves the window', () => {
-    const target = new EventTarget();
-    const pointer = trackStructuralPointer(target);
+    const { win, send, heard } = windowLike();
+    const pointer = trackStructuralPointer(win);
     const box = { left: 4, right: 224, top: 48, bottom: 611 };
+    const card = new EventTarget();
     expect(pointer.over(box)).toBe(false);
-    point(target, 'pointermove', { pointerType: 'mouse', clientX: 186, clientY: 70.5 });
+    send('pointermove', card, { pointerType: 'mouse', clientX: 186, clientY: 70.5 });
     expect(pointer.over(box)).toBe(true);
-    point(target, 'pointerout', { relatedTarget: null });
+    // Out over the window's edge: pointerout at the card with nothing related, then pointerleave at the card and at each
+    // element above it, up to the page's root.
+    send('pointerout', card, { relatedTarget: null });
+    send('pointerleave', card, { relatedTarget: null }, false);
+    send('pointerleave', document.documentElement, { relatedTarget: null }, false);
     expect(pointer.over(box)).toBe(false);
-    point(target, 'pointermove', { pointerType: 'mouse', clientX: 186, clientY: 70.5 });
-    target.dispatchEvent(new Event('blur'));
+    send('pointermove', card, { pointerType: 'mouse', clientX: 186, clientY: 70.5 });
+    send('blur', win, {}, false);
     expect(pointer.over(box)).toBe(false);
     pointer.stop();
+    expect(heard()).toEqual([]);
   });
 
   it('keeps the physical point when the hovered child is removed during a keyboard close', () => {
@@ -346,6 +381,9 @@ describe('drop feedback is drawn only where the drop will be taken (review S2 of
     }
     override closest(selector: string): Node | null {
       return selector.includes(this.kind) ? this : super.closest(selector);
+    }
+    override hasAttribute(name: string) {
+      return name === this.kind || super.hasAttribute(name);
     }
   }
   beforeEach(() => {
@@ -433,6 +471,36 @@ describe('drop feedback is drawn only where the drop will be taken (review S2 of
   it('hears nothing once the drag is over', () => {
     beginDragFeedback(new Node() as unknown as HTMLElement)();
     expect(heard).toEqual([]);
+  });
+
+  // Review N6 of s60-motion: a mark kept the box its target had as it was drawn.
+  it('keeps the drop mark on its target as the drag scrolls the list under it', () => {
+    const stop = beginDragFeedback(new Node() as unknown as HTMLElement);
+    const card = new Over('data-item-row');
+    fire('dragover', card, true);
+    const [mark] = marks('drop');
+    expect(mark?.style).toMatchObject({ top: '100px', height: '40px' });
+    // Near the list's edge Chromium scrolls it: the card moves up under a stationary pointer.
+    card.top = 60;
+    fire('scroll', new Node(), false);
+    expect(mark?.style).toMatchObject({ top: '60px' });
+    // And as the drag goes on over it, after its list's rows moved without a scroll.
+    card.top = 20;
+    fire('dragover', card, true);
+    expect(marks('drop')).toEqual([mark]);
+    expect(mark?.style).toMatchObject({ top: '20px' });
+    stop();
+  });
+
+  it('leaves a drop by a row to the edge its list draws on the item where that lands', () => {
+    const stop = beginDragFeedback(new Node() as unknown as HTMLElement);
+    const card = new Over('data-item-row');
+    fire('dragover', card, true);
+    fire('drop', card, true);
+    // The hovered card's box is not where the dropped item goes (beside it): useListMotion edges that one as it arrives.
+    expect(marks('drop')).toEqual([]);
+    expect(marks('settle')).toEqual([]);
+    stop();
   });
 });
 
