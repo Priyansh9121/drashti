@@ -8,6 +8,7 @@ import {
   type EventsOutView,
   WORDY_KINDS,
 } from '../../../shared/events-out';
+import { REPORT_PRIVATE_ATTR } from '../../../shared/report-private';
 import { Badge } from '../ui/Badge';
 import { Button } from '../ui/Button';
 import { Dialog } from '../ui/Dialog';
@@ -205,6 +206,19 @@ function Address({
   );
 }
 
+/** A new secret, shown once to copy into the receiver: Report a Problem's picture blanks it (security SEC-5). */
+export function SecretValue({ value }: { value: string }) {
+  return (
+    <code
+      className="min-w-0 flex-1 truncate rounded-sm bg-panel-2 px-2 py-1 text-xs"
+      data-testid="events-secret-value"
+      {...{ [REPORT_PRIVATE_ATTR]: '' }}
+    >
+      {value}
+    </code>
+  );
+}
+
 export function EventsOutDialog() {
   const open = useEventsOut((s) => s.open);
   const view = useEventsOut((s) => s.view);
@@ -258,12 +272,7 @@ function EventsOutForm({ view }: { view: EventsOutView }) {
               {secret.note}
             </p>
             <div className="mt-2 flex items-center gap-2">
-              <code
-                className="min-w-0 flex-1 truncate rounded-sm bg-panel-2 px-2 py-1 text-xs"
-                data-testid="events-secret-value"
-              >
-                {secret.value}
-              </code>
+              <SecretValue value={secret.value} />
               <Button
                 size="sm"
                 data-testid="events-secret-copy"

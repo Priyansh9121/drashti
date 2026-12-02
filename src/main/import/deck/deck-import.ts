@@ -12,7 +12,7 @@ import type { ParsedCue, ParsedMediaRef, ParsedPresentation } from '../model';
 import { mediaRef } from '../model';
 import type { PptxDeck, PptxSlide } from '../pictures';
 import { withZip, writeEntry } from '../zip';
-import { fileNameOf, pathFromReference } from '../media-resolver';
+import { fileNameOf, isNetworkPath, pathFromReference } from '../media-resolver';
 import { realPlaceAsync } from '../../media/contained';
 import type { BakedDeck, BakeFailure, KeynoteMedia } from './bake';
 import { MAX_OFFSET_MS } from './cut';
@@ -139,6 +139,8 @@ function keynoteFor(media: PptxMedia, slide: number, told: readonly KeynoteMedia
  */
 export async function followLink(link: string, deckDir: string): Promise<string> {
   const named = pathFromReference(link);
+  // A link to another computer is never looked at (security PATH-3).
+  if (isNetworkPath(named)) return join(deckDir, fileNameOf(link));
   const full = isAbsolute(named) ? named : resolve(deckDir, named);
   const place = await realPlaceAsync(deckDir, full);
   return place?.inside ? place.path : join(deckDir, fileNameOf(link));

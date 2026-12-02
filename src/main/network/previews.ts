@@ -3,6 +3,7 @@ import { existsSync, mkdirSync, renameSync, rmSync, statSync } from 'node:fs';
 import { constants, setPriority } from 'node:os';
 import { join } from 'node:path';
 import { ffmpegEnv } from '../stream/worker/ffmpeg-env';
+import { libraryInput } from '../media/ffmpeg-input';
 
 /*
  * Small pictures of media for the remote's thumbnails, so a phone on slow
@@ -72,9 +73,8 @@ export class PreviewMaker {
       '-loglevel',
       'error',
       '-y',
-      // Only files may be opened (Session 31).
-      '-protocol_whitelist',
-      'file',
+      // Only files may be opened (Session 31), read only as a picture or a video (security NET-12).
+      ...libraryInput(source.kind),
       // A video's frame from a moment in, past any fade from black.
       ...(source.kind === 'video' ? ['-ss', '0.5'] : []),
       '-i',
