@@ -89,17 +89,22 @@ export async function takeParts(
   return out;
 }
 
-/** A name for a file that is safe on every disk, from a shape's name and the part's own extension. */
+/**
+ * A name for a file that is safe on every disk, from a shape's name and the part's own extension. The fallback (the
+ * operator's deck's name and the part's kind) is made safe and cut the same way, for a shape's name may clean to
+ * nothing ("?"), and a deck's name may be long (hardening's NIT-1 on deckcap-names).
+ */
 function fileName(label: string, part: string, fallback: string): string {
   const ext = extname(part) || '.bin';
-  const base = cutText(
-    (label || fallback)
-      .replace(/[\\/:*?"<>|]|\p{Cc}/gu, ' ')
-      .replace(/\s+/gu, ' ')
-      .trim(),
-    80,
-  );
-  const named = base === '' ? fallback : base;
+  const safe = (text: string) =>
+    cutText(
+      text
+        .replace(/[\\/:*?"<>|]|\p{Cc}/gu, ' ')
+        .replace(/\s+/gu, ' ')
+        .trim(),
+      80,
+    );
+  const named = safe(label) || safe(fallback);
   return named.toLowerCase().endsWith(ext.toLowerCase()) ? named : `${named}${ext}`;
 }
 
