@@ -110,7 +110,7 @@ function library(header: { info: MediaInfo; words: string }) {
     sourceIds: () => [...rows.keys()],
     computer,
     idle: () => true,
-    conversions: conversions as unknown as ProxyDeps['conversions'],
+    conversions,
     kept: {
       load: () => kept,
       save: (value: unknown) => {
