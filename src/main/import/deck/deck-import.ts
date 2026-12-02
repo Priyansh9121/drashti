@@ -92,10 +92,12 @@ export async function takeParts(
 /**
  * A name for a file that is safe on every disk, from a shape's name and the part's own extension. The fallback (the
  * operator's deck's name and the part's kind) is made safe and cut the same way, for a shape's name may clean to
- * nothing ("?"), and a deck's name may be long (hardening's NIT-1 on deckcap-names).
+ * nothing ("?"), and a deck's name may be long (hardening's NIT-1 on deckcap-names). The extension is kept as Drashti
+ * keeps one (MEDIA_EXT_PATTERN): its letters and digits up to the first other character, at most 8, ".bin" when none.
+ * A part is named as the deck's zip likes, so ".mp4:x" would be a hidden stream on Windows (hardening, deckcap-long).
  */
 function fileName(label: string, part: string, fallback: string): string {
-  const ext = extname(part) || '.bin';
+  const ext = `.${/^[A-Za-z0-9]{1,8}/u.exec(extname(part).slice(1))?.[0] ?? 'bin'}`;
   const safe = (text: string) =>
     cutText(
       text
