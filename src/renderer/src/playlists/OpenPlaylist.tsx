@@ -32,7 +32,9 @@ import { SlideView } from '../render/SlideView';
 import { Badge, LiveDot, LiveEdge, MissingBadge } from '../ui/Badge';
 import { Button, IconButton } from '../ui/Button';
 import { cx } from '../ui/cx';
-import { rowTops, slideRows, useLivelyArrival } from '../ui/motion';
+import { settleRow, useLivelyArrival } from '../ui/motion';
+import { newMotionNow } from '../ui/fold';
+import { useListMotion } from '../ui/structure-motion';
 import {
   AlertTriangle,
   ArrowDown,
@@ -700,8 +702,6 @@ function PlaylistItems({ platform, openId, simple }: { platform: string; openId:
   const itemsUnread = usePlaylists((s) => s.unread.itemsOf === openId);
   const arriving = useLivelyArrival(openId);
   const listRef = useRef<HTMLUListElement>(null);
-  /** Where the rows were before a move (Up, Down, Alt+↑ ↓), until the list is drawn in its new order. */
-  const slideFrom = useRef<Map<string, number> | null>(null);
   /** Where the keyboard was before a move, put back in the same commit as the list's new order. */
   const focusFrom = useRef<{ id: string; on: 'item' | 'up' | 'down' } | null>(null);
   /**
@@ -717,10 +717,6 @@ function PlaylistItems({ platform, openId, simple }: { platform: string; openId:
     if (keep) keepFocus(keep.id, keep.on);
     const slide = slideFocus.current;
     if (slide) slide.on = keepSlideFocus(slide.itemId, slide.row, (now) => now === slide.on) ?? slide.on;
-    const before = slideFrom.current;
-    if (!before) return;
-    slideFrom.current = null;
-    slideRows(listRef.current, 'data-item-row', before);
   }, [items]);
   const marked = usePlaylists((s) => s.marked);
   const anchorId = usePlaylists((s) => s.anchorId);
@@ -738,6 +734,12 @@ function PlaylistItems({ platform, openId, simple }: { platform: string; openId:
           : [],
       ),
     [items, byFolder, view, shownFolder],
+  );
+  useListMotion(
+    listRef,
+    rows.map((r) => r.item.id),
+    `${openId}:${shownFolder}`,
+    'data-item-row',
   );
   // A download from a link, just in (Session 54): its card brought into view, never given the keyboard.
   useLandedInView(listRef, rows);
@@ -1396,16 +1398,20 @@ function PlaylistItems({ platform, openId, simple }: { platform: string; openId:
                 ? 'border-dashed border-line-strong!'
                 : 'border-dashed border-warning/70! bg-warning-bg/60';
           const move = (step: -1 | 1, on: 'item' | 'up' | 'down') => {
-            // The rows slide to their new places once the list is drawn in its new order (ui/motion.ts).
-            slideFrom.current = rowTops(listRef.current, 'data-item-row');
+            // Membership uses the new gate. Only this explicit old Up/Down action retains chipless feedback.
             focusFrom.current = { id: item.id, on };
             void moveItemBy(item.id, step).then((moved) => {
               if (!moved) {
-                slideFrom.current = null;
                 focusFrom.current = null;
               }
               if (moved || on === 'item')
                 requestAnimationFrame(() => {
+                  if (moved && newMotionNow() === null) {
+                    const row = listRef.current?.querySelector<HTMLElement>(
+                      `[data-item-row="${CSS.escape(item.id)}"]`,
+                    );
+                    if (row) settleRow(row, true);
+                  }
                   keepFocus(item.id, on);
                 });
             });
@@ -1416,9 +1422,6 @@ function PlaylistItems({ platform, openId, simple }: { platform: string; openId:
               data-item-index={index}
               data-item-row={item.id}
               data-select-id={item.id}
-              // Lively (Session 40): the cards of a playlist just opened arrive one after another (app.css).
-              data-lively={arriving ? 'arrive' : undefined}
-              style={arriving ? ({ '--i': index } as CSSProperties) : undefined}
               className={cx('group relative rounded-md', line)}
               onKeyDown={(e) => {
                 // A key a slide's row has used itself (Part 4b: Alt+↑ ↓ moves the row within its deck) moves no item.
@@ -1430,6 +1433,16 @@ function PlaylistItems({ platform, openId, simple }: { platform: string; openId:
                 move(action === 'moveItemUp' ? -1 : 1, on === 'up' || on === 'down' ? on : 'item');
               }}
             >
+              {/* The arrival belongs to an inert edge, never the row or its show button. */}
+              {arriving && (
+                <ul aria-hidden="true" className="pointer-events-none absolute inset-0">
+                  <li
+                    data-lively="arrive"
+                    style={{ '--i': index } as CSSProperties}
+                    className="absolute inset-0 rounded-md border border-line-strong"
+                  />
+                </ul>
+              )}
               <button
                 type="button"
                 draggable
