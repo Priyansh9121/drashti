@@ -1,5 +1,12 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { blockAsItStands, hearRoom, REST_EDGES_PX, WHOLE_BOX, wholeFitsUnderLive, wholeNeeds } from './live-stand';
+import {
+  blockAsItStands,
+  hearRoom,
+  REST_EDGES_PX,
+  WHOLE_BOX,
+  wholeFitsUnderLive,
+  wholeNeeds,
+} from './live-stand';
 
 /*
  * Whether the LIVE block stands still is judged by its height as it is while it stands (alpha.24, the uilook piece; CI's
