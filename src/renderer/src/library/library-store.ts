@@ -3,6 +3,7 @@ import type { PresentationDoc, PresentationSummary } from '../../../shared/libra
 import type { MediaSummary, PlaylistItemInfo } from '../../../shared/playlists';
 import type { SearchHit, SearchResult } from '../../../shared/search';
 import { isPassageId } from '../../../shared/shastra';
+import { keepRows, keepSame } from './keep-same';
 
 /** A playlist item, with the playlist it is in. */
 export type ShownItem = PlaylistItemInfo & { playlistId: string };
@@ -85,8 +86,14 @@ async function readDoc(id: string): Promise<PresentationDoc | null> {
 
 /** Set what was read for the presentation still chosen: its slides, or that they could not be read. */
 function took(id: string, doc: PresentationDoc | null): void {
-  if (useLibrary.getState().selectedId !== id) return;
-  useLibrary.setState({ doc, unreadId: doc ? null : id });
+  const now = useLibrary.getState();
+  if (now.selectedId !== id) return;
+  // The same presentation read again (each library change, every 2 s during an import) keeps the slides it has where
+  // they are the same (keep-same.ts): only a slide that changed draws its row's picture again.
+  const kept = doc && now.doc?.id === doc.id ? keepSame(now.doc, doc) : doc;
+  const unreadId = kept ? null : id;
+  if (kept === now.doc && unreadId === now.unreadId) return;
+  useLibrary.setState({ doc: kept, unreadId });
 }
 
 /**
@@ -166,9 +173,10 @@ export function clickPresentation(id: string, mods: { toggle: boolean; range: bo
 export async function loadLibrary(): Promise<void> {
   const presentations = await window.drashti.library.listPresentations();
   const ids = new Set(presentations.map((p) => p.id));
-  const { selectedId, marked, anchorId } = useLibrary.getState();
+  const { selectedId, marked, anchorId, presentations: had } = useLibrary.getState();
   useLibrary.setState({
-    presentations,
+    // The rows that are as they were stay the same objects (keep-same.ts).
+    presentations: keepRows(had, presentations),
     marked: marked.filter((id) => ids.has(id)),
     anchorId: anchorId && ids.has(anchorId) ? anchorId : null,
   });
