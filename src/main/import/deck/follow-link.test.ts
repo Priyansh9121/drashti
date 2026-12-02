@@ -47,3 +47,33 @@ describe('a deck’s link to a file on another computer', () => {
     expect(realPlaceAsync).toHaveBeenCalledTimes(1);
   });
 });
+
+/*
+ * A deck's linked video or sound in a folder macOS mounts from another computer when it is opened (security PATH-4,
+ * review2 N05): /net/<host>/… (automount's -hosts map) or /Network/… (its -fstab servers). Never looked at, as a
+ * share is not: a file of its name beside the deck is used. Hosts are made of words here.
+ */
+
+const HOST = ['placeholder', 'host'].join('-');
+
+describe('a deck’s link to a folder macOS mounts from another computer (security PATH-4, review2 N05)', () => {
+  it('is never looked at: a file of its name beside the deck is used', async () => {
+    for (const link of [
+      `/net/${HOST}/share/clip.mp4`,
+      `/NET/${HOST}/share/clip.mp4`,
+      `/Network/Servers/${HOST}/clip.mp4`,
+      `/Users/../net/${HOST}/clip.mp4`,
+      `file:///net/${HOST}/share/clip.mp4`,
+      `${'../'.repeat(64)}net/${HOST}/clip.mp4`,
+    ]) {
+      realPlaceAsync.mockClear();
+      expect(await followLink(link, deckDir), link).toBe(join(deckDir, 'clip.mp4'));
+      expect(realPlaceAsync, link).not.toHaveBeenCalled();
+    }
+  });
+
+  it('while a folder of that name anywhere else is looked at as before', async () => {
+    expect(await followLink('/Users/placeholder/net/clip.mp4', deckDir)).toBe(join(deckDir, 'clip.mp4'));
+    expect(realPlaceAsync).toHaveBeenCalledTimes(1);
+  });
+});

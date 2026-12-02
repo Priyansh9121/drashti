@@ -13,6 +13,7 @@ import { mediaRef } from '../model';
 import type { PptxDeck, PptxSlide } from '../pictures';
 import { withZip, writeEntry } from '../zip';
 import { fileNameOf, isNetworkPath, pathFromReference } from '../media-resolver';
+import { isAutomountPath } from './links';
 import { realPlaceAsync } from '../../media/contained';
 import type { BakedDeck, BakeFailure, KeynoteMedia } from './bake';
 import { MAX_OFFSET_MS } from './cut';
@@ -142,6 +143,8 @@ export async function followLink(link: string, deckDir: string): Promise<string>
   // A link to another computer is never looked at (security PATH-3).
   if (isNetworkPath(named)) return join(deckDir, fileNameOf(link));
   const full = isAbsolute(named) ? named : resolve(deckDir, named);
+  // Nor is one in a folder macOS mounts from another computer when it is opened (security PATH-4, review2 N05).
+  if (isAutomountPath(full)) return join(deckDir, fileNameOf(link));
   const place = await realPlaceAsync(deckDir, full);
   return place?.inside ? place.path : join(deckDir, fileNameOf(link));
 }

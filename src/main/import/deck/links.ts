@@ -155,9 +155,11 @@ function deadIn(
       types.some((type) => RUNS.has(type)) ||
       (external
         ? named.some(which)
-        : // A link inside the deck names one of its parts: one naming the web or a share is a dead end too, and one
-          // to an embedded object Drashti cannot find.
-          named.some(isRemoteTarget) || (types.some((type) => OBJECTS.has(type)) && !named.every(found)));
+        : // A link inside the deck names one of its parts: one naming the web or a share is a dead end too, one to an
+          // embedded object Drashti cannot find, and in a deck from a phone, one naming a place on this computer
+          // instead (security PATH-4, review2 N07).
+          named.some((target) => isRemoteTarget(target) || (which(target) && !namesAPart(target))) ||
+          (types.some((type) => OBJECTS.has(type)) && !named.every(found)));
     if (!dead) continue;
     count++;
     for (const target of targets) {
@@ -211,21 +213,62 @@ function unescaped(s: string): string {
   return s.replace(/%([0-7][0-9a-f])/giu, (_, hex: string) => String.fromCharCode(parseInt(hex, 16)));
 }
 
+/** A target as a URL reader takes it: tabs and newlines dropped, spaces and control characters trimmed. */
+function trimmed(target: string): string {
+  return target.replace(/[\t\n\r]/gu, '').replace(/^[\s\p{Cc}]+|[\s\p{Cc}]+$/gu, '');
+}
+
+/**
+ * A path in a folder macOS mounts from another computer when it is opened (security PATH-4, review2 N05): /net/<host>/…
+ * (automount's -hosts map, when an administrator turns it on) or /Network/… (its -fstab servers). Its first folder is
+ * read as a reader resolves it: in any case, with either slash, "." and ".." resolved; a relative path counts when it
+ * climbs out of its folder to one, as it does from any folder deep enough.
+ */
+export function isAutomountPath(path: string): boolean {
+  const top = /^[\\/]/u.test(path);
+  const steps: string[] = [];
+  let climbs = 0;
+  for (const step of path.split(/[\\/]/u)) {
+    if (step === '' || step === '.') continue;
+    if (step !== '..') steps.push(step);
+    else if (steps.length > 0) steps.pop();
+    else if (!top) climbs++;
+  }
+  return (top || climbs > 0) && /^(?:net|network)$/iu.test(steps[0] ?? '');
+}
+
+/**
+ * One of the deck's own parts, as OPC names it (security PATH-4, review2 N07): a relative reference
+ * (../media/image1.png, or /ppt/media/image1.png from the package's top), never a place on this computer (a drive
+ * path, a path from a drive's top, a file URL or another scheme), however it is read: character references and ASCII
+ * percent escapes decoded (twice over), compatibility characters folded.
+ */
+function namesAPart(target: string): boolean {
+  const decoded = decodeEntities(target);
+  return [target, decoded, decoded.normalize('NFKC')].every((written) => {
+    const once = unescaped(written);
+    return [written, once, unescaped(once)].every(
+      (form) => !/^(?:[a-z][a-z0-9+.-]*:|\\|\/[a-z]:)/iu.test(trimmed(form)),
+    );
+  });
+}
+
 /** A target that is plainly on this computer: a path (no share), a Windows drive path, or a file URL with no host. */
 function plainlyLocal(target: string): boolean {
-  // As a URL reader takes it: tabs and newlines dropped, spaces and control characters trimmed.
-  const t = target.replace(/[\t\n\r]/gu, '').replace(/^[\s\p{Cc}]+|[\s\p{Cc}]+$/gu, '');
+  const t = trimmed(target);
   if (/^[a-z]:/iu.test(t)) return true;
   const scheme = /^([a-z][a-z0-9+.-]*):/iu.exec(t);
-  if (scheme === null) return !isNetworkPath(t);
+  if (scheme === null) return !isNetworkPath(t) && !isAutomountPath(t);
   if ((scheme[1] ?? '').toLowerCase() !== 'file') return false;
   const rest = t.slice(scheme[0].length).replace(/\\/gu, '/');
   const authority = /^\/\/([^/]*)(.*)$/su.exec(rest);
-  if (authority === null) return !isNetworkPath(rest);
+  // A file URL's path is from the top, even written without a slash (file:net/… is file:///net/…).
+  if (authority === null) return !isNetworkPath(rest) && !isAutomountPath(`/${rest}`);
   const host = (authority[1] ?? '').toLowerCase();
-  return (
-    (host === '' || host === 'localhost' || /^[a-z]:$/u.test(host)) && !isNetworkPath(authority[2] ?? '')
-  );
+  const path = authority[2] ?? '';
+  // file://C:/… is a Windows drive's path; macOS's automount folders are only from this computer's own top.
+  if (/^[a-z]:$/u.test(host)) return !isNetworkPath(path);
+  return (host === '' || host === 'localhost') && !isNetworkPath(path) && !isAutomountPath(path);
 }
 
 /**
