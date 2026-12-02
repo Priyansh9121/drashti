@@ -36,7 +36,17 @@ describe('an audio playlist’s track rows name their state as every list’s ro
   it('looks as it did outside forced colours: the same edges and grounds', () => {
     expect(look(trackRowClass({ found: false, marked: false }))).toBe(`${BASE} border-line bg-panel-2`);
     expect(look(trackRowClass({ found: false, marked: true }))).toBe(`${BASE} border-second/70 bg-panel-3`);
-    expect(look(trackRowClass({ found: true, marked: false }))).toBe(`${BASE} border-accent bg-panel-2`);
-    expect(look(trackRowClass({ found: true, marked: true }))).toBe(`${BASE} border-accent bg-panel-2`);
+    // The find box's edge, important (below): nothing else here colours a found track's edge, so it looks the same.
+    expect(look(trackRowClass({ found: true, marked: false }))).toBe(`${BASE} border-accent! bg-panel-2`);
+    expect(look(trackRowClass({ found: true, marked: true }))).toBe(`${BASE} border-accent! bg-panel-2`);
+  });
+
+  it('keeps the find box’s edge round a marked track’s frame in forced colours, as the open playlist does', () => {
+    // OpenPlaylist.tsx gives the row the find box is on `border-accent!`: important, so it wins over the sheet's edge
+    // colour for a marked row (unlayered, not important). The track's was plain, so a marked track the find box was on
+    // showed the frame alone (gate2-triage's N2).
+    const edges = (className: string) => className.split(' ').filter((name) => name.startsWith('border-'));
+    expect(edges(trackRowClass({ found: true, marked: true }))).toEqual(['border-accent!']);
+    expect(edges(trackRowClass({ found: true, marked: false }))).toEqual(['border-accent!']);
   });
 });
