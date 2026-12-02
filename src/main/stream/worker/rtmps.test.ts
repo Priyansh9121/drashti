@@ -47,12 +47,16 @@ const children: ChildProcess[] = [];
 const servers: TlsServer[] = [];
 afterEach(async () => {
   // Each FFmpeg killed and gone before its folder goes, as in pipeline.test.ts (testing/killed-children.ts: at most
-  // 10 s): Windows lets a file go only once the process that had it open has exited.
+  // 10 s): Windows lets a file go only once the process that had it open has exited. The folder is this test's, taken
+  // before the wait, so a late hook never removes the next test's. The retries cover StreamPipeline.stop()'s own
+  // encoder (recording.mkv), which is not in `children` and is killed only 3 s after its input ends. The hook's own
+  // limit (30 s) is above the wait's cap, so the wait can finish.
+  const d = dir;
   const gone = killAndWait(children.splice(0));
   for (const s of servers.splice(0)) s.close();
   await gone;
-  if (dir) rmSync(dir, { recursive: true, force: true, maxRetries: 20, retryDelay: 100 });
-});
+  if (d) rmSync(d, { recursive: true, force: true, maxRetries: 50, retryDelay: 200 });
+}, 30_000);
 
 function freePort(): Promise<number> {
   return new Promise((resolve) => {

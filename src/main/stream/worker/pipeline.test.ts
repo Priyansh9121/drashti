@@ -36,10 +36,12 @@ let dir = '';
 const children: ChildProcess[] = [];
 afterEach(async () => {
   // Each FFmpeg killed and gone before its folder goes (testing/killed-children.ts: at most 10 s), then retries for a
-  // moment more.
+  // moment more. The folder is this test's, taken before the wait, so a late hook never removes the next test's. The
+  // hook's own limit (30 s) is above the wait's cap, so the wait can finish.
+  const d = dir;
   await killAndWait(children.splice(0));
-  if (dir) rmSync(dir, { recursive: true, force: true, maxRetries: 50, retryDelay: 200 });
-});
+  if (d) rmSync(d, { recursive: true, force: true, maxRetries: 50, retryDelay: 200 });
+}, 30_000);
 
 function freePort(): Promise<number> {
   return new Promise((resolve) => {
