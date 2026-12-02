@@ -4,8 +4,12 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { StreamProfile } from '../../shared/stream';
+import { keyInAddress } from '../../shared/stream-schema';
+import { openDatabase } from '../db/database';
+import { StreamProfileRepo } from '../db/stream-profiles';
 import { type SecureStorage, StreamKeyStore } from './key-store';
 import { StreamService, type StreamServiceDeps } from './stream-service';
+import { connectionArgs } from './worker/pipeline';
 
 /*
  * Going live checks every address again as Stream settings check one typed in (security PROC-1): the library's
@@ -35,8 +39,14 @@ afterEach(() => {
   rmSync(dir, { recursive: true, force: true });
 });
 
-/** A stream service whose active profile is `profile`, every key saved, and a worker that only records. */
-function serviceFor(profile: StreamProfile) {
+/**
+ * A stream service whose active profile is `profile` (kept in `profiles`: as it is, unless given), every key saved,
+ * and a worker that only records.
+ */
+function serviceFor(
+  profile: StreamProfile,
+  profiles: Pick<StreamProfileRepo, 'get' | 'list'> = { get: () => profile, list: () => [profile] },
+) {
   const keys = new StreamKeyStore(join(dir, 'stream-keys.json'), storage);
   for (const id of [profile.id, ...profile.more.map((d) => d.id)]) keys.set(id, 'made-up');
   const sent: unknown[] = [];
@@ -58,7 +68,7 @@ function serviceFor(profile: StreamProfile) {
     mediaAccess: () => 'granted',
     askMediaAccess: vi.fn(() => Promise.resolve(true)),
     fakeDevices: false,
-    profiles: { get: () => profile, list: () => [profile] },
+    profiles,
     settings: { get: (key: string) => (key === 'stream.profileId' ? profile.id : undefined), set: vi.fn() },
     screens: { streamGroup: () => 'stream' },
     keys,
@@ -119,5 +129,78 @@ describe('going live with the library’s addresses (security PROC-1)', () => {
     );
     stream.end();
     stream.close();
+  });
+});
+
+/*
+ * A key the operator moves out of a saved address into Stream key (hardening's SEC-2 notice, the lead's N08): Move
+ * only changes the form (StreamSettings.tsx), and Save key saves the key alone. With the form left unsaved, the saved
+ * address still ended with the key, and going live sent it twice (address/key, then the key as its play path): a
+ * visible Go Live failure. The address is saved without it with the key.
+ */
+describe('a key moved out of a saved address into Stream key, the form left unsaved (N08)', () => {
+  // Put together here so no key-shaped text is kept in the repository (the secret scan).
+  const KEY = ['placeholder', 'pasted', 'key'].join('-');
+  const OWN = 'rtmps://a.rtmps.youtube.com/live2';
+  const OTHER = 'rtmp://127.0.0.1:1935/live2';
+
+  /** The profile saved with the key on the end of its own address, or another place's, and its service. */
+  function savedWithKey(on: 'own' | 'other') {
+    const db = openDatabase(':memory:');
+    const repo = new StreamProfileRepo(db, () => true);
+    const id = repo.create({
+      name: 'Placeholder profile',
+      url: on === 'own' ? `${OWN}/${KEY}` : OWN,
+      preset: 'good',
+      camera: null,
+      sound: null,
+      soundDelayMs: 0,
+      mixOwnSound: false,
+      more: [{ url: on === 'other' ? `${OTHER}/${KEY}` : OTHER }],
+    });
+    const profile = repo.get(id);
+    if (!profile) throw new Error('the profile was not saved');
+    return { db, repo, profile, ...serviceFor(profile, repo) };
+  }
+
+  /** How many times each place's FFmpeg is given the key, in what going live sent: the profile's own first. */
+  function keyTimes(sent: readonly unknown[]): number[] {
+    const live = sent.find((m) => (m as { type?: string }).type === 'live') as
+      | { url: string; key: string; more: { url: string; key: string }[] }
+      | undefined;
+    if (!live) return [];
+    const times = (c: { url: string; key: string }) =>
+      connectionArgs(c.url, c.key, null).filter((a) => a.includes(KEY)).length;
+    return [live, ...live.more].map(times);
+  }
+
+  it('sends the key once, moved from the profile’s own address or another place’s', () => {
+    for (const on of ['own', 'other'] as const) {
+      const { db, repo, profile, stream, sent } = savedWithKey(on);
+      // Move: the key the saved address ends with, into its place's Stream key field; then only Save key.
+      const place = on === 'own' ? undefined : profile.more[0]?.id;
+      const found = keyInAddress(on === 'own' ? profile.url : (profile.more[0]?.url ?? ''));
+      expect(found?.key, on).toBe(KEY);
+      expect(stream.setKey(profile.id, found?.key, place), on).toMatchObject({ ok: true });
+      expect(stream.goLive(), on).toMatchObject({ ok: true });
+      expect(keyTimes(sent), on).toEqual(on === 'own' ? [1, 0] : [0, 1]);
+      // Saved: each address without the key, the other place still itself (its id kept, and with it its key).
+      expect(repo.get(profile.id), on).toMatchObject({
+        url: OWN,
+        more: [{ id: profile.more[0]?.id, url: OTHER }],
+      });
+      stream.end();
+      stream.close();
+      db.close();
+    }
+  });
+
+  it('leaves the saved address as it is when the key saved is not the one it ends with', () => {
+    const { db, repo, profile, stream } = savedWithKey('own');
+    const typed = ['placeholder', 'other', 'typed', 'key'].join('-');
+    expect(stream.setKey(profile.id, typed)).toMatchObject({ ok: true });
+    expect(repo.get(profile.id)?.url).toBe(`${OWN}/${KEY}`);
+    stream.close();
+    db.close();
   });
 });
