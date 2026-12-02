@@ -31,12 +31,21 @@ const css = source.replace(/\/\*[\s\S]*?\*\//gu, '');
 const SCOPE = ":root[data-window-look='depth']";
 const OUTER = '@media not (forced-colors: active)';
 
-/** The text inside the one outer block, or '' when the file is not that block alone. */
+/**
+ * The text inside the one outer block, or '' when the file is not that block alone: the brace that closes the block
+ * OUTER opens must be the file's last character, so a rule written after it (which forced colours would draw) fails.
+ */
 function innerOf(sheet: string): string {
   const text = sheet.trim();
   if (!text.startsWith(OUTER)) return '';
   const open = text.indexOf('{');
-  return text.endsWith('}') ? text.slice(open + 1, -1) : '';
+  let depth = 0;
+  for (let i = open; i < text.length; i++) {
+    if (text[i] === '{') depth += 1;
+    if (text[i] === '}') depth -= 1;
+    if (depth === 0) return i === text.length - 1 ? text.slice(open + 1, i) : '';
+  }
+  return '';
 }
 const inner = innerOf(css);
 
