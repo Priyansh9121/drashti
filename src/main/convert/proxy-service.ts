@@ -64,6 +64,12 @@ export interface ProxyDeps {
   kept: { load(): unknown; save(value: unknown): void };
 }
 
+/**
+ * The longest the idle scan's own changes wait to be written (review3/video4k's N3 on N34): together, not once or twice
+ * per video, which wrote about N² × 250 B for N videos in a first scan. A copy's own changes are written at once.
+ */
+const SCAN_SAVE_MS = 30_000;
+
 /** Automatic copies are speculative until the idle header read establishes that this source is oversized. */
 export class ProxyService {
   private readonly entries = new Map<string, ProxyEntry>();
@@ -71,6 +77,9 @@ export class ProxyService {
   private timer: ReturnType<typeof setInterval> | null = null;
   private working = false;
   private closed = false;
+  /** The idle scan changed the list since it was last written (SCAN_SAVE_MS); when it was last written. */
+  private unsaved = false;
+  private savedAt = 0;
   constructor(private readonly deps: ProxyDeps) {
     this.work = join(deps.mediaDir, 'video-proxy-work');
     // Only unpublished intermediates live here; registered immutable files live in the hash-named media folders.
@@ -171,6 +180,7 @@ export class ProxyService {
   }
   private keep(): boolean {
     if (this.closed) return true;
+    this.savedAt = Date.now();
     try {
       this.deps.kept.save(
         [...this.entries.values()].map((entry) => ({
@@ -189,6 +199,7 @@ export class ProxyService {
           gate: entry.gate,
         })),
       );
+      this.unsaved = false;
       return true;
     } catch {
       return false;
@@ -299,6 +310,7 @@ export class ProxyService {
   }
   private async step(): Promise<void> {
     if (this.closed || this.working || !this.deps.idle() || !this.active()) return;
+    if (this.unsaved && Date.now() - this.savedAt >= SCAN_SAVE_MS) this.keep();
     this.working = true;
     try {
       let found: ProxyEntry | undefined;
@@ -323,7 +335,7 @@ export class ProxyService {
           if (!this.available(row) || row.playable === false) continue;
           found = this.newEntry(id, row.sha256 ?? '');
           this.entries.set(id, found);
-          this.keep();
+          this.unsaved = true;
           break;
         }
       }
@@ -419,7 +431,7 @@ export class ProxyService {
         snapshot.state = 'not-needed';
         snapshot.readyMediaId = snapshot.mediaId;
         snapshot.note = null;
-        this.keep();
+        this.unsaved = true;
         return;
       }
       try {
