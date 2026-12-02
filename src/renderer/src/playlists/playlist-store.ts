@@ -500,6 +500,29 @@ export async function openPlaylist(id: string): Promise<void> {
   await loadItems();
 }
 
+/**
+ * A plain click on a playlist in the tree. The one already open only goes back to its top folder, as opening it would
+ * (review3's N1 on F2, alpha.27): its items stay as they are, so its presentations' slides are not let go and read again
+ * ("Reading its slides…" meanwhile). One whose items could not be read is opened again, so the click still tries again.
+ */
+export async function clickPlaylist(id: string): Promise<void> {
+  const { openId, unread } = usePlaylists.getState();
+  if (openId === id && unread.itemsOf !== id) {
+    usePlaylists.setState((s) => ({
+      selectedNodeId: id,
+      folder: '',
+      marked: s.marked.length === 0 ? s.marked : [],
+      anchorId: null,
+    }));
+    // Still opened, as far as Main knows: it stays this week's, so output nodes copy its media ahead (netrelay3's N1).
+    void api()
+      .opened(id)
+      .catch(() => undefined);
+    return;
+  }
+  await openPlaylist(id);
+}
+
 export function closePlaylist(): void {
   usePlaylists.setState({ openId: null, items: [], folder: '', marked: [], anchorId: null, renaming: null });
   // None open now: Simple Mode would take a new playlist (Session 55, Part 18).

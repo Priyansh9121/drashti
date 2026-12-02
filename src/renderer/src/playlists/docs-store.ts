@@ -7,10 +7,12 @@ import { keepSame } from '../library/keep-same';
 import { keepSlides } from '../library/keep-slides';
 
 /*
- * The slides of the presentations the middle shows as rows (Session 55, Part 4): the open playlist's presentations and
- * passages, a Repeat Slides playlist's steps, and the library's chosen presentation. Each read once, by its id, and read
- * again when the library changes (an import, a save in Edit slides, a passage's text loaded again, a playlist changed
- * for a Repeat Slides playlist's steps). Null: it could not be read (the rows say so, with Try again).
+ * The slides of the presentations the open playlist shows as rows (Session 55, Part 4): its presentations and passages,
+ * and a Repeat Slides playlist's steps. Only lists that hold a doc read it, and it is let go once none holds it (F2,
+ * alpha.27; the library's chosen presentation is not here: LibraryRows reads its own, library-store). Each is read once,
+ * by its id, and read again when the library changes (an import, a save in Edit slides, a passage's text loaded again,
+ * a playlist changed for a Repeat Slides playlist's steps). Null: it could not be read (the rows say so, with Try
+ * again).
  */
 
 interface DocsView {
