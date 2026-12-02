@@ -32,12 +32,13 @@ const SCOPE = ":root[data-window-look='depth']";
 const OUTER = '@media not (forced-colors: active)';
 
 /** The text inside the one outer block, or '' when the file is not that block alone. */
-const inner = (() => {
-  const text = css.trim();
+function innerOf(sheet: string): string {
+  const text = sheet.trim();
   if (!text.startsWith(OUTER)) return '';
   const open = text.indexOf('{');
   return text.endsWith('}') ? text.slice(open + 1, -1) : '';
-})();
+}
+const inner = innerOf(css);
 
 /** Split at commas outside brackets. */
 function topLevel(list: string): string[] {
@@ -432,6 +433,19 @@ describe('B · Depth: styles/look-depth.css', () => {
     expect(rules.length).toBeGreaterThan(10);
     const outside = rules.flatMap((r) => topLevel(r.selector).filter((s) => !s.startsWith(SCOPE)));
     expect(outside).toEqual([]);
+  });
+
+  it('counts a rule written after the forced-colours block as outside it: forced colours would draw that one', () => {
+    const rule = `${SCOPE} a { color: red; }`;
+    expect(innerOf(`${OUTER} {\n  ${rule}\n}\n`), 'the block alone').toBe(`\n  ${rule}\n`);
+    expect(
+      innerOf(`${OUTER} {\n  ${rule}\n}\n${SCOPE} b { border-color: transparent; }\n`),
+      'a rule after it',
+    ).toBe('');
+    expect(
+      innerOf(`${OUTER} {\n  ${rule}\n}\n@media print {\n  ${rule}\n}\n`),
+      'a second block after it',
+    ).toBe('');
   });
 
   it('draws no new way: no gradient, blur, glow, backdrop filter, layer, animation or timing of its own', () => {
