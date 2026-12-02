@@ -52,8 +52,12 @@ const squareSizes: Record<ButtonSize, string> = {
   xxl: 'h-24 w-24 rounded-xl [--glow-spread:-18px]',
 };
 
+/*
+ * Disabled: faded to 40 %; in forced colours (a contrast theme) the theme's own colour for what can't be used, GrayText,
+ * on its words and edge at full strength instead, so it reads as disabled and stays legible (alpha.27, ui3's N1).
+ */
 const base =
-  'inline-flex shrink-0 select-none items-center justify-center border disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:brightness-100';
+  'inline-flex shrink-0 select-none items-center justify-center border disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:brightness-100 forced-colors:disabled:opacity-100 forced-colors:disabled:text-[GrayText] forced-colors:disabled:border-[GrayText]';
 /** The primary and the strong secondary speak up: bold words. Every other button is medium. */
 const weight = (variant: ButtonVariant) =>
   variant === 'primary' || variant === 'strong' ? 'font-bold' : 'font-medium';
