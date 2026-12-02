@@ -95,12 +95,14 @@ describe("one of this computer's screens showing", () => {
     const snapshot: ScreensSnapshot = { ...setup([]), groups: [], status: [] };
     groups.forEach((g, gi) => {
       const own = setup(g.screens);
+      const [group] = own.groups;
+      if (!group) throw new Error('setup() makes one group');
       const groupId = `g${String(gi)}`;
       snapshot.groups.push({
-        ...own.groups[0],
+        ...group,
         id: groupId,
         role: g.role,
-        screens: own.groups[0].screens.map((s) => ({ ...s, id: `${groupId}-${s.id}`, groupId })),
+        screens: group.screens.map((s) => ({ ...s, id: `${groupId}-${s.id}`, groupId })),
       });
       snapshot.status.push(...own.status.map((st) => ({ ...st, screenId: `${groupId}-${st.screenId}` })));
     });
