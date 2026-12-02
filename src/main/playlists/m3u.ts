@@ -48,7 +48,12 @@ function localPath(entry: string, file: string): string | null {
     }
   }
   if (/^[a-z][a-z0-9+.-]*:/iu.test(entry) || entry.startsWith('//')) return null;
-  if (entry.startsWith('/')) return posix.normalize(entry);
+  if (entry.startsWith('/')) {
+    // Not one that is a share to Windows: /\host\share\… (or /./\…, /../\…) and /\?\UNC\… open \\?\UNC\host\…
+    // there (security, review3 M1).
+    const path = posix.normalize(entry);
+    return isNetworkPath(path) ? null : path;
+  }
   // A drive-relative Windows path is not absolute; it must never silently name a file in Main’s cwd.
   if (/^[a-z]:/iu.test(entry)) return null;
   const paths = windowsPath(file) ? win32 : posix;
