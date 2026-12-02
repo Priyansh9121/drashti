@@ -18,6 +18,7 @@ import type { BakedDeck, BakeFailure, KeynoteMedia } from './bake';
 import { MAX_OFFSET_MS } from './cut';
 import { type Baker, movieChoice } from './plan';
 import { type PptxMedia, stepOfGroup } from './pptx-deck';
+import { type FreeBytes, removeTaken, roomFor } from './parts-room';
 
 /*
  * A deck shown as it was, as the import writes it (Session 54, C2): one slide per shown slide, holding ONE picture
@@ -44,29 +45,46 @@ interface Taken {
   durationMs: number | null;
 }
 
-/** The parts of a deck, taken out into `dir` under readable names: each part once. */
+/**
+ * The parts of a deck, taken out into `dir` under readable names: each part once. Only with room for them all,
+ * beside the 2 GB kept free, and nothing left half done when it fails (security PATH-5: ./parts-room.ts).
+ */
 export async function takeParts(
   deckFile: string,
   wanted: ReadonlyMap<string, string>,
   dir: string,
+  options: { freeBytes?: FreeBytes } = {},
 ): Promise<Map<string, string>> {
   await mkdir(dir, { recursive: true });
   const out = new Map<string, string>();
   const used = new Set<string>();
-  await withZip(deckFile, async (entries, fh) => {
-    for (const entry of entries) {
-      const name = wanted.get(entry.name);
-      if (name === undefined || entry.isDirectory) continue;
-      // Each its own name in the folder (two videos may be called alike).
-      let file = name;
-      for (let n = 2; used.has(file.toLowerCase()); n++)
-        file = `${basename(name, extname(name))} ${String(n)}${extname(name)}`;
-      used.add(file.toLowerCase());
-      const target = join(dir, file);
-      await writeEntry(fh, entry, target);
-      out.set(entry.name, target);
-    }
-  });
+  const written: string[] = [];
+  try {
+    await withZip(deckFile, async (entries, fh) => {
+      const taking = entries.filter((entry) => !entry.isDirectory && wanted.has(entry.name));
+      // Each part stops at the size the deck gives it, so these sizes are all it can write.
+      let left = taking.reduce((sum, entry) => sum + entry.size, 0);
+      for (const entry of taking) {
+        const name = wanted.get(entry.name) ?? entry.name;
+        // Each its own name in the folder (two videos may be called alike).
+        let file = name;
+        for (let n = 2; used.has(file.toLowerCase()); n++)
+          file = `${basename(name, extname(name))} ${String(n)}${extname(name)}`;
+        used.add(file.toLowerCase());
+        // Room for this part and the rest: before the first, before a byte is written; before each after it, as
+        // something else may be filling the disk meanwhile.
+        roomFor(deckFile, left, dir, options.freeBytes);
+        const target = join(dir, file);
+        written.push(target);
+        await writeEntry(fh, entry, target);
+        out.set(entry.name, target);
+        left -= entry.size;
+      }
+    });
+  } catch (error) {
+    await removeTaken(written);
+    throw error;
+  }
   return out;
 }
 
