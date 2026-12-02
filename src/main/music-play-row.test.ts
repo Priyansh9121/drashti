@@ -4,7 +4,7 @@ import { inflateSync } from 'node:zlib';
 import { describe, expect, it } from 'vitest';
 
 /*
- * Audio's row "Play the music" and the room for Play's and Pause's words (music/PlayPauseButton.tsx; skips.spec.ts:286,
+ * Audio's row "Play the music" and the room for Play's and Pause's words (music/play-words.ts; skips.spec.ts:286,
  * the lead's ruling A, 2 Dec 2026). Below the row's width with its words, the button is its icon; at or above it, its
  * words show as before. So each word's room must be the row's own width with that word, from the window's own font,
  * and only a step over it: a room under it leaves loop and shuffle on a line of their own at 1024 wide beside the tool
@@ -23,7 +23,7 @@ const FONT = join(
   'files',
   'noto-sans-latin-500-normal.woff',
 );
-const BUTTON = readFileSync(join(ROOT, 'src', 'renderer', 'src', 'music', 'PlayPauseButton.tsx'), 'utf8');
+const WORDS = readFileSync(join(ROOT, 'src', 'renderer', 'src', 'music', 'play-words.ts'), 'utf8');
 const PANEL = readFileSync(join(ROOT, 'src', 'renderer', 'src', 'music', 'MusicPanel.tsx'), 'utf8');
 
 /** A word's advance at this size in the WOFF 1.0 font (its hmtx through its cmap's format 4 table). */
@@ -85,13 +85,13 @@ const ROW_BUT_THE_BUTTON = 32 + 32 + (28 + 4 + 28) + (28 + 4 + 28) + 4 * 4;
 const BUTTON_BUT_THE_WORDS = 2 + 2 * 12 + 16 + 6;
 const REM = 16;
 
-/** Each word's room as PlayPauseButton.tsx gives it, in px, checked against the classes written out there. */
+/** Each word's room as play-words.ts gives it, in px, checked against the classes written out there. */
 function roomOf(word: 'Pause' | 'Play'): number {
-  const found = new RegExp(`${word}: \\{\\s*room: '([0-9.]+)rem'`, 'u').exec(BUTTON);
-  if (!found?.[1]) throw new Error(`no room for ${word} in PlayPauseButton.tsx`);
+  const found = new RegExp(`${word}: \\{\\s*room: '([0-9.]+)rem'`, 'u').exec(WORDS);
+  if (!found?.[1]) throw new Error(`no room for ${word} in play-words.ts`);
   const rem = found[1];
   for (const cls of [`@max-[${rem}rem]/music-row:sr-only`, `@max-[${rem}rem]/music-row:w-8`])
-    expect(BUTTON, `${word}'s ${cls} written out whole`).toContain(cls);
+    expect(WORDS, `${word}'s ${cls} written out whole`).toContain(cls);
   return parseFloat(rem) * REM;
 }
 
@@ -119,7 +119,24 @@ describe('Audio’s row “Play the music” and the room for Play’s and Pause
   it('the row is the container, with the parts the widths above count', () => {
     expect(PANEL).toContain('className={`${MUSIC_ROW} flex flex-wrap items-center gap-1`}');
     expect(PANEL).toContain('<SkipButtons layer="audio" shown={isShownPlaying ? skips : null} compact />');
-    expect(PANEL).toMatch(/<PlayPauseButton\s+word="Pause"/u);
-    expect(PANEL).toMatch(/<PlayPauseButton\s+word="Play"/u);
   });
+
+  for (const word of ['Pause', 'Play'] as const)
+    it(`${word} in MusicPanel.tsx: a show control named ${word}, its square and its words by its room, its tooltip only while they are hidden`, () => {
+      const at = PANEL.indexOf(
+        `<Tooltip content="${word}" describes={false} onlyWhen={() => wordsHidden(playWords.current)}>`,
+      );
+      expect(at, `${word}'s tooltip`).toBeGreaterThan(-1);
+      const button = PANEL.slice(at, PANEL.indexOf('</Tooltip>', at));
+      for (const part of [
+        '<Button',
+        'variant="secondary"',
+        'instant',
+        `aria-label="${word}"`,
+        `className={PLAY_WORDS.${word}.square}`,
+        `data-testid="music-${word.toLowerCase()}"`,
+        `<span ref={playWords} className={PLAY_WORDS.${word}.words}>`,
+      ])
+        expect(button, `${word}: ${part}`).toContain(part);
+    });
 });
