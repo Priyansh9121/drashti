@@ -177,10 +177,13 @@ function trimmed(target: string): string {
 /**
  * A path in a folder macOS mounts from another computer when it is opened (security PATH-4, review2 N05): /net/<host>/…
  * (automount's -hosts map, when an administrator turns it on) or /Network/… (its -fstab servers). Its first folder is
- * read as a reader resolves it: in any case, with either slash, "." and ".." resolved; a relative path counts when it
- * climbs out of its folder to one, as it does from any folder deep enough.
+ * read as a reader resolves it: in any case, with either slash, "." and ".." resolved. A relative path counts when it
+ * climbs out of its folder to one, from a folder of any depth: a deck's links part cannot know its deck's folder
+ * (rmaudit NIT-1, by decision). A share's path (isNetworkPath) names a host, never a folder at this computer's top
+ * (rmaudit NIT-2).
  */
 export function isAutomountPath(path: string): boolean {
+  if (isNetworkPath(path)) return false;
   const top = /^[\\/]/u.test(path);
   const steps: string[] = [];
   let climbs = 0;
@@ -219,7 +222,8 @@ function plainlyLocal(target: string): boolean {
   const rest = t.slice(scheme[0].length).replace(/\\/gu, '/');
   const authority = /^\/\/([^/]*)(.*)$/su.exec(rest);
   // A file URL's path is from the top, even written without a slash (file:net/… is file:///net/…).
-  if (authority === null) return !isNetworkPath(rest) && !isAutomountPath(`/${rest}`);
+  if (authority === null)
+    return !isNetworkPath(rest) && !isAutomountPath(rest.startsWith('/') ? rest : `/${rest}`);
   const host = (authority[1] ?? '').toLowerCase();
   const path = authority[2] ?? '';
   // file://C:/… is a Windows drive's path; macOS's automount folders are only from this computer's own top.
