@@ -893,7 +893,13 @@ test('the presenter’s remote: a PDF put up from its playlist with its notes on
     const u = upright.page;
     await expect(u.getByTestId('remote')).toHaveAttribute('data-layout', 'wide');
     await expect(u.getByTestId('remote-side-library')).toHaveCount(0);
+    // Paired before the PDF went up, with nothing live, it opened the first playlist (remote-store.ts readPlaylists:
+    // its own choice, else the live one, else the first), the show's, which has no PowerPoint or PDF; only when its
+    // first read came after the phone put the PDF up did it open the presenter's (gate4's A6 on CI's Mac: not on either
+    // attempt). The presenter picks theirs, as the Phones test's tablet does.
+    await u.getByTestId('remote-playlist').selectOption(list.playlistId);
     await expect(u.getByTestId('remote-items')).toBeVisible();
+    await expect(u.getByTestId('remote-items')).toContainText('Placeholder presenter PDF');
   } finally {
     for (const d of [phone, sideways, upright]) await d.close();
   }
