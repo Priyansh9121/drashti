@@ -285,7 +285,7 @@ describe('a fade’s two gains read from the recording (S5)', () => {
       const { misses } = gainsOf(ramp(late));
       expect(misses.length, String(late)).toBeGreaterThan(0);
       expect(
-        misses.filter((m) => !/halfway/u.test(m)),
+        misses.filter((m) => !m.includes('halfway')),
         String(late),
       ).toEqual([]);
     }
