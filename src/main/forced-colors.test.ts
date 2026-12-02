@@ -166,3 +166,33 @@ describe('the time bar in forced colours (F6)', () => {
     expect(parts.head['border-color'], 'the head stands off the highlight it sits on').toBe('Canvas');
   });
 });
+
+/*
+ * F7 · Adjust the picture…'s corner handles: Tab reaches each, and its focus was a change of stroke between two of the
+ * appearance's colours with the outline taken away (focus:outline-none), so in a contrast theme the keyboard's place
+ * on a corner could not be told. In forced colours the handles are drawn in the theme's colours, and the one the
+ * keyboard is on has a thicker stroke in the theme's highlight and an outline of it round it: three signs, never the
+ * colour alone (2.4.7).
+ */
+describe('Adjust the picture…’s corner handles in forced colours (F7)', () => {
+  const rules = forcedRules('screens/adjust-picture-forced-colors.css');
+  sheetChecks('screens/AdjustPicture.tsx', 'screens/adjust-picture-forced-colors.css', rules);
+  const HANDLE = "circle[data-corner][role='button']";
+
+  it('finds the handles by what they already are: circles with a corner, reached with Tab', () => {
+    expect(read('screens/AdjustPicture.tsx')).toMatch(
+      /<circle[^>]*\sdata-corner=\{i\}\s+role="button"\s+tabIndex=\{0\}/u,
+    );
+  });
+
+  it('draws them in the theme’s colours, the focused one thicker, in its highlight and outlined', () => {
+    const rest = block(rules, HANDLE);
+    const focused = { ...rest, ...block(rules, `${HANDLE}:focus-visible`) };
+    expect(rest['forced-color-adjust']).toBe('none');
+    expect([rest['fill'], rest['stroke']]).toEqual(['Canvas', 'CanvasText']);
+    expect(focused['stroke']).toBe('Highlight');
+    expect(Number(focused['stroke-width']), 'thicker than the 3 of AdjustPicture.tsx').toBeGreaterThan(3);
+    expect(focused['outline']).toBe('2px solid Highlight');
+    expect(focused['outline-offset']).toBe('2px');
+  });
+});
