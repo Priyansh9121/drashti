@@ -135,3 +135,82 @@ describe('a reference to a file on another computer (security PATH-3)', () => {
       expect(isNetworkPath(pathFromReference(local))).toBe(false);
   });
 });
+
+describe('a file URL whose path starts with "?" (security PATH-4, review2 N4)', () => {
+  // file:/\\?\UNC\host\…: a URL reader reads its path as "/" and the rest as a query; one that keeps the backslashes
+  // reads \\?\UNC\…, the long name of a share. Neither is a file of this computer's: it is never looked at, on any
+  // system, and a file of its name nearby is used, as for a share (PATH-3). Hosts are made of words here.
+  const B = '\\';
+  const HOST = ['placeholder', 'host'].join('-');
+  const longName = (sep: string, ...path: string[]): string => ['', '', '?', ...path].join(sep);
+  const STARTS_WITH_QUERY: Record<string, string> = {
+    'review2’s own: file:/ then \\\\?\\UNC\\…': `file:/${longName(B, 'UNC', HOST, 'share', 'Loop.mov')}`,
+    'with slashes': `file:/${longName('/', 'UNC', HOST, 'share', 'Loop.mov')}`,
+    'after one slash': `file:${['', '?', 'UNC', HOST, 'share', 'Loop.mov'].join('/')}`,
+    'right after file:': `file:${['?', 'UNC', HOST, 'share', 'Loop.mov'].join(B)}`,
+    'slashes and backslashes mixed': `file:${B}/${B}?${B}${['UNC', HOST, 'share', 'Loop.mov'].join('/')}`,
+    'after three backslashes': `file:${B}${longName(B, 'UNC', HOST, 'share', 'Loop.mov')}`,
+    'unc in lower case': `file:/${longName(B, 'unc', HOST, 'share', 'Loop.mov')}`,
+    'escaped as %3F': `file:${['', '', '', '%3F', 'UNC', HOST, 'share', 'Loop.mov'].join('/')}`,
+    'escaped throughout': `file:/${['', '', '%3F', 'UNC', HOST, 'share', 'Loop.mov'].join('%5C')}`,
+    'with a tab in it': `file:/${B}\t${longName(B, 'UNC', HOST, 'share', 'Loop.mov').slice(1)}`,
+    'after localhost': `file://localhost${['', '?', 'UNC', HOST, 'share', 'Loop.mov'].join('/')}`,
+    'the long name of a drive path': `file:/${longName(B, 'C:', 'Media', 'Loop.mov')}`,
+  };
+
+  it.each(Object.entries(STARTS_WITH_QUERY))(
+    'is never looked at, and a file of its name nearby is used: %s',
+    (_, reference) => {
+      const nearby = join('/drop', 'Loop.mov');
+      const asked: string[] = [];
+      const isFile = (path: string) => {
+        asked.push(path);
+        return path === nearby;
+      };
+      expect(isNetworkPath(pathFromReference(reference))).toBe(true);
+      expect(resolveMedia(reference, { nearby: ['/drop'], byName: new Map(), isFile })).toEqual({
+        path: nearby,
+        how: 'nearby',
+        alternatives: 0,
+      });
+      expect(asked).toEqual([nearby]);
+      expect(fileNameOf(reference)).toBe('Loop.mov');
+    },
+  );
+
+  it('counts a path that starts with "?", or a device name that lost a separator, as no file here', () => {
+    for (const path of [
+      ['?', 'UNC', HOST, 'share', 'Loop.mov'].join(B),
+      ['', '?', 'UNC', HOST, 'share', 'Loop.mov'].join(B),
+      ['', '?', 'UNC', HOST, 'share', 'Loop.mov'].join('/'),
+      ['?', 'C:', 'Media', 'Loop.mov'].join(B),
+      ['', '.', 'UNC', HOST, 'share', 'Loop.mov'].join(B),
+      ['', '.', 'UNC', HOST, 'share', 'Loop.mov'].join('/'),
+    ])
+      expect(isNetworkPath(path), path).toBe(true);
+  });
+
+  it('still uses this computer’s own files at their original path: file URLs, drive paths, Mac paths', () => {
+    for (const reference of [
+      pathToFileURL(resolve('/Users/op/Movies/Loop One.mov')).href,
+      pathToFileURL(resolve('/Users/op/Why?/Loop.mov')).href,
+      pathToFileURL(resolve('/Users/op/.hidden/Loop.mov')).href,
+      'file:///C:/Media/Loop.mov',
+      'file://localhost/Users/op/Movies/Loop.mov',
+      'C:\\Media\\Loop.mov',
+      'C:/Media/Loop.mov',
+      '/Volumes/USB/Loop.mov',
+      '/Users/op/Documents/Why%3F/Loop.mov',
+      '~/Movies/Loop.mov',
+      './Media/Loop.mov',
+      'Loop.mov',
+    ]) {
+      const original = pathFromReference(reference);
+      expect(isNetworkPath(original), reference).toBe(false);
+      expect(
+        resolveMedia(reference, { nearby: ['/drop'], byName: new Map(), isFile: files(original) }),
+        reference,
+      ).toEqual({ path: original, how: 'original', alternatives: 0 });
+    }
+  });
+});

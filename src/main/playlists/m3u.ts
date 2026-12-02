@@ -1,6 +1,7 @@
 import { open, stat } from 'node:fs/promises';
 import { posix, win32 } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { isNetworkPath } from '../import/media-resolver';
 import type { ImportItemReport } from '../../shared/import';
 import { itemsMadeBy } from '../../shared/import-items';
 import type { M3uNotTaken } from '../../shared/m3u';
@@ -36,13 +37,23 @@ function localPath(entry: string, file: string): string | null {
       const url = new URL(entry);
       // A file URL with a remote host is not a file on this computer.
       if (url.hostname !== '' && url.hostname !== 'localhost') return null;
-      return fileURLToPath(url, { windows: /^\/[a-z]:\//iu.test(url.pathname) });
+      // Nor is one whose path starts with "?", which this reader takes as "/" and a query and one that keeps
+      // backslashes as a share's long name (file:/\\?\UNC\host\…; security PATH-4, review2 N4), or one naming a
+      // share (file:////host/share is //host/share, which Windows opens as \\host\share).
+      if (url.pathname === '/' && url.search !== '') return null;
+      const path = fileURLToPath(url, { windows: /^\/[a-z]:\//iu.test(url.pathname) });
+      return isNetworkPath(path) ? null : path;
     } catch {
       return null;
     }
   }
   if (/^[a-z][a-z0-9+.-]*:/iu.test(entry) || entry.startsWith('//')) return null;
-  if (entry.startsWith('/')) return posix.normalize(entry);
+  if (entry.startsWith('/')) {
+    // Not one that is a share to Windows: /\host\share\… (or /./\…, /../\…) and /\?\UNC\… open \\?\UNC\host\…
+    // there (security, review3 M1).
+    const path = posix.normalize(entry);
+    return isNetworkPath(path) ? null : path;
+  }
   // A drive-relative Windows path is not absolute; it must never silently name a file in Main’s cwd.
   if (/^[a-z]:/iu.test(entry)) return null;
   const paths = windowsPath(file) ? win32 : posix;
