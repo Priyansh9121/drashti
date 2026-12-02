@@ -276,6 +276,8 @@ for (const scene of [
       await structuralPaint(app, win);
       await stopTrace(app, first);
       tracing = false;
+      await test.info().attach('warm-native-trace', { path: warm, contentType: 'application/json' });
+      await test.info().attach('first-use-native-trace', { path: first, contentType: 'application/json' });
       await test.info().attach('warm-pipelines', {
         body: JSON.stringify(pipelines(warm), null, 2),
         contentType: 'application/json',
