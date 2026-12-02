@@ -171,7 +171,8 @@ const depthOf = (a: Appearance, ground: string) => {
     left: panel(a.zones.left['panel-2']),
     middle: panel(a.zones.middle.panel),
     right: panel(a.zones.right['panel-2']),
-    splitter: CLEAR,
+    // The control edge's line at rest (the a11y follow-up to A11Y-01; it was clear).
+    splitter: rgb(a.colours.field),
     sections: ['0px 0px 8px 4px'],
     playlistsAt: 4,
     popDirect: true,
@@ -546,7 +547,7 @@ test('B · Depth while the window follows the computer, in Pro Mode and Simple M
     left: black.left,
     middle: black.middle,
     right: black.right,
-    splitter: CLEAR,
+    splitter: black.splitter,
   });
   expect(await newWaysToDraw(win), 'Simple Mode').toEqual([]);
   expect(await overCorners(win), "Simple Mode: the columns' corners").toEqual([]);
