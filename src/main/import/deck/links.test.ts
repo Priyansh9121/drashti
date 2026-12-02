@@ -134,6 +134,19 @@ function expectDead(what: string, dead: { xml: string; count: number }): void {
 }
 
 describe('a link written so that a plain look misses it (security PATH-4, review)', () => {
+  it('is a dead end in a deck a phone sent when its TargetMode is anything but Internal, as written', () => {
+    for (const mode of [' Internal', 'internal', 'INTERNAL', 'Externa']) {
+      const dead = deadLinks(
+        relsWith(picture(`TargetMode="${mode}" Target="/Users/placeholder/Private.png"`)),
+      );
+      expect(dead.count, mode).toBe(1);
+      expect(dead.xml, mode).not.toContain('Private.png');
+    }
+    expect(deadLinks(relsWith(picture('TargetMode="&#73;nternal" Target="../media/image1.png"'))).count).toBe(
+      0,
+    );
+  });
+
   it('is a dead end in a deck a phone sent, its part’s other links as they were', () => {
     for (const [what, link] of Object.entries(TRICKS)) {
       const dead = deadLinks(relsWith(link));
