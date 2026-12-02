@@ -114,7 +114,7 @@
 **How:**
 
 1. When the Mac asks to accept incoming connections, press **Allow**. On Windows, tick **Private networks** only, then **Allow**.
-2. Use the mandir's own Wi-Fi, never a guest one.
+2. Use the mandir's own Wi-Fi, never a guest one. Phones reach Drashti without encryption, so pair them only on a private Wi-Fi that visitors do not join.
 3. Ask for this computer's address to be reserved in the router, so phones always find it.
 
 ![The Phones panel with its address](../screenshots/phones-panel.png)
