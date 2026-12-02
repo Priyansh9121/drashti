@@ -1,5 +1,5 @@
 import Database from 'better-sqlite3';
-import { chmodSync, existsSync, renameSync, rmSync, statSync } from 'node:fs';
+import { chmodSync, closeSync, existsSync, openSync, renameSync, rmSync, statSync } from 'node:fs';
 import { LATEST_VERSION, migrate, type Migration, MIGRATIONS, schemaVersion } from './migrate';
 
 export type Db = Database.Database;
@@ -134,12 +134,15 @@ function madeBefore(copy: string, changed: number): boolean {
  * back loses nothing used since. Made beside, this user's only, then put in the older one's place in one step. When
  * that cannot be done the older copy stays, as it did before alpha.27, the upgrade goes on, and the log says so by
  * its kind only. A half-made copy a start left when it stopped part way goes first: VACUUM INTO writes only into an
- * empty file.
+ * empty file. That file is made empty and this user's only before a byte of the library is in it, so a start that
+ * stops at any point leaves nothing others can read (integrate27's NIT-1): `.new` is matched by neither the start's
+ * narrowing nor Restore.
  */
 function freshCopy(db: Db, copy: string, options: OpenOptions): void {
   const fresh = `${copy}.new`;
   try {
     rmSync(fresh, { force: true });
+    closeSync(openSync(fresh, 'wx', 0o600));
     db.prepare('VACUUM INTO ?').run(fresh);
     ownersOnly(fresh, options);
     renameSync(fresh, copy);
