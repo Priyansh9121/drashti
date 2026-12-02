@@ -70,7 +70,10 @@ export function ToolRail({
       aria-orientation="vertical"
       data-testid="tool-rail-scroll"
       data-space-next=""
-      className={`flex w-10 shrink-0 flex-col items-center gap-0.5 border-r border-line px-[3px] py-1 ${standing ? 'min-h-0 overflow-y-auto' : ''}`}
+      // While LIVE stands it scrolls up and down on its own, with no bar of its own: Windows' thin bar (11 px) would leave
+      // 22 px across the 40 px rail for its 32 px buttons, and it would scroll sideways (CI run 46808692068). The wheel,
+      // a drag on a trackpad and the arrow keys (reveal) still scroll it; a button cut at its edge says there is more.
+      className={`flex w-10 shrink-0 flex-col items-center gap-0.5 border-r border-line px-[3px] py-1 ${standing ? 'min-h-0 overflow-y-auto [scrollbar-width:none]' : ''}`}
       onKeyDown={keys}
     >
       {eligible.map((id) => {

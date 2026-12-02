@@ -234,12 +234,16 @@ for (const { mode, phones } of [
           `${where}: Help on, every selected section under LIVE where it was`,
         );
         const shown = await asksInSight(win);
+        // No playlist is open, so the middle shows the library's first presentation (library-store.ts loadLibrary),
+        // with its slides' heading and that heading's ? (Middle.tsx, alpha.24 middlehelp).
+        if (mode === 'pro') await expect(win.getByTestId('slide-grid')).toBeVisible();
         const expected =
           mode === 'pro'
             ? [
                 'playlists',
                 'wallpapers',
                 'sabhaflow',
+                'slides',
                 'controls',
                 'nextback',
                 'live',

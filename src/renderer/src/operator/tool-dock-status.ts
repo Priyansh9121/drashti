@@ -133,10 +133,10 @@ export function projectToolStatuses(
       : input.access === 'restricted'
         ? 'camera permission restricted'
         : null;
-  if (inputOnAudience || permission !== null) {
-    const inputParts = inputOnAudience
-      ? [input.stoppedCurrentInput ? 'stopped; last picture held' : 'on the audience']
-      : [];
+  // Only an input on the audience runs. A refused camera with none up is no running tool (a Windows computer can refuse
+  // every desktop app): the Video inputs body says so where an input is added or stops (VideoInputDialog, the notice).
+  if (inputOnAudience) {
+    const inputParts = [input.stoppedCurrentInput ? 'stopped; last picture held' : 'on the audience'];
     if (permission !== null) inputParts.push(permission);
     add(
       'video-inputs',

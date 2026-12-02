@@ -348,7 +348,8 @@ for (const tool of EXPECTED_LIVE_TOOLS)
     await ownAsk.click();
     await expect(card.getByRole('button', { name: 'Got it' })).toBeFocused();
     const other = tool.id === 'qr-code' ? 'picture-in-picture' : 'qr-code';
-    await chooseMenuItem(app, other);
+    // The Tools menu's own item (menu.ts: tools-<tool>); a bare tool name names no item, and nothing opens.
+    await chooseMenuItem(app, `tools-${other}`);
     await expect(card).toHaveCount(0);
     await expect(ownAsk).toHaveCount(0);
     const dialog = win.getByTestId(other === 'qr-code' ? 'qr-dialog' : 'pip-dialog');
