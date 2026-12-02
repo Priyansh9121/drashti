@@ -123,6 +123,19 @@ const TRICKS: Record<string, string> = {
     `TargetMode="External" Target="${['', '??', 'UNC', HOST, 'share', 'p.png'].join('\\')}"`,
   ),
   'an address with a tab in it': picture(`TargetMode="External" Target="h&#9;${WEB.slice(1)}"`),
+  // A file URL whose host is cut short at "?" or "#" (review H1b): Windows reads file:\\?\UNC\… as \\?\UNC\….
+  'a file URL to a share by its long name': picture(
+    `TargetMode="External" Target="file:${['', '', '?', 'UNC', HOST, 'share', 'p.png'].join('\\')}"`,
+  ),
+  'a file URL to a share by its long name, with slashes': picture(
+    `TargetMode="External" Target="file:${['', '', '?', 'UNC', HOST, 'share', 'p.png'].join('/')}"`,
+  ),
+  'a file URL to a share by its long name, escaped': picture(
+    `TargetMode="External" Target="file:${['', '', '?', 'UNC', HOST, 'share', 'p.png'].join('%5c')}"`,
+  ),
+  'a file URL whose host starts with #': picture(
+    `TargetMode="External" Target="file:${['', '', '#', HOST, 'share', 'p.png'].join('/')}"`,
+  ),
   'a link after a comment with a quote in it': `<!-- <Relationship a=" -->${LINK}<!-- " -->`,
 };
 
