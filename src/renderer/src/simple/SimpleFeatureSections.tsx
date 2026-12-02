@@ -2,18 +2,11 @@ import { Fragment, type ReactNode } from 'react';
 import type { SimpleFeature } from '../../../shared/simple-features';
 import { SIMPLE_FEATURES } from '../../../shared/simple-features';
 import { ChatSection } from '../chat/ChatSection';
-import { StreamLinkDialog } from '../live-link/StreamLinkDialog';
-import { StreamLinkNotice } from '../live-link/StreamLinkNotice';
 import { WindowPicker } from '../live-window/WindowPicker';
 import { LowerThirdsPanel } from '../lower-thirds/LowerThirdsPanel';
 import { MessagesPanel } from '../operator/MessagesPanel';
 import { PipDialog } from '../operator/PipDialog';
-import {
-  PictureInPictureSection,
-  ShowAWindowSection,
-  StreamLinkSection,
-  VideoInputsSection,
-} from '../operator/SetupTools';
+import { PictureInPictureSection, ShowAWindowSection, VideoInputsSection } from '../operator/SetupTools';
 import { StageMessageControl } from '../operator/StageControls';
 import { TimersPanel } from '../operator/TimersPanel';
 import { OperateOnly, useSimpleFeatures } from './simple-features-store';
@@ -32,7 +25,6 @@ const SECTION: Record<SimpleFeature, (platform: string) => ReactNode> = {
   timers: () => <TimersPanel />,
   'lower-thirds': (platform) => <LowerThirdsPanel platform={platform} />,
   'show-a-window': () => <ShowAWindowSection />,
-  'show-a-stream-link': () => <StreamLinkSection />,
   'video-inputs': () => <VideoInputsSection />,
   'picture-in-picture': () => <PictureInPictureSection />,
   // The Sabha flow (alpha.23) is at the top of the left column, as in Pro Mode (SimpleApp.tsx), not under Audio.
@@ -52,22 +44,15 @@ export function SimpleFeatureSections({ platform }: { platform: string }) {
 }
 
 /**
- * The windows a chosen tool opens from its section (Show a Window…, Show a Stream Link…, Picture in Picture…), Pro
- * Mode's own, inside OperateOnly too.
+ * The windows a chosen tool opens from its section (Show a Window…, Picture in Picture…), Pro Mode's own, inside
+ * OperateOnly too.
  */
 export function SimpleFeatureDialogs({ platform }: { platform: string }) {
   const chosen = useSimpleFeatures((s) => s.chosen);
   return (
     <OperateOnly.Provider value={true}>
       {chosen.includes('show-a-window') && <WindowPicker platform={platform} />}
-      {chosen.includes('show-a-stream-link') && <StreamLinkDialog />}
       {chosen.includes('picture-in-picture') && <PipDialog platform={platform} />}
     </OperateOnly.Provider>
   );
-}
-
-/** A stream link that stopped or could not start, said in the flow as in Pro Mode, while its tool is chosen. */
-export function SimpleFeatureNotices() {
-  const link = useSimpleFeatures((s) => s.chosen.includes('show-a-stream-link'));
-  return link ? <StreamLinkNotice /> : null;
 }

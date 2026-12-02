@@ -1,19 +1,10 @@
 import { useState } from 'react';
 import type { Icon } from '../ui/icons';
-import {
-  AppWindow,
-  KeyboardMusic,
-  MonitorPlay,
-  PictureInPicture2,
-  QrCode,
-  SlidersHorizontal,
-  Video,
-} from '../ui/icons';
+import { AppWindow, KeyboardMusic, PictureInPicture2, QrCode, SlidersHorizontal, Video } from '../ui/icons';
 import { Button } from '../ui/Button';
 import { LIVE_SECTION, Panel } from '../ui/Panel';
 import { openQrSlide } from '../library/QrSlideDialog';
 import { openWindowPicker } from '../live-window/live-window-store';
-import { openStreamLink } from '../live-link/live-link-store';
 import { openAddInput } from '../video-inputs/video-inputs-store';
 import { openPipDialog } from './pip-store';
 import { PipSectionPreview } from './PipPreview';
@@ -35,7 +26,7 @@ import {
 /*
  * The tools' own sections under LIVE (alpha.22; the owner, 24 Nov 2026: "remove more tools, bring out all the features
  * with collapsable, like this. and by default it should be collapsed"): after Timers and Lower Thirds, Show a Window,
- * Show a Stream Link, Video inputs, Picture in Picture and QR code (in the Tools menu's order), then the MIDI controller
+ * Video inputs, Picture in Picture and QR code (in the Tools menu's order), then the MIDI controller
  * and OSC control, each a folding section of its own with its own "?", folded at each start as every section under
  * LIVE is. Each holds a line saying what the tool does and the button that opens its window. Their buttons were in
  * More tools from alpha.20 (Session 60, x36), and in the library's rows before. The menu bar's Tools menu opens the
@@ -45,7 +36,6 @@ import {
 /** Each tool's button: its test id (the same as when it was in the library), its icon, and what it opens. */
 const TOOL_PARTS: Record<SetupTool, { testId: string; icon: Icon; open: () => void }> = {
   'show-a-window': { testId: 'show-a-window', icon: AppWindow, open: openWindowPicker },
-  'show-a-stream-link': { testId: 'show-a-stream-link', icon: MonitorPlay, open: openStreamLink },
   'add-video-input': { testId: 'add-video-input', icon: Video, open: openAddInput },
   'picture-in-picture': { testId: 'pip-open', icon: PictureInPicture2, open: openPipDialog },
   'qr-code': { testId: 'qr-code-open', icon: QrCode, open: openQrSlide },
@@ -119,23 +109,6 @@ export function ShowAWindowSection() {
       data-testid="section-show-a-window"
     >
       <SetupToolLine id="show-a-window" />
-    </Panel>
-  );
-}
-
-/** Show a Stream Link: a live stream's link as the background. */
-export function StreamLinkSection() {
-  return (
-    <Panel
-      {...LIVE_SECTION}
-      help="streamlink"
-      title="Show a Stream Link"
-      icon={MonitorPlay}
-      remember="show-a-stream-link"
-      bodyClassName="space-y-2 px-3 pb-3"
-      data-testid="section-show-a-stream-link"
-    >
-      <SetupToolLine id="show-a-stream-link" />
     </Panel>
   );
 }

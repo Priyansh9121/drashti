@@ -304,7 +304,7 @@ function LivePicture({
         </div>
       )}
       {/* What else is up, said only (alpha.23, QA23-PHONE-1: until then each had its clear here): another app's
-          window, a video input or a stream link as the background (a phone never draws one: it is on Main's
+          window or a video input as the background (a phone never draws one: it is on Main's
           computer), the picture-in-picture box, a timer for the audience or in the slide's place, Repeat Slides. */}
       {named && (
         <UpLine testId={`remote-${named.kind}`} icon={named.kind === 'window' ? AppWindow : Video}>

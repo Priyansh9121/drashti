@@ -78,9 +78,10 @@ test('SECNET-01: malformed native frames cannot restart the phone worker or inte
   }
 });
 
-test('SECNET-03/U01: HLS and update redirects cannot reach a different local service', async () => {
+// SECNET-03's HLS half went with Show a Stream Link… (removed after alpha.25): no HLS link is fetched any more.
+test('SECNET-03/U01: update redirects cannot reach a different local service', async () => {
   let prohibited = 0,
-    streams = 0,
+    others = 0,
     manifests = 0;
   const sink = await server((_req, res) => {
     prohibited++;
@@ -88,7 +89,7 @@ test('SECNET-03/U01: HLS and update redirects cannot reach a different local ser
   });
   const source = await server((req, res) => {
     if (req.url?.endsWith('drashti-update.json')) manifests++;
-    else streams++;
+    else others++;
     res.writeHead(302, { Location: `${sink.base}/private` });
     res.end();
   });
@@ -96,16 +97,11 @@ test('SECNET-03/U01: HLS and update redirects cannot reach a different local ser
   try {
     const win = await operatorPage(app);
     await operatorReady(win);
-    const link = await win.evaluate(
-      async (url) => (globalThis as PageGlobals).drashti.liveLink.show(url),
-      `${source.base}/live.m3u8`,
-    );
-    expect(link.ok).toBe(false);
     await win.evaluate(async () => (globalThis as PageGlobals).drashti.updates.check());
     expect(
       await win.evaluate(async () => (await (globalThis as PageGlobals).drashti.updates.view()).phase),
     ).toBe('error');
-    expect(streams).toBe(1);
+    expect(others).toBe(0);
     expect(manifests).toBe(1);
     expect(prohibited).toBe(0);
   } finally {

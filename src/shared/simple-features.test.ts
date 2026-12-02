@@ -22,7 +22,6 @@ describe('Simple Mode Features (alpha.22)', () => {
       'timers',
       'lower-thirds',
       'show-a-window',
-      'show-a-stream-link',
       'video-inputs',
       'picture-in-picture',
       // alpha.23 (QA23-FLOW-1): the Sabha flow, at the top of the left column rather than under LIVE.
@@ -35,7 +34,6 @@ describe('Simple Mode Features (alpha.22)', () => {
       'Timers',
       'Lower Thirds',
       'Show a Window',
-      'Show a Stream Link',
       'Video inputs',
       'Picture in Picture',
       'Sabha flow',
@@ -63,6 +61,16 @@ describe('Simple Mode Features (alpha.22)', () => {
       'messages',
       'timers',
     ]);
+  });
+
+  it('reads alpha.25’s saved choice with Show a Stream Link… in it: the gone tool is left out and frees its place', () => {
+    expect(readSimpleFeatures(['show-a-stream-link', 'messages'])).toEqual(['messages']);
+    expect(readSimpleFeatures(['show-a-stream-link', 'timers', 'stage', 'messages'])).toEqual([
+      'stage',
+      'messages',
+      'timers',
+    ]);
+    expect(SIMPLE_FEATURES.map((f) => f.id as string)).not.toContain('show-a-stream-link');
   });
 
   it('turns one on or off; a fourth is refused, saying why, until one is turned off', () => {

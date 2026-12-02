@@ -699,7 +699,6 @@ export const LIVE_SECTIONS = [
   'timers',
   'lower-thirds',
   'show-a-window',
-  'show-a-stream-link',
   'video-inputs',
   'picture-in-picture',
   'qr-code',

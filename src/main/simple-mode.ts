@@ -325,10 +325,6 @@ export const SIMPLE_MODE_LOCKED: readonly InvokeChannel[] = [
   IPC.liveWindow.list,
   IPC.liveWindow.show,
   IPC.liveWindow.access,
-  // Show a Stream Link… (alpha.20, slice 8) is Pro Mode's; clearing a link (Clear background, Clear all) is not locked.
-  IPC.liveLink.show,
-  IPC.liveLink.stop,
-  IPC.liveLink.last,
   IPC.zoom.open,
   // The Access List's edits (Session 54, E4): Pro Mode's, as every change; reading it and saving its CSV are not.
   ...ACCESS_LIST_EDITS,
@@ -607,8 +603,6 @@ export const SIMPLE_FEATURE_CHANNELS: Readonly<Record<SimpleFeature, readonly In
   'lower-thirds': [],
   // The windows to choose from, one shown as the background, and the Mac's screen recording permission it asks for.
   'show-a-window': [IPC.liveWindow.list, IPC.liveWindow.show, IPC.liveWindow.access],
-  // A stream's link shown as the background, stopped, and the last one offered again.
-  'show-a-stream-link': [IPC.liveLink.show, IPC.liveLink.stop, IPC.liveLink.last],
   // Which video input LIVE's one press puts up (adding, changing and removing one stay Pro Mode's).
   'video-inputs': [IPC.videoInputs.choose],
   // Where the box goes and how it looks, kept for the next box; and its window choice, from Show a Window…'s list.
@@ -695,8 +689,6 @@ export function simpleModeRefusals(
   for (const c of ACCESS_LIST_EDITS) answers.set(c, () => ({ ...refused(), view: NO_VIEW }));
   answers.set(IPC.liveWindow.list, () => ({ ok: false, reason: 'unlisted', message: words() }));
   answers.set(IPC.liveWindow.access, () => null);
-  answers.set(IPC.liveLink.stop, () => null);
-  answers.set(IPC.liveLink.last, () => null);
   answers.set(IPC.zoom.open, () => null);
   // A running order's printing (alpha.22) answers as the manual's does: not cancelled, in words.
   for (const c of [IPC.playlists.printRunningOrder, IPC.playlists.saveRunningOrderPdf])

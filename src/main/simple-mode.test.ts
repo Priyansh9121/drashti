@@ -868,11 +868,6 @@ describe('Simple Mode Features (alpha.22): a chosen tool’s operate actions, an
       IPC.liveWindow.show,
       IPC.liveWindow.access,
     ]);
-    expect(SIMPLE_FEATURE_CHANNELS['show-a-stream-link']).toEqual([
-      IPC.liveLink.show,
-      IPC.liveLink.stop,
-      IPC.liveLink.last,
-    ]);
     expect(SIMPLE_FEATURE_CHANNELS['picture-in-picture']).toEqual([
       IPC.pip.savePlace,
       IPC.liveWindow.list,
@@ -907,9 +902,8 @@ describe('Simple Mode Features (alpha.22): a chosen tool’s operate actions, an
   it('a chosen tool’s requests run from the window; another’s stay refused', () => {
     expect(runs(['show-a-window'], IPC.liveWindow.show, 'window:1')).toBe(true);
     expect(runs(['show-a-window'], IPC.liveWindow.list)).toBe(true);
-    expect(runs(['show-a-window'], IPC.liveLink.show, 'https://example.invalid/live')).toBe(false);
-    expect(runs(['show-a-stream-link'], IPC.liveLink.show, 'https://example.invalid/live')).toBe(true);
-    expect(runs(['show-a-stream-link'], IPC.liveWindow.show, 'window:1')).toBe(false);
+    expect(runs(['show-a-window'], IPC.videoInputs.choose, 'input-1')).toBe(false);
+    expect(runs(['video-inputs'], IPC.liveWindow.show, 'window:1')).toBe(false);
     // Picture in Picture's window choice reads the same list Show a Window… does.
     expect(runs(['picture-in-picture'], IPC.liveWindow.list)).toBe(true);
     expect(runs(['picture-in-picture'], IPC.liveWindow.show, 'window:1')).toBe(false);

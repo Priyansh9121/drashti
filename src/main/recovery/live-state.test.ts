@@ -258,6 +258,26 @@ describe('restart recovery', () => {
     expect(toRestore(files, new Date('2026-10-29T10:05:00.000Z'))).toBeNull();
   });
 
+  it('reads a file alpha.25 saved with a stream link as the background (Show a Stream Link…, gone since): the rest comes back without it; alone, nothing comes back', () => {
+    const was = savedFrom(live(), 'crashed-run', new Date('2026-12-01T10:00:00.000Z'));
+    const link = {
+      kind: 'link',
+      linkId: '12345678-1234-1234-1234-123456789abc',
+      name: 'YouTube live',
+      startedAt: 77,
+    };
+    writeFileSync(files.state, JSON.stringify({ ...was, engineVersion: 32, background: link }));
+    const back = toRestore(files, new Date('2026-12-01T10:05:00.000Z'));
+    expect(back).toMatchObject({ slide: was.slide, background: null, blackout: false });
+    expect(JSON.stringify(back)).not.toContain('YouTube live');
+    const { slide: _slide, playlist: _item, ...bare } = was;
+    writeFileSync(
+      files.state,
+      JSON.stringify({ ...bare, slide: null, playlist: null, engineVersion: 32, background: link }),
+    );
+    expect(toRestore(files, new Date('2026-12-01T10:05:00.000Z'))).toBeNull();
+  });
+
   it('keeps the time a slide moving on by itself had left, saved again every second while it counts', async () => {
     const counting: EngineState = { ...live(), autoAdvance: { startedAt: 10_000, durationMs: 8000 } };
     expect(savedFrom(counting, 'run-1', new Date(13_000)).autoAdvance).toEqual({

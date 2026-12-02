@@ -196,12 +196,12 @@ describe('the lock and a chosen tool (alpha.22, Simple Mode Features)', () => {
     // A phone or Companion (no arguments) is refused, chosen or not.
     expect(refusedNow(IPC.pip.savePlace)).toBe(true);
     // Another tool's request stays refused.
-    handle(IPC.liveLink.show, () => {
-      ran.push('link');
-      return { ok: true as const };
+    handle(IPC.videoInputs.choose, () => {
+      ran.push('input');
+      return { ok: false as const, message: 'ran' };
     });
     await expect(
-      Promise.resolve(handlers.get(IPC.liveLink.show)?.(from('index.html'), 'https://example.invalid/live')),
+      Promise.resolve(handlers.get(IPC.videoInputs.choose)?.(from('index.html'), 'input-1')),
     ).resolves.toEqual({ ok: false, message: SIMPLE_MODE_REFUSAL });
     // Turned off in Pro Mode: the same lock refuses at once, and the handler does not run.
     chosen = [];

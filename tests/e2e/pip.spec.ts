@@ -484,7 +484,7 @@ test('a video from Media, a video input and a window in the box, live and silent
   await expect(preview.getByTestId('pip-preview-box')).toHaveAttribute('data-pip-source', 'input');
   await expect(preview.getByTestId('pip-preview-box')).toContainText('Placeholder input');
   await expect(preview.getByTestId('pip-preview-words')).toContainText(
-    'The preview opens no camera, window or stream link: they show here by name.',
+    'The preview opens no camera or window: they show here by name.',
   );
   await expect(preview.locator('video')).toHaveCount(0);
   await dialog.getByRole('button', { name: 'Close', exact: true }).click();

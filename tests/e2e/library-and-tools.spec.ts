@@ -29,12 +29,6 @@ import { CI_WINDOW, sizeOperatorWindow } from './window-size';
 const TOOLS: readonly { testId: string; name: string; dialog: string; section: LiveSection }[] = [
   { testId: 'show-a-window', name: 'Show a Window…', dialog: 'window-picker', section: 'show-a-window' },
   {
-    testId: 'show-a-stream-link',
-    name: 'Show a Stream Link…',
-    dialog: 'stream-link-dialog',
-    section: 'show-a-stream-link',
-  },
-  {
     testId: 'add-video-input',
     name: 'Add a Video Input…',
     dialog: 'video-input-dialog',
@@ -108,7 +102,7 @@ test('the Library button: there while the library is closed, gone while it is op
   await app.close();
 });
 
-test('the setup tools in their own sections under LIVE and a Tools menu: Show a Window…, Show a Stream Link…, Add a Video Input…, Picture in Picture… and QR code…, each folded at the start, then with its line, after Lower Thirds and before the MIDI controller; the library keeps Import… and New…; none in Simple Mode', async () => {
+test('the setup tools in their own sections under LIVE and a Tools menu: Show a Window…, Add a Video Input…, Picture in Picture… and QR code…, each folded at the start, then with its line, after Lower Thirds and before the MIDI controller; the library keeps Import… and New…; none in Simple Mode', async () => {
   test.setTimeout(180_000);
   const { app } = await launchApp({ DRASHTI_TEST_FAKE_DEVICES: '1', DRASHTI_TEST_WINDOW_STANDIN: '1' });
   const win = await operatorPage(app);
@@ -160,7 +154,6 @@ test('the setup tools in their own sections under LIVE and a Tools menu: Show a 
   expect(bar.indexOf('Window')).toBe(bar.indexOf('Tools') + 1);
   expect(tools).toEqual([
     'tools-show-a-window: Show a Window…',
-    'tools-show-a-stream-link: Show a Stream Link…',
     'tools-add-video-input: Add a Video Input…',
     'tools-picture-in-picture: Picture in Picture…',
     'tools-qr-code: QR code…',
@@ -170,7 +163,6 @@ test('the setup tools in their own sections under LIVE and a Tools menu: Show a 
   ]);
   for (const [item, dialog] of [
     ['tools-show-a-window', 'window-picker'],
-    ['tools-show-a-stream-link', 'stream-link-dialog'],
     ['tools-add-video-input', 'video-input-dialog'],
     ['tools-picture-in-picture', 'pip-dialog'],
     ['tools-qr-code', 'qr-dialog'],

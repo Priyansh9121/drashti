@@ -57,9 +57,6 @@ import { NoSoundNotice } from '../stream/NoSoundNotice';
 import { StreamPageStopped } from '../stream/StreamPageStopped';
 import { SoundPlayerStopped } from './SoundPlayerStopped';
 import { LiveWindowNotice } from '../live-window/LiveWindowNotice';
-import { StreamLinkNotice } from '../live-link/StreamLinkNotice';
-import { StreamLinkDialog } from '../live-link/StreamLinkDialog';
-import { connectStreamLink } from '../live-link/live-link-store';
 import { WindowPicker } from '../live-window/WindowPicker';
 import { ReadyDialog } from './ReadyDialog';
 import { QrSlideDialog } from '../library/QrSlideDialog';
@@ -101,7 +98,6 @@ import {
   PictureInPictureSection,
   QrCodeSection,
   ShowAWindowSection,
-  StreamLinkSection,
   VideoInputsSection,
 } from './SetupTools';
 import { askWhereFilesGo, DropNewDialog } from '../playlists/DropNewDialog';
@@ -158,7 +154,6 @@ function useConnections(setInfo: (info: AppInfo) => void): void {
     connectKeepScreens();
     connectStream();
     connectLiveWindow();
-    connectStreamLink();
     connectVideoInputs();
     connectNetwork();
     connectOsc();
@@ -413,7 +408,6 @@ function ProApp({ info }: { info: AppInfo | null }) {
       {/* Drashti's sound stopped: its sound player kept failing (x53): in the flow too. */}
       <SoundPlayerStopped />
       <LiveWindowNotice />
-      <StreamLinkNotice />
       <VideoInputNotice platform={platform} />
       <RecoveryBanner />
       {practising ? (
@@ -499,7 +493,6 @@ function ProApp({ info }: { info: AppInfo | null }) {
                   {/* Each with its line and the button that opens its window (operator/SetupTools.tsx); the Tools
                   menu opens them too. */}
                   <ShowAWindowSection />
-                  <StreamLinkSection />
                   <VideoInputsSection />
                   <PictureInPictureSection />
                   <QrCodeSection />
@@ -534,7 +527,6 @@ function ProApp({ info }: { info: AppInfo | null }) {
       <Welcome />
       <AppearanceDialog />
       <WindowPicker platform={platform} />
-      <StreamLinkDialog />
       <VideoInputDialog platform={platform} />
       <PipDialog platform={platform} />
       {/* Edit › Simple Mode Features… (alpha.22). */}

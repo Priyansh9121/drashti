@@ -12,7 +12,7 @@ import { type PipRect, pipRect } from '../render/pip';
  * how it looks"), worked out as pure functions: the box where the screens put it, with their border and corners
  * (render/PipLayerView.tsx PipBox draws the same), what is behind it (the picture the screens show now, as the first
  * audience group shows it), and what it shows in words. The preview (PipPreview.tsx) draws only stills of it: a
- * picture, a video's still frame, the slide; a video input, another app's window and a stream link are named, never
+ * picture, a video's still frame, the slide; a video input and another app's window are named, never
  * opened, so the preview adds no camera, capture or playing video to the show's computer.
  */
 
@@ -135,8 +135,6 @@ function backgroundWords(background: BackgroundLayer): string {
       return `the video input “${background.name}”`;
     case 'window':
       return `the window “${background.name}”`;
-    case 'link':
-      return `the stream link “${background.name}”`;
   }
 }
 
@@ -149,7 +147,7 @@ function behindWords(behind: PreviewBehind): string {
   return `over what the screens show now (${parts.join(' and ')})`;
 }
 
-/** Whether it names something live instead of showing it (a video input, a window or a stream link). */
+/** Whether it names something live instead of showing it (a video input or a window). */
 export const namesLive = (source: PreviewSource, behind: PreviewBehind): boolean =>
   source.kind === 'input' || source.kind === 'window' || namedBackground(behind.background) !== null;
 
@@ -164,7 +162,7 @@ export function previewWords(
   const first = [where(place), PIP_SIZE_NAMES[place.size].label, looks(place), ...(held ? [held] : [])];
   const sentences = [`${LEADS[lead]}: ${first.join(', ')}, ${behindWords(behind)}.`];
   if (namesLive(source, behind))
-    sentences.push('The preview opens no camera, window or stream link: they show here by name.');
+    sentences.push('The preview opens no camera or window: they show here by name.');
   if (behind.covered === 'blackout')
     sentences.push('Black-out is on now: the screens show the box once it is off.');
   if (behind.covered === 'wallpaper')

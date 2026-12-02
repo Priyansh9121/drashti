@@ -74,7 +74,7 @@ import { Tooltip } from '../ui/Tooltip';
 import { VideoInputNotice } from '../video-inputs/VideoInputNotice';
 import { WallpapersPanel } from '../wallpapers/WallpapersPanel';
 import { SimpleFirstRun } from './SimpleFirstRun';
-import { SimpleFeatureDialogs, SimpleFeatureNotices, SimpleFeatureSections } from './SimpleFeatureSections';
+import { SimpleFeatureDialogs, SimpleFeatureSections } from './SimpleFeatureSections';
 import { OperateOnly, useSimpleFeatures } from './simple-features-store';
 import { SabhaFlowPanel } from '../sabha-flow/SabhaFlowPanel';
 import { useFlowPanel } from '../sabha-flow/flow-store';
@@ -338,8 +338,6 @@ export function SimpleApp({ info }: { info: AppInfo | null }) {
       {/* Drashti's sound stopped: its sound player kept failing (x53): said here too. */}
       <SoundPlayerStopped />
       <LiveWindowNotice />
-      {/* A chosen Show a Stream Link's notice (alpha.22), as in Pro Mode. */}
-      <SimpleFeatureNotices />
       <VideoInputNotice platform={platform} />
       <SimpleFirstRun platform={platform} />
       <KeysSheet platform={platform} simple />
@@ -465,7 +463,7 @@ export function SimpleApp({ info }: { info: AppInfo | null }) {
       <ReportDialog />
       {/* Jump by number (Session 55, Part 4): a row's number and Enter, as in Pro Mode. */}
       <JumpBox />
-      {/* What a chosen tool opens from its section (alpha.22): Show a Window…, Show a Stream Link…, Picture in Picture…. */}
+      {/* What a chosen tool opens from its section (alpha.22): Show a Window…, Picture in Picture…. */}
       <SimpleFeatureDialogs platform={platform} />
       {dashboardOpen && <ScreensDashboard simple onSetUp={null} />}
     </div>

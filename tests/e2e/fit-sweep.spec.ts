@@ -148,11 +148,6 @@ test('the operator window’s dialogs and sheets, each at the window’s least, 
       await qr.getByRole('textbox', { name: 'Link or words' }).fill(LONG_LINK);
       await expect(qr.getByTestId('qr-code')).toBeVisible();
     });
-    const streamLink = win.getByTestId('stream-link-dialog');
-    await dialog('Tools › Show a Stream Link…, a long link', streamLink, async () => {
-      await chooseMenuItem(app, 'tools-show-a-stream-link');
-      await streamLink.getByTestId('stream-link-text').fill(`${LONG_LINK}/placeholder.m3u8`);
-    });
     await dialog(
       'Tools › Picture in Picture…',
       win.getByTestId('pip-dialog'),

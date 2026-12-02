@@ -250,7 +250,7 @@ describe('what the preview draws, from stills only', () => {
     );
   });
 
-  it('a video input, a window or a stream link is named, never opened: no camera, no capture, no video', () => {
+  it('a video input or a window is named, never opened: no camera, no capture, no video', () => {
     const input = view(place(), { kind: 'input', name: 'Placeholder input' });
     expect(input).toContain('Placeholder input');
     expect(input).not.toContain('<video');
@@ -325,7 +325,7 @@ describe('the preview’s words', () => {
     );
     expect(
       previewWords('preview', place(), { kind: 'window', name: 'Placeholder meeting' }, behind),
-    ).toContain('The preview opens no camera, window or stream link: they show here by name.');
+    ).toContain('The preview opens no camera or window: they show here by name.');
     const covered = previewBehind(show({}, { blackout: true }), DEFAULT_LIVE_GROUP_LOOK, false);
     expect(previewWords('preview', place(), { kind: 'slides' }, covered)).toContain(
       'Black-out is on now: the screens show the box once it is off.',

@@ -111,16 +111,7 @@ describe('"What is this?" on the operator panels', () => {
 
   it('has a ? of its own for each tool’s section under LIVE, and none for More tools, which went (alpha.22)', () => {
     expect(Object.keys(PANEL_HELP)).toEqual(
-      expect.arrayContaining([
-        'lowerthirds',
-        'showwindow',
-        'streamlink',
-        'videoinputs',
-        'pip',
-        'qrcode',
-        'midi',
-        'osc',
-      ]),
+      expect.arrayContaining(['lowerthirds', 'showwindow', 'videoinputs', 'pip', 'qrcode', 'midi', 'osc']),
     );
     expect(Object.keys(PANEL_HELP)).not.toContain('tools');
     for (const [id, help] of Object.entries(PANEL_HELP)) {

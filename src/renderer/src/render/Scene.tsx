@@ -36,7 +36,6 @@ import { BackgroundMedia } from './BackgroundMedia';
 import { slotKey } from './background-slots';
 import { CanvasClip } from './canvas-clip';
 import { LiveWindowView } from './LiveWindowView';
-import { LinkView, linkKey } from './LinkView';
 import { useEntrance } from './entrance';
 import { NothingUp, nothingUpShows, WallpaperCover } from './NothingUp';
 import { clockHeld, engineFrameNow, onClockJump } from './clock';
@@ -318,7 +317,6 @@ function BackgroundPicture({
   opaqueCanvas = false,
   cueStartFirst = false,
   cueStartTeller = false,
-  onLinkDrawn,
 }: {
   opaqueCanvas?: boolean;
   /** The operator window's previews (QA23-CUELIVE-1): their work for a cue's Go moment after LIVE's picture's start. */
@@ -332,8 +330,6 @@ function BackgroundPicture({
   movement: Movement;
   /** Told which background is drawn now (the main picture's alone: render/BackgroundMedia.tsx). */
   onDrawn?: (key: string | null) => void;
-  /** The same for a stream link (alpha.20, slice 8: render/LinkView.tsx), told apart from the files'. */
-  onLinkDrawn?: (key: string | null) => void;
 }) {
   // A scheduled Cue has a decoded frame already, but keeps the previous colour until its Go moment.
   const [keptColor, setKeptColor] = useState<string | null>(
@@ -371,7 +367,6 @@ function BackgroundPicture({
         cueStartTeller={cueStartTeller}
       />
       {background?.kind === 'window' && <LiveWindowView layer={background} />}
-      {background?.kind === 'link' && <LinkView layer={background} onDrawn={onLinkDrawn} />}
     </>
   );
 }
@@ -494,26 +489,14 @@ const SceneBody = memo(function SceneBody({
   // A group's lower third (a key and fill pair's) keeps the bottom: messages go along the top (as in the stream's
   // Camera layout), and the words sit above the ticker's band.
   const lowerThirds = look.slides === 'lowerThird';
-  // A stream link (alpha.20, the playback set's slice 8; the owner's Q60-39 P3 A) is the hall's alone: Drashti's own
-  // stream never carries it (the Wallpaper meanwhile, below), and a key and fill pair has nothing of it to key.
-  const linkUp = layers.background?.kind === 'link';
-  const linkNotHere = linkUp && (place === 'stream' || matte !== null);
-  const background = shown('background') && !linkNotHere ? layers.background : null;
+  const background = shown('background') ? layers.background : null;
   // Key and fill: black-out and the Wallpaper take the graphics off; the key draws every colour white, by its opacity.
   const keyed = matte !== null;
   const off = keyed && (state.blackout || state.wallpaper);
   // What the background draws now, as BackgroundMedia tells it before each painting (Q60-31, the owner's video bug): a
   // new picture or video is waited on until its first frame, what the hall saw staying until then (below).
-  const [fileDrawn, setDrawnKey] = useState<string | null>(null);
-  // A stream link tells what it draws apart (render/LinkView.tsx), so a file's going never reads as the link's.
-  const [linkDrawn, setLinkDrawn] = useState<string | null>(null);
-  const drawnKey = background?.kind === 'link' ? linkDrawn : fileDrawn;
-  const wantedKey =
-    background?.kind === 'media' || background?.kind === 'input'
-      ? slotKey(background)
-      : background?.kind === 'link'
-        ? linkKey(background)
-        : null;
+  const [drawnKey, setDrawnKey] = useState<string | null>(null);
+  const wantedKey = background?.kind === 'media' || background?.kind === 'input' ? slotKey(background) : null;
   // Nothing of the background drawn yet (none before it): the screen shows what it shows with nothing up meanwhile.
   const nothingDrawnYet = wantedKey !== null && drawnKey === null;
   // Black-out or the Wallpaper that the engine took off as a new background went up stays until that background's
@@ -581,9 +564,7 @@ const SceneBody = memo(function SceneBody({
     done: boolean;
   }>(() => ({ was: background, wasNow: backgroundNow, keep: null, n: 0, done: true }));
   if (back.wasNow !== backgroundNow) {
-    // What was drawn as it went (a stream link tells its own: render/LinkView.tsx).
-    const wasDrawn = back.was?.kind === 'link' ? linkDrawn : fileDrawn;
-    const keep = background === null && back.was !== null && wasDrawn !== null ? back.was : null;
+    const keep = background === null && back.was !== null && drawnKey !== null ? back.was : null;
     setBack({ was: background, wasNow: backgroundNow, keep, n: back.n + 1, done: keep === null });
   }
   const holding = !back.done && back.keep !== null && nothingUpNow === 'wallpaper';
@@ -693,7 +674,6 @@ const SceneBody = memo(function SceneBody({
                       annotate={annotate}
                       movement={look.movement}
                       onDrawn={setDrawnKey}
-                      onLinkDrawn={setLinkDrawn}
                       cueStartFirst={cueStartFirst}
                       cueStartTeller={cueStartTeller}
                     />
@@ -808,7 +788,7 @@ const SceneBody = memo(function SceneBody({
                 )}
                 {band && <TickerBand ticker={band} canvas={canvas} movement={look.movement} />}
               </div>
-              {(state.wallpaper || heldCover === 'wallpaper' || (linkUp && place === 'stream')) && !keyed && (
+              {(state.wallpaper || heldCover === 'wallpaper') && !keyed && (
                 // The Wallpaper instead of the picture (Session 55, Part 13, in the Logo's place): drawn over the
                 // layers, which carry on underneath, so taking it off brings back exactly what was there. Black-out
                 // covers it in turn.

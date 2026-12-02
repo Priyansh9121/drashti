@@ -21,7 +21,6 @@ export type SimpleFeature =
   | 'timers'
   | 'lower-thirds'
   | 'show-a-window'
-  | 'show-a-stream-link'
   | 'video-inputs'
   | 'picture-in-picture'
   | 'sabha-flow';
@@ -59,11 +58,6 @@ export const SIMPLE_FEATURES: readonly SimpleFeatureWords[] = [
   { id: 'lower-thirds', name: 'Lower Thirds', line: 'The lower thirds made in Pro Mode shown and hidden.' },
   { id: 'show-a-window', name: 'Show a Window', line: 'Another app’s window shown as the background.' },
   {
-    id: 'show-a-stream-link',
-    name: 'Show a Stream Link',
-    line: 'A live stream’s link shown as the background.',
-  },
-  {
     id: 'video-inputs',
     name: 'Video inputs',
     line: 'The chosen video input on the audience in one press, and which input that is.',
@@ -100,7 +94,8 @@ const inOrder = (chosen: ReadonlySet<SimpleFeature>): SimpleFeature[] => ORDER.f
 
 /**
  * The tools as saved, read back: in the column's order, anything unknown or doubled left out, and never more than three
- * (the first three in that order). Nothing saved, or what cannot be read: none, the default.
+ * (the first three in that order). Nothing saved, or what cannot be read: none, the default. A tool that is gone since it
+ * was saved (Show a Stream Link…, removed after alpha.25) is one unknown now, so it is left out and frees its place.
  */
 export function readSimpleFeatures(saved: unknown): SimpleFeature[] {
   if (!Array.isArray(saved)) return [];

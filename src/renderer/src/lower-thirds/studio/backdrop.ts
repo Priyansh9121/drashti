@@ -36,7 +36,7 @@ export const NO_LIVE = 'No live picture to show';
 export const LIVE_GETTING = 'Getting the live picture…';
 
 /**
- * Live from its copy (no hall screen here) while a video input, another app's window or a stream link is live: the
+ * Live from its copy (no hall screen here) while a video input or another app's window is live: the
  * copy draws none of them (it is no screen), and says which.
  */
 export function unseenWords(unseen: readonly LiveUnseen[]): string {
@@ -44,7 +44,6 @@ export function unseenWords(unseen: readonly LiveUnseen[]): string {
     [
       ['input', 'the video input'],
       ['window', 'another app’s window'],
-      ['link', 'the stream link'],
     ] as const
   )
     .filter(([kind]) => unseen.includes(kind))

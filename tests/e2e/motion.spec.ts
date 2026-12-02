@@ -785,9 +785,7 @@ const SECTION = 'show-a-window';
 
 /** The top of the section under Show a Window (its heading's button), now. */
 const belowTop = (win: Page) =>
-  win
-    .getByTestId('group-show-a-stream-link-toggle')
-    .evaluate((el) => Math.round(el.getBoundingClientRect().top));
+  win.getByTestId('group-video-inputs-toggle').evaluate((el) => Math.round(el.getBoundingClientRect().top));
 
 /** The opened insides as they are now: their data-fold, data-lively, animation's name and length. */
 const arrival = (win: Page, id = SECTION) =>
@@ -1108,7 +1106,7 @@ test('a Lively fold at the column’s end: the column scrolls back at once and n
   const noChip = await chipless(win);
   await interfaceMotion(win, 'lively');
   // Sections that hold no show control, enough to make the column scroll; then the column at its end.
-  for (const id of ['messages', 'show-a-window', 'show-a-stream-link', 'qr-code', 'midi', 'osc']) {
+  for (const id of ['messages', 'show-a-window', 'qr-code', 'midi', 'osc']) {
     await win.getByTestId(`group-${id}-toggle`).click();
     await expect(win.getByTestId(`group-${id}-toggle`)).toHaveAttribute('aria-expanded', 'true');
   }

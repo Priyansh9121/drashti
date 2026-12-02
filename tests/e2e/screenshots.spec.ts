@@ -3374,14 +3374,6 @@ test('the Drashti Manual’s pictures: the manual, the guides, the levels, a tim
   await part(win, 'manual-more-tools', [firstTool, lastTool]);
   await win.setViewportSize({ width: 1280, height: 720 });
 
-  // The new received-link tool: an unsubmitted placeholder only, no connection or stream.
-  await openSection(win, 'show-a-stream-link');
-  await win.getByTestId('show-a-stream-link').click();
-  const streamLink = win.getByTestId('stream-link-dialog');
-  await streamLink.getByTestId('stream-link-text').fill('https://example.org/placeholder.m3u8');
-  await expect(streamLink.getByTestId('stream-link-show')).toBeEnabled();
-  await dialogShot('stream-link-dialog', 'manual-stream-link');
-
   await openSection(win, 'picture-in-picture');
   await win.getByTestId('pip-open').click();
   await dialogShot('pip-dialog', 'manual-pip');
