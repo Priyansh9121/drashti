@@ -13,8 +13,9 @@ import type { WorkerStatus } from './protocol';
  * STUCK_MS while it is given pictures is started again, once, and the places keep their clocks (S02 B2, P8). It does
  * not act on an encoder that is slow but whose frame count still rises, one given no pictures (the worker held up),
  * one waking from sleep, or one stopped or started again on purpose. It starts the encoder again at most twice in any
- * 2 minutes, and the Stall watch's line is in the log before it does. Every FFmpeg is a stand-in (testing/exit-first-child.ts) on made-up clocks: nothing is started and
- * nothing goes anywhere. The key and the addresses are put together from words when the test runs.
+ * 2 minutes, and the Stall watch's line is in the log before it does. Every FFmpeg is a stand-in
+ * (testing/exit-first-child.ts) on made-up clocks: nothing is started and nothing goes anywhere. The key and the
+ * addresses are put together from words when the test runs.
  */
 
 const spawn = vi.hoisted(() => vi.fn());
@@ -218,7 +219,8 @@ describe('the encoder watchdog (alpha.27 encwatch)', () => {
     // Place 1 was on air: it says so until its new try is on air (B2).
     expect(run.place(1).state).toBe('reconnecting');
     expect(run.place(1).message).toBe(W3(run.place(1).name));
-    // Place 2 was not on air. It keeps its clock (P8): its bound comes 30 s after its try started, not after the restart.
+    // Place 2 was not on air. It keeps its clock (P8): its bound comes 30 s after its try started, not after the
+    // restart.
     await run.wait(PLACE_BOUND_MS - STUCK_MS - 1000);
     expect(run.retries()).toEqual([]);
     await run.wait(1000);
