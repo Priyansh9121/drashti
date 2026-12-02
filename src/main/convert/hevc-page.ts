@@ -1,5 +1,6 @@
 import { WebContentsView } from 'electron';
 import { secureWebPreferences } from '../windows/web-preferences';
+import { askDecodeHardware, decodeHardware } from './decode-hardware';
 import { askHevcQuestions, type HevcKinds } from './plays-hevc';
 
 /*
@@ -77,8 +78,15 @@ export function askInOwnPage(script: string, kindsScript: string | null = null):
       const asked = askHevcQuestions((s) => contents.executeJavaScript(s), script, kindsScript);
       void asked.answer.then(settle);
       void asked.kinds.then(settleKinds);
-      // The page goes once both are said (or not known).
-      await Promise.all([asked.answer, asked.kinds]);
+      // N34 (alpha.27): which codecs this computer decodes in hardware, asked once the HEVC questions are said and never
+      // holding them; one fixed question (decode-hardware.ts), its answer kept for the run.
+      const decoding = asked.kinds
+        .then(() => askDecodeHardware((s) => contents.executeJavaScript(s)))
+        .then((answer) => {
+          decodeHardware.tell(answer);
+        });
+      // The page goes once all are said (or not known).
+      await Promise.all([asked.answer, asked.kinds, decoding]);
     })
     .catch(() => {
       settleKinds(null);
