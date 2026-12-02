@@ -128,6 +128,8 @@ describe('ELEC-3: what a refused start does', () => {
       'exit 78',
     ]);
     expect(REFUSED_EXIT_CODE).toBe(78);
+    // OWNER-CONFIRM (alpha.27): the box's title, word for word.
+    expect(REFUSED_TITLE).toBe('Drashti did not start');
   });
 
   it('shows no box in a self-test (headless, as CI runs it), and still exits', () => {
