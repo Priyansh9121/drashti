@@ -3,11 +3,13 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { GroupInfo, PresentationDoc, SlideInfo } from '../../../shared/library';
 import type { RenderSlide } from '../../../shared/model';
+import { playOrder } from '../../../shared/order';
 import type { PlaylistItemInfo } from '../../../shared/playlists';
 import { selectPresentation, useLibrary } from '../library/library-store';
 import { SlideView } from '../render/SlideView';
 import { readDocAgain, useDocs } from './docs-store';
 import { type MiddleRow, playlistRows, presentationRows } from './rows';
+import { SlideRow } from './SlideRow';
 
 /*
  * A slide put in near the top of a long presentation, or taken out (alpha.27 F3, reports/n-a27-insertredraw.md;
@@ -289,6 +291,13 @@ describe.each<[Path, Shape]>([
   });
 });
 
+it('an `at` holds only what rows.ts keeps it by (keptAt), so a kept one is the same in every part', () => {
+  // A part added to OrderedSlide must be compared in keptAt too, or a kept `at` could show it as it was.
+  const at = playOrder(longDoc('kirtan', 'none'), 'a-sung').slides[0];
+  expect(Object.keys(at ?? {}).sort()).toEqual(['group', 'occurrence', 'position', 'slide']);
+  expect(Object.keys(at?.group ?? {}).sort()).toEqual(['color', 'id', 'name']);
+});
+
 describe.each<[Path, Shape]>([
   ['library', 'kirtan'],
   ['library', 'one group'],
@@ -352,4 +361,32 @@ it('what drawing the pictures again costs here: React’s render of them alone (
     `INSERT-REDRAW-COST ${JSON.stringify({ pictures: pictures.length, minMs: times[0], medianMs: times[3] })}`,
   );
   expect(pictures).toHaveLength(LONG_ROWS);
+});
+
+it('what drawing the rows’ bodies again costs here: React’s render of them alone (no picture: its box is 0 on a server)', async () => {
+  served = () => longDoc('kirtan', 'none');
+  const rows = [...slideRows(await readRows('library')).values()];
+  const onClick = () => undefined;
+  const times: number[] = [];
+  for (let round = 0; round < 7; round++) {
+    const t0 = performance.now();
+    for (const r of rows)
+      renderToStaticMarkup(
+        createElement(SlideRow, {
+          number: r.number,
+          label: r.label,
+          line: r.line,
+          at: r.at,
+          firstOfRun: r.firstOfRun,
+          live: false,
+          onClick,
+        }),
+      );
+    times.push(performance.now() - t0);
+  }
+  times.sort((a, b) => a - b);
+  console.log(
+    `INSERT-REDRAW-BODY-COST ${JSON.stringify({ bodies: rows.length, minMs: times[0], medianMs: times[3] })}`,
+  );
+  expect(rows).toHaveLength(LONG_ROWS);
 });
