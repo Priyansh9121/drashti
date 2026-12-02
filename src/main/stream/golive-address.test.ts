@@ -246,4 +246,55 @@ describe('a key moved out of a saved address into Stream key, the form left unsa
       db.close();
     }
   });
+
+  /** A profile saved with only its own address, `url`, as an earlier Drashti may have kept it. */
+  function savedAt(url: string) {
+    const db = openDatabase(':memory:');
+    const repo = new StreamProfileRepo(db, () => true);
+    const id = repo.create({
+      name: 'Placeholder profile',
+      url,
+      preset: 'good',
+      camera: null,
+      sound: null,
+      soundDelayMs: 0,
+      mixOwnSound: false,
+      more: [],
+    });
+    const profile = repo.get(id);
+    if (!profile) throw new Error('the profile was not saved');
+    return { db, repo, profile };
+  }
+
+  /*
+   * Off air, a refusal or a failure in saving the address saves nothing, the key included (hardening's and
+   * review3's NIT on S1): the key was kept while Save key said it was not.
+   */
+  it('saves no key when a profile saved before Session 28 (Facebook over rtmp://) cannot be kept', () => {
+    const FACEBOOK = 'rtmp://live-api-s.facebook.com:80/rtmp';
+    const { db, repo, profile } = savedAt(`${FACEBOOK}/${KEY}`);
+    const { stream, keys } = serviceFor(profile, repo);
+    expect(stream.setKey(profile.id, KEY)).toMatchObject({ ok: false });
+    expect(keys.get(profile.id)).toBe('made-up');
+    expect(repo.get(profile.id)?.url).toBe(`${FACEBOOK}/${KEY}`);
+    stream.close();
+    db.close();
+  });
+
+  it('saves no key when saving the address throws (the database)', () => {
+    const { db, repo, profile } = savedAt(`${OWN}/${KEY}`);
+    const failing = {
+      get: (id: string) => repo.get(id),
+      list: () => repo.list(),
+      update: () => {
+        throw new Error('placeholder database failure');
+      },
+    };
+    const { stream, keys } = serviceFor(profile, failing);
+    expect(() => stream.setKey(profile.id, KEY)).toThrow('placeholder database failure');
+    expect(keys.get(profile.id)).toBe('made-up');
+    expect(repo.get(profile.id)?.url).toBe(`${OWN}/${KEY}`);
+    stream.close();
+    db.close();
+  });
 });
