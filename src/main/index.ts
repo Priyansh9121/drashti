@@ -1279,7 +1279,11 @@ const libraryFile = () => join(app.getPath('userData'), 'drashti.sqlite');
 
 function openLibrary(): { db: Db } | { error: unknown } {
   try {
-    const opened = openDatabase(libraryFile());
+    const opened = openDatabase(libraryFile(), undefined, {
+      warn: (line) => {
+        log.warn(line);
+      },
+    });
     try {
       // The placeholder presentations an earlier Drashti put in every new library go at this Drashti's first start,
       // each only when unchanged and in no playlist (Session 50, library/placeholders.ts), before anything is
