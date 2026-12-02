@@ -298,68 +298,91 @@ describe('a later run with another answer', () => {
   });
 });
 
-describe('a codec copy counts wherever a copy is counted (sourceOf, the idle scan, the kept list)', () => {
-  it('maps back to its original for the video edits, is never scanned as a source, and reloads ready', async () => {
+/**
+ * A codec copy, made and ready. What follows checks behaviour only, never the entry's kind: it holds whatever kind a
+ * later change gives such a copy (mount's pre-read: a "preferred" copy must count in all three places).
+ */
+async function codecCopyReady(lib: ReturnType<typeof library>) {
+  const service = lib.open(() => VP9_SOFT);
+  await vi.waitFor(() => {
+    expect(lib.queued).toHaveLength(1);
+  });
+  lib.finish();
+  await vi.waitFor(() => {
+    expect(state(service)).toMatchObject({ state: 'ready', readyMediaId: 'copy' });
+  });
+  return service;
+}
+
+describe('a codec copy counts wherever a copy is counted (sourceOf, the idle scan, the loader)', () => {
+  it('sourceOf: it maps back to its original, so it shows with the original’s video edits', async () => {
     const lib = library(VP9_4K(60));
-    const service = lib.open(() => VP9_SOFT);
-    await vi.waitFor(() => {
-      expect(state(service)).toMatchObject({ state: 'preparing', required: true });
-    });
-    lib.finish();
-    await vi.waitFor(() => {
-      expect(state(service)).toMatchObject({ state: 'ready', readyMediaId: 'copy', required: true });
-    });
-    // sourceOf: VideoEditsRepo gives the copy its original's trims and edits.
+    const service = await codecCopyReady(lib);
     expect(service.sourceOf('copy')).toBe('source');
     expect(service.readyFor('copy')).toEqual({ mediaId: 'copy', message: null });
-    // The idle scan: the copy is one of the video rows, yet never checked as a source of its own.
+  });
+  it('the idle scan: with every video row listed, the copy is never checked as a source of its own', async () => {
+    const lib = library(VP9_4K(60));
+    const service = await codecCopyReady(lib);
+    // Each get() starts an idle step, which looks through the video rows for one not yet checked.
     expect(state(service)).toMatchObject({ state: 'ready' });
     await new Promise((resolve) => setTimeout(resolve, 30));
+    expect(state(service)).toMatchObject({ state: 'ready' });
     expect(lib.queued).toHaveLength(1);
     service.close();
     expect([...keptOf(lib.kept()).keys()]).toEqual(['source']);
+  });
+  it('the loader: the kept list reloads it ready with the same answer, still its original’s copy', async () => {
+    const lib = library(VP9_4K(60));
+    const first = await codecCopyReady(lib);
+    first.close();
     expect(keptOf(lib.kept()).get('source')).toMatchObject({
-      required: true,
       readyId: 'copy',
       copySha: COPY_SHA,
       stopped: false,
       oversized: true,
       gate: 'vp9-8',
     });
-    // The kept list, reloaded with the same answer: ready (not 'not-needed'), and still the copy's original.
     const again = lib.open(() => VP9_SOFT);
     expect(again.sourceOf('copy')).toBe('source');
-    expect(state(again)).toMatchObject({ state: 'ready', readyMediaId: 'copy', required: true });
+    expect(state(again)).toMatchObject({ state: 'ready', readyMediaId: 'copy' });
     expect(again.readyFor('source')).toEqual({ mediaId: 'copy', message: null });
     await new Promise((resolve) => setTimeout(resolve, 30));
     expect(lib.queued).toHaveLength(1);
-    again.close();
-    expect([...keptOf(lib.kept()).keys()]).toEqual(['source']);
   });
 });
 
-describe('a codec copy never holds a showing', () => {
-  it('while stopped, or failed because its identity could not be kept: the original plays', async () => {
-    const stopping = library(VP9_4K(60));
-    const service = stopping.open(() => VP9_SOFT);
+describe('a codec copy never holds a showing: the original plays', () => {
+  it('while it is being made', async () => {
+    const lib = library(VP9_4K(60));
+    const service = lib.open(() => VP9_SOFT);
     await vi.waitFor(() => {
-      expect(state(service)).toMatchObject({ state: 'preparing', required: true });
+      expect(lib.queued).toHaveLength(1);
+    });
+    expect(service.readyFor('source')).toEqual({ mediaId: 'source', message: null });
+  });
+  it('once it is stopped', async () => {
+    const lib = library(VP9_4K(60));
+    const service = lib.open(() => VP9_SOFT);
+    await vi.waitFor(() => {
+      expect(lib.queued).toHaveLength(1);
     });
     expect(service.stop('source')).toBe(true);
-    expect(state(service)).toMatchObject({ state: 'stopped', required: true });
+    expect(state(service)).toMatchObject({ state: 'stopped' });
     expect(service.readyFor('source')).toEqual({ mediaId: 'source', message: null });
-
-    const failing = library(VP9_4K(60));
-    const other = failing.open(() => VP9_SOFT);
+  });
+  it('once it failed because its identity could not be kept', async () => {
+    const lib = library(VP9_4K(60));
+    const service = lib.open(() => VP9_SOFT);
     await vi.waitFor(() => {
-      expect(state(other)).toMatchObject({ state: 'preparing', required: true });
+      expect(lib.queued).toHaveLength(1);
     });
-    failing.failSaves();
-    failing.finish();
+    lib.failSaves();
+    lib.finish();
     await vi.waitFor(() => {
-      expect(state(other)).toMatchObject({ state: 'failed', required: true, readyMediaId: null });
+      expect(state(service)).toMatchObject({ state: 'failed', readyMediaId: null });
     });
-    expect(other.readyFor('source')).toEqual({ mediaId: 'source', message: null });
+    expect(service.readyFor('source')).toEqual({ mediaId: 'source', message: null });
   });
   it('where today’s rule still holds one: a two-core computer’s stopped copy', async () => {
     const lib = library(VP9_4K(60));
