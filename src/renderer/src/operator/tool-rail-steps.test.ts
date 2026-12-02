@@ -8,9 +8,11 @@ import { RAIL_STEP, RailStep, railSteps, stepTop, ToolRail, toolsInView } from '
 /*
  * A route to the rail's tools for a mouse without a wheel (alpha.27, N02, the lead's option B). While LIVE stands the
  * rail scrolls with no bar of its own (tool-rail-fit.test.ts), so a short rail gets two step buttons, one at each end,
- * only while its tools are taller than its room. Each step moves it one tool, never past an end, and at an end its step
- * is disabled, not taken away, so nothing under the pointer moves. The steps stay out of the Tab order (tabindex -1),
- * and pressing one keeps the keyboard where it was, so the tools' own Tab stop and arrow keys are unchanged.
+ * only while its tools are taller than its room, and only where they leave a whole tool between them (the least rails
+ * LIVE stands in keep what they had: ui3-help-rail's M1). Each step moves it one tool, never past an end, and at an
+ * end its step is disabled, not taken away, so nothing under the pointer moves. The steps stay out of the Tab order
+ * (tabindex -1), and pressing one keeps the keyboard where it was, so the tools' own Tab stop and arrow keys are
+ * unchanged.
  * Read with no layout: the pure rules, and what React draws.
  */
 
@@ -73,6 +75,18 @@ describe('the rail’s steps: only while it overflows, one tool at a time, never
     expect(at(true, CONTENT - 1).show, 'one pixel short').toBe(true);
   });
 
+  it('shows no steps where they would leave no whole tool between them: the least rails LIVE stands in are as they were', () => {
+    // LIVE stands at a 140 px rest, where the rail has 65 px (Depth, the status line on two rows) or 77 px (Flat): two
+    // steps there would leave 9 or 21 px, no tool ever whole, and reveal could no longer show a focused tool whole.
+    const floor = steps() + PAD + TOOL;
+    expect(floor, 'two steps and one whole tool with the padding above it').toBe(92);
+    const at = (room: number) => railSteps({ standing: true, tools: CONTENT, room, top: 0, seen: room });
+    expect(at(65).show, 'Depth, the least rest, two rows of rooms').toBe(false);
+    expect(at(77).show, 'Flat, the least rest, two rows of rooms').toBe(false);
+    expect(at(floor - 1).show, 'one pixel short of a whole tool').toBe(false);
+    expect(at(floor)).toEqual({ show: true, up: false, down: true });
+  });
+
   it('at each end its step is disabled, not taken away; in between both work', () => {
     const room = 200;
     const seen = room - steps();
@@ -94,8 +108,11 @@ describe('the rail’s steps: only while it overflows, one tool at a time, never
   });
 
   it('with the steps alone, every tool comes wholly into view, at every room they show in', () => {
-    // The smallest room that still shows a whole tool between the two steps: the tool and the padding above it.
-    for (let room = steps() + PAD + TOOL; room < CONTENT; room += 1) {
+    // Every room the rules draw the steps in, not a range of our own: the title holds for each one of them.
+    const shownIn: number[] = [];
+    for (let room = 1; room < CONTENT; room += 1) {
+      if (!railSteps({ standing: true, tools: CONTENT, room, top: 0, seen: room }).show) continue;
+      shownIn.push(room);
       const seen = room - steps();
       const reached = new Set<number>(toolsInView(TOOLS, 0, seen));
       let top = 0;
@@ -114,6 +131,9 @@ describe('the rail’s steps: only while it overflows, one tool at a time, never
       expect(clicks, `room ${String(room)} px: at most one click a tool`).toBeLessThanOrEqual(TOOLS);
       expect(railSteps({ standing: true, tools: CONTENT, room, top, seen }).down).toBe(false);
     }
+    // They show from one whole tool between them to one pixel short of every tool, and in each of those rooms.
+    expect(shownIn[0]).toBe(steps() + PAD + TOOL);
+    expect(shownIn).toHaveLength(CONTENT - (steps() + PAD + TOOL));
   });
 
   it('a tool is in view only when the whole of it is', () => {
