@@ -101,10 +101,10 @@ class Resize {
 }
 
 // The button's wrapper, in the row (200-272 across, 400-432 down), and the tip itself, drawn above it where it is
-// placed: 6 px above, centred (212-260 across, 370-394 down).
+// placed: 6 px above, centred, and wider than the button, as the rail's are (176-296 across, 370-394 down).
 const anchor = { getBoundingClientRect: () => ({ top: 400, bottom: 432, left: 200, width: 72 }) };
 const tip = {
-  getBoundingClientRect: () => ({ left: 212, top: 370, bottom: 394, width: 48, height: 24 }),
+  getBoundingClientRect: () => ({ left: 176, top: 370, bottom: 394, width: 120, height: 24 }),
   classList: { contains: () => false },
 };
 // How long a tip stays once the pointer has left its button and its words (Tooltip.tsx's GRACE_MS, WCAG 1.4.13).
@@ -326,6 +326,9 @@ describe('a tooltip the pointer can move onto (codex a11y27 MUST 2)', () => {
     wait(GRACE_MS * 3);
     expect(open()).toBe(true);
     point(236, 380); // on its words
+    wait(10_000);
+    expect(open()).toBe(true);
+    point(290, 380); // on its words, beyond its button's width
     wait(10_000);
     expect(open()).toBe(true);
   });
