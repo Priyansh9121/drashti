@@ -1,5 +1,6 @@
 import { test, type ElectronApplication, type Page } from '@playwright/test';
 import { createReadStream, createWriteStream, mkdirSync, readFileSync, rmSync, statSync } from 'node:fs';
+import { once } from 'node:events';
 import { dirname } from 'node:path';
 import { PerformanceObserver } from 'node:perf_hooks';
 import { open } from 'node:fs/promises';
@@ -127,8 +128,11 @@ export async function readNativeTraceFile(path: string, anchors: readonly string
       if (tail.length > 8 * 1024 * 1024) throw new Error('The native trace footer is unexpectedly large.');
     }
   } finally {
+    // destroy() closes the file later: settle only once it is closed, or Windows cannot remove its folder yet.
+    const closed = input.closed ? undefined : once(input, 'close');
     lines.close();
     input.destroy();
+    await closed;
   }
   if (!inTail) throw new Error('The native event array has no complete ending.');
   const footer = JSON.parse('{' + tail.trim().replace(/^,/u, '')) as Omit<NativeTrace, 'traceEvents'>;
