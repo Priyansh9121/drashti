@@ -4,7 +4,7 @@ import type { Size } from '../../../shared/scaling';
 import type { Layers } from '../../../shared/engine/state';
 
 const OCCUPIED =
-  '[data-testid="lower-third-layer"], [data-testid="lower-third"], [data-layer="messages"], [data-message-box], [data-testid="ticker"]';
+  '[data-testid="lower-third-layer"], [data-testid="lower-third"], [data-layer="messages"], [data-message-box]';
 
 /** Measure existing bands only when their content/size changes. Ignore entrance transforms: reserve their final place. */
 export function useCaptionAvoidance(

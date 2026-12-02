@@ -197,8 +197,8 @@ function SearchBox({ help }: { help: ReactNode }) {
 /**
  * Under the search box, where the kirtan filters were (Session 26a): Import… and New… (from pasted words), in
  * Presentations and in Media alike, and, with View › Show Books, Templates and Kirtan Details, the filters' button.
- * QR code…, Show a Window…, Add a Video Input… and Picture in Picture… were here too until alpha.20: they are in More
- * tools and the Tools menu now (Session 60, x36; operator/SetupTools.tsx).
+ * QR code…, Add a Video Input… and Picture in Picture… were here too until alpha.20: they are in More tools and the
+ * Tools menu now (Session 60, x36; operator/SetupTools.tsx).
  */
 function LibraryTools() {
   const filtersOn = useFilters((s) => s.open || filtering(s.f));
