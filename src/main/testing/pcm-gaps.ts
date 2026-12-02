@@ -32,3 +32,25 @@ export function longestPcmWait(deliveries: readonly PcmDelivery[], from: number,
   }
   return longest;
 }
+
+/** One audio packet as the sound page's worker posted it, or as the encoder's stand-in received it. */
+export interface PcmPacketStamp {
+  /** The sound page's worker's count of its packets: a packet's post and its arrival carry the same. */
+  ordinal: number;
+  /** Date.now() where it was stamped: one system clock across the processes, to the millisecond. */
+  wall: number;
+}
+
+/**
+ * The longest a packet was held between its post and its arrival (mount's R1b,
+ * S/proposals/avfade27-test-migration.md). RED: R1's judgement as shipped, the longest wait between arrivals,
+ * which also counts up to one render's wait.
+ */
+export function longestPcmHold(
+  _posts: readonly PcmPacketStamp[],
+  arrivals: readonly PcmPacketStamp[],
+  from: number,
+  to: number,
+): number {
+  return longestPcmWait(arrivals.map((a) => ({ wall: a.wall, mono: a.wall })), from, to);
+}
