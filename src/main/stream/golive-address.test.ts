@@ -86,7 +86,7 @@ function serviceFor(
     now: Date.now,
     log: vi.fn(),
   } as unknown as StreamServiceDeps);
-  return { stream, sent };
+  return { stream, sent, keys };
 }
 
 function profileWith(url: string, more: string[] = []): StreamProfile {
@@ -144,19 +144,19 @@ describe('a key moved out of a saved address into Stream key, the form left unsa
   const OWN = 'rtmps://a.rtmps.youtube.com/live2';
   const OTHER = 'rtmp://127.0.0.1:1935/live2';
 
-  /** The profile saved with the key on the end of its own address, or another place's, and its service. */
-  function savedWithKey(on: 'own' | 'other') {
+  /** The profile saved with `end` (the key) ending its own address, or another place's, and its service. */
+  function savedWithKey(on: 'own' | 'other', end = `/${KEY}`) {
     const db = openDatabase(':memory:');
     const repo = new StreamProfileRepo(db, () => true);
     const id = repo.create({
       name: 'Placeholder profile',
-      url: on === 'own' ? `${OWN}/${KEY}` : OWN,
+      url: on === 'own' ? `${OWN}${end}` : OWN,
       preset: 'good',
       camera: null,
       sound: null,
       soundDelayMs: 0,
       mixOwnSound: false,
-      more: [{ url: on === 'other' ? `${OTHER}/${KEY}` : OTHER }],
+      more: [{ url: on === 'other' ? `${OTHER}${end}` : OTHER }],
     });
     const profile = repo.get(id);
     if (!profile) throw new Error('the profile was not saved');
@@ -201,5 +201,49 @@ describe('a key moved out of a saved address into Stream key, the form left unsa
     expect(repo.get(profile.id)?.url).toBe(`${OWN}/${KEY}`);
     stream.close();
     db.close();
+  });
+
+  it('leaves the saved address as it is when the key is only inside it, not its end (review3’s N1)', () => {
+    for (const end of [`/${KEY}/x`, `/${KEY}x`]) {
+      const { db, repo, profile, stream } = savedWithKey('own', end);
+      expect(stream.setKey(profile.id, KEY), end).toMatchObject({ ok: true });
+      expect(repo.get(profile.id)?.url, end).toBe(`${OWN}${end}`);
+      stream.close();
+      db.close();
+    }
+  });
+
+  /*
+   * On air or recording, where the profile in use goes stays as it is (saveProfile's rule), so the address
+   * cannot be saved without the key then (review3's S1). Nor is the key saved alone, as before N08: Save key
+   * says why, as Save profile does, and saves both once the stream has ended.
+   */
+  it('on air, saves neither key nor address and says why, then both once the stream has ended', () => {
+    for (const on of ['own', 'other'] as const) {
+      const { db, repo, profile, stream, sent, keys } = savedWithKey(on);
+      const place = on === 'own' ? undefined : profile.more[0]?.id;
+      const keyId = place ?? profile.id;
+      expect(stream.goLive(), on).toMatchObject({ ok: true });
+      expect(stream.setKey(profile.id, KEY, place), on).toEqual({
+        ok: false,
+        message: 'End the stream and stop recording before changing where it goes or its preset.',
+      });
+      expect(keys.get(keyId), on).toBe('made-up');
+      expect(repo.get(profile.id), on).toMatchObject({
+        url: on === 'own' ? `${OWN}/${KEY}` : OWN,
+        more: [{ url: on === 'other' ? `${OTHER}/${KEY}` : OTHER }],
+      });
+      expect(stream.end(), on).toMatchObject({ ok: true });
+      expect(stream.setKey(profile.id, KEY, place), on).toMatchObject({ ok: true });
+      expect(keys.get(keyId), on).toBe(KEY);
+      expect(repo.get(profile.id), on).toMatchObject({ url: OWN, more: [{ url: OTHER }] });
+      // The next Go Live sends the key once.
+      sent.splice(0);
+      expect(stream.goLive(), on).toMatchObject({ ok: true });
+      expect(keyTimes(sent), on).toEqual(on === 'own' ? [1, 0] : [0, 1]);
+      stream.end();
+      stream.close();
+      db.close();
+    }
   });
 });
