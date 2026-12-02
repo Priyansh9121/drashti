@@ -2,7 +2,7 @@ import { homedir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { describe, expect, it } from 'vitest';
-import { fileNameOf, pathFromReference, resolveMedia } from './media-resolver';
+import { fileNameOf, isNetworkPath, pathFromReference, resolveMedia } from './media-resolver';
 
 const files = (...paths: string[]) => {
   const set = new Set(paths);
@@ -118,5 +118,18 @@ describe('a reference to a file on another computer (security PATH-3)', () => {
       expect(resolveMedia(reference, { nearby: ['/drop'], byName: new Map(), isFile })).toBeNull();
       expect(asked.filter((path) => path.includes('placeholder-host'))).toEqual([]);
     }
+  });
+
+  it('is told apart from this computer’s own paths and file URLs', () => {
+    for (const reference of NETWORK) expect(isNetworkPath(pathFromReference(reference))).toBe(true);
+    for (const local of [
+      'C:\\Media\\Loop.mov',
+      'file:///C:/Media/Loop.mov',
+      '/Volumes/USB/bg.jpg',
+      pathToFileURL(resolve('/Users/op/Movies/Loop One.mov')).href,
+      '~/Movies/Loop.mov',
+      'Loop.mov',
+    ])
+      expect(isNetworkPath(pathFromReference(local))).toBe(false);
   });
 });

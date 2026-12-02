@@ -46,6 +46,13 @@ const defaultIsFile = (path: string): boolean => {
 export function pathFromReference(reference: string): string {
   const ref = reference.trim();
   if (/^file:/iu.test(ref)) {
+    // A file URL naming another computer (file://host/… or file:////host/…) is a network share, on every
+    // system (security PATH-3); file:///C:/… and file://localhost/… are this computer's.
+    const rest = ref.slice('file:'.length);
+    const host = /^\/\/([^/]*)\//u.exec(rest)?.[1] ?? '';
+    if (/^\/{4,}[^/]/u.test(rest)) return safeDecode(`//${rest.replace(/^\/+/u, '')}`);
+    if (host !== '' && host.toLowerCase() !== 'localhost' && !/^[a-z]:$/iu.test(host))
+      return safeDecode(`//${rest.slice(2)}`);
     try {
       return fileURLToPath(ref);
     } catch {
@@ -55,6 +62,15 @@ export function pathFromReference(reference: string): string {
   }
   const decoded = /%[0-9A-Fa-f]{2}/u.test(ref) ? safeDecode(ref) : ref;
   return decoded.startsWith('~/') ? join(homedir(), decoded.slice(2)) : decoded;
+}
+
+/**
+ * A path to a file on another computer (security PATH-3): \\host\share, //host/share, or a Windows \\?\ or \\.\
+ * device path. A reference from an imported document is never opened there: on Windows that signs in to the
+ * other computer with this user's credentials. Only a file of its name found here is used.
+ */
+export function isNetworkPath(path: string): boolean {
+  return /^[\\/]{2}/u.test(path);
 }
 
 function safeDecode(s: string): string {
@@ -80,7 +96,7 @@ function parentNameOf(path: string): string {
 export function resolveMedia(reference: string, lookup: MediaLookup): Resolved | null {
   const isFile = lookup.isFile ?? defaultIsFile;
   const original = pathFromReference(reference);
-  if (lookup.allowOriginal !== false && original !== '' && isFile(original))
+  if (lookup.allowOriginal !== false && original !== '' && !isNetworkPath(original) && isFile(original))
     return { path: original, how: 'original', alternatives: 0 };
   const name = fileNameOf(reference);
   if (name === '') return null;

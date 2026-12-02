@@ -33,7 +33,7 @@ import { OriginalsStore, type OriginalDescriptor } from './originals-store';
 import { diskFreeBytes, type MediaStore, sha256File, type StagedMedia, UPLOADS_DIR } from './media-store';
 import { isInside } from '../media/contained';
 import { withoutOutsideLinks } from './deck/links';
-import { fileNameOf, pathFromReference, resolveMedia } from './media-resolver';
+import { fileNameOf, isNetworkPath, pathFromReference, resolveMedia } from './media-resolver';
 import type { MediaMarkers } from '../../shared/markers';
 import type { ParsedMediaRef, ParsedPlaylist, ParsedPlaylistDoc, ParsedPresentation } from './model';
 import { MEDIA_REF, slideCount } from './model';
@@ -1585,7 +1585,11 @@ export async function runImport(ctx: PipelineContext): Promise<ImportRunSummary>
     if (id || !item.path) return id;
     // Not imported yet: look for the file (its original path, then by name in the imported folders).
     const name = fileNameOf(item.path).toLowerCase();
-    const candidates = [item.path, ...(where.docsByName.get(name) ?? []).map((f) => f.path)];
+    // A presentation on another computer is never opened (security PATH-3): only one of its name found here.
+    const candidates = [
+      ...(isNetworkPath(item.path) ? [] : [item.path]),
+      ...(where.docsByName.get(name) ?? []).map((f) => f.path),
+    ];
     for (const path of candidates) {
       const source = await referenceFile(path);
       let size: number;
