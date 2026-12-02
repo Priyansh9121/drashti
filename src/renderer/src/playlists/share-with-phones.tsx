@@ -16,9 +16,9 @@ import { usePlaylists } from './playlist-store';
 /** What the mark says (since alpha.23): the playlist is marked, and phones no longer see it. */
 export const SHARED_MARK_WORDS = 'Shared with phones and tablets. Phones no longer see shared playlists.';
 
-/** A Remote device is paired (the announcements poster is not one). */
+/** A Remote device is paired. */
 export const remotePaired = (): boolean =>
-  useNetwork.getState().status?.devices.some((d) => d.kind === 'remote' && !d.poster) ?? false;
+  useNetwork.getState().status?.devices.some((d) => d.kind === 'remote') ?? false;
 
 async function share(playlistId: string, on: boolean): Promise<void> {
   const result = await window.drashti.playlists.share(playlistId, on);

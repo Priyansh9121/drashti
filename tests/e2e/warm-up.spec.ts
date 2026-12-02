@@ -20,8 +20,8 @@ import { decodePng } from './png-decode';
 
 /*
  * Warming the GPU, unseen (Session 27, render/WarmUp.tsx): before a screen first draws the show, it draws
- * every transition kind in both Movements part-way, with a lower third, messages and the ticker's band (the
- * idle rotation went in Session 55), under translucent black covers in separate groups, so the GPU has made what they need before the first
+ * every transition kind in both Movements part-way, with a lower third and messages (the idle rotation went in
+ * Session 55, the ticker's band after alpha.25), under translucent black covers in separate groups, so the GPU has made what they need before the first
  * Bold transition of a show; the audience sees black throughout. A test switch keeps it drawn, to look at.
  * Where Chromium draws without a graphics chip there is nothing to warm, and an output draws the show without
  * one (Session 57): a test switch says how Chromium draws, so both kinds of computer are tried on every system.
@@ -330,13 +330,7 @@ const BOLD_APART: Record<string, string> = {
 };
 
 /** What a page's warm-up draws, part-way, and that all of it is black. */
-async function expectWarmUp(
-  page: Page,
-  scope: string,
-  what: string,
-  ticker = true,
-  exact = false,
-): Promise<void> {
+async function expectWarmUp(page: Page, scope: string, what: string, exact = false): Promise<void> {
   await expect(page.locator(`${scope} [data-warm-up="during"]`), what).toHaveCount(1, { timeout: 30_000 });
   // Every frame of a transition that runs ten seconds, drawn by its own clock: part-way when looked at.
   await expect
@@ -368,7 +362,8 @@ async function expectWarmUp(
   for (const movement of MOVEMENTS) {
     const fade = scenes.find((x) => x.key === `dissolve/${movement}`);
     expect(fade?.messages, `${what}: a message coming in on ${movement}`).toBe(true);
-    expect(fade?.ticker, `${what}: the ticker's band on ${movement}`).toBe(ticker);
+    // The ticker's band went after alpha.25: none is drawn.
+    expect(fade?.ticker, `${what}: no ticker's band on ${movement}`).toBe(false);
     for (const phase of ['in', 'change'])
       expect(
         scenes.find((x) => x.key === `lower-third-${phase}/${movement}`)?.lowerThird,
@@ -519,7 +514,6 @@ test('before a screen first draws the show it draws every kind in both Movements
   ]);
   await win.getByTestId('open-stream').click();
   const program = await streamPage(app);
-  // The stream draws no ticker.
   await expect(program.locator('[data-testid="program-root"] [data-warm-up="during"]')).toHaveCount(1, {
     timeout: 30_000,
   });
@@ -527,7 +521,7 @@ test('before a screen first draws the show it draws every kind in both Movements
   // repaint marker can differ from the other, solid-colour tiles. Every sampled pixel must still be black.
   for (let frame = 0; frame < 24; frame++)
     expect(await brightest(program), `the stream’s page: black in frame ${String(frame)}`).toBe(0);
-  await expectWarmUp(program, '[data-testid="program-root"]', 'the stream’s page', false);
+  await expectWarmUp(program, '[data-testid="program-root"]', 'the stream’s page');
   expect(Object.keys(await studioFonts(program)), 'the stream’s page’s start: the studio’s fonts').toEqual([
     'unloaded',
   ]);
@@ -559,7 +553,7 @@ test('where Chromium draws with a graphics chip the LIVE picture’s warm-up is 
     );
     for (let at: HTMLElement | null = box; at; at = at.parentElement) at.style.backgroundColor = '#000';
   });
-  await expectWarmUp(win, '[data-testid="live-preview"]', 'the LIVE picture with a chip', true, true);
+  await expectWarmUp(win, '[data-testid="live-preview"]', 'the LIVE picture with a chip', true);
   await app.close();
 });
 

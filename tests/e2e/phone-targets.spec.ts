@@ -187,23 +187,6 @@ test('the phone pages at 390 × 844: every target 44 px or more, no double-tap z
     await phone.close();
   }
 
-  // The announcements page, on another phone.
-  const sender = await iphone();
-  try {
-    await pairByQr(
-      sender.page,
-      base,
-      await pairingCode(win, 'announcements', 'Placeholder sender'),
-      '/announce',
-    );
-    await expect(sender.page.getByRole('button').first()).toBeVisible();
-    expect.soft(await tooSmall(sender.page), 'the announcements page').toEqual([]);
-    expect.soft(await smallText(sender.page), 'text under 16 px on the announcements page').toEqual([]);
-    expect.soft(await touch(sender.page)).toEqual(HARDENED);
-  } finally {
-    await sender.close();
-  }
-
   // The stage display in a browser: nothing to tap, but no zoom and no pull to reload either.
   const tablet = await iphone();
   try {

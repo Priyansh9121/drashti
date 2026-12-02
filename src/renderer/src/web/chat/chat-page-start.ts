@@ -5,7 +5,7 @@ import { type ApiAnswer, type Paired, PAGE_OF } from '../device';
 /*
  * The chat page as it opens (QA23-CHAT-1): a phone that scanned the pairing dialog's "Chat" QR (its code in the
  * address's #fragment, which browsers never send), or one opening the chat again. A pairing this browser keeps that
- * Drashti still knows and that is in the chat (a Remote, an Announcements phone, a chat-only phone) opens the chat as
+ * Drashti still knows and that is in the chat (a Remote, a chat-only phone) opens the chat as
  * it is: a phone that runs the show is never paired again over (its Chat tab is the same chat), nor a Stage screen
  * (it is not in the chat, and keeps its pairing). Otherwise the code
  * pairs this phone by itself as a chat-only device, as the pairing page pairs one; with neither, the pairing page.

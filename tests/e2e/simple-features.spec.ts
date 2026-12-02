@@ -205,11 +205,11 @@ test('in Simple Mode each chosen tool is its own section under Audio, folded to 
   const refused = await win.evaluate(async () => {
     const d = (globalThis as PageGlobals).drashti;
     return {
-      link: await d.liveLink.show('https://example.invalid/placeholder-live'),
+      chooseInput: await d.videoInputs.choose('placeholder-input'),
       input: await d.engine.dispatch({ type: 'toggleInput', inputId: 'placeholder-input' }),
     };
   });
-  expect(refused.link).toEqual({ ok: false, message: SIMPLE_MODE_REFUSAL });
+  expect(refused.chooseInput).toEqual({ ok: false, message: SIMPLE_MODE_REFUSAL });
   expect(refused.input.ok).toBe(false);
 
   // Turned off in Pro Mode: gone from Simple Mode, and its box refused again.

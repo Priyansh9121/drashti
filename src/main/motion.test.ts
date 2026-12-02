@@ -354,15 +354,14 @@ describe('motion in the interface is tokens', () => {
       [join('markers', 'MarkersDialog.tsx')]: 1,
       [join('operator', 'InputOnAudience.tsx')]: 1,
       // The release lead's bug hunt of alpha.24's merged diff (S3-1): the cued video's Go and Cancel, the stage and
-      // audience timers' controls, the live picture's zoom (out, in, back), Resume at …, and the three notices' Take
-      // off / Clear buttons (a window, a stream link, a video input gone).
+      // audience timers' controls, the live picture's zoom (out, in, back), Resume at …, and the notices' Take
+      // off / Clear buttons (a video input gone; a window's and a stream link's went with Show a Window… and Show a
+      // Stream Link…).
       [join('operator', 'VideoCueStrip.tsx')]: 2,
       [join('operator', 'StageTimerControls.tsx')]: 3,
       [join('operator', 'AudienceTimerControls.tsx')]: 4,
       [join('operator', 'LiveZoom.tsx')]: 3,
       [join('markers', 'ResumeOffers.tsx')]: 1,
-      [join('live-window', 'LiveWindowNotice.tsx')]: 1,
-      [join('live-link', 'StreamLinkNotice.tsx')]: 1,
       [join('video-inputs', 'VideoInputNotice.tsx')]: 1,
       // The release lead's re-review of 198f182cb (SHOULD-1): LIVE's Hide translation / Show checked translation.
       [join('operator', 'PreparedTranslationStatus.tsx')]: 1,

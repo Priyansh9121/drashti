@@ -1,4 +1,4 @@
-import { type ChildProcessWithoutNullStreams, spawn } from 'node:child_process';
+import { type ChildProcess, type ChildProcessWithoutNullStreams, spawn } from 'node:child_process';
 import { createWriteStream, fdatasync, openSync, statfsSync, type WriteStream } from 'node:fs';
 import { setPriority } from 'node:os';
 import { dirname } from 'node:path';
@@ -226,7 +226,8 @@ const offLive = (): WorkerLive => ({
 
 /** One place the stream goes and its own connection (Session 28: up to three, from one encode). */
 class Connection {
-  pusher: ChildProcessWithoutNullStreams | null = null;
+  /** Its FFmpeg; a spawn that fails can leave it without stdio, so each use checks. */
+  pusher: ChildProcess | null = null;
   consumer: Consumer | null = null;
   progress: Progress | null = null;
   startedAt = 0;
@@ -553,7 +554,7 @@ export class StreamPipeline {
       if (!child) continue;
       c.pusher = null;
       c.consumer = null;
-      child.stdin.end();
+      child.stdin?.end();
       setTimeout(() => {
         child.kill();
       }, 3000).unref();
@@ -634,8 +635,8 @@ export class StreamPipeline {
     // Each place on its own: one falling behind never holds another (or the recording) up.
     for (const c of this.connections) {
       const consumer = c.consumer;
-      if (!consumer || !c.pusher) continue;
-      const stdin = c.pusher.stdin;
+      const stdin = c.pusher?.stdin;
+      if (!consumer || !stdin) continue;
       if (backlog(stdin) > PUSH_BACKLOG) {
         // Too far behind: drop until the next keyframe, the times going on, and count what is lost
         // (a cluster is ~0.1 s).
@@ -883,13 +884,15 @@ export class StreamPipeline {
       windowsHide: true,
       env: ffmpegEnv(),
     });
+    // Node can omit piped stdio when spawning fails before the pipes are created.
+    const spawned: ChildProcess = child;
     belowNormal(child.pid);
     c.pusher = child;
     c.consumer = newConsumer();
     c.startedAt = Date.now();
     const to = this.connections.length > 1 ? ` to ${c.name}` : '';
     this.log('info', `Connecting${to} (try ${c.attempts + 1})`);
-    child.stdout.resume();
+    spawned.stdout?.resume();
     const reader = new ProgressReader(
       (p) => {
         // A connection that has been replaced (or ended) no longer speaks for the stream.
@@ -916,14 +919,13 @@ export class StreamPipeline {
         this.log('warn', `[connection${to}] ${safe}`);
       },
     );
-    child.stderr.on('data', (chunk: Buffer) => {
+    spawned.stderr?.on('data', (chunk: Buffer) => {
       reader.push(chunk.toString());
     });
-    child.stdin.on('error', () => undefined);
-    child.on('error', (error) => {
-      this.log('warn', `The connection${to} could not start: ${error.message}`);
-    });
-    child.on('exit', () => {
+    spawned.stdin?.on('error', () => undefined);
+    // A failed spawn can report error and close without exit, including absent stdio.
+    // Both terminal paths share the same current-child guard and bounded reader drain.
+    const gone = () => {
       if (c.pusher !== child) return;
       c.pusher = null;
       c.consumer = null;
@@ -944,7 +946,13 @@ export class StreamPipeline {
         setImmediate(reconnect);
       }, WORDS_AFTER_EXIT_MS);
       child.once('close', reconnect);
+    };
+    child.on('error', (error) => {
+      if (c.pusher !== child) return;
+      this.log('warn', `The connection${to} could not start: ${error.message}`);
+      gone();
     });
+    child.on('exit', gone);
   }
 
   private scheduleReconnect(c: Connection): void {
@@ -980,7 +988,7 @@ export class StreamPipeline {
     c.pusher = null;
     c.consumer = null;
     if (child) {
-      child.stdin.end();
+      child.stdin?.end();
       setTimeout(() => {
         child.kill();
       }, 3000).unref();

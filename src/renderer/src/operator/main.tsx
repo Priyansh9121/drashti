@@ -13,14 +13,8 @@ import { reportRenderError } from '../ui/render-errors';
 import { reportFitFailuresTo } from '../render/shrink-to-fit';
 import { installFitFailureTestIfAsked } from '../render/fit-failure-test';
 import { installUndoLineTestIfAsked } from '../library/undo-line-test';
-import { setLiveWindowSize } from '../render/live-window';
 import { holdClock } from '../render/clock';
 import { OPERATOR_TRACKS, startMotionProbeIfAsked } from '../render/motion-probe';
-
-// The operator window's pictures of the screens are small: another app's window up as the background
-// (Session 48) is captured for them at a quarter of a hall screen's size, half as often. A video input
-// (Session 50) is not: Chromium opens a camera once for every page, so all ask for the hall's full picture.
-setLiveWindowSize({ width: 960, height: 540, frameRate: 15 });
 
 // Tests only (main sends it only under a test switch): LIVE's clock held at one moment, so its picture can be compared
 // with the screens' at held moments (Session 54, C review).

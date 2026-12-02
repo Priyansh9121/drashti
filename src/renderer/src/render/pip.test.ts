@@ -511,7 +511,7 @@ describe('the main picture in a swap (Session 51; a dissolve since Session 52)',
     expect(pipMainPlaces(null, null, false)).toEqual(pipPlaces(null, false, false).main);
     expect(pipMainPlaces('slides', null, false)).toEqual(both('background'));
     expect(pipMainPlaces('slides', null, true)).toEqual([kept, ...both('slide')]);
-    expect(pipMainPlaces('window', null, true)).toEqual([kept, ...both('source', 'slide')]);
+    expect(pipMainPlaces('input', null, true)).toEqual([kept, ...both('source', 'slide')]);
     // Swapped and still, and swapping back: the same background all along, never put on the page again, coming
     // in from the swap's first moment.
     const still = pipRunAt(swapping(false, true, { source: VIDEO }), null, 'calm', 31_000, HD);
@@ -531,7 +531,7 @@ describe('what goes where', () => {
   });
 
   it('anything else in the box: over the show; swapped, it fills the background’s place under the slide, and the background is small', () => {
-    for (const kind of ['media', 'input', 'window'] as const) {
+    for (const kind of ['media', 'input'] as const) {
       expect(pipDraw(kind, false)).toEqual({ main: ['background', 'slide'], box: ['source'] });
       expect(pipDraw(kind, true)).toEqual({ main: ['source', 'slide'], box: ['background'] });
     }
@@ -569,16 +569,13 @@ describe('what goes where', () => {
     });
   });
 
-  it('a video input or a window only on this computer’s pages; media and the slides everywhere', () => {
+  it('a video input only on this computer’s pages; media and the slides everywhere', () => {
     expect(pipShowsHere({ kind: 'slides' }, false)).toBe(true);
     expect(pipShowsHere({ kind: 'media', mediaId: 'm', media: 'video' }, false)).toBe(true);
     expect(pipShowsHere({ kind: 'input', inputId: 'i', name: 'Input 1', device: 'Placeholder' }, false)).toBe(
       false,
     );
-    expect(pipShowsHere({ kind: 'window', sourceId: 'window:1:0', name: 'Placeholder meeting' }, false)).toBe(
-      false,
-    );
-    expect(pipShowsHere({ kind: 'window', sourceId: 'window:1:0', name: 'Placeholder meeting' }, true)).toBe(
+    expect(pipShowsHere({ kind: 'input', inputId: 'i', name: 'Input 1', device: 'Placeholder' }, true)).toBe(
       true,
     );
   });
@@ -592,15 +589,12 @@ describe('what goes where', () => {
     expect(pipShownFor({ layers: without }, false)).toBe(true);
   });
 
-  it('is named in words: by its kind, or the input’s or window’s own name (the state has no media name)', () => {
+  it('is named in words: by its kind, or the input’s own name (the state has no media name)', () => {
     expect(pipName({ kind: 'slides' })).toBe('the slides');
     expect(pipName({ kind: 'media', mediaId: 'm', media: 'video' })).toBe('a video');
     expect(pipName({ kind: 'media', mediaId: 'm', media: 'image' })).toBe('a picture');
     expect(pipName({ kind: 'input', inputId: 'i', name: 'Input 1', device: 'Placeholder camera' })).toBe(
       'Input 1',
-    );
-    expect(pipName({ kind: 'window', sourceId: 'window:1:0', name: 'Placeholder meeting' })).toBe(
-      'Placeholder meeting',
     );
   });
 });

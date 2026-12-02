@@ -56,16 +56,10 @@ import { EngineUnread } from './EngineUnread';
 import { NoSoundNotice } from '../stream/NoSoundNotice';
 import { StreamPageStopped } from '../stream/StreamPageStopped';
 import { SoundPlayerStopped } from './SoundPlayerStopped';
-import { LiveWindowNotice } from '../live-window/LiveWindowNotice';
-import { StreamLinkNotice } from '../live-link/StreamLinkNotice';
-import { StreamLinkDialog } from '../live-link/StreamLinkDialog';
-import { connectStreamLink } from '../live-link/live-link-store';
-import { WindowPicker } from '../live-window/WindowPicker';
 import { ReadyDialog } from './ReadyDialog';
 import { QrSlideDialog } from '../library/QrSlideDialog';
 import { M3uReport } from '../playlists/m3u-actions';
 import { PipDialog } from './PipDialog';
-import { connectLiveWindow } from '../live-window/live-window-store';
 import { VideoInputDialog } from '../video-inputs/VideoInputDialog';
 import { VideoInputNotice } from '../video-inputs/VideoInputNotice';
 import { connectVideoInputs } from '../video-inputs/video-inputs-store';
@@ -100,8 +94,6 @@ import {
   openTool,
   PictureInPictureSection,
   QrCodeSection,
-  ShowAWindowSection,
-  StreamLinkSection,
   VideoInputsSection,
 } from './SetupTools';
 import { askWhereFilesGo, DropNewDialog } from '../playlists/DropNewDialog';
@@ -137,9 +129,7 @@ import { openSetup } from '../setup/setup-store';
 import { StreamPanel } from '../stream/StreamPanel';
 import { NetworkPanel } from '../network/NetworkPanel';
 import { connectNetwork, useNetwork } from '../network/network-store';
-import { AnnouncementsPanel } from '../network/AnnouncementsPanel';
 import { ChatSection } from '../chat/ChatSection';
-import { connectAnnouncements, useAnnouncements } from '../network/announcements-store';
 import { StreamSettings } from '../stream/StreamSettings';
 import { SabhaFlowPanel } from '../sabha-flow/SabhaFlowPanel';
 import { useFlowPanel } from '../sabha-flow/flow-store';
@@ -157,12 +147,9 @@ function useConnections(setInfo: (info: AppInfo) => void): void {
     connectScreenSwitches();
     connectKeepScreens();
     connectStream();
-    connectLiveWindow();
-    connectStreamLink();
     connectVideoInputs();
     connectNetwork();
     connectOsc();
-    connectAnnouncements();
     watchLibrary();
     watchImports();
     watchPlaylists();
@@ -275,7 +262,6 @@ function ProApp({ info }: { info: AppInfo | null }) {
   const dashboardOpen = useNodes((s) => s.dashboard);
   const streamOpen = useStream((s) => s.panelOpen);
   const networkOpen = useNetwork((s) => s.open);
-  const announcementsOpen = useAnnouncements((s) => s.open);
   // The Sabha flow panel (alpha.23): open or folded, remembered on this computer.
   const flowOpen = useFlowPanel((s) => s.open);
   const flowNeed = useFlowPanel((s) => s.need);
@@ -412,8 +398,6 @@ function ProApp({ info }: { info: AppInfo | null }) {
       <StreamPageStopped />
       {/* Drashti's sound stopped: its sound player kept failing (x53): in the flow too. */}
       <SoundPlayerStopped />
-      <LiveWindowNotice />
-      <StreamLinkNotice />
       <VideoInputNotice platform={platform} />
       <RecoveryBanner />
       {practising ? (
@@ -498,8 +482,6 @@ function ProApp({ info }: { info: AppInfo | null }) {
                   <LowerThirdsPanel platform={platform} />
                   {/* Each with its line and the button that opens its window (operator/SetupTools.tsx); the Tools
                   menu opens them too. */}
-                  <ShowAWindowSection />
-                  <StreamLinkSection />
                   <VideoInputsSection />
                   <PictureInPictureSection />
                   <QrCodeSection />
@@ -533,10 +515,8 @@ function ProApp({ info }: { info: AppInfo | null }) {
       <SetupWizard platform={platform} />
       <Welcome />
       <AppearanceDialog />
-      <WindowPicker platform={platform} />
-      <StreamLinkDialog />
       <VideoInputDialog platform={platform} />
-      <PipDialog platform={platform} />
+      <PipDialog />
       {/* Edit › Simple Mode Features… (alpha.22). */}
       <SimpleFeaturesDialog />
       {/* The MIDI controller's section, or Tools › MIDI Controller… (Session 60, x36). */}
@@ -551,7 +531,6 @@ function ProApp({ info }: { info: AppInfo | null }) {
       <M3uReport audio />
       {streamOpen && <StreamPanel />}
       {networkOpen && <NetworkPanel />}
-      {announcementsOpen && <AnnouncementsPanel />}
       <StreamSettings />
       <StageLayoutEditor platform={platform} />
       <CalendarDialog />

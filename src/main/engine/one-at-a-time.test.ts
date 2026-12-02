@@ -485,10 +485,10 @@ describe('LIVE shows one thing at a time (Session 56): the engine by itself neve
 
 /*
  * The lead's open question to the owner (11 Nov): slides and pictures. Until the owner says otherwise, anything the
- * operator puts up (a slide, a deck's click, a picture, a colour, a timer shown alone, another app's window) takes the
- * covers off too, so what is put up is always seen; a cover going on keeps a slide or a picture under it and brings it
- * back as it was when it comes off; what the engine does by itself (a slide moving on by itself, Repeat Slides going
- * round) leaves the covers on, as before.
+ * operator puts up (a slide, a deck's click, a picture, a colour, a timer shown alone) takes the covers off too, so
+ * what is put up is always seen; a cover going on keeps a slide or a picture under it and brings it back as it was
+ * when it comes off; what the engine does by itself (a slide moving on by itself, Repeat Slides going round) leaves
+ * the covers on, as before.
  */
 describe('LIVE shows one thing at a time (Session 56): a slide or a picture put up takes the covers off too', () => {
   const ways: { name: string; run: (s: ReturnType<typeof setup>) => void }[] = [
@@ -538,10 +538,6 @@ describe('LIVE shows one thing at a time (Session 56): a slide or a picture put 
     {
       name: 'a timer shown alone',
       run: ({ engine }) => engine.dispatch({ type: 'showTimer', timerId: 'talk' }),
-    },
-    {
-      name: 'another app’s window (Pro Mode’s, from Main)',
-      run: ({ engine }) => engine.showWindow({ sourceId: 'window:1:0', name: 'Placeholder meeting' }),
     },
     {
       name: 'Put it back',

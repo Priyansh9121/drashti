@@ -5,7 +5,7 @@ import { type SimpleScope, SIMPLE_MODE_BOUNDED, SIMPLE_MODE_LOCKED } from '../si
 /*
  * The chat in Simple Mode (alpha.23, QA23-CHAT-1; round 1 of the review, S5): Clear chat and showing the Chat QR stay
  * Pro Mode's; stopping the Chat QR and removing a chat phone never touch the screens, so Simple Mode may (removing a
- * Remote or an Announcements device stays Pro Mode's: Main refuses it there).
+ * Remote stays Pro Mode's: Main refuses it there).
  */
 
 const scope = (chatPhones: readonly string[] | null) =>

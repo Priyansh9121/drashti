@@ -94,7 +94,6 @@ describe('the Drashti Manual’s chapters', () => {
     // The tools' own sections (More tools until alpha.22), and what alpha.20 brought.
     for (const words of [
       'Lower Thirds',
-      'Show a Window…',
       'Add a Video Input…',
       'Picture in Picture…',
       'QR code…',

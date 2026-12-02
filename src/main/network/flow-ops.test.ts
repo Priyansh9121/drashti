@@ -118,10 +118,6 @@ function setup(options: { simple?: boolean; flow?: boolean } = {}) {
       repeatStep: () => null,
     },
     playMusic: () => ({ ok: true as const }),
-    announcements: {
-      submit: () => ({ status: 202, body: { ok: true } }),
-      statusFor: () => ({ status: 404, body: { ok: false } }),
-    },
     ...(options.flow === false ? {} : { flow }),
     // Simple Mode's lock as the window's requests meet it: only what it locks for the window (none of the flow's reads).
     refused: (channel: InvokeChannel) =>
@@ -136,7 +132,6 @@ function setup(options: { simple?: boolean; flow?: boolean } = {}) {
   });
   const remote = service.pairForCheck('remote', 'Placeholder phone').id;
   const stage = service.pairForCheck('stage', 'Placeholder tablet').id;
-  const poster = service.pairForCheck('announcements', 'Placeholder poster').id;
   const ask = (deviceId: string, op: DeviceOp, args: Record<string, unknown> = {}) =>
     service.answer({ address: PHONE, deviceId, op, args });
   const page = (deviceId: string, args: Record<string, unknown>) =>
@@ -146,7 +141,6 @@ function setup(options: { simple?: boolean; flow?: boolean } = {}) {
     page,
     remote,
     stage,
-    poster,
     asked,
     setSnapshot: (s: SabhaFlowSnapshot) => {
       snapshot = s;
@@ -252,12 +246,10 @@ describe('Sabha flow on a phone (alpha.23)', () => {
     expect((await page(remote, { page: '1', flowId: FLOW.id })).status).toBe(404);
   });
 
-  it('refuses both to a Stage device, the announcements poster, and every device while Drashti is not let in', async () => {
-    const { ask, page, stage, poster, remote, setLetIn, asked } = setup();
-    for (const device of [stage, poster]) {
-      expect(ask(device, 'flow').status).toBe(403);
-      expect((await page(device, { page: '0', flowId: FLOW.id })).status).toBe(403);
-    }
+  it('refuses both to a Stage device, and every device while Drashti is not let in', async () => {
+    const { ask, page, stage, remote, setLetIn, asked } = setup();
+    expect(ask(stage, 'flow').status).toBe(403);
+    expect((await page(stage, { page: '0', flowId: FLOW.id })).status).toBe(403);
     setLetIn(false);
     expect(ask(remote, 'flow')).toEqual({ status: 503, body: { ok: false, message: STOPPED_REFUSAL } });
     expect((await page(remote, { page: '0', flowId: FLOW.id })).status).toBe(503);

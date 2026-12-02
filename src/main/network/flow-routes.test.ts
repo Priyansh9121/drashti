@@ -11,19 +11,17 @@ import { hashToken } from './tokens';
 /*
  * Sabha flow on a phone (alpha.23) as the network server takes it: the flow and its Now, and a page as a PNG, each
  * reaching the main process as its op with its arguments (the page's number from the path, the flow's id from the
- * query), from a Remote only, never a Stage device or the announcements poster, and read only (GET). A page comes back
+ * query), from a Remote only, never a Stage device, and read only (GET). A page comes back
  * as the PNG the main process gave, never as JSON, and only when it is one. On this computer only, with a stand-in for
  * the main process; made-up tokens and ids, and a made-up few bytes for a PNG.
  */
 
 const REMOTE_TOKEN = 'test-made-up-remote-token-flow-00000';
 const STAGE_TOKEN = 'test-made-up-stage-token-flow-000000';
-const POSTER_TOKEN = 'test-made-up-poster-token-flow-00000';
 
 const devices: DeviceAuth[] = [
   { id: 'd-remote', name: 'Placeholder phone', kind: 'remote', tokenHash: hashToken(REMOTE_TOKEN) },
   { id: 'd-stage', name: 'Placeholder tablet', kind: 'stage', tokenHash: hashToken(STAGE_TOKEN) },
-  { id: 'd-poster', name: 'Announcements poster', kind: 'announcements', tokenHash: hashToken(POSTER_TOKEN) },
 ];
 
 /** A PNG's signature and a few made-up bytes after it: enough for the server, which only passes it on. */
@@ -126,11 +124,10 @@ describe('Sabha flow on a phone (alpha.23): the network server', () => {
     }
   });
 
-  it('refuses them to a Stage device and to the announcements poster, takes them only by GET, and a page only by its number', async () => {
+  it('refuses them to a Stage device, takes them only by GET, and a page only by its number', async () => {
     const { port, requests } = await start(() => ok());
     for (const [path] of ASKED) {
       expect((await call(port, path, STAGE_TOKEN)).status, path).toBe(403);
-      expect((await call(port, path, POSTER_TOKEN)).status, path).toBe(403);
       expect((await call(port, path, REMOTE_TOKEN, 'POST')).status, path).toBe(405);
     }
     for (const page of ['-1', 'one', '1000', '1.5'])

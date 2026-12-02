@@ -127,7 +127,7 @@ export const PANEL_HELP = {
     chapter: 'live',
     feature: 'Clear all and the clear buttons',
     doc: 'operator',
-    text: 'Clear all, the layers’ clear buttons in the order of their keys, the Wallpaper and Black-out, each with its key; a clear with nothing of its own up shows its icon alone (left to right Slide, Background, Audio, Messages and Ticker), its name and key when the mouse rests on it, so what is on the screens shows at a glance. Each changes the hall’s screens at once: the Wallpaper puts the chosen wallpaper up instead of the picture, and Put it back, straight after Clear all, brings back what it took off. One thing at a time: a slide, picture or video put up takes the Wallpaper and Black-out off, and either going on takes the other and a video off.',
+    text: 'Clear all, the layers’ clear buttons in the order of their keys, the Wallpaper and Black-out, each with its key; a clear with nothing of its own up shows its icon alone (left to right Slide, Background, Audio and Messages), its name and key when the mouse rests on it, so what is on the screens shows at a glance. Each changes the hall’s screens at once: the Wallpaper puts the chosen wallpaper up instead of the picture, and Put it back, straight after Clear all, brings back what it took off. One thing at a time: a slide, picture or video put up takes the Wallpaper and Black-out off, and either going on takes the other and a video off.',
     guide: '**Covering and clearing:**',
   },
   nextback: {
@@ -151,16 +151,8 @@ export const PANEL_HELP = {
     chapter: 'phones',
     feature: 'Phones and tablets',
     doc: 'operator',
-    text: 'Phones and tablets on the local Wi-Fi pair as a remote, stage display, for announcements or for the chat: in Pro Mode turn on Let paired phones and tablets connect, then check Connected. A remote shows the Sabha flow, what is on the screens and the chat, and in Pro Mode also puts up a PowerPoint or a PDF from a playlist and moves through it; it never plays or changes videos, pictures, sounds, timers or messages. Phones no longer send or receive files, whether Phones and tablets may add files is on or off.',
+    text: 'Phones and tablets on the local Wi-Fi pair as a remote, stage display or for the chat: in Pro Mode turn on Let paired phones and tablets connect, then check Connected. A remote shows the Sabha flow, what is on the screens and the chat, and in Pro Mode also puts up a PowerPoint or a PDF from a playlist and moves through it; it never plays or changes videos, pictures, sounds, timers or messages. Phones no longer send or receive files, whether Phones and tablets may add files is on or off.',
     guide: '**Phones** (if a phone remote or a stage tablet is used)',
-  },
-  announcements: {
-    title: 'Announcements',
-    chapter: 'phones',
-    feature: 'Announcements from phones',
-    doc: 'operator',
-    text: 'Announcements sent from paired phones, waiting for you. Read each one, fix a typo with Edit, then Approve it into the ticker or as a message, or Reject it.',
-    guide: '**Announcements from phones.**',
   },
   statusbar: {
     title: 'The status bar',
@@ -179,22 +171,6 @@ export const PANEL_HELP = {
     guide: '**Audio.** In the right column',
   },
   // Each tool's own section under LIVE (alpha.22: More tools went), in their order there.
-  showwindow: {
-    title: 'Show a Window',
-    chapter: 'tools',
-    feature: 'Show a Window',
-    doc: 'operator',
-    text: 'Another app’s open window (a Zoom meeting, say), live on the hall’s screens as the background. Open that window first, then press Show a Window… and choose it by its name and its small live picture; nothing goes up until Show on the screens.',
-    guide: 'Open the **Show a Window** section',
-  },
-  streamlink: {
-    title: 'Show a Stream Link',
-    chapter: 'tools',
-    feature: 'Show a Stream Link',
-    doc: 'operator',
-    text: 'Another mandir’s live webcast, from an HLS link or a YouTube live stream’s link, on this computer’s hall screens as the background, with its sound in the hall. Press Show a Stream Link…, paste the link and press Show on the screens; Drashti’s own stream shows the Wallpaper while it is up.',
-    guide: 'Open the **Show a Stream Link** section',
-  },
   videoinputs: {
     title: 'Video inputs',
     chapter: 'tools',
@@ -208,7 +184,7 @@ export const PANEL_HELP = {
     chapter: 'tools',
     feature: 'Picture in Picture',
     doc: 'operator',
-    text: 'Something small in a corner of the hall’s screens while the main picture carries on: the slides, a video input, a picture or video, or another app’s window. Press Picture in Picture…, choose what goes in the box, where it sits and its size, then press Show in the box.',
+    text: 'Something small in a corner of the hall’s screens while the main picture carries on: the slides, a video input, or a picture or video. Press Picture in Picture…, choose what goes in the box, where it sits and its size, then press Show in the box.',
     guide: 'Open the **Picture in Picture** section',
   },
   qrcode: {
