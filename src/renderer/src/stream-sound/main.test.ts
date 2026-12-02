@@ -179,8 +179,8 @@ it("keeps the mix's output awake only while its sound is in use or a cue waits (
   expect(h.awake).toHaveBeenLastCalledWith(false);
 });
 
-// It has no React root to catch them: its own faults go to the log as the other screens' pages' render errors do, through
-// app.renderError (n-review-s60-avfade.md N1, the lead's N11).
+// It has no React root to catch them: its own faults go to the log as the other screens' pages' render errors
+// do, through app.renderError (n-review-s60-avfade.md N1, the lead's N11).
 it('sends its uncaught errors and rejections to the log', async () => {
   const renderError = vi.fn<(report: RenderErrorReport) => Promise<null>>(() => Promise.resolve(null));
   const quiet = vi.spyOn(console, 'error').mockImplementation(() => undefined);
@@ -195,11 +195,12 @@ it('sends its uncaught errors and rejections to the log', async () => {
   vi.stubGlobal('navigator', { mediaDevices: new EventTarget() });
   vi.stubGlobal('document', { body: { dataset: {} } });
   await import('./main');
+  const fire = (type: string, fields: object) => page.dispatchEvent(Object.assign(new Event(type), fields));
   const thrown = new Error('generated fault in the mix');
-  page.dispatchEvent(Object.assign(new Event('error'), { error: thrown, message: `Uncaught ${String(thrown)}` }));
+  fire('error', { error: thrown, message: `Uncaught ${String(thrown)}` });
   // A script's error that says no more than its message.
-  page.dispatchEvent(Object.assign(new Event('error'), { error: null, message: 'Script error.' }));
-  page.dispatchEvent(Object.assign(new Event('unhandledrejection'), { reason: new TypeError('generated rejection') }));
+  fire('error', { error: null, message: 'Script error.' });
+  fire('unhandledrejection', { reason: new TypeError('generated rejection') });
   const report = (message: string, stack: unknown) => ({
     where: 'stream’s sound page',
     kind: 'uncaught',

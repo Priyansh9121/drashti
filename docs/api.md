@@ -765,7 +765,7 @@ Since alpha.22 an admin imports an offline model pack with **Help › Caption an
 
 ## Stream sound page
 
-The stream's picture and sound pages read `stream.page.context()` and report through `stream.page.reportInputs()`. Main accepts camera fields only from the picture page and microphone fields only from the sound page. The encoder-audio and speech ports belong to the sound page; the encoder, preview and video-out picture ports belong to the picture page. A sound-meter port relays meter and sound state to the picture page. `StreamStatus.soundPageStopped` is true only when sound has reached its crash cap; `stream.tryAgain()` restarts either stopped page.
+The stream's picture and sound pages read `stream.page.context()` and report through `stream.page.reportInputs()`. Main accepts camera fields only from the picture page and microphone fields only from the sound page. The encoder-audio and speech ports belong to the sound page; the encoder, preview and video-out picture ports belong to the picture page. A sound-meter port relays meter and sound state to the picture page. `StreamStatus.soundPageStopped` is true only when sound has reached its crash cap; `stream.tryAgain()` restarts either stopped page. The sound page's own uncaught errors and rejected promises go to the log through `app.renderError()`, the only `app` method it has.
 
 ## Library folder additions (operator IPC)
 

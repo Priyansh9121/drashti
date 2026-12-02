@@ -7,6 +7,15 @@ import { useProgram } from '../program/program-store';
 import { StreamSound } from '../program/sound';
 import { EncoderAudio } from '../program/encoder-audio';
 import { speechPort } from '../program/speech-tap';
+import { reportRenderError } from '../ui/render-errors';
+
+// The page has no React root to catch its faults: an error thrown in it, or a promise of its left rejected,
+// goes to the log as the other screens' pages' render errors do (N11).
+const sendError = (report: Parameters<typeof window.drashti.app.renderError>[0]) =>
+  window.drashti.app.renderError(report);
+const fault = reportRenderError('stream’s sound page', 'uncaught', sendError);
+window.addEventListener('error', (event) => fault(event.error ?? event.message, {}));
+window.addEventListener('unhandledrejection', (event) => fault(event.reason, {}));
 
 const sound = new StreamSound();
 const encoder = new EncoderAudio(() => console.info('[program] the stream’s sound capture stopped'));

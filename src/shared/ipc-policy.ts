@@ -1165,6 +1165,7 @@ export const PAGE_METHODS = {
   ],
   // The separate stream sound window follows the show and owns its input; no pictures or operator changes.
   'stream-sound': [
+    'app.renderError',
     'engine.onMessage',
     'engine.snapshot',
     'engine.subscribe',

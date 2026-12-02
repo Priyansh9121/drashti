@@ -106,7 +106,7 @@ describe('alpha.24 explicit window/channel policy', () => {
     expect(bridge.stream).not.toHaveProperty('goLive');
   });
 
-  // And its faults' reports for the log, as the other screens' pages send their render errors (N11, alpha.27).
+  // And its faults' reports for the log, as the other screens' pages send their render errors (N11).
   it('gives the separate stream sound page its sound contract without picture or operator authority', () => {
     const method = () => undefined;
     const bridge = bridgeFor(
