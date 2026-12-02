@@ -12,7 +12,7 @@ import { heardFades, readSweeps, type FadeInput, type FadeSound } from './sweep-
 import { freePort, readFlv, rtmpListener, setUpStream, testFfmpeg } from './stream-helpers';
 import { type PlaybackClock, playbackBounds, playbackOffset, playbackPosition } from '../../src/shared/media';
 import type { VideoCrossfade } from '../../src/shared/video-cue';
-import { watchPictureJumps } from '../../src/main/testing/picture-jumps';
+import { watchPictureJumps, type PictureJump } from '../../src/main/testing/picture-jumps';
 
 /** Where one stream sound played (its element on the stream's sound page), every 50 ms. */
 interface SoundStep {
@@ -839,8 +839,7 @@ test('S5 drawing and sound cost: actual 1080p cues and two-decoder crossfades wh
       [hall, win, stream].map((page) =>
         page.evaluate(
           () =>
-            (globalThis as { s5PictureJumps?: { key: string; from: number; to: number | null }[] })
-              .s5PictureJumps ?? null,
+            (globalThis as { s5PictureJumps?: PictureJump[] }).s5PictureJumps ?? null,
         ),
       ),
     );
@@ -1019,6 +1018,11 @@ test('S5 drawing and sound cost: actual 1080p cues and two-decoder crossfades wh
       blackFrameIndices,
       blendedFrames: blended,
       pictureJumpsSeen: pictureJumps.map((jumps) => jumps?.length ?? null),
+      // Preserve exact element identity and observed closure even when the clipped freeze verdict is empty.
+      pictureJumps: pictureJumps.map((jumps, index) => ({
+        role: (['hall', 'LIVE', 'stream'] as const)[index],
+        jumps,
+      })),
       pictureClocks: await Promise.all(
         [hall, win, stream].map(async (page) => {
           const changes = await page.evaluate(
