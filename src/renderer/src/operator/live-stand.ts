@@ -64,17 +64,36 @@ export const WHOLE_BOX = 'data-live-whole-box';
 
 /**
  * How much of the room under the block a part that must be seen whole (`data-live-whole`) needs, for
- * wholeFitsUnderLive. A part not drawn (hidden: 0 px) needs nothing.
+ * wholeFitsUnderLive: its own height and, where it scrolls in a box of its own in the room (WHOLE_BOX, the rail's
+ * drawer), what stands around that box in the room, as laid out, inside the room's own edges (REST_EDGES_PX). Over the
+ * drawer that is the rail's status line (one row of chips or two) and, under Depth, the room's top gap and the gap
+ * under the status line; under it, Depth's gap under the drawer's row (look-depth.css). Counting only the room, LIVE
+ * stood in short windows of about 662-740 px (CI Windows' unsized 1008 x 681, Pro Mode) over a drawer shorter than Chat's
+ * messages (ui3-help-rail's reading of chat-safety.spec.ts:180). What stands around the drawer is the same whether the
+ * block stands or the whole column scrolls (the dock's rows keep their order, the rail stays beside the drawer, and the
+ * column keeps its width), so the judgement never flips on it. A part not drawn (hidden: 0 px) needs nothing.
  */
 export function wholeNeeds(room: Element, part: HTMLElement): number {
-  return Math.max(0, part.offsetHeight);
+  const own = part.offsetHeight;
+  if (own <= 0) return 0;
+  const box = part.closest(`[${WHOLE_BOX}]`);
+  const holder = box ? [...room.children].find((child) => child.contains(box)) : undefined;
+  if (!box || !holder) return own;
+  const r = room.getBoundingClientRect();
+  const b = box.getBoundingClientRect();
+  const h = holder.getBoundingClientRect();
+  // Over the box: from inside the room's top line, where the room is scrolled to counted back in.
+  const over = b.top - (r.top + room.clientTop) + room.scrollTop;
+  const under = h.bottom - b.bottom;
+  return own + Math.max(0, over) + Math.max(0, under);
 }
 
 /**
  * Hear what the room under the block holds change, so LiveColumn judges again whether it fits there
  * (wholeFitsUnderLive): its own child (the rest's root, whose children are the sections: no box of ours goes between,
  * as look-depth.css styles live-rest > div > *), heard again if it is ever a new one; and each part that must be seen
- * whole (`data-live-whole`) wherever it is in the room, by its own size, judged as it comes or goes. With the tool rail
+ * whole (`data-live-whole`) wherever it is in the room, by its own size, judged as it comes or goes, and so is the box
+ * such a part scrolls in (WHOLE_BOX: the rail's drawer, whose size changes as its status line wraps). With the tool rail
  * the room's child is the dock, the room's full height while the block stands, and Chat's messages open deeper, in its
  * drawer, without the dock changing size (alpha.26, the gate3 union's chat-safety.spec.ts:180). A change deeper in the
  * room that brings or takes no such part (a timer ticking) judges nothing. Returns what stops hearing it.
@@ -83,7 +102,7 @@ export function hearRoom(room: Element, judge: () => void): () => void {
   const seen = new ResizeObserver(judge);
   let held: Element[] = [];
   const hold = (): boolean => {
-    const now = [...room.children, ...room.querySelectorAll('[data-live-whole]')];
+    const now = [...room.children, ...room.querySelectorAll(`[data-live-whole], [${WHOLE_BOX}]`)];
     for (const gone of held) if (!now.includes(gone)) seen.unobserve(gone);
     // Only what is new: observing a box again starts it over, and its first size is heard again (a judgement each tick).
     for (const box of now) if (!held.includes(box)) seen.observe(box);
