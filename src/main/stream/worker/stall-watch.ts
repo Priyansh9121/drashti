@@ -342,7 +342,7 @@ export class StallWatch {
   /** Its FFmpeg was handed the stream's header and a keyframe. */
   tryKeyframe(key: object): void {
     const t = this.tries.get(key);
-    if (t && t.endedAt === null) t.keyframeAt ??= this.now();
+    if (t?.endedAt === null) t.keyframeAt ??= this.now();
   }
 
   tryProgress(key: object, child: object, p: Progress): void {
@@ -365,7 +365,7 @@ export class StallWatch {
   /** Its FFmpeg ended (exit, or could not start) while it was the place's own. */
   tryEnded(key: object, child: object, end: number | string | null): void {
     const t = this.current(key, child);
-    if (!t || t.endedAt !== null) return;
+    if (t?.endedAt !== null) return;
     const now = this.now();
     t.endedAt = now;
     t.end = endWord(end);
@@ -423,7 +423,8 @@ export class StallWatch {
         );
         return;
       }
-      if (!t || t.endedAt === null || t.closingSaid || now - t.endedAt < LATE_MS) return;
+      if (!t) return;
+      if (t.endedAt === null || t.closingSaid || now - t.endedAt < LATE_MS) return;
       t.closingSaid = true;
       this.say(
         'warn',
@@ -431,7 +432,8 @@ export class StallWatch {
       );
       return;
     }
-    if (!t || t.child !== p.child || t.endedAt !== null || t.reports >= REPORTS) return;
+    if (!t) return;
+    if (t.child !== p.child || t.endedAt !== null || t.reports >= REPORTS) return;
     if (t.lastReportAt !== null && now - t.lastReportAt < REPEAT_MS) return;
     let what: string;
     if (t.liveAt === null) {
