@@ -276,7 +276,7 @@ describe.skipIf(!ffmpegHere(ffmpeg))('the stream pipeline, with FFmpeg', () => {
     const startedAt = Date.now();
     const logs: string[] = [];
     const told = (error: unknown) => {
-      throw new Error(`${String(error)} (state ${seen.state})\n${logs.join('\n')}`);
+      throw new Error(`${String(error)} (state ${seen.state})\n${logs.join('\n')}`, { cause: error });
     };
     const p = new StreamPipeline({
       status: (st) => {

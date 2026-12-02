@@ -223,7 +223,8 @@ const offLive = (): WorkerLive => ({
 
 /** One place the stream goes and its own connection (Session 28: up to three, from one encode). */
 class Connection {
-  pusher: ChildProcessWithoutNullStreams | null = null;
+  /** Its FFmpeg; a spawn that fails can leave it without stdio, so each use checks. */
+  pusher: ChildProcess | null = null;
   consumer: Consumer | null = null;
   progress: Progress | null = null;
   startedAt = 0;
@@ -550,7 +551,7 @@ export class StreamPipeline {
       if (!child) continue;
       c.pusher = null;
       c.consumer = null;
-      child.stdin.end();
+      child.stdin?.end();
       setTimeout(() => {
         child.kill();
       }, 3000).unref();
@@ -631,8 +632,8 @@ export class StreamPipeline {
     // Each place on its own: one falling behind never holds another (or the recording) up.
     for (const c of this.connections) {
       const consumer = c.consumer;
-      if (!consumer || !c.pusher) continue;
-      const stdin = c.pusher.stdin;
+      const stdin = c.pusher?.stdin;
+      if (!consumer || !stdin) continue;
       if (backlog(stdin) > PUSH_BACKLOG) {
         // Too far behind: drop until the next keyframe, the times going on, and count what is lost
         // (a cluster is ~0.1 s).
@@ -984,8 +985,7 @@ export class StreamPipeline {
     c.pusher = null;
     c.consumer = null;
     if (child) {
-      const spawned: ChildProcess = child;
-      spawned.stdin?.end();
+      child.stdin?.end();
       setTimeout(() => {
         child.kill();
       }, 3000).unref();

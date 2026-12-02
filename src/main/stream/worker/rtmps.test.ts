@@ -266,7 +266,7 @@ describe.skipIf(!ffmpegHere(ffmpeg))('several places at once (Session 28)', () =
     const stop = feed(p);
     const states = () => seen.status?.destinations.map((d) => d.state).join(' ') ?? '';
     const told = (error: unknown) => {
-      throw new Error(`${String(error)} (${states()})\n${timed.join('\n')}`);
+      throw new Error(`${String(error)} (${states()})\n${timed.join('\n')}`, { cause: error });
     };
     const secure = () => (existsSync(join(dir, 'secure.flv')) ? statSync(join(dir, 'secure.flv')).size : 0);
     try {
