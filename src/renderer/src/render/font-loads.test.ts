@@ -82,6 +82,15 @@ describe('which arriving fonts can change a text box’s words', () => {
     for (const family of choice.families) expect(facesChange(families, [face(family)]), family).toBe(true);
   });
 
+  it('a face as the browser names one of its @font-face rules (plainly, CI 47009: "Mukta"), not a name with quotes in it', () => {
+    const families = familiesIn(textFontLists(box(undefined, 'Placeholder Own Font')));
+    expect(facesChange(families, [face('Placeholder Own Font')])).toBe(true);
+    expect(facesChange(families, [face('placeholder own font')])).toBe(true);
+    // A family whose own name has quote characters in it, as CSS writes one ("\"x\"": a face made in script from the
+    // string '"x"' may be named so) is another family: no box is drawn in it.
+    expect(facesChange(families, [face('"\\"Placeholder Own Font\\""')])).toBe(false);
+  });
+
   it('with no face named, any could have arrived: the box measures again', () => {
     expect(facesChange(familiesIn(textFontLists(box())), [])).toBe(true);
     expect(facesChange(familiesIn(textFontLists(box())), undefined)).toBe(true);
