@@ -316,6 +316,37 @@ describe('a part with no name of its own is named after the operator’s file, n
     ]);
   });
 
+  it('a part whose name is only characters no disk takes: named after a long operator’s file, still a name a disk takes', async () => {
+    // A Gujarati deck's name near the 255 bytes Linux's disks allow a name: 250 bytes, 94 UTF-16 units. Put whole
+    // beside " video 1.mp4" it is 262 bytes and 106 units: ext4 refuses it (ENAMETOOLONG); a Mac's APFS and Windows'
+    // NTFS take it, longer than a shape's own name is ever kept.
+    const long = `${'સવારની સભા '.repeat(8)}સવારની`;
+    expect(Buffer.byteLength(`${long}.pptx`)).toBe(255);
+    const read = {
+      slides: [
+        {
+          hidden: false,
+          deck: {
+            media: [{ kind: 'video', name: '?', part: VIDEO, link: null, poster: null }],
+            steps: [],
+            transition: null,
+          },
+        },
+      ],
+    } as unknown as PptxDeck;
+    const files = await deckMediaFiles(unnamedDeck(STORED), read, dir, `${long}.pptx`);
+    const names = readdirSync(dir);
+    expect(names).toHaveLength(1);
+    expect(files).toEqual([join(dir, names[0] ?? '')]);
+    const name = names[0] ?? '';
+    expect(name.startsWith('સવારની સભા')).toBe(true);
+    expect(name.endsWith('.mp4')).toBe(true);
+    // Cut as a shape's own name is (80 units), so it fits every disk's limit, with room for " 2" beside a twin.
+    expect(name.length).toBeLessThanOrEqual(80 + '.mp4'.length);
+    expect(Buffer.byteLength(name)).toBeLessThan(255);
+    expect(name).not.toMatch(/[\\/:*?"<>|]/u);
+  });
+
   it('a video with a name of its own keeps it, and its poster with it, as before', async () => {
     await deckMediaFiles(unnamedDeck(STORED), unnamed('Opening'), dir, 'Sunday service.pptx');
     expect(readdirSync(dir).sort()).toEqual([
@@ -325,4 +356,53 @@ describe('a part with no name of its own is named after the operator’s file, n
       'Sunday service transition sound.wav',
     ]);
   });
+
+  /** A slide whose one video is the zip's part `part`, its shape named `name`. */
+  const onlyVideo = (name: string, part = VIDEO) =>
+    ({
+      slides: [
+        {
+          hidden: false,
+          deck: {
+            media: [{ kind: 'video', name, part, link: null, poster: null }],
+            steps: [],
+            transition: null,
+          },
+        },
+      ],
+    }) as unknown as PptxDeck;
+
+  it('a shape named only "?" in a deck whose own name has one: the fallback is cleaned, not only cut (hardening)', async () => {
+    await deckMediaFiles(unnamedDeck(STORED), onlyVideo('?'), dir, 'Sunday? service.pptx');
+    expect(readdirSync(dir)).toEqual(['Sunday service video 1.mp4']);
+  });
+
+  // A part's name is whatever the deck's relationships and zip say (pictures.ts relationships(): the Target joined to
+  // the slide's folder, nothing taken out). Its extension is kept as Drashti keeps one (MEDIA_EXT_PATTERN): letters
+  // and digits, at most 8, up to the first other character; ".bin" when none.
+  const BYTES = Buffer.from('the video’s own bytes, made when the test runs. '.repeat(32));
+  it.each([
+    // On Windows the file would be an empty "….mp4" with the video in a hidden stream named x beside it.
+    ['":" and a stream’s name', 'ppt/media/media1.mp4:x', 'Sunday service video 1.mp4'],
+    ['characters no Windows disk takes', 'ppt/media/media1.mp4?*<>|"', 'Sunday service video 1.mp4'],
+    // Put whole beside the name it is 273 bytes: past every disk's limit for a name.
+    ['250 letters', `ppt/media/media1.${'video'.repeat(50)}`, 'Sunday service video 1.videovid'],
+    ['not one letter or digit', 'ppt/media/media1.:x', 'Sunday service video 1.bin'],
+  ])(
+    'a part whose own extension has %s: only its letters and digits are kept, short',
+    async (_, part, name) => {
+      const file = join(root, STORED);
+      writeFileSync(
+        file,
+        makeZip([
+          { name: 'ppt/slides/slide1.xml', data: '<p:sld/>' },
+          { name: part, data: BYTES, deflate: true },
+        ]),
+      );
+      const files = await deckMediaFiles(file, onlyVideo('', part), dir, 'Sunday service.pptx');
+      expect(readdirSync(dir)).toEqual([name]);
+      expect(files).toEqual([join(dir, name)]);
+      expect(readFileSync(join(dir, name))).toEqual(BYTES);
+    },
+  );
 });
