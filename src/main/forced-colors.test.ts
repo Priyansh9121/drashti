@@ -21,7 +21,9 @@ type Rules = { selector: string; decls: Record<string, string> }[];
 const OUTER = '@media (forced-colors: active)';
 /** The rules inside a sheet's one forced-colours block, or none when the sheet is not that block alone. */
 function forcedRules(path: string): Rules {
-  const sheet = read(path).replace(/\/\*[\s\S]*?\*\//gu, '').trim();
+  const sheet = read(path)
+    .replace(/\/\*[\s\S]*?\*\//gu, '')
+    .trim();
   if (!sheet.startsWith(OUTER) || !sheet.endsWith('}')) return [];
   const inner = sheet.slice(sheet.indexOf('{') + 1, -1);
   return [...inner.matchAll(/([^{}]+)\{([^{}]*)\}/gu)].map((m) => ({
