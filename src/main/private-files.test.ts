@@ -1,3 +1,4 @@
+import type * as Fs from 'node:fs';
 import {
   chmodSync,
   lstatSync,
@@ -9,8 +10,8 @@ import {
   writeFileSync,
 } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { dirname, join } from 'node:path';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { basename, dirname, extname, join } from 'node:path';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ASKED_FILE } from './access/service';
 import { ACCESS_FILE } from './access/store';
 import { narrowPrivateFiles, PRIVATE_FILES } from './private-files';
@@ -22,7 +23,25 @@ import { narrowPrivateFiles, PRIVATE_FILES } from './private-files';
  * can read is made this user's only (0600). It never stops the start, and the log says only which kind was narrowed,
  * never a path. On Windows Node's mode is only the read-only flag, and the data folder's own permissions decide: it
  * does nothing there.
+ *
+ * The same secret can sit beside its file too (motion's review, NIT-1): a write's own file a crash left (`.writing`,
+ * `.tmp`, `.quitting`), or a copy set aside as unreadable (`<name>.unreadable-<date>.json`). They are narrowed as
+ * well, and nothing else in their folder is. One that cannot be narrowed (another user's, after a copy as root) stays
+ * as it is, and the log says so by its kind (NIT-2).
  */
+
+/** chmod as Node does it, or refused as for a file this user does not own. */
+const refuse = vi.hoisted(() => ({ chmod: false }));
+vi.mock('node:fs', async (importOriginal) => {
+  const real = await importOriginal<typeof Fs>();
+  return {
+    ...real,
+    chmodSync: (...args: Parameters<typeof Fs.chmodSync>) => {
+      if (refuse.chmod) throw Object.assign(new Error('EPERM: operation not permitted'), { code: 'EPERM' });
+      real.chmodSync(...args);
+    },
+  };
+});
 
 let dir = '';
 beforeEach(() => {
@@ -97,6 +116,56 @@ describe.skipIf(process.platform === 'win32')(
       expect(modeOf(elsewhere)).toBe('644');
       expect(modeOf(pathOf(second[1]))).toBe('755');
       expect(lines).toEqual([]);
+    });
+
+    it.each(PRIVATE_FILES)(
+      '%s: a copy beside it (left by a crash, or set aside as unreadable) is narrowed too, and nothing else there',
+      (kind, parts) => {
+        const file = pathOf(parts);
+        const ext = extname(file);
+        const stem = basename(file, ext);
+        const copies = [
+          `${file}.writing`,
+          `${file}.tmp`,
+          `${file}.quitting`,
+          join(dirname(file), `${stem}.unreadable-2026-12-03 04-30${ext}`),
+          join(dirname(file), `${stem}.unreadable-2026-12-03 04-30 2${ext}`),
+        ];
+        const others = [join(dirname(file), `${stem}-other${ext}`), `${file}.old`];
+        mkdirSync(dirname(file), { recursive: true });
+        for (const f of [...copies, ...others]) {
+          writeFileSync(f, LEFT);
+          chmodSync(f, 0o644);
+        }
+        const lines: string[] = [];
+        expect(narrowPrivateFiles(dir, (line) => lines.push(line))).toBe(copies.length);
+        for (const f of copies) expect(modeOf(f)).toBe('600');
+        for (const f of others) expect(modeOf(f)).toBe('644');
+        expect(lines).toHaveLength(copies.length);
+        for (const line of lines) {
+          expect(line).toContain(kind);
+          for (const said of [dir, ...parts, LEFT, 'unreadable', '.writing', '.tmp', '.quitting'])
+            expect(line).not.toContain(said);
+        }
+      },
+    );
+
+    it('one it cannot make this user’s only stays as it is, and the log says so by its kind, never a path', () => {
+      const [first] = PRIVATE_FILES;
+      if (!first) throw new Error('the list is empty');
+      const file = place(first[1], 0o644);
+      const lines: string[] = [];
+      refuse.chmod = true;
+      try {
+        expect(narrowPrivateFiles(dir, (line) => lines.push(line))).toBe(0);
+      } finally {
+        refuse.chmod = false;
+      }
+      expect(modeOf(file)).toBe('644');
+      expect(lines).toHaveLength(1);
+      expect(lines[0]).toContain(first[0]);
+      expect(lines[0]).toContain('could not be made');
+      for (const said of [dir, ...first[1], LEFT]) expect(lines[0]).not.toContain(said);
     });
 
     it('never stops the start: a data folder that cannot be read is no narrowing, and no throw', () => {
