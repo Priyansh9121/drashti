@@ -35,6 +35,7 @@ import {
   chatView,
   feedFrames,
   giveName,
+  holdChatClock,
   keptPairing,
   moveChatClock,
   openChatSection,
@@ -432,12 +433,16 @@ test('the Chat QR works for 10 minutes on the chat’s clock: a phone joins at 9
     expect(invite.expiresAt - noon).toBeGreaterThanOrEqual(CHAT_INVITE_TTL_MS);
     expect(invite.expiresAt - noon).toBeLessThan(CHAT_INVITE_TTL_MS + 60_000);
 
-    // A second before its end: a phone joins by it.
+    // A second before its end: a phone joins by it. The chat's clock is held there while the phone opens the page and
+    // joins, so the join is at 9:59 on it whatever the runner's speed (round 2 of s60-rows-ui2, Mac: 1.1 s from the move
+    // to the page's join, past the end, on a clock left running).
+    await holdChatClock(app, true);
     await moveChatClock(app, invite.expiresAt - 1000);
     const early = await phoneIn(android, PHONE.chromium);
     await scanChatQr(early.page, base, invite.code);
     await giveName(early.page, 'Placeholder Early Person');
     expect((await keptPairing(early.page)).kind).toBe('chat');
+    await holdChatClock(app, false);
 
     // A second after: it has ended, said in plain words, no pairing kept, and the Chat QR is off in the window's view.
     await moveChatClock(app, invite.expiresAt + 1000);
