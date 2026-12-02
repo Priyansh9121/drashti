@@ -43,11 +43,14 @@ vi.mock('../windows/web-preferences', () => ({ secureWebPreferences: () => ({}) 
 describe('the stream session’s permissions', () => {
   const page = 'file:///Applications/Drashti.app/Contents/Resources/app.asar/out/renderer/stream.html';
 
-  it('give the camera and a sound input to the stream’s page in the Program window, and nothing else', () => {
+  it('gives the picture page its camera but refuses microphone and mixed media requests', () => {
     expect(isStreamPage(page)).toBe(true);
     expect(isStreamPage('http://localhost:5173/stream.html')).toBe(true);
     expect(isStreamPage('file:///x/out/renderer/index.html')).toBe(false);
-    expect(streamPermissionAllowed('media', true, page, ['video', 'audio'])).toBe(true);
+    expect(streamPermissionAllowed('media', true, page, ['video'])).toBe(true);
+    expect(streamPermissionAllowed('media', true, page, ['audio'])).toBe(false);
+    expect(streamPermissionAllowed('media', true, page, ['video', 'audio'])).toBe(false);
+    expect(streamPermissionAllowed('media', true, page, ['unknown'])).toBe(false);
     expect(streamPermissionAllowed('media', true, page)).toBe(true);
     expect(streamPermissionAllowed('media', false, page, ['video'])).toBe(false);
     expect(streamPermissionAllowed('media', true, 'file:///x/out/renderer/index.html', ['video'])).toBe(
@@ -170,6 +173,35 @@ it('routes microphone permission to the sound renderer in the original stream se
       },
     ),
   ).toBe(false);
+  // The picture role keeps its camera, but cannot borrow the sound role's microphone authority.
+  expect(
+    handlers.check(picture, 'media', 'file://', {
+      requestingUrl: pictureUrl,
+      mediaType: 'audio',
+      isMainFrame: true,
+    }),
+  ).toBe(false);
+  expect(
+    handlers.check(picture, 'media', 'file://', {
+      requestingUrl: pictureUrl,
+      mediaType: 'video',
+      isMainFrame: true,
+    }),
+  ).toBe(true);
+  for (const mediaTypes of [['audio'], ['video', 'audio']]) {
+    handlers.request(picture, 'media', answer, {
+      requestingUrl: pictureUrl,
+      mediaTypes,
+      isMainFrame: true,
+    });
+    expect(answer).toHaveBeenLastCalledWith(false);
+  }
+  handlers.request(picture, 'media', answer, {
+    requestingUrl: pictureUrl,
+    mediaTypes: ['video'],
+    isMainFrame: true,
+  });
+  expect(answer).toHaveBeenLastCalledWith(true);
   const capture = vi.fn();
   handlers.display({ frame: { parent: null, url } }, capture);
   expect(capture).toHaveBeenCalledWith({});
