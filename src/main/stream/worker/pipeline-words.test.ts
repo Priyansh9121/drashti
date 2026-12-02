@@ -2,7 +2,7 @@ import type * as ChildProcesses from 'node:child_process';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { STREAM_PRESETS } from '../../../shared/stream';
 import { type ExitFirstChild, exitFirstChild } from '../../testing/exit-first-child';
-import { StreamPipeline } from './pipeline';
+import { StreamPipeline, connectionMessage } from './pipeline';
 import type { WorkerLive } from './protocol';
 
 /*
@@ -96,6 +96,102 @@ async function goLive(url: string): Promise<Live> {
 }
 
 const closed = (child: ExitFirstChild) => new Promise((r) => child.once('close', r));
+
+/*
+ * S04 (n-a27-connecting §8.4): FFmpeg on Windows has no strerror_r, so it names a network error by number from its own
+ * table ("Error number -138 occurred"), where a Mac says "Operation timed out". These are FFmpeg 9.0.2's own lines (its
+ * source, and the pinned Windows build's strings; GnuTLS's on Windows), on a made-up address.
+ */
+describe('why a connection stopped, when FFmpeg on Windows says it by number (S04)', () => {
+  const here = ['127', '0', '0', '1'].join('.');
+  const at = '0000022e507a5d80';
+  /** A connect that failed, as FFmpeg says it: tcp, then rtmp, then the command line. */
+  const dialled = (said: string) => [
+    `[tcp @ ${at}] Connection to tcp://${here}:1935?tcp_nodelay=0 failed: ${said}`,
+    `[rtmp @ ${at}] Cannot open connection tcp://${here}:1935?tcp_nodelay=0`,
+    `[out#0/flv @ ${at}] Error opening output rtmp://${here}:1935/live2: ${said}`,
+  ];
+  /** A connection that failed while sending. */
+  const sending = (said: string) => [
+    `[out#0/flv @ ${at}] Error submitting a packet to the muxer: ${said}`,
+    `[out#0/flv @ ${at}] Error muxing a packet`,
+    `[out#0/flv @ ${at}] Error writing trailer: ${said}`,
+  ];
+  /** T3 on Windows: a server that takes the connection and never answers, let go by FFmpeg's -rw_timeout. */
+  const quiet = {
+    rtmp: [
+      `[rtmp @ ${at}] Cannot read RTMP handshake response`,
+      `[out#0/flv @ ${at}] Error opening output rtmp://${here}:1935/live2: Error number -138 occurred`,
+    ],
+    rtmps: [
+      `[tls @ ${at}] Error in the pull function.`,
+      `[tls @ ${at}] IO error: Error number -138 occurred`,
+      `[rtmps @ ${at}] Cannot open connection tls://${here}:1935`,
+      `[out#0/flv @ ${at}] Error opening output rtmps://${here}:1935/live2: Error number -138 occurred`,
+    ],
+  };
+
+  for (const scheme of ['rtmp', 'rtmps'] as const)
+    it(`a place on ${scheme} whose server never answered says it timed out, as T3 does on a Mac, not that a secure connection failed`, async () => {
+      const { live } = await goLive(`${scheme}://${here}:1935/live2`);
+      const pusher = pushers[0];
+      if (!pusher) throw new Error('no connection');
+      const all = closed(pusher);
+      pusher.end(1, { stderr: [...quiet[scheme], ''].join('\n') });
+      await all;
+      await turn();
+      expect(live()?.state).toBe('reconnecting');
+      expect(live()?.message).toBe('The connection to YouTube timed out. Trying again in 1 s (try 1).');
+    });
+
+  it.each([
+    [
+      'a connect nobody answered, given up by FFmpeg (ETIMEDOUT)',
+      dialled('Error number -138 occurred'),
+      'timed out',
+    ],
+    ['a connect Windows itself gave up (WSAETIMEDOUT)', dialled('Error number -10060 occurred'), 'timed out'],
+    [
+      'a connect refused (WSAECONNREFUSED, as the connect tells it)',
+      dialled('Error number -10061 occurred'),
+      'refused',
+    ],
+    ['a refusal as FFmpeg names it (ECONNREFUSED)', dialled('Error number -107 occurred'), 'refused'],
+    ['a connection reset while sending (WSAECONNRESET)', sending('Error number -10054 occurred'), 'dropped'],
+    [
+      'a connection aborted while sending (WSAECONNABORTED)',
+      sending('Error number -10053 occurred'),
+      'dropped',
+    ],
+  ] as const)('%s', (_what, lines, said) => {
+    expect(connectionMessage(lines)).toBe(
+      {
+        'timed out': 'The connection to YouTube timed out.',
+        refused: 'YouTube refused the connection.',
+        dropped: 'The connection to YouTube dropped.',
+      }[said],
+    );
+  });
+
+  it('says the same as before from the words a Mac and Linux give, and leaves a number it does not know as it was', () => {
+    expect(
+      connectionMessage([
+        `[rtmp @ 0x0] Cannot read RTMP handshake response`,
+        `[out#0/flv @ 0x0] Error opening output rtmp://${here}:1935/live2: Operation timed out`,
+      ]),
+    ).toBe('The connection to YouTube timed out.');
+    expect(connectionMessage(dialled('Connection timed out'))).toBe('The connection to YouTube timed out.');
+    expect(connectionMessage(dialled('Connection refused'))).toBe('YouTube refused the connection.');
+    expect(connectionMessage(sending('Connection reset by peer'))).toBe('The connection to YouTube dropped.');
+    // WSAEHOSTUNREACH is not one of them, and a longer number is not -138.
+    expect(connectionMessage(dialled('Error number -10065 occurred'))).toBe(
+      'The connection to YouTube stopped.',
+    );
+    expect(connectionMessage(dialled('Error number -1380 occurred'))).toBe(
+      'The connection to YouTube stopped.',
+    );
+  });
+});
 
 describe('why a connection stopped, when its FFmpeg’s exit is told before its last words are read', () => {
   it('says the server’s certificate could not be checked, from what FFmpeg said last, as soon as all is read', async () => {
