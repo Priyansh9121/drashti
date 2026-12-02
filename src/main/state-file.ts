@@ -71,22 +71,25 @@ export function readStateTwice<T>(
  * wider mode, took the secret and carried both into place, and a link there had the secret written wherever it
  * pointed. Whatever is there goes first, and the write makes its own file ('wx'), owner-only before a byte of the
  * secret is in it. The move keeps that file and its mode, so nothing needs setting after it. On Windows the mode is
- * only the read-only flag: the data folder's own permissions (the user's %APPDATA%) decide.
+ * only the read-only flag: the data folder's own permissions (the user's %APPDATA%) decide. The write is flushed to
+ * the disk before the move, which could otherwise reach it first: a power cut then leaves the old file or the whole
+ * new one, never a short one (a short identity.json means pairing every node again; a short key-store file loses
+ * every other profile's key).
  */
 export function writePrivateState(file: string, text: string, beside = `${file}.writing`): void {
   rmSync(beside, { force: true });
-  writeFileSync(beside, text, { mode: 0o600, flag: 'wx' });
+  writeFileSync(beside, text, { mode: 0o600, flag: 'wx', flush: true });
   renameSync(beside, file);
 }
 
 /**
  * writePrivateState's first step off Main's thread (the day's chat: a Windows PC's antivirus can hold a write), for a
  * caller that moves `beside` into place itself: whatever is there goes first, and the write makes its own file,
- * owner-only before a byte is in it.
+ * owner-only before a byte is in it, and is on the disk before it is moved.
  */
 export async function writePrivateBeside(beside: string, text: string): Promise<void> {
   await rm(beside, { force: true });
-  await writeFile(beside, text, { mode: 0o600, flag: 'wx' });
+  await writeFile(beside, text, { mode: 0o600, flag: 'wx', flush: true });
 }
 
 /**
