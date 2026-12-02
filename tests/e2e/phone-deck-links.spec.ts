@@ -1,0 +1,141 @@
+import { expect, type Page, test } from '@playwright/test';
+import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { compoundFile } from '../../src/main/import/testing/compound-file';
+import {
+  type DeckMediaFiles,
+  makeDeckMedia,
+  makeTestDeck,
+  type TestDeckSlide,
+} from '../../src/main/import/testing/make-deck';
+import { makeZip } from '../../src/main/import/testing/zip-writer';
+import { readZipEntries } from '../../src/main/import/zip';
+import { importAndGetIds, launchApp, operatorPage, operatorReady, type PageGlobals } from './helpers';
+import { testFfmpeg } from './stream-helpers';
+
+/*
+ * A deck a phone sent (Session 54, C review; security PATH-4 and hardening's residual RISKS, alpha.27). Phones send
+ * no files since alpha.23, but a deck one sent before still waits in the media folder's own folder
+ * (Media/.phone-uploads), and is imported from there as a phone's: the copy Drashti reads links to nothing. A video
+ * it links to, beside it in that folder, stays out; the same deck imported from a folder of this computer's own
+ * brings the video beside it in. Both decks also carry a hyperlink, a web add-in from a share, an ActiveX control and
+ * an embedded OLE object, and still import. The deck's media are made by FFmpeg; hosts and addresses are words.
+ */
+
+const ffmpeg = testFfmpeg();
+test.skip(!ffmpeg && !process.env['CI'], 'FFmpeg is not fetched here: run node scripts/fetch-ffmpeg.mjs');
+
+const CLIP = 'Another phone clip.mp4';
+const HOST = ['placeholder', 'host'].join('-');
+const WEB = ['https:', '', ['placeholder', 'invalid'].join('.'), 'page'].join('/');
+const SHARE = ['', '', HOST, 'share'].join('\\');
+const REL = 'http://schemas.openxmlformats.org/officeDocument/2006/relationships';
+const MS = 'http://schemas.microsoft.com/office';
+const SLIDE_RELS = 'ppt/slides/_rels/slide1.xml.rels';
+
+/** One slide with a video linked, not embedded: the file beside the deck. */
+const SENT: TestDeckSlide[] = [
+  {
+    key: 'sent',
+    bg: '1B2A4A',
+    transition: { kind: 'fade', dur: 500 },
+    notes: 'Placeholder notes: a linked video.',
+    shapes: [
+      {
+        id: 3,
+        type: 'video',
+        name: 'Linked clip',
+        media: 'clip1',
+        poster: 'poster1',
+        x: 1_000_000,
+        y: 1_000_000,
+        w: 4_000_000,
+        h: 2_250_000,
+        link: encodeURIComponent(CLIP),
+      },
+    ],
+    effects: [],
+  },
+];
+
+const link = (id: string, type: string, target: string, external = false): string =>
+  `<Relationship Id="${id}" Type="${type}" Target="${target}"${external ? ' TargetMode="External"' : ''}/>`;
+
+/** The deck, its slide also with a hyperlink to the web, an add-in from a share, a control and an OLE object. */
+async function sentDeck(dir: string, media: DeckMediaFiles): Promise<Buffer> {
+  const plain = join(dir, 'plain.pptx');
+  writeFileSync(plain, makeTestDeck(SENT, media));
+  const parts = await readZipEntries(plain, () => true, 256 * 1024 * 1024);
+  const more = [
+    link('rIdWeb', `${REL}/hyperlink`, WEB, true),
+    link('rIdAddIn', `${MS}/2011/relationships/webextension`, '../webextensions/webextension1.xml'),
+    link('rIdControl', `${REL}/control`, '../activeX/activeX1.xml'),
+    link('rIdObject', `${REL}/oleObject`, '../embeddings/oleObject1.bin'),
+  ].join('');
+  const added: Record<string, string | Buffer> = {
+    'ppt/webextensions/webextension1.xml': `<we:webextension xmlns:we="${MS}/webextensions/webextension/2010/11" id="{placeholder}"><we:reference id="placeholder-add-in" version="1.0.0.0" store="${SHARE}" storeType="FileSystem"/></we:webextension>`,
+    'ppt/activeX/activeX1.xml': `<ax:ocx xmlns:ax="${MS}/2006/activeX" ax:persistence="persistPropertyBag"><ax:ocxPr ax:name="URL" ax:value="${SHARE}\\clip.wmv"/></ax:ocx>`,
+    'ppt/embeddings/oleObject1.bin': compoundFile('\u0001Ole'),
+  };
+  return makeZip([
+    ...[...parts].map(([name, data]) => ({
+      name,
+      deflate: true,
+      data:
+        name === SLIDE_RELS
+          ? data.toString('utf8').replace('</Relationships>', `${more}</Relationships>`)
+          : data,
+    })),
+    ...Object.entries(added).map(([name, data]) => ({ name, data, deflate: true })),
+  ]);
+}
+
+/** The media item a deck's first slide's video is, as the library lists it. */
+async function linkedVideo(win: Page, presentationId: string) {
+  return win.evaluate(async (id) => {
+    const d = (globalThis as PageGlobals).drashti;
+    const doc = await d.library.getPresentation(id);
+    const mediaId = doc?.groups[0]?.slides[0]?.slide.deck?.media[0]?.mediaId ?? '';
+    return (await d.library.listMedia()).find((m) => m.id === mediaId) ?? null;
+  }, presentationId);
+}
+
+test('a deck a phone sent links to nothing, a video beside it in the phones’ folder staying out; the same deck from a folder here brings it in; both still import with a hyperlink, an add-in, a control and an OLE object', async () => {
+  test.setTimeout(240_000);
+  const { app, userData } = await launchApp({ DRASHTI_TEST_NO_CONVERTER: '1' });
+  try {
+    const win = await operatorPage(app);
+    await operatorReady(win);
+    const dir = mkdtempSync(join(tmpdir(), 'drashti-phone-deck-links-'));
+    const media = makeDeckMedia(ffmpeg ?? '', join(dir, 'made'));
+    const deck = await sentDeck(dir, media);
+
+    // What a phone sent waits in the media folder's own folder: the deck, and another phone's video beside it.
+    const uploads = join(userData, 'Media', '.phone-uploads');
+    mkdirSync(uploads, { recursive: true });
+    writeFileSync(join(uploads, CLIP), media.clip1);
+    const sent = join(uploads, 'upload-1.pptx');
+    writeFileSync(sent, deck);
+    const [sentId = ''] = await importAndGetIds(win, [sent]);
+    expect(sentId, 'the phone’s deck imports').not.toBe('');
+    expect(await linkedVideo(win, sentId), 'the video beside it stays out').toMatchObject({
+      kind: 'video',
+      missing: true,
+    });
+
+    // The same deck and video in a folder of this computer's own: the video comes in.
+    const own = mkdtempSync(join(tmpdir(), 'drashti-own-deck-'));
+    writeFileSync(join(own, CLIP), media.clip1);
+    const here = join(own, 'Placeholder own deck.pptx');
+    writeFileSync(here, deck);
+    const [hereId = ''] = await importAndGetIds(win, [here]);
+    expect(hereId, 'the deck here imports').not.toBe('');
+    expect(await linkedVideo(win, hereId), 'the video beside it comes in').toMatchObject({
+      kind: 'video',
+      missing: false,
+    });
+  } finally {
+    await app.close();
+  }
+});
