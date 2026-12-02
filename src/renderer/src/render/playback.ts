@@ -118,6 +118,17 @@ const IN_STEP = 2 / 30;
 /** A file still out of step once it has played on after landing is aimed again at once, so many times in a row. */
 const REAIMS = 2;
 /**
+ * A picture whose jumps land slowly (owner item 6, s60-video4k: a 4K download decoded in software, its keyframes
+ * seconds apart, so a seek decodes every frame from the one before where it lands: 0.4–2.5 s on CI, against the
+ * quarter of a second off that makes a picture jump) is brought back by up to this much faster or slower after a
+ * landing, and jumps again only when it is further off than its landings take, by more than its jump point. Aimed at
+ * most half a second ahead, each such jump had landed further behind than it started, so it jumped again and again,
+ * standing still each time. A picture has no pitch to keep, and a quarter faster for a few seconds is seen far less.
+ */
+const SLOW_PICTURE_RATE_CHANGE = 0.25;
+/** How many of a picture's latest landings say how long its jumps take (the slowest of them). */
+const LANDINGS_KEPT = 3;
+/**
  * A cue held before its Go (S5) is woken at least this often (ms; a24-cue306). Chromium lets go of a paused player's
  * decoder once it has been idle 15 s, looked at every 5 s (renderer_web_media_player_delegate.cc), unless its video fills
  * most of its page (web_media_player_impl.cc, OnIdleTimeout): LIVE's preview does not, nor does the sound window's
@@ -226,6 +237,9 @@ export function startPlayback(v: HTMLMediaElement, options: PlaybackOptions): Pl
   // How long the last jump took to land: the next one aims that far ahead, so it lands in step.
   let seekLead = 0;
   let seekFrom = 0;
+  // How long its latest jumps took to land (s), not capped (s60-video4k): a picture's slowest says whether a jump is
+  // worth its landing (slowLanding below).
+  const landings: number[] = [];
   // A file takes a moment more to play on after landing (a sound most): how far off its last jump still
   // was once it played on, learned so a clip looping every few seconds keeps step (pictures too, Sessions
   // 31–36: a video's first loop, aimed by nothing learned yet, came round 0.16 s late).
@@ -253,11 +267,23 @@ export function startPlayback(v: HTMLMediaElement, options: PlaybackOptions): Pl
   const landed = () => {
     if (seekFrom > 0) {
       // eslint-disable-next-line no-restricted-properties -- a length of time: how long the seek took to land
-      seekLead = Math.min(0.5, (performance.now() - seekFrom) / 1000);
+      const took = (performance.now() - seekFrom) / 1000;
+      seekLead = Math.min(0.5, took);
+      landings.push(took);
+      if (landings.length > LANDINGS_KEPT) landings.shift();
       // eslint-disable-next-line no-restricted-properties -- a length of time: when it began to settle after its jump
       settleFrom = performance.now();
     }
     seekFrom = 0;
+  };
+  /**
+   * A picture whose jumps land slower than its jump point (s60-video4k): how long the slowest of its latest landings
+   * took (s). Null for a sound (heard: as before), or a picture whose jumps land in time (as before).
+   */
+  const slowLanding = (): number | null => {
+    if (audible) return null;
+    const slowest = Math.max(0, ...landings);
+    return slowest > limits.jumpOver ? slowest : null;
   };
   let framed = false;
   const expected = () => playbackPosition(clock(), v.duration, engineNow());
@@ -442,7 +468,19 @@ export function startPlayback(v: HTMLMediaElement, options: PlaybackOptions): Pl
     }
     const span = end - start;
     const offset = playbackOffset(v.currentTime, at, span, c.loop);
-    const correction = playbackCorrection(offset, limits);
+    // A picture whose jumps land slowly (s60-video4k) jumps only when further off than its slowest landing by more than
+    // its own jump point (just landed, it is about that far off: another jump would leave it no nearer), and is
+    // otherwise brought back by speed, up to SLOW_PICTURE_RATE_CHANGE.
+    const slow = slowLanding();
+    const correction = playbackCorrection(
+      offset,
+      slow === null
+        ? limits
+        : {
+            jumpOver: limits.jumpOver + slow,
+            maxRateChange: Math.max(limits.maxRateChange, SLOW_PICTURE_RATE_CHANGE),
+          },
+    );
     // eslint-disable-next-line no-restricted-properties -- a length of time: how long it has played on since it landed or began
     const now = performance.now();
     // Once it has played on a moment after landing (or before it jumps again): where it plays says how much
@@ -465,10 +503,12 @@ export function startPlayback(v: HTMLMediaElement, options: PlaybackOptions): Pl
       measured = offset;
     }
     let reaim = false;
+    // Never aimed again after landing, nor jumped for a small move the engine sends, while its jumps land slowly
+    // (s60-video4k): another landing would stand it still longer than it is off; brought back by speed instead.
     if (measured !== null && !correction.seek) {
-      reaim = Math.abs(measured) > IN_STEP && reaims < REAIMS;
+      reaim = slow === null && Math.abs(measured) > IN_STEP && reaims < REAIMS;
       reaims = reaim ? reaims + 1 : 0;
-    } else if (moved && !correction.seek && Math.abs(offset) > IN_STEP) {
+    } else if (slow === null && moved && !correction.seek && Math.abs(offset) > IN_STEP) {
       // Sent a little way (Session 51), less than the half second that makes a sound jump: it lands there by a
       // jump too, measured as every landing is, not eased at 2% a second (0.3 s took 15 s). A picture less than
       // its quarter of a second alike (Session 52: 0.2 s took 4 s at 5%).
