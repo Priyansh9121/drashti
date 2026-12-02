@@ -39,12 +39,7 @@ export function streamPermissionAllowed(
   url: string,
   mediaTypes: readonly string[] = [],
 ): boolean {
-  return (
-    permission === 'media' &&
-    isProgram &&
-    isStreamPage(url) &&
-    mediaTypes.every((t) => t === 'video')
-  );
+  return permission === 'media' && isProgram && isStreamPage(url) && mediaTypes.every((t) => t === 'video');
 }
 
 export interface StreamSessionRules {
