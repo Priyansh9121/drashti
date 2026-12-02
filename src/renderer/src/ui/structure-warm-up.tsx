@@ -459,8 +459,26 @@ function Sheet({ surface }: { surface: boolean }) {
  * a 196 px field or a one-pixel edge must be drawn in operator pixels, not as a tiny part of a 1920 px slide.
  * The copies share WarmUp's pulse; the image turn spans upload and reuse. Its separately covered window tile
  * stays inside the same black rectangle and exercises partial raster in the window's native drawing context.
+ *
+ * Only where Chromium draws with a graphics chip, as the Stream panel's own warm-up (operator/PanelWarmUp.tsx): without
+ * one there is no pipeline to make, so none of it. Its root and its two window tiles are marked data-chip-warm-up, so
+ * the check of what costs a computer without a chip passes over them and holds them to their own rules
+ * (tests/e2e/appearance-drawing.spec.ts, chipWarmUps): unread, inert, in colour under black covers (the LIVE warm-up's
+ * for the root, their own for the tiles), and nothing in them can take focus. The Library's own search field is drawn
+ * as the native input it is, as the Library draws it, out of the tab order under the inert root.
  */
-export function StructuralWarmUp({ rootRef }: { rootRef?: RefObject<HTMLDivElement | null> }) {
+export function StructuralWarmUp({
+  rootRef,
+  chipless = false,
+}: {
+  rootRef?: RefObject<HTMLDivElement | null>;
+  /** Chromium draws without a graphics chip here, as Main told the page: nothing is drawn. */
+  chipless?: boolean;
+}) {
+  return chipless ? null : <StructuralDrawing rootRef={rootRef} />;
+}
+
+function StructuralDrawing({ rootRef }: { rootRef?: RefObject<HTMLDivElement | null> }) {
   const ownRoot = useRef<HTMLDivElement>(null);
   const root = rootRef ?? ownRoot;
   const grid = useRef<HTMLDivElement>(null);
