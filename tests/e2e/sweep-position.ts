@@ -346,3 +346,159 @@ function quantile(values: readonly number[], share: number): number {
   const sorted = [...values].sort((a, b) => a - b);
   return sorted[Math.min(sorted.length - 1, Math.floor(share * sorted.length))] ?? 0;
 }
+
+/*
+ * A fade's two gains as the recording has them (S5; the lead's rulings of 3 Dec 2026, 06:48 and 10:00): each band's
+ * level in each 20 ms window, against its own level just before the fade (the outgoing sound's) or just after it (the
+ * incoming's), so the level a clip plays at does not count (CI's 7763: an incoming read at 0.86-0.9 of the outgoing).
+ * Windows where neither is heard (their gains under 0.5 together: silence the stream wrote for sound its capture lost,
+ * design B) are left out, and at least half of the fade's middle (10% to 90% through) must be heard. Each gain's line
+ * is fitted over that middle.
+ */
+export interface HeardGains {
+  /** Windows of the fade's middle where its sounds were heard, of all the middle's. */
+  heard: number;
+  middle: number;
+  /** Each gain's rate through the fade, fitted (1: the engine's fade's; the outgoing's as its fall). */
+  inRate: number;
+  outRate: number;
+  /** When each fitted gain is halfway, against the fade's own middle (ms; + late). */
+  inLateMs: number;
+  outLateMs: number;
+  /** How far each gain is off its fitted line, at the 90th percentile of the middle (a share of full: steps). */
+  inStep: number;
+  outStep: number;
+  /** How far the two gains are from summing to one, at the 90th percentile (5% to 95% through). */
+  sumOff: number;
+  /** The most the incoming gain falls, or the outgoing gain rises, in 100 ms (medians of five windows). */
+  inFalls: number;
+  outRises: number;
+}
+
+/**
+ * What a fade's two gains, as heard, keep to. Calibrated on 54 fades of S5's recordings on CI's Windows (AMD EPYC 7763,
+ * 9V45, 9V74; 3 Dec 2026, reports/n-avfade27b-s5-gains-text.md): the 49 healthy ones reached rates 0.954-1.029,
+ * halfway 39 ms, steps 0.019, sum 0.018, wrong way 0.016, heard 46 of 80; the old build's 5 fades with sound cut out
+ * mid-fade missed. 60 ms is just over one of the sound page's 50 ms writes (the old floor's 0.04 of a fade: 80 ms).
+ */
+export const HEARD_GAINS = {
+  rateOff: 0.1,
+  lateMs: 60,
+  step: 0.03,
+  sumOff: 0.05,
+  wrongWay: 0.03,
+  heardShare: 0.5,
+} as const;
+
+interface Line {
+  at0: number;
+  slope: number;
+}
+
+/** The least-squares line through the points. */
+function fitLine(points: readonly { x: number; y: number }[]): Line {
+  const n = points.length;
+  if (n < 2) return { at0: Number.NaN, slope: Number.NaN };
+  const mx = points.reduce((sum, p) => sum + p.x, 0) / n;
+  const my = points.reduce((sum, p) => sum + p.y, 0) / n;
+  let sxx = 0,
+    sxy = 0;
+  for (const p of points) {
+    sxx += (p.x - mx) ** 2;
+    sxy += (p.x - mx) * (p.y - my);
+  }
+  const slope = sxy / sxx;
+  return { at0: my - slope * mx, slope };
+}
+
+/** One fade's two gains as heard, the recording's first sample being at `firstSampleAt` (heardFades' anchor). */
+export function heardGains(readings: readonly Reading[], fade: FadeInput, firstSampleAt: number): HeardGains {
+  const engineAt = (r: Reading) => firstSampleAt + r.t * 1000;
+  const bandOf = (role: 'out' | 'in') => fade.sounds.find((s) => s.role === role)?.band ?? -1;
+  const outBand = bandOf('out'),
+    inBand = bandOf('in');
+  const level = (r: Reading, band: number) => r.bands[band]?.level ?? 0;
+  const median = (band: number, from: number, to: number) =>
+    quantile(
+      readings.filter((r) => engineAt(r) >= from && engineAt(r) < to).map((r) => level(r, band)),
+      0.5,
+    );
+  const end = fade.at + fade.durationMs;
+  const outFull = median(outBand, fade.at - 1000, fade.at - 100);
+  const inFull = median(inBand, end + 100, end + 500);
+  const windows = readings
+    .filter((r) => engineAt(r) >= fade.at && engineAt(r) < end)
+    .map((r) => ({
+      p: (engineAt(r) - fade.at) / fade.durationMs,
+      gIn: level(r, inBand) / inFull,
+      gOut: level(r, outBand) / outFull,
+    }));
+  type Window = (typeof windows)[number];
+  const heard = windows.filter((w) => w.gIn + w.gOut >= 0.5);
+  const inMiddle = (w: Window) => w.p >= 0.1 && w.p <= 0.9;
+  const middle = heard.filter(inMiddle);
+  const fitIn = fitLine(middle.map((w) => ({ x: w.p, y: w.gIn })));
+  const fitOut = fitLine(middle.map((w) => ({ x: w.p, y: w.gOut })));
+  const halfwayMs = (line: Line) => ((0.5 - line.at0) / line.slope - 0.5) * fade.durationMs;
+  const offLine = (line: Line, gain: (w: Window) => number) =>
+    quantile(
+      middle.map((w) => Math.abs(gain(w) - (line.at0 + line.slope * w.p))),
+      0.9,
+    );
+  // Medians of five windows (100 ms), and the largest change the wrong way between two of them 100 ms apart.
+  const smooth = (gain: (w: Window) => number) =>
+    heard.map((_, i) =>
+      quantile(
+        heard.slice(Math.max(0, i - 2), i + 3).map(gain),
+        0.5,
+      ),
+    );
+  const smoothIn = smooth((w) => w.gIn),
+    smoothOut = smooth((w) => w.gOut);
+  let inFalls = 0,
+    outRises = 0;
+  for (let i = 5; i < heard.length; i++) {
+    inFalls = Math.max(inFalls, (smoothIn[i - 5] ?? 0) - (smoothIn[i] ?? 0));
+    outRises = Math.max(outRises, (smoothOut[i] ?? 0) - (smoothOut[i - 5] ?? 0));
+  }
+  return {
+    heard: middle.length,
+    middle: windows.filter(inMiddle).length,
+    inRate: fitIn.slope,
+    outRate: -fitOut.slope,
+    inLateMs: halfwayMs(fitIn),
+    outLateMs: halfwayMs(fitOut),
+    inStep: offLine(fitIn, (w) => w.gIn),
+    outStep: offLine(fitOut, (w) => w.gOut),
+    sumOff: quantile(
+      heard.filter((w) => w.p >= 0.05 && w.p <= 0.95).map((w) => Math.abs(w.gIn + w.gOut - 1)),
+      0.9,
+    ),
+    inFalls,
+    outRises,
+  };
+}
+
+/** Each bound of HEARD_GAINS a fade's gains, as heard, miss (none: they follow the engine's fade). NaN misses. */
+export function heardGainsMisses(g: HeardGains): string[] {
+  const b = HEARD_GAINS;
+  const share = (v: number) => String(Math.round(v * 1000) / 1000);
+  const ms = (v: number) => String(Math.round(v));
+  const misses: string[] = [];
+  if (!(g.heard >= b.heardShare * g.middle))
+    misses.push(`its sounds heard in ${String(g.heard)} of the middle's ${String(g.middle)} windows (at least half)`);
+  if (!(Math.abs(g.inRate - 1) <= b.rateOff))
+    misses.push(`the incoming rises at ${share(g.inRate)} of the fade's rate (0.9 to 1.1)`);
+  if (!(Math.abs(g.outRate - 1) <= b.rateOff))
+    misses.push(`the outgoing falls at ${share(g.outRate)} of the fade's rate (0.9 to 1.1)`);
+  if (!(Math.abs(g.inLateMs) <= b.lateMs))
+    misses.push(`the incoming is halfway up ${ms(g.inLateMs)} ms from the fade's middle (within 60)`);
+  if (!(Math.abs(g.outLateMs) <= b.lateMs))
+    misses.push(`the outgoing is halfway down ${ms(g.outLateMs)} ms from the fade's middle (within 60)`);
+  if (!(g.inStep <= b.step)) misses.push(`the incoming is ${share(g.inStep)} off a straight ramp (at most 0.03)`);
+  if (!(g.outStep <= b.step)) misses.push(`the outgoing is ${share(g.outStep)} off a straight ramp (at most 0.03)`);
+  if (!(g.sumOff <= b.sumOff)) misses.push(`the two sum ${share(g.sumOff)} off one (at most 0.05)`);
+  if (!(g.inFalls <= b.wrongWay)) misses.push(`the incoming falls ${share(g.inFalls)} in 100 ms (at most 0.03)`);
+  if (!(g.outRises <= b.wrongWay)) misses.push(`the outgoing rises ${share(g.outRises)} in 100 ms (at most 0.03)`);
+  return misses;
+}

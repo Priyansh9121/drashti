@@ -8,7 +8,14 @@ import { join } from 'node:path';
 import { letTimePass, windowShowing, type PageGlobals } from './helpers';
 import { dispatch, snapshot } from './time-bar-helpers';
 import { COST_BANDS, COST_SWEEPS, cueReady, setupVideoCue } from './video-cue-helpers';
-import { heardFades, readSweeps, type FadeInput, type FadeSound } from './sweep-position';
+import {
+  heardFades,
+  heardGains,
+  heardGainsMisses,
+  readSweeps,
+  type FadeInput,
+  type FadeSound,
+} from './sweep-position';
 import { freePort, readFlv, rtmpListener, setUpStream, testFfmpeg } from './stream-helpers';
 import { type PlaybackClock, playbackBounds, playbackOffset, playbackPosition } from '../../src/shared/media';
 import type { VideoCrossfade } from '../../src/shared/video-cue';
@@ -1025,7 +1032,13 @@ test('S5 drawing and sound cost: actual 1080p cues and two-decoder crossfades wh
         ),
       };
     });
-    const heard = heardFades(readSweeps(recording, 48_000, COST_BANDS), heardInputs);
+    const readings = readSweeps(recording, 48_000, COST_BANDS);
+    const heard = heardFades(readings, heardInputs);
+    // Each fade's two gains as the recording has them (S5: sweep-position.ts heardGains), by heardFades' anchor.
+    const gainsHeard = ('fades' in heard ? heard.fades : []).map((fade, index) => {
+      const input = heardInputs[index];
+      return input ? heardGains(readings, input, fade.anchor.firstSampleAt) : null;
+    });
     const report = {
       runner,
       system:
@@ -1064,6 +1077,23 @@ test('S5 drawing and sound cost: actual 1080p cues and two-decoder crossfades wh
               })),
             })),
       fadeGains,
+      // S5: what the old floor asserted of the sound page's writes, each fade's (writes seen, and the most off), logged:
+      // the heard gains below assert the sound itself (the lead's ruling of 3 Dec 2026, 10:00).
+      pageGains: fadeGains.map((fade) => {
+        const incoming = fade.gains.map((g) => g.gains[1] ?? -1);
+        return {
+          writes: fade.gains.length,
+          sumOffMost: Math.max(0, ...fade.gains.map((g) => Math.abs((g.gains[0] ?? -1) + (g.gains[1] ?? -1) - 1))),
+          fallMost: Math.max(0, ...incoming.map((v, i) => (incoming[i - 1] ?? v) - v)),
+          behindMost: Math.max(
+            0,
+            ...fade.gains.map((g) =>
+              Math.abs((g.gains[1] ?? -1) - Math.max(0, Math.min(1, (g.t - fade.at) / fade.durationMs))),
+            ),
+          ),
+        };
+      }),
+      heardGains: gainsHeard,
       encodedFrames: media.videoFrames,
       blackFrames: black,
       blackFrameIndices,
@@ -1208,23 +1238,26 @@ test('S5 drawing and sound cost: actual 1080p cues and two-decoder crossfades wh
     // S7: the stream's own two sounds cross by the engine's fade, as the hall's audio player's do in the crossfade case
     // (back since applyLevels reads the engine's time once for all its sounds: a22-fade-1124-103850-84601's one sample
     // of ~100 had the outgoing gain 63 ms stale, two reads split on a starved two-core runner, a22-review-fade R2-S3).
+    // Every gain the sound page writes: the two sum to one, the incoming only rises.
     for (const fade of fadeGains) {
-      expect(
-        fade.gains.length,
-        'the stream sound page’s crossfade gains are seen through each fade',
-      ).toBeGreaterThanOrEqual(10);
       let previous = -1;
       for (const frame of fade.gains) {
         const incoming = frame.gains[1] ?? -1;
         expect((frame.gains[0] ?? -1) + incoming, 'the two gains sum to one').toBeCloseTo(1, 2);
         expect(incoming, 'the incoming gain only rises').toBeGreaterThanOrEqual(previous - 0.001);
-        expect(
-          Math.abs(incoming - Math.max(0, Math.min(1, (frame.t - fade.at) / fade.durationMs))),
-          `the incoming gain follows the engine’s fade (the sound page writes it every 50 ms)${note}`,
-        ).toBeLessThanOrEqual(0.04);
         previous = incoming;
       }
     }
+    // S7, as heard (S5; the lead's rulings of 3 Dec 2026, 06:48 and 10:00): each fade's two gains read from the
+    // recording's own bands (sweep-position.ts heardGains, HEARD_GAINS), not from how many of the page's writes are
+    // seen, or when: a starved page's observer sees fewer of them, and late (CI's Windows: 22 of 63 fades under 10
+    // writes; 4 seen over 0.04 from the fade's progress, 0.095 on a 9V74), while the sound, a WebAudio ramp on the
+    // audio thread, is right. Those two are logged (pageGains); halfway within 60 ms is tighter than 0.04 (80 ms).
+    for (const [index, gains] of gainsHeard.entries())
+      expect(
+        gains ? heardGainsMisses(gains) : ['no fade asked'],
+        `fade ${String(index + 1)}’s two gains, as heard, follow the engine’s fade (${JSON.stringify(gains)})${note}`,
+      ).toEqual([]);
     const streamSoundPid = decoderProcesses.find((p) => p.role === 'stream sound')?.pid;
     expect(streamSoundPid).toBeGreaterThan(0);
     expect(streamSoundPid, 'sound has its own renderer and media thread').not.toBe(
