@@ -28,11 +28,11 @@ import { makeTestVideo } from './test-media';
 /*
  * Picture in picture (Session 50): something small in a corner of the hall's screens while the main picture
  * carries on. The slides in the box (the main picture shows the background without the slide), a video from
- * Media, a video input (Chromium's fake camera: DRASHTI_TEST_FAKE_DEVICES, never a real one) and a window (Session
- * 48's stand-in, a placeholder window the test opens itself: DRASHTI_TEST_WINDOW_STANDIN), each as an output
- * draws it; Swap, Take off, Clear all and Put it back; black-out and the Wallpaper over it (the logo until Session
- * 55); dragging it in LIVE; the stream's Slides layout; and the phone remote, which names it and since alpha.23
- * (QA23-PHONE-1) is refused taking it off, swapping it or setting one up. Session 51: Swap
+ * Media and a video input (Chromium's fake camera: DRASHTI_TEST_FAKE_DEVICES, never a real one), each as an output
+ * draws it (another app's window, Session 48's, went with Show a Window… after alpha.25); Swap, Take off, Clear
+ * all and Put it back; black-out and the Wallpaper over it (the logo until Session 55); dragging it in LIVE; the
+ * stream's Slides layout; and the phone remote, which names it and since alpha.23 (QA23-PHONE-1) is refused taking
+ * it off, swapping it or setting one up. Session 51: Swap
  * changes the main picture in the box's time at held moments (a dissolve since Session 52, nothing on the main
  * picture growing or shrinking as the box does); the stream's Camera layout shows the box with the hall's picture
  * at full frame; a key and fill group leaves the box out (a Look could turn it on until Session 55). Session 53: a
@@ -41,7 +41,6 @@ import { makeTestVideo } from './test-media';
  */
 
 const WINDOWED = { DRASHTI_WINDOWED_OUTPUTS: '1' };
-const MEETING = 'Placeholder meeting';
 
 const dispatch = (win: Page, command: unknown) =>
   win.evaluate((c) => (globalThis as PageGlobals).drashti.engine.dispatch(c as never), command);
@@ -400,23 +399,6 @@ test('the slides in the box from Picture in Picture…: the background alone on 
   await app.close();
 });
 
-/** A placeholder window, opened in Drashti's own process without taking the focus: a moving test pattern. */
-function openPlaceholder(app: ElectronApplication): Promise<number> {
-  const html = `<!doctype html><html><head><meta charset="utf-8"><title>${MEETING}</title><style>html,body{margin:0;height:100%;background:#15803d}</style></head><body></body></html>`;
-  return app.evaluate(async ({ BrowserWindow }, page) => {
-    const w = new BrowserWindow({
-      width: 640,
-      height: 360,
-      show: false,
-      title: 'Placeholder meeting',
-      webPreferences: { sandbox: true, contextIsolation: true, backgroundThrottling: false },
-    });
-    await w.loadURL(`data:text/html;charset=utf-8,${encodeURIComponent(page)}`);
-    w.showInactive();
-    return w.id;
-  }, html);
-}
-
 /** Chromium's fake camera's name, as the operator window's page sees it (it is the only camera there is). */
 async function fakeCamera(win: Page): Promise<string> {
   const label = await win.evaluate(async () => {
@@ -426,12 +408,11 @@ async function fakeCamera(win: Page): Promise<string> {
   return label || 'fake_device_0';
 }
 
-test('a video from Media, a video input and a window in the box, live and silent, full once swapped; LIVE and the stream’s Slides layout show it', async () => {
+test('a video from Media and a video input in the box, live and silent, full once swapped; LIVE and the stream’s Slides layout show it', async () => {
   test.setTimeout(240_000);
   const { app } = await launchApp({
     ...WINDOWED,
     DRASHTI_TEST_FAKE_DEVICES: '1',
-    DRASHTI_TEST_WINDOW_STANDIN: '1',
   });
   const win = await operatorPage(app);
   await operatorReady(win);
@@ -484,7 +465,7 @@ test('a video from Media, a video input and a window in the box, live and silent
   await expect(preview.getByTestId('pip-preview-box')).toHaveAttribute('data-pip-source', 'input');
   await expect(preview.getByTestId('pip-preview-box')).toContainText('Placeholder input');
   await expect(preview.getByTestId('pip-preview-words')).toContainText(
-    'The preview opens no camera, window or stream link: they show here by name.',
+    'The preview opens no camera: a video input shows here by name.',
   );
   await expect(preview.locator('video')).toHaveCount(0);
   await dialog.getByRole('button', { name: 'Close', exact: true }).click();
@@ -503,22 +484,9 @@ test('a video from Media, a video input and a window in the box, live and silent
     })),
   ).toEqual({ muted: true, sound: 0 });
   await expect(win.getByTestId('live-pip')).toContainText('Placeholder input');
-
-  // A window from Show a Window…'s list (the placeholder the test opened): live in the box, silent.
-  const meeting = await openPlaceholder(app);
-  const offered = await win.evaluate(async () => {
-    const list = await (globalThis as PageGlobals).drashti.liveWindow.list();
-    return list.ok ? list.windows.map((w) => ({ id: w.id, name: w.name })) : [];
-  });
-  const choice = offered.find((w) => w.name === MEETING);
-  expect(choice, 'the placeholder window is offered').toBeDefined();
-  await dispatch(win, { type: 'showPip', source: { kind: 'window', id: choice?.id ?? '' } });
-  const shown = hall.locator('[data-testid="pip-box"] [data-pip-picture="window"]');
-  await expect(shown).toHaveAttribute('data-window-state', 'live', { timeout: 15_000 });
-  await expect(win.getByTestId('live-pip')).toContainText(MEETING);
-  await expect(win.getByTestId('live-preview').locator('[data-pip-picture="window"]')).toHaveCount(1);
-  // The background layer is not the window: the box's is its own.
-  await expect(hall.locator('[data-layer="background"][data-kind="window"]')).toHaveCount(0);
+  // LIVE draws it in the box too: it is this computer's own page (a window from Show a Window…'s list was checked here
+  // until that went after alpha.25).
+  await expect(win.getByTestId('live-preview').locator('[data-pip-picture="input"]')).toHaveCount(1);
 
   // The stream's Slides layout draws the hall's picture, the box with it.
   await win.getByTestId('open-stream').click();
@@ -528,8 +496,8 @@ test('a video from Media, a video input and a window in the box, live and silent
   });
   await win.evaluate(() => (globalThis as PageGlobals).drashti.stream.setLayout('slides'));
   await expect(program.getByTestId('program-root')).toHaveAttribute('data-layout', 'slides');
-  await expect(program.locator('[data-testid="pip-box"] [data-pip-picture="window"]')).toHaveAttribute(
-    'data-window-state',
+  await expect(program.locator('[data-testid="pip-box"] [data-pip-picture="input"]')).toHaveAttribute(
+    'data-input-state',
     'live',
     { timeout: 15_000 },
   );
@@ -537,7 +505,6 @@ test('a video from Media, a video input and a window in the box, live and silent
 
   await dispatch(win, { type: 'hidePip' });
   await expect(hall.getByTestId('pip-box')).toHaveCount(0);
-  await app.evaluate(({ BrowserWindow }, id) => BrowserWindow.fromId(id)?.destroy(), meeting);
   await app.close();
 });
 

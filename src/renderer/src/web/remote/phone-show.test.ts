@@ -4,6 +4,7 @@ import { describe, expect, it } from 'vitest';
 import { type EngineState, initialEngineState } from '../../../../shared/engine/state';
 import type { PresentationDoc } from '../../../../shared/library';
 import type { RemoteSimple } from '../../../../shared/network-phone';
+import { DEFAULT_PIP_PLACE } from '../../../../shared/pip';
 import type { PlaylistItemInfo, PlaylistNode } from '../../../../shared/playlists';
 import { phoneControls } from './phone-mode';
 import { PlaylistTabView } from './PlaylistTab';
@@ -110,8 +111,9 @@ const PLAYLIST: PlaylistNode = {
 };
 
 /**
- * The show as the engine has it: the deck's (or the kirtan's) first slide up from its row, with a window as the
- * background, a picture in picture box and Repeat Slides going round, each with a clear of its own on the phone before.
+ * The show as the engine has it: the deck's (or the kirtan's) first slide up from its row, with a video input as
+ * the background, a picture in picture box and Repeat Slides going round, each with a clear of its own on the phone
+ * before.
  */
 function showing(presentationId: 'deck' | 'kirtan'): EngineState {
   const state = initialEngineState();
@@ -129,13 +131,25 @@ function showing(presentationId: 'deck' | 'kirtan'): EngineState {
     layers: {
       ...state.layers,
       slide: { presentationId, slideIndex: 0, shownAt: 1000, notes: '', slide: first.slide },
-      background: { kind: 'window', sourceId: 'window:1:0', name: 'Placeholder window', startedAt: 900 },
+      background: {
+        kind: 'input',
+        inputId: 'in-1',
+        name: 'Placeholder input',
+        device: 'Placeholder camera',
+        fit: 'fit',
+        startedAt: 900,
+      },
       pip: {
-        source: { kind: 'window', sourceId: 'window:2:0', name: 'Placeholder box' },
-        place: { corner: 'top-right', size: 0.3 },
+        source: {
+          kind: 'input',
+          inputId: 'in-2',
+          name: 'Placeholder box',
+          device: 'Placeholder capture card',
+        },
+        place: DEFAULT_PIP_PLACE,
         swapped: false,
         shownAt: 950,
-      } as unknown as EngineState['layers']['pip'],
+      },
     },
     repeat: { playlistId: 'two', name: 'Placeholder going round' },
   };
@@ -182,7 +196,6 @@ const NEVER = [
   'remote-clear-background',
   'remote-clear-audio',
   'remote-clear-messages',
-  'remote-clear-ticker',
   'remote-window-clear',
   'remote-pip-take-off',
   'remote-repeat-stop',
@@ -207,7 +220,7 @@ describe('a phone’s Show tab in Simple Mode (QA23-PHONE-1)', () => {
       ])
         expect(has(html, id), `${live} ${id}`).toBe(true);
       // What is behind and over the slide is said, never cleared from here.
-      expect(html).toContain('Placeholder window');
+      expect(html).toContain('Placeholder input');
       expect(html).toContain('Placeholder going round');
       for (const id of [
         ...NEVER,

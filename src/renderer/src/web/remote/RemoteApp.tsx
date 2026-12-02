@@ -33,7 +33,6 @@ import { Badge, LiveBadge } from '../../ui/Badge';
 import { Button } from '../../ui/Button';
 import { cx } from '../../ui/cx';
 import {
-  AppWindow,
   ChevronLeft,
   ChevronRight,
   FileText,
@@ -197,7 +196,7 @@ function useSwipes(enabled: boolean): {
  */
 const SIDEWAYS_PICTURE = { maxWidth: 'calc((100dvh - 9.5rem) * 16 / 9)' } as const;
 
-/** A line under the live picture saying what else is up (a window, a box, a timer, Repeat Slides): said, never changed. */
+/** A line under the live picture saying what else is up (a video input, a box, a timer, Repeat Slides): said, never changed. */
 function UpLine({
   testId,
   icon: LineIcon,
@@ -303,11 +302,11 @@ function LivePicture({
           </span>
         </div>
       )}
-      {/* What else is up, said only (alpha.23, QA23-PHONE-1: until then each had its clear here): another app's
-          window, a video input or a stream link as the background (a phone never draws one: it is on Main's
-          computer), the picture-in-picture box, a timer for the audience or in the slide's place, Repeat Slides. */}
+      {/* What else is up, said only (alpha.23, QA23-PHONE-1: until then each had its clear here): a video input as the
+          background (a phone never draws one: it is on Main's computer), the picture-in-picture box, a timer for the
+          audience or in the slide's place, Repeat Slides. */}
       {named && (
-        <UpLine testId={`remote-${named.kind}`} icon={named.kind === 'window' ? AppWindow : Video}>
+        <UpLine testId={`remote-${named.kind}`} icon={Video}>
           <span className="font-bold">{named.label}</span> {named.name}
         </UpLine>
       )}

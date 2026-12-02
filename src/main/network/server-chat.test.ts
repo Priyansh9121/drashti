@@ -21,25 +21,17 @@ import { hashToken } from './tokens';
 const T = {
   remote: 'test-made-up-remote-token-chat-00000',
   stage: 'test-made-up-stage-token-chat-000000',
-  announce: 'test-made-up-announce-token-chat-000',
-  poster: 'test-made-up-poster-token-chat-00000',
   chat: 'test-made-up-chat-token-chat-0000000',
   chat2: 'test-made-up-chat-token-chat-0000002',
+  chat3: 'test-made-up-chat-token-chat-0000003',
 };
 
 const devices: DeviceAuth[] = [
   { id: 'd-remote', name: 'Placeholder phone', kind: 'remote', tokenHash: hashToken(T.remote) },
   { id: 'd-stage', name: 'Placeholder tablet', kind: 'stage', tokenHash: hashToken(T.stage) },
-  { id: 'd-announce', name: 'Placeholder sender', kind: 'announcements', tokenHash: hashToken(T.announce) },
-  {
-    id: 'd-poster',
-    name: 'Announcements poster',
-    kind: 'announcements',
-    tokenHash: hashToken(T.poster),
-    poster: true,
-  },
   { id: 'd-chat', name: 'Chat 1', kind: 'chat', tokenHash: hashToken(T.chat) },
   { id: 'd-chat2', name: 'Chat 2', kind: 'chat', tokenHash: hashToken(T.chat2) },
+  { id: 'd-chat3', name: 'Chat 3', kind: 'chat', tokenHash: hashToken(T.chat3) },
 ];
 
 let dir = '';
@@ -163,7 +155,7 @@ describe('the chat through the phone server', () => {
 
   it('hands each request to the main process as an op, for the devices in the chat; others are refused here', async () => {
     const { port, requests } = await start();
-    for (const token of [T.remote, T.announce, T.chat]) {
+    for (const token of [T.remote, T.chat]) {
       expect((await call(port, CHAT_API.read, { token })).status).toBe(200);
       expect(
         (await call(port, CHAT_API.name, { method: 'POST', token, body: JSON.stringify({ name: 'Person' }) }))
@@ -183,9 +175,6 @@ describe('the chat through the phone server', () => {
       ['d-remote', 'chat'],
       ['d-remote', 'chat.name'],
       ['d-remote', 'chat.send'],
-      ['d-announce', 'chat'],
-      ['d-announce', 'chat.name'],
-      ['d-announce', 'chat.send'],
       ['d-chat', 'chat'],
       ['d-chat', 'chat.name'],
       ['d-chat', 'chat.send'],
@@ -195,7 +184,7 @@ describe('the chat through the phone server', () => {
     // A Stage device is never in the chat; no token, no chat.
     expect((await call(port, CHAT_API.read, { token: T.stage })).status).toBe(403);
     expect((await call(port, CHAT_API.read)).status).toBe(401);
-    expect(requests).toHaveLength(9);
+    expect(requests).toHaveLength(6);
   });
 
   it('lets a chat phone do nothing else: not the show, not the state, not the library', async () => {
@@ -207,7 +196,6 @@ describe('the chat through the phone server', () => {
       ['GET', '/api/v1/status'],
       ['GET', '/api/v1/playlists'],
       ['POST', '/api/v1/trigger/next'],
-      ['POST', '/api/v1/announcements'],
     ] as const)
       expect((await call(port, path, { method, token: T.chat })).status, path).toBe(403);
     expect(requests).toEqual([]);
@@ -242,38 +230,25 @@ describe('the chat through the phone server', () => {
     expect(chat.closed()).toBe(false);
   });
 
-  it('sends each chat event to the pages that follow the chat, of devices in it; never to a Stage device or the poster', async () => {
+  it('sends each chat event to the pages that follow the chat, of devices in it; never to a Stage device', async () => {
     const { port, server: s } = await start();
     const remote = await feed(port, { token: T.remote, chat: true });
     const remoteNoChat = await feed(port, { token: T.remote });
-    const announce = await feed(port, { token: T.announce, chat: true });
     const chat = await feed(port, { token: T.chat });
     const stage = await feed(port, { token: T.stage, chat: true });
     await until(() =>
-      [remote, remoteNoChat, announce, chat, stage].every((f) =>
-        f.messages.some((m) => m.type === 'welcome'),
-      ),
+      [remote, remoteNoChat, chat, stage].every((f) => f.messages.some((m) => m.type === 'welcome')),
     );
     s.chat(message);
     s.chat({ kind: 'cleared', day: '2026-11-25' });
-    await until(() =>
-      [remote, announce, chat].every((f) => f.messages.filter((m) => m.type === 'chat').length === 2),
-    );
+    await until(() => [remote, chat].every((f) => f.messages.filter((m) => m.type === 'chat').length === 2));
     await settle();
-    for (const f of [remote, announce, chat])
+    for (const f of [remote, chat])
       expect(f.messages.filter((m) => m.type === 'chat')).toEqual([
         { type: 'chat', event: message },
         { type: 'chat', event: { kind: 'cleared', day: '2026-11-25' } },
       ]);
     for (const f of [remoteNoChat, stage]) expect(f.messages.some((m) => m.type === 'chat')).toBe(false);
-    // The poster link may never follow anything, and an Announcements device only the chat.
-    const poster = await feed(port, { token: T.poster, chat: true });
-    await until(() => poster.messages.some((m) => m.type === 'bye'));
-    expect(poster.messages.at(-1)).toEqual({ type: 'bye', reason: 'not-allowed' });
-    const announceNoChat = await feed(port, { token: T.announce });
-    await until(() => announceNoChat.messages.some((m) => m.type === 'bye'));
-    expect(announceNoChat.messages.at(-1)).toEqual({ type: 'bye', reason: 'not-allowed' });
-    expect(announce.messages.some((m) => m.type === 'engine')).toBe(false);
   });
 
   it('cuts a removed chat phone off at once', async () => {
@@ -306,7 +281,7 @@ describe('the chat through the phone server', () => {
     expect(first.messages.at(-1)).toEqual({ type: 'bye', reason: 'replaced' });
     const second = await feed(port, { token: T.chat2 });
     await until(() => welcomed(second));
-    const over = await feed(port, { token: T.announce, chat: true });
+    const over = await feed(port, { token: T.chat3 });
     await until(() => over.messages.some((m) => m.type === 'bye'));
     expect(over.messages.at(-1)).toEqual({ type: 'bye', reason: 'busy' });
     const stage = await feed(port, { token: T.stage });

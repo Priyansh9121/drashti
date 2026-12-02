@@ -96,8 +96,7 @@ export function LivePreview({ bars = false }: { bars?: boolean } = {}) {
   // The GPU warmed up, unseen, in the LIVE picture while it would be black (Session 27, render/WarmUp.tsx):
   // anything up, or put back after a restart, shows at once instead.
   const drawsSomething =
-    state !== null &&
-    (somethingUp || state.layers.messages.length > 0 || state.layers.ticker !== null || state.wallpaper);
+    state !== null && (somethingUp || state.layers.messages.length > 0 || state.wallpaper);
   const [warmed, setWarmed] = useState(SKIP_WARM_UP);
   const warmedUp = useCallback(() => {
     setWarmed(true);

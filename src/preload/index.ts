@@ -609,7 +609,6 @@ const bridge: DrashtiBridge = {
     cancelPairing: () => invoke(IPC.network.cancelPairing),
     renameDevice: (deviceId, name) => invoke(IPC.network.renameDevice, deviceId, name),
     revokeDevice: (deviceId) => invoke(IPC.network.revokeDevice, deviceId),
-    makePoster: () => invoke(IPC.network.makePoster),
     setAddFiles: (on) => invoke(IPC.network.setAddFiles, on),
   },
   nodes: {
@@ -640,14 +639,6 @@ const bridge: DrashtiBridge = {
     updateDownload: () => invoke(IPC.node.updateDownload),
     updateInstall: () => invoke(IPC.node.updateInstall),
     updateShowFile: () => invoke(IPC.node.updateShowFile),
-  },
-  announcements: {
-    list: () => invoke(IPC.announcements.list),
-    onChanged: (listener) => on(IPC.announcements.changed, listener),
-    edit: (edit) => invoke(IPC.announcements.edit, edit),
-    approve: (approval) => invoke(IPC.announcements.approve, approval),
-    reject: (which) => invoke(IPC.announcements.reject, which),
-    takeOff: (which) => invoke(IPC.announcements.takeOff, which),
   },
   chat: {
     view: () => invoke(IPC.chat.view),
@@ -701,23 +692,6 @@ const bridge: DrashtiBridge = {
     schedule: (input) => invoke(IPC.youtube.schedule, input),
     useBroadcast: (profileId, broadcastId) => invoke(IPC.youtube.useBroadcast, profileId, broadcastId),
     endBroadcast: (profileId) => invoke(IPC.youtube.endBroadcast, profileId),
-  },
-  liveLink: {
-    show: (link) => invoke(IPC.liveLink.show, link),
-    stop: () => invoke(IPC.liveLink.stop),
-    status: () => invoke(IPC.liveLink.status),
-    last: () => invoke(IPC.liveLink.last),
-    join: (linkId) => invoke(IPC.liveLink.join, linkId),
-    onChanged: (listener) => on(IPC.liveLink.changed, listener),
-  },
-  liveWindow: {
-    list: () => invoke(IPC.liveWindow.list),
-    show: (id) => invoke(IPC.liveWindow.show, id),
-    access: () => invoke(IPC.liveWindow.access),
-    status: () => invoke(IPC.liveWindow.status),
-    onChanged: (listener) => on(IPC.liveWindow.changed, listener),
-    ask: (sourceId) => invoke(IPC.liveWindow.ask, sourceId),
-    ended: (sourceId) => invoke(IPC.liveWindow.ended, sourceId),
   },
   videoInputs: {
     list: () => invoke(IPC.videoInputs.list),

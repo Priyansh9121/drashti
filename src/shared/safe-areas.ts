@@ -1,11 +1,8 @@
 /*
  * The slide editor's guides for where words are safe (Sessions 31–36, SLD-2): action-safe and title-safe
- * (93% and 90% of the slide, centred: the HD standard), the ticker's band along the bottom, and a message's
- * band above it. The screens draw the ticker and messages by these too (render/Scene.tsx).
+ * (93% and 90% of the slide, centred: the HD standard), and a message's band along the bottom. The screens draw
+ * messages by these too (render/Scene.tsx). The ticker's band (7.5%), under the message's, went after alpha.25.
  */
-
-/** The ticker's band: this much of a screen's height, along its bottom. */
-export const TICKER_HEIGHT = 0.075;
 
 /** A message's words: this much of a screen's height (render/Scene.tsx's banner). */
 export const MESSAGE_TEXT = 0.045;

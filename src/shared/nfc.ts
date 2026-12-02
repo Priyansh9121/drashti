@@ -3,7 +3,7 @@ import type { EditDoc, EditSlide } from './slide-edit';
 
 /*
  * Text in one Unicode form, NFC (Sessions 31–36, I18N-6), where it enters Drashti: an import, the slide
- * editor, Edit words, a kirtan's tracks, a phone's message or announcement, a quote, a Shastra text or a
+ * editor, Edit words, a kirtan's tracks, a phone's message, a quote, a Shastra text or a
  * calendar. Never in the database layer, which theme apply and Undo also use. क़ typed as U+0958 and as
  * U+0915 U+093C is stored alike. Words typed in a legacy font are left as typed: their letters are codes for
  * that font, and composing them would change what it draws. Comparisons normalise both sides (sameText).

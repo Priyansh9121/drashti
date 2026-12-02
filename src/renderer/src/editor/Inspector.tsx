@@ -60,7 +60,6 @@ import { restyle, restyleAll, selectedLook } from './runs-doc';
 import { crowdedIndicSpacing } from './line-spacing';
 import { SlidePanel } from './SlidePanel';
 import { withShapeKind } from './shape-kind';
-import { useTickerOver } from './SafeAreas';
 import { SourceObjectFormat, TableEditor } from './SourceObjectTools';
 import { activeText, finishTextEditing } from './TextBoxEditor';
 import { ObjectsPane } from './ObjectsPane';
@@ -383,9 +382,6 @@ const shadowChoice = (s: TextElement['style']['shadow'] | undefined): ShadowChoi
 function Readability({ el }: { el: TextElement }) {
   const measured = useEditor((s) => s.measured[el.id]);
   const height = useEditor((s) => s.doc?.height ?? REFERENCE_LINES);
-  const width = useEditor((s) => s.doc?.width ?? (REFERENCE_LINES * 16) / 9);
-  // Where the ticker runs on a group that shows it (SLD-2), on or off the safe areas.
-  const ticker = useTickerOver(el.frame, { width, height });
   const px = measured ? Math.round(drawnPx(el, height, measured.fit)) : 0;
   const floor = measured ? floorOf(drawnPx(el, height, measured.fit)) : null;
   const shrinks = el.style.shrinkToFit === true;
@@ -443,13 +439,6 @@ function Readability({ el }: { el: TextElement }) {
             </p>
           )
         ))}
-      {ticker.length > 0 && el.text.trim() !== '' && (
-        <p className="text-sm text-warning-fg" data-testid="inspector-ticker">
-          <b>Words sit where the ticker runs</b> on {ticker.map((n) => `“${n}”`).join(' and ')}: when
-          announcements run along the bottom, they cover them. Move the box up (View, then Show Safe Areas,
-          shows the band).
-        </p>
-      )}
       {crowded !== null && (
         <p className="text-sm text-warning-fg" data-testid="inspector-line-height" data-level="warning">
           The line spacing is {String(crowded)}: below {String(INDIC_LINE_HEIGHT_MIN)}, Gujarati and Hindi

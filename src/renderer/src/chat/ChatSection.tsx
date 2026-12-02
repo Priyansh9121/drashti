@@ -55,7 +55,6 @@ const listedName = (m: ChatMember): string => (m.named ? m.name : `${m.name} (no
 
 const KIND_WORDS: Record<ChatMember['kind'], string> = {
   remote: 'Remote',
-  announcements: 'Announcements',
   chat: 'Chat only',
 };
 
@@ -351,7 +350,7 @@ export function ChatContentsView({
             members={view.members}
             open={peopleOpen}
             onOpen={onPeopleOpen}
-            // Simple Mode removes a chat phone, never a Remote or an Announcements device (core's S5: Main bounds it).
+            // Simple Mode removes a chat phone, never a Remote (core's S5: Main bounds it).
             canRemove={(m) => !operateOnly || m.kind === 'chat'}
             onRemove={(m) => {
               clearChatError();

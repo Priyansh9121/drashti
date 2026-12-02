@@ -1,4 +1,12 @@
-import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs';
 import { request } from 'node:http';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -27,24 +35,17 @@ vi.mock('../../shared/phone-rule', async (original) => {
 
 /*
  * The API's requests for files between Drashti and a phone (Session 54, D3 and D4), through the real server on
- * this computer: a Remote sends a file in pieces and picks up again after a piece is cut short; a Stage or an
- * Announcements device can neither see what is shared nor add a file; nothing is taken while the switch is off.
+ * this computer: a Remote sends a file in pieces and picks up again after a piece is cut short; a Stage device can
+ * neither see what is shared nor add a file; nothing is taken while the switch is off.
  * Made-up tokens and placeholder bytes only.
  */
 
 const REMOTE_TOKEN = 'test-made-up-remote-token-0000000000';
 const STAGE_TOKEN = 'test-made-up-stage-token-00000000000';
-const ANNOUNCE_TOKEN = 'test-made-up-announce-token-0000000';
 
 const devices: DeviceAuth[] = [
   { id: 'd-remote', name: 'Placeholder phone', kind: 'remote', tokenHash: hashToken(REMOTE_TOKEN) },
   { id: 'd-stage', name: 'Placeholder tablet', kind: 'stage', tokenHash: hashToken(STAGE_TOKEN) },
-  {
-    id: 'd-announce',
-    name: 'Placeholder poster',
-    kind: 'announcements',
-    tokenHash: hashToken(ANNOUNCE_TOKEN),
-  },
 ];
 
 const ON = { on: true, maxBytes: 2 * 1024 ** 3, reserveBytes: 0, slowed: false };
@@ -262,19 +263,22 @@ describe('files between Drashti and a phone, over the API', () => {
     expect(late.status).toBe(409);
   });
 
-  it('a Stage or Announcements device can neither see what is shared nor add a file, nor can a Remote now (QA23-PHONE-1)', async () => {
+  it('a Stage device can neither see what is shared nor add a file, nor can a Remote now (QA23-PHONE-1)', async () => {
     const { port, requests, uploadsDir } = await start();
-    for (const token of [STAGE_TOKEN, ANNOUNCE_TOKEN]) {
-      for (const path of ['/api/v1/shared', '/api/v1/shared/p1/items', '/api/v1/uploads'])
-        expect((await call(port, path, { token })).status, path).toBe(403);
-      const begun = await call(port, '/api/v1/uploads', {
-        method: 'POST',
-        token,
-        json: { name: 'Placeholder photo.jpg', size: 1000 },
-      });
-      expect(begun.status).toBe(403);
-    }
+    const token = STAGE_TOKEN;
+    for (const path of ['/api/v1/shared', '/api/v1/shared/p1/items', '/api/v1/uploads'])
+      expect((await call(port, path, { token })).status, path).toBe(403);
+    const begun = await call(port, '/api/v1/uploads', {
+      method: 'POST',
+      token,
+      json: { name: 'Placeholder photo.jpg', size: 1000 },
+    });
+    expect(begun.status).toBe(403);
     expect(requests).toEqual([]);
+    // The uploads folder is made as the server starts, apart from it (uploads.ts start): once it is there, empty.
+    await vi.waitFor(() => {
+      expect(existsSync(uploadsDir)).toBe(true);
+    });
     expect(readdirSync(uploadsDir)).toEqual([]);
     // A Remote (QA23-PHONE-1): neither the shared playlists nor their items, the main process never asked.
     for (const path of ['/api/v1/shared', '/api/v1/shared/p1/items'])

@@ -163,8 +163,6 @@ import type {
   StreamResult,
   StreamStatus,
 } from './stream';
-import type { LiveWindowResult, LiveWindowStatus, WindowList } from './live-window';
-import type { StreamLinkJoin, StreamLinkResult, StreamLinkStatus } from './live-link';
 import type { VideoOutResult, VideoOutSettings, VideoOutStatus } from './video-out';
 import type { ZoomProgram } from './zoom';
 import type { AccessListAdd, AccessListResult, AccessListSaved, AccessListView } from './access-list';
@@ -189,7 +187,6 @@ import type { PlayingRef } from './engine/playing';
 import type { DeviceKind, NetworkResult, NetworkStatus } from './network';
 import type { OscResult, OscSettings, OscStatus } from './osc';
 import type { NodesResult, NodesStatus, NodeView, NodeViewResult, ScreenThumb } from './nodes';
-import type { AnnouncementResult, AnnouncementsView } from './announcements';
 import type { ChatOperatorView, ChatResult } from './chat';
 import type {
   FolderPlaylistResult,
@@ -1095,34 +1092,6 @@ export interface DrashtiBridge {
     useBroadcast(profileId: string, broadcastId: string): Promise<YouTubeResult>;
     endBroadcast(profileId: string): Promise<YouTubeResult>;
   };
-  /** Show a Stream Link… (alpha.20, the playback set's slice 8): an HLS or YouTube live link on the hall's screens. */
-  liveLink: {
-    /** The operator window: show a link typed (up once its pictures come), or why not. */
-    show(link: string): Promise<StreamLinkResult>;
-    /** The operator window: stop the link connecting, or take the one up off. */
-    stop(): Promise<null>;
-    status(): Promise<StreamLinkStatus>;
-    /** The operator window: the last link shown, to offer again. */
-    last(): Promise<string | null>;
-    /** A screen's page or the audio player: join the link up (where its player starts, and when), or null. */
-    join(linkId: string): Promise<StreamLinkJoin | null>;
-    onChanged(listener: (status: StreamLinkStatus) => void): () => void;
-  };
-  /** Show a Window… (Session 48): another app's window as the hall's background. */
-  liveWindow: {
-    /** The operator window: the other apps' open windows (or why there are none to offer). */
-    list(): Promise<WindowList>;
-    /** The operator window: put one of the windows just listed on the screens. */
-    show(id: string): Promise<LiveWindowResult>;
-    /** The operator window, on a Mac: System Settings at Screen Recording. */
-    access(): Promise<null>;
-    status(): Promise<LiveWindowStatus>;
-    onChanged(listener: (status: LiveWindowStatus) => void): () => void;
-    /** A screen's page: may it capture the window up now? Its next request for a picture then gets it. */
-    ask(sourceId: string): Promise<boolean>;
-    /** A screen's page: its capture of the window ended. */
-    ended(sourceId: string): Promise<null>;
-  };
   /** Video inputs (Session 50): this computer's cameras and capture inputs, named in Media. */
   videoInputs: {
     list(): Promise<VideoInputsView>;
@@ -1188,7 +1157,6 @@ export interface DrashtiBridge {
     cancelPairing(): Promise<NetworkResult>;
     renameDevice(deviceId: string, name: string): Promise<NetworkResult>;
     revokeDevice(deviceId: string): Promise<NetworkResult>;
-    makePoster(): Promise<NetworkResult>;
     /** "Phones and tablets may add files" (Session 54). */
     setAddFiles(on: boolean): Promise<NetworkResult>;
   };
@@ -1228,19 +1196,6 @@ export interface DrashtiBridge {
     updateDownload(): Promise<NodeViewResult>;
     updateInstall(): Promise<NodeViewResult>;
     updateShowFile(): Promise<null>;
-  };
-  /** Announcements sent from phones: the operator's queue (operator window only; changes in Pro Mode only). */
-  announcements: {
-    list(): Promise<AnnouncementsView>;
-    onChanged(listener: (view: AnnouncementsView) => void): () => void;
-    edit(edit: { id: string; text: string; minutes: number }): Promise<AnnouncementResult>;
-    approve(approval: {
-      id: string;
-      as: 'message' | 'ticker';
-      templateId?: string | null;
-    }): Promise<AnnouncementResult>;
-    reject(which: { id: string }): Promise<AnnouncementResult>;
-    takeOff(which: { id: string }): Promise<AnnouncementResult>;
   };
   /**
    * The chat with paired phones (alpha.23, shared/chat.ts; operator window only): the day's messages and people, a

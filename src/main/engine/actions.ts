@@ -25,8 +25,6 @@ import type {
   PlaylistCursor,
   RepeatRun,
   SlideLayer,
-  TickerItem,
-  TickerLayer,
   UpcomingItem,
   UpNext,
   VideoClips,
@@ -141,12 +139,6 @@ export type EngineAction =
   | { type: 'timer/show'; layer: AudienceTimerLayer }
   /** The timer for the audience taken off: it fades out from `at` (left out: at once, as Clear all does). */
   | { type: 'timer/hide'; at?: number }
-  /** An announcement joins the ticker (or its words change): it starts again from the right at `at`. */
-  | { type: 'ticker/show'; item: TickerItem; at: number }
-  /** An announcement leaves the ticker: the rest start again from the right at `at`. */
-  | { type: 'ticker/hide'; itemId: string; at: number }
-  /** Restart recovery: the ticker as it was, carrying on in step. */
-  | { type: 'ticker/set'; ticker: TickerLayer }
   /** A lower third up (Session 44); the same one again only changes its words and look, keeping its time. */
   | { type: 'lowerThird/show'; layer: LowerThirdLayer }
   /** The lower third hidden: its out plays from `at`. */

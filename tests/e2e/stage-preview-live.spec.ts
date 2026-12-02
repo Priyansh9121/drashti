@@ -19,21 +19,19 @@ import { logLines } from './log-lines';
  * The video input, live box and a video input or another app's window behind the audience picture were black there,
  * unsaid. Option A drew the video input live with a camera of the preview's own; on CI the hall's frames paused ~2 s
  * each time it joined the camera, so by lead 2's rule ("If you can't prove it, name the camera too (C)") the preview
- * now names them, as a tablet does: "Video input: <name>", "A window: <name>". It opens no camera at all (no video in
- * it), so opening and closing it, before the hall's screen has the input or after, leaves the hall's camera track as it
- * was (the same track, live, its size, frame rate and device unchanged, never muted or ended, its frames coming). It
- * never says how the input stands, and Main refuses it were it to, and refuses its ask for a window.
+ * now names them, as a tablet does: "Video input: <name>" ("A window: <name>" too, until Show a Window… went after
+ * alpha.25). It opens no camera at all (no video in it), so opening and closing it, before the hall's screen has the
+ * input or after, leaves the hall's camera track as it was (the same track, live, its size, frame rate and device
+ * unchanged, never muted or ended, its frames coming). It never says how the input stands, and Main refuses it were it
+ * to.
  *
- * Chromium's fake camera (DRASHTI_TEST_FAKE_DEVICES, "fake_device_0") stands in for the video mixer, and a window the
- * test opens itself ("Placeholder meeting", DRASHTI_TEST_WINDOW_STANDIN) for another app's: never a real camera's
- * picture or a real window. Stage is on (launchApp's default); no screen has the Stage job, as with one projector.
+ * Chromium's fake camera (DRASHTI_TEST_FAKE_DEVICES, "fake_device_0") stands in for the video mixer: never a real
+ * camera's picture. Stage is on (launchApp's default); no screen has the Stage job, as with one projector.
  */
 
 const DEVICE = 'fake_device_0';
-const MEETING = 'Placeholder meeting';
 const ENV = {
   DRASHTI_TEST_FAKE_DEVICES: '1',
-  DRASHTI_TEST_WINDOW_STANDIN: '1',
   DRASHTI_WINDOWED_OUTPUTS: '1',
   DRASHTI_EXTRA_DISPLAYS: '1',
 };
@@ -127,30 +125,9 @@ function hallTrack(hall: Page) {
   });
 }
 
-/** The placeholder meeting, opened in Drashti's own process without taking the focus (show-a-window.spec.ts). */
-function openPlaceholder(app: ElectronApplication): Promise<number> {
-  const html = `<!doctype html><html><head><meta charset="utf-8"><title>${MEETING}</title><style>html,body{margin:0;height:100%;background:#1d4ed8}</style></head><body></body></html>`;
-  return app.evaluate(async ({ BrowserWindow }, page) => {
-    const w = new BrowserWindow({
-      width: 640,
-      height: 360,
-      show: false,
-      title: 'Placeholder meeting',
-      webPreferences: { sandbox: true, contextIsolation: true, backgroundThrottling: false },
-    });
-    await w.loadURL(`data:text/html;charset=utf-8,${encodeURIComponent(page)}`);
-    w.showInactive();
-    return w.id;
-  }, html);
-}
-
-/** Lines the main process writes when the Stage preview said how an input stands, or asked for a window. */
+/** Lines the main process writes when the Stage preview said how an input stands. */
 const previewAsked = (userData: string) =>
-  logLines(userData).filter(
-    (line) =>
-      line.includes('the Stage preview said how an input stands') ||
-      line.includes('the Stage preview asked to capture the window'),
-  );
+  logLines(userData).filter((line) => line.includes('the Stage preview said how an input stands'));
 
 interface HallWatch {
   mutes: number;
@@ -226,7 +203,7 @@ async function namesTheInput(preview: Page, name: string): Promise<void> {
   await expect(preview.locator('video')).toHaveCount(0);
 }
 
-test('the Stage preview names the video input and another app’s window, as a tablet does, and opens no camera: opened before the hall’s screen has the input or after, the hall’s camera track stays as it was; it never says how the input stands, and Main refuses it were it to', async () => {
+test('the Stage preview names the video input, as a tablet does, and opens no camera: opened before the hall’s screen has the input or after, the hall’s camera track stays as it was; it never says how the input stands, and Main refuses it were it to', async () => {
   test.setTimeout(300_000);
   const { app, userData } = await launchApp(ENV);
   const win = await operatorPage(app);
@@ -290,15 +267,13 @@ test('the Stage preview names the video input and another app’s window, as a t
   expect(previewAsked(userData)).toEqual([]);
   expect(await stopped()).toBeNull();
 
-  // Were the preview's page to say the input is missing, or ask to capture a window (a22-review-stage8 S4), Main
-  // refuses both and says so in the log: the input stays up, nothing is said stopped, no window is given.
-  const asked = await preview.evaluate(async (inputId) => {
-    const d = (globalThis as PageGlobals).drashti;
-    await d.videoInputs.report({ inputId, state: 'missing' });
-    return d.liveWindow.ask('window:placeholder');
+  // Were the preview's page to say the input is missing (a22-review-stage8 S4), Main refuses it and says so in the log:
+  // the input stays up, nothing is said stopped. (Its ask to capture a window was refused too, until Show a Window…
+  // went after alpha.25.)
+  await preview.evaluate(async (inputId) => {
+    await (globalThis as PageGlobals).drashti.videoInputs.report({ inputId, state: 'missing' });
   }, input);
-  expect(asked).toBe(false);
-  await expect.poll(() => previewAsked(userData).length).toBe(2);
+  await expect.poll(() => previewAsked(userData).length).toBe(1);
   expect(await background(win)).toMatchObject({ kind: 'input', inputId: input });
   expect(await stopped()).toBeNull();
   // Nor does it get the video inputs' list it would open one by.
@@ -331,28 +306,7 @@ test('the Stage preview names the video input and another app’s window, as a t
   await hallWentOn(hall, 'as the preview opened and closed');
   expect(await hallTrack(hall)).toEqual(before);
   await expect(hallInput).toHaveAttribute('data-input-state', 'live');
-
-  // Another app's window on the audience: the hall draws it; the preview names it and never captures it, its video
-  // input box naming the input as before.
-  await openPlaceholder(app);
-  const listed = await win.evaluate(() => (globalThis as PageGlobals).drashti.liveWindow.list());
-  const meeting = listed.ok ? listed.windows.find((w) => w.name === MEETING) : undefined;
-  if (!meeting) throw new Error('the placeholder meeting was expected in the list');
-  const shown = await win.evaluate(
-    (id) => (globalThis as PageGlobals).drashti.liveWindow.show(id),
-    meeting.id,
-  );
-  expect(shown).toEqual({ ok: true });
-  await expect.poll(async () => (await background(win))?.kind).toBe('window');
-  await expect(hall.locator('[data-kind="window"]')).toHaveCount(1, { timeout: 15_000 });
-  await panel.getByTestId('stage-preview-open').click();
-  const again = await windowShowing(app, isPreview, 'Stage preview');
-  await outputReady(again);
-  await expect(again.getByTestId('stage-audience-unseen')).toHaveText(`A window: ${MEETING}`);
-  await expect(again.locator('[data-kind="window"]')).toHaveCount(0);
-  await namesTheInput(again, name);
-  // Nothing more asked of Main than the two refused above.
-  expect(previewAsked(userData)).toHaveLength(2);
-  await again.close();
+  // Nothing more asked of Main than the one refused above.
+  expect(previewAsked(userData)).toHaveLength(1);
   await app.close();
 });

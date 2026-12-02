@@ -279,11 +279,11 @@ test('words past their box and words too small for the hall are marked and said 
   await app.close();
 });
 
-test('View › Show Safe Areas draws 93% and 90%, the ticker’s band at 999 of 1080, a message’s band and where a group cuts the slide; words in the ticker’s band are warned of (Sessions 31–36, SLD-2)', async () => {
+test('View › Show Safe Areas draws 93% and 90%, a message’s band along the bottom and where a group cuts the slide; no ticker’s band and no warning of it since the ticker went after alpha.25 (Sessions 31–36, SLD-2)', async () => {
   const { app } = await launchApp();
   const win = await operatorPage(app);
   await win.setViewportSize({ width: 1600, height: 900 });
-  // The hall's group, whose Look shows the ticker (every Look does to begin with).
+  // The hall's group.
   const screenId = await setUpScreen(win);
   const white: [number, number, number] = [255, 255, 255];
   const file = join(mkdtempSync(join(tmpdir(), 'drashti-safe-')), 'Placeholder Safe Areas.pro6');
@@ -299,7 +299,7 @@ test('View › Show Safe Areas draws 93% and 90%, the ticker’s band at 999 of 
             {
               text: [
                 { rtf: cocoaRtf([['Placeholder title', 72, white]]), rect: [160, 200, 1600, 200] },
-                // Words along the very bottom: where the ticker runs.
+                // Words along the very bottom: where the ticker ran until alpha.25.
                 { rtf: cocoaRtf([['Placeholder footer', 48, white]]), rect: [160, 990, 1600, 80] },
               ],
             },
@@ -324,8 +324,9 @@ test('View › Show Safe Areas draws 93% and 90%, the ticker’s band at 999 of 
   // Action-safe and title-safe, in slide pixels: 93% and 90% of 1920 × 1080, centred.
   expect(await box('safe-action')).toEqual({ left: 67, top: 38, width: 1786, height: 1004 });
   expect(await box('safe-title')).toEqual({ left: 96, top: 54, width: 1728, height: 972 });
-  await expect(editor.getByTestId('guide-ticker')).toHaveAttribute('data-y', '999');
-  await expect(editor.getByTestId('guide-message')).toBeVisible();
+  // A message's band along the bottom now (its 10.62%, from 965 of 1080); the ticker's band below it went.
+  await expect(editor.getByTestId('guide-message')).toHaveAttribute('data-y', '965');
+  await expect(editor.getByTestId('guide-ticker')).toHaveCount(0);
   // Nothing cuts a 16:9 slide on the 16:9 group: no crop lines. Made 4:3 and Fill, it loses its sides.
   await expect(editor.getByTestId('guide-crop')).toHaveCount(0);
   await win.evaluate(
@@ -354,11 +355,10 @@ test('View › Show Safe Areas draws 93% and 90%, the ticker’s band at 999 of 
     screenId,
   );
   await expect(crops).toHaveCount(0);
-  // The footer's words sit in the ticker's band on the hall's group: the inspector says so; the title's do not.
+  // The footer's words along the very bottom: no warning of a ticker on the hall's group any more; nor the title's.
   await clickSlide(ed, 960, 1030);
-  await expect(editor.getByTestId('inspector-ticker')).toContainText(
-    'Words sit where the ticker runs on “Main Hall”',
-  );
+  await expect(editor.getByTestId('inspector-text')).toBeVisible();
+  await expect(editor.getByTestId('inspector-ticker')).toHaveCount(0);
   await expectNoSeriousA11yIssues(ed, 'the slide editor with its safe areas');
   await clickSlide(ed, 960, 300);
   await expect(editor.getByTestId('inspector-text')).toBeVisible();

@@ -7,7 +7,7 @@ import { cutText } from './text';
  * paired today:
  *
  * - A playlist shared with phones (a folder playlist too): Remote devices list it under "Shared from Drashti",
- *   each file to view and play on the device itself, read-only. Never on a Stage or Announcements device.
+ *   each file to view and play on the device itself, read-only. Never on a Stage device.
  * - "Add from this Phone…": a picture, video, sound, PDF, PowerPoint or Keynote file sent whole (never shrunk), in
  *   pieces, picking up again after a dropped connection, into a folder of Drashti's media folder by names Drashti
  *   makes; checked by what it is, then imported as a dropped file is, into the playlist "Added from Phones" and

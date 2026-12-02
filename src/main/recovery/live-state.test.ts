@@ -88,7 +88,6 @@ describe('restart recovery', () => {
       wallpaper: false,
       audio: null,
       messages: [],
-      ticker: null,
       stageMessage: null,
       timers: [],
       autoAdvance: null,
@@ -137,11 +136,10 @@ describe('restart recovery', () => {
     const animating: PipLayer = { ...box, changed: { at: 4400, place: DEFAULT_PIP_PLACE, swapped: false } };
     await saved(writer, { ...nothing, layers: { ...nothing.layers, pip: animating } });
     expect(toRestore(files)?.pip).toEqual(box);
-    // Every kind of picture is kept: the engine decides what comes back (never a window; an input in the list).
+    // Every kind of picture is kept: the engine decides what comes back (an input only while it is in the list).
     for (const source of [
       { kind: 'slides' },
       { kind: 'input', inputId: 'in-1', name: 'Input 1', device: 'Placeholder capture device' },
-      { kind: 'window', sourceId: 'window:4021:0', name: 'Placeholder meeting' },
     ] as const) {
       await saved(writer, { ...nothing, layers: { ...nothing.layers, pip: { ...box, source } } });
       expect(toRestore(files)?.pip?.source).toEqual(source);
@@ -172,17 +170,37 @@ describe('restart recovery', () => {
     expect(file('box')?.slide).toMatchObject({ slideIndex: 2 });
   });
 
-  it('keeps another app’s window that was the background, so the notice can name it (Session 48)', async () => {
-    const writer = new LiveStateWriter(files, { throttleMs: 10 });
-    const window = {
-      kind: 'window',
-      sourceId: 'window:4021:0',
-      name: 'Placeholder meeting',
-      startedAt: 77,
-    } as const;
-    const state = live({ slideIndex: null });
-    await saved(writer, { ...state, layers: { ...state.layers, background: window } });
-    expect(toRestore(files)).toMatchObject({ background: window });
+  it('reads a file alpha.25 saved with another app’s window as the background or in the box (Show a Window…, gone since): the rest comes back without it; alone, nothing comes back', () => {
+    const was = savedFrom(live(), 'crashed-run', new Date('2026-12-01T10:00:00.000Z'));
+    const window = { kind: 'window', sourceId: 'window:4021:0', name: 'Placeholder meeting', startedAt: 77 };
+    const box = {
+      source: { kind: 'window', sourceId: 'window:4021:0', name: 'Placeholder meeting' },
+      place: DEFAULT_PIP_PLACE,
+      swapped: false,
+      shownAt: 78,
+    };
+    const at = new Date('2026-12-01T10:05:00.000Z');
+    writeFileSync(files.state, JSON.stringify({ ...was, engineVersion: 32, background: window, pip: box }));
+    const back = toRestore(files, at);
+    expect(back).toMatchObject({ slide: was.slide, background: null, pip: null, blackout: false });
+    expect(JSON.stringify(back)).not.toContain('Placeholder meeting');
+    // A window in the box alone is left out; a picture that was the background still comes back.
+    const picture = { kind: 'color', color: '#203040' };
+    writeFileSync(files.state, JSON.stringify({ ...was, engineVersion: 32, background: picture, pip: box }));
+    expect(toRestore(files, at)).toMatchObject({ background: picture, pip: null });
+    const { slide: _slide, playlist: _item, ...bare } = was;
+    writeFileSync(
+      files.state,
+      JSON.stringify({
+        ...bare,
+        slide: null,
+        playlist: null,
+        engineVersion: 32,
+        background: window,
+        pip: box,
+      }),
+    );
+    expect(toRestore(files, at)).toBeNull();
   });
 
   it('keeps a video input that was the background, with its fade, so it can be put back (Session 50)', async () => {
@@ -256,6 +274,26 @@ describe('restart recovery', () => {
       }),
     );
     expect(toRestore(files, new Date('2026-10-29T10:05:00.000Z'))).toBeNull();
+  });
+
+  it('reads a file alpha.25 saved with a stream link as the background (Show a Stream Link…, gone since): the rest comes back without it; alone, nothing comes back', () => {
+    const was = savedFrom(live(), 'crashed-run', new Date('2026-12-01T10:00:00.000Z'));
+    const link = {
+      kind: 'link',
+      linkId: '12345678-1234-1234-1234-123456789abc',
+      name: 'YouTube live',
+      startedAt: 77,
+    };
+    writeFileSync(files.state, JSON.stringify({ ...was, engineVersion: 32, background: link }));
+    const back = toRestore(files, new Date('2026-12-01T10:05:00.000Z'));
+    expect(back).toMatchObject({ slide: was.slide, background: null, blackout: false });
+    expect(JSON.stringify(back)).not.toContain('YouTube live');
+    const { slide: _slide, playlist: _item, ...bare } = was;
+    writeFileSync(
+      files.state,
+      JSON.stringify({ ...bare, slide: null, playlist: null, engineVersion: 32, background: link }),
+    );
+    expect(toRestore(files, new Date('2026-12-01T10:05:00.000Z'))).toBeNull();
   });
 
   it('keeps the time a slide moving on by itself had left, saved again every second while it counts', async () => {
@@ -678,15 +716,32 @@ describe('restart recovery', () => {
     expect(back?.messages.map((m) => m.shownAt)).toEqual([666]);
   });
 
-  it('keeps the announcements ticker, with when it started, so it carries on in step', async () => {
-    const state = live({ slideIndex: null, withBackground: false });
-    const ticker = { items: [{ id: 'a1', text: 'Placeholder announcement' }], startedAt: 4321 };
-    const writer = new LiveStateWriter(files, { throttleMs: 10 });
-    await saved(writer, { ...state, layers: { ...state.layers, ticker } });
-    expect(toRestore(files)).toMatchObject({ slide: null, ticker });
-    // Nothing else on the screens: the ticker alone is worth putting back.
-    await saved(writer, { ...initialEngineState(), layers: { ...initialEngineState().layers, ticker } });
-    expect(toRestore(files)?.ticker).toEqual(ticker);
+  // The ticker went after alpha.25 (with announcements from phones): a file alpha.25 saved with it up still reads.
+  it('reads a file alpha.25 saved (engine 32) with the ticker up: the rest comes back, the ticker never does', () => {
+    const was = savedFrom(live(), 'crashed-run', new Date('2026-12-01T10:00:00.000Z'));
+    const ticker = {
+      items: [{ id: 'a1', text: 'Placeholder announcement' }],
+      startedAt: 4321,
+      shownAt: 4321,
+    };
+    const message = { id: 'm1', text: 'Placeholder message' };
+    writeFileSync(files.state, JSON.stringify({ ...was, engineVersion: 32, messages: [message], ticker }));
+    const back = toRestore(files, new Date('2026-12-01T10:05:00.000Z'));
+    expect(back).toMatchObject({ slide: was.slide, background: was.background, messages: [message] });
+    expect(back).not.toHaveProperty('ticker');
+    // Alone (nothing else up), it is nothing to put back.
+    writeFileSync(
+      files.state,
+      JSON.stringify({
+        ...was,
+        slide: null,
+        background: null,
+        playlist: null,
+        engineVersion: 32,
+        ticker,
+      }),
+    );
+    expect(toRestore(files, new Date('2026-12-01T10:05:00.000Z'))).toBeNull();
   });
 
   it('leaves out the layers saved by another engine version', () => {
