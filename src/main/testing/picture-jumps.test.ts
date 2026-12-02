@@ -35,7 +35,9 @@ function setup() {
       constructor(receive: () => void) {
         changed = receive;
       }
-      observe(): void {}
+      observe(): void {
+        return undefined;
+      }
     },
   };
   watchPictureJumps(scope);

@@ -549,7 +549,7 @@ test('S5 drawing and sound cost: actual 1080p cues and two-decoder crossfades wh
           }
         }).observe(document.body, { subtree: true, attributes: true, attributeFilter: ['data-cue-clock'] });
       });
-    await Promise.all([hall, win, stream].map((page) => page.evaluate(watchPictureJumps)));
+    await Promise.all([hall, win, stream].map((page) => page.evaluate(watchPictureJumps, undefined)));
     await Promise.all([hall, win, stream].map(pictureJumpWatch));
     const fadeClocks: { askedAt: number; fade: VideoCrossfade; to: PlaybackClock & { mediaId: string } }[] =
       [];
@@ -837,10 +837,7 @@ test('S5 drawing and sound cost: actual 1080p cues and two-decoder crossfades wh
     // begun before the fade that lands in it counts, as for the sound).
     const pictureJumps = await Promise.all(
       [hall, win, stream].map((page) =>
-        page.evaluate(
-          () =>
-            (globalThis as { s5PictureJumps?: PictureJump[] }).s5PictureJumps ?? null,
-        ),
+        page.evaluate(() => (globalThis as { s5PictureJumps?: PictureJump[] }).s5PictureJumps ?? null),
       ),
     );
     const pictureFreezes = fadeClocks.flatMap(({ fade }) =>

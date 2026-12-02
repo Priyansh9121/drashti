@@ -57,8 +57,7 @@ export function watchPictureJumps(environment?: PictureJumpEnvironment): void {
     const el = event.target;
     if (!(el instanceof HTMLVideoElement)) return;
     bind(el);
-    if (!el.isConnected || open.has(el) || el.dataset['bgSlot'] === undefined || jumps.length >= 5000)
-      return;
+    if (!el.isConnected || open.has(el) || el.dataset['bgSlot'] === undefined || jumps.length >= 5000) return;
     const jump: PictureJump = {
       key: el.dataset['bgSlot'],
       element: identities.get(el) ?? 0,
