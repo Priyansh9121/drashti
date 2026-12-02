@@ -279,7 +279,7 @@ describe('a deck whose links part is written another way (security PATH-4, revie
 const B = '\\';
 const longName = (sep: string, ...path: string[]): string => ['', '', '?', ...path].join(sep);
 const STARTS_WITH_QUERY: Record<string, string> = {
-  'review2’s own: file:/ then \\?\UNC\…': `file:/${longName(B, 'UNC', HOST, 'share', 'p.png')}`,
+  'review2’s own: file:/ then \\\\?\\UNC\\…': `file:/${longName(B, 'UNC', HOST, 'share', 'p.png')}`,
   'with slashes': `file:/${longName('/', 'UNC', HOST, 'share', 'p.png')}`,
   'after one slash': `file:${['', '?', 'UNC', HOST, 'share', 'p.png'].join('/')}`,
   'right after file:': `file:${['?', 'UNC', HOST, 'share', 'p.png'].join(B)}`,

@@ -144,7 +144,7 @@ describe('a file URL whose path starts with "?" (security PATH-4, review2 N4)', 
   const HOST = ['placeholder', 'host'].join('-');
   const longName = (sep: string, ...path: string[]): string => ['', '', '?', ...path].join(sep);
   const STARTS_WITH_QUERY: Record<string, string> = {
-    'review2’s own: file:/ then \\?\UNC\…': `file:/${longName(B, 'UNC', HOST, 'share', 'Loop.mov')}`,
+    'review2’s own: file:/ then \\\\?\\UNC\\…': `file:/${longName(B, 'UNC', HOST, 'share', 'Loop.mov')}`,
     'with slashes': `file:/${longName('/', 'UNC', HOST, 'share', 'Loop.mov')}`,
     'after one slash': `file:${['', '?', 'UNC', HOST, 'share', 'Loop.mov'].join('/')}`,
     'right after file:': `file:${['?', 'UNC', HOST, 'share', 'Loop.mov'].join(B)}`,
