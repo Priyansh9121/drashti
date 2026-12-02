@@ -42,8 +42,10 @@ import type { Progress } from './progress';
 /** A place's try not on air this long after its FFmpeg was started is a stall. */
 export const STALL_AFTER_MS = 15_000;
 /**
- * A stall still there is said again this long after, at most REPORTS times for one stall: a try's until it sends more,
- * the encoder's until its next cluster.
+ * A stall still there is said again this long after (two lines of one try, or of the encoder, are never closer), at
+ * most REPORTS times for one stall. A stall is over only once the try has sent more, or the encoder has given
+ * clusters, steadily (no gap of QUIET_MS) for REPEAT_MS: a stutter, or an encoder started again and again, stays one
+ * stall, and never spends the window's lines on its own.
  */
 export const REPEAT_MS = 15_000;
 export const REPORTS = 3;
@@ -124,6 +126,8 @@ interface Try {
   progressGapMax: number;
   lastSize: number;
   lastGrowthAt: number | null;
+  /** Since when it has sent more with no gap of QUIET_MS (null: not yet). */
+  steadySince: number | null;
   speed: number | null;
   liveAt: number | null;
   endedAt: number | null;
@@ -140,6 +144,8 @@ interface EncoderRecord {
   starts: number;
   startAt: number | null;
   lastClusterAt: number | null;
+  /** Since when its clusters have come with no gap of QUIET_MS (null: none yet from this encoder). */
+  steadySince: number | null;
   lastKeyframeAt: number | null;
   lastKeyframeTicks: number | null;
   keyframeGap: number | null;
@@ -246,6 +252,7 @@ export class StallWatch {
     starts: 0,
     startAt: null,
     lastClusterAt: null,
+    steadySince: null,
     lastKeyframeAt: null,
     lastKeyframeTicks: null,
     keyframeGap: null,
@@ -287,8 +294,8 @@ export class StallWatch {
     e.frameAdvancedAt = null;
     e.speed = null;
     e.fps = null;
-    e.reports = 0;
-    e.lastReportAt = null;
+    e.steadySince = null;
+    // Its stall's count and last line go on: an encoder started again and again is one stall (REPEAT_MS).
   }
 
   encoderEnded(end: number | string | null): void {
@@ -299,9 +306,10 @@ export class StallWatch {
   encoderCluster(startsPicture: boolean, ticks: number): void {
     const e = this.encoder;
     const now = this.now();
+    if (e.lastClusterAt === null || now - e.lastClusterAt >= QUIET_MS) e.steadySince = now;
     e.lastClusterAt = now;
-    e.reports = 0;
-    e.lastReportAt = null;
+    // Clusters steadily again for REPEAT_MS: its stall is over, and the next one is said anew (REPEAT_MS).
+    if (e.steadySince !== null && now - e.steadySince >= REPEAT_MS) e.reports = 0;
     if (!startsPicture) return;
     if (e.lastKeyframeAt !== null && e.lastKeyframeTicks !== null) {
       e.keyframeGap = now - e.lastKeyframeAt;
@@ -340,6 +348,7 @@ export class StallWatch {
       progressGapMax: 0,
       lastSize: 0,
       lastGrowthAt: null,
+      steadySince: null,
       speed: null,
       liveAt: null,
       endedAt: null,
@@ -373,11 +382,11 @@ export class StallWatch {
     t.speed = p.speed;
     const size = p.totalSize ?? 0;
     if (size > t.lastSize) {
+      if (t.lastGrowthAt === null || now - t.lastGrowthAt >= QUIET_MS) t.steadySince = now;
       t.lastSize = size;
       t.lastGrowthAt = now;
-      // Sending again: its next stall is a new one, said anew (still REPEAT_MS after its last line, and within the
-      // window's LINES_PER_WINDOW), as the encoder's is after a cluster.
-      t.reports = 0;
+      // Sending steadily again for REPEAT_MS: its stall is over, and the next one is said anew (REPEAT_MS).
+      if (t.steadySince !== null && now - t.steadySince >= REPEAT_MS) t.reports = 0;
     }
     if (size > 0) t.liveAt ??= now;
   }
