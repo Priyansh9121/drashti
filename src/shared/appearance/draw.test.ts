@@ -34,6 +34,14 @@ const now = (depth: boolean): AppearanceNow => ({
 });
 
 describe('drawAppearance', () => {
+  it('passes native visibility to the motion hold independently of the page visibility API', () => {
+    const root = aRoot();
+    drawAppearance(root, { ...now(false), windowVisible: false });
+    expect(root.dataset['windowVisible']).toBe('no');
+    drawAppearance(root, { ...now(false), windowVisible: true });
+    expect(root.dataset['windowVisible']).toBe('yes');
+  });
+
   it('sets the custom properties and says the window’s look: depth while following the computer, flat otherwise', () => {
     const root = aRoot();
     drawAppearance(root, now(true));

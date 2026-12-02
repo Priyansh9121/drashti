@@ -92,7 +92,13 @@ function column(ringZ = 100) {
     { left: 0, top: 0, width: 100, height: 100 },
     { borderLeftWidth: '4px', borderRightWidth: '4px', overflowX: 'clip', overflowY: 'clip' },
   );
-  col.pseudos['::after'] = { ...defaults, ...rounded('12px'), content: '""', zIndex: String(ringZ) };
+  col.pseudos['::after'] = {
+    ...defaults,
+    ...rounded('12px'),
+    content: '""',
+    zIndex: String(ringZ),
+    pointerEvents: 'none',
+  };
   return col;
 }
 
@@ -122,6 +128,34 @@ function overlaps(col: ElementBox): string[] {
 }
 
 describe('Depth: the e2e corner probe sees what paints', () => {
+  it('rejects a missing ring instead of accepting an empty corner result', () => {
+    const col = column(-1);
+    delete col.pseudos['::after'];
+    expect(overlaps(col)).toEqual([expect.stringContaining('missing generated rounded corner ring')]);
+  });
+
+  it.each(['::before', '::after'] as const)('requires the %s ring to be generated and rounded', (pseudo) => {
+    const col = column(-1);
+    const ring = col.pseudos['::after'];
+    if (!ring) throw new Error('Missing ring fixture');
+    delete col.pseudos['::after'];
+    col.pseudos[pseudo] = ring;
+    expect(overlaps(col)).toEqual([]);
+    ring['content'] = 'none';
+    expect(overlaps(col)).toEqual([expect.stringContaining('missing generated rounded corner ring')]);
+    ring['content'] = '""';
+    Object.assign(ring, rounded('0px'));
+    expect(overlaps(col)).toEqual([expect.stringContaining('missing generated rounded corner ring')]);
+  });
+
+  it('rejects a ring that takes pointer events', () => {
+    const col = column(-1);
+    const ring = col.pseudos['::after'];
+    if (!ring) throw new Error('Missing ring fixture');
+    ring['pointerEvents'] = 'auto';
+    expect(overlaps(col)).toEqual([expect.stringContaining('corner ring is not pointer-free')]);
+  });
+
   it.each([
     ['top left', 4, 0],
     ['top right', 84, 0],

@@ -4,6 +4,7 @@ import type { Appearance } from '../../src/shared/appearance/appearances';
 import { APPEARANCE_FAMILIES, BUILT_IN, familyOf } from '../../src/shared/appearance/appearances';
 import type { PageGlobals } from './helpers';
 import { chooseMenuItem, launchApp, operatorPage, operatorReady } from './helpers';
+import { settled } from './a11y';
 
 /*
  * What Drashti's own windows draw, in every appearance (Sessions 39–40; Session 26g's checks): the mark beside the
@@ -195,7 +196,65 @@ function newWaysToDraw(page: Page) {
         if (st.backgroundImage.includes('gradient(')) {
           const primary = pseudo === null && el.getAttribute('data-variant') === 'primary';
           const decoration = pseudo === null && el.matches('[data-header], [data-strip], [data-decoration]');
-          if (!primary && !decoration) found.push(`${name(el, pseudo)}: ${st.backgroundImage.slice(0, 80)}`);
+          // The owner's alpha.25 surface light is a separate decoration category. Do not exempt its host:
+          // every old blur, layer, SVG, text-fill and static-decoration check below still applies.
+          const surface =
+            pseudo === '::after' &&
+            st.animationName === 'live-surface-drift' &&
+            el.matches(
+              // The middle's host is its direct main in every look (live-surfaces.css, CI run 46805865714): the
+              // column itself is no host, so a light on it is reported as a new way of drawing (a second light).
+              '[data-testid="column-left"], [data-testid="column-middle"] > main, [data-testid="column-left"] > [data-depth-column-content], [data-testid="column-middle"] > [data-depth-column-content], [data-testid="column-left"] [data-strip], [data-testid="column-middle"] [data-strip]',
+            );
+          if (surface) {
+            const root = document.documentElement.dataset;
+            const state = root['liveSurfaces'];
+            const safe =
+              root['chip'] === 'yes' &&
+              root['opened'] !== undefined &&
+              root['moving'] === 'on' &&
+              (root['interfaceMotion'] === 'calm' || root['interfaceMotion'] === 'lively') &&
+              !matchMedia('(prefers-reduced-motion: reduce)').matches &&
+              !matchMedia('(forced-colors: active)').matches &&
+              (state === 'moving' || state === 'paused');
+            if (!safe) found.push(`${name(el, pseudo)}: surface light outside its motion holds`);
+            if (
+              st.pointerEvents !== 'none' ||
+              st.position !== 'absolute' ||
+              st.zIndex !== '-1' ||
+              st.content !== '""'
+            )
+              found.push(`${name(el, pseudo)}: surface light is not decoration below its content`);
+            const host = getComputedStyle(el);
+            if (host.transform !== 'none' || host.opacity !== '1' || host.animationName !== 'none')
+              found.push(`${name(el, pseudo)}: a surface host moves or fades its content`);
+            const animations = document
+              .getAnimations()
+              .filter(
+                (a) =>
+                  a instanceof CSSAnimation &&
+                  a.animationName === 'live-surface-drift' &&
+                  (a.effect as KeyframeEffect | null)?.target === el,
+              );
+            if (animations.length !== 1)
+              found.push(
+                `${name(el, pseudo)}: expected one surface timeline, got ${String(animations.length)}`,
+              );
+            for (const animation of animations) {
+              const expected = state === 'paused' ? 'paused' : 'running';
+              if (animation.playState !== expected)
+                found.push(`${name(el, pseudo)}: surface timeline is not ${expected}`);
+              for (const frame of (animation.effect as KeyframeEffect).getKeyframes())
+                if (
+                  Object.keys(frame).some(
+                    (key) => !['offset', 'computedOffset', 'easing', 'composite', 'transform'].includes(key),
+                  )
+                )
+                  found.push(`${name(el, pseudo)}: surface animation uses a non-compositor property`);
+            }
+          }
+          if (!primary && !decoration && !surface)
+            found.push(`${name(el, pseudo)}: ${st.backgroundImage.slice(0, 80)}`);
           if (decoration) {
             const seconds = (list: string) =>
               Math.max(...list.split(',').map((t) => Number.parseFloat(t) || 0));
@@ -217,6 +276,31 @@ function newWaysToDraw(page: Page) {
         if (pseudo === null && el instanceof SVGElement && `${st.fill} ${st.stroke}`.includes('url('))
           found.push(`${name(el, pseudo)}: a shape filled with a gradient`);
       }
+    }
+    // Wherever the surface light is on, the middle's is drawn, on its direct main, and only there: the column's own
+    // ::after (its host before CI run 46805865714) draws nothing, so the middle never has two lights.
+    const html = document.documentElement.dataset;
+    const lit =
+      html['chip'] === 'yes' &&
+      html['opened'] !== undefined &&
+      html['moving'] === 'on' &&
+      (html['interfaceMotion'] === 'calm' || html['interfaceMotion'] === 'lively') &&
+      !matchMedia('(prefers-reduced-motion: reduce)').matches &&
+      !matchMedia('(forced-colors: active)').matches &&
+      (html['liveSurfaces'] === 'moving' || html['liveSurfaces'] === 'paused');
+    const middle = document.querySelector('[data-testid="column-middle"]');
+    if (lit && middle) {
+      const host = middle.querySelector(':scope > main');
+      const light = host ? getComputedStyle(host, '::after') : null;
+      if (
+        light?.content !== '""' ||
+        light.animationName !== 'live-surface-drift' ||
+        !light.backgroundImage.includes('gradient(')
+      )
+        found.push("column-middle > main::after: the middle's surface light is not drawn on its host");
+      const old = getComputedStyle(middle, '::after');
+      if (old.content !== 'none' || old.animationName !== 'none' || old.backgroundImage !== 'none')
+        found.push('column-middle::after: the old surface host still draws (a second light)');
     }
     return [...new Set(found)];
   });
@@ -308,7 +392,9 @@ for (const { family, list } of FAMILY_IDS)
         await expect(win.getByRole('dialog')).toHaveCount(0);
         await chooseMenuItem(app, 'appearance-window');
         await expect(win.getByTestId('appearance-dialog')).toBeVisible();
-        expect(await newWaysToDraw(win), 'the Appearance window').toEqual([]);
+        // Mac's large appearance sheet needs its actual entrance paint before background timelines are enumerated.
+        await settled(win);
+        await expect.poll(() => newWaysToDraw(win), { message: 'the Appearance window' }).toEqual([]);
         await win.keyboard.press('Escape');
         await expect(win.getByRole('dialog')).toHaveCount(0);
 

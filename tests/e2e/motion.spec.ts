@@ -1212,7 +1212,7 @@ const copyLook = (win: Page) =>
 
 /*
  * Follow the computer as it starts, drawn in B · Depth (light on CI's runners), then White and the light, coloured
- * Sandalwood, chosen by name and drawn flat. In Depth the copy takes the window's look too (lead 2's item 3, alpha.24):
+ * Sandalwood, chosen by name in the same Depth structure. The copy takes the window's look too (lead 2's item 3, alpha.24):
  * the filled pills its buttons are, and the rounded row's corners. In every look the copy's button has the live one's
  * fill, words, edge and corner, and the copy the bottom corners of the row it folds out of.
  */
@@ -1230,7 +1230,7 @@ test('a fold’s copy draws in the window’s appearance and look: Follow the co
       await chooseMenuItem(app, `appearance-${look}`);
       await expect(win.locator('html')).toHaveAttribute('data-appearance', look);
       await expect(win.locator('html')).toHaveAttribute('data-base', 'light');
-      await expect(win.locator('html')).toHaveAttribute('data-window-look', 'flat');
+      await expect(win.locator('html')).toHaveAttribute('data-window-look', 'depth');
     }
     for (const motion of ['calm', 'lively'] as const) {
       await interfaceMotion(win, motion);

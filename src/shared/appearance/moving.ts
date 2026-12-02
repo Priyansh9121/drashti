@@ -2,8 +2,8 @@ import type { MotionKind } from './appearances';
 
 /*
  * When a live appearance's touch moves (Session 60, the owner's Q60-36 (3), his motion safety rule "Yes, A" and his
- * Q60-45 answer). A live look's touch moves only in the header and the band (appearance/LookMotion.tsx), and only
- * when nothing holds it:
+ * Q60-45 answer). A live look moves in the header, band and decorative operator surfaces
+ * (appearance/LookMotion.tsx and LiveSurfaces.tsx), only when nothing holds it:
  *  - Moving: Off in the Appearance window;
  *  - interface motion Off, or the computer set to reduce motion (nothing in Drashti's windows moves then);
  *  - no graphics chip (Chromium drawing in software has no frames to spare);

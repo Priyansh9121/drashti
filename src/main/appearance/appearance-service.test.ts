@@ -4,8 +4,9 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { APPEARANCE_FILE, isNewInstall } from './appearance-file';
+import { type Appearance, BLACK, BUILT_IN } from '../../shared/appearance/appearances';
 import { hexToOklch } from '../../shared/appearance/oklch';
-import { AppearanceService, type ComputerTheme } from './appearance-service';
+import { AppearanceService, type ComputerTheme, depthFor } from './appearance-service';
 
 /*
  * The appearance this computer shows (Sessions 39–40), in the main process: kept per computer in its file, read
@@ -40,16 +41,33 @@ class Computer extends EventEmitter implements ComputerTheme {
 function aWindow() {
   const sent: unknown[] = [];
   const colours: string[] = [];
+  const events = new EventEmitter();
+  let visible = true;
+  let minimized = false;
   const win = {
     isDestroyed: () => false,
+    isVisible: () => visible,
+    isMinimized: () => minimized,
+    on: events.on.bind(events),
     setBackgroundColor: (c: string) => colours.push(c),
-    once: () => win,
+    once: events.once.bind(events),
     webContents: {
       isDestroyed: () => false,
       send: (_channel: string, payload: unknown) => sent.push(payload),
     },
   };
-  return { win, sent, colours };
+  return {
+    win,
+    sent,
+    colours,
+    change: (event: 'hide' | 'show' | 'minimize' | 'restore' | 'closed') => {
+      if (event === 'hide') visible = false;
+      if (event === 'show') visible = true;
+      if (event === 'minimize') minimized = true;
+      if (event === 'restore') minimized = false;
+      events.emit(event);
+    },
+  };
 }
 
 const fresh = () => mkdtempSync(join(tmpdir(), 'drashti-appearance-'));
@@ -57,6 +75,42 @@ const kept = (dir: string) =>
   JSON.parse(readFileSync(join(dir, APPEARANCE_FILE), 'utf8')) as Record<string, unknown>;
 
 describe('AppearanceService', () => {
+  it('tells only the native window that hides or minimizes, even when page visibility stays visible', () => {
+    const service = new AppearanceService({ userData: fresh(), say: () => undefined });
+    const operator = aWindow();
+    const other = aWindow();
+    service.track(operator.win as never);
+    service.track(other.win as never);
+    service.setMotion('lively');
+    expect(operator.sent.at(-1)).toMatchObject({ windowVisible: true });
+    const otherCount = other.sent.length;
+    for (const event of ['hide', 'show', 'minimize', 'restore'] as const) {
+      const before = operator.sent.length;
+      operator.change(event);
+      expect(operator.sent).toHaveLength(before + 1);
+      expect(operator.sent.at(-1)).toMatchObject({ windowVisible: event === 'show' || event === 'restore' });
+      expect(other.sent).toHaveLength(otherCount);
+    }
+    operator.change('hide');
+    service.setMoving(false);
+    expect(operator.sent.at(-1)).toMatchObject({ moving: false, windowVisible: false });
+    expect(other.sent.at(-1)).toMatchObject({ moving: false, windowVisible: true });
+    operator.change('closed');
+    const closedCount = operator.sent.length;
+    service.setMoving(true);
+    expect(operator.sent).toHaveLength(closedCount);
+  });
+
+  it('includes native visibility in the first per-window snapshot, without changing global settings', () => {
+    const service = new AppearanceService({ userData: fresh(), say: () => undefined });
+    const operator = aWindow();
+    expect(service.nowFor(operator.win as never)).toMatchObject({ windowVisible: true });
+    operator.change('hide');
+    expect(service.nowFor(operator.win as never)).toMatchObject({ windowVisible: false });
+    expect(service.nowFor(null)).toMatchObject({ windowVisible: false });
+    expect(service.now()).not.toHaveProperty('windowVisible');
+  });
+
   it('follows the computer by default, turning with it, and tells each window at once', () => {
     const dir = fresh();
     const said: string[] = [];
@@ -326,7 +380,7 @@ describe('AppearanceService', () => {
     expect(sent.length).toBe(told);
   });
 
-  it('draws the window in Depth while it follows the computer (alpha.24, QA24-UI-4), flat in one chosen by name', () => {
+  it('uses Depth in Follow and named choices while retaining their palettes and native notifications', () => {
     const dir = fresh();
     const service = new AppearanceService({ userData: dir, say: () => undefined });
     const computer = new Computer(true);
@@ -338,18 +392,53 @@ describe('AppearanceService', () => {
     computer.turn(false);
     expect(service.now()).toMatchObject({ id: 'white', depth: true });
     expect((sent.at(-1) as { depth: boolean }).depth).toBe(true);
-    // Black, White or any other chosen by name draws exactly as before, and every window is told at once.
+    // Black, White and other named choices keep Depth, and every window is told at once.
     for (const id of ['black', 'white', 'saffron']) {
       expect(service.choose(id)).toBe(true);
-      expect(service.now()).toMatchObject({ id, depth: false });
-      expect((sent.at(-1) as { depth: boolean }).depth).toBe(false);
+      expect(service.now()).toMatchObject({ id, depth: true });
+      expect((sent.at(-1) as { depth: boolean }).depth).toBe(true);
     }
     expect(service.choose('follow')).toBe(true);
     expect((sent.at(-1) as { depth: boolean }).depth).toBe(true);
-    // A test's own start in Black (CI's Black job, DRASHTI_TEST_APPEARANCE) is a choice by name: flat.
+    // A test's own start in Black (CI's Black job, DRASHTI_TEST_APPEARANCE) is a choice by name and keeps Depth.
     expect(
       new AppearanceService({ userData: fresh(), say: () => undefined, startIn: 'black' }).now().depth,
-    ).toBe(false);
+    ).toBe(true);
+  });
+
+  it('draws a palette with no measured readable Depth states flat, with every Depth paint reset, instead of throwing', () => {
+    const failures: string[] = [];
+    // A made-up palette whose words cannot reach 4.5:1 on any of its own surfaces or their mixes.
+    const unmeasured: Appearance = {
+      ...BLACK,
+      id: 'own-unmeasured',
+      name: 'Placeholder unmeasured',
+      colours: { ...BLACK.colours, fg: '#6b6b6b' },
+    };
+    const flat = depthFor(unmeasured, (message) => failures.push(message));
+    expect(flat.depth).toBe(false);
+    expect(Object.keys(flat.vars)).toHaveLength(26);
+    expect(Object.values(flat.vars).every((paint) => paint === 'initial')).toBe(true);
+    expect(failures).toHaveLength(1);
+    expect(failures[0]).toContain('own-unmeasured');
+    // A measured named palette keeps Depth and its own paints, and says nothing.
+    const saffron = BUILT_IN.find((a) => a.id === 'saffron');
+    if (!saffron) throw new Error('Missing Saffron');
+    const measured = depthFor(saffron, (message) => failures.push(message));
+    expect(measured.depth).toBe(true);
+    expect(measured.vars['--depth-window-state-fill']).toMatch(/^#[0-9a-f]{6}$/u);
+    expect(failures).toHaveLength(1);
+  });
+
+  it('draws every built-in appearance in Depth: no named look reaches the flat path', () => {
+    // targets-24.spec.ts covers named Black in Depth for this reason; the flat path is the test above's alone.
+    const failures: string[] = [];
+    expect(BUILT_IN).toHaveLength(68);
+    const flat = BUILT_IN.filter((a) => !depthFor(a, (message) => failures.push(message)).depth).map(
+      (a) => a.id,
+    );
+    expect(flat).toEqual([]);
+    expect(failures).toEqual([]);
   });
 
   it('starts in the appearance a test names (never kept unless chosen)', () => {
@@ -363,18 +452,18 @@ describe('AppearanceService', () => {
   });
 });
 
-describe('professional appearances stay named and flat', () => {
+describe('professional appearances stay named and still', () => {
   it.each(['broadcast', 'stage-desk', 'daylight', 'signal'])(
-    '%s is selectable, kept over restart, and never enables Depth',
+    '%s is selectable, kept over restart, and keeps Depth without animated decoration',
     (id) => {
       const userData = fresh();
       const first = new AppearanceService({ userData, say: () => undefined });
       expect(first.choose(id)).toBe(true);
-      expect(first.now()).toMatchObject({ id, depth: false, look: [] });
+      expect(first.now()).toMatchObject({ id, depth: true, look: [] });
       expect(first.view().list.some((a) => a.id === id)).toBe(true);
       const again = new AppearanceService({ userData, say: () => undefined });
       expect(again.choice).toBe(id);
-      expect(again.now()).toMatchObject({ id, depth: false, look: [] });
+      expect(again.now()).toMatchObject({ id, depth: true, look: [] });
       expect(again.now().vars['--look-touch']).toBe('transparent');
       expect(again.choose('follow')).toBe(true);
       expect(again.now().depth).toBe(true);

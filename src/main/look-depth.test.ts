@@ -1,10 +1,15 @@
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { join, relative } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { contrastRatio, luminance, over, toLab } from '../shared/contrast';
+import { contrastRatio, luminance, over } from '../shared/contrast';
 import type { Appearance } from '../shared/appearance/appearances';
-import { BLACK, WHITE } from '../shared/appearance/appearances';
+import { BLACK, BUILT_IN, WHITE } from '../shared/appearance/appearances';
+import { deriveAppearance } from '../shared/appearance/derive';
+import { oklchToHex } from '../shared/appearance/oklch';
+import { appearanceProblems, gradientPoints } from '../shared/appearance/rules';
+import { appearanceVars } from '../shared/appearance/vars';
 import { ZONES, type Zone } from '../shared/appearance/zones';
+import { depthStateVars } from './appearance/appearance-service';
 
 /*
  * B · Depth (alpha.24, the owner's QA24-UI-4): src/renderer/src/styles/look-depth.css, read from the source (here, as
@@ -14,8 +19,8 @@ import { ZONES, type Zone } from '../shared/appearance/zones';
  * no backdrop filter, no layer of its own, no animation, no number of its own for a transition); its tokens are one
  * radius scale, one elevation scale and one state set; every surface it draws is one the appearance's rules measure
  * (ink, panel, panel-2 and panel-3 of the zone: rules.ts), and the words read on the few colours of its own (a
- * control's hover and press, a section's row, LIVE's tint) at 4.5:1 or more, in Black and in White (what Follow the
- * computer shows).
+ * control's hover and press, a section's row, LIVE's tint) at 4.5:1 or more in every named appearance and genuinely
+ * derived dark/light custom palettes. Each keeps its native ground, zones, header and band; White stays pure white.
  */
 
 const renderer = join(__dirname, '..', 'renderer', 'src');
@@ -51,6 +56,16 @@ function topLevel(list: string): string[] {
   return out;
 }
 
+/** Ignore formatting at function delimiters, preserving quoted strings and separators between tokens. */
+const normalizeValue = (value: string): string =>
+  value
+    .split(/("(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*')/gu)
+    .map((part, index) =>
+      index % 2 === 0 ? part.replace(/\s+/gu, ' ').replace(/\(\s+/gu, '(').replace(/\s+\)/gu, ')') : part,
+    )
+    .join('')
+    .trim();
+
 interface Rule {
   selector: string;
   decls: Record<string, string>;
@@ -64,13 +79,7 @@ const rules: Rule[] = [...inner.matchAll(/([^{}]+)\{([^{}]*)\}/gu)].map((m) => (
       .filter((d) => d !== '')
       .map((d) => {
         const at = d.indexOf(':');
-        return [
-          d.slice(0, at).trim(),
-          d
-            .slice(at + 1)
-            .trim()
-            .replace(/\s+/gu, ' '),
-        ];
+        return [d.slice(0, at).trim(), normalizeValue(d.slice(at + 1))];
       }),
   ),
 }));
@@ -84,11 +93,44 @@ const block = (selector: string): Record<string, string> =>
 
 const BASES = { dark: BLACK, light: WHITE } as const;
 type Base = keyof typeof BASES;
+const CUSTOM_WITH_SECOND = (['dark', 'light'] as const).map((base) =>
+  deriveAppearance({
+    id: `own-depth-${base}`,
+    name: `Placeholder Depth ${base}`,
+    base,
+    accent: '#16a3a0',
+    second: '#3aa0d8',
+  }),
+);
+// Derive exactly 24 candidates once. Rejected profiles never enter checkAccent's nearest-colour search.
+const CUSTOM_CANDIDATES = (['dark', 'light'] as const).flatMap((base) =>
+  Array.from({ length: 12 }, (_, index) => {
+    const hue = index * 30;
+    return deriveAppearance({
+      id: `own-depth-sweep-${base}-${hue}`,
+      name: `Depth hue ${hue}`,
+      base,
+      accent: oklchToHex({ l: 0.65, c: 0.1, h: hue }),
+    });
+  }),
+);
+// These are the same appearance-rule failures that make checkAccent refuse an accent.
+const CUSTOM_SWEEP = CUSTOM_CANDIDATES.filter((custom) => appearanceProblems(custom).length === 0);
+const CUSTOM = [...CUSTOM_WITH_SECOND, ...CUSTOM_SWEEP];
+const PALETTES: readonly Appearance[] = [...BUILT_IN, ...CUSTOM];
+const COLUMNS = `${SCOPE} :is([data-testid='column-left'], [data-testid='column-middle'], [data-testid='column-right'])`;
+const LIGHT_COLUMNS = `${SCOPE}[data-base='light'] :is([data-testid='column-left'], [data-testid='column-middle'], [data-testid='column-right'])`;
+const VIEWPORTS = `${SCOPE} :is([data-depth-column-content], [data-testid='column-middle'] > main)`;
 const SURFACES = ['ink', 'panel', 'panel-2', 'panel-3'] as const;
 type Surface = (typeof SURFACES)[number];
 
-/** The ground in this base (lead 2's nearer-the-mockup round: darker than the window's own ink). */
-const groundOf = (base: Base): string => block(`${SCOPE}[data-base='${base}']`)['--depth-ground'] ?? '';
+/** Resolve the actual root token; a fixed base ground would discard a named or custom palette. */
+const groundOf = (a: Appearance): string => {
+  const value = block(`${SCOPE}[data-base='${a.base}']`)['--depth-ground'] ?? block(SCOPE)['--depth-ground'];
+  if (value === 'var(--color-ink)') return a.colours.ink;
+  if (value !== undefined && /^#[0-9a-f]{6}$/u.test(value)) return value;
+  throw new Error(`${a.id}: cannot resolve Depth ground ${String(value)}`);
+};
 
 /** A zone's surfaces as Depth draws them in this base: the zone's own, moved as look-depth.css says. */
 function surfacesOf(a: Appearance, base: Base, zone: Zone): Record<Surface, string> {
@@ -102,7 +144,7 @@ function surfacesOf(a: Appearance, base: Base, zone: Zone): Record<Surface, stri
     const v = moved[`--color-${s}`];
     if (v === undefined) continue;
     if (v === 'var(--depth-ground)') {
-      out[s] = groundOf(base);
+      out[s] = groundOf(a);
       continue;
     }
     const to = new RegExp(`^var\\(--zone-${zone}-(ink|panel|panel-2|panel-3)\\)$`, 'u').exec(v)?.[1];
@@ -112,26 +154,168 @@ function surfacesOf(a: Appearance, base: Base, zone: Zone): Record<Surface, stri
   return out;
 }
 
-/** A Depth colour (a token's value) over a surface, as the page draws it: "#rrggbb". */
-function drawn(value: string, colours: Record<string, string>, under: string): string {
-  const named = (v: string) => {
-    const name = /^var\(--color-([\w-]+)\)$/u.exec(v.trim())?.[1];
-    const hex = name === undefined ? undefined : colours[name];
-    if (hex === undefined) throw new Error(`cannot read ${v}`);
-    return hex;
+type CssVariables = Readonly<Record<string, string | undefined>>;
+const STATE_NAMES = ['fill', 'hover', 'press', 'row', 'live-base'] as const;
+
+/** Custom properties resolve at their element before inheritance, including the guaranteed-invalid initial value. */
+function cssResolver(variables: CssVariables) {
+  const cyclic = new Set<string>();
+  const visited = new Set<string>();
+  const visit = (name: string, path: string[]) => {
+    const index = path.indexOf(name);
+    if (index !== -1) {
+      for (const member of path.slice(index)) cyclic.add(member);
+      return;
+    }
+    if (visited.has(name)) return;
+    for (const match of (variables[name] ?? '').matchAll(/var\(\s*(--[\w-]+)/gu))
+      visit(match[1] ?? '', [...path, name]);
+    visited.add(name);
   };
-  const mix =
-    /^color-mix\(in srgb, (var\(--color-[\w-]+\)) (\d+(?:\.\d+)?)%, (transparent|var\(--color-[\w-]+\))\)$/u.exec(
-      value,
-    );
-  if (mix) {
-    const top = named(mix[1] ?? '');
-    const share = Number(mix[2]) / 100;
-    return over(top, share, mix[3] === 'transparent' ? under : named(mix[3] ?? ''));
-  }
-  const hex8 = /^#([0-9a-f]{6})([0-9a-f]{2})$/u.exec(value);
-  if (hex8) return over(`#${hex8[1] ?? ''}`, parseInt(hex8[2] ?? '0', 16) / 255, under);
-  return named(value);
+  for (const name of Object.keys(variables)) visit(name, []);
+  const cached = new Map<string, string | undefined>();
+  const property = (name: string): string | undefined => {
+    if (cached.has(name)) return cached.get(name);
+    if (cyclic.has(name)) return undefined;
+    const result = resolve(variables[name]);
+    cached.set(name, result);
+    return result;
+  };
+  const resolve = (value: string | undefined): string | undefined => {
+    if (value === undefined || /^initial$/iu.test(value.trim())) return undefined;
+    let out = '';
+    let from = 0;
+    for (;;) {
+      const start = value.indexOf('var(', from);
+      if (start === -1) return (out + value.slice(from)).trim();
+      out += value.slice(from, start);
+      let nesting = 1;
+      let comma = -1;
+      let end = start + 4;
+      for (; end < value.length; end++) {
+        const ch = value[end];
+        if (ch === '(') nesting += 1;
+        else if (ch === ')' && --nesting === 0) break;
+        else if (ch === ',' && nesting === 1 && comma === -1) comma = end;
+      }
+      if (nesting !== 0) throw new Error(`unclosed CSS variable in ${value}`);
+      const name = value.slice(start + 4, comma === -1 ? end : comma).trim();
+      if (!/^--[\w-]+$/u.test(name)) throw new Error(`invalid CSS variable ${name}`);
+      const resolved = property(name) ?? (comma === -1 ? undefined : resolve(value.slice(comma + 1, end)));
+      if (resolved === undefined) return undefined;
+      out += resolved;
+      from = end + 1;
+    }
+  };
+  return { property, resolve };
+}
+
+function computedVariables(specified: CssVariables): CssVariables {
+  const resolver = cssResolver(specified);
+  return Object.fromEntries(Object.keys(specified).map((name) => [name, resolver.property(name)]));
+}
+
+/** Only selectors this file actually uses; rank retains specificity before source order. */
+function cascade(selectors: Readonly<Record<string, number>>): Record<string, string> {
+  return Object.assign(
+    {},
+    ...rules
+      .map((rule, order) => ({ rule, order, rank: selectors[rule.selector] }))
+      .filter((match): match is { rule: Rule; order: number; rank: number } => match.rank !== undefined)
+      .sort((a, b) => a.rank - b.rank || a.order - b.order)
+      .map(({ rule }) => rule.decls),
+  ) as Record<string, string>;
+}
+
+/** Real published palette variables plus stylesheet declarations; no substitute state paints are supplied. */
+function stateContext(a: Appearance, zone?: Zone): CssVariables {
+  const root = computedVariables({
+    ...block(SCOPE),
+    ...block(`${SCOPE}[data-base='${a.base}']`),
+    ...appearanceVars(a),
+    ...depthStateVars(a),
+  });
+  const common = {
+    [`${SCOPE} :is(body, [data-zone])`]: 3,
+    [`${SCOPE}[data-base='${a.base}'] :is(body, [data-zone])`]: 4,
+  };
+  const body = computedVariables({
+    ...root,
+    ...cascade({ ...common, [`${SCOPE} body`]: 2.01, [`${SCOPE}[data-base='${a.base}'] body`]: 3.01 }),
+  });
+  if (zone === undefined) return body;
+  const colours = { ...a.colours, ...a.zones[zone], ...surfacesOf(a, a.base, zone) };
+  return computedVariables({
+    ...body,
+    ...Object.fromEntries(Object.entries(colours).map(([name, value]) => [`--color-${name}`, value])),
+    ...cascade({
+      ...common,
+      [`${SCOPE} [data-zone]`]: 3,
+      [`${SCOPE}[data-base='${a.base}'] [data-zone]`]: 4,
+      [`${SCOPE} [data-zone='${zone}']`]: 3,
+      [`${SCOPE}[data-base='${a.base}'] [data-zone='${zone}']`]: 4,
+    }),
+  });
+}
+
+interface Paint {
+  channels: number[];
+  alpha: number;
+}
+function paintOf(value: string): Paint {
+  const text = value.trim();
+  const hex = /^#([0-9a-f]{6})([0-9a-f]{2})?$/iu.exec(text);
+  if (hex)
+    return {
+      channels: [0, 2, 4].map((at) => parseInt((hex[1] ?? '').slice(at, at + 2), 16)),
+      alpha: hex[2] === undefined ? 1 : parseInt(hex[2], 16) / 255,
+    };
+  if (text === 'transparent') return { channels: [0, 0, 0], alpha: 0 };
+  const mix = /^color-mix\(([\s\S]*)\)$/u.exec(text);
+  if (!mix) throw new Error(`unsupported CSS paint ${value}`);
+  const parts = topLevel(mix[1] ?? '');
+  if (parts.length !== 3 || parts[0] !== 'in srgb') throw new Error(`unsupported CSS mix ${value}`);
+  const stop = (part: string) => {
+    const weighted = /^([\s\S]+)\s+(\d+(?:\.\d+)?)%$/u.exec(part);
+    const share = weighted === null ? undefined : Number(weighted[2]) / 100;
+    if (share !== undefined && (!Number.isFinite(share) || share < 0 || share > 1))
+      throw new Error(`invalid CSS mix share ${part}`);
+    return { paint: paintOf(weighted?.[1] ?? part), share };
+  };
+  const first = stop(parts[1] ?? '');
+  const second = stop(parts[2] ?? '');
+  const x = first.share ?? (second.share === undefined ? 0.5 : 1 - second.share);
+  const y = second.share ?? (first.share === undefined ? 0.5 : 1 - first.share);
+  const total = x + y;
+  if (total === 0) throw new Error(`zero CSS mix weights ${value}`);
+  const alpha = (first.paint.alpha * x + second.paint.alpha * y) / total;
+  return {
+    channels: [0, 1, 2].map((channel) =>
+      alpha === 0
+        ? 0
+        : ((first.paint.channels[channel] ?? 0) * first.paint.alpha * x +
+            (second.paint.channels[channel] ?? 0) * second.paint.alpha * y) /
+          (total * alpha),
+    ),
+    alpha: alpha * Math.min(total, 1),
+  };
+}
+
+/** A strictly resolved CSS colour composited over its actual opaque surface, in the existing eight-bit hex model. */
+function drawn(value: string, variables: CssVariables, under: string): string {
+  const resolved = cssResolver(variables).resolve(value);
+  if (resolved === undefined) throw new Error(`invalid CSS paint ${value}`);
+  const paint = paintOf(resolved);
+  if (paint.alpha < 1 && !/^#[0-9a-f]{6}$/iu.test(under))
+    throw new Error(`translucent paint ${value} has no opaque backing`);
+  const behind = paint.alpha === 1 ? [0, 0, 0] : paintOf(under).channels;
+  return `#${paint.channels
+    .map((channel, index) =>
+      Math.round(channel * paint.alpha + (behind[index] ?? 0) * (1 - paint.alpha))
+        .toString(16)
+        .padStart(2, '0'),
+    )
+    .join('')}`;
 }
 
 /** The words that sit on controls, rows and sections: they read at 4.5:1 there (WCAG 1.4.3). */
@@ -148,6 +332,66 @@ const WORDS = [
 ] as const; // every text colour rules.ts measures on every surface (the release lead's review, S2)
 
 describe('B · Depth: styles/look-depth.css', () => {
+  it('resolves nested CSS fallbacks and alpha mixes without inventing missing or cyclic paints', () => {
+    const variables = {
+      '--invalid': 'initial',
+      '--alias': 'var(--missing, #123456)',
+      '--cycle-a': 'var(--cycle-b, #ff0000)',
+      '--cycle-b': 'var(--cycle-a, #0000ff)',
+    };
+    expect(drawn('var(--invalid, var(--alias))', variables, '#ffffff')).toBe('#123456');
+    expect(drawn('var(--cycle-a, #abcdef)', variables, '#ffffff')).toBe('#abcdef');
+    expect(drawn('color-mix(in srgb, #ff0000 50%, #0000ff)', {}, '#ffffff')).toBe('#800080');
+    expect(drawn('color-mix(in srgb, #ff0000 50%, transparent)', {}, '#000000')).toBe('#800000');
+    expect(drawn('#ff000080', {}, '#ffffff')).toBe(over('#ff0000', 128 / 255, '#ffffff'));
+    expect(() => drawn('var(--missing)', variables, '#ffffff')).toThrow('invalid CSS paint');
+    expect(() => drawn('var(--invalid)', variables, '#ffffff')).toThrow('invalid CSS paint');
+    expect(() => drawn('rgb(0, 0, 0)', {}, '#ffffff')).toThrow('unsupported CSS paint');
+    expect(() => drawn('color-mix(in srgb, #ff0000 101%, #000000)', {}, '#ffffff')).toThrow(
+      'invalid CSS mix share',
+    );
+  });
+
+  it('declares every production-emitted palette state in the stylesheet for static leaving copies', () => {
+    const root = block(SCOPE);
+    const names = [
+      ...['window', ...ZONES].flatMap((scope) =>
+        STATE_NAMES.map((state) => `--depth-${scope}-state-${state}`),
+      ),
+      '--depth-palette-live-tint',
+    ];
+    expect(names).toHaveLength(26);
+    for (const name of names) expect(root[name], `${name}: declared invalid default`).toBe('initial');
+    for (const a of PALETTES) {
+      const emitted = depthStateVars(a);
+      if (a === BLACK || a === WHITE)
+        expect(
+          emitted,
+          `${a.name}: clear every prior inline state and retain exact legacy fallbacks`,
+        ).toEqual(Object.fromEntries(names.map((name) => [name, 'initial'])));
+      else {
+        expect(Object.keys(emitted).sort(), a.name).toEqual([...names].sort());
+        for (const [name, value] of Object.entries(emitted)) {
+          expect(root, `${a.name}: ${name} retained by static-copy discovery`).toHaveProperty(name);
+          expect(value, `${a.name}: ${name} is a real paint`).toMatch(
+            name === '--depth-palette-live-tint' ? /^#[0-9a-f]{8}$/iu : /^#[0-9a-f]{6}$/iu,
+          );
+          if (name === '--depth-palette-live-tint') {
+            expect(value.slice(0, 7).toLowerCase(), `${a.name}: native LIVE tint hue`).toBe(
+              a.colours.live.toLowerCase(),
+            );
+            const alpha = parseInt(value.slice(7), 16) / 255;
+            expect(alpha, `${a.name}: visible LIVE tint`).toBeGreaterThan(0);
+            expect(alpha, `${a.name}: retained translucent tint bound`).toBeLessThan(0.3);
+            expect(alpha, `${a.name}: original base-specific LIVE tint limit`).toBeLessThanOrEqual(
+              a.base === 'dark' ? 28 / 255 : 20 / 255,
+            );
+          }
+        }
+      }
+    }
+  });
+
   it('is there, loaded by the operator window alone, once (never the screens in the hall, the stream or the phones)', () => {
     expect(source, 'look-depth.css').not.toBe('');
     const mains: string[] = [];
@@ -214,78 +458,131 @@ describe('B · Depth: styles/look-depth.css', () => {
       '--radius-pill': '9999px',
       '--depth-gap': '4px',
       '--type-title': '1.0625rem',
+      '--depth-ground': 'var(--color-ink)',
     });
     const states = block(`${SCOPE} :is(body, [data-zone])`);
     expect(states).toMatchObject({
-      '--state-fill': 'var(--color-panel-3)',
+      '--state-fill': 'var(--depth-current-fill, var(--color-panel-3))',
       // A section's row an opaque colour of its own (a 3 % lift of its column's panel): a fold's fading copy of the
       // section's insides is drawn on the first opaque colour round them (uimotion's ui/fold.ts), so the row's own.
-      '--state-row': 'color-mix(in srgb, var(--color-fg) 3%, var(--color-panel))',
+      '--state-row': 'var(--depth-current-row, color-mix(in srgb, var(--color-fg) 3%, var(--color-panel)))',
     });
+    for (const scope of ['window', ...ZONES]) {
+      const aliases = block(scope === 'window' ? `${SCOPE} body` : `${SCOPE} [data-zone='${scope}']`);
+      for (const state of STATE_NAMES)
+        expect(aliases[`--depth-current-${state}`], `${scope}: ${state} uses its own palette state`).toBe(
+          `var(--depth-${scope}-state-${state})`,
+        );
+    }
     for (const base of ['dark', 'light'] as const) {
       const look = block(`${SCOPE}[data-base='${base}']`);
       const own = block(`${SCOPE}[data-base='${base}'] :is(body, [data-zone])`);
       expect(own['--state-hover'], `${base}: hover`).toBeDefined();
       expect(own['--state-press'], `${base}: press`).toBeDefined();
       expect(own['--state-live-base'], `${base}: the live row's own surface`).toMatch(
-        /^var\(--color-panel-[23]\)$/u,
+        /^var\(--depth-current-live-base, var\(--color-panel-[23]\)\)$/u,
       );
+      const legacy =
+        base === 'dark'
+          ? {
+              hover: 'color-mix(in srgb, var(--color-fg) 3%, var(--color-panel-3))',
+              press: 'color-mix(in srgb, var(--color-panel-3) 60%, var(--color-panel))',
+            }
+          : {
+              fill: 'color-mix(in srgb, var(--color-fg) 10%, var(--color-panel-3))',
+              hover: 'color-mix(in srgb, var(--color-fg) 6%, var(--color-panel-2))',
+              press: 'color-mix(in srgb, var(--color-fg) 14%, var(--color-panel-2))',
+            };
+      for (const [state, fallback] of Object.entries(legacy))
+        expect(own[`--state-${state}`], `${base}: original ${state} fallback`).toBe(
+          `var(--depth-current-${state}, ${fallback})`,
+        );
       // A panel's light along its top, seen (the mockup's 1 px inset highlight): at least 9 % white on a dark panel,
       // and on a light one all but white.
       const light = look['--elev-light'] ?? '';
       expect(light, `${base}: a panel's light`).toMatch(/^#ffffff([0-9a-f]{2})?$/u);
       const lightAlpha = light.length === 9 ? parseInt(light.slice(7), 16) / 255 : 1;
       expect(lightAlpha, `${base}: a panel's light`).toBeGreaterThanOrEqual(base === 'dark' ? 0.09 : 0.7);
-      expect(look['--depth-ground'], `${base}: the ground`).toMatch(/^#[0-9a-f]{6}$/u);
-      // LIVE's tint and ring: LIVE's own red (the same in Black and White), see-through.
-      for (const name of ['--state-live-tint', '--state-live-ring']) {
-        const v = look[name] ?? '';
-        expect(v.slice(0, 7), `${base}: ${name}`).toBe(BASES[base].colours.live);
-        const alpha = parseInt(v.slice(7), 16) / 255;
-        expect(alpha, `${base}: ${name}`).toBeGreaterThan(0);
-        expect(alpha, `${base}: ${name}`).toBeLessThan(0.3);
-      }
+      expect(look, `${base}: no fixed base overrides the palette ground`).not.toHaveProperty(
+        '--depth-ground',
+      );
+      // The tint retains its original LIVE hue and translucent bound. Ring strength is measured below instead.
+      const tintFallback = base === 'dark' ? '#d42a311c' : '#d42a3114';
+      expect(look['--state-live-tint'], `${base}: original tint fallback`).toBe(
+        `var(--depth-palette-live-tint, ${tintFallback})`,
+      );
+      const tint = cssResolver(stateContext(BASES[base])).resolve('var(--state-live-tint)') ?? '';
+      expect(tint.slice(0, 7), `${base}: LIVE tint hue`).toBe(BASES[base].colours.live);
+      const alpha = parseInt(tint.slice(7), 16) / 255;
+      expect(alpha, `${base}: LIVE tint alpha`).toBeGreaterThan(0);
+      expect(alpha, `${base}: LIVE tint alpha`).toBeLessThan(0.3);
+      const ring = look['--state-live-ring'] ?? '';
+      if (base === 'dark') {
+        const mix = /^color-mix\(in srgb, var\(--color-live-edge\) (\d+(?:\.\d+)?)%, transparent\)$/u.exec(
+          ring,
+        );
+        expect(mix, 'dark ring keeps each palette’s actual LIVE-frame hue').not.toBeNull();
+        const share = Number(mix?.[1]) / 100;
+        expect(share, 'the ring stays translucent').toBeGreaterThan(0);
+        expect(share, 'the ring stays translucent').toBeLessThan(1);
+      } else expect(ring, 'light ring keeps its existing LIVE paint').toBe('#d42a314b');
     }
+    const onDarkRow = block(`${SCOPE}[data-base='dark'] [data-testid='live-rest'] > div > *`);
+    for (const [state, fallback] of Object.entries({
+      fill: 'color-mix(in srgb, var(--color-fg) 3%, var(--color-panel-3))',
+      hover: 'var(--color-panel-3)',
+      press: 'var(--color-ink)',
+    }))
+      expect(onDarkRow[`--state-${state}`], `dark section: original ${state} fallback`).toBe(
+        `var(--depth-current-${state}, ${fallback})`,
+      );
   });
 
-  it('rounds the columns with no rounded clip: square columns clipped to their box, a ring of the ground over their corners', () => {
+  it('rounds the columns with a static under-content ring and square four-pixel inner viewports', () => {
     // The release lead's review, S1: a rounded overflow clip over a column's scrolling parts may cost a layer drawn
     // afresh at every frame; a square clip and a no-blur ring in the ground's colour round the corners instead.
-    // The columns' own rules (their ::after ring is the one rounded thing, over them).
+    // Only the static outer ::before ring is rounded; all scrolling viewports stay square.
     const columns = rules.filter(
-      (r) => r.selector.includes("[data-testid='column-middle']") && !r.selector.endsWith('::after'),
+      (r) => r.selector.includes("[data-testid='column-middle']") && !r.selector.endsWith('::before'),
     );
     for (const r of columns) {
       const rounded = r.decls['border-radius'];
       if (rounded !== undefined) expect(rounded, r.selector).toBe('0');
       if (r.decls['overflow'] !== undefined) expect(r.decls['overflow'], r.selector).toBe('clip');
     }
-    const mask = rules.find(
-      (r) => r.selector.endsWith('::after') && r.selector.includes("[data-testid='column-left']"),
-    );
-    expect(mask?.decls).toMatchObject({
+    expect(block(`${COLUMNS}::after`)).toEqual({});
+    expect(block(`${COLUMNS}::before`)).toMatchObject({
       content: "''",
       position: 'absolute',
       inset: '0',
+      'z-index': '-1',
       'border-radius': 'var(--radius-panel)',
       'box-shadow': '0 0 0 var(--radius-panel) var(--depth-ground)',
       'pointer-events': 'none',
     });
+    expect(block(VIEWPORTS)).toMatchObject({ margin: 'var(--depth-gap)', overflow: 'clip' });
+    expect(block(VIEWPORTS)['border-radius'] ?? '0').toBe('0');
+    expect(block(LIGHT_COLUMNS)['box-shadow']).toContain('inset 0 0 0 1px var(--color-line)');
+    expect(rules.some((rule) => rule.selector.includes('[data-appearance'))).toBe(false);
   });
 
   it('keeps the live picture at the width and place it had before Depth: it reaches the gaps’ room back', () => {
     // a24-lookgap: the columns' 4 px gaps (border-inline) made the live picture 8 px narrower and 4 px over, and the
     // graphics chip drew a wide deck's first Cover a new way mid-show (CI's Mac, deck-cover-pipelines.spec.ts:144).
+    // The square inner viewport's 4 px replaces that border gap (the lead's ruling on CI run 46805865714, where both
+    // together left every column's content 8 px narrower than the layout's least widths allow): no column border, so
+    // the inset is the only room Depth takes from the content, and the picture reaches exactly that inset back.
     const gap = block(
       `${SCOPE} :is([data-testid='column-left'], [data-testid='column-middle'], [data-testid='column-right'])`,
     )['border-inline'];
-    expect(gap).toBe('var(--depth-gap) solid transparent');
+    expect(gap).toBe('0 solid transparent');
+    expect(block(VIEWPORTS)).toMatchObject({ margin: 'var(--depth-gap)' });
     expect(block(`${SCOPE} [data-testid='column-right'] [data-testid='live-preview']`)['margin-inline']).toBe(
       'calc(-1 * var(--depth-gap))',
     );
     // Back, Next and the next picture's row and Oops's line with it, so they line up with the picture's edges as in a
     // flat look (lead 2's lookcheck of a24-lookgap: they were 4 px inside them; look-depth.spec measures it): by their
-    // own padding (px-3) less the gap, never a margin past the column's room.
+    // own padding (px-3) less the inner viewport's inset, never a margin beyond the column.
     expect(
       block(
         `${SCOPE} [data-testid='column-right'] :is(:has(> [data-testid='show-back']), :has(> [data-testid='show-oops']))`,
@@ -293,23 +590,24 @@ describe('B · Depth: styles/look-depth.css', () => {
     ).toBe('calc(var(--spacing) * 3 - var(--depth-gap))');
   });
 
-  it('Follow the computer’s picture in the Appearance window draws in Depth’s own colours, this file’s', () => {
-    // The alpha.25 list's item 9: appearance/DepthPreview.tsx draws Follow the computer's picture as Depth draws the
-    // window (follow-preview.test.ts reads what it draws); its ground, a panel's light and LIVE's ring are these.
-    const file = join(renderer, 'appearance', 'DepthPreview.tsx');
-    const preview = existsSync(file) ? readFileSync(file, 'utf8') : '';
-    for (const base of ['dark', 'light'] as const) {
-      const look = block(`${SCOPE}[data-base='${base}']`);
-      const own = new RegExp(
-        `\\b${base}: \\{ ground: '(#[0-9a-f]+)', light: '(#[0-9a-f]+)', ring: '(#[0-9a-f]+)' \\}`,
-        'u',
-      ).exec(preview);
-      expect(own?.slice(1), `${base}: DepthPreview.tsx's colours`).toEqual([
-        look['--depth-ground'],
-        look['--elev-light'],
-        look['--state-live-ring'],
-      ]);
-    }
+  it('covers every built-in plus derived dark/light custom palettes, without fixed header or bar repainting', () => {
+    expect(BUILT_IN).toHaveLength(68);
+    expect(CUSTOM_WITH_SECOND.map((a) => a.base)).toEqual(['dark', 'light']);
+    expect(CUSTOM_CANDIDATES).toHaveLength(24);
+    for (const base of ['dark', 'light'] as const)
+      expect(
+        CUSTOM_SWEEP.filter((custom) => custom.base === base).length,
+        `accepted sweep profiles: ${base}`,
+      ).toBeGreaterThanOrEqual(4);
+    for (const custom of CUSTOM) expect(appearanceProblems(custom), custom.id).toEqual([]);
+    for (const token of ['--color-header', '--color-header-2'])
+      expect(block(`${SCOPE} body`)).not.toHaveProperty(token);
+    expect(block(`${SCOPE} [data-header]`)).not.toHaveProperty('border-bottom-color');
+    expect(block(`${SCOPE} [data-zone='bar']`)).not.toHaveProperty('--color-panel');
+    expect(block(`${SCOPE} [data-zone='bar']`)).not.toHaveProperty('border-top-color');
+    // Actual Follow + all named/custom preview paint parity is exercised by real renderToStaticMarkup in
+    // src/renderer/src/appearance/follow-preview.test.ts. That renderer unit must run with this CSS unit; replacing
+    // the old fixed DEPTH_COLOURS source pin here does not substitute source matching for its runtime paint checks.
   });
 
   it('LIVE is a red ring and a light red tint, never a glow: the live picture and the live row', () => {
@@ -324,62 +622,126 @@ describe('B · Depth: styles/look-depth.css', () => {
     expect(row).toMatch(/^inset 0 0 0 \d+px var\(--state-live-tint\)$/u);
   });
 
-  for (const [base, a] of Object.entries(BASES) as [Base, Appearance][])
-    it(`${a.name} (Follow the computer, ${base}): only measured surfaces, the ground under the panels, the words at 4.5:1 on every state`, () => {
+  for (const a of PALETTES)
+    it(`${a.name} (${a.base}): native palette, words at 4.5:1, frames at 3:1 and ring at 1.5:1 on every state`, () => {
+      const base = a.base;
       const zones = Object.fromEntries(ZONES.map((z) => [z, surfacesOf(a, base, z)])) as Record<
         Zone,
         Record<Surface, string>
       >;
-      const ground = groundOf(base);
-      // A darker ground than the window's own ink, with a clear tonal step to each panel (CIELAB lightness).
-      expect(luminance(ground), 'the ground darker than the ink').toBeLessThan(luminance(a.colours.ink));
-      const step = (x: string) => Math.abs(toLab(x)[0] - toLab(ground)[0]);
-      expect(step(a.colours.panel), 'the middle off the ground').toBeGreaterThanOrEqual(4);
-      expect(step(a.colours['panel-2']), 'the side columns off the ground').toBeGreaterThanOrEqual(7);
-      // On the ground (the top bar, the bars along the bottom): every word at 4.5:1, every control's edge and the
-      // keyboard's ring at 3:1 (the header's own: rules.ts, measured here on the ground).
+      const ground = groundOf(a);
+      expect(ground, 'Depth uses this palette’s native root ink').toBe(a.colours.ink);
       const onGround = [
-        ...(['fg', 'muted', 'faint', 'accent'] as const).map((w) => [w, a.colours[w], 4.5] as const),
-        ['on-header', a.decoration['on-header'], 4.5] as const,
-        ['on-header-muted', a.decoration['on-header-muted'], 4.5] as const,
-        ['header-field', a.decoration['header-field'], 3] as const,
-        ['header-ring', a.decoration['header-ring'], 3] as const,
+        ...(['fg', 'muted', 'faint', 'accent'] as const).map((word) => [word, a.colours[word], 4.5] as const),
         ['field', a.colours.field, 3] as const,
       ].filter(([, colour, least]) => contrastRatio(colour, ground) < least);
-      expect(onGround.map(([w, colour]) => `${w} ${contrastRatio(colour, ground).toFixed(2)}:1`)).toEqual([]);
-      // The columns' panels on the ground: the side columns one surface up, the middle the panel; the bar on the ground.
-      expect(zones.left.panel).toBe(a.colours['panel-2']);
-      expect(zones.right.panel).toBe(a.colours['panel-2']);
-      expect(zones.middle.ink).toBe(a.colours.panel);
-      expect(zones.bar.panel).toBe(ground);
-      for (const z of ['left', 'middle', 'right'] as const)
-        expect(contrastRatio(zones[z].panel, ground), `${z} stands off the ground`).toBeGreaterThan(1.04);
-
-      const own = {
-        ...block(`${SCOPE} :is(body, [data-zone])`),
-        ...block(`${SCOPE}[data-base='${base}'] :is(body, [data-zone])`),
-      };
-      const look = block(`${SCOPE}[data-base='${base}']`);
-      const low: string[] = [];
+      expect(
+        onGround.map(([word, colour]) => `${word} ${contrastRatio(colour, ground).toFixed(2)}:1`),
+      ).toEqual([]);
+      // Header words/edges stay on their own native gradient, not on a substituted fixed ground.
+      for (const paint of gradientPoints(a.decoration.header, a.decoration['header-2'], 101))
+        for (const [token, least] of [
+          ['on-header', 4.5],
+          ['on-header-muted', 4.5],
+          ['header-field', 3],
+          ['header-ring', 3],
+        ] as const)
+          expect(
+            contrastRatio(a.decoration[token], paint),
+            `${token} on header ${paint}`,
+          ).toBeGreaterThanOrEqual(least);
+      expect(zones.left.panel).toBe(a.zones.left['panel-2']);
+      expect(zones.right.panel).toBe(a.zones.right['panel-2']);
+      expect(zones.middle.ink).toBe(a.zones.middle.panel);
+      expect(zones.bar.panel).toBe(a.zones.bar.panel);
+      for (const word of ['fg', 'muted', 'faint', 'accent'] as const)
+        expect(contrastRatio(a.colours[word], zones.bar.panel), `bar ${word}`).toBeGreaterThanOrEqual(4.5);
+      expect(contrastRatio(a.zones.bar.field, zones.bar.panel), 'bar control edge').toBeGreaterThanOrEqual(3);
       for (const zone of ['left', 'middle', 'right'] as const) {
-        const colours: Record<string, string> = { ...a.colours, ...zones[zone] };
-        const places: Record<string, string> = {
-          rest: drawn(own['--state-fill'] ?? '', colours, zones[zone].panel),
-          hover: drawn(own['--state-hover'] ?? '', colours, zones[zone].panel),
-          press: drawn(own['--state-press'] ?? '', colours, zones[zone].panel),
-          row: drawn(own['--state-row'] ?? '', colours, zones[zone].panel),
-          // The live row: its tint over its own surface (--state-live-base, in place of SlideRow.tsx's bg-panel-3).
-          live: drawn(
-            look['--state-live-tint'] ?? '',
-            colours,
-            drawn(own['--state-live-base'] ?? '', colours, ''),
-          ),
+        for (const surface of SURFACES)
+          expect(
+            contrastRatio(a.zones[zone].field, zones[zone][surface]),
+            `${zone} ${surface}: control edge`,
+          ).toBeGreaterThanOrEqual(3);
+        if (a.id === WHITE.id) {
+          expect(ground).toBe('#ffffff');
+          expect(luminance(ground)).toBe(1);
+          for (const surface of SURFACES)
+            expect(zones[zone][surface], `${zone} ${surface}: pure White`).toBe('#ffffff');
+          expect(
+            contrastRatio(a.zones[zone].line, zones[zone].panel),
+            `${zone}: White's crisp column edge`,
+          ).toBeGreaterThanOrEqual(3);
+        } else
+          expect(
+            contrastRatio(zones[zone].panel, ground),
+            `${zone} stands off its native ground`,
+          ).toBeGreaterThan(1.04);
+      }
+
+      const low: string[] = [];
+      for (const scope of [undefined, 'bar'] as const) {
+        const variables = stateContext(a, scope);
+        const panel = scope === undefined ? a.colours.panel : zones.bar.panel;
+        const places = {
+          rest: drawn('var(--state-fill)', variables, panel),
+          hover: drawn('var(--state-hover)', variables, panel),
+          press: drawn('var(--state-press)', variables, panel),
+          row: drawn('var(--state-row)', variables, panel),
+          live: drawn('var(--state-live-tint)', variables, drawn('var(--state-live-base)', variables, '')),
         };
-        for (const [place, bg] of Object.entries(places))
+        for (const [place, bg] of Object.entries(places)) {
+          const field = scope === undefined ? a.colours.field : a.zones.bar.field;
+          expect(
+            contrastRatio(field, bg),
+            `${scope ?? 'window'} ${place}: actual control edge`,
+          ).toBeGreaterThanOrEqual(3);
+          for (const word of WORDS) {
+            const ratio = contrastRatio(a.colours[word], bg);
+            if (ratio < 4.5) low.push(`${scope ?? 'window'} ${place} (${bg}): ${word} ${ratio.toFixed(2)}:1`);
+          }
+        }
+      }
+      for (const zone of ['left', 'middle', 'right'] as const) {
+        const variables = stateContext(a, zone);
+        const places: Record<string, string> = {
+          rest: drawn('var(--state-fill)', variables, zones[zone].panel),
+          hover: drawn('var(--state-hover)', variables, zones[zone].panel),
+          press: drawn('var(--state-press)', variables, zones[zone].panel),
+          row: drawn('var(--state-row)', variables, zones[zone].panel),
+          // The live row: its tint over its own surface (--state-live-base, in place of SlideRow.tsx's bg-panel-3).
+          live: drawn('var(--state-live-tint)', variables, drawn('var(--state-live-base)', variables, '')),
+        };
+        if (a === BLACK || a === WHITE) {
+          const colours = { ...a.colours, ...a.zones[zone], ...zones[zone] };
+          expect(places, `${a.name}: ${zone} keeps every original fallback paint`).toEqual({
+            rest: base === 'dark' ? colours['panel-3'] : over(colours.fg, 0.1, colours['panel-3']),
+            hover:
+              base === 'dark'
+                ? over(colours.fg, 0.03, colours['panel-3'])
+                : over(colours.fg, 0.06, colours['panel-2']),
+            press:
+              base === 'dark'
+                ? over(colours['panel-3'], 0.6, colours.panel)
+                : over(colours.fg, 0.14, colours['panel-2']),
+            row: over(colours.fg, 0.03, colours.panel),
+            live: over(
+              colours.live,
+              base === 'dark' ? 28 / 255 : 20 / 255,
+              base === 'dark' ? colours['panel-3'] : colours['panel-2'],
+            ),
+          });
+        }
+        for (const [place, bg] of Object.entries(places)) {
+          expect(
+            contrastRatio(a.zones[zone].field, bg),
+            `${zone} ${place}: actual control edge`,
+          ).toBeGreaterThanOrEqual(3);
           for (const word of WORDS) {
             const ratio = contrastRatio(a.colours[word], bg);
             if (ratio < 4.5) low.push(`${zone} ${place} (${bg}): ${word} ${ratio.toFixed(2)}:1`);
           }
+        }
         // Hover and press are seen: apart from the control at rest.
         expect(places['hover'], `${zone}: hover`).not.toBe(places['rest']);
         expect(places['press'], `${zone}: press`).not.toBe(places['hover']);
@@ -393,23 +755,45 @@ describe('B · Depth: styles/look-depth.css', () => {
       // The sections under LIVE (the alpha.25 list's item 10, uilook's hands-on row 7): a pill on a section's row stands
       // off the row, not only off its column, at rest and pressed (dark was 1.06:1 and 1.00:1), its three states apart,
       // and every word at 4.5:1 on each.
-      const right: Record<string, string> = { ...a.colours, ...zones.right };
-      const row = drawn(own['--state-row'] ?? '', right, zones.right.panel);
-      const onRow = {
-        ...own,
-        ...block(`${SCOPE} [data-testid='live-rest'] > div > *`),
-        ...block(`${SCOPE}[data-base='${base}'] [data-testid='live-rest'] > div > *`),
-      };
+      const right = stateContext(a, 'right');
+      const row = drawn('var(--state-row)', right, zones.right.panel);
+      const onRow = computedVariables({
+        ...right,
+        ...cascade({
+          [`${SCOPE} [data-testid='live-rest'] > div > *`]: 3,
+          [`${SCOPE}[data-base='${base}'] [data-testid='live-rest'] > div > *`]: 4,
+        }),
+      });
       const pill: Record<string, string> = {
-        rest: drawn(onRow['--state-fill'] ?? '', right, row),
-        hover: drawn(onRow['--state-hover'] ?? '', right, row),
-        press: drawn(onRow['--state-press'] ?? '', right, row),
+        rest: drawn('var(--state-fill)', onRow, row),
+        hover: drawn('var(--state-hover)', onRow, row),
+        press: drawn('var(--state-press)', onRow, row),
       };
-      for (const [place, bg] of Object.entries(pill))
+      if (a === BLACK) {
+        const colours = { ...a.colours, ...a.zones.right, ...zones.right };
+        expect(pill, 'Black’s section pills keep their original fallback paints').toEqual({
+          rest: over(colours.fg, 0.03, colours['panel-3']),
+          hover: colours['panel-3'],
+          press: colours.ink,
+        });
+      } else if (a === WHITE) {
+        const colours = { ...a.colours, ...a.zones.right, ...zones.right };
+        expect(pill, 'White’s section pills keep their original fallback paints').toEqual({
+          rest: over(colours.fg, 0.1, colours['panel-3']),
+          hover: over(colours.fg, 0.06, colours['panel-2']),
+          press: over(colours.fg, 0.14, colours['panel-2']),
+        });
+      }
+      for (const [place, bg] of Object.entries(pill)) {
+        expect(
+          contrastRatio(a.zones.right.field, bg),
+          `a section's row, ${place}: actual control edge`,
+        ).toBeGreaterThanOrEqual(3);
         for (const word of WORDS) {
           const ratio = contrastRatio(a.colours[word], bg);
           if (ratio < 4.5) low.push(`a section's row, ${place} (${bg}): ${word} ${ratio.toFixed(2)}:1`);
         }
+      }
       expect(contrastRatio(pill['rest'] ?? '', row), 'a pill off its section’s row').toBeGreaterThanOrEqual(
         1.1,
       );
@@ -419,12 +803,13 @@ describe('B · Depth: styles/look-depth.css', () => {
       expect(pill['hover'], 'on a row: hover').not.toBe(pill['rest']);
       expect(pill['press'], 'on a row: press').not.toBe(pill['rest']);
       expect(pill['press'], 'on a row: press').not.toBe(pill['hover']);
-      // LIVE's ring round the live picture by itself, as strong as its pin above (under 0.3) lets it be (item 10: it
-      // was 1.22:1 on a dark side column; LIVE itself is carried at 3:1 or more by its red frame).
-      const ring = drawn(look['--state-live-ring'] ?? '', right, zones.right.panel);
-      expect(contrastRatio(ring, zones.right.panel), 'LIVE’s ring by itself').toBeGreaterThanOrEqual(
-        base === 'dark' ? 1.28 : 1.5,
-      );
+      // Measure the actual native LIVE hue composited over this zone's actual Depth panel; no alpha relaxation.
+      const ring = drawn('var(--state-live-ring)', right, zones.right.panel);
+      expect(contrastRatio(ring, zones.right.panel), 'LIVE’s ring by itself').toBeGreaterThanOrEqual(1.5);
+      expect(
+        contrastRatio(a.colours['live-edge'], zones.right.panel),
+        'LIVE’s actual frame',
+      ).toBeGreaterThanOrEqual(3);
       expect(low).toEqual([]);
     });
 });
