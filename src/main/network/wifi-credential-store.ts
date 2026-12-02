@@ -1,9 +1,9 @@
+import { execFile } from 'node:child_process';
 import { constants } from 'node:fs';
 import { chmod, lstat, mkdir, open, readdir, rename, unlink } from 'node:fs/promises';
-import { join } from 'node:path';
+import { isAbsolute, join } from 'node:path';
 import { randomUUID } from 'node:crypto';
-import { protectWifiWindows } from './wifi-windows-acl';
-import type { SecureStorage } from '../stream/key-store';
+import { promisify } from 'node:util';
 import { readWifiJoin, type WifiJoinResult } from '../../shared/wifi-qr';
 
 /** A sibling of the library, never within Media, backups, reports, the network previews or export collections. */
@@ -11,42 +11,22 @@ export const WIFI_PRIVATE_DIR = 'wifi-join-private';
 const RECORD = 'details.json';
 const FAILED =
   'The Wi-Fi details could not be read or saved privately on this computer. You can forget them and try again.';
-export const NO_SECURE_WIFI_STORAGE =
-  'This computer’s secure storage for passwords is not available, so Drashti will not remember the Wi-Fi details (they would have to be kept as plain text). Phones can still join the Wi-Fi from their own settings.';
+const runFile = promisify(execFile);
 const missing = (error: unknown) =>
   typeof error === 'object' && error !== null && 'code' in error && error.code === 'ENOENT';
 
 /**
- * Small atomic local records, like the existing private stores, with OS-user access on both platforms. The details
- * are kept the way stream keys are (stream/key-store.ts): only what the system's secure storage (Electron safeStorage)
- * encrypted is written, and without secure storage nothing is kept at all, never as plain text. No Wi-Fi discovery.
- * On Windows the owner-only ACL is set and read back only when saving, before any bytes are written; reading and
- * forgetting start no PowerShell. The public methods serialize so Forget cannot race a pending Save back onto disk.
- * Errors never quote record data.
+ * Small atomic local records, like the existing private stores, with OS-user access on both platforms. No keychain
+ * lookup and no Wi-Fi discovery. Windows ACL work is asynchronous and runs before any credential bytes are written.
+ * The public methods serialize so Forget cannot race a pending Save back onto disk. Errors never quote record data.
  */
 export class WifiCredentialStore {
   private readonly dir: string;
   private pending: Promise<void> = Promise.resolve();
+  private sid: string | null = null;
 
-  constructor(
-    userData: string,
-    private readonly storage: SecureStorage,
-    /** Tests only: behave as if secure storage were missing (DRASHTI_TEST_NO_SAFE_STORAGE). */
-    private readonly forceUnavailable = false,
-  ) {
+  constructor(userData: string) {
     this.dir = join(userData, WIFI_PRIVATE_DIR);
-  }
-
-  /** Whether secure storage can keep the details here, asked as key-store.ts's status() asks it. */
-  private secure(): boolean {
-    if (this.forceUnavailable) return false;
-    try {
-      return (
-        this.storage.isEncryptionAvailable() && this.storage.getSelectedStorageBackend?.() !== 'basic_text'
-      );
-    } catch {
-      return false;
-    }
   }
 
   private queue(run: () => Promise<WifiJoinResult>): Promise<WifiJoinResult> {
@@ -66,7 +46,30 @@ export class WifiCredentialStore {
     }
     if (!info.isDirectory() || info.isSymbolicLink()) throw new Error(FAILED);
     if (process.platform === 'win32') {
-      if (create) await protectWifiWindows(this.dir);
+      const systemRoot = process.env['SystemRoot'];
+      if (!systemRoot || !isAbsolute(systemRoot)) throw new Error(FAILED);
+      const system = join(systemRoot, 'System32');
+      if (this.sid === null) {
+        // A shell's PATH can put another whoami ahead of the Windows identity tool.
+        const { stdout } = await runFile(join(system, 'whoami.exe'), ['/user', '/fo', 'csv', '/nh'], {
+          windowsHide: true,
+          timeout: 5000,
+          maxBuffer: 8192,
+        });
+        this.sid = /\bS-1-\d+(?:-\d+)+\b/u.exec(stdout)?.[0] ?? null;
+        if (this.sid === null) throw new Error(FAILED);
+      }
+      // A new directory has inherited ACEs only. Give this user full access, then remove all inherited ACEs.
+      // No shell, credential values, account name, keychain or network details are passed to the process.
+      await runFile(
+        join(system, 'icacls.exe'),
+        [this.dir, '/grant:r', `*${this.sid}:(OI)(CI)F`, '/inheritance:r', '/q'],
+        {
+          windowsHide: true,
+          timeout: 5000,
+          maxBuffer: 8192,
+        },
+      );
     } else {
       if (info.uid !== process.getuid?.()) throw new Error(FAILED);
       await chmod(this.dir, 0o700);
@@ -92,7 +95,6 @@ export class WifiCredentialStore {
         throw error;
       }
       if (!info.isFile() || info.isSymbolicLink() || info.size > 4096) throw new Error(FAILED);
-      if (!this.secure()) return { ok: false, message: NO_SECURE_WIFI_STORAGE };
       if (process.platform !== 'win32') await chmod(file, 0o600);
       const handle = await open(
         file,
@@ -109,13 +111,10 @@ export class WifiCredentialStore {
         raw === null ||
         !('version' in raw) ||
         raw.version !== 1 ||
-        !('details' in raw) ||
-        typeof raw.details !== 'string'
+        !('details' in raw)
       )
         throw new Error(FAILED);
-      // Only secure storage's own encryption opens; a plain or foreign record fails closed and can be forgotten.
-      const opened: unknown = JSON.parse(this.storage.decryptString(Buffer.from(raw.details, 'base64')));
-      const parsed = readWifiJoin(opened);
+      const parsed = readWifiJoin(raw.details);
       return parsed.ok ? { ok: true, details: parsed.details } : { ok: false, message: FAILED };
     });
   }
@@ -124,22 +123,13 @@ export class WifiCredentialStore {
     const parsed = readWifiJoin(raw);
     if (!parsed.ok) return Promise.resolve(parsed);
     return this.queue(async () => {
-      if (!this.secure()) return { ok: false, message: NO_SECURE_WIFI_STORAGE };
-      let sealed: string;
-      try {
-        sealed = this.storage.encryptString(JSON.stringify(parsed.details)).toString('base64');
-      } catch {
-        return { ok: false, message: NO_SECURE_WIFI_STORAGE };
-      }
       await this.protect(true);
       await this.removeTemps();
       const temp = join(this.dir, `details.${randomUUID()}.tmp`);
       try {
         const handle = await open(temp, 'wx', 0o600);
         try {
-          // A Windows token's default owner need not equal its user. Secure the empty file before writing bytes.
-          if (process.platform === 'win32') await protectWifiWindows(temp);
-          await handle.writeFile(JSON.stringify({ version: 1, details: sealed }), 'utf8');
+          await handle.writeFile(JSON.stringify({ version: 1, details: parsed.details }), 'utf8');
           await handle.sync();
         } finally {
           await handle.close();

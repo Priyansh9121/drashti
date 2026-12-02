@@ -8502,7 +8502,7 @@ function start(): void {
       : notAllowed,
   );
   registerWifiJoinIpc({
-    store: new WifiCredentialStore(userDataDir, safeStorage, noSafeStorage),
+    store: new WifiCredentialStore(userDataDir),
     fromOperator,
     proMode: () => mode === 'pro',
   });
