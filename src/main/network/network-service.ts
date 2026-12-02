@@ -921,11 +921,25 @@ export class NetworkService implements EngineTransport {
 
   /**
    * Lists the remotes show have changed (playlists, presentations, templates...); with 'presentations', `ids` names
-   * those that changed when Drashti can (QA24-PHONE-C: a phone reads again only those of its rows).
+   * those that changed when Drashti can (QA24-PHONE-C: a phone reads again only those of its rows), and of those only
+   * the ones a phone may read (alpha.27, the lead's ruling on F1): none left, the phones still read their lists again.
    */
   hint(what: NetworkChange, ids?: readonly string[]): void {
     if (this.worker && this.serverState === 'listening')
-      this.worker.send({ type: 'hint', what, ...(ids ? { ids: [...ids] } : {}) });
+      this.worker.send({
+        type: 'hint',
+        what,
+        ...(ids ? { ids: ids.filter((id) => this.phoneMayRead(id)) } : {}),
+      });
+  }
+
+  /**
+   * Whether a phone's own read of this presentation would be answered, by the phone rule its request is weighed by
+   * (Simple Mode reads none; NET-8's reads where it is in): a hint, which goes to phones only (server.ts), never names
+   * one a phone may not read.
+   */
+  private phoneMayRead(presentationId: string): boolean {
+    return 'args' in this.phoneRule('presentation', { presentationId });
   }
 
   // ---- pairing and devices ------------------------------------------------------------------

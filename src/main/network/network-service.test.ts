@@ -1529,3 +1529,73 @@ it('shows the general paired-device notice from its worker without changing netw
   expect(notices).toEqual(['Drashti is busy with new connections. Paired devices keep their places.']);
   expect(t.service.status().state).toBe('listening');
 });
+
+/*
+ * A library change as the phones hear it (alpha.27, the lead's ruling on F1): it names the presentations that changed
+ * (QA24-PHONE-C), never one a phone may not read. Each it names is one a phone's own read of it answers, by the rule
+ * that read is weighed by, whatever the rule is: Simple Mode reads none; with NET-8 (security, alpha.27) Pro Mode
+ * reads those an active playlist lists and the one live. This setup gives no phoneLists (the X15 pin's case): with
+ * NET-8 in, only the live one reads, and only it is named.
+ */
+describe('a library change as the phones hear it', () => {
+  const NAMED = ['placeholder-listed', 'placeholder-loose', 'placeholder-live'];
+  const deck = (id: string): PresentationDoc => ({
+    id,
+    name: `Placeholder ${id}`,
+    width: 1920,
+    height: 1080,
+    groups: [],
+    arrangements: [],
+    selectedArrangementId: null,
+    transition: null,
+    loop: false,
+    kirtan: null,
+    source: null,
+  });
+
+  function listening(locked: boolean) {
+    const t = setup({ locked, presentation: (id) => deck(id) });
+    const phone = t.devices.add({
+      name: 'Placeholder phone',
+      kind: 'remote',
+      tokenHash: hashToken('placeholder-hint'),
+    });
+    t.state.live.presentationId = 'placeholder-live';
+    t.service.setOn(true);
+    t.fromWorker({ type: 'started', result: { ok: true, port: 8740 } });
+    t.sent.length = 0;
+    /** Those of `ids` a phone's own read answers. */
+    const readable = (ids: readonly string[]) =>
+      ids.filter(
+        (presentationId) =>
+          t.service.answer({
+            address: PHONE,
+            deviceId: phone.id,
+            op: 'presentation',
+            args: { presentationId },
+          }).status === 200,
+      );
+    return { t, readable };
+  }
+
+  it('names none in Simple Mode, where a phone reads no presentation', () => {
+    const { t, readable } = listening(true);
+    expect(readable(NAMED)).toEqual([]);
+    t.service.hint('presentations', NAMED);
+    expect(t.sent).toEqual([{ type: 'hint', what: 'presentations', ids: [] }]);
+  });
+
+  it('names in Pro Mode only those a phone may read, and a change that names none as naming none', () => {
+    const { t, readable } = listening(false);
+    const may = readable(NAMED);
+    expect(may).toContain('placeholder-live');
+    t.service.hint('presentations', NAMED);
+    t.service.hint('presentations');
+    t.service.hint('playlists');
+    expect(t.sent).toEqual([
+      { type: 'hint', what: 'presentations', ids: may },
+      { type: 'hint', what: 'presentations' },
+      { type: 'hint', what: 'playlists' },
+    ]);
+  });
+});
