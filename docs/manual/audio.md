@@ -1,6 +1,6 @@
 # Audio and the levels
 
-Under the live picture are two levels, **Audio** and **Video**, and under them **Audio**, the audio playlists. Every sound Drashti plays goes to the mixer through the sound output chosen in **Screens**.
+Under the live picture are two levels, **Audio** and **Video**, and under them the tool buttons, the first of them **Audio**: the audio playlists. Every sound Drashti plays goes to the mixer through the sound output chosen in **Screens**.
 
 ## Audio playlists
 
@@ -12,7 +12,7 @@ The new timing, Find and M3U controls are in Pro Mode.
 
 **How:**
 
-1. In **Audio**, press **+**, then **Create playlist**, or **Import** to bring sounds in.
+1. Press **Audio** under LIVE, then **+**, then **Create playlist**, or **Import** to bring sounds in.
 2. Drag sounds onto a list to add them.
 3. Press **Play** to start a list; **Pause** stops it where it is. A list stopped part-way plays on from that track.
 4. Click a track to play from it.

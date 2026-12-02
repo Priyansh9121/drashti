@@ -81,7 +81,7 @@ export function SimpleFeaturesDialog() {
           {full ? SIMPLE_FEATURES_FULL : ''}
         </p>
         <p className="text-xs text-muted">
-          In Simple Mode each one is a section of its own under Audio, folded until it is opened. Setting a
+          In Simple Mode each one has a button after Audio’s under LIVE, and opens when pressed. Setting a
           tool up stays in Pro Mode.
         </p>
         {problem && (
