@@ -19,6 +19,7 @@ import type { PlayingRef } from '../../../shared/engine/playing';
 import type { EngineState } from '../../../shared/engine/state';
 import { playbackAtMs, playbackLeftMs } from '../../../shared/media';
 import { inLastSeconds } from '../../../shared/wallpapers';
+import { showFocusedRow } from './bar-room';
 import { barNow, moveCommand, pauseCommand, playCommand, type PlayingRow, playingRows } from './playing-rows';
 import { Scrub } from './scrub';
 import { useFrameMs } from './frame-length';
@@ -41,8 +42,9 @@ import { useFrameMs } from './frame-length';
 /**
  * LIVE keeps one wrapped bar's room whenever bars or the show controls under them are up (alpha.25, item 43).
  * Unlike a remembered minimum height, this also holds before the first bar arrives and when another bar or A-B
- * appears. Extra players scroll inside that room; native focus scrolling keeps every row reachable by Tab. Empty
- * at rest, without a cue or picture zoom, so the sections under LIVE can use the room instead.
+ * appears. Extra players scroll inside that room; Tab to any control of a row brings that whole row in (Y02,
+ * bar-room.ts: native focus scrolling alone left it cut). Empty at rest, without a cue or picture zoom, so the
+ * sections under LIVE can use the room instead.
  * `under` undefined leaves the ordinary, naturally sized bars used outside this fixed LIVE area.
  */
 export function PlayingBars({ className, under }: { className?: string; under?: ReactNode } = {}) {
@@ -80,6 +82,10 @@ export function PlayingBars({ className, under }: { className?: string; under?: 
         <div
           className="h-17 overflow-x-hidden overflow-y-auto [scrollbar-gutter:stable]"
           data-testid="time-bar-room"
+          // Tab to any control of a row brings the whole row in, not only that control (Y02, bar-room.ts).
+          onFocus={(event) => {
+            showFocusedRow(event.currentTarget, event.target);
+          }}
         >
           {bars}
         </div>
