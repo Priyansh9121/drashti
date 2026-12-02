@@ -11,6 +11,7 @@ import {
 } from './live-tools';
 import { CI_WINDOW, sizeOperatorWindow } from './window-size';
 import { KIRTAN, PLAYLIST, setUpPlaceholderShow } from './placeholder-show';
+import { bubble, openChatSection, operatorSays } from './chat-people';
 
 // Current-product red: these assertions target the production operator window, never an injected fixture UI.
 test('Pro has eleven real tools beside LIVE and exactly one selected body after every switch', async () => {
@@ -399,3 +400,42 @@ test('rail keys keep Space as real Next and a running timer survives body switch
     await app.close();
   }
 });
+
+/*
+ * Chat chosen in the rail in a short window (alpha.26: ui3-help-rail's residual, ruled required by the lead). Its
+ * messages scroll in the rail's drawer, under the status line (and Depth's gaps), not in the room under LIVE. So
+ * wherever the drawer would be shorter than the messages, LIVE stops standing and the whole column scrolls
+ * (live-stand.ts, wholeNeeds), and the operator's newest message is in sight, as chat-safety.spec.ts checks. The two
+ * sizes are short windows where the room under LIVE holds the messages but the drawer does not: CI Windows' unsized
+ * 1008 × 681, and 1280 × 720. The operator may send five messages at once (CHAT_RATE's burst), so each is long enough
+ * to wrap, and five more than fill the box.
+ */
+for (const size of [
+  { width: 1008, height: 681 },
+  { width: 1280, height: 720 },
+] as const)
+  test(`Chat chosen in the rail at ${String(size.width)} × ${String(size.height)} in Pro Mode: the whole column scrolls, the newest own message in sight`, async () => {
+    const { app } = await launchApp();
+    try {
+      const win = await operatorPage(app);
+      await operatorReady(win);
+      await sizeOperatorWindow(app, win, size);
+      await expect(win.getByTestId('simple-mode')).toHaveCount(0);
+      const live = win.getByRole('complementary', { name: 'Live', exact: true });
+      await expect(live, 'nothing chosen yet: LIVE stands').toHaveAttribute('data-still', 'true');
+      const section = await openChatSection(win);
+      for (let i = 1; i <= 5; i++)
+        await operatorSays(
+          section,
+          `Placeholder rail drawer message ${String(i)}, with words enough to wrap onto more lines in the drawer`,
+        );
+      await expect(section.getByTestId('chat-message')).toHaveCount(5);
+      await expect(live, 'the drawer is shorter than the messages: LIVE does not stand').toHaveAttribute(
+        'data-still',
+        'false',
+      );
+      await expect(bubble(section, 'Placeholder rail drawer message 5')).toBeInViewport();
+    } finally {
+      await app.close();
+    }
+  });
