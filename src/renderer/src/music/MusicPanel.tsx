@@ -16,6 +16,7 @@ import { connectConversions, jobFor, useConvert } from '../library/convert-store
 import { jobBusy } from '../library/converting';
 import { loadMedia, useMedia } from '../library/library-store';
 import { Button, IconButton } from '../ui/Button';
+import { MUSIC_ROW, PlayPauseButton } from './PlayPauseButton';
 import { ConfirmDialog, Dialog } from '../ui/Dialog';
 import { TextInput } from '../ui/Field';
 import { cx } from '../ui/cx';
@@ -160,9 +161,14 @@ export function MusicPanel({ platform = 'darwin' }: { platform?: string } = {}) 
             }}
           />
           {/* One row (Session 51): previous, Play or Pause, next, Back 15 s and Forward 15 s, then loop
-              and shuffle. It fits the live column at 1024 wide; dragged narrower, loop and shuffle go to a line of
-              their own first. */}
-          <div className="flex flex-wrap items-center gap-1" role="group" aria-label="Play the music">
+              and shuffle. It fits the live column at 1024 wide beside the tool rail: where the row is narrower than
+              it is with Play's or Pause's words, the button is its icon (PlayPauseButton.tsx, MUSIC_ROW). Dragged
+              narrower still, loop and shuffle go to a line of their own first. */}
+          <div
+            className={`${MUSIC_ROW} flex flex-wrap items-center gap-1`}
+            role="group"
+            aria-label="Play the music"
+          >
             <IconButton
               icon={SkipBack}
               label="Previous track"
@@ -172,20 +178,16 @@ export function MusicPanel({ platform = 'darwin' }: { platform?: string } = {}) 
               onClick={() => void dispatch('musicPrevious')}
             />
             {isShownPlaying && !paused ? (
-              <Button
-                variant="secondary"
+              <PlayPauseButton
+                word="Pause"
                 icon={Pause}
-                instant
                 data-testid="music-pause"
                 onClick={() => void dispatch('pauseMusic')}
-              >
-                Pause
-              </Button>
+              />
             ) : (
-              <Button
-                variant="secondary"
+              <PlayPauseButton
+                word="Play"
                 icon={Play}
-                instant
                 data-testid="music-play"
                 disabled={shown.tracks.length === 0}
                 onClick={() =>
@@ -193,9 +195,7 @@ export function MusicPanel({ platform = 'darwin' }: { platform?: string } = {}) 
                     ? dispatch('resumeMusic')
                     : musicAction(() => window.drashti.music.play(shown.id)))
                 }
-              >
-                Play
-              </Button>
+              />
             )}
             <IconButton
               icon={SkipForward}
