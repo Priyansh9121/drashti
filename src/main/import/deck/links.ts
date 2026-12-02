@@ -108,8 +108,8 @@ function deadIn(rels: string, which: (target: string) => boolean): { xml: string
     if (targets.length === 0) continue;
     const decoded = (key: string): string[] =>
       attributes.filter((a) => own(a.name) === key).map((a) => decodeEntities(a.value));
-    // External unless it says Internal (or nothing); a hyperlink only when every type it gives is one.
-    const external = decoded('targetmode').some((mode) => mode.trim().toLowerCase() !== 'internal');
+    // External unless it says Internal exactly (or nothing); a hyperlink only when every type it gives is one.
+    const external = decoded('targetmode').some((mode) => mode !== 'Internal');
     const types = decoded('type');
     const hyperlink = types.length > 0 && types.every((type) => HYPERLINKS.has(type));
     const named = targets.map((a) => decodeEntities(a.value));
