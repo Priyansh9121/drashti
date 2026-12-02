@@ -13,6 +13,7 @@ import type { FromProgram, WorkerLive, WorkerRecording, WorkerStatus } from './p
 import { ffmpegEnv } from './ffmpeg-env';
 import { SoundMeter } from './sound-meter';
 import { StallWatch } from './stall-watch';
+import { EncoderWatch } from './encoder-watch';
 
 /*
  * The stream's pipeline, in the worker process:
@@ -46,6 +47,11 @@ export interface PipelineHooks {
   datasync?(fd: number, done: (error: NodeJS.ErrnoException | null) => void): void;
   /** Tests: a stall watch in place of the pipeline's own (null: none), to show the stream is the same without it. */
   stallWatch?: StallWatch | null;
+  /**
+   * The encoder watchdog (./encoder-watch.ts) on this monotonic clock: the worker turns it on (performance.now). Off
+   * when not given, for the other units' stand-in encoders give one cluster and then nothing while they test the rest.
+   */
+  encoderWatch?: { now: () => number };
 }
 
 /**
@@ -334,9 +340,20 @@ export class StreamPipeline {
   private readonly meter = new SoundMeter(SAMPLE_RATE, CHANNELS);
   /** What each part was doing when a place does not get on air, or stops (./stall-watch.ts): it says, never decides. */
   private readonly watch: StallWatch | null;
+  /** The encoder watchdog (./encoder-watch.ts): an encoder that gives nothing while given pictures starts again. */
+  private readonly encoderWatch: EncoderWatch | null;
 
   constructor(private readonly hooks: PipelineHooks) {
     this.watch = hooks.stallWatch === undefined ? this.ownWatch() : hooks.stallWatch;
+    const now = hooks.encoderWatch?.now;
+    this.encoderWatch = now
+      ? new EncoderWatch({
+          now,
+          say: (line) => {
+            this.log('warn', line);
+          },
+        })
+      : null;
   }
 
   /** The pipeline's own stall watch; none if it cannot be made, for the stream never waits on it. */
@@ -507,6 +524,7 @@ export class StreamPipeline {
     const child = spawn(this.ffmpeg, args, { stdio: 'pipe', windowsHide: true, env: ffmpegEnv() });
     belowNormal(child.pid);
     this.encodeProcess = child;
+    this.encoderWatch?.started();
     this.log(
       'info',
       `Encoding started (${encoder.label}, ${preset.width}x${preset.height}, ${preset.videoKbps} kbps)`,
@@ -536,10 +554,11 @@ export class StreamPipeline {
     const reader = new ProgressReader(
       (p) => {
         this.encodeProgress = p;
-        if (this.encodeProcess === child)
-          this.watching((w) => {
-            w.encoderProgress(p);
-          });
+        if (this.encodeProcess !== child) return;
+        this.encoderWatch?.progress(p.frame);
+        this.watching((w) => {
+          w.encoderProgress(p);
+        });
       },
       (line) => {
         lines.push(line);
@@ -647,6 +666,8 @@ export class StreamPipeline {
     const writer = this.writer;
     const preset = this.preset;
     if (!child || !writer || !preset) return;
+    // Given pictures, also when its input is full and they are held back (./encoder-watch.ts).
+    this.encoderWatch?.fed();
     if (backlog(child.stdin) > ENCODER_BACKLOG * 2) return;
     for (const part of writer.block(AUDIO_TRACK, this.samples / SAMPLE_RATE, pcm)) child.stdin.write(part);
     this.samples += frames;
@@ -683,6 +704,7 @@ export class StreamPipeline {
   // ---- out ------------------------------------------------------------------------------
 
   private toConsumers(cluster: MkvCluster): void {
+    this.encoderWatch?.cluster();
     this.hooks.cluster?.(cluster);
     this.watching((w) => {
       w.encoderCluster(cluster.startsPicture, cluster.timestamp);
@@ -1254,6 +1276,13 @@ export class StreamPipeline {
         },
       );
     });
+    // An encoder that gives nothing while given pictures starts again (./encoder-watch.ts): never while neither the
+    // stream nor the recording is on (quietIfIdle), nor while the worker stops.
+    const wanted =
+      this.encodeProcess !== null &&
+      !this.stopping &&
+      (this.connections.length > 0 || this.recording.state !== 'off');
+    if (this.encoderWatch?.tick(wanted)) this.restartEncoder();
     // A place not on air PLACE_BOUND_MS after its try started connects again (S02).
     for (const c of [...this.connections])
       if (c.pusher && c.live.state !== 'live' && Date.now() - c.boundFrom >= PLACE_BOUND_MS) this.bound(c);
@@ -1290,6 +1319,11 @@ export class StreamPipeline {
       if (free !== null && free < this.keepFree) this.stopRecording(this.lowSpace(free));
     }
     this.report();
+  }
+
+  /** The computer woke from sleep (the main process's powerMonitor 'resume'): the encoder watchdog waits afresh. */
+  resumed(): void {
+    this.encoderWatch?.resumed();
   }
 
   /** Stop everything (the worker then exits). */
