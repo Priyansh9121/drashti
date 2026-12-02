@@ -32,9 +32,10 @@ const keptSchema = z
       width: z.number().int().positive().nullable(),
       height: z.number().int().positive().nullable(),
       stopped: z.boolean(),
-      // N34 (alpha.27): what its header said, for each run's rule; left out in a list kept before.
-      oversized: z.boolean().optional(),
-      gate: z.enum(DECODE_PROFILE_NAMES).nullable().optional(),
+      // N34 (alpha.27): what its header said, for each run's rule; left out in a list kept before. Read leniently: a
+      // value this alpha cannot read (a codec profile a later alpha added) is not known, and the list survives it.
+      oversized: z.boolean().optional().catch(undefined),
+      gate: z.enum(DECODE_PROFILE_NAMES).nullable().optional().catch(undefined),
     }),
   )
   .max(10_000);
