@@ -25,6 +25,14 @@ const FROM_POWERSHELL_7 = 'X:\\Documents\\PowerShell\\Modules;X:\\Program Files\
 
 const moduleKeys = (env: NodeJS.ProcessEnv | undefined) =>
   Object.keys(env ?? {}).filter((key) => key.toUpperCase() === 'PSMODULEPATH');
+/**
+ * The values of every variable called `name`, in any case: Windows' names are not case-sensitive, and an environment
+ * keeps a name as it was first spelled (CI's full Windows step has no `SystemRoot` spelled so).
+ */
+const values = (env: NodeJS.ProcessEnv | undefined, name: string) =>
+  Object.entries(env ?? {})
+    .filter(([key]) => key.toUpperCase() === name.toUpperCase())
+    .map(([, value]) => value);
 
 beforeEach(() => {
   child.execFile.mockReset();
@@ -52,7 +60,7 @@ describe('remembered Wi-Fi: Windows PowerShell never loads PowerShell 7’s modu
     expect(options).toMatchObject({ windowsHide: true, timeout: 5000, maxBuffer: 8192 });
     expect(moduleKeys(options?.env)).toEqual([]);
     expect(options?.env?.['DRASHTI_WIFI_ACL_PATH']).toBe('placeholder-folder');
-    expect(options?.env?.['SystemRoot']).toBe(root);
+    expect(values(options?.env, 'SystemRoot')).toEqual([root]);
   });
 
   it('the tests’ own access check starts it the same way', () => {
@@ -70,6 +78,6 @@ describe('remembered Wi-Fi: Windows PowerShell never loads PowerShell 7’s modu
     expect(moduleKeys(options?.env)).toEqual([]);
     expect(options?.env?.['DRASHTI_WIFI_ACL_DIR']).toBe('placeholder-folder');
     expect(options?.env?.['DRASHTI_WIFI_ACL_FILE']).toBe('placeholder-file');
-    expect(options?.env?.['SystemRoot']).toBe(root);
+    expect(values(options?.env, 'SystemRoot')).toEqual([root]);
   });
 });
