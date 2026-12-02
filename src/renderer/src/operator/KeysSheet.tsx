@@ -117,7 +117,7 @@ export function KeysList({
           ) : (
             <p className="text-xs text-muted" data-testid="keys-single-off">
               Off on this computer: {SINGLE_KEYS_TEXT} do nothing. Black-out still works from its button, a
-              MIDI pad and the phone remote.
+              MIDI pad and OSC.
             </p>
           )}
         </div>
