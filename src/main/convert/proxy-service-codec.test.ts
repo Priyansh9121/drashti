@@ -592,6 +592,7 @@ describe('a way back to the original once a codec copy is ready (N34 S2)', () =>
     updated.close();
     expect(keptOf(lib.kept()).get('source')).toMatchObject({ stopped: false, readyId: 'copy' });
   });
+});
 
 describe('a video no rule wants a copy of is never checked again (mount’s SHOULD-2)', () => {
   for (const [name, computer] of [
