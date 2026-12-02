@@ -27,6 +27,16 @@ const VP9_4K = (fps: number): { info: MediaInfo; words: string } => ({
   },
   words: `Input #0, matroska,webm, from 'placeholder.webm':\n  Duration: 00:00:08.00, start: 0.000000, bitrate: 20000 kb/s\n  Stream #0:0: Video: vp9 (Profile 0), yuv420p(tv), 3840x2160, SAR 1:1 DAR 16:9, ${String(fps)} fps, ${String(fps)} tbr, 1k tbn (default)\n`,
 });
+/** A 1080p60 VP9: within the 1080p bound, so no rule wants its copy. */
+const VP9_HD = (fps: number): { info: MediaInfo; words: string } => ({
+  info: {
+    container: 'matroska,webm',
+    durationMs: 8000,
+    video: { codec: 'vp9', pixFmt: 'yuv420p', width: 1920, height: 1080, still: false },
+    audio: null,
+  },
+  words: `Input #0, matroska,webm, from 'placeholder.webm':\n  Stream #0:0: Video: vp9 (Profile 0), yuv420p(tv), 1920x1080, ${String(fps)} fps, ${String(fps)} tbr, 1k tbn (default)\n`,
+});
 const fast = (decodes: DecodeAnswer | null): ProxyComputer => ({
   logicalCores: 4,
   softwareVideo: false,
@@ -73,8 +83,10 @@ function library(header: { info: MediaInfo; words: string }) {
   };
   let finish: (() => void) | null = null;
   const queued: string[][] = [];
+  let reads = 0;
   const conversions = {
     saveCopy(_source: string, _dest: string, _info: MediaInfo, copy: CopyOptions) {
+      reads += 1;
       const done = (async (): Promise<FitResult> => {
         await Promise.resolve();
         const verdict = copy.inspect?.(header.info, { words: header.words, more: [] });
@@ -135,6 +147,8 @@ function library(header: { info: MediaInfo; words: string }) {
     open,
     addCopy,
     queued,
+    /** Header reads (saveCopy calls), a copy made or not. */
+    reads: () => reads,
     finish: () => finish?.(),
     kept: () => kept,
     setKept: (value: unknown) => {
@@ -578,4 +592,25 @@ describe('a way back to the original once a codec copy is ready (N34 S2)', () =>
     updated.close();
     expect(keptOf(lib.kept()).get('source')).toMatchObject({ stopped: false, readyId: 'copy' });
   });
+
+describe('a video no rule wants a copy of is never checked again (mount’s SHOULD-2)', () => {
+  for (const [name, computer] of [
+    ['a two-core computer', TWO_CORES],
+    ['a computer with a codec in software', VP9_SOFT],
+  ] as const)
+    it(`on ${name}: one header read, however often it is asked about`, async () => {
+      const lib = library(VP9_HD(60));
+      const service = lib.open(() => computer);
+      await vi.waitFor(() => {
+        expect(state(service)).toMatchObject({ state: 'not-needed', readyMediaId: 'source' });
+      });
+      // Each get() starts an idle step too.
+      for (let tick = 0; tick < 5; tick += 1) {
+        await new Promise((resolve) => setTimeout(resolve, 10));
+        expect(state(service)).toMatchObject({ state: 'not-needed', readyMediaId: 'source' });
+      }
+      await new Promise((resolve) => setTimeout(resolve, 10));
+      expect(lib.reads()).toBe(1);
+      expect(lib.queued).toEqual([]);
+    });
 });
