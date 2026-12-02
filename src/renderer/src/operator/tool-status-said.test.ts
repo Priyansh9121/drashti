@@ -18,7 +18,7 @@ import { ToolDockStatus } from './ToolDockStatus';
  */
 
 const hooks = vi.hoisted(() => ({ slots: [] as unknown[], at: 0, dirty: false }));
-const shown = vi.hoisted(() => ({ engine: null as unknown }));
+const shown = vi.hoisted((): { engine: unknown } => ({ engine: null }));
 
 vi.mock('react', async (importOriginal) => ({
   ...(await importOriginal<Record<string, unknown>>()),
@@ -77,6 +77,8 @@ const words = (at: ReactNode): string =>
         ? words((at as ReactElement<Props>).props.children)
         : '';
 
+// Whether a render set state (read through a call: the loop below cleared it before the render).
+const redrawn = () => hooks.dirty;
 /** One commit: render, and again at once while a render set state. */
 function draw() {
   let renders = 0;
@@ -85,7 +87,7 @@ function draw() {
     hooks.at = 0;
     tree = ToolDockStatus(props);
     if (++renders > 10) throw new Error('ToolDockStatus kept setting state as it rendered');
-  } while (hooks.dirty);
+  } while (redrawn());
 }
 function show(statuses: readonly Status[] | undefined, eligible: readonly ToolId[] = TOOL_IDS) {
   props = { ...(statuses === undefined ? {} : { statuses }), eligible, onSelect: () => undefined };
