@@ -112,7 +112,8 @@ test('the Wallpaper and Black-out, off: an edge at 3:1 against the bar, in Depth
     await expect(html).toHaveAttribute('data-window-look', 'depth');
     await coversStandOut(win, COVERS, `Depth ${source}, Pro Mode`);
   }
-  // Every appearance by name (flat: the bar in its zone's own surface).
+  // Every appearance by name: Depth too since alpha.25 (livelooks), the bar in its zone's own surface as before (Depth
+  // keeps the bar's own colours).
   for (const a of BUILT_IN) {
     const chosen = await win.evaluate(
       (id) => (globalThis as PageGlobals).drashti.appearance.choose(id),
@@ -120,7 +121,7 @@ test('the Wallpaper and Black-out, off: an edge at 3:1 against the bar, in Depth
     );
     expect(chosen, a.name).toMatchObject({ ok: true });
     await expect(html, a.name).toHaveAttribute('data-appearance', a.id);
-    await expect(html, a.name).not.toHaveAttribute('data-window-look', 'depth');
+    await expect(html, a.name).toHaveAttribute('data-window-look', 'depth');
     await coversStandOut(win, COVERS, a.name);
   }
   // Simple Mode, following the computer again: Depth, light and dark.

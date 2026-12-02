@@ -14,19 +14,68 @@ import {
 } from './helpers';
 
 /*
- * B · Depth (alpha.24, the owner's QA24-UI-4; src/renderer/src/styles/look-depth.css): while the window follows the
- * computer (the default), the three columns are rounded panels on the window's own colour, 4 px in from either side
- * (8 px between two: the splitters' own width), the side columns a surface above the middle; the top bar, the bar of
- * clears and the status bar sit on that ground with no line; the sections under LIVE are rounded rows with no line
- * between them; LIVE is its red frame with a light red ring round the picture and a light red tint in the live row,
- * never a glow; and none of it is a new way of drawing. Simple Mode looks the same. An appearance chosen by name draws
- * as before (appearance-decoration.spec holds Black and White to 9ed5d00), and in forced colours none of it applies.
- * Read from the page as it draws; placeholder content only.
+ * Palette-preserving Depth: every appearance uses square-clipped inner rooms and a static under-content corner ring.
+ * Native ground, zone/header/band/bar paints remain, White stays pure white, and LIVE retains its measured frame/ring.
+ * Existing case names remain stable acceptance identities; their historical named-flat wording is superseded below.
+ * Read actual page paint and geometry; preserve the original no-new-drawing, forced-colour and scrolling guards.
  */
 
 const rgb = (hex: string) =>
   `rgb(${[1, 3, 5].map((at) => String(parseInt(hex.slice(at, at + 2), 16))).join(', ')})`;
 const CLEAR = 'rgba(0, 0, 0, 0)';
+
+/** Read actual Chromium computed paints, including CSS color-mix serialization. */
+function channels(colour: string): [number, number, number, number] {
+  const srgb = /^color\(srgb ([\d.e-]+) ([\d.e-]+) ([\d.e-]+)(?: \/ ([\d.e-]+))?\)$/u.exec(colour);
+  if (srgb)
+    return [
+      Number(srgb[1]) * 255,
+      Number(srgb[2]) * 255,
+      Number(srgb[3]) * 255,
+      srgb[4] === undefined ? 1 : Number(srgb[4]),
+    ];
+  const rgb = /^rgba?\(([\d.]+), ([\d.]+), ([\d.]+)(?:, ([\d.]+))?\)$/u.exec(colour);
+  if (!rgb) throw new Error(`Cannot read computed colour: ${colour}`);
+  return [Number(rgb[1]), Number(rgb[2]), Number(rgb[3]), rgb[4] === undefined ? 1 : Number(rgb[4])];
+}
+function composite(colour: string, under: readonly number[]): number[] {
+  const [red, green, blue, alpha] = channels(colour);
+  return [red, green, blue].map((value, index) => value * alpha + (under[index] ?? 0) * (1 - alpha));
+}
+function computedRatio(a: readonly number[], b: readonly number[]): number {
+  const light = (values: readonly number[]) =>
+    values.reduce((sum, channel, index) => {
+      const value = channel / 255;
+      return (
+        sum +
+        (value <= 0.04045 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4) *
+          ([0.2126, 0.7152, 0.0722][index] ?? 0)
+      );
+    }, 0);
+  const [high = 0, low = 0] = [light(a), light(b)].sort((x, y) => y - x);
+  return (high + 0.05) / (low + 0.05);
+}
+function shadowParts(value: string): string[] {
+  const parts: string[] = [];
+  let nesting = 0;
+  let start = 0;
+  for (let index = 0; index < value.length; index++) {
+    const character = value[index];
+    if (character === '(') nesting += 1;
+    else if (character === ')') nesting -= 1;
+    else if (character === ',' && nesting === 0) {
+      parts.push(value.slice(start, index).trim());
+      start = index + 1;
+    }
+  }
+  parts.push(value.slice(start).trim());
+  return parts;
+}
+function shadow(value: string) {
+  const colour = /^(rgba?\([^)]*\)|color\([^)]*\))/u.exec(value)?.[1];
+  if (!colour) throw new Error(`Cannot read computed shadow: ${value}`);
+  return { colour, geometry: value.slice(colour.length).trim() };
+}
 
 /** How the window draws its parts now (the mode's own root: Pro Mode's or Simple Mode's). */
 function drawnNow(win: Page) {
@@ -39,8 +88,10 @@ function drawnNow(win: Page) {
       const el = document.querySelector(`[data-testid="${id}"]`);
       if (!el) return null;
       const s = getComputedStyle(el);
-      // Its corners rounded by a ring of the ground over them (no rounded clip: the review's S1).
-      const corners = getComputedStyle(el, '::after');
+      // The static ring is below content; the square inner room keeps that content out of its arcs.
+      const corners = getComputedStyle(el, '::before');
+      const room = el.querySelector(':scope > [data-depth-column-content], :scope > main');
+      const inner = room ? getComputedStyle(room) : null;
       return [
         s.backgroundColor,
         s.borderLeftWidth,
@@ -50,6 +101,10 @@ function drawnNow(win: Page) {
         s.backgroundClip,
         corners.borderTopLeftRadius,
         corners.boxShadow,
+        corners.zIndex,
+        corners.pointerEvents,
+        inner ? [inner.marginTop, inner.marginRight, inner.marginBottom, inner.marginLeft].join(' ') : null,
+        inner ? [inner.overflowX, inner.overflowY].join(' ') : null,
       ];
     };
     const header = st('[data-header]');
@@ -82,34 +137,44 @@ function drawnNow(win: Page) {
       sections: [...new Set(sections)],
       // The left column's panel starts its gap in from the window's edge.
       playlistsAt: playlists ? Math.round(playlists.x) : null,
+      popDirect:
+        document
+          .querySelector('[data-testid="column-middle"]')
+          ?.lastElementChild?.getAttribute('data-testid') === 'pop-place',
     };
   });
 }
 
-/** What Depth draws in an appearance Follow the computer shows (Black or White, each zone its own surfaces). */
+/** What the native palette draws in Depth, in both Follow bases and a named/custom choice. */
 const depthOf = (a: Appearance, ground: string) => {
+  // No border gap: the square inner viewport's 4 px is Depth's only inset (the lead's ruling on run 46805865714).
   const panel = (bg: string) => [
     rgb(bg),
-    '4px',
-    '4px',
+    '0px',
+    '0px',
     CLEAR,
     '0px',
     'padding-box',
     '12px',
     `${ground} 0px 0px 0px 12px`,
+    '-1',
+    'none',
+    '4px 4px 4px 4px',
+    'clip clip',
   ];
   return {
     look: 'depth',
     ground,
-    header: [ground, CLEAR],
-    bar: [ground, CLEAR],
+    header: [rgb(a.decoration.header), rgb(a.colours.line)],
+    bar: [rgb(a.zones.bar.panel), rgb(a.zones.bar.line)],
     footer: [ground, CLEAR],
-    left: panel(a.colours['panel-2']),
-    middle: panel(a.colours.panel),
-    right: panel(a.colours['panel-2']),
+    left: panel(a.zones.left['panel-2']),
+    middle: panel(a.zones.middle.panel),
+    right: panel(a.zones.right['panel-2']),
     splitter: CLEAR,
     sections: ['0px 0px 8px 4px'],
     playlistsAt: 4,
+    popDirect: true,
   };
 };
 
@@ -176,7 +241,7 @@ function newWaysToDraw(win: Page) {
  * Back's and Oops's left edges and the next picture's right edge, each against the live picture's own (0: in line with
  * it), and the picture's box. a24-lookgap put Depth's picture back at the width and place it has in a flat look (356 x
  * 202 in CI's 380 px live column), 4 px past the row under it on each side (lead 2's lookcheck); the row and Oops's
- * line reach the gaps' room back too, so they line up with the picture again, as in a flat look.
+ * line reach the inner viewport's room back too, so they line up with the picture again, as in a flat look.
  */
 function liveEdges(win: Page) {
   return win.evaluate(() => {
@@ -281,10 +346,25 @@ function overCorners(win: Page) {
       if (!(column instanceof HTMLElement)) continue;
       const box = column.getBoundingClientRect();
       const st = getComputedStyle(column);
-      // The ring: the column's ::before or ::after, at its z-index.
-      const pseudo = getComputedStyle(column, '::before').content !== 'none' ? '::before' : '::after';
-      const ring = getComputedStyle(column, pseudo);
-      if (ring.content === 'none') continue;
+      // Detect actual paint stacking for either ring placement, including the old covering-ring regressions.
+      // drawnNow/depthOf separately require the installed ::before/-1 ring and square four-pixel inner room.
+      const ring = ['::before', '::after']
+        .map((pseudo) => getComputedStyle(column, pseudo))
+        .find(
+          (part) =>
+            part.content !== 'none' &&
+            part.content !== 'normal' &&
+            part.content !== '' &&
+            px(part.borderTopLeftRadius) > 0,
+        );
+      if (!ring) {
+        found.push(`${id}: missing generated rounded corner ring`);
+        continue;
+      }
+      if (ring.pointerEvents !== 'none') {
+        found.push(`${id}: corner ring is not pointer-free`);
+        continue;
+      }
       const ringZ = Number(ring.zIndex) || 0;
       const r = px(ring.borderTopLeftRadius);
       // The padding box (where the ring lies).
@@ -370,8 +450,8 @@ test('B · Depth while the window follows the computer, in Pro Mode and Simple M
     await expect(win.locator('html')).toHaveAttribute('data-appearance', a.id);
     await expect(win.locator('html')).toHaveAttribute('data-window-look', 'depth');
     const pro = await drawnNow(win);
-    // A darker ground than the window's own colour (lead 2's nearer-the-mockup round), the same under every bar.
-    expect(pro.ground, `${a.name}: the ground`).not.toBe(rgb(a.colours.ink));
+    expect(pro.ground, `${a.name}: native ground`).toBe(rgb(a.colours.ink));
+    if (a.id === 'white') expect(pro.ground, 'White stays exactly white').toBe('rgb(255, 255, 255)');
     expect(pro, `${a.name}: Pro Mode`).toEqual(depthOf(a, pro.ground));
     expect(await newWaysToDraw(win), `${a.name}: nothing live`).toEqual([]);
     expect(await overCorners(win), `${a.name}: the columns' corners`).toEqual([]);
@@ -383,17 +463,46 @@ test('B · Depth while the window follows the computer, in Pro Mode and Simple M
     await expect(thumbs.first()).toHaveAttribute('aria-current', 'true');
     const preview = win.getByTestId('live-preview');
     await expect(preview).toHaveClass(/border-live-edge/u);
-    const live = await win.evaluate(() => ({
-      picture: getComputedStyle(document.querySelector('[data-testid="live-preview"]') ?? document.body)
-        .boxShadow,
-      row: getComputedStyle(
-        document.querySelector('[data-testid="slide-thumb"][aria-current="true"]') ?? document.body,
-      ).boxShadow,
-    }));
-    // Inside its frame as before (its light along the top), the ring outside it.
-    expect(live.picture, `${a.name}: the live picture`).toMatch(
-      /^rgba\(255, 255, 255, [\d.]+\) 0px 1px 0px 0px inset, rgba\(212, 42, 49, 0\.\d+\) 0px 0px 0px 4px$/u,
-    );
+    const live = await win.evaluate(() => {
+      const preview = document.querySelector('[data-testid="live-preview"]');
+      const column = preview?.closest('[data-testid="column-right"]');
+      if (!preview || !column) throw new Error('Missing real LIVE picture or column');
+      const style = getComputedStyle(preview);
+      return {
+        picture: style.boxShadow,
+        frame: style.borderTopColor,
+        frameWidth: style.borderTopWidth,
+        frameStyle: style.borderTopStyle,
+        surface: getComputedStyle(column).backgroundColor,
+        row: getComputedStyle(
+          document.querySelector('[data-testid="slide-thumb"][aria-current="true"]') ?? document.body,
+        ).boxShadow,
+      };
+    });
+    const pictureShadows = shadowParts(live.picture);
+    expect(pictureShadows, `${a.name}: one inset light and one external ring`).toHaveLength(2);
+    const inset = shadow(pictureShadows[0] ?? '');
+    const ring = shadow(pictureShadows[1] ?? '');
+    expect(inset.geometry, `${a.name}: inset light has no blur`).toBe('0px 1px 0px 0px inset');
+    expect(channels(inset.colour).slice(0, 3), `${a.name}: white inset light`).toEqual([255, 255, 255]);
+    expect(ring.geometry, `${a.name}: fixed four-pixel ring has no blur`).toBe('0px 0px 0px 4px');
+    const paintedRing = channels(ring.colour);
+    const expectedRing = channels(rgb(a.base === 'dark' ? a.colours['live-edge'] : '#d42a31'));
+    for (const index of [0, 1, 2]) expect(paintedRing[index]).toBeCloseTo(expectedRing[index] ?? 0, 2);
+    expect(paintedRing[3]).toBeCloseTo(a.base === 'dark' ? 0.45 : 75 / 255, 3);
+    expect(live.surface, `${a.name}: native right-column surface`).toBe(rgb(a.zones.right['panel-2']));
+    const under = channels(live.surface).slice(0, 3);
+    expect(
+      computedRatio(composite(ring.colour, under), under),
+      `${a.name}: actual composited ring`,
+    ).toBeGreaterThanOrEqual(1.5);
+    expect(live.frame, `${a.name}: native LIVE frame`).toBe(rgb(a.colours['live-edge']));
+    expect(live.frameWidth).toBe('2px');
+    expect(live.frameStyle).toBe('solid');
+    expect(
+      computedRatio(composite(live.frame, under), under),
+      `${a.name}: actual LIVE frame`,
+    ).toBeGreaterThanOrEqual(3);
     expect(live.row, `${a.name}: the live row`).toMatch(
       /^rgba\(212, 42, 49, 0\.\d+\) 0px 0px 0px \d+px inset$/u,
     );
@@ -426,7 +535,8 @@ test('B · Depth while the window follows the computer, in Pro Mode and Simple M
   await win.getByRole('button', { name: 'Simple Mode' }).dblclick();
   await expect(win.getByTestId('simple-mode')).toBeVisible();
   const simple = await drawnNow(win);
-  expect(simple.ground, 'Simple Mode: the ground').not.toBe(rgb(BLACK.colours.ink));
+  expect(simple.ground, 'Simple Mode: native ground').toBe(rgb(BLACK.colours.ink));
+  expect(simple.popDirect, 'Simple Mode: popup remains the direct last child').toBe(true);
   const black = depthOf(BLACK, simple.ground);
   expect(simple, 'Simple Mode').toMatchObject({
     look: 'depth',
@@ -450,32 +560,35 @@ test('B · Depth while the window follows the computer, in Pro Mode and Simple M
   await chooseMenuItem(app, 'switch-mode');
   await expect(win.getByTestId('simple-mode')).toHaveCount(0);
 
-  // Forced colours (a Windows contrast theme): the system's colours, and none of Depth's gaps or rows.
+  // Forced colours (a Windows contrast theme): the system's colours, and none of Depth's insets or rows. Depth's
+  // own columns have no border now, so the inner viewport's 4 px margin is what says whether Depth applies.
+  const inset = () =>
+    win.getByTestId('column-left').evaluate((el) => {
+      const room = el.querySelector(':scope > [data-depth-column-content]');
+      return [getComputedStyle(el).borderLeftWidth, room ? getComputedStyle(room).marginLeft : null];
+    });
+  expect(await inset(), 'Depth: no border gap, a 4 px inner viewport').toEqual(['0px', '4px']);
   await win.emulateMedia({ forcedColors: 'active' });
-  await expect
-    .poll(() => win.getByTestId('column-left').evaluate((el) => getComputedStyle(el).borderLeftWidth))
-    .toBe('0px');
+  await expect.poll(inset).toEqual(['0px', '0px']);
   await win.emulateMedia({ forcedColors: 'none' });
 
-  // Black chosen by name: flat, exactly as before; Follow the computer again: Depth again.
+  // Named Black keeps its palette and uses the same Depth structure; Follow preserves exact picture geometry.
   await chooseMenuItem(app, `appearance-${BLACK.id}`);
-  await expect(win.locator('html')).toHaveAttribute('data-window-look', 'flat');
-  const flat = await drawnNow(win);
-  expect(flat.header?.[0]).toBe(rgb(BLACK.decoration.header));
-  expect(flat.left?.slice(0, 3)).toEqual([rgb(BLACK.colours.panel), '0px', '0px']);
-  expect(flat.left?.[7], 'flat: no ring over the corners').toBe('none');
-  expect(flat.playlistsAt).toBe(0);
-  // Flat: the picture and the row under it as before, the picture's box the one Depth draws.
-  const flatEdges = await liveEdges(win);
-  expect(flatEdges, "flat: Back, Oops and Next up at the picture's edges").toMatchObject({
+  await expect(win.locator('html')).toHaveAttribute('data-window-look', 'depth');
+  const named = await drawnNow(win);
+  expect(named.ground, 'named Black: native ground').toBe(rgb(BLACK.colours.ink));
+  expect(named, 'named Black: native palette and full Depth structure').toEqual(depthOf(BLACK, named.ground));
+  expect(await overCorners(win), 'named Black: protected corners').toEqual([]);
+  const namedEdges = await liveEdges(win);
+  expect(namedEdges, 'named Black: Back, Oops and Next up retain the picture edges').toMatchObject({
     back: 0,
     oops: 0,
     nextUp: 0,
     sideways: 0,
   });
-  expect(pictures, "the live picture's box: Depth's the flat look's").toEqual([
-    flatEdges.picture,
-    flatEdges.picture,
+  expect(pictures, 'the exact live-picture box is unchanged between Follow and named Black').toEqual([
+    namedEdges.picture,
+    namedEdges.picture,
   ]);
   await chooseMenuItem(app, 'appearance-follow');
   await expect(win.locator('html')).toHaveAttribute('data-window-look', 'depth');

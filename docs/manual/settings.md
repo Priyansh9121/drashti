@@ -4,7 +4,7 @@ How Drashti looks on this computer, how it opens, and what it does by itself: ba
 
 ## Appearance
 
-**What it is.** **View › Appearance**: Drashti's own colours on this computer. There are sixty-eight, in families: **Plain** (**Black** and **White**), **Flags** (**Dhaja** and **Tiranga**), **Dusk**, **Festivals**, **Nature**, **Jewels**, **Crafts and textiles**, **Mandir materials** and **Show tools**, besides **Follow the computer** (Black or White, as the computer is set). Since alpha.24, following the computer, the window is drawn in **Depth**: the three columns are rounded panels on a darker ground, with small gaps between them; the top bar and the bars along the bottom sit on that ground with no lines; buttons in the columns are soft filled pills that brighten under the pointer; the sections under LIVE are rounded rows with no lines between them; and what is live has a red frame with a light red ring or tint. Choosing **Black** or **White** by name gives the plain look as before. Every one is easy on the eyes: the dark ones are deep colours rather than black, and the light ones soft paper rather than bright white, with words that read clearly without glaring. Black keeps its look as it was. The hall's screens, the stream and the phones never change with it.
+**What it is.** **View › Appearance**: Drashti's own colours on this computer. There are sixty-eight, in families: **Plain** (**Black** and **White**), **Flags** (**Dhaja** and **Tiranga**), **Dusk**, **Festivals**, **Nature**, **Jewels**, **Crafts and textiles**, **Mandir materials** and **Show tools**, besides **Follow the computer** (Black or White, as the computer is set). The operator window is drawn in **Depth** in every appearance, followed or chosen by name: the three columns are rounded panels on the appearance's own ground, with small gaps between them; the top bar and the bars along the bottom keep the appearance's own colours; buttons in the columns are soft filled pills that brighten under the pointer; the sections under LIVE are rounded rows with no lines between them; and what is live has a red frame with a clearer red ring or tint. Every one is easy on the eyes: the dark ones are deep colours rather than black, and the light ones soft paper, with words that read clearly without glaring; **White** is pure white with crisp edges. Black keeps its colours as they were. The hall's screens, the stream and the phones never change with it.
 
 **Show tools** has four still looks for a show desk:
 
@@ -13,7 +13,7 @@ How Drashti looks on this computer, how it opens, and what it does by itself: ba
 - **Daylight**: light panels, dark words and strong edges, for a bright room or a projector showing the operator window.
 - **Signal**: blue and violet panels, a magenta top bar and lime Next, for a bold desk that is easy to pick out.
 
-Each has its own picture under **Show tools** in the Appearance window. Choose one there or from **View › Appearance**; it stays chosen on this computer. These looks use the same flat layout as the other named appearances. **Depth** belongs to **Follow the computer**. LIVE and the warnings keep their words and meanings, the show controls stay in place, and the hall, stage, stream and phones keep their own look.
+Each has its own picture under **Show tools** in the Appearance window. Choose one there or from **View › Appearance**; it stays chosen on this computer. These looks use **Depth**'s rounded column panels in their own colours, as every appearance does. LIVE and the warnings keep their words and meanings, the show controls stay in place, and the hall, stage, stream and phones keep their own look.
 
 **When you would use it.** To make the window easier on the eyes, or to suit the occasion.
 
@@ -25,6 +25,8 @@ Each has its own picture under **Show tools** in the Appearance window. Choose o
 4. It stays chosen when Drashti starts again.
 
 ![The Appearance window: every appearance as a small picture of the operator window](../screenshots/appearance-window.png)
+
+**White** has a pure white (#FFFFFF) ground, header and panels, with dark words and crisp edges. Choose it by name in **Appearance…**.
 
 ## Your own appearance
 
@@ -43,7 +45,7 @@ Each has its own picture under **Show tools** in the Appearance window. Choose o
 
 ## Moving appearances
 
-**What it is.** Twenty-eight of the sixty-four appearances move gently: the top bar's colours drift, the thin band under it shimmers, or a touch of the occasion passes across the top bar (a diya's glow, petals, kites, rain or clouds). The Appearance window says what the chosen one moves. Only the top bar and the band move, behind their words; LIVE, Next, Back, the clears, the slides and the hall's screens never do.
+**What it is.** Twenty-eight of the sixty-eight appearances move gently: the top bar's colours drift, the thin band under it shimmers, or a touch of the occasion passes across the top bar (a diya's glow, petals, kites, rain or clouds). The Appearance window says what the chosen one moves. Slow light also crosses the ground and panel headings. LIVE, Next, Back, the clears and the slides stay still.
 
 **When you would use it.** For a festival's look, or turn **Moving** off to keep the window still.
 
@@ -51,7 +53,8 @@ Each has its own picture under **Show tools** in the Appearance window. Choose o
 
 1. Choose **View**, **Appearance**, then **Appearance…**.
 2. Turn **Moving** on or off. It stays as you leave it.
-3. Drashti keeps it still by itself on a computer without a graphics chip, while streaming or recording on a computer with four cores or fewer, and when the computer is set to reduce motion.
+3. Moving looks pause when the operator window is hidden. **Moving** off and **Interface motion** off keep them still.
+4. Drashti keeps it still by itself on a computer without a graphics chip, while streaming or recording on a computer with four cores or fewer, and when the computer is set to reduce motion.
 
 ![The Appearance window: every appearance as a small picture of the operator window](../screenshots/appearance-window.png)
 

@@ -25,7 +25,7 @@ const DESKS = [
 const rgb = (hex: string) =>
   `rgb(${[1, 3, 5].map((at) => String(parseInt(hex.slice(at, at + 2), 16))).join(', ')})`;
 
-/** Compare with an existing named appearance: the same flat layout and six-pixel band. */
+/** Compare two native palettes in the same Depth structure and six-pixel band. */
 async function controls(win: Page) {
   await settled(win);
   return win.locator('[data-show-control]:visible').evaluateAll((els) =>
@@ -63,7 +63,10 @@ for (const [id, name] of DESKS) {
     await setUpPlaceholderShow(win);
     await win.getByTestId('playlist-node').filter({ hasText: PLAYLIST }).click();
     await chooseMenuItem(app, 'appearance-dhaja');
-    await expect(win.locator('html')).toHaveAttribute('data-window-look', 'flat');
+    await expect(win.locator('html')).toHaveAttribute('data-window-look', 'depth');
+    const baseline = builtIn('dhaja');
+    if (!baseline) throw new Error('Missing baseline Dhaja appearance');
+    await depthPalette(win, baseline);
     const before = await controls(win);
     expect(before.length).toBeGreaterThan(0);
 
@@ -77,6 +80,7 @@ for (const [id, name] of DESKS) {
     const preview = choice.getByTestId('appearance-preview');
     await expect(preview).toHaveCount(1);
     await expect(preview).toHaveAttribute('aria-hidden', 'true');
+    await expect(preview).toHaveAttribute('data-look', 'depth');
     await expect(preview.locator(':scope > div').first()).toHaveCSS(
       'background-color',
       rgb(a.decoration.header),
@@ -92,8 +96,9 @@ for (const [id, name] of DESKS) {
     await expect(dialog.getByTestId('appearance-moving-words')).toContainText(`${name} is still.`);
     await win.keyboard.press('Escape');
     await expect(dialog).toHaveCount(0);
+    await depthPalette(win, a);
     expect(await controls(win)).toEqual(before);
-    await expect(win.locator('html')).toHaveAttribute('data-window-look', 'flat');
+    await expect(win.locator('html')).toHaveAttribute('data-window-look', 'depth');
     await expect(win.locator('html')).toHaveAttribute('data-look-motion', '');
     await expect(win.locator('[data-touch-layer]')).toHaveCount(0);
 
@@ -115,7 +120,8 @@ for (const [id, name] of DESKS) {
     const next = await operatorPage(again.app);
     await operatorReady(next);
     await expect(next.locator('html')).toHaveAttribute('data-appearance', id);
-    await expect(next.locator('html')).toHaveAttribute('data-window-look', 'flat');
+    await expect(next.locator('html')).toHaveAttribute('data-window-look', 'depth');
+    await depthPalette(next, a);
     await again.app.close();
   });
 }
@@ -150,6 +156,125 @@ function computedRatio(a: readonly number[], b: readonly number[]): number {
     }, 0);
   const [hi = 0, lo = 0] = [light(a), light(b)].sort((x, y) => y - x);
   return (hi + 0.05) / (lo + 0.05);
+}
+
+/** Native palette and actual CSS-resolved ring/frame paint on every named appearance and both Follow bases. */
+async function depthPalette(win: Page, appearance: (typeof BUILT_IN)[number]): Promise<void> {
+  const native = await win.evaluate(() => {
+    const header = document.querySelector('[data-header]');
+    const bar = document.querySelector('[data-zone="bar"]');
+    const right = document.querySelector('[data-testid="column-right"]');
+    if (!header || !bar || !right) throw new Error('Missing real operator palette surfaces');
+    const rootProbe = document.createElement('span');
+    const ringProbe = document.createElement('span');
+    Object.assign(rootProbe.style, {
+      position: 'fixed',
+      width: '0',
+      height: '0',
+      visibility: 'hidden',
+      pointerEvents: 'none',
+      backgroundColor: 'var(--depth-ground)',
+    });
+    Object.assign(ringProbe.style, {
+      position: 'fixed',
+      width: '0',
+      height: '0',
+      visibility: 'hidden',
+      pointerEvents: 'none',
+      backgroundColor: 'var(--state-live-ring)',
+      borderTopColor: 'var(--color-live-edge)',
+    });
+    document.body.append(rootProbe);
+    right.append(ringProbe);
+    try {
+      const columns = ['left', 'middle', 'right'].map((zone) => {
+        const column = document.querySelector(`[data-testid="column-${zone}"]`);
+        if (!column) throw new Error(`Missing real ${zone} column`);
+        const room = column.querySelector(':scope > [data-depth-column-content], :scope > main');
+        if (!room) throw new Error(`Missing square ${zone} inner room`);
+        const edge = getComputedStyle(column, '::before');
+        const inner = getComputedStyle(room);
+        return {
+          zone,
+          paint: getComputedStyle(column).backgroundColor,
+          edgeShadow: getComputedStyle(column).boxShadow,
+          ring: {
+            content: edge.content,
+            z: edge.zIndex,
+            pointer: edge.pointerEvents,
+            radius: edge.borderTopLeftRadius,
+          },
+          room: {
+            margins: [inner.marginTop, inner.marginRight, inner.marginBottom, inner.marginLeft],
+            x: inner.overflowX,
+            y: inner.overflowY,
+          },
+        };
+      });
+      return {
+        look: document.documentElement.dataset['windowLook'],
+        ground: getComputedStyle(rootProbe).backgroundColor,
+        header: getComputedStyle(header).backgroundColor,
+        bar: getComputedStyle(bar).backgroundColor,
+        columns,
+        ring: getComputedStyle(ringProbe).backgroundColor,
+        frame: getComputedStyle(ringProbe).borderTopColor,
+        surface: getComputedStyle(right).backgroundColor,
+      };
+    } finally {
+      ringProbe.remove();
+      rootProbe.remove();
+    }
+  });
+  expect(native.look, `${appearance.name}: every named/Follow choice uses Depth`).toBe('depth');
+  expect(native.ground, `${appearance.name}: native ground`).toBe(rgb(appearance.colours.ink));
+  if (appearance.id === 'white')
+    expect(native.ground, 'White stays exactly white').toBe('rgb(255, 255, 255)');
+  expect(native.header, `${appearance.name}: native header`).toBe(rgb(appearance.decoration.header));
+  expect(native.bar, `${appearance.name}: native layer bar`).toBe(rgb(appearance.zones.bar.panel));
+  expect(native.columns).toHaveLength(3);
+  for (const column of native.columns) {
+    if (column.zone !== 'left' && column.zone !== 'middle' && column.zone !== 'right')
+      throw new Error(`Unknown column ${column.zone}`);
+    expect(column.paint, `${appearance.name}: ${column.zone} native zone`).toBe(
+      rgb(
+        column.zone === 'middle' ? appearance.zones.middle.panel : appearance.zones[column.zone]['panel-2'],
+      ),
+    );
+    if (appearance.base === 'light') {
+      expect(column.edgeShadow, `${appearance.name}: ${column.zone} native light edge`).toBe(
+        `${rgb(appearance.zones[column.zone].line)} 0px 0px 0px 1px inset`,
+      );
+      if (appearance.id === 'white')
+        expect(
+          computedRatio(
+            channels(rgb(appearance.zones[column.zone].line)).slice(0, 3),
+            channels(column.paint).slice(0, 3),
+          ),
+          `White: ${column.zone} crisp edge`,
+        ).toBeGreaterThanOrEqual(3);
+    }
+    expect(column.ring.content, `${appearance.name}: ${column.zone} ring exists`).not.toBe('none');
+    expect(column.ring).toMatchObject({ z: '-1', pointer: 'none', radius: '12px' });
+    expect(column.room, `${appearance.name}: ${column.zone} square inner room`).toEqual({
+      margins: ['4px', '4px', '4px', '4px'],
+      x: 'clip',
+      y: 'clip',
+    });
+  }
+  expect(native.surface).toBe(rgb(appearance.zones.right['panel-2']));
+  const surface = channels(native.surface).slice(0, 3);
+  expect(
+    computedRatio(composite(native.ring, surface), surface),
+    `${appearance.name}: actual composited ring paint`,
+  ).toBeGreaterThanOrEqual(1.5);
+  expect(native.frame, `${appearance.name}: native LIVE frame paint`).toBe(
+    rgb(appearance.colours['live-edge']),
+  );
+  expect(
+    computedRatio(composite(native.frame, surface), surface),
+    `${appearance.name}: native LIVE frame paint contrast`,
+  ).toBeGreaterThanOrEqual(3);
 }
 
 /** Include every ancestor background: idle rows are transparent; hovering and selection supply their own fill. */
@@ -227,7 +352,8 @@ for (const { a, source } of CONTRAST_LOOKS) {
           nativeTheme.themeSource = value;
         }, source);
       await expect(win.locator('html')).toHaveAttribute('data-appearance', a.id);
-      await expect(win.locator('html')).toHaveAttribute('data-window-look', source ? 'depth' : 'flat');
+      await expect(win.locator('html')).toHaveAttribute('data-window-look', 'depth');
+      await depthPalette(win, a);
       // Three genuine library results: a title, slide text and a kirtan detail, plus an unrelated selection.
       await win.evaluate(async () => {
         const d = (globalThis as PageGlobals).drashti;

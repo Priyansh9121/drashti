@@ -243,10 +243,11 @@ export interface AppearanceNow {
    * never moves before it is known (no chip: it never moves).
    */
   chip: 'unknown' | 'yes' | 'no';
+  /** Native own-window visibility, independent of the page API; omitted from global settings snapshots. */
+  windowVisible?: boolean;
   /**
-   * The window's look (alpha.24, the owner's QA24-UI-4): B · Depth while the window follows the computer, the default
-   * (styles/look-depth.css: panels on a darker ground, pills, LIVE a red ring and tint); flat, exactly as before, in an
-   * appearance chosen by name.
+   * Whether Drashti's operator window uses Depth's column structure. Every appearance keeps its own palette;
+   * outputs keep their fixed drawing.
    */
   depth: boolean;
 }
@@ -367,14 +368,14 @@ export const BLACK: Appearance = {
 };
 
 const WHITE_COLOURS: Colours = {
-  ink: '#dee1e5',
-  panel: '#e6e8ea',
-  'panel-2': '#eceef0',
-  'panel-3': '#d9dadd',
-  line: '#c7c9cb',
-  'line-strong': '#acaeb0',
+  ink: '#ffffff',
+  panel: '#ffffff',
+  'panel-2': '#ffffff',
+  'panel-3': '#ffffff',
+  line: '#85898f',
+  'line-strong': '#696e75',
   field: '#78797a',
-  fg: '#242629',
+  fg: '#37393c',
   muted: '#43464b',
   faint: '#565a61',
   accent: '#1b47c9',
@@ -385,7 +386,7 @@ const WHITE_COLOURS: Colours = {
   'primary-edge': '#24252a',
   ...LIGHT_STATES,
 };
-/** White: light surfaces and dark words; the next thing to do is the one near-black button. */
+/** White: pure #FFFFFF ground and panels, crisp edges and dark words (QA25-LIVELOOKS-1). */
 export const WHITE: Appearance = {
   id: 'white',
   name: 'White',

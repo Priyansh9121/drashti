@@ -178,8 +178,50 @@ test('the first wide and 4:3 native Covers make no new shaded GPU pipelines afte
     await stopTrace(app, warmTrace);
     recording = false;
     const madeAtStart = pipelines(warmTrace);
+    console.log(
+      'DEPTH_PIPELINES',
+      JSON.stringify({
+        phase: 'application-warm',
+        platform: process.platform,
+        repeat: test.info().repeatEachIndex,
+        retry: test.info().retry,
+        descriptors: madeAtStart,
+      }),
+    );
     if (process.platform === 'darwin')
       expect(madeAtStart.length, 'pipelines made at the start').toBeGreaterThan(0);
+    // Select the first live appearance after warm-up, rather than pre-creating its drawing in the start trace.
+    // The new surface light and the existing header touch must reuse pipelines already made at the start.
+    const lightTrace = join(test.info().outputDir, 'first-live-appearance-pipelines.json');
+    await expect(
+      win.locator('[data-live-appearance-native-warm-up]'),
+      'native appearance warm-up must retire before first use',
+    ).toHaveCount(0);
+    await startTrace(app);
+    recording = true;
+    await win.evaluate(async () => {
+      const chosen = await (globalThis as PageGlobals).drashti.appearance.choose('dusk-slate');
+      if (!chosen.ok) throw new Error(chosen.message);
+    });
+    await expect(win.locator('html')).toHaveAttribute('data-appearance', 'dusk-slate');
+    const chip = await win.locator('html').getAttribute('data-chip');
+    if (chip === 'yes') await expect(win.locator('html')).toHaveAttribute('data-live-surfaces', 'moving');
+    await letTimePass(win, 1500, 'the first live appearance and its moving surfaces draw in the trace');
+    await stopTrace(app, lightTrace);
+    recording = false;
+    const firstLivePipelines = pipelines(lightTrace);
+    console.log(
+      'DEPTH_PIPELINES',
+      JSON.stringify({
+        phase: 'first-live',
+        platform: process.platform,
+        chip,
+        repeat: test.info().repeatEachIndex,
+        retry: test.info().retry,
+        descriptors: firstLivePipelines,
+      }),
+    );
+    expect(firstLivePipelines, 'the first live appearance made a GPU pipeline after warm-up').toEqual([]);
     for (const { width, id } of decks) {
       await win.evaluate(
         (id) =>
@@ -207,6 +249,18 @@ test('the first wide and 4:3 native Covers make no new shaded GPU pipelines afte
       await stopTrace(app, file);
       recording = false;
       const made = pipelines(file);
+      console.log(
+        'DEPTH_PIPELINES',
+        JSON.stringify({
+          phase: 'first-cover',
+          platform: process.platform,
+          chip,
+          width,
+          repeat: test.info().repeatEachIndex,
+          retry: test.info().retry,
+          descriptors: made,
+        }),
+      );
       const shaded = made.filter((desc) => desc.includes('MatrixColorFilter'));
       expect(
         shaded,

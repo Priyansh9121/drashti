@@ -48,21 +48,21 @@ export function AppearancePreview({
   const c = appearance.colours;
   const d = appearance.decoration;
   const z = appearance.zones;
-  // Prepared for the approved palette-preserving Depth join. The default stays inactive until matching CSS lands.
+  // Choice cards request Depth explicitly; callers that omit it retain the flat component fallback.
   const zone = (colours: ZoneColours, side = false): CSSProperties => ({
     background: depth && side ? colours['panel-2'] : colours.panel,
     borderColor: colours.line,
     boxShadow: depth
-      ? c.ink.toLowerCase() === '#ffffff' && colours['panel-2'].toLowerCase() === '#ffffff'
+      ? appearance.base === 'light'
         ? `inset 0 0 0 1px ${colours.line}`
-        : `inset 0 1px 0 ${appearance.base === 'dark' ? '#ffffff17' : '#ffffff'}`
+        : 'inset 0 1px 0 #ffffff17'
       : undefined,
   });
   const columnShape = depth ? 'rounded-[4px]' : 'rounded-[3px] border';
   const raised = (colours: ZoneColours) =>
     depth ? (appearance.base === 'dark' ? colours['panel-3'] : colours.panel) : colours['panel-2'];
   const ring =
-    appearance.base === 'dark' ? `color-mix(in srgb, ${c['live-edge']} 44%, transparent)` : '#d42a314b';
+    appearance.base === 'dark' ? `color-mix(in srgb, ${c['live-edge']} 45%, transparent)` : '#d42a314b';
   const gradient = headerImage(appearance);
   return (
     <div
