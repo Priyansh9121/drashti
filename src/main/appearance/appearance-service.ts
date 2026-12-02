@@ -292,11 +292,31 @@ export function depthStateVars(a: Appearance): Readonly<Record<string, string>> 
   return frozen;
 }
 
+/**
+ * Depth for one appearance: its measured state paints, or the flat look when no measured readable set exists. The
+ * tests measure all 68 built-ins and sampled derived custom palettes, not every accent a person may choose; a
+ * palette outside them still draws (flat, as named and custom appearances did before Depth-all) instead of throwing
+ * inside a page's synchronous appearance request. The legacy resets still clear a previous palette's inline paints.
+ */
+export function depthFor(
+  a: Appearance,
+  fail: (message: string) => void,
+): { depth: boolean; vars: Readonly<Record<string, string>> } {
+  try {
+    return { depth: true, vars: depthStateVars(a) };
+  } catch (error) {
+    fail(error instanceof Error ? error.message : String(error));
+    return { depth: false, vars: LEGACY_DEPTH_VARS };
+  }
+}
+
 export class AppearanceService {
   private settings: AppearanceSettings;
   private computer: ComputerTheme | null = null;
   private readonly windows = new Set<AppearanceWindow>();
   private readonly listeners = new Set<(now: AppearanceNow) => void>();
+  /** Each flat-drawing reason is said once, not at every snapshot. */
+  private readonly saidFlat = new Set<string>();
 
   constructor(private readonly deps: AppearanceDeps) {
     this.settings = readAppearance(deps.userData, deps.say);
@@ -397,17 +417,22 @@ export class AppearanceService {
   /** What a page draws in now. */
   now(): AppearanceNow {
     const shown = this.shown();
+    const depth = depthFor(shown, (message) => {
+      if (this.saidFlat.has(message)) return;
+      this.saidFlat.add(message);
+      this.deps.say(`Appearance: ${shown.name} draws without Depth; ${message}`);
+    });
     return {
       id: shown.id,
       base: shown.base,
-      vars: { ...appearanceVars(shown), ...depthStateVars(shown) },
+      vars: { ...appearanceVars(shown), ...depth.vars },
       motion: this.settings.motion,
       moving: this.settings.moving,
       look: shown.moving?.kinds ?? [],
       slow: isSlow(this.deps.cores ?? availableParallelism()),
       chip: this.deps.chip?.() ?? 'unknown',
       // The operator's column structure is shared; every appearance retains its own native palette.
-      depth: true,
+      depth: depth.depth,
     };
   }
 

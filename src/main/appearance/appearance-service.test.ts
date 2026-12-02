@@ -4,8 +4,9 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { APPEARANCE_FILE, isNewInstall } from './appearance-file';
+import { type Appearance, BLACK, BUILT_IN } from '../../shared/appearance/appearances';
 import { hexToOklch } from '../../shared/appearance/oklch';
-import { AppearanceService, type ComputerTheme } from './appearance-service';
+import { AppearanceService, type ComputerTheme, depthFor } from './appearance-service';
 
 /*
  * The appearance this computer shows (Sessions 39–40), in the main process: kept per computer in its file, read
@@ -403,6 +404,30 @@ describe('AppearanceService', () => {
     expect(
       new AppearanceService({ userData: fresh(), say: () => undefined, startIn: 'black' }).now().depth,
     ).toBe(true);
+  });
+
+  it('draws a palette with no measured readable Depth states flat, with every Depth paint reset, instead of throwing', () => {
+    const failures: string[] = [];
+    // A made-up palette whose words cannot reach 4.5:1 on any of its own surfaces or their mixes.
+    const unmeasured: Appearance = {
+      ...BLACK,
+      id: 'own-unmeasured',
+      name: 'Placeholder unmeasured',
+      colours: { ...BLACK.colours, fg: '#6b6b6b' },
+    };
+    const flat = depthFor(unmeasured, (message) => failures.push(message));
+    expect(flat.depth).toBe(false);
+    expect(Object.keys(flat.vars)).toHaveLength(26);
+    expect(Object.values(flat.vars).every((paint) => paint === 'initial')).toBe(true);
+    expect(failures).toHaveLength(1);
+    expect(failures[0]).toContain('own-unmeasured');
+    // A measured named palette keeps Depth and its own paints, and says nothing.
+    const saffron = BUILT_IN.find((a) => a.id === 'saffron');
+    if (!saffron) throw new Error('Missing Saffron');
+    const measured = depthFor(saffron, (message) => failures.push(message));
+    expect(measured.depth).toBe(true);
+    expect(measured.vars['--depth-window-state-fill']).toMatch(/^#[0-9a-f]{6}$/u);
+    expect(failures).toHaveLength(1);
   });
 
   it('starts in the appearance a test names (never kept unless chosen)', () => {
