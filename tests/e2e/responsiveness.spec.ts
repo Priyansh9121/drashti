@@ -41,6 +41,8 @@ test.skip(!asked, 'Only when asked: DRASHTI_RESPONSIVENESS=1, or named in a CI q
 /** How many ordinary kirtans the library gets, and how many come in later while the long one is open. */
 const SONGS = 400;
 const LATER_SONGS = 60;
+/** How many more come in while the playlist is open. */
+const LATER_IN_PLAYLIST = 60;
 /** The long kirtan's verses (three slides each, a chorus after each): about 240 rows. */
 const LONG_VERSES = 60;
 const LONG_NAME = '0 Placeholder Long Kirtan';
@@ -538,6 +540,7 @@ test('the operator window over an operator’s steps, with a library of several 
     writeFileSync(longPath, song(LONG_NAME, LONG_VERSES));
     const songs = writeSongs(dir, 1, SONGS);
     const later = writeSongs(dir, SONGS + 1, LATER_SONGS);
+    const laterInPlaylist = writeSongs(dir, SONGS + LATER_SONGS + 1, LATER_IN_PLAYLIST);
 
     // The window loaded again with the counts in place (the placeholders' small library).
     const smallReloadMs = await reloadOperator(win);
@@ -756,6 +759,14 @@ test('the operator window over an operator’s steps, with a library of several 
       'the Audio level moved 40 times with the playlist open',
       async () => {
         await moveLevels(win);
+      },
+      { profile: true },
+    );
+    // The library changes every 2 s while an import goes on: the open playlist's items and kirtans are read again.
+    await rec.step(
+      `import ${String(LATER_IN_PLAYLIST)} kirtans more while the playlist is open`,
+      async () => {
+        await importAndGetIds(win, laterInPlaylist);
       },
       { profile: true },
     );
