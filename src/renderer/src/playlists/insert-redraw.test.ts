@@ -17,6 +17,11 @@ import { type MiddleRow, playlistRows, presentationRows } from './rows';
  * neighbour's slide and drew again: 239 of the long kirtan's 241. Each row must keep its own slide's picture: only the
  * slide put in is drawn (mounted), and nothing else, through both stores (the library's chosen presentation and a
  * playlist's). Placeholder content only.
+ *
+ * The rows' own parts (alpha.27 F3b, reports/n-a27-rowbodies.md): SlideRow's body is memoised on what it shows (its
+ * number, name, first line, its slide's `at`; slide-row-body.ts), and each read built every row's `at` afresh, so one
+ * slide's words changed drew all 241 bodies again. A body must draw again only where what it shows changed: the row
+ * changed, or its number and name moved on below a slide put in or taken out.
  */
 
 const VERSES = 60;
@@ -169,6 +174,7 @@ function compare(before: readonly MiddleRow[], after: readonly MiddleRow[]) {
   let kept = 0;
   let drawnAgain = 0;
   let bodiesAgain = 0;
+  let bodiesNeedless = 0;
   const pictures: RenderSlide[] = [];
   for (const [key, row] of now) {
     const had = was.get(key);
@@ -178,19 +184,34 @@ function compare(before: readonly MiddleRow[], after: readonly MiddleRow[]) {
       drawnAgain += 1;
       pictures.push(row.at.slide.slide);
     }
-    // The row's own parts (SlideRow's body is memoised on them): its slide's place, number, name and first line.
-    if (
+    // The row's own parts, as SlideRow's body is memoised on them (React.memo: each prop the same object or value).
+    const again =
       had.at !== row.at ||
       had.number !== row.number ||
       had.label !== row.label ||
       had.line !== row.line ||
-      had.firstOfRun !== row.firstOfRun
-    )
-      bodiesAgain += 1;
+      had.firstOfRun !== row.firstOfRun ||
+      had.hidden !== row.hidden ||
+      had.item?.id !== row.item?.id;
+    // What the body shows changed: its number, name, first line, group's name, its place, run, group or slide.
+    const shows =
+      had.number !== row.number ||
+      had.label !== row.label ||
+      had.line !== row.line ||
+      had.firstOfRun !== row.firstOfRun ||
+      had.hidden !== row.hidden ||
+      had.at.position !== row.at.position ||
+      had.at.occurrence !== row.at.occurrence ||
+      had.at.group.id !== row.at.group.id ||
+      had.at.group.name !== row.at.group.name ||
+      had.at.group.color !== row.at.group.color ||
+      had.at.slide !== row.at.slide;
+    if (again) bodiesAgain += 1;
+    if (again && !shows) bodiesNeedless += 1;
   }
   const mounted = [...now.keys()].filter((k) => !was.has(k)).length;
   const unmounted = [...was.keys()].filter((k) => !now.has(k)).length;
-  return { rows: now.size, kept, drawnAgain, mounted, unmounted, bodiesAgain, pictures };
+  return { rows: now.size, kept, drawnAgain, mounted, unmounted, bodiesAgain, bodiesNeedless, pictures };
 }
 
 async function measure(path: Path, shape: Shape, change: Change) {
@@ -265,6 +286,54 @@ describe.each<[Path, Shape]>([
       bodiesAgain: 0,
       mounted: 0,
     });
+  });
+});
+
+describe.each<[Path, Shape]>([
+  ['library', 'kirtan'],
+  ['library', 'one group'],
+  ['playlist', 'kirtan'],
+  ['playlist', 'one group'],
+])('the long presentation read again, %s, %s: the rows’ own parts (F3b)', (path, shape) => {
+  it('one slide’s words changed: that row’s body alone draws again', async () => {
+    const r = await measure(path, shape, 'edit');
+    expect({ bodiesAgain: r.bodiesAgain, bodiesNeedless: r.bodiesNeedless }).toEqual({
+      bodiesAgain: 1,
+      bodiesNeedless: 0,
+    });
+  });
+
+  it('a slide put in near the top: the two rows above keep their bodies; each row below draws again, its number and name moved on', async () => {
+    const r = await measure(path, shape, 'insert');
+    expect({ bodiesAgain: r.bodiesAgain, bodiesNeedless: r.bodiesNeedless }).toEqual({
+      bodiesAgain: LONG_ROWS - 2,
+      bodiesNeedless: 0,
+    });
+  });
+
+  it('a slide taken out near the top: the two rows above keep their bodies; each row below draws again, its number and name moved back', async () => {
+    const r = await measure(path, shape, 'remove');
+    expect({ bodiesAgain: r.bodiesAgain, bodiesNeedless: r.bodiesNeedless }).toEqual({
+      bodiesAgain: LONG_ROWS - 3,
+      bodiesNeedless: 0,
+    });
+  });
+});
+
+it('a playlist item changed in what its rows do not show (a timer cue), its presentation the same: no row’s body draws again', async () => {
+  served = () => longDoc('kirtan', 'none');
+  const before = await readRows('playlist');
+  const docs = new Map(Object.entries(useDocs.getState().docs));
+  const changed: PlaylistItemInfo = { ...ITEM, timers: [{ timerId: 'placeholder-timer', action: 'start' }] };
+  const after = playlistRows([changed], docs, new Set());
+  const { pictures, ...counts } = compare(before, after);
+  console.log(
+    `INSERT-REDRAW ${JSON.stringify({ path: 'playlist', shape: 'kirtan', change: 'item timer', ...counts })}`,
+  );
+  expect(pictures).toHaveLength(0);
+  expect({ bodiesAgain: counts.bodiesAgain, bodiesNeedless: counts.bodiesNeedless }).toEqual({
+    bodiesAgain: 0,
+    bodiesNeedless: 0,
   });
 });
 
