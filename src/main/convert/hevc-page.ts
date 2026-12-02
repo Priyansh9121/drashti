@@ -84,7 +84,8 @@ export function askInOwnPage(script: string, kindsScript: string | null = null):
       const decoding = asked.kinds
         .then(() => askDecodeHardware((s) => contents.executeJavaScript(s)))
         .then((answer) => {
-          decodeHardware.tell(answer);
+          // A page closed meanwhile (Drashti quits, its process went) never gives the run's answer, whatever it says.
+          if (!closed) decodeHardware.tell(answer);
           // The answer the run keeps (the first told), in the log for Diagnostics and CI.
           log.info(decodeHardwareLine(decodeHardware.now));
         });
