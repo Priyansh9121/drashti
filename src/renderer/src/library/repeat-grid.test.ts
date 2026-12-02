@@ -229,7 +229,7 @@ describe('a Repeat Slides playlist’s steps in the slide grid while the library
     await showItem(VIDEO);
     expect(useLibrary.getState()).toMatchObject({ item: VIDEO, selectedId: REPEAT });
     steps = ['one', 'TWO'];
-    // A change that names another presentation, then one that names none (an import tick).
+    // A change that names no presentation (an import tick), then a second one.
     heard?.('presentations');
     await settle();
     let s = useLibrary.getState();

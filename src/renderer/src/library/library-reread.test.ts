@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import type { GroupInfo, PresentationDoc, PresentationSummary } from '../../../shared/library';
-import { repeatPresentationId } from '../../../shared/repeat';
+import { isRepeatId, repeatPresentationId } from '../../../shared/repeat';
 import { loadLibrary, selectPresentation, useLibrary, watchLibrary } from './library-store';
 
 /*
@@ -65,9 +65,10 @@ const fake = {
     heard = listener;
     return () => undefined;
   },
+  // A Repeat Slides id reads though it is never listed, as main's playableDoc builds it from its playlist.
   getPresentation: (id: string) => {
     reads += 1;
-    return Promise.resolve(names[id] === undefined ? null : docOf(id));
+    return Promise.resolve(names[id] === undefined && !isRepeatId(id) ? null : docOf(id));
   },
 };
 
@@ -179,11 +180,14 @@ describe('the open presentation, read again as a library change names it (F1)', 
     expect(reads).toBe(1);
     expect(useLibrary.getState()).toMatchObject({ selectedId: 'C', unreadId: null });
     const repeat = repeatPresentationId('placeholder-playlist');
-    // Listed here: as the code stands, loadLibrary lets a Repeat Slides selection go (review3's N1; n-a27-libreread §9).
-    names = { ...names, [repeat]: 'Placeholder Repeat' };
     await selectPresentation(repeat);
+    expect(useLibrary.getState()).toMatchObject({ selectedId: repeat, unreadId: null });
     reads = 0;
     await change(['B']);
     expect(reads, 'its steps are other presentations’ slides').toBe(1);
+    expect(useLibrary.getState(), 'kept, though never listed').toMatchObject({
+      selectedId: repeat,
+      unreadId: null,
+    });
   });
 });
