@@ -1083,7 +1083,10 @@ test('S5 drawing and sound cost: actual 1080p cues and two-decoder crossfades wh
         const incoming = fade.gains.map((g) => g.gains[1] ?? -1);
         return {
           writes: fade.gains.length,
-          sumOffMost: Math.max(0, ...fade.gains.map((g) => Math.abs((g.gains[0] ?? -1) + (g.gains[1] ?? -1) - 1))),
+          sumOffMost: Math.max(
+            0,
+            ...fade.gains.map((g) => Math.abs((g.gains[0] ?? -1) + (g.gains[1] ?? -1) - 1)),
+          ),
           fallMost: Math.max(0, ...incoming.map((v, i) => (incoming[i - 1] ?? v) - v)),
           behindMost: Math.max(
             0,

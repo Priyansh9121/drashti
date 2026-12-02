@@ -447,12 +447,7 @@ export function heardGains(readings: readonly Reading[], fade: FadeInput, firstS
     );
   // Medians of five windows (100 ms), and the largest change the wrong way between two of them 100 ms apart.
   const smooth = (gain: (w: Window) => number) =>
-    heard.map((_, i) =>
-      quantile(
-        heard.slice(Math.max(0, i - 2), i + 3).map(gain),
-        0.5,
-      ),
-    );
+    heard.map((_, i) => quantile(heard.slice(Math.max(0, i - 2), i + 3).map(gain), 0.5));
   const smoothIn = smooth((w) => w.gIn),
     smoothOut = smooth((w) => w.gOut);
   let inFalls = 0,
@@ -486,7 +481,9 @@ export function heardGainsMisses(g: HeardGains): string[] {
   const ms = (v: number) => String(Math.round(v));
   const misses: string[] = [];
   if (!(g.heard >= b.heardShare * g.middle))
-    misses.push(`its sounds heard in ${String(g.heard)} of the middle's ${String(g.middle)} windows (at least half)`);
+    misses.push(
+      `its sounds heard in ${String(g.heard)} of the middle's ${String(g.middle)} windows (at least half)`,
+    );
   if (!(Math.abs(g.inRate - 1) <= b.rateOff))
     misses.push(`the incoming rises at ${share(g.inRate)} of the fade's rate (0.9 to 1.1)`);
   if (!(Math.abs(g.outRate - 1) <= b.rateOff))
@@ -495,10 +492,14 @@ export function heardGainsMisses(g: HeardGains): string[] {
     misses.push(`the incoming is halfway up ${ms(g.inLateMs)} ms from the fade's middle (within 60)`);
   if (!(Math.abs(g.outLateMs) <= b.lateMs))
     misses.push(`the outgoing is halfway down ${ms(g.outLateMs)} ms from the fade's middle (within 60)`);
-  if (!(g.inStep <= b.step)) misses.push(`the incoming is ${share(g.inStep)} off a straight ramp (at most 0.03)`);
-  if (!(g.outStep <= b.step)) misses.push(`the outgoing is ${share(g.outStep)} off a straight ramp (at most 0.03)`);
+  if (!(g.inStep <= b.step))
+    misses.push(`the incoming is ${share(g.inStep)} off a straight ramp (at most 0.03)`);
+  if (!(g.outStep <= b.step))
+    misses.push(`the outgoing is ${share(g.outStep)} off a straight ramp (at most 0.03)`);
   if (!(g.sumOff <= b.sumOff)) misses.push(`the two sum ${share(g.sumOff)} off one (at most 0.05)`);
-  if (!(g.inFalls <= b.wrongWay)) misses.push(`the incoming falls ${share(g.inFalls)} in 100 ms (at most 0.03)`);
-  if (!(g.outRises <= b.wrongWay)) misses.push(`the outgoing rises ${share(g.outRises)} in 100 ms (at most 0.03)`);
+  if (!(g.inFalls <= b.wrongWay))
+    misses.push(`the incoming falls ${share(g.inFalls)} in 100 ms (at most 0.03)`);
+  if (!(g.outRises <= b.wrongWay))
+    misses.push(`the outgoing rises ${share(g.outRises)} in 100 ms (at most 0.03)`);
   return misses;
 }

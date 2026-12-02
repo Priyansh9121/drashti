@@ -215,7 +215,11 @@ describe('a fade’s two gains read from the recording (S5)', () => {
     (at) =>
       Math.min(1, Math.max(0, (at - FADE_AT - lateMs) / DURATION));
   /** The recording's two gains for a fade with these gains (the outgoing's 1 − the incoming's unless given), both sounds silent in `hole`. */
-  function gainsOf(incoming: Gain, outgoing: Gain = (at) => 1 - incoming(at), hole: [number, number] | null = null) {
+  function gainsOf(
+    incoming: Gain,
+    outgoing: Gain = (at) => 1 - incoming(at),
+    hole: [number, number] | null = null,
+  ) {
     const silent =
       (gain: Gain): Gain =>
       (at) =>
@@ -237,7 +241,12 @@ describe('a fade’s two gains read from the recording (S5)', () => {
   });
 
   it('an incoming clip at 0.9 of the outgoing’s level, a ramp 50 ms late: no misses', () => {
-    expect(gainsOf((at) => 0.9 * ramp()(at), (at) => 1 - ramp()(at)).misses).toEqual([]);
+    expect(
+      gainsOf(
+        (at) => 0.9 * ramp()(at),
+        (at) => 1 - ramp()(at),
+      ).misses,
+    ).toEqual([]);
     expect(gainsOf(ramp(50)).misses).toEqual([]);
   });
 
@@ -275,7 +284,10 @@ describe('a fade’s two gains read from the recording (S5)', () => {
     for (const late of [80, 100]) {
       const { misses } = gainsOf(ramp(late));
       expect(misses.length, String(late)).toBeGreaterThan(0);
-      expect(misses.filter((m) => !/halfway/u.test(m)), String(late)).toEqual([]);
+      expect(
+        misses.filter((m) => !/halfway/u.test(m)),
+        String(late),
+      ).toEqual([]);
     }
   });
 

@@ -171,13 +171,10 @@ const silenceMs = (made: Written) => made.silences.reduce((sum, s) => sum + s.ms
 const cut = (made: Written, frames = RENDER_FRAMES) => made.renders.filter((r) => r.frames < frames).length;
 /** The sound sent but never written, as heard: each step forward in the sound from one block written to the next (ms). */
 const skippedMs = (made: Written) =>
-  made.renders.reduce(
-    (sum, r, i) => {
-      const before = made.renders[i - 1];
-      return before ? sum + Math.max(0, r.soundAt - (before.soundAt + before.frames * FRAME_MS)) : sum;
-    },
-    0,
-  );
+  made.renders.reduce((sum, r, i) => {
+    const before = made.renders[i - 1];
+    return before ? sum + Math.max(0, r.soundAt - (before.soundAt + before.frames * FRAME_MS)) : sum;
+  }, 0);
 
 interface Sent {
   kind: 'video' | 'audio';
@@ -185,7 +182,10 @@ interface Sent {
 }
 
 /** H1: the sound page's capture not run for `stallMs` from STALL_AT, and the worker either not run too, or on time. */
-async function stream(stallMs: number, worker: 'stalled too' | 'on time'): Promise<Written & { dropped: number }> {
+async function stream(
+  stallMs: number,
+  worker: 'stalled too' | 'on time',
+): Promise<Written & { dropped: number }> {
   const made = written();
   const pipeline = await started();
 
@@ -217,7 +217,9 @@ async function stream(stallMs: number, worker: 'stalled too' | 'on time'): Promi
     // Its first tick comes late (within TICK_MS of the stall's end), then what waited is taken, in the order it came.
     vi.advanceTimersByTime(TICK_MS);
     caughtUp = Date.now() - start;
-    for (const m of sent.filter((x) => (inStall(x) || x.sentAt >= end) && x.sentAt <= caughtUp && !dropped.has(x)))
+    for (const m of sent.filter(
+      (x) => (inStall(x) || x.sentAt >= end) && x.sentAt <= caughtUp && !dropped.has(x),
+    ))
       take(m);
   } else {
     // The worker and the picture page run on; the sound page's newest renders come at the stall's end.
@@ -321,9 +323,10 @@ describe("the stream's sound stays at the time it was captured", () => {
       ),
     );
     expect(made.silences).toHaveLength(1);
-    expect(Math.abs(silenceMs(made) - SKIP_MS), 'the silence written against the time not run (ms)').toBeLessThanOrEqual(
-      FRAME_MS,
-    );
+    expect(
+      Math.abs(silenceMs(made) - SKIP_MS),
+      'the silence written against the time not run (ms)',
+    ).toBeLessThanOrEqual(FRAME_MS);
     expect(
       Math.abs(furthest(made)),
       'the render furthest from its own time in the stream (ms)',
