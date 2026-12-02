@@ -99,13 +99,13 @@ test('the Network panel turns it on, pairs a phone by QR code and another by typ
  * scroll box (the nearest box around the offer that scrolls up and down), with that box's height and scroll, and
  * the panel's own top.
  */
-type Sight = {
+interface Sight {
   code: [number, number];
   offer: [number, number];
   box: number;
   scrollTop: number;
   panelTop: number;
-};
+}
 type Sights = typeof globalThis & { pairingSights?: Sight[] };
 
 /**
