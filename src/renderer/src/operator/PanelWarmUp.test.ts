@@ -9,6 +9,7 @@ import {
   PanelKindKeeper,
   PanelWarmUp,
 } from './PanelWarmUp';
+import { StructuralWarmUp, structuralWarmGeometry, structuralWarmSlot } from '../ui/structure-warm-up';
 
 /*
  * The Stream panel's pieces drawn unseen with the LIVE picture's warm-up (Session 60, X21's second part). A graphics
@@ -166,4 +167,69 @@ describe('the primary button’s kind, kept in use', () => {
     expect(KIND_KEEP_MS).toBeGreaterThanOrEqual(5_000);
     expect(KIND_KEEP_MS).toBeLessThanOrEqual(30_000);
   });
+});
+
+describe('structural drawing is made during the real warm-up', () => {
+  it('draws the sheet, focus outline and rounded drag edges outside brightness filters', () => {
+    const html = renderToStaticMarkup(createElement(StructuralWarmUp));
+    expect(html).toContain('data-warm-structure');
+    expect(html).toContain('aria-hidden="true"');
+    expect(html).toContain('inert=""');
+    expect(html).toContain('border-accent');
+    expect(html).toContain('outline');
+    expect(html).toContain('<svg');
+    expect(html).toContain('shadow-overlay');
+    expect(html).not.toMatch(/brightness|opacity:0(?:[;"}]|$)|display:none|visibility:hidden/u);
+    expect(html).not.toContain('<button');
+    expect(html).not.toContain('data-testid');
+  });
+});
+
+describe('structural warm-up draws native operator pixels instead of scaled slide pixels', () => {
+  it('counter-scales the paper so a 196 px search field is still 196 operator pixels', () => {
+    expect(structuralWarmGeometry(1920, 1080, 320, 180)).toEqual({
+      left: 96,
+      top: 96,
+      width: 288,
+      height: 148,
+      transform: 'scale(6, 6)',
+      transformOrigin: '0 0',
+    });
+  });
+
+  it('paints all three Cover and four structural copies for at least two frames in the existing three steady passes', () => {
+    const slots = Array.from({ length: 21 }, (_, frame) => structuralWarmSlot(frame));
+    for (let slot = 0; slot < 7; slot++)
+      expect(slots.filter((seen) => seen === slot).length).toBeGreaterThanOrEqual(2);
+    expect(slots.slice(0, 6)).toEqual([0, 0, 1, 1, 2, 2]);
+    // The painted wide Cover needs its four whole/half places, each for two frames.
+    expect(slots.filter((slot) => slot === 2)).toHaveLength(8);
+  });
+
+  it('places the native grid on whole device pixels even when the LIVE box is between them', () => {
+    const placed = structuralWarmGeometry(1920, 1080, 320, 180, 0.25, 0.5, 2);
+    expect(placed?.left).toBe(97.5);
+    expect(placed?.top).toBe(96);
+  });
+
+  it('draws the actual native search field and a composited RGBA picture beside the rounded feedback', () => {
+    const html = renderToStaticMarkup(createElement(StructuralWarmUp));
+    expect(html).toContain('type="search"');
+    expect(html).toContain('width="320" height="180"');
+    expect(html).toContain('will-change:transform, opacity');
+  });
+});
+
+it('warms the empty playlist’s native dashed rounded border and compact lamp before its first selection', () => {
+  const html = renderToStaticMarkup(createElement(StructuralWarmUp));
+  expect(html).toContain('border-dashed');
+  expect(html).toContain('viewBox="240 470 544 410"');
+});
+
+it('warms the Library’s editable native search decoration without making it reachable', () => {
+  const html = renderToStaticMarkup(createElement(StructuralWarmUp));
+  expect(html).toContain('type="search"');
+  expect(html).toContain('inert=""');
+  // Match the real editable search control; its inert parent keeps the warm copy unreachable.
+  expect(html).not.toContain('readOnly=""');
 });

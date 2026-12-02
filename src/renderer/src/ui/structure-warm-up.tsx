@@ -1,0 +1,592 @@
+import { useId, useLayoutEffect, useRef, useState } from 'react';
+import type { RefObject } from 'react';
+import { createPortal } from 'react-dom';
+import { TextInput } from './Field';
+import { MARK, UnlitLamp } from './Mark';
+import { rowClass } from './ListRow';
+import { BookOpen, FileText, Search, X } from './icons';
+
+const nativePictures = new WeakMap<HTMLCanvasElement, (frame: number) => void>();
+
+/** Resume the stencil-backed canvas pass across an actual self-read before drawing the clipped stroke again. */
+export function paintStructuralCurves(
+  pen: CanvasRenderingContext2D,
+  target: HTMLCanvasElement,
+  ring: Path2D,
+  frame: number,
+): void {
+  pen.fillStyle = frame % 2 === 0 ? 'rgba(60,74,90,0.35)' : 'rgba(61,74,90,0.35)';
+  pen.fill(ring, 'evenodd');
+  // Preserve the original early native image raster before introducing the late resolve dependency.
+  if (structuralWarmSlot(frame) !== 6) return;
+  const stroke = () => {
+    pen.save();
+    pen.beginPath();
+    pen.roundRect(0.5, 0.5, 223, 127, 6);
+    pen.clip();
+    pen.beginPath();
+    pen.moveTo(0, 0);
+    pen.bezierCurveTo(220, 0, 0, 88, 160, 88);
+    pen.lineWidth = 2;
+    pen.strokeStyle = 'rgba(60,74,90,0.99)';
+    pen.stroke();
+    pen.restore();
+  };
+  stroke();
+  // This non-overlapping read of the freshly drawn ring resolves the current pass. An identity copy may vanish.
+  pen.drawImage(target, 252, 24, 8, 8, 8, 96, 8, 8);
+  stroke();
+}
+
+/** Native operator pixels inside the LIVE picture's scaled paper, as the Cover copies use. */
+export function structuralWarmGeometry(
+  width: number,
+  height: number,
+  drawnWidth: number,
+  drawnHeight: number,
+  left = 0,
+  top = 0,
+  ratio = 1,
+): {
+  left: number;
+  top: number;
+  width: number;
+  height: number;
+  transform: string;
+  transformOrigin: string;
+} | null {
+  if (![width, height, drawnWidth, drawnHeight].every((value) => Number.isFinite(value) && value > 0))
+    return null;
+  const pixels = Number.isFinite(ratio) && ratio > 0 ? ratio : 1;
+  const onGrid = (at: number) => Math.round((at + 16) * pixels) / pixels - at;
+  const x = width / drawnWidth;
+  const y = height / drawnHeight;
+  return {
+    left: onGrid(left) * x,
+    top: onGrid(top) * y,
+    width: Math.max(1, drawnWidth - 32),
+    height: Math.max(1, drawnHeight - 32),
+    transform: 'scale(' + String(x) + ', ' + String(y) + ')',
+    transformOrigin: '0 0',
+  };
+}
+
+/** Three native Covers, then four native drawings; the image remains through upload and reuse. */
+export function structuralWarmSlot(frame: number): number {
+  const at = frame % 22;
+  // The painted wide Cover occupies four pairs: part-way/fully in, whole/half a device pixel over.
+  if (at < 4) return Math.floor(at / 2);
+  if (at < 12) return 2;
+  return Math.min(6, 3 + Math.floor((at - 12) / 2));
+}
+
+/** Shares the existing warm-up pulse; the other opaque copies cannot occlude this turn's drawing. */
+export function paintStructuralWarmUp(root: HTMLElement, frame: number): void {
+  const shown = structuralWarmSlot(frame) - 3;
+  // The separately covered window tile must also reach a real partial raster, not a coalesced final turn.
+  for (const canvas of root.querySelectorAll<HTMLCanvasElement>('canvas'))
+    nativePictures.get(canvas)?.(frame);
+  root.querySelectorAll<HTMLElement>('[data-warm-structure-copy]').forEach((copy, index) => {
+    copy.style.visibility = index === shown ? 'visible' : 'hidden';
+    if (index !== shown) return;
+    // The second frame must change raster pixels, not just recompose a cached tile. Native drags also
+    // repaint paths beside a newly updated canvas, which can resume an already resolved MSAA pass.
+    for (const svg of copy.querySelectorAll<SVGElement>('svg'))
+      svg.style.strokeOpacity = frame % 2 === 0 ? '1' : '0.99';
+    for (const canvas of copy.querySelectorAll<HTMLCanvasElement>('canvas')) {
+      const pen = canvas.getContext('2d');
+      if (!pen) continue;
+      pen.fillStyle = frame % 2 === 0 ? '#3c4a5a' : '#3d4a5a';
+      pen.fillRect(0, 0, 2, 2);
+    }
+  });
+}
+
+/** Generated RGBA drawing, plus a separately covered window tile that exercises partial raster and resolve-load. */
+function Picture() {
+  const canvas = useRef<HTMLCanvasElement>(null);
+  const curves = useRef<HTMLCanvasElement>(null);
+  const id = useId();
+  const [picture, setPicture] = useState('');
+  const native = useRef<HTMLDivElement>(null);
+  const emptyNative = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    const pen = canvas.current?.getContext('2d', { alpha: true, willReadFrequently: false });
+    if (!pen) return;
+    pen.fillStyle = 'rgba(60,74,90,0.72)';
+    pen.beginPath();
+    pen.ellipse(160, 90, 152, 82, 0, 0, Math.PI * 2);
+    pen.fill();
+    if (canvas.current) setPicture(canvas.current.toDataURL('image/png'));
+  }, []);
+  useLayoutEffect(() => {
+    const target = curves.current;
+    const pen = target?.getContext('2d', { alpha: true, willReadFrequently: false });
+    if (!target || !pen) return;
+    // The alternate even-odd renderer needs over 50 verbs and an intrinsic area above 256 squared.
+    // Its own texture stays large enough at compact window sizes, while its displayed box stays covered.
+    const ring = new Path2D();
+    for (const radius of [232, 220]) {
+      ring.moveTo(256 + radius, 256);
+      for (let step = 1; step <= 48; step++) {
+        const angle = (step * Math.PI) / 24;
+        const middle = ((step - 0.5) * Math.PI) / 24;
+        const arm = radius / Math.cos(Math.PI / 48);
+        ring.quadraticCurveTo(
+          256 + arm * Math.cos(middle),
+          256 + arm * Math.sin(middle),
+          256 + radius * Math.cos(angle),
+          256 + radius * Math.sin(angle),
+        );
+      }
+      ring.closePath();
+    }
+    const paint = (frame: number) => {
+      paintStructuralCurves(pen, target, ring, frame);
+    };
+    paint(0);
+    nativePictures.set(target, paint);
+    return () => {
+      nativePictures.delete(target);
+    };
+  }, []);
+  useLayoutEffect(() => {
+    const source = canvas.current;
+    const drawing = native.current;
+    const opacityWindow = emptyNative.current;
+    if (!source || !drawing || !opacityWindow) return;
+    let paintedFrame = 0;
+    const paintEmpty = (frame: number) => {
+      const empty = opacityWindow.querySelector<HTMLElement>('[data-warm-empty-surface]');
+      const wisp = empty?.querySelector<SVGElement>('.lamp-wisp');
+      if (!empty || !wisp) return;
+      const scale = Math.max(
+        0,
+        Math.min((opacityWindow.clientWidth - 16) / 224, (opacityWindow.clientHeight - 16) / 128),
+      );
+      const ratio =
+        Number.isFinite(window.devicePixelRatio) && window.devicePixelRatio > 0 ? window.devicePixelRatio : 1;
+      const half = frame % 2 === 0 ? 0 : 0.5 / ratio;
+      Object.assign(empty.style, {
+        opacity: frame % 2 === 0 ? '0.65' : '0.64',
+        transform: `translate(${String(half)}px, ${String(half)}px) scale(${String(scale)})`,
+        visibility: scale > 0 ? 'visible' : 'hidden',
+      });
+      // Frozen native arrival states, advanced by the existing pulse even in Off/reduced motion.
+      // The live empty-state and its wisp have nested opacity surfaces; a static border cannot warm them.
+      Object.assign(wisp.style, {
+        animation: 'none',
+        opacity: frame % 2 === 0 ? '0.55' : '0.54',
+        transformBox: 'fill-box',
+        transformOrigin: '50% 100%',
+        transform: `translateY(${String(half)}px) scaleY(0.8)`,
+        willChange: 'transform, opacity',
+      });
+    };
+    const paint = (frame: number) => {
+      paintedFrame = frame;
+      for (const path of drawing.querySelectorAll<SVGPathElement>('path'))
+        path.style.strokeOpacity = frame % 2 === 0 ? '1' : '0.99';
+      paintEmpty(frame);
+    };
+    const fit = () => {
+      const box = source.getBoundingClientRect();
+      const area = source.closest<HTMLElement>('[data-warm-structure]')?.getBoundingClientRect();
+      if (!area) return;
+      const left = Math.max(area.left + 16, box.left);
+      const top = Math.max(area.top + 16, box.top);
+      const width = Math.max(0, Math.min(224, area.right - 16 - left));
+      const height = Math.max(0, Math.min(128, area.bottom - 16 - top));
+      const place = {
+        left: String(left + window.scrollX) + 'px',
+        top: String(top + window.scrollY) + 'px',
+        width: String(width) + 'px',
+        height: String(height) + 'px',
+        visibility: width > 0 && height > 0 ? 'visible' : 'hidden',
+      };
+      Object.assign(drawing.style, place);
+      Object.assign(opacityWindow.style, place);
+      // Placement mutations can happen after the pulse. Preserve its native paint instead of resetting frame zero.
+      paintEmpty(paintedFrame);
+    };
+    fit();
+    nativePictures.set(source, paint);
+    const changed = new MutationObserver(fit);
+    for (let parent = source.parentElement; parent; parent = parent.parentElement)
+      changed.observe(parent, { attributes: true, attributeFilter: ['style'] });
+    return () => {
+      changed.disconnect();
+      nativePictures.delete(source);
+    };
+  }, [picture]);
+  return (
+    <>
+      {picture &&
+        createPortal(
+          <>
+            <div
+              ref={native}
+              aria-hidden="true"
+              inert
+              data-chip-warm-up=""
+              data-warm-native-window=""
+              style={{
+                position: 'absolute',
+                width: 224,
+                height: 128,
+                zIndex: 40,
+                pointerEvents: 'none',
+                forcedColorAdjust: 'none',
+                visibility: 'hidden',
+              }}
+            >
+              <img
+                src={picture}
+                alt=""
+                style={{ width: '100%', height: '100%', borderRadius: 6, display: 'block' }}
+              />
+              <svg
+                viewBox="0 0 224 128"
+                preserveAspectRatio="none"
+                className="absolute inset-0 h-full w-full"
+              >
+                <defs>
+                  <clipPath id={id}>
+                    <rect x={0.5} y={0.5} width={223} height={127} rx={6} />
+                  </clipPath>
+                </defs>
+                <path d="M0 0C220 0 0 88 160 88" fill="none" stroke="#3c4a5a" strokeWidth={2} />
+                <path
+                  d="M0 0C220 0 0 88 160 88"
+                  fill="none"
+                  stroke="#3c4a5a"
+                  strokeWidth={2}
+                  clipPath={`url(#${id})`}
+                />
+                <path
+                  fill="#3c4a5a"
+                  fillOpacity={0.35}
+                  fillRule="evenodd"
+                  d="M6 0H90Q96 0 96 6V50Q96 56 90 56H6Q0 56 0 50V6Q0 0 6 0Z M6 1H90Q95 1 95 6V50Q95 55 90 55H6Q1 55 1 50V6Q1 1 6 1Z"
+                />
+                <path d="M8 24H88V40H24V72H8Z" fill="#3c4a5a" />
+                <path d="M16 24Q64 0 96 24Q112 64 64 80Q16 64 16 24Z" fill="#3c4a5a" />
+                <text x={0} y={14} fontSize={14} fontWeight={500} fill="#3c4a5a" clipPath={`url(#${id})`}>
+                  Aa
+                </text>
+              </svg>
+              <span
+                style={{
+                  position: 'absolute',
+                  inset: -1,
+                  background: '#000',
+                  opacity: 0.999,
+                  willChange: 'opacity',
+                }}
+              />
+              <span
+                style={{
+                  position: 'absolute',
+                  inset: -2,
+                  background: '#000',
+                  opacity: 0.999,
+                  willChange: 'opacity',
+                }}
+              />
+            </div>
+            <div
+              ref={emptyNative}
+              aria-hidden="true"
+              inert
+              data-chip-warm-up=""
+              data-warm-native-empty=""
+              style={{
+                position: 'absolute',
+                width: 224,
+                height: 128,
+                zIndex: 40,
+                pointerEvents: 'none',
+                forcedColorAdjust: 'none',
+                visibility: 'hidden',
+              }}
+            >
+              <div
+                data-warm-empty-surface=""
+                className="lamp-empty flex flex-col items-center justify-center gap-1 px-3 py-4 text-center text-muted"
+                style={{
+                  position: 'absolute',
+                  left: 8,
+                  top: 8,
+                  width: 224,
+                  height: 128,
+                  transformOrigin: '0 0',
+                  opacity: 0.65,
+                  willChange: 'transform, opacity',
+                  visibility: 'hidden',
+                }}
+              >
+                <UnlitLamp size={44} />
+                <p className="text-sm font-medium text-fg">Aa</p>
+              </div>
+              <span
+                style={{
+                  position: 'absolute',
+                  inset: -1,
+                  background: '#000',
+                  opacity: 0.999,
+                  willChange: 'opacity',
+                }}
+              />
+              <span
+                style={{
+                  position: 'absolute',
+                  inset: -2,
+                  background: '#000',
+                  opacity: 0.999,
+                  willChange: 'opacity',
+                }}
+              />
+            </div>
+          </>,
+          document.body,
+        )}
+      <canvas
+        ref={canvas}
+        width={320}
+        height={180}
+        style={{ position: 'relative', width: 256, height: 144, display: 'block' }}
+      />
+      <canvas
+        ref={curves}
+        width={512}
+        height={512}
+        style={{ position: 'absolute', left: 8, top: 80, width: 128, height: 32, willChange: 'transform' }}
+      />
+      {/* Pixel-aligned crops exercise the subset sampler at full and partial native paint alpha. */}
+      {picture && (
+        <span
+          style={{
+            position: 'absolute',
+            left: 8,
+            top: 8,
+            display: 'flex',
+            width: 128,
+            height: 64,
+            willChange: 'transform',
+          }}
+        >
+          {[1, 0.65].map((alpha) => (
+            <img
+              key={alpha}
+              src={picture}
+              alt=""
+              style={{ width: 64, height: 64, objectFit: 'cover', opacity: alpha }}
+            />
+          ))}
+        </span>
+      )}
+    </>
+  );
+}
+
+/** The same native field, outline and icons as Library; inert and never focused or wired to application state. */
+function Sheet({ surface }: { surface: boolean }) {
+  return (
+    <div
+      className="absolute inset-0 border-y border-line-strong bg-panel text-fg"
+      style={
+        surface
+          ? {
+              opacity: 0.65,
+              transform: 'translate(var(--structure-warm-half, 0.5px), var(--structure-warm-half, 0.5px))',
+              willChange: 'transform, opacity',
+            }
+          : undefined
+      }
+    >
+      <span className="absolute top-0 right-0 left-0 flex h-11 items-center gap-2 border-b border-line px-3">
+        <BookOpen size={16} aria-hidden="true" />
+        Aa
+        <X size={16} aria-hidden="true" className="ml-auto" />
+      </span>
+      <span className="absolute top-12 left-3 flex items-center">
+        <Search size={14} aria-hidden="true" className="absolute left-2" />
+        <TextInput
+          type="search"
+          tabIndex={-1}
+          defaultValue=""
+          spellCheck={false}
+          placeholder="Aa"
+          className="pl-7"
+          style={{ width: 196, outline: '2px solid var(--color-accent)', outlineOffset: 2 }}
+        />
+      </span>
+      <span className="absolute top-24 left-2 flex h-10 w-48 items-center gap-2 rounded-md border border-line bg-panel-2 px-2 text-sm shadow-overlay">
+        <FileText size={18} aria-hidden="true" />
+        Aa
+      </span>
+      {/* Selecting the first empty playlist paints this dashed border and the compact unlit lamp. */}
+      <span className="absolute top-24 left-2 block h-16 w-64 rounded-lg border border-dashed border-line-strong bg-panel">
+        <svg
+          width={44}
+          height={44}
+          viewBox="240 470 544 410"
+          aria-hidden="true"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth={22}
+          strokeLinejoin="round"
+          strokeLinecap="round"
+          className="absolute top-2 left-3 text-faint"
+        >
+          <path d={MARK.bowl} />
+          <path d="M512 690V626" />
+          <path d="M512 600c-22-24 22-40 0-70" strokeWidth={14} opacity={0.6} />
+        </svg>
+        <span className="absolute top-5 left-16 text-sm">Aa</span>
+      </span>
+    </div>
+  );
+}
+
+/**
+ * Paint the actual native-sized controls, opacity surfaces and rounded drag edges in the LIVE box, beneath
+ * its existing black covers and outside their opacity group. The paper's transform is counter-scaled:
+ * a 196 px field or a one-pixel edge must be drawn in operator pixels, not as a tiny part of a 1920 px slide.
+ * The copies share WarmUp's pulse; the image turn spans upload and reuse. Its separately covered window tile
+ * stays inside the same black rectangle and exercises partial raster in the window's native drawing context.
+ */
+export function StructuralWarmUp({ rootRef }: { rootRef?: RefObject<HTMLDivElement | null> }) {
+  const ownRoot = useRef<HTMLDivElement>(null);
+  const root = rootRef ?? ownRoot;
+  const grid = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    const host = root.current;
+    const drawing = grid.current;
+    if (!host || !drawing) return;
+    const fit = () => {
+      const box = host.getBoundingClientRect();
+      const ratio =
+        Number.isFinite(window.devicePixelRatio) && window.devicePixelRatio > 0 ? window.devicePixelRatio : 1;
+      const place = structuralWarmGeometry(
+        host.clientWidth,
+        host.clientHeight,
+        box.width,
+        box.height,
+        box.left,
+        box.top,
+        ratio,
+      );
+      drawing.style.setProperty('--structure-warm-half', String(0.5 / ratio) + 'px');
+      drawing.style.fontFamily = getComputedStyle(document.body).fontFamily;
+      if (!place) return;
+      Object.assign(drawing.style, {
+        left: String(place.left) + 'px',
+        top: String(place.top) + 'px',
+        width: String(place.width) + 'px',
+        height: String(place.height) + 'px',
+        transform: place.transform,
+        transformOrigin: place.transformOrigin,
+      });
+    };
+    fit();
+    paintStructuralWarmUp(host, 0);
+    const resized = new ResizeObserver(fit);
+    resized.observe(host);
+    const changed = new MutationObserver(fit);
+    for (let parent = host.parentElement; parent; parent = parent.parentElement)
+      changed.observe(parent, { attributes: true, attributeFilter: ['style'] });
+    return () => {
+      resized.disconnect();
+      changed.disconnect();
+    };
+  }, [root]);
+  return (
+    <div
+      ref={root}
+      aria-hidden="true"
+      inert
+      data-chip-warm-up=""
+      data-warm-structure=""
+      style={{ position: 'absolute', inset: 0, zIndex: 0, overflow: 'hidden', pointerEvents: 'none' }}
+    >
+      <div
+        ref={grid}
+        className="overflow-hidden rounded-xl"
+        style={{ position: 'absolute', width: 320, height: 180, transformOrigin: '0 0' }}
+      >
+        <div data-warm-structure-copy="" className="absolute inset-0">
+          <Sheet surface={false} />
+        </div>
+        <div
+          data-warm-structure-copy=""
+          className="absolute inset-0 overflow-hidden rounded-md"
+          style={{ clipPath: 'inset(var(--structure-warm-half, 0.5px) round 6px)' }}
+        >
+          <Sheet surface />
+        </div>
+        <div
+          data-warm-structure-copy=""
+          className="absolute inset-0 overflow-hidden rounded-md bg-panel text-fg"
+        >
+          <span
+            className={
+              rowClass({ selected: true }) +
+              ' absolute top-2 left-2 flex h-14 items-center gap-2 px-2 text-sm'
+            }
+            style={{ width: 204, willChange: 'transform' }}
+          >
+            <FileText size={18} aria-hidden="true" />
+            Aa
+          </span>
+          {/* A rounded edge is an even-odd ring too when native outline/clip paint separates its two contours. */}
+          <svg
+            width={204}
+            height={56}
+            viewBox="0 0 204 56"
+            aria-hidden="true"
+            className="absolute bottom-2 left-2 text-accent"
+          >
+            <path
+              fill="currentColor"
+              fillOpacity={0.35}
+              fillRule="evenodd"
+              d="M6 0H198Q204 0 204 6V50Q204 56 198 56H6Q0 56 0 50V6Q0 0 6 0Z M6 1H198Q203 1 203 6V50Q203 55 198 55H6Q1 55 1 50V6Q1 1 6 1Z"
+            />
+          </svg>
+          <span
+            className="pointer-events-none absolute top-2 left-2 h-14 w-[204px] rounded-md border border-accent"
+            style={{
+              opacity: 0.35,
+              transform: 'translateY(calc(var(--structure-warm-half, 0.5px) * -1))',
+              willChange: 'transform, opacity',
+            }}
+          />
+        </div>
+        <div
+          data-warm-structure-copy=""
+          className="absolute inset-0 overflow-hidden rounded-md bg-panel text-fg"
+          style={{ clipPath: 'inset(var(--structure-warm-half, 0.5px) round 6px)' }}
+        >
+          <div
+            className="absolute top-2 left-4 overflow-hidden rounded-md"
+            style={{ width: 224, height: 128 }}
+          >
+            <BookOpen size={28} aria-hidden="true" className="absolute top-0 -left-2" />
+            <Picture />
+            <Search size={28} aria-hidden="true" className="absolute -right-2 bottom-0" />
+          </div>
+          <span
+            className="pointer-events-none absolute inset-0.5 rounded-md border border-accent"
+            style={{
+              opacity: 0.35,
+              transform:
+                'translate(var(--structure-warm-half, 0.5px), var(--structure-warm-half, 0.5px)) scale(1.01)',
+              willChange: 'transform, opacity',
+            }}
+          />
+        </div>
+      </div>
+    </div>
+  );
+}

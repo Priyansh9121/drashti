@@ -1,0 +1,124 @@
+import { describe, expect, it, vi } from 'vitest';
+import { paintStructuralCurves, paintStructuralWarmUp, structuralWarmSlot } from './structure-warm-up';
+
+function drawing() {
+  const colors: string[] = [];
+  const pen = {
+    fillStyle: '',
+    fillRect: vi.fn(() => colors.push(pen.fillStyle)),
+  };
+  const canvas = { getContext: () => pen };
+  const vector = { style: { strokeOpacity: '' } };
+  const copies = Array.from({ length: 4 }, (_, index) => ({
+    style: { visibility: '' },
+    querySelectorAll: (selector: string) =>
+      selector === 'canvas' ? (index === 3 ? [canvas] : []) : selector === 'svg' ? [vector] : [],
+  }));
+  const root = { querySelectorAll: () => copies } as unknown as Parameters<typeof paintStructuralWarmUp>[0];
+  return { root, pen, colors, vector };
+}
+
+describe('structural warm-up exercises a repaint as well as its first raster', () => {
+  it('changes real canvas pixels and native vector paint on both frames of the rounded-image turn', () => {
+    const { root, pen, colors, vector } = drawing();
+    paintStructuralWarmUp(root, 18);
+    const firstStroke = vector.style.strokeOpacity;
+    paintStructuralWarmUp(root, 19);
+    expect(pen.fillRect).toHaveBeenCalledTimes(2);
+    expect(new Set(colors).size).toBe(2);
+    expect(vector.style.strokeOpacity).not.toBe(firstStroke);
+  });
+
+  it('does not mutate hidden canvas content during the separate native Cover turns', () => {
+    const { root, pen } = drawing();
+    for (let frame = 0; frame < 12; frame++) paintStructuralWarmUp(root, frame);
+    expect(pen.fillRect).not.toHaveBeenCalled();
+  });
+});
+
+it('keeps the native rounded image drawn through its upload and a resumed compositor pass', () => {
+  const turns = Array.from({ length: 22 }, (_, frame) => structuralWarmSlot(frame));
+  expect(turns.filter((slot) => slot === 6).length).toBeGreaterThanOrEqual(4);
+});
+
+it('draws the clipped native stroke on both sides of a real canvas read dependency', () => {
+  const calls: { name: string; args: unknown[]; depth: number }[] = [];
+  let depth = 0;
+  const pen = {
+    fillStyle: '',
+    strokeStyle: '',
+    lineWidth: 0,
+    save: () => {
+      depth++;
+    },
+    restore: () => {
+      depth--;
+    },
+    ...Object.fromEntries(
+      ['fill', 'beginPath', 'roundRect', 'clip', 'moveTo', 'bezierCurveTo', 'stroke', 'drawImage'].map(
+        (name) => [
+          name,
+          (...args: unknown[]) => {
+            calls.push({ name, args, depth });
+          },
+        ],
+      ),
+    ),
+  };
+  const target = { width: 512, height: 512 } as HTMLCanvasElement;
+  const ring = {} as Path2D;
+  paintStructuralCurves(pen as unknown as CanvasRenderingContext2D, target, ring, 18);
+  expect(calls[0]).toEqual({ name: 'fill', args: [ring, 'evenodd'], depth: 0 });
+  const read = calls.findIndex((call) => call.name === 'drawImage');
+  const strokes = calls.flatMap((call, index) => (call.name === 'stroke' ? [index] : []));
+  expect(strokes).toHaveLength(2);
+  expect(strokes[0]).toBeLessThan(read);
+  expect(strokes[1]).toBeGreaterThan(read);
+  expect(calls.filter((call) => call.name === 'stroke').map((call) => call.depth)).toEqual([1, 1]);
+  expect(calls.filter((call) => call.name === 'clip')).toHaveLength(2);
+  expect(depth).toBe(0);
+  const [source, sx, sy, sw, sh, dx, dy, dw, dh] = calls[read]?.args ?? [];
+  expect(source).toBe(target);
+  for (const [x, y, w, h] of [
+    [sx, sy, sw, sh],
+    [dx, dy, dw, dh],
+  ]) {
+    expect(x).toBeGreaterThanOrEqual(0);
+    expect(y).toBeGreaterThanOrEqual(0);
+    expect(Number(x) + Number(w)).toBeLessThanOrEqual(target.width);
+    expect(Number(y) + Number(h)).toBeLessThanOrEqual(target.height);
+  }
+  expect(
+    Number(dx) + Number(dw) <= Number(sx) ||
+      Number(sx) + Number(sw) <= Number(dx) ||
+      Number(dy) + Number(dh) <= Number(sy) ||
+      Number(sy) + Number(sh) <= Number(dy),
+  ).toBe(true);
+});
+
+it('keeps the early native image rasters free of the later canvas read dependency', () => {
+  const fill = vi.fn();
+  const drawImage = vi.fn();
+  const stroke = vi.fn();
+  const pen = {
+    fillStyle: '',
+    strokeStyle: '',
+    lineWidth: 0,
+    fill,
+    drawImage,
+    stroke,
+    ...Object.fromEntries(
+      ['save', 'restore', 'beginPath', 'roundRect', 'clip', 'moveTo', 'bezierCurveTo'].map((name) => [
+        name,
+        vi.fn(),
+      ]),
+    ),
+  };
+  const target = { width: 512, height: 512 } as HTMLCanvasElement;
+  const ring = {} as Path2D;
+  for (let frame = 0; frame < 18; frame++)
+    paintStructuralCurves(pen as unknown as CanvasRenderingContext2D, target, ring, frame);
+  expect(fill).toHaveBeenCalledTimes(18);
+  expect(drawImage).not.toHaveBeenCalled();
+  expect(stroke).not.toHaveBeenCalled();
+});

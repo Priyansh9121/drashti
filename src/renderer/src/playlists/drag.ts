@@ -1,5 +1,6 @@
 import type { DragEvent } from 'react';
 import { create } from 'zustand';
+import { beginDragFeedback } from '../ui/structure-motion';
 
 /*
  * Dragging inside the operator window: presentations, media, Shastra
@@ -76,6 +77,7 @@ export function startDrag(e: DragEvent, kind: DragKind, ids: readonly string[]):
     kind === 'slide' && itemId !== undefined && position !== undefined
       ? { itemId, position: Number(position) }
       : null;
+  const stopFeedback = beginDragFeedback(e.currentTarget as HTMLElement);
   useDragging.setState({ on: true });
   // From the library: its sheet stands aside once the drag has started (see `aside`).
   const aside = () => {
@@ -87,6 +89,7 @@ export function startDrag(e: DragEvent, kind: DragKind, ids: readonly string[]):
   // buttons back, and move the rows, before the list reads where it landed), or, should the row it
   // came from be gone, at the next mouse move.
   const over = () => {
+    stopFeedback();
     useDragging.setState({ on: false, aside: false });
     slideRow = null;
     window.removeEventListener('dragover', aside, true);
