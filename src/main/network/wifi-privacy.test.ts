@@ -8,6 +8,7 @@ import { exportKirtanBundle, withKirtanBundle } from '../import/kirtan-bundle';
 import { backupLibrary, LIBRARY_FILE } from '../library/backup';
 import { makeReportFiles, type ReportDiagnosticsInput } from '../report/report-files';
 import { WifiCredentialStore, WIFI_PRIVATE_DIR } from './wifi-credential-store';
+import { standInSecureStorage } from './wifi-secure-storage.test-helper';
 
 const details = {
   ssid: 'Placeholder private wireless',
@@ -23,7 +24,9 @@ describe('Wi-Fi details stay outside the library, exports, backups and diagnosti
     const dbFile = join(root, LIBRARY_FILE);
     const db = openDatabase(dbFile);
     try {
-      expect(await new WifiCredentialStore(root).save(details)).toMatchObject({ ok: true });
+      expect(await new WifiCredentialStore(root, standInSecureStorage().storage).save(details)).toMatchObject(
+        { ok: true },
+      );
       const repo = new PresentationRepo(db);
       const id = repo.insert({
         libraryId: repo.ensureLibrary('Placeholder library'),

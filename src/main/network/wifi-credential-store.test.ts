@@ -16,6 +16,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { WifiCredentialStore, WIFI_PRIVATE_DIR } from './wifi-credential-store';
 import { traceWifiPrivate } from './wifi-private-trace.test-helper';
 import { inspectNativeWifiAccess } from './wifi-windows-acl.test-helper';
+import { standInSecureStorage } from './wifi-secure-storage.test-helper';
 
 const value = {
   ssid: 'Placeholder private Wi-Fi',
@@ -23,6 +24,8 @@ const value = {
   authentication: 'WPA' as const,
   hidden: false,
 };
+/** The system's secure storage, as for stream keys (review S1). */
+const secure = standInSecureStorage().storage;
 let root: string;
 beforeEach(() => {
   root = mkdtempSync(join(tmpdir(), 'drashti-wifi-'));
@@ -31,20 +34,20 @@ afterEach(() => rmSync(root, { recursive: true, force: true }));
 
 describe('remembered Wi-Fi on this OS user’s computer', () => {
   it('reads nothing on a fresh computer, survives a new store, and forgets the file and any temporary copy', async () => {
-    const store = new WifiCredentialStore(root);
+    const store = new WifiCredentialStore(root, secure);
     expect(await store.read()).toEqual({ ok: true, details: null });
     expect(await store.save(value)).toEqual({ ok: true, details: value });
-    expect(await new WifiCredentialStore(root).read()).toEqual({ ok: true, details: value });
+    expect(await new WifiCredentialStore(root, secure).read()).toEqual({ ok: true, details: value });
     const leftover = join(root, WIFI_PRIVATE_DIR, 'details.00000000-0000-4000-8000-000000000001.tmp');
     writeFileSync(leftover, JSON.stringify({ version: 1, details: value }), { mode: 0o600 });
     expect(existsSync(leftover)).toBe(true);
     expect(await store.forget()).toEqual({ ok: true, details: null });
-    expect(await new WifiCredentialStore(root).read()).toEqual({ ok: true, details: null });
+    expect(await new WifiCredentialStore(root, secure).read()).toEqual({ ok: true, details: null });
     expect(readdirSync(join(root, WIFI_PRIVATE_DIR))).toEqual([]);
   });
 
   it('serializes concurrent save, read and forget in request order', async () => {
-    const store = new WifiCredentialStore(root);
+    const store = new WifiCredentialStore(root, secure);
     const saved = store.save(value);
     const read = store.read();
     const cleared = store.forget();
@@ -73,7 +76,7 @@ describe('remembered Wi-Fi on this OS user’s computer', () => {
         Object.defineProperty(process, 'platform', { ...actualPlatform, value: 'win32' });
       }
       vi.stubEnv('PATH', `${shadow}${delimiter}${process.env['PATH'] ?? ''}`);
-      const store = new WifiCredentialStore(root);
+      const store = new WifiCredentialStore(root, secure);
       expect((await store.save(value)).ok).toBe(true);
       expect((await store.read()).ok).toBe(true);
       expect((await store.forget()).ok).toBe(true);
@@ -84,7 +87,7 @@ describe('remembered Wi-Fi on this OS user’s computer', () => {
   });
 
   it('sets native current-user-only permissions before keeping details', async () => {
-    expect((await new WifiCredentialStore(root).save(value)).ok).toBe(true);
+    expect((await new WifiCredentialStore(root, secure).save(value)).ok).toBe(true);
     const dir = join(root, WIFI_PRIVATE_DIR);
     const file = join(dir, 'details.json');
     if (process.platform === 'win32') {
@@ -107,7 +110,7 @@ describe('remembered Wi-Fi on this OS user’s computer', () => {
     try {
       vi.stubEnv('SystemRoot', windows);
       Object.defineProperty(process, 'platform', { ...actualPlatform, value: 'win32' });
-      const reply = await new WifiCredentialStore(root).save(value);
+      const reply = await new WifiCredentialStore(root, secure).save(value);
       expect(reply.ok).toBe(false);
       expect(JSON.stringify(reply).includes(windows)).toBe(false);
       expect(JSON.stringify(reply).includes(value.password)).toBe(false);
@@ -119,14 +122,14 @@ describe('remembered Wi-Fi on this OS user’s computer', () => {
   });
 
   it('refuses invalid input without replacing the previous saved details', async () => {
-    const store = new WifiCredentialStore(root);
+    const store = new WifiCredentialStore(root, secure);
     await store.save(value);
     expect(await store.save({ ...value, authentication: 'enterprise' })).toMatchObject({ ok: false });
     expect(await store.read()).toEqual({ ok: true, details: value });
   });
 
   it('refuses damaged records without returning their contents and can forget them', async () => {
-    const store = new WifiCredentialStore(root);
+    const store = new WifiCredentialStore(root, secure);
     await store.save(value);
     const dir = join(root, WIFI_PRIVATE_DIR);
     writeFileSync(join(dir, readdirSync(dir)[0] ?? 'missing'), `not JSON ${value.password}`);
@@ -141,16 +144,16 @@ describe('remembered Wi-Fi on this OS user’s computer', () => {
     mkdirSync(outside);
     const link = join(root, WIFI_PRIVATE_DIR);
     symlinkSync(outside, link, process.platform === 'win32' ? 'junction' : 'dir');
-    expect(await new WifiCredentialStore(root).save(value)).toMatchObject({ ok: false });
+    expect(await new WifiCredentialStore(root, secure).save(value)).toMatchObject({ ok: false });
     expect(readdirSync(outside)).toEqual([]);
     expect(existsSync(link)).toBe(true);
   });
 
   it('completes the original native private-persistence calls with numeric-only failure evidence', async () => {
     const trace = await traceWifiPrivate(async () => {
-      const store = new WifiCredentialStore(root);
+      const store = new WifiCredentialStore(root, secure);
       if (!(await store.save(value)).ok) return 1;
-      const read = await new WifiCredentialStore(root).read();
+      const read = await new WifiCredentialStore(root, secure).read();
       if (!read.ok || JSON.stringify(read.details) !== JSON.stringify(value)) return 2;
       if (!(await store.forget()).ok) return 3;
       return 0;
@@ -227,7 +230,7 @@ describe('remembered Wi-Fi on this OS user’s computer', () => {
 
   it('bounds event retention while leaving the original missing-record behavior intact', async () => {
     const trace = await traceWifiPrivate(async () => {
-      const store = new WifiCredentialStore(root);
+      const store = new WifiCredentialStore(root, secure);
       for (let index = 0; index < 35; index++) {
         const result = await store.read();
         if (!result.ok || result.details !== null) return 1;
