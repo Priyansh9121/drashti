@@ -194,7 +194,7 @@ describe('the Chat QR', () => {
     expect(service.status().chatInvite).toBeNull();
   });
 
-  it('stops when the operator stops it, and after ten wrong codes; a pairing code still works beside it', () => {
+  it('stops when the operator stops it, never after wrong codes (security NET-5); a pairing code still works beside it', () => {
     const { service } = setup();
     const code = invite(service);
     expect(service.endChatInvite()).toMatchObject({ ok: true });
@@ -209,8 +209,11 @@ describe('the Chat QR', () => {
     const wrong = again === '000000' ? '111111' : '000000';
     for (let i = 0; i < 10; i++)
       expect(service.pair(wrong, `10.0.0.${String(i)}`)).toMatchObject({ ok: false });
-    expect(service.pair(again, PHONE)).toMatchObject({ ok: false });
-    expect(service.status().chatInvite).toBeNull();
+    // Ten wrong codes leave the Chat QR shown (the lead's NET-5 ruling, alpha.27): a phone that scans it still joins.
+    expect(service.status().chatInvite?.code).toBe(again);
+    expect(scan(service, again, '10.0.0.99').device.kind).toBe('chat');
+    expect(service.endChatInvite()).toMatchObject({ ok: true });
+    expect(service.pair(again, PHONE)).toEqual({ ok: false, status: 410, message: CHAT_REFUSAL.ended });
   });
 
   it('takes at most CHAT_PEOPLE_MAX chat phones a day, and says so in plain words', () => {

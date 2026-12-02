@@ -490,8 +490,7 @@ export class NetworkService implements EngineTransport {
     null;
   private pairingTimer: NodeJS.Timeout | null = null;
   /** The Chat QR (alpha.23): a code each phone that scans it pairs by, while it is shown. */
-  private chatInvite: { code: string; expiresAt: number; wrong: number; joins: Map<string, number> } | null =
-    null;
+  private chatInvite: { code: string; expiresAt: number; joins: Map<string, number> } | null = null;
   private chatInviteTimer: NodeJS.Timeout | null = null;
   /** The day's earlier Chat QR codes (review S4): answered "ended", never a wrong try against a live code. */
   private endedChatCodes: string[] = [];
@@ -987,20 +986,17 @@ export class NetworkService implements EngineTransport {
     if (!(offer && sameCode(code, offer.code)) && this.endedChatCodes.some((c) => sameCode(code, c)))
       return { ok: false, status: 410, message: CHAT_REFUSAL.ended };
     if (!offer || !sameCode(code, offer.code)) {
-      for (const shown of [offer, invite]) {
-        if (!shown) continue;
-        shown.wrong++;
-        if (shown.wrong < WRONG_TRIES) continue;
-        if (shown === offer) this.pairing = null;
-        else this.endChatCode();
-        this.deps.log(
-          'warn',
-          shown === offer
-            ? 'Network: a pairing code was dropped after too many wrong tries'
-            : 'Network: the Chat QR’s code was dropped after too many wrong tries',
-        );
-        this.changed();
-        if (shown === invite) this.deps.chatChanged?.();
+      // A wrong code counts against the offered pairing code only (security NET-5, alpha.27). The Chat QR is shown to
+      // the whole hall and a lucky guess buys only a chat seat, so wrong tries never end it: a loop of them could
+      // otherwise take it from everyone. The network's own limit on wrong codes (limits.ts: 30 a minute from everyone,
+      // the right code refused too past it) still bounds guessing either code.
+      if (offer) {
+        offer.wrong++;
+        if (offer.wrong >= WRONG_TRIES) {
+          this.pairing = null;
+          this.deps.log('warn', 'Network: a pairing code was dropped after too many wrong tries');
+          this.changed();
+        }
       }
       return wrong;
     }
@@ -1654,7 +1650,7 @@ export class NetworkService implements EngineTransport {
     let code = newPairingCode();
     while (code === this.pairing?.code || this.endedChatCodes.includes(code)) code = newPairingCode();
     if (this.chatInvite) this.endChatCode();
-    this.chatInvite = { code, expiresAt: this.chatNow() + CHAT_INVITE_TTL_MS, wrong: 0, joins: new Map() };
+    this.chatInvite = { code, expiresAt: this.chatNow() + CHAT_INVITE_TTL_MS, joins: new Map() };
     if (this.chatInviteTimer) clearTimeout(this.chatInviteTimer);
     this.chatInviteTimer = setTimeout(() => {
       this.chatInviteTimer = null;
@@ -1668,7 +1664,7 @@ export class NetworkService implements EngineTransport {
     return { ok: true, status: this.status() };
   }
 
-  /** The Chat QR's code ended (stopped, its time up, too many wrong tries): kept to say so (the day's last few). */
+  /** The Chat QR's code ended (stopped, or its time up; never by wrong codes): kept to say so (the day's last few). */
   private endChatCode(): void {
     if (this.chatInvite) this.endedChatCodes = [...this.endedChatCodes, this.chatInvite.code].slice(-20);
     this.chatInvite = null;
