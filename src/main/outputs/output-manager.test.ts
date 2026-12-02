@@ -384,7 +384,55 @@ describe('OutputManager', () => {
     expect(manager.status()[0]?.notAnswering).toBeUndefined();
   });
 
-  // ---- Audience and Stage (Session 50) ----------------------------------------------------------------------
+  it('a large background losing frames on a screen’s page (s60-video4k3): said while showing, as checked, told only as it changes', () => {
+    screens = [screen('audience', hall), screen('stage', stage)];
+    manager.reconcile();
+    const slow = { mediaId: 'media-1', width: 3840, height: 2160, fps: 59.7, shown: 0.6 };
+    const before = changes;
+    manager.reportSlowVideo('audience', slow);
+    expect(manager.status()[0]).toEqual({
+      screenId: 'audience',
+      state: 'showing',
+      displayId: 2,
+      slowVideo: slow,
+    });
+    expect(manager.status()[1]).toEqual({ screenId: 'stage', state: 'showing', displayId: 3 });
+    expect(changes).toBe(before + 1);
+    // The same in each report (every 2 s): nothing told again.
+    manager.reportSlowVideo('audience', { ...slow });
+    expect(changes).toBe(before + 1);
+    // A report without it (its page loaded again), or one that fails the check: none, told once.
+    manager.reportSlowVideo('audience', undefined);
+    expect(manager.status()[0]).toEqual({ screenId: 'audience', state: 'showing', displayId: 2 });
+    expect(changes).toBe(before + 2);
+    for (const bad of [
+      { ...slow, name: 'Sabha opening 4K' },
+      { ...slow, mediaId: '../../etc' },
+      { ...slow, shown: 2 },
+      'media-1',
+      null,
+    ]) {
+      manager.reportSlowVideo('audience', bad);
+      expect(manager.status()[0]?.slowVideo, JSON.stringify(bad)).toBeUndefined();
+    }
+    expect(changes).toBe(before + 2);
+    // Stopped by the watchdog: not said meanwhile; back, said again.
+    manager.reportSlowVideo('audience', slow);
+    manager.setStopped('audience', true);
+    expect(manager.status()[0]).toEqual({ screenId: 'audience', state: 'stopped', displayId: 2 });
+    manager.setStopped('audience', false);
+    expect(manager.status()[0]?.slowVideo).toEqual(slow);
+    // A window closed (turned off) forgets it: turned on again, it starts afresh.
+    screens = [screen('audience', hall, false), screen('stage', stage)];
+    manager.reconcile();
+    screens = [screen('audience', hall), screen('stage', stage)];
+    manager.reconcile();
+    expect(manager.status()[0]).toEqual({ screenId: 'audience', state: 'showing', displayId: 2 });
+    // Nothing else changed: one window each, the audience's made again as it was turned on.
+    expect(live()).toEqual(['stage@3', 'audience@2']);
+  });
+
+  // ---- Audience and Stage (Session 50)----------------------------------------------------------------------
 
   const fill = display(4, 'Switcher fill', 5280);
   const key = display(5, 'Switcher key', 7200);

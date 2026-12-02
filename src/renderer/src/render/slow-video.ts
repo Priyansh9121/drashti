@@ -1,3 +1,5 @@
+import type { ScreensSnapshot } from '../../../shared/screens';
+
 /*
  * A large background losing frames on this computer (s60-video4k3, alpha.27): a 4K video this computer decodes without
  * its graphics chip can show far fewer frames than it has, even as the one copy playing. Each playing copy of a picture
@@ -132,4 +134,19 @@ export function setSlowVideoTeller(tell: ((slow: SlowVideo) => void) | null): vo
 /** Who is told now, if anyone (render/slow-video-watch.ts watches only while someone is). */
 export function slowVideoTeller(): ((slow: SlowVideo) => void) | null {
   return teller;
+}
+
+/**
+ * What this computer's own screens say now of a large background losing frames on their pages (their output reports,
+ * checked by Main: shared/screens.ts slowVideoIn): only a screen of this computer that is showing. For the operator
+ * window, which tells its notice of each as of its own copies (screens/screens-store.ts).
+ */
+export function slowVideosHere(snapshot: ScreensSnapshot | null | undefined): SlowVideo[] {
+  if (!snapshot) return [];
+  const here = new Set(
+    snapshot.groups.flatMap((group) => group.screens.filter((s) => s.nodeId === null).map((s) => s.id)),
+  );
+  return snapshot.status.flatMap((status) =>
+    status.state === 'showing' && status.slowVideo && here.has(status.screenId) ? [status.slowVideo] : [],
+  );
 }

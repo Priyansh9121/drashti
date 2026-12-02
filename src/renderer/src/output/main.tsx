@@ -3,7 +3,8 @@ import { createRoot } from 'react-dom/client';
 import '../render/fonts.css';
 import '../styles/app.css';
 import { groupLookIn } from '../../../shared/looks';
-import type { OutputWarmUpEnd } from '../../../shared/screens';
+import type { OutputWarmUpEnd, SlowVideoReport } from '../../../shared/screens';
+import { setSlowVideoTeller } from '../render/slow-video';
 import { blends, nothingSet, shownQuad, warpKeepsAxes, warpTransform } from '../../../shared/screen-geometry';
 import { stageDrawsHall, stageShows } from '../../../shared/stage-layouts';
 import { connectEngine, useEngine } from '../engine/engine-store';
@@ -121,6 +122,12 @@ let firstPaintNow: { rev: number; wallAt: number } | null = null;
 let warmUpNow: OutputWarmUpEnd | null = null;
 /** Send this page's report now (set by useFrameReports while it runs). */
 let reportNow: () => void = () => undefined;
+/** A large background found losing frames on this page (s60-video4k3, render/slow-video.ts), sent with each report. */
+let slowVideoNow: SlowVideoReport | null = null;
+setSlowVideoTeller((slow) => {
+  slowVideoNow = slow;
+  reportNow();
+});
 const late: number[] = [];
 
 /**
@@ -155,6 +162,7 @@ function useFrameReports(refreshHz: number, drawing: boolean) {
           missingFonts,
           firstPaint: firstPaintNow,
           warmUp: warmUpNow,
+          slowVideo: slowVideoNow,
         })
         .catch(() => undefined);
     };

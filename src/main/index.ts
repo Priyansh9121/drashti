@@ -8388,6 +8388,8 @@ function start(): void {
       // A font found missing (or there now): the dashboard says so.
       if (missingFonts.join('|') !== before) nodes.localOutputsChanged();
       heartbeat.report(screenId, r.paintedRev, r.warming === true);
+      // A large background losing frames there (s60-video4k3): checked by the manager, told on only as it changes.
+      manager.reportSlowVideo(screenId, (raw as { slowVideo?: unknown } | null)?.slowVideo);
       // Reporting from a page loaded since it was given up on: it draws again.
       if (loadedSinceStopped.has(screenId)) manager.setStopped(screenId, false);
       // A page whose picture failed, having painted a change since its last failure (its boundary draws the scene
