@@ -107,6 +107,8 @@ function setup(
     /** The log's lines, for a test that reads them. */
     logs?: string[];
     notices?: string[];
+    /** The playlists a phone reads and puts up from in Pro Mode (NET-8 reads by them, where it is in). */
+    phoneLists?: NetworkDeps['phoneLists'];
   } = {},
 ) {
   const db = openDatabase(':memory:');
@@ -234,6 +236,7 @@ function setup(
       options.lockEverything === true || (options.locked === true && simpleModeRefusesWhole(channel)),
     // Simple Mode as a phone's request is weighed (Session 55, the owner's answer of 30 Oct 2026).
     simple: () => (options.locked === true ? ONE : null),
+    ...(options.phoneLists ? { phoneLists: options.phoneLists } : {}),
     changed: (s) => statuses.push(s),
     notice: (text) => options.notices?.push(text),
     log: (_level, line) => {
@@ -1534,8 +1537,10 @@ it('shows the general paired-device notice from its worker without changing netw
  * A library change as the phones hear it (alpha.27, the lead's ruling on F1): it names the presentations that changed
  * (QA24-PHONE-C), never one a phone may not read. Each it names is one a phone's own read of it answers, by the rule
  * that read is weighed by, whatever the rule is: Simple Mode reads none; with NET-8 (security, alpha.27) Pro Mode
- * reads those an active playlist lists and the one live. This setup gives no phoneLists (the X15 pin's case): with
- * NET-8 in, only the live one reads, and only it is named.
+ * reads those an active playlist lists and the one live. And when a phone may not read one of them now, the hint names
+ * none (review3's S2, the lead's 02:05 fallback): the phones then read all their rows again, so none keeps a copy of
+ * that presentation as it was. The first two give no phoneLists (the X15 pin's case): with NET-8 in, only the live one
+ * reads.
  */
 describe('a library change as the phones hear it', () => {
   const NAMED = ['placeholder-listed', 'placeholder-loose', 'placeholder-live'];
@@ -1553,8 +1558,18 @@ describe('a library change as the phones hear it', () => {
     source: null,
   });
 
-  function listening(locked: boolean) {
-    const t = setup({ locked, presentation: (id) => deck(id) });
+  function listening(
+    locked: boolean,
+    more: {
+      phoneLists?: NetworkDeps['phoneLists'];
+      presentation?: NetworkDeps['reads']['presentation'];
+    } = {},
+  ) {
+    const t = setup({
+      locked,
+      presentation: more.presentation ?? ((id) => deck(id)),
+      ...(more.phoneLists ? { phoneLists: more.phoneLists } : {}),
+    });
     const phone = t.devices.add({
       name: 'Placeholder phone',
       kind: 'remote',
@@ -1564,38 +1579,83 @@ describe('a library change as the phones hear it', () => {
     t.service.setOn(true);
     t.fromWorker({ type: 'started', result: { ok: true, port: 8740 } });
     t.sent.length = 0;
+    /** The phone's own read of a presentation. */
+    const read = (presentationId: string) =>
+      t.service.answer({ address: PHONE, deviceId: phone.id, op: 'presentation', args: { presentationId } });
     /** Those of `ids` a phone's own read answers. */
-    const readable = (ids: readonly string[]) =>
-      ids.filter(
-        (presentationId) =>
-          t.service.answer({
-            address: PHONE,
-            deviceId: phone.id,
-            op: 'presentation',
-            args: { presentationId },
-          }).status === 200,
-      );
-    return { t, readable };
+    const readable = (ids: readonly string[]) => ids.filter((id) => read(id).status === 200);
+    return { t, read, readable };
   }
 
-  it('names none in Simple Mode, where a phone reads no presentation', () => {
+  it('names none in Simple Mode, where a phone reads no presentation: the hint goes out unnamed', () => {
     const { t, readable } = listening(true);
     expect(readable(NAMED)).toEqual([]);
     t.service.hint('presentations', NAMED);
-    expect(t.sent).toEqual([{ type: 'hint', what: 'presentations', ids: [] }]);
+    expect(t.sent).toEqual([{ type: 'hint', what: 'presentations' }]);
   });
 
-  it('names in Pro Mode only those a phone may read, and a change that names none as naming none', () => {
+  it('names in Pro Mode those that changed when a phone may read every one, and otherwise none', () => {
     const { t, readable } = listening(false);
     const may = readable(NAMED);
     expect(may).toContain('placeholder-live');
+    t.service.hint('presentations', ['placeholder-live']);
     t.service.hint('presentations', NAMED);
     t.service.hint('presentations');
     t.service.hint('playlists');
     expect(t.sent).toEqual([
-      { type: 'hint', what: 'presentations', ids: may },
+      // The live one reads under either rule: named.
+      { type: 'hint', what: 'presentations', ids: ['placeholder-live'] },
+      // Every one readable (no NET-8): named; one not (NET-8, none listed): unnamed.
+      { type: 'hint', what: 'presentations', ...(may.length === NAMED.length ? { ids: NAMED } : {}) },
       { type: 'hint', what: 'presentations' },
       { type: 'hint', what: 'playlists' },
     ]);
+  });
+
+  it('leaves a phone no stale copy of a presentation taken out of every playlist, edited, and put back (review3’s S2)', () => {
+    const P = 'placeholder-relisted';
+    let listed = true;
+    let words = 'its first words';
+    const { t, read, readable } = listening(false, {
+      phoneLists: { activePlaylist: () => true, plays: (id: string) => id === P && listed },
+      presentation: (id) => ({ ...deck(id), name: `Placeholder ${id}: ${words}` }),
+    });
+    /**
+     * A phone's copies of its rows' presentations, as phone-tools-store.ts keeps them: a presentations hint lets go of
+     * those it names, or of all when it names none (forgetDocs); a row shown reads only one it has no copy of.
+     */
+    const copies = new Map<string, string>();
+    const hears = () => {
+      for (const m of t.sent.splice(0)) {
+        if (m.type !== 'hint') continue;
+        // Never named to a phone that may not read it (the ruling).
+        if (m.ids) expect(readable(m.ids)).toEqual(m.ids);
+        if (m.what !== 'presentations') continue;
+        if (m.ids === undefined) copies.clear();
+        else for (const id of m.ids) copies.delete(id);
+      }
+    };
+    const shows = (id: string) => {
+      if (!copies.has(id)) {
+        const answer = read(id);
+        if (answer.status === 200)
+          copies.set(id, (answer.body as { presentation: PresentationDoc }).presentation.name);
+      }
+      return copies.get(id);
+    };
+    expect(shows(P)).toBe(`Placeholder ${P}: its first words`);
+    // 1. Taken out of every playlist, and not live.
+    listed = false;
+    t.service.hint('playlists');
+    hears();
+    // 2. Edited while no playlist lists it: its verses changed, so its slides are others.
+    words = 'its words edited';
+    t.service.hint('presentations', [P]);
+    hears();
+    // 3. Put back in a playlist: its row shows it as it is now, never the copy from before the edit.
+    listed = true;
+    t.service.hint('playlists');
+    hears();
+    expect(shows(P)).toBe(`Placeholder ${P}: its words edited`);
   });
 });

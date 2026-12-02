@@ -921,15 +921,17 @@ export class NetworkService implements EngineTransport {
 
   /**
    * Lists the remotes show have changed (playlists, presentations, templates...); with 'presentations', `ids` names
-   * those that changed when Drashti can (QA24-PHONE-C: a phone reads again only those of its rows), and of those only
-   * the ones a phone may read (alpha.27, the lead's ruling on F1): none left, the phones still read their lists again.
+   * those that changed when Drashti can (QA24-PHONE-C: a phone reads again only those of its rows), and only when a
+   * phone may read every one of them (alpha.27, the lead's ruling on F1): one it may not read now is never named, and
+   * the hint then names none (review3's S2, the ruling's fallback), so a phone lets go of every copy it has. Named
+   * without that one, the phone would keep its copy as it was, and its row, back in a playlist, would show it.
    */
   hint(what: NetworkChange, ids?: readonly string[]): void {
     if (this.worker && this.serverState === 'listening')
       this.worker.send({
         type: 'hint',
         what,
-        ...(ids ? { ids: ids.filter((id) => this.phoneMayRead(id)) } : {}),
+        ...(ids?.every((id) => this.phoneMayRead(id)) ? { ids: [...ids] } : {}),
       });
   }
 
