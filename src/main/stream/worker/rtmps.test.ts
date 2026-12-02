@@ -258,6 +258,7 @@ describe.each(builds)('going live over RTMPS with FFmpeg $label', ({ path }) => 
 });
 
 describe.skipIf(!ffmpegHere(ffmpeg))('several places at once (Session 28)', () => {
+  // Waits 40+30+30+40+10 s and sleeps 2+1 s: 153 s at worst; 180 s leaves 27 s to set up (encoder pick) and end.
   it('one encode goes to a plain RTMP place and an RTMPS one; the first dropping leaves the other, the encoder and the recording going, and it comes back by itself', async () => {
     dir = mkdtempSync(join(tmpdir(), 'drashti-several-'));
     const authority = makeAuthority();
@@ -338,5 +339,5 @@ describe.skipIf(!ffmpegHere(ffmpeg))('several places at once (Session 28)', () =
     expect(logs.filter((l) => l.startsWith('Encoding started'))).toHaveLength(1);
     expect(statSync(join(dir, 'recording.mkv')).size).toBeGreaterThan(1000);
     expect(logs.join('\n')).not.toContain(KEY);
-  }, 150_000);
+  }, 180_000);
 });
