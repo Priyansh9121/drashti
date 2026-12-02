@@ -157,6 +157,7 @@ import type {
 } from './stream';
 import type { SavePictureResult, SaveStillResult } from './media';
 import type { DeviceKind, NetworkResult, NetworkStatus } from './network';
+import type { WifiJoinDetails, WifiJoinResult } from './wifi-qr';
 import type { OscResult, OscSettings, OscStatus } from './osc';
 import type { NodesResult, NodesStatus, NodeView, NodeViewResult, ScreenThumb } from './nodes';
 import type { AnnouncementResult, AnnouncementsView } from './announcements';
@@ -1369,6 +1370,11 @@ export const IPC = {
     /** main -> the Access List: the list answered (or could not be asked). */
     changed: 'accesslist:changed',
   },
+  wifiJoin: {
+    read: 'wifi:read',
+    save: 'wifi:save',
+    forget: 'wifi:forget',
+  },
   network: {
     /** The local network's state: on or off, its addresses, the paired devices (operator window only). */
     status: 'network:status',
@@ -2298,6 +2304,9 @@ export interface InvokeContract {
   [IPC.accessList.changeMode]: { args: [gmail: string, mode: AccessMode]; result: AccessListResult };
   [IPC.accessList.note]: { args: [gmail: string, note: string]; result: AccessListResult };
   [IPC.accessList.exportCsv]: { args: [gmails: string[]]; result: AccessListSaved };
+  [IPC.wifiJoin.read]: { args: []; result: WifiJoinResult };
+  [IPC.wifiJoin.save]: { args: [details: WifiJoinDetails]; result: WifiJoinResult };
+  [IPC.wifiJoin.forget]: { args: []; result: WifiJoinResult };
   [IPC.network.status]: { args: []; result: NetworkStatus };
   [IPC.network.setOn]: { args: [on: boolean]; result: NetworkResult };
   [IPC.network.setPort]: { args: [port: number]; result: NetworkResult };

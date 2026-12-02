@@ -2,7 +2,9 @@ import { WORDS_IF_NARROWER } from '../operator/top-bar';
 import { cx } from '../ui/cx';
 import { Smartphone } from '../ui/icons';
 import { useAnnouncements } from './announcements-store';
-import { useNetwork } from './network-store';
+import { openNetwork, useNetwork } from './network-store';
+import { useMode } from '../operator/mode-store';
+import { NetworkPanel } from './NetworkPanel';
 
 /**
  * While the network is on, the operator window always says so, with how many
@@ -25,6 +27,8 @@ export function NetworkBadge({
   compact?: boolean;
 }) {
   const status = useNetwork((s) => s.status);
+  const simple = useMode((s) => s.mode === 'simple');
+  const open = useNetwork((s) => s.open);
   const waiting = useAnnouncements((s) => s.view?.waiting.length ?? 0);
   if (!status?.on) return null;
   const failed = status.state === 'failed';
@@ -36,7 +40,7 @@ export function NetworkBadge({
         ? ' · 1 announcement waiting'
         : ` · ${String(waiting)} announcements waiting`;
   const words = compact ? WORDS_IF_NARROWER : undefined;
-  return (
+  const badge = (
     <span
       role="status"
       data-testid="network-badge"
@@ -59,5 +63,20 @@ export function NetworkBadge({
         </span>
       )}
     </span>
+  );
+  if (!simple) return badge;
+  return (
+    <>
+      <button
+        type="button"
+        aria-label="Show Wi-Fi join QR"
+        title="Show Wi-Fi join QR"
+        className="min-h-6 min-w-6 shrink-0 rounded-sm text-left"
+        onClick={openNetwork}
+      >
+        {badge}
+      </button>
+      {open && <NetworkPanel />}
+    </>
   );
 }

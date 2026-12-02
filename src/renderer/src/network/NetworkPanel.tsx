@@ -22,6 +22,8 @@ import { closeNetwork, networkAction, useNetwork } from './network-store';
 import { AddFilesSection } from './AddFilesSection';
 import { ChatInviteSection } from '../chat/ChatInvite';
 import { QrCode } from './QrCode';
+import { WifiJoinCard } from './WifiJoinCard';
+import { useMode } from '../operator/mode-store';
 import { REPORT_PRIVATE_ATTR } from '../../../shared/report-private';
 
 /*
@@ -121,7 +123,7 @@ function Pairing({ status }: { status: NetworkStatus }) {
   if (status.state !== 'listening')
     return (
       <section className="space-y-2">
-        <SectionTitle>Pair a device</SectionTitle>
+        <SectionTitle>2. Pair a device</SectionTitle>
         <p className="text-sm text-muted">Turn the network on to pair a phone or tablet.</p>
       </section>
     );
@@ -129,7 +131,7 @@ function Pairing({ status }: { status: NetworkStatus }) {
     const left = Math.max(0, Math.ceil((offer.expiresAt - now) / 1000));
     return (
       <section className="space-y-3" data-testid="pairing-offer">
-        <SectionTitle>Pair “{offer.name}”</SectionTitle>
+        <SectionTitle>2. Pair “{offer.name}”</SectionTitle>
         <div className="flex flex-wrap items-center gap-4">
           <QrCode text={offer.url} label={`QR code that pairs a ${DEVICE_KIND_LABEL[offer.kind]} device`} />
           <div className="min-w-0 space-y-2">
@@ -157,7 +159,7 @@ function Pairing({ status }: { status: NetworkStatus }) {
   }
   return (
     <section className="space-y-3">
-      <SectionTitle>Pair a device</SectionTitle>
+      <SectionTitle>2. Pair a device</SectionTitle>
       <Field label="Name (optional)" hint="So you can tell devices apart: “Lead singer’s tablet”.">
         <TextInput
           value={name}
@@ -365,6 +367,7 @@ function Poster({ status }: { status: NetworkStatus }) {
 }
 
 export function NetworkPanel() {
+  const pro = useMode((s) => s.mode === 'pro');
   const status = useNetwork((s) => s.status);
   const error = useNetwork((s) => s.error);
   return (
@@ -383,7 +386,13 @@ export function NetworkPanel() {
           {error}
         </Notice>
       )}
-      {status && (
+      <WifiJoinCard editable={pro} />
+      {!pro && (
+        <p className="text-sm text-muted">
+          2. Pair with Drashti separately in Pro Mode. Existing paired phones keep their usual permissions.
+        </p>
+      )}
+      {pro && status && (
         <>
           <OnOff status={status} />
           <Pairing status={status} />
