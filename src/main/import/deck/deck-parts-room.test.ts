@@ -316,6 +316,37 @@ describe('a part with no name of its own is named after the operator’s file, n
     ]);
   });
 
+  it('a part whose name is only characters no disk takes: named after a long operator’s file, still a name a disk takes', async () => {
+    // A Gujarati deck's name near the 255 bytes Linux's disks allow a name: 250 bytes, 94 UTF-16 units. Put whole
+    // beside " video 1.mp4" it is 262 bytes and 106 units: ext4 refuses it (ENAMETOOLONG); a Mac's APFS and Windows'
+    // NTFS take it, longer than a shape's own name is ever kept.
+    const long = `${'સવારની સભા '.repeat(8)}સવારની`;
+    expect(Buffer.byteLength(`${long}.pptx`)).toBe(255);
+    const read = {
+      slides: [
+        {
+          hidden: false,
+          deck: {
+            media: [{ kind: 'video', name: '?', part: VIDEO, link: null, poster: null }],
+            steps: [],
+            transition: null,
+          },
+        },
+      ],
+    } as unknown as PptxDeck;
+    const files = await deckMediaFiles(unnamedDeck(STORED), read, dir, `${long}.pptx`);
+    const names = readdirSync(dir);
+    expect(names).toHaveLength(1);
+    expect(files).toEqual([join(dir, names[0] ?? '')]);
+    const name = names[0] ?? '';
+    expect(name.startsWith('સવારની સભા')).toBe(true);
+    expect(name.endsWith('.mp4')).toBe(true);
+    // Cut as a shape's own name is (80 units), so it fits every disk's limit, with room for " 2" beside a twin.
+    expect(name.length).toBeLessThanOrEqual(80 + '.mp4'.length);
+    expect(Buffer.byteLength(name)).toBeLessThan(255);
+    expect(name).not.toMatch(/[\\/:*?"<>|]/u);
+  });
+
   it('a video with a name of its own keeps it, and its poster with it, as before', async () => {
     await deckMediaFiles(unnamedDeck(STORED), unnamed('Opening'), dir, 'Sunday service.pptx');
     expect(readdirSync(dir).sort()).toEqual([
