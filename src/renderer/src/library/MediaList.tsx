@@ -38,6 +38,7 @@ import {
   useBoxSelect,
 } from '../ui/select-many';
 import { clickMedia, loadMedia, setDropOnly, shownMedia, useMedia } from './library-store';
+import { mediaView } from './list-views';
 import { VideoInputsSection } from '../video-inputs/VideoInputsSection';
 import { dayWords } from '../../../shared/play-history';
 
@@ -301,7 +302,7 @@ function MediaFiles({ platform }: { platform: string }) {
   useListMotion(
     listRef,
     media.map((m) => m.id),
-    'media',
+    mediaView(dropOnly),
   );
   const [view, setView] = useState({ top: 0, height: 800 });
   // The chosen row is taller while a playlist is open: Add to playlist has a line under it.

@@ -19,6 +19,7 @@ import {
 import { ShastraPanel } from '../shastra/ShastraPanel';
 import { SearchResults } from '../library/SearchResults';
 import { applyFilters, filtering, KirtanFilters, toggleFilters, useFilters } from '../library/KirtanFilters';
+import { presentationsView } from '../library/list-views';
 import { newFromWords } from '../library/words-store';
 import { MediaList } from '../library/MediaList';
 import { ADD_LINE_HEIGHT, AddToPlaylistButton, rowMenu, usePlaylistOpen } from '../playlists/AddToPlaylist';
@@ -242,7 +243,7 @@ export function PresentationList({ platform }: { platform: string }) {
   useListMotion(
     listRef,
     presentations.map((p) => p.id),
-    `${tab}:${String(searching)}`,
+    presentationsView(tab, searching, filters),
   );
   const help = useWhatIsThis('library');
   const extras = useExtras((s) => s.on);
