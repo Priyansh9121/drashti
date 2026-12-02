@@ -82,12 +82,12 @@ afterEach(() => vi.unstubAllGlobals());
 
 // One render of the Library sheet, which uses it.
 const SheetRender = () => {
-  hooks.at = 0;
   useSheetMotion(false);
 };
 
 /** The Library sheet drawn: its element in useSheetMotion's ref, and the effect that plays its exit as it goes. */
 function open() {
+  hooks.at = 0;
   SheetRender();
   const [ref] = hooks.refs;
   // [0] is its arrival (not under test); [1] plays its exit.
