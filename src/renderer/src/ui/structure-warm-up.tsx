@@ -89,14 +89,19 @@ export function structuralWarmSlot(frame: number): number {
 
 /**
  * The LIVE warm-up's native drawing turns through its during step (render/WarmUp.tsx), one a drawn frame, counted across
- * its frames. `decoded(after)`, at the pictures' decode with at least `after` frames still to come, says how many bounded
- * frames to draw before them.
+ * its frames. They start again at the pictures' decode: `decoded(after)`, with at least `after` frames still to come, says
+ * how many bounded frames to draw before them so that the turns after the decode make one whole cycle at the least.
+ * Every native Cover and drawing then has its turns with the pictures decoded, as in C every Cover had its own in every
+ * steady pass, however many frames the first pass took (review S1 of s60-motion).
  */
 export function structuralWarmTurns(): { next: () => number; decoded: (after: number) => number } {
   let turn = 0;
   return {
     next: () => turn++,
-    decoded: () => 0,
+    decoded: (after) => {
+      turn = 0;
+      return Math.max(0, STRUCTURAL_WARM_TURNS - after);
+    },
   };
 }
 

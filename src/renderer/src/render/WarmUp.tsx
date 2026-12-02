@@ -1330,7 +1330,8 @@ export function WarmUp({
         ];
         await Promise.all(drawn.map((img) => img.decode().catch(() => undefined)));
         if (!warming()) return;
-        // The fewest frames still to come: the two steady passes at their quickest (frames-on-time.ts).
+        // The native turns start again, and make a whole cycle with the pictures decoded: bounded frames before the two
+        // steady passes, as many as those would lack at their quickest (frames-on-time.ts); caps stay the same.
         const more = turns.decoded(2 * (STEADY_FRAMES + 1));
         if (page === 'live' && uiParent && more > 0) {
           await boundedFrames(more);
