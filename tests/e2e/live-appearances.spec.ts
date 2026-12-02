@@ -208,6 +208,9 @@ test('native hide pauses live surfaces even while page visibility stays visible,
     await expect(win.locator('html')).toHaveAttribute('data-window-visible', 'yes');
     await expect(win.locator('html')).toHaveAttribute('data-chip', 'yes');
     await expect.poll(() => state(win)).toBe('moving');
+    // The steady state this test is about: LIVE's start-up warm-up over (seconds on CI; WarmUp.tsx), so the hide never
+    // races its frames. The same wait as deck-cover-pipelines.spec.ts:155.
+    await expect.poll(() => win.locator('[data-testid="live-preview"] [data-warm-up]').count()).toBe(0);
     /** Each surface clock: its play state, whether that is still pending, and its time (ms). */
     const clocks = () =>
       win.evaluate(() =>
