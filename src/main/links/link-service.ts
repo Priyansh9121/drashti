@@ -24,6 +24,7 @@ import {
   MAX_ZIP_FILES,
   NOT_TAKEN_REASON,
   qualityChoice,
+  savedKind,
   sideOf,
   takenKind,
   waitingKind,
@@ -36,6 +37,7 @@ import { choiceWords } from './youtube';
 import { captionSuffix, saveCaptions } from './caption-files';
 import type { YtDlpLaunch } from './youtube-run';
 import { killTree } from './youtube-tools';
+import { markFromInternet } from './zone';
 import type { FolderFile } from '../playlists/folder-playlist';
 import { kindRank, partsInFolderOrder } from '../../shared/folder-order';
 
@@ -131,6 +133,8 @@ export interface LinkServiceDeps {
   }): { id: string; name: string } | null;
   /** Its PDFs and pictures, imported by the one button: each at the end of its folder's part. How many. */
   addToFolderPlaylist?(input: { playlistId: string; runId: string; files: FolderFile[] }): number;
+  /** Marks a saved file as from the internet before it takes its name (X07: zone.ts; tests: a spy). */
+  markFromInternet?(file: string): Promise<unknown>;
 }
 
 type DownloadFolder = { ok: true; folder: string; fallback: boolean } | { ok: false; message: string };
@@ -169,6 +173,9 @@ function namesIn(dir: string): string[] {
 }
 
 const KIND_WORD: Record<LinkKind, string> = { dropbox: 'Dropbox', youtube: 'YouTube' };
+
+/** A Dropbox file a link saves at all (X07, C): of a kind it takes in or keeps waiting, by its name as written. */
+const savesFile = (name: string) => savedKind(safeName(name, ''));
 
 const RETRYABLE = new Set([
   'busy',
@@ -701,6 +708,11 @@ export class LinkService {
       return;
     }
     const choice = picked?.ok ? picked.choice : null;
+    // X07 (C): a Dropbox file of a kind a link does not save is never fetched.
+    if (!video && this.checked?.shape === 'file' && !savesFile(this.state.look?.name ?? '')) {
+      await this.failed(NOT_TAKEN_REASON, 'kind');
+      return;
+    }
     const stillChecking = () => this.automatic === automatic && this.state.phase === 'looking';
     try {
       const ready = await this.folderForPaste();
@@ -885,6 +897,8 @@ export class LinkService {
     const look = this.state.look;
     if (!checked || !look) return this.refuse('Paste a link first.');
     if (look.video) return this.youtubeDownload(checked.url, look.video, choice, prepared);
+    // X07 (C): a Dropbox file of a kind a link does not save is never fetched.
+    if (checked.shape === 'file' && !savesFile(look.name)) return this.refuse(NOT_TAKEN_REASON);
     const ready = prepared ?? this.folderForManualDownload();
     if (!ready.ok) return this.refuse(ready.message);
     const { folder, fallback } = ready;
@@ -1056,6 +1070,7 @@ export class LinkService {
         downloadName(this.automatic?.options.name, look.name, `.${ext}`),
         tracks.map(captionSuffix),
       );
+      await this.mark(m.file);
       await rename(m.file, target);
       if (tracks.length && look.video && this.checked) {
         const matches = (a: (typeof tracks)[number], b: (typeof tracks)[number]) =>
@@ -1160,13 +1175,19 @@ export class LinkService {
       });
       return;
     }
+    const original = safeName(m.name ?? look.name, 'Dropbox download');
+    // X07 (C): the name it came with may be of a kind a link does not save; then nothing of it is kept.
+    if (!savedKind(original)) {
+      await this.failed(NOT_TAKEN_REASON, 'kind');
+      return;
+    }
     this.beginSaving();
     try {
-      const original = safeName(m.name ?? look.name, 'Dropbox download');
       const target = await claimFile(
         folder,
         downloadName(this.automatic?.options.name, original, extname(original)),
       );
+      await this.mark(part);
       await rename(part, target);
       this.temps.delete(part);
       this.part = null;
@@ -1185,7 +1206,12 @@ export class LinkService {
     this.beginSaving();
     this.temps.delete(m.folder);
     await this.clearTemps();
-    await this.saved(m.folder, m.files, this.downloadedBytes);
+    await this.saved(m.folder, m.files, this.downloadedBytes, m.left);
+  }
+
+  /** Windows' mark of a file from the internet (X07, B; zone.ts), before the file takes its name: never fails a save. */
+  private async mark(file: string): Promise<void> {
+    await (this.deps.markFromInternet ?? markFromInternet)(file).catch(() => undefined);
   }
 
   /** The worker finished the download. Take Stop away before naming or cleaning up its files. */
@@ -1194,8 +1220,8 @@ export class LinkService {
     this.endWorker();
   }
 
-  /** Saved under real names: list them, then import what is taken. */
-  private async saved(folder: string, paths: string[], bytes: number): Promise<void> {
+  /** Saved under real names: list them, then import what is taken. `left`: what a folder's unpack left out (X07). */
+  private async saved(folder: string, paths: string[], bytes: number, left: string[] = []): Promise<void> {
     const inFolder = (p: string) => relative(folder, p).split(sep).join('/');
     const files = paths.map(inFolder);
     // From YouTube: the one file Drashti named (its MP4 or MP3). From Dropbox: its PowerPoints, MP4s and sounds.
@@ -1222,7 +1248,9 @@ export class LinkService {
             reason: automatic
               ? 'This file type cannot be imported from a link. Find the saved file and use Import… with a supported format.'
               : NOT_TAKEN_REASON,
-          }));
+          }))
+          // X07 (C): what the unpack left out was never saved, so it is said as not imported, in either workflow.
+          .concat(left.map((name) => ({ name, reason: NOT_TAKEN_REASON })));
     this.deps.log(
       'info',
       `Links: a ${this.kindWord()} download was saved (${String(files.length)} ${files.length === 1 ? 'file' : 'files'}, ${formatBytes(bytes)}); ${String(taken.length)} to import, ${String(notTaken.length)} not taken`,

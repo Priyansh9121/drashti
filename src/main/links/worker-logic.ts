@@ -115,7 +115,13 @@ export function linkWorker(
         }).then((result) => {
           post(
             result.ok
-              ? { type: 'unpacked', folder: result.folder, files: result.files, bytes: result.bytes }
+              ? {
+                  type: 'unpacked',
+                  folder: result.folder,
+                  files: result.files,
+                  bytes: result.bytes,
+                  left: result.left,
+                }
               : { type: 'failed', code: 'unpack', message: result.message, rule: result.rule },
           );
         });
