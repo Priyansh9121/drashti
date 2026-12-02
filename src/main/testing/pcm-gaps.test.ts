@@ -162,12 +162,13 @@ describe("the stream's sound renders often enough that a short stall of its rece
 
   it('keeps those same stalls within 1000/30 ms wherever they fall, at the latency the stream asks for', () => {
     for (const wait of failed)
-      expect(worstWait(RENDER_FRAMES[STREAM_SOUND_LATENCY], wait - period), `${String(wait)} ms`).toBeLessThanOrEqual(
-        BOUND,
-      );
+      expect(
+        worstWait(RENDER_FRAMES[STREAM_SOUND_LATENCY], wait - period),
+        `${String(wait)} ms`,
+      ).toBeLessThanOrEqual(BOUND);
   });
 
-  it('is no cure for a longer stall: one of 44 ms (diagnostic repeat 6, at the watch\'s start) fails at any latency', () => {
+  it("is no cure for a longer stall: one of 44 ms (diagnostic repeat 6, at the watch's start) fails at any latency", () => {
     for (const frames of Object.values(RENDER_FRAMES))
       expect(worstWait(frames, 44.018708)).toBeGreaterThan(BOUND);
   });
