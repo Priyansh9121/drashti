@@ -78,7 +78,7 @@ import { runNodeWatchdogSelfTest } from '../selftest';
 import { IpcTransport } from '../transport/ipc-transport';
 import type { RendererWatchdog, WatchdogEvent, WatchTarget } from '../watchdog';
 import { windowIcon } from '../windows/app-icon';
-import { diagnosticsMarked, keepTitleMarked } from '../windows/diagnostics-mark';
+import { diagnosticsMarked, keepTitleMarked, markedTitle } from '../windows/diagnostics-mark';
 import { pageAlive, sendToPage } from '../windows/send';
 import { loadPage } from '../windows/renderer';
 import { watchLoadFailures } from '../outputs/load-failures';
@@ -784,7 +784,9 @@ export function startNode(deps: NodeAppDeps): NodeAppHandle {
           controller = parsed.data;
           if (!controller || (controller.areas?.length ?? 0) === 0) cancelActions();
           mainAccess.setController(controller !== null);
-          nodeWindow?.setTitle(controller ? 'Drashti Controller' : 'Drashti Node');
+          nodeWindow?.setTitle(
+            markedTitle(controller ? 'Drashti Controller' : 'Drashti Node', diagnosticsMarked()),
+          );
           viewChanged();
         }
         return;
@@ -957,7 +959,7 @@ export function startNode(deps: NodeAppDeps): NodeAppHandle {
     controller = null;
     controllerReady = false;
     mainAccess.setController(false);
-    nodeWindow?.setTitle('Drashti Node');
+    nodeWindow?.setTitle(markedTitle('Drashti Node', diagnosticsMarked()));
     store.forget();
     manager.reconcile();
     link = { state: 'unpaired', why: link.why, since: Date.now() };
