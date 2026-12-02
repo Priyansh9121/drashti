@@ -364,12 +364,12 @@ export async function pickItem(item: PlaylistItemInfo): Promise<void> {
     usePlaylists.setState({ filling: item });
     return;
   }
-  // Repeat Slides (Session 26d): the grid shows all its steps, at this item's first.
+  // Repeat Slides (Session 26d): the grid shows all its steps, at this item's first: the first of the item's own group
+  // in the steps main gave (it names them by their slides, alpha.27 F3c), none while they are not read.
   if (state.tree.find((n) => n.id === openId)?.kind === 'repeat') {
-    await showRepeatSteps(
-      repeatPresentationId(openId),
-      `${item.id}/${item.kind === 'media' ? 'picture' : '0'}`,
-    );
+    const steps = repeatPresentationId(openId);
+    const group = useDocs.getState().docs[steps]?.groups.find((g) => g.id === item.id);
+    await showRepeatSteps(steps, group?.slides[0]?.id ?? null);
     return;
   }
   await showItem({ ...item, playlistId: openId });

@@ -22,8 +22,14 @@ import { makeTestImage, makeTestVideo } from './test-media';
 const snapshot = (win: Page) =>
   win.evaluate(async () => (await (globalThis as PageGlobals).drashti.engine.snapshot()).state);
 
-/** The step on the screens: its slide's id (an item's id, then its place). */
+/** The step on the screens: its slide's id ("<item>/<slide>", alpha.27 F3c; a picture's "<item>/picture"). */
 const stepUp = async (win: Page) => (await snapshot(win)).layers.slide?.slide.id ?? null;
+
+/** The step on the screens' slide: its name after the item's. */
+const stepSlide = async (win: Page) => {
+  const id = await stepUp(win);
+  return id === null ? null : id.slice(id.indexOf('/') + 1);
+};
 
 /** A Repeat Slides playlist of two pictures and a presentation of two slides, made in the window. */
 async function makeRepeat(win: Page) {
@@ -79,6 +85,13 @@ test('Repeat Slides goes round by itself; Esc and Stop leave its slide up; black
     ]),
   ).toMatchObject({ ok: true });
   await expect(win.getByTestId('open-playlist').getByTestId('playlist-item')).toHaveCount(3);
+  // The presentation's steps are named by its slides: their ids, from the library.
+  const [wordsOne = '', wordsTwo = ''] = await win.evaluate(async (pid) => {
+    const doc = await (globalThis as PageGlobals).drashti.library.getPresentation(pid);
+    return doc?.groups.flatMap((g) => g.slides.map((s) => s.id)) ?? [];
+  }, wordsId);
+  expect(wordsOne).not.toBe('');
+  expect(wordsTwo).not.toBe('');
 
   // Its settings: 3 s each, a fade through black of half a second. Session 27's kinds are offered too.
   const offered = await win
@@ -110,10 +123,10 @@ test('Repeat Slides goes round by itself; Esc and Stop leave its slide up; black
   expect(state.repeat).toEqual({ playlistId, name: 'Placeholder Lobby' });
   // Each slide comes on by its transition, the first too.
   expect(state.layers.slide?.transition).toEqual({ kind: 'fade-black', durationMs: 500 });
-  await expect.poll(() => stepUp(win), { timeout: 10_000 }).toMatch(/\/0$/u);
+  await expect.poll(() => stepSlide(win), { timeout: 10_000 }).toBe(wordsOne);
   expect((await snapshot(win)).layers.slide?.transition).toEqual({ kind: 'fade-black', durationMs: 500 });
-  await expect.poll(() => stepUp(win), { timeout: 10_000 }).toMatch(/\/1$/u);
-  await expect.poll(() => stepUp(win), { timeout: 10_000 }).not.toMatch(/\/1$/u);
+  await expect.poll(() => stepSlide(win), { timeout: 10_000 }).toBe(wordsTwo);
+  await expect.poll(() => stepSlide(win), { timeout: 10_000 }).not.toBe(wordsTwo);
   await expect.poll(() => stepUp(win), { timeout: 10_000 }).toBe(first);
 
   // Esc stops it: the slide stays on the screens, and nothing moves on.
@@ -150,7 +163,7 @@ test('Repeat Slides goes round by itself; Esc and Stop leave its slide up; black
   // playlist, a picture a row of its own): a click on one goes.
   await expect(win.getByTestId('open-playlist').getByTestId('slide-thumb')).toHaveCount(2);
   await slidesOf(win, 'Placeholder Repeat Words').nth(1).click();
-  await expect.poll(() => stepUp(win)).toMatch(/\/1$/u);
+  await expect.poll(() => stepSlide(win)).toBe(wordsTwo);
   expect((await snapshot(win)).repeat?.playlistId).toBe(playlistId);
 
   // Anything else going up stops it.
