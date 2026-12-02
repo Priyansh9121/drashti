@@ -98,7 +98,7 @@ import type {
 } from '../report/report-files';
 import { type HeldPicture, ReportService } from '../report/report-service';
 import { MediaCache } from './media-cache';
-import { NodeStore, ShowSaver, type NodeFile } from './node-state';
+import { NodeStore, PairingSaver, ShowSaver, type NodeFile } from './node-state';
 import { cutText, plural } from '../../shared/text';
 import { packaged, sw, swMs } from '../switches';
 import { type ClockStyle, validClockStyle } from '../../shared/format';
@@ -211,6 +211,14 @@ export function startNode(deps: NodeAppDeps): NodeAppHandle {
   });
   if (loaded.note) startNotes.push(loaded.note);
   let paired: NodeFile | null = loaded.paired;
+  // node.json as Main changes it: its screens only when changed and at most once a second, the rest at once (X08).
+  const pairingSaver = new PairingSaver({
+    store,
+    kept: paired,
+    warn: (line) => {
+      log.warn(line);
+    },
+  });
   const host = nodeNameFrom(deps.computerName);
   const localNow = () => Date.now() + deps.clockSkewMs;
 
@@ -608,7 +616,7 @@ export function startNode(deps: NodeAppDeps): NodeAppHandle {
       const s = screenOf(id);
       if (s && paired) {
         s.displayKey = key;
-        store.write(paired);
+        pairingSaver.now(paired);
       }
     },
     openWindow: (config, display) => {
@@ -792,7 +800,8 @@ export function startNode(deps: NodeAppDeps): NodeAppHandle {
         const screens = nodeScreenListSchema.safeParse(message.screens);
         if (!screens.success || !paired) return;
         paired = { ...paired, screens: screens.data };
-        store.write(paired);
+        // Sent up to ten times a second while a picture is adjusted, to every node: kept when changed, once a second.
+        pairingSaver.screens(paired);
         manager.reconcile();
         return;
       }
@@ -914,7 +923,7 @@ export function startNode(deps: NodeAppDeps): NodeAppHandle {
               addresses: client?.pinned.addresses ?? paired.main.addresses,
             },
           };
-          store.write(paired);
+          pairingSaver.now(paired);
           sendHealthNow();
         },
         message: fromMain,
@@ -957,7 +966,7 @@ export function startNode(deps: NodeAppDeps): NodeAppHandle {
     controllerReady = false;
     mainAccess.setController(false);
     nodeWindow?.setTitle('Drashti Node');
-    store.forget();
+    pairingSaver.forget();
     manager.reconcile();
     link = { state: 'unpaired', why: link.why, since: Date.now() };
     viewChanged();
@@ -1085,7 +1094,7 @@ export function startNode(deps: NodeAppDeps): NodeAppHandle {
       screens: [],
       pairedAt: new Date().toISOString(),
     };
-    store.write(paired);
+    pairingSaver.now(paired);
     log.info(`Node: paired with Main “${main.name}”`);
     link = { state: 'connecting', why: null, since: Date.now() };
     connect();
@@ -1321,6 +1330,9 @@ export function startNode(deps: NodeAppDeps): NodeAppHandle {
   });
   deps.atQuit('the last picture on disk', () => {
     saver.flush();
+  });
+  deps.atQuit('the pairing on disk', () => {
+    pairingSaver.flush();
   });
   deps.atQuit('the media copies', () => cache.close());
   deps.atQuit('outputs', () => {
