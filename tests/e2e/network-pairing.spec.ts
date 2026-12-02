@@ -247,6 +247,111 @@ test('a new pairing code comes into view whole, at once and the least way, with 
   }
 });
 
+/** A sight of the offer as Phones, opened again, first shows its code, and whether the Wi-Fi card had read its QR. */
+interface Reopened extends Sight {
+  cardRead: boolean;
+}
+type ReopenGlobals = typeof globalThis & { pairingReopened?: Reopened };
+
+/**
+ * Notes the offer as Phones, opened again, first shows its code: watched from before the panel is in the page, in a
+ * MutationObserver's callback, so in the same task as React puts the panel there (its layout effects done), before a
+ * frame is drawn.
+ */
+async function watchReopen(win: Page): Promise<void> {
+  await win.evaluate(() => {
+    const observer = new MutationObserver(() => {
+      const root = document.querySelector('[data-testid="network-panel"]');
+      const code = root?.querySelector('[data-testid="pairing-code"]');
+      const offer = root?.querySelector('[data-testid="pairing-offer"]');
+      if (!root || !code || !offer) return;
+      let box = offer.parentElement;
+      while (box && !['auto', 'scroll'].includes(getComputedStyle(box).overflowY)) box = box.parentElement;
+      if (!box) return;
+      observer.disconnect();
+      const top = box.getBoundingClientRect().top + box.clientTop;
+      const at = (e: Element): [number, number] => {
+        const r = e.getBoundingClientRect();
+        return [r.top - top, r.bottom - top];
+      };
+      (globalThis as ReopenGlobals).pairingReopened = {
+        code: at(code),
+        offer: at(offer),
+        box: box.clientHeight,
+        scrollTop: box.scrollTop,
+        panelTop: root.getBoundingClientRect().top,
+        cardRead: root.querySelector('[data-testid="wifi-join-card"] [data-testid="qr-code"]') !== null,
+      };
+    });
+    observer.observe(document.body, { childList: true, subtree: true });
+  });
+}
+
+test('Phones opened again on a standing offer stays at its top, step 1 first, as the Wi-Fi QR loads, at 1440 x 720', async () => {
+  test.setTimeout(120_000);
+  const { app } = await launchApp(NETWORK_ENV);
+  try {
+    const win = await operatorPage(app);
+    await operatorReady(win);
+    // A body about 652 px tall (the window less the panel's header). As Phones opens again, the Wi-Fi card still
+    // reads its details (one line), and the offer under it still reaches under the fold: a scroll to it then would be
+    // undone as the card's QR comes in above it (netrelay3's S1). A code standing as Phones opens is left where it
+    // is, step 1 first (the owner's ruling B, alpha.27).
+    await sizeOperatorWindow(app, win, { width: 1440, height: 720 });
+    await win.evaluate((details) => (globalThis as PageGlobals).drashti.wifiJoin.save(details), {
+      ssid: 'Placeholder hall network',
+      password: '',
+      authentication: 'nopass' as const,
+      hidden: false,
+    });
+    const open = win.getByTestId('open-network');
+    await open.click();
+    const panel = win.getByTestId('network-panel');
+    const card = panel.getByTestId('wifi-join-card');
+    await expect(card.getByTestId('qr-code')).toBeVisible();
+    await networkOn(win);
+    await pairingCode(win, 'remote', 'Placeholder phone');
+    await expect(panel.getByTestId('pairing-code')).toBeVisible();
+    await panel.getByRole('button', { name: 'Close phones and tablets', exact: true }).click();
+    await expect(panel).toHaveCount(0);
+    await expect(win.locator('[data-leaving-host]')).toHaveCount(0);
+
+    await watchReopen(win);
+    await open.click();
+    await expect
+      .poll(() => win.evaluate(() => (globalThis as ReopenGlobals).pairingReopened !== undefined), {
+        message: 'the standing code shows as Phones opens again',
+      })
+      .toBe(true);
+    const first = await win.evaluate(() => (globalThis as ReopenGlobals).pairingReopened);
+    if (!first) throw new Error('no sight of the standing code');
+    const facts = `as the standing code first shows: ${JSON.stringify(first)}`;
+    // The case: the card still reading, and the offer reaching under the fold of a box at its top.
+    expect(first.cardRead, `the Wi-Fi card still reading its details. ${facts}`).toBe(false);
+    expect(first.offer[1] + first.scrollTop, `the offer reaching under the fold. ${facts}`).toBeGreaterThan(
+      first.box + 0.5,
+    );
+    expect(first.scrollTop, `the panel left at its top, step 1 first. ${facts}`).toBe(0);
+
+    // The card's QR in, and a frame on: still at its top, with step 1's heading in view.
+    await expect(card.getByTestId('qr-code')).toBeVisible();
+    await win.evaluate(
+      () => new Promise<void>((done) => requestAnimationFrame(() => requestAnimationFrame(() => done()))),
+    );
+    expect(
+      await panel.getByTestId('pairing-offer').evaluate((o) => {
+        let box = o.parentElement;
+        while (box && !['auto', 'scroll'].includes(getComputedStyle(box).overflowY)) box = box.parentElement;
+        return box?.scrollTop;
+      }),
+      'the panel still at its top once the Wi-Fi QR is in',
+    ).toBe(0);
+    await expect(card.getByRole('heading', { name: '1. Join the Wi-Fi' })).toBeInViewport({ ratio: 1 });
+  } finally {
+    await app.close();
+  }
+});
+
 for (const engine of ['chromium', 'webkit'] as Engine[]) {
   test(`wrong codes are refused, then rate-limited (${engine})`, async () => {
     const { app } = await launchApp(NETWORK_ENV);
