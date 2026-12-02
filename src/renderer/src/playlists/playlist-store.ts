@@ -18,6 +18,7 @@ import { showImportNotice } from '../library/import-notices';
 import { importPaths, type ImportDestination } from '../library/import-store';
 import { chooseNothing, leaveItem, showItem, showRepeatSteps, useLibrary } from '../library/library-store';
 import { isRepeatId, repeatPresentationId, type RepeatSettings } from '../../../shared/repeat';
+import { keepSame } from '../library/keep-same';
 import { describeSome, pushRemoval } from '../library/undo';
 import { useDocs } from './docs-store';
 import { groupName, itemOrder, rowName } from './rows';
@@ -210,9 +211,14 @@ export async function loadItems(): Promise<void> {
   // Ignore a slow answer for a playlist that is no longer open.
   if (usePlaylists.getState().openId !== openId) return;
   const ids = new Set(items.map((i) => i.id));
+  // Read again as they were (a library change: every 2 s during an import), the items and what is chosen stay the very
+  // same, so the open playlist does not draw all its rows again (responsiveness, item 7).
   usePlaylists.setState((s) => ({
-    items,
-    marked: s.marked.filter((id) => ids.has(id)),
+    items: keepSame(s.items, items),
+    marked: keepSame(
+      s.marked,
+      s.marked.filter((id) => ids.has(id)),
+    ),
     anchorId: s.anchorId && ids.has(s.anchorId) ? s.anchorId : null,
     unread: { ...s.unread, itemsOf: null },
   }));

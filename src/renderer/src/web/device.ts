@@ -56,7 +56,6 @@ export const current = (): Paired | null => paired() ?? memory;
 export const PAGE_OF: Record<DeviceKind, string> = {
   remote: '/remote',
   stage: '/stage',
-  announcements: '/announce',
   // A phone that scanned the "Chat" QR (alpha.23): the chat page (a22-chat-phone builds it).
   chat: CHAT_PAGE,
 };
@@ -77,8 +76,8 @@ const ASK_AGAIN_MS = [400, 1200];
 
 /**
  * A request to Drashti with this device's token. A token Drashti no longer
- * knows goes back to pairing; a token given here (the announcements poster's)
- * leaves the pairing alone, and the caller deals with a 401.
+ * knows goes back to pairing; a token given here (the chat page's, as it
+ * checks a kept pairing) leaves the pairing alone, and the caller deals with a 401.
  */
 export async function api<T = Record<string, unknown>>(
   path: string,

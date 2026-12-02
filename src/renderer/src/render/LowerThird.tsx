@@ -273,14 +273,15 @@ export function SlideLowerThird({
   slideOff,
   languages,
   canvas,
-  lift,
+  lift = 0,
   movement,
 }: {
   layer: SlideLayer | null;
   slideOff: { at: number } | null;
   languages: readonly Lang[] | null;
   canvas: Size;
-  lift: number;
+  /** Canvas pixels to keep clear at the bottom. */
+  lift?: number;
   movement: Movement;
 }) {
   const lines = useMemo(() => (layer ? lowerThird(layer.slide, languages) : []), [layer, languages]);

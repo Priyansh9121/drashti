@@ -7,7 +7,7 @@ describe('parseEngineCommand', () => {
       { type: 'goLive', presentationId: 'p1', slideIndex: 0 },
       { type: 'next' },
       { type: 'previous' },
-      { type: 'clearLayer', layer: 'ticker' },
+      { type: 'clearLayer', layer: 'messages' },
       { type: 'clearAll' },
       { type: 'setBlackout', on: true },
       { type: 'toggleBlackout' },

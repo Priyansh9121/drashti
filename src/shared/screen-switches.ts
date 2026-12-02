@@ -43,10 +43,10 @@ export const SET_UP_STAGE = 'Set up Stage screen…';
  */
 export function stageTabletsShowing(network: {
   on: NetworkStatus['on'];
-  devices: readonly Pick<DeviceInfo, 'kind' | 'poster' | 'connected'>[];
+  devices: readonly Pick<DeviceInfo, 'kind' | 'connected'>[];
 }): number {
   if (!network.on) return 0;
-  return network.devices.filter((d) => d.kind === 'stage' && !d.poster && d.connected).length;
+  return network.devices.filter((d) => d.kind === 'stage' && d.connected).length;
 }
 
 /**
@@ -154,14 +154,14 @@ export function stageScreensSet(
  * The devices paired as Stage (alpha.23): each shows the stage display in its browser (`/stage`), whether it is
  * connected now or not, as a stage screen whose display is unplugged is still set; but only while the Network
  * (phones and tablets) is on (a22-review-stage8 S5): with it off a tablet can show nothing, so none counts. Never a
- * Remote, an Announcements phone or the announcements poster link.
+ * Remote.
  */
 export function stageDevicesPaired(network: {
   on: NetworkStatus['on'];
-  devices: readonly Pick<DeviceInfo, 'kind' | 'poster'>[];
+  devices: readonly Pick<DeviceInfo, 'kind'>[];
 }): number {
   if (!network.on) return 0;
-  return network.devices.filter((d) => d.kind === 'stage' && !d.poster).length;
+  return network.devices.filter((d) => d.kind === 'stage').length;
 }
 
 /**

@@ -1,0 +1,280 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import type { PlaybackSeek } from '../../../shared/media';
+import { PICTURE_LIMITS, playbackOffset, playbackPosition, SOUND_LIMITS } from '../../../shared/media';
+import { startPlayback } from './playback';
+
+/*
+ * owner item 6 (video4k): a downloaded 4K video lagged in Drashti. A YouTube download above 1080p is VP9 (or AV1),
+ * which most computers decode in software at that size, and its keyframes are seconds apart. A seek decodes every
+ * frame from the keyframe before where it lands, so landing mid-GOP takes longer than the quarter second off that made
+ * a picture jump: on CI (run 46806499425) a 4K picture that could decode 56 frames a second showed a quarter of its 30,
+ * jumping again and again, each jump landing further behind than the last had (render/playback.ts aims a jump at most
+ * half a second ahead). A picture whose landing took longer than its jump point is brought back by speed after it
+ * (faster, a picture has no pitch to keep), and jumps again only when it is further off than its landing takes;
+ * sounds, and a picture whose seeks land quickly, are as before.
+ *
+ * The stand-in plays on the test's clock (fake timers drive Date.now, performance.now and the timers alike), as
+ * playback.test.ts's FakeMedia does; a seek lands after `baseMs` plus `frameMs` for every frame from the keyframe
+ * before where it lands (one every `gop` seconds), as Chromium's software decoders do.
+ */
+
+class GopMedia extends EventTarget {
+  duration = NaN;
+  seeking = false;
+  readyState = 0;
+  loop = false;
+  muted = false;
+  seeks = 0;
+  /** How long (ms) it has spent seeking: its picture still all that time. */
+  seekingMs = 0;
+  private source: string | null = null;
+  private rate = 1;
+  private base = 0;
+  private since = 0;
+  private stopped = true;
+
+  constructor(
+    private readonly length: number,
+    private readonly cost: { fps: number; gop: number; frameMs: number; baseMs: number },
+  ) {
+    super();
+  }
+
+  /** What a seek to `to` costs (ms): every frame from the keyframe before it is decoded. */
+  landingMs(to: number): number {
+    const fromKey = to - Math.floor(to / this.cost.gop + 1e-9) * this.cost.gop;
+    return this.cost.baseMs + Math.round(fromKey * this.cost.fps) * this.cost.frameMs;
+  }
+
+  private running(): number {
+    return this.base + (Math.max(0, Date.now() - this.since) / 1000) * this.rate;
+  }
+
+  get paused(): boolean {
+    if (!this.stopped && !this.seeking && this.running() >= this.length) {
+      this.base = this.length;
+      this.stopped = true;
+    }
+    return this.stopped;
+  }
+
+  get ended(): boolean {
+    return this.readyState >= 1 && this.currentTime >= this.length;
+  }
+
+  get currentTime(): number {
+    if (this.paused || this.seeking) return this.base;
+    return Math.min(this.length, this.running());
+  }
+
+  set currentTime(value: number) {
+    this.seeks++;
+    this.base = Math.max(0, Math.min(this.length, value));
+    this.seeking = true;
+    const took = this.landingMs(this.base);
+    this.seekingMs += took;
+    setTimeout(() => {
+      this.seeking = false;
+      this.since = Date.now();
+      this.dispatchEvent(new Event('seeked'));
+    }, took);
+  }
+
+  /** A busy moment: it stands still `ms` where it is (not seeking), then plays on. */
+  stall(ms: number): void {
+    this.base = this.currentTime;
+    this.since = Date.now() + ms;
+  }
+
+  get playbackRate(): number {
+    return this.rate;
+  }
+
+  set playbackRate(value: number) {
+    this.base = this.currentTime;
+    this.since = Date.now();
+    this.rate = value;
+    this.dispatchEvent(new Event('ratechange'));
+  }
+
+  set src(url: string) {
+    this.source = url;
+    setTimeout(() => {
+      this.duration = this.length;
+      this.readyState = 4;
+      this.dispatchEvent(new Event('loadedmetadata'));
+      this.dispatchEvent(new Event('loadeddata'));
+    }, 10);
+  }
+
+  play(): Promise<void> {
+    if (this.paused) {
+      this.since = Date.now();
+      this.stopped = false;
+      setTimeout(() => this.dispatchEvent(new Event('playing')), 0);
+    }
+    return Promise.resolve();
+  }
+
+  pause(): void {
+    if (this.paused) return;
+    this.base = this.currentTime;
+    this.stopped = true;
+  }
+
+  load(): void {
+    this.readyState = 0;
+  }
+
+  getAttribute(name: string): string | null {
+    return name === 'src' ? this.source : null;
+  }
+
+  removeAttribute(): void {
+    this.source = null;
+    this.duration = NaN;
+  }
+}
+
+/** CI's Windows, a 4K VP9 picture alone (run 46806499425): 56 frames decoded a second, keyframes 5 s apart. */
+const SOFTWARE_4K = { fps: 30, gop: 5, frameMs: 18, baseMs: 40 };
+/** A graphics chip's decoder: the same file, a seek lands in a frame or two. */
+const HARDWARE_4K = { fps: 30, gop: 5, frameMs: 1, baseMs: 20 };
+
+describe('a picture whose seeks land slowly (owner item 6: downloaded 4K)', () => {
+  beforeEach(() => {
+    vi.useFakeTimers({
+      toFake: ['setTimeout', 'clearTimeout', 'setInterval', 'clearInterval', 'Date', 'performance'],
+    });
+    vi.setSystemTime(new Date('2026-12-02T10:00:00Z'));
+    vi.stubGlobal('HTMLMediaElement', { HAVE_CURRENT_DATA: 2 });
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.unstubAllGlobals();
+  });
+
+  const LENGTH = 120;
+
+  /** A picture (or, `audible`, a sound) playing from the top, which the engine can send somewhere new. */
+  const played = (v: GopMedia, audible = false) => {
+    const startedAt = Date.now();
+    const timing: { loop: boolean; seek?: PlaybackSeek } = { loop: false };
+    const playback = startPlayback(v as unknown as HTMLMediaElement, {
+      mediaId: 'download-4k',
+      startedAt,
+      audible,
+      limits: audible ? SOUND_LIMITS : PICTURE_LIMITS,
+      timing: () => timing,
+    });
+    return {
+      stop: playback,
+      offset: () =>
+        playbackOffset(
+          v.currentTime,
+          playbackPosition({ startedAt, ...timing }, LENGTH, Date.now()),
+          LENGTH,
+          false,
+        ),
+      sendTo: (toMs: number) => {
+        timing.seek = { at: Date.now(), toMs };
+        playback.resync();
+      },
+    };
+  };
+
+  /** Run the clock on in 1 ms steps: how far off it was (|s|) at the end, and the worst meanwhile. */
+  const runFor = (s: ReturnType<typeof played>, ms: number) => {
+    const offs: number[] = [];
+    for (let i = 0; i < ms; i++) {
+      vi.advanceTimersByTime(1);
+      offs.push(Math.abs(s.offset()));
+    }
+    return { worst: Math.max(...offs), end: offs.at(-1) ?? NaN };
+  };
+
+  it('sent mid-GOP by the engine: one jump there, no chase of jumps after its slow landing, then in step by speed', () => {
+    const v = new GopMedia(LENGTH, SOFTWARE_4K);
+    const s = played(v);
+    const rates: number[] = [];
+    v.addEventListener('ratechange', () => rates.push(v.playbackRate));
+    runFor(s, 3000);
+    expect(Math.abs(s.offset()), 'in step before it is sent').toBeLessThan(2 / 30);
+    const before = { seeks: v.seeks, still: v.seekingMs };
+    // Forward to 32.5 s: 2.5 s past a keyframe, a 1.39 s landing.
+    s.sendTo(32_500);
+    runFor(s, 2000);
+    const after = runFor(s, 6000);
+    const jumps = v.seeks - before.seeks;
+    const still = v.seekingMs - before.still;
+    expect(jumps, `jumps after being sent (${String(jumps)}; picture still ${String(still)} ms)`).toBe(1);
+    expect(still, 'its picture still for that one landing only').toBe(v.landingMs(32.5));
+    expect(Math.max(...rates), 'faster while it catches up, never past a quarter').toBeLessThanOrEqual(1.25);
+    expect(after.end, `${after.end.toFixed(3)} s off 8 s after being sent`).toBeLessThan(2 / 30);
+    s.stop();
+  });
+
+  it('a busy moment mid-GOP (0.4 s still): back in step by speed, never chasing slow landings', () => {
+    const v = new GopMedia(LENGTH, SOFTWARE_4K);
+    const s = played(v);
+    runFor(s, 7500);
+    const before = { seeks: v.seeks, still: v.seekingMs };
+    v.stall(400);
+    const after = runFor(s, 10_000);
+    const jumps = v.seeks - before.seeks;
+    expect(jumps, `jumps after the busy moment (${String(jumps)})`).toBeLessThanOrEqual(1);
+    expect(v.seekingMs - before.still, 'its picture still no longer than one landing').toBeLessThanOrEqual(
+      v.landingMs(8.5) + 500,
+    );
+    expect(after.end, `${after.end.toFixed(3)} s off 10 s on`).toBeLessThan(2 / 30);
+    s.stop();
+  });
+
+  it('sent far again while it catches up: one jump, landing at its own speed (its quarter faster not carried over)', () => {
+    const v = new GopMedia(LENGTH, SOFTWARE_4K);
+    const s = played(v);
+    runFor(s, 3000);
+    s.sendTo(32_500);
+    runFor(s, 1600);
+    expect(v.playbackRate, 'catching up its slow landing by speed').toBeGreaterThan(
+      1 + PICTURE_LIMITS.maxRateChange,
+    );
+    const before = v.seeks;
+    // Forward again, 40 s on: far past anything speed would bring back.
+    s.sendTo(72_500);
+    expect(v.seeking, 'jumped there at once').toBe(true);
+    expect(v.playbackRate, 'and lands at its own speed').toBe(1);
+    const after = runFor(s, 8000);
+    expect(v.seeks - before, 'one jump for the move').toBe(1);
+    expect(after.end, `${after.end.toFixed(3)} s off 8 s after`).toBeLessThan(2 / 30);
+    s.stop();
+  });
+
+  it('a picture whose seeks land quickly is jumped and aimed again as before', () => {
+    const v = new GopMedia(LENGTH, HARDWARE_4K);
+    const s = played(v);
+    runFor(s, 3000);
+    const before = v.seeks;
+    s.sendTo(32_500);
+    const after = runFor(s, 1500);
+    expect(v.seeks - before, 'the jump it was sent').toBeGreaterThanOrEqual(1);
+    expect(after.end, 'in step within 1.5 s, by its jumps').toBeLessThan(2 / 30);
+    expect(v.playbackRate, 'at its own speed: never eased like a slow picture').toBe(1);
+    s.stop();
+  });
+
+  it('a sound with slow seeks is as before: aimed again after landing, never sped past its 2%', () => {
+    const v = new GopMedia(LENGTH, SOFTWARE_4K);
+    const s = played(v, true);
+    const rates: number[] = [];
+    v.addEventListener('ratechange', () => rates.push(v.playbackRate));
+    runFor(s, 3000);
+    s.sendTo(32_500);
+    runFor(s, 8000);
+    expect(
+      rates.every((r) => Math.abs(r - 1) <= SOUND_LIMITS.maxRateChange + 1e-9),
+      `a sound's speeds ${rates.join(', ')}`,
+    ).toBe(true);
+    s.stop();
+  });
+});

@@ -382,33 +382,6 @@ export function reduce(state: EngineState, action: EngineAction): EngineState {
         timerOff: action.at === undefined ? null : { layer: was, at: action.at },
       };
     }
-    case 'ticker/show': {
-      const items = upsert(state.layers.ticker?.items ?? [], action.item);
-      // The words start again; the band keeps the time it came up (its entrance plays once, Session 27).
-      const shownAt = state.layers.ticker ? state.layers.ticker.shownAt : action.at;
-      return items
-        ? withLayers(state, {
-            ticker:
-              shownAt === undefined
-                ? { items, startedAt: action.at }
-                : { items, startedAt: action.at, shownAt },
-          })
-        : state;
-    }
-    case 'ticker/hide': {
-      const ticker = state.layers.ticker;
-      if (!ticker?.items.some((i) => i.id === action.itemId)) return state;
-      const items = ticker.items.filter((i) => i.id !== action.itemId);
-      const kept =
-        ticker.shownAt === undefined
-          ? { items, startedAt: action.at }
-          : { items, startedAt: action.at, shownAt: ticker.shownAt };
-      return withLayers(state, { ticker: items.length > 0 ? kept : null });
-    }
-    case 'ticker/set':
-      return sameData(state.layers.ticker, action.ticker)
-        ? state
-        : withLayers(state, { ticker: action.ticker });
     case 'look/set':
       return sameData(state.look, action.look) ? state : { ...state, look: action.look };
     case 'videoFiles/set':

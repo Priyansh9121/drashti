@@ -72,10 +72,9 @@ function setup() {
   };
 }
 
-const device = (n: number, kind: DeviceKind = 'remote', poster = false): ChatDeviceLike => ({
+const device = (n: number, kind: DeviceKind = 'remote'): ChatDeviceLike => ({
   id: `device-${String(n)}`,
   kind,
-  poster,
 });
 
 /** A device in the chat with its name given. */
@@ -86,14 +85,15 @@ function named(chat: ChatService, n: number, kind: DeviceKind = 'remote'): ChatD
 }
 
 describe('who is in the chat', () => {
-  it('every individually paired Remote and Announcements device and chat phone; never the poster link or a Stage device', () => {
+  it('every paired Remote and chat phone; never a Stage device, nor one of a kind Drashti no longer has', () => {
     const { chat } = setup();
     expect(chat.inChat(device(1, 'remote'))).toBe(true);
-    expect(chat.inChat(device(2, 'announcements'))).toBe(true);
     expect(chat.inChat(device(3, 'chat'))).toBe(true);
     expect(chat.inChat(device(4, 'stage'))).toBe(false);
-    expect(chat.inChat(device(5, 'announcements', true))).toBe(false);
-    for (const d of [device(4, 'stage'), device(5, 'announcements', true)]) {
+    // An alpha.25 Announcements phone (taken out after alpha.25; never loaded since migration 95, devices.ts).
+    const old = device(5, 'announcements' as DeviceKind);
+    expect(chat.inChat(old)).toBe(false);
+    for (const d of [device(4, 'stage'), old]) {
       expect(chat.read(d)).toEqual({ ok: false, status: 403, message: CHAT_REFUSAL.notIn });
       expect(chat.setName(d, { name: 'Person' })).toEqual({
         ok: false,
@@ -310,7 +310,7 @@ describe('the operator’s Clear chat and Remove', () => {
     expect(phone).not.toBeNull();
     if (!phone) return;
     const before = devicesChanged();
-    chat.setName({ id: phone.id, kind: 'chat', poster: false }, { name: 'Person 1' });
+    chat.setName({ id: phone.id, kind: 'chat' }, { name: 'Person 1' });
     expect(chat.forget(phone.id)).toBe(true);
     expect(chat.device(phone.id)).toBeNull();
     expect(devicesChanged()).toBe(before + 1);
@@ -350,7 +350,7 @@ describe('the operator’s Chat section', () => {
     named(chat, 1, 'remote');
     const phone = chat.addDevice('a'.repeat(64));
     if (!phone) throw new Error('no phone');
-    chat.setName({ id: phone.id, kind: 'chat', poster: false }, { name: 'Person 2' });
+    chat.setName({ id: phone.id, kind: 'chat' }, { name: 'Person 2' });
     const members = chat.members((id) => (id === 'device-1' ? 'remote' : null), new Set([phone.id]));
     expect(members).toEqual([
       { id: 'device-1', name: 'Person 1', kind: 'remote', connected: false, named: true },
@@ -395,7 +395,7 @@ describe('round 1 of the review (a22-review-chat)', () => {
     const quiet = chat.addDevice('a'.repeat(64));
     const talker = chat.addDevice('b'.repeat(64));
     if (!quiet || !talker) throw new Error('no phones');
-    chat.setName({ id: talker.id, kind: 'chat', poster: false }, { name: 'Person 2' });
+    chat.setName({ id: talker.id, kind: 'chat' }, { name: 'Person 2' });
     expect(chat.members(() => null, new Set([quiet.id]))).toEqual([
       { id: talker.id, name: 'Person 2', kind: 'chat', connected: false, named: true },
       { id: quiet.id, name: 'Chat 1', kind: 'chat', connected: true, named: false },

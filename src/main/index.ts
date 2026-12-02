@@ -43,7 +43,6 @@ import {
   session,
   systemPreferences,
 } from 'electron';
-import { randomUUID } from 'node:crypto';
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, statSync, promises as fsPromises } from 'node:fs';
 import { release as osRelease, tmpdir } from 'node:os';
 import { monitorEventLoopDelay, PerformanceObserver } from 'node:perf_hooks';
@@ -151,14 +150,7 @@ import { AudioPlaylistRepo } from './db/audio-playlists';
 import { LowerThirdRepo } from './db/lower-thirds';
 import { handleStudio, LowerThirdsStudio } from './lower-thirds/studio-window';
 import { hallScreenOf, livePictureOf, StudioLive } from './lower-thirds/studio-live';
-import {
-  LiveCopy,
-  linkJoinFor,
-  liveCopyContext,
-  stoppedHallHere,
-  unseenInCopy,
-  WAITING,
-} from './lower-thirds/live-copy';
+import { LiveCopy, liveCopyContext, stoppedHallHere, unseenInCopy, WAITING } from './lower-thirds/live-copy';
 import { createLiveCopyWindow } from './lower-thirds/live-copy-window';
 import { handleSlideEditor, SlideEditorWindow } from './library/slide-editor-window';
 import { MusicService } from './music/music-service';
@@ -303,7 +295,6 @@ import type { BackupUi } from './library/backup-ui';
 import { backUp, handBackupRunning, restore } from './library/backup-ui';
 import { ScheduledBackups } from './backup/scheduled-backups';
 import type { ScheduledBackupsView } from '../shared/backups';
-import type { AnnouncementsView } from '../shared/announcements';
 import { spawnBackupWorker } from './backup/spawn-backup-worker';
 import { Revisions } from './library/revisions';
 import { styleNewText, themeLook } from './library/themes';
@@ -422,14 +413,7 @@ import { GOOGLE_ENDPOINTS, standInEndpoints } from './youtube/google-transport';
 import { YouTubeService } from './youtube/youtube-service';
 import { lookup as dnsLookup } from 'node:dns/promises';
 import { EventsOut, NO_SECURE_STORAGE_EVENTS } from './events/events-service';
-import {
-  announcementEvents,
-  backupEvents,
-  engineEvents,
-  type ScreenState,
-  screenEvents,
-  streamEvents,
-} from './events/sources';
+import { backupEvents, engineEvents, type ScreenState, screenEvents, streamEvents } from './events/sources';
 import { spawnEventsWorker } from './events/spawn-worker';
 import { DropFolder } from './import/drop-folder';
 import { DROP_SETTLE_MS } from '../shared/drop-folder';
@@ -437,14 +421,7 @@ import { SABHA_FLOW_LIMITS } from '../shared/sabha-flow';
 import { OPENING_MS, OPENING_START_HOLD_MS } from '../shared/opening';
 import { applyStreamSessionSecurity, createProgramWindow, STREAM_PARTITION } from './stream/program-window';
 import { StreamPageWarmUp } from './stream/stream-warm';
-import { LiveWindowService } from './live-window/live-window-service';
-import { LiveLinkService } from './live-link/live-link-service';
-import { localPlaylist, localProgress, startRelay } from './live-link/relay-process';
-import { fetchPlaylist } from './live-link/fetch-playlist';
-import { lookYoutube } from './live-link/youtube-look';
-import { electronWindowSources } from './live-window/electron-sources';
-import { standInWindowSources } from './live-window/stand-in-sources';
-import { applyCaptureRules } from './live-window/capture-rules';
+import { applyCaptureRules } from './stream/capture-rules';
 import { PipPlaces } from './pip/pip-places';
 import { VideoInputsService } from './video-inputs/video-inputs-service';
 import { electronCamera } from './video-inputs/electron-camera';
@@ -453,7 +430,6 @@ import { videoOutSender } from './video-out/sender';
 import { spawnVideoOutWorker, videoOutChannel } from './video-out/spawn';
 import { VideoOutService } from './video-out/video-out-service';
 import { startAccessList } from './access/access-list-main';
-import { openPlaceholderMeeting, PLACEHOLDER_MEETING } from './live-window/placeholder';
 import { StreamService } from './stream/stream-service';
 import { onFat } from './stream/recording-drive';
 import { Leftovers, leftoversFile } from './system/leftovers';
@@ -568,10 +544,8 @@ import { registerWifiJoinIpc } from './network/wifi-join';
 import { OscService } from './osc/service';
 import { captureWithShowAbort } from './network/slide-picture';
 import { PhoneFiles } from './network/phone-files';
-import { AnnouncementService } from './network/announcement-service';
 import { ChatService } from './chat/chat-service';
 import { ChatStore } from './chat/chat-store';
-import { AnnouncementRepo } from './db/announcements';
 import { inProcessNetworkWorker, spawnNetworkWorker } from './network/network-worker';
 import { startPerfDevices } from './network/perf-devices';
 import { localName } from './network/local-name';
@@ -612,8 +586,8 @@ const ffmpegCheck = sw('DRASHTI_SELFTEST') === 'ffmpeg';
 // The restart after a restore, for real (scripts/check-relaunch.mjs; see relaunch-selftest.ts).
 const relaunchTest = sw('DRASHTI_SELFTEST') === 'restore-relaunch';
 /**
- * Any self-test (Session 54, E review): it puts back no show after a crash, runs no schedule, imports nothing from the
- * drop folder and shows no announcement: a computer not let in shows only the self-test's own placeholder content.
+ * Any self-test (Session 54, E review): it puts back no show after a crash, runs no schedule and imports nothing from
+ * the drop folder: a computer not let in shows only the self-test's own placeholder content.
  */
 const selfTestRun = sw('DRASHTI_SELFTEST') !== undefined;
 // Tests (and multiple installs) can point Drashti at its own data folder.
@@ -1093,7 +1067,7 @@ const noSafeStorage = sw('DRASHTI_TEST_NO_SAFE_STORAGE') === '1';
 const networkLocalOnly = sw('DRASHTI_TEST_NETWORK_LOCAL') === '1';
 const networkRefuseLoopback = sw('DRASHTI_TEST_NETWORK_REFUSE_LOOPBACK') === '1';
 // Tests only (never a packaged Drashti): the address and name this computer is shown at in the Phones panel, and in
-// its pairing and poster links, in place of its own ("192.168.1.20 placeholder-mac": http://192.168.1.20:<port> and
+// its pairing links, in place of its own ("192.168.1.20 placeholder-mac": http://192.168.1.20:<port> and
 // http://placeholder-mac.local:<port>), so the guides' pictures never show a real computer's (Session 55). What the
 // server answers to is unchanged.
 const networkShown = ((): { addresses: string[]; localName: string } | null => {
@@ -1102,11 +1076,6 @@ const networkShown = ((): { addresses: string[]; localName: string } | null => {
     ? { addresses: [address], localName: `${name.replace(/\.local$/u, '')}.local` }
     : null;
 })();
-// Tests only: an announcement's minute is this many ms, so one can run out while a test watches.
-const announceMinuteMs = Math.min(
-  60_000,
-  Math.max(100, Number(sw('DRASHTI_TEST_ANNOUNCE_MINUTE_MS') ?? 60_000) || 60_000),
-);
 // Tests only: the schedules (backups; the arti's and macros' too, until Session 44; the chat) read this computer's
 // clock moved on by this much (ms), and a test can move it with globalThis.drashtiArtiClock(wallMs) and hold it with
 // globalThis.drashtiArtiClockHold(true), let go with false (a22-phonemac). The engine's clock is never moved.
@@ -1420,8 +1389,6 @@ type PerfRun = Parameters<typeof runPerformanceTest>[0] & {
   setMovement: (movement: Movement) => void;
   /** The window for Zoom (DRASHTI_PERF_ZOOM, Session 48). */
   zoom: { open(): void };
-  /** live-window (Session 48): the placeholder meeting up as the background; false without the stand-in. */
-  showPlaceholderWindow: () => Promise<boolean>;
   /** The stream's page while it is open. */
   program: () => Pick<Electron.BrowserWindow, 'webContents'> | null;
 };
@@ -1440,12 +1407,7 @@ async function runPerformanceTestWithScenario(ctx: PerfRun): ReturnType<typeof r
     outputs: ctx.outputs,
     sharpened: ctx.library.sharpened,
     setMovement: ctx.setMovement,
-    showPlaceholderWindow: ctx.showPlaceholderWindow,
     program: ctx.program,
-    withoutWindow: sw('DRASHTI_PERF_NO_WINDOW') === '1',
-    streamSlides: () => {
-      ctx.stream.setLayout('slides');
-    },
     operator: ctx.operator,
     // The animations scenario's second hall screen and stage screen (Session 57, DK-6 and DK-2): pretend displays,
     // only under the motion probe's test switch, never in an installed Drashti.
@@ -1853,11 +1815,8 @@ function start(): void {
     log: permissionLog,
     // MIDI controllers: the operator window's page only (never SysEx).
     isOperator: (contents) => contents !== null && contents.id === operatorWindow?.webContents.id,
-    // A screen's picture (Session 48): a screen's page that just asked for the window up as the background,
-    // or the window for Zoom (the stream's picture).
-    mayCapture: (contents) =>
-      contents !== null &&
-      ((zoomWindow?.isZoomPage(contents) ?? false) || (liveWindows?.mayCapture(contents.mainFrame) ?? false)),
+    // A screen's picture (Session 48): the window for Zoom (the stream's picture), nothing else.
+    mayCapture: (contents) => contents !== null && (zoomWindow?.isZoomPage(contents) ?? false),
     // A camera for a video input (Session 50), video alone: the operator window's page (its LIVE picture, Media's
     // small live pictures) and every output of this computer (audience, stage, key and fill), each known by its
     // window and its address (windows/security.ts cameraAllowed). Nothing else in this session ever gets one (the
@@ -1878,7 +1837,7 @@ function start(): void {
   });
   // A screen's picture (getDisplayMedia, Session 48): only what the main process decides for that page.
   applyCaptureRules(session.defaultSession, {
-    grant: (frame) => zoomWindow?.grantFor(frame) ?? liveWindows?.grantFor(frame) ?? null,
+    grant: (frame) => zoomWindow?.grantFor(frame) ?? null,
     log: permissionLog,
   });
   const audioSession = session.fromPartition(AUDIO_PARTITION);
@@ -1895,9 +1854,6 @@ function start(): void {
     logCapture: (line) => {
       log.info(line);
     },
-    // Another app's window as the background (Session 48): the stream draws it too, where the hall's does.
-    // Only a page that asked is given it (and only the screens' pages may ask: IPC.liveWindow.ask).
-    liveWindow: (frame) => liveWindows?.grantFor(frame) ?? null,
   });
   // A hung window's JavaScript stack, for the log (Sessions 31–36, ROB-1): every session's own pages.
   for (const pages of [session.defaultSession, audioSession, streamSession]) allowHangStacks(pages);
@@ -1956,7 +1912,7 @@ function start(): void {
     return;
   }
   if (keptAccess) {
-    // Today's phones, poster link and node tokens, not the backup's (Sessions 31–36, SEC-6).
+    // Today's phones and node tokens, not the backup's (Sessions 31–36, SEC-6).
     const access = keepAccessAfterRestore(opened.db, keptAccess);
     if (access.ok)
       log.info(
@@ -2265,7 +2221,6 @@ function start(): void {
       pictureOpaque: (mediaId) => pictureOpaque(mediaId),
       // The picture-in-picture box (Session 50): what it holds, from the main process's own lists.
       mediaKind: (mediaId) => mediaKind(mediaId),
-      windows: (id) => liveWindows?.offeredWindow(id) ?? null,
       pipPlace: () => pipPlaces.place(),
       // A video input by its id, from this computer's list (Session 50): showInput and the picture-in-picture box
       // find it only there.
@@ -2879,10 +2834,6 @@ function start(): void {
   });
   /** The opening pack's sound the opening keeps (alpha.16), by its sha256: set once the opening's service is made. */
   let openingSoundFile: (sha256: string) => string | null = () => null;
-  /** A stream link's local stream (alpha.20, slice 8): its folder, and a joined player's playlist; set once its service is made. */
-  let streamLinkFolder: (linkId: string) => string | null = () => null;
-  let streamLinkPlaylist: (linkId: string, segment: number) => Promise<string | null> = () =>
-    Promise.resolve(null);
   const serveMedia = async (request: Request) => {
     const started = performance.now();
     if (mediaDelayMs > 0) await new Promise((resolve) => setTimeout(resolve, mediaDelayMs));
@@ -2906,9 +2857,6 @@ function start(): void {
       openingPhoto: () => openingPhoto,
       // The opening pack's sound, as Drashti keeps its copy in the media folder (only the one the opening keeps).
       openingSound: (sha256) => openingSoundFile(sha256),
-      // A stream link's local stream (alpha.20, slice 8): only while that link is connecting or up.
-      liveFolder: (linkId) => streamLinkFolder(linkId),
-      livePlaylist: (linkId, segment) => streamLinkPlaylist(linkId, segment),
       warn: (message) => {
         log.warn(message);
       },
@@ -3059,7 +3007,7 @@ function start(): void {
   // Live's copy (alpha.23, lower-thirds/live-copy.ts): with no audience screen showing on this computer, the screens'
   // page drawn off screen (960 x 540, once a second, muted) for Live's still, open only while Live asks for one. It is
   // no screen: never in the screens' lists (so never counted, never a node's, never waited for by a video cue), every
-  // output report refused from it, no camera or window capture (cameraPage, screenPage), and no warm-up.
+  // output report refused from it, no camera (cameraPage), and no warm-up.
   let liveCopyWindow: BrowserWindow | null = null;
   const liveCopy = new LiveCopy({
     open: (gone) => {
@@ -3496,8 +3444,7 @@ function start(): void {
     },
   });
   let stream: StreamService | null = null;
-  // Show a Window… and the window for Zoom (Session 48): made with the stream, below.
-  let liveWindows: LiveWindowService | null = null;
+  // The window for Zoom (Session 48): made with the stream, below.
   let zoomWindow: ZoomWindow | null = null;
   // Video out (x30): the stream's picture to other software, made with the stream, below.
   let videoOutService: VideoOutService | null = null;
@@ -3896,26 +3843,18 @@ function start(): void {
       wallpaper: put.wallpaper,
       audio: put.audio,
       messages: put.messages,
-      ticker: put.ticker,
       lowerThird: put.lowerThird,
       pip: put.pip,
       stageMessage: put.stageMessage,
       timers: put.timers,
-      window: put.window,
-      // A stream link (alpha.20, slice 8): never put back, only named.
-      link: put.link ?? null,
-      pipWindow: put.pipWindow,
       input: put.input,
       inputGone: put.inputGone,
       pipInputGone: put.pipInputGone ?? null,
     };
-    // Ids and counts only in the log (the notice itself names the presentation, and a window: its name can
-    // be anything, an inbox's say, Session 48; the picture-in-picture box's too, and a video input, Session 50).
+    // Ids and counts only in the log (the notice itself names the presentation, and a video input, Session 50:
+    // its name can be anything).
     const {
       slide: slideBack,
-      window: windowName,
-      link: linkName,
-      pipWindow: boxWindowName,
       input: inputName,
       inputGone: inputNotListed,
       pipInputGone: boxInputNotListed,
@@ -3930,9 +3869,6 @@ function start(): void {
         slideGone: recovery.slideGone,
         playlistItem: saved.playlist?.itemId ?? null,
         ...alsoBack,
-        windowNotPutBack: windowName !== null,
-        linkNotPutBack: linkName !== undefined,
-        boxWindowNotPutBack: boxWindowName !== null,
         inputPutBack: inputName !== null,
         inputNotListed: inputNotListed !== null,
         boxInputNotListed: boxInputNotListed !== undefined,
@@ -3957,22 +3893,14 @@ function start(): void {
             }
           : null,
       slideGone,
-      background:
-        old.background !== null &&
-        old.background.kind !== 'window' &&
-        old.background.kind !== 'input' &&
-        old.background.kind !== 'link',
-      window: old.background?.kind === 'window' ? old.background.name : null,
-      link: old.background?.kind === 'link' ? old.background.name : null,
-      // The picture-in-picture box (Session 50): a window in it named apart, as the background's is.
-      pip: old.pip !== null && old.pip.source.kind !== 'window',
-      pipWindow: old.pip?.source.kind === 'window' ? old.pip.source.name : null,
+      background: old.background !== null && old.background.kind !== 'input',
+      // The picture-in-picture box (Session 50).
+      pip: old.pip !== null,
       input: old.background?.kind === 'input' ? old.background.name : null,
       blackout: old.blackout,
       wallpaper: old.wallpaper,
       audio: old.audio !== null,
       messages: old.messages.length,
-      ticker: old.ticker?.items.length ?? 0,
       stageMessage: old.stageMessage !== null,
       timers: old.timers.length,
     };
@@ -4841,141 +4769,14 @@ function start(): void {
     fromOperator(e) ? captionClean.exportFile() : captionCleanElsewhere(),
   );
 
-  // ---- another app's window as the background (Session 48) -------------------
-  // Tests only (never a packaged Drashti): windows the test opens, titled "Placeholder…", stand in for other
-  // apps' (no test may need Screen Recording, or see the computer's own windows).
-  const windowStandIn = packaged() ? undefined : sw('DRASHTI_TEST_WINDOW_STANDIN');
-  const shownWindows = new LiveWindowService({
-    sources: windowStandIn
-      ? standInWindowSources(windowStandIn, (line) => {
-          log.info(line);
-        })
-      : electronWindowSources(process.platform),
-    showWindow: (window) => engine.showWindow(window),
-    background: () => engine.current.layers.background,
-    // A window in the picture-in-picture box (Session 50) is up too: the screens' pages may ask for it.
-    pip: () => engine.current.layers.pip,
-    changed: (status) => {
-      sendToOperator(IPC.liveWindow.changed, status);
-    },
-    log: (level, message) => {
-      if (level === 'warn') log.warn(message);
-      else log.info(message);
-    },
-    now: Date.now,
-  });
-  liveWindows = shownWindows;
-  engine.onChange(() => {
-    shownWindows.follow();
-  });
-  stops.add('shown window', () => {
-    shownWindows.close();
-  });
-
-  // ---- a stream link on the screens (alpha.20, the playback set's slice 8; the owner's Q60-39 P3 A) ------------------
-  // Show a Stream Link… (Pro Mode): an HLS or YouTube live link, received by Drashti's own FFmpeg into a short local
-  // stream in its own folder, which the screens play (src/main/live-link/). The folder is emptied at each start (what a
-  // crash left; its FFmpeg was stopped above with the other leftovers). A test run asks nothing of any address but
-  // 127.0.0.1, and looks at YouTube links with the fake yt-dlp only.
-  const streamLinkRoot = join(userDataDir, 'Stream links');
-  void fsPromises.rm(streamLinkRoot, { recursive: true, force: true, maxRetries: 3 }).catch(() => undefined);
-  const streamLinkFfmpeg = findFfmpeg({
-    packaged: packaged(),
-    resourcesPath: process.resourcesPath,
-    appPath: app.getAppPath(),
-    platform: process.platform,
-    arch: process.arch,
-    override: sw('DRASHTI_FFMPEG'),
-  });
-  let lastStreamLink: string | null = null;
-  const streamLinks = new LiveLinkService({
-    startRelay: (args) =>
-      startRelay(streamLinkFfmpeg, args, {
-        started: (pid) => void leftovers.started(pid, 'stream-link'),
-        ended: (pid) => {
-          leftovers.forget(pid);
-        },
-      }),
-    fetchPlaylist: (url, signal) => fetchPlaylist(url, { guard: !packaged() && anyTestSwitch(), signal }),
-    lookYoutube: (url, signal) =>
-      lookYoutube(url, signal, {
-        work: join(userDataDir, 'Stream link look'),
-        launch: (folders) =>
-          youtubeLaunch(
-            {
-              packaged: packaged(),
-              platform: process.platform,
-              testing: anyTestSwitch(),
-              fake: packaged() ? null : (sw('DRASHTI_TEST_FAKE_YT_DLP') ?? null),
-              fakeConfig: packaged() ? null : (sw('DRASHTI_TEST_FAKE_YT_DLP_CONFIG') ?? null),
-              execPath: process.execPath,
-              tools: findYoutubeTools({
-                packaged: packaged(),
-                resourcesPath: process.resourcesPath,
-                appPath: app.getAppPath(),
-                platform: process.platform,
-                arch: process.arch,
-              }),
-              ffmpeg: streamLinkFfmpeg,
-            },
-            folders,
-          ),
-        children: {
-          started: (pid, group) => void leftovers.started(pid, 'yt-dlp', { group }),
-          ended: (pid) => {
-            leftovers.forget(pid);
-          },
-        },
-      }),
-    onAir: () => streaming.inUse() || testOnAir,
-    root: streamLinkRoot,
-    progress: localProgress,
-    readPlaylist: localPlaylist,
-    makeFolder: (dir) => {
-      mkdirSync(dir, { recursive: true });
-    },
-    removeFolder: (dir) =>
-      fsPromises.rm(dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 }),
-    showLink: (link) => engine.showLink(link),
-    restartLink: (linkId) => engine.restartLink(linkId),
-    dropped: (linkId) => engine.linkDropped(linkId),
-    clearLink: (linkId) => engine.clearLink(linkId),
-    state: () => engine.current,
-    changed: (status) => {
-      sendToOperator(IPC.liveLink.changed, status);
-    },
-    log: (level, message) => {
-      if (level === 'warn') log.warn(message);
-      else log.info(message);
-    },
-    now: Date.now,
-    newId: randomUUID,
-    guard: !packaged() && anyTestSwitch(),
-  });
-  streamLinkFolder = (linkId) => streamLinks.folderOf(linkId);
-  streamLinkPlaylist = (linkId, segment) => streamLinks.playlistFor(linkId, segment);
-  engine.onChange(() => {
-    streamLinks.follow();
-  });
-  stops.add('stream links', () => streamLinks.close());
-  handle(IPC.liveLink.show, async (e, link) => {
-    if (!fromOperator(e) || typeof link !== 'string')
-      return { ok: false as const, message: 'Only the operator window can show a stream link.' };
-    // Kept for this run only, to offer again (never written down: a link can hold a token); never one too long to be a link.
-    lastStreamLink = link.length <= 2000 ? link.trim() : null;
-    return streamLinks.show(link);
-  });
-  handle(IPC.liveLink.stop, (e) => {
-    if (fromOperator(e)) streamLinks.stop();
-    return null;
-  });
-  handle(IPC.liveLink.status, () => streamLinks.view());
-  handle(IPC.liveLink.last, (e) => (fromOperator(e) ? lastStreamLink : null));
-  // Any of Drashti's own pages that plays it (a screen, LIVE, a card, a stage screen's box, the audio player).
-  // Live's copy (alpha.23) is never given a place in a stream link: its player never loads it (lead 2, N5).
-  handle(IPC.liveLink.join, (e, linkId) =>
-    typeof linkId === 'string' ? linkJoinFor(isLiveCopy(e.sender), () => streamLinks.join(linkId)) : null,
-  );
+  // Show a Stream Link… (alpha.20 to alpha.25) is gone (the owner's item 5). Its local streams' folders, which alpha.25
+  // emptied at each start, go here at each start so an updated computer keeps nothing of them (with none, nothing
+  // happens). Its FFmpeg, if a crash left one running, is stopped with the other leftovers further on
+  // (leftovers.stopLeft; system/leftovers.ts still reads 'stream-link'): a folder it still held goes at the next start.
+  for (const gone of ['Stream links', 'Stream link look'])
+    void fsPromises
+      .rm(join(userDataDir, gone), { recursive: true, force: true, maxRetries: 3 })
+      .catch(() => undefined);
 
   // ---- the window for Zoom (Session 48) -------------------------------------------
   const zoom = new ZoomWindow({
@@ -7563,8 +7364,8 @@ function start(): void {
           return null;
         }
         // No hall screen showing here: Live's copy (opened now if it is not open). While its page loads, "Getting the
-        // live picture…" once; then each new picture, saying what is live that it cannot draw (a video input,
-        // another app's window); the same picture again is not sent.
+        // live picture…" once; then each new picture, saying what is live that it cannot draw (a video input); the same
+        // picture again is not sent.
         const drawn = liveCopy.still();
         if (drawn === WAITING) {
           if (copyWaitingSaid) return undefined;
@@ -7744,43 +7545,6 @@ function start(): void {
   // ---- the local network ----------------------------------------------------------
   // Phones and tablets on the mandir's Wi-Fi, once paired (README "The local network"). Off until
   // the operator turns it on (Pro Mode only); the server runs in a worker of its own.
-  // Announcements from phones: the queue the operator approves from (Pro Mode only).
-  let eventsAnnouncementsWas: AnnouncementsView | null = null;
-  const announcements = new AnnouncementService({
-    repo: new AnnouncementRepo(db),
-    engine: {
-      state: () => engine.current,
-      dispatch: (command) => engine.dispatch(command),
-      showTicker: (item) => engine.showTicker(item),
-      takeDown: (id) => engine.takeDown(id),
-    },
-    templates: {
-      list: () => messageTemplates.list(),
-      create: (template) => messageTemplates.create(template),
-      changed: () => {
-        listChanged('messages');
-      },
-    },
-    now: Date.now,
-    minuteMs: announceMinuteMs,
-    changed: (view) => {
-      sendToOperator(IPC.announcements.changed, view);
-      // A phone deciding on them reads them again (Session 54).
-      net.hint('queue');
-      eventsOut.emit(announcementEvents(eventsAnnouncementsWas, view));
-      eventsAnnouncementsWas = view;
-    },
-    log: (level, message) => {
-      if (level === 'warn') log.warn(message);
-      else log.info(message);
-    },
-  });
-  eventsAnnouncementsWas = announcements.view();
-  // What recovery put back carries on until its time; the rest that was showing has ended.
-  if (!selfTestRun) announcements.resume();
-  stops.add('announcements', () => {
-    announcements.close();
-  });
   // Files between Drashti and its phones (Session 54): playlists shared with them, and files a phone adds, sent into
   // the media folder's uploads folder and imported as a dropped file is (network/phone-files.ts).
   const phoneDevices = new DeviceRepo(db);
@@ -8064,10 +7828,6 @@ function start(): void {
       if (played.ok) log.info(`Music: ${who} played it`);
       return played.ok ? { ok: true as const } : { ok: false as const, message: played.message };
     },
-    announcements: {
-      submit: (device, address, input) => announcements.submit(device, address, input),
-      statusFor: (device, args) => announcements.statusFor(device, args),
-    },
     chat,
     chatChanged,
     chatNow: scheduleNow,
@@ -8111,16 +7871,6 @@ function start(): void {
         add: (fields) => inputs.add(fields),
         update: (id, fields) => inputs.update(id, fields),
         remove: (id) => inputs.remove(id),
-      },
-      windows: {
-        list: () => shownWindows.list(),
-        show: (id) => shownWindows.show(id),
-      },
-      queue: {
-        view: () => announcements.view(),
-        approve: (input) => announcements.approve(input),
-        reject: (input) => announcements.reject(input),
-        takeOff: (input) => announcements.takeOff(input),
       },
       midi: {
         view: () => ({ settings: midiNow(), seen: seenMidi, learning: midiLearning }),
@@ -8771,25 +8521,7 @@ function start(): void {
     fromOperator(e) ? net.renameDevice(id, name) : notNetworkOperator,
   );
   handle(IPC.network.revokeDevice, (e, id) => (fromOperator(e) ? net.revokeDevice(id) : notNetworkOperator));
-  handle(IPC.network.makePoster, (e) => (fromOperator(e) ? net.makePoster() : notNetworkOperator));
   handle(IPC.network.setAddFiles, (e, on) => (fromOperator(e) ? net.setAddFiles(on) : notNetworkOperator));
-  const notQueueOperator = {
-    ok: false as const,
-    message: 'Only the operator window can decide on announcements.',
-  };
-  handle(IPC.announcements.list, () => announcements.view());
-  handle(IPC.announcements.edit, (e, edit) =>
-    fromOperator(e) ? announcements.edit(edit) : notQueueOperator,
-  );
-  handle(IPC.announcements.approve, (e, approval) =>
-    fromOperator(e) ? announcements.approve(approval) : notQueueOperator,
-  );
-  handle(IPC.announcements.reject, (e, which) =>
-    fromOperator(e) ? announcements.reject(which) : notQueueOperator,
-  );
-  handle(IPC.announcements.takeOff, (e, which) =>
-    fromOperator(e) ? announcements.takeOff(which) : notQueueOperator,
-  );
 
   // The chat (alpha.23): the operator window's Chat section only. Simple Mode's lock answers Clear chat, Remove and
   // the Chat QR (simple-mode.ts); sending as the operator is Simple Mode Features' (a22-chat-operator).
@@ -10052,24 +9784,6 @@ function start(): void {
     youtubeAsks(e) ? youtube.endBroadcast(profileId) : notYouTube,
   );
 
-  // ---- Show a Window… (Session 48) ------------------------------------------------
-  const notOperatorWindow = 'Only the operator window can show another app’s window.';
-  handle(IPC.liveWindow.list, (e) =>
-    fromOperator(e)
-      ? shownWindows.list()
-      : { ok: false as const, reason: 'unlisted' as const, message: notOperatorWindow },
-  );
-  handle(IPC.liveWindow.show, (e, id) =>
-    fromOperator(e) && typeof id === 'string'
-      ? shownWindows.show(id)
-      : { ok: false as const, message: notOperatorWindow },
-  );
-  handle(IPC.liveWindow.access, (e) => {
-    if (fromOperator(e)) void shownWindows.askAccess();
-    return null;
-  });
-  handle(IPC.liveWindow.status, () => shownWindows.current());
-
   // ---- picture in picture's remembered place (Session 50) --------------------------------------
   handle(IPC.pip.place, () => pipPlaces.place());
   // Locked in Simple Mode (simple-mode.ts) unless Picture in Picture is chosen for it (alpha.22); moving the box up
@@ -10101,24 +9815,6 @@ function start(): void {
     preview: isStagePreview(e.sender.id),
     screen: screenPage(e),
   });
-  handle(IPC.liveWindow.ask, (e, sourceId) => {
-    // The Stage preview never captures another app's window: it names it (alpha.23, QA23-STAGE8-1). Its page never
-    // asks; were it to, said in the log and refused.
-    const answer = liveAnswer('window', livePage(e));
-    if (answer === 'refused') {
-      log.warn('Show a Window: the Stage preview asked to capture the window: refused (it names it)');
-      return false;
-    }
-    return answer === 'yes' && typeof sourceId === 'string'
-      ? shownWindows.ask(e.senderFrame, sourceId)
-      : false;
-  });
-  handle(IPC.liveWindow.ended, (e, sourceId) => {
-    if (liveAnswer('window', livePage(e)) === 'yes' && typeof sourceId === 'string')
-      shownWindows.ended(sourceId);
-    return null;
-  });
-
   // ---- video inputs (Session 50) ----------------------------------------------------------
   // Naming them: the operator window, Pro Mode (Simple Mode locks these channels).
   const notOperatorInputs = {
@@ -11586,12 +11282,7 @@ function start(): void {
         operator: () => (operatorWindow && !operatorWindow.isDestroyed() ? operatorWindow : null),
         outputs: () => [...outputWindows.values()].filter((w) => !w.isDestroyed()),
         // Three outputs for that scenario (windowed, with two extra displays, on a runner).
-        // Two for live-window (Session 48: a window on two outputs and the stream).
-        ensureOutput: () =>
-          ensureTestOutput(
-            'Performance test',
-            perfScenario === 'three-outputs' ? 3 : perfScenario === 'live-window' ? 2 : 1,
-          ),
+        ensureOutput: () => ensureTestOutput('Performance test', perfScenario === 'three-outputs' ? 3 : 1),
         workerRunning: () =>
           app.getAppMetrics().some((m) => m.type === 'Utility' && m.name === 'Drashti import'),
         diagnostics: { loopDelay, handlerTimes, gc },
@@ -11619,14 +11310,6 @@ function start(): void {
           open: () => {
             zoom.open();
           },
-        },
-        // live-window (Session 48): the placeholder meeting, offered by the stand-in, chosen and shown.
-        showPlaceholderWindow: async () => {
-          if (!windowStandIn) return false;
-          await openPlaceholderMeeting();
-          const list = await shownWindows.list();
-          const offered = list.ok ? list.windows.find((w) => w.name === PLACEHOLDER_MEETING) : undefined;
-          return offered ? shownWindows.show(offered.id).ok : false;
         },
         program: () => {
           const contents = streaming.programContents();

@@ -23,8 +23,8 @@ import { makeTestImage } from './test-media';
  * and Chat, and Pro Mode's Playlist of PowerPoints and PDFs, a PDF up), its viewer (Look closer, and Look through the
  * PDF's pages), the Sabha flow's sheet (its read list and its PDF page, alpha.23), the Chat (alpha.23: its messages
  * with long names, Change name and a new message's banner), the pairing page (as a QR code opens it, a wrong code, a
- * device removed), the announcements page with what it sent, the chat page (/chat), the stage display, and the access
- * list's pages an emailed Approve or Reject link opens (the link page on GitHub Pages, and the one a link sent before
+ * device removed), the chat page (/chat), the stage display, and the access list's pages an emailed Approve or Reject
+ * link opens (the link page on GitHub Pages, and the one a link sent before
  * x38 opens on the web app). On each, nothing is cut, lies over another, is under another, or is off the screen with no way to it; nothing
  * scrolls sideways; every target is 44 px (docs/design.md §5, §16); no box a phone types in has words under 16 px (a
  * phone zooms in on one); and on Drashti's own phone pages no words are under 16 px (§16, its two small kinds
@@ -61,8 +61,6 @@ const LONG = {
   message: 'Placeholder Car Parking Message with a Long Name',
   timer: 'Placeholder Sabha Starts In with a Long Name for Phones',
   music: 'Placeholder Music Before the Sabha with a Long Name',
-  announcement:
-    'Placeholder announcement: the car with the long placeholder number plate in the front row of the car park, please move it now',
   from: 'Placeholder Volunteer at the Car Park Gate with a Long Name',
   gmail: 'placeholder.volunteer.at.the.back.of.the.hall.with.a.long.address@example.com',
   name: 'Placeholder Volunteer with a Long Name Typed in Drashti',
@@ -850,7 +848,7 @@ for (const engine of ENGINES)
   });
 
 for (const engine of ENGINES)
-  test(`the pairing page, the announcements page, the chat page and the stage display fit on phones upright and sideways and on a tablet, in ${engineName(engine)} engine, with long names`, async () => {
+  test(`the pairing page, the chat page and the stage display fit on phones upright and sideways and on a tablet, in ${engineName(engine)} engine, with long names`, async () => {
     test.setTimeout(300_000);
     const { app } = await launchApp(NETWORK_ENV);
     const phone = await phoneOf(engine);
@@ -880,21 +878,11 @@ for (const engine of ENGINES)
       await expect(p.getByTestId('pair-page')).toContainText('Drashti has stopped on its computer');
       await everySize('the pairing page as a stopped Drashti sends a device back');
 
-      // The announcements page, as its QR code opens it, with one long announcement sent.
+      // The chat page (alpha.23), as a Remote phone (in the chat) opens it: its name asked, then messages.
       await p.goto('about:blank');
-      await pairByQr(p, base, await pairingCode(win, 'announcements', LONG.device), '/announce');
-      await expect(p.getByTestId('announce-text')).toBeVisible();
-      await everySize('the announcements page');
-      await p.getByTestId('announce-text').fill(LONG.announcement);
-      await p.getByTestId('announce-from').fill(LONG.from);
-      await p.getByTestId('announce-send').click();
-      await expect(p.getByTestId('announce-sent').first()).toContainText('Waiting for the operator');
-      await everySize('the announcements page with what it sent');
-
-      // The chat page (alpha.23), as this Announcements phone (in the chat) opens it from its page's Open the chat:
-      // its name asked, then messages.
-      await p.getByTestId('announce-chat').click();
-      await p.waitForURL(`${base}/chat`);
+      await pairByQr(p, base, await pairingCode(win, 'remote', LONG.device), '/remote');
+      await expect(p.getByTestId('connection')).toHaveText('Connected');
+      await p.goto(`${base}/chat`);
       await expect(p.getByTestId('chat-name')).toBeVisible();
       await everySize('the chat page, asking the name');
       await p.getByTestId('chat-name').fill(LONG.name);
@@ -914,7 +902,7 @@ for (const engine of ENGINES)
         textFloor: false,
         ignore: '[data-a11y-picture], [data-testid="stage-view"]',
       });
-      sweep.finish(`the pairing, announcements, chat and stage pages in ${engine}`);
+      sweep.finish(`the pairing, chat and stage pages in ${engine}`);
     } finally {
       await phone.context.close();
       await phone.browser.close();

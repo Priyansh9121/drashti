@@ -2,12 +2,25 @@
 // Windows) into it, so the temporary folders their tests make, and the data folders of the
 // apps they start, all go when the run ends. Roots left by a run that crashed are cleared at
 // the next start, with any loose drashti-* folders over an hour old from before this existed.
-import { mkdirSync, readdirSync, rmSync, statSync } from 'node:fs';
+import {
+  accessSync,
+  constants,
+  mkdirSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  statSync,
+  statfsSync,
+} from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
 const PREFIX = 'drashti-run-';
 const HOUR = 3_600_000;
+/** Linux's tmpfs, as statfs names it (TMPFS_MAGIC), and how much of it the unit tests' root needs free. */
+const TMPFS = 0x01021994;
+const RAM_BASE = '/dev/shm';
+const RAM_FREE_NEEDED = 2 * 1024 ** 3;
 
 function alive(pid) {
   if (!Number.isInteger(pid) || pid <= 0) return false;
@@ -77,4 +90,67 @@ export function tempEnv(dir) {
 
 export function removeTempRoot(dir) {
   remove(dir);
+}
+
+function writable(path) {
+  try {
+    accessSync(path, constants.W_OK);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/** The options a mount point is mounted with now (the last mount on it in /proc/self/mounts), or null. */
+function mountOptions(path) {
+  try {
+    let options = null;
+    for (const line of readFileSync('/proc/self/mounts', 'utf8').split('\n')) {
+      const fields = line.split(' ');
+      if (fields[1] === path) options = (fields[3] ?? '').split(',');
+    }
+    return options;
+  } catch {
+    return null;
+  }
+}
+
+const gb = (bytes) => `${(bytes / 1024 ** 3).toFixed(1)} GB`;
+
+/**
+ * Where the unit project's own root goes (scripts/vitest-electron.mjs). A CI runner's disk can stall for
+ * seconds, and the unit tests that only write scratch files waited on it (2 December: three of them 20 to
+ * 27 s, one past the 20 s limit). On Linux /dev/shm is a tmpfs, held in memory: base is /dev/shm when it is
+ * one, can be written to and has 2 GB or more free (and may run programs: some tests run scripts they write
+ * there). Otherwise base is null and the unit tests stay on disk exactly as before. why says which, for the
+ * run's log.
+ */
+export function ramTempBase({
+  platform = process.platform,
+  statfs = statfsSync,
+  canWrite = writable,
+  mounts = mountOptions,
+} = {}) {
+  if (platform !== 'linux') return { base: null, why: `on disk: ${platform} is not Linux` };
+  let info;
+  try {
+    info = statfs(RAM_BASE);
+  } catch {
+    return { base: null, why: `on disk: no ${RAM_BASE}` };
+  }
+  if (Number(info.type) !== TMPFS) return { base: null, why: `on disk: ${RAM_BASE} is not a tmpfs` };
+  const free = Number(info.bavail) * Number(info.bsize);
+  if (free < RAM_FREE_NEEDED)
+    return { base: null, why: `on disk: ${RAM_BASE} has ${gb(free)} free, under 2 GB` };
+  if (!canWrite(RAM_BASE)) return { base: null, why: `on disk: ${RAM_BASE} cannot be written to` };
+  const options = mounts(RAM_BASE);
+  if (options === null) return { base: null, why: `on disk: ${RAM_BASE}'s mount options unknown` };
+  if (options.includes('noexec')) return { base: null, why: `on disk: ${RAM_BASE} is mounted noexec` };
+  return { base: RAM_BASE, why: `${RAM_BASE} (tmpfs, ${gb(free)} free)` };
+}
+
+/** The unit project's TMPDIR, TEMP and TMP: the root the run chose for it (DRASHTI_UNIT_TMPDIR), or none. */
+export function unitTempEnv(env = process.env) {
+  const dir = env.DRASHTI_UNIT_TMPDIR;
+  return dir ? tempEnv(dir) : {};
 }

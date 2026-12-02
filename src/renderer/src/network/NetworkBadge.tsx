@@ -1,25 +1,20 @@
 import { WORDS_IF_NARROWER } from '../operator/top-bar';
 import { cx } from '../ui/cx';
 import { Smartphone } from '../ui/icons';
-import { useAnnouncements } from './announcements-store';
 import { openNetwork, useNetwork } from './network-store';
 import { useMode } from '../operator/mode-store';
 import { NetworkPanel } from './NetworkPanel';
 
 /**
  * While the network is on, the operator window always says so, with how many
- * devices are connected and how many announcements wait for Pro Mode: in the
- * header and in Simple Mode. Its own quiet look, apart from LIVE and ON AIR.
- * Pro Mode's header leaves the count to its Announcements button beside it
- * (Sessions 31–36: the header at 1280 has room for one of them).
+ * devices are connected: in the header and in Simple Mode. Its own quiet look,
+ * apart from LIVE and ON AIR.
  */
 export function NetworkBadge({
   className,
-  waiting: sayWaiting = true,
   compact = false,
 }: {
   className?: string;
-  waiting?: boolean;
   /**
    * In a crowded top bar (Session 51, operator/top-bar.ts): below 1280 px wide, how many devices beside its icon,
    * its words for screen readers (and said when the mouse rests on it), so ON AIR and REC fit beside it.
@@ -29,16 +24,9 @@ export function NetworkBadge({
   const status = useNetwork((s) => s.status);
   const simple = useMode((s) => s.mode === 'simple');
   const open = useNetwork((s) => s.open);
-  const waiting = useAnnouncements((s) => s.view?.waiting.length ?? 0);
   if (!status?.on) return null;
   const failed = status.state === 'failed';
   const devices = status.connected === 1 ? ' device' : ' devices';
-  const queue =
-    !sayWaiting || waiting === 0
-      ? ''
-      : waiting === 1
-        ? ' · 1 announcement waiting'
-        : ` · ${String(waiting)} announcements waiting`;
   const words = compact ? WORDS_IF_NARROWER : undefined;
   const badge = (
     <span
@@ -59,7 +47,7 @@ export function NetworkBadge({
         <span>
           <span className={words}>Network on · </span>
           {String(status.connected)}
-          <span className={words}>{`${devices}${queue}`}</span>
+          <span className={words}>{devices}</span>
         </span>
       )}
     </span>

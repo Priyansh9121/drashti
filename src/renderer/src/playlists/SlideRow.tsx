@@ -16,6 +16,7 @@ import { OversetMark, OversetWatch } from '../render/measure';
 import { Badge, LiveDot, MissingBadge } from '../ui/Badge';
 import { rowPointer } from './point-ahead';
 import { PreparingMark, preparingWords } from './PreparingMark';
+import { rowBodyProps, type RowHandlers, type SlideRowBodyProps } from './slide-row-body';
 import { cx } from '../ui/cx';
 import { AlertTriangle, Music, Video } from '../ui/icons';
 import { useInputNamed } from '../video-inputs/video-inputs-store';
@@ -163,7 +164,55 @@ export interface SlideRowProps {
   pointAt?: PointAt;
 }
 
-export const SlideRow = memo(function SlideRow({
+/**
+ * The row keeps its handlers for its whole life, each calling the parent's latest, and its body draws again only when
+ * what it shows changed (responsiveness, owner's item 7: slide-row-body.ts).
+ */
+export const SlideRow = memo(function SlideRow(props: SlideRowProps) {
+  const latest = useRef(props);
+  useLayoutEffect(() => {
+    latest.current = props;
+  });
+  const [handlers] = useState<RowHandlers>(() => ({
+    onClick: (e) => {
+      latest.current.onClick(e);
+    },
+    onDoubleClick: () => {
+      latest.current.onDoubleClick?.();
+    },
+    onContextMenu: (e) => {
+      latest.current.onContextMenu?.(e);
+    },
+    onKeyDown: (e) => {
+      latest.current.onKeyDown?.(e);
+    },
+    onDragStart: (e) => {
+      latest.current.onDragStart?.(e);
+    },
+    onPointerEnter: () => {
+      const { pointAt } = latest.current;
+      if (pointAt) rowPointer.enter(pointAt);
+    },
+    onPointerLeave: () => {
+      if (latest.current.pointAt) rowPointer.leave();
+    },
+    onPointerDown: (e) => {
+      const { pointAt } = latest.current;
+      if (pointAt && e.button === 0) rowPointer.press(pointAt);
+    },
+    // The keyboard on it (Tab): its focus ring shows; a click's focus is the pointer's.
+    onFocus: (e) => {
+      const { pointAt } = latest.current;
+      if (pointAt && e.currentTarget.matches(':focus-visible')) rowPointer.focus(pointAt);
+    },
+    onBlur: () => {
+      if (latest.current.pointAt) rowPointer.blur();
+    },
+  }));
+  return <SlideRowBody {...rowBodyProps(props, handlers)} />;
+});
+
+const SlideRowBody = memo(function SlideRowBody({
   number,
   label,
   line,
@@ -172,16 +221,16 @@ export const SlideRow = memo(function SlideRow({
   live,
   found = false,
   hidden = false,
-  onClick,
-  onDoubleClick,
-  onContextMenu,
-  onKeyDown,
   itemId,
-  onDragStart,
   dropLine = null,
   keyShortcuts,
-  pointAt,
-}: SlideRowProps) {
+  handlers,
+  opens,
+  menu,
+  keys,
+  drags,
+  points,
+}: SlideRowBodyProps) {
   const ref = useRef<HTMLButtonElement>(null);
   const info = at.slide;
   const { group } = at;
@@ -217,8 +266,8 @@ export const SlideRow = memo(function SlideRow({
       <button
         ref={ref}
         type="button"
-        draggable={onDragStart !== undefined}
-        onDragStart={onDragStart}
+        draggable={drags}
+        onDragStart={drags ? handlers.onDragStart : undefined}
         data-testid="slide-thumb"
         data-show-control
         data-index={at.position}
@@ -228,46 +277,15 @@ export const SlideRow = memo(function SlideRow({
         aria-current={live ? 'true' : undefined}
         aria-keyshortcuts={keyShortcuts}
         aria-label={`${label}${line !== '' ? `: ${line}` : ''}${groupName !== '' ? `, ${groupName}` : ''}${live ? ' (live)' : ''}${preparingWords(info.slide)}${over ? ', words run past a box' : ''}${fileGone !== null ? `, its background file “${fileGone}” is missing` : ''}${soundGone !== null ? `, its sound file “${soundGone}” is missing` : ''}`}
-        onClick={onClick}
-        onDoubleClick={onDoubleClick}
-        onContextMenu={onContextMenu}
-        onKeyDown={onKeyDown}
-        onPointerEnter={
-          pointAt
-            ? () => {
-                rowPointer.enter(pointAt);
-              }
-            : undefined
-        }
-        onPointerLeave={
-          pointAt
-            ? () => {
-                rowPointer.leave();
-              }
-            : undefined
-        }
-        onPointerDown={
-          pointAt
-            ? (e) => {
-                if (e.button === 0) rowPointer.press(pointAt);
-              }
-            : undefined
-        }
-        // The keyboard on it (Tab): its focus ring shows; a click's focus is the pointer's.
-        onFocus={
-          pointAt
-            ? (e) => {
-                if (e.currentTarget.matches(':focus-visible')) rowPointer.focus(pointAt);
-              }
-            : undefined
-        }
-        onBlur={
-          pointAt
-            ? () => {
-                rowPointer.blur();
-              }
-            : undefined
-        }
+        onClick={handlers.onClick}
+        onDoubleClick={opens ? handlers.onDoubleClick : undefined}
+        onContextMenu={menu ? handlers.onContextMenu : undefined}
+        onKeyDown={keys ? handlers.onKeyDown : undefined}
+        onPointerEnter={points ? handlers.onPointerEnter : undefined}
+        onPointerLeave={points ? handlers.onPointerLeave : undefined}
+        onPointerDown={points ? handlers.onPointerDown : undefined}
+        onFocus={points ? handlers.onFocus : undefined}
+        onBlur={points ? handlers.onBlur : undefined}
         className={cx(
           // Live at once, with no fade (Session 26g): the border and the red edge in one frame.
           'group flex min-h-12 w-full items-center gap-2 overflow-hidden rounded-md border-2 py-1 pr-2 text-left',

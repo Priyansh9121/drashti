@@ -1,15 +1,15 @@
 import type { Page } from '@playwright/test';
 import { expect, test } from '@playwright/test';
-import { apiCall, NETWORK_ENV, networkOn, pairToken } from './devices';
 import type { PageGlobals } from './helpers';
 import { launchApp, letTimePass, operatorPage, operatorReady, outputPage, setUpScreen } from './helpers';
 import { engineState, holdClock, setMovement } from './placeholder-slides';
 
 /*
- * A message banner's and the ticker band's entrance (Session 27, the design lab's): Calm fades in in place,
- * Bold rises in from its edge, both timed by the engine's clock from when it went up. Changing a message's
- * words, another message joining, or another announcement joining the ticker never plays it again. Outputs
- * held at moments (a test switch) show it part-way. Placeholder words only.
+ * A message banner's entrance (Session 27, the design lab's): Calm fades in in place, Bold rises in from its
+ * edge, timed by the engine's clock from when it went up. Changing a message's words or another message joining
+ * never plays it again. Outputs held at moments (a test switch) show it part-way. Placeholder words only. The
+ * ticker band's entrance was tried here through a phone's announcement, its only way up, until Announcements
+ * was taken out after alpha.25.
  */
 
 const dispatch = (win: Page, command: unknown) =>
@@ -64,58 +64,5 @@ test('a message banner comes in from when it went up, Calm and Bold; an update o
     await dispatch(win, { type: 'hideMessage', messageId: 'm2' });
     await expect(out.locator(banner)).toHaveCount(0);
   }
-  await app.close();
-});
-
-test('the ticker’s band comes in once, from its own time; another announcement starts the words again but not the band', async () => {
-  test.setTimeout(180_000);
-  const { app } = await launchApp({
-    ...NETWORK_ENV,
-    DRASHTI_WINDOWED_OUTPUTS: '1',
-    DRASHTI_TEST_CLOCK_HOLD: '1',
-  });
-  const win = await operatorPage(app);
-  await operatorReady(win);
-  await setUpScreen(win);
-  const out = await outputPage(app);
-  await expect(out.getByTestId('output-root')).toHaveAttribute('data-fonts', 'ready', { timeout: 20_000 });
-  await setMovement(app, 'bold');
-  await expect(out.getByTestId('output-root')).toHaveAttribute('data-movement', 'bold');
-  const { port } = await networkOn(win);
-  const token = await pairToken(win, port, 'announcements', 'Placeholder poster');
-  const announce = async (text: string) => {
-    const sent = await apiCall(port, '/api/v1/announcements', {
-      method: 'POST',
-      token,
-      body: { text, from: 'Placeholder poster', minutes: 10 },
-    });
-    expect(sent.status).toBe(202);
-    const id = (sent.json['announcement'] as { id: string }).id;
-    const approved = await win.evaluate(
-      (id) => (globalThis as PageGlobals).drashti.announcements.approve({ id, as: 'ticker' }),
-      id,
-    );
-    expect(approved.ok).toBe(true);
-  };
-  await holdClock(app, Date.now() - 60_000);
-  await announce('Placeholder announcement one');
-  const first = (await engineState(win)).layers.ticker;
-  expect(first?.shownAt).toBe(first?.startedAt);
-  await holdClock(app, (first?.shownAt ?? 0) + 120);
-  await expect.poll(async () => (await entering(out, '[data-layer="ticker"]')).at).toBe('120');
-  const part = await entering(out, '[data-layer="ticker"]');
-  expect(Number(part.opacity)).toBeLessThan(1);
-  expect(part.transform, 'Bold rises in from below').toMatch(/^translateY\(\d/u);
-  // Another joins: the words start again from the right, the band stays where it is.
-  await holdClock(app, (first?.shownAt ?? 0) + 2000);
-  await letTimePass(win, 400, 'the next announcement comes well after the first, in real time');
-  await announce('Placeholder announcement two');
-  const second = (await engineState(win)).layers.ticker;
-  expect(second?.startedAt).toBeGreaterThan(first?.startedAt ?? 0);
-  expect(second?.shownAt).toBe(first?.shownAt);
-  await holdClock(app, (second?.startedAt ?? 0) + 120);
-  await expect(out.getByTestId('ticker-words')).toHaveAttribute('data-started-at', String(second?.startedAt));
-  expect(await entering(out, '[data-layer="ticker"]')).toEqual({ at: '', opacity: '', transform: '' });
-  await holdClock(app, null);
   await app.close();
 });

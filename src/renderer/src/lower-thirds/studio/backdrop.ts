@@ -36,17 +36,11 @@ export const NO_LIVE = 'No live picture to show';
 export const LIVE_GETTING = 'Getting the live picture…';
 
 /**
- * Live from its copy (no hall screen here) while a video input, another app's window or a stream link is live: the
- * copy draws none of them (it is no screen), and says which.
+ * Live from its copy (no hall screen here) while a video input is live: the copy draws none (it is no screen), and
+ * says so.
  */
 export function unseenWords(unseen: readonly LiveUnseen[]): string {
-  const names = (
-    [
-      ['input', 'the video input'],
-      ['window', 'another app’s window'],
-      ['link', 'the stream link'],
-    ] as const
-  )
+  const names = ([['input', 'the video input']] as const)
     .filter(([kind]) => unseen.includes(kind))
     .map(([, name]) => name);
   const last = names.pop() ?? 'it';
@@ -88,7 +82,7 @@ export function backdropDraw(
         ? { kind: 'wallpaper', wallpaper: hall.wallpaper, pictures: hall.pictures }
         : { kind: 'plain', colour: DARK, words: NO_WALLPAPER };
     case 'live':
-      // From Live's copy (no hall screen here) with a video input or another app's window live: it draws neither.
+      // From Live's copy (no hall screen here) with a video input live: it draws none.
       // Live's copy still opening: black, saying so.
       if (live && 'waiting' in live) return { kind: 'plain', colour: BLACK, words: LIVE_GETTING };
       if (live)

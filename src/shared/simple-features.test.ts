@@ -21,8 +21,6 @@ describe('Simple Mode Features (alpha.22)', () => {
       'chat',
       'timers',
       'lower-thirds',
-      'show-a-window',
-      'show-a-stream-link',
       'video-inputs',
       'picture-in-picture',
       // alpha.23 (QA23-FLOW-1): the Sabha flow, at the top of the left column rather than under LIVE.
@@ -34,8 +32,6 @@ describe('Simple Mode Features (alpha.22)', () => {
       'Chat',
       'Timers',
       'Lower Thirds',
-      'Show a Window',
-      'Show a Stream Link',
       'Video inputs',
       'Picture in Picture',
       'Sabha flow',
@@ -63,6 +59,24 @@ describe('Simple Mode Features (alpha.22)', () => {
       'messages',
       'timers',
     ]);
+  });
+
+  it('reads alpha.25’s saved choice with Show a Stream Link… or Show a Window… in it: a gone tool is left out and frees its place', () => {
+    expect(readSimpleFeatures(['show-a-stream-link', 'messages'])).toEqual(['messages']);
+    expect(readSimpleFeatures(['show-a-stream-link', 'timers', 'stage', 'messages'])).toEqual([
+      'stage',
+      'messages',
+      'timers',
+    ]);
+    expect(readSimpleFeatures(['show-a-window', 'picture-in-picture'])).toEqual(['picture-in-picture']);
+    expect(readSimpleFeatures(['show-a-window', 'show-a-stream-link', 'video-inputs', 'timers'])).toEqual([
+      'timers',
+      'video-inputs',
+    ]);
+    for (const gone of ['show-a-stream-link', 'show-a-window']) {
+      expect(SIMPLE_FEATURES.map((f) => f.id as string)).not.toContain(gone);
+      expect(isSimpleFeature(gone), gone).toBe(false);
+    }
   });
 
   it('turns one on or off; a fourth is refused, saying why, until one is turned off', () => {

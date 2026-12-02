@@ -38,8 +38,8 @@ const PLATFORMS = ['darwin', 'win32'] as const;
 const THEIRS: readonly { key: string; action: OperatorAction }[] = [
   { key: 'F5', action: 'clearAudio' },
   { key: 'F6', action: 'clearMessages' },
-  { key: 'F7', action: 'clearTicker' },
-  // F12 is the Wallpaper's (Session 55, the Logo's key); F8 went with Masks and does nothing.
+  // F12 is the Wallpaper's (Session 55, the Logo's key); F8 went with Masks and F7 with the ticker (after alpha.25),
+  // and do nothing.
   { key: 'F12', action: 'toggleWallpaper' },
   { key: 'Mod+1', action: 'toggleAudience' },
   { key: 'Mod+2', action: 'toggleStage' },

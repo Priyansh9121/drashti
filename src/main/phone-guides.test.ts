@@ -140,7 +140,8 @@ const API_SECTIONS = [
   'Reading',
   'Running the show (Remote)',
   'Files: shared playlists and adding from a phone (Remote)',
-  "The computer's screens, video inputs and windows (Remote)",
+  // Its windows went with Show a Window… after alpha.25.
+  "The computer's screens and video inputs (Remote)",
   'Companion (Stream Deck) over OSC',
 ];
 
