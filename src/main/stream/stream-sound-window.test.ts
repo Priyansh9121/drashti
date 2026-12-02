@@ -60,8 +60,11 @@ describe('the stream sound window', () => {
       expect(streamSoundPermissionAllowed('media', false, url, ['audio'])).toBe(false);
       expect(streamSoundPermissionAllowed('media', true, url, ['video'])).toBe(false);
       expect(streamSoundPermissionAllowed('media', true, url, ['audio', 'video'])).toBe(false);
+      // It asks only for its microphone: a request or a check that names no device is refused (P02).
+      expect(streamSoundPermissionAllowed('media', true, url, [])).toBe(false);
+      expect(streamSoundPermissionAllowed('media', true, url, null)).toBe(false);
       for (const other of ['speaker-selection', 'display-capture', 'clipboard-read'])
-        expect(streamSoundPermissionAllowed(other, true, url)).toBe(false);
+        expect(streamSoundPermissionAllowed(other, true, url, ['audio'])).toBe(false);
     }
     expect(streamSoundPermissionAllowed('media', true, 'file:///x/stream.html', ['audio'])).toBe(false);
     expect(

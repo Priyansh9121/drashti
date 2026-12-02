@@ -51,7 +51,10 @@ describe('the stream session’s permissions', () => {
     expect(streamPermissionAllowed('media', true, page, ['audio'])).toBe(false);
     expect(streamPermissionAllowed('media', true, page, ['video', 'audio'])).toBe(false);
     expect(streamPermissionAllowed('media', true, page, ['unknown'])).toBe(false);
-    expect(streamPermissionAllowed('media', true, page)).toBe(true);
+    // Its own picture: Chromium asks getDisplayMedia as 'media' naming no device, and the display handler then gives
+    // it only to the Program window's main frame. A check that names no device is refused (P02).
+    expect(streamPermissionAllowed('media', true, page, [])).toBe(true);
+    expect(streamPermissionAllowed('media', true, page, null)).toBe(false);
     expect(streamPermissionAllowed('media', false, page, ['video'])).toBe(false);
     expect(streamPermissionAllowed('media', true, 'file:///x/out/renderer/index.html', ['video'])).toBe(
       false,
@@ -63,7 +66,7 @@ describe('the stream session’s permissions', () => {
       'speaker-selection',
       'clipboard-read',
     ])
-      expect(streamPermissionAllowed(other, true, page), other).toBe(false);
+      expect(streamPermissionAllowed(other, true, page, []), other).toBe(false);
   });
 });
 
@@ -84,7 +87,7 @@ it('routes microphone permission to the sound renderer in the original stream se
       contents: WebContents,
       permission: string,
       origin: string,
-      details: { requestingUrl: string; mediaType: 'audio' | 'video' | 'unknown'; isMainFrame: boolean },
+      details: { requestingUrl: string; mediaType?: 'audio' | 'video' | 'unknown'; isMainFrame: boolean },
     ) => boolean;
     request?: (
       contents: WebContents,
@@ -202,6 +205,20 @@ it('routes microphone permission to the sound renderer in the original stream se
     isMainFrame: true,
   });
   expect(answer).toHaveBeenLastCalledWith(true);
+  // The picture page's own capture (getDisplayMedia names no device) is still let through to the display handler;
+  // the sound page never needs it. A check that names no device passes on neither (P02).
+  handlers.request(picture, 'media', answer, {
+    requestingUrl: pictureUrl,
+    mediaTypes: [],
+    isMainFrame: true,
+  });
+  expect(answer).toHaveBeenLastCalledWith(true);
+  handlers.request(sound, 'media', answer, { requestingUrl: url, mediaTypes: [], isMainFrame: true });
+  expect(answer).toHaveBeenLastCalledWith(false);
+  expect(handlers.check(picture, 'media', 'file://', { requestingUrl: pictureUrl, isMainFrame: true })).toBe(
+    false,
+  );
+  expect(handlers.check(sound, 'media', 'file://', { requestingUrl: url, isMainFrame: true })).toBe(false);
   const capture = vi.fn();
   handlers.display({ frame: { parent: null, url } }, capture);
   expect(capture).toHaveBeenCalledWith({});
