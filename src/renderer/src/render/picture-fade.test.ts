@@ -376,7 +376,10 @@ describe('a crossfade’s picture on a slow computer, played by startPlayback wi
     v.setOwn(0);
     runFor(700);
     v.setOwn(1);
-    runFor(700);
+    // Its last moment in the fade (a picture jumping shows where it was sent, so this is read before any jump after).
+    runFor(690);
+    const behind = s.offset();
+    runFor(10);
     expect(v.frozenMs(go - 120, go + 2000), 'frozen in a jump during the fade (ms)').toBe(0);
     const inFade = s.rates.filter((r) => r > 0);
     expect(
@@ -384,12 +387,14 @@ describe('a crossfade’s picture on a slow computer, played by startPlayback wi
       `speeds in the fade: ${[...new Set(inFade)].join(', ')}`,
     ).toBe(true);
     expect(
-      s.offset(),
-      `${s.offset().toFixed(3)} s off at the fade’s end: still over half a second behind`,
+      behind,
+      `${behind.toFixed(3)} s off at the fade’s end: still over half a second behind`,
     ).toBeLessThan(-0.5);
-    const before = v.seeks;
     runFor(1500);
-    expect(v.seeks - before, 'put in place by a jump once the fade is over').toBeGreaterThanOrEqual(1);
+    expect(
+      v.jumps.filter((j) => j.from >= go + 2000).length,
+      'put in place by a jump once the fade is over',
+    ).toBeGreaterThanOrEqual(1);
     expect(Math.abs(s.offset())).toBeLessThan(2 / 30);
     s.stop();
   });
