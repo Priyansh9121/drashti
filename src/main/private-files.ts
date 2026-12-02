@@ -1,5 +1,5 @@
-import { chmodSync, lstatSync } from 'node:fs';
-import { join } from 'node:path';
+import { chmodSync, lstatSync, readdirSync } from 'node:fs';
+import { basename, dirname, extname, join } from 'node:path';
 import { ASKED_FILE } from './access/service';
 import { ACCESS_FILE } from './access/store';
 
@@ -12,7 +12,15 @@ import { ACCESS_FILE } from './access/store';
  * It never stops the start: a file it cannot see or change is left as it is. The log says which kind was narrowed,
  * never a path or what is in it. A link or a folder in a secret's place is neither followed nor changed. On Windows
  * it does nothing: Node's mode is only the read-only flag there, and the data folder's own permissions decide.
+ *
+ * The same secret can sit beside its file (motion's review, NIT-1): a write's own file a crash left there
+ * (`.writing`, `.tmp`, `.quitting`: state-file.ts and the stores), or a copy set aside as unreadable
+ * (state-file.ts setAside: `<name>.unreadable-<date>.json`). Each is narrowed as well; nothing else in the folder
+ * is. One that cannot be narrowed (another user's, after a copy as root) stays, and the log says so by kind (NIT-2).
  */
+
+/** The names a write gives the file it makes beside a secret before moving it into place. */
+const BESIDE = ['.writing', '.tmp', '.quitting'];
 
 /** Each secret's kind (all the log says of it) and where it is in the data folder. */
 export const PRIVATE_FILES: readonly (readonly [kind: string, parts: readonly string[]])[] = [
@@ -36,17 +44,61 @@ export function narrowPrivateFiles(
 ): number {
   if (platform === 'win32') return 0;
   let narrowed = 0;
+  const folders = new Map<string, readonly string[]>();
   for (const [kind, parts] of PRIVATE_FILES) {
-    try {
-      const file = join(userData, ...parts);
-      const info = lstatSync(file);
-      if (!info.isFile() || (info.mode & 0o077) === 0) continue;
-      chmodSync(file, 0o600);
-      narrowed++;
-      log(`Private files: ${kind} could be read by others on this computer; it is this user’s only again`);
-    } catch {
-      // Not there, or not this user's to change: left as it is.
+    for (const [file, copy] of withCopies(join(userData, ...parts), folders)) {
+      const what = copy ? `a copy of ${kind} left beside it` : kind;
+      const done = narrow(file);
+      if (done === 'narrowed') {
+        narrowed++;
+        log(`Private files: ${what} could be read by others on this computer; it is this user’s only again`);
+      } else if (done === 'refused')
+        log(
+          `Private files: ${what} can be read by others on this computer, and could not be made this user’s only`,
+        );
     }
   }
   return narrowed;
+}
+
+/** A secret's file, then each file beside it that may hold the same secret: [where, whether a copy]. */
+function withCopies(file: string, folders: Map<string, readonly string[]>): [string, boolean][] {
+  const folder = dirname(file);
+  const ext = extname(file);
+  const setAside = `${basename(file, ext)}.unreadable-`;
+  let names = folders.get(folder);
+  if (!names) {
+    try {
+      names = readdirSync(folder);
+    } catch {
+      // No such folder (never written): nothing beside it either.
+      names = [];
+    }
+    folders.set(folder, names);
+  }
+  return [
+    [file, false],
+    ...BESIDE.map((end): [string, boolean] => [`${file}${end}`, true]),
+    ...names
+      .filter((name) => name.startsWith(setAside) && name.endsWith(ext))
+      .map((name): [string, boolean] => [join(folder, name), true]),
+  ];
+}
+
+/** Make one file this user's only, when it is a plain file others or the group can read. Never throws. */
+function narrow(file: string): 'narrowed' | 'refused' | 'left' {
+  try {
+    const info = lstatSync(file);
+    if (!info.isFile() || (info.mode & 0o077) === 0) return 'left';
+  } catch {
+    // Not there: left as it is.
+    return 'left';
+  }
+  try {
+    chmodSync(file, 0o600);
+    return 'narrowed';
+  } catch {
+    // Not this user's to change (or gone meanwhile): it stays, and the log says so.
+    return 'refused';
+  }
 }
