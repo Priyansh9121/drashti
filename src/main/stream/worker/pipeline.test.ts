@@ -9,7 +9,7 @@ import {
   statSync,
   writeFileSync,
 } from 'node:fs';
-import { createServer } from 'node:net';
+import { createServer, type Socket } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
@@ -486,6 +486,70 @@ describe.skipIf(!ffmpegHere(ffmpeg))('the stream pipeline, with FFmpeg', () => {
     // FFmpeg never saw the times go back (it would say so, and hold every packet's time).
     expect(logs.filter((l) => /non-monotonic/iu.test(l))).toEqual([]);
   }, 120_000);
+
+  // S02 T3 (P6, measured before the place's bound was written, unit-005046.log: 10.35 s after the keyframe for both):
+  // a place that takes the connection and never answers (no RTMP handshake, no TLS). FFmpeg itself lets it go by its
+  // -rw_timeout (10 s), saying it timed out, and the place reconnects as after any drop: well before the place's own
+  // 30 s bound (S02-2), which is for the waits FFmpeg cannot see (no picture, no keyframe).
+  for (const secure of [false, true]) {
+    it(`a place that takes the ${secure ? 'secure ' : ''}connection and never answers is let go by FFmpeg itself, by its 10 s -rw_timeout, before the place's own 30 s bound (S02 T3)`, async () => {
+      dir = mkdtempSync(join(tmpdir(), 'drashti-pipeline-'));
+      const port = await freePort();
+      // Takes each connection and says nothing: no RTMP handshake, and no TLS.
+      const held: Socket[] = [];
+      const silent = createServer((socket) => {
+        held.push(socket);
+        socket.on('error', () => undefined);
+      });
+      await new Promise<void>((resolve) => {
+        silent.listen(port, '127.0.0.1', resolve);
+      });
+      const startedAt = Date.now();
+      const logs: string[] = [];
+      const seen: { status: WorkerStatus | null } = { status: null };
+      const p = new StreamPipeline({
+        status: (s) => {
+          seen.status = s;
+        },
+        log: (_level, line) => {
+          logs.push(`+${String(Date.now() - startedAt)}ms ${line}`);
+        },
+      });
+      const told = (error: unknown) => {
+        throw new Error(`${String(error)} (${seen.status?.live.state ?? '-'})\n${logs.join('\n')}`, {
+          cause: error,
+        });
+      };
+      await p.start({ ffmpeg, platform: process.platform, preset, encoder: null, caFile: null });
+      const { stop } = feed(p);
+      let dialAt = 0;
+      let letGoAt = 0;
+      let message: string | null = null;
+      try {
+        p.goLive(`${secure ? 'rtmps' : 'rtmp'}://127.0.0.1:${String(port)}/live2`, KEY);
+        await until('its keyframe given', () =>
+          logs.some((l) => l.includes('Sending, from a keyframe')),
+        ).catch(told);
+        dialAt = Date.now();
+        await until(
+          'the silent place let go',
+          () => seen.status?.live.state === 'reconnecting',
+          30_000,
+        ).catch(told);
+        letGoAt = Date.now();
+        message = seen.status?.live.message ?? null;
+      } finally {
+        stop();
+        p.stop();
+        for (const socket of held) socket.destroy();
+        silent.close();
+      }
+      expect(letGoAt - dialAt).toBeGreaterThanOrEqual(9000);
+      expect(letGoAt - dialAt).toBeLessThan(30_000);
+      expect(message).toBe('The connection to YouTube timed out. Trying again in 1 s (try 1).');
+      expect(held.length).toBeGreaterThan(0);
+    }, 60_000);
+  }
 
   it('a recording goes on in a new file only once the encoder is back; going down with it leaves no extra file', async () => {
     dir = mkdtempSync(join(tmpdir(), 'drashti-pipeline-'));
