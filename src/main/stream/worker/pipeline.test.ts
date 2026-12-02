@@ -201,6 +201,11 @@ describe.skipIf(!ffmpegHere(ffmpeg))('the stream pipeline, with FFmpeg', () => {
       // Six seconds recorded since the drop, however slowly the frames come.
       await until('six seconds since the drop', () => fed() - recordedFrom > droppedAt + 6);
       expect(current()?.live.reconnects).toBeGreaterThanOrEqual(1);
+      // The second connection is seen receiving while on air, not only once the stream has ended (when its
+      // stand-in writes out what it held back): the check made after the end, at the end of the test's own time on air.
+      expect(
+        existsSync(join(dir, 'second.flv')) ? statSync(join(dir, 'second.flv')).size : 0,
+      ).toBeGreaterThan(1000);
       p.endLive();
       p.stopRecording();
     } finally {
@@ -424,6 +429,10 @@ describe.skipIf(!ffmpegHere(ffmpeg))('the stream pipeline, with FFmpeg', () => {
       p.goLive(`rtmp://127.0.0.1:${port}/live2`, KEY);
       await until('on air', () => current()?.live.state === 'live');
       await sleep(3000);
+      // The first connection is seen sending in its own 3 s on air, as the second is below (more than 20,000 bytes).
+      expect(
+        existsSync(join(dir, 'connection 1.flv')) ? statSync(join(dir, 'connection 1.flv')).size : 0,
+      ).toBeGreaterThan(20_000);
       // The encoder goes down by itself: a new one starts, and so does the connection.
       (p as unknown as { encodeProcess: ChildProcess | null }).encodeProcess?.kill('SIGKILL');
       await until('the connection started again', () =>
