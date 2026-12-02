@@ -522,9 +522,9 @@ describe.skipIf(!ffmpegHere(ffmpeg))('the stream pipeline, with FFmpeg', () => {
       };
       await p.start({ ffmpeg, platform: process.platform, preset, encoder: null, caFile: null });
       const { stop } = feed(p);
-      let dialAt = 0;
-      let letGoAt = 0;
-      let message: string | null = null;
+      let dialAt: number;
+      let letGoAt: number;
+      let message: string | null;
       try {
         p.goLive(`${secure ? 'rtmps' : 'rtmp'}://127.0.0.1:${String(port)}/live2`, KEY);
         await until('its keyframe given', () =>
