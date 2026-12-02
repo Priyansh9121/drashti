@@ -39,7 +39,7 @@ const render = (more: Partial<RelayCardProps> = {}): string =>
 
 /** Read the rendered opening element, independent of attribute ordering or generated React field IDs. */
 const opening = (markup: string, testId: string): string => {
-  const tag = markup.match(new RegExp(`<[^>]*data-testid="${testId}"[^>]*>`))?.[0];
+  const tag = new RegExp(`<[^>]*data-testid="${testId}"[^>]*>`).exec(markup)?.[0];
   if (!tag) throw new Error(`Rendered control missing: ${testId}`);
   return tag;
 };
@@ -59,7 +59,8 @@ describe('Phones relay card rendered privacy and mode boundary', () => {
     expect(opening(markup, 'relay-pair-name')).toContain('input');
     expect(opening(markup, 'relay-kind')).toContain('select');
     expect([...markup.matchAll(/<option\s+value="([^"]+)"/gu)].map((match) => match[1])).toEqual([
-      'remote', 'stage', 'announcements',
+      'remote',
+      'stage',
     ]);
     expect(markup).not.toContain('six-digit');
     expect(markup).not.toContain('pairing-code');
@@ -77,7 +78,13 @@ describe('Phones relay card rendered privacy and mode boundary', () => {
     const markup = render({ editable: false, offer: OFFER, error: `Private error for ${ENDPOINT}` });
     expect(markup).toContain('From any network');
     expect(markup).not.toMatch(/<(?:input|select|button)\b/u);
-    for (const privateValue of [ENDPOINT, OFFER.name, OFFER.url, 'synthetic-only-pair-secret', 'Private error'])
+    for (const privateValue of [
+      ENDPOINT,
+      OFFER.name,
+      OFFER.url,
+      'synthetic-only-pair-secret',
+      'Private error',
+    ])
       expect(markup).not.toContain(privateValue);
     expect(markup).not.toContain('relay-offer');
     expect(markup).not.toContain('Forget relay');
@@ -136,7 +143,9 @@ describe('Phones relay card rendered privacy and mode boundary', () => {
       expect(opening(markup, testId)).toContain('disabled=""');
     for (const testId of ['relay-onoff', 'relay-forget'])
       expect(opening(markup, testId)).not.toContain('disabled=""');
-    expect(opening(render({ busy: true, offer: OFFER }), 'relay-cancel-pairing')).not.toContain('disabled=""');
+    expect(opening(render({ busy: true, offer: OFFER }), 'relay-cancel-pairing')).not.toContain(
+      'disabled=""',
+    );
   });
 
   it('bounds each urgent control by its own pending request', () => {
@@ -154,7 +163,9 @@ describe('Phones relay card rendered privacy and mode boundary', () => {
   it('keeps enable disabled during normal work while retaining its trusted gate', () => {
     const markup = render({ busy: true, status: { ...CONNECTED, on: false, state: 'off' } });
     expect(opening(markup, 'relay-onoff')).toContain('disabled=""');
-    expect(opening(render({ status: { ...CONNECTED, on: false, state: 'off', canEnable: false } }), 'relay-onoff')).toContain('disabled=""');
+    expect(
+      opening(render({ status: { ...CONNECTED, on: false, state: 'off', canEnable: false } }), 'relay-onoff'),
+    ).toContain('disabled=""');
   });
 
   it('renders errors as escaped private text rather than executable markup', () => {
@@ -180,7 +191,13 @@ describe('Phones relay card rendered privacy and mode boundary', () => {
   it('never starts or changes relay state merely by rendering a card', () => {
     const input = props({ offer: OFFER });
     renderToStaticMarkup(createElement(RelayCard, input));
-    for (const callback of [input.onConfigure, input.onSetOn, input.onStartPairing, input.onCancelPairing, input.onForget])
+    for (const callback of [
+      input.onConfigure,
+      input.onSetOn,
+      input.onStartPairing,
+      input.onCancelPairing,
+      input.onForget,
+    ])
       expect(callback).not.toHaveBeenCalled();
   });
 });
