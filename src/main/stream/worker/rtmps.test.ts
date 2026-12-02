@@ -171,6 +171,7 @@ async function goLive(build: string, caFile: string | null, want: 'live' | 'refu
   }
   await p.start({ ffmpeg: build, platform: process.platform, preset, encoder: null, caFile });
   const stop = feed(p);
+  const received = () => (existsSync(flv) ? statSync(flv).size : 0);
   try {
     p.goLive(`rtmps://127.0.0.1:${front.port}/live2`, KEY);
     await until(
@@ -180,13 +181,17 @@ async function goLive(build: string, caFile: string | null, want: 'live' | 'refu
     ).catch((error: unknown) => {
       throw new Error(`${String(error)}\n${logs.join('\n')}\nTLS refusals: ${front.refusals.join('; ')}`);
     });
+    // Seen receiving while on air, not only once the stream has ended (when the stand-in writes out what it held
+    // back): the test's own wait (10 s), before the end.
+    if (want === 'live')
+      await until('the stand-in receiving the stream while on air', () => received() > 1000, 10_000);
     if (want === 'live') await sleep(2000);
     return {
       live: seen.status?.live ?? null,
       handshakes: front.handshakes(),
       refusals: [...front.refusals],
       logs,
-      received: () => (existsSync(flv) ? statSync(flv).size : 0),
+      received,
     };
   } finally {
     p.endLive();
@@ -276,6 +281,8 @@ describe.skipIf(!ffmpegHere(ffmpeg))('several places at once (Session 28)', () =
       throw new Error(`${String(error)} (${states()})\n${timed.join('\n')}`, { cause: error });
     };
     const secure = () => (existsSync(join(dir, 'secure.flv')) ? statSync(join(dir, 'secure.flv')).size : 0);
+    const again = () =>
+      existsSync(join(dir, 'first-again.flv')) ? statSync(join(dir, 'first-again.flv')).size : 0;
     try {
       p.record(join(dir, 'recording.mkv'), 1024 ** 2);
       p.goLive(`rtmp://127.0.0.1:${String(plainPort)}/live2`, KEY, [
@@ -301,6 +308,8 @@ describe.skipIf(!ffmpegHere(ffmpeg))('several places at once (Session 28)', () =
       // It comes back by itself.
       plain('first-again.flv');
       await until('both on air again', () => states() === 'live live', 40_000).catch(told);
+      // The place come back is seen receiving while on air, within the stand-in's own 10 s (goLive).
+      await until('the place come back receiving', () => again() > 1000, 10_000).catch(told);
       await sleep(2000);
     } finally {
       p.endLive();
