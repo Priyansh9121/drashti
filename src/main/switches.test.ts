@@ -30,6 +30,11 @@ const INTERNAL = new Set([
   'DRASHTI_SIGNED_FILE',
   // A drive (Session 31: is the recording's folder on FAT32?), given to the PowerShell it starts.
   'DRASHTI_DRIVE',
+  // The private Wi-Fi folder or file whose owner-only access is set (network/wifi-windows-acl.ts), given to
+  // the PowerShell it starts; and the two the tests' Wi-Fi access check gives its own (wifi-windows-acl.test-helper.ts).
+  'DRASHTI_WIFI_ACL_PATH',
+  'DRASHTI_WIFI_ACL_DIR',
+  'DRASHTI_WIFI_ACL_FILE',
   // What the tests' fake yt-dlp is told, by Drashti, when the tests run it (links/youtube-tools.ts).
   'DRASHTI_FAKE_YT_DLP_CONFIG',
   // What the performance check tells the helpers it starts (perf-devices.ts, perf-nodes.ts).
