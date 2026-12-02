@@ -90,13 +90,34 @@ export function nativeWindowBox(
   return { left, top, width: 224 * scale, height: 128 * scale };
 }
 
+/** Turns in the structural warm-up's cycle: three native Covers (the painted one at four places), then four drawings. */
+export const STRUCTURAL_WARM_TURNS = 22;
+
 /** Three native Covers, then four native drawings; the image remains through upload and reuse. */
 export function structuralWarmSlot(frame: number): number {
-  const at = frame % 22;
+  const at = frame % STRUCTURAL_WARM_TURNS;
   // The painted wide Cover occupies four pairs: part-way/fully in, whole/half a device pixel over.
   if (at < 4) return Math.floor(at / 2);
   if (at < 12) return 2;
   return Math.min(6, 3 + Math.floor((at - 12) / 2));
+}
+
+/**
+ * The LIVE warm-up's native drawing turns through its during step (render/WarmUp.tsx), one a drawn frame, counted across
+ * its frames. They start again at the pictures' decode: `decoded(after)`, with at least `after` frames still to come, says
+ * how many bounded frames to draw before them so that the turns after the decode make one whole cycle at the least.
+ * Every native Cover and drawing then has its turns with the pictures decoded, as in C every Cover had its own in every
+ * steady pass, however many frames the first pass took (review S1 of s60-motion).
+ */
+export function structuralWarmTurns(): { next: () => number; decoded: (after: number) => number } {
+  let turn = 0;
+  return {
+    next: () => turn++,
+    decoded: (after) => {
+      turn = 0;
+      return Math.max(0, STRUCTURAL_WARM_TURNS - after);
+    },
+  };
 }
 
 /** Shares the existing warm-up pulse; the other opaque copies cannot occlude this turn's drawing. */

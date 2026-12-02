@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { rowTops, settleRow, slideRows } from './motion';
-import { trackStructuralPointer } from './structure-motion';
+import { beginDragFeedback, trackStructuralPointer } from './structure-motion';
 
 const clock = vi.hoisted(() => ({ sinceShow: 5000 }));
 vi.mock('../engine/show-changed', () => ({ sinceShowChanged: () => clock.sinceShow }));
@@ -315,5 +315,90 @@ describe('a stationary pointer is checked against the sheet’s final layout bef
     pointer.stop();
     point(target, 'pointermove', { pointerType: 'mouse', clientX: 186, clientY: 70.5 });
     expect(pointer.over(box)).toBe(false);
+  });
+});
+
+describe('drop feedback is drawn only where the drop will be taken (review S2 of s60-motion)', () => {
+  interface Heard {
+    type: string;
+    listener: (event: unknown) => void;
+    capture: boolean;
+  }
+  let heard: Heard[];
+  /** A row or a list that a drag can be over: the drop target's own selector finds it. */
+  class Over extends Node {
+    constructor(readonly kind: string) {
+      super();
+    }
+    override closest(selector: string): Node | null {
+      return selector.includes(this.kind) ? this : super.closest(selector);
+    }
+  }
+  beforeEach(() => {
+    heard = [];
+    vi.stubGlobal('Element', Node);
+    vi.stubGlobal('window', {
+      addEventListener: (
+        type: string,
+        listener: (event: unknown) => void,
+        options?: boolean | AddEventListenerOptions,
+      ) => {
+        heard.push({
+          type,
+          listener,
+          capture: options === true || (typeof options === 'object' && options.capture === true),
+        });
+      },
+      removeEventListener: (type: string, listener: unknown) => {
+        heard = heard.filter((h) => h.type !== type || h.listener !== listener);
+      },
+    });
+  });
+  // As a browser does: the window's capture listeners first, before any target's handler has said whether it takes the
+  // drop (cancelling dragover), then the window's bubble listeners after all of them. `stopped`: a handler on the way
+  // stopped it (PlaylistPanel's drop on a folder or with files), so no bubble listener hears it.
+  const fire = (type: string, target: Node, taken: boolean, stopped = false) => {
+    const event = { type, target, defaultPrevented: false };
+    for (const h of heard.filter((x) => x.type === type && x.capture)) h.listener(event);
+    event.defaultPrevented = taken;
+    if (!stopped) for (const h of heard.filter((x) => x.type === type && !x.capture)) h.listener(event);
+  };
+  const marks = (kind: string) =>
+    (document.body as unknown as Node).children.filter(
+      (mark) => mark.dataset['structureFeedback'] === kind && mark.isConnected,
+    );
+
+  it('draws no drop mark over a playlist that refuses the drag', () => {
+    const stop = beginDragFeedback(new Node() as unknown as HTMLElement);
+    // Playlist items dragged over a playlist in the left list: its dragover takes only library rows and files.
+    fire('dragover', new Over('playlist-node'), false);
+    expect(marks('drop')).toEqual([]);
+    stop();
+  });
+
+  it('draws one over a target that takes the drop, and takes it away over one that refuses', () => {
+    const stop = beginDragFeedback(new Node() as unknown as HTMLElement);
+    const items = new Over('playlist-items');
+    fire('dragover', items, true);
+    fire('dragover', items, true);
+    expect(marks('drop')).toHaveLength(1);
+    fire('dragover', new Over('playlist-node'), false);
+    expect(marks('drop')).toEqual([]);
+    stop();
+  });
+
+  it('settles where a taken drop lands, even when the target stops the drop on its way', () => {
+    const stop = beginDragFeedback(new Node() as unknown as HTMLElement);
+    const node = new Over('playlist-node');
+    fire('dragover', node, true);
+    fire('drop', node, true, true);
+    expect(marks('drop')).toEqual([]);
+    expect(marks('settle')).toHaveLength(1);
+    stop();
+  });
+
+  it('hears nothing once the drag is over', () => {
+    beginDragFeedback(new Node() as unknown as HTMLElement)();
+    expect(heard).toEqual([]);
   });
 });
