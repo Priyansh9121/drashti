@@ -36,25 +36,46 @@ function Strip({ appearance, width }: { appearance: Appearance; width: string })
   );
 }
 
-export function AppearancePreview({ appearance, className }: { appearance: Appearance; className?: string }) {
+export function AppearancePreview({
+  appearance,
+  className,
+  depth = false,
+}: {
+  appearance: Appearance;
+  className?: string;
+  depth?: boolean;
+}) {
   const c = appearance.colours;
   const d = appearance.decoration;
   const z = appearance.zones;
-  const zone = (colours: ZoneColours): CSSProperties => ({
-    background: colours.panel,
+  // Prepared for the approved palette-preserving Depth join. The default stays inactive until matching CSS lands.
+  const zone = (colours: ZoneColours, side = false): CSSProperties => ({
+    background: depth && side ? colours['panel-2'] : colours.panel,
     borderColor: colours.line,
+    boxShadow: depth
+      ? c.ink.toLowerCase() === '#ffffff' && colours['panel-2'].toLowerCase() === '#ffffff'
+        ? `inset 0 0 0 1px ${colours.line}`
+        : `inset 0 1px 0 ${appearance.base === 'dark' ? '#ffffff17' : '#ffffff'}`
+      : undefined,
   });
+  const columnShape = depth ? 'rounded-[4px]' : 'rounded-[3px] border';
+  const raised = (colours: ZoneColours) =>
+    depth ? (appearance.base === 'dark' ? colours['panel-3'] : colours.panel) : colours['panel-2'];
+  const ring =
+    appearance.base === 'dark' ? `color-mix(in srgb, ${c['live-edge']} 44%, transparent)` : '#d42a314b';
   const gradient = headerImage(appearance);
   return (
     <div
       aria-hidden="true"
       data-a11y-picture=""
       data-testid="appearance-preview"
+      data-look={depth ? 'depth' : undefined}
       className={cx('flex aspect-video w-full flex-col overflow-hidden rounded-md border', className)}
       style={{ background: c.ink, borderColor: c['line-strong'] }}
     >
       <div
         className="flex h-[13%] shrink-0 items-center gap-[4%] border-b px-[4%]"
+        data-part="header"
         data-decoration={gradient === 'none' ? undefined : ''}
         style={{
           backgroundColor: d.header,
@@ -73,21 +94,26 @@ export function AppearancePreview({ appearance, className }: { appearance: Appea
           ))}
         </div>
       )}
-      <div className="flex min-h-0 flex-1 gap-[2.5%] p-[2.5%]" style={{ background: z.middle.ink }}>
+      <div
+        className="flex min-h-0 flex-1 gap-[2.5%] p-[2.5%]"
+        style={{ background: depth ? c.ink : z.middle.ink }}
+      >
         <div
-          className="flex w-[24%] flex-col gap-[6%] overflow-hidden rounded-[3px] border p-[4%]"
-          style={zone(z.left)}
+          className={cx('flex w-[24%] flex-col gap-[6%] overflow-hidden p-[4%]', columnShape)}
+          data-part="left"
+          style={zone(z.left, true)}
         >
           <Strip appearance={appearance} width="60%" />
           <span
             className="block h-[14%] rounded-[2px] border"
             style={{ background: z.left['panel-3'], borderColor: d.second }}
           />
-          <span className="block h-[14%] rounded-[2px]" style={{ background: z.left['panel-2'] }} />
-          <span className="block h-[14%] rounded-[2px]" style={{ background: z.left['panel-2'] }} />
+          <span className="block h-[14%] rounded-[2px]" style={{ background: raised(z.left) }} />
+          <span className="block h-[14%] rounded-[2px]" style={{ background: raised(z.left) }} />
         </div>
         <div
-          className="flex flex-1 flex-col gap-[5%] overflow-hidden rounded-[3px] border p-[4%]"
+          className={cx('flex flex-1 flex-col gap-[5%] overflow-hidden p-[4%]', columnShape)}
+          data-part="middle"
           style={zone(z.middle)}
         >
           <Strip appearance={appearance} width="30%" />
@@ -102,8 +128,9 @@ export function AppearancePreview({ appearance, className }: { appearance: Appea
           </div>
         </div>
         <div
-          className="flex w-[30%] flex-col gap-[6%] overflow-hidden rounded-[3px] border p-[4%]"
-          style={zone(z.right)}
+          className={cx('flex w-[30%] flex-col gap-[6%] overflow-hidden p-[4%]', columnShape)}
+          data-part="right"
+          style={zone(z.right, true)}
         >
           <Bar colour={d.second} width="40%" />
           <span
@@ -114,12 +141,17 @@ export function AppearancePreview({ appearance, className }: { appearance: Appea
           </span>
           <span
             className="block aspect-video rounded-[2px] border"
-            style={{ background: '#000000', borderColor: c['live-edge'] }}
+            data-part="live"
+            style={{
+              background: '#000000',
+              borderColor: c['live-edge'],
+              boxShadow: depth ? `0 0 0 1px ${ring}` : undefined,
+            }}
           />
           <div className="mt-auto flex gap-[6%]">
             <span
               className="block h-[14px] w-[34%] rounded-[3px] border"
-              style={{ background: z.right['panel-2'], borderColor: z.right.field }}
+              style={{ background: raised(z.right), borderColor: z.right.field }}
             />
             <span
               className="flex h-[14px] flex-1 items-center justify-center rounded-[3px] text-[7px] font-bold"
@@ -133,6 +165,7 @@ export function AppearancePreview({ appearance, className }: { appearance: Appea
       {/* The layer bar in its zone's colours: a lit layer button (LIVE's edge) and two unlit ones. */}
       <div
         className="flex h-[10%] shrink-0 items-center gap-[2%] border-t px-[2.5%]"
+        data-part="bar"
         style={{ background: z.bar.panel, borderColor: z.bar.line }}
       >
         <span

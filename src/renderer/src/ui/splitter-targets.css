@@ -1,0 +1,15 @@
+/*
+ * Column splitter geometry (alpha.25): a real 24 px target, with 20 px of its own between columns and 4 px
+ * inside the preceding column's reserved padding (Layout.tsx). Its hit box never reaches the next column.
+ * This file owns target geometry only; Depth paints and its corner ring stay in look-depth.css.
+ */
+.splitter-column-target {
+  width: 24px;
+  margin-inline-start: -4px;
+  margin-inline-end: 0;
+}
+
+/* Centre the visible line in the 20 px space outside the columns. */
+.splitter-column-target > span {
+  left: calc(50% + 2px);
+}

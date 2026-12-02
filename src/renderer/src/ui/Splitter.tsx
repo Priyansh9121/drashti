@@ -2,6 +2,7 @@ import { useRef } from 'react';
 import type { KeyboardEvent, PointerEvent } from 'react';
 import type { DataAttributes } from './cx';
 import { cx } from './cx';
+import './splitter-targets.css';
 
 /*
  * The handle between two panels. Drag it, or focus it and use the arrow
@@ -9,6 +10,9 @@ import { cx } from './cx';
  * the default size back. `value` is the size of the panel it resizes, and
  * `grow` says which way makes that panel bigger.
  */
+
+/** A 24 px target reaches 4 px into a protected preceding edge and takes 20 px between the columns. */
+export const COLUMN_SPLITTER_SPACE = 20;
 
 const STEP = 16;
 const BIG_STEP = 64;
@@ -92,7 +96,7 @@ export function Splitter({
       onKeyDown={onKeyDown}
       className={cx(
         'group relative z-10 shrink-0 touch-none',
-        vertical ? '-mx-1 w-2 cursor-col-resize' : '-my-1 h-2 cursor-row-resize',
+        vertical ? 'splitter-column-target cursor-col-resize' : '-my-1 h-2 cursor-row-resize',
         className,
       )}
       {...data}
