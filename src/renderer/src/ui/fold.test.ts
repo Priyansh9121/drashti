@@ -945,3 +945,33 @@ describe('optional fold ownership cancels exact resources', () => {
     expect(vi.getTimerCount()).toBe(0);
   });
 });
+
+describe('a sheet leaving as a fold keeps the pace its place names', () => {
+  afterEach(() => {
+    vi.clearAllTimers();
+    vi.useRealTimers();
+    vi.unstubAllGlobals();
+  });
+
+  it("marks the copy with a sheet's pace when its place names one, and a section's fold copy with none", () => {
+    const page = leaseScene();
+    leave(page.asElement(page.contents), 'fold', {
+      clip: 'inset(0px)',
+      background: 'rgb(0, 0, 0)',
+      pace: 'sheet',
+    });
+    const sheetCopy = leaseExitCopy(
+      page.body.children.find((node) => node.dataset['leavingHost'] === 'fold'),
+    );
+    expect(sheetCopy?.dataset['leaving']).toBe('fold');
+    expect(sheetCopy?.dataset['leavingPace']).toBe('sheet');
+    const section = new LeaseSurface();
+    page.body.append(section);
+    leave(page.asElement(section), 'fold', { clip: 'inset(0px)', background: 'rgb(0, 0, 0)' });
+    const hosts = page.body.children.filter((node) => node.dataset['leavingHost'] === 'fold');
+    expect(hosts).toHaveLength(2);
+    const sectionCopy = leaseExitCopy(hosts[1]);
+    expect(sectionCopy?.dataset['leaving']).toBe('fold');
+    expect(sectionCopy?.dataset['leavingPace']).toBeUndefined();
+  });
+});

@@ -6,10 +6,12 @@ import { describe, expect, it } from 'vitest';
  * exit copy within 120 ms). In Calm it leaves as a fold's fade (ui/structure-motion.ts; motionpanels.spec.ts pins the
  * kind), but it is still a sheet: its copy takes the operator's sheet exit, never a section's longer fold exit. Only
  * where Chromium draws with a graphics chip does it move at all (fold.ts, foldMove), so a chipless runner never sees it.
+ * The hook says so as it leaves (its place's pace, which motion.ts marks the copy with, data-leaving-pace), so any
+ * sheet that leaves through it keeps a sheet's pace, with no rule naming it.
  *
  * Read from the source as the page applies it: the rules whose selector is only attributes, that match the copy
- * motion.ts makes (data-leaving, and its test id as data-copy-testid), by specificity and then order, with app.css's
- * tokens under the operator page's own (transient-motion.css).
+ * motion.ts makes (data-leaving, its pace as data-leaving-pace, and its test id as data-copy-testid), by specificity and
+ * then order, with app.css's tokens under the operator page's own (transient-motion.css).
  */
 
 const read = (path: string) =>
@@ -120,23 +122,44 @@ function exitMs(copy: Record<string, string>): number {
 
 const hook = readFileSync(new URL('../renderer/src/ui/structure-motion.ts', import.meta.url), 'utf8');
 const kinds = /leave\(node, move === 'calm' \? '([\w-]+)' : '([\w-]+)'/u.exec(hook);
+// The pace its leave call's place names (that call alone, up to its close).
+const call = /leave\(node, move === 'calm' \?[\s\S]*?\n\s*\}\);/u.exec(hook)?.[0] ?? '';
+const pace = /\bpace: '([\w-]+)'/u.exec(call)?.[1] ?? '';
 const SHEET_EXIT = ms('var(--dur-surface-sheet-exit)');
 
 describe('the Library sheet leaves within the operator sheet exit (alpha.24 motionui budget)', () => {
-  it('reads the kinds the hook leaves with, and the sheet exit the operator declares', () => {
+  it('reads the kinds the hook leaves with, the pace it names, and the sheet exit the operator declares', () => {
     expect(kinds?.slice(1)).toEqual(['fold', 'sheet']);
+    expect(pace).toBe('sheet');
     expect(SHEET_EXIT).toBe(120);
   });
 
   it('in Calm, its fold-kind copy takes the sheet exit, not a section fold exit', () => {
-    expect(exitMs({ 'data-leaving': kinds?.[1] ?? '', 'data-copy-testid': 'library-sheet' })).toBe(
-      SHEET_EXIT,
-    );
+    expect(
+      exitMs({
+        'data-leaving': kinds?.[1] ?? '',
+        'data-leaving-pace': pace,
+        'data-copy-testid': 'library-sheet',
+      }),
+    ).toBe(SHEET_EXIT);
   });
 
   it('in Lively, its sheet-kind copy takes the same sheet exit', () => {
-    expect(exitMs({ 'data-leaving': kinds?.[2] ?? '', 'data-copy-testid': 'library-sheet' })).toBe(
-      SHEET_EXIT,
+    expect(
+      exitMs({
+        'data-leaving': kinds?.[2] ?? '',
+        'data-leaving-pace': pace,
+        'data-copy-testid': 'library-sheet',
+      }),
+    ).toBe(SHEET_EXIT);
+  });
+
+  it("any sheet leaving as a fold at a sheet's pace takes the sheet exit, by its pace and never its test id", () => {
+    expect(
+      exitMs({ 'data-leaving': 'fold', 'data-leaving-pace': 'sheet', 'data-copy-testid': 'another-sheet' }),
+    ).toBe(SHEET_EXIT);
+    expect(exitMs({ 'data-leaving': 'fold', 'data-copy-testid': 'library-sheet' })).toBe(
+      ms('var(--dur-exit)'),
     );
   });
 
