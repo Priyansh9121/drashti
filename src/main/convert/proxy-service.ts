@@ -280,14 +280,13 @@ export class ProxyService {
       }
       entry.snapshot.message = null;
       this.keep();
-    } else if (entry.snapshot.state === 'stopped' && this.slow() && this.copyThere(entry)) {
-      // N34 S2, mount's MUST-1: a copy stopped while this computer was not slow is used again once it is (a later
-      // run, or this one when its GPU goes to software): today's rule needs it, so no showing waits for a Retry.
-      entry.snapshot.state = 'ready';
-      entry.snapshot.message = null;
-      this.keep();
     }
     void this.step();
+    // N34 S2, mount's MUST-1: a copy stopped while this computer was not slow is used while it is slow (a later run, or
+    // this one when its GPU goes to software): today's rule needs it, so no showing waits for a Retry. Only shown as
+    // ready, never kept so (the lead's ruling on streamdiag's NIT 2): the user's Stop holds again once it is not slow.
+    if (entry.snapshot.state === 'stopped' && this.slow() && this.copyThere(entry))
+      return { ok: true, proxy: { ...entry.snapshot, state: 'ready', message: null } };
     // N34 S2: a ready copy this computer can do without (it is not slow) may be stopped from the panel.
     const stoppable = entry.snapshot.state === 'ready' && !this.slow();
     return { ok: true, proxy: { ...entry.snapshot, ...(stoppable ? { stoppable } : {}) } };
