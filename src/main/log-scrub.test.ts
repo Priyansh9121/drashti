@@ -150,7 +150,88 @@ const STAYS: Rows = [
   `${MAC_USER} and ${WIN_USER} as words, not folders; ${mac('', 'Volumes', `${MAC_USER}-old`, 'x')}`,
   `${mac('~', 'Library', 'x')} and ${win('~', 'AppData')}`,
   'meet @ 5, @drashti, a@b',
+  'keyint=250 key_frame=1 frameCount=3 slideIndex=2 sortKeyName=x',
 ].map((line) => [line, line] as const);
+
+/** A name put together from its humps: myStreamKey. */
+const camel = (...humps: string[]) => humps.join('');
+
+/**
+ * A credential named in camelCase of two humps or more before its name (X09 N1): myStreamKey=, youtubeStreamKey=,
+ * "googleAccessToken":. Before, only one hump was taken (streamKey=, apiKey=), so these went out as they were.
+ */
+const MANY_HUMPS: Rows = [
+  [`${camel('my', 'Stream', 'Key')}=${KEY}`, `${camel('my', 'Stream', 'Key')}=[hidden]`],
+  [
+    `${camel('youtube', 'Stream', 'Key')}=${KEY} and more`,
+    `${camel('youtube', 'Stream', 'Key')}=[hidden] and more`,
+  ],
+  [
+    JSON.stringify({ [camel('google', 'Access', 'Token')]: TOKEN }),
+    JSON.stringify({ [camel('google', 'Access', 'Token')]: '[hidden]' }),
+  ],
+  [
+    JSON.stringify(JSON.stringify({ [camel('my', 'Client', 'Secret')]: PASSWORD })),
+    JSON.stringify(JSON.stringify({ [camel('my', 'Client', 'Secret')]: '[hidden]' })),
+  ],
+  [
+    `https://${HOST}/v?${camel('my', 'Stream', 'Key')}=${KEY}&state=ok`,
+    `https://${HOST}/v?${camel('my', 'Stream', 'Key')}=[hidden]&state=ok`,
+  ],
+];
+
+/**
+ * Lines scrub() says the same before and after its patterns were made quick (X09 S1: an address, a JSON field and an
+ * address's user start only where their run starts; a scheme is 32 characters at most): the 26 the change was proven
+ * on, on a Mac. Row 14 is how scrub() says an address glued to a word today (its user is not taken there); it is kept
+ * here only to show the change leaves it as it was.
+ */
+const UNCHANGED: Rows = [
+  [`a ${mac(MAC_HOME, 'x')} y`, 'a ~/x y'],
+  [win('C:', '', 'Users', '', OTHER, '', 'x'), win('C:', '', 'Users', '', '[user]', '', 'x')],
+  [`${enc('/')}Users${enc('/')}${OTHER}${enc('/')}x`, `${enc('/')}Users${enc('/')}[user]${enc('/')}x`],
+  [`${PERSON}@${DOMAIN} ${PERSON}\uFF20${DOMAIN} ${PERSON}${enc('@')}${DOMAIN}`, '[email] [email] [email]'],
+  [`token=${TOKEN} code=1 fps=30`, 'token=[hidden] code=1 fps=30'],
+  [
+    `streamKey=${KEY} access_token=${TOKEN} client_secret=${PASSWORD}`,
+    'streamKey=[hidden] access_token=[hidden] client_secret=[hidden]',
+  ],
+  [JSON.stringify({ password: PASSWORD, n: 1 }), '{"password":"[hidden]","n":1}'],
+  [
+    JSON.stringify(JSON.stringify({ password: PASSWORD })).slice(1, -1),
+    JSON.stringify(JSON.stringify({ password: '[hidden]' })).slice(1, -1),
+  ],
+  [
+    JSON.stringify(JSON.stringify(JSON.stringify({ token: TOKEN }))).slice(1, -1),
+    JSON.stringify(JSON.stringify(JSON.stringify({ token: '[hidden]' }))).slice(1, -1),
+  ],
+  [`Authorization: Bearer ${TOKEN}`, 'Authorization: Bearer [hidden]'],
+  [`rtmps://${HOST}/live2/${KEY}`, `rtmps://${HOST}/live2/[stream key]`],
+  [`https://${OTHER}:${PASSWORD}@${HOST}/x`, `https://[hidden]@${HOST}/x`],
+  [`1.https://${OTHER}:${PASSWORD}@${HOST}/x`, `1.https://[hidden]@${HOST}/x`],
+  [`x_https://${OTHER}:${PASSWORD}@${HOST}/x`, `x_https://${OTHER}:[email]/x`],
+  [`git+ssh://${OTHER}@${HOST}/r`, `git+ssh://[hidden]@${HOST}/r`],
+  [
+    `see https://${HOST}/a?code=${CODE}&k=1#access_token=${TOKEN}`,
+    `see https://${HOST}/a?code=[hidden]&k=[hidden]#access_token=[hidden]`,
+  ],
+  [enc(`rtmps://${HOST}/live2/${KEY}`), `${enc(`rtmps://${HOST}/live2/`)}[stream key]`],
+  [
+    `file://${mac('', 'Users', OTHER, 'x.mp4')} and ${enc(`file://${mac('', 'Users', OTHER)}`)}`,
+    'file://… and file://…',
+  ],
+  [`${words('made', 'up')}${enc('@')}${DOMAIN}`, '[email]'],
+  [`${PERSON}.x@mail.${DOMAIN}.uk`, '[email]'],
+  [`the hook said ${HOOK}`, 'the hook said [hidden]'],
+  [`GET ${mac('', 'home', OTHER, 'notes')}`, `GET ${mac('', 'home', '[user]', 'notes')}`],
+  [`GET ${mac('', 'Users', 'Shared', 'x')}`, `GET ${mac('', 'Users', 'Shared', 'x')}`],
+  [
+    `"${mac('', 'Users', OTHER_SPACED, 'Documents', 'a.mp4')}"`,
+    `"${mac('', 'Users', '[user]', 'Documents', 'a.mp4')}"`,
+  ],
+  ['id=42 sha=ab12 code=1 exit code 1', 'id=42 sha=ab12 code=1 exit code 1'],
+  [`proxy-authorization=Basic ${PASSWORD}`, 'proxy-authorization=Basic [hidden]'],
+];
 
 describe('scrub() takes out what must go, and leaves what must stay (SEC-4, X09)', () => {
   it('on a Mac: this computer’s home folder in every form a line can carry it, and its user’s name as a folder elsewhere', async () => {
@@ -205,5 +286,14 @@ describe('scrub() takes out what must go, and leaves what must stay (SEC-4, X09)
 
   it('leaves ordinary words, numbers, slide text, the log’s own fields, hashes and ids as they are', async () => {
     for (const home of [MAC_HOME, WIN_HOME]) check(await scrubOn(home), STAYS);
+  });
+
+  it('a credential named in camelCase of two humps or more: myStreamKey=, "googleAccessToken":, ?myStreamKey= (X09 N1)', async () => {
+    for (const home of [MAC_HOME, WIN_HOME]) check(await scrubOn(home), MANY_HUMPS);
+  });
+
+  it('says the 26 lines its quicker patterns were proven on exactly as before (X09 S1)', async () => {
+    expect(UNCHANGED).toHaveLength(26);
+    check(await scrubOn(MAC_HOME), UNCHANGED);
   });
 });
