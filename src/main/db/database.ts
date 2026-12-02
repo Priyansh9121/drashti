@@ -1,5 +1,5 @@
 import Database from 'better-sqlite3';
-import { existsSync } from 'node:fs';
+import { chmodSync, existsSync } from 'node:fs';
 import { LATEST_VERSION, migrate, type Migration, MIGRATIONS, schemaVersion } from './migrate';
 
 export type Db = Database.Database;
@@ -70,13 +70,30 @@ export function openDatabase(file: string, migrations: readonly Migration[] = MI
     const latest = Math.max(0, ...migrations.map((m) => m.version));
     if (file !== ':memory:' && current > 0 && current < latest) {
       const backup = `${file}.v${current}.bak`;
-      if (!existsSync(backup)) db.prepare('VACUUM INTO ?').run(backup);
+      if (!existsSync(backup)) {
+        db.prepare('VACUUM INTO ?').run(backup);
+        ownersOnly(backup);
+      }
     }
     migrate(db, migrations);
     return db;
   } catch (error) {
     db.close();
     throw error;
+  }
+}
+
+/**
+ * The copy holds the library as it was, a stream key its address ended with included (the oldbak memo): this user's
+ * only at once, not only at the next start's narrowing (private-files.ts), which runs before the library opens.
+ * Never in the way of the upgrade. Not on Windows: Node's mode is only the read-only flag there.
+ */
+function ownersOnly(file: string): void {
+  if (process.platform === 'win32') return;
+  try {
+    chmodSync(file, 0o600);
+  } catch {
+    // Left as SQLite made it: the next start's narrowing tries again.
   }
 }
 
