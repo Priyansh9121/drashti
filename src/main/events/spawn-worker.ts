@@ -1,6 +1,6 @@
-import { utilityProcess } from 'electron';
 import { join } from 'node:path';
 import type { FromEventsWorker, ToEventsWorker } from './protocol';
+import { forkUtility } from '../utility-fork';
 
 /** The events worker as the service sees it (a stand-in in unit tests). */
 export interface EventsWorker {
@@ -15,7 +15,7 @@ const eventsWorkerPath = (): string => join(__dirname, 'events-worker.js');
 
 /** Start the events process. Its output is not logged: nothing about an address or a secret may be. */
 export function spawnEventsWorker(): EventsWorker {
-  const child = utilityProcess.fork(eventsWorkerPath(), [], {
+  const child = forkUtility(eventsWorkerPath(), [], {
     serviceName: 'Drashti events',
     stdio: 'ignore',
   });

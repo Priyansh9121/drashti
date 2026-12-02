@@ -3,6 +3,7 @@ import { createReadStream, statSync, writeFileSync } from 'node:fs';
 import { createServer, type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { join } from 'node:path';
+import { log } from '../log';
 
 /*
  * Installing a downloaded update (Session 14), only when Drashti quits and
@@ -168,7 +169,13 @@ export function windowsInstaller(o: {
     o.run ??
     ((file: string) => {
       // Silent, as an update; no --force-run, so Drashti is not started again by it.
-      spawn(file, ['--updated', '/S'], { detached: true, stdio: 'ignore', windowsHide: true }).unref();
+      const child = spawn(file, ['--updated', '/S'], { detached: true, stdio: 'ignore', windowsHide: true });
+      // n4's sweep, CRASH 4 (alpha.27): a file taken away between the check and the run (an antivirus) fails to
+      // start a moment later. Heard, that is a line in the log rather than a crash at quit.
+      child.on('error', () => {
+        log.warn('The update installer could not start');
+      });
+      child.unref();
     });
   return {
     mode: 'at-quit',

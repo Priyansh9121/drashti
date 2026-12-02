@@ -1,6 +1,7 @@
-import { MessageChannelMain, type MessagePortMain, utilityProcess } from 'electron';
+import { MessageChannelMain, type MessagePortMain } from 'electron';
 import { join } from 'node:path';
 import type { FromVideoOutWorker, ToVideoOutWorker } from './protocol';
+import { forkUtility } from '../utility-fork';
 
 /** The built video-out process sits next to the main bundle (see electron.vite.config.ts). */
 export const videoOutWorkerPath = (): string => join(__dirname, 'video-out-worker.js');
@@ -19,7 +20,7 @@ export interface VideoOutWorker {
 
 /** Start the video-out process as an Electron utility process. */
 export function spawnVideoOutWorker(log: (line: string) => void): VideoOutWorker {
-  const child = utilityProcess.fork(videoOutWorkerPath(), [], {
+  const child = forkUtility(videoOutWorkerPath(), [], {
     serviceName: VIDEO_OUT_SERVICE,
     stdio: 'pipe',
   });

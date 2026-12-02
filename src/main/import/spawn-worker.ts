@@ -1,16 +1,16 @@
-import { utilityProcess } from 'electron';
 import { constants, setPriority } from 'node:os';
 import { join } from 'node:path';
 import { log } from '../log';
 import type { WorkerProcess } from './import-service';
 import type { FromWorker, ToWorker } from './protocol';
+import { forkUtility } from '../utility-fork';
 
 /** The built worker sits next to the main bundle (see electron.vite.config.ts). */
 export const importWorkerPath = (): string => join(__dirname, 'import-worker.js');
 
 /** Start an import worker as an Electron utility process. */
 export function spawnImportWorker(): WorkerProcess {
-  const child = utilityProcess.fork(importWorkerPath(), [], { serviceName: 'Drashti import', stdio: 'pipe' });
+  const child = forkUtility(importWorkerPath(), [], { serviceName: 'Drashti import', stdio: 'pipe' });
   child.stdout?.on('data', (data: Buffer) => {
     log.info(`[import] ${data.toString().trimEnd()}`);
   });

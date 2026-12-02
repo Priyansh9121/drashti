@@ -1,4 +1,3 @@
-import { utilityProcess } from 'electron';
 import { createHash, randomBytes, randomUUID } from 'node:crypto';
 import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -8,6 +7,7 @@ import type { Db } from '../db/database';
 import type { NodeService } from './node-service';
 import type { FromPerfNodes, PerfNodeStats, ToPerfNodes } from './perf-nodes-worker';
 import { sw } from '../switches';
+import { forkUtility } from '../utility-fork';
 
 /*
  * For the hand-run performance check (DRASHTI_SELFTEST=performance with
@@ -62,7 +62,7 @@ export async function startPerfNodes(
     throw new Error(`The node link did not start: ${nodes.status().message ?? ''}`);
   const started = Date.now();
   await nodes.stats(true);
-  const child = utilityProcess.fork(workerPath(), [], {
+  const child = forkUtility(workerPath(), [], {
     serviceName: 'Drashti performance nodes',
     env: {
       ...process.env,

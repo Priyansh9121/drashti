@@ -1,7 +1,7 @@
-import { utilityProcess } from 'electron';
 import { join } from 'node:path';
 import type { FromLinkWorker, ToLinkWorker } from './worker/protocol';
 import { runLinkWorker } from './worker/run';
+import { forkUtility } from '../utility-fork';
 
 /** The built worker sits next to the main bundle (see electron.vite.config.ts). */
 export const linkWorkerPath = (): string => join(__dirname, 'link-worker.js');
@@ -15,7 +15,7 @@ export interface LinkWorker {
 
 /** Start the node link worker as an Electron utility process. */
 export function spawnLinkWorker(log: (line: string) => void): LinkWorker {
-  const child = utilityProcess.fork(linkWorkerPath(), [], { serviceName: 'Drashti nodes', stdio: 'pipe' });
+  const child = forkUtility(linkWorkerPath(), [], { serviceName: 'Drashti nodes', stdio: 'pipe' });
   child.stdout?.on('data', (data: Buffer) => {
     log(data.toString().trimEnd());
   });
