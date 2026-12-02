@@ -469,6 +469,7 @@ Session 15 measured Drashti's heaviest cases on CI's computers, which have no re
 - **The Mac virtual machine** kept 86 to 100% of a 1080p30 background's frames, and fewer of 60 fps, 4K and dissolving videos. A real Mac decodes and draws video in its graphics chip.
 - So each computer needs **a graphics chip that decodes video** (section 1), and the computer that streams, **a graphics encoder** (VideoToolbox on a Mac; NVENC, Quick Sync or AMF on a PC): the Stream panel's "Encoder" line names the one in use. Without one, on a modest PC, streaming takes all the processor there is.
 - **Video backgrounds at 1080p and 30 fps.** 4K is four times the decoding for a 1080p screen, for nothing the hall can see.
+- **A 4K video the computer decodes slowly** (a 4K download, on a computer whose graphics chip cannot decode its kind) catches up by playing up to a quarter faster or slower for a few seconds. Before alpha.26 it jumped again and again and stood still. While it catches up, its picture can be up to about 1.4 seconds off its sound. The screen and LIVE each decode it, so on such a computer it can still drop frames.
 - **Big imports before or after the sabha.** During one, the import gives way to the show: with the stream on, on a two-core PC, 400 files took more than 12 minutes.
 - **After installing or updating, put a video up once before the first sabha:** the first one can hold slide changes up for a moment while the computer prepares its graphics.
 
