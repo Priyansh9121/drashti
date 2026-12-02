@@ -199,6 +199,9 @@ export function connectionArgs(url: string, key: string, caFile: string | null):
     // A connection that goes quiet for 10 s is treated as dropped.
     '-rw_timeout',
     '10000000',
+    // Security PROC-1: the address is the library's; FFmpeg opens nothing but a stream to it (never a file).
+    '-protocol_whitelist',
+    'rtmp,rtmps,tcp,tls',
     ...(secure ? ['-ca_file', caFile] : []),
     // The key apart from the address (Session 28, decision 17): FFmpeg names the address in what it says,
     // so the key never shows there. It is still on FFmpeg's command line, which other programs on this
