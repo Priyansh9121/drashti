@@ -32,6 +32,7 @@ export interface PictureJumpEnvironment {
     observe(target: unknown, options: { childList: boolean; subtree: boolean }): void;
   };
   s5PictureJumps?: PictureJump[];
+  s5PictureIdentity?: (element: unknown) => number;
 }
 
 /** Self-contained for installation in each real page with Playwright's evaluate. */
@@ -44,6 +45,11 @@ export function watchPictureJumps(environment?: PictureJumpEnvironment): void {
   const identities = new WeakMap<PictureVideo, number>();
   const bound = new WeakSet<PictureVideo>();
   let next = 0;
+  scope.s5PictureIdentity = (element) => {
+    if (!(element instanceof HTMLVideoElement)) return 0;
+    bind(element);
+    return identities.get(element) ?? 0;
+  };
   const close = (el: PictureVideo, why: PictureJump['closedBy']): void => {
     const jump = open.get(el);
     if (!jump) return;

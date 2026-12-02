@@ -14,6 +14,7 @@ import { type PlaybackClock, playbackBounds, playbackOffset, playbackPosition } 
 import type { VideoCrossfade } from '../../src/shared/video-cue';
 import { watchPictureJumps, type PictureJump } from '../../src/main/testing/picture-jumps';
 import { finishFadeObservation } from '../../src/main/testing/fade-observation';
+import { installPictureSeekProbe, type PictureSeekProbe } from '../../src/main/testing/picture-seek-probe';
 
 /** Where one stream sound played (its element on the stream's sound page), every 50 ms. */
 interface SoundStep {
@@ -551,6 +552,7 @@ test('S5 drawing and sound cost: actual 1080p cues and two-decoder crossfades wh
         }).observe(document.body, { subtree: true, attributes: true, attributeFilter: ['data-cue-clock'] });
       });
     await Promise.all([hall, win, stream].map((page) => page.evaluate(watchPictureJumps, undefined)));
+    await Promise.all([hall, win, stream].map((page) => page.evaluate(installPictureSeekProbe, undefined)));
     await Promise.all([hall, win, stream].map(pictureJumpWatch));
     const fadeClocks: { askedAt: number; fade: VideoCrossfade; to: PlaybackClock & { mediaId: string } }[] =
       [];
@@ -857,6 +859,13 @@ test('S5 drawing and sound cost: actual 1080p cues and two-decoder crossfades wh
         page.evaluate(() => (globalThis as { s5PictureJumps?: PictureJump[] }).s5PictureJumps ?? null),
       ),
     );
+    const pictureSeekProbes = await Promise.all(
+      [hall, win, stream].map((page) =>
+        page.evaluate(
+          () => (globalThis as { s5PictureSeekProbe?: PictureSeekProbe }).s5PictureSeekProbe ?? null,
+        ),
+      ),
+    );
     const pictureFreezes = fadeClocks.flatMap(({ fade }) =>
       (['hall', 'LIVE', 'stream'] as const).flatMap((role, index) =>
         (pictureJumps[index] ?? [])
@@ -1014,6 +1023,11 @@ test('S5 drawing and sound cost: actual 1080p cues and two-decoder crossfades wh
       streamSoundJumps,
       fadeJumps,
       fadeSteps,
+      // Full engine clocks and same-instance preseek/target/landing records, for causal cost-versus-offset analysis.
+      fadeClocks,
+      pictureSeekProbes,
+      seekProbePerturbation:
+        'Native setter delegates exactly once; numeric observations add work, never subtracted from a wait or acceptance bound. Superseded, failed and removed/emptied requests are not successful landings.',
       heardFades:
         'error' in heard
           ? heard
@@ -1151,6 +1165,18 @@ test('S5 drawing and sound cost: actual 1080p cues and two-decoder crossfades wh
     // Lead 2's QF-1: a crossfade's pictures are brought back by speed, not jumps, on the hall, LIVE and the stream's
     // page: none is frozen in a jump at any moment of a fade (CI's Windows, a22-fade-1124-103850-84620: 0.6 to 4.4 s of
     // each 2 s fade on a page; the Mac 13 to 230 ms).
+    expect(
+      pictureSeekProbes.every((probe) => probe?.installed),
+      'native picture seek probes installed',
+    ).toBe(true);
+    expect(
+      pictureSeekProbes.map((probe) => [probe?.errors, probe?.dropped]),
+      'complete seek request observations',
+    ).toEqual([
+      [0, 0],
+      [0, 0],
+      [0, 0],
+    ]);
     expect(pictureJumps, 'the hall’s, LIVE’s and the stream page’s pictures are watched').not.toContain(null);
     expect(
       pictureFreezes,
