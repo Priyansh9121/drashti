@@ -1078,7 +1078,7 @@ export class NetworkService implements EngineTransport {
     // A phone (alpha.23, QA23-PHONE-1): what it may ask for in this mode, and a command's deck checks, first.
     if (device.kind === 'remote') {
       const phone = this.phoneRule(request.op, args);
-      if ('refused' in phone) return deny(403, phone.refused);
+      if ('refused' in phone) return deny(phone.status ?? 403, phone.refused);
       args = phone.args;
     }
     if (this.desktop && !this.desktop.admitLibraryChange(request.op, device.id))
@@ -1102,11 +1102,28 @@ export class NetworkService implements EngineTransport {
   private phoneRule(
     op: DeviceOp,
     args: Record<string, unknown>,
-  ): { refused: string } | { args: Record<string, unknown> } {
+  ): { refused: string; status?: 404 } | { args: Record<string, unknown> } {
     const refused = phoneOpRefusal(op, (this.deps.simple?.() ?? null) !== null);
     if (refused !== null) return { refused };
     // A presentation's slides as JSON only: never a picture of a deck's click (Save picture, Q8).
     if (op === 'presentation' && args['format'] !== undefined) return { refused: PHONE_REFUSAL.media };
+    // Reads follow the rule its commands follow (security NET-8, alpha.27): a playlist's rows only of an active
+    // playlist; a presentation only when an active playlist lists it, or while it is live (the hall sees it, and the
+    // phone's Show tab follows what is live). Anything else is answered as not there, before it is read.
+    if (op === 'items' || op === 'presentation') {
+      const lists = this.deps.phoneLists;
+      const id = args[op === 'items' ? 'playlistId' : 'presentationId'];
+      const listed =
+        typeof id === 'string' &&
+        (op === 'items'
+          ? lists?.activePlaylist(id) === true
+          : this.deps.engine.state().live.presentationId === id || lists?.plays(id) === true);
+      if (!listed)
+        return {
+          refused: op === 'items' ? 'There is no such playlist.' : 'There is no such presentation.',
+          status: 404,
+        };
+    }
     if (op !== 'command') return { args };
     const parsed = parseEngineCommand(args);
     // Not a command: command() says why, as before.

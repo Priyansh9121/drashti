@@ -721,4 +721,20 @@ describe('security NET-8 (alpha.27, X15): a Remote reads by the rule its command
       body: { ok: false, message: PHONE_REFUSAL.simple },
     });
   });
+
+  it('reads the presentation live now though no playlist lists it (the Show tab follows what is live), and not after', () => {
+    const t = setup('pro');
+    // Put up at the computer from the library: the hall sees it, and the phone shows its slides.
+    t.live('loose');
+    expect(t.ask('presentation', { presentationId: 'loose' })).toMatchObject({
+      status: 200,
+      body: { presentation: { id: 'loose' } },
+    });
+    // Off the screens: not there again.
+    t.live(null);
+    expect(t.ask('presentation', { presentationId: 'loose' })).toEqual({
+      status: 404,
+      body: { ok: false, message: 'There is no such presentation.' },
+    });
+  });
 });
