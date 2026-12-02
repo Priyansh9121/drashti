@@ -287,6 +287,7 @@ Section 7 of `docs/parallel-run.md` has the steps: **Phones** in the header, **L
 
 - Name each phone after its owner, so the list says whose it is.
 - **Remove** a phone that is lost, or whose owner leaves the seva: it is cut off at once.
+- **Phones are not encrypted.** Phones and tablets reach Drashti over plain HTTP on the local network, as their pages always have: someone on the same Wi-Fi who records the traffic could copy a paired phone's access and use it as that phone. Pair phones only on a private Wi-Fi that visitors do not join, and **Remove** any phone you stop trusting (pair it again if it is still needed).
 - Phones need **Safari 16.4 or later** on an iPhone or iPad, or **Chrome** on Android.
 - **Presenters** (a speaker with a phone or an iPad) pair as a Remote, and use `docs/presenter-guide.md`: their notes, the Sabha flow and the chat, and in Pro Mode **Next** and **Back** through a PowerPoint or a PDF, from their own device, at no cost.
 - A stage tablet should be set never to lock while it shows the stage.
