@@ -11,6 +11,11 @@ export interface VideoProxy {
   height: number | null;
   note: string | null;
   message: string | null;
+  /**
+   * N34 S2 (alpha.27): a ready copy this computer can do without (it is not slow). Stop then plays the original again
+   * until Retry, which uses the same copy. Left out otherwise.
+   */
+  stoppable?: boolean;
 }
 export type VideoProxyResult = { ok: true; proxy: VideoProxy } | { ok: false; message: string };
 export interface ClipExportRequest {

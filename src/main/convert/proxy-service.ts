@@ -39,6 +39,9 @@ const keptSchema = z
     }),
   )
   .max(10_000);
+/** What a stopped copy says: one stopped while it was made, and (N34 S2) one stopped once ready, kept for Retry. */
+const STOPPED = 'The lighter copy was stopped. Press Retry while idle to prepare it.';
+const STOPPED_READY = 'The lighter copy was stopped. Press Retry to use it again.';
 interface ProxyEntry {
   sha: string;
   snapshot: VideoProxy;
@@ -96,6 +99,9 @@ export class ProxyService {
               : 'waiting',
         });
         entry.copySha = saved.copySha;
+        // A stopped entry says so after a restart too (N34 S2: one stopped once ready still holds its copy).
+        if (saved.stopped)
+          Object.assign(entry.snapshot, { note: null, message: saved.copySha ? STOPPED_READY : STOPPED });
         // Kept before N34: a required copy was an oversized video's, a not-needed one's was not; the rest unread.
         entry.oversized = saved.oversized ?? (saved.required ? true : saved.readyId ? false : undefined);
         entry.gate = saved.gate;
@@ -178,7 +184,10 @@ export class ProxyService {
           sha: entry.sha,
           required: entry.snapshot.required,
           readyId:
-            entry.snapshot.state === 'ready' || entry.snapshot.state === 'not-needed'
+            entry.snapshot.state === 'ready' ||
+            entry.snapshot.state === 'not-needed' ||
+            // N34 S2: a copy stopped once ready stays the original's (sourceOf, the idle scan) for Retry.
+            (entry.snapshot.state === 'stopped' && entry.copySha !== null)
               ? entry.snapshot.readyMediaId
               : null,
           copySha: entry.copySha,
@@ -254,12 +263,25 @@ export class ProxyService {
       };
     if (scope === 'again') this.again(entry);
     if (retry && (entry.snapshot.state === 'failed' || entry.snapshot.state === 'stopped')) {
-      entry.snapshot.state = 'waiting';
+      // N34 S2: a copy stopped once ready is used again as it is, never made again, while it is still there.
+      const copy =
+        entry.copySha && entry.snapshot.readyMediaId ? this.deps.row(entry.snapshot.readyMediaId) : null;
+      if (entry.snapshot.state === 'stopped' && this.available(copy) && copy.sha256 === entry.copySha)
+        entry.snapshot.state = 'ready';
+      else {
+        entry.snapshot.state = 'waiting';
+        if (entry.copySha !== null) {
+          entry.snapshot.readyMediaId = null;
+          entry.copySha = null;
+        }
+      }
       entry.snapshot.message = null;
       this.keep();
     }
     void this.step();
-    return { ok: true, proxy: { ...entry.snapshot } };
+    // N34 S2: a ready copy this computer can do without (it is not slow) may be stopped from the panel.
+    const stoppable = entry.snapshot.state === 'ready' && !this.slow();
+    return { ok: true, proxy: { ...entry.snapshot, ...(stoppable ? { stoppable } : {}) } };
   }
   /** A showing captures this ID once. Unknown-size sources keep their existing route until an idle check. */
   readyFor(mediaId: string): { mediaId: string | null; message: string | null } {
@@ -283,10 +305,15 @@ export class ProxyService {
   }
   stop(mediaId: string): boolean {
     const entry = this.entries.get(mediaId);
-    if (!entry || entry.snapshot.state === 'ready' || entry.snapshot.state === 'not-needed') return false;
+    if (!entry || entry.snapshot.state === 'not-needed') return false;
+    // N34 S2 (alpha.27): a way back to the original once a copy is ready, where this computer can do without it:
+    // showings play the original until Retry. A slow computer needs its copy (today's rule), and a copy this run's rule
+    // leaves out is not in use.
+    const ready = entry.snapshot.state === 'ready';
+    if (ready && (this.slow() || this.scope(entry) !== 'use')) return false;
     entry.snapshot.state = 'stopped';
     entry.snapshot.note = null;
-    entry.snapshot.message = 'The lighter copy was stopped. Press Retry while idle to prepare it.';
+    entry.snapshot.message = entry.copySha !== null ? STOPPED_READY : STOPPED;
     entry.controller?.abort();
     if (entry.job) this.deps.conversions.cancelFile(entry.job);
     this.keep();
