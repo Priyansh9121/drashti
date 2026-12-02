@@ -11,6 +11,7 @@ import { CHAT_API, type ChatInvite, type ChatOperatorView } from '../../src/shar
 import type { DeviceKind } from '../../src/shared/network';
 import { apiCall, pairToken } from './devices';
 import type { PageGlobals } from './helpers';
+import { openSection } from './helpers';
 
 /*
  * The people in the chat (alpha.23, QA23-CHAT-1), as the chat's end-to-end scenarios drive them (chat-group.spec.ts,
@@ -118,9 +119,7 @@ export const chatSection = (win: Page): Locator =>
 
 /** The Chat section open, in sight. */
 export async function openChatSection(win: Page): Promise<Locator> {
-  const toggle = win.getByTestId('group-chat-toggle');
-  if ((await toggle.getAttribute('aria-expanded')) !== 'true') await toggle.click();
-  await expect(toggle).toHaveAttribute('aria-expanded', 'true');
+  await openSection(win, 'chat');
   const section = chatSection(win);
   await section.scrollIntoViewIfNeeded();
   return section;

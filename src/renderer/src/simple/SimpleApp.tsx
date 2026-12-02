@@ -33,6 +33,7 @@ import { KeysSheet } from '../operator/KeysSheet';
 import { LayerBar } from '../operator/LayerBar';
 import { Columns, LeftColumn } from '../operator/Layout';
 import { LiveColumn } from '../operator/LiveColumn';
+import { ToolDock } from '../operator/ToolDock';
 import { LiveLines, LivePreview } from '../operator/LivePreview';
 import { LiveZoomControls } from '../operator/LiveZoom';
 import { leaveSimpleMode } from '../operator/mode-store';
@@ -430,14 +431,15 @@ export function SimpleApp({ info }: { info: AppInfo | null }) {
               </>
             }
             rest={
-              // Audio (Session 56, the owner: "The Audio panel on the right, under LIVE and above Black-out, in the
-              // empty space there"): Pro Mode's own, as under its LIVE. Under it (alpha.22) the tools chosen in Pro
-              // Mode's Edit › Simple Mode Features…, each its own folding section (with none, Audio alone, as before:
-              // a line divides only one section from the next).
-              <div className="divide-y divide-line">
-                <AudioGroup platform={platform} />
-                <SimpleFeatureSections platform={platform} />
-              </div>
+              <ToolDock
+                mode="simple"
+                renderSlots={(slot) => (
+                  <>
+                    {slot('audio', <AudioGroup platform={platform} />)}
+                    <SimpleFeatureSections platform={platform} renderSlot={slot} />
+                  </>
+                )}
+              />
             }
           />
         }

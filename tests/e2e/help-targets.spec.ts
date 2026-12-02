@@ -2,15 +2,9 @@ import type { Page } from '@playwright/test';
 import { expect, test } from '@playwright/test';
 import { NETWORK_ENV, networkOn } from './devices';
 import { settledRead } from './help';
-import {
-  chooseMenuItem,
-  holdStill,
-  launchApp,
-  openAllSections,
-  operatorPage,
-  operatorReady,
-} from './helpers';
+import { chooseMenuItem, holdStill, launchApp, operatorPage, operatorReady } from './helpers';
 import { CI_WINDOW } from './window-size';
+import { EXPECTED_LIVE_TOOLS, selectLiveTool } from './live-tools';
 
 /*
  * Every "What is this?" a target of at least 24 × 24 px (WCAG 2.5.8, the redesign's rule; qtargets, alpha.24): the top
@@ -83,7 +77,12 @@ const asksInSight = (win: Page) =>
       .filter((el) => el.getClientRects().length > 0)
       .map((el) => {
         const r = el.getBoundingClientRect();
-        return { name: el.getAttribute('aria-label') ?? '', width: r.width, height: r.height };
+        return {
+          id: el.getAttribute('data-testid') ?? '',
+          name: el.getAttribute('aria-label') ?? '',
+          width: r.width,
+          height: r.height,
+        };
       }),
   );
 
@@ -165,96 +164,111 @@ const topBarPastTheEdge = (win: Page) =>
     return out;
   });
 
-test('every What is this? is a target of at least 24 × 24 px, over no other, in the room the top bar had for it, and the sections under LIVE hold still as Help turns on, at 1024 × 645 and 1410 × 900, in Pro Mode (Phones off and on) and Simple Mode', async () => {
-  test.setTimeout(180_000);
-  const { app } = await launchApp(NETWORK_ENV);
-  const win = await operatorPage(app);
-  await operatorReady(win);
-  // Every section under LIVE open, so each heading has its buttons too (Timers: Calendar and New timer).
-  await openAllSections(win);
-  const help = win.getByTestId('help-toggle');
-  const asks = win.locator('[data-what-is-this]');
-  const header = (id: string) => win.getByTestId('app-header').getByTestId(`what-is-this-${id}`);
-  const steps = [
-    { mode: 'pro', phones: false },
-    { mode: 'pro', phones: true },
-    { mode: 'simple', phones: true },
-  ] as const;
-  for (const { mode, phones } of steps) {
-    if (mode === 'pro' && phones) {
-      await networkOn(win);
-      await expect(win.getByTestId('open-announcements')).toBeVisible();
-    }
-    if (mode === 'simple') {
-      await chooseMenuItem(app, 'switch-mode');
-      await expect(win.getByTestId('simple-mode')).toBeVisible();
-    }
-    for (const size of [CI_WINDOW, { width: 1410, height: 900 }]) {
-      const where = `${mode === 'pro' ? 'Pro' : 'Simple'} Mode, Phones ${phones ? 'on' : 'off'}, at ${String(size.width)} × ${String(size.height)}`;
-      await win.setViewportSize(size);
-      await expect(help).toHaveAttribute('aria-pressed', 'false');
-      await expect(asks).toHaveCount(0);
-      const atRest = await settledRead(
-        win,
-        size,
-        () => layout(win),
-        `${where}: the top bar and LIVE's column`,
-      );
-      expect(atRest.top.bars, `${where}: one top bar in sight`).toBe(1);
-      expect(atRest.top.sizes.length, `${where}: what is measured`).toBeGreaterThanOrEqual(
-        mode === 'pro' ? 7 : 1,
-      );
-      if (mode === 'pro')
-        expect(atRest.live.length, `${where}: LIVE's sections measured`).toBeGreaterThanOrEqual(20);
-
-      // Help on: the sections under LIVE hold still, then and after. The top bar's ? rooms are already held, so its
-      // group and every persistent control keep their sizes and places (topbar, item 6).
-      await help.dispatchEvent('click');
-      await expect(help).toHaveAttribute('aria-pressed', 'true');
-      const on = await layout(win);
-      expect(on.live, `${where}: Help on, the sections under LIVE where they were`).toEqual(atRest.live);
-      expect(on.top.sizes, `${where}: Help on, the top bar's controls as big as they were`).toEqual(
-        atRest.top.sizes,
-      );
-      expect(on.top.places, `${where}: Help on, every top-bar control where it was`).toEqual(
-        atRest.top.places,
-      );
-      if (mode === 'pro') {
-        // Below 1280 px with Phones on the top bar's ? go (top-bar.ts), Help on or off; each panel has its own.
-        const inBar =
-          phones && size.width < 1280 ? [] : ['stream', 'phones', ...(phones ? ['announcements'] : [])];
-        for (const id of inBar) await expect(header(id), `${where}: ${id}'s ?`).toBeVisible();
-        if (inBar.length === 0) await expect(header('stream')).toBeHidden();
-        expect(on.top.asks, `${where}: the top bar's ? in sight`).toBe(inBar.length);
+for (const { mode, phones } of [
+  { mode: 'pro', phones: false },
+  { mode: 'pro', phones: true },
+  { mode: 'simple', phones: true },
+] as const)
+  for (const tool of mode === 'pro' ? EXPECTED_LIVE_TOOLS : [EXPECTED_LIVE_TOOLS[0]])
+    test(`every What is this? stays at least 24 × 24 px over no other target with ${tool.name} selected, ${mode} Mode, Phones ${phones ? 'on' : 'off'}, at 1024 × 645 and 1410 × 900`, async () => {
+      test.setTimeout(180_000);
+      const { app } = await launchApp(NETWORK_ENV);
+      const win = await operatorPage(app);
+      await operatorReady(win);
+      if (phones) {
+        await networkOn(win);
+        await expect(win.getByTestId('open-announcements')).toBeVisible();
+      }
+      if (mode === 'simple') {
+        await chooseMenuItem(app, 'switch-mode');
+        await expect(win.getByTestId('simple-mode')).toBeVisible();
+      }
+      await selectLiveTool(win, tool.id);
+      const help = win.getByTestId('help-toggle');
+      const asks = win.locator('[data-what-is-this]');
+      const header = (id: string) => win.getByTestId('app-header').getByTestId(`what-is-this-${id}`);
+      for (const size of [CI_WINDOW, { width: 1410, height: 900 }]) {
+        const where = `${mode} Mode, ${tool.name}, Phones ${phones ? 'on' : 'off'}, at ${String(size.width)} × ${String(size.height)}`;
+        await win.setViewportSize(size);
+        await expect(help).toHaveAttribute('aria-pressed', 'false');
+        await expect(asks).toHaveCount(0);
+        const atRest = await settledRead(
+          win,
+          size,
+          () => layout(win),
+          `${where}: the top bar and LIVE's column`,
+        );
+        expect(atRest.top.bars, `${where}: one top bar in sight`).toBe(1);
+        expect(atRest.top.sizes.length, `${where}: what is measured`).toBeGreaterThanOrEqual(
+          mode === 'pro' ? 7 : 1,
+        );
         expect(
-          (on.top.group ?? 0) - (atRest.top.group ?? 0),
-          `${where}: the top bar's group keeps its held rooms`,
-        ).toBe(0);
-      } else await expect(asks).toHaveCount(0);
-      await holdStill(
-        async () => JSON.stringify((await layout(win)).live) === JSON.stringify(atRest.live),
-        600,
-        `${where}: Help on, every section under LIVE where it was`,
-      );
-
-      // Every ? in sight at least 24 × 24 px, and none over another target; the top bar still fits.
-      const shown = await asksInSight(win);
-      if (mode === 'pro') expect(shown.length, `${where}: the ? in sight`).toBeGreaterThanOrEqual(8);
-      expect(
-        shown
-          .filter((a) => a.width < 24 || a.height < 24)
-          .map((a) => `${a.name}: ${a.width.toFixed(1)} × ${a.height.toFixed(1)}`),
-        `${where}: every ? at least 24 × 24 px`,
-      ).toEqual([]);
-      expect(await asksOverOthers(win), `${where}: a ? over another target`).toEqual([]);
-      expect(await topBarPastTheEdge(win), `${where}: the top bar fits with Help on`).toEqual([]);
-
-      // Help off again: the ? go, and everything is where it was.
-      await help.dispatchEvent('click');
-      await expect(help).toHaveAttribute('aria-pressed', 'false');
-      await expect(asks).toHaveCount(0);
-      expect(await layout(win), `${where}: Help off again`).toEqual(atRest);
-    }
-  }
-  await app.close();
-});
+          atRest.live.map((entry) => entry.split(':')[0]),
+          `${where}: exact live block and selected root/header`,
+        ).toEqual(['the LIVE block', tool.name, `${tool.name}'s heading`]);
+        await help.dispatchEvent('click');
+        await expect(help).toHaveAttribute('aria-pressed', 'true');
+        const on = await layout(win);
+        expect(on.live, `${where}: Help on, the selected root and its heading where they were`).toEqual(
+          atRest.live,
+        );
+        expect(on.top.sizes, `${where}: Help on, the top bar's controls as big as they were`).toEqual(
+          atRest.top.sizes,
+        );
+        expect(on.top.places, `${where}: Help on, every top-bar control where it was`).toEqual(
+          atRest.top.places,
+        );
+        const inBar =
+          mode === 'pro' && !(phones && size.width < 1280)
+            ? ['stream', 'phones', ...(phones ? ['announcements'] : [])]
+            : [];
+        if (mode === 'pro') {
+          for (const id of inBar) await expect(header(id), `${where}: ${id}'s ?`).toBeVisible();
+          if (inBar.length === 0) await expect(header('stream')).toBeHidden();
+          expect(on.top.asks, `${where}: the top bar's ? in sight`).toBe(inBar.length);
+          expect(
+            (on.top.group ?? 0) - (atRest.top.group ?? 0),
+            `${where}: the top bar's group keeps its held rooms`,
+          ).toBe(0);
+        } else await expect(asks).toHaveCount(0);
+        await holdStill(
+          async () => JSON.stringify((await layout(win)).live) === JSON.stringify(atRest.live),
+          600,
+          `${where}: Help on, every selected section under LIVE where it was`,
+        );
+        const shown = await asksInSight(win);
+        const expected =
+          mode === 'pro'
+            ? [
+                'playlists',
+                'wallpapers',
+                'sabhaflow',
+                'controls',
+                'nextback',
+                'live',
+                tool.help,
+                ...inBar,
+                ...(size.width >= 1280 ? ['statusbar'] : []),
+              ]
+                .map((id) => `what-is-this-${id}`)
+                .sort()
+            : [];
+        expect(
+          shown.map((ask) => ask.id).sort(),
+          `${where}: exact branch Help identity set, including the selected tool`,
+        ).toEqual(expected);
+        expect(
+          shown
+            .filter((ask) => ask.width < 24 || ask.height < 24)
+            .map((ask) => `${ask.name}: ${ask.width.toFixed(1)} × ${ask.height.toFixed(1)}`),
+          `${where}: every ? at least 24 × 24 px`,
+        ).toEqual([]);
+        expect(await asksOverOthers(win), `${where}: a ? over another target`).toEqual([]);
+        expect(await topBarPastTheEdge(win), `${where}: the top bar fits with Help on`).toEqual([]);
+        await help.dispatchEvent('click');
+        await expect(help).toHaveAttribute('aria-pressed', 'false');
+        await expect(asks).toHaveCount(0);
+        expect(await layout(win), `${where}: Help off again`).toEqual(atRest);
+      }
+      await app.close();
+    });

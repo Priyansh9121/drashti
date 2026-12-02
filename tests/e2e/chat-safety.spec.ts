@@ -221,7 +221,11 @@ test('Report a Problem’s emailed picture of the window has the Chat section bl
   // Where the section is in sight in the window, as a share of it (the picture is the window, at its own scale).
   const share = await win.evaluate(() => {
     const el = document.querySelector('[data-testid="section-chat"][data-report-private]');
-    const scroller = document.querySelector('[data-testid="live-rest"]');
+    const live = document.querySelector('[data-testid="live-column"]');
+    const scroller =
+      live?.getAttribute('data-still') === 'true'
+        ? live.querySelector('[data-testid="tool-drawer-scroll"]')
+        : live?.querySelector('[data-testid="live-scroll"]');
     if (!el || !scroller) return null;
     const r = el.getBoundingClientRect();
     const s = scroller.getBoundingClientRect();

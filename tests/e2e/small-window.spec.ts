@@ -10,8 +10,6 @@ import {
   chooseMenuItem,
   importAndGetIds,
   launchApp,
-  LIVE_SECTIONS,
-  openAllSections,
   openSection,
   operatorPage,
   operatorReady,
@@ -19,6 +17,7 @@ import {
 import { CI_WINDOW, liveColumnToTop, sizeOperatorWindow } from './window-size';
 import { headingProblems, layoutPicture, liveRowProblems } from './operator-layout';
 import { makeTestImage, makeTestTone } from './test-media';
+import { EXPECTED_LIVE_TOOLS } from './live-tools';
 
 /*
  * The operator window as CI's displays leave it, about 1024 × 645 (Session 51). Start here's three steps had been
@@ -43,62 +42,97 @@ const FIRST_START = {
 /** From the smallest operator window (Windows' 1008 px of content at its least) to a full HD display's. */
 const WIDTHS = [1008, 1024, 1280, 1366, 1440, 1600, 1920];
 
+/** The selected body's real layout must satisfy every original LIVE guard as well. */
+async function expectSelectedColumnsAndLive(win: Page, columnWidth: number): Promise<void> {
+  const splitter = win.getByRole('separator', { name: 'Resize the live column', exact: true });
+  await expect(splitter).toHaveAttribute('aria-valuenow', String(columnWidth));
+  await expect(win.getByTestId('show-back')).toBeInViewport({ ratio: 1 });
+  await expect(win.getByTestId('show-next')).toBeInViewport({ ratio: 1 });
+  await expect(win.getByTestId('next-up')).toHaveAccessibleName(/^Next up: .+/u);
+  const soft = expect.configure({ soft: true });
+  await soft.poll(() => liveRowProblems(win)).toEqual([]);
+  await soft.poll(() => headingProblems(win)).toEqual([]);
+}
+
+const fixedLiveRects = (win: Page) =>
+  win.evaluate(() =>
+    ['live-preview', 'show-back', 'show-next', 'next-up', 'sound-levels'].map((id) => {
+      const node = document.querySelector(`[data-testid="${id}"]`);
+      if (!node) throw new Error(`Missing fixed LIVE part ${id}`);
+      const box = node.getBoundingClientRect();
+      return [id, box.x, box.y, box.width, box.height];
+    }),
+  );
+
 for (const mode of ['pro', 'simple'] as const) {
   for (const size of [
     { width: 1024, height: 645 },
     { width: 1280, height: 720 },
     { width: 1440, height: 820 },
   ]) {
-    test(`${mode}: LIVE controls, keys and panel headings fit at ${String(size.width)} × ${String(size.height)}`, async () => {
-      const { app } = await launchApp();
-      const win = await operatorPage(app);
-      await operatorReady(win);
-      await helpOn(win);
-      await sizeOperatorWindow(app, win, size);
-      if (mode === 'simple') {
-        await chooseMenuItem(app, 'switch-mode');
-        await expect(win.getByTestId('simple-mode')).toBeVisible();
-      }
-      await win.evaluate(() => document.fonts.ready.then(() => undefined));
-      // Soft assertions retain every distinct fault and the open sections' picture on the old layout.
-      const soft = expect.configure({ soft: true });
-      const splitter = win.getByRole('separator', { name: 'Resize the live column', exact: true });
-      for (const columnWidth of [380, 300]) {
-        // Check a fresh layout and the narrowest remembered column, at each window size and in both modes.
-        await splitter.press(columnWidth === 380 ? 'Enter' : 'Home');
-        await expect(splitter).toHaveAttribute('aria-valuenow', String(columnWidth));
-        // The column from its top (since alpha.21 what scrolls is inside it: LiveColumn).
-        await liveColumnToTop(win.getByRole('complementary', { name: 'Live', exact: true }));
-        await expect(win.getByTestId('show-back')).toBeInViewport({ ratio: 1 });
-        await expect(win.getByTestId('show-next')).toBeInViewport({ ratio: 1 });
-        await expect(win.getByTestId('next-up')).toHaveAccessibleName(/^Next up: .+/u);
-        const picture = `${mode}-${String(size.width)}-${String(columnWidth)}`;
-        await layoutPicture(win, `${picture}-live`);
-        await soft.poll(() => liveRowProblems(win)).toEqual([]);
-        if (mode === 'pro') {
-          // Every section under LIVE open (alpha.22: More tools went, and each tool's section is folded at the start).
-          await openAllSections(win);
-          const lowerThirds = win.getByTestId('lower-thirds-panel');
-          await lowerThirds.scrollIntoViewIfNeeded();
-          await layoutPicture(win, `${picture}-tools`);
-          const note = win.getByText(
-            'A lower third shows a name, a title or a place across the bottom of the picture.',
-            { exact: true },
-          );
-          const heading = await lowerThirds.getByRole('heading', { name: 'Lower Thirds' }).boundingBox();
-          const explanation = await note.boundingBox();
-          expect.soft(heading).not.toBeNull();
-          expect.soft(explanation).not.toBeNull();
-          if (heading && explanation)
-            expect.soft(explanation.y).toBeGreaterThanOrEqual(heading.y + heading.height);
-          await expect.soft(lowerThirds).toContainText(await note.innerText());
+    for (const tool of mode === 'pro' ? EXPECTED_LIVE_TOOLS : [EXPECTED_LIVE_TOOLS[0]])
+      test(`${mode}: LIVE controls, keys and panel headings fit at ${String(size.width)} × ${String(size.height)}, ${tool.name} selected`, async () => {
+        const { app } = await launchApp();
+        const win = await operatorPage(app);
+        await operatorReady(win);
+        await helpOn(win);
+        await sizeOperatorWindow(app, win, size);
+        if (mode === 'simple') {
+          await chooseMenuItem(app, 'switch-mode');
+          await expect(win.getByTestId('simple-mode')).toBeVisible();
         }
-        await soft.poll(() => headingProblems(win)).toEqual([]);
-        if (mode === 'pro')
-          for (const section of LIVE_SECTIONS) await win.getByTestId(`group-${section}-toggle`).click();
-      }
-      await app.close();
-    });
+        await win.evaluate(() => document.fonts.ready.then(() => undefined));
+        // Soft assertions retain every distinct fault and the open sections' picture on the old layout.
+        const soft = expect.configure({ soft: true });
+        const splitter = win.getByRole('separator', { name: 'Resize the live column', exact: true });
+        for (const columnWidth of [380, 300]) {
+          // Check a fresh layout and the narrowest remembered column, at each window size and in both modes.
+          await splitter.press(columnWidth === 380 ? 'Enter' : 'Home');
+          await expect(splitter).toHaveAttribute('aria-valuenow', String(columnWidth));
+          // The column from its top (since alpha.21 what scrolls is inside it: LiveColumn).
+          await liveColumnToTop(win.getByRole('complementary', { name: 'Live', exact: true }));
+          await expect(win.getByTestId('show-back')).toBeInViewport({ ratio: 1 });
+          await expect(win.getByTestId('show-next')).toBeInViewport({ ratio: 1 });
+          await expect(win.getByTestId('next-up')).toHaveAccessibleName(/^Next up: .+/u);
+          const picture = `${mode}-${String(size.width)}-${String(columnWidth)}-${tool.id}`;
+          await layoutPicture(win, `${picture}-live`);
+          await soft.poll(() => liveRowProblems(win)).toEqual([]);
+          const beforeSelection = await fixedLiveRects(win);
+          await openSection(win, tool.id);
+          await expectSelectedColumnsAndLive(win, columnWidth);
+          soft(
+            await fixedLiveRects(win),
+            `${picture}: selecting a real body leaves every fixed LIVE rectangle unchanged`,
+          ).toEqual(beforeSelection);
+          if (mode === 'pro') {
+            // Every original pre-selection check remains above; the actual selected body was checked again.
+            await layoutPicture(win, `${picture}-tools`);
+            if (tool.id === 'lower-thirds') {
+              const lowerThirds = win.getByTestId('lower-thirds-panel');
+              await lowerThirds.scrollIntoViewIfNeeded();
+              const note = win.getByText(
+                'A lower third shows a name, a title or a place across the bottom of the picture.',
+                { exact: true },
+              );
+              const heading = await lowerThirds.getByRole('heading', { name: 'Lower Thirds' }).boundingBox();
+              const explanation = await note.boundingBox();
+              expect.soft(heading).not.toBeNull();
+              expect.soft(explanation).not.toBeNull();
+              if (heading && explanation)
+                expect.soft(explanation.y).toBeGreaterThanOrEqual(heading.y + heading.height);
+              await expect.soft(lowerThirds).toContainText(await note.innerText());
+            }
+          }
+          await soft.poll(() => headingProblems(win)).toEqual([]);
+          if (mode === 'pro') {
+            const trigger = win.getByTestId(`tool-rail-${tool.id}`);
+            await trigger.click();
+            await expect(trigger).toHaveAttribute('aria-expanded', 'false');
+            await expect(win.locator('[data-tool-slot]:not([hidden])')).toHaveCount(0);
+          }
+        }
+        await app.close();
+      });
   }
 }
 
@@ -108,17 +142,27 @@ test('Pro Mode at 1024 × 645: Audio stays inside the live column when it scroll
   await operatorReady(win);
   await sizeOperatorWindow(app, win, CI_WINDOW);
   await win.evaluate(async () => {
-    const list = await (globalThis as PageGlobals).drashti.music.create('Placeholder audio');
-    if (!list.ok) throw new Error('Could not create the audio playlist');
+    for (let i = 1; i <= 12; i++) {
+      const list = await (globalThis as PageGlobals).drashti.music.create(`Placeholder audio ${String(i)}`);
+      if (!list.ok) throw new Error('Could not create the audio playlist');
+    }
   });
 
   const live = win.getByRole('complementary', { name: 'Live', exact: true });
-  // Audio open, then every other section (alpha.22: each folded at the start), so the column has to scroll.
+  // A genuinely overflowing Audio body stays selected while its own drawer scrolls.
   await openSection(win, 'audio');
   const announcement = live.getByTestId('audio-group').getByTestId('chosen-said');
   await expect(announcement).toHaveCount(1);
-  await openAllSections(win);
-  await live.getByTestId('section-osc').scrollIntoViewIfNeeded();
+  const scrolling =
+    (await live.getAttribute('data-still')) === 'true'
+      ? live.getByTestId('tool-drawer-scroll')
+      : live.getByTestId('live-scroll');
+  expect(await scrolling.evaluate((el) => el.scrollHeight - el.clientHeight)).toBeGreaterThan(0);
+  await scrolling.evaluate((el) => {
+    el.scrollTop = el.scrollHeight;
+  });
+  await expect(live.getByTestId('tool-rail-audio')).toHaveAttribute('aria-expanded', 'true');
+  await expect(live.locator('[data-tool-slot]:not([hidden])')).toHaveCount(1);
 
   // A screen-reader announcement below the visible part of the column used to escape its scroll area.
   const staysInColumn = await announcement.evaluate(
@@ -130,7 +174,7 @@ test('Pro Mode at 1024 × 645: Audio stays inside the live column when it scroll
   expect(
     await live.evaluate((el) =>
       el instanceof HTMLElement && el.dataset['still'] === 'true'
-        ? (el.querySelector('[data-testid="live-rest"]')?.scrollTop ?? 0)
+        ? (el.querySelector('[data-testid="tool-drawer-scroll"]')?.scrollTop ?? 0)
         : (el.querySelector('[data-testid="live-scroll"]')?.scrollTop ?? 0),
     ),
   ).toBeGreaterThan(0);

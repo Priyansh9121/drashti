@@ -1,0 +1,401 @@
+import { expect, test } from '@playwright/test';
+import type { PageGlobals } from './helpers';
+import { launchApp, letTimePass, operatorPage, operatorReady, slidesOf } from './helpers';
+import {
+  expectProToolInventory,
+  EXPECTED_LIVE_TOOLS,
+  selectLiveTool,
+  launchRailComponents,
+  mountLegacyLiveTools,
+  type RailComponentGlobals,
+} from './live-tools';
+import { CI_WINDOW, sizeOperatorWindow } from './window-size';
+import { KIRTAN, PLAYLIST, setUpPlaceholderShow } from './placeholder-show';
+
+// Current-product red: these assertions target the production operator window, never an injected fixture UI.
+test('Pro has thirteen real tools beside LIVE and exactly one selected body after every switch', async () => {
+  const { app } = await launchApp();
+  try {
+    const win = await operatorPage(app);
+    await operatorReady(win);
+    await sizeOperatorWindow(app, win, CI_WINDOW);
+    await expectProToolInventory(win);
+    await expect(win.locator('[data-tool-slot]:not([hidden])')).toHaveCount(0);
+    for (const tool of EXPECTED_LIVE_TOOLS) {
+      await selectLiveTool(win, tool.id);
+      await expect(win.getByTestId('show-next')).toBeInViewport({ ratio: 1 });
+    }
+    await win.getByTestId('tool-rail-osc').click();
+    await expect(win.locator('[data-tool-slot]:not([hidden])')).toHaveCount(0);
+  } finally {
+    await app.close();
+  }
+});
+
+for (const motion of ['calm', 'lively'] as const)
+  test(`${motion}: header fold then immediate different rail tool removes only the root-owned exit`, async () => {
+    const { app } = await launchApp();
+    try {
+      const win = await operatorPage(app);
+      await operatorReady(win);
+      await sizeOperatorWindow(app, win, { width: 1410, height: 900 });
+      await expectProToolInventory(win);
+      expect(
+        await win.evaluate(
+          (value) => (globalThis as PageGlobals).drashti.appearance.setMotion(value),
+          motion,
+        ),
+      ).toEqual({ ok: true });
+      await expect(win.locator('html')).toHaveAttribute('data-chip', 'yes');
+      await expect(win.locator('html')).toHaveAttribute('data-opened', '');
+      await selectLiveTool(win, 'show-a-window');
+      await letTimePass(win, 900, 'the unchanged fold guard requires the show to be quiet');
+
+      // Both activations use real mounted production controls in one browser task, before an exit can time out.
+      // The inert pop/dialog/other-fold nodes are ownership negative controls, not native popup-animation evidence.
+      const race = await win.evaluate(() => {
+        const header = document.querySelector<HTMLButtonElement>(
+          '[data-testid="group-show-a-window-toggle"]',
+        );
+        const next = document.querySelector<HTMLButtonElement>(
+          '[data-testid="tool-rail-show-a-stream-link"]',
+        );
+        if (!header || !next) throw new Error('Both production controls are required for the race');
+        const unrelated = ['pop', 'dialog', 'fold'].map((kind) => {
+          const node = document.createElement('div');
+          node.dataset['leavingHost'] = kind;
+          node.dataset['railNegativeControl'] = '';
+          node.inert = true;
+          node.setAttribute('aria-hidden', 'true');
+          node.style.cssText = 'position:fixed;left:-9999px;top:0;width:1px;height:1px';
+          document.body.append(node);
+          return node;
+        });
+        try {
+          const before = new Set(document.querySelectorAll('[data-leaving-host]'));
+          header.click();
+          const own = [
+            ...document.querySelectorAll<HTMLElement>(
+              '[data-leaving-host="fold"], [data-leaving-host="fold-lively"]',
+            ),
+          ].filter((node) => !before.has(node));
+          const created = own.map((node) => node.dataset['leavingHost']);
+          const aliveBeforeNavigation = own.every((node) => node.isConnected);
+          next.click();
+          return {
+            created,
+            aliveBeforeNavigation,
+            ownedRemaining: own.filter((node) => node.isConnected).length,
+            unrelatedPreserved: unrelated.map((node) => node.isConnected),
+          };
+        } finally {
+          for (const node of unrelated) node.remove();
+        }
+      });
+      expect(race.created).toEqual([motion === 'lively' ? 'fold-lively' : 'fold']);
+      expect(race.aliveBeforeNavigation).toBe(true);
+      expect(race.ownedRemaining).toBe(0);
+      expect(race.unrelatedPreserved).toEqual([true, true, true]);
+      await selectLiveTool(win, 'show-a-stream-link');
+      for (const id of ['show-next', 'show-back']) {
+        const control = win.getByTestId(id);
+        await expect(control).toBeInViewport({ ratio: 1 });
+        expect(
+          await control.evaluate((node) => {
+            const box = node.getBoundingClientRect();
+            const hit = document.elementFromPoint(box.left + box.width / 2, box.top + box.height / 2);
+            return hit !== null && node.contains(hit);
+          }),
+        ).toBe(true);
+      }
+    } finally {
+      await app.close();
+    }
+  });
+
+// These mount the real components in a separate hidden native window. They do not certify App/Panel wiring.
+test('isolated components: actual nested Dialog cleanup restores focus before queued body replacement', async () => {
+  const { app, win } = await launchRailComponents(test.info());
+  try {
+    await win.locator('#open-audio').click();
+    await expect(win.locator('#outer-field-audio')).toBeFocused();
+    await win.locator('#nested-audio').click();
+    await expect(win.locator('#inner-field-audio')).toBeFocused();
+    expect(
+      await win.evaluate(() => (globalThis as RailComponentGlobals).railComponents.request('chat')),
+    ).toBe('queued');
+    await win.keyboard.press('Escape');
+    await expect(win.getByTestId('component-inner')).toHaveCount(0);
+    await expect(win.locator('#nested-audio')).toBeFocused();
+    const first = await win.evaluate(() => (globalThis as RailComponentGlobals).railComponents.samples());
+    expect(first).toEqual([
+      { modal: true, activeId: 'nested-audio', keyTraps: 1, topTraps: 0, bodies: ['audio'] },
+    ]);
+    expect(await win.evaluate(() => (globalThis as RailComponentGlobals).railComponents.selected())).toBe(
+      'audio',
+    );
+    await win.keyboard.press('Escape');
+    await expect(win.getByTestId('component-outer')).toHaveCount(0);
+    await expect(win.locator('[data-component-body="chat"]')).toHaveCount(1);
+    await expect(win.locator('[data-component-body="audio"]')).toHaveCount(0);
+    const samples = await win.evaluate(() => (globalThis as RailComponentGlobals).railComponents.samples());
+    expect(samples).toHaveLength(2);
+    expect(samples[1]).toEqual({
+      modal: false,
+      activeId: 'open-audio',
+      keyTraps: 0,
+      topTraps: 0,
+      bodies: ['audio'],
+    });
+    await expect(win.getByTestId('tool-rail-audio')).toBeFocused();
+    expect(
+      await win.evaluate(() => (globalThis as RailComponentGlobals).railComponents.bodyMounts()),
+    ).toEqual({ mounted: ['audio', 'chat'], unmounted: ['audio'] });
+  } finally {
+    await app.close();
+  }
+});
+
+test('isolated components: on-top Dialog retains focus while a non-held portal closes', async () => {
+  const { app, win } = await launchRailComponents(test.info());
+  try {
+    await win.locator('#top-audio').click();
+    await expect(win.locator('#outer-field-audio')).toBeFocused();
+    await win.locator('#nested-audio').click();
+    await expect(win.getByTestId('component-inner')).toBeVisible();
+    await expect(win.locator('#nested-audio')).toBeFocused();
+    expect(
+      await win.evaluate(() => (globalThis as RailComponentGlobals).railComponents.request('chat')),
+    ).toBe('queued');
+    await win.locator('#under-close-audio').click();
+    await expect(win.getByTestId('component-inner')).toHaveCount(0);
+    expect(await win.evaluate(() => (globalThis as RailComponentGlobals).railComponents.samples())).toEqual(
+      [],
+    );
+    await expect(win.locator('#under-close-audio')).toBeFocused();
+    await win.keyboard.press('Escape');
+    await expect(win.locator('[data-component-body="chat"]')).toHaveCount(1);
+    expect(await win.evaluate(() => (globalThis as RailComponentGlobals).railComponents.samples())).toEqual([
+      { modal: false, activeId: 'top-audio', keyTraps: 0, topTraps: 0, bodies: ['audio'] },
+    ]);
+  } finally {
+    await app.close();
+  }
+});
+
+test('isolated components: real body-owned Menu portal gives focus to a persistent trigger before body removal', async () => {
+  const { app, win } = await launchRailComponents(test.info());
+  try {
+    await win.getByRole('button', { name: 'Placeholder menu audio', exact: true }).click();
+    await expect(win.getByRole('menu')).toBeVisible();
+    await expect(win.getByRole('menuitem', { name: 'Placeholder choice' })).toBeFocused();
+    expect(
+      await win.evaluate(() => (globalThis as RailComponentGlobals).railComponents.request('chat')),
+    ).toBe('applied');
+    await expect(win.getByRole('menu')).toHaveCount(0);
+    await expect(win.locator('[data-component-body="audio"]')).toHaveCount(0);
+    await expect(win.locator('[data-component-body="chat"]')).toHaveCount(1);
+    await expect(win.getByTestId('tool-rail-audio')).toBeFocused();
+    expect(
+      await win.evaluate(() => (globalThis as RailComponentGlobals).railComponents.bodyMounts()),
+    ).toEqual({ mounted: ['audio', 'chat'], unmounted: ['audio'] });
+  } finally {
+    await app.close();
+  }
+});
+
+test('actual mode changes hand owned field, Help, Menu and Dialog focus to the incoming rail without changing the show', async () => {
+  const { app } = await launchApp();
+  try {
+    const win = await operatorPage(app);
+    await operatorReady(win);
+    await sizeOperatorWindow(app, win, CI_WINDOW);
+    for (const feature of ['chat', 'timers'] as const)
+      expect(
+        await win.evaluate(
+          (id) => (globalThis as PageGlobals).drashti.app.setSimpleFeature(id, true),
+          feature,
+        ),
+      ).toMatchObject({ ok: true });
+    const before = await win.evaluate(
+      async () => (await (globalThis as PageGlobals).drashti.engine.snapshot()).state,
+    );
+    const mode = async (next: 'pro' | 'simple', focus: string) => {
+      expect(
+        await win.evaluate((value) => (globalThis as PageGlobals).drashti.app.setMode(value), next),
+      ).toMatchObject({ ok: true, mode: next });
+      await expect(win.getByTestId('simple-mode')).toHaveCount(next === 'simple' ? 1 : 0);
+      await expect(win.getByTestId(`tool-rail-${focus}`)).toBeFocused();
+      await expect(win.locator('[data-tool-body]')).toHaveCount(1);
+    };
+    await selectLiveTool(win, 'chat');
+    await win.getByTestId('chat-text-box').fill('Placeholder mode draft');
+    await mode('simple', 'chat');
+    await expect(win.getByTestId('tool-rail-audio')).toHaveAttribute('aria-expanded', 'true');
+    await expect(win.getByTestId('chat-contents')).toHaveCount(0);
+    await win.keyboard.press('Enter');
+    await expect(win.getByTestId('chat-text-box')).toHaveValue('Placeholder mode draft');
+    await win.getByTestId('chat-text-box').focus();
+    await mode('pro', 'chat');
+    await expect(win.getByTestId('chat-text-box')).toHaveValue('Placeholder mode draft');
+
+    const help = win.getByTestId('help-toggle');
+    if ((await help.getAttribute('aria-pressed')) !== 'true') await help.dispatchEvent('click');
+    await selectLiveTool(win, 'timers');
+    await win.getByTestId('what-is-this-timers').click();
+    await expect(
+      win.getByTestId('what-is-this').getByRole('button', { name: 'Got it', exact: true }),
+    ).toBeFocused();
+    await mode('simple', 'timers');
+    await expect(win.getByTestId('what-is-this')).toHaveCount(0);
+    await mode('pro', 'timers');
+    await expect(win.getByTestId('what-is-this-timers')).toHaveAttribute('aria-expanded', 'false');
+    await expect(win.getByTestId('what-is-this')).toHaveCount(0);
+
+    await selectLiveTool(win, 'audio');
+    await win.getByTestId('audio-add').click();
+    await expect(win.getByRole('menu').getByRole('menuitem').first()).toBeFocused();
+    await mode('simple', 'audio');
+    await expect(win.getByRole('menu')).toHaveCount(0);
+    await mode('pro', 'audio');
+    await expect(win.getByRole('menu')).toHaveCount(0);
+
+    expect(
+      await win.evaluate(() => (globalThis as PageGlobals).drashti.chat.send('Placeholder mode message')),
+    ).toMatchObject({ ok: true });
+    await selectLiveTool(win, 'chat');
+    await win.getByTestId('chat-clear').click();
+    const dialog = win.getByTestId('chat-clear-confirm');
+    await expect(dialog.getByRole('button', { name: 'Cancel', exact: true })).toBeFocused();
+    await mode('simple', 'chat');
+    await expect(dialog).toHaveCount(0);
+    await mode('pro', 'chat');
+    await expect(dialog).toHaveCount(0);
+    expect(
+      await win.evaluate(
+        async () =>
+          (await (globalThis as PageGlobals).drashti.chat.view()).messages.filter(
+            (message) => message.text === 'Placeholder mode message',
+          ).length,
+      ),
+    ).toBe(1);
+    expect(
+      await win.evaluate(async () => (await (globalThis as PageGlobals).drashti.engine.snapshot()).state),
+    ).toEqual(before);
+  } finally {
+    await app.close();
+  }
+});
+
+test('legacy fixture calibration uses actual Columns and LiveColumn at the captured production geometry', async () => {
+  const { app } = await launchApp();
+  let legacy: Awaited<ReturnType<typeof mountLegacyLiveTools>> | undefined;
+  try {
+    const win = await operatorPage(app);
+    await operatorReady(win);
+    await sizeOperatorWindow(app, win, { width: 1280, height: 720 });
+    legacy = await mountLegacyLiveTools(win, test.info());
+    await expect(legacy.root.getByRole('complementary', { name: 'Live', exact: true })).toHaveCount(1);
+    await expect(legacy.root.getByTestId('live-column')).toHaveAttribute('data-still', 'true');
+    const header = legacy.root.getByTestId('group-show-a-window-toggle');
+    await header.click();
+    await expect(header).toHaveAttribute('aria-expanded', 'true');
+    await expect(legacy.root.getByTestId('show-a-window')).toBeVisible();
+    // Keep the global control oracle: original hidden zero-sized controls are skipped, and portals remain included.
+    expect(
+      await win.evaluate(() =>
+        [...document.querySelectorAll<HTMLElement>('[data-show-control]')]
+          .filter((control) => {
+            const box = control.getBoundingClientRect();
+            if (box.width === 0) return false;
+            const hit = document.elementFromPoint(box.left + box.width / 2, box.top + box.height / 2);
+            return hit === null || !control.contains(hit);
+          })
+          .map((control) => control.getAttribute('data-testid')),
+      ),
+    ).toEqual([]);
+  } finally {
+    try {
+      await legacy?.dispose();
+    } finally {
+      await app.close();
+    }
+  }
+});
+
+test('rail keys keep Space as real Next and a running timer survives body switches with fixed LIVE controls', async () => {
+  const { app } = await launchApp();
+  try {
+    const win = await operatorPage(app);
+    await operatorReady(win);
+    await sizeOperatorWindow(app, win, CI_WINDOW);
+    await setUpPlaceholderShow(win);
+    await win.getByTestId('playlist-node').filter({ hasText: PLAYLIST }).click();
+    await slidesOf(win, KIRTAN).nth(0).click();
+    await expect(win.getByTestId('live-text')).toContainText(`${KIRTAN} · slide 1 of 5`);
+    const state = () =>
+      win.evaluate(async () => (await (globalThis as PageGlobals).drashti.engine.snapshot()).state);
+    const controls = () =>
+      win.evaluate(() =>
+        Object.fromEntries(
+          ['live-still', 'show-next', 'show-back'].map((id) => {
+            const node = document.querySelector(`[data-testid="${id}"]`);
+            if (!node) throw new Error('Every actual fixed LIVE control is required');
+            const { x, y, width, height } = node.getBoundingClientRect();
+            return [id, { x, y, width, height }];
+          }),
+        ),
+      );
+    const before = await state();
+    const fixed = await controls();
+    const audio = win.getByTestId('tool-rail-audio');
+    await audio.focus();
+    await win.keyboard.press('ArrowDown');
+    await expect(win.getByTestId('tool-rail-stage')).toBeFocused();
+    await expect(win.locator('[data-tool-body]')).toHaveCount(0);
+    await win.keyboard.press('End');
+    await expect(win.getByTestId('tool-rail-osc')).toBeFocused();
+    await win.keyboard.press('ArrowDown');
+    await expect(audio).toBeFocused();
+    expect(await state()).toEqual(before);
+    await win.keyboard.press('Enter');
+    await expect(win.getByTestId('music-panel')).toBeVisible();
+    expect(await state()).toEqual(before);
+    expect(await controls()).toEqual(fixed);
+    await win.keyboard.press('Space');
+    await expect(win.getByTestId('live-text')).toContainText(`${KIRTAN} · slide 2 of 5`);
+    await expect(audio).toHaveAttribute('aria-expanded', 'true');
+    await win.keyboard.press('Escape');
+    await expect(audio).toHaveAttribute('aria-expanded', 'true');
+    await selectLiveTool(win, 'timers');
+    await win
+      .getByTestId('timer-row')
+      .filter({ hasText: 'Sabha starts in' })
+      .getByRole('button', { name: 'Start', exact: true })
+      .click();
+    const status = win.getByTestId('tool-status-timers');
+    await expect(status).toHaveAttribute('data-tool-status', 'running');
+    const statusBox = await status.boundingBox();
+    const running = await state();
+    const liveWithTimer = await controls();
+    for (const id of ['qr-code', 'midi', 'osc'] as const) {
+      await selectLiveTool(win, id);
+      await expect(win.getByTestId('timer-row')).toHaveCount(0);
+      await expect(status).toHaveAttribute('data-tool-status', 'running');
+      expect(await status.boundingBox()).toEqual(statusBox);
+      expect(await controls()).toEqual(liveWithTimer);
+      expect(await state()).toEqual(running);
+    }
+    await status.click();
+    await expect(win.getByTestId('tool-rail-timers')).toHaveAttribute('aria-expanded', 'true');
+    await expect(
+      win
+        .getByTestId('timer-row')
+        .filter({ hasText: 'Sabha starts in' })
+        .getByRole('button', { name: 'Pause', exact: true }),
+    ).toBeVisible();
+    expect(await state()).toEqual(running);
+  } finally {
+    await app.close();
+  }
+});

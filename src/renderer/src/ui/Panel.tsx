@@ -1,5 +1,5 @@
-import { useEffect, useId, useRef, useState } from 'react';
-import type { ReactNode } from 'react';
+import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
+import type { Dispatch, ReactNode, RefObject, SetStateAction } from 'react';
 import type { PanelHelpId } from '../../../shared/panel-help';
 import { useWhatIsThis } from '../help/WhatIsThis';
 import type { DataAttributes } from './cx';
@@ -11,6 +11,8 @@ import { ChevronRight } from './icons';
 import { openAsks } from './open-asks';
 import type { Keep } from './persist';
 import { usePersistentState } from './persist';
+import type { ToolBodyPermit, ToolDisclosure, ToolRootRegistration } from './tool-disclosure';
+import { useToolDisclosure, useToolFoldOwner } from './tool-disclosure';
 
 /*
  * Headings are drawn in capitals (text-transform), and Chromium names a thing by the words as drawn: a screen reader
@@ -41,6 +43,68 @@ const NOTHING_ARRIVING = { getAnimations: () => [] };
  * folded at each start, and kept as the operator leaves it while Drashti runs.
  */
 export const LIVE_SECTION = { collapsible: true, defaultOpen: false, keep: 'run' } as const;
+
+/** A rail selection prepares one matched root before exposing its body or any body-owned portal. */
+function usePreparedToolRoot(
+  remember: string | undefined,
+  kind: ToolDisclosure['rootKind'],
+  sectionRef: RefObject<HTMLElement | null>,
+  bodyId: string,
+  setOpening: Dispatch<SetStateAction<FoldMove | null>>,
+  setTurnedTo: Dispatch<SetStateAction<boolean | null>>,
+) {
+  const disclosure = useToolDisclosure(remember, kind);
+  const registerRoot = disclosure?.registerRoot;
+  const [registration, setRegistration] = useState<ToolRootRegistration | null>(null);
+  const [permit, setPermit] = useState<ToolBodyPermit | null>(null);
+  const pressed = useRef<{ owner: ToolRootRegistration; sequence: number } | null>(null);
+  const attached = useRef<ToolRootRegistration | null>(null);
+  const bindSection = useCallback(
+    (node: HTMLElement | null) => {
+      sectionRef.current = node;
+      if (!registerRoot || !node) return;
+      const owner = registerRoot(node);
+      attached.current = owner;
+      setRegistration(owner);
+      return () => {
+        if (attached.current === owner) {
+          attached.current = null;
+          sectionRef.current = null;
+        }
+        owner.dispose();
+      };
+    },
+    [registerRoot, sectionRef],
+  );
+  const open = disclosure?.open;
+  const intent = disclosure?.intent;
+  useLayoutEffect(() => {
+    if (!registration || open === undefined) return;
+    const prepared = open ? registration.prepare(intent ?? null) : null;
+    if (
+      prepared &&
+      intent?.cause === 'rail' &&
+      (pressed.current?.owner !== registration || pressed.current.sequence !== intent.sequence)
+    ) {
+      const root = sectionRef.current;
+      const button = root?.querySelector<HTMLButtonElement>(`[data-testid="group-${remember}-toggle"]`);
+      if (button?.closest('section') !== root)
+        throw new Error('An admitted tool must prepare its own mounted header before its body.');
+      pressed.current = { owner: registration, sequence: intent.sequence };
+      const move = pressFold(button, true, bodyId, registration.motion);
+      if (!registration.current()) return;
+      setOpening(move);
+      setTurnedTo(move === null ? null : true);
+    }
+    setPermit(prepared);
+  }, [registration, open, intent, sectionRef, bodyId, remember, setOpening, setTurnedTo]);
+  return {
+    disclosure,
+    registration,
+    bindSection,
+    prepared: disclosure !== null && disclosure.open && registration?.owns(permit) === true,
+  };
+}
 
 /**
  * A panel with a header: its title (a heading, which also names the region),
@@ -93,38 +157,65 @@ export function Panel({
   nested?: boolean;
 } & DataAttributes) {
   const id = useId();
+  const section = useRef<HTMLElement>(null);
   // Opened by its button, its insides arrive: Calm's fade or Lively's unroll (alpha.24, ui/fold.ts; data-fold).
   const [opening, setOpening] = useState<FoldMove | null>(null);
   // The chevron turns only into the state its button's press set moving (the release lead's review, S3).
   const [turnedTo, setTurnedTo] = useState<boolean | null>(null);
+  const { disclosure, prepared, registration, bindSection } = usePreparedToolRoot(
+    remember,
+    'panel',
+    section,
+    `${id}-body`,
+    setOpening,
+    setTurnedTo,
+  );
+  const foldOwnerFor = useToolFoldOwner();
   // Once the insides have arrived, how they arrived is forgotten: a change of motion later never plays it again
   // (lead 2's hands-on pass, problem 4: Off, then Calm, faded an open section's insides in with no press); since lead
   // 2's item 8 as soon as their arrival ends or is stopped, not only 0.45 s on (ui/fold.ts, whenArrived).
   const insides = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    if (opening === null) return;
+  useLayoutEffect(() => {
+    if (opening === null || (disclosure !== null && !prepared)) return;
     return whenArrived(insides.current ?? NOTHING_ARRIVING, () => {
       setOpening(null);
     });
-  }, [opening]);
+  }, [opening, disclosure, prepared]);
   const [open, setOpen] = usePersistentState<boolean>(
     remember ? `panel.${remember}.open` : null,
     defaultOpen,
     (v): v is boolean => typeof v === 'boolean',
     keep,
   );
-  const section = useRef<HTMLElement>(null);
   // The asks standing as it mounts are old: mounted again, it stays as the operator left it.
   const [asks] = useState(() => openAsks(openAsked));
+  const askSource = useRef<ReturnType<ToolDisclosure['createOpenAskSource']> | null>(null);
+  const createAskSource = disclosure?.createOpenAskSource;
+  useLayoutEffect(() => {
+    if (!createAskSource || !registration) return;
+    const source = createAskSource(openAsked, registration);
+    askSource.current = source;
+    return () => {
+      if (askSource.current === source) askSource.current = null;
+      source.dispose();
+    };
+    // A mode/root mount renews the high-water baseline; ordinary requests do not.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [createAskSource, registration]);
   useEffect(() => {
+    if (disclosure) {
+      askSource.current?.take(openAsked);
+      return;
+    }
     if (!asks.take(openAsked)) return;
     setOpen(true);
     const frame = requestAnimationFrame(() => section.current?.scrollIntoView({ block: 'nearest' }));
     return () => cancelAnimationFrame(frame);
-  }, [asks, openAsked, setOpen]);
-  const shown = !collapsible || open;
+  }, [asks, openAsked, setOpen, disclosure]);
+  const expanded = disclosure ? disclosure.open : open;
+  const shown = disclosure ? prepared : !collapsible || open;
   // The ?'s room held with Help off, so its heading never wraps differently as Help comes and goes (help/WhatIsThis).
-  const help = useWhatIsThis(topic ?? null, { keepRoom: true });
+  const help = useWhatIsThis(topic ?? null, { keepRoom: true, active: disclosure ? shown : true });
   // Named in the heading's own words, never its capitals; a badge's words after them (lead 2's item 38).
   const badged = badge !== undefined && badge !== null && badge !== false && badge !== '';
   const named = collapsible ? `${id}-toggle` : `${id}-title`;
@@ -141,7 +232,7 @@ export function Panel({
   );
   return (
     <section
-      ref={section}
+      ref={bindSection}
       aria-labelledby={badged ? `${id}-title ${id}-badge` : `${id}-title`}
       className={cx('flex min-h-0 flex-col', className)}
       {...data}
@@ -167,21 +258,26 @@ export function Panel({
               id={named}
               aria-label={title}
               aria-labelledby={badged ? `${named} ${id}-badge` : undefined}
-              aria-expanded={open}
+              aria-expanded={expanded}
               // Only while the body is there to point at (axe: aria-controls must name an element).
-              aria-controls={open ? `${id}-body` : undefined}
+              aria-controls={shown ? `${id}-body` : undefined}
               data-testid={remember ? `group-${remember}-toggle` : undefined}
               onClick={(e) => {
-                const move = pressFold(e.currentTarget, !open, `${id}-body`);
-                setOpening(open ? null : move);
-                setTurnedTo(move === null ? null : !open);
-                setOpen(!open);
+                const owner = foldOwnerFor?.(e.currentTarget);
+                if (owner === null || (disclosure && (!owner || !registration?.current()))) return;
+                const move = owner
+                  ? pressFold(e.currentTarget, !expanded, `${id}-body`, owner)
+                  : pressFold(e.currentTarget, !expanded, `${id}-body`);
+                setOpening(expanded ? null : move);
+                setTurnedTo(move === null ? null : !expanded);
+                if (disclosure && registration) disclosure.requestOpen(!expanded, 'header', registration);
+                else setOpen(!expanded);
               }}
               // 24 px tall at least (WCAG 2.5.8): What is this? sits beside it.
               className="-ml-1 flex min-h-6 max-w-full min-w-0 items-center gap-0.5 rounded-sm px-1 py-0.5 tracking-wider uppercase hover:text-fg"
             >
               {/* It turns as the section folds and unfolds (ui/motion.css). */}
-              <FoldChevron open={open} turning={turnedTo === open} />
+              <FoldChevron open={expanded} turning={turnedTo === expanded} />
               {heading}
             </button>
           ) : (
@@ -191,11 +287,11 @@ export function Panel({
         {help.button}
         {shown && actions && <div className="ml-auto flex shrink-0 items-center gap-1">{actions}</div>}
       </header>
-      {help.card}
       {shown && (
         <div
           ref={insides}
           id={`${id}-body`}
+          data-tool-body={disclosure ? remember : undefined}
           data-fold={opening ?? undefined}
           data-lively={opening === 'lively' ? 'open' : undefined}
           className={cx('min-h-0 flex-1', bodyClassName)}
@@ -282,30 +378,42 @@ export function PanelGroup({
   children: ReactNode;
 } & DataAttributes) {
   const id = useId();
+  const section = useRef<HTMLElement>(null);
   // The ?'s room held with Help off, so its heading never wraps differently as Help comes and goes (help/WhatIsThis).
-  const help = useWhatIsThis(topic ?? null, { keepRoom: true });
   // Opened by its button, its insides arrive: Calm's fade or Lively's unroll (alpha.24, ui/fold.ts; data-fold).
   const [opening, setOpening] = useState<FoldMove | null>(null);
   // The chevron turns only into the state its button's press set moving (the release lead's review, S3).
   const [turnedTo, setTurnedTo] = useState<boolean | null>(null);
+  const { disclosure, prepared, registration, bindSection } = usePreparedToolRoot(
+    remember,
+    'group',
+    section,
+    `${id}-body`,
+    setOpening,
+    setTurnedTo,
+  );
+  const foldOwnerFor = useToolFoldOwner();
   // Once the insides have arrived, how they arrived is forgotten: a change of motion later never plays it again
   // (lead 2's hands-on pass, problem 4: Off, then Calm, faded an open section's insides in with no press); since lead
   // 2's item 8 as soon as their arrival ends or is stopped, not only 0.45 s on (ui/fold.ts, whenArrived).
   const insides = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    if (opening === null) return;
+  useLayoutEffect(() => {
+    if (opening === null || (disclosure !== null && !prepared)) return;
     return whenArrived(insides.current ?? NOTHING_ARRIVING, () => {
       setOpening(null);
     });
-  }, [opening]);
+  }, [opening, disclosure, prepared]);
   const [open, setOpen] = usePersistentState<boolean>(
     `group.${remember}.open`,
     defaultOpen,
     (v): v is boolean => typeof v === 'boolean',
     keep,
   );
+  const expanded = disclosure ? disclosure.open : open;
+  const shown = disclosure ? prepared : open;
+  const help = useWhatIsThis(topic ?? null, { keepRoom: true, active: disclosure ? shown : true });
   return (
-    <section aria-labelledby={`${id}-title`} className="flex min-h-0 flex-col" {...data}>
+    <section ref={bindSection} aria-labelledby={`${id}-title`} className="flex min-h-0 flex-col" {...data}>
       <header className="flex min-h-9 shrink-0 flex-wrap items-center gap-1 px-3 py-1" data-strip="">
         <h2
           id={`${id}-title`}
@@ -315,18 +423,23 @@ export function PanelGroup({
             type="button"
             // Named in its own words, never the capitals it is drawn in (lead 2's item 38).
             aria-label={title}
-            aria-expanded={open}
-            aria-controls={open ? `${id}-body` : undefined}
+            aria-expanded={expanded}
+            aria-controls={shown ? `${id}-body` : undefined}
             data-testid={`group-${remember}-toggle`}
             onClick={(e) => {
-              const move = pressFold(e.currentTarget, !open, `${id}-body`);
-              setOpening(open ? null : move);
-              setTurnedTo(move === null ? null : !open);
-              setOpen(!open);
+              const owner = foldOwnerFor?.(e.currentTarget);
+              if (owner === null || (disclosure && (!owner || !registration?.current()))) return;
+              const move = owner
+                ? pressFold(e.currentTarget, !expanded, `${id}-body`, owner)
+                : pressFold(e.currentTarget, !expanded, `${id}-body`);
+              setOpening(expanded ? null : move);
+              setTurnedTo(move === null ? null : !expanded);
+              if (disclosure && registration) disclosure.requestOpen(!expanded, 'header', registration);
+              else setOpen(!expanded);
             }}
             className="-ml-1 flex min-h-6 max-w-full min-w-0 items-center gap-0.5 rounded-sm px-1 py-0.5 tracking-wider uppercase hover:text-accent"
           >
-            <FoldChevron open={open} turning={turnedTo === open} />
+            <FoldChevron open={expanded} turning={turnedTo === expanded} />
             <span className="flex min-w-0 items-center gap-1.5">
               {IconShape && <IconShape size={14} aria-hidden="true" className="shrink-0 text-muted" />}
               <span className="truncate">{title}</span>
@@ -334,13 +447,13 @@ export function PanelGroup({
           </button>
         </h2>
         {help.button}
-        {actions}
+        {(!disclosure || shown) && actions}
       </header>
-      {help.card}
-      {open && (
+      {shown && (
         <div
           ref={insides}
           id={`${id}-body`}
+          data-tool-body={disclosure ? remember : undefined}
           data-fold={opening ?? undefined}
           data-lively={opening === 'lively' ? 'open' : undefined}
           className="divide-y divide-line"

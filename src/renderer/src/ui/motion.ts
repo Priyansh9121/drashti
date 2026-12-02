@@ -1,6 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import type { RefObject } from 'react';
 import { sinceShowChanged } from '../engine/show-changed';
+import type { FoldMotionLease } from './fold-motion-owner';
 
 /*
  * Motion in the interface (Session 26g, "Rising"; Session 40: Calm, Lively or Off, chosen in the Appearance
@@ -556,12 +557,54 @@ export function copyCanvases(originals: readonly Element[], copies: readonly Ele
 }
 
 /** Play `node`'s exit as a copy, where it is now. Call it just before React removes the node. */
-export function leave(node: Element | null, kind: Leaving, place?: LeavingPlace): void {
+export function leave(
+  node: Element | null,
+  kind: Leaving,
+  place?: LeavingPlace,
+  lease?: FoldMotionLease,
+): void {
+  if (lease && !lease.current()) return;
   if (!(node instanceof HTMLElement) || !node.isConnected || motionOff()) return;
+  if (lease && !lease.current()) return;
   const box = node.getBoundingClientRect();
   if (box.width === 0 || box.height === 0) return;
   const seen = getComputedStyle(node);
+  if (lease && !lease.current()) return;
   const host = document.createElement('div');
+  let cap: ReturnType<typeof setTimeout> | null = null;
+  let ended = false;
+  let ownedCopy: HTMLElement | null = null;
+  let animationEnd: ((event: AnimationEvent) => void) | null = null;
+  let unregister: () => void = () => undefined;
+  const ownedAnimations = lease ? new Set<Animation>() : null;
+  const gone = () => {
+    if (!lease) {
+      // Keep the legacy exit's lifetime and timing unchanged when no owner was supplied.
+      host.remove();
+      return;
+    }
+    if (ended) return;
+    ended = true;
+    if (cap !== null) clearTimeout(cap);
+    if (ownedCopy && animationEnd) ownedCopy.removeEventListener('animationend', animationEnd);
+    let failed = false;
+    let firstError: unknown;
+    for (const animation of ownedAnimations ?? []) {
+      try {
+        if (animation.playState !== 'finished' && animation.playState !== 'idle') animation.cancel();
+      } catch (error) {
+        if (!failed) firstError = error;
+        failed = true;
+      }
+    }
+    ownedAnimations?.clear();
+    host.remove();
+    unregister();
+    if (failed) throw firstError;
+  };
+  const current = () => !lease || (!ended && lease.current());
+  if (lease) unregister = lease.own(gone);
+  if (!current()) return;
   host.setAttribute('aria-hidden', 'true');
   host.inert = true;
   host.dataset['leavingHost'] = kind;
@@ -586,38 +629,64 @@ export function leave(node: Element | null, kind: Leaving, place?: LeavingPlace)
     const value = around.getPropertyValue(name);
     if (value !== '') host.style.setProperty(name, value);
   }
+  if (!current()) return;
   const copy = node.cloneNode(true) as HTMLElement;
+  // Cloning can run a custom element's constructor before the new node is returned.
+  if (!current()) return;
+  ownedCopy = copy;
   // Where its scrolling parts were scrolled to (a copy starts at their tops): set again once it is drawn.
   const originals = [node, ...node.querySelectorAll('*')];
+  if (!current()) return;
   const copies = [copy, ...copy.querySelectorAll('*')];
+  if (!current()) return;
   const scrolled = originals.flatMap((el, i) => {
     const to = copies[i];
     return to && (el.scrollTop !== 0 || el.scrollLeft !== 0)
       ? [{ to, top: el.scrollTop, left: el.scrollLeft }]
       : [];
   });
+  if (!current()) return;
   // What its canvases show, drawn on theirs (a clone's are blank).
   copyCanvases(originals, copies);
+  if (!current()) return;
   for (const el of [copy, ...copy.querySelectorAll('*')]) {
+    if (!current()) return;
     el.removeAttribute('id');
+    if (!current()) return;
     // Its test id as the copy's rules name it (inCopy): a look's rules about it reach it, and no query of the page's
     // test ids finds it.
     const testId = el.getAttribute('data-testid');
+    if (!current()) return;
     if (testId !== null) {
       el.removeAttribute('data-testid');
+      if (!current()) return;
       el.setAttribute(COPY_TESTID, testId);
+      if (!current()) return;
     }
     el.removeAttribute('data-motion');
   }
+  if (!current()) return;
   // A picture of it, never a player: a copied video or sound never loads or plays, and a page in it never loads.
   for (const media of copy.querySelectorAll<HTMLMediaElement>('video, audio')) {
+    if (!current()) return;
     media.removeAttribute('src');
+    if (!current()) return;
     media.removeAttribute('autoplay');
+    if (!current()) return;
     media.preload = 'none';
-    for (const source of media.querySelectorAll('source')) source.remove();
+    if (!current()) return;
+    for (const source of media.querySelectorAll('source')) {
+      if (!current()) return;
+      source.remove();
+    }
   }
-  for (const page of copy.querySelectorAll('iframe, webview, object, embed')) page.remove();
-  Object.assign(copy.style, {
+  if (!current()) return;
+  for (const page of copy.querySelectorAll('iframe, webview, object, embed')) {
+    if (!current()) return;
+    page.remove();
+  }
+  if (!current()) return;
+  const copyStyle = {
     position: 'fixed',
     left: `${String(box.left)}px`,
     top: `${String(box.top)}px`,
@@ -630,16 +699,30 @@ export function leave(node: Element | null, kind: Leaving, place?: LeavingPlace)
     fontSize: seen.fontSize,
     lineHeight: seen.lineHeight,
     ...(place ? { backgroundColor: place.background, overflow: 'hidden' } : {}),
-  });
+  };
+  if (lease) {
+    // Each style write may run a custom element's observed-attribute reaction.
+    for (const [name, value] of Object.entries(copyStyle)) {
+      if (!current()) return;
+      Object.assign(copy.style, { [name]: value });
+    }
+  } else Object.assign(copy.style, copyStyle);
+  if (!current()) return;
   // A fold's copy: the corners of the row it folds out of, where they meet (Depth's rows are rounded).
   const corners = place ? cornersFor(node, box, place.background) : null;
+  if (!current()) return;
   if (corners) {
     if (corners.topLeft !== '') copy.style.borderTopLeftRadius = corners.topLeft;
+    if (!current()) return;
     if (corners.topRight !== '') copy.style.borderTopRightRadius = corners.topRight;
+    if (!current()) return;
     if (corners.bottomRight !== '') copy.style.borderBottomRightRadius = corners.bottomRight;
+    if (!current()) return;
     if (corners.bottomLeft !== '') copy.style.borderBottomLeftRadius = corners.bottomLeft;
   }
+  if (!current()) return;
   copy.dataset['leaving'] = kind;
+  if (!current()) return;
   // Drawn inside a frame of the node's ancestors up to <body> (frameLike): a look's rules about the column, the zone and
   // the row it sat in reach it there as they reach it in the page.
   let outer: Element = copy;
@@ -648,24 +731,52 @@ export function leave(node: Element | null, kind: Leaving, place?: LeavingPlace)
     at && at !== document.body && at !== document.documentElement;
     at = at.parentElement
   ) {
+    if (!current()) return;
     const frame = frameLike(at);
     frame.append(outer);
     outer = frame;
   }
+  if (!current()) return;
   shadow.append(outer);
+  if (!current()) return;
   document.body.append(host);
+  if (!current()) {
+    // A connection hook may have invalidated the lease before append completed.
+    host.remove();
+    return;
+  }
   for (const { to, top, left } of scrolled) {
+    if (!current()) return;
     to.scrollTop = top;
     to.scrollLeft = left;
   }
-  const gone = () => {
-    host.remove();
-  };
-  copy.addEventListener('animationend', (e) => {
+  if (!current()) return;
+  if (lease && ownedAnimations) {
+    // Only animations on this newly created copy itself, never a subtree or an unrelated node.
+    for (const animation of copy.getAnimations()) {
+      if (!current()) return;
+      ownedAnimations.add(animation);
+      const completed = () => {
+        ownedAnimations.delete(animation);
+      };
+      void animation.finished.then(completed, completed);
+    }
+  }
+  animationEnd = (e) => {
+    if (!current()) {
+      gone();
+      return;
+    }
     if (e.target === copy) gone();
-  });
+  };
+  copy.addEventListener('animationend', animationEnd);
+  if (!current()) {
+    copy.removeEventListener('animationend', animationEnd);
+    return;
+  }
   // In case its animation never runs (a hidden window): never longer than its exit and a little (Lively's longer).
-  setTimeout(gone, duration('dur-exit') * tokenNumber('lively-time') + 200);
+  cap = setTimeout(gone, duration('dur-exit') * tokenNumber('lively-time') + 200);
+  if (!current()) clearTimeout(cap);
 }
 
 /** An element that plays its exit when it goes: give it this ref. */

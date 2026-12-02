@@ -9,6 +9,7 @@ import type { AccessStandIn } from '../access-standin';
 import { type AccessOptions, letInBeforeStart, sayIfFirstCheckMissed } from './access';
 import type { EngineState } from '../../src/shared/engine/state';
 import { instanceLines, logLines } from './log-lines';
+import { selectLiveTool } from './live-tools';
 
 /** Globals inside our pages, for code passed to page.evaluate(). */
 export type PageGlobals = typeof globalThis & { drashti: DrashtiBridge };
@@ -708,27 +709,9 @@ export const LIVE_SECTIONS = [
 ] as const;
 export type LiveSection = (typeof LIVE_SECTIONS)[number];
 
-/** Unfold a section under LIVE by its heading, as the operator would, unless it is open already. */
+/** Select the named real root in the Tools rail, requiring its body and finite motion to settle. */
 export async function openSection(page: Page, section: LiveSection): Promise<void> {
-  const toggle = page.getByTestId(`group-${section}-toggle`);
-  if ((await toggle.getAttribute('aria-expanded')) !== 'true') await toggle.click();
-  await expect(toggle).toHaveAttribute('aria-expanded', 'true');
-  // Its chevron settled (alpha.24): where Chromium draws with a graphics chip it turns over --dur-open (ui/motion.css),
-  // and a spec that measures the section next must read its boxes still, never mid-turn (live-column-widths.spec.ts on
-  // CI's Mac, run 45894668186: a 14 px chevron a few degrees round is 14.7 px wide). Only what ends: an animation that
-  // repeats for ever (a spinner, a pulsing dot in a heading) is never waited for, as a11y.ts's settled() does (the
-  // re-review of uilook 6e6d4fea2, NOTE-R3).
-  const turning = () =>
-    toggle.evaluate((el) => {
-      const ends = (a: Animation) => a.effect?.getComputedTiming().iterations !== Infinity;
-      return el.getAnimations({ subtree: true }).filter(ends).length;
-    });
-  await expect.poll(turning).toBe(0);
-}
-
-/** Unfold every section under LIVE (Pro Mode's), top to bottom. */
-export async function openAllSections(page: Page): Promise<void> {
-  for (const section of LIVE_SECTIONS) await openSection(page, section);
+  await selectLiveTool(page, section);
 }
 
 /**

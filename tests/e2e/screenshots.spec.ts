@@ -3358,20 +3358,25 @@ test('the Drashti Manual’s pictures: the manual, the guides, the levels, a tim
   await form.getByRole('button', { name: 'Cancel' }).click();
   await expect(form).toHaveCount(0);
 
-  // The tools' sections under LIVE (alpha.22: More tools went), folded as at a start but Video inputs, opened; in a
-  // window tall enough to show them all at once. Then three of the tools, each from its own section.
+  // The full named rail and one real selected body replace the old multi-open stack in the manual picture.
   for (const section of LIVE_SECTIONS) {
-    const toggle = win.getByTestId(`group-${section}-toggle`);
-    if ((await toggle.getAttribute('aria-expanded')) === 'true') await toggle.click();
-    await expect(toggle).toHaveAttribute('aria-expanded', 'false');
+    const trigger = win.getByTestId(`tool-rail-${section}`);
+    if ((await trigger.getAttribute('aria-expanded')) === 'true') await trigger.click();
+    await expect(trigger).toHaveAttribute('aria-expanded', 'false');
   }
   await openSection(win, 'video-inputs');
   await win.setViewportSize({ width: 1280, height: 1100 });
-  const firstTool = win.getByTestId('lower-thirds-panel');
-  const lastTool = win.getByTestId('section-osc');
+  const dock = win.getByTestId('tool-dock');
+  const rail = dock.getByRole('toolbar', { name: 'Tools', exact: true });
+  const firstTool = rail.getByTestId('tool-rail-audio');
+  const lastTool = rail.getByTestId('tool-rail-osc');
   await lastTool.scrollIntoViewIfNeeded();
   await expect(firstTool).toBeInViewport({ ratio: 1 });
-  await part(win, 'manual-more-tools', [firstTool, lastTool]);
+  await expect(lastTool).toBeInViewport({ ratio: 1 });
+  expect(await rail.locator('[data-testid^="tool-rail-"]').count()).toBe(13);
+  await expect(dock.locator('[data-tool-slot]:not([hidden])')).toHaveCount(1);
+  await expect(dock.getByTestId('add-video-input')).toBeVisible();
+  await part(win, 'manual-more-tools', [dock]);
   await win.setViewportSize({ width: 1280, height: 720 });
 
   // The new received-link tool: an unsubmitted placeholder only, no connection or stream.

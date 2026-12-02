@@ -10,7 +10,7 @@ import { Button } from '../ui/Button';
 import { Dialog } from '../ui/Dialog';
 import { Notice } from '../ui/Notice';
 import { Toggle } from '../ui/Toggle';
-import { closeSimpleFeatures, useSimpleFeatures } from './simple-features-store';
+import { closeSimpleFeatures, commitChosen, useSimpleFeatures } from './simple-features-store';
 
 /*
  * Edit › Simple Mode Features… (alpha.22; the owner, 24 Nov 2026: "in edit, saying that the features can be brought to
@@ -33,7 +33,7 @@ export function SimpleFeaturesDialog() {
     const result = await window.drashti.app.setSimpleFeature(feature, on);
     if (result.ok) {
       setProblem(null);
-      useSimpleFeatures.setState({ chosen: result.chosen });
+      commitChosen(result.chosen);
     } else setProblem(result.message);
   };
   return (

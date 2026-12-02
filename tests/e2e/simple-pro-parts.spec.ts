@@ -13,6 +13,7 @@ import {
   importAndGetIds,
   launchApp,
   onEditorSlide,
+  openSection,
   operatorPage,
   operatorReady,
   slideEditorClosed,
@@ -112,6 +113,7 @@ async function toSimple(win: Page): Promise<Locator> {
   await win.evaluate(() => (globalThis as PageGlobals).drashti.app.setMode('simple'));
   const simple = win.getByTestId('simple-mode');
   await expect(simple).toBeVisible();
+  await openSection(win, 'audio');
   return simple;
 }
 

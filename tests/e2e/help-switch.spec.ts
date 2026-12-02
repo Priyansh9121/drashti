@@ -8,13 +8,13 @@ import {
   chooseMenuItem,
   holdStill,
   launchApp,
-  openAllSections,
   openSection,
   operatorPage,
   operatorReady,
   relaunchApp,
 } from './helpers';
 import { CI_WINDOW, liveColumnToTop } from './window-size';
+import { EXPECTED_LIVE_TOOLS, selectLiveTool } from './live-tools';
 
 /*
  * Help on demand (alpha.24, the owner's "we also want a really innovative and non-congusted UI"): the status bar's Help
@@ -111,20 +111,39 @@ async function stillFor(read: () => Promise<string[]>, where: string): Promise<s
   return got;
 }
 
-/** Under LIVE: every section's heading toggle and the timers' Show, where each is and how big. */
+/** Exact selected root/header/actions and persistent show controls, measured independently of disclosure metadata. */
 const liveParts = (win: Page) =>
-  win.evaluate(() =>
-    [
-      ...document.querySelectorAll(
-        '[data-testid="live-column"] [data-testid="timer-show"], [data-testid="live-column"] [data-testid^="group-"][data-testid$="-toggle"]',
-      ),
-    ]
-      .filter((el) => el.getClientRects().length > 0)
-      .map((el) => {
-        const r = el.getBoundingClientRect();
-        return `${el.getAttribute('data-testid') ?? ''}: ${r.left.toFixed(1)}, ${r.top.toFixed(1)}, ${r.width.toFixed(1)} × ${r.height.toFixed(1)}`;
-      }),
-  );
+  win.evaluate(() => {
+    const out: string[] = [];
+    const put = (key: string, el: Element | null) => {
+      if (!el || el.getClientRects().length === 0) return;
+      const r = el.getBoundingClientRect();
+      out.push(
+        `${key} = ${r.left.toFixed(1)}, ${r.top.toFixed(1)}, ${r.width.toFixed(1)} × ${r.height.toFixed(1)}`,
+      );
+    };
+    for (const id of ['live-preview', 'show-back', 'show-next', 'show-oops', 'sound-levels'])
+      put(`fixed:${id}`, document.querySelector(`[data-testid="${id}"]`));
+    for (const id of ['tool-dock-status', 'tool-rail-scroll', 'tool-drawer-scroll'])
+      put(`dock:${id}`, document.querySelector(`[data-testid="${id}"]`));
+    for (const slot of document.querySelectorAll<HTMLElement>('[data-tool-slot]:not([hidden])')) {
+      const id = slot.dataset['toolSlot'] ?? '';
+      const root = slot.querySelector('section');
+      put(`tool:${id}:root`, root);
+      const header = root?.querySelector(':scope > header') ?? null;
+      put(`tool:${id}:header`, header);
+      for (const control of header?.querySelectorAll('button:not([data-what-is-this])') ?? []) {
+        const key =
+          control.getAttribute('data-testid') ??
+          control.getAttribute('aria-label') ??
+          control.textContent.trim();
+        put(`tool:${id}:action:${key}`, control);
+      }
+      for (const show of slot.querySelectorAll('[data-testid="timer-show"]'))
+        put(`tool:${id}:timer-show`, show);
+    }
+    return out;
+  });
 
 /** Every ? in the window. */
 const asks = (win: Page) => win.locator('[data-what-is-this]');
@@ -364,59 +383,84 @@ test('in forced colours (a contrast theme), Help pressed and not pressed look di
   await app.close();
 });
 
-test('turning Help on or off moves nothing under LIVE: the timers’ Show and every section stay put, at 1024 × 645 and 1410 × 900, in Pro and Simple Mode', async () => {
-  test.setTimeout(150_000);
-  const { app } = await launchApp();
-  const win = await operatorPage(app);
-  await operatorReady(win);
-  // A timer, so the Timers section has its Show for the audience; every section open (Pro Mode's).
-  await win.evaluate(async () => {
-    const made = await (globalThis as PageGlobals).drashti.timers.create({
-      name: 'Placeholder timer',
-      kind: 'countdown',
-      durationMs: 300_000,
-      targetTime: null,
-      allowsOverrun: false,
+for (const mode of ['pro', 'simple'] as const)
+  for (const tool of mode === 'pro' ? EXPECTED_LIVE_TOOLS : [EXPECTED_LIVE_TOOLS[0]])
+    test(`turning Help on or off moves no root, heading, action or show control with ${tool.name} selected in ${mode} Mode at 1024 × 645 and 1410 × 900`, async () => {
+      test.setTimeout(150_000);
+      const { app } = await launchApp();
+      const win = await operatorPage(app);
+      await operatorReady(win);
+      await win.evaluate(async () => {
+        const made = await (globalThis as PageGlobals).drashti.timers.create({
+          name: 'Placeholder timer',
+          kind: 'countdown',
+          durationMs: 300_000,
+          targetTime: null,
+          allowsOverrun: false,
+        });
+        if (!made.ok) throw new Error(made.message);
+      });
+      if (mode === 'simple') {
+        await chooseMenuItem(app, 'switch-mode');
+        await expect(win.getByTestId('simple-mode')).toBeVisible();
+      }
+      await selectLiveTool(win, tool.id);
+      await expect(win.getByTestId('timers').getByTestId('timer-show')).toHaveCount(
+        tool.id === 'timers' ? 1 : 0,
+      );
+      const help = win.getByTestId('help-toggle');
+      const live = win.getByRole('complementary', { name: 'Live' });
+      for (const size of [CI_WINDOW, { width: 1410, height: 900 }]) {
+        const where = `${mode} Mode, ${tool.name}, at ${String(size.width)} × ${String(size.height)}`;
+        await win.setViewportSize(size);
+        await expect
+          .poll(() => win.evaluate(() => [window.innerWidth, window.innerHeight]))
+          .toEqual([size.width, size.height]);
+        await liveColumnToTop(live);
+        await expect(help).toHaveAttribute('aria-pressed', 'false');
+        const atRest = await stillFor(() => liveParts(win), `under LIVE, ${where}`);
+        const keys = atRest.map((entry) => entry.split(' = ')[0]);
+        expect(
+          keys.filter((key) => key?.endsWith(':root')),
+          `${where}: exactly its selected root`,
+        ).toEqual([`tool:${tool.id}:root`]);
+        expect(
+          keys.filter((key) => key?.endsWith(':header')),
+          `${where}: exactly its selected header`,
+        ).toEqual([`tool:${tool.id}:header`]);
+        expect(
+          keys.filter((key) => key?.startsWith('fixed:')),
+          `${where}: exact fixed show controls`,
+        ).toEqual([
+          'fixed:live-preview',
+          'fixed:show-back',
+          'fixed:show-next',
+          ...(mode === 'pro' ? ['fixed:show-oops'] : []),
+          'fixed:sound-levels',
+        ]);
+        expect(keys.filter((key) => key?.startsWith('dock:'))).toEqual([
+          'dock:tool-dock-status',
+          'dock:tool-rail-scroll',
+          'dock:tool-drawer-scroll',
+        ]);
+        expect(keys).toContain(`tool:${tool.id}:action:group-${tool.id}-toggle`);
+        expect(keys.filter((key) => key === 'tool:timers:timer-show')).toHaveLength(
+          tool.id === 'timers' ? 1 : 0,
+        );
+        await help.dispatchEvent('click');
+        await expect(help).toHaveAttribute('aria-pressed', 'true');
+        if (mode === 'pro') await expect(win.getByTestId(`what-is-this-${tool.help}`)).toBeVisible();
+        else await expect(win.locator('[data-what-is-this]')).toHaveCount(0);
+        expect(await stillFor(() => liveParts(win), `with Help on, ${where}`), `${where}: Help on`).toEqual(
+          atRest,
+        );
+        await help.dispatchEvent('click');
+        await expect(help).toHaveAttribute('aria-pressed', 'false');
+        await expect(win.locator('[data-what-is-this]')).toHaveCount(0);
+        expect(
+          await stillFor(() => liveParts(win), `with Help off again, ${where}`),
+          `${where}: Help off`,
+        ).toEqual(atRest);
+      }
+      await app.close();
     });
-    if (!made.ok) throw new Error(made.message);
-  });
-  await openAllSections(win);
-  await expect(win.getByTestId('timers').getByTestId('timer-show')).toHaveCount(1);
-  const help = win.getByTestId('help-toggle');
-  const live = win.getByRole('complementary', { name: 'Live' });
-  for (const mode of ['pro', 'simple'] as const) {
-    if (mode === 'simple') {
-      await chooseMenuItem(app, 'switch-mode');
-      await expect(win.getByTestId('simple-mode')).toBeVisible();
-    }
-    for (const size of [CI_WINDOW, { width: 1410, height: 900 }]) {
-      const where = `${mode === 'pro' ? 'Pro' : 'Simple'} Mode at ${String(size.width)} × ${String(size.height)}`;
-      await win.setViewportSize(size);
-      await expect
-        .poll(() => win.evaluate(() => [window.innerWidth, window.innerHeight]))
-        .toEqual([size.width, size.height]);
-      await liveColumnToTop(live);
-      await expect(help).toHaveAttribute('aria-pressed', 'false');
-      const atRest = await stillFor(() => liveParts(win), `under LIVE, ${where}`);
-      expect(atRest.length, `${where}: the sections measured`).toBeGreaterThanOrEqual(
-        mode === 'pro' ? 13 : 1,
-      );
-      // Help on: the ? come (the Timers heading's among them), and nothing under LIVE moves.
-      await help.dispatchEvent('click');
-      await expect(help).toHaveAttribute('aria-pressed', 'true');
-      if (mode === 'pro') await expect(win.getByTestId('what-is-this-timers')).toBeVisible();
-      expect(await stillFor(() => liveParts(win), `with Help on, ${where}`), `${where}: Help on`).toEqual(
-        atRest,
-      );
-      // Help off again: they go, and nothing moves.
-      await help.dispatchEvent('click');
-      await expect(help).toHaveAttribute('aria-pressed', 'false');
-      await expect(win.locator('[data-what-is-this]')).toHaveCount(0);
-      expect(
-        await stillFor(() => liveParts(win), `with Help off again, ${where}`),
-        `${where}: Help off`,
-      ).toEqual(atRest);
-    }
-  }
-  await app.close();
-});

@@ -146,13 +146,16 @@ test('a timer for the audience in its own look: a corner over what is up, its la
   await forAudience.getByRole('button', { name: 'Reset' }).click();
   await expect(onHall.getByTestId('audience-timer-time')).toHaveText('0:06');
   // Started again from Timers: its warning colour near the end, then at zero its message in its place.
+  await openSection(win, 'timers');
   await row.getByRole('button', { name: 'Start' }).click();
   await expect(onHall).toHaveAttribute('data-warn', 'true', { timeout: 10_000 });
   await expect(onHall).toHaveAttribute('data-shows', 'message', { timeout: 10_000 });
   await expect(onHall).toContainText('Placeholder: time is up');
   // Hidden from the Stage screen panel: it fades out, then it is gone.
+  await openSection(win, 'stage');
   await forAudience.getByRole('button', { name: 'Hide' }).click();
   await expect(onHall).toHaveCount(0);
+  await openSection(win, 'timers');
   await expect(row.getByRole('button', { name: 'Show for the audience' })).toBeVisible();
   await app.close();
 });

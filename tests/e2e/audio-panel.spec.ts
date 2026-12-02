@@ -117,7 +117,7 @@ const audioNames = (win: Page) =>
     (await (globalThis as PageGlobals).drashti.music.view()).playlists.map((p) => p.name).sort(),
   );
 
-test('Audio folded at the start (alpha.22): + › Create playlist names a new one past the lists already there, as it does open', async () => {
+test('Audio selected from the closed rail: + › Create playlist names a new one past saved lists and keeps that name after navigating away and back', async () => {
   test.setTimeout(90_000);
   const first = await launchApp();
   const win1 = await operatorPage(first.app);
@@ -131,24 +131,35 @@ test('Audio folded at the start (alpha.22): + › Create playlist names a new on
   const { app } = await relaunchApp(first.userData);
   const win = await operatorPage(app);
   await operatorReady(win);
-  const toggle = win.getByTestId('group-audio-toggle');
+  const toggle = win.getByTestId('tool-rail-audio');
   await expect(toggle).toHaveAttribute('aria-expanded', 'false');
-  // Its + on the folded heading, as in the owner's picture.
+  await expect(win.getByTestId('audio-add')).toHaveCount(0);
+  await openSection(win, 'audio');
+  await expect(toggle).toHaveAttribute('aria-expanded', 'true');
+  // Its real + is available in the selected root, with the saved list already known.
   await win.getByTestId('audio-add').click();
   await win.getByRole('menuitem', { name: 'Create playlist' }).click();
   await expect.poll(() => audioNames(win)).toEqual(['Audio playlist', 'Audio playlist 2']);
-  await expect(toggle).toHaveAttribute('aria-expanded', 'false');
+  await expect(toggle).toHaveAttribute('aria-expanded', 'true');
+  await openSection(win, 'timers');
+  await expect(win.getByTestId('audio-add')).toHaveCount(0);
+  await openSection(win, 'audio');
+  await expect(win.getByTestId('music-playlist')).toHaveCount(2);
+  await expect.poll(() => audioNames(win)).toEqual(['Audio playlist', 'Audio playlist 2']);
   await app.close();
 });
 
-test('Audio folded at the start (alpha.22): + › Import of an audio playlist file says at once what it did not take, and nothing comes up later as Audio opens', async () => {
+test('Audio selected from the closed rail: + › Import says at once what it did not take, and no report returns after navigating away and back', async () => {
   test.setTimeout(90_000);
   const dir = mkdtempSync(join(tmpdir(), 'drashti-audio-folded-'));
   const { app } = await launchApp();
   const win = await operatorPage(app);
   await operatorReady(win);
-  const toggle = win.getByTestId('group-audio-toggle');
+  const toggle = win.getByTestId('tool-rail-audio');
   await expect(toggle).toHaveAttribute('aria-expanded', 'false');
+  await expect(win.getByTestId('audio-add')).toHaveCount(0);
+  await openSection(win, 'audio');
+  await expect(toggle).toHaveAttribute('aria-expanded', 'true');
   // A sound and a web address, which is listed and never fetched (nothing listens there).
   const tone = makeTestTone(join(dir, 'Placeholder bhajan.wav'), { seconds: 2 });
   const web = 'http://127.0.0.1:9/placeholder.wav';
@@ -162,11 +173,14 @@ test('Audio folded at the start (alpha.22): + › Import of an audio playlist fi
   const report = win.getByRole('dialog', { name: 'Playlist file: entries not taken' });
   await expect(report).toBeVisible();
   await expect(report.getByTestId('m3u-not-taken')).toContainText(web);
-  await expect(toggle).toHaveAttribute('aria-expanded', 'false');
+  await expect(toggle).toHaveAttribute('aria-expanded', 'true');
   await report.getByRole('button', { name: 'Close playlist file report' }).click();
   await expect(report).toHaveCount(0);
   await expect.poll(() => audio(win)).toEqual(['Placeholder audio: Placeholder bhajan.wav']);
-  // Opened afterwards, Audio shows the list, and no report comes up over the show.
+  // The body really unmounts while another tool is selected; no old report comes back on the next mount.
+  await openSection(win, 'timers');
+  await expect(win.getByTestId('music-panel')).toHaveCount(0);
+  await expect(report).toHaveCount(0);
   await openSection(win, 'audio');
   await expect(win.getByTestId('music-playlist').filter({ hasText: 'Placeholder audio' })).toBeVisible();
   await expect(report).toHaveCount(0);

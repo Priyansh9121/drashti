@@ -13,6 +13,7 @@ import {
 } from './helpers';
 import { helpOn } from './help';
 import { KIRTAN, PLAYLIST, setUpPlaceholderShow, WELCOME } from './placeholder-show';
+import { EXPECTED_LIVE_TOOLS } from './live-tools';
 
 /*
  * Accessibility by keyboard (Session 15, WCAG 2.2 AA): a whole sabha run by
@@ -362,7 +363,13 @@ test('Pro Mode: a whole sabha by keyboard alone', async () => {
 
   // A message, typed in its field and shown with Enter; Tab out of the field, and F6 takes it off. Messages opened from
   // its heading with Enter first (alpha.22: every section under LIVE is folded at the start).
-  await tabTo(win, (f) => f.testid === 'group-messages-toggle');
+  await tabTo(win, (f) => f.testid.startsWith('tool-rail-'));
+  await win.keyboard.press('Home');
+  for (const tool of EXPECTED_LIVE_TOOLS.slice(0, 2)) {
+    await expect(win.getByTestId(`tool-rail-${tool.id}`)).toBeFocused();
+    await win.keyboard.press('ArrowDown');
+  }
+  await expect(win.getByTestId('tool-rail-messages')).toBeFocused();
   await win.keyboard.press('Enter');
   await expect(win.getByTestId('group-messages-toggle')).toHaveAttribute('aria-expanded', 'true');
   await tabTo(win, (f) => f.tag === 'input' && f.region === 'Live' && f.name === 'plate');
@@ -374,7 +381,13 @@ test('Pro Mode: a whole sabha by keyboard alone', async () => {
   await expect(output.locator('[data-layer="messages"]')).toHaveCount(0);
 
   // A timer started from its button, Timers opened from its heading with Enter first.
-  await tabTo(win, (f) => f.testid === 'group-timers-toggle');
+  await tabTo(win, (f) => f.testid.startsWith('tool-rail-'));
+  await win.keyboard.press('Home');
+  for (const tool of EXPECTED_LIVE_TOOLS.slice(0, 4)) {
+    await expect(win.getByTestId(`tool-rail-${tool.id}`)).toBeFocused();
+    await win.keyboard.press('ArrowDown');
+  }
+  await expect(win.getByTestId('tool-rail-timers')).toBeFocused();
   await win.keyboard.press('Enter');
   await expect(win.getByTestId('group-timers-toggle')).toHaveAttribute('aria-expanded', 'true');
   await tabTo(win, (f) => f.region === 'Live' && f.tag === 'button' && /^Start\b/u.test(f.name));
