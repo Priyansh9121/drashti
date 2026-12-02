@@ -16,8 +16,20 @@ import { POSITION_MAX } from '../../../shared/playlists';
 import { getCurrentEngineState, useEngine } from '../engine/engine-store';
 import { showImportNotice } from '../library/import-notices';
 import { importPaths, type ImportDestination } from '../library/import-store';
-import { chooseNothing, leaveItem, showItem, showRepeatSteps, useLibrary } from '../library/library-store';
-import { isRepeatId, repeatPresentationId, type RepeatSettings } from '../../../shared/repeat';
+import {
+  chooseNothing,
+  leaveItem,
+  selectPresentation,
+  showItem,
+  showRepeatSteps,
+  useLibrary,
+} from '../library/library-store';
+import {
+  isRepeatId,
+  repeatPlaylistOf,
+  repeatPresentationId,
+  type RepeatSettings,
+} from '../../../shared/repeat';
 import { keepSame } from '../library/keep-same';
 import { describeSome, pushRemoval } from '../library/undo';
 import { useDocs } from './docs-store';
@@ -179,6 +191,13 @@ export async function loadTree(): Promise<void> {
     selectedNodeId: selectedNodeId && ids.has(selectedNodeId) ? selectedNodeId : null,
     unread: { ...s.unread, playlists: false },
   }));
+  // A Repeat Slides playlist whose steps are chosen, deleted while it is not open (here, from a phone, or with its
+  // folder): its steps let go too, the middle's empty place leading, rather than staying chosen and unreadable
+  // (n-responsive2-review-a27-repeatgrid S1). What the grid showed from a playlist and the library's marks stay.
+  const chosen = useLibrary.getState().selectedId;
+  const repeatOf = chosen === null ? null : repeatPlaylistOf(chosen);
+  if (repeatOf !== null && !ids.has(repeatOf))
+    useLibrary.setState({ selectedId: null, doc: null, unreadId: null, nothingChosen: true });
   if (gone) closedGone();
 }
 
@@ -254,9 +273,10 @@ export function watchPlaylists(): void {
   watching = true;
   window.drashti.playlists.onChanged(() => {
     void reload();
-    // A Repeat Slides playlist's steps in the grid follow its items and settings.
-    const { selectedId, focusSlideId } = useLibrary.getState();
-    if (selectedId !== null && isRepeatId(selectedId)) void showRepeatSteps(selectedId, focusSlideId);
+    // A Repeat Slides playlist's steps in the grid follow its items and settings: read again as they are chosen, what
+    // the grid shows from another playlist left as it is (n-responsive2-review-a27-repeatgrid M1).
+    const { selectedId } = useLibrary.getState();
+    if (selectedId !== null && isRepeatId(selectedId)) void selectPresentation(selectedId);
   });
   useLibrary.subscribe((s, before) => {
     if (s.presentations !== before.presentations) void reload();

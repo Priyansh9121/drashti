@@ -128,10 +128,18 @@ export function leaveItem(): void {
 }
 
 export async function selectPresentation(id: string): Promise<void> {
-  // A Repeat Slides playlist's steps read again (a library change: watchLibrary): shown as showRepeatSteps shows them,
-  // the library's own marks left as they are.
+  // A Repeat Slides playlist's steps (Session 26d), chosen as any presentation is and read again (a library change:
+  // watchLibrary; a playlists change: watchPlaylists; Try again), with nothing else touched: what the grid shows from
+  // another playlist (`item`: a video clicked there after the steps, which the show follows), the slide it is at, and
+  // the library's own marks, which never hold it (n-responsive2-review-a27-repeatgrid M1). A click on one of its items
+  // shows them through showRepeatSteps.
   if (isRepeatId(id)) {
-    await showRepeatSteps(id, useLibrary.getState().focusSlideId);
+    useLibrary.setState((s) => ({
+      selectedId: id,
+      nothingChosen: false,
+      unreadId: s.unreadId === id ? id : null,
+    }));
+    took(id, await readDoc(id));
     return;
   }
   useLibrary.setState((s) => ({
