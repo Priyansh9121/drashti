@@ -2,6 +2,7 @@ import { create } from 'zustand';
 import type { PresentationDoc, PresentationSummary } from '../../../shared/library';
 import type { MediaSummary, PlaylistItemInfo } from '../../../shared/playlists';
 import type { SearchHit, SearchResult } from '../../../shared/search';
+import { isRepeatId } from '../../../shared/repeat';
 import { isPassageId } from '../../../shared/shastra';
 import { keepRows, keepSame } from './keep-same';
 
@@ -127,6 +128,12 @@ export function leaveItem(): void {
 }
 
 export async function selectPresentation(id: string): Promise<void> {
+  // A Repeat Slides playlist's steps read again (a library change: watchLibrary): shown as showRepeatSteps shows them,
+  // the library's own marks left as they are.
+  if (isRepeatId(id)) {
+    await showRepeatSteps(id, useLibrary.getState().focusSlideId);
+    return;
+  }
   useLibrary.setState((s) => ({
     nothingChosen: false,
     selectedId: id,
@@ -180,8 +187,9 @@ export async function loadLibrary(): Promise<void> {
     marked: marked.filter((id) => ids.has(id)),
     anchorId: anchorId && ids.has(anchorId) ? anchorId : null,
   });
-  // A Shastra passage stays shown (it is not in the list).
-  if (selectedId && (ids.has(selectedId) || isPassageId(selectedId))) return;
+  // A Shastra passage, or a Repeat Slides playlist's steps (Session 26d), stays shown: neither is in the list, and
+  // taken for a removed presentation, the steps going round gave way to the library's first at the next change.
+  if (selectedId && (ids.has(selectedId) || isPassageId(selectedId) || isRepeatId(selectedId))) return;
   // Nothing selected yet, or the selected presentation is gone (removed): select the first, unless
   // nothing is chosen on purpose.
   if (useLibrary.getState().nothingChosen && !selectedId) return;
