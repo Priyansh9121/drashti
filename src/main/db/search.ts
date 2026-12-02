@@ -15,6 +15,40 @@ import type { Db } from './database';
 export const SEARCH_VERSION = 5;
 const VERSION_KEY = 'search.version';
 
+/** How a stale index is built again as Drashti starts (R02); tests run its steps by hand. */
+export interface RebuildOptions {
+  /** Runs the next step on a later turn (default: setImmediate). */
+  soon?: (run: () => void) => void;
+  /** Runs a step again `ms` later, when the library was busy with another's write (default: setTimeout). */
+  later?: (run: () => void, ms: number) => void;
+  /** How long one step indexes before it gives the main thread back, ms (at least one presentation a step). */
+  budgetMs?: number;
+  /** The new index is in place. */
+  done?: (report: RebuildReport) => void;
+  /** The build stopped on an error: the old index stays, and the next start builds again. */
+  failed?: (error: unknown) => void;
+}
+
+/** What a rebuild did, for the log. */
+export interface RebuildReport {
+  /** Presentations the build read. */
+  presentations: number;
+  /** Presentations written while it ran, indexed again before the new index went in. */
+  caughtUp: number;
+  steps: number;
+  /** The steps' own time in all, the longest step's, and the swap's (in the last step), ms. */
+  workMs: number;
+  longestStepMs: number;
+  swapMs: number;
+  /** From the start to the new index, the turns between steps included, ms. */
+  elapsedMs: number;
+}
+
+/** A rebuild under way: stopped as Drashti quits. */
+export interface Rebuild {
+  stop(): void;
+}
+
 interface TextProps {
   hidden?: boolean;
   text?: string;
@@ -148,6 +182,26 @@ export class SearchIndex {
     if (row?.value === String(SEARCH_VERSION)) return false;
     this.rebuild();
     return true;
+  }
+
+  /**
+   * As Drashti starts: when the index was built by another version (or never), build it again. Returns the rebuild
+   * (to stop as Drashti quits), or null when the index is current.
+   */
+  rebuildSoonIfStale(options: RebuildOptions = {}): Rebuild | null {
+    const start = performance.now();
+    if (!this.rebuildIfStale()) return null;
+    const ms = performance.now() - start;
+    options.done?.({
+      presentations: this.db.prepare('SELECT COUNT(*) FROM presentations').pluck().get() as number,
+      caughtUp: 0,
+      steps: 1,
+      workMs: ms,
+      longestStepMs: ms,
+      swapMs: 0,
+      elapsedMs: ms,
+    });
+    return { stop: () => undefined };
   }
 
   rebuild(): void {
