@@ -49,8 +49,8 @@ import { OwnAppearanceForm, type OwnStart } from './OwnAppearanceForm';
 export function FollowPreview() {
   return (
     <div className="grid grid-cols-2 gap-1.5" aria-hidden="true">
-      <DepthPreview appearance={BLACK} palette />
-      <DepthPreview appearance={WHITE} palette />
+      <DepthPreview appearance={BLACK} />
+      <DepthPreview appearance={WHITE} />
     </div>
   );
 }

@@ -254,9 +254,9 @@ describe('prepared Depth previews: existing depth field can activate every palet
   );
 
   it.each([BLACK, BUILT_IN.find((a) => a.id === 'dhaja') ?? BLACK, PURE_WHITE])(
-    '$name: prepared Follow rendering uses the same palette structure when explicitly enabled',
+    '$name: prepared Follow rendering uses the same palette structure',
     (appearance) => {
-      const props = { appearance, palette: true };
+      const props = { appearance };
       const picture = tags(renderToStaticMarkup(createElement(DepthPreview, props)));
       expect(picture[0]?.attrs['data-look']).toBe('depth');
       expect(styleOf(picture[0])['background']).toBe(appearance.colours.ink);
