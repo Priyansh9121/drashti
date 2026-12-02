@@ -39,6 +39,11 @@ const gpuSaidLate = (): boolean => !packaged() && sw('DRASHTI_TEST_GPU_SAID') ==
 const motionProbe = (): boolean => !packaged() && sw('DRASHTI_TEST_MOTION_PROBE') === '1';
 /** Tests only: the operator window's Undo line has its minute moved on by the test (QA23-UNDOLINE-1). */
 const undoLineTest = (): boolean => !packaged() && sw('DRASHTI_TEST_UNDO_LINE') === '1';
+/**
+ * Tests only: the operator window can draw its slide rows as alpha.25 did, for a test to time both rows' first mount
+ * in one window (alpha.27, tests/e2e/row-mount-ab.spec.ts; playlists/row-path-test.ts).
+ */
+const rowPathTest = (): boolean => !packaged() && sw('DRASHTI_TEST_ROW_PATH') === '1';
 /** Tests only: the stream's page keeps the light of each frame it gives the encoder (Session 58, h-black2). */
 const streamProbe = (): boolean => !packaged() && sw('DRASHTI_TEST_STREAM_PROBE') === '1';
 /**
@@ -78,7 +83,9 @@ export function loadPage(
       : warmed;
   // QA23-UNDOLINE-1: the operator window's Undo line on a clock the test moves on (library/undo-line-test.ts).
   // Never packaged.
-  const query = undoLineTest() && page === 'index' ? { ...fitted, undoLineTest: '1' } : fitted;
+  const undone = undoLineTest() && page === 'index' ? { ...fitted, undoLineTest: '1' } : fitted;
+  // The first-mount A/B's row switch (row-path-test.ts). Never packaged.
+  const query = rowPathTest() && page === 'index' ? { ...undone, rowPathTest: '1' } : undone;
   const dev = devServerUrl();
   if (dev) {
     const url = new URL(`${page}.html`, dev.endsWith('/') ? dev : dev + '/');
