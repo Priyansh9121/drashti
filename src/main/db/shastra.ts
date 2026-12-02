@@ -19,6 +19,15 @@ import type {
 import { passageId, referenceLine, refKey } from '../../shared/shastra';
 import type { TranslitStyle } from '../../shared/translit';
 import { capitalize, transliterate } from '../../shared/translit';
+import type { Statement } from 'better-sqlite3';
+import {
+  type BuildNames,
+  dropBuild,
+  type Rebuild,
+  type RebuildOptions,
+  startRebuild,
+  stopRebuild,
+} from './background-rebuild';
 import type { Db } from './database';
 import { cutText } from '../../shared/text';
 
@@ -36,6 +45,67 @@ const NOW = "strftime('%Y-%m-%dT%H:%M:%fZ', 'now')";
 /** How the search index is folded: bump to fold every loaded text again at the next start. 1: Session 13's spellings; 2: Session 14's. */
 export const SHASTRA_SEARCH_VERSION = 2;
 const SEARCH_VERSION_KEY = 'shastra.search.version';
+
+/** An item as its search entry needs it: its row (the entry's rowid), its number and section, and its book's name. */
+interface ItemRow {
+  rowid: number;
+  id: string;
+  number: number;
+  section_id: string | null;
+  name: string;
+}
+const ITEM_ROWS = `SELECT i.rowid AS rowid, i.id, i.number, i.section_id, x.name FROM shastra_items i
+  JOIN shastra_texts x ON x.id = i.text_id`;
+/** A section's labels, from the book down. */
+const LABELS_OF = `WITH RECURSIVE up(id, parent_id, label, depth) AS (
+    SELECT id, parent_id, label, 0 FROM shastra_sections WHERE id = ?
+    UNION ALL SELECT s.id, s.parent_id, s.label, up.depth + 1 FROM shastra_sections s JOIN up ON s.id = up.parent_id)
+  SELECT label FROM up ORDER BY depth DESC`;
+
+/**
+ * The books' index as a rebuild builds it beside the live one (R02's follow-up): migration 25's fts5 table under
+ * another name, and a note of every item written meanwhile, by any connection (the import worker loads books from its
+ * own), made by triggers in the same transaction as the write. Only load() and remove() write the books: load()
+ * writes every item of the book it loads (an upsert, or a delete for one no longer in the file), and remove() deletes
+ * the book, whose items go by cascade. So a changed name, label or word always comes with its items' rows, and the
+ * triggers on shastra_items note them all (shastra-rebuild.test.ts holds the table to the migrated schema).
+ */
+const BUILD = `
+CREATE VIRTUAL TABLE shastra_fts_next USING fts5(reference, body, tokenize = 'ascii', prefix = '2 3');
+CREATE TABLE shastra_next_dirty (item INTEGER PRIMARY KEY);
+CREATE TRIGGER shastra_items_follow_insert AFTER INSERT ON shastra_items BEGIN
+  INSERT OR IGNORE INTO shastra_next_dirty (item) VALUES (new.rowid);
+END;
+CREATE TRIGGER shastra_items_follow_update AFTER UPDATE ON shastra_items BEGIN
+  INSERT OR IGNORE INTO shastra_next_dirty (item) VALUES (new.rowid);
+END;
+CREATE TRIGGER shastra_items_follow_delete AFTER DELETE ON shastra_items BEGIN
+  INSERT OR IGNORE INTO shastra_next_dirty (item) VALUES (old.rowid);
+END;
+`;
+const BUILD_NAMES: BuildNames = [
+  ['TRIGGER', 'shastra_items_follow_insert'],
+  ['TRIGGER', 'shastra_items_follow_update'],
+  ['TRIGGER', 'shastra_items_follow_delete'],
+  ['TABLE', 'shastra_next_dirty'],
+  ['TABLE', 'shastra_fts_next'],
+];
+/** The new index goes in: the old one goes, and the new one takes its name (fts5 moves its own tables with it). */
+const SWAP = `
+DROP TRIGGER shastra_items_follow_insert;
+DROP TRIGGER shastra_items_follow_update;
+DROP TRIGGER shastra_items_follow_delete;
+DROP TABLE shastra_next_dirty;
+DROP TABLE shastra_fts;
+ALTER TABLE shastra_fts_next RENAME TO shastra_fts;
+`;
+const REBUILD = 'shastra';
+
+function markIndexCurrent(db: Db): void {
+  db.prepare(
+    'INSERT INTO app_meta (key, value) VALUES (?, ?) ON CONFLICT (key) DO UPDATE SET value = excluded.value',
+  ).run(SEARCH_VERSION_KEY, String(SHASTRA_SEARCH_VERSION));
+}
 
 export interface LoadResult {
   textId: string;
@@ -309,50 +379,107 @@ export class ShastraRepo {
    * Fold the search index again when it was folded another way (or never
    * marked): Session 13 folds v and w, and doubled vowels, together, and
    * Session 14 x and ksh, f and ph, ru and ri after a consonant
-   * (shared/search.ts). Returns whether it did.
+   * (shared/search.ts). At once; returns whether it did.
    */
   reindexIfStale(): boolean {
+    if (this.indexCurrent()) return false;
+    this.reindex();
+    return true;
+  }
+
+  /**
+   * As Drashti starts (R02's follow-up): when the books' index was folded another way (or never marked), fold it
+   * again without holding up the start, in steps on the main thread's idle turns (background-rebuild.ts); books'
+   * search keeps the old index until the new one is whole. Returns the rebuild (to stop as Drashti quits), or null
+   * when there is none to make: the index is current, or no book is loaded (its version is set at once, as before).
+   * A rebuild's tables left by a crash are dropped first, whatever the version.
+   */
+  reindexSoonIfStale(options: RebuildOptions = {}): Rebuild | null {
+    stopRebuild(this.db, REBUILD);
+    dropBuild(this.db, BUILD_NAMES);
+    if (this.indexCurrent()) return null;
+    if (!this.db.prepare('SELECT EXISTS (SELECT 1 FROM shastra_items)').pluck().get()) {
+      this.reindex();
+      return null;
+    }
+    let labels = new Map<string, string[]>();
+    return startRebuild(
+      this.db,
+      {
+        name: REBUILD,
+        build: BUILD,
+        made: BUILD_NAMES,
+        first: 0,
+        page: 'SELECT rowid FROM shastra_items WHERE rowid > ? ORDER BY rowid',
+        noted: 'SELECT item FROM shastra_next_dirty',
+        forget: 'DELETE FROM shastra_next_dirty WHERE item = ?',
+        // Sections' labels are kept for one step only: a book loaded between two steps can change them.
+        beginStep: () => {
+          labels = new Map();
+        },
+        into: (rowid) => {
+          this.stmt('DELETE FROM shastra_fts_next WHERE rowid = ?').run(rowid);
+          const item = this.stmt(`${ITEM_ROWS} WHERE i.rowid = ?`).get(rowid) as ItemRow | undefined;
+          if (item) this.foldInto('shastra_fts_next', item, labels);
+        },
+        swap: () => {
+          this.db.exec(SWAP);
+          markIndexCurrent(this.db);
+        },
+      },
+      options,
+    );
+  }
+
+  private indexCurrent(): boolean {
     const row = this.db.prepare('SELECT value FROM app_meta WHERE key = ?').get(SEARCH_VERSION_KEY) as
       { value: string } | undefined;
-    if (row?.value === String(SHASTRA_SEARCH_VERSION)) return false;
+    return row?.value === String(SHASTRA_SEARCH_VERSION);
+  }
+
+  /** Fold every item again, at once (a rebuild under way stops first). */
+  private reindex(): void {
+    stopRebuild(this.db, REBUILD);
+    dropBuild(this.db, BUILD_NAMES);
     this.db.transaction(() => {
       this.db.prepare('DELETE FROM shastra_fts').run();
-      const items = this.db
-        .prepare(
-          `SELECT i.rowid AS rowid, i.id, i.number, i.section_id, x.name FROM shastra_items i
-             JOIN shastra_texts x ON x.id = i.text_id`,
-        )
-        .all() as { rowid: number; id: string; number: number; section_id: string | null; name: string }[];
-      const wordsOf = this.db.prepare('SELECT text FROM shastra_item_texts WHERE item_id = ? ORDER BY lang');
-      const labelsOf = this.db.prepare(
-        `WITH RECURSIVE up(id, parent_id, label, depth) AS (
-           SELECT id, parent_id, label, 0 FROM shastra_sections WHERE id = ?
-           UNION ALL SELECT s.id, s.parent_id, s.label, up.depth + 1 FROM shastra_sections s JOIN up ON s.id = up.parent_id)
-         SELECT label FROM up ORDER BY depth DESC`,
-      );
       const labels = new Map<string, string[]>();
-      const index = this.db.prepare('INSERT INTO shastra_fts (rowid, reference, body) VALUES (?, ?, ?)');
-      for (const item of items) {
-        let path: string[] = [];
-        if (item.section_id) {
-          const known = labels.get(item.section_id);
-          path = known ?? (labelsOf.all(item.section_id) as { label: string }[]).map((l) => l.label);
-          labels.set(item.section_id, path);
-        }
-        const words = (wordsOf.all(item.id) as { text: string }[]).map((w) => w.text);
-        index.run(
-          item.rowid,
-          foldText(referenceLine(item.name, path, item.number, item.number)),
-          foldText(words.join('\n')),
-        );
-      }
-      this.db
-        .prepare(
-          'INSERT INTO app_meta (key, value) VALUES (?, ?) ON CONFLICT (key) DO UPDATE SET value = excluded.value',
-        )
-        .run(SEARCH_VERSION_KEY, String(SHASTRA_SEARCH_VERSION));
+      for (const item of this.db.prepare(ITEM_ROWS).all() as ItemRow[])
+        this.foldInto('shastra_fts', item, labels);
+      markIndexCurrent(this.db);
     })();
-    return true;
+  }
+
+  /** Fold one item into `fts` from what is stored; `labels` keeps its sections' labels for the next. */
+  private foldInto(fts: string, item: ItemRow, labels: Map<string, string[]>): void {
+    let path: string[] = [];
+    if (item.section_id) {
+      const known = labels.get(item.section_id);
+      path = known ?? (this.stmt(LABELS_OF).all(item.section_id) as { label: string }[]).map((l) => l.label);
+      labels.set(item.section_id, path);
+    }
+    const words = (
+      this.stmt('SELECT text FROM shastra_item_texts WHERE item_id = ? ORDER BY lang').all(item.id) as {
+        text: string;
+      }[]
+    ).map((w) => w.text);
+    this.stmt(`INSERT INTO ${fts} (rowid, reference, body) VALUES (?, ?, ?)`).run(
+      item.rowid,
+      foldText(referenceLine(item.name, path, item.number, item.number)),
+      foldText(words.join('\n')),
+    );
+  }
+
+  private readonly statements = new Map<string, Statement>();
+
+  /** Prepared once (SQLite prepares them again after a change to the tables). */
+  private stmt(sql: string): Statement {
+    let s = this.statements.get(sql);
+    if (!s) {
+      s = this.db.prepare(sql);
+      this.statements.set(sql, s);
+    }
+    return s;
   }
 
   // ---- reading -----------------------------------------------------------------

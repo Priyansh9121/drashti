@@ -1981,15 +1981,45 @@ function start(): void {
   /** A presentation, passage or Repeat Slides playlist as a document of slides, or null. */
   const playableDoc = (id: string) =>
     isRepeatId(id) ? repeatSlides.doc(id) : isPassageId(id) ? shastra.doc(id) : presentations.get(id);
-  // The search index is kept as presentations are written; a library indexed by an older version is redone once.
+  // The search index is kept as presentations are written; a library indexed by an older version is redone once,
+  // without holding up the start (R02): search keeps the old index until the new one is whole.
   const search = new SearchIndex(db);
-  const indexStart = performance.now();
-  if (search.rebuildIfStale())
-    log.info(`Search index built in ${Math.round(performance.now() - indexStart)} ms`);
-  // The Shastra texts' index too, when it was folded another way (Session 13's spellings).
-  const shastraIndexStart = performance.now();
-  if (shastraRepo.reindexIfStale())
-    log.info(`Books' search index folded again in ${Math.round(performance.now() - shastraIndexStart)} ms`);
+  const searchRebuild = search.rebuildSoonIfStale({
+    done: (r) => {
+      log.info(
+        `Search index built again: ${String(r.read)} presentation(s), ${Math.round(r.workMs)} ms of work in ${String(r.steps)} step(s) (longest ${Math.round(r.longestStepMs)} ms, swap ${Math.round(r.swapMs)} ms) over ${Math.round(r.elapsedMs)} ms`,
+      );
+    },
+    failed: (error) => {
+      log.warn(
+        'The search index could not be built again: the old one stays, and the next start tries again',
+        error,
+      );
+    },
+  });
+  if (searchRebuild)
+    stops.add('search index rebuild', () => {
+      searchRebuild.stop();
+    });
+  // The Shastra texts' index too, when it was folded another way (Session 13's spellings), without holding up the
+  // start either (R02's follow-up): books' search keeps the old index until the new one is whole.
+  const shastraRebuild = shastraRepo.reindexSoonIfStale({
+    done: (r) => {
+      log.info(
+        `Books' search index folded again: ${String(r.read)} item(s), ${Math.round(r.workMs)} ms of work in ${String(r.steps)} step(s) (longest ${Math.round(r.longestStepMs)} ms, swap ${Math.round(r.swapMs)} ms) over ${Math.round(r.elapsedMs)} ms`,
+      );
+    },
+    failed: (error) => {
+      log.warn(
+        "The books' search index could not be folded again: the old one stays, and the next start tries again",
+        error,
+      );
+    },
+  });
+  if (shastraRebuild)
+    stops.add("books' search index rebuild", () => {
+      shastraRebuild.stop();
+    });
   // Removed presentations can be restored for 30 days.
   const purged = presentations.purgeRemoved(new Date(Date.now() - 30 * 24 * 3600 * 1000).toISOString());
   if (purged > 0) log.info(`Purged ${purged} presentation(s) removed more than 30 days ago`);
