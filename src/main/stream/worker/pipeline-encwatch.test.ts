@@ -29,7 +29,10 @@ const HERE = ['127', '0', '0', '1'].join('.');
 const at = (port: number) => ['rtmp:', '', `${HERE}:${String(port)}`, 'live2'].join('/');
 const preset = { ...STREAM_PRESETS.weak, width: 320, height: 180, videoKbps: 800 };
 const W3 = (name: string) => `The encoder started again, so the connection to ${name} is starting again.`;
-const RESTART = `warn The encoder gave nothing for ${String(STUCK_MS / 1000)} s while it was given pictures: starting it again`;
+/** The watchdog's line for an encoder that gave nothing for `ms`. */
+const restartAfter = (ms: number) =>
+  `warn The encoder gave nothing for ${String(ms / 1000)} s while it was given pictures: starting it again`;
+const RESTART = restartAfter(STUCK_MS);
 const CAPPED = `warn The encoder gave nothing for ${String(STUCK_MS / 1000)} s while it was given pictures, but it was started again 2 times in the last 2 minutes: it is left as it is`;
 
 /** A cluster as FFmpeg writes one to a pipe (as mkv.test.ts): its time, and a video block, a keyframe or not. */
@@ -319,10 +322,11 @@ describe('the encoder watchdog (alpha.27 encwatch)', () => {
     expect(run.encoders()).toHaveLength(3);
     expect(run.capped()).toEqual([CAPPED]);
     expect(run.retries().length).toBeGreaterThan(retries);
-    // Once the first is more than 2 minutes back, it may be started again: never 3 in any 2 minutes.
+    // Once the first is more than 2 minutes back, it may be started again: never 3 in any 2 minutes. Its line says how
+    // long the third encoder gave nothing: since its picture at 30 s.
     await run.wait(1000);
     expect(run.encoders()).toHaveLength(4);
-    expect(run.restarts()).toEqual([RESTART, RESTART, RESTART]);
+    expect(run.restarts()).toEqual([RESTART, RESTART, restartAfter(STUCK_MS + CAP_MS + 1000 - 2 * STUCK_MS)]);
   });
 
   it('never acts while the stream and the recording are off, on an encoder started again on purpose, or while the worker stops', async () => {
