@@ -158,6 +158,15 @@ const SLOW_PICTURE_RATE_CHANGE = 0.25;
 /** How many of a picture's latest landings say how long its jumps take (the slowest of them). */
 const LANDINGS_KEPT = 3;
 /**
+ * The longest one landing alone is taken to say a picture's jumps take (s; V02, review S1 of s60-video4k): CI's slowest
+ * software 4K landing (n-video4k.md). One landing slower (a disk spinning up, a moment's load) set the jump point by its
+ * full size: the picture chased its sound by speed for about 4 s for every second it was off by less, and made none of
+ * the jumps whose landings would let it go. Two of the latest that slow say this computer's jumps really take so long:
+ * the slower but one of them is taken then, so a weak computer is still brought back by speed, never jumping again and
+ * again (owner item 6).
+ */
+const LANDING_ALONE_MOST = 2.5;
+/**
  * A cue held before its Go (S5) is woken at least this often (ms; a24-cue306). Chromium lets go of a paused player's
  * decoder once it has been idle 15 s, looked at every 5 s (renderer_web_media_player_delegate.cc), unless its video fills
  * most of its page (web_media_player_impl.cc, OnIdleTimeout): LIVE's preview does not, nor does the sound window's
@@ -266,8 +275,8 @@ export function startPlayback(v: HTMLMediaElement, options: PlaybackOptions): Pl
   // How long the last jump took to land: the next one aims that far ahead, so it lands in step.
   let seekLead = 0;
   let seekFrom = 0;
-  // How long its latest jumps took to land (s), not capped (s60-video4k): a picture's slowest says whether a jump is
-  // worth its landing (slowLanding below).
+  // How long its latest jumps took to land (s), as they took (s60-video4k): a picture's slowest says whether a jump is
+  // worth its landing (slowLanding below, which takes one slow landing alone at no more than LANDING_ALONE_MOST, V02).
   const landings: number[] = [];
   // A file takes a moment more to play on after landing (a sound most): how far off its last jump still
   // was once it played on, learned so a clip looping every few seconds keeps step (pictures too, Sessions
@@ -307,11 +316,13 @@ export function startPlayback(v: HTMLMediaElement, options: PlaybackOptions): Pl
   };
   /**
    * A picture whose jumps land slower than its jump point (s60-video4k): how long the slowest of its latest landings
-   * took (s). Null for a sound (heard: as before), or a picture whose jumps land in time (as before).
+   * took (s), one alone counted at no more than LANDING_ALONE_MOST (V02): past it, the slower but one of the latest if
+   * that too is past it. Null for a sound (heard: as before), or a picture whose jumps land in time (as before).
    */
   const slowLanding = (): number | null => {
     if (audible) return null;
-    const slowest = Math.max(0, ...landings);
+    const [first = 0, second = 0] = [...landings].sort((a, b) => b - a);
+    const slowest = second > LANDING_ALONE_MOST ? second : Math.min(first, LANDING_ALONE_MOST);
     return slowest > limits.jumpOver ? slowest : null;
   };
   let framed = false;
