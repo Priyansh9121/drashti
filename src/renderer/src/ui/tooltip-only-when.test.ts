@@ -14,6 +14,8 @@ import { Tooltip } from './Tooltip';
 interface Props {
   ref?: { current: unknown };
   role?: string;
+  className?: string;
+  tabIndex?: number;
   children?: ReactNode;
   onPointerEnter?: () => void;
   onPointerLeave?: () => void;
@@ -47,12 +49,14 @@ vi.mock('react', async (importOriginal) => {
     useId: () => 'tip',
     useState: (initial: unknown) => {
       const index = hooks.at++;
-      if (!(index in hooks.slots)) hooks.slots[index] = initial;
+      // Its own tooltip's slots, though another tooltip is being drawn when it is set (one hands over to the next).
+      const slots = hooks.slots;
+      if (!(index in slots)) slots[index] = initial;
       return [
-        hooks.slots[index],
+        slots[index],
         (value: unknown) => {
-          if (Object.is(value, hooks.slots[index])) return;
-          hooks.slots[index] = value;
+          if (Object.is(value, slots[index])) return;
+          slots[index] = value;
           hooks.dirty = true;
         },
       ];
@@ -96,12 +100,15 @@ class Resize {
   }
 }
 
-// The button's wrapper, in the row, and the tip itself, drawn above it.
+// The button's wrapper, in the row (200-272 across, 400-432 down), and the tip itself, drawn above it where it is
+// placed: 6 px above, centred (212-260 across, 370-394 down).
 const anchor = { getBoundingClientRect: () => ({ top: 400, bottom: 432, left: 200, width: 72 }) };
 const tip = {
-  getBoundingClientRect: () => ({ width: 48, height: 24 }),
+  getBoundingClientRect: () => ({ left: 212, top: 370, bottom: 394, width: 48, height: 24 }),
   classList: { contains: () => false },
 };
+// How long a tip stays once the pointer has left its button and its words (Tooltip.tsx's GRACE_MS, WCAG 1.4.13).
+const GRACE_MS = 300;
 let wordsHidden: boolean;
 let props: Parameters<typeof Tooltip>[0];
 let tree: ReactNode;
@@ -237,6 +244,8 @@ describe('a tooltip shown only while its onlyWhen holds (rail review N6)', () =>
     expect(Resize.all).toHaveLength(1);
     wrapper().onPointerLeave?.();
     draw();
+    vi.advanceTimersByTime(GRACE_MS);
+    draw();
     expect(open()).toBe(false);
     expect(Resize.watching(anchor)).toBe(0);
     expect(frames).not.toHaveBeenCalled();
@@ -254,7 +263,7 @@ describe('a tooltip shown only while its onlyWhen holds (rail review N6)', () =>
 });
 
 describe('a tooltip with no onlyWhen (every other tooltip)', () => {
-  it('watches nothing and is unchanged: shown after its moment, gone as the pointer leaves', () => {
+  it('watches nothing and is unchanged: shown after its moment, gone its grace after the pointer leaves', () => {
     props = { content: 'Next track', children: button('Next track') };
     draw();
     hover();
@@ -262,6 +271,123 @@ describe('a tooltip with no onlyWhen (every other tooltip)', () => {
     expect(Resize.all).toHaveLength(0);
     wrapper().onPointerLeave?.();
     draw();
+    vi.advanceTimersByTime(GRACE_MS);
+    draw();
     expect(open()).toBe(false);
+  });
+});
+
+/** The pointer at (x, y) in the window. */
+function point(x: number, y: number) {
+  window.dispatchEvent(Object.assign(new Event('pointermove'), { clientX: x, clientY: y }));
+  draw();
+}
+function leave() {
+  wrapper().onPointerLeave?.();
+  draw();
+}
+function wait(ms: number) {
+  vi.advanceTimersByTime(ms);
+  draw();
+}
+/** The next tooltip's button along the row, drawn with hooks of its own: the pointer reaching it. */
+function nextButton(): () => void {
+  const own = { slots: [] as unknown[], at: 0, effects: new Map<number, Effect>() };
+  const mine = { slots: hooks.slots, effects: hooks.effects };
+  Object.assign(hooks, own);
+  const next = nodes(
+    Tooltip({ content: 'Open Messages tool', describes: false, children: button('Messages') }),
+  ).find((p) => p.onPointerEnter);
+  Object.assign(hooks, mine);
+  return () => {
+    Object.assign(hooks, own, { at: 0 });
+    next?.onPointerEnter?.();
+    Object.assign(hooks, mine);
+    draw();
+  };
+}
+
+/*
+ * Its words can be read where they are (WCAG 1.4.13 Content on Hover or Focus, codex a11y27 MUST 2, from alpha.26: the
+ * rail's, the running tools' and Music's narrow Play and Pause tips went the moment the pointer left their button).
+ * The pointer can cross onto them and rest there; they go a moment after it leaves both, at once with Escape or a
+ * press. They never take a press or the focus: the pointer goes through them, as before.
+ */
+describe('a tooltip the pointer can move onto (codex a11y27 MUST 2)', () => {
+  beforeEach(() => {
+    props = { content: 'Open Chat tool', describes: false, children: button('Chat') };
+    draw();
+  });
+
+  it('stays as the pointer crosses from its button onto its words, however slowly, and while it rests there', () => {
+    hover();
+    leave();
+    point(236, 397); // between them
+    wait(GRACE_MS * 3);
+    expect(open()).toBe(true);
+    point(236, 380); // on its words
+    wait(10_000);
+    expect(open()).toBe(true);
+  });
+
+  it('goes its grace after the pointer leaves both its button and its words, and not before', () => {
+    hover();
+    leave();
+    point(600, 120);
+    wait(GRACE_MS - 1);
+    expect(open()).toBe(true);
+    wait(1);
+    expect(open()).toBe(false);
+    hover();
+    leave();
+    point(236, 380);
+    point(600, 120);
+    wait(GRACE_MS - 1);
+    expect(open()).toBe(true);
+    wait(1);
+    expect(open()).toBe(false);
+  });
+
+  it('goes at once with Escape, wherever the pointer rests on it, and stays gone', () => {
+    hover();
+    leave();
+    point(236, 380);
+    expect(open()).toBe(true);
+    window.dispatchEvent(Object.assign(new Event('keydown'), { key: 'Escape' }));
+    draw();
+    expect(open()).toBe(false);
+    point(240, 382);
+    wait(10_000);
+    expect(open()).toBe(false);
+  });
+
+  it('takes no press and no focus: the pointer goes through its words, and a press there puts it away', () => {
+    hover();
+    leave();
+    point(236, 380);
+    const words = nodes(tree).find((p) => p.role === 'tooltip');
+    expect(words?.className).toContain('pointer-events-none');
+    expect(words?.tabIndex).toBeUndefined();
+    window.dispatchEvent(new Event('pointerdown'));
+    draw();
+    expect(open()).toBe(false);
+  });
+
+  it('hands over at once to the next tooltip’s button the pointer reaches, so two never stand together', () => {
+    const reachNext = nextButton();
+    hover();
+    leave();
+    point(236, 380); // its words lie over the next button, as the rail's lie over the tool above
+    expect(open()).toBe(true);
+    reachNext();
+    expect(open()).toBe(false);
+  });
+
+  it('leaves a tip the keyboard opened to the keyboard: a pointer passing over its words does not put it away', () => {
+    focus();
+    point(236, 380);
+    point(600, 120);
+    wait(10_000);
+    expect(open()).toBe(true);
   });
 });
