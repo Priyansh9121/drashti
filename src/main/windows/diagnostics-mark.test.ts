@@ -4,7 +4,12 @@ import type { BrowserWindow } from 'electron';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { DIAGNOSTICS_ON, diagnosticsMarked, keepTitleMarked, markedTitle } from './diagnostics-mark';
 
-const settings = vi.hoisted(() => ({ packaged: true, diagnostics: '1' as string | undefined, said: [] as string[] }));
+interface Settings {
+  packaged: boolean;
+  diagnostics: string | undefined;
+  said: string[];
+}
+const settings = vi.hoisted((): Settings => ({ packaged: true, diagnostics: '1', said: [] }));
 vi.mock('../switches', () => ({
   packaged: () => settings.packaged,
   sw: (name: string) => (name === 'DRASHTI_DIAGNOSTICS' ? settings.diagnostics : undefined),
@@ -15,7 +20,10 @@ vi.mock('../log', () => ({
 
 /** A window as keepTitleMarked sees it: its title, and its page's title changes. */
 function fakeWindow(title: string) {
-  const state = { title, listeners: [] as ((event: { preventDefault: () => void }, title: string) => void)[] };
+  const state = {
+    title,
+    listeners: [] as ((event: { preventDefault: () => void }, title: string) => void)[],
+  };
   const win = {
     getTitle: () => state.title,
     setTitle: (next: string) => {
@@ -28,9 +36,9 @@ function fakeWindow(title: string) {
   };
   /** The page sets its title: Electron sets it unless a listener prevents that. */
   const pageSays = (next: string) => {
-    let prevented = false;
-    for (const listener of state.listeners) listener({ preventDefault: () => (prevented = true) }, next);
-    if (!prevented) state.title = next;
+    const page = { prevented: false };
+    for (const listener of state.listeners) listener({ preventDefault: () => (page.prevented = true) }, next);
+    if (!page.prevented) state.title = next;
   };
   return { win: win as unknown as Pick<BrowserWindow, 'getTitle' | 'setTitle' | 'on'>, state, pageSays };
 }
