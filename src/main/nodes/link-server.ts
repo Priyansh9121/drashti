@@ -659,6 +659,9 @@ export class LinkServer {
       res.end();
       return;
     }
+    // A node gone while Main found the file has nothing to be sent, and the file stays shut: the answer's
+    // close has passed, so the listener below would never hear it (alpha.27).
+    if (res.destroyed) return;
     this.host.log(
       'info',
       `Media copies: sending ${id} to “${node.name}” (${end - start + 1} bytes${start > 0 ? ` from byte ${start}` : ''})`,

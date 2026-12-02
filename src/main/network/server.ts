@@ -978,12 +978,17 @@ export class NetworkServer {
     if (!source) throw new HttpError(404, 'There is no such media item.');
     const file = await this.previews?.get(mediaId, source);
     if (!file) throw new HttpError(503, 'No preview of that item yet.');
+    // A phone that went away while its preview was made: no one to send it to, and no file to open. Its
+    // answer's close has passed, so the listener below would never hear it (alpha.27).
+    if (res.destroyed) return;
     res.writeHead(200, {
       ...SECURITY_HEADERS,
       'Content-Type': 'image/jpeg',
       'Cache-Control': 'private, max-age=86400',
     });
     const stream = createReadStream(file);
+    // A phone that stops reading part way closes the response; .pipe() would leave the file open (alpha.27).
+    res.once('close', () => stream.destroy());
     stream.on('error', () => res.destroy());
     stream.pipe(res);
   }
