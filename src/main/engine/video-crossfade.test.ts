@@ -1,4 +1,6 @@
 import { expect, it } from 'vitest';
+import type { EngineCommand } from '../../shared/engine/commands';
+import type { PlaybackMarker } from '../../shared/markers';
 import { playbackAtMs } from '../../shared/media';
 import { videoCueReady, videoFadeProgress } from '../../shared/video-cue';
 import { savedFrom } from '../recovery/live-state';
@@ -6,7 +8,7 @@ import { ShowEngine } from './show-engine';
 import { MemoryPlaylistSource } from './playlist-source';
 import { makeSource, RecordingTransport } from './testing';
 
-function setup(crossfadeMs = 2000) {
+function setup(crossfadeMs = 2000, markers: PlaybackMarker[] = []) {
   let now = 10_000;
   let participants = ['hall', 'audio'];
   const waits: { at: number; run: () => void; canceled: boolean }[] = [];
@@ -41,7 +43,7 @@ function setup(crossfadeMs = 2000) {
     {
       mediaKind: () => 'video',
       mediaLength: () => 10_000,
-      mediaMarkers: () => ({ startMs: 500, endMs: 8000, markers: [] }),
+      mediaMarkers: () => ({ startMs: 500, endMs: 8000, markers }),
       videoCueParticipants: () => participants,
       schedule: (ms, run) => {
         const job = { at: now + ms, run, canceled: false };
@@ -299,4 +301,32 @@ it('keeps the future Go marker until its engine moment when the start timer wake
   expect(x.engine.current.videoStart?.at, 'a timer cannot clear the old-scene hold before Go').toBe(15_500);
   x.advance(15_500);
   expect(x.engine.current.videoStart).toBeNull();
+});
+
+it('a skip or a marker jump on the background in a crossfade ends it, as the time bar’s Move does (mount’s C1)', () => {
+  // The lead's ruling (a), 2 Dec 2026 (S5): a crossfade's pictures are no longer jumped to catch up inside
+  // it. A jump the operator asks for (Back or Forward 15 s, a marker) is not catching up: left in the fade,
+  // its picture would be eased at 8% toward a place up to 15 s away while its sounds jumped there at once,
+  // the two apart until the fade's end. So, as the time bar's Move already does, it ends the crossfade, and
+  // every page puts picture and sound there together.
+  const marker = { id: 'm1', name: 'Placeholder marker', atMs: 4000 };
+  const jumps: EngineCommand[] = [
+    { type: 'skip', layer: 'background', jump: 'forward' },
+    { type: 'skip', layer: 'background', jump: 'back' },
+    { type: 'jumpToMarker', layer: 'background', markerId: 'm1' },
+    { type: 'moveTo', playing: { layer: 'background' }, toMs: 4000 },
+  ];
+  for (const jump of jumps) {
+    const x = setup(2000, [marker]);
+    x.play();
+    x.ready();
+    x.advance(16_000);
+    expect(x.engine.current.videoCrossfade, `in the fade before ${jump.type}`).toBeTruthy();
+    expect(x.engine.dispatch(jump).ok, jump.type).toBe(true);
+    expect.soft(x.engine.current.videoCrossfade, `${jump.type} ends the crossfade`).toBeNull();
+    const incoming = x.engine.current.layers.background;
+    expect
+      .soft(incoming?.kind === 'media' ? incoming.seek?.at : null, `${jump.type}: sent there now`)
+      .toBe(16_000);
+  }
 });
