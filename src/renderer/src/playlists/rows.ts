@@ -141,21 +141,34 @@ function keptOrder(item: GroupItem, doc: PresentationDoc): ReturnType<typeof ite
  * new one, so every body drew again. An `at` with the very same slide, at the same place, in the same run of the same
  * group (its name and colour too), is the one made for it before. Below a slide put in or taken out each place moved
  * on, so those rows draw again: their numbers and names did change. Held by the slide, weakly: a presentation let go
- * of (the library's, a playlist's) takes its rows' `at`s with it. Every part of an `at` is compared (a test pins them).
+ * of (the library's, a playlist's) takes its rows' `at`s with it. Every part of an `at` is compared: AT_SAME names
+ * each, and the build fails for one it leaves out (ui3's review of F3b, NIT 1).
  */
 const madeAts = new WeakMap<SlideInfo, OrderedSlide[]>();
 /** The most places one slide keeps an `at` for: a chorus sung this many times, over every list that shows it. */
 const ATS_PER_SLIDE = 64;
+
+/** How a part is told the same as before. */
+type Same<T> = (was: T, now: T) => boolean;
+/** A test for each part of a T, none left out: a part added to T fails the build until it is named. */
+type PartsSame<T> = { readonly [K in keyof T]-?: Same<T[K]> };
+function isSame<T>(was: T, now: T): boolean {
+  return was === now;
+}
+function partsSame<T extends object>(parts: PartsSame<T>, was: T, now: T): boolean {
+  return (Object.keys(parts) as (keyof T)[]).every((k) => parts[k](was[k], now[k]));
+}
+const GROUP_SAME = { id: isSame, name: isSame, color: isSame } satisfies PartsSame<OrderedSlide['group']>;
+const AT_SAME = {
+  slide: isSame,
+  position: isSame,
+  occurrence: isSame,
+  group: (was, now) => partsSame<OrderedSlide['group']>(GROUP_SAME, was, now),
+} satisfies PartsSame<OrderedSlide>;
+
 function keptAt(at: OrderedSlide): OrderedSlide {
   const made = madeAts.get(at.slide) ?? [];
-  const same = made.find(
-    (was) =>
-      was.position === at.position &&
-      was.occurrence === at.occurrence &&
-      was.group.id === at.group.id &&
-      was.group.name === at.group.name &&
-      was.group.color === at.group.color,
-  );
+  const same = made.find((was) => partsSame<OrderedSlide>(AT_SAME, was, at));
   if (same) return same;
   made.push(at);
   if (made.length > ATS_PER_SLIDE) made.shift();
@@ -251,7 +264,9 @@ export function playlistRows(
 /**
  * A Repeat Slides playlist's rows (Session 26d): its steps come from the playlist's own presentation (`doc`, the
  * engine's `repeat:<id>`), each presentation's under its name; a picture is a row of its own. A click on a step starts
- * it going round from there.
+ * it going round from there. A step's row is keyed by the step's name, which main gives by its slide (alpha.27 F3c),
+ * so a slide put in or taken out leaves every other row its own; and its `at` is kept as it was, so a body draws again
+ * only when what it shows changed (the steps read again with one slide's words changed, or another presentation's).
  */
 export function repeatRows(
   items: readonly PlaylistItemInfo[],
@@ -267,7 +282,7 @@ export function repeatRows(
       rows.push({ kind: 'item', key: item.id, item, index, number });
       return;
     }
-    const steps = order?.slides.filter((s) => s.group.id === item.id) ?? [];
+    const steps = order?.slides.filter((s) => s.group.id === item.id).map(keptAt) ?? [];
     const isFolded = folded.has(item.id);
     const name = groupName(item, null);
     rows.push({
@@ -282,7 +297,7 @@ export function repeatRows(
     steps.forEach((at, i) => {
       rows.push({
         kind: 'slide',
-        key: `${item.id}/${String(i)}`,
+        key: at.slide.id,
         item,
         index,
         presentationId: doc?.id ?? '',
