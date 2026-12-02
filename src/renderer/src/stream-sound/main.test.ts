@@ -1,4 +1,5 @@
 import { afterEach, expect, it, vi } from 'vitest';
+import type { RenderErrorReport } from '../../../shared/render-errors';
 import type { ProgramContext } from '../../../shared/stream';
 
 const h = vi.hoisted(() => ({
@@ -176,4 +177,42 @@ it("keeps the mix's output awake only while its sound is in use or a cue waits (
   expect(h.awake).toHaveBeenLastCalledWith(true);
   h.engineListener?.({ state: { videoCue: null }, rev: 3 });
   expect(h.awake).toHaveBeenLastCalledWith(false);
+});
+
+// It has no React root to catch them: its own faults go to the log as the other screens' pages' render errors
+// do, through app.renderError (n-review-s60-avfade.md N1, the lead's N11).
+it('sends its uncaught errors and rejections to the log', async () => {
+  const renderError = vi.fn<(report: RenderErrorReport) => Promise<null>>(() => Promise.resolve(null));
+  const quiet = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+  const page = Object.assign(new EventTarget(), {
+    drashti: {
+      app: { renderError },
+      output: { onTestClock: vi.fn() },
+      stream: { page: { onContext: vi.fn(), context: () => Promise.resolve(null) } },
+    },
+  });
+  vi.stubGlobal('window', page);
+  vi.stubGlobal('navigator', { mediaDevices: new EventTarget() });
+  vi.stubGlobal('document', { body: { dataset: {} } });
+  await import('./main');
+  const fire = (type: string, fields: object) => page.dispatchEvent(Object.assign(new Event(type), fields));
+  const thrown = new Error('generated fault in the mix');
+  fire('error', { error: thrown, message: `Uncaught ${String(thrown)}` });
+  // A script's error that says no more than its message.
+  fire('error', { error: null, message: 'Script error.' });
+  fire('unhandledrejection', { reason: new TypeError('generated rejection') });
+  const report = (message: string, stack: unknown) => ({
+    where: 'stream’s sound page',
+    kind: 'uncaught',
+    message,
+    stack,
+    componentStack: null,
+  });
+  expect(renderError.mock.calls.map(([sent]) => sent)).toEqual([
+    report('Error: generated fault in the mix', expect.stringContaining('generated fault in the mix')),
+    report('Script error.', null),
+    report('TypeError: generated rejection', expect.stringContaining('generated rejection')),
+  ]);
+  expect(quiet).toHaveBeenCalledTimes(3);
+  quiet.mockRestore();
 });

@@ -8486,6 +8486,7 @@ function start(): void {
       if (operatorWindow && !operatorWindow.isDestroyed() && sender.id === operatorWindow.webContents.id)
         return { name: 'operator', output: null };
       if (streaming.isProgram(sender)) return { name: 'the stream’s page', output: null };
+      if (streaming.isStreamSound(sender)) return { name: 'the stream’s sound page', output: null };
       if (isLiveCopy(sender)) return { name: 'Live’s copy', output: null };
       return { name: 'a window', output: null };
     },
