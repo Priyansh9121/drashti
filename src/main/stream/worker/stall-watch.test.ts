@@ -285,28 +285,107 @@ describe('how much the stall watch says', () => {
     ]);
   });
 
-  it('says a try on air that stalls again after sending more anew, still REPEAT_MS after its last line', () => {
+  it('says a try on air that stalls again anew only once it has sent steadily for REPEAT_MS: a stutter stays one stall', () => {
     const { clock, watch, run, said } = watched();
     const key = {};
     const child = {};
     const places = () => [{ key, place: 1, child, retryAt: null, queued: 0 }];
+    let size = 1000;
+    const send = () => {
+      size += 1000;
+      watch.tryProgress(key, child, progress({ totalSize: size }));
+    };
     watch.encoderStarted();
     watch.tryStarted(key, child, 1, 1);
-    watch.tryProgress(key, child, progress({ totalSize: 1000 }));
+    watch.tryProgress(key, child, progress({ totalSize: size }));
     // On air, then nothing more: said at 5 s, 20 s and 35 s.
     run(36, places, healthy(watch, clock));
     expect(said()).toHaveLength(REPORTS);
-    // It sends more at 36 s, then nothing again: a new stall, said once 15 s have passed since the last line (50 s),
-    // and again at 65 s.
-    watch.tryProgress(key, child, progress({ totalSize: 2000 }));
-    run(29, places, healthy(watch, clock));
-    expect(said()).toHaveLength(REPORTS + 2);
+    // It sends once at 36 s, then nothing again: the same stall, not said again.
+    send();
+    run(24, places, healthy(watch, clock));
+    expect(said()).toHaveLength(REPORTS);
+    // It sends every second for REPEAT_MS (61–76 s), then nothing: a new stall, said 5 s later.
+    run(16, places, (s) => {
+      healthy(watch, clock)(s);
+      send();
+    });
+    run(5, places, healthy(watch, clock));
+    expect(said()).toHaveLength(REPORTS + 1);
     expect(said()[REPORTS]).toMatch(
-      /^Stall watch: place 1 try 1: on air, but nothing more sent for 14000ms; /u,
+      /^Stall watch: place 1 try 1: on air, but nothing more sent for 5000ms; /u,
     );
-    expect(said()[REPORTS + 1]).toMatch(
-      /^Stall watch: place 1 try 1: on air, but nothing more sent for 29000ms; /u,
-    );
+  });
+
+  describe('a stutter all hour keeps the hour’s lines for other stalls: a place that stalls at 50 minutes is still said', () => {
+    /** 50 minutes of ticks with `each` and `others`, then a ninth place that never gets on air: the lines said. */
+    const hour = (
+      w: ReturnType<typeof watched>,
+      each: (second: number) => void,
+      others: WatchedPlace[] = [],
+    ) => {
+      w.run(50 * 60, () => others, each);
+      const key = {};
+      const child = {};
+      w.watch.tryStarted(key, child, 9, 1);
+      w.run(20, () => [...others, { key, place: 9, child, retryAt: null, queued: 0 }], each);
+      const lines = w.said();
+      expect(
+        lines.filter((l) => l.startsWith('Stall watch: place 9 try 1: not on air 15.0 s ')),
+      ).toHaveLength(1);
+      expect(lines.filter((l) => l.includes('held back'))).toEqual([]);
+      return lines;
+    };
+
+    it('an encoder that gives one cluster after each 5 s of quiet: one stall, said REPORTS times', () => {
+      const w = watched();
+      w.watch.encoderStarted();
+      const lines = hour(w, (s) => {
+        w.watch.encoderProgress(progress({ frame: s * 30, fps: 30, speed: 1 }));
+        if (s % 6 === 0) w.watch.encoderCluster(true, w.clock.now);
+      });
+      expect(
+        lines.filter((l) => l.startsWith('Stall watch: the encoder gave no cluster')),
+      ).toHaveLength(REPORTS);
+    });
+
+    it('an encoder that starts again every 9 s and never gives a cluster: one stall, said REPORTS times', () => {
+      const w = watched();
+      w.watch.encoderStarted();
+      const lines = hour(w, (s) => {
+        if (s % 9 === 8) {
+          w.watch.encoderEnded(1);
+          w.watch.encoderStarted();
+        }
+      });
+      expect(
+        lines.filter((l) => l.startsWith('Stall watch: the encoder gave no cluster')),
+      ).toHaveLength(REPORTS);
+    });
+
+    it('a place on air that sends a little after each 5 s of quiet: one stall, said REPORTS times', () => {
+      const w = watched();
+      const key = {};
+      const child = {};
+      let size = 1000;
+      w.watch.encoderStarted();
+      w.watch.tryStarted(key, child, 1, 1);
+      w.watch.tryProgress(key, child, progress({ totalSize: size }));
+      const lines = hour(
+        w,
+        (s) => {
+          healthy(w.watch, w.clock)(s);
+          if (s % 6 === 0) {
+            size += 1000;
+            w.watch.tryProgress(key, child, progress({ totalSize: size }));
+          }
+        },
+        [{ key, place: 1, child, retryAt: null, queued: 0 }],
+      );
+      expect(
+        lines.filter((l) => l.startsWith('Stall watch: place 1 try 1: on air, but nothing more sent')),
+      ).toHaveLength(REPORTS);
+    });
   });
 
   it('remembers a late tick for the last LAG_SAMPLES ticks, and not one more', () => {

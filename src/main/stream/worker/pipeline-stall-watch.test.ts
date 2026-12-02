@@ -69,6 +69,8 @@ const REFUSED = [
   '',
 ].join('\n');
 const calm: HostSample = { load1: 1, cores: 8, freeMemoryPct: 50 };
+/** No home folder or user to hide: what a test's own watch says never hangs on this computer's user's name. */
+const NOBODY = { home: '', user: null };
 const isWatch = (line: string) => / Stall watch[ :(]/u.test(line);
 
 /** A cluster as FFmpeg writes one to a pipe (as mkv.test.ts): its time, and a video block, a keyframe or not. */
@@ -340,6 +342,7 @@ describe('the stall watch in the pipeline', () => {
       },
       keys: () => [KEY],
       host: () => calm,
+      who: NOBODY,
     });
     await show(watch);
     // The second place had its keyframe at once, and its FFmpeg never opened the place: the encoder was quiet from 8 s,
@@ -385,6 +388,7 @@ describe('the stall watch in the pipeline', () => {
         lines.push(line);
       },
       host: () => calm,
+      who: NOBODY,
     });
     const seen = await goLive(watch);
     const [first, encoder] = [seen.child(0), seen.child(2)];
