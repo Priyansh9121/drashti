@@ -19,6 +19,7 @@ import { MkvSplitter } from './mkv';
 import { StreamPipeline } from './pipeline';
 import type { WorkerStatus } from './protocol';
 import { ffmpegHere, testFfmpeg } from '../../testing/ffmpeg-here';
+import { killAndWait } from '../../testing/killed-children';
 
 /*
  * The pipeline with the real FFmpeg (where it has been fetched: macOS and
@@ -34,23 +35,9 @@ const preset = { ...STREAM_PRESETS.weak, width: 320, height: 180, videoKbps: 800
 let dir = '';
 const children: ChildProcess[] = [];
 afterEach(async () => {
-  // Each FFmpeg killed and gone before its folder goes: Windows lets a file go only once the process that had it open
-  // has exited, and a killed one can take longer than the retries below (Session 58, CI's Windows: the folder still
-  // held after 2 s, EPERM). At most 10 s, then retries for a moment more.
-  const gone = children.splice(0).map(
-    (c) =>
-      new Promise<void>((resolve) => {
-        if (c.exitCode !== null || c.signalCode !== null) {
-          resolve();
-          return;
-        }
-        c.once('exit', () => {
-          resolve();
-        });
-        c.kill('SIGKILL');
-      }),
-  );
-  await Promise.race([Promise.all(gone), sleep(10_000)]);
+  // Each FFmpeg killed and gone before its folder goes (testing/killed-children.ts: at most 10 s), then retries for a
+  // moment more.
+  await killAndWait(children.splice(0));
   if (dir) rmSync(dir, { recursive: true, force: true, maxRetries: 50, retryDelay: 200 });
 });
 
