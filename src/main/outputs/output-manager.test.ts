@@ -432,7 +432,7 @@ describe('OutputManager', () => {
     expect(live()).toEqual(['stage@3', 'audience@2']);
   });
 
-  // ---- Audience and Stage (Session 50)----------------------------------------------------------------------
+  // ---- Audience and Stage (Session 50) ----------------------------------------------------------------------
 
   const fill = display(4, 'Switcher fill', 5280);
   const key = display(5, 'Switcher key', 7200);
