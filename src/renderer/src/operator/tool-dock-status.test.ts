@@ -128,12 +128,10 @@ describe('tool status facts without content or commands', () => {
     const facts = allRunningFacts();
     facts.engineAvailable = false;
     expect(projectToolStatuses(facts).map((status) => status.toolId)).toEqual(['chat', 'midi', 'osc']);
-    // Permission can be known independently of the engine snapshot; no input is claimed to be on the audience.
+    // A refused camera, known without the engine, is still no running tool: no input is known to be on the audience,
+    // so Video inputs says nothing here (its body says a refusal where an input is added or stops).
     facts.input.access = 'denied';
-    const input = projectToolStatuses(facts).find((status) => status.toolId === 'video-inputs');
-    expect(input?.tone).toBe('attention');
-    expect(input?.label).toMatch(/permission denied/iu);
-    expect(input?.label).not.toMatch(/on the audience/iu);
+    expect(projectToolStatuses(facts).map((status) => status.toolId)).toEqual(['chat', 'midi', 'osc']);
   });
 
   it('retains a failed read or setup attention without accepting its private error message', () => {
