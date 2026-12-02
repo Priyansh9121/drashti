@@ -692,3 +692,33 @@ describe('the phone rule in the main process (QA23-PHONE-1)', () => {
     expect(t.commands).toEqual([{ type: 'next' }, { type: 'toggleBlackout' }]);
   });
 });
+
+describe('security NET-8 (alpha.27, X15): a Remote reads by the rule its commands follow', () => {
+  it('reads a presentation only when an active playlist lists it, and rows only of an active playlist; anything else as not there', () => {
+    const t = setup('pro');
+    // A deck in no playlist: answered as if there were none, and never read.
+    expect(t.ask('presentation', { presentationId: 'loose' })).toEqual({
+      status: 404,
+      body: { ok: false, message: 'There is no such presentation.' },
+    });
+    expect(t.read).not.toContain('loose');
+    // A playlist that is not an active one (a template, a folder, one removed; made up here): no rows.
+    expect(t.ask('items', { playlistId: 'placeholder-template' })).toEqual({
+      status: 404,
+      body: { ok: false, message: 'There is no such playlist.' },
+    });
+    // What the sabha's playlist lists reads as before: its rows, and each presentation in it, a deck or not.
+    expect(t.ask('items', { playlistId: 'sabha' }).status).toBe(200);
+    for (const id of LISTED)
+      expect(t.ask('presentation', { presentationId: id }), id).toMatchObject({
+        status: 200,
+        body: { presentation: { id } },
+      });
+    // Simple Mode refuses both in its own words first, as before.
+    const simple = setup('simple');
+    expect(simple.ask('presentation', { presentationId: 'loose' })).toEqual({
+      status: 403,
+      body: { ok: false, message: PHONE_REFUSAL.simple },
+    });
+  });
+});
