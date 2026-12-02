@@ -19,6 +19,7 @@ export function Tooltip({
   kbd,
   side = 'top',
   describes = true,
+  onlyWhen,
   children,
 }: {
   content: ReactNode;
@@ -26,6 +27,8 @@ export function Tooltip({
   side?: 'top' | 'bottom';
   /** Link it to the element for screen readers (false when it only repeats the element's label). */
   describes?: boolean;
+  /** Shown only while this holds (a button's words kept only where there is room: music/PlayPauseButton.tsx). */
+  onlyWhen?: () => boolean;
   children: ReactElement<{ 'aria-describedby'?: string }>;
 }) {
   const id = useId();
@@ -41,6 +44,7 @@ export function Tooltip({
   }, []);
   const show = (now: boolean) => {
     clear();
+    if (onlyWhen && !onlyWhen()) return;
     if (now) setOpen(true);
     else timer.current = window.setTimeout(() => setOpen(true), DELAY_MS);
   };

@@ -4,9 +4,10 @@ import { mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { PageGlobals } from './helpers';
-import { importAndGetIds, launchApp, openAllSections, operatorPage, operatorReady } from './helpers';
+import { importAndGetIds, launchApp, openSection, operatorPage, operatorReady } from './helpers';
 import { makeTestVideo } from './test-media';
-import { CI_WINDOW, sizeOperatorWindow } from './window-size';
+import { CI_WINDOW, liveColumnToTop, sizeOperatorWindow } from './window-size';
+import { EXPECTED_LIVE_TOOLS, selectLiveTool } from './live-tools';
 
 /*
  * The live column (alpha.21, the owner's "this stays still everything else is scrollable in this window", 22 Nov
@@ -17,8 +18,8 @@ import { CI_WINDOW, sizeOperatorWindow } from './window-size';
 /** The owner's own window (22 Nov 2026, alpha.20.1 on his Mac), in CSS pixels. */
 const OWNERS_WINDOW = { width: 1410, height: 900 } as const;
 
-/** Enough under LIVE to scroll: Audio's playlists (both modes), and every section open in Pro Mode (alpha.22: all folded at the start). */
-async function fillUnderLive(win: Page, mode: 'pro' | 'simple'): Promise<void> {
+/** Twelve real Audio playlists overflow their own list; Audio is kept selected while it is measured. */
+async function fillUnderLive(win: Page): Promise<void> {
   await win.evaluate(async () => {
     const d = (globalThis as PageGlobals).drashti;
     for (let i = 1; i <= 12; i++) {
@@ -26,7 +27,11 @@ async function fillUnderLive(win: Page, mode: 'pro' | 'simple'): Promise<void> {
       if (!made.ok) throw new Error('Could not make an audio playlist');
     }
   });
-  if (mode === 'pro') await openAllSections(win);
+  await openSection(win, 'audio');
+  expect(
+    await win.getByTestId('music-playlists').evaluate((el) => el.scrollHeight - el.clientHeight),
+    'Audio has genuine list overflow',
+  ).toBeGreaterThan(0);
 }
 
 /** Every part of the column that scrolls, scrolled to its end; how far the furthest went. */
@@ -42,28 +47,69 @@ const scrollToEnd = (live: Locator) =>
     return most;
   });
 
-for (const mode of ['pro', 'simple'] as const)
-  test(`${mode === 'pro' ? 'Pro' : 'Simple'} Mode at the owner's 1410 × 900: the LIVE block stands still while what is under it scrolls`, async () => {
+const OWNER_TOOL_VIEWS = [
+  ...EXPECTED_LIVE_TOOLS.map((tool) => ({ mode: 'pro' as const, tool })),
+  { mode: 'simple' as const, tool: EXPECTED_LIVE_TOOLS[0] },
+];
+
+for (const { mode, tool } of OWNER_TOOL_VIEWS)
+  test(`${mode === 'pro' ? 'Pro' : 'Simple'} Mode, ${tool.name} selected, at the owner's 1410 × 900: the LIVE block stands still while what is under it scrolls`, async () => {
     const { app } = await launchApp();
-    const win = await operatorPage(app);
-    await operatorReady(win);
-    if (mode === 'simple')
-      await win.evaluate(() => (globalThis as PageGlobals).drashti.app.setMode('simple'));
-    await sizeOperatorWindow(app, win, OWNERS_WINDOW);
-    const live = win.getByRole('complementary', { name: 'Live', exact: true });
-    await fillUnderLive(win, mode);
-    const levels = live.getByTestId('sound-levels');
-    await expect(levels).toBeInViewport({ ratio: 1 });
-    const before = await levels.boundingBox();
-    expect(await scrollToEnd(live), 'something under LIVE scrolls').toBeGreaterThan(0);
-    // The last of what is under it is reached, and the block has not moved.
-    await expect(live.getByTestId('audio-group')).toBeVisible();
-    expect((await levels.boundingBox())?.y).toBe(before?.y);
-    await expect(levels).toBeInViewport({ ratio: 1 });
-    await expect(live.getByTestId('live-preview')).toBeInViewport({ ratio: 1 });
-    await expect(live.getByTestId('show-next')).toBeInViewport({ ratio: 1 });
-    await expect(live).toHaveAttribute('data-still', 'true');
-    await app.close();
+    try {
+      const win = await operatorPage(app);
+      await operatorReady(win);
+      if (mode === 'simple')
+        await win.evaluate(() => (globalThis as PageGlobals).drashti.app.setMode('simple'));
+      await sizeOperatorWindow(app, win, OWNERS_WINDOW);
+      const live = win.getByRole('complementary', { name: 'Live', exact: true });
+      await fillUnderLive(win);
+      const levels = live.getByTestId('sound-levels');
+      await expect(levels).toBeInViewport({ ratio: 1 });
+      const before = await levels.boundingBox();
+      expect(await scrollToEnd(live), 'something under LIVE scrolls').toBeGreaterThan(0);
+      // Every view retains the real twelve-list Audio overflow proof before selecting its own drawer.
+      await expect(live.getByTestId('audio-group')).toBeVisible();
+      expect((await levels.boundingBox())?.y).toBe(before?.y);
+      await expect(levels).toBeInViewport({ ratio: 1 });
+      await expect(live.getByTestId('live-preview')).toBeInViewport({ ratio: 1 });
+      await expect(live.getByTestId('show-next')).toBeInViewport({ ratio: 1 });
+      await expect(live).toHaveAttribute('data-still', 'true');
+      await liveColumnToTop(live);
+      const fixed = () =>
+        live.evaluate((column) =>
+          ['live-still', 'live-preview', 'show-back', 'show-next', 'sound-levels'].map((id) => {
+            const node = column.querySelector(`[data-testid="${id}"]`);
+            if (!node) throw new Error(`Missing ${id}`);
+            const box = node.getBoundingClientRect();
+            return [id, box.x, box.y, box.width, box.height];
+          }),
+        );
+      const beforeSelection = await fixed();
+      await selectLiveTool(win, tool.id);
+      expect(await fixed(), `${tool.name}: selection keeps the whole LIVE block fixed`).toEqual(
+        beforeSelection,
+      );
+      const controls = live
+        .getByTestId(`tool-slot-${tool.id}`)
+        .locator('button:visible, input:visible, select:visible, textarea:visible, a[href]:visible');
+      expect(await controls.count(), `${tool.name}: real drawer controls`).toBeGreaterThan(0);
+      // A short drawer need not overflow; its actual first and last controls must still be reachable.
+      await scrollToEnd(live);
+      for (const control of [controls.first(), controls.last()]) {
+        await control.scrollIntoViewIfNeeded();
+        await expect(control, `${tool.name}: first and last controls reachable`).toBeInViewport();
+      }
+      expect(await fixed(), `${tool.name}: reaching its controls leaves LIVE and levels fixed`).toEqual(
+        beforeSelection,
+      );
+      expect((await levels.boundingBox())?.y).toBe(before?.y);
+      await expect(levels).toBeInViewport({ ratio: 1 });
+      await expect(live.getByTestId('live-preview')).toBeInViewport({ ratio: 1 });
+      await expect(live.getByTestId('show-next')).toBeInViewport({ ratio: 1 });
+      await expect(live).toHaveAttribute('data-still', 'true');
+    } finally {
+      await app.close();
+    }
   });
 
 test('in CI’s 1024 × 645 window, all of the column can be reached: under a still LIVE block at least 140 px scroll, or else the whole column scrolls', async () => {
@@ -72,7 +118,7 @@ test('in CI’s 1024 × 645 window, all of the column can be reached: under a st
   await operatorReady(win);
   await sizeOperatorWindow(app, win, CI_WINDOW);
   const live = win.getByRole('complementary', { name: 'Live', exact: true });
-  await fillUnderLive(win, 'pro');
+  await fillUnderLive(win);
   await expect(live).toHaveAttribute('data-still', /^(true|false)$/u);
   const still = (await live.getAttribute('data-still')) === 'true';
   const rest = live.getByTestId('live-rest');
@@ -81,7 +127,37 @@ test('in CI’s 1024 × 645 window, all of the column can be reached: under a st
     expect(room, 'the room under the still LIVE block').toBeGreaterThanOrEqual(140);
   }
   expect(await scrollToEnd(live)).toBeGreaterThan(0);
-  // The last section's last button is reached, inside the window.
+  // Each real drawer is reachable independently; short tools need no fabricated overflow.
+  const fixed = () =>
+    live.evaluate((column) =>
+      ['live-still', 'show-back', 'show-next', 'sound-levels'].map((id) => {
+        const node = column.querySelector(`[data-testid="${id}"]`);
+        if (!node) throw new Error(`Missing ${id}`);
+        const b = node.getBoundingClientRect();
+        return [id, b.x, b.y, b.width, b.height];
+      }),
+    );
+  await liveColumnToTop(live);
+  const before = await fixed();
+  for (const tool of EXPECTED_LIVE_TOOLS) {
+    await liveColumnToTop(live);
+    await selectLiveTool(win, tool.id);
+    expect(await fixed(), `${tool.name}: selecting alone leaves LIVE and levels in place`).toEqual(before);
+    const controls = live
+      .getByTestId(`tool-slot-${tool.id}`)
+      .locator('button:visible, input:visible, select:visible, textarea:visible, a[href]:visible');
+    expect(await controls.count(), `${tool.name}: real controls`).toBeGreaterThan(0);
+    for (const control of [controls.first(), controls.last()]) {
+      await control.scrollIntoViewIfNeeded();
+      await expect(control, `${tool.name}: first and last controls reachable`).toBeInViewport();
+    }
+    if (still)
+      expect(
+        await fixed(),
+        `${tool.name}: standing LIVE and levels remain in place while its drawer scrolls`,
+      ).toEqual(before);
+  }
+  // OSC remains the final selected tool, with its actual last button in reach.
   await expect(live.getByTestId('section-osc').getByRole('button').last()).toBeInViewport();
   await expect(win.getByRole('contentinfo', { name: 'Status' })).toBeInViewport({ ratio: 1 });
   await app.close();

@@ -1,0 +1,404 @@
+import { useCallback, useId, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
+import type { ReactNode } from 'react';
+import { beforeChosenChange, useSimpleFeatures } from '../simple/simple-features-store';
+import { dialogModalBoundary } from '../ui/Dialog';
+import type { ToolDisclosure, ToolNavigationBoundary, ToolRootRegistration } from '../ui/tool-disclosure';
+import {
+  createToolNavigationRegistry,
+  createToolRootRegistration,
+  ToolDisclosureContext,
+} from '../ui/tool-disclosure';
+import { TOOL_BY_ID } from './live-tools';
+import { beforeModeChange } from './mode-store';
+import type { ToolDockStatus as Status } from './tool-dock-status';
+import { eligibleToolIds, toolNeedingFocusRecovery } from './tool-dock-state';
+import type { ToolDockMode, ToolFocusOwner, ToolId } from './tool-dock-state';
+import type { ToolDockSnapshot, ToolDockStore } from './tool-dock-store';
+import { toolDockStore } from './tool-dock-store';
+import { ToolDockStatus } from './ToolDockStatus';
+import { ToolRail } from './ToolRail';
+
+type NavigationListener = (reason: ToolNavigationBoundary) => void;
+
+export interface ToolModalBoundary {
+  hasModal(): boolean;
+  /** Notify only after normal modal focus-trap cleanup, never merely on removal of the dialog DOM. */
+  afterModalFocusReturn(listener: () => void): () => void;
+}
+
+/**
+ * Foundation host only. App/Simple/Panel wiring and canonical-store facts have separate release gates.
+ * Supplied roots stay keyed/mounted; the matched-root protocol gates their actual bodies and portals.
+ */
+export function ToolDock({
+  renderTool,
+  renderSlots,
+  mode,
+  statuses,
+  controller = toolDockStore,
+  modalBoundary = dialogModalBoundary,
+}: {
+  renderTool?: (id: ToolId) => ReactNode;
+  renderSlots?: (slot: (id: ToolId, child: ReactNode) => ReactNode) => ReactNode;
+  mode?: ToolDockMode;
+  statuses?: readonly Status[];
+  controller?: ToolDockStore;
+  /** The dialog lifecycle owner must supply this before shared production wiring can be released. */
+  modalBoundary?: ToolModalBoundary;
+}) {
+  const snapshot = useSyncExternalStore(controller.subscribe, controller.getSnapshot, controller.getSnapshot);
+  const { state } = snapshot;
+  const wantedMode = mode ?? state.mode;
+  const eligible = eligibleToolIds(state);
+  const selected = state.selected[state.mode];
+  const root = useRef<HTMLDivElement>(null);
+  const slots = useRef(new Map<ToolId, HTMLDivElement>());
+  const triggers = useRef(new Map<ToolId, HTMLButtonElement>());
+  const ownedPortalFocus = useRef(new Map<ToolId, HTMLElement>());
+  const modalOwner = useRef(modalBoundary);
+  const [navigation] = useState(createToolNavigationRegistry);
+  const lastHeaderClosedRoot = useRef<ToolId | null>(null);
+  const [standing, setStanding] = useState(true);
+  const chosen = useSimpleFeatures((s) => s.chosen);
+  const prefix = useId();
+  const bodyId = (id: ToolId) => `${prefix}-${id}`;
+  const registerNavigation = useCallback(
+    (id: ToolId, listener: NavigationListener) => navigation.register(id, listener),
+    [navigation],
+  );
+  const registerSlot = useCallback((id: ToolId, node: HTMLDivElement | null) => {
+    if (node) slots.current.set(id, node);
+    else {
+      slots.current.delete(id);
+      ownedPortalFocus.current.delete(id);
+    }
+  }, []);
+  const rememberPortal = useCallback((id: ToolId, node: HTMLElement) => {
+    ownedPortalFocus.current.set(id, node);
+  }, []);
+  const finishModeFocus = useCallback(() => {
+    const target = controller.resolveModeFocus();
+    if (!target || modalOwner.current.hasModal()) return;
+    const trigger = triggers.current.get(target.id);
+    if (!trigger?.isConnected) return;
+    trigger.focus({ preventScroll: true });
+    if (trigger.ownerDocument.activeElement === trigger) controller.finishModeFocus(target.handoff);
+  }, [controller]);
+
+  useLayoutEffect(() => {
+    const column = root.current?.closest('[data-testid="live-column"]');
+    if (!column) return;
+    const read = () => setStanding(column.getAttribute('data-still') !== 'false');
+    read();
+    const observer = new MutationObserver(read);
+    observer.observe(column, { attributes: true, attributeFilter: ['data-still'] });
+    return () => observer.disconnect();
+  }, []);
+
+  useLayoutEffect(() => {
+    const doc = root.current?.ownerDocument;
+    if (!doc) return;
+    const detach = controller.attach({
+      hasModal: () => modalOwner.current.hasModal(),
+      afterModalFocusReturn: (listener) => modalOwner.current.afterModalFocusReturn(listener),
+      afterModalSettled: finishModeFocus,
+      beforeChange: ({ previous, next, cause, willUnmount }) => {
+        const old = previous.selected[previous.mode];
+        const focused = doc.activeElement;
+        const disappears =
+          old !== null &&
+          (next.mode !== previous.mode ||
+            next.selected[next.mode] !== old ||
+            !eligibleToolIds(next).includes(old));
+        let focusedOwner: ToolFocusOwner | null = null;
+        if (focused instanceof HTMLElement) {
+          for (const id of eligibleToolIds(previous)) {
+            if (slots.current.get(id)?.contains(focused)) focusedOwner = { id, kind: 'root' };
+            else if (ownedPortalFocus.current.get(id) === focused) focusedOwner = { id, kind: 'portal' };
+            else if (triggers.current.get(id) === focused) focusedOwner = { id, kind: 'trigger' };
+            if (focusedOwner) break;
+          }
+        }
+        const losingFocus = toolNeedingFocusRecovery(previous, next, focusedOwner);
+        if (losingFocus) {
+          const fallback = eligibleToolIds(next).includes(losingFocus) ? losingFocus : 'audio';
+          if (willUnmount) controller.stageModeFocus(next.mode, fallback);
+          const trigger = triggers.current.get(fallback);
+          if (!trigger?.isConnected)
+            throw new Error('The disappearing tool has no stable focus return target.');
+          // An on-top trap keeps its normal focus owner until cleanup. The incoming dock receives this handoff.
+          if (!willUnmount || !modalOwner.current.hasModal()) trigger.focus({ preventScroll: true });
+          if ((!willUnmount || !modalOwner.current.hasModal()) && doc.activeElement !== trigger)
+            throw new Error('The tool focus return target could not receive focus.');
+        }
+        if (cause === 'header' && old && next.selected[next.mode] === null)
+          lastHeaderClosedRoot.current = old;
+        const navigating = cause === 'rail' || cause === 'external' || cause === 'mode' || disappears;
+        if (cause !== 'header' && navigating) {
+          // Even when old is null: a prior header close may still own a fixed fold copy.
+          // Only that outgoing root is addressed; another root/pop/dialog copy remains untouched.
+          navigation.beforeNavigation(old ?? lastHeaderClosedRoot.current, cause);
+          lastHeaderClosedRoot.current = null;
+        }
+        // Removed/mode-obsolete registrations lose their work before any matching DOM is hidden or replaced.
+        for (const id of eligibleToolIds(previous)) {
+          if (next.mode !== previous.mode || !eligibleToolIds(next).includes(id))
+            navigation.beforeNavigation(id, cause === 'mode' ? 'mode' : 'availability');
+        }
+      },
+    });
+    return () => {
+      navigation.dispose();
+      lastHeaderClosedRoot.current = null;
+      detach();
+    };
+  }, [controller, navigation, finishModeFocus]);
+
+  useLayoutEffect(() => {
+    if (controller === toolDockStore) controller.setChosen(useSimpleFeatures.getState().chosen);
+    controller.setMode(wantedMode);
+    return controller === toolDockStore
+      ? beforeChosenChange((next) => controller.setChosen(next))
+      : undefined;
+  }, [controller, wantedMode]);
+
+  useLayoutEffect(() => {
+    if (controller !== toolDockStore) return;
+    return beforeModeChange((next) => controller.prepareMode(next));
+  }, [controller]);
+
+  useLayoutEffect(() => {
+    finishModeFocus();
+  }, [finishModeFocus, snapshot.modeEpoch, wantedMode]);
+
+  useLayoutEffect(() => {
+    // Reconcile a value that arrived before this mount's synchronous pre-publication subscription.
+    if (controller === toolDockStore) controller.setChosen(chosen);
+  }, [controller, chosen]);
+
+  useLayoutEffect(() => {
+    if (modalOwner.current === modalBoundary) return;
+    // The controller owns the real subscription and guards captured callbacks by its binding generation.
+    // Changing only that subscription must not detach the dock or reset root/ask mount epochs.
+    modalOwner.current = modalBoundary;
+    controller.rebindModalBoundary();
+  }, [controller, modalBoundary]);
+
+  return (
+    <div
+      ref={root}
+      data-testid="tool-dock"
+      className={`flex min-w-0 flex-col ${standing ? 'h-full min-h-0' : ''}`}
+    >
+      <ToolDockStatus
+        eligible={eligible}
+        statuses={statuses}
+        onSelect={(id) => {
+          controller.request(id, 'rail');
+        }}
+      />
+      <div className={`flex min-w-0 gap-1 ${standing ? 'min-h-0 flex-1' : ''}`}>
+        <ToolRail
+          eligible={eligible}
+          selected={selected}
+          roving={state.roving[state.mode]}
+          standing={standing}
+          bodyId={bodyId}
+          onFocusTool={controller.focus}
+          onSelect={(id) => {
+            controller.request(id, 'rail', true);
+          }}
+          registerTrigger={(id, node) => {
+            if (node) triggers.current.set(id, node);
+            else triggers.current.delete(id);
+          }}
+        />
+        <div
+          data-testid="tool-drawer-scroll"
+          className={`min-w-0 flex-1 ${standing ? 'min-h-0 overflow-y-auto' : ''}`}
+        >
+          {(renderSlots ?? ((slot) => eligible.map((id) => slot(id, renderTool?.(id)))))((id, child) =>
+            eligible.includes(id) ? (
+              <ToolSlot
+                key={id}
+                id={id}
+                bodyId={bodyId(id)}
+                snapshot={snapshot}
+                controller={controller}
+                registerNavigation={registerNavigation}
+                registerSlot={registerSlot}
+                rememberPortal={rememberPortal}
+              >
+                {child}
+              </ToolSlot>
+            ) : null,
+          )}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function ToolSlot({
+  id,
+  bodyId,
+  snapshot,
+  controller,
+  registerNavigation,
+  registerSlot,
+  rememberPortal,
+  children,
+}: {
+  id: ToolId;
+  bodyId: string;
+  snapshot: ToolDockSnapshot;
+  controller: ToolDockStore;
+  registerNavigation: (id: ToolId, listener: NavigationListener) => () => void;
+  registerSlot: (id: ToolId, node: HTMLDivElement | null) => void;
+  rememberPortal: (id: ToolId, node: HTMLElement) => void;
+  children: ReactNode;
+}) {
+  const slot = useRef<HTMLDivElement>(null);
+  const matchedRoot = useRef<{ node: HTMLElement; registration: ToolRootRegistration } | null>(null);
+  const active = snapshot.state.selected[snapshot.state.mode] === id;
+  const setSlot = useCallback(
+    (node: HTMLDivElement | null) => {
+      slot.current = node;
+      registerSlot(id, node);
+    },
+    [id, registerSlot],
+  );
+  const registerRoot = useCallback(
+    (node: HTMLElement) => {
+      // Child layout effects can register before the parent's ref callback has attached.
+      // Validate the already-committed DOM ancestry rather than depending on parent ref timing.
+      if (
+        matchedRoot.current ||
+        node.tagName !== 'SECTION' ||
+        node.closest('[data-tool-slot]')?.id !== bodyId
+      )
+        throw new Error('A tool slot must register exactly its one contained disclosure root.');
+      const epoch = snapshot.modeEpoch;
+      const owner = createToolRootRegistration(
+        epoch,
+        () => matchedRoot.current === entry,
+        () => {
+          const now = controller.getSnapshot();
+          return {
+            modeEpoch: now.modeEpoch,
+            active: now.state.selected[now.state.mode] === id,
+            intent: now.intent,
+          };
+        },
+      );
+      const unregister = registerNavigation(id, () => owner.invalidate());
+      let alive = true;
+      const registration: ToolRootRegistration = {
+        ...owner,
+        dispose() {
+          if (!alive) return;
+          alive = false;
+          if (matchedRoot.current === entry) matchedRoot.current = null;
+          try {
+            owner.dispose();
+          } finally {
+            unregister();
+          }
+        },
+      };
+      const entry = { node, registration };
+      matchedRoot.current = entry;
+      return registration;
+    },
+    [bodyId, controller, id, registerNavigation, snapshot.modeEpoch],
+  );
+  const motionOwnerFor = useCallback<ToolDisclosure['motionOwnerFor']>(
+    (button) => {
+      if (controller.getSnapshot().modeEpoch !== snapshot.modeEpoch) return null;
+      const owner = matchedRoot.current;
+      if (!owner?.registration.current() || !owner.node.isConnected || !button.isConnected) return null;
+      // A portal outside the actual root keeps its independent legacy fold behavior.
+      return owner.node.contains(button) ? owner.registration.motion : undefined;
+    },
+    [controller, snapshot.modeEpoch],
+  );
+  const tool = TOOL_BY_ID[id];
+  // Mount-lifetime registration functions must not change as active/intent changes: an effect cleanup would
+  // otherwise cancel an ordinary header-close animation or reset Chat's counted-ask baseline.
+  const requestOpen = useCallback<ToolDisclosure['requestOpen']>(
+    (open, cause = 'header', owner) => {
+      if (
+        controller.getSnapshot().modeEpoch !== snapshot.modeEpoch ||
+        matchedRoot.current?.registration !== owner ||
+        !owner.current()
+      )
+        return;
+      const current = controller.getSnapshot().state;
+      if (!open && current.selected[current.mode] !== id) return;
+      controller.request(open ? id : null, cause);
+    },
+    [controller, id, snapshot.modeEpoch],
+  );
+  const createOpenAskSource = useCallback<ToolDisclosure['createOpenAskSource']>(
+    (atMount, owner) => {
+      if (
+        controller.getSnapshot().modeEpoch !== snapshot.modeEpoch ||
+        matchedRoot.current?.registration !== owner ||
+        !owner.current()
+      )
+        return { take: () => 'ignored', dispose: () => undefined };
+      const source = controller.createAskSource(id, atMount);
+      return {
+        take(count) {
+          return matchedRoot.current?.registration === owner && owner.current()
+            ? source.take(count)
+            : 'ignored';
+        },
+        dispose: () => source.dispose(),
+      };
+    },
+    [id, controller, snapshot.modeEpoch],
+  );
+  const context = useMemo<ToolDisclosure>(
+    () => ({
+      remember: tool.remember,
+      rootKind: tool.rootKind,
+      modeEpoch: snapshot.modeEpoch,
+      active,
+      open: active,
+      intent: snapshot.intent?.toolId === id ? snapshot.intent : null,
+      requestOpen,
+      registerRoot,
+      motionOwnerFor,
+      createOpenAskSource,
+    }),
+    [
+      tool,
+      active,
+      snapshot.intent,
+      snapshot.modeEpoch,
+      id,
+      requestOpen,
+      registerRoot,
+      motionOwnerFor,
+      createOpenAskSource,
+    ],
+  );
+  return (
+    <div
+      id={bodyId}
+      hidden={!active}
+      inert={!active}
+      data-tool-slot={id}
+      data-testid={`tool-slot-${id}`}
+      ref={setSlot}
+      onFocusCapture={(event) => {
+        const target = event.target;
+        // React capture follows an owned portal even when its DOM lives beside the app in document.body.
+        if (target instanceof HTMLElement && !slot.current?.contains(target)) rememberPortal(id, target);
+      }}
+    >
+      <ToolDisclosureContext.Provider value={context}>{children}</ToolDisclosureContext.Provider>
+    </div>
+  );
+}

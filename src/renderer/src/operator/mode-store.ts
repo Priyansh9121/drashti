@@ -6,9 +6,38 @@ export const useMode = create<{ mode: OperatorMode | null }>(() => ({
   mode: null,
 }));
 
+interface ModePreparation {
+  active: boolean;
+  listener: (next: OperatorMode, previous: OperatorMode | null) => void;
+}
+
+const beforeModeListeners = new Set<ModePreparation>();
+
+/** A mounted disclosure owner prepares focus and its epoch before the old mode's DOM can disappear. */
+export function beforeModeChange(
+  listener: (next: OperatorMode, previous: OperatorMode | null) => void,
+): () => void {
+  const entry: ModePreparation = { active: true, listener };
+  beforeModeListeners.add(entry);
+  return () => {
+    entry.active = false;
+    beforeModeListeners.delete(entry);
+  };
+}
+
 /** The main process’s mode is live at once; duplicate IPC event/reply answers need no second update. */
 function drawMode(mode: OperatorMode): void {
-  if (useMode.getState().mode !== mode) useMode.setState({ mode });
+  const previous = useMode.getState().mode;
+  if (previous === mode) return;
+  for (const entry of [...beforeModeListeners]) {
+    if (!entry.active) continue;
+    try {
+      entry.listener(mode, previous);
+    } catch {
+      // Main has already changed the mode. A local preparation failure cannot retain the old mode or skip another owner.
+    }
+  }
+  useMode.setState({ mode });
 }
 
 let connected = false;

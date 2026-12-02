@@ -127,17 +127,28 @@ export function useWhatIsThis(
   {
     compact = false,
     keepRoom = false,
+    active = true,
   }: {
     /** A smaller room for the ? (the header's and the sabha flow's, where room is short). */
     compact?: boolean;
     /** Hold the ?'s room while Help is off (Pro Mode only, as the ? is). */
     keepRoom?: boolean;
+    /** A dock root's Help and portal exist only while its prepared body owns the selected disclosure. */
+    active?: boolean;
   } = {},
 ): { button: ReactNode; card: ReactNode } {
   // Open in the turning on of Help it was opened in (its count, help-store.ts): Help off and on again finds it shut.
   const [openIn, setOpenIn] = useState<number | null>(null);
   // Where it is drawn, once measured (it is drawn out of sight until then, before the window's next drawing).
   const [place, setPlace] = useState<CardPlace | null>(null);
+  const [wasActive, setWasActive] = useState(active);
+  if (wasActive !== active) {
+    setWasActive(active);
+    if (!active) {
+      setOpenIn(null);
+      setPlace(null);
+    }
+  }
   const id = useId();
   const opener = useRef<HTMLButtonElement>(null);
   const cardEl = useRef<HTMLDivElement>(null);
@@ -145,7 +156,7 @@ export function useWhatIsThis(
   const simple = useMode((s) => s.mode === 'simple');
   const on = useHelp((s) => s.on);
   const round = useHelp((s) => s.round);
-  const asking = topic !== null && !simple && on;
+  const asking = active && topic !== null && !simple && on;
   const shown = asking && openIn === round;
 
   // Help off from elsewhere (Help › Show Help in the menu bar) with the keyboard on this ? or in its card: on the Help

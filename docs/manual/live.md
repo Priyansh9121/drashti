@@ -18,6 +18,8 @@ A video cue’s words take their own row at LIVE’s smallest width. **Preparing
 
 When Cue ready is shown for a manual cue in Pro Mode, press Cmd+Enter on a Mac or Ctrl+Enter on Windows to Go. Practice and Simple Mode leave this key alone; Space remains Next on show controls.
 
+When Cue ready is shown for a manual cue in Pro Mode, press Cmd+Enter on a Mac or Ctrl+Enter on Windows to Go. Practice and Simple Mode leave this key alone; Space remains Next on show controls.
+
 ![The operator window: LIVE at the top of the right column](../screenshots/operator-1280x720.png)
 
 ## Next and Back

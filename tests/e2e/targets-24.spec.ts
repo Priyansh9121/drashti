@@ -1,8 +1,9 @@
 import type { ElectronApplication, Page } from '@playwright/test';
 import { expect, test } from '@playwright/test';
 import { settled } from './a11y';
-import { chooseMenuItem, launchApp, openAllSections, operatorPage, operatorReady } from './helpers';
+import { chooseMenuItem, launchApp, openSection, operatorPage, operatorReady } from './helpers';
 import { CI_WINDOW } from './window-size';
+import { EXPECTED_LIVE_TOOLS, selectLiveTool, type ExpectedLiveTool } from './live-tools';
 
 /*
  * The last small targets of the operator window (alpha.24, targets; the joined-tree hands-on's A4, the a25 list's
@@ -64,10 +65,12 @@ async function eachWay(
   app: ElectronApplication,
   win: Page,
   visit: (where: string) => Promise<void>,
+  tool: ExpectedLiveTool = 'audio',
+  includeSimple = true,
 ): Promise<void> {
   const simple = win.getByTestId('simple-mode');
   for (const look of ['follow', 'black'] as const) {
-    for (const mode of ['pro', 'simple'] as const) {
+    for (const mode of includeSimple ? (['pro', 'simple'] as const) : (['pro'] as const)) {
       if (mode === 'pro') {
         if (await simple.isVisible()) {
           await chooseMenuItem(app, 'switch-mode');
@@ -83,6 +86,7 @@ async function eachWay(
         look === 'follow' ? /.+/u : 'black',
       );
       await expect(win.locator('html')).toHaveAttribute('data-window-look', 'depth');
+      await selectLiveTool(win, mode === 'simple' ? 'audio' : tool);
       for (const size of SIZES) {
         await win.setViewportSize(size);
         await expect
@@ -326,8 +330,8 @@ test('the Music steps aside switch and the two sound sliders are targets of at l
   const { app } = await launchApp();
   const win = await operatorPage(app);
   await operatorReady(win);
-  // Every section under LIVE open: Audio (with its switch) among them, and the most a column can hold.
-  await openAllSections(win);
+  // Audio's actual switch and both persistent sound sliders are measured in each mode/look/size.
+  await openSection(win, 'audio');
   await eachWay(app, win, async (where) => {
     for (const id of GROWN) {
       await win.getByTestId(id).scrollIntoViewIfNeeded();
@@ -351,19 +355,25 @@ test('the Music steps aside switch and the two sound sliders are targets of at l
   await app.close();
 });
 
-test('the column splitters have 24 px targets in protected 20 px gaps, take every pointer edge and overlap no controls or customized scrollbars, preserving circle isolation in Pro and Simple, Depth and Black, at all three sizes and both scrolled ends', async () => {
-  test.setTimeout(240_000);
-  const { app } = await launchApp();
-  const win = await operatorPage(app);
-  await operatorReady(win);
-  await openAllSections(win);
-  await eachWay(app, win, async (where) => {
-    for (const end of [false, true]) {
-      await scrollAll(win, end);
-      const got = await readSplitters(win);
-      expect(got.measured, `${where}, every list at its ${end ? 'end' : 'top'}: both splitters`).toBe(2);
-      expect(got.faults, `${where}, every list at its ${end ? 'end' : 'top'}`).toEqual([]);
-    }
+for (const tool of EXPECTED_LIVE_TOOLS)
+  test(`the column splitters have 24 px targets in protected 20 px gaps, take every pointer edge and overlap no controls or customized scrollbars, preserving circle isolation, with ${tool.name} selected, in Pro${tool.id === 'audio' ? ' and Simple' : ''}, Depth and Black, at all three sizes and both scrolled ends`, async () => {
+    test.setTimeout(240_000);
+    const { app } = await launchApp();
+    const win = await operatorPage(app);
+    await operatorReady(win);
+    await eachWay(
+      app,
+      win,
+      async (where) => {
+        for (const end of [false, true]) {
+          await scrollAll(win, end);
+          const got = await readSplitters(win);
+          expect(got.measured, `${where}, every list at its ${end ? 'end' : 'top'}: both splitters`).toBe(2);
+          expect(got.faults, `${where}, every list at its ${end ? 'end' : 'top'}`).toEqual([]);
+        }
+      },
+      tool.id,
+      tool.id === 'audio',
+    );
+    await app.close();
   });
-  await app.close();
-});

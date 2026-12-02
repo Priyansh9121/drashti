@@ -1,9 +1,10 @@
 import type { Page } from '@playwright/test';
 import { expect, test } from '@playwright/test';
 import { helpOn } from './help';
-import { launchApp, openAllSections, operatorPage, operatorReady, type PageGlobals } from './helpers';
+import { launchApp, operatorPage, operatorReady, type PageGlobals } from './helpers';
 import { PLAYLIST, setUpPlaceholderShow } from './placeholder-show';
-import { CI_WINDOW, sizeOperatorWindow } from './window-size';
+import { CI_WINDOW, liveColumnToTop, sizeOperatorWindow } from './window-size';
+import { EXPECTED_LIVE_TOOLS, selectLiveTool, type ExpectedLiveTool } from './live-tools';
 
 /*
  * Where the keyboard goes when the control it pressed goes away (alpha.24, lead 2's focus piece; alpha.25 list items
@@ -213,51 +214,246 @@ const ringCut = (win: Page) =>
       .trim()
       .replace(/\s+/gu, ' ')
       .slice(0, 50);
-    return { name, live: el.closest('aside[aria-label="Live"]') !== null, ring: width >= 2, cuts };
+    return {
+      name,
+      identity:
+        el.dataset['focusKeeperKey'] ??
+        el.dataset['testid'] ??
+        (el.id || `${el.tagName.toLowerCase()}:${name}`),
+      live: el.closest('aside[aria-label="Live"]') !== null,
+      ring: width >= 2,
+      cuts,
+    };
   });
 
-for (const help of [false, true])
-  test(`Pro Mode${help ? ' with Help on' : ''}, every LIVE section open, at 1024 × 645 and 1410 × 900: no control Tab reaches in LIVE’s column has its focus ring cut (item 11: by its scroller’s edge)`, async () => {
-    test.setTimeout(150_000);
-    const { app } = await launchApp();
-    try {
-      const win = await operatorPage(app);
-      await operatorReady(win);
-      await setUpPlaceholderShow(win, { video: false });
-      await openAllSections(win);
-      if (help) await helpOn(win);
-      for (const size of [CI_WINDOW, { width: 1410, height: 900 }]) {
-        await sizeOperatorWindow(app, win, size);
-        const where = `${String(size.width)} × ${String(size.height)}`;
-        // From the top of LIVE's column, scrolled back up, Tab by Tab until the keyboard leaves it.
-        await win.evaluate(() => {
-          const live = document.querySelector('aside[aria-label="Live"]');
-          for (const part of [
-            live,
-            ...(live?.querySelectorAll('[data-testid="live-scroll"], [data-testid="live-rest"]') ?? []),
-          ])
-            if (part instanceof HTMLElement) part.scrollTop = 0;
-          const last = [...document.querySelectorAll<HTMLElement>('main button:not([disabled])')].at(-1);
-          last?.focus();
-        });
-        const cut: string[] = [];
-        let inLive = 0;
-        for (let i = 0; i < 250; i++) {
-          await win.keyboard.press('Tab');
-          const at = await ringCut(win);
-          if (!at) continue;
-          if (!at.live) {
-            if (inLive > 0) break;
-            continue;
-          }
-          inLive += 1;
-          expect(at.ring, `${where}: ${at.name} shows its focus ring`).toBe(true);
-          if (at.cuts.length > 0) cut.push(`${at.name}: ${at.cuts.join(', ')}`);
-        }
-        expect(inLive, `${where}: stops in LIVE's column`).toBeGreaterThan(10);
-        expect(cut, `${where}: controls in LIVE's column whose focus ring is cut`).toEqual([]);
-      }
-    } finally {
-      await app.close();
-    }
+interface LiveTabFixtureControl {
+  key: string;
+  selector: string;
+  disabled?: boolean;
+}
+
+/**
+ * Literal controls for the seeded placeholder show: its welcome slide is up, its one message is not shown, its one
+ * countdown is stopped, and Audio/Chat/Lower Thirds have no rows. Disabled controls are required too, so a missing
+ * or unexpectedly disabled control cannot disappear from both the expected manifest and the native traversal.
+ */
+const LIVE_STILL_TAB_CONTROLS: readonly LiveTabFixtureControl[] = [
+  { key: 'show-back', selector: '[data-testid="show-back"]' },
+  { key: 'show-next', selector: '[data-testid="show-next"]' },
+  { key: 'show-oops', selector: '[data-testid="show-oops"]' },
+  { key: 'sound-level-audio-slider', selector: '[data-testid="sound-level-audio-slider"]' },
+  { key: 'sound-mute-audio', selector: '[data-testid="sound-mute-audio"]' },
+  { key: 'sound-level-video-slider', selector: '[data-testid="sound-level-video-slider"]' },
+  { key: 'sound-mute-video', selector: '[data-testid="sound-mute-video"]' },
+];
+
+const TOOL_TAB_CONTROLS: Record<ExpectedLiveTool, readonly LiveTabFixtureControl[]> = {
+  audio: [
+    { key: 'audio-add', selector: '[data-testid="audio-add"]' },
+    { key: 'music-steps-aside-switch', selector: '[data-testid="music-steps-aside-switch"]' },
+    { key: 'audio-create-playlist', selector: 'button:text-is("Create playlist")' },
+    { key: 'audio-import-sounds', selector: 'button:text-is("Import sounds…")' },
+    { key: 'audio-from-link', selector: 'button:text-is("From a Link…")' },
+  ],
+  stage: [
+    { key: 'stage-preview-open', selector: '[data-testid="stage-preview-open"]' },
+    { key: 'stage-edit-layout', selector: '[data-testid="stage-edit-layout"]' },
+    { key: 'stage-set-up', selector: '[data-testid="stage-set-up"]' },
+    { key: 'stage-layout-choice', selector: '[data-testid="stage-layout-choice"]' },
+    { key: 'stage-message-text', selector: 'input[aria-label="Message for the stage"]' },
+    { key: 'stage-message-show', selector: 'button:text-is("Show")', disabled: true },
+    { key: 'stage-message-size', selector: 'select[aria-label="Size of the stage message"]' },
+    { key: 'stage-message-flash', selector: 'input[type="checkbox"]' },
+    { key: 'stage-message-colours', selector: 'select[aria-label="Colours of the stage message"]' },
+    { key: 'stage-audience-choice', selector: 'select[aria-label="Timer for the audience"]' },
+    {
+      key: 'stage-audience-start',
+      selector: '[data-testid="stage-audience-timer"] button[aria-label="Start"]',
+    },
+    {
+      key: 'stage-audience-reset',
+      selector: '[data-testid="stage-audience-timer"] button[aria-label="Reset"]',
+    },
+    {
+      key: 'stage-audience-show',
+      selector: '[data-testid="stage-audience-timer"] button:text-is("Show for the audience")',
+    },
+  ],
+  messages: [
+    { key: 'message-new', selector: 'button:text-is("New message")' },
+    { key: 'message-pin', selector: '[data-testid="message-pin"]' },
+    { key: 'message-plate', selector: '[data-testid="message-row"] input[aria-label="plate"]' },
+    { key: 'message-show', selector: '[data-testid="message-row"] button:text-is("Show")' },
+    { key: 'message-edit', selector: '[data-testid="message-row"] button:text-is("Edit")' },
+  ],
+  chat: [
+    { key: 'chat-clear', selector: '[data-testid="chat-clear"]', disabled: true },
+    { key: 'chat-text-box', selector: '[data-testid="chat-text-box"]' },
+    { key: 'chat-send', selector: '[data-testid="chat-send"]', disabled: true },
+    { key: 'chat-people-toggle', selector: '[data-testid="chat-people-toggle"]' },
+  ],
+  timers: [
+    { key: 'open-calendar', selector: '[data-testid="open-calendar"]' },
+    { key: 'timer-new', selector: 'button:text-is("New timer")' },
+    { key: 'timer-countdown-to-start', selector: 'button:text-is("Countdown to the start…")' },
+    { key: 'timer-start', selector: '[data-testid="timer-row"] button[aria-label="Start"]' },
+    { key: 'timer-reset', selector: '[data-testid="timer-row"] button[aria-label="Reset"]' },
+    { key: 'timer-show', selector: '[data-testid="timer-show"]' },
+    { key: 'timer-look-open', selector: '[data-testid="timer-look-open"]' },
+    { key: 'timer-edit', selector: '[data-testid="timer-row"] button:text-is("Edit")' },
+  ],
+  'lower-thirds': [
+    { key: 'lower-third-studio', selector: '[data-testid="lower-third-studio"]' },
+    { key: 'lower-third-new', selector: '[data-testid="lower-third-new"]' },
+  ],
+  'video-inputs': [{ key: 'add-video-input', selector: '[data-testid="add-video-input"]' }],
+  'picture-in-picture': [{ key: 'pip-open', selector: '[data-testid="pip-open"]' }],
+  'qr-code': [{ key: 'qr-code-open', selector: '[data-testid="qr-code-open"]' }],
+  midi: [{ key: 'open-midi', selector: '[data-testid="open-midi"]' }],
+  osc: [{ key: 'open-osc', selector: '[data-testid="open-osc"]' }],
+};
+
+/** Native DOM order is read only after exact completeness against the independent literal fixture manifest. */
+async function liveTabIdentities(
+  win: Page,
+  tool: (typeof EXPECTED_LIVE_TOOLS)[number],
+  help: boolean,
+): Promise<string[]> {
+  const live = win.getByRole('complementary', { name: 'Live', exact: true });
+  const manifest: LiveTabFixtureControl[] = [
+    ...LIVE_STILL_TAB_CONTROLS,
+    { key: `tool-rail-${tool.id}`, selector: `[data-testid="tool-rail-${tool.id}"]` },
+    { key: `group-${tool.id}-toggle`, selector: `[data-testid="group-${tool.id}-toggle"]` },
+    ...TOOL_TAB_CONTROLS[tool.id],
+    ...(help
+      ? [
+          { key: 'what-is-this-live', selector: '[data-testid="what-is-this-live"]' },
+          { key: 'what-is-this-nextback', selector: '[data-testid="what-is-this-nextback"]' },
+          { key: `what-is-this-${tool.help}`, selector: `[data-testid="what-is-this-${tool.help}"]` },
+        ]
+      : []),
+  ];
+  const keys = manifest.map((control) => control.key);
+  expect(new Set(keys).size, 'literal manifest keys are unique').toBe(keys.length);
+  await live.locator('[data-focus-keeper-key]').evaluateAll((controls) => {
+    for (const control of controls) control.removeAttribute('data-focus-keeper-key');
   });
+  for (const control of manifest) {
+    const target = live.locator(control.selector);
+    await expect(target, `${tool.name}: required literal ${control.key}`).toHaveCount(1);
+    await expect(target, `${tool.name}: ${control.key} is rendered`).toBeVisible();
+    if (control.disabled) await expect(target, `${control.key} is disabled in this fixture`).toBeDisabled();
+    else {
+      await expect(target, `${control.key} must remain enabled`).toBeEnabled();
+      expect(
+        await target.evaluate((el) => (el as HTMLElement).tabIndex),
+        `${control.key} is a Tab stop`,
+      ).toBeGreaterThanOrEqual(0);
+    }
+    await target.evaluate((el, key) => {
+      if (el.hasAttribute('data-focus-keeper-key')) throw new Error(`Two manifest entries matched ${key}`);
+      el.setAttribute('data-focus-keeper-key', key);
+    }, control.key);
+  }
+  const ordered = await live.evaluate((column) =>
+    [
+      ...column.querySelectorAll<HTMLElement>(
+        'button, a[href], input, select, textarea, [tabindex], [contenteditable="true"]',
+      ),
+    ]
+      .filter(
+        (el) =>
+          el.tabIndex >= 0 &&
+          !el.matches(':disabled') &&
+          el.closest('[inert], [hidden]') === null &&
+          el.getClientRects().length > 0 &&
+          getComputedStyle(el).visibility === 'visible',
+      )
+      .map((el) => el.dataset['focusKeeperKey'] ?? `UNEXPECTED:${el.outerHTML.slice(0, 250)}`),
+  );
+  const expected = manifest.filter((control) => !control.disabled).map((control) => control.key);
+  expect([...ordered].sort(), `${tool.name}: complete independently literal LIVE + body union`).toEqual(
+    [...expected].sort(),
+  );
+  return ordered;
+}
+
+for (const help of [false, true])
+  for (const tool of EXPECTED_LIVE_TOOLS)
+    test(`Pro Mode${help ? ' with Help on' : ''}, ${tool.name} selected, at 1024 × 645 and 1410 × 900: every native Tab stop and all eleven roving triggers keep their complete focus rings`, async () => {
+      test.setTimeout(150_000);
+      const { app } = await launchApp();
+      try {
+        const win = await operatorPage(app);
+        await operatorReady(win);
+        const show = await setUpPlaceholderShow(win, { video: false });
+        const started = await win.evaluate(
+          (id) =>
+            (globalThis as PageGlobals).drashti.engine.dispatch({
+              type: 'goLive',
+              presentationId: id,
+              slideIndex: 0,
+            }),
+          show.welcomeId,
+        );
+        expect(started.ok, 'the literal fixture welcome slide is up').toBe(true);
+        await selectLiveTool(win, tool.id);
+        if (help) await helpOn(win);
+        const live = win.getByRole('complementary', { name: 'Live', exact: true });
+        for (const size of [CI_WINDOW, { width: 1410, height: 900 }]) {
+          await sizeOperatorWindow(app, win, size);
+          await liveColumnToTop(live);
+          await live.getByTestId(`tool-rail-${tool.id}`).focus();
+          const where = `${tool.name}, ${String(size.width)} × ${String(size.height)}`;
+          const expected = await liveTabIdentities(win, tool, help);
+          expect(
+            expected.filter((id) => id.startsWith('tool-rail-')),
+            `${where}: one toolbar Tab stop`,
+          ).toHaveLength(1);
+          expect(expected, `${where}: selected real header is in the circuit`).toContain(
+            `group-${tool.id}-toggle`,
+          );
+          await win.evaluate(() => {
+            const last = [...document.querySelectorAll<HTMLElement>('main button:not([disabled])')]
+              .filter((el) => el.getClientRects().length > 0)
+              .at(-1);
+            last?.focus();
+          });
+          const cut: string[] = [];
+          const reached: string[] = [];
+          for (let i = 0; i < 250; i++) {
+            await win.keyboard.press('Tab');
+            const at = await ringCut(win);
+            if (!at) continue;
+            if (!at.live) {
+              if (reached.length > 0) break;
+              continue;
+            }
+            reached.push(at.identity);
+            expect(at.ring, `${where}: ${at.name} shows its at-least-2px ring`).toBe(true);
+            if (at.cuts.length > 0) cut.push(`${at.name}: ${at.cuts.join(', ')}`);
+          }
+          expect(reached, `${where}: exact complete LIVE + selected-body Tab identities`).toEqual(expected);
+          expect(cut, `${where}: no ring is clipped by more than0.5px`).toEqual([]);
+
+          // Arrow traversal visits every literal identity separately, so one Tab stop never drops rail coverage.
+          await win.getByTestId('tool-rail-audio').focus();
+          await win.keyboard.press('Home');
+          for (const [index, item] of EXPECTED_LIVE_TOOLS.entries()) {
+            await expect(win.getByTestId(`tool-rail-${item.id}`)).toBeFocused();
+            const at = await ringCut(win);
+            expect(at?.identity).toBe(`tool-rail-${item.id}`);
+            expect(at?.ring, `${where}: ${item.name}'s ring`).toBe(true);
+            expect(at?.cuts, `${where}: ${item.name}'s full ring`).toEqual([]);
+            if (index < EXPECTED_LIVE_TOOLS.length - 1) await win.keyboard.press('ArrowDown');
+          }
+          await win.keyboard.press('Home');
+          await expect(win.getByTestId('tool-rail-audio')).toBeFocused();
+          await win.keyboard.press('End');
+          await expect(win.getByTestId('tool-rail-osc')).toBeFocused();
+          await expect(live.getByTestId(`tool-rail-${tool.id}`)).toHaveAttribute('aria-expanded', 'true');
+        }
+      } finally {
+        await app.close();
+      }
+    });

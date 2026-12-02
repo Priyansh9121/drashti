@@ -10,12 +10,13 @@ import {
   dropFiles,
   importAndGetIds,
   launchApp,
-  openAllSections,
+  openSection,
   openLibrary,
   operatorPage,
   relaunchApp,
 } from './helpers';
 import { KIRTAN, PLAYLIST, setUpPlaceholderShow } from './placeholder-show';
+import { EXPECTED_LIVE_TOOLS, selectLiveTool } from './live-tools';
 
 /*
  * The redesigned operator window: no serious or critical accessibility
@@ -107,6 +108,25 @@ async function showRunning(win: Page) {
   await expect(win.getByTestId('live-text')).toContainText(`${KIRTAN} · slide 2 of 5`);
 }
 
+for (const tool of EXPECTED_LIVE_TOOLS)
+  test(`the ${tool.name} drawer and its complete tool dock pass accessibility checks`, async () => {
+    const { app } = await launchApp();
+    try {
+      const win = await operatorPage(app);
+      await setUpPlaceholderShow(win);
+      await showRunning(win);
+      await selectLiveTool(win, tool.id);
+      await expectNoSeriousA11yIssues(win, `${tool.name}: the entire tool dock`, '[data-testid="tool-dock"]');
+      await expectNoSeriousA11yIssues(
+        win,
+        `${tool.name}: its selected real root`,
+        `[data-testid="tool-slot-${tool.id}"]`,
+      );
+    } finally {
+      await app.close();
+    }
+  });
+
 test('the operator window and every panel pass the accessibility checks', async () => {
   const { app } = await launchApp();
   const win = await operatorPage(app);
@@ -135,14 +155,14 @@ test('the operator window and every panel pass the accessibility checks', async 
   // With the open playlist in the centre (Session 26a), and every section under LIVE unfolded (alpha.22: each tool
   // its own section, all folded at the start).
   await expect(win.getByTestId('open-playlist')).toBeVisible();
-  await openAllSections(win);
-  await expectNoSeriousA11yIssues(win, 'the sections under LIVE, unfolded', '[data-testid="live-rest"]');
+  await expectNoSeriousA11yIssues(win, 'the tool dock under LIVE', '[data-testid="tool-dock"]');
 
   // The panels on the right, with their forms open (Props' too until Session 55).
   for (const [panel, button] of [
     ['messages', 'New message'],
     ['timers', 'New timer'],
   ] as const) {
+    await openSection(win, panel);
     await win.getByTestId(panel).getByRole('button', { name: button }).click();
     await expectNoSeriousA11yIssues(win, `the ${panel} panel`, `[data-testid="${panel}"]`);
     await win.getByTestId(panel).getByRole('button', { name: 'Cancel' }).click();

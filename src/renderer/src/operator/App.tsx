@@ -70,6 +70,9 @@ import { ReportDialog } from '../help/ReportDialog';
 import { showReport } from '../help/report-store';
 import { showManual } from '../help/manual-store';
 import { LiveColumn } from './LiveColumn';
+import { ToolDock } from './ToolDock';
+import { toolDockStore } from './tool-dock-store';
+import { toolForMenu } from './live-tools';
 import { LiveLines, LivePreview } from './LivePreview';
 import { LibraryButton, LibrarySheet } from './LibrarySheet';
 import { PlaylistFolders, usePlaylistFolders } from '../playlists/PlaylistFolders';
@@ -301,7 +304,18 @@ function ProApp({ info }: { info: AppInfo | null }) {
   );
   useKeymap(platform, run);
   // The menu bar's Tools menu (Session 60, x36): its item's window, here.
-  useEffect(() => window.drashti.app.onShowTool(openTool), []);
+  useEffect(
+    () =>
+      window.drashti.app.onShowTool((item) => {
+        try {
+          toolDockStore.request(toolForMenu(item), 'external');
+        } finally {
+          // Drawer admission can be deferred by a modal; the menu's existing dialog action still runs once.
+          openTool(item);
+        }
+      }),
+    [],
+  );
   // Pin to the quick bar (Session 55, Part 8) in the one right-click menu, while Pro Mode's window is up.
   useEffect(() => addFileMenuItems(quickMenuItems), []);
   // Print words… and Save words as PDF… (a singers' sheet, alpha.22) on a library presentation, Pro Mode's only.
@@ -467,28 +481,35 @@ function ProApp({ info }: { info: AppInfo | null }) {
                 </>
               }
               rest={
-                /* Session 26a's order: LIVE, Audio, the stage screen, messages (and the chat, alpha.23), timers; then
-                each tool in a section of its own (alpha.22, the owner's "remove more tools, bring out all the features
-                with collapsable"): Lower Thirds, the tools that put something on the screens in the Tools menu's
-                order, QR code, then the MIDI controller and OSC. Every section is folded at each start (ui/Panel.tsx,
-                LIVE_SECTION). */
-                <div className="divide-y divide-line">
-                  {/* Audio, one part with Simple Mode's (Session 56). */}
-                  <AudioGroup platform={platform} section />
-                  <StageMessageControl />
-                  <MessagesPanel />
-                  {/* The chat with the paired phones (alpha.23): this window only, never a screen. */}
-                  <ChatSection />
-                  <TimersPanel />
-                  <LowerThirdsPanel platform={platform} />
-                  {/* Each with its line and the button that opens its window (operator/SetupTools.tsx); the Tools
-                  menu opens them too. */}
-                  <VideoInputsSection />
-                  <PictureInPictureSection />
-                  <QrCodeSection />
-                  <MidiSection />
-                  <OscSection />
-                </div>
+                <ToolDock
+                  mode="pro"
+                  renderTool={(id) => {
+                    switch (id) {
+                      case 'audio':
+                        return <AudioGroup platform={platform} section />;
+                      case 'stage':
+                        return <StageMessageControl />;
+                      case 'messages':
+                        return <MessagesPanel />;
+                      case 'chat':
+                        return <ChatSection />;
+                      case 'timers':
+                        return <TimersPanel />;
+                      case 'lower-thirds':
+                        return <LowerThirdsPanel platform={platform} />;
+                      case 'video-inputs':
+                        return <VideoInputsSection />;
+                      case 'picture-in-picture':
+                        return <PictureInPictureSection />;
+                      case 'qr-code':
+                        return <QrCodeSection />;
+                      case 'midi':
+                        return <MidiSection />;
+                      case 'osc':
+                        return <OscSection />;
+                    }
+                  }}
+                />
               }
             />
           }

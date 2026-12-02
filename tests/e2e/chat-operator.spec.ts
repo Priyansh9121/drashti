@@ -5,7 +5,7 @@ import { expectNoSeriousA11yIssues } from './a11y';
 import { apiCall, NETWORK_ENV, networkOn, pairToken } from './devices';
 import { expectFits, fitFaults } from './fit';
 import type { PageGlobals } from './helpers';
-import { chooseMenuItem, launchApp, operatorPage, operatorReady } from './helpers';
+import { chooseMenuItem, launchApp, openSection, operatorPage, operatorReady } from './helpers';
 import { CI_WINDOW, sizeOperatorWindow } from './window-size';
 
 /*
@@ -20,11 +20,10 @@ import { CI_WINDOW, sizeOperatorWindow } from './window-size';
 
 const live = (win: Page) => win.getByRole('complementary', { name: 'Live', exact: true });
 const section = (win: Page) => live(win).getByTestId('section-chat');
-const toggle = (win: Page) => win.getByTestId('group-chat-toggle');
+const toggle = (win: Page) => win.getByTestId('tool-rail-chat');
 
 async function openChat(win: Page): Promise<Locator> {
-  if ((await toggle(win).getAttribute('aria-expanded')) !== 'true') await toggle(win).click();
-  await expect(toggle(win)).toHaveAttribute('aria-expanded', 'true');
+  await openSection(win, 'chat');
   await section(win).scrollIntoViewIfNeeded();
   return section(win);
 }
@@ -93,7 +92,7 @@ test('the Chat section under LIVE: folded after Messages, then Send as the opera
   // Under LIVE, after Messages and before Timers, folded at the start.
   await expect(toggle(win)).toHaveAttribute('aria-expanded', 'false');
   const tops = await win.evaluate(() =>
-    ['group-messages-toggle', 'group-chat-toggle', 'group-timers-toggle'].map(
+    ['tool-rail-messages', 'tool-rail-chat', 'tool-rail-timers'].map(
       (id) => document.querySelector(`[data-testid="${id}"]`)?.getBoundingClientRect().top ?? null,
     ),
   );
@@ -190,16 +189,17 @@ test('a phone’s message: counted on the folded heading, named above it on the 
     body: { text: 'Placeholder from a phone' },
   });
   expect(sent.status).toBe(200);
-  const unread = section(win).getByTestId('chat-unread');
-  await expect(unread).toHaveText(/^1, 1 new message$/u);
-  await expect(toggle(win)).toHaveAccessibleName(/Chat.*1 new message/u);
+  const unread = win.getByTestId('tool-status-chat');
+  await expect(unread).toBeVisible();
+  await expect(unread).toHaveAccessibleName('Chat: 1 new message');
+  await expect(toggle(win)).toHaveAccessibleName('Chat');
 
   // Opened: named above, on the left; the count goes.
   const chat = await openChat(win);
   const theirs = chat.getByTestId('chat-message');
   await expect(theirs).toHaveCount(1);
   // More coming in move nothing under the section (a22-review-chat O-S1): Timers' heading stays where it is.
-  const timersTop = async () => (await win.getByTestId('group-timers-toggle').boundingBox())?.y ?? null;
+  const timersTop = async () => (await win.getByTestId('tool-rail-timers').boundingBox())?.y ?? null;
   const before = await timersTop();
   for (const n of [2, 3, 4])
     expect(
