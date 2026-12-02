@@ -211,6 +211,7 @@ import { crashFiles, KEEP_CRASH_FILES, keepNewestCrashFiles, startCrashReporter 
 import { type CrashFilesChoice, type GraphicsInfo, libraryNames, writeDiagnosticsFile } from './diagnostics';
 import { log, logDays, logFilesOf, onLogDaysChanged, setLogHeader, startLogCopy, startLogFile } from './log';
 import { CommandLog, requestLogged } from './log-commands';
+import { logPower } from './power-log';
 import { ShowStill } from './show-still';
 import { type DiagnosticsWho, installId } from './log-who';
 import { type LogPeriod, periodDays, periodText } from '../shared/log-period';
@@ -8951,6 +8952,8 @@ function start(): void {
   powerMonitor.on('resume', () => {
     dropFolder.rescan();
   });
+  // The power source and the processor's limits in the log, at start and as they change (alpha.27 powerlog).
+  stops.add('power log', logPower(powerMonitor, log.info, process.platform));
   const notDropOperator = {
     ok: false as const,
     message: 'Only the operator window can change the drop folder.',
