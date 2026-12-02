@@ -247,7 +247,6 @@ function PresentationRows({ doc, platform }: { doc: PresentationDoc; platform: s
         )}
       </div>
       {/* Its words shrink and scroll in a short place (Session 51). */}
-      {help.card && <div className="min-h-0 overflow-y-auto pt-2">{help.card}</div>}
       {rows.length === 0 ? (
         <CentredPlace>
           <EmptyState icon={Presentation} title="No slides yet">
