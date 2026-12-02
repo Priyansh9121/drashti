@@ -595,6 +595,8 @@ How Drashti's own windows look (**View**, then **Appearance**, in Pro Mode; the 
 
 **Show tools** adds four still choices on this computer: **Broadcast**, **Stage desk**, **Daylight** and **Signal**. Their previews and names appear in **Appearance…**; the Manual explains which suits a dark hall or a bright room. They use the existing named layout and keep Depth for Follow the computer. No font download or extra setup is needed, and the hall, stage, stream and phones keep their own look.
 
+The bottom bar needs no setting: its held rooms adapt to the window width, while Help and the key hints leave the show controls in place.
+
 ## 20. Video and sound files
 
 For a video that fails while up, or whose first picture does not come, read **LIVE, Back and Next › When a video cannot play** in the Drashti Manual. A notice names the file and where it could not play; a node that cannot show it keeps its earlier picture while it plays elsewhere. The diagnostics' log keeps the error and the screen (section 12). A video making no progress comes off after 10 seconds; one still loading gets up to 30 seconds. A notice that it could not start in time does not prove damage.
