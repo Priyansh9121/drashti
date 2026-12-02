@@ -42,6 +42,15 @@ function tag(markup: string, id: string) {
 }
 
 const WIDTHS = [1280, 1024, 1008] as const;
+/**
+ * The boxes (left, middle, right) Layout.tsx gives the columns at each width, written once, here: the stylesheet half,
+ * src/main/depth-column-budget.test.ts, reads them from this file's source.
+ */
+const BOXES = {
+  1280: [300, 560, 380],
+  1024: [220, 400, 364],
+  1008: [220, 400, 348],
+} as const;
 
 describe('the columns’ room (U03), Layout.tsx’s half', () => {
   it('Layout.tsx gives the columns these widths, the window’s least included (the fix changes none of them)', () => {
@@ -51,15 +60,10 @@ describe('the columns’ room (U03), Layout.tsx’s half', () => {
       const right = tag(markup, 'column-right').width ?? 0;
       return [left, w - left - right - 2 * COLUMN_SPLITTER_SPACE, right];
     });
-    // src/main/depth-column-budget.test.ts measures Depth's room from these.
-    expect(boxes).toEqual([
-      [300, 560, 380],
-      [220, 400, 364],
-      [220, 400, 348],
-    ]);
+    expect(boxes).toEqual(WIDTHS.map((w) => BOXES[w]));
   });
 
-  it('it keeps the left column’s and the middle’s last 4 px for the column splitter; the chat card’s place reaches back over them', () => {
+  it('keeps the left column’s and the middle’s last 4 px for the column splitter; the chat card’s place reaches back over them', () => {
     const markup = columns(1280);
     expect(tag(markup, 'column-left').classes).toContain('pr-1');
     expect(tag(markup, 'column-middle').classes).toContain('pr-1');
