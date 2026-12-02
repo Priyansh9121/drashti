@@ -332,7 +332,10 @@ describe('a key moved out of a saved address into Stream key, the form left unsa
         if (how === 'full disk')
           expect(() => stream.setKey(profile.id, KEY, place), had).toThrow('placeholder full disk');
         else
-          expect(stream.setKey(profile.id, KEY, place), had).toEqual({ ok: false, message: NO_SECURE_STORAGE });
+          expect(stream.setKey(profile.id, KEY, place), had).toEqual({
+            ok: false,
+            message: NO_SECURE_STORAGE,
+          });
         expect(repo.get(profile.id), had).toEqual(before);
         failure.mockRestore();
         expect(keys.get(keyId), had).toBe(had === 'none' ? null : 'made-up');
