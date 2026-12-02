@@ -16,7 +16,7 @@ import * as pake from './pake';
  */
 
 vi.mock('./pake', async (importOriginal) => {
-  const actual = await importOriginal<typeof import('./pake')>();
+  const actual = await importOriginal<typeof pake>();
   return { ...actual, startPake: vi.fn(actual.startPake), pakeKey: vi.fn(actual.pakeKey) };
 });
 
