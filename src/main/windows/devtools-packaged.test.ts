@@ -148,12 +148,13 @@ describe('every window’s page: devTools off when packaged (ELEC1-A’s guard)'
     for (const f of makers) {
       const own = preferencesIn(f.text).length > 0;
       // Live's copy's window takes its options from live-copy.ts, read below with every other file.
-      expect(own || /new BrowserWindow\(liveCopyOptions\(\)\)/u.test(f.text), f.name).toBe(true);
+      expect(own || f.text.includes('new BrowserWindow(liveCopyOptions())'), f.name).toBe(true);
     }
     const all = files.flatMap((f) => preferencesIn(f.text).map((p) => ({ name: f.name, p })));
     expect(all.map((x) => x.name)).toContain('manual-print.ts');
     for (const { name, p } of all) {
-      const secure = /^secureWebPreferences\(\)/u.test(p) || /^\{\s*\.\.\.secureWebPreferences\(\)/u.test(p);
+      const secure =
+        p.startsWith('secureWebPreferences()') || /^\{\s*\.\.\.secureWebPreferences\(\)/u.test(p);
       const own = /\bdevTools:\s*!packaged\(\)/u.test(p);
       // Never turned on again after secureWebPreferences: only its own rule says devTools.
       const sets = /\bdevTools\s*:/u.test(p);
