@@ -68,4 +68,19 @@ describe('each packet’s own hold through the long frame (mount’s R1b)', () =
     const early = arrivals.map((a) => (a.ordinal === 40 ? { ...a, wall: a.wall - 5 } : a));
     expect(() => longestPcmHold(posts, early, FRAME.from, FRAME.to)).toThrow(/before its post/u);
   });
+
+  it('fails closed on a repeated ordinal: one post and one arrival for each packet (mount’s review, M1)', () => {
+    // Packet 31, posted at 300 and held to 357, waits 57 ms. A second post with its ordinal (a second
+    // probe, or a frame posted again) was kept in its place, pairing the arrival with it: 7 ms, and the
+    // longest read 47, a false pass. It would also hide a packet lost under the same ordinal.
+    const held = packets({ from: 292, to: 357 });
+    const reposted = [...held.posts, { ordinal: 31, wall: 350 }];
+    expect(() => longestPcmHold(reposted, held.arrivals, FRAME.from, FRAME.to)).toThrow(
+      /31 was posted twice/u,
+    );
+    // Received twice: never a shorter hold, but not one packet's one arrival either.
+    const { posts, arrivals } = packets();
+    const again = [...arrivals, { ordinal: 40, wall: 420 }];
+    expect(() => longestPcmHold(posts, again, FRAME.from, FRAME.to)).toThrow(/40 arrived twice/u);
+  });
 });
