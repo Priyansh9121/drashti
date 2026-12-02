@@ -600,6 +600,11 @@ const bridge: DrashtiBridge = {
       }),
     tryAgain: () => invoke(IPC.audio.tryAgain),
   },
+  wifiJoin: {
+    read: () => invoke(IPC.wifiJoin.read),
+    save: (details) => invoke(IPC.wifiJoin.save, details),
+    forget: () => invoke(IPC.wifiJoin.forget),
+  },
   network: {
     status: () => invoke(IPC.network.status),
     onChanged: (listener) => on(IPC.network.changed, listener),

@@ -66,6 +66,7 @@ export const PAGE_GROUPS: Record<BridgePage, readonly BridgeGroup[]> = {
     'modelPacks',
     'music',
     'network',
+    'wifiJoin',
     'nodes',
     // The opening as Drashti starts, and File › Opening… (Session 55).
     'opening',

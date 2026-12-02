@@ -1,6 +1,7 @@
 import './structure-motion.css';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import type { RefObject } from 'react';
+import { REPORT_PRIVATE_ATTR } from '../../../shared/report-private';
 import { sinceShowChanged } from '../engine/show-changed';
 import type { FoldMotionLease } from './fold-motion-owner';
 
@@ -721,7 +722,11 @@ export function leave(
   if (box.width === 0 || box.height === 0) return;
   const seen = getComputedStyle(node);
   if (lease && !lease.current()) return;
+  const privateSelector = `[${REPORT_PRIVATE_ATTR}]`;
+  const privateCopy = node.closest(privateSelector) !== null || node.querySelector(privateSelector) !== null;
   const host = document.createElement('div');
+  // The report collector sees this light-DOM host, while the painted copy stays in its closed root.
+  if (privateCopy) host.setAttribute(REPORT_PRIVATE_ATTR, '');
   let guarding: number | null = null;
   let cap: ReturnType<typeof setTimeout> | null = null;
   let ended = false;
@@ -898,6 +903,22 @@ export function leave(
     // A connection hook may have invalidated the lease before append completed.
     host.remove();
     return;
+  }
+  if (privateCopy) {
+    const r = host.getBoundingClientRect();
+    if (!(
+      r.width > 0 &&
+      r.height > 0 &&
+      r.left <= 0 &&
+      r.top <= 0 &&
+      r.right >= innerWidth &&
+      r.bottom >= innerHeight
+    )) {
+      host.remove();
+      // A leased exit lets its owner go with it (nothing else of it was started yet); a no-op without a lease.
+      unregister();
+      return;
+    }
   }
   for (const { to, top, left } of scrolled) {
     if (!current()) return;
