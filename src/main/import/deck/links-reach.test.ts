@@ -253,10 +253,7 @@ describe('an embedded object’s insides (residual risk 2)', () => {
     let nested = linked;
     for (let depth = 0; depth < 3; depth++)
       nested = document({
-        'word/_rels/document.xml.rels': rels(
-          STYLES,
-          link('rId2', `${REL}/package`, '../embeddings/Inner.docx'),
-        ),
+        'word/_rels/document.xml.rels': rels(STYLES, link('rId2', `${REL}/package`, 'embeddings/Inner.docx')),
         'word/embeddings/Inner.docx': nested,
       });
     for (const route of ['phone', 'desktop'] as const) {
@@ -285,10 +282,7 @@ describe('an embedded object’s insides (residual risk 2)', () => {
     let deep = linked;
     for (let depth = 0; depth < 8; depth++)
       deep = document({
-        'word/_rels/document.xml.rels': rels(
-          STYLES,
-          link('rId2', `${REL}/package`, '../embeddings/Inner.docx'),
-        ),
+        'word/_rels/document.xml.rels': rels(STYLES, link('rId2', `${REL}/package`, 'embeddings/Inner.docx')),
         'word/embeddings/Inner.docx': deep,
       });
     const broken = Buffer.concat([Buffer.from('PK\u0003\u0004', 'latin1'), Buffer.from('placeholder words')]);
