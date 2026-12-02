@@ -1,3 +1,5 @@
+// First, before any other module's own code: a packaged Drashti refuses unsafe Chromium switches.
+import './launch-guard';
 import { droppedPdf } from './sabha-flow/dropped-pdf';
 import { ONLY_A_PDF } from '../shared/sabha-flow-drop';
 import { editPlan } from './convert/edit-plan';
@@ -382,6 +384,7 @@ import { AppearanceService } from './appearance/appearance-service';
 import { isNewInstall, ownSchema } from './appearance/appearance-file';
 import { familyOf, FOLLOW } from '../shared/appearance/appearances';
 import { createOperatorWindow } from './windows/operator-window';
+import { diagnosticsMarked, markedTitle } from './windows/diagnostics-mark';
 import { StopList, stopTimes } from './lifecycle';
 import { hearRenderErrors } from './render-errors-ipc';
 import {
@@ -4247,7 +4250,7 @@ function start(): void {
     recordingDrive: (folder) => onFat(folder),
     titleMarks: (marks) => {
       if (operatorWindow && !operatorWindow.isDestroyed())
-        operatorWindow.setTitle(marks ? `Drashti — ${marks}` : 'Drashti');
+        operatorWindow.setTitle(markedTitle(marks ? `Drashti — ${marks}` : 'Drashti', diagnosticsMarked()));
     },
     statusChanged: (status) => {
       slideEditor?.send(IPC.stream.changed, status);
