@@ -37,9 +37,9 @@ const media = (d: Db) =>
 it('says the bundled FFmpeg is needed, and makes nothing, when there is none', () => {
   const deps = { ...library(), ffmpeg: null };
   const needed = 'The scenarios need the bundled FFmpeg (node scripts/fetch-ffmpeg.mjs).';
-  expect(() =>
-    makeVideo(deps, 'video', { width: 320, height: 180, fps: 30, seconds: 1, hue: 0 }),
-  ).toThrow(needed);
+  expect(() => makeVideo(deps, 'video', { width: 320, height: 180, fps: 30, seconds: 1, hue: 0 })).toThrow(
+    needed,
+  );
   expect(() => makePicture(deps, 'picture', 0, null)).toThrow(needed);
   expect(existsSync(join(dir, 'perf'))).toBe(false);
   expect(media(deps.db)).toEqual([]);
@@ -78,7 +78,10 @@ describe.skipIf(!ffmpegHere(ffmpeg))('with FFmpeg', () => {
     };
     const plain = makePicture(deps, 'picture-plain', 0, null);
     const looked = makePicture(deps, 'picture-look', 120, look);
-    const sha256 = (path: string) => createHash('sha256').update(readFileSync(join(dir, path))).digest('hex');
+    const sha256 = (path: string) =>
+      createHash('sha256')
+        .update(readFileSync(join(dir, path)))
+        .digest('hex');
     expect(media(deps.db)).toEqual([
       {
         id: plain,
