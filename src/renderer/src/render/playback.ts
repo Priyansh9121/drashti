@@ -95,6 +95,14 @@ export interface PlaybackOptions {
    * 57) says so (`catchUp`).
    */
   timing?: () => { loop: boolean; clip?: PlaybackClip; seek?: PlaybackSeek; catchUp?: PlaybackCatchUp };
+  /**
+   * An operator window preview's copy of a large picture (s60-video4k2; render/still-copy.ts holdsStill), read at each
+   * check once it has its first frame: while it says so, the copy is paused where it is and decodes no further, not
+   * going round a loop either (a pause on the time bar still holds it where it waits, as before); sent somewhere new by
+   * the engine (a skip, a marker, the time bar's move), it is put there once and stays paused. Once it no longer says
+   * so, it is brought back as any late picture is (a jump) and plays on. Left out (every other caller): as before.
+   */
+  still?: () => boolean;
 }
 
 /** A playback: call it to stop; resync() checks it against the clock at once (after a jump). */
@@ -286,6 +294,8 @@ export function startPlayback(v: HTMLMediaElement, options: PlaybackOptions): Pl
     return slowest > limits.jumpOver ? slowest : null;
   };
   let framed = false;
+  // Held still by its last check (s60-video4k2, options.still).
+  let heldStill = false;
   const expected = () => playbackPosition(clock(), v.duration, engineNow());
   const frame = () => {
     if (framed) return;
@@ -413,6 +423,12 @@ export function startPlayback(v: HTMLMediaElement, options: PlaybackOptions): Pl
       // it (a deck's cold first clip paints that frame, then plays, its own way: DeckStep.tsx's FirstClip, C3T-2), and
       // a seek still landing is checked when it lands, as before.
       if (framed && !v.seeking) whenItCanPlay();
+      // A copy held still no longer (s60-video4k2) whose idle player Chromium let go meanwhile (15 s paused): played,
+      // so its data comes in and its next check brings it back.
+      if (heldStill && framed && !v.seeking && options.still?.() !== true) {
+        heldStill = false;
+        if (v.paused) void v.play().catch(() => undefined);
+      }
       return;
     }
     const moved = sent;
@@ -445,6 +461,18 @@ export function startPlayback(v: HTMLMediaElement, options: PlaybackOptions): Pl
       return;
     }
     gone = true;
+    // An operator preview's copy of a large picture while a screen here shows it (s60-video4k2): paused where it is,
+    // its decoder idle, no loop going round; put once where the engine sends it. Played on, and brought back by a
+    // jump below, once it is held no longer.
+    if (options.still?.() === true) {
+      heldStill = true;
+      if (wrap) clearTimeout(wrap);
+      wrap = null;
+      if (!v.paused) v.pause();
+      if (moved && Math.abs(v.currentTime - at) > HOLD_TOLERANCE) v.currentTime = at;
+      return;
+    }
+    heldStill = false;
     const { start, end } = playbackBounds(c.clip, v.duration);
     const point = endPoint(c);
     // An end point is held once the clock gets there, or once the element has (a moment ahead of the
