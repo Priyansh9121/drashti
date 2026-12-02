@@ -26,6 +26,7 @@ import type {
 import { placeName, STREAM_PRESETS } from '../../shared/stream';
 import {
   deviceChoiceSchema,
+  keyInAddress,
   streamKeySchema,
   streamLayoutSchema,
   streamProfileInputSchema,
@@ -160,6 +161,17 @@ type SoundListener = (samples: Int16Array, endAt: number, startAt: number) => vo
 
 /** Video out's hold on the Program (x30), beside the window for Zoom's. */
 const VIDEO_OUT_HOLDER = 'video out';
+
+/**
+ * A place of a profile that keeps a key: the key's id, the place's address, the profile, and the place (null for
+ * the profile's own).
+ */
+interface KeyPlace {
+  keyId: string;
+  url: string;
+  profile: StreamProfile;
+  placeId: string | null;
+}
 
 export class StreamService {
   private program: BrowserWindow | null = null;
@@ -403,15 +415,35 @@ export class StreamService {
     return { ok: true, profiles: this.profilesView() };
   }
 
-  /** Which key a profile's place keeps (its own: the profile's id; another place: that place's), or null. */
-  private keyId(rawId: unknown, rawPlace: unknown): { keyId: string; url: string } | null {
+  /**
+   * Which key a profile's place keeps (its own: the profile's id; another place: that place's), or null; with its
+   * address, and the profile and place it is (`placeId` null for the profile's own).
+   */
+  private keyId(rawId: unknown, rawPlace: unknown): KeyPlace | null {
     const id = z.string().max(100).safeParse(rawId);
     const profile = id.success ? this.deps.profiles.get(id.data) : null;
     if (!profile) return null;
     if (rawPlace === undefined || rawPlace === null || rawPlace === '')
-      return { keyId: profile.id, url: profile.url };
+      return { keyId: profile.id, url: profile.url, profile, placeId: null };
     const place = profile.more.find((d) => d.id === rawPlace);
-    return place ? { keyId: place.id, url: place.url } : null;
+    return place ? { keyId: place.id, url: place.url, profile, placeId: place.id } : null;
+  }
+
+  /**
+   * A place's address saved again without the key it ended with (the lead's N08), as Save profile saves it, so never
+   * where the stream goes while it is on air; every other setting as saved.
+   */
+  private saveAddress({ profile, placeId }: KeyPlace, address: string): void {
+    this.saveProfile(profile.id, {
+      name: profile.name,
+      url: placeId === null ? address : profile.url,
+      preset: profile.preset,
+      camera: profile.camera,
+      sound: profile.sound,
+      soundDelayMs: profile.soundDelayMs,
+      mixOwnSound: profile.mixOwnSound,
+      more: profile.more.map((d) => ({ id: d.id, url: d.id === placeId ? address : d.url })),
+    });
   }
 
   setKey(rawId: unknown, rawKey: unknown, rawPlace?: unknown): StreamProfilesResult {
@@ -426,6 +458,10 @@ export class StreamService {
     const kept = this.deps.keys.set(place.keyId, key.data);
     if (!kept.ok) return kept;
     this.deps.log('info', 'A stream key was saved');
+    // The key its saved address ends with (Stream settings' Move, security SEC-2): that address is saved without it
+    // with the key, so going live never sends it twice when the form is left unsaved (the lead's N08).
+    const moved = keyInAddress(place.url);
+    if (moved?.key === key.data) this.saveAddress(place, moved.address);
     this.changed();
     this.profilesVersion++;
     this.changed();
