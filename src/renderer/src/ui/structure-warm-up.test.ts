@@ -90,7 +90,10 @@ describe('the warm-up’s window tiles follow their place in the window (review 
         if (heard.get(type) === listener) heard.delete(type);
       },
     });
+    // As the DOM's MutationObserver does (testpins27): an observer hears a node's attribute change only if it asked
+    // for attributes (or gave a filter or old value alone) and its filter, if any, names that attribute.
     const observed: { fit: () => void; nodes: unknown[] }[] = [];
+    let asked: { by: { fit: () => void }; node: unknown; names: string[] | undefined }[] = [];
     vi.stubGlobal(
       'MutationObserver',
       class {
@@ -98,14 +101,24 @@ describe('the warm-up’s window tiles follow their place in the window (review 
         constructor(readonly fit: () => void) {
           observed.push(this);
         }
-        observe(node: unknown) {
+        observe(node: unknown, options: MutationObserverInit = {}) {
           this.nodes.push(node);
+          const attributes =
+            options.attributes ??
+            (options.attributeFilter !== undefined || options.attributeOldValue !== undefined);
+          if (attributes) asked.push({ by: this, node, names: options.attributeFilter });
         }
         disconnect() {
           this.nodes = [];
+          asked = asked.filter((a) => a.by !== this);
         }
       },
     );
+    /** An attribute of `node` changes: each observer that asked to hear it is told, once. */
+    const change = (node: unknown, name: string) => {
+      const told = asked.filter((a) => a.node === node && (a.names?.includes(name) ?? true));
+      for (const by of new Set(told.map((a) => a.by))) by.fit();
+    };
     const column = { parentElement: null };
     const box = { parentElement: column };
     const fit = vi.fn();
@@ -115,9 +128,16 @@ describe('the warm-up’s window tiles follow their place in the window (review 
     expect(typeof resized, 'a resize listener').toBe('function');
     if (typeof resized === 'function') (resized as () => void)();
     expect(fit).toHaveBeenCalledOnce();
+    // An ancestor's own style changes, the column's, then the box's: the tile fits again each time.
+    change(column, 'style');
+    expect(fit).toHaveBeenCalledTimes(2);
+    change(box, 'style');
+    expect(fit).toHaveBeenCalledTimes(3);
     stop();
     expect([...heard.keys()]).toEqual([]);
     expect(observed.flatMap((o) => o.nodes)).toEqual([]);
+    change(column, 'style');
+    expect(fit).toHaveBeenCalledTimes(3);
   });
 });
 
