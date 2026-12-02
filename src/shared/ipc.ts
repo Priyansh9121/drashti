@@ -2382,7 +2382,9 @@ export interface EventContract {
   [IPC.media.trimStatusesChanged]: TrimStatuses;
   [IPC.media.videoEditChanged]: VideoEditSnapshot;
   [IPC.media.looksChanged]: Record<string, PictureLook>;
-  [IPC.stream.port]: { role: 'preview' | 'encoder' | 'encoder-audio' | 'speech' };
+  [IPC.stream.port]: {
+    role: 'preview' | 'encoder' | 'encoder-audio' | 'speech' | 'sound-meter' | 'video-out';
+  };
   [IPC.stream.context]: ProgramContext;
   [IPC.videoInputs.changed]: VideoInputsView;
   [IPC.videoInputs.statusChanged]: VideoInputStatus;

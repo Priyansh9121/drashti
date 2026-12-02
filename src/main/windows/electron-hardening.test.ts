@@ -139,19 +139,27 @@ describe('E-01: permission decisions bind the app main frame as well as window i
   function program() {
     const stand = sessionStand();
     const contents = page('stream');
+    const sound = page('stream-sound', 11);
     applyStreamSessionSecurity(stand.session, {
       isProgram: (c) => c === contents,
+      isSound: (c) => c === sound,
       isOwnPage: own,
     });
-    return { ...stand, contents };
+    return { ...stand, contents, sound };
   }
 
-  it('keeps Program camera, microphone and self-capture permission on its own main page', () => {
+  it('keeps Program camera and self-capture, with microphone authority on the sound page', () => {
     const stand = program();
-    expect(stand.asks(stand.contents, 'media', { mediaTypes: ['audio', 'video'] })).toBe(true);
+    expect(stand.asks(stand.contents, 'media', { mediaTypes: ['video'] })).toBe(true);
     expect(stand.asks(stand.contents, 'media', { mediaTypes: [] })).toBe(true);
-    expect(stand.checks(stand.contents, 'media', { mediaType: 'audio' })).toBe(true);
     expect(stand.checks(stand.contents, 'media', { mediaType: 'video' })).toBe(true);
+    expect(stand.asks(stand.sound, 'media', { mediaTypes: ['audio'] })).toBe(true);
+    expect(stand.checks(stand.sound, 'media', { mediaType: 'audio' })).toBe(true);
+    expect(stand.asks(stand.contents, 'media', { mediaTypes: ['audio', 'video'] })).toBe(false);
+    expect(stand.asks(stand.contents, 'media', { mediaTypes: ['audio'] })).toBe(false);
+    expect(stand.checks(stand.contents, 'media', { mediaType: 'audio' })).toBe(false);
+    expect(stand.asks(stand.sound, 'media', { mediaTypes: ['video'] })).toBe(false);
+    expect(stand.checks(stand.sound, 'media', { mediaType: 'video' })).toBe(false);
   });
 
   it.each(['http://example.invalid/stream.html', 'file:///elsewhere/stream.html'])(
@@ -161,10 +169,10 @@ describe('E-01: permission decisions bind the app main frame as well as window i
       expect(
         stand.asks(stand.contents, 'media', {
           requestingUrl,
-          mediaTypes: ['audio', 'video'],
+          mediaTypes: ['video'],
         }),
       ).toBe(false);
-      expect(stand.checks(stand.contents, 'media', { requestingUrl, mediaType: 'audio' })).toBe(false);
+      expect(stand.checks(stand.contents, 'media', { requestingUrl, mediaType: 'video' })).toBe(false);
     },
   );
 
@@ -173,11 +181,25 @@ describe('E-01: permission decisions bind the app main frame as well as window i
     expect(
       stand.asks(stand.contents, 'media', {
         isMainFrame: false,
-        mediaTypes: ['audio'],
+        mediaTypes: ['video'],
       }),
     ).toBe(false);
-    expect(stand.checks(stand.contents, 'media', { isMainFrame: false, mediaType: 'audio' })).toBe(false);
+    expect(stand.checks(stand.contents, 'media', { isMainFrame: false, mediaType: 'video' })).toBe(false);
     expect(stand.checks(stand.contents, 'media', { mediaType: 'unknown' })).toBe(false);
+  });
+  it('binds sound-page microphone requests and checks to its owned main frame', () => {
+    const stand = program();
+    expect(stand.asks(stand.sound, 'media', { mediaTypes: ['audio'], isMainFrame: false })).toBe(false);
+    expect(stand.checks(stand.sound, 'media', { mediaType: 'audio', isMainFrame: false })).toBe(false);
+    for (const requestingUrl of [
+      'http://example.invalid/stream-sound.html',
+      'file:///elsewhere/stream-sound.html',
+      `${ROOT}stream.html`,
+    ]) {
+      expect(stand.asks(stand.sound, 'media', { mediaTypes: ['audio'], requestingUrl })).toBe(false);
+      expect(stand.checks(stand.sound, 'media', { mediaType: 'audio', requestingUrl })).toBe(false);
+    }
+    expect(stand.checks(stand.sound, 'media', { mediaType: 'unknown' })).toBe(false);
   });
 });
 

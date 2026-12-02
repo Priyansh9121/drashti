@@ -388,6 +388,8 @@ The Manual's [Library chapter](docs/manual/library.md#edit-video) has the steps;
 
 ## Streaming and recording
 
+**Stream sound recovery.** If the stream’s sound keeps failing, **Try again** restarts it while its picture keeps going; the hall’s sound is separate.
+
 **Setting up.** **Stream** in the header opens the Stream panel: the stream's picture (the **Program**) as a live preview, the sound level, the layout and the controls. **Stream settings** holds the profiles. Each has a name, the **address** (for YouTube `rtmps://a.rtmps.youtube.com/live2`, from YouTube Studio > Go live > Stream), the **stream key** (pasted once and kept in the system's secure storage: the settings only ever say "A key is saved", with Replace and Remove; since alpha.18, C20's Q58-37, opening the Stream panel never asks the secure storage, a window being told what saving or reading a key last found, so on a Mac only saving a key and going live use the keychain, which can ask for the computer's password; without secure storage Drashti says so and keeps no key at all, never as plain text), the **internet** preset, the **camera** (or a capture card that shows up as one), the **sound input** (the mixer's line in), a **sound delay** of up to a second to line the sound up with the camera's picture, and whether **Drashti's own sound** (videos and audio cues) goes into the stream, for a mandir whose mixer cannot send the hall's sound back. The layout, camera, sound input and the stream's languages are also on **YouTube**'s card in **Screens** (Session 26: the stream is the third screen, beside the projector and the stage screen), and in the setup wizard's Stream step: one setting, shown in each place. Its group is there from the first start (an older library keeps its group and its name), has no displays and cannot be deleted. Opening Screens starts nothing: the card shows a still of what the stream would show until it is on air or recording, or the operator asks for the camera and sound input lists. On a Mac the system asks once before Drashti may use the camera and the sound input; if it was refused, or Windows' privacy settings block them, the Stream panel says where to turn them on.
 
 | Preset            | Picture             | Video          | Sound                       | Keyframes | Needs an upload of          |
@@ -1013,10 +1015,10 @@ The optional Gujarati and Hindi recognition engine needs macOS 13.4 or later on 
 
 Open **Sabha flow** under **Library** and choose a PDF to read its running order or view its pages. In the operator window, drag the PDF page with the mouse to move it both ways, or type 25% to 400% in **Zoom** and press Enter or leave the box; Escape restores the current zoom; after Enter or Escape the PDF page has the keys, so → and Space move the show at once. Zooming keeps your place.
 
-## Cue a video
+## Cue and playlist crossfade
 
 In Pro Mode, Cmd+Enter on a Mac or Ctrl+Enter on Windows starts the current ready cued video. It does nothing during practice, in Simple Mode, while typing or in a dialog, or for an automatic crossfade cue; Space keeps Next on show controls.
 
 In Pro Mode, right-click a video and choose **Cue**. It loads paused at its first start point without changing LIVE. The cue card in LIVE says **Cue ready** once the playing pages have its first frame. **Go** starts that same loaded video at one shared moment; **Cancel** removes the cue. A page that reloads must get ready again. A manual cue comes back paused after an unexpected restart.
 
-A playlist crossfade between videos comes in a later release.
+An open playlist’s **⋯ → Crossfade…** keeps a length of 0–10 seconds; 0 is off. A video with **When it ends → Next item** blends into the following video in its playing order, including Shuffle and Repeat all. The overlap is at most half the shorter video, so only two videos play at once. Both pictures and sounds follow the same clock. If the next video cannot get ready, the current picture holds and LIVE explains what to do. Cancelling that cue holds the current video at its end until you press Next. Original files stay unchanged.
