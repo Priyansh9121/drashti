@@ -14,7 +14,7 @@ The right column starts with **LIVE**: what the hall sees this moment. Under it 
 2. Read the line above it: what is live, and which slide ("slide 2 of 5").
 3. A notice under it, below **Back**, **Next** and the time bars (such as **File missing**), says what to tell whoever looks after Drashti afterwards.
 
-A video cue’s words take their own row at LIVE’s smallest width. **Preparing first frame…**, **Cue ready** and any error stay whole, with **Go** and **Cancel** kept in place. In a short window the LIVE frame uses less height, with the whole picture fitted inside it, leaving more room for the sections to scroll beneath the show controls.
+A video cue’s words take their own row at LIVE’s smallest width. **Preparing first frame…**, **Cue ready** and any error stay whole, with **Go** and **Cancel** kept in place. In a short window the LIVE frame uses less height, with the whole picture fitted inside it, leaving more room for the sections to scroll beneath the show controls. If **Chat** is open and its messages would not fit whole in that room, the whole column scrolls instead.
 
 ![The operator window: LIVE at the top of the right column](../screenshots/operator-1280x720.png)
 
