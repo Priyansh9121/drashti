@@ -984,6 +984,8 @@ export class NetworkServer {
       'Cache-Control': 'private, max-age=86400',
     });
     const stream = createReadStream(file);
+    // A phone that stops reading part way closes the response; .pipe() would leave the file open (alpha.27).
+    res.once('close', () => stream.destroy());
     stream.on('error', () => res.destroy());
     stream.pipe(res);
   }

@@ -225,7 +225,12 @@ export function macInstaller(isSigned: () => boolean, updater: SquirrelUpdater):
           res.end(JSON.stringify({ url: `http://127.0.0.1:${String(port)}/update.zip`, name: version }));
         } else if (req.url === '/update.zip') {
           res.writeHead(200, { 'content-type': 'application/zip', 'content-length': statSync(file).size });
-          createReadStream(file).pipe(res);
+          const stream = createReadStream(file);
+          // Squirrel stopping part way closes the response; .pipe() would leave the file open (alpha.27).
+          // A failed read ends the response, as the phone server's do, instead of throwing in Main.
+          res.once('close', () => stream.destroy());
+          stream.on('error', () => res.destroy());
+          stream.pipe(res);
         } else {
           res.writeHead(404);
           res.end();
