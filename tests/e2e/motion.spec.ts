@@ -562,16 +562,24 @@ test('Lively: the tab’s underline and the chosen playlist glide, cards arrive 
   // once (S2). Without a graphics chip (CI's Windows), simply there.
   // Watch from the click itself: an arrival that has ended is now forgotten at once (item 8), so a later snapshot
   // cannot say whether it played. Audio's show controls never arrive, and its unused marker goes at once too.
-  const inputsOpened = await pressFold(win);
-  await expect(win.getByTestId('legacy-live-tools').getByTestId(BUTTON)).toBeVisible();
-  expect(inputsOpened.arrivals).toEqual(noChip ? [] : ['lively-open 250']);
-  expect(await arrival(win)).toBe('none none none 0s');
-  await letTimePass(win, 900, 'the show has not changed for a moment, as Lively waits for');
-  const audioOpened = await pressFold(win, 'audio');
-  await expect(win.getByTestId('music-panel')).toBeVisible();
-  await expect(win.getByTestId('music-play')).toHaveAttribute('data-show-control', '');
-  expect(audioOpened.arrivals).toEqual([]);
-  expect(await arrival(win, 'audio')).toBe('none none none 0s');
+  // The sections are the tool rail's bodies now, so their folds are pressed on the actual legacy components
+  // (live-tools.ts), mounted here as the fold tests below mount them, and the window is given back before the rest.
+  const legacy = await mountLegacyLiveTools(win, test.info());
+  try {
+    await letTimePass(win, 900, 'the show has not changed for a moment, as Lively waits for');
+    const inputsOpened = await pressFold(win);
+    await expect(legacy.root.getByTestId(BUTTON)).toBeVisible();
+    expect(inputsOpened.arrivals).toEqual(noChip ? [] : ['lively-open 250']);
+    expect(await arrival(win)).toBe('none none none 0s');
+    await letTimePass(win, 900, 'the show has not changed for a moment, as Lively waits for');
+    const audioOpened = await pressFold(win, 'audio');
+    await expect(legacy.root.getByTestId('music-panel')).toBeVisible();
+    await expect(legacy.root.getByTestId('music-play')).toHaveAttribute('data-show-control', '');
+    expect(audioOpened.arrivals).toEqual([]);
+    expect(await arrival(win, 'audio')).toBe('none none none 0s');
+  } finally {
+    await legacy.dispose();
+  }
 
   // A button answers a press; a show control never does.
   const transitions = (sel: string) =>
