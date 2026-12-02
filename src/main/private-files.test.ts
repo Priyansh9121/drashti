@@ -11,6 +11,7 @@ import {
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { ASKED_FILE } from './access/service';
 import { ACCESS_FILE } from './access/store';
 import { narrowPrivateFiles, PRIVATE_FILES } from './private-files';
 
@@ -128,10 +129,16 @@ describe('the secrets it narrows', () => {
       'events-out.json',
       'youtube-sign-in.json',
       'automatic-error-reports/state.json',
+      ASKED_FILE,
+      'chat/today.json',
     ]);
     for (const file of ['stream-keys.json', 'events-out.json', 'youtube-sign-in.json'])
       expect(main).toContain(`join(app.getPath('userData'), '${file}')`);
     expect(main).toContain(`dir: join(userDataDir, 'automatic-error-reports')`);
+    expect(main).toContain(`file: join(userDataDir, 'chat', 'today.json')`);
+    const lock = readFileSync(join(__dirname, 'access', 'behind-the-lock.ts'), 'utf8');
+    expect(lock).toContain('asked: new AskedFile(accessDir)');
+    expect(lock).toMatch(/: userData;/u);
     expect(readFileSync(join(__dirname, 'nodes', 'identity.ts'), 'utf8')).toContain(
       `{ dir, file: join(dir, 'identity.json')`,
     );
