@@ -64,6 +64,11 @@ export interface VideoAnalysisDeps {
   conversions: Pick<ConvertService, 'saveCopy' | 'cancelFile'>;
 }
 
+/** FFmpeg's input options and input for the video an analysis reads (its waveform, scenes and contact sheet). */
+export function analysisInput(source: string): string[] {
+  return ['-protocol_whitelist', 'file,pipe', '-i', source];
+}
+
 /** Operator-only derived data. All FFmpeg work is owned by conversion's single idle worker. */
 export class VideoAnalysisService {
   private readonly dir: string;
@@ -223,10 +228,7 @@ export class VideoAnalysisService {
       '1',
       '-filter_threads',
       '1',
-      '-protocol_whitelist',
-      'file,pipe',
-      '-i',
-      entry.source,
+      ...analysisInput(entry.source),
     ];
     const queue = async (suffix: string, options: CopyOptions): Promise<string> => {
       if (!this.current(entry))

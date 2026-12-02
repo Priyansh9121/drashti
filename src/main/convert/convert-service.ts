@@ -306,6 +306,11 @@ interface RunningFile {
   limitMs: number;
 }
 
+/** FFmpeg's arguments for a preparation's header and index read of `file` (it prints what the file holds and stops). */
+export function preparationInfoArgs(file: string): string[] {
+  return ['-hide_banner', '-nostdin', '-threads', '1', '-protocol_whitelist', 'file', '-i', file];
+}
+
 export class ConvertService {
   private jobs: ConversionJob[] = [];
   private running: Running | null = null;
@@ -1213,11 +1218,7 @@ export class ConvertService {
     running: RunningFile,
   ): Promise<{ info: MediaInfo; priorityFailed: boolean; timedOut: boolean; words: string }> {
     return new Promise((resolve) => {
-      const launched = this.preparationProcess(
-        ffmpeg,
-        ['-hide_banner', '-nostdin', '-threads', '1', '-protocol_whitelist', 'file', '-i', file],
-        true,
-      );
+      const launched = this.preparationProcess(ffmpeg, preparationInfoArgs(file), true);
       const child = launched.child;
       running.child = child;
       this.deps.children?.started(child.pid, running.tmp);
