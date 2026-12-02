@@ -4,6 +4,7 @@ import type { MediaSummary, PlaylistItemInfo } from '../../../shared/playlists';
 import type { SearchHit, SearchResult } from '../../../shared/search';
 import { isPassageId } from '../../../shared/shastra';
 import { keepRows, keepSame } from './keep-same';
+import { keepSlides } from './keep-slides';
 
 /** A playlist item, with the playlist it is in. */
 export type ShownItem = PlaylistItemInfo & { playlistId: string };
@@ -89,8 +90,9 @@ function took(id: string, doc: PresentationDoc | null): void {
   const now = useLibrary.getState();
   if (now.selectedId !== id) return;
   // The same presentation read again (each library change, every 2 s during an import) keeps the slides it has where
-  // they are the same (keep-same.ts): only a slide that changed draws its row's picture again.
-  const kept = doc && now.doc?.id === doc.id ? keepSame(now.doc, doc) : doc;
+  // they are the same (keep-same.ts), and a slide moved on by one put in or taken out as it was (keep-slides.ts): only a
+  // slide that changed draws its row's picture again.
+  const kept = doc && now.doc?.id === doc.id ? keepSlides(now.doc, keepSame(now.doc, doc)) : doc;
   const unreadId = kept ? null : id;
   if (kept === now.doc && unreadId === now.unreadId) return;
   useLibrary.setState({ doc: kept, unreadId });
