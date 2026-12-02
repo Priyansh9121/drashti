@@ -1027,6 +1027,12 @@ export type OwnOrderLookup = (
  */
 export class DbSlideSource implements SlideSource {
   private readonly cache = new Map<string, PresentationDoc | null>();
+  // One ordinary order per cached document: Next reads it repeatedly. A different document (invalidate) cannot
+  // reuse it, and alternating arrangements retain at most one order. Playlist own orders are read afresh below.
+  private readonly orders = new WeakMap<
+    PresentationDoc,
+    { arrangementId: string | null; order: PlayOrder }
+  >();
 
   constructor(
     private readonly repo: PresentationRepo,
@@ -1049,14 +1055,12 @@ export class DbSlideSource implements SlideSource {
     if (!doc) return null;
     const itemId = ownOrderItem(arrangementId);
     const own = itemId === null ? null : this.ownOrder(itemId);
-    const played =
-      itemId !== null && own?.presentationId === presentationId
-        ? itemPlayOrder(doc, own.order, itemId)
-        : playOrder(
-            doc,
-            itemId !== null || arrangementId === undefined ? doc.selectedArrangementId : arrangementId,
-          );
-    return {
+    const ownPlays = itemId !== null && own?.presentationId === presentationId;
+    const wanted = itemId !== null || arrangementId === undefined ? doc.selectedArrangementId : arrangementId;
+    const cached = this.orders.get(doc);
+    if (!ownPlays && cached?.arrangementId === wanted) return cached.order;
+    const played = ownPlays ? itemPlayOrder(doc, own.order, itemId) : playOrder(doc, wanted);
+    const order: PlayOrder = {
       arrangementId: played.arrangementId,
       slides: played.slides.map((o) => ({
         id: o.slide.id,
@@ -1070,5 +1074,7 @@ export class DbSlideSource implements SlideSource {
       transition: doc.transition,
       loop: doc.loop,
     };
+    if (!ownPlays) this.orders.set(doc, { arrangementId: wanted, order });
+    return order;
   }
 }
