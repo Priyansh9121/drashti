@@ -411,6 +411,25 @@ describe('drop feedback is drawn only where the drop will be taken (review S2 of
     stop();
   });
 
+  it('takes the mark away over a place that takes the drag and stops it there, never leaving it behind (Y04)', () => {
+    const stop = beginDragFeedback(new Node() as unknown as HTMLElement);
+    // A sound from the library over a playlist in the left list, which takes library rows: marked, and kept as the drag
+    // moves on over it (the same mark, never drawn again).
+    const node = new Over('playlist-node');
+    fire('dragover', node, true);
+    const [mark] = marks('drop');
+    fire('dragover', node, true);
+    expect(marks('drop')).toEqual([mark]);
+    // On to Music's drop place (or a wallpaper's): it takes the sound and stops its dragover there, so the window's
+    // bubble listener never hears it. Two drop marks would show, one on a playlist the drop never reaches.
+    fire('dragover', new Node(), true, true);
+    expect(marks('drop')).toEqual([]);
+    // Back over the playlist: marked again.
+    fire('dragover', node, true);
+    expect(marks('drop')).toHaveLength(1);
+    stop();
+  });
+
   it('hears nothing once the drag is over', () => {
     beginDragFeedback(new Node() as unknown as HTMLElement)();
     expect(heard).toEqual([]);

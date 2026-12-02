@@ -250,6 +250,15 @@ export function beginDragFeedback(source: HTMLElement): () => void {
     drop?.remove();
     drop = next ? feedback(next, 'drop') : null;
   };
+  // Heard before every handler (the window's capture phase): over anything but the marked target, its mark goes at
+  // once. A place that takes the drag and stops its dragover there (Music's, a wallpaper's) never reaches `over`, and
+  // left the last target's mark behind as a second, false drop mark (Y04, alpha.27).
+  const elsewhere = (event: DragEvent) => {
+    if (targetOf(event) === target) return;
+    target = null;
+    drop?.remove();
+    drop = null;
+  };
   // A drop comes only where its last dragover was taken. Heard before its target's handler, which may stop it.
   const landed = (event: DragEvent) => {
     target = targetOf(event);
@@ -257,11 +266,13 @@ export function beginDragFeedback(source: HTMLElement): () => void {
     drop = null;
     if (target) feedback(target, 'settle');
   };
+  window.addEventListener('dragover', elsewhere, true);
   window.addEventListener('dragover', over);
   window.addEventListener('drop', landed, true);
   return () => {
     lift?.remove();
     drop?.remove();
+    window.removeEventListener('dragover', elsewhere, true);
     window.removeEventListener('dragover', over);
     window.removeEventListener('drop', landed, true);
   };
