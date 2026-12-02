@@ -11,9 +11,10 @@ import { askInOwnPage, type HevcPage } from './hevc-page';
  * answer is the last.
  */
 
-const { calls, page, logged, shut, events } = vi.hoisted(() => ({
+const { calls, page, hevc, logged, shut, events } = vi.hoisted(() => ({
   calls: [] as string[],
   page: { decode: (): Promise<unknown> => Promise.resolve(null) },
+  hevc: { kinds: (): Promise<unknown> => Promise.resolve(null) },
   logged: [] as string[],
   shut: { count: 0 },
   events: new Map<string, () => void>(),
@@ -52,7 +53,7 @@ vi.mock('electron', () => ({
 vi.mock('./plays-hevc', () => ({
   askHevcQuestions: () => {
     calls.push('codec questions');
-    return { answer: Promise.resolve(true), kinds: Promise.resolve(null) };
+    return { answer: Promise.resolve(true), kinds: hevc.kinds() };
   },
 }));
 
@@ -126,6 +127,32 @@ describe('the HEVC page asks the decode question', () => {
     });
     expect(decodeHardware.now).toBeNull();
   });
+  it('asks it only once HEVC’s other kinds are said, never beside them (mount’s NIT 2)', async () => {
+    let sayKinds: (kinds: unknown) => void = () => undefined;
+    hevc.kinds = () =>
+      new Promise((resolve) => {
+        sayKinds = resolve;
+      });
+    try {
+      const decode = held();
+      const probe = open();
+      expect(await probe.answer).toBe(true);
+      await new Promise((resolve) => setTimeout(resolve, 20));
+      // The CSP and the HEVC questions only, while the kinds are out.
+      expect(calls).toHaveLength(3);
+      expect(calls[2]).toBe('codec questions');
+      sayKinds(null);
+      await decode.asked;
+      expect(calls[3]).toBe(DECODE_HARDWARE_SCRIPT);
+      decode.release('placeholder: something else');
+      await vi.waitFor(() => {
+        expect(shut.count).toBe(1);
+      });
+    } finally {
+      hevc.kinds = () => Promise.resolve(null);
+    }
+    expect(decodeHardware.now).toBeNull();
+  });
   it('is not known when the page is closed on quit, or its process goes, while the question is out', async () => {
     const ends: ((probe: HevcPage) => void)[] = [
       (probe) => {
@@ -145,8 +172,8 @@ describe('the HEVC page asks the decode question', () => {
       end(probe);
       expect(shut.count).toBe(1);
       expect(decodeHardware.now).toBeNull();
-      // What a page being closed may still say is never an answer; the page is not closed twice.
-      decode.release(null);
+      // What a page being closed may still say is never the run's answer (mount's NIT 1); the page is not closed twice.
+      decode.release([false, false, false, false, false, false, false]);
       await new Promise((resolve) => setTimeout(resolve, 0));
       expect(shut.count).toBe(1);
       expect(decodeHardware.now).toBeNull();
