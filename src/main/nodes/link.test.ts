@@ -1,23 +1,34 @@
 import type { RateLimiter } from '../network/limits';
 import { createHash } from 'node:crypto';
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { createReadStream, mkdtempSync, type ReadStream, rmSync, writeFileSync } from 'node:fs';
+import type * as NodeFs from 'node:fs';
+import { request, type Server } from 'node:https';
+import type { Socket } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import WebSocket from 'ws';
 import { ENGINE_STATE_VERSION, initialEngineState } from '../../shared/engine/state';
 import type { NodeHealth, ToNode } from '../../shared/nodes';
-import { NODE_PROTOCOL, versionMismatch } from '../../shared/nodes';
+import { NODE_PATHS, NODE_PROTOCOL, versionMismatch } from '../../shared/nodes';
 import {
   LinkClient,
   openMediaFromMain,
   pairWithMain,
+  pinnedTls,
   postReportToMain,
   type PinnedMain,
 } from '../node-mode/link-client';
 import { makeIdentity } from './certificate';
 import { hashToken } from '../network/tokens';
 import { byteRange, type LinkHost, LinkServer } from './link-server';
+
+// The files Main opens for a node, seen by the test (a node gone before its file is sent); otherwise as
+// they are.
+vi.mock('node:fs', async (original) => {
+  const fs = await original<typeof NodeFs>();
+  return { ...fs, createReadStream: vi.fn(fs.createReadStream) };
+});
 
 /*
  * The node link end to end on this computer: Main's server and a node's
@@ -364,6 +375,62 @@ describe('the node link', () => {
     });
     expect(host.reports).toHaveLength(1);
   });
+});
+
+// Main may take a moment to find a media file (its library). A node gone by then has nothing to be sent, and
+// the file must not be opened: the answer's close has passed before Main could listen for it (alpha.27
+// pipeclose; n4's stream sweep, hardening's NIT-2).
+it('opens no media file for a node that went away while Main found it', async () => {
+  const { port, host, server: s } = await start();
+  const file = join(dir, 'placeholder.bin');
+  s.setOffer({ code: '482913', expiresAt: Date.now() + 60_000 });
+  const paired = await pair(port, '482913');
+  if (!paired.ok) throw new Error(paired.message);
+  s.setNodes([{ id: paired.node.id, name: paired.node.name, tokenHash: host.kept[0]?.tokenHash ?? '' }]);
+  const find = host.mediaFile;
+  const wait: { asked?: () => void; done?: () => void } = {};
+  const asked = new Promise<void>((resolve) => {
+    wait.asked = resolve;
+  });
+  host.mediaFile = (id) => {
+    wait.asked?.();
+    return new Promise((resolve) => {
+      wait.done = () => {
+        resolve(find(id));
+      };
+    });
+  };
+  const listener = Reflect.get(s, 'server') as Server;
+  const accepted = new Promise<Socket>((resolve) => listener.once('connection', resolve));
+  const req = request({
+    host: '127.0.0.1',
+    port,
+    path: `${NODE_PATHS.media}placeholder-media`,
+    method: 'GET',
+    headers: { Authorization: `Bearer ${paired.token}` },
+    agent: false,
+    ...pinnedTls(paired.main, '127.0.0.1'),
+  });
+  req.on('error', () => undefined);
+  req.end();
+  const socket = await accepted;
+  const gone = new Promise<void>((resolve) => socket.once('close', () => resolve()));
+  await asked;
+  // The node goes away while Main finds the file, and Main sees it go.
+  req.destroy();
+  await gone;
+  wait.done?.();
+  // Main's answer to a file found runs before anything later in this turn.
+  await new Promise((resolve) => setImmediate(resolve));
+  try {
+    expect(vi.mocked(createReadStream).mock.calls.filter(([path]) => path === file)).toEqual([]);
+  } finally {
+    // Opened anyway (before the fix): closed here, so the folder can go.
+    const reads = vi.mocked(createReadStream).mock;
+    for (const [i, [path]] of reads.calls.entries()) {
+      if (path === file) (reads.results[i]?.value as ReadStream | undefined)?.destroy();
+    }
+  }
 });
 
 it('keeps a place for a paired node while new node feeds await pairing', async () => {
