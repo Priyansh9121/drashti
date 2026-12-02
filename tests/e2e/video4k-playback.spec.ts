@@ -15,7 +15,7 @@ import {
   setUpScreen,
 } from './helpers';
 import { testFfmpeg } from './stream-helpers';
-import { dispatch } from './time-bar-helpers';
+import { backgroundTiming, dispatch, type Timing } from './time-bar-helpers';
 
 /*
  * Owner item 6 (successor scope, video4k): a downloaded 4K or larger-than-1080p video lags in Drashti. This spec
@@ -292,15 +292,38 @@ interface Played {
   seekLog?: { atMs: number; fromS: number; toS: number; tookMs: number }[];
   /** Each wait for data: when, where (s), and how long until it played again. */
   waitLog?: { atMs: number; atS: number; forMs: number }[];
+  /**
+   * How far the frame on screen was from where the engine's clock says (ms, + ahead), sampled at each of the page's
+   * frames (freezes included): |offset| median, 95th percentile and worst, the signed median, and the share of samples
+   * further out than 100 ms and than 250 ms (a picture's jump point, shared/media.ts PICTURE_LIMITS).
+   */
+  sync?: {
+    samples: number;
+    medianMs: number;
+    p95Ms: number;
+    maxMs: number;
+    signedMedianMs: number;
+    over100Pct: number;
+    over250Pct: number;
+  };
 }
 
 /**
- * Measure the background video `selector` for `ms` in the page: its frames and the page's, and (with `inputs`) the
- * time from each keydown to the page's next frame and the Event Timing durations.
+ * Measure the background video `selector` for `ms` in the page: its frames and the page's, how far the frame on screen
+ * is from the engine's clock (`timing`, worked out as every screen does: shared/media.ts playbackPosition, as
+ * time-bar-helpers.ts offsetOf), and (with `inputs`) the time from each keydown to the page's next frame and the Event
+ * Timing durations.
  */
-function measure(page: Page, selector: string, fps: number, ms: number, inputs: boolean): Promise<Played> {
+function measure(
+  page: Page,
+  selector: string,
+  fps: number,
+  ms: number,
+  inputs: boolean,
+  timing: Timing,
+): Promise<Played> {
   return page.evaluate(
-    async ({ selector, fps, ms, inputs }) => {
+    async ({ selector, fps, ms, inputs, timing }) => {
       const v = document.querySelector<HTMLVideoElement>(selector);
       if (!v) return { found: false };
       const q0 = v.getVideoPlaybackQuality();
@@ -374,6 +397,20 @@ function measure(page: Page, selector: string, fps: number, ms: number, inputs: 
           buffered: false,
         } as PerformanceObserverInit);
       }
+      // Where the frame on screen is against where the engine's clock says it should be now (s, + ahead).
+      const offsets: number[] = [];
+      const offsetNow = (): number | null => {
+        if (!Number.isFinite(v.duration)) return null;
+        const from0 = Math.min(v.duration, (timing.clip?.startMs ?? 0) / 1000);
+        const to0 = Math.min(v.duration, (timing.clip?.endMs ?? v.duration * 1000) / 1000);
+        const len = to0 - from0;
+        const from = timing.seek ? Math.min(to0, Math.max(from0, timing.seek.toMs / 1000)) : from0;
+        const elapsed = (Date.now() - (timing.seek ? timing.seek.at : timing.startedAt)) / 1000;
+        const want =
+          timing.loop && len > 0 ? from0 + ((from - from0 + elapsed) % len) : Math.min(from + elapsed, to0);
+        const off = shown - want;
+        return timing.loop && len > 0 ? ((((off + len / 2) % len) + len) % len) - len / 2 : off;
+      };
       const drawn: number[] = [];
       const start = performance.now();
       await new Promise<void>((resolve) => {
@@ -381,6 +418,8 @@ function measure(page: Page, selector: string, fps: number, ms: number, inputs: 
         const guard = setTimeout(() => resolve(), ms + 1000);
         const tick = (t: number) => {
           drawn.push(t);
+          const off = offsetNow();
+          if (off !== null) offsets.push(off);
           if (t - start >= ms) {
             clearTimeout(guard);
             resolve();
@@ -422,6 +461,12 @@ function measure(page: Page, selector: string, fps: number, ms: number, inputs: 
       const presented = first && last ? last.presented - first.presented : 0;
       const expected = (span / 1000) * fps;
       const pageGaps = drawn.slice(1).map((t, i) => t - (drawn[i] ?? t));
+      const away = offsets.map((o) => Math.abs(o)).sort((a, b) => a - b);
+      const signed = [...offsets].sort((a, b) => a - b);
+      const at = (list: number[], q: number) =>
+        list[Math.min(list.length - 1, Math.floor(q * list.length))] ?? 0;
+      const share = (over: number) =>
+        away.length > 0 ? Math.round((away.filter((o) => o > over).length / away.length) * 1000) / 10 : 0;
       return {
         found: true,
         visibility: document.visibilityState,
@@ -446,9 +491,18 @@ function measure(page: Page, selector: string, fps: number, ms: number, inputs: 
         eventDurations: durations,
         seekLog,
         waitLog,
+        sync: {
+          samples: away.length,
+          medianMs: Math.round(at(away, 0.5) * 1000),
+          p95Ms: Math.round(at(away, 0.95) * 1000),
+          maxMs: Math.round((away.at(-1) ?? 0) * 1000),
+          signedMedianMs: Math.round(at(signed, 0.5) * 1000),
+          over100Pct: share(0.1),
+          over250Pct: share(0.25),
+        },
       };
     },
-    { selector, fps, ms, inputs },
+    { selector, fps, ms, inputs, timing },
   );
 }
 
@@ -581,11 +635,14 @@ test('4K and larger-than-1080p video: decoders, frames and the operator window, 
         const livePlays = await playing(win, LIVE_VIDEO(id));
         const screenPlays = screen ? await playing(screen, SCREEN_VIDEO(id)) : null;
         await letTimePass(win, SETTLE_MS, 'it plays this long before the measured window');
+        const timing = await backgroundTiming(win);
         const cpu0 = await cpuNow(app);
         const t0 = Date.now();
         const [live, onScreen] = await Promise.all([
-          measure(win, LIVE_VIDEO(id), clip.fps, MEASURE_MS, true),
-          screen ? measure(screen, SCREEN_VIDEO(id), clip.fps, MEASURE_MS, false) : Promise.resolve(null),
+          measure(win, LIVE_VIDEO(id), clip.fps, MEASURE_MS, true, timing),
+          screen
+            ? measure(screen, SCREEN_VIDEO(id), clip.fps, MEASURE_MS, false, timing)
+            : Promise.resolve(null),
           presses(win, MEASURE_MS),
         ]);
         const cpu1 = await cpuNow(app);
