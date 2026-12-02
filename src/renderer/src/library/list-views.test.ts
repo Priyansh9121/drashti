@@ -37,7 +37,14 @@ describe('a filter is a view of its own for the lists’ structural motion (revi
   });
 
   it('makes Media’s From the drop folder filter another view', () => {
-    expect(mediaView(true)).not.toBe(mediaView(false));
-    expect(mediaView(false)).toBe(mediaView(false));
+    expect(mediaView(true, 3)).not.toBe(mediaView(false, 3));
+    expect(mediaView(false, 3)).toBe(mediaView(false, 3));
+  });
+
+  it('keeps Media in its whole view while nothing from the drop folder is left, as the list then shows all of it', () => {
+    // shownMedia (library-store.ts) shows every item once none came from the drop folder, the switch still on: the
+    // last such item deleted, or the switch left on until a first drop (hardening's N1 on s60-motion-s).
+    expect(mediaView(true, 0)).toBe(mediaView(false, 0));
+    expect(mediaView(true, 1)).not.toBe(mediaView(true, 0));
   });
 });
