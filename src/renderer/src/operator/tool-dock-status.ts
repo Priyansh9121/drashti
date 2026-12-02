@@ -140,7 +140,7 @@ export function projectToolStatuses(
     if (permission !== null) inputParts.push(permission);
     add(
       'video-inputs',
-      permission !== null || (inputOnAudience && input.stoppedCurrentInput) ? 'attention' : 'running',
+      permission !== null || input.stoppedCurrentInput ? 'attention' : 'running',
       `Video inputs: ${inputParts.join('; ')}`,
     );
   }
