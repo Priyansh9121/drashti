@@ -277,12 +277,15 @@ jobs:
           TEMP: ${{ runner.temp }}
           TMP: ${{ runner.temp }}
         run: node scripts/disk-note.mjs "after the end-to-end tests"
+      # TEMP and TMP as for the full run's unit tests (above), so a quick check's unit files write where the gate's do.
       - name: Unit quick check (the files named, each run as many times as asked; Session 16)
         if: env.QUICK == 'true' && inputs.unit != ''
         shell: bash
         env:
           UNIT: ${{ inputs.unit }}
           REPEAT: ${{ inputs.repeat }}
+          TEMP: ${{ runner.temp }}
+          TMP: ${{ runner.temp }}
         run: |
           files=()
           for f in $UNIT; do
