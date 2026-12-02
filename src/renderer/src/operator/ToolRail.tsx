@@ -10,6 +10,13 @@ import { TOOL_BY_ID } from './live-tools';
 const RAIL_PAD = 4;
 const RAIL_TOOL = 32;
 export const RAIL_STEP = RAIL_TOOL + 2;
+/**
+ * The least room the steps show in: the two of them (IconButton `sm`, 28 px, each in a strip of its own) and one whole
+ * tool between them with the padding above it, 92 px. LIVE stands down to a 65 px rail (Depth at its 140 px rest, the
+ * status line on two rows), where two steps would leave 9 px and no tool whole; under this the rail keeps its wheel,
+ * its keys and reveal as it had them (ui3-help-rail's M1).
+ */
+const STEPS_FLOOR = 2 * 28 + RAIL_PAD + RAIL_TOOL;
 
 /** What the rail's two steps do now (alpha.27, N02): drawn at all, and each one able to move the rail. */
 export interface RailSteps {
@@ -25,6 +32,7 @@ const NO_STEPS: RailSteps = { show: false, up: false, down: false };
  * gives the rail (`room`: the column around the scroller and its steps, whose height never depends on whether they are
  * drawn, so drawing them cannot take them away again), how far it is scrolled (`top`) and how much of it is seen
  * (`seen`). Only while LIVE stands does the rail scroll on its own; otherwise the whole column scrolls, with its bar.
+ * Never where they would leave no whole tool between them (STEPS_FLOOR): that too is the room's alone.
  */
 export function railSteps(m: {
   standing: boolean;
@@ -33,7 +41,7 @@ export function railSteps(m: {
   top: number;
   seen: number;
 }): RailSteps {
-  if (!m.standing || m.tools <= m.room) return NO_STEPS;
+  if (!m.standing || m.tools <= m.room || m.room < STEPS_FLOOR) return NO_STEPS;
   return { show: true, up: m.top > 0.5, down: m.top + m.seen < m.tools - 0.5 };
 }
 
@@ -200,7 +208,8 @@ export function ToolRail({
         data-space-next=""
         // While LIVE stands it scrolls up and down on its own, with no bar of its own: Windows' thin bar (11 px) would leave
         // 22 px across the 40 px rail for its 32 px buttons, and it would scroll sideways (CI run 46808692068). The wheel,
-        // a drag on a trackpad and the arrow keys (reveal) still scroll it, and so do its two steps while it overflows.
+        // a drag on a trackpad and the arrow keys (reveal) still scroll it, and so do its two steps while it overflows with
+        // room for them.
         // In its column it fills the dock's height as it did beside the drawer (its edge runs the whole way down).
         className={`flex w-10 shrink-0 flex-col items-center gap-0.5 border-r border-line px-[3px] py-1 ${standing ? 'min-h-0 flex-1 overflow-y-auto [scrollbar-width:none]' : 'grow'}`}
         onKeyDown={keys}
