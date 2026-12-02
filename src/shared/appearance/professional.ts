@@ -9,7 +9,8 @@ import type { Appearance } from './appearances';
  *
  * Every value is written out, including the zones: no colour work at window-open or on an appearance change.
  * The ordinary Appearance preview, persistence and forced-colour rules apply. No motion, drawing kind, font,
- * size or placement is introduced here; Depth remains Follow-only. State and editor meanings are unchanged.
+ * size or placement is introduced here; Depth's columns keep these palettes, as for every appearance. State and
+ * editor meanings are unchanged.
  */
 export const PROFESSIONAL_APPEARANCES: readonly Appearance[] = [
   {
