@@ -125,3 +125,44 @@ describe('a progress bar in forced colours (F5)', () => {
     expect(done['background-color']).toBe('Highlight');
   });
 });
+
+/*
+ * F6 · the time bar: its rail, the part played, the dimmed parts outside the start and end points, the points and the
+ * markers were backgrounds alone, so only the head stayed, a hollow ring on nothing. In forced colours the rail is the
+ * theme's ground inside an edge of its text colour; the part played is its highlight, the parts outside the points its
+ * grey; the points and markers its text colour; the head a dot of its text colour edged in its ground.
+ */
+describe('the time bar in forced colours (F6)', () => {
+  const rules = forcedRules('ui/time-bar-forced-colors.css');
+  sheetChecks('ui/TimeBar.tsx', 'ui/time-bar-forced-colors.css', rules);
+
+  it('names its rail, the parts outside its points, the part played and its head', () => {
+    const tsx = read('ui/TimeBar.tsx');
+    const hooks = [...tsx.matchAll(/data-time-bar="([a-z]+)"/gu)].map((m) => m[1]);
+    expect(hooks).toEqual(['rail', 'outside', 'outside', 'played', 'head']);
+    // The points and markers, beside the rail, have their names already.
+    expect(tsx).toMatch(/data-point=\{point\.which\}/u);
+    expect(tsx).toMatch(/data-marker=\{m\.id\}/u);
+  });
+
+  it('draws each part in its own system colour, kept out of the Canvas', () => {
+    const parts = {
+      rail: block(rules, "[data-time-bar='rail']"),
+      outside: block(rules, "[data-time-bar='outside']"),
+      played: block(rules, "[data-time-bar='played']"),
+      'points and markers': block(rules, "[data-time-bar='rail'] ~ :is([data-point], [data-marker])"),
+      head: block(rules, "[data-time-bar='head']"),
+    };
+    for (const [part, decls] of Object.entries(parts))
+      expect(decls['forced-color-adjust'], `${part}: kept out of the Canvas`).toBe('none');
+    expect(parts.rail['background-color']).toBe('Canvas');
+    expect(parts.rail['outline'], 'the rail’s edge, outside it, so the parts inside never cover it').toBe(
+      '1px solid CanvasText',
+    );
+    expect(parts.outside['background-color']).toBe('GrayText');
+    expect(parts.played['background-color']).toBe('Highlight');
+    expect(parts['points and markers']['background-color']).toBe('CanvasText');
+    expect(parts.head['background-color']).toBe('CanvasText');
+    expect(parts.head['border-color'], 'the head stands off the highlight it sits on').toBe('Canvas');
+  });
+});
