@@ -161,7 +161,9 @@ describe('Next while a playlist’s crossfade is sent but not begun (nextskip27;
       if (paused)
         expect(x.engine.dispatch({ type: 'pausePlaying', playing: { layer: 'background' } }).ok).toBe(true);
       expect(x.engine.dispatch({ type: 'goLive', presentationId: 'p1', slideIndex: 0 }).ok).toBe(true);
-      expect(x.engine.current.videoCrossfade, 'the crossfade not begun stays under it').toMatchObject({ at: AT });
+      expect(x.engine.current.videoCrossfade, 'the crossfade not begun stays under it').toMatchObject({
+        at: AT,
+      });
       expect(x.engine.dispatch({ type: 'next' }).ok).toBe(true);
       expect(x.engine.current.live).toMatchObject({ presentationId: 'p1', slideIndex: 1 });
     });
@@ -171,7 +173,9 @@ describe('Next while a playlist’s crossfade is sent but not begun (nextskip27;
       x.advance(15_000);
       if (paused)
         expect(x.engine.dispatch({ type: 'pausePlaying', playing: { layer: 'background' } }).ok).toBe(true);
-      expect(x.engine.dispatch({ type: 'cueNext', presentationId: 'p1', label: 'Placeholder cue' }).ok).toBe(true);
+      expect(x.engine.dispatch({ type: 'cueNext', presentationId: 'p1', label: 'Placeholder cue' }).ok).toBe(
+        true,
+      );
       expect(x.engine.current.cue?.presentationId).toBe('p1');
       expect(x.engine.current.videoCrossfade, 'the crossfade has not begun').toMatchObject({ at: AT });
       expect(x.engine.dispatch({ type: 'next' }).ok).toBe(true);
