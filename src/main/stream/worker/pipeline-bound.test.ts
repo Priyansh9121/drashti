@@ -404,4 +404,28 @@ describe('a place not on air 30 s after its try started (S02)', () => {
     expect(watched).toBeGreaterThanOrEqual(0);
     expect(bound).toBeGreaterThan(watched);
   });
+
+  it('a try let go that says its last words after the next try started does not give the next try its reason (N1, review3)', async () => {
+    const run = await goLive();
+    const encoder = run.encoders()[0];
+    await keyframe(encoder);
+    await run.wait(BOUND);
+    const first = run.try(1, 0);
+    expect(run.live().message).toBe(`${W2('YouTube')} Trying again in 1 s (try 1).`);
+    // The next try starts a second later, and has its keyframe.
+    await run.wait(1000);
+    expect(run.tries()).toHaveLength(2);
+    encoder?.stdout.write(cluster(31_000, true));
+    await turn();
+    // Only then does the try let go end, before it would be stopped, with words of its own; they are still logged.
+    const late = '[rtmp @ 0x0] Cannot read RTMP handshake response';
+    await ends(first, `${late}\n`);
+    expect(run.logs).toContain(`warn [connection] ${late}`);
+    expect(run.retries()).toHaveLength(1);
+    // The next try never opens, and says nothing: its reason is its own.
+    await run.wait(BOUND);
+    expect(run.try(1, 1).stdin.writableEnded).toBe(true);
+    expect(run.retries().at(-1)).toBe(`warn ${W2('YouTube')} Trying again in 2 s`);
+    expect(run.live().message).toBe(`${W2('YouTube')} Trying again in 2 s (try 2).`);
+  });
 });
