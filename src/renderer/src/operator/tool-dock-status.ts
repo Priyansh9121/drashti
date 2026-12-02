@@ -16,8 +16,6 @@ export interface ToolDockStatusFacts {
   };
   lowerThirdShown: boolean;
   chat: { available: boolean; unreadCount: number; hasError: boolean };
-  window: 'off' | 'showing' | 'gone';
-  link: 'off' | 'connecting' | 'playing' | 'reconnecting' | 'wallpaper' | 'ended';
   input: {
     onAudience: boolean;
     /** Already matched to the current input by the canonical adapter; no IDs enter this API. */
@@ -67,8 +65,6 @@ export function emptyToolDockFacts(): ToolDockStatusFacts {
     },
     lowerThirdShown: false,
     chat: { available: false, unreadCount: 0, hasError: false },
-    window: 'off',
-    link: 'off',
     input: { onAudience: false, stoppedCurrentInput: false, access: 'unread' },
     pipShown: false,
     midi: { access: 'off', configured: false, connected: false, learning: false, hasProblem: false },
@@ -159,36 +155,6 @@ export function projectToolStatuses(
       `Chat: ${[unread, facts.chat.hasError ? 'needs attention' : null].filter((part) => part !== null).join('; ')}`,
       chatCount > 0 ? (chatCount > 99 ? '99+' : String(chatCount)) : undefined,
     );
-  }
-
-  switch (facts.window) {
-    case 'off':
-      break;
-    case 'showing':
-      add('show-a-window', 'running', 'Show a Window: showing');
-      break;
-    case 'gone':
-      add('show-a-window', 'attention', 'Show a Window: last picture held, window closed or hidden');
-      break;
-  }
-  switch (facts.link) {
-    case 'off':
-      break;
-    case 'connecting':
-      add('show-a-stream-link', 'pending', 'Show a Stream Link: connecting');
-      break;
-    case 'playing':
-      add('show-a-stream-link', 'running', 'Show a Stream Link: playing');
-      break;
-    case 'reconnecting':
-      add('show-a-stream-link', 'attention', 'Show a Stream Link: reconnecting, last picture held');
-      break;
-    case 'wallpaper':
-      add('show-a-stream-link', 'attention', 'Show a Stream Link: Wallpaper shown, still reconnecting');
-      break;
-    case 'ended':
-      add('show-a-stream-link', 'attention', 'Show a Stream Link: ended');
-      break;
   }
 
   const midi = facts.midi;

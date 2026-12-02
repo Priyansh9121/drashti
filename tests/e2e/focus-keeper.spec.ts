@@ -306,8 +306,6 @@ const TOOL_TAB_CONTROLS: Record<ExpectedLiveTool, readonly LiveTabFixtureControl
     { key: 'lower-third-studio', selector: '[data-testid="lower-third-studio"]' },
     { key: 'lower-third-new', selector: '[data-testid="lower-third-new"]' },
   ],
-  'show-a-window': [{ key: 'show-a-window', selector: '[data-testid="show-a-window"]' }],
-  'show-a-stream-link': [{ key: 'show-a-stream-link', selector: '[data-testid="show-a-stream-link"]' }],
   'video-inputs': [{ key: 'add-video-input', selector: '[data-testid="add-video-input"]' }],
   'picture-in-picture': [{ key: 'pip-open', selector: '[data-testid="pip-open"]' }],
   'qr-code': [{ key: 'qr-code-open', selector: '[data-testid="qr-code-open"]' }],
@@ -382,7 +380,7 @@ async function liveTabIdentities(
 
 for (const help of [false, true])
   for (const tool of EXPECTED_LIVE_TOOLS)
-    test(`Pro Mode${help ? ' with Help on' : ''}, ${tool.name} selected, at 1024 × 645 and 1410 × 900: every native Tab stop and all thirteen roving triggers keep their complete focus rings`, async () => {
+    test(`Pro Mode${help ? ' with Help on' : ''}, ${tool.name} selected, at 1024 × 645 and 1410 × 900: every native Tab stop and all eleven roving triggers keep their complete focus rings`, async () => {
       test.setTimeout(150_000);
       const { app } = await launchApp();
       try {

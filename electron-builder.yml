@@ -107,7 +107,6 @@ extraResources:
       - screenshots/manual-qr.png
       - screenshots/manual-report-problem.png
       - screenshots/manual-sound-picture.png
-      - screenshots/manual-stream-link.png
       - screenshots/manual-timers.png
       - screenshots/manual-video-out.png
       - screenshots/manual-window.png
@@ -178,7 +177,6 @@ extraResources:
       - screenshots/video-timeline.png
       - screenshots/wallpapers.png
       - screenshots/what-is-this.png
-      - screenshots/window-picker.png
       - screenshots/zoom-window.png
 # Electron's fuses (Sessions 31–36, REL-7): a packaged Drashti never runs as Node (ELECTRON_RUN_AS_NODE),
 # never reads NODE_OPTIONS and never takes --inspect; its pages are file://, so file:// keeps its privileges.

@@ -1246,11 +1246,7 @@ export function startNode(deps: NodeAppDeps): NodeAppHandle {
   handle(IPC.media.noPicture, (event, mediaId, startedAt) =>
     tellMain(event.sender.id, mediaId, startedAt, NO_PICTURE, ''),
   );
-  // Another app's window as the background (Session 48) is on Main's computer: a node's screens never show
-  // it, and keep the rest of the show.
-  handle(IPC.liveWindow.ask, () => false);
-  handle(IPC.liveWindow.ended, () => null);
-  // So is a video input (Session 50): a camera on Main's computer. A node's session never gives a page a camera
+  // A video input (Session 50) is a camera on Main's computer. A node's session never gives a page a camera
   // (no camera rule: windows/security.ts), so its screens never show one, and keep the rest of the show.
   handle(IPC.videoInputs.list, () => ({ inputs: [] }));
   handle(IPC.videoInputs.access, () => 'denied' as const);

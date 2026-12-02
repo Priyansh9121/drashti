@@ -179,22 +179,6 @@ export const PANEL_HELP = {
     guide: '**Audio.** In the right column',
   },
   // Each tool's own section under LIVE (alpha.22: More tools went), in their order there.
-  showwindow: {
-    title: 'Show a Window',
-    chapter: 'tools',
-    feature: 'Show a Window',
-    doc: 'operator',
-    text: 'Another app’s open window (a Zoom meeting, say), live on the hall’s screens as the background. Open that window first, then press Show a Window… and choose it by its name and its small live picture; nothing goes up until Show on the screens.',
-    guide: 'Open the **Show a Window** section',
-  },
-  streamlink: {
-    title: 'Show a Stream Link',
-    chapter: 'tools',
-    feature: 'Show a Stream Link',
-    doc: 'operator',
-    text: 'Another mandir’s live webcast, from an HLS link or a YouTube live stream’s link, on this computer’s hall screens as the background, with its sound in the hall. Press Show a Stream Link…, paste the link and press Show on the screens; Drashti’s own stream shows the Wallpaper while it is up.',
-    guide: 'Open the **Show a Stream Link** section',
-  },
   videoinputs: {
     title: 'Video inputs',
     chapter: 'tools',
@@ -208,7 +192,7 @@ export const PANEL_HELP = {
     chapter: 'tools',
     feature: 'Picture in Picture',
     doc: 'operator',
-    text: 'Something small in a corner of the hall’s screens while the main picture carries on: the slides, a video input, a picture or video, or another app’s window. Press Picture in Picture…, choose what goes in the box, where it sits and its size, then press Show in the box.',
+    text: 'Something small in a corner of the hall’s screens while the main picture carries on: the slides, a video input, or a picture or video. Press Picture in Picture…, choose what goes in the box, where it sits and its size, then press Show in the box.',
     guide: 'Open the **Picture in Picture** section',
   },
   qrcode: {

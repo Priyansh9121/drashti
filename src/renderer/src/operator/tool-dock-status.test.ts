@@ -38,8 +38,6 @@ function allRunningFacts(): ToolDockStatusFacts {
   Object.assign(facts.chat, { available: true, unreadCount: 130 });
   facts.timers.runningCount = 2;
   facts.lowerThirdShown = true;
-  facts.window = 'showing';
-  facts.link = 'playing';
   facts.input.onAudience = true;
   facts.pipShown = true;
   Object.assign(facts.midi, { access: 'on', configured: true, connected: true });
@@ -126,27 +124,10 @@ describe('tool status facts without content or commands', () => {
     }
   });
 
-  it.each([
-    ['showing', 'running', /Show a Window.*showing/iu],
-    ['gone', 'attention', /Show a Window.*last picture.*held/iu],
-  ] as const)('preserves the window state %s', (state, tone, words) => {
-    const status = onlyStatus((facts) => {
-      facts.window = state;
-    });
-    expect(status).toMatchObject({ toolId: 'show-a-window', tone, private: false });
-    expect(status.label).toMatch(words);
-  });
-
   it('does not turn an unavailable engine drawing snapshot into a positive output claim', () => {
     const facts = allRunningFacts();
     facts.engineAvailable = false;
-    expect(projectToolStatuses(facts).map((status) => status.toolId)).toEqual([
-      'chat',
-      'show-a-window',
-      'show-a-stream-link',
-      'midi',
-      'osc',
-    ]);
+    expect(projectToolStatuses(facts).map((status) => status.toolId)).toEqual(['chat', 'midi', 'osc']);
     // Permission can be known independently of the engine snapshot; no input is claimed to be on the audience.
     facts.input.access = 'denied';
     const input = projectToolStatuses(facts).find((status) => status.toolId === 'video-inputs');
@@ -165,20 +146,6 @@ describe('tool status facts without content or commands', () => {
       ['midi', 'attention', false],
       ['osc', 'attention', false],
     ]);
-  });
-
-  it.each([
-    ['connecting', 'pending', /Show a Stream Link.*connecting/iu],
-    ['playing', 'running', /Show a Stream Link.*playing/iu],
-    ['reconnecting', 'attention', /Show a Stream Link.*reconnecting/iu],
-    ['wallpaper', 'attention', /Show a Stream Link.*Wallpaper.*reconnecting/iu],
-    ['ended', 'attention', /Show a Stream Link.*ended/iu],
-  ] as const)('preserves the stream-link state %s', (state, tone, words) => {
-    const status = onlyStatus((facts) => {
-      facts.link = state;
-    });
-    expect(status).toMatchObject({ toolId: 'show-a-stream-link', tone, private: false });
-    expect(status.label).toMatch(words);
   });
 
   it('shows a retained input with stopped-picture attention without calling unknown permission a refusal', () => {
@@ -254,8 +221,6 @@ describe('tool status facts without content or commands', () => {
       'chat',
       'timers',
       'lower-thirds',
-      'show-a-window',
-      'show-a-stream-link',
       'video-inputs',
       'picture-in-picture',
       'midi',

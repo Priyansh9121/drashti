@@ -101,18 +101,6 @@ export interface RemoteInputs {
   cameras: string[] | null;
 }
 
-/**
- * Another app's window on the computer, as a Remote reads it (Session 54): its id in the list just made, and its
- * name. Never a picture of it: a phone chooses by name, and what is on the computer's screen stays there.
- */
-export interface RemoteWindow {
-  id: string;
-  name: string;
-}
-
-export type RemoteWindows =
-  { ok: true; windows: RemoteWindow[] } | { ok: false; reason: 'permission' | 'unlisted'; message: string };
-
 /** The most camera names a computer's window reports, each as long as a device name is kept. */
 export const CAMERA_NAMES_MAX = 64;
 
@@ -137,10 +125,6 @@ export const CAMERAS_NOT_LISTED =
 /** macOS's or Windows' camera setting is answered at the computer, never from a phone. */
 export const CAMERA_AT_COMPUTER =
   'Drashti may not use the cameras on its computer yet. On the Drashti computer: Library, Media, Add a Video Input… asks for the camera, or says where to turn it on.';
-
-/** macOS's Screen Recording is answered at the computer, never from a phone. */
-export const SCREEN_RECORDING_AT_COMPUTER =
-  'macOS has not let Drashti see other apps’ windows. On the Drashti computer: Library, Media, Show a Window… says how to turn on Screen Recording for Drashti.';
 
 /**
  * MIDI as a Remote reads it (GET /api/v1/midi, Session 54): the controller's settings, the computer's MIDI devices as

@@ -9,7 +9,6 @@ vi.mock('../engine/engine-store', () => ({
 vi.mock('../render/playback', () => ({
   startPlayback: vi.fn(() => Object.assign(vi.fn(), { resync: vi.fn() })),
 }));
-vi.mock('./link-sound', () => ({ startLinkSound: vi.fn() }));
 
 const hall: AudioDevice = { id: 'placeholder-hall', label: 'Placeholder hall output' };
 const other: AudioDevice = { id: 'placeholder-other', label: 'Placeholder other output' };

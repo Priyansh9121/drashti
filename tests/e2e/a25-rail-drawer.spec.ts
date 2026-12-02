@@ -13,7 +13,7 @@ import { CI_WINDOW, sizeOperatorWindow } from './window-size';
 import { KIRTAN, PLAYLIST, setUpPlaceholderShow } from './placeholder-show';
 
 // Current-product red: these assertions target the production operator window, never an injected fixture UI.
-test('Pro has thirteen real tools beside LIVE and exactly one selected body after every switch', async () => {
+test('Pro has eleven real tools beside LIVE and exactly one selected body after every switch', async () => {
   const { app } = await launchApp();
   try {
     const win = await operatorPage(app);
@@ -48,17 +48,15 @@ for (const motion of ['calm', 'lively'] as const)
       ).toEqual({ ok: true });
       await expect(win.locator('html')).toHaveAttribute('data-chip', 'yes');
       await expect(win.locator('html')).toHaveAttribute('data-opened', '');
-      await selectLiveTool(win, 'show-a-window');
+      await selectLiveTool(win, 'video-inputs');
       await letTimePass(win, 900, 'the unchanged fold guard requires the show to be quiet');
 
       // Both activations use real mounted production controls in one browser task, before an exit can time out.
       // The inert pop/dialog/other-fold nodes are ownership negative controls, not native popup-animation evidence.
       const race = await win.evaluate(() => {
-        const header = document.querySelector<HTMLButtonElement>(
-          '[data-testid="group-show-a-window-toggle"]',
-        );
+        const header = document.querySelector<HTMLButtonElement>('[data-testid="group-video-inputs-toggle"]');
         const next = document.querySelector<HTMLButtonElement>(
-          '[data-testid="tool-rail-show-a-stream-link"]',
+          '[data-testid="tool-rail-picture-in-picture"]',
         );
         if (!header || !next) throw new Error('Both production controls are required for the race');
         const unrelated = ['pop', 'dialog', 'fold'].map((kind) => {
@@ -96,7 +94,7 @@ for (const motion of ['calm', 'lively'] as const)
       expect(race.aliveBeforeNavigation).toBe(true);
       expect(race.ownedRemaining).toBe(0);
       expect(race.unrelatedPreserved).toEqual([true, true, true]);
-      await selectLiveTool(win, 'show-a-stream-link');
+      await selectLiveTool(win, 'picture-in-picture');
       for (const id of ['show-next', 'show-back']) {
         const control = win.getByTestId(id);
         await expect(control).toBeInViewport({ ratio: 1 });
@@ -297,10 +295,10 @@ test('legacy fixture calibration uses actual Columns and LiveColumn at the captu
     legacy = await mountLegacyLiveTools(win, test.info());
     await expect(legacy.root.getByRole('complementary', { name: 'Live', exact: true })).toHaveCount(1);
     await expect(legacy.root.getByTestId('live-column')).toHaveAttribute('data-still', 'true');
-    const header = legacy.root.getByTestId('group-show-a-window-toggle');
+    const header = legacy.root.getByTestId('group-video-inputs-toggle');
     await header.click();
     await expect(header).toHaveAttribute('aria-expanded', 'true');
-    await expect(legacy.root.getByTestId('show-a-window')).toBeVisible();
+    await expect(legacy.root.getByTestId('add-video-input')).toBeVisible();
     // Keep the global control oracle: original hidden zero-sized controls are skipped, and portals remain included.
     expect(
       await win.evaluate(() =>

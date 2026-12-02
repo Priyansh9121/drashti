@@ -116,29 +116,13 @@ describe('the studio’s backdrop', () => {
     for (const b of ['wallpaper', 'dark', 'light'] as const) expect(watchesLive(b)).toBe(false);
   });
 
-  it('Live from its copy (no hall screen here) draws the copy’s still; with a video input or another app’s window live, it says plainly which it cannot show', () => {
+  it('Live from its copy (no hall screen here) draws the copy’s still; with a video input live, it says plainly it cannot show it', () => {
     const hall = { wallpaper: WALL, pictures: LOOKS };
     expect(backdropDraw('live', hall, still('copy', 3))).toEqual({ kind: 'live', picture: still('copy', 3) });
-    const words = {
-      input: 'Live can’t show the video input here: there is no hall screen on this computer.',
-      window: 'Live can’t show another app’s window here: there is no hall screen on this computer.',
-      both: 'Live can’t show the video input or another app’s window here: there is no hall screen on this computer.',
-    };
-    expect(unseenWords(['input'])).toBe(words.input);
-    expect(unseenWords(['window'])).toBe(words.window);
-    expect(unseenWords(['window', 'input'])).toBe(words.both);
-    expect(unseenWords(['input', 'window'])).toBe(words.both);
-    // A stream link (lead 2, N5): named too, in the same order whatever the order given.
-    expect(unseenWords(['link'])).toBe(
-      'Live can’t show the stream link here: there is no hall screen on this computer.',
+    expect(unseenWords(['input'])).toBe(
+      'Live can’t show the video input here: there is no hall screen on this computer.',
     );
-    expect(unseenWords(['link', 'input'])).toBe(
-      'Live can’t show the video input or the stream link here: there is no hall screen on this computer.',
-    );
-    expect(unseenWords(['link', 'window', 'input'])).toBe(
-      'Live can’t show the video input, another app’s window or the stream link here: there is no hall screen on this computer.',
-    );
-    for (const unseen of [['input'], ['window'], ['window', 'input']] as const) {
+    for (const unseen of [['input']] as const) {
       const picture: StudioLivePicture = { ...still('copy', 4), unseen: [...unseen] };
       expect(backdropDraw('live', hall, picture)).toEqual({
         kind: 'live',

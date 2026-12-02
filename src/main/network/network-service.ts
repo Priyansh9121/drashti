@@ -363,13 +363,11 @@ export const OP_CHANNEL: Record<DeviceOp, InvokeChannel | null> = {
   'screens.goBack': IPC.screens.goBack,
   'screens.identify': IPC.screens.identify,
   switch: IPC.screenSwitches.turn,
-  // Media's video inputs and Show a Window… (Session 54), Pro Mode's as in the window.
+  // Media's video inputs (Session 54), Pro Mode's as in the window.
   inputs: IPC.videoInputs.list,
   'input.add': IPC.videoInputs.add,
   'input.change': IPC.videoInputs.update,
   'input.remove': IPC.videoInputs.remove,
-  windows: IPC.liveWindow.list,
-  'window.show': IPC.liveWindow.show,
   // The library's changes (Session 54), each the window's own request, so Simple Mode refuses them on a phone as it
   // does in the window.
   'library.new': IPC.library.newFromWords,
@@ -838,11 +836,9 @@ export class NetworkService implements EngineTransport {
   ): Promise<void> {
     let answer: unknown;
     try {
-      // The open windows take the computer a while to list (Session 54): checked alike, answered once listed.
       if (question.kind === 'request') {
         const request = question.request;
-        if (request.op === 'windows') answer = await this.windows(request);
-        else if (
+        if (
           request.op === 'presentation' &&
           (request.args as Record<string, unknown> | null)?.['format'] === 'png'
         )
@@ -1225,15 +1221,6 @@ export class NetworkService implements EngineTransport {
     );
   }
 
-  /** The other apps' open windows for a phone (Session 54): checked as every request is, answered once listed. */
-  async windows(request: DeviceRequest): Promise<DeviceAnswer> {
-    const checked = this.checked(request);
-    if ('status' in checked) return checked;
-    if (request.op !== 'windows' || !this.desktop)
-      return deny(404, 'Drashti cannot list windows for a phone here.');
-    return this.desktop.windows(checked.device);
-  }
-
   /** A page of the Sabha flow (alpha.23) for a phone: checked as every request is, then read from the flow's store. */
   async flowPage(request: DeviceRequest): Promise<DeviceAnswer> {
     const checked = this.checked(request);
@@ -1525,8 +1512,6 @@ export class NetworkService implements EngineTransport {
       case 'input.add':
       case 'input.change':
       case 'input.remove':
-      case 'windows':
-      case 'window.show':
       case 'library.new':
       case 'library.remove':
       case 'library.restore':

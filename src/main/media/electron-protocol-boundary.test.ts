@@ -8,7 +8,6 @@ import { handleDisplaySourceRequest } from './display-worker-source';
 let root: string;
 let mediaDir: string;
 let guides: string;
-let live: string;
 const bytes = Uint8Array.from([11, 22, 33, 44, 55]);
 const sha256 = 'ab'.repeat(32);
 const link = '12345678-1234-1234-1234-123456789abc';
@@ -18,16 +17,14 @@ beforeAll(() => {
   root = mkdtempSync(join(tmpdir(), 'drashti-protocol-boundary-'));
   mediaDir = join(root, 'media');
   guides = join(root, 'guides');
-  live = join(root, 'live');
-  for (const dir of [mediaDir, guides, live, join(root, 'outside')]) mkdirSync(dir);
-  for (const dir of [mediaDir, guides, live, join(root, 'outside')]) {
+  for (const dir of [mediaDir, guides, join(root, 'outside')]) mkdirSync(dir);
+  for (const dir of [mediaDir, guides, join(root, 'outside')]) {
     writeFileSync(join(dir, 'placeholder.png'), bytes);
   }
   writeFileSync(join(root, 'outside', 'seg-000001.ts'), bytes);
   // Directory junctions work without Windows' file-symlink privilege; never skip this boundary there.
   symlinkSync(join(root, 'outside'), join(mediaDir, 'escape'), 'junction');
   symlinkSync(join(root, 'outside'), join(guides, 'escape'), 'junction');
-  symlinkSync(join(root, 'outside'), join(live, 'escape'), 'junction');
 });
 afterAll(() => rmSync(root, { recursive: true, force: true }));
 
@@ -88,7 +85,7 @@ describe('custom scheme routes cannot select arbitrary filesystem paths', () => 
     ).toBe(404);
   });
 
-  it('keeps guide, opening and live files inside their separate declared folders', async () => {
+  it('keeps guide and opening files inside their separate declared folders; no live route any more', async () => {
     const wrong = join(root, 'outside', 'placeholder.png');
     expect(
       (
@@ -106,15 +103,11 @@ describe('custom scheme routes cannot select arbitrary filesystem paths', () => 
         })
       ).status,
     ).toBe(404);
+    // Show a Stream Link…'s local stream (alpha.20 to alpha.25) is gone: its address is no request Drashti makes.
     expect(mediaRequestOf(`drashti-media://live/${link}/1/..%2Fplaceholder.png`)).toBeNull();
-    expect(
-      (
-        await response(`drashti-media://live/${link}/1/seg-000001.ts`, {
-          ...deps(),
-          liveFolder: () => live,
-        })
-      ).status,
-    ).toBe(404);
+    expect(mediaRequestOf(`drashti-media://live/${link}/1/seg-000001.ts`)).toBeNull();
+    expect((await response(`drashti-media://live/${link}/1/seg-000001.ts`, deps())).status).toBe(404);
+    expect((await response(`drashti-media://live/${link}/1/index.m3u8`, deps())).status).toBe(404);
     expect(
       (
         await response('drashti-media://guide/placeholder.png', {

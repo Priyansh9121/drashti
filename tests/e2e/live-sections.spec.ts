@@ -30,12 +30,6 @@ const SECTIONS = [
   { title: 'Chat', id: 'chat', shows: (s: Locator) => s.getByTestId('chat-contents') },
   { title: 'Timers', id: 'timers', shows: (s: Locator) => s.getByTestId('open-calendar') },
   { title: 'Lower Thirds', id: 'lower-thirds', shows: (s: Locator) => s.getByTestId('lower-third-new') },
-  { title: 'Show a Window', id: 'show-a-window', shows: (s: Locator) => s.getByTestId('show-a-window') },
-  {
-    title: 'Show a Stream Link',
-    id: 'show-a-stream-link',
-    shows: (s: Locator) => s.getByTestId('show-a-stream-link'),
-  },
   { title: 'Video inputs', id: 'video-inputs', shows: (s: Locator) => s.getByTestId('add-video-input') },
   {
     title: 'Picture in Picture',
@@ -88,7 +82,7 @@ async function setMode(win: Page, mode: 'pro' | 'simple'): Promise<void> {
   await win.evaluate((m) => (globalThis as PageGlobals).drashti.app.setMode(m), mode);
 }
 
-test('under LIVE: no More tools, thirteen named tools in one toolbar, Pro starts closed and each real body opens alone by pointer and Enter at 1024 × 645', async () => {
+test('under LIVE: no More tools, eleven named tools in one toolbar, Pro starts closed and each real body opens alone by pointer and Enter at 1024 × 645', async () => {
   test.setTimeout(120_000);
   const { app } = await launchApp();
   const win = await operatorPage(app);

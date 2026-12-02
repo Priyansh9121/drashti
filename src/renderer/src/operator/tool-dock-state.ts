@@ -9,8 +9,6 @@ export const TOOL_IDS = [
   'chat',
   'timers',
   'lower-thirds',
-  'show-a-window',
-  'show-a-stream-link',
   'video-inputs',
   'picture-in-picture',
   'qr-code',

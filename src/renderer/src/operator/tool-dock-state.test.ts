@@ -27,8 +27,6 @@ const FEATURES: readonly SimpleFeature[] = [
   'chat',
   'timers',
   'lower-thirds',
-  'show-a-window',
-  'show-a-stream-link',
   'video-inputs',
   'picture-in-picture',
   'sabha-flow',
@@ -51,7 +49,7 @@ function combinations(items: readonly SimpleFeature[], maximum: number): SimpleF
 }
 
 describe('one selected tool with independent run-only Pro and Simple choices', () => {
-  it('starts with thirteen Pro identities, Pro closed and Simple Audio', () => {
+  it('starts with eleven Pro identities, Pro closed and Simple Audio', () => {
     const state = initialToolDockState();
     expect(eligibleToolIds(state)).toEqual([
       'audio',
@@ -60,8 +58,6 @@ describe('one selected tool with independent run-only Pro and Simple choices', (
       'chat',
       'timers',
       'lower-thirds',
-      'show-a-window',
-      'show-a-stream-link',
       'video-inputs',
       'picture-in-picture',
       'qr-code',
@@ -98,9 +94,10 @@ describe('one selected tool with independent run-only Pro and Simple choices', (
     expect(initialToolDockState().selected).toEqual({ pro: null, simple: 'audio' });
   });
 
-  it('covers all176 permitted feature combinations, keeping Sabha flow out of the rail', () => {
+  it('covers all 93 permitted feature combinations, keeping Sabha flow out of the rail', () => {
+    // Eight Simple features, up to three chosen: 1 + 8 + 28 + 56.
     const choices = combinations(FEATURES, 3);
-    expect(choices).toHaveLength(176);
+    expect(choices).toHaveLength(93);
     for (const chosen of choices) {
       const state = initialToolDockState('simple', chosen);
       const expected = TOOL_IDS.filter((id) => id === 'audio' || chosen.some((feature) => feature === id));
@@ -278,9 +275,9 @@ describe('root-owned navigation and foundation rendering', () => {
   it('can prune a header-closed root before a later rail open and cleans registration once on unmount', () => {
     const registry = createToolNavigationRegistry();
     const causes: string[] = [];
-    const cleanup = registry.register('show-a-window', (reason) => causes.push(reason));
+    const cleanup = registry.register('video-inputs', (reason) => causes.push(reason));
     // The view retains this identity even when its selected state became null after header close.
-    registry.beforeNavigation('show-a-window', 'rail');
+    registry.beforeNavigation('video-inputs', 'rail');
     cleanup();
     cleanup();
     registry.dispose();
@@ -332,7 +329,7 @@ describe('root-owned navigation and foundation rendering', () => {
         }),
       );
     const closed = draw();
-    expect(closed.match(/data-tool-slot=/gu)).toHaveLength(13);
+    expect(closed.match(/data-tool-slot=/gu)).toHaveLength(11);
     expect(closed.match(/tabindex="0"/gu)).toHaveLength(1);
     expect(closed).not.toContain('data-fixture-body=');
     const detach = controller.attach({

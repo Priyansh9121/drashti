@@ -1,13 +1,11 @@
 import type { ToolsMenuItem } from '../../../shared/setup-tools';
 import type { Icon } from '../ui/icons';
 import {
-  AppWindow,
   Captions,
   KeyboardMusic,
   MessageCircle,
   MessagesSquare,
   Monitor,
-  MonitorPlay,
   Music,
   PictureInPicture2,
   QrCode,
@@ -41,8 +39,6 @@ export const LIVE_TOOLS: readonly LiveToolDefinition[] = [
   tool('chat', 'Chat', MessagesSquare),
   tool('timers', 'Timers', Timer),
   tool('lower-thirds', 'Lower Thirds', Captions),
-  tool('show-a-window', 'Show a Window', AppWindow),
-  tool('show-a-stream-link', 'Show a Stream Link', MonitorPlay),
   tool('video-inputs', 'Video inputs', Video),
   tool('picture-in-picture', 'Picture in Picture', PictureInPicture2),
   tool('qr-code', 'QR code', QrCode),

@@ -92,8 +92,6 @@ describe('alpha.24 explicit window/channel policy', () => {
         'media.looks',
         'media.cannotPlay',
         'media.reportLength',
-        'liveWindow.ask',
-        'liveWindow.ended',
         'videoInputs.list',
         'videoInputs.report',
       ])
@@ -106,5 +104,35 @@ describe('alpha.24 explicit window/channel policy', () => {
     const bridge = bridgeFor({ stream: { goLive, page: { context } } }, 'stream');
     expect(bridge.stream?.page.context).toBe(context);
     expect(bridge.stream).not.toHaveProperty('goLive');
+  });
+
+  // Show a Window… and Show a Stream Link… were removed after alpha.25 (the owner's items 4 and 5): no channel of
+  // theirs is left for Main to answer, and no page, an alpha.25 page included, may call one by its old name.
+  it('has no channel or method left of Show a Window… or Show a Stream Link…', () => {
+    expect(allChannels().filter((c) => c.startsWith('livewindow:') || c.startsWith('livelink:'))).toEqual([]);
+    expect(Object.keys(IPC)).not.toContain('liveWindow');
+    expect(Object.keys(IPC)).not.toContain('liveLink');
+    for (const groups of Object.values(PAGE_GROUPS)) {
+      expect(groups).not.toContain('liveWindow');
+      expect(groups).not.toContain('liveLink');
+    }
+    for (const page of Object.keys(PAGE_METHODS) as IpcPage[]) {
+      for (const method of [
+        'liveWindow.list',
+        'liveWindow.show',
+        'liveWindow.ask',
+        'liveLink.show',
+        'liveLink.join',
+      ])
+        expect(bridgeMethodAllowed(page, method), `${page}: ${method}`).toBe(false);
+      for (const channel of [
+        'livewindow:list',
+        'livewindow:show',
+        'livewindow:ask',
+        'livelink:show',
+        'livelink:join',
+      ])
+        expect(ipcChannelAllowed(page, channel), `${page}: ${channel}`).toBe(false);
+    }
   });
 });

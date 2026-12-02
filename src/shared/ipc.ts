@@ -199,8 +199,6 @@ import type { SearchResult } from './search';
 import type { RenderErrorReport } from './render-errors';
 import type { StartMarks } from './start-marks';
 import type { TimerFields, TimerResult } from './timers';
-import type { LiveWindowResult, LiveWindowStatus, WindowList } from './live-window';
-import type { StreamLinkJoin, StreamLinkResult, StreamLinkStatus } from './live-link';
 import type { VideoOutResult, VideoOutSettings, VideoOutStatus } from './video-out';
 import type { ZoomProgram } from './zoom';
 import type { AccessListAdd, AccessListResult, AccessListSaved, AccessListView } from './access-list';
@@ -1273,38 +1271,7 @@ export const IPC = {
     /** main -> operator: YouTube's state here changed. */
     changed: 'youtube:changed',
   },
-  /** Show a Stream Link… (alpha.20, the playback set's slice 8): an HLS or YouTube live link on the hall's screens. */
-  liveLink: {
-    /** Show a link the operator typed: up once its pictures come, or why not (operator window only; Pro Mode). */
-    show: 'livelink:show',
-    /** Stop the link connecting, or take the one up off (operator window only). */
-    stop: 'livelink:stop',
-    /** How the stream link stands (operator window). */
-    status: 'livelink:status',
-    /** The last link shown, for the window to offer again (operator window only; Pro Mode). */
-    last: 'livelink:last',
-    /** A screen's page or the audio player joins the link up: where its player starts, and when (any of Drashti's pages). */
-    join: 'livelink:join',
-    /** main -> operator: it changed (connecting, playing, reconnecting, the Wallpaper, ended, off). */
-    changed: 'livelink:changed',
-  },
-  /** Show a Window… (Session 48): another app's window as the hall's background. */
-  liveWindow: {
-    /** The other apps' open windows the picker offers (operator window only; Pro Mode). */
-    list: 'livewindow:list',
-    /** Put one of the windows just offered on the screens, by its id (operator window only; Pro Mode). */
-    show: 'livewindow:show',
-    /** macOS: open System Settings at Screen Recording, after saying why (operator window only; Pro Mode). */
-    access: 'livewindow:access',
-    /** How the window on the screens stands (operator window). */
-    status: 'livewindow:status',
-    /** main -> operator: it changed (closed or hidden, open again, taken off). */
-    changed: 'livewindow:changed',
-    /** A screen's page (an output, the stream's, the operator's) asks to capture the window up now. */
-    ask: 'livewindow:ask',
-    /** A screen's page: its capture of the window ended (the window closed). */
-    ended: 'livewindow:ended',
-  },
+
   /** Video inputs (Session 50): this computer's cameras and capture inputs, named and kept in Media. */
   videoInputs: {
     /** The named inputs on this computer. */
@@ -2252,17 +2219,6 @@ export interface InvokeContract {
   [IPC.youtube.schedule]: { args: [input: YouTubeScheduleInput]; result: YouTubeResult };
   [IPC.youtube.useBroadcast]: { args: [profileId: string, broadcastId: string]; result: YouTubeResult };
   [IPC.youtube.endBroadcast]: { args: [profileId: string]; result: YouTubeResult };
-  [IPC.liveLink.show]: { args: [link: string]; result: StreamLinkResult };
-  [IPC.liveLink.stop]: { args: []; result: null };
-  [IPC.liveLink.status]: { args: []; result: StreamLinkStatus };
-  [IPC.liveLink.last]: { args: []; result: string | null };
-  [IPC.liveLink.join]: { args: [linkId: string]; result: StreamLinkJoin | null };
-  [IPC.liveWindow.list]: { args: []; result: WindowList };
-  [IPC.liveWindow.show]: { args: [id: string]; result: LiveWindowResult };
-  [IPC.liveWindow.access]: { args: []; result: null };
-  [IPC.liveWindow.status]: { args: []; result: LiveWindowStatus };
-  [IPC.liveWindow.ask]: { args: [sourceId: string]; result: boolean };
-  [IPC.liveWindow.ended]: { args: [sourceId: string]; result: null };
   [IPC.videoInputs.list]: { args: []; result: VideoInputsView };
   [IPC.videoInputs.add]: { args: [fields: VideoInputFields]; result: VideoInputResult };
   [IPC.videoInputs.update]: {
@@ -2447,8 +2403,6 @@ export interface EventContract {
   [IPC.media.looksChanged]: Record<string, PictureLook>;
   [IPC.stream.port]: { role: 'preview' | 'encoder' | 'encoder-audio' | 'speech' };
   [IPC.stream.context]: ProgramContext;
-  [IPC.liveLink.changed]: StreamLinkStatus;
-  [IPC.liveWindow.changed]: LiveWindowStatus;
   [IPC.videoInputs.changed]: VideoInputsView;
   [IPC.videoInputs.statusChanged]: VideoInputStatus;
   [IPC.screenSwitches.changed]: ScreenSwitches;

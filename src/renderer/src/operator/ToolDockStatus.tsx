@@ -3,8 +3,6 @@ import { playingOf } from '../../../shared/engine/playing';
 import { REPORT_PRIVATE_ATTR } from '../../../shared/report-private';
 import { useChat, useChatUnread } from '../chat/chat-store';
 import { useEngine } from '../engine/engine-store';
-import { useStreamLinkUi } from '../live-link/live-link-store';
-import { useLiveWindowUi } from '../live-window/live-window-store';
 import { useMidi } from '../midi/midi-store';
 import { useOsc } from '../osc/osc-store';
 import { cx } from '../ui/cx';
@@ -46,8 +44,6 @@ function useCanonicalToolStatuses(eligible: readonly ToolId[]): readonly ToolSta
   const chatAvailable = useChat((s) => s.view !== null);
   const chatUnread = useChatUnread();
   const chatError = useChat((s) => s.error !== null);
-  const windowState = useLiveWindowUi((s) => s.status.state);
-  const linkState = useStreamLinkUi((s) => s.status.state);
   const background = engine?.layers.background;
   const inputId = background?.kind === 'input' ? background.inputId : null;
   const inputStopped = useVideoInputs((s) => inputId !== null && s.status.stopped?.inputId === inputId);
@@ -82,8 +78,6 @@ function useCanonicalToolStatuses(eligible: readonly ToolId[]): readonly ToolSta
       },
       lowerThirdShown: Boolean(engine?.layers.lowerThird),
       chat: { available: chatAvailable, unreadCount: chatUnread, hasError: chatError },
-      window: windowState,
-      link: linkState,
       input: { onAudience: inputId !== null, stoppedCurrentInput: inputStopped, access: inputAccess },
       pipShown: Boolean(engine?.layers.pip),
       midi: {

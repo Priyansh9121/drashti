@@ -122,10 +122,7 @@ export function slidePictureReadyAt(state: EngineState, now: number): number {
     timer ||
     slide?.timer ||
     background?.kind === 'input' ||
-    background?.kind === 'window' ||
-    background?.kind === 'link' ||
     pip?.source.kind === 'input' ||
-    pip?.source.kind === 'window' ||
     (lowerThird?.look.motion && lowerThird.look.motion !== 'none') ||
     // A message's live timer changes every second.
     messages.some((m) => m.parts?.some((part) => part.kind === 'timer'))

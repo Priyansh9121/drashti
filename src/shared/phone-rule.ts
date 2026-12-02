@@ -123,7 +123,7 @@ export const REMOTE_PHONE_OPS = {
   'queue.takeOff': 'never',
   'stage.layouts': 'never',
   'stage.layout': 'never',
-  // Never: the screens, inputs, windows and MIDI.
+  // Never: the screens, inputs and MIDI.
   screens: 'never',
   'screens.addGroup': 'never',
   'screens.renameGroup': 'never',
@@ -141,8 +141,6 @@ export const REMOTE_PHONE_OPS = {
   'input.add': 'never',
   'input.change': 'never',
   'input.remove': 'never',
-  windows: 'never',
-  'window.show': 'never',
   midi: 'never',
   'midi.device': 'never',
   'midi.forget': 'never',
@@ -240,8 +238,6 @@ export const NEVER_OP_WORDS: Readonly<Record<NeverOp, PhoneWords>> = {
   'input.add': 'computer',
   'input.change': 'computer',
   'input.remove': 'computer',
-  windows: 'computer',
-  'window.show': 'computer',
   midi: 'computer',
   'midi.device': 'computer',
   'midi.forget': 'computer',

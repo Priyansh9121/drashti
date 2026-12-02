@@ -12,8 +12,6 @@ export const EXPECTED_LIVE_TOOLS = [
   { id: 'chat', name: 'Chat', help: 'chat', body: ['chat-contents'] },
   { id: 'timers', name: 'Timers', help: 'timers', body: ['open-calendar'] },
   { id: 'lower-thirds', name: 'Lower Thirds', help: 'lowerthirds', body: ['lower-third-new'] },
-  { id: 'show-a-window', name: 'Show a Window', help: 'showwindow', body: ['show-a-window'] },
-  { id: 'show-a-stream-link', name: 'Show a Stream Link', help: 'streamlink', body: ['show-a-stream-link'] },
   { id: 'video-inputs', name: 'Video inputs', help: 'videoinputs', body: ['add-video-input'] },
   {
     id: 'picture-in-picture',
@@ -508,8 +506,6 @@ import { connectSaves } from ${module('markers/save-store.ts')};
 import { connectInputsList } from ${module('video-inputs/video-inputs-store.ts')};
 import { connectNetwork } from ${module('network/network-store.ts')};
 import { connectOsc } from ${module('osc/osc-store.ts')};
-import { connectLiveWindow } from ${module('live-window/live-window-store.ts')};
-import { connectStreamLink } from ${module('live-link/live-link-store.ts')};
 import { LiveColumn } from ${module('operator/LiveColumn.tsx')};
 import { LivePreview, LiveLines } from ${module('operator/LivePreview.tsx')};
 import { NextBack } from ${module('operator/NextBack.tsx')};
@@ -527,7 +523,7 @@ import { MessagesPanel } from ${module('operator/MessagesPanel.tsx')};
 import { ChatSection } from ${module('chat/ChatSection.tsx')};
 import { TimersPanel } from ${module('operator/TimersPanel.tsx')};
 import { LowerThirdsPanel } from ${module('lower-thirds/LowerThirdsPanel.tsx')};
-import { ShowAWindowSection, StreamLinkSection, VideoInputsSection, PictureInPictureSection,
+import { VideoInputsSection, PictureInPictureSection,
   QrCodeSection, MidiSection, OscSection } from ${module('operator/SetupTools.tsx')};
 const readGeometry = ${readGeometry.toString()};
 const original = document.getElementById('root');
@@ -580,7 +576,7 @@ const tree = <div data-legacy-columns-slot="" style={{position:'absolute',displa
       <div className="mt-3 border-t border-line"><SoundLevels/></div>
     </>} rest={<div className="divide-y divide-line">
       <AudioGroup platform={platform} section/><StageMessageControl/><MessagesPanel/><ChatSection/>
-      <TimersPanel/><LowerThirdsPanel platform={platform}/><ShowAWindowSection/><StreamLinkSection/>
+      <TimersPanel/><LowerThirdsPanel platform={platform}/>
       <VideoInputsSection/><PictureInPictureSection/><QrCodeSection/><MidiSection/><OscSection/>
     </div>}/>}/>
 </div>;
@@ -590,7 +586,7 @@ try {
   reactRoot = createRoot(host, {identifierPrefix:'legacy-live-tools-'});
   // Actual read subscriptions only. connectInputsList deliberately avoids the operator camera-enumeration writer.
   connectMode(); connectEngine(); connectSound(); connectScreens(); connectSaves(); connectInputsList();
-  connectNetwork(); connectOsc(); connectLiveWindow(); connectStreamLink();
+  connectNetwork(); connectOsc();
   reactRoot.render(tree);
 } catch (error) {
   owned.dispose();
@@ -646,7 +642,7 @@ try {
       })
       .toEqual(before);
     await expect(fixture.getByRole('complementary', { name: 'Live', exact: true })).toHaveCount(1);
-    await expect(fixture.getByTestId('group-show-a-window-toggle')).toHaveAttribute('aria-expanded', 'false');
+    await expect(fixture.getByTestId('group-video-inputs-toggle')).toHaveAttribute('aria-expanded', 'false');
     await expect(fixture.getByTestId('group-osc-toggle')).toHaveAttribute('aria-expanded', 'false');
     console.log('RAIL_LEGACY_GEOMETRY ' + JSON.stringify(before));
     return { root: fixture, dispose };

@@ -321,14 +321,7 @@ export const SIMPLE_MODE_LOCKED: readonly InvokeChannel[] = [
   IPC.announcements.approve,
   IPC.announcements.reject,
   IPC.announcements.takeOff,
-  // Show a Window… and the window for Zoom (Session 48) are Pro Mode's; clearing a window is not locked.
-  IPC.liveWindow.list,
-  IPC.liveWindow.show,
-  IPC.liveWindow.access,
-  // Show a Stream Link… (alpha.20, slice 8) is Pro Mode's; clearing a link (Clear background, Clear all) is not locked.
-  IPC.liveLink.show,
-  IPC.liveLink.stop,
-  IPC.liveLink.last,
+  // The window for Zoom (Session 48) is Pro Mode's.
   IPC.zoom.open,
   // The Access List's edits (Session 54, E4): Pro Mode's, as every change; reading it and saving its CSV are not.
   ...ACCESS_LIST_EDITS,
@@ -605,14 +598,10 @@ export const SIMPLE_FEATURE_CHANNELS: Readonly<Record<SimpleFeature, readonly In
   // lead's one-minute answer for the owner, 24 Nov 2026: allowed while Timers is chosen, Pro Mode's otherwise).
   timers: [IPC.timers.startCountdown],
   'lower-thirds': [],
-  // The windows to choose from, one shown as the background, and the Mac's screen recording permission it asks for.
-  'show-a-window': [IPC.liveWindow.list, IPC.liveWindow.show, IPC.liveWindow.access],
-  // A stream's link shown as the background, stopped, and the last one offered again.
-  'show-a-stream-link': [IPC.liveLink.show, IPC.liveLink.stop, IPC.liveLink.last],
   // Which video input LIVE's one press puts up (adding, changing and removing one stay Pro Mode's).
   'video-inputs': [IPC.videoInputs.choose],
-  // Where the box goes and how it looks, kept for the next box; and its window choice, from Show a Window…'s list.
-  'picture-in-picture': [IPC.pip.savePlace, IPC.liveWindow.list, IPC.liveWindow.access],
+  // Where the box goes and how it looks, kept for the next box.
+  'picture-in-picture': [IPC.pip.savePlace],
   // The Sabha flow (alpha.23): Now marked from its list, Back and Next; its PDF is chosen, replaced and removed in Pro
   // Mode only (flow:choose and flow:remove stay locked).
   'sabha-flow': [IPC.flow.setNow],
@@ -693,10 +682,6 @@ export function simpleModeRefusals(
   answers.set(IPC.flow.remove, () => null);
   // The Access List's: what happened, with no list (its window keeps the one it shows).
   for (const c of ACCESS_LIST_EDITS) answers.set(c, () => ({ ...refused(), view: NO_VIEW }));
-  answers.set(IPC.liveWindow.list, () => ({ ok: false, reason: 'unlisted', message: words() }));
-  answers.set(IPC.liveWindow.access, () => null);
-  answers.set(IPC.liveLink.stop, () => null);
-  answers.set(IPC.liveLink.last, () => null);
   answers.set(IPC.zoom.open, () => null);
   // A running order's printing (alpha.22) answers as the manual's does: not cancelled, in words.
   for (const c of [IPC.playlists.printRunningOrder, IPC.playlists.saveRunningOrderPdf])

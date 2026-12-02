@@ -418,7 +418,7 @@ describe('the phone rule in the main process (QA23-PHONE-1)', () => {
     );
   });
 
-  it('refuses the screens, inputs, windows, picture in picture and MIDI, in both modes', async () => {
+  it('refuses the screens, inputs, picture in picture and MIDI, in both modes', () => {
     refusesInBoth(
       [
         ['screens', {}],
@@ -426,7 +426,6 @@ describe('the phone rule in the main process (QA23-PHONE-1)', () => {
         ['switch', { which: 'audience', on: true }],
         ['inputs', {}],
         ['input.add', { name: 'Placeholder input', device: 'placeholder', fit: 'fit' }],
-        ['window.show', { id: 'placeholder-window' }],
         ['midi', {}],
         ['midi.learn', {}],
         ['command', { type: 'showPip', source: { kind: 'slides' } }],
@@ -435,12 +434,6 @@ describe('the phone rule in the main process (QA23-PHONE-1)', () => {
       ],
       'computer',
     );
-    for (const mode of ['pro', 'simple'] as const) {
-      const t = setup(mode);
-      expect(
-        await t.service.windows({ deviceId: t.phone.id, op: 'windows', args: {}, address: PHONE }),
-      ).toEqual({ status: 403, body: { ok: false, message: PHONE_REFUSAL.computer } });
-    }
   });
 
   it('refuses every change to the library and the playlists, in both modes', () => {

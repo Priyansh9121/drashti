@@ -78,7 +78,6 @@ describe('the pins', () => {
       'src/main/links/youtube.ts',
       'src/main/links/youtube-tools.ts',
       'src/main/links/youtube.test.ts',
-      'src/main/live-link/youtube-live.test.ts',
       'tests/e2e/fake-yt-dlp.cjs',
     ]) {
       const named = read(path).match(/\b20\d\d\.\d\d\.\d\d\b/gu) ?? [];

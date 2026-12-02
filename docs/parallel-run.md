@@ -267,7 +267,7 @@ Drashti can take a phone as a remote, a tablet as a stage screen, and announceme
 
 **Companion and a Stream Deck** paired as a Remote lose their buttons with alpha.23 (a Remote's pairing runs only a PowerPoint or a PDF): move them to OSC (**OSC control…**, and `docs/api.md`).
 
-**A tablet as a stage screen:** the same, with **Pair a Stage device**. The tablet shows what the stage screens show, a layout's audience picture too, drawn from small previews as the phone remote's live picture is (a video input or another app's window is not drawn there: that part stays black). Press **Full screen** on it, and set the tablet never to lock while it is on the stage.
+**A tablet as a stage screen:** the same, with **Pair a Stage device**. The tablet shows what the stage screens show, a layout's audience picture too, drawn from small previews as the phone remote's live picture is (a video input is not drawn there: that part stays black). Press **Full screen** on it, and set the tablet never to lock while it is on the stage.
 
 **The announcements poster:**
 

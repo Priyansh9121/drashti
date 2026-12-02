@@ -282,6 +282,5 @@ describe('where Live takes its picture', () => {
     });
     expect(livePictureOf(image, 'copy', 9, [])).not.toHaveProperty('unseen');
     expect(livePictureOf(image, 'copy', 10, ['input'])).toMatchObject({ source: 'copy', unseen: ['input'] });
-    expect(livePictureOf(image, 'copy', 11, ['window', 'input'])?.unseen).toEqual(['window', 'input']);
   });
 });
