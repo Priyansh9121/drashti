@@ -1623,6 +1623,11 @@ export class StreamService {
     this.updateProgram();
   }
 
+  /** The computer woke from sleep: the stream worker's encoder watchdog waits afresh (alpha.27 encwatch). */
+  resumed(): void {
+    this.worker?.send({ type: 'resume' });
+  }
+
   /** Close everything (Drashti is quitting on purpose: the stream ends, and is not resumed). */
   close(): void {
     this.closing = true;

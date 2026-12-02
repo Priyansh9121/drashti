@@ -1,3 +1,4 @@
+import { monotonic } from './encoder-watch';
 import { StreamPipeline } from './pipeline';
 import type { FromProgram, FromStreamWorker, ToStreamWorker } from './protocol';
 
@@ -21,6 +22,8 @@ const pipeline = new StreamPipeline({
   log: (level, message) => {
     send({ type: 'log', level, message });
   },
+  // The encoder watchdog, on the monotonic clock (alpha.27 encwatch, ./encoder-watch.ts).
+  encoderWatch: { now: monotonic },
 });
 
 port.on('message', (event) => {
@@ -49,6 +52,9 @@ port.on('message', (event) => {
       return;
     case 'stopRecording':
       pipeline.stopRecording(message.message);
+      return;
+    case 'resume':
+      pipeline.resumed();
       return;
     case 'stop':
       pipeline.stop();
