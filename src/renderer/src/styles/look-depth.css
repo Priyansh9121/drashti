@@ -225,8 +225,13 @@
     box-shadow: 0 0 0 var(--radius-panel) var(--depth-ground);
     pointer-events: none;
   }
-  /* Square inner viewports protect all four arcs; the middle's popup anchor remains a direct last child. */
-  :root[data-window-look='depth'] :is([data-depth-column-content], [data-testid='column-middle'] > main) {
+  /*
+   * Square inner viewports protect all four arcs; the middle's popup anchor remains a direct last child. The middle's
+   * viewport is what the window puts there: a main, or the practice show's section of slides
+   * (practice/PracticeShow.tsx).
+   */
+  :root[data-window-look='depth']
+    :is([data-depth-column-content], [data-testid='column-middle'] > :is(main, section)) {
     margin: var(--depth-gap);
     overflow: clip;
   }
@@ -237,15 +242,16 @@
    * The column splitter reaches 4 px back into the left column and the middle (ui/splitter-targets.css), over the end
    * they keep empty for it (pr-1, operator/Layout.tsx). Here the inner viewport's own margin is that empty end, so
    * they keep no second one (U03: the inset and the reserve were counted twice, 12 px of each one's content where the
-   * inset takes 8). The middle only where its main is that viewport: the practice show's middle (a section) has
-   * none, and keeps its pr-1. The chat card's place then needs no -mr-1 to span the whole middle, and reaches no
-   * further than it.
+   * inset takes 8). The middle wherever it has that viewport (a main, or the practice show's section). The chat card's
+   * place then needs no -mr-1 to span the whole middle, and reaches no further than it.
    */
   :root[data-window-look='depth']
-    :is([data-testid='column-left'], [data-testid='column-middle']:has(> main)) {
+    :is([data-testid='column-left'], [data-testid='column-middle']:has(> :is(main, section))) {
     padding-right: 0;
   }
-  :root[data-window-look='depth'] [data-testid='column-middle']:has(> main) > [data-testid='pop-place'] {
+  :root[data-window-look='depth']
+    [data-testid='column-middle']:has(> :is(main, section))
+    > [data-testid='pop-place'] {
     margin-right: 0;
   }
   /* The open playlist lies on the middle's own panel, so its light shows. */
