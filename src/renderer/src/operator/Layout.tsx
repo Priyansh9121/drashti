@@ -80,8 +80,10 @@ export function Columns({ left, middle, right }: { left: ReactNode; middle: Reac
       >
         {middle}
         {/* Keep this direct last child: pop-place.test.ts protects the chat card's place above the bottom bars.
-            Depth can inset/clip the existing direct main, without moving this anchor into a scrolling wrapper. */}
-        <div ref={popPlaceRef} className="relative h-0 shrink-0" data-testid="pop-place" />
+            Depth can inset/clip the existing direct main, without moving this anchor into a scrolling wrapper. It
+            reaches over the column's last 4 px (pr-1, the splitter target's) so the card is centred over the whole
+            middle, as the owner asked (chat-pop.spec.ts); the card's own inset keeps it clear of that target. */}
+        <div ref={popPlaceRef} className="relative -mr-1 h-0 shrink-0" data-testid="pop-place" />
       </div>
       <Splitter
         value={rightWidth}
