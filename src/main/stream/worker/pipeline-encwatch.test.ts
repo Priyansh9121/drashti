@@ -387,3 +387,87 @@ describe('the encoder watchdog in the log and on the worker’s own clock', () =
     expect(Number.isFinite(monotonic())).toBe(true);
   });
 });
+
+/**
+ * An encoder wedged in the GPU (reviewer27’s SHOULD-1, encwatch2): FFmpeg’s SIGTERM handler only sets a flag, which an
+ * encoder stuck in VideoToolbox never reads, so it ends only when killed (SIGKILL). The signals it is sent, in order.
+ */
+function wedged(encoder: ExitFirstChild | undefined): NodeJS.Signals[] {
+  if (!encoder) throw new Error('no encoder');
+  const sent: NodeJS.Signals[] = [];
+  const kill = encoder.kill.bind(encoder);
+  encoder.kill = (signal: NodeJS.Signals = 'SIGTERM') => {
+    sent.push(signal);
+    if (signal === 'SIGKILL') kill(signal);
+    return true;
+  };
+  return sent;
+}
+
+/** An encoder that ends when asked, as the stand-in does: the signals it is sent, in order. */
+function heard(encoder: ExitFirstChild | undefined): NodeJS.Signals[] {
+  if (!encoder) throw new Error('no encoder');
+  const sent: NodeJS.Signals[] = [];
+  const kill = encoder.kill.bind(encoder);
+  encoder.kill = (signal: NodeJS.Signals = 'SIGTERM') => {
+    sent.push(signal);
+    return kill(signal);
+  };
+  return sent;
+}
+
+describe('an encoder started again that does not end when asked (reviewer27’s SHOULD-1, encwatch2)', () => {
+  /** An encoder that gave its picture, on air, and then nothing: the watchdog starts it again at STUCK_MS. */
+  async function stuckThenRestarted(signals: (e: ExitFirstChild | undefined) => NodeJS.Signals[]) {
+    const run = await goLive();
+    const first = run.encoders()[0];
+    const sent = signals(first);
+    await keyframe(first);
+    await onAir(run.try(1, 0));
+    await run.wait(STUCK_MS);
+    expect(run.restarts()).toEqual([RESTART]);
+    expect(run.encoders()).toHaveLength(2);
+    expect(sent).toEqual(['SIGTERM']);
+    return { run, first, sent };
+  }
+
+  it('is killed 3 s after it was asked to end, once, and the new encoder is left alone', async () => {
+    const { run, first, sent } = await stuckThenRestarted(wedged);
+    // Asked, and still running.
+    expect(first?.signalCode).toBeNull();
+    await run.wait(2000);
+    expect(sent).toEqual(['SIGTERM']);
+    expect(first?.signalCode).toBeNull();
+    // 3 s after it was asked: killed.
+    await run.wait(1000);
+    expect(sent).toEqual(['SIGTERM', 'SIGKILL']);
+    expect(first?.signalCode).toBe('SIGKILL');
+    // Once only; the encoder that took its place is not touched, and nothing more is said.
+    await run.wait(30_000);
+    expect(sent).toEqual(['SIGTERM', 'SIGKILL']);
+    expect(run.encoders()[1]?.signalCode).toBeNull();
+    expect(run.restarts()).toEqual([RESTART]);
+  });
+
+  it('is not killed when it ended as asked', async () => {
+    const { run, first, sent } = await stuckThenRestarted(heard);
+    expect(first?.signalCode).toBe('SIGTERM');
+    await run.wait(10_000);
+    expect(sent).toEqual(['SIGTERM']);
+  });
+
+  it('is killed at once when the worker stops within those 3 s (Drashti quitting may not wait for them)', async () => {
+    const { run, first, sent } = await stuckThenRestarted(wedged);
+    await run.wait(1000);
+    const next = heard(run.encoders()[1]);
+    run.p.stop();
+    await turn();
+    expect(sent).toEqual(['SIGTERM', 'SIGKILL']);
+    expect(first?.signalCode).toBe('SIGKILL');
+    // The encoder in use keeps stop()'s own 3 s to finish the recording, as before.
+    expect(next).toEqual([]);
+    await run.wait(3000);
+    expect(next).toEqual(['SIGTERM']);
+    expect(sent).toEqual(['SIGTERM', 'SIGKILL']);
+  });
+});
