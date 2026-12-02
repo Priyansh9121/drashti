@@ -238,7 +238,7 @@ export function PresentationList({ platform }: { platform: string }) {
   const tab = useLibraryTab((s) => s.tab);
   const setTab = setLibraryTab;
   const searching = useSearch((s) => s.query.trim() !== '');
-  const help = useWhatIsThis('library');
+  const help = useWhatIsThis('library', { keepRoom: true });
   const extras = useExtras((s) => s.on);
 
   // A heading where a library starts, when there is more than one (templates stay apart).
@@ -350,7 +350,6 @@ export function PresentationList({ platform }: { platform: string }) {
           ]}
         />
       </div>
-      {help.card}
       {/* What is this? sits in the search row (or the Books tab's first row): the tabs keep their words. */}
       {tab !== 'shastra' && <SearchBox help={help.button} />}
       {tab !== 'shastra' && <LibraryTools />}

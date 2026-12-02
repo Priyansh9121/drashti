@@ -74,7 +74,6 @@ export function Header({
   // window's flow; its room held while Help is off, so Help moves nothing in the bar (topbar).
   const stream = useWhatIsThis('stream', HELP_ROOM);
   const phones = useWhatIsThis('phones', HELP_ROOM);
-  const cards = [stream.card, phones.card].filter(Boolean);
   // Phones on (Session 51, S2-3): the network's badge too, so the others give up their words at wider windows than
   // with Phones off (top-bar.ts).
   const crowded = useNetwork((s) => s.status?.on ?? false);
@@ -193,7 +192,6 @@ export function Header({
       </header>
       <Band />
       <LookMotion where="band" />
-      {cards.length > 0 && <div className="shrink-0 pt-2">{cards}</div>}
     </>
   );
 }

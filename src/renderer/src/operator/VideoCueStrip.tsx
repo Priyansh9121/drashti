@@ -1,11 +1,13 @@
 import { useEffect, useRef } from 'react';
 import { videoCueReady } from '../../../shared/video-cue';
+import { shortcutText } from '../../../shared/keymap';
 import { addFileMenuItems, type FileTarget } from '../files/file-menu';
 import { useEngine } from '../engine/engine-store';
 import { Button } from '../ui/Button';
 import { cx } from '../ui/cx';
 import { dispatch } from './actions';
 import { useMode } from './mode-store';
+import { ariaKeys } from './layer-clears';
 
 function cueMenu(target: FileTarget) {
   if (target.kind !== 'video' || !target.mediaId) return [];
@@ -67,6 +69,8 @@ export function VideoCueStrip() {
   const mode = useMode((s) => s.mode);
   if (!cue || mode !== 'pro') return null;
   const ready = videoCueReady(cue);
+  const platform =
+    typeof navigator !== 'undefined' && /\bMac/u.test(navigator.userAgent) ? 'darwin' : 'win32';
   const said = `${cue.automatic ? 'Next video · Crossfade' : 'Cued video'} · ${cue.label}`;
   // At ordinary narrow widths the name and state share a row. At LIVE's minimum the state has its own full-width
   // row, with room for the first-frame error too. The 20 rem cutoff leaves the default 380 px column one row even
@@ -112,6 +116,8 @@ export function VideoCueStrip() {
           size="sm"
           variant="primary"
           aria-label="Go cued video"
+          aria-keyshortcuts={cue.automatic ? undefined : ariaKeys('goVideoCue', platform)}
+          title={cue.automatic ? 'Go cued video' : `Go cued video (${shortcutText('goVideoCue', platform)})`}
           className="col-start-3 row-span-2 row-start-1 @max-[28rem]/cue:col-start-4 @max-[28rem]/cue:row-span-1 @max-[28rem]/cue:row-start-1"
           // A show control (alpha.24, the bug hunt's S3-1): it changes the screens at once and never moves.
           instant
