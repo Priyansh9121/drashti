@@ -603,9 +603,28 @@ describe('a sign-in client saved, refused or failing part way: the old client an
     });
 });
 
+const HALL = 'rtmp://127.0.0.1:1935/placeholder-hall';
+const HALL_KEY = ['placeholder', 'old', 'hall', 'stream'].join('-');
+const profileOf = (m: Made, id: string) => m.stream.profilesView().profiles.find((p) => p.id === id);
+
+/** The profile saved again with this address, every other setting as it was. */
+function giveAddress(m: Made, id: string, url: string): void {
+  const profile = profileOf(m, id);
+  if (!profile) throw new Error('no profile');
+  expect(
+    m.stream.saveProfile(id, {
+      name: profile.name,
+      url,
+      preset: profile.preset,
+      camera: profile.camera,
+      sound: profile.sound,
+      soundDelayMs: profile.soundDelayMs,
+      mixOwnSound: profile.mixOwnSound,
+    }),
+  ).toMatchObject({ ok: true });
+}
+
 describe('a broadcast given to a profile, refused or failing part way: the profile’s old address, key and link stay (pairsafe27 PS2)', () => {
-  const HALL = 'rtmp://127.0.0.1:1935/placeholder-hall';
-  const HALL_KEY = ['placeholder', 'old', 'hall', 'stream'].join('-');
   const olds = [
     { what: 'its own address and a saved key', url: HALL, key: HALL_KEY },
     { what: 'an older address with its key at its end', url: `${HALL}/${HALL_KEY}`, key: null },
@@ -615,7 +634,6 @@ describe('a broadcast given to a profile, refused or failing part way: the profi
     'the key file’s write failing',
     'the library refusing the link’s write',
   ] as const;
-  const profileOf = (m: Made, id: string) => m.stream.profilesView().profiles.find((p) => p.id === id);
 
   for (const old of olds)
     for (const fault of faults)
@@ -624,19 +642,7 @@ describe('a broadcast given to a profile, refused or failing part way: the profi
         const m = make({ keyStorage: refusing(() => refuse) });
         await signedIn(m);
         const id = activeOf(m);
-        const profile = profileOf(m, id);
-        if (!profile) throw new Error('no profile');
-        expect(
-          m.stream.saveProfile(id, {
-            name: profile.name,
-            url: old.url,
-            preset: profile.preset,
-            camera: profile.camera,
-            sound: profile.sound,
-            soundDelayMs: profile.soundDelayMs,
-            mixOwnSound: profile.mixOwnSound,
-          }),
-        ).toMatchObject({ ok: true });
+        giveAddress(m, id, old.url);
         if (old.key) expect(m.stream.setKey(id, old.key)).toMatchObject({ ok: true });
         const was = { profile: profileOf(m, id), key: m.keys.get(id), links: m.youtube.links() };
         expect(was.profile?.url).toBe(old.url);
@@ -657,5 +663,98 @@ describe('a broadcast given to a profile, refused or failing part way: the profi
         const last = m.told.at(-1);
         expect(last?.inTransaction).toBe(false);
         expect(m.told.filter((t) => t.inTransaction).map((t) => t.version)).not.toContain(last?.version);
+      });
+});
+
+/*
+ * The library's COMMIT failing, or Drashti stopping (a crash, the power), right after a key's write: the library
+ * takes its part back (at COMMIT, or as it opens again), so the key file must not keep the new key either (the lead,
+ * 13:2x: PS2's residual, and UP-MUST-1's Save key of a moved key, the same shape).
+ */
+describe('the library’s COMMIT failing, or Drashti stopping, after a key’s write: the old address and key stay, now and after a restart (pairsafe27 PS2’s residual, UP-MUST-1)', () => {
+  const OLDER_KEY = ['placeholder', 'older', 'hall', 'stream'].join('-');
+  const stops = [
+    'the library’s COMMIT failing after the key’s write',
+    'Drashti stopping right after the key’s write',
+  ] as const;
+
+  /**
+   * The library's COMMIT fails once the step's own write is made (a deferred foreign key it breaks, checked only at
+   * COMMIT); stopping: also, the key's write made, nothing more is written to the key file. Gives back the undoing.
+   */
+  function stop(m: Made, how: (typeof stops)[number], after: 'the link' | 'the address'): () => void {
+    db.exec(`CREATE TABLE placeholder_parent (id INTEGER PRIMARY KEY);
+      CREATE TABLE placeholder_child (parent INTEGER REFERENCES placeholder_parent (id) DEFERRABLE INITIALLY DEFERRED)`);
+    const breaks = 'BEGIN INSERT INTO placeholder_child (parent) VALUES (1); END';
+    const triggers =
+      after === 'the address'
+        ? [`placeholder_breaks AFTER UPDATE ON stream_profiles ${breaks}`]
+        : ['INSERT', 'UPDATE'].map(
+            (when) =>
+              `placeholder_breaks_${when.toLowerCase()} AFTER ${when} ON app_meta WHEN NEW.key = 'setting.youtube.links' ${breaks}`,
+          );
+    for (const trigger of triggers) db.exec(`CREATE TRIGGER ${trigger}`);
+    if (how === 'Drashti stopping right after the key’s write') diskFullAfter(m.keys, 1);
+    return () => {
+      for (const trigger of triggers) db.exec(`DROP TRIGGER ${trigger.split(' ')[0] ?? ''}`);
+      vi.restoreAllMocks();
+    };
+  }
+
+  interface Was {
+    profile: ReturnType<typeof profileOf>;
+    key: string | null;
+    links: Record<string, unknown>;
+  }
+  const wasOf = (m: Made, id: string): Was => ({
+    profile: profileOf(m, id),
+    key: m.keys.get(id),
+    links: m.youtube.links(),
+  });
+
+  /** As it was, here and once Drashti starts again (a new service on the same library and files). */
+  function expectKept(m: Made, id: string, was: Was): void {
+    for (const [when, now] of [
+      ['now', m],
+      ['after a restart', make()],
+    ] as const) {
+      expect(profileOf(now, id), `its address as it was, ${when}`).toEqual(was.profile);
+      expect(now.keys.get(id), `its key as it was, ${when}`).toBe(was.key);
+      expect(now.youtube.links(), `its link as it was, ${when}`).toEqual(was.links);
+    }
+  }
+
+  for (const old of [
+    { what: 'its own address and a saved key', url: HALL, key: HALL_KEY },
+    { what: 'an older address with its key at its end', url: `${HALL}/${HALL_KEY}`, key: null },
+  ])
+    for (const how of stops)
+      it(`Stream to a YouTube broadcast, ${old.what}: ${how}`, async () => {
+        const m = make();
+        await signedIn(m);
+        const id = activeOf(m);
+        giveAddress(m, id, old.url);
+        if (old.key) expect(m.stream.setKey(id, old.key)).toMatchObject({ ok: true });
+        const was = wasOf(m, id);
+        const undo = stop(m, how, 'the link');
+        const answer = await m.youtube.schedule(schedule(id)).catch((error: unknown) => error);
+        expect(String(answer)).toContain('FOREIGN KEY constraint failed');
+        undo();
+        expectKept(m, id, was);
+      });
+
+  for (const had of ['an older key', 'no key'] as const)
+    for (const how of stops)
+      it(`Save key of the key its address ends with (UP-MUST-1), ${had} saved before: ${how}`, () => {
+        const m = make();
+        const id = activeOf(m);
+        giveAddress(m, id, `${HALL}/${HALL_KEY}`);
+        if (had === 'an older key') expect(m.stream.setKey(id, OLDER_KEY)).toMatchObject({ ok: true });
+        const was = wasOf(m, id);
+        expect(was.key).toBe(had === 'an older key' ? OLDER_KEY : null);
+        const undo = stop(m, how, 'the address');
+        expect(() => m.stream.setKey(id, HALL_KEY)).toThrow('FOREIGN KEY constraint failed');
+        undo();
+        expectKept(m, id, was);
       });
 });
