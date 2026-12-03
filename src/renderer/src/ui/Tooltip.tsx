@@ -13,7 +13,8 @@ import { arriveTransient, leaveTransient } from './transient-motion';
  *
  * The pointer can move onto its words and rest there (WCAG 1.4.13, codex a11y27 MUST 2): it goes a moment after the
  * pointer has left both its element and its words, the gap between them counted as theirs. The words still let the
- * pointer through to what is under them; a press there puts it away, and so does reaching another tooltip's element.
+ * pointer through to what is under them; a press there puts it away, and so does reaching another tooltip's element
+ * off them. Another tooltip's element under its words (the rail's tool above) waits until the pointer is off them.
  */
 
 const DELAY_MS = 450;
@@ -44,8 +45,11 @@ function onIt(own: Box | null, words: Box | null, x: number, y: number): boolean
   return within(own, x, y) || within(words, x, y) || within(between, x, y);
 }
 
-/** The tip the pointer opened, if one is open: another tooltip's element the pointer reaches takes over at once. */
-let pointed: { owner: object; release: () => void } | null = null;
+/**
+ * The tip the pointer opened, if one is open: another tooltip's element the pointer reaches takes over at once, or,
+ * under its words or the gap to them, once the pointer is off them (lead ruling (b) on codex a11y27 MUST 2).
+ */
+let pointed: { owner: object; release: () => void; covers: (x: number, y: number) => boolean } | null = null;
 
 export function Tooltip({
   content,
@@ -74,6 +78,8 @@ export function Tooltip({
   // The pointer on its element or its words, having come from its element; and the moment after it left them.
   const held = useRef(false);
   const lingering = useRef(false);
+  // The pointer on its element, under the words of the tip the pointer opened: it takes over once off them.
+  const waiting = useRef(false);
   const [open, setOpen] = useState(false);
   const [place, setPlace] = useState<{ x: number; y: number; below: boolean } | null>(null);
   // onlyWhen as its owner last rendered it, for the checks after the render that set them up.
@@ -101,6 +107,7 @@ export function Tooltip({
   const hide = useCallback(() => {
     clear();
     held.current = false;
+    waiting.current = false;
     if (tip.current?.classList.contains('motionui-tooltip')) leaveTransient(tip.current, 'pop');
     setOpen(false);
     setPlace(null);
@@ -133,7 +140,8 @@ export function Tooltip({
   // While it is open: the pointer followed from its element onto its words and off them, and a press on them.
   useEffect(() => {
     if (!open) return;
-    const mine = held.current ? { owner: anchor, release: hide } : null;
+    const covers = (x: number, y: number) => onIt(boxOf(anchor.current), boxOf(tip.current), x, y);
+    const mine = held.current ? { owner: anchor, release: hide, covers } : null;
     if (mine) pointed = mine;
     const onMove = (e: PointerEvent) => {
       if (!held.current && !lingering.current) return;
@@ -189,17 +197,29 @@ export function Tooltip({
     if (place) arriveTransient(tip.current, 'pop');
   }, [place]);
 
+  const enter = (x: number, y: number) => {
+    if (pointed && pointed.owner !== anchor) {
+      waiting.current = pointed.covers(x, y);
+      if (waiting.current) return;
+      pointed.release();
+    }
+    held.current = true;
+    show(false);
+  };
+
   const child = describes && open ? cloneElement(children, { 'aria-describedby': id }) : children;
   return (
     <span
       ref={anchor}
       className="inline-flex"
-      onPointerEnter={() => {
-        if (pointed && pointed.owner !== anchor) pointed.release();
-        held.current = true;
-        show(false);
+      onPointerEnter={(e) => {
+        enter(e.clientX, e.clientY);
+      }}
+      onPointerMove={(e) => {
+        if (waiting.current) enter(e.clientX, e.clientY);
       }}
       onPointerLeave={() => {
+        waiting.current = false;
         held.current = false;
         if (open) linger();
         else clear();
