@@ -1566,6 +1566,14 @@ async function streamCost(kind: 'cue' | 'crossfade'): Promise<void> {
     expect(streamSoundPid, 'sound has its own renderer and media thread').not.toBe(
       decoderProcesses.find((p) => p.role === 'stream')?.pid,
     );
+    // streamprio (O25 = A, the owner's "All recommended", 3 Dec 2026 17:10): on Windows the stream's sound page runs
+    // above normal, and Chromium, which sets its renderers' priority classes itself, never sets it back while the show
+    // runs (read at the start and after each Next). The Mac stays as today: only its administrator can raise a process.
+    if (process.platform === 'win32')
+      expect(
+        classes.filter((read) => read.classes['stream sound'] !== 'AboveNormal'),
+        `the stream’s sound page runs above normal at every read${note}`,
+      ).toEqual([]);
     expect(await stream.locator('audio').count(), 'picture renderer owns no sound players').toBe(0);
     expect(soundPid).toBeGreaterThan(0);
     for (const page of audioPictureTracks) {
