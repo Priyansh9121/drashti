@@ -1,5 +1,15 @@
 import { createHash } from 'node:crypto';
-import { createWriteStream, existsSync, mkdtempSync } from 'node:fs';
+import {
+  createWriteStream,
+  existsSync,
+  linkSync,
+  lstatSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  symlinkSync,
+  writeFileSync,
+} from 'node:fs';
 import type * as NodeFs from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -94,5 +104,129 @@ describe('an update’s answer not read to its end (alpha.27 dlleak; stream swee
     await expect(downloadFile(o)).rejects.toMatchObject({ code: 'disk' });
     expect(seen.letGo).toBe(1);
     expect(existsSync(`${o.dest}.part`)).toBe(false);
+  });
+});
+
+/*
+ * The ".part" a download carries on from is only ever a plain file of its own (sec27c SHOULD-4). Whoever can put
+ * something at its name (a link to another file, a second name of another file, a link to a file not there yet) must
+ * not have the download cut short, append to or make the file it leads to: the checksum throws bad bytes away, but it
+ * cannot undo a write made elsewhere. Each row's server has the whole update and answers a range as asked.
+ */
+describe('a download’s .part, never written through a link (sec27c SHOULD-4)', () => {
+  /** What the server was asked for (a range, or all of it), and its answers: 206 for a range, else 200. */
+  function server(asked: (string | undefined)[], before?: () => void): DownloadOptions['fetch'] {
+    return (_url, init) => {
+      before?.();
+      const range = init.headers['Range'];
+      asked.push(range);
+      const from = range === undefined ? 0 : Number(/^bytes=(\d+)-$/u.exec(range)?.[1]);
+      return Promise.resolve(new Response(new Uint8Array(body.subarray(from)), { status: range ? 206 : 200 }));
+    };
+  }
+  /** A file elsewhere, with bytes of its own, that the download must leave as it is. */
+  function elsewhere(bytes: number): { file: string; was: Buffer } {
+    const file = join(mkdtempSync(join(tmpdir(), 'drashti-dl-elsewhere-')), 'kept.bin');
+    const was = Buffer.alloc(bytes, 7);
+    writeFileSync(file, was);
+    return { file, was };
+  }
+  /** How a download ended: "arrived", or its DownloadStopped code (so a row says first what happened elsewhere). */
+  const ended = (download: Promise<void>): Promise<string> =>
+    download.then(
+      () => 'arrived',
+      (error: unknown) => String((error as { code?: unknown }).code),
+    );
+  /** The file elsewhere still holds its own bytes. */
+  function untouched(kept: { file: string; was: Buffer }): void {
+    expect(readFileSync(kept.file).equals(kept.was), 'the file elsewhere is as it was').toBe(true);
+  }
+  /** The update arrived whole, as a plain file of its own. */
+  function arrived(dest: string): void {
+    expect(readFileSync(dest).equals(body)).toBe(true);
+    expect(lstatSync(dest).isFile()).toBe(true);
+    expect(lstatSync(dest).nlink).toBe(1);
+  }
+
+  it('carries on from a plain .part, as before (a control)', async () => {
+    const asked: (string | undefined)[] = [];
+    const o = options(new Response(null), { fetch: server(asked) });
+    writeFileSync(`${o.dest}.part`, body.subarray(0, 4000));
+    await downloadFile(o);
+    expect(asked).toEqual(['bytes=4000-']);
+    arrived(o.dest);
+  });
+
+  it('starts afresh over a .part bigger than the update, as before (a control)', async () => {
+    const asked: (string | undefined)[] = [];
+    const o = options(new Response(null), { fetch: server(asked) });
+    writeFileSync(`${o.dest}.part`, Buffer.alloc(body.length + 500, 3));
+    await downloadFile(o);
+    expect(asked).toEqual([undefined]);
+    arrived(o.dest);
+  });
+
+  it('never appends to the file a link at the .part leads to: the link goes, the download starts afresh', async () => {
+    const asked: (string | undefined)[] = [];
+    const o = options(new Response(null), { fetch: server(asked) });
+    const kept = elsewhere(3000);
+    symlinkSync(kept.file, `${o.dest}.part`, 'file');
+    const outcome = await ended(downloadFile(o));
+    untouched(kept);
+    expect(outcome).toBe('arrived');
+    expect(asked).toEqual([undefined]);
+    arrived(o.dest);
+  });
+
+  it('never cuts short the file a link at the .part leads to (bigger than the update)', async () => {
+    const asked: (string | undefined)[] = [];
+    const o = options(new Response(null), { fetch: server(asked) });
+    const kept = elsewhere(body.length + 500);
+    symlinkSync(kept.file, `${o.dest}.part`, 'file');
+    const outcome = await ended(downloadFile(o));
+    untouched(kept);
+    expect(outcome).toBe('arrived');
+    arrived(o.dest);
+  });
+
+  it('never makes the file a link at the .part names, when it is not there yet', async () => {
+    const asked: (string | undefined)[] = [];
+    const o = options(new Response(null), { fetch: server(asked) });
+    const nowhere = join(mkdtempSync(join(tmpdir(), 'drashti-dl-elsewhere-')), 'made.bin');
+    symlinkSync(nowhere, `${o.dest}.part`, 'file');
+    const outcome = await ended(downloadFile(o));
+    expect(existsSync(nowhere), 'no file was made elsewhere').toBe(false);
+    expect(outcome).toBe('arrived');
+    arrived(o.dest);
+  });
+
+  it('never appends to another file through a second name of it (a hard link) at the .part', async () => {
+    const asked: (string | undefined)[] = [];
+    const o = options(new Response(null), { fetch: server(asked) });
+    const kept = elsewhere(3000);
+    linkSync(kept.file, `${o.dest}.part`);
+    const outcome = await ended(downloadFile(o));
+    untouched(kept);
+    expect(outcome).toBe('arrived');
+    expect(asked).toEqual([undefined]);
+    arrived(o.dest);
+  });
+
+  it('never writes through a link put in the .part’s place while the answer comes: the disk fails it', async () => {
+    const asked: (string | undefined)[] = [];
+    const kept = elsewhere(3000);
+    let part = '';
+    const o = options(new Response(null), {
+      fetch: server(asked, () => {
+        rmSync(part);
+        symlinkSync(kept.file, part, 'file');
+      }),
+    });
+    part = `${o.dest}.part`;
+    writeFileSync(part, body.subarray(0, 4000));
+    const outcome = await ended(downloadFile(o));
+    untouched(kept);
+    expect(outcome).toBe('disk');
+    expect(asked).toEqual(['bytes=4000-']);
   });
 });
