@@ -2,6 +2,7 @@ import { basename, dirname, isAbsolute, join } from 'node:path';
 import type { ExportFileResult } from '../../shared/export-file';
 import type { CombineInto } from '../../shared/video-copies';
 import type { PlaylistRepo } from '../db/playlists';
+import { safeName } from '../links/names';
 import { exportMediaFile } from './export-file';
 
 /*
@@ -71,7 +72,10 @@ export async function placeCombined(
  * beside any file already there, never over it, Media's own file unchanged. Into that folder itself only: the file's
  * name is the video's name in Media as it is now, which Rename… may have changed meanwhile, and a name that is not a
  * plain file name on either system ("../x", "a/b", "..\x"), or that joined would sit in another folder, gets no copy:
- * the playlist's one line is logged, as for a copy that fails (reviewer27 SHOULD-1; the lead 09:5x).
+ * the playlist's one line is logged, as for a copy that fails (reviewer27 SHOULD-1; the lead 09:5x). A plain name is
+ * made safe on both systems by Import from a Link's one rule (links/names.ts): ":" and the other characters Windows
+ * refuses become "_", trailing dots and spaces go, a device's name ("NUL") gets "_" first, a long one is cut; a name
+ * left with nothing gets no copy (the lead 10:3x, SHOULD-2).
  */
 export function copyInto(
   video: (mediaId: string) => { path: string; name: string } | null,
@@ -80,7 +84,9 @@ export function copyInto(
 ): Promise<ExportFileResult> {
   const pickDest = (name: string): Promise<string | null> => {
     if (!plainFileName(name)) return Promise.resolve(null);
-    const dest = join(dir, name);
+    const safe = safeName(name, '');
+    if (safe === '') return Promise.resolve(null);
+    const dest = join(dir, safe);
     return Promise.resolve(dirname(dest) === dir ? dest : null);
   };
   return exportMediaFile({ video, pickDest }, mediaId);

@@ -1,6 +1,6 @@
 import { mkdir, mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { join, relative } from 'node:path';
 import { describe, expect, it, vi } from 'vitest';
 import type { ExportFileResult } from '../../shared/export-file';
 import { openDatabase } from '../db/database';
@@ -253,5 +253,48 @@ describe('the copy into a followed folder (combine27)', () => {
 
   it('a Windows-style name, a backslash folder in it: no copy on either system, one log line, and the row is still added (the lead 09:5x)', async () => {
     await copiedRenamed(['..\\Placeholder outside', 'Placeholder sub\\Placeholder inner']);
+  });
+
+  /** The new video, so named in Media, copied into a followed folder: the copy's name there, and what the folder holds. */
+  async function copiedAs(name: string, library = 'library.mp4') {
+    const root = await mkdtemp(join(tmpdir(), 'drashti-combine-into-'));
+    try {
+      const file = join(root, library);
+      const folder = join(root, 'Followed');
+      await writeFile(file, 'placeholder combined video');
+      await mkdir(folder);
+      const made = await copyInto((id) => (id === 'made' ? { path: file, name } : null), 'made', folder);
+      return {
+        named: made.ok && made.path !== null ? relative(folder, made.path) : null,
+        files: (await readdir(folder)).sort(),
+      };
+    } finally {
+      await rm(root, { recursive: true, force: true });
+    }
+  }
+
+  it('a name with ":", on Windows a hidden stream of another file: the copy is named by Import from a Link’s rule (the lead 10:3x, SHOULD-2)', async () => {
+    expect(await copiedAs('Sabha: Day 1.mp4')).toEqual({
+      named: 'Sabha_ Day 1.mp4',
+      files: ['Sabha_ Day 1.mp4'],
+    });
+  });
+
+  it('a Windows device’s name gets "_" first, never the device (SHOULD-2)', async () => {
+    expect(await copiedAs('NUL.mp4')).toEqual({ named: '_NUL.mp4', files: ['_NUL.mp4'] });
+    expect(await copiedAs('com1')).toEqual({ named: '_com1.mp4', files: ['_com1.mp4'] });
+  });
+
+  it('trailing dots and spaces go from a library file with no extension: "clip"; a name left with nothing gets no copy (SHOULD-2)', async () => {
+    expect(await copiedAs('clip. ', 'library')).toEqual({ named: 'clip', files: ['clip'] });
+    expect(await copiedAs('. .', 'library')).toEqual({ named: null, files: [] });
+  });
+
+  it('a name already safe on both systems is kept as it is, "clip. " ending in its own ".mp4" too (SHOULD-2)', async () => {
+    expect(await copiedAs('Placeholder a + Placeholder b.mp4')).toEqual({
+      named: 'Placeholder a + Placeholder b.mp4',
+      files: ['Placeholder a + Placeholder b.mp4'],
+    });
+    expect(await copiedAs('clip. ')).toEqual({ named: 'clip. .mp4', files: ['clip. .mp4'] });
   });
 });
