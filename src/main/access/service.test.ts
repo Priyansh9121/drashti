@@ -1,7 +1,7 @@
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { placeholderComputer } from '../../../tests/access-core';
 import { accessStandIn, type AccessStandIn } from '../../../tests/access-standin';
 import { endsBarShown, offlineLine } from '../../shared/access';
@@ -1734,5 +1734,34 @@ describe('access by mode (Session 55, the owner’s decision of 29 Oct 2026)', (
     list.mode = null;
     await clock.move(ACCESS_CHECK_EVERY_MS);
     expect(accessState().mode).toBe('pro');
+  });
+});
+
+describe('a token used while its access could not be kept (pairsafe27 PS3)', () => {
+  /*
+   * The list lets a token in once. If the data folder refuses to keep what it gave (a full drive, a file held a moment
+   * by another program), this run is let in all the same; what it was given must still reach the data folder once the
+   * folder takes writes again (the next check), so the next start needs no new token. Placeholder grant only.
+   */
+  it('keeps the grant at the next check, so the next start needs no new token', async () => {
+    const s = make();
+    s.start();
+    const refused = vi.spyOn(AccessStore.prototype, 'save').mockImplementationOnce(() => {
+      throw Object.assign(new Error('placeholder: the drive is full'), { code: 'ENOSPC' });
+    });
+    try {
+      expect(await s.redeemToken(PERSON, TOKEN)).toMatchObject({ phase: 'in', gmail: PERSON });
+    } finally {
+      refused.mockRestore();
+    }
+    await clock.move(ACCESS_CHECK_EVERY_MS);
+    const kept = store().read(0);
+    expect(kept.status, 'what the list gave once is kept for the next start').toBe('ok');
+    expect(kept.status === 'ok' && kept.value.grantId).toBe(GRANT.grantId);
+    expect(kept.status === 'ok' && kept.value.computerId).toBe(HERE);
+    startAgain();
+    await clock.move(0);
+    expect(accessState()).toMatchObject({ phase: 'in', gmail: PERSON });
+    expect(list.calls.filter((c) => c === 'redeem')).toEqual(['redeem']);
   });
 });
