@@ -50,7 +50,7 @@ async function useFakeInputs(win: Page): Promise<{ microphoneId: string }> {
 /** Which of the older ways of asking for a device the page has (S28 A, lead 21:47: "say which"). */
 const olderAsks = (page: Page) =>
   page.evaluate(() => {
-    const n = navigator as unknown as Record<string, unknown>;
+    const n = navigator as unknown as { getUserMedia?: unknown; webkitGetUserMedia?: unknown };
     return {
       getUserMedia: typeof n.getUserMedia,
       webkitGetUserMedia: typeof n.webkitGetUserMedia,
@@ -71,7 +71,11 @@ const borrowedAsk = (page: Page, detach: boolean) =>
       frame.remove();
       return 'no frame';
     }
-    const borrowed = other.MediaDevices.prototype.getUserMedia;
+    // Taken by its descriptor, as a page's script could, so it is never read as a bound method.
+    const borrowed = Object.getOwnPropertyDescriptor(other.MediaDevices.prototype, 'getUserMedia')?.value as (
+      this: MediaDevices,
+      constraints: MediaStreamConstraints,
+    ) => Promise<MediaStream>;
     if (detach) frame.remove();
     try {
       const stream = await borrowed.call(navigator.mediaDevices, {
