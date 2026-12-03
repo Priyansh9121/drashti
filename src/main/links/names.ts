@@ -13,8 +13,11 @@ import { cutText } from '../../shared/text';
 const FORBIDDEN = /[<>:"/\\|?*]/gu;
 // eslint-disable-next-line no-control-regex -- control characters are exactly what is replaced
 const CONTROL = /[\u0000-\u001f\u007f]/gu;
-/** Windows' device names, which no file may be called (with any extension). */
-const RESERVED = /^(con|prn|aux|nul|com[0-9¹²³]|lpt[0-9¹²³])$/iu;
+/**
+ * Windows' device names, which no file may be called (with any extension). Windows reads the name up to its FIRST
+ * dot, with spaces before that dot dropped: "NUL.tar.gz" and "CON .txt" are the device (as deck-import's DEVICE).
+ */
+const RESERVED = /^(?:con|prn|aux|nul|com[0-9¹²³]|lpt[0-9¹²³]) *(?:\.|$)/iu;
 /** Bytes a name may take (both systems allow 255; room is left for " (2)" and a part-file's suffix). */
 const MAX_BYTES = 200;
 
@@ -36,8 +39,7 @@ export function safeName(raw: string, fallback: string): string {
   name = name.replace(/[. ]+$/u, '').replace(/^[. ]+/u, '');
   if (name === '') return fallback;
   const ext = extname(name);
-  const stem = name.slice(0, name.length - ext.length);
-  if (RESERVED.test(stem === '' ? name : stem)) name = `_${name}`;
+  if (RESERVED.test(name)) name = `_${name}`;
   if (Buffer.byteLength(name) > MAX_BYTES) {
     const keepExt = Buffer.byteLength(ext) <= 16 ? ext : '';
     name = cutToBytes(
