@@ -339,8 +339,8 @@ describe('a fade’s two gains read from the recording (S5)', () => {
 /*
  * S5's settle room (the lead's ruling of 3 Dec 2026, 13:0x): on CI's two-core Windows a crossfade round's outgoing
  * sound starts up to 0.42 s off its clock and is brought back at 8% (runs 46997331972 and 47011544894), 5.25 s,
- * after its start lands (~1.2 s); then it must stay settled SETTLED_FOR_MS (fade-observation.ts settleWatch; the lead's
- * 13:4x approval). The round's settle wait must end NEXT_MARGIN_MS before the engine commits the playlist's own
+ * after its start lands (~1.2 s; up to 3.1 s on a 9V74, run 47039700056, the lead's 16:5x ruling A); then it must stay
+ * settled SETTLED_FOR_MS (fade-observation.ts settleWatch; the lead's 13:4x approval). The round's settle wait must end NEXT_MARGIN_MS before the engine commits the playlist's own
  * crossfade, so the outgoing video is long enough to settle first, and its sweep slow enough to stay in its band to
  * its end. The reader is calibrated at the fixture's own sweeps: in step within 3 ms, and a real miss or
  * the stream's lost sound read as it is.
@@ -380,9 +380,12 @@ describe('the cost fixture’s outgoing has room to settle, its sweep read to it
   });
 
   it('the outgoing lands, closes its start’s offset and stays settled a second before the wait must end', () => {
-    // The slowest start allowed for (the lead's 14:0x ruling): it lands ~1.2 s in, 0.6 s off its clock (0.47 s seen
-    // on the 7763, run 47019893225), closed at 8%, then the correction's slower last ~1 s, then held: 10.7 s in all.
-    const needed = 1200 + (0.6 / 0.08) * 1000 + 1000 + SETTLED_FOR_MS;
+    // The slowest start allowed for (the lead's 14:0x and 16:5x rulings): the outgoing starts correcting up to 3.1 s
+    // after it plays (a 9V74's start of four seeks, one of 710 ms, run 47039700056; the 1.2 s first allowed for missed
+    // it), up to 0.6 s off its clock (0.47 s seen on the 7763, run 47019893225; 0.46 s on that 9V74), closed at 8%,
+    // then the correction's slower last 1.23 s (that 9V74), then held SETTLED_FOR_MS, seen at the next reading (the
+    // settle wait reads every 250-350 ms): 13.18 s in all.
+    const needed = 3100 + (0.6 / 0.08) * 1000 + 1230 + SETTLED_FOR_MS + 350;
     expect(
       OUT_SECONDS * 1000 - COST_CROSSFADE_MS - CROSSFADE_GO_LEAD_MS - NEXT_MARGIN_MS,
     ).toBeGreaterThanOrEqual(needed);
