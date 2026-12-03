@@ -3,8 +3,8 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { refuseCapturesAsDevices } from './capture-guard';
 
 /*
- * The stream's picture page is never given a screen, a window or a tab asked as a device (S28, secfix27; lead 21:47,
- * A): the guard the preload puts in the page's own world. The page's getUserMedia is a stand-in; the guard runs as
+ * The stream's pages are never given a screen, a window, a tab or the computer's sound asked as a device (S28,
+ * secfix27; lead 21:47, A; the sound page, lead 09:06): the guard the preload puts in each page's own world. The page's getUserMedia is a stand-in; the guard runs as
  * the page gets it, a serialized copy in a realm of its own, so it can use nothing from outside its own body.
  */
 
@@ -255,7 +255,7 @@ describe('the stream’s picture page is never given a screen, a window or a tab
   });
 });
 
-describe('the preload sets the guard on the stream’s picture page alone (S28 A)', () => {
+describe('the preload sets the guard on the stream’s two pages alone, its picture and its sound (S28 A; lead 09:06)', () => {
   afterEach(() => {
     vi.unstubAllGlobals();
     bridge.executeInMainWorld.mockClear();
@@ -263,7 +263,7 @@ describe('the preload sets the guard on the stream’s picture page alone (S28 A
 
   it.each([
     ['stream.html', true],
-    ['stream-sound.html', false],
+    ['stream-sound.html', true],
     ['output.html', false],
     ['zoom.html', false],
   ])('%s: set %s', async (file, set) => {
@@ -272,5 +272,53 @@ describe('the preload sets the guard on the stream’s picture page alone (S28 A
     await import('./index');
     const { refuseCapturesAsDevices: guard } = await import('./capture-guard');
     expect(bridge.executeInMainWorld.mock.calls).toEqual(set ? [[{ func: guard }]] : []);
+  });
+});
+
+describe('the stream’s sound page: its own microphone passes, the computer’s sound asked as a device does not (S28 A, lead 09:06)', () => {
+  it('the sound page’s own ask, its microphone by deviceId as program/sound.ts makes it, is asked unchanged', async () => {
+    const p = page();
+    install(p.scope);
+    const own = {
+      audio: {
+        deviceId: { exact: 'placeholder-microphone' },
+        echoCancellation: false,
+        noiseSuppression: false,
+        autoGainControl: false,
+        channelCount: { ideal: 2 },
+        // STREAM_SAMPLE_RATE (program/sound.ts)
+        sampleRate: { ideal: 48_000 },
+      },
+      video: false,
+    };
+    expect(await outcome(p.devices.getUserMedia(own)), 'its microphone').toBe('given');
+    expect(p.asked, 'asked once, as it was').toEqual([own]);
+    expect(p.asked[0], 'a copy').not.toBe(own);
+  });
+
+  it('the computer’s sound or a tab’s, asked as a device, is refused in the page, the older ways too, and the page’s own getUserMedia is never asked', async () => {
+    const p = page(['getUserMedia', 'webkitGetUserMedia']);
+    install(p.scope);
+    const desktop = { audio: { mandatory: { chromeMediaSource: 'desktop' } } };
+    const asks: [string, unknown][] = [
+      ['the computer’s sound', desktop],
+      ['the computer’s sound, no picture', { ...desktop, video: false }],
+      ['a tab’s sound', { audio: { mandatory: { chromeMediaSource: 'tab' } } }],
+    ];
+    for (const [what, ask] of asks)
+      expect(await outcome(p.devices.getUserMedia(ask)), what).toBe('NotAllowedError');
+    for (const name of ['getUserMedia', 'webkitGetUserMedia'] as const) {
+      const ask = p.nav[name];
+      if (!ask) throw new Error(`no ${name}`);
+      const success = vi.fn();
+      const failure = vi.fn();
+      ask.call(p.nav, desktop, success, failure);
+      await Promise.resolve();
+      expect(success, `${name}: the computer’s sound is not given`).not.toHaveBeenCalled();
+      expect((failure.mock.calls[0]?.[0] as { name?: unknown } | undefined)?.name, name).toBe(
+        'NotAllowedError',
+      );
+    }
+    expect(p.asked, 'the page’s own getUserMedia is never asked').toEqual([]);
   });
 });

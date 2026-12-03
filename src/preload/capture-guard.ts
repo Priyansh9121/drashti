@@ -1,7 +1,9 @@
 /*
- * The stream's picture page is never given a screen, a window or a tab asked as a device (S28, secfix27; lead 21:47,
- * A). getUserMedia with chromeMediaSource or chromeMediaSourceId names no device, as the page's own getDisplayMedia
- * does, so Main's request rule cannot tell the two apart (program-window.ts). This refuses them in the page itself.
+ * The stream's pages are never given a screen, a window, a tab or the computer's sound asked as a device (S28,
+ * secfix27; lead 21:47, A; the sound page too, lead 09:06). getUserMedia with chromeMediaSource or chromeMediaSourceId
+ * names no device, as the picture page's own getDisplayMedia does, so Main's request rule cannot tell the two apart
+ * (program-window.ts); the computer's sound asked alone ends the asking page's renderer before Main is asked (seen on
+ * Windows and macOS). This refuses them in each page itself.
  */
 
 /** A function as the guard keeps it: called only through the Reflect.apply it took at the start. */
@@ -37,9 +39,10 @@ export interface CaptureGuardScope {
  * (the camera's and the sound's are plain objects, program/camera.ts and program/sound.ts), and passes every other ask
  * on as the copy. The built-ins it uses are taken at the start, so a page that changes them later changes nothing here.
  *
- * Its limit: a script in the page could still reach an untouched getUserMedia through another of the page's frames;
- * Main refuses the page's media while it has one (program-window.ts, S28 2b), and B ends a capture the page's own
- * picture did not ask for. It answers the names it replaced.
+ * Its limit: a script in the page could still reach an untouched getUserMedia through another of the page's frames.
+ * On the picture page, Main refuses the page's media while it has one (program-window.ts, S28 2b), and B ends a
+ * capture the page's own picture did not ask for; on the sound page, Main refuses every ask that names no device
+ * (stream-sound-window.ts). It answers the names it replaced.
  */
 export function refuseCapturesAsDevices(scope: CaptureGuardScope = globalThis): string[] {
   const { apply } = scope.Reflect;
