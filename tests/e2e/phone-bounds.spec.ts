@@ -11,9 +11,25 @@ import { phoneAsks } from './pro-phone';
  * had no limit, so whichever step never ended held the test silently. Each row here makes one such step that cannot
  * end and asserts it fails by itself, in its own words, well inside the row's timeout: a pairing the pair page
  * refuses, a request nobody answers (from both helpers the phone tests ask through), a window call that never
- * settles, and an action on the phone's page that can never happen. Placeholder names and an address that is never
- * reached only.
+ * settles, and an action on the phone's page that can never happen. Each is watched by an expect.poll of its own,
+ * bounded well under the row's timeout, so a step that never ends fails there, by that assertion, and never at the
+ * test's own timeout (which plain slowness could reach too). Placeholder names and an address that is never reached
+ * only.
  */
+
+/** How a call has ended so far, for an expect.poll: 'still waiting', 'answered', or its error's words. */
+function ending(call: Promise<unknown>): () => string {
+  let now = 'still waiting';
+  void call.then(
+    () => {
+      now = 'answered';
+    },
+    (error: unknown) => {
+      now = error instanceof Error ? error.message : String(error);
+    },
+  );
+  return () => now;
+}
 
 /** A page at an address that answers its page and never anything else, so each request from it waits for ever. */
 async function neverAnswers(page: Page): Promise<void> {
@@ -38,9 +54,10 @@ test('a pairing the pair page refuses fails at once in the page’s own words, n
     const phone = await device('chromium');
     try {
       // No pairing is offered, so any code is wrong.
-      await expect(pairByQr(phone.page, base, '000000', '/remote')).rejects.toThrow(
-        'Pairing was refused: That code is wrong or has expired. Ask the operator for a new one.',
-      );
+      const refused = ending(pairByQr(phone.page, base, '000000', '/remote'));
+      await expect
+        .poll(refused, { message: 'a pairing the pair page refuses ends in its words', timeout: 30_000 })
+        .toContain('Pairing was refused: That code is wrong or has expired. Ask the operator for a new one.');
     } finally {
       await phone.close();
     }
@@ -54,9 +71,10 @@ test('a request from the phone’s page that is never answered fails by its meth
   const phone = await device('chromium');
   try {
     await neverAnswers(phone.page);
-    await expect(phoneAsks(phone.page, 'GET', '/api/v1/state')).rejects.toThrow(
-      'GET /api/v1/state: no answer from Drashti in 15 s',
-    );
+    const asked = ending(phoneAsks(phone.page, 'GET', '/api/v1/state'));
+    await expect
+      .poll(asked, { message: 'a request nobody answers ends by its method and path', timeout: 30_000 })
+      .toContain('GET /api/v1/state: no answer from Drashti in 15 s');
   } finally {
     await phone.close();
   }
@@ -67,9 +85,10 @@ test('a refused request asked from the phone’s page that is never answered fai
   const phone = await device('chromium');
   try {
     await neverAnswers(phone.page);
-    await expect(
-      fromPage(phone.page, 'POST', '/api/v1/playlists/new', { name: 'Placeholder list' }),
-    ).rejects.toThrow('POST /api/v1/playlists/new: no answer from Drashti in 15 s');
+    const asked = ending(fromPage(phone.page, 'POST', '/api/v1/playlists/new', { name: 'Placeholder list' }));
+    await expect
+      .poll(asked, { message: 'an unanswered refused request ends by its method and path', timeout: 30_000 })
+      .toContain('POST /api/v1/playlists/new: no answer from Drashti in 15 s');
   } finally {
     await phone.close();
   }
@@ -77,9 +96,10 @@ test('a refused request asked from the phone’s page that is never answered fai
 
 test('a window call that never settles fails by its name (inTime)', async () => {
   test.setTimeout(30_000);
-  await expect(inTime('a placeholder call', new Promise<never>(() => undefined), 1000)).rejects.toThrow(
-    'a placeholder call: no answer in 1 s',
-  );
+  const called = ending(inTime('a placeholder call', new Promise<never>(() => undefined), 1000));
+  await expect
+    .poll(called, { message: 'a window call that never settles ends by its name', timeout: 10_000 })
+    .toContain('a placeholder call: no answer in 1 s');
 });
 
 test('an action on the phone’s page that can never happen fails by Playwright’s own limit (device)', async () => {
@@ -87,9 +107,10 @@ test('an action on the phone’s page that can never happen fails by Playwright�
   const phone = await device('chromium');
   try {
     await neverAnswers(phone.page);
-    await expect(phone.page.locator('#placeholder-never-there').click()).rejects.toThrow(
-      'Timeout 30000ms exceeded',
-    );
+    const clicked = ending(phone.page.locator('#placeholder-never-there').click());
+    await expect
+      .poll(clicked, { message: 'an impossible action ends by Playwright’s own limit', timeout: 45_000 })
+      .toContain('Timeout 30000ms exceeded');
   } finally {
     await phone.close();
   }
