@@ -1,5 +1,5 @@
 import { mkdir, rename } from 'node:fs/promises';
-import { basename, dirname, extname, isAbsolute, join, relative, resolve } from 'node:path';
+import { basename, dirname, extname, isAbsolute, join, resolve } from 'node:path';
 import type { DeckMedia, DeckSlide, DeckStep } from '../../../shared/deck';
 import type { ImportIssue } from '../../../shared/import';
 import type { MediaElement, SlideElement } from '../../../shared/model';
@@ -12,8 +12,7 @@ import type { ParsedCue, ParsedMediaRef, ParsedPresentation } from '../model';
 import { mediaRef } from '../model';
 import type { PptxDeck, PptxSlide } from '../pictures';
 import { withZip, writeEntry } from '../zip';
-import { fileNameOf, isNetworkPath, pathFromReference, shareOf } from '../media-resolver';
-import { isAutomountPath } from './links';
+import { fileNameOf, isNetworkPath, mayLookAt, pathFromReference, shareOf } from '../media-resolver';
 import { realPlaceAsync } from '../../media/contained';
 import type { BakedDeck, BakeFailure, KeynoteMedia } from './bake';
 import { MAX_OFFSET_MS } from './cut';
@@ -167,8 +166,9 @@ function keynoteFor(media: PptxMedia, slide: number, told: readonly KeynoteMedia
 /** Every video and sound of the deck's shown slides, taken out of it (or found where it links to). */
 /**
  * Where a deck's linked video or sound is taken from (Session 54, C review): the file it names only when that
- * really is inside the deck's own folder; otherwise a file of its name beside the deck, or nothing. A deck from a
- * phone (or anywhere) never brings in a file from elsewhere on this computer by naming it.
+ * really is inside the deck's own folder, or on the share that folder is on when macOS mounts it from another computer
+ * (shareOf, the owner's O19 A); otherwise a file of its name beside the deck, or nothing. A deck from a phone (or
+ * anywhere) never brings in a file from elsewhere on this computer by naming it.
  */
 export async function followLink(link: string, deckDir: string): Promise<string> {
   const named = pathFromReference(link);
@@ -178,11 +178,10 @@ export async function followLink(link: string, deckDir: string): Promise<string>
   // Nor is one in a folder macOS mounts from another computer when it is opened (security PATH-4, review2 N05), unless
   // it is on the share the deck's own folder is on: that is a mount the person already opened (rmaudit SHOULD-1), and
   // every folder on it counts as opened (the owner's O19 A, the lead 17:27). A file is taken only from there; any
-  // other deck's only from its own folder, as before (shareOf is the folder itself).
+  // other deck's only from its own folder, as before (shareOf is the folder itself). The rule is every look's
+  // (mayLookAt, U22): a Mac compares in any case, and on Windows /net is a folder on the current drive.
   const opened = shareOf(deckDir);
-  const within = relative(opened, full);
-  const leaves = within === '' || within.split(/[\\/]/u)[0] === '..' || isAbsolute(within);
-  if (leaves && isAutomountPath(full)) return join(deckDir, fileNameOf(link));
+  if (!mayLookAt(full, [opened])) return join(deckDir, fileNameOf(link));
   const place = await realPlaceAsync(opened, full);
   return place?.inside ? place.path : join(deckDir, fileNameOf(link));
 }
@@ -194,7 +193,10 @@ async function takeMedia(
    * named after it, never after the copy read (its stored name, keynote.pptx).
    */
   ownName: string,
-  /** The deck's own folder (the operator's file's, not a copy's): links are followed only inside it. */
+  /**
+   * The deck's own folder (the operator's file's, not a copy's): links are followed only inside it, or on the share it
+   * is on (followLink).
+   */
   deckDir: string,
   slides: readonly PptxSlide[],
   shown: readonly number[],
