@@ -85,6 +85,12 @@ vi.mock('node:fs/promises', async (importOriginal) => {
 });
 
 const platform = Object.getOwnPropertyDescriptor(process, 'platform');
+/**
+ * The rows that sync a real folder run where one can be synced (CI's Ubuntu and Mac): on a real Windows disk there is
+ * none to sync, by design, so they are skipped there, and the Windows row below says what Windows does instead (the
+ * lead's ruling of 4 Dec 2026 on B17′'s Windows run 47204612167; the repo's way for what one platform does).
+ */
+const onWindows = process.platform === 'win32';
 const onSystem = (name: NodeJS.Platform) => {
   Object.defineProperty(process, 'platform', { ...platform, value: name });
 };
@@ -133,30 +139,39 @@ function chat() {
 }
 
 describe('a private file’s move into place is on the disk too: its folder is synced after it (privfiles27 F9)', () => {
-  it('writePrivateState: moved, then its folder synced and closed, on Main’s thread', () => {
-    const file = join(dir, 'identity.json');
-    const text = words('saved', 'whole');
-    writePrivateState(file, text);
-    expect(disk.steps).toEqual([`move ${file}`, `sync ${dir}`, `close ${dir}`]);
-    expect(readFileSync(file, 'utf8')).toBe(text);
-    expect(disk.open.size, 'nothing left open').toBe(0);
-  });
+  it.skipIf(onWindows)(
+    'writePrivateState: moved, then its folder synced and closed, on Main’s thread',
+    () => {
+      const file = join(dir, 'identity.json');
+      const text = words('saved', 'whole');
+      writePrivateState(file, text);
+      expect(disk.steps).toEqual([`move ${file}`, `sync ${dir}`, `close ${dir}`]);
+      expect(readFileSync(file, 'utf8')).toBe(text);
+      expect(disk.open.size, 'nothing left open').toBe(0);
+    },
+  );
 
-  it('the day’s chat as it goes: moved on Main’s thread, its folder synced after it, off the thread', async () => {
-    const { file, folder, logs, written } = chat();
-    await written();
-    expect(disk.steps).toEqual([`move ${file}`, `sync ${folder} later`, `close ${folder} later`]);
-    expect(logs).toEqual([]);
-    expect(readFileSync(file, 'utf8')).toContain('Placeholder one');
-  });
+  it.skipIf(onWindows)(
+    'the day’s chat as it goes: moved on Main’s thread, its folder synced after it, off the thread',
+    async () => {
+      const { file, folder, logs, written } = chat();
+      await written();
+      expect(disk.steps).toEqual([`move ${file}`, `sync ${folder} later`, `close ${folder} later`]);
+      expect(logs).toEqual([]);
+      expect(readFileSync(file, 'utf8')).toContain('Placeholder one');
+    },
+  );
 
-  it('the day’s chat at quit: written on Main’s thread, and its folder synced there too', () => {
-    const { file, folder, logs, store } = chat();
-    store.flush();
-    expect(disk.steps).toEqual([`move ${file}`, `sync ${folder}`, `close ${folder}`]);
-    expect(logs).toEqual([]);
-    expect(readFileSync(file, 'utf8')).toContain('Placeholder one');
-  });
+  it.skipIf(onWindows)(
+    'the day’s chat at quit: written on Main’s thread, and its folder synced there too',
+    () => {
+      const { file, folder, logs, store } = chat();
+      store.flush();
+      expect(disk.steps).toEqual([`move ${file}`, `sync ${folder}`, `close ${folder}`]);
+      expect(logs).toEqual([]);
+      expect(readFileSync(file, 'utf8')).toContain('Placeholder one');
+    },
+  );
 
   it('not a node’s last picture: its save leaves out the flush, and so its folder’s sync', () => {
     const store = new NodeStore(dir);
@@ -176,40 +191,65 @@ describe('a private file’s move into place is on the disk too: its folder is s
     expect(readFileSync(file, 'utf8')).toBe(words('saved', 'windows'));
   });
 
-  it('a folder that cannot be opened or synced never fails the save: the file is in place, whole', async () => {
-    const file = join(dir, 'identity.json');
-    disk.refuse.open = 'EACCES';
-    expect(() => {
-      writePrivateState(file, words('saved', 'unopened'));
-    }, 'the save stands').not.toThrow();
-    expect(disk.steps).toEqual([`move ${file}`]);
-    expect(readFileSync(file, 'utf8')).toBe(words('saved', 'unopened'));
-    disk.refuse = { open: null, sync: 'EIO' };
-    disk.steps = [];
-    expect(() => {
-      writePrivateState(file, words('saved', 'unsynced'));
-    }, 'the save stands').not.toThrow();
-    expect(disk.steps, 'closed even so').toEqual([`move ${file}`, `sync ${dir}`, `close ${dir}`]);
-    expect(readFileSync(file, 'utf8')).toBe(words('saved', 'unsynced'));
-    expect(disk.open.size, 'nothing left open').toBe(0);
-    // And off Main's thread: the day's chat says nothing of it, and is kept.
-    disk.steps = [];
-    const { file: chatFile, folder, logs, written } = chat();
-    await written();
-    expect(disk.steps).toEqual([`move ${chatFile}`, `sync ${folder} later`, `close ${folder} later`]);
-    expect(logs).toEqual([]);
-    expect(readFileSync(chatFile, 'utf8')).toContain('Placeholder one');
-  });
+  it.runIf(onWindows)(
+    'on a real Windows disk: each save is its move alone, nothing is left open, and the files are whole',
+    async () => {
+      const before = folderSyncsAsked().length;
+      const file = join(dir, 'identity.json');
+      expect(() => {
+        writePrivateState(file, words('saved', 'real', 'windows'));
+      }, 'the save stands').not.toThrow();
+      const { file: chatFile, logs, written } = chat();
+      await written();
+      expect(disk.steps, 'no folder opened, synced or closed').toEqual([`move ${file}`, `move ${chatFile}`]);
+      expect(disk.open.size, 'nothing left open').toBe(0);
+      expect(readFileSync(file, 'utf8')).toBe(words('saved', 'real', 'windows'));
+      expect(readFileSync(chatFile, 'utf8')).toContain('Placeholder one');
+      expect(logs).toEqual([]);
+      expect(folderSyncsAsked().length, 'the real one ran: the stub recorded nothing here').toBe(before);
+    },
+  );
 
-  it('the real sync runs in this file, never the unit tests’ stub (testing/unit-folder-sync.ts): it reaches the disk', () => {
-    const before = folderSyncsAsked().length;
-    const file = join(dir, 'identity.json');
-    writePrivateState(file, words('saved', 'real'));
-    expect(disk.steps, 'the folder opened, synced and closed for real').toEqual([
-      `move ${file}`,
-      `sync ${dir}`,
-      `close ${dir}`,
-    ]);
-    expect(folderSyncsAsked().length, 'the stub recorded nothing here').toBe(before);
-  });
+  it.skipIf(onWindows)(
+    'a folder that cannot be opened or synced never fails the save: the file is in place, whole',
+    async () => {
+      const file = join(dir, 'identity.json');
+      disk.refuse.open = 'EACCES';
+      expect(() => {
+        writePrivateState(file, words('saved', 'unopened'));
+      }, 'the save stands').not.toThrow();
+      expect(disk.steps).toEqual([`move ${file}`]);
+      expect(readFileSync(file, 'utf8')).toBe(words('saved', 'unopened'));
+      disk.refuse = { open: null, sync: 'EIO' };
+      disk.steps = [];
+      expect(() => {
+        writePrivateState(file, words('saved', 'unsynced'));
+      }, 'the save stands').not.toThrow();
+      expect(disk.steps, 'closed even so').toEqual([`move ${file}`, `sync ${dir}`, `close ${dir}`]);
+      expect(readFileSync(file, 'utf8')).toBe(words('saved', 'unsynced'));
+      expect(disk.open.size, 'nothing left open').toBe(0);
+      // And off Main's thread: the day's chat says nothing of it, and is kept.
+      disk.steps = [];
+      const { file: chatFile, folder, logs, written } = chat();
+      await written();
+      expect(disk.steps).toEqual([`move ${chatFile}`, `sync ${folder} later`, `close ${folder} later`]);
+      expect(logs).toEqual([]);
+      expect(readFileSync(chatFile, 'utf8')).toContain('Placeholder one');
+    },
+  );
+
+  it.skipIf(onWindows)(
+    'the real sync runs in this file, never the unit tests’ stub (testing/unit-folder-sync.ts): it reaches the disk',
+    () => {
+      const before = folderSyncsAsked().length;
+      const file = join(dir, 'identity.json');
+      writePrivateState(file, words('saved', 'real'));
+      expect(disk.steps, 'the folder opened, synced and closed for real').toEqual([
+        `move ${file}`,
+        `sync ${dir}`,
+        `close ${dir}`,
+      ]);
+      expect(folderSyncsAsked().length, 'the stub recorded nothing here').toBe(before);
+    },
+  );
 });
