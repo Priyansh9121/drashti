@@ -23,6 +23,7 @@ import { SectionTitle } from '../ui/Panel';
 import { Loading } from '../ui/States';
 import { Toggle } from '../ui/Toggle';
 import { loadProfiles, streamAction, useStream, watchProgram } from './stream-store';
+import { saveTypedKey } from './key-form';
 import { keyInAddress } from '../../../shared/stream-schema';
 import { cutText } from '../../../shared/text';
 import { RecordingFolder } from './RecordButton';
@@ -184,16 +185,18 @@ function KeyField({
       className="flex flex-wrap items-start gap-2"
       onSubmit={(e) => {
         e.preventDefault();
-        // The typed key stays in the field until it is saved: a refusal or a failure keeps it to save again (UP-MUST-1).
-        const typed = key;
-        void window.drashti.stream.setKey(profile.id, typed, place?.id).then((result) => {
-          if (result.ok) {
+        // The typed key stays in the field until it is saved: a refusal or a failure keeps it to save again (UP-MUST-1,
+        // key-form.ts).
+        void saveTypedKey(key, (typed) => window.drashti.stream.setKey(profile.id, typed, place?.id), {
+          clear: () => {
             setKey('');
-            useStream.setState({ profiles: result.profiles });
+          },
+          say: setMessage,
+          saved: (profiles) => {
+            useStream.setState({ profiles });
             setReplacing(false);
-            setMessage(null);
             onTaken?.();
-          } else setMessage(result.message);
+          },
         });
       }}
     >
