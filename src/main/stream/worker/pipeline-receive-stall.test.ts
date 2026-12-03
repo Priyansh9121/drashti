@@ -80,6 +80,14 @@ const PICTURE_MS = 1000 / 30;
  * the encoder each keep their own time, so every one is tried (not 0, so that none is sent with a render).
  */
 const PICTURE_PHASES_MS = Array.from({ length: 30 }, (_, i) => 0.5 + i * 1.1);
+/**
+ * The phases in three groups of ten, a row each (LF, the lead's ruling of 4 Dec 2026): every run of the whole sweep
+ * still made, a third of them in each row, so that no row comes near its timeout on a loaded computer.
+ */
+const PHASE_GROUPS = [0, 10, 20].map((from) => ({
+  name: `picture phases ${String(from + 1)}–${String(from + 10)} of 30`,
+  phases: PICTURE_PHASES_MS.slice(from, from + 10),
+}));
 const RUN_MS = 2000;
 const STALL_AT = 1000;
 
@@ -219,44 +227,56 @@ describe("a stall of the stream worker's own process (the PCM control's 26-44 ms
     }
   });
 
+  it("the stall rows' three groups of picture phases hold every phase once, in order", () => {
+    expect(PHASE_GROUPS.flatMap((group) => group.phases)).toEqual(PICTURE_PHASES_MS);
+  });
+
   for (const ms of [26, 44, 52.9, 60])
     for (const order of ['as they came', 'sound first', 'pictures first'] as const)
-      it(`${String(ms)} ms, what waited taken ${order}: no gap, silence or drift in the sound, and every picture within the recording's tolerance`, async () => {
-        let worstOffset = 0;
-        let worstAt = '';
-        const over: string[] = [];
-        for (const picturePhase of PICTURE_PHASES_MS) {
-          const base = await stream(picturePhase, null);
-          // Never a row passed with nothing in it: the run without a stall has its sound to the end, and its pictures.
-          expect(
-            base.sound.at(-1),
-            `the sound without a stall (pictures +${picturePhase.toFixed(1)} ms${saying(base)})`,
-          ).toBe(RUN_MS);
-          expect(base.offsets.length).toBeGreaterThan(55);
-          // Every place the stall can start against the pictures' and the renders' own times.
-          for (let at = STALL_AT; at < STALL_AT + 2 * PICTURE_MS; at++) {
-            const made = await stream(picturePhase, { at, ms, order });
-            const where = `pictures +${picturePhase.toFixed(1)} ms, stall from ${String(at)} ms`;
-            expect(made.sound, `every render once, in order, no silence (${where}${saying(made)})`).toEqual(
-              base.sound,
-            );
-            expect(made.offsets.length).toBe(base.offsets.length);
-            expect(made.offsets.slice(-10), `no drift once it has passed (${where})`).toEqual(
-              base.offsets.slice(-10),
-            );
-            const w = furthest(made.offsets);
-            if (Math.abs(w) > LIMIT_MS) over.push(`${where}: ${w.toFixed(1)}`);
-            if (Math.abs(w) > Math.abs(worstOffset)) {
-              worstOffset = w;
-              worstAt = where;
+      for (const group of PHASE_GROUPS)
+        it(`${String(ms)} ms, what waited taken ${order} (${group.name}): no gap, silence or drift in the sound, and every picture within the recording's tolerance`, async () => {
+          let worstOffset = 0;
+          let worstAt = '';
+          const over: string[] = [];
+          let runs = 0;
+          for (const picturePhase of group.phases) {
+            const base = await stream(picturePhase, null);
+            runs += 1;
+            // Never a row passed with nothing in it: the run without a stall has its sound to the end, and its pictures.
+            expect(
+              base.sound.at(-1),
+              `the sound without a stall (pictures +${picturePhase.toFixed(1)} ms${saying(base)})`,
+            ).toBe(RUN_MS);
+            expect(base.offsets.length).toBeGreaterThan(55);
+            // Every place the stall can start against the pictures' and the renders' own times.
+            for (let at = STALL_AT; at < STALL_AT + 2 * PICTURE_MS; at++) {
+              const made = await stream(picturePhase, { at, ms, order });
+              runs += 1;
+              const where = `pictures +${picturePhase.toFixed(1)} ms, stall from ${String(at)} ms`;
+              expect(made.sound, `every render once, in order, no silence (${where}${saying(made)})`).toEqual(
+                base.sound,
+              );
+              expect(made.offsets.length).toBe(base.offsets.length);
+              expect(made.offsets.slice(-10), `no drift once it has passed (${where})`).toEqual(
+                base.offsets.slice(-10),
+              );
+              const w = furthest(made.offsets);
+              if (Math.abs(w) > LIMIT_MS) over.push(`${where}: ${w.toFixed(1)}`);
+              if (Math.abs(w) > Math.abs(worstOffset)) {
+                worstOffset = w;
+                worstAt = where;
+              }
             }
           }
-        }
-        console.log(
-          `${String(ms)} ms ${order}: furthest ${worstOffset.toFixed(1)} ms (${worstAt}); over ${String(over.length)} of ${String(PICTURE_PHASES_MS.length * 67)}: ${over.slice(0, 6).join('; ')}`,
-        );
-        expect(Math.abs(worstOffset), "the picture furthest from the run's median (ms)").toBeLessThanOrEqual(
-          LIMIT_MS,
-        );
-      });
+          console.log(
+            `${String(ms)} ms ${order} (${group.name}): furthest ${worstOffset.toFixed(1)} ms (${worstAt}); over ${String(over.length)} of ${String(group.phases.length * 67)}: ${over.slice(0, 6).join('; ')}`,
+          );
+          // Its ten phases, each without a stall and from each of its 67 starts: a third of the 2,040 runs of the row
+          // these three rows were made from.
+          expect(runs, 'the runs made').toBe(680);
+          expect(
+            Math.abs(worstOffset),
+            "the picture furthest from the run's median (ms)",
+          ).toBeLessThanOrEqual(LIMIT_MS);
+        });
 });
