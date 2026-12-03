@@ -67,4 +67,16 @@ describe('structural integration readiness follows conditions', () => {
     expect(traced).toHaveLength(2);
     for (const stretch of traced) expect(stretch).not.toMatch(/\b(?:letTimePass|waitForTimeout)\b/u);
   });
+
+  // Review MUST-1 of settle (n-ui3-a27-settle): the warm trace never ran structuralPaint, so the first drawing of the
+  // marker and the readback landed in the first-use trace as pipelines made there. Each trace paints the structure as
+  // its last step, right before it stops, so what it draws is made in that trace.
+  it('paints the structure right before every motionpanels trace stops', () => {
+    const traced = spec
+      .split('await startTrace(app);')
+      .slice(1)
+      .map((after) => after.split('stopTrace(app,')[0] ?? '');
+    expect(traced).toHaveLength(2);
+    for (const stretch of traced) expect(stretch).toMatch(/await structuralPaint\(app, win\);\s*await $/u);
+  });
 });
