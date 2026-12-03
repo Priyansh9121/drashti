@@ -1,4 +1,4 @@
-import { join } from 'node:path';
+import { basename, dirname, isAbsolute, join } from 'node:path';
 import type { ExportFileResult } from '../../shared/export-file';
 import type { CombineInto } from '../../shared/video-copies';
 import type { PlaylistRepo } from '../db/playlists';
@@ -68,12 +68,26 @@ export async function placeCombined(
 
 /**
  * Media's file of the new video copied into a followed folder by Export…'s one helper (export-file.ts): a free name
- * beside any file already there, never over it, Media's own file unchanged.
+ * beside any file already there, never over it, Media's own file unchanged. Into that folder itself only: the file's
+ * name is the video's name in Media as it is now, which Rename… may have changed meanwhile, and a name that is not a
+ * plain file name on either system ("../x", "a/b", "..\x"), or that joined would sit in another folder, gets no copy:
+ * the playlist's one line is logged, as for a copy that fails (reviewer27 SHOULD-1; the lead 09:5x).
  */
 export function copyInto(
   video: (mediaId: string) => { path: string; name: string } | null,
   mediaId: string,
   dir: string,
 ): Promise<ExportFileResult> {
-  return exportMediaFile({ video, pickDest: (name) => Promise.resolve(join(dir, name)) }, mediaId);
+  const pickDest = (name: string): Promise<string | null> => {
+    if (!plainFileName(name)) return Promise.resolve(null);
+    const dest = join(dir, name);
+    return Promise.resolve(dirname(dest) === dir ? dest : null);
+  };
+  return exportMediaFile({ video, pickDest }, mediaId);
+}
+
+/** A file's name alone, on either system: no folder in it ("/" or "\"), not "." or "..", not a whole path. */
+function plainFileName(name: string): boolean {
+  const separator = name.includes('/') || name.includes('\\');
+  return !separator && name !== '.' && name !== '..' && !isAbsolute(name) && basename(name) === name;
 }

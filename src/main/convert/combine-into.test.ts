@@ -213,4 +213,45 @@ describe('the copy into a followed folder (combine27)', () => {
       await rm(root, { recursive: true, force: true });
     }
   });
+
+  /** The new video renamed in Media to each name before its copy: a real copy through placeCombined each time. */
+  async function copiedRenamed(names: string[]) {
+    const root = await mkdtemp(join(tmpdir(), 'drashti-combine-into-'));
+    try {
+      const library = join(root, 'library.mp4');
+      const folder = join(root, 'Followed', 'Week 1');
+      await writeFile(library, 'placeholder combined video');
+      await mkdir(join(folder, 'Placeholder sub'), { recursive: true });
+      for (const name of names) {
+        const t = setUp();
+        t.db.prepare('UPDATE media SET name = ?, path = ? WHERE id = ?').run(name, library, 'made');
+        const video = (id: string) =>
+          (t.db.prepare('SELECT path, name FROM media WHERE id = ?').get(id) as
+            { path: string; name: string } | undefined) ?? null;
+        t.smart.folder.mockResolvedValue(folder);
+        const copy = (mediaId: string, dir: string) => copyInto(video, mediaId, dir);
+        await placeCombined({ ...t.deps, copy }, { playlistId: t.id, itemIds: [t.rows.a] }, 'made');
+        expect(t.order(), `${name}: the row is added`).toEqual(['a', 'made', 'b', 'c']);
+        expect(t.lines, `${name}: one log line`).toHaveLength(1);
+        expect(t.smart.kept, `${name}: nothing remembered`).not.toHaveBeenCalled();
+      }
+      expect((await readdir(root)).sort(), 'nothing beside the followed folder').toEqual([
+        'Followed',
+        'library.mp4',
+      ]);
+      expect(await readdir(join(root, 'Followed')), 'nothing beside it, one up').toEqual(['Week 1']);
+      expect(await readdir(folder), 'no copy in the folder itself').toEqual(['Placeholder sub']);
+      expect(await readdir(join(folder, 'Placeholder sub')), 'nor in a folder inside it').toEqual([]);
+    } finally {
+      await rm(root, { recursive: true, force: true });
+    }
+  }
+
+  it('a name that would reach another folder, renamed so in Media meanwhile: no copy, none outside the folder, one log line, and the row is still added (reviewer27 SHOULD-1)', async () => {
+    await copiedRenamed(['../../Placeholder outside', 'Placeholder sub/Placeholder inner']);
+  });
+
+  it('a Windows-style name, a backslash folder in it: no copy on either system, one log line, and the row is still added (the lead 09:5x)', async () => {
+    await copiedRenamed(['..\\Placeholder outside', 'Placeholder sub\\Placeholder inner']);
+  });
 });
