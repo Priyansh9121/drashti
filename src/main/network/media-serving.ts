@@ -73,6 +73,9 @@ export async function sendFile(
     res.end();
     return true;
   }
+  // A device gone while it waited (its caller may wait long: a picture's step FFmpeg makes) has nothing to be
+  // sent, and the file stays shut: the answer's close has passed, so the listener below would never hear it.
+  if (res.destroyed) return true;
   const stream = createReadStream(file.path, { start, end, highWaterMark: 256 * 1024 });
   stream.on('error', () => res.destroy());
   // A device that goes away (a video closed, a seek) stops the reading at once.

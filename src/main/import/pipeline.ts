@@ -33,7 +33,15 @@ import { OriginalsStore, type OriginalDescriptor } from './originals-store';
 import { diskFreeBytes, type MediaStore, sha256File, type StagedMedia, UPLOADS_DIR } from './media-store';
 import { isInside } from '../media/contained';
 import { withoutOutsideLinks, withoutRemoteLinks } from './deck/links';
-import { fileNameOf, isNetworkPath, pathFromReference, resolveMedia } from './media-resolver';
+import {
+  fileNameOf,
+  isNetworkPath,
+  mayLookAt,
+  notOpenedShare,
+  pathFromReference,
+  resolveMedia,
+  shareOf,
+} from './media-resolver';
 import type { MediaMarkers } from '../../shared/markers';
 import type { ParsedMediaRef, ParsedPlaylist, ParsedPlaylistDoc, ParsedPresentation } from './model';
 import { MEDIA_REF, slideCount } from './model';
@@ -121,8 +129,11 @@ export interface PipelineContext {
   /** Folders never to import from (Drashti's own data folder). */
   skipDir?: (dir: string) => boolean;
   onProgress?: (progress: ImportProgress) => void;
-  /** After each presentation is committed. */
-  onWrote?: (wrote: { presentationId: string; replaced: boolean }) => void;
+  /**
+   * After each presentation is committed. `mediaChanged`: media other presentations show changed since the last one
+   * told (a deleted file brought back, what a file is read as), so any presentation may have changed (F1, alpha.27).
+   */
+  onWrote?: (wrote: { presentationId: string; replaced: boolean; mediaChanged?: true }) => void;
   /**
    * After a group is committed in which this import gave files start and end points or markers they had none of
    * (Session 54), by media id: what is up playing them moves to them at once, as for points saved while it plays.
@@ -415,6 +426,10 @@ export async function runImport(ctx: PipelineContext): Promise<ImportRunSummary>
   };
   const imports = new ImportRepo(ctx.db);
   const presentations = new PresentationRepo(ctx.db);
+  /** A write told, with whether media other presentations show changed since the last (F1, alpha.27). */
+  const tellWrote = (wrote: { presentationId: string; replaced: boolean }) => {
+    ctx.onWrote?.(ctx.media.takeShownChanged() ? { ...wrote, mediaChanged: true } : wrote);
+  };
   const originals = new OriginalsStore(
     ctx.db,
     ctx.media.dir,
@@ -558,6 +573,13 @@ export async function runImport(ctx: PipelineContext): Promise<ImportRunSummary>
     return undefined;
   };
   const referenceFile = async (path: string) => ({ path, folderRoot: await folderRootFor(path) });
+  /** The folders chosen to import, as chosen and as they are: a mount there is already open (sec27c SHOULD-2). */
+  const chosenFolders = () => [...folderRoots.keys(), ...folderRoots.values()];
+  /**
+   * The folders a document's paths may be looked at in: its own, the ones chosen to import (sec27c SHOULD-2), and,
+   * for one in a folder macOS mounts from another computer, every folder on its share (the owner's O19 A).
+   */
+  const openedFor = (where: Where) => [...where.nearby, ...chosenFolders()].map(shareOf);
 
   /** Find each media file a document names and copy it into the media folder (no database work). */
   const stageMedia = async (refs: readonly ParsedMediaRef[], where: Where): Promise<Staged[]> => {
@@ -567,7 +589,11 @@ export async function runImport(ctx: PipelineContext): Promise<ImportRunSummary>
     const out: Staged[] = [];
     for (const ref of refs) {
       const t = performance.now();
-      const found = resolveMedia(ref.originalPath, { nearby: where.nearby, byName: where.mediaByName });
+      const found = resolveMedia(ref.originalPath, {
+        nearby: where.nearby,
+        opened: openedFor(where),
+        byName: where.mediaByName,
+      });
       if (!found) {
         out.push({ ref, staged: null, issue: null });
         continue;
@@ -601,7 +627,7 @@ export async function runImport(ctx: PipelineContext): Promise<ImportRunSummary>
    * The library rows for staged media (inside a group): ids by reference, what is missing, and the files given
    * points or markers they had none of (Session 54), told once the group is committed (`told`).
    */
-  const storeMedia = (staged: readonly Staged[], kind: SourceKind) => {
+  const storeMedia = (staged: readonly Staged[], kind: SourceKind, where: Where) => {
     const ids: string[] = [];
     const issues: ImportIssue[] = [];
     const marked: string[] = [];
@@ -641,10 +667,16 @@ export async function runImport(ctx: PipelineContext): Promise<ImportRunSummary>
       // all), where they were thrown away and it played whole.
       takePoints(id, fileNameOf(s.ref.originalPath), s.ref.markers);
       if (s.issue) issues.push(s.issue);
+      // Not looked at, in a folder macOS mounts from another computer outside the ones opened: said so (the owner's
+      // O19 A). A share's path (isNetworkPath) keeps today's line (the lead, 17:27).
+      const referenced = pathFromReference(s.ref.originalPath);
       issues.push({
         severity: 'warning',
         code: 'missing-media',
-        message: `Missing media: ${fileNameOf(s.ref.originalPath)} was not at its original path, next to the file or in the imported folders.`,
+        message:
+          !mayLookAt(referenced, openedFor(where)) && !isNetworkPath(referenced)
+            ? notOpenedShare(fileNameOf(s.ref.originalPath))
+            : `Missing media: ${fileNameOf(s.ref.originalPath)} was not at its original path, next to the file or in the imported folders.`,
         fix: { kind: 'relink-media', mediaId: id },
       });
     }
@@ -839,7 +871,7 @@ export async function runImport(ctx: PipelineContext): Promise<ImportRunSummary>
     const result = batch.write(
       () => {
         const started = performance.now();
-        const media = storeMedia(staged, kind);
+        const media = storeMedia(staged, kind, where);
         for (const original of retained) originals.register(original);
         const libraryId = presentations.ensureLibrary(parsed.library ?? ctx.libraryName ?? 'Default');
         const { input, dropped } = toNewPresentation(parsed, libraryId, source, hash, media.ids);
@@ -927,7 +959,7 @@ export async function runImport(ctx: PipelineContext): Promise<ImportRunSummary>
         committed: ({ item, wrote, marked }) => {
           if (!phase || !('early' in phase)) addToTotals(totals, item);
           if (ctx.options.automatic) told(marked);
-          ctx.onWrote?.(wrote);
+          tellWrote(wrote);
           if (!ctx.options.automatic) told(marked);
         },
         failed: (error) => {
@@ -954,7 +986,13 @@ export async function runImport(ctx: PipelineContext): Promise<ImportRunSummary>
    * C2): taken out of it, each imported as a dropped file is (in the Media list, with the time bar). Returns how many.
    */
   const importDeckMedia = async (deck: { deck: PptxDeck; file: string }, where: Where, work: string) => {
-    const files = await deckMediaFiles(deck.file, deck.deck, join(work, 'deck-media'));
+    // A refusal for room names the operator's file, never the stored copy the deck is read from (review3 S1).
+    const files = await deckMediaFiles(
+      deck.file,
+      deck.deck,
+      join(work, 'deck-media'),
+      basename(where.sourcePath),
+    );
     for (const path of files) {
       const s = await stat(path);
       await importMedia(
@@ -975,6 +1013,15 @@ export async function runImport(ctx: PipelineContext): Promise<ImportRunSummary>
   const onlyAsked = (here: Converter[]): Converter[] =>
     ctx.deckApps ? ctx.deckApps.filter((app) => here.includes(app)) : here;
 
+  /**
+   * A clear of a deck's Preparing marks that failed, its write rolled back (S31's review, NIT-1): said in Drashti's
+   * log, by the presentation's id and the error only, never a path. Before S31 a failed clear threw; inside the file's
+   * group it would be said nowhere.
+   */
+  const notCleared = (id: string) => (error: unknown) => {
+    ctx.log?.(`Import: the Preparing marks of presentation ${id} were not cleared: ${errorText(error)}`);
+  };
+
   const importPictures = async (file: ScannedFile, where: Where) => {
     // Where its time goes, step by step (Session 56): a line in Drashti's log once it is done, for the timing check.
     const steps = new StepTimes();
@@ -985,8 +1032,19 @@ export async function runImport(ctx: PipelineContext): Promise<ImportRunSummary>
     try {
       await picturesOf(file, where, steps, told, early);
     } finally {
-      if (early.shown && !early.done && presentations.clearPreparing(early.shown.id) > 0)
-        ctx.onWrote?.({ presentationId: early.shown.id, replaced: true });
+      // Its marks cleared in the file's own group, so the lock is said held for that write too (the worker on Windows,
+      // Session 58; S31, motion's F6 S1 point 3), and the 'wrote' saying they are gone told once that group is
+      // committed, never before main can read it (F6's S1, splitter's review). A failed COMMIT's retry tells it once.
+      if (early.shown && !early.done) {
+        const id = early.shown.id;
+        batch.write(() => presentations.clearPreparing(id), {
+          committed: (cleared) => {
+            if (cleared > 0) tellWrote({ presentationId: id, replaced: true });
+          },
+          failed: notCleared(id),
+        });
+        commit();
+      }
       ctx.log?.(
         stepsLine(
           {
@@ -1012,8 +1070,16 @@ export async function runImport(ctx: PipelineContext): Promise<ImportRunSummary>
     if (!shown || revisionOf(shown.id) === shown.rev) return false;
     early.done = true;
     const gone = revisionOf(shown.id) === null;
-    if (!gone && presentations.clearPreparing(shown.id) > 0)
-      ctx.onWrote?.({ presentationId: shown.id, replaced: true });
+    // Its marks cleared in the file's group, the lock said held, and told once committed, as importPictures' finally
+    // does (F6's S1; S31).
+    if (!gone)
+      batch.write(() => presentations.clearPreparing(shown.id), {
+        committed: (cleared) => {
+          if (cleared > 0) tellWrote({ presentationId: shown.id, replaced: true });
+        },
+        failed: notCleared(shown.id),
+      });
+    commit();
     record({
       sourcePath: where.sourcePath,
       format: 'pictures',
@@ -1152,7 +1218,8 @@ export async function runImport(ctx: PipelineContext): Promise<ImportRunSummary>
         } else if (source === 'pptx') {
           // A deck imported here (security PATH-4): PowerPoint and Keynote open a copy whose links to another
           // computer or the web are dead ends, made only when it has one (an ordinary deck is opened as it is).
-          // Drashti's own reading keeps the deck: it follows a link only inside the deck's folder (followLink).
+          // Drashti's own reading keeps the deck: it follows a link only inside the deck's folder, or on the share
+          // that folder is on (followLink).
           const copy = join(work, basename(file.path));
           if ((await withoutRemoteLinks(kept.file, copy)) > 0) deckPath = copy;
         }
@@ -1591,9 +1658,11 @@ export async function runImport(ctx: PipelineContext): Promise<ImportRunSummary>
     if (id || !item.path) return id;
     // Not imported yet: look for the file (its original path, then by name in the imported folders).
     const name = fileNameOf(item.path).toLowerCase();
-    // A presentation on another computer is never opened (security PATH-3): only one of its name found here.
+    // A presentation on another computer is never opened (security PATH-3), nor one in a folder macOS mounts from
+    // another computer outside the playlist's own, the one chosen and their shares (sec27c SHOULD-2, O19 A): only one of
+    // its name found here.
     const candidates = [
-      ...(isNetworkPath(item.path) ? [] : [item.path]),
+      ...(mayLookAt(item.path, openedFor(where)) ? [item.path] : []),
       ...(where.docsByName.get(name) ?? []).map((f) => f.path),
     ];
     for (const path of candidates) {
@@ -1661,7 +1730,7 @@ export async function runImport(ctx: PipelineContext): Promise<ImportRunSummary>
     batch.write(
       () => {
         const started = performance.now();
-        const media = storeMedia(staged, kind);
+        const media = storeMedia(staged, kind, where);
         const convert = (list: ParsedPlaylist): NewPlaylist => ({
           name: list.name,
           isFolder: list.isFolder,
@@ -2204,7 +2273,7 @@ export async function runImport(ctx: PipelineContext): Promise<ImportRunSummary>
                     item.target?.kind === 'presentation' &&
                     (item.outcome === 'imported' || item.outcome === 'replaced')
                   )
-                    ctx.onWrote?.({ presentationId: item.target.id, replaced: item.outcome === 'replaced' });
+                    tellWrote({ presentationId: item.target.id, replaced: item.outcome === 'replaced' });
                 },
                 failed: (error) =>
                   failed(

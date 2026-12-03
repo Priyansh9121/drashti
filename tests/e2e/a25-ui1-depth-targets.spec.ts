@@ -341,8 +341,102 @@ async function scrollbarClicks(win: Page, where: string) {
         list,
         `${where}: native track scroll has finished before measuring its thumb`,
       ).toHaveAttribute('data-ui1-scroll-ended', 'true');
-      await list.evaluate((el) => el.scrollTo({ top: 0, behavior: 'instant' }));
-      await expect.poll(() => list.evaluate((el) => el.scrollTop)).toBe(0);
+      // Mac's test-only ::-webkit-scrollbar (overflowing()) pages this list by 0.875 of its height: 178.5 px for
+      // playlist-tree at 1024 x 645. The page is told 179 and the compositor keeps the half pixel, which a jump made
+      // from script then brought back as 1 px 33 to 92 ms later, with no script writing the list (macOS probe
+      // 47031749829: 17 of 17). The wheel is the compositor's own scroll and stops at exactly 0, leaving nothing over;
+      // after it the same jump held in 17 of 17. So back to the top with the wheel, then the quiet window and the jump.
+      await win.mouse.wheel(0, -(await list.evaluate((el) => el.scrollHeight)));
+      await expect
+        .poll(
+          () => list.evaluate((el) => el.scrollTop),
+          `${where}: ${id}: the wheel takes the list to its top`,
+        )
+        .toBe(0);
+      // scrollend can come before the track scroll's last update reaches the list. gate4's macOS run 46978121290 left
+      // playlist-tree at 1 px after a jump made then. So jump only once the list's own scroll is quiet: three drawn
+      // frames in a row with no scroll event and the same scrollTop. Then the one jump must hold at 0.
+      const quiet = await list.evaluate(
+        (el) =>
+          new Promise<{ still: boolean; frames: number; seen: string[] }>((resolve) => {
+            const start = performance.now();
+            const seen: string[] = [];
+            const onScroll = () =>
+              seen.push(`${String(Math.round(performance.now() - start))} ms: ${String(el.scrollTop)}`);
+            el.addEventListener('scroll', onScroll);
+            let last = el.scrollTop;
+            let events = 0;
+            let still = 0;
+            let frames = 0;
+            let done = false;
+            const end = () => {
+              if (done) return;
+              done = true;
+              el.removeEventListener('scroll', onScroll);
+              resolve({ still: still >= 3, frames, seen });
+            };
+            // 5 s at most, by a timer: a window that draws no frames ends it too (T12, g4macfix item 12).
+            const cap = setTimeout(() => {
+              end();
+            }, 5_000);
+            const frame = () => {
+              if (done) return;
+              frames++;
+              if (el.scrollTop === last && seen.length === events) still++;
+              else [last, events, still] = [el.scrollTop, seen.length, 0];
+              if (still < 3) {
+                requestAnimationFrame(frame);
+                return;
+              }
+              clearTimeout(cap);
+              end();
+            };
+            requestAnimationFrame(frame);
+          }),
+      );
+      expect(
+        quiet.still,
+        `${where}: ${id}: the track scroll goes quiet (frames: ${String(quiet.frames)}, scrolls: ${quiet.seen.join(', ')})`,
+      ).toBe(true);
+      // The one jump, then every drawn frame read: 0 on each of 10 frames in a row, or it fails at the first frame that is
+      // not 0 (the lead, W22: a poll that stops at its first 0 let a creep 76 ms later pass, and the thumb drag next
+      // measures from there). Bounded by a timer, not by frames: a window that draws none fails it at 5 s.
+      const hold = await list.evaluate(
+        (el) =>
+          new Promise<{ held: boolean; frames: string[]; seen: string[] }>((resolve) => {
+            const start = performance.now();
+            const ms = () => String(Math.round(performance.now() - start));
+            const seen: string[] = [];
+            const frames: string[] = [];
+            const onScroll = () => seen.push(`${ms()} ms: ${String(el.scrollTop)}`);
+            el.addEventListener('scroll', onScroll);
+            let zeros = 0;
+            let done = false;
+            const end = (held: boolean) => {
+              if (done) return;
+              done = true;
+              clearTimeout(cap);
+              el.removeEventListener('scroll', onScroll);
+              resolve({ held, frames, seen });
+            };
+            const cap = setTimeout(() => {
+              end(false);
+            }, 5_000);
+            el.scrollTo({ top: 0, behavior: 'instant' });
+            const frame = () => {
+              if (done) return;
+              frames.push(`${ms()} ms: ${String(el.scrollTop)}`);
+              if (el.scrollTop !== 0) end(false);
+              else if (++zeros >= 10) end(true);
+              else requestAnimationFrame(frame);
+            };
+            requestAnimationFrame(frame);
+          }),
+      );
+      expect(
+        hold.held,
+        `${where}: ${id}: one jump to the top holds, 0 on each of 10 drawn frames (frames: ${hold.frames.join(', ')}; scrolls since the jump: ${hold.seen.join(', ') || 'none'}; before it: ${quiet.seen.join(', ') || 'none'})`,
+      ).toBe(true);
       await laidOut(win);
       const thumb = await list.evaluate((el) => {
         if (!(el instanceof HTMLElement)) throw new Error('No HTML scrollbar host');
@@ -362,6 +456,8 @@ async function scrollbarClicks(win: Page, where: string) {
           to: b.top + el.clientTop + el.clientHeight * 0.7,
         };
       });
+      // The thumb drag proves itself by scrollTop > 0, so it must start from exactly 0 (reviewer27, g4macfix).
+      expect(thumb.top, `${where}: ${id}: the list is at its top as the thumb drag starts`).toBe(0);
       await win.mouse.move(thumb.x, thumb.y);
       await win.mouse.down();
       await win.mouse.move(thumb.x, thumb.to, { steps: 6 });

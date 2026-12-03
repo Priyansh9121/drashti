@@ -7,7 +7,7 @@ import type { StreamProfile } from '../../shared/stream';
 import { keyInAddress } from '../../shared/stream-schema';
 import { openDatabase } from '../db/database';
 import { StreamProfileRepo } from '../db/stream-profiles';
-import { type SecureStorage, StreamKeyStore } from './key-store';
+import { NO_SECURE_STORAGE, type SecureStorage, StreamKeyStore } from './key-store';
 import { StreamService, type StreamServiceDeps } from './stream-service';
 import { connectionArgs } from './worker/pipeline';
 
@@ -86,7 +86,7 @@ function serviceFor(
     now: Date.now,
     log: vi.fn(),
   } as unknown as StreamServiceDeps);
-  return { stream, sent };
+  return { stream, sent, keys };
 }
 
 function profileWith(url: string, more: string[] = []): StreamProfile {
@@ -144,19 +144,19 @@ describe('a key moved out of a saved address into Stream key, the form left unsa
   const OWN = 'rtmps://a.rtmps.youtube.com/live2';
   const OTHER = 'rtmp://127.0.0.1:1935/live2';
 
-  /** The profile saved with the key on the end of its own address, or another place's, and its service. */
-  function savedWithKey(on: 'own' | 'other') {
+  /** The profile saved with `end` (the key) ending its own address, or another place's, and its service. */
+  function savedWithKey(on: 'own' | 'other', end = `/${KEY}`) {
     const db = openDatabase(':memory:');
     const repo = new StreamProfileRepo(db, () => true);
     const id = repo.create({
       name: 'Placeholder profile',
-      url: on === 'own' ? `${OWN}/${KEY}` : OWN,
+      url: on === 'own' ? `${OWN}${end}` : OWN,
       preset: 'good',
       camera: null,
       sound: null,
       soundDelayMs: 0,
       mixOwnSound: false,
-      more: [{ url: on === 'other' ? `${OTHER}/${KEY}` : OTHER }],
+      more: [{ url: on === 'other' ? `${OTHER}${end}` : OTHER }],
     });
     const profile = repo.get(id);
     if (!profile) throw new Error('the profile was not saved');
@@ -201,5 +201,156 @@ describe('a key moved out of a saved address into Stream key, the form left unsa
     expect(repo.get(profile.id)?.url).toBe(`${OWN}/${KEY}`);
     stream.close();
     db.close();
+  });
+
+  it('leaves the saved address as it is when the key is only inside it, not its end (review3’s N1)', () => {
+    for (const end of [`/${KEY}/x`, `/${KEY}x`]) {
+      const { db, repo, profile, stream } = savedWithKey('own', end);
+      expect(stream.setKey(profile.id, KEY), end).toMatchObject({ ok: true });
+      expect(repo.get(profile.id)?.url, end).toBe(`${OWN}${end}`);
+      stream.close();
+      db.close();
+    }
+  });
+
+  /*
+   * On air or recording, where the profile in use goes stays as it is (saveProfile's rule), so the address
+   * cannot be saved without the key then (review3's S1). Nor is the key saved alone, as before N08: Save key
+   * says why, as Save profile does, and saves both once the stream has ended.
+   */
+  it('on air, saves neither key nor address and says why, then both once the stream has ended', () => {
+    for (const on of ['own', 'other'] as const) {
+      const { db, repo, profile, stream, sent, keys } = savedWithKey(on);
+      const place = on === 'own' ? undefined : profile.more[0]?.id;
+      const keyId = place ?? profile.id;
+      expect(stream.goLive(), on).toMatchObject({ ok: true });
+      expect(stream.setKey(profile.id, KEY, place), on).toEqual({
+        ok: false,
+        message: 'End the stream and stop recording before changing where it goes or its preset.',
+      });
+      expect(keys.get(keyId), on).toBe('made-up');
+      expect(repo.get(profile.id), on).toMatchObject({
+        url: on === 'own' ? `${OWN}/${KEY}` : OWN,
+        more: [{ url: on === 'other' ? `${OTHER}/${KEY}` : OTHER }],
+      });
+      expect(stream.end(), on).toMatchObject({ ok: true });
+      expect(stream.setKey(profile.id, KEY, place), on).toMatchObject({ ok: true });
+      expect(keys.get(keyId), on).toBe(KEY);
+      expect(repo.get(profile.id), on).toMatchObject({ url: OWN, more: [{ url: OTHER }] });
+      // The next Go Live sends the key once.
+      sent.splice(0);
+      expect(stream.goLive(), on).toMatchObject({ ok: true });
+      expect(keyTimes(sent), on).toEqual(on === 'own' ? [1, 0] : [0, 1]);
+      stream.end();
+      stream.close();
+      db.close();
+    }
+  });
+
+  /** A profile saved with only its own address, `url`, as an earlier Drashti may have kept it. */
+  function savedAt(url: string) {
+    const db = openDatabase(':memory:');
+    const repo = new StreamProfileRepo(db, () => true);
+    const id = repo.create({
+      name: 'Placeholder profile',
+      url,
+      preset: 'good',
+      camera: null,
+      sound: null,
+      soundDelayMs: 0,
+      mixOwnSound: false,
+      more: [],
+    });
+    const profile = repo.get(id);
+    if (!profile) throw new Error('the profile was not saved');
+    return { db, repo, profile };
+  }
+
+  /*
+   * Off air, a refusal or a failure in saving the address saves nothing, the key included (hardening's and
+   * review3's NIT on S1): the key was kept while Save key said it was not.
+   */
+  it('saves no key when a profile saved before Session 28 (Facebook over rtmp://) cannot be kept', () => {
+    const FACEBOOK = 'rtmp://live-api-s.facebook.com:80/rtmp';
+    const { db, repo, profile } = savedAt(`${FACEBOOK}/${KEY}`);
+    const { stream, keys } = serviceFor(profile, repo);
+    expect(stream.setKey(profile.id, KEY)).toMatchObject({ ok: false });
+    expect(keys.get(profile.id)).toBe('made-up');
+    expect(repo.get(profile.id)?.url).toBe(`${FACEBOOK}/${KEY}`);
+    stream.close();
+    db.close();
+  });
+
+  it('saves no key when saving the address throws (the database)', () => {
+    const { db, repo, profile } = savedAt(`${OWN}/${KEY}`);
+    const failing = {
+      get: (id: string) => repo.get(id),
+      list: () => repo.list(),
+      update: () => {
+        throw new Error('placeholder database failure');
+      },
+      together: <T>(work: () => T) => repo.together(work),
+    };
+    const { stream, keys } = serviceFor(profile, failing);
+    expect(() => stream.setKey(profile.id, KEY)).toThrow('placeholder database failure');
+    expect(keys.get(profile.id)).toBe('made-up');
+    expect(repo.get(profile.id)?.url).toBe(`${OWN}/${KEY}`);
+    stream.close();
+    db.close();
+  });
+
+  /*
+   * The other way round (Codex upgrade27c's UP-MUST-1): the address was saved without the key, and then the key store
+   * refused (no secure storage, or its encryption failing) or failed to write (a full disk). The key was then in
+   * neither: the address no longer ended with it, and the store kept none (a key only ever in the address, as Move
+   * offers it) or the one before. Now both stay as they were, and Save key works once the store does.
+   */
+  function storeFailing(how: 'unavailable' | 'refused' | 'full disk', keys: StreamKeyStore) {
+    if (how === 'unavailable') return vi.spyOn(storage, 'isEncryptionAvailable').mockReturnValue(false);
+    if (how === 'refused')
+      return vi.spyOn(storage, 'encryptString').mockImplementation(() => {
+        throw new Error('placeholder encryption failure');
+      });
+    return vi.spyOn(keys, 'set').mockImplementation(() => {
+      throw Object.assign(new Error('placeholder full disk'), { code: 'ENOSPC' });
+    });
+  }
+
+  it.each(
+    (['own', 'other'] as const).flatMap((on) =>
+      (['unavailable', 'refused', 'full disk'] as const).map((how) => ({ on, how })),
+    ),
+  )('keeps the saved address and key when the key store fails after it: $how ($on)', ({ on, how }) => {
+    for (const had of ['none', 'older'] as const) {
+      const { db, repo, profile, stream, sent, keys } = savedWithKey(on);
+      const place = on === 'own' ? undefined : profile.more[0]?.id;
+      const keyId = place ?? profile.id;
+      if (had === 'none') keys.remove(keyId);
+      const before = repo.get(profile.id);
+      const failure = storeFailing(how, keys);
+      try {
+        if (how === 'full disk')
+          expect(() => stream.setKey(profile.id, KEY, place), had).toThrow('placeholder full disk');
+        else
+          expect(stream.setKey(profile.id, KEY, place), had).toEqual({
+            ok: false,
+            message: NO_SECURE_STORAGE,
+          });
+        expect(repo.get(profile.id), had).toEqual(before);
+        failure.mockRestore();
+        expect(keys.get(keyId), had).toBe(had === 'none' ? null : 'made-up');
+        // Once the store works: both saved, and the next Go Live sends the key once.
+        expect(stream.setKey(profile.id, KEY, place), had).toMatchObject({ ok: true });
+        expect(keys.get(keyId), had).toBe(KEY);
+        expect(repo.get(profile.id), had).toMatchObject({ url: OWN, more: [{ url: OTHER }] });
+        expect(stream.goLive(), had).toMatchObject({ ok: true });
+        expect(keyTimes(sent), had).toEqual(on === 'own' ? [1, 0] : [0, 1]);
+        stream.end();
+      } finally {
+        failure.mockRestore();
+        stream.close();
+        db.close();
+      }
+    }
   });
 });

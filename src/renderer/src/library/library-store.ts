@@ -2,8 +2,10 @@ import { create } from 'zustand';
 import type { PresentationDoc, PresentationSummary } from '../../../shared/library';
 import type { MediaSummary, PlaylistItemInfo } from '../../../shared/playlists';
 import type { SearchHit, SearchResult } from '../../../shared/search';
+import { isRepeatId } from '../../../shared/repeat';
 import { isPassageId } from '../../../shared/shastra';
 import { keepRows, keepSame } from './keep-same';
+import { keepSlides } from './keep-slides';
 
 /** A playlist item, with the playlist it is in. */
 export type ShownItem = PlaylistItemInfo & { playlistId: string };
@@ -89,8 +91,9 @@ function took(id: string, doc: PresentationDoc | null): void {
   const now = useLibrary.getState();
   if (now.selectedId !== id) return;
   // The same presentation read again (each library change, every 2 s during an import) keeps the slides it has where
-  // they are the same (keep-same.ts): only a slide that changed draws its row's picture again.
-  const kept = doc && now.doc?.id === doc.id ? keepSame(now.doc, doc) : doc;
+  // they are the same (keep-same.ts), and a slide moved on by one put in or taken out as it was (keep-slides.ts): only a
+  // slide that changed draws its row's picture again.
+  const kept = doc && now.doc?.id === doc.id ? keepSlides(now.doc, keepSame(now.doc, doc)) : doc;
   const unreadId = kept ? null : id;
   if (kept === now.doc && unreadId === now.unreadId) return;
   useLibrary.setState({ doc: kept, unreadId });
@@ -127,6 +130,20 @@ export function leaveItem(): void {
 }
 
 export async function selectPresentation(id: string): Promise<void> {
+  // A Repeat Slides playlist's steps (Session 26d), chosen as any presentation is and read again (a library change:
+  // watchLibrary; a playlists change: watchPlaylists; Try again), with nothing else touched: what the grid shows from
+  // another playlist (`item`: a video clicked there after the steps, which the show follows), the slide it is at, and
+  // the library's own marks, which never hold it (n-responsive2-review-a27-repeatgrid M1). A click on one of its items
+  // shows them through showRepeatSteps.
+  if (isRepeatId(id)) {
+    useLibrary.setState((s) => ({
+      selectedId: id,
+      nothingChosen: false,
+      unreadId: s.unreadId === id ? id : null,
+    }));
+    took(id, await readDoc(id));
+    return;
+  }
   useLibrary.setState((s) => ({
     nothingChosen: false,
     selectedId: id,
@@ -180,8 +197,9 @@ export async function loadLibrary(): Promise<void> {
     marked: marked.filter((id) => ids.has(id)),
     anchorId: anchorId && ids.has(anchorId) ? anchorId : null,
   });
-  // A Shastra passage stays shown (it is not in the list).
-  if (selectedId && (ids.has(selectedId) || isPassageId(selectedId))) return;
+  // A Shastra passage, or a Repeat Slides playlist's steps (Session 26d), stays shown: neither is in the list, and
+  // taken for a removed presentation, the steps going round gave way to the library's first at the next change.
+  if (selectedId && (ids.has(selectedId) || isPassageId(selectedId) || isRepeatId(selectedId))) return;
   // Nothing selected yet, or the selected presentation is gone (removed): select the first, unless
   // nothing is chosen on purpose.
   if (useLibrary.getState().nothingChosen && !selectedId) return;
@@ -318,7 +336,7 @@ let watching = false;
 export function watchLibrary(): void {
   if (watching) return;
   watching = true;
-  window.drashti.library.onChanged((what) => {
+  window.drashti.library.onChanged((what, ids) => {
     // A Shastra text loaded again, removed, or given another theme: the passage shown is made again.
     if (what === 'shastra') {
       const { selectedId } = useLibrary.getState();
@@ -327,8 +345,15 @@ export function watchLibrary(): void {
     }
     if (what !== 'presentations') return;
     void loadLibrary().then(async () => {
-      const { selectedId } = useLibrary.getState();
-      if (selectedId) await selectPresentation(selectedId);
+      const { selectedId, unreadId } = useLibrary.getState();
+      // Read again only if this change may have changed it (F1, alpha.27): one it names, or any when it names none
+      // (media, a book, an import's end after media others show changed: F6). Repeat Slides steps are other
+      // presentations' slides; one that could not be read is tried again.
+      if (
+        selectedId &&
+        (ids === undefined || ids.includes(selectedId) || isRepeatId(selectedId) || unreadId === selectedId)
+      )
+        await selectPresentation(selectedId);
     });
     if (useMedia.getState().loaded) void loadMedia();
     // New or changed presentations show up in the results too.

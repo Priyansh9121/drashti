@@ -1,13 +1,21 @@
-import { existsSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { createWriteStream, existsSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import type * as NodeFs from 'node:fs';
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { afterEach, describe, expect, it } from 'vitest';
+import { Writable } from 'node:stream';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { fetchToFile, lookAt, type FetchOptions } from './download';
-import { nodeGet } from './http';
+import { type Get, LinkError, nodeGet, type Reply } from './http';
 
 /* A local server stands in for Dropbox (PLAN §6): made-up links, placeholder bytes. */
+
+// The part-file a download writes, seen by the test (a disk that fails part way); otherwise as it is.
+vi.mock('node:fs', async (original) => {
+  const fs = await original<typeof NodeFs>();
+  return { ...fs, createWriteStream: vi.fn(fs.createWriteStream) };
+});
 
 let server: Server | null = null;
 let requests: { range: string | undefined }[] = [];
@@ -186,5 +194,74 @@ describe('downloading to a part-file', () => {
     );
     expect((error as { code?: string }).code).toMatch(/short|network/u);
     expect(existsSync(join(dir, 'clip.mp4'))).toBe(false);
+  });
+});
+
+describe('a disk that fails while a link downloads (alpha.27 dlerrors; stream sweep CRASH 2)', () => {
+  /**
+   * Dropbox's answer with its first part, the rest only when the test sends it; the part-file on a disk that
+   * fails (full: ENOSPC) a moment after its first write, as a file system's error comes back. `room` is what
+   * the stand-in takes before a write waits for room.
+   */
+  function onAFailingDisk(room: number, code = 'ENOSPC') {
+    const feed: { rest?: () => void } = {};
+    const headers = new Headers({ 'content-type': 'video/mp4', 'content-length': String(BYTES.length) });
+    const get: Get = () =>
+      Promise.resolve<Reply>({
+        status: 200,
+        header: (name) => headers.get(name),
+        async *body() {
+          yield BYTES.subarray(0, 1000);
+          await new Promise<void>((resolve) => {
+            feed.rest = resolve;
+          });
+          yield BYTES.subarray(1000);
+        },
+        cancel: () => undefined,
+      });
+    const disk = new Writable({
+      highWaterMark: room,
+      write(_chunk, _encoding, done) {
+        setImmediate(() => {
+          done(Object.assign(new Error('placeholder words: the disk said no'), { code }));
+        });
+      },
+    });
+    vi.mocked(createWriteStream).mockReturnValueOnce(disk as unknown as ReturnType<typeof createWriteStream>);
+    const part = join(mkdtempSync(join(tmpdir(), 'drashti-dl-')), '.drashti-x.part');
+    let settled: unknown = 'still downloading';
+    void fetchToFile(FILE_LINK, get, options('http://127.0.0.1:9', part)).then(
+      () => {
+        settled = 'finished';
+      },
+      (error: unknown) => {
+        settled = error;
+      },
+    );
+    return { disk, feed, settled: () => settled };
+  }
+
+  it('says the disk is full, never an uncaught error, when it fails while a read waits', async () => {
+    const d = onAFailingDisk(1024 * 1024);
+    // The disk has failed, and its file has closed, before the rest comes.
+    await vi.waitFor(() => {
+      expect(d.disk.destroyed).toBe(true);
+    });
+    d.feed.rest?.();
+    await vi.waitFor(() => {
+      expect(d.settled()).toBeInstanceOf(LinkError);
+    });
+    expect(d.settled()).toMatchObject({ code: 'space' });
+  });
+
+  it.each([
+    ['ENOSPC', 'space'],
+    ['EIO', 'short'],
+  ])('says so when the disk fails (%s) while a write waits for room', async (code, said) => {
+    const d = onAFailingDisk(1, code);
+    await vi.waitFor(() => {
+      expect(d.settled()).toBeInstanceOf(LinkError);
+    });
+    expect(d.settled()).toMatchObject({ code: said });
   });
 });

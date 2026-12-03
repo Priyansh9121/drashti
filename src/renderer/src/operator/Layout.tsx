@@ -10,8 +10,10 @@ import { popPlaceRef } from './pop-place';
  * The operator window's columns (Session 26a): the playlists on the left (Session 44: the whole column, the
  * library in a sheet over it, the open folder playlist's folders below them), the open playlist in the middle
  * (Session 55: the whole middle, its presentations' slides as rows; operator/Middle.tsx), and what is live on the
- * right, with splitters between them. Sizes are remembered on this computer, and kept so the middle always has room
- * (down to a 1024-wide window).
+ * right, with splitters between them (each 20 px of its own: ui/splitter-targets.css). Sizes are remembered on this
+ * computer and shown clamped, so the middle always has its 400 px: in the narrowest window (1024 wide, 1008 inside
+ * Windows' frame) the first sizes show as the playlists' least, 220, and a live column of 364 (348), and a wider
+ * window shows the remembered sizes again.
  */
 
 const isNumber = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v);
@@ -59,7 +61,8 @@ export function Columns({ left, middle, right }: { left: ReactNode; middle: Reac
         data-testid="column-left"
         data-zone="left"
       >
-        {/* The preceding 4 px edge is reserved for the splitter, never a row or scrollbar target. */}
+        {/* Its last 4 px (pr-1) are kept for the column splitter's reach, never a row's or a scrollbar's; in Depth
+            the inner viewport's own margin is that edge (look-depth.css). */}
         <div data-depth-column-content className="flex min-h-0 min-w-0 flex-1 flex-col">
           {left}
         </div>
@@ -71,6 +74,7 @@ export function Columns({ left, middle, right }: { left: ReactNode; middle: Reac
         max={Math.max(LEFT.min, leftMax)}
         defaultValue={LEFT.initial}
         label="Resize the playlists"
+        variant="column"
       />
       {/* The window's ink, in the middle's own colour (Session 44: its zone; Black and White their own ink). */}
       <div
@@ -82,7 +86,9 @@ export function Columns({ left, middle, right }: { left: ReactNode; middle: Reac
         {/* Keep this direct last child: pop-place.test.ts protects the chat card's place above the bottom bars.
             Depth can inset/clip the existing direct main, without moving this anchor into a scrolling wrapper. It
             reaches over the column's last 4 px (pr-1, the splitter target's) so the card is centred over the whole
-            middle, as the owner asked (chat-pop.spec.ts); the card's own inset keeps it clear of that target. */}
+            middle, as the owner asked (chat-pop.spec.ts); the card's own inset keeps it clear of that target. In
+            Depth, its main the inner viewport, the column keeps no pr-1 and look-depth.css takes this -mr-1 away
+            with it. */}
         <div ref={popPlaceRef} className="relative -mr-1 h-0 shrink-0" data-testid="pop-place" />
       </div>
       <Splitter
@@ -93,6 +99,7 @@ export function Columns({ left, middle, right }: { left: ReactNode; middle: Reac
         defaultValue={RIGHT.initial}
         label="Resize the live column"
         grow={-1}
+        variant="column"
       />
       <div
         style={{ width: rightWidth }}

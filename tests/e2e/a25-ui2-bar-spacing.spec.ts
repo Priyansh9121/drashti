@@ -14,11 +14,17 @@ import { launchApp, OWN_APPEARANCE, operatorPage, operatorReady } from './helper
 const LAYERS = ['slide', 'background', 'audio', 'messages'] as const;
 const WIDTHS = [1008, 1024, 1280, 1410] as const;
 const HEIGHTS = [645, 720, 900] as const;
-const LOOKS = ['depth-light', 'depth-dark', 'black', 'white'] as const;
+// Follow draws Depth in Black on a dark computer and in White on a light one (depth-dark, depth-light). The named
+// Black and White are the very same built-in Appearance objects (appearance-service.ts shown(), Depth-all), so
+// their rows only repeated these twins: 52 launches. One named row stays, so a named choice is still seen drawing
+// Depth: Black, in Pro's forced-colours test. Black because CI's computers are light: Follow starts in White, so a
+// choice by name must move data-appearance too, which a named White could not show.
+const LOOKS = ['depth-light', 'depth-dark'] as const;
+const NAMED = 'black' as const;
 // Binary gzip stays outside the HTML report's inline JSON, with every exact record retained. Even an inline
-// base64 fallback stays at most 96 MiB for all 96 contexts repeated three times.
+// base64 fallback stays at most 48 MiB for all 48 contexts repeated three times.
 const MAX_GEOMETRY_EVIDENCE_BYTES = 256 * 1024;
-type Look = (typeof LOOKS)[number];
+type Look = (typeof LOOKS)[number] | typeof NAMED;
 
 function fixture(mask: number, covers: number, putBack = false): EngineState {
   const state = initialEngineState();
@@ -91,8 +97,9 @@ async function appearance(app: ElectronApplication, win: Page, look: Look): Prom
     'data-appearance',
     depth ? (look === 'depth-dark' ? 'black' : 'white') : look,
   );
-  if (depth) await expect(win.locator('html')).toHaveAttribute('data-window-look', 'depth');
-  else await expect(win.locator('html')).not.toHaveAttribute('data-window-look', 'depth');
+  // Depth-all (s60-ui1-depth): every built-in appearance draws Depth, so the named Black and White do too, as
+  // appearance-service.test.ts pins ("Black, White and other named choices keep Depth").
+  await expect(win.locator('html')).toHaveAttribute('data-window-look', 'depth');
 }
 
 async function helpState(win: Page, on: boolean, alt = false): Promise<void> {
@@ -424,7 +431,7 @@ for (const simple of [false, true])
         });
 
 for (const simple of [false, true])
-  for (const look of LOOKS)
+  for (const look of simple ? LOOKS : [...LOOKS, NAMED])
     test(`compact clear paint in forced colours: ${simple ? 'Simple' : 'Pro'}, ${look}`, async () => {
       const { app } = await launchApp(OWN_APPEARANCE);
       try {

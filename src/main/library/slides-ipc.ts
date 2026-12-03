@@ -48,6 +48,11 @@ export interface SlidesIpcDeps {
   changed: (presentationIds: string[]) => void;
   /** Slides saved (Session 55, Part 17a: from the slide editor's window): the operator window's Undo puts them back. */
   saved?: (saved: SlidesSaved) => void;
+  /**
+   * A deck's source preparation or Insert PDF pages brought back media deleted from Media, or changed how a file plays
+   * (review3's S1 on F1, alpha.27): other presentations may show it, so Main tells every window, naming none.
+   */
+  mediaShown?: () => void;
   /** Main selects secure production adapters; omitted readers never fall back to Node canvas. */
   /** Main is the authority: omitted callbacks refuse translation changes. */
   mayChangeTranslations?: () => boolean;
@@ -117,6 +122,7 @@ export function registerSlidesIpc({
   lookFor,
   changed,
   saved,
+  mediaShown,
   mayChangeTranslations = () => false,
   sourceReader,
   sourceWrite,
@@ -128,6 +134,10 @@ export function registerSlidesIpc({
   choosePdfFile,
 }: SlidesIpcDeps): SlidesIpcController {
   const imported = new ImportedSlides(db, undefined, { sourceReader, sourceWrite, prepareDisplay });
+  /** At each preparation's end, whatever its outcome: what its staging did to media others show, told once. */
+  const tellShown = () => {
+    if (imported.takeShownChanged()) mediaShown?.();
+  };
   const generations = new Map<string, AbortController>();
   // Cancellation removes controllers immediately; these complete chains outlive
   // the reader queue while Main stages assets or removes its private files.
@@ -272,6 +282,7 @@ export function registerSlidesIpc({
           .finally(() => {
             if (generations.get(rows.presentationId) === controller) generations.delete(rows.presentationId);
             preparations.delete(preparing);
+            tellShown();
           });
         preparations.add(preparing);
         return opening ?? preparing;
@@ -359,6 +370,7 @@ export function registerSlidesIpc({
           if (generations.get(id.data) === controller) generations.delete(id.data);
           if (insertions.get(id.data)?.controller === controller) insertions.delete(id.data);
           preparations.delete(preparing);
+          tellShown();
         });
       preparations.add(preparing);
       return preparing;
@@ -414,6 +426,7 @@ export function registerSlidesIpc({
           if (generations.get(id.data) === controller) generations.delete(id.data);
           if (insertions.get(id.data)?.controller === controller) insertions.delete(id.data);
           preparations.delete(preparing);
+          tellShown();
         });
       preparations.add(preparing);
       return preparing;

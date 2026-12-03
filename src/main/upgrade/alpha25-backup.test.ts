@@ -9,6 +9,7 @@ import { pooledBackup } from '../backup/pooled';
 import { LATEST_VERSION, openDatabase } from '../db/database';
 import { DeviceRepo } from '../db/devices';
 import { schemaVersion } from '../db/migrate';
+import { UPGRADE_RECORD_KEY } from '../db/upgrade-record';
 import {
   applyPendingRestore,
   checkBackup,
@@ -127,7 +128,11 @@ describe('a scheduled backup alpha.25 made', () => {
     // Everything alpha.25 kept is back as it was, but announcements' queue (gone) and the phones (today's).
     const { gone, changed } = changedSince(db, before);
     expect(gone).toEqual(['announcements']);
-    expect(Object.keys(changed)).toEqual(['network_devices']);
+    // And the upgrade's own note: one row added to app_meta, none lost (OLDBAK, db/upgrade-record.ts).
+    expect(Object.keys(changed).sort()).toEqual(['app_meta', 'network_devices']);
+    expect(changed['app_meta']?.lost).toEqual([]);
+    const noted = changed['app_meta']?.added.map((row) => (JSON.parse(row) as unknown[])[0]);
+    expect(noted).toEqual([UPGRADE_RECORD_KEY]);
     expect(
       new DeviceRepo(db)
         .list()

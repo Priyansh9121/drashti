@@ -1,6 +1,6 @@
 import { statSync } from 'node:fs';
 import { homedir } from 'node:os';
-import { join } from 'node:path';
+import { join, posix } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 /*
@@ -19,6 +19,8 @@ export interface MediaLookup {
   /** Lower-case file name -> paths, from scanning the imported folders. */
   byName: ReadonlyMap<string, readonly string[]>;
   isFile?: (path: string) => boolean;
+  /** Folders the operator opened besides `nearby` (the folder chosen to import): a mount there is already open. */
+  opened?: readonly string[];
   /** False for Find… in a chosen folder: use only nearby/scanned folders, not the old source path. */
   allowOriginal?: boolean;
 }
@@ -81,6 +83,85 @@ export function isNetworkPath(path: string): boolean {
   return /^(?:[\\/]{2}|[\\/]?\?|[\\/]\.[\\/])/u.test(path);
 }
 
+/**
+ * A path in a folder macOS mounts from another computer when it is opened (security PATH-4, review2 N05): /net/<host>/…
+ * (automount's -hosts map, when an administrator turns it on) or /Network/… (its -fstab servers). Its first folder is
+ * read as a reader resolves it: in any case, with either slash, "." and ".." resolved. A relative path counts when it
+ * climbs out of its folder to one, from a folder of any depth: a deck's links part cannot know its deck's folder
+ * (rmaudit NIT-1, by decision). A share's path (isNetworkPath) names a host, never a folder at this computer's top
+ * (rmaudit NIT-2). On a Mac so is /home, auto_home's mount point (U22); on Linux that is the local home folder.
+ */
+export function isAutomountPath(path: string, platform: NodeJS.Platform = process.platform): boolean {
+  if (isNetworkPath(path)) return false;
+  const top = /^[\\/]/u.test(path);
+  const steps: string[] = [];
+  let climbs = 0;
+  for (const step of path.split(/[\\/]/u)) {
+    if (step === '' || step === '.') continue;
+    if (step !== '..') steps.push(step);
+    else if (steps.length > 0) steps.pop();
+    else if (!top) climbs++;
+  }
+  const first = steps[0] ?? '';
+  return (
+    (top || climbs > 0) &&
+    (/^(?:net|network)$/iu.test(first) || (platform === 'darwin' && /^home$/iu.test(first)))
+  );
+}
+
+/**
+ * The share an opened folder is on, when it is in a folder macOS mounts from another computer (isAutomountPath):
+ * /net/<host>/<share> (automount's -hosts map) or /Network/Servers/<host>/<share> (its -fstab servers), in the
+ * folder's own case. Every folder on that share counts as opened (the owner's O19 A): its mount is already open. Any
+ * other folder is only itself: one above a share's, another /Network folder, a relative one, a local one, a share's
+ * path (isNetworkPath).
+ */
+export function shareOf(folder: string): string {
+  if (!/^[\\/]/u.test(folder) || !isAutomountPath(folder)) return folder;
+  const steps = posix
+    .resolve(folder.replaceAll('\\', '/'))
+    .split('/')
+    .filter((step) => step !== '');
+  const depth = /^net$/iu.test(steps[0] ?? '') ? 3 : /^servers$/iu.test(steps[1] ?? '') ? 4 : 0;
+  return depth > 0 && steps.length >= depth ? `/${steps.slice(0, depth).join('/')}` : folder;
+}
+
+/**
+ * What a file a document names is told when it was not looked at, being in a folder macOS mounts from another
+ * computer outside the folders opened (mayLookAt): the owner's words (O19 A, in the app's casing of Find missing
+ * media…, the lead 17:27), in their one place.
+ */
+export function notOpenedShare(name: string): string {
+  return `${name} is in a folder another computer shares, and Drashti didn’t open it. Use Find missing media… on that folder.`;
+}
+
+/**
+ * Whether a path a document names may be looked at here, by a stat or a realpath (sec27c SHOULD-2): never another
+ * computer's (isNetworkPath), nor, on macOS and Linux, one in a folder mounted from another computer when it is
+ * opened (isAutomountPath), which looking at would mount or wait on, unless it is inside one of `opened`: a folder
+ * the operator chose, or the document's own, is on a mount already open. A relative path is judged as it would be
+ * opened: from this process's folder, and from "/", a Mac app's when the Finder starts it (lead review SHOULD-B1). A
+ * Mac's disks name folders in any case (NIT-B2). On Windows /net and /Network are folders on the current drive,
+ * looked at as any other (the lead's call).
+ */
+export function mayLookAt(
+  path: string,
+  opened: readonly string[],
+  platform: NodeJS.Platform = process.platform,
+): boolean {
+  if (isNetworkPath(path)) return false;
+  if (platform === 'win32') return true;
+  const same = (p: string) => (platform === 'darwin' ? p.toLowerCase() : p);
+  return [path, posix.resolve(path), posix.resolve('/', path)]
+    .filter((look) => isAutomountPath(look, platform))
+    .every((look) =>
+      opened.some((folder) => {
+        const within = posix.relative(same(folder), same(look));
+        return within !== '' && within.split(/[\\/]/u)[0] !== '..' && !posix.isAbsolute(within);
+      }),
+    );
+}
+
 function safeDecode(s: string): string {
   try {
     return decodeURIComponent(s);
@@ -104,7 +185,12 @@ function parentNameOf(path: string): string {
 export function resolveMedia(reference: string, lookup: MediaLookup): Resolved | null {
   const isFile = lookup.isFile ?? defaultIsFile;
   const original = pathFromReference(reference);
-  if (lookup.allowOriginal !== false && original !== '' && !isNetworkPath(original) && isFile(original))
+  if (
+    lookup.allowOriginal !== false &&
+    original !== '' &&
+    mayLookAt(original, [...lookup.nearby, ...(lookup.opened ?? [])]) &&
+    isFile(original)
+  )
     return { path: original, how: 'original', alternatives: 0 };
   const name = fileNameOf(reference);
   if (name === '') return null;

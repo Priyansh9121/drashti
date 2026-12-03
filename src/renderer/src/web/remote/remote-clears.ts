@@ -5,7 +5,7 @@ import { type ClearedLayer, LAYER_CLEARS } from '../../operator/layer-clears';
 
 /*
  * The phone's clears (Session 54, D5): the operator window's bottom bar (LayerBar.tsx), in its order, left to
- * right: Clear all F1 (Put it back in its place while it is offered), the layers' clears F2 to F7
+ * right: Clear all F1 (Put it back in its place while it is offered), the layers' clears F2, F3, F5 and F6
  * (layer-clears.ts), then the Wallpaper (Session 55, in the Logo's place) and Black-out. Each names the key the
  * window answers now, as its buttons do (useKeymapNow): with the single-letter keys off, Black-out has none; the
  * Wallpaper keeps F12. The phone has no keys of its own: the names are the desktop's, so the operator and whoever

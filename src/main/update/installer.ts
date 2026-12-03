@@ -3,6 +3,8 @@ import { createReadStream, statSync, writeFileSync } from 'node:fs';
 import { createServer, type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { join } from 'node:path';
+import { log } from '../log';
+import { SYSTEM_HELPERS, windowsRoot } from '../system/helper-paths';
 
 /*
  * Installing a downloaded update (Session 14), only when Drashti quits and
@@ -102,13 +104,7 @@ const POWERSHELL_ARGS = [
 
 /** Windows PowerShell itself, by its full path (never one found on PATH). */
 function powershell(): string {
-  return join(
-    process.env['SystemRoot'] ?? 'C:\\Windows',
-    'System32',
-    'WindowsPowerShell',
-    'v1.0',
-    'powershell.exe',
-  );
+  return join(windowsRoot(), 'System32', 'WindowsPowerShell', 'v1.0', 'powershell.exe');
 }
 
 /**
@@ -168,7 +164,13 @@ export function windowsInstaller(o: {
     o.run ??
     ((file: string) => {
       // Silent, as an update; no --force-run, so Drashti is not started again by it.
-      spawn(file, ['--updated', '/S'], { detached: true, stdio: 'ignore', windowsHide: true }).unref();
+      const child = spawn(file, ['--updated', '/S'], { detached: true, stdio: 'ignore', windowsHide: true });
+      // n4's sweep, CRASH 4 (alpha.27): a file taken away between the check and the run (an antivirus) fails to
+      // start a moment later. Heard, that is a line in the log rather than a crash at quit.
+      child.on('error', () => {
+        log.warn('The update installer could not start');
+      });
+      child.unref();
     });
   return {
     mode: 'at-quit',
@@ -188,7 +190,11 @@ export function windowsInstaller(o: {
 
 /** Whether the running Mac app is signed with a Developer ID (an ad-hoc or no signature is not). */
 export function signedWithDeveloperId(appBundle: string): boolean {
-  const out = spawnSync('codesign', ['-dv', '--verbose=2', appBundle], { encoding: 'utf8', timeout: 5000 });
+  // The Mac's own codesign, never one found by its name in PATH (sec27c SHOULD-3).
+  const out = spawnSync(SYSTEM_HELPERS.codesign, ['-dv', '--verbose=2', appBundle], {
+    encoding: 'utf8',
+    timeout: 5000,
+  });
   return `${out.stderr}${out.stdout}`.includes('Authority=Developer ID Application');
 }
 
@@ -224,8 +230,22 @@ export function macInstaller(isSigned: () => boolean, updater: SquirrelUpdater):
           res.writeHead(200, { 'content-type': 'application/json' });
           res.end(JSON.stringify({ url: `http://127.0.0.1:${String(port)}/update.zip`, name: version }));
         } else if (req.url === '/update.zip') {
-          res.writeHead(200, { 'content-type': 'application/zip', 'content-length': statSync(file).size });
-          createReadStream(file).pipe(res);
+          // The update's file, gone since it was checked: one answer, never a throw where nothing catches it.
+          let size: number;
+          try {
+            size = statSync(file).size;
+          } catch {
+            res.writeHead(404);
+            res.end();
+            return;
+          }
+          res.writeHead(200, { 'content-type': 'application/zip', 'content-length': size });
+          const stream = createReadStream(file);
+          // Squirrel stopping part way closes the response; .pipe() would leave the file open (alpha.27).
+          // A failed read ends the response, as the phone server's do, instead of throwing in Main.
+          res.once('close', () => stream.destroy());
+          stream.on('error', () => res.destroy());
+          stream.pipe(res);
         } else {
           res.writeHead(404);
           res.end();

@@ -6,7 +6,7 @@ import { makeZip, type ZipWriterEntry } from '../testing/zip-writer';
 import { iterateZipEntries, readZipEntries } from '../zip';
 import { deadLinks, isRemoteTarget, NO_FILE, withoutOutsideLinks, withoutRemoteLinks } from './links';
 
-/* A deck a phone sent (Session 54, C review): its links to files outside it made dead ends, its hyperlinks kept. */
+/* A deck a phone sent (Session 54, C review): its links to files outside it made dead ends, its hyperlinks too. */
 
 const dir = mkdtempSync(join(tmpdir(), 'drashti-links-'));
 afterAll(() => {
@@ -17,13 +17,13 @@ const RELS = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/slideLayout" Target="../slideLayouts/slideLayout1.xml"/><Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/video" Target="file:///Users/placeholder/Private%20clip.mp4" TargetMode="External"/><Relationship Id="rId3" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/image" TargetMode="External" Target="/Users/placeholder/Private.png"/><Relationship Id="rId4" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/hyperlink" Target="https://example.com/placeholder" TargetMode="External"/></Relationships>`;
 
 describe('a deck a phone sent', () => {
-  it('has every link to a file outside it made a dead end, its parts and hyperlinks as they were', () => {
+  it('has every link to a file outside it made a dead end, a hyperlink too, its parts as they were', () => {
     const { xml, count } = deadLinks(RELS);
-    expect(count).toBe(2);
+    expect(count).toBe(3);
     expect(xml).not.toContain('Private');
-    expect(xml.match(new RegExp(`Target="${NO_FILE}"`, 'gu'))).toHaveLength(2);
+    expect(xml.match(new RegExp(`Target="${NO_FILE}"`, 'gu'))).toHaveLength(3);
     expect(xml).toContain('Target="../slideLayouts/slideLayout1.xml"');
-    expect(xml).toContain('Target="https://example.com/placeholder"');
+    expect(xml).not.toContain('example.com');
   });
 
   it('is copied with its dead links, every other part as it was', async () => {
@@ -36,7 +36,7 @@ describe('a deck a phone sent', () => {
       ]),
     );
     const copy = join(dir, 'Placeholder sent copy.pptx');
-    expect(await withoutOutsideLinks(deck, copy)).toBe(2);
+    expect(await withoutOutsideLinks(deck, copy)).toBe(3);
     const parts = await readZipEntries(copy, () => true);
     expect(parts.get('ppt/slides/_rels/slide1.xml.rels')?.toString('utf8')).toBe(deadLinks(RELS).xml);
     expect(parts.get('ppt/slides/slide1.xml')?.toString('utf8')).toBe('<p:sld/>');
@@ -67,15 +67,17 @@ describe('a deck imported on this computer (security PATH-4)', () => {
       '\\Users\\placeholder\\Private.png',
     ])
       expect(isRemoteTarget(local)).toBe(false);
+    // Its hyperlink to the web is a dead end too; its links to this computer's files stay.
     const { xml, count } = deadLinks(RELS, isRemoteTarget);
-    expect(count).toBe(0);
-    expect(xml).toBe(RELS);
+    expect(count).toBe(1);
+    expect(xml).toBe(RELS.replace('https://example.com/placeholder', NO_FILE));
   });
 
   it('is copied only when it has such a link', async () => {
     const deck = join(dir, 'Placeholder desktop.pptx');
-    const remote = RELS.replace('/Users/placeholder/Private.png', 'http://placeholder.invalid/beacon.png');
-    writeFileSync(deck, makeZip([{ name: 'ppt/slides/_rels/slide1.xml.rels', data: RELS, deflate: true }]));
+    const local = RELS.replace('https://example.com/placeholder', 'file:///Users/placeholder/Notes.html');
+    const remote = local.replace('/Users/placeholder/Private.png', 'http://placeholder.invalid/beacon.png');
+    writeFileSync(deck, makeZip([{ name: 'ppt/slides/_rels/slide1.xml.rels', data: local, deflate: true }]));
     const copy = join(dir, 'Placeholder desktop copy.pptx');
     expect(await withoutRemoteLinks(deck, copy)).toBe(0);
     expect(existsSync(copy)).toBe(false);
@@ -326,5 +328,189 @@ describe('a file URL whose path starts with "?" (security PATH-4, review2 N4)', 
       '.\\media\\clip.mp4',
     ])
       expect(isRemoteTarget(local), local).toBe(false);
+  });
+});
+
+/*
+ * A folder macOS mounts from another computer when it is opened (security PATH-4, review2 N05): /net/<host>/… is
+ * automount's -hosts map, which an administrator may turn on, and /Network/… is its -fstab servers'. Its first folder
+ * is read as a reader resolves it: in any case, with either slash, "." and ".." resolved. A relative link that climbs
+ * out to it is one from a folder of any depth, since a deck's links part cannot know its deck's folder (rmaudit NIT-1,
+ * by decision); so is \net\… on Windows, the current drive's folder there. A folder of that name anywhere else is this
+ * computer's.
+ */
+
+const AUTOMOUNTED: Record<string, string> = {
+  'the -hosts map': `/net/${HOST}/share/p.png`,
+  'the -hosts map’s own folder': '/net',
+  'the -hosts map’s own folder, with a trailing slash': '/net/',
+  'the -fstab servers’ top folder': '/Network',
+  'the -fstab servers’ top folder, with a trailing slash': '/Network/',
+  'with a doubled slash': `/network//Servers/${HOST}/p.png`,
+  'climbing one folder out to it': `../net/${HOST}/p.png`,
+  'the -hosts map in capitals': `/NET/${HOST}/share/p.png`,
+  'the -fstab servers': `/Network/Servers/${HOST}/p.png`,
+  '/Network in lower case': `/network/${HOST}/p.png`,
+  'through a dot folder': `/./net/${HOST}/p.png`,
+  'through ".." from the top': `/../net/${HOST}/p.png`,
+  'through ".." from a folder': `/Users/../net/${HOST}/p.png`,
+  'with backslashes': ['', 'net', HOST, 'p.png'].join('\\'),
+  'climbing to it from the deck’s folder': `${'../'.repeat(12)}net/${HOST}/p.png`,
+  'climbing to it with backslashes': `${'..\\'.repeat(12)}net\\${HOST}\\p.png`,
+  'a file URL': `file:///net/${HOST}/p.png`,
+  'a file URL with one slash': `file:/net/${HOST}/p.png`,
+  'a file URL with no slash': `file:net/${HOST}/p.png`,
+  'a file URL after localhost': `file://localhost/net/${HOST}/p.png`,
+  'a file URL to the -fstab servers': `file:///Network/Servers/${HOST}/p.png`,
+  'a file URL with its first folder escaped': `file:///%6Eet/${HOST}/p.png`,
+  'its first folder escaped twice': `/%256Eet/${HOST}/p.png`,
+  'its first slash in a character reference': `&#47;net/${HOST}/p.png`,
+  'with fullwidth slashes': ['', 'net', HOST, 'p.png'].join('\uFF0F'),
+};
+
+const NOT_AUTOMOUNTED = [
+  '/Users/placeholder/net/p.png',
+  '/Users/placeholder/Network/p.png',
+  '/network-music/p.png',
+  '/nets/p.png',
+  '/Volumes/net/p.png',
+  'net/p.png',
+  '../media/net/p.png',
+  'C:\\net\\p.png',
+  'C:/Network/p.png',
+  'file:///C:/net/p.png',
+  'file://C:/net/p.png',
+  'file:///Users/placeholder/net/p.png',
+];
+
+describe('a link to a folder macOS mounts from another computer (security PATH-4, review2 N05)', () => {
+  it.each(Object.entries(AUTOMOUNTED))('is another computer’s: %s', (_what, target) => {
+    expect(isRemoteTarget(target)).toBe(true);
+  });
+
+  it.each(Object.entries(AUTOMOUNTED))(
+    'is a dead end in a deck imported on this computer: %s',
+    (what, target) => {
+      expectDead(
+        what,
+        deadLinks(relsWith(picture(`TargetMode="External" Target="${target}"`)), isRemoteTarget),
+      );
+    },
+  );
+
+  it('is a dead end in the copy PowerPoint and Keynote open, the deck’s own links as they were', async () => {
+    const deck = join(dir, 'Placeholder automount.pptx');
+    const rels = relsWith(picture(`TargetMode="External" Target="${AUTOMOUNTED['the -hosts map'] ?? ''}"`));
+    writeFileSync(deck, makeZip([{ name: 'ppt/slides/_rels/slide1.xml.rels', data: rels, deflate: true }]));
+    const copy = join(dir, 'Placeholder automount copy.pptx');
+    expect(await withoutRemoteLinks(deck, copy)).toBe(1);
+    const written = (await readZipEntries(copy, () => true))
+      .get('ppt/slides/_rels/slide1.xml.rels')
+      ?.toString('utf8');
+    expect(written).not.toContain(HOST);
+    expect(written).toContain('Target="../slideLayouts/slideLayout1.xml"');
+  });
+
+  it('leaves a folder of that name anywhere else as this computer’s', () => {
+    for (const target of NOT_AUTOMOUNTED) expect(isRemoteTarget(target), target).toBe(false);
+    for (const target of NOT_AUTOMOUNTED)
+      expect(
+        deadLinks(relsWith(picture(`TargetMode="External" Target="${target}"`)), isRemoteTarget).count,
+        target,
+      ).toBe(0);
+  });
+});
+
+/*
+ * A link inside a deck a phone sent names one of the deck's own parts (security PATH-4, review2 N07): OPC writes it
+ * as a relative reference (../media/image1.png, or /ppt/media/image1.png from the package's top). One that names a
+ * place on this computer instead (a drive path, a path from a drive's top, a file URL), however it is written, is a
+ * dead end in the phone's copy. A deck imported on this computer keeps its own links to this computer's files.
+ */
+
+const OUTSIDE_THE_PACKAGE: Record<string, string> = {
+  'a drive path': 'C:\\Users\\placeholder\\p.png',
+  'a drive path with slashes': 'C:/Users/placeholder/p.png',
+  'a path on a drive’s current folder': 'c:p.png',
+  'a path from the drive’s top': '\\Users\\placeholder\\p.png',
+  'a file URL': 'file:///Users/placeholder/p.png',
+  'a file URL with one slash': 'file:/Users/placeholder/p.png',
+  'a file URL to a drive': 'file:///C:/Users/placeholder/p.png',
+  'a drive written as a URL path': '/C:/Users/placeholder/p.png',
+  'a drive whose colon is escaped': 'C%3A/Users/placeholder/p.png',
+  'a drive whose colon is a character reference': 'C&#58;\\Users\\placeholder\\p.png',
+  'a drive with a fullwidth colon': 'C\uFF1A\\Users\\placeholder\\p.png',
+};
+
+const PARTS = [
+  '../media/image1.png',
+  'media/image1.png',
+  '/ppt/media/image1.png',
+  'slide2.xml',
+  '../media/image%201.png',
+  '..\\media\\image1.png',
+  'NULL',
+];
+
+describe('a link inside a deck a phone sent (security PATH-4, review2 N07)', () => {
+  it.each(Object.entries(OUTSIDE_THE_PACKAGE))(
+    'is a dead end when it names a place on this computer: %s',
+    (what, target) => {
+      for (const mode of ['', 'TargetMode="Internal" ']) {
+        const dead = deadLinks(relsWith(picture(`${mode}Target="${target}"`)));
+        expect(dead.count, `${what} ${mode}`).toBe(1);
+        expect(dead.xml, `${what} ${mode}`).not.toContain('placeholder');
+        expect(dead.xml, `${what} ${mode}`).toContain('Target="../slideLayouts/slideLayout1.xml"');
+      }
+    },
+  );
+
+  it.each(Object.entries(OUTSIDE_THE_PACKAGE))(
+    'stays in a deck imported on this computer, which keeps its links to this computer’s files: %s',
+    (_what, target) => {
+      expect(deadLinks(relsWith(picture(`Target="${target}"`)), isRemoteTarget).count).toBe(0);
+    },
+  );
+
+  it.each(PARTS)('stays when it names one of the deck’s parts: %s', (target) => {
+    expect(deadLinks(relsWith(picture(`Target="${target}"`))).count).toBe(0);
+    expect(deadLinks(relsWith(picture(`TargetMode="Internal" Target="${target}"`))).count).toBe(0);
+  });
+
+  it('is a dead end in the phone’s copy, the package’s own parts and its top links as they were', async () => {
+    const top = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<Relationships xmlns="${PACKAGE}"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="ppt/presentation.xml"/><Relationship Id="rId2" Type="http://schemas.openxmlformats.org/package/2006/relationships/metadata/core-properties" Target="/docProps/core.xml"/></Relationships>`;
+    const slide = relsWith(
+      [
+        picture(`Target="${OUTSIDE_THE_PACKAGE['a drive path'] ?? ''}"`).replace('rId9', 'rId2'),
+        picture(`TargetMode="Internal" Target="${OUTSIDE_THE_PACKAGE['a file URL'] ?? ''}"`).replace(
+          'rId9',
+          'rId3',
+        ),
+        picture('Target="/ppt/media/image1.png"').replace('rId9', 'rId4'),
+      ].join(''),
+    );
+    const deck = join(dir, 'Placeholder phone parts.pptx');
+    writeFileSync(
+      deck,
+      makeZip([
+        { name: '_rels/.rels', data: top, deflate: true },
+        { name: 'ppt/slides/_rels/slide1.xml.rels', data: slide, deflate: true },
+        { name: 'ppt/media/image1.png', data: 'placeholder picture', deflate: false },
+      ]),
+    );
+    const copy = join(dir, 'Placeholder phone parts copy.pptx');
+    expect(await withoutOutsideLinks(deck, copy)).toBe(2);
+    const parts = await readZipEntries(copy, () => true);
+    expect(parts.get('_rels/.rels')?.toString('utf8')).toBe(top);
+    const written = parts.get('ppt/slides/_rels/slide1.xml.rels')?.toString('utf8') ?? '';
+    expect(written).not.toContain('placeholder');
+    expect(written.match(new RegExp(`Target="${NO_FILE}"`, 'gu'))).toHaveLength(2);
+    expect(written).toContain('Target="/ppt/media/image1.png"');
+    expect(written).toContain('Target="../slideLayouts/slideLayout1.xml"');
+    expect(parts.get('ppt/media/image1.png')?.toString('utf8')).toBe('placeholder picture');
+    // The same deck imported on this computer is opened as it is.
+    const here = join(dir, 'Placeholder phone parts here.pptx');
+    expect(await withoutRemoteLinks(deck, here)).toBe(0);
+    expect(existsSync(here)).toBe(false);
   });
 });

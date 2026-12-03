@@ -6,6 +6,7 @@ import {
   type WebContents,
   type WebFrameMain,
 } from 'electron';
+import { randomUUID } from 'node:crypto';
 import { basename } from 'node:path';
 import type { EventChannel, EventContract } from '../../shared/ipc';
 import { IPC } from '../../shared/ipc';
@@ -36,7 +37,7 @@ import { z } from 'zod';
 import type { ScreenRepo } from '../db/screens';
 import type { SettingsRepo } from '../db/settings';
 import type { StreamProfileRepo } from '../db/stream-profiles';
-import { NO_SECURE_STORAGE, type StreamKeyStore } from './key-store';
+import { KEYS_KEPT_SETTING, NO_SECURE_STORAGE, type StreamKeyStore } from './key-store';
 import { safeAddress } from './redact';
 import type { StreamWorker } from './stream-worker';
 import { MAC_AUTHORITIES, streamAuthorities } from './tls';
@@ -47,6 +48,7 @@ import { bytesPerHourAt, freeBytesOf, recordingWarning } from './recording-drive
 import { type SoundQuit, SoundRecording } from './sound-recording';
 import { heardFrom, PictureWatch } from './picture-watch';
 import { RestartCap } from './restart-cap';
+import { QUIT_STREAM_MS, type StreamQuitEnd } from './quit-hold';
 import { existsSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileStamp } from '../../shared/format';
@@ -78,6 +80,7 @@ export interface StreamServiceDeps {
   keys: StreamKeyStore;
   settings: SettingsRepo;
   screens: ScreenRepo;
+  createStreamSound(): BrowserWindow;
   createProgram(size: { width: number; height: number }): BrowserWindow;
   sendToOperator<C extends EventChannel>(channel: C, payload: EventContract[C]): void;
   platform: NodeJS.Platform;
@@ -96,6 +99,19 @@ export interface StreamServiceDeps {
    * afresh (programFrame()).
    */
   programChanged?(): void;
+  /**
+   * The stream's sound page went (it stopped, stopped for good at its cap, or closed): Main works out again which pages
+   * a waiting cue needs (a22-review-x86 S1), so a cue never waits on a page that is gone. A new page joins by itself.
+   */
+  soundChanged?(): void;
+  /**
+   * The stream's sound page's renderer stopped when nothing here meant it to (robust27 R27-4): it crashed, ran out
+   * of memory or was ended by the system. Main notes it in the crash journal and asks for an automatic crash report,
+   * as for a utility process that stops (index.ts). It is told the page's role, Electron's reason and the exit code
+   * alone: never an address, a label, a device or the renderer's own words. Never while Drashti quits or the service
+   * closes.
+   */
+  unexpectedPageExit?(role: 'sound', reason: string, exitCode: number): void;
   /** The bundled FFmpeg, or null when it is missing. */
   ffmpegPath(): string | null;
   spawnWorker(): StreamWorker;
@@ -125,6 +141,17 @@ export interface StreamServiceDeps {
 const PROFILE_SETTING = 'stream.profileId';
 const LAYOUT_SETTING = 'stream.layout';
 const FOLDER_SETTING = 'stream.recordingFolder';
+/** What the Stream panel and No sound say while the stream's sound page is stopped at its cap (a22-review-x86 S2). */
+const SOUND_STOPPED = 'The stream’s sound has stopped. Press Try again.';
+/** On air or recording, where the profile in use goes (every place) and its preset stay as they are. */
+const WHERE_IT_GOES_KEPT = 'End the stream and stop recording before changing where it goes or its preset.';
+
+/** Save key refused inside its database transaction, which takes back what it saved (UP-MUST-1); its answer. */
+class NotSaved extends Error {
+  constructor(readonly result: { ok: false; message: string }) {
+    super('Not saved');
+  }
+}
 /** Recording stops before the disk has less than this free (as backups and imports do). */
 export const KEEP_FREE_BYTES = 2 * 1024 ** 3;
 /** After an unexpected stop, Drashti goes live again by itself only if it starts again this soon. */
@@ -176,9 +203,18 @@ interface KeyPlace {
 export class StreamService {
   private program: BrowserWindow | null = null;
   private programReady = false;
+  private streamSound: BrowserWindow | null = null;
+  private soundReady = false;
+  private readonly soundRestarts = new RestartCap();
+  private soundStopped = false;
   /** No picture from the stream's page while wanted: it is given its port again (./picture-watch.ts). */
   private readonly pictureWatch = new PictureWatch();
-  private readonly watchers = new Map<number, WebContents>();
+  /**
+   * The windows watching the preview, each with its one 'destroyed' subscription (robust27 R27-3): taken off when it
+   * stops watching and when the service closes, so a window that turns the preview off and on (the operator's, all
+   * session) holds one, never one more for each turn.
+   */
+  private readonly watchers = new Map<number, { contents: WebContents; gone: () => void }>();
   /** What else keeps the Program open, by name (Session 48: the window for Zoom), without the preview's port. */
   private readonly holders = new Set<string>();
   /** Video out is on (x30): the page gives each frame to video out's port as well (src/main/video-out/). */
@@ -233,6 +269,10 @@ export class StreamService {
   /** The profile last saved with the state, for a save made when the library can no longer be read. */
   private savedProfileId: string | null = null;
   private profilesVersion = 0;
+  /** Inside together's transaction (one inside it is part of it). */
+  private keysTogether = false;
+  /** A transaction inside it threw: none of the outer one is kept. */
+  private keysSpoiled = false;
   /** No sound (Session 31): judged from the worker's quiet count and the microphone's state. */
   private readonly noSoundWatch: NoSoundWatch;
   private noSound: NoSound | null = null;
@@ -330,8 +370,11 @@ export class StreamService {
     if (!input.success) return { ok: false, message: input.message };
     const id = rawId === null ? null : z.string().max(100).safeParse(rawId);
     if (id === null) {
-      const made = this.deps.profiles.create(input.data);
-      this.deps.settings.set(PROFILE_SETTING, made);
+      // Made and in use together (pairsafe27 NIT-1): the choice refused, no new profile is left behind.
+      this.deps.profiles.together(() => {
+        const made = this.deps.profiles.create(input.data);
+        this.deps.settings.set(PROFILE_SETTING, made);
+      });
     } else {
       if (!id.success || !this.deps.profiles.get(id.data))
         return { ok: false, message: 'That profile no longer exists.' };
@@ -342,10 +385,7 @@ export class StreamService {
         before &&
         this.liveSettingsChanged(before, input.data)
       )
-        return {
-          ok: false,
-          message: 'End the stream and stop recording before changing where it goes or its preset.',
-        };
+        return { ok: false, message: WHERE_IT_GOES_KEPT };
       this.deps.profiles.update(id.data, input.data);
       // A place taken out takes its key with it.
       const after = this.deps.profiles.get(id.data);
@@ -433,8 +473,8 @@ export class StreamService {
    * A place's address saved again without the key it ended with (the lead's N08), as Save profile saves it, so never
    * where the stream goes while it is on air; every other setting as saved.
    */
-  private saveAddress({ profile, placeId }: KeyPlace, address: string): void {
-    this.saveProfile(profile.id, {
+  private saveAddress({ profile, placeId }: KeyPlace, address: string): StreamProfilesResult {
+    return this.saveProfile(profile.id, {
       name: profile.name,
       url: placeId === null ? address : profile.url,
       preset: profile.preset,
@@ -455,17 +495,94 @@ export class StreamService {
       const from = name === 'YouTube' ? ' from YouTube Studio' : name === 'Facebook' ? ' from Facebook' : '';
       return { ok: false, message: `Paste the stream key${from}: letters, digits and dashes.` };
     }
-    const kept = this.deps.keys.set(place.keyId, key.data);
-    if (!kept.ok) return kept;
-    this.deps.log('info', 'A stream key was saved');
-    // The key its saved address ends with (Stream settings' Move, security SEC-2): that address is saved without it
-    // with the key, so going live never sends it twice when the form is left unsaved (the lead's N08).
+    // The key its saved address ends with (Stream settings' Move, security SEC-2): that address is saved
+    // without it with the key, so going live never sends it twice when the form is left unsaved (the
+    // lead's N08). Both are kept, or neither, never the key alone and never the address alone:
+    // - the address refused (on air or recording, where the profile in use goes stays as it is, review3's
+    //   S1; or a setting kept from before a rule came in) or failing: nothing is saved (hardening's and
+    //   review3's NIT on S1);
+    // - the key store refusing or failing (no secure storage, its encryption, a full disk: Codex
+    //   upgrade27c's UP-MUST-1): the address stays as it was, with the key, in the same database
+    //   transaction; secure storage is asked first, outside it (on a Mac it may ask for the password);
+    // - the transaction's COMMIT failing, or Drashti stopping before it: the key counts only once the
+    //   library kept it (together, ytsafe27).
     const moved = keyInAddress(place.url);
-    if (moved?.key === key.data) this.saveAddress(place, moved.address);
+    if (moved?.key === key.data) {
+      const storage = this.deps.keys.status();
+      if (!storage.available) return { ok: false, message: storage.message ?? NO_SECURE_STORAGE };
+      try {
+        this.together(() => {
+          const saved = this.saveAddress(place, moved.address);
+          if (!saved.ok) throw new NotSaved(saved);
+          const kept = this.deps.keys.set(place.keyId, key.data);
+          if (!kept.ok) throw new NotSaved(kept);
+        });
+      } catch (error) {
+        if (error instanceof NotSaved) return error.result;
+        throw error;
+      }
+    } else {
+      const kept = this.deps.keys.set(place.keyId, key.data);
+      if (!kept.ok) return kept;
+    }
+    this.deps.log('info', 'A stream key was saved');
     this.changed();
     this.profilesVersion++;
     this.changed();
     return { ok: true, profiles: this.profilesView() };
+  }
+
+  /**
+   * `work` as one database transaction, for a caller that saves a profile with its key (YouTube's Stream to this one,
+   * pairsafe27 PS2; Save key of a moved key, UP-MUST-1): all of it kept, or none of it when it throws, and then the
+   * windows told of what was taken back learn it again. Its key writes count only once the library kept it
+   * (ytsafe27): the transaction marks the library with a token of its own, and the key store keeps them for that
+   * mark, so a COMMIT that fails, or Drashti stopping before it, leaves the keys as they were. Inside another, it is
+   * part of that one (its keys counted, or settled, only with that one); one inside that throws, even when caught
+   * there, takes back the whole, since its keys would otherwise count with the outer one's mark.
+   */
+  together<T>(work: () => T): T {
+    if (this.keysTogether) {
+      try {
+        return this.deps.profiles.together(work);
+      } catch (error) {
+        this.keysSpoiled = true;
+        throw error;
+      }
+    }
+    // Keys kept for an earlier transaction are settled first (a refusal stops this one before its mark): this one's
+    // mark takes that one's place.
+    this.deps.keys.settle();
+    const token = randomUUID();
+    this.keysTogether = true;
+    try {
+      const done = this.deps.profiles.together(() => {
+        this.deps.settings.set(KEYS_KEPT_SETTING, token);
+        const result = this.deps.keys.within(token, work);
+        if (this.keysSpoiled)
+          throw new Error('Stream keys: a transaction inside this one was taken back, so none of it is kept');
+        return result;
+      });
+      this.settleKeys();
+      return done;
+    } catch (error) {
+      this.settleKeys();
+      this.profilesVersion++;
+      this.changed();
+      throw error;
+    } finally {
+      this.keysTogether = false;
+      this.keysSpoiled = false;
+    }
+  }
+
+  /** The transaction's keys kept for good, or let go: keys are read by the library's mark, so a failure here waits. */
+  private settleKeys(): void {
+    try {
+      this.deps.keys.settle();
+    } catch {
+      this.deps.log('warn', 'Stream keys: the key file is tidied at the next save');
+    }
   }
 
   removeKey(rawId: unknown, rawPlace?: unknown): StreamProfilesResult {
@@ -510,6 +627,7 @@ export class StreamService {
       mixOwnSound: this.pictureWanted() && profile.mixOwnSound,
       picture,
       capturing: this.videoInUse(),
+      ...(this.videoInUse() || this.soundListeners.size > 0 ? { soundInUse: true as const } : {}),
       preview: this.watchers.size > 0,
       ...(this.videoOutOn ? { videoOut: true as const } : {}),
       ...(this.deps.clockStyle ? { clockStyle: this.deps.clockStyle() } : {}),
@@ -529,6 +647,17 @@ export class StreamService {
       this.program !== null &&
       !this.program.isDestroyed() &&
       contents.id === this.program.webContents.id
+    );
+  }
+
+  /** The stream's sound has its own renderer and media thread, independent of picture decoding. */
+  soundContents(): WebContents | null {
+    return pageAlive(this.streamSound) ? this.streamSound.webContents : null;
+  }
+
+  isStreamSound(contents: WebContents | null): boolean {
+    return (
+      contents !== null && pageAlive(this.streamSound) && contents.id === this.streamSound.webContents.id
     );
   }
 
@@ -580,6 +709,7 @@ export class StreamService {
 
   /** The Program window is open while the preview is watched, something holds it, or the stream is live or recording. */
   private updateProgram(): void {
+    this.updateSound();
     // Stopped after crashing too often: only Try again starts it (tryAgainPage).
     if (this.closing || this.pageStopped) return;
     const wanted = this.programWanted();
@@ -590,9 +720,7 @@ export class StreamService {
       this.program.destroy();
       this.program = null;
       this.programReady = false;
-      this.speechPort?.close();
-      this.speechPort = null;
-      this.inputs = NO_INPUTS;
+      this.inputs = { ...this.inputs, cameras: [], camera: 'none' };
       this.changed();
       this.deps.programChanged?.();
     }
@@ -612,15 +740,13 @@ export class StreamService {
       this.deps.log('info', "The stream's page loaded");
       this.programReady = true;
       this.pairPreviews();
-      this.pairEncoder();
-      this.pairSpeech();
+      this.pairPictureEncoder();
+      this.pairSoundMeter();
       this.changed();
       this.deps.programChanged?.();
     });
     win.webContents.on('render-process-gone', (_e, details) => {
       this.programReady = false;
-      this.speechPort?.close();
-      this.speechPort = null;
       if (!win.isDestroyed()) win.destroy();
       if (this.program === win) this.program = null;
       this.deps.programChanged?.();
@@ -645,6 +771,82 @@ export class StreamService {
       }
     });
     this.changed();
+  }
+
+  private updateSound(): void {
+    if (this.closing || this.soundStopped) return;
+    if (this.programWanted()) {
+      if (!pageAlive(this.streamSound)) void this.openSound();
+    } else if (this.streamSound) {
+      const win = this.streamSound;
+      this.streamSound = null;
+      this.soundReady = false;
+      win.destroy();
+      this.speechPort?.close();
+      this.speechPort = null;
+      this.inputs = { ...this.inputs, microphones: [], sound: 'none' };
+      this.changed();
+      this.deps.soundChanged?.();
+    }
+  }
+
+  private async openSound(): Promise<void> {
+    await this.checkSystemAccess();
+    if (this.closing || this.soundStopped || !this.programWanted() || pageAlive(this.streamSound)) return;
+    const win = this.deps.createStreamSound();
+    this.streamSound = win;
+    this.soundReady = false;
+    this.deps.log('info', 'The stream’s sound page opens');
+    win.webContents.on('did-finish-load', () => {
+      if (this.streamSound !== win) return;
+      this.soundReady = true;
+      this.pairEncoderSound();
+      this.pairSpeech();
+      this.pairSoundMeter();
+      this.contextChanged();
+    });
+    win.webContents.on('render-process-gone', (_event, details) => {
+      if (this.streamSound !== win) return;
+      // A page closed on purpose was let go of first (above). Quitting or closing, its stop is meant (R27-4).
+      if (!this.closing) this.deps.unexpectedPageExit?.('sound', details.reason, details.exitCode);
+      this.soundReady = false;
+      this.speechPort?.close();
+      this.speechPort = null;
+      this.inputs = { ...this.inputs, sound: 'starting' };
+      this.streamSound = null;
+      if (!win.isDestroyed()) win.destroy();
+      if (!this.soundRestarts.allow(this.deps.now())) {
+        this.soundStopped = true;
+        this.inputs = { ...this.inputs, sound: 'failed' };
+        this.deps.log(
+          'warn',
+          `The stream’s sound page stopped (${details.reason}) for the sixth time in a minute: it stays stopped until Try again`,
+        );
+      } else {
+        this.deps.log('warn', `The stream’s sound page stopped (${details.reason}); starting it again`);
+        setTimeout(() => {
+          this.updateSound();
+        }, 500);
+      }
+      this.changed();
+      this.deps.soundChanged?.();
+    });
+    win.on('closed', () => {
+      if (this.streamSound !== win) return;
+      this.streamSound = null;
+      this.soundReady = false;
+      this.deps.soundChanged?.();
+    });
+    this.changed();
+  }
+
+  /** The meter uses a direct port; picture copies never queue the PCM or captions. */
+  private pairSoundMeter(): void {
+    if (!pageAlive(this.program) || !this.programReady || !pageAlive(this.streamSound) || !this.soundReady)
+      return;
+    const { port1, port2 } = new MessageChannelMain();
+    this.streamSound.webContents.postMessage(IPC.stream.port, { role: 'sound-meter' }, [port1]);
+    this.program.webContents.postMessage(IPC.stream.port, { role: 'sound-meter' }, [port2]);
   }
 
   /** Ask the system for the camera and microphone the profile uses (once; macOS shows its question). */
@@ -685,7 +887,7 @@ export class StreamService {
   private pairPreviews(): void {
     const program = this.program;
     if (!pageAlive(program) || !this.programReady) return;
-    for (const contents of this.watchers.values()) {
+    for (const { contents } of this.watchers.values()) {
       if (contents.isDestroyed()) continue;
       const { port1, port2 } = new MessageChannelMain();
       program.webContents.postMessage(IPC.stream.port, { role: 'preview' }, [port1]);
@@ -696,15 +898,19 @@ export class StreamService {
   watchPreview(contents: WebContents, on: boolean): void {
     if (on) {
       if (!this.watchers.has(contents.id)) {
-        this.watchers.set(contents.id, contents);
-        contents.once('destroyed', () => {
+        const gone = () => {
           this.watchers.delete(contents.id);
           this.contextChanged();
           this.updateProgram();
-        });
+        };
+        this.watchers.set(contents.id, { contents, gone });
+        contents.once('destroyed', gone);
       }
     } else {
+      // Its 'destroyed' subscription goes with it (robust27 R27-3): watching again subscribes afresh.
+      const watcher = this.watchers.get(contents.id);
       this.watchers.delete(contents.id);
+      if (watcher) contents.removeListener('destroyed', watcher.gone);
     }
     this.updateProgram();
     this.contextChanged();
@@ -713,17 +919,24 @@ export class StreamService {
 
   /** The stream's page says what it sees. */
   reportInputs(contents: WebContents, raw: unknown): void {
-    if (!this.isProgram(contents)) return;
+    if (!this.isProgram(contents) && !this.isStreamSound(contents)) return;
     const parsed = inputsSchema.safeParse(raw);
     if (!parsed.success) return;
-    this.inputs = parsed.data;
+    this.inputs = this.isStreamSound(contents)
+      ? { ...this.inputs, microphones: parsed.data.microphones, sound: parsed.data.sound }
+      : {
+          ...this.inputs,
+          cameras: parsed.data.cameras,
+          camera: parsed.data.camera,
+          message: parsed.data.message,
+        };
     this.changed();
   }
 
   /** Something the page draws or opens changed. */
   contextChanged(): void {
     const program = this.program;
-    if (program && !program.isDestroyed() && !this.closing) {
+    if ((pageAlive(program) || pageAlive(this.streamSound)) && !this.closing) {
       // A Program first opened for sound alone may only now need permission for the camera.
       void this.checkSystemAccess().then((refresh) => {
         if (!refresh || this.program !== program || this.closing) return;
@@ -737,8 +950,10 @@ export class StreamService {
 
   private sendProgramContext(): void {
     const program = this.program;
+    const context = this.context();
+    if (pageAlive(this.streamSound) && this.soundReady)
+      this.streamSound.webContents.send(IPC.stream.context, context);
     if (pageAlive(program) && this.programReady) {
-      const context = this.context();
       const [w, h] = program.getContentSize();
       if (w !== context.width || h !== context.height) {
         program.setContentSize(context.width, context.height);
@@ -775,6 +990,8 @@ export class StreamService {
       return `The camera ${name(profile.camera, '')} is not connected. Connect it, or choose another in Stream settings.`;
     if (camera === 'failed')
       return `The camera ${name(profile.camera, '')} would not start: another app may be using it. Close that app, or choose another camera.`;
+    // The sound page stopped at its cap (a22-review-x86 S2): the page, not the microphone, so Try again, never the mixer.
+    if (this.soundStopped) return SOUND_STOPPED;
     if (sound === 'missing')
       return `The sound input ${name(profile.sound, '')} is not connected. Connect it, or choose another in Stream settings.`;
     if (sound === 'failed') return `The sound input ${name(profile.sound, '')} would not start.`;
@@ -805,6 +1022,7 @@ export class StreamService {
       profilesVersion: this.profilesVersion,
       noSound: this.noSound ? { ...this.noSound, message: this.noSoundMessage(this.noSound) } : null,
       pageStopped: this.pageStopped,
+      ...(this.soundStopped ? { soundPageStopped: true as const } : {}),
     };
   }
 
@@ -847,14 +1065,13 @@ export class StreamService {
    * or the stream's page is still opening. Its wait for sound never counts this time.
    */
   private soundInputHeldBack(): boolean {
-    return (
-      this.mediaRequests.has('microphone') ||
-      (this.program !== null && !this.program.isDestroyed() && !this.programReady)
-    );
+    return this.mediaRequests.has('microphone') || (pageAlive(this.streamSound) && !this.soundReady);
   }
 
   /** What the No sound notice says: why, and what to do. */
   private noSoundMessage(n: NoSound): string {
+    if (this.soundStopped)
+      return `${SOUND_STOPPED} ${this.noSoundIn === 'stream' ? 'Until then the stream has no sound.' : 'Until then the sound recording gets no sound.'}`;
     if (n.why === 'input')
       return `${this.inputsMessage() ?? 'The sound input is not working.'} ${this.noSoundIn === 'stream' ? 'Until then the stream has no sound.' : 'Until then the sound recording gets no sound.'}`;
     const seconds = String(Math.round(this.noSoundWatch.limit / 1000));
@@ -890,6 +1107,11 @@ export class StreamService {
     if (this.worker) return this.worker;
     const worker = this.deps.spawnWorker();
     this.worker = worker;
+    // Every worker until it has gone, one still stopping too: a quit waits for them (S14, endForQuit).
+    this.alive.add(worker);
+    worker.onExit(() => {
+      this.alive.delete(worker);
+    });
     this.pictureWatch.newWorker();
     worker.onMessage((m) => {
       if (this.worker !== worker) return;
@@ -951,18 +1173,21 @@ export class StreamService {
     if (this.soundListeners.size === 1) {
       this.updateProgram();
       this.pairSpeech();
+      // Its sound is in use now (soundInUse): the pages are told.
+      this.contextChanged();
     }
     return () => {
       if (!this.soundListeners.delete(chunk) || this.soundListeners.size > 0) return;
       this.speechPort?.close();
       this.speechPort = null;
       this.updateProgram();
+      this.contextChanged();
     };
   }
 
   private pairSpeech(): void {
-    const program = this.program;
-    if (!this.soundListeners.size || !pageAlive(program) || !this.programReady) return;
+    const program = this.streamSound;
+    if (!this.soundListeners.size || !pageAlive(program) || !this.soundReady) return;
     this.speechPort?.close();
     const { port1, port2 } = new MessageChannelMain();
     port1.on('message', (event) => {
@@ -1002,19 +1227,27 @@ export class StreamService {
 
   /** Give the worker a port to the stream's page for its frames and sound. */
   private pairEncoder(): void {
+    this.pairEncoderSound();
+    this.pairPictureEncoder();
+  }
+
+  private pairPictureEncoder(): void {
     const program = this.program;
     const worker = this.worker;
     if (!worker || !pageAlive(program) || !this.programReady) return;
     const { port1, port2 } = new MessageChannelMain();
-    // A separate sound port can be owned by the PCM worker while this page draws and sends pictures.
-    const sound = new MessageChannelMain();
-    worker.sendFrames(sound.port1);
-    program.webContents.postMessage(IPC.stream.port, { role: 'encoder-audio' }, [sound.port2]);
     worker.sendFrames(port1);
     program.webContents.postMessage(IPC.stream.port, { role: 'encoder' }, [port2]);
     this.deps.log('info', "The stream's page was given the encoder");
     this.pictureWatch.paired(this.deps.now());
     this.contextChanged();
+  }
+
+  private pairEncoderSound(): void {
+    if (!this.worker || !pageAlive(this.streamSound) || !this.soundReady) return;
+    const { port1, port2 } = new MessageChannelMain();
+    this.worker.sendFrames(port1);
+    this.streamSound.webContents.postMessage(IPC.stream.port, { role: 'encoder-audio' }, [port2]);
   }
 
   /**
@@ -1036,7 +1269,7 @@ export class StreamService {
       'warn',
       `The stream has had no picture from its page for ${wait / 1000} s: connecting it again`,
     );
-    this.pairEncoder();
+    this.pairPictureEncoder();
   }
 
   /** Stop the worker when neither live nor recording is wanted. */
@@ -1071,6 +1304,7 @@ export class StreamService {
         reconnects: w.reconnects,
         retryAt: w.retryAt,
         message: status.error ?? w.message,
+        ...(w.planned ? { planned: true } : {}),
         destinations: status.destinations.map((d) => ({
           id: d.id,
           name: d.name,
@@ -1264,6 +1498,11 @@ export class StreamService {
     const folder = this.recording.folder;
     if (!folder || !existsSync(folder))
       return { ok: false, message: 'Choose a folder for recordings first.' };
+    if (this.soundStopped)
+      return {
+        ok: false,
+        message: 'The stream’s sound has stopped. Press Try again before recording sound.',
+      };
     if (this.pageStopped)
       return { ok: false, message: 'The stream’s page is stopped. Press Try again before recording sound.' };
     const stopInput = this.listenSound((samples, endAt, startAt) =>
@@ -1436,9 +1675,13 @@ export class StreamService {
   /** The operator answered the offer to go live again (or let it go). */
   /** Try again: the stream's page, stopped after crashing too often, starts afresh (open in Simple Mode). */
   tryAgainPage(): StreamResult {
-    if (!this.pageStopped) return { ok: true, status: this.status() };
+    if (!this.pageStopped && !this.soundStopped) return { ok: true, status: this.status() };
     this.pageStopped = false;
     this.pageRestarts.reset();
+    // Its sound page starts afresh, as after an ordinary crash: no longer "would not start" (a22-review-x86 S2).
+    if (this.soundStopped) this.inputs = { ...this.inputs, sound: 'starting' };
+    this.soundStopped = false;
+    this.soundRestarts.reset();
     this.deps.log('info', "The stream's page is tried again");
     this.updateProgram();
     this.changed();
@@ -1497,6 +1740,49 @@ export class StreamService {
     this.updateProgram();
   }
 
+  /** The computer woke from sleep: the stream worker's encoder watchdog waits afresh (alpha.27 encwatch). */
+  resumed(): void {
+    this.worker?.send({ type: 'resume' });
+  }
+
+  /** Every stream worker until it has gone, one still stopping after the stream ended too (S14). */
+  private readonly alive = new Set<StreamWorker>();
+  /** The quit's wait for them (S14): the same while it runs, and nothing once it is over. */
+  private quitWait: Promise<StreamQuitEnd> | null = null;
+  private quitWaitOver = false;
+
+  /**
+   * Drashti is quitting (will-quit: stream/quit-hold.ts, S14). The stream ends as close() ends it, and the quit waits
+   * for every worker to be gone ('gone': each has let its FFmpegs go and closed its recording's file, worker.ts), at
+   * most `limitMs` ('late'). Null when there is nothing to wait for: no worker, or once the wait is over, so a quit's
+   * later pass is never held again. Asked again while it waits: the same wait.
+   */
+  endForQuit(limitMs = QUIT_STREAM_MS): Promise<StreamQuitEnd> | null {
+    if (this.quitWaitOver) return null;
+    if (this.quitWait) return this.quitWait;
+    const waiting = [...this.alive];
+    if (waiting.length === 0) return null;
+    this.close();
+    this.quitWait = new Promise<StreamQuitEnd>((resolve) => {
+      let left = waiting.length;
+      const bound = setTimeout(() => {
+        resolve('late');
+      }, limitMs);
+      for (const worker of waiting)
+        worker.onExit(() => {
+          left -= 1;
+          if (left > 0) return;
+          clearTimeout(bound);
+          resolve('gone');
+        });
+    }).then((end) => {
+      // Over before anyone waiting hears it (their then comes after this one).
+      this.quitWaitOver = true;
+      return end;
+    });
+    return this.quitWait;
+  }
+
   /** Close everything (Drashti is quitting on purpose: the stream ends, and is not resumed). */
   close(): void {
     this.closing = true;
@@ -1513,5 +1799,9 @@ export class StreamService {
     if (this.heartbeat) clearInterval(this.heartbeat);
     if (this.program && !this.program.isDestroyed()) this.program.destroy();
     this.program = null;
+    if (pageAlive(this.streamSound)) this.streamSound.destroy();
+    this.streamSound = null;
+    // No window watching the preview keeps a subscription to a closed service (robust27 R27-3).
+    for (const { contents, gone } of this.watchers.values()) contents.removeListener('destroyed', gone);
   }
 }

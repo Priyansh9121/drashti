@@ -4,46 +4,16 @@ import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { IPC } from '../../src/shared/ipc';
 import { longestPcmWait, type PcmDelivery } from '../../src/main/testing/pcm-gaps';
+import { PCM_QUEUE_OBSERVER } from '../../src/main/testing/pcm-queue-observer';
+import {
+  createPcmNativeProbe,
+  type PcmNativeSnapshot,
+  type PcmClockExchange,
+} from '../../src/main/testing/a25-a08-pcm-diagnostic';
+import { stopPcmWorkerProbe } from './a25-a08-pcm-probe';
 import { letTimePass } from './helpers';
+import { streamSoundPage } from './stream-helpers';
 import { setupVideoCue } from './video-cue-helpers';
-
-// This generated stand-in receives the real capture port in its own utility process, like the encoder.
-const OBSERVER = `
-      const ports = []; let port, frames = 0, started = 0, previous = 0, longest = 0, ready = false;
-      // Diagnostics only (a22-cue, the Mac's one 38.9 ms gap in a21-s5-1123-152334-44457): each gap over 20 ms, on the
-      // wall clock, to set beside the drawing page's long frame.
-      let gaps = [], previousWall = 0;
-      // Every delivery from the start of the watch to its end, on both clocks: the waits that overlap the long frame are
-      // what the test judges (src/main/testing/pcm-gaps.ts).
-      let deliveries = [];
-      const send = (message) => process.parentPort.postMessage(message);
-      process.parentPort.on('message', (event) => {
-        if (event.data === 'begin') {
-          frames = 0; longest = 0; gaps = []; started = previous = performance.now(); previousWall = Date.now();
-          deliveries = [{ wall: previousWall, mono: started }];
-          send({ kind: 'begun' });
-        } else if (event.data === 'finish') {
-          const now = performance.now();
-          if (started > 0) deliveries.push({ wall: Date.now(), mono: now });
-          send({ kind: 'result', frames, elapsed: now - started,
-            longestGap: Math.max(longest, now - previous), gaps, deliveries, begunAt: Date.now() - (now - started) });
-        } else if (event.ports[0]) {
-          port = event.ports[0]; ports.push(port);
-          port.on('message', ({ data }) => {
-            if (data.kind !== 'audio') return;
-            const now = performance.now();
-            frames += data.frames;
-            longest = Math.max(longest, now - previous);
-            if (started > 0 && now - previous > 20) gaps.push({ at: Date.now(), after: previousWall, ms: now - previous, frames: data.frames });
-            if (started > 0) deliveries.push({ wall: Date.now(), mono: now });
-            previous = now;
-            previousWall = Date.now();
-            if (!ready) { ready = true; send({ kind: 'ready' }); }
-          });
-          port.start();
-        }
-      });
-    `;
 
 interface ObserverProbe {
   waitFor: (kind: string) => Promise<Record<string, number>>;
@@ -51,12 +21,13 @@ interface ObserverProbe {
   stop: () => void;
 }
 
-/** The stand-in encoder, paired with the stream's page as the stream service pairs the real one. */
+/** The stand-in encoder, paired with the stream's two pages as the stream service pairs the real one. */
 async function startObserver(app: ElectronApplication, dir: string, url: string): Promise<void> {
   const file = join(dir, 'pcm-observer.cjs');
-  writeFileSync(file, OBSERVER);
+  writeFileSync(file, PCM_QUEUE_OBSERVER);
+  const soundPage = await streamSoundPage(app);
   await app.evaluate(
-    async ({ BrowserWindow, MessageChannelMain, utilityProcess }, { file, url, ipc }) => {
+    async ({ BrowserWindow, MessageChannelMain, utilityProcess }, { file, url, soundUrl, ipc }) => {
       const child = utilityProcess.fork(file, [], {
         serviceName: 'Generated PCM observer',
         stdio: 'ignore',
@@ -76,7 +47,9 @@ async function startObserver(app: ElectronApplication, dir: string, url: string)
       if (!page) throw new Error('No generated stream page');
       const sound = new MessageChannelMain();
       child.postMessage('port', [sound.port1]);
-      page.webContents.postMessage(ipc, { role: 'encoder-audio' }, [sound.port2]);
+      const soundPage = BrowserWindow.getAllWindows().find((w) => w.webContents.getURL() === soundUrl);
+      if (!soundPage) throw new Error('No generated stream sound page');
+      soundPage.webContents.postMessage(ipc, { role: 'encoder-audio' }, [sound.port2]);
       const { port1, port2 } = new MessageChannelMain();
       child.postMessage('port', [port1]);
       (globalThis as { s5PcmQueue?: ObserverProbe }).s5PcmQueue = {
@@ -89,7 +62,7 @@ async function startObserver(app: ElectronApplication, dir: string, url: string)
       page.webContents.postMessage(ipc, { role: 'encoder' }, [port2]);
       await ready;
     },
-    { file, url, ipc: IPC.stream.port },
+    { file, url, soundUrl: soundPage.url(), ipc: IPC.stream.port },
   );
 }
 
@@ -125,8 +98,47 @@ async function stopObserver(app: ElectronApplication): Promise<void> {
 
 test('The stream forwards continuous PCM while its drawing page handles a half-second long frame', async () => {
   const { app, stream, dir } = await setupVideoCue(true);
+  let reader: BrowserWorker | undefined;
+  let sender: PcmNativeSnapshot | undefined;
+  const clocks: PcmClockExchange[] = [];
+  const exchange = async (phase: 1 | 2) => {
+    const active = reader;
+    if (!active) throw new Error('No native PCM worker for clock exchange');
+    for (const role of [1, 2] as const) {
+      const before = { wall: Date.now(), mono: performance.now() };
+      const remote =
+        role === 1
+          ? await active.evaluate(() => ({
+              wall: Date.now(),
+              mono: performance.now(),
+              timeOrigin: performance.timeOrigin,
+            }))
+          : await app.evaluate(async () => {
+              const probe = (globalThis as { s5PcmQueue?: ObserverProbe }).s5PcmQueue;
+              if (!probe) throw new Error('No generated PCM observer');
+              const clock = probe.waitFor('clock');
+              probe.send('clock');
+              return await clock;
+            });
+      const after = { wall: Date.now(), mono: performance.now() };
+      clocks.push({ role, phase, before, remote: remote as PcmClockExchange['remote'], after });
+    }
+  };
   try {
     await startObserver(app, dir, stream.url());
+    const sound = await streamSoundPage(app);
+    await expect
+      .poll(() => {
+        reader = sound
+          .workers()
+          .filter((worker) => worker.url().includes('encoder-audio-worker'))
+          .at(-1);
+        return reader !== undefined;
+      })
+      .toBe(true);
+    if (!reader) throw new Error('No actual native PCM worker for the control');
+    await reader.evaluate(createPcmNativeProbe, undefined);
+    await exchange(1);
     await beginWatch(app);
     const longFrame = await stream.evaluate(() => {
       const from = Date.now();
@@ -142,6 +154,28 @@ test('The stream forwards continuous PCM while its drawing page handles a half-s
       body: Buffer.from(JSON.stringify({ ...result, longFrame })),
       contentType: 'application/json',
     });
+    await exchange(2);
+    sender = await stopPcmWorkerProbe(reader);
+    await test.info().attach('s5-pcm-control-attribution.json', {
+      body: Buffer.from(
+        JSON.stringify({
+          sender,
+          clocks,
+          perturbation:
+            'Native descriptor observations and cloned numeric metadata plus a 5ms utility heartbeat add work. No overhead is subtracted from any wait or acceptance threshold. Different monotonic origins are never subtracted.',
+        }),
+      ),
+      contentType: 'application/json',
+    });
+    expect(sender.restored, 'native worker descriptors restored').toBe(true);
+    expect(
+      [sender.dropped, sender.errors, sender.ordinalOverflow],
+      'complete native sender observations',
+    ).toEqual([0, 0, 0]);
+    expect(
+      [result['packetDropped'], result['heartbeatDropped']],
+      'complete same-control receiver observations',
+    ).toEqual([0, 0]);
     const elapsed = result['elapsed'] ?? 0;
     expect(elapsed).toBeGreaterThanOrEqual(500);
     expect(
@@ -156,29 +190,58 @@ test('The stream forwards continuous PCM while its drawing page handles a half-s
     expect(longFrame.to - longFrame.from).toBeGreaterThanOrEqual(500);
     expect(deliveries[0]?.wall ?? Number.POSITIVE_INFINITY).toBeLessThanOrEqual(longFrame.from);
     expect(deliveries.at(-1)?.wall ?? Number.NEGATIVE_INFINITY).toBeGreaterThanOrEqual(longFrame.to);
+    // avfade27's shipped-spec migration (S/proposals/avfade27-test-migration.md; accepted by the lead and by mount as
+    // reviewer, 2 Dec 2026). How long the receiving process waited is judged by what it would change: a stall of the
+    // stream worker's own process up to 60 ms reaches neither the stream's sound nor its lip sync (the stall's own share,
+    // src/main/stream/worker/pipeline-receive-stall.test.ts), so only a wait of 33.4 to 60 ms is given up here.
     expect(
       longestPcmWait(deliveries, longFrame.from, longFrame.to),
-      'the encoder receives sound through the long drawing frame',
+      'the encoder receives sound through the long drawing frame within the stall pipeline-receive-stall.test.ts proves unheard (60 ms)',
+    ).toBeLessThanOrEqual(60);
+    // The long frame must not hold up the sound page's sound. Judged where it would act: stage 3, the sound page's
+    // worker's entry into its port's postMessage, audio packets only, on its own steady clock: before the native
+    // transport, which the receiver's verdict above judges.
+    const posts = sender.rows
+      .filter((row) => row.stage === 3)
+      .map((row) => ({ wall: row.wall, mono: row.mono }));
+    // Fail closed, as the deliveries do: posts that stopped at the frame must not read as no wait at all.
+    expect(posts[0]?.wall ?? Number.POSITIVE_INFINITY).toBeLessThanOrEqual(longFrame.from);
+    expect(posts.at(-1)?.wall ?? Number.NEGATIVE_INFINITY).toBeGreaterThanOrEqual(longFrame.to);
+    expect(
+      longestPcmWait(posts, longFrame.from, longFrame.to),
+      'the sound page sends its sound through the long drawing frame',
     ).toBeLessThanOrEqual(1000 / 30);
   } finally {
+    if (reader && !sender) {
+      try {
+        sender = await stopPcmWorkerProbe(reader);
+        await test.info().attach('s5-pcm-control-partial-sender.json', {
+          body: Buffer.from(JSON.stringify({ sender, clocks })),
+          contentType: 'application/json',
+        });
+      } catch {
+        /* The original failure is kept; closing the app also destroys its worker/probes. */
+      }
+    }
     await stopObserver(app);
     await app.close();
   }
 });
 
-// a22-fadeskip / a22-soundkeep (run 45513574785's retry): on CI's two-core Windows the stream's PCM worker did not run
-// for 335 ms, and Chromium's capture queue in front of it (MediaStreamTrackProcessor, 10 chunks of 10 ms by default)
-// kept only the newest 100 ms: about 230 ms of the stream's sound never reached the encoder, heard as a skip.
+// a22-fadeskip / a22-soundkeep (run 45513574785's retry): on CI's two-core Windows the stream sound page's PCM worker
+// did not run for 335 ms, and Chromium's capture queue in front of it (MediaStreamTrackProcessor, 10 chunks of 10 ms
+// by default) kept only the newest 100 ms: about 230 ms of the stream's sound never reached the encoder, heard as a skip.
 test('The stream keeps all its sound while its PCM worker is held up for a quarter of a second', async () => {
   const { app, stream, dir } = await setupVideoCue(true);
   try {
     await startObserver(app, dir, stream.url());
-    // The worker that reads the stream page's sound capture and sends it on (program/encoder-audio-worker.ts).
+    const soundPage = await streamSoundPage(app);
+    // The worker that reads the sound page's capture and sends it on (program/encoder-audio-worker.ts).
     let reader: BrowserWorker | undefined;
     await expect
       .poll(
         () => {
-          reader = stream
+          reader = soundPage
             .workers()
             .filter((w) => w.url().includes('encoder-audio-worker'))
             .at(-1);
@@ -187,7 +250,7 @@ test('The stream keeps all its sound while its PCM worker is held up for a quart
         { timeout: 10_000 },
       )
       .toBe(true);
-    if (!reader) throw new Error('No PCM worker on the stream page');
+    if (!reader) throw new Error('No PCM worker on the stream sound page');
     await beginWatch(app);
     const held = await reader.evaluate(() => {
       const from = Date.now();

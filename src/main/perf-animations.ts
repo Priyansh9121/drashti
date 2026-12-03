@@ -31,7 +31,8 @@ import { fitElements } from '../shared/slide-size';
 import { cutText, plural } from '../shared/text';
 import { PresentationRepo } from './db/presentations';
 import { addTone } from './music/perf-music';
-import { makePicture, makeVideo, type ScenarioDeps, type ScenarioRun } from './perf-scenarios';
+import { makePicture, makeVideo } from './perf-fixtures';
+import type { ScenarioDeps, ScenarioRun } from './perf-scenarios';
 import {
   memoryAdded,
   memoryLine,

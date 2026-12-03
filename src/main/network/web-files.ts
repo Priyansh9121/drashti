@@ -21,6 +21,17 @@ export const WEB_PAGES: Record<string, string> = {
   '/chat': 'chat.html',
 };
 
+/**
+ * Pages taken out of Drashti that an old link or printed QR code may still open, each with the one line it shows in
+ * their place, as 410 Gone (owner item 5, alpha.27 N13). An announcements poster printed before alpha.26 opens
+ * /announce, its key after # (which a browser never sends); nothing of the old page or its requests is served.
+ */
+const ANNOUNCEMENTS_GONE = 'Announcements from phones are no longer part of Drashti.';
+export const GONE_PAGES: ReadonlyMap<string, string> = new Map([
+  ['/announce', ANNOUNCEMENTS_GONE],
+  ['/announce.html', ANNOUNCEMENTS_GONE],
+]);
+
 const TYPES: Record<string, string> = {
   '.html': 'text/html; charset=utf-8',
   '.js': 'text/javascript; charset=utf-8',

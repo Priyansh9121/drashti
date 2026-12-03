@@ -185,8 +185,9 @@ test('quitting with everything going on: each service stops in order, cleanly, w
     // The update installed (its test hook wrote what it would run).
     const ran = JSON.parse(readFileSync(installLog, 'utf8')) as { file: string };
     expect(readFileSync(ran.file).equals(installer)).toBe(true);
-    // No FFmpeg left running.
-    await expect.poll(() => stillRunning(ffmpegs), { timeout: 15_000 }).toEqual([]);
+    // The quit waited for the stream's FFmpegs (S14, stream/quit-hold.ts): none is left the moment Drashti has exited.
+    expect(log).toMatch(/Quit: the stream's FFmpegs had gone after \d+ ms/u);
+    expect(stillRunning(ffmpegs), 'no FFmpeg left once Drashti has exited').toEqual([]);
   } finally {
     release.close();
     await node.app.close();

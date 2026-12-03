@@ -1,4 +1,5 @@
 import { stat } from 'node:fs/promises';
+import { SYSTEM_HELPERS } from '../../system/helper-paths';
 import { run, sleep } from '../deck-converters';
 
 /*
@@ -71,7 +72,7 @@ export async function macProgress(pids: number[], movie: string): Promise<Progre
       ? null
       : cpuTimeMs(
           (
-            await run('ps', ['-o', 'time=', '-p', pids.join(',')], 5000, undefined, {
+            await run(SYSTEM_HELPERS.ps, ['-o', 'time=', '-p', pids.join(',')], 5000, undefined, {
               ...process.env,
               LC_ALL: 'C',
               LANG: 'C',

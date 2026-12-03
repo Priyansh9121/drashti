@@ -2,9 +2,10 @@ import { randomUUID } from 'node:crypto';
 import { EventEmitter } from 'node:events';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import type { Session, WebContents } from 'electron';
+import type { App, Session, WebContents } from 'electron';
 import { afterEach, expect, it, vi } from 'vitest';
 import { MAX_DISPLAY_COPY_BYTES } from '../../shared/pictures';
+import { installElectronHardening } from '../windows/electron-hardening';
 import { DisplayBlobFiles } from './display-blob-file';
 
 class NativeFile extends EventEmitter {
@@ -47,9 +48,24 @@ afterEach(() => {
   for (const service of services.splice(0)) service.close();
 });
 
-function setup() {
-  const events = new EventEmitter();
+/** A stand-in for a Session: its events Electron's, and the handlers every Session is given when it is made. */
+const stand = () =>
+  Object.assign(new EventEmitter(), {
+    setPermissionRequestHandler: vi.fn(),
+    setPermissionCheckHandler: vi.fn(),
+    setDevicePermissionHandler: vi.fn(),
+    setDisplayMediaRequestHandler: vi.fn(),
+  });
+
+/** `asMain`: its Session made as Main's is, with the fail-closed defaults every Session gets (installElectronHardening). */
+function setup(asMain = false) {
+  const app = new EventEmitter();
+  const events = stand();
   const pages = events as unknown as Session;
+  if (asMain) {
+    installElectronHardening(app as unknown as App);
+    app.emit('session-created', pages);
+  }
   const windowEvents = new EventEmitter();
   const downloadURL = vi.fn();
   const frame = { origin: 'null' };
@@ -81,6 +97,7 @@ function setup() {
     item.finish();
   };
   return {
+    app,
     files,
     pages,
     events,
@@ -342,4 +359,28 @@ it('refuses trailing bytes after the browser UUID even when the origin equals th
   t.blob.url = `blob:file:///${randomUUID()}\n`;
   await expect(t.start()).rejects.toThrow('The display Blob is not this worker’s to save.');
   expect(t.downloadURL).not.toHaveBeenCalled();
+});
+
+it('made as Main makes it, every Session refusing downloads from the start, still writes the file Main asked for and refuses every other (security ELEC-4)', async () => {
+  const t = setup(true);
+  const saved = t.start();
+  const item = new NativeFile(t.blob.url, t.blob.bytes);
+  expect(t.dispatch(item)).not.toHaveBeenCalled();
+  expect(item.setSavePath).toHaveBeenCalledExactlyOnceWith(t.destination);
+  expect(t.dispatch(new NativeFile(`blob:null/${randomUUID()}`, t.blob.bytes))).toHaveBeenCalledOnce();
+  t.finish(item);
+  await saved;
+  const late = new NativeFile(t.blob.url, t.blob.bytes);
+  expect(t.dispatch(late)).toHaveBeenCalledOnce();
+  expect(late.setSavePath).not.toHaveBeenCalled();
+});
+
+it('lets only its own Session decide its downloads: one made beside it still refuses every download (security ELEC-4)', () => {
+  const t = setup(true);
+  void t.start();
+  const beside = stand();
+  t.app.emit('session-created', beside);
+  const preventDefault = vi.fn();
+  beside.emit('will-download', { preventDefault }, new NativeFile(t.blob.url, t.blob.bytes), t.contents);
+  expect(preventDefault).toHaveBeenCalledOnce();
 });

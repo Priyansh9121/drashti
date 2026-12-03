@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useMemo } from 'react';
 import {
   chromiumFirstBaseline,
   deckFirstLineShift,
@@ -8,6 +8,7 @@ import {
 import type { TextElement, TextRun } from '../../../shared/model';
 import { cutLineHeight, sourceFitScale, sourceLineCut, sourceRunScale } from '../../../shared/source-fit';
 import { type DrawnLine, drawnLines } from '../../../shared/text-lists';
+import { boxArrivals, useFontArrivals } from './font-arrivals';
 import { fontFamilyFor } from './fonts';
 
 /*
@@ -106,21 +107,13 @@ export function fontHeightsOf(family: string): FontHeights | null {
   return heights;
 }
 
-/** A deck box's words' move (unfitted slide px), worked out again as fonts arrive. */
+/** A deck box's words' move (unfitted slide px), worked out again as a font they are drawn in arrives. */
 export function useDeckWordsShift(el: TextElement): number | undefined {
   const deck = el.sourceShapeId !== undefined;
-  const [fonts, setFonts] = useState(0);
-  useEffect(() => {
-    if (!deck) return;
-    const again = () => {
-      setFonts((n) => n + 1);
-    };
-    document.fonts.addEventListener('loadingdone', again);
-    return () => {
-      document.fonts.removeEventListener('loadingdone', again);
-    };
-  }, [deck]);
-  // Again whenever a font has arrived (`fonts` counts them), as one still on its way measures as its fallback.
+  // Only a face of one of the box's own fonts (R03, render/font-arrivals.ts): not each of the Lower Thirds studio's
+  // faces, which load in every window once it has drawn and drew every deck box again.
+  const fonts = useFontArrivals(boxArrivals(el), deck);
+  // Again whenever such a font has arrived (`fonts` counts them), as one still on its way measures as its fallback.
   return useMemo(
     () => (deck && fonts >= 0 ? deckWordsShift(el, fontHeightsOf) : undefined),
     [el, deck, fonts],

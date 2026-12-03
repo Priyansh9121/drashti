@@ -1,3 +1,4 @@
+import { spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import {
   copyFileSync,
@@ -13,9 +14,11 @@ import { tmpdir } from 'node:os';
 import { extname, join } from 'node:path';
 import { describe, expect, it, vi } from 'vitest';
 import { parseFfmpegInfo } from '../convert/plan';
+import { readInfo } from '../convert/read-info';
 import { openDatabase } from '../db/database';
 import { MediaRepo } from '../db/media';
 import { MediaRemoval } from '../library/media-removal';
+import { ffmpegHere, testFfmpeg } from '../testing/ffmpeg-here';
 import { MediaStore, type MediaStoreOptions } from './media-store';
 
 const GiB = 1024 ** 3;
@@ -785,6 +788,26 @@ describe('every picture type, every way in (Session 55, Part 5)', () => {
     expect(storedFiles(t.mediaDir)).toEqual([]);
   });
 
+  const ffmpeg = testFfmpeg({ linux: true });
+  it.skipIf(!ffmpegHere(ffmpeg))(
+    'reads the picture chosen, even when its name is a numbered sequence’s beside a file that name numbers (N09)',
+    async () => {
+      // A real TIFF, which FFmpeg reads at import; beside it, a file its name numbers (Scan000.tif) is no picture.
+      const made = spawnSync(ffmpeg, [
+        ...['-hide_banner', '-loglevel', 'error', '-f', 'lavfi', '-i', 'color=c=red:s=32x32'],
+        ...['-frames:v', '1', '-c:v', 'tiff', '-f', 'image2pipe', '-'],
+      ]);
+      const t = checking({ readInfo: (file) => readInfo(ffmpeg, file) });
+      writeFileSync(join(t.mediaDir, '..', 'source', 'Scan000.tif'), 'placeholder text, not a picture');
+      expect(await t.take('Scan%03d.tif', made.stdout)).toMatchObject({
+        outcome: 'imported',
+        convert: true,
+        probe: { playable: false, format: 'TIFF picture', kind: 'image' },
+      });
+    },
+    60_000,
+  );
+
   it('keeps the file’s own header’s judgement where there is no FFmpeg to read it', async () => {
     const { store, file } = setup();
     expect(
@@ -915,5 +938,65 @@ describe('review: Find revives a Delete and its same-stamp uses atomically', () 
     expect(db.prepare("SELECT deleted_at FROM playlist_items WHERE id = 'item'").get()).toEqual({
       deleted_at: null,
     });
+  });
+});
+
+describe('what an import changed of media a presentation shows (F1, alpha.27)', () => {
+  /** A PNG's own first bytes: a picture that plays, read as a PNG. */
+  const png = Buffer.concat([
+    Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]),
+    Buffer.alloc(64),
+  ]);
+
+  it('says so once when a deleted file comes back or what it is becomes known, never for a new file or the same one again', async () => {
+    const { db, store, file } = setup();
+    const path = file('Placeholder darshan.png', '');
+    writeFileSync(path, png);
+    const first = await store.importFile(path, { kind: 'media', path });
+    if (!('mediaId' in first)) throw new Error('not imported');
+    expect(store.takeShownChanged(), 'a new item: no presentation shows it yet').toBe(false);
+    await store.importFile(path, { kind: 'media', path });
+    expect(store.takeShownChanged(), 'the same file again: nothing new of it').toBe(false);
+    new MediaRemoval(db, { onScreens: () => new Set() }).remove([first.mediaId]);
+    await store.importFile(path, { kind: 'media', path });
+    expect(store.takeShownChanged(), 'deleted, then imported again: back wherever it is used').toBe(true);
+    expect(store.takeShownChanged(), 'said once').toBe(false);
+    // Imported before its kind was read (as an older library's items are): read now, and shown otherwise.
+    db.prepare('UPDATE media SET playable = NULL, format = NULL WHERE id = ?').run(first.mediaId);
+    await store.importFile(path, { kind: 'media', path });
+    expect(db.prepare('SELECT playable, format FROM media WHERE id = ?').get(first.mediaId)).toEqual({
+      playable: 1,
+      format: 'PNG picture',
+    });
+    expect(store.takeShownChanged(), 'whether it plays, and its format, now known').toBe(true);
+  });
+
+  it('says nothing for a file whose playing is still not known, imported again as it was', async () => {
+    const { store, file } = setup();
+    // A WAV file without its format chunk: whether it plays is not known.
+    const path = file('Placeholder bell.wav', '');
+    writeFileSync(
+      path,
+      Buffer.concat([Buffer.from('RIFF'), Buffer.alloc(4), Buffer.from('WAVE'), Buffer.alloc(32)]),
+    );
+    const first = await store.importFile(path, { kind: 'media', path });
+    expect(first).toMatchObject({ outcome: 'imported', probe: { playable: null } });
+    expect(store.takeShownChanged()).toBe(false);
+    await store.importFile(path, { kind: 'media', path });
+    expect(store.takeShownChanged(), 'its row written again with what it had').toBe(false);
+  });
+
+  it('says so when Find missing media… fills an item in', async () => {
+    const { db, store, mediaDir, file } = setup();
+    const path = file('Placeholder lamp.png', '');
+    writeFileSync(path, png);
+    const first = await store.importFile(path, { kind: 'media', path });
+    if (!('mediaId' in first)) throw new Error('not imported');
+    const removal = new MediaRemoval(db, { onScreens: () => new Set() });
+    removal.remove([first.mediaId]);
+    expect(await removal.purge(mediaDir, new Set())).toBe(1);
+    store.takeShownChanged();
+    expect(await store.fillMissing(first.mediaId, path)).toMatchObject({ outcome: 'imported' });
+    expect(store.takeShownChanged()).toBe(true);
   });
 });

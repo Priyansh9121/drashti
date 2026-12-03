@@ -8,9 +8,12 @@ import type { ClipExportRequest } from '../../shared/video-copies';
 import type { Db } from '../db/database';
 import type { MediaRepo } from '../db/media';
 import { handle } from '../ipc/handle';
+import type { Switches } from '../switches';
 import { AFTER_START_MS, type ConvertService } from './convert-service';
 import { ClipExports, type ExportSourceResult } from './clip-export-service';
 import { CombineVideos } from './combine-service';
+import { DECODE_PROFILE_NAMES, decodeHardware } from './decode-hardware';
+import { judgeComputer, type ProxyComputer } from './proxy-plan';
 import { ProxyService } from './proxy-service';
 import { copyRequests, discardUnlisted, registerProxyFile, unlistedMadeFrom } from './video-copy-files';
 
@@ -42,6 +45,25 @@ export interface VideoCopyIpcDeps {
    * in Media by its bytes in two steps without the lock, so nothing unlisted is removed meanwhile.
    */
   importing(): boolean;
+  /** Tests only (copiesTestComputer): the one computer the lighter copies judge, whatever this one is. */
+  testComputer?: ProxyComputer | null;
+}
+
+/**
+ * Tests only (N34 S2, tests/e2e/video-copies.spec.ts): DRASHTI_TEST_DECODE_HARDWARE=none gives the lighter copies one
+ * fixed computer to judge, not slow (four cores, a graphics chip) and decoding no codec Chromium is asked about in
+ * hardware, whatever the runner's cores, chip or Chromium's answer. So a 4K video over 30 fps gets its codec copy, which
+ * can then be stopped, on every runner. Only "none" acts. Never in a packaged Drashti: `packaged` (Main's packaged())
+ * is asked here, as for DRASHTI_TEST_GPU_SAID, and a packaged Drashti's switches give no DRASHTI_TEST_* either.
+ * Chromium's question, its answer and the HEVC page are untouched.
+ */
+export function copiesTestComputer(packaged: boolean, sw: Switches): ProxyComputer | null {
+  if (packaged || sw('DRASHTI_TEST_DECODE_HARDWARE') !== 'none') return null;
+  return {
+    logicalCores: 4,
+    softwareVideo: false,
+    decodes: Object.fromEntries(DECODE_PROFILE_NAMES.map((name) => [name, false])),
+  };
 }
 
 export function registerVideoCopies(deps: VideoCopyIpcDeps) {
@@ -65,6 +87,7 @@ export function registerVideoCopies(deps: VideoCopyIpcDeps) {
       name,
       mayRemove: () => !deps.importing(),
     });
+  const fixed = deps.testComputer ?? null;
   const proxies = new ProxyService({
     mediaDir: deps.mediaDir,
     row: (id) => deps.media.about(id),
@@ -76,19 +99,10 @@ export function registerVideoCopies(deps: VideoCopyIpcDeps) {
           )
           .all() as { id: string }[]
       ).map((row) => row.id),
-    computer: () => {
-      const status = deps.gpuStatus();
-      const soft =
-        typeof status === 'object' &&
-        status !== null &&
-        ['gpu_compositing', 'video_decode'].some(
-          (key) =>
-            key in status &&
-            typeof (status as Record<string, unknown>)[key] === 'string' &&
-            String((status as Record<string, unknown>)[key]).includes('software'),
-        );
-      return { logicalCores: cores, softwareVideo: soft };
-    },
+    // Today's reading of Chromium's status, and (N34, alpha.27) which codecs it decodes in hardware this run.
+    computer: () => judgeComputer(deps.gpuStatus(), cores, decodeHardware.now),
+    // Tests only (copiesTestComputer, DRASHTI_TEST_DECODE_HARDWARE=none): one fixed computer, whatever the runner.
+    ...(fixed ? { computer: () => fixed } : {}),
     idle: () => deps.idle(),
     conversions: deps.conversions,
     kept: copyRequests(join(deps.mediaDir, 'video-proxies.json')),

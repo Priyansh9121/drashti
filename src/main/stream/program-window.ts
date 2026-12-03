@@ -1,4 +1,8 @@
 import { BrowserWindow, type Session, type WebContents, type WebFrameMain } from 'electron';
+import { packaged } from '../switches';
+import { streamSoundPermissionAllowed } from './stream-sound-window';
+import { STREAM_PARTITION } from './stream-session';
+export { STREAM_PARTITION } from './stream-session';
 import { devServerUrl, loadPage, rendererDir } from '../windows/renderer';
 import { isAppUrl } from '../windows/navigation';
 import { permissionFrameAllowed } from '../windows/security';
@@ -11,44 +15,54 @@ import { secureWebPreferences } from '../windows/web-preferences';
  * the displays are doing. Its page captures itself (getDisplayMedia, allowed
  * for its own frame only) and hands the frames on to be encoded.
  *
- * It has a session of its own, the only one that may use a microphone (a
- * sound input): what it is allowed can never reach another window (Chromium
- * shares device information between the pages of one session). A camera it may
+ * Its persistent session is shared only with the separate stream sound window, preserving saved device ids.
+ * Permissions are granted by the window's role and page address. A camera it may
  * use as the stream's own; since Session 50 Drashti's own screen pages and the
  * operator window may open a video input too, video only (windows/security.ts).
  */
 
-export const STREAM_PARTITION = 'persist:drashti-stream';
 export const PROGRAM_FPS = 30;
 
-/** True for the address of the stream's page (from disk, or the development server). */
-export function isStreamPage(url: string): boolean {
+/**
+ * True for the address of the stream's page: from disk, or the development server when not packaged. A packaged
+ * Drashti's page is its file: page only, whatever `own` says (train security pass, NIT1's record-only item; as
+ * stream-sound-window.ts). `isPackaged` is for the tests; Drashti itself asks `packaged()`.
+ */
+export function isStreamPage(url: string, isPackaged: boolean = packaged()): boolean {
   try {
     const { protocol, pathname } = new URL(url);
-    return (protocol === 'file:' || protocol === 'http:') && pathname.endsWith('/stream.html');
+    return (
+      (protocol === 'file:' || (protocol === 'http:' && !isPackaged)) && pathname.endsWith('/stream.html')
+    );
   } catch {
     return false;
   }
 }
 
-/** What the stream's page may ask for: the camera and a sound input, nothing else. */
+/**
+ * The picture page may ask for its camera; the separate sound page owns microphone access. `null` is a check that
+ * names no device, and is refused (P02). `[]` is a request that names none: the page's own picture (getDisplayMedia),
+ * which setDisplayMediaRequestHandler then gives only to the Program window's main frame.
+ */
 export function streamPermissionAllowed(
   permission: string,
   isProgram: boolean,
   url: string,
-  mediaTypes: readonly string[] = [],
+  mediaTypes: readonly string[] | null,
 ): boolean {
   return (
     permission === 'media' &&
     isProgram &&
     isStreamPage(url) &&
-    mediaTypes.every((t) => t === 'video' || t === 'audio')
+    mediaTypes?.every((t) => t === 'video') === true
   );
 }
 
 export interface StreamSessionRules {
   /** True for the Program window's page. */
   isProgram(contents: WebContents | null): boolean;
+  /** The separate sound renderer, in this same device-id namespace. */
+  isSound?(contents: WebContents | null): boolean;
   /** Tests may supply their app-page fixture; production uses the built renderer or the dev server. */
   isOwnPage?: (url: string) => boolean;
   /** Every permission asked for and checked (DRASHTI_LOG_PERMISSIONS). */
@@ -58,8 +72,8 @@ export interface StreamSessionRules {
 }
 
 /**
- * The stream session's rules: the stream's page may use the camera and
- * microphone and capture its own picture; every other request is refused.
+ * The stream session's rules: the picture page may use its camera and capture its own picture;
+ * the separate sound page may use its microphone. Every other request is refused.
  */
 export function applyStreamSessionSecurity(session: Session, rules: StreamSessionRules): void {
   const own =
@@ -70,16 +84,21 @@ export function applyStreamSessionSecurity(session: Session, rules: StreamSessio
     const media = 'mediaTypes' in details ? (details.mediaTypes ?? []) : [];
     const allowed =
       permissionFrameAllowed(contents, url, details.isMainFrame, own) &&
-      streamPermissionAllowed(permission, rules.isProgram(contents), url, media);
+      (rules.isSound?.(contents)
+        ? streamSoundPermissionAllowed(permission, true, url, media)
+        : streamPermissionAllowed(permission, rules.isProgram(contents), url, media));
     rules.log?.(`Stream permission ${allowed ? 'granted' : 'refused'}: ${permission} for ${url}`);
     callback(allowed);
   });
   session.setPermissionCheckHandler((contents, permission, _origin, details) => {
     const url = details.requestingUrl ?? contents?.getURL() ?? '';
-    const media = details.mediaType === undefined ? [] : [details.mediaType];
+    // A check that names no device is no check of one (P02), as on the default session.
+    const media = details.mediaType === undefined ? null : [details.mediaType];
     const allowed =
       permissionFrameAllowed(contents, url, details.isMainFrame, own) &&
-      streamPermissionAllowed(permission, rules.isProgram(contents), url, media);
+      (rules.isSound?.(contents)
+        ? streamSoundPermissionAllowed(permission, true, url, media)
+        : streamPermissionAllowed(permission, rules.isProgram(contents), url, media));
     rules.log?.(`Stream permission check ${allowed ? 'passed' : 'failed'}: ${permission} for ${url}`);
     return allowed;
   });

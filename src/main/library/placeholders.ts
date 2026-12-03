@@ -32,8 +32,11 @@ const PLACEHOLDERS: ReadonlyMap<string, string> = new Map([
 /** The sample kirtan's Chorus as alpha.0 to alpha.4 made it: red, until Session 26g made it teal. */
 const EARLIER_CHORUS = '#e5484d';
 
-/** The presentation's own rows (its content, and its place in search): any other row that names it is a use. */
-const OWN = new Set(['slide_groups', 'arrangements', 'kirtans', 'search_docs']);
+/**
+ * The presentation's own rows (its content, and its place in search, a rebuild's too: db/search.ts): any other row
+ * that names it is a use.
+ */
+const OWN = new Set(['slide_groups', 'arrangements', 'kirtans', 'search_docs', 'search_docs_next']);
 
 /** The log's words for a row that names a placeholder; any other: "used in the library (its table)". */
 const USE_WORDS: Readonly<Record<string, string>> = {

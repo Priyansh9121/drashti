@@ -1,6 +1,16 @@
-import { beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import type { GroupInfo, PresentationDoc, PresentationSummary } from '../../../shared/library';
-import { loadLibrary, selectPresentation, useLibrary } from './library-store';
+import type { MediaSummary } from '../../../shared/playlists';
+import { isRepeatId, repeatPresentationId } from '../../../shared/repeat';
+import {
+  loadLibrary,
+  loadMedia,
+  selectPresentation,
+  shownMedia,
+  useLibrary,
+  useMedia,
+  watchLibrary,
+} from './library-store';
 
 /*
  * The library read again (responsiveness, owner's item 7): every library change (every 2 s during an import) reads
@@ -53,11 +63,38 @@ const docOf = (id: string): PresentationDoc => ({
 });
 
 let reads = 0;
+let lists = 0;
+/** The Media list's reads (F6's pin), and whether the drop folder has taken its photo yet (main's dropped_at). */
+let mediaLists = 0;
+let dropped = false;
+const photo = (): MediaSummary => ({
+  id: 'placeholder-photo',
+  name: 'Placeholder Photo.jpg',
+  kind: 'image',
+  missing: false,
+  unplayable: null,
+  format: 'JPEG picture',
+  convertedTo: null,
+  ...(dropped ? { fromDrop: true as const } : {}),
+});
+let heard: ((what: string, ids?: readonly string[]) => void) | null = null;
 const fake = {
-  listPresentations: () => Promise.resolve(Object.keys(names).map(summary)),
+  listPresentations: () => {
+    lists += 1;
+    return Promise.resolve(Object.keys(names).map(summary));
+  },
+  onChanged: (listener: (what: string, ids?: readonly string[]) => void) => {
+    heard = listener;
+    return () => undefined;
+  },
+  // A Repeat Slides id reads though it is never listed, as main's playableDoc builds it from its playlist.
   getPresentation: (id: string) => {
     reads += 1;
-    return Promise.resolve(names[id] === undefined ? null : docOf(id));
+    return Promise.resolve(names[id] === undefined && !isRepeatId(id) ? null : docOf(id));
+  },
+  listMedia: () => {
+    mediaLists += 1;
+    return Promise.resolve([photo()]);
   },
 };
 
@@ -132,5 +169,80 @@ describe('the library list read again', () => {
     const renamed = useLibrary.getState().presentations;
     expect(renamed[0]).toBe(first[0]);
     expect(renamed[1]?.name).toBe('Placeholder Renamed');
+  });
+});
+
+const settle = () => new Promise((resolve) => setTimeout(resolve, 0));
+/** A library change as main sends it (the list, then the open presentation, each its own IPC answer). */
+const change = async (ids?: readonly string[]) => {
+  heard?.('presentations', ids);
+  await settle();
+  await settle();
+};
+
+describe('the open presentation, read again as a library change names it (F1)', () => {
+  it('reads the list on every change, and the open presentation only when the change names it or names none', async () => {
+    watchLibrary();
+    await selectPresentation('A');
+    reads = 0;
+    lists = 0;
+    await change(['B']);
+    expect(lists).toBe(1);
+    expect(reads, 'another presentation written: the open one is not read').toBe(0);
+    await change(['A']);
+    expect(reads).toBe(1);
+    await change();
+    expect(reads, 'a change that names none: any may have changed').toBe(2);
+    expect(lists).toBe(3);
+  });
+
+  it('tries again, on any change, an open presentation that could not be read, and the Repeat Slides steps shown', async () => {
+    watchLibrary();
+    await selectPresentation('C');
+    expect(useLibrary.getState().unreadId).toBe('C');
+    names = { ...names, C: 'Placeholder Charlie' };
+    reads = 0;
+    await change(['B']);
+    expect(reads).toBe(1);
+    expect(useLibrary.getState()).toMatchObject({ selectedId: 'C', unreadId: null });
+    const repeat = repeatPresentationId('placeholder-playlist');
+    await selectPresentation(repeat);
+    expect(useLibrary.getState()).toMatchObject({ selectedId: repeat, unreadId: null });
+    reads = 0;
+    await change(['B']);
+    expect(reads, 'its steps are other presentations’ slides').toBe(1);
+    expect(useLibrary.getState(), 'kept, though never listed').toMatchObject({
+      selectedId: repeat,
+      unreadId: null,
+    });
+  });
+});
+
+/*
+ * F6's pin (the lead's ruling on its §2): the drop folder's tick names no presentation, and an import's end names none
+ * (`[]`). The Media list shows what the drop folder took (main's dropped_at, read by no presentation's doc), so it is
+ * read again on every library change, `[]` included. A change that skipped `[]` would leave a file the drop folder
+ * took out of Media's "From the drop folder" filter. Placeholder names.
+ */
+describe('the Media list, read again on every library change, one naming no presentation included (F6)', () => {
+  afterEach(() => {
+    useMedia.setState({ media: [], loaded: false, marked: [], anchorId: null, dropOnly: false });
+    dropped = false;
+  });
+
+  it('shows the file the drop folder took after a change that names no presentation', async () => {
+    watchLibrary();
+    dropped = false;
+    await loadMedia();
+    expect(shownMedia({ media: useMedia.getState().media, dropOnly: true })[0]?.fromDrop).toBeUndefined();
+    mediaLists = 0;
+    // Main marks it taken (dropped_at), then a change naming no presentation comes (an import's end, F6).
+    dropped = true;
+    await change([]);
+    expect(mediaLists, 'read again though the change names no presentation').toBe(1);
+    expect(useMedia.getState().media.map((m) => m.fromDrop)).toEqual([true]);
+    await change(['B']);
+    await change();
+    expect(mediaLists, 'and on every other change').toBe(3);
   });
 });

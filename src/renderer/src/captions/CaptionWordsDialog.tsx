@@ -14,6 +14,7 @@ import { Button, IconButton } from '../ui/Button';
 import { Dialog } from '../ui/Dialog';
 import { Field, Select, TextInput } from '../ui/Field';
 import { ArrowUp } from '../ui/icons';
+import { emptyOnceKept } from '../ui/kept-draft';
 import { Notice } from '../ui/Notice';
 import { Toggle } from '../ui/Toggle';
 import { TrashButton } from '../ui/TrashButton';
@@ -132,8 +133,10 @@ function CaptionWordsDialog({
       return;
     }
     setError(null);
-    setTyped('');
-    save([...all, { language, word: checked.word }]);
+    // Kept as typed until the answer says the list was kept (pairsafe27 SHOULD-3).
+    const pending = window.drashti.captionWords.set([...all, { language, word: checked.word }]);
+    take(pending);
+    void emptyOnceKept(pending, typed, (r) => isResult(r) && r.ok, setTyped);
   };
   /** The list with this language's words in a new order (or one fewer), the others as they were. */
   const withMine = (next: CaptionWord[]): CaptionWord[] => [

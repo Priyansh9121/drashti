@@ -24,6 +24,8 @@ export interface Sender {
   /** The sender cannot work, in plain words (its program missing or ended), or null. */
   error(): string | null;
   stop(): void;
+  /** Resolves once its program has ended, after stop(); one with no program has nothing to wait for. */
+  gone?(): Promise<void>;
 }
 
 /** Bytes a frame of this format and size holds, tightly packed. */

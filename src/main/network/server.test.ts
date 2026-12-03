@@ -414,8 +414,9 @@ describe('the network server', () => {
   it('has no announcements page and no announcements requests', async () => {
     const { port, host } = await start();
     expect(Object.keys(WEB_PAGES)).not.toContain('/announce');
+    // An old poster's link gets the one line below (410), never the page or a request it made.
     for (const path of ['/announce', '/announce.html'])
-      expect((await call(port, path)).status, path).toBe(404);
+      expect((await call(port, path)).status, path).toBe(410);
     const ask = (method: 'GET' | 'POST', path: string, token: string) =>
       call(port, path, {
         method,
@@ -436,6 +437,43 @@ describe('the network server', () => {
         expect(answer.body).toContain('There is no such request.');
       }
     }
+    expect(host.requests).toEqual([]);
+  });
+
+  /*
+   * An announcements poster printed before alpha.26 opens /announce (its key after #, which a browser never sends). It
+   * says in one line that announcements are gone, as 410 Gone (owner item 5, alpha.27 N13), and loads or runs nothing.
+   */
+  it('answers an old announcements poster’s link with one line saying they are gone, as 410 Gone (N13)', async () => {
+    const { port, host } = await start();
+    // The whole page, byte for byte: the owner's one line, once, and nothing a page could run, load or follow.
+    const page =
+      '<!doctype html>\n<html lang="en">\n<meta charset="utf-8">\n' +
+      '<meta name="viewport" content="width=device-width, initial-scale=1">\n' +
+      '<title>Drashti</title>\n<p>Announcements from phones are no longer part of Drashti.</p>\n';
+    // HEAD first, without the line: no body to wait for, so a Content-Length too long or too short fails here at once.
+    const head = await call(port, '/announce', { method: 'HEAD' });
+    expect(head.status).toBe(410);
+    expect(head.headers['content-length']).toBe(String(Buffer.byteLength(page)));
+    expect(head.body).toBe('');
+    for (const path of ['/announce', '/announce.html', '/announce?from=an-old-poster']) {
+      const gone = await call(port, path, { headers: { Accept: 'text/html' } });
+      expect(gone.status, path).toBe(410);
+      expect(gone.headers['content-type'], path).toBe('text/html; charset=utf-8');
+      expect(gone.headers['content-length'], path).toBe(String(Buffer.byteLength(page)));
+      expect(gone.headers['cache-control'], path).toBe('no-store');
+      expect(gone.headers['x-content-type-options'], path).toBe('nosniff');
+      expect(gone.headers['x-frame-options'], path).toBe('DENY');
+      expect(gone.headers['content-security-policy'], path).toBe(
+        "default-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'",
+      );
+      expect(gone.body, path).toBe(page);
+    }
+    // Any other method is refused, as for any page.
+    expect((await call(port, '/announce', { method: 'POST' })).status).toBe(405);
+    // Only those two paths: nothing beside them is answered.
+    for (const path of ['/announce/', '/announce.js', '/announcements', '/Announce'])
+      expect((await call(port, path)).status, path).toBe(404);
     expect(host.requests).toEqual([]);
   });
 
@@ -1579,6 +1617,85 @@ it('waits for a served page file to close before shutdown completes', async () =
     page.destroy();
     await stopping;
   }
+});
+
+// A phone that stops reading a preview part way (it scrolled on, its Wi-Fi dropped) must not leave the file
+// open for as long as Drashti runs (alpha.27 pipeclose; n-splitter-fd-sweep.md finding 9). Its sibling, a
+// page file, already lets go (served page files, above).
+it('lets go of a preview’s file when the phone stops reading it part way', async () => {
+  const { port, host, server: network } = await start();
+  host.mediaSource = () => Promise.resolve({ path: join(dir, 'placeholder.jpg'), kind: 'image' as const });
+  // The preview made already (FFmpeg would make it; the tests have none), and its file never all read.
+  const previews = Reflect.get(network, 'previews') as { get: () => Promise<string | null> };
+  vi.spyOn(previews, 'get').mockResolvedValue(join(dir, 'placeholder-preview.jpg'));
+  const file = new PassThrough();
+  vi.mocked(createReadStream).mockReturnValueOnce(file as unknown as ReturnType<typeof createReadStream>);
+  file.write(Buffer.alloc(1024, 0x5a));
+  const status = await new Promise<number | undefined>((resolve, reject) => {
+    const req = request(
+      {
+        host: '127.0.0.1',
+        port,
+        path: '/api/v1/media/placeholder-media/preview',
+        headers: { Host: `127.0.0.1:${String(port)}`, ...bearer(REMOTE_TOKEN) },
+      },
+      (res) => {
+        // The phone stops reading after its first part.
+        res.destroy();
+        resolve(res.statusCode);
+      },
+    );
+    req.on('error', reject);
+    req.end();
+  });
+  expect(status).toBe(200);
+  try {
+    await vi.waitFor(() => {
+      expect(file.destroyed).toBe(true);
+    });
+  } finally {
+    file.destroy();
+  }
+});
+
+// The phone may go away while its preview is still being made (FFmpeg takes its time). Then there is no one
+// to send it to, and the file must not be opened: its answer's close has passed already (hardening's review
+// of pipeclose, SHOULD-1).
+it('opens no preview file for a phone that went away while the preview was made', async () => {
+  const { port, host, server: network } = await start();
+  host.mediaSource = () => Promise.resolve({ path: join(dir, 'placeholder.jpg'), kind: 'image' as const });
+  const preview = join(dir, 'placeholder-preview.jpg');
+  const previews = Reflect.get(network, 'previews') as { get: () => Promise<string | null> };
+  const made: { asked?: () => void; done?: (file: string) => void } = {};
+  const asked = new Promise<void>((resolve) => {
+    made.asked = resolve;
+  });
+  vi.spyOn(previews, 'get').mockImplementation(() => {
+    made.asked?.();
+    return new Promise<string>((resolve) => {
+      made.done = resolve;
+    });
+  });
+  const listener = Reflect.get(network, 'server') as Server;
+  const accepted = new Promise<Socket>((resolve) => listener.once('connection', resolve));
+  const req = request({
+    host: '127.0.0.1',
+    port,
+    path: '/api/v1/media/placeholder-media/preview',
+    headers: { Host: `127.0.0.1:${String(port)}`, ...bearer(REMOTE_TOKEN) },
+  });
+  req.on('error', () => undefined);
+  req.end();
+  const socket = await accepted;
+  const gone = new Promise<void>((resolve) => socket.once('close', () => resolve()));
+  await asked;
+  // The phone goes away while the preview is made, and the server sees it go.
+  req.destroy();
+  await gone;
+  made.done?.(preview);
+  // The server's answer to a made preview runs before anything later in this turn.
+  await new Promise((resolve) => setImmediate(resolve));
+  expect(vi.mocked(createReadStream).mock.calls.filter(([path]) => path === preview)).toEqual([]);
 });
 
 it.each([false, true])(

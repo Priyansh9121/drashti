@@ -14,6 +14,7 @@ import { Button } from '../ui/Button';
 import { Dialog } from '../ui/Dialog';
 import { Field, TextInput } from '../ui/Field';
 import { Copy, Lock } from '../ui/icons';
+import { emptyOnceKept } from '../ui/kept-draft';
 import { Notice } from '../ui/Notice';
 import { useSavedSetting } from '../ui/saved-setting';
 import { Checkbox } from '../ui/Toggle';
@@ -231,6 +232,7 @@ export function EventsOutDialog() {
 
 function EventsOutForm({ view }: { view: EventsOutView }) {
   const [url, setUrl] = useState('');
+  const [sending, setSending] = useState(false);
   const [internet, setInternet] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
   const [secret, setSecret] = useState<{ value: string; note: string } | null>(null);
@@ -322,8 +324,14 @@ function EventsOutForm({ view }: { view: EventsOutView }) {
           className="space-y-2"
           onSubmit={(e) => {
             e.preventDefault();
-            take(window.drashti.events.add(url, internet), '');
-            setUrl('');
+            // Kept as typed until the answer says it was kept (pairsafe27 SHOULD-3); one address at a time.
+            if (sending) return;
+            setSending(true);
+            const pending = window.drashti.events.add(url, internet);
+            take(pending, '');
+            void emptyOnceKept(pending, url, (r) => r.ok, setUrl).finally(() => {
+              setSending(false);
+            });
           }}
         >
           <Field
@@ -354,7 +362,7 @@ function EventsOutForm({ view }: { view: EventsOutView }) {
               variant="primary"
               className="ml-auto"
               data-testid="events-add"
-              disabled={url.trim() === ''}
+              disabled={sending || url.trim() === ''}
             >
               Add
             </Button>

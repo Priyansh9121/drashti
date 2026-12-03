@@ -13,10 +13,16 @@ import type * as FsPromises from 'node:fs/promises';
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { constants, tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { basename, dirname, join } from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { IPC } from '../../shared/ipc';
-import { DEFAULT_LINK_MAX_HEIGHT, type LinkHeight, type LinkResult, type LinkView } from '../../shared/links';
+import {
+  DEFAULT_LINK_MAX_HEIGHT,
+  type LinkHeight,
+  type LinkResult,
+  type LinkView,
+  NOT_TAKEN_REASON,
+} from '../../shared/links';
 import { SIMPLE_MODE_REFUSAL } from '../../shared/mode';
 import { lockChannels, refusalFor, refusedNow } from '../ipc/handle';
 import { SIMPLE_MODE_LOCKED, simpleModeBounds, simpleModeRefusals } from '../simple-mode';
@@ -89,6 +95,8 @@ let server: Server | null = null;
 let requests = 0;
 /** What the stand-in serves for a folder link (the plain zip unless a test says otherwise). */
 let folderZip = ZIP;
+/** The name the stand-in gives a file link's file (the placeholder clip unless a test says otherwise). */
+let fileName = 'Placeholder clip.mp4';
 
 async function standIn(): Promise<string> {
   requests = 0;
@@ -102,7 +110,7 @@ async function standIn(): Promise<string> {
       res.writeHead(200, {
         'Content-Type': 'video/mp4',
         'Content-Length': String(VIDEO.length),
-        'Content-Disposition': 'attachment; filename="Placeholder clip.mp4"',
+        'Content-Disposition': `attachment; filename="${fileName}"`,
       });
       res.end(VIDEO);
     } else if (url.startsWith('/scl/fo/')) {
@@ -126,6 +134,7 @@ afterEach(async () => {
   probe.path = null;
   probe.removed = false;
   folderZip = ZIP;
+  fileName = 'Placeholder clip.mp4';
   const s = server;
   server = null;
   if (s) {
@@ -414,9 +423,11 @@ describe('Import from a Link: Dropbox', () => {
       kind: 'dropbox',
       waiting: [],
       playlist: null,
-      notTaken: [{ name: 'Read me.txt' }],
+      notTaken: [{ name: 'Read me.txt', reason: NOT_TAKEN_REASON }],
       runId: 'run-placeholder',
     });
+    // X07 (C): saved only if a link takes it in or keeps it waiting.
+    expect(files(h.folder).filter((f) => f.endsWith('Read me.txt'))).toEqual([]);
     expect(h.imported).toHaveLength(1);
     expect(h.imported[0]?.map((path) => path.split(/[\\/]/u).at(-1)).sort()).toEqual([
       'Opening.mp4',
@@ -435,11 +446,8 @@ describe('Import from a Link: Dropbox', () => {
     await until(() => h.service.view().phase === 'done');
     const view = h.service.view();
     expect(view.saved?.folder).toBe(join(h.folder, 'Placeholder folder'));
-    expect(view.saved?.files.sort()).toEqual([
-      'Placeholder deck.pptx',
-      'Read me.txt',
-      'Videos/Placeholder 1080p.mp4',
-    ]);
+    // X07 (C): the text file is left out of the folder, and still said in Not taken.
+    expect(view.saved?.files.sort()).toEqual(['Placeholder deck.pptx', 'Videos/Placeholder 1080p.mp4']);
     expect(view.notTaken).toEqual([
       {
         name: 'Read me.txt',
@@ -457,7 +465,6 @@ describe('Import from a Link: Dropbox', () => {
     expect(readdirSync(h.folder)).toEqual(['Placeholder folder']);
     expect(files(h.folder)).toEqual([
       'Placeholder folder/Placeholder deck.pptx',
-      'Placeholder folder/Read me.txt',
       'Placeholder folder/Videos/Placeholder 1080p.mp4',
     ]);
   });
@@ -480,8 +487,8 @@ describe('Import from a Link: Dropbox', () => {
       'Opening.mp4',
       'Week 1/Decks/Placeholder deck.pptx',
       'Week 1/Videos/Deep/પ્રવચન 1.mp4',
-      'Week 2/Read me.txt',
     ]);
+    expect(h.service.view().notTaken).toEqual([{ name: 'Week 2/Read me.txt', reason: NOT_TAKEN_REASON }]);
     expect(h.imported[0]?.length).toBe(3);
   });
 
@@ -561,6 +568,115 @@ describe('Import from a Link: Dropbox', () => {
     expect(readFileSync(join(h.folder, 'Placeholder clip (2).mp4')).equals(VIDEO)).toBe(true);
     expect(h.service.view().saved).toEqual({ folder: h.folder, files: ['Placeholder clip (2).mp4'] });
     expect(h.imported).toEqual([[join(h.folder, 'Placeholder clip (2).mp4')]]);
+  });
+
+  it('saves no file link of a kind it does not take in, and fetches none of it (X07, C)', async () => {
+    fileName = 'Placeholder setup.exe';
+    const h = await harness();
+    h.service.look('dropbox', FILE_LINK);
+    await until(() => h.service.view().phase === 'looked');
+    expect(h.service.view().look?.name).toBe('Placeholder setup.exe');
+    const asked = requests;
+    expect(h.service.download()).toMatchObject({ ok: false, message: NOT_TAKEN_REASON });
+    await new Promise((r) => setTimeout(r, 100));
+    expect(requests).toBe(asked);
+    expect(h.service.view().phase).toBe('looked');
+    expect(readdirSync(h.folder)).toEqual([]);
+    expect(h.imported).toEqual([]);
+  });
+
+  it('a pasted file link of a kind it does not take in fails in the same words, never fetched (X07, C)', async () => {
+    const { workers, spawn } = controlledWorkers();
+    const h = await harness({ spawn });
+    const fetched = () => workers.some((w) => w.messages.some((message) => message.type === 'download'));
+    expect(h.service.start(FILE_LINK, false, false).ok).toBe(true);
+    workers[0]?.send({ type: 'looked', name: 'Placeholder notes.docx', size: VIDEO.length, zip: false });
+    // Ends at once, refused by its name before any download: a download asked of a worker stops the wait too.
+    await until(() => ['failed', 'done'].includes(h.service.view().phase) || fetched());
+    expect(fetched()).toBe(false);
+    expect(h.service.view()).toMatchObject({ phase: 'failed', message: NOT_TAKEN_REASON, retryable: false });
+    expect(readdirSync(h.folder)).toEqual([]);
+    expect(h.imported).toEqual([]);
+  });
+
+  it('the window’s Download of a file link of a kind it does not take in fetches none of it (X07, C)', async () => {
+    fileName = 'Placeholder setup.exe';
+    const h = await harness();
+    // The window checks the link as it is pasted, then its Download starts the download.
+    h.service.look('dropbox', FILE_LINK);
+    await until(() => h.service.view().phase === 'looked');
+    const asked = requests;
+    expect(h.service.start(FILE_LINK, false, false).ok).toBe(true);
+    await until(() => ['failed', 'done'].includes(h.service.view().phase));
+    await new Promise((r) => setTimeout(r, 100));
+    expect(requests).toBe(asked);
+    expect(h.service.view()).toMatchObject({ phase: 'failed', message: NOT_TAKEN_REASON, retryable: false });
+    expect(readdirSync(h.folder)).toEqual([]);
+    expect(h.imported).toEqual([]);
+  });
+
+  it('keeps nothing of a file whose name, once downloaded, is of a kind it does not take in (X07, C)', async () => {
+    const { workers, spawn } = controlledWorkers();
+    const h = await harness({ spawn });
+    expect(h.service.start(FILE_LINK, false, false).ok).toBe(true);
+    workers[0]?.send({ type: 'looked', name: 'Placeholder clip.mp4', size: VIDEO.length, zip: false });
+    await until(() => workers[1]?.messages.some((message) => message.type === 'download') === true);
+    const job = workers[1]?.messages.find((message) => message.type === 'download');
+    if (!job) throw new Error('The automatic download did not start');
+    writeFileSync(job.part, VIDEO);
+    workers[1]?.send({
+      type: 'downloaded',
+      name: 'Placeholder clip.mp4.lnk',
+      bytes: VIDEO.length,
+      zip: false,
+    });
+    await until(() => ['failed', 'done'].includes(h.service.view().phase));
+    expect(h.service.view()).toMatchObject({ phase: 'failed', message: NOT_TAKEN_REASON, retryable: false });
+    expect(existsSync(job.part)).toBe(false);
+    expect(readdirSync(h.folder)).toEqual([]);
+    expect(h.imported).toEqual([]);
+  });
+
+  it('still saves a file link that is a PDF or a picture, as before (X07, C)', async () => {
+    fileName = 'Placeholder handout.pdf';
+    const h = await harness();
+    h.service.look('dropbox', FILE_LINK);
+    await until(() => h.service.view().phase === 'looked');
+    expect(h.service.download().ok).toBe(true);
+    await until(() => h.service.view().phase === 'done');
+    expect(files(h.folder)).toEqual(['Placeholder handout.pdf']);
+  });
+
+  it('marks a file link’s file as from the internet before it takes its name (X07, B)', async () => {
+    const marked: { path: string; there: boolean }[] = [];
+    const h = await harness({
+      markFromInternet: (file) => {
+        marked.push({ path: file, there: existsSync(file) });
+        return Promise.resolve(true);
+      },
+    });
+    h.service.look('dropbox', FILE_LINK);
+    await until(() => h.service.view().phase === 'looked');
+    h.service.download();
+    await until(() => h.service.view().phase === 'done');
+    expect(marked).toHaveLength(1);
+    expect(marked[0]?.there).toBe(true);
+    expect(dirname(marked[0]?.path ?? '')).toBe(h.folder);
+    expect(basename(marked[0]?.path ?? '')).toMatch(/^\.drashti-download-.+\.part$/u);
+    expect(files(h.folder)).toEqual(['Placeholder clip.mp4']);
+  });
+
+  it('saves the file all the same when its mark cannot be written (X07, B)', async () => {
+    const h = await harness({
+      markFromInternet: () => Promise.reject(new Error('Placeholder: no streams on this disk')),
+    });
+    h.service.look('dropbox', FILE_LINK);
+    await until(() => h.service.view().phase === 'looked');
+    h.service.download();
+    await until(() => h.service.view().phase === 'done' || h.service.view().phase === 'failed');
+    expect(h.service.view().phase).toBe('done');
+    expect(files(h.folder)).toEqual(['Placeholder clip.mp4']);
+    expect(h.imported).toEqual([[join(h.folder, 'Placeholder clip.mp4')]]);
   });
 
   it('waits while the stream is on air or recording, asking nothing of Dropbox, then carries on', async () => {
@@ -1095,6 +1211,27 @@ describe.skipIf(!ffmpegHere(FFMPEG))('YouTube (Session 25c), with the fake yt-dl
     // No hidden work folder left in the folder, and Drashti's own work folders are empty.
     expect(readdirSync(h.folder).filter((n) => n.startsWith('.'))).toEqual([]);
     expect(readdirSync(join(h.folder, '..', 'Link downloads'))).toEqual([]);
+  });
+
+  it('marks the saved video as from the internet before it takes its name (X07, B)', async () => {
+    const marked: { path: string; there: boolean }[] = [];
+    const h = await youtube(
+      {},
+      {
+        markFromInternet: (file) => {
+          marked.push({ path: file, there: existsSync(file) });
+          return Promise.resolve(true);
+        },
+      },
+    );
+    h.service.look('youtube', LINK);
+    await until(() => h.service.view().phase === 'looked');
+    expect(h.service.download({ type: 'mp4', height: 1080 }).ok).toBe(true);
+    await until(() => h.service.view().phase === 'done', 30_000);
+    expect(marked).toHaveLength(1);
+    expect(marked[0]?.there).toBe(true);
+    expect(marked[0]?.path).not.toBe(join(h.folder, 'Placeholder video.mp4'));
+    expect(files(h.folder)).toEqual(['Placeholder video.mp4']);
   });
 
   it('logs the kind, the sizes and the outcome only: never the link, the id, the title or a file name', async () => {

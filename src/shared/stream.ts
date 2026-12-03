@@ -197,6 +197,12 @@ export interface ProgramContext {
   picture: boolean;
   /** Frames are wanted by the encoder (live or recording). */
   capturing: boolean;
+  /**
+   * The stream's sound is in use: live, recording, or a sound tap listening (live captions, sound recording). Only then
+   * (or while a cue waits) its sound page keeps its output awake with an inaudible constant (a22-cue, the lead's limit:
+   * an idle Drashti holds no sound output open). Left out: not in use.
+   */
+  soundInUse?: boolean;
   /** The operator is watching the preview (a port for it comes separately). */
   preview: boolean;
   /** Video out is on (x30): its port comes separately, and the page gives it each frame. Left out: off. */
@@ -229,9 +235,20 @@ export const RECORD_PART_BYTES = 3.5 * 1024 ** 3;
 
 /**
  * The stream's encoder keeps time with silence once its sound has been quiet this long (the page stalled, or has none).
- * The stream's sound capture holds this much sound for its worker (program/encoder-audio.ts), so a shorter stall loses none.
+ * The sound page's capture holds this much sound for its worker (program/encoder-audio.ts), so a shorter stall loses none.
  */
 export const STREAM_SOUND_QUIET_MS = 300;
+
+/**
+ * How often the stream's sound graph renders (program/sound.ts's AudioContext latencyHint), and so how often its sound
+ * reaches the encoder: Chromium hands the encoder's worker each render's whole 10 ms chunks at once, and the encoder
+ * keeps time by that sound (stream/worker/pipeline.ts, one picture per 1/fps s of it). 'playback' renders 20 ms rounded
+ * up to a power of two of frames, 1024 at 48 kHz: on CI's Mac the sound came in two or three chunks every 21.3 ms,
+ * leaving 12 ms of the 1000/30 ms the encoder may wait (video-cue-audio-queue.spec.ts) for any other delay, and stalls of
+ * 13.8-18.9 ms broke it. 'balanced' renders WebRTC's 10 ms, one chunk at a time. Nothing hears this graph's own
+ * output (its device hears only an inaudible constant), so its latency costs nothing.
+ */
+export const STREAM_SOUND_LATENCY = 'balanced';
 
 export interface StreamStatus {
   /** The stream's page is drawing the Program. */
@@ -260,6 +277,11 @@ export interface StreamStatus {
     message: string | null;
     /** Each place on its own, the profile's own first (Session 28; one place, one entry; none when off). */
     destinations: PlaceStatus[];
+    /**
+     * Reconnecting only because the Program changed size (S17): a planned restart of the encoder, which error reports
+     * do not count as an incident. Absent otherwise.
+     */
+    planned?: boolean;
   };
   recording: {
     kind: RecordingKind;
@@ -302,6 +324,8 @@ export interface StreamStatus {
    * so, with Try again (stream.tryAgain), in Pro and Simple Mode. The stream keeps its last picture.
    */
   pageStopped: boolean;
+  /** The separate stream sound page reached its crash cap; the same Try again restarts it. */
+  soundPageStopped?: true;
 }
 
 /** One place the stream goes, as the operator sees it (Session 28): the profile's own has the id ''. */

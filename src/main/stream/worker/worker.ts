@@ -1,4 +1,5 @@
-import { StreamPipeline } from './pipeline';
+import { monotonic } from './encoder-watch';
+import { STOP_EXIT_MS, StreamPipeline } from './pipeline';
 import type { FromProgram, FromStreamWorker, ToStreamWorker } from './protocol';
 
 /*
@@ -21,6 +22,8 @@ const pipeline = new StreamPipeline({
   log: (level, message) => {
     send({ type: 'log', level, message });
   },
+  // The encoder watchdog, on the monotonic clock (alpha.27 encwatch, ./encoder-watch.ts).
+  encoderWatch: { now: monotonic },
 });
 
 port.on('message', (event) => {
@@ -50,12 +53,20 @@ port.on('message', (event) => {
     case 'stopRecording':
       pipeline.stopRecording(message.message);
       return;
+    case 'resume':
+      pipeline.resumed();
+      return;
     case 'stop':
       pipeline.stop();
-      // FFmpeg gets a moment to finish the recording's last cluster.
+      // FFmpeg gets a moment to finish. The worker exits once every FFmpeg it started has gone and the recording's file
+      // has closed, and at STOP_EXIT_MS whatever happens: by then the pipeline has killed any still running (robust27
+      // R27-1).
+      void pipeline.allGone().then(() => {
+        process.exit(0);
+      });
       setTimeout(() => {
         process.exit(0);
-      }, 3500);
+      }, STOP_EXIT_MS);
       return;
   }
 });

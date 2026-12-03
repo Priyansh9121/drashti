@@ -106,6 +106,72 @@ describe('alpha.24 explicit window/channel policy', () => {
     expect(bridge.stream).not.toHaveProperty('goLive');
   });
 
+  // And its faults' reports for the log, as the other screens' pages send their render errors (N11).
+  it('gives the separate stream sound page its sound contract without picture or operator authority', () => {
+    const method = () => undefined;
+    const bridge = bridgeFor(
+      {
+        app: { setMode: method, getMode: method, renderError: method },
+        engine: {
+          onMessage: method,
+          snapshot: method,
+          subscribe: method,
+          videoCueReady: method,
+          command: method,
+        },
+        media: { reportLength: method, remove: method },
+        output: { onGpuRestarted: method, onTestClock: method },
+        stream: {
+          goLive: method,
+          page: {
+            context: method,
+            onContext: method,
+            reportInputs: method,
+            testSound: method,
+            reportFrames: method,
+          },
+        },
+      },
+      'stream-sound',
+    );
+    expect(bridge).toEqual({
+      app: { renderError: method },
+      engine: { onMessage: method, snapshot: method, subscribe: method, videoCueReady: method },
+      media: { reportLength: method },
+      output: { onGpuRestarted: method, onTestClock: method },
+      stream: {
+        page: { context: method, onContext: method, reportInputs: method, testSound: method },
+      },
+    });
+    expect(PAGE_METHODS).toHaveProperty('stream-sound', [
+      'app.renderError',
+      'engine.onMessage',
+      'engine.snapshot',
+      'engine.subscribe',
+      'engine.videoCueReady',
+      'media.reportLength',
+      'output.onGpuRestarted',
+      'output.onTestClock',
+      'stream.page.context',
+      'stream.page.onContext',
+      'stream.page.reportInputs',
+      'stream.page.testSound',
+    ]);
+    const requests = new Set<string>([
+      IPC.app.renderError,
+      IPC.appearance.now,
+      IPC.engine.snapshot,
+      IPC.engine.subscribe,
+      IPC.engine.videoCueReady,
+      IPC.media.reportLength,
+      IPC.stream.pageContext,
+      IPC.stream.pageInputs,
+      IPC.stream.pageTestSound,
+    ]);
+    for (const channel of [...allChannels(), 'placeholder:unlisted', '__proto__', 'toString'])
+      expect(ipcChannelAllowed('stream-sound', channel), channel).toBe(requests.has(channel));
+  });
+
   // Show a Window… and Show a Stream Link… were removed after alpha.25 (the owner's items 4 and 5): no channel of
   // theirs is left for Main to answer, and no page, an alpha.25 page included, may call one by its old name.
   it('has no channel or method left of Show a Window… or Show a Stream Link…', () => {

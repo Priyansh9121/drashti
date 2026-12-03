@@ -6,6 +6,7 @@ import type { PictureLook } from '../../shared/picture-look';
 import { FULL_CROP, hasEdit } from '../../shared/picture-look';
 import { fileProblem } from '../plain-errors';
 import type { BlurRun } from './blurred';
+import { libraryInput } from './ffmpeg-input';
 
 /*
  * Save picture… (Session 55, Part 5): any picture, or a deck's slide, saved full size where the operator chooses,
@@ -54,8 +55,7 @@ export function savePictureArgs(
     '-hide_banner',
     '-loglevel',
     'error',
-    '-protocol_whitelist',
-    'file',
+    ...libraryInput('image'),
     '-y',
     '-i',
     input,

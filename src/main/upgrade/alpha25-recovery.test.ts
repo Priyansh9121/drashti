@@ -12,7 +12,13 @@ import { makeSource, RecordingTransport } from '../engine/testing';
 import { NodeStore } from '../node-mode/node-state';
 import { startupRecovery, type RecoveryFiles } from '../recovery/live-state';
 import { readRole } from '../role';
-import { ALPHA25_ENGINE, ALPHA25_SESSION, alpha25LiveState, writeAlpha25DataFiles } from './testing/alpha25';
+import {
+  ALPHA25_ENGINE,
+  ALPHA25_SESSION,
+  alpha25LiveState,
+  alpha25TakenOut,
+  writeAlpha25DataFiles,
+} from './testing/alpha25';
 
 /*
  * What alpha.25 left in the data folder besides the library, read by this build after the update: the live state it
@@ -120,6 +126,59 @@ describe('the data folder alpha.25 left', () => {
     expect(text).toContain('the picture-in-picture box');
     expect(text).not.toMatch(/ticker|window|stream link/iu);
   });
+
+  // What was taken out after alpha.25 and saved up at the crash (review N2): left out, and nothing else lost.
+  const takenOut = {
+    window: 'another app’s window as the background and in the box (Show a Window…)',
+    link: 'a stream link as the background (Show a Stream Link…)',
+  } as const;
+  for (const taken of ['window', 'link'] as const)
+    it(`after a crash with ${takenOut[taken]}, puts back the rest and leaves it out`, () => {
+      const out = alpha25TakenOut(savedAt);
+      const was = alpha25LiveState(lib, savedAt);
+      writeFileSync(
+        files.state,
+        JSON.stringify(
+          taken === 'window'
+            ? { ...was, background: out.window, pip: out.windowBox }
+            : { ...was, background: out.link },
+        ),
+      );
+      writeFileSync(files.cleanMark, JSON.stringify({ session: 'a25-run-0000' }));
+      const saved = startupRecovery(files, { now: fiveMinutesOn }).putBack;
+      if (!saved) throw new Error('nothing to put back');
+      expect(saved.background).toBeNull();
+      expect(saved.pip?.source ?? null).toEqual(
+        taken === 'window' ? null : { kind: 'media', mediaId: lib.media.picture, media: 'image' },
+      );
+      expect(JSON.stringify(saved)).not.toMatch(/Placeholder meeting|Placeholder stream link/u);
+
+      const engine = new ShowEngine(makeSource(), new RecordingTransport(), () => fiveMinutesOn.getTime());
+      engine.setTimers([
+        {
+          id: 'a25-t1',
+          name: 'Placeholder',
+          kind: 'countdown',
+          durationMs: 3_600_000,
+          targetTime: null,
+          allowsOverrun: false,
+        },
+      ]);
+      expect(engine.restore(saved)).toMatchObject({
+        slide: true,
+        background: false,
+        blackout: false,
+        wallpaper: false,
+        audio: true,
+        messages: 1,
+        lowerThird: true,
+        pip: taken === 'link',
+        stageMessage: true,
+        timers: 1,
+        audienceTimer: true,
+      });
+      expect(engine.current.layers.background).toBeNull();
+    });
 
   it('keeps the computer’s role, its own appearance and the crash journal’s unshown entry', () => {
     writeAlpha25DataFiles(dir);

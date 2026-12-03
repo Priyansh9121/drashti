@@ -1,0 +1,322 @@
+import { createHash } from 'node:crypto';
+import type * as Os from 'node:os';
+import { describe, expect, it, vi } from 'vitest';
+
+/*
+ * The log's scrub() (./log.ts; the security audit's SEC-4, X09) over every shape a line can carry a home folder, a
+ * user's name, a credential or an address in, on a Mac and on Windows: a table of what must go, each row as it must be
+ * said, and a table of what must stay as it is (ordinary words, numbers, slide text, the log's own fields). Every
+ * scrubbed line is scrubbed again unchanged, as a log line is again in diagnostics. Every made-up value is put
+ * together from words when the test runs, so nothing here looks like a key, a token, a real person's folder or an
+ * address.
+ */
+
+/** This computer's home folder as Node gives it: log.ts reads it once, as it is loaded. */
+const os = vi.hoisted(() => ({ home: '' }));
+vi.mock('node:os', async (importOriginal) => ({
+  ...(await importOriginal<typeof Os>()),
+  homedir: () => os.home,
+}));
+
+/** scrub() as it is on a computer whose home folder is `home`. */
+async function scrubOn(home: string): Promise<(text: string) => string> {
+  os.home = home;
+  vi.resetModules();
+  return (await import('./log')).scrub;
+}
+
+type Rows = readonly (readonly [line: string, said: string])[];
+
+/** Each line as scrub() must say it; and what it says, said again unchanged. */
+function check(scrub: (text: string) => string, rows: Rows): void {
+  for (const [line, said] of rows) {
+    expect.soft(scrub(line), line).toBe(said);
+    expect.soft(scrub(said), `${said} (again)`).toBe(said);
+  }
+}
+
+const words = (...w: string[]) => w.join('-');
+const win = (...parts: string[]) => parts.join('\\');
+const mac = (...parts: string[]) => parts.join('/');
+const enc = encodeURIComponent;
+
+const MAC_USER = words('made', 'up', 'owner');
+const MAC_HOME = mac('', 'Users', MAC_USER);
+const WIN_USER = ['Made', 'Up', 'Owner'].join(' ');
+const WIN_HOME = win('C:', 'Users', WIN_USER);
+/** Someone else: another computer's user, a node's. */
+const OTHER = words('placeholder', 'person');
+const OTHER_SPACED = ['Placeholder', 'Person'].join(' ');
+const HOST = ['ingest', 'example', 'test'].join('.');
+const KEY = [words('made', 'up', 'stream'), words('key', 'placeholder')].join('+');
+const TOKEN = words('made', 'up', 'placeholder', 'token', '0042');
+const PASSWORD = words('placeholder', 'password');
+const CODE = words('made', 'up', 'code', 'placeholder');
+const HOOK = ['whsec', words('made', 'up', 'placeholder')].join('_');
+const PERSON = ['placeholder', 'person'].join('.');
+const DOMAIN = ['example', 'org'].join('.');
+/** A media file's name: its picture's sha256, 64 hex digits, and never a secret. */
+const SHA = createHash('sha256')
+  .update(words('made', 'up', 'picture'))
+  .digest('hex');
+/** A report's or an error's id: 32 hex digits. */
+const ID = SHA.slice(0, 32);
+
+/** Anyone's own folder, this computer's or another's (a node's): /Users, /home or C:\Users, then the name. */
+const FOLDERS: Rows = [
+  [
+    `copied from ${mac('', 'Users', OTHER, 'Movies', 'a.mov')}`,
+    `copied from ${mac('', 'Users', '[user]', 'Movies', 'a.mov')}`,
+  ],
+  [
+    `node said ${mac('', 'home', OTHER, 'drashti', 'x.log')}`,
+    `node said ${mac('', 'home', '[user]', 'drashti', 'x.log')}`,
+  ],
+  [`in ${mac('', 'Users', OTHER)}`, `in ${mac('', 'Users', '[user]')}`],
+  [
+    `(${win('C:', 'Users', OTHER_SPACED, 'Videos', 'a.mp4')})`,
+    `(${win('C:', 'Users', '[user]', 'Videos', 'a.mp4')})`,
+  ],
+  [
+    JSON.stringify({ path: win('D:', 'Users', OTHER, 'x') }),
+    JSON.stringify({ path: win('D:', 'Users', '[user]', 'x') }),
+  ],
+  [`next=${enc(mac('', 'Users', OTHER, 'x'))}`, `next=${enc(mac('', 'Users', ''))}[user]${enc('/x')}`],
+];
+
+/** Credential-shaped values: key=, token=, an address's credentials, JSON fields, Authorization, Bearer, a hook's. */
+const CREDENTIALS: Rows = [
+  [`push failed key=${KEY}`, 'push failed key=[hidden]'],
+  [`token=${TOKEN} and more`, 'token=[hidden] and more'],
+  [`stream_key=${KEY} access_token=${TOKEN}`, 'stream_key=[hidden] access_token=[hidden]'],
+  [`secret=${SHA}`, 'secret=[hidden]'],
+  [`https://${HOST}/back?code=${CODE}&state=ok`, `https://${HOST}/back?code=[hidden]&state=ok`],
+  [`https://${HOST}/v?k=${CODE}#access_token=${TOKEN}`, `https://${HOST}/v?k=[hidden]#access_token=[hidden]`],
+  [`next=${enc(`/back?code=${CODE}&state=ok`)}`, `next=${enc('/back?code=')}[hidden]${enc('&state=ok')}`],
+  [JSON.stringify({ token: TOKEN, count: 3 }), '{"token":"[hidden]","count":3}'],
+  [
+    JSON.stringify({ streamKey: KEY, accessToken: TOKEN, password: 1234 }),
+    '{"streamKey":"[hidden]","accessToken":"[hidden]","password":[hidden]}',
+  ],
+  [
+    JSON.stringify(JSON.stringify({ password: PASSWORD })),
+    JSON.stringify(JSON.stringify({ password: '[hidden]' })),
+  ],
+  [
+    `headers ${JSON.stringify({ Authorization: `Bearer ${TOKEN}` })}`,
+    'headers {"Authorization":"Bearer [hidden]"}',
+  ],
+  [`Authorization: Basic ${PASSWORD}`, 'Authorization: Basic [hidden]'],
+  [`proxy-authorization=${TOKEN}`, 'proxy-authorization=[hidden]'],
+  [`the node sent Bearer ${TOKEN} again`, 'the node sent Bearer [hidden] again'],
+  [`the hook's secret ${HOOK} was refused`, "the hook's secret [hidden] was refused"],
+];
+
+/** A stream key in any rtmp(s) or srt address, and the address's user and password. */
+const STREAM_KEYS: Rows = [
+  [`push to rtmps://${HOST}/live2/${KEY} failed`, `push to rtmps://${HOST}/live2/[stream key] failed`],
+  [`rtmps://${OTHER}:${PASSWORD}@${HOST}/live2/${KEY}`, `rtmps://[hidden]@${HOST}/live2/[stream key]`],
+  [`rtmp://${HOST}/live?key=${KEY}`, `rtmp://${HOST}/live?key=[hidden]`],
+  [`srt://${HOST}:9000?streamid=${KEY}`, `srt://${HOST}:9000?streamid=[hidden]`],
+  [`url=${enc(`rtmps://${HOST}/live2/${KEY}`)}`, `url=${enc(`rtmps://${HOST}/live2/`)}[stream key]`],
+];
+
+/** @-addresses: the user:password@ of any address, plain or URL-encoded; an e-mail with a full-width or encoded @. */
+const AT_ADDRESSES: Rows = [
+  [`https://${OTHER}:${PASSWORD}@${HOST}/x`, `https://[hidden]@${HOST}/x`],
+  [`ftp://${OTHER}@${HOST}/x`, `ftp://[hidden]@${HOST}/x`],
+  [
+    `next=${enc(`https://${OTHER}:${PASSWORD}@${HOST}/x`)}`,
+    `next=${enc('https://')}[hidden]${enc(`@${HOST}/x`)}`,
+  ],
+  [`let in ${PERSON}@${DOMAIN}`, 'let in [email]'],
+  [`let in ${PERSON}\uFF20${DOMAIN}`, 'let in [email]'],
+  [`?email=${enc(`${PERSON}@${DOMAIN}`)}`, '?email=[email]'],
+];
+
+/** A name with no dot, so a glue that a domain may hold (- or a digit) cannot carry the domain on past it. */
+const NAME = ['placeholder', 'name'].join('');
+
+/**
+ * E-mail addresses glued one to the next, by an encoded comma or by a character an address's first part may hold
+ * (review3's M1 on the X09 fix): each is hidden, as alpha.26 and 65d6d82ea hide them.
+ */
+const GLUED: Rows = [
+  [`to=${PERSON}@${DOMAIN}${enc(',')}${PERSON}@${DOMAIN}`, 'to=[email][email]'],
+  [`${PERSON}@${DOMAIN}_${PERSON}@${DOMAIN}`, '[email][email]'],
+  [`${PERSON}@${DOMAIN}+${PERSON}@${DOMAIN}`, '[email][email]'],
+  [`${PERSON}@${DOMAIN}-${NAME}@${DOMAIN}`, '[email][email]'],
+  [`${PERSON}@${DOMAIN}1${NAME}@${DOMAIN}`, '[email][email]'],
+  [
+    `cc=${NAME}@${DOMAIN}${enc(',')}${NAME}${enc('@')}${DOMAIN}${enc(',')}${NAME}\uFF20${DOMAIN} done`,
+    'cc=[email][email] done',
+  ],
+];
+
+/** What must stay as it is: ordinary words, numbers, slide text, the log's own fields, hashes and ids. */
+const STAYS: Rows = [
+  'Show: goLive slideId=s-12 layer=front: done (revision 42)',
+  'Stall watch: place 1 stage=dial looks=net fps=30 speed=1.02x keyframe=1200ms',
+  'FFmpeg ended code=1 after 3.5 s; restore not done (code=ENOENT)',
+  'keyframes=4 hotkey=F5 monkey=3',
+  'Slide 3: Key of G, a token of thanks, the bearer of good news, Basic chords, Password: grace',
+  'took 1234 ms, 64 items, 3.14, -7, 0x1F at 2026-12-02T12:44:50Z',
+  `report ${ID} saved; media ~/media/${SHA}.mp4 ready`,
+  `Users/Admins can sign in; ${mac('', 'Users', 'Shared', 'Drashti', 'x')}; ${win('C:', 'Users', 'Public', 'Videos')}`,
+  `https://${HOST}/home/start and https://${HOST}/v?state=ok&page=2`,
+  'rtmp://127.0.0.1:1935/live and user@host',
+  'the authorization failed; WWW-Authenticate: Bearer realm="drashti"',
+  `${MAC_USER} and ${WIN_USER} as words, not folders; ${mac('', 'Volumes', `${MAC_USER}-old`, 'x')}`,
+  `${mac('~', 'Library', 'x')} and ${win('~', 'AppData')}`,
+  'meet @ 5, @drashti, a@b',
+  'keyint=250 key_frame=1 frameCount=3 slideIndex=2 sortKeyName=x',
+].map((line) => [line, line] as const);
+
+/** A name put together from its humps: myStreamKey. */
+const camel = (...humps: string[]) => humps.join('');
+
+/**
+ * A credential named in camelCase of two humps or more before its name (X09 N1): myStreamKey=, youtubeStreamKey=,
+ * "googleAccessToken":. Before, only one hump was taken (streamKey=, apiKey=), so these went out as they were.
+ */
+const MANY_HUMPS: Rows = [
+  [`${camel('my', 'Stream', 'Key')}=${KEY}`, `${camel('my', 'Stream', 'Key')}=[hidden]`],
+  [
+    `${camel('youtube', 'Stream', 'Key')}=${KEY} and more`,
+    `${camel('youtube', 'Stream', 'Key')}=[hidden] and more`,
+  ],
+  [
+    JSON.stringify({ [camel('google', 'Access', 'Token')]: TOKEN }),
+    JSON.stringify({ [camel('google', 'Access', 'Token')]: '[hidden]' }),
+  ],
+  [
+    JSON.stringify(JSON.stringify({ [camel('my', 'Client', 'Secret')]: PASSWORD })),
+    JSON.stringify(JSON.stringify({ [camel('my', 'Client', 'Secret')]: '[hidden]' })),
+  ],
+  [
+    `https://${HOST}/v?${camel('my', 'Stream', 'Key')}=${KEY}&state=ok`,
+    `https://${HOST}/v?${camel('my', 'Stream', 'Key')}=[hidden]&state=ok`,
+  ],
+];
+
+/**
+ * Lines scrub() says the same before and after its patterns were made quick (X09 S1: an address, a JSON field and an
+ * address's user start only where their run starts; a scheme is 32 characters at most): the 26 the change was proven
+ * on, on a Mac. Row 14 is how scrub() says an address glued to a word today (its user is not taken there); it is kept
+ * here only to show the change leaves it as it was.
+ */
+const UNCHANGED: Rows = [
+  [`a ${mac(MAC_HOME, 'x')} y`, 'a ~/x y'],
+  [win('C:', '', 'Users', '', OTHER, '', 'x'), win('C:', '', 'Users', '', '[user]', '', 'x')],
+  [`${enc('/')}Users${enc('/')}${OTHER}${enc('/')}x`, `${enc('/')}Users${enc('/')}[user]${enc('/')}x`],
+  [`${PERSON}@${DOMAIN} ${PERSON}\uFF20${DOMAIN} ${PERSON}${enc('@')}${DOMAIN}`, '[email] [email] [email]'],
+  [`token=${TOKEN} code=1 fps=30`, 'token=[hidden] code=1 fps=30'],
+  [
+    `streamKey=${KEY} access_token=${TOKEN} client_secret=${PASSWORD}`,
+    'streamKey=[hidden] access_token=[hidden] client_secret=[hidden]',
+  ],
+  [JSON.stringify({ password: PASSWORD, n: 1 }), '{"password":"[hidden]","n":1}'],
+  [
+    JSON.stringify(JSON.stringify({ password: PASSWORD })).slice(1, -1),
+    JSON.stringify(JSON.stringify({ password: '[hidden]' })).slice(1, -1),
+  ],
+  [
+    JSON.stringify(JSON.stringify(JSON.stringify({ token: TOKEN }))).slice(1, -1),
+    JSON.stringify(JSON.stringify(JSON.stringify({ token: '[hidden]' }))).slice(1, -1),
+  ],
+  [`Authorization: Bearer ${TOKEN}`, 'Authorization: Bearer [hidden]'],
+  [`rtmps://${HOST}/live2/${KEY}`, `rtmps://${HOST}/live2/[stream key]`],
+  [`https://${OTHER}:${PASSWORD}@${HOST}/x`, `https://[hidden]@${HOST}/x`],
+  [`1.https://${OTHER}:${PASSWORD}@${HOST}/x`, `1.https://[hidden]@${HOST}/x`],
+  [`x_https://${OTHER}:${PASSWORD}@${HOST}/x`, `x_https://${OTHER}:[email]/x`],
+  [`git+ssh://${OTHER}@${HOST}/r`, `git+ssh://[hidden]@${HOST}/r`],
+  [
+    `see https://${HOST}/a?code=${CODE}&k=1#access_token=${TOKEN}`,
+    `see https://${HOST}/a?code=[hidden]&k=[hidden]#access_token=[hidden]`,
+  ],
+  [enc(`rtmps://${HOST}/live2/${KEY}`), `${enc(`rtmps://${HOST}/live2/`)}[stream key]`],
+  [
+    `file://${mac('', 'Users', OTHER, 'x.mp4')} and ${enc(`file://${mac('', 'Users', OTHER)}`)}`,
+    'file://… and file://…',
+  ],
+  [`${words('made', 'up')}${enc('@')}${DOMAIN}`, '[email]'],
+  [`${PERSON}.x@mail.${DOMAIN}.uk`, '[email]'],
+  [`the hook said ${HOOK}`, 'the hook said [hidden]'],
+  [`GET ${mac('', 'home', OTHER, 'notes')}`, `GET ${mac('', 'home', '[user]', 'notes')}`],
+  [`GET ${mac('', 'Users', 'Shared', 'x')}`, `GET ${mac('', 'Users', 'Shared', 'x')}`],
+  [
+    `"${mac('', 'Users', OTHER_SPACED, 'Documents', 'a.mp4')}"`,
+    `"${mac('', 'Users', '[user]', 'Documents', 'a.mp4')}"`,
+  ],
+  ['id=42 sha=ab12 code=1 exit code 1', 'id=42 sha=ab12 code=1 exit code 1'],
+  [`proxy-authorization=Basic ${PASSWORD}`, 'proxy-authorization=Basic [hidden]'],
+];
+
+describe('scrub() takes out what must go, and leaves what must stay (SEC-4, X09)', () => {
+  it('on a Mac: this computer’s home folder in every form a line can carry it, and its user’s name as a folder elsewhere', async () => {
+    const scrub = await scrubOn(MAC_HOME);
+    check(scrub, [
+      [`opened ${mac(MAC_HOME, 'Library', 'x.sqlite')}`, `opened ${mac('~', 'Library', 'x.sqlite')}`],
+      [
+        JSON.stringify({ path: mac(MAC_HOME, 'Movies', 'a.mov') }),
+        JSON.stringify({ path: mac('~', 'Movies', 'a.mov') }),
+      ],
+      [`path=${enc(mac(MAC_HOME, 'Movies'))}`, `path=~${enc('/Movies')}`],
+      [`src=${enc(`file://${mac(MAC_HOME, 'Movies', 'a.mov')}`)}`, 'src=file://…'],
+      [`at ${mac(MAC_HOME, 'Library').toUpperCase()}`, `at ${mac('~', 'LIBRARY')}`],
+      [mac('', 'Volumes', 'Backup', MAC_USER, 'Songs'), mac('', 'Volumes', 'Backup', '[user]', 'Songs')],
+    ]);
+  });
+
+  it('on Windows: this computer’s home folder backslash-doubled, JSON in JSON, with forward slashes, URL-encoded, in a file address and in any case, and its user’s name as a folder elsewhere', async () => {
+    const scrub = await scrubOn(WIN_HOME);
+    const slashed = WIN_HOME.replaceAll('\\', '/');
+    check(scrub, [
+      [`opened ${win(WIN_HOME, 'AppData', 'x.db')}`, `opened ${win('~', 'AppData', 'x.db')}`],
+      [JSON.stringify({ path: win(WIN_HOME, 'AppData') }), JSON.stringify({ path: win('~', 'AppData') })],
+      [
+        JSON.stringify(JSON.stringify({ path: win(WIN_HOME, 'AppData') })),
+        JSON.stringify(JSON.stringify({ path: win('~', 'AppData') })),
+      ],
+      [mac(slashed, 'Videos', 'a.mp4'), mac('~', 'Videos', 'a.mp4')],
+      [`path=${enc(win(WIN_HOME, 'Videos'))}`, `path=~${enc('\\Videos')}`],
+      [`file:///${mac(slashed, 'Videos', 'a.mp4')} failed`, 'file://… failed'],
+      [`file:///${mac(slashed.replaceAll(' ', '%20'), 'Videos', 'a.mp4')} failed`, 'file://… failed'],
+      [win(WIN_HOME, 'AppData').toLowerCase(), win('~', 'appdata')],
+      [win('D:', WIN_USER, 'Songs'), win('D:', '[user]', 'Songs')],
+    ]);
+  });
+
+  it('anyone’s own folder, on either computer: /Users, /home or C:\\Users, then the name, in any of those forms', async () => {
+    for (const home of [MAC_HOME, WIN_HOME]) check(await scrubOn(home), FOLDERS);
+  });
+
+  it('credential-shaped values: key=, token=, an address’s ?code= or #access_token=, JSON fields, Authorization and Bearer values, a hook’s secret', async () => {
+    for (const home of [MAC_HOME, WIN_HOME]) check(await scrubOn(home), CREDENTIALS);
+  });
+
+  it('a stream key in any rtmp(s) or srt address: in its path, in its query and URL-encoded, and the address’s user and password', async () => {
+    for (const home of [MAC_HOME, WIN_HOME]) check(await scrubOn(home), STREAM_KEYS);
+  });
+
+  it('@-addresses: the user:password@ of any address, plain or URL-encoded, and an e-mail address with a full-width or encoded @', async () => {
+    for (const home of [MAC_HOME, WIN_HOME]) check(await scrubOn(home), AT_ADDRESSES);
+  });
+
+  it('an e-mail address glued to the one before it: by an encoded comma, _, +, - or a digit (review3 M1)', async () => {
+    for (const home of [MAC_HOME, WIN_HOME]) check(await scrubOn(home), GLUED);
+  });
+
+  it('leaves ordinary words, numbers, slide text, the log’s own fields, hashes and ids as they are', async () => {
+    for (const home of [MAC_HOME, WIN_HOME]) check(await scrubOn(home), STAYS);
+  });
+
+  it('a credential named in camelCase of two humps or more: myStreamKey=, "googleAccessToken":, ?myStreamKey= (X09 N1)', async () => {
+    for (const home of [MAC_HOME, WIN_HOME]) check(await scrubOn(home), MANY_HUMPS);
+  });
+
+  it('says the 26 lines its quicker patterns were proven on exactly as before (X09 S1)', async () => {
+    expect(UNCHANGED).toHaveLength(26);
+    check(await scrubOn(MAC_HOME), UNCHANGED);
+  });
+});

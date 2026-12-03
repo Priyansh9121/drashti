@@ -1,3 +1,5 @@
+// First, before any other module's own code: a packaged Drashti refuses unsafe Chromium switches.
+import './launch-guard';
 import { droppedPdf } from './sabha-flow/dropped-pdf';
 import { ONLY_A_PDF } from '../shared/sabha-flow-drop';
 import { editPlan } from './convert/edit-plan';
@@ -8,7 +10,7 @@ import { prepareVideoEdits } from './engine/video-edit-ready';
 import { prepareVideoProxies } from './convert/proxy-showing';
 import { registerEditVideoIpc } from './convert/edit-video-ipc';
 
-import { registerVideoCopies } from './convert/video-copies-ipc';
+import { copiesTestComputer, registerVideoCopies } from './convert/video-copies-ipc';
 import { VideoAnalysisService } from './convert/video-analysis';
 import { EditService } from './convert/edit-service';
 import { registerEditedFile } from './convert/edit-files';
@@ -112,6 +114,7 @@ import type { Db } from './db/database';
 import { LATEST_VERSION, leaveCopyingToImports, LIBRARY_BUSY_TIMEOUT_MS, openDatabase } from './db/database';
 import { ImportRepo } from './db/imports';
 import { carryInputName } from './db/input-renames';
+import { whenInputRenamed } from './video-inputs/input-renamed';
 import { MediaRepo } from './db/media';
 import { PlaylistRepo } from './db/playlists';
 import { SearchIndex } from './db/search';
@@ -173,6 +176,7 @@ import {
 } from '../shared/midi';
 import { seedLibrary, seedOptions } from './db/seed';
 import { removeUntouchedPlaceholders } from './library/placeholders';
+import { removeUpgradeCopies } from './library/upgrade-copies';
 import { ShowEngine } from './engine/show-engine';
 import { runEngineCommand } from './ipc/engine-ipc';
 import {
@@ -200,7 +204,7 @@ import { clearDeckLeftovers, OfficeCopies, officeCopiesFile } from './import/dec
 import { deckAppsOf, readDeckAnimations, writeDeckAnimations } from './import/deck/deck-setting';
 import { LinkService } from './links/link-service';
 import { libraryProblem } from './library-problem';
-import { ChangedPresentations } from './library-changes';
+import { ChangedPresentations, wroteNames } from './library-changes';
 import { parsePlain } from '../shared/plain-parse';
 import { DEFAULT_LINK_MAX_HEIGHT, isLinkHeight } from '../shared/links';
 import { spawnDownloadWorker } from './links/spawn-worker';
@@ -211,6 +215,7 @@ import { crashFiles, KEEP_CRASH_FILES, keepNewestCrashFiles, startCrashReporter 
 import { type CrashFilesChoice, type GraphicsInfo, libraryNames, writeDiagnosticsFile } from './diagnostics';
 import { log, logDays, logFilesOf, onLogDaysChanged, setLogHeader, startLogCopy, startLogFile } from './log';
 import { CommandLog, requestLogged } from './log-commands';
+import { logPower } from './power-log';
 import { ShowStill } from './show-still';
 import { type DiagnosticsWho, installId } from './log-who';
 import { type LogPeriod, periodDays, periodText } from '../shared/log-period';
@@ -229,7 +234,7 @@ import { LiveLinesFollow } from './media/not-on-screens-follow';
 import { phaseLine, windowStartLine } from './start-phases';
 import { parseStartMarks } from '../shared/start-marks';
 import { heapAfterCollection } from './heap-after-gc';
-import { LiveStateWriter, startupRecovery, type StartupRecovery } from './recovery/live-state';
+import { LiveStateWriter, quitOnPurpose, startupRecovery, type StartupRecovery } from './recovery/live-state';
 import {
   handleMediaRequest,
   MEDIA_SCHEME_PRIVILEGES,
@@ -309,6 +314,7 @@ import { READ_WORDS_PICTURES } from '../shared/read-words';
 import { KirtanBundleExporter } from './import/kirtan-bundle-export-service';
 import { registerKirtanBundleIpc } from './library/kirtan-bundle-ipc';
 import { registerKirtansIpc } from './library/kirtans-ipc';
+import { registerArrangementIpc } from './library/arrangement-ipc';
 import { runRelaunchSelfTest } from './relaunch-selftest';
 import { createdGroupId, runWatchdogSelfTest, type SelfTestResult } from './selftest';
 import {
@@ -380,7 +386,9 @@ import { AppearanceService } from './appearance/appearance-service';
 import { isNewInstall, ownSchema } from './appearance/appearance-file';
 import { familyOf, FOLLOW } from '../shared/appearance/appearances';
 import { createOperatorWindow } from './windows/operator-window';
+import { diagnosticsMarked, markedTitle } from './windows/diagnostics-mark';
 import { StopList, stopTimes } from './lifecycle';
+import { killAllLetGo } from './system/let-go';
 import { hearRenderErrors } from './render-errors-ipc';
 import {
   CHECK_EVERY_MS,
@@ -406,7 +414,7 @@ import { allowHangStacks, applySessionSecurity, secureWebContents } from './wind
 import { installElectronHardening } from './windows/electron-hardening';
 import { openSafeExternal } from './windows/external-url';
 import { StreamProfileRepo } from './db/stream-profiles';
-import { StreamKeyStore } from './stream/key-store';
+import { keptBy, NO_SECURE_STORAGE, StreamKeyStore } from './stream/key-store';
 import { YOUTUBE_WORDS } from '../shared/youtube';
 import { electronGoogleTransport } from './youtube/electron-google-transport';
 import { GOOGLE_ENDPOINTS, standInEndpoints } from './youtube/google-transport';
@@ -420,6 +428,7 @@ import { DROP_SETTLE_MS } from '../shared/drop-folder';
 import { SABHA_FLOW_LIMITS } from '../shared/sabha-flow';
 import { OPENING_MS, OPENING_START_HOLD_MS } from '../shared/opening';
 import { applyStreamSessionSecurity, createProgramWindow, STREAM_PARTITION } from './stream/program-window';
+import { createStreamSoundWindow } from './stream/stream-sound-window';
 import { StreamPageWarmUp } from './stream/stream-warm';
 import { applyCaptureRules } from './stream/capture-rules';
 import { PipPlaces } from './pip/pip-places';
@@ -488,6 +497,7 @@ import { askInOwnPage, type HevcPage } from './convert/hevc-page';
 import { transitionsEndAt } from '../shared/engine/transitions-running';
 import { diskFreeBytes, UPLOADS_DIR } from './import/media-store';
 import { startPerfStream } from './stream/perf-stream';
+import { type StreamQuitEnd, streamQuitHold } from './stream/quit-hold';
 import { confirmedSchema } from '../shared/stream-schema';
 import type { StreamStatus } from '../shared/stream';
 import type { FrameGrid } from '../shared/video-cue';
@@ -558,6 +568,7 @@ import { quietTests, startQuietTests } from './windows/quiet';
 import { readRole, startingRole, writeRole } from './role';
 import { removeOldRoles } from './old-roles';
 import { startNode } from './node-mode/node-app';
+import { narrowPrivateFiles } from './private-files';
 import { NodeRepo } from './db/nodes';
 import { NodeService } from './nodes/node-service';
 import { PointAhead } from './point-ahead';
@@ -665,6 +676,11 @@ process.on('unhandledRejection', (reason) => {
 // before an exit that skips it (app.exit).
 const stops = new StopList((name, error) => {
   log.error(`Quitting: ${name} did not stop cleanly`, error);
+});
+// The native children let go and not gone yet (robust27 R27-1: a conversion, a frame lookup or a recogniser stopped
+// as the services stop): killed at once, the first step after every service, so none outlives Drashti.
+stops.addLast('children let go', () => {
+  killAllLetGo();
 });
 /** Exit at once (self-tests, restarting as Main): everything still stops, in order, first. */
 const exitNow = (code: number) => {
@@ -1248,6 +1264,8 @@ app.on('child-process-gone', (_event, details) => {
 let quitConfirmed = false;
 /** The quit goes ahead (confirmed): nothing may open a window now, or the quit stops (Session 23). */
 let quitStarted = false;
+/** The stream's wait at quit (S14, stream/quit-hold.ts): none until start() has made the stream service. */
+let streamQuitWait: () => Promise<StreamQuitEnd> | null = () => null;
 
 let operatorWindow: BrowserWindow | null = null;
 /** The slide editor's window (Session 55, Part 17a), once made: the menu's Undo and Redo and the timers ask it. */
@@ -1270,9 +1288,21 @@ function appInfo(): AppInfo {
 
 const libraryFile = () => join(app.getPath('userData'), 'drashti.sqlite');
 
-function openLibrary(): { db: Db } | { error: unknown } {
+/** This start's open upgraded the library: never the start that removes its copy (library/upgrade-copies.ts). */
+let libraryUpgraded = false;
+
+/** Open the library; `cleanRun` is the run before this start that quit on purpose, which an upgrade notes. */
+function openLibrary(cleanRun: string | null): { db: Db } | { error: unknown } {
   try {
-    const opened = openDatabase(libraryFile());
+    const opened = openDatabase(libraryFile(), undefined, {
+      warn: (line) => {
+        log.warn(line);
+      },
+      onUpgrade: () => {
+        libraryUpgraded = true;
+      },
+      cleanRun,
+    });
     try {
       // The placeholder presentations an earlier Drashti put in every new library go at this Drashti's first start,
       // each only when unchanged and in no playlist (Session 50, library/placeholders.ts), before anything is
@@ -1544,6 +1574,10 @@ function boot(): void {
   }
   if (!selfTesting && readRole(userData) !== role) writeRole(userData, role);
   log.info(`Starting as ${role === 'node' ? 'a node' : 'Main'}`);
+  // Its secrets that others can read (written before X08, or a data folder copied without its modes): this user's.
+  narrowPrivateFiles(userData, (line) => {
+    log.info(line);
+  });
   if (role === 'node') startNodeMode();
   else void startMain(selfTesting);
 }
@@ -1850,6 +1884,7 @@ function start(): void {
   const streamSession = session.fromPartition(STREAM_PARTITION);
   applyStreamSessionSecurity(streamSession, {
     isProgram: (contents) => stream?.isProgram(contents) ?? false,
+    isSound: (contents) => stream?.isStreamSound(contents) ?? false,
     log: permissionLog,
     logCapture: (line) => {
       log.info(line);
@@ -1883,7 +1918,15 @@ function start(): void {
     ? `Library restored from “${restored.from}”. The library from before is kept in Drashti’s data folder, in Backups/${restored.keptIn}.`
     : restored.message;
   for (const note of startNotes) startNotice = startNotice ? `${startNotice}\n\n${note}` : note;
-  let opened = openLibrary();
+  // The run before this one, if it quit on purpose: read before the library opens and before this run saves
+  // anything. An upgrade notes it in the library as it goes through, so it is never counted as the upgraded
+  // library's clean quit, even when this start stops before the copies' rule below (review3 S1r).
+  const recoveryFiles = {
+    state: join(app.getPath('userData'), 'live-state.json'),
+    cleanMark: join(app.getPath('userData'), 'live-state.clean'),
+  };
+  const lastRun = quitOnPurpose(recoveryFiles);
+  let opened = openLibrary(lastRun);
   // The library from before a restore, kept aside: who may connect is taken from it (once the restored
   // library has opened as it should).
   let keptAccess = restored.restored
@@ -1903,7 +1946,7 @@ function start(): void {
       return;
     }
     log.info('The library from before the restore is back');
-    opened = openLibrary();
+    opened = openLibrary(lastRun);
     startNotice = `The backup “${restored.from}” could not be opened after the restore, so Drashti put back the library from before it. The backup itself is unchanged; the copy that failed is in Drashti’s data folder, in Backups/${back.failedIn}.`;
   }
   if ('error' in opened) {
@@ -1979,15 +2022,45 @@ function start(): void {
   /** A presentation, passage or Repeat Slides playlist as a document of slides, or null. */
   const playableDoc = (id: string) =>
     isRepeatId(id) ? repeatSlides.doc(id) : isPassageId(id) ? shastra.doc(id) : presentations.get(id);
-  // The search index is kept as presentations are written; a library indexed by an older version is redone once.
+  // The search index is kept as presentations are written; a library indexed by an older version is redone once,
+  // without holding up the start (R02): search keeps the old index until the new one is whole.
   const search = new SearchIndex(db);
-  const indexStart = performance.now();
-  if (search.rebuildIfStale())
-    log.info(`Search index built in ${Math.round(performance.now() - indexStart)} ms`);
-  // The Shastra texts' index too, when it was folded another way (Session 13's spellings).
-  const shastraIndexStart = performance.now();
-  if (shastraRepo.reindexIfStale())
-    log.info(`Books' search index folded again in ${Math.round(performance.now() - shastraIndexStart)} ms`);
+  const searchRebuild = search.rebuildSoonIfStale({
+    done: (r) => {
+      log.info(
+        `Search index built again: ${String(r.read)} presentation(s), ${Math.round(r.workMs)} ms of work in ${String(r.steps)} step(s) (longest ${Math.round(r.longestStepMs)} ms, swap ${Math.round(r.swapMs)} ms) over ${Math.round(r.elapsedMs)} ms`,
+      );
+    },
+    failed: (error) => {
+      log.warn(
+        'The search index could not be built again: the old one stays, and the next start tries again',
+        error,
+      );
+    },
+  });
+  if (searchRebuild)
+    stops.add('search index rebuild', () => {
+      searchRebuild.stop();
+    });
+  // The Shastra texts' index too, when it was folded another way (Session 13's spellings), without holding up the
+  // start either (R02's follow-up): books' search keeps the old index until the new one is whole.
+  const shastraRebuild = shastraRepo.reindexSoonIfStale({
+    done: (r) => {
+      log.info(
+        `Books' search index folded again: ${String(r.read)} item(s), ${Math.round(r.workMs)} ms of work in ${String(r.steps)} step(s) (longest ${Math.round(r.longestStepMs)} ms, swap ${Math.round(r.swapMs)} ms) over ${Math.round(r.elapsedMs)} ms`,
+      );
+    },
+    failed: (error) => {
+      log.warn(
+        "The books' search index could not be folded again: the old one stays, and the next start tries again",
+        error,
+      );
+    },
+  });
+  if (shastraRebuild)
+    stops.add("books' search index rebuild", () => {
+      shastraRebuild.stop();
+    });
   // Removed presentations can be restored for 30 days.
   const purged = presentations.purgeRemoved(new Date(Date.now() - 30 * 24 * 3600 * 1000).toISOString());
   if (purged > 0) log.info(`Purged ${purged} presentation(s) removed more than 30 days ago`);
@@ -2093,7 +2166,7 @@ function start(): void {
    * One renamed (Session 52): the library's items and slides that named it take its new name, then what it returns
    * tells the rest of Drashti (set further down).
    */
-  let inputRenamed: (from: string, to: string) => () => void = () => () => undefined;
+  let inputRenamed: (from: string, to: string, kept: () => void) => () => void = () => () => undefined;
   const videoCaptionsRepo = new VideoCaptionsRepo(db);
   // Words left out of captions (alpha.24, the owner: "Yes, clean them too"): a video's caption track as the screens
   // show it, by the words-left-out service made further down; no video captions show before it is there.
@@ -2168,7 +2241,9 @@ function start(): void {
           if (screen.nodeId && screen.enabled && audience.has(screen.id) && remote.has(screen.id))
             ids.push(`node:${screen.nodeId}:${screen.id}`);
         const program = streaming.programContents();
-        if (program && !program.isDestroyed()) ids.push(`picture:${program.id}`, `sound:${program.id}`);
+        if (program && !program.isDestroyed()) ids.push(`picture:${program.id}`);
+        const sound = streaming.soundContents();
+        if (sound && !sound.isDestroyed()) ids.push(`sound:${sound.id}`);
         return ids;
       },
       videoGoFrames: () => {
@@ -2317,7 +2392,7 @@ function start(): void {
     refresh: (input) => {
       engine.refreshInput(input);
     },
-    renamed: (from, to) => inputRenamed(from, to),
+    renamed: (from, to, kept) => inputRenamed(from, to, kept),
     changed: (view) => {
       sendToPage(operatorWindow, IPC.videoInputs.changed, view);
       // The slide editor's own window names them for a slide's background (Session 55, Part 17a).
@@ -3719,10 +3794,6 @@ function start(): void {
 
   // ---- restart recovery --------------------------------------------------------
   // What is live is saved as it changes; after an unexpected stop it goes back on the screens.
-  const recoveryFiles = {
-    state: join(userDataDir, 'live-state.json'),
-    cleanMark: join(userDataDir, 'live-state.clean'),
-  };
   const liveWriter = new LiveStateWriter(recoveryFiles, {
     log: (message) => {
       log.warn(message);
@@ -3824,6 +3895,28 @@ function start(): void {
     restored.restored || selfTestRun
       ? { cleanQuit: true, recentStop: false, putBack: null, tooOld: null }
       : startupRecovery(recoveryFiles);
+  // The library's copy from before an upgrade goes once the upgraded library is known good (the owner's item 17,
+  // OLDBAK (B), D = 14 days; library/upgrade-copies.ts): never at the upgrading start, a restore's or a self-test's,
+  // and only after a clean quit its files show, read before the library opened (lastRun, above; not
+  // startup.cleanQuit, which a first start or an unreadable saved show also gives).
+  removeUpgradeCopies({
+    db: libraryDb,
+    dir: app.getPath('userData'),
+    version: LATEST_VERSION,
+    upgraded: libraryUpgraded,
+    restored: restored.restored,
+    selfTest: selfTestRun,
+    cleanRun: lastRun,
+    now: Date.now(),
+    log: {
+      info: (line) => {
+        log.info(line);
+      },
+      warn: (line) => {
+        log.warn(line);
+      },
+    },
+  });
   const saved = startup.putBack;
   if (saved) {
     const put = engine.restore(saved);
@@ -4150,10 +4243,13 @@ function start(): void {
   // Edit slides' PDF reading waiting for the show (Session 57): each wait's check, told when the stream changes.
   const pdfReadWaits = new Set<() => void>();
   const countStreams = streamCounter((kind) => behind?.service.count(kind));
+  // A key saved with its profile in one library transaction counts once the library kept it (ytsafe27).
   const streamKeys = new StreamKeyStore(
     join(app.getPath('userData'), 'stream-keys.json'),
     safeStorage,
     noSafeStorage,
+    NO_SECURE_STORAGE,
+    keptBy(settings),
   );
   // The stream's page's own warm-up as it opens (Session 60, X21; the owner's answer A to Q60-1): none once a hall screen
   // here has drawn its warm-up whole at this start and the opening is over (stream/stream-warm.ts).
@@ -4178,6 +4274,10 @@ function start(): void {
     keys: streamKeys,
     settings,
     screens: screenRepo,
+    createStreamSound: () =>
+      createStreamSoundWindow((line) => {
+        log.info(`Stream sound: ${line}`);
+      }),
     createProgram: (size) =>
       createProgramWindow(size, (line) => {
         log.info(`Stream page: ${line}`);
@@ -4202,11 +4302,11 @@ function start(): void {
     recordingDrive: (folder) => onFat(folder),
     titleMarks: (marks) => {
       if (operatorWindow && !operatorWindow.isDestroyed())
-        operatorWindow.setTitle(marks ? `Drashti — ${marks}` : 'Drashti');
+        operatorWindow.setTitle(markedTitle(marks ? `Drashti — ${marks}` : 'Drashti', diagnosticsMarked()));
     },
     statusChanged: (status) => {
       slideEditor?.send(IPC.stream.changed, status);
-      automaticErrorRuntime?.stream(status.live.state, status.live.message);
+      automaticErrorRuntime?.stream(status.live.state, status.live.message, status.live.planned === true);
       if (stream?.inUse()) automaticReports.cancel();
       else void automaticReports.wake();
       youtubeService?.streamChanged(status);
@@ -4249,6 +4349,22 @@ function start(): void {
     programChanged: () => {
       zoomWindow?.programChanged();
       videoOutService?.programChanged();
+      // A cue's pages worked out again: one gone (a crash, its cap) is no longer waited for (a22-review-x86 S1).
+      engine.videoCuePageJoined('');
+    },
+    // The stream's sound page went (a crash, its cap, closed): the same, so a waiting cue, an automatic crossfade's
+    // among them, goes at its moment and the hall with it (S1). A new page joins by its own subscription.
+    soundChanged: () => {
+      engine.videoCuePageJoined('');
+    },
+    // The stream's sound page stopped unasked (robust27 R27-4): into the crash journal and an automatic crash report,
+    // as a utility process's stop is (child-process-gone above): never as Drashti quits, and killed only journalled.
+    unexpectedPageExit: (role, reason, exitCode) => {
+      const words = quitting ? null : childGoneWords({ type: `stream’s ${role}`, reason, exitCode });
+      if (words) {
+        crashJournal.add(words);
+        if (reason !== 'killed') automaticErrorRuntime?.crash();
+      }
     },
     log: (level, message) => {
       if (level === 'warn') log.warn(message);
@@ -4259,6 +4375,7 @@ function start(): void {
   stops.add('stream', () => {
     streaming.close();
   });
+  streamQuitWait = () => streaming.endForQuit();
   // ---- scheduling on YouTube (x31) ---------------------------------------------------------------
   // The admin's own Google project signs in, in this computer's own browser; a broadcast's key goes from Google straight
   // into the stream key store, and its sign-in into a secure file of its own (youtube-sign-in.json). Going live never
@@ -5062,10 +5179,13 @@ function start(): void {
       lastChanged = Date.now();
       // Renditions are known before an imported item is first drawn as a thumbnail.
       looksChanged();
-      sendToOperator(IPC.library.changed, { at: lastChanged, what: 'presentations' });
+      // The presentations it names, when it can (F1, alpha.27): the window reads again only those it shows.
+      const ids = changedPresentations.take();
+      const changed = { at: lastChanged, what: 'presentations' as const, ...(ids ? { ids } : {}) };
+      sendToOperator(IPC.library.changed, changed);
       // The slide editor's own window: its pictures, videos and sounds to choose from (Session 55, Part 17a).
-      slideEditor?.send(IPC.library.changed, { at: lastChanged, what: 'presentations' });
-      network?.hint('presentations', changedPresentations.take());
+      slideEditor?.send(IPC.library.changed, changed);
+      network?.hint('presentations', ids);
       // What the nodes should copy may have changed.
       wantedMedia?.invalidate();
       nodeService?.libraryChanged();
@@ -5493,10 +5613,11 @@ function start(): void {
     onProgress: (progress) => {
       sendToOperator(IPC.library.importProgress, progress);
     },
-    onWrote: ({ presentationId, replaced }) => {
+    onWrote: (wrote) => {
       perfWatch?.note('import wrote a presentation');
-      if (replaced) slides.invalidate(presentationId);
-      libraryChanged();
+      if (wrote.replaced) slides.invalidate(wrote.presentationId);
+      // It names the presentation it wrote (F1, alpha.27), unless it changed media others show (wroteNames).
+      libraryChanged(false, wroteNames(wrote));
     },
     // Points an import gave a file (Session 54): what is up playing it moves to them at once, as for points saved
     // while it plays (Markers), never only once it goes up again.
@@ -5504,7 +5625,7 @@ function start(): void {
       for (const mediaId of mediaIds) engine.refreshMarkers(mediaId);
     },
     onAutoMarked: (mediaIds) => engine.holdPoints(mediaIds),
-    onFinished: (run) => {
+    onFinished: (run, names) => {
       // An import can change what comes next (a replaced presentation, a filled playlist). It can also find a file
       // the library was missing (Find missing media…, or the same file imported again): the slides are read again,
       // so one whose background it is puts it up from now on (Session 52: while it is missing, the background stays
@@ -5513,7 +5634,9 @@ function start(): void {
       engine.refreshVideoCaptions();
       engine.refreshFiles();
       engine.refreshNext();
-      libraryChanged(true);
+      // Each presentation it wrote was named as it came (onWrote): its end names none, unless media others show changed
+      // after its last write (F6, alpha.27: finishNames).
+      libraryChanged(true, names);
       // It may have loaded a book (or loaded one again): its passages in playlists are there now, so the playlists
       // are read again, in the window and on the phones (alpha.15, the owner's answer of 4 Nov 2026).
       listChanged('shastra');
@@ -5731,6 +5854,8 @@ function start(): void {
     // Export clip… (and Also add the clip to Media) is a save the operator asked for (alpha.22).
     saveIdle,
     gpuStatus,
+    // Tests only (never a packaged Drashti; tests/e2e/video-copies.spec.ts): DRASHTI_TEST_DECODE_HARDWARE=none.
+    testComputer: copiesTestComputer(packaged(), sw),
     freeBytes: diskFreeBytes,
     pickDest: async (name, container) => {
       if (!operatorWindow || operatorWindow.isDestroyed()) return null;
@@ -6333,7 +6458,7 @@ function start(): void {
       fromOperator(event) ||
       manager.screenIdFor(event.sender.id) !== undefined ||
       streaming.isProgram(event.sender);
-    const sound = event.sender.id === audioWindow?.webContents.id || streaming.isProgram(event.sender);
+    const sound = event.sender.id === audioWindow?.webContents.id || streaming.isStreamSound(event.sender);
     if ((kind === 'picture' && picture) || (kind === 'sound' && sound))
       engine.reportVideoCue(cueId, `${kind}:${event.sender.id}`, ready);
     return null;
@@ -6476,6 +6601,8 @@ function start(): void {
   const pdfReadIdle = () => !streaming.inUse() && nothingUp(engine.snapshot().state.layers);
   const slideEdits = registerSlidesIpc({
     prepareDisplay: (candidate, signal) => displayCopies.prepare(candidate, signal),
+    // Media a deck's source preparation or Insert PDF pages brought back (review3's S1 on F1): told unnamed.
+    mediaShown: mediaRemovalChanged,
     mayChangeTranslations: () => mode === 'pro',
     choosePdfFile: async (e) => {
       const parent = BrowserWindow.fromWebContents(e.sender);
@@ -8390,6 +8517,8 @@ function start(): void {
       // A font found missing (or there now): the dashboard says so.
       if (missingFonts.join('|') !== before) nodes.localOutputsChanged();
       heartbeat.report(screenId, r.paintedRev, r.warming === true);
+      // A large background losing frames there (s60-video4k3): checked by the manager, told on only as it changes.
+      manager.reportSlowVideo(screenId, (raw as { slowVideo?: unknown } | null)?.slowVideo);
       // Reporting from a page loaded since it was given up on: it draws again.
       if (loadedSinceStopped.has(screenId)) manager.setStopped(screenId, false);
       // A page whose picture failed, having painted a change since its last failure (its boundary draws the scene
@@ -8439,6 +8568,7 @@ function start(): void {
       if (operatorWindow && !operatorWindow.isDestroyed() && sender.id === operatorWindow.webContents.id)
         return { name: 'operator', output: null };
       if (streaming.isProgram(sender)) return { name: 'the stream’s page', output: null };
+      if (streaming.isStreamSound(sender)) return { name: 'the stream’s sound page', output: null };
       if (isLiveCopy(sender)) return { name: 'Live’s copy', output: null };
       return { name: 'a window', output: null };
     },
@@ -8459,6 +8589,8 @@ function start(): void {
         program.send(IPC.output.testClock, { at });
         reached++;
       }
+      const sound = streaming.soundContents();
+      if (sound && !sound.isDestroyed()) sound.send(IPC.output.testClock, { at });
       return reached;
     };
   // Tests only: LIVE's clock in the operator window held the same way (Session 54, C review), on its own so a test that
@@ -8870,18 +9002,13 @@ function start(): void {
   // read again from now on (first, so what comes next reads them whatever fails after), the slides' copies kept for
   // Undo name it so too, and the operator's library, the phones and the nodes hear they changed. What is on the
   // screens keeps playing.
-  inputRenamed = (from, to) => {
-    const carried = carryInputName(libraryDb, from, to);
-    return () => {
-      for (const id of carried.presentations) slides.invalidate(id);
-      revisions.carryInput(from, to);
-      if (carried.presentations.length > 0) libraryChanged(true);
-      if (carried.items.length + carried.cues.length > 0)
-        log.info(
-          `A renamed video input’s new name went to ${String(carried.items.length)} playlist item(s) and ${String(carried.cues.length)} slide background(s)`,
-        );
-    };
-  };
+  inputRenamed = whenInputRenamed({
+    carry: (from, to, kept) => carryInputName(libraryDb, from, to, kept),
+    slides,
+    revisions,
+    changed: (ids) => libraryChanged(true, ids),
+    log: (line) => log.info(line),
+  });
   // ---- Smart playlists (Session 26c): a playlist that follows a folder on the computer ----
   /** A test switch (never a packaged Drashti): a positive number of milliseconds, or null. */
   const smartFolders = new SmartFolders({
@@ -8950,7 +9077,11 @@ function start(): void {
   // After the computer sleeps, the folder may have changed with no word of it.
   powerMonitor.on('resume', () => {
     dropFolder.rescan();
+    // The stream's encoder watchdog never counts a sleep as an encoder stuck (alpha.27 encwatch).
+    stream.resumed();
   });
+  // The power source and the processor's limits in the log, at start and as they change (alpha.27 powerlog).
+  stops.add('power log', logPower(powerMonitor, log.info, process.platform));
   const notDropOperator = {
     ok: false as const,
     message: 'Only the operator window can change the drop folder.',
@@ -9120,18 +9251,12 @@ function start(): void {
     if (picked.canceled || !folder) return { ok: false as const, message: 'No folder was chosen.' };
     return imports.relink(folder, parsed.data);
   });
-  handle(IPC.library.setArrangement, (e, presentationId, arrangementId) => {
-    const pid = idSchema.safeParse(presentationId);
-    const aid = idSchema.nullable().safeParse(arrangementId);
-    if (!fromOperator(e) || !pid.success || !aid.success)
-      return { ok: false as const, message: 'Only the operator window can choose an arrangement.' };
-    if (!presentations.setSelectedArrangement(pid.data, aid.data))
-      return { ok: false as const, message: 'That arrangement is not part of this presentation.' };
-    slides.invalidate(pid.data);
-    // If it is live, Next follows the new order from the slide on screen.
-    engine.reorderLive(pid.data);
-    engine.refreshNext();
-    return { ok: true as const };
+  registerArrangementIpc({
+    fromOperator,
+    presentations,
+    slides,
+    engine,
+    changed: (ids) => libraryChanged(true, ids),
   });
   // Presentations taken out of the library and put back: the window's and a phone's alike (Session 54).
   presentationChanges = {
@@ -9733,10 +9858,12 @@ function start(): void {
   });
   // Open in Simple Mode and to every role, as a stopped hall screen's Try again is (Session 31).
   handle(IPC.stream.tryAgain, (e) => (fromOperator(e) ? streaming.tryAgainPage() : notOperator));
-  handle(IPC.stream.pageContext, (e) => (streaming.isProgram(e.sender) ? streaming.context() : null));
+  handle(IPC.stream.pageContext, (e) =>
+    streaming.isProgram(e.sender) || streaming.isStreamSound(e.sender) ? streaming.context() : null,
+  );
   // Tests only (the stream-clock seam): never a clip in a packaged Drashti (streamTestSound is null there).
   handle(IPC.stream.pageTestSound, async (e) => {
-    if (!streamTestSound || !streaming.isProgram(e.sender)) return null;
+    if (!streamTestSound || !streaming.isStreamSound(e.sender)) return null;
     try {
       return readTestWav(await fsPromises.readFile(streamTestSound));
     } catch {
@@ -11561,7 +11688,24 @@ if (!app.requestSingleInstanceLock()) {
       return null;
     }
   };
-  app.on('will-quit', () => {
+  // S14: the quit waits, at most QUIT_STREAM_MS, for the stream's workers and their FFmpegs to be gone
+  // (stream/quit-hold.ts). At will-quit, not before-quit, where a window's "Save changes?" can still refuse the quit.
+  // exitNow (app.exit) never comes here, so it never waits. Its callers are node mode's restart as Main, the
+  // performance check's refusal and the self-tests' ends; of those only the stream perf check (DRASHTI_PERF_STREAM)
+  // has a stream, and it ends the stream and waits 1 s itself first (perf-stream.ts).
+  const heldForStream = streamQuitHold({
+    wait: () => streamQuitWait(),
+    quitAgain: () => {
+      app.quit();
+    },
+    now: () => performance.now(),
+    log: (level, line) => {
+      if (level === 'warn') log.warn(line);
+      else log.info(line);
+    },
+  });
+  app.on('will-quit', (event) => {
+    if (heldForStream(event)) return;
     const started = performance.now();
     const workBefore = mainThreadWork();
     stops.run();

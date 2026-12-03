@@ -1,5 +1,5 @@
 import { createHmac, randomBytes } from 'node:crypto';
-import { chmodSync, existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
+import { chmodSync, existsSync, mkdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { z } from 'zod';
 import {
@@ -12,6 +12,7 @@ import {
   type ErrorReportConfig,
   type Incident,
 } from './protocol';
+import { writePrivateState } from '../state-file';
 export type { Incident } from './protocol';
 
 const stateSchema = z
@@ -242,9 +243,7 @@ export class ErrorReports {
     try {
       mkdirSync(this.d.dir, { recursive: true, mode: 0o700 });
       chmodSync(this.d.dir, 0o700);
-      writeFileSync(this.file + '.tmp', JSON.stringify(next), { mode: 0o600 });
-      chmodSync(this.file + '.tmp', 0o600);
-      renameSync(this.file + '.tmp', this.file);
+      writePrivateState(this.file, JSON.stringify(next), { beside: `${this.file}.tmp` });
       this.state = next;
       this.dirtyDrops = false;
       return true;

@@ -75,4 +75,133 @@ describe('the actual own-window preload appearance listener', () => {
     expect(help.cancel).not.toHaveBeenCalled();
     expect(startViewTransition).not.toHaveBeenCalled();
   });
+
+  // alpha.27 P1: a natively hidden window may draw no frame, and a CSS pause commits only on one. The hide's own IPC
+  // call commits each live surface's pending pause (a seek to its own time), so its clock holds from the hide.
+  it('commits each live surface’s pending pause in the hide’s own IPC call, after the draw, and nothing else', async () => {
+    vi.resetModules();
+    const root = {
+      dataset: { opened: '', chip: 'yes', interfaceMotion: 'calm' } as Record<string, string>,
+      style: {
+        setProperty: () => undefined,
+        getPropertyValue: () => '',
+        getPropertyPriority: () => '',
+        removeProperty: () => undefined,
+      },
+    };
+    /** A CSS animation as the page has it; each seek notes the time and what the root said then. */
+    const clock = (animationName: string, playState: string, pending: boolean) => {
+      const seeks: [unknown, string | undefined][] = [];
+      return {
+        seeks,
+        animationName,
+        playState,
+        pending,
+        cancel: vi.fn(),
+        get currentTime(): unknown {
+          return 312.5;
+        },
+        set currentTime(to: unknown) {
+          seeks.push([to, root.dataset['windowVisible']]);
+        },
+      };
+    };
+    const surface = clock('live-surface-drift', 'paused', true);
+    const committed = clock('live-surface-drift', 'paused', false);
+    const starting = clock('live-surface-drift', 'running', true);
+    const other = clock('band-sweep', 'paused', true);
+    vi.stubGlobal('location', { href: 'http://localhost/index.html' });
+    vi.stubGlobal(
+      'document',
+      Object.assign(new EventTarget(), {
+        documentElement: root,
+        visibilityState: 'visible',
+        querySelectorAll: () => [],
+        getAnimations: () => [surface, committed, starting, other],
+      }),
+    );
+    await import('./index');
+    const next: AppearanceNow = {
+      id: 'white',
+      base: 'light',
+      vars: {},
+      motion: 'calm',
+      chip: 'yes',
+      moving: true,
+      look: [],
+      slow: false,
+      depth: false,
+    };
+    const changed = listeners.get(IPC.appearance.changed);
+    changed?.({}, { ...next, windowVisible: true });
+    expect(surface.seeks).toEqual([]);
+    changed?.({}, { ...next, windowVisible: false });
+    expect(surface.seeks).toEqual([[312.5, 'no']]);
+    expect(committed.seeks).toEqual([]);
+    expect(starting.seeks).toEqual([]);
+    expect(other.seeks).toEqual([]);
+    expect([surface, committed, starting, other].some((a) => a.cancel.mock.calls.length > 0)).toBe(false);
+  });
+  // U16 (hardening note on bbee4a848): Web Animations throws a TypeError on a seek to an unresolved time where one is
+  // resolved. Such a throw ends that one seek: every other clock, the palette's transitions and the band sweep go on.
+  it('goes on past a pending pause whose seek throws: the other clocks, transitions and the band sweep', async () => {
+    vi.resetModules();
+    const root = {
+      dataset: { opened: '', chip: 'yes', interfaceMotion: 'lively' } as Record<string, string>,
+      style: {
+        setProperty: () => undefined,
+        getPropertyValue: () => '',
+        getPropertyPriority: () => '',
+        removeProperty: () => undefined,
+      },
+    };
+    const clock = (seek: (to: unknown) => void) => ({
+      animationName: 'live-surface-drift',
+      playState: 'paused',
+      pending: true,
+      cancel: vi.fn(),
+      get currentTime(): unknown {
+        return null;
+      },
+      set currentTime(to: unknown) {
+        seek(to);
+      },
+    });
+    const throws = clock(() => {
+      throw new TypeError('An unresolved time where one is resolved');
+    });
+    const seeks: unknown[] = [];
+    const later = clock((to) => seeks.push(to));
+    const palette = { transitionProperty: 'color', cancel: vi.fn() };
+    vi.stubGlobal('location', { href: 'http://localhost/index.html' });
+    vi.stubGlobal(
+      'document',
+      Object.assign(new EventTarget(), {
+        documentElement: root,
+        visibilityState: 'visible',
+        querySelectorAll: () => [],
+        getAnimations: () => [throws, palette, later],
+      }),
+    );
+    await import('./index');
+    const next: AppearanceNow = {
+      id: 'white',
+      base: 'light',
+      vars: {},
+      motion: 'lively',
+      chip: 'yes',
+      moving: true,
+      look: [],
+      slow: false,
+      depth: false,
+    };
+    const changed = listeners.get(IPC.appearance.changed);
+    changed?.({}, { ...next, windowVisible: true });
+    expect(palette.cancel).toHaveBeenCalledTimes(1);
+    // Another look while hidden: its band sweeps (quiet, Lively, a graphics chip, no reduced motion).
+    expect(() => changed?.({}, { ...next, id: 'black', base: 'dark', windowVisible: false })).not.toThrow();
+    expect(palette.cancel).toHaveBeenCalledTimes(2);
+    expect(seeks).toEqual([null]);
+    expect(root.dataset['bandSweep']).toBe('a');
+  });
 });

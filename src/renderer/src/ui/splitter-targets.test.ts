@@ -33,12 +33,16 @@ interface Handlers {
   onDoubleClick: () => void;
 }
 
-function handle(orientation: 'vertical' | 'horizontal' = 'vertical', grow: 1 | -1 = 1) {
+function handle(
+  orientation: 'vertical' | 'horizontal' = 'vertical',
+  grow: 1 | -1 = 1,
+  { value = 380, max = 620 }: { value?: number; max?: number } = {},
+) {
   const changed = vi.fn();
   const element = Splitter({
-    value: 380,
+    value,
     min: 300,
-    max: 620,
+    max,
     defaultValue: 380,
     label: 'Resize placeholder',
     orientation,
@@ -156,6 +160,38 @@ describe('splitters: target geometry keeps the original resize behavior', () => 
         'aria-valuemin': 300,
         'aria-valuemax': 620,
       });
+    },
+  );
+
+  /*
+   * U02 (lead-decisions.md, 2 Dec ~17:10; the lead's ruling A, 2 Dec): in a window too narrow for the default (the live
+   * column at 1024 has room for 364 of its 380), putting the size back, by Enter or a double-click, asks for the default
+   * itself. Layout.tsx clamps what it shows to the room there is and keeps what was asked for, so a wider window shows
+   * the default again. A drag, the arrows, Home and End still stop at the room there is.
+   */
+  it.each([
+    ['vertical', 'Enter'],
+    ['vertical', 'a double-click'],
+    ['horizontal', 'Enter'],
+    ['horizontal', 'a double-click'],
+  ] as const)(
+    '%s: put back by %s in a narrow window, it asks for the default, not the room there is',
+    (orientation, reset) => {
+      const { handlers, changed, key, pointer } = handle(orientation, 1, { value: 300, max: 364 });
+      if (reset === 'Enter') {
+        const enter = key('Enter');
+        handlers.onKeyDown(enter);
+        expect(enter.preventDefault).toHaveBeenCalledOnce();
+        expect(enter.stopPropagation).toHaveBeenCalledOnce();
+      } else handlers.onDoubleClick();
+      expect(changed).toHaveBeenLastCalledWith(380);
+      handlers.onKeyDown(key('End'));
+      expect(changed).toHaveBeenLastCalledWith(364);
+      handlers.onKeyDown(key('ArrowRight', true));
+      expect(changed).toHaveBeenLastCalledWith(364);
+      handlers.onPointerDown(pointer(0, 0));
+      handlers.onPointerMove(pointer(10_000, 10_000));
+      expect(changed).toHaveBeenLastCalledWith(364);
     },
   );
 });

@@ -1,20 +1,16 @@
 import type { BrowserWindow } from 'electron';
-import { spawnSync } from 'node:child_process';
-import { createHash, randomUUID } from 'node:crypto';
-import { mkdirSync, readFileSync } from 'node:fs';
-import { join } from 'node:path';
 import type { CommandResult, EngineCommand } from '../shared/engine/commands';
 import type { EngineSnapshotMessage } from '../shared/engine/protocol';
 import type { Movement } from '../shared/looks';
 import type { TextStyle, TransitionKind } from '../shared/model';
-import type { PictureLook } from '../shared/picture-look';
 import type { Db } from './db/database';
 import { PresentationRepo } from './db/presentations';
 import { FIRST_BOLD_MARK } from '../shared/perf-marks';
 import { lowerThirdsScenario } from './lower-thirds/perf-lower-thirds';
 import { animationsScenario } from './perf-animations';
+import { makePicture, makeVideo, type Video } from './perf-fixtures';
 import type { PerfCheck } from './perftest';
-import { cutText, plural } from '../shared/text';
+import { plural } from '../shared/text';
 
 /*
  * The performance check's heavy cases (Session 15: speed on modest
@@ -124,63 +120,6 @@ export interface ScenarioRun {
   end(): Promise<{ checks: PerfCheck[]; summary: string }>;
 }
 
-interface Video {
-  mediaId: string;
-  fps: number;
-}
-
-/** A video FFmpeg makes (its test pattern, a tone), as a media item in the check's library. */
-export function makeVideo(
-  deps: ScenarioDeps,
-  name: string,
-  v: { width: number; height: number; fps: number; seconds: number; hue: number },
-): Video {
-  if (!deps.ffmpeg) throw new Error('The scenarios need the bundled FFmpeg (node scripts/fetch-ffmpeg.mjs).');
-  mkdirSync(join(deps.mediaDir, 'perf'), { recursive: true });
-  const path = `perf/${name}.mp4`;
-  const r = spawnSync(
-    deps.ffmpeg,
-    [
-      '-hide_banner',
-      '-loglevel',
-      'error',
-      '-y',
-      '-f',
-      'lavfi',
-      '-i',
-      `testsrc2=size=${String(v.width)}x${String(v.height)}:rate=${String(v.fps)}`,
-      '-f',
-      'lavfi',
-      '-i',
-      'sine=frequency=330:sample_rate=48000',
-      '-t',
-      String(v.seconds),
-      '-vf',
-      `hue=h=${String(v.hue)}`,
-      '-c:v',
-      'libx264',
-      '-preset',
-      'ultrafast',
-      '-g',
-      String(v.fps),
-      '-pix_fmt',
-      'yuv420p',
-      '-c:a',
-      'aac',
-      '-shortest',
-      join(deps.mediaDir, path),
-    ],
-    { stdio: 'pipe' },
-  );
-  if (r.status !== 0)
-    throw new Error(`FFmpeg could not make the scenario’s video: ${cutText(r.stderr.toString(), 200)}`);
-  const mediaId = randomUUID();
-  deps.db
-    .prepare("INSERT INTO media (id, kind, name, path, width, height) VALUES (?, 'video', ?, ?, ?, ?)")
-    .run(mediaId, `Placeholder perf ${name}`, path, v.width, v.height);
-  return { mediaId, fps: v.fps };
-}
-
 /** A 1080p picture FFmpeg makes (its test pattern, turned in hue), as a media item with every enhancement. */
 function makeEnhancedPicture(deps: ScenarioDeps, name: string, hue: number): string {
   return makePicture(deps, name, hue, {
@@ -192,45 +131,6 @@ function makeEnhancedPicture(deps: ScenarioDeps, name: string, hue: number): str
     colour: 0.3,
     sharpness: 0.5,
   });
-}
-
-/** A 1080p JPEG of FFmpeg's test pattern, as a media item in the check's library, with a look or none. */
-export function makePicture(deps: ScenarioDeps, name: string, hue: number, look: PictureLook | null): string {
-  if (!deps.ffmpeg) throw new Error('The scenarios need the bundled FFmpeg (node scripts/fetch-ffmpeg.mjs).');
-  mkdirSync(join(deps.mediaDir, 'perf'), { recursive: true });
-  const path = `perf/${name}.jpg`;
-  const r = spawnSync(
-    deps.ffmpeg,
-    [
-      '-hide_banner',
-      '-loglevel',
-      'error',
-      '-y',
-      '-f',
-      'lavfi',
-      '-i',
-      'testsrc2=size=1920x1080:rate=1',
-      '-frames:v',
-      '1',
-      '-vf',
-      `hue=h=${String(hue)}`,
-      join(deps.mediaDir, path),
-    ],
-    { stdio: 'pipe' },
-  );
-  if (r.status !== 0)
-    throw new Error(`FFmpeg could not make the scenario’s picture: ${cutText(r.stderr.toString(), 200)}`);
-  const mediaId = randomUUID();
-  // Its sha256, as an imported picture has: its sharpened copy is named by it (Session 26f).
-  const sha256 = createHash('sha256')
-    .update(readFileSync(join(deps.mediaDir, path)))
-    .digest('hex');
-  deps.db
-    .prepare(
-      "INSERT INTO media (id, kind, name, path, sha256, width, height, look) VALUES (?, 'image', ?, ?, ?, 1920, 1080, ?)",
-    )
-    .run(mediaId, `Placeholder perf ${name}`, path, sha256, look ? JSON.stringify(look) : null);
-  return mediaId;
 }
 
 /**

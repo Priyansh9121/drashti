@@ -1,0 +1,47 @@
+/*
+ * The switch (Toggle.tsx, role "switch") in Windows' contrast themes (forced colours). On and off were its track's
+ * fill and its knob's, backgrounds alone, and the system paints every background in the theme's Canvas: both states
+ * were the same empty outline, and the label beside it does not say which. Here the track is kept out of the Canvas
+ * (forced-color-adjust: none, which its knob inherits) and drawn in the theme's colours: off, its ground and a knob
+ * of its text colour at the start; on, its highlight and a knob of the highlight's text at the end; and, when it
+ * cannot be used, its grey. The knob's shadow goes, as the system's own colouring would take it. Found by the
+ * track's own mark (data-toggle-track), so the screen switches, which say On and Off in words, are left as they are.
+ * Unlayered, so it wins over the Tailwind utilities. Pinned by src/main/forced-colors.test.ts (F1).
+ */
+@media (forced-colors: active) {
+  [data-toggle-track] {
+    forced-color-adjust: none;
+    background-color: Canvas;
+    border-color: CanvasText;
+  }
+
+  [data-toggle-track] > span {
+    background-color: CanvasText;
+    box-shadow: none;
+  }
+
+  [aria-checked='true'] > [data-toggle-track] {
+    background-color: Highlight;
+    border-color: Highlight;
+  }
+
+  [aria-checked='true'] > [data-toggle-track] > span {
+    background-color: HighlightText;
+  }
+
+  :disabled > [data-toggle-track] {
+    border-color: GrayText;
+  }
+
+  :disabled > [data-toggle-track] > span {
+    background-color: GrayText;
+  }
+
+  [aria-checked='true']:disabled > [data-toggle-track] {
+    background-color: GrayText;
+  }
+
+  [aria-checked='true']:disabled > [data-toggle-track] > span {
+    background-color: Canvas;
+  }
+}

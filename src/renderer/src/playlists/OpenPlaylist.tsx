@@ -8,11 +8,9 @@ import { useNotice } from '../operator/actions';
 import { useWhatIsThis } from '../help/WhatIsThis';
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import type { CSSProperties, DragEvent, MouseEvent, ReactNode } from 'react';
-import { create } from 'zustand';
 import { formatDuration } from '../../../shared/format';
 import { actionFor, LIBRARY_KEYMAP } from '../../../shared/keymap';
 import { moveTitle } from './move-title';
-import type { RenderSlide } from '../../../shared/model';
 import type { ItemOrder, PlaylistItemInfo, TimerCue } from '../../../shared/playlists';
 import type { PresentationDoc } from '../../../shared/library';
 import { repeatPresentationId } from '../../../shared/repeat';
@@ -68,6 +66,7 @@ import { fileMenuProps } from '../files/FileMenu';
 import { playlistRow, slideOutEntry, slideRowTarget } from '../files/targets';
 import { setJumpRows } from '../operator/jump';
 import { practisePlaylist } from '../practice/practice-store';
+import { useCardSlides, wantSlides } from './card-slides';
 import { useDocs, readDocAgain, useWantDocs } from './docs-store';
 import { unfold, useFolded } from './fold-store';
 import { groupDocId, groupName, type MiddleRow, playlistRows, repeatRows } from './rows';
@@ -188,27 +187,6 @@ function sizeWord(item: PlaylistItemInfo): string | null {
   if (item.kind === 'presentation' && item.slideCount !== undefined) return plural(item.slideCount, 'slide');
   if (item.kind === 'media' && item.durationMs) return formatDuration(item.durationMs);
   return null;
-}
-
-/** First slides of the playlist's presentations, for their cards: asked for once, forgotten when the library changes. */
-const useCardSlides = create<{ slides: Record<string, RenderSlide | null> }>(() => ({ slides: {} }));
-let asked = new Set<string>();
-let watching = false;
-function wantSlides(ids: readonly string[]): void {
-  if (!watching) {
-    watching = true;
-    window.drashti.library.onChanged((what) => {
-      if (what !== 'presentations') return;
-      asked = new Set();
-      useCardSlides.setState({ slides: {} });
-    });
-  }
-  const missing = [...new Set(ids)].filter((id) => !asked.has(id));
-  if (missing.length === 0) return;
-  for (const id of missing) asked.add(id);
-  void window.drashti.playlists.firstSlides(missing).then((found) => {
-    useCardSlides.setState((s) => ({ slides: { ...s.slides, ...found } }));
-  });
 }
 
 const PICTURE_BOX =
@@ -1154,8 +1132,7 @@ function PlaylistItems({ platform, openId, simple }: { platform: string; openId:
                       checked: node?.playback?.repeatAll ?? false,
                       onSelect: () => void setPlayOptions('repeatAll'),
                     },
-                    // Crossfade… is not offered in alpha.22 (QA21-S5-2, QA22-FADE-1 A): the stream's own sound
-                    // is not yet steady through a crossfade (a21-s5b, a22-fade). Kept, off by default, for later.
+                    { label: 'Crossfade…', onSelect: () => setCrossfadeOpen(true) },
                   ]
                 : []),
               ...(!isTemplate

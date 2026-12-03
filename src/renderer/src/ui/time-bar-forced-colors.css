@@ -1,0 +1,38 @@
+/*
+ * The time bar in Windows' contrast themes (forced colours). Its rail, the part played, the dimmed parts outside the
+ * start and end points, the points and the markers were backgrounds alone, and the system paints every background in
+ * the theme's Canvas: only the head stayed (its edge), a hollow ring on nothing. Here each part is kept out of the
+ * Canvas (forced-color-adjust: none) and drawn in the theme's own colours: the rail its ground inside an edge of its
+ * text colour (an outline, outside the rail, so the parts inside never cover it and nothing moves), the part played
+ * its highlight, the parts outside the points its grey, the points and markers its text colour, and the head a dot of
+ * its text colour edged in its ground, so it stands off the highlight. The times beside the bar are words already.
+ * Unlayered, so it wins over the Tailwind utilities. Pinned by src/main/forced-colors.test.ts (F6).
+ */
+@media (forced-colors: active) {
+  [data-time-bar='rail'] {
+    forced-color-adjust: none;
+    background-color: Canvas;
+    outline: 1px solid CanvasText;
+  }
+
+  [data-time-bar='outside'] {
+    forced-color-adjust: none;
+    background-color: GrayText;
+  }
+
+  [data-time-bar='played'] {
+    forced-color-adjust: none;
+    background-color: Highlight;
+  }
+
+  [data-time-bar='rail'] ~ :is([data-point], [data-marker]) {
+    forced-color-adjust: none;
+    background-color: CanvasText;
+  }
+
+  [data-time-bar='head'] {
+    forced-color-adjust: none;
+    background-color: CanvasText;
+    border-color: Canvas;
+  }
+}

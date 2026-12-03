@@ -98,32 +98,32 @@ describe('Repeat Slides', () => {
     expect(step()).toBe('pic/picture');
     elapse(1);
     // The deck's pages, by the playlist's fade (not the deck's own slide), each for 15 s.
-    expect(step()).toBe('deckItem/0');
+    expect(step()).toBe('deckItem/d1');
     expect(engine.current.layers.slide?.transition).toEqual({ kind: 'dissolve', durationMs: 1000 });
     expect(engine.current.autoAdvance).toEqual({ startedAt: clock.now, durationMs: 15_000 });
     elapse(15_000);
-    expect(step()).toBe('deckItem/1');
+    expect(step()).toBe('deckItem/d2');
     elapse(15_000);
-    expect(step()).toBe('wordsItem/0');
+    expect(step()).toBe('wordsItem/w1');
     // After the last, the first again; and on.
     elapse(15_000);
     expect(step()).toBe('pic/picture');
     expect(engine.current.repeat).not.toBeNull();
     elapse(15_000);
-    expect(step()).toBe('deckItem/0');
+    expect(step()).toBe('deckItem/d1');
   });
 
   it('starts from a slide of its own put up, and Next shows the next step, the first after the last', () => {
     const { engine, step } = setup();
     engine.dispatch({ type: 'goLive', presentationId: ID, slideIndex: 3 });
-    expect(step()).toBe('wordsItem/0');
+    expect(step()).toBe('wordsItem/w1');
     expect(engine.current.repeat).toEqual({ playlistId: LIST, name: 'Lobby pictures' });
     expect(engine.current.next).toMatchObject({ kind: 'slide', presentationId: ID, slideIndex: 0 });
     // By hand too it goes round, both ways.
     engine.dispatch({ type: 'next' });
     expect(step()).toBe('pic/picture');
     engine.dispatch({ type: 'previous' });
-    expect(step()).toBe('wordsItem/0');
+    expect(step()).toBe('wordsItem/w1');
     expect(engine.current.repeat).not.toBeNull();
   });
 
@@ -137,11 +137,11 @@ describe('Repeat Slides', () => {
     expect(engine.current.autoAdvance).toBeNull();
     expect(engine.current.layers.slide).toBe(up);
     elapse(60_000);
-    expect(step()).toBe('deckItem/0');
+    expect(step()).toBe('deckItem/d1');
     expect(engine.dispatch({ type: 'stopRepeat' })).toMatchObject({ ok: false, error: 'not-repeating' });
     // Next by hand still steps through it, without setting it going.
     engine.dispatch({ type: 'next' });
-    expect(step()).toBe('deckItem/1');
+    expect(step()).toBe('deckItem/d2');
     expect(engine.current.repeat).toBeNull();
     expect(engine.current.autoAdvance).toBeNull();
   });
@@ -160,10 +160,10 @@ describe('Repeat Slides', () => {
     expect(engine.current.layers.slide).toBeNull();
     elapse(30_000);
     engine.dispatch({ type: 'putBack' });
-    expect(step()).toBe('deckItem/0');
+    expect(step()).toBe('deckItem/d1');
     expect(engine.current.repeat).toEqual({ playlistId: LIST, name: 'Lobby pictures' });
     elapse(15_000);
-    expect(step()).toBe('deckItem/1');
+    expect(step()).toBe('deckItem/d2');
 
     engine.dispatch({ type: 'clearLayer', layer: 'slide' });
     expect(engine.current.repeat).toBeNull();
@@ -175,11 +175,11 @@ describe('Repeat Slides', () => {
     engine.dispatch({ type: 'startRepeat', playlistId: LIST });
     engine.dispatch({ type: 'setBlackout', on: true });
     elapse(15_000);
-    expect(step()).toBe('deckItem/0');
+    expect(step()).toBe('deckItem/d1');
     expect(engine.current.blackout).toBe(true);
     engine.dispatch({ type: 'setWallpaper', on: true });
     elapse(15_000);
-    expect(step()).toBe('deckItem/1');
+    expect(step()).toBe('deckItem/d2');
     expect(engine.current.repeat).not.toBeNull();
   });
 
@@ -194,11 +194,11 @@ describe('Repeat Slides', () => {
     engine.dispatch({ type: 'toggleBlackout' });
     expect(engine.current.autoAdvance).toEqual(counting);
     elapse(15_000);
-    expect(step()).toBe('deckItem/0');
+    expect(step()).toBe('deckItem/d1');
     expect(engine.current.layers.slide?.transition).toEqual(slide);
     expect(engine.current.autoAdvance).toEqual({ startedAt: clock.now, durationMs: 5000 });
     elapse(5000);
-    expect(step()).toBe('deckItem/1');
+    expect(step()).toBe('deckItem/d2');
   });
 
   it('a slow zoom zooms until the next slide has come on', () => {
@@ -217,7 +217,7 @@ describe('Repeat Slides', () => {
     const first = setup({ clock });
     first.engine.dispatch({ type: 'startRepeat', playlistId: LIST });
     first.elapse(15_000 + 5000);
-    expect(first.step()).toBe('deckItem/0');
+    expect(first.step()).toBe('deckItem/d1');
     const saved = savedFrom(first.engine.current, first.engine.session, new Date(clock.now));
     expect(saved.repeat).toEqual({ playlistId: LIST });
     first.engine.dispose();
@@ -225,14 +225,14 @@ describe('Repeat Slides', () => {
     clock.now += 2000;
     const again = setup({ clock });
     again.engine.restore(saved);
-    expect(again.step()).toBe('deckItem/0');
+    expect(again.step()).toBe('deckItem/d1');
     expect(again.engine.current.repeat).toEqual({ playlistId: LIST, name: 'Lobby pictures' });
     expect(again.engine.current.autoAdvance?.durationMs).toBe(15_000);
     // It had 10 s left when saved (the moments it was down are not counted again).
     again.elapse(9999);
-    expect(again.step()).toBe('deckItem/0');
+    expect(again.step()).toBe('deckItem/d1');
     again.elapse(1);
-    expect(again.step()).toBe('deckItem/1');
+    expect(again.step()).toBe('deckItem/d2');
   });
 
   it('a stopped one comes back stopped; one with nothing to show, or gone, does not start', () => {

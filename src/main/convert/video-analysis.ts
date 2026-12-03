@@ -8,6 +8,7 @@ import {
   type VideoAnalysis,
   type VideoAnalysisResult,
 } from '../../shared/video-analysis';
+import { libraryInput } from '../media/ffmpeg-input';
 import type { DetailsRow } from '../media/media-details';
 import type { ConvertService, CopyOptions } from './convert-service';
 import type { MediaInfo } from './plan';
@@ -62,6 +63,11 @@ export interface VideoAnalysisDeps {
   mediaDir: string;
   row(mediaId: string): DetailsRow | null;
   conversions: Pick<ConvertService, 'saveCopy' | 'cancelFile'>;
+}
+
+/** FFmpeg's input options and input for the video an analysis reads (its waveform, scenes and contact sheet). */
+export function analysisInput(source: string): string[] {
+  return [...libraryInput('video'), '-i', source];
 }
 
 /** Operator-only derived data. All FFmpeg work is owned by conversion's single idle worker. */
@@ -223,10 +229,7 @@ export class VideoAnalysisService {
       '1',
       '-filter_threads',
       '1',
-      '-protocol_whitelist',
-      'file,pipe',
-      '-i',
-      entry.source,
+      ...analysisInput(entry.source),
     ];
     const queue = async (suffix: string, options: CopyOptions): Promise<string> => {
       if (!this.current(entry))

@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
-import { mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
-import { mkdir, rm, writeFile } from 'node:fs/promises';
+import { mkdirSync, readFileSync, rmSync } from 'node:fs';
+import { mkdir, rm } from 'node:fs/promises';
 import { dirname } from 'node:path';
 import { z } from 'zod';
 import {
@@ -16,6 +16,7 @@ import {
   type ChatState,
   chatDay,
 } from '../../shared/chat';
+import { renameThroughLock, writePrivateBeside, writePrivateState } from '../state-file';
 
 /*
  * The chat's day on the Drashti computer (alpha.23, QA23-CHAT-1, shared/chat.ts): the messages, the people's names
@@ -276,15 +277,16 @@ export class ChatStore {
     const file = this.deps.file;
     const temp = `${file}.writing`;
     try {
-      await mkdir(dirname(file), { recursive: true });
-      await writeFile(temp, text, { mode: 0o600 });
+      await mkdir(dirname(file), { recursive: true, mode: 0o700 });
+      await writePrivateBeside(temp, text);
       if (stale()) {
         await rm(temp, { force: true });
         return;
       }
       // Put in place on Main's thread, at once after the check (a rename is quick): a quit's flush, also on Main's
-      // thread, is then either before it (this one is stale and skipped) or after it (and wins).
-      renameSync(temp, file);
+      // thread, is then either before it (this one is stale and skipped) or after it (and wins). Held a moment by a
+      // Windows lock, it waits there too, never off the thread, so that stays true (codex win27 WIN27-2, NIT-2).
+      renameThroughLock(temp, file);
     } catch (error) {
       this.deps.log('warn', `Chat: the day's chat could not be kept on disk (${codeOf(error)})`);
       try {
@@ -300,9 +302,8 @@ export class ChatStore {
     // Its own name: a write under way off the thread has its own.
     const temp = `${file}.quitting`;
     try {
-      mkdirSync(dirname(file), { recursive: true });
-      writeFileSync(temp, JSON.stringify(this.data), { mode: 0o600 });
-      renameSync(temp, file);
+      mkdirSync(dirname(file), { recursive: true, mode: 0o700 });
+      writePrivateState(file, JSON.stringify(this.data), { beside: temp });
     } catch (error) {
       this.deps.log('warn', `Chat: the day's chat could not be kept on disk (${codeOf(error)})`);
       try {

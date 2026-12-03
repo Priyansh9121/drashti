@@ -9,7 +9,7 @@
 // gitleaks is downloaded once per computer, from one pinned release, and only used if its
 // sha256 matches the one written below (from the release's checksums file).
 import { spawnSync } from 'node:child_process';
-import { createHash, randomBytes, randomInt } from 'node:crypto';
+import { createHash } from 'node:crypto';
 import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { homedir, tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
@@ -75,11 +75,11 @@ async function gitleaks() {
 }
 
 /** Scan a repository's whole history (every branch and tag); gitleaks prints findings redacted. */
-function scan(binary, dir, extra = {}) {
+function scan(binary, dir, extra = {}, more = []) {
   const config = join(dir, '.gitleaks.toml');
   const args = ['git', '--redact', '--no-banner', '--exit-code', '1', '--log-opts=--all'];
   if (existsSync(config)) args.push('--config', config);
-  args.push(dir);
+  args.push(...more, dir);
   return spawnSync(binary, args, { encoding: 'utf8', ...extra });
 }
 
@@ -90,10 +90,11 @@ function git(dir, ...args) {
 
 /**
  * A throwaway repository with one made-up secret in one commit, scanned with this repository's rules: it
- * must be found, and never printed.
+ * must be found by its own rule (gitleaks' report, redacted too, says which), and never printed.
  */
-function planted(binary, what, file, text, secretPart) {
+function planted(binary, what, file, text, secretPart, rule) {
   const dir = mkdtempSync(join(tmpdir(), 'drashti-secret-scan-'));
+  const out = mkdtempSync(join(tmpdir(), 'drashti-secret-scan-report-'));
   try {
     git(dir, 'init', '-q');
     git(dir, 'config', 'user.email', 'self-check@example.invalid');
@@ -103,34 +104,60 @@ function planted(binary, what, file, text, secretPart) {
     writeFileSync(join(dir, file), text);
     git(dir, 'add', '.');
     git(dir, 'commit', '-q', '-m', `planted ${what}`);
-    const r = scan(binary, dir);
+    const report = join(out, 'report.json');
+    const r = scan(binary, dir, {}, ['--report-format', 'json', '--report-path', report]);
     const output = `${r.stdout}${r.stderr}`;
     if (r.status !== 1) throw new Error(`The planted ${what} was not found (gitleaks exit ${r.status}).`);
-    if (output.includes(secretPart)) throw new Error(`The ${what} was printed without redaction.`);
-    process.stdout.write(`Self-check passed: the planted ${what} was found, and printed redacted.\n`);
+    const found = existsSync(report) ? readFileSync(report, 'utf8') : '[]';
+    if (output.includes(secretPart) || found.includes(secretPart))
+      throw new Error(`The ${what} was printed, or written to the report, without redaction.`);
+    const rules = /** @type {{ RuleID?: string }[]} */ (JSON.parse(found)).map((f) => f.RuleID ?? '?');
+    if (!rules.includes(rule))
+      throw new Error(
+        `The planted ${what} was found by ${rules.join(', ') || 'no rule'}, not its own (${rule}).`,
+      );
+    process.stdout.write(
+      `Self-check passed: the planted ${what} was found by ${rule}, and printed redacted.\n`,
+    );
   } finally {
     rmSync(dir, { recursive: true, force: true });
+    rmSync(out, { recursive: true, force: true });
   }
 }
 
 function selfCheck(binary) {
   const letters = 'abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789';
-  // Made up here, so no secret-shaped text is ever written into this repository.
-  const token = `ghp_${Array.from({ length: 36 }, () => letters[randomInt(letters.length)]).join('')}`;
-  planted(binary, 'token', 'settings.env', `GITHUB_TOKEN=${token}\n`, token.slice(4));
+  // Fixed plants, the same every run (alpha.27): a random one could be missed. The Facebook, Twitch and hex plants
+  // are found only by gitleaks' generic-api-key, which skips a value under its entropy floor or holding one of its
+  // stopwords; CI run 46967983434's random Twitch plant was not found. Each fixed plant holds none of gitleaks
+  // 8.30.1's stopwords or this repository's, and must be found by its own rule, named below and checked in
+  // gitleaks' report. Made up here at run time, so no secret-shaped text is ever written into this repository.
+  // 17 is coprime to 62, 10 and 256: a plant visits every character (or byte) of its alphabet before repeating.
+  const some = (n, from = letters) =>
+    Array.from({ length: n }, (_, i) => from[(i * 17 + 7) % from.length]).join('');
+  const bytes = Buffer.from(Array.from({ length: 32 }, (_, i) => (i * 17 + 7) % 256));
+  const token = `ghp_${some(36)}`;
+  planted(binary, 'token', 'settings.env', `GITHUB_TOKEN=${token}\n`, token.slice(4), 'github-pat');
   // Drashti's own: an events out secret (Session 30, .gitleaks.toml).
-  const secret = `whsec_${randomBytes(32).toString('base64')}`;
+  const secret = `whsec_${bytes.toString('base64')}`;
   planted(
     binary,
     'events out secret',
     'events.json',
     `{"address":"x","value":"${secret}"}\n`,
     secret.slice(6),
+    'drashti-events-out-secret',
   );
   // Security SEC-8: the two shapes .gitleaks.toml adds, and four gitleaks' own rules find, each made up here.
-  const some = (n, from = letters) => Array.from({ length: n }, () => from[randomInt(from.length)]).join('');
   const google = `GOCSPX-${some(28)}`;
-  planted(binary, 'Google client secret', 'notes.txt', `${google}\n`, google.slice(7));
+  planted(
+    binary,
+    'Google client secret',
+    'notes.txt',
+    `${google}\n`,
+    google.slice(7),
+    'drashti-google-oauth-client-secret',
+  );
   const streamKey = some(24);
   planted(
     binary,
@@ -138,15 +165,23 @@ function selfCheck(binary) {
     'stream.txt',
     `rtmps://a.rtmps.example.invalid/live2/${streamKey}\n`,
     streamKey,
+    'drashti-stream-key-in-address',
   );
   const facebook = `FB-${some(16, '0123456789')}-0-${some(40)}`;
-  planted(binary, 'Facebook stream key', 'facebook.txt', `key=${facebook}\n`, facebook.slice(22));
+  planted(
+    binary,
+    'Facebook stream key',
+    'facebook.txt',
+    `key=${facebook}\n`,
+    facebook.slice(22),
+    'generic-api-key',
+  );
   const twitch = `live_${some(9, '0123456789')}_${some(30)}`;
-  planted(binary, 'Twitch stream key', 'twitch.txt', `key=${twitch}\n`, twitch.slice(16));
-  const hex = randomBytes(32).toString('hex');
-  planted(binary, 'hex secret', 'grant.json', `{"secret":"${hex}"}\n`, hex);
+  planted(binary, 'Twitch stream key', 'twitch.txt', `key=${twitch}\n`, twitch.slice(16), 'generic-api-key');
+  const hex = bytes.toString('hex');
+  planted(binary, 'hex secret', 'grant.json', `{"secret":"${hex}"}\n`, hex, 'generic-api-key');
   const keyFile = some(32);
-  planted(binary, 'key file', 'signing.p12', keyFile, keyFile);
+  planted(binary, 'key file', 'signing.p12', keyFile, keyFile, 'pkcs12-file');
 }
 
 try {

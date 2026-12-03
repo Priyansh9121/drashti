@@ -51,7 +51,7 @@ export type FromWorker =
   | { type: 'downloaded'; name: string | null; zip: boolean; bytes: number }
   /** The hidden folder a zip is unpacked into first (cleared after a crash). */
   | { type: 'work-folder'; path: string }
-  | { type: 'unpacked'; folder: string; files: string[]; bytes: number }
+  | { type: 'unpacked'; folder: string; files: string[]; bytes: number; left: string[] }
   /** YouTube: the video's details. */
   | { type: 'yt-looked'; details: VideoDetails }
   /** YouTube: yt-dlp is running as this process (null: it ended), for the main process to stop at a quit. */

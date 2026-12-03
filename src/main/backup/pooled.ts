@@ -131,6 +131,8 @@ export async function pooledBackup(options: PooledOptions, hooks: PooledHooks): 
   const folder = freshFolder(scheduled, `Drashti backup ${fileStamp(options.now)}`);
   await mkdir(folder);
   await writeFile(join(folder, MARKER), `${JSON.stringify({ createdAt: options.now.toISOString() })}\n`);
+  /** Its note is written: a finished backup, the newest copy of the library, never removed below (pairsafe27 PS4). */
+  let finished = false;
   try {
     const libraryBytes = (await sizeOf(options.dbFile)) ?? 0;
     if (libraryBytes > hooks.freeBytes(scheduled) - options.reserveBytes)
@@ -262,6 +264,7 @@ export async function pooledBackup(options: PooledOptions, hooks: PooledHooks): 
       )}\n`,
     );
     stop();
+    finished = true;
     const pruned = await prune(scheduled, options.keep, folder);
     return {
       folder: folder.slice(scheduled.length + 1),
@@ -272,8 +275,10 @@ export async function pooledBackup(options: PooledOptions, hooks: PooledHooks): 
       ...(leftOut.length ? { originalsLeftOut: leftOut } : {}),
     };
   } catch (error) {
-    // Nothing half-done is left to be taken for a backup (the shared files copied whole stay).
-    await rm(folder, { recursive: true, force: true });
+    // Nothing half-done is left to be taken for a backup (the shared files copied whole stay). A finished one stays
+    // when removing the old ones fails: they may be gone already. Still a failure, as before; the next backup's prune
+    // counts it with the others.
+    if (!finished) await rm(folder, { recursive: true, force: true });
     throw error;
   }
 }

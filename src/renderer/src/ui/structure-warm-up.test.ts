@@ -1,12 +1,17 @@
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { drawBeforeFrames, framesOnTime, STEADY_FRAMES } from '../render/frames-on-time';
+import type { FrameSource } from '../render/frames-on-time';
 import {
+  followPlace,
   nativeWindowBox,
   paintStructuralCurves,
   paintStructuralWarmUp,
+  STRUCTURAL_WARM_TURNS,
   StructuralWarmUp,
   structuralWarmSlot,
+  structuralWarmTurns,
 } from './structure-warm-up';
 
 describe('the structural warm-up is the graphics chip’s own, as the Stream panel’s is', () => {
@@ -71,6 +76,217 @@ describe('structural warm-up exercises a repaint as well as its first raster', (
     for (let frame = 0; frame < 12; frame++) paintStructuralWarmUp(root, frame);
     expect(pen.fillRect).not.toHaveBeenCalled();
   });
+});
+
+describe('the warm-up’s window tiles follow their place in the window (review S5 of s60-motion)', () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  /** A node of a stand-in DOM: its parent, and whether a node lies in it (itself too), as Node.contains says. */
+  interface Fake {
+    parentElement: Fake | null;
+    contains: (other: unknown) => boolean;
+  }
+  const fake = (parentElement: Fake | null = null): Fake => {
+    const self: Fake = {
+      parentElement,
+      contains: (other) => {
+        for (let at = other as Fake | null; at; at = at.parentElement) if (at === self) return true;
+        return false;
+      },
+    };
+    return self;
+  };
+
+  /** The window, the document and MutationObserver, as far as followPlace uses them. */
+  function stubDom() {
+    const heard = new Map<string, unknown>();
+    vi.stubGlobal('window', {
+      addEventListener: (type: string, listener: unknown) => heard.set(type, listener),
+      removeEventListener: (type: string, listener: unknown) => {
+        if (heard.get(type) === listener) heard.delete(type);
+      },
+    });
+    // As the DOM's document does: a listener is one per type, listener and capture flag, and is removed only by the
+    // same three. An element's scroll event does not bubble: the document hears it on its way down (a capture
+    // listener), and with a listener of the other phase only its own scroll.
+    type Listener = (event: { target: unknown }) => void;
+    let listening: { type: string; listener: Listener; capture: boolean }[] = [];
+    const capture = (options: unknown) =>
+      options === true ||
+      (typeof options === 'object' &&
+        options !== null &&
+        (options as { capture?: unknown }).capture === true);
+    const doc = {
+      contains: () => true,
+      addEventListener: (type: string, listener: Listener, options?: unknown) => {
+        const one = { type, listener, capture: capture(options) };
+        if (!listening.some((l) => l.type === type && l.listener === listener && l.capture === one.capture))
+          listening.push(one);
+      },
+      removeEventListener: (type: string, listener: Listener, options?: unknown) => {
+        listening = listening.filter(
+          (l) => !(l.type === type && l.listener === listener && l.capture === capture(options)),
+        );
+      },
+    };
+    vi.stubGlobal('document', doc);
+    /** `target` scrolls. */
+    const scroll = (target: unknown) => {
+      for (const l of [...listening])
+        if (l.type === 'scroll' && (l.capture || target === doc)) l.listener({ target });
+    };
+    // As the DOM's MutationObserver does (testpins27): an observer hears a node's attribute change only if it asked
+    // for attributes (or gave a filter or old value alone) and its filter, if any, names that attribute. Unlike the
+    // DOM's, it never throws the TypeErrors observe() throws for options it refuses (nothing asked for, or a filter
+    // or old value with attributes: false), and a node observed again by the same observer adds a second entry, where
+    // the DOM replaces the first one's options: followPlace observes each ancestor once, with attributes: true.
+    const observed: { fit: () => void; nodes: unknown[] }[] = [];
+    let asked: { by: { fit: () => void }; node: unknown; names: string[] | undefined }[] = [];
+    vi.stubGlobal(
+      'MutationObserver',
+      class {
+        nodes: unknown[] = [];
+        constructor(readonly fit: () => void) {
+          observed.push(this);
+        }
+        observe(node: unknown, options: MutationObserverInit = {}) {
+          this.nodes.push(node);
+          const attributes =
+            options.attributes ??
+            (options.attributeFilter !== undefined || options.attributeOldValue !== undefined);
+          if (attributes) asked.push({ by: this, node, names: options.attributeFilter });
+        }
+        disconnect() {
+          this.nodes = [];
+          asked = asked.filter((a) => a.by !== this);
+        }
+      },
+    );
+    /** An attribute of `node` changes: each observer that asked to hear it is told, once. */
+    const change = (node: unknown, name: string) => {
+      const told = asked.filter((a) => a.node === node && (a.names?.includes(name) ?? true));
+      for (const by of new Set(told.map((a) => a.by))) by.fit();
+    };
+    return {
+      heard,
+      listening: () => listening,
+      scroll,
+      change,
+      observed: () => observed.flatMap((o) => o.nodes),
+    };
+  }
+
+  // Body-portaled, black and above the operator's panels: widening the window moves the fixed-width right column and its
+  // LIVE box, with no size or style of theirs changed, and a tile left where it was would cover the middle column.
+  it('fits again when the window is resized, and when an ancestor’s style changes, until it ends', () => {
+    const dom = stubDom();
+    const column = fake();
+    const box = fake(column);
+    const fit = vi.fn();
+    const stop = followPlace(fake(box) as unknown as HTMLElement, fit);
+    expect(dom.observed()).toEqual([box, column]);
+    const resized = dom.heard.get('resize');
+    expect(typeof resized, 'a resize listener').toBe('function');
+    if (typeof resized === 'function') (resized as () => void)();
+    expect(fit).toHaveBeenCalledOnce();
+    // An ancestor's own style changes, the column's, then the box's: the tile fits again each time. (The host's own
+    // size is heard as a style too: StructuralDrawing's ResizeObserver places the grid, every tile's ancestor, by its
+    // style; structure-warm-chain.test.ts.)
+    dom.change(column, 'style');
+    expect(fit).toHaveBeenCalledTimes(2);
+    dom.change(box, 'style');
+    expect(fit).toHaveBeenCalledTimes(3);
+    stop();
+    expect([...dom.heard.keys()]).toEqual([]);
+    expect(dom.observed()).toEqual([]);
+    expect(dom.listening()).toEqual([]);
+    dom.change(column, 'style');
+    expect(fit).toHaveBeenCalledTimes(3);
+  });
+
+  // LiveColumn's scroller (live-scroll) holds the LIVE box. It moves the box with no style, size or window changed:
+  // review S5's class of defect, T18 (A). Each way it moves, a scroll event of live-scroll's.
+  it.each([
+    ['as the column comes to stand, its own scroll given back to 0 (LiveColumn.tsx, scrolling → standing)'],
+    [
+      'as what is open stops fitting whole, the sections’ scroll carried into it (LiveColumn.tsx, wholeFits → false)',
+    ],
+    ['by the wheel'],
+  ])('fits again when the live column’s scroller scrolls %s, until it ends', () => {
+    const dom = stubDom();
+    const column = fake();
+    const liveScroll = fake(column);
+    const still = fake(liveScroll);
+    const box = fake(still);
+    const source = fake(box);
+    // A list beside it, in the same column: its scroll moves nothing that holds the tile's source.
+    const beside = fake(column);
+    const fit = vi.fn();
+    const stop = followPlace(source as unknown as HTMLElement, fit);
+    dom.scroll(liveScroll);
+    expect(fit).toHaveBeenCalledOnce();
+    dom.scroll(beside);
+    expect(fit, 'a list beside it scrolls').toHaveBeenCalledOnce();
+    stop();
+    expect(dom.listening()).toEqual([]);
+    dom.scroll(liveScroll);
+    expect(fit).toHaveBeenCalledOnce();
+  });
+});
+describe('every native Cover and drawing has its turns once the pictures are decoded (review S1 of s60-motion)', () => {
+  // The LIVE warm-up's during step, as render/WarmUp.tsx draws it: two bounded frames, a steady pass, the pictures'
+  // decode, the bounded frames the turns ask for, then two more steady passes. Its frames come every 16 ms, but for the
+  // first `late`, 120 ms each, as a GPU still making pipelines draws them: the first pass then takes more of them.
+  const turnsAfterDecode = async (late: number) => {
+    const turns = structuralWarmTurns();
+    const after: number[] = [];
+    let decoded = false;
+    let t = 0;
+    let made = 0;
+    const frame: FrameSource = (tick) => {
+      made += 1;
+      t += made <= late ? 120 : 16;
+      const at = t;
+      queueMicrotask(() => {
+        tick(at);
+      });
+      return made;
+    };
+    const each = () => {
+      const turn = turns.next();
+      if (decoded) after.push(structuralWarmSlot(turn));
+    };
+    const live = () => true;
+    const keep = () => undefined;
+    const bounded = (count: number) =>
+      new Promise<void>((ready) => {
+        drawBeforeFrames({ count, each, live, keep, ready, frame });
+      });
+    const steady = () => framesOnTime({ maxMs: 5000, each, live, keep, frame });
+    await bounded(2);
+    await steady();
+    decoded = true;
+    const more = turns.decoded(2 * (STEADY_FRAMES + 1));
+    if (more > 0) await bounded(more);
+    await steady();
+    await steady();
+    return after;
+  };
+  const cycle = Array.from({ length: STRUCTURAL_WARM_TURNS }, (_, turn) => structuralWarmSlot(turn));
+
+  it.each([0, 9, 15])(
+    'gives each its whole cycle of turns after the decode (the first %i frames late)',
+    async (late) => {
+      const after = await turnsAfterDecode(late);
+      // Copies 0 and 1 are the wide and four-three Covers, 2 the painted wide Cover at its four places, 3 to 6 the
+      // structural drawings: in C every Cover had two frames in every pass, the passes after the decode too.
+      for (let slot = 0; slot <= 6; slot++)
+        expect(
+          after.filter((seen) => seen === slot).length,
+          `copy ${String(slot)}'s frames after the decode`,
+        ).toBeGreaterThanOrEqual(cycle.filter((seen) => seen === slot).length);
+    },
+  );
 });
 
 it('keeps the native rounded image drawn through its upload and a resumed compositor pass', () => {

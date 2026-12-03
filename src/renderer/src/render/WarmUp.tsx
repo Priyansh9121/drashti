@@ -29,10 +29,15 @@ import {
   motionPieces,
 } from '../../../shared/lower-third-styles';
 import { DEFAULT_LOWER_THIRD_LOOK } from '../../../shared/lower-thirds';
-import { paintStructuralWarmUp, StructuralWarmUp, structuralWarmSlot } from '../ui/structure-warm-up';
+import {
+  paintStructuralWarmUp,
+  StructuralWarmUp,
+  structuralWarmSlot,
+  structuralWarmTurns,
+} from '../ui/structure-warm-up';
 import { engineNow, pauseClock } from './clock';
 import { deckTransitionFrame } from './transition-frame';
-import { drawBeforeFrames, framesOnTime } from './frames-on-time';
+import { drawBeforeFrames, framesOnTime, STEADY_FRAMES } from './frames-on-time';
 import { LowerThirdView } from './LowerThirdView';
 import { MediaUrls } from './media-urls';
 import { Scene } from './Scene';
@@ -1228,8 +1233,8 @@ export function WarmUp({
     // it before this step's frames would begin, so the clock it let go stays free for the show.
     if (step.phase === 'pictures' || (finished.current && step.phase !== 'settle')) return;
     let frame = 0;
-    // The existing three steady passes share their native drawing turns.
-    let uiFrame = 0;
+    // The existing three steady passes share their native drawing turns (structuralWarmTurns).
+    const turns = structuralWarmTurns();
     // False once this step is left (read through a function: the checker cannot follow the cleanup).
     const run = { live: true };
     const live = () => run.live;
@@ -1247,7 +1252,7 @@ export function WarmUp({
       const host = canvasHost.current;
       if (page === 'live' && step.phase === 'during' && tree && drawing && painted && host) {
         try {
-          const turn = uiFrame++;
+          const turn = turns.next();
           uiCopies.current = primeNativeCovers(tree, host, drawing, painted, uiCopies.current, turn);
           if (uiStructure.current) paintStructuralWarmUp(uiStructure.current, turn);
         } catch {
@@ -1300,14 +1305,17 @@ export function WarmUp({
        * Frames until they come on time (or MAX_MS): on time, all of it has been drawn (frames-on-time.ts).
        */
       const steadyFrames = () => framesOnTime({ maxMs: MAX_MS, each, live: warming, keep });
+      const boundedFrames = (count: number) =>
+        new Promise<void>((ready) => {
+          let n = 0;
+          drawBeforeFrames({ count, each: () => each(n++), live: warming, keep, ready });
+        });
       void (async () => {
         pauseClock(step.at);
         // The native image needs its upload and a resumed draw, not two compositor cache hits.
         // Two bounded frames in the existing source complete its four-frame turn; caps stay the same.
         if (page === 'live' && uiParent) {
-          await new Promise<void>((ready) => {
-            drawBeforeFrames({ count: 2, each: () => each(uiFrame), live: warming, keep, ready });
-          });
+          await boundedFrames(2);
           if (!warming()) return;
         }
         await steadyFrames();
@@ -1323,6 +1331,13 @@ export function WarmUp({
         ];
         await Promise.all(drawn.map((img) => img.decode().catch(() => undefined)));
         if (!warming()) return;
+        // The native turns start again, and make a whole cycle with the pictures decoded: bounded frames before the two
+        // steady passes, as many as those would lack at their quickest (frames-on-time.ts); caps stay the same.
+        const more = turns.decoded(2 * (STEADY_FRAMES + 1));
+        if (page === 'live' && uiParent && more > 0) {
+          await boundedFrames(more);
+          if (!warming()) return;
+        }
         await steadyFrames();
         if (!warming()) return;
         // A moment on: every change drawn again in part, as a show's next frame is.

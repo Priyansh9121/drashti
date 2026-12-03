@@ -566,9 +566,11 @@ const borders = {
 const unsupported = () => { throw new Error('This legacy component fixture does not mount that global dialog'); };
 const run = (action) => { void runAction(action, { openScreens: unsupported, showKeys: unsupported }); };
 const platform = ${JSON.stringify(process.platform)};
+// The middle's stand-in is a main, as the operator window's is (operator/Middle.tsx): in Depth a middle whose main is
+// its inner viewport keeps no pr-1 (styles/look-depth.css, depthbudget U03), so a div there kept 4 px the window does not.
 const tree = <div data-legacy-columns-slot="" style={{position:'absolute',display:'flex',flexDirection:'column',
   top:inset.top-borders.top, right:inset.right-borders.right, bottom:inset.bottom-borders.bottom, left:inset.left-borders.left}}>
-  <Columns left={<div className="flex min-h-0 flex-1"/>} middle={<div className="flex min-h-0 flex-1"/>}
+  <Columns left={<div className="flex min-h-0 flex-1"/>} middle={<main className="flex min-h-0 flex-1"/>}
     right={<LiveColumn still={<>
       <LivePreview/><NextBack platform={platform} run={run}/>
       <PlayingBars className="px-3 pt-2" under={<><VideoCueStrip/><LiveZoomControls/></>}/>

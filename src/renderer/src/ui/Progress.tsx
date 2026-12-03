@@ -1,5 +1,6 @@
 import type { DataAttributes } from './cx';
 import { cx } from './cx';
+import './progress-forced-colors.css';
 
 /**
  * How far a long task has got (0 to 1), with what it is. `decorative` when words
@@ -23,7 +24,12 @@ export function Progress({
         'aria-valuenow': percent,
       };
   return (
-    <div className={cx('h-1.5 overflow-hidden rounded-full bg-panel-3', className)} {...aria} {...data}>
+    <div
+      data-progress=""
+      className={cx('h-1.5 overflow-hidden rounded-full bg-panel-3', className)}
+      {...aria}
+      {...data}
+    >
       <div className="h-full rounded-full bg-accent transition-[width]" style={{ width: `${percent}%` }} />
     </div>
   );

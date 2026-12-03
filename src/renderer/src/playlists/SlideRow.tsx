@@ -16,7 +16,7 @@ import { OversetMark, OversetWatch } from '../render/measure';
 import { Badge, LiveDot, MissingBadge } from '../ui/Badge';
 import { rowPointer } from './point-ahead';
 import { PreparingMark, preparingWords } from './PreparingMark';
-import { rowBodyProps, type RowHandlers, type SlideRowBodyProps } from './slide-row-body';
+import { givenHandlers, rowBodyProps, type RowHandlers, type SlideRowBodyProps } from './slide-row-body';
 import { cx } from '../ui/cx';
 import { AlertTriangle, Music, Video } from '../ui/icons';
 import { useInputNamed } from '../video-inputs/video-inputs-store';
@@ -165,10 +165,12 @@ export interface SlideRowProps {
 }
 
 /**
- * The row keeps its handlers for its whole life, each calling the parent's latest, and its body draws again only when
- * what it shows changed (responsiveness, owner's item 7: slide-row-body.ts).
+ * The row's shell draws again at each of its parent's draws, since the parent's handlers are new each time: a cheap
+ * draw, one ref write and the body's props. The shell keeps its own handlers for its whole life, each calling the
+ * parent's latest, so its memoised body (SlideRowBody) draws again only when what it shows changed (responsiveness,
+ * owner's item 7: slide-row-body.ts; backlog N28).
  */
-export const SlideRow = memo(function SlideRow(props: SlideRowProps) {
+const KeptSlideRow = memo(function SlideRow(props: SlideRowProps) {
   const latest = useRef(props);
   useLayoutEffect(() => {
     latest.current = props;
@@ -212,7 +214,40 @@ export const SlideRow = memo(function SlideRow(props: SlideRowProps) {
   return <SlideRowBody {...rowBodyProps(props, handlers)} />;
 });
 
-const SlideRowBody = memo(function SlideRowBody({
+const SlideRowBody = memo(function SlideRowBody(body: SlideRowBodyProps) {
+  return useRowBody(body);
+});
+
+/**
+ * Tests only (the first-mount A/B, row-path-test.ts; never drawn otherwise): alpha.25's row, one component that
+ * takes its parent's handlers as given and draws itself, with no shell. Its row is today's, from the same code.
+ */
+const PlainSlideRow = memo(function SlideRowPlain(props: SlideRowProps) {
+  return useRowBody(rowBodyProps(props, givenHandlers(props)));
+});
+
+/** Which row the parents draw: today's ('kept'), or alpha.25's ('plain', a test's only). */
+export type RowPath = 'kept' | 'plain';
+
+/**
+ * A slide's row, as Middle and OpenPlaylist draw it. Today's row; a test switch alone (row-path-test.ts, under
+ * DRASHTI_TEST_ROW_PATH, never in an installed Drashti) can have it be alpha.25's, to time both in one window. An ES
+ * module's live binding: the parents read it at each draw, so neither row is wrapped in anything for the other.
+ */
+export let SlideRow = KeptSlideRow;
+
+/** Tests only: which row the parents draw from now on (rows already drawn stay as they are until they go). */
+export function setRowPath(path: RowPath): void {
+  SlideRow = path === 'plain' ? PlainSlideRow : KeptSlideRow;
+}
+
+/** Which row the parents draw now. */
+export function rowPath(): RowPath {
+  return SlideRow === PlainSlideRow ? 'plain' : 'kept';
+}
+
+/** A slide row's markup and effects: today's row draws them in its body, alpha.25's (tests only) in itself. */
+function useRowBody({
   number,
   label,
   line,
@@ -358,4 +393,4 @@ const SlideRowBody = memo(function SlideRowBody({
       </button>
     </li>
   );
-});
+}

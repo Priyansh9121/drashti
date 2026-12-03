@@ -194,7 +194,7 @@ describe('the Chat QR', () => {
     expect(service.status().chatInvite).toBeNull();
   });
 
-  it('stops when the operator stops it, and after ten wrong codes; a pairing code still works beside it', () => {
+  it('stops when the operator stops it, never after wrong codes (security NET-5); a pairing code still works beside it', () => {
     const { service } = setup();
     const code = invite(service);
     expect(service.endChatInvite()).toMatchObject({ ok: true });
@@ -209,8 +209,11 @@ describe('the Chat QR', () => {
     const wrong = again === '000000' ? '111111' : '000000';
     for (let i = 0; i < 10; i++)
       expect(service.pair(wrong, `10.0.0.${String(i)}`)).toMatchObject({ ok: false });
-    expect(service.pair(again, PHONE)).toMatchObject({ ok: false });
-    expect(service.status().chatInvite).toBeNull();
+    // Ten wrong codes leave the Chat QR shown (the lead's NET-5 ruling, alpha.27): a phone that scans it still joins.
+    expect(service.status().chatInvite?.code).toBe(again);
+    expect(scan(service, again, '10.0.0.99').device.kind).toBe('chat');
+    expect(service.endChatInvite()).toMatchObject({ ok: true });
+    expect(service.pair(again, PHONE)).toEqual({ ok: false, status: 410, message: CHAT_REFUSAL.ended });
   });
 
   it('takes at most CHAT_PEOPLE_MAX chat phones a day, and says so in plain words', () => {
@@ -534,5 +537,25 @@ describe('the log', () => {
       expect(line).not.toMatch(/secret/iu);
       expect(line).not.toContain('Person ');
     }
+  });
+});
+
+describe('security NET-5 (alpha.27, X15): a wrong code counts against the offered pairing code only', () => {
+  it('a loop of wrong codes never ends the Chat QR; the offered pairing code is still dropped after ten', () => {
+    const { service } = setup();
+    const code = invite(service);
+    const offered = service.startPairing('remote', 'Placeholder phone');
+    if (!offered.ok || !offered.status.pairing) throw new Error('no code');
+    const pairing = offered.status.pairing.code;
+    // Six digits that are neither code (made up).
+    const wrong = ['000000', '111111', '222222'].find((c) => c !== code && c !== pairing) ?? '';
+    for (let i = 0; i < 25; i++)
+      expect(service.pair(wrong, `10.0.5.${String(i)}`)).toMatchObject({ ok: false, status: 403 });
+    // The offered code went at its tenth wrong try, as before.
+    expect(service.status().pairing).toBeNull();
+    expect(service.pair(pairing, PHONE)).toMatchObject({ ok: false });
+    // The Chat QR the hall was shown is still shown, and a phone that scans it still joins.
+    expect(service.status().chatInvite?.code).toBe(code);
+    expect(scan(service, code, '10.0.5.200').device.kind).toBe('chat');
   });
 });

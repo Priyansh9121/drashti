@@ -57,6 +57,11 @@ export class WallpaperRepo {
     return row ? this.fromRow(row, this.picturesOf([id]).get(id) ?? []) : null;
   }
 
+  /** Writes of the library's, this one's and others' (settings), kept together or not at all (pairsafe27 PS6). */
+  together<T>(work: () => T): T {
+    return this.db.transaction(work)();
+  }
+
   /** A new one at the end of the list, of these pictures in order: its id. */
   create(
     name: string,

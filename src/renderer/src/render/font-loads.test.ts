@@ -1,8 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { LOWER_THIRD_FONT_CHOICES } from '../../../shared/lower-third-fonts';
 import type { TextElement, TextRun } from '../../../shared/model';
-import { facesChange, familiesIn, fontFamilyFor } from './fonts';
-import { textFontLists } from './SlideView';
+import { facesChange, familiesIn, fontFamilyFor, textFontLists } from './fonts';
 
 /*
  * A text box measured where it is drawn (a thumbnail's, the slide editor's) draws and measures its words again when a

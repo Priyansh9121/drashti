@@ -90,13 +90,58 @@ export function nativeWindowBox(
   return { left, top, width: 224 * scale, height: 128 * scale };
 }
 
+/** Turns in the structural warm-up's cycle: three native Covers (the painted one at four places), then four drawings. */
+export const STRUCTURAL_WARM_TURNS = 22;
+
 /** Three native Covers, then four native drawings; the image remains through upload and reuse. */
 export function structuralWarmSlot(frame: number): number {
-  const at = frame % 22;
+  const at = frame % STRUCTURAL_WARM_TURNS;
   // The painted wide Cover occupies four pairs: part-way/fully in, whole/half a device pixel over.
   if (at < 4) return Math.floor(at / 2);
   if (at < 12) return 2;
   return Math.min(6, 3 + Math.floor((at - 12) / 2));
+}
+
+/**
+ * The LIVE warm-up's native drawing turns through its during step (render/WarmUp.tsx), one a drawn frame, counted across
+ * its frames. They start again at the pictures' decode: `decoded(after)`, with at least `after` frames still to come, says
+ * how many bounded frames to draw before them so that the turns after the decode make one whole cycle at the least.
+ * Every native Cover and drawing then has its turns with the pictures decoded, as in C every Cover had its own in every
+ * steady pass, however many frames the first pass took (review S1 of s60-motion).
+ */
+export function structuralWarmTurns(): { next: () => number; decoded: (after: number) => number } {
+  let turn = 0;
+  return {
+    next: () => turn++,
+    decoded: (after) => {
+      turn = 0;
+      return Math.max(0, STRUCTURAL_WARM_TURNS - after);
+    },
+  };
+}
+
+/**
+ * Calls `fit` whenever what places `node` in the window can have changed: an ancestor's own style, the window's size,
+ * or an ancestor's scroll. A wider window moves the fixed-width right column and its LIVE box with neither their size
+ * nor a style changed, and a body-portaled tile left behind would lie black over the middle column (review S5 of
+ * s60-motion). So does a scroll of the live column's scroller (LiveColumn's live-scroll): by the wheel, or as the
+ * column comes to stand or stops (its scroll given back to 0, or the sections' scroll carried into it). Returns its end.
+ */
+export function followPlace(node: HTMLElement, fit: () => void): () => void {
+  const changed = new MutationObserver(fit);
+  for (let parent = node.parentElement; parent; parent = parent.parentElement)
+    changed.observe(parent, { attributes: true, attributeFilter: ['style'] });
+  window.addEventListener('resize', fit);
+  // An element's scroll does not bubble, so the document hears it on its way down; only what holds `node` moves it.
+  const scrolled = (event: Event) => {
+    if ((event.target as Node | null)?.contains(node)) fit();
+  };
+  document.addEventListener('scroll', scrolled, { capture: true, passive: true });
+  return () => {
+    changed.disconnect();
+    window.removeEventListener('resize', fit);
+    document.removeEventListener('scroll', scrolled, { capture: true });
+  };
 }
 
 /** Shares the existing warm-up pulse; the other opaque copies cannot occlude this turn's drawing. */
@@ -227,11 +272,9 @@ function Picture() {
     };
     fit();
     nativePictures.set(source, paint);
-    const changed = new MutationObserver(fit);
-    for (let parent = source.parentElement; parent; parent = parent.parentElement)
-      changed.observe(parent, { attributes: true, attributeFilter: ['style'] });
+    const stop = followPlace(source, fit);
     return () => {
-      changed.disconnect();
+      stop();
       nativePictures.delete(source);
     };
   }, [picture]);
@@ -527,12 +570,10 @@ function StructuralDrawing({ rootRef }: { rootRef?: RefObject<HTMLDivElement | n
     paintStructuralWarmUp(host, 0);
     const resized = new ResizeObserver(fit);
     resized.observe(host);
-    const changed = new MutationObserver(fit);
-    for (let parent = host.parentElement; parent; parent = parent.parentElement)
-      changed.observe(parent, { attributes: true, attributeFilter: ['style'] });
+    const stop = followPlace(host, fit);
     return () => {
       resized.disconnect();
-      changed.disconnect();
+      stop();
     };
   }, [root]);
   return (

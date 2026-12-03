@@ -1,4 +1,4 @@
-import { mkdirSync, renameSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, rmSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { z } from 'zod';
 import {
@@ -10,7 +10,7 @@ import {
   type AccessGrant,
   type AccessMode,
 } from '../../shared/access-protocol';
-import { readStateTwice, type StateRead } from '../state-file';
+import { readStateTwice, type StateRead, writePrivateState } from '../state-file';
 
 /*
  * This computer's way in (Session 54, E1): the Gmail, the grant and the secret the list gave when its token
@@ -143,9 +143,7 @@ export class AccessStore {
   save(value: StoredAccess): void {
     const checked = storedSchema.parse(value);
     mkdirSync(dirname(this.file), { recursive: true });
-    const temp = `${this.file}.writing`;
-    writeFileSync(temp, JSON.stringify(checked, null, 2), { mode: 0o600 });
-    renameSync(temp, this.file);
+    writePrivateState(this.file, JSON.stringify(checked, null, 2));
     this.kept = checked;
   }
 

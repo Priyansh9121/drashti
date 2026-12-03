@@ -1,5 +1,7 @@
-import { existsSync, readFileSync, renameSync } from 'node:fs';
+import { existsSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
+import { rm, writeFile } from 'node:fs/promises';
 import { basename, dirname, extname, join } from 'node:path';
+import { setTimeout as wait } from 'node:timers/promises';
 import { fileStamp } from '../shared/format';
 
 /*
@@ -47,7 +49,8 @@ export function readState<T>(file: string, parse: (raw: unknown) => T | null): S
 }
 
 const pause = (ms: number) => {
-  // Synchronous on purpose, and only when a file failed to read: these files are read at the start.
+  // Synchronous on purpose, on Main's thread: a file that failed to read is read once more (at the start), and a
+  // private save waits through a moment's Windows lock (throughLock), 350 ms at the very most for one save.
   Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms);
 };
 
@@ -61,6 +64,99 @@ export function readStateTwice<T>(
   if (first.status === 'ok' || first.status === 'missing') return first;
   pause(retryMs);
   return readState(file, parse);
+}
+
+/**
+ * What a Windows PC answers while something else holds a file for a moment (its antivirus or search indexer reading
+ * one just written, a backup tool): EBUSY, EPERM or EACCES (codex win27 WIN27-2). One such answer made a whole private
+ * save fail. Removing what is beside the file and moving it into place are each tried again after each of these
+ * waits, and then the error stands: 175 ms more at the very worst for a step, so 350 ms for a save's two steps, on
+ * Main's thread too (pause; lead 14:0x on reviewer27's NIT-1). The chat's own move into place waits the same
+ * (renameThroughLock). Any other error stands at once, and on any other system these are not a moment's lock (a
+ * permission, a folder in use): nothing is tried again.
+ */
+const LOCK_WAITS_MS = [25, 50, 100];
+const heldForAMoment = (error: unknown) =>
+  process.platform === 'win32' &&
+  ['EBUSY', 'EPERM', 'EACCES'].includes((error as NodeJS.ErrnoException).code ?? '');
+
+/** `step`, tried again after each of LOCK_WAITS_MS while a Windows lock holds it (on Main's thread: it waits there). */
+function throughLock(step: () => void): void {
+  for (const ms of LOCK_WAITS_MS) {
+    try {
+      step();
+      return;
+    } catch (error) {
+      if (!heldForAMoment(error)) throw error;
+      pause(ms);
+    }
+  }
+  step();
+}
+
+/** `step`, once: a lock's answer stands at once. */
+const once = (step: () => void) => {
+  step();
+};
+
+/** renameSync, through a moment's Windows lock (throughLock): on Main's thread, and it waits there. */
+export function renameThroughLock(from: string, to: string): void {
+  throughLock(() => {
+    renameSync(from, to);
+  });
+}
+
+/** throughLock, off Main's thread (the day's chat; the remembered Wi-Fi details, F4: wifi-credential-store.ts). */
+export async function throughLockLater(step: () => Promise<void>): Promise<void> {
+  for (const ms of LOCK_WAITS_MS) {
+    try {
+      await step();
+      return;
+    } catch (error) {
+      if (!heldForAMoment(error)) throw error;
+      await wait(ms);
+    }
+  }
+  await step();
+}
+
+/**
+ * Write a state file that holds a secret (the security audit's SEC-3, X08): whole (written beside it, then moved into
+ * place) and readable by this computer's user only. A write's mode sets only a file it makes, so a file already at
+ * `beside` (left by a power cut between the two steps, or by a data folder copied without its modes) kept its own,
+ * wider mode, took the secret and carried both into place, and a link there had the secret written wherever it
+ * pointed. Whatever is there goes first, and the write makes its own file ('wx'), owner-only before a byte of the
+ * secret is in it. The move keeps that file and its mode, so nothing needs setting after it. On Windows the mode is
+ * only the read-only flag: the data folder's own permissions (the user's %APPDATA%) decide. The write is flushed to
+ * the disk before the move, which could otherwise reach it first: a power cut then leaves the old file or the whole
+ * new one, never a short one (a short identity.json means pairing every node again; a short key-store file loses
+ * every other profile's key). Only a file with no secret, written often on Main's thread, leaves that out
+ * (`flush: false`: a node's last picture, up to once a second during a show). That one never waits through a moment's
+ * Windows lock either: losing one costs nothing, the next is a second away, and Main must not stall during a show.
+ */
+export function writePrivateState(
+  file: string,
+  text: string,
+  { beside = `${file}.writing`, flush = true }: { beside?: string; flush?: boolean } = {},
+): void {
+  const through = flush ? throughLock : once;
+  through(() => {
+    rmSync(beside, { force: true });
+  });
+  writeFileSync(beside, text, { mode: 0o600, flag: 'wx', flush });
+  through(() => {
+    renameSync(beside, file);
+  });
+}
+
+/**
+ * writePrivateState's first step off Main's thread (the day's chat: a Windows PC's antivirus can hold a write), for a
+ * caller that moves `beside` into place itself: whatever is there goes first, and the write makes its own file,
+ * owner-only before a byte is in it, and is on the disk before it is moved.
+ */
+export async function writePrivateBeside(beside: string, text: string): Promise<void> {
+  await throughLockLater(() => rm(beside, { force: true }));
+  await writeFile(beside, text, { mode: 0o600, flag: 'wx', flush: true });
 }
 
 /**

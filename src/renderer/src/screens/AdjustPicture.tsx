@@ -24,6 +24,7 @@ import { Redo2, RotateCcw, Undo2 } from '../ui/icons';
 import { Notice } from '../ui/Notice';
 import { Checkbox } from '../ui/Toggle';
 import { screensAction, useScreens } from './screens-store';
+import './adjust-picture-forced-colors.css';
 
 /*
  * Adjust the picture… (x27, the owner's Q-x27-3 A): one screen's output scaling and corner-pin, and its ramps when it

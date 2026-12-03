@@ -1,5 +1,6 @@
+import { familiesIn, familyKey, STUDIO_FAMILIES } from '../../../shared/font-families';
 import { fontChoice, LOWER_THIRD_FONTS } from '../../../shared/lower-third-fonts';
-import type { Lang } from '../../../shared/model';
+import type { Lang, TextElement } from '../../../shared/model';
 
 export const BUNDLED_FAMILIES = ['Noto Sans', 'Noto Sans Gujarati', 'Noto Sans Devanagari'] as const;
 export const BUNDLED_WEIGHTS = [400, 500, 700] as const;
@@ -88,25 +89,11 @@ export function preloadFonts(): Promise<void> {
   return loading;
 }
 
-/** A family as a font-family list names it and as a loaded face (FontFace.family) does: unquoted, in lower case. */
-function familyKey(name: string): string {
-  return name
-    .trim()
-    .replace(/^["']|["']$/gu, '')
-    .trim()
-    .toLowerCase();
-}
-
-/** The families named in CSS font-family lists (fontFamilyFor's), each as familyKey gives it. */
-export function familiesIn(lists: readonly string[]): ReadonlySet<string> {
-  const families = new Set<string>();
-  for (const list of lists)
-    for (const name of list.split(',')) {
-      const key = familyKey(name);
-      if (key !== '') families.add(key);
-    }
-  return families;
-}
+/**
+ * The families named in CSS font-family lists (fontFamilyFor's) and the Lower Thirds studio's own, each as familyKey
+ * gives it: in shared/font-families.ts, with no DOM, so the Node side reads a list as this does (r03-refits N2).
+ */
+export { familiesIn, STUDIO_FAMILIES };
 
 /**
  * Whether faces that have just loaded (a `loadingdone` event's) can change words drawn in these families: only a face
@@ -119,5 +106,32 @@ export function facesChange(
 ): boolean {
   return (
     faces === undefined || faces.length === 0 || faces.some((face) => families.has(familyKey(face.family)))
+  );
+}
+
+/**
+ * Every CSS font-family list a text box's words can be drawn in (fontFamilyFor's, as textBoxStyle, runStyle and a
+ * bullet's marker give them): its own font's, each run's and each bullet's. A language only orders the bundled fonts
+ * each list ends in (or leaves some out), so each is taken with no language's, which has them all.
+ */
+export function textFontLists(el: TextElement): string[] {
+  const named = new Set<string | null>([el.style.fontFamily]);
+  for (const run of el.runs ?? []) {
+    named.add(run.font ?? el.style.fontFamily);
+    if (run.paragraph?.bulletFont !== undefined) named.add(run.paragraph.bulletFont);
+  }
+  return [...named].map((family) => fontFamilyFor(family, null));
+}
+
+/**
+ * Whether faces that have just loaded are the studio's alone. Words drawn only in Drashti's own fonts (the bundled
+ * Noto, the window's own) cannot change at those. An arrival that names no face (a plain Event, as a test sends)
+ * could be any, so it is not; nor is one that names any other face.
+ */
+export function studioOnly(faces: readonly { readonly family: string }[] | undefined): boolean {
+  return (
+    faces !== undefined &&
+    faces.length > 0 &&
+    faces.every((face) => STUDIO_FAMILIES.has(familyKey(face.family)))
   );
 }

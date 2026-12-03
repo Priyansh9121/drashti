@@ -11,6 +11,9 @@ import { printPage, type PrintPage } from './manual-print';
  * page prints. The hidden window is a stand-in here (Electron's own is proven by manual.spec.ts and the print specs).
  */
 
+// What the printing window's session is told to do on its events. Kept here, not in a mock's record: that session is
+// made once, by whichever test prints first.
+const printingListeners = vi.hoisted(() => [] as [string, (event: { preventDefault(): void }) => void][]);
 const { makeWindow, fromPartition } = vi.hoisted(() => ({
   makeWindow: vi.fn(function Window() {
     return {
@@ -29,7 +32,9 @@ const { makeWindow, fromPartition } = vi.hoisted(() => ({
     webRequest: { onBeforeRequest: vi.fn() },
     setPermissionCheckHandler: vi.fn(),
     setPermissionRequestHandler: vi.fn(),
-    on: vi.fn(),
+    on: (name: string, listener: (event: { preventDefault(): void }) => void) => {
+      printingListeners.push([name, listener]);
+    },
   })),
 }));
 
@@ -62,4 +67,13 @@ it('prints the next page after one whose temporary folder could not be taken awa
   const next = await printPage(page());
   expect(next).toEqual({ ok: true, pdf: Buffer.from('%PDF-placeholder') });
   expect(makeWindow).toHaveBeenCalledTimes(2);
+});
+
+it('refuses every download in its printing window’s session: its own rule, beside the one every session starts with (security ELEC-4)', async () => {
+  await printPage(page());
+  const refusals = printingListeners.filter(([name]) => name === 'will-download');
+  expect(refusals).toHaveLength(1);
+  const preventDefault = vi.fn();
+  refusals[0]?.[1]({ preventDefault });
+  expect(preventDefault).toHaveBeenCalledOnce();
 });

@@ -1,4 +1,3 @@
-import { utilityProcess } from 'electron';
 import { join } from 'node:path';
 import type {
   DiagnosticsTextJob,
@@ -8,6 +7,7 @@ import type {
   ReportFilesJob,
   ReportFilesMade,
 } from './report-files';
+import { forkUtility } from '../utility-fork';
 
 /*
  * One report's files from the report worker (report-worker.ts, x49): a utility process started for the job and stopped
@@ -42,7 +42,7 @@ function inWorker<T extends { ok: boolean }>(
   notMade = NOT_MADE,
 ): Promise<T> {
   return new Promise((resolve) => {
-    const child = utilityProcess.fork(reportWorkerPath(), [], {
+    const child = forkUtility(reportWorkerPath(), [], {
       serviceName: 'Drashti report',
       stdio: 'ignore',
     });

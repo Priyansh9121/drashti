@@ -92,6 +92,7 @@ export function writeVideoInputs(
   const file = join(userData, VIDEO_INPUTS_FILE);
   const kept = inputs.map(({ id, name, device, fit }) => ({ id, name, device, fit }));
   const body = chosen === null ? { version: 1, inputs: kept } : { version: 1, inputs: kept, chosen };
-  writeFileSync(`${file}.writing`, JSON.stringify(body, null, 2));
+  // On the disk before the move: a power cut leaves the old file or the whole new one (pairsafe27 SHOULD-5).
+  writeFileSync(`${file}.writing`, JSON.stringify(body, null, 2), { flush: true });
   renameSync(`${file}.writing`, file);
 }

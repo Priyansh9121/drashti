@@ -3,6 +3,7 @@ import { existsSync, mkdirSync, renameSync, rmSync, statSync } from 'node:fs';
 import { constants, setPriority } from 'node:os';
 import { join } from 'node:path';
 import { ffmpegEnv } from '../stream/worker/ffmpeg-env';
+import { letGo } from '../system/let-go';
 import { libraryInput } from '../media/ffmpeg-input';
 
 /*
@@ -44,9 +45,19 @@ export class PreviewMaker {
     if (!this.ffmpeg || this.queue.length >= QUEUE_MAX) return Promise.resolve(null);
     const made = new Promise<string | null>((resolve) => {
       this.queue.push(async () => {
-        resolve(await this.make(source, file));
+        // A preview that cannot be made at all (its folder refused: EACCES, ENOSPC, a cache folder that is not
+        // there; FFmpeg refused before it starts) is unavailable: its request ends and lets go of its place, and the
+        // queue goes on to the next (robust27 R27-5). Left to fail, the request waited for ever and the queue stopped.
+        try {
+          resolve(await this.make(source, file));
+        } catch {
+          resolve(null);
+        }
       });
-      void this.drain();
+      // Started, not waited for: should it ever fail, it is caught here (robust27 R27-5), never left to fail uncaught
+      // and end the network worker, every phone with it. Each job settles its own request; the next request drains
+      // whatever is left.
+      void this.drain().catch(() => undefined);
     }).finally(() => this.pending.delete(mediaId));
     this.pending.set(mediaId, made);
     return made;
@@ -94,7 +105,11 @@ export class PreviewMaker {
       } catch {
         // Not allowed here: it runs at normal priority.
       }
-      const timer = setTimeout(() => child.kill(), TIMEOUT_MS);
+      // Too long: let go (asked to end, then killed 3 s later if it has not gone: robust27 R27-1), so its exit
+      // settles this whatever it was stuck in.
+      const timer = setTimeout(() => {
+        letGo(child);
+      }, TIMEOUT_MS);
       child.on('error', () => {
         clearTimeout(timer);
         resolve(null);

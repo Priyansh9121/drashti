@@ -49,6 +49,9 @@ function run(
       clearTimeout(timer);
       resolve({ code, out });
     });
+    // n4's sweep, CRASH 5 (alpha.27): a program that did not start, or ended at once, breaks this pipe (EPIPE). Its
+    // 'error' or 'close' above already says how the check went.
+    child.stdin.on('error', () => undefined);
     child.stdin.end(stdin ?? '');
   });
 }

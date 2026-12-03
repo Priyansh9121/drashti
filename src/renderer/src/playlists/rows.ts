@@ -1,4 +1,4 @@
-import type { PresentationDoc } from '../../../shared/library';
+import type { PresentationDoc, SlideInfo } from '../../../shared/library';
 import type { RenderSlide } from '../../../shared/model';
 import { itemPlayOrder, type OrderedSlide, playOrder } from '../../../shared/order';
 import type { PlaylistItemInfo } from '../../../shared/playlists';
@@ -130,8 +130,66 @@ function keptOrder(item: GroupItem, doc: PresentationDoc): ReturnType<typeof ite
   const had = byItem.get(item);
   if (had) return had;
   const order = itemOrder(item, doc);
-  byItem.set(item, order);
-  return order;
+  const kept = { arrangementId: order.arrangementId, slides: order.slides.map(keptAt) };
+  byItem.set(item, kept);
+  return kept;
+}
+
+/**
+ * Each row's `at` kept as it was (alpha.27 F3b): SlideRow's body is memoised on it, and an order built afresh (its
+ * presentation read again with one slide changed, or its item changed in what its rows do not show) gave every row a
+ * new one, so every body drew again. An `at` with the very same slide, at the same place, in the same run of the same
+ * group (its name and colour too), is the one made for it before. Below a slide put in or taken out each place moved
+ * on, so those rows draw again: their numbers and names did change. Held by the slide, weakly: a presentation let go
+ * of (the library's, a playlist's) takes its rows' `at`s with it. Every part of an `at` is compared: AT_SAME names
+ * each, and the build fails for one it leaves out (ui3's review of F3b, NIT 1).
+ */
+const madeAts = new WeakMap<SlideInfo, OrderedSlide[]>();
+/** The most places one slide keeps an `at` for: a chorus sung this many times, over every list that shows it. */
+const ATS_PER_SLIDE = 64;
+
+/** How a part is told the same as before. */
+type Same<T> = (was: T, now: T) => boolean;
+/** A test for each part of a T, none left out: a part added to T fails the build until it is named. */
+type PartsSame<T> = { readonly [K in keyof T]-?: Same<T[K]> };
+function isSame<T>(was: T, now: T): boolean {
+  return was === now;
+}
+function partsSame<T extends object>(parts: PartsSame<T>, was: T, now: T): boolean {
+  return (Object.keys(parts) as (keyof T)[]).every((k) => parts[k](was[k], now[k]));
+}
+const GROUP_SAME = { id: isSame, name: isSame, color: isSame } satisfies PartsSame<OrderedSlide['group']>;
+const AT_SAME = {
+  slide: isSame,
+  position: isSame,
+  occurrence: isSame,
+  group: (was, now) => partsSame<OrderedSlide['group']>(GROUP_SAME, was, now),
+} satisfies PartsSame<OrderedSlide>;
+
+function keptAt(at: OrderedSlide): OrderedSlide {
+  const made = madeAts.get(at.slide) ?? [];
+  const same = made.find((was) => partsSame<OrderedSlide>(AT_SAME, was, at));
+  if (same) return same;
+  made.push(at);
+  if (made.length > ATS_PER_SLIDE) made.shift();
+  madeAts.set(at.slide, made);
+  return at;
+}
+
+/**
+ * A slide row's key, React's and Find's: its slide in its group's run, never its place in the order (alpha.27 F3). Keyed
+ * by place, a slide put in near the top handed every row below it its neighbour's slide, and each drew its picture
+ * again; keyed by the slide, each row keeps its own. A slide an item's own order names twice in one run is told apart
+ * by its count there.
+ */
+function slideKeys(owner: string, slides: readonly OrderedSlide[]): string[] {
+  const seen = new Map<string, number>();
+  return slides.map((at) => {
+    const key = `${owner}/${at.group.id}/${String(at.occurrence)}/${at.slide.id}`;
+    const times = seen.get(key) ?? 0;
+    seen.set(key, times + 1);
+    return times === 0 ? key : `${key}#${String(times)}`;
+  });
 }
 
 /** A presentation's slides as rows, in an order, numbered on from `from`. */
@@ -144,11 +202,12 @@ function slideRows(
   from: number,
   hidden: boolean,
 ): Extract<MiddleRow, { kind: 'slide' }>[] {
+  const keys = slideKeys(item?.id ?? doc.id, order.slides);
   return order.slides.map((at, i) => {
     const before = order.slides[i - 1];
     return {
       kind: 'slide',
-      key: `${item?.id ?? doc.id}/${String(at.position)}`,
+      key: keys[i] ?? `${item?.id ?? doc.id}/${String(at.position)}`,
       item,
       index,
       presentationId: doc.id,
@@ -205,7 +264,9 @@ export function playlistRows(
 /**
  * A Repeat Slides playlist's rows (Session 26d): its steps come from the playlist's own presentation (`doc`, the
  * engine's `repeat:<id>`), each presentation's under its name; a picture is a row of its own. A click on a step starts
- * it going round from there.
+ * it going round from there. A step's row is keyed by the step's name, which main gives by its slide (alpha.27 F3c),
+ * so a slide put in or taken out leaves every other row its own; and its `at` is kept as it was, so a body draws again
+ * only when what it shows changed (the steps read again with one slide's words changed, or another presentation's).
  */
 export function repeatRows(
   items: readonly PlaylistItemInfo[],
@@ -221,7 +282,7 @@ export function repeatRows(
       rows.push({ kind: 'item', key: item.id, item, index, number });
       return;
     }
-    const steps = order?.slides.filter((s) => s.group.id === item.id) ?? [];
+    const steps = order?.slides.filter((s) => s.group.id === item.id).map(keptAt) ?? [];
     const isFolded = folded.has(item.id);
     const name = groupName(item, null);
     rows.push({
@@ -236,7 +297,7 @@ export function repeatRows(
     steps.forEach((at, i) => {
       rows.push({
         kind: 'slide',
-        key: `${item.id}/${String(i)}`,
+        key: at.slide.id,
         item,
         index,
         presentationId: doc?.id ?? '',
@@ -255,7 +316,8 @@ export function repeatRows(
 
 /** The library's chosen presentation as rows, with no playlist open: a slide a row, numbered from 1. */
 export function presentationRows(doc: PresentationDoc, arrangementId: string | null): MiddleRow[] {
-  return slideRows(doc, null, -1, playOrder(doc, arrangementId), doc.name, 1, false);
+  const order = playOrder(doc, arrangementId);
+  return slideRows(doc, null, -1, { ...order, slides: order.slides.map(keptAt) }, doc.name, 1, false);
 }
 
 /** Every numbered row, in order: what a typed number puts up. */

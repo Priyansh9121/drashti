@@ -1,35 +1,56 @@
 import { spawnSync } from 'node:child_process';
-import { copyFileSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { copyFileSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { IMAGE_EXTENSIONS, VIDEO_EXTENSIONS } from '../../shared/media';
+import type { MediaInfo } from '../convert/plan';
+import { readInfo } from '../convert/read-info';
 import { measureMotion } from '../import/deck/cut';
 import { PreviewMaker } from '../network/previews';
 import { renditionArgs, RenditionMaker } from '../network/renditions';
 import { ffmpegHere, testFfmpeg } from '../testing/ffmpeg-here';
-import { libraryInput, PICTURE_READERS, VIDEO_READERS } from './ffmpeg-input';
+import {
+  type LibraryKind,
+  libraryInput,
+  PICTURE_READERS,
+  SOUND_READERS,
+  VIDEO_READERS,
+} from './ffmpeg-input';
 
 /*
- * What FFmpeg may read a library file as (security NET-12 / PROC-4): only as a picture or a video of the kinds
- * Drashti takes, never as a list of other files (concat…), which would have the phones' previews and the devices'
- * pictures show another file on this computer. Every extension Drashti takes is still read: a sample of each, made
- * here (by the FFmpeg under test, the HEIC fixture, or by hand where a build may have no encoder for it).
+ * What FFmpeg may read a library file as (security NET-12 / PROC-4): only as a picture, a video or a sound of the
+ * kinds Drashti takes, never as a list of other files (concat…), which would have the phones' previews and the
+ * devices' pictures show another file on this computer. Every picture and video extension Drashti takes is still
+ * read: a sample of each, made here (by the FFmpeg under test, the HEIC fixture, or by hand where a build may have no
+ * encoder for it). Every sound extension, and the operator's own reads, are in ffmpeg-reads.test.ts (X04).
  */
 
 const ffmpeg = testFfmpeg({ linux: true });
 
 describe('a library file’s FFmpeg input (security NET-12 / PROC-4)', () => {
-  it('is a file read only as a picture or a video, never by a reader that opens other files', () => {
-    for (const kind of ['image', 'video'] as const) {
-      const input = libraryInput(kind);
+  it('is a file read only as a picture, a video or a sound, never by a reader that opens other files', () => {
+    const choices: [LibraryKind, ...LibraryKind[]][] = [
+      ['image'],
+      ['video'],
+      ['audio'],
+      ['video', 'audio'],
+      ['image', 'video', 'audio'],
+    ];
+    for (const kinds of choices) {
+      const input = libraryInput(...kinds);
       expect(input.slice(0, 2)).toEqual(['-protocol_whitelist', 'file']);
       expect(input[2]).toBe('-format_whitelist');
       for (const reader of ['concat', 'hls', 'dash', 'imf', 'tty', 'data', 'lavfi', 'image2pipe'])
-        expect(input[3]?.split(','), `${kind}: ${reader}`).not.toContain(reader);
+        expect(input[3]?.split(','), `${kinds.join(' or ')}: ${reader}`).not.toContain(reader);
     }
     expect(libraryInput('image')[3]).toBe(PICTURE_READERS.join(','));
     expect(libraryInput('video')[3]).toBe(VIDEO_READERS.join(','));
+    expect(libraryInput('audio')[3]).toBe(SOUND_READERS.join(','));
+    // More than one kind: each reader once.
+    const any = libraryInput('image', 'video', 'audio')[3]?.split(',') ?? [];
+    expect(any).toEqual([...new Set(any)]);
+    expect(new Set(any)).toEqual(new Set([...PICTURE_READERS, ...VIDEO_READERS, ...SOUND_READERS]));
   });
 
   it('is what a device’s picture of a library file is made with', () => {
@@ -117,7 +138,7 @@ describe.skipIf(!ffmpegHere(ffmpeg))('with the FFmpeg under test', () => {
     await expect(measureMotion(ffmpeg, join(dir, 'list.mov'))).rejects.toThrow('could not read the movie');
   }, 60_000);
 
-  it('still reads a picture and a video of every extension Drashti takes', () => {
+  it('still reads a picture and a video of every extension Drashti takes, under a sequence’s name too', async () => {
     const picture = ['-f', 'lavfi', '-i', 'testsrc=size=64x48:rate=1', '-frames:v', '1'];
     const video = ['-f', 'lavfi', '-i', 'testsrc=size=64x48:rate=10', '-t', '0.5'];
     const heic = (file: string): void => {
@@ -191,5 +212,23 @@ describe.skipIf(!ffmpegHere(ffmpeg))('with the FFmpeg under test', () => {
       read[ext] = readerOf('video', file);
     }
     expect(Object.entries(read).filter(([, reader]) => reader.startsWith('not read'))).toEqual([]);
+    // Named as a numbered sequence (N09), beside a file that name numbers: import still reads the file itself, as it
+    // reads it under its own name, never the other file (picture-sequence.test.ts has the reads one by one).
+    const other = join(dir, 'other.png');
+    make(['-f', 'lavfi', '-i', 'color=c=blue:s=16x16', '-frames:v', '1', other]);
+    const seen = (info: MediaInfo) => JSON.stringify({ video: info.video, audio: info.audio });
+    const differ: string[] = [];
+    for (const ext of Object.keys(read)) {
+      const named = join(dir, `sequence-${ext}`, `Seq%03d.${ext}`);
+      mkdirSync(dirname(named));
+      copyFileSync(join(dir, `sample.${ext}`), named);
+      copyFileSync(other, join(dirname(named), `Seq000.${ext}`));
+      const [own, asSequence] = await Promise.all([
+        readInfo(ffmpeg, join(dir, `sample.${ext}`)),
+        readInfo(ffmpeg, named),
+      ]);
+      if (seen(asSequence) !== seen(own)) differ.push(`${ext}: ${seen(asSequence)}, not ${seen(own)}`);
+    }
+    expect(differ).toEqual([]);
   }, 120_000);
 });

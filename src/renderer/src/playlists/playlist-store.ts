@@ -16,8 +16,20 @@ import { POSITION_MAX } from '../../../shared/playlists';
 import { getCurrentEngineState, useEngine } from '../engine/engine-store';
 import { showImportNotice } from '../library/import-notices';
 import { importPaths, type ImportDestination } from '../library/import-store';
-import { chooseNothing, leaveItem, showItem, showRepeatSteps, useLibrary } from '../library/library-store';
-import { isRepeatId, repeatPresentationId, type RepeatSettings } from '../../../shared/repeat';
+import {
+  chooseNothing,
+  leaveItem,
+  selectPresentation,
+  showItem,
+  showRepeatSteps,
+  useLibrary,
+} from '../library/library-store';
+import {
+  isRepeatId,
+  repeatPlaylistOf,
+  repeatPresentationId,
+  type RepeatSettings,
+} from '../../../shared/repeat';
 import { keepSame } from '../library/keep-same';
 import { describeSome, pushRemoval } from '../library/undo';
 import { useDocs } from './docs-store';
@@ -179,6 +191,13 @@ export async function loadTree(): Promise<void> {
     selectedNodeId: selectedNodeId && ids.has(selectedNodeId) ? selectedNodeId : null,
     unread: { ...s.unread, playlists: false },
   }));
+  // A Repeat Slides playlist whose steps are chosen, deleted while it is not open (here, from a phone, or with its
+  // folder): its steps let go too, the middle's empty place leading, rather than staying chosen and unreadable
+  // (n-responsive2-review-a27-repeatgrid S1). What the grid showed from a playlist and the library's marks stay.
+  const chosen = useLibrary.getState().selectedId;
+  const repeatOf = chosen === null ? null : repeatPlaylistOf(chosen);
+  if (repeatOf !== null && !ids.has(repeatOf))
+    useLibrary.setState({ selectedId: null, doc: null, unreadId: null, nothingChosen: true });
   if (gone) closedGone();
 }
 
@@ -254,9 +273,10 @@ export function watchPlaylists(): void {
   watching = true;
   window.drashti.playlists.onChanged(() => {
     void reload();
-    // A Repeat Slides playlist's steps in the grid follow its items and settings.
-    const { selectedId, focusSlideId } = useLibrary.getState();
-    if (selectedId !== null && isRepeatId(selectedId)) void showRepeatSteps(selectedId, focusSlideId);
+    // A Repeat Slides playlist's steps in the grid follow its items and settings: read again as they are chosen, what
+    // the grid shows from another playlist left as it is (n-responsive2-review-a27-repeatgrid M1).
+    const { selectedId } = useLibrary.getState();
+    if (selectedId !== null && isRepeatId(selectedId)) void selectPresentation(selectedId);
   });
   useLibrary.subscribe((s, before) => {
     if (s.presentations !== before.presentations) void reload();
@@ -344,12 +364,12 @@ export async function pickItem(item: PlaylistItemInfo): Promise<void> {
     usePlaylists.setState({ filling: item });
     return;
   }
-  // Repeat Slides (Session 26d): the grid shows all its steps, at this item's first.
+  // Repeat Slides (Session 26d): the grid shows all its steps, at this item's first: the first of the item's own group
+  // in the steps main gave (it names them by their slides, alpha.27 F3c), none while they are not read.
   if (state.tree.find((n) => n.id === openId)?.kind === 'repeat') {
-    await showRepeatSteps(
-      repeatPresentationId(openId),
-      `${item.id}/${item.kind === 'media' ? 'picture' : '0'}`,
-    );
+    const steps = repeatPresentationId(openId);
+    const group = useDocs.getState().docs[steps]?.groups.find((g) => g.id === item.id);
+    await showRepeatSteps(steps, group?.slides[0]?.id ?? null);
     return;
   }
   await showItem({ ...item, playlistId: openId });
@@ -478,6 +498,29 @@ export async function openPlaylist(id: string): Promise<void> {
     .opened(id)
     .catch(() => undefined);
   await loadItems();
+}
+
+/**
+ * A plain click on a playlist in the tree. The one already open only goes back to its top folder, as opening it would
+ * (review3's N1 on F2, alpha.27): its items stay as they are, so its presentations' slides are not let go and read again
+ * ("Reading its slides…" meanwhile). One whose items could not be read is opened again, so the click still tries again.
+ */
+export async function clickPlaylist(id: string): Promise<void> {
+  const { openId, unread } = usePlaylists.getState();
+  if (openId === id && unread.itemsOf !== id) {
+    usePlaylists.setState((s) => ({
+      selectedNodeId: id,
+      folder: '',
+      marked: s.marked.length === 0 ? s.marked : [],
+      anchorId: null,
+    }));
+    // Still opened, as far as Main knows: it stays this week's, so output nodes copy its media ahead (netrelay3's N1).
+    void api()
+      .opened(id)
+      .catch(() => undefined);
+    return;
+  }
+  await openPlaylist(id);
 }
 
 export function closePlaylist(): void {

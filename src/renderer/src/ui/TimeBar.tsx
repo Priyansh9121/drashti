@@ -3,6 +3,7 @@ import { useRef, useState } from 'react';
 import { formatDuration } from '../../../shared/format';
 import { cx } from './cx';
 import { barFraction, barSpan, frameKey, keyPress, leftText, timeAt, timeWords } from './time-bar';
+import './time-bar-forced-colors.css';
 
 /*
  * The time bar (Session 54): a file's time, as LIVE, Music and a phone show what plays, and as a phone shows a video
@@ -238,6 +239,7 @@ export function TimeBar({
         {/* The whole file; outside its points dimmed; from its start point to where it is, filled. */}
         <div
           aria-hidden="true"
+          data-time-bar="rail"
           className={cx(
             'pointer-events-none absolute inset-x-0 top-1/2 -translate-y-1/2 overflow-hidden rounded-full bg-panel-3',
             s.line,
@@ -246,14 +248,17 @@ export function TimeBar({
           {known && (
             <>
               <div
+                data-time-bar="outside"
                 className="absolute inset-y-0 left-0 bg-ink/60"
                 style={{ width: left(span.startMs, span.durationMs) }}
               />
               <div
+                data-time-bar="outside"
                 className="absolute inset-y-0 right-0 bg-ink/60"
                 style={{ left: left(span.endMs, span.durationMs) }}
               />
               <div
+                data-time-bar="played"
                 className={cx('absolute inset-y-0', warning ? 'bg-warning' : 'bg-accent')}
                 style={{
                   left: left(span.startMs, span.durationMs),
@@ -299,6 +304,7 @@ export function TimeBar({
           <span
             aria-hidden="true"
             data-testid={`${testId}-head`}
+            data-time-bar="head"
             className={cx(
               'pointer-events-none absolute top-1/2 -translate-x-1/2 -translate-y-1/2 rounded-full border border-ink bg-fg',
               s.head,

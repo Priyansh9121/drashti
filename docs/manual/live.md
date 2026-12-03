@@ -14,11 +14,9 @@ The right column starts with **LIVE**: what the hall sees this moment. Under it 
 2. Read the line above it: what is live, and which slide ("slide 2 of 5").
 3. A notice under it, below **Back**, **Next** and the time bars (such as **File missing**), says what to tell whoever looks after Drashti afterwards.
 
-A video cue’s words take their own row at LIVE’s smallest width. **Preparing first frame…**, **Cue ready** and any error stay whole, with **Go** and **Cancel** kept in place. In a short window the LIVE frame uses less height, with the whole picture fitted inside it, leaving more room for the sections to scroll beneath the show controls. If **Chat** is open and its messages would not fit whole in that room, the whole column scrolls instead.
+A video cue’s words take their own row at LIVE’s smallest width. **Preparing first frame…**, **Cue ready** and any error stay whole, with **Go** and **Cancel** kept in place. In a short window the LIVE frame uses less height, with the whole picture fitted inside it, leaving more room for the open tool under the show controls. If **Chat** is open and its messages would not fit whole in that room, the whole column scrolls instead.
 
-When Cue ready is shown for a manual cue in Pro Mode, press Cmd+Enter on a Mac or Ctrl+Enter on Windows to Go. Practice and Simple Mode leave this key alone; Space remains Next on show controls.
-
-When Cue ready is shown for a manual cue in Pro Mode, press Cmd+Enter on a Mac or Ctrl+Enter on Windows to Go. Practice and Simple Mode leave this key alone; Space remains Next on show controls.
+When a manual cue says Cue ready in Pro Mode, press Cmd+Enter on a Mac or Ctrl+Enter on Windows to Go. Practice and Simple Mode leave this key alone; Space remains Next on show controls.
 
 ![The operator window: LIVE at the top of the right column](../screenshots/operator-1280x720.png)
 
@@ -70,7 +68,7 @@ When Cue ready is shown for a manual cue in Pro Mode, press Cmd+Enter on a Mac o
 
 **What it is.** **Clear all** (**F1**) takes everything off the hall's screens. The clear buttons take one layer off each: **Slide** (**F2**), **Background** (**F3**), **Audio** (**F5**) and **Messages** (**F6**). A clear button with nothing of its own up shows its icon alone, in the same place, and is dimmed: rest the mouse on it to see its name and key. So the clears' words along the bottom are what is on the screens.
 
-From 1280 px wide, the lit clears show their words and keys without a decorative icon, leaving less space between the compact clears; an empty layer still shows its dimmed icon, with its name and key in its tooltip.
+A lit clear shows its word and its key, with no icon, at any width. From 1280 px wide, **Clear all**, the **Wallpaper** and **Black-out** show their icons too.
 
 **When you would use it.** At the end of an item, or the end of the sabha.
 
@@ -98,7 +96,7 @@ From 1280 px wide, the lit clears show their words and keys without a decorative
 
 ## The time bar
 
-**What it is.** While a video or a sound plays, a bar under **Back** and **Next** shows the time played and the time left, with **Play** or **Pause**. In a video's last 10 seconds its times turn amber. The bars keep one row of room while a video cue or picture zoom is waiting: starting, ending or adding a player, or showing **A-B**, never moves **Go**, **Cancel** or the zoom buttons. With several players, scroll the time bars or Tab through them to reach each one.
+**What it is.** While a video or a sound plays, a bar under **Back** and **Next** shows the time played and the time left, with **Play** or **Pause**. In a video's last 10 seconds its times turn amber. The time bars share one row: with two or more playing, scroll it or press Tab to reach each one. The row stays while a cued video or a picture zoom is waiting, so starting, ending or adding a player, or showing **A-B**, never moves **Go**, **Cancel** or the zoom buttons.
 
 **When you would use it.** To pause a video, or to move to a part of it.
 
@@ -109,7 +107,7 @@ From 1280 px wide, the lit clears show their words and keys without a decorative
 3. **Back 15 s** and **Forward 15 s** jump the background video or a sound.
 4. With the keyboard on the bar, the arrow keys move 5 seconds, Home and End to its start and end.
 
-![The time bars under Back and Next: a background video and the music](../screenshots/time-bar.png)
+![The time bar under Back and Next: the background video's, with the music's a scroll below it](../screenshots/time-bar.png)
 
 ## Markers
 
@@ -139,7 +137,7 @@ From 1280 px wide, the lit clears show their words and keys without a decorative
 
 This is offered in Simple Mode too. For an audio playlist that carries on from its track, see **Audio and the levels › Audio playlists**. **Library › Media information** says how often a file has played and when it last did.
 
-![The time bars under Back and Next: a background video and the music](../screenshots/time-bar.png)
+![The time bar under Back and Next: the background video's, with the music's a scroll below it](../screenshots/time-bar.png)
 
 ## A-B repeat
 
@@ -149,11 +147,11 @@ This is offered in Simple Mode too. For an audio playlist that carries on from i
 
 **How:**
 
-1. Play it to where the part starts, then press **⋯** at the end of its time bar, and **Repeat from here (A)**.
+1. Play it to where the part starts, then press **⋯** at the right of its time bar's row, and **Repeat from here (A)**.
 2. Play it on to where the part ends, then **⋯**, **…to here (B)**.
 3. **⋯**, **Stop repeating A-B** plays on from where it is.
 
-![The time bars under Back and Next: a background video and the music](../screenshots/time-bar.png)
+![The time bar under Back and Next: the background video's, with the music's a scroll below it](../screenshots/time-bar.png)
 
 ## One frame back and on, and Snapshot
 
@@ -167,7 +165,7 @@ This is offered in Simple Mode too. For an audio playlist that carries on from i
 2. Press **⋯** at the end of its bar, then **One frame back** or **One frame on**, or press **Alt** (Option on a Mac) with **←** or **→** on the bar.
 3. **⋯**, **Snapshot** puts that frame in **Media**; **Undo** takes it away.
 
-![The time bars under Back and Next: a background video and the music](../screenshots/time-bar.png)
+![The time bar under Back and Next: the background video's, with the music's a scroll below it](../screenshots/time-bar.png)
 
 ## Zooming a picture
 

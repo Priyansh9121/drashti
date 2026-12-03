@@ -47,7 +47,11 @@ import { useInputReport, useVideoInput } from './video-input';
 import { hasNoPicture, tellCannotPlay, tellNoPicture, tellPlaysHere, watchStart } from './no-picture';
 import { NO_FIRST_FRAME, NO_START_IN_TIME } from '../../../shared/no-picture';
 import { SHAPED_PLACE, shapedVideoStyle, shapeFor, useVideoShapes } from './video-shape';
+import { type CrossfadeClock, crossfadeClock, crossfadeOf, pictureEase } from './picture-fade';
 import { quietEndOfWait, untilPresented } from './present-wait';
+import { cueStillPending, holdsStill } from './still-copy';
+import { watchSlowVideo } from './slow-video-watch';
+import { useEngine } from '../engine/engine-store';
 
 function style(fit: MediaFit, visible: boolean) {
   return {
@@ -71,15 +75,30 @@ function style(fit: MediaFit, visible: boolean) {
  * BackgroundPlayer).
  */
 function VideoSlot({
+  preview = false,
+  leaving = false,
+  annotate = false,
   slot,
   visible,
   shape,
+  fade,
   dispatch,
   tellStart = false,
 }: {
+  /**
+   * An operator window preview's copy (LIVE, a Screens card: their Scenes alone pass cueStartFirst): held still while
+   * it is a large picture one of this computer's screens shows (s60-video4k2, render/still-copy.ts).
+   */
+  preview?: boolean;
+  /** Its picture leaving (a dissolve or a crossfade to the next background): a copy held still stays so (mount S1). */
+  leaving?: boolean;
+  /** LIVE's preview (it marks what the audience never sees): says so while its copy is held still. */
+  annotate?: boolean;
   slot: MediaSlot;
   visible: boolean;
   shape: number | null;
+  /** The crossfade it is one of now, outgoing or incoming (lead 2's QF-1: then brought back by speed, not jumps). */
+  fade: VideoCrossfade | null;
   dispatch: Dispatch<SlotEvent>;
   /** The operator's LIVE preview (QA23-CUELIVE-1): says when its cued picture has started at Go (cue-started.ts). */
   tellStart?: boolean;
@@ -102,10 +121,47 @@ function VideoSlot({
   useLayoutEffect(() => {
     privateCue.current = slot.cued === true;
   });
+  // Read at every check of its playback (render/picture-fade.ts).
+  const pair = useRef(fade);
+  useLayoutEffect(() => {
+    pair.current = fade;
+  });
   const playback = useRef<Playback | null>(null);
+  // An operator preview's copy (s60-video4k2), read as its playback starts, as privateCue is; and whether it is held
+  // still now, as its playback last asked, at its latest check. `preview` never changes for a slot's life: its Scene's
+  // cueStartFirst is the bare word at both setters (src/main/still-copy-previews.test.ts refuses any other form), so
+  // reading it once as the playback starts misses nothing (mount N1).
+  const previewCopy = useRef(preview);
+  useLayoutEffect(() => {
+    previewCopy.current = preview;
+  });
+  // Whether its picture is leaving now, read at each check (mount S1): through a ref, so the effect below is unchanged.
+  const leavingNow = useRef(leaving);
+  useLayoutEffect(() => {
+    leavingNow.current = leaving;
+  });
+  const [held, setHeld] = useState(false);
   useEffect(() => {
     const v = ref.current;
     if (!v) return;
+    let heldNow = false;
+    const still = () => {
+      const shown = useEngine.getState().state?.layers.background;
+      const now = holdsStill({
+        preview: true,
+        cued: cueStillPending(layer.cueId),
+        onScreens: shown?.kind === 'media' && shown.mediaId === mediaId,
+        width: v.videoWidth,
+        height: v.videoHeight,
+        leaving: leavingNow.current,
+        held: heldNow,
+      });
+      if (now !== heldNow) {
+        heldNow = now;
+        setHeld(now);
+      }
+      return now;
+    };
     // Keep a private cue in the compositor below pixel precision, and require its trimmed native frame.
     // The armed Go lead then warms the same decoder silently before the shared moment (playback.ts).
     let settled = false;
@@ -135,8 +191,12 @@ function VideoSlot({
       attempt,
       startedAt,
       prepareScheduledStart: layer.cueId !== undefined,
+      // In a crossfade, out of step, by speed and not a jump (a jump freezes it until it lands: on a two-core PC again
+      // and again through the fade, the hall's screens too); a picture made inside its fade is put in place as ever.
+      ease: pictureEase(() => pair.current),
       prioritizeScheduledStart: tellStart,
       timing: () => ({ loop: timing.current.loop, clip: timing.current.clip, seek: timing.current.seek }),
+      ...(previewCopy.current ? { still } : {}),
       onFrame: () => {
         if (hasNoPicture(v)) {
           settled = true;
@@ -188,12 +248,38 @@ function VideoSlot({
       playback.current = null;
       p();
       unclock?.();
+      setHeld(false);
     };
   }, [key, mediaId, attempt, startedAt, layer.cueId, dispatch, tellStart]);
+  // Once it is one of a real crossfade, its clock is the page's silent graph's until it is let go (the owner's
+  // QA23-FADE-6, render/picture-fade.ts crossfadeClock): never outside one, never at a manual Go's cut, never a graph
+  // started for it. After its playback's own effect, so the picture is stopped before its sound is let go.
+  const fadeClock = useRef<CrossfadeClock | null>(null);
+  useEffect(() => {
+    const v = ref.current;
+    if (!v) return;
+    const clock = crossfadeClock(v);
+    fadeClock.current = clock;
+    return () => {
+      fadeClock.current = null;
+      clock.letGo();
+    };
+  }, []);
+  useEffect(() => {
+    fadeClock.current?.pair(fade);
+  }, [fade]);
   useEffect(() => {
     if (slot.cued && slot.state === 'ready' && ref.current)
       reportLoadedVideoCue(layer.cueId, 'picture', ref.current);
   }, [slot, layer.cueId]);
+  // A large picture losing frames here (s60-video4k3, render/slow-video-watch.ts): watched while it is the copy in sight
+  // and playing, never a cued one or one held still, on a page that listens (the operator window's) only.
+  const watched = visible && !layer.cueId && !held;
+  useEffect(() => {
+    const v = ref.current;
+    if (!watched || !v) return;
+    return watchSlowVideo(v, mediaId);
+  }, [watched, key, mediaId]);
   // The operator's LIVE preview (QA23-CUELIVE-1): its cued picture says it has started once its rate is set above 0
   // while it plays (a prepared start's rate at Go; a start with no lead plays at its rate), after its own check for Go;
   // and, once its first moving frame is presented past where it was held, that it is shown (golive: the operator
@@ -227,13 +313,14 @@ function VideoSlot({
   }, [presenting, key, mediaId, dispatch]);
 
   const opacity = visible ? 1 : layer.cueId ? PRIVATE_VIDEO_OPACITY : 0;
-  return (
+  const video = (
     <video
       ref={ref}
       data-cue-id={layer.cueId}
       data-bg-slot={key}
       data-state={slot.state}
       data-media-id={mediaId}
+      data-held-still={held ? 'true' : undefined}
       muted
       playsInline
       crossOrigin={layer.cueId ? 'anonymous' : undefined}
@@ -246,6 +333,28 @@ function VideoSlot({
           : { ...shapedVideoStyle(shape, layer.fit === 'fill' ? 'fill' : 'fit'), opacity }
       }
     />
+  );
+  // LIVE says why its picture stands still (s60-video4k2): the screens play it, every frame of it theirs.
+  if (!(held && annotate && visible)) return video;
+  return (
+    <>
+      {video}
+      <div
+        data-testid="background-still"
+        style={{
+          position: 'absolute',
+          left: '2%',
+          top: '3%',
+          padding: '0.4em 0.8em',
+          background: 'rgba(0, 0, 0, 0.7)',
+          color: '#ffffff',
+          fontSize: 36,
+          borderRadius: 8,
+        }}
+      >
+        Still here: the screens play this 4K video
+      </div>
+    </>
   );
 }
 
@@ -610,9 +719,14 @@ function BackgroundPlayer({
         const element = isMediaSlot(slot) ? (
           slot.layer.media === 'video' ? (
             <VideoSlot
+              // The operator window's previews alone pass cueStartFirst (LIVE, a Screens card; still-copy.test.ts).
+              preview={cueStartFirst}
+              leaving={slot === leaving}
+              annotate={annotate}
               slot={slot}
               visible={visible}
               shape={shape}
+              fade={crossfadeOf(crossfade, slot)}
               dispatch={dispatch}
               tellStart={cueStartTeller}
             />
