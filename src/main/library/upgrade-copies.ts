@@ -11,10 +11,9 @@ import { UPGRADE_COPY } from './backup';
  *   not it made the copy: a failed upgrade's copy, or one Restore put back, is already there with its own older date;
  * - the last run quit cleanly, and this is an ordinary start (not a restore's or a self-test's). After a crash or a
  *   power cut the user may be about to go back;
- * - the copy is at least 14 days old by its own date. The copy from before an upgrade is dated at that upgrade, once
- *   it has gone through (openDatabase), whether the upgrade made it or found it already there with an older date (a
- *   failed upgrade's copy, or one Restore put back): the way back from an upgrade stays at least 14 days from it.
- *   Older versions' copies keep their own dates, so a later upgrade never keeps them longer.
+ * - the copy is at least 14 days old by its own date. A copy is usually made at the upgrade (VACUUM INTO, or a fresh
+ *   copy in place of an older one), so its date is the upgrade's. One that was already there keeps its older date,
+ *   and goes at the first known-good start after the upgrading one: it is the library as it was before then anyway.
  * Only copies of an older version than the library's, beside it in the data folder. A copy a restore kept in Backups/
  * is the user's own choice to keep and stays. Going back one release never needs the copy (alpha.26 and alpha.27 are
  * both schema 095); after it has gone, an older Drashti is reached from a backup that Drashti made.

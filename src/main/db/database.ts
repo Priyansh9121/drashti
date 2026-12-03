@@ -1,5 +1,5 @@
 import Database from 'better-sqlite3';
-import { chmodSync, closeSync, existsSync, openSync, renameSync, rmSync, statSync, utimesSync } from 'node:fs';
+import { chmodSync, closeSync, existsSync, openSync, renameSync, rmSync, statSync } from 'node:fs';
 import { LATEST_VERSION, migrate, type Migration, MIGRATIONS, schemaVersion } from './migrate';
 
 export type Db = Database.Database;
@@ -60,7 +60,6 @@ export function beginImmediately(db: Db): void {
  * A copy already there from before the library last changed (an upgrade that
  * failed, then the older Drashti used again) is replaced by the library as
  * this upgrade finds it (alpha.27, the oldbak memo's pre-existing gap).
- * Once the upgrade has gone through, the copy is dated now: it is kept at least 14 days from the upgrade.
  */
 export interface OpenOptions {
   /**
@@ -77,8 +76,6 @@ export interface OpenOptions {
    * The start uses it so the upgrading start never removes the copy (library/upgrade-copies.ts).
    */
   onUpgrade?: (from: number) => void;
-  /** How the copy is dated from the upgrade (tests: a refusal as Windows makes it); utimes otherwise. */
-  dateCopy?: (file: string, at: Date) => void;
 }
 
 export function openDatabase(
@@ -108,10 +105,7 @@ export function openDatabase(
       }
     }
     migrate(db, migrations);
-    if (upgrading) {
-      if (file !== ':memory:') fromThisUpgrade(`${file}.v${current}.bak`, options);
-      options.onUpgrade?.(current);
-    }
+    if (upgrading) options.onUpgrade?.(current);
     return db;
   } catch (error) {
     db.close();
@@ -170,30 +164,6 @@ function freshCopy(db: Db, copy: string, options: OpenOptions): void {
     options.warn?.(
       'Upgrade copy: the library’s copy from before an upgrade is older than the library, and a new one could not be made: the older one is kept',
     );
-  }
-}
-
-const dateFile = (file: string, at: Date): void => {
-  utimesSync(file, at, at);
-};
-
-/**
- * The copy is the way back from this upgrade, so once the upgrade has gone through it is dated now, whatever date it
- * had: the start removes it 14 days after that at the earliest (library/upgrade-copies.ts), never sooner because it was
- * already there with an older date (a failed upgrade's copy, or one Restore put back). Only this copy: older versions'
- * copies keep their own dates, so an upgrade never keeps them longer. A failed upgrade never gets here, and dates
- * nothing. A refusal (Windows: another program has it open) is one line, by kind, and the open goes on; the copy then
- * keeps its own date.
- */
-function fromThisUpgrade(copy: string, { warn, dateCopy = dateFile }: OpenOptions): void {
-  try {
-    dateCopy(copy, new Date());
-  } catch {
-    // A copy that is not there has no way back to keep.
-    if (existsSync(copy))
-      warn?.(
-        'Upgrade copy: the library’s copy from before this upgrade could not be given today’s date (another program may have it open), so it may be removed early',
-      );
   }
 }
 
