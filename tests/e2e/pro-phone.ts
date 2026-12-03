@@ -59,16 +59,17 @@ export function playlistOf(
 
 /**
  * A request from a paired phone's own page, with the token it keeps (src/renderer/src/web/device.ts), as its taps send
- * it: the status and the answer.
+ * it: the status and the answer, or a failure by its method and path once `ms` (15 s unless given) pass unanswered.
  */
 export function phoneAsks(
   page: Page,
   method: 'GET' | 'POST',
   path: string,
   body?: unknown,
+  ms = 15_000,
 ): Promise<{ status: number; json: Record<string, unknown> }> {
   return page.evaluate(
-    async ({ method, path, body }) => {
+    async ({ method, path, body, ms }) => {
       let token = '';
       try {
         token =
@@ -77,8 +78,8 @@ export function phoneAsks(
         // Nothing kept: asked without a token (and refused as unpaired).
       }
       // A request nobody answers fails by its method and path, not at the test's timeout (pairsafe27 858-A).
-      const signal = AbortSignal.timeout(15_000);
-      const noAnswer = () => new Error(`${method} ${path}: no answer from Drashti in 15 s`);
+      const signal = AbortSignal.timeout(ms);
+      const noAnswer = () => new Error(`${method} ${path}: no answer from Drashti in ${ms / 1000} s`);
       let response: Response;
       try {
         response = await fetch(path, {
@@ -103,7 +104,7 @@ export function phoneAsks(
       }
       return { status: response.status, json };
     },
-    { method, path, body },
+    { method, path, body, ms },
   );
 }
 

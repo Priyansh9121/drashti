@@ -64,15 +64,19 @@ const deskShow = async (win: Page): Promise<unknown> =>
     ),
   );
 
-/** The request as the phone's own page makes it (src/renderer/src/web/device.ts api(): the token it keeps). */
+/**
+ * The request as the phone's own page makes it (src/renderer/src/web/device.ts api(): the token it keeps), or a failure
+ * by its method and path once `ms` (15 s unless given) pass unanswered.
+ */
 export function fromPage(
   page: Page,
   method: string,
   path: string,
   body: unknown,
+  ms = 15_000,
 ): Promise<{ status: number; json: Record<string, unknown> }> {
   return page.evaluate(
-    async ({ method, path, body }) => {
+    async ({ method, path, body, ms }) => {
       let token = '';
       try {
         token =
@@ -81,8 +85,8 @@ export function fromPage(
         // Nothing kept: asked without a token (and refused as unpaired, which the check then shows).
       }
       // A request nobody answers fails by its method and path, not at the test's timeout (pairsafe27 858-A).
-      const signal = AbortSignal.timeout(15_000);
-      const noAnswer = () => new Error(`${method} ${path}: no answer from Drashti in 15 s`);
+      const signal = AbortSignal.timeout(ms);
+      const noAnswer = () => new Error(`${method} ${path}: no answer from Drashti in ${ms / 1000} s`);
       let response: Response;
       try {
         response = await fetch(path, {
@@ -107,7 +111,7 @@ export function fromPage(
       }
       return { status: response.status, json };
     },
-    { method, path, body },
+    { method, path, body, ms },
   );
 }
 

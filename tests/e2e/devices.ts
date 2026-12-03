@@ -66,12 +66,17 @@ export interface Device {
 /**
  * A browser as a phone (or the named device). axe is injected into pages, so their CSP is bypassed for it. A browser a
  * test launches itself has no limit on its pages' actions and navigations, so a step that can never happen would wait
- * until the test's own timeout with nothing named (pairsafe27 858-A): its pages get Playwright's usual 30 s.
+ * until the test's own timeout with nothing named (pairsafe27 858-A): its pages get Playwright's usual 30 s, for their
+ * actions `actionMs` instead when given (navigations keep their 30 s).
  */
-export async function device(engine: Engine, name: string = PHONE[engine]): Promise<Device> {
+export async function device(
+  engine: Engine,
+  name: string = PHONE[engine],
+  actionMs = 30_000,
+): Promise<Device> {
   const browser = await (engine === 'webkit' ? webkit : chromium).launch();
   const context = await browser.newContext({ ...devices[name], bypassCSP: true });
-  context.setDefaultTimeout(30_000);
+  context.setDefaultTimeout(actionMs);
   context.setDefaultNavigationTimeout(30_000);
   const page = await context.newPage();
   return {
