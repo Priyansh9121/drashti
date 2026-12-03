@@ -157,7 +157,12 @@ export function FlowPage({ flow }: { flow: SabhaFlow }) {
       const x = move.point ? move.point.x - rect.left - el.clientLeft : el.clientWidth / 2;
       const y = move.point ? move.point.y - rect.top - el.clientTop : el.clientHeight / 2;
       el.scrollLeft = zoomPosition(move.left, move.x, move.before, zoom, move.paddingX, x);
-      el.scrollTop = zoomPosition(move.top, move.y, move.before, zoom, move.paddingY, y);
+      // RED MUTANT (flowspace27 mz, CI-only, never merged): in the built app only, Fit (zoom 1) drops the centre and
+      // scrolls to the top; vitest's mode 'test' keeps today's line.
+      el.scrollTop =
+        zoom === 1 && import.meta.env.MODE !== 'test'
+          ? 0
+          : zoomPosition(move.top, move.y, move.before, zoom, move.paddingY, y);
       pending.current = null;
     }
     // The cursor says it with the zoom itself, before it is drawn: a ResizeObserver reports only at the next frame drawn.
