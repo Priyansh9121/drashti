@@ -158,7 +158,11 @@ export class RenditionMaker {
     if (!run || this.queue.length >= QUEUE_MAX || (this.failed.get(name) ?? 0) > this.now()) return null;
     const job = new Promise<Rendition | null>((resolve) => {
       this.queue.push(async () => {
-        const ok = await this.make(run, source, step, name);
+        // A step that cannot be made at all (its folder refused: EACCES, ENOSPC, a cache folder that is not there;
+        // FFmpeg refused before it starts) counts as not made, as one FFmpeg could not make: no picture, tried again
+        // after FAILED_MS, its place let go and the queue going on to the next (robust27 R27-5). Left to fail, the
+        // request waited for ever and the queue stopped.
+        const ok = await this.make(run, source, step, name).catch(() => false);
         if (ok) this.failed.delete(name);
         else {
           if (this.failed.size > 1000) this.failed.clear();
@@ -166,7 +170,10 @@ export class RenditionMaker {
         }
         resolve(ok ? made : null);
       });
-      void this.drain();
+      // Started, not waited for: should it ever fail, it is caught here (robust27 R27-5), never left to fail uncaught
+      // and end the network worker, every phone with it. Each job settles its own request; the next request drains
+      // whatever is left.
+      void this.drain().catch(() => undefined);
     }).finally(() => this.pending.delete(name));
     this.pending.set(name, job);
     return job;
