@@ -32,6 +32,26 @@ const stepSlide = async (win: Page) => {
   return id === null ? null : id.slice(id.indexOf('/') + 1);
 };
 
+/**
+ * The step the screens show next after `after`: the first one up that is neither `after` nor none, within 10 s. A step
+ * is up 3 s, so a round read this way, step by step, misses none and sees them in the order they play (T26: a poll for
+ * each step on its own saw every step of a 4-step round within 10 s, whatever their order).
+ */
+async function nextStep(win: Page, after: string): Promise<string> {
+  const seen: { step: string | null } = { step: null };
+  await expect
+    .poll(
+      async () => {
+        const up = await stepUp(win);
+        seen.step = up === after ? null : up;
+        return seen.step;
+      },
+      { timeout: 10_000, message: `the step after ${after}` },
+    )
+    .not.toBeNull();
+  return seen.step ?? '';
+}
+
 /** A Repeat Slides playlist of two pictures and a presentation of two slides, made in the window. */
 async function makeRepeat(win: Page) {
   const dir = mkdtempSync(join(tmpdir(), 'drashti-repeat-'));
@@ -89,16 +109,17 @@ test('Repeat Slides goes round by itself; Esc and Stop leave its slide up; black
   // The presentation's steps are named by its slides: their ids, from the library, in the order its item plays them
   // (shared/order.ts itemPlayOrder), not taken to be its groups' order (repeatkeys review, e2e note). Each plays once
   // here, so no step is told apart by a #1.
-  const { doc, item } = await win.evaluate(
-    async ({ pid, id }) => {
+  const { doc, item, twoItemId } = await win.evaluate(
+    async ({ pid, id, two }) => {
       const d = (globalThis as PageGlobals).drashti;
       const items = await d.playlists.items(id);
       return {
         doc: await d.library.getPresentation(pid),
         item: items.find((i) => i.kind === 'presentation'),
+        twoItemId: items.find((i) => i.kind === 'media' && i.mediaId === two)?.id ?? '',
       };
     },
-    { pid: wordsId, id: playlistId },
+    { pid: wordsId, id: playlistId, two: twoId },
   );
   const played =
     doc && item?.kind === 'presentation'
@@ -140,11 +161,21 @@ test('Repeat Slides goes round by itself; Esc and Stop leave its slide up; black
   expect(state.repeat).toEqual({ playlistId, name: 'Placeholder Lobby' });
   // Each slide comes on by its transition, the first too.
   expect(state.layers.slide?.transition).toEqual({ kind: 'fade-black', durationMs: 500 });
-  await expect.poll(() => stepSlide(win), { timeout: 10_000 }).toBe(wordsOne);
+  // One round, read step by step in the order it plays (T26): the presentation's two slides in its item's order, the
+  // second picture, and round to the first again.
+  const second = await nextStep(win, first ?? '');
   expect((await snapshot(win)).layers.slide?.transition).toEqual({ kind: 'fade-black', durationMs: 500 });
-  await expect.poll(() => stepSlide(win), { timeout: 10_000 }).toBe(wordsTwo);
-  await expect.poll(() => stepSlide(win), { timeout: 10_000 }).not.toBe(wordsTwo);
-  await expect.poll(() => stepUp(win), { timeout: 10_000 }).toBe(first);
+  const third = await nextStep(win, second);
+  const fourth = await nextStep(win, third);
+  const fifth = await nextStep(win, fourth);
+  expect(twoItemId).not.toBe('');
+  expect([first, second, third, fourth, fifth], 'one round, in the order it plays').toEqual([
+    first,
+    `${item?.id ?? ''}/${wordsOne}`,
+    `${item?.id ?? ''}/${wordsTwo}`,
+    `${twoItemId}/picture`,
+    first,
+  ]);
 
   // Esc stops it: the slide stays on the screens, and nothing moves on.
   await win.locator('body').focus();
