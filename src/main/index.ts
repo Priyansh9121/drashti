@@ -496,6 +496,7 @@ import { askInOwnPage, type HevcPage } from './convert/hevc-page';
 import { transitionsEndAt } from '../shared/engine/transitions-running';
 import { diskFreeBytes, UPLOADS_DIR } from './import/media-store';
 import { startPerfStream } from './stream/perf-stream';
+import { streamQuitHold } from './stream/quit-hold';
 import { confirmedSchema } from '../shared/stream-schema';
 import type { StreamStatus } from '../shared/stream';
 import type { FrameGrid } from '../shared/video-cue';
@@ -11669,7 +11670,23 @@ if (!app.requestSingleInstanceLock()) {
       return null;
     }
   };
-  app.on('will-quit', () => {
+  // S14: the quit waits, at most QUIT_STREAM_MS, for the stream's workers and their FFmpegs to be gone
+  // (stream/quit-hold.ts). At will-quit, not before-quit, where a window's "Save changes?" can still refuse the quit.
+  // exitNow (app.exit) never comes here, so it never waits: its callers (node mode's restart as Main, the performance
+  // check's refusal, the self-tests' ends) never have a stream.
+  const heldForStream = streamQuitHold({
+    wait: () => streaming.endForQuit(),
+    quitAgain: () => {
+      app.quit();
+    },
+    now: () => performance.now(),
+    log: (level, line) => {
+      if (level === 'warn') log.warn(line);
+      else log.info(line);
+    },
+  });
+  app.on('will-quit', (event) => {
+    if (heldForStream(event)) return;
     const started = performance.now();
     const workBefore = mainThreadWork();
     stops.run();

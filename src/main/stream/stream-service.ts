@@ -48,6 +48,7 @@ import { bytesPerHourAt, freeBytesOf, recordingWarning } from './recording-drive
 import { type SoundQuit, SoundRecording } from './sound-recording';
 import { heardFrom, PictureWatch } from './picture-watch';
 import { RestartCap } from './restart-cap';
+import { QUIT_STREAM_MS, type StreamQuitEnd } from './quit-hold';
 import { existsSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileStamp } from '../../shared/format';
@@ -1084,6 +1085,11 @@ export class StreamService {
     if (this.worker) return this.worker;
     const worker = this.deps.spawnWorker();
     this.worker = worker;
+    // Every worker until it has gone, one still stopping too: a quit waits for them (S14, endForQuit).
+    this.alive.add(worker);
+    worker.onExit(() => {
+      this.alive.delete(worker);
+    });
     this.pictureWatch.newWorker();
     worker.onMessage((m) => {
       if (this.worker !== worker) return;
@@ -1714,6 +1720,44 @@ export class StreamService {
   /** The computer woke from sleep: the stream worker's encoder watchdog waits afresh (alpha.27 encwatch). */
   resumed(): void {
     this.worker?.send({ type: 'resume' });
+  }
+
+  /** Every stream worker until it has gone, one still stopping after the stream ended too (S14). */
+  private readonly alive = new Set<StreamWorker>();
+  /** The quit's wait for them (S14): the same while it runs, and nothing once it is over. */
+  private quitWait: Promise<StreamQuitEnd> | null = null;
+  private quitWaitOver = false;
+
+  /**
+   * Drashti is quitting (will-quit: stream/quit-hold.ts, S14). The stream ends as close() ends it, and the quit waits
+   * for every worker to be gone ('gone': each has let its FFmpegs go and closed its recording's file, worker.ts), at
+   * most `limitMs` ('late'). Null when there is nothing to wait for: no worker, or once the wait is over, so a quit's
+   * later pass is never held again. Asked again while it waits: the same wait.
+   */
+  endForQuit(limitMs = QUIT_STREAM_MS): Promise<StreamQuitEnd> | null {
+    if (this.quitWaitOver) return null;
+    if (this.quitWait) return this.quitWait;
+    const waiting = [...this.alive];
+    if (waiting.length === 0) return null;
+    this.close();
+    this.quitWait = new Promise<StreamQuitEnd>((resolve) => {
+      let left = waiting.length;
+      const bound = setTimeout(() => {
+        resolve('late');
+      }, limitMs);
+      for (const worker of waiting)
+        worker.onExit(() => {
+          left -= 1;
+          if (left > 0) return;
+          clearTimeout(bound);
+          resolve('gone');
+        });
+    }).then((end) => {
+      // Over before anyone waiting hears it (their then comes after this one).
+      this.quitWaitOver = true;
+      return end;
+    });
+    return this.quitWait;
   }
 
   /** Close everything (Drashti is quitting on purpose: the stream ends, and is not resumed). */
