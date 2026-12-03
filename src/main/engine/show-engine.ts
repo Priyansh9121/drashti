@@ -2882,7 +2882,8 @@ export class ShowEngine {
   /**
    * A phone's Next, Previous and Back (alpha.23, QA23-PHONE-1: the owner's "Only PPT and PDF"): inside `within`, the
    * PowerPoint or PDF the main process found live, only: its clicks (deckStep) and its slides (showSlide), in the
-   * playlist row it plays from; never what was cued, a video cue or the playlist's next or previous item. At either end,
+   * playlist row it plays from; never what was cued, a video cue or the playlist's next or previous item. At either end
+   * nothing changes, unless the presentation loops (alpha.27): then Next after its last slide is its first, inside it;
    * and once another presentation (or none) is live, nothing changes.
    */
   private steppingWithin(delta: 1 | -1, within: string): Resolved {
@@ -2896,6 +2897,9 @@ export class ShowEngine {
     let target = slideIndex + delta;
     // If the presentation got shorter underneath us, Previous goes to its last slide.
     if (delta < 0 && target >= count) target = count - 1;
+    // A presentation that loops (alpha.27): a phone's Next goes round too, inside it, as Next by hand does (stepping);
+    // Back at its first stays (reviewer27's SHOULD-1).
+    if (order.loop === true && count > 1 && delta > 0 && target === count) target = 0;
     if (target < 0 || target >= count) return NO_CHANGE;
     const entry: DeckEntry = delta < 0 ? 'back' : target === slideIndex + 1 ? 'order' : 'jump';
     return this.showSlide(presentationId, target, order.arrangementId, playlist, entry);

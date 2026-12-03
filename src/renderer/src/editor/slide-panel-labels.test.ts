@@ -43,3 +43,11 @@ it('names a group colour in words and describes what picking it changes', () => 
     /<button\b(?=[^>]*\baria-label="Purple")(?=[^>]*\btitle="Set the group colour to purple")[^>]*>/u,
   );
 });
+
+it('says what Loop back to the first slide does, in the owner’s words (alpha.27 loop, O28 W1 and W2)', () => {
+  const html = settingsFor(newSlide(null));
+  expect(html).toContain('Loop back to the first slide');
+  expect(html).toContain(
+    '>After the last slide, the first comes again: by Next and when slides move on by themselves, until something else goes up or this is turned off.</p>',
+  );
+});

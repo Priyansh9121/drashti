@@ -148,7 +148,8 @@ export const engineCommandSchema = z.discriminatedUnion('type', [
     /**
      * A phone's (alpha.23, QA23-PHONE-1: "Only PPT and PDF"), which the main process adds, the PowerPoint or PDF live:
      * Next, Previous and Back stay inside this presentation, its clicks and slides only (never what was cued, a video
-     * cue or the playlist's next item), nothing changing at either end or once another is live. Left out: as ever.
+     * cue or the playlist's next item), nothing changing at either end (unless the presentation loops, alpha.27: Next
+     * after its last slide is its first) or once another is live. Left out: as ever.
      */
     within: id.optional(),
   }),
