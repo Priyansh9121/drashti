@@ -1,5 +1,6 @@
 import { readFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { createRequire } from 'node:module';
+import { dirname, join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { MAC_PARTS, PARTS, partsCover, partsHere, testsOf } from '../../../scripts/e2e-parts.mjs';
 import { APP_JOBS } from '../../../scripts/release-gate.mjs';
@@ -95,6 +96,24 @@ describe('the end-to-end suite in parts (Session 58)', () => {
       'a.spec.ts:30:3 the editor at 1920 x 1080 []',
       'a.spec.ts:50:5 a group › inside []',
     ]);
+  });
+
+  it('Playwright stays 1.63.0, whose CLI sizes the parts by PWTEST_SHARD_WEIGHTS (the Mac’s weights, alpha.27)', () => {
+    // The Mac's weights (ci.yml) were measured for this Playwright, whose CLI reads PWTEST_SHARD_WEIGHTS and sizes
+    // each --shard part's share of the tests by it (whole spec files, in order). Before this pin moves, an upgrade
+    // must show its CLI still does, and the weights must be measured again on its parts.
+    const root = join(__dirname, '..', '..', '..');
+    const lock = readFileSync(join(root, 'pnpm-lock.yaml'), 'utf8');
+    expect(lock).toMatch(/\n {6}'@playwright\/test':\n {8}specifier: [^\n]+\n {8}version: 1\.63\.0\n/u);
+    const testPkg = join(root, 'node_modules', '@playwright', 'test', 'package.json');
+    expect((JSON.parse(readFileSync(testPkg, 'utf8')) as { version: string }).version).toBe('1.63.0');
+    const runnerPkg = createRequire(testPkg).resolve('playwright/package.json');
+    expect((JSON.parse(readFileSync(runnerPkg, 'utf8')) as { version: string }).version).toBe('1.63.0');
+    const cli = readFileSync(join(dirname(runnerPkg), 'lib', 'cli', 'testActions.js'), 'utf8');
+    expect(cli).toContain('process.env.PWTEST_SHARD_WEIGHTS');
+    expect(readFileSync(join(dirname(runnerPkg), 'lib', 'runner', 'index.js'), 'utf8')).toContain(
+      'filterForShard(config2.config.shard, testRun.options.shardWeights, testGroups)',
+    );
   });
 
   it('reads the parts from ci.yml’s E2E_PARTS, three where none is given', () => {
