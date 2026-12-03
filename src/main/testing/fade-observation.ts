@@ -114,9 +114,19 @@ export interface SettleReading {
 
 /** A watch on the outgoing sound's readings, in order (null: no player): true once it is settled. */
 export function settleWatch(): (reading: SettleReading | null) => boolean {
-  return (r) =>
-    r !== null &&
-    !r.seeking &&
-    !r.paused &&
-    Math.abs(r.offsetS) < SETTLED_WITHIN_S;
+  const held: { since: number | null } = { since: null };
+  return (r) => {
+    if (
+      r === null ||
+      r.seeking ||
+      r.paused ||
+      r.rate !== 1 ||
+      !(Math.abs(r.offsetS) < SETTLED_WITHIN_S)
+    ) {
+      held.since = null;
+      return false;
+    }
+    held.since ??= r.t;
+    return r.t - held.since >= SETTLED_FOR_MS;
+  };
 }

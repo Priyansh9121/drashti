@@ -26,7 +26,11 @@ import {
   finishFadeObservation,
   NEXT_MARGIN_MS,
   notNextsOwnFade,
+  SETTLED_FOR_MS,
+  SETTLED_WITHIN_S,
   settleBy,
+  settleWatch,
+  type SettleReading,
 } from '../../src/main/testing/fade-observation';
 import { installPictureSeekProbe, type PictureSeekProbe } from '../../src/main/testing/picture-seek-probe';
 
@@ -785,14 +789,15 @@ test('S5 drawing and sound cost: actual 1080p cues and two-decoder crossfades wh
             tracing = true;
           }
           // The outgoing sound given its chance to settle first, as a video that has played a while has when it
-          // crossfades: playing, not jumping, within 0.05 s of its clock (the fade's own strict bound is 0.1 s). On
+          // crossfades: playing, not jumping, at rate 1 and within 0.05 s of its clock (the fade's own strict bound is
+          // 0.1 s), held SETTLED_FOR_MS, the second the heard anchor reads (fade-observation.ts settleWatch). On
           // CI's two-core Windows its start's jumps landed 0.9-1.5 s late one by one, so it came into a fade 1.5 s off
           // and jumped there (a22-fade-1124-103850-84601), and on the AMD EPYC 7763 it started up to 0.42 s off its
-          // clock, which the speed correction closes at 8% in 5.25 s (S5). Its video is COST_SECONDS[0] long (12 s,
-          // tests/e2e/sweep-position.ts; the lead's ruling, 3 Dec 2026), so the wait runs to about 7 s in. The wait ends
-          // NEXT_MARGIN_MS before the engine commits the playlist's own crossfade (automatic.at −
-          // CROSSFADE_GO_LEAD_MS), so Next reaches it first (src/main/testing/fade-observation.ts settleBy); settled or
-          // not, Next then crossfades and the fade's own sound is judged as before (`settled` in the report).
+          // clock, which the speed correction closes at 8% in 5.25 s (S5). Its video is COST_SECONDS[0] long
+          // (tests/e2e/sweep-position.ts; the lead's rulings, 3 Dec 2026), room for that and the second held. The wait
+          // ends NEXT_MARGIN_MS before the engine commits the playlist's own crossfade (automatic.at −
+          // CROSSFADE_GO_LEAD_MS), so Next reaches it first (src/main/testing/fade-observation.ts settleBy). An
+          // outgoing not settled by then fails the round by name.
           const outgoing = fadeBefore.layers.background;
           if (outgoing?.kind !== 'media') throw new Error('No outgoing video before the crossfade');
           const outgoingClock: PlaybackClock = {
@@ -807,6 +812,12 @@ test('S5 drawing and sound cost: actual 1080p cues and two-decoder crossfades wh
               `round ${String(round)}: the playlist’s automatic cue never ready (gone once read)${note}`,
             );
           const by = settleBy(automaticAt);
+          const watch = settleWatch();
+          const lastRead: { reading: SettleReading | null } = { reading: null };
+          const watchSettle = (reading: SettleReading | null) => {
+            lastRead.reading = reading;
+            return watch(reading);
+          };
           let settled = false;
           try {
             await expect
@@ -819,6 +830,7 @@ test('S5 drawing and sound cost: actual 1080p cues and two-decoder crossfades wh
                         ? {
                             t: Date.now(),
                             at: el.currentTime,
+                            rate: el.playbackRate,
                             seeking: el.seeking,
                             paused: el.paused,
                             duration: el.duration,
@@ -827,17 +839,24 @@ test('S5 drawing and sound cost: actual 1080p cues and two-decoder crossfades wh
                     },
                     `background:${outgoing.mediaId}@${String(outgoing.startedAt)}`,
                   );
-                  if (!seen || seen.seeking || seen.paused || !(seen.duration > 0)) return false;
+                  if (!seen || !(seen.duration > 0)) return watchSettle(null);
                   const { start, end } = playbackBounds(outgoingClock.clip, seen.duration);
                   const expected = playbackPosition(outgoingClock, seen.duration, seen.t);
-                  return Math.abs(playbackOffset(seen.at, expected, end - start, outgoingClock.loop)) < 0.05;
+                  return watchSettle({
+                    t: seen.t,
+                    offsetS: playbackOffset(seen.at, expected, end - start, outgoingClock.loop),
+                    rate: seen.rate,
+                    seeking: seen.seeking,
+                    paused: seen.paused,
+                  });
                 },
-                { timeout: Math.max(1, by - Date.now()) },
+                // Read every 100 ms: a correction between two reads a second apart would go unseen.
+                { timeout: Math.max(1, by - Date.now()), intervals: [100] },
               )
               .toBe(true);
             settled = true;
           } catch {
-            // Not settled in time: crossfaded as it is, and judged as it is.
+            // Not settled in time: the round fails by name below (the lead's ruling, 3 Dec 2026: no skip, no retry).
           }
           settleEnd = { by, endedAt: Date.now(), settled };
           actions.push({
@@ -846,6 +865,10 @@ test('S5 drawing and sound cost: actual 1080p cues and two-decoder crossfades wh
             mode,
             action: settled ? 'outgoing settled' : 'outgoing not settled',
           });
+          if (!settled)
+            throw new Error(
+              `round ${String(round)}: the outgoing sound never settled (at rate 1 and within ${String(SETTLED_WITHIN_S)} s of its clock for ${String(SETTLED_FOR_MS)} ms on end) before the settle wait's end, ${String(NEXT_MARGIN_MS)} ms before the engine commits its own crossfade; last read ${JSON.stringify(lastRead.reading)}${note}`,
+            );
         }
         if (mode === 'cue') {
           const began = Date.now();
