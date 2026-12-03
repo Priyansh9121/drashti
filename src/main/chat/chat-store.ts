@@ -16,6 +16,7 @@ import {
   type ChatState,
   chatDay,
 } from '../../shared/chat';
+import { syncFolderOfLater } from '../folder-sync';
 import { renameThroughLock, writePrivateBeside, writePrivateState } from '../state-file';
 
 /*
@@ -287,6 +288,8 @@ export class ChatStore {
       // thread, is then either before it (this one is stale and skipped) or after it (and wins). Held a moment by a
       // Windows lock, it waits there too, never off the thread, so that stays true (codex win27 WIN27-2, NIT-2).
       renameThroughLock(temp, file);
+      // The move on the disk too (privfiles27 F9), off the thread: Main never waits for it, and it never fails.
+      await syncFolderOfLater(file);
     } catch (error) {
       this.deps.log('warn', `Chat: the day's chat could not be kept on disk (${codeOf(error)})`);
       try {
