@@ -162,6 +162,7 @@ describe('L3: a copy already there is the way back only when it is whole', () =>
     utimesSync(file, JANUARY, JANUARY);
     utimesSync(copy, FEBRUARY, FEBRUARY);
     openDatabase(file).close();
+    expect(() => idsIn(copy)).not.toThrow();
     expect(idsIn(copy)).toEqual(['l']);
     expect(versionOf(copy)).toBe(1);
   });
@@ -172,6 +173,7 @@ describe('L3: a copy already there is the way back only when it is whole', () =>
     utimesSync(file, JANUARY, JANUARY);
     utimesSync(copy, FEBRUARY, FEBRUARY);
     openDatabase(file).close();
+    expect(() => idsIn(copy)).not.toThrow();
     expect(idsIn(copy)).toEqual(['l']);
   });
 
@@ -201,6 +203,7 @@ describe('L3: a copy already there is the way back only when it is whole', () =>
       utimesSync(file, JANUARY, JANUARY);
       utimesSync(copy, FEBRUARY, FEBRUARY);
       openDatabase(file).close();
+      expect(() => idsIn(copy)).not.toThrow();
       expect(idsIn(copy)).toEqual(['l']);
       expect(versionOf(copy)).toBe(1);
     });

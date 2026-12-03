@@ -423,7 +423,7 @@ describe('known good: the copy from before the upgrade goes (OLDBAK (B), D = 14 
       const said = [DAY, 2 * DAY, (UPGRADE_COPY_DAYS + 2) * DAY].map((after) =>
         laterStart(upgradedBy + after),
       );
-      expect(lstatSync(link).isSymbolicLink()).toBe(true);
+      expect(lstatSync(link, { throwIfNoEntry: false })?.isSymbolicLink()).toBe(true);
       expect(readFileSync(target, 'utf8')).toBe('placeholder');
       expect(said.flatMap((one) => one.warn)).toEqual([]);
     },
@@ -446,7 +446,7 @@ describe('known good: the copy from before the upgrade goes (OLDBAK (B), D = 14 
       const said = [DAY, 2 * DAY, (UPGRADE_COPY_DAYS + 2) * DAY].map((after) =>
         laterStart(upgradedBy + after),
       );
-      expect(lstatSync(copy).isSymbolicLink()).toBe(true);
+      expect(lstatSync(copy, { throwIfNoEntry: false })?.isSymbolicLink()).toBe(true);
       expect(readFileSync(target, 'utf8')).toBe('placeholder');
       expect(existsSync(older)).toBe(true);
       expect(recordIn()).not.toBeNull();
