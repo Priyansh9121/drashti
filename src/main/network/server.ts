@@ -43,7 +43,7 @@ import { hashToken } from './tokens';
 import { isPiece, UPLOAD_ROUTES, uploadAnswer, uploadsAt } from './upload-routes';
 import type { Uploads } from './uploads';
 import type { ArrivedFile, ArrivedOutcome, UploadPolicy } from '../../shared/phone-files';
-import { apiQuery, apiSegments, listWebFiles, safeRequestPath, type WebFile } from './web-files';
+import { apiQuery, apiSegments, GONE_PAGES, listWebFiles, safeRequestPath, type WebFile } from './web-files';
 import { COULD_NOT } from './messages';
 import { phoneOpRefusal } from '../../shared/phone-rule';
 import { isCapturedPicture, pngOf } from './png';
@@ -757,6 +757,24 @@ export class NetworkServer {
     this.serveFile(req, res, path);
   }
 
+  /** A page taken out of Drashti: its one line, as 410 Gone, loading, running and following nothing (N13). */
+  private gonePage(res: ServerResponse, line: string): void {
+    const page =
+      '<!doctype html>\n<html lang="en">\n<meta charset="utf-8">\n' +
+      '<meta name="viewport" content="width=device-width, initial-scale=1">\n' +
+      `<title>Drashti</title>\n<p>${line}</p>\n`;
+    res.writeHead(410, {
+      ...SECURITY_HEADERS,
+      'Content-Type': 'text/html; charset=utf-8',
+      'Content-Length': Buffer.byteLength(page),
+      'Cache-Control': 'no-store',
+      'Content-Security-Policy':
+        "default-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'",
+    });
+    // A HEAD request's answer carries no body: Node's http leaves it out.
+    res.end(page);
+  }
+
   private serveFile(req: IncomingMessage, res: ServerResponse, path: string): void {
     if (req.method !== 'GET' && req.method !== 'HEAD') {
       this.json(res, 405, { ok: false, message: 'Only GET is served here.' });
@@ -764,7 +782,9 @@ export class NetworkServer {
     }
     const file = this.files.get(path);
     if (!file) {
-      this.json(res, 404, { ok: false, message: 'There is no such page.' });
+      const gone = GONE_PAGES.get(path);
+      if (gone === undefined) this.json(res, 404, { ok: false, message: 'There is no such page.' });
+      else this.gonePage(res, gone);
       return;
     }
     const headers: Record<string, string | number> = {
