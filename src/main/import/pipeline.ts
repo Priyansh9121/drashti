@@ -988,6 +988,15 @@ export async function runImport(ctx: PipelineContext): Promise<ImportRunSummary>
   const onlyAsked = (here: Converter[]): Converter[] =>
     ctx.deckApps ? ctx.deckApps.filter((app) => here.includes(app)) : here;
 
+  /**
+   * A clear of a deck's Preparing marks that failed, its write rolled back (S31's review, NIT-1): said in Drashti's
+   * log, by the presentation's id and the error only, never a path. Before S31 a failed clear threw; inside the file's
+   * group it would be said nowhere.
+   */
+  const notCleared = (id: string) => (error: unknown) => {
+    ctx.log?.(`Import: the Preparing marks of presentation ${id} were not cleared: ${errorText(error)}`);
+  };
+
   const importPictures = async (file: ScannedFile, where: Where) => {
     // Where its time goes, step by step (Session 56): a line in Drashti's log once it is done, for the timing check.
     const steps = new StepTimes();
@@ -1007,6 +1016,7 @@ export async function runImport(ctx: PipelineContext): Promise<ImportRunSummary>
           committed: (cleared) => {
             if (cleared > 0) tellWrote({ presentationId: id, replaced: true });
           },
+          failed: notCleared(id),
         });
         commit();
       }
@@ -1042,6 +1052,7 @@ export async function runImport(ctx: PipelineContext): Promise<ImportRunSummary>
         committed: (cleared) => {
           if (cleared > 0) tellWrote({ presentationId: shown.id, replaced: true });
         },
+        failed: notCleared(shown.id),
       });
     commit();
     record({

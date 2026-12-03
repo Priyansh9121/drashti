@@ -953,8 +953,11 @@ describe('a deck’s pictures shown first, then the file failing: its marks told
     ]),
   ) as unknown as DeckMediaFiles;
 
-  it('commits what the file wrote before clearing its Preparing marks and telling it, so main reads them gone', async () => {
-    const t = setup();
+  /**
+   * A deck whose one slide is shown at once as its picture, marked as preparing (Session 56), and then the file fails.
+   * Its path.
+   */
+  const shownThenFailed = (t: ReturnType<typeof setup>): string => {
     const deck = t.write(
       'Placeholder Deck.pptx',
       makeTestDeck(
@@ -1015,6 +1018,12 @@ describe('a deck’s pictures shown first, then the file failing: its marks told
         cancelled: true,
       };
     };
+    return deck;
+  };
+
+  it('commits what the file wrote before clearing its Preparing marks and telling it, so main reads them gone', async () => {
+    const t = setup();
+    const deck = shownThenFailed(t);
     // Main's own connection, reading each write as it is told of it.
     const main = openDatabase(join(t.dir, 'drashti.sqlite'));
     const marks: (number | null)[][] = [];
@@ -1063,5 +1072,39 @@ describe('a deck’s pictures shown first, then the file failing: its marks told
     ]);
     expect(clearedHeld, 'its marks cleared in a group, the lock said held').toEqual([true]);
     expect(held, 'the lock let go at the end').toBe(false);
+  });
+
+  it('says a clear of its Preparing marks that fails in the log, by the presentation’s id, never a path (S31’s NIT-1)', async () => {
+    const t = setup();
+    const deck = shownThenFailed(t);
+    const logged: string[] = [];
+    const spy = vi.spyOn(PresentationRepo.prototype, 'clearPreparing').mockImplementation(() => {
+      throw new Error('Placeholder: the disk is full');
+    });
+    const { wrote } = await t
+      .run(
+        [deck],
+        {},
+        {
+          baker: 'stand-in',
+          converters: false,
+          ffmpeg: 'placeholder-ffmpeg',
+          drawPdf: () => Promise.resolve({ ok: false, message: 'Placeholder: not drawn here.' }),
+          log: (line) => {
+            logged.push(line);
+          },
+        },
+      )
+      .finally(() => {
+        spy.mockRestore();
+      });
+    expect(wrote, 'shown, and never told its marks are gone').toHaveLength(1);
+    const id = wrote[0]?.presentationId ?? '';
+    const marks = logged.filter((line) => line.includes('Preparing marks'));
+    expect(marks).toEqual([
+      `Import: the Preparing marks of presentation ${id} were not cleared: Placeholder: the disk is full`,
+    ]);
+    expect(marks.join('\n'), 'no path in it').not.toContain(t.dir);
+    expect(marks.join('\n'), 'no file name in it').not.toContain('Placeholder Deck');
   });
 });
