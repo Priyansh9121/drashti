@@ -290,14 +290,14 @@ function changeNote(change: (record: UpgradeRecord) => UpgradeRecord, folder = d
 }
 
 /** The library as a full disk leaves it: statements `fails` matches throw as SQLite does, the rest run. */
-function failing(fails: RegExp): (db: Db) => Db {
+function failing(fails: RegExp, code: string | null = 'SQLITE_FULL'): (db: Db) => Db {
   return (db) =>
     new Proxy(db, {
       get(target, key) {
         if (key === 'prepare')
           return (sql: string) => {
             if (fails.test(sql))
-              throw Object.assign(new Error('database or disk is full'), { code: 'SQLITE_FULL' });
+              throw Object.assign(new Error('database or disk is full'), { code: code ?? undefined });
             return target.prepare(sql);
           };
         const value: unknown = Reflect.get(target, key);
@@ -656,6 +656,31 @@ describe('not yet known good: the copy stays', () => {
     expect(main).toMatch(/removeUpgradeCopies\(\{[^}]*\n\s+cleanRun: lastRun,\n/u);
   });
 
+  it('review row L14: index.ts tells the copies’ rule what this start is (upgraded only when its open said so, a restore’s, a self-test’s), before the live state is first saved', () => {
+    const main = readFileSync(join(__dirname, '..', 'index.ts'), 'utf8');
+    expect(main.match(/\blibraryUpgraded = /gu)).toHaveLength(2);
+    expect(main).toContain('let libraryUpgraded = false;');
+    expect(main).toMatch(/onUpgrade: \(\) => \{\n\s+libraryUpgraded = true;\n\s+\},/u);
+    expect(main).toMatch(/const selfTestRun = sw\('DRASHTI_SELFTEST'\) !== undefined;/u);
+    expect(main).toContain('const libraryDb: Db = db;');
+    const call = main.indexOf('removeUpgradeCopies({');
+    expect(call).toBeGreaterThan(0);
+    expect(main.indexOf('removeUpgradeCopies(', call + 1)).toBe(-1);
+    const args = main.slice(call, main.indexOf('});', call));
+    for (const arg of [
+      'db: libraryDb,',
+      "dir: app.getPath('userData'),",
+      'version: LATEST_VERSION,',
+      'upgraded: libraryUpgraded,',
+      'restored: restored.restored,',
+      'selfTest: selfTestRun,',
+      'now: Date.now(),',
+    ])
+      expect(args).toContain(arg);
+    // Before this run saves anything: the files show the run before it, not this one.
+    expect(main.indexOf('liveWriter.start(')).toBeGreaterThan(call);
+  });
+
   it('review row: a clock behind the upgrade’s time keeps it, and says so once; once the clock is right, it goes as ever', () => {
     const { copy, upgradedBy } = upgradedAndMoved();
     const said = [3 * DAY, 2 * DAY, DAY].map((before) => laterStart(upgradedBy - before));
@@ -802,6 +827,27 @@ describe('not yet known good: the copy stays', () => {
       laterStart(upgradedBy + 20 * DAY + 2 * HOUR);
       expect(existsSync(copy)).toBe(false);
       expect(existsSync(older)).toBe(false);
+    });
+  }
+
+  // gatekeeper27's L13: the one line says what kind of trouble it was, in words, never SQLite's code.
+  for (const [code, kind] of [
+    ['SQLITE_FULL', 'the disk is full'],
+    ['SQLITE_BUSY', 'the library is busy'],
+    ['SQLITE_LOCKED_SHAREDCACHE', 'the library is busy'],
+    ['SQLITE_READONLY', 'the library cannot be written'],
+    ['SQLITE_CORRUPT', 'the library is damaged'],
+    ['SQLITE_NOTADB', 'the library is damaged'],
+    ['SQLITE_IOERR_WRITE', 'the disk did not allow it'],
+    [null, 'an error Drashti did not expect'],
+  ] as const) {
+    it(`review row L13: a note that cannot be read says the kind (${String(code)}): ${kind}`, () => {
+      const { copy, upgradedBy } = upgradedAndMoved();
+      const said = laterStart(upgradedBy + HOUR, {}, dir, failing(/^SELECT value FROM app_meta/u, code));
+      expect(existsSync(copy)).toBe(true);
+      expect(said.warn).toHaveLength(1);
+      expect(said.warn[0]).toContain(`could not be read or changed now (${kind}),`);
+      namesKindOnly(said.warn[0] ?? '', dir);
     });
   }
 
