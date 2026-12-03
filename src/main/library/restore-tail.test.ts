@@ -183,6 +183,36 @@ describe('removing what was brought in never changes the answer of a restore (L8
   });
 });
 
+describe('a Roll back moves upgrade copies back already this user’s only (L6, closed by the lead as no change)', () => {
+  it('the start narrows the private files before Main starts, and only Main’s start restores and rolls back', () => {
+    const main = readFileSync(join(__dirname, '..', 'index.ts'), 'utf8');
+    const once = (text: string) => {
+      const i = main.indexOf(text);
+      expect(i, text).toBeGreaterThan(-1);
+      expect(main.indexOf(text, i + 1), `${text}: once`).toBe(-1);
+      return i;
+    };
+    expect(once('narrowPrivateFiles(userData,'), 'narrowed first').toBeLessThan(
+      once('else void startMain(selfTesting);'),
+    );
+    expect(main.match(/\bstartMain\(/gu), 'defined, and called there only').toHaveLength(2);
+    // Main's start opens the show (start) once the lock lets it, and nothing else calls start().
+    const mainStart = once('async function startMain(');
+    const opens = once('open: start,');
+    const show = once('function start(): void {');
+    expect(opens).toBeGreaterThan(mainStart);
+    expect(opens).toBeLessThan(once('function startNodeMode('));
+    expect(main.match(/[^\w.]start\(\)/gu), 'start() defined only').toHaveLength(1);
+    // The restore and its Roll back, each called once, inside start().
+    const afterShow = main.slice(show + 1).search(/^(?:async )?function \w+/mu) + show + 1;
+    const restore = once('const restored = pendingRestore();');
+    const rollBack = once('rollBackRestore(app.getPath(');
+    expect(main.match(/rollBackRestore\(/gu)).toHaveLength(1);
+    expect(main.match(/pendingRestore\(\)/gu), 'defined, and called once').toHaveLength(2);
+    expect([restore, rollBack].every((at) => at > show && at < afterShow)).toBe(true);
+  });
+});
+
 describe('the kept copy of the library from before brings its Trim records back when restored (L9)', () => {
   it('restoring the kept copy puts its Trim records back, and the copy still holds them', async () => {
     const w = await asked(CUTS_BEFORE);
