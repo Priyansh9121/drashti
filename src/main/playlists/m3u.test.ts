@@ -237,9 +237,21 @@ describe('an M3U saved as UTF-16, as Windows’ Notepad saves “Unicode” (U28
     const title = '\u4e00'.repeat(450_000);
     const { file, done } = saved(utf16(`#EXTM3U\r\n#EXTINF:5,${title}\r\n/Placeholder/one.mp4\r\n`, 'le'));
     try {
-      expect((await readM3u(file)).entries.map((e) => e.path)).toEqual(['/Placeholder/one.mp4']);
+      // Through resolves: a refusal fails here by assertion, not by the read's own error (reviewer27's SHOULD-1).
+      await expect(readM3u(file)).resolves.toMatchObject({ entries: [{ path: '/Placeholder/one.mp4' }] });
     } finally {
       done();
+    }
+  });
+
+  it('takes a last odd byte as no character, little-endian and big-endian alike', async () => {
+    for (const order of ['le', 'be'] as const) {
+      const { file, done } = saved(Buffer.concat([utf16(LIST, order), Buffer.from([0x41])]));
+      try {
+        await expect(readM3u(file)).resolves.toEqual({ entries: ENTRIES, notTaken: [] });
+      } finally {
+        done();
+      }
     }
   });
 
