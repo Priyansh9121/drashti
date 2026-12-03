@@ -291,6 +291,27 @@ describe('a fade’s two gains read from the recording (S5)', () => {
     }
   });
 
+  it('a ramp at 0.91 of the fade’s rate, or 9% fast and 50 ms late, misses its rate (reviewer27 SHOULD-1)', () => {
+    // As tight as the old floor's 0.04 of the fade implied (0.92-1.087): a ramp 9% fast and 50 ms late was 0.066 behind
+    // the fade's progress at its start, and passed every other bound.
+    const rated =
+      (rate: number, lateMs = 0): Gain =>
+      (at) =>
+        at < FADE_AT
+          ? 0
+          : at >= END
+            ? 1
+            : Math.min(1, Math.max(0, 0.5 + rate * ((at - FADE_AT - lateMs) / DURATION - 0.5)));
+    for (const [rate, lateMs] of [
+      [0.91, 0],
+      [1.09, 50],
+    ] as [number, number][]) {
+      expect(gainsOf(rated(rate, lateMs)).misses.join('\n'), String(rate)).toMatch(
+        /the incoming rises at [\d.]+ of the fade's rate/u,
+      );
+    }
+  });
+
   it('an outgoing sound cut at once while the incoming rises misses: its fall, and the sum', () => {
     const misses = gainsOf(ramp(), (at) => (at < FADE_AT ? 1 : 0)).misses.join('\n');
     expect(misses).toMatch(/the outgoing falls at [\d.]+ of the fade's rate/u);
