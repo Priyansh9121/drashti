@@ -388,4 +388,113 @@ describe('unpacking a Dropbox folder (a zip) safely', () => {
     if (!result.ok) return;
     expect(listed(result.folder)).toEqual(['Sub_ one/clip_ (2).mp4', 'Sub_ one/clip_.mp4', '_CON.pptx']);
   });
+
+  // Hardening X07 N2 (U18): the count, size, space and packing refusals counted the files then left out, so one big
+  // `.mov` (never written) refused a folder of decks as too big, or for space.
+  /** A zip whose entry at `index` is packed with method 12 (bzip2), which Drashti cannot unpack. */
+  function oddlyPacked(dir: string, entries: Parameters<typeof makeZip>[0], index: number): string {
+    const zip = makeZip(entries);
+    const at = (signature: number, n: number) => {
+      let found = -1;
+      for (let k = 0; k <= n; k++)
+        found = zip.indexOf(Buffer.from([0x50, 0x4b, signature, signature + 1]), found + 1);
+      return found;
+    };
+    zip.writeUInt16LE(12, at(0x03, index) + 8);
+    zip.writeUInt16LE(12, at(0x01, index) + 10);
+    const file = join(dir, `.drashti-odd-${String(index)}.part`);
+    writeFileSync(file, zip);
+    return file;
+  }
+
+  it('counts only what it writes for the size and the space: a big file left out refuses nothing (U18)', async () => {
+    const dir = tmp();
+    const entries = [
+      { name: 'Placeholder deck.pptx', data: 'pptx bytes' },
+      { name: 'Placeholder big.mov', data: 'm'.repeat(5000), deflate: true },
+    ];
+    const bigLimit = await unpackFolderZip(zipFile(dir, entries), dir, 'Size', { ...LIMITS, maxBytes: 1000 });
+    expect(bigLimit.ok ? bigLimit.left : bigLimit.rule).toEqual(['Placeholder big.mov']);
+    const space = await unpackFolderZip(zipFile(dir, entries), dir, 'Space', {
+      ...LIMITS,
+      freeBytes: () => 1500,
+      keepFree: 1000,
+    });
+    expect(space.ok ? space.left : space.rule).toEqual(['Placeholder big.mov']);
+    expect(listed(join(dir, 'Size'))).toEqual(['Placeholder deck.pptx']);
+    expect(listed(join(dir, 'Space'))).toEqual(['Placeholder deck.pptx']);
+  });
+
+  it('counts only what it writes for the packing: a file left out may be packed any way (U18)', async () => {
+    const dir = tmp();
+    const zip = oddlyPacked(
+      dir,
+      [
+        { name: 'Placeholder clip.mov', data: 'x' },
+        { name: 'Placeholder deck.pptx', data: 'pptx bytes' },
+      ],
+      0,
+    );
+    const result = await unpackFolderZip(zip, dir, 'Packed', LIMITS);
+    expect(result.ok ? result.left : result.rule).toEqual(['Placeholder clip.mov']);
+    expect(listed(join(dir, 'Packed'))).toEqual(['Placeholder deck.pptx']);
+  });
+
+  it('counts what it writes against the file limit, and what it leaves out against the same limit (U18)', async () => {
+    const dir = tmp();
+    const decks = Array.from({ length: 2 }, (_, i) => ({ name: `Deck ${String(i)}.pptx`, data: 'p' }));
+    const clips = Array.from({ length: 2 }, (_, i) => ({ name: `Clip ${String(i)}.mov`, data: 'm' }));
+    const words = Array.from({ length: 3 }, (_, i) => ({ name: `Words ${String(i)}.txt`, data: 'w' }));
+    const limits = { ...LIMITS, maxFiles: 2 };
+    // Two written, two left out: four files in the zip, but only two to unpack.
+    const kept = await unpackFolderZip(zipFile(dir, [...decks, ...clips]), dir, 'Kept', limits);
+    expect(kept.ok ? kept.files.length : kept.rule).toBe(2);
+    // The list of what is left out is told in the window (Not taken): three are more than it holds.
+    const many = await unpackFolderZip(
+      zipFile(dir, [{ name: 'Deck 0.pptx', data: 'p' }, ...words]),
+      dir,
+      'Many',
+      limits,
+    );
+    expect(many.ok ? 'unpacked' : many.rule).toBe('count');
+    // Three written: still too many.
+    const three = [...decks, { name: 'Deck 2.pptx', data: 'p' }];
+    const tooMany = await unpackFolderZip(zipFile(dir, three), dir, 'Three', limits);
+    expect(tooMany.ok ? 'unpacked' : tooMany.rule).toBe('count');
+  });
+
+  it('refuses over what it leaves out in the same words as over what it writes (U18, the lead 21:18)', async () => {
+    const dir = tmp();
+    const limits = { ...LIMITS, maxFiles: 2 };
+    const said = 'The folder holds more than 2 files, too many to unpack at once.';
+    const leftOut = Array.from({ length: 3 }, (_, i) => ({ name: `Words ${String(i)}.txt`, data: 'w' }));
+    const over = await unpackFolderZip(
+      zipFile(dir, [{ name: 'Deck 0.pptx', data: 'p' }, ...leftOut]),
+      dir,
+      'Left out',
+      limits,
+    );
+    expect(over.ok ? 'unpacked' : [over.rule, over.message]).toEqual(['count', said]);
+    const written = Array.from({ length: 3 }, (_, i) => ({ name: `Deck ${String(i)}.pptx`, data: 'p' }));
+    const under = await unpackFolderZip(zipFile(dir, written), dir, 'Written', limits);
+    expect(under.ok ? 'unpacked' : [under.rule, under.message]).toEqual(['count', said]);
+  });
+
+  it('still refuses for what it writes: its size, the space it needs, its packing (U18)', async () => {
+    const dir = tmp();
+    const deck = [
+      { name: 'Placeholder deck.pptx', data: 'p'.repeat(2000) },
+      { name: 'Placeholder.mov', data: 'm' },
+    ];
+    const size = await unpackFolderZip(zipFile(dir, deck), dir, 'Size', { ...LIMITS, maxBytes: 1000 });
+    expect(size.ok ? 'unpacked' : size.rule).toBe('size');
+    const space = await unpackFolderZip(zipFile(dir, deck), dir, 'Space', {
+      ...LIMITS,
+      freeBytes: () => 2500,
+      keepFree: 1000,
+    });
+    expect(space.ok ? 'unpacked' : space.rule).toBe('space');
+    const packed = await unpackFolderZip(oddlyPacked(dir, deck, 0), dir, 'Packed', LIMITS);
+    expect(packed.ok ? 'unpacked' : packed.rule).toBe('method');
+  });
 });
