@@ -76,7 +76,8 @@ function host(width: number, height: number) {
 /** The grid: its style, with the names written to it. */
 function grid() {
   const written: string[] = [];
-  const style = new Proxy<Record<string, unknown>>({ setProperty: vi.fn() }, {
+  const target: Record<string, unknown> = { setProperty: vi.fn() };
+  const style = new Proxy(target, {
     set: (to, name, value) => {
       written.push(String(name));
       to[String(name)] = value;
