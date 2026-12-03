@@ -79,7 +79,7 @@ import { expectPhoneRefuses } from './phone-refuses';
 import { PDF_ENV, phoneAsks, placeholderPdf, playlistOf } from './pro-phone';
 import { linkFinished, linkView, pasteLink } from './paste-link';
 import { importItem } from './import-details';
-import { liveColumnToTop } from './window-size';
+import { liveColumnToTop, sizeOperatorWindow } from './window-size';
 
 /*
  * The screenshots in docs/screenshots/, with placeholder content only. Taken
@@ -2361,9 +2361,13 @@ test('the time bar: under LIVE in Pro Mode and in Simple Mode, Music’s own, an
   // Since alpha.26 the bars share one 68 px row (time-bar-room), a second bar scrolling inside it: clip to
   // the row, as the operator sees it, never to the list of bars, which runs on below the row.
   await part(win, 'time-bar', [win.getByTestId('live-preview'), win.getByTestId('time-bar-room')]);
-  // Music's own bar, in its panel.
+  // Music's own bar, in its panel: the whole panel, its last row too (alpha.26's picture run on the CI Mac cut it at
+  // 287 x 164 and passed). In a window tall enough for all of it, the native window too, seen whole before the picture.
+  await sizeOperatorWindow(app, win, { width: 1280, height: 1000 });
   await music.scrollIntoViewIfNeeded();
+  await expect(music, 'the Music panel whole in its picture').toBeInViewport({ ratio: 1 });
   await part(win, 'music-bar', [music]);
+  await sizeOperatorWindow(app, win, { width: 1280, height: 720 });
 
   // A slide whose video shows its play bar on the screens (ticked for it in the slide editor), up on the hall's
   // screen; the background off.
