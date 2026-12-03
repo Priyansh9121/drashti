@@ -5,8 +5,14 @@
  */
 
 /** `call`, or a failure naming `what` once `ms` (30 s unless given) have passed with no answer. */
-export function inTime<T>(what: string, call: Promise<T>, ms = 30_000): Promise<T> {
-  void what;
-  void ms;
-  return call;
+export async function inTime<T>(what: string, call: Promise<T>, ms = 30_000): Promise<T> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const late = new Promise<never>((_, reject) => {
+    timer = setTimeout(() => reject(new Error(`${what}: no answer in ${ms / 1000} s`)), ms);
+  });
+  try {
+    return await Promise.race([call, late]);
+  } finally {
+    clearTimeout(timer);
+  }
 }

@@ -26,6 +26,7 @@ import {
   type PageGlobals,
   setUpScreen,
 } from './helpers';
+import { inTime } from './in-time';
 import { expectPhoneRefuses } from './phone-refuses';
 import { phoneAsks } from './pro-phone';
 import { makeTestTone, makeTestVideo } from './test-media';
@@ -830,29 +831,42 @@ for (const engine of ['webkit', 'chromium'] as Engine[])
 
 /** The window's playlists (not folders) by name, and a playlist's items by their labels, as the window reads them. */
 const playlistNames = (win: Page) =>
-  win.evaluate(async () =>
-    (await (globalThis as PageGlobals).drashti.playlists.tree())
-      .filter((p) => !p.isFolder)
-      .map((p) => p.name),
+  inTime(
+    'the playlists in the window',
+    win.evaluate(async () =>
+      (await (globalThis as PageGlobals).drashti.playlists.tree())
+        .filter((p) => !p.isFolder)
+        .map((p) => p.name),
+    ),
   );
 const playlistId = (win: Page, name: string) =>
-  win.evaluate(
-    async (name) =>
-      (await (globalThis as PageGlobals).drashti.playlists.tree()).find((p) => p.name === name)?.id ?? null,
-    name,
+  inTime(
+    'a playlist in the window',
+    win.evaluate(
+      async (name) =>
+        (await (globalThis as PageGlobals).drashti.playlists.tree()).find((p) => p.name === name)?.id ?? null,
+      name,
+    ),
   );
 const itemIds = (win: Page, id: string) =>
-  win.evaluate(
-    async (id) => (await (globalThis as PageGlobals).drashti.playlists.items(id)).map((i) => i.id),
-    id,
+  inTime(
+    'a playlist’s items in the window',
+    win.evaluate(
+      async (id) => (await (globalThis as PageGlobals).drashti.playlists.items(id)).map((i) => i.id),
+      id,
+    ),
   );
 const presentationNames = (win: Page) =>
-  win.evaluate(async () =>
-    (await (globalThis as PageGlobals).drashti.library.listPresentations()).map((p) => p.name),
+  inTime(
+    'the presentations in the window',
+    win.evaluate(async () =>
+      (await (globalThis as PageGlobals).drashti.library.listPresentations()).map((p) => p.name),
+    ),
   );
 
-/** A playlist change in the window, as Playlists and the library make it: ok. */
-const inWindow = async (result: Promise<{ ok: boolean }>) => expect((await result).ok).toBe(true);
+/** A playlist change in the window, as Playlists and the library make it: ok (each in 30 s, pairsafe27 858-A). */
+const inWindow = async (result: Promise<{ ok: boolean }>) =>
+  expect((await inTime('a playlist change in the window', result)).ok).toBe(true);
 
 for (const engine of ['webkit', 'chromium'] as Engine[])
   test(`the library changed in the window: a presentation from words, a playlist made, added to, moved, taken out and put back with Undo, renamed, deleted and put back; a phone at 375 × 812 and 768 × 1024 is refused each in words, in Pro Mode and Simple Mode, its own reads still answered after the window's changes (${engine})`, async () => {
@@ -861,15 +875,21 @@ for (const engine of ['webkit', 'chromium'] as Engine[])
     const win = await operatorPage(app);
     await operatorReady(win);
     const { base } = await networkOn(win);
-    const code = await pairingCode(win, 'remote', 'Placeholder phone');
     const phone = await device(engine);
+    // The code is offered once the phone's browser has started, so its time to answer is not spent waiting for that
+    // (pairsafe27 858-A).
+    const code = await pairingCode(win, 'remote', 'Placeholder phone');
     const p = phone.page;
     // Each refusal asked from the phone's own page. A request it may never make is refused before its allowance is
     // spent (s59-a22-phonecore 482c53bf3; on CI a22-phonee2eb-1125-223801-13990 these went 429 when the page also read
     // its lists again at each of the window's changes), and after each burst of the window's changes the page's own
     // allowed read is answered, never 429 (the review a23-review-phonetests §5).
     const asks = { win, page: p };
-    const tree = () => win.evaluate(() => (globalThis as PageGlobals).drashti.playlists.tree());
+    const tree = () =>
+      inTime(
+        'the playlists in the window',
+        win.evaluate(() => (globalThis as PageGlobals).drashti.playlists.tree()),
+      );
     const pageStillAnswered = async (when: string) =>
       expect((await phoneAsks(p, 'GET', '/api/v1/state')).status, `the page's own read ${when}`).toBe(200);
     try {
@@ -889,14 +909,17 @@ for (const engine of ['webkit', 'chromium'] as Engine[])
           () => presentationNames(win),
         );
         await expectPhoneRefuses(asks, 'POST', '/api/v1/playlists/new', { name: list }, 'computer', tree);
-        const presentationId = await win.evaluate(async (name) => {
-          const made = await (globalThis as PageGlobals).drashti.library.newFromWords(
-            name,
-            'Placeholder line one\n\nPlaceholder line two',
-          );
-          if (!made.ok) throw new Error(made.message);
-          return made.id;
-        }, words);
+        const presentationId = await inTime(
+          'a presentation from words in the window',
+          win.evaluate(async (name) => {
+            const made = await (globalThis as PageGlobals).drashti.library.newFromWords(
+              name,
+              'Placeholder line one\n\nPlaceholder line two',
+            );
+            if (!made.ok) throw new Error(made.message);
+            return made.id;
+          }, words),
+        );
         await expect.poll(() => presentationNames(win)).toContain(words);
         await inWindow(
           win.evaluate(

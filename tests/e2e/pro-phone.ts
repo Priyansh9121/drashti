@@ -76,19 +76,29 @@ export function phoneAsks(
       } catch {
         // Nothing kept: asked without a token (and refused as unpaired).
       }
-      const response = await fetch(path, {
-        method,
-        headers: {
-          ...(token ? { Authorization: `Bearer ${token}` } : {}),
-          ...(body !== undefined ? { 'Content-Type': 'application/json' } : {}),
-        },
-        body: body === undefined ? undefined : JSON.stringify(body),
-        cache: 'no-store',
-      });
+      // A request nobody answers fails by its method and path, not at the test's timeout (pairsafe27 858-A).
+      const signal = AbortSignal.timeout(15_000);
+      const noAnswer = () => new Error(`${method} ${path}: no answer from Drashti in 15 s`);
+      let response: Response;
+      try {
+        response = await fetch(path, {
+          method,
+          headers: {
+            ...(token ? { Authorization: `Bearer ${token}` } : {}),
+            ...(body !== undefined ? { 'Content-Type': 'application/json' } : {}),
+          },
+          body: body === undefined ? undefined : JSON.stringify(body),
+          cache: 'no-store',
+          signal,
+        });
+      } catch (error) {
+        throw signal.aborted ? noAnswer() : error;
+      }
       let json: Record<string, unknown> = {};
       try {
         json = (await response.json()) as Record<string, unknown>;
       } catch {
+        if (signal.aborted) throw noAnswer();
         // Not JSON.
       }
       return { status: response.status, json };

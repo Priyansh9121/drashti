@@ -4,6 +4,7 @@ import { PHONE_REFUSAL, type PhoneWords } from '../../src/shared/phone-rule';
 import type { EngineState } from '../../src/shared/engine/state';
 import { apiCall } from './devices';
 import type { PageGlobals } from './helpers';
+import { inTime } from './in-time';
 
 /*
  * The phone rule (alpha.23, QA23-PHONE-1, src/shared/phone-rule.ts), as the end-to-end tests prove it: a phone that
@@ -56,7 +57,12 @@ function showOf(state: EngineState): unknown {
 }
 
 const deskShow = async (win: Page): Promise<unknown> =>
-  showOf(await win.evaluate(async () => (await (globalThis as PageGlobals).drashti.engine.snapshot()).state));
+  showOf(
+    await inTime(
+      'the show in the window',
+      win.evaluate(async () => (await (globalThis as PageGlobals).drashti.engine.snapshot()).state),
+    ),
+  );
 
 /** The request as the phone's own page makes it (src/renderer/src/web/device.ts api(): the token it keeps). */
 export function fromPage(
@@ -74,19 +80,29 @@ export function fromPage(
       } catch {
         // Nothing kept: asked without a token (and refused as unpaired, which the check then shows).
       }
-      const response = await fetch(path, {
-        method,
-        headers: {
-          ...(token ? { Authorization: `Bearer ${token}` } : {}),
-          ...(body !== undefined ? { 'Content-Type': 'application/json' } : {}),
-        },
-        body: body === undefined ? undefined : JSON.stringify(body),
-        cache: 'no-store',
-      });
+      // A request nobody answers fails by its method and path, not at the test's timeout (pairsafe27 858-A).
+      const signal = AbortSignal.timeout(15_000);
+      const noAnswer = () => new Error(`${method} ${path}: no answer from Drashti in 15 s`);
+      let response: Response;
+      try {
+        response = await fetch(path, {
+          method,
+          headers: {
+            ...(token ? { Authorization: `Bearer ${token}` } : {}),
+            ...(body !== undefined ? { 'Content-Type': 'application/json' } : {}),
+          },
+          body: body === undefined ? undefined : JSON.stringify(body),
+          cache: 'no-store',
+          signal,
+        });
+      } catch (error) {
+        throw signal.aborted ? noAnswer() : error;
+      }
       let json: Record<string, unknown> = {};
       try {
         json = (await response.json()) as Record<string, unknown>;
       } catch {
+        if (signal.aborted) throw noAnswer();
         // Not JSON.
       }
       return { status: response.status, json };
@@ -110,7 +126,7 @@ export async function expectPhoneRefuses(
 ): Promise<void> {
   await test.step(`a phone is refused: ${method} ${path} (${words})`, async () => {
     const before = await deskShow(phone.win);
-    const alsoBefore = also ? await also() : undefined;
+    const alsoBefore = also ? await inTime('the desk in the window', also()) : undefined;
     const answer =
       'page' in phone
         ? await fromPage(phone.page, method, path, body)
@@ -118,6 +134,9 @@ export async function expectPhoneRefuses(
     expect(answer.status, `${method} ${path}`).toBe(403);
     expect(answer.json, `${method} ${path}`).toEqual({ ok: false, message: PHONE_REFUSAL[words] });
     expect(await deskShow(phone.win), `the show after ${method} ${path}`).toEqual(before);
-    if (also) expect(await also(), `the desk after ${method} ${path}`).toEqual(alsoBefore);
+    if (also) {
+      const alsoAfter = await inTime('the desk in the window', also());
+      expect(alsoAfter, `the desk after ${method} ${path}`).toEqual(alsoBefore);
+    }
   });
 }
