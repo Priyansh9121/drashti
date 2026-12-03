@@ -8658,6 +8658,7 @@ function start(): void {
   handle(IPC.chat.remove, (e, personId) =>
     fromOperator(e) ? net.removeChatPerson(personId) : notChatOperator,
   );
+  handle(IPC.chat.removeChatPhones, (e) => (fromOperator(e) ? net.removeChatPhones() : notChatOperator));
   handle(IPC.chat.invite, (e) => {
     if (!fromOperator(e)) return notChatOperator;
     const shown = net.startChatInvite();

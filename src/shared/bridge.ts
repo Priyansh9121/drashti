@@ -1217,6 +1217,8 @@ export interface DrashtiBridge {
     send(text: string): Promise<ChatResult>;
     clear(): Promise<ChatResult>;
     remove(personId: string): Promise<ChatResult>;
+    /** Every chat phone out at once (O4 NET-10 C): Pro Mode's, as Clear chat. */
+    removeChatPhones(): Promise<ChatResult>;
     invite(): Promise<ChatResult>;
     endInvite(): Promise<ChatResult>;
   };

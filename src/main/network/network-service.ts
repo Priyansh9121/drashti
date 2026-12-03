@@ -1763,6 +1763,17 @@ export class NetworkService implements EngineTransport {
       : { ok: false, message: CHAT_REFUSAL.gone };
   }
 
+  /**
+   * The operator's Remove all chat phones (O4 NET-10 C, Pro Mode's): every chat phone of today unpaired and cut off at
+   * once. A Remote, the day's messages and the Chat QR stay: a phone scans it again to rejoin.
+   */
+  removeChatPhones(): ChatResult {
+    const chat = this.deps.chat;
+    if (!chat) return { ok: false, message: 'Drashti has no chat here.' };
+    chat.forgetPhones();
+    return { ok: true, view: this.chatView() };
+  }
+
   /** The performance check: a paired device and its token, without the pairing dance. */
   pairForCheck(kind: DeviceKind, name: string): { id: string; token: string } {
     const token = newToken();
