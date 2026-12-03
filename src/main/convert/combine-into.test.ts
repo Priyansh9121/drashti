@@ -57,6 +57,24 @@ describe('a combined video goes into the playlist it was combined from (combine2
     expect(t.lines).toEqual([]);
   });
 
+  it('eleven or more videos chosen: the window names the ten taken, and the new row goes after the tenth, before the eleventh (the lead 09:02)', async () => {
+    const t = setUp();
+    const more = Array.from({ length: 9 }, (_, i) => `v${String(i)}`);
+    for (const id of more)
+      t.db
+        .prepare("INSERT INTO media (id, kind, name, path) VALUES (?, 'video', ?, ?)")
+        .run(id, `Placeholder ${id}.mp4`, `${id}.mp4`);
+    const added = t.playlists.addItems(
+      t.id,
+      null,
+      more.map((mediaId) => ({ kind: 'media' as const, mediaId })),
+    );
+    // Twelve rows: a, b, c, v0 … v8. The ten taken are a … v6; v7 and v8 were left out, and stay after it.
+    const taken = [t.rows.a, t.rows.b, t.rows.c, ...added].slice(0, 10);
+    await placeCombined(t.deps, { playlistId: t.id, itemIds: taken }, 'made');
+    expect(t.order()).toEqual(['a', 'b', 'c', 'v0', 'v1', 'v2', 'v3', 'v4', 'v5', 'v6', 'made', 'v7', 'v8']);
+  });
+
   it('a chosen row moved meanwhile counts where it is now; the order the window sent never matters', async () => {
     const t = setUp();
     expect(t.playlists.moveItems(t.id, [t.rows.a], 2)).toBe(true);

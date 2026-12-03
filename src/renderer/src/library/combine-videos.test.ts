@@ -208,7 +208,8 @@ describe('Combine videos… in the open playlist’s right-click menu (combine27
         { id: 'd', name: 'Placeholder d' },
       ],
       left: 0,
-      into: { playlistId: 'p', itemIds: ['r1', 'r4', 'r5'] },
+      // The rows taken: each video's first chosen row (r5 shows a again, and is not one).
+      into: { playlistId: 'p', itemIds: ['r1', 'r4'] },
     });
   });
 
@@ -229,20 +230,25 @@ describe('Combine videos… in the open playlist’s right-click menu (combine27
     expect(combinePlaylistItems(rowTarget('r1', 'a'), null), 'no open playlist').toEqual([]);
   });
 
-  it('takes the first ten videos in the playlist’s order and says how many were left out; the new one follows their rows', () => {
+  it('eleven or more videos chosen: the first ten in the playlist’s order and the left-out words; only the ten rows taken say where the new one goes (the lead 09:02)', () => {
     const many = Array.from({ length: 12 }, (_, i) =>
       row(`r${String(i).padStart(2, '0')}`, `v${String(i).padStart(2, '0')}`),
     );
-    // v00 again at the end: counted once, and its row is one of the combine's.
-    const items = [...many, row('r12', 'v00')];
+    // After the last video, all chosen: v00 again, a header and a picture. None of them is a row taken.
+    const items: PlaylistItemInfo[] = [
+      ...many,
+      row('r12', 'v00'),
+      { id: 'hz', kind: 'header', label: 'Placeholder header', color: null },
+      row('rp', 'p', { media: 'image', mediaName: 'Placeholder p.png' }),
+    ];
     const { got } = open(
       { playlistId: 'p', items, marked: items.map((r) => r.id).reverse() },
       rowTarget('r11', 'v11'),
     );
     expect(got?.left).toBe(2);
     expect(got?.videos.map((v) => v.id)).toEqual(many.slice(0, 10).map((r) => r.id.replace('r', 'v')));
-    expect(got?.into).toEqual({ playlistId: 'p', itemIds: [...many.slice(0, 10).map((r) => r.id), 'r12'] });
-    // Two videos on 120 chosen rows: the last 100 rows, which Main's schema takes.
+    expect(got?.into).toEqual({ playlistId: 'p', itemIds: many.slice(0, 10).map((r) => r.id) });
+    // Two videos on 120 chosen rows: their two first rows.
     const long = Array.from({ length: 120 }, (_, i) =>
       row(`x${String(i).padStart(3, '0')}`, i % 2 ? 'b' : 'a'),
     );
@@ -250,7 +256,7 @@ describe('Combine videos… in the open playlist’s right-click menu (combine27
       { playlistId: 'p', items: long, marked: long.map((r) => r.id) },
       rowTarget('x000', 'a'),
     );
-    expect(longer.got?.into.itemIds).toEqual(long.slice(20).map((r) => r.id));
+    expect(longer.got?.into.itemIds).toEqual(['x000', 'x001']);
   });
 
   it('the window’s request carries where the videos came from; Media’s carries nothing more than today', () => {

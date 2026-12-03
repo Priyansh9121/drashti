@@ -2,7 +2,6 @@ import { create } from 'zustand';
 import type { MediaSummary, PlaylistItemInfo } from '../../../shared/playlists';
 import { exportedNotice, type ExportFileResult } from '../../../shared/export-file';
 import {
-  COMBINE_INTO_MOST,
   COMBINE_MOST,
   type CombineInto,
   type CombineJob,
@@ -69,8 +68,9 @@ const combinableRow = (row: PlaylistItemInfo): row is Extract<PlaylistItemInfo, 
 /**
  * combine27: the open playlist's chosen videos, in its order, when the right-click is on one of them and there are two
  * or more: each video once, at its first chosen row (the request refuses repeats); headers, pictures and the rest
- * passed over. The window remembers the playlist and the chosen rows of the videos it took (the last COMBINE_INTO_MOST):
- * the new video goes after the last of them still there when it is done (Main reads them again then).
+ * passed over. The window remembers the playlist and the rows taken into the combine (each video's first chosen row, at
+ * most COMBINE_MOST): the new video goes right after the last of them still there when it is done (Main reads them again
+ * then), so it sits after what it was made from and any videos left out stay after it (the lead 09:02).
  */
 export function combinePlaylistItems(
   target: FileTarget,
@@ -84,20 +84,19 @@ export function combinePlaylistItems(
   const marked = new Set(playlist.marked);
   const chosen = playlist.items.filter((row) => marked.has(row.id)).filter(combinableRow);
   if (!chosen.some((row) => row.id === at)) return [];
-  const distinct = new Map<string, CombineVideo>();
+  const distinct = new Map<string, { video: CombineVideo; row: string }>();
   for (const row of chosen)
     if (!distinct.has(row.mediaId))
-      distinct.set(row.mediaId, { id: row.mediaId, name: row.mediaName ?? row.label });
+      distinct.set(row.mediaId, {
+        video: { id: row.mediaId, name: row.mediaName ?? row.label },
+        row: row.id,
+      });
   if (distinct.size < 2) return [];
   // More chosen than one combine takes: the first ones, in the playlist's order, and the window says how many were left.
-  const videos = [...distinct.values()].slice(0, COMBINE_MOST);
-  const taken = new Set(videos.map((v) => v.id));
-  const left = distinct.size - videos.length;
-  const itemIds = chosen
-    .filter((row) => taken.has(row.mediaId))
-    .map((row) => row.id)
-    .slice(-COMBINE_INTO_MOST);
-  const into = { playlistId: playlist.playlistId, itemIds };
+  const taken = [...distinct.values()].slice(0, COMBINE_MOST);
+  const videos = taken.map((t) => t.video);
+  const left = distinct.size - taken.length;
+  const into = { playlistId: playlist.playlistId, itemIds: taken.map((t) => t.row) };
   return [{ label: 'Combine videos…', icon: Layers, onSelect: () => open(videos, left, into) }];
 }
 
