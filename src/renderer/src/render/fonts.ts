@@ -1,4 +1,5 @@
-import { fontChoice, LOWER_THIRD_FONT_CHOICES, LOWER_THIRD_FONTS } from '../../../shared/lower-third-fonts';
+import { familiesIn, familyKey, STUDIO_FAMILIES } from '../../../shared/font-families';
+import { fontChoice, LOWER_THIRD_FONTS } from '../../../shared/lower-third-fonts';
 import type { Lang, TextElement } from '../../../shared/model';
 
 export const BUNDLED_FAMILIES = ['Noto Sans', 'Noto Sans Gujarati', 'Noto Sans Devanagari'] as const;
@@ -88,25 +89,11 @@ export function preloadFonts(): Promise<void> {
   return loading;
 }
 
-/** A family as a font-family list names it and as a loaded face (FontFace.family) does: unquoted, in lower case. */
-function familyKey(name: string): string {
-  return name
-    .trim()
-    .replace(/^["']|["']$/gu, '')
-    .trim()
-    .toLowerCase();
-}
-
-/** The families named in CSS font-family lists (fontFamilyFor's), each as familyKey gives it. */
-export function familiesIn(lists: readonly string[]): ReadonlySet<string> {
-  const families = new Set<string>();
-  for (const list of lists)
-    for (const name of list.split(',')) {
-      const key = familyKey(name);
-      if (key !== '') families.add(key);
-    }
-  return families;
-}
+/**
+ * The families named in CSS font-family lists (fontFamilyFor's) and the Lower Thirds studio's own, each as familyKey
+ * gives it: in shared/font-families.ts, with no DOM, so the Node side reads a list as this does (r03-refits N2).
+ */
+export { familiesIn, STUDIO_FAMILIES };
 
 /**
  * Whether faces that have just loaded (a `loadingdone` event's) can change words drawn in these families: only a face
@@ -135,16 +122,6 @@ export function textFontLists(el: TextElement): string[] {
   }
   return [...named].map((family) => fontFamilyFor(family, null));
 }
-
-/**
- * The Lower Thirds studio's own families (its choices bundled as 'studio': render/studio-fonts.ts loads every face of
- * them in each of Drashti's windows once it has drawn), each as familyKey gives it. None is a bundled Noto Sans family.
- */
-export const STUDIO_FAMILIES: ReadonlySet<string> = new Set(
-  LOWER_THIRD_FONT_CHOICES.filter((choice) => choice.bundled === 'studio').flatMap((choice) =>
-    choice.families.map(familyKey),
-  ),
-);
 
 /**
  * Whether faces that have just loaded are the studio's alone. Words drawn only in Drashti's own fonts (the bundled
