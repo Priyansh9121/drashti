@@ -34,6 +34,18 @@ describe('safe file names for both systems', () => {
     expect(safeName('Console.mp4', 'Download')).toBe('Console.mp4');
   });
 
+  it('reads a device name as Windows does: up to the first dot, spaces before it dropped', () => {
+    expect(safeName('NUL.tar.gz', 'Download')).toBe('_NUL.tar.gz');
+    expect(safeName('CON .txt', 'Download')).toBe('_CON .txt');
+    expect(safeName('aux.backup.mp4', 'Download')).toBe('_aux.backup.mp4');
+    expect(safeName('COM¹  .tar.gz', 'Download')).toBe('_COM¹  .tar.gz');
+    // Names that only look like one keep their name.
+    expect(safeName('COM10.tar.gz', 'Download')).toBe('COM10.tar.gz');
+    expect(safeName('Nullify.tar.gz', 'Download')).toBe('Nullify.tar.gz');
+    expect(safeName('CON_.txt', 'Download')).toBe('CON_.txt');
+    expect(safeName('prn x.mp4', 'Download')).toBe('prn x.mp4');
+  });
+
   it('keeps names short enough for both systems, with their extension', () => {
     const long = `${'ક'.repeat(400)}.mp4`;
     const safe = safeName(long, 'Download');
