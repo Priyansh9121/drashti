@@ -96,22 +96,33 @@ export async function takeParts(
  */
 const DEVICE = /^(?:con|prn|aux|nul|com[0-9¹²³]|lpt[0-9¹²³]) *(?:\.|$)/iu;
 
+/** A file's name: a name, and the words after it that say which part the file is (" video 1", " poster"). */
+interface Named {
+  name: string;
+  tail?: string;
+}
+
 /**
  * A name for a file that is safe on every disk, from a shape's name and the part's own extension. The fallback (the
  * operator's deck's name and the part's kind) is made safe and cut the same way, for a shape's name may clean to
- * nothing ("?"), and a deck's name may be long (hardening's NIT-1 on deckcap-names). The extension is kept as Drashti
+ * nothing ("?"), and a deck's name may be long (hardening's NIT-1 on deckcap-names). Only the name is cut, leaving
+ * room for its tail, so "video 1" or "poster" is never cut away (gatekeeper27 U17). The extension is kept as Drashti
  * keeps one (MEDIA_EXT_PATTERN): its letters and digits up to the first other character, at most 8, ".bin" when none.
  * A part is named as the deck's zip likes, so ".mp4:x" would be a hidden stream on Windows (hardening, deckcap-long).
  * A name that is one of Windows' devices before its first dot (DEVICE) gets "_" before it (codex win27 WIN27-1).
  */
-function fileName(label: string, part: string, fallback: string): string {
+function fileName(label: Named, part: string, fallback: Named): string {
   const ext = `.${/^[A-Za-z0-9]{1,8}/u.exec(extname(part).slice(1))?.[0] ?? 'bin'}`;
-  const safe = (text: string) => {
-    const clean = text
+  const clean = (text: string) =>
+    text
       .replace(/[\\/:*?"<>|]|\p{Cc}/gu, ' ')
       .replace(/\s+/gu, ' ')
       .trim();
-    return cutText(DEVICE.test(clean) ? `_${clean}` : clean, 80);
+  const safe = ({ name, tail = '' }: Named) => {
+    const head = clean(name);
+    if (head === '') return clean(tail);
+    const kept = DEVICE.test(`${head}${tail}`) ? `_${head}` : head;
+    return `${cutText(kept, 80 - tail.length).trimEnd()}${tail}`;
   };
   const named = safe(label) || safe(fallback);
   return named.toLowerCase().endsWith(ext.toLowerCase()) ? named : `${named}${ext}`;
@@ -207,14 +218,26 @@ async function takeMedia(
       if (m.part && !wanted.has(m.part))
         wanted.set(
           m.part,
-          fileName(m.name, m.part, `${deckName} ${m.kind === 'audio' ? 'sound' : 'video'} ${String(n + 1)}`),
+          fileName({ name: m.name }, m.part, {
+            name: deckName,
+            tail: ` ${m.kind === 'audio' ? 'sound' : 'video'} ${String(n + 1)}`,
+          }),
         );
       if (m.poster && !wanted.has(m.poster))
-        wanted.set(m.poster, fileName(`${m.name || deckName} poster`, m.poster, `${deckName} poster`));
+        wanted.set(
+          m.poster,
+          fileName({ name: m.name || deckName, tail: ' poster' }, m.poster, {
+            name: deckName,
+            tail: ' poster',
+          }),
+        );
     });
     const sound = deck.transition?.sound?.part;
     if (sound && !wanted.has(sound))
-      wanted.set(sound, fileName(`${deckName} transition sound`, sound, 'transition sound'));
+      wanted.set(
+        sound,
+        fileName({ name: deckName, tail: ' transition sound' }, sound, { name: 'transition sound' }),
+      );
   }
   const taken =
     wanted.size > 0
