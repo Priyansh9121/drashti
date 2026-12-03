@@ -65,7 +65,35 @@ async function structuralMotionReady(win: Page): Promise<void> {
 
 // SCRATCH DIAGNOSTIC ONLY (stagecam27, alpha.27 family 4; never merged): the :121 scenes' WARM trace also records what
 // fills the LIVE warm-up's frame gaps (motionpanels-warm-diagnosis.ts), in a larger buffer so it is not cut short.
-const DIAGNOSTIC_CATEGORIES = ['toplevel', 'renderer.scheduler', 'gpu', 'viz', 'cc', 'devtools.timeline'];
+// v2 adds the Dawn and Skia GPU categories (a name that does not exist records nothing); which of them exist is read
+// from getCategories() AFTER the warm trace, so the trace still starts at once.
+const GPU_CATEGORIES = [
+  'gpu.dawn',
+  'disabled-by-default-gpu.dawn',
+  'skia',
+  'skia.gpu',
+  'disabled-by-default-skia.gpu',
+  'gpu.graphite',
+  'disabled-by-default-gpu.graphite',
+  'gpu.service',
+  'disabled-by-default-gpu.service',
+];
+const DIAGNOSTIC_CATEGORIES = [
+  'toplevel',
+  'renderer.scheduler',
+  'gpu',
+  'viz',
+  'cc',
+  'devtools.timeline',
+  ...GPU_CATEGORIES,
+];
+const gpuCategories = async (app: ElectronApplication) => {
+  const listed = await app.evaluate(({ contentTracing }) => contentTracing.getCategories());
+  return {
+    known: GPU_CATEGORIES.filter((name) => listed.includes(name)),
+    listed: listed.filter((name) => /dawn|skia|graphite|gpu/i.test(name)).sort(),
+  };
+};
 const startTrace = (app: ElectronApplication, diagnostic = false) =>
   app.evaluate(
     async ({ contentTracing }, extra) => {
@@ -177,6 +205,7 @@ for (const scene of [
         launch: launches,
         repeat: test.info().repeatEachIndex,
         retry: test.info().retry,
+        categories: await gpuCategories(app),
       });
       if (process.platform === 'darwin')
         expect(pipelines(warm).length, 'the start made GPU pipelines').toBeGreaterThan(0);
