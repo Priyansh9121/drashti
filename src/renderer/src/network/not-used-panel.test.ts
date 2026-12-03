@@ -89,6 +89,17 @@ describe('the Phones panel and devices not used for 8 weeks (NET-1 question 2, o
     expect(markup).not.toContain('remove-not-used-confirm');
   });
 
+  it('shows a long device name whole on hover, as the row cuts it to fit', () => {
+    // fit-sweep's rule (network-not-used.spec at the window's least): words cut with "…" are shown whole on hover.
+    const name = 'Placeholder phone with a long name for the hall and stage';
+    const markup = render([device('a', name, { lastSeenAt: daysAgo(60) })]);
+    const at = markup.indexOf(`>${name}</span>`);
+    expect(at).toBeGreaterThan(-1);
+    const tag = markup.slice(markup.lastIndexOf('<span', at), at + 1);
+    expect(tag).toContain('truncate');
+    expect(tag).toContain(`title="${name}"`);
+  });
+
   it('offers nothing when every device was used in the last 8 weeks, or none is paired', () => {
     for (const markup of [
       render([
