@@ -109,6 +109,11 @@ const restart = () => {
   fail.dead = false;
 };
 
+/** A file's text, or null when it is not there: a file missing fails a row by its assertion, never by a throw. */
+const text = (file: string) => (existsSync(file) ? readFileSync(file, 'utf8') : null);
+/** A file's bytes, or null when it is not there (as text()). */
+const contents = (file: string) => (existsSync(file) ? readFileSync(file) : null);
+
 afterEach(() => {
   restart();
   fail.hit = 0;
@@ -252,7 +257,7 @@ const kept = (d: string) => {
 /** The backup is in place, whole, and the library from before is kept whole as a finished backup; nothing is left. */
 function expectRestoredWhole(d: string) {
   expect(names(join(d, LIBRARY_FILE))).toEqual([INCOMING]);
-  expect(readFileSync(join(d, 'Media', `${INCOMING}.txt`), 'utf8')).toBe(INCOMING);
+  expect(text(join(d, 'Media', `${INCOMING}.txt`))).toBe(INCOMING);
   expect(existsSync(join(d, 'Media', `${PREVIOUS}.txt`)), 'none of the media from before').toBe(false);
   expect(existsSync(join(d, TRIM_RECORDS_FILE)), 'the backup holds no Trim records').toBe(false);
   expect(existsSync(join(d, UPGRADE_COPY)), 'the upgrade copy went with the library from before').toBe(false);
@@ -261,8 +266,8 @@ function expectRestoredWhole(d: string) {
   const folder = copy ?? '';
   expect(checkBackup(folder, LATEST_VERSION)).toMatchObject({ ok: true, media: true });
   expect(names(join(folder, LIBRARY_FILE))).toEqual([PREVIOUS]);
-  expect(readFileSync(join(folder, 'Media', `${PREVIOUS}.txt`), 'utf8')).toBe(PREVIOUS);
-  expect(readFileSync(join(folder, TRIM_RECORDS_FILE), 'utf8')).toBe(CUTS);
+  expect(text(join(folder, 'Media', `${PREVIOUS}.txt`))).toBe(PREVIOUS);
+  expect(text(join(folder, TRIM_RECORDS_FILE))).toBe(CUTS);
   expect(existsSync(join(folder, UPGRADE_COPY))).toBe(true);
   expect(
     readdirSync(d).filter((n) => n === JOURNAL || n.endsWith('.restoring') || n.endsWith('.tmp')),
@@ -273,9 +278,9 @@ function expectRestoredWhole(d: string) {
 /** The library from before is live, whole: its rows, media, Trim records and upgrade copy; no journal left. */
 function expectPreviousWhole(d: string) {
   expect(names(join(d, LIBRARY_FILE))).toEqual([PREVIOUS]);
-  expect(readFileSync(join(d, 'Media', `${PREVIOUS}.txt`), 'utf8')).toBe(PREVIOUS);
+  expect(text(join(d, 'Media', `${PREVIOUS}.txt`))).toBe(PREVIOUS);
   expect(existsSync(join(d, 'Media', `${INCOMING}.txt`))).toBe(false);
-  expect(readFileSync(join(d, TRIM_RECORDS_FILE), 'utf8')).toBe(CUTS);
+  expect(text(join(d, TRIM_RECORDS_FILE))).toBe(CUTS);
   expect(existsSync(join(d, UPGRADE_COPY))).toBe(true);
   expect(readdirSync(d).filter((n) => n === JOURNAL || n.endsWith('.restoring'))).toEqual([]);
   const [copy] = kept(d);
@@ -465,7 +470,7 @@ describe('a restore stopped while putting the backup in place is finished at the
       db.close();
       expect(start(3)).toMatchObject({ restored: false, code: null });
       expect(names(join(x.dir, LIBRARY_FILE)).sort()).toEqual([INCOMING, SESSION].sort());
-      expect(readFileSync(join(x.dir, 'Media', `${INCOMING}.txt`), 'utf8')).toBe(INCOMING);
+      expect(text(join(x.dir, 'Media', `${INCOMING}.txt`))).toBe(INCOMING);
       expect(existsSync(join(x.dir, JOURNAL)), 'removed now').toBe(false);
     } finally {
       x.close();
@@ -530,7 +535,7 @@ describe('a restore stopped while putting the backup in place is finished at the
       db.close();
       expect(start(3)).toMatchObject({ restored: false, code: null });
       expect(names(join(x.dir, LIBRARY_FILE)).sort(), 'never put over').toEqual([PREVIOUS, SESSION].sort());
-      expect(readFileSync(join(x.dir, 'Media', `${PREVIOUS}.txt`), 'utf8')).toBe(PREVIOUS);
+      expect(text(join(x.dir, 'Media', `${PREVIOUS}.txt`))).toBe(PREVIOUS);
       expect(existsSync(join(x.dir, JOURNAL)), 'removed now').toBe(false);
     } finally {
       x.close();
@@ -548,7 +553,7 @@ describe('a restore stopped while putting the backup in place is finished at the
       restart();
       expect(start(4)).toMatchObject({ restored: true, from: basename(copy ?? '') });
       expect(names(join(x.dir, LIBRARY_FILE))).toEqual([PREVIOUS]);
-      expect(readFileSync(join(x.dir, TRIM_RECORDS_FILE), 'utf8'), 'its own cuts, back with it').toBe(CUTS);
+      expect(text(join(x.dir, TRIM_RECORDS_FILE)), 'its own cuts, back with it').toBe(CUTS);
       expect(existsSync(join(x.dir, JOURNAL))).toBe(false);
     } finally {
       x.close();
@@ -593,19 +598,15 @@ describe('a restore stopped while putting the backup in place is finished at the
       expect(start(3)).toMatchObject({ restored: true, from: x.backup, media: false });
       expect(names(join(x.dir, LIBRARY_FILE))).toEqual([INCOMING]);
       for (const { original, bytes } of originals)
-        expect(
-          readFileSync(join(x.dir, 'Media', originalRelative(original))),
-          'each original, whole',
-        ).toEqual(bytes);
-      expect(
-        readFileSync(join(x.dir, 'Media', `${PREVIOUS}.txt`), 'utf8'),
-        'the media from before stays',
-      ).toBe(PREVIOUS);
+        expect(contents(join(x.dir, 'Media', originalRelative(original))), 'each original, whole').toEqual(
+          bytes,
+        );
+      expect(text(join(x.dir, 'Media', `${PREVIOUS}.txt`)), 'the media from before stays').toBe(PREVIOUS);
       const [copy, ...more] = kept(x.dir);
       expect(more).toEqual([]);
       expect(checkBackup(copy ?? '', LATEST_VERSION)).toMatchObject({ ok: true, media: false });
       expect(names(join(copy ?? '', LIBRARY_FILE))).toEqual([PREVIOUS]);
-      expect(readFileSync(join(copy ?? '', TRIM_RECORDS_FILE), 'utf8')).toBe(CUTS);
+      expect(text(join(copy ?? '', TRIM_RECORDS_FILE))).toBe(CUTS);
       expect(
         readdirSync(x.dir).filter((n) => n === JOURNAL || n.endsWith('.restoring') || n.endsWith('.tmp')),
       ).toEqual([]);
@@ -626,7 +627,7 @@ describe('a restore stopped while putting the backup in place is finished at the
       restart();
       expect(start(4)).toMatchObject({ restored: true, from: basename(copy ?? '') });
       expect(names(join(x.dir, LIBRARY_FILE))).toEqual([PREVIOUS]);
-      expect(readFileSync(join(x.dir, TRIM_RECORDS_FILE), 'utf8'), 'its own cuts, back with it').toBe(CUTS);
+      expect(text(join(x.dir, TRIM_RECORDS_FILE)), 'its own cuts, back with it').toBe(CUTS);
       expect(existsSync(join(x.dir, JOURNAL))).toBe(false);
     } finally {
       x.close();
@@ -652,8 +653,8 @@ describe('a restore stopped while putting the backup in place is finished at the
       restart();
       expect(start(3), 'nothing to finish: it was undone').toMatchObject({ restored: false, code: null });
       expect(names(join(x.dir, LIBRARY_FILE))).toEqual([PREVIOUS]);
-      expect(readFileSync(join(x.dir, 'Media', `${PREVIOUS}.txt`), 'utf8')).toBe(PREVIOUS);
-      expect(readFileSync(join(x.dir, TRIM_RECORDS_FILE), 'utf8')).toBe(CUTS);
+      expect(text(join(x.dir, 'Media', `${PREVIOUS}.txt`))).toBe(PREVIOUS);
+      expect(text(join(x.dir, TRIM_RECORDS_FILE))).toBe(CUTS);
       expect(existsSync(join(x.dir, UPGRADE_COPY))).toBe(true);
       expect(existsSync(join(x.dir, JOURNAL))).toBe(false);
     } finally {
@@ -670,7 +671,7 @@ describe('a restore stopped while putting the backup in place is finished at the
       expect(fail.hit, 'stopped at the Trim records, after the media went in').toBe(1);
       restart();
       expect(start(3)).toMatchObject({ restored: true, from: x.backup, media: true });
-      expect(readFileSync(join(x.dir, 'Media', `${INCOMING}.txt`), 'utf8')).toBe(INCOMING);
+      expect(text(join(x.dir, 'Media', `${INCOMING}.txt`))).toBe(INCOMING);
       const [copy, ...more] = kept(x.dir);
       expect(more).toEqual([]);
       expect(existsSync(join(copy ?? '', 'Media')), 'it had no media, and has none').toBe(false);
@@ -700,6 +701,20 @@ describe('a restore stopped while putting the backup in place is finished at the
       });
     } finally {
       x.close();
+    }
+  });
+
+  it('a journal that cannot be read, with no restore asked for, is removed at that start', () => {
+    const w = dataFolder(PREVIOUS, true);
+    w.db.close();
+    dir.current = w.folder;
+    try {
+      writeFileSync(join(w.folder, JOURNAL), 'placeholder: not a journal');
+      expect(start(2)).toMatchObject({ restored: false, code: null });
+      expect(existsSync(join(w.folder, JOURNAL)), 'removed at that start').toBe(false);
+      expect(names(join(w.folder, LIBRARY_FILE))).toEqual([PREVIOUS]);
+    } finally {
+      rmSync(w.folder, { recursive: true, force: true });
     }
   });
 
