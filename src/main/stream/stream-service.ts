@@ -102,6 +102,14 @@ export interface StreamServiceDeps {
    * a waiting cue needs (a22-review-x86 S1), so a cue never waits on a page that is gone. A new page joins by itself.
    */
   soundChanged?(): void;
+  /**
+   * The stream's sound page's renderer stopped when nothing here meant it to (robust27 R27-4): it crashed, ran out
+   * of memory or was ended by the system. Main notes it in the crash journal and asks for an automatic crash report,
+   * as for a utility process that stops (index.ts). It is told the page's role, Electron's reason and the exit code
+   * alone: never an address, a label, a device or the renderer's own words. Never while Drashti quits or the service
+   * closes.
+   */
+  unexpectedPageExit?(role: 'sound', reason: string, exitCode: number): void;
   /** The bundled FFmpeg, or null when it is missing. */
   ffmpegPath(): string | null;
   spawnWorker(): StreamWorker;
@@ -733,6 +741,8 @@ export class StreamService {
     });
     win.webContents.on('render-process-gone', (_event, details) => {
       if (this.streamSound !== win) return;
+      // A page closed on purpose was let go of first (above). Quitting or closing, its stop is meant (R27-4).
+      if (!this.closing) this.deps.unexpectedPageExit?.('sound', details.reason, details.exitCode);
       this.soundReady = false;
       this.speechPort?.close();
       this.speechPort = null;
