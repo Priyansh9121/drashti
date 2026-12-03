@@ -1,4 +1,4 @@
-import { mkdtempSync, rmSync } from 'node:fs';
+import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -148,5 +148,15 @@ describe('a video input renamed, when the drive fills up part way (pairsafe27 SH
     expect(t.inLibrary()).toEqual(['Placeholder camera']);
     expect(t.here()).toBe('Placeholder camera');
     expect(t.onDisk()).toEqual(['Placeholder camera']);
+  });
+});
+
+describe('the list’s write reaches the library’s own write (pairsafe27 SHOULD-1)', () => {
+  // index.ts is the one place that joins them: read as text (it starts all of Drashti).
+  const index = readFileSync(new URL('../index.ts', import.meta.url), 'utf8');
+
+  it('the video inputs’ rename passes the list’s write on, and the library runs it inside its write', () => {
+    expect(index).toContain('renamed: (from, to, kept) => inputRenamed(from, to, kept),');
+    expect(index).toContain('carry: (from, to, kept) => carryInputName(libraryDb, from, to, kept),');
   });
 });
