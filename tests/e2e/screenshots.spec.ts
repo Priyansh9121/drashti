@@ -2363,7 +2363,8 @@ test('the time bar: under LIVE in Pro Mode and in Simple Mode, Music’s own, an
   await part(win, 'time-bar', [win.getByTestId('live-preview'), win.getByTestId('time-bar-room')]);
   // Music's own bar, in its panel: the whole panel, its last row too (alpha.26's picture run on the CI Mac cut it at
   // 287 x 164 and passed). In a window tall enough for all of it, the native window too, seen whole before the picture.
-  await sizeOperatorWindow(app, win, { width: 1280, height: 1000 });
+  // RED (CI-only branch s60-qc-a27-musicwhole-red, never merged): the 1000-high window left out, so the panel is
+  // seen at 1280 x 720 as before. The whole-panel check must fail if the panel does not fit there.
   await music.scrollIntoViewIfNeeded();
   await expect(music, 'the Music panel whole in its picture').toBeInViewport({ ratio: 1 });
   await part(win, 'music-bar', [music]);
