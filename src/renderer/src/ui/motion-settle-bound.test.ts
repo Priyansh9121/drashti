@@ -251,4 +251,18 @@ describe('a list inside boxes that clip acknowledges only the rows those boxes s
     // Row 8 moves from 452 to 408: under the scrollbar, past what the panel shows.
     expect(change(1000, removeThird).marked).toEqual(ids(3, 7));
   });
+
+  it('cuts at the panel’s inside edge at its top too, below its border', () => {
+    // The list is scrolled within the panel: the panel shows 274 to 574 of the list's 100 to 700, under a 4 px border
+    // (its own box from 270). Row 3 ends at 272 before and 228 after, under the border, never where the panel shows.
+    aroundList = around(274, 300, 'auto', null, { border: 4 });
+    reading();
+    expect(change(1000, removeThird).marked).toEqual(ids(4, 11));
+  });
+
+  it('cuts at the window too, with no box around the list that clips', () => {
+    // A window 400 px tall shows 100 to 400 of the list's 100 to 700: row 8 moves from 452 to 408, below the window.
+    vi.stubGlobal('innerHeight', 400);
+    expect(change(1000, removeThird).marked).toEqual(ids(3, 7));
+  });
 });
