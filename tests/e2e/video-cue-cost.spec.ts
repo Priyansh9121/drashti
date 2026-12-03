@@ -93,10 +93,10 @@ interface CueWatch {
 
 function watchCue(win: Page): CueWatch {
   const seen: { t: number; engine: ReturnType<typeof engineBrief> }[] = [];
-  let watching = true;
+  const watch = { on: true };
   const done = (async () => {
     let last = '';
-    while (watching && seen.length < 240) {
+    while (watch.on && seen.length < 240) {
       try {
         const engine = engineBrief(await snapshot(win));
         const text = JSON.stringify(engine);
@@ -105,12 +105,16 @@ function watchCue(win: Page): CueWatch {
       } catch {
         return;
       }
-      await new Promise((resolve) => setTimeout(resolve, 250));
+      try {
+        await letTimePass(win, 250, 'read the engine’s cue again (S5’s diagnostic)');
+      } catch {
+        return;
+      }
     }
   })();
   return {
     stop: async () => {
-      watching = false;
+      watch.on = false;
       await done;
       return seen;
     },
