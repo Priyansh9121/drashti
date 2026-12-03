@@ -89,9 +89,9 @@ export function isNetworkPath(path: string): boolean {
  * read as a reader resolves it: in any case, with either slash, "." and ".." resolved. A relative path counts when it
  * climbs out of its folder to one, from a folder of any depth: a deck's links part cannot know its deck's folder
  * (rmaudit NIT-1, by decision). A share's path (isNetworkPath) names a host, never a folder at this computer's top
- * (rmaudit NIT-2).
+ * (rmaudit NIT-2). On a Mac so is /home, auto_home's mount point (U22); on Linux that is the local home folder.
  */
-export function isAutomountPath(path: string): boolean {
+export function isAutomountPath(path: string, platform: NodeJS.Platform = process.platform): boolean {
   if (isNetworkPath(path)) return false;
   const top = /^[\\/]/u.test(path);
   const steps: string[] = [];
@@ -102,7 +102,11 @@ export function isAutomountPath(path: string): boolean {
     else if (steps.length > 0) steps.pop();
     else if (!top) climbs++;
   }
-  return (top || climbs > 0) && /^(?:net|network)$/iu.test(steps[0] ?? '');
+  const first = steps[0] ?? '';
+  return (
+    (top || climbs > 0) &&
+    (/^(?:net|network)$/iu.test(first) || (platform === 'darwin' && /^home$/iu.test(first)))
+  );
 }
 
 /**
@@ -149,7 +153,7 @@ export function mayLookAt(
   if (platform === 'win32') return true;
   const same = (p: string) => (platform === 'darwin' ? p.toLowerCase() : p);
   return [path, posix.resolve(path), posix.resolve('/', path)]
-    .filter((look) => isAutomountPath(look))
+    .filter((look) => isAutomountPath(look, platform))
     .every((look) =>
       opened.some((folder) => {
         const within = posix.relative(same(folder), same(look));

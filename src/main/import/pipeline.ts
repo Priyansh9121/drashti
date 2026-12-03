@@ -1197,7 +1197,8 @@ export async function runImport(ctx: PipelineContext): Promise<ImportRunSummary>
         } else if (source === 'pptx') {
           // A deck imported here (security PATH-4): PowerPoint and Keynote open a copy whose links to another
           // computer or the web are dead ends, made only when it has one (an ordinary deck is opened as it is).
-          // Drashti's own reading keeps the deck: it follows a link only inside the deck's folder (followLink).
+          // Drashti's own reading keeps the deck: it follows a link only inside the deck's folder, or on the share
+          // that folder is on (followLink).
           const copy = join(work, basename(file.path));
           if ((await withoutRemoteLinks(kept.file, copy)) > 0) deckPath = copy;
         }
