@@ -109,8 +109,12 @@ function refusal(entries: ZipEntry[], limits: UnpackLimits, parent: string): Ref
           'The folder’s zip has a file whose path would leave the folder, so nothing in it was unpacked.',
       };
   }
-  const files = filesIn(entries);
-  if (files.length > limits.maxFiles)
+  // Only what is written counts for its size, the space and its packing (hardening X07 N2, U18): a big `.mov` a link
+  // leaves out never refuses a folder of decks. The count holds what is written, and what is left out too: those are
+  // named in Not taken, a list kept as short as before.
+  const all = filesIn(entries);
+  const files = all.filter(saves);
+  if (files.length > limits.maxFiles || all.length - files.length > limits.maxFiles)
     return {
       rule: 'count',
       message: `The folder holds more than ${String(limits.maxFiles)} files, too many to unpack at once.`,
@@ -149,6 +153,9 @@ const safeParts = (e: ZipEntry): string[] =>
     .filter((p) => p !== '' && p !== '.')
     .map((p) => safeName(p, '_'));
 
+/** Whether a link saves this entry, by its name as it would be written (X07, C). */
+const saves = (e: ZipEntry): boolean => savedKind(safeParts(e).at(-1) ?? '');
+
 /** Safe, distinct paths inside the folder for each file (both systems, case-blind). */
 function placeFiles(files: ZipEntry[]): Map<ZipEntry, string[]> {
   const taken = new Set<string>();
@@ -183,7 +190,7 @@ export async function unpackFolderZip(
       if (refused) return { ok: false as const, ...refused };
       // Only what a link takes in or keeps waiting, by its name as it would be written (X07, C); the rest is named.
       const all = filesIn(entries);
-      const kept = new Set(all.filter((e) => savedKind(safeParts(e).at(-1) ?? '')));
+      const kept = new Set(all.filter(saves));
       const files = all.filter((e) => kept.has(e));
       const left = all.filter((e) => !kept.has(e)).map((e) => safeParts(e).join('/'));
       const places = placeFiles(files);
