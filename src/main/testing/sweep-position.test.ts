@@ -97,10 +97,18 @@ function fade(settledMs: number | null = null): FadeInput {
   };
 }
 
-/** The recording read back; begins 3.217 s on the engine's clock, which the reader must find for itself. */
-function heard(voices: Voice[], input = fade(), firstSampleAt = 3217) {
+/**
+ * The recording read back; begins 3.217 s on the engine's clock, which the reader must find for itself. In `bands`:
+ * the fixture's own (COST_BANDS) for its sweeps (the lead's 17:33 ruling A2 moved them up for the 20 s clip).
+ */
+function heard(
+  voices: Voice[],
+  input = fade(),
+  firstSampleAt = 3217,
+  bands: Parameters<typeof readSweeps>[2] = BANDS,
+) {
   const samples = record(10, firstSampleAt, voices);
-  const result = heardFades(readSweeps(samples, RATE, BANDS), [input]);
+  const result = heardFades(readSweeps(samples, RATE, bands), [input]);
   if ('error' in result) throw new Error(result.error);
   const [only] = result.fades;
   if (!only) throw new Error('no fade');
@@ -391,7 +399,7 @@ describe('the cost fixture’s outgoing has room to settle, its sweep read to it
     ).toBeGreaterThanOrEqual(needed);
   });
 
-  it('the outgoing’s sweep at its file’s end is under its band’s top: 2000 + 260 × 16 = 6160 < 6300', () => {
+  it('the outgoing’s sweep at its file’s end is under its band’s top: 2000 + 260 × 20 = 7200 < 7300', () => {
     expect(sweepHz(OUT, OUT_SECONDS)).toBeLessThan(COST_BANDS[0].hi);
   });
 
@@ -407,7 +415,7 @@ describe('the cost fixture’s outgoing has room to settle, its sweep read to it
   });
 
   it('at the fixture’s sweeps, two sounds in step are read within 3 ms, the clock found', () => {
-    const f = heard(fixtureScene(), fixtureFade());
+    const f = heard(fixtureScene(), fixtureFade(), 3217, COST_BANDS);
     expect(Math.abs(f.anchor.firstSampleAt - 3217)).toBeLessThanOrEqual(3);
     for (const role of ['out', 'in'] as const) {
       const s = sound(f, role);
@@ -419,14 +427,14 @@ describe('the cost fixture’s outgoing has room to settle, its sweep read to it
 
   it('at the fixture’s sweeps, an outgoing 150 ms behind from the ask is read 150 ms behind (over the 100 ms bound)', () => {
     const behind = (at: number) => (at < FADE_AT - 150 ? outAt(at) : outAt(at) - 0.15);
-    const s = sound(heard(fixtureScene(behind), fixtureFade()), 'out');
+    const s = sound(heard(fixtureScene(behind), fixtureFade(), 3217, COST_BANDS), 'out');
     const after = s.readings.filter((r) => r.t >= 0);
     expect(after.length).toBeGreaterThanOrEqual(20);
     for (const r of after) expect(Math.abs(r.ms + 150), `at ${String(r.t)} ms`).toBeLessThanOrEqual(3);
   });
 
   it('at the fixture’s sweeps, a recording that lost 213 ms at the fade reads both sounds 213 ms ahead from there', () => {
-    const f = heard(fixtureScene(outAt, 213), fixtureFade());
+    const f = heard(fixtureScene(outAt, 213), fixtureFade(), 3217, COST_BANDS);
     for (const role of ['out', 'in'] as const) {
       const after = sound(f, role).readings.filter((r) => r.t >= 50);
       expect(after.length, role).toBeGreaterThanOrEqual(20);
@@ -436,7 +444,7 @@ describe('the cost fixture’s outgoing has room to settle, its sweep read to it
   });
 
   it('at the fixture’s sweeps, the anchor still matches the page’s own settled reading', () => {
-    const f = heard(fixtureScene(), fixtureFade(12));
+    const f = heard(fixtureScene(), fixtureFade(12), 3217, COST_BANDS);
     for (const role of ['out', 'in'] as const)
       for (const r of sound(f, role).readings) expect(Math.abs(r.ms - 12), role).toBeLessThanOrEqual(3);
     expect(f.anchor.settledReadings).toBeGreaterThanOrEqual(30);

@@ -21,14 +21,16 @@ export interface Sweep {
  * the reader looks for it there. The outgoing's length is a round's settle room (S5): the settle wait must end
  * NEXT_MARGIN_MS before the engine commits the playlist's own crossfade, CROSSFADE_GO_LEAD_MS before it.
  */
-export const COST_SECONDS = [16, 8] as const;
+// The outgoing 20 s at 260 Hz/s (the lead's 17:33 ruling A2): both bands moved up, each sweep at its own rate, so
+// the fade is still read within sweep-position.test.ts's 3 ms rows (2.1 ms at worst; 200 Hz/s read 3.5 ms).
+export const COST_SECONDS = [20, 8] as const;
 export const COST_SWEEPS = [
   { from: 2000, perSecond: 260, level: 0.1 },
-  { from: 7000, perSecond: 500, level: 0.1 },
+  { from: 7700, perSecond: 500, level: 0.1 },
 ] as const;
 export const COST_BANDS = [
-  { lo: 1900, hi: 6300 },
-  { lo: 6900, hi: 11_300 },
+  { lo: 1900, hi: 7300 },
+  { lo: 7600, hi: 11_800 },
 ] as const;
 /** The cost spec playlist's crossfade (ms). */
 export const COST_CROSSFADE_MS = 2000;
