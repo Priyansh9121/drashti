@@ -663,8 +663,8 @@ export function SlidePanel({ doc, slide }: { doc: EditDoc; slide: EditSlide }) {
           }}
         />
         <p className="text-xs text-faint">
-          When slides move on by themselves, the first comes again after the last (otherwise the last stays
-          up).
+          After the last slide, the first comes again: by Next and when slides move on by themselves, until
+          something else goes up or this is turned off.
         </p>
         <div className="flex flex-col items-start gap-2 pt-1">
           <Button size="sm" onClick={() => setAskLook(true)} data-testid="apply-look">

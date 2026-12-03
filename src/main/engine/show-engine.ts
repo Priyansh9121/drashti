@@ -2882,7 +2882,8 @@ export class ShowEngine {
   /**
    * A phone's Next, Previous and Back (alpha.23, QA23-PHONE-1: the owner's "Only PPT and PDF"): inside `within`, the
    * PowerPoint or PDF the main process found live, only: its clicks (deckStep) and its slides (showSlide), in the
-   * playlist row it plays from; never what was cued, a video cue or the playlist's next or previous item. At either end,
+   * playlist row it plays from; never what was cued, a video cue or the playlist's next or previous item. At either end
+   * nothing changes, unless the presentation loops (alpha.27): then Next after its last slide is its first, inside it;
    * and once another presentation (or none) is live, nothing changes.
    */
   private steppingWithin(delta: 1 | -1, within: string): Resolved {
@@ -2896,6 +2897,9 @@ export class ShowEngine {
     let target = slideIndex + delta;
     // If the presentation got shorter underneath us, Previous goes to its last slide.
     if (delta < 0 && target >= count) target = count - 1;
+    // A presentation that loops (alpha.27): a phone's Next goes round too, inside it, as Next by hand does (stepping);
+    // Back at its first stays (reviewer27's SHOULD-1).
+    if (order.loop === true && count > 1 && delta > 0 && target === count) target = 0;
     if (target < 0 || target >= count) return NO_CHANGE;
     const entry: DeckEntry = delta < 0 ? 'back' : target === slideIndex + 1 ? 'order' : 'jump';
     return this.showSlide(presentationId, target, order.arrangementId, playlist, entry);
@@ -2921,6 +2925,9 @@ export class ShowEngine {
         if (delta < 0 && target >= count) target = count - 1;
         // Repeat Slides goes round by hand too: after the last, the first, and before the first, the last.
         if (repeatPlaylistOf(presentationId) !== null && count > 0) target = (target + count) % count;
+        // A presentation that loops (alpha.27, PowerPoint's "Loop continuously until Esc"): after its last slide its
+        // first, by Next as by its slides' own time, never on to the next item; Back at its first stays.
+        else if (order.loop === true && count > 1 && delta > 0 && target === count) target = 0;
         // A deck's slide comes in order from the one before it, or back in at its last step (Session 54, C2).
         const entry: DeckEntry = delta < 0 ? 'back' : target === slideIndex + 1 ? 'order' : 'jump';
         if (target >= 0 && target < count)
@@ -3072,9 +3079,11 @@ export class ShowEngine {
       };
     if (live.presentationId !== null && live.slideIndex !== null) {
       const order = this.source.order(live.presentationId, live.arrangementId);
-      // Repeat Slides comes round to its first slide after its last.
+      // Repeat Slides, and a presentation that loops (alpha.27), come round to their first slide after their last.
       const index =
-        order && repeatPlaylistOf(live.presentationId) !== null && order.slides.length > 1
+        order &&
+        (repeatPlaylistOf(live.presentationId) !== null || order.loop === true) &&
+        order.slides.length > 1
           ? (live.slideIndex + 1) % order.slides.length
           : live.slideIndex + 1;
       const following = order?.slides[index];
