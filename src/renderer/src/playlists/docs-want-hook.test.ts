@@ -77,9 +77,14 @@ const fake = {
 /** Every read answered, and every release's sweep (a microtask after it) done. */
 const settle = () => new Promise((resolve) => setTimeout(resolve, 0));
 const held = () => Object.keys(useDocs.getState().docs).sort();
+// One render of a list showing these presentations' rows, which holds their docs.
+const ListRender = ({ ids }: { ids: readonly string[] }) => {
+  useWantDocs(ids);
+};
+
 /** The list showing these presentations' rows: drawn, then its commit. */
 const show = (ids: readonly string[]) => {
-  useWantDocs(ids);
+  ListRender({ ids });
   react.commit();
 };
 
