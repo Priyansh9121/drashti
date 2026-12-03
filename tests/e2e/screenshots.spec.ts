@@ -79,7 +79,7 @@ import { expectPhoneRefuses } from './phone-refuses';
 import { PDF_ENV, phoneAsks, placeholderPdf, playlistOf } from './pro-phone';
 import { linkFinished, linkView, pasteLink } from './paste-link';
 import { importItem } from './import-details';
-import { cutOff, liveColumnToTop, sizeOperatorWindow } from './window-size';
+import { liveColumnToTop, sizeOperatorWindow } from './window-size';
 
 /*
  * The screenshots in docs/screenshots/, with placeholder content only. Taken
@@ -2367,12 +2367,8 @@ test('the time bar: under LIVE in Pro Mode and in Simple Mode, Music’s own, an
   // its picture's height set by the column's width: there the drawer is as many pixels higher as the window is. At
   // 1280 x 1000 Windows still cut 3.6% of the panel (run 47007650205), so what is cut off there is measured, on each
   // system, and the window is made that much higher, and a pixel more, as the drawer's room is counted in whole pixels.
-  await sizeOperatorWindow(app, win, { width: 1280, height: 1000 });
-  await music.scrollIntoViewIfNeeded();
-  const cut = await cutOff(music);
-  const height = cut.height > 0 ? 1000 + Math.ceil(cut.height) + 1 : 1000;
-  console.log(`MUSIC_BAR_ROOM ${JSON.stringify({ platform: process.platform, at1000: cut, height })}`);
-  await sizeOperatorWindow(app, win, { width: 1280, height });
+  // RED (CI-only branch s60-qc-a27-musicwhole2-red, never merged): the room left out (the 1000-high window and the
+  // measured rise), so the panel is seen at 1280 x 720 as before. The whole-panel check must fail if it does not fit.
   await music.scrollIntoViewIfNeeded();
   await expect(music, 'the Music panel whole in its picture').toBeInViewport({ ratio: 1 });
   await part(win, 'music-bar', [music]);
