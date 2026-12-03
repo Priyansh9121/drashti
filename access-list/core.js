@@ -935,6 +935,22 @@ var DrashtiAccess = (function () {
   }
 
   /**
+   * A token used by this computer that it may use again (statesafe27, pairsafe27 PS3; the owner's approval of 3 Dec
+   * 2026): Drashti stopped, or never heard the answer, before it kept its access. Within the token's own 3 days and while
+   * its grant is not ended, the computer it is bound to is answered the same grant again (the secret is worked out
+   * again, the same); any other computer, or later, is answered bad-token as before.
+   */
+  function usedHere(env, g, computerId) {
+    return (
+      Boolean(g.usedAt) &&
+      !g.endedAt &&
+      Boolean(g.sentAt) &&
+      env.now() <= g.sentAt + PROTOCOL.tokenMs &&
+      sameText(g.computerId, computerId)
+    );
+  }
+
+  /**
    * A computer let in with no check for 15 days (the owner's decision of 29 Oct 2026), by the list's clock: since its
    * last check recorded (once a minute while it checks), or since its token was used. Its grant ends at its next check,
    * when the owner's Access List is asked, or at the daily check, whichever comes first; Give access again lets it in.
@@ -1464,7 +1480,7 @@ var DrashtiAccess = (function () {
       tokenWaiting:
         s === 'approved' &&
         grantsOf(data, p.key).some(function (g) {
-          return waiting(env, g);
+          return waiting(env, g) || usedHere(env, g, call.computer.id);
         }),
     };
   }
@@ -1488,7 +1504,9 @@ var DrashtiAccess = (function () {
       grantsOf(data, p.key).forEach(function (x) {
         if (sameText(x.tokenHash, hash)) g = x;
       });
-      if (!g || !waiting(env, g)) throw refusal('bad-token');
+      if (!g || !(waiting(env, g) || usedHere(env, g, call.computer.id))) throw refusal('bad-token');
+      // Used before by this computer: answered as then, and nothing written (no second use, no totals).
+      if (g.usedAt) return redeemed(env, props, p, g, call);
       var now = env.now();
       writeGrant(env, data, g, {
         usedAt: now,
@@ -1499,13 +1517,18 @@ var DrashtiAccess = (function () {
         lastSeen: now,
       });
       writeTotals(env, data, p.key);
-      return {
-        ok: true,
-        grantId: g.grantId,
-        secret: computerSecret(env, props, g.grantId, call.computer.id),
-        owner: p.key === ownerKey(props),
-      };
+      return redeemed(env, props, p, g, call);
     });
+  }
+
+  /** A redeem's answer: the grant, this computer's secret (worked out, never kept), whether it is the owner's. */
+  function redeemed(env, props, p, g, call) {
+    return {
+      ok: true,
+      grantId: g.grantId,
+      secret: computerSecret(env, props, g.grantId, call.computer.id),
+      owner: p.key === ownerKey(props),
+    };
   }
 
   function checkStatus(env, props, person, g) {

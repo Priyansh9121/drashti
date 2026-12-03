@@ -102,7 +102,7 @@ The daily check is free, like everything here. It sends no email and changes no 
 3. When you have the Drashti with your list built in, open it. On its lock screen, choose **I Have a Token**, and type your approver Gmail and that token.
 4. That computer is then the owner's: it has **View › Access List…** (in Pro Mode), where you see and change everyone. Your own row is always Pro.
 
-A token works once, for one computer, and runs out after **3 days**. If yours runs out, for another computer of your own, or when your computer has not checked in for 15 days (section 10), choose **Let me in (the owner)…** again: you get a new token (a token not yet used stops working; computers already in stay in). Your own Gmail never uses **Request Access** on the lock screen: the list refuses it, and **Let me in** is its way in. **Never paste a token into the chat.**
+A token lets one computer in and runs out after **3 days**. If Drashti stopped before it had finished letting that computer in, type the same token again on that computer within those 3 days: it lets the same computer in, never another. If yours runs out, for another computer of your own, or when your computer has not checked in for 15 days (section 10), choose **Let me in (the owner)…** again: you get a new token (a token not yet used stops working; computers already in stay in). Your own Gmail never uses **Request Access** on the lock screen: the list refuses it, and **Let me in** is its way in. **Never paste a token into the chat.**
 
 ---
 
@@ -111,7 +111,7 @@ A token works once, for one computer, and runs out after **3 days**. If yours ru
 - **Someone asks for access** from their Drashti's lock screen: you get an email **Drashti: … asks for access**, with their Gmail, the name they typed, their computer and Drashti's version, and an **Approve** and a **Reject** link. Each link opens a page with **one button**: nothing happens until you press it. The links work once, and for **7 days**.
   - **Open them anywhere** (from 19 Nov 2026, once section 11's change is in): each link opens Drashti's own page on GitHub (it starts `https://priyansh9121.github.io/drashti/access/#`), not one of Google's. It opens on a phone, a tablet or any computer, in any browser, signed in to Google or not, or signed in to another Google account: whoever has the email can answer. The page asks your list itself, with no Google sign-in, and your list checks the link each time (its signature, once only, 7 days), so a link copied wrong or changed does nothing.
   - Google's own script pages, which the links opened before, do not open in a browser signed in to another Google account, or to several: Google says **Sorry, unable to open the file at this time** (its "not found" page). Google does not support that for any script's web page.
-- **Approve:** the page asks **How long may they use Drashti?** and **What may they use?** (both below), then they get an email from your approver Gmail with their one-time token (it works once, on one computer, for 3 days) and what they may use.
+- **Approve:** the page asks **How long may they use Drashti?** and **What may they use?** (both below), then they get an email from your approver Gmail with their one-time token (it lets one computer in, for 3 days) and what they may use.
 - **Reject:** they are told plainly, by email and on their lock screen, and nothing more happens.
 - **In Drashti, View › Access List…** (your computer only): add a Gmail, approve, reject, revoke, give access again (a new token), change how long access lasts, change the mode, and a note.
 - **How long access lasts** (from 28 Oct 2026). Approving (on the Approve page, or **Approve…** and **Add a Gmail…** in the Access List), **Give access again…** and **Change the length…** each ask how long: **Unlimited** (until you revoke it, chosen at first, so nobody is cut off by a slip), **1 day** (24 hours), **7, 30, 60, 90, 120, 180 or 365 days**, or **a number of days** you type (1 to 730, two years; for longer, choose Unlimited). A length counts from the moment you give it, by the list's clock (Google's), never by anyone's computer.
@@ -165,6 +165,13 @@ The address and the key stay the same, so the line built into Drashti keeps work
   7. On your own computer, in Drashti: **Help**, then **Report a Problem…**. Tick a feature, write a few words, tick **Diagnostics** and **A picture of this window**, press **Review…**, then **Send**. Within a minute its email reaches your approver Gmail, from **Drashti**, with both files (no "received" email comes back: it is your own report). Reports anyone sent before step 4 waited on their computers; they go by themselves now.
 
 The [Manual's Report a Problem steps](manual/help.md#report-a-problem) explain choosing features, reviewing optional files and **Your reports**. The [admin's guide, section 12](admin-guide.md#12-checks-diagnostics-and-when-things-go-wrong), explains the received email and a node's report. The steps above update the existing deployment once for both access links and reports.
+
+- **The same token again, on the same computer (alpha.27, 3 Dec 2026):** only `core.js` changes (`Code.js`, `Link.html`, `Setup.html` and `appsscript.json` stay as they are). Your keys, your Sheet and the address every Drashti knows stay the same, and Google asks for no new permission. Until this is deployed, a Drashti that stopped before it had finished letting a computer in needs a new token, as before.
+  1. In **Extensions › Apps Script**, click `core.gs`, select all its text (**Command-A** on a Mac, **Ctrl+A** on Windows), and paste the new `core.js` over it. Save (the disk icon, or **Command-S** / **Ctrl+S**).
+  2. Check the paste: click in `core.gs`, press **Command-F** (Mac) or **Ctrl+F** (Windows) and type `usedHere`. It is found **3** times. If not, do step 1 again.
+  3. **Deploy › Manage deployments**. Click your deployment (`Drashti access list`), then the pencil (**Edit**).
+  4. **Version:** choose **New version**. Click **Deploy**, then **Done**. (Never **New deployment**: it makes a new address, and every Drashti would stop.)
+  5. Open **Deploy › Manage deployments** again: your deployment shows a version one higher than before, and its **Web app** address is the same as before. Close it.
 
 ## 12. The limits of a free Google account
 

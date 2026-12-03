@@ -28,7 +28,10 @@ before it opens and every 15 seconds while open, whether this computer is still 
   another computer gives another id, so the list answers it `unknown`.
 - **A grant** is one computer's way in: made by an approval (or Give access again, or Let me in), with a
   one-time token emailed to the Gmail. The token, used once, binds the grant to that computer until the
-  Gmail is revoked. A Gmail may have several computers, each with its own grant. A new grant ends only a
+  Gmail is revoked. Only that same computer may use it again, within the token's 3 days and while its grant is
+  not ended, and it gets the same grant (Drashti stopped, or never heard the answer, before it kept its access;
+  the owner's approval of 3 Dec 2026); any other computer, or later, gets `bad-token`. A Gmail may have several
+  computers, each with its own grant. A new grant ends only a
   token not used yet (the newest token is the only one that works), never a computer already in.
 - **A length** is how long a Gmail's access lasts (the owner's decision of 28 Oct 2026): `"unlimited"` (until
   revoked) or a whole number of days from 1 to 730 (Drashti offers 1, 7, 30, 60, 90, 120, 180 and 365, or a
@@ -87,13 +90,18 @@ old answer or another computer's answer is never believed. Before the list is se
   (`owner-row`, before anything is counted or read), so nobody's request can make the owner's row
   "requested" again: the owner's way in is Let me in, from the Sheet's menu.
 - **status** answers only the computer that made the request (any other gets `unknown`).
-  `tokenWaiting`: approved, and a token sent and not used yet.
+  `tokenWaiting`: approved, and a token sent and not used yet, or used by this computer and still its to use
+  again (within its 3 days, its grant not ended).
 - **redeem** checks, under the script's lock (so two at once cannot both win), that the row is approved and
   the token is a grant of that Gmail's that is not used, ended or out of date (3 days); then marks it used,
   binds it to this computer, and answers the grant id, this computer's secret and whether it is the owner's.
+  A token already used by **this** computer, within its 3 days and its grant not ended, is answered the same
+  again (the same grant id and secret) and nothing is written: no second use, no new totals, no email. Every
+  redeem, again or not, counts toward the hour's limits.
   Whatever is wrong, the answer is the same `bad-token`. The secret is
   HMAC-SHA-256(`SECRET_KEY`, `drashti-computer-secret\n` + grantId + `\n` + computerId), in hex: the list
-  never keeps it, works it out again at each call, and gives it once. Drashti keeps it in its data folder.
+  never keeps it, works it out again at each call, and gives it only to that computer, at a redeem. Drashti keeps
+  it in its data folder.
 - **check**: `mac` = HMAC-SHA-256 with the secret (its 64 hex letters as the key) over
   `drashti-access-v1\n` + the call's canonical JSON without `mac`, in hex. `in` only when the grant is the
   Gmail's, bound to this computer, not ended, the row approved, and the mac right. A wrong mac, another
