@@ -13,8 +13,9 @@ import type * as Fs from 'node:fs';
 /** Each write asked to flush in this test file, in order (its path): written, never flushed. */
 const asked: string[] = [];
 
-/** The real node:fs, except that a write asked to flush is written without it, and recorded. */
-export function withoutFlush(real: typeof Fs): typeof Fs {
+/** The real node:fs (vi.mock's importOriginal), but a write asked to flush is written without it, and recorded. */
+export async function withoutFlush(importOriginal: <T>() => Promise<T>): Promise<typeof Fs> {
+  const real = await importOriginal<typeof Fs>();
   const writeFileSync: typeof Fs.writeFileSync = (file, data, options) => {
     if (typeof options === 'object' && options !== null && options.flush === true) {
       asked.push(String(file));

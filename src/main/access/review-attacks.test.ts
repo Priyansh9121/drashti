@@ -2,7 +2,7 @@ import { sign } from 'node:crypto';
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { core, linkParams, PEOPLE, placeholderComputer, TestList } from '../../../tests/access-core';
 import { ACCESS_CHECK_EVERY_MS } from '../../shared/access-protocol';
 import { flushesLeftOut } from '../testing/unit-no-flush';
@@ -10,6 +10,11 @@ import { AccessClient, bodyText, type AccessReply, type AccessTransport } from '
 import { accessState, setAccessState } from './gate';
 import { AccessService, keptAt } from './service';
 import { AccessStore } from './store';
+
+// Access logic here, not durability: a save writes without waiting for the disk (testing/unit-no-flush.ts).
+vi.mock('node:fs', async (importOriginal) =>
+  (await import('../testing/unit-no-flush')).withoutFlush(importOriginal),
+);
 
 /*
  * The attacker's review of Session 55's Parts 3 and 19 together (30 Oct 2026): its proofs, kept as tests that each

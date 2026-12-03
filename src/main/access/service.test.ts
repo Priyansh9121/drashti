@@ -1,7 +1,7 @@
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { placeholderComputer } from '../../../tests/access-core';
 import { accessStandIn, type AccessStandIn } from '../../../tests/access-standin';
 import { endsBarShown, offlineLine } from '../../shared/access';
@@ -33,6 +33,11 @@ import {
   performanceAccessFolder,
 } from './service';
 import { ACCESS_FILE, AccessStore, storedAccess } from './store';
+
+// Access logic here, not durability: a save writes without waiting for the disk (testing/unit-no-flush.ts).
+vi.mock('node:fs', async (importOriginal) =>
+  (await import('../testing/unit-no-flush')).withoutFlush(importOriginal),
+);
 
 /*
  * Whether Drashti may open and stay open (Session 54, E2 and E3, service.ts): the checks before it opens and
@@ -386,9 +391,10 @@ describe('this file’s saves: access logic, not durability (state-file-flush.te
     const before = flushesLeftOut().length;
     keep();
     const file = join(dir, ACCESS_FILE);
-    expect(flushesLeftOut().slice(before), 'asked to flush, written without it (testing/unit-no-flush.ts)').toEqual([
-      `${file}.writing`,
-    ]);
+    expect(
+      flushesLeftOut().slice(before),
+      'asked to flush, written without it (testing/unit-no-flush.ts)',
+    ).toEqual([`${file}.writing`]);
     expect(store().read(0).status).toBe('ok');
   });
 });
