@@ -1,24 +1,29 @@
+import { createHash } from 'node:crypto';
 import {
+  copyFileSync,
   existsSync,
   mkdirSync,
   mkdtempSync,
   readdirSync,
   readFileSync,
   rmSync,
+  statSync,
   writeFileSync,
 } from 'node:fs';
 import type * as NodeFs from 'node:fs';
 import { tmpdir } from 'node:os';
-import { basename, join } from 'node:path';
+import { basename, dirname, join } from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { TRIM_RECORDS_FILE } from '../convert/trim-records';
 import { LATEST_VERSION, openDatabase } from '../db/database';
 import { PresentationRepo } from '../db/presentations';
+import { originalRelative, type OriginalDescriptor } from '../import/originals-store';
 import {
   applyPendingRestore,
   backupLibrary,
   checkBackup,
   LIBRARY_FILE,
+  NOTE,
   readNote,
   requestRestore,
 } from './backup';
@@ -48,8 +53,8 @@ const fail = vi.hoisted((): Failing => ({ at: null, mode: 'crash', dead: false, 
 vi.mock('node:fs', async (original) => {
   const actual = await original<typeof NodeFs>();
   const guard =
-    <A extends unknown[], R>(op: string, f: (...args: A) => R) =>
-    (...args: A): R => {
+    (op: string, f: (...args: unknown[]) => unknown) =>
+    (...args: unknown[]): unknown => {
       const paths = args
         .filter((a): a is string => typeof a === 'string')
         .map((a) => a.replaceAll('\\', '/'));
@@ -61,17 +66,41 @@ vi.mock('node:fs', async (original) => {
       if (fail.dead) throw Object.assign(new Error('placeholder: Drashti stopped here'), { code: 'EIO' });
       return f(...args);
     };
-  return {
-    ...actual,
-    renameSync: guard('rename', actual.renameSync),
-    rmSync: guard('rm', actual.rmSync),
-    writeFileSync: guard('write', actual.writeFileSync),
-    writeSync: guard('write', actual.writeSync),
-    openSync: guard('open', actual.openSync),
-    copyFileSync: guard('copy', actual.copyFileSync),
-    cpSync: guard('cp', actual.cpSync),
-    mkdirSync: guard('mkdir', actual.mkdirSync),
+  // Every call that changes the disk, or may (reviewer27's NIT-3): all *Sync calls but those that only read.
+  const READS = new Set([
+    'accessSync',
+    'closeSync',
+    'existsSync',
+    'fstatSync',
+    'fsyncSync',
+    'lstatSync',
+    'opendirSync',
+    'readdirSync',
+    'readFileSync',
+    'readlinkSync',
+    'readSync',
+    'realpathSync',
+    'statSync',
+  ]);
+  /** The names the rows match on (both writes are 'write'); any other is its own name without "Sync". */
+  const OPS: Record<string, string> = {
+    renameSync: 'rename',
+    rmSync: 'rm',
+    writeFileSync: 'write',
+    writeSync: 'write',
+    openSync: 'open',
+    copyFileSync: 'copy',
+    cpSync: 'cp',
+    mkdirSync: 'mkdir',
   };
+  return Object.fromEntries(
+    Object.entries(actual).map(([name, value]) => [
+      name,
+      typeof value === 'function' && name.endsWith('Sync') && !READS.has(name)
+        ? guard(OPS[name] ?? name.slice(0, -'Sync'.length), value as (...args: unknown[]) => unknown)
+        : value,
+    ]),
+  );
 });
 
 const restart = () => {
@@ -160,7 +189,59 @@ async function asked() {
     restart();
     for (const folder of [w.folder, from.folder, into]) rmSync(folder, { recursive: true, force: true });
   };
-  return { dir: w.folder, backup: basename(made.folder), close };
+  return { dir: w.folder, folder: made.folder, backup: basename(made.folder), close };
+}
+
+/**
+ * Makes the backup in `folder` an originals-only one (its media not restored, only its original documents merged into
+ * the media from before), holding two generated originals. Returns them.
+ */
+function originalsOnly(folder: string): { original: OriginalDescriptor; bytes: Buffer }[] {
+  const made = [1, 2].map((n) => {
+    const bytes = Buffer.from(`placeholder original document ${String(n)}`);
+    const original: OriginalDescriptor = {
+      sha256: createHash('sha256').update(bytes).digest('hex'),
+      ext: 'pdf',
+      bytes: bytes.length,
+    };
+    const file = join(folder, 'Media', originalRelative(original));
+    mkdirSync(dirname(file), { recursive: true });
+    writeFileSync(file, bytes);
+    return { original, bytes };
+  });
+  const note = JSON.parse(readFileSync(join(folder, NOTE), 'utf8')) as Record<string, unknown>;
+  writeFileSync(
+    join(folder, NOTE),
+    JSON.stringify({ ...note, media: false, originals: { version: 1, files: made.map((m) => m.original) } }),
+  );
+  return made;
+}
+
+/**
+ * A presentation made in the library `file` by a Drashti stopped before it wrote its changes into the library file:
+ * in its WAL only (reviewer27's SHOULD-1). The library file itself is left as it is.
+ */
+function inWalOnly(file: string, name: string) {
+  const scratch = mkdtempSync(join(tmpdir(), 'drashti-restore-journal-session-'));
+  try {
+    const copy = join(scratch, LIBRARY_FILE);
+    copyFileSync(file, copy);
+    const db = openDatabase(copy);
+    try {
+      db.pragma('wal_autocheckpoint = 0');
+      const repo = new PresentationRepo(db);
+      repo.insert({
+        libraryId: repo.ensureLibrary('Default'),
+        name,
+        groups: [{ name: 'G', slides: [{ elements: [] }] }],
+      });
+      copyFileSync(`${copy}-wal`, `${file}-wal`);
+    } finally {
+      db.close();
+    }
+  } finally {
+    rmSync(scratch, { recursive: true, force: true });
+  }
 }
 
 const kept = (d: string) => {
@@ -391,6 +472,26 @@ describe('a restore stopped while putting the backup in place is finished at the
     }
   });
 
+  it('a journal a finished restore could not remove is never taken for a stopped one after a session whose changes are in the WAL only', async () => {
+    const x = await asked();
+    try {
+      fail.mode = 'once';
+      fail.at = (op, [file]) => op === 'rm' && ends(file, `/${JOURNAL}`);
+      expect(start(2), 'answered: the library is in place').toMatchObject({ restored: true });
+      expect(fail.hit, 'its removal was refused').toBe(1);
+      restart();
+      const live = join(x.dir, LIBRARY_FILE);
+      const before = statSync(live);
+      inWalOnly(live, SESSION);
+      expect([statSync(live).size, statSync(live).mtimeMs]).toEqual([before.size, before.mtimeMs]);
+      expect(start(3), 'nothing to say: it was said').toMatchObject({ restored: false, code: null });
+      expect(names(live).sort()).toEqual([INCOMING, SESSION].sort());
+      expect(existsSync(join(x.dir, JOURNAL)), 'removed now').toBe(false);
+    } finally {
+      x.close();
+    }
+  });
+
   it('a journal an undone restore could not remove is never taken for a finished one', async () => {
     const x = await asked();
     try {
@@ -449,6 +550,131 @@ describe('a restore stopped while putting the backup in place is finished at the
       expect(names(join(x.dir, LIBRARY_FILE))).toEqual([PREVIOUS]);
       expect(readFileSync(join(x.dir, TRIM_RECORDS_FILE), 'utf8'), 'its own cuts, back with it').toBe(CUTS);
       expect(existsSync(join(x.dir, JOURNAL))).toBe(false);
+    } finally {
+      x.close();
+    }
+  });
+
+  it('a journal an undone restore could not remove, its copy left too, is never resumed after a session whose changes are in the WAL only', async () => {
+    const x = await asked();
+    try {
+      fail.mode = 'once';
+      fail.at = (op, [file]) =>
+        (op === 'rename' && ends(file, `/${LIBRARY_FILE}.restoring`)) ||
+        (op === 'rm' && (ends(file, `/${LIBRARY_FILE}.restoring`) || ends(file, `/${JOURNAL}`)));
+      expect(start(2)).toMatchObject({ restored: false, code: 'swap-failed' });
+      expect(fail.hit, 'the library file, its copy’s removal, then the journal’s').toBe(3);
+      restart();
+      const live = join(x.dir, LIBRARY_FILE);
+      const before = statSync(live);
+      inWalOnly(live, SESSION);
+      expect(
+        [statSync(live).size, statSync(live).mtimeMs],
+        'the library file is as it was: the change is in its WAL',
+      ).toEqual([before.size, before.mtimeMs]);
+      expect(start(3)).toMatchObject({ restored: false, code: null });
+      expect(names(live).sort(), 'never put over, nor its WAL removed').toEqual([PREVIOUS, SESSION].sort());
+      expect(existsSync(join(x.dir, JOURNAL)), 'removed now').toBe(false);
+    } finally {
+      x.close();
+    }
+  });
+
+  it('an originals-only restore stopped part way through merging its originals is finished at the next start', async () => {
+    const x = await asked();
+    try {
+      const originals = originalsOnly(x.folder);
+      let merged = 0;
+      // The second original's copy into the library's own Media (not the copy beside it): the first is in already.
+      fail.at = (op, [, to]) => op === 'copy' && (to ?? '').includes('/Media/Originals/') && ++merged === 2;
+      stopped(2);
+      expect(fail.hit).toBe(1);
+      restart();
+      expect(start(3)).toMatchObject({ restored: true, from: x.backup, media: false });
+      expect(names(join(x.dir, LIBRARY_FILE))).toEqual([INCOMING]);
+      for (const { original, bytes } of originals)
+        expect(
+          readFileSync(join(x.dir, 'Media', originalRelative(original))),
+          'each original, whole',
+        ).toEqual(bytes);
+      expect(
+        readFileSync(join(x.dir, 'Media', `${PREVIOUS}.txt`), 'utf8'),
+        'the media from before stays',
+      ).toBe(PREVIOUS);
+      const [copy, ...more] = kept(x.dir);
+      expect(more).toEqual([]);
+      expect(checkBackup(copy ?? '', LATEST_VERSION)).toMatchObject({ ok: true, media: false });
+      expect(names(join(copy ?? '', LIBRARY_FILE))).toEqual([PREVIOUS]);
+      expect(readFileSync(join(copy ?? '', TRIM_RECORDS_FILE), 'utf8')).toBe(CUTS);
+      expect(
+        readdirSync(x.dir).filter((n) => n === JOURNAL || n.endsWith('.restoring') || n.endsWith('.tmp')),
+      ).toEqual([]);
+    } finally {
+      x.close();
+    }
+  });
+
+  it('a restore of a kept copy stopped after the swap, as its Trim records go in, is finished with them', async () => {
+    const x = await asked();
+    try {
+      expect(start(2)).toMatchObject({ restored: true });
+      const [copy] = kept(x.dir);
+      requestRestore(x.dir, copy ?? '');
+      fail.at = (op, [from]) => op === 'rename' && ends(from, `/${TRIM_RECORDS_FILE}.restoring`);
+      stopped(3);
+      expect(fail.hit).toBe(1);
+      restart();
+      expect(start(4)).toMatchObject({ restored: true, from: basename(copy ?? '') });
+      expect(names(join(x.dir, LIBRARY_FILE))).toEqual([PREVIOUS]);
+      expect(readFileSync(join(x.dir, TRIM_RECORDS_FILE), 'utf8'), 'its own cuts, back with it').toBe(CUTS);
+      expect(existsSync(join(x.dir, JOURNAL))).toBe(false);
+    } finally {
+      x.close();
+    }
+  });
+
+  it('an undone restore stopped while it tidies up leaves no journal: the next start leaves the library from before as it is', async () => {
+    const x = await asked();
+    try {
+      let refused = false;
+      fail.mode = 'once';
+      fail.at = (op, [file]) => {
+        if (op === 'rename' && ends(file, `/${LIBRARY_FILE}.restoring`)) return (refused = true);
+        if (refused && op === 'rm' && ends(file, '/Media.restoring')) {
+          // Undone, Drashti then stops while it removes what was brought in (reviewer27's INFO 1).
+          fail.mode = 'crash';
+          return true;
+        }
+        return false;
+      };
+      stopped(2);
+      expect(fail.hit, 'the library file refused, then the stop').toBe(2);
+      restart();
+      expect(start(3), 'nothing to finish: it was undone').toMatchObject({ restored: false, code: null });
+      expect(names(join(x.dir, LIBRARY_FILE))).toEqual([PREVIOUS]);
+      expect(readFileSync(join(x.dir, 'Media', `${PREVIOUS}.txt`), 'utf8')).toBe(PREVIOUS);
+      expect(readFileSync(join(x.dir, TRIM_RECORDS_FILE), 'utf8')).toBe(CUTS);
+      expect(existsSync(join(x.dir, UPGRADE_COPY))).toBe(true);
+      expect(existsSync(join(x.dir, JOURNAL))).toBe(false);
+    } finally {
+      x.close();
+    }
+  });
+
+  it('a library with no Media folder, stopped after the backup’s media went in: that media never goes into the kept copy', async () => {
+    const x = await asked();
+    try {
+      rmSync(join(x.dir, 'Media'), { recursive: true, force: true });
+      fail.at = MOVES[2]?.[1]() ?? null;
+      stopped(2);
+      expect(fail.hit, 'stopped at the Trim records, after the media went in').toBe(1);
+      restart();
+      expect(start(3)).toMatchObject({ restored: true, from: x.backup, media: true });
+      expect(readFileSync(join(x.dir, 'Media', `${INCOMING}.txt`), 'utf8')).toBe(INCOMING);
+      const [copy, ...more] = kept(x.dir);
+      expect(more).toEqual([]);
+      expect(existsSync(join(copy ?? '', 'Media')), 'it had no media, and has none').toBe(false);
+      expect(checkBackup(copy ?? '', LATEST_VERSION)).toMatchObject({ ok: true, media: false });
     } finally {
       x.close();
     }
