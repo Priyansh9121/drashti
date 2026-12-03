@@ -323,7 +323,11 @@ describe('index.ts holds will-quit for the stream first (S14)', () => {
     expect(source).toMatch(/^let streamQuitWait: \(\) => Promise<StreamQuitEnd> \| null = \(\) => null;/mu);
     const at = source.indexOf("stops.add('stream', () => {");
     expect(at).toBeGreaterThan(0);
-    const next = source.slice(at).split('\n').slice(1, 4).map((line) => line.trim());
+    const next = source
+      .slice(at)
+      .split('\n')
+      .slice(1, 4)
+      .map((line) => line.trim());
     expect(next).toEqual(['streaming.close();', '});', 'streamQuitWait = () => streaming.endForQuit();']);
   });
   it('the update’s install at quit is one of the stops the next pass runs, after every service', () => {
