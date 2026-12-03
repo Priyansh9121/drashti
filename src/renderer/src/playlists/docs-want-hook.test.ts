@@ -15,6 +15,9 @@ const react = vi.hoisted(() => {
   let run: (() => unknown) | null = null;
   let due = false;
   let cleanup: unknown;
+  // React's test of an effect's dependencies: as many, each Object.is the one before.
+  const same = (before: readonly unknown[], now: readonly unknown[]) =>
+    before.length === now.length && now.every((dep, i) => Object.is(dep, before[i]));
   const cleanUp = () => {
     const was = cleanup;
     cleanup = undefined;
@@ -22,8 +25,7 @@ const react = vi.hoisted(() => {
   };
   return {
     useEffect: (effect: () => unknown, now?: readonly unknown[]) => {
-      if (deps && now && deps.length === now.length && now.every((dep, i) => Object.is(dep, deps?.[i])))
-        return;
+      if (deps && now && same(deps, now)) return;
       deps = now;
       run = effect;
       due = true;
@@ -48,7 +50,7 @@ const react = vi.hoisted(() => {
   };
 });
 vi.mock('react', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('react')>()),
+  ...(await importOriginal<Record<string, unknown>>()),
   useEffect: react.useEffect,
 }));
 
