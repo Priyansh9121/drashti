@@ -119,8 +119,11 @@ export function openDatabase(
       // A link with the copy's name is never written through, nor taken for the way back (gatekeeper27's L2).
       const there = lstatSync(backup, { throwIfNoEntry: false });
       if (there === undefined) firstCopy(db, backup, options);
-      else if (!there.isFile() || madeBefore(backup, changed) || !wholeCopy(backup, current))
-        freshCopy(db, backup, options);
+      else {
+        // A copy not whole, or a link, is no way back: one must be made, as when none is there (SHOULD-2 (a)).
+        const usable = there.isFile() && wholeCopy(backup, current);
+        if (!usable || madeBefore(backup, changed)) freshCopy(db, backup, options, !usable);
+      }
     }
     const last = upgrading && file !== ':memory:' ? noteUpgrade(current, options.cleanRun) : undefined;
     migrate(db, migrations, last);
@@ -212,15 +215,16 @@ function wholeCopy(copy: string, version: number): boolean {
 /**
  * A copy of the library as this upgrade finds it, in place of one made before the library last changed, one not
  * whole, or a link with the copy's name, so going back loses nothing used since. Made beside, this user's only, then
- * put in the older one's place in one step (a link is replaced, never followed). When that cannot be done the older
- * copy stays, as it did before alpha.27, the upgrade goes on, and the log says so by its kind only. A half-made copy a
- * start left when it stopped part way goes first: VACUUM INTO refuses a file that holds a database, or a page of other
+ * put in the older one's place in one step (a link is replaced, never followed). When that cannot be done, a whole
+ * copy that is only older stays, as it did before alpha.27, the upgrade goes on, and the log says so by its kind only.
+ * A copy not whole, or a link, is no way back (`required`): the open fails, as firstCopy's does with no copy at all
+ * (reviewer27's SHOULD-2, the lead's ruling (a)). A half-made copy a start left when it stopped part way goes first: VACUUM INTO refuses a file that holds a database, or a page of other
  * bytes. That file is made empty and this user's only before a byte of the library is in it, so a start that stops at
  * any point leaves nothing others can read (integrate27's NIT-1). The start's narrowing takes `.new` too
  * (private-files.ts UPGRADE_COPY, since 2a40170c6). Restore does not move it (backup.ts UPGRADE_COPY); the next start
  * removes it (library/upgrade-copies.ts, gatekeeper27's L5), and a fresh copy clears it first (L4).
  */
-function freshCopy(db: Db, copy: string, options: OpenOptions): void {
+function freshCopy(db: Db, copy: string, options: OpenOptions, required: boolean): void {
   const fresh = `${copy}.new`;
   try {
     rmSync(fresh, { force: true });
@@ -228,12 +232,13 @@ function freshCopy(db: Db, copy: string, options: OpenOptions): void {
     db.prepare('VACUUM INTO ?').run(fresh);
     ownersOnly(fresh, options);
     renameSync(fresh, copy);
-  } catch {
+  } catch (error) {
     try {
       rmSync(fresh, { force: true });
     } catch {
       // Left for the next upgrading start, which clears it first.
     }
+    if (required) throw error;
     options.warn?.(
       'Upgrade copy: a new copy of the library from before this upgrade could not be made, so the one already there is kept',
     );
