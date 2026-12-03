@@ -1,5 +1,10 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { DECODE_HARDWARE_MS, DECODE_HARDWARE_SCRIPT, decodeHardware } from './decode-hardware';
+import {
+  DECODE_HARDWARE_MS,
+  DECODE_HARDWARE_SCRIPT,
+  DECODE_PROFILE_NAMES,
+  decodeHardware,
+} from './decode-hardware';
 import { askInOwnPage, type HevcPage } from './hevc-page';
 
 /*
@@ -173,7 +178,7 @@ describe('the HEVC page asks the decode question', () => {
       expect(shut.count).toBe(1);
       expect(decodeHardware.now).toBeNull();
       // What a page being closed may still say is never the run's answer (mount's NIT 1); the page is not closed twice.
-      decode.release([false, false, false, false, false, false, false]);
+      decode.release(Array.from({ length: DECODE_PROFILE_NAMES.length }, () => false));
       await new Promise((resolve) => setTimeout(resolve, 0));
       expect(shut.count).toBe(1);
       expect(decodeHardware.now).toBeNull();
@@ -195,7 +200,23 @@ describe('the HEVC page asks the decode question', () => {
     expect(logged).toEqual([NOT_TOLD]);
   });
   it('keeps what Chromium said for the run', async () => {
-    page.decode = () => Promise.resolve([true, true, null, false, false, false, false]);
+    page.decode = () =>
+      Promise.resolve([
+        true,
+        true,
+        null,
+        false,
+        false,
+        false,
+        false,
+        false,
+        true,
+        null,
+        false,
+        false,
+        false,
+        true,
+      ]);
     await ask();
     expect(calls[3]).toBe(DECODE_HARDWARE_SCRIPT);
     expect(decodeHardware.now).toEqual({
@@ -205,10 +226,16 @@ describe('the HEVC page asks the decode question', () => {
       'vp9-10': false,
       'av1-8': false,
       'av1-10': false,
+      'h264-8-8k': false,
+      'hevc-8-8k': true,
+      'vp9-8-8k': false,
+      'vp9-10-8k': false,
+      'av1-8-8k': false,
+      'av1-10-8k': true,
     });
     // The line Diagnostics and CI read.
     expect(logged[logged.length - 1]).toBe(
-      'Video codecs this computer decodes at 2160p60, as Chromium said (power-efficient = hardware): h264-8 hardware, hevc-8 hardware, hevc-10 not said, vp9-8 software, vp9-10 software, av1-8 software, av1-10 software',
+      'Video codecs this computer decodes at 2160p60, and at 4320p60 (-8k), as Chromium said (power-efficient = hardware): h264-8 hardware, hevc-8 hardware, hevc-10 not said, vp9-8 software, vp9-10 software, av1-8 software, av1-10 software, h264-8-8k software, hevc-8-8k hardware, hevc-10-8k not said, vp9-8-8k software, vp9-10-8k software, av1-8-8k software, av1-10-8k hardware',
     );
   });
 });

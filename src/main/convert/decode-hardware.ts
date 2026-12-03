@@ -9,7 +9,11 @@
  * automatic copies keep today's rule (proxy-plan.ts).
  */
 
-/** The codec profiles asked about, by FFmpeg's codec name and bit depth. */
+/**
+ * The codec profiles asked about, by FFmpeg's codec name and bit depth: at 2160p60, then (-8k) at 4320p60, by which a
+ * video taller than 2160p is judged (the lead's ruling on review3/video4k's N1, S33: a decoder that stops at 2160p
+ * would otherwise leave an 8K60 video in software).
+ */
 export const DECODE_PROFILE_NAMES = [
   'h264-8',
   'hevc-8',
@@ -18,10 +22,20 @@ export const DECODE_PROFILE_NAMES = [
   'vp9-10',
   'av1-8',
   'av1-10',
+  'h264-8-8k',
+  'hevc-8-8k',
+  'hevc-10-8k',
+  'vp9-8-8k',
+  'vp9-10-8k',
+  'av1-8-8k',
+  'av1-10-8k',
 ] as const;
 export type DecodeProfile = (typeof DECODE_PROFILE_NAMES)[number];
 
-/** Each profile's media type, at the level a 2160p60 video needs: the allow-listed set the question asks. */
+/**
+ * Each profile's media type, at the level a 2160p60 video needs, or (-8k) a 4320p60 one: H.264 level 5.2 or 6.2, HEVC
+ * level 5.2 or 6.2, VP9 level 5.2 or 6.2, AV1 level 5.1 or 6.1. The allow-listed set the question asks.
+ */
 export const DECODE_PROFILES: Readonly<Record<DecodeProfile, string>> = {
   'h264-8': 'video/mp4; codecs="avc1.640034"',
   'hevc-8': 'video/mp4; codecs="hvc1.1.6.L156.B0"',
@@ -30,17 +44,31 @@ export const DECODE_PROFILES: Readonly<Record<DecodeProfile, string>> = {
   'vp9-10': 'video/mp4; codecs="vp09.02.52.10"',
   'av1-8': 'video/mp4; codecs="av01.0.13M.08"',
   'av1-10': 'video/mp4; codecs="av01.0.13M.10"',
+  'h264-8-8k': 'video/mp4; codecs="avc1.64003E"',
+  'hevc-8-8k': 'video/mp4; codecs="hvc1.1.6.L186.B0"',
+  'hevc-10-8k': 'video/mp4; codecs="hvc1.2.4.L186.B0"',
+  'vp9-8-8k': 'video/mp4; codecs="vp09.00.62.08"',
+  'vp9-10-8k': 'video/mp4; codecs="vp09.02.62.10"',
+  'av1-8-8k': 'video/mp4; codecs="av01.0.17M.08"',
+  'av1-10-8k': 'video/mp4; codecs="av01.0.17M.10"',
 };
+
+/** The size and bitrate a profile is asked at: 3840 × 2160 at 20 Mb/s, or (-8k) 7680 × 4320 at 80 Mb/s; 60 fps. */
+export function decodeSizeOf(name: DecodeProfile): { width: number; height: number; bitrate: number } {
+  return name.endsWith('-8k')
+    ? { width: 7680, height: 4320, bitrate: 80_000_000 }
+    : { width: 3840, height: 2160, bitrate: 20_000_000 };
+}
 
 /** What Chromium said of each profile this run: power-efficient (in hardware) or not; one it could not say is left out. */
 export type DecodeAnswer = Readonly<Partial<Record<DecodeProfile, boolean>>>;
 
 /**
- * The question, exactly as the page runs it: one decodingInfo for each media type above, in that order, at 3840 × 2160
- * and 60 fps; each answer true or false, or null where Chromium could not say. Written out whole, never built
- * (decode-hardware.test.ts pins it).
+ * The question, exactly as the page runs it: one decodingInfo for each media type above, in that order, at its size
+ * and bitrate (decodeSizeOf) and 60 fps; each answer true or false, or null where Chromium could not say. Written out
+ * whole, never built (decode-hardware.test.ts pins it).
  */
-export const DECODE_HARDWARE_SCRIPT = `Promise.all(['video/mp4; codecs="avc1.640034"', 'video/mp4; codecs="hvc1.1.6.L156.B0"', 'video/mp4; codecs="hvc1.2.4.L156.B0"', 'video/mp4; codecs="vp09.00.52.08"', 'video/mp4; codecs="vp09.02.52.10"', 'video/mp4; codecs="av01.0.13M.08"', 'video/mp4; codecs="av01.0.13M.10"'].map((contentType) => navigator.mediaCapabilities.decodingInfo({ type: 'file', video: { contentType, width: 3840, height: 2160, bitrate: 20000000, framerate: 60 } }).then((said) => (typeof said.powerEfficient === 'boolean' ? said.powerEfficient : null), () => null)))`;
+export const DECODE_HARDWARE_SCRIPT = `Promise.all([['video/mp4; codecs="avc1.640034"', 3840, 2160, 20000000], ['video/mp4; codecs="hvc1.1.6.L156.B0"', 3840, 2160, 20000000], ['video/mp4; codecs="hvc1.2.4.L156.B0"', 3840, 2160, 20000000], ['video/mp4; codecs="vp09.00.52.08"', 3840, 2160, 20000000], ['video/mp4; codecs="vp09.02.52.10"', 3840, 2160, 20000000], ['video/mp4; codecs="av01.0.13M.08"', 3840, 2160, 20000000], ['video/mp4; codecs="av01.0.13M.10"', 3840, 2160, 20000000], ['video/mp4; codecs="avc1.64003E"', 7680, 4320, 80000000], ['video/mp4; codecs="hvc1.1.6.L186.B0"', 7680, 4320, 80000000], ['video/mp4; codecs="hvc1.2.4.L186.B0"', 7680, 4320, 80000000], ['video/mp4; codecs="vp09.00.62.08"', 7680, 4320, 80000000], ['video/mp4; codecs="vp09.02.62.10"', 7680, 4320, 80000000], ['video/mp4; codecs="av01.0.17M.08"', 7680, 4320, 80000000], ['video/mp4; codecs="av01.0.17M.10"', 7680, 4320, 80000000]].map(([contentType, width, height, bitrate]) => navigator.mediaCapabilities.decodingInfo({ type: 'file', video: { contentType, width, height, bitrate, framerate: 60 } }).then((said) => (typeof said.powerEfficient === 'boolean' ? said.powerEfficient : null), () => null)))`;
 
 /** The longest the page waits for Chromium's answer before it is not known (as HEVC's other kinds, HEVC_KINDS_MS). */
 export const DECODE_HARDWARE_MS = 10_000;
@@ -99,19 +127,20 @@ export function decodeHardwareLine(answer: DecodeAnswer | null): string {
     const efficient = answer[name];
     return `${name} ${efficient === undefined ? 'not said' : efficient ? 'hardware' : 'software'}`;
   });
-  return `Video codecs this computer decodes at 2160p60, as Chromium said (power-efficient = hardware): ${said.join(', ')}`;
+  return `Video codecs this computer decodes at 2160p60, and at 4320p60 (-8k), as Chromium said (power-efficient = hardware): ${said.join(', ')}`;
 }
 
 const EIGHT_BIT = new Set(['yuv420p', 'yuvj420p', 'nv12']);
 const TEN_BIT = new Set(['yuv420p10le', 'yuv420p10be', 'p010le']);
 
 /**
- * The profile a video's picture is asked by (its codec and bit depth, as FFmpeg names them), or null for one not asked
- * about: 4:2:2, 4:4:4, 12-bit, a picture with transparency (Chromium decodes VP9's in software, whatever it says of
- * VP9), or another codec. Only looked up in the set above: never put into the question.
+ * The profile a video's picture is asked by (its codec and bit depth, as FFmpeg names them; -8k for one taller than
+ * 2160p), or null for one not asked about: 4:2:2, 4:4:4, 12-bit, a picture with transparency (Chromium decodes VP9's
+ * in software, whatever it says of VP9), or another codec. Only looked up in the set above: never put into the question.
  */
-export function decodeProfileOf(codec: string, pixFmt: string): DecodeProfile | null {
+export function decodeProfileOf(codec: string, pixFmt: string, above2160 = false): DecodeProfile | null {
   const depth = EIGHT_BIT.has(pixFmt) ? '8' : TEN_BIT.has(pixFmt) ? '10' : null;
   if (depth === null) return null;
-  return DECODE_PROFILE_NAMES.find((name) => name === `${codec}-${depth}`) ?? null;
+  const asked = `${codec}-${depth}${above2160 ? '-8k' : ''}`;
+  return DECODE_PROFILE_NAMES.find((name) => name === asked) ?? null;
 }

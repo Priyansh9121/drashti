@@ -78,6 +78,25 @@ describe('the decision table: codec × taller than 1440p × over 30 fps × power
     expect(proxyPlan(tenBit, fast({ 'vp9-8': true, 'vp9-10': false }), 60)).not.toBeNull();
     expect(codecGate(tenBit, 60)).toBe('vp9-10');
   });
+  it('asks of a video taller than 2160p by its 4320p60 answer: a decoder that stops at 2160p leaves no 8K60 in software (the lead’s ruling on N1, S33)', () => {
+    const eight = video('vp9', 7680, 4320);
+    expect(codecGate(eight, 60)).toBe('vp9-8-8k');
+    // Power-efficient at 2160p60 but not at 4320p60: a copy. Before, the 2160p60 answer judged it, and none was made.
+    expect(proxyPlan(eight, fast({ 'vp9-8': true, 'vp9-8-8k': false }), 60)).toEqual({
+      width: 1920,
+      height: 1080,
+      target: 'mp4',
+    });
+    expect(proxyPlan(eight, fast({ 'vp9-8': false, 'vp9-8-8k': true }), 60)).toBeNull();
+    // Its 4320p60 answer not said: no case, whatever the 2160p60 one.
+    expect(proxyPlan(eight, fast({ 'vp9-8': false }), 60)).toBeNull();
+    // Upright, 10-bit, and 5K (its shorter side 2880) the same; 2160p itself (DCI 4096 × 2160 too) keeps the 2160p60
+    // answer; 30 fps or less, none.
+    expect(codecGate(video('hevc', 4320, 7680, 'yuv420p10le'), 60)).toBe('hevc-10-8k');
+    expect(codecGate(video('av1', 5120, 2880), 50)).toBe('av1-8-8k');
+    expect(codecGate(video('h264', 4096, 2160), 60)).toBe('h264-8');
+    expect(codecGate(video('vp9', 7680, 4320), 30)).toBeNull();
+  });
   it('adds no case for a profile that is not asked about (transparency, 4:2:2, VP8)', () => {
     const none = fast({ 'vp9-8': false, 'hevc-10': false, 'h264-8': false });
     expect(proxyPlan(video('vp9', 3840, 2160, 'yuva420p'), none, 60)).toBeNull();
