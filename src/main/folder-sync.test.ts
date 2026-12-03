@@ -8,6 +8,7 @@ import { ENGINE_STATE_VERSION, initialEngineState } from '../shared/engine/state
 import { ChatStore } from './chat/chat-store';
 import { NodeStore } from './node-mode/node-state';
 import { writePrivateState } from './state-file';
+import { folderSyncsAsked } from './testing/unit-folder-sync';
 
 /*
  * A private file is written beside its place, flushed to the disk, then moved into place (X08, SEC-3:
@@ -195,5 +196,17 @@ describe('a private file’s move into place is on the disk too: its folder is s
     expect(disk.steps).toEqual([`move ${chatFile}`, `sync ${folder} later`, `close ${folder} later`]);
     expect(logs).toEqual([]);
     expect(readFileSync(chatFile, 'utf8')).toContain('Placeholder one');
+  });
+
+  it('the real sync runs in this file, never the unit tests’ stub (testing/unit-folder-sync.ts): it reaches the disk', () => {
+    const before = folderSyncsAsked().length;
+    const file = join(dir, 'identity.json');
+    writePrivateState(file, words('saved', 'real'));
+    expect(disk.steps, 'the folder opened, synced and closed for real').toEqual([
+      `move ${file}`,
+      `sync ${dir}`,
+      `close ${dir}`,
+    ]);
+    expect(folderSyncsAsked().length, 'the stub recorded nothing here').toBe(before);
   });
 });
