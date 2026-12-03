@@ -463,6 +463,23 @@ describe('unpacking a Dropbox folder (a zip) safely', () => {
     expect(tooMany.ok ? 'unpacked' : tooMany.rule).toBe('count');
   });
 
+  it('refuses over what it leaves out in the same words as over what it writes (U18, the lead 21:18)', async () => {
+    const dir = tmp();
+    const limits = { ...LIMITS, maxFiles: 2 };
+    const said = 'The folder holds more than 2 files, too many to unpack at once.';
+    const leftOut = Array.from({ length: 3 }, (_, i) => ({ name: `Words ${String(i)}.txt`, data: 'w' }));
+    const over = await unpackFolderZip(
+      zipFile(dir, [{ name: 'Deck 0.pptx', data: 'p' }, ...leftOut]),
+      dir,
+      'Left out',
+      limits,
+    );
+    expect(over.ok ? 'unpacked' : [over.rule, over.message]).toEqual(['count', said]);
+    const written = Array.from({ length: 3 }, (_, i) => ({ name: `Deck ${String(i)}.pptx`, data: 'p' }));
+    const under = await unpackFolderZip(zipFile(dir, written), dir, 'Written', limits);
+    expect(under.ok ? 'unpacked' : [under.rule, under.message]).toEqual(['count', said]);
+  });
+
   it('still refuses for what it writes: its size, the space it needs, its packing (U18)', async () => {
     const dir = tmp();
     const deck = [
