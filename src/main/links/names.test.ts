@@ -44,6 +44,7 @@ describe('safe file names for both systems', () => {
     expect(safeName('Nullify.tar.gz', 'Download')).toBe('Nullify.tar.gz');
     expect(safeName('CON_.txt', 'Download')).toBe('CON_.txt');
     expect(safeName('prn x.mp4', 'Download')).toBe('prn x.mp4');
+    expect(safeName('Falcon.mp4', 'Download')).toBe('Falcon.mp4');
   });
 
   it('keeps names short enough for both systems, with their extension', () => {
