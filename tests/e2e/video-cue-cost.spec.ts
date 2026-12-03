@@ -242,18 +242,34 @@ function sampledMedian(
  */
 function schedulingClasses(processes: { role: string; pid?: number }[]): Record<string, string> {
   const out: Record<string, string> = {};
-  for (const { role, pid } of processes) {
-    if (!pid) continue;
-    const r =
-      process.platform === 'win32'
-        ? spawnSync(
-            `${process.env['SystemRoot'] ?? 'C:\\Windows'}\\System32\\WindowsPowerShell\\v1.0\\powershell.exe`,
-            ['-NoProfile', '-NonInteractive', '-Command', `(Get-Process -Id ${String(pid)}).PriorityClass`],
-            { encoding: 'utf8' },
-          )
-        : spawnSync('ps', ['-o', 'pri=,nice=', '-p', String(pid)], { encoding: 'utf8' });
-    out[role] = r.stdout.trim();
+  const known = processes.flatMap(({ role, pid }) => (pid ? [{ role, pid }] : []));
+  if (process.platform === 'win32') {
+    // One PowerShell for every renderer, read at the same moment (the lead's 14:24 ruling, option 1, 3 Dec 2026):
+    // one each, five after each Next, ran 10-17 s on CI's two-core Windows (AMD EPYC 7763) on the app's own two
+    // cores, through the fade.
+    if (known.length === 0) return out;
+    const r = spawnSync(
+      `${process.env['SystemRoot'] ?? 'C:\\Windows'}\\System32\\WindowsPowerShell\\v1.0\\powershell.exe`,
+      [
+        '-NoProfile',
+        '-NonInteractive',
+        '-Command',
+        `Get-Process -Id ${known.map(({ pid }) => String(pid)).join(',')} -ErrorAction SilentlyContinue | ForEach-Object { "$($_.Id)=$($_.PriorityClass)" }`,
+      ],
+      { encoding: 'utf8' },
+    );
+    const classes = new Map(
+      r.stdout
+        .split(/\r?\n/u)
+        .map((line) => line.trim().split('='))
+        .filter((pair): pair is [string, string] => pair.length === 2)
+        .map(([pid, priority]): [number, string] => [Number(pid), priority]),
+    );
+    for (const { role, pid } of known) out[role] = classes.get(pid) ?? '';
+    return out;
   }
+  for (const { role, pid } of known)
+    out[role] = spawnSync('ps', ['-o', 'pri=,nice=', '-p', String(pid)], { encoding: 'utf8' }).stdout.trim();
   return out;
 }
 
@@ -349,7 +365,14 @@ function toneAmplitudes(pcm: Buffer): { a: number; b: number }[] {
   return amplitudes;
 }
 
-test('S5 drawing and sound cost: actual 1080p cues and two-decoder crossfades while a loopback stream encodes, three rotating rounds', async () => {
+/**
+ * S5, for one kind of round (the lead's 14:1x ruling, 3 Dec 2026): the cue test's rounds rotate plain playing and a
+ * cue; the crossfade test's are crossfades, each setting up its own playlist cue (the round's precondition). One
+ * test of all three took up to 179.3 s of its 180 on CI's two-core Windows (AMD EPYC 7763, run 47019893225); each is
+ * its own test now, with its own stream. The checks of both kinds of round, each in one place:
+ * src/main/testing/video-cue-cost-split.test.ts.
+ */
+async function streamCost(kind: 'cue' | 'crossfade'): Promise<void> {
   const info = test.info();
   test.setTimeout(180_000);
   let previousAffinity: string | null = null;
@@ -731,10 +754,10 @@ test('S5 drawing and sound cost: actual 1080p cues and two-decoder crossfades wh
       readyAfterMs?: number;
       dropped: number;
     }[] = [];
-    const modes = ['plain', 'cue', 'crossfade'];
+    const modes: string[] = kind === 'cue' ? ['plain', 'cue'] : ['crossfade'];
     for (let round = 0; round < 3; round++) {
-      for (let n = 0; n < 3; n++) {
-        const mode = modes[(round + n) % 3] ?? 'plain';
+      for (let n = 0; n < modes.length; n++) {
+        const mode = modes[(round + n) % modes.length] ?? 'plain';
         actions.push({ at: Date.now(), round, mode, action: 'reset to red' });
         await dispatch(win, { type: 'cancelVideoCue' });
         await dispatch(win, {
@@ -1284,7 +1307,8 @@ test('S5 drawing and sound cost: actual 1080p cues and two-decoder crossfades wh
         ),
       };
     });
-    const readings = readSweeps(recording, 48_000, COST_BANDS);
+    // The cue test has no fade to read (its report keeps the empty reading).
+    const readings = kind === 'crossfade' ? readSweeps(recording, 48_000, COST_BANDS) : [];
     const heard = heardFades(readings, heardInputs);
     // Each fade's two gains as the recording has them (S5: sweep-position.ts heardGains), by heardFades' anchor.
     const gainsHeard = ('fades' in heard ? heard.fades : []).map((fade, index) => {
@@ -1416,70 +1440,78 @@ test('S5 drawing and sound cost: actual 1080p cues and two-decoder crossfades wh
       streamUnderflows,
       'the stream’s own sound players never run out of decoded sound while they play',
     ).toEqual([]);
-    expect(
-      longest,
-      'both generated tones overlap continuously through the sound crossfade',
-    ).toBeGreaterThanOrEqual(12);
+    if (kind === 'crossfade') {
+      expect(
+        longest,
+        'both generated tones overlap continuously through the sound crossfade',
+      ).toBeGreaterThanOrEqual(12);
+    }
     expect(streamSoundAhead.length, 'the stream page plays its own sound').toBeGreaterThan(0);
     for (const player of streamSoundAhead)
       expect(player, 'each stream sound player keeps a second of sound decoded ahead').toEqual({
         asked: '1',
         latencyHint: 1,
       });
-    expect(fadeJumps, `stream sound never jumps during a fade behind picture decoding${note}`).toEqual([]);
-    // QA22-FADE-1 (the owner: "Correct by speed"): a stream sound out of step in a fade is brought back by speed:
-    // never silent in a jump, never more than ~0.1 s off its clock, and back within 0.05 s 1.5 s into the fade.
-    expect(fadeSteps.length, 'every crossfade round had its two sounds’ clocks').toBe(3);
-    for (const [index, fade] of fadeSteps.entries()) {
-      expect(fade.silent, `no stream sound is still jumping (silent) at any moment of a fade${note}`).toEqual(
-        [],
-      );
-      // Where the page's sampler saw a sound, the bounds hold; its floor is counted where the sound was heard (below).
-      for (const sound of fade.sounds) {
-        const worst = sound.offsets.reduce<{ t: number; ms: number } | null>(
-          (most, o) => (!most || Math.abs(o.ms) > Math.abs(most.ms) ? o : most),
-          null,
-        );
+    if (kind === 'crossfade') {
+      expect(fadeJumps, `stream sound never jumps during a fade behind picture decoding${note}`).toEqual([]);
+      // QA22-FADE-1 (the owner: "Correct by speed"): a stream sound out of step in a fade is brought back by speed:
+      // never silent in a jump, never more than ~0.1 s off its clock, and back within 0.05 s 1.5 s into the fade.
+      expect(fadeSteps.length, 'every crossfade round had its two sounds’ clocks').toBe(3);
+      for (const [index, fade] of fadeSteps.entries()) {
         expect(
-          Math.max(...sound.offsets.map((o) => Math.abs(o.ms))),
-          `the ${sound.role} sound stays within ${String(FADE_MOST_OFF_MS)} ms of its clock through the fade${note}; around its worst: ${worst ? aroundMiss(index, sound.role, worst.t) : 'none'}`,
-        ).toBeLessThanOrEqual(FADE_MOST_OFF_MS);
-        expect(
-          sound.offsets.filter((o) => o.t >= FADE_CLOSED_AFTER_MS && Math.abs(o.ms) > FADE_CLOSED_WITHIN_MS),
-          `the ${sound.role} sound is back within ${String(FADE_CLOSED_WITHIN_MS)} ms of its clock ${String(FADE_CLOSED_AFTER_MS)} ms into the fade`,
+          fade.silent,
+          `no stream sound is still jumping (silent) at any moment of a fade${note}`,
         ).toEqual([]);
+        // Where the page's sampler saw a sound, the bounds hold; its floor is counted where the sound was heard (below).
+        for (const sound of fade.sounds) {
+          const worst = sound.offsets.reduce<{ t: number; ms: number } | null>(
+            (most, o) => (!most || Math.abs(o.ms) > Math.abs(most.ms) ? o : most),
+            null,
+          );
+          expect(
+            Math.max(...sound.offsets.map((o) => Math.abs(o.ms))),
+            `the ${sound.role} sound stays within ${String(FADE_MOST_OFF_MS)} ms of its clock through the fade${note}; around its worst: ${worst ? aroundMiss(index, sound.role, worst.t) : 'none'}`,
+          ).toBeLessThanOrEqual(FADE_MOST_OFF_MS);
+          expect(
+            sound.offsets.filter(
+              (o) => o.t >= FADE_CLOSED_AFTER_MS && Math.abs(o.ms) > FADE_CLOSED_WITHIN_MS,
+            ),
+            `the ${sound.role} sound is back within ${String(FADE_CLOSED_WITHIN_MS)} ms of its clock ${String(FADE_CLOSED_AFTER_MS)} ms into the fade`,
+          ).toEqual([]);
+        }
       }
+      // QA23-FADE-9 (the owner: "Read it from the recording (Rec.)"): the same strict bounds where each sound was heard,
+      // read from the stream's recording by its position sweep, and the floor of 20 readings a sound a fade counted there
+      // (where its gain is at least 0.1). The page's 50 ms sampler starved for 0.77-0.81 s at a fade's start on CI's
+      // two-core Windows (a22-fadeprep-1125-084705-80663), while the sound itself stayed in step.
+      expect(
+        heard,
+        `the stream recording’s position sweeps are read for every fade${note}`,
+      ).not.toHaveProperty('error');
+      const heardList = 'fades' in heard ? heard.fades : [];
+      expect(heardList.length, 'every crossfade is heard in the recording').toBe(fadeSteps.length);
+      for (const [index, fade] of heardList.entries())
+        for (const sound of fade.sounds) {
+          const worst = sound.readings.reduce<{ t: number; ms: number } | null>(
+            (most, r) => (!most || Math.abs(r.ms) > Math.abs(most.ms) ? r : most),
+            null,
+          );
+          expect(
+            sound.readings.length,
+            `the ${sound.role} sound is heard through the fade (read where its gain is at least 0.1)${note}`,
+          ).toBeGreaterThanOrEqual(20);
+          expect(
+            Math.max(...sound.readings.map((r) => Math.abs(r.ms))),
+            `the ${sound.role} sound is heard within ${String(FADE_MOST_OFF_MS)} ms of its clock through the fade${note}; around its worst: ${worst ? aroundMiss(index, sound.role, worst.t) : 'none'}`,
+          ).toBeLessThanOrEqual(FADE_MOST_OFF_MS);
+          expect(
+            sound.readings
+              .filter((r) => r.t >= FADE_CLOSED_AFTER_MS && Math.abs(r.ms) > FADE_CLOSED_WITHIN_MS)
+              .map((r) => ({ t: Math.round(r.t), ms: Math.round(r.ms) })),
+            `the ${sound.role} sound is heard back within ${String(FADE_CLOSED_WITHIN_MS)} ms of its clock ${String(FADE_CLOSED_AFTER_MS)} ms into the fade${note}`,
+          ).toEqual([]);
+        }
     }
-    // QA23-FADE-9 (the owner: "Read it from the recording (Rec.)"): the same strict bounds where each sound was heard,
-    // read from the stream's recording by its position sweep, and the floor of 20 readings a sound a fade counted there
-    // (where its gain is at least 0.1). The page's 50 ms sampler starved for 0.77-0.81 s at a fade's start on CI's
-    // two-core Windows (a22-fadeprep-1125-084705-80663), while the sound itself stayed in step.
-    expect(heard, `the stream recording’s position sweeps are read for every fade${note}`).not.toHaveProperty(
-      'error',
-    );
-    const heardList = 'fades' in heard ? heard.fades : [];
-    expect(heardList.length, 'every crossfade is heard in the recording').toBe(fadeSteps.length);
-    for (const [index, fade] of heardList.entries())
-      for (const sound of fade.sounds) {
-        const worst = sound.readings.reduce<{ t: number; ms: number } | null>(
-          (most, r) => (!most || Math.abs(r.ms) > Math.abs(most.ms) ? r : most),
-          null,
-        );
-        expect(
-          sound.readings.length,
-          `the ${sound.role} sound is heard through the fade (read where its gain is at least 0.1)${note}`,
-        ).toBeGreaterThanOrEqual(20);
-        expect(
-          Math.max(...sound.readings.map((r) => Math.abs(r.ms))),
-          `the ${sound.role} sound is heard within ${String(FADE_MOST_OFF_MS)} ms of its clock through the fade${note}; around its worst: ${worst ? aroundMiss(index, sound.role, worst.t) : 'none'}`,
-        ).toBeLessThanOrEqual(FADE_MOST_OFF_MS);
-        expect(
-          sound.readings
-            .filter((r) => r.t >= FADE_CLOSED_AFTER_MS && Math.abs(r.ms) > FADE_CLOSED_WITHIN_MS)
-            .map((r) => ({ t: Math.round(r.t), ms: Math.round(r.ms) })),
-          `the ${sound.role} sound is heard back within ${String(FADE_CLOSED_WITHIN_MS)} ms of its clock ${String(FADE_CLOSED_AFTER_MS)} ms into the fade${note}`,
-        ).toEqual([]);
-      }
     // Lead 2's QF-1: a crossfade's pictures are brought back by speed, not jumps, on the hall, LIVE and the stream's
     // page: none is frozen in a jump at any moment of a fade (CI's Windows, a22-fade-1124-103850-84620: 0.6 to 4.4 s of
     // each 2 s fade on a page; the Mac 13 to 230 ms).
@@ -1496,33 +1528,35 @@ test('S5 drawing and sound cost: actual 1080p cues and two-decoder crossfades wh
       [0, 0],
     ]);
     expect(pictureJumps, 'the hall’s, LIVE’s and the stream page’s pictures are watched').not.toContain(null);
-    expect(
-      pictureFreezes,
-      `no picture on the hall, LIVE or the stream’s page is frozen in a jump at any moment of a fade${note}`,
-    ).toEqual([]);
-    // S7: the stream's own two sounds cross by the engine's fade, as the hall's audio player's do in the crossfade case
-    // (back since applyLevels reads the engine's time once for all its sounds: a22-fade-1124-103850-84601's one sample
-    // of ~100 had the outgoing gain 63 ms stale, two reads split on a starved two-core runner, a22-review-fade R2-S3).
-    // Every gain the sound page writes: the two sum to one, the incoming only rises.
-    for (const fade of fadeGains) {
-      let previous = -1;
-      for (const frame of fade.gains) {
-        const incoming = frame.gains[1] ?? -1;
-        expect((frame.gains[0] ?? -1) + incoming, 'the two gains sum to one').toBeCloseTo(1, 2);
-        expect(incoming, 'the incoming gain only rises').toBeGreaterThanOrEqual(previous - 0.001);
-        previous = incoming;
-      }
-    }
-    // S7, as heard (S5; the lead's rulings of 3 Dec 2026, 06:48 and 10:00): each fade's two gains read from the
-    // recording's own bands (sweep-position.ts heardGains, HEARD_GAINS), not from how many of the page's writes are
-    // seen, or when: a starved page's observer sees fewer of them, and late (CI's Windows: 22 of 63 fades under 10
-    // writes; 4 seen over 0.04 from the fade's progress, 0.095 on a 9V74), while the sound, a WebAudio ramp on the
-    // audio thread, is right. Those two are logged (pageGains); halfway within 60 ms is tighter than 0.04 (80 ms).
-    for (const [index, gains] of gainsHeard.entries())
+    if (kind === 'crossfade') {
       expect(
-        gains ? heardGainsMisses(gains) : ['no fade asked'],
-        `fade ${String(index + 1)}’s two gains, as heard, follow the engine’s fade (${JSON.stringify(gains)})${note}`,
+        pictureFreezes,
+        `no picture on the hall, LIVE or the stream’s page is frozen in a jump at any moment of a fade${note}`,
       ).toEqual([]);
+      // S7: the stream's own two sounds cross by the engine's fade, as the hall's audio player's do in the crossfade case
+      // (back since applyLevels reads the engine's time once for all its sounds: a22-fade-1124-103850-84601's one sample
+      // of ~100 had the outgoing gain 63 ms stale, two reads split on a starved two-core runner, a22-review-fade R2-S3).
+      // Every gain the sound page writes: the two sum to one, the incoming only rises.
+      for (const fade of fadeGains) {
+        let previous = -1;
+        for (const frame of fade.gains) {
+          const incoming = frame.gains[1] ?? -1;
+          expect((frame.gains[0] ?? -1) + incoming, 'the two gains sum to one').toBeCloseTo(1, 2);
+          expect(incoming, 'the incoming gain only rises').toBeGreaterThanOrEqual(previous - 0.001);
+          previous = incoming;
+        }
+      }
+      // S7, as heard (S5; the lead's rulings of 3 Dec 2026, 06:48 and 10:00): each fade's two gains read from the
+      // recording's own bands (sweep-position.ts heardGains, HEARD_GAINS), not from how many of the page's writes are
+      // seen, or when: a starved page's observer sees fewer of them, and late (CI's Windows: 22 of 63 fades under 10
+      // writes; 4 seen over 0.04 from the fade's progress, 0.095 on a 9V74), while the sound, a WebAudio ramp on the
+      // audio thread, is right. Those two are logged (pageGains); halfway within 60 ms is tighter than 0.04 (80 ms).
+      for (const [index, gains] of gainsHeard.entries())
+        expect(
+          gains ? heardGainsMisses(gains) : ['no fade asked'],
+          `fade ${String(index + 1)}’s two gains, as heard, follow the engine’s fade (${JSON.stringify(gains)})${note}`,
+        ).toEqual([]);
+    }
     const streamSoundPid = decoderProcesses.find((p) => p.role === 'stream sound')?.pid;
     expect(streamSoundPid).toBeGreaterThan(0);
     expect(streamSoundPid, 'sound has its own renderer and media thread').not.toBe(
@@ -1538,10 +1572,12 @@ test('S5 drawing and sound cost: actual 1080p cues and two-decoder crossfades wh
         expect(tracks.selected, 'sound players select no pictures to decode').toBe(0);
       }
     }
-    expect(
-      soundPictureDecodes,
-      'the sound-only renderer does no picture decoding during the actual overlap',
-    ).toBe(0);
+    if (kind === 'crossfade') {
+      expect(
+        soundPictureDecodes,
+        'the sound-only renderer does no picture decoding during the actual overlap',
+      ).toBe(0);
+    }
   } finally {
     await retainCapture();
     if (running) {
@@ -1562,4 +1598,12 @@ test('S5 drawing and sound cost: actual 1080p cues and two-decoder crossfades wh
     if (previousAffinity)
       powershell(`(Get-Process -Id ${String(process.pid)}).ProcessorAffinity=${previousAffinity}`);
   }
+}
+
+test('S5 drawing and sound cost of cues: actual 1080p cues while a loopback stream encodes, three rounds rotating with plain playing', async () => {
+  await streamCost('cue');
+});
+
+test('S5 drawing and sound cost of crossfades: two-decoder crossfades while a loopback stream encodes, three rounds, each setting up its own playlist cue', async () => {
+  await streamCost('crossfade');
 });
