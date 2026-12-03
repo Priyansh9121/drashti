@@ -119,7 +119,9 @@ const OTHER_GPU = 'gpu:';
 function callOf(data: CallData | undefined): string | undefined {
   if (data === undefined) return undefined;
   const file = (data.url ?? '').split(/[\\/]/).at(-1) ?? '';
-  return `${data.functionName || '(anonymous)'} @ ${file || '(no url)'}:${String(data.lineNumber ?? -1)}:${String(data.columnNumber ?? -1)}`;
+  // An empty function name is an anonymous function's, as an absent one is.
+  const name = data.functionName ?? '';
+  return `${name === '' ? '(anonymous)' : name} @ ${file || '(no url)'}:${String(data.lineNumber ?? -1)}:${String(data.columnNumber ?? -1)}`;
 }
 const FRAME_NAMES = [
   'FireAnimationFrame',
