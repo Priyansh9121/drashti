@@ -1,5 +1,5 @@
 import { monotonic } from './encoder-watch';
-import { StreamPipeline } from './pipeline';
+import { STOP_EXIT_MS, StreamPipeline } from './pipeline';
 import type { FromProgram, FromStreamWorker, ToStreamWorker } from './protocol';
 
 /*
@@ -58,10 +58,15 @@ port.on('message', (event) => {
       return;
     case 'stop':
       pipeline.stop();
-      // FFmpeg gets a moment to finish the recording's last cluster.
+      // FFmpeg gets a moment to finish. The worker exits once every FFmpeg it started has gone and the recording's file
+      // has closed, and at STOP_EXIT_MS whatever happens: by then the pipeline has killed any still running (robust27
+      // R27-1).
+      void pipeline.allGone().then(() => {
+        process.exit(0);
+      });
       setTimeout(() => {
         process.exit(0);
-      }, 3500);
+      }, STOP_EXIT_MS);
       return;
   }
 });

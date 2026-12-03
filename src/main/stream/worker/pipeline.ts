@@ -86,6 +86,21 @@ const STEADY_MS = 30_000;
 export const PLACE_BOUND_MS = 30_000;
 /** How long a connection's FFmpeg's last words are waited for once it has exited (its reason is read from them). */
 const WORDS_AFTER_EXIT_MS = 2000;
+/**
+ * An FFmpeg let go (letGo): how long one that may still finish (its input ended) has before it is asked to end
+ * (SIGTERM), and how long it then has before it is killed (SIGKILL). FFmpeg's SIGTERM only sets a flag, which one
+ * wedged (an encoder in the GPU, a connection in a write that never returns) never reads: encwatch2 (reviewer27's
+ * SHOULD-1) and robust27 R27-1. On Windows kill() ends it at once either way (TerminateProcess).
+ */
+const FINISH_MS = 3000;
+const KILL_AFTER_TERM_MS = 3000;
+/**
+ * The worker stopping (stop()): every FFmpeg still running is asked to end by STOP_TERM_MS and killed at STOP_KILL_MS
+ * (one already asked, at once), so that none is left when worker.ts exits the worker, at STOP_EXIT_MS at the latest.
+ */
+export const STOP_TERM_MS = 2500;
+export const STOP_KILL_MS = 3250;
+export const STOP_EXIT_MS = 3500;
 
 export function reconnectDelay(attempt: number): number {
   return RECONNECT_DELAYS_MS[Math.min(attempt, RECONNECT_DELAYS_MS.length - 1)] ?? 30_000;
@@ -276,6 +291,16 @@ export class StreamPipeline {
   private encoder: EncoderChoice | null = null;
   private encoderName: string | null = null;
   private encodeProcess: ChildProcessWithoutNullStreams | null = null;
+  /** FFmpegs let go that have not gone yet (letGo): whether each was asked to end, how to ask it, and its timers. */
+  private readonly letGone = new Map<
+    ChildProcess,
+    { asked: boolean; ask: () => void; timers: NodeJS.Timeout[] }
+  >();
+  /** Recording files ended that have not closed yet (endRecordFile): stop()'s barrier waits for them. */
+  private readonly endingFiles = new Set<WriteStream>();
+  /** Set by stop(): every FFmpeg gone and every recording file closed (allGone). */
+  private stopped: Promise<void> | null = null;
+  private lastGone: (() => void) | null = null;
   private writer: MkvWriter | null = null;
   private header: Buffer | null = null;
   private format: { width: number; height: number; format: 'I420' | 'NV12' | 'BGRA' | 'RGBA' } | null = null;
@@ -614,11 +639,48 @@ export class StreamPipeline {
   private restartEncoder(): void {
     const child = this.encodeProcess;
     this.encodeProcess = null;
-    child?.stdin.end();
-    child?.kill();
+    // What it still writes reaches nobody: it is asked to end at once.
+    if (child) this.letGo(child, 0);
     this.holdRecording();
     this.reconnectForNewEncoder();
     this.maybeStartEncoder();
+  }
+
+  /**
+   * An FFmpeg let go (encwatch2; robust27 R27-1): its input ends now, it is asked to end (SIGTERM) `finishMs` later if it
+   * has not gone, and killed (SIGKILL) KILL_AFTER_TERM_MS after that. It is kept until it has gone, its timers ending
+   * with it, so that stop() can make it go before the worker exits.
+   */
+  private letGo(child: ChildProcess, finishMs: number): void {
+    if (this.letGone.has(child) || child.exitCode !== null || child.signalCode !== null) return;
+    const timers: NodeJS.Timeout[] = [];
+    const later = (ms: number, run: () => void) => {
+      const timer = setTimeout(run, ms);
+      timer.unref();
+      timers.push(timer);
+    };
+    const kept = {
+      asked: false,
+      ask: () => {
+        if (kept.asked || !this.letGone.has(child)) return;
+        kept.asked = true;
+        child.kill();
+        later(KILL_AFTER_TERM_MS, () => {
+          if (this.letGone.has(child)) child.kill('SIGKILL');
+        });
+      },
+      timers,
+    };
+    this.letGone.set(child, kept);
+    const gone = () => {
+      for (const timer of timers) clearTimeout(timer);
+      if (this.letGone.delete(child) && this.letGone.size === 0) this.lastGone?.();
+    };
+    child.once('exit', gone);
+    child.once('close', gone);
+    child.stdin?.end();
+    if (finishMs <= 0) kept.ask();
+    else later(finishMs, kept.ask);
   }
 
   /**
@@ -632,10 +694,7 @@ export class StreamPipeline {
       if (!child) continue;
       c.pusher = null;
       c.consumer = null;
-      child.stdin?.end();
-      setTimeout(() => {
-        child.kill();
-      }, 3000).unref();
+      this.letGo(child, FINISH_MS);
       if (this.stopping) continue;
       if (c.live.state === 'live') {
         // On air, it says so until its new try is on air, which has the place's bound from now (S02 B2). Not on air,
@@ -829,7 +888,7 @@ export class StreamPipeline {
   /** The encoder is down: the recording's file is finished, and the next one waits for the encoder (rollWaiting). */
   private holdRecording(): void {
     if (!this.recordFile) return;
-    this.recordFile.end();
+    this.endRecordFile(this.recordFile);
     this.recordFile = null;
     this.recordFd = null;
     this.recordConsumer = null;
@@ -856,7 +915,7 @@ export class StreamPipeline {
         this.failRecording(this.recordingWriteFailure(error));
         return;
       }
-      this.recordFile?.end();
+      this.endRecordFile(this.recordFile);
       this.part = n;
       this.openOn(file, fd);
       return;
@@ -874,7 +933,7 @@ export class StreamPipeline {
   /** The next part could not be made: the recording ends here, saying why (the stream goes on). */
   private failRecording(message: string): void {
     this.rollWaiting = false;
-    this.recordFile?.end();
+    this.endRecordFile(this.recordFile);
     this.recordFile = null;
     this.recordFd = null;
     this.recordConsumer = null;
@@ -882,6 +941,21 @@ export class StreamPipeline {
     this.log('info', `Recording stopped: ${message}`);
     this.quietIfIdle();
     this.report();
+  }
+
+  /**
+   * A recording file is finished: what is queued for it is written, then it closes. It is kept until it has closed, so
+   * that the worker, stopping, never exits with a part's last writes still queued (reviewer27's SHOULD-1 on encwatch2).
+   */
+  private endRecordFile(out: WriteStream | null): void {
+    if (!out) return;
+    if (!out.closed && !this.endingFiles.has(out)) {
+      this.endingFiles.add(out);
+      out.once('close', () => {
+        this.endingFiles.delete(out);
+      });
+    }
+    out.end();
   }
 
   private writeRecording(parts: Buffer[]): void {
@@ -929,7 +1003,7 @@ export class StreamPipeline {
       if (message) this.recording.message = message;
       return;
     }
-    this.recordFile?.end();
+    this.endRecordFile(this.recordFile);
     this.recordFile = null;
     this.recordFd = null;
     this.recordConsumer = null;
@@ -1152,10 +1226,7 @@ export class StreamPipeline {
     });
     c.pusher = null;
     c.consumer = null;
-    child.stdin?.end();
-    setTimeout(() => {
-      child.kill();
-    }, 3000).unref();
+    this.letGo(child, FINISH_MS);
     const said = connectionMessage(c.lines, c.name);
     this.scheduleReconnect(
       c,
@@ -1180,12 +1251,7 @@ export class StreamPipeline {
     const child = c.pusher;
     c.pusher = null;
     c.consumer = null;
-    if (child) {
-      child.stdin?.end();
-      setTimeout(() => {
-        child.kill();
-      }, 3000).unref();
-    }
+    if (child) this.letGo(child, FINISH_MS);
   }
 
   endLive(): void {
@@ -1326,8 +1392,13 @@ export class StreamPipeline {
     this.encoderWatch?.resumed();
   }
 
-  /** Stop everything (the worker then exits). */
+  /**
+   * Stop everything (the worker then exits, once allGone() settles). Every FFmpeg is let go: the encoder and the
+   * connections may finish until STOP_TERM_MS, then are asked to end, and are killed at STOP_KILL_MS; one already asked
+   * to end (what it writes reaches nobody) is killed at once (robust27 R27-1).
+   */
   stop(): void {
+    if (this.stopped) return;
     this.stopping = true;
     this.endLive();
     this.stopRecording();
@@ -1335,11 +1406,36 @@ export class StreamPipeline {
     if (this.statusTimer) clearInterval(this.statusTimer);
     const child = this.encodeProcess;
     this.encodeProcess = null;
-    child?.stdin.end();
-    if (child)
-      setTimeout(() => {
-        child.kill();
-      }, 3000).unref();
+    if (child) this.letGo(child, STOP_TERM_MS);
+    for (const [kept, { asked }] of this.letGone) if (asked) kept.kill('SIGKILL');
+    setTimeout(() => {
+      for (const { ask } of this.letGone.values()) ask();
+    }, STOP_TERM_MS).unref();
+    setTimeout(() => {
+      for (const kept of this.letGone.keys()) kept.kill('SIGKILL');
+    }, STOP_KILL_MS).unref();
+    const children = new Promise<void>((resolve) => {
+      this.lastGone = resolve;
+      if (this.letGone.size === 0) resolve();
+    });
+    // Every recording file ended (this one, by stopRecording above, and parts ended before) closes first.
+    const files = [...this.endingFiles].map(
+      (out) =>
+        new Promise<void>((resolve) => {
+          out.once('close', () => {
+            resolve();
+          });
+        }),
+    );
+    this.stopped = Promise.all([children, ...files]).then(() => undefined);
+  }
+
+  /**
+   * After stop(): settles once every FFmpeg the pipeline started has gone (exited, or killed and exited) and every
+   * recording file it ended has closed. worker.ts exits the worker then, or at STOP_EXIT_MS whatever happens.
+   */
+  allGone(): Promise<void> {
+    return this.stopped ?? Promise.resolve();
   }
 
   /** The encoder in use (for the main process to remember). */

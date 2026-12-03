@@ -1,5 +1,6 @@
 import type * as ChildProcesses from 'node:child_process';
-import { mkdtempSync, rmSync } from 'node:fs';
+import type * as Fs from 'node:fs';
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { Writable } from 'node:stream';
@@ -7,7 +8,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { STREAM_PRESETS } from '../../../shared/stream';
 import { type ExitFirstChild, exitFirstChild } from '../../testing/exit-first-child';
 import { MkvWriter } from './mkv';
-import { StreamPipeline } from './pipeline';
+import { partFile, STOP_EXIT_MS, STOP_KILL_MS, STOP_TERM_MS, StreamPipeline } from './pipeline';
 import type { WorkerStatus } from './protocol';
 
 /*
@@ -20,6 +21,34 @@ import type { WorkerStatus } from './protocol';
  */
 
 const spawn = vi.hoisted(() => vi.fn());
+// The recording's files, as the pipeline makes them: each one real, in a folder of the test's own. On a slow disk
+// (disk.slow), what is written is taken, but a file ended is not finished (nor closed) until the test lets it go
+// (disk.held, oldest first); its descriptor is closed then.
+const files = vi.hoisted(() => [] as Fs.WriteStream[]);
+const disk = vi.hoisted(() => ({ slow: false, held: [] as (() => void)[] }));
+vi.mock('node:fs', async (importOriginal) => {
+  const actual = await importOriginal<typeof Fs>();
+  const { Writable } = await import('node:stream');
+  const createWriteStream = ((...args: Parameters<typeof actual.createWriteStream>) => {
+    const fd = (args[1] as { fd?: number } | undefined)?.fd;
+    const file = disk.slow
+      ? (new Writable({
+          write(_chunk, _encoding, done) {
+            done();
+          },
+          final(done) {
+            disk.held.push(() => {
+              if (fd !== undefined) actual.closeSync(fd);
+              done();
+            });
+          },
+        }) as unknown as Fs.WriteStream)
+      : actual.createWriteStream(...args);
+    files.push(file);
+    return file;
+  }) as typeof actual.createWriteStream;
+  return { ...actual, createWriteStream, default: { ...actual, createWriteStream } };
+});
 vi.mock('node:child_process', async (importOriginal) => {
   const actual = await importOriginal<typeof ChildProcesses>();
   return { ...actual, spawn, default: { ...actual, spawn } };
@@ -64,7 +93,7 @@ const picture = () => ({ kind: 'video' as const, data: new Uint8Array(16 * 16 * 
 let pipeline: StreamPipeline | null = null;
 let dir = '';
 const made: ExitFirstChild[] = [];
-afterEach(() => {
+afterEach(async () => {
   pipeline?.stop();
   pipeline = null;
   for (const c of made.splice(0)) {
@@ -72,7 +101,24 @@ afterEach(() => {
     c.stderr.destroy();
   }
   spawn.mockReset();
+  for (const letGo of disk.held.splice(0)) letGo();
+  disk.slow = false;
   vi.useRealTimers();
+  // A file ended closes a moment later, and Windows removes no folder while a file in it is still open (ENOTEMPTY,
+  // T5 on CI's Windows): the folder goes once every file in it has closed.
+  await Promise.all(
+    files
+      .splice(0)
+      .filter((file) => !file.closed)
+      .map(
+        (file) =>
+          new Promise<void>((resolve) => {
+            file.once('close', () => {
+              resolve();
+            });
+          }),
+      ),
+  );
   if (dir) rmSync(dir, { recursive: true, force: true });
   dir = '';
 });
@@ -102,7 +148,9 @@ interface Run {
  * `picture` is false, and recording too if `record`. Started FFmpegs are stand-ins: the connections first (in place
  * order), then the encoder once a picture comes.
  */
-async function goLive(o: { places?: number; picture?: boolean; record?: boolean } = {}): Promise<Run> {
+async function goLive(
+  o: { places?: number; picture?: boolean; record?: boolean; partBytes?: number } = {},
+): Promise<Run> {
   vi.useFakeTimers({ toFake: ['Date', 'setTimeout', 'clearTimeout', 'setInterval', 'clearInterval'] });
   vi.setSystemTime(new Date(2026, 11, 3, 2, 0, 0));
   const started: { child: ExitFirstChild; args: readonly string[] }[] = [];
@@ -147,7 +195,7 @@ async function goLive(o: { places?: number; picture?: boolean; record?: boolean 
   p.fromProgram({ kind: 'format', width: 16, height: 16, format: 'I420' });
   if (o.record) {
     dir = mkdtempSync(join(tmpdir(), 'drashti-bound-'));
-    p.record(join(dir, 'recording.mkv'), 2 * 1024 ** 3);
+    p.record(join(dir, 'recording.mkv'), 2 * 1024 ** 3, o.partBytes);
   }
   const ports = Array.from({ length: o.places ?? 1 }, (_, i) => 1935 + i);
   p.goLive(
@@ -427,5 +475,220 @@ describe('a place not on air 30 s after its try started (S02)', () => {
     expect(run.try(1, 1).stdin.writableEnded).toBe(true);
     expect(run.retries().at(-1)).toBe(`warn ${W2('YouTube')} Trying again in 2 s`);
     expect(run.live().message).toBe(`${W2('YouTube')} Trying again in 2 s (try 2).`);
+  });
+});
+
+/**
+ * A stand-in that ignores SIGTERM, as an FFmpeg wedged in a write that never returns, or in the GPU, does (robust27
+ * R27-1): FFmpeg's SIGTERM only sets a flag, which it never reads. Only SIGKILL ends it. The signals it is sent, in order.
+ */
+function deaf(child: ExitFirstChild | undefined): NodeJS.Signals[] {
+  if (!child) throw new Error('no stand-in child');
+  const signals: NodeJS.Signals[] = [];
+  const kill = child.kill.bind(child);
+  child.kill = (signal: NodeJS.Signals = 'SIGTERM') => {
+    signals.push(signal);
+    return signal === 'SIGKILL' ? kill(signal) : true;
+  };
+  return signals;
+}
+
+describe('robust27 R27-1: no FFmpeg that ignores SIGTERM outlives the worker, or its own letting go', () => {
+  for (const target of ['connection', 'encoder'] as const)
+    it(`kills ${target === 'encoder' ? 'an' : 'a'} ${target} that ignores SIGTERM before the worker exits it at 3.5 s, after a moment to finish`, async () => {
+      const run = await goLive();
+      const child = target === 'connection' ? run.try(1, 0) : run.encoders()[0];
+      const signals = deaf(child);
+      run.p.stop();
+      expect(child?.stdin.writableEnded).toBe(true);
+      // Its input has ended: a moment to finish by itself.
+      await run.wait(2000);
+      expect(signals).toEqual([]);
+      // Asked, and then killed, before worker.ts exits the worker at 3500 ms.
+      await run.wait(1499);
+      expect(signals).toEqual(['SIGTERM', 'SIGKILL']);
+      expect(child?.signalCode).toBe('SIGKILL');
+    });
+
+  it('kills a try let go at its 30 s bound that ignores SIGTERM, 3 s after asking it, and only it', async () => {
+    const run = await goLive({ picture: false });
+    const signals = deaf(run.try(1, 0));
+    await run.wait(BOUND);
+    expect(run.try(1, 0).stdin.writableEnded).toBe(true);
+    await run.wait(3000);
+    expect(signals).toEqual(['SIGTERM']);
+    await run.wait(3000);
+    expect(signals).toEqual(['SIGTERM', 'SIGKILL']);
+    expect(run.try(1, 0).signalCode).toBe('SIGKILL');
+    await run.wait(10_000);
+    expect(signals).toEqual(['SIGTERM', 'SIGKILL']);
+  });
+
+  it('kills a try let go when the encoder starts again, or when the stream ends, once it ignores SIGTERM for 3 s', async () => {
+    for (const how of ['the encoder starts again', 'the stream ends'] as const) {
+      const run = await goLive();
+      await keyframe(run.encoders()[0]);
+      await onAir(run.try(1, 0));
+      const signals = deaf(run.try(1, 0));
+      if (how === 'the encoder starts again')
+        run.p.fromProgram({ kind: 'format', width: 32, height: 32, format: 'I420' });
+      else run.p.endLive();
+      await turn();
+      expect(run.try(1, 0).stdin.writableEnded, how).toBe(true);
+      await run.wait(3000);
+      expect(signals, how).toEqual(['SIGTERM']);
+      await run.wait(3000);
+      expect(signals, how).toEqual(['SIGTERM', 'SIGKILL']);
+      pipeline?.stop();
+    }
+  });
+
+  it('after stop(), says when every child it started has gone and the recording’s file has closed', async () => {
+    const run = await goLive({ record: true });
+    await keyframe(run.encoders()[0]);
+    const signals = deaf(run.try(1, 0));
+    let gone = false;
+    run.p.stop();
+    void run.p.allGone().then(() => {
+      gone = true;
+    });
+    // The encoder finishes by itself; the connection does not, nor obeys its SIGTERM.
+    run.encoders()[0]?.end(0);
+    await run.wait(2999);
+    expect(gone).toBe(false);
+    await run.wait(1000);
+    expect(signals).toEqual(['SIGTERM', 'SIGKILL']);
+    await run.p.allGone();
+    expect(gone).toBe(true);
+  });
+
+  it('after stop(), says so at once when its children finish by themselves', async () => {
+    const run = await goLive();
+    await keyframe(run.encoders()[0]);
+    const signals = [deaf(run.encoders()[0]), deaf(run.try(1, 0))];
+    let gone = false;
+    run.p.stop();
+    void run.p.allGone().then(() => {
+      gone = true;
+    });
+    run.encoders()[0]?.end(0);
+    run.try(1, 0).end(0);
+    await run.wait(10);
+    expect(gone).toBe(true);
+    expect(signals).toEqual([[], []]);
+  });
+
+  it('after stop(), waits for the recording’s file to close, even once every child has gone', async () => {
+    const run = await goLive({ record: true });
+    await keyframe(run.encoders()[0]);
+    const file = files.at(-1);
+    if (!file) throw new Error('no recording file');
+    let closed = false;
+    file.once('close', () => {
+      closed = true;
+    });
+    run.p.stop();
+    // Every child goes at once, by itself; the file's close comes from the disk, later.
+    run.encoders()[0]?.end(0);
+    run.try(1, 0).end(0);
+    await run.p.allGone();
+    expect(closed).toBe(true);
+  });
+
+  it('does not kill a child that obeys its SIGTERM in a moment: it is asked at STOP_TERM_MS, before its own 3 s', async () => {
+    const run = await goLive();
+    const connection = run.try(1, 0);
+    const signals: NodeJS.Signals[] = [];
+    const kill = connection.kill.bind(connection);
+    // It ends 0.5 s after its SIGTERM, as an FFmpeg sending its last bytes may.
+    connection.kill = (signal: NodeJS.Signals = 'SIGTERM') => {
+      signals.push(signal);
+      if (signal === 'SIGKILL') return kill(signal);
+      setTimeout(() => {
+        connection.end(0);
+      }, 500);
+      return true;
+    };
+    run.p.stop();
+    await run.wait(STOP_EXIT_MS);
+    expect(signals).toEqual(['SIGTERM']);
+    expect(connection.exitCode).toBe(0);
+  });
+
+  it('asks by STOP_TERM_MS and kills by STOP_KILL_MS, before worker.ts exits the worker at STOP_EXIT_MS', () => {
+    expect(STOP_TERM_MS).toBeLessThan(STOP_KILL_MS);
+    expect(STOP_KILL_MS).toBeLessThan(STOP_EXIT_MS);
+    expect(STOP_EXIT_MS).toBe(3500);
+  });
+});
+
+describe('reviewer27’s SHOULD-1 on encwatch2: a recording part ended before stop() is written out before the worker exits', () => {
+  for (const how of [
+    'held when the encoder starts again',
+    'rolled over when full',
+    'ended when its next part cannot be made',
+  ] as const)
+    it(`waits for a part ${how}, its disk slow, though every child has gone`, async () => {
+      disk.slow = true;
+      const run = await goLive({
+        record: true,
+        partBytes: how === 'held when the encoder starts again' ? undefined : 1,
+      });
+      await keyframe(run.encoders()[0]);
+      expect(files).toHaveLength(1);
+      if (how === 'held when the encoder starts again') {
+        run.p.fromProgram({ kind: 'format', width: 32, height: 32, format: 'I420' });
+      } else {
+        // Every next part's name is taken, so none can be made: the recording ends there.
+        if (how === 'ended when its next part cannot be made')
+          for (let n = 2; n <= 1001; n++) writeFileSync(partFile(join(dir, 'recording.mkv'), n), '');
+        run.encoders()[0]?.stdout.write(cluster(1000, true));
+      }
+      await turn();
+      expect(files).toHaveLength(how === 'rolled over when full' ? 2 : 1);
+      const first = files[0];
+      expect(first?.writableEnded, how).toBe(true);
+      expect(first?.closed, how).toBe(false);
+      run.p.stop();
+      for (const child of made) child.end(0);
+      let gone = false;
+      void run.p.allGone().then(() => {
+        gone = true;
+      });
+      await run.wait(1000);
+      expect(gone, how).toBe(false);
+      // The disk catches up, newest file first: allGone() waits for the last.
+      while (disk.held.length > 1) {
+        disk.held.pop()?.();
+        await run.wait(10);
+        expect(gone, how).toBe(false);
+      }
+      disk.held.pop()?.();
+      await run.p.allGone();
+      expect(first?.closed, how).toBe(true);
+    });
+
+  it('does not wait for a part that closed before stop()', async () => {
+    disk.slow = true;
+    const run = await goLive({ record: true, partBytes: 1 });
+    await keyframe(run.encoders()[0]);
+    run.encoders()[0]?.stdout.write(cluster(1000, true));
+    await turn();
+    expect(files).toHaveLength(2);
+    disk.held.shift()?.();
+    await turn();
+    expect(files[0]?.closed).toBe(true);
+    run.p.stop();
+    for (const child of made) child.end(0);
+    // The part open at stop() is ended there; the disk lets it go as soon as it is asked to.
+    await turn();
+    expect(disk.held).toHaveLength(1);
+    disk.held.shift()?.();
+    let gone = false;
+    void run.p.allGone().then(() => {
+      gone = true;
+    });
+    await run.wait(10);
+    expect(gone).toBe(true);
   });
 });
