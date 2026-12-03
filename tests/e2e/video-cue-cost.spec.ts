@@ -21,6 +21,7 @@ import { type PlaybackClock, playbackBounds, playbackOffset, playbackPosition } 
 import type { VideoCrossfade } from '../../src/shared/video-cue';
 import { watchPictureJumps, type PictureJump } from '../../src/main/testing/picture-jumps';
 import {
+  automaticCueNotReady,
   finishFadeObservation,
   NEXT_MARGIN_MS,
   notNextsOwnFade,
@@ -701,7 +702,23 @@ test('S5 drawing and sound cost: actual 1080p cues and two-decoder crossfades wh
         if (mode === 'crossfade') {
           await dispatch(win, { type: 'playItem', playlistId: playlist.id, itemId: playlist.first });
           await cueReady(win);
-          fadeBefore = await snapshot(win);
+          // The round's precondition (S5, the lead, 3 Dec 2026, 11:3x): the playlist's automatic crossfade
+          // cued and ready, within expect's own timeout, or the round is named. cueReady takes any ready cue;
+          // read without `automatic`, the settle wait ended at once and Next stepped on (show-engine.ts
+          // 'next').
+          const read: { state: Awaited<ReturnType<typeof snapshot>> | null } = { state: null };
+          await expect
+            .poll(
+              async () => {
+                const state = await snapshot(win);
+                read.state = state;
+                const missing = automaticCueNotReady(state.videoCue);
+                return missing === null ? null : `${missing} ${JSON.stringify(engineBrief(state))}`;
+              },
+              { message: `round ${String(round)}: the playlist’s automatic cue never ready${note}` },
+            )
+            .toBeNull();
+          fadeBefore = read.state ?? (await snapshot(win));
           cueWatch = watchCue(win);
           if (round === 0) {
             // Only 'media' (lead 2, 24 Nov): what the sound renderer's no-picture-decoding check reads
@@ -730,7 +747,12 @@ test('S5 drawing and sound cost: actual 1080p cues and two-decoder crossfades wh
             clip: outgoing.clip,
             seek: outgoing.seek,
           };
-          const by = settleBy(fadeBefore.videoCue?.automatic?.at ?? Date.now());
+          const automaticAt = fadeBefore.videoCue?.automatic?.at;
+          if (automaticAt === undefined)
+            throw new Error(
+              `round ${String(round)}: the playlist’s automatic cue never ready (gone once read)${note}`,
+            );
+          const by = settleBy(automaticAt);
           let settled = false;
           try {
             await expect

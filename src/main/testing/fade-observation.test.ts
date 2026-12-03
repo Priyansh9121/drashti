@@ -137,11 +137,15 @@ describe('a crossfade round waits for the playlist’s automatic cue, ready (S5)
   it('names what is missing instead of going on', () => {
     expect(automaticCueNotReady(null)).toMatch(/no cue/u);
     expect(automaticCueNotReady(undefined)).toMatch(/no cue/u);
-    expect(automaticCueNotReady({ required: pages, ready: pages })).toMatch(/not the playlist’s automatic crossfade/u);
+    expect(automaticCueNotReady({ required: pages, ready: pages })).toMatch(
+      /not the playlist’s automatic crossfade/u,
+    );
     expect(
       automaticCueNotReady({ automatic: { ...automatic, durationMs: 0 }, required: pages, ready: pages }),
     ).toMatch(/no crossfade length/u);
-    expect(automaticCueNotReady({ automatic, required: pages, ready: pages, error: 'gone' })).toMatch(/failed: gone/u);
+    expect(automaticCueNotReady({ automatic, required: pages, ready: pages, error: 'gone' })).toMatch(
+      /failed: gone/u,
+    );
     expect(automaticCueNotReady({ automatic, required: pages, ready: ['picture:1'] })).toMatch(
       /still preparing on sound:2, picture:3/u,
     );

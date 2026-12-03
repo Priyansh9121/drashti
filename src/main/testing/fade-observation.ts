@@ -56,3 +56,28 @@ export function notNextsOwnFade(round: {
     return `the fade begins at ${String(fadeAt)}, the playlist’s own moment ${String(automaticAt)} or after: the engine’s own crossfade, not Next’s`;
   return null;
 }
+
+/**
+ * Why the playlist's automatic crossfade is not yet cued and ready for a round's Next, or null when it is
+ * (S5: the spec's round precondition). Only then does the round's settle wait have a moment to end before
+ * (settleBy), and Next a cue to blend into (show-engine.ts `case 'next'`).
+ */
+export function automaticCueNotReady(
+  cue:
+    | {
+        automatic?: { at: number; durationMs: number } | undefined;
+        required: string[];
+        ready: string[];
+        error?: string | undefined;
+      }
+    | null
+    | undefined,
+): string | null {
+  if (!cue) return 'no cue';
+  if (!cue.automatic) return 'a cue, but not the playlist’s automatic crossfade';
+  if (!(cue.automatic.durationMs > 0)) return 'an automatic cue with no crossfade length';
+  if (cue.error) return `the automatic cue failed: ${cue.error}`;
+  const preparing = cue.required.filter((page) => !cue.ready.includes(page));
+  if (preparing.length) return `the automatic cue is still preparing on ${preparing.join(', ')}`;
+  return null;
+}
