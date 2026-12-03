@@ -56,7 +56,16 @@ function ZoomPicture() {
       muted
       playsInline
       disablePictureInPicture
-      style={{ position: 'fixed', inset: 0, width: '100%', height: '100%', objectFit: 'contain' }}
+      // RED MUTANT B (CI-only branch s60-qc-a27-zoomblack2-redb, never merged): the page plays the Program's picture
+      // but draws it black, so a screenshot of the page is black while its video is not.
+      style={{
+        position: 'fixed',
+        inset: 0,
+        width: '100%',
+        height: '100%',
+        objectFit: 'contain',
+        filter: 'brightness(0)',
+      }}
     />
   );
 }
