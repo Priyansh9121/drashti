@@ -255,6 +255,87 @@ describe('a restore stopped at any step keeps the library from before recoverabl
     }
   });
 
+  // reviewer27's NIT-1 (the owner's "a complete 27"): with a swap undone, the kept copy's note says what is in it.
+  /** The kept copy's note, and whether its Media folder is there. */
+  const keptNote = (dir: string) => {
+    const backups = join(dir, 'Backups');
+    const [name] = readdirSync(backups).filter((n) => n.startsWith('Before restore '));
+    const folder = join(backups, name ?? '');
+    const note = JSON.parse(readFileSync(join(folder, NOTE), 'utf8')) as { media?: boolean };
+    return { folder, media: note.media, hasMedia: existsSync(join(folder, 'Media')) };
+  };
+
+  for (const [what, refused] of [
+    [
+      'the media from before refused its move (nothing moved)',
+      (op: string, [from, to]: string[]) =>
+        op === 'rename' && ends(from, '/Media') && (to ?? '').includes('/Before restore '),
+    ],
+    [
+      'the library file refused (the media moved back)',
+      (op: string, [from]: string[]) => op === 'rename' && ends(from, `/${LIBRARY_FILE}.restoring`),
+    ],
+  ] as const)
+    it(`a swap undone, ${what}: the kept copy’s note says it has no media, as it has none`, async () => {
+      const x = await asked();
+      try {
+        fail.mode = 'once';
+        fail.at = refused;
+        expect(x.restore(new Date(2026, 9, 2, 8, 0))).toMatchObject({ restored: false, code: 'swap-failed' });
+        expect(fail.hit).toBe(1);
+        expect(previousLive(x.dir)).toBe(true);
+        const kept = keptNote(x.dir);
+        expect(kept.hasMedia).toBe(false);
+        expect(kept.media, 'its note matches what is there').toBe(false);
+        expect(checkBackup(kept.folder, LATEST_VERSION)).toMatchObject({ ok: true, media: false });
+      } finally {
+        x.close();
+      }
+    });
+
+  it('a swap undone only in part (the media from before refused its way back): its kept copy keeps media, and restores it', async () => {
+    const x = await asked();
+    try {
+      fail.mode = 'once';
+      fail.at = (op, [from, to]) =>
+        op === 'rename' &&
+        (ends(from, `/${LIBRARY_FILE}.restoring`) ||
+          (ends(to, '/Media') && (from ?? '').includes('/Before restore ')));
+      expect(x.restore(new Date(2026, 9, 2, 8, 0))).toMatchObject({ restored: false, code: 'swap-failed' });
+      expect(fail.hit, 'the library file, then the way back').toBe(2);
+      restart();
+      const kept = keptNote(x.dir);
+      expect(kept.hasMedia).toBe(true);
+      expect(kept.media, 'its note matches what is there').toBe(true);
+      expectPreviousRecoverable(x.dir);
+    } finally {
+      x.close();
+    }
+  });
+
+  it('a swap undone, and the kept copy’s note then refused too: still answered, and the library is as it was', async () => {
+    const x = await asked();
+    try {
+      fail.mode = 'once';
+      let swapRefused = false;
+      fail.at = (op, [from]) => {
+        if (op === 'rename' && ends(from, `/${LIBRARY_FILE}.restoring`)) {
+          swapRefused = true;
+          return true;
+        }
+        return swapRefused && op === 'write' && ends(from, `/${NOTE}`);
+      };
+      expect(x.restore(new Date(2026, 9, 2, 8, 0)), 'answered, never thrown').toMatchObject({
+        restored: false,
+        code: 'swap-failed',
+      });
+      expect(fail.hit).toBe(2);
+      expect(previousLive(x.dir)).toBe(true);
+    } finally {
+      x.close();
+    }
+  });
+
   it('control: a library from before with no Media folder: its kept copy’s note says it has no media, as ever', async () => {
     const x = await asked();
     try {
