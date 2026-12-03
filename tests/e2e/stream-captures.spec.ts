@@ -206,10 +206,13 @@ const startBorrowedAsk = (page: Page, settleAfterMs: number) =>
         video: { mandatory: { chromeMediaSource: 'desktop' } },
       } as unknown as MediaStreamConstraints)
       .then(
-        async (stream) => {
-          await new Promise((settled) => setTimeout(settled, settleAfterMs));
-          kept.borrowedForTest = stream;
-          kept.borrowedAnswerForTest = 'given';
+        (stream) => {
+          // Kept `settleAfterMs` later, as a capture slow to start would be: the page's own scheduled keep, which
+          // nothing waits for (no sleep of the test's; the test waits for a condition below).
+          setTimeout(() => {
+            kept.borrowedForTest = stream;
+            kept.borrowedAnswerForTest = 'given';
+          }, settleAfterMs);
         },
         (error: unknown) => {
           const { name } = (error ?? {}) as { name?: unknown };
