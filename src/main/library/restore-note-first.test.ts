@@ -216,6 +216,8 @@ describe('a restore stopped at any step keeps the library from before recoverabl
         }
         expect(fail.hit, 'it was stopped at that step').toBe(1);
         restart();
+        // The next start: since L7 it finishes a restore stopped while putting the backup in place.
+        x.restore(new Date(2026, 9, 2, 9, 0));
         expectPreviousRecoverable(x.dir);
       } finally {
         x.close();
