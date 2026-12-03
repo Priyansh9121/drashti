@@ -31,7 +31,9 @@ const DAY = 24 * HOUR;
 
 /** A secret only as a short fingerprint (equal secrets, equal fingerprints): a failing row never prints one. */
 const fingerprint = (secret: unknown): string =>
-  typeof secret === 'string' ? createHash('sha256').update(secret, 'utf8').digest('hex').slice(0, 12) : String(secret);
+  typeof secret === 'string'
+    ? createHash('sha256').update(secret, 'utf8').digest('hex').slice(0, 12)
+    : String(secret);
 
 const PERSON = 'placeholder.user@example.com';
 const OTHER = 'placeholder.other@example.com';
@@ -726,7 +728,7 @@ describe('a token', () => {
     expect(a['secret']).toMatch(/^[0-9a-f]{64}$/u);
     // Again from that computer (Drashti stopped before keeping it, statesafe27 PS3): the same grant, never a new one.
     const again = c.redeem(PERSON, token);
-    expect({ ok: again['ok'], grantId: again['grantId'], secret: fingerprint(again['secret']) }).toEqual({
+    expect({ ok: again.ok, grantId: again['grantId'], secret: fingerprint(again['secret']) }).toEqual({
       ok: true,
       grantId: a['grantId'],
       secret: fingerprint(a['secret']),
