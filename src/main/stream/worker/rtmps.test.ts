@@ -1,6 +1,6 @@
 import { type ChildProcess, spawn, spawnSync } from 'node:child_process';
 import { existsSync, mkdtempSync, rmSync, statSync, writeFileSync } from 'node:fs';
-import { connect, createServer } from 'node:net';
+import { connect, createServer, type Server } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { createServer as createTlsServer, type Server as TlsServer } from 'node:tls';
@@ -58,15 +58,86 @@ afterEach(async () => {
   if (d) rmSync(d, { recursive: true, force: true, maxRetries: 50, retryDelay: 200 });
 }, 30_000);
 
-function freePort(): Promise<number> {
-  return new Promise((resolve) => {
-    const server = createServer().listen(0, '127.0.0.1', () => {
-      const a = server.address();
-      server.close(() => {
-        resolve(typeof a === 'object' && a ? a.port : 0);
+/** How freePorts tries: STAND_IN_PORTS for the stand-ins, and the rows below their own, to pin each answer. */
+interface PortTries {
+  /** The range, both ends included. */
+  from: number;
+  to: number;
+  /** A whole number from 0 to below n. */
+  pick: (n: number) => number;
+  /** Listen on this port and keep it: the server, or the error that refused it. */
+  hold: (port: number) => Promise<Server | NodeJS.ErrnoException>;
+}
+
+/**
+ * The stand-ins' ports: from 20000 to 32767, below the ranges a system gives ports from by itself (Linux 32768–60999,
+ * macOS and Windows 49152–65535), so a port let go here cannot be given to anything else before its stand-in listens on
+ * it: not to the TLS front, and not to another test file's server or connection.
+ */
+const STAND_IN_PORTS: PortTries = {
+  from: 20_000,
+  to: 32_767,
+  pick: (n) => Math.floor(Math.random() * n),
+  hold: (port) =>
+    new Promise((resolve) => {
+      const server = createServer();
+      server.once('error', (error: NodeJS.ErrnoException) => {
+        resolve(error);
       });
-    });
-  });
+      server.listen(port, '127.0.0.1', () => {
+        resolve(server);
+      });
+    }),
+};
+
+/** Refusals that pass a port over: something holds it, or the system keeps it back (Windows' excluded ranges). */
+const PASSED_OVER = ['EADDRINUSE', 'EACCES'];
+
+/**
+ * Ports for the stand-ins, none the same: each is held until all are chosen, so one chosen twice is refused and passed
+ * over, then all are let go together. Any other refusal ends it at once, and 100 tries end it with the last ports passed
+ * over and why. The ports were once chosen by listen(0), before the front listened. A port let go can be given again at
+ * once, so the front itself was given its stand-in's port: the stand-in could not listen, and the front passed what it
+ * decrypted back to itself. FFmpeg's RTMP handshake reached the TLS front as it was, on every try (CI's Ubuntu, run
+ * 47015113854: six WRONG_VERSION_NUMBER refusals, the stand-in at 0 bytes).
+ */
+async function freePorts(count: number, tries: PortTries = STAND_IN_PORTS): Promise<number[]> {
+  const held: Server[] = [];
+  const passedOver: string[] = [];
+  try {
+    for (let n = 0; held.length < count; n++) {
+      if (n === 100) {
+        throw new Error(
+          `No ${String(count)} free ports from ${String(tries.from)} to ${String(tries.to)} in 100 tries; the last passed over: ${passedOver.slice(-3).join('; ')}`,
+        );
+      }
+      const port = tries.from + tries.pick(tries.to - tries.from + 1);
+      const got = await tries.hold(port);
+      if (got instanceof Error) {
+        if (!PASSED_OVER.includes(got.code ?? '')) throw got;
+        passedOver.push(`${String(port)}: ${got.message}`);
+      } else {
+        held.push(got);
+      }
+    }
+    return held.map(portOf);
+  } finally {
+    await Promise.all(
+      held.map(
+        (server) =>
+          new Promise<void>((resolve) => {
+            server.close(() => {
+              resolve();
+            });
+          }),
+      ),
+    );
+  }
+}
+
+function portOf(server: Server | TlsServer): number {
+  const a = server.address();
+  return typeof a === 'object' && a ? a.port : 0;
 }
 
 /** What a stand-in has received, as the test sees it: each flush FFmpeg makes through its pipe, as it comes. */
@@ -104,9 +175,16 @@ function standIn(port: number, since: number): StandIn {
       'flv',
       'pipe:1',
     ],
-    { stdio: ['ignore', 'pipe', 'ignore'] },
+    { stdio: ['ignore', 'pipe', 'pipe'] },
   );
   children.push(child);
+  // Its last words, and when it ended: a stand-in that could not listen (its port taken) says so, rather than a wait
+  // that times out saying only that nothing came.
+  let words = '';
+  let ended = 'still running';
+  child.stderr.on('data', (chunk: Buffer) => {
+    words = (words + chunk.toString()).slice(-300);
+  });
   let bytes = 0;
   let flushes = 0;
   let firstAt: number | null = null;
@@ -118,21 +196,32 @@ function standIn(port: number, since: number): StandIn {
     lastAt = Date.now();
   });
   const at = (t: number | null) => (t === null ? '-' : `+${String(t - since)}ms`);
+  child.on('exit', (code, signal) => {
+    ended = `ended (${String(code ?? signal)}) at ${at(Date.now())}${words ? `, saying: ${words.trim()}` : ''}`;
+  });
   return {
     child,
     bytes: () => bytes,
     said: () =>
-      `${String(flushes)} flushes, ${String(bytes)} bytes, the first at ${at(firstAt)}, the last at ${at(lastAt)}`,
+      `${String(flushes)} flushes, ${String(bytes)} bytes, the first at ${at(firstAt)}, the last at ${at(lastAt)}; ${ended}`,
   };
 }
 
-/** The stand-in's TLS front: what it decrypts goes on to the plain RTMP listener. */
+/**
+ * The stand-in's TLS front: what it decrypts goes on to the plain RTMP listener at the port it is given (passTo), which
+ * is chosen once the front is listening (freePorts), and is never its own.
+ */
 function tlsFront(
   certPem: string,
   keyPem: string,
-  rtmpPort: number,
-): Promise<{ port: number; handshakes: () => number; refusals: string[] }> {
+): Promise<{
+  port: number;
+  passTo: (rtmpPort: number) => void;
+  handshakes: () => number;
+  refusals: string[];
+}> {
   let handshakes = 0;
+  let rtmpPort = 0;
   const refusals: string[] = [];
   const server = createTlsServer({ cert: certPem, key: keyPem }, (socket) => {
     handshakes++;
@@ -147,8 +236,17 @@ function tlsFront(
   servers.push(server);
   return new Promise((resolve) => {
     server.listen(0, '127.0.0.1', () => {
-      const a = server.address();
-      resolve({ port: typeof a === 'object' && a ? a.port : 0, handshakes: () => handshakes, refusals });
+      const port = portOf(server);
+      resolve({
+        port,
+        passTo: (to) => {
+          if (to === port)
+            throw new Error(`The TLS front would pass what it decrypts to itself (port ${String(port)})`);
+          rtmpPort = to;
+        },
+        handshakes: () => handshakes,
+        refusals,
+      });
     });
   });
 }
@@ -184,10 +282,11 @@ function feed(p: StreamPipeline): () => void {
 /** Go live to the stand-in with this authority file given to FFmpeg (or none), and see what happens. */
 async function goLive(build: string, caFile: string | null, want: 'live' | 'refused') {
   const authority = makeAuthority();
-  const rtmpPort = await freePort();
+  const front = await tlsFront(authority.certPem, authority.keyPem);
+  const [rtmpPort = 0] = await freePorts(1);
+  front.passTo(rtmpPort);
   const startedAt = Date.now();
   const stand = standIn(rtmpPort, startedAt);
-  const front = await tlsFront(authority.certPem, authority.keyPem, rtmpPort);
   const logs: string[] = [];
   const seen: { status: WorkerStatus | null } = { status: null };
   const p = new StreamPipeline({
@@ -207,7 +306,7 @@ async function goLive(build: string, caFile: string | null, want: 'live' | 'refu
   const received = stand.bytes;
   const evidence = (error: unknown) => {
     throw new Error(
-      `${String(error)}\n${logs.join('\n')}\nTLS refusals: ${front.refusals.join('; ')}\nThe stand-in: ${stand.said()}`,
+      `${String(error)}\n${logs.join('\n')}\nTLS handshakes: ${String(front.handshakes())}; refusals: ${front.refusals.join('; ')}\nThe stand-in: ${stand.said()}`,
       { cause: error },
     );
   };
@@ -272,7 +371,10 @@ describe.skipIf(!ffmpegHere(ffmpeg))('several places at once (Session 28)', () =
     const authority = makeAuthority();
     const caFile = join(dir, 'made-up-authority.pem');
     writeFileSync(caFile, authority.caPem);
-    const [plainPort, behindPort] = [await freePort(), await freePort()];
+    // The front listens first, and both stand-ins' ports are chosen then, held together (freePorts).
+    const front = await tlsFront(authority.certPem, authority.keyPem);
+    const [plainPort = 0, behindPort = 0] = await freePorts(2);
+    front.passTo(behindPort);
     // When each word was said and each stand-in's flush came, shown only if a later wait times out: whether a retry's
     // FFmpeg could not start, never had a picture to send, or was never let in by the place come back (a25 stream
     // timeout), and what each place had received by then.
@@ -285,7 +387,6 @@ describe.skipIf(!ffmpegHere(ffmpeg))('several places at once (Session 28)', () =
     };
     const first = place('the first', plainPort);
     const secure = place('the other (RTMPS)', behindPort);
-    const front = await tlsFront(authority.certPem, authority.keyPem, behindPort);
     const logs: string[] = [];
     const seen: { status: WorkerStatus | null } = { status: null };
     const timed: string[] = [];
@@ -349,4 +450,108 @@ describe.skipIf(!ffmpegHere(ffmpeg))('several places at once (Session 28)', () =
     expect(statSync(join(dir, 'recording.mkv')).size).toBeGreaterThan(1000);
     expect(logs.join('\n')).not.toContain(KEY);
   }, 180_000);
+});
+
+describe('the stand-ins’ ports (freePorts)', () => {
+  /** Refused as a held port is, or as Windows refuses one it keeps back. */
+  const refused = (port: number, code: string) =>
+    Object.assign(new Error(`listen ${code}: 127.0.0.1:${String(port)}`), { code });
+  /** Picks these ports, in turn. */
+  const picking = (ports: number[]) => {
+    let i = 0;
+    return () => (ports[i++] ?? 0) - STAND_IN_PORTS.from;
+  };
+  /** The real hold, each port it was asked for noted. */
+  const noting =
+    (asked: number[], hold = STAND_IN_PORTS.hold) =>
+    (port: number) => {
+      asked.push(port);
+      return hold(port);
+    };
+
+  it('come from 20000 to 32767, below every range a system gives a port from by itself, both ends included', async () => {
+    const chosen = (await Promise.all(Array.from({ length: 25 }, () => freePorts(2)))).flat();
+    expect(Math.min(...chosen)).toBeGreaterThanOrEqual(20_000);
+    expect(Math.max(...chosen)).toBeLessThan(32_768);
+    const asked: number[] = [];
+    const refusing = noting(asked, (port) => Promise.resolve(refused(port, 'EADDRINUSE')));
+    await expect(freePorts(1, { ...STAND_IN_PORTS, pick: () => 0, hold: refusing })).rejects.toThrow(
+      /100 tries/,
+    );
+    await expect(freePorts(1, { ...STAND_IN_PORTS, pick: (n) => n - 1, hold: refusing })).rejects.toThrow(
+      /100 tries/,
+    );
+    expect(new Set(asked)).toEqual(new Set([20_000, 32_767]));
+  });
+
+  it('none the same, each held until all are chosen, then all let go', async () => {
+    const [a = 0, b = 0, c = 0] = (await freePorts(3)).sort((x, y) => x - y);
+    const kept: Server[] = [];
+    const allHeld: boolean[] = [];
+    const hold = async (port: number) => {
+      allHeld.push(kept.every((server) => server.listening));
+      const got = await STAND_IN_PORTS.hold(port);
+      if (!(got instanceof Error)) kept.push(got);
+      return got;
+    };
+    const ports = await freePorts(3, { ...STAND_IN_PORTS, pick: picking([a, a, b, a, c]), hold });
+    expect(ports).toEqual([a, b, c]);
+    expect(allHeld).toEqual([true, true, true, true, true]);
+    expect(kept.filter((server) => server.listening)).toEqual([]);
+  });
+
+  it('a port something already holds is passed over', async () => {
+    const [a = 0, b = 0] = await freePorts(2);
+    const holder = await STAND_IN_PORTS.hold(a);
+    expect(holder).not.toBeInstanceOf(Error);
+    const asked: number[] = [];
+    const ports = await freePorts(1, { ...STAND_IN_PORTS, pick: picking([a, b]), hold: noting(asked) });
+    if (!(holder instanceof Error)) holder.close();
+    expect(asked).toEqual([a, b]);
+    expect(ports).toEqual([b]);
+  });
+
+  it('a port Windows keeps back (EACCES) is passed over', async () => {
+    const [a = 0, b = 0] = await freePorts(2);
+    const hold = (port: number) =>
+      port === a ? Promise.resolve(refused(port, 'EACCES')) : STAND_IN_PORTS.hold(port);
+    expect(await freePorts(1, { ...STAND_IN_PORTS, pick: picking([a, b]), hold })).toEqual([b]);
+  });
+
+  it('100 tries refused end it, naming the last three and why, with every port it held let go', async () => {
+    const [a = 0] = await freePorts(1);
+    const asked: number[] = [];
+    const kept: Server[] = [];
+    const hold = async (port: number) => {
+      asked.push(port);
+      if (asked.length > 1) return refused(port, 'EADDRINUSE');
+      const got = await STAND_IN_PORTS.hold(port);
+      if (!(got instanceof Error)) kept.push(got);
+      return got;
+    };
+    const pick = picking([a, ...Array.from({ length: 200 }, (_, i) => 20_000 + (i % 7))]);
+    await expect(freePorts(2, { ...STAND_IN_PORTS, pick, hold })).rejects.toThrow(
+      'No 2 free ports from 20000 to 32767 in 100 tries; the last passed over: 20005: listen EADDRINUSE: 127.0.0.1:20005; 20006: listen EADDRINUSE: 127.0.0.1:20006; 20000: listen EADDRINUSE: 127.0.0.1:20000',
+    );
+    expect(asked).toHaveLength(100);
+    expect(kept.map((server) => server.listening)).toEqual([false]);
+  });
+
+  it('any other refusal ends it at once, with every port it held let go', async () => {
+    const [a = 0, b = 0] = await freePorts(2);
+    const kept: Server[] = [];
+    const asked: number[] = [];
+    const hold = async (port: number) => {
+      asked.push(port);
+      if (port === b) return refused(port, 'EMFILE');
+      const got = await STAND_IN_PORTS.hold(port);
+      if (!(got instanceof Error)) kept.push(got);
+      return got;
+    };
+    await expect(freePorts(2, { ...STAND_IN_PORTS, pick: picking([a, b, b]), hold })).rejects.toThrow(
+      `listen EMFILE: 127.0.0.1:${String(b)}`,
+    );
+    expect(asked).toEqual([a, b]);
+    expect(kept.map((server) => server.listening)).toEqual([false]);
+  });
 });
