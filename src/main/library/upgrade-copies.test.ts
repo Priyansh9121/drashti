@@ -626,7 +626,9 @@ describe('not yet known good: the copy stays', () => {
     const opens = [...main.matchAll(/(?<!function )\bopenLibrary\(([^)]*)\)/gu)];
     expect(opens.map((open) => open[1])).toEqual(['lastRun', 'lastRun']);
     for (const open of opens) expect(open.index).toBeGreaterThan(read);
-    expect(main).toMatch(/openDatabase\(libraryFile\(\), undefined, \{\n\s+cleanRun,\n/u);
+    const call = main.indexOf('openDatabase(libraryFile(), undefined, {');
+    expect(call).toBeGreaterThan(0);
+    expect(main.slice(call, main.indexOf('});', call))).toMatch(/\n\s+cleanRun,\n/u);
     expect(main).toMatch(/removeUpgradeCopies\(\{[^}]*\n\s+cleanRun: lastRun,\n/u);
   });
 

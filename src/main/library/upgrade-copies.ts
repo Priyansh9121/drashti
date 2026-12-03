@@ -148,7 +148,8 @@ function wayBack(
 
 /**
  * At an upgrading or restored start: the run before it is noted as counted, so the start after this one does not
- * count it when it finds that run's files again.
+ * count it when it finds that run's files again. An upgrade's open has noted it already, as it went through
+ * (openDatabase's cleanRun, review3 S1r); a restore's open has not.
  */
 function passOver(db: Db, cleanRun: string): void {
   const found = readUpgradeRecord(db);

@@ -79,6 +79,12 @@ export interface OpenOptions {
    * The start uses it so the upgrading start never removes the copy (library/upgrade-copies.ts).
    */
   onUpgrade?: (from: number) => void;
+  /**
+   * The run before this start that quit on purpose (live-state's quitOnPurpose), or null. An upgrade notes it as
+   * counted, so that clean quit, the older Drashti's, is never one of the upgraded library's, even when this start
+   * stops before the copies' rule runs (review3 S1r).
+   */
+  cleanRun?: string | null;
 }
 
 export function openDatabase(
@@ -107,7 +113,8 @@ export function openDatabase(
         freshCopy(db, backup, options);
       }
     }
-    migrate(db, migrations, upgrading && file !== ':memory:' ? noteUpgrade(current) : undefined);
+    const last = upgrading && file !== ':memory:' ? noteUpgrade(current, options.cleanRun) : undefined;
+    migrate(db, migrations, last);
     if (upgrading) options.onUpgrade?.(current);
     return db;
   } catch (error) {
@@ -175,14 +182,18 @@ function freshCopy(db: Db, copy: string, options: OpenOptions): void {
  * keeps the copy from before it, the way back, until the upgraded library is known good, whatever the copy's own date
  * (one already there, or kept when a fresh one could not be made, has an older one: the second review's MUST-1). The
  * note commits with that migration or not at all: a note that cannot be written (a full disk) fails the upgrade as a
- * failed migration does, the library stays at the version before, and the next start upgrades it again. So no
- * upgraded library is ever without its note, and a crash between the two cannot leave one (review2 S4). A failed
- * upgrade notes nothing. A library with nowhere to note it (a test's own schema) is left as it is.
+ * failed migration does. The library stays at the version before its last migration (in an upgrade of several steps
+ * the earlier ones stay, and the copy from the first try is kept until the next try's copy goes), and the next start
+ * upgrades it again. So no upgraded library is ever without its note, and a crash between the two cannot leave one
+ * (review2 S4, review3 N1). It notes the run before this start that quit on purpose as counted, so the start after a
+ * start that stopped early never counts it (review3 S1r). A failed upgrade notes nothing. A library with nowhere to
+ * note it (a test's own schema) is left as it is.
  */
-function noteUpgrade(from: number): (db: Db) => void {
+function noteUpgrade(from: number, cleanRun: string | null = null): (db: Db) => void {
   return (db) => {
     if (!db.prepare("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'app_meta'").get()) return;
-    writeUpgradeRecord(db, { from, at: Date.now(), cleanRuns: 0 });
+    const counted = cleanRun === null ? {} : { counted: cleanRun };
+    writeUpgradeRecord(db, { from, at: Date.now(), cleanRuns: 0, ...counted });
   };
 }
 
