@@ -207,6 +207,23 @@ export class ChatService {
     return true;
   }
 
+  /**
+   * Every chat phone of today out of the chat at once (the operator's Remove all chat phones, O4 NET-10 C): each as
+   * forget() takes one, and everyone told once, the cut-off first. A Remote stays, and so do the messages.
+   */
+  forgetPhones(): void {
+    const phones = this.devices();
+    if (phones.length === 0) return;
+    for (const phone of phones) {
+      this.deps.store.forget(phone.id);
+      this.deps.store.removeDevice(phone.id);
+    }
+    this.deps.log('info', 'Chat: all chat phones were removed');
+    this.deps.devicesChanged();
+    this.deps.toPhones({ kind: 'people', people: this.deps.store.state().people });
+    this.deps.changed();
+  }
+
   /** A phone that scanned the Chat QR, paired for today by its token's hash; null when the day's phones are full. */
   addDevice(tokenHash: string): ChatDevice | null {
     this.tick();

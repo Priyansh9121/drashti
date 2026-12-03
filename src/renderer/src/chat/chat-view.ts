@@ -107,3 +107,14 @@ export function composerKey(e: {
   if (e.key === 'Escape') return 'leave';
   return null;
 }
+
+/**
+ * Remove all chat phones in the Chat section (O4 NET-10 C, Pro Mode's): the owner's words for the button, the question
+ * it asks first (its title and the line under it) and the line once it is done.
+ */
+export const REMOVE_ALL_WORDS = {
+  button: 'Remove all chat phones',
+  question: 'Remove all chat phones?',
+  detail: 'They’ll need to scan the Chat QR again to rejoin.',
+  done: 'All chat phones removed.',
+} as const;
