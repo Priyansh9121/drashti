@@ -2,6 +2,7 @@ import { flowDrop } from '../../../shared/sabha-flow-drop';
 import { create } from 'zustand';
 import type { SabhaFlow, SabhaFlowSnapshot, SabhaFlowState } from '../../../shared/sabha-flow';
 import { nextUpIndex, nowWithin } from '../../../shared/sabha-flow';
+import { closeLibrary, useLibraryTab } from '../library/library-store';
 import { readPersisted, writePersisted } from '../ui/persist';
 
 /*
@@ -52,31 +53,31 @@ function apply({ flow, state }: SabhaFlowSnapshot): void {
   useFlow.setState({ flow, now: nowOf(flow, state), loaded: true });
 }
 
-/** Whether the panel is open (its heading is the toggle): remembered on this computer, folded to begin with. */
+/**
+ * Whether the Sabha flow space is open (flowspace27, the owner's O31: "a space of its own, like Library"): remembered on
+ * this computer under the key that said the panel was unfolded (alpha.23), so nobody's setting is lost; shut to begin
+ * with. `asked`: opened by the operator (its button, or a PDF dropped on it), so it takes the keyboard as it opens; a
+ * space open at the window's start takes none.
+ */
 const OPEN_KEY = 'panel.sabha-flow.open';
 const isBoolean = (v: unknown): v is boolean => typeof v === 'boolean';
 
-export const useFlowPanel = create<{
-  open: boolean;
-  /**
-   * What the open panel needs to show Now and Next up whole, with the read list's own room under them (px; 0: nothing to
-   * keep whole): the left column gives it that much of its height when it may (operator/flow-area.ts).
-   */
-  need: number;
-}>(() => ({
+export const useFlowPanel = create<{ open: boolean; asked: boolean }>(() => ({
   open: readPersisted(OPEN_KEY, false, isBoolean),
-  need: 0,
+  asked: false,
 }));
 
-/** The open panel's need (px), as measured by the panel. */
-export function setFlowNeed(need: number): void {
-  if (useFlowPanel.getState().need !== need) useFlowPanel.setState({ need });
-}
-
+/** Open or close the Sabha flow space. One space at a time (flowspace27): opening it shuts the library. */
 export function setFlowPanelOpen(open: boolean): void {
-  useFlowPanel.setState({ open });
+  if (open) closeLibrary();
+  useFlowPanel.setState({ open, asked: open });
   writePersisted(OPEN_KEY, open);
 }
+
+// One space at a time: every way into the library (its button, Cmd+F, a list asked for from elsewhere) shuts Sabha flow.
+useLibraryTab.subscribe((now, before) => {
+  if (now.open && !before.open && useFlowPanel.getState().open) setFlowPanelOpen(false);
+});
 
 let connected = false;
 

@@ -32,6 +32,7 @@ import { JumpBox } from '../operator/JumpBox';
 import { KeysSheet } from '../operator/KeysSheet';
 import { LayerBar } from '../operator/LayerBar';
 import { Columns, LeftColumn } from '../operator/Layout';
+import { SpaceButtons } from '../operator/LibrarySheet';
 import { LiveColumn } from '../operator/LiveColumn';
 import { ToolDock } from '../operator/ToolDock';
 import { LiveLines, LivePreview } from '../operator/LivePreview';
@@ -241,10 +242,10 @@ export function SimpleApp({ info }: { info: AppInfo | null }) {
   useDropsIntoPlaylist();
   // The open folder playlist's folders under the playlists, as in Pro Mode (Session 56).
   const byFolder = usePlaylistFolders();
-  // The Sabha flow (alpha.23), when chosen in Pro Mode's Simple Mode Features…: at the top of the left column.
+  // The Sabha flow (alpha.23), when chosen in Pro Mode's Simple Mode Features…: its button at the top of the left
+  // column, its space over the playlists (alpha.27 flowspace27).
   const flowChosen = useSimpleFeatures((s) => s.chosen.includes('sabha-flow'));
   const flowOpen = useFlowPanel((s) => s.open);
-  const flowNeed = useFlowPanel((s) => s.need);
   const items = usePlaylists((s) => s.items);
   const openId = usePlaylists((s) => s.openId);
   const treeUnread = usePlaylists((s) => s.unread.playlists);
@@ -346,23 +347,26 @@ export function SimpleApp({ info }: { info: AppInfo | null }) {
           // with folders, as in Pro Mode, and smart playlists"): the playlists, the open folder playlist's folders under
           // them, the wallpapers (Part 6) under both, and Undo at the foot.
           <LeftColumn
-            head={null}
-            // The Sabha flow (alpha.23), as in Pro Mode, without Choose PDF…, Replace… or Remove (OperateOnly).
-            flow={
+            // The Sabha flow (alpha.23; its own space, alpha.27 flowspace27), as in Pro Mode, without Choose PDF…,
+            // Replace… or Remove (OperateOnly): its button alone at the top, no library here.
+            head={
+              flowChosen ? (
+                <OperateOnly.Provider value={true}>
+                  <SpaceButtons library={false} flow />
+                </OperateOnly.Provider>
+              ) : null
+            }
+            top={<PlaylistPanel platform={platform} simple />}
+            bottom={byFolder ? <PlaylistFolders /> : null}
+            wallpapers={<WallpapersPanel />}
+            over={
               flowChosen ? (
                 <OperateOnly.Provider value={true}>
                   <SabhaFlowPanel />
                 </OperateOnly.Provider>
               ) : null
             }
-            flowOpen={flowOpen}
-            // As in Pro Mode: room for Now and Next up whole when the column has it (operator/flow-area.ts).
-            flowNeed={flowNeed}
-            top={<PlaylistPanel platform={platform} simple />}
-            bottom={byFolder ? <PlaylistFolders /> : null}
-            wallpapers={<WallpapersPanel />}
-            over={null}
-            covered={false}
+            covered={flowChosen && flowOpen}
             foot={<UndoBar platform={platform} />}
           />
         }

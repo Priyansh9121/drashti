@@ -7,6 +7,8 @@ import { Button, IconButton } from '../ui/Button';
 import { BookOpen, Upload, X } from '../ui/icons';
 import { Notice } from '../ui/Notice';
 import { useDragging } from '../playlists/drag';
+import { SabhaFlowButton } from '../sabha-flow/SabhaFlowPanel';
+import { useFlowPanel } from '../sabha-flow/flow-store';
 import { cx } from '../ui/cx';
 import { useSheetMotion } from '../ui/structure-motion';
 import { PresentationList } from './PresentationList';
@@ -20,31 +22,42 @@ import { PresentationList } from './PresentationList';
  */
 
 /**
- * The Library button, at the top of the left column while the library is shut: the way to open it besides Cmd+F
- * (Ctrl+F). Gone while it is open (Session 60, x36; the owner, 19 Nov 2026: "remove the library option above that, we
- * dont need it", and "Yes, all" to hiding it only while the library is open): the sheet then starts at the column's
- * top under its own Library header, with its close button, and the button comes back, with the keyboard, as it shuts.
- * Kept gone while the sheet stands aside for a drag from it, so nothing under the pointer moves.
+ * The buttons at the top of the left column (flowspace27, the owner's O31): Library (Pro Mode) and Sabha flow (Pro Mode,
+ * and Simple Mode when chosen there), side by side, each opening its own space over the playlists, one at a time. Both
+ * are gone while either space is open (Session 60, x36, the owner for Library, 19 Nov 2026: "remove the library option
+ * above that, we dont need it", and "Yes, all" to hiding it only while the library is open; the lead's 22:28 ruling for
+ * both): the open space then starts at the column's top under its own heading, with its close button, and they come
+ * back, with the keyboard, as it closes. Kept gone while the library's sheet stands aside for a drag from it, so nothing
+ * under the pointer moves.
  */
-export function LibraryButton() {
-  const open = useLibraryTab((s) => s.open);
-  if (open) return null;
+export function SpaceButtons({ library, flow }: { library: boolean; flow: boolean }) {
+  const libraryOpen = useLibraryTab((s) => s.open);
+  const flowOpen = useFlowPanel((s) => s.open);
+  if ((!library && !flow) || (library && libraryOpen) || (flow && flowOpen)) return null;
   return (
-    <div className="flex shrink-0 items-center px-3 pt-2.5 pb-1">
-      <Button
-        size="md"
-        variant="ghost"
-        icon={BookOpen}
-        data-testid="library-button"
-        aria-expanded={false}
-        aria-controls="library-sheet"
-        title="Every presentation and media file, with search, Import… and New…"
-        className="w-full justify-start"
-        onClick={openLibrary}
-      >
-        Library
-      </Button>
+    <div className="flex shrink-0 items-center gap-2 px-3 pt-2.5 pb-1">
+      {library && <LibraryButton />}
+      {flow && <SabhaFlowButton />}
     </div>
+  );
+}
+
+/** The Library button: the way to open the library besides Cmd+F (Ctrl+F). */
+function LibraryButton() {
+  return (
+    <Button
+      size="md"
+      variant="ghost"
+      icon={BookOpen}
+      data-testid="library-button"
+      aria-expanded={false}
+      aria-controls="library-sheet"
+      title="Every presentation and media file, with search, Import… and New…"
+      className="min-w-0 flex-1 justify-start"
+      onClick={openLibrary}
+    >
+      Library
+    </Button>
   );
 }
 

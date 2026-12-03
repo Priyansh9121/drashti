@@ -1,4 +1,4 @@
-import { type DragEvent, useEffect, useId, useLayoutEffect, useState } from 'react';
+import { type DragEvent, useEffect, useId, useRef, useState } from 'react';
 import { droppedPaths, hasFiles } from '../playlists/drag';
 import { panelTakes } from '../../../shared/sabha-flow-drop';
 import { NO_FLOW } from '../../../shared/sabha-flow-lines';
@@ -6,7 +6,8 @@ import { useWhatIsThis } from '../help/WhatIsThis';
 import { useOperateOnly } from '../simple/simple-features-store';
 import { Button, IconButton } from '../ui/Button';
 import { ConfirmDialog } from '../ui/Dialog';
-import { ChevronDown, ChevronRight, FileText, ListOrdered, RefreshCw, Trash2 } from '../ui/icons';
+import { cx } from '../ui/cx';
+import { FileText, ListOrdered, RefreshCw, Trash2, X } from '../ui/icons';
 import { Notice } from '../ui/Notice';
 import { EmptyState, Loading } from '../ui/States';
 import { TabPanel, Tabs } from '../ui/Tabs';
@@ -27,19 +28,21 @@ import {
   setFlowPanelOpen,
   useFlow,
   useFlowPanel,
-  setFlowNeed,
 } from './flow-store';
 
 /*
- * The "Sabha flow" panel (alpha.23, QA23-FLOW-1 and QA23-FLOW-2; the owner: "a different window on left side with
- * toggle button saying sabha flow"): at the top of the operator window's left column, under the Library button. Its
- * heading is the toggle, folding it as the other sections fold, and whether it is open is remembered on this computer.
- * Open, it holds the PDF chosen with Choose PDF… (Replace… and Remove beside its name), Now and Next up with Back and
- * Next, and two views: the read list (each numbered item as a row; a click marks it Now) and the PDF page (zoomable).
- * A PDF Drashti could not read says so, and shows its page only. Never on an audience or stage screen. In Simple Mode
- * (when chosen in Simple Mode Features…) it leaves out Choose PDF…, Replace… and Remove: the PDF is chosen in Pro Mode.
- * A PDF dropped on it in Pro Mode is the running order (alpha.24, QA24-FLOWDROP-1); any other drop, and every drop in
- * Simple Mode, goes by to the window's import of files dropped anywhere (shared/sabha-flow-drop.ts panelTakes).
+ * Sabha flow (alpha.23, QA23-FLOW-1 and QA23-FLOW-2; the owner: "a different window on left side with toggle button
+ * saying sabha flow"), in a space of its own since alpha.27 (flowspace27, the owner's O31: "make sabha flow in a space
+ * of its own … like clicking library opens a new GUI"): the Sabha flow button, beside Library at the top of the operator
+ * window's left column, opens it over the playlists, as the library opens, under its own Sabha flow heading with Close;
+ * Esc closes it too (the PDF page's Zoom box keeps its own Esc first). One space at a time, and whether it was open is
+ * remembered on this computer (flow-store.ts). Open, it holds the PDF chosen with Choose PDF… (Replace… and Remove
+ * beside its name), Now and Next up with Back and Next, and two views: the read list (each numbered item as a row; a
+ * click marks it Now) and the PDF page (zoomable). A PDF Drashti could not read says so, and shows its page only. Never
+ * on an audience or stage screen. In Simple Mode (when chosen in Simple Mode Features…) it leaves out Choose PDF…,
+ * Replace… and Remove: the PDF is chosen in Pro Mode. A PDF dropped on it, or on its button, in Pro Mode is the running
+ * order (alpha.24, QA24-FLOWDROP-1); any other drop, and every drop in Simple Mode, goes by to the window's import of
+ * files dropped anywhere (shared/sabha-flow-drop.ts panelTakes).
  */
 
 /** The files' kinds in a drag (all a drag under way tells). */
@@ -53,51 +56,127 @@ const TABS: { id: FlowView; label: string }[] = [
   { id: 'page', label: 'PDF page' },
 ];
 
-export function SabhaFlowPanel() {
-  const open = useFlowPanel((s) => s.open);
+/**
+ * The close X's name inside the section named Sabha flow (flowspace27, the lead's 22:28 ruling: no new words). Library's
+ * says "Close the library"; "Close the Sabha flow" would match it, but is new words, offered to the owner: one place.
+ */
+export const CLOSE_FLOW_LABEL = 'Close';
+
+/** Whether a drag holds what the Sabha flow takes: a PDF, in Pro Mode only (`setup`). */
+const takesDrag = (e: DragEvent, setup: boolean) =>
+  hasFiles(e) && panelTakes({ types: kindsOf(e) }, { setup });
+
+/**
+ * The Sabha flow button (flowspace27), beside Library at the top of the left column while both spaces are shut
+ * (operator/LibrarySheet.tsx SpaceButtons): it opens the Sabha flow's space. A PDF dropped on it in Pro Mode opens the
+ * space and is the running order, as a drop on the folded heading was; anything else goes by, untouched.
+ */
+export function SabhaFlowButton() {
   const setup = !useOperateOnly();
   const [dragging, setDragging] = useState(false);
-  const dropped = useFlow((s) => s.dropped);
-  const flow = useFlow((s) => s.flow);
-  const titleId = useId();
-  const bodyId = useId();
-  const help = useWhatIsThis('sabhaflow', { compact: true });
+  // Read as the window starts, so the space shows the flow at once when it opens.
   useEffect(() => {
     connectFlow();
   }, []);
-  // What the panel needs to show Now and Next up whole (its heading, the body's pinned part and the read list's own
-  // room): the left column gives it that much of its height when it may (operator/flow-area.ts), never cutting words.
-  const [header, setHeader] = useState<HTMLElement | null>(null);
-  const headerHeight = useHeightOf(header);
-  const [bodyNeed, setBodyNeed] = useState(0);
-  useLayoutEffect(() => {
-    // Read the current box before paint: an observer’s previous frame can otherwise grow the area after a tab press.
-    // The area’s border under it (1 px) is in its height.
-    const currentHeader = header?.getBoundingClientRect().height ?? 0;
-    setFlowNeed(open && bodyNeed > 0 ? Math.ceil(currentHeader + bodyNeed + 1) : 0);
-  }, [open, header, headerHeight, bodyNeed]);
-  useEffect(
-    () => () => {
-      setFlowNeed(0);
-    },
-    [],
-  );
   return (
-    <section
-      aria-labelledby={titleId}
-      className="relative flex min-h-0 flex-1 flex-col"
-      data-testid="sabha-flow"
-      // Only a drag holding a PDF, in Pro Mode, is the panel's: anything else goes by, untouched, to the window's
-      // import of files dropped anywhere on it (bughunt S2-1).
+    <Button
+      size="md"
+      variant="ghost"
+      icon={ListOrdered}
+      data-testid="sabha-flow-button"
+      data-dragging={dragging ? 'true' : undefined}
+      aria-expanded={false}
+      aria-controls="sabha-flow-space"
+      className={cx('min-w-0 flex-1 justify-start', dragging && 'ring-2 ring-heading')}
+      onClick={() => {
+        setFlowPanelOpen(true);
+      }}
       onDragOver={(e) => {
-        if (!hasFiles(e) || !panelTakes({ types: kindsOf(e) }, { setup })) return;
+        if (!takesDrag(e, setup)) return;
         e.preventDefault();
         e.stopPropagation();
         e.dataTransfer.dropEffect = 'copy';
         setDragging(true);
       }}
       onDragEnter={(e) => {
-        if (!hasFiles(e) || !panelTakes({ types: kindsOf(e) }, { setup })) return;
+        if (!takesDrag(e, setup)) return;
+        e.preventDefault();
+        e.stopPropagation();
+        setDragging(true);
+      }}
+      onDragLeave={() => {
+        setDragging(false);
+      }}
+      onDrop={(e) => {
+        setDragging(false);
+        if (!hasFiles(e)) return;
+        const paths = droppedPaths(e);
+        if (!panelTakes({ types: kindsOf(e), paths }, { setup })) return;
+        e.preventDefault();
+        e.stopPropagation();
+        setFlowPanelOpen(true);
+        dropFlowFiles(paths, setup);
+      }}
+    >
+      Sabha flow
+    </Button>
+  );
+}
+
+/** The Sabha flow's space, over the playlists in the left column while it is open (flowspace27); nothing while shut. */
+export function SabhaFlowPanel() {
+  const open = useFlowPanel((s) => s.open);
+  return open ? <OpenFlowSpace /> : null;
+}
+
+function OpenFlowSpace() {
+  const setup = !useOperateOnly();
+  const [dragging, setDragging] = useState(false);
+  const dropped = useFlow((s) => s.dropped);
+  const flow = useFlow((s) => s.flow);
+  const titleId = useId();
+  const help = useWhatIsThis('sabhaflow', { compact: true });
+  const ref = useRef<HTMLElement>(null);
+  useEffect(() => {
+    connectFlow();
+  }, []);
+  // Opened by the operator, it takes the keyboard (as the library puts it in its search box): the view shown (Read list
+  // or PDF page), else Choose PDF…, else Close. Shut, it gives it back to the Sabha flow button, if it was in the space.
+  useEffect(() => {
+    const space = ref.current;
+    if (useFlowPanel.getState().asked) {
+      const first =
+        space?.querySelector<HTMLElement>('[role="tab"][aria-selected="true"]') ??
+        space?.querySelector<HTMLElement>('[data-testid="flow-choose"]') ??
+        space?.querySelector<HTMLElement>('[data-testid="sabha-flow-close"]');
+      first?.focus();
+    }
+    return () => {
+      // Shut, the space's own element that had the keyboard is gone: the window's body has it then.
+      const active = document.activeElement;
+      if (active === null || active === document.body || space?.contains(active) === true)
+        document.querySelector<HTMLElement>('[data-testid="sabha-flow-button"]')?.focus();
+    };
+  }, []);
+  return (
+    <section
+      ref={ref}
+      id="sabha-flow-space"
+      aria-labelledby={titleId}
+      // Over the playlists, folders and wallpapers, in the left column, exactly where the library opens.
+      className="absolute inset-0 z-30 flex min-h-0 flex-col border-y border-line-strong bg-panel"
+      data-testid="sabha-flow"
+      // Only a drag holding a PDF, in Pro Mode, is the space's: anything else goes by, untouched, to the window's
+      // import of files dropped anywhere on it (bughunt S2-1).
+      onDragOver={(e) => {
+        if (!takesDrag(e, setup)) return;
+        e.preventDefault();
+        e.stopPropagation();
+        e.dataTransfer.dropEffect = 'copy';
+        setDragging(true);
+      }}
+      onDragEnter={(e) => {
+        if (!takesDrag(e, setup)) return;
         e.preventDefault();
         e.stopPropagation();
         setDragging(true);
@@ -112,8 +191,13 @@ export function SabhaFlowPanel() {
         if (!panelTakes({ types: kindsOf(e), paths }, { setup })) return;
         e.preventDefault();
         e.stopPropagation();
-        setFlowPanelOpen(true);
         dropFlowFiles(paths, setup);
+      }}
+      onKeyDown={(e) => {
+        // A box that takes Esc itself (the PDF page's Zoom box) keeps it; a dialog's Esc never comes here.
+        if (e.key !== 'Escape' || e.defaultPrevented) return;
+        e.preventDefault();
+        setFlowPanelOpen(false);
       }}
     >
       {dragging && (
@@ -137,72 +221,33 @@ export function SabhaFlowPanel() {
           </p>
         </ConfirmDialog>
       )}
-      <header
-        ref={setHeader}
-        className="flex min-h-9 shrink-0 items-center gap-1 py-1 pr-3 pl-3"
-        data-strip=""
-      >
-        <h2 id={titleId} className="min-w-0 flex-1 text-2xs font-bold tracking-wider text-heading uppercase">
-          <button
-            type="button"
-            aria-expanded={open}
-            aria-controls={open ? bodyId : undefined}
-            data-testid="sabha-flow-toggle"
-            onClick={() => {
-              setFlowPanelOpen(!open);
-            }}
-            // 24 px tall at least (WCAG 2.5.8): What is this? sits beside it.
-            className="-ml-1 flex min-h-6 max-w-full min-w-0 items-center gap-0.5 rounded-sm px-1 py-0.5 tracking-wider uppercase hover:text-fg"
-          >
-            {open ? (
-              <ChevronDown size={14} aria-hidden="true" />
-            ) : (
-              <ChevronRight size={14} aria-hidden="true" />
-            )}
-            <span className="flex min-w-0 items-center gap-1.5">
-              <ListOrdered size={14} aria-hidden="true" className="shrink-0 text-heading" />
-              <span className="truncate">Sabha flow</span>
-            </span>
-          </button>
+      <header className="flex h-11 shrink-0 items-center gap-2 border-b border-line px-3" data-strip="">
+        <ListOrdered size={16} aria-hidden="true" className="shrink-0 text-muted" />
+        <h2 id={titleId} className="min-w-0 flex-1 truncate text-sm font-bold text-heading">
+          Sabha flow
         </h2>
         {help.button}
+        <IconButton
+          icon={X}
+          label={CLOSE_FLOW_LABEL}
+          size="sm"
+          data-testid="sabha-flow-close"
+          onClick={() => {
+            setFlowPanelOpen(false);
+          }}
+        />
       </header>
-      {open && (
-        <div
-          id={bodyId}
-          className="flex min-h-0 flex-1 flex-col overflow-y-auto [scrollbar-gutter:stable]"
-          data-testid="sabha-flow-body"
-        >
-          <FlowBody onNeed={setBodyNeed} />
-        </div>
-      )}
+      <div
+        className="flex min-h-0 flex-1 flex-col overflow-y-auto [scrollbar-gutter:stable]"
+        data-testid="sabha-flow-body"
+      >
+        <FlowBody />
+      </div>
     </section>
   );
 }
 
-/**
- * An element's height (its border box, px), kept current from when it is there: 0 while there is none. A
- * ResizeObserver says the size as soon as it starts observing, and on every change after.
- */
-function useHeightOf(el: HTMLElement | null): number {
-  const [measured, setMeasured] = useState<{ el: HTMLElement; height: number } | null>(null);
-  useLayoutEffect(() => {
-    if (!el) return;
-    const observer = new ResizeObserver(() => {
-      setMeasured({ el, height: el.getBoundingClientRect().height });
-    });
-    observer.observe(el);
-    return () => {
-      observer.disconnect();
-    };
-  }, [el]);
-  return el !== null && measured?.el === el ? measured.height : 0;
-}
-
-/** The read list’s own least room under the pinned part (its min-h-24). */
-const LIST_ROOM = 96;
-
-function FlowBody({ onNeed }: { onNeed: (px: number) => void }) {
+function FlowBody() {
   const flow = useFlow((s) => s.flow);
   const now = useFlow((s) => s.now);
   const loaded = useFlow((s) => s.loaded);
@@ -235,21 +280,6 @@ function FlowBody({ onNeed }: { onNeed: (px: number) => void }) {
       {problem}
     </Notice>
   );
-
-  // Now and Next up whole: the pinned part's height and the room under it, for a flow that was read (none to keep whole
-  // otherwise: the panel keeps its share).
-  // Measured from when the part is there (it comes only once the flow is read; useElementSize binds at mount).
-  const [pinned, setPinned] = useState<HTMLDivElement | null>(null);
-  const pinnedHeight = useHeightOf(pinned);
-  // Only once Now and Next up's room is set (their faces loaded): until then the panel keeps its share, so the area
-  // changes once, before Now and Next can be used, and never after while this flow is current.
-  const [measured, setMeasured] = useState(false);
-  useLayoutEffect(() => {
-    // The list establishes the panel’s room before its ready controls can be used. Read the current DOM box, not
-    // the observer’s previous frame (which can still be the shorter, unreserved lines). PDF page keeps that allocation.
-    if (flow?.status !== 'read' || !measured || !pinned) onNeed(0);
-    else if (shown === 'list') onNeed(pinned.getBoundingClientRect().height + LIST_ROOM);
-  }, [flow?.status, measured, pinned, pinnedHeight, shown, onNeed]);
 
   if (!loaded) return <Loading label="Reading the Sabha flow…" />;
   if (flow === null)
@@ -286,7 +316,7 @@ function FlowBody({ onNeed }: { onNeed: (px: number) => void }) {
   return (
     <>
       {/* The list keeps this part still; in PDF page the whole body can scroll it along with the zoom row. */}
-      <div ref={setPinned} className="flex shrink-0 flex-col">
+      <div className="flex shrink-0 flex-col">
         <div className="flex shrink-0 items-center gap-1 px-3 pt-1">
           <FileText size={14} aria-hidden="true" className="shrink-0 text-muted" />
           <span
@@ -331,7 +361,6 @@ function FlowBody({ onNeed }: { onNeed: (px: number) => void }) {
             size="panel"
             onBack={flowBack}
             onNext={flowNext}
-            onMeasured={setMeasured}
             compact={shown === 'page'}
           />
         )}

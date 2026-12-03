@@ -1,3 +1,5 @@
+import { createElement } from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 /*
@@ -74,5 +76,27 @@ describe('Sabha flow and the library: one space at a time (flowspace27)', () => 
     flow.setFlowPanelOpen(true);
     // Opened by the operator: the space takes the keyboard as it opens.
     expect(flow.useFlowPanel.getState()).toMatchObject({ open: true, asked: true });
+  });
+
+  it('the Library and Sabha flow buttons are both gone while either space is open, and back as it closes', async () => {
+    computer();
+    const { flow, library } = await stores();
+    const { SpaceButtons } = await import('../operator/LibrarySheet');
+    const buttons = (props: { library: boolean; flow: boolean }) =>
+      renderToStaticMarkup(createElement(SpaceButtons, props));
+    const both = { library: true, flow: true };
+    expect(buttons(both)).toContain('data-testid="library-button"');
+    expect(buttons(both)).toContain('data-testid="sabha-flow-button"');
+    flow.setFlowPanelOpen(true);
+    expect(buttons(both)).toBe('');
+    flow.setFlowPanelOpen(false);
+    library.openLibrary();
+    expect(buttons(both)).toBe('');
+    library.closeLibrary();
+    expect(buttons(both)).toContain('data-testid="sabha-flow-button"');
+    // Simple Mode has no library: its Sabha flow button alone, gone only while its own space is open.
+    library.openLibrary();
+    expect(buttons({ library: false, flow: true })).toContain('data-testid="sabha-flow-button"');
+    expect(buttons({ library: false, flow: true })).not.toContain('library-button');
   });
 });
