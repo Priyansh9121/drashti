@@ -31,6 +31,9 @@ const ARCHIVE = 'Placeholder archive, the whole of it';
 const LIMIT_MS = 250;
 /** Two tries of 0.25 s, with room for a busy runner; a download that never ends is still waiting here. */
 const BOUND_MS = 5_000;
+/** A body that keeps coming: a part every 50 ms (5 times under the limit), 12 of them (0.6 s, over twice it). */
+const PART_EVERY_MS = 50;
+const PARTS = Array.from({ length: 12 }, (_, n) => `Placeholder part ${String(n + 1)}; `);
 
 const sha256 = (data: string | Buffer) => createHash('sha256').update(data).digest('hex');
 
@@ -45,6 +48,27 @@ const stallAfter =
   };
 /** Nothing at all, not even its headers, the connection kept open. */
 const stallBeforeHeaders: Answer = () => undefined;
+/** Its headers, then one part every `everyMs` until all are sent, then its end. */
+const trickle =
+  (parts: readonly string[], everyMs: number): Answer =>
+  (res) => {
+    res.writeHead(200, { 'content-type': 'application/octet-stream' });
+    let next = 0;
+    const timer = setInterval(() => {
+      const part = parts[next];
+      next += 1;
+      if (part === undefined) {
+        clearInterval(timer);
+        res.end();
+        return;
+      }
+      res.write(part);
+    }, everyMs);
+    // A row's end closes the connections (afterEach): no timer writes to a closed response.
+    res.on('close', () => {
+      clearInterval(timer);
+    });
+  };
 const whole =
   (body: string): Answer =>
   (res) => {
@@ -122,19 +146,20 @@ async function within(download: Promise<unknown>) {
 }
 
 describe('the fetch scripts’ download (scripts/download-file.mjs)', () => {
-  it('a body that stalls, then a fresh try that stalls before its headers: it fails in a sentence naming the URL and the stall, inside its bound', async () => {
-    answers = [stallAfter('Placeholder: the first part'), stallBeforeHeaders];
+  it('a body that stalls, then a fresh try that stalls too: it fails in a sentence naming the URL and the stall, inside its bound, leaving no part behind', async () => {
+    answers = [stallAfter('Placeholder: the first part'), stallAfter('Placeholder: the second part')];
     expect(await within(downloadFile(url, file, { idleMs: LIMIT_MS }))).toEqual({
       failed: `The download from ${url} stalled: no bytes came for 0.25 s, on either of two tries.`,
     });
     // Two tries, the second from the start: the first one's part was removed before it was asked for.
     expect(partialThere).toEqual([false, false]);
     expect(existsSync(file)).toBe(false);
+    // The second one's part is removed too, as the download stops.
     expect(existsSync(`${file}.partial`)).toBe(false);
   });
 
-  it('a first try that stalls, then a fresh try that is whole: the second is taken, and checks', async () => {
-    answers = [stallAfter('Placeholder: a part that stalls'), whole(ARCHIVE)];
+  it('a first try that stalls before its headers, then a fresh try that is whole: the second is taken, and checks', async () => {
+    answers = [stallBeforeHeaders, whole(ARCHIVE)];
     expect(await within(downloadFile(url, file, { idleMs: LIMIT_MS }))).toEqual({ done: true });
     expect(partialThere).toEqual([false, false]);
     // The check each script makes: the file's SHA-256 is the one pinned for it.
@@ -143,6 +168,15 @@ describe('the fetch scripts’ download (scripts/download-file.mjs)', () => {
     expect(log.mock.calls).toEqual([
       [`No bytes came from ${url} for 0.25 s: trying once more, from the start`],
     ]);
+  });
+
+  it('a body that keeps coming, a part at a time, for longer than the limit: it is taken whole in one try (no bytes ends a try, not time)', async () => {
+    answers = [trickle(PARTS, PART_EVERY_MS)];
+    expect(await within(downloadFile(url, file, { idleMs: LIMIT_MS }))).toEqual({ done: true });
+    expect(partialThere).toEqual([false]);
+    expect(readFileSync(file, 'utf8')).toBe(PARTS.join(''));
+    expect(existsSync(`${file}.partial`)).toBe(false);
+    expect(log).not.toHaveBeenCalled();
   });
 
   it('a whole download whose SHA-256 is not the one pinned is still refused, and removed (fetch-ffmpeg.mjs)', async () => {
@@ -168,7 +202,13 @@ describe('the fetch scripts’ download (scripts/download-file.mjs)', () => {
 
   it('a 404 fails at once, under the 60 s limit: one request, no second try', async () => {
     answers = [notFound];
-    expect(await within(downloadFile(url, file))).toEqual({ failed: `Download failed: 404 ${url}` });
+    // The scripts give no limit: the timer the download arms is the 60 s one (IDLE_MS). within()'s own is there too.
+    const armed = vi.spyOn(globalThis, 'setTimeout');
+    const outcome = await within(downloadFile(url, file));
+    const delays = armed.mock.calls.map(([, ms]) => ms);
+    armed.mockRestore();
+    expect(outcome).toEqual({ failed: `Download failed: 404 ${url}` });
+    expect(delays).toContain(IDLE_MS);
     expect(partialThere).toEqual([false]);
     expect(log).not.toHaveBeenCalled();
     expect(existsSync(file)).toBe(false);
