@@ -145,8 +145,14 @@ describe('the idle scan writes the kept list together, not once or twice per vid
     for (let second = 0; second < 10; second += 1) await vi.advanceTimersByTimeAsync(1000);
     const read = lib.reads();
     expect(read).toBeGreaterThan(5);
+    const written = lib.saves.length;
     lib.close();
     expect(lastSaved(lib.saves)).toHaveLength(read);
+    // streamdiag's NIT 3: with their answers, in exactly one write; a second close writes nothing.
+    expect(lastSaved(lib.saves).every((entry) => entry.readyId === entry.mediaId)).toBe(true);
+    expect(lib.saves).toHaveLength(written + 1);
+    lib.service.close();
+    expect(lib.saves).toHaveLength(written + 1);
   });
 });
 
