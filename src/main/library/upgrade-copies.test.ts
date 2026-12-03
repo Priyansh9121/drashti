@@ -623,10 +623,10 @@ describe('a clean quit is one the files show (live-state’s quitOnPurpose)', ()
 });
 
 describe('a copy that cannot go: the start goes on (Windows: another program has it open)', () => {
-  /** Refused as the disk refuses it, for the copies named; every other call as it is. */
+  /** Refused as the disk refuses it, for the copies named; every other call as it is, in name order on any disk. */
   function refusing(code: string, names: string[]): UpgradeCopiesFs {
     return {
-      readdirSync: (folder) => readdirSync(folder),
+      readdirSync: (folder) => readdirSync(folder).sort(),
       statSync: (file) => statSync(file),
       rmSync: (file, options) => {
         if (names.some((name) => file.endsWith(name)))

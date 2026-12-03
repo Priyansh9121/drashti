@@ -233,7 +233,7 @@ import { LiveLinesFollow } from './media/not-on-screens-follow';
 import { phaseLine, windowStartLine } from './start-phases';
 import { parseStartMarks } from '../shared/start-marks';
 import { heapAfterCollection } from './heap-after-gc';
-import { LiveStateWriter, startupRecovery, type StartupRecovery } from './recovery/live-state';
+import { LiveStateWriter, quitOnPurpose, startupRecovery, type StartupRecovery } from './recovery/live-state';
 import {
   handleMediaRequest,
   MEDIA_SCHEME_PRIVILEGES,
@@ -3879,14 +3879,18 @@ function start(): void {
     restored.restored || selfTestRun
       ? { cleanQuit: true, recentStop: false, putBack: null, tooOld: null }
       : startupRecovery(recoveryFiles);
-  // The library's copy from before an upgrade goes once the update is known good (the owner's item 17, OLDBAK (B),
-  // D = 14 days): not at the upgrading start, and only after a real clean quit, so never at a restore's start (its
-  // clean quit above is assumed, and the library put back may be the one that failed) or a self-test's.
+  // The library's copy from before an upgrade goes once the upgraded library is known good (the owner's item 17,
+  // OLDBAK (B), D = 14 days; library/upgrade-copies.ts): never at the upgrading start, a restore's or a self-test's,
+  // and only after a clean quit its files show, read here before this run saves anything (not startup.cleanQuit,
+  // which a first start or an unreadable saved show also gives).
   removeUpgradeCopies({
+    db: libraryDb,
     dir: app.getPath('userData'),
     version: LATEST_VERSION,
     upgraded: libraryUpgraded,
-    cleanQuit: startup.cleanQuit && !restored.restored && !selfTestRun,
+    restored: restored.restored,
+    selfTest: selfTestRun,
+    cleanRun: quitOnPurpose(recoveryFiles),
     now: Date.now(),
     log: {
       info: (line) => {

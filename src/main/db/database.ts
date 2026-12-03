@@ -1,6 +1,7 @@
 import Database from 'better-sqlite3';
 import { chmodSync, closeSync, existsSync, openSync, renameSync, rmSync, statSync } from 'node:fs';
 import { LATEST_VERSION, migrate, type Migration, MIGRATIONS, schemaVersion } from './migrate';
+import { writeUpgradeRecord } from './upgrade-record';
 
 export type Db = Database.Database;
 
@@ -60,6 +61,8 @@ export function beginImmediately(db: Db): void {
  * A copy already there from before the library last changed (an upgrade that
  * failed, then the older Drashti used again) is replaced by the library as
  * this upgrade finds it (alpha.27, the oldbak memo's pre-existing gap).
+ * Once the upgrade has gone through it is noted in the library (db/upgrade-record.ts), and the start keeps the copy
+ * until the upgraded library is known good (library/upgrade-copies.ts).
  */
 export interface OpenOptions {
   /**
@@ -105,7 +108,10 @@ export function openDatabase(
       }
     }
     migrate(db, migrations);
-    if (upgrading) options.onUpgrade?.(current);
+    if (upgrading) {
+      if (file !== ':memory:') noteUpgrade(db, current, options);
+      options.onUpgrade?.(current);
+    }
     return db;
   } catch (error) {
     db.close();
@@ -163,6 +169,24 @@ function freshCopy(db: Db, copy: string, options: OpenOptions): void {
     }
     options.warn?.(
       'Upgrade copy: the library’s copy from before an upgrade is older than the library, and a new one could not be made: the older one is kept',
+    );
+  }
+}
+
+/**
+ * The upgrade, noted in the library as it goes through: the version it found and when. The start keeps the copy from
+ * before it, the way back, until the upgraded library is known good, whatever the copy's own date (one already there,
+ * or kept when a fresh one could not be made, has an older one: the second review's MUST-1). A failed upgrade throws
+ * before this, and notes nothing. A library with nowhere to note it (a test's own schema) is left as it is; a note
+ * that cannot be written is one line, by kind, and the open goes on (the copy then goes by its own date).
+ */
+function noteUpgrade(db: Db, from: number, { warn }: OpenOptions): void {
+  try {
+    if (!db.prepare("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'app_meta'").get()) return;
+    writeUpgradeRecord(db, { from, at: Date.now(), cleanRuns: 0 });
+  } catch {
+    warn?.(
+      'Upgrade copy: the upgrade could not be noted in the library, so its copy from before the upgrade goes by its own date',
     );
   }
 }
