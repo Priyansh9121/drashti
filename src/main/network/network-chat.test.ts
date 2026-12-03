@@ -1,13 +1,13 @@
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { CHAT_INVITE_TTL_MS, CHAT_OPERATOR_ID, CHAT_PEOPLE_MAX, CHAT_REFUSAL } from '../../shared/chat';
 import { ENGINE_STATE_VERSION, initialEngineState } from '../../shared/engine/state';
 import { IPC, type InvokeChannel } from '../../shared/ipc';
 import { SIMPLE_MODE_REFUSAL } from '../../shared/mode';
 import type { NetworkStatus } from '../../shared/network';
-import type { DeviceOp } from '../../shared/network-api';
+import type { DeviceOp, PairAnswer } from '../../shared/network-api';
 import { PHONE_REFUSAL } from '../../shared/phone-rule';
 import { ChatService } from '../chat/chat-service';
 import { ChatStore } from '../chat/chat-store';
@@ -557,5 +557,29 @@ describe('security NET-5 (alpha.27, X15): a wrong code counts against the offere
     // The Chat QR the hall was shown is still shown, and a phone that scans it still joins.
     expect(service.status().chatInvite?.code).toBe(code);
     expect(scan(service, code, '10.0.5.200').device.kind).toBe('chat');
+  });
+});
+
+describe('a chat phone the network worker gave up on (pairsafe27 858-B)', () => {
+  it('is undone, and the pairing code offered beside the Chat QR is not offered again: the phone used none', async () => {
+    const { service, chat, sent, listen, fromWorker } = setup();
+    listen();
+    const code = invite(service);
+    const offered = service.startPairing('remote', 'Placeholder phone');
+    if (!offered.ok || !offered.status.pairing) throw new Error('no code');
+    fromWorker({ type: 'ask', id: 81, question: { kind: 'pair', code, address: PHONE } });
+    await vi.waitFor(() => {
+      expect(sent.filter((m) => m.type === 'answer')).toHaveLength(1);
+    });
+    const answer = sent.find((m) => m.type === 'answer');
+    const paired = answer?.type === 'answer' ? (answer.answer as PairAnswer) : null;
+    if (!paired?.ok) throw new Error('not paired');
+    expect(paired.device.kind).toBe('chat');
+    expect(chat.device(paired.device.id), 'the chat phone, paired').not.toBeNull();
+    // The operator takes the pairing code back before the worker's give-up arrives.
+    service.cancelPairing();
+    fromWorker({ type: 'gave-up', id: 81 });
+    expect(chat.device(paired.device.id), 'the chat phone whose token nobody holds').toBeNull();
+    expect(service.status().pairing, 'the code the operator took back stays taken back').toBeNull();
   });
 });

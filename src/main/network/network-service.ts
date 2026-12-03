@@ -448,6 +448,24 @@ const PORT_SETTING = 'network.port';
 const WRONG_TRIES = 10;
 /** How often last-seen times are written to the library (never on each request). */
 const SEEN_WRITE_MS = 10 * 60 * 1000;
+/** A pairing the network's worker gave up on is undone only this soon after it was made (pairsafe27 858-B). */
+const PAIRED_UNDO_MS = 60_000;
+
+/** A pairing code on offer (startPairing): what it pairs, and until when. */
+interface PairingOffer {
+  code: string;
+  kind: DeviceKind;
+  name: string;
+  expiresAt: number;
+  wrong: number;
+}
+
+/** What a pairing the worker asked for made: its device, the code it used up (null if none), and when. */
+interface PairingMade {
+  deviceId: string;
+  offer: PairingOffer | null;
+  at: number;
+}
 
 const portSchema = z.number().int().min(MIN_NETWORK_PORT).max(MAX_NETWORK_PORT);
 /** A device's name as the operator gives it: cleaned as Rename… cleans a name (C15, FT-1). */
@@ -486,8 +504,12 @@ export class NetworkService implements EngineTransport {
   private readonly lastSeen = new Map<string, string>();
   private seenSaves = 0;
   private unsaved = new Map<string, string>();
-  private pairing: { code: string; kind: DeviceKind; name: string; expiresAt: number; wrong: number } | null =
-    null;
+  private pairing: PairingOffer | null = null;
+  /**
+   * What each pairing the worker asked for made, by its question (pairsafe27 858-B): the device, and the code it used
+   * up. Undone if the worker gives that question up.
+   */
+  private readonly pairedFor = new Map<number, PairingMade>();
   private pairingTimer: NodeJS.Timeout | null = null;
   /** The Chat QR (alpha.23): a code each phone that scans it pairs by, while it is shown. */
   private chatInvite: { code: string; expiresAt: number; joins: Map<string, number> } | null = null;
@@ -676,6 +698,8 @@ export class NetworkService implements EngineTransport {
     this.message = null;
     const worker = this.deps.spawn();
     this.worker = worker;
+    // A new worker numbers its questions from 1 again (858-B).
+    this.pairedFor.clear();
     worker.onMessage((m) => {
       if (this.worker === worker) this.fromWorker(worker, m);
     });
@@ -759,6 +783,9 @@ export class NetworkService implements EngineTransport {
       case 'ask':
         void this.ask(worker, m.id, m.question);
         return;
+      case 'gave-up':
+        this.undoPairing(m.id);
+        return;
       case 'connected': {
         const at = new Date(this.deps.now()).toISOString();
         for (const id of m.deviceIds) if (!this.connected.has(id)) this.noteSeen(id, at);
@@ -830,7 +857,7 @@ export class NetworkService implements EngineTransport {
         // A page of the Sabha flow (alpha.23): its PNG, read from the flow's store.
         else if (request.op === 'flow.page') answer = await this.flowPage(request);
         else answer = this.answer(request);
-      } else if (question.kind === 'pair') answer = this.pair(question.code, question.address);
+      } else if (question.kind === 'pair') answer = this.pairAsked(id, question.code, question.address);
       // No file while Drashti is not let in (Session 54): a preview, a picture, an original, a shared sound.
       else if (!this.letIn()) answer = null;
       else if (question.kind === 'sound') answer = this.deps.reads.sharedSound(question.mediaId);
@@ -982,6 +1009,36 @@ export class NetworkService implements EngineTransport {
     this.pairing = null;
     this.changed();
     return { ok: true, status: this.status() };
+  }
+
+  /** pair() for the worker's question `id`, keeping what it made in case the worker gives the question up (858-B). */
+  private pairAsked(id: number, code: string, address: string): PairAnswer {
+    const offer = this.pairing;
+    const paired = this.pair(code, address);
+    // The code it used up, if it used one (a chat phone pairs by the Chat QR, which stays).
+    if (paired.ok)
+      this.pairedFor.set(id, {
+        deviceId: paired.device.id,
+        offer: this.pairing === null ? offer : null,
+        at: this.deps.now(),
+      });
+    return paired;
+  }
+
+  /**
+   * The worker gave up waiting for the answer to its pairing question `id` and told the device "Drashti is busy: try
+   * again." (pairsafe27 858-B, the :858 hang): what Main made of it late is undone. The device whose token nobody
+   * holds goes, and its code is offered again unless the operator has offered another since, so the device's try
+   * again pairs it.
+   */
+  private undoPairing(id: number): void {
+    const made = this.pairedFor.get(id);
+    this.pairedFor.delete(id);
+    if (!made || this.deps.now() - made.at > PAIRED_UNDO_MS) return;
+    if (made.offer && this.pairing === null) this.pairing = made.offer;
+    this.revokeDevice(made.deviceId);
+    this.deps.log('info', 'Network: a pairing answered too late was undone');
+    this.changed();
   }
 
   /** The device typed (or its QR code carried) this code: a new device, and its token, once. */

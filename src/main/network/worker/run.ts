@@ -32,6 +32,8 @@ export function runNetworkWorker(
       const timer = setTimeout(() => {
         waiting.delete(id);
         resolve(noAnswer[question.kind]);
+        // The device is told to try again, so Main undoes this pairing if it makes it late (pairsafe27 858-B).
+        if (question.kind === 'pair') send({ type: 'gave-up', id });
       }, ANSWER_WITHIN_MS);
       waiting.set(id, (answer) => {
         clearTimeout(timer);

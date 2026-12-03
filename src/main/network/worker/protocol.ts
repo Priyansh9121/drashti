@@ -51,6 +51,8 @@ export type FromNetworkWorker =
   | { type: 'started'; result: StartResult }
   | { type: 'stopped' }
   | { type: 'ask'; id: number; question: WorkerQuestion }
+  /** The worker stopped waiting for this pairing's answer and told the device to try again (pairsafe27 858-B). */
+  | { type: 'gave-up'; id: number }
   | { type: 'connected'; deviceIds: string[] }
   | { type: 'seen'; deviceId: string }
   | { type: 'resync' }
