@@ -1,19 +1,23 @@
-import { mkdtempSync, rmSync } from 'node:fs';
+import { mkdtempSync, readdirSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { STOPPED_REFUSAL } from '../../shared/access';
 import { IPC } from '../../shared/ipc';
 import { SIMPLE_MODE_REFUSAL } from '../../shared/mode';
 import { PAGE_METHODS, bridgeMethodAllowed, ipcChannelAllowed } from '../../shared/ipc-policy';
 import { registerWifiJoinIpc } from './wifi-join';
-import { WifiCredentialStore } from './wifi-credential-store';
+import { WifiCredentialStore, WIFI_PRIVATE_DIR } from './wifi-credential-store';
 import { standInSecureStorage } from './wifi-secure-storage.test-helper';
 import { simpleModeRefusesWhole } from '../simple-mode';
 import { PAGE_GROUPS } from '../../preload/page-groups';
 
 const handlers = vi.hoisted(() => new Map<string, (...args: unknown[]) => unknown>());
+/** What the IPC's gates say when a waiting request asks them again, in turn (none left: it may go ahead). */
+const later = vi.hoisted(() => [] as ('page' | 'access' | 'simple' | null)[]);
 vi.mock('../ipc/handle', () => ({
   handle: (channel: string, run: (...args: unknown[]) => unknown) => handlers.set(channel, run),
+  refusedLater: () => later.shift() ?? null,
 }));
 const details = {
   ssid: 'Placeholder network',
@@ -32,6 +36,7 @@ const invoke = (channel: string, ...args: unknown[]) => handlers.get(channel)?.(
 beforeEach(() => {
   vi.clearAllMocks();
   handlers.clear();
+  later.length = 0;
   operator = true;
   pro = true;
   registerWifiJoinIpc({ store, fromOperator: () => operator, proMode: () => pro });
@@ -155,6 +160,102 @@ describe('a Wi-Fi Save or Forget asked again when its turn comes (sec27c SHOULD-
       const answer = await saving;
       expect(await kept(), 'nothing kept').toBeNull();
       expect(answer).toEqual({ ok: false, message: 'Only the operator window can read Wi-Fi details.' });
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+  });
+
+  // Lead review SHOULD-B1: the IPC's own gates are asked again too (its page, access, Simple Mode's lock).
+  it('keeps nothing when access stops before a waiting Save’s turn', async () => {
+    const real = realStore();
+    try {
+      const reading = real.read();
+      const saving = invoke(IPC.wifiJoin.save, details);
+      later.push('access');
+      await reading;
+      const answer = await saving;
+      expect(await kept(), 'nothing kept').toBeNull();
+      expect(answer).toEqual({ ok: false, message: STOPPED_REFUSAL });
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+  });
+
+  it('forgets nothing when access stops before a waiting Forget’s turn', async () => {
+    const real = realStore();
+    try {
+      expect(await invoke(IPC.wifiJoin.save, details)).toMatchObject({ ok: true });
+      const reading = real.read();
+      const forgetting = invoke(IPC.wifiJoin.forget);
+      later.push('access');
+      await reading;
+      const answer = await forgetting;
+      expect(await kept(), 'the details are still kept').toEqual(details);
+      expect(answer).toEqual({ ok: false, message: STOPPED_REFUSAL });
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+  });
+
+  // Lead review NIT-B2.
+  it('forgets nothing when the window is no longer the operator’s by a waiting Forget’s turn', async () => {
+    const real = realStore();
+    try {
+      expect(await invoke(IPC.wifiJoin.save, details)).toMatchObject({ ok: true });
+      const reading = real.read();
+      const forgetting = invoke(IPC.wifiJoin.forget);
+      operator = false;
+      await reading;
+      const answer = await forgetting;
+      expect(await kept(), 'the details are still kept').toEqual(details);
+      expect(answer).toEqual({ ok: false, message: 'Only the operator window can read Wi-Fi details.' });
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+  });
+
+  it('goes on with the next waiting request after one refused at its turn', async () => {
+    const real = realStore();
+    try {
+      const reading = real.read();
+      const refused = invoke(IPC.wifiJoin.save, details);
+      const next = invoke(IPC.wifiJoin.save, details);
+      later.push('access');
+      await reading;
+      expect(await refused).toEqual({ ok: false, message: STOPPED_REFUSAL });
+      expect(await next, 'the next one goes ahead').toEqual({ ok: true, details });
+      expect(await kept()).toEqual(details);
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+  });
+
+  // Lead review NIT-B1: asked again just before the record is put in place or removed (on Windows the folder's and
+  // the file's protection take seconds after the turn starts).
+  it('keeps nothing when Simple Mode comes while a Save is being written', async () => {
+    realStore();
+    try {
+      later.push(null, 'simple');
+      const answer = await invoke(IPC.wifiJoin.save, details);
+      expect(await kept(), 'nothing kept').toBeNull();
+      expect(answer).toEqual({ ok: false, message: SIMPLE_MODE_REFUSAL });
+      expect(
+        readdirSync(join(root, WIFI_PRIVATE_DIR)).filter((f) => f.endsWith('.tmp')),
+        'no temporary copy left',
+      ).toEqual([]);
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+  });
+
+  it('forgets nothing when Simple Mode comes just before the record would go', async () => {
+    realStore();
+    try {
+      expect(await invoke(IPC.wifiJoin.save, details)).toMatchObject({ ok: true });
+      later.push(null, 'simple');
+      const answer = await invoke(IPC.wifiJoin.forget);
+      expect(await kept(), 'the details are still kept').toEqual(details);
+      expect(answer).toEqual({ ok: false, message: SIMPLE_MODE_REFUSAL });
     } finally {
       rmSync(root, { recursive: true, force: true });
     }
