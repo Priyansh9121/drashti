@@ -587,7 +587,9 @@ export function applyPendingRestore(
       mkdirSync(incomingMedia, { recursive: true });
     } else if (check.media)
       // Its files, never its links: a link brought into Media would let the start-up purge, or a picture's
-      // route, reach a file outside it (security PATH-1).
+      // route, reach a file outside it (security PATH-1). Left out without a word (B13): Drashti never puts one in a
+      // backup, and a backup by hand has no list of its files to say one was needed. A scheduled backup lists each
+      // file it needs, so a listed one reached through a link refuses the whole restore instead (poolRefusal).
       cpSync(join(from, MEDIA), incomingMedia, {
         recursive: true,
         filter: (source) => !lstatSync(source).isSymbolicLink(),
