@@ -34,9 +34,12 @@ test('stream sound recovers independently, caps its sixth crash, and Try again p
         return { picture: page('/stream.html'), sound: page('/stream-sound.html') };
       });
     await expect.poll(async () => (await status()).inputs.sound).toBe('on');
+    // One device-id namespace (alpha.27 item 1): Chromium names a device by its page's partition and site, so a
+    // microphone saved when the picture page had it is still the sound page's. Since 2ab972d2c the picture page may not
+    // see a microphone at all (the separate sound page owns it), so the namespace is shown by its own inputs instead.
     const picturePage = app.windows().find((page) => page.url().includes('/stream.html'));
     if (!picturePage) throw new Error('The generated picture page did not open');
-    const originalInputIds = await picturePage.evaluate(async () =>
+    const pictureInputIds = await picturePage.evaluate(async () =>
       (await navigator.mediaDevices.enumerateDevices())
         .filter(
           (device) =>
@@ -48,10 +51,32 @@ test('stream sound recovers independently, caps its sixth crash, and Try again p
         .map((device) => device.deviceId)
         .sort(),
     );
+    expect(pictureInputIds, 'the picture page sees no microphone: the separate sound page owns it').toEqual(
+      [],
+    );
+    const microphones = async () => (await status()).inputs.microphones.map((device) => device.id).sort();
+    const inputIds = await microphones();
+    expect(inputIds.length, 'the sound page names the generated microphones').toBeGreaterThan(0);
     expect(
-      (await status()).inputs.microphones.map((device) => device.id).sort(),
-      'the sound renderer preserves the original stream device-id namespace',
-    ).toEqual(originalInputIds);
+      await app.evaluate(({ BrowserWindow }) => {
+        const page = (name: string) =>
+          BrowserWindow.getAllWindows().find((w) => w.webContents.getURL().includes(name))?.webContents;
+        const picture = page('/stream.html');
+        const sound = page('/stream-sound.html');
+        if (!picture || !sound) return null;
+        const site = (url: string) => {
+          const { protocol, host } = new URL(url);
+          return `${protocol}//${host}`;
+        };
+        const storage = picture.session.getStoragePath();
+        return {
+          persistent: picture.session.isPersistent() && sound.session.isPersistent(),
+          sameStorage: storage !== null && storage === sound.session.getStoragePath(),
+          sameSite: site(picture.getURL()) === site(sound.getURL()),
+        };
+      }),
+      'the sound page shares the picture page’s persistent session and site: one device-id namespace',
+    ).toEqual({ persistent: true, sameStorage: true, sameSite: true });
     const before = await pages();
     expect(before.picture).not.toBeNull();
     expect(before.sound).not.toBeNull();
@@ -73,6 +98,11 @@ test('stream sound recovers independently, caps its sixth crash, and Try again p
     let restartedAt = 0;
     for (let crash = 0; crash < 6; crash++) {
       await expect.poll(async () => (await status()).inputs.sound).toBe('on');
+      // Its microphones came in the same report as its 'on' (it lists them first): a new renderer, the same ids.
+      expect(
+        await microphones(),
+        `sound page ${String(crash + 1)} names the microphones as the first did`,
+      ).toEqual(inputIds);
       if (crash === 1) {
         restartedAt = Date.now();
         await letTimePass(win, 5000, 'the restarted sound page’s sound reaches the recording');
@@ -104,6 +134,10 @@ test('stream sound recovers independently, caps its sixth crash, and Try again p
     await expect(simple.getByTestId('stream-page-stopped-notice')).toBeVisible();
     await simple.getByTestId('stream-page-try-again').click();
     await expect.poll(async () => (await status()).inputs.sound).toBe('on');
+    expect(
+      await microphones(),
+      'the sound page Try again started names the microphones as the first did',
+    ).toEqual(inputIds);
     await expect(notice).toBeHidden();
     const after = await pages();
     expect(after.picture).toEqual(before.picture);
