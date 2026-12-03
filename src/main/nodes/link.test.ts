@@ -3,7 +3,7 @@ import { createHash } from 'node:crypto';
 import { createReadStream, mkdtempSync, type ReadStream, rmSync, writeFileSync } from 'node:fs';
 import type * as NodeFs from 'node:fs';
 import { request, type Server } from 'node:https';
-import type { Socket } from 'node:net';
+import { connect, type Socket } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -535,3 +535,67 @@ it.each([false, true])(
     }
   },
 );
+
+describe('a closed connection or feed gives its place back (pairsafe27 858-B: each place given back by its own close)', () => {
+  const settle = () => new Promise((resolve) => setTimeout(resolve, 300));
+
+  it('the open places for connections all used and closed: the next has its place, and Main is not busy', async () => {
+    const { port, host } = await start();
+    let busy = 0;
+    host.busy = () => {
+      busy++;
+    };
+    // Each connection from this computer is a place of its own; 64 are open to connections not yet paired
+    // (connectionSeats(256, 32)).
+    const connectTo = () =>
+      new Promise<Socket>((resolve, reject) => {
+        const socket = connect(port, '127.0.0.1', () => {
+          resolve(socket);
+        });
+        socket.once('error', reject);
+      });
+    const first = await Promise.all(Array.from({ length: 64 }, connectTo));
+    await settle();
+    for (const socket of first) socket.destroy();
+    await settle();
+    const next = connect(port, '127.0.0.1');
+    next.on('error', () => undefined);
+    try {
+      await settle();
+      expect(busy, 'no place is still held by a closed connection').toBe(0);
+      expect(next.destroyed).toBe(false);
+    } finally {
+      next.destroy();
+    }
+  });
+
+  it('the open places for feeds all used and closed: the next feed has its place, and Main is not busy', async () => {
+    const { port, host } = await start();
+    let busy = 0;
+    host.busy = () => {
+      busy++;
+    };
+    const open = () =>
+      new Promise<WebSocket>((resolve, reject) => {
+        const ws = new WebSocket(`wss://127.0.0.1:${String(port)}/node/v1/feed`, {
+          rejectUnauthorized: false,
+        });
+        ws.once('open', () => {
+          resolve(ws);
+        });
+        ws.on('error', reject);
+      });
+    // 20 feeds may wait to pair at once.
+    const first = await Promise.all(Array.from({ length: 20 }, open));
+    for (const ws of first) ws.terminate();
+    await settle();
+    const next = await open();
+    try {
+      await settle();
+      expect(busy, 'no place is still held by a closed feed').toBe(0);
+      expect(next.readyState).toBe(WebSocket.OPEN);
+    } finally {
+      next.terminate();
+    }
+  });
+});
