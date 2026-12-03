@@ -10,6 +10,9 @@ import { NodeStore } from './node-mode/node-state';
 import { writePrivateState } from './state-file';
 import { folderSyncsAsked } from './testing/unit-folder-sync';
 
+// The real folder sync here: the unit project's setup stubs it everywhere else (testing/unit-folder-sync.ts).
+vi.unmock('./folder-sync');
+
 /*
  * A private file is written beside its place, flushed to the disk, then moved into place (X08, SEC-3:
  * writePrivateState). The move is a change to the folder that holds it, and that change is on the disk only once the
