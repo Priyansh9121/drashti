@@ -8,7 +8,9 @@ import { emptyOnceKept } from './kept-draft';
  * Placeholder words and addresses only.
  */
 
-type Answer = { ok: boolean };
+interface Answer {
+  ok: boolean;
+}
 
 /** What the field holds after the answer, from `now` (what it held when the answer came). */
 async function after(answer: Promise<Answer>, sent: string, now: string): Promise<string> {
