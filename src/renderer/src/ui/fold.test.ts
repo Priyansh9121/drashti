@@ -945,3 +945,79 @@ describe('optional fold ownership cancels exact resources', () => {
     expect(vi.getTimerCount()).toBe(0);
   });
 });
+
+describe('a sheet leaving as a fold keeps the pace its place names', () => {
+  afterEach(() => {
+    vi.clearAllTimers();
+    vi.useRealTimers();
+    vi.unstubAllGlobals();
+  });
+
+  it("marks the copy with a sheet's pace when its place names one, and a section's fold copy with none", () => {
+    const page = leaseScene();
+    leave(page.asElement(page.contents), 'fold', {
+      clip: 'inset(0px)',
+      background: 'rgb(0, 0, 0)',
+      pace: 'sheet',
+    });
+    const sheetCopy = leaseExitCopy(
+      page.body.children.find((node) => node.dataset['leavingHost'] === 'fold'),
+    );
+    expect(sheetCopy?.dataset['leaving']).toBe('fold');
+    expect(sheetCopy?.dataset['leavingPace']).toBe('sheet');
+    const section = new LeaseSurface();
+    page.body.append(section);
+    leave(page.asElement(section), 'fold', { clip: 'inset(0px)', background: 'rgb(0, 0, 0)' });
+    const hosts = page.body.children.filter((node) => node.dataset['leavingHost'] === 'fold');
+    expect(hosts).toHaveLength(2);
+    const sectionCopy = leaseExitCopy(hosts[1]);
+    expect(sectionCopy?.dataset['leaving']).toBe('fold');
+    expect(sectionCopy?.dataset['leavingPace']).toBeUndefined();
+  });
+
+  // U11 (rail's sheetpace review, not introduced there): a sheet that leaves during its arrival still says
+  // data-structure, and structure-motion.css's rules that stop an arrival (a show control in it, reduced motion, a
+  // pointer over it: animation none, important) then reached its copy and stopped its exit too.
+  it('takes no structure marker to the copy, on it or inside it, and leaves the sheet’s own as it was (U11)', () => {
+    const page = leaseScene();
+    page.contents.setAttribute('data-structure', 'sheet-calm');
+    const inner = new LeaseSurface();
+    inner.setAttribute('data-structure', 'sheet-lively');
+    page.contents.append(inner);
+    leave(page.asElement(page.contents), 'fold', {
+      clip: 'inset(0px)',
+      background: 'rgb(0, 0, 0)',
+      pace: 'sheet',
+    });
+    const copy = leaseExitCopy(page.body.children.find((node) => node.dataset['leavingHost'] === 'fold'));
+    expect(copy?.dataset['leaving']).toBe('fold');
+    expect(copy?.querySelectorAll('*')).toHaveLength(1);
+    expect(
+      [copy, ...(copy?.querySelectorAll('*') ?? [])].map(
+        (node) => node?.getAttribute('data-structure') ?? null,
+      ),
+      'the structure marker on the copy, and inside it',
+    ).toEqual([null, null]);
+    expect(page.contents.getAttribute('data-structure')).toBe('sheet-calm');
+    expect(inner.getAttribute('data-structure')).toBe('sheet-lively');
+  });
+
+  it('takes no marker off a copy after its motion marker’s going ended the exit’s lease (U11)', () => {
+    const page = leaseScene();
+    const owner = new FoldMotionOwner();
+    const copy = new LeaseSurface();
+    copy.setAttribute('data-motion', 'pop');
+    copy.setAttribute('data-structure', 'sheet-calm');
+    const take = copy.removeAttribute.bind(copy);
+    // A custom element's attribute callback may retire the exit synchronously as its motion marker goes.
+    vi.spyOn(copy, 'removeAttribute').mockImplementation((name: string) => {
+      take(name);
+      if (name === 'data-motion') owner.invalidate();
+    });
+    vi.spyOn(page.contents, 'cloneNode').mockImplementationOnce(() => copy);
+    leaveOwned(page.asElement(page.contents), 'pop', undefined, owner.begin());
+    expect(copy.getAttribute('data-motion')).toBeNull();
+    expect(copy.getAttribute('data-structure'), 'left as it was once the lease ended').toBe('sheet-calm');
+    expect(page.body.children.filter((node) => node.dataset['leavingHost'])).toEqual([]);
+  });
+});

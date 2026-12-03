@@ -110,6 +110,7 @@ export function useSheetMotion(aside: boolean): readonly [RefObject<HTMLElement 
       leave(node, move === 'calm' ? 'fold' : 'sheet', {
         clip: clipInside(box, { width: innerWidth, height: innerHeight }),
         background: getComputedStyle(node).backgroundColor,
+        pace: 'sheet',
       });
       const copy = document.body.lastElementChild;
       if (copy !== last) rehearsed.current = copy;
