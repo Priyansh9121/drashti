@@ -90,11 +90,18 @@ function alpha25Library(folder = dir): string {
   return file;
 }
 
-/** Opened as alpha.27 opens it: whether openDatabase said this open upgraded it, and what it warned of. */
-function openAsThisDrashti(file: string): { db: Db; upgraded: boolean; warned: string[] } {
+/**
+ * Opened as alpha.27 opens it, given the run before this start that quit on purpose (index.ts reads it before the
+ * library opens): whether openDatabase said this open upgraded it, and what it warned of.
+ */
+function openAsThisDrashti(
+  file: string,
+  before: string | null = null,
+): { db: Db; upgraded: boolean; warned: string[] } {
   let upgraded = false;
   const warned: string[] = [];
   const db = openDatabase(file, undefined, {
+    cleanRun: before,
     warn: (line) => warned.push(line),
     onUpgrade: () => {
       upgraded = true;
@@ -197,7 +204,7 @@ interface Upgraded {
 
 /** The upgrading start as index.ts runs it: the open, then the copies' rule, told that this start upgraded. */
 function upgradingStart(file: string, folder = dir, before = cleanRun()): Upgraded {
-  const { db, upgraded, warned } = openAsThisDrashti(file);
+  const { db, upgraded, warned } = openAsThisDrashti(file, before);
   const upgradedBy = Date.now();
   try {
     expect(schemaVersion(db)).toBe(LATEST_VERSION);
@@ -583,6 +590,44 @@ describe('not yet known good: the copy stays', () => {
     // The restored start stopped before its first save: the next start finds the run that asked again.
     laterStart(upgradedBy + 3 * DAY, { cleanRun: asked });
     expect(recordIn()).toMatchObject({ cleanRuns: 1 });
+  });
+
+  it('review row S1r: the clean quit before the upgrade is never counted, even when the upgrading start stops before the copies’ rule (its seed step fails, a crash)', () => {
+    const file = alpha25Library();
+    const before = cleanRun();
+    // The upgrading start's open, given the run before it as index.ts gives it; then the start stops.
+    const { db, upgraded } = openAsThisDrashti(file, before);
+    db.close();
+    expect(upgraded).toBe(true);
+    const upgradedBy = Date.now();
+    // Nothing was saved since: the next start finds the older Drashti's clean quit again.
+    laterStart(upgradedBy + DAY, { cleanRun: before });
+    expect(recordIn()).toMatchObject({ from: ALPHA25_SCHEMA, cleanRuns: 0 });
+    expect(recordIn()).not.toHaveProperty('firstCounted');
+    laterStart(upgradedBy + 2 * DAY);
+    expect(recordIn()).toMatchObject({ cleanRuns: 1 });
+  });
+
+  it('review row S1r: with no clean quit before the upgrade (a crash), the note can still be read, and the first clean quit after it is counted', () => {
+    const file = alpha25Library();
+    const { db, upgraded } = openAsThisDrashti(file, null);
+    db.close();
+    expect(upgraded).toBe(true);
+    expect(recordIn()).toMatchObject({ from: ALPHA25_SCHEMA, cleanRuns: 0 });
+    laterStart(Date.now() + DAY);
+    expect(recordIn()).toMatchObject({ cleanRuns: 1 });
+  });
+
+  it('review row S1r: index.ts reads the run before this start once, before the library opens, and gives it to each open and to the copies’ rule', () => {
+    const main = readFileSync(join(__dirname, '..', 'index.ts'), 'utf8');
+    const read = main.indexOf('const lastRun = quitOnPurpose(recoveryFiles);');
+    expect(read).toBeGreaterThan(0);
+    expect(main.match(/quitOnPurpose\(/gu)).toHaveLength(1);
+    const opens = [...main.matchAll(/(?<!function )\bopenLibrary\(([^)]*)\)/gu)];
+    expect(opens.map((open) => open[1])).toEqual(['lastRun', 'lastRun']);
+    for (const open of opens) expect(open.index).toBeGreaterThan(read);
+    expect(main).toMatch(/openDatabase\(libraryFile\(\), undefined, \{\n\s+cleanRun,\n/u);
+    expect(main).toMatch(/removeUpgradeCopies\(\{[^}]*\n\s+cleanRun: lastRun,\n/u);
   });
 
   it('review row: a clock behind the upgrade’s time keeps it, and says so once; once the clock is right, it goes as ever', () => {
