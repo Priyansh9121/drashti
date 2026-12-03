@@ -1,5 +1,5 @@
 import type { ElectronApplication, Page } from '@playwright/test';
-import { mkdtempSync, readFileSync } from 'node:fs';
+import { mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { expect, test } from '@playwright/test';
@@ -17,6 +17,7 @@ import {
   structuralFrameMatches,
   waitForStructuralPaint,
 } from './motionpanels-rendering';
+import { createdPipelines, logWarmDiagnosis } from './motionpanels-warm-diagnosis';
 import { mouseDrag } from './mouse-drag';
 import { makeTestImage } from './test-media';
 import { CI_WINDOW, sizeOperatorWindow } from './window-size';
@@ -62,30 +63,29 @@ async function structuralMotionReady(win: Page): Promise<void> {
   }
 }
 
-interface PipelineEvent {
-  name?: string;
-  ph?: string;
-  args?: { desc?: string };
-}
-const startTrace = (app: ElectronApplication) =>
-  app.evaluate(async ({ contentTracing }) => {
-    await contentTracing.startRecording({
-      included_categories: ['disabled-by-default-skia.shaders', 'blink.user_timing'],
-      excluded_categories: ['*'],
-      recording_mode: 'record-until-full',
-      trace_buffer_size_in_kb: 200 * 1024,
-    });
-  });
+// SCRATCH DIAGNOSTIC ONLY (stagecam27, alpha.27 family 4; never merged): the :121 scenes' WARM trace also records what
+// fills the LIVE warm-up's frame gaps (motionpanels-warm-diagnosis.ts), in a larger buffer so it is not cut short.
+const DIAGNOSTIC_CATEGORIES = ['toplevel', 'renderer.scheduler', 'gpu', 'viz', 'cc', 'devtools.timeline'];
+const startTrace = (app: ElectronApplication, diagnostic = false) =>
+  app.evaluate(
+    async ({ contentTracing }, extra) => {
+      await contentTracing.startRecording({
+        included_categories: ['disabled-by-default-skia.shaders', 'blink.user_timing', ...extra],
+        excluded_categories: ['*'],
+        recording_mode: 'record-until-full',
+        trace_buffer_size_in_kb: (extra.length > 0 ? 400 : 200) * 1024,
+      });
+    },
+    diagnostic ? DIAGNOSTIC_CATEGORIES : [],
+  );
 const stopTrace = (app: ElectronApplication, file: string) =>
   app.evaluate(async ({ contentTracing }, path) => {
     await contentTracing.stopRecording(path);
   }, file);
-function pipelines(file: string): string[] {
-  const trace = JSON.parse(readFileSync(file, 'utf8')) as { traceEvents: PipelineEvent[] };
-  return trace.traceEvents
-    .filter((event) => event.ph === 'X' && event.name === 'createGraphicsPipeline')
-    .map((event) => event.args?.desc ?? 'unnamed pipeline');
-}
+// The same createGraphicsPipeline list in the same order, read line by line: a diagnostic trace can pass Node's
+// longest string.
+const pipelines = (file: string): string[] => createdPipelines(file);
+let launches = 0;
 
 const structuralPaint = async (app: ElectronApplication, win: Page) => {
   let marker: ReturnType<typeof prepareStructuralFrameMarker> | undefined;
@@ -124,10 +124,11 @@ for (const scene of [
       DRASHTI_TEST_MOTION_AT_START: scene.motion,
       DRASHTI_TEST_APPEARANCE: scene.appearance,
     });
+    launches++;
     let tracing = false;
     try {
       const warm = join(test.info().outputDir, 'structure-warm.json');
-      await startTrace(app);
+      await startTrace(app, true);
       tracing = true;
       const win = await operatorPage(app);
       if (scene.size) await sizeOperatorWindow(app, win, scene.size);
@@ -171,6 +172,12 @@ for (const scene of [
       await structuralPaint(app, win);
       await stopTrace(app, warm);
       tracing = false;
+      logWarmDiagnosis(warm, {
+        scene: scene.name,
+        launch: launches,
+        repeat: test.info().repeatEachIndex,
+        retry: test.info().retry,
+      });
       if (process.platform === 'darwin')
         expect(pipelines(warm).length, 'the start made GPU pipelines').toBeGreaterThan(0);
       await test.info().attach('appearance', {
