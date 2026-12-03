@@ -341,12 +341,24 @@ async function scrollbarClicks(win: Page, where: string) {
         list,
         `${where}: native track scroll has finished before measuring its thumb`,
       ).toHaveAttribute('data-ui1-scroll-ended', 'true');
+      // Mac's test-only ::-webkit-scrollbar (overflowing()) pages this list by 0.875 of its height: 178.5 px for
+      // playlist-tree at 1024 x 645. The page is told 179 and the compositor keeps the half pixel, which a jump made
+      // from script then brought back as 1 px 33 to 92 ms later, with no script writing the list (macOS probe
+      // 47031749829: 17 of 17). The wheel is the compositor's own scroll and stops at exactly 0, leaving nothing over;
+      // after it the same jump held in 17 of 17. So back to the top with the wheel, then the quiet window and the jump.
+      await win.mouse.wheel(0, -(await list.evaluate((el) => el.scrollHeight)));
+      await expect
+        .poll(
+          () => list.evaluate((el) => el.scrollTop),
+          `${where}: ${id}: the wheel takes the list to its top`,
+        )
+        .toBe(0);
       // scrollend can come before the track scroll's last update reaches the list. gate4's macOS run 46978121290 left
       // playlist-tree at 1 px after a jump made then. So jump only once the list's own scroll is quiet: three drawn
       // frames in a row with no scroll event and the same scrollTop. Then the one jump must hold at 0.
       const quiet = await list.evaluate(
         (el) =>
-          new Promise<{ still: boolean; seen: string[] }>((resolve) => {
+          new Promise<{ still: boolean; frames: number; seen: string[] }>((resolve) => {
             const start = performance.now();
             const seen: string[] = [];
             const onScroll = () =>
@@ -355,22 +367,34 @@ async function scrollbarClicks(win: Page, where: string) {
             let last = el.scrollTop;
             let events = 0;
             let still = 0;
+            let frames = 0;
+            let done = false;
+            const end = () => {
+              if (done) return;
+              done = true;
+              el.removeEventListener('scroll', onScroll);
+              resolve({ still: still >= 3, frames, seen });
+            };
+            // 5 s at most, by a timer: a window that draws no frames ends it too (T12, g4macfix item 12).
+            const cap = setTimeout(end, 5_000);
             const frame = () => {
+              if (done) return;
+              frames++;
               if (el.scrollTop === last && seen.length === events) still++;
               else [last, events, still] = [el.scrollTop, seen.length, 0];
-              if (still < 3 && performance.now() - start < 5_000) {
+              if (still < 3) {
                 requestAnimationFrame(frame);
                 return;
               }
-              el.removeEventListener('scroll', onScroll);
-              resolve({ still: still >= 3, seen });
+              clearTimeout(cap);
+              end();
             };
             requestAnimationFrame(frame);
           }),
       );
       expect(
         quiet.still,
-        `${where}: ${id}: the track scroll goes quiet (scrolls: ${quiet.seen.join(', ')})`,
+        `${where}: ${id}: the track scroll goes quiet (frames: ${String(quiet.frames)}, scrolls: ${quiet.seen.join(', ')})`,
       ).toBe(true);
       await list.evaluate((el) => {
         const seen: string[] = [];
