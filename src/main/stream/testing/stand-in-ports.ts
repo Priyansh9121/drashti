@@ -92,7 +92,7 @@ export async function standInPorts(count: number, tries: PortTries = STAND_IN_PO
 export function standInPort(port: number): number {
   if (port < STAND_IN_PORTS.from || port > STAND_IN_PORTS.to) {
     throw new Error(
-      `A stand-in's port comes from standInPorts (${String(STAND_IN_PORTS.from)} to ${String(STAND_IN_PORTS.to)}), not ${String(port)}`,
+      `A stand-in’s port comes from standInPorts (${String(STAND_IN_PORTS.from)} to ${String(STAND_IN_PORTS.to)}), not ${String(port)}`,
     );
   }
   return port;

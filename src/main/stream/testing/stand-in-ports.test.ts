@@ -109,10 +109,10 @@ describe('the stand-ins’ ports (standInPorts)', () => {
     expect(standInPort(20_000)).toBe(20_000);
     expect(standInPort(32_767)).toBe(32_767);
     expect(() => standInPort(19_999)).toThrow(
-      "A stand-in's port comes from standInPorts (20000 to 32767), not 19999",
+      'A stand-in’s port comes from standInPorts (20000 to 32767), not 19999',
     );
     expect(() => standInPort(32_768)).toThrow(
-      "A stand-in's port comes from standInPorts (20000 to 32767), not 32768",
+      'A stand-in’s port comes from standInPorts (20000 to 32767), not 32768',
     );
     expect(() => standInPort(51_234)).toThrow(/not 51234/);
   });
