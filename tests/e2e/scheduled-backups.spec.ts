@@ -44,8 +44,14 @@ function nextThree(after: number): number {
   return d.getTime();
 }
 
+/**
+ * The schedules' clock moved on Main's own turn (setImmediate first), never inside the call itself: the call reaches
+ * Main on a V8 interrupt, which can land in the middle of a query, and the backups' own query is refused then
+ * (alpha.27 clockturn, src/main/e2e-main-evaluate.test.ts).
+ */
 async function moveClock(app: ElectronApplication, wallMs: number): Promise<void> {
-  await app.evaluate((_electron, ms) => {
+  await app.evaluate(async (_electron, ms) => {
+    await new Promise<void>((resolve) => setImmediate(resolve));
     (globalThis as { drashtiArtiClock?: (wallMs: number) => void }).drashtiArtiClock?.(ms);
   }, wallMs);
 }
