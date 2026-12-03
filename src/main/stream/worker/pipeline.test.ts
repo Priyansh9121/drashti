@@ -20,6 +20,7 @@ import { StreamPipeline } from './pipeline';
 import type { WorkerStatus } from './protocol';
 import { ffmpegHere, testFfmpeg } from '../../testing/ffmpeg-here';
 import { killAndWait } from '../../testing/killed-children';
+import { standInPort, standInPorts } from '../testing/stand-in-ports';
 
 /*
  * The pipeline with the real FFmpeg (where it has been fetched: macOS and
@@ -43,17 +44,6 @@ afterEach(async () => {
   if (d) rmSync(d, { recursive: true, force: true, maxRetries: 50, retryDelay: 200 });
 }, 30_000);
 
-function freePort(): Promise<number> {
-  return new Promise((resolve) => {
-    const server = createServer().listen(0, '127.0.0.1', () => {
-      const a = server.address();
-      server.close(() => {
-        resolve(typeof a === 'object' && a ? a.port : 0);
-      });
-    });
-  });
-}
-
 /** What a stand-in has received, as the test sees it: each flush FFmpeg makes through its pipe, as it comes. */
 interface StandIn {
   child: ChildProcess;
@@ -71,6 +61,7 @@ interface StandIn {
  * had ended held what FFmpeg wrote out at the end (n-a27-rtmpsready §8). The same as rtmps.test.ts's standIn().
  */
 function standIn(port: number, since = Date.now()): StandIn {
+  standInPort(port);
   const child = spawn(
     ffmpeg,
     [
@@ -90,9 +81,16 @@ function standIn(port: number, since = Date.now()): StandIn {
       'pipe:1',
     ],
     // The stand-in never writes a report of its own (a test sets FFREPORT for Drashti).
-    { stdio: ['ignore', 'pipe', 'ignore'], env: withoutReport() },
+    { stdio: ['ignore', 'pipe', 'pipe'], env: withoutReport() },
   );
   children.push(child);
+  // When it ended, and its last words (read when asked, so none that came after its exit are missed): a stand-in that
+  // could not listen (its port taken) says so, rather than a check that fails saying only that nothing came.
+  let words = '';
+  let ended = 'still running';
+  child.stderr.on('data', (chunk: Buffer) => {
+    words = (words + chunk.toString()).slice(-300);
+  });
   let bytes = 0;
   let flushes = 0;
   let firstAt: number | null = null;
@@ -104,11 +102,14 @@ function standIn(port: number, since = Date.now()): StandIn {
     lastAt = Date.now();
   });
   const at = (t: number | null) => (t === null ? '-' : `+${String(t - since)}ms`);
+  child.on('exit', (code, signal) => {
+    ended = `ended (${String(code ?? signal)}) at ${at(Date.now())}`;
+  });
   return {
     child,
     bytes: () => bytes,
     said: () =>
-      `${String(flushes)} flushes, ${String(bytes)} bytes, the first at ${at(firstAt)}, the last at ${at(lastAt)}`,
+      `${String(flushes)} flushes, ${String(bytes)} bytes, the first at ${at(firstAt)}, the last at ${at(lastAt)}; ${ended}${words ? `, saying: ${words.trim()}` : ''}`,
   };
 }
 
@@ -187,7 +188,7 @@ function soundLevels(file: string): { peak: number; rms: number } {
 describe.skipIf(!ffmpegHere(ffmpeg))('the stream pipeline, with FFmpeg', () => {
   it('records and sends; a dropped connection is made again while the recording carries on', async () => {
     dir = mkdtempSync(join(tmpdir(), 'drashti-pipeline-'));
-    const port = await freePort();
+    const [port = 0] = await standInPorts(1);
     const logs: string[] = [];
     const seen: { status: WorkerStatus | null } = { status: null };
     const p = new StreamPipeline({
@@ -262,7 +263,7 @@ describe.skipIf(!ffmpegHere(ffmpeg))('the stream pipeline, with FFmpeg', () => {
     const was = process.env['FFREPORT'];
     process.env['FFREPORT'] = `file=${report}:level=32`;
     try {
-      const port = await freePort();
+      const [port = 0] = await standInPorts(1);
       const seen: { live: boolean } = { live: false };
       const watched = new StreamPipeline({
         status: (st) => {
@@ -294,7 +295,7 @@ describe.skipIf(!ffmpegHere(ffmpeg))('the stream pipeline, with FFmpeg', () => {
 
   it('the key goes to FFmpeg apart from the address (-rtmp_playpath): what FFmpeg itself says never holds it, and the listener gets the stream by it (Session 28, decision 17)', async () => {
     dir = mkdtempSync(join(tmpdir(), 'drashti-pipeline-'));
-    const port = await freePort();
+    const [port = 0] = await standInPorts(1);
     const said: string[] = [];
     const seen: { state: string } = { state: '' };
     // The pipeline's own (redacted) words with their times, shown only if a wait below times out: whether the
@@ -318,7 +319,8 @@ describe.skipIf(!ffmpegHere(ffmpeg))('the stream pipeline, with FFmpeg', () => {
       // Nothing listening yet: FFmpeg says it cannot connect, naming the address.
       p.goLive(`rtmp://127.0.0.1:${port}/live2`, KEY);
       await until('a refused connection', () => seen.state === 'reconnecting').catch(told);
-      // Then the listener, which warns of any other stream name than its own (live2/KEY).
+      // Then the listener, which warns of any other stream name than its own (live2/KEY), on a stand-in's port.
+      standInPort(port);
       const listening = spawn(
         ffmpeg,
         [
@@ -360,7 +362,7 @@ describe.skipIf(!ffmpegHere(ffmpeg))('the stream pipeline, with FFmpeg', () => {
 
   it('records without going live; when the disk runs low the recording stops and says why, and the stream goes on', async () => {
     dir = mkdtempSync(join(tmpdir(), 'drashti-pipeline-'));
-    const port = await freePort();
+    const [port = 0] = await standInPorts(1);
     const seen: { status: WorkerStatus | null } = { status: null };
     let free = 100 * 1024 ** 3;
     const p = new StreamPipeline({
@@ -419,7 +421,7 @@ describe.skipIf(!ffmpegHere(ffmpeg))('the stream pipeline, with FFmpeg', () => {
 
   it('when the encoder starts again on air, the connection starts again with it: its times never go back', async () => {
     dir = mkdtempSync(join(tmpdir(), 'drashti-pipeline-'));
-    const port = await freePort();
+    const [port = 0] = await standInPorts(1);
     const logs: string[] = [];
     const seen: { status: WorkerStatus | null } = { status: null };
     const p = new StreamPipeline({
@@ -487,16 +489,18 @@ describe.skipIf(!ffmpegHere(ffmpeg))('the stream pipeline, with FFmpeg', () => {
   for (const secure of [false, true]) {
     it(`a place that takes the ${secure ? 'secure ' : ''}connection and never answers is let go by FFmpeg itself, by its 10 s -rw_timeout, before the place's own 30 s bound (S02 T3)`, async () => {
       dir = mkdtempSync(join(tmpdir(), 'drashti-pipeline-'));
-      const port = await freePort();
-      // Takes each connection and says nothing: no RTMP handshake, and no TLS.
+      // Takes each connection and says nothing: no RTMP handshake, and no TLS. It listens on a port of the system's
+      // choosing, read once it listens: no port is let go first (as a stand-in's is), so nothing else is given it.
       const held: Socket[] = [];
       const silent = createServer((socket) => {
         held.push(socket);
         socket.on('error', () => undefined);
       });
       await new Promise<void>((resolve) => {
-        silent.listen(port, '127.0.0.1', resolve);
+        silent.listen(0, '127.0.0.1', resolve);
       });
+      const where = silent.address();
+      const port = typeof where === 'object' && where ? where.port : 0;
       const startedAt = Date.now();
       const logs: string[] = [];
       const seen: { status: WorkerStatus | null } = { status: null };
