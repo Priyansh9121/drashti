@@ -1,4 +1,4 @@
-import { expect, type Page, test } from '@playwright/test';
+import { type ElectronApplication, expect, type Page, test } from '@playwright/test';
 import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -19,8 +19,10 @@ import { testFfmpeg } from './stream-helpers';
  * no files since alpha.23, but a deck one sent before still waits in the media folder's own folder
  * (Media/.phone-uploads), and is imported from there as a phone's: the copy Drashti reads links to nothing. A video
  * it links to, beside it in that folder, stays out; the same deck imported from a folder of this computer's own
- * brings the video beside it in. Both decks also carry a hyperlink, a web add-in from a share, an ActiveX control and
- * an embedded OLE object, and still import. The deck's media are made by FFmpeg; hosts and addresses are words.
+ * brings the video beside it in. The two decks' notes differ, so each is a file of its own: the same bytes from a
+ * folder here would be skipped as already in the library, as the phone's deck (decideEarlier, by its hash). Both
+ * decks also carry a hyperlink, a web add-in from a share, an ActiveX control and an embedded OLE object, and still
+ * import. The deck's media are made by FFmpeg; hosts and addresses are words.
  */
 
 const ffmpeg = testFfmpeg();
@@ -34,13 +36,13 @@ const REL = 'http://schemas.openxmlformats.org/officeDocument/2006/relationships
 const MS = 'http://schemas.microsoft.com/office';
 const SLIDE_RELS = 'ppt/slides/_rels/slide1.xml.rels';
 
-/** One slide with a video linked, not embedded: the file beside the deck. */
-const SENT: TestDeckSlide[] = [
+/** One slide with a video linked, not embedded: the file beside the deck. Its notes make each deck a file of its own. */
+const slidesWith = (notes: string): TestDeckSlide[] => [
   {
     key: 'sent',
     bg: '1B2A4A',
     transition: { kind: 'fade', dur: 500 },
-    notes: 'Placeholder notes: a linked video.',
+    notes,
     shapes: [
       {
         id: 3,
@@ -63,9 +65,9 @@ const link = (id: string, type: string, target: string, external = false): strin
   `<Relationship Id="${id}" Type="${type}" Target="${target}"${external ? ' TargetMode="External"' : ''}/>`;
 
 /** The deck, its slide also with a hyperlink to the web, an add-in from a share, a control and an OLE object. */
-async function sentDeck(dir: string, media: DeckMediaFiles): Promise<Buffer> {
+async function sentDeck(dir: string, media: DeckMediaFiles, notes: string): Promise<Buffer> {
   const plain = join(dir, 'plain.pptx');
-  writeFileSync(plain, makeTestDeck(SENT, media));
+  writeFileSync(plain, makeTestDeck(slidesWith(notes), media));
   const parts = await readZipEntries(plain, () => true, 256 * 1024 * 1024);
   const more = [
     link('rIdWeb', `${REL}/hyperlink`, WEB, true),
@@ -91,14 +93,23 @@ async function sentDeck(dir: string, media: DeckMediaFiles): Promise<Buffer> {
   ]);
 }
 
-/** The media item a deck's first slide's video is, as the library lists it. */
-async function linkedVideo(win: Page, presentationId: string) {
-  return win.evaluate(async (id) => {
-    const d = (globalThis as PageGlobals).drashti;
-    const doc = await d.library.getPresentation(id);
-    const mediaId = doc?.groups[0]?.slides[0]?.slide.deck?.media[0]?.mediaId ?? '';
-    return (await d.library.listMedia()).find((m) => m.id === mediaId) ?? null;
+/**
+ * A deck's first slide's video: its kind, and how the main process answers for its file by its id, as the windows load
+ * it (200: its file is in the library; 404: it is missing). Not from the Media list: a deck's media are the deck's,
+ * left out of that list once their file is in (source 'drashti', media-store.ts), so only a missing one is listed.
+ */
+async function linkedVideo(app: ElectronApplication, win: Page, presentationId: string) {
+  const video = await win.evaluate(async (id) => {
+    const doc = await (globalThis as PageGlobals).drashti.library.getPresentation(id);
+    const first = doc?.groups[0]?.slides[0]?.slide.deck?.media[0];
+    return first ? { kind: first.kind, mediaId: first.mediaId } : null;
   }, presentationId);
+  if (!video) return null;
+  const status = await app.evaluate(
+    async ({ net }, url) => (await net.fetch(url, { method: 'HEAD' })).status,
+    `drashti-media://media/${video.mediaId}`,
+  );
+  return { kind: video.kind, status };
 }
 
 test('a deck a phone sent links to nothing, a video beside it in the phones’ folder staying out; the same deck from a folder here brings it in; both still import with a hyperlink, an add-in, a control and an OLE object', async () => {
@@ -109,7 +120,7 @@ test('a deck a phone sent links to nothing, a video beside it in the phones’ f
     await operatorReady(win);
     const dir = mkdtempSync(join(tmpdir(), 'drashti-phone-deck-links-'));
     const media = makeDeckMedia(ffmpeg ?? '', join(dir, 'made'));
-    const deck = await sentDeck(dir, media);
+    const deck = await sentDeck(dir, media, 'Placeholder notes: a linked video.');
 
     // What a phone sent waits in the media folder's own folder: the deck, and another phone's video beside it.
     const uploads = join(userData, 'Media', '.phone-uploads');
@@ -119,21 +130,22 @@ test('a deck a phone sent links to nothing, a video beside it in the phones’ f
     writeFileSync(sent, deck);
     const [sentId = ''] = await importAndGetIds(win, [sent]);
     expect(sentId, 'the phone’s deck imports').not.toBe('');
-    expect(await linkedVideo(win, sentId), 'the video beside it stays out').toMatchObject({
+    expect(await linkedVideo(app, win, sentId), 'the video beside it stays out').toEqual({
       kind: 'video',
-      missing: true,
+      status: 404,
     });
 
     // The same deck and video in a folder of this computer's own: the video comes in.
     const own = mkdtempSync(join(tmpdir(), 'drashti-own-deck-'));
     writeFileSync(join(own, CLIP), media.clip1);
     const here = join(own, 'Placeholder own deck.pptx');
-    writeFileSync(here, deck);
+    writeFileSync(here, await sentDeck(dir, media, 'Placeholder notes: a linked video, from a folder here.'));
     const [hereId = ''] = await importAndGetIds(win, [here]);
     expect(hereId, 'the deck here imports').not.toBe('');
-    expect(await linkedVideo(win, hereId), 'the video beside it comes in').toMatchObject({
+    expect(hereId, 'the deck here comes in as its own, not as the phone’s').not.toBe(sentId);
+    expect(await linkedVideo(app, win, hereId), 'the video beside it comes in').toEqual({
       kind: 'video',
-      missing: false,
+      status: 200,
     });
   } finally {
     await app.close();
