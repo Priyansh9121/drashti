@@ -401,7 +401,8 @@ export class ReportOutbox {
     try {
       mkdirSync(folder, { recursive: true });
       const file = join(folder, 'report.json');
-      writeFileSync(`${file}.new`, JSON.stringify(r), 'utf8');
+      // On the disk before the move: a power cut leaves the old file or the whole new one (pairsafe27 SHOULD-5).
+      writeFileSync(`${file}.new`, JSON.stringify(r), { encoding: 'utf8', flush: true });
       renameSync(`${file}.new`, file);
     } catch (error) {
       this.deps.log(
