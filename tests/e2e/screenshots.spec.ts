@@ -619,6 +619,16 @@ test('the stream: the panel on air and recording, its settings, and the Program 
     await letTimePass(win, 3000, 'the docs’ picture: the preview shows the camera');
     await shot(win, 'stream-panel', [win.getByTestId('stream-recording').locator('p[title]')]);
     await mkdirAndShot(program, 'stream-program-camera');
+    // Not black (T15): the camera fills the Program between its words, so at least half of the picture is lit, as the
+    // Zoom test asks of zoom-window.png (alpha.26's CI Mac picture: 87.5 %). Kept with the results, so a red has it.
+    await test.info().attach('stream-program-camera.png', {
+      path: join(folder, 'stream-program-camera.png'),
+      contentType: 'image/png',
+    });
+    expect(
+      await pictureNotBlack(program, 'stream-program-camera', 64),
+      'the share of stream-program-camera.png that is not black',
+    ).toBeGreaterThanOrEqual(0.5);
     await win.getByTestId('stream-layout-slides').click();
     await letTimePass(win, 1000, 'the docs’ picture: the preview shows the slides');
     await mkdirAndShot(program, 'stream-program-slides');
