@@ -363,6 +363,30 @@ export function alpha25LiveState(
   };
 }
 
+/**
+ * What else alpha.25 could have had up, taken out after it, as its live-state.json kept it: another app's window as
+ * the background and in the picture-in-picture box (Show a Window…), or a stream link as the background (Show a
+ * Stream Link…). Each goes in alpha25LiveState's place for it.
+ */
+export function alpha25TakenOut(savedAt: Date): {
+  window: Record<string, unknown>;
+  windowBox: Record<string, unknown>;
+  link: Record<string, unknown>;
+} {
+  const t = savedAt.getTime();
+  const source = { kind: 'window', sourceId: 'window:4021:0', name: 'Placeholder meeting' };
+  return {
+    window: { ...source, startedAt: t - 60_000 },
+    windowBox: { source, place: DEFAULT_PIP_PLACE, swapped: false, shownAt: t - 12_000 },
+    link: {
+      kind: 'link',
+      linkId: '00000000-0000-4000-8000-0000000000a5',
+      name: 'Placeholder stream link',
+      startedAt: t - 60_000,
+    },
+  };
+}
+
 /** The data folder's other files as alpha.25 wrote them: the role, the appearance, the crash journal. */
 export function writeAlpha25DataFiles(userData: string): void {
   mkdirSync(userData, { recursive: true });

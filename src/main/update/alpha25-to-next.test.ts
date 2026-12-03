@@ -8,14 +8,18 @@ import type { Installer } from './installer';
 import { UpdateService } from './update-service';
 
 /*
- * The update real users take next: from 1.0.0-alpha.25 (published 2 Dec 2026) to the release after it,
- * 1.0.0-alpha.26. alpha.25 is offered it and installs it at quit; the new version, started, drops the say-so it has
- * just carried out; it is never offered alpha.25 again, nor anything older; and the version the build carries is
- * never older than the one users have. Made-up files on no network (the manifest is answered here).
+ * The update real users take next: from 1.0.0-alpha.25 (published 2 Dec 2026) to the release after it, this build,
+ * by the version its package.json carries (release-prep names it; none is written here). alpha.25 is offered it and
+ * installs it at quit; the new version, started, drops the say-so it has just carried out; it is never offered
+ * alpha.25 again, nor anything older; and the version the build carries is newer than the one users have. Made-up
+ * files on no network (the manifest is answered here).
  */
 
 const ALPHA25 = '1.0.0-alpha.25';
-const NEXT = '1.0.0-alpha.26';
+/** The release after alpha.25: this build, by its own version. */
+const { version: NEXT } = JSON.parse(readFileSync(join(process.cwd(), 'package.json'), 'utf8')) as {
+  version: string;
+};
 
 const dirs: string[] = [];
 afterEach(() => {
@@ -96,7 +100,7 @@ describe('the update from alpha.25', () => {
       '1.0.0-alpha.10',
       '1.0.0-alpha.24',
       ALPHA25,
-      NEXT,
+      '1.0.0-alpha.26',
       '1.0.0-alpha.27',
       '1.0.0-alpha.100',
       '1.0.0-beta.1',
@@ -113,11 +117,8 @@ describe('the update from alpha.25', () => {
     expect(updateManifestSchema.safeParse(manifest(NEXT)).success).toBe(true);
   });
 
-  it('this build is never older than alpha.25, so no one on alpha.25 is told they are up to date by an older one', () => {
-    const { version } = JSON.parse(readFileSync(join(process.cwd(), 'package.json'), 'utf8')) as {
-      version: string;
-    };
-    expect(compareVersions(version, ALPHA25)).toBeGreaterThanOrEqual(0);
+  it('this build is newer than alpha.25, so alpha.25 is offered it and no one on alpha.25 is told they are up to date by an older one', () => {
+    expect(compareVersions(NEXT, ALPHA25), `this build ${NEXT} after ${ALPHA25}`).toBeGreaterThan(0);
   });
 
   it('alpha.25 is offered the next version, downloads it and installs it at quit; started, the next drops that say-so', async () => {
