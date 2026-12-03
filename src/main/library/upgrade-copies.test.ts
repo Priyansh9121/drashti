@@ -618,6 +618,30 @@ describe('not yet known good: the copy stays', () => {
     expect(recordIn()).toMatchObject({ cleanRuns: 1 });
   });
 
+  it('review row S1r: each guard holds on its own: at the upgrading start the copies’ rule never counts the run before it, even when the open was not told it', () => {
+    const file = alpha25Library();
+    const before = cleanRun();
+    const { db, upgraded } = openAsThisDrashti(file);
+    try {
+      expect(upgraded).toBe(true);
+      removeUpgradeCopies({
+        db,
+        dir,
+        version: LATEST_VERSION,
+        upgraded,
+        restored: false,
+        selfTest: false,
+        cleanRun: before,
+        now: Date.now(),
+        log: logged().log,
+      });
+    } finally {
+      db.close();
+    }
+    laterStart(Date.now() + DAY, { cleanRun: before });
+    expect(recordIn()).toMatchObject({ cleanRuns: 0 });
+  });
+
   it('review row S1r: index.ts reads the run before this start once, before the library opens, and gives it to each open and to the copies’ rule', () => {
     const main = readFileSync(join(__dirname, '..', 'index.ts'), 'utf8');
     const read = main.indexOf('const lastRun = quitOnPurpose(recoveryFiles);');
