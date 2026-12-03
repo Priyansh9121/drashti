@@ -3,7 +3,6 @@ import type { ReactNode } from 'react';
 import { useElementSize } from '../render/useElementSize';
 import { usePersistentState } from '../ui/persist';
 import { COLUMN_SPLITTER_SPACE, Splitter } from '../ui/Splitter';
-import { FLOW_SHARE, flowAreaHeight } from './flow-area';
 import { popPlaceRef } from './pop-place';
 
 /*
@@ -22,9 +21,6 @@ const LEFT = { initial: 300, min: 220, max: 520 };
 const RIGHT = { initial: 380, min: 300, max: 620 };
 const MIDDLE_MIN = 400;
 const PLAYLISTS = { initial: 0.42, min: 0.15, max: 0.8 };
-/** The Sabha flow panel's share of the column's height while it is open (alpha.23), the playlists' the rest. */
-const FLOW = FLOW_SHARE;
-const isBoolean = (v: unknown): v is boolean => typeof v === 'boolean';
 
 function useWindowWidth(): number {
   const [width, setWidth] = useState(window.innerWidth);
@@ -116,16 +112,13 @@ export function Columns({ left, middle, right }: { left: ReactNode; middle: Reac
 }
 
 /**
- * The left column (Session 44): the Library button, then the playlists, which have it all; with a folder
- * playlist open, its folders below them, with a splitter between (as a share of the height). The library's
- * sheet lies over the playlists and folders when it is open, between the button and the notices at its foot,
- * which stay in view.
+ * The left column (Session 44): the Library and Sabha flow buttons, then the playlists, which have it all; with a
+ * folder playlist open, its folders below them, with a splitter between (as a share of the height). The library's
+ * sheet, or the Sabha flow's space (flowspace27, the owner's O31), lies over the playlists, folders and wallpapers when
+ * it is open, one at a time, between the column's top and the notices at its foot, which stay in view.
  */
 export function LeftColumn({
   head,
-  flow = null,
-  flowOpen = false,
-  flowNeed = 0,
   top,
   bottom,
   wallpapers = null,
@@ -133,16 +126,8 @@ export function LeftColumn({
   covered,
   foot,
 }: {
+  /** The buttons at its top (Library, Sabha flow), gone while either space is open; null for none. */
   head: ReactNode;
-  /**
-   * The Sabha flow panel (alpha.23), or null: at the top, under the head, its heading the toggle that folds it; open,
-   * it has a share of the column's height (remembered), with a splitter between it and the playlists.
-   */
-  flow?: ReactNode;
-  /** Whether the Sabha flow panel is open. */
-  flowOpen?: boolean;
-  /** What the open panel needs for Now and Next up whole (px; 0: nothing), given it when it may (flow-area.ts). */
-  flowNeed?: number;
   top: ReactNode;
   /** The open folder playlist's folders, or null. */
   bottom: ReactNode | null;
@@ -151,9 +136,9 @@ export function LeftColumn({
    * place the library's sheet covers too.
    */
   wallpapers?: ReactNode;
-  /** Laid over the playlists and folders (the library's sheet); null when shut. */
+  /** Laid over the playlists and folders: the library's sheet or the Sabha flow's space, each null while shut. */
   over: ReactNode;
-  /** The sheet covers them: they take no keyboard or pointer meanwhile (inert), so nothing hidden is reached. */
+  /** One of them covers them: they take no keyboard or pointer meanwhile (inert), so nothing hidden is reached. */
   covered: boolean;
   foot: ReactNode;
 }) {
@@ -163,50 +148,14 @@ export function LeftColumn({
   const [share, setShare] = usePersistentState('layout.playlists', PLAYLISTS.initial, isNumber);
   const usable = Math.max(1, height);
   const topHeight = Math.round(clamp(share, PLAYLISTS.min, PLAYLISTS.max) * usable);
-  // The Sabha flow's, of all the column has under the head (the playlists, folders and wallpapers share the rest).
-  const area = useRef<HTMLDivElement>(null);
-  const { height: areaHeight } = useElementSize(area);
-  const [flowShare, setFlowShare] = usePersistentState('layout.flow', FLOW.initial, isNumber);
-  // Set by the operator (the splitter moved, not put back): their setting wins over Now and Next up's need.
-  const [flowSet, setFlowSet] = usePersistentState('layout.flow.set', false, isBoolean);
-  const areaUsable = Math.max(1, areaHeight);
-  const flowHeight = flowAreaHeight({ area: areaUsable, share: flowShare, need: flowNeed, dragged: flowSet });
-  const flowDefault = Math.round(FLOW.initial * areaUsable);
   return (
-    // One landmark for the column (Session 44): the Library button, the playlists, the open playlist's folders
-    // and the library's sheet over them. The Undo line at its foot keeps its room while the pointer is over it
-    // (library/UndoBar.tsx, data-left-column).
+    // One landmark for the column (Session 44): the Library and Sabha flow buttons, the playlists, the open playlist's
+    // folders, and the library's sheet or the Sabha flow's space over them. The Undo line at its foot keeps its room
+    // while the pointer is over it (library/UndoBar.tsx, data-left-column).
     <section aria-label="Playlists" data-left-column className="flex min-h-0 flex-1 flex-col">
       {head}
       <div className="relative flex min-h-0 flex-1 flex-col">
-        <div ref={area} className="flex min-h-0 flex-1 flex-col" inert={covered}>
-          {flow !== null && (
-            // One element, open or folded, so the panel is never drawn afresh as it folds.
-            <div
-              style={
-                flowOpen ? { height: areaHeight > 0 ? flowHeight : `${FLOW.initial * 100}%` } : undefined
-              }
-              className="flex min-h-0 shrink-0 flex-col border-b border-line"
-              data-testid="flow-area"
-            >
-              {flow}
-            </div>
-          )}
-          {flow !== null && flowOpen && (
-            <Splitter
-              orientation="horizontal"
-              value={flowHeight}
-              onChange={(px) => {
-                setFlowShare(px / areaUsable);
-                // Put back (Enter or a double-click): the panel fits Now and Next up again.
-                setFlowSet(px !== flowDefault);
-              }}
-              min={Math.round(FLOW.min * areaUsable)}
-              max={Math.round(FLOW.max * areaUsable)}
-              defaultValue={flowDefault}
-              label="Resize the Sabha flow and the playlists"
-            />
-          )}
+        <div className="flex min-h-0 flex-1 flex-col" inert={covered}>
           <div ref={split} className="flex min-h-0 flex-1 flex-col">
             {bottom === null ? (
               <div className="flex min-h-0 flex-1 flex-col">{top}</div>

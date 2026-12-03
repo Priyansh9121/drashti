@@ -1,0 +1,241 @@
+import type { Locator, Page } from '@playwright/test';
+import { expect, test } from '@playwright/test';
+import { helpOn } from './help';
+import type { PageGlobals } from './helpers';
+import { launchApp, operatorPage, operatorReady, relaunchApp } from './helpers';
+import { SCAN, writeFlows } from './sabha-flow-fixtures';
+import { CI_WINDOW, sizeOperatorWindow } from './window-size';
+
+/*
+ * Sabha flow in a space of its own, like Library (alpha.27 flowspace27; the owner's O31: "make sabha flow in a space of
+ * its own, it looks very conjusted when opening all sabha flow and playlists/folders at the same time. clicking sabha
+ * flow creates a new space in just the left side, like clicking library opens a new GUI"). Its button sits beside
+ * Library at the top of the left column; pressed, its space lies over the playlists, folders and wallpapers, exactly
+ * where the library opens, under its own heading, and both buttons are gone (the lead's 22:28 ruling). Close or Esc
+ * shuts it, the keyboard back on its button; Esc in the PDF page's Zoom box puts the zoom back first, and Esc in its
+ * What is this? card shuts the card alone (the last test). One space at a time: every way into the library (Cmd+F here)
+ * shuts it. Whether it was open is remembered on this computer. Simple Mode, when Sabha flow is chosen there, has its
+ * button alone. A PDF dropped on the shut button opens the space and is the running order: sabha-flow-drop.spec.ts's
+ * first test, at its end.
+ */
+
+/** Whether the keyboard is in this element. */
+const hasKeyboard = (el: Locator) => el.evaluate((e) => e.contains(document.activeElement));
+
+/** The space's box less the box it lies over (all 0: exactly over it), and whether what it covers is inert. */
+const overThePlaylists = (space: Locator) =>
+  space.evaluate((el) => {
+    const room = el.parentElement?.getBoundingClientRect();
+    const own = el.getBoundingClientRect();
+    const under = el.parentElement?.firstElementChild ?? null;
+    return {
+      off: room
+        ? [own.x - room.x, own.y - room.y, own.width - room.width, own.height - room.height].map(Math.round)
+        : null,
+      inert: under !== el && under?.hasAttribute('inert') === true,
+    };
+  });
+
+/** The Sabha flow's space, its button and Library's, in the operator window's left column. */
+function parts(win: Page) {
+  const left = win.getByTestId('column-left');
+  return {
+    space: left.getByTestId('sabha-flow'),
+    button: left.getByTestId('sabha-flow-button'),
+    library: left.getByTestId('library-button'),
+  };
+}
+
+test('Sabha flow opens in a space of its own over the playlists, like Library: both buttons gone while it is open, Close and Esc shut it with the keyboard back on its button, Esc in the Zoom box puts the zoom back first, Cmd+F shuts it for the library, remembered over a restart', async () => {
+  test.setTimeout(180_000);
+  const { scan } = await writeFlows({ scan: SCAN });
+  const { app, userData } = await launchApp();
+  const win = await operatorPage(app);
+  await operatorReady(win);
+  await sizeOperatorWindow(app, win, CI_WINDOW);
+  const { space, button, library } = parts(win);
+
+  // Shut to begin with: the two buttons at the top of the column, side by side.
+  await expect(space).toHaveCount(0);
+  await expect(library).toBeVisible();
+  await expect(button).toHaveText('Sabha flow');
+  const libraryBox = await library.boundingBox();
+  const buttonBox = await button.boundingBox();
+  expect(Math.round(buttonBox?.y ?? 0)).toBe(Math.round(libraryBox?.y ?? -1));
+  expect(buttonBox?.x ?? 0).toBeGreaterThan(libraryBox?.x ?? Infinity);
+
+  // Open: its space over the playlists under its heading, at the column's top, both buttons gone, what it covers inert;
+  // the keyboard in it (no flow yet: on Choose PDF…).
+  await button.click();
+  await expect(space.getByRole('heading', { name: 'Sabha flow', exact: true })).toBeVisible();
+  await expect(button).toHaveCount(0);
+  await expect(library).toHaveCount(0);
+  expect(await overThePlaylists(space)).toEqual({ off: [0, 0, 0, 0], inert: true });
+  expect(
+    await space.evaluate((el) =>
+      Math.round(
+        el.getBoundingClientRect().top -
+          (el.closest('[data-left-column]')?.getBoundingClientRect().top ?? Number.NaN),
+      ),
+    ),
+  ).toBe(0);
+  await expect(space.getByTestId('flow-choose')).toBeFocused();
+
+  // Close shuts it: both buttons back, the keyboard on its button.
+  await space.getByRole('button', { name: 'Close', exact: true }).click();
+  await expect(space).toHaveCount(0);
+  await expect(library).toBeVisible();
+  await expect(button).toBeFocused();
+
+  // Esc shuts it too.
+  await button.click();
+  await expect(space.getByTestId('flow-choose')).toBeFocused();
+  await win.keyboard.press('Escape');
+  await expect(space).toHaveCount(0);
+  await expect(button).toBeFocused();
+
+  // With a PDF's page shown: Esc in the Zoom box puts the zoom typed back and leaves the space open; the next Esc
+  // shuts it.
+  await button.click();
+  await app.evaluate(({ dialog }, path) => {
+    dialog.showOpenDialog = () => Promise.resolve({ canceled: false, filePaths: [path] });
+  }, scan);
+  await space.getByRole('button', { name: 'Choose PDF…' }).click();
+  await expect(space.getByTestId('flow-page').first()).toBeVisible({ timeout: 30_000 });
+  const zoom = space.getByRole('textbox', { name: 'Zoom', exact: true });
+  const was = await zoom.inputValue();
+  await zoom.fill('300');
+  await zoom.press('Escape');
+  await expect(zoom).toHaveValue(was);
+  await expect(space.getByRole('heading', { name: 'Sabha flow', exact: true })).toBeVisible();
+  await expect.poll(() => hasKeyboard(space)).toBe(true);
+  await win.keyboard.press('Escape');
+  await expect(space).toHaveCount(0);
+  await expect(button).toBeFocused();
+
+  // One space at a time: Cmd+F (Ctrl+F) opens the library at its search box, exactly where the space was, and shuts
+  // Sabha flow; the library shut, both buttons are back.
+  await button.click();
+  await expect(space).toHaveCount(1);
+  const spaceBox = await space.boundingBox();
+  await win.keyboard.press(process.platform === 'darwin' ? 'Meta+f' : 'Control+f');
+  const sheet = win.getByTestId('library-sheet');
+  await expect(sheet).toBeVisible();
+  await expect(win.locator('#library-search')).toBeFocused();
+  await expect(space).toHaveCount(0);
+  await expect(button).toHaveCount(0);
+  expect(await sheet.boundingBox()).toEqual(spaceBox);
+  await win.getByTestId('library-close').click();
+  await expect(sheet).toHaveCount(0);
+  await expect(button).toBeVisible();
+  await expect(library).toBeVisible();
+
+  // Remembered over a restart: open, it opens again, taking no keyboard at the start; shut, it starts shut.
+  await button.click();
+  await expect(space).toHaveCount(1);
+  await app.close();
+  const again = await relaunchApp(userData);
+  const win2 = await operatorPage(again.app);
+  await operatorReady(win2);
+  const after = parts(win2);
+  await expect(after.space.getByRole('heading', { name: 'Sabha flow', exact: true })).toBeVisible();
+  await expect(after.button).toHaveCount(0);
+  await expect(after.library).toHaveCount(0);
+  expect(await hasKeyboard(after.space)).toBe(false);
+  await after.space.getByRole('button', { name: 'Close', exact: true }).click();
+  await expect(after.space).toHaveCount(0);
+  await again.app.close();
+  const third = await relaunchApp(userData);
+  const win3 = await operatorPage(third.app);
+  await operatorReady(win3);
+  const shut = parts(win3);
+  await expect(shut.button).toBeVisible();
+  await expect(shut.library).toBeVisible();
+  await expect(shut.space).toHaveCount(0);
+  await third.app.close();
+});
+
+test('Simple Mode with Sabha flow chosen: its button alone at the top of the left column, its space over the playlists, Close and Esc shutting it with the keyboard back on its button, open or shut as Pro Mode left it', async () => {
+  test.setTimeout(120_000);
+  const { app } = await launchApp();
+  const win = await operatorPage(app);
+  await operatorReady(win);
+  await sizeOperatorWindow(app, win, CI_WINDOW);
+  const { space, button, library } = parts(win);
+  const setMode = async (mode: 'pro' | 'simple') => {
+    await win.evaluate((m) => (globalThis as PageGlobals).drashti.app.setMode(m), mode);
+    await expect(win.getByTestId('simple-mode')).toHaveCount(mode === 'simple' ? 1 : 0);
+  };
+  // Not chosen: no button and no space in Simple Mode.
+  await setMode('simple');
+  await expect(button).toHaveCount(0);
+  await expect(space).toHaveCount(0);
+  await setMode('pro');
+  expect(
+    await win.evaluate(() => (globalThis as PageGlobals).drashti.app.setSimpleFeature('sabha-flow', true)),
+  ).toEqual({ ok: true, chosen: ['sabha-flow'] });
+  await setMode('simple');
+
+  // Chosen: its button alone, no Library.
+  await expect(button).toHaveText('Sabha flow');
+  await expect(library).toHaveCount(0);
+  await expect(space).toHaveCount(0);
+
+  // Open: over the playlists under its heading, the button gone, what it covers inert, the keyboard in it.
+  await button.click();
+  await expect(space.getByRole('heading', { name: 'Sabha flow', exact: true })).toBeVisible();
+  await expect(button).toHaveCount(0);
+  expect(await overThePlaylists(space)).toEqual({ off: [0, 0, 0, 0], inert: true });
+  await expect.poll(() => hasKeyboard(space)).toBe(true);
+
+  // Close, then Esc: shut, the keyboard back on its button.
+  await space.getByRole('button', { name: 'Close', exact: true }).click();
+  await expect(space).toHaveCount(0);
+  await expect(button).toBeFocused();
+  await button.click();
+  await expect.poll(() => hasKeyboard(space)).toBe(true);
+  await win.keyboard.press('Escape');
+  await expect(space).toHaveCount(0);
+  await expect(button).toBeFocused();
+
+  // One memory for both modes: opened here, it is open in Pro Mode (both buttons gone); shut there, shut here.
+  await button.click();
+  await expect(space).toHaveCount(1);
+  await setMode('pro');
+  await expect(space.getByRole('heading', { name: 'Sabha flow', exact: true })).toBeVisible();
+  await expect(library).toHaveCount(0);
+  await space.getByRole('button', { name: 'Close', exact: true }).click();
+  await expect(library).toBeVisible();
+  await setMode('simple');
+  await expect(space).toHaveCount(0);
+  await expect(button).toBeVisible();
+  await app.close();
+});
+
+// The What is this? card is drawn through a portal, but React carries its keys up the React tree, so its Esc reaches
+// the space's own Esc too, already prevented: only that keeps the space open (the lead's 08:58 on flowspace27's f3).
+test('Esc in the Sabha flow’s What is this? card shuts the card alone: the space stays open, the keyboard back on its ?', async () => {
+  test.setTimeout(120_000);
+  const { app } = await launchApp();
+  const win = await operatorPage(app);
+  await operatorReady(win);
+  await sizeOperatorWindow(app, win, CI_WINDOW);
+  // Pro Mode, with Help on: Simple Mode has no ?, and Help is off at a first start.
+  await helpOn(win);
+  const { space, button } = parts(win);
+  await button.click();
+  const heading = space.getByRole('heading', { name: 'Sabha flow', exact: true });
+  await expect(heading).toBeVisible();
+
+  const ask = space.getByTestId('what-is-this-sabhaflow');
+  await ask.click();
+  const card = win.getByTestId('what-is-this');
+  await expect(card).toBeVisible();
+  await expect(card.getByRole('button', { name: 'Got it', exact: true })).toBeFocused();
+  await win.keyboard.press('Escape');
+  await expect(card).toHaveCount(0);
+  await expect(heading, 'the space still open after the card’s Esc').toBeVisible();
+  await expect(space.getByRole('button', { name: 'Close', exact: true })).toBeVisible();
+  await expect(ask).toBeFocused();
+  await app.close();
+});

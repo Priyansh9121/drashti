@@ -38,8 +38,8 @@ import { CI_WINDOW, sizeOperatorWindow } from './window-size';
 
 const DROP_HERE = 'Drop the PDF to use it as the running order';
 
-/** Drop these files on `target` as the system's drag and drop does, the panel's drop state seen while they are over it. */
-async function dropOn(win: Page, target: Locator, paths: string[], state: string): Promise<void> {
+/** These files as the system's drag and drop carries them. */
+async function transferOf(win: Page, paths: string[]) {
   await win.evaluate(() => {
     const input = document.createElement('input');
     input.type = 'file';
@@ -56,6 +56,12 @@ async function dropOn(win: Page, target: Locator, paths: string[], state: string
     input.remove();
     return dt;
   });
+  return dataTransfer;
+}
+
+/** Drop these files on `target` as the system's drag and drop does, the panel's drop state seen while they are over it. */
+async function dropOn(win: Page, target: Locator, paths: string[], state: string): Promise<void> {
+  const dataTransfer = await transferOf(win, paths);
   const overlay = win.getByTestId('flow-drop-overlay');
   await target.dispatchEvent('dragenter', { dataTransfer });
   await target.dispatchEvent('dragover', { dataTransfer });
@@ -70,28 +76,27 @@ async function dropOn(win: Page, target: Locator, paths: string[], state: string
  * them go by, to the window's own import (bughunt S2-1).
  */
 async function dropPast(win: Page, target: Locator, paths: string[]): Promise<void> {
-  await win.evaluate(() => {
-    const input = document.createElement('input');
-    input.type = 'file';
-    input.multiple = true;
-    input.id = 'e2e-flow-drop-source';
-    input.style.display = 'none';
-    document.body.appendChild(input);
-  });
-  await win.setInputFiles('#e2e-flow-drop-source', paths);
-  const dataTransfer = await win.evaluateHandle(() => {
-    const input = document.getElementById('e2e-flow-drop-source') as HTMLInputElement;
-    const dt = new DataTransfer();
-    for (const file of Array.from(input.files ?? [])) dt.items.add(file);
-    input.remove();
-    return dt;
-  });
+  const dataTransfer = await transferOf(win, paths);
   const overlay = win.getByTestId('flow-drop-overlay');
   await target.dispatchEvent('dragenter', { dataTransfer });
   await target.dispatchEvent('dragover', { dataTransfer });
   await expect(overlay).toHaveCount(0);
   await target.dispatchEvent('drop', { dataTransfer });
   await expect(overlay).toHaveCount(0);
+}
+
+/**
+ * Drop these files on the Sabha flow button, the space shut (alpha.27 flowspace27), its drop state (the ring) seen while
+ * they are over it; the drop opens the space.
+ */
+async function dropOnButton(win: Page, paths: string[]): Promise<void> {
+  const dataTransfer = await transferOf(win, paths);
+  const button = win.getByTestId('sabha-flow-button');
+  await button.dispatchEvent('dragenter', { dataTransfer });
+  await button.dispatchEvent('dragover', { dataTransfer });
+  await expect(button).toHaveAttribute('data-dragging', 'true');
+  await button.dispatchEvent('drop', { dataTransfer });
+  await expect(button).toHaveCount(0);
 }
 
 /** The open playlist's rows. */
@@ -211,13 +216,13 @@ test('a PDF dropped on the Sabha flow panel is the running order as Choose PDFâ€
   await expect(show).toBeFocused();
   await expectFits(panel, 'the Sabha flow panel saying what a drop left out, at 1024 Ã— 645');
 
-  // Folded, its heading takes a drop too, and opens: a PDF among other files, the PDF taken, the others said and left
-  // (the panel's drop, never also imported into the open playlist).
-  await panel.getByTestId('sabha-flow-toggle').click();
-  await expect(panel.getByTestId('sabha-flow-body')).toHaveCount(0);
+  // Shut, its button takes a drop too (alpha.27 flowspace27), and the space opens: a PDF among other files, the PDF
+  // taken, the others said and left (the space's drop, never also imported into the open playlist).
+  await panel.getByTestId('sabha-flow-close').click();
+  await expect(panel).toHaveCount(0);
   await show.focus();
-  await dropOn(win, panel, [notes, pdfs.english], DROP_HERE);
-  await expect(panel.getByTestId('sabha-flow-toggle')).toHaveAttribute('aria-expanded', 'true');
+  await dropOnButton(win, [notes, pdfs.english]);
+  await expect(panel.getByRole('heading', { name: 'Sabha flow', exact: true })).toBeVisible();
   await confirm.getByRole('button', { name: 'Replace', exact: true }).click();
   await expect(panel.getByTestId('flow-file')).toHaveText(ENGLISH.fileName, { timeout: 30_000 });
   await expect(note).toHaveText('Only the PDF was used: the other file is not a PDF.');

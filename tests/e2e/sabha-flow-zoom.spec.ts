@@ -181,10 +181,29 @@ test('PDF typed zoom, safe keys, anchored zoom and captured mouse movement at CI
     expect(
       Math.abs((pointerAfter.x + x - bounds.x - 8) / 4 - (pointerBefore.x + x - bounds.x - 8) / 3),
     ).toBeLessThan(2);
-    await region.evaluate((el) => {
-      el.scrollTop = 600;
-    });
+    // Fit keeps the centre only where 100% can scroll to it (FlowPage.tsx's zoomPosition stops at 0 and the browser at
+    // the far edge). The space has the whole column since alpha.27 flowspace27, so the centre comes from the region's
+    // own sizes at 100%, read from Fit itself (crossing Fit adds or removes Windows' horizontal scrollbar): the middle
+    // of the centres 100% can show.
+    await panel.getByRole('button', { name: 'Fit to the panel' }).click();
+    await expect(input).toHaveValue('100%');
+    const fit = await region.evaluate((el) => ({ height: el.scrollHeight, view: el.clientHeight }));
+    await input.fill('400');
+    await input.press('Enter');
+    await expect(input).toHaveValue('400%');
+    await region.evaluate(
+      (el, centre) => {
+        el.scrollTop = centre * 4 + 8 - el.clientHeight / 2;
+      },
+      fit.height / 2 - 8,
+    );
     const beforeFit = await region.evaluate((el) => (el.scrollTop + el.clientHeight / 2 - 8) / 4);
+    // The premise, before Fit is pressed: the scroll that keeps this centre at 100% is one 100% can reach.
+    const fitTarget = beforeFit + 8 - fit.view / 2;
+    expect(fitTarget, 'the 100% scroll for this centre is not below 0').toBeGreaterThanOrEqual(0);
+    expect(fitTarget, 'the 100% scroll for this centre is not past the far edge').toBeLessThanOrEqual(
+      fit.height - fit.view,
+    );
     await panel.getByRole('button', { name: 'Fit to the panel' }).click();
     await expect(input).toHaveValue('100%');
     const fittedCentre = await region.evaluate((el) => el.scrollTop + el.clientHeight / 2 - 8);

@@ -72,13 +72,20 @@ export const flowKept = (win: Page): Promise<{ fileName: string; status: SabhaFl
     return flow ? { fileName: flow.fileName, status: flow.status } : null;
   });
 
-/** The operator window's Sabha flow panel, opened from its toggle (it is folded in a new library). */
+/**
+ * The operator window's Sabha flow space (alpha.27 flowspace27: a space of its own, as the library is), opened from its
+ * button at the top of the left column when it is shut (it is shut in a new library): open, its heading says Sabha
+ * flow and the button is gone.
+ */
 export async function openPanel(win: Page): Promise<Locator> {
   const panel = win.getByTestId('sabha-flow');
-  const toggle = panel.getByTestId('sabha-flow-toggle');
-  await expect(toggle).toHaveText('Sabha flow');
-  if ((await toggle.getAttribute('aria-expanded')) !== 'true') await toggle.click();
-  await expect(toggle).toHaveAttribute('aria-expanded', 'true');
+  const button = win.getByTestId('sabha-flow-button');
+  if ((await panel.count()) === 0) {
+    await expect(button).toHaveText('Sabha flow');
+    await button.click();
+  }
+  await expect(panel.getByRole('heading', { name: 'Sabha flow', exact: true })).toBeVisible();
+  await expect(button).toHaveCount(0);
   await expect(panel.getByTestId('sabha-flow-body')).toBeVisible();
   // Read: its flow (or none) shown, not "Reading the Sabha flow…".
   await expect(panel.getByTestId('flow-empty').or(panel.getByTestId('flow-file'))).toBeVisible();

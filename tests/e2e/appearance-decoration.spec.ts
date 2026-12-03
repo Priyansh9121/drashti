@@ -38,9 +38,12 @@ async function inAShow(win: Page) {
  * before it in the window, so it is looked for where it is).
  */
 const PANEL_HEADING = '[data-testid="column-right"] section > header > :is(h2, h3).text-2xs';
-/** The Sabha flow panel's heading (alpha.23), at the top of the left column: drawn as every panel heading is. */
-const FLOW_HEADING =
-  '[data-testid="column-left"] section[data-testid="sabha-flow"] > header > :is(h2, h3).text-2xs';
+/**
+ * The Sabha flow's heading (alpha.23), in its own space since alpha.27 (flowspace27): drawn as the library's heading
+ * is, in the measured heading colour.
+ */
+const FLOW_HEADING = '[data-testid="column-left"] section[data-testid="sabha-flow"] > header > h2';
+const LIBRARY_HEADING = '[data-testid="column-left"] [data-testid="library-sheet"] h2#library-sheet-title';
 
 /** How a heading draws: its colour and its letters (size, weight, spacing, case). */
 const headingDrawn = (win: Page, selector: string) =>
@@ -50,6 +53,15 @@ const headingDrawn = (win: Page, selector: string) =>
     const c = getComputedStyle(el);
     return [c.color, c.fontSize, c.fontWeight, c.letterSpacing, c.textTransform];
   }, selector);
+
+/** The library's heading as drawn (the library open), then the Sabha flow's, its space opened from its button. */
+async function spaceHeadings(win: Page) {
+  const library = await headingDrawn(win, LIBRARY_HEADING);
+  await win.getByTestId('library-close').click();
+  await win.getByTestId('sabha-flow-button').click();
+  await expect(win.locator(FLOW_HEADING)).toHaveText('Sabha flow');
+  return { library, flow: await headingDrawn(win, FLOW_HEADING) };
+}
 
 /** The band's blocks: each one's colour and width. */
 const bandBlocks = (win: Page) =>
@@ -266,11 +278,12 @@ test('Black draws exactly as at 9ed5d00: header, chosen tab and row, headings, a
   console.info(`Black: ${JSON.stringify(now)}`);
   const black = AT_9ED5D00['black'] as Record<string, unknown>;
   expect(now).toEqual({ ...black, under: inDepth(black['under']) });
-  // The Sabha flow's heading draws exactly as the measured panel heading does (alpha.23).
-  expect(await headingDrawn(win, FLOW_HEADING)).toEqual(await headingDrawn(win, PANEL_HEADING));
-  expect((await headingDrawn(win, FLOW_HEADING))?.[0]).toBe(
-    (AT_9ED5D00['black'] as { heading: string[] }).heading[0],
-  );
+  // The Sabha flow's heading draws exactly as the library's does (both spaces of their own, alpha.27 flowspace27), in
+  // the measured heading colour (alpha.23).
+  const spaces = await spaceHeadings(win);
+  expect(spaces.library).not.toBeNull();
+  expect(spaces.flow).toEqual(spaces.library);
+  expect(spaces.flow?.[0]).toBe((AT_9ED5D00['black'] as { heading: string[] }).heading[0]);
   await app.close();
 });
 
@@ -313,9 +326,12 @@ test('White, softened to paper (Session 60, Q60-36 Q2 A), draws its new colours 
     under: inDepth(was['under']),
     headingText: 'Stage screen',
   });
-  // The Sabha flow's heading draws exactly as the measured panel heading does (alpha.23).
-  expect(await headingDrawn(win, FLOW_HEADING)).toEqual(await headingDrawn(win, PANEL_HEADING));
-  expect((await headingDrawn(win, FLOW_HEADING))?.[0]).toBe(rgb(c.muted));
+  // The Sabha flow's heading draws exactly as the library's does (both spaces of their own, alpha.27 flowspace27), in
+  // the measured heading colour (alpha.23).
+  const spaces = await spaceHeadings(win);
+  expect(spaces.library).not.toBeNull();
+  expect(spaces.flow).toEqual(spaces.library);
+  expect(spaces.flow?.[0]).toBe(rgb(c.muted));
   // Soft paper, not near-white (Q60-30 (b)): its panel at about 80 % of white's light.
   expect(c.panel).not.toBe('#f8f8fa');
   await app.close();
