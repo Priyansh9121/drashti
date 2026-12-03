@@ -33,7 +33,12 @@ import { LATEST_VERSION, MIGRATIONS, schemaVersion } from './migrate';
  */
 
 /** chmod as Node does it, with the copy's mode as the chmod finds it; or a chmod that never comes (a power cut). */
-const watch = vi.hoisted(() => ({ modes: [] as string[], skipChmod: false, spoilCopy: false }));
+const watch = vi.hoisted(() => ({
+  modes: [] as string[],
+  skipChmod: false,
+  spoilCopy: false,
+  spoilFresh: false,
+}));
 vi.mock('node:fs', async (importOriginal) => {
   const real = await importOriginal<typeof Fs>();
   return {
@@ -48,6 +53,8 @@ vi.mock('node:fs', async (importOriginal) => {
     openSync: vi.fn((...args: Parameters<typeof Fs.openSync>) => {
       const fd = real.openSync(...args);
       if (watch.spoilCopy && String(args[0]).endsWith('.bak')) real.writeSync(fd, Buffer.alloc(4096, 7));
+      // The same for a fresh copy's `.new` (a full disk, say): a whole copy cannot be made in its place.
+      if (watch.spoilFresh && String(args[0]).endsWith('.bak.new')) real.writeSync(fd, Buffer.alloc(4096, 7));
       return fd;
     }),
   };
@@ -64,6 +71,7 @@ afterEach(() => {
   watch.modes = [];
   watch.skipChmod = false;
   watch.spoilCopy = false;
+  watch.spoilFresh = false;
   vi.mocked(chmodSync).mockClear();
   rmSync(dir, { recursive: true, force: true });
 });
@@ -253,3 +261,38 @@ describe.skipIf(process.platform === 'win32')(
     });
   },
 );
+
+// reviewer27's SHOULD-2 (the lead's ruling (a)): a copy that is not whole, or a link, is no way back. When a whole one
+// cannot be made in its place, the open fails as it does with no copy at all (firstCopy), and the library is not
+// upgraded. A whole copy that is only older keeps today's rule: it stays, and the upgrade goes on
+// (upgrade-copy-fresh.test.ts).
+describe('SHOULD-2: no way back, no upgrade', () => {
+  it('a copy cut short, when a whole one cannot be made: the open fails and the library is not upgraded', () => {
+    const { file, copy } = oldLibrary();
+    wholeCopyOf(file, copy);
+    truncateSync(copy, 4096);
+    utimesSync(file, JANUARY, JANUARY);
+    utimesSync(copy, FEBRUARY, FEBRUARY);
+    watch.spoilFresh = true;
+    expect(() => openDatabase(file).close()).toThrow();
+    expect(versionOf(file)).toBe(1);
+    expect(lstatSync(copy).size).toBe(4096);
+    expect(existsSync(`${copy}.new`)).toBe(false);
+  });
+
+  it.skipIf(process.platform === 'win32')(
+    'a link with the copy’s name, when a whole copy cannot be made: the open fails and the library is not upgraded',
+    () => {
+      const { file, copy } = oldLibrary();
+      mkdirSync(join(dir, 'Elsewhere'));
+      const target = join(dir, 'Elsewhere', 'placeholder-target');
+      symlinkSync(target, copy);
+      watch.spoilFresh = true;
+      expect(() => openDatabase(file).close()).toThrow();
+      expect(versionOf(file)).toBe(1);
+      expect(lstatSync(copy, { throwIfNoEntry: false })?.isSymbolicLink()).toBe(true);
+      expect(existsSync(target)).toBe(false);
+      expect(existsSync(`${copy}.new`)).toBe(false);
+    },
+  );
+});
