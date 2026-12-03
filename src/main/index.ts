@@ -496,7 +496,7 @@ import { askInOwnPage, type HevcPage } from './convert/hevc-page';
 import { transitionsEndAt } from '../shared/engine/transitions-running';
 import { diskFreeBytes, UPLOADS_DIR } from './import/media-store';
 import { startPerfStream } from './stream/perf-stream';
-import { streamQuitHold } from './stream/quit-hold';
+import { type StreamQuitEnd, streamQuitHold } from './stream/quit-hold';
 import { confirmedSchema } from '../shared/stream-schema';
 import type { StreamStatus } from '../shared/stream';
 import type { FrameGrid } from '../shared/video-cue';
@@ -1258,6 +1258,8 @@ app.on('child-process-gone', (_event, details) => {
 let quitConfirmed = false;
 /** The quit goes ahead (confirmed): nothing may open a window now, or the quit stops (Session 23). */
 let quitStarted = false;
+/** The stream's wait at quit (S14, stream/quit-hold.ts): none until start() has made the stream service. */
+let streamQuitWait: () => Promise<StreamQuitEnd> | null = () => null;
 
 let operatorWindow: BrowserWindow | null = null;
 /** The slide editor's window (Session 55, Part 17a), once made: the menu's Undo and Redo and the timers ask it. */
@@ -4358,6 +4360,7 @@ function start(): void {
   stops.add('stream', () => {
     streaming.close();
   });
+  streamQuitWait = () => streaming.endForQuit();
   // ---- scheduling on YouTube (x31) ---------------------------------------------------------------
   // The admin's own Google project signs in, in this computer's own browser; a broadcast's key goes from Google straight
   // into the stream key store, and its sign-in into a secure file of its own (youtube-sign-in.json). Going live never
@@ -11675,7 +11678,7 @@ if (!app.requestSingleInstanceLock()) {
   // exitNow (app.exit) never comes here, so it never waits: its callers (node mode's restart as Main, the performance
   // check's refusal, the self-tests' ends) never have a stream.
   const heldForStream = streamQuitHold({
-    wait: () => streaming.endForQuit(),
+    wait: () => streamQuitWait(),
     quitAgain: () => {
       app.quit();
     },

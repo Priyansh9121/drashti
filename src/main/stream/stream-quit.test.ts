@@ -304,8 +304,16 @@ describe('index.ts holds will-quit for the stream first (S14)', () => {
     expect(source.slice(at).split('\n')[1]?.trim()).toBe('if (heldForStream(event)) return;');
     expect(source.match(/app\.on\('will-quit'/gu)).toHaveLength(1);
     const made = source.slice(source.indexOf('const heldForStream = streamQuitHold({'), at);
-    expect(made).toMatch(/wait: \(\) => streaming\.endForQuit\(\),/u);
+    expect(made).toMatch(/wait: \(\) => streamQuitWait\(\),/u);
     expect(made).toMatch(/quitAgain: \(\) => \{\s+app\.quit\(\);\s+\}/u);
+  });
+  it('the stream’s wait reaches the quit once start() has made the stream service, right after its stop', () => {
+    // will-quit is listened for outside start(), where the stream service is made: a module-level handle, none before.
+    expect(source).toMatch(/^let streamQuitWait: \(\) => Promise<StreamQuitEnd> \| null = \(\) => null;/mu);
+    const at = source.indexOf("stops.add('stream', () => {");
+    expect(at).toBeGreaterThan(0);
+    const next = source.slice(at).split('\n').slice(1, 4).map((line) => line.trim());
+    expect(next).toEqual(['streaming.close();', '});', 'streamQuitWait = () => streaming.endForQuit();']);
   });
   it('the update’s install at quit is one of the stops the next pass runs, after every service', () => {
     const install = /stops\.addLast\('updates \(an install at quit\)', \(\) => \{\s+updates\.quit\(\);/u;
