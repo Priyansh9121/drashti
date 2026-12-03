@@ -22,7 +22,12 @@ export function registerWifiJoinIpc(deps: {
     const refused = refusal(event, true);
     if (refused) return refused;
     const parsed = readWifiJoin(raw);
-    return parsed.ok ? deps.store.save(parsed.details) : parsed;
+    // Asked again when its turn comes in the store's queue (sec27c SHOULD-1): the mode or the window can change
+    // while it waits behind another.
+    return parsed.ok ? deps.store.save(parsed.details, () => refusal(event, true)) : parsed;
   });
-  handle(IPC.wifiJoin.forget, (event) => refusal(event, true) ?? deps.store.forget());
+  handle(
+    IPC.wifiJoin.forget,
+    (event) => refusal(event, true) ?? deps.store.forget(() => refusal(event, true)),
+  );
 }
