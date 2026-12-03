@@ -1,6 +1,6 @@
 import { type ChildProcess, spawn, spawnSync } from 'node:child_process';
 import { existsSync, mkdtempSync, rmSync, statSync, writeFileSync } from 'node:fs';
-import { connect, createServer } from 'node:net';
+import { connect, createServer, type Server } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { createServer as createTlsServer, type Server as TlsServer } from 'node:tls';
@@ -58,15 +58,40 @@ afterEach(async () => {
   if (d) rmSync(d, { recursive: true, force: true, maxRetries: 50, retryDelay: 200 });
 }, 30_000);
 
-function freePort(): Promise<number> {
-  return new Promise((resolve) => {
-    const server = createServer().listen(0, '127.0.0.1', () => {
-      const a = server.address();
-      server.close(() => {
-        resolve(typeof a === 'object' && a ? a.port : 0);
-      });
-    });
+/**
+ * Ports for the stand-ins, free now and none the same: each is held until all are chosen. They are chosen once the TLS
+ * front is listening, never before. A port let go can be given again at once, so a stand-in's port chosen before its
+ * front listened could be given to the front itself. The stand-in then could not listen, and the front passed what it
+ * decrypted back to itself: FFmpeg's RTMP handshake reached the TLS front as it was, on every try (CI's Ubuntu, run
+ * 47015113854: six WRONG_VERSION_NUMBER refusals, the stand-in at 0 bytes).
+ */
+async function freePorts(count: number): Promise<number[]> {
+  const held = await Promise.all(
+    Array.from(
+      { length: count },
+      () =>
+        new Promise<Server>((resolve) => {
+          const server = createServer().listen(0, '127.0.0.1', () => {
+            resolve(server);
+          });
+        }),
+    ),
+  );
+  const ports = held.map((server) => {
+    const a = server.address();
+    return typeof a === 'object' && a ? a.port : 0;
   });
+  await Promise.all(
+    held.map(
+      (server) =>
+        new Promise<void>((resolve) => {
+          server.close(() => {
+            resolve();
+          });
+        }),
+    ),
+  );
+  return ports;
 }
 
 /** What a stand-in has received, as the test sees it: each flush FFmpeg makes through its pipe, as it comes. */
@@ -136,13 +161,21 @@ function standIn(port: number, since: number): StandIn {
   };
 }
 
-/** The stand-in's TLS front: what it decrypts goes on to the plain RTMP listener. */
+/**
+ * The stand-in's TLS front: what it decrypts goes on to the plain RTMP listener at the port it is given (passTo), which
+ * is chosen once the front is listening (freePorts), and is never its own.
+ */
 function tlsFront(
   certPem: string,
   keyPem: string,
-  rtmpPort: number,
-): Promise<{ port: number; handshakes: () => number; refusals: string[] }> {
+): Promise<{
+  port: number;
+  passTo: (rtmpPort: number) => void;
+  handshakes: () => number;
+  refusals: string[];
+}> {
   let handshakes = 0;
+  let rtmpPort = 0;
   const refusals: string[] = [];
   const server = createTlsServer({ cert: certPem, key: keyPem }, (socket) => {
     handshakes++;
@@ -158,7 +191,16 @@ function tlsFront(
   return new Promise((resolve) => {
     server.listen(0, '127.0.0.1', () => {
       const a = server.address();
-      resolve({ port: typeof a === 'object' && a ? a.port : 0, handshakes: () => handshakes, refusals });
+      const port = typeof a === 'object' && a ? a.port : 0;
+      resolve({
+        port,
+        passTo: (to) => {
+          if (to === port) throw new Error(`The TLS front would pass what it decrypts to itself (port ${String(port)})`);
+          rtmpPort = to;
+        },
+        handshakes: () => handshakes,
+        refusals,
+      });
     });
   });
 }
@@ -194,10 +236,11 @@ function feed(p: StreamPipeline): () => void {
 /** Go live to the stand-in with this authority file given to FFmpeg (or none), and see what happens. */
 async function goLive(build: string, caFile: string | null, want: 'live' | 'refused') {
   const authority = makeAuthority();
-  const rtmpPort = await freePort();
+  const front = await tlsFront(authority.certPem, authority.keyPem);
+  const [rtmpPort = 0] = await freePorts(1);
+  front.passTo(rtmpPort);
   const startedAt = Date.now();
   const stand = standIn(rtmpPort, startedAt);
-  const front = await tlsFront(authority.certPem, authority.keyPem, rtmpPort);
   const logs: string[] = [];
   const seen: { status: WorkerStatus | null } = { status: null };
   const p = new StreamPipeline({
@@ -282,7 +325,10 @@ describe.skipIf(!ffmpegHere(ffmpeg))('several places at once (Session 28)', () =
     const authority = makeAuthority();
     const caFile = join(dir, 'made-up-authority.pem');
     writeFileSync(caFile, authority.caPem);
-    const [plainPort, behindPort] = [await freePort(), await freePort()];
+    // The front listens first, and both stand-ins' ports are chosen then, held together (freePorts).
+    const front = await tlsFront(authority.certPem, authority.keyPem);
+    const [plainPort = 0, behindPort = 0] = await freePorts(2);
+    front.passTo(behindPort);
     // When each word was said and each stand-in's flush came, shown only if a later wait times out: whether a retry's
     // FFmpeg could not start, never had a picture to send, or was never let in by the place come back (a25 stream
     // timeout), and what each place had received by then.
@@ -295,7 +341,6 @@ describe.skipIf(!ffmpegHere(ffmpeg))('several places at once (Session 28)', () =
     };
     const first = place('the first', plainPort);
     const secure = place('the other (RTMPS)', behindPort);
-    const front = await tlsFront(authority.certPem, authority.keyPem, behindPort);
     const logs: string[] = [];
     const seen: { status: WorkerStatus | null } = { status: null };
     const timed: string[] = [];
