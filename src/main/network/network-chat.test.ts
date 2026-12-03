@@ -259,7 +259,10 @@ describe('Remove all chat phones (O4 NET-10 C)', () => {
     if (!removed.ok) throw new Error(removed.message);
     expect(removed.view.members.map((m) => m.id)).toEqual([remote]);
     for (const phone of [named, unnamed]) {
-      expect(lastDevices().some((d) => d.id === phone.id), phone.name).toBe(false);
+      expect(
+        lastDevices().some((d) => d.id === phone.id),
+        phone.name,
+      ).toBe(false);
       expect(ask(phone.id, 'chat').status, phone.name).toBe(401);
     }
     expect(lastDevices().some((d) => d.id === remote)).toBe(true);
