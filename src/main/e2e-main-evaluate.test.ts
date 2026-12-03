@@ -13,10 +13,21 @@ import { describe, expect, it } from 'vitest';
  * still answering the inspector ("Quitting" at the timeout) with no timer firing. So each such call does its work on
  * Main's own turn: setImmediate first (its queue is changed only by straight-line code, so an interrupt never lands
  * half-way), or after an await; never a Node timer in the call itself. The test's own waits are unchanged.
+ *
+ * The same holds for Main's own work that a test hook does when called (alpha.27 clockturn): scheduled-backups.spec.ts
+ * :62 failed on CI's Mac (3 Dec, run 47042149674) as its clock moved in the middle of EditService's query, while the
+ * database library was making its rows, and the backups' own query was refused ("This database connection is busy
+ * executing a query"). A hook that runs Main's work is called on Main's own turn too.
  */
 
 const app = join(__dirname, '..', '..');
 const TIMERS = new Set(['setTimeout', 'setInterval', 'clearTimeout', 'clearInterval']);
+/**
+ * Main's test hooks (src/main) that run Main's own work as they are called (a query, a Node timer, a worker), where
+ * the others set a value or hand their work to setImmediate themselves. drashtiArtiClock: the schedules' clock moves
+ * and the scheduled backups look at once (index.ts), reading their settings and setting their next timer.
+ */
+const WORKING_HOOKS = new Set(['drashtiArtiClock']);
 /** Callbacks that run at once, inside the call (a Promise's executor, an array's own methods). */
 const AT_ONCE = new Set([
   'forEach',
@@ -30,8 +41,16 @@ const AT_ONCE = new Set([
   'flatMap',
 ]);
 
-/** Every Node timer started or stopped inside a call into Main itself (`file:line name`). */
-function timersInMainCalls(file: string, text: string): string[] {
+/**
+ * Every call of one of these names inside a call into Main itself (`file:line name`): by its name alone or on
+ * globalThis, or (`onAnything`, for hooks) on whatever holds it.
+ */
+function callsInMainCalls(
+  file: string,
+  text: string,
+  wanted: ReadonlySet<string>,
+  onAnything = false,
+): string[] {
   // Main's handle by its usual name, or any name the file gives an ElectronApplication.
   const names = new Set([
     'app',
@@ -57,10 +76,10 @@ function timersInMainCalls(file: string, text: string): string[] {
       const c = node.expression;
       const name = ts.isIdentifier(c)
         ? c.text
-        : ts.isPropertyAccessExpression(c) && c.expression.getText() === 'globalThis'
+        : ts.isPropertyAccessExpression(c) && (onAnything || c.expression.getText() === 'globalThis')
           ? c.name.text
           : null;
-      if (name !== null && TIMERS.has(name))
+      if (name !== null && wanted.has(name))
         found.push(
           `${file}:${String(source.getLineAndCharacterOfPosition(node.getStart()).line + 1)} ${name}`,
         );
@@ -93,6 +112,11 @@ function timersInMainCalls(file: string, text: string): string[] {
   visit(source);
   return found;
 }
+
+/** Every Node timer started or stopped inside a call into Main itself (`file:line name`). */
+const timersInMainCalls = (file: string, text: string) => callsInMainCalls(file, text, TIMERS);
+/** Every test hook that runs Main's own work called inside a call into Main itself (`file:line name`). */
+const hooksInMainCalls = (file: string, text: string) => callsInMainCalls(file, text, WORKING_HOOKS, true);
 
 /** Every .ts file under a folder of the app, by its path from the app. */
 function files(dir: string): string[] {
@@ -128,6 +152,38 @@ describe('the end-to-end tests’ calls into Main (a24-nature-hang)', () => {
   it('never starts or stops a Node timer inside a call into Main: its work is on Main’s own turn', () => {
     const found = files(join('tests', 'e2e')).flatMap((path) =>
       timersInMainCalls(path.split('\\').join('/'), readFileSync(join(app, path), 'utf8')),
+    );
+    expect(found).toEqual([]);
+  });
+});
+
+describe('the end-to-end tests’ calls into Main run Main’s work on its own turn (alpha.27 clockturn)', () => {
+  it('finds a hook that runs Main’s work called inside the call itself, and only there', () => {
+    const at = (body: string) => hooksInMainCalls('x.ts', body);
+    expect(at('app.evaluate((_e, ms) => { (globalThis as G).drashtiArtiClock?.(ms); }, 1);')).toEqual([
+      'x.ts:1 drashtiArtiClock',
+    ]);
+    expect(at('o.app.evaluate(() => [1].forEach((ms) => g.drashtiArtiClock(ms)));')).toEqual([
+      'x.ts:1 drashtiArtiClock',
+    ]);
+    // On Main's own turn, after an await, in a later callback, or in a page: never inside the call into Main.
+    expect(
+      at(
+        'app.evaluate(async () => { await new Promise((r) => setImmediate(r)); g.drashtiArtiClock?.(1); });',
+      ),
+    ).toEqual([]);
+    expect(
+      at(
+        'app.evaluate(() => new Promise((r) => { setImmediate(() => { g.drashtiArtiClock(1); r(0); }); }));',
+      ),
+    ).toEqual([]);
+    expect(at('app.evaluate(() => { g.drashtiArtiClockHold?.(true); });')).toEqual([]);
+    expect(at('win.evaluate(() => { g.drashtiArtiClock(1); });')).toEqual([]);
+  });
+
+  it('never runs Main’s work through a test hook inside a call into Main: it is on Main’s own turn', () => {
+    const found = files(join('tests', 'e2e')).flatMap((path) =>
+      hooksInMainCalls(path.split('\\').join('/'), readFileSync(join(app, path), 'utf8')),
     );
     expect(found).toEqual([]);
   });
