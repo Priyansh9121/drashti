@@ -227,6 +227,8 @@ A click on a column's heading sorts by it, a second the other way (it opens with
 
 **Restoring.** **File**, then **Restore Library…**, and choose a backup folder (for a scheduled one, a "Drashti backup …" folder inside "Drashti scheduled backups"). Drashti asks first, keeps the library it has as well (in `Backups/` in its data folder), and restarts: the screens go black for a moment, so **never restore during a sabha**. If the backup turns out to be damaged, Drashti says so after the restart and keeps the library it had.
 
+**Links in a backup.** Drashti never puts a link (a shortcut to a file somewhere else) in a backup. If one has been put in a backup’s Media folder by hand, restoring that backup leaves the link out and restores the rest. A scheduled backup that needs a file it can reach only through a link is not restored, and Drashti says which file.
+
 **When the library cannot be opened.** If Drashti says at start that it cannot open its library (a damaged file, say), it quits, and what to do comes from here: put the last backup back without that library.
 
 **If the drive fills during a words save.** Leave the editor open while freeing space on the computer’s drive, then save again. A failed new presentation is not kept half made. This differs from a library that cannot be opened at start (below).
