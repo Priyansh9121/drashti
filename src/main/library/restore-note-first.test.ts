@@ -7,6 +7,7 @@ import {
   rmSync,
   writeFileSync,
 } from 'node:fs';
+import type * as NodeFs from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -32,14 +33,15 @@ import {
  * From the call `at` matches on: in 'crash' mode every later change to the disk fails too (Drashti is gone, so nothing
  * of its own puts anything back), until the test's restart; in 'once' mode that call alone fails.
  */
-const fail = vi.hoisted(() => ({
-  at: null as ((op: string, paths: string[]) => boolean) | null,
-  mode: 'crash' as 'crash' | 'once',
-  dead: false,
-  hit: 0,
-}));
+interface Failing {
+  at: ((op: string, paths: string[]) => boolean) | null;
+  mode: 'crash' | 'once';
+  dead: boolean;
+  hit: number;
+}
+const fail = vi.hoisted((): Failing => ({ at: null, mode: 'crash', dead: false, hit: 0 }));
 vi.mock('node:fs', async (original) => {
-  const actual = await original<typeof import('node:fs')>();
+  const actual = await original<typeof NodeFs>();
   const guard =
     <A extends unknown[], R>(op: string, f: (...args: A) => R) =>
     (...args: A): R => {

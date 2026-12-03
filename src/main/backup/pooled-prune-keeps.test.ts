@@ -1,5 +1,6 @@
 import Database from 'better-sqlite3';
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import type * as FsPromises from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -21,7 +22,7 @@ const refuse = vi.hoisted(() => ({
   count: 0,
 }));
 vi.mock('node:fs/promises', async (original) => {
-  const actual = await original<typeof import('node:fs/promises')>();
+  const actual = await original<typeof FsPromises>();
   return {
     ...actual,
     rm: async (...args: Parameters<typeof actual.rm>) => {
@@ -32,7 +33,7 @@ vi.mock('node:fs/promises', async (original) => {
       return actual.rm(...args);
     },
     writeFile: async (...args: Parameters<typeof actual.writeFile>) => {
-      if (refuse.match?.(String(args[0]))) {
+      if (refuse.match?.(typeof args[0] === 'string' ? args[0] : '')) {
         refuse.count++;
         throw Object.assign(new Error('placeholder refusal'), { code: refuse.code });
       }
