@@ -68,10 +68,12 @@ export interface ZipReadLimits {
   maxArchiveBytes?: number;
 }
 
+/** A ZIP too big to open, or whose parts are too big to read at once (U21): today's words, no new ones. */
+const TOO_BIG = 'The ZIP file is too big.';
+
 async function listOpen(fh: FileHandle, limits: ZipReadLimits = {}): Promise<ZipEntry[]> {
   const { size: fileSize } = await fh.stat();
-  if (limits.maxArchiveBytes !== undefined && fileSize > limits.maxArchiveBytes)
-    throw new ZipError('The ZIP file is too big.');
+  if (limits.maxArchiveBytes !== undefined && fileSize > limits.maxArchiveBytes) throw new ZipError(TOO_BIG);
   const tailLength = Math.min(fileSize, 65_557);
   const tail = await readAt(fh, fileSize - tailLength, tailLength);
   let at = -1;
@@ -279,31 +281,62 @@ async function* chunks(fh: FileHandle, start: number, length: number): AsyncGene
 }
 
 /**
+ * The most the parts one readZipEntries holds at once may come to, all told (U21, hardening X06b): each part is
+ * capped, but a deck of a thousand slide parts, each inflating to its cap from a few bytes, would otherwise hold
+ * gigabytes in the main process. Far above any real document's parts (a 1,000-slide deck's XML is tens of MB).
+ */
+export const MAX_READ_TOTAL = 256 * 1024 * 1024;
+
+/**
  * Read the entries `want` picks into memory (a document's small XML files), each at most `maxBytes`
- * once inflated; bigger ones, and ones in a compression Drashti does not read, are left out.
+ * once inflated; bigger ones, and ones in a compression Drashti does not read, are left out. All told they come to
+ * `maxTotal` at most (U21): refused before any is inflated when the sizes they say come to more, and as soon as what
+ * they inflate to does (a part may say less than it holds). Refused as a ZIP too big, the damaged file's own words.
  */
 export async function readZipEntries(
   path: string,
   want: (name: string) => boolean,
   maxBytes = 8 * 1024 * 1024,
+  maxTotal = MAX_READ_TOTAL,
 ): Promise<Map<string, Buffer>> {
   const out = new Map<string, Buffer>();
-  for await (const [name, bytes] of iterateZipEntries(path, want, maxBytes)) out.set(name, bytes);
+  let total = 0;
+  for await (const [name, bytes] of entriesOf(path, want, maxBytes, maxTotal)) {
+    total += bytes.length;
+    if (total > maxTotal) throw new ZipError(TOO_BIG);
+    out.set(name, bytes);
+  }
   return out;
 }
 
 /** Read selected parts one at a time, so a caller that only inspects them can discard each as it goes. */
-export async function* iterateZipEntries(
+export function iterateZipEntries(
   path: string,
   want: (name: string) => boolean,
   maxBytes = 8 * 1024 * 1024,
 ): AsyncGenerator<[string, Buffer]> {
+  return entriesOf(path, want, maxBytes, Infinity);
+}
+
+/** The parts `want` picks, one at a time; refused before any is read when the sizes they say come to over `maxTotal`. */
+async function* entriesOf(
+  path: string,
+  want: (name: string) => boolean,
+  maxBytes: number,
+  maxTotal: number,
+): AsyncGenerator<[string, Buffer]> {
   const fh = await open(path, 'r');
   try {
-    for (const entry of await listOpen(fh)) {
-      if (entry.isDirectory || !want(entry.name) || entry.size > maxBytes || entry.compressedSize > maxBytes)
-        continue;
-      if (entry.method !== 0 && entry.method !== 8) continue;
+    const picked = (await listOpen(fh)).filter(
+      (entry) =>
+        !entry.isDirectory &&
+        want(entry.name) &&
+        entry.size <= maxBytes &&
+        entry.compressedSize <= maxBytes &&
+        (entry.method === 0 || entry.method === 8),
+    );
+    if (picked.reduce((sum, entry) => sum + entry.size, 0) > maxTotal) throw new ZipError(TOO_BIG);
+    for (const entry of picked) {
       const local = await readAt(fh, entry.offset, 30);
       if (local.length < 30 || local.readUInt32LE(0) !== LOCAL)
         throw new ZipError(`Broken entry ${entry.name}.`);
