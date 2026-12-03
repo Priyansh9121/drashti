@@ -129,9 +129,7 @@ describe('a download’s .part, never written through a link (sec27c SHOULD-4)',
       const range = init.headers['Range'];
       asked.push(range);
       const from = range === undefined ? 0 : Number(/^bytes=(\d+)-$/u.exec(range)?.[1]);
-      return Promise.resolve(
-        new Response(new Uint8Array(body.subarray(from)), { status: range ? 206 : 200 }),
-      );
+      return Promise.resolve(new Response(new Uint8Array(body.subarray(from)), { status: range ? 206 : 200 }));
     };
   }
   /** A file elsewhere, with bytes of its own, that the download must leave as it is. */
