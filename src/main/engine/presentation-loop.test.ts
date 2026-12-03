@@ -123,3 +123,41 @@ describe('a presentation that loops goes round by Next too (alpha.27 loop)', () 
     expect(up(engine)).toEqual({ presentation: 'q', slide: 'x' });
   });
 });
+
+describe("a phone's Next goes round a looping presentation too, inside it (alpha.27 loop, reviewer27's SHOULD-1)", () => {
+  // A phone's Next always carries `within` (the PowerPoint or PDF live), and so goes through steppingWithin.
+  it('Next from its last slide puts its first up again, in the same playlist row, and goes on round', () => {
+    const { engine } = setup();
+    engine.dispatch({ type: 'playItem', playlistId: 'list', itemId: 'i1' });
+    engine.dispatch({ type: 'next', within: 'p' });
+    engine.dispatch({ type: 'next', within: 'p' });
+    expect(up(engine)).toEqual({ presentation: 'p', slide: 'c' });
+    expect(engine.dispatch({ type: 'next', within: 'p' })).toMatchObject({ ok: true, changed: true });
+    expect(up(engine)).toEqual({ presentation: 'p', slide: 'a' });
+    expect(engine.current.live.playlist?.itemId).toBe('i1');
+    engine.dispatch({ type: 'next', within: 'p' });
+    expect(up(engine)).toEqual({ presentation: 'p', slide: 'b' });
+  });
+
+  it('Back at its first slide stays there, and a presentation of one slide has nothing to go round to', () => {
+    const { engine } = setup();
+    engine.dispatch({ type: 'goLive', presentationId: 'p', slideIndex: 0 });
+    engine.dispatch({ type: 'previous', within: 'p' });
+    expect(up(engine)).toEqual({ presentation: 'p', slide: 'a' });
+    const one = setup({ count: 1 }).engine;
+    one.dispatch({ type: 'playItem', playlistId: 'list', itemId: 'i1' });
+    expect(one.dispatch({ type: 'next', within: 'p' })).toMatchObject({ ok: true, changed: false });
+    expect(up(one)).toEqual({ presentation: 'p', slide: 'a' });
+    expect(one.current.live.playlist?.itemId).toBe('i1');
+  });
+
+  it("not looping, as before: a phone's Next at its last slide changes nothing, never the next item", () => {
+    const { engine } = setup({ loop: false });
+    engine.dispatch({ type: 'playItem', playlistId: 'list', itemId: 'i1' });
+    engine.dispatch({ type: 'next', within: 'p' });
+    engine.dispatch({ type: 'next', within: 'p' });
+    expect(engine.dispatch({ type: 'next', within: 'p' })).toMatchObject({ ok: true, changed: false });
+    expect(up(engine)).toEqual({ presentation: 'p', slide: 'c' });
+    expect(engine.current.live.playlist?.itemId).toBe('i1');
+  });
+});
