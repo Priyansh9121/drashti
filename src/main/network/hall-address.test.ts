@@ -9,7 +9,7 @@ import { localInterfaceAddresses } from './addresses';
  * addresses and made-up hardware addresses only.
  */
 
-const nics = vi.hoisted(() => ({ now: {} as Record<string, NodeOs.NetworkInterfaceInfo[]> }));
+const nics = vi.hoisted<{ now: Record<string, NodeOs.NetworkInterfaceInfo[]> }>(() => ({ now: {} }));
 vi.mock('node:os', async (original) => ({
   ...(await original<typeof NodeOs>()),
   networkInterfaces: () => nics.now,
@@ -30,16 +30,15 @@ const v4 = (address: string, over: Partial<NodeOs.NetworkInterfaceInfo> = {}): N
   }) as NodeOs.NetworkInterfaceInfo;
 
 /** An IPv6 adapter's address, as Node lists it. */
-const v6 = (address: string): NodeOs.NetworkInterfaceInfo =>
-  ({
-    address,
-    netmask: 'ffff:ffff:ffff:ffff::',
-    family: 'IPv6',
-    mac: HW,
-    internal: false,
-    cidr: `${address}/64`,
-    scopeid: 0,
-  }) as NodeOs.NetworkInterfaceInfo;
+const v6 = (address: string): NodeOs.NetworkInterfaceInfo => ({
+  address,
+  netmask: 'ffff:ffff:ffff:ffff::',
+  family: 'IPv6',
+  mac: HW,
+  internal: false,
+  cidr: `${address}/64`,
+  scopeid: 0,
+});
 
 const HALL = '192.168.1.10';
 
