@@ -1,10 +1,15 @@
 import { createHash } from 'node:crypto';
 import {
+  chmodSync,
+  closeSync,
+  constants,
   createWriteStream,
   existsSync,
+  fstatSync,
   linkSync,
   lstatSync,
   mkdtempSync,
+  openSync,
   readFileSync,
   rmSync,
   symlinkSync,
@@ -25,11 +30,19 @@ import { downloadFile, type DownloadOptions } from './download';
  * often it is let go of.
  */
 
-// The file a download writes, seen by the test (a disk that fails part way), and removals (a link put back at a
-// name the moment it is removed); otherwise as they are.
+// The file a download writes, seen by the test (a disk that fails part way), removals (a link put back at a name the
+// moment it is removed), and the .part's open, its check and its close (how it is opened; a check that fails);
+// otherwise as they are.
 vi.mock('node:fs', async (original) => {
   const fs = await original<typeof NodeFs>();
-  return { ...fs, createWriteStream: vi.fn(fs.createWriteStream), rmSync: vi.fn(fs.rmSync) };
+  return {
+    ...fs,
+    createWriteStream: vi.fn(fs.createWriteStream),
+    rmSync: vi.fn(fs.rmSync),
+    openSync: vi.fn(fs.openSync),
+    fstatSync: vi.fn(fs.fstatSync),
+    closeSync: vi.fn(fs.closeSync),
+  };
 });
 
 const body = Buffer.alloc(10_000, 8);
@@ -273,5 +286,58 @@ describe('a download’s .part, never written through a link (sec27c SHOULD-4)',
     } finally {
       vi.mocked(rmSync).mockReset();
     }
+  });
+
+  // Lead review of SHOULD-4 (SHOULD-A1): a .part that cannot be opened for writing (read-only, another user's) went
+  // as before, after a disk failure, so the next download started afresh; refused before its stream, it stayed and
+  // every download failed the same way, until someone removed it by hand.
+  it('lets go of a .part it cannot write to, so the next download starts afresh', async () => {
+    const asked: (string | undefined)[] = [];
+    const o = options(new Response(null), { fetch: server(asked) });
+    const part = `${o.dest}.part`;
+    writeFileSync(part, body.subarray(0, 4000));
+    chmodSync(part, 0o444);
+    expect(await ended(downloadFile(o))).toBe('disk');
+    expect(existsSync(part), 'the .part went').toBe(false);
+    expect(await ended(downloadFile(o)), 'the next download').toBe('arrived');
+    expect(asked).toEqual(['bytes=4000-', undefined]);
+    arrived(o.dest);
+  });
+
+  // Lead review NIT-A2: a pipe put in the .part's place would hold Main until something read it, the open being
+  // synchronous. A real pipe would hold the test the same way, so the row asks how the .part is opened.
+  it('opens the .part carried on from without following a link or waiting on a pipe', async () => {
+    const o = options(new Response(null), { fetch: server([]) });
+    writeFileSync(`${o.dest}.part`, body.subarray(0, 4000));
+    vi.mocked(openSync).mockClear();
+    await downloadFile(o);
+    const how = vi.mocked(openSync).mock.calls.map(([, flags]) => Number(flags));
+    expect(how).toHaveLength(1);
+    const posix = process.platform !== 'win32';
+    expect((how[0] ?? 0) & constants.O_APPEND).toBe(constants.O_APPEND);
+    expect((how[0] ?? 0) & (posix ? constants.O_NOFOLLOW : 0), 'no link followed').toBe(
+      posix ? constants.O_NOFOLLOW : 0,
+    );
+    expect((how[0] ?? 0) & (posix ? constants.O_NONBLOCK : 0), 'no wait on a pipe').toBe(
+      posix ? constants.O_NONBLOCK : 0,
+    );
+  });
+
+  // Lead review SHOULD-A1, while there: the .part opened is closed when its check cannot be made at all.
+  it('closes the .part it opened when it cannot be checked', async () => {
+    const o = options(new Response(null), { fetch: server([]) });
+    writeFileSync(`${o.dest}.part`, body.subarray(0, 4000));
+    vi.mocked(openSync).mockClear();
+    vi.mocked(closeSync).mockClear();
+    vi.mocked(fstatSync).mockImplementationOnce(() => {
+      throw Object.assign(new Error('placeholder: the check could not be made'), { code: 'EIO' });
+    });
+    expect(await ended(downloadFile(o))).toBe('disk');
+    const opened = vi.mocked(openSync).mock.results.map((r) => r.value as number);
+    expect(opened).toHaveLength(1);
+    expect(
+      vi.mocked(closeSync).mock.calls.map(([fd]) => fd),
+      'the .part opened was closed',
+    ).toEqual(opened);
   });
 });
