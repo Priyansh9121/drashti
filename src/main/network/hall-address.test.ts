@@ -1,0 +1,129 @@
+import type * as NodeOs from 'node:os';
+import { describe, expect, it, vi } from 'vitest';
+import { localInterfaceAddresses } from './addresses';
+
+/*
+ * The address the Pairing and Chat QR codes point at (NET-13, alpha.27): the first of this computer's local addresses,
+ * so the hall's network comes first, never a VPN's or a virtual machine's adapter listed before it (phones on the
+ * hall's Wi-Fi cannot reach those). Theirs stay listed after it (still this computer's own). Private placeholder
+ * addresses and made-up hardware addresses only.
+ */
+
+const nics = vi.hoisted<{ now: Record<string, NodeOs.NetworkInterfaceInfo[]> }>(() => ({ now: {} }));
+vi.mock('node:os', async (original) => ({
+  ...(await original<typeof NodeOs>()),
+  networkInterfaces: () => nics.now,
+}));
+
+const HW = '02:00:00:00:00:01';
+
+/** An IPv4 adapter's address, as Node lists it. */
+const v4 = (address: string, over: Partial<NodeOs.NetworkInterfaceInfo> = {}): NodeOs.NetworkInterfaceInfo =>
+  ({
+    address,
+    netmask: '255.255.255.0',
+    family: 'IPv4',
+    mac: HW,
+    internal: false,
+    cidr: `${address}/24`,
+    ...over,
+  }) as NodeOs.NetworkInterfaceInfo;
+
+/** An IPv6 adapter's address, as Node lists it. */
+const v6 = (address: string): NodeOs.NetworkInterfaceInfo => ({
+  address,
+  netmask: 'ffff:ffff:ffff:ffff::',
+  family: 'IPv6',
+  mac: HW,
+  internal: false,
+  cidr: `${address}/64`,
+  scopeid: 0,
+});
+
+const HALL = '192.168.1.10';
+
+/** The addresses with these adapters, in the order the computer lists them. */
+function withAdapters(adapters: Record<string, NodeOs.NetworkInterfaceInfo[]>): string[] {
+  nics.now = adapters;
+  return localInterfaceAddresses();
+}
+
+describe('the hall’s network first (NET-13)', () => {
+  it('puts the hall’s Wi-Fi first when a VPN is listed before it, and keeps the VPN’s after', () => {
+    // A Mac on a VPN: its tunnel has no hardware address and a /32.
+    const mac = withAdapters({
+      utun4: [v4('10.8.0.2', { mac: '00:00:00:00:00:00', netmask: '255.255.255.255' })],
+      en0: [v4(HALL)],
+    });
+    expect(mac).toEqual([HALL, '10.8.0.2']);
+    // A Windows PC: an OpenVPN adapter and Hyper-V's switch before its Wi-Fi.
+    const pc = withAdapters({
+      'ProtonVPN TUN': [v4('10.2.0.2')],
+      'vEthernet (Default Switch)': [v4('172.20.112.1', { netmask: '255.255.240.0' })],
+      'Wi-Fi': [v4(HALL)],
+    });
+    expect(pc[0]).toBe(HALL);
+    expect(pc).toHaveLength(3);
+  });
+
+  it('knows a VPN’s or a virtual machine’s adapter by its name alone', () => {
+    for (const name of [
+      'utun4',
+      'ipsec0',
+      'ppp0',
+      'tun0',
+      'tap0',
+      'wg0',
+      'ztks2aabbc',
+      'docker0',
+      'br-1a2b3c4d5e6f',
+      'virbr0',
+      'vEthernet (WSL)',
+      'vboxnet0',
+      'vmnet8',
+      'vnic0',
+      'bridge100',
+      'VirtualBox Host-Only Network',
+      'VMware Network Adapter VMnet1',
+      'ZeroTier One [8056c2e21c000001]',
+      'NordVPN',
+    ])
+      expect(withAdapters({ [name]: [v4('10.20.30.40')], en0: [v4(HALL)] })[0], name).toBe(HALL);
+  });
+
+  it('knows a tunnel by no hardware address, a point-to-point /32 or an address the computer gave itself', () => {
+    expect(
+      withAdapters({ en5: [v4('10.8.0.2', { mac: '00:00:00:00:00:00' })], en0: [v4(HALL)] })[0],
+      'no hardware address',
+    ).toBe(HALL);
+    expect(
+      withAdapters({ 'Ethernet 3': [v4('10.8.0.2', { netmask: '255.255.255.255' })], en0: [v4(HALL)] })[0],
+      'a /32',
+    ).toBe(HALL);
+    expect(
+      withAdapters({ en6: [v4('169.254.10.20', { netmask: '255.255.0.0' })], en0: [v4(HALL)] })[0],
+      '169.254.x.x',
+    ).toBe(HALL);
+  });
+
+  it('keeps IPv4 first, then the computer’s own order; a VPN’s IPv4 still before any IPv6', () => {
+    const listed = withAdapters({
+      utun4: [v4('10.8.0.2', { mac: '00:00:00:00:00:00' })],
+      en7: [v4('192.168.2.5'), v6('fd00::7')],
+      en0: [v6('fe80::1%en0'), v4(HALL)],
+    });
+    expect(listed).toEqual(['192.168.2.5', HALL, '10.8.0.2', 'fd00::7', 'fe80::1']);
+  });
+
+  it('lists a VPN’s address when it is the only one, and each address once; never loopback or the internet', () => {
+    expect(withAdapters({ utun4: [v4('10.8.0.2', { mac: '00:00:00:00:00:00' })] })).toEqual(['10.8.0.2']);
+    expect(
+      withAdapters({
+        lo0: [v4('127.0.0.1', { internal: true })],
+        en1: [v4('203.0.113.5')],
+        en0: [v4(HALL)],
+        bridge0: [v4(HALL)],
+      }),
+    ).toEqual([HALL]);
+  });
+});
