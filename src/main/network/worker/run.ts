@@ -1,4 +1,5 @@
 import { NetworkServer } from '../server';
+import { killAllLetGo } from '../../system/let-go';
 import type { FromNetworkWorker, ToNetworkWorker, WorkerAnswers, WorkerQuestion } from './protocol';
 
 /*
@@ -70,7 +71,10 @@ export function runNetworkWorker(
         });
         return;
       case 'stop':
+        // Stopped, it kills the children it let go and that have not gone (a preview stuck past its time) before
+        // main ends this process, so none outlives it (robust27 R27-1).
         void server.stop(message.reason).then(() => {
+          killAllLetGo();
           send({ type: 'stopped' });
         });
         return;
