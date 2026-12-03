@@ -1,7 +1,7 @@
 import { open, stat } from 'node:fs/promises';
 import { posix, win32 } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { isNetworkPath, mayLookAt } from '../import/media-resolver';
+import { isNetworkPath, mayLookAt, shareOf } from '../import/media-resolver';
 import type { ImportItemReport } from '../../shared/import';
 import { itemsMadeBy } from '../../shared/import-items';
 import type { M3uNotTaken } from '../../shared/m3u';
@@ -87,8 +87,8 @@ export function parseM3u(text: string, file: string): M3uRead {
     const found = Array.from(line).some((character) => character.charCodeAt(0) < 32)
       ? null
       : localPath(line, file);
-    // Nor one in a folder macOS mounts from another computer, outside the playlist's own (sec27c SHOULD-2).
-    const path = found !== null && mayLookAt(found, [folder]) ? found : null;
+    // Nor one in a folder macOS mounts from another computer, outside the playlist's own share (sec27c SHOULD-2, O19 A).
+    const path = found !== null && mayLookAt(found, [shareOf(folder)]) ? found : null;
     if (path === null)
       out.notTaken.push({
         entry: line,

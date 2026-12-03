@@ -106,6 +106,23 @@ export function isAutomountPath(path: string): boolean {
 }
 
 /**
+ * The share an opened folder is on, when it is in a folder macOS mounts from another computer (isAutomountPath):
+ * /net/<host>/<share> (automount's -hosts map) or /Network/Servers/<host>/<share> (its -fstab servers), in the
+ * folder's own case. Every folder on that share counts as opened (the owner's O19 A): its mount is already open. Any
+ * other folder is only itself: one above a share's, another /Network folder, a relative one, a local one, a share's
+ * path (isNetworkPath).
+ */
+export function shareOf(folder: string): string {
+  if (!/^[\\/]/u.test(folder) || !isAutomountPath(folder)) return folder;
+  const steps = posix
+    .resolve(folder.replaceAll('\\', '/'))
+    .split('/')
+    .filter((step) => step !== '');
+  const depth = /^net$/iu.test(steps[0] ?? '') ? 3 : /^servers$/iu.test(steps[1] ?? '') ? 4 : 0;
+  return depth > 0 && steps.length >= depth ? `/${steps.slice(0, depth).join('/')}` : folder;
+}
+
+/**
  * Whether a path a document names may be looked at here, by a stat or a realpath (sec27c SHOULD-2): never another
  * computer's (isNetworkPath), nor, on macOS and Linux, one in a folder mounted from another computer when it is
  * opened (isAutomountPath), which looking at would mount or wait on, unless it is inside one of `opened`: a folder
