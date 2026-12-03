@@ -550,6 +550,5 @@ export interface RecordedPastFade {
  */
 export function recordedPastFade(recordedMs: number, fadeEnd: number, liveAskedAt: number): RecordedPastFade {
   const needsMs = fadeEnd - liveAskedAt + RECORDED_PAST_FADE_MS;
-  // RED (pcmtime's tail): End stream waits for nothing, as today: any recording counts.
-  return { recordedMs, needsMs, covered: true };
+  return { recordedMs, needsMs, covered: recordedMs >= needsMs };
 }
