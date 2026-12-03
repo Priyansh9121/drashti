@@ -308,6 +308,48 @@ describe('a download’s .part, never written through a link (sec27c SHOULD-4)',
     arrived(o.dest);
   });
 
+  // reviewer27 NIT-2: the fresh start removes a .part bigger than the update before it makes a new one. POSIX
+  // removes a read-only file's name whatever its mode, so only windows-latest gives the system's own answer here:
+  // the update arrives, or that download ends 'disk' and the next one arrives.
+  it('starts afresh over a read-only .part bigger than the update: it arrives, or the next download does', async () => {
+    const asked: (string | undefined)[] = [];
+    const o = options(new Response(null), { fetch: server(asked) });
+    const part = `${o.dest}.part`;
+    writeFileSync(part, Buffer.alloc(body.length + 500, 3));
+    chmodSync(part, 0o444);
+    const first = await ended(downloadFile(o));
+    if (first !== 'arrived') {
+      expect(first).toBe('disk');
+      expect(await ended(downloadFile(o)), 'the next download').toBe('arrived');
+    }
+    expect(asked[0]).toBeUndefined();
+    arrived(o.dest);
+  });
+
+  // reviewer27 NIT-2, on every system: the fresh start's removal refused (as Windows may refuse it for a read-only
+  // file) is not left to fail every download the same way: the name goes as after any disk failure.
+  it('lets go of a .part the fresh start could not remove, so the next download starts afresh', async () => {
+    const asked: (string | undefined)[] = [];
+    const o = options(new Response(null), { fetch: server(asked) });
+    const part = `${o.dest}.part`;
+    writeFileSync(part, Buffer.alloc(body.length + 500, 3));
+    const fs = await vi.importActual<typeof NodeFs>('node:fs');
+    vi.mocked(rmSync).mockImplementation((path, options) => {
+      if (path === part && fs.existsSync(part))
+        throw Object.assign(new Error('placeholder: not removed'), { code: 'EPERM' });
+      fs.rmSync(path, options);
+    });
+    try {
+      expect(await ended(downloadFile(o))).toBe('disk');
+      expect(existsSync(part), 'the .part went').toBe(false);
+      expect(await ended(downloadFile(o)), 'the next download').toBe('arrived');
+      expect(asked).toEqual([undefined, undefined]);
+      arrived(o.dest);
+    } finally {
+      vi.mocked(rmSync).mockReset();
+    }
+  });
+
   // Lead review NIT-A2: a pipe put in the .part's place would hold Main until something read it, the open being
   // synchronous. A real pipe would hold the test the same way, so the row asks how the .part is opened.
   it('opens the .part carried on from without following a link or waiting on a pipe', async () => {
