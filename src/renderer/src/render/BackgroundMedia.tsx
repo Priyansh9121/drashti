@@ -49,7 +49,7 @@ import { NO_FIRST_FRAME, NO_START_IN_TIME } from '../../../shared/no-picture';
 import { SHAPED_PLACE, shapedVideoStyle, shapeFor, useVideoShapes } from './video-shape';
 import { type CrossfadeClock, crossfadeClock, crossfadeOf, pictureEase } from './picture-fade';
 import { quietEndOfWait, untilPresented } from './present-wait';
-import { holdsStill } from './still-copy';
+import { cueStillPending, holdsStill } from './still-copy';
 import { watchSlowVideo } from './slow-video-watch';
 import { useEngine } from '../engine/engine-store';
 
@@ -149,7 +149,7 @@ function VideoSlot({
       const shown = useEngine.getState().state?.layers.background;
       const now = holdsStill({
         preview: true,
-        cued: layer.cueId !== undefined,
+        cued: cueStillPending(layer.cueId),
         onScreens: shown?.kind === 'media' && shown.mediaId === mediaId,
         width: v.videoWidth,
         height: v.videoHeight,

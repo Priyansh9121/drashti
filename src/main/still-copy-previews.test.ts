@@ -85,6 +85,9 @@ describe("the still copy's preview flag (s60-video4k2)", () => {
     expect(background).toMatch(/preview=\{cueStartFirst\}/u);
     // Its slot tells it whether it leaves (mount S1): a held copy stays held through a dissolve or crossfade.
     expect(background).toMatch(/leaving=\{slot === leaving\}/u);
+    // A 4K put up with Cue then Go is a cued picture only until its start was shown on this page (B1).
+    expect(background).toMatch(/cued: cueStillPending\(layer\.cueId\),/u);
+    expect(background).not.toMatch(/cued: layer\.cueId !== undefined/u);
     const askers = sources.filter((f) => /\bholdsStill\(/u.test(f.source)).map((f) => f.path);
     expect(askers).toEqual(['render/BackgroundMedia.tsx']);
   });

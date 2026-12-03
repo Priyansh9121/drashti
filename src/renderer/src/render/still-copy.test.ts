@@ -1,6 +1,8 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import type { ScreenGroupConfig, ScreenRole, ScreensSnapshot, ScreenState } from '../../../shared/screens';
+import { cueGaveUp, cueShown, cueStarted } from './cue-started';
 import {
+  cueStillPending,
   holdsStill,
   isLargePicture,
   LARGE_PICTURE_PIXELS,
@@ -192,5 +194,31 @@ describe('an operator preview held still while its picture leaves (mount S1)', (
       holdsStill({ ...leaving, held: true, preview: false }),
       'never a screen, the stage, the stream',
     ).toBe(false);
+  });
+});
+
+describe('a 4K put up with Cue then Go: held once its start was shown, not before (B1)', () => {
+  /** A preview's copy of a 4K the screens here show; only whether it is still a cued picture differs. */
+  const shown = { preview: true, onScreens: true, width: 3840, height: 2160, showingHere: true };
+  it('is a cued picture until its first moving frame after Go is shown on this page, then held as one put up directly', () => {
+    const cueId = 'b1-cue-shown';
+    expect(cueStillPending(cueId), 'cued, before Go').toBe(true);
+    expect(holdsStill({ ...shown, cued: cueStillPending(cueId) })).toBe(false);
+    cueStarted(cueId);
+    expect(cueStillPending(cueId), 'its rate set at Go: still the cued picture').toBe(true);
+    expect(holdsStill({ ...shown, cued: cueStillPending(cueId) })).toBe(false);
+    cueShown(cueId);
+    expect(cueStillPending(cueId), 'its start shown').toBe(false);
+    expect(holdsStill({ ...shown, cued: cueStillPending(cueId) })).toBe(true);
+    expect(cueStillPending('b1-cue-other'), "another cue's start is not this one's").toBe(true);
+  });
+  it('one whose start is never shown (its wait gave up) stays a cued picture and plays; no cue is no cued picture', () => {
+    const cueId = 'b1-cue-gave-up';
+    cueStarted(cueId);
+    cueGaveUp(cueId);
+    expect(cueStillPending(cueId)).toBe(true);
+    expect(holdsStill({ ...shown, cued: cueStillPending(cueId) })).toBe(false);
+    expect(cueStillPending(undefined)).toBe(false);
+    expect(holdsStill({ ...shown, cued: cueStillPending(undefined) })).toBe(true);
   });
 });
