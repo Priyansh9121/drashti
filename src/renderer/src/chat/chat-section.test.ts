@@ -171,8 +171,12 @@ describe('Remove all chat phones (O4 NET-10 C, the owner’s words)', () => {
     expect(tag(none, 'chat-remove-all-slot')).toContain('h-7');
   });
 
-  it('is never in Simple Mode, nor while the people are folded', () => {
-    expect(render({ operateOnly: true })).not.toContain('chat-remove-all');
+  it('is never in Simple Mode, where Remove… still takes one chat phone, nor while the people are folded', () => {
+    const simple = render({ operateOnly: true });
+    expect(simple).not.toContain('chat-remove-all');
+    expect(simple, 'Remove… of one chat phone').toContain(
+      'aria-label="Remove Placeholder Sender from the chat"',
+    );
     expect(render({ peopleOpen: false })).not.toContain('chat-remove-all');
   });
 

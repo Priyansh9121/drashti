@@ -24,9 +24,14 @@ describe('the chat in Simple Mode', () => {
       expect(SIMPLE_MODE_LOCKED, channel).not.toContain(channel);
   });
 
-  it('locks Remove all chat phones, as Clear chat (O4 NET-10 C: Pro Mode’s)', () => {
+  it('locks Remove all chat phones, as Clear chat, while removing one chat phone stays open (O4 NET-10 C: Pro Mode’s)', () => {
     expect(IPC.chat.removeChatPhones).toBe('chat:remove-chat-phones');
     expect(SIMPLE_MODE_LOCKED).toContain(IPC.chat.removeChatPhones);
+    expect(SIMPLE_MODE_LOCKED, 'removing one chat phone').not.toContain(IPC.chat.remove);
+    expect(
+      SIMPLE_MODE_BOUNDED.get(IPC.chat.remove)?.(['chat-phone-1'], scope(['chat-phone-1'])),
+      'removing one chat phone',
+    ).toBe(true);
   });
 
   it('removes a chat phone, never another device (the lock fails closed without the chat’s phones)', () => {
