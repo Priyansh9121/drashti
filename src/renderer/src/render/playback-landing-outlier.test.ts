@@ -255,9 +255,10 @@ describe('one landing far slower than the picture’s own (V02, review S1 of s60
     v.slow.push(5000, 5000);
     s.sendTo(32_500);
     run(30_000);
-    expect(Math.abs(s.offset()), `${s.offset().toFixed(3)} s off 30 s after the first slow landings`).toBeLessThan(
-      2 / 30,
-    );
+    expect(
+      Math.abs(s.offset()),
+      `${s.offset().toFixed(3)} s off 30 s after the first slow landings`,
+    ).toBeLessThan(2 / 30);
     // Three moves near a keyframe, each landing at once: the slow landings are no longer among the landings kept.
     for (const toMs of [20_000, 25_000, 30_000]) {
       s.sendTo(toMs);
@@ -269,9 +270,10 @@ describe('one landing far slower than the picture’s own (V02, review S1 of s60
     s.sendTo(40_000);
     run(30_000);
     expect(v.seeks - seeks, 'the jump it was sent by, then speed (before U15: one more, 5 s still)').toBe(1);
-    expect(Math.abs(s.offset()), `${s.offset().toFixed(3)} s off 30 s after the slow landing alone`).toBeLessThan(
-      2 / 30,
-    );
+    expect(
+      Math.abs(s.offset()),
+      `${s.offset().toFixed(3)} s off 30 s after the slow landing alone`,
+    ).toBeLessThan(2 / 30);
     s.stop();
   });
 });
