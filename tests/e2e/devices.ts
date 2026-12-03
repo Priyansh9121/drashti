@@ -3,6 +3,7 @@ import { chromium, devices, expect, webkit } from '@playwright/test';
 import { request } from 'node:http';
 import type { DeviceKind } from '../../src/shared/network';
 import type { PageGlobals } from './helpers';
+import { inTime } from './in-time';
 import { freePort } from './stream-helpers';
 
 /*
@@ -18,13 +19,16 @@ export const NETWORK_ENV = { DRASHTI_TEST_NETWORK_LOCAL: '1' };
 /** Turn the app's network on, on a free port; its base address. */
 export async function networkOn(win: Page): Promise<{ port: number; base: string }> {
   const port = await freePort();
-  await win.evaluate(async (p) => {
-    const d = (globalThis as PageGlobals).drashti;
-    const set = await d.network.setPort(p);
-    if (!set.ok) throw new Error(set.message);
-    const on = await d.network.setOn(true);
-    if (!on.ok) throw new Error(on.message);
-  }, port);
+  await inTime(
+    'the network turned on in the window',
+    win.evaluate(async (p) => {
+      const d = (globalThis as PageGlobals).drashti;
+      const set = await d.network.setPort(p);
+      if (!set.ok) throw new Error(set.message);
+      const on = await d.network.setOn(true);
+      if (!on.ok) throw new Error(on.message);
+    }, port),
+  );
   await expect
     .poll(() => win.evaluate(async () => (await (globalThis as PageGlobals).drashti.network.status()).state))
     .toBe('listening');
@@ -33,13 +37,16 @@ export async function networkOn(win: Page): Promise<{ port: number; base: string
 
 /** A pairing code from the operator window. */
 export function pairingCode(win: Page, kind: DeviceKind, name: string): Promise<string> {
-  return win.evaluate(
-    async ({ kind, name }) => {
-      const r = await (globalThis as PageGlobals).drashti.network.startPairing(kind, name);
-      if (!r.ok || !r.status.pairing) throw new Error(r.ok ? 'no code' : r.message);
-      return r.status.pairing.code;
-    },
-    { kind, name },
+  return inTime(
+    'a pairing code from the window',
+    win.evaluate(
+      async ({ kind, name }) => {
+        const r = await (globalThis as PageGlobals).drashti.network.startPairing(kind, name);
+        if (!r.ok || !r.status.pairing) throw new Error(r.ok ? 'no code' : r.message);
+        return r.status.pairing.code;
+      },
+      { kind, name },
+    ),
   );
 }
 
@@ -56,10 +63,21 @@ export interface Device {
   close(): Promise<void>;
 }
 
-/** A browser as a phone (or the named device). axe is injected into pages, so their CSP is bypassed for it. */
-export async function device(engine: Engine, name: string = PHONE[engine]): Promise<Device> {
+/**
+ * A browser as a phone (or the named device). axe is injected into pages, so their CSP is bypassed for it. A browser a
+ * test launches itself has no limit on its pages' actions and navigations, so a step that can never happen would wait
+ * until the test's own timeout with nothing named (pairsafe27 858-A): its pages get Playwright's usual 30 s, for their
+ * actions `actionMs` instead when given (navigations keep their 30 s).
+ */
+export async function device(
+  engine: Engine,
+  name: string = PHONE[engine],
+  actionMs = 30_000,
+): Promise<Device> {
   const browser = await (engine === 'webkit' ? webkit : chromium).launch();
   const context = await browser.newContext({ ...devices[name], bypassCSP: true });
+  context.setDefaultTimeout(actionMs);
+  context.setDefaultNavigationTimeout(30_000);
   const page = await context.newPage();
   return {
     browser,
@@ -72,10 +90,29 @@ export async function device(engine: Engine, name: string = PHONE[engine]): Prom
   };
 }
 
-/** Pair a device's page through the QR code's address; it ends on its own page. */
+/**
+ * Pair a device's page through the QR code's address; it ends on its own page. A pairing the pair page refuses (its
+ * alert: a wrong code, "Drashti is busy") fails at once in the page's own words, not when the test runs out of time
+ * (pairsafe27 858-A).
+ */
 export async function pairByQr(page: Page, base: string, code: string, path: string): Promise<void> {
+  const target = `${base}${path}`;
   await page.goto(`${base}/pair#c=${code}`);
-  await page.waitForURL(`${base}${path}`);
+  const alert = page.getByRole('alert');
+  const arrived = (async () => {
+    await page.waitForURL(target, { waitUntil: 'commit', timeout: 20_000 });
+    return 'arrived' as const;
+  })();
+  const refused = (async () => {
+    await alert.waitFor({ state: 'visible', timeout: 20_000 });
+    return 'refused' as const;
+  })();
+  // Whichever does not happen ends by its own limit, with nothing waiting on it.
+  arrived.catch(() => undefined);
+  refused.catch(() => undefined);
+  if ((await Promise.race([arrived, refused])) === 'refused')
+    throw new Error(`Pairing was refused: ${await alert.innerText()}`);
+  await page.waitForURL(target, { timeout: 20_000 });
 }
 
 /** A request to the app's API on this computer, as a script would make it; the status and the JSON answer. */

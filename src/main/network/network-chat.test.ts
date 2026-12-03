@@ -1,13 +1,13 @@
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { CHAT_INVITE_TTL_MS, CHAT_OPERATOR_ID, CHAT_PEOPLE_MAX, CHAT_REFUSAL } from '../../shared/chat';
 import { ENGINE_STATE_VERSION, initialEngineState } from '../../shared/engine/state';
 import { IPC, type InvokeChannel } from '../../shared/ipc';
 import { SIMPLE_MODE_REFUSAL } from '../../shared/mode';
 import type { NetworkStatus } from '../../shared/network';
-import type { DeviceOp } from '../../shared/network-api';
+import type { DeviceOp, PairAnswer } from '../../shared/network-api';
 import { PHONE_REFUSAL } from '../../shared/phone-rule';
 import { ChatService } from '../chat/chat-service';
 import { ChatStore } from '../chat/chat-store';
@@ -233,6 +233,72 @@ describe('the Chat QR', () => {
     const code = invite(service);
     letIn.now = false;
     expect(service.pair(code, PHONE)).toMatchObject({ ok: false, status: 503 });
+  });
+});
+
+describe('Remove all chat phones (O4 NET-10 C)', () => {
+  it('unpairs every chat phone at once, told once; a Remote and the day’s messages stay', () => {
+    const { service, devices, ask, listen, lastDevices, sent, logs, chatChanges } = setup();
+    listen();
+    const code = invite(service);
+    const named = scan(service, code).device;
+    const unnamed = scan(service, code, '10.0.6.2').device;
+    ask(named.id, 'chat.name', { name: 'Person 1' });
+    const remote = service.pairForCheck('remote', 'Placeholder phone').id;
+    ask(remote, 'chat.name', { name: 'Person 3' });
+    ask(remote, 'chat.send', { text: 'Placeholder words' });
+    sent.length = 0;
+    const changes = chatChanges();
+    const removed = service.removeChatPhones();
+    // Told once, the cut-off first (as one Remove's order): the network's process, then the people.
+    const told = sent.flatMap((m) =>
+      m.type === 'devices' ? ['devices'] : m.type === 'chat' ? [`chat:${m.event.kind}`] : [],
+    );
+    expect(told).toEqual(['devices', 'chat:people']);
+    expect(chatChanges()).toBe(changes + 1);
+    if (!removed.ok) throw new Error(removed.message);
+    expect(removed.view.members.map((m) => m.id)).toEqual([remote]);
+    for (const phone of [named, unnamed]) {
+      expect(
+        lastDevices().some((d) => d.id === phone.id),
+        phone.name,
+      ).toBe(false);
+      expect(ask(phone.id, 'chat').status, phone.name).toBe(401);
+    }
+    expect(lastDevices().some((d) => d.id === remote)).toBe(true);
+    expect(devices.get(remote)).not.toBeNull();
+    expect(ask(remote, 'chat').status).toBe(200);
+    expect(service.chatView().people.map((p) => p.id)).toEqual([CHAT_OPERATOR_ID, remote]);
+    expect(service.chatView().messages.map((m) => m.text)).toEqual(['Placeholder words']);
+    expect(logs).toContain('Chat: all chat phones were removed');
+  });
+
+  it('with no chat phone, changes nothing and tells no one', () => {
+    const { service, devices, listen, sent, logs, chatChanges } = setup();
+    listen();
+    const remote = service.pairForCheck('remote', 'Placeholder phone').id;
+    sent.length = 0;
+    const changes = chatChanges();
+    expect(service.removeChatPhones()).toMatchObject({ ok: true, view: { members: [] } });
+    expect(sent.filter((m) => m.type === 'devices' || m.type === 'chat')).toEqual([]);
+    expect(chatChanges()).toBe(changes);
+    expect(devices.get(remote)).not.toBeNull();
+    expect(logs).not.toContain('Chat: all chat phones were removed');
+  });
+
+  it('gives the day’s places back: the Chat QR stays, and a phone that scans it again joins', () => {
+    const { service, clock } = setup();
+    const code = invite(service);
+    for (let i = 0; i < CHAT_PEOPLE_MAX; i++) {
+      scan(service, code, `10.0.1.${String(i)}`);
+      clock.t += 1000;
+    }
+    expect(service.pair(code, PHONE)).toEqual({ ok: false, status: 409, message: CHAT_REFUSAL.full });
+    expect(service.removeChatPhones()).toMatchObject({ ok: true });
+    // The owner's words: "They’ll need to scan the Chat QR again to rejoin."
+    expect(service.status().chatInvite?.code).toBe(code);
+    clock.t += 1000;
+    expect(scan(service, code, '10.0.1.0').device.kind).toBe('chat');
   });
 });
 
@@ -557,5 +623,29 @@ describe('security NET-5 (alpha.27, X15): a wrong code counts against the offere
     // The Chat QR the hall was shown is still shown, and a phone that scans it still joins.
     expect(service.status().chatInvite?.code).toBe(code);
     expect(scan(service, code, '10.0.5.200').device.kind).toBe('chat');
+  });
+});
+
+describe('a chat phone the network worker gave up on (pairsafe27 858-B)', () => {
+  it('is undone, and the pairing code offered beside the Chat QR is not offered again: the phone used none', async () => {
+    const { service, chat, sent, listen, fromWorker } = setup();
+    listen();
+    const code = invite(service);
+    const offered = service.startPairing('remote', 'Placeholder phone');
+    if (!offered.ok || !offered.status.pairing) throw new Error('no code');
+    fromWorker({ type: 'ask', id: 81, question: { kind: 'pair', code, address: PHONE } });
+    await vi.waitFor(() => {
+      expect(sent.filter((m) => m.type === 'answer')).toHaveLength(1);
+    });
+    const answer = sent.find((m) => m.type === 'answer');
+    const paired = answer?.type === 'answer' ? (answer.answer as PairAnswer) : null;
+    if (!paired?.ok) throw new Error('not paired');
+    expect(paired.device.kind).toBe('chat');
+    expect(chat.device(paired.device.id), 'the chat phone, paired').not.toBeNull();
+    // The operator takes the pairing code back before the worker's give-up arrives.
+    service.cancelPairing();
+    fromWorker({ type: 'gave-up', id: 81 });
+    expect(chat.device(paired.device.id), 'the chat phone whose token nobody holds').toBeNull();
+    expect(service.status().pairing, 'the code the operator took back stays taken back').toBeNull();
   });
 });

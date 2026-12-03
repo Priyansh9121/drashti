@@ -655,6 +655,7 @@ const bridge: DrashtiBridge = {
     send: (text) => invoke(IPC.chat.send, text),
     clear: () => invoke(IPC.chat.clear),
     remove: (personId) => invoke(IPC.chat.remove, personId),
+    removeChatPhones: () => invoke(IPC.chat.removeChatPhones),
     invite: () => invoke(IPC.chat.invite),
     endInvite: () => invoke(IPC.chat.endInvite),
   },

@@ -4,7 +4,8 @@ import { describe, expect, it } from 'vitest';
 import type { ChatOperatorView } from '../../../shared/chat';
 import { CHAT_OPERATOR_ID, CHAT_OPERATOR_NAME } from '../../../shared/chat';
 import { REPORT_PRIVATE_ATTR } from '../../../shared/report-private';
-import { type ChatContentsProps, ChatContentsView } from './ChatSection';
+import { type ChatContentsProps, ChatContentsView, ChatPeople } from './ChatSection';
+import { REMOVE_ALL_WORDS } from './chat-view';
 
 /*
  * The operator's Chat section's open part (QA23-CHAT-1): the day's messages, the text box and the people, with Remove…
@@ -142,5 +143,69 @@ describe('the Chat section’s open part', () => {
     const simple = render({ view: { ...VIEW, reachable: false }, networkOn: false, operateOnly: true });
     expect(simple).toContain('Phones cannot reach the chat now.');
     expect(simple).not.toContain('turn on');
+  });
+});
+
+describe('Remove all chat phones (O4 NET-10 C, the owner’s words)', () => {
+  // An element's opening tag, by its test id (its class comes before the id in the markup).
+  const tag = (html: string, id: string) =>
+    new RegExp(`<[a-z]+[^>]*data-testid="${id}"[^>]*>`, 'u').exec(html)?.[0] ?? '';
+  const remoteOnly = VIEW.members.filter((m) => m.kind === 'remote');
+
+  it('keeps the owner’s words', () => {
+    expect(REMOVE_ALL_WORDS).toEqual({
+      button: 'Remove all chat phones',
+      question: 'Remove all chat phones?',
+      detail: 'They’ll need to scan the Chat QR again to rejoin.',
+      done: 'All chat phones removed.',
+    });
+  });
+
+  it('is offered in Pro Mode while a chat phone is in, in a line of one height with it or without', () => {
+    const html = render();
+    expect(html).toContain('data-testid="chat-remove-all"');
+    expect(html).toContain('Remove all chat phones');
+    const none = render({ view: { ...VIEW, members: remoteOnly } });
+    expect(none).not.toContain('data-testid="chat-remove-all"');
+    expect(tag(html, 'chat-remove-all-slot')).toContain('h-7');
+    expect(tag(none, 'chat-remove-all-slot')).toContain('h-7');
+  });
+
+  it('is never in Simple Mode, where Remove… still takes one chat phone, nor while the people are folded', () => {
+    const simple = render({ operateOnly: true });
+    expect(simple).not.toContain('chat-remove-all');
+    expect(simple, 'Remove… of one chat phone').toContain(
+      'aria-label="Remove Placeholder Sender from the chat"',
+    );
+    expect(render({ peopleOpen: false })).not.toContain('chat-remove-all');
+  });
+
+  it('says it is done where it was, until a chat phone joins again', () => {
+    const people = (members: ChatOperatorView['members'], removedAll: boolean) =>
+      renderToStaticMarkup(
+        createElement(ChatPeople, {
+          members,
+          open: true,
+          onOpen: () => undefined,
+          canRemove: () => true,
+          onRemove: () => undefined,
+          onRemoveAll: () => undefined,
+          removedAll,
+        }),
+      );
+    const done = people(remoteOnly, true);
+    expect(done).toContain('All chat phones removed.');
+    expect(tag(done, 'chat-removed-all')).toContain('role="status"');
+    expect(done).not.toContain('data-testid="chat-remove-all"');
+    // Everyone gone: still said, as "No one is in the chat yet." is.
+    expect(people([], true)).toContain('All chat phones removed.');
+    // A chat phone joins again: the button is back and the line empty (the status is there all along, for a
+    // screen reader).
+    const again = people(VIEW.members, true);
+    expect(again).toContain('data-testid="chat-remove-all"');
+    expect(again).not.toContain('All chat phones removed.');
+    expect(tag(again, 'chat-removed-all')).toContain('role="status"');
+    // Not removed by it: nothing said.
+    expect(people(remoteOnly, false)).not.toContain('All chat phones removed.');
   });
 });

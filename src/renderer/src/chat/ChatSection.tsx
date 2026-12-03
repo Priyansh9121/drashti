@@ -25,7 +25,7 @@ import {
   useChat,
   useChatUnread,
 } from './chat-store';
-import { chatRows, composerCheck, composerKey, unreadWords } from './chat-view';
+import { chatRows, composerCheck, composerKey, REMOVE_ALL_WORDS, unreadWords } from './chat-view';
 
 /*
  * The operator window's Chat section (alpha.23, QA23-CHAT-1; the owner: "a few people scan and a group is created,
@@ -58,13 +58,15 @@ const KIND_WORDS: Record<ChatMember['kind'], string> = {
   chat: 'Chat only',
 };
 
-/** The people in the chat, each with Remove… in Pro Mode. */
+/** The people in the chat, each with Remove… in Pro Mode, and Remove all chat phones there (O4 NET-10 C). */
 export function ChatPeople({
   members,
   open,
   onOpen,
   canRemove,
   onRemove,
+  onRemoveAll,
+  removedAll = false,
 }: {
   members: readonly ChatMember[];
   open: boolean;
@@ -72,8 +74,13 @@ export function ChatPeople({
   /** Whether this window may remove that person (Simple Mode: a chat phone only). */
   canRemove: (member: ChatMember) => boolean;
   onRemove: (member: ChatMember) => void;
+  /** Remove all chat phones, asked first: Pro Mode's, as Clear chat (none in Simple Mode). */
+  onRemoveAll?: () => void;
+  /** Every chat phone was just removed by it: said where it was, until a chat phone joins again. */
+  removedAll?: boolean;
 }) {
   const [list, scrolls] = useScrolls();
+  const chatPhones = members.some((m) => m.kind === 'chat');
   return (
     <div className="space-y-1.5" data-testid="chat-people">
       <button
@@ -86,6 +93,26 @@ export function ChatPeople({
         {open ? <ChevronDown size={14} aria-hidden="true" /> : <ChevronRight size={14} aria-hidden="true" />}
         {`People in the chat (${String(members.length)})`}
       </button>
+      {open && onRemoveAll && (
+        // A line of one height with the button or without it, so nothing under it moves (a22-review-chat O-S1).
+        <div className="flex h-7 items-center gap-2" data-testid="chat-remove-all-slot">
+          {chatPhones && (
+            <Button
+              variant="ghost"
+              size="sm"
+              icon={Trash2}
+              onClick={onRemoveAll}
+              data-testid="chat-remove-all"
+            >
+              {REMOVE_ALL_WORDS.button}
+            </Button>
+          )}
+          {/* There all along, so a screen reader hears it once it says something. */}
+          <p role="status" className="text-xs text-muted" data-testid="chat-removed-all">
+            {removedAll && !chatPhones ? REMOVE_ALL_WORDS.done : ''}
+          </p>
+        </div>
+      )}
       {open &&
         (members.length === 0 ? (
           <p className="text-xs text-muted">No one is in the chat yet.</p>
@@ -317,6 +344,9 @@ export function ChatContentsView({
   onPeopleOpen,
 }: ChatContentsProps) {
   const [removing, setRemoving] = useState<ChatMember | null>(null);
+  const [removingAll, setRemovingAll] = useState(false);
+  // Remove all chat phones done (O4 NET-10 C): ChatPeople says so while no chat phone is in.
+  const [removedAll, setRemovedAll] = useState(false);
   return (
     <div {...PRIVATE} className="space-y-2" data-testid="chat-contents">
       {view === null ? (
@@ -356,7 +386,34 @@ export function ChatContentsView({
               clearChatError();
               setRemoving(m);
             }}
+            // Pro Mode's only, as Clear chat (Main locks it in Simple Mode too).
+            onRemoveAll={
+              operateOnly
+                ? undefined
+                : () => {
+                    clearChatError();
+                    setRemovingAll(true);
+                  }
+            }
+            removedAll={removedAll}
           />
+          {removingAll && (
+            <ConfirmDialog
+              title={REMOVE_ALL_WORDS.question}
+              confirmLabel={REMOVE_ALL_WORDS.button}
+              onCancel={() => setRemovingAll(false)}
+              onConfirm={() => {
+                setRemovingAll(false);
+                // Every chat phone unpaired and cut off at once (Main); then said done where the button was.
+                void chatAction((chat) => chat.removeChatPhones()).then((result) => {
+                  if (result.ok) setRemovedAll(true);
+                });
+              }}
+              testId="chat-remove-all-confirm"
+            >
+              <p>{REMOVE_ALL_WORDS.detail}</p>
+            </ConfirmDialog>
+          )}
           {removing && (
             <ConfirmDialog
               // Its name in the words below, marked private, never in the title (which is the dialog's name too).

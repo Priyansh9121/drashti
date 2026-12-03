@@ -225,9 +225,11 @@ export const SIMPLE_MODE_LOCKED: readonly InvokeChannel[] = [
   // Session 54: whether phones may add files, and which playlists they see, are Pro Mode's.
   IPC.network.setAddFiles,
   // The chat (alpha.23): Clear chat and showing the Chat QR are Pro Mode's. Stopping the Chat QR is never refused, and
-  // removing a chat phone is bounded below (review S5: neither touches the screens).
+  // removing a chat phone is bounded below (review S5: neither touches the screens). Remove all chat phones (O4 NET-10
+  // C) is Pro Mode's, as Clear chat.
   IPC.chat.clear,
   IPC.chat.invite,
+  IPC.chat.removeChatPhones,
   IPC.playlists.share,
   // Output nodes (Session 13): Simple Mode sees the dashboard and Identify, and changes nothing:
   // no pairing, removing, renaming, assigning, copying everything or reloading an output.
