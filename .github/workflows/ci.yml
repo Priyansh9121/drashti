@@ -384,8 +384,11 @@ jobs:
           '@
           $flag = $null
           $job = $null
+          # Type only, as every other catch here: a parse error's message quotes script text, and anything else that
+          # reaches this catch could carry a path. (Calling Redact here would not do: a parse error leaves it undefined,
+          # and a failure inside this catch would fail the step before pnpm test runs.)
           try { . ([scriptblock]::Create($samplerStart)) } catch {
-            "sampler: not started ($($_.Exception.GetType().Name): $("$($_.Exception.Message)".Split([char]10)[0]))"
+            "sampler: not started ($($_.Exception.GetType().Name))"
           }
           pnpm test
           $code = $LASTEXITCODE
