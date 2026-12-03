@@ -93,7 +93,7 @@ const picture = () => ({ kind: 'video' as const, data: new Uint8Array(16 * 16 * 
 let pipeline: StreamPipeline | null = null;
 let dir = '';
 const made: ExitFirstChild[] = [];
-afterEach(() => {
+afterEach(async () => {
   pipeline?.stop();
   pipeline = null;
   for (const c of made.splice(0)) {
@@ -103,8 +103,15 @@ afterEach(() => {
   spawn.mockReset();
   for (const letGo of disk.held.splice(0)) letGo();
   disk.slow = false;
-  files.length = 0;
   vi.useRealTimers();
+  // A file ended closes a moment later, and Windows removes no folder while a file in it is still open (ENOTEMPTY,
+  // T5 on CI's Windows): the folder goes once every file in it has closed.
+  await Promise.all(
+    files
+      .splice(0)
+      .filter((file) => !file.closed)
+      .map((file) => new Promise((resolve) => file.once('close', resolve))),
+  );
   if (dir) rmSync(dir, { recursive: true, force: true });
   dir = '';
 });
