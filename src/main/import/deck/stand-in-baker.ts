@@ -208,6 +208,13 @@ export async function standInMovie(
     const code = await ended;
     if (signal?.aborted) throw new Error('stopped');
     if (code !== 0) throw new Error(`The stand-in could not make the movie: ${stderr.trim()}`);
+  } catch (error) {
+    // A frame that cannot be drawn or written: FFmpeg, waiting for the rest, is killed, and the stand-in fails once it
+    // has gone, not leaving it running with the movie open (n-splitter-fd-sweep, n4-stream-errors). Once it has ended
+    // (the two throws above), the kill does nothing.
+    stop();
+    await ended;
+    throw error;
   } finally {
     signal?.removeEventListener('abort', stop);
   }

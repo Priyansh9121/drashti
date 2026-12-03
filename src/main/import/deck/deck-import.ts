@@ -91,22 +91,28 @@ export async function takeParts(
 }
 
 /**
+ * Windows' devices (links/names.ts RESERVED): a file named one, in any case, whatever follows its first dot and with any
+ * spaces before that dot, is the device and not a file (a deck's video written to "CON.mp4" goes to the console).
+ */
+const DEVICE = /^(?:con|prn|aux|nul|com[0-9¹²³]|lpt[0-9¹²³]) *(?:\.|$)/iu;
+
+/**
  * A name for a file that is safe on every disk, from a shape's name and the part's own extension. The fallback (the
  * operator's deck's name and the part's kind) is made safe and cut the same way, for a shape's name may clean to
  * nothing ("?"), and a deck's name may be long (hardening's NIT-1 on deckcap-names). The extension is kept as Drashti
  * keeps one (MEDIA_EXT_PATTERN): its letters and digits up to the first other character, at most 8, ".bin" when none.
  * A part is named as the deck's zip likes, so ".mp4:x" would be a hidden stream on Windows (hardening, deckcap-long).
+ * A name that is one of Windows' devices before its first dot (DEVICE) gets "_" before it (codex win27 WIN27-1).
  */
 function fileName(label: string, part: string, fallback: string): string {
   const ext = `.${/^[A-Za-z0-9]{1,8}/u.exec(extname(part).slice(1))?.[0] ?? 'bin'}`;
-  const safe = (text: string) =>
-    cutText(
-      text
-        .replace(/[\\/:*?"<>|]|\p{Cc}/gu, ' ')
-        .replace(/\s+/gu, ' ')
-        .trim(),
-      80,
-    );
+  const safe = (text: string) => {
+    const clean = text
+      .replace(/[\\/:*?"<>|]|\p{Cc}/gu, ' ')
+      .replace(/\s+/gu, ' ')
+      .trim();
+    return cutText(DEVICE.test(clean) ? `_${clean}` : clean, 80);
+  };
   const named = safe(label) || safe(fallback);
   return named.toLowerCase().endsWith(ext.toLowerCase()) ? named : `${named}${ext}`;
 }

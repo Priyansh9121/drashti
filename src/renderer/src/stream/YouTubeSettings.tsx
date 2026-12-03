@@ -39,11 +39,12 @@ function ClientForm({ onDone }: { onDone: () => void }) {
       data-testid="youtube-client-form"
       onSubmit={(e) => {
         e.preventDefault();
-        const typed = { id, secret };
-        setSecret('');
-        void youtubeAction(() => window.drashti.youtube.setClient(typed.id, typed.secret)).then((r) => {
-          if (r.ok) onDone();
-          else setMessage(r.message);
+        // The typed secret is let go once it is kept, never before: a refused Save keeps it to save again (PS1).
+        void youtubeAction(() => window.drashti.youtube.setClient(id, secret)).then((r) => {
+          if (r.ok) {
+            setSecret('');
+            onDone();
+          } else setMessage(r.message);
         });
       }}
     >
