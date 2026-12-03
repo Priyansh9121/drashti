@@ -110,7 +110,14 @@ afterEach(async () => {
     files
       .splice(0)
       .filter((file) => !file.closed)
-      .map((file) => new Promise((resolve) => file.once('close', resolve))),
+      .map(
+        (file) =>
+          new Promise<void>((resolve) => {
+            file.once('close', () => {
+              resolve();
+            });
+          }),
+      ),
   );
   if (dir) rmSync(dir, { recursive: true, force: true });
   dir = '';
