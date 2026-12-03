@@ -5,6 +5,7 @@ import { drawBeforeFrames, framesOnTime, STEADY_FRAMES } from '../render/frames-
 import type { FrameSource } from '../render/frames-on-time';
 import {
   followPlace,
+  makeStructurePicture,
   nativeWindowBox,
   paintStructuralCurves,
   paintStructuralWarmUp,
@@ -75,6 +76,40 @@ describe('structural warm-up exercises a repaint as well as its first raster', (
     const { root, pen } = drawing();
     for (let frame = 0; frame < 12; frame++) paintStructuralWarmUp(root, frame);
     expect(pen.fillRect).not.toHaveBeenCalled();
+  });
+});
+
+// alpha.27 warmread: the picture is read from a canvas of its own, which WarmUp makes before the warm-up is marked
+// (src/main/warm-up-readback.test.ts pins where), drawn as the shown canvas is drawn and at its size.
+describe('the generated picture is made apart from the shown canvas (alpha.27 warmread)', () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  it('reads it from a canvas of its own, the shown canvas’s size, with the same drawing', () => {
+    const pen = { fillStyle: '', beginPath: vi.fn(), ellipse: vi.fn(), fill: vi.fn() };
+    const canvas = {
+      width: 0,
+      height: 0,
+      getContext: vi.fn(() => pen),
+      toDataURL: vi.fn(() => 'data:image/png;stand-in'),
+    };
+    const make = vi.fn(() => canvas);
+    vi.stubGlobal('document', { createElement: make });
+    expect(makeStructurePicture()).toBe('data:image/png;stand-in');
+    expect(make).toHaveBeenCalledWith('canvas');
+    expect([canvas.width, canvas.height]).toEqual([320, 180]);
+    expect(renderToStaticMarkup(createElement(StructuralWarmUp))).toContain(
+      `<canvas width="${String(canvas.width)}" height="${String(canvas.height)}"`,
+    );
+    expect(canvas.getContext).toHaveBeenCalledWith('2d', { alpha: true, willReadFrequently: false });
+    expect(pen.fillStyle).toBe('rgba(60,74,90,0.72)');
+    expect(pen.ellipse).toHaveBeenCalledWith(160, 90, 152, 82, 0, 0, Math.PI * 2);
+    expect(pen.fill).toHaveBeenCalledTimes(1);
+    expect(canvas.toDataURL).toHaveBeenCalledWith('image/png');
+  });
+
+  it('is none where the page gives no 2D drawing, so its tiles are left out', () => {
+    vi.stubGlobal('document', { createElement: () => ({ getContext: () => null }) });
+    expect(makeStructurePicture()).toBe('');
   });
 });
 
