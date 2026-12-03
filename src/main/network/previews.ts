@@ -3,6 +3,7 @@ import { existsSync, mkdirSync, renameSync, rmSync, statSync } from 'node:fs';
 import { constants, setPriority } from 'node:os';
 import { join } from 'node:path';
 import { ffmpegEnv } from '../stream/worker/ffmpeg-env';
+import { letGo } from '../system/let-go';
 import { libraryInput } from '../media/ffmpeg-input';
 
 /*
@@ -104,7 +105,11 @@ export class PreviewMaker {
       } catch {
         // Not allowed here: it runs at normal priority.
       }
-      const timer = setTimeout(() => child.kill(), TIMEOUT_MS);
+      // Too long: let go (asked to end, then killed 3 s later if it has not gone: robust27 R27-1), so its exit
+      // settles this whatever it was stuck in.
+      const timer = setTimeout(() => {
+        letGo(child);
+      }, TIMEOUT_MS);
       child.on('error', () => {
         clearTimeout(timer);
         resolve(null);
