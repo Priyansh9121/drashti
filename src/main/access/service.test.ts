@@ -33,6 +33,26 @@ import {
 } from './service';
 import { ACCESS_FILE, AccessStore, storedAccess } from './store';
 
+/**
+ * The data folder refusing the next writes of one file (pairsafe27 PS3): the write itself fails, as on a full drive;
+ * every other write, and every write once these are used, is the real one.
+ */
+const refusing = vi.hoisted(() => ({ file: '', writes: 0 }));
+vi.mock('../state-file', async (importOriginal) => {
+  const real = await importOriginal<Record<string, unknown>>();
+  const write = real['writePrivateState'] as (file: string, ...rest: unknown[]) => void;
+  return {
+    ...real,
+    writePrivateState: (file: string, ...rest: unknown[]) => {
+      if (refusing.writes > 0 && file === refusing.file) {
+        refusing.writes -= 1;
+        throw Object.assign(new Error('placeholder: the drive is full'), { code: 'ENOSPC' });
+      }
+      write(file, ...rest);
+    },
+  };
+});
+
 /*
  * Whether Drashti may open and stay open (Session 54, E2 and E3, service.ts): the checks before it opens and
  * every 15 s, the time without an answer with its line, the stop that only Quit ends, the lock screen's request, token
@@ -1746,13 +1766,13 @@ describe('a token used while its access could not be kept (pairsafe27 PS3)', () 
   it('keeps the grant at the next check, so the next start needs no new token', async () => {
     const s = make();
     s.start();
-    const refused = vi.spyOn(AccessStore.prototype, 'save').mockImplementationOnce(() => {
-      throw Object.assign(new Error('placeholder: the drive is full'), { code: 'ENOSPC' });
-    });
+    refusing.file = join(dir, ACCESS_FILE);
+    refusing.writes = 1;
     try {
       expect(await s.redeemToken(PERSON, TOKEN)).toMatchObject({ phase: 'in', gmail: PERSON });
+      expect(refusing.writes, 'the first save was refused').toBe(0);
     } finally {
-      refused.mockRestore();
+      refusing.writes = 0;
     }
     await clock.move(ACCESS_CHECK_EVERY_MS);
     const kept = store().read(0);
