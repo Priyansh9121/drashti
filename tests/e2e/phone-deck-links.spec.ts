@@ -131,6 +131,7 @@ test('a deck a phone sent links to nothing, a video beside it in the phones’ f
     writeFileSync(here, deck);
     const [hereId = ''] = await importAndGetIds(win, [here]);
     expect(hereId, 'the deck here imports').not.toBe('');
+    expect(hereId, 'the deck here comes in as its own, not as the phone’s').not.toBe(sentId);
     expect(await linkedVideo(win, hereId), 'the video beside it comes in').toMatchObject({
       kind: 'video',
       missing: false,
