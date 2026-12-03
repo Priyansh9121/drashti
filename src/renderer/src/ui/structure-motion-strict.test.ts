@@ -23,7 +23,7 @@ vi.mock('react', async (importOriginal) => ({
 }));
 // What leave() adds to <body>: its exit copy (one inert host, last in <body>), or, for review N1 of N21 (U12), nothing
 // while something else adds an element of its own in that same moment.
-const leaves = vi.hoisted(() => ({ adds: 'host' as 'host' | 'other' | 'nothing' }));
+const leaves = vi.hoisted<{ adds: 'host' | 'other' | 'nothing' }>(() => ({ adds: 'host' }));
 vi.mock('./motion', async (importOriginal) => ({
   ...(await importOriginal<Record<string, unknown>>()),
   leave: () => {
@@ -153,4 +153,15 @@ it('never takes away an element already last in <body> when it makes no exit cop
   exit()();
   exit();
   expect(body.children).toEqual([there]);
+});
+
+it('never takes away another sheet’s exit copy already last in <body> when it makes none of its own', () => {
+  const another = new Box();
+  another.dataset['leavingHost'] = 'sheet';
+  body.append(another);
+  leaves.adds = 'nothing';
+  const exit = open();
+  exit()();
+  exit();
+  expect(body.children).toEqual([another]);
 });
