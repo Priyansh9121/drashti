@@ -24,6 +24,11 @@ describe('the chat in Simple Mode', () => {
       expect(SIMPLE_MODE_LOCKED, channel).not.toContain(channel);
   });
 
+  it('locks Remove all chat phones, as Clear chat (O4 NET-10 C: Pro Mode’s)', () => {
+    expect(IPC.chat.removeChatPhones).toBe('chat:remove-chat-phones');
+    expect(SIMPLE_MODE_LOCKED).toContain(IPC.chat.removeChatPhones);
+  });
+
   it('removes a chat phone, never another device (the lock fails closed without the chat’s phones)', () => {
     const bound = SIMPLE_MODE_BOUNDED.get(IPC.chat.remove);
     if (!bound) throw new Error('chat:remove is not bounded');
