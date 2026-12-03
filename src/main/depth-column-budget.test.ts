@@ -125,8 +125,8 @@ const gap = Number(/--depth-gap:\s*(\d+)px;/u.exec(depthCss)?.[1]);
  * The cascade read only as far as look-depth.css needs it today: rules in Depth's plain scope (`SCOPE …`, never a
  * `[data-base]` or other variant of it), the last in source order winning, specificity not weighed, every rule as if
  * its @media held (Depth's one: not forced colours), and no other stylesheet over Layout.tsx's utilities. That is exact
- * while each padding and each margin on these elements is set by at most one rule, in that scope, in look-depth.css:
- * the last test below fails on any rule anywhere in the renderer's stylesheets that this would misread.
+ * while each side of each padding and margin on these elements is set by at most one rule, in that scope, in
+ * look-depth.css: the last test below fails on any rule anywhere in the renderer's stylesheets that this would misread.
  */
 const depthValue = (spellings: readonly string[], props: readonly string[]) => {
   let value: string | undefined;
@@ -198,6 +198,24 @@ const touches = (complex: string) => {
 const STYLESHEETS = readdirSync(renderer, { recursive: true, encoding: 'utf8' })
   .map((path) => path.replace(/\\/gu, '/'))
   .filter((path) => path.endsWith('.css'));
+
+/**
+ * The sides of its box each padding or margin property sets, by what follows its family's name: the shorthand all four,
+ * a side or a logical one its own (inline start and end as in a left-to-right window: Drashti's are).
+ */
+const SIDES: Partial<Record<string, readonly string[]>> = {
+  '': ['top', 'right', 'bottom', 'left'],
+  '-top': ['top'],
+  '-right': ['right'],
+  '-bottom': ['bottom'],
+  '-left': ['left'],
+  '-inline': ['left', 'right'],
+  '-inline-start': ['left'],
+  '-inline-end': ['right'],
+  '-block': ['top', 'bottom'],
+  '-block-start': ['top'],
+  '-block-end': ['bottom'],
+};
 
 /** The inner viewport's start and end margins in Depth (none where it has no viewport). */
 function depthInset(viewport: readonly string[]) {
@@ -285,13 +303,19 @@ describe('the columns’ room in Depth (U03): the splitter’s reserve and Depth
       'look-depth.css’s at-rules: the one every rule lies in',
     ).toEqual(['@media not (forced-colors: active)']);
     const problems: string[] = [];
-    const rulesPer = new Map<string, number>();
+    // The rules setting each side of each element's padding and margin: a rule once however many of its spellings name
+    // that element, and two rules only where they set one side (the depthbudget-nits review's note, U8).
+    const rulesPer = new Map<string, Set<number>>();
+    let at = 0;
     for (const path of STYLESHEETS)
       for (const rule of rulesOf(strip(path))) {
-        const families = ['padding', 'margin'].filter((family) =>
-          Object.keys(rule.decls).some((prop) => prop === family || prop.startsWith(`${family}-`)),
+        at += 1;
+        const sets = Object.keys(rule.decls).flatMap((prop) =>
+          ['padding', 'margin']
+            .filter((family) => prop === family || prop.startsWith(`${family}-`))
+            .map((family) => ({ prop, family, sides: SIDES[prop.slice(family.length)] })),
         );
-        if (families.length === 0) continue;
+        if (sets.length === 0) continue;
         for (const complex of topLevel(rule.selector).filter(touches)) {
           if (path !== 'styles/look-depth.css' || !complex.startsWith(`${SCOPE} `)) {
             problems.push(`${path}: ${complex}`);
@@ -299,20 +323,30 @@ describe('the columns’ room in Depth (U03): the splitter’s reserve and Depth
           }
           for (const subject of subjects(complex).filter(touches)) {
             const element = ELEMENT_OF.get(subject);
-            if (element === undefined)
+            if (element === undefined) {
               problems.push(`${path}: ${subject} (a spelling the model does not read)`);
-            else
-              for (const family of families)
-                rulesPer.set(`${element}: ${family}`, (rulesPer.get(`${element}: ${family}`) ?? 0) + 1);
+              continue;
+            }
+            for (const { prop, family, sides } of sets) {
+              if (sides === undefined)
+                problems.push(`${path}: ${subject} ${prop} (a property the model does not read)`);
+              for (const side of sides ?? []) {
+                const key = `${element}: ${family} ${side}`;
+                rulesPer.set(key, (rulesPer.get(key) ?? new Set<number>()).add(at));
+              }
+            }
           }
         }
       }
     expect(problems, 'padding or margin on these elements that the model above would not read').toEqual([]);
     expect(
-      [...rulesPer].filter(([, rules]) => rules > 1),
-      'padding or margin on one element from two rules (their order and specificity would decide)',
+      [...rulesPer]
+        .filter(([, rules]) => rules.size > 1)
+        .map(([key, rules]) => `${key}: ${String(rules.size)} rules`),
+      'one side of one element’s padding or margin from two rules (their order and specificity would decide)',
     ).toEqual([]);
-    expect([...rulesPer.keys()].sort(), 'what the model reads today').toEqual(
+    const families = new Set([...rulesPer.keys()].map((key) => key.slice(0, key.lastIndexOf(' '))));
+    expect([...families].sort(), 'what the model reads today').toEqual(
       [
         'a column’s inner viewport: margin',
         'the chat card’s place: margin',
