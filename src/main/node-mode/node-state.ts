@@ -217,7 +217,8 @@ export class PairingSaver {
       this.failing = true;
       const code =
         error instanceof Error && 'code' in error && typeof error.code === 'string' ? error.code : 'error';
-      this.o.warn(`Node: Main’s screens could not be kept on disk (${code})`);
+      // What waits is Main's screens, or a pairing, name or display key now() could not write (F12): name the file.
+      this.o.warn(`Node: node.json could not be written (${code})`);
     }
   }
 
