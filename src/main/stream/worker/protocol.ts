@@ -53,6 +53,11 @@ export interface WorkerLive {
   reconnects: number;
   retryAt: number | null;
   message: string | null;
+  /**
+   * The stream as a whole only (S17): reconnecting only because the Program changed size, a planned restart of the
+   * encoder. Error reports do not count it as an incident.
+   */
+  planned?: boolean;
 }
 
 /** One place the stream goes, as the worker has it: the profile's own (id '') first, then the others. */

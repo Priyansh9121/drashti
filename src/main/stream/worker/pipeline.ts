@@ -274,6 +274,12 @@ class Connection {
   attempts = 0;
   retryTimer: NodeJS.Timeout | null = null;
   live: WorkerLive = offLive();
+  /**
+   * S17 (the lead's ruling A): the place went from on air to reconnecting only because the Program changed size, a
+   * planned restart of the encoder. Set each way it comes to reconnect: by that restart, or not (any other restart, a
+   * drop, a try that cannot start, the bound), so it is read only while the place reconnects (withPlanned).
+   */
+  planned = false;
 
   constructor(
     readonly id: string,
@@ -415,7 +421,7 @@ export class StreamPipeline {
       encoding: this.encodeProcess !== null,
       fps: this.encodeProgress?.fps ?? null,
       droppedFrames: this.dropped + (this.encodeProgress?.dropFrames ?? 0),
-      live: this.redacted(this.overallLive()),
+      live: this.redacted(this.withPlanned(this.overallLive())),
       destinations: this.connections.map((c) => ({ id: c.id, name: c.name, ...this.redacted(c.live) })),
       recording: { ...this.recording },
       error: this.error,
@@ -467,7 +473,7 @@ export class StreamPipeline {
       if (this.format && JSON.stringify(this.format) !== JSON.stringify(next) && this.encodeProcess) {
         // A new size (another preset): the encoder starts again.
         this.log('info', 'The Program changed size: the encoder starts again');
-        this.restartEncoder();
+        this.restartEncoder(true);
       }
       this.format = next;
       this.maybeStartEncoder();
@@ -636,13 +642,14 @@ export class StreamPipeline {
     }, 50);
   }
 
-  private restartEncoder(): void {
+  /** `planned`: the Program changed size (S17), the one restart that is no failure. */
+  private restartEncoder(planned = false): void {
     const child = this.encodeProcess;
     this.encodeProcess = null;
     // What it still writes reaches nobody: it is asked to end at once.
     if (child) this.letGo(child, 0);
     this.holdRecording();
-    this.reconnectForNewEncoder();
+    this.reconnectForNewEncoder(planned);
     this.maybeStartEncoder();
   }
 
@@ -688,7 +695,7 @@ export class StreamPipeline {
    * a connection already sending cannot take in the middle of its stream. So the connection starts
    * again too, at once, and YouTube sees a short reconnection.
    */
-  private reconnectForNewEncoder(): void {
+  private reconnectForNewEncoder(planned = false): void {
     for (const c of this.connections) {
       const child = c.pusher;
       if (!child) continue;
@@ -701,6 +708,7 @@ export class StreamPipeline {
         // the place's clock goes on: an encoder started again and again never keeps a place waiting without end (P8).
         this.offAir(c);
         c.boundFrom = Date.now();
+        c.planned = planned;
         c.live = {
           ...c.live,
           state: 'reconnecting',
@@ -709,7 +717,7 @@ export class StreamPipeline {
           speed: null,
           message: `The encoder started again, so the connection to ${c.name} is starting again.`,
         };
-      }
+      } else if (!planned) c.planned = false;
       this.log(
         'info',
         this.connections.length > 1
@@ -1186,6 +1194,7 @@ export class StreamPipeline {
 
   private scheduleReconnect(c: Connection, said?: string): void {
     this.offAir(c);
+    c.planned = false;
     const wait = reconnectDelay(c.attempts);
     c.attempts++;
     const reason = said ?? connectionMessage(c.lines, c.name);
@@ -1267,6 +1276,17 @@ export class StreamPipeline {
   /** Neither on air nor recording: the sound's quiet count starts afresh next time (No sound). */
   private quietIfIdle(): void {
     if (this.connections.length === 0 && this.recording.state === 'off') this.meter.reset();
+  }
+
+  /**
+   * S17 (the lead's ruling A): the stream is reconnecting only because the Program changed size, at every place that
+   * is reconnecting. Only error reports read it (no incident); the words, the badge and Events out are as they were.
+   */
+  private withPlanned(live: WorkerLive): WorkerLive {
+    const reconnecting = this.connections.filter((c) => c.live.state === 'reconnecting');
+    return live.state === 'reconnecting' && reconnecting.every((c) => c.planned)
+      ? { ...live, planned: true }
+      : live;
   }
 
   /** A live status without the keys in its words. */
