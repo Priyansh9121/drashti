@@ -193,3 +193,23 @@ describe('the scan’s writes are timed on the monotonic clock (streamdiag NIT 2
     expect(lastSaved(lib.saves).every((entry) => entry.readyId === entry.mediaId)).toBe(true);
   });
 });
+
+describe('what the scan read is written once the computer is busy (streamdiag NIT 1 on proxysaves)', () => {
+  it('10 s of scan, then a show: the first busy step writes everything read, and nothing more is read', async () => {
+    vi.useFakeTimers();
+    const lib = library(CODEC_RUN);
+    lib.service.resume();
+    for (let second = 0; second < 10; second += 1) await vi.advanceTimersByTimeAsync(1000);
+    const read = lib.reads();
+    expect(read).toBeGreaterThan(5);
+    // Before: held until the show ended (the next idle step), a copy's own write, or close.
+    lib.busy(true);
+    await vi.advanceTimersByTimeAsync(2000);
+    expect(lib.reads()).toBe(read);
+    expect(lastSaved(lib.saves)).toHaveLength(read);
+    expect(lastSaved(lib.saves).every((entry) => entry.readyId === entry.mediaId)).toBe(true);
+    const written = lib.saves.length;
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect(lib.saves).toHaveLength(written);
+  });
+});

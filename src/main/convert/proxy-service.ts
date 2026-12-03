@@ -68,8 +68,9 @@ export interface ProxyDeps {
 }
 
 /**
- * The longest the idle scan's own changes wait to be written (review3/video4k's N3 on N34): together, not once or twice
- * per video, which wrote about N² × 250 B for N videos in a first scan. A copy's own changes are written at once.
+ * The longest the idle scan's own changes wait to be written while idle (review3/video4k's N3 on N34): together, not
+ * once or twice per video, which wrote about N² × 250 B for N videos in a first scan. They are written at the first step
+ * once the computer is busy, and on close. A copy's own changes are written at once.
  */
 const SCAN_SAVE_MS = 30_000;
 /**
@@ -355,8 +356,15 @@ export class ProxyService {
     return this.available(row) && row.sha256 === entry.sha;
   }
   private async step(): Promise<void> {
-    if (this.closed || this.working || !this.deps.idle() || !this.active()) return;
-    if (this.unsaved && performance.now() - this.savedAt >= SCAN_SAVE_MS) this.keep();
+    if (this.closed) return;
+    // streamdiag's NIT 1: what the scan read is written at the first busy step too, not held through a whole show.
+    if (
+      this.unsaved &&
+      !this.working &&
+      (!this.deps.idle() || performance.now() - this.savedAt >= SCAN_SAVE_MS)
+    )
+      this.keep();
+    if (this.working || !this.deps.idle() || !this.active()) return;
     this.working = true;
     try {
       let found: ProxyEntry | undefined;
