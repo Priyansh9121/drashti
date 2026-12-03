@@ -32,11 +32,23 @@ export class Revisions {
     return this.kept.get(id)?.map((rows) => rows.presentationId) ?? null;
   }
 
-  /** The copies, once: Undo uses them up. */
+  /** The copies, once: used up as they are read. */
   take(id: string): ContentRows[] | null {
     const rows = this.kept.get(id) ?? null;
     this.kept.delete(id);
     return rows;
+  }
+
+  /**
+   * The copies, put back by `restore`, then used up (pairsafe27 PS7; Undo's way): a restore that throws (a full
+   * drive) leaves them kept, so Undo can try again. Null when they are not kept (used up, or the oldest gone).
+   */
+  use<T>(id: string, restore: (rows: ContentRows[]) => T): T | null {
+    const rows = this.kept.get(id);
+    if (rows === undefined) return null;
+    const done = restore(rows);
+    this.kept.delete(id);
+    return done;
   }
 
   /**

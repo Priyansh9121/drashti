@@ -174,24 +174,32 @@ export class WallpaperService {
    * The idle rotation (taken out in Part 12) as one wallpaper, once, so nothing of it is lost: its pictures still in
    * the library, in its order and with its seconds, then its quotes, each to be drawn as a picture by the operator
    * window (`quotesToDraw`). Not chosen by itself: the screens stay as they were. Nothing to make: nothing made.
+   *
+   * All of it or none, marked done last (pairsafe27 PS6): the wallpaper, its quotes and the mark are one transaction of
+   * the library's (the settings are kept in the same library), so a write refused part way (a full drive) leaves
+   * nothing half made and nothing marked, and the next start makes it whole.
    */
   fromIdleRotation(was: OldIdleRotation): void {
     if (this.deps.settings.get(FROM_IDLE) === true) return;
-    this.deps.settings.set(FROM_IDLE, true);
     const pictures = was.pictures.filter(
       (p) => p.name !== null && this.deps.media(p.mediaId)?.kind === 'image',
     );
-    if (pictures.length === 0 && was.quotes.length === 0) return;
-    const into = this.deps.repo.create(
-      FROM_IDLE_NAME,
-      pictures.map((p) => p.mediaId),
-      {
-        secondsEach: Math.min(WALLPAPER_SECONDS_MAX, Math.max(WALLPAPER_SECONDS_MIN, was.secondsEach)),
-        fadeMs: WALLPAPER_FADE_DEFAULT_MS,
-      },
-    );
-    if (was.quotes.length > 0) this.deps.settings.set(QUOTES_TO_DRAW, { into, quotes: was.quotes });
-    this.push();
+    const nothing = pictures.length === 0 && was.quotes.length === 0;
+    this.deps.repo.together(() => {
+      if (!nothing) {
+        const into = this.deps.repo.create(
+          FROM_IDLE_NAME,
+          pictures.map((p) => p.mediaId),
+          {
+            secondsEach: Math.min(WALLPAPER_SECONDS_MAX, Math.max(WALLPAPER_SECONDS_MIN, was.secondsEach)),
+            fadeMs: WALLPAPER_FADE_DEFAULT_MS,
+          },
+        );
+        if (was.quotes.length > 0) this.deps.settings.set(QUOTES_TO_DRAW, { into, quotes: was.quotes });
+      }
+      this.deps.settings.set(FROM_IDLE, true);
+    });
+    if (!nothing) this.push();
   }
 
   /** A quote of the idle rotation's, drawn as a picture by the operator window: kept, and into its wallpaper. */
