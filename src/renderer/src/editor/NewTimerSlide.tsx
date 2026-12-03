@@ -279,6 +279,7 @@ export function NewTimerSlideInLibrary({
       restore: async () => {
         if (!revisionBack(await window.drashti.library.restoreRevision(saved.revisionId))) return false;
         if (shown()) await selectPresentation(presentationId);
+        return true;
       },
     });
     if (shown()) await selectPresentation(presentationId);

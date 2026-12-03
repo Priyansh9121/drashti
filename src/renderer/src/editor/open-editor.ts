@@ -29,6 +29,7 @@ export function connectSlideEditorSaves(): () => void {
       restore: async () => {
         if (!revisionBack(await window.drashti.library.restoreRevision(revisionId))) return false;
         if (useLibrary.getState().selectedId === presentationId) await selectPresentation(presentationId);
+        return true;
       },
     });
     if (useLibrary.getState().selectedId === presentationId) void selectPresentation(presentationId);
