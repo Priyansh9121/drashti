@@ -1,6 +1,6 @@
 import { mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { extname, join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { formatBytes } from '../../../shared/format';
 import type { ParsedPresentation } from '../model';
@@ -355,6 +355,41 @@ describe('a part with no name of its own is named after the operator’s file, n
       'Sunday service sound 2.m4a',
       'Sunday service transition sound.wav',
     ]);
+  });
+
+  // A long name is cut to leave room for the words after it, never through them (gatekeeper27 U17; hardening's
+  // deckcap-long left 2): "video 1", "sound 2", "poster" and "transition sound" say which part a file is.
+  /** The one file in `names` ending with `tail`, and the name before it: cut, never past 80 units with it. */
+  const withTail = (names: string[], tail: string, whole: string) => {
+    const found = names.filter((name) => name.endsWith(tail));
+    expect(found, `one file ending "${tail}" in ${JSON.stringify(names)}`).toHaveLength(1);
+    const name = found[0] ?? '';
+    const head = name.slice(0, -tail.length);
+    expect(whole.startsWith(head), `${name}: the name before "${tail}" is the start of "${whole}"`).toBe(
+      true,
+    );
+    expect(head.length, name).toBeGreaterThan(40);
+    expect(head.endsWith(' '), name).toBe(false);
+    expect(name.length - extname(name).length, name).toBeLessThanOrEqual(80);
+  };
+
+  it('a deck whose name is long: its name is cut, never the words that say which part each file is (U17)', async () => {
+    const long = `Placeholder morning assembly ${'and evening programme '.repeat(4)}`.trim();
+    expect(long.length).toBeGreaterThan(100);
+    await deckMediaFiles(unnamedDeck(STORED), unnamed(), dir, `${long}.pptx`);
+    const names = readdirSync(dir);
+    expect(names).toHaveLength(4);
+    withTail(names, ' video 1.mp4', long);
+    withTail(names, ' sound 2.m4a', long);
+    withTail(names, ' poster.png', long);
+    withTail(names, ' transition sound.wav', long);
+  });
+
+  it('a video whose own name is long: its poster still says poster (U17)', async () => {
+    const shape = `Placeholder opening video of the morning assembly ${'in the hall '.repeat(4)}`.trim();
+    expect(shape.length).toBeGreaterThan(80);
+    await deckMediaFiles(unnamedDeck(STORED), unnamed(shape), dir, 'Sunday service.pptx');
+    withTail(readdirSync(dir), ' poster.png', shape);
   });
 
   /** A slide whose one video is the zip's part `part`, its shape named `name`. */
