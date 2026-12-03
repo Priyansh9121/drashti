@@ -244,6 +244,8 @@ describe('a download’s .part, never written through a link (sec27c SHOULD-4)',
     untouched(kept);
     expect(outcome).toBe('disk');
     expect(asked).toEqual(['bytes=4000-']);
+    // Lead review SHOULD-A1: the name goes (never what it leads to), so the next download starts afresh.
+    expect(lstatSync(part, { throwIfNoEntry: false }), 'what was put at the .part went').toBeUndefined();
   });
 
   it('never appends through a second name of another file put in the .part’s place while the answer comes', async () => {
@@ -262,6 +264,8 @@ describe('a download’s .part, never written through a link (sec27c SHOULD-4)',
     untouched(kept);
     expect(outcome).toBe('disk');
     expect(asked).toEqual(['bytes=4000-']);
+    // Lead review SHOULD-A1: the name goes (never what it leads to), so the next download starts afresh.
+    expect(lstatSync(part, { throwIfNoEntry: false }), 'what was put at the .part went').toBeUndefined();
   });
 
   it('never writes through a link put at the .part’s name again as soon as it goes: the disk fails it', async () => {
