@@ -500,6 +500,21 @@ export function startupRecovery(files: RecoveryFiles, options: { now?: Date } = 
     : { cleanQuit: false, recentStop, putBack: null, tooOld: show };
 }
 
+/**
+ * The run before this start, when its files show positively that it quit on purpose: the saved show and the
+ * clean-quit mark name the same run. Null when either is missing or cannot be read, or they name different runs (a
+ * crash, a power cut). Unlike startupRecovery, a first start or a saved show that cannot be read is no clean quit
+ * here: the upgrade copy's removal counts only the clean quits it can see (library/upgrade-copies.ts, the second
+ * review's MUST-2). A run that stopped before its first save leaves the files of the run before it, so the same run
+ * can be found again: its counter counts each run once. Read before this run saves anything.
+ */
+export function quitOnPurpose(files: RecoveryFiles): string | null {
+  const saved = savedSchema.safeParse(readJson(files.state));
+  if (!saved.success) return null;
+  const mark = markSchema.safeParse(readJson(files.cleanMark));
+  return mark.success && mark.data.session === saved.data.session ? saved.data.session : null;
+}
+
 /** What to put back at startup (see startupRecovery), or null. */
 export function toRestore(files: RecoveryFiles, now = new Date()): SavedLive | null {
   return startupRecovery(files, { now }).putBack;

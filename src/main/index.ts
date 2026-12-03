@@ -176,6 +176,7 @@ import {
 } from '../shared/midi';
 import { seedLibrary, seedOptions } from './db/seed';
 import { removeUntouchedPlaceholders } from './library/placeholders';
+import { removeUpgradeCopies } from './library/upgrade-copies';
 import { ShowEngine } from './engine/show-engine';
 import { runEngineCommand } from './ipc/engine-ipc';
 import {
@@ -233,7 +234,7 @@ import { LiveLinesFollow } from './media/not-on-screens-follow';
 import { phaseLine, windowStartLine } from './start-phases';
 import { parseStartMarks } from '../shared/start-marks';
 import { heapAfterCollection } from './heap-after-gc';
-import { LiveStateWriter, startupRecovery, type StartupRecovery } from './recovery/live-state';
+import { LiveStateWriter, quitOnPurpose, startupRecovery, type StartupRecovery } from './recovery/live-state';
 import {
   handleMediaRequest,
   MEDIA_SCHEME_PRIVILEGES,
@@ -1278,12 +1279,20 @@ function appInfo(): AppInfo {
 
 const libraryFile = () => join(app.getPath('userData'), 'drashti.sqlite');
 
-function openLibrary(): { db: Db } | { error: unknown } {
+/** This start's open upgraded the library: never the start that removes its copy (library/upgrade-copies.ts). */
+let libraryUpgraded = false;
+
+/** Open the library; `cleanRun` is the run before this start that quit on purpose, which an upgrade notes. */
+function openLibrary(cleanRun: string | null): { db: Db } | { error: unknown } {
   try {
     const opened = openDatabase(libraryFile(), undefined, {
       warn: (line) => {
         log.warn(line);
       },
+      onUpgrade: () => {
+        libraryUpgraded = true;
+      },
+      cleanRun,
     });
     try {
       // The placeholder presentations an earlier Drashti put in every new library go at this Drashti's first start,
@@ -1900,7 +1909,15 @@ function start(): void {
     ? `Library restored from “${restored.from}”. The library from before is kept in Drashti’s data folder, in Backups/${restored.keptIn}.`
     : restored.message;
   for (const note of startNotes) startNotice = startNotice ? `${startNotice}\n\n${note}` : note;
-  let opened = openLibrary();
+  // The run before this one, if it quit on purpose: read before the library opens and before this run saves
+  // anything. An upgrade notes it in the library as it goes through, so it is never counted as the upgraded
+  // library's clean quit, even when this start stops before the copies' rule below (review3 S1r).
+  const recoveryFiles = {
+    state: join(app.getPath('userData'), 'live-state.json'),
+    cleanMark: join(app.getPath('userData'), 'live-state.clean'),
+  };
+  const lastRun = quitOnPurpose(recoveryFiles);
+  let opened = openLibrary(lastRun);
   // The library from before a restore, kept aside: who may connect is taken from it (once the restored
   // library has opened as it should).
   let keptAccess = restored.restored
@@ -1920,7 +1937,7 @@ function start(): void {
       return;
     }
     log.info('The library from before the restore is back');
-    opened = openLibrary();
+    opened = openLibrary(lastRun);
     startNotice = `The backup “${restored.from}” could not be opened after the restore, so Drashti put back the library from before it. The backup itself is unchanged; the copy that failed is in Drashti’s data folder, in Backups/${back.failedIn}.`;
   }
   if ('error' in opened) {
@@ -3768,10 +3785,6 @@ function start(): void {
 
   // ---- restart recovery --------------------------------------------------------
   // What is live is saved as it changes; after an unexpected stop it goes back on the screens.
-  const recoveryFiles = {
-    state: join(userDataDir, 'live-state.json'),
-    cleanMark: join(userDataDir, 'live-state.clean'),
-  };
   const liveWriter = new LiveStateWriter(recoveryFiles, {
     log: (message) => {
       log.warn(message);
@@ -3873,6 +3886,28 @@ function start(): void {
     restored.restored || selfTestRun
       ? { cleanQuit: true, recentStop: false, putBack: null, tooOld: null }
       : startupRecovery(recoveryFiles);
+  // The library's copy from before an upgrade goes once the upgraded library is known good (the owner's item 17,
+  // OLDBAK (B), D = 14 days; library/upgrade-copies.ts): never at the upgrading start, a restore's or a self-test's,
+  // and only after a clean quit its files show, read before the library opened (lastRun, above; not
+  // startup.cleanQuit, which a first start or an unreadable saved show also gives).
+  removeUpgradeCopies({
+    db: libraryDb,
+    dir: app.getPath('userData'),
+    version: LATEST_VERSION,
+    upgraded: libraryUpgraded,
+    restored: restored.restored,
+    selfTest: selfTestRun,
+    cleanRun: lastRun,
+    now: Date.now(),
+    log: {
+      info: (line) => {
+        log.info(line);
+      },
+      warn: (line) => {
+        log.warn(line);
+      },
+    },
+  });
   const saved = startup.putBack;
   if (saved) {
     const put = engine.restore(saved);

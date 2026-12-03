@@ -143,6 +143,13 @@ export function readManifest(folder: string): string[] | null {
 }
 
 /**
+ * The name of a copy openDatabase keeps before upgrading a library (drashti.sqlite.v<N>.bak), N the version it holds:
+ * one rule for Restore and for its removal once the update is known good (library/upgrade-copies.ts). Written out as
+ * private-files.test.ts pins it, beside the start's narrowing (private-files.ts UPGRADE_COPY).
+ */
+export const UPGRADE_COPY = /^drashti\.sqlite\.v\d+\.bak$/u;
+
+/**
  * The copies openDatabase keeps before upgrading a library (drashti.sqlite.v<N>.bak). They
  * belong to the library beside them: the next upgrade keeps one made since the library last
  * changed, and replaces an older one with the library as it finds it. So they move with
@@ -150,7 +157,7 @@ export function readManifest(folder: string): string[] | null {
  */
 function upgradeCopies(dir: string): string[] {
   try {
-    return readdirSync(dir).filter((name) => /^drashti\.sqlite\.v\d+\.bak$/u.test(name));
+    return readdirSync(dir).filter((name) => UPGRADE_COPY.test(name));
   } catch {
     return [];
   }
