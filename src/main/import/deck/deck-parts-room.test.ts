@@ -392,6 +392,16 @@ describe('a part with no name of its own is named after the operator’s file, n
     withTail(readdirSync(dir), ' poster.png', shape);
   });
 
+  it('control: a video named only "?" keeps its poster named as before, "poster" (U17 changes only the cut)', async () => {
+    await deckMediaFiles(unnamedDeck(STORED), unnamed('?'), dir, 'Sunday service.pptx');
+    expect(readdirSync(dir).sort()).toEqual([
+      'Sunday service sound 2.m4a',
+      'Sunday service transition sound.wav',
+      'Sunday service video 1.mp4',
+      'poster.png',
+    ]);
+  });
+
   /** A slide whose one video is the zip's part `part`, its shape named `name`. */
   const onlyVideo = (name: string, part = VIDEO) =>
     ({
