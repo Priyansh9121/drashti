@@ -195,7 +195,10 @@ export class PairingSaver {
     }, this.o.everyMs ?? 1000);
   }
 
-  /** What waits, written now (a second after a change, and at quit). Never throws: a failure is logged. */
+  /**
+   * What waits, written now (a second after a change, and at quit). Never throws: a failure is logged, and what it
+   * tried waits again, for the next change's write or the quit's (F16).
+   */
   flush(): void {
     const state = this.waiting;
     this.drop();
@@ -204,6 +207,7 @@ export class PairingSaver {
       this.o.store.write(state);
       this.kept = keptPairing(state);
     } catch (error) {
+      this.waiting = state;
       const code =
         error instanceof Error && 'code' in error && typeof error.code === 'string' ? error.code : 'error';
       this.o.warn(`Node: Main’s screens could not be kept on disk (${code})`);
