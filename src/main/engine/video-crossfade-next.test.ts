@@ -1,0 +1,287 @@
+import { describe, expect, it } from 'vitest';
+import type { EngineState } from '../../shared/engine/state';
+import { CROSSFADE_GO_LEAD_MS } from '../../shared/video-cue';
+import { ShowEngine } from './show-engine';
+import { MemoryPlaylistSource } from './playlist-source';
+import { makeSource, RecordingTransport } from './testing';
+
+const PARTICIPANTS = ['hall', 'audio'];
+
+/**
+ * Three videos in a playlist: a (goes on to the next), b and c (each holds its end). a plays from 10,000 on the engine's
+ * clock, its trimmed 7.5 s ending at 17,500. With a 2 s crossfade, the playlist's own crossfade into b is at 15,500, and
+ * the engine sends its Go a second ahead, at 14,500 (QA23-FADE-9). After them, a sound row s and a presentation row p
+ * (p1, 3 slides).
+ */
+function setup(crossfadeMs = 2000) {
+  let now = 10_000;
+  const waits: { at: number; run: () => void; canceled: boolean }[] = [];
+  const lists = new MemoryPlaylistSource();
+  const row = (id: string, mediaId: string, whenEnds: 'next' | 'freeze') =>
+    ({ id, kind: 'media', mediaId, media: 'video', label: `Placeholder ${mediaId}`, whenEnds }) as const;
+  lists.set('pl', [
+    row('a', 'first', 'next'),
+    row('b', 'second', 'freeze'),
+    row('c', 'third', 'freeze'),
+    { id: 's', kind: 'media', mediaId: 'sound', media: 'audio', label: 'Placeholder sound' },
+    { id: 'p', kind: 'presentation', presentationId: 'p1', arrangementId: null },
+  ]);
+  const engine = new ShowEngine(
+    makeSource(),
+    new RecordingTransport(),
+    () => now,
+    {
+      items: (id) => lists.items(id),
+      repeatAll: (id) => lists.repeatAll(id),
+      crossfadeMs: () => crossfadeMs,
+    },
+    {
+      mediaKind: (id) => (id === 'sound' ? 'audio' : 'video'),
+      mediaLength: () => 10_000,
+      mediaMarkers: () => ({ startMs: 500, endMs: 8000, markers: [] }),
+      videoCueParticipants: () => PARTICIPANTS,
+      schedule: (ms, run) => {
+        const job = { at: now + ms, run, canceled: false };
+        waits.push(job);
+        return () => {
+          job.canceled = true;
+        };
+      },
+    },
+  );
+  const seen: EngineState[] = [];
+  engine.onChange((state) => seen.push(state));
+  const advance = (to: number) => {
+    for (let n = 0; n < 100; n++) {
+      const job = waits.filter((j) => !j.canceled && j.at <= to).sort((a, b) => a.at - b.at)[0];
+      if (!job) {
+        now = to;
+        return;
+      }
+      job.canceled = true;
+      now = Math.max(now, job.at);
+      job.run();
+    }
+    throw new Error('The engine repeatedly scheduled an already due transition');
+  };
+  const ready = () => {
+    const cue = engine.current.videoCue;
+    if (!cue) throw new Error('No cue');
+    for (const p of PARTICIPANTS) engine.reportVideoCue(cue.id, p, true);
+  };
+  engine.dispatch({ type: 'playItem', playlistId: 'pl', itemId: 'a' });
+  if (crossfadeMs > 0) {
+    if (!engine.current.videoCue?.automatic) throw new Error('No automatic crossfade cue for b');
+    ready();
+  }
+  const background = () => {
+    const bg = engine.current.layers.background;
+    return bg?.kind === 'media' ? bg.mediaId : null;
+  };
+  /** Every crossfade the engine made, by its id, in order. */
+  const fades = () => [...new Set(seen.flatMap((s) => (s.videoCrossfade ? [s.videoCrossfade.id] : [])))];
+  /** Every video put on the background, in order. */
+  const shown = () =>
+    seen
+      .map((s) => (s.layers.background?.kind === 'media' ? s.layers.background.mediaId : null))
+      .filter((id, i, all) => id !== null && id !== all[i - 1]);
+  const live = () => engine.current.live.playlist?.itemId;
+  return { engine, advance, ready, background, fades, shown, live, now: () => now };
+}
+
+const AT = 15_500;
+
+describe('Next while a playlist’s crossfade is sent but not begun (nextskip27; the owner: "Yes, fix in alpha.27")', () => {
+  it('the fixture: the crossfade into b is at 15,500, and the engine sends its Go a second ahead', () => {
+    const x = setup();
+    expect(x.engine.current.videoCue?.automatic?.at).toBe(AT);
+    x.advance(AT - CROSSFADE_GO_LEAD_MS - 1);
+    expect(x.engine.current.videoCrossfade, 'not sent yet').toBeFalsy();
+    x.advance(AT - CROSSFADE_GO_LEAD_MS);
+    expect(x.engine.current.videoCrossfade, 'sent').toMatchObject({ at: AT, durationMs: 2000 });
+    expect(x.engine.current.videoCue, 'its cue is gone once sent').toBeNull();
+    expect(x.live(), 'b is already the live row').toBe('b');
+  });
+
+  for (const before of [999, 500, 1])
+    it(`a Next ${before} ms before the crossfade, after the engine's own Go, lands on b, never c, and b fades in once`, () => {
+      const x = setup();
+      x.advance(AT - before);
+      const sent = x.engine.current.videoCrossfade;
+      expect(sent, 'the engine has sent its own Go').toMatchObject({ at: AT, durationMs: 2000 });
+      expect(x.engine.dispatch({ type: 'next' }).ok, 'Next is answered').toBe(true);
+      expect(x.live(), 'Next lands on b, the item fading in').toBe('b');
+      expect(x.background(), 'b is what comes in, never c').toBe('second');
+      expect(x.engine.current.videoCrossfade, 'the crossfade sent stays as it was').toEqual(sent);
+      x.advance(17_500);
+      expect(x.engine.current.videoCrossfade, 'the crossfade ended').toBeNull();
+      expect(x.live()).toBe('b');
+      expect(x.background()).toBe('second');
+      expect(x.fades(), 'one crossfade').toEqual([sent?.id]);
+      expect(x.shown(), 'a, then b; c never').toEqual(['first', 'second']);
+    });
+
+  it('a second Next inside a press’s own second (QFP-5) is that press’s Next too: b, faded in once', () => {
+    const x = setup();
+    x.advance(11_000);
+    expect(x.engine.dispatch({ type: 'next' }).ok).toBe(true);
+    const pressed = x.engine.current.videoCrossfade;
+    expect(pressed, 'the press blends a second after it').toMatchObject({ at: 12_000, durationMs: 2000 });
+    x.advance(11_500);
+    expect(x.engine.dispatch({ type: 'next' }).ok).toBe(true);
+    expect(x.live()).toBe('b');
+    expect(x.background()).toBe('second');
+    expect(x.engine.current.videoCrossfade).toEqual(pressed);
+    x.advance(14_000);
+    expect(x.engine.current.videoCrossfade).toBeNull();
+    expect(x.live()).toBe('b');
+    expect(x.fades()).toEqual([pressed?.id]);
+    expect(x.shown()).toEqual(['first', 'second']);
+  });
+
+  it('paused before its moment, the crossfade has still not begun: Next lands on b, and it fades in once on Play', () => {
+    const x = setup();
+    x.advance(15_000);
+    expect(x.engine.dispatch({ type: 'pausePlaying', playing: { layer: 'background' } }).ok).toBe(true);
+    const held = x.engine.current.videoCrossfade;
+    expect(held, 'held half a second before its moment').toMatchObject({ at: AT, pausedAt: 15_000 });
+    x.advance(16_500);
+    expect(x.engine.dispatch({ type: 'next' }).ok).toBe(true);
+    expect(x.live()).toBe('b');
+    expect(x.background()).toBe('second');
+    expect(x.engine.current.videoCrossfade).toEqual(held);
+    expect(x.engine.dispatch({ type: 'resumePlaying', playing: { layer: 'background' } }).ok).toBe(true);
+    x.advance(20_000);
+    expect(x.engine.current.videoCrossfade).toBeNull();
+    expect(x.live()).toBe('b');
+    expect(x.fades()).toEqual([held?.id]);
+    expect(x.shown()).toEqual(['first', 'second']);
+  });
+
+  // Only a Next that would step the playlist on from the item fading in is held (reviewer27's MUST-1 and MUST-2): a
+  // presentation put live over the video, the playlist's own presentation or sound row played, or a presentation cued,
+  // in the lead, is Next's to step on from or to play, paused or not.
+  for (const paused of [false, true]) {
+    const how = paused ? ', the video paused' : '';
+    it(`control: the playlist’s sound row played in the lead${how}: Next steps on from it, to p`, () => {
+      const x = setup();
+      x.advance(15_000);
+      if (paused)
+        expect(x.engine.dispatch({ type: 'pausePlaying', playing: { layer: 'background' } }).ok).toBe(true);
+      expect(x.engine.dispatch({ type: 'playItem', playlistId: 'pl', itemId: 's' }).ok).toBe(true);
+      expect(x.live(), 'the sound row is live').toBe('s');
+      expect(x.background(), 'b still fading in under it').toBe('second');
+      expect(x.engine.current.videoCrossfade, 'the crossfade not begun stays').toMatchObject({ at: AT });
+      expect(x.engine.dispatch({ type: 'next' }).ok).toBe(true);
+      expect(x.live(), 'Next steps on from the sound row').toBe('p');
+      expect(x.engine.current.live).toMatchObject({ presentationId: 'p1', slideIndex: 0 });
+    });
+
+    it(`control: a presentation put live in the lead${how}: Next steps its slides, the crossfade under it`, () => {
+      const x = setup();
+      x.advance(15_000);
+      if (paused)
+        expect(x.engine.dispatch({ type: 'pausePlaying', playing: { layer: 'background' } }).ok).toBe(true);
+      expect(x.engine.dispatch({ type: 'goLive', presentationId: 'p1', slideIndex: 0 }).ok).toBe(true);
+      expect(x.engine.current.videoCrossfade, 'the crossfade not begun stays under it').toMatchObject({
+        at: AT,
+      });
+      expect(x.engine.dispatch({ type: 'next' }).ok).toBe(true);
+      expect(x.engine.current.live).toMatchObject({ presentationId: 'p1', slideIndex: 1 });
+    });
+
+    it(`control: the playlist’s own presentation row played in the lead${how}: Next steps its slides`, () => {
+      const x = setup();
+      x.advance(15_000);
+      if (paused)
+        expect(x.engine.dispatch({ type: 'pausePlaying', playing: { layer: 'background' } }).ok).toBe(true);
+      expect(x.engine.dispatch({ type: 'playItem', playlistId: 'pl', itemId: 'p' }).ok).toBe(true);
+      expect(x.engine.current.live).toMatchObject({
+        presentationId: 'p1',
+        slideIndex: 0,
+        playlist: { itemId: 'p' },
+      });
+      expect(x.engine.current.videoCrossfade, 'the crossfade not begun stays under it').toMatchObject({
+        at: AT,
+      });
+      expect(x.engine.dispatch({ type: 'next' }).ok).toBe(true);
+      expect(x.engine.current.live).toMatchObject({ presentationId: 'p1', slideIndex: 1 });
+    });
+
+    it(`control: a presentation cued in the lead${how}: Next plays the cue`, () => {
+      const x = setup();
+      x.advance(15_000);
+      if (paused)
+        expect(x.engine.dispatch({ type: 'pausePlaying', playing: { layer: 'background' } }).ok).toBe(true);
+      expect(x.engine.dispatch({ type: 'cueNext', presentationId: 'p1', label: 'Placeholder cue' }).ok).toBe(
+        true,
+      );
+      expect(x.engine.current.cue?.presentationId).toBe('p1');
+      expect(x.engine.current.videoCrossfade, 'the crossfade has not begun').toMatchObject({ at: AT });
+      expect(x.engine.dispatch({ type: 'next' }).ok).toBe(true);
+      expect(x.engine.current.live).toMatchObject({ presentationId: 'p1', slideIndex: 0 });
+      expect(x.engine.current.cue, 'the cue is played').toBeNull();
+    });
+  }
+
+  it('control: a Next before the engine’s own Go is the press, as today: b, a second after the press', () => {
+    const x = setup();
+    x.advance(AT - CROSSFADE_GO_LEAD_MS - 1);
+    expect(x.engine.current.videoCrossfade).toBeFalsy();
+    expect(x.engine.dispatch({ type: 'next' }).ok).toBe(true);
+    expect(x.live()).toBe('b');
+    expect(x.engine.current.videoCrossfade).toMatchObject({ at: AT - 1, durationMs: 2000 });
+    x.advance(17_500);
+    expect(x.engine.current.videoCrossfade).toBeNull();
+    expect(x.live()).toBe('b');
+    expect(x.fades()).toHaveLength(1);
+    expect(x.shown()).toEqual(['first', 'second']);
+  });
+
+  for (const t of [AT, 16_000])
+    it(`control: from the crossfade’s moment on (${t}), b is fading in on the screens, and Next steps on to c as today`, () => {
+      const x = setup();
+      x.advance(t);
+      expect(x.engine.current.videoCrossfade).toMatchObject({ at: AT, durationMs: 2000 });
+      expect(x.engine.dispatch({ type: 'next' }).ok).toBe(true);
+      expect(x.live()).toBe('c');
+      expect(x.background()).toBe('third');
+      expect(x.engine.current.videoCrossfade).toBeNull();
+      expect(x.fades()).toHaveLength(1);
+    });
+
+  it('control: a cut’s Go lead is no crossfade: a Next inside it steps on to c as today', () => {
+    const x = setup(0);
+    expect(x.engine.current.videoCue, 'no crossfade, no automatic cue').toBeFalsy();
+    x.advance(11_000);
+    const cued = x.engine.dispatch({
+      type: 'cueVideo',
+      mediaId: 'second',
+      playlist: { playlistId: 'pl', itemId: 'b' },
+    });
+    expect(cued.ok).toBe(true);
+    x.ready();
+    const cue = x.engine.current.videoCue;
+    if (!cue) throw new Error('No cue');
+    expect(x.engine.dispatch({ type: 'goVideoCue', cueId: cue.id }).ok).toBe(true);
+    const cut = x.engine.current.videoCrossfade;
+    expect(cut, 'a cut, one Go lead ahead').toMatchObject({ durationMs: 0 });
+    expect(cut?.at).toBeGreaterThan(x.now());
+    expect(x.live()).toBe('b');
+    expect(x.engine.dispatch({ type: 'next' }).ok).toBe(true);
+    expect(x.live()).toBe('c');
+    expect(x.background()).toBe('third');
+  });
+
+  it('control: a Next once the crossfade has ended steps on as ever, to c', () => {
+    const x = setup();
+    x.advance(17_600);
+    expect(x.engine.current.videoCrossfade).toBeNull();
+    expect(x.live()).toBe('b');
+    expect(x.engine.dispatch({ type: 'next' }).ok).toBe(true);
+    expect(x.live()).toBe('c');
+    expect(x.background()).toBe('third');
+    expect(x.fades()).toHaveLength(1);
+    expect(x.shown()).toEqual(['first', 'second', 'third']);
+  });
+});
