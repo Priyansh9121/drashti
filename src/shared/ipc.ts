@@ -1367,6 +1367,8 @@ export const IPC = {
     clear: 'chat:clear',
     /** Remove a person: their device is unpaired and cut off at once. */
     remove: 'chat:remove',
+    /** Remove every chat phone at once (O4 NET-10 C, Pro Mode's): each unpaired and cut off, as Remove does. */
+    removeChatPhones: 'chat:remove-chat-phones',
     /** Show the pairing dialog's "Chat" QR (a new code; each phone that scans it is paired by itself), and stop it. */
     invite: 'chat:invite',
     endInvite: 'chat:end-invite',
@@ -2259,6 +2261,7 @@ export interface InvokeContract {
   [IPC.chat.send]: { args: [text: string]; result: ChatResult };
   [IPC.chat.clear]: { args: []; result: ChatResult };
   [IPC.chat.remove]: { args: [personId: string]; result: ChatResult };
+  [IPC.chat.removeChatPhones]: { args: []; result: ChatResult };
   [IPC.chat.invite]: { args: []; result: ChatResult };
   [IPC.chat.endInvite]: { args: []; result: ChatResult };
   [IPC.nodes.status]: { args: []; result: NodesStatus };

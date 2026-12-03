@@ -7,6 +7,7 @@ import { expectFits, fitFaults } from './fit';
 import type { PageGlobals } from './helpers';
 import { chooseMenuItem, launchApp, openSection, operatorPage, operatorReady } from './helpers';
 import { CI_WINDOW, sizeOperatorWindow } from './window-size';
+import { showChatQr } from './chat-people';
 
 /*
  * The operator window's Chat section (alpha.23, QA23-CHAT-1; the owner: "a few people scan and a group is created, with
@@ -382,5 +383,79 @@ test('Report a Problem’s picture of the window has the open Chat section blank
   expect(seen?.off ?? 255, 'the furthest any pixel in the box is from the blank grey').toBeLessThanOrEqual(
     12,
   );
+  await app.close();
+});
+
+test('Remove all chat phones (O4 NET-10 C): asked first in the owner’s words, every chat phone cut off at once, a Remote and the messages stay, then said done; Simple Mode refuses it', async () => {
+  test.setTimeout(120_000);
+  const { app } = await launchApp(NETWORK_ENV);
+  const win = await operatorPage(app);
+  await operatorReady(win);
+  await sizeOperatorWindow(app, win, CI_WINDOW);
+  const { port } = await networkOn(win);
+  const say = (token: string, text: string) =>
+    apiCall(port, CHAT_API.send, { method: 'POST', token, body: { text } });
+  const join = async (code: string, name: string): Promise<string> => {
+    const paired = await apiCall(port, '/api/v1/pair', { method: 'POST', body: { code } });
+    expect(paired.status, `${name} joins by the Chat QR`).toBe(200);
+    const token = String(paired.json['token']);
+    expect((await apiCall(port, CHAT_API.name, { method: 'POST', token, body: { name } })).status).toBe(200);
+    return token;
+  };
+  const remote = await pairToken(win, port, 'remote', 'Placeholder phone');
+  const named = await apiCall(port, CHAT_API.name, {
+    method: 'POST',
+    token: remote,
+    body: { name: 'Placeholder Remote' },
+  });
+  expect(named.status).toBe(200);
+  const { code } = await showChatQr(win);
+  const phones = [await join(code, 'Placeholder Chat One'), await join(code, 'Placeholder Chat Two')];
+  expect((await say(remote, 'Placeholder before')).status).toBe(200);
+
+  const chat = await openChat(win);
+  await chat.getByTestId('chat-people-toggle').click();
+  await expect(chat.getByTestId('chat-person')).toHaveCount(3);
+  // Asked first, in the owner's words; Cancel leaves everyone in.
+  await chat.getByTestId('chat-remove-all').click();
+  const confirm = win.getByTestId('chat-remove-all-confirm');
+  await expect(confirm.getByRole('heading')).toHaveText('Remove all chat phones?');
+  await expect(confirm).toContainText('They’ll need to scan the Chat QR again to rejoin.');
+  await confirm.getByRole('button', { name: 'Cancel' }).click();
+  await expect(chat.getByTestId('chat-person')).toHaveCount(3);
+  await chat.getByTestId('chat-remove-all').click();
+  await confirm.getByRole('button', { name: 'Remove all chat phones' }).click();
+
+  // Every chat phone out and cut off at once; the Remote and the day's messages stay; said done where it was.
+  await expect(chat.getByTestId('chat-person')).toHaveCount(1);
+  await expect(chat.getByTestId('chat-person')).toContainText('Placeholder Remote');
+  await expect(chat.getByTestId('chat-removed-all')).toHaveText('All chat phones removed.');
+  await expect(chat.getByTestId('chat-remove-all')).toHaveCount(0);
+  for (const token of phones) expect((await say(token, 'Placeholder after')).status).toBe(401);
+  expect((await say(remote, 'Placeholder after')).status).toBe(200);
+  await expect(chat.getByTestId('chat-message')).toHaveCount(2);
+  await expectSectionFits(chat, 'the Chat section, all chat phones removed');
+  await expectNoSeriousA11yIssues(
+    win,
+    'the Chat section, all chat phones removed',
+    '[data-testid="section-chat"]',
+  );
+
+  // Simple Mode with Chat chosen: no button, and the main process refuses it (a chat phone back in stays in).
+  const back = await join((await showChatQr(win)).code, 'Placeholder Chat Back');
+  expect(
+    await win.evaluate(() => (globalThis as PageGlobals).drashti.app.setSimpleFeature('chat', true)),
+  ).toEqual({ ok: true, chosen: ['chat'] });
+  await win.evaluate(() => (globalThis as PageGlobals).drashti.app.setMode('simple'));
+  await expect(win.getByTestId('simple-mode')).toHaveCount(1);
+  const simple = await openChat(win);
+  // The people stay open as they were left (the chat's own store), or are opened.
+  const people = simple.getByTestId('chat-people-toggle');
+  if ((await people.getAttribute('aria-expanded')) !== 'true') await people.click();
+  await expect(simple.getByTestId('chat-person')).toHaveCount(2);
+  await expect(simple.getByTestId('chat-remove-all')).toHaveCount(0);
+  const refused = await win.evaluate(() => (globalThis as PageGlobals).drashti.chat.removeChatPhones());
+  expect(refused.ok).toBe(false);
+  expect((await say(back, 'Placeholder still in')).status).toBe(200);
   await app.close();
 });
