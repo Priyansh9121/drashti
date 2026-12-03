@@ -2,6 +2,7 @@ import type { ElectronApplication, Locator, Page } from '@playwright/test';
 import { expect, test } from '@playwright/test';
 import type { PageGlobals } from './helpers';
 import { holdStill, launchApp, operatorPage, operatorReady } from './helpers';
+import { flowScanPage } from '../../src/main/documents/testing/sabha-flow-pdfs';
 import { SCAN, writeFlows } from './sabha-flow-fixtures';
 import { CI_WINDOW, sizeOperatorWindow } from './window-size';
 import { expectFits } from './fit';
@@ -92,8 +93,19 @@ const show = (win: Page) =>
     return { rev, state };
   });
 
+/**
+ * A scan two A4 pages tall, for the next test alone: Fit's centre check needs a real 100% scroll range, and the A4
+ * scan showed whole at Fit on the CI Mac (range 0, so only the middle could be its centre: run 47217823168; the
+ * lead's 10:2x ruling A on flowspace27).
+ */
+const TALL_SCAN: typeof SCAN = {
+  ...SCAN,
+  fileName: 'Flowcheck tall scanned order.pdf',
+  pages: [{ ...flowScanPage(), height: 1684 }],
+};
+
 test('PDF typed zoom, safe keys, anchored zoom and captured mouse movement at CI window size', async () => {
-  const { scan } = await writeFlows({ scan: SCAN });
+  const { scan } = await writeFlows({ scan: TALL_SCAN });
   const { app } = await launchApp();
   try {
     const { win, panel, input, region } = await chooseScan(app, scan);
@@ -184,13 +196,24 @@ test('PDF typed zoom, safe keys, anchored zoom and captured mouse movement at CI
     // Fit keeps the centre only where 100% can scroll to it (FlowPage.tsx's zoomPosition stops at 0 and the browser at
     // the far edge). The space has the whole column since alpha.27 flowspace27, so the centre comes from the region's
     // own sizes at 100%, read from Fit itself (crossing Fit adds or removes Windows' horizontal scrollbar): the middle
-    // of the centres 100% can show.
+    // of the centres 100% can show. The page is two A4 heights (TALL_SCAN), so 100% has a real range on every system.
     await panel.getByRole('button', { name: 'Fit to the panel' }).click();
     await expect(input).toHaveValue('100%');
     const fit = await region.evaluate((el) => ({ height: el.scrollHeight, view: el.clientHeight }));
     await input.fill('400');
     await input.press('Enter');
     await expect(input).toHaveValue('400%');
+    // Each system's sizes, once a run (the lead's 10:2x): before the premise, so a failing run still shows them.
+    const view400 = await region.evaluate((el) => el.clientHeight);
+    process.stdout.write(
+      `sabha-flow-zoom typed-zoom test, Fit sizes: fit.height ${String(fit.height)}, fit.view ${String(fit.view)}, 400% clientHeight ${String(view400)}\n`,
+    );
+    // The premise that makes the verdict able to fail: the middle centre sits at least 8 px inside each edge, so a Fit
+    // that lost it would land at least 8 px off.
+    expect(
+      fit.height - fit.view,
+      'Fit leaves a real 100% scroll range: the page is taller than the region',
+    ).toBeGreaterThanOrEqual(16);
     await region.evaluate(
       (el, centre) => {
         el.scrollTop = centre * 4 + 8 - el.clientHeight / 2;
