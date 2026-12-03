@@ -128,7 +128,6 @@ export class NodeStore {
     writePrivateState(
       this.showFile,
       JSON.stringify({ savedAt: new Date().toISOString(), offsetMs, snapshot }),
-      `${this.showFile}.writing`,
       { flush: false },
     );
   }
