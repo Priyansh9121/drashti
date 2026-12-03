@@ -48,6 +48,7 @@ import { bytesPerHourAt, freeBytesOf, recordingWarning } from './recording-drive
 import { type SoundQuit, SoundRecording } from './sound-recording';
 import { heardFrom, PictureWatch } from './picture-watch';
 import { RestartCap } from './restart-cap';
+import { QUIT_STREAM_MS, type StreamQuitEnd } from './quit-hold';
 import { existsSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileStamp } from '../../shared/format';
@@ -103,6 +104,14 @@ export interface StreamServiceDeps {
    * a waiting cue needs (a22-review-x86 S1), so a cue never waits on a page that is gone. A new page joins by itself.
    */
   soundChanged?(): void;
+  /**
+   * The stream's sound page's renderer stopped when nothing here meant it to (robust27 R27-4): it crashed, ran out
+   * of memory or was ended by the system. Main notes it in the crash journal and asks for an automatic crash report,
+   * as for a utility process that stops (index.ts). It is told the page's role, Electron's reason and the exit code
+   * alone: never an address, a label, a device or the renderer's own words. Never while Drashti quits or the service
+   * closes.
+   */
+  unexpectedPageExit?(role: 'sound', reason: string, exitCode: number): void;
   /** The bundled FFmpeg, or null when it is missing. */
   ffmpegPath(): string | null;
   spawnWorker(): StreamWorker;
@@ -200,7 +209,12 @@ export class StreamService {
   private soundStopped = false;
   /** No picture from the stream's page while wanted: it is given its port again (./picture-watch.ts). */
   private readonly pictureWatch = new PictureWatch();
-  private readonly watchers = new Map<number, WebContents>();
+  /**
+   * The windows watching the preview, each with its one 'destroyed' subscription (robust27 R27-3): taken off when it
+   * stops watching and when the service closes, so a window that turns the preview off and on (the operator's, all
+   * session) holds one, never one more for each turn.
+   */
+  private readonly watchers = new Map<number, { contents: WebContents; gone: () => void }>();
   /** What else keeps the Program open, by name (Session 48: the window for Zoom), without the preview's port. */
   private readonly holders = new Set<string>();
   /** Video out is on (x30): the page gives each frame to video out's port as well (src/main/video-out/). */
@@ -790,6 +804,8 @@ export class StreamService {
     });
     win.webContents.on('render-process-gone', (_event, details) => {
       if (this.streamSound !== win) return;
+      // A page closed on purpose was let go of first (above). Quitting or closing, its stop is meant (R27-4).
+      if (!this.closing) this.deps.unexpectedPageExit?.('sound', details.reason, details.exitCode);
       this.soundReady = false;
       this.speechPort?.close();
       this.speechPort = null;
@@ -868,7 +884,7 @@ export class StreamService {
   private pairPreviews(): void {
     const program = this.program;
     if (!pageAlive(program) || !this.programReady) return;
-    for (const contents of this.watchers.values()) {
+    for (const { contents } of this.watchers.values()) {
       if (contents.isDestroyed()) continue;
       const { port1, port2 } = new MessageChannelMain();
       program.webContents.postMessage(IPC.stream.port, { role: 'preview' }, [port1]);
@@ -879,15 +895,19 @@ export class StreamService {
   watchPreview(contents: WebContents, on: boolean): void {
     if (on) {
       if (!this.watchers.has(contents.id)) {
-        this.watchers.set(contents.id, contents);
-        contents.once('destroyed', () => {
+        const gone = () => {
           this.watchers.delete(contents.id);
           this.contextChanged();
           this.updateProgram();
-        });
+        };
+        this.watchers.set(contents.id, { contents, gone });
+        contents.once('destroyed', gone);
       }
     } else {
+      // Its 'destroyed' subscription goes with it (robust27 R27-3): watching again subscribes afresh.
+      const watcher = this.watchers.get(contents.id);
       this.watchers.delete(contents.id);
+      if (watcher) contents.removeListener('destroyed', watcher.gone);
     }
     this.updateProgram();
     this.contextChanged();
@@ -1084,6 +1104,11 @@ export class StreamService {
     if (this.worker) return this.worker;
     const worker = this.deps.spawnWorker();
     this.worker = worker;
+    // Every worker until it has gone, one still stopping too: a quit waits for them (S14, endForQuit).
+    this.alive.add(worker);
+    worker.onExit(() => {
+      this.alive.delete(worker);
+    });
     this.pictureWatch.newWorker();
     worker.onMessage((m) => {
       if (this.worker !== worker) return;
@@ -1276,6 +1301,7 @@ export class StreamService {
         reconnects: w.reconnects,
         retryAt: w.retryAt,
         message: status.error ?? w.message,
+        ...(w.planned ? { planned: true } : {}),
         destinations: status.destinations.map((d) => ({
           id: d.id,
           name: d.name,
@@ -1716,6 +1742,44 @@ export class StreamService {
     this.worker?.send({ type: 'resume' });
   }
 
+  /** Every stream worker until it has gone, one still stopping after the stream ended too (S14). */
+  private readonly alive = new Set<StreamWorker>();
+  /** The quit's wait for them (S14): the same while it runs, and nothing once it is over. */
+  private quitWait: Promise<StreamQuitEnd> | null = null;
+  private quitWaitOver = false;
+
+  /**
+   * Drashti is quitting (will-quit: stream/quit-hold.ts, S14). The stream ends as close() ends it, and the quit waits
+   * for every worker to be gone ('gone': each has let its FFmpegs go and closed its recording's file, worker.ts), at
+   * most `limitMs` ('late'). Null when there is nothing to wait for: no worker, or once the wait is over, so a quit's
+   * later pass is never held again. Asked again while it waits: the same wait.
+   */
+  endForQuit(limitMs = QUIT_STREAM_MS): Promise<StreamQuitEnd> | null {
+    if (this.quitWaitOver) return null;
+    if (this.quitWait) return this.quitWait;
+    const waiting = [...this.alive];
+    if (waiting.length === 0) return null;
+    this.close();
+    this.quitWait = new Promise<StreamQuitEnd>((resolve) => {
+      let left = waiting.length;
+      const bound = setTimeout(() => {
+        resolve('late');
+      }, limitMs);
+      for (const worker of waiting)
+        worker.onExit(() => {
+          left -= 1;
+          if (left > 0) return;
+          clearTimeout(bound);
+          resolve('gone');
+        });
+    }).then((end) => {
+      // Over before anyone waiting hears it (their then comes after this one).
+      this.quitWaitOver = true;
+      return end;
+    });
+    return this.quitWait;
+  }
+
   /** Close everything (Drashti is quitting on purpose: the stream ends, and is not resumed). */
   close(): void {
     this.closing = true;
@@ -1734,5 +1798,7 @@ export class StreamService {
     this.program = null;
     if (pageAlive(this.streamSound)) this.streamSound.destroy();
     this.streamSound = null;
+    // No window watching the preview keeps a subscription to a closed service (robust27 R27-3).
+    for (const { contents, gone } of this.watchers.values()) contents.removeListener('destroyed', gone);
   }
 }
