@@ -66,6 +66,11 @@ function localPath(entry: string, file: string): string | null {
 export function parseM3u(text: string, file: string): M3uRead {
   if (Buffer.byteLength(text, 'utf8') > M3U_MAX_BYTES)
     throw new M3uError('A playlist file can be at most 1 MB.');
+  return entriesOf(text, file);
+}
+
+/** parseM3u's reading, its text already held to 1 MB (readM3u holds the file to it, as it is on the disk). */
+function entriesOf(text: string, file: string): M3uRead {
   const out: M3uRead = { entries: [], notTaken: [] };
   let title: string | null = null;
   let durationMs: number | null = null;
@@ -108,6 +113,19 @@ export function parseM3u(text: string, file: string): M3uRead {
   return out;
 }
 
+/**
+ * A playlist's text: UTF-16 when it starts with that byte order mark, little-endian (Windows' Notepad saves
+ * "Unicode" so) or big-endian; otherwise UTF-8 (U28, codex win27 WIN27-G10). A last odd byte is no character.
+ */
+function textOf(bytes: Buffer): string {
+  if (bytes[0] === 0xff && bytes[1] === 0xfe) return bytes.subarray(2).toString('utf16le');
+  if (bytes[0] === 0xfe && bytes[1] === 0xff) {
+    const swapped = Buffer.from(bytes.subarray(2, bytes.length - (bytes.length % 2)));
+    return swapped.swap16().toString('utf16le');
+  }
+  return bytes.toString('utf8');
+}
+
 /** Read at most the allowed bytes, including if a file grows after it was picked. */
 export async function readM3u(file: string): Promise<M3uRead> {
   const handle = await open(file, 'r');
@@ -121,7 +139,7 @@ export async function readM3u(file: string): Promise<M3uRead> {
       count += read.bytesRead;
     }
     if (count > M3U_MAX_BYTES) throw new M3uError('A playlist file can be at most 1 MB.');
-    return parseM3u(bytes.subarray(0, count).toString('utf8'), file);
+    return entriesOf(textOf(bytes.subarray(0, count)), file);
   } finally {
     await handle.close();
   }
