@@ -414,8 +414,9 @@ describe('the network server', () => {
   it('has no announcements page and no announcements requests', async () => {
     const { port, host } = await start();
     expect(Object.keys(WEB_PAGES)).not.toContain('/announce');
+    // An old poster's link gets the one line below (410), never the page or a request it made.
     for (const path of ['/announce', '/announce.html'])
-      expect((await call(port, path)).status, path).toBe(404);
+      expect((await call(port, path)).status, path).toBe(410);
     const ask = (method: 'GET' | 'POST', path: string, token: string) =>
       call(port, path, {
         method,
@@ -436,6 +437,41 @@ describe('the network server', () => {
         expect(answer.body).toContain('There is no such request.');
       }
     }
+    expect(host.requests).toEqual([]);
+  });
+
+  /*
+   * An announcements poster printed before alpha.26 opens /announce (its key after #, which a browser never sends). It
+   * says in one line that announcements are gone, as 410 Gone (owner item 5, alpha.27 N13), and loads or runs nothing.
+   */
+  it('answers an old announcements poster’s link with one line saying they are gone, as 410 Gone (N13)', async () => {
+    const { port, host } = await start();
+    for (const path of ['/announce', '/announce.html', '/announce?from=an-old-poster']) {
+      const gone = await call(port, path, { headers: { Accept: 'text/html' } });
+      expect(gone.status, path).toBe(410);
+      expect(gone.headers['content-type'], path).toBe('text/html; charset=utf-8');
+      expect(gone.headers['content-length'], path).toBe(String(Buffer.byteLength(gone.body)));
+      expect(gone.headers['cache-control'], path).toBe('no-store');
+      expect(gone.headers['x-content-type-options'], path).toBe('nosniff');
+      expect(gone.headers['x-frame-options'], path).toBe('DENY');
+      expect(gone.headers['content-security-policy'], path).toBe(
+        "default-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'",
+      );
+      // The owner's one line, once, and nothing a page could run, load or follow.
+      expect(gone.body.match(/<p>[^<]*<\/p>/gu), path).toEqual([
+        '<p>Announcements from phones are no longer part of Drashti.</p>',
+      ]);
+      expect(gone.body, path).toMatch(/^<!doctype html>\n<html lang="en">/u);
+      expect(gone.body, path).not.toMatch(/<script|<link|<img|<a |<form|src=|href=/iu);
+    }
+    // HEAD says the same without the line; any other method is refused, as for any page.
+    const head = await call(port, '/announce', { method: 'HEAD' });
+    expect(head.status).toBe(410);
+    expect(head.body).toBe('');
+    expect((await call(port, '/announce', { method: 'POST' })).status).toBe(405);
+    // Only those two paths: nothing beside them is answered.
+    for (const path of ['/announce/', '/announce.js', '/announcements', '/Announce'])
+      expect((await call(port, path)).status, path).toBe(404);
     expect(host.requests).toEqual([]);
   });
 
