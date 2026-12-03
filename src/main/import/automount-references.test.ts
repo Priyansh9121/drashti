@@ -537,4 +537,112 @@ describe('a presentation a playlist names in an automounted folder (sec27c SHOUL
       }
     });
   });
+
+  /*
+   * The owner's O19 A (3 Dec, 17:10), the words, as the lead ruled them at 17:27: a presentation's media or an M3U
+   * entry not looked at, in a folder macOS mounts from another computer outside the folders opened, is told so, in the
+   * owner's words (the app's casing of Find missing media…), where today's line was. One elsewhere, one looked at and
+   * not there, a share's path (\\server\share, //host/share) and a playlist's presentation keep today's line.
+   */
+  describe('the line for a file not looked at on a share (the owner’s O19 A)', () => {
+    const NOT_OPENED = (name: string) =>
+      `${name} is in a folder another computer shares, and Drashti didn’t open it. Use Find missing media… on that folder.`;
+    const NOT_THERE = (name: string) =>
+      `Missing media: ${name} was not at its original path, next to the file or in the imported folders.`;
+    const NOT_FOUND = (name: string, file: string) =>
+      `“${name}” is in the playlist, but its file was not found (${file}). Import it, then import the playlist again.`;
+
+    /** The missing-media lines of a presentation naming `pictures`, imported from `at` (a folder here, or one served). */
+    async function missingLines(pictures: readonly string[], at?: string) {
+      const dir = mkdtempSync(join(tmpdir(), 'drashti-automount-'));
+      dirs.push(dir);
+      for (const sub of ['source/Songs', 'Media', 'temp']) mkdirSync(join(dir, sub), { recursive: true });
+      const slides = pictures.map((path) => ({ background: { path, kind: 'image' as const } }));
+      writeFileSync(
+        join(dir, 'source', 'Songs', 'Placeholder Hymn.pro6'),
+        pp6Presentation({ uuid: 'HYMN-1', groups: [{ name: 'Verse 1', uuid: 'G-V', slides }] }),
+      );
+      if (at !== undefined) served.set(at, join(dir, 'source'));
+      const db = openDatabase(join(dir, 'drashti.sqlite'));
+      const media = new MediaStore(db, {
+        dir: join(dir, 'Media'),
+        freeBytes: () => 1024 ** 4,
+        reserveBytes: 0,
+      });
+      try {
+        const summary = await runImport({
+          db,
+          media,
+          runId: randomUUID(),
+          paths: [at ?? join(dir, 'source')],
+          options: {},
+          tempDir: join(dir, 'temp'),
+          progressEveryMs: 0,
+        });
+        return (new ImportRepo(db).report(summary.id)?.items ?? [])
+          .flatMap((i) => i.issues)
+          .filter((i) => i.code === 'missing-media')
+          .map((i) => i.message);
+      } finally {
+        db.close();
+      }
+    }
+
+    it('tells an M3U’s entry there so; a web address or a share’s path keeps today’s reason', () => {
+      const result = parseM3u(
+        [
+          `/net/${HOST}/share/four.wav`,
+          'https://placeholder.invalid/five.wav',
+          `//${HOST}/share/six.wav`,
+          `\\\\${HOST}\\share\\seven.wav`,
+        ].join('\n'),
+        '/tmp/list.m3u',
+      );
+      const today = 'Not taken: only local files are imported; web addresses are never fetched.';
+      expect(result.notTaken.map((i) => i.reason)).toEqual([
+        ...(MOUNTS_HERE ? [NOT_OPENED('four.wav')] : []),
+        today,
+        today,
+        today,
+      ]);
+    });
+
+    it('tells a presentation’s media there so; one on a share’s path or elsewhere keeps today’s line', async () => {
+      const lines = await missingLines([
+        `/net/${HOST}/share/Loop.png`,
+        `file://${HOST}/share/Still.png`,
+        join(tmpdir(), `drashti-gone-${HOST}`, 'Gone.png'),
+      ]);
+      expect(lines).toEqual([
+        MOUNTS_HERE ? NOT_OPENED('Loop.png') : NOT_THERE('Loop.png'),
+        NOT_THERE('Still.png'),
+        NOT_THERE('Gone.png'),
+      ]);
+    });
+
+    it.runIf(MOUNTS_HERE)(
+      'keeps today’s line for media looked at on the share chosen there, and not there',
+      async () => {
+        expect(
+          await missingLines([`/net/${HOST}/share/Pictures/Gone.png`], `/net/${HOST}/share/Sunday`),
+        ).toEqual([NOT_THERE('Gone.png')]);
+      },
+    );
+
+    it('keeps today’s line for a presentation a playlist names there, or on the playlist’s share and not there', async () => {
+      const lines = async (document: string, at?: { path: string }) =>
+        ((await importPlaylistNaming(document, at)).report?.items ?? [])
+          .flatMap((i) => i.issues)
+          .filter((i) => i.code === 'missing-presentation')
+          .map((i) => i.message);
+      expect(await lines(`/net/${HOST}/share/Placeholder Hymn.pro6`)).toEqual([
+        NOT_FOUND('Placeholder Hymn', 'Placeholder Hymn.pro6'),
+      ]);
+      expect(
+        await lines(`/net/${HOST}/share/Songs/Gone.pro6`, {
+          path: `/net/${HOST}/share/Lists/Default.pro6pl`,
+        }),
+      ).toEqual([NOT_FOUND('Placeholder Hymn', 'Gone.pro6')]);
+    });
+  });
 });
