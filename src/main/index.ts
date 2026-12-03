@@ -440,6 +440,7 @@ import { spawnVideoOutWorker, videoOutChannel } from './video-out/spawn';
 import { VideoOutService } from './video-out/video-out-service';
 import { startAccessList } from './access/access-list-main';
 import { StreamService } from './stream/stream-service';
+import { endStream } from './stream/end-stream';
 import { onFat } from './stream/recording-drive';
 import { Leftovers, leftoversFile } from './system/leftovers';
 import { runPowerShell } from './system/powershell';
@@ -9838,11 +9839,13 @@ function start(): void {
   handle(IPC.stream.end, (e, confirm) => {
     if (!fromOperator(e) || !confirmedSchema.safeParse(confirm).success)
       return { ok: false as const, message: 'Ending the stream needs the operator to confirm it.' };
-    const profileId = streaming.profilesView().activeId;
-    const ended = streaming.end();
     // Its profile's YouTube broadcast ends there too (x31): in the background, after the encoder was told to stop.
-    if (ended.ok && profileId !== null) youtube.streamEnded(profileId);
-    return ended;
+    return endStream({
+      end: () => streaming.end(),
+      profileInUse: () => streaming.activeProfile().id,
+      streamEnded: (profileId) => youtube.streamEnded(profileId),
+      warn: (line) => log.warn(line),
+    });
   });
   handle(IPC.stream.startRecording, (e) => (fromOperator(e) ? streaming.startRecording() : notOperator));
   handle(IPC.stream.startSoundRecording, (e) =>

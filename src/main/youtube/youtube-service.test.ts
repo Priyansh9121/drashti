@@ -16,6 +16,7 @@ import { YOUTUBE_KEY_STILL_GOES, YOUTUBE_WORDS, type YouTubeStatus } from '../..
 import { openDatabase, type Db } from '../db/database';
 import { SettingsRepo } from '../db/settings';
 import { StreamProfileRepo } from '../db/stream-profiles';
+import { endStream } from '../stream/end-stream';
 import { keptBy, NO_SECURE_STORAGE, type SecureStorage, StreamKeyStore } from '../stream/key-store';
 import { StreamService, type StreamServiceDeps } from '../stream/stream-service';
 import {
@@ -504,6 +505,34 @@ describe('on air, and the end', () => {
       ok: true,
       status: { message: 'YouTube had not started “Placeholder sabha”, so there was nothing to end there.' },
     });
+  });
+
+  it('End with no profile in use: the one put in its place has no broadcast, so nothing is ended on YouTube or logged (endfirst (a))', () => {
+    const m = make();
+    // The setting names a profile the library no longer has: activeProfile() puts one in its place, as
+    // profilesView() did before the stream ended (it reads activeProfile() too). It never throws for it.
+    new SettingsRepo(db).set('stream.profileId', 'placeholder-gone');
+    const calls = standIn.calls.length;
+    const logs = m.logs.length;
+    const ended = { ok: true as const, status: m.stream.status() };
+    const streamEnded = vi.fn((profileId: string) => {
+      m.youtube.streamEnded(profileId);
+    });
+    const warn = vi.fn<(line: string) => void>();
+    const outcome = endStream({
+      end: () => ended,
+      profileInUse: () => m.stream.activeProfile().id,
+      streamEnded,
+      warn,
+    });
+    expect(outcome, 'End answers that the stream ended').toBe(ended);
+    const inUse = m.stream.activeProfile().id;
+    expect(inUse, 'a profile is in use again').not.toBe('placeholder-gone');
+    expect(streamEnded, 'for the profile put in its place').toHaveBeenCalledWith(inUse);
+    expect(warn, 'nothing logged as a failure').not.toHaveBeenCalled();
+    expect(m.logs.slice(logs), 'YouTube logs nothing').toEqual([]);
+    expect(standIn.calls.length, 'nothing is sent to Google').toBe(calls);
+    expect(m.youtube.status().message).toBeNull();
   });
 });
 
