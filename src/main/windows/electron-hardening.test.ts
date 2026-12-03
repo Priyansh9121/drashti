@@ -1,6 +1,6 @@
 import type { App, BrowserWindow, Session, WebContents, WebFrameMain } from 'electron';
 import { EventEmitter } from 'node:events';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { applySessionSecurity, secureWebContents } from './security';
 import { installElectronHardening } from './electron-hardening';
 import { applyStreamSessionSecurity } from '../stream/program-window';
@@ -82,6 +82,13 @@ function sessionStand() {
 }
 
 describe('E-01: permission decisions bind the app main frame as well as window identity', () => {
+  // S28 B: a self-capture grant waits on a timer for its capture, which these rows do not make.
+  beforeEach(() => {
+    vi.useFakeTimers();
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+  });
   const operator = page('index');
   const audio = page('audio', 2);
   const zoom = page('zoom', 3);

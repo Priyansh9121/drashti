@@ -1,7 +1,7 @@
 import { BrowserWindow, type Session, type WebContents } from 'electron';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type * as Switches from '../switches';
 import {
   aloneInItsPage,
@@ -49,8 +49,13 @@ vi.mock('../switches', async (actual) => ({
   ...(await actual<typeof Switches>()),
   packaged: () => run.packaged,
 }));
+// S28 B: a grant to the Program page that names no device waits for its capture on a timer; rows here move time.
+beforeEach(() => {
+  vi.useFakeTimers();
+});
 afterEach(() => {
   run.packaged = false;
+  vi.useRealTimers();
 });
 
 describe('the stream session’s permissions', () => {
@@ -363,5 +368,144 @@ describe('the Program page’s media is refused while it has a frame of its own 
     } finally {
       delete windows.getAllWindows;
     }
+  });
+});
+
+describe('a grant to the Program page that names no device is owed the page’s own capture (S28 B, lead 21:47)', () => {
+  const pictureUrl = 'file:///generated/stream.html';
+  const LINE = 'Stream capture asked as a device: the stream page started again (S28)';
+  /** A Program page whose main frame holds `frames` frames, itself counted; it can start again, or be closed. */
+  const programPage = (frames = 1, closed = false) => {
+    const main = { parent: null, url: pictureUrl, framesInSubtree: [] as unknown[] };
+    main.framesInSubtree.push(main);
+    for (let i = 1; i < frames; i++) main.framesInSubtree.push({ parent: main, url: 'about:blank' });
+    const reload = vi.fn();
+    const contents = {
+      getURL: () => pictureUrl,
+      mainFrame: main,
+      isDestroyed: () => closed,
+      reload,
+    } as unknown as WebContents;
+    return { contents, main, reload };
+  };
+  type Page = ReturnType<typeof programPage>;
+  const windows = BrowserWindow as unknown as { getAllWindows?: () => unknown[] };
+  afterEach(() => {
+    delete windows.getAllWindows;
+  });
+
+  function stand(pages: Page[]) {
+    const handlers: {
+      request?: (
+        contents: WebContents,
+        permission: string,
+        answer: (allowed: boolean) => void,
+        details: { requestingUrl: string; mediaTypes: string[]; isMainFrame: boolean },
+      ) => void;
+      display?: (request: { frame: unknown }, answer: (grant: object) => void) => void;
+    } = {};
+    const session = {
+      setPermissionRequestHandler: (next: NonNullable<typeof handlers.request>) => {
+        handlers.request = next;
+      },
+      setPermissionCheckHandler: vi.fn(),
+      setDisplayMediaRequestHandler: (next: NonNullable<typeof handlers.display>) => {
+        handlers.display = next;
+      },
+    } as unknown as Session;
+    const lines: string[] = [];
+    const kept: string[] = [];
+    const programs = new Set(pages.map((page) => page.contents));
+    applyStreamSessionSecurity(session, {
+      isProgram: (contents) => contents !== null && programs.has(contents),
+      isOwnPage: (href) => href === pictureUrl,
+      log: (line) => {
+        lines.push(line);
+      },
+      logCapture: (line) => {
+        kept.push(line);
+      },
+    });
+    windows.getAllWindows = () => pages.map((page) => ({ webContents: page.contents }));
+    return {
+      ask(page: Page, mediaTypes: string[]) {
+        const answer = vi.fn();
+        handlers.request?.(page.contents, 'media', answer, {
+          requestingUrl: pictureUrl,
+          mediaTypes,
+          isMainFrame: true,
+        });
+        return answer.mock.calls[0]?.[0] as unknown;
+      },
+      capture(frame: unknown) {
+        const answer = vi.fn();
+        handlers.display?.({ frame }, answer);
+        return answer.mock.calls[0]?.[0] as unknown;
+      },
+      /** How many times the line was logged, in the permission log and in the log kept always. */
+      startedAgain: () => [lines, kept].map((all) => all.filter((line) => line === LINE).length),
+    };
+  }
+
+  it('a grant no capture of its own picture follows within 500 ms: the page starts again once, and the line is logged', () => {
+    const page = programPage();
+    const s = stand([page]);
+    expect(s.ask(page, []), 'its own picture, asked').toBe(true);
+    vi.advanceTimersByTime(499);
+    expect(page.reload, 'not before the 500 ms are up').not.toHaveBeenCalled();
+    expect(s.startedAgain()).toEqual([0, 0]);
+    vi.advanceTimersByTime(1);
+    expect(page.reload, 'the page starts again at 500 ms').toHaveBeenCalledOnce();
+    expect(s.startedAgain(), 'the line, in both logs').toEqual([1, 1]);
+    vi.advanceTimersByTime(10_000);
+    expect(page.reload, 'once').toHaveBeenCalledOnce();
+    expect(s.startedAgain()).toEqual([1, 1]);
+  });
+
+  it('the page’s own capture within the window: nothing more, each time; its camera is owed nothing', () => {
+    const page = programPage();
+    const s = stand([page]);
+    expect(s.ask(page, ['video']), 'its camera').toBe(true);
+    for (const time of ['first', 'second']) {
+      expect(s.ask(page, []), `its own picture, asked (${time})`).toBe(true);
+      vi.advanceTimersByTime(400);
+      expect(s.capture(page.main), `its own capture (${time})`).toEqual({ video: page.main });
+    }
+    vi.advanceTimersByTime(10_000);
+    expect(page.reload, 'the page goes on').not.toHaveBeenCalled();
+    expect(s.startedAgain()).toEqual([0, 0]);
+  });
+
+  it('a capture pays only its own page’s grant, and only one: another page’s capture or a frame of its own pays nothing', () => {
+    const first = programPage();
+    const second = programPage();
+    const s = stand([first, second]);
+    expect(s.ask(first, [])).toBe(true);
+    expect(s.capture(second.main), 'the other page’s own capture').toEqual({ video: second.main });
+    expect(s.capture({ parent: first.main, url: pictureUrl }), 'a frame inside the page').toEqual({});
+    vi.advanceTimersByTime(500);
+    expect(first.reload, 'its grant is still owed: it starts again').toHaveBeenCalledOnce();
+    expect(second.reload, 'the other page goes on').not.toHaveBeenCalled();
+    expect(s.ask(second, [])).toBe(true);
+    expect(s.ask(second, [])).toBe(true);
+    expect(s.capture(second.main)).toEqual({ video: second.main });
+    vi.advanceTimersByTime(500);
+    expect(second.reload, 'two grants, one capture: it starts again').toHaveBeenCalledOnce();
+    expect(first.reload).toHaveBeenCalledOnce();
+    expect(s.startedAgain()).toEqual([2, 2]);
+  });
+
+  it('a refused grant is owed nothing, and a page already closed is not started again (the line is still logged)', () => {
+    const framed = programPage(2);
+    const closed = programPage(1, true);
+    const s = stand([framed, closed]);
+    expect(s.ask(framed, []), 'with a frame of its own (2b)').toBe(false);
+    vi.advanceTimersByTime(10_000);
+    expect(framed.reload).not.toHaveBeenCalled();
+    expect(s.startedAgain()).toEqual([0, 0]);
+    expect(s.ask(closed, [])).toBe(true);
+    vi.advanceTimersByTime(500);
+    expect(closed.reload, 'a closed page is not reloaded').not.toHaveBeenCalled();
+    expect(s.startedAgain()).toEqual([1, 1]);
   });
 });

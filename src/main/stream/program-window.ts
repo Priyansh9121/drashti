@@ -67,6 +67,16 @@ export function aloneInItsPage(contents: WebContents): boolean {
   return contents.mainFrame.framesInSubtree.length === 1;
 }
 
+/**
+ * How long a grant to the Program page that names no device waits for the page's own capture of its picture (S28 B).
+ * getDisplayMedia reaches the display handler at once after its grant (the worst of 276 on Windows: 0.4 ms). The
+ * lead's bound (21:57 (e)): min(2 s, max(10 × the worst measured, 500 ms)).
+ */
+const OWN_PICTURE_WITHIN_MS = 500;
+
+/** Logged when a grant comes to nothing: it went to a screen, a window or a tab asked as a device (S28 B). */
+const ASKED_AS_A_DEVICE = 'Stream capture asked as a device: the stream page started again (S28)';
+
 export interface StreamSessionRules {
   /** True for the Program window's page. */
   isProgram(contents: WebContents | null): boolean;
@@ -88,6 +98,31 @@ export function applyStreamSessionSecurity(session: Session, rules: StreamSessio
   const own =
     rules.isOwnPage ??
     ((url: string) => isAppUrl(url, { devServerUrl: devServerUrl(), rendererDir: rendererDir() }));
+  // S28 B: each grant to the Program page that names no device is owed the page's own capture of its picture, which
+  // follows it at once; each capture pays the oldest. A grant still owed after OWN_PICTURE_WITHIN_MS went to a screen,
+  // a window or a tab asked as a device (preload/capture-guard.ts refuses those first): the page starts again, so
+  // every track it holds ends. Meanwhile the stream repeats its last frame, as for any start again of the page.
+  const owed = new Map<WebFrameMain, { contents: WebContents; timers: ReturnType<typeof setTimeout>[] }>();
+  const owe = (contents: WebContents): void => {
+    const page = contents.mainFrame;
+    const debt = owed.get(page) ?? { contents, timers: [] };
+    owed.set(page, debt);
+    debt.timers.push(
+      setTimeout(() => {
+        for (const timer of debt.timers) clearTimeout(timer);
+        owed.delete(page);
+        rules.log?.(ASKED_AS_A_DEVICE);
+        rules.logCapture?.(ASKED_AS_A_DEVICE);
+        if (!contents.isDestroyed()) contents.reload();
+      }, OWN_PICTURE_WITHIN_MS),
+    );
+  };
+  const paid = (frame: WebFrameMain): void => {
+    const debt = owed.get(frame);
+    if (!debt) return;
+    clearTimeout(debt.timers.shift());
+    if (debt.timers.length === 0) owed.delete(frame);
+  };
   session.setPermissionRequestHandler((contents, permission, callback, details) => {
     const url = details.requestingUrl;
     const media = 'mediaTypes' in details ? (details.mediaTypes ?? []) : [];
@@ -98,6 +133,7 @@ export function applyStreamSessionSecurity(session: Session, rules: StreamSessio
         : streamPermissionAllowed(permission, rules.isProgram(contents), url, media) &&
           aloneInItsPage(contents));
     rules.log?.(`Stream permission ${allowed ? 'granted' : 'refused'}: ${permission} for ${url}`);
+    if (allowed && permission === 'media' && media.length === 0 && rules.isProgram(contents)) owe(contents);
     callback(allowed);
   });
   session.setPermissionCheckHandler((contents, permission, _origin, details) => {
@@ -129,8 +165,10 @@ export function applyStreamSessionSecurity(session: Session, rules: StreamSessio
     const line = `Stream capture ${program ? 'granted' : 'refused'} for ${frame?.url ?? 'no frame'}`;
     rules.log?.(line);
     rules.logCapture?.(line);
-    if (program) callback({ video: frame });
-    else callback({});
+    if (program) {
+      paid(frame);
+      callback({ video: frame });
+    } else callback({});
   });
 }
 
