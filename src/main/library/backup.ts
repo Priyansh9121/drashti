@@ -448,16 +448,26 @@ export function checkBackup(folder: string, latestSchema: number): BackupCheck {
     return { ok: false, code: 'unfinished', message: 'The backup’s media is missing.' };
   const root = pool?.dir ?? join(folder, MEDIA);
   // Its Media folder (or the shared pool) is really where the backup is, not a link to another place (PATH-2). One
-  // that is not there at all is missing, not a link (N16).
-  if ((media || note.originals) && !realPlace(pool ? dirname(folder) : folder, root)?.inside)
-    return itself(root)
+  // that is not there at all is missing, not a link (N16). A real folder whose real place cannot be found (some RAM-disk
+  // and FUSE volumes) is refused as well, in words that say so (gatekeeper27 L12, the owner's O5 A); a link stays a
+  // link, wherever it leads.
+  const place = media || note.originals ? realPlace(pool ? dirname(folder) : folder, root) : undefined;
+  if ((media || note.originals) && !place?.inside) {
+    const found = itself(root);
+    if (!found) return { ok: false, code: 'unfinished', message: 'The backup’s media is missing.' };
+    return place === null && !found.isSymbolicLink()
       ? {
+          ok: false,
+          code: 'unfinished',
+          message: `Drashti couldn’t check where the backup’s folder leads: ${root}.`,
+        }
+      : {
           ok: false,
           code: 'unfinished',
           message:
             'That backup’s Media folder leads outside the backup (it is a link to another place), so it cannot be restored.',
-        }
-      : { ok: false, code: 'unfinished', message: 'The backup’s media is missing.' };
+        };
+  }
   if (note.originals && !originalsPresent(root, note.originals))
     return {
       ok: false,
@@ -494,7 +504,27 @@ export type RestoreOutcome =
       originalsNotKept?: number;
     };
 
+/**
+ * A file a scheduled backup lists, refused at the copy (security PATH-2). Its message is poolRefusal()'s; its words,
+ * shown after "The library was not restored:", are the owner's (gatekeeper27 L11, O5 A), for the two kinds a copy
+ * meets: a folder, and a file reached through a link (a listed file that is itself a link too, the lead's Rec A). The
+ * rest (a file gone since the check, or neither a file nor a folder) keep "an unexpected error".
+ */
+class PoolRefused extends Error {
+  readonly words: string | null;
+  constructor(dir: string, file: string) {
+    super(poolRefusal(dir, file));
+    const what = itself(join(dir, file));
+    this.words = what?.isDirectory()
+      ? `the backup’s shared media holds a folder, not a file: ${file}`
+      : what?.isSymbolicLink() || what?.isFile()
+        ? `the backup’s shared media reaches a file through a link to another place: ${file}`
+        : null;
+  }
+}
+
 const reason = (error: unknown) => {
+  if (error instanceof PoolRefused && error.words) return error.words;
   const code = errorCode(error);
   if (code === 'ENOSPC') return 'the disk is full';
   if (code === 'EACCES' || code === 'EPERM') return 'a file could not be written (no permission, or in use)';
@@ -903,7 +933,7 @@ export function applyPendingRestore(
         // Only a plain file really in the pool: never a link to a file of the computer's (security PATH-2).
         const source = join(check.pool.dir, file);
         if (!realPlace(check.pool.dir, source)?.inside || !lstatSync(source).isFile())
-          throw new Error(poolRefusal(check.pool.dir, file));
+          throw new PoolRefused(check.pool.dir, file);
         mkdirSync(dirname(join(incomingMedia, file)), { recursive: true });
         copyFileSync(source, join(incomingMedia, file));
       }
