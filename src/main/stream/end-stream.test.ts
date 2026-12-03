@@ -95,12 +95,16 @@ describe('End the stream… ends the stream first, whatever the library or YouTu
     expect(p.streamEnded.mock.invocationCallOrder[0], 'after the stream ended').toBeGreaterThan(
       p.end.mock.invocationCallOrder[0] ?? Infinity,
     );
+    expect(p.profileInUse.mock.invocationCallOrder[0]).toBeGreaterThan(
+      p.end.mock.invocationCallOrder[0] ?? Infinity,
+    );
     expect(p.warn).not.toHaveBeenCalled();
   });
 
   it('a stream not on air: the refusal is the answer, and nothing is ended on YouTube or logged', () => {
     const p = parts({ end: vi.fn(() => NOT_ON_AIR) });
     expect(outcomeOf(p)).toBe(NOT_ON_AIR);
+    expect(p.profileInUse).not.toHaveBeenCalled();
     expect(p.streamEnded).not.toHaveBeenCalled();
     expect(p.warn).not.toHaveBeenCalled();
   });
