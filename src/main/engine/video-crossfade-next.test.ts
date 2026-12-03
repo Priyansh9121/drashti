@@ -10,7 +10,8 @@ const PARTICIPANTS = ['hall', 'audio'];
 /**
  * Three videos in a playlist: a (goes on to the next), b and c (each holds its end). a plays from 10,000 on the engine's
  * clock, its trimmed 7.5 s ending at 17,500. With a 2 s crossfade, the playlist's own crossfade into b is at 15,500, and
- * the engine sends its Go a second ahead, at 14,500 (QA23-FADE-9).
+ * the engine sends its Go a second ahead, at 14,500 (QA23-FADE-9). After them, a sound row s and a presentation row p
+ * (p1, 3 slides).
  */
 function setup(crossfadeMs = 2000) {
   let now = 10_000;
@@ -18,7 +19,13 @@ function setup(crossfadeMs = 2000) {
   const lists = new MemoryPlaylistSource();
   const row = (id: string, mediaId: string, whenEnds: 'next' | 'freeze') =>
     ({ id, kind: 'media', mediaId, media: 'video', label: `Placeholder ${mediaId}`, whenEnds }) as const;
-  lists.set('pl', [row('a', 'first', 'next'), row('b', 'second', 'freeze'), row('c', 'third', 'freeze')]);
+  lists.set('pl', [
+    row('a', 'first', 'next'),
+    row('b', 'second', 'freeze'),
+    row('c', 'third', 'freeze'),
+    { id: 's', kind: 'media', mediaId: 'sound', media: 'audio', label: 'Placeholder sound' },
+    { id: 'p', kind: 'presentation', presentationId: 'p1', arrangementId: null },
+  ]);
   const engine = new ShowEngine(
     makeSource(),
     new RecordingTransport(),
@@ -29,7 +36,7 @@ function setup(crossfadeMs = 2000) {
       crossfadeMs: () => crossfadeMs,
     },
     {
-      mediaKind: () => 'video',
+      mediaKind: (id) => (id === 'sound' ? 'audio' : 'video'),
       mediaLength: () => 10_000,
       mediaMarkers: () => ({ startMs: 500, endMs: 8000, markers: [] }),
       videoCueParticipants: () => PARTICIPANTS,
@@ -151,16 +158,49 @@ describe('Next while a playlist’s crossfade is sent but not begun (nextskip27;
     expect(x.shown()).toEqual(['first', 'second']);
   });
 
-  // Only a Next that would step the playlist on from the item fading in is held (reviewer27's MUST-1): a presentation
-  // put live over the video, or one cued, in the lead is Next's to step or to play, paused or not.
+  // Only a Next that would step the playlist on from the item fading in is held (reviewer27's MUST-1 and MUST-2): a
+  // presentation put live over the video, the playlist's own presentation or sound row played, or a presentation cued,
+  // in the lead, is Next's to step on from or to play, paused or not.
   for (const paused of [false, true]) {
     const how = paused ? ', the video paused' : '';
+    it(`control: the playlist’s sound row played in the lead${how}: Next steps on from it, to p`, () => {
+      const x = setup();
+      x.advance(15_000);
+      if (paused)
+        expect(x.engine.dispatch({ type: 'pausePlaying', playing: { layer: 'background' } }).ok).toBe(true);
+      expect(x.engine.dispatch({ type: 'playItem', playlistId: 'pl', itemId: 's' }).ok).toBe(true);
+      expect(x.live(), 'the sound row is live').toBe('s');
+      expect(x.background(), 'b still fading in under it').toBe('second');
+      expect(x.engine.current.videoCrossfade, 'the crossfade not begun stays').toMatchObject({ at: AT });
+      expect(x.engine.dispatch({ type: 'next' }).ok).toBe(true);
+      expect(x.live(), 'Next steps on from the sound row').toBe('p');
+      expect(x.engine.current.live).toMatchObject({ presentationId: 'p1', slideIndex: 0 });
+    });
+
     it(`control: a presentation put live in the lead${how}: Next steps its slides, the crossfade under it`, () => {
       const x = setup();
       x.advance(15_000);
       if (paused)
         expect(x.engine.dispatch({ type: 'pausePlaying', playing: { layer: 'background' } }).ok).toBe(true);
       expect(x.engine.dispatch({ type: 'goLive', presentationId: 'p1', slideIndex: 0 }).ok).toBe(true);
+      expect(x.engine.current.videoCrossfade, 'the crossfade not begun stays under it').toMatchObject({
+        at: AT,
+      });
+      expect(x.engine.dispatch({ type: 'next' }).ok).toBe(true);
+      expect(x.engine.current.live).toMatchObject({ presentationId: 'p1', slideIndex: 1 });
+    });
+
+    it(`control: the playlist’s own presentation row played in the lead${how}: Next steps its slides`, () => {
+      const x = setup();
+      x.advance(15_000);
+      if (paused)
+        expect(x.engine.dispatch({ type: 'pausePlaying', playing: { layer: 'background' } }).ok).toBe(true);
+      expect(x.engine.dispatch({ type: 'playItem', playlistId: 'pl', itemId: 'p' }).ok).toBe(true);
+      expect(x.engine.current.live).toMatchObject({
+        presentationId: 'p1',
+        slideIndex: 0,
+        playlist: { itemId: 'p' },
+      });
       expect(x.engine.current.videoCrossfade, 'the crossfade not begun stays under it').toMatchObject({
         at: AT,
       });
