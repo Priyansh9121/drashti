@@ -680,6 +680,29 @@ describe('a restore stopped while putting the backup in place is finished at the
     }
   });
 
+  it('a restore stopped part way answers at the next start with the originals the library from before lacked', async () => {
+    const x = await asked();
+    try {
+      // One original document the library from before lists, missing from its Media (alpha.15).
+      const db = openDatabase(join(x.dir, LIBRARY_FILE));
+      db.prepare("INSERT INTO document_originals (sha256, ext, bytes) VALUES (?, 'pdf', 10)").run(
+        'a'.repeat(64),
+      );
+      db.close();
+      fail.at = MOVES[3]?.[1]() ?? null;
+      stopped(2);
+      expect(fail.hit).toBe(1);
+      restart();
+      expect(start(3), 'the restore’s own answer (reviewer27’s NIT-5)').toMatchObject({
+        restored: true,
+        from: x.backup,
+        originalsNotKept: 1,
+      });
+    } finally {
+      x.close();
+    }
+  });
+
   it('a journal that cannot be read is removed, and never holds up a restore asked for', async () => {
     const x = await asked();
     try {
