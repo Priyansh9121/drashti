@@ -9,6 +9,7 @@ import {
   DecodeHardware,
   decodeHardwareLine,
   decodeProfileOf,
+  decodeSizeOf,
 } from './decode-hardware';
 
 /*
@@ -18,11 +19,44 @@ import {
  */
 
 /** The question exactly as it is asked: a change to it is a change to this pin. */
-const PINNED = `Promise.all(['video/mp4; codecs="avc1.640034"', 'video/mp4; codecs="hvc1.1.6.L156.B0"', 'video/mp4; codecs="hvc1.2.4.L156.B0"', 'video/mp4; codecs="vp09.00.52.08"', 'video/mp4; codecs="vp09.02.52.10"', 'video/mp4; codecs="av01.0.13M.08"', 'video/mp4; codecs="av01.0.13M.10"'].map((contentType) => navigator.mediaCapabilities.decodingInfo({ type: 'file', video: { contentType, width: 3840, height: 2160, bitrate: 20000000, framerate: 60 } }).then((said) => (typeof said.powerEfficient === 'boolean' ? said.powerEfficient : null), () => null)))`;
+const PINNED = `Promise.all([['video/mp4; codecs="avc1.640034"', 3840, 2160, 20000000], ['video/mp4; codecs="hvc1.1.6.L156.B0"', 3840, 2160, 20000000], ['video/mp4; codecs="hvc1.2.4.L156.B0"', 3840, 2160, 20000000], ['video/mp4; codecs="vp09.00.52.08"', 3840, 2160, 20000000], ['video/mp4; codecs="vp09.02.52.10"', 3840, 2160, 20000000], ['video/mp4; codecs="av01.0.13M.08"', 3840, 2160, 20000000], ['video/mp4; codecs="av01.0.13M.10"', 3840, 2160, 20000000], ['video/mp4; codecs="avc1.64003E"', 7680, 4320, 80000000], ['video/mp4; codecs="hvc1.1.6.L186.B0"', 7680, 4320, 80000000], ['video/mp4; codecs="hvc1.2.4.L186.B0"', 7680, 4320, 80000000], ['video/mp4; codecs="vp09.00.62.08"', 7680, 4320, 80000000], ['video/mp4; codecs="vp09.02.62.10"', 7680, 4320, 80000000], ['video/mp4; codecs="av01.0.17M.08"', 7680, 4320, 80000000], ['video/mp4; codecs="av01.0.17M.10"', 7680, 4320, 80000000]].map(([contentType, width, height, bitrate]) => navigator.mediaCapabilities.decodingInfo({ type: 'file', video: { contentType, width, height, bitrate, framerate: 60 } }).then((said) => (typeof said.powerEfficient === 'boolean' ? said.powerEfficient : null), () => null)))`;
 
-/** What CI's machines said (n-video4k.md): Windows decodes everything in software; the Mac VM only HEVC in hardware. */
-const WINDOWS_CI = [false, false, false, false, false, false, false];
-const MAC_VM = [false, true, null, false, false, false, false];
+/**
+ * What CI's machines said at 2160p60 (n-video4k.md): Windows decodes everything in software; the Mac VM only HEVC in
+ * hardware. Their 4320p60 answers (the -8k half) are placeholders of the same kind: hevc-page.spec.ts logs CI's own.
+ */
+const WINDOWS_CI = [
+  false,
+  false,
+  false,
+  false,
+  false,
+  false,
+  false,
+  false,
+  false,
+  false,
+  false,
+  false,
+  false,
+  false,
+];
+const MAC_VM = [
+  false,
+  true,
+  null,
+  false,
+  false,
+  false,
+  false,
+  false,
+  false,
+  null,
+  false,
+  false,
+  false,
+  false,
+];
 
 describe('the decode question is fixed', () => {
   it('is exactly the pinned code, with no part made at run time', () => {
@@ -38,6 +72,27 @@ describe('the decode question is fixed', () => {
     expect(asked).toEqual(DECODE_PROFILE_NAMES.map((name) => DECODE_PROFILES[name]));
     expect(Object.keys(DECODE_PROFILES)).toEqual([...DECODE_PROFILE_NAMES]);
     for (const type of asked) expect(type).toMatch(/^video\/mp4; codecs="[a-z0-9]+(\.[A-Za-z0-9]+)+"$/u);
+  });
+  it('asks each at its size: 2160p60 at 20 Mb/s, and -8k at 4320p60 at 80 Mb/s (the lead’s ruling on N1, S33)', () => {
+    const asked = [...DECODE_HARDWARE_SCRIPT.matchAll(/\['(video\/[^']*)', (\d+), (\d+), (\d+)\]/gu)].map(
+      (m) => [m[1], Number(m[2]), Number(m[3]), Number(m[4])],
+    );
+    expect(asked).toEqual(
+      DECODE_PROFILE_NAMES.map((name) => {
+        const { width, height, bitrate } = decodeSizeOf(name);
+        return [DECODE_PROFILES[name], width, height, bitrate];
+      }),
+    );
+    expect(DECODE_PROFILE_NAMES.filter((name) => decodeSizeOf(name).height === 4320)).toEqual([
+      'h264-8-8k',
+      'hevc-8-8k',
+      'hevc-10-8k',
+      'vp9-8-8k',
+      'vp9-10-8k',
+      'av1-8-8k',
+      'av1-10-8k',
+    ]);
+    expect(decodeSizeOf('vp9-8')).toEqual({ width: 3840, height: 2160, bitrate: 20_000_000 });
   });
   it('runs that code and nothing else, once', async () => {
     const run = vi.fn(() => Promise.resolve(MAC_VM));
@@ -57,6 +112,13 @@ describe("the page's answer", () => {
       'vp9-10': false,
       'av1-8': false,
       'av1-10': false,
+      'h264-8-8k': false,
+      'hevc-8-8k': false,
+      'hevc-10-8k': false,
+      'vp9-8-8k': false,
+      'vp9-10-8k': false,
+      'av1-8-8k': false,
+      'av1-10-8k': false,
     });
     // A profile Chromium could not say (null) is left unknown: it adds no case.
     expect(await askDecodeHardware(() => Promise.resolve(MAC_VM))).toEqual({
@@ -66,6 +128,12 @@ describe("the page's answer", () => {
       'vp9-10': false,
       'av1-8': false,
       'av1-10': false,
+      'h264-8-8k': false,
+      'hevc-8-8k': false,
+      'vp9-8-8k': false,
+      'vp9-10-8k': false,
+      'av1-8-8k': false,
+      'av1-10-8k': false,
     });
   });
   it('is not known (null) when the page fails, says something else, or is too late: the rule stays as it was', async () => {
@@ -100,8 +168,8 @@ describe('the answer kept for the run', () => {
 
 describe("the answer's line in the log", () => {
   it('names every profile as Chromium said it, or that it could not be told', () => {
-    expect(decodeHardwareLine({ 'h264-8': true, 'vp9-8': false })).toBe(
-      'Video codecs this computer decodes at 2160p60, as Chromium said (power-efficient = hardware): h264-8 hardware, hevc-8 not said, hevc-10 not said, vp9-8 software, vp9-10 not said, av1-8 not said, av1-10 not said',
+    expect(decodeHardwareLine({ 'h264-8': true, 'vp9-8': false, 'vp9-8-8k': false, 'av1-10-8k': true })).toBe(
+      'Video codecs this computer decodes at 2160p60, and at 4320p60 (-8k), as Chromium said (power-efficient = hardware): h264-8 hardware, hevc-8 not said, hevc-10 not said, vp9-8 software, vp9-10 not said, av1-8 not said, av1-10 not said, h264-8-8k not said, hevc-8-8k not said, hevc-10-8k not said, vp9-8-8k software, vp9-10-8k not said, av1-8-8k not said, av1-10-8k hardware',
     );
     expect(decodeHardwareLine(null)).toBe(
       'Which video codecs this computer decodes in hardware could not be told: lighter copies keep the whole-computer rule',
@@ -119,6 +187,13 @@ describe('the profile a video is asked by', () => {
     expect(decodeProfileOf('vp9', 'yuv420p10le')).toBe('vp9-10');
     expect(decodeProfileOf('av1', 'yuv420p')).toBe('av1-8');
     expect(decodeProfileOf('av1', 'yuv420p10be')).toBe('av1-10');
+    // Taller than 2160p: by the 4320p60 answer (the lead's ruling on N1, S33).
+    expect(decodeProfileOf('h264', 'yuv420p', true)).toBe('h264-8-8k');
+    expect(decodeProfileOf('hevc', 'yuv420p10le', true)).toBe('hevc-10-8k');
+    expect(decodeProfileOf('vp9', 'yuv420p', true)).toBe('vp9-8-8k');
+    expect(decodeProfileOf('av1', 'yuv420p10be', true)).toBe('av1-10-8k');
+    expect(decodeProfileOf('vp9', 'yuva420p', true)).toBeNull();
+    expect(decodeProfileOf('h264', 'yuv420p10le', true)).toBeNull();
     // Not asked: none (Chromium decodes a VP9 with transparency in software whatever it says of VP9).
     expect(decodeProfileOf('vp9', 'yuva420p')).toBeNull();
     expect(decodeProfileOf('h264', 'yuv420p10le')).toBeNull();

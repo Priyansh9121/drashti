@@ -28,14 +28,15 @@ export function oversized(info: MediaInfo): boolean {
 
 /**
  * N34's facts about a video (alpha.27, the lead's option 2): taller than 1440p (its shorter side, either way up) and
- * over 30 frames a second, by the codec profile Chromium is asked about (decode-hardware.ts). Null when it is not all
- * of these, or its profile is not one asked about: then the gate adds nothing.
+ * over 30 frames a second, by the codec profile Chromium is asked about (decode-hardware.ts); one taller than 2160p by
+ * that profile's 4320p60 answer (the lead's ruling on review3/video4k's N1, S33). Null when it is not all of these, or
+ * its profile is not one asked about: then the gate adds nothing.
  */
 export function codecGate(info: MediaInfo, fps: number | null): DecodeProfile | null {
   const video = info.video;
   if (!video || video.still || Math.min(video.width, video.height) <= 1440) return null;
   if (fps === null || !(fps > 30)) return null;
-  return decodeProfileOf(video.codec, video.pixFmt);
+  return decodeProfileOf(video.codec, video.pixFmt, Math.min(video.width, video.height) > 2160);
 }
 
 /** N34's gate: Chromium said this run that the video's profile is NOT power-efficient here. */

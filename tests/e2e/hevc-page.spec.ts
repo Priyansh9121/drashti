@@ -3,6 +3,7 @@ import {
   DECODE_HARDWARE_SCRIPT,
   DECODE_PROFILE_NAMES,
   DECODE_PROFILES,
+  decodeSizeOf,
 } from '../../src/main/convert/decode-hardware';
 import { launchApp, operatorPage, operatorReady } from './helpers';
 import { instanceLines, logText } from './log-lines';
@@ -51,7 +52,7 @@ test('the HEVC question’s page answers even when the main process collects its
 
 /** The run's codec answer, as the log says it (decode-hardware.ts decodeHardwareLine): each profile and its word. */
 const CODECS_SAID =
-  /Video codecs this computer decodes at 2160p60, as Chromium said \(power-efficient = hardware\): (.+?)\r?$/u;
+  /Video codecs this computer decodes at 2160p60, and at 4320p60 \(-8k\), as Chromium said \(power-efficient = hardware\): (.+?)\r?$/u;
 const CODECS_NOT_TOLD = 'Which video codecs this computer decodes in hardware could not be told';
 
 /** This start's codec line, and what it says of each profile ('hardware', 'software', 'not said'); null before it. */
@@ -68,7 +69,7 @@ function codecsLogged(userData: string): { line: string; said: Record<string, st
   };
 }
 
-test('the run’s codec answer in the log is what Chromium tells the operator page of the same seven questions (N34)', async () => {
+test('the run’s codec answer in the log is what Chromium tells the operator page of the same questions, at 2160p60 and 4320p60 (N34)', async () => {
   // N34 (alpha.27): the lighter copies read which codecs this computer decodes in hardware from the answer the HEVC
   // question's page gets (hevc-page.ts), logged once a run. The operator page, asked the very same question the same
   // way (DECODE_HARDWARE_SCRIPT by executeJavaScript), must be told the same, profile by profile, on every runner.
@@ -91,11 +92,11 @@ test('the run’s codec answer in the log is what Chromium tells the operator pa
     const page = await win.evaluate(
       async (asked) =>
         Promise.all(
-          asked.map(async ([profile, contentType]) => {
+          asked.map(async ([profile, contentType, width, height, bitrate]) => {
             try {
               const said = await navigator.mediaCapabilities.decodingInfo({
                 type: 'file',
-                video: { contentType, width: 3840, height: 2160, bitrate: 20_000_000, framerate: 60 },
+                video: { contentType, width, height, bitrate, framerate: 60 },
               });
               return {
                 profile,
@@ -109,7 +110,10 @@ test('the run’s codec answer in the log is what Chromium tells the operator pa
             }
           }),
         ),
-      DECODE_PROFILE_NAMES.map((name) => [name, DECODE_PROFILES[name]] as const),
+      DECODE_PROFILE_NAMES.map((name) => {
+        const { width, height, bitrate } = decodeSizeOf(name);
+        return [name, DECODE_PROFILES[name], width, height, bitrate] as const;
+      }),
     );
     console.log(
       `DECODE-HARDWARE ${JSON.stringify({ log: logged?.line ?? null, operatorPage: answers, page })}`,

@@ -37,6 +37,16 @@ const VP9_HD = (fps: number): { info: MediaInfo; words: string } => ({
   },
   words: `Input #0, matroska,webm, from 'placeholder.webm':\n  Stream #0:0: Video: vp9 (Profile 0), yuv420p(tv), 1920x1080, ${String(fps)} fps, ${String(fps)} tbr, 1k tbn (default)\n`,
 });
+/** An 8K60 VP9: judged by the 4320p60 answer (the lead's ruling on review3/video4k's N1, S33). */
+const VP9_8K: { info: MediaInfo; words: string } = {
+  info: {
+    container: 'matroska,webm',
+    durationMs: 8000,
+    video: { codec: 'vp9', pixFmt: 'yuv420p', width: 7680, height: 4320, still: false },
+    audio: null,
+  },
+  words: `Input #0, matroska,webm, from 'placeholder.webm':\n  Stream #0:0: Video: vp9 (Profile 0), yuv420p(tv), 7680x4320, SAR 1:1 DAR 16:9, 60 fps, 60 tbr, 1k tbn (default)\n`,
+};
 const fast = (decodes: DecodeAnswer | null): ProxyComputer => ({
   logicalCores: 4,
   softwareVideo: false,
@@ -164,6 +174,10 @@ function library(header: { info: MediaInfo; words: string }) {
     changeCopy: () => {
       rows.set('copy', row('copy.mp4', 'c'.repeat(64)));
     },
+    /** The original's row in Media now holds other bytes than the file the copy was made of. */
+    changeSource: () => {
+      rows.set('source', row('source.webm', 'd'.repeat(64)));
+    },
   };
 }
 /** What the list keeps of each video, by its id. */
@@ -232,6 +246,35 @@ describe('a 4K60 VP9 on a computer that decodes VP9 only in software', () => {
   });
 });
 
+describe('an 8K60 VP9 on a computer that decodes VP9 in hardware up to 2160p only (the lead’s ruling on N1, S33)', () => {
+  it('gets a 1080p copy, judged by the 4320p60 answer, and the list keeps that gate for the next run', async () => {
+    const lib = library(VP9_8K);
+    const service = lib.open(() => fast({ 'vp9-8': true, 'vp9-8-8k': false }));
+    await vi.waitFor(() => {
+      expect(state(service)).toMatchObject({ state: 'preparing', required: true });
+    });
+    expect(service.readyFor('source')).toEqual({ mediaId: 'source', message: null });
+    lib.finish();
+    await vi.waitFor(() => {
+      expect(state(service)).toMatchObject({
+        state: 'ready',
+        readyMediaId: 'copy',
+        width: 1920,
+        height: 1080,
+      });
+    });
+    service.close();
+    expect(keptOf(lib.kept()).get('source')).toMatchObject({ readyId: 'copy', gate: 'vp9-8-8k' });
+    // The next run reads that gate back, and its own answer decides.
+    const again = lib.open(() => fast({ 'vp9-8': true, 'vp9-8-8k': false }));
+    expect(again.readyFor('source')).toEqual({ mediaId: 'copy', message: null });
+    again.close();
+    const eightInHardware = lib.open(() => fast({ 'vp9-8': false, 'vp9-8-8k': true }));
+    expect(eightInHardware.readyFor('source')).toEqual({ mediaId: 'source', message: null });
+    expect(lib.queued).toHaveLength(1);
+  });
+});
+
 describe('the fallback when the codec answer is not known', () => {
   it('is today’s rule, unchanged: nothing is checked or made on a computer that is not slow', async () => {
     const lib = library(VP9_4K(60));
@@ -253,6 +296,70 @@ describe('the fallback when the codec answer is not known', () => {
     await vi.waitFor(() => {
       expect(service.readyFor('source')).toEqual({ mediaId: 'copy', message: null });
     });
+  });
+  it('keeps a codec copy an earlier run made in use until this run is told, and for good when it cannot be (the lead’s ruling on N2)', async () => {
+    const lib = library(VP9_4K(60));
+    const first = await codecCopyReady(lib);
+    first.close();
+    let decodes: DecodeAnswer | null = null;
+    const service = lib.open(() => fast(decodes));
+    // Before: left out until the hidden page answered (the 4K original played, decoded in software), Media info saying
+    // no copy was needed.
+    expect(state(service)).toMatchObject({ state: 'ready', readyMediaId: 'copy' });
+    expect(service.readyFor('source')).toEqual({ mediaId: 'copy', message: null });
+    // Nothing is checked or made while it is not known.
+    await new Promise((resolve) => setTimeout(resolve, 30));
+    expect(lib.queued).toHaveLength(1);
+    // Told, this run's rule decides, as before: VP9 power-efficient here (AV1 not), the original plays; VP9 not, the copy.
+    decodes = { 'vp9-8': true, 'av1-8': false };
+    expect(state(service)).toMatchObject({ state: 'not-needed', readyMediaId: 'source' });
+    expect(service.readyFor('source')).toEqual({ mediaId: 'source', message: null });
+    decodes = { 'vp9-8': false };
+    expect(service.readyFor('source')).toEqual({ mediaId: 'copy', message: null });
+  });
+  it('… but not a copy today’s rule made of a video no codec verdict covers (a 4K30): that is left out, as before', async () => {
+    const lib = library(VP9_4K(30));
+    const first = lib.open(() => TWO_CORES);
+    await vi.waitFor(() => {
+      expect(state(first)).toMatchObject({ state: 'preparing', required: true });
+    });
+    lib.finish();
+    await vi.waitFor(() => {
+      expect(first.readyFor('source')).toEqual({ mediaId: 'copy', message: null });
+    });
+    first.close();
+    expect(keptOf(lib.kept()).get('source')).toMatchObject({ readyId: 'copy', gate: null });
+    const service = lib.open(() => fast(null));
+    expect(state(service)).toMatchObject({ state: 'not-needed', readyMediaId: 'source' });
+    expect(service.readyFor('source')).toEqual({ mediaId: 'source', message: null });
+  });
+  it('… and a slow run still checks again a video an earlier run’s answer left without a copy, as today’s rule does', async () => {
+    const lib = library(VP9_4K(60));
+    const first = lib.open(() => fast({ 'vp9-8': true, 'av1-8': false }));
+    await vi.waitFor(() => {
+      expect(state(first)).toMatchObject({ state: 'not-needed' });
+    });
+    first.close();
+    expect(keptOf(lib.kept()).get('source')).toMatchObject({ readyId: 'source', gate: 'vp9-8' });
+    const slowRun = lib.open(() => TWO_CORES);
+    await vi.waitFor(() => {
+      expect(state(slowRun)).toMatchObject({ state: 'preparing', required: true });
+    });
+    expect(slowRun.readyFor('source').mediaId).toBeNull();
+  });
+  it('… and not once the file has changed since: while this run is not told, nothing is checked or kept for it', async () => {
+    const lib = library(VP9_4K(60));
+    const first = await codecCopyReady(lib);
+    first.close();
+    const service = lib.open(() => fast(null));
+    expect(state(service)).toMatchObject({ state: 'ready', readyMediaId: 'copy' });
+    const kept = JSON.stringify(lib.kept());
+    lib.changeSource();
+    expect(state(service)).toMatchObject({ state: 'not-needed', readyMediaId: 'source' });
+    expect(service.readyFor('source')).toEqual({ mediaId: 'source', message: null });
+    await new Promise((resolve) => setTimeout(resolve, 30));
+    expect(JSON.stringify(lib.kept())).toBe(kept);
+    expect(lib.queued).toHaveLength(1);
   });
 });
 
