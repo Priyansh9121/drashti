@@ -460,7 +460,7 @@ function deaf(child: ExitFirstChild | undefined): NodeJS.Signals[] {
 
 describe('robust27 R27-1: no FFmpeg that ignores SIGTERM outlives the worker, or its own letting go', () => {
   for (const target of ['connection', 'encoder'] as const)
-    it(`kills a ${target} that ignores SIGTERM before the worker exits it at 3.5 s, after a moment to finish`, async () => {
+    it(`kills ${target === 'encoder' ? 'an' : 'a'} ${target} that ignores SIGTERM before the worker exits it at 3.5 s, after a moment to finish`, async () => {
       const run = await goLive();
       const child = target === 'connection' ? run.try(1, 0) : run.encoders()[0];
       const signals = deaf(child);
@@ -495,7 +495,8 @@ describe('robust27 R27-1: no FFmpeg that ignores SIGTERM outlives the worker, or
       await keyframe(run.encoders()[0]);
       await onAir(run.try(1, 0));
       const signals = deaf(run.try(1, 0));
-      if (how === 'the encoder starts again') run.p.fromProgram({ kind: 'format', width: 32, height: 32, format: 'I420' });
+      if (how === 'the encoder starts again')
+        run.p.fromProgram({ kind: 'format', width: 32, height: 32, format: 'I420' });
       else run.p.endLive();
       await turn();
       expect(run.try(1, 0).stdin.writableEnded, how).toBe(true);

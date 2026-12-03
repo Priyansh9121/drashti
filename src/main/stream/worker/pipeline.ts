@@ -292,7 +292,10 @@ export class StreamPipeline {
   private encoderName: string | null = null;
   private encodeProcess: ChildProcessWithoutNullStreams | null = null;
   /** FFmpegs let go that have not gone yet (letGo): whether each was asked to end, how to ask it, and its timers. */
-  private readonly letGone = new Map<ChildProcess, { asked: boolean; ask: () => void; timers: NodeJS.Timeout[] }>();
+  private readonly letGone = new Map<
+    ChildProcess,
+    { asked: boolean; ask: () => void; timers: NodeJS.Timeout[] }
+  >();
   /** Set by stop(): every FFmpeg gone and the recording's file closed (allGone). */
   private stopped: Promise<void> | null = null;
   private lastGone: (() => void) | null = null;
