@@ -118,7 +118,9 @@ describe('a scheduled backup whose shared media is not right says why it was not
     expect(restore(w)).toMatchObject({
       restored: false,
       code: 'copy-failed',
-      message: `The library was not restored: the backup’s shared media reaches a file through a link to another place: ${join('stills', 'b2.png')}.`,
+      // The name as the backup lists it, with / on every system (pooled.ts writes its list so; reviewer27's MUST-1).
+      message:
+        'The library was not restored: the backup’s shared media reaches a file through a link to another place: stills/b2.png.',
     });
   });
 
