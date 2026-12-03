@@ -12,7 +12,12 @@ import {
   type GoogleStandIn,
 } from '../../../tests/youtube-standin';
 import type { StreamStatus } from '../../shared/stream';
-import { YOUTUBE_KEY_STILL_GOES, YOUTUBE_WORDS, type YouTubeStatus } from '../../shared/youtube';
+import {
+  YOUTUBE_KEY_STILL_GOES,
+  YOUTUBE_WORDS,
+  type YouTubeResult,
+  type YouTubeStatus,
+} from '../../shared/youtube';
 import { openDatabase, type Db } from '../db/database';
 import { SettingsRepo } from '../db/settings';
 import { StreamProfileRepo } from '../db/stream-profiles';
@@ -552,6 +557,20 @@ function signInKept(m: Made): { kept: Record<string, string | null>; channel: un
   };
 }
 
+/**
+ * A save refused or failing part way comes back as a sentence the window shows (the form, or the YouTube line for Stream
+ * to this one), never as a throw and never in the error's own words (P10: a throw reached the window as nothing).
+ */
+function expectSaid(m: Made, answer: YouTubeResult): void {
+  expect(answer).toMatchObject({ ok: false });
+  const message = answer.ok ? '' : answer.message;
+  expect(message, 'a sentence').toMatch(/\.$/u);
+  expect(message, 'not the error’s own words').not.toMatch(
+    /placeholder|sqlite|enospc|foreign key|constraint/iu,
+  );
+  expect(m.youtube.status().message, 'the window says it').toBe(message);
+}
+
 /** The old sign-in, usable as it was: its access token still good, and its lasting sign-in renewing it. */
 async function stillSignedIn(m: Made): Promise<void> {
   expect(m.youtube.status()).toMatchObject({ client: true, signedIn: { channel: STANDIN_CHANNEL } });
@@ -642,6 +661,17 @@ describe('a broadcast given to a profile, refused or failing part way: the profi
     'the library refusing the link’s write',
   ] as const;
 
+  /** The fault, made at its step (refuse: the secure storage says no from now on). */
+  function failAt(fault: (typeof faults)[number], m: Made, refuse: () => void): void {
+    if (fault === 'the secure storage refusing the new key') refuse();
+    else if (fault === 'the key file’s write failing') diskFullAfter(m.keys, 0);
+    else
+      for (const when of ['INSERT', 'UPDATE'])
+        db.exec(
+          `CREATE TRIGGER placeholder_links_${when.toLowerCase()} BEFORE ${when} ON app_meta WHEN NEW.key = 'setting.youtube.links' BEGIN SELECT RAISE(ABORT, 'Placeholder: the library refused the write.'); END`,
+        );
+  }
+
   for (const old of olds)
     for (const fault of faults)
       it(`${old.what}, ${fault}`, async () => {
@@ -653,16 +683,12 @@ describe('a broadcast given to a profile, refused or failing part way: the profi
         if (old.key) expect(m.stream.setKey(id, old.key)).toMatchObject({ ok: true });
         const was = { profile: profileOf(m, id), key: m.keys.get(id), links: m.youtube.links() };
         expect(was.profile?.url).toBe(old.url);
-        if (fault === 'the secure storage refusing the new key') refuse = true;
-        else if (fault === 'the key file’s write failing') diskFullAfter(m.keys, 0);
-        else
-          for (const when of ['INSERT', 'UPDATE'])
-            db.exec(
-              `CREATE TRIGGER placeholder_links_${when.toLowerCase()} BEFORE ${when} ON app_meta WHEN NEW.key = 'setting.youtube.links' BEGIN SELECT RAISE(ABORT, 'Placeholder: the library refused the write.'); END`,
-            );
+        failAt(fault, m, () => {
+          refuse = true;
+        });
         m.told.length = 0;
-        const answer = await m.youtube.schedule(schedule(id)).catch((error: unknown) => error);
-        expect(answer).not.toMatchObject({ ok: true });
+        const answer = await m.youtube.schedule(schedule(id));
+        expectSaid(m, answer);
         expect(profileOf(m, id), 'its address as it was').toEqual(was.profile);
         expect(m.keys.get(id), 'its key as it was').toBe(was.key);
         expect(m.youtube.links(), 'its link as it was').toEqual(was.links);
@@ -671,6 +697,26 @@ describe('a broadcast given to a profile, refused or failing part way: the profi
         expect(last?.inTransaction).toBe(false);
         expect(m.told.filter((t) => t.inTransaction).map((t) => t.version)).not.toContain(last?.version);
       });
+
+  for (const fault of faults)
+    it(`Stream to this one (a broadcast made in YouTube Studio), ${fault}: said, the profile as it was (P10)`, async () => {
+      let refuse = false;
+      const m = make({ keyStorage: refusing(() => refuse) });
+      await signedIn(m);
+      const id = activeOf(m);
+      giveAddress(m, id, HALL);
+      expect(m.stream.setKey(id, HALL_KEY)).toMatchObject({ ok: true });
+      const was = { profile: profileOf(m, id), key: m.keys.get(id), links: m.youtube.links() };
+      const studio = standIn.addBroadcast({ title: 'Placeholder from Studio' });
+      failAt(fault, m, () => {
+        refuse = true;
+      });
+      const answer = await m.youtube.useBroadcast(id, studio.id);
+      expectSaid(m, answer);
+      expect(profileOf(m, id), 'its address as it was').toEqual(was.profile);
+      expect(m.keys.get(id), 'its key as it was').toBe(was.key);
+      expect(m.youtube.links(), 'its link as it was').toEqual(was.links);
+    });
 });
 
 /*
@@ -759,14 +805,30 @@ describe('the library’s COMMIT failing, or Drashti stopping, after a key’s w
         if (old.key) expect(m.stream.setKey(id, old.key)).toMatchObject({ ok: true });
         const was = wasOf(m, id);
         const undo = stop(m, how, 'the link');
-        const answer = await m.youtube.schedule(schedule(id)).catch((error: unknown) => error);
-        expect(String(answer)).toContain('FOREIGN KEY constraint failed');
+        const answer = await m.youtube.schedule(schedule(id));
         undo();
+        expectSaid(m, answer);
         if (how === stops[0]) expect(keyFile().next, 'the new key let go').toBeUndefined();
         expectKept(m, id, was);
         // Never a key as plain text, kept for the transaction or not.
         expectNoSecrets(m);
       });
+
+  for (const how of stops)
+    it(`Stream to this one (a broadcast made in YouTube Studio): ${how}: said, the profile as it was (P10)`, async () => {
+      const m = make();
+      await signedIn(m);
+      const id = activeOf(m);
+      giveAddress(m, id, HALL);
+      expect(m.stream.setKey(id, HALL_KEY)).toMatchObject({ ok: true });
+      const was = wasOf(m, id);
+      const studio = standIn.addBroadcast({ title: 'Placeholder from Studio' });
+      const undo = stop(m, how, 'the link');
+      const answer = await m.youtube.useBroadcast(id, studio.id);
+      undo();
+      expectSaid(m, answer);
+      expectKept(m, id, was);
+    });
 
   for (const had of ['an older key', 'no key'] as const)
     for (const how of stops)
