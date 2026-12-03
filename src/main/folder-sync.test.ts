@@ -85,12 +85,6 @@ vi.mock('node:fs/promises', async (importOriginal) => {
 });
 
 const platform = Object.getOwnPropertyDescriptor(process, 'platform');
-/**
- * The rows that sync a real folder run where one can be synced (CI's Ubuntu and Mac): on a real Windows disk there is
- * none to sync, by design, so they are skipped there, and the Windows row below says what Windows does instead (the
- * lead's ruling of 4 Dec 2026 on B17′'s Windows run 47204612167; the repo's way for what one platform does).
- */
-const onWindows = process.platform === 'win32';
 const onSystem = (name: NodeJS.Platform) => {
   Object.defineProperty(process, 'platform', { ...platform, value: name });
 };
@@ -139,7 +133,7 @@ function chat() {
 }
 
 describe('a private file’s move into place is on the disk too: its folder is synced after it (privfiles27 F9)', () => {
-  it.skipIf(onWindows)(
+  it.skipIf(process.platform === 'win32')(
     'writePrivateState: moved, then its folder synced and closed, on Main’s thread',
     () => {
       const file = join(dir, 'identity.json');
@@ -151,7 +145,7 @@ describe('a private file’s move into place is on the disk too: its folder is s
     },
   );
 
-  it.skipIf(onWindows)(
+  it.skipIf(process.platform === 'win32')(
     'the day’s chat as it goes: moved on Main’s thread, its folder synced after it, off the thread',
     async () => {
       const { file, folder, logs, written } = chat();
@@ -162,7 +156,7 @@ describe('a private file’s move into place is on the disk too: its folder is s
     },
   );
 
-  it.skipIf(onWindows)(
+  it.skipIf(process.platform === 'win32')(
     'the day’s chat at quit: written on Main’s thread, and its folder synced there too',
     () => {
       const { file, folder, logs, store } = chat();
@@ -191,26 +185,7 @@ describe('a private file’s move into place is on the disk too: its folder is s
     expect(readFileSync(file, 'utf8')).toBe(words('saved', 'windows'));
   });
 
-  it.runIf(onWindows)(
-    'on a real Windows disk: each save is its move alone, nothing is left open, and the files are whole',
-    async () => {
-      const before = folderSyncsAsked().length;
-      const file = join(dir, 'identity.json');
-      expect(() => {
-        writePrivateState(file, words('saved', 'real', 'windows'));
-      }, 'the save stands').not.toThrow();
-      const { file: chatFile, logs, written } = chat();
-      await written();
-      expect(disk.steps, 'no folder opened, synced or closed').toEqual([`move ${file}`, `move ${chatFile}`]);
-      expect(disk.open.size, 'nothing left open').toBe(0);
-      expect(readFileSync(file, 'utf8')).toBe(words('saved', 'real', 'windows'));
-      expect(readFileSync(chatFile, 'utf8')).toContain('Placeholder one');
-      expect(logs).toEqual([]);
-      expect(folderSyncsAsked().length, 'the real one ran: the stub recorded nothing here').toBe(before);
-    },
-  );
-
-  it.skipIf(onWindows)(
+  it.skipIf(process.platform === 'win32')(
     'a folder that cannot be opened or synced never fails the save: the file is in place, whole',
     async () => {
       const file = join(dir, 'identity.json');
@@ -238,7 +213,7 @@ describe('a private file’s move into place is on the disk too: its folder is s
     },
   );
 
-  it.skipIf(onWindows)(
+  it.skipIf(process.platform === 'win32')(
     'the real sync runs in this file, never the unit tests’ stub (testing/unit-folder-sync.ts): it reaches the disk',
     () => {
       const before = folderSyncsAsked().length;
@@ -250,6 +225,27 @@ describe('a private file’s move into place is on the disk too: its folder is s
         `close ${dir}`,
       ]);
       expect(folderSyncsAsked().length, 'the stub recorded nothing here').toBe(before);
+    },
+  );
+
+  // The rows above that sync a real folder are skipped on a real Windows disk, where there is none to sync, by design
+  // (the lead's ruling of 4 Dec 2026 on B17′'s Windows run 47204612167); this one says what Windows does instead.
+  it.runIf(process.platform === 'win32')(
+    'on a real Windows disk: each save is its move alone, nothing is left open, and the files are whole',
+    async () => {
+      const before = folderSyncsAsked().length;
+      const file = join(dir, 'identity.json');
+      expect(() => {
+        writePrivateState(file, words('saved', 'real', 'windows'));
+      }, 'the save stands').not.toThrow();
+      const { file: chatFile, logs, written } = chat();
+      await written();
+      expect(disk.steps, 'no folder opened, synced or closed').toEqual([`move ${file}`, `move ${chatFile}`]);
+      expect(disk.open.size, 'nothing left open').toBe(0);
+      expect(readFileSync(file, 'utf8')).toBe(words('saved', 'real', 'windows'));
+      expect(readFileSync(chatFile, 'utf8')).toContain('Placeholder one');
+      expect(logs).toEqual([]);
+      expect(folderSyncsAsked().length, 'the real one ran: the stub recorded nothing here').toBe(before);
     },
   );
 });
