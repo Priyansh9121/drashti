@@ -706,3 +706,39 @@ describe('a video no rule wants a copy of is never checked again (mount’s SHOU
       expect(lib.queued).toEqual([]);
     });
 });
+
+describe('a list kept through a round trip to alpha.25 (X7): its gate dropped, its copy’s row gone with that database', () => {
+  it('the idle scan checks the video again unasked, reads its header and makes the copy again', async () => {
+    const lib = library(VP9_4K(60));
+    // alpha.25 keeps eight fields (no gate, no oversized), and going back to it means the database from before the
+    // upgrade (alpha.25 refuses a newer one), which never held the copy alpha.27 made: no row 'copy'.
+    lib.setKept([
+      {
+        mediaId: 'source',
+        sha: SOURCE_SHA,
+        required: true,
+        readyId: 'copy',
+        copySha: COPY_SHA,
+        width: 1920,
+        height: 1080,
+        stopped: false,
+      },
+    ]);
+    // Nothing asks for the video (no showing, no Media info): the idle scan alone finds it.
+    const service = lib.open(() => VP9_SOFT);
+    await vi.waitFor(() => {
+      expect(lib.queued).toHaveLength(1);
+    });
+    expect(lib.reads()).toBe(1);
+    lib.finish();
+    await vi.waitFor(() => {
+      expect(state(service)).toMatchObject({ state: 'ready', readyMediaId: 'copy' });
+    });
+    service.close();
+    expect(keptOf(lib.kept()).get('source')).toMatchObject({
+      readyId: 'copy',
+      copySha: COPY_SHA,
+      gate: 'vp9-8',
+    });
+  });
+});
