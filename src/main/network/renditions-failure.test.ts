@@ -28,7 +28,6 @@ beforeEach(() => {
   vi.mocked(mkdir).mockReset();
 });
 afterEach(() => {
-  vi.restoreAllMocks();
   rmSync(dir, { recursive: true, force: true });
 });
 
@@ -56,19 +55,36 @@ function video(name: string): PreviewSource {
   return { path, kind: 'video' };
 }
 
+/*
+ * The maker's drain is wrapped by plain functions here, never a Vitest spy: a spy waits on what its function returns
+ * (its settled results), and that would count as catching the very failure these rows look for.
+ */
+
 /** What the maker's drain fails with, kept here (the drain is started and not waited for, inside the maker). */
 function drainFailures(maker: RenditionMaker): string[] {
   const internal = maker as unknown as Internal;
   const drain = internal.drain.bind(maker);
   const failures: string[] = [];
-  vi.spyOn(internal, 'drain').mockImplementation(() => {
+  internal.drain = () => {
     const task = drain();
     void task.catch((error: unknown) => {
       failures.push(String(error));
     });
     return task;
-  });
+  };
   return failures;
+}
+
+/** The maker's drain fails at its first start, before it runs a job: a stand-in for a failure past every catch. */
+function drainFailsOnce(maker: RenditionMaker): { starts: number } {
+  const internal = maker as unknown as Internal;
+  const drain = internal.drain.bind(maker);
+  const seen = { starts: 0 };
+  internal.drain = () => {
+    seen.starts += 1;
+    return seen.starts === 1 ? Promise.reject(new Error('placeholder: the drain failed')) : drain();
+  };
+  return seen;
 }
 
 /** What a request has come to so far: no picture (null), a made step, failed, or still waiting. */
@@ -162,23 +178,18 @@ describe('a device picture that cannot be made at all (robust27 R27-5)', () => {
       run,
       freeBytes: () => Promise.resolve(RENDITIONS_KEEP_FREE_BYTES * 2),
     });
-    const internal = maker as unknown as Internal;
-    // A stand-in for a failure past every job's own catch: the drain fails before it runs a job.
-    const drain = vi
-      .spyOn(internal, 'drain')
-      .mockImplementationOnce(() => Promise.reject(new Error('placeholder: the drain failed')));
+    const drain = drainFailsOnce(maker);
     let first = { now: '' };
     await keepingUncaught(async (uncaught) => {
       first = outcome(maker.get('generated-one', video('one.mp4'), 640));
       await vi.waitFor(() => {
-        expect(drain).toHaveBeenCalledTimes(1);
+        expect(drain.starts).toBe(1);
       });
       await new Promise<void>((resolve) => setImmediate(resolve));
       await new Promise<void>((resolve) => setImmediate(resolve));
       expect({ uncaught, first: first.now }).toEqual({ uncaught: [], first: 'waiting' });
     });
     // The next request's drain takes the one still queued too.
-    vi.restoreAllMocks();
     const second = outcome(maker.get('generated-two', video('two.mp4'), 640));
     await until(() => first.now !== 'waiting' && second.now !== 'waiting');
     expect({ first: first.now, second: second.now, made: run.calls.length }).toEqual({
