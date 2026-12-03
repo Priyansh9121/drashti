@@ -151,9 +151,9 @@ jobs:
       # longest jobs (each ~2 h 45 min at gate4), Windows' about 1 h 50 min. The parts cut by measured time, not by test
       # count: Playwright's own PWTEST_SHARD_WEIGHTS sizes each part's share of the tests (whole spec files, in the same
       # order); part 1 takes fewer because the unit tests and the installers run here too. Every test still runs in
-      # exactly one part (the check below lists the parts with these numbers). Each part's edge falls midway through a
-      # spec file, so a few tests more or fewer elsewhere do not move a whole file across it. The same two lines are in
-      # app-parts.
+      # exactly one part (the check below lists the parts with these numbers). Each edge falls inside a spec file, not
+      # on its first test, so a test or two more or fewer elsewhere moves at most a short file across it. The same two
+      # lines are in app-parts.
       E2E_PARTS: ${{ matrix.os == 'macos-latest' && '4' || '3' }}
       PWTEST_SHARD_WEIGHTS: ${{ matrix.os == 'macos-latest' && '443:491:518:455' || '' }}
     steps:
