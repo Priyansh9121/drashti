@@ -67,7 +67,7 @@ function setup(options: { access?: CameraAccess } = {}) {
         service?.follow();
       },
       refresh: (input) => refreshed.push(input),
-      renamed: (from, to) => {
+      renamed: (from, to, kept) => {
         renames.push({
           from,
           to,
@@ -75,6 +75,8 @@ function setup(options: { access?: CameraAccess } = {}) {
           told: views.length,
         });
         if (libraryRefuses) throw libraryRefuses;
+        // The list written last inside the library's write, as the library does (pairsafe27 SHOULD-1).
+        kept();
         return () => {
           heard.push({ listed: service?.view().inputs.map((i) => i.name) ?? [], told: views.length });
           if (hearingFails) throw hearingFails;
