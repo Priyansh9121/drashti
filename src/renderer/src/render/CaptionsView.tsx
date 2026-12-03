@@ -7,13 +7,14 @@ import { useCaptionAvoidance } from './caption-avoidance';
 import type { EngineState } from '../../../shared/engine/state';
 import type { Size } from '../../../shared/scaling';
 import type { Lang } from '../../../shared/model';
+import { exceptStudioFaces, onFontArrival } from './font-arrivals';
 import { fontFamilyFor, HTML_LANG } from './fonts';
 
 /**
  * Live captions (Session 55, Part 10, engine state 26) on a screen of this canvas: the last one or two lines heard,
  * white on a dark band, centred along the bottom (or the top), as big as the admin chose (on a 1080-line screen 45,
  * 56 or 70 pixels). The stream and the stage always draw them; the audience screens only when chosen
- * (shared/captions.ts). `lift` keeps them above a band already along the bottom (the ticker). Translated (alpha.24,
+ * (shared/captions.ts). `lift` raises them that many pixels at the bottom; no screen passes one. Translated (alpha.24,
  * QA24-CAPLANG-2): the audience screens and the stream draw the translation, one two-line page at a time and never cut
  * with "…", and nothing while it is not ready; the stage screens draw the speaker's own words (captionsFor).
  */
@@ -66,11 +67,12 @@ export function CaptionsView({
     const observer = new ResizeObserver(fit);
     // Observe the outside width; changing the text's font must not schedule a fitting loop.
     if (band.current) observer.observe(band.current);
-    document.fonts.addEventListener('loadingdone', fit);
+    // Its words are in the bundled fonts (fontFamilyFor(null, language)): not the studio's faces alone (R03).
+    const unheard = onFontArrival(exceptStudioFaces, fit);
     return () => {
       live = false;
       observer.disconnect();
-      document.fonts.removeEventListener('loadingdone', fit);
+      unheard();
     };
   }, [fitEnabled, captionText, px, canvas.width]);
   if (!captions) return null;

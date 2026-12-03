@@ -1,11 +1,11 @@
-import { readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
+import { readFileSync, rmSync } from 'node:fs';
 import { basename, join } from 'node:path';
 import { z } from 'zod';
 import type { EngineSnapshotMessage } from '../../shared/engine/protocol';
 import { ENGINE_STATE_VERSION, readsEngineVersion } from '../../shared/engine/state';
 import type { NodeScreen } from '../../shared/nodes';
 import { nodeScreenListSchema } from '../../shared/nodes-schema';
-import { readState, readStateTwice, setAside } from '../state-file';
+import { readState, readStateTwice, setAside, writePrivateState } from '../state-file';
 import type { PinnedMain } from './link-client';
 
 /*
@@ -44,16 +44,16 @@ const fileSchema = z.object({
   pairedAt: z.string().max(40),
 });
 
+/** What node.json keeps of a pairing: every screen as it draws, but for the adjusting grid (x27): never kept, so a start without Main shows none. */
+export function keptPairing(state: NodeFile): string {
+  const kept = { ...state, screens: state.screens.map(({ grid: _grid, ...screen }) => screen) };
+  return JSON.stringify(kept, null, 2);
+}
+
 const parseNodeFile = (raw: unknown): NodeFile | null => {
   const parsed = fileSchema.safeParse(raw);
   return parsed.success ? parsed.data : null;
 };
-
-function writeWhole(file: string, text: string): void {
-  const temp = `${file}.writing`;
-  writeFileSync(temp, text, { mode: 0o600 });
-  renameSync(temp, file);
-}
 
 export class NodeStore {
   readonly file: string;
@@ -91,9 +91,7 @@ export class NodeStore {
   }
 
   write(state: NodeFile): void {
-    // Every screen as it draws, but for the adjusting grid (x27): never kept, so a start without Main shows none.
-    const kept = { ...state, screens: state.screens.map(({ grid: _grid, ...screen }) => screen) };
-    writeWhole(this.file, JSON.stringify(kept, null, 2));
+    writePrivateState(this.file, keptPairing(state));
   }
 
   /** Unpaired: the Main, the token, the screens and the last picture are forgotten. */
@@ -125,7 +123,88 @@ export class NodeStore {
   }
 
   writeShow(snapshot: EngineSnapshotMessage, offsetMs: number): void {
-    writeWhole(this.showFile, JSON.stringify({ savedAt: new Date().toISOString(), offsetMs, snapshot }));
+    // Not synced to the disk: no secret, and written up to once a second during a show, on Main's thread. A short
+    // one after a power cut is read as none (readShow), as on a first start.
+    writePrivateState(
+      this.showFile,
+      JSON.stringify({ savedAt: new Date().toISOString(), offsetMs, snapshot }),
+      `${this.showFile}.writing`,
+      { flush: false },
+    );
+  }
+}
+
+/**
+ * The pairing on disk as Main changes it (X08, motion's SHOULD-1). node.json holds the node's token, so each write
+ * waits for the disk, on Main's thread, and Main sends every node its screens up to ten times a second while a
+ * picture is adjusted. So screens that would not change what is kept are never written, and a change of screens is
+ * written at most once a second, the last one. A pairing, Main's new name or a display's key is written at once, and
+ * what waits at quit. Once unpaired, nothing that waited is written: it would bring the token back.
+ */
+export class PairingSaver {
+  private timer: NodeJS.Timeout | null = null;
+  private waiting: NodeFile | null = null;
+  private kept: string | null;
+
+  constructor(
+    private readonly o: {
+      store: Pick<NodeStore, 'write' | 'forget'>;
+      /** What is on disk now (the pairing loaded at the start), or null. */
+      kept: NodeFile | null;
+      warn: (line: string) => void;
+      everyMs?: number;
+    },
+  ) {
+    this.kept = o.kept ? keptPairing(o.kept) : null;
+  }
+
+  /** A pairing, Main's new name or a display's key: written at once, taking the screens waiting with it. */
+  now(state: NodeFile): void {
+    this.drop();
+    this.o.store.write(state);
+    this.kept = keptPairing(state);
+  }
+
+  /** Main's screens: nothing when what is kept would not change; else the last, at most once a second. */
+  screens(state: NodeFile): void {
+    if (keptPairing(state) === this.kept) {
+      // Unchanged, or a change undone before it was written.
+      this.drop();
+      return;
+    }
+    this.waiting = state;
+    this.timer ??= setTimeout(() => {
+      this.timer = null;
+      this.flush();
+    }, this.o.everyMs ?? 1000);
+  }
+
+  /** What waits, written now (a second after a change, and at quit). Never throws: a failure is logged. */
+  flush(): void {
+    const state = this.waiting;
+    this.drop();
+    if (!state) return;
+    try {
+      this.o.store.write(state);
+      this.kept = keptPairing(state);
+    } catch (error) {
+      const code =
+        error instanceof Error && 'code' in error && typeof error.code === 'string' ? error.code : 'error';
+      this.o.warn(`Node: Main’s screens could not be kept on disk (${code})`);
+    }
+  }
+
+  /** Unpaired: what waits is dropped (it would bring the token back), and the file goes. */
+  forget(): void {
+    this.drop();
+    this.kept = null;
+    this.o.store.forget();
+  }
+
+  private drop(): void {
+    if (this.timer) clearTimeout(this.timer);
+    this.timer = null;
+    this.waiting = null;
   }
 }
 

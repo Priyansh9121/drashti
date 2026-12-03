@@ -1,7 +1,12 @@
-import type { Page } from '@playwright/test';
+import type { Locator, Page } from '@playwright/test';
 import { expect, test } from '@playwright/test';
+import { mkdtempSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { expectNoSeriousA11yIssues } from './a11y';
 import {
+  chooseMenuItem,
+  importAndGetIds,
   launchApp,
   openLibrary,
   operatorPage,
@@ -14,6 +19,8 @@ import {
 } from './helpers';
 import { KIRTAN, PLAYLIST, setUpPlaceholderShow } from './placeholder-show';
 import { makeSlides } from './placeholder-slides';
+import { makeTestTone } from './test-media';
+import { dispatch, row } from './time-bar-helpers';
 
 /*
  * The accessibility checks' gaps, closed (Sessions 31–36, A11Y-3): Shift+Tab in a dialog, a check with a
@@ -79,7 +86,20 @@ test('in forced colours (a Windows contrast theme) the chosen tab and the focus 
   await operatorReady(win);
   // The library's tabs (Session 44: in its sheet over the left column).
   await openLibrary(win);
+  // Depth (the default look) paints nothing here: look-depth.css is one `not (forced-colors: active)` block, so a
+  // column's 4 px inner viewport and its ground ring (a ::before) go, though the window keeps its Depth look.
+  const depthPaint = () =>
+    win.getByTestId('column-right').evaluate((el) => {
+      const room = el.querySelector(':scope > [data-depth-column-content]');
+      return [
+        document.documentElement.getAttribute('data-window-look'),
+        room ? getComputedStyle(room).marginTop : null,
+        getComputedStyle(el, '::before').content,
+      ];
+    });
+  expect(await depthPaint(), "Depth's inset and ring").toEqual(['depth', '4px', '""']);
   await win.emulateMedia({ forcedColors: 'active' });
+  expect(await depthPaint(), 'forced colours: none of Depth paints').toEqual(['depth', '0px', 'none']);
   const marks = await tabMarks(win);
   const chosen = marks.filter((m) => m.chosen).map((m) => m.mark);
   const others = marks.filter((m) => !m.chosen).map((m) => m.mark);
@@ -177,5 +197,151 @@ test('with the computer set to reduce motion, the audience screens still dissolv
       { timeout: 10_000, intervals: [50] },
     )
     .toBe(true);
+  await app.close();
+});
+
+/** The theme's own colours, as a window resolves them in forced colours: a probe that keeps what it is given. */
+const systemColours = (page: Page) =>
+  page.evaluate(() => {
+    const probe = document.createElement('div');
+    probe.style.setProperty('forced-color-adjust', 'none');
+    document.body.append(probe);
+    const resolve = (name: string) => {
+      probe.style.setProperty('color', name);
+      return getComputedStyle(probe).color;
+    };
+    const colours = {
+      Canvas: resolve('Canvas'),
+      CanvasText: resolve('CanvasText'),
+      Highlight: resolve('Highlight'),
+    };
+    probe.remove();
+    return colours;
+  });
+
+/** What a part draws, as the window computes it. */
+const paintOf = (part: Locator) =>
+  part.evaluate((el) => {
+    const s = getComputedStyle(el);
+    return {
+      adjust: s.getPropertyValue('forced-color-adjust'),
+      background: s.backgroundColor,
+      border: `${s.borderTopWidth} ${s.borderTopStyle} ${s.borderTopColor}`,
+      outline: `${s.outlineWidth} ${s.outlineStyle} ${s.outlineColor}`,
+    };
+  });
+
+/*
+ * What a background alone drew, which a contrast theme paints in its Canvas, drawn again in the theme's own colours
+ * (alpha.27, report n-splitter §9 and §10): the splitter's line (ui/splitter-forced-colors.css), the time bar's
+ * parts (F6), the keyboard's corner in Adjust the picture… (F7) and a progress bar (F5). Their sheets are pinned from
+ * the source by src/main/splitter-contrast.test.ts and src/main/forced-colors.test.ts; this reads what the windows
+ * draw. Placeholder media only.
+ */
+test('in forced colours (a Windows contrast theme) the splitter’s line, the time bar, the keyboard’s corner and a progress bar are drawn in the theme’s colours', async () => {
+  test.setTimeout(180_000);
+  const { app } = await launchApp({ DRASHTI_DIAGNOSTICS: '1', DRASHTI_WINDOWED_OUTPUTS: '1' });
+  const win = await operatorPage(app);
+  await win.setViewportSize({ width: 1280, height: 720 });
+  await operatorReady(win);
+  // A sound playing (its row of the time bar under LIVE) and a screen (its Adjust the picture…).
+  const dir = mkdtempSync(join(tmpdir(), 'drashti-forced-paint-'));
+  const [toneId = ''] = await importAndGetIds(win, [
+    makeTestTone(join(dir, 'Placeholder forced tone.wav'), { seconds: 60, hz: 440 }),
+  ]);
+  expect(toneId).not.toBe('');
+  await setUpScreen(win);
+  await outputReady(await outputPage(app));
+  await win.bringToFront();
+  await dispatch(win, {
+    type: 'playAudio',
+    audio: { id: 'placeholder-sound', title: 'Placeholder sound', mediaId: toneId, volume: 1, loop: false },
+  });
+  const bar = row(win, 'audio').getByRole('slider');
+  await expect(bar).toBeVisible({ timeout: 15_000 });
+  await expect(bar.locator("[data-time-bar='played']")).toHaveCount(1);
+
+  await win.emulateMedia({ forcedColors: 'active' });
+  const c = await systemColours(win);
+  // Three different colours, or the checks below could pass on a theme that draws everything alike.
+  const distinct = new Set([c.Canvas, c.CanvasText, c.Highlight]).size;
+  expect(distinct, `the theme's colours: ${JSON.stringify(c)}`).toBe(3);
+
+  // The splitter's line: the theme's text colour at rest, its highlight when pointed at (painted twice: its
+  // background and an outline inside it).
+  const splitter = win.locator('[data-testid="column-left"] + [role="separator"]');
+  const line = splitter.locator(':scope > span');
+  await expect
+    .poll(() => paintOf(line), { message: 'the splitter at rest' })
+    .toMatchObject({ adjust: 'none', background: c.CanvasText, outline: `1px solid ${c.CanvasText}` });
+  await splitter.hover();
+  await expect
+    .poll(() => paintOf(line), { message: 'the splitter pointed at' })
+    .toMatchObject({ background: c.Highlight, outline: `1px solid ${c.Highlight}` });
+  await win.mouse.move(0, 0);
+
+  // The time bar: the rail the theme's ground inside an edge of its text colour, the part played its highlight,
+  // the head a dot of its text colour edged in its ground.
+  await expect
+    .poll(() => paintOf(bar.locator("[data-time-bar='rail']")), { message: 'the rail' })
+    .toMatchObject({ adjust: 'none', background: c.Canvas, outline: `1px solid ${c.CanvasText}` });
+  await expect
+    .poll(() => paintOf(bar.locator("[data-time-bar='played']")), { message: 'the part played' })
+    .toMatchObject({ adjust: 'none', background: c.Highlight });
+  await expect
+    .poll(() => paintOf(bar.locator("[data-time-bar='head']")), { message: 'the head' })
+    .toMatchObject({ adjust: 'none', background: c.CanvasText, border: `1px solid ${c.Canvas}` });
+
+  // Adjust the picture…: Tab to a corner, as the keyboard would. It shows by a thicker stroke in the theme's
+  // highlight and an outline of it; the other corners are drawn in its text colour.
+  await win.getByRole('button', { name: 'Screens', exact: true }).click();
+  await win.getByTestId('screen-row').first().getByTestId('adjust-picture-open').click();
+  const dialog = win.getByTestId('adjust-picture');
+  await expect(dialog).toBeVisible();
+  const HANDLE = "circle[data-corner][role='button']";
+  await expect(dialog.locator(HANDLE)).toHaveCount(4);
+  const onHandle = () => win.evaluate((h) => document.activeElement?.matches(h) ?? false, HANDLE);
+  for (let i = 0; i < 40 && !(await onHandle()); i++) await win.keyboard.press('Tab');
+  expect(await onHandle(), 'Tab reaches a corner').toBe(true);
+  const corners = () =>
+    win.evaluate((h) => {
+      const on = document.activeElement;
+      const other = [...document.querySelectorAll(h)].find((x) => x !== on);
+      if (!on || !other) return null;
+      const s = getComputedStyle(on);
+      return {
+        focusVisible: on.matches(':focus-visible'),
+        stroke: s.stroke,
+        thicker: Number.parseFloat(s.strokeWidth) > 3,
+        outline: `${s.outlineWidth} ${s.outlineStyle} ${s.outlineColor}`,
+        other: getComputedStyle(other).stroke,
+      };
+    }, HANDLE);
+  await expect.poll(corners, { message: 'the corner the keyboard is on, and another' }).toEqual({
+    focusVisible: true,
+    stroke: c.Highlight,
+    thicker: true,
+    outline: `2px solid ${c.Highlight}`,
+    other: c.CanvasText,
+  });
+  await dialog.getByTestId('adjust-done').click();
+  await expect(dialog).toHaveCount(0);
+
+  // A progress bar (the component gallery's): its track edged in the theme's text colour, the part done its
+  // highlight.
+  const opened = app.waitForEvent('window', { predicate: (w) => w.url().includes('gallery.html') });
+  await chooseMenuItem(app, 'component-gallery');
+  const gallery = await opened;
+  await expect(gallery.getByTestId('gallery')).toBeVisible();
+  await gallery.emulateMedia({ forcedColors: 'active' });
+  const g = await systemColours(gallery);
+  const progress = gallery.getByRole('progressbar', { name: 'Copying the media' });
+  await expect
+    .poll(() => paintOf(progress), { message: 'the track' })
+    .toMatchObject({ border: `1px solid ${g.CanvasText}` });
+  await expect
+    .poll(() => paintOf(progress.locator(':scope > div')), { message: 'the part done' })
+    .toMatchObject({ adjust: 'none', background: g.Highlight });
+  await win.emulateMedia({ forcedColors: 'none' });
   await app.close();
 });

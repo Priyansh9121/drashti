@@ -121,10 +121,15 @@ export type FromWorker =
   | { type: 'draw-pdf'; requestId: string; pdf: string; outDir: string; readPageText?: boolean }
   /** Is the stream on air or recording (Session 54, C2: no deck's movie is made then)? The answer comes as 'on-air'. */
   | { type: 'ask-on-air'; requestId: string }
-  | { type: 'wrote'; runId: string; presentationId: string; replaced: boolean }
+  /** A presentation committed; `mediaChanged`: media other presentations show changed with it (F1, alpha.27). */
+  | { type: 'wrote'; runId: string; presentationId: string; replaced: boolean; mediaChanged?: true }
   /** Files the import gave start and end points or markers (Session 54), once their group is committed. */
   | { type: 'marked'; runId: string; mediaIds: string[] }
-  | { type: 'finished'; run: ImportRunSummary; timings?: ImportTimings }
+  /**
+   * The run's end. `shownChanged`: media other presentations show changed since its last 'wrote' (F6, alpha.27), so its
+   * end may have changed presentations no 'wrote' named.
+   */
+  | { type: 'finished'; run: ImportRunSummary; timings?: ImportTimings; shownChanged?: boolean }
   /** A line for Drashti's log (Keynote and PowerPoint's steps, Session 16). */
   | { type: 'log'; level: 'info' | 'warn'; message: string }
   /** Keynote or PowerPoint took the front with a message: Drashti's window should have it back. */

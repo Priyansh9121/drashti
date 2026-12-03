@@ -1,6 +1,12 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { PlaybackSeek } from '../../../shared/media';
-import { PICTURE_LIMITS, playbackOffset, playbackPosition, SOUND_LIMITS } from '../../../shared/media';
+import {
+  FADE_PICTURE_LIMITS,
+  PICTURE_LIMITS,
+  playbackOffset,
+  playbackPosition,
+  SOUND_LIMITS,
+} from '../../../shared/media';
 import { startPlayback } from './playback';
 
 /*
@@ -248,6 +254,57 @@ describe('a picture whose seeks land slowly (owner item 6: downloaded 4K)', () =
     expect(v.seeks - before, 'one jump for the move').toBe(1);
     expect(after.end, `${after.end.toFixed(3)} s off 8 s after`).toBeLessThan(2 / 30);
     s.stop();
+  });
+
+  it("in a crossfade (its ease, render/picture-fade.ts) it is no longer jumped to catch up: eased by the fade's 8% only, no quarter faster carried in", () => {
+    // The fade's limits go first (s60-avfade; the lead's ruling (a), 2 Dec 2026: a picture is no longer jumped to
+    // catch up inside a crossfade). However far off, it changes speed by their 8% at most, and its catching-up speed
+    // from before the fade is not carried in; what is left is put right by its own limits once the fade is over.
+    const v = new GopMedia(LENGTH, SOFTWARE_4K);
+    const fading = { now: false };
+    const startedAt = Date.now();
+    const timing: { loop: boolean; seek?: PlaybackSeek } = { loop: false };
+    const stop = startPlayback(v as unknown as HTMLMediaElement, {
+      mediaId: 'download-4k',
+      startedAt,
+      limits: PICTURE_LIMITS,
+      timing: () => timing,
+      ease: () => (fading.now ? FADE_PICTURE_LIMITS : null),
+    });
+    vi.advanceTimersByTime(3000);
+    timing.seek = { at: Date.now(), toMs: 32_500 };
+    stop.resync();
+    vi.advanceTimersByTime(1600);
+    expect(v.playbackRate, 'catching up its slow landing by speed').toBeGreaterThan(
+      1 + FADE_PICTURE_LIMITS.maxRateChange,
+    );
+    const before = v.seeks;
+    fading.now = true;
+    vi.advanceTimersByTime(260);
+    expect(v.playbackRate, 'within the fade’s 8% by its next check').toBeLessThanOrEqual(
+      1 + FADE_PICTURE_LIMITS.maxRateChange + 1e-9,
+    );
+    const rates: number[] = [];
+    const whileBehind: number[] = [];
+    for (let i = 0; i < 3000; i++) {
+      vi.advanceTimersByTime(1);
+      rates.push(v.playbackRate);
+      const at = playbackPosition({ startedAt, ...timing }, LENGTH, Date.now());
+      // More than a frame behind its clock.
+      if (playbackOffset(v.currentTime, at, LENGTH, false) < -1 / 30) whileBehind.push(v.playbackRate);
+    }
+    expect(v.seeks - before, 'no jump in the fade').toBe(0);
+    expect(
+      rates.every((r) => Math.abs(r - 1) <= FADE_PICTURE_LIMITS.maxRateChange + 1e-9),
+      `speeds in the fade: ${[...new Set(rates)].join(', ')}`,
+    ).toBe(true);
+    // mount's S1, as the lead decided: while it is still behind, the fade's 8% faster is used.
+    expect(whileBehind.length, 'ms in the fade spent behind').toBeGreaterThan(0);
+    expect(
+      whileBehind.some((r) => Math.abs(r - (1 + FADE_PICTURE_LIMITS.maxRateChange)) < 1e-9),
+      `speeds while behind: ${[...new Set(whileBehind)].join(', ')}`,
+    ).toBe(true);
+    stop();
   });
 
   it('a picture whose seeks land quickly is jumped and aimed again as before', () => {

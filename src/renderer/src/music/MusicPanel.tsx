@@ -59,6 +59,7 @@ import { isRemoveKey } from '../playlists/playlist-shared';
 import { BoxOverlay, boxChoice, ChosenBar, isSelectAll, rowsTouching, useBoxSelect } from '../ui/select-many';
 import { createAudioPlaylist, dropSounds, importSounds, takesSounds } from './audio-actions';
 import { TrackDelete } from './TrackDelete';
+import { trackRowClass } from './track-row';
 import { TrashButton } from '../ui/TrashButton';
 import { openLinkForAudio } from '../links/link-store';
 
@@ -691,14 +692,7 @@ function Tracks({
                   takeOut(t.id);
                 }),
               )}
-              className={cx(
-                'flex items-center gap-1 rounded-md border px-1.5 py-1',
-                find.found?.key === t.id
-                  ? 'border-accent bg-panel-2'
-                  : isMarked
-                    ? 'border-second/70 bg-panel-3'
-                    : 'border-line bg-panel-2',
-              )}
+              className={trackRowClass({ found: find.found?.key === t.id, marked: isMarked })}
             >
               <button
                 type="button"

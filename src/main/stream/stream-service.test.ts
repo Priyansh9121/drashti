@@ -1,3 +1,4 @@
+import { soundWindowFixture } from './sound-window-fixture';
 import { EventEmitter } from 'node:events';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -46,6 +47,7 @@ describe('the shared sound tap and Program', () => {
       settings: { get: (key: string) => (key === 'stream.profileId' ? profile.id : undefined) },
       screens: { streamGroup: () => null },
       createProgram,
+      createStreamSound: soundWindowFixture,
       sendToOperator: vi.fn(),
       platform: 'darwin',
       mediaAccess: (kind: 'camera' | 'microphone') => (kind === 'camera' ? cameraAccess : 'granted'),
@@ -100,6 +102,7 @@ describe('the stream’s page without a graphics chip (Session 58, WU-1), or onc
       settings: { get: (key: string) => (key === 'stream.profileId' ? profile.id : undefined) },
       screens: { streamGroup: () => null },
       createProgram,
+      createStreamSound: soundWindowFixture,
       sendToOperator: vi.fn(),
       platform: 'darwin',
       mediaAccess: () => 'granted',
@@ -151,6 +154,7 @@ describe('the stream’s page without a graphics chip (Session 58, WU-1), or onc
       settings: { get: (key: string) => (key === 'stream.profileId' ? profile.id : undefined) },
       screens: { streamGroup: () => null },
       createProgram,
+      createStreamSound: soundWindowFixture,
       sendToOperator: vi.fn(),
       platform: 'darwin',
       mediaAccess: () => 'granted',
@@ -236,6 +240,7 @@ describe('video out on the stream’s page (x30)', () => {
       settings: { get: (key: string) => (key === 'stream.profileId' ? profile.id : undefined) },
       screens: { streamGroup: () => null },
       createProgram,
+      createStreamSound: soundWindowFixture,
       sendToOperator: vi.fn(),
       platform: 'darwin',
       mediaAccess: () => 'granted',
@@ -280,5 +285,126 @@ describe('video out on the stream’s page (x30)', () => {
     stream.hold('window for Zoom', false);
     expect(program.destroy).toHaveBeenCalledOnce();
     stream.close();
+  });
+});
+
+// The lead (24 Nov, a22-cue): the stream's sound keeps its output awake (an inaudible constant) only while its sound is
+// in use: live, recording, or heard by a sound tap (captions, sound recording); never for a page open only for its
+// preview or video out, so an idle Drashti holds no sound output open (a Mac's sleep, laptops).
+describe("the stream's sound in use", () => {
+  it('is said in the pages context only while a sound tap listens (or the stream is live or recording), and told to them as it changes', async () => {
+    const webContents = Object.assign(new EventEmitter(), {
+      id: 43,
+      isDestroyed: () => false,
+      postMessage: vi.fn(),
+      send: vi.fn(),
+    });
+    const program = Object.assign(new EventEmitter(), {
+      webContents,
+      isDestroyed: () => false,
+      getContentSize: () => [1920, 1080],
+      destroy: vi.fn(),
+    });
+    const sound = { id: 'generated-sound', label: 'Generated sound' };
+    const profile = { id: 'test-profile', preset: 'good', camera: null, sound };
+    const soundPages: BrowserWindow[] = [];
+    const stream = new StreamService({
+      profiles: { get: () => profile },
+      settings: { get: (key: string) => (key === 'stream.profileId' ? profile.id : undefined) },
+      screens: { streamGroup: () => null },
+      createProgram: vi.fn(() => program as unknown as BrowserWindow),
+      createStreamSound: () => {
+        const win = soundWindowFixture();
+        soundPages.push(win);
+        return win;
+      },
+      sendToOperator: vi.fn(),
+      platform: 'darwin',
+      mediaAccess: () => 'granted',
+      askMediaAccess: () => Promise.resolve(true),
+      fakeDevices: true,
+      ffmpegPath: () => null,
+      now: Date.now,
+      log: vi.fn(),
+    } as unknown as StreamServiceDeps);
+    const told = () =>
+      (soundPages[0]?.webContents.send as ReturnType<typeof vi.fn> | undefined)?.mock.calls
+        .filter(([channel]) => channel === IPC.stream.context)
+        .at(-1)?.[1] as ProgramContext | undefined;
+    // Open for its preview alone: nothing uses its sound.
+    stream.hold('a preview of its page', true);
+    await vi.waitFor(() => expect(soundPages).toHaveLength(1));
+    webContents.emit('did-finish-load');
+    await vi.waitFor(() => expect(told()).toBeDefined());
+    expect(stream.context().soundInUse).toBeFalsy();
+    expect(told()?.soundInUse).toBeFalsy();
+    // A sound tap listens (live captions): in use, and the sound page is told.
+    const stop = stream.listenSound(vi.fn());
+    expect(stop).not.toBeNull();
+    expect(stream.context().soundInUse).toBe(true);
+    await vi.waitFor(() => expect(told()?.soundInUse).toBe(true));
+    // It stops listening: not in use again, and told.
+    stop?.();
+    expect(stream.context().soundInUse).toBeFalsy();
+    await vi.waitFor(() => expect(told()?.soundInUse).toBeFalsy());
+    stream.hold('a preview of its page', false);
+    stream.close();
+  });
+});
+
+// robust27 R27-3: the operator's window watches the preview, stops, and watches again all session.
+// Each turn on subscribed to its 'destroyed' once more, and a turn off left that one behind: they piled up.
+describe('the preview’s watchers (robust27 R27-3)', () => {
+  const watchedService = (program: BrowserWindow) =>
+    new StreamService({
+      profiles: { get: () => ({ id: 'test-profile', preset: 'good', camera: null, sound: null }) },
+      settings: { get: (key: string) => (key === 'stream.profileId' ? 'test-profile' : undefined) },
+      screens: { streamGroup: () => null },
+      createProgram: () => program,
+      createStreamSound: soundWindowFixture,
+      sendToOperator: vi.fn(),
+      platform: 'darwin',
+      mediaAccess: () => 'granted',
+      askMediaAccess: () => Promise.resolve(true),
+      fakeDevices: true,
+      ffmpegPath: () => null,
+      now: Date.now,
+      log: vi.fn(),
+    } as unknown as StreamServiceDeps);
+  const viewerFixture = () =>
+    Object.assign(new EventEmitter(), { id: 57, isDestroyed: () => false, postMessage: vi.fn() });
+
+  it('keep one destroyed listener when a window stops and starts watching, and still go when it is destroyed', async () => {
+    const stream = watchedService(soundWindowFixture());
+    const viewer = viewerFixture();
+    const contents = viewer as unknown as BrowserWindow['webContents'];
+    try {
+      // Something else holds the page, so the turns below never close and open it again.
+      stream.hold('a generated preview holder', true);
+      await new Promise<void>((resolve) => setImmediate(resolve));
+      for (let turn = 0; turn < 4; turn++) {
+        stream.watchPreview(contents, true);
+        stream.watchPreview(contents, false);
+      }
+      expect(viewer.listenerCount('destroyed')).toBeLessThanOrEqual(1);
+      stream.watchPreview(contents, true);
+      expect(viewer.listenerCount('destroyed')).toBe(1);
+      expect(stream.context().preview).toBe(true);
+      viewer.emit('destroyed');
+      expect(stream.context().preview).toBe(false);
+    } finally {
+      stream.close();
+    }
+  });
+
+  it('leave no subscription on a watching window once the service closes', async () => {
+    const stream = watchedService(soundWindowFixture());
+    const viewer = viewerFixture();
+    stream.hold('a generated preview holder', true);
+    await new Promise<void>((resolve) => setImmediate(resolve));
+    stream.watchPreview(viewer as unknown as BrowserWindow['webContents'], true);
+    expect(viewer.listenerCount('destroyed')).toBe(1);
+    stream.close();
+    expect(viewer.listenerCount('destroyed')).toBe(0);
   });
 });

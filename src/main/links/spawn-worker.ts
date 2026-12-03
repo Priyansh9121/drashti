@@ -1,7 +1,7 @@
-import { utilityProcess } from 'electron';
 import { join } from 'node:path';
 import type { LinkWorker } from './link-service';
 import type { FromWorker, ToWorker } from './protocol';
+import { forkUtility } from '../utility-fork';
 
 /** The built download process sits next to the main bundle (see electron.vite.config.ts). */
 export const downloadWorkerPath = (): string => join(__dirname, 'download-worker.js');
@@ -11,7 +11,7 @@ export const downloadWorkerPath = (): string => join(__dirname, 'download-worker
  * messages could name an address, and the log never keeps a link.
  */
 export function spawnDownloadWorker(): LinkWorker {
-  const child = utilityProcess.fork(downloadWorkerPath(), [], {
+  const child = forkUtility(downloadWorkerPath(), [], {
     serviceName: 'Drashti downloads',
     stdio: 'ignore',
   });

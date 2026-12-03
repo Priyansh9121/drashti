@@ -64,6 +64,30 @@ describe('automatic reporting event adapter', () => {
     expect(captured.map((r) => r.trigger)).toEqual(['crash', 'failed-stream']);
     expect(JSON.stringify(captured)).not.toContain('private');
   });
+  it('captures no incident for a reconnect only because the Program changed size, but one when it then fails (S17)', () => {
+    const captured: Incident[] = [];
+    const runtime = new ErrorReportRuntime({
+      identity: () => identity,
+      capture: (make) => {
+        const incident = make();
+        if (!incident) return false;
+        captured.push(incident);
+        return true;
+      },
+      now: () => 1000,
+    });
+    const restarted = 'The encoder started again, so the connection to YouTube is starting again.';
+    runtime.stream('live', null);
+    runtime.stream('reconnecting', restarted, true);
+    runtime.stream('live', null, false);
+    expect(captured).toEqual([]);
+    // Planned again, and this time its new try is let go at its bound: the reconnect is one as before.
+    runtime.stream('reconnecting', restarted, true);
+    expect(captured).toEqual([]);
+    runtime.stream('reconnecting', 'No picture reached the connection to YouTube. Trying again in 1 s.');
+    runtime.stream('reconnecting', 'Connecting to YouTube again…');
+    expect(captured.map((r) => r.trigger)).toEqual(['failed-stream']);
+  });
   it('does not capture without an identified access-list entry and keeps only thirty events', () => {
     const captured: Incident[] = [];
     let present = false;

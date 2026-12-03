@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import type { VideoProxyResult } from '../../../shared/video-copies';
 import { Button } from '../ui/Button';
+import { proxyButtons } from './proxy-buttons';
 
 export function ProxyInfo({ mediaId, controls = true }: { mediaId: string; controls?: boolean }) {
   const [reading, setReading] = useState<{ id: string; result: VideoProxyResult } | null>(null);
@@ -36,7 +37,7 @@ export function ProxyInfo({ mediaId, controls = true }: { mediaId: string; contr
   }, [mediaId, attempt]);
   const result = reading?.id === mediaId ? reading.result : null;
   const proxy = result?.ok ? result.proxy : null;
-  const pending = proxy && ['checking', 'waiting', 'preparing'].includes(proxy.state);
+  const buttons = proxyButtons(proxy);
   const words =
     result && !result.ok
       ? result.message
@@ -56,7 +57,7 @@ export function ProxyInfo({ mediaId, controls = true }: { mediaId: string; contr
       </p>
       {controls && (
         <div className="flex gap-2">
-          {pending && (
+          {buttons.stop && (
             <Button
               type="button"
               size="sm"
@@ -70,7 +71,7 @@ export function ProxyInfo({ mediaId, controls = true }: { mediaId: string; contr
               Stop lighter copy
             </Button>
           )}
-          {proxy && ['failed', 'stopped'].includes(proxy.state) && (
+          {buttons.retry && (
             <Button type="button" size="sm" onClick={() => setAttempt((n) => n + 1)}>
               Retry lighter copy
             </Button>

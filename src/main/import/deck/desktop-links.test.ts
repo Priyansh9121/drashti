@@ -16,8 +16,8 @@ import { NO_FILE } from './links';
 /*
  * A deck imported on this computer (security PATH-4): PowerPoint and Keynote open a copy whose links to another
  * computer or the web (a linked picture on \\host\share, a tracking picture on http://) are dead ends, so opening
- * it never signs in to a share or calls out. Its links to this computer's files and its hyperlinks stay, and an
- * ordinary deck (no such link) is handed over exactly as it is.
+ * it never signs in to a share or calls out. Its links to this computer's files stay (a hyperlink to one too), and
+ * an ordinary deck (no such link) is handed over exactly as it is.
  */
 
 const SLIDE_RELS = 'ppt/slides/_rels/slide1.xml.rels';
@@ -108,16 +108,16 @@ describe('a deck imported on this computer', () => {
     const rels = handed[0]?.rels ?? '';
     expect(rels).not.toContain('placeholder-host');
     expect(rels).not.toContain('placeholder.invalid');
-    expect(rels.match(new RegExp(`Target="${NO_FILE}"`, 'gu'))).toHaveLength(3);
+    expect(rels.match(new RegExp(`Target="${NO_FILE}"`, 'gu'))).toHaveLength(4);
     expect(rels).toContain('Target="file:///Users/placeholder/Pictures/Logo.png"');
     expect(rels).toContain('Target="Beside%20clip.mp4"');
-    expect(rels).toContain('Target="https://example.com/placeholder"');
+    expect(rels).not.toContain('example.com');
   });
 
   it('is handed over exactly as it is when it has no such link', async () => {
     const bytes = await deckWith([
       external('rIdLocal', 'image', 'file:///Users/placeholder/Pictures/Logo.png'),
-      external('rIdClick', 'hyperlink', 'https://example.com/placeholder'),
+      external('rIdClick', 'hyperlink', 'file:///Users/placeholder/Notes.html'),
     ]);
     await importDeck(bytes);
     expect(handed).toEqual([

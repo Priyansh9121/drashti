@@ -121,8 +121,11 @@ export interface PipelineContext {
   /** Folders never to import from (Drashti's own data folder). */
   skipDir?: (dir: string) => boolean;
   onProgress?: (progress: ImportProgress) => void;
-  /** After each presentation is committed. */
-  onWrote?: (wrote: { presentationId: string; replaced: boolean }) => void;
+  /**
+   * After each presentation is committed. `mediaChanged`: media other presentations show changed since the last one
+   * told (a deleted file brought back, what a file is read as), so any presentation may have changed (F1, alpha.27).
+   */
+  onWrote?: (wrote: { presentationId: string; replaced: boolean; mediaChanged?: true }) => void;
   /**
    * After a group is committed in which this import gave files start and end points or markers they had none of
    * (Session 54), by media id: what is up playing them moves to them at once, as for points saved while it plays.
@@ -415,6 +418,10 @@ export async function runImport(ctx: PipelineContext): Promise<ImportRunSummary>
   };
   const imports = new ImportRepo(ctx.db);
   const presentations = new PresentationRepo(ctx.db);
+  /** A write told, with whether media other presentations show changed since the last (F1, alpha.27). */
+  const tellWrote = (wrote: { presentationId: string; replaced: boolean }) => {
+    ctx.onWrote?.(ctx.media.takeShownChanged() ? { ...wrote, mediaChanged: true } : wrote);
+  };
   const originals = new OriginalsStore(
     ctx.db,
     ctx.media.dir,
@@ -927,7 +934,7 @@ export async function runImport(ctx: PipelineContext): Promise<ImportRunSummary>
         committed: ({ item, wrote, marked }) => {
           if (!phase || !('early' in phase)) addToTotals(totals, item);
           if (ctx.options.automatic) told(marked);
-          ctx.onWrote?.(wrote);
+          tellWrote(wrote);
           if (!ctx.options.automatic) told(marked);
         },
         failed: (error) => {
@@ -954,7 +961,13 @@ export async function runImport(ctx: PipelineContext): Promise<ImportRunSummary>
    * C2): taken out of it, each imported as a dropped file is (in the Media list, with the time bar). Returns how many.
    */
   const importDeckMedia = async (deck: { deck: PptxDeck; file: string }, where: Where, work: string) => {
-    const files = await deckMediaFiles(deck.file, deck.deck, join(work, 'deck-media'));
+    // A refusal for room names the operator's file, never the stored copy the deck is read from (review3 S1).
+    const files = await deckMediaFiles(
+      deck.file,
+      deck.deck,
+      join(work, 'deck-media'),
+      basename(where.sourcePath),
+    );
     for (const path of files) {
       const s = await stat(path);
       await importMedia(
@@ -985,8 +998,13 @@ export async function runImport(ctx: PipelineContext): Promise<ImportRunSummary>
     try {
       await picturesOf(file, where, steps, told, early);
     } finally {
-      if (early.shown && !early.done && presentations.clearPreparing(early.shown.id) > 0)
-        ctx.onWrote?.({ presentationId: early.shown.id, replaced: true });
+      // What the file wrote is committed first (a report line may have opened a group), so the 'wrote' saying its marks
+      // are gone is never told before main can read it (F6's S1, splitter's review).
+      if (early.shown && !early.done) {
+        commit();
+        if (presentations.clearPreparing(early.shown.id) > 0)
+          tellWrote({ presentationId: early.shown.id, replaced: true });
+      }
       ctx.log?.(
         stepsLine(
           {
@@ -1012,8 +1030,10 @@ export async function runImport(ctx: PipelineContext): Promise<ImportRunSummary>
     if (!shown || revisionOf(shown.id) === shown.rev) return false;
     early.done = true;
     const gone = revisionOf(shown.id) === null;
+    // Committed first, as importPictures' finally does (F6's S1).
+    commit();
     if (!gone && presentations.clearPreparing(shown.id) > 0)
-      ctx.onWrote?.({ presentationId: shown.id, replaced: true });
+      tellWrote({ presentationId: shown.id, replaced: true });
     record({
       sourcePath: where.sourcePath,
       format: 'pictures',
@@ -2204,7 +2224,7 @@ export async function runImport(ctx: PipelineContext): Promise<ImportRunSummary>
                     item.target?.kind === 'presentation' &&
                     (item.outcome === 'imported' || item.outcome === 'replaced')
                   )
-                    ctx.onWrote?.({ presentationId: item.target.id, replaced: item.outcome === 'replaced' });
+                    tellWrote({ presentationId: item.target.id, replaced: item.outcome === 'replaced' });
                 },
                 failed: (error) =>
                   failed(

@@ -6,6 +6,7 @@ import { cutText } from '../../shared/text';
 import { parseMediaDetails } from '../convert/media-details-parse';
 import { type CodecLevel, readCodecLevel } from '../import/codec-config';
 import { ffmpegEnv } from '../stream/worker/ffmpeg-env';
+import { libraryInput } from './ffmpeg-input';
 
 /*
  * Media information… (alpha.20: the owner's Q60-34 item 1, his "Yes, all A" to Q60-39), in the main process: a video's
@@ -70,7 +71,7 @@ export interface MediaDetailsDeps {
  */
 export function readWithFfmpeg(ffmpeg: string, file: string, timeoutMs = DETAILS_READ_MS): Promise<Reading> {
   return new Promise((resolve) => {
-    const child = spawn(ffmpeg, ['-hide_banner', '-nostdin', '-protocol_whitelist', 'file', '-i', file], {
+    const child = spawn(ffmpeg, ['-hide_banner', '-nostdin', ...libraryInput('video', 'audio'), '-i', file], {
       windowsHide: true,
       env: ffmpegEnv(),
       stdio: ['ignore', 'ignore', 'pipe'],

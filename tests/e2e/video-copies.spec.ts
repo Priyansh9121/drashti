@@ -543,3 +543,123 @@ test('saved edits export full-quality picture, selected sound and speed once fro
     rmSync(dir, { recursive: true, force: true });
   }
 });
+
+test('a ready codec copy can be stopped for the original, and Retry uses that same copy again (N34 S2)', async () => {
+  // DRASHTI_TEST_DECODE_HARDWARE=none (tests only): the lighter copies judge one fixed computer, not slow and with no
+  // codec in hardware, on every runner (a two-core one too), so this 4K60 H.264 gets its codec copy here; the drawing
+  // is the first test's (no graphics chip), which the copies no longer read.
+  const { app } = await launchApp({
+    DRASHTI_TEST_DECODE_HARDWARE: 'none',
+    DRASHTI_TEST_GPU_COMPOSITING: 'disabled_software',
+  });
+  const dir = mkdtempSync(join(tmpdir(), 'drashti-video-copies-stop-'));
+  try {
+    const win = await operatorPage(app);
+    await operatorReady(win);
+    await win.evaluate(() => (globalThis as PageGlobals).drashti.app.setMode('pro'));
+    const file = join(dir, 'Placeholder 4K60.mp4');
+    const made = ffmpeg([
+      '-loglevel',
+      'error',
+      '-f',
+      'lavfi',
+      '-i',
+      'color=0x336699:s=3840x2160:r=60:d=0.5',
+      '-c:v',
+      'libx264',
+      '-preset',
+      'ultrafast',
+      '-pix_fmt',
+      'yuv420p',
+      '-threads',
+      '1',
+      file,
+    ]);
+    expect(made.status, made.error?.message ?? made.stderr.toString()).toBe(0);
+    const [id] = await importAndGetIds(win, [file]);
+    if (!id) throw new Error('The generated video was not imported.');
+    const proxy = () =>
+      win.evaluate((id) => (globalThis as unknown as CopiesGlobals).drashti.media.proxyStatus(id), id);
+    const state = async () => {
+      const result = await proxy();
+      if (!result.ok || result.proxy.state === 'failed' || result.proxy.state === 'not-needed')
+        throw new Error(
+          result.ok
+            ? `No codec copy: ${result.proxy.state}, ${result.proxy.message ?? 'no message'}`
+            : result.message,
+        );
+      return result.proxy.state;
+    };
+    // Its header read while idle (the codec gate wants a copy), then the copy made.
+    await expect.poll(state).not.toBe('checking');
+    await expect.poll(state).toBe('ready');
+    const ready = await proxy();
+    if (!ready.ok || !ready.proxy.readyMediaId) throw new Error('The codec copy has no file.');
+    const copy = ready.proxy.readyMediaId;
+    expect(copy).not.toBe(id);
+    expect(ready.proxy).toMatchObject({ required: true, width: 1920, height: 1080, stoppable: true });
+    /** A showing of the video: which file the screens play. */
+    const plays = async (expected: string, what: string) => {
+      expect(
+        await win.evaluate(
+          (id) =>
+            (globalThis as PageGlobals).drashti.engine.dispatch({
+              type: 'setBackground',
+              background: { kind: 'media', mediaId: id, media: 'video', fit: 'fit', loop: true },
+            }),
+          id,
+        ),
+        what,
+      ).toMatchObject({ ok: true });
+      const shown = await win.evaluate(
+        async () => (await (globalThis as PageGlobals).drashti.engine.snapshot()).state.layers.background,
+      );
+      expect(shown, what).toMatchObject({ mediaId: expected });
+      expect(
+        await win.evaluate(() =>
+          (globalThis as PageGlobals).drashti.engine.dispatch({ type: 'clearLayer', layer: 'background' }),
+        ),
+        what,
+      ).toMatchObject({ ok: true });
+    };
+    await openLibrary(win);
+    await win.getByTestId('library-tab-media').click();
+    await win.getByTestId('media-item').filter({ hasText: 'Placeholder 4K60' }).click({ button: 'right' });
+    await win.getByRole('menuitem', { name: 'Edit Video…', exact: true }).click();
+    const editor = win.getByTestId('edit-video');
+    await expect(editor).toBeVisible();
+    await editor.getByRole('button', { name: 'Preparation and export', exact: true }).click();
+    const panel = editor.getByTestId('video-proxy-info');
+    const words = panel.getByRole('status');
+    const stop = panel.getByRole('button', { name: 'Stop lighter copy', exact: true });
+    const retry = panel.getByRole('button', { name: 'Retry lighter copy', exact: true });
+    const usesCopy = 'Next showing uses the lighter 1920 × 1080 playing copy. The original is kept.';
+    // Ready: the copy plays, and this computer (not slow) may stop it.
+    await expect(words).toHaveText(usesCopy);
+    await expect(stop).toBeVisible();
+    await expect(retry).toHaveCount(0);
+    await plays(copy, 'a ready copy plays');
+    // Stop: the next showing plays the original; the copy is kept for Retry.
+    await stop.click();
+    await expect(words).toHaveText('The lighter copy was stopped. Press Retry to use it again.');
+    await expect(retry).toBeVisible();
+    await expect(stop).toHaveCount(0);
+    expect(await proxy()).toMatchObject({ ok: true, proxy: { state: 'stopped', readyMediaId: copy } });
+    await plays(id, 'once stopped, the next showing plays the original');
+    // Retry: that same copy at once, never made again.
+    await retry.click();
+    await expect(words).toHaveText(usesCopy);
+    await expect(stop).toBeVisible();
+    await expect(retry).toHaveCount(0);
+    expect(await proxy()).toMatchObject({
+      ok: true,
+      proxy: { state: 'ready', readyMediaId: copy, stoppable: true },
+    });
+    await plays(copy, 'after Retry, the same copy plays again');
+    await win.keyboard.press('Escape');
+    await expect(editor).toBeHidden();
+  } finally {
+    await app.close();
+    rmSync(dir, { recursive: true, force: true });
+  }
+});

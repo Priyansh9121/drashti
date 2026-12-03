@@ -1,15 +1,16 @@
 import { fitStageTranslations } from './prepared-stage-fit';
 import type { CSSProperties, ReactNode } from 'react';
-import { useContext, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { useContext, useLayoutEffect, useMemo, useRef } from 'react';
 import { festivalsLine, samvatLine } from '../../../shared/calendar';
 import { QUOTE_LANGS } from '../../../shared/idle';
 import type { EngineState } from '../../../shared/engine/state';
 import { languageView } from '../../../shared/language-view';
 import { type PlaybackClock, playbackLeftMs } from '../../../shared/media';
-import type { Lang } from '../../../shared/model';
+import type { Lang, RenderSlide, TextElement } from '../../../shared/model';
 import type { HallPicture, StageBox, StageLayout, StageVAlign } from '../../../shared/stage-layouts';
 import { isPictureBox, STAGE_HEIGHT, STAGE_WIDTH } from '../../../shared/stage-layouts';
 import { timerDuration } from '../../../shared/timers';
+import { type ArrivalFilter, exceptStudioFaces, useFontArrivals, withTextBoxes } from './font-arrivals';
 import { fontFamilyFor, LANG_FONT_STACK } from './fonts';
 import { backgroundWords, kindName, screensStateWords, StageText } from './StageView';
 import { textLang } from './lang';
@@ -59,6 +60,7 @@ function Sized({
   max,
   valign,
   words,
+  arrivals,
 }: {
   size: number | 'fit';
   children: ReactNode;
@@ -66,20 +68,14 @@ function Sized({
   max: number;
   valign: StageVAlign | undefined;
   words: CSSProperties;
+  /** The fonts' arrivals it is fitted again at (R03, render/font-arrivals.ts). */
+  arrivals: ArrivalFilter;
 }) {
   const box = useRef<HTMLDivElement>(null);
   const inner = useRef<HTMLDivElement>(null);
-  const [fonts, setFonts] = useState(0);
-  useEffect(() => {
-    if (size !== 'fit') return;
-    const loaded = () => {
-      setFonts((n) => n + 1);
-    };
-    document.fonts.addEventListener('loadingdone', loaded);
-    return () => {
-      document.fonts.removeEventListener('loadingdone', loaded);
-    };
-  }, [size]);
+  // Fitted again as a font its words are drawn in arrives (`arrivals`: the box's own fonts are the bundled ones, and a
+  // slide's words are in their own, which may be the studio's).
+  const fonts = useFontArrivals(arrivals, size === 'fit');
   useLayoutEffect(() => {
     const b = box.current;
     const w = inner.current;
@@ -426,6 +422,12 @@ export function StageLayoutCanvas({
   const pageStyle = useContext(ClockStyleContext);
   const style = clockStyle ?? pageStyle;
   const clock = formatClock(now, style);
+  // A box showing a slide's words draws them in their own fonts (StageText), which may be one of the Lower Thirds
+  // studio's: fitted again at those faces too. Every other box's words are in the bundled fonts (R03).
+  const current = state.layers.slide?.slide;
+  const next = state.next?.kind === 'slide' ? state.next.slide : undefined;
+  const currentArrivals = useMemo(() => withTextBoxes(textBoxesOf(current)), [current]);
+  const nextArrivals = useMemo(() => withTextBoxes(textBoxesOf(next)), [next]);
   return (
     <div
       data-testid="stage-layout"
@@ -503,6 +505,13 @@ export function StageLayoutCanvas({
               max={fitLargest(box)}
               valign={box.valign}
               words={boxWordsStyle(box)}
+              arrivals={
+                box.kind === 'current'
+                  ? currentArrivals
+                  : box.kind === 'next'
+                    ? nextArrivals
+                    : exceptStudioFaces
+              }
             >
               <BoxContents
                 box={box}
@@ -519,6 +528,10 @@ export function StageLayoutCanvas({
     </div>
   );
 }
+
+/** A slide's text boxes (StageText draws each in its own fonts). */
+const textBoxesOf = (slide: RenderSlide | undefined): TextElement[] =>
+  slide?.elements.filter((e): e is TextElement => e.kind === 'text') ?? [];
 
 /** What a box shows, so a box that fits its words measures again when they change. */
 function contentKey(box: StageBox, state: EngineState, hall: HallPicture | null | undefined): unknown {

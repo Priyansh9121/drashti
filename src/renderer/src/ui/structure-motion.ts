@@ -33,14 +33,15 @@ export function trackStructuralPointer(target: EventTarget): {
   const clear = () => {
     point = null;
   };
-  const outside = (event: Event) => {
-    // Removing a hovered child can also send pointerout with no related target; the pointer stayed put.
-    if (event.target === target && (event as PointerEvent).relatedTarget === null) clear();
+  // Out of the window, the pointer leaves the page's root (review N1 of s60-motion): the window hears that pointerleave
+  // in its capture phase only, as it is never a pointer event's target and pointerleave does not bubble. Removing a
+  // hovered child sends pointerout with no related target too, but the pointer stays put, still over the root.
+  const left = (event: Event) => {
+    if (event.target === document.documentElement) clear();
   };
   target.addEventListener('pointermove', moved, { capture: true, passive: true });
   target.addEventListener('pointerover', moved, { capture: true, passive: true });
-  target.addEventListener('pointerout', outside, { capture: true });
-  target.addEventListener('pointerleave', clear);
+  target.addEventListener('pointerleave', left, { capture: true, passive: true });
   target.addEventListener('blur', clear);
   return {
     over: (box) =>
@@ -53,8 +54,7 @@ export function trackStructuralPointer(target: EventTarget): {
       clear();
       target.removeEventListener('pointermove', moved, { capture: true });
       target.removeEventListener('pointerover', moved, { capture: true });
-      target.removeEventListener('pointerout', outside, { capture: true });
-      target.removeEventListener('pointerleave', clear);
+      target.removeEventListener('pointerleave', left, { capture: true });
       target.removeEventListener('blur', clear);
     },
   };
@@ -94,17 +94,26 @@ export function useSheetMotion(aside: boolean): readonly [RefObject<HTMLElement 
       node.removeEventListener('keydown', settle, true);
     };
   }, [arrival, aside]);
+  // In development StrictMode (operator/main.tsx) rehearses an unmount as the sheet first mounts: this cleanup, then
+  // the effect again, before paint. The effect takes away the exit copy that rehearsal made over the open sheet
+  // (review N7 of s60-motion). In production the effect runs once and the cleanup once, as the sheet goes.
+  const rehearsed = useRef<Element | null>(null);
   useLayoutEffect(() => {
+    rehearsed.current?.remove();
+    rehearsed.current = null;
     const node = ref.current;
     return () => {
       const move = newMotionNow();
       if (!node || node.dataset['aside'] === 'true' || move === null || !motionTargetSafe(node)) return;
       const box = node.getBoundingClientRect();
+      const last = document.body.lastElementChild;
       leave(node, move === 'calm' ? 'fold' : 'sheet', {
         clip: clipInside(box, { width: innerWidth, height: innerHeight }),
         background: getComputedStyle(node).backgroundColor,
         pace: 'sheet',
       });
+      const copy = document.body.lastElementChild;
+      if (copy !== last) rehearsed.current = copy;
     };
   }, []);
   return [ref, arrival];
@@ -113,19 +122,27 @@ export function useSheetMotion(aside: boolean): readonly [RefObject<HTMLElement 
 /**
  * Compare data membership, not virtual rows mounting while scrolling. Read every old/final box before starting a
  * move. A view change starts a fresh snapshot; it never sweeps one view's rows into another view's positions.
+ * `layout`, a virtual list's own row layout (its rows' heights): with it, the rows are measured only when the members,
+ * the view or that layout change, never on a render a scroll alone made, and `ids` the same array needs no walk (review S3
+ * of s60-motion). Their places are kept in the list, where a scroll does not move them; a row first drawn by a scroll
+ * since has no old place, and settles where it is. Without one, every render measures, as before.
  */
 export function useListMotion(
   ref: RefObject<HTMLElement | null>,
   ids: readonly string[],
   view: string,
   attribute = 'data-structure-row',
+  layout?: object,
 ): void {
   const previous = useRef<{
     list: HTMLElement;
     view: string;
+    ids: readonly string[];
     order: string;
-    ids: Set<string>;
+    members: Set<string>;
     tops: Map<string, number>;
+    at: number;
+    layout: object | undefined;
   } | null>(null);
   useLayoutEffect(() => {
     const list = ref.current;
@@ -134,16 +151,28 @@ export function useListMotion(
       return;
     }
     const before = previous.current;
-    const order = JSON.stringify(ids);
+    const same = before?.list === list && before.view === view;
+    const order = same && before.ids === ids ? before.order : JSON.stringify(ids);
+    if (same && layout !== undefined && before.layout === layout && before.order === order) {
+      before.ids = ids;
+      return;
+    }
+    const at = list.getBoundingClientRect().top;
     const tops = rowTops(list, attribute);
-    previous.current = { list, view, order, ids: new Set(ids), tops };
-    if (before?.list !== list || before.view !== view || before.order === order) return;
+    previous.current = { list, view, ids, order, members: new Set(ids), tops, at, layout };
+    if (!same || before.order === order) return;
     const move = newMotionNow();
     if (move === null) return;
-    slideRows(list, attribute, before.tops);
+    // Measured where the list then lay in the window: as far again as it has moved since.
+    const by = at - before.at;
+    slideRows(
+      list,
+      attribute,
+      by === 0 ? before.tops : new Map([...before.tops].map(([id, top]) => [id, top + by])),
+    );
     for (const row of list.querySelectorAll<HTMLElement>(`[${attribute}]`)) {
       const id = row.getAttribute(attribute) ?? '';
-      if (before.ids.has(id)) continue;
+      if (before.members.has(id)) continue;
       if (move === 'calm' || !motionTargetSafe(row) || list.matches(':hover, :focus-within')) {
         settleRow(row);
         continue;
@@ -164,24 +193,30 @@ export function useListMotion(
   });
 }
 
-/** An inert solid edge, never a clone/player or a moving hit target. */
-function feedback(target: HTMLElement, kind: 'lift' | 'drop' | 'settle'): HTMLElement | null {
-  const move = newMotionNow();
-  if (move === null || target.closest('body.output') !== null) return null;
+/** A fixed mark on its target's box as it is now; false when the target has no box to outline. */
+function fit(mark: HTMLElement, target: HTMLElement): boolean {
   const box = target.getBoundingClientRect();
-  if (box.width <= 0 || box.height <= 0) return null;
-  const mark = document.createElement('span');
-  mark.inert = true;
-  mark.setAttribute('aria-hidden', 'true');
-  mark.dataset['structureFeedback'] = kind;
-  mark.className = 'pointer-events-none fixed z-40 rounded-md border border-accent';
+  if (box.width <= 0 || box.height <= 0) return false;
   Object.assign(mark.style, {
     left: `${String(box.left)}px`,
     top: `${String(box.top)}px`,
     width: `${String(box.width)}px`,
     height: `${String(box.height)}px`,
-    opacity: kind === 'drop' ? '0.35' : '0',
   });
+  return true;
+}
+
+/** An inert solid edge, never a clone/player or a moving hit target. */
+function feedback(target: HTMLElement, kind: 'lift' | 'drop' | 'settle'): HTMLElement | null {
+  const move = newMotionNow();
+  if (move === null || target.closest('body.output') !== null) return null;
+  const mark = document.createElement('span');
+  if (!fit(mark, target)) return null;
+  mark.inert = true;
+  mark.setAttribute('aria-hidden', 'true');
+  mark.dataset['structureFeedback'] = kind;
+  mark.className = 'pointer-events-none fixed z-40 rounded-md border border-accent';
+  mark.style.opacity = kind === 'drop' ? '0.35' : '0';
   document.body.append(mark);
   const spatial = move === 'lively';
   const from: Keyframe = { opacity: kind === 'settle' ? 0.35 : 0 };
@@ -216,30 +251,57 @@ export function beginDragFeedback(source: HTMLElement): () => void {
   const lift = feedback(source, 'lift');
   let drop: HTMLElement | null = null;
   let target: HTMLElement | null = null;
+  const targetOf = (event: DragEvent) =>
+    event.target instanceof Element
+      ? event.target.closest<HTMLElement>(
+          '[data-item-row], [data-testid="playlist-node"], [data-testid="playlist-items"]',
+        )
+      : null;
+  // The mark stays on its target's box as it is now (review N6 of s60-motion): a list Chromium scrolls under the drag
+  // near its edge (any scroll, heard in the window's capture phase), or rows that moved as the drag went on over them.
+  const refit = () => {
+    if (drop && target) fit(drop, target);
+  };
+  // Heard after every handler on its way (the window's bubble phase): only a target that takes the drop, cancelling its
+  // dragover, is marked, never one that refuses the drag (a playlist in the left list, for a playlist's own items).
   const over = (event: DragEvent) => {
-    const next =
-      event.target instanceof Element
-        ? event.target.closest<HTMLElement>(
-            '[data-item-row], [data-testid="playlist-node"], [data-testid="playlist-items"]',
-          )
-        : null;
-    if (next === target) return;
+    const next = event.defaultPrevented ? targetOf(event) : null;
+    if (next === target) {
+      refit();
+      return;
+    }
     target = next;
     drop?.remove();
     drop = next ? feedback(next, 'drop') : null;
   };
-  const landed = (event: DragEvent) => {
-    over(event);
+  // Heard before every handler (the window's capture phase): over anything but the marked target, its mark goes at
+  // once. A place that takes the drag and stops its dragover there (Music's, a wallpaper's) never reaches `over`, and
+  // left the last target's mark behind as a second, false drop mark (Y04, alpha.27).
+  const elsewhere = (event: DragEvent) => {
+    if (targetOf(event) === target) return;
+    target = null;
     drop?.remove();
     drop = null;
-    if (target) feedback(target, 'settle');
   };
-  window.addEventListener('dragover', over, true);
+  // A drop comes only where its last dragover was taken. Heard before its target's handler, which may stop it.
+  // Dropped by a playlist's row, the item lands beside it, not in its box: the list edges that item as it arrives
+  // (useListMotion, settleRow), so the row is not outlined here (review N6 of s60-motion).
+  const landed = (event: DragEvent) => {
+    target = targetOf(event);
+    drop?.remove();
+    drop = null;
+    if (target && !target.hasAttribute('data-item-row')) feedback(target, 'settle');
+  };
+  window.addEventListener('dragover', elsewhere, true);
+  window.addEventListener('dragover', over);
   window.addEventListener('drop', landed, true);
+  window.addEventListener('scroll', refit, { capture: true, passive: true });
   return () => {
     lift?.remove();
     drop?.remove();
-    window.removeEventListener('dragover', over, true);
+    window.removeEventListener('dragover', elsewhere, true);
+    window.removeEventListener('dragover', over);
     window.removeEventListener('drop', landed, true);
+    window.removeEventListener('scroll', refit, true);
   };
 }

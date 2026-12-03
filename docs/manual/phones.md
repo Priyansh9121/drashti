@@ -11,7 +11,7 @@
 **How:**
 
 1. Press **Phones** in the top bar.
-2. Turn on **Let paired phones and tablets connect**.
+2. Turn on **Let paired phones and tablets connect**. A note under it says phones connect without encryption: pair them only on a Wi-Fi that visitors do not join.
 3. Check each device in the list says **Connected**.
 4. Press **Remove** beside a phone that is lost: it is cut off at once.
 
@@ -70,10 +70,10 @@
 
 **How:**
 
-1. Open **Chat** under LIVE, below **Messages**.
+1. Press **Chat** among the tool buttons under LIVE, after **Messages**.
 2. Type in the box and press **Send** (or Enter). You write as **Operator**.
 3. For more people, press **Show the Chat QR code** in **Phones**, and let each phone scan it within 10 minutes.
-4. Folded, its heading shows how many new messages came in.
+4. While Chat is closed, a small mark above the tool buttons shows how many new messages came in.
 5. **Clear chat** empties it for everyone. **Remove…** under **People in the chat** cuts a phone off at once.
 6. A new message from someone else pops up for about 10 seconds over the middle of the window. Click it to open Chat (in Simple Mode only while Chat is chosen there), or × to close it.
 

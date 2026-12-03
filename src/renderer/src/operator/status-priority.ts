@@ -1,4 +1,5 @@
 import { useCallback, useLayoutEffect, useRef, useState } from 'react';
+import { exceptStudioFaces, onFontArrival } from '../render/font-arrivals';
 
 /** Choose whole words or their compact form inside a slot whose width never depends on the current status. */
 export function useStatusPriority(words: string, present = true) {
@@ -27,10 +28,11 @@ export function useStatusPriority(words: string, present = true) {
     measure();
     const observer = new ResizeObserver(measure);
     observer.observe(room);
-    document.fonts.addEventListener('loadingdone', measure);
+    // The window's own words (--font-sans: the bundled Noto, then the system's): not the studio's faces alone (R03).
+    const unheard = onFontArrival(exceptStudioFaces, measure);
     return () => {
       observer.disconnect();
-      document.fonts.removeEventListener('loadingdone', measure);
+      unheard();
     };
   }, [words, present]);
   return { slotRef, wordsRef, compact };

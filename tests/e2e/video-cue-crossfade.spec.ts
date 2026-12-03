@@ -1,4 +1,5 @@
 import { join } from 'node:path';
+import { streamSoundPage } from './stream-helpers';
 import { beginCueDiagnostics, retainCueDiagnostics } from './video-cue-diagnostics';
 import { letTimePass, outputReady } from './helpers';
 import { expect, test } from '@playwright/test';
@@ -322,12 +323,12 @@ test('A cue held over half a minute still starts within one frame of Go', async 
 });
 
 test('Crossfade in the playlist blends both pictures and sounds without black on hall, LIVE and stream', async () => {
-  test.fixme(
-    true,
-    'Parked with the hidden feature: Crossfade… is not offered in alpha.22 (QA21-S5-2); it comes back with it',
-  );
   const { app, win, hall, stream, audio, ids } = await setupVideoCue();
   try {
+    // The stream's own sound is not mixed here (its page is open for the preview alone), so its sound page has no
+    // crossfade gains to observe: the stream's sound through a crossfade is video-cue-cost.spec.ts's (its tones'
+    // overlap, no underflow, no jump in a fade), with the stream's own sound mixed.
+    await streamSoundPage(app);
     const made = await win.evaluate(async (ids) => {
       const d = (globalThis as PageGlobals).drashti;
       const created = await d.playlists.create('Placeholder crossfade', null, false);

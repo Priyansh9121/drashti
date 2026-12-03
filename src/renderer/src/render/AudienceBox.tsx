@@ -1,4 +1,4 @@
-import { memo, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { memo, useLayoutEffect, useMemo, useRef } from 'react';
 import type { EngineState } from '../../../shared/engine/state';
 import type { Size } from '../../../shared/scaling';
 import type { HallPicture } from '../../../shared/stage-layouts';
@@ -14,6 +14,7 @@ import {
   unseenSize,
   WORDS_CORNER,
 } from './audience-picture';
+import { exceptStudioFaces, useFontArrivals } from './font-arrivals';
 import { fontFamilyFor } from './fonts';
 import { textLang } from './lang';
 import { useLiveHere } from './live-here';
@@ -124,20 +125,11 @@ export const AudienceBox = memo(function AudienceBox({
 
 /**
  * A count of the fonts loaded while the box is drawn: words fitted to it are measured again at each, as a box
- * fitting its words is, since a fallback font measures otherwise.
+ * fitting its words is, since a fallback font measures otherwise. Its words are in the bundled fonts only
+ * (fontFamilyFor(null, null)), so not at the Lower Thirds studio's faces alone (R03, render/font-arrivals.ts).
  */
 function useFontsLoaded(): number {
-  const [fonts, setFonts] = useState(0);
-  useEffect(() => {
-    const loaded = () => {
-      setFonts((n) => n + 1);
-    };
-    document.fonts.addEventListener('loadingdone', loaded);
-    return () => {
-      document.fonts.removeEventListener('loadingdone', loaded);
-    };
-  }, []);
-  return fonts;
+  return useFontArrivals(exceptStudioFaces);
 }
 
 /** Where the words on the picture go (picture pixels): the picture, 40 px in from its edges (WORDS_CORNER). */

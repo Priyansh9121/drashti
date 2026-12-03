@@ -3,11 +3,17 @@ import { CuedStartKeeper } from '../render/cued-start';
 import { applyVideoEnvelope } from '../audio/video-envelope';
 import { reportVideoCue, reportLoadedVideoCue } from '../render/video-cue-report';
 import { videoSoundGain } from '../audio/sounds';
+import { CROSSFADE_GO_LEAD_MS, type VideoCrossfade, videoFadeProgress } from '../../../shared/video-cue';
 import { bandsText, type ToneChain, toneThrough } from '../audio/tone-chain';
 import type { EngineState } from '../../../shared/engine/state';
-import { SOUND_LIMITS } from '../../../shared/media';
+import {
+  FADE_SOUND_LIMITS,
+  type PlaybackSeek,
+  playbackPosition,
+  STREAM_SOUND_LIMITS,
+} from '../../../shared/media';
 import { musicAside, soundGain, StepAside } from '../../../shared/sound';
-import type { DeviceChoice, StreamTestSound } from '../../../shared/stream';
+import { STREAM_SOUND_LATENCY, type DeviceChoice, type StreamTestSound } from '../../../shared/stream';
 import type { Sound } from '../audio/sounds';
 import { soundMoved, soundsOf } from '../audio/sounds';
 import { engineNow } from '../render/clock';
@@ -15,6 +21,7 @@ import { startPlayback } from '../render/playback';
 import { failureState, findDevice, setSoundState } from './camera';
 import { useProgram } from './program-store';
 import { keepSoundAhead, STREAM_SOUND_AHEAD_S } from './sound-ahead';
+import { KEEP_OUTPUT_LEVEL } from '../render/cue-clock';
 import type { SpeechGraph } from './speech-tap';
 
 /*
@@ -22,7 +29,7 @@ import type { SpeechGraph } from './speech-tap';
  * delay that lines it up with the camera's picture, and, when asked,
  * Drashti's own sound (videos and audio cues) for mandirs whose mixer
  * cannot send the hall's sound back. All of it is mixed here, in the
- * stream's page, at 48 kHz: none of it reaches a loudspeaker.
+ * stream's sound page, at 48 kHz: none of it reaches a loudspeaker.
  *
  * Session 55, Part 7 (shared/sound.ts): Drashti's own sound here plays as the hall's audio player plays it, each file
  * at its even loudness and the music stepping aside under a video with sound. X33: and at the operator's Audio and
@@ -34,9 +41,34 @@ const LEVEL_MS = 50;
 
 export const STREAM_SAMPLE_RATE = 48_000;
 
+/**
+ * The most a crossfade's incoming sound is started ahead of its fade (QA23-FADE-4; its lead's delay, s): an automatic
+ * crossfade's Go comes a second ahead (QA23-FADE-9, CROSSFADE_GO_LEAD_MS), with room for a page whose clock reads it a
+ * little early.
+ */
+const FADE_LEAD_MAX_S = (CROSSFADE_GO_LEAD_MS + 500) / 1000;
+
+/** How long after its lead is set an incoming player's start is looked at (ms; QFP-7): it has played a moment. */
+const LEAD_TRIM_AFTER_MS = 250;
+/** A start this close to its aim is left as it is (ms). */
+const LEAD_TRIM_MIN_MS = 5;
+/** The lead is changed only this long, or more, before its first sound comes out of the delay (ms). */
+const LEAD_TRIM_MARGIN_MS = 50;
+
+/** Its clock `leadMs` earlier (QA23-FADE-4): a crossfade's incoming sound, aimed that far ahead and heard as late. */
+function aheadBy(sound: Sound, leadMs: number): PlaybackSeek | undefined {
+  if (leadMs <= 0) return sound.seek;
+  const seek = sound.seek ?? { at: sound.startedAt, toMs: 0 };
+  return { ...seek, at: seek.at - leadMs };
+}
+
 interface OwnSound {
   el: HTMLAudioElement;
   source: MediaElementAudioSourceNode;
+  /** Between its source and its level: no delay, or a crossfade's incoming sound's lead (QA23-FADE-4, leadIn). */
+  lead: DelayNode;
+  /** How far ahead it is aimed, heard that much later through `lead` (ms; 0 for none). Set once, never changed. */
+  leadMs: number;
   gain: GainNode;
   videoGain: GainNode | null;
   /** What it plays now (its start and end points and a jump, as the audio player follows them). */
@@ -55,12 +87,21 @@ const streamTestSound = (): Promise<StreamTestSound | null> =>
     .catch(() => null));
 
 export class StreamSound {
-  readonly ctx = new AudioContext({ sampleRate: STREAM_SAMPLE_RATE, latencyHint: 'playback' });
+  readonly ctx = new AudioContext({ sampleRate: STREAM_SAMPLE_RATE, latencyHint: STREAM_SOUND_LATENCY });
   /** Everything the stream hears. */
   private readonly mix = this.ctx.createGain();
   private readonly delay = this.ctx.createDelay(1.5);
   private readonly meter = this.ctx.createAnalyser();
   private readonly out = this.ctx.createMediaStreamDestination();
+  /**
+   * Never silent to Chromium while its sound is in use (as a cued picture's graph, render/cue-clock.ts, QA21-S5-3; the
+   * lead's limit, a22-cue): its device output hears nothing else, and 30 s after the page opened Chromium moved the
+   * whole mix to a stand-in sink paced by a timer, 0.13-0.45 of real time on CI's Mac. This constant, below half a
+   * 24-bit step, keeps the device's own real-time thread pulling it while connected; nothing reaches the mix, the
+   * encoder or a loudspeaker. Off (an idle page): no sound output is held open.
+   */
+  private readonly keep = this.ctx.createConstantSource();
+  private awake = false;
   private input: { key: string; stream: MediaStream; source: AudioNode; stop?: () => void } | null = null;
   private own = new Map<string, OwnSound>();
   private ownOn = false;
@@ -79,11 +120,21 @@ export class StreamSound {
     this.delay.connect(this.mix);
     this.mix.connect(this.meter);
     this.mix.connect(this.out);
+    this.keep.offset.value = KEEP_OUTPUT_LEVEL;
+    this.keep.start();
     document.body.dataset['audio'] = this.ctx.state;
     this.ctx.addEventListener('statechange', () => {
       document.body.dataset['audio'] = this.ctx.state;
     });
     void this.ctx.resume();
+  }
+
+  /** Keep the device output awake (live, recording, a sound tap listening, a cue waiting), or let it rest. */
+  keepOutputAwake(on: boolean): void {
+    if (on === this.awake) return;
+    this.awake = on;
+    if (on) this.keep.connect(this.ctx.destination);
+    else this.keep.disconnect();
   }
 
   /** The stream's sound as a track, for the encoder. */
@@ -236,6 +287,7 @@ export class StreamSound {
       if (wanted.has(key)) continue;
       own.stop();
       own.source.disconnect();
+      own.lead.disconnect();
       own.videoGain?.disconnect();
       own.tone?.disconnect();
       own.el.remove();
@@ -246,12 +298,22 @@ export class StreamSound {
       if (current) {
         // A jump, or new start or end points: it lands there at once, as the audio player's does (Session 52).
         const moved = soundMoved(current.sound, sound);
+        const wasPrepared = current.sound.prepared === true;
         current.sound = sound;
+        // A crossfade's Go reaching its cue's prepared player: started now, heard from the fade's moment (QA23-FADE-4).
+        if (wasPrepared) this.leadIn(current);
+        // Held paused, it lets go of its lead (a22-review-fade R2-M1): nothing plays into the delay then, so no pitch
+        // changes, and Play resumes it in place, as it did before the lead, rather than a lead behind and a jump.
+        if (current.leadMs > 0 && sound.seek?.paused) {
+          current.lead.delayTime.setValueAtTime(0, this.ctx.currentTime);
+          current.leadMs = 0;
+          delete current.el.dataset['leadMs'];
+        }
         if (sound.prepared) reportLoadedVideoCue(sound.cueId, 'sound', current.el);
         if (moved) current.resync();
         current.el.loop = sound.loop && !sound.clip;
         // Its tone (alpha.20), as the hall hears it, eased there while it plays.
-        current.tone = toneThrough(this.ctx, current.source, current.gain, current.tone, sound.tone ?? null);
+        current.tone = toneThrough(this.ctx, current.lead, current.gain, current.tone, sound.tone ?? null);
         continue;
       }
       const el = document.createElement('audio');
@@ -261,19 +323,24 @@ export class StreamSound {
       el.crossOrigin = 'anonymous';
       el.dataset['key'] = sound.key;
       el.dataset['kind'] = sound.kind;
-      // Sound decoded ahead (a21-s5b), asked before its file loads: this page's pictures share its one media thread.
+      // Sound decoded ahead (a21-s5b), asked before its file loads: retained after moving sound off the picture renderer.
       if (keepSoundAhead(el)) el.dataset['soundAhead'] = String(STREAM_SOUND_AHEAD_S);
       document.body.append(el);
       // Into the stream's mix only (an element taken into Web Audio no longer plays out loud).
       const source = this.ctx.createMediaElementSource(el);
+      // No delay unless it is a crossfade's incoming sound started ahead of its fade (QA23-FADE-4, leadIn).
+      const lead = this.ctx.createDelay(FADE_LEAD_MAX_S);
+      source.connect(lead);
       const gain = this.ctx.createGain();
       gain.gain.value = this.levelOf(sound);
-      source.connect(gain).connect(this.mix);
+      lead.connect(gain).connect(this.mix);
       // Its file's tone (alpha.20), as the hall hears it: only Drashti's own sounds, never the sound input.
-      const tone = toneThrough(this.ctx, source, gain, null, sound.tone ?? null);
+      const tone = toneThrough(this.ctx, lead, gain, null, sound.tone ?? null);
       const own: OwnSound = {
         el,
         source,
+        lead,
+        leadMs: 0,
         gain,
         videoGain: null,
         sound,
@@ -281,15 +348,28 @@ export class StreamSound {
         stop: () => undefined,
         resync: () => undefined,
       };
+      // QA22-FADE-1 (alpha.23, the owner: "±8%, jump past 0.5 s"): in a crossfade, out of step, by speed and not a
+      // jump: while it carries a real crossfade's envelope (a length, not a manual Go's 0 ms pair) and that fade is not
+      // over by the engine's time (from the crossfade's state, a second before an automatic one's start, QA23-FADE-9,
+      // or one Go lead before a press's, to its end; held while it is paused), never until the pair's take-away reaches
+      // this page (a22-review-fade M1). Only a player there before its fade (the outgoing one, or the cue's prepared
+      // one): one made inside a fade (this page started again in it) is put in place as ever, by a jump
+      // (a22-review-x86 E5: 0.3 s at 8% would outlast it).
+      const easeable = !sound.envelope || sound.prepared === true;
+      const inFade = () => {
+        const fade = own.sound.envelope?.fade;
+        return !!fade && fade.durationMs > 0 && videoFadeProgress(fade, engineNow()) < 1;
+      };
       const playback = startPlayback(el, {
         mediaId: sound.mediaId,
         startedAt: sound.startedAt,
         prepareScheduledStart: sound.cueId !== undefined,
         audible: true,
-        limits: SOUND_LIMITS,
+        limits: STREAM_SOUND_LIMITS,
+        ease: () => (easeable && inFade() ? FADE_SOUND_LIMITS : null),
         onFrame: () => reportVideoCue(sound.cueId, 'sound', true),
         onError: () => reportVideoCue(sound.cueId, 'sound', false),
-        timing: () => ({ loop: own.sound.loop, clip: own.sound.clip, seek: own.sound.seek }),
+        timing: () => ({ loop: own.sound.loop, clip: own.sound.clip, seek: aheadBy(own.sound, own.leadMs) }),
       });
       own.stop = playback;
       own.resync = playback.resync;
@@ -305,6 +385,66 @@ export class StreamSound {
       clearInterval(this.levels);
       this.levels = null;
     }
+  }
+
+  /**
+   * QA23-FADE-4 (the owner: "A: strict test, fix late start (Rec.)"): a crossfade's incoming sound is started as its
+   * Go reaches this page, not when a timer comes at the fade's moment. On CI's two-core Windows that timer fired
+   * 34-228 ms late (this page's main thread starved) and the sound began the fade up to 0.2 s behind. From now on its
+   * player is aimed that far ahead, and its sound goes into the mix through a delay of just that much, set once before
+   * it plays (a delay changed while it plays would change its pitch): heard from the fade's own moment, by the audio
+   * clock. Only a real crossfade's (a length), from its cue's prepared player, once; a Go that comes after its moment,
+   * a manual Go (no crossfade) and the outgoing sound start as before. An automatic crossfade's Go comes a second ahead
+   * (QA23-FADE-9, the owner: "Start it early, unheard (Rec.)"), so its lead is about a second: the incoming sound is
+   * playing, unheard behind it, before the fade's own busy moment (on CI's two-core Windows, 0.77 s with nothing done on
+   * this page's main thread from a fade's start).
+   */
+  private leadIn(own: OwnSound): void {
+    const s = own.sound;
+    const fade = s.envelope?.role === 'in' ? s.envelope.fade : null;
+    if (own.leadMs > 0 || !fade || fade.durationMs <= 0 || !s.seek || s.seek.paused) return;
+    const ahead = Math.min(FADE_LEAD_MAX_S * 1000 - 10, s.seek.at - engineNow());
+    if (ahead < 5) return;
+    own.lead.delayTime.setValueAtTime(ahead / 1000, this.ctx.currentTime);
+    own.leadMs = ahead;
+    own.el.dataset['leadMs'] = String(Math.round(ahead));
+    // eslint-disable-next-line no-restricted-syntax -- looks once where its start landed; never times a frame or a sound's start
+    setTimeout(() => {
+      this.trimLead(own, fade);
+    }, LEAD_TRIM_AFTER_MS);
+  }
+
+  /**
+   * QFP-7 (lead 2, answered by lead, owner away): with its lead, a crossfade's incoming player still started about
+   * 0.1 s late on CI's two-core Windows (its play() from paused on a busy page; a22-fadeprep-1125-115335-81323), and was
+   * heard that much behind from the fade's start. Its sound is in the delay's leading silence until then, so the delay
+   * is shortened by how late the start landed (lengthened for an early one), and its aim with it: heard on time, and
+   * nothing passes the delay yet, so no pitch changes and no jump. Once, and only while that silence lasts with room
+   * to spare; a player not yet playing is looked at again a little later.
+   */
+  private trimLead(own: OwnSound, fade: VideoCrossfade): void {
+    if (this.own.get(own.sound.key) !== own || own.leadMs <= 0) return;
+    const el = own.el;
+    const now = engineNow();
+    if (el.paused || el.seeking || !(el.readyState >= 3) || !Number.isFinite(el.currentTime)) {
+      if (now + LEAD_TRIM_AFTER_MS < fade.at)
+        // eslint-disable-next-line no-restricted-syntax -- looks again where its start landed; never times a frame or a sound's start
+        setTimeout(() => {
+          this.trimLead(own, fade);
+        }, 100);
+      return;
+    }
+    const s = own.sound;
+    const aimed = { startedAt: s.startedAt, loop: s.loop, clip: s.clip, seek: aheadBy(s, own.leadMs) };
+    const lateMs = (playbackPosition(aimed, el.duration, now) - el.currentTime) * 1000;
+    // Its first sound comes out of the delay at the fade's moment plus how late it is: change nothing that close.
+    if (Math.abs(lateMs) < LEAD_TRIM_MIN_MS || now + LEAD_TRIM_MARGIN_MS >= fade.at + lateMs) return;
+    const lead = own.leadMs - lateMs;
+    if (lead < 0 || lead > FADE_LEAD_MAX_S * 1000 - 10) return;
+    own.lead.delayTime.setValueAtTime(lead / 1000, this.ctx.currentTime);
+    own.leadMs = lead;
+    el.dataset['leadMs'] = String(Math.round(lead));
+    el.dataset['leadTrimMs'] = String(Math.round(lateMs));
   }
 
   /**
@@ -324,17 +464,18 @@ export class StreamSound {
   /** Every own sound's gain, as the show has it now, eased there so no change clicks. */
   private applyLevels(): void {
     const musicLevel = this.musicLevel();
+    // One reading of the engine's time for every sound (a22-review-fade R2-S3): a fade's two gains from the same
+    // moment, never split by a pause of this page's thread between two reads (one of ~100 was 63 ms stale on CI).
+    const now = engineNow();
     for (const own of this.own.values()) {
       if ((own.sound.prepared || own.sound.envelope) && !own.videoGain) {
         own.videoGain = this.ctx.createGain();
         own.gain.disconnect();
         own.gain.connect(own.videoGain).connect(this.mix);
       }
-      if (own.videoGain) applyVideoEnvelope(own.videoGain, own.sound, engineNow());
+      if (own.videoGain) applyVideoEnvelope(own.videoGain, own.sound, now);
       if (own.sound.envelope)
-        own.el.dataset['crossfadeGain'] = String(
-          Math.round(videoSoundGain(own.sound, engineNow()) * 1e6) / 1e6,
-        );
+        own.el.dataset['crossfadeGain'] = String(Math.round(videoSoundGain(own.sound, now) * 1e6) / 1e6);
       else delete own.el.dataset['crossfadeGain'];
       own.gain.gain.setTargetAtTime(this.levelOf(own.sound, musicLevel), this.ctx.currentTime, 0.015);
     }

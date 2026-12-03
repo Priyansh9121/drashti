@@ -39,7 +39,7 @@ export const PANEL_HELP = {
     chapter: 'library',
     feature: 'The library',
     doc: 'operator',
-    text: 'Every presentation, picture, video and sound on this computer: type a few letters of a kirtan’s title or words in the search box to find it, then press Add to playlist. Import… brings more in, into the library only, as do files and folders dropped anywhere here (From a Link… takes a pasted YouTube or Dropbox link, into the open playlist too), and a file Drashti can’t play says Converting… until Drashti has converted it by itself, once nothing is up or playing. In Media, one click puts up a video input (named with Add a Video Input…, in its Video inputs section under LIVE); right-click it, or drag it, to put it in a playlist instead.',
+    text: 'Every presentation, picture, video and sound on this computer: type a few letters of a kirtan’s title or words in the search box to find it, then press Add to playlist. Import… brings more in, into the library only, as do files and folders dropped anywhere here (From a Link… takes a pasted YouTube or Dropbox link, into the open playlist too), and a file Drashti can’t play says Converting… until Drashti has converted it by itself, once nothing is up or playing. In Media, one click puts up a video input (named with Add a Video Input…, in its Video inputs tool under LIVE); right-click it, or drag it, to put it in a playlist instead.',
     guide: 'the **Library**',
   },
   slides: {
@@ -87,7 +87,7 @@ export const PANEL_HELP = {
     chapter: 'phones',
     feature: 'The chat',
     doc: 'operator',
-    text: 'One group chat for this computer and the phones paired with it on the mandir’s Wi-Fi, kept for today only and never on the screens or the stream. Type in the box and press Send to write as Operator; while it is folded, its heading shows how many new messages came in. For more people, show the Chat QR code in Phones; Clear chat empties it for everyone, and Remove… beside a person cuts their phone off.',
+    text: 'One group chat for this computer and the phones paired with it on the mandir’s Wi-Fi, kept for today only and never on the screens or the stream. Type in the box and press Send to write as Operator; while it is closed, a mark above the tool buttons shows how many new messages came in. For more people, show the Chat QR code in Phones; Clear chat empties it for everyone, and Remove… beside a person cuts their phone off.',
     guide: '**Chat.** In **Chat**',
   },
   timers: {
@@ -151,7 +151,7 @@ export const PANEL_HELP = {
     chapter: 'phones',
     feature: 'Phones and tablets',
     doc: 'operator',
-    text: 'Phones and tablets on the local Wi-Fi pair as a remote, stage display or for the chat: in Pro Mode turn on Let paired phones and tablets connect, then check Connected. A remote shows the Sabha flow, what is on the screens and the chat, and in Pro Mode also puts up a PowerPoint or a PDF from a playlist and moves through it; it never plays or changes videos, pictures, sounds, timers or messages. Phones no longer send or receive files, whether Phones and tablets may add files is on or off.',
+    text: 'Phones and tablets on the local Wi-Fi pair as a remote, stage display or for the chat: in Pro Mode turn on Let paired phones and tablets connect, then check Connected; they connect without encryption, so pair them only on a Wi-Fi that visitors do not join. A remote shows the Sabha flow, what is on the screens and the chat, and in Pro Mode also puts up a PowerPoint or a PDF from a playlist and moves through it; it never plays or changes videos, pictures, sounds, timers or messages. Phones no longer send or receive files, whether Phones and tablets may add files is on or off.',
     guide: '**Phones** (if a phone remote or a stage tablet is used)',
   },
   statusbar: {
@@ -177,7 +177,7 @@ export const PANEL_HELP = {
     feature: 'Video inputs',
     doc: 'operator',
     text: 'A camera or capture input on this computer (the video mixer’s USB output, say), named once and then one click away in Media. Press Add a Video Input…, choose it by its small live picture and give it a name; nothing goes up until you click it in Media.',
-    guide: 'the **Video inputs** section under LIVE',
+    guide: 'the **Video inputs** tool under LIVE',
   },
   pip: {
     title: 'Picture in Picture',
@@ -185,7 +185,7 @@ export const PANEL_HELP = {
     feature: 'Picture in Picture',
     doc: 'operator',
     text: 'Something small in a corner of the hall’s screens while the main picture carries on: the slides, a video input, or a picture or video. Press Picture in Picture…, choose what goes in the box, where it sits and its size, then press Show in the box.',
-    guide: 'Open the **Picture in Picture** section',
+    guide: 'Open the **Picture in Picture** tool',
   },
   qrcode: {
     title: 'QR code',
@@ -201,7 +201,7 @@ export const PANEL_HELP = {
     feature: 'MIDI controller',
     doc: 'operator',
     text: 'A pad, keyboard or foot switch that runs Next, Back, Clear all, Black-out and the Wallpaper, in Simple Mode too. Plug it in, press MIDI controller… and choose it, then for each action press Learn and then the pad.',
-    guide: '**MIDI controller.** Its section',
+    guide: '**MIDI controller.** In its tool',
   },
   osc: {
     title: 'OSC control',
@@ -209,7 +209,7 @@ export const PANEL_HELP = {
     feature: 'OSC control',
     doc: 'operator',
     text: 'A sound or lighting console, or Companion, on the mandir’s network, running Next, Back, the clears, timers and messages. It is off until an admin turns it on with OSC control…, listing each sender’s address; it has no password, so read the admin guide first.',
-    guide: '**OSC control.** Its section',
+    guide: '**OSC control.** In its tool',
   },
 } as const satisfies Record<string, PanelHelp>;
 

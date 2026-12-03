@@ -1,0 +1,25 @@
+/*
+ * The splitters' line in forced colours (Windows' contrast themes). The system paints every background in the
+ * theme's Canvas, so the line, a splitter's only mark, would vanish there (Depth's own paint stands down too:
+ * look-depth.css is not forced colours). Take the line out of that and draw it in the theme's own colours: its text
+ * colour at rest, its highlight when pointed at, reached by the keyboard or pressed. It is painted twice, as its
+ * background and as an outline inside its own box, so neither one alone carries it. Outside any cascade layer, so it
+ * wins over Splitter.tsx's Tailwind classes; the menus' separators have no orientation and no line, and are not
+ * matched. splitter-contrast.test.ts holds it.
+ */
+@media (forced-colors: active) {
+  [role='separator'][aria-orientation] > span {
+    forced-color-adjust: none;
+    background-color: CanvasText;
+    outline: 1px solid CanvasText;
+    outline-offset: -1px;
+  }
+  [role='separator'][aria-orientation]:hover > span {
+    background-color: Highlight;
+    outline: 1px solid Highlight;
+  }
+  [role='separator'][aria-orientation]:is(:focus-visible, :active) > span {
+    background-color: Highlight;
+    outline: 1px solid Highlight;
+  }
+}

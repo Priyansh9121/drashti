@@ -1,4 +1,4 @@
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { BLACK, BUILT_IN, WHITE } from '../shared/appearance/appearances';
@@ -32,4 +32,107 @@ describe('splitter resting affordance contrast', () => {
       expect(contrastRatio(appearance.colours.field, ground)).toBeGreaterThanOrEqual(3);
     });
   }
+});
+
+/*
+ * Windows' contrast themes (forced colours): the system paints every background in the theme's Canvas, which would
+ * erase the line, a splitter's only mark (Depth's own paint stands down there: look-depth.css is not forced colours).
+ * ui/splitter-forced-colors.css takes the line out of that (forced-color-adjust: none) and paints it twice, its
+ * background and its outline, in the theme's own colours: its text colour at rest, its highlight when pointed at,
+ * reached by the keyboard or pressed. Read here from the source, as look-depth.test.ts reads look-depth.css.
+ */
+describe('the splitter line in forced colours', () => {
+  const FILE = join(__dirname, '../renderer/src/ui/splitter-forced-colors.css');
+  const sheet = (existsSync(FILE) ? readFileSync(FILE, 'utf8') : '').replace(/\/\*[\s\S]*?\*\//gu, '').trim();
+  const OUTER = '@media (forced-colors: active)';
+  /** The rules inside the one forced-colours block, or none when the file is not that block alone. */
+  const rules = (() => {
+    if (!sheet.startsWith(OUTER) || !sheet.endsWith('}')) return [];
+    const inner = sheet.slice(sheet.indexOf('{') + 1, -1);
+    return [...inner.matchAll(/([^{}]+)\{([^{}]*)\}/gu)].map((m) => ({
+      selector: (m[1] ?? '').trim().replace(/\s+/gu, ' '),
+      decls: Object.fromEntries(
+        (m[2] ?? '')
+          .split(';')
+          .map((d) => d.trim())
+          .filter((d) => d !== '')
+          .map((d): [string, string] => [
+            d.slice(0, d.indexOf(':')).trim(),
+            d.slice(d.indexOf(':') + 1).trim(),
+          ]),
+      ),
+    }));
+  })();
+  const block = (selector: string): Record<string, string> =>
+    Object.assign({}, ...rules.filter((r) => r.selector === selector).map((r) => r.decls)) as Record<
+      string,
+      string
+    >;
+  // CSS Color 4's system colours: what a contrast theme sets and the system keeps.
+  const SYSTEM = new Set(
+    [
+      'AccentColor',
+      'AccentColorText',
+      'ActiveText',
+      'ButtonBorder',
+      'ButtonFace',
+      'ButtonText',
+      'Canvas',
+      'CanvasText',
+      'Field',
+      'FieldText',
+      'GrayText',
+      'Highlight',
+      'HighlightText',
+      'LinkText',
+      'Mark',
+      'MarkText',
+      'SelectedItem',
+      'SelectedItemText',
+      'VisitedText',
+    ].map((name) => name.toLowerCase()),
+  );
+  // Splitter.tsx's handles alone (the menus' separators have no orientation and no line).
+  const HANDLE = "[role='separator'][aria-orientation]";
+  const rest = block(`${HANDLE} > span`);
+  /** What a state draws: the rest's declarations, then its own over them (the same specificity order the page uses). */
+  const states = {
+    rest,
+    hover: { ...rest, ...block(`${HANDLE}:hover > span`) },
+    'keyboard focus or press': { ...rest, ...block(`${HANDLE}:is(:focus-visible, :active) > span`) },
+  };
+  /** A state's two paints: its background and its outline's colour (the outline's last word). */
+  const paints = (decls: Record<string, string>) => ({
+    background: decls['background-color'],
+    outline: decls['outline']?.split(/\s+/u).at(-1),
+  });
+
+  it('Splitter.tsx loads it, outside any cascade layer, so it wins over the Tailwind utilities that paint the line', () => {
+    expect(source).toMatch(/^import '\.\/splitter-forced-colors\.css';$/mu);
+    expect(sheet).not.toMatch(/@layer/u);
+    expect(rules.length, 'one forced-colours block of rules').toBeGreaterThan(0);
+  });
+
+  it('keeps the line out of the forced Canvas, and paints it in system colours alone, in every state', () => {
+    const wrong: string[] = [];
+    for (const [state, decls] of Object.entries(states)) {
+      if (decls['forced-color-adjust'] !== 'none') wrong.push(`${state}: forced-color-adjust is not none`);
+      for (const [paint, value] of Object.entries(paints(decls)))
+        if (value === undefined || !SYSTEM.has(value.toLowerCase()))
+          wrong.push(`${state}: its ${paint} is ${String(value)}, not a system colour`);
+    }
+    expect(wrong).toEqual([]);
+  });
+
+  it('draws the theme’s text colour at rest and its highlight when pointed at, focused or pressed', () => {
+    expect(paints(states.rest)).toEqual({ background: 'CanvasText', outline: 'CanvasText' });
+    expect(paints(states.hover)).toEqual({ background: 'Highlight', outline: 'Highlight' });
+    expect(paints(states['keyboard focus or press'])).toEqual({
+      background: 'Highlight',
+      outline: 'Highlight',
+    });
+    // The outline lies inside the line's own box, so it draws the line again without making it wider.
+    expect(rest['outline-offset']).toBe('-1px');
+    expect(rest['outline']).toMatch(/^1px solid /u);
+  });
 });

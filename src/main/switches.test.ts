@@ -26,6 +26,8 @@ const INTERNAL = new Set([
   'DRASHTI_PERFTEST_RESULT',
   'DRASHTI_DEVICE_STATS',
   'DRASHTI_NODE_STATS',
+  // The line a packaged Drashti prints when it refuses unsafe Chromium switches (launch-policy.ts, alpha.27).
+  'DRASHTI_REFUSED_SWITCHES',
   // The installer's check of a signature, given to the PowerShell it starts.
   'DRASHTI_SIGNED_FILE',
   // A drive (Session 31: is the recording's folder on FAT32?), given to the PowerShell it starts.

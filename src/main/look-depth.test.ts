@@ -31,13 +31,23 @@ const css = source.replace(/\/\*[\s\S]*?\*\//gu, '');
 const SCOPE = ":root[data-window-look='depth']";
 const OUTER = '@media not (forced-colors: active)';
 
-/** The text inside the one outer block, or '' when the file is not that block alone. */
-const inner = (() => {
-  const text = css.trim();
+/**
+ * The text inside the one outer block, or '' when the file is not that block alone: the brace that closes the block
+ * OUTER opens must be the file's last character, so a rule written after it (which forced colours would draw) fails.
+ */
+function innerOf(sheet: string): string {
+  const text = sheet.trim();
   if (!text.startsWith(OUTER)) return '';
   const open = text.indexOf('{');
-  return text.endsWith('}') ? text.slice(open + 1, -1) : '';
-})();
+  let depth = 0;
+  for (let i = open; i < text.length; i++) {
+    if (text[i] === '{') depth += 1;
+    if (text[i] === '}') depth -= 1;
+    if (depth === 0) return i === text.length - 1 ? text.slice(open + 1, i) : '';
+  }
+  return '';
+}
+const inner = innerOf(css);
 
 /** Split at commas outside brackets. */
 function topLevel(list: string): string[] {
@@ -90,6 +100,20 @@ const block = (selector: string): Record<string, string> =>
     string,
     string
   >;
+
+/**
+ * The same, for a rule that must be there and declare something (alpha.27 N17): block() gives {} for a selector no
+ * rule has, so a rule renamed or emptied would leave a check of it nothing to fail on.
+ */
+function present(selector: string): Record<string, string> {
+  expect(
+    rules.filter((r) => r.selector === selector),
+    `look-depth.css has no rule ${selector}`,
+  ).not.toEqual([]);
+  const decls = block(selector);
+  expect(decls, `look-depth.css's rule ${selector} declares nothing`).not.toEqual({});
+  return decls;
+}
 
 const BASES = { dark: BLACK, light: WHITE } as const;
 type Base = keyof typeof BASES;
@@ -420,6 +444,19 @@ describe('B · Depth: styles/look-depth.css', () => {
     expect(outside).toEqual([]);
   });
 
+  it('counts a rule written after the forced-colours block as outside it: forced colours would draw that one', () => {
+    const rule = `${SCOPE} a { color: red; }`;
+    expect(innerOf(`${OUTER} {\n  ${rule}\n}\n`), 'the block alone').toBe(`\n  ${rule}\n`);
+    expect(
+      innerOf(`${OUTER} {\n  ${rule}\n}\n${SCOPE} b { border-color: transparent; }\n`),
+      'a rule after it',
+    ).toBe('');
+    expect(
+      innerOf(`${OUTER} {\n  ${rule}\n}\n@media print {\n  ${rule}\n}\n`),
+      'a second block after it',
+    ).toBe('');
+  });
+
   it('draws no new way: no gradient, blur, glow, backdrop filter, layer, animation or timing of its own', () => {
     const all = rules.flatMap((r) => Object.entries(r.decls).map(([p, v]) => `${r.selector} { ${p}: ${v} }`));
     const banned = all.filter((d) =>
@@ -527,7 +564,7 @@ describe('B · Depth: styles/look-depth.css', () => {
         expect(share, 'the ring stays translucent').toBeLessThan(1);
       } else expect(ring, 'light ring keeps its existing LIVE paint').toBe('#d42a314b');
     }
-    const onDarkRow = block(`${SCOPE}[data-base='dark'] [data-testid='live-rest'] > div > *`);
+    const onDarkRow = present(`${SCOPE}[data-base='dark'] [data-testid='live-rest'] > div > *`);
     for (const [state, fallback] of Object.entries({
       fill: 'color-mix(in srgb, var(--color-fg) 3%, var(--color-panel-3))',
       hover: 'var(--color-panel-3)',
@@ -536,6 +573,21 @@ describe('B · Depth: styles/look-depth.css', () => {
       expect(onDarkRow[`--state-${state}`], `dark section: original ${state} fallback`).toBe(
         `var(--depth-current-${state}, ${fallback})`,
       );
+  });
+
+  it('reaches the sections under LIVE by its four rules, each declaring something', () => {
+    // The sections are the children of the rest's root, right inside live-rest (live-column.test.ts holds that side).
+    // Every rule that reaches them is counted (alpha.27 N17), so one renamed or dropped, as when review M1's wrapper
+    // went between, leaves the count short rather than a read of it empty.
+    const SECTIONS = "[data-testid='live-rest'] > div > *";
+    const reaching = rules.filter((r) => r.selector.includes(SECTIONS));
+    expect(reaching.map((r) => r.selector)).toEqual([
+      `${SCOPE} ${SECTIONS}`,
+      `${SCOPE} ${SECTIONS} > header [aria-expanded='true']`,
+      `${SCOPE}[data-base='dark'] ${SECTIONS}`,
+      `${SCOPE}[data-base='dark'] ${SECTIONS} [data-variant='ghost']:not([data-show-control], :disabled):hover:not(:active)`,
+    ]);
+    for (const rule of reaching) expect(rule.decls, `${rule.selector} declares nothing`).not.toEqual({});
   });
 
   it('rounds the columns with a static under-content ring and square four-pixel inner viewports', () => {
@@ -757,6 +809,9 @@ describe('B · Depth: styles/look-depth.css', () => {
       // and every word at 4.5:1 on each.
       const right = stateContext(a, 'right');
       const row = drawn('var(--state-row)', right, zones.right.panel);
+      // Weighed only if they are there: cascade() leaves out a selector no rule has (N17). Light has no row rule.
+      present(`${SCOPE} [data-testid='live-rest'] > div > *`);
+      if (base === 'dark') present(`${SCOPE}[data-base='dark'] [data-testid='live-rest'] > div > *`);
       const onRow = computedVariables({
         ...right,
         ...cascade({

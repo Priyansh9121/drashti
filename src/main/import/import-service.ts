@@ -3,6 +3,7 @@ import type { DisplayCandidate, DisplayResult } from '../media/display-copies';
 import type { ImportOptions, ImportProgress, ImportResult, ImportRunSummary } from '../../shared/import';
 import type { PicturesResult } from '../../shared/pictures';
 import type { HevcKinds } from '../convert/plays-hevc';
+import { finishNames } from '../library-changes';
 import type { FromWorker, StartMessage, ToWorker } from './protocol';
 
 /*
@@ -54,7 +55,8 @@ export interface ImportServiceDeps {
    */
   transitionsEndAt?(): number | null;
   onProgress(progress: ImportProgress): void;
-  onWrote(wrote: { presentationId: string; replaced: boolean }): void;
+  /** A presentation committed; `mediaChanged`: media other presentations show changed with it (F1, alpha.27). */
+  onWrote(wrote: { presentationId: string; replaced: boolean; mediaChanged?: true }): void;
   /**
    * Files the import gave start and end points or markers they had none of (Session 54), as each group is
    * committed: what is up playing them moves to them at once.
@@ -62,8 +64,11 @@ export interface ImportServiceDeps {
   onMarked?(mediaIds: string[]): void;
   /** Files an automatic import gave points to. Live playback keeps its current points. */
   onAutoMarked?(mediaIds: string[]): void;
-  /** After every run, with its summary when it finished. */
-  onFinished(run: ImportRunSummary | null): void;
+  /**
+   * After every run, with its summary when it finished. `names`: the presentations its end may have changed (F6,
+   * alpha.27, finishNames): none (`[]`) when its writes were each named as they came, else left out (any may have).
+   */
+  onFinished(run: ImportRunSummary | null, names?: readonly string[]): void;
   /**
    * A run's worker is running (true), then has ended (false), once each, however it ends (Session 58): the main
    * process's library connection leaves copying the WAL into the library file to the import meanwhile
@@ -349,7 +354,7 @@ export class ImportService {
     this.active = active;
     this.deps.running?.(true);
     let settled = false;
-    const settle = (result: ImportResult, run: ImportRunSummary | null) => {
+    const settle = (result: ImportResult, run: ImportRunSummary | null, shownChanged?: boolean) => {
       if (settled || this.stopped) return;
       settled = true;
       this.deps.running?.(false);
@@ -363,7 +368,7 @@ export class ImportService {
       // The result is the worker's last message (it has closed the library by then): stop it.
       worker.kill();
       job.resolve(result);
-      this.deps.onFinished(run);
+      this.deps.onFinished(run, finishNames({ job: job.job, finished: run !== null, shownChanged }));
       this.next();
     };
     worker.onMessage((m) => {
@@ -379,7 +384,11 @@ export class ImportService {
           } else this.deps.onProgress(m.progress);
           break;
         case 'wrote':
-          this.deps.onWrote({ presentationId: m.presentationId, replaced: m.replaced });
+          this.deps.onWrote({
+            presentationId: m.presentationId,
+            replaced: m.replaced,
+            ...(m.mediaChanged ? { mediaChanged: true as const } : {}),
+          });
           break;
         case 'marked':
           if (job.options.automatic) this.deps.onAutoMarked?.(m.mediaIds);
@@ -430,7 +439,11 @@ export class ImportService {
             'info',
             `Import ${job.runId} ${m.run.status}: ${JSON.stringify(m.run.totals)}${m.timings ? `; ms ${JSON.stringify(m.timings)}` : ''}`,
           );
-          settle({ ok: true, run: m.run, ...(m.timings ? { timings: m.timings } : {}) }, m.run);
+          settle(
+            { ok: true, run: m.run, ...(m.timings ? { timings: m.timings } : {}) },
+            m.run,
+            m.shownChanged,
+          );
           break;
         case 'log':
           this.deps.log(m.level, m.message);

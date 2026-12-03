@@ -10,6 +10,7 @@ import { makeAuthority } from '../testing/made-up-ca';
 import { StreamPipeline } from './pipeline';
 import type { WorkerStatus } from './protocol';
 import { ffmpegHere, testFfmpeg } from '../../testing/ffmpeg-here';
+import { killAndWait } from '../../testing/killed-children';
 
 /*
  * Going live over RTMPS (Session 23), with the bundled FFmpeg, against a
@@ -44,11 +45,18 @@ const preset = { ...STREAM_PRESETS.weak, width: 320, height: 180, videoKbps: 800
 let dir = '';
 const children: ChildProcess[] = [];
 const servers: TlsServer[] = [];
-afterEach(() => {
-  for (const c of children.splice(0)) c.kill('SIGKILL');
+afterEach(async () => {
+  // Each FFmpeg killed and gone before its folder goes, as in pipeline.test.ts (testing/killed-children.ts: at most
+  // 10 s): Windows lets a file go only once the process that had it open has exited. The folder is this test's, taken
+  // before the wait, so a late hook never removes the next test's. The retries cover StreamPipeline.stop()'s own
+  // encoder (recording.mkv), which is not in `children` and is killed only 3 s after its input ends. The hook's own
+  // limit (30 s) is above the wait's cap, so the wait can finish.
+  const d = dir;
+  const gone = killAndWait(children.splice(0));
   for (const s of servers.splice(0)) s.close();
-  if (dir) rmSync(dir, { recursive: true, force: true, maxRetries: 20, retryDelay: 100 });
-});
+  await gone;
+  if (d) rmSync(d, { recursive: true, force: true, maxRetries: 50, retryDelay: 200 });
+}, 30_000);
 
 function freePort(): Promise<number> {
   return new Promise((resolve) => {
@@ -61,29 +69,61 @@ function freePort(): Promise<number> {
   });
 }
 
-/** FFmpeg waiting for one plain RTMP stream on this port, saving it as FLV. */
-function listener(port: number, file: string): void {
-  children.push(
-    spawn(
-      ffmpeg,
-      [
-        '-hide_banner',
-        '-loglevel',
-        'error',
-        '-listen',
-        '1',
-        '-i',
-        `rtmp://127.0.0.1:${port}/live2/${KEY}`,
-        '-c',
-        'copy',
-        '-f',
-        'flv',
-        '-y',
-        file,
-      ],
-      { stdio: 'ignore' },
-    ),
+/** What a stand-in has received, as the test sees it: each flush FFmpeg makes through its pipe, as it comes. */
+interface StandIn {
+  child: ChildProcess;
+  /** The bytes it has handed on so far. */
+  bytes: () => number;
+  /** For a wait that times out: how many flushes and bytes, and when the first and the last came. */
+  said: () => string;
+}
+
+/**
+ * FFmpeg waiting for one plain RTMP stream on this port, handing what it receives on as FLV through its stdout, each
+ * packet flushed as it comes (-flush_packets 1): every flush reaches the test as it happens, with its time. Not a
+ * regular file's size: FFmpeg writes a file 262,144 bytes at a time, so at the bitrate a Mac's VideoToolbox gives this
+ * picture (about 155 kbps) a file stayed empty for its first 13 s or so (n-stream2 §4; measured in n-streamdiag), and a
+ * size polled says nothing of when what it holds came.
+ */
+function standIn(port: number, since: number): StandIn {
+  const child = spawn(
+    ffmpeg,
+    [
+      '-hide_banner',
+      '-loglevel',
+      'error',
+      '-listen',
+      '1',
+      '-i',
+      `rtmp://127.0.0.1:${String(port)}/live2/${KEY}`,
+      '-c',
+      'copy',
+      '-flush_packets',
+      '1',
+      '-f',
+      'flv',
+      'pipe:1',
+    ],
+    { stdio: ['ignore', 'pipe', 'ignore'] },
   );
+  children.push(child);
+  let bytes = 0;
+  let flushes = 0;
+  let firstAt: number | null = null;
+  let lastAt: number | null = null;
+  child.stdout.on('data', (chunk: Buffer) => {
+    bytes += chunk.length;
+    flushes++;
+    firstAt ??= Date.now();
+    lastAt = Date.now();
+  });
+  const at = (t: number | null) => (t === null ? '-' : `+${String(t - since)}ms`);
+  return {
+    child,
+    bytes: () => bytes,
+    said: () =>
+      `${String(flushes)} flushes, ${String(bytes)} bytes, the first at ${at(firstAt)}, the last at ${at(lastAt)}`,
+  };
 }
 
 /** The stand-in's TLS front: what it decrypts goes on to the plain RTMP listener. */
@@ -145,8 +185,8 @@ function feed(p: StreamPipeline): () => void {
 async function goLive(build: string, caFile: string | null, want: 'live' | 'refused') {
   const authority = makeAuthority();
   const rtmpPort = await freePort();
-  const flv = join(dir, 'received.flv');
-  listener(rtmpPort, flv);
+  const startedAt = Date.now();
+  const stand = standIn(rtmpPort, startedAt);
   const front = await tlsFront(authority.certPem, authority.keyPem, rtmpPort);
   const logs: string[] = [];
   const seen: { status: WorkerStatus | null } = { status: null };
@@ -164,22 +204,33 @@ async function goLive(build: string, caFile: string | null, want: 'live' | 'refu
   }
   await p.start({ ffmpeg: build, platform: process.platform, preset, encoder: null, caFile });
   const stop = feed(p);
+  const received = stand.bytes;
+  const evidence = (error: unknown) => {
+    throw new Error(
+      `${String(error)}\n${logs.join('\n')}\nTLS refusals: ${front.refusals.join('; ')}\nThe stand-in: ${stand.said()}`,
+      { cause: error },
+    );
+  };
   try {
     p.goLive(`rtmps://127.0.0.1:${front.port}/live2`, KEY);
     await until(
       want === 'live' ? 'on air' : 'the connection refused',
       () => seen.status?.live.state === (want === 'live' ? 'live' : 'reconnecting'),
       40_000,
-    ).catch((error: unknown) => {
-      throw new Error(`${String(error)}\n${logs.join('\n')}\nTLS refusals: ${front.refusals.join('; ')}`);
-    });
+    ).catch(evidence);
+    // Seen receiving while on air, not only once the stream has ended (when the stand-in writes out what it held
+    // back): the test's own wait (10 s), before the end.
+    if (want === 'live')
+      await until('the stand-in receiving the stream while on air', () => received() > 1000, 10_000).catch(
+        evidence,
+      );
     if (want === 'live') await sleep(2000);
     return {
       live: seen.status?.live ?? null,
       handshakes: front.handshakes(),
       refusals: [...front.refusals],
       logs,
-      received: () => (existsSync(flv) ? statSync(flv).size : 0),
+      received,
     };
   } finally {
     p.endLive();
@@ -215,43 +266,28 @@ describe.each(builds)('going live over RTMPS with FFmpeg $label', ({ path }) => 
 });
 
 describe.skipIf(!ffmpegHere(ffmpeg))('several places at once (Session 28)', () => {
+  // Waits 40+30+30+40+10 s and sleeps 2+1 s: 153 s at worst; 180 s leaves 27 s to set up (encoder pick) and end.
   it('one encode goes to a plain RTMP place and an RTMPS one; the first dropping leaves the other, the encoder and the recording going, and it comes back by itself', async () => {
     dir = mkdtempSync(join(tmpdir(), 'drashti-several-'));
     const authority = makeAuthority();
     const caFile = join(dir, 'made-up-authority.pem');
     writeFileSync(caFile, authority.caPem);
     const [plainPort, behindPort] = [await freePort(), await freePort()];
-    const plain = (file: string) => {
-      const child = spawn(
-        ffmpeg,
-        [
-          '-hide_banner',
-          '-loglevel',
-          'error',
-          '-listen',
-          '1',
-          '-i',
-          `rtmp://127.0.0.1:${plainPort}/live2/${KEY}`,
-          '-c',
-          'copy',
-          '-f',
-          'flv',
-          '-y',
-          join(dir, file),
-        ],
-        { stdio: 'ignore' },
-      );
-      children.push(child);
-      return child;
+    // When each word was said and each stand-in's flush came, shown only if a later wait times out: whether a retry's
+    // FFmpeg could not start, never had a picture to send, or was never let in by the place come back (a25 stream
+    // timeout), and what each place had received by then.
+    const startedAt = Date.now();
+    const places = new Map<string, StandIn>();
+    const place = (name: string, port: number) => {
+      const stand = standIn(port, startedAt);
+      places.set(name, stand);
+      return stand;
     };
-    const first = plain('first.flv');
-    listener(behindPort, join(dir, 'secure.flv'));
+    const first = place('the first', plainPort);
+    const secure = place('the other (RTMPS)', behindPort);
     const front = await tlsFront(authority.certPem, authority.keyPem, behindPort);
     const logs: string[] = [];
     const seen: { status: WorkerStatus | null } = { status: null };
-    // The same words with their times, shown only if a later wait times out: whether a retry's FFmpeg could not
-    // start, never had a picture to send, or was never let in by the place come back (a25 stream timeout).
-    const startedAt = Date.now();
     const timed: string[] = [];
     const p = new StreamPipeline({
       status: (s) => {
@@ -266,9 +302,11 @@ describe.skipIf(!ffmpegHere(ffmpeg))('several places at once (Session 28)', () =
     const stop = feed(p);
     const states = () => seen.status?.destinations.map((d) => d.state).join(' ') ?? '';
     const told = (error: unknown) => {
-      throw new Error(`${String(error)} (${states()})\n${timed.join('\n')}`, { cause: error });
+      const stands = [...places].map(([name, stand]) => `${name}: ${stand.said()}`);
+      throw new Error(`${String(error)} (${states()})\n${timed.join('\n')}\n${stands.join('\n')}`, {
+        cause: error,
+      });
     };
-    const secure = () => (existsSync(join(dir, 'secure.flv')) ? statSync(join(dir, 'secure.flv')).size : 0);
     try {
       p.record(join(dir, 'recording.mkv'), 1024 ** 2);
       p.goLive(`rtmp://127.0.0.1:${String(plainPort)}/live2`, KEY, [
@@ -282,18 +320,21 @@ describe.skipIf(!ffmpegHere(ffmpeg))('several places at once (Session 28)', () =
         ['second', 'the stream server'],
       ]);
       expect(seen.status?.live).toMatchObject({ state: 'live', health: 'good' });
-      // The plain place drops: it reconnects; the stream is on air still, on the other.
-      first.kill('SIGKILL');
+      // The plain place drops: it reconnects; the stream is on air still, on the other. Its FFmpeg is gone before the
+      // test goes on (at most 10 s), so its file and port are free.
+      await killAndWait([first.child]);
       await until('the first reconnecting', () => states().startsWith('reconnecting')).catch(told);
       expect(seen.status?.live.state).toBe('live');
       expect(seen.status?.live.health).toBe('struggling');
       expect(seen.status?.live.message ?? '').toMatch(/^The connection to the stream server/u);
-      // What the other receives keeps growing (FFmpeg writes it 32 KB at a time).
-      const before = secure();
-      await until('the other place still receiving', () => secure() > before, 30_000).catch(told);
+      // The other place is seen receiving after the drop: a flush that came after it (standIn()).
+      const before = secure.bytes();
+      await until('the other place still receiving', () => secure.bytes() > before, 30_000).catch(told);
       // It comes back by itself.
-      plain('first-again.flv');
+      const again = place('the first come back', plainPort);
       await until('both on air again', () => states() === 'live live', 40_000).catch(told);
+      // The place come back is seen receiving while on air, within the stand-in's own 10 s (goLive).
+      await until('the place come back receiving', () => again.bytes() > 1000, 10_000).catch(told);
       await sleep(2000);
     } finally {
       p.endLive();
@@ -302,10 +343,10 @@ describe.skipIf(!ffmpegHere(ffmpeg))('several places at once (Session 28)', () =
       p.stop();
     }
     await sleep(1000);
-    expect(statSync(join(dir, 'first-again.flv')).size).toBeGreaterThan(1000);
+    expect(places.get('the first come back')?.bytes() ?? 0).toBeGreaterThan(1000);
     // One encoder throughout, and one recording.
     expect(logs.filter((l) => l.startsWith('Encoding started'))).toHaveLength(1);
     expect(statSync(join(dir, 'recording.mkv')).size).toBeGreaterThan(1000);
     expect(logs.join('\n')).not.toContain(KEY);
-  }, 150_000);
+  }, 180_000);
 });

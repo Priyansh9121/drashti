@@ -1,21 +1,21 @@
 # Tools
 
-The tools a sabha needs now and then each have a section of their own in the right column, under **Timers**: **Lower Thirds**, **Video inputs**, **Picture in Picture**, **QR code**, **MIDI controller** and **OSC control**. They are Pro Mode's.
+The tools a sabha needs now and then each have a button of their own in the right column, after **Timers**: **Lower Thirds**, **Video inputs**, **Picture in Picture**, **QR code**, **MIDI controller** and **OSC control**. They are Pro Mode's.
 
-## The tools' sections and the Tools menu
+## The tool buttons and the Tools menu
 
-**What it is.** A folding section for each tool under **LIVE**, after **Timers**, each with a line saying what its tool does and the button that opens it. Like every section under LIVE, each is folded every time Drashti starts. **Tools** in the menu bar has the same: Add a Video Input…, Picture in Picture…, QR code…, then Lower Thirds Studio…, MIDI Controller… and OSC Control….
+**What it is.** A button for each tool under **LIVE**, after **Timers**. Press it and the tool opens beside the buttons, with a line saying what it does and the button that opens its window. One tool is open at a time, and none when Drashti starts. It scrolls beside the buttons while LIVE stays still; in a short window, if **Chat** is open and its messages would not fit whole there, the whole column scrolls instead. **Tools** in the menu bar has the same, and choosing one there opens its tool too: Add a Video Input…, Picture in Picture…, QR code…, then Lower Thirds Studio…, MIDI Controller… and OSC Control….
 
 **When you would use it.** Whenever you need one of these tools.
 
 **How:**
 
-1. In the right column, press the tool's heading (**Video inputs**, say) to open its section.
+1. Under **LIVE**, press the tool's button (**Video inputs**, say). Rest the mouse on a button to see its name.
 2. Press the tool's button.
-3. Press the heading again to fold it. It stays as you leave it until Drashti quits.
+3. Press its button or its heading again to close it.
 4. Or choose the tool from **Tools** in the menu bar.
 
-![The sections under LIVE, folded, with one tool's section open](../screenshots/manual-more-tools.png)
+![The eleven tool buttons under LIVE, with the Video inputs tool open beside them](../screenshots/manual-more-tools.png)
 
 ## Lower Thirds
 
@@ -25,7 +25,7 @@ The tools a sabha needs now and then each have a section of their own in the rig
 
 **How:**
 
-1. In the right column, press **Lower Thirds** to open its section.
+1. Under **LIVE**, press the **Lower Thirds** button.
 2. Press **Show** beside a lower third to put it up.
 3. Press the same button, now **Hide**, to take it off.
 4. **Studio** or **New…** opens the studio to make one.
@@ -57,12 +57,12 @@ The tools a sabha needs now and then each have a section of their own in the rig
 
 **How:**
 
-1. Open the **Video inputs** section and press **Add a Video Input…**.
+1. Under **LIVE**, press **Video inputs**, then **Add a Video Input…**.
 2. Choose the input by its small live picture, and give it a name, such as "Input 1".
 3. Press **Add to Media**. Nothing goes up yet.
 4. In **Media**, click it to put it up.
 
-![The sections under LIVE, with Add a Video Input… in its Video inputs section](../screenshots/manual-more-tools.png)
+![The tool buttons under LIVE, with Add a Video Input… in the open Video inputs tool](../screenshots/manual-more-tools.png)
 
 ## Picture in Picture
 
@@ -72,7 +72,7 @@ The tools a sabha needs now and then each have a section of their own in the rig
 
 **How:**
 
-1. Open the **Picture in Picture** section and press **Picture in Picture…**.
+1. Under **LIVE**, press **Picture in Picture**, then **Picture in Picture…**.
 2. Under **What goes in the box**, choose what goes in it.
 3. Choose **Where it sits**, the **Size** and how it comes on.
 4. Press **Show in the box**. Under **LIVE**, **Swap** and **Take off** work on it.
@@ -89,7 +89,7 @@ If a video in the box cannot play, the box closes and a notice names it: see **L
 
 **How:**
 
-1. Open the **QR code** section and press **QR code…**.
+1. Under **LIVE**, press **QR code**, then **QR code…**.
 2. Paste a link or type words under **Link or words** (300 letters at most).
 3. For a logo in the middle, press **Choose a Picture…** and choose it: a PNG or JPEG, such as the mandir's logo from the setup kit. Drashti remembers it. **Logo in the middle** turns it on or off.
 4. Check the code. For a slide with the code alone, untick **Words under the code**.
@@ -108,7 +108,7 @@ If a video in the box cannot play, the box closes and a notice names it: see **L
 **How:**
 
 1. Plug the controller in.
-2. Open the **MIDI controller** section, press **MIDI controller…** and choose the device.
+2. Under **LIVE**, press **MIDI controller**, then **MIDI controller…**, and choose the device.
 3. For each action, press **Learn**, then the pad.
 4. Close it. The pads work in Simple Mode too.
 
@@ -122,7 +122,7 @@ If a video in the box cannot play, the box closes and a notice names it: see **L
 
 **How:**
 
-1. Open the **OSC control** section and press **OSC control…**.
+1. Under **LIVE**, press **OSC control**, then **OSC control…**.
 2. Set the **UDP port**, and list each sender's address under **Allowed sender addresses**.
 3. Turn on **Enable OSC control**, then **Save OSC settings**.
 4. **OSC on** shows in the header; **Turn OSC off** closes it.

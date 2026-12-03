@@ -1,9 +1,9 @@
-import { utilityProcess } from 'electron';
 import { join } from 'node:path';
 import type { PptxReaderChild, ToPptxReader } from './pptx-reader-protocol';
+import { forkUtility } from '../utility-fork';
 
 export function spawnPptxReaderWorker(): PptxReaderChild {
-  const child = utilityProcess.fork(join(__dirname, 'pptx-reader-worker.js'), [], {
+  const child = forkUtility(join(__dirname, 'pptx-reader-worker.js'), [], {
     serviceName: 'Drashti document preparation',
     stdio: 'pipe',
   });

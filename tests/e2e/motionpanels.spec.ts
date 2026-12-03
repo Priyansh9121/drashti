@@ -15,6 +15,11 @@ import {
 } from './helpers';
 import { mouseDrag } from './mouse-drag';
 import { pauseStructuralArrival, watchStructuralCss } from './motionpanels-arrival';
+import {
+  prepareStructuralFrameMarker,
+  structuralFrameMatches,
+  waitForStructuralPaint,
+} from './motionpanels-rendering';
 import { makeTestImage } from './test-media';
 
 interface MotionRecord {
@@ -417,6 +422,34 @@ function pipelines(file: string): string[] {
     .map((event) => event.args?.desc ?? 'unnamed pipeline');
 }
 
+/**
+ * As motionpanels-warm-pipelines.spec.ts: every structural animation and decoration has ended, then the native
+ * compositor has drawn a test-only marker changed after them. A readback of the frame before it is not ready.
+ */
+const structuralPaint = async (app: ElectronApplication, win: Page) => {
+  let marker: ReturnType<typeof prepareStructuralFrameMarker> | undefined;
+  await waitForStructuralPaint(win, async () => {
+    marker ??= await win.evaluate(prepareStructuralFrameMarker);
+    const pixels = await app.evaluate(async ({ BrowserWindow }, sample) => {
+      const operator = BrowserWindow.getAllWindows().find((window) =>
+        window.webContents.getURL().includes('index.html'),
+      );
+      if (!operator) throw new Error('No operator window to capture');
+      const frame = await operator.webContents.capturePage(undefined, { stayHidden: true });
+      if (frame.isEmpty()) throw new Error('The native compositor returned no frame');
+      const size = frame.getSize();
+      const bitmap = frame.toBitmap();
+      return sample.points.map(([x, y]) => {
+        const px = Math.min(size.width - 1, Math.floor((x / sample.width) * size.width));
+        const py = Math.min(size.height - 1, Math.floor((y / sample.height) * size.height));
+        const start = (py * size.width + px) * 4;
+        return Array.from({ length: 4 }, (_, channel) => bitmap[start + channel] ?? -1);
+      });
+    }, marker);
+    return structuralFrameMatches(pixels, marker.light);
+  });
+};
+
 test('the first structural transitions reuse the pipelines made at warm-up', async () => {
   test.setTimeout(120_000);
   const { app } = await launchApp({ DRASHTI_TEST_MOTION_AT_START: 'lively' });
@@ -462,6 +495,8 @@ test('the first structural transitions reuse the pipelines made at warm-up', asy
       return made.ids[0] ?? '';
     });
     await structuralMotionReady(win);
+    // Initialize the readback's own drawing in the warm trace, before observing any first structural use.
+    await structuralPaint(app, win);
     await stopTrace(app, warm);
     tracing = false;
     if (process.platform === 'darwin')
@@ -526,7 +561,8 @@ test('the first structural transitions reuse the pipelines made at warm-up', asy
       }, id);
       await expect(win.getByTestId('playlist-item')).toHaveCount(2);
     });
-    await letTimePass(win, 500, 'the structural transitions have finished');
+    // The trace remains active through the final animation, decoration cleanup and compositor readback.
+    await structuralPaint(app, win);
     await stopTrace(app, first);
     tracing = false;
     expect(pipelines(first), 'first structural transitions made no new GPU pipeline').toEqual([]);

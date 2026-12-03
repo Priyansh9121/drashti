@@ -4,8 +4,19 @@ import { z } from 'zod';
 import type { VideoProxy, VideoProxyResult } from '../../shared/video-copies';
 import type { DetailsRow } from '../media/media-details';
 import type { ConvertService } from './convert-service';
+import { DECODE_PROFILE_NAMES, type DecodeProfile } from './decode-hardware';
 import { hasAlpha, type MediaInfo } from './plan';
-import { proxyArgs, proxyPlan, type ProxyComputer } from './proxy-plan';
+import {
+  codecGate,
+  codecGateOn,
+  codecWants,
+  frameRateOf,
+  oversized,
+  proxyArgs,
+  proxyPlan,
+  slowComputer,
+  type ProxyComputer,
+} from './proxy-plan';
 
 const keptSchema = z
   .array(
@@ -21,12 +32,23 @@ const keptSchema = z
       width: z.number().int().positive().nullable(),
       height: z.number().int().positive().nullable(),
       stopped: z.boolean(),
+      // N34 (alpha.27): what its header said, for each run's rule; left out in a list kept before. Read leniently: a
+      // value this alpha cannot read (a codec profile a later alpha added) is not known, and the list survives it.
+      oversized: z.boolean().optional().catch(undefined),
+      gate: z.enum(DECODE_PROFILE_NAMES).nullable().optional().catch(undefined),
     }),
   )
   .max(10_000);
+/** What a stopped copy says: one stopped while it was made, and (N34 S2) one stopped once ready, kept for Retry. */
+const STOPPED = 'The lighter copy was stopped. Press Retry while idle to prepare it.';
+const STOPPED_READY = 'The lighter copy was stopped. Press Retry to use it again.';
 interface ProxyEntry {
   sha: string;
   snapshot: VideoProxy;
+  /** N34: beyond the 1080p bound (today's rule wants its copy on a slow computer); undefined until its header is read. */
+  oversized: boolean | undefined;
+  /** N34: its codec gate (proxy-plan.ts codecGate); undefined until its header is read with N34. */
+  gate: DecodeProfile | null | undefined;
   copySha: string | null;
   job: string | null;
   file: string | null;
@@ -45,6 +67,12 @@ export interface ProxyDeps {
   kept: { load(): unknown; save(value: unknown): void };
 }
 
+/**
+ * The longest the idle scan's own changes wait to be written (review3/video4k's N3 on N34): together, not once or twice
+ * per video, which wrote about N² × 250 B for N videos in a first scan. A copy's own changes are written at once.
+ */
+const SCAN_SAVE_MS = 30_000;
+
 /** Automatic copies are speculative until the idle header read establishes that this source is oversized. */
 export class ProxyService {
   private readonly entries = new Map<string, ProxyEntry>();
@@ -52,6 +80,9 @@ export class ProxyService {
   private timer: ReturnType<typeof setInterval> | null = null;
   private working = false;
   private closed = false;
+  /** The idle scan changed the list since it was last written (SCAN_SAVE_MS); when it was last written. */
+  private unsaved = false;
+  private savedAt = 0;
   constructor(private readonly deps: ProxyDeps) {
     this.work = join(deps.mediaDir, 'video-proxy-work');
     // Only unpublished intermediates live here; registered immutable files live in the hash-named media folders.
@@ -77,6 +108,12 @@ export class ProxyService {
               : 'waiting',
         });
         entry.copySha = saved.copySha;
+        // A stopped entry says so after a restart too (N34 S2: one stopped once ready still holds its copy).
+        if (saved.stopped)
+          Object.assign(entry.snapshot, { note: null, message: saved.copySha ? STOPPED_READY : STOPPED });
+        // Kept before N34: a required copy was an oversized video's, a not-needed one's was not; the rest unread.
+        entry.oversized = saved.oversized ?? (saved.required ? true : saved.readyId ? false : undefined);
+        entry.gate = saved.gate;
         this.entries.set(saved.mediaId, entry);
       }
   }
@@ -89,12 +126,46 @@ export class ProxyService {
     void this.step();
   }
   private slow(): boolean {
+    return slowComputer(this.deps.computer());
+  }
+  /** Whether a rule can want a copy this run: today's (a slow computer), or N34's (a codec decoded in software). */
+  private active(): boolean {
     const computer = this.deps.computer();
-    return computer.softwareVideo || (computer.logicalCores > 0 && computer.logicalCores <= 2);
+    return slowComputer(computer) || codecGateOn(computer);
+  }
+  /**
+   * What this run's rule makes of an entry (N34, alpha.27): 'use' it as it is; 'again', a video the other rule left
+   * without a copy that this one wants (it is checked again); or 'out', left as a computer that is not slow left every
+   * entry before N34: the original plays, and a copy made is kept for a run that wants it.
+   */
+  private scope(entry: ProxyEntry): 'use' | 'again' | 'out' {
+    const computer = this.deps.computer();
+    const slow = slowComputer(computer);
+    const wanted = slow
+      ? entry.oversized
+      : entry.gate === undefined
+        ? undefined
+        : codecWants(entry.gate, computer);
+    const state = entry.snapshot.state;
+    if (wanted === undefined) return slow || state === 'checking' || state === 'waiting' ? 'use' : 'out';
+    if (wanted) return state === 'not-needed' ? 'again' : 'use';
+    return state === 'not-needed' ? 'use' : 'out';
+  }
+  private again(entry: ProxyEntry): void {
+    Object.assign(entry.snapshot, {
+      state: 'checking',
+      required: false,
+      readyMediaId: entry.snapshot.mediaId,
+      note: 'Checks this video while idle.',
+      message: null,
+    });
+    this.keep();
   }
   private newEntry(mediaId: string, sha: string): ProxyEntry {
     return {
       sha,
+      oversized: undefined,
+      gate: undefined,
       copySha: null,
       job: null,
       file: null,
@@ -115,6 +186,7 @@ export class ProxyService {
   }
   private keep(): boolean {
     if (this.closed) return true;
+    this.savedAt = Date.now();
     try {
       this.deps.kept.save(
         [...this.entries.values()].map((entry) => ({
@@ -122,19 +194,31 @@ export class ProxyService {
           sha: entry.sha,
           required: entry.snapshot.required,
           readyId:
-            entry.snapshot.state === 'ready' || entry.snapshot.state === 'not-needed'
+            entry.snapshot.state === 'ready' ||
+            entry.snapshot.state === 'not-needed' ||
+            // N34 S2: a copy stopped once ready stays the original's (sourceOf, the idle scan) for Retry.
+            (entry.snapshot.state === 'stopped' && entry.copySha !== null)
               ? entry.snapshot.readyMediaId
               : null,
           copySha: entry.copySha,
           width: entry.snapshot.width,
           height: entry.snapshot.height,
           stopped: entry.snapshot.state === 'stopped',
+          oversized: entry.oversized,
+          gate: entry.gate,
         })),
       );
+      this.unsaved = false;
       return true;
     } catch {
       return false;
     }
+  }
+  /** N34 S2: a stopped entry's copy is still in Media, the very copy that was made (its sha). */
+  private copyThere(entry: ProxyEntry): boolean {
+    const copy =
+      entry.copySha && entry.snapshot.readyMediaId ? this.deps.row(entry.snapshot.readyMediaId) : null;
+    return this.available(copy) && copy.sha256 === entry.copySha;
   }
   private available(row: DetailsRow | null): row is DetailsRow {
     return (
@@ -153,7 +237,7 @@ export class ProxyService {
         ok: false,
         message: 'This video’s file is unavailable or still converting. Check Media before trying again.',
       };
-    if (!this.slow())
+    if (!this.active())
       return {
         ok: true,
         proxy: { ...this.newEntry(mediaId, row.sha256 ?? '').snapshot, state: 'not-needed', note: null },
@@ -187,13 +271,36 @@ export class ProxyService {
         entry.copySha = null;
       }
     }
+    // N34: this run's rule decides what of the entry holds.
+    const scope = this.scope(entry);
+    if (scope === 'out')
+      return {
+        ok: true,
+        proxy: { ...this.newEntry(mediaId, row.sha256 ?? '').snapshot, state: 'not-needed', note: null },
+      };
+    if (scope === 'again') this.again(entry);
     if (retry && (entry.snapshot.state === 'failed' || entry.snapshot.state === 'stopped')) {
-      entry.snapshot.state = 'waiting';
+      // N34 S2: a copy stopped once ready is used again as it is, never made again, while it is still there.
+      if (entry.snapshot.state === 'stopped' && this.copyThere(entry)) entry.snapshot.state = 'ready';
+      else {
+        entry.snapshot.state = 'waiting';
+        if (entry.copySha !== null) {
+          entry.snapshot.readyMediaId = null;
+          entry.copySha = null;
+        }
+      }
       entry.snapshot.message = null;
       this.keep();
     }
     void this.step();
-    return { ok: true, proxy: { ...entry.snapshot } };
+    // N34 S2, mount's MUST-1: a copy stopped while this computer was not slow is used while it is slow (a later run, or
+    // this one when its GPU goes to software): today's rule needs it, so no showing waits for a Retry. Only shown as
+    // ready, never kept so (the lead's ruling on streamdiag's NIT 2): the user's Stop holds again once it is not slow.
+    if (entry.snapshot.state === 'stopped' && this.slow() && this.copyThere(entry))
+      return { ok: true, proxy: { ...entry.snapshot, state: 'ready', message: null } };
+    // N34 S2: a ready copy this computer can do without (it is not slow) may be stopped from the panel.
+    const stoppable = entry.snapshot.state === 'ready' && !this.slow();
+    return { ok: true, proxy: { ...entry.snapshot, ...(stoppable ? { stoppable } : {}) } };
   }
   /** A showing captures this ID once. Unknown-size sources keep their existing route until an idle check. */
   readyFor(mediaId: string): { mediaId: string | null; message: string | null } {
@@ -203,6 +310,8 @@ export class ProxyService {
     const proxy = result.proxy;
     if (!proxy.required || proxy.state === 'ready' || proxy.state === 'not-needed')
       return { mediaId: proxy.readyMediaId ?? mediaId, message: null };
+    // N34 (alpha.27): a copy wanted only for its codec never holds a showing; the original plays until it is ready.
+    if (!this.slow()) return { mediaId, message: null };
     return {
       mediaId: null,
       message:
@@ -215,10 +324,15 @@ export class ProxyService {
   }
   stop(mediaId: string): boolean {
     const entry = this.entries.get(mediaId);
-    if (!entry || entry.snapshot.state === 'ready' || entry.snapshot.state === 'not-needed') return false;
+    if (!entry || entry.snapshot.state === 'not-needed') return false;
+    // N34 S2 (alpha.27): a way back to the original once a copy is ready, where this computer can do without it:
+    // showings play the original until Retry. A slow computer needs its copy (today's rule), and a copy this run's rule
+    // leaves out is not in use.
+    const ready = entry.snapshot.state === 'ready';
+    if (ready && (this.slow() || this.scope(entry) !== 'use')) return false;
     entry.snapshot.state = 'stopped';
     entry.snapshot.note = null;
-    entry.snapshot.message = 'The lighter copy was stopped. Press Retry while idle to prepare it.';
+    entry.snapshot.message = entry.copySha !== null ? STOPPED_READY : STOPPED;
     entry.controller?.abort();
     if (entry.job) this.deps.conversions.cancelFile(entry.job);
     this.keep();
@@ -230,12 +344,20 @@ export class ProxyService {
     return this.available(row) && row.sha256 === entry.sha;
   }
   private async step(): Promise<void> {
-    if (this.closed || this.working || !this.deps.idle() || !this.slow()) return;
+    if (this.closed || this.working || !this.deps.idle() || !this.active()) return;
+    if (this.unsaved && Date.now() - this.savedAt >= SCAN_SAVE_MS) this.keep();
     this.working = true;
     try {
-      let found = [...this.entries.values()].find(
-        (e) => e.snapshot.state === 'checking' || e.snapshot.state === 'waiting',
-      );
+      let found: ProxyEntry | undefined;
+      for (const e of this.entries.values()) {
+        const scope = this.scope(e);
+        if (scope === 'out') continue;
+        if (scope === 'again') this.again(e);
+        if (e.snapshot.state === 'checking' || e.snapshot.state === 'waiting') {
+          found = e;
+          break;
+        }
+      }
       if (!found && this.entries.size < 10_000) {
         const derived = new Set(
           [...this.entries.values()].flatMap((e) =>
@@ -248,7 +370,7 @@ export class ProxyService {
           if (!this.available(row) || row.playable === false) continue;
           found = this.newEntry(id, row.sha256 ?? '');
           this.entries.set(id, found);
-          this.keep();
+          this.unsaved = true;
           break;
         }
       }
@@ -264,6 +386,7 @@ export class ProxyService {
       const info: MediaInfo = { durationMs: source.durationMs, video: null, audio: null };
       const encoded: { info: MediaInfo | null; id: string | null } = { info: null, id: null };
       snapshot.note = null;
+      let fps: number | null = null;
       const queued = this.deps.conversions.saveCopy(
         join(this.deps.mediaDir, source.path),
         join(this.work, `${entry.sha}.mp4`),
@@ -274,9 +397,13 @@ export class ProxyService {
           background: true,
           kind: 'proxy',
           lengthMs: source.durationMs ?? 0,
-          inspect: (read) => {
+          inspect: (read, said) => {
             Object.assign(info, read);
-            const plan = proxyPlan(read, this.deps.computer());
+            // N34: the facts each run's rule reads (kept), the frame rate from FFmpeg's own words.
+            fps = frameRateOf(said.words);
+            entry.oversized = oversized(read);
+            entry.gate = codecGate(read, fps);
+            const plan = proxyPlan(read, this.deps.computer(), fps);
             if (!plan) {
               snapshot.required = false;
               return false;
@@ -288,7 +415,8 @@ export class ProxyService {
             this.keep();
             return undefined;
           },
-          args: (tmp) => proxyArgs(join(this.deps.mediaDir, source.path), tmp, info, this.deps.computer()),
+          args: (tmp) =>
+            proxyArgs(join(this.deps.mediaDir, source.path), tmp, info, this.deps.computer(), fps),
           validate: (read) => {
             if (
               !read.video ||
@@ -338,7 +466,7 @@ export class ProxyService {
         snapshot.state = 'not-needed';
         snapshot.readyMediaId = snapshot.mediaId;
         snapshot.note = null;
-        this.keep();
+        this.unsaved = true;
         return;
       }
       try {

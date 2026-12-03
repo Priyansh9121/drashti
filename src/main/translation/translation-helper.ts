@@ -2,6 +2,7 @@ import { spawn as spawnChild } from 'node:child_process';
 import { constants, setPriority } from 'node:os';
 import type { Readable, Writable } from 'node:stream';
 import { z } from 'zod';
+import { letGo } from '../system/let-go';
 import type { Route } from './indictrans-text';
 
 /*
@@ -269,7 +270,8 @@ export class TranslationHelper {
       } catch {
         // already closed
       }
-      child.kill();
+      // Let go: asked to end, then killed 3 s later if it has not gone (robust27 R27-1).
+      letGo(child);
     }
   }
 }

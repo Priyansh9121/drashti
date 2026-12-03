@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { libraryInput } from '../media/ffmpeg-input';
 import { combinedName, combineJoins, combinePlan, frameFacts, type CombineInput } from './combine-plan';
 import type { MediaInfo } from './plan';
 
@@ -33,11 +34,11 @@ describe('combinePlan', () => {
     const opened = args.flatMap((arg, i) => (arg === '-i' ? [args[i + 1]] : []));
     expect(opened).toEqual(['/media/a.mp4', '/media/b.mp4']);
     // Each input's options cover only the -i after them (a22-review-combine MUST-1): every chosen file opens with
-    // files only and one decoding thread, and the filter graph runs on one thread too.
-    const each = args.flatMap((arg, i) => (arg === '-i' ? [args.slice(i - 4, i)] : []));
+    // files only, read only as a video (X04), and one decoding thread, and the filter graph runs on one thread too.
+    const each = args.flatMap((arg, i) => (arg === '-i' ? [args.slice(i - 6, i)] : []));
     expect(each).toEqual([
-      ['-threads', '1', '-protocol_whitelist', 'file'],
-      ['-threads', '1', '-protocol_whitelist', 'file'],
+      ['-threads', '1', ...libraryInput('video')],
+      ['-threads', '1', ...libraryInput('video')],
     ]);
     expect(
       args.slice(args.indexOf('-filter_complex_threads'), args.indexOf('-filter_complex_threads') + 2),
@@ -100,8 +101,7 @@ describe('combinePlan', () => {
     ]);
     expect(filterOf(args)).toContain('[v0][a0][v1][a1][v2][a2]concat=n=3:v=1:a=1[v][a]');
     for (const [i, arg] of args.entries())
-      if (arg === '-i')
-        expect(args.slice(i - 4, i)).toEqual(['-threads', '1', '-protocol_whitelist', 'file']);
+      if (arg === '-i') expect(args.slice(i - 6, i)).toEqual(['-threads', '1', ...libraryInput('video')]);
     expect(plan.lengthMs).toBe(9000);
   });
 

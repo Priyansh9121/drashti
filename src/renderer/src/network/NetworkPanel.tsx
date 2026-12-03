@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useId, useLayoutEffect, useRef, useState } from 'react';
 import {
   DEVICE_KIND_HELP,
   DEVICE_KIND_LABEL,
@@ -23,6 +23,7 @@ import { AddFilesSection } from './AddFilesSection';
 import { ChatInviteSection } from '../chat/ChatInvite';
 import { QrCode } from './QrCode';
 import { WifiJoinCard } from './WifiJoinCard';
+import { notUsed, notUsedDevices } from './not-used';
 import { useMode } from '../operator/mode-store';
 import { REPORT_PRIVATE_ATTR } from '../../../shared/report-private';
 
@@ -50,11 +51,16 @@ export function seenWords(iso: string | null, now: number): string {
 
 const spaced = (code: string) => `${code.slice(0, 3)} ${code.slice(3)}`;
 
+/** Phones reach Drashti over plain HTTP (security NET-1, disclosed in docs/admin-guide.md and the manual). */
+const NOT_ENCRYPTED =
+  'Phones connect without encryption. Pair them only on a Wi-Fi that visitors do not join.';
+
 /** A kind's help after "device:", its first letter small (Pro Mode, PowerPoint and PDF keep their capitals). */
 const firstLower = (text: string) => `${text.charAt(0).toLowerCase()}${text.slice(1)}`;
 
-function OnOff({ status }: { status: NetworkStatus }) {
+export function OnOff({ status }: { status: NetworkStatus }) {
   const [port, setPort] = useState(String(status.port));
+  const notEncryptedId = useId();
   const listening = status.state === 'listening';
   return (
     <section className="space-y-3">
@@ -63,6 +69,7 @@ function OnOff({ status }: { status: NetworkStatus }) {
         checked={status.on}
         label="Let paired phones and tablets connect"
         onChange={(on) => void networkAction(() => window.drashti.network.setOn(on))}
+        describedBy={notEncryptedId}
         data-testid="network-switch"
       />
       <div className="text-sm" data-testid="network-state" aria-live="polite">
@@ -90,6 +97,11 @@ function OnOff({ status }: { status: NetworkStatus }) {
         )}
       </div>
       {status.state === 'failed' && status.message && <Notice tone="warning">{status.message}</Notice>}
+      {/* Security NET-1 (alpha.27, option D; the words are the owner's to confirm): always there, on or
+          off, and said with the switch. Not a live region: the state line above is the one that changes. */}
+      <Notice tone="info" role="none" data-testid="network-not-encrypted">
+        <span id={notEncryptedId}>{NOT_ENCRYPTED}</span>
+      </Notice>
       <form
         className="flex items-end gap-2"
         onSubmit={(e) => {
@@ -118,6 +130,19 @@ function Pairing({ status }: { status: NetworkStatus }) {
   const now = useNow(1000);
   const [name, setName] = useState('');
   const offer = status.pairing;
+  // A new code comes into view whole, under step 1's Wi-Fi QR too, by the least scroll, at once (never smoothly, so
+  // reduced motion is kept), and in the same frame as it shows; one already whole is left where it is, and the
+  // keyboard stays where it was (alpha.27). Only a code that comes while Phones is open: one already standing as it
+  // opens is left where it is, so step 1 shows first (the Wi-Fi card reads its QR a moment later, and would push a
+  // code scrolled to at once back under the fold; the owner's ruling B).
+  const offerRef = useRef<HTMLElement>(null);
+  const code = offer?.code;
+  const seen = useRef(code);
+  useLayoutEffect(() => {
+    if (code && code !== seen.current)
+      offerRef.current?.scrollIntoView({ block: 'nearest', behavior: 'instant' });
+    seen.current = code;
+  }, [code]);
   if (status.state !== 'listening')
     return (
       <section className="space-y-2">
@@ -128,7 +153,7 @@ function Pairing({ status }: { status: NetworkStatus }) {
   if (offer) {
     const left = Math.max(0, Math.ceil((offer.expiresAt - now) / 1000));
     return (
-      <section className="space-y-3" data-testid="pairing-offer">
+      <section ref={offerRef} className="space-y-3" data-testid="pairing-offer">
         <SectionTitle>2. Pair “{offer.name}”</SectionTitle>
         <div className="flex flex-wrap items-center gap-4">
           <QrCode text={offer.url} label={`QR code that pairs a ${DEVICE_KIND_LABEL[offer.kind]} device`} />
@@ -198,6 +223,20 @@ function Pairing({ status }: { status: NetworkStatus }) {
   );
 }
 
+/**
+ * The words beside a device not used for 8 weeks (NET-1 question 2, the owner's option A, alpha.27; the recommended
+ * words, the owner's to confirm). The button and its question are made from them, so they change together.
+ */
+const NOT_USED = 'Not used for 8 weeks';
+
+/** Removes these devices one by one, as each row's Remove does, stopping at one that fails (its words shown). */
+async function removeDevices(ids: readonly string[]): Promise<void> {
+  for (const id of ids) {
+    const result = await networkAction(() => window.drashti.network.revokeDevice(id));
+    if (!result.ok) return;
+  }
+}
+
 function DeviceRow({ device, now }: { device: DeviceInfo; now: number }) {
   const [renaming, setRenaming] = useState(false);
   const [name, setName] = useState(device.name);
@@ -236,13 +275,23 @@ function DeviceRow({ device, now }: { device: DeviceInfo; now: number }) {
             </Button>
           </form>
         ) : (
-          <span className="block truncate text-sm text-fg">{device.name}</span>
+          <span className="block truncate text-sm text-fg" title={device.name}>
+            {device.name}
+          </span>
         )}
-        <span className="flex items-center gap-1.5 text-xs text-muted">
+        <span className="flex flex-wrap items-center gap-1.5 text-xs text-muted">
           <Badge tone="neutral">{DEVICE_KIND_LABEL[device.kind]}</Badge>
           <span className={cx(device.connected ? 'text-success-fg' : 'text-muted')} data-testid="device-seen">
             {device.connected ? 'Connected' : seenWords(device.lastSeenAt, now)}
           </span>
+          {notUsed(device, now) && (
+            <>
+              <span aria-hidden="true">·</span>
+              <span className="text-fg" data-testid="device-not-used">
+                {NOT_USED}
+              </span>
+            </>
+          )}
         </span>
       </div>
       {!renaming && (
@@ -279,8 +328,15 @@ function DeviceRow({ device, now }: { device: DeviceInfo; now: number }) {
   );
 }
 
-function Devices({ status }: { status: NetworkStatus }) {
+export function Devices({ status }: { status: NetworkStatus }) {
   const now = useNow(30_000);
+  // Option A: devices not used for 8 weeks are marked, and go only when the operator says so, never by themselves.
+  // The question names those marked now; if none is left (one connected meanwhile), it is not asked.
+  const unused = notUsedDevices(status.devices, now);
+  const [asking, setAsking] = useState(false);
+  // Closed, not just hidden: left open, the question would come up by itself when another device later reached 8
+  // weeks. No test reaches this (a render test cannot connect a device while the question is open).
+  if (asking && unused.length === 0) setAsking(false);
   return (
     <section className="space-y-2">
       <SectionTitle>Paired devices</SectionTitle>
@@ -292,6 +348,32 @@ function Devices({ status }: { status: NetworkStatus }) {
             <DeviceRow key={d.id} device={d} now={now} />
           ))}
         </ul>
+      )}
+      {unused.length > 0 && (
+        <Button size="sm" icon={Trash2} data-testid="remove-not-used" onClick={() => setAsking(true)}>
+          {`Remove devices ${firstLower(NOT_USED)}…`}
+        </Button>
+      )}
+      {asking && unused.length > 0 && (
+        <ConfirmDialog
+          title={`Remove devices ${firstLower(NOT_USED)}?`}
+          confirmLabel="Remove"
+          onCancel={() => setAsking(false)}
+          onConfirm={() => {
+            setAsking(false);
+            void removeDevices(unused.map((d) => d.id));
+          }}
+          testId="remove-not-used-confirm"
+        >
+          <ul className="list-disc space-y-0.5 pl-5 text-fg">
+            {unused.map((d) => (
+              <li key={d.id} className="break-words">
+                {d.name}
+              </li>
+            ))}
+          </ul>
+          <p>Each is cut off at once. To use one again, pair it again.</p>
+        </ConfirmDialog>
       )}
     </section>
   );

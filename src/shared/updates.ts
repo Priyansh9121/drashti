@@ -59,9 +59,33 @@ const VERSION = /^\d+\.\d+\.\d+(-[0-9A-Za-z.-]+)?$/u;
 /** A manifest is read only up to this size (Session 30): a larger one is refused, not read. */
 export const MANIFEST_MAX_BYTES = 64 * 1024;
 
+/** Where this repository's releases keep their files: /<owner>/<repo>/releases/download/ (security UPD-2). */
+const RELEASE_DOWNLOADS = `${new URL(UPDATE_BASE).pathname}/download/`;
+
 /**
- * Where an update's files may come from (Session 30): a packaged Drashti takes them from GitHub only (the
- * release's own downloads); its tests, from https anywhere or this computer.
+ * One of this repository's release downloads, as the release workflow writes it (scripts/release-assets.mjs):
+ * its tag, then its file's name, each one segment, never empty and with no slash or backslash even unescaped.
+ */
+function releaseDownload(path: string): boolean {
+  if (!path.startsWith(RELEASE_DOWNLOADS)) return false;
+  const parts = path.slice(RELEASE_DOWNLOADS.length).split('/');
+  return (
+    parts.length === 2 &&
+    parts.every((part) => {
+      try {
+        const read = decodeURIComponent(part);
+        return read !== '' && !/[\\/]/u.test(read);
+      } catch {
+        return false;
+      }
+    })
+  );
+}
+
+/**
+ * Where an update's files may come from (Session 30): a packaged Drashti takes them from GitHub only, and there
+ * from this repository's own release downloads only (security UPD-2: never another repository's, a release page or
+ * the source); its tests, from https anywhere or this computer.
  */
 export function fileUrlAllowed(url: string, packaged: boolean): boolean {
   let u: URL;
@@ -71,7 +95,10 @@ export function fileUrlAllowed(url: string, packaged: boolean): boolean {
     return false;
   }
   if (u.username || u.password || u.hash) return false;
-  if (packaged) return u.protocol === 'https:' && u.hostname === 'github.com' && u.port === '';
+  if (packaged)
+    return (
+      u.protocol === 'https:' && u.hostname === 'github.com' && u.port === '' && releaseDownload(u.pathname)
+    );
   return (
     u.protocol === 'https:' ||
     (u.protocol === 'http:' && (u.hostname === '127.0.0.1' || u.hostname === 'localhost'))

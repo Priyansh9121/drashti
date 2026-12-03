@@ -3,6 +3,14 @@ import type { KirtanField, SearchHit, SearchResult } from '../../shared/search';
 import { ftsQuery, matchesAll, SEARCH_LIMIT, searchWords } from '../../shared/search';
 import type { TextRun } from '../../shared/model';
 import type { Statement } from 'better-sqlite3';
+import {
+  type BuildNames,
+  dropBuild,
+  type Rebuild,
+  type RebuildOptions,
+  startRebuild,
+  stopRebuild,
+} from './background-rebuild';
 import type { Db } from './database';
 
 /**
@@ -14,6 +22,89 @@ import type { Db } from './database';
  */
 export const SEARCH_VERSION = 5;
 const VERSION_KEY = 'search.version';
+
+export type { Rebuild, RebuildOptions, RebuildReport } from './background-rebuild';
+
+/** The tables an index is in: the live pair search reads, or the pair a rebuild fills beside them (R02). */
+interface Tables {
+  docs: string;
+  fts: string;
+}
+const LIVE: Tables = { docs: 'search_docs', fts: 'search_fts' };
+const NEXT: Tables = { docs: 'search_docs_next', fts: 'search_fts_next' };
+
+/**
+ * A rebuild's own tables (R02), made beside the live index as it starts. The new index: search_docs and search_fts
+ * as migrations 9 and 13 made them, under other names (search-rebuild.test.ts holds them to the migrated schema). And
+ * a note of every presentation the live index is written for meanwhile, by any connection (the import worker writes
+ * from its own): triggers make the note in the same transaction as the write. drop() only deletes from search_fts,
+ * a virtual table, which can have no trigger, so a removal is noted from presentations.deleted_at.
+ */
+const BUILD = `
+CREATE TABLE search_docs_next (
+  id INTEGER PRIMARY KEY,
+  presentation_id TEXT NOT NULL UNIQUE REFERENCES presentations(id) ON DELETE CASCADE,
+  lines TEXT NOT NULL DEFAULT '[]' CHECK (json_valid(lines)),
+  legacy_runs INTEGER NOT NULL DEFAULT 0
+);
+CREATE VIRTUAL TABLE search_fts_next USING fts5(title, body, details, tokenize = 'ascii', prefix = '2 3');
+CREATE TRIGGER search_docs_next_gone AFTER DELETE ON search_docs_next BEGIN
+  DELETE FROM search_fts_next WHERE rowid = old.id;
+END;
+CREATE TABLE search_next_dirty (presentation_id TEXT PRIMARY KEY) WITHOUT ROWID;
+CREATE TRIGGER search_docs_follow_insert AFTER INSERT ON search_docs BEGIN
+  INSERT OR IGNORE INTO search_next_dirty (presentation_id) VALUES (new.presentation_id);
+END;
+CREATE TRIGGER search_docs_follow_update AFTER UPDATE ON search_docs BEGIN
+  INSERT OR IGNORE INTO search_next_dirty (presentation_id) VALUES (new.presentation_id);
+END;
+CREATE TRIGGER search_presentations_follow AFTER UPDATE OF deleted_at ON presentations BEGIN
+  INSERT OR IGNORE INTO search_next_dirty (presentation_id) VALUES (new.id);
+END;
+`;
+
+/** Everything BUILD makes, the triggers first: none may outlive the table it writes to. */
+const BUILD_NAMES: BuildNames = [
+  ['TRIGGER', 'search_docs_follow_insert'],
+  ['TRIGGER', 'search_docs_follow_update'],
+  ['TRIGGER', 'search_presentations_follow'],
+  ['TABLE', 'search_next_dirty'],
+  // Its trigger (search_docs_next_gone) goes with it.
+  ['TABLE', 'search_docs_next'],
+  ['TABLE', 'search_fts_next'],
+];
+
+/**
+ * The new index goes in, in one transaction: the old tables go (search_docs with its index and trigger), the new
+ * ones take their names (SQLite moves the trigger's body, and fts5 its own tables, with them), and the index and the
+ * trigger are made again under migration 9's names, with its words.
+ */
+const SWAP = `
+DROP TRIGGER search_docs_follow_insert;
+DROP TRIGGER search_docs_follow_update;
+DROP TRIGGER search_presentations_follow;
+DROP TABLE search_next_dirty;
+DROP TABLE search_docs;
+DROP TABLE search_fts;
+ALTER TABLE search_fts_next RENAME TO search_fts;
+ALTER TABLE search_docs_next RENAME TO search_docs;
+DROP TRIGGER search_docs_next_gone;
+CREATE INDEX search_docs_legacy ON search_docs(presentation_id) WHERE legacy_runs > 0;
+CREATE TRIGGER search_docs_gone AFTER DELETE ON search_docs BEGIN
+  DELETE FROM search_fts WHERE rowid = old.id;
+END;
+`;
+
+/** The library's search in a rebuild's plan: presentations by id; the noted ones. */
+const REBUILD = 'search';
+const NEXT_PAGE = 'SELECT id FROM presentations WHERE id > ? ORDER BY id';
+const NOTED_PAGE = 'SELECT presentation_id FROM search_next_dirty';
+
+function setVersion(db: Db): void {
+  db.prepare(
+    'INSERT INTO app_meta (key, value) VALUES (?, ?) ON CONFLICT (key) DO UPDATE SET value = excluded.value',
+  ).run(VERSION_KEY, String(SEARCH_VERSION));
+}
 
 interface TextProps {
   hidden?: boolean;
@@ -75,6 +166,11 @@ export class SearchIndex {
 
   /** Index one presentation again from what is stored. */
   update(presentationId: string): void {
+    this.indexInto(LIVE, presentationId);
+  }
+
+  /** Index one presentation from what is stored, into the live index or a rebuild's. */
+  private indexInto(t: Tables, presentationId: string): void {
     const p = this.stmt('SELECT name, deleted_at FROM presentations WHERE id = ?').get(presentationId) as
       { name: string; deleted_at: string | null } | undefined;
     if (!p) return;
@@ -90,20 +186,20 @@ export class SearchIndex {
     const details = this.detailsOf(presentationId)
       .map(([, value]) => searchWords(value).join(' '))
       .join('\n');
-    const existing = this.stmt('SELECT id FROM search_docs WHERE presentation_id = ?').get(presentationId) as
+    const existing = this.stmt(`SELECT id FROM ${t.docs} WHERE presentation_id = ?`).get(presentationId) as
       { id: number } | undefined;
     let row: number;
     if (existing) {
       row = existing.id;
-      this.stmt('DELETE FROM search_fts WHERE rowid = ?').run(row);
-      this.stmt('UPDATE search_docs SET lines = ?, legacy_runs = ? WHERE id = ?').run(
+      this.stmt(`DELETE FROM ${t.fts} WHERE rowid = ?`).run(row);
+      this.stmt(`UPDATE ${t.docs} SET lines = ?, legacy_runs = ? WHERE id = ?`).run(
         JSON.stringify(lines),
         legacyRuns,
         row,
       );
     } else {
       row = Number(
-        this.stmt('INSERT INTO search_docs (presentation_id, lines, legacy_runs) VALUES (?, ?, ?)').run(
+        this.stmt(`INSERT INTO ${t.docs} (presentation_id, lines, legacy_runs) VALUES (?, ?, ?)`).run(
           presentationId,
           JSON.stringify(lines),
           legacyRuns,
@@ -112,7 +208,7 @@ export class SearchIndex {
     }
     // A removed presentation keeps its lines (Undo brings it back) but is not searched.
     if (p.deleted_at === null)
-      this.stmt('INSERT INTO search_fts (rowid, title, body, details) VALUES (?, ?, ?, ?)').run(
+      this.stmt(`INSERT INTO ${t.fts} (rowid, title, body, details) VALUES (?, ?, ?, ?)`).run(
         row,
         title,
         body,
@@ -141,26 +237,67 @@ export class SearchIndex {
     ).run(presentationId);
   }
 
-  /** Rebuild the whole index when it was built by another version (or never). Returns whether it did. */
-  rebuildIfStale(): boolean {
+  /** Whether the index was built by this version. */
+  private current(): boolean {
     const row = this.db.prepare('SELECT value FROM app_meta WHERE key = ?').get(VERSION_KEY) as
       { value: string } | undefined;
-    if (row?.value === String(SEARCH_VERSION)) return false;
+    return row?.value === String(SEARCH_VERSION);
+  }
+
+  /** Rebuild the whole index, at once, when it was built by another version (or never). Returns whether it did. */
+  rebuildIfStale(): boolean {
+    if (this.current()) return false;
     this.rebuild();
     return true;
   }
 
+  /**
+   * As Drashti starts (R02): when the index was built by another version (or never), build it again without holding
+   * up the start, in steps on the main thread's idle turns; search keeps the old index until the new one is whole.
+   * Returns the rebuild (to stop as Drashti quits), or null when there is none to make: the index is current, or the
+   * library has no presentations yet (a new one: its version is set at once, as before). A rebuild's tables left by
+   * a crash are dropped first, whatever the version.
+   */
+  rebuildSoonIfStale(options: RebuildOptions = {}): Rebuild | null {
+    stopRebuild(this.db, REBUILD);
+    dropBuild(this.db, BUILD_NAMES);
+    if (this.current()) return null;
+    if (!this.db.prepare('SELECT EXISTS (SELECT 1 FROM presentations)').pluck().get()) {
+      this.rebuild();
+      return null;
+    }
+    return startRebuild(
+      this.db,
+      {
+        name: REBUILD,
+        build: BUILD,
+        made: BUILD_NAMES,
+        first: '',
+        page: NEXT_PAGE,
+        noted: NOTED_PAGE,
+        forget: 'DELETE FROM search_next_dirty WHERE presentation_id = ?',
+        into: (id) => {
+          this.indexInto(NEXT, String(id));
+        },
+        swap: () => {
+          this.db.exec(SWAP);
+          setVersion(this.db);
+        },
+      },
+      options,
+    );
+  }
+
+  /** Build the whole index again, at once (a rebuild under way stops first). */
   rebuild(): void {
+    stopRebuild(this.db, REBUILD);
+    dropBuild(this.db, BUILD_NAMES);
     this.db.transaction(() => {
       this.db.prepare('DELETE FROM search_docs').run();
       this.db.prepare('DELETE FROM search_fts').run();
       const ids = this.db.prepare('SELECT id FROM presentations').pluck().all() as string[];
       for (const id of ids) this.update(id);
-      this.db
-        .prepare(
-          'INSERT INTO app_meta (key, value) VALUES (?, ?) ON CONFLICT (key) DO UPDATE SET value = excluded.value',
-        )
-        .run(VERSION_KEY, String(SEARCH_VERSION));
+      setVersion(this.db);
     })();
   }
 

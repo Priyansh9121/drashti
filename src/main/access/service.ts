@@ -1,4 +1,4 @@
-import { mkdirSync, renameSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, rmSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { z } from 'zod';
 import {
@@ -24,7 +24,7 @@ import {
   normaliseToken,
 } from '../../shared/access-protocol';
 import { cutText } from '../../shared/text';
-import { readState, type StateRead } from '../state-file';
+import { readState, type StateRead, writePrivateState } from '../state-file';
 import type { AccessResult, KeptCheck, SignedAnswer } from './client';
 import { accessState, type AccessState, isLetIn, setAccessState } from './gate';
 import type { ComputerIdResult } from './identity';
@@ -1217,8 +1217,6 @@ export class AskedFile implements AccessAsked {
       return;
     }
     mkdirSync(dirname(this.file), { recursive: true });
-    const temp = `${this.file}.writing`;
-    writeFileSync(temp, JSON.stringify({ gmail }), { mode: 0o600 });
-    renameSync(temp, this.file);
+    writePrivateState(this.file, JSON.stringify({ gmail }));
   }
 }

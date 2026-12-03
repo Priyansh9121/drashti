@@ -2,6 +2,7 @@ import { mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { BrowserWindow, session } from 'electron';
+import { packaged } from './switches';
 import type { Block, Inline } from '../shared/markdown';
 
 /*
@@ -284,6 +285,8 @@ export async function printPage(p: PrintPage): Promise<PrintOutcome> {
         webviewTag: false,
         spellcheck: false,
         backgroundThrottling: false,
+        // As secureWebPreferences: no Developer Tools packaged (ELEC1-A).
+        devTools: !packaged(),
       },
     });
     const contents = win.webContents;

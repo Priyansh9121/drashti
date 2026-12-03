@@ -179,12 +179,14 @@ const AT_9ED5D00: Record<string, unknown> = {
  * Depth for every appearance (alpha.25, livelooks): Black and White chosen by name are drawn in Depth now, so the first
  * section under the header lies in its column's square inner viewport, 4 px in from the panel's every edge
  * (styles/look-depth.css). Everything else in the fingerprint is drawn as recorded: Depth keeps each palette's header,
- * tabs, rows and headings.
+ * tabs, rows and headings. alpha.27 (U03): the column's last 4 px, kept for the splitter (296 of its 300 as recorded),
+ * are that inset's own end in Depth, not 4 px more, so the section is 292 px wide there (288 before).
  */
 const inDepth = (box: unknown) => {
   const [x, y, width, height] = box as [number, number, number, number];
   const gap = 4;
-  return [x + gap, y + gap, width - 2 * gap, height - 2 * gap];
+  const reserve = 4;
+  return [x + gap, y + gap, width + reserve - 2 * gap, height - 2 * gap];
 };
 
 async function fingerprint(win: Page) {

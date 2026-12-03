@@ -1,8 +1,8 @@
-import { utilityProcess } from 'electron';
 import { randomUUID } from 'node:crypto';
 import { join } from 'node:path';
 import { z } from 'zod';
 import type { PdfPrintPage } from '../../shared/pdf-copy';
+import { forkUtility } from '../utility-fork';
 
 const LIMIT = 64 * 1024 * 1024;
 interface GeometryRequest {
@@ -27,7 +27,7 @@ const responseSchema = z.discriminatedUnion('ok', [
   z.object({ id: z.uuid(), ok: z.literal(false) }).strict(),
 ]);
 function spawnGeometryWorker(): GeometryChild {
-  const child = utilityProcess.fork(join(__dirname, 'pdf-geometry-worker.js'), [], {
+  const child = forkUtility(join(__dirname, 'pdf-geometry-worker.js'), [], {
     serviceName: 'Drashti PDF geometry',
     stdio: 'pipe',
   });

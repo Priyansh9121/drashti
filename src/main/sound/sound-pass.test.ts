@@ -1,8 +1,16 @@
-import { describe, expect, it } from 'vitest';
+import type { ChildProcess } from 'node:child_process';
+import { EventEmitter } from 'node:events';
+import { describe, expect, it, vi } from 'vitest';
 import type { SoundFile } from '../db/sound';
 import type { Loudness } from '../../shared/sound';
 import type { SoundRead } from './read-sound';
-import { AFTER_IMPORT_MS, AFTER_START_MS, ON_AIR_RETRY_MS, SoundPass } from './sound-pass';
+import {
+  AFTER_IMPORT_MS,
+  AFTER_START_MS,
+  ON_AIR_RETRY_MS,
+  SoundPass,
+  type SoundPassDeps,
+} from './sound-pass';
 
 /*
  * The sound pass (Session 55, Part 7): one file at a time, an import's files first, the library's once after the
@@ -216,5 +224,207 @@ describe('the sound pass', () => {
     t.pass.close();
     await t.elapse(AFTER_START_MS + 5000);
     expect(t.order).toEqual([]);
+  });
+});
+
+/*
+ * Every FFmpeg the pass starts is stopped when Drashti quits (alpha.27 soundpass-kill; n4's stream sweep,
+ * §3 #5). It kept one of them only, so a trim beside the queue, or a run that starts after the quit, went on
+ * alone after Drashti had gone, with no time limit. Each FFmpeg here is a stand-in that counts its kills.
+ */
+
+/** An FFmpeg stand-in: `ended` when it is killed (FFmpeg's close then comes). */
+function ffmpegStandIn(ended?: () => void) {
+  const child = Object.assign(new EventEmitter(), {
+    kill: vi.fn((_signal?: NodeJS.Signals | number) => {
+      ended?.();
+      return true;
+    }),
+  });
+  return { child, spawned: child as unknown as ChildProcess };
+}
+
+/** A pass with a sound to measure ('tone') and a measured video ('clip'); its waits run when told. */
+function quitSetup(over: Partial<SoundPassDeps>) {
+  const files = new Map([
+    ['tone', file('tone')],
+    ['clip', file('clip', 'video', 4000)],
+  ]);
+  const done = new Set(['clip']);
+  const due: (() => void)[] = [];
+  const pass = new SoundPass({
+    repo: {
+      toMeasure: (ids) => [...files.values()].filter((f) => !done.has(f.id) && (!ids || ids.includes(f.id))),
+      file: (id) => files.get(id) ?? null,
+      saveMeasured: (id) => {
+        done.add(id);
+        return true;
+      },
+      keepLength: () => false,
+    },
+    mediaDir: '/media',
+    ffmpegPath: () => '/ffmpeg',
+    busy: () => null,
+    write: (_key, run) => {
+      run();
+    },
+    measured: () => undefined,
+    keepPoints: () => true,
+    log: () => undefined,
+    info: () => Promise.resolve({ durationMs: 4000, video: null, audio: { codec: 'aac' } }),
+    schedule: (_ms, run) => {
+      due.push(run);
+      return () => undefined;
+    },
+    ...over,
+  });
+  return {
+    pass,
+    /** What is due now runs (an import's wait, the breath between files). */
+    runDue: () => {
+      for (const run of due.splice(0)) run();
+    },
+  };
+}
+
+const settle = () => new Promise<void>((resolve) => setImmediate(resolve));
+const measuredTone: SoundRead = { lengthMs: 4000, audio: true, loudness: { lufs: -20, peak: -6 } };
+
+describe('every FFmpeg the pass starts stops when Drashti quits (alpha.27 soundpass-kill; stream sweep §3 #5)', () => {
+  it('a trim beside a file being measured: both are killed', async () => {
+    const measuring = ffmpegStandIn();
+    const trimming = ffmpegStandIn();
+    const t = quitSetup({
+      read: (_ffmpeg, _file, options) => {
+        options?.onSpawn?.(measuring.spawned);
+        return new Promise<SoundRead>(() => undefined);
+      },
+      edges: (_ffmpeg, _file, _ms, _audio, options) => {
+        options?.onSpawn?.(trimming.spawned);
+        return new Promise(() => undefined);
+      },
+    });
+    t.pass.imported(['tone'], false);
+    t.runDue();
+    void t.pass.edgesNow('clip');
+    await settle();
+    expect(trimming.child.kill).not.toHaveBeenCalled();
+    t.pass.close();
+    expect(measuring.child.kill).toHaveBeenCalledWith('SIGKILL');
+    expect(trimming.child.kill).toHaveBeenCalledWith('SIGKILL');
+  });
+
+  it('a trim still running when the file being measured has ended: it is killed', async () => {
+    const measuring = ffmpegStandIn();
+    const trimming = ffmpegStandIn();
+    let measured: (read: SoundRead) => void = () => undefined;
+    const t = quitSetup({
+      read: (_ffmpeg, _file, options) => {
+        options?.onSpawn?.(measuring.spawned);
+        return new Promise<SoundRead>((resolve) => (measured = resolve));
+      },
+      edges: (_ffmpeg, _file, _ms, _audio, options) => {
+        options?.onSpawn?.(trimming.spawned);
+        return new Promise(() => undefined);
+      },
+    });
+    t.pass.imported(['tone'], false);
+    t.runDue();
+    void t.pass.edgesNow('clip');
+    await settle();
+    // The measuring FFmpeg ends, and its file with it.
+    measuring.child.emit('exit', 0, null);
+    measured(measuredTone);
+    await settle();
+    t.pass.close();
+    expect(trimming.child.kill).toHaveBeenCalledWith('SIGKILL');
+    // One that has ended already is left alone.
+    expect(measuring.child.kill).not.toHaveBeenCalled();
+  });
+
+  it('a link video’s second look (its last minute), started after the quit killed the first: killed at once', async () => {
+    let firstEnded: () => void = () => undefined;
+    const first = ffmpegStandIn(() => {
+      firstEnded();
+    });
+    const second = ffmpegStandIn();
+    const t = quitSetup({
+      // As findEdges does for a long video: a second run once the first has ended (it found black).
+      edges: async (_ffmpeg, _file, _ms, _audio, options) => {
+        options?.onSpawn?.(first.spawned);
+        await new Promise<void>((resolve) => (firstEnded = resolve));
+        options?.onSpawn?.(second.spawned);
+        return new Promise(() => undefined);
+      },
+    });
+    t.pass.imported(['clip'], true);
+    t.runDue();
+    await settle();
+    expect(first.child.kill).not.toHaveBeenCalled();
+    t.pass.close();
+    expect(first.child.kill).toHaveBeenCalledWith('SIGKILL');
+    await settle();
+    expect(second.child.kill).toHaveBeenCalledWith('SIGKILL');
+  });
+
+  it('a trim asked after the quit starts no FFmpeg', async () => {
+    const started: string[] = [];
+    const t = quitSetup({
+      info: (_ffmpeg, _file, options) => {
+        started.push('info');
+        options?.onSpawn?.(ffmpegStandIn().spawned);
+        return Promise.resolve({ durationMs: 4000, video: null, audio: { codec: 'aac' } });
+      },
+      edges: (_ffmpeg, _file, _ms, _audio, options) => {
+        started.push('edges');
+        options?.onSpawn?.(ffmpegStandIn().spawned);
+        return Promise.resolve({ startMs: 1500, endMs: 3500 });
+      },
+    });
+    t.pass.close();
+    expect(await t.pass.edgesNow('clip')).toMatchObject({ ok: false });
+    expect(started).toEqual([]);
+  });
+
+  // alpha.27 S20 (reviewer27's NIT-2): the quick read is given the pass's onSpawn too.
+  it('a trim’s quick read of what the video holds (its sound track not known yet): killed at the quit', async () => {
+    const probing = ffmpegStandIn();
+    const t = quitSetup({
+      info: (_ffmpeg, _file, options) => {
+        options?.onSpawn?.(probing.spawned);
+        return new Promise(() => undefined);
+      },
+    });
+    void t.pass.edgesNow('clip');
+    await settle();
+    expect(probing.child.kill).not.toHaveBeenCalled();
+    t.pass.close();
+    expect(probing.child.kill).toHaveBeenCalledWith('SIGKILL');
+  });
+
+  // alpha.27 S19 (reviewer27's NIT-1): it was kept until the quit, and killed then though it never ran.
+  it('an FFmpeg that could not start is forgotten at its error: the quit does not kill it', async () => {
+    const failed = ffmpegStandIn();
+    const t = quitSetup({
+      // As runFfmpeg does: a start that failed ends the read with nothing read.
+      read: (_ffmpeg, _file, options) => {
+        options?.onSpawn?.(failed.spawned);
+        return new Promise<SoundRead>((resolve) => {
+          failed.child.on('error', () => {
+            resolve({ lengthMs: null, audio: false, loudness: null });
+          });
+        });
+      },
+    });
+    t.pass.imported(['tone'], false);
+    t.runDue();
+    await settle();
+    // Node: a failed start's 'error' at once (here ENOENT: FFmpeg gone), its 'close' only once its pipes have
+    // closed, and never an 'exit'. The quit can come between the two.
+    failed.child.emit('error', Object.assign(new Error('spawn /ffmpeg ENOENT'), { code: 'ENOENT' }));
+    await settle();
+    t.pass.close();
+    failed.child.emit('close', -2, null);
+    expect(failed.child.kill).not.toHaveBeenCalled();
   });
 });

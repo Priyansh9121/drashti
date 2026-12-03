@@ -1,6 +1,7 @@
 import type { MenuItemConstructorOptions } from 'electron';
 import { DECK_ANIMATIONS_LABEL } from './import/deck/deck-setting';
 import { Menu } from 'electron';
+import { packaged } from './switches';
 import type { OperatorAction } from '../shared/keymap';
 import { KEYMAP, toAccelerator } from '../shared/keymap';
 import type { OperatorMode } from '../shared/mode';
@@ -574,7 +575,8 @@ export function installMenu(actions: MenuActions): void {
         { label: 'Crash the Output Windows (watchdog test)', click: d.crashOutputs },
         { type: 'separator' },
         { id: 'component-gallery', label: 'Component Gallery', click: d.openGallery },
-        { role: 'toggleDevTools' },
+        // Developer Tools only in a development run: never in a packaged Drashti (the owner's item 9, ELEC1-A).
+        ...(packaged() ? [] : [{ role: 'toggleDevTools' } as MenuItemConstructorOptions]),
       ],
     });
   }
@@ -630,8 +632,13 @@ export function installNodeMenu(actions: NodeMenuActions): void {
         { type: 'separator' },
         { label: 'Crash the Node’s Window (watchdog test)', click: d.crashWindow },
         { label: 'Crash the Output Windows (watchdog test)', click: d.crashOutputs },
-        { type: 'separator' },
-        { role: 'toggleDevTools' },
+        // Developer Tools only in a development run (ELEC1-A), with the separator before them.
+        ...(packaged()
+          ? []
+          : [
+              { type: 'separator' } as MenuItemConstructorOptions,
+              { role: 'toggleDevTools' } as MenuItemConstructorOptions,
+            ]),
       ],
     });
   }

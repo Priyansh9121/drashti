@@ -5,12 +5,20 @@ import { NodeRepo } from '../db/nodes';
 import { ScreenRepo } from '../db/screens';
 import { SettingsRepo } from '../db/settings';
 import { ShowEngine, type EngineOptions } from '../engine/show-engine';
+import type { PlaylistSource } from '../engine/playlist-source';
 import { makeSource } from '../engine/testing';
 import { NodeService, type NodeServiceDeps } from './node-service';
 import type { LinkWorker } from './link-worker';
 import type { FromLinkWorker, ToLinkWorker } from './worker/protocol';
 
-export function controllerTest(options: EngineOptions = {}) {
+/**
+ * A controller's Main, with a real engine. A test that plays a playlist gives the engine its playlists and its clock
+ * (nextskip27's Next item key); without them, no playlists, and a clock a millisecond on at each read, as before.
+ */
+export function controllerTest(
+  options: EngineOptions = {},
+  show: { playlists?: PlaylistSource; clock?: () => number } = {},
+) {
   const db = openDatabase(':memory:');
   const nodes = new NodeRepo(db);
   const screens = new ScreenRepo(db);
@@ -32,8 +40,8 @@ export function controllerTest(options: EngineOptions = {}) {
     {
       broadcast: (message) => service.broadcast(message),
     },
-    () => ++now,
-    undefined,
+    show.clock ?? (() => ++now),
+    show.playlists,
     options,
   );
   const deps: NodeServiceDeps = {

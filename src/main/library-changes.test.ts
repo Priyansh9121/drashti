@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { CHANGED_NAMED_MAX, ChangedPresentations } from './library-changes';
+import { CHANGED_NAMED_MAX, ChangedPresentations, finishNames, wroteNames } from './library-changes';
 
 /*
  * The presentations a library change names, gathered until Drashti tells the phones (QA24-PHONE-C,
@@ -39,5 +39,32 @@ describe('the presentations a library change names (QA24-PHONE-C)', () => {
     expect(changed.take()).toHaveLength(CHANGED_NAMED_MAX);
     changed.add(Array.from({ length: CHANGED_NAMED_MAX + 1 }, (_, i) => `p-${String(i)}`));
     expect(changed.take()).toBeUndefined();
+  });
+});
+
+describe('what an import’s write names (F1, alpha.27)', () => {
+  it('names the presentation it wrote', () => {
+    expect(wroteNames({ presentationId: 'p-one', replaced: false })).toEqual(['p-one']);
+    expect(wroteNames({ presentationId: 'p-two', replaced: true })).toEqual(['p-two']);
+  });
+
+  it('names none (any may have changed) when it changed media other presentations show', () => {
+    expect(wroteNames({ presentationId: 'p-one', replaced: false, mediaChanged: true })).toBeUndefined();
+  });
+});
+
+describe('what an import’s end names (F6, alpha.27)', () => {
+  it('names none of the presentations when each one it wrote was named as it came', () => {
+    expect(finishNames({ job: 'import', finished: true, shownChanged: false })).toEqual([]);
+  });
+
+  it('names none (any may have changed) when media other presentations show changed after its last write', () => {
+    expect(finishNames({ job: 'import', finished: true, shownChanged: true })).toBeUndefined();
+  });
+
+  it('names none when the run did not finish, when the worker did not say, or for Find missing media…', () => {
+    expect(finishNames({ job: 'import', finished: false, shownChanged: false })).toBeUndefined();
+    expect(finishNames({ job: 'import', finished: true, shownChanged: undefined })).toBeUndefined();
+    expect(finishNames({ job: 'relink', finished: true, shownChanged: false })).toBeUndefined();
   });
 });

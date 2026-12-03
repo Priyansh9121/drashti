@@ -139,7 +139,10 @@ const MAX_BODY = 4 * 1024;
 /** A node's report (x49): the most a report's call may be (its files as base64), and a little more. */
 const MAX_REPORT = ACCESS_REPORT.textChars + 256 * 1024;
 const MAX_FEED_MESSAGE = 512 * 1024;
-/** Before its hello a feed has proved nothing: a hello is a token and versions, so a larger frame is refused unread. */
+/**
+ * Before its hello a feed has proved nothing: a hello is a token and versions, so a larger frame is refused unparsed
+ * (ws has already received it, up to MAX_FEED_MESSAGE) and its socket ended.
+ */
 const MAX_HELLO_MESSAGE = 4 * 1024;
 const MAX_CLIENTS = 120;
 const MAX_CLIENTS_PER_ADDRESS = 4;
@@ -656,6 +659,9 @@ export class LinkServer {
       res.end();
       return;
     }
+    // A node gone while Main found the file has nothing to be sent, and the file stays shut: the answer's
+    // close has passed, so the listener below would never hear it (alpha.27).
+    if (res.destroyed) return;
     this.host.log(
       'info',
       `Media copies: sending ${id} to “${node.name}” (${end - start + 1} bytes${start > 0 ? ` from byte ${start}` : ''})`,

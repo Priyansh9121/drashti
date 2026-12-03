@@ -1,3 +1,5 @@
+import { readdirSync, readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { parseEngineCommand } from '../shared/engine/commands';
 import { emptyLayers, LAYER_NAMES, nothingUp } from '../shared/engine/state';
@@ -48,5 +50,23 @@ describe('the ticker taken out (after alpha.25)', () => {
     // An older notice (as alpha.25 told it) that counted the ticker: never said now.
     const old = { savedAt: '', slide: null, slideGone: false, background: false, blackout: false, ticker: 2 };
     expect(recoveryText(old as Parameters<typeof recoveryText>[0])).not.toMatch(TICKER);
+  });
+
+  // A source guard: the bands live captions keep clear of are those some screen still draws (its .tsx writes
+  // the attribute), so none of them is the ticker's, which nothing draws now.
+  it('caption avoidance keeps clear only of bands a screen draws, and no ticker band among them', () => {
+    const renderer = join(__dirname, '../renderer/src');
+    const avoidance = readFileSync(join(renderer, 'render/caption-avoidance.ts'), 'utf8');
+    const selector = /const OCCUPIED =\s*'([^']+)'/u.exec(avoidance)?.[1] ?? '';
+    const terms = selector.split(',').map((term) => term.trim());
+    expect(terms, 'the selector is read').toContain('[data-layer="messages"]');
+    const drawn = readdirSync(renderer, { recursive: true, encoding: 'utf8' })
+      .filter((file) => file.endsWith('.tsx') && !file.endsWith('.test.tsx'))
+      .map((file) => readFileSync(join(renderer, file), 'utf8'))
+      .join('\n');
+    const attribute = (term: string) => /^\[([^\]]+)\]$/u.exec(term)?.[1] ?? term;
+    const undrawn = terms.filter((term) => !drawn.includes(attribute(term)));
+    expect(undrawn, 'kept clear of, drawn by no screen').toEqual([]);
+    expect(terms.filter((term) => TICKER.test(term))).toEqual([]);
   });
 });

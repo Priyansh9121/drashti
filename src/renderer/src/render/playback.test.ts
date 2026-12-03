@@ -1,15 +1,17 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { PlaybackClip, PlaybackSeek } from '../../../shared/media';
 import {
+  FADE_SOUND_LIMITS,
   mediaUrl,
   PICTURE_LIMITS,
   playbackOffset,
   playbackPosition,
   SOUND_LIMITS,
 } from '../../../shared/media';
+import { type SilentGraph, StreamPictureClock } from './cue-clock';
 import { holdClock, pauseClock } from './clock';
+import { catchUpLeftMs, type PlaybackCatchUp, setPictureClock, startPlayback } from './playback';
 import { RESEEK_STEP_S } from './cue-presentation';
-import { catchUpLeftMs, type PlaybackCatchUp, startPlayback } from './playback';
 import { GO_HOLD_PAGE } from './schedule-go-check';
 
 /*
@@ -1683,5 +1685,284 @@ describe('a deck’s first clip whose first frame came in late, caught up on the
         playback();
       }
     }
+  });
+});
+
+describe('the stream’s own sound in a crossfade: brought back by speed, not a jump (QA22-FADE-1, alpha.23)', () => {
+  beforeEach(() => {
+    vi.useFakeTimers({
+      toFake: ['setTimeout', 'clearTimeout', 'setInterval', 'clearInterval', 'Date', 'performance'],
+    });
+    vi.setSystemTime(new Date('2026-10-06T10:00:00Z'));
+    vi.stubGlobal('HTMLMediaElement', { HAVE_CURRENT_DATA: 2 });
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.unstubAllGlobals();
+  });
+
+  /**
+   * A sound `length` s long, as the stream's sound page plays a fade's two sounds (SOUND_LIMITS), eased while
+   * `fading` says so (program/sound.ts: while the sound carries its crossfade envelope). Every speed it is given is
+   * kept, and where the engine sends it.
+   */
+  const fadePlayed = (v: FakeMedia, fading: { now: boolean }, length = 30, loop = false) => {
+    const timing: { seek?: PlaybackSeek } = {};
+    const startedAt = Date.now();
+    const rates: number[] = [];
+    v.addEventListener('ratechange', () => rates.push(v.playbackRate));
+    const playback = startPlayback(v as unknown as HTMLMediaElement, {
+      mediaId: 'fading',
+      startedAt,
+      audible: true,
+      limits: SOUND_LIMITS,
+      ease: () => (fading.now ? FADE_SOUND_LIMITS : null),
+      timing: () => ({ loop, ...timing }),
+    });
+    return {
+      stop: playback,
+      rates,
+      /** How far it is from the clock (seconds, + ahead). */
+      offset: () =>
+        playbackOffset(
+          v.currentTime,
+          playbackPosition({ startedAt, loop, ...timing }, length, Date.now()),
+          length,
+          loop,
+        ),
+      /** The engine sends it to `toMs` from now, and its page checks it at once (as program/sound.ts does). */
+      jumpTo: (toMs: number) => {
+        timing.seek = { at: Date.now(), toMs };
+        playback.resync();
+      },
+    };
+  };
+  const pitchKept = (v: FakeMedia) => (v as FakeMedia & { preservesPitch?: boolean }).preservesPitch;
+
+  it('one that starts 0.1 s late in a fade is never jumped: up to 8% faster, its pitch kept, within 50 ms in about a second, in step by 1.5 s', () => {
+    // CI's Windows (a22-cue-1124-023605-8880): the incoming sound started late and was aimed again at its start
+    // measurement; the jump took 1.87 s to land, silent all that time, and the fade's two tones never overlapped.
+    const v = new FakeMedia(30, { startLate: 100, seekMs: 1870 });
+    const s = fadePlayed(v, { now: true });
+    runFor(v, 1250);
+    expect(v.seeks, 'no jump at its start or after it').toBe(0);
+    expect(Math.abs(s.offset()), `${s.offset().toFixed(3)} s off 1.25 s in`).toBeLessThan(0.05);
+    runFor(v, 250);
+    expect(Math.abs(s.offset()), `${s.offset().toFixed(3)} s off 1.5 s in`).toBeLessThan(0.02);
+    expect(Math.max(...s.rates), 'faster than the 2% a sound eases by outside a fade').toBeGreaterThan(1.02);
+    expect(s.rates.every((r) => r === 0 || Math.abs(r - 1) <= FADE_SOUND_LIMITS.maxRateChange + 1e-9)).toBe(
+      true,
+    );
+    expect(pitchKept(v), 'its pitch kept while it plays faster').toBe(true);
+    runFor(v, 1000);
+    expect(v.playbackRate, 'back at 1x once in step').toBe(1);
+    expect(v.seeks).toBe(0);
+    s.stop();
+  });
+
+  it('one that lands a jump 0.08 s behind just before the fade is not aimed again inside it: eased back', () => {
+    // CI's Mac (a22-cue-1124-030305-96378): the outgoing sound was sent somewhere new 0.36 s before the fade, landed
+    // about 0.08 s behind, and its landing's measurement aimed it again 30 ms into the fade.
+    const v = new FakeMedia(30, { landOff: [-0.08] });
+    const fading = { now: false };
+    const s = fadePlayed(v, fading);
+    runFor(v, 2000);
+    const before = v.seeks;
+    s.jumpTo(5000);
+    runFor(v, 60);
+    fading.now = true;
+    runFor(v, 1500);
+    expect(v.seeks - before, 'only the jump the engine asked, none after its landing').toBe(1);
+    expect(Math.abs(s.offset()), `${s.offset().toFixed(3)} s off 1.5 s into the fade`).toBeLessThan(0.02);
+    s.stop();
+  });
+
+  it('a small move the engine sends in a fade is eased, not jumped; past half a second it still jumps', () => {
+    const v = new FakeMedia(30);
+    const s = fadePlayed(v, { now: true });
+    runFor(v, 2000);
+    // 0.2 s back from where it plays (2 s in).
+    s.jumpTo(1800);
+    runFor(v, 300);
+    expect(v.seeks, '0.2 s: by speed').toBe(0);
+    s.jumpTo(10_000);
+    runFor(v, 300);
+    expect(v.seeks, '8 s on: a jump').toBe(1);
+    runFor(v, 1000);
+    expect(Math.abs(s.offset())).toBeLessThan(2 / 30);
+    s.stop();
+  });
+
+  it('a loop still goes round by its jump in a fade', () => {
+    const v = new FakeMedia(2, { restart: 0.25 });
+    v.loop = true;
+    const s = fadePlayed(v, { now: true }, 2, true);
+    runFor(v, 2600);
+    expect(v.seeks, 'round once, by a jump aimed from the clock').toBeGreaterThanOrEqual(1);
+    expect(Math.abs(s.offset())).toBeLessThan(2 / 30);
+    s.stop();
+  });
+
+  it('out of a fade (no ease), a sound that starts 0.3 s late is aimed again at once, as before', () => {
+    const v = new FakeMedia(30, { startLate: 300 });
+    const s = fadePlayed(v, { now: false });
+    runFor(v, 1500);
+    expect(v.seeks).toBeGreaterThanOrEqual(1);
+    expect(Math.abs(s.offset())).toBeLessThan(2 / 30);
+    expect(Math.max(...s.rates.filter((r) => r > 0)), 'eased by at most 2%').toBeLessThanOrEqual(1.02);
+    s.stop();
+  });
+});
+
+describe("a page's clock for its pictures (a22-x86sync, QA23-X86SYNC-1: only the stream's picture page sets one)", () => {
+  beforeEach(() => {
+    vi.useFakeTimers({
+      toFake: ['setTimeout', 'clearTimeout', 'setInterval', 'clearInterval', 'Date', 'performance'],
+    });
+    vi.setSystemTime(new Date('2026-10-06T10:00:00Z'));
+    vi.stubGlobal('HTMLMediaElement', { HAVE_CURRENT_DATA: 2 });
+  });
+  afterEach(() => {
+    setPictureClock(null);
+    vi.useRealTimers();
+    vi.unstubAllGlobals();
+  });
+
+  it('is given each muted picture once, already muted, and lets it go only after its file is let go', () => {
+    const seen: string[] = [];
+    setPictureClock((el) => {
+      seen.push(`take, muted ${String(el.muted)}`);
+      return () => {
+        seen.push(`let go, file ${String(el.getAttribute('src'))}`);
+      };
+    });
+    const v = new FakeMedia(10);
+    const stop = startPlayback(v as unknown as HTMLMediaElement, { mediaId: 'clip', startedAt: Date.now() });
+    runFor(v, 600);
+    expect(seen).toEqual(['take, muted true']);
+    stop();
+    // The picture stopped and its file let go first, so its sound is let go of a picture that no longer plays.
+    expect(seen).toEqual(['take, muted true', 'let go, file null']);
+  });
+
+  it('is never given a sound that is heard (the audio player, the stream’s sound page)', () => {
+    const seen: string[] = [];
+    setPictureClock(() => {
+      seen.push('take');
+      return () => {
+        seen.push('let go');
+      };
+    });
+    const v = new FakeMedia(10);
+    const stop = startPlayback(v as unknown as HTMLMediaElement, {
+      mediaId: 'clip',
+      startedAt: Date.now(),
+      audible: true,
+    });
+    runFor(v, 600);
+    stop();
+    expect(seen).toEqual([]);
+  });
+
+  it('changes nothing where none is set: the hall’s screens, LIVE and every other page play as before (condition 3)', () => {
+    const v = new FakeMedia(10);
+    const stop = startPlayback(v as unknown as HTMLMediaElement, { mediaId: 'clip', startedAt: Date.now() });
+    const at = runFor(v, 1000);
+    expect(v.muted).toBe(true);
+    expect(at).toBeGreaterThan(0.9);
+    stop();
+  });
+});
+
+describe("the stream's picture page: a slide's video played again on the same element (a22-review-x86sync, SlideView's retry)", () => {
+  beforeEach(() => {
+    vi.useFakeTimers({
+      toFake: ['setTimeout', 'clearTimeout', 'setInterval', 'clearInterval', 'Date', 'performance'],
+    });
+    vi.setSystemTime(new Date('2026-10-06T10:00:00Z'));
+    vi.stubGlobal('HTMLMediaElement', { HAVE_CURRENT_DATA: 2 });
+  });
+  afterEach(() => {
+    setPictureClock(null);
+    vi.useRealTimers();
+    vi.unstubAllGlobals();
+  });
+
+  /** A slide's video element, as the page's picture clock marks it. */
+  class SlideVideo extends FakeMedia {
+    dataset: Record<string, string> = {};
+  }
+
+  /** The page's silent graph: each source it makes, and where that source goes; it runs a moment after it is asked. */
+  function silentGraph() {
+    const sink = { name: 'silent sink' };
+    const made: { to: unknown[] }[] = [];
+    const context = Object.assign(new EventTarget(), {
+      state: 'running',
+      suspended: 0,
+      createMediaElementSource() {
+        const source = {
+          to: [] as unknown[],
+          connect(node: unknown) {
+            source.to.push(node);
+            return node;
+          },
+          disconnect() {
+            source.to = [];
+          },
+        };
+        made.push(source);
+        return source;
+      },
+      suspend() {
+        context.suspended++;
+        context.state = 'suspended';
+        return Promise.resolve();
+      },
+      resume() {
+        setTimeout(() => {
+          context.state = 'running';
+          context.dispatchEvent(new Event('statechange'));
+        }, 20);
+        return Promise.resolve();
+      },
+    });
+    const graph = { context: context as unknown as AudioContext, sink: sink as unknown as AudioNode };
+    return { sink, made, context, graph: (): SilentGraph => graph };
+  }
+
+  it('is taken again at each new try, while the stream records and after it stops, through its one source', () => {
+    const g = silentGraph();
+    const clock = new StreamPictureClock(g.graph);
+    setPictureClock((el) => clock.take(el));
+    clock.setCapturing(true);
+    const v = new SlideVideo(10);
+    const play = (attempt: number) =>
+      startPlayback(v as unknown as HTMLMediaElement, { mediaId: 'clip', attempt, startedAt: Date.now() });
+    // Its first try, while recording: pulled by the graph.
+    let stop = play(0);
+    runFor(v, 300);
+    expect(v.muted).toBe(false);
+    expect(v.dataset['cueClock']).toBe('stream');
+    // A try again on the same element (SlideView.tsx: a GPU process restart, or its file landing).
+    stop();
+    expect(v.muted).toBe(true);
+    stop = play(1);
+    runFor(v, 300);
+    expect(v.muted).toBe(false);
+    expect(g.made[0]?.to).toEqual([g.sink]);
+    stop();
+    // The recording stops; another try: still pulled, never left on the graph's idle pace.
+    clock.setCapturing(false);
+    stop = play(2);
+    runFor(v, 300);
+    expect(v.muted).toBe(false);
+    expect(v.dataset['cueClock']).toBe('stream');
+    expect(g.made).toHaveLength(1);
+    expect(v.currentTime).toBeGreaterThan(0.2);
+    stop();
+    expect(v.muted).toBe(true);
+    expect(clock.holding).toBe(0);
+    expect(g.context.state).toBe('suspended');
   });
 });

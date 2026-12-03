@@ -1,6 +1,13 @@
 import { keyToSave, matchDisplays, sameKey } from '../../shared/display-match';
 import { CLOSES_WINDOWS, type ScreenSwitch, type ScreenSwitches } from '../../shared/screen-switches';
-import type { DisplayInfo, DisplayKey, ScreenConfig, ScreenStatus } from '../../shared/screens';
+import type {
+  DisplayInfo,
+  DisplayKey,
+  ScreenConfig,
+  ScreenStatus,
+  SlowVideoReport,
+} from '../../shared/screens';
+import { slowVideoIn } from '../../shared/screens';
 
 /** The parts of an output window the manager needs. */
 export interface OutputWindow {
@@ -71,6 +78,8 @@ export class OutputManager {
   private readonly restarting = new Map<string, number>();
   /** Held for the owner (QA23-HEARTBEAT-1, A): stopped screens whose page is kept as it is, not answering. */
   private readonly notAnswering = new Set<string>();
+  /** Screens whose page said a large background loses frames there (s60-video4k3), as checked. */
+  private readonly slowVideos = new Map<string, SlowVideoReport>();
   /**
    * Audience and Stage turned off (Session 50): Audience's screens' windows closed, their displays the computer's,
    * until on again. Stage starts as it was left (alpha.22, told as the manager is made); Audience on at every start.
@@ -146,6 +155,7 @@ export class OutputManager {
       if (entry.window.isDestroyed()) {
         this.restarting.delete(screenId);
         this.notAnswering.delete(screenId);
+        this.slowVideos.delete(screenId);
         continue;
       }
       if (wanted.has(screenId) && (displayId === undefined || displayId === null))
@@ -154,6 +164,7 @@ export class OutputManager {
         // Closed (and perhaps made again on another display in this same turn): nothing of it carries over (review S2).
         this.restarting.delete(screenId);
         this.notAnswering.delete(screenId);
+        this.slowVideos.delete(screenId);
         entry.window.close();
       }
     }
@@ -196,6 +207,8 @@ export class OutputManager {
       if (!this.open.has(id) && !this.held.has(id)) this.restarting.delete(id);
     for (const id of this.notAnswering)
       if (!this.open.has(id) && !this.held.has(id)) this.notAnswering.delete(id);
+    for (const id of this.slowVideos.keys())
+      if (!this.open.has(id) && !this.held.has(id)) this.slowVideos.delete(id);
     this.statuses = screens.map((s) => {
       if (!s.enabled) return { screenId: s.id, state: 'disabled', displayId: null };
       if (!s.displayKey) return { screenId: s.id, state: 'unassigned', displayId: null };
@@ -243,14 +256,30 @@ export class OutputManager {
     this.deps.onChange();
   }
 
-  /** A status with its restarts (a23-heartbeat): said only while it is showing. */
+  /**
+   * What a screen's page last said of a large background losing frames there (s60-video4k3), checked here (a page is
+   * never trusted: slowVideoIn); none for anything else. Told on to the operator window only when it changes.
+   */
+  reportSlowVideo(screenId: string, raw: unknown): void {
+    const slow = slowVideoIn(raw);
+    const before = this.slowVideos.get(screenId) ?? null;
+    if (JSON.stringify(before) === JSON.stringify(slow)) return;
+    if (slow) this.slowVideos.set(screenId, slow);
+    else this.slowVideos.delete(screenId);
+    this.statuses = this.statuses.map((st) => (st.screenId === screenId ? this.said(st) : st));
+    this.deps.onChange();
+  }
+
+  /** A status with its restarts (a23-heartbeat) and a slow video (s60-video4k3): said only while it is showing. */
   private said(st: ScreenStatus): ScreenStatus {
     const restarts = this.restarting.get(st.screenId);
+    const slowVideo = this.slowVideos.get(st.screenId);
     return {
       screenId: st.screenId,
       state: st.state,
       displayId: st.displayId,
       ...(st.state === 'showing' && restarts !== undefined ? { restarts } : {}),
+      ...(st.state === 'showing' && slowVideo !== undefined ? { slowVideo } : {}),
       // Held for the owner (QA23-HEARTBEAT-1, A): kept as it is, said only while Stopped.
       ...(st.state === 'stopped' && this.notAnswering.has(st.screenId)
         ? { notAnswering: true as const }

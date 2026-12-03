@@ -1,7 +1,9 @@
 /*
- * Column splitter geometry (alpha.25): a real 24 px target, with 20 px of its own between columns and 4 px
- * inside the preceding column's reserved padding (Layout.tsx). Its hit box never reaches the next column.
- * This file owns target geometry only; Depth paints and its corner ring stay in look-depth.css.
+ * Column splitter geometry (alpha.25), for a splitter asked for as a column's (ui/Splitter.tsx, variant 'column'):
+ * a real 24 px target, with 20 px of its own between columns and 4 px back over the preceding column's empty end:
+ * its pr-1 (Layout.tsx), or in Depth its inner viewport's margin (look-depth.css, alpha.27 U03). Its hit box never
+ * reaches the next column. This file owns target geometry only; Depth paints and its corner ring stay in
+ * look-depth.css.
  */
 .splitter-column-target {
   width: 24px;

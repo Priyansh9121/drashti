@@ -188,6 +188,15 @@ export class ImportedSlides {
     return file ? { original, file } : null;
   }
 
+  /**
+   * Whether this store's staging brought back media deleted from Media, or changed how a file plays (review3's S1 on
+   * F1, alpha.27): a deck's objects are staged by their bytes, as an import's are, and other presentations may show
+   * that file. Taken once: false again until the next such change.
+   */
+  takeShownChanged(): boolean {
+    return this.media.takeShownChanged();
+  }
+
   async prepare(
     rows: ContentRows,
     opened: EditDoc,

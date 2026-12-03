@@ -19,6 +19,7 @@ import {
 import { ShastraPanel } from '../shastra/ShastraPanel';
 import { SearchResults } from '../library/SearchResults';
 import { applyFilters, filtering, KirtanFilters, toggleFilters, useFilters } from '../library/KirtanFilters';
+import { presentationsView } from '../library/list-views';
 import { newFromWords } from '../library/words-store';
 import { MediaList } from '../library/MediaList';
 import { ADD_LINE_HEIGHT, AddToPlaylistButton, rowMenu, usePlaylistOpen } from '../playlists/AddToPlaylist';
@@ -197,8 +198,8 @@ function SearchBox({ help }: { help: ReactNode }) {
 /**
  * Under the search box, where the kirtan filters were (Session 26a): Import… and New… (from pasted words), in
  * Presentations and in Media alike, and, with View › Show Books, Templates and Kirtan Details, the filters' button.
- * QR code…, Show a Window…, Add a Video Input… and Picture in Picture… were here too until alpha.20: they are in More
- * tools and the Tools menu now (Session 60, x36; operator/SetupTools.tsx).
+ * QR code…, Add a Video Input… and Picture in Picture… were here too until alpha.20: they are in More tools and the
+ * Tools menu now (Session 60, x36; operator/SetupTools.tsx).
  */
 function LibraryTools() {
   const filtersOn = useFilters((s) => s.open || filtering(s.f));
@@ -239,10 +240,10 @@ export function PresentationList({ platform }: { platform: string }) {
   const tab = useLibraryTab((s) => s.tab);
   const setTab = setLibraryTab;
   const searching = useSearch((s) => s.query.trim() !== '');
-  useListMotion(
-    listRef,
-    presentations.map((p) => p.id),
-    `${tab}:${String(searching)}`,
+  const rowIds = useMemo(
+    // For its list motion, below once its rows' layout is known: one array while the presentations stay the same.
+    () => presentations.map((p) => p.id),
+    [presentations],
   );
   const help = useWhatIsThis('library', { keepRoom: true });
   const extras = useExtras((s) => s.on);
@@ -271,6 +272,8 @@ export function PresentationList({ platform }: { platform: string }) {
     [rows, playlistOpen, selectedId],
   );
   const layout = useMemo(() => layoutRows(heights), [heights]);
+  // Its rows measured only when they can have moved, never on a scroll (structure-motion.ts, review S3).
+  useListMotion(listRef, rowIds, presentationsView(tab, searching, filters), 'data-structure-row', layout);
   const { start, end } = visibleRows(layout, view.top, view.height, MARGIN);
   // Many chosen at once (Session 44): a box dragged from an empty place in the list (rows drawn or not, by
   // their places), Cmd-A, and Shift and Cmd clicks as before.

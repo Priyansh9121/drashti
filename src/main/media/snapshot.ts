@@ -8,6 +8,8 @@ import { playbackAtMs } from '../../shared/media';
 import type { SnapshotResult } from '../../shared/snapshot';
 import { frameAtOrBefore } from '../convert/frame-at';
 import { ffmpegEnv } from '../stream/worker/ffmpeg-env';
+import { letGo } from '../system/let-go';
+import { libraryInput } from './ffmpeg-input';
 
 /*
  * Snapshot (alpha.20: the owner's Q60-34 items, his "Yes, all A" to Q60-39 P6 (d) A; the time bar's ⋯): the frame on
@@ -94,7 +96,7 @@ export function writeFrame(ffmpeg: string, file: string, atMs: number, out: stri
     const child = spawn(
       ffmpeg,
       [
-        ...['-hide_banner', '-loglevel', 'error', '-nostdin', '-protocol_whitelist', 'file', '-threads', '1'],
+        ...['-hide_banner', '-loglevel', 'error', '-nostdin', ...libraryInput('video'), '-threads', '1'],
         ...['-ss', (Math.floor(Math.max(0, atMs)) / 1000).toFixed(3), '-i', file],
         ...['-map', '0:V:0', '-frames:v', '1', '-y', out],
       ],
@@ -105,7 +107,11 @@ export function writeFrame(ffmpeg: string, file: string, atMs: number, out: stri
     } catch {
       // Some systems only let the app run it at normal priority.
     }
-    const timer = setTimeout(() => child.kill(), WRITE_MS);
+    // Too long: let go (asked to end, then killed 3 s later if it has not gone: robust27 R27-1), so its close
+    // settles this whatever it was stuck in.
+    const timer = setTimeout(() => {
+      letGo(child);
+    }, WRITE_MS);
     child.on('error', () => {
       clearTimeout(timer);
       resolve(false);

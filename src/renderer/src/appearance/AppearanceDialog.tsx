@@ -49,8 +49,8 @@ import { OwnAppearanceForm, type OwnStart } from './OwnAppearanceForm';
 export function FollowPreview() {
   return (
     <div className="grid grid-cols-2 gap-1.5" aria-hidden="true">
-      <DepthPreview appearance={BLACK} palette />
-      <DepthPreview appearance={WHITE} palette />
+      <DepthPreview appearance={BLACK} />
+      <DepthPreview appearance={WHITE} />
     </div>
   );
 }
@@ -87,10 +87,10 @@ function MovingChoice({ on, shown }: { on: boolean; shown: Appearance | null }) 
         data-testid="appearance-moving"
       />
       <p className="text-xs text-muted" data-testid="appearance-moving-words">
-        {shown?.moving ? `${name} moves: ${shown.moving.words}.` : `${name} is still.`} A live appearance adds
-        slow light to the ground and panel headings, with a touch in the header and band. LIVE and the show’s
-        controls stay still. It stays still without a graphics chip, while streaming or recording on a
-        computer with four cores or fewer, and when this computer is set to reduce motion.
+        {shown?.moving ? `${name} moves: ${shown.moving.words}.` : `${name} is still.`} A live appearance
+        moves in the header and the band, with a slow light behind the left column and the middle. LIVE and
+        the show’s controls stay still. It stays still without a graphics chip, while streaming or recording
+        on a computer with four cores or fewer, and when this computer is set to reduce motion.
       </p>
     </section>
   );
@@ -106,7 +106,7 @@ const MOTIONS: readonly { id: InterfaceMotion; name: string; words: string }[] =
     id: 'lively',
     name: 'Lively',
     words:
-      'More: tabs and the chosen playlist glide, cards arrive one after another, buttons answer a press, panels open smoothly, and one appearance fades into the next.',
+      'More: the Library slides in, tabs, the chosen playlist and moved rows glide, buttons answer a press, panels open smoothly, and one appearance fades into the next.',
   },
   { id: 'off', name: 'Off', words: 'Nothing in Drashti’s windows moves.' },
 ];

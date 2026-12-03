@@ -192,9 +192,10 @@
    * The columns as panels, each its own box's full width (so no column is narrower or wider than the layout says:
    * operator/Layout.tsx), with the light along the top; the splitters' gaps between them show the ground. The 4 px each
    * side that a transparent border-inline gap once took is the square inner viewport's margin below instead (the lead's
-   * ruling on CI run 46805865714): its content has the room it had with that gap, never 4 px less on each side. The middle
-   * and the live column clip square to their box (clip: no scrolling of its own), as the left column already does
-   * (overflow-hidden).
+   * ruling on CI run 46805865714): its content has the room it had with that gap, never 4 px less on each side, and at
+   * the end of the left column and the middle that margin is the column splitter's 4 px too (below), never 4 px more.
+   * The middle and the live column clip square to their box (clip: no scrolling of its own), as the left column already
+   * does (overflow-hidden).
    */
   :root[data-window-look='depth']
     :is([data-testid='column-left'], [data-testid='column-middle'], [data-testid='column-right']) {
@@ -231,6 +232,21 @@
   }
   :root[data-window-look='depth'] :is([data-testid='column-middle'], [data-testid='column-right']) {
     overflow: clip;
+  }
+  /*
+   * The column splitter reaches 4 px back into the left column and the middle (ui/splitter-targets.css), over the end
+   * they keep empty for it (pr-1, operator/Layout.tsx). Here the inner viewport's own margin is that empty end, so
+   * they keep no second one (U03: the inset and the reserve were counted twice, 12 px of each one's content where the
+   * inset takes 8). The middle only where its main is that viewport: the practice show's middle (a section) has
+   * none, and keeps its pr-1. The chat card's place then needs no -mr-1 to span the whole middle, and reaches no
+   * further than it.
+   */
+  :root[data-window-look='depth']
+    :is([data-testid='column-left'], [data-testid='column-middle']:has(> main)) {
+    padding-right: 0;
+  }
+  :root[data-window-look='depth'] [data-testid='column-middle']:has(> main) > [data-testid='pop-place'] {
+    margin-right: 0;
   }
   /* The open playlist lies on the middle's own panel, so its light shows. */
   :root[data-window-look='depth'] [data-testid='centre-playlist'] {

@@ -9,6 +9,7 @@ import {
 } from '../../src/renderer/src/operator/top-bar';
 import { apiCall, NETWORK_ENV, networkOn, pairToken } from './devices';
 import { expectPhoneRefuses } from './phone-refuses';
+import { settled } from './a11y';
 import { expectFits } from './fit';
 import {
   chooseMenuItem,
@@ -359,11 +360,26 @@ const pending = (win: Page) => win.evaluate(() => (globalThis as PageGlobals).dr
  * AIR, REC and No sound, the network's badge, LIVE's or Off's) inside it, in sight.
  */
 async function expectTopBarFits(win: Page, what: string): Promise<void> {
+  // Measured as drawn: two frames for what fits itself to the change (ResizeObserver), and its motion ended.
+  await win.evaluate(
+    () => new Promise<void>((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve()))),
+  );
+  await settled(win);
   const problems = await win.evaluate(() => {
     const out: string[] = [];
     const vw = window.innerWidth;
-    if (document.documentElement.scrollWidth > vw)
-      out.push(`the page scrolls sideways (${String(document.documentElement.scrollWidth)} > ${String(vw)})`);
+    if (document.documentElement.scrollWidth > vw) {
+      // Which parts go past the window's right edge, the furthest first, so a failure names them.
+      const past = [...document.querySelectorAll<HTMLElement>('body *')]
+        .map((el) => ({ el, right: el.getBoundingClientRect().right }))
+        .filter(({ right }) => right > vw + 0.5)
+        .sort((a, b) => b.right - a.right)
+        .slice(0, 3)
+        .map(({ el, right }) => `${el.dataset['testid'] ?? el.tagName.toLowerCase()} to ${right.toFixed(0)}`);
+      out.push(
+        `the page scrolls sideways (${String(document.documentElement.scrollWidth)} > ${String(vw)}: ${past.join(', ')})`,
+      );
+    }
     const header = document.querySelector('[data-testid="app-header"]');
     const states = document.querySelector('[data-testid="header-states"]');
     if (!header || !states) return ['no top bar'];
@@ -437,6 +453,19 @@ async function onAirAndRec(
   await expect(win.getByTestId('no-sound')).toHaveCount(noSound ? 1 : 0);
 }
 
+/**
+ * The window at this size once the columns have taken it: Layout.tsx reads the width on `resize`, after Playwright's
+ * change (gate4's macOS run 46978121290 measured 1145 > 1024 44 ms after 1280 → 1024). As a25-ui1-depth-targets'
+ * sizeColumns waits: the live column's splitter has this width's maximum (Layout.tsx: room − middle − least left).
+ */
+async function atSize(win: Page, width: number, height: number): Promise<void> {
+  await win.setViewportSize({ width, height });
+  await expect(win.getByRole('separator', { name: 'Resize the live column', exact: true })).toHaveAttribute(
+    'aria-valuemax',
+    String(Math.min(620, width - 400 - 220 - 40)),
+  );
+}
+
 test('the top bar fits at 1024 × 645 and 1280 × 720 with Phones on: nothing cut off, nothing over another, no sideways scroll', async () => {
   test.setTimeout(120_000);
   const { app } = await launchApp(NETWORK_ENV);
@@ -452,7 +481,7 @@ test('the top bar fits at 1024 × 645 and 1280 × 720 with Phones on: nothing cu
     [1280, 720],
   ] as const;
   for (const [width, height] of sizes) {
-    await win.setViewportSize({ width, height });
+    await atSize(win, width, height);
     await expectTopBarFits(win, `the top bar at ${String(width)} × ${String(height)}, with Phones on`);
     // Crowded, its buttons keep their names for the keyboard and screen readers; Screens and the switches their words.
     for (const words of ['Stream', 'Phones', 'Simple Mode'])
@@ -469,7 +498,7 @@ test('the top bar fits at 1024 × 645 and 1280 × 720 with Phones on: nothing cu
   ] as const;
   for (const [width, height] of sizes)
     for (const stream of streams) {
-      await win.setViewportSize({ width, height });
+      await atSize(win, width, height);
       await onAirAndRec(app, win, stream.live, stream.noSound);
       const where = `the top bar at ${String(width)} × ${String(height)}, ${stream.words}`;
       await expectTopBarFits(win, where);

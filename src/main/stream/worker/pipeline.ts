@@ -2,13 +2,9 @@ import { type ChildProcess, type ChildProcessWithoutNullStreams, spawn } from 'n
 import { createWriteStream, fdatasync, openSync, statfsSync, type WriteStream } from 'node:fs';
 import { setPriority } from 'node:os';
 import { dirname } from 'node:path';
-import {
-  placeName,
-  RECORD_PART_BYTES,
-  STREAM_SOUND_QUIET_MS,
-  type StreamPreset,
-} from '../../../shared/stream';
+import { placeName, RECORD_PART_BYTES, type StreamPreset } from '../../../shared/stream';
 import { redact } from '../redact';
+import { SilenceFill } from './silence-fill';
 import { audioArgs, type EncoderChoice, encoderCandidates, pickEncoder, videoArgs } from './encoders';
 import type { MkvCluster } from './mkv';
 import { AUDIO_TRACK, MkvSplitter, MkvWriter, retimeCluster, VIDEO_TRACK } from './mkv';
@@ -16,6 +12,8 @@ import { type Progress, ProgressReader } from './progress';
 import type { FromProgram, WorkerLive, WorkerRecording, WorkerStatus } from './protocol';
 import { ffmpegEnv } from './ffmpeg-env';
 import { SoundMeter } from './sound-meter';
+import { StallWatch } from './stall-watch';
+import { EncoderWatch } from './encoder-watch';
 
 /*
  * The stream's pipeline, in the worker process:
@@ -47,6 +45,13 @@ export interface PipelineHooks {
   cluster?(cluster: MkvCluster): void;
   /** Tests: ask the disk to keep what is written (fdatasync otherwise), to see how often it is asked. */
   datasync?(fd: number, done: (error: NodeJS.ErrnoException | null) => void): void;
+  /** Tests: a stall watch in place of the pipeline's own (null: none), to show the stream is the same without it. */
+  stallWatch?: StallWatch | null;
+  /**
+   * The encoder watchdog (./encoder-watch.ts) on this monotonic clock: the worker turns it on (performance.now). Off
+   * when not given, for the other units' stand-in encoders give one cluster and then nothing while they test the rest.
+   */
+  encoderWatch?: { now: () => number };
 }
 
 /**
@@ -72,10 +77,30 @@ const PUSH_STRUGGLING = 1.5 * 1024 * 1024;
 const RECORD_BACKLOG = 256 * 1024 * 1024;
 /** Waits before connecting again: longer each time, up to about 30 s. */
 export const RECONNECT_DELAYS_MS = [1000, 2000, 4000, 8000, 15_000, 30_000];
-/** A connection that lasted this long counts as working: the next drop starts the waits again. */
+/** A try on air this long counts as working: the next drop starts the waits again (S02 B1: on air, not started). */
 const STEADY_MS = 30_000;
+/**
+ * A place not on air this long after its try started connects again, saying why (S02, n-a27-connecting option B): a
+ * wait FFmpeg cannot see (no picture from the Program, no keyframe from the encoder) never goes on without end.
+ */
+export const PLACE_BOUND_MS = 30_000;
 /** How long a connection's FFmpeg's last words are waited for once it has exited (its reason is read from them). */
 const WORDS_AFTER_EXIT_MS = 2000;
+/**
+ * An FFmpeg let go (letGo): how long one that may still finish (its input ended) has before it is asked to end
+ * (SIGTERM), and how long it then has before it is killed (SIGKILL). FFmpeg's SIGTERM only sets a flag, which one
+ * wedged (an encoder in the GPU, a connection in a write that never returns) never reads: encwatch2 (reviewer27's
+ * SHOULD-1) and robust27 R27-1. On Windows kill() ends it at once either way (TerminateProcess).
+ */
+const FINISH_MS = 3000;
+const KILL_AFTER_TERM_MS = 3000;
+/**
+ * The worker stopping (stop()): every FFmpeg still running is asked to end by STOP_TERM_MS and killed at STOP_KILL_MS
+ * (one already asked, at once), so that none is left when worker.ts exits the worker, at STOP_EXIT_MS at the latest.
+ */
+export const STOP_TERM_MS = 2500;
+export const STOP_KILL_MS = 3250;
+export const STOP_EXIT_MS = 3500;
 
 export function reconnectDelay(attempt: number): number {
   return RECONNECT_DELAYS_MS[Math.min(attempt, RECONNECT_DELAYS_MS.length - 1)] ?? 30_000;
@@ -156,12 +181,23 @@ export function connectionMessage(lastLines: readonly string[], name = 'YouTube'
     return 'The stream server’s certificate could not be checked, so nothing was sent. Check that this computer’s date and time are right.';
   if (/(resolve|name or service|getaddrinfo|nodename)/u.test(text))
     return `This computer cannot find ${name}’s address: the internet may be down.`;
-  if (/(timed out|timeout)/u.test(text)) return `The connection to ${name} timed out.`;
-  if (/(refused)/u.test(text)) return `${capital(name)} refused the connection.`;
-  if (/(broken pipe|reset by peer|end of file|i\/o error|input\/output error)/u.test(text))
+  // FFmpeg on Windows has no strerror_r, so it says these three by number (S04, n-a27-connecting §8.4): its own
+  // timeouts and a refusal it names are MinGW's errno (-138, -107); Winsock's own codes come through as they are (a
+  // connect Windows gave up -10060, a connect refused -10061, a reset -10054 and an abort -10053).
+  if (/(timed out|timeout|error number -(?:138|10060) occurred)/u.test(text))
+    return `The connection to ${name} timed out.`;
+  if (/(refused|error number -(?:107|10061) occurred)/u.test(text))
+    return `${capital(name)} refused the connection.`;
+  if (
+    /(broken pipe|reset by peer|end of file|i\/o error|input\/output error|error number -(?:10054|10053) occurred)/u.test(
+      text,
+    )
+  )
     return `The connection to ${name} dropped.`;
   if (/(tls|ssl|certificate|handshake)/u.test(text)) return `The secure connection to ${name} failed.`;
-  if (/(unauthorized|forbidden|403|401)/u.test(text))
+  // A 401 or 403 only as a number of its own: FFmpeg starts each line with its context's address in hex
+  // ([tcp @ 000001f2a4015d80]), which can hold either (S05).
+  if (/(unauthorized|forbidden|\b40[13]\b)/u.test(text))
     return `${capital(name)} did not accept the stream key.`;
   return `The connection to ${name} stopped.`;
 }
@@ -230,11 +266,20 @@ class Connection {
   pusher: ChildProcess | null = null;
   consumer: Consumer | null = null;
   progress: Progress | null = null;
-  startedAt = 0;
+  /** Since when the place has waited for its try to be on air (a try an encoder started again takes over its clock). */
+  boundFrom = 0;
+  /** When its try went on air (null: not on air). */
+  onAirAt: number | null = null;
   lines: string[] = [];
   attempts = 0;
   retryTimer: NodeJS.Timeout | null = null;
   live: WorkerLive = offLive();
+  /**
+   * S17 (the lead's ruling A): the place went from on air to reconnecting only because the Program changed size, a
+   * planned restart of the encoder. Set each way it comes to reconnect: by that restart, or not (any other restart, a
+   * drop, a try that cannot start, the bound), so it is read only while the place reconnects (withPlanned).
+   */
+  planned = false;
 
   constructor(
     readonly id: string,
@@ -252,6 +297,16 @@ export class StreamPipeline {
   private encoder: EncoderChoice | null = null;
   private encoderName: string | null = null;
   private encodeProcess: ChildProcessWithoutNullStreams | null = null;
+  /** FFmpegs let go that have not gone yet (letGo): whether each was asked to end, how to ask it, and its timers. */
+  private readonly letGone = new Map<
+    ChildProcess,
+    { asked: boolean; ask: () => void; timers: NodeJS.Timeout[] }
+  >();
+  /** Recording files ended that have not closed yet (endRecordFile): stop()'s barrier waits for them. */
+  private readonly endingFiles = new Set<WriteStream>();
+  /** Set by stop(): every FFmpeg gone and every recording file closed (allGone). */
+  private stopped: Promise<void> | null = null;
+  private lastGone: (() => void) | null = null;
   private writer: MkvWriter | null = null;
   private header: Buffer | null = null;
   private format: { width: number; height: number; format: 'I420' | 'NV12' | 'BGRA' | 'RGBA' } | null = null;
@@ -314,8 +369,47 @@ export class StreamPipeline {
   private bytesSeen: { at: number; bytes: number }[] = [];
   /** How loud what the encoder is given is, and how long it has been quiet (No sound, Session 31). */
   private readonly meter = new SoundMeter(SAMPLE_RATE, CHANNELS);
+  /** What each part was doing when a place does not get on air, or stops (./stall-watch.ts): it says, never decides. */
+  private readonly watch: StallWatch | null;
+  /** The encoder watchdog (./encoder-watch.ts): an encoder that gives nothing while given pictures starts again. */
+  private readonly encoderWatch: EncoderWatch | null;
 
-  constructor(private readonly hooks: PipelineHooks) {}
+  constructor(private readonly hooks: PipelineHooks) {
+    this.watch = hooks.stallWatch === undefined ? this.ownWatch() : hooks.stallWatch;
+    const now = hooks.encoderWatch?.now;
+    this.encoderWatch = now
+      ? new EncoderWatch({
+          now,
+          say: (line) => {
+            this.log('warn', line);
+          },
+        })
+      : null;
+  }
+
+  /** The pipeline's own stall watch; none if it cannot be made, for the stream never waits on it. */
+  private ownWatch(): StallWatch | null {
+    try {
+      return new StallWatch({
+        say: (level, line) => {
+          this.log(level, line);
+        },
+        keys: () => this.keys,
+      });
+    } catch {
+      return null;
+    }
+  }
+
+  /** Tell the stall watch: whatever it does, never in the stream's way. */
+  private watching(tell: (watch: StallWatch) => void): void {
+    if (!this.watch) return;
+    try {
+      tell(this.watch);
+    } catch {
+      // It only says; the stream goes on without it.
+    }
+  }
 
   private log(level: 'info' | 'warn', message: string): void {
     this.hooks.log(level, redact(message, this.keys));
@@ -327,7 +421,7 @@ export class StreamPipeline {
       encoding: this.encodeProcess !== null,
       fps: this.encodeProgress?.fps ?? null,
       droppedFrames: this.dropped + (this.encodeProgress?.dropFrames ?? 0),
-      live: this.redacted(this.overallLive()),
+      live: this.redacted(this.withPlanned(this.overallLive())),
       destinations: this.connections.map((c) => ({ id: c.id, name: c.name, ...this.redacted(c.live) })),
       recording: { ...this.recording },
       error: this.error,
@@ -379,7 +473,7 @@ export class StreamPipeline {
       if (this.format && JSON.stringify(this.format) !== JSON.stringify(next) && this.encodeProcess) {
         // A new size (another preset): the encoder starts again.
         this.log('info', 'The Program changed size: the encoder starts again');
-        this.restartEncoder();
+        this.restartEncoder(true);
       }
       this.format = next;
       this.maybeStartEncoder();
@@ -461,10 +555,14 @@ export class StreamPipeline {
     const child = spawn(this.ffmpeg, args, { stdio: 'pipe', windowsHide: true, env: ffmpegEnv() });
     belowNormal(child.pid);
     this.encodeProcess = child;
+    this.encoderWatch?.started();
     this.log(
       'info',
       `Encoding started (${encoder.label}, ${preset.width}x${preset.height}, ${preset.videoKbps} kbps)`,
     );
+    this.watching((w) => {
+      w.encoderStarted();
+    });
     // This encoder's own reader: what an encoder that has been replaced still writes reaches nobody.
     const splitter = new MkvSplitter(
       (header) => {
@@ -487,6 +585,11 @@ export class StreamPipeline {
     const reader = new ProgressReader(
       (p) => {
         this.encodeProgress = p;
+        if (this.encodeProcess !== child) return;
+        this.encoderWatch?.progress(p.frame);
+        this.watching((w) => {
+          w.encoderProgress(p);
+        });
       },
       (line) => {
         lines.push(line);
@@ -517,11 +620,17 @@ export class StreamPipeline {
     };
     child.on('error', (error) => {
       if (!gone()) return;
+      this.watching((w) => {
+        w.encoderEnded((error as NodeJS.ErrnoException).code ?? null);
+      });
       this.log('warn', `The encoder could not start: ${error.message}`);
       startAgain();
     });
     child.on('exit', (code) => {
       if (!gone()) return;
+      this.watching((w) => {
+        w.encoderEnded(code);
+      });
       this.log('warn', `The encoder stopped (code ${String(code)}); starting it again`);
       startAgain();
     });
@@ -533,14 +642,52 @@ export class StreamPipeline {
     }, 50);
   }
 
-  private restartEncoder(): void {
+  /** `planned`: the Program changed size (S17), the one restart that is no failure. */
+  private restartEncoder(planned = false): void {
     const child = this.encodeProcess;
     this.encodeProcess = null;
-    child?.stdin.end();
-    child?.kill();
+    // What it still writes reaches nobody: it is asked to end at once.
+    if (child) this.letGo(child, 0);
     this.holdRecording();
-    this.reconnectForNewEncoder();
+    this.reconnectForNewEncoder(planned);
     this.maybeStartEncoder();
+  }
+
+  /**
+   * An FFmpeg let go (encwatch2; robust27 R27-1): its input ends now, it is asked to end (SIGTERM) `finishMs` later if it
+   * has not gone, and killed (SIGKILL) KILL_AFTER_TERM_MS after that. It is kept until it has gone, its timers ending
+   * with it, so that stop() can make it go before the worker exits.
+   */
+  private letGo(child: ChildProcess, finishMs: number): void {
+    if (this.letGone.has(child) || child.exitCode !== null || child.signalCode !== null) return;
+    const timers: NodeJS.Timeout[] = [];
+    const later = (ms: number, run: () => void) => {
+      const timer = setTimeout(run, ms);
+      timer.unref();
+      timers.push(timer);
+    };
+    const kept = {
+      asked: false,
+      ask: () => {
+        if (kept.asked || !this.letGone.has(child)) return;
+        kept.asked = true;
+        child.kill();
+        later(KILL_AFTER_TERM_MS, () => {
+          if (this.letGone.has(child)) child.kill('SIGKILL');
+        });
+      },
+      timers,
+    };
+    this.letGone.set(child, kept);
+    const gone = () => {
+      for (const timer of timers) clearTimeout(timer);
+      if (this.letGone.delete(child) && this.letGone.size === 0) this.lastGone?.();
+    };
+    child.once('exit', gone);
+    child.once('close', gone);
+    child.stdin?.end();
+    if (finishMs <= 0) kept.ask();
+    else later(finishMs, kept.ask);
   }
 
   /**
@@ -548,17 +695,29 @@ export class StreamPipeline {
    * a connection already sending cannot take in the middle of its stream. So the connection starts
    * again too, at once, and YouTube sees a short reconnection.
    */
-  private reconnectForNewEncoder(): void {
+  private reconnectForNewEncoder(planned = false): void {
     for (const c of this.connections) {
       const child = c.pusher;
       if (!child) continue;
       c.pusher = null;
       c.consumer = null;
-      child.stdin?.end();
-      setTimeout(() => {
-        child.kill();
-      }, 3000).unref();
+      this.letGo(child, FINISH_MS);
       if (this.stopping) continue;
+      if (c.live.state === 'live') {
+        // On air, it says so until its new try is on air, which has the place's bound from now (S02 B2). Not on air,
+        // the place's clock goes on: an encoder started again and again never keeps a place waiting without end (P8).
+        this.offAir(c);
+        c.boundFrom = Date.now();
+        c.planned = planned;
+        c.live = {
+          ...c.live,
+          state: 'reconnecting',
+          health: 'reconnecting',
+          bitrateKbps: null,
+          speed: null,
+          message: `The encoder started again, so the connection to ${c.name} is starting again.`,
+        };
+      } else if (!planned) c.planned = false;
       this.log(
         'info',
         this.connections.length > 1
@@ -574,6 +733,8 @@ export class StreamPipeline {
     const writer = this.writer;
     const preset = this.preset;
     if (!child || !writer || !preset) return;
+    // Given pictures, also when its input is full and they are held back (./encoder-watch.ts).
+    this.encoderWatch?.fed();
     if (backlog(child.stdin) > ENCODER_BACKLOG * 2) return;
     for (const part of writer.block(AUDIO_TRACK, this.samples / SAMPLE_RATE, pcm)) child.stdin.write(part);
     this.samples += frames;
@@ -590,13 +751,17 @@ export class StreamPipeline {
     }
   }
 
+  /** When a quiet stretch is due as silence (./silence-fill.ts). */
+  private readonly silence = new SilenceFill();
+
   /** No sound for a moment (the page stalled, or has none): silence keeps time. */
   private fillSilence(): void {
     if (!this.encodeProcess) return;
-    const quiet = Date.now() - this.lastAudioAt;
-    if (quiet < STREAM_SOUND_QUIET_MS) return;
+    const now = Date.now();
+    const quiet = this.silence.due(now, this.lastAudioAt);
+    if (quiet === 0) return;
     const frames = Math.round((quiet * SAMPLE_RATE) / 1000);
-    this.lastAudioAt = Date.now();
+    this.lastAudioAt = now;
     for (let left = frames; left > 0; left -= 4800) {
       const n = Math.min(4800, left);
       this.writeAudio(Buffer.alloc(n * CHANNELS * 4), n);
@@ -606,7 +771,11 @@ export class StreamPipeline {
   // ---- out ------------------------------------------------------------------------------
 
   private toConsumers(cluster: MkvCluster): void {
+    this.encoderWatch?.cluster();
     this.hooks.cluster?.(cluster);
+    this.watching((w) => {
+      w.encoderCluster(cluster.startsPicture, cluster.timestamp);
+    });
     // Starting a process alone is not recovery: wait for encoded pictures after fresh Program input.
     if (this.error && this.pictureSinceStart && this.header && pictureStart(cluster)) {
       this.error = null;
@@ -652,6 +821,11 @@ export class StreamPipeline {
         if (starting) this.log('info', `Sending${to}, from a keyframe`);
         else if (resuming) this.log('info', `Sending${to} again, from a keyframe, after falling behind`);
         for (const part of out) stdin.write(part);
+        const pusher = c.pusher;
+        if (starting && pusher)
+          this.watching((w) => {
+            w.tryKeyframe(c, pusher);
+          });
       }
     }
   }
@@ -722,7 +896,7 @@ export class StreamPipeline {
   /** The encoder is down: the recording's file is finished, and the next one waits for the encoder (rollWaiting). */
   private holdRecording(): void {
     if (!this.recordFile) return;
-    this.recordFile.end();
+    this.endRecordFile(this.recordFile);
     this.recordFile = null;
     this.recordFd = null;
     this.recordConsumer = null;
@@ -749,7 +923,7 @@ export class StreamPipeline {
         this.failRecording(this.recordingWriteFailure(error));
         return;
       }
-      this.recordFile?.end();
+      this.endRecordFile(this.recordFile);
       this.part = n;
       this.openOn(file, fd);
       return;
@@ -767,7 +941,7 @@ export class StreamPipeline {
   /** The next part could not be made: the recording ends here, saying why (the stream goes on). */
   private failRecording(message: string): void {
     this.rollWaiting = false;
-    this.recordFile?.end();
+    this.endRecordFile(this.recordFile);
     this.recordFile = null;
     this.recordFd = null;
     this.recordConsumer = null;
@@ -775,6 +949,21 @@ export class StreamPipeline {
     this.log('info', `Recording stopped: ${message}`);
     this.quietIfIdle();
     this.report();
+  }
+
+  /**
+   * A recording file is finished: what is queued for it is written, then it closes. It is kept until it has closed, so
+   * that the worker, stopping, never exits with a part's last writes still queued (reviewer27's SHOULD-1 on encwatch2).
+   */
+  private endRecordFile(out: WriteStream | null): void {
+    if (!out) return;
+    if (!out.closed && !this.endingFiles.has(out)) {
+      this.endingFiles.add(out);
+      out.once('close', () => {
+        this.endingFiles.delete(out);
+      });
+    }
+    out.end();
   }
 
   private writeRecording(parts: Buffer[]): void {
@@ -822,7 +1011,7 @@ export class StreamPipeline {
       if (message) this.recording.message = message;
       return;
     }
-    this.recordFile?.end();
+    this.endRecordFile(this.recordFile);
     this.recordFile = null;
     this.recordFd = null;
     this.recordConsumer = null;
@@ -868,6 +1057,7 @@ export class StreamPipeline {
         health: 'reconnecting',
         message: `Connecting to ${c.name}…`,
       };
+      c.boundFrom = Date.now();
       this.connect(c);
     }
     this.maybeStartEncoder();
@@ -877,7 +1067,11 @@ export class StreamPipeline {
   private connect(c: Connection): void {
     if (!this.connections.includes(c) || this.stopping) return;
     c.retryTimer = null;
-    c.lines = [];
+    // This try's own last words (review3 N1): a try let go may still speak after the next has started, and what it
+    // says is logged but is not the next try's reason. Its exit reads them through c.lines, this array until the
+    // next try begins.
+    const lines: string[] = [];
+    c.lines = lines;
     c.progress = null;
     let child: ChildProcess;
     try {
@@ -891,7 +1085,7 @@ export class StreamPipeline {
       // telling 'error': the same reconnect as a child that could not start (stream report section 7, proposal 5).
       c.pusher = null;
       c.consumer = null;
-      c.startedAt = Date.now();
+      // offAir keeps the attempts: a spawn that throws was never on air, onAirAt is null.
       const to = this.connections.length > 1 ? ` to ${c.name}` : '';
       this.log(
         'warn',
@@ -905,7 +1099,17 @@ export class StreamPipeline {
     belowNormal(child.pid);
     c.pusher = child;
     c.consumer = newConsumer();
-    c.startedAt = Date.now();
+    const place = this.connections.indexOf(c) + 1;
+    const attempt = c.attempts + 1;
+    this.watching((w) => {
+      w.tryStarted(c, child, place, attempt);
+    });
+    child.once('spawn', () => {
+      if (c.pusher === child)
+        this.watching((w) => {
+          w.trySpawned(c, child);
+        });
+    });
     const to = this.connections.length > 1 ? ` to ${c.name}` : '';
     this.log('info', `Connecting${to} (try ${c.attempts + 1})`);
     spawned.stdout?.resume();
@@ -914,7 +1118,11 @@ export class StreamPipeline {
         // A connection that has been replaced (or ended) no longer speaks for the stream.
         if (c.pusher !== child) return;
         c.progress = p;
+        this.watching((w) => {
+          w.tryProgress(c, child, p);
+        });
         if ((p.totalSize ?? 0) > 0 && c.live.state !== 'live') {
+          c.onAirAt = Date.now();
           c.live = {
             ...c.live,
             state: 'live',
@@ -930,8 +1138,8 @@ export class StreamPipeline {
       (line) => {
         this.hooks.connectionLine?.(line);
         const safe = redact(line, this.keys);
-        c.lines.push(safe);
-        if (c.lines.length > 20) c.lines.shift();
+        lines.push(safe);
+        if (lines.length > 20) lines.shift();
         this.log('warn', `[connection${to}] ${safe}`);
       },
     );
@@ -963,6 +1171,19 @@ export class StreamPipeline {
       }, WORDS_AFTER_EXIT_MS);
       child.once('close', reconnect);
     };
+    // Told to the stall watch first, while the child is still the place's own (the handlers below let it go).
+    child.on('error', (error: NodeJS.ErrnoException) => {
+      if (c.pusher === child)
+        this.watching((w) => {
+          w.tryEnded(c, child, error.code ?? null);
+        });
+    });
+    child.on('exit', (code, signal) => {
+      if (c.pusher === child)
+        this.watching((w) => {
+          w.tryEnded(c, child, code ?? signal);
+        });
+    });
     child.on('error', (error) => {
       if (c.pusher !== child) return;
       this.log('warn', `The connection${to} could not start: ${error.message}`);
@@ -971,11 +1192,12 @@ export class StreamPipeline {
     child.on('exit', gone);
   }
 
-  private scheduleReconnect(c: Connection): void {
-    if (Date.now() - c.startedAt > STEADY_MS) c.attempts = 0;
+  private scheduleReconnect(c: Connection, said?: string): void {
+    this.offAir(c);
+    c.planned = false;
     const wait = reconnectDelay(c.attempts);
     c.attempts++;
-    const reason = connectionMessage(c.lines, c.name);
+    const reason = said ?? connectionMessage(c.lines, c.name);
     const at = Date.now() + wait;
     c.live = {
       ...c.live,
@@ -991,9 +1213,44 @@ export class StreamPipeline {
     this.report();
     c.retryTimer = setTimeout(() => {
       c.live = { ...c.live, retryAt: null, message: `Connecting to ${c.name} again…` };
+      c.boundFrom = Date.now();
       this.connect(c);
       this.report();
     }, wait);
+  }
+
+  /**
+   * A place not on air PLACE_BOUND_MS after its try started (S02): that try is let go, as one an encoder started again
+   * is (reconnectForNewEncoder), and the place connects again through the usual reconnect, its waits and its count,
+   * saying why. Before its keyframe, no picture reached it (the Program sent none, or the encoder gave none); after,
+   * it did not open, unless its FFmpeg has said why. FFmpeg itself lets a quiet place go first (-rw_timeout, 10 s).
+   */
+  private bound(c: Connection): void {
+    const child = c.pusher;
+    if (!child) return;
+    const pictured = c.consumer?.started ?? false;
+    // Told to the stall watch while the child is still the place's own, as its exit would be.
+    this.watching((w) => {
+      w.tryEnded(c, child, null);
+    });
+    c.pusher = null;
+    c.consumer = null;
+    this.letGo(child, FINISH_MS);
+    const said = connectionMessage(c.lines, c.name);
+    this.scheduleReconnect(
+      c,
+      !pictured
+        ? `No picture reached the connection to ${c.name}.`
+        : said === connectionMessage([], c.name)
+          ? `The connection to ${c.name} did not open.`
+          : said,
+    );
+  }
+
+  /** Its try is no longer on air: on air longer than STEADY_MS, it counted as working; the waits start again (S02 B1). */
+  private offAir(c: Connection): void {
+    if (c.onAirAt !== null && Date.now() - c.onAirAt > STEADY_MS) c.attempts = 0;
+    c.onAirAt = null;
   }
 
   /** A place's connection ends (no reconnecting): its pusher finishes and goes. */
@@ -1003,12 +1260,7 @@ export class StreamPipeline {
     const child = c.pusher;
     c.pusher = null;
     c.consumer = null;
-    if (child) {
-      child.stdin?.end();
-      setTimeout(() => {
-        child.kill();
-      }, 3000).unref();
-    }
+    if (child) this.letGo(child, FINISH_MS);
   }
 
   endLive(): void {
@@ -1024,6 +1276,17 @@ export class StreamPipeline {
   /** Neither on air nor recording: the sound's quiet count starts afresh next time (No sound). */
   private quietIfIdle(): void {
     if (this.connections.length === 0 && this.recording.state === 'off') this.meter.reset();
+  }
+
+  /**
+   * S17 (the lead's ruling A): the stream is reconnecting only because the Program changed size, at every place that
+   * is reconnecting. Only error reports read it (no incident); the words, the badge and Events out are as they were.
+   */
+  private withPlanned(live: WorkerLive): WorkerLive {
+    const reconnecting = this.connections.filter((c) => c.live.state === 'reconnecting');
+    return live.state === 'reconnecting' && reconnecting.every((c) => c.planned)
+      ? { ...live, planned: true }
+      : live;
   }
 
   /** A live status without the keys in its words. */
@@ -1083,6 +1346,32 @@ export class StreamPipeline {
   // ---- every second ------------------------------------------------------------------------
 
   private tick(): void {
+    this.watching((w) => {
+      w.tick(
+        this.connections.map((c, i) => ({
+          key: c,
+          place: i + 1,
+          child: c.pusher,
+          retryAt: c.retryTimer ? c.live.retryAt : null,
+          queued: backlog(c.pusher?.stdin),
+        })),
+        {
+          running: this.encodeProcess !== null,
+          queued: backlog(this.encodeProcess?.stdin),
+          dropped: this.dropped + (this.encodeProgress?.dropFrames ?? 0),
+        },
+      );
+    });
+    // An encoder that gives nothing while given pictures starts again (./encoder-watch.ts): never while neither the
+    // stream nor the recording is on (quietIfIdle), nor while the worker stops.
+    const wanted =
+      this.encodeProcess !== null &&
+      !this.stopping &&
+      (this.connections.length > 0 || this.recording.state !== 'off');
+    if (this.encoderWatch?.tick(wanted)) this.restartEncoder();
+    // A place not on air PLACE_BOUND_MS after its try started connects again (S02).
+    for (const c of [...this.connections])
+      if (c.pusher && c.live.state !== 'live' && Date.now() - c.boundFrom >= PLACE_BOUND_MS) this.bound(c);
     // Each connection's health, from FFmpeg's progress and what is waiting to go out.
     for (const c of this.connections) {
       if (c.live.state !== 'live' || !c.pusher) continue;
@@ -1118,8 +1407,18 @@ export class StreamPipeline {
     this.report();
   }
 
-  /** Stop everything (the worker then exits). */
+  /** The computer woke from sleep (the main process's powerMonitor 'resume'): the encoder watchdog waits afresh. */
+  resumed(): void {
+    this.encoderWatch?.resumed();
+  }
+
+  /**
+   * Stop everything (the worker then exits, once allGone() settles). Every FFmpeg is let go: the encoder and the
+   * connections may finish until STOP_TERM_MS, then are asked to end, and are killed at STOP_KILL_MS; one already asked
+   * to end (what it writes reaches nobody) is killed at once (robust27 R27-1).
+   */
   stop(): void {
+    if (this.stopped) return;
     this.stopping = true;
     this.endLive();
     this.stopRecording();
@@ -1127,11 +1426,36 @@ export class StreamPipeline {
     if (this.statusTimer) clearInterval(this.statusTimer);
     const child = this.encodeProcess;
     this.encodeProcess = null;
-    child?.stdin.end();
-    if (child)
-      setTimeout(() => {
-        child.kill();
-      }, 3000).unref();
+    if (child) this.letGo(child, STOP_TERM_MS);
+    for (const [kept, { asked }] of this.letGone) if (asked) kept.kill('SIGKILL');
+    setTimeout(() => {
+      for (const { ask } of this.letGone.values()) ask();
+    }, STOP_TERM_MS).unref();
+    setTimeout(() => {
+      for (const kept of this.letGone.keys()) kept.kill('SIGKILL');
+    }, STOP_KILL_MS).unref();
+    const children = new Promise<void>((resolve) => {
+      this.lastGone = resolve;
+      if (this.letGone.size === 0) resolve();
+    });
+    // Every recording file ended (this one, by stopRecording above, and parts ended before) closes first.
+    const files = [...this.endingFiles].map(
+      (out) =>
+        new Promise<void>((resolve) => {
+          out.once('close', () => {
+            resolve();
+          });
+        }),
+    );
+    this.stopped = Promise.all([children, ...files]).then(() => undefined);
+  }
+
+  /**
+   * After stop(): settles once every FFmpeg the pipeline started has gone (exited, or killed and exited) and every
+   * recording file it ended has closed. worker.ts exits the worker then, or at STOP_EXIT_MS whatever happens.
+   */
+  allGone(): Promise<void> {
+    return this.stopped ?? Promise.resolve();
   }
 
   /** The encoder in use (for the main process to remember). */

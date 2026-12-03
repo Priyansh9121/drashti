@@ -7,16 +7,6 @@ export interface Address {
 }
 export type Resolve = (host: string) => Promise<Address[]>;
 export const resolveAddresses: Resolve = (host) => lookup(host, { all: true, verbatim: true });
-export interface Authority {
-  origin: string;
-  addresses: Address[];
-}
-export interface PinnedTarget {
-  url: URL;
-  addresses: Address[];
-  ip: string;
-  family: 4 | 6;
-}
 
 const special = new BlockList();
 for (const [ip, prefix] of [
@@ -59,54 +49,6 @@ export function publicAddress(address: string): boolean {
     return publicAddress(`${hi >> 8}.${hi & 255}.${lo >> 8}.${lo & 255}`);
   }
   return globalV6.check(normalized, 'ipv6') && !special.check(normalized, 'ipv6');
-}
-
-export function webUrl(raw: string): URL {
-  const url = new URL(raw);
-  if (!['http:', 'https:'].includes(url.protocol) || url.username || url.password)
-    throw new Error('Refused web destination');
-  return url;
-}
-
-async function addresses(url: URL, resolve: Resolve): Promise<Address[]> {
-  const host = url.hostname.replace(/^\[|\]$/gu, '');
-  const family = isIP(host);
-  const found = family ? [{ address: host, family }] : await resolve(host);
-  if (!found.length || found.some((a) => !isIP(a.address) || isIP(a.address) !== a.family))
-    throw new Error('No valid destination');
-  return found;
-}
-
-/** The operator authorizes this exact origin and its initial DNS answers, never a later rebind. */
-export async function authorize(raw: string, resolve: Resolve = resolveAddresses): Promise<Authority> {
-  const url = webUrl(raw);
-  return { origin: url.origin, addresses: await addresses(url, resolve) };
-}
-
-export class OutboundPolicy {
-  constructor(
-    readonly authority: Authority,
-    private readonly guard = false,
-    private readonly resolve: Resolve = resolveAddresses,
-  ) {}
-
-  async target(raw: string): Promise<PinnedTarget> {
-    const url = webUrl(raw);
-    const mine = url.origin === this.authority.origin;
-    const found = mine ? this.authority.addresses : await addresses(url, this.resolve);
-    // Test traffic stays on loopback even when a fake hostname looks public.
-    if (this.guard && found.some((a) => a.address !== '127.0.0.1' && a.address !== '::1'))
-      throw new Error('Test guard');
-    if (!mine && found.some((a) => !publicAddress(a.address))) throw new Error('Refused private destination');
-    const first = found[0];
-    if (!first || !isIP(first.address)) throw new Error('No destination');
-    return {
-      url,
-      ip: first.address,
-      family: first.family === 6 ? 6 : 4,
-      addresses: found.map((a) => ({ ...a })),
-    };
-  }
 }
 
 /** A deadline includes DNS and injected transports, even if they cannot themselves be cancelled. */

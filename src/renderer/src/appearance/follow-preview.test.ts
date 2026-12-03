@@ -105,6 +105,19 @@ describe('the Appearance window: Follow the computer’s picture', () => {
     }
   });
 
+  it('keeps each Depth column an edge in forced colours, where the system drops its fill and its shadow', () => {
+    // Follow's two pictures and every built-in choice's card (AppearanceDialog draws each in Depth): in a Windows
+    // contrast theme a column's panel colour becomes the Canvas and its shadow none, so an edge is all that draws it.
+    const cards = BUILT_IN.map((appearance) =>
+      tags(renderToStaticMarkup(createElement(AppearancePreview, { appearance, depth: true }))),
+    );
+    for (const [n, picture] of [...pictures(), ...cards].entries())
+      for (const zone of ['left', 'middle', 'right'] as const)
+        expect(classes(part(picture, zone)), `picture ${String(n)}: ${zone}`).toContain(
+          'forced-colors:border',
+        );
+  });
+
   it('keeps the measured LIVE frame/ring and contains no gradients, blurred shadows or motion', () => {
     for (const [picture, appearance] of [
       [pictures()[0] ?? [], BLACK],
@@ -241,9 +254,9 @@ describe('prepared Depth previews: existing depth field can activate every palet
   );
 
   it.each([BLACK, BUILT_IN.find((a) => a.id === 'dhaja') ?? BLACK, PURE_WHITE])(
-    '$name: prepared Follow rendering uses the same palette structure when explicitly enabled',
+    '$name: prepared Follow rendering uses the same palette structure',
     (appearance) => {
-      const props = { appearance, palette: true };
+      const props = { appearance };
       const picture = tags(renderToStaticMarkup(createElement(DepthPreview, props)));
       expect(picture[0]?.attrs['data-look']).toBe('depth');
       expect(styleOf(picture[0])['background']).toBe(appearance.colours.ink);

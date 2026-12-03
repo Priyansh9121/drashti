@@ -26,7 +26,8 @@ export function readRole(userData: string): DrashtiRole | null {
 
 export function writeRole(userData: string, role: DrashtiRole): void {
   const file = join(userData, FILE);
-  writeFileSync(`${file}.writing`, JSON.stringify({ role }, null, 2));
+  // On the disk before the move: a power cut leaves the old file or the whole new one (pairsafe27 SHOULD-5).
+  writeFileSync(`${file}.writing`, JSON.stringify({ role }, null, 2), { flush: true });
   renameSync(`${file}.writing`, file);
 }
 

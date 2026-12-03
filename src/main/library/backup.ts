@@ -143,13 +143,21 @@ export function readManifest(folder: string): string[] | null {
 }
 
 /**
+ * The name of a copy openDatabase keeps before upgrading a library (drashti.sqlite.v<N>.bak), N the version it holds:
+ * one rule for Restore and for its removal once the update is known good (library/upgrade-copies.ts). Written out as
+ * private-files.test.ts pins it, beside the start's narrowing (private-files.ts UPGRADE_COPY).
+ */
+export const UPGRADE_COPY = /^drashti\.sqlite\.v\d+\.bak$/u;
+
+/**
  * The copies openDatabase keeps before upgrading a library (drashti.sqlite.v<N>.bak). They
- * belong to the library beside them, and one already there stops the next upgrade making
- * its own, so they move with their library.
+ * belong to the library beside them: the next upgrade keeps one made since the library last
+ * changed, and replaces an older one with the library as it finds it. So they move with
+ * their library.
  */
 function upgradeCopies(dir: string): string[] {
   try {
-    return readdirSync(dir).filter((name) => /^drashti\.sqlite\.v\d+\.bak$/u.test(name));
+    return readdirSync(dir).filter((name) => UPGRADE_COPY.test(name));
   } catch {
     return [];
   }
@@ -166,6 +174,15 @@ function freshFolder(parent: string, name: string): string {
 
 const errorCode = (error: unknown): string | undefined =>
   error instanceof Error && 'code' in error && typeof error.code === 'string' ? error.code : undefined;
+
+/** What is at `path` itself (a link as a link, not what it leads to), or null when nothing is. */
+function itself(path: string) {
+  try {
+    return lstatSync(path);
+  } catch {
+    return null;
+  }
+}
 
 /**
  * A media folder's folders that a backup leaves out: conversions going on (not the library's yet) and
@@ -433,14 +450,17 @@ export function checkBackup(folder: string, latestSchema: number): BackupCheck {
   if (media && !pool && !existsSync(join(folder, MEDIA)))
     return { ok: false, code: 'unfinished', message: 'The backup’s media is missing.' };
   const root = pool?.dir ?? join(folder, MEDIA);
-  // Its Media folder (or the shared pool) is really where the backup is, not a link to another place (PATH-2).
+  // Its Media folder (or the shared pool) is really where the backup is, not a link to another place (PATH-2). One
+  // that is not there at all is missing, not a link (N16).
   if ((media || note.originals) && !realPlace(pool ? dirname(folder) : folder, root)?.inside)
-    return {
-      ok: false,
-      code: 'unfinished',
-      message:
-        'That backup’s Media folder leads outside the backup (it is a link to another place), so it cannot be restored.',
-    };
+    return itself(root)
+      ? {
+          ok: false,
+          code: 'unfinished',
+          message:
+            'That backup’s Media folder leads outside the backup (it is a link to another place), so it cannot be restored.',
+        }
+      : { ok: false, code: 'unfinished', message: 'The backup’s media is missing.' };
   if (note.originals && !originalsPresent(root, note.originals))
     return {
       ok: false,
@@ -486,6 +506,21 @@ const reason = (error: unknown) => {
     return 'an original document (a PDF or PowerPoint file kept for editing) is damaged';
   return code ?? 'an unexpected error';
 };
+
+/**
+ * Why a file a scheduled backup lists is not taken from its shared media pool (security PATH-2), in words that tell a
+ * missing file, a folder and a link apart (N16). Asked only once the copy has refused it, so a plain file there is one
+ * reached through a linked folder.
+ */
+export function poolRefusal(dir: string, file: string): string {
+  const what = itself(join(dir, file));
+  if (!what) return `The backup’s shared media is missing a file it lists: ${file}`;
+  if (what.isSymbolicLink()) return `The backup’s shared media holds a link, not a file: ${file}`;
+  if (what.isDirectory()) return `The backup’s shared media holds a folder, not a file: ${file}`;
+  if (what.isFile())
+    return `The backup’s shared media reaches a file through a link to another place: ${file}`;
+  return `The backup’s shared media holds something other than a file: ${file}`;
+}
 
 /**
  * At start, before the library opens: carry out a restore that was asked
@@ -542,7 +577,7 @@ export function applyPendingRestore(
         // Only a plain file really in the pool: never a link to a file of the computer's (security PATH-2).
         const source = join(check.pool.dir, file);
         if (!realPlace(check.pool.dir, source)?.inside || !lstatSync(source).isFile())
-          throw new Error(`The backup’s shared media holds a link, not a file: ${file}`);
+          throw new Error(poolRefusal(check.pool.dir, file));
         mkdirSync(dirname(join(incomingMedia, file)), { recursive: true });
         copyFileSync(source, join(incomingMedia, file));
       }
@@ -578,6 +613,21 @@ export function applyPendingRestore(
       if (absent.length) notKept = namedOriginals(current, absent);
     }
     copyFileSync(join(from, LIBRARY_FILE), incomingDb);
+    // The kept copy's note before anything moves (pairsafe27 PS5): stopped at any step below, the library from before
+    // is still live, or a finished backup Drashti restores from. Its media is the Media folder that moves there next.
+    const keptOriginals =
+      previousOriginals && notKept.length ? heldOriginals(previousOriginals, notKept) : previousOriginals;
+    writeFileSync(
+      join(keptIn, NOTE),
+      noteText({
+        app: options.app,
+        schema: options.schema,
+        createdAt: options.now.toISOString(),
+        media: check.media && existsSync(mediaDir),
+        ...(keptOriginals ? { originals: keptOriginals } : {}),
+        ...(notKept.length ? { originalsLeftOut: notKept } : {}),
+      }),
+    );
   } catch (error) {
     cleanUp();
     rmSync(keptIn, { recursive: true, force: true });
@@ -644,6 +694,15 @@ export function applyPendingRestore(
     } catch {
       // Nothing more to try.
     }
+    // The kept copy's note says what is in it (reviewer27's NIT-1): undone, the Media folder from before is back in
+    // place, not in the copy.
+    try {
+      const written = readNote(keptIn);
+      if (written?.media && !existsSync(join(keptIn, MEDIA)))
+        writeFileSync(join(keptIn, NOTE), noteText({ ...written, media: false }));
+    } catch {
+      // As written: Drashti refuses a copy that lacks the media its note claims.
+    }
     cleanUp();
     return {
       restored: false,
@@ -651,19 +710,6 @@ export function applyPendingRestore(
       message: `The library was not restored completely (${reason(error)}). The library from before is kept in Backups/${basename(keptIn)} in Drashti’s data folder.`,
     };
   }
-  const keptOriginals =
-    previousOriginals && notKept.length ? heldOriginals(previousOriginals, notKept) : previousOriginals;
-  writeFileSync(
-    join(keptIn, NOTE),
-    noteText({
-      app: options.app,
-      schema: options.schema,
-      createdAt: options.now.toISOString(),
-      media: check.media && existsSync(join(keptIn, MEDIA)),
-      ...(keptOriginals ? { originals: keptOriginals } : {}),
-      ...(notKept.length ? { originalsLeftOut: notKept } : {}),
-    }),
-  );
   cleanUp();
   return {
     restored: true,

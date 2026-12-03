@@ -1,5 +1,5 @@
 import { mkdir, rename } from 'node:fs/promises';
-import { basename, dirname, extname, isAbsolute, join, resolve } from 'node:path';
+import { basename, dirname, extname, isAbsolute, join, relative, resolve } from 'node:path';
 import type { DeckMedia, DeckSlide, DeckStep } from '../../../shared/deck';
 import type { ImportIssue } from '../../../shared/import';
 import type { MediaElement, SlideElement } from '../../../shared/model';
@@ -13,11 +13,13 @@ import { mediaRef } from '../model';
 import type { PptxDeck, PptxSlide } from '../pictures';
 import { withZip, writeEntry } from '../zip';
 import { fileNameOf, isNetworkPath, pathFromReference } from '../media-resolver';
+import { isAutomountPath } from './links';
 import { realPlaceAsync } from '../../media/contained';
 import type { BakedDeck, BakeFailure, KeynoteMedia } from './bake';
 import { MAX_OFFSET_MS } from './cut';
 import { type Baker, movieChoice } from './plan';
 import { type PptxMedia, stepOfGroup } from './pptx-deck';
+import { type FreeBytes, removeTaken, roomFor } from './parts-room';
 
 /*
  * A deck shown as it was, as the import writes it (Session 54, C2): one slide per shown slide, holding ONE picture
@@ -44,43 +46,74 @@ interface Taken {
   durationMs: number | null;
 }
 
-/** The parts of a deck, taken out into `dir` under readable names: each part once. */
+/**
+ * The parts of a deck, taken out into `dir` under readable names: each part once. Only with room for them all,
+ * beside the 2 GB kept free, and nothing left half done when it fails (security PATH-5: ./parts-room.ts).
+ * `fileName` is the operator's own file, which a refusal names; `deckFile` may be a copy of it.
+ */
 export async function takeParts(
   deckFile: string,
   wanted: ReadonlyMap<string, string>,
   dir: string,
+  options: { fileName: string; freeBytes?: FreeBytes },
 ): Promise<Map<string, string>> {
   await mkdir(dir, { recursive: true });
   const out = new Map<string, string>();
   const used = new Set<string>();
-  await withZip(deckFile, async (entries, fh) => {
-    for (const entry of entries) {
-      const name = wanted.get(entry.name);
-      if (name === undefined || entry.isDirectory) continue;
-      // Each its own name in the folder (two videos may be called alike).
-      let file = name;
-      for (let n = 2; used.has(file.toLowerCase()); n++)
-        file = `${basename(name, extname(name))} ${String(n)}${extname(name)}`;
-      used.add(file.toLowerCase());
-      const target = join(dir, file);
-      await writeEntry(fh, entry, target);
-      out.set(entry.name, target);
-    }
-  });
+  const written: string[] = [];
+  try {
+    await withZip(deckFile, async (entries, fh) => {
+      const taking = entries.filter((entry) => !entry.isDirectory && wanted.has(entry.name));
+      // Each part stops at the size the deck gives it, so these sizes are all it can write.
+      let left = taking.reduce((sum, entry) => sum + entry.size, 0);
+      for (const entry of taking) {
+        const name = wanted.get(entry.name) ?? entry.name;
+        // Each its own name in the folder (two videos may be called alike).
+        let file = name;
+        for (let n = 2; used.has(file.toLowerCase()); n++)
+          file = `${basename(name, extname(name))} ${String(n)}${extname(name)}`;
+        used.add(file.toLowerCase());
+        // Room for this part and the rest: before the first, before a byte is written; before each after it, as
+        // something else may be filling the disk meanwhile.
+        roomFor(options.fileName, left, dir, options.freeBytes);
+        const target = join(dir, file);
+        written.push(target);
+        await writeEntry(fh, entry, target);
+        out.set(entry.name, target);
+        left -= entry.size;
+      }
+    });
+  } catch (error) {
+    await removeTaken(written);
+    throw error;
+  }
   return out;
 }
 
-/** A name for a file that is safe on every disk, from a shape's name and the part's own extension. */
+/**
+ * Windows' devices (links/names.ts RESERVED): a file named one, in any case, whatever follows its first dot and with any
+ * spaces before that dot, is the device and not a file (a deck's video written to "CON.mp4" goes to the console).
+ */
+const DEVICE = /^(?:con|prn|aux|nul|com[0-9¹²³]|lpt[0-9¹²³]) *(?:\.|$)/iu;
+
+/**
+ * A name for a file that is safe on every disk, from a shape's name and the part's own extension. The fallback (the
+ * operator's deck's name and the part's kind) is made safe and cut the same way, for a shape's name may clean to
+ * nothing ("?"), and a deck's name may be long (hardening's NIT-1 on deckcap-names). The extension is kept as Drashti
+ * keeps one (MEDIA_EXT_PATTERN): its letters and digits up to the first other character, at most 8, ".bin" when none.
+ * A part is named as the deck's zip likes, so ".mp4:x" would be a hidden stream on Windows (hardening, deckcap-long).
+ * A name that is one of Windows' devices before its first dot (DEVICE) gets "_" before it (codex win27 WIN27-1).
+ */
 function fileName(label: string, part: string, fallback: string): string {
-  const ext = extname(part) || '.bin';
-  const base = cutText(
-    (label || fallback)
+  const ext = `.${/^[A-Za-z0-9]{1,8}/u.exec(extname(part).slice(1))?.[0] ?? 'bin'}`;
+  const safe = (text: string) => {
+    const clean = text
       .replace(/[\\/:*?"<>|]|\p{Cc}/gu, ' ')
       .replace(/\s+/gu, ' ')
-      .trim(),
-    80,
-  );
-  const named = base === '' ? fallback : base;
+      .trim();
+    return cutText(DEVICE.test(clean) ? `_${clean}` : clean, 80);
+  };
+  const named = safe(label) || safe(fallback);
   return named.toLowerCase().endsWith(ext.toLowerCase()) ? named : `${named}${ext}`;
 }
 
@@ -142,12 +175,22 @@ export async function followLink(link: string, deckDir: string): Promise<string>
   // A link to another computer is never looked at (security PATH-3).
   if (isNetworkPath(named)) return join(deckDir, fileNameOf(link));
   const full = isAbsolute(named) ? named : resolve(deckDir, named);
+  // Nor is one in a folder macOS mounts from another computer when it is opened (security PATH-4, review2 N05), unless
+  // it is inside the deck's own folder: that is on a mount the person already opened (rmaudit SHOULD-1).
+  const within = relative(deckDir, full);
+  const leaves = within === '' || within.split(/[\\/]/u)[0] === '..' || isAbsolute(within);
+  if (leaves && isAutomountPath(full)) return join(deckDir, fileNameOf(link));
   const place = await realPlaceAsync(deckDir, full);
   return place?.inside ? place.path : join(deckDir, fileNameOf(link));
 }
 
 async function takeMedia(
   deckFile: string,
+  /**
+   * The operator's own file's name: a refusal for room names it (review3 S1), and a part with no name of its own is
+   * named after it, never after the copy read (its stored name, keynote.pptx).
+   */
+  ownName: string,
   /** The deck's own folder (the operator's file's, not a copy's): links are followed only inside it. */
   deckDir: string,
   slides: readonly PptxSlide[],
@@ -156,7 +199,7 @@ async function takeMedia(
   ffmpeg: string | null,
 ): Promise<{ media: Map<string, Taken>; posters: Map<string, string>; sounds: Map<string, string> }> {
   const wanted = new Map<string, string>();
-  const deckName = nameFromFile(basename(deckFile));
+  const deckName = nameFromFile(ownName);
   for (const index of shown) {
     const deck = slides[index]?.deck;
     if (!deck) continue;
@@ -173,7 +216,10 @@ async function takeMedia(
     if (sound && !wanted.has(sound))
       wanted.set(sound, fileName(`${deckName} transition sound`, sound, 'transition sound'));
   }
-  const taken = wanted.size > 0 ? await takeParts(deckFile, wanted, dir) : new Map<string, string>();
+  const taken =
+    wanted.size > 0
+      ? await takeParts(deckFile, wanted, dir, { fileName: ownName })
+      : new Map<string, string>();
   const media = new Map<string, Taken>();
   for (const index of shown)
     for (const m of slides[index]?.deck?.media ?? []) {
@@ -335,6 +381,7 @@ export async function bakedPresentation(
   const choice = baked.choice ?? null;
   const { media, posters, sounds } = await takeMedia(
     baked.deckFile,
+    basename(fileName),
     deckDir,
     deck.slides,
     shown,
@@ -920,7 +967,15 @@ export async function addNativeDeckMedia(
     })
   )
     return;
-  const { media, posters, sounds } = await takeMedia(deckFile, deckDir, deck.slides, active, work, ffmpeg);
+  const { media, posters, sounds } = await takeMedia(
+    deckFile,
+    basename(sourcePath),
+    deckDir,
+    deck.slides,
+    active,
+    work,
+    ffmpeg,
+  );
   const refs = new MediaRefs(parsed.media);
   for (const [n, index] of indices.entries()) {
     const slide = slides[n];
@@ -985,7 +1040,15 @@ export async function addDeckMedia(
   const shown = deck.slides.flatMap((s, i) => (s.hidden ? [] : [i]));
   const slides = parsed.groups.flatMap((g) => g.slides);
   if (slides.length !== shown.length) return { videos: 0, cued: 0, left: 0, unmatched: deckMediaCount(deck) };
-  const { media } = await takeMedia(deckFile, deckDir, deck.slides, shown, join(work, 'media'), ffmpeg);
+  const { media } = await takeMedia(
+    deckFile,
+    basename(sourcePath),
+    deckDir,
+    deck.slides,
+    shown,
+    join(work, 'media'),
+    ffmpeg,
+  );
   let videos = 0;
   let cued = 0;
   let left = 0;
@@ -1069,10 +1132,18 @@ export function deckMediaCount(deck: PptxDeck): number {
   return deck.slides.reduce((n, s) => n + (s.hidden ? 0 : (s.deck?.media.length ?? 0)), 0);
 }
 
-/** The deck's videos and sounds as files of their own (a computer with neither PowerPoint nor Keynote). */
-export async function deckMediaFiles(deckFile: string, deck: PptxDeck, dir: string): Promise<string[]> {
+/**
+ * The deck's videos and sounds as files of their own (a computer with neither PowerPoint nor Keynote). `fileName` is
+ * the operator's own file, which a refusal for room names.
+ */
+export async function deckMediaFiles(
+  deckFile: string,
+  deck: PptxDeck,
+  dir: string,
+  fileName: string,
+): Promise<string[]> {
   const shown = deck.slides.flatMap((s, i) => (s.hidden ? [] : [i]));
   // Taken out of the deck only: a link is never followed here.
-  const { media } = await takeMedia(deckFile, dir, deck.slides, shown, dir, null);
+  const { media } = await takeMedia(deckFile, fileName, dir, deck.slides, shown, dir, null);
   return [...media.values()].map((m) => m.path).filter((p) => dirname(p) === dir);
 }

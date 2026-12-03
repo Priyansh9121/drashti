@@ -56,4 +56,15 @@ describe('structural integration readiness follows conditions', () => {
     );
     expect(probe).not.toMatch(/\b(?:letTimePass|waitForTimeout)\b/u);
   });
+
+  // Review N4 of s60-motion: a fixed 500 ms before stopping the first-use trace stood in for the last transition's
+  // paint. A slower runner could stop the trace before that paint, and a first-use pipeline made in it would be missed.
+  it('ends every motionpanels trace on a condition, never on elapsed time', () => {
+    const traced = spec
+      .split('await startTrace(app);')
+      .slice(1)
+      .map((after) => after.split('stopTrace(app,')[0] ?? '');
+    expect(traced).toHaveLength(2);
+    for (const stretch of traced) expect(stretch).not.toMatch(/\b(?:letTimePass|waitForTimeout)\b/u);
+  });
 });

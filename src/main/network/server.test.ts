@@ -1581,6 +1581,85 @@ it('waits for a served page file to close before shutdown completes', async () =
   }
 });
 
+// A phone that stops reading a preview part way (it scrolled on, its Wi-Fi dropped) must not leave the file
+// open for as long as Drashti runs (alpha.27 pipeclose; n-splitter-fd-sweep.md finding 9). Its sibling, a
+// page file, already lets go (served page files, above).
+it('lets go of a preview’s file when the phone stops reading it part way', async () => {
+  const { port, host, server: network } = await start();
+  host.mediaSource = () => Promise.resolve({ path: join(dir, 'placeholder.jpg'), kind: 'image' as const });
+  // The preview made already (FFmpeg would make it; the tests have none), and its file never all read.
+  const previews = Reflect.get(network, 'previews') as { get: () => Promise<string | null> };
+  vi.spyOn(previews, 'get').mockResolvedValue(join(dir, 'placeholder-preview.jpg'));
+  const file = new PassThrough();
+  vi.mocked(createReadStream).mockReturnValueOnce(file as unknown as ReturnType<typeof createReadStream>);
+  file.write(Buffer.alloc(1024, 0x5a));
+  const status = await new Promise<number | undefined>((resolve, reject) => {
+    const req = request(
+      {
+        host: '127.0.0.1',
+        port,
+        path: '/api/v1/media/placeholder-media/preview',
+        headers: { Host: `127.0.0.1:${String(port)}`, ...bearer(REMOTE_TOKEN) },
+      },
+      (res) => {
+        // The phone stops reading after its first part.
+        res.destroy();
+        resolve(res.statusCode);
+      },
+    );
+    req.on('error', reject);
+    req.end();
+  });
+  expect(status).toBe(200);
+  try {
+    await vi.waitFor(() => {
+      expect(file.destroyed).toBe(true);
+    });
+  } finally {
+    file.destroy();
+  }
+});
+
+// The phone may go away while its preview is still being made (FFmpeg takes its time). Then there is no one
+// to send it to, and the file must not be opened: its answer's close has passed already (hardening's review
+// of pipeclose, SHOULD-1).
+it('opens no preview file for a phone that went away while the preview was made', async () => {
+  const { port, host, server: network } = await start();
+  host.mediaSource = () => Promise.resolve({ path: join(dir, 'placeholder.jpg'), kind: 'image' as const });
+  const preview = join(dir, 'placeholder-preview.jpg');
+  const previews = Reflect.get(network, 'previews') as { get: () => Promise<string | null> };
+  const made: { asked?: () => void; done?: (file: string) => void } = {};
+  const asked = new Promise<void>((resolve) => {
+    made.asked = resolve;
+  });
+  vi.spyOn(previews, 'get').mockImplementation(() => {
+    made.asked?.();
+    return new Promise<string>((resolve) => {
+      made.done = resolve;
+    });
+  });
+  const listener = Reflect.get(network, 'server') as Server;
+  const accepted = new Promise<Socket>((resolve) => listener.once('connection', resolve));
+  const req = request({
+    host: '127.0.0.1',
+    port,
+    path: '/api/v1/media/placeholder-media/preview',
+    headers: { Host: `127.0.0.1:${String(port)}`, ...bearer(REMOTE_TOKEN) },
+  });
+  req.on('error', () => undefined);
+  req.end();
+  const socket = await accepted;
+  const gone = new Promise<void>((resolve) => socket.once('close', () => resolve()));
+  await asked;
+  // The phone goes away while the preview is made, and the server sees it go.
+  req.destroy();
+  await gone;
+  made.done?.(preview);
+  // The server's answer to a made preview runs before anything later in this turn.
+  await new Promise((resolve) => setImmediate(resolve));
+  expect(vi.mocked(createReadStream).mock.calls.filter(([path]) => path === preview)).toEqual([]);
+});
+
 it.each([false, true])(
   'SECNET-01: malformed feed frames close only their sender (paired=%s)',
   async (paired) => {
