@@ -2,6 +2,7 @@ import { execFile, execFileSync } from 'node:child_process';
 import { existsSync, readFileSync, readlinkSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { z } from 'zod';
+import { SYSTEM_HELPERS, windowsRoot } from './helper-paths';
 import { powershellEnv, powershellPath, runPowerShell } from './powershell';
 
 /*
@@ -131,7 +132,7 @@ export async function processFacts(
     return parseWindows((await runPowerShell(windowsScript(ids), {}, 20_000)) ?? '');
   }
   const facts = parsePs(
-    await run('ps', ['-o', 'pid=,lstart=,comm=', '-p', ids.join(',')], {
+    await run(SYSTEM_HELPERS.ps, ['-o', 'pid=,lstart=,comm=', '-p', ids.join(',')], {
       ...process.env,
       LC_ALL: 'C',
       LANG: 'C',
@@ -180,7 +181,11 @@ export function processFactsNow(
       ),
     );
   const facts = parsePs(
-    said('ps', ['-o', 'pid=,lstart=,comm=', '-p', ids.join(',')], { ...process.env, LC_ALL: 'C', LANG: 'C' }),
+    said(SYSTEM_HELPERS.ps, ['-o', 'pid=,lstart=,comm=', '-p', ids.join(',')], {
+      ...process.env,
+      LC_ALL: 'C',
+      LANG: 'C',
+    }),
   );
   if (platform === 'linux')
     for (const [pid, f] of facts)
@@ -221,7 +226,7 @@ export function showsWindowNow(
             { timeout: 20_000, windowsHide: true, env: powershellEnv(), encoding: 'utf8' },
           )
         : execFileSync(
-            'osascript',
+            SYSTEM_HELPERS.osascript,
             [
               '-l',
               'JavaScript',
@@ -246,7 +251,7 @@ export function showsWindowNow(
 export function stopProcess(entry: ChildEntry, platform: NodeJS.Platform = process.platform): void {
   if (platform === 'win32') {
     execFile(
-      join(process.env['SystemRoot'] ?? 'C:\\Windows', 'System32', 'taskkill.exe'),
+      join(windowsRoot(), 'System32', 'taskkill.exe'),
       ['/PID', String(entry.pid), '/T', '/F'],
       { windowsHide: true },
       () => undefined,
