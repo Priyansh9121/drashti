@@ -106,8 +106,8 @@ export function renameThroughLock(from: string, to: string): void {
   });
 }
 
-/** throughLock, off Main's thread. */
-async function throughLockLater(step: () => Promise<void>): Promise<void> {
+/** throughLock, off Main's thread (the day's chat; the remembered Wi-Fi details, F4: wifi-credential-store.ts). */
+export async function throughLockLater(step: () => Promise<void>): Promise<void> {
   for (const ms of LOCK_WAITS_MS) {
     try {
       await step();

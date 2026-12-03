@@ -1,10 +1,27 @@
 import { constants } from 'node:fs';
-import { chmod, lstat, mkdir, open, readdir, rename, unlink } from 'node:fs/promises';
+import {
+  chmod,
+  lstat,
+  mkdir,
+  open,
+  readdir,
+  rename as renameOnce,
+  unlink as unlinkOnce,
+} from 'node:fs/promises';
 import { join } from 'node:path';
 import { randomUUID } from 'node:crypto';
 import { protectWifiWindows } from './wifi-windows-acl';
 import type { SecureStorage } from '../stream/key-store';
 import { readWifiJoin, type WifiJoinResult } from '../../shared/wifi-qr';
+import { throughLockLater } from '../state-file';
+
+/*
+ * The details' every move into place and every removal (save, its temp cleanup, Forget) waits through a moment's
+ * Windows lock as a private save does (codex win27 WIN27-G5, privfiles27 F4; state-file.ts throughLockLater: 25, 50,
+ * 100 ms, off Main's thread), then its error stands. Any other error stands at once, and elsewhere nothing waits.
+ */
+const rename = (from: string, to: string) => throughLockLater(() => renameOnce(from, to));
+const unlink = (file: string) => throughLockLater(() => unlinkOnce(file));
 
 /** A sibling of the library, never within Media, backups, reports, the network previews or export collections. */
 export const WIFI_PRIVATE_DIR = 'wifi-join-private';
