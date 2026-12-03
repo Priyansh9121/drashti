@@ -33,8 +33,7 @@ const UPSERT =
 /** The note; null when there is none; 'unreadable' when one is there that cannot be read. */
 export function readUpgradeRecord(db: Db): UpgradeRecord | null | 'unreadable' {
   const row = db.prepare('SELECT value FROM app_meta WHERE key = ?').get(UPGRADE_RECORD_KEY) as
-    | { value: string }
-    | undefined;
+    { value: string } | undefined;
   if (!row) return null;
   try {
     const record = recordSchema.safeParse(JSON.parse(row.value));
