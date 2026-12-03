@@ -248,10 +248,14 @@ export class PhoneFiles {
         .get(kept) as { id: string; name: string } | undefined;
       if (row) return row;
     }
-    const name = freeName(this.deps.playlists, ADDED_FROM_PHONES);
-    const id = this.deps.playlists.createAtTop(name);
-    this.deps.settings.set(ADDED_PLAYLIST_SETTING, id);
-    return { id, name };
+    // Made and kept as the one together (pairsafe27 NIT-1): the setting refused, no playlist is left behind, so the
+    // next file makes one, not a second.
+    return this.deps.db.transaction(() => {
+      const name = freeName(this.deps.playlists, ADDED_FROM_PHONES);
+      const id = this.deps.playlists.createAtTop(name);
+      this.deps.settings.set(ADDED_PLAYLIST_SETTING, id);
+      return { id, name };
+    })();
   }
 
   /** Until the stream is off air and not recording (at once when it is). */
