@@ -120,6 +120,14 @@ export class ProxyService {
               : 'waiting',
         });
         entry.copySha = saved.copySha;
+        // X7: a ready copy whose row is gone is made again, as get() makes it at the video's first showing. Going back
+        // to alpha.25 means its database from before the upgrade, which never held a copy alpha.27 made, and alpha.25
+        // keeps no gate: without this, the idle scan would leave the entry out until the video was shown.
+        if (entry.snapshot.state === 'ready' && !this.copyThere(entry)) {
+          entry.snapshot.state = 'waiting';
+          entry.snapshot.readyMediaId = null;
+          entry.copySha = null;
+        }
         // A stopped entry says so after a restart too (N34 S2: one stopped once ready still holds its copy).
         if (saved.stopped)
           Object.assign(entry.snapshot, { note: null, message: saved.copySha ? STOPPED_READY : STOPPED });
