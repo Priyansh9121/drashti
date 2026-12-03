@@ -22,8 +22,9 @@ import { narrowPrivateFiles } from './private-files';
  * folder others can open lets them list what is in it and see when each changed. So Drashti makes node-link/ and
  * chat/ this user's only (0700), as the error reports already make theirs, and at each start one others or the group
  * can open is narrowed again: only a real folder, through its own open (a link is never followed, a file never
- * changed), never stopping the start, and never on Windows (the data folder's own permissions decide there). It says
- * nothing in the log: a new kind of line waits for the owner's words.
+ * changed), never stopping the start, and never on Windows (the data folder's own permissions decide there). The log
+ * says which secret's folder was narrowed, by its kind (the lead's words, 19:00 3 Dec), never a path or a user name;
+ * a folder already this user's only, not there, or not this user's to change is not said.
  */
 
 /** A folder's fchmod as Node does it (counted), or refused as for one this user does not own; and what is still open. */
@@ -65,6 +66,9 @@ afterEach(() => {
 
 const modeOf = (path: string) => (lstatSync(path).mode & 0o777).toString(8);
 const FOLDERS = ['node-link', 'chat', 'automatic-error-reports'];
+/** The line a narrowed folder gives, by its secret's kind. */
+const said = (kind: string) =>
+  `Private files: the folder of ${kind} could be opened by others on this computer; it is this user’s only again`;
 /** A folder as a start before F8 B left it, or a copy without its modes: others can open it. */
 function opened(name: string, mode = 0o755): string {
   const folder = join(dir, name);
@@ -108,7 +112,7 @@ describe.skipIf(process.platform === 'win32')(
       expect(modeOf(join(dir, 'chat'))).toBe('700');
     });
 
-    it('at each start, each one others or the group can open is narrowed (0755, 0750, 0705), saying nothing', () => {
+    it('at each start, each one others or the group can open is narrowed (0755, 0750, 0705), and said by its kind', () => {
       const folders = FOLDERS.map((name, i) => opened(name, [0o755, 0o750, 0o705][i]));
       const lines: string[] = [];
       expect(
@@ -116,15 +120,21 @@ describe.skipIf(process.platform === 'win32')(
         'files narrowed: none',
       ).toBe(0);
       expect(folders.map(modeOf)).toEqual(['700', '700', '700']);
-      expect(lines).toEqual([]);
+      expect(lines, 'each by its kind, never a path').toEqual([
+        said('Main’s identity for its nodes'),
+        said('automatic error reports'),
+        said('the day’s messages'),
+      ]);
       expect(disk.open.size, 'nothing left open').toBe(0);
     });
 
     it('one already this user’s only is left unchanged, and one not there is not made', () => {
       const folder = opened('node-link', 0o700);
-      narrowPrivateFiles(dir, () => undefined);
+      const lines: string[] = [];
+      narrowPrivateFiles(dir, (line) => lines.push(line));
       expect(modeOf(folder)).toBe('700');
       expect(disk.changed, 'never changed again').toBe(0);
+      expect(lines, 'nothing said').toEqual([]);
       expect(existsSync(join(dir, 'chat'))).toBe(false);
       expect(existsSync(join(dir, 'automatic-error-reports'))).toBe(false);
     });
@@ -134,9 +144,11 @@ describe.skipIf(process.platform === 'win32')(
       symlinkSync(elsewhere, join(dir, 'node-link'));
       writeFileSync(join(dir, 'chat'), 'placeholder words');
       chmodSync(join(dir, 'chat'), 0o644);
-      narrowPrivateFiles(dir, () => undefined);
+      const lines: string[] = [];
+      narrowPrivateFiles(dir, (line) => lines.push(line));
       expect(modeOf(elsewhere)).toBe('755');
       expect(modeOf(join(dir, 'chat'))).toBe('644');
+      expect(lines, 'nothing said').toEqual([]);
       expect(disk.open.size, 'nothing left open').toBe(0);
     });
 
@@ -149,7 +161,9 @@ describe.skipIf(process.platform === 'win32')(
       expect(narrowPrivateFiles(dir, (line) => lines.push(line))).toBe(1);
       expect(modeOf(folder)).toBe('755');
       expect(modeOf(join(folder, 'identity.json'))).toBe('600');
-      expect(lines).toHaveLength(1);
+      expect(lines, 'its file’s line alone: nothing said of the folder').toEqual([
+        'Private files: Main’s identity for its nodes could be read by others on this computer; it is this user’s only again',
+      ]);
       expect(disk.open.size, 'nothing left open').toBe(0);
     });
   },
