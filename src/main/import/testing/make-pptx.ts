@@ -15,6 +15,16 @@ export interface TestPptxSlide {
   hidden?: boolean;
   /** The words come in with a fade (an entrance animation). */
   animated?: boolean;
+  /** Moves on by itself after this long in the slide show (its transition's advTm; alpha.27 loop). */
+  advanceMs?: number;
+}
+
+/** How the slide show is set up (ppt/presProps.xml's p:showPr; alpha.27 loop): left out, the file has no show part. */
+export interface TestPptxShow {
+  /** Loop continuously until Esc. */
+  loop?: boolean;
+  /** Its useTimings, written only when given. */
+  useTimings?: boolean;
 }
 
 const NS =
@@ -53,19 +63,23 @@ export type TestPptxShape = '16:9' | '4:3';
 const WIDTH: Record<TestPptxShape, number> = { '16:9': 12192000, '4:3': 9144000 };
 
 function slideXml(slide: TestPptxSlide, shape: TestPptxShape): string {
-  return `${XML}<p:sld ${NS}${slide.hidden ? ' show="0"' : ''}><p:cSld><p:bg><p:bgPr><a:solidFill><a:srgbClr val="${slide.color}"/></a:solidFill><a:effectLst/></p:bgPr></p:bg><p:spTree>${GROUP}<p:sp><p:nvSpPr><p:cNvPr id="2" name="Placeholder words"/><p:cNvSpPr txBox="1"/><p:nvPr/></p:nvSpPr><p:spPr><a:xfrm><a:off x="914400" y="2743200"/><a:ext cx="${String(WIDTH[shape] - 2 * 914400)}" cy="1371600"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom></p:spPr><p:txBody><a:bodyPr/><a:lstStyle/><a:p><a:r><a:rPr lang="en-US" sz="4000" dirty="0"><a:solidFill><a:srgbClr val="FFFFFF"/></a:solidFill>${slide.font ? `<a:latin typeface="${escape(slide.font).replace(/"/gu, '&quot;')}"/>` : ''}</a:rPr><a:t>${escape(slide.text)}</a:t></a:r></a:p></p:txBody></p:sp></p:spTree></p:cSld><p:clrMapOvr><a:masterClrMapping/></p:clrMapOvr>${slide.animated ? FADE_IN : ''}</p:sld>`;
+  return `${XML}<p:sld ${NS}${slide.hidden ? ' show="0"' : ''}><p:cSld><p:bg><p:bgPr><a:solidFill><a:srgbClr val="${slide.color}"/></a:solidFill><a:effectLst/></p:bgPr></p:bg><p:spTree>${GROUP}<p:sp><p:nvSpPr><p:cNvPr id="2" name="Placeholder words"/><p:cNvSpPr txBox="1"/><p:nvPr/></p:nvSpPr><p:spPr><a:xfrm><a:off x="914400" y="2743200"/><a:ext cx="${String(WIDTH[shape] - 2 * 914400)}" cy="1371600"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom></p:spPr><p:txBody><a:bodyPr/><a:lstStyle/><a:p><a:r><a:rPr lang="en-US" sz="4000" dirty="0"><a:solidFill><a:srgbClr val="FFFFFF"/></a:solidFill>${slide.font ? `<a:latin typeface="${escape(slide.font).replace(/"/gu, '&quot;')}"/>` : ''}</a:rPr><a:t>${escape(slide.text)}</a:t></a:r></a:p></p:txBody></p:sp></p:spTree></p:cSld><p:clrMapOvr><a:masterClrMapping/></p:clrMapOvr>${slide.advanceMs === undefined ? '' : `<p:transition advTm="${String(slide.advanceMs)}"/>`}${slide.animated ? FADE_IN : ''}</p:sld>`;
 }
 
 function notesXml(notes: string): string {
   return `${XML}<p:notes ${NS}><p:cSld><p:spTree>${GROUP}<p:sp><p:nvSpPr><p:cNvPr id="2" name="Slide number"/><p:cNvSpPr><a:spLocks noGrp="1"/></p:cNvSpPr><p:nvPr><p:ph type="sldNum" sz="quarter" idx="5"/></p:nvPr></p:nvSpPr><p:spPr/><p:txBody><a:bodyPr/><a:lstStyle/><a:p><a:r><a:rPr lang="en-US"/><a:t>7</a:t></a:r></a:p></p:txBody></p:sp><p:sp><p:nvSpPr><p:cNvPr id="3" name="Notes"/><p:cNvSpPr><a:spLocks noGrp="1"/></p:cNvSpPr><p:nvPr><p:ph type="body" idx="1"/></p:nvPr></p:nvSpPr><p:spPr/><p:txBody><a:bodyPr/><a:lstStyle/>${paragraphs(notes)}</p:txBody></p:sp></p:spTree></p:cSld><p:clrMapOvr><a:masterClrMapping/></p:clrMapOvr></p:notes>`;
 }
 
-export function makeTestPptx(slides: readonly TestPptxSlide[], shape: TestPptxShape = '16:9'): Buffer {
+export function makeTestPptx(
+  slides: readonly TestPptxSlide[],
+  shape: TestPptxShape = '16:9',
+  show?: TestPptxShow,
+): Buffer {
   const n = slides.map((_, i) => i + 1);
   const files: { name: string; data: string }[] = [
     {
       name: '[Content_Types].xml',
-      data: `${XML}<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/ppt/presentation.xml" ContentType="application/vnd.openxmlformats-officedocument.presentationml.presentation.main+xml"/><Override PartName="/ppt/slideMasters/slideMaster1.xml" ContentType="application/vnd.openxmlformats-officedocument.presentationml.slideMaster+xml"/><Override PartName="/ppt/slideLayouts/slideLayout1.xml" ContentType="application/vnd.openxmlformats-officedocument.presentationml.slideLayout+xml"/><Override PartName="/ppt/notesMasters/notesMaster1.xml" ContentType="application/vnd.openxmlformats-officedocument.presentationml.notesMaster+xml"/><Override PartName="/ppt/theme/theme1.xml" ContentType="application/vnd.openxmlformats-officedocument.theme+xml"/><Override PartName="/ppt/theme/theme2.xml" ContentType="application/vnd.openxmlformats-officedocument.theme+xml"/>${n
+      data: `${XML}<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/ppt/presentation.xml" ContentType="application/vnd.openxmlformats-officedocument.presentationml.presentation.main+xml"/><Override PartName="/ppt/slideMasters/slideMaster1.xml" ContentType="application/vnd.openxmlformats-officedocument.presentationml.slideMaster+xml"/><Override PartName="/ppt/slideLayouts/slideLayout1.xml" ContentType="application/vnd.openxmlformats-officedocument.presentationml.slideLayout+xml"/><Override PartName="/ppt/notesMasters/notesMaster1.xml" ContentType="application/vnd.openxmlformats-officedocument.presentationml.notesMaster+xml"/><Override PartName="/ppt/theme/theme1.xml" ContentType="application/vnd.openxmlformats-officedocument.theme+xml"/><Override PartName="/ppt/theme/theme2.xml" ContentType="application/vnd.openxmlformats-officedocument.theme+xml"/>${show ? '<Override PartName="/ppt/presProps.xml" ContentType="application/vnd.openxmlformats-officedocument.presentationml.presProps+xml"/>' : ''}${n
         .map(
           (i) =>
             `<Override PartName="/ppt/slides/slide${String(i)}.xml" ContentType="application/vnd.openxmlformats-officedocument.presentationml.slide+xml"/><Override PartName="/ppt/notesSlides/notesSlide${String(i)}.xml" ContentType="application/vnd.openxmlformats-officedocument.presentationml.notesSlide+xml"/>`,
@@ -86,6 +100,7 @@ export function makeTestPptx(slides: readonly TestPptxSlide[], shape: TestPptxSh
         { id: 'rId1', type: 'slideMaster', target: 'slideMasters/slideMaster1.xml' },
         { id: 'rId2', type: 'notesMaster', target: 'notesMasters/notesMaster1.xml' },
         { id: 'rId3', type: 'theme', target: 'theme/theme1.xml' },
+        ...(show ? [{ id: 'rId4', type: 'presProps', target: 'presProps.xml' }] : []),
         ...n.map((i) => ({
           id: `rId${String(9 + i)}`,
           type: 'slide',
@@ -93,6 +108,14 @@ export function makeTestPptx(slides: readonly TestPptxSlide[], shape: TestPptxSh
         })),
       ]),
     },
+    ...(show
+      ? [
+          {
+            name: 'ppt/presProps.xml',
+            data: `${XML}<p:presentationPr ${NS}><p:showPr${show.loop ? ' loop="1"' : ''}${show.useTimings === undefined ? '' : ` useTimings="${show.useTimings ? '1' : '0'}"`} showNarration="1"/></p:presentationPr>`,
+          },
+        ]
+      : []),
     { name: 'ppt/theme/theme1.xml', data: THEME },
     { name: 'ppt/theme/theme2.xml', data: THEME },
     { name: 'ppt/slideMasters/slideMaster1.xml', data: MASTER },

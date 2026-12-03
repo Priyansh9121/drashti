@@ -80,6 +80,7 @@ import {
 } from './pictures';
 import { runDeck } from './deck/deck-flow';
 import { readDeckFontIssues } from './deck/deck-fonts';
+import { type DeckShow, readDeckShowOf, withDeckShow } from './deck/show-setup';
 import {
   addDeckMedia,
   deckMediaCount,
@@ -1194,6 +1195,22 @@ export async function runImport(ctx: PipelineContext): Promise<ImportRunSummary>
       /** The deck as read, for its videos and sounds beside its pictures (Session 54, C2), and why no animations. */
       let deckRead: { deck: PptxDeck; file: string } | null = null;
       const deckIssues: ImportIssue[] = [];
+      /** How a .pptx's show runs (alpha.27 loop): looping, and its slides' own timings, by its slides as read. */
+      let deckShow: { show: DeckShow; slides: readonly PptxSlide[] } | null = null;
+      /** The presentation as the deck's show runs it (alpha.27 loop), before it is written, whichever way it came in. */
+      const asShown = (parsed: ParsedPresentation) => {
+        if (!deckShow) return;
+        const read = deckShow.slides;
+        withDeckShow(
+          parsed,
+          deckShow.show,
+          (slide) =>
+            slide.deck?.deckAdvanceMs ??
+            (slide.documentPage?.ext === 'pptx'
+              ? read[slide.documentPage.page]?.deck?.transition?.advanceMs
+              : null),
+        );
+      };
       const addDeckFonts = async (parsed: ParsedPresentation, keynoteCopy?: string) => {
         const pptx = source === 'pptx' ? kept.file : keynoteCopy;
         if (pptx) parsed.issues.push(...(await readDeckFontIssues(pptx)));
@@ -1209,6 +1226,8 @@ export async function runImport(ctx: PipelineContext): Promise<ImportRunSummary>
           return;
         }
         slides = checked.slides;
+        if (source === 'pptx')
+          deckShow = { show: await readDeckShowOf(kept.file), slides: checked.slides ?? [] };
         // A deck a phone sent (Session 54, C review): its links to files outside it are dead ends in the copy that
         // PowerPoint, Keynote and Drashti read, so nothing else of this computer's comes in through it.
         let read = checked.deck;
@@ -1273,6 +1292,7 @@ export async function runImport(ctx: PipelineContext): Promise<ImportRunSummary>
                       .forEach((slide, k) => {
                         slide.documentPage = { sha256: hash, ext: source, page: indices[k] ?? k };
                       });
+                    asShown(parsed);
                     // A second app trying after the first could not: in place of the first's.
                     const before = early.shown;
                     const wrote = await importPresentation(
@@ -1323,6 +1343,7 @@ export async function runImport(ctx: PipelineContext): Promise<ImportRunSummary>
             };
           }
           await addDeckFonts(flow.parsed, editablePptx);
+          asShown(flow.parsed);
           told.how = 'baked';
           told.slides = slideCount(flow.parsed);
           // Its pictures changed or deleted meanwhile: the operator's edit wins (Session 56).
@@ -1571,6 +1592,7 @@ export async function runImport(ctx: PipelineContext): Promise<ImportRunSummary>
         ...picturesMediaIssues(shifted ? { ...added, outOfOrder: true } : added),
       );
       await addDeckFonts(parsed, keynoteExport?.file);
+      asShown(parsed);
       told.how = 'pictures';
       told.slides = slideCount(parsed);
       // In place of its slides shown as these pictures while its animations were tried (Session 56), unless changed.
