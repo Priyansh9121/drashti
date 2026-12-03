@@ -13,7 +13,7 @@ import { PreviewMaker } from '../network/previews';
 import { RenditionMaker } from '../network/renditions';
 import { openIndicPipe } from '../speech/indic-pipe';
 import { termDeafChild, type TermDeafChild } from '../testing/term-deaf-child';
-import { type HelperChild, TranslationHelper } from '../translation/translation-helper';
+import { TranslationHelper } from '../translation/translation-helper';
 import { ProgramSender } from '../video-out/program-sender';
 
 /*
@@ -258,7 +258,7 @@ describe('robust27 R27-1: a native child that ignores its SIGTERM is killed 3 s 
     const helper = new TranslationHelper({
       program: '/placeholder/drashti-translate',
       log: { info: () => undefined, warn: () => undefined },
-      spawn: () => child as unknown as HelperChild,
+      spawn: () => child,
       lowerPriority: () => undefined,
       helloMs: 1000,
     });

@@ -110,9 +110,7 @@ describe('the video-out process stopped waits for its program to end by itself (
   });
 
   it('waits PROGRAM_END_MS at most (1.5 s, as above), below main’s STOP_KILL_MS', () => {
-    expect({ PROGRAM_END_MS, belowMain: PROGRAM_END_MS < STOP_KILL_MS }).toEqual({
-      PROGRAM_END_MS: 1500,
-      belowMain: true,
-    });
+    expect(PROGRAM_END_MS).toBe(1500);
+    expect(PROGRAM_END_MS).toBeLessThan(STOP_KILL_MS);
   });
 });
