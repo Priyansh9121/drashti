@@ -70,6 +70,30 @@ describe('Save key keeps the typed key until it is saved (P2)', () => {
   });
 });
 
+/*
+ * Save key that fails in Main (P3: its invoke rejects, such as a database or drive failure while the key moves) says
+ * so under the field, in the owner's words (O27 A), never the error's own text: the typed key stays in the field and
+ * the form stays open, for Save key again.
+ */
+describe('Save key that fails says so (P3, the owner’s O27 A)', () => {
+  it('a Save key that fails in Main: the owner’s words, the typed key still in the field, the form open, never the error’s own text', async () => {
+    const f = form();
+    const save = vi.fn((_key: string) => Promise.reject(new Error('placeholder failure text')));
+    const outcome = await saveTypedKey(TYPED, save, f).then(
+      () => 'answered',
+      () => 'still rejected',
+    );
+    expect(outcome, 'the window is answered').toBe('answered');
+    expect(f.state).toEqual({
+      field: TYPED,
+      message: 'The key could not be saved. It is still in the field: Save key again to try once more.',
+      closedWith: null,
+    });
+    expect(f.clear).not.toHaveBeenCalled();
+    expect(f.say.mock.calls.flat().join('\n')).not.toContain('placeholder failure text');
+  });
+});
+
 describe('Stream settings’ key field saves through saveTypedKey (P2)', () => {
   it('its submit empties the field only in the seam’s clear', () => {
     const [streamSettings = ''] = Object.values(
