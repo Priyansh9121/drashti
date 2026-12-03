@@ -5,6 +5,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { REPEAT_REFUSES } from '../../src/shared/repeat';
 import { SIMPLE_MODE_REFUSAL } from '../../src/shared/mode';
+import { itemPlayOrder } from '../../src/shared/order';
 import { expectNoSeriousA11yIssues } from './a11y';
 import type { PageGlobals } from './helpers';
 import { holdStill, importAndGetIds, launchApp, operatorPage, operatorReady, slidesOf } from './helpers';
@@ -85,11 +86,27 @@ test('Repeat Slides goes round by itself; Esc and Stop leave its slide up; black
     ]),
   ).toMatchObject({ ok: true });
   await expect(win.getByTestId('open-playlist').getByTestId('playlist-item')).toHaveCount(3);
-  // The presentation's steps are named by its slides: their ids, from the library.
-  const [wordsOne = '', wordsTwo = ''] = await win.evaluate(async (pid) => {
-    const doc = await (globalThis as PageGlobals).drashti.library.getPresentation(pid);
-    return doc?.groups.flatMap((g) => g.slides.map((s) => s.id)) ?? [];
-  }, wordsId);
+  // The presentation's steps are named by its slides: their ids, from the library, in the order its item plays them
+  // (shared/order.ts itemPlayOrder), not taken to be its groups' order (repeatkeys review, e2e note). Each plays once
+  // here, so no step is told apart by a #1.
+  const { doc, item } = await win.evaluate(
+    async ({ pid, id }) => {
+      const d = (globalThis as PageGlobals).drashti;
+      const items = await d.playlists.items(id);
+      return {
+        doc: await d.library.getPresentation(pid),
+        item: items.find((i) => i.kind === 'presentation'),
+      };
+    },
+    { pid: wordsId, id: playlistId },
+  );
+  const played =
+    doc && item?.kind === 'presentation'
+      ? itemPlayOrder(doc, item.order, item.id).slides.map((o) => o.slide.id)
+      : [];
+  expect(played, 'the slides the presentation’s item plays').toHaveLength(2);
+  expect(new Set(played).size, 'each slide once').toBe(2);
+  const [wordsOne = '', wordsTwo = ''] = played;
   expect(wordsOne).not.toBe('');
   expect(wordsTwo).not.toBe('');
 
