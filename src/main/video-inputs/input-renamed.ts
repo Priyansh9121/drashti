@@ -10,8 +10,11 @@ import type { InputCarried } from '../db/input-renames';
  */
 
 export interface InputRenamedDeps {
-  /** The library's one write (db/input-renames.ts carryInputName): it throws to refuse the rename. */
-  carry(from: string, to: string): InputCarried;
+  /**
+   * The library's one write (db/input-renames.ts carryInputName): it throws to refuse the rename. `kept` (the list of
+   * inputs written with the new name, pairsafe27 SHOULD-1) runs last inside it.
+   */
+  carry(from: string, to: string, kept?: () => void): InputCarried;
   slides: { invalidate(presentationId: string): void };
   revisions: { carryInput(from: string, to: string): void };
   /** A library change: the presentations it names, or any may have changed when left out. */
@@ -19,9 +22,11 @@ export interface InputRenamedDeps {
   log(line: string): void;
 }
 
-export function whenInputRenamed(deps: InputRenamedDeps): (from: string, to: string) => () => void {
-  return (from, to) => {
-    const carried = deps.carry(from, to);
+export function whenInputRenamed(
+  deps: InputRenamedDeps,
+): (from: string, to: string, kept?: () => void) => () => void {
+  return (from, to, kept) => {
+    const carried = deps.carry(from, to, kept);
     return () => {
       for (const id of carried.presentations) deps.slides.invalidate(id);
       deps.revisions.carryInput(from, to);

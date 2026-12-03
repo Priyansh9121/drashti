@@ -63,9 +63,10 @@ export interface VideoInputsDeps {
    * old name take its new one (../db/input-renames.ts), once the list has its new name and before anyone is told
    * of the change. Throws only when the library cannot be written (nothing in it changed then): the rename is
    * refused. Once it returns, the library has the new name and the rename stands: what it returns is run straight
-   * after, for the rest of Drashti to hear of it, and a failure there is only logged.
+   * after, for the rest of Drashti to hear of it, and a failure there is only logged. `kept` (the list written with
+   * the new name) must run last inside the library's write, which takes nothing when it throws (pairsafe27 SHOULD-1).
    */
-  renamed(from: string, to: string): () => void;
+  renamed(from: string, to: string, kept: () => void): () => void;
   /** The operator window is told of every change to the list. */
   changed(view: VideoInputsView): void;
   /** And of every change to how the input up now stands. */
@@ -445,15 +446,15 @@ export class VideoInputsService {
 
   /**
    * Keep the list on disk, then tell the operator window; why not, when it could not be written. Renamed (Session
-   * 52), the library's names are carried once the list is kept and before anyone is told (carry).
+   * 52), the library's names are carried and the list is kept inside that one write (carry), before anyone is told.
    */
   private keep(inputs: VideoInput[], renamed?: { from: string; to: string }): VideoInputResult | null {
-    try {
-      writeVideoInputs(this.deps.userData, inputs, this.chosenOne);
-    } catch (error) {
-      this.deps.log('warn', `The video inputs could not be saved: ${String(error)}`);
-      return { ok: false, message: 'The video inputs could not be saved on this computer. Try again.' };
-    }
+    if (!renamed)
+      try {
+        writeVideoInputs(this.deps.userData, inputs, this.chosenOne);
+      } catch (error) {
+        return this.notSaved(error);
+      }
     const before = this.inputs;
     this.inputs = inputs;
     if (renamed) {
@@ -464,28 +465,48 @@ export class VideoInputsService {
     return null;
   }
 
+  /** The list could not be written: said in the log, and why to the operator. */
+  private notSaved(error: unknown): VideoInputResult {
+    this.deps.log('warn', `The video inputs could not be saved: ${String(error)}`);
+    return { ok: false, message: 'The video inputs could not be saved on this computer. Try again.' };
+  }
+
   /**
-   * A rename's names carried in the library (Session 52), the list holding the new name already. Only the library's
-   * write can refuse it: then the list is put back as it was, on disk too, and its words say why. Once the library
-   * has the new name the rename stands, whatever happens as the rest of Drashti hears of it (only logged): undoing it
-   * then would leave the library naming an input this computer no longer has, every item and slide that named it
-   * Not on this computer.
+   * A rename's names carried in the library (Session 52), the list holding the new name already. The list is written
+   * last inside the library's one write (pairsafe27 SHOULD-1), so the library and the list on disk keep the new name
+   * together or neither does: the library refusing first, the list is never written; the list's write refused, the
+   * library takes nothing; written, and the library's write failing as it finishes, the list is put back as it was.
+   * Either way it keeps its name here too, and the words say why. Once the library has the new name the rename
+   * stands, whatever happens as the rest of Drashti hears of it (only logged): undoing it then would leave the
+   * library naming an input this computer no longer has, every item and slide that named it Not on this computer.
    */
   private carry(renamed: { from: string; to: string }, before: VideoInput[]): VideoInputResult | null {
+    const inputs = this.inputs;
+    const list: { written: boolean; refused?: { error: unknown } } = { written: false };
     let heard: () => void;
     try {
-      heard = this.deps.renamed(renamed.from, renamed.to);
+      heard = this.deps.renamed(renamed.from, renamed.to, () => {
+        try {
+          writeVideoInputs(this.deps.userData, inputs, this.chosenOne);
+        } catch (error) {
+          list.refused = { error };
+          throw error;
+        }
+        list.written = true;
+      });
     } catch (error) {
       this.inputs = before;
+      if (list.refused) return this.notSaved(list.refused.error);
       this.deps.log(
         'warn',
         `A renamed video input’s playlist items and slides could not be changed, so it keeps its name: ${String(error)}`,
       );
-      try {
-        writeVideoInputs(this.deps.userData, before, this.chosenOne);
-      } catch (again) {
-        this.deps.log('warn', `The video inputs could not be put back as they were: ${String(again)}`);
-      }
+      if (list.written)
+        try {
+          writeVideoInputs(this.deps.userData, before, this.chosenOne);
+        } catch (again) {
+          this.deps.log('warn', `The video inputs could not be put back as they were: ${String(again)}`);
+        }
       return {
         ok: false,
         message: `The playlists and slides that name “${renamed.from}” could not be changed, so it keeps its name. Try again.`,
