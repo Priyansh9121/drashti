@@ -176,3 +176,20 @@ describe('once every video is read, the idle scan rests (review3/video4k N3 on N
     expect(lib.reads()).toBe(VIDEOS + 1);
   });
 });
+
+describe('the scan’s writes are timed on the monotonic clock (streamdiag NIT 2 on proxysaves)', () => {
+  it('a wall clock set back an hour holds no write: within 30 s more of idle, everything read is written', async () => {
+    vi.useFakeTimers();
+    const lib = library(CODEC_RUN);
+    lib.service.resume();
+    await vi.advanceTimersByTimeAsync(2000);
+    // The first write comes at the scan's second step, as before.
+    expect(lib.saves).toHaveLength(1);
+    for (let second = 2; second < VIDEOS + 2; second += 1) await vi.advanceTimersByTimeAsync(1000);
+    expect(lib.reads()).toBe(VIDEOS);
+    vi.setSystemTime(Date.now() - 3_600_000);
+    await vi.advanceTimersByTimeAsync(30_000);
+    expect(lastSaved(lib.saves)).toHaveLength(VIDEOS);
+    expect(lastSaved(lib.saves).every((entry) => entry.readyId === entry.mediaId)).toBe(true);
+  });
+});

@@ -86,9 +86,12 @@ export class ProxyService {
   private timer: ReturnType<typeof setInterval> | null = null;
   private working = false;
   private closed = false;
-  /** The idle scan changed the list since it was last written (SCAN_SAVE_MS); when it was last written. */
+  /**
+   * The idle scan changed the list since it was last written (SCAN_SAVE_MS); when it was last written, on the monotonic
+   * clock (streamdiag's NIT 2): a wall clock set back, by the network's time or by hand, held the next write as long.
+   */
   private unsaved = false;
-  private savedAt = 0;
+  private savedAt = -Infinity;
   /** When a pass of the video list last found nothing new (SCAN_AGAIN_MS), on the monotonic clock. */
   private scannedAt = -Infinity;
   constructor(private readonly deps: ProxyDeps) {
@@ -194,7 +197,7 @@ export class ProxyService {
   }
   private keep(): boolean {
     if (this.closed) return true;
-    this.savedAt = Date.now();
+    this.savedAt = performance.now();
     try {
       this.deps.kept.save(
         [...this.entries.values()].map((entry) => ({
@@ -353,7 +356,7 @@ export class ProxyService {
   }
   private async step(): Promise<void> {
     if (this.closed || this.working || !this.deps.idle() || !this.active()) return;
-    if (this.unsaved && Date.now() - this.savedAt >= SCAN_SAVE_MS) this.keep();
+    if (this.unsaved && performance.now() - this.savedAt >= SCAN_SAVE_MS) this.keep();
     this.working = true;
     try {
       let found: ProxyEntry | undefined;
