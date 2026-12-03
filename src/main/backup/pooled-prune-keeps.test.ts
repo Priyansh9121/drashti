@@ -1,0 +1,229 @@
+import Database from 'better-sqlite3';
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { SCHEDULED_FOLDER } from '../../shared/backups';
+import { applyPendingRestore, checkBackup, requestRestore } from '../library/backup';
+import type { PooledHooks } from './pooled';
+import { pooledBackup } from './pooled';
+
+/*
+ * pairsafe27 PS4 (backupsafe27): a scheduled backup finished (its note written) and then pruning the old ones failed.
+ * The finished backup is the newest copy of the library: a failure while removing older ones (a folder, or a shared
+ * media file no kept backup lists) never removes it. Made-up files only; the filesystem's own errors are injected.
+ */
+
+/** The next removal that matches refuses, as a busy file or a drive taken out would (EBUSY / EIO). */
+const refuse = vi.hoisted(() => ({
+  match: null as ((path: string) => boolean) | null,
+  code: 'EBUSY',
+  count: 0,
+}));
+vi.mock('node:fs/promises', async (original) => {
+  const actual = await original<typeof import('node:fs/promises')>();
+  return {
+    ...actual,
+    rm: async (...args: Parameters<typeof actual.rm>) => {
+      if (refuse.match?.(String(args[0]))) {
+        refuse.count++;
+        throw Object.assign(new Error('placeholder refusal'), { code: refuse.code });
+      }
+      return actual.rm(...args);
+    },
+    writeFile: async (...args: Parameters<typeof actual.writeFile>) => {
+      if (refuse.match?.(String(args[0]))) {
+        refuse.count++;
+        throw Object.assign(new Error('placeholder refusal'), { code: refuse.code });
+      }
+      return actual.writeFile(...args);
+    },
+  };
+});
+
+afterEach(() => {
+  refuse.match = null;
+  refuse.code = 'EBUSY';
+  refuse.count = 0;
+});
+
+function world() {
+  const base = mkdtempSync(join(tmpdir(), 'drashti-prune-keeps-'));
+  const userData = join(base, 'userData');
+  const mediaDir = join(userData, 'Media');
+  const drive = join(base, 'drive');
+  mkdirSync(mediaDir, { recursive: true });
+  mkdirSync(drive);
+  const dbFile = join(userData, 'drashti.sqlite');
+  const db = new Database(dbFile);
+  db.pragma('journal_mode = WAL');
+  db.exec('CREATE TABLE things (name TEXT)');
+  db.pragma('user_version = 5');
+  const add = (name: string) => db.prepare('INSERT INTO things VALUES (?)').run(name);
+  const media = (name: string, bytes: number) =>
+    writeFileSync(join(mediaDir, name), Buffer.alloc(bytes, name.length));
+  const scheduled = join(drive, SCHEDULED_FOLDER);
+  const run = (day: number, keep: number) =>
+    pooledBackup(
+      {
+        dbFile,
+        mediaDir,
+        root: drive,
+        keep,
+        app: '1.0',
+        schema: 5,
+        now: at(day),
+        reserveBytes: 0,
+      },
+      hooks,
+    );
+  /** The backups Drashti would restore from, oldest first, by the rows their library holds. */
+  const restorable = () =>
+    readdirSync(scheduled)
+      .filter((name) => name !== 'Media' && checkBackup(join(scheduled, name), 5).ok)
+      .sort()
+      .map((name) => ({ name, rows: rows(join(scheduled, name, 'drashti.sqlite')) }));
+  const close = () => {
+    if (db.open) db.close();
+    rmSync(base, { recursive: true, force: true });
+  };
+  return { base, userData, mediaDir, drive, scheduled, db, add, media, run, restorable, close };
+}
+
+const hooks: PooledHooks = {
+  gate: () => Promise.resolve(),
+  throttle: () => Promise.resolve(),
+  progress: () => undefined,
+  cancelled: () => false,
+  freeBytes: () => 100 * 1024 ** 3,
+};
+
+const at = (day: number) => new Date(Date.UTC(2026, 9, day, 21, 0));
+
+const rows = (file: string) => {
+  const db = new Database(file, { readonly: true, fileMustExist: true });
+  try {
+    return (db.prepare('SELECT name FROM things ORDER BY rowid').all() as { name: string }[]).map(
+      (r) => r.name,
+    );
+  } finally {
+    db.close();
+  }
+};
+
+const slash = (path: string) => path.replaceAll('\\', '/');
+
+describe('a prune error after a scheduled backup finished never removes that backup (pairsafe27 PS4)', () => {
+  it('keep 1: the older backup is removed, then a shared media file refuses: the new backup stays, whole and restorable', async () => {
+    const w = world();
+    try {
+      w.add('first');
+      w.media('placeholder-stale.bin', 64);
+      await w.run(1, 1);
+      // Gone from the library since: only the older backup lists it, so the prune removes it from the pool.
+      rmSync(join(w.mediaDir, 'placeholder-stale.bin'));
+      w.add('second');
+      refuse.match = (path) => slash(path).endsWith('/Media/placeholder-stale.bin');
+      await expect(w.run(2, 1), 'the backup run still says it failed').rejects.toMatchObject({
+        code: 'EBUSY',
+      });
+      expect(refuse.count, 'the refusal came after the older backup was removed').toBe(1);
+      refuse.match = null;
+      expect(
+        w.restorable().map((b) => b.rows),
+        'one backup remains, the one just made',
+      ).toEqual([['first', 'second']]);
+      // And it restores in Drashti, whole: the next start puts it in place.
+      w.db.close();
+      const [kept] = w.restorable();
+      requestRestore(w.userData, join(w.scheduled, kept?.name ?? ''));
+      expect(applyPendingRestore(w.userData, { schema: 5, app: '1.0', now: at(3) })).toMatchObject({
+        restored: true,
+      });
+      expect(rows(join(w.userData, 'drashti.sqlite'))).toEqual(['first', 'second']);
+    } finally {
+      w.close();
+    }
+  });
+
+  it('keep 1, two older backups: the newer one is removed, the oldest refuses: the new backup stays', async () => {
+    const w = world();
+    try {
+      w.add('first');
+      w.media('placeholder-a.bin', 32);
+      await w.run(1, 3);
+      w.add('second');
+      await w.run(2, 3);
+      w.add('third');
+      const [oldest] = readdirSync(w.scheduled)
+        .filter((n) => n !== 'Media')
+        .sort();
+      refuse.match = (path) => slash(path).endsWith(`/${oldest ?? 'none'}`);
+      await expect(w.run(3, 1)).rejects.toMatchObject({ code: 'EBUSY' });
+      refuse.match = null;
+      const left = w.restorable();
+      expect(
+        left.map((b) => b.rows),
+        'the new backup is kept beside the oldest, whose removal refused; the one between them went',
+      ).toEqual([['first'], ['first', 'second', 'third']]);
+    } finally {
+      w.close();
+    }
+  });
+
+  it('keep 1: the first removal of an older backup refuses: the new backup stays, beside the older one', async () => {
+    const w = world();
+    try {
+      w.add('first');
+      await w.run(1, 1);
+      const [older] = readdirSync(w.scheduled).filter((n) => n !== 'Media');
+      w.add('second');
+      refuse.match = (path) => slash(path).endsWith(`/${older ?? 'none'}`);
+      refuse.code = 'EIO';
+      await expect(w.run(2, 1)).rejects.toMatchObject({ code: 'EIO' });
+      refuse.match = null;
+      expect(w.restorable().map((b) => b.rows)).toEqual([['first'], ['first', 'second']]);
+    } finally {
+      w.close();
+    }
+  });
+
+  it('once removals work again, the next backup prunes as ever: the one kept goes then, and the newest stays', async () => {
+    const w = world();
+    try {
+      w.add('first');
+      await w.run(1, 1);
+      w.add('second');
+      const [older] = readdirSync(w.scheduled).filter((n) => n !== 'Media');
+      refuse.match = (path) => slash(path).endsWith(`/${older ?? 'none'}`);
+      await expect(w.run(2, 1)).rejects.toMatchObject({ code: 'EBUSY' });
+      refuse.match = null;
+      w.add('third');
+      await expect(w.run(3, 1)).resolves.toMatchObject({ removed: 2 });
+      expect(w.restorable().map((b) => b.rows)).toEqual([['first', 'second', 'third']]);
+    } finally {
+      w.close();
+    }
+  });
+
+  it('control: a backup that did not finish (its media list refused) is still removed, and the older one stays', async () => {
+    const w = world();
+    try {
+      w.add('first');
+      w.media('placeholder-a.bin', 32);
+      await w.run(1, 1);
+      w.add('second');
+      const before = readdirSync(w.scheduled);
+      refuse.match = (path) =>
+        slash(path).endsWith('/media.json') && !before.some((n) => slash(path).includes(`/${n}/`));
+      refuse.code = 'ENOSPC';
+      await expect(w.run(2, 1)).rejects.toMatchObject({ code: 'ENOSPC' });
+      refuse.match = null;
+      expect(readdirSync(w.scheduled).sort(), 'nothing half done is left').toEqual(before.sort());
+      expect(w.restorable().map((b) => b.rows)).toEqual([['first']]);
+      expect(existsSync(join(w.scheduled, 'Media', 'placeholder-a.bin'))).toBe(true);
+    } finally {
+      w.close();
+    }
+  });
+});
