@@ -2,6 +2,7 @@ import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { z } from 'zod';
 import type { SecureStorage } from './key-store';
 import { NO_SECURE_STORAGE, StreamKeyStore } from './key-store';
 
@@ -156,5 +157,98 @@ describe('keys kept and removed in one write (pairsafe27 PS1)', () => {
     const none = new StreamKeyStore(join(dir, 'none.json'), fakeStorage(false));
     expect(none.replace({ a: words('first') })).toEqual({ ok: false, message: NO_SECURE_STORAGE });
     expect(existsSync(join(dir, 'none.json'))).toBe(false);
+  });
+});
+
+describe('keys written in a library transaction (ytsafe27: its COMMIT failing, or Drashti stopping before it)', () => {
+  const words = (word: string) => `placeholder-${word}-made-up-words`;
+  const stored = (file: string) => JSON.parse(readFileSync(file, 'utf8')) as { keys: object; next?: unknown };
+
+  it('count only once the library kept the transaction, the keys before left as they are until then', () => {
+    const file = join(dir, 'k.json');
+    let mark: string | undefined;
+    const store = new StreamKeyStore(
+      file,
+      fakeStorage(),
+      false,
+      NO_SECURE_STORAGE,
+      (token) => token === mark,
+    );
+    expect(store.set('a', words('first'))).toEqual({ ok: true });
+    store.within('one', () => {
+      mark = 'one';
+      expect(store.set('a', words('second'))).toEqual({ ok: true });
+      expect(store.set('b', words('third'))).toEqual({ ok: true });
+      // As the transaction sees it.
+      expect(store.get('a')).toBe(words('second'));
+    });
+    // Kept for the transaction as every key is: encrypted, never as plain text.
+    expect(stored(file).next).toBeDefined();
+    for (const word of ['first', 'second', 'third'])
+      expect(readFileSync(file, 'utf8')).not.toContain(words(word));
+    // The file's own keys untouched: what older Drashti reads.
+    expect(new StreamKeyStore(file, fakeStorage()).get('a')).toBe(words('first'));
+    // The library took it back: as before.
+    mark = undefined;
+    expect([store.get('a'), store.has('b'), store.ids()]).toEqual([words('first'), false, ['a']]);
+    // The library kept it: the new keys, and kept for good once settled.
+    mark = 'one';
+    expect([store.get('a'), store.get('b')]).toEqual([words('second'), words('third')]);
+    store.settle();
+    expect(stored(file).next).toBeUndefined();
+    mark = 'later';
+    expect([store.get('a'), store.get('b')]).toEqual([words('second'), words('third')]);
+    // A key removed in a transaction the library took back: kept, and the removal let go once settled.
+    store.within('two', () => {
+      store.remove('a');
+    });
+    expect(store.get('a')).toBe(words('second'));
+    store.settle();
+    expect(stored(file).next).toBeUndefined();
+    expect(store.get('a')).toBe(words('second'));
+  });
+
+  it('a transaction the library never kept, its keys not yet let go, never joins a later one', () => {
+    const file = join(dir, 'k.json');
+    let mark = 'none yet';
+    const store = new StreamKeyStore(
+      file,
+      fakeStorage(),
+      false,
+      NO_SECURE_STORAGE,
+      (token) => token === mark,
+    );
+    expect(store.set('a', words('first'))).toEqual({ ok: true });
+    store.within('one', () => store.set('a', words('second')));
+    // Not settled (Drashti stopped): the next transaction's keys alone count for it.
+    store.within('two', () => store.set('b', words('third')));
+    mark = 'two';
+    expect([store.get('a'), store.get('b')]).toEqual([words('first'), words('third')]);
+  });
+
+  it('older Drashti (alpha.26 reads version 1 and its keys) takes a file with a transaction’s keys, its keys alone', () => {
+    const older = z.object({ version: z.literal(1), keys: z.record(z.string(), z.string()) });
+    const file = join(dir, 'k.json');
+    const store = new StreamKeyStore(file, fakeStorage(), false, NO_SECURE_STORAGE, () => false);
+    expect(store.set('a', words('first'))).toEqual({ ok: true });
+    store.within('one', () => store.set('b', words('second')));
+    const read = older.safeParse(stored(file));
+    expect(read.success).toBe(true);
+    expect(Object.keys(read.data?.keys ?? {})).toEqual(['a']);
+  });
+
+  it('a store that cannot ask the library writes them as they are', () => {
+    const file = join(dir, 'k.json');
+    const store = new StreamKeyStore(file, fakeStorage());
+    store.within('one', () => store.set('a', words('first')));
+    expect(stored(file).next).toBeUndefined();
+    expect(store.get('a')).toBe(words('first'));
+  });
+
+  it('Drashti’s stream keys ask the library (index.ts gives the store its mark)', () => {
+    const main = readFileSync(join(__dirname, '..', 'index.ts'), 'utf8');
+    expect(main).toMatch(
+      /new StreamKeyStore\(\s*join\(app\.getPath\('userData'\), 'stream-keys\.json'\),[^;]*keptBy\(settings\),?\s*\);/u,
+    );
   });
 });

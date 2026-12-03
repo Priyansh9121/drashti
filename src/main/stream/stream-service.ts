@@ -6,6 +6,7 @@ import {
   type WebContents,
   type WebFrameMain,
 } from 'electron';
+import { randomUUID } from 'node:crypto';
 import { basename } from 'node:path';
 import type { EventChannel, EventContract } from '../../shared/ipc';
 import { IPC } from '../../shared/ipc';
@@ -36,7 +37,7 @@ import { z } from 'zod';
 import type { ScreenRepo } from '../db/screens';
 import type { SettingsRepo } from '../db/settings';
 import type { StreamProfileRepo } from '../db/stream-profiles';
-import { NO_SECURE_STORAGE, type StreamKeyStore } from './key-store';
+import { KEYS_KEPT_SETTING, NO_SECURE_STORAGE, type StreamKeyStore } from './key-store';
 import { safeAddress } from './redact';
 import type { StreamWorker } from './stream-worker';
 import { MAC_AUTHORITIES, streamAuthorities } from './tls';
@@ -254,6 +255,10 @@ export class StreamService {
   /** The profile last saved with the state, for a save made when the library can no longer be read. */
   private savedProfileId: string | null = null;
   private profilesVersion = 0;
+  /** Inside together's transaction (one inside it is part of it). */
+  private keysTogether = false;
+  /** A transaction inside it threw: none of the outer one is kept. */
+  private keysSpoiled = false;
   /** No sound (Session 31): judged from the worker's quiet count and the microphone's state. */
   private readonly noSoundWatch: NoSoundWatch;
   private noSound: NoSound | null = null;
@@ -481,22 +486,21 @@ export class StreamService {
     //   review3's NIT on S1);
     // - the key store refusing or failing (no secure storage, its encryption, a full disk: Codex
     //   upgrade27c's UP-MUST-1): the address stays as it was, with the key, in the same database
-    //   transaction; secure storage is asked first, outside it (on a Mac it may ask for the password).
+    //   transaction; secure storage is asked first, outside it (on a Mac it may ask for the password);
+    // - the transaction's COMMIT failing, or Drashti stopping before it: the key counts only once the
+    //   library kept it (together, ytsafe27).
     const moved = keyInAddress(place.url);
     if (moved?.key === key.data) {
       const storage = this.deps.keys.status();
       if (!storage.available) return { ok: false, message: storage.message ?? NO_SECURE_STORAGE };
       try {
-        this.deps.profiles.together(() => {
+        this.together(() => {
           const saved = this.saveAddress(place, moved.address);
           if (!saved.ok) throw new NotSaved(saved);
           const kept = this.deps.keys.set(place.keyId, key.data);
           if (!kept.ok) throw new NotSaved(kept);
         });
       } catch (error) {
-        // Taken back: the windows told of the shorter address learn it again.
-        this.profilesVersion++;
-        this.changed();
         if (error instanceof NotSaved) return error.result;
         throw error;
       }
@@ -513,16 +517,54 @@ export class StreamService {
 
   /**
    * `work` as one database transaction, for a caller that saves a profile with its key (YouTube's Stream to this one,
-   * pairsafe27 PS2): all of it kept, or none of it when it throws, and then the windows told of what was taken back
-   * learn it again. The key store is no transaction: the caller saves its key last.
+   * pairsafe27 PS2; Save key of a moved key, UP-MUST-1): all of it kept, or none of it when it throws, and then the
+   * windows told of what was taken back learn it again. Its key writes count only once the library kept it
+   * (ytsafe27): the transaction marks the library with a token of its own, and the key store keeps them for that
+   * mark, so a COMMIT that fails, or Drashti stopping before it, leaves the keys as they were. Inside another, it is
+   * part of that one (its keys counted, or settled, only with that one); one inside that throws, even when caught
+   * there, takes back the whole, since its keys would otherwise count with the outer one's mark.
    */
   together<T>(work: () => T): T {
+    if (this.keysTogether) {
+      try {
+        return this.deps.profiles.together(work);
+      } catch (error) {
+        this.keysSpoiled = true;
+        throw error;
+      }
+    }
+    // Keys kept for an earlier transaction are settled first (a refusal stops this one before its mark): this one's
+    // mark takes that one's place.
+    this.deps.keys.settle();
+    const token = randomUUID();
+    this.keysTogether = true;
     try {
-      return this.deps.profiles.together(work);
+      const done = this.deps.profiles.together(() => {
+        this.deps.settings.set(KEYS_KEPT_SETTING, token);
+        const result = this.deps.keys.within(token, work);
+        if (this.keysSpoiled)
+          throw new Error('Stream keys: a transaction inside this one was taken back, so none of it is kept');
+        return result;
+      });
+      this.settleKeys();
+      return done;
     } catch (error) {
+      this.settleKeys();
       this.profilesVersion++;
       this.changed();
       throw error;
+    } finally {
+      this.keysTogether = false;
+      this.keysSpoiled = false;
+    }
+  }
+
+  /** The transaction's keys kept for good, or let go: keys are read by the library's mark, so a failure here waits. */
+  private settleKeys(): void {
+    try {
+      this.deps.keys.settle();
+    } catch {
+      this.deps.log('warn', 'Stream keys: the key file is tidied at the next save');
     }
   }
 

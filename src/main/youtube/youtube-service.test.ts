@@ -16,7 +16,7 @@ import { YOUTUBE_KEY_STILL_GOES, YOUTUBE_WORDS, type YouTubeStatus } from '../..
 import { openDatabase, type Db } from '../db/database';
 import { SettingsRepo } from '../db/settings';
 import { StreamProfileRepo } from '../db/stream-profiles';
-import { type SecureStorage, StreamKeyStore } from '../stream/key-store';
+import { keptBy, NO_SECURE_STORAGE, type SecureStorage, StreamKeyStore } from '../stream/key-store';
 import { StreamService, type StreamServiceDeps } from '../stream/stream-service';
 import {
   GOOGLE_ENDPOINTS,
@@ -91,8 +91,15 @@ function make(
     away?: boolean;
   } = {},
 ): Made {
-  const keys = new StreamKeyStore(join(dir, 'stream-keys.json'), options.keyStorage ?? fakeStorage());
   const settings = new SettingsRepo(db);
+  // As Drashti makes it: a key saved in a library transaction counts once the library kept it (ytsafe27).
+  const keys = new StreamKeyStore(
+    join(dir, 'stream-keys.json'),
+    options.keyStorage ?? fakeStorage(),
+    false,
+    NO_SECURE_STORAGE,
+    keptBy(settings),
+  );
   const told: Made['told'] = [];
   const stream = new StreamService({
     profiles: new StreamProfileRepo(db, (id) => keys.has(id)),
@@ -712,6 +719,21 @@ describe('the library’s COMMIT failing, or Drashti stopping, after a key’s w
     links: m.youtube.links(),
   });
 
+  /** The stream key file as written (what older Drashti reads: its keys alone). */
+  const keyFile = (): { keys: Record<string, string>; next?: unknown } =>
+    JSON.parse(readFileSync(join(dir, 'stream-keys.json'), 'utf8')) as {
+      keys: Record<string, string>;
+      next?: unknown;
+    };
+
+  /** The library's marks for the stream keys (one row, its token). */
+  const marks = () =>
+    (
+      db.prepare("SELECT value FROM app_meta WHERE key LIKE 'setting.stream.keys%'").all() as {
+        value: string;
+      }[]
+    ).map((row) => row.value);
+
   /** As it was, here and once Drashti starts again (a new service on the same library and files). */
   function expectKept(m: Made, id: string, was: Was): void {
     for (const [when, now] of [
@@ -740,7 +762,10 @@ describe('the library’s COMMIT failing, or Drashti stopping, after a key’s w
         const answer = await m.youtube.schedule(schedule(id)).catch((error: unknown) => error);
         expect(String(answer)).toContain('FOREIGN KEY constraint failed');
         undo();
+        if (how === stops[0]) expect(keyFile().next, 'the new key let go').toBeUndefined();
         expectKept(m, id, was);
+        // Never a key as plain text, kept for the transaction or not.
+        expectNoSecrets(m);
       });
 
   for (const had of ['an older key', 'no key'] as const)
@@ -755,6 +780,148 @@ describe('the library’s COMMIT failing, or Drashti stopping, after a key’s w
         const undo = stop(m, how, 'the address');
         expect(() => m.stream.setKey(id, HALL_KEY)).toThrow('FOREIGN KEY constraint failed');
         undo();
+        if (how === stops[0]) expect(keyFile().next, 'the new key let go').toBeUndefined();
+        expect(readFileSync(join(dir, 'stream-keys.json'), 'utf8'), 'never as plain text').not.toContain(
+          HALL_KEY,
+        );
         expectKept(m, id, was);
       });
+
+  it('kept: the key and its address, and the key file holds the key alone, as older Drashti reads it', () => {
+    const m = make();
+    const id = activeOf(m);
+    giveAddress(m, id, `${HALL}/${HALL_KEY}`);
+    expect(m.stream.setKey(id, HALL_KEY)).toMatchObject({ ok: true });
+    expect(keyFile().next).toBeUndefined();
+    expect(new StreamKeyStore(join(dir, 'stream-keys.json'), fakeStorage()).get(id)).toBe(HALL_KEY);
+    for (const now of [m, make()]) {
+      expect(profileOf(now, id)?.url).toBe(HALL);
+      expect(now.keys.get(id)).toBe(HALL_KEY);
+    }
+  });
+
+  it('kept, Drashti stopping right after the COMMIT (the key file not yet tidied): the key stays, through the next save too', () => {
+    const m = make();
+    const id = activeOf(m);
+    giveAddress(m, id, `${HALL}/${HALL_KEY}`);
+    diskFullAfter(m.keys, 1);
+    expect(m.stream.setKey(id, HALL_KEY)).toMatchObject({ ok: true });
+    vi.restoreAllMocks();
+    expect(keyFile().next, 'not yet tidied').toBeDefined();
+    const again = make();
+    expect(again.keys.get(id)).toBe(HALL_KEY);
+    expect(profileOf(again, id)?.url).toBe(HALL);
+    // The next transaction (any) settles it first: kept for good.
+    again.stream.together(() => undefined);
+    expect(keyFile().next).toBeUndefined();
+    for (const now of [again, make()]) expect(now.keys.get(id)).toBe(HALL_KEY);
+  });
+
+  it('a transaction inside another is part of it: its key counts only with that one, whose COMMIT may fail', () => {
+    const m = make();
+    const id = activeOf(m);
+    giveAddress(m, id, `${HALL}/${HALL_KEY}`);
+    const was = wasOf(m, id);
+    const undo = stop(m, stops[0], 'the address');
+    expect(() =>
+      m.stream.together(() => {
+        expect(m.stream.setKey(id, HALL_KEY)).toMatchObject({ ok: true });
+      }),
+    ).toThrow('FOREIGN KEY constraint failed');
+    undo();
+    expectKept(m, id, was);
+    m.stream.together(() => {
+      expect(m.stream.setKey(id, HALL_KEY)).toMatchObject({ ok: true });
+    });
+    for (const now of [m, make()]) {
+      expect(profileOf(now, id)?.url).toBe(HALL);
+      expect(now.keys.get(id)).toBe(HALL_KEY);
+    }
+  });
+
+  it('one mark in the library, a token of its own each time: a transaction that fails never counts, after one kept', () => {
+    const m = make();
+    const id = activeOf(m);
+    const NEXT_KEY = ['placeholder', 'next', 'hall', 'stream'].join('-');
+    giveAddress(m, id, `${HALL}/${HALL_KEY}`);
+    expect(m.stream.setKey(id, HALL_KEY)).toMatchObject({ ok: true });
+    const [first] = marks();
+    giveAddress(m, id, `${HALL}/${NEXT_KEY}`);
+    const was = wasOf(m, id);
+    expect(was.key).toBe(HALL_KEY);
+    const undo = stop(m, stops[1], 'the address');
+    expect(() => m.stream.setKey(id, NEXT_KEY)).toThrow('FOREIGN KEY constraint failed');
+    undo();
+    expect(marks()).toEqual([first]);
+    expectKept(m, id, was);
+    expect(m.stream.setKey(id, NEXT_KEY)).toMatchObject({ ok: true });
+    expect(marks()).toHaveLength(1);
+    expect(marks()).not.toContain(first);
+    expect(m.keys.get(id)).toBe(NEXT_KEY);
+  });
+
+  it('read inside its transaction, the key counts there; once the COMMIT fails, the same store reads the old one (the mark read each time)', () => {
+    const m = make();
+    const id = activeOf(m);
+    giveAddress(m, id, `${HALL}/${HALL_KEY}`);
+    const was = wasOf(m, id);
+    const undo = stop(m, stops[0], 'the address');
+    expect(() =>
+      m.stream.together(() => {
+        expect(m.stream.setKey(id, HALL_KEY)).toMatchObject({ ok: true });
+        expect(m.keys.get(id), 'inside it, its own key').toBe(HALL_KEY);
+        expect(profileOf(m, id)?.url, 'inside it, its own address').toBe(HALL);
+      }),
+    ).toThrow('FOREIGN KEY constraint failed');
+    undo();
+    expect(keyFile().next, 'the new key let go').toBeUndefined();
+    expectKept(m, id, was);
+  });
+
+  it('a key kept but not yet tidied, the tidying refused at the next transaction: that one stops before its mark, the key still counts', () => {
+    const m = make();
+    const id = activeOf(m);
+    giveAddress(m, id, `${HALL}/${HALL_KEY}`);
+    diskFullAfter(m.keys, 1);
+    expect(m.stream.setKey(id, HALL_KEY)).toMatchObject({ ok: true });
+    expect(keyFile().next, 'not yet tidied').toBeDefined();
+    const kept = marks();
+    expect(kept).toHaveLength(1);
+    const work = vi.fn<() => void>();
+    expect(() => m.stream.together(work)).toThrow('no room left on the disk');
+    expect(work, 'stopped before its work').not.toHaveBeenCalled();
+    expect(marks(), 'and before its mark').toEqual(kept);
+    expect(m.keys.get(id)).toBe(HALL_KEY);
+    vi.restoreAllMocks();
+    for (const now of [m, make()]) {
+      expect(now.keys.get(id)).toBe(HALL_KEY);
+      expect(profileOf(now, id)?.url).toBe(HALL);
+    }
+  });
+
+  it('a transaction inside another that throws, caught there while the outer goes on: none of it is kept, the inner key never counts', () => {
+    const m = make();
+    const id = activeOf(m);
+    giveAddress(m, id, `${HALL}/${HALL_KEY}`);
+    const was = wasOf(m, id);
+    expect(() =>
+      m.stream.together(() => {
+        try {
+          m.stream.together(() => {
+            expect(m.stream.setKey(id, HALL_KEY)).toMatchObject({ ok: true });
+            throw new Error('Placeholder: a later step failing.');
+          });
+        } catch {
+          // Caught here: the outer one goes on.
+        }
+      }),
+    ).toThrow('none of it is kept');
+    expectKept(m, id, was);
+    // The next one is whole again.
+    expect(m.stream.setKey(id, HALL_KEY)).toMatchObject({ ok: true });
+    for (const now of [m, make()]) {
+      expect(profileOf(now, id)?.url).toBe(HALL);
+      expect(now.keys.get(id)).toBe(HALL_KEY);
+    }
+  });
 });

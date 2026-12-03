@@ -24,7 +24,35 @@ export interface SecureStorage {
 
 export type KeyResult = { ok: true } | { ok: false; message: string };
 
-const fileSchema = z.object({ version: z.literal(1), keys: z.record(z.string(), z.string()) });
+const fileSchema = z.object({
+  version: z.literal(1),
+  keys: z.record(z.string(), z.string()),
+  /**
+   * Keys written inside a library transaction, for its token (ytsafe27): they count only once the library kept that
+   * transaction (its mark, KEYS_KEPT_SETTING, holds the token), so a COMMIT that fails, or Drashti stopping before it,
+   * leaves the keys as they were. A key removed is null. Older Drashti reads `keys` alone.
+   */
+  next: z.object({ token: z.string(), keys: z.record(z.string(), z.string().nullable()) }).optional(),
+});
+type KeyFile = z.infer<typeof fileSchema>;
+
+/** The library's mark of the last transaction it kept with keys (a setting: its token only, never a key). */
+export const KEYS_KEPT_SETTING = 'stream.keysKept';
+
+/** Whether the library kept the transaction with this token, by its mark in the library's settings. */
+export const keptBy =
+  (settings: { get(name: string): unknown }) =>
+  (token: string): boolean =>
+    settings.get(KEYS_KEPT_SETTING) === token;
+
+/** These keys with these changes made: a key set, or removed when null. */
+const changed = (
+  keys: Record<string, string>,
+  changes: Record<string, string | null>,
+): Record<string, string> =>
+  Object.fromEntries(
+    Object.entries({ ...keys, ...changes }).filter((entry): entry is [string, string] => entry[1] !== null),
+  );
 
 export const NO_SECURE_STORAGE =
   'This computer’s secure storage for passwords is not available, so Drashti will not save a stream key (it would have to be kept as plain text) and cannot go live from here. Go live from a computer where it works, or get the system’s keychain working and paste the key again.';
@@ -37,7 +65,12 @@ export class StreamKeyStore {
     private readonly forceUnavailable = false,
     /** What to say when secure storage is missing (events out keep their addresses here too: Session 28). */
     private readonly unavailable = NO_SECURE_STORAGE,
+    /** Stream keys: whether the library kept a transaction (keptBy). Without it, keys are written as they are. */
+    private readonly kept?: (token: string) => boolean,
   ) {}
+
+  /** The library transaction whose key writes are kept for it (within), or null. */
+  private group: string | null = null;
 
   /** The system's last answer this run (set when it is asked), or null while it has not been. */
   private answered: { available: boolean; message: string | null } | null = null;
@@ -69,18 +102,57 @@ export class StreamKeyStore {
     return this.answered ?? { available: true, message: null };
   }
 
-  private read(): Record<string, string> {
-    if (!existsSync(this.file)) return {};
+  private stored(): Omit<KeyFile, 'version'> {
+    if (!existsSync(this.file)) return { keys: {} };
     try {
       const parsed = fileSchema.safeParse(JSON.parse(readFileSync(this.file, 'utf8')));
-      return parsed.success ? parsed.data.keys : {};
+      return parsed.success ? parsed.data : { keys: {} };
     } catch {
-      return {};
+      return { keys: {} };
     }
   }
 
-  private write(keys: Record<string, string>): void {
-    writePrivateState(this.file, JSON.stringify({ version: 1, keys }), `${this.file}.tmp`);
+  /** The keys as they stand: a transaction's only once the library kept it. */
+  private read(): Record<string, string> {
+    const { keys, next } = this.stored();
+    return next && this.kept?.(next.token) ? changed(keys, next.keys) : keys;
+  }
+
+  private write(file: Omit<KeyFile, 'version'>): void {
+    writePrivateState(this.file, JSON.stringify({ version: 1, ...file }), `${this.file}.tmp`);
+  }
+
+  /** Keys set (or removed: null) in one write; within a transaction, kept for it, the keys before left as they are. */
+  private change(changes: Record<string, string | null>): void {
+    if (this.group === null) {
+      this.write({ keys: changed(this.read(), changes) });
+      return;
+    }
+    const { keys, next } = this.stored();
+    this.write({
+      keys,
+      next: { token: this.group, keys: { ...(next?.token === this.group ? next.keys : {}), ...changes } },
+    });
+  }
+
+  /**
+   * `work`'s key writes kept for the library transaction with this token (StreamService.together, which marks the
+   * library with it inside the transaction): they count once the library kept it, never if it did not. A store that
+   * cannot ask the library writes them as they are.
+   */
+  within<T>(token: string, work: () => T): T {
+    if (!this.kept) return work();
+    this.group = token;
+    try {
+      return work();
+    } finally {
+      this.group = null;
+    }
+  }
+
+  /** A transaction's keys kept for good or let go, as the library says: one write, and only when there are some. */
+  settle(): void {
+    if (this.stored().next) this.write({ keys: this.read() });
   }
 
   has(profileId: string): boolean {
@@ -113,8 +185,7 @@ export class StreamKeyStore {
         return { ok: false, message: this.unavailable };
       }
     }
-    const others = Object.entries(this.read()).filter(([id]) => !remove.includes(id));
-    this.write({ ...Object.fromEntries(others), ...encrypted });
+    this.change({ ...Object.fromEntries(remove.map((id) => [id, null])), ...encrypted });
     return { ok: true };
   }
 
@@ -131,9 +202,7 @@ export class StreamKeyStore {
   }
 
   remove(profileId: string): void {
-    const keys = this.read();
-    if (!(profileId in keys)) return;
-    const { [profileId]: _gone, ...rest } = keys;
-    this.write(rest);
+    if (!(profileId in this.read())) return;
+    this.change({ [profileId]: null });
   }
 }

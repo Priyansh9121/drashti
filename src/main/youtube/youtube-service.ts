@@ -611,8 +611,8 @@ export class YouTubeService {
 
   /**
    * The broadcast's address and key into the profile (the stream service's own checks), and the link kept: in one
-   * database transaction, the key last (pairsafe27 PS2), so a refusal or a failure at any step leaves the profile's
-   * old address, key and link as they were.
+   * database transaction whose key counts only once the library kept it (pairsafe27 PS2, ytsafe27), so a refusal or a
+   * failure at any step, its COMMIT's included, leaves the profile's old address, key and link as they were.
    */
   private giveProfile(
     profileId: string,
@@ -645,7 +645,6 @@ export class YouTubeService {
           privacy: broadcast.privacy,
           address: ingest.address,
         });
-        // The key store is no transaction: its write goes last, and a refusal there takes back the rest.
         const kept = this.deps.stream.setKey(profileId, ingest.key);
         if (!kept.ok) throw new NotGiven(kept);
       });

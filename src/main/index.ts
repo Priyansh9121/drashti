@@ -412,7 +412,7 @@ import { allowHangStacks, applySessionSecurity, secureWebContents } from './wind
 import { installElectronHardening } from './windows/electron-hardening';
 import { openSafeExternal } from './windows/external-url';
 import { StreamProfileRepo } from './db/stream-profiles';
-import { StreamKeyStore } from './stream/key-store';
+import { keptBy, NO_SECURE_STORAGE, StreamKeyStore } from './stream/key-store';
 import { YOUTUBE_WORDS } from '../shared/youtube';
 import { electronGoogleTransport } from './youtube/electron-google-transport';
 import { GOOGLE_ENDPOINTS, standInEndpoints } from './youtube/google-transport';
@@ -4199,10 +4199,13 @@ function start(): void {
   // Edit slides' PDF reading waiting for the show (Session 57): each wait's check, told when the stream changes.
   const pdfReadWaits = new Set<() => void>();
   const countStreams = streamCounter((kind) => behind?.service.count(kind));
+  // A key saved with its profile in one library transaction counts once the library kept it (ytsafe27).
   const streamKeys = new StreamKeyStore(
     join(app.getPath('userData'), 'stream-keys.json'),
     safeStorage,
     noSafeStorage,
+    NO_SECURE_STORAGE,
+    keptBy(settings),
   );
   // The stream's page's own warm-up as it opens (Session 60, X21; the owner's answer A to Q60-1): none once a hall screen
   // here has drawn its warm-up whole at this start and the opening is over (stream/stream-warm.ts).
