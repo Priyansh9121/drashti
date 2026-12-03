@@ -56,6 +56,13 @@ const LONG_ROWS = 1 + LONG_VERSES * 4;
 const SHORT_VERSES = 4;
 const SHORT_NAME = '0 Placeholder Short Kirtan';
 const SHORT_ROWS = 1 + SHORT_VERSES * 4;
+/**
+ * Shown just before the short kirtan once the path is switched in one window, so that its rows are drawn again in the
+ * new path before the timed click (one verse; named after the other two, so the list's first is still the short one).
+ */
+const SPACER_VERSES = 1;
+const SPACER_NAME = '2 Placeholder Spacer';
+const SPACER_ROWS = 1 + SPACER_VERSES * 4;
 /** Measured pairs in each phase (each pair both rows, its order turned each time), after one warm-up pair. */
 const PAIRS = 16;
 /** Where the switch finds the path for a page loaded again (playlists/row-path-test.ts FIRST_PATH_KEY). */
@@ -516,9 +523,11 @@ test('the first mount of a long kirtan’s rows, today’s row against alpha.25�
     const dir = mkdtempSync(join(tmpdir(), 'drashti-e2e-row-mount-'));
     const longPath = join(dir, `${LONG_NAME}.txt`);
     const shortPath = join(dir, `${SHORT_NAME}.txt`);
+    const spacerPath = join(dir, `${SPACER_NAME}.txt`);
     writeFileSync(longPath, song(LONG_NAME, LONG_VERSES));
     writeFileSync(shortPath, song(SHORT_NAME, SHORT_VERSES));
-    const ids = await importAndGetIds(win, [longPath, shortPath]);
+    writeFileSync(spacerPath, song(SPACER_NAME, SPACER_VERSES));
+    const ids = await importAndGetIds(win, [longPath, shortPath, spacerPath]);
     expect(ids.every((id) => id !== '')).toBe(true);
 
     const sheet = await openLibrary(win);
@@ -535,6 +544,8 @@ test('the first mount of a long kirtan’s rows, today’s row against alpha.25�
     await show(SHORT_NAME, SHORT_ROWS);
 
     const mounts: Mount[] = [];
+    /** The path the short kirtan's rows on screen were drawn in: the page's own as it loads, then each mount's. */
+    let drawnIn: Path = 'kept';
     /** Time the long kirtan's rows mounting in `path`, the short kirtan shown before; then the short one again. */
     const measureLong = async (setting: Setting, path: Path, phase: Mount['phase'], pair: number) => {
       await test.step(`${setting}, ${phase} ${String(pair)}: the long kirtan's rows mounted, ${path}`, async () => {
@@ -544,6 +555,25 @@ test('the first mount of a long kirtan’s rows, today’s row against alpha.25�
           path,
         );
         expect(now).toBe(path);
+        if (drawnIn !== path) {
+          // Rows already drawn stay as they are until they go (SlideRow.tsx setRowPath): the short kirtan's would be
+          // drawn again in this path by the timed click, inside its window (CI 47055697445: 258 = 241 + 17 at the same
+          // window's first switch). So they are drawn again here first, the spacer shown between: the timed click
+          // stays the one from the short kirtan to the long one.
+          await show(SPACER_NAME, SPACER_ROWS);
+          await settle(win);
+          await resetCounts(win);
+          await show(SHORT_NAME, SHORT_ROWS);
+          const parts = rowPartsOf(await readCounts(win));
+          const own = path === 'kept' ? parts.SlideRowBody : parts.SlideRowPlain;
+          const other = path === 'kept' ? parts.SlideRowPlain : parts.SlideRow + parts.SlideRowBody;
+          // The instrument's own check: the short kirtan's rows drawn again in the path asked, none in the other.
+          expect(
+            { own: own >= SHORT_ROWS, other },
+            `${path}: the short kirtan's rows drawn again after the switch`,
+          ).toEqual({ own: true, other: 0 });
+          drawnIn = path;
+        }
         await settle(win);
         await resetCounts(win);
         const before = await metrics(cdp);
@@ -604,6 +634,7 @@ test('the first mount of a long kirtan’s rows, today’s row against alpha.25�
         expect(rowParts, `${path}: the row components mounted`).toEqual(partsFor(path, LONG_ROWS));
         // Back to the short kirtan: the long one's rows go (not measured).
         await show(SHORT_NAME, SHORT_ROWS);
+        drawnIn = path;
       });
     };
 
@@ -626,6 +657,7 @@ test('the first mount of a long kirtan’s rows, today’s row against alpha.25�
         await openLibrary(win);
         // The list's first, shown by itself, or chosen here: the short kirtan, in the page's own path either way.
         await show(SHORT_NAME, SHORT_ROWS);
+        drawnIn = path;
         const parts = rowPartsOf(await readCounts(win));
         const own = path === 'kept' ? parts.SlideRowBody : parts.SlideRowPlain;
         const other = path === 'kept' ? parts.SlideRowPlain : parts.SlideRow + parts.SlideRowBody;
