@@ -22,7 +22,10 @@ function parse(path: string): ts.SourceFile {
 }
 
 /** Each call of a function or method with one of these names, in source order. */
-function callsOf(source: ts.SourceFile, names: ReadonlySet<string>): { name: string; call: ts.CallExpression }[] {
+function callsOf(
+  source: ts.SourceFile,
+  names: ReadonlySet<string>,
+): { name: string; call: ts.CallExpression }[] {
   const found: { name: string; call: ts.CallExpression }[] = [];
   const visit = (node: ts.Node): void => {
     if (ts.isCallExpression(node)) {
