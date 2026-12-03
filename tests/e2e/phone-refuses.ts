@@ -59,7 +59,7 @@ const deskShow = async (win: Page): Promise<unknown> =>
   showOf(await win.evaluate(async () => (await (globalThis as PageGlobals).drashti.engine.snapshot()).state));
 
 /** The request as the phone's own page makes it (src/renderer/src/web/device.ts api(): the token it keeps). */
-function fromPage(
+export function fromPage(
   page: Page,
   method: string,
   path: string,
