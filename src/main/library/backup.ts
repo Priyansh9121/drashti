@@ -606,6 +606,21 @@ export function applyPendingRestore(
       if (absent.length) notKept = namedOriginals(current, absent);
     }
     copyFileSync(join(from, LIBRARY_FILE), incomingDb);
+    // The kept copy's note before anything moves (pairsafe27 PS5): stopped at any step below, the library from before
+    // is still live, or a finished backup Drashti restores from. Its media is the Media folder that moves there next.
+    const keptOriginals =
+      previousOriginals && notKept.length ? heldOriginals(previousOriginals, notKept) : previousOriginals;
+    writeFileSync(
+      join(keptIn, NOTE),
+      noteText({
+        app: options.app,
+        schema: options.schema,
+        createdAt: options.now.toISOString(),
+        media: check.media && existsSync(mediaDir),
+        ...(keptOriginals ? { originals: keptOriginals } : {}),
+        ...(notKept.length ? { originalsLeftOut: notKept } : {}),
+      }),
+    );
   } catch (error) {
     cleanUp();
     rmSync(keptIn, { recursive: true, force: true });
@@ -679,19 +694,6 @@ export function applyPendingRestore(
       message: `The library was not restored completely (${reason(error)}). The library from before is kept in Backups/${basename(keptIn)} in Drashti’s data folder.`,
     };
   }
-  const keptOriginals =
-    previousOriginals && notKept.length ? heldOriginals(previousOriginals, notKept) : previousOriginals;
-  writeFileSync(
-    join(keptIn, NOTE),
-    noteText({
-      app: options.app,
-      schema: options.schema,
-      createdAt: options.now.toISOString(),
-      media: check.media && existsSync(join(keptIn, MEDIA)),
-      ...(keptOriginals ? { originals: keptOriginals } : {}),
-      ...(notKept.length ? { originalsLeftOut: notKept } : {}),
-    }),
-  );
   cleanUp();
   return {
     restored: true,

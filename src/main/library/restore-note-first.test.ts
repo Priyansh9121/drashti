@@ -253,6 +253,20 @@ describe('a restore stopped at any step keeps the library from before recoverabl
     }
   });
 
+  it('control: a library from before with no Media folder: its kept copy’s note says it has no media, as ever', async () => {
+    const x = await asked();
+    try {
+      rmSync(join(x.dir, 'Media'), { recursive: true, force: true });
+      expect(x.restore(new Date(2026, 9, 2, 8, 0))).toMatchObject({ restored: true, media: true });
+      const [kept] = keptBackups(x.dir);
+      const note = JSON.parse(readFileSync(join(kept ?? '', NOTE), 'utf8')) as { media?: boolean };
+      expect(note.media).toBe(false);
+      expect(checkBackup(kept ?? '', LATEST_VERSION)).toMatchObject({ ok: true, media: false });
+    } finally {
+      x.close();
+    }
+  });
+
   it('control: a restore that finishes keeps the library from before as a finished backup, media and all, as ever', async () => {
     const x = await asked();
     try {
