@@ -1,4 +1,4 @@
-import { CROSSFADE_GO_LEAD_MS } from "../../shared/video-cue";
+import { CROSSFADE_GO_LEAD_MS } from '../../shared/video-cue';
 
 /** Finish observing an actual engine fade before the next scenario changes its pictures or sounds. */
 export async function finishFadeObservation(
@@ -7,18 +7,14 @@ export async function finishFadeObservation(
   wait: (ms: number) => Promise<void>,
 ): Promise<number> {
   const end = fade.at + fade.durationMs;
-  if (
-    !Number.isFinite(end) ||
-    !Number.isFinite(fade.at) ||
-    !(fade.durationMs > 0)
-  )
-    throw new Error("No complete crossfade window to observe");
+  if (!Number.isFinite(end) || !Number.isFinite(fade.at) || !(fade.durationMs > 0))
+    throw new Error('No complete crossfade window to observe');
   const remaining = end - now();
-  if (!Number.isFinite(remaining)) throw new Error("No observation clock");
+  if (!Number.isFinite(remaining)) throw new Error('No observation clock');
   if (remaining > 0) await wait(Math.ceil(remaining));
   const finishedAt = now();
   if (!Number.isFinite(finishedAt) || finishedAt < end)
-    throw new Error("The observation ended before the actual crossfade");
+    throw new Error('The observation ended before the actual crossfade');
   return finishedAt;
 }
 
@@ -53,8 +49,7 @@ export function notNextsOwnFade(round: {
   automaticAt: number | null;
 }): string | null {
   const { askedAt, fadeAt, automaticAt } = round;
-  if (fadeAt === null)
-    return `no crossfade after Next (asked at ${String(askedAt)})`;
+  if (fadeAt === null) return `no crossfade after Next (asked at ${String(askedAt)})`;
   if (!(askedAt - fadeAt <= -PRESS_LEAD_MS))
     return `Next was asked ${String(askedAt - fadeAt)} ms from the fade’s start, not a press’s second before it (at most -${String(PRESS_LEAD_MS)}): the engine’s own crossfade`;
   if (automaticAt === null || !(fadeAt < automaticAt))
@@ -78,15 +73,12 @@ export function automaticCueNotReady(
     | null
     | undefined,
 ): string | null {
-  if (!cue) return "no cue";
-  if (!cue.automatic)
-    return "a cue, but not the playlist’s automatic crossfade";
-  if (!(cue.automatic.durationMs > 0))
-    return "an automatic cue with no crossfade length";
+  if (!cue) return 'no cue';
+  if (!cue.automatic) return 'a cue, but not the playlist’s automatic crossfade';
+  if (!(cue.automatic.durationMs > 0)) return 'an automatic cue with no crossfade length';
   if (cue.error) return `the automatic cue failed: ${cue.error}`;
   const preparing = cue.required.filter((page) => !cue.ready.includes(page));
-  if (preparing.length)
-    return `the automatic cue is still preparing on ${preparing.join(", ")}`;
+  if (preparing.length) return `the automatic cue is still preparing on ${preparing.join(', ')}`;
   return null;
 }
 
@@ -116,13 +108,7 @@ export interface SettleReading {
 export function settleWatch(): (reading: SettleReading | null) => boolean {
   const held: { since: number | null } = { since: null };
   return (r) => {
-    if (
-      r === null ||
-      r.seeking ||
-      r.paused ||
-      r.rate !== 1 ||
-      !(Math.abs(r.offsetS) < SETTLED_WITHIN_S)
-    ) {
+    if (r === null || r.seeking || r.paused || r.rate !== 1 || !(Math.abs(r.offsetS) < SETTLED_WITHIN_S)) {
       held.since = null;
       return false;
     }
