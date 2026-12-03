@@ -1,4 +1,5 @@
 import { BrowserWindow } from 'electron';
+import { constants, setPriority } from 'node:os';
 import { STREAM_PARTITION } from './stream-session';
 import { packaged } from '../switches';
 import { loadPage } from '../windows/renderer';
@@ -35,6 +36,24 @@ export function streamSoundPermissionAllowed(
   }
 }
 
+/**
+ * On Windows the stream's sound page runs above normal (streamprio, O25 = A, the owner's "All recommended", 3 Dec 2026
+ * 17:10). On CI's two-core Windows it did not run for 751 ms while videos decoded and the stream encoded, and the stream
+ * lost that sound (the S5 hunt, run 47039700056). The page is light, so running it first costs the show little, and
+ * Windows needs no administrator for above normal. A page with no process yet (0) is left alone: setPriority(0) would
+ * raise Drashti's own process. A Mac lets only its administrator raise a process, so the Mac stays as today. The answer
+ * is for the log.
+ */
+export function raiseStreamSound(pid: number, platform: NodeJS.Platform = process.platform): string | null {
+  if (platform !== 'win32' || pid <= 0) return null;
+  try {
+    setPriority(pid, constants.priority.PRIORITY_ABOVE_NORMAL);
+    return 'its process runs above normal';
+  } catch {
+    return 'its process could not run above normal: it runs as Windows started it';
+  }
+}
+
 /** No pictures, output device or offscreen drawing: only the stream's input, mix, captions and PCM. */
 export function createStreamSoundWindow(log?: (line: string) => void): BrowserWindow {
   const win = new BrowserWindow({
@@ -53,6 +72,11 @@ export function createStreamSoundWindow(log?: (line: string) => void): BrowserWi
   });
   win.webContents.on('console-message', (details) => {
     if (details.message.startsWith('[program] ')) log?.(details.message.slice(10, 310));
+  });
+  // Every load: a reloaded page can run in a new process.
+  win.webContents.on('dom-ready', () => {
+    const said = raiseStreamSound(win.webContents.getOSProcessId());
+    if (said) log?.(said);
   });
   void loadPage(win, 'stream-sound');
   return win;
