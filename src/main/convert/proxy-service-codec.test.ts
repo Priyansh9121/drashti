@@ -37,6 +37,16 @@ const VP9_HD = (fps: number): { info: MediaInfo; words: string } => ({
   },
   words: `Input #0, matroska,webm, from 'placeholder.webm':\n  Stream #0:0: Video: vp9 (Profile 0), yuv420p(tv), 1920x1080, ${String(fps)} fps, ${String(fps)} tbr, 1k tbn (default)\n`,
 });
+/** An 8K60 VP9: judged by the 4320p60 answer (the lead's ruling on review3/video4k's N1, S33). */
+const VP9_8K: { info: MediaInfo; words: string } = {
+  info: {
+    container: 'matroska,webm',
+    durationMs: 8000,
+    video: { codec: 'vp9', pixFmt: 'yuv420p', width: 7680, height: 4320, still: false },
+    audio: null,
+  },
+  words: `Input #0, matroska,webm, from 'placeholder.webm':\n  Stream #0:0: Video: vp9 (Profile 0), yuv420p(tv), 7680x4320, SAR 1:1 DAR 16:9, 60 fps, 60 tbr, 1k tbn (default)\n`,
+};
 const fast = (decodes: DecodeAnswer | null): ProxyComputer => ({
   logicalCores: 4,
   softwareVideo: false,
@@ -229,6 +239,35 @@ describe('a 4K60 VP9 on a computer that decodes VP9 only in software', () => {
     await new Promise((resolve) => setTimeout(resolve, 30));
     expect(efficient.queued).toEqual([]);
     expect(efficient.kept()).toBeNull();
+  });
+});
+
+describe('an 8K60 VP9 on a computer that decodes VP9 in hardware up to 2160p only (the lead’s ruling on N1, S33)', () => {
+  it('gets a 1080p copy, judged by the 4320p60 answer, and the list keeps that gate for the next run', async () => {
+    const lib = library(VP9_8K);
+    const service = lib.open(() => fast({ 'vp9-8': true, 'vp9-8-8k': false }));
+    await vi.waitFor(() => {
+      expect(state(service)).toMatchObject({ state: 'preparing', required: true });
+    });
+    expect(service.readyFor('source')).toEqual({ mediaId: 'source', message: null });
+    lib.finish();
+    await vi.waitFor(() => {
+      expect(state(service)).toMatchObject({
+        state: 'ready',
+        readyMediaId: 'copy',
+        width: 1920,
+        height: 1080,
+      });
+    });
+    service.close();
+    expect(keptOf(lib.kept()).get('source')).toMatchObject({ readyId: 'copy', gate: 'vp9-8-8k' });
+    // The next run reads that gate back, and its own answer decides.
+    const again = lib.open(() => fast({ 'vp9-8': true, 'vp9-8-8k': false }));
+    expect(again.readyFor('source')).toEqual({ mediaId: 'copy', message: null });
+    again.close();
+    const eightInHardware = lib.open(() => fast({ 'vp9-8': false, 'vp9-8-8k': true }));
+    expect(eightInHardware.readyFor('source')).toEqual({ mediaId: 'source', message: null });
+    expect(lib.queued).toHaveLength(1);
   });
 });
 
