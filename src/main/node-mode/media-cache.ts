@@ -58,7 +58,11 @@ interface FileEntry {
   wantedAt: number;
 }
 
-type IdEntry = { sha256: string; ext: string; bytes: number };
+interface IdEntry {
+  sha256: string;
+  ext: string;
+  bytes: number;
+}
 
 interface IndexFile {
   files: Map<string, FileEntry>;
