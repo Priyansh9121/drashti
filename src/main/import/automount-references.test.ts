@@ -589,12 +589,15 @@ describe('a presentation a playlist names in an automounted folder (sec27c SHOUL
     }
 
     it('tells an M3U’s entry there so; a web address or a share’s path keeps today’s reason', () => {
+      // A share's long name written as a relative entry (\??\UNC\…) is found inside the playlist's folder on a Mac,
+      // and refused as a share's path: today's reason too (reviewer27 SHOULD-2).
       const result = parseM3u(
         [
           `/net/${HOST}/share/four.wav`,
           'https://placeholder.invalid/five.wav',
           `//${HOST}/share/six.wav`,
           `\\\\${HOST}\\share\\seven.wav`,
+          `\\??\\UNC\\${HOST}\\share\\eight.wav`,
         ].join('\n'),
         '/tmp/list.m3u',
       );
@@ -604,8 +607,18 @@ describe('a presentation a playlist names in an automounted folder (sec27c SHOUL
         today,
         today,
         today,
+        today,
       ]);
     });
+
+    it.runIf(MOUNTS_HERE)(
+      'names an M3U’s entry there by its file’s name as written (reviewer27 NIT-1)',
+      () => {
+        // The entry is a path, not a web address: its %25 stays as it is, never read as a % a second time.
+        const result = parseM3u(`/net/${HOST}/share/Placeholder%2541.wav`, '/tmp/list.m3u');
+        expect(result.notTaken.map((i) => i.reason)).toEqual([NOT_OPENED('Placeholder%2541.wav')]);
+      },
+    );
 
     it('tells a presentation’s media there so; one on a share’s path or elsewhere keeps today’s line', async () => {
       const lines = await missingLines([
