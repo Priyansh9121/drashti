@@ -9,13 +9,16 @@ type Callable = (...args: never[]) => unknown;
 
 /** What the guard uses of the page's global object (a stand-in in the tests). */
 export interface CaptureGuardScope {
-  readonly Array: { isArray(value: unknown): boolean };
+  // Function-typed members, not methods: the guard takes them off their objects at the start.
+  readonly Array: { readonly isArray: (value: unknown) => boolean };
   readonly Object: {
-    create(proto: null): object;
-    keys(value: object): string[];
-    defineProperty(target: object, key: string, descriptor: PropertyDescriptor): object;
+    readonly create: (proto: null) => object;
+    readonly keys: (value: object) => string[];
+    readonly defineProperty: (target: object, key: string, descriptor: PropertyDescriptor) => object;
   };
-  readonly Reflect: { apply(target: Callable, thisArgument: unknown, args: readonly unknown[]): unknown };
+  readonly Reflect: {
+    readonly apply: (target: Callable, thisArgument: unknown, args: readonly unknown[]) => unknown;
+  };
   readonly DOMException: new (message: string, name: string) => Error;
   readonly queueMicrotask: (callback: () => void) => void;
   readonly structuredClone: (value: unknown) => unknown;
@@ -38,9 +41,7 @@ export interface CaptureGuardScope {
  * Main refuses the page's media while it has one (program-window.ts, S28 2b), and B ends a capture the page's own
  * picture did not ask for. It answers the names it replaced.
  */
-export function refuseCapturesAsDevices(
-  scope: CaptureGuardScope = globalThis as unknown as CaptureGuardScope,
-): string[] {
+export function refuseCapturesAsDevices(scope: CaptureGuardScope = globalThis): string[] {
   const { apply } = scope.Reflect;
   const { create, defineProperty, keys } = scope.Object;
   const { isArray } = scope.Array;
@@ -76,7 +77,7 @@ export function refuseCapturesAsDevices(
     async function getUserMedia(this: unknown, constraints?: unknown): Promise<unknown> {
       const copy = copied(constraints);
       if (copy === REFUSED) throw new Refusal('Permission denied', 'NotAllowedError');
-      return await (apply(original, this, [copy]) as Promise<unknown>);
+      return await apply(original, this, [copy]);
     };
   const legacy = (original: Callable): Callable =>
     function getUserMedia(this: unknown, constraints: unknown, success: unknown, failure: unknown): void {

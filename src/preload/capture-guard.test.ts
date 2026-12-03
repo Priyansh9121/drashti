@@ -31,7 +31,9 @@ function page(older: readonly Older[] = []) {
       return Promise.resolve('a stream');
     }
   }
-  class StandInNavigator {}
+  class StandInNavigator {
+    readonly standIn = true;
+  }
   for (const name of older)
     Object.defineProperty(StandInNavigator.prototype, name, {
       value: ((constraints, success) => {
