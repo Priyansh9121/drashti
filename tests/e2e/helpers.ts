@@ -129,6 +129,16 @@ export async function launchApp(
   sayIfFirstCheckMissed(app, userData);
   dataFolderOf.set(app, userData);
   followDataFolder(app, userData, running, userDataDir === undefined);
+  // S28 measurement (secfix27, never merged): each capture's gap from its grant, printed as the app closes.
+  app.once('close', () => {
+    try {
+      for (const line of logLines(userData))
+        if (line.includes('Stream capture gap'))
+          process.stdout.write(`S28 gap: ${line.replace(/^.*Stream capture gap /u, '')}\n`);
+    } catch {
+      process.stdout.write('S28 gap: log not read\n');
+    }
+  });
   return { app, userData, access: lock.standIn };
 }
 

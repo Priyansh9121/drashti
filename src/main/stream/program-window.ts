@@ -79,6 +79,8 @@ export function applyStreamSessionSecurity(session: Session, rules: StreamSessio
   const own =
     rules.isOwnPage ??
     ((url: string) => isAppUrl(url, { devServerUrl: devServerUrl(), rendererDir: rendererDir() }));
+  // S28 measurement (secfix27, never merged): each page's media grant that names no device, until a capture uses it.
+  const emptyGrants = new Map<number, number>();
   session.setPermissionRequestHandler((contents, permission, callback, details) => {
     const url = details.requestingUrl;
     const media = 'mediaTypes' in details ? (details.mediaTypes ?? []) : [];
@@ -88,6 +90,27 @@ export function applyStreamSessionSecurity(session: Session, rules: StreamSessio
         ? streamSoundPermissionAllowed(permission, true, url, media)
         : streamPermissionAllowed(permission, rules.isProgram(contents), url, media));
     rules.log?.(`Stream permission ${allowed ? 'granted' : 'refused'}: ${permission} for ${url}`);
+    if (permission === 'media') {
+      let frames = 'unknown';
+      try {
+        frames = String(contents.mainFrame.framesInSubtree.length);
+      } catch {
+        // A stand-in page in the unit tests has no frames.
+      }
+      rules.logCapture?.(
+        `Stream capture gap request [${media.join(' ')}] ${allowed ? 'granted' : 'refused'}, frames ${frames} (S28 measurement)`,
+      );
+    }
+    if (allowed && permission === 'media' && media.length === 0) {
+      const id = contents.id;
+      const at = performance.now();
+      if (emptyGrants.has(id)) rules.logCapture?.('Stream capture gap unused, asked again (S28 measurement)');
+      emptyGrants.set(id, at);
+      setTimeout(() => {
+        if (emptyGrants.get(id) === at)
+          rules.logCapture?.('Stream capture gap unused after 5000 ms (S28 measurement)');
+      }, 5000).unref();
+    }
     callback(allowed);
   });
   session.setPermissionCheckHandler((contents, permission, _origin, details) => {
@@ -115,6 +138,14 @@ export function applyStreamSessionSecurity(session: Session, rules: StreamSessio
           w.webContents.mainFrame === frame &&
           permissionFrameAllowed(w.webContents, frame.url, true, own),
       );
+    if (program) {
+      const owner = BrowserWindow.getAllWindows().find((w) => w.webContents.mainFrame === frame);
+      const id = owner?.webContents.id;
+      const at = id === undefined ? undefined : emptyGrants.get(id);
+      if (id !== undefined) emptyGrants.delete(id);
+      const gap = at === undefined ? 'none' : (performance.now() - at).toFixed(1);
+      rules.logCapture?.(`Stream capture gap ${gap} ms (S28 measurement)`);
+    }
     const line = `Stream capture ${program ? 'granted' : 'refused'} for ${frame?.url ?? 'no frame'}`;
     rules.log?.(line);
     rules.logCapture?.(line);
