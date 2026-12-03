@@ -9,7 +9,7 @@ import { openDatabase } from '../db/database';
 import { ImportRepo } from '../db/imports';
 import { PlaylistRepo } from '../db/playlists';
 import { parseM3u } from '../playlists/m3u';
-import { mayLookAt, resolveMedia, shareOf } from './media-resolver';
+import { isAutomountPath, mayLookAt, resolveMedia, shareOf } from './media-resolver';
 import { MediaStore } from './media-store';
 import { runImport } from './pipeline';
 import { pp6Playlist, pp6Presentation } from './testing/pp6-fixtures';
@@ -657,5 +657,32 @@ describe('a presentation a playlist names in an automounted folder (sec27c SHOUL
         }),
       ).toEqual([NOT_FOUND('Placeholder Hymn', 'Gone.pro6')]);
     });
+  });
+});
+
+/*
+ * U22(a): a Mac's /home is auto_home's mount point, a folder macOS mounts when it is opened, as /net is. On Linux it
+ * is the local home folder, and on Windows a folder on the current drive: neither counts there.
+ */
+describe('a Mac’s /home, mounted when it is opened (U22, sec27c)', () => {
+  it('counts on a Mac in any case, and climbed out to, but never on Linux or Windows', () => {
+    for (const path of [`/home/${HOST}/x`, `/HOME/${HOST}/x`, `../home/${HOST}/x`]) {
+      expect(isAutomountPath(path, 'darwin'), path).toBe(true);
+      expect(isAutomountPath(path, 'linux'), path).toBe(false);
+      expect(isAutomountPath(path, 'win32'), path).toBe(false);
+    }
+  });
+
+  it('is not a folder of another name that starts so, nor one of that name lower down, on a Mac', () => {
+    for (const path of ['/homework/x', '/Users/placeholder/home/x'])
+      expect(isAutomountPath(path, 'darwin'), path).toBe(false);
+  });
+
+  it('is never looked at on a Mac unless it is inside a folder opened there', () => {
+    const path = `/home/${HOST}/show/clip.mp4`;
+    expect(mayLookAt(path, [], 'darwin'), 'a Mac').toBe(false);
+    expect(mayLookAt(path, [`/home/${HOST}/show`], 'darwin'), 'a Mac, opened').toBe(true);
+    expect(mayLookAt(path, [], 'linux'), 'Linux').toBe(true);
+    expect(mayLookAt(path, [], 'win32'), 'Windows').toBe(true);
   });
 });

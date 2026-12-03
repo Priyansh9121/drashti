@@ -58,17 +58,47 @@ describe('a deck’s link to a file on another computer', () => {
 const HOST = ['placeholder', 'host'].join('-');
 const WINDOWS = process.platform === 'win32';
 
+/**
+ * Windows' rule (U22: followLink asks mayLookAt, as every look does): on Windows as it is; elsewhere with
+ * process.platform reading 'win32' for the call, while the paths stay this system's.
+ */
+async function asWindows(check: () => Promise<void>): Promise<void> {
+  if (WINDOWS) return check();
+  const actual = Object.getOwnPropertyDescriptor(process, 'platform');
+  Object.defineProperty(process, 'platform', { ...actual, value: 'win32' });
+  try {
+    await check();
+  } finally {
+    if (actual) Object.defineProperty(process, 'platform', actual);
+  }
+}
+/** A look answered as the disk answers for a file that is there, outside the deck's folder. */
+const outside = (_dir: string, file: string) => Promise.resolve({ path: file, inside: false });
+
 describe('a deck’s link to a folder macOS mounts from another computer (security PATH-4, review2 N05)', () => {
   it('is never looked at: a file of its name beside the deck is used', async () => {
-    for (const link of [
-      `/net/${HOST}/share/clip.mp4`,
-      `/NET/${HOST}/share/clip.mp4`,
-      `/Network/Servers/${HOST}/clip.mp4`,
-      `/Users/../net/${HOST}/clip.mp4`,
-    ]) {
-      realPlaceAsync.mockClear();
-      expect(await followLink(link, deckDir), link).toBe(join(deckDir, 'clip.mp4'));
-      expect(realPlaceAsync, link).not.toHaveBeenCalled();
+    // On Windows these are folders on the current drive (C:\net\…), looked at as any other by every look's rule
+    // (U22, the lead's call): against the deck's folder, and refused as outside it. The same file is used everywhere.
+    const looking = realPlaceAsync.getMockImplementation();
+    realPlaceAsync.mockImplementation(outside);
+    const check = async (windows: boolean) => {
+      for (const link of [
+        `/net/${HOST}/share/clip.mp4`,
+        `/NET/${HOST}/share/clip.mp4`,
+        `/Network/Servers/${HOST}/clip.mp4`,
+        `/Users/../net/${HOST}/clip.mp4`,
+      ]) {
+        realPlaceAsync.mockClear();
+        expect(await followLink(link, deckDir), link).toBe(join(deckDir, 'clip.mp4'));
+        expect(realPlaceAsync, link).toHaveBeenCalledTimes(windows ? 1 : 0);
+        for (const [folder] of realPlaceAsync.mock.calls) expect(folder, link).toBe(deckDir);
+      }
+    };
+    try {
+      await check(WINDOWS);
+      await asWindows(() => check(true));
+    } finally {
+      if (looking) realPlaceAsync.mockImplementation(looking);
     }
   });
 
@@ -122,16 +152,37 @@ describe('a deck kept in a folder macOS mounts from another computer (security P
     }
   });
 
+  it.each(KEPT)(
+    'follows a link in its own folder in other capitals, but not on Linux (U22): %s',
+    async (kept) => {
+      // A Mac's disks name folders in any case, as Windows' do; Linux's do not.
+      const followed = process.platform !== 'linux';
+      const link = `${kept.toUpperCase()}/media/clip.mp4`;
+      expect(await followLink(link, kept)).toBe(followed ? there : join(kept, 'clip.mp4'));
+      expect(realPlaceAsync).toHaveBeenCalledTimes(followed ? 1 : 0);
+    },
+  );
+
   it.each(KEPT)('never looks at a link out of it to such a folder: %s', async (kept) => {
-    for (const link of [
-      `/net/${OTHER}/clip.mp4`,
-      `/Network/Servers/${OTHER}/clip.mp4`,
-      `${kept}/../../../${OTHER}/clip.mp4`,
-    ]) {
-      realPlaceAsync.mockClear();
-      expect(await followLink(link, kept), link).toBe(join(kept, 'clip.mp4'));
-      expect(realPlaceAsync, link).not.toHaveBeenCalled();
-    }
+    // On Windows these are folders on the current drive, looked at as any other (U22, the lead's call), against the
+    // deck's share (the folder above it here; O19's followLink pair), and refused as outside it.
+    realPlaceAsync.mockImplementation(outside);
+    const check = async (windows: boolean) => {
+      for (const link of [
+        `/net/${OTHER}/clip.mp4`,
+        `/NET/${OTHER}/clip.mp4`,
+        `/Network/Servers/${OTHER}/clip.mp4`,
+        `${kept}/../../../${OTHER}/clip.mp4`,
+      ]) {
+        realPlaceAsync.mockClear();
+        expect(await followLink(link, kept), link).toBe(join(kept, 'clip.mp4'));
+        expect(realPlaceAsync, link).toHaveBeenCalledTimes(windows ? 1 : 0);
+        for (const [folder] of realPlaceAsync.mock.calls)
+          expect(folder, link).toBe(kept.slice(0, kept.lastIndexOf('/')));
+      }
+    };
+    await check(WINDOWS);
+    await asWindows(() => check(true));
   });
 
   it.each(KEPT)('never looks at a relative link out of it to such a folder, on a Mac: %s', async (kept) => {
@@ -228,7 +279,7 @@ describe('a deck on a share macOS mounts from another computer (the owner’s O1
   );
 
   it.each(KEPT)(
-    'never looks at a link to another share of that computer, or another computer: %s',
+    'never looks at a link to another share of that computer, or another computer, on a Mac: %s',
     async (kept) => {
       const share = shareOfKept(kept);
       for (const link of [
@@ -238,8 +289,33 @@ describe('a deck on a share macOS mounts from another computer (the owner’s O1
       ]) {
         realPlaceAsync.mockClear();
         expect(await followLink(link, kept), link).toBe(join(kept, 'clip.mp4'));
-        expect(realPlaceAsync, link).not.toHaveBeenCalled();
+        // On Windows a folder on the current drive, looked at once and refused as outside the deck's share (U22).
+        expect(realPlaceAsync, link).toHaveBeenCalledTimes(WINDOWS ? 1 : 0);
       }
     },
   );
+});
+
+describe('a deck’s link to another computer under Windows’ rule (U22, the lead’s call)', () => {
+  it('is still never looked at: a file of its name beside the deck is used', async () => {
+    const server = ['placeholder', 'server'].join('-');
+    // Answered without a look at any disk, so that not even a change to the rule reaches the network.
+    realPlaceAsync.mockImplementation(() => Promise.resolve(null));
+    try {
+      await asWindows(async () => {
+        for (const link of [
+          ['', '', server, 'share', 'clip.mp4'].join('\\'),
+          ['', '', '?', 'UNC', server, 'share', 'clip.mp4'].join('\\'),
+          `file://${server}/share/clip.mp4`,
+        ]) {
+          realPlaceAsync.mockClear();
+          expect(await followLink(link, deckDir), link).toBe(join(deckDir, 'clip.mp4'));
+          expect(realPlaceAsync, link).not.toHaveBeenCalled();
+        }
+      });
+    } finally {
+      const { realPlaceAsync: original } = await vi.importActual<typeof Contained>('../../media/contained');
+      realPlaceAsync.mockImplementation(original);
+    }
+  });
 });
