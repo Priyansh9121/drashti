@@ -54,12 +54,12 @@ export async function placeCombined(
     if (dir === null) return;
     const copied = await deps.copy(mediaId, dir);
     if (!copied.ok || copied.path === null) {
-      deps.log("Combine videos: the new video's file could not be saved into the playlist's folder.");
+      deps.log('Combine videos: the new video’s file could not be saved into the playlist’s folder.');
       return;
     }
     if (!(await deps.smart.kept(into.playlistId, copied.path, added)))
       deps.log(
-        "Combine videos: the new video's file in the playlist's folder was not remembered with its row.",
+        'Combine videos: the new video’s file in the playlist’s folder was not remembered with its row.',
       );
   } catch {
     deps.log('Combine videos: the new video could not be put into its playlist; it is in Media.');

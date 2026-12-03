@@ -190,12 +190,12 @@ describe('Combine videos… in the open playlist’s right-click menu (combine27
     itemId,
   });
   const open = (playlist: CombinePlaylist, target = rowTarget('r4', 'd')) => {
-    let got: { videos: CombineVideo[]; left: number; into: CombineInto } | null = null;
+    const opened: { videos: CombineVideo[]; left: number; into: CombineInto }[] = [];
     const items = combinePlaylistItems(target, playlist, (videos, left, into) => {
-      got = { videos, left, into };
+      opened.push({ videos, left, into });
     });
     items[0]?.onSelect();
-    return { labels: items.map((i) => i.label), got: got as typeof got | null };
+    return { labels: items.map((i) => i.label), got: opened[0] ?? null };
   };
 
   it('is there on a chosen video with other chosen videos, and opens them in the playlist’s order, each once, with where they came from', () => {
@@ -221,7 +221,7 @@ describe('Combine videos… in the open playlist’s right-click menu (combine27
     expect(none(rowTarget('r2', 'b'), ['r1', 'r4']), 'the right-click off the chosen').toEqual([]);
     expect(none(rowTarget('r1', 'a', 'other'), ['r1', 'r4']), 'not the open playlist').toEqual([]);
     expect(none(target('a'), ['r1', 'r4']), 'Media’s place').toEqual([]);
-    expect(none(rowTarget('r3', 'c', 'p', 'image'), ['r1', 'r3', 'r4']), 'on the picture').toEqual([]);
+    expect(none(rowTarget('r3', 'c', 'p', 'picture'), ['r1', 'r3', 'r4']), 'on the picture').toEqual([]);
     for (const more of [{ missing: true }, { unplayable: 'HEVC' }]) {
       const items = [row('r1', 'a'), row('r2', 'b', more)];
       expect(none(rowTarget('r1', 'a'), ['r1', 'r2'], items), JSON.stringify(more)).toEqual([]);
