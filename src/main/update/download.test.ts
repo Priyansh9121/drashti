@@ -11,6 +11,8 @@ import {
   writeFileSync,
 } from 'node:fs';
 import type * as NodeFs from 'node:fs';
+import { rm } from 'node:fs/promises';
+import type * as NodeFsPromises from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { Writable } from 'node:stream';
@@ -29,6 +31,12 @@ import { downloadFile, type DownloadOptions } from './download';
 vi.mock('node:fs', async (original) => {
   const fs = await original<typeof NodeFs>();
   return { ...fs, createWriteStream: vi.fn(fs.createWriteStream) };
+});
+
+// Removals, seen by the test (a link put back at a name the moment it is removed); otherwise as they are.
+vi.mock('node:fs/promises', async (original) => {
+  const fs = await original<typeof NodeFsPromises>();
+  return { ...fs, rm: vi.fn(fs.rm) };
 });
 
 const body = Buffer.alloc(10_000, 8);
@@ -228,5 +236,46 @@ describe('a download’s .part, never written through a link (sec27c SHOULD-4)',
     untouched(kept);
     expect(outcome).toBe('disk');
     expect(asked).toEqual(['bytes=4000-']);
+  });
+
+  it('never appends through a second name of another file put in the .part’s place while the answer comes', async () => {
+    const asked: (string | undefined)[] = [];
+    const kept = elsewhere(3000);
+    let part = '';
+    const o = options(new Response(null), {
+      fetch: server(asked, () => {
+        rmSync(part);
+        linkSync(kept.file, part);
+      }),
+    });
+    part = `${o.dest}.part`;
+    writeFileSync(part, body.subarray(0, 4000));
+    const outcome = await ended(downloadFile(o));
+    untouched(kept);
+    expect(outcome).toBe('disk');
+    expect(asked).toEqual(['bytes=4000-']);
+  });
+
+  it('never writes through a link put at the .part’s name again as soon as it goes: the disk fails it', async () => {
+    const asked: (string | undefined)[] = [];
+    const kept = elsewhere(3000);
+    let part = '';
+    const linkAgain = () => {
+      symlinkSync(kept.file, part, 'file');
+    };
+    // Whoever put it there puts it back at once: when the answer comes, and after the .part is removed.
+    vi.mocked(rm).mockImplementation(async (path, options) => {
+      await vi.importActual<typeof NodeFsPromises>('node:fs/promises').then((fs) => fs.rm(path, options));
+      if (path === part) linkAgain();
+    });
+    try {
+      const o = options(new Response(null), { fetch: server(asked, linkAgain) });
+      part = `${o.dest}.part`;
+      const outcome = await ended(downloadFile(o));
+      untouched(kept);
+      expect(outcome).toBe('disk');
+    } finally {
+      vi.mocked(rm).mockReset();
+    }
   });
 });
