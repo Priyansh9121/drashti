@@ -4354,6 +4354,15 @@ function start(): void {
     soundChanged: () => {
       engine.videoCuePageJoined('');
     },
+    // The stream's sound page stopped unasked (robust27 R27-4): into the crash journal and an automatic crash report,
+    // as a utility process's stop is (child-process-gone above): never as Drashti quits, and killed only journalled.
+    unexpectedPageExit: (role, reason, exitCode) => {
+      const words = quitting ? null : childGoneWords({ type: `stream’s ${role}`, reason, exitCode });
+      if (words) {
+        crashJournal.add(words);
+        if (reason !== 'killed') automaticErrorRuntime?.crash();
+      }
+    },
     log: (level, message) => {
       if (level === 'warn') log.warn(message);
       else log.info(message);
