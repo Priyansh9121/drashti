@@ -3,7 +3,15 @@ import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { makeZip } from './testing/zip-writer';
-import { entryPath, extractZip, listZip, MAX_ZIP_ENTRIES, ZipError } from './zip';
+import {
+  entryPath,
+  extractZip,
+  listZip,
+  MAX_READ_TOTAL,
+  MAX_ZIP_ENTRIES,
+  readZipEntries,
+  ZipError,
+} from './zip';
 
 const tmp = () => mkdtempSync(join(tmpdir(), 'drashti-zip-'));
 
@@ -145,5 +153,76 @@ describe('what a ZIP says of itself, checked before anything is read or allocate
       zip64End({ count: 1, cdSize: 46n, cdOffset: 0n, recordAt: 1_000_000n }),
     );
     await expect(listZip(join(dir, 'past.zip'))).rejects.toThrow('Broken ZIP64 archive.');
+  });
+});
+
+describe('what a document’s parts read at once may hold all told (U21, hardening X06b)', () => {
+  /** Where the `n`th (from 0) record with this signature (PK, then `low`, `low + 1`) starts. */
+  const nth = (zip: Buffer, low: number, n: number) => {
+    let at = -1;
+    for (let k = 0; k <= n; k++) at = zip.indexOf(Buffer.from([0x50, 0x4b, low, low + 1]), at + 1);
+    return at;
+  };
+  /** Each entry's central record says it inflates to `size` bytes, whatever it holds. */
+  const declaring = (zip: Buffer, count: number, size: number) => {
+    for (let n = 0; n < count; n++) zip.writeUInt32LE(size, nth(zip, 0x01, n) + 24);
+    return zip;
+  };
+  const slides = (count: number, data: string, deflate = true) =>
+    Array.from({ length: count }, (_, n) => ({
+      name: `ppt/slides/slide${String(n + 1)}.xml`,
+      data,
+      deflate,
+    }));
+  const write = (zip: Buffer) => {
+    const file = join(tmp(), 'Placeholder deck.pptx');
+    writeFileSync(file, zip);
+    return file;
+  };
+
+  it('refuses parts whose sizes add up past the total before it inflates any of them', async () => {
+    const zip = makeZip(slides(3, 'a'.repeat(400)));
+    // Each part's packed bytes broken (a block type deflate has not got): inflating any would fail on its own.
+    for (let n = 0; n < 3; n++) zip[nth(zip, 0x03, n) + 30 + zip.readUInt16LE(nth(zip, 0x03, n) + 26)] = 0xff;
+    const file = write(zip);
+    await expect(readZipEntries(file, () => true, undefined, 1000)).rejects.toThrow(
+      new ZipError('The ZIP file is too big.'),
+    );
+    // With room for them, it inflates them, and fails on the first: so the refusal above came before any inflating.
+    await expect(readZipEntries(file, () => true, undefined, 1200)).rejects.toMatchObject({
+      code: 'Z_DATA_ERROR',
+    });
+  });
+
+  it('refuses parts that inflate past the total, whatever sizes they say they have', async () => {
+    const file = write(declaring(makeZip(slides(3, 'b'.repeat(400))), 3, 10));
+    await expect(readZipEntries(file, () => true, undefined, 1000)).rejects.toThrow(
+      new ZipError('The ZIP file is too big.'),
+    );
+    const read = await readZipEntries(file, () => true, undefined, 1200);
+    expect([...read.values()].map((bytes) => bytes.length)).toEqual([400, 400, 400]);
+  });
+
+  it('reads every part when they come to the total exactly, as they say and as they inflate', async () => {
+    const read = await readZipEntries(
+      write(makeZip(slides(2, 'c'.repeat(500)))),
+      () => true,
+      undefined,
+      1000,
+    );
+    expect([...read.keys()]).toEqual(['ppt/slides/slide1.xml', 'ppt/slides/slide2.xml']);
+    expect([...read.values()].map((bytes) => bytes.toString('utf8'))).toEqual([
+      'c'.repeat(500),
+      'c'.repeat(500),
+    ]);
+  });
+
+  it('holds 256 MB at most by default: parts that say more are refused unread, 256 MB of them are read', async () => {
+    expect(MAX_READ_TOTAL).toBe(256 * 1024 ** 2);
+    const part = 8 * 1024 ** 2;
+    const over = write(declaring(makeZip(slides(33, 'd', false)), 33, part));
+    await expect(readZipEntries(over, () => true)).rejects.toThrow(new ZipError('The ZIP file is too big.'));
+    const at = write(declaring(makeZip(slides(32, 'd', false)), 32, part));
+    expect((await readZipEntries(at, () => true)).size).toBe(32);
   });
 });
