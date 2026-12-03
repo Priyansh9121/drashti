@@ -13,6 +13,8 @@ const SIZES = [
 ] as const;
 const LIVE = 'Resize the live column';
 const STORED_WIDTH = 'drashti.ui.layout.right';
+const PLAYLISTS = 'Resize the playlists';
+const STORED_PLAYLISTS = 'drashti.ui.layout.left';
 
 async function resize(app: ElectronApplication, win: Page, width: number, max: number) {
   await sizeOperatorWindow(app, win, { width, height: 645 });
@@ -307,6 +309,45 @@ for (const mode of ['pro', 'simple'] as const) {
         else await splitter.dblclick();
         await widthIs(win, 380);
         await storedIs(380);
+      }
+    } finally {
+      await app.close();
+    }
+  });
+
+  // U02's note (n-ui3-a27-u02): the playlists' splitter keeps the live column's rule. At 1024 the playlists show their
+  // least, 220; Enter or a double-click there stores their default, 300, not the 220 shown, so a window wide enough for
+  // it (1120) shows 300 again.
+  test(`${mode}: narrow Enter and double-click on the playlists store their default, shown clamped`, async () => {
+    const { app } = await launchApp();
+    try {
+      const win = await operatorPage(app);
+      await operatorReady(win);
+      if (mode === 'simple') {
+        await chooseMenuItem(app, 'switch-mode');
+        await expect(win.getByTestId('simple-mode')).toBeVisible();
+      }
+      const splitter = win.getByRole('separator', { name: PLAYLISTS, exact: true });
+      const playlistsAre = async (shown: number, stored: number) => {
+        await expect(splitter).toHaveAttribute('aria-valuenow', String(shown));
+        await expect
+          .poll(() => win.getByTestId('column-left').evaluate((el) => el.getBoundingClientRect().width))
+          .toBe(shown);
+        await expect
+          .poll(() => win.evaluate((key) => localStorage.getItem(key), STORED_PLAYLISTS))
+          .toBe(String(stored));
+      };
+      for (const reset of ['Enter', 'double-click'] as const) {
+        await resize(app, win, 1280, 620);
+        await splitter.press('Home');
+        await playlistsAre(220, 220);
+        await resize(app, win, 1024, 364);
+        await playlistsAre(220, 220);
+        if (reset === 'Enter') await splitter.press('Enter');
+        else await splitter.dblclick();
+        await playlistsAre(220, 300);
+        await resize(app, win, 1120, 460);
+        await playlistsAre(300, 300);
       }
     } finally {
       await app.close();
