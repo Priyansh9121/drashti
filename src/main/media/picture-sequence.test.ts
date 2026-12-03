@@ -1,10 +1,11 @@
 import { spawnSync } from 'node:child_process';
-import { copyFileSync, mkdirSync, mkdtempSync, rmSync } from 'node:fs';
+import { copyFileSync, mkdirSync, mkdtempSync, realpathSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { readInfo } from '../convert/read-info';
 import { ffmpegHere, testFfmpeg } from '../testing/ffmpeg-here';
+import { ownNameInput } from './ffmpeg-input';
 
 /*
  * A picture whose own name is a numbered sequence's (n-review-s60-hardening.md N3, the lead's N09, alpha.27).
@@ -47,6 +48,10 @@ const NAMES: { name: string; beside: string[] }[] = [
   { name: 'Two %d %d.png', beside: ['Two 0 0.png'] },
   { name: 'Odd %-1d.png', beside: [] },
   { name: '50% off/Scan%03d.png', beside: ['Scan000.png'] },
+  // No %d, but a { has image2 take the name by itself (review3 n09 N2): read whole, never as the name with its %% made
+  // one % (the folder 100%) or cut at its lone % (the file 50).
+  { name: '100%%/W{1}.png', beside: ['../100%/W{1}.png'] },
+  { name: '50% off/W{1}.png', beside: ['../50'] },
   { name: 'What?.png', beside: ['WhatX.png'] },
   { name: 'Scan%03d.gif', beside: ['Scan000.gif'] },
 ];
@@ -145,4 +150,27 @@ describe.skipIf(!ffmpegHere(ffmpeg))('a picture named as a numbered sequence (th
     }
     expect(read).toEqual(pictures.map(({ name }) => `${name}: 32x32`));
   }, 60_000);
+
+  it('is read as itself with more than 1 KB before its %d, as the bundled FFmpeg takes such a name whole', async () => {
+    // FFmpeg once tested a name in a 1024-byte buffer, the %d made 1 to 19 digits (review3 n09 N1). The bundled 9.0.2
+    // takes a name of any length as a sequence's, so ownNameInput keeps no byte budget: one that gave the option up past
+    // byte 1023 would leave FFmpeg reading the files this name numbers. 1010 bytes before the %019d (1010 + 19 > 1023),
+    // and 1019 in all, under a Mac's 1024 for a path; folders of at most 200 bytes, under every system's 255. From the
+    // folder's real path: a Mac counts a path's 1024 as it reads it, with /var made /private/var.
+    let at = join(realpathSync(dir), 'long');
+    // What is left for the file's name before its %d, after `at` and a separator.
+    let left = 1010 - Buffer.byteLength(at) - 1;
+    while (left > 200) {
+      const folder = Math.min(200, left - 101);
+      at = join(at, 'L'.repeat(folder));
+      left -= folder + 1;
+    }
+    const file = join(at, `${'P'.repeat(left)}%019d.png`);
+    expect(Buffer.byteLength(file.slice(0, file.indexOf('%019d'))), 'the bytes before its %019d').toBe(1010);
+    mkdirSync(at, { recursive: true });
+    copyFileSync(join(dir, 'own.png'), file);
+    const info = await readInfo(ffmpeg, file);
+    expect(`${String(info.video?.width)}x${String(info.video?.height)}`).toBe('32x32');
+    expect(ownNameInput(file)).toEqual(['-pattern_type', 'none']);
+  });
 });
