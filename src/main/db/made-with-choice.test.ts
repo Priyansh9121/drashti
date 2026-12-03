@@ -8,7 +8,7 @@ import { type ImportItemReport, NO_COUNTS } from '../../shared/import';
 import type { ArrivedFile } from '../../shared/phone-files';
 import { UPLOADS_DIR } from '../import/media-store';
 import { PhoneFiles } from '../network/phone-files';
-import { NO_SECURE_STORAGE, StreamKeyStore } from '../stream/key-store';
+import { type SecureStorage, StreamKeyStore } from '../stream/key-store';
 import { StreamService, type StreamServiceDeps } from '../stream/stream-service';
 import { type Db, openDatabase } from './database';
 import { PlaylistRepo } from './playlists';
@@ -46,6 +46,13 @@ function refuse(db: Db, key: string): () => void {
   };
 }
 
+/** A stand-in for this computer's secure storage: no key is saved in these rows. */
+const storage: SecureStorage = {
+  isEncryptionAvailable: () => true,
+  encryptString: (s) => Buffer.from(s),
+  decryptString: (b) => b.toString(),
+};
+
 let dir = '';
 beforeEach(() => {
   dir = mkdtempSync(join(tmpdir(), 'drashti-made-with-choice-'));
@@ -70,7 +77,7 @@ describe('the default theme and its mark (themes.ts defaultId)', () => {
 
 describe('a new stream profile and the profile in use (stream-service.ts saveProfile)', () => {
   function service(db: Db): StreamService {
-    const keys = new StreamKeyStore(join(dir, 'stream-keys.json'), NO_SECURE_STORAGE);
+    const keys = new StreamKeyStore(join(dir, 'stream-keys.json'), storage);
     return new StreamService({
       platform: 'darwin',
       mediaAccess: () => 'granted',
