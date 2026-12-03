@@ -158,10 +158,19 @@ export class PairingSaver {
     this.kept = o.kept ? keptPairing(o.kept) : null;
   }
 
-  /** A pairing, Main's new name or a display's key: written at once, taking the screens waiting with it. */
+  /**
+   * A pairing, Main's new name or a display's key: written at once, taking the screens waiting with it. One that
+   * cannot be written still throws to its caller, and waits: tried again a second later, or at quit (F12).
+   */
   now(state: NodeFile): void {
     this.drop();
-    this.o.store.write(state);
+    try {
+      this.o.store.write(state);
+    } catch (error) {
+      this.waiting = state;
+      this.arm();
+      throw error;
+    }
     this.kept = keptPairing(state);
   }
 
@@ -173,6 +182,11 @@ export class PairingSaver {
       return;
     }
     this.waiting = state;
+    this.arm();
+  }
+
+  /** What waits, written a second from the first change (never moved later by the next: a drag cannot starve it). */
+  private arm(): void {
     this.timer ??= setTimeout(() => {
       this.timer = null;
       this.flush();
