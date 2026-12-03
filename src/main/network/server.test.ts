@@ -446,28 +446,30 @@ describe('the network server', () => {
    */
   it('answers an old announcements poster’s link with one line saying they are gone, as 410 Gone (N13)', async () => {
     const { port, host } = await start();
+    // The whole page, byte for byte: the owner's one line, once, and nothing a page could run, load or follow.
+    const page =
+      '<!doctype html>\n<html lang="en">\n<meta charset="utf-8">\n' +
+      '<meta name="viewport" content="width=device-width, initial-scale=1">\n' +
+      '<title>Drashti</title>\n<p>Announcements from phones are no longer part of Drashti.</p>\n';
+    // HEAD first, without the line: no body to wait for, so a Content-Length too long or too short fails here at once.
+    const head = await call(port, '/announce', { method: 'HEAD' });
+    expect(head.status).toBe(410);
+    expect(head.headers['content-length']).toBe(String(Buffer.byteLength(page)));
+    expect(head.body).toBe('');
     for (const path of ['/announce', '/announce.html', '/announce?from=an-old-poster']) {
       const gone = await call(port, path, { headers: { Accept: 'text/html' } });
       expect(gone.status, path).toBe(410);
       expect(gone.headers['content-type'], path).toBe('text/html; charset=utf-8');
-      expect(gone.headers['content-length'], path).toBe(String(Buffer.byteLength(gone.body)));
+      expect(gone.headers['content-length'], path).toBe(String(Buffer.byteLength(page)));
       expect(gone.headers['cache-control'], path).toBe('no-store');
       expect(gone.headers['x-content-type-options'], path).toBe('nosniff');
       expect(gone.headers['x-frame-options'], path).toBe('DENY');
       expect(gone.headers['content-security-policy'], path).toBe(
         "default-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'",
       );
-      // The owner's one line, once, and nothing a page could run, load or follow.
-      expect(gone.body.match(/<p>[^<]*<\/p>/gu), path).toEqual([
-        '<p>Announcements from phones are no longer part of Drashti.</p>',
-      ]);
-      expect(gone.body, path).toMatch(/^<!doctype html>\n<html lang="en">/u);
-      expect(gone.body, path).not.toMatch(/<script|<link|<img|<a |<form|src=|href=/iu);
+      expect(gone.body, path).toBe(page);
     }
-    // HEAD says the same without the line; any other method is refused, as for any page.
-    const head = await call(port, '/announce', { method: 'HEAD' });
-    expect(head.status).toBe(410);
-    expect(head.body).toBe('');
+    // Any other method is refused, as for any page.
     expect((await call(port, '/announce', { method: 'POST' })).status).toBe(405);
     // Only those two paths: nothing beside them is answered.
     for (const path of ['/announce/', '/announce.js', '/announcements', '/Announce'])
