@@ -243,7 +243,7 @@ export class ErrorReports {
     try {
       mkdirSync(this.d.dir, { recursive: true, mode: 0o700 });
       chmodSync(this.d.dir, 0o700);
-      writePrivateState(this.file, JSON.stringify(next), `${this.file}.tmp`);
+      writePrivateState(this.file, JSON.stringify(next), { beside: `${this.file}.tmp` });
       this.state = next;
       this.dirtyDrops = false;
       return true;

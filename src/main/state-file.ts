@@ -137,8 +137,7 @@ async function throughLockLater(step: () => Promise<void>): Promise<void> {
 export function writePrivateState(
   file: string,
   text: string,
-  beside = `${file}.writing`,
-  { flush = true }: { flush?: boolean } = {},
+  { beside = `${file}.writing`, flush = true }: { beside?: string; flush?: boolean } = {},
 ): void {
   const through = flush ? throughLock : once;
   through(() => {
