@@ -122,6 +122,14 @@ export class StreamProfileRepo {
     return id;
   }
 
+  /**
+   * `work` as one database transaction: what it saves here is kept only if it returns, and none of it if it throws
+   * (taking back needs no room on the disk). Save key keeps a moved key's shorter address so (UP-MUST-1).
+   */
+  together<T>(work: () => T): T {
+    return this.db.transaction(work)();
+  }
+
   update(id: string, input: StreamProfileInput): boolean {
     return this.db.transaction(() => {
       const changed =
