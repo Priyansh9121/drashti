@@ -16,7 +16,13 @@ import { initialEngineState } from '../../shared/engine/state';
 import { keyInAddress } from '../../shared/stream-schema';
 import { type Db, openDatabase } from '../db/database';
 import { LATEST_VERSION, type Migration, MIGRATIONS, schemaVersion } from '../db/migrate';
-import { forgetUpgradeRecord, readUpgradeRecord, UPGRADE_RECORD_KEY } from '../db/upgrade-record';
+import {
+  forgetUpgradeRecord,
+  readUpgradeRecord,
+  UPGRADE_RECORD_KEY,
+  type UpgradeRecord,
+  writeUpgradeRecord,
+} from '../db/upgrade-record';
 import { LiveStateWriter, quitOnPurpose, type RecoveryFiles, startupRecovery } from '../recovery/live-state';
 import {
   removeUpgradeCopies,
@@ -32,10 +38,12 @@ import {
  * of the copy. The owner's item 17, OLDBAK (B), D = 14 days: Drashti removes the copy once the update is known good.
  * The second review (lead 11:3x): openDatabase notes the upgrade in the library as it goes through, and the copy from
  * before it goes only once the upgraded library has quit on purpose 3 times, as the files show it, and 14 days have
- * passed since the upgrade by a clock not behind it. Never at the upgrading start, a restore's or a self-test's. A
- * copy of an older version goes by its own date, after a clean quit the files show. Copies a restore kept in Backups/
- * are the user's own and stay. The hardening memo's rows 4 to 8 (reports/n-hardening-a27-oldbak.md), the review's
- * rows, and refusals as Windows and other disks make them: a copy that cannot go stays, the start goes on.
+ * passed since the upgrade and since its first clean start, by a clock not behind them. Never at the upgrading start,
+ * a restore's or a self-test's, and the run before those is never counted. Older copies stay while it stays, then go
+ * by their own date, after a clean quit the files show. Copies a restore kept in Backups/ are the user's own and stay.
+ * The hardening memo's rows 4 to 8 (reports/n-hardening-a27-oldbak.md), the reviews' rows (lead 11:3x and 12:15), and
+ * refusals as Windows and other disks make them: a copy or a note that cannot be read or written stays, the start goes
+ * on.
  *
  * The key is made of words at run time, never key-like text in the source.
  */
@@ -151,7 +159,19 @@ function logged(): Said & { log: { info(line: string): void; warn(line: string):
   };
 }
 
-const NOT_IN_LOGS = ['drashti', 'sqlite', '.bak', 'v94', 'run-', 'EBUSY', 'EPERM', 'EACCES', 'EIO', 'unlink'];
+const NOT_IN_LOGS = [
+  'drashti',
+  'sqlite',
+  'SQLITE',
+  '.bak',
+  'v94',
+  'run-',
+  'EBUSY',
+  'EPERM',
+  'EACCES',
+  'EIO',
+  'unlink',
+];
 
 /** No path, no file name, no version, no run and no error code in a log line: the kind only. */
 function namesKindOnly(line: string, folder: string): void {
@@ -176,7 +196,7 @@ interface Upgraded {
 }
 
 /** The upgrading start as index.ts runs it: the open, then the copies' rule, told that this start upgraded. */
-function upgradingStart(file: string, folder = dir): Upgraded {
+function upgradingStart(file: string, folder = dir, before = cleanRun()): Upgraded {
   const { db, upgraded, warned } = openAsThisDrashti(file);
   const upgradedBy = Date.now();
   try {
@@ -189,7 +209,7 @@ function upgradingStart(file: string, folder = dir): Upgraded {
       restored: false,
       selfTest: false,
       // The older Drashti's own clean quit, before the upgrade: never one of the upgraded library's.
-      cleanRun: cleanRun(),
+      cleanRun: before,
       now: upgradedBy,
       log: logged().log,
     });
@@ -207,13 +227,13 @@ function upgradedAndMoved(folder = dir): Upgraded & { file: string; copy: string
 }
 
 /** A later start, as index.ts runs it: the library opened (already this Drashti's), then the copies' rule. */
-function laterStart(now: number, as: StartAs = {}, folder = dir): Said {
+function laterStart(now: number, as: StartAs = {}, folder = dir, wrap = (db: Db) => db): Said {
   const said = logged();
   const { db, upgraded } = openAsThisDrashti(libraryIn(folder));
   try {
     expect(upgraded).toBe(false);
     removeUpgradeCopies({
-      db,
+      db: wrap(db),
       dir: folder,
       version: LATEST_VERSION,
       upgraded,
@@ -250,6 +270,35 @@ function withoutRecord(folder = dir): void {
   }
 }
 
+/** The library's note, changed as a test needs it (a clock that was wrong when it was written). */
+function changeNote(change: (record: UpgradeRecord) => UpgradeRecord, folder = dir): void {
+  const db = openDatabase(libraryIn(folder));
+  try {
+    const record = readUpgradeRecord(db);
+    if (record === null || record === 'unreadable') throw new Error(`no note: ${String(record)}`);
+    writeUpgradeRecord(db, change(record));
+  } finally {
+    db.close();
+  }
+}
+
+/** The library as a full disk leaves it: statements `fails` matches throw as SQLite does, the rest run. */
+function failing(fails: RegExp): (db: Db) => Db {
+  return (db) =>
+    new Proxy(db, {
+      get(target, key) {
+        if (key === 'prepare')
+          return (sql: string) => {
+            if (fails.test(sql))
+              throw Object.assign(new Error('database or disk is full'), { code: 'SQLITE_FULL' });
+            return target.prepare(sql);
+          };
+        const value: unknown = Reflect.get(target, key);
+        return typeof value === 'function' ? (value as (...args: unknown[]) => unknown).bind(target) : value;
+      },
+    });
+}
+
 /** A copy of the alpha.25 library beside it, already there before the upgrade: a failed attempt's, or Restore's. */
 function copyAlreadyThere(file: string, version = ALPHA25_SCHEMA, folder = dir): string {
   const copy = copyIn(folder, version);
@@ -282,12 +331,12 @@ describe('known good: the copy from before the upgrade goes (OLDBAK (B), D = 14 
     expect(record.at).toBeLessThanOrEqual(upgradedBy);
   });
 
-  it('goes at the third clean quit 14 days on: then no file holds either key, nothing is left beside it, and the note is gone', () => {
+  it('goes at the third clean quit 14 days after the first: then no file holds either key, nothing is left beside it, and the note is gone', () => {
     const { copy, upgradedBy } = upgradedAndMoved();
     laterStart(upgradedBy + DAY);
     laterStart(upgradedBy + 2 * DAY);
     expect(existsSync(copy)).toBe(true);
-    const said = laterStart(upgradedBy + UPGRADE_COPY_DAYS * DAY + HOUR);
+    const said = laterStart(upgradedBy + (UPGRADE_COPY_DAYS + 1) * DAY + HOUR);
     expect(existsSync(copy)).toBe(false);
     expect(filesHolding(dir, KEY)).toEqual([]);
     expect(filesHolding(dir, OTHER_KEY)).toEqual([]);
@@ -312,7 +361,7 @@ describe('known good: the copy from before the upgrade goes (OLDBAK (B), D = 14 
     mkdirSync(join(dir, 'drashti.sqlite.v91.bak'));
     for (const name of ['drashti.sqlite.v94.bak', 'drashti.sqlite.v91.bak', ...others])
       aged(join(dir, name), 30, now);
-    const said = [DAY, 2 * DAY, (UPGRADE_COPY_DAYS + 1) * DAY].map((after) => laterStart(upgradedBy + after));
+    const said = [DAY, 2 * DAY, (UPGRADE_COPY_DAYS + 2) * DAY].map((after) => laterStart(upgradedBy + after));
     expect(
       readdirSync(dir)
         .filter((name) => name !== 'drashti.sqlite')
@@ -430,22 +479,33 @@ describe('not yet known good: the copy stays', () => {
     expect(filesHolding(dir, KEY)).toEqual(['drashti.sqlite.v94.bak']);
   });
 
-  it('review row: two clean quits at day 20 keep it; the third removes it', () => {
+  it('review row: two clean quits by day 20 keep it; the third removes it', () => {
     const { copy, upgradedBy } = upgradedAndMoved();
+    laterStart(upgradedBy + HOUR);
     laterStart(upgradedBy + 20 * DAY);
-    laterStart(upgradedBy + 20 * DAY + HOUR);
     expect(existsSync(copy)).toBe(true);
     expect(recordIn()).toMatchObject({ cleanRuns: 2 });
-    laterStart(upgradedBy + 20 * DAY + 2 * HOUR);
+    laterStart(upgradedBy + 20 * DAY + HOUR);
     expect(existsSync(copy)).toBe(false);
   });
 
-  it('three clean quits within 14 days of the upgrade keep it, until a clean start 14 days on', () => {
+  it('three clean quits within 14 days of the first keep it, until a clean start 14 days after the first', () => {
     const { copy, upgradedBy } = upgradedAndMoved();
-    for (const after of [DAY, 2 * DAY, UPGRADE_COPY_DAYS * DAY - HOUR]) laterStart(upgradedBy + after);
+    for (const after of [DAY, 2 * DAY, (UPGRADE_COPY_DAYS + 1) * DAY - HOUR]) laterStart(upgradedBy + after);
     expect(recordIn()).toMatchObject({ cleanRuns: 3 });
     expect(existsSync(copy)).toBe(true);
-    laterStart(upgradedBy + UPGRADE_COPY_DAYS * DAY);
+    laterStart(upgradedBy + (UPGRADE_COPY_DAYS + 1) * DAY);
+    expect(existsSync(copy)).toBe(false);
+  });
+
+  it('review row S2: a clock behind at the upgrade, then put right: the 14 days count from the first clean start, so 3 clean starts in a day keep it', () => {
+    const { copy, upgradedBy } = upgradedAndMoved();
+    // The upgrade ran before the clock was set: its time is 30 days behind.
+    changeNote((record) => ({ ...record, at: record.at - 30 * DAY }));
+    for (const after of [MINUTE, HOUR, 2 * HOUR]) laterStart(upgradedBy + after);
+    expect(recordIn()).toMatchObject({ cleanRuns: 3 });
+    expect(existsSync(copy)).toBe(true);
+    laterStart(upgradedBy + MINUTE + UPGRADE_COPY_DAYS * DAY + HOUR);
     expect(existsSync(copy)).toBe(false);
   });
 
@@ -480,16 +540,37 @@ describe('not yet known good: the copy stays', () => {
   ] as const) {
     it(`not at ${what}, and its last run is not counted there`, () => {
       const { copy, upgradedBy } = upgradedAndMoved();
+      laterStart(upgradedBy + HOUR);
       laterStart(upgradedBy + 20 * DAY);
-      laterStart(upgradedBy + 20 * DAY + HOUR);
-      laterStart(upgradedBy + 20 * DAY + 2 * HOUR, as);
+      laterStart(upgradedBy + 20 * DAY + HOUR, as);
       expect(existsSync(copy)).toBe(true);
       expect(recordIn()).toMatchObject({ cleanRuns: 2 });
       // The next ordinary start counts the third, and the copy goes.
-      laterStart(upgradedBy + 20 * DAY + 3 * HOUR);
+      laterStart(upgradedBy + 20 * DAY + 2 * HOUR);
       expect(existsSync(copy)).toBe(false);
     });
   }
+
+  it('review row S1: the clean quit before the upgrade is never one of the 3, even when the upgrading run stops before its first save', () => {
+    const file = alpha25Library();
+    const before = cleanRun();
+    const { upgradedBy } = upgradingStart(file, dir, before);
+    // The upgrading run stopped before its first save: the next start finds the older Drashti's clean quit again.
+    laterStart(upgradedBy + DAY, { cleanRun: before });
+    expect(recordIn()).toMatchObject({ cleanRuns: 0 });
+    laterStart(upgradedBy + 2 * DAY);
+    expect(recordIn()).toMatchObject({ cleanRuns: 1 });
+  });
+
+  it('review row S1: the run that asked for a restore is never counted for the library put back', () => {
+    const { upgradedBy } = upgradedAndMoved();
+    laterStart(upgradedBy + DAY);
+    const asked = cleanRun();
+    laterStart(upgradedBy + 2 * DAY, { restored: true, cleanRun: asked });
+    // The restored start stopped before its first save: the next start finds the run that asked again.
+    laterStart(upgradedBy + 3 * DAY, { cleanRun: asked });
+    expect(recordIn()).toMatchObject({ cleanRuns: 1 });
+  });
 
   it('review row: a clock behind the upgrade’s time keeps it, and says so once; once the clock is right, it goes as ever', () => {
     const { copy, upgradedBy } = upgradedAndMoved();
@@ -503,17 +584,22 @@ describe('not yet known good: the copy stays', () => {
     expect(existsSync(copy)).toBe(false);
   });
 
-  it('review row: an older version’s copy past 14 days by its own date still goes at a start that keeps this one', () => {
+  // An upgrade cut off part way, then finished at a later start: the note names the version that start found, and a
+  // copy from before the first attempt is the real way back. So older copies stay while the noted one stays.
+  it('review row S3: while the copy from before the last upgrade is kept, older copies are kept too, and go with it', () => {
     const file = alpha25Library();
     const now = Date.now();
-    const older = copyAlreadyThere(file, ALPHA25_SCHEMA - 1);
-    aged(older, 20, now);
+    const older = copyAlreadyThere(file, ALPHA25_SCHEMA - 4);
+    aged(older, 30, now);
     const { upgradedBy } = upgradingStart(file);
+    const first = laterStart(upgradedBy + 5 * MINUTE);
     expect(existsSync(older)).toBe(true);
-    const said = laterStart(upgradedBy + 5 * MINUTE);
+    expect(first.info).toEqual([]);
+    laterStart(upgradedBy + DAY);
+    const last = laterStart(upgradedBy + 5 * MINUTE + UPGRADE_COPY_DAYS * DAY + HOUR);
+    expect(existsSync(copyIn(dir))).toBe(false);
     expect(existsSync(older)).toBe(false);
-    expect(existsSync(copyIn(dir))).toBe(true);
-    expect(said.info).toHaveLength(1);
+    expect(last.info).toHaveLength(2);
   });
 
   it('an upgrade whose migration fails notes nothing, and openDatabase says no upgrade', () => {
@@ -542,6 +628,101 @@ describe('not yet known good: the copy stays', () => {
     } finally {
       db.close();
     }
+  });
+
+  it('review row S4: an upgrade whose note cannot be written does not go through, so no upgraded library is left without it', () => {
+    const file = alpha25Library();
+    const was = MIGRATIONS.filter((m) => m.version <= ALPHA25_SCHEMA);
+    const block = openDatabase(file, was);
+    try {
+      block.exec(
+        `CREATE TRIGGER placeholder_no_note BEFORE INSERT ON app_meta WHEN NEW.key = '${UPGRADE_RECORD_KEY}'
+         BEGIN SELECT RAISE(ABORT, 'placeholder: the note cannot be written'); END`,
+      );
+    } finally {
+      block.close();
+    }
+    expect(() => {
+      openDatabase(file).close();
+    }).toThrow();
+    const db = openDatabase(file, was);
+    try {
+      expect(schemaVersion(db)).toBe(ALPHA25_SCHEMA);
+      expect(readUpgradeRecord(db)).toBeNull();
+      db.exec('DROP TRIGGER placeholder_no_note');
+    } finally {
+      db.close();
+    }
+    // The next start, the note writable: the upgrade goes through with it.
+    expect(upgradingStart(file).upgraded).toBe(true);
+    expect(recordIn()).toMatchObject({ from: ALPHA25_SCHEMA, cleanRuns: 0 });
+  });
+
+  it('review row S4: a copy that cannot be looked at now keeps its note, and stays', () => {
+    const { copy, upgradedBy } = upgradedAndMoved();
+    laterStart(upgradedBy + HOUR);
+    laterStart(upgradedBy + 20 * DAY);
+    const unseen: UpgradeCopiesFs = {
+      readdirSync: (folder) => readdirSync(folder),
+      statSync: (file) => {
+        if (file.endsWith('drashti.sqlite.v94.bak'))
+          throw Object.assign(new Error('EPERM: placeholder refusal, stat'), { code: 'EPERM' });
+        return statSync(file);
+      },
+      rmSync: (file, options) => {
+        rmSync(file, options);
+      },
+    };
+    laterStart(upgradedBy + 20 * DAY + HOUR, { fs: unseen });
+    expect(existsSync(copy)).toBe(true);
+    expect(recordIn()).toMatchObject({ from: ALPHA25_SCHEMA, cleanRuns: 3 });
+    // Seen again at the next start: it goes.
+    laterStart(upgradedBy + 20 * DAY + 2 * HOUR);
+    expect(existsSync(copy)).toBe(false);
+  });
+
+  for (const [what, fails] of [
+    ['read', /^SELECT value FROM app_meta/u],
+    ['written', /^INSERT INTO app_meta/u],
+  ] as const) {
+    it(`review row S5: a note that cannot be ${what} (a full disk) never stops the start: one line, and every copy stays`, () => {
+      const { copy, upgradedBy } = upgradedAndMoved();
+      const older = copyAlreadyThere(libraryIn(dir), ALPHA25_SCHEMA - 1);
+      aged(older, 30, Date.now());
+      laterStart(upgradedBy + HOUR);
+      laterStart(upgradedBy + 20 * DAY);
+      let said: Said = { info: [], warn: [] };
+      expect(() => {
+        said = laterStart(upgradedBy + 20 * DAY + HOUR, {}, dir, failing(fails));
+      }).not.toThrow();
+      expect(existsSync(copy)).toBe(true);
+      expect(existsSync(older)).toBe(true);
+      expect(said.info).toEqual([]);
+      expect(said.warn).toHaveLength(1);
+      namesKindOnly(said.warn[0] ?? '', dir);
+      // The disk has room again: the next start counts the third clean quit, and both go.
+      laterStart(upgradedBy + 20 * DAY + 2 * HOUR);
+      expect(existsSync(copy)).toBe(false);
+      expect(existsSync(older)).toBe(false);
+    });
+  }
+
+  it('review row S5: a note that cannot be forgotten (a full disk) never stops the start: one line, and the next start forgets it', () => {
+    const { copy, upgradedBy } = upgradedAndMoved();
+    laterStart(upgradedBy + HOUR);
+    laterStart(upgradedBy + 20 * DAY);
+    let said: Said = { info: [], warn: [] };
+    expect(() => {
+      said = laterStart(upgradedBy + 20 * DAY + HOUR, {}, dir, failing(/^DELETE FROM app_meta/u));
+    }).not.toThrow();
+    expect(existsSync(copy)).toBe(false);
+    expect(said.info).toHaveLength(1);
+    expect(said.warn).toHaveLength(1);
+    namesKindOnly(said.warn[0] ?? '', dir);
+    expect(recordIn()).toMatchObject({ cleanRuns: 3 });
+    const next = laterStart(upgradedBy + 20 * DAY + 2 * HOUR);
+    expect(recordIn()).toBeNull();
+    expect(next).toEqual({ info: [], warn: [] });
   });
 
   it('a note of the upgrade that cannot be read keeps every copy, and says so by kind', () => {
@@ -664,6 +845,7 @@ describe('a copy that cannot go: the start goes on (Windows: another program has
 
   it('review row: one refused removal among several does not stop the rest', () => {
     const { upgradedBy } = upgradedAndMoved();
+    withoutRecord();
     const now = Date.now();
     const older = [90, 91, 93].map((version) => copyAlreadyThere(libraryIn(dir), version));
     for (const copy of older) aged(copy, 30, now);
@@ -675,12 +857,12 @@ describe('a copy that cannot go: the start goes on (Windows: another program has
 
   it('a newest copy whose removal is refused keeps its note, so the next start tries again', () => {
     const { copy, upgradedBy } = upgradedAndMoved();
+    laterStart(upgradedBy + HOUR);
     laterStart(upgradedBy + 20 * DAY);
-    laterStart(upgradedBy + 20 * DAY + HOUR);
-    laterStart(upgradedBy + 20 * DAY + 2 * HOUR, { fs: refusing('EBUSY', ['drashti.sqlite.v94.bak']) });
+    laterStart(upgradedBy + 20 * DAY + HOUR, { fs: refusing('EBUSY', ['drashti.sqlite.v94.bak']) });
     expect(existsSync(copy)).toBe(true);
     expect(recordIn()).toMatchObject({ cleanRuns: 3 });
-    laterStart(upgradedBy + 20 * DAY + 3 * HOUR);
+    laterStart(upgradedBy + 20 * DAY + 2 * HOUR);
     expect(existsSync(copy)).toBe(false);
     expect(recordIn()).toBeNull();
   });
