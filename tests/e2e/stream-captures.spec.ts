@@ -153,7 +153,9 @@ const borrowedAsk = (page: Page, detach: boolean, computerSoundAlone = false) =>
         frame.remove();
         return 'no frame';
       }
-      const borrowed = other.MediaDevices.prototype.getUserMedia;
+      // Taken by its descriptor, as a page's script could, so it is never read as a bound method.
+      const borrowed = Object.getOwnPropertyDescriptor(other.MediaDevices.prototype, 'getUserMedia')
+        ?.value as (this: MediaDevices, constraints: MediaStreamConstraints) => Promise<MediaStream>;
       if (detach) frame.remove();
       try {
         const stream = await borrowed.call(
