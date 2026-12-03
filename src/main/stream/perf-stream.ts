@@ -1,6 +1,7 @@
 import { app, type WebContents } from 'electron';
 import { execFileSync } from 'node:child_process';
 import { STREAM_PRESETS } from '../../shared/stream';
+import { SYSTEM_HELPERS } from '../system/helper-paths';
 import { powershellEnv, powershellPath } from '../system/powershell';
 import type { StreamService } from './stream-service';
 
@@ -21,10 +22,13 @@ const sleep = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve,
  * CPU seconds used so far by FFmpeg processes started by this app: `ps` on macOS and Linux, Windows'
  * own process list through PowerShell on Windows (Session 31, so the limiter's cost shows there too).
  */
-function ffmpegCpuSeconds(): number | null {
-  if (process.platform === 'win32') return windowsFfmpegCpuSeconds();
+export function ffmpegCpuSeconds(platform: NodeJS.Platform = process.platform): number | null {
+  if (platform === 'win32') return windowsFfmpegCpuSeconds();
   try {
-    const rows = execFileSync('ps', ['-A', '-o', 'ppid=,time=,comm=']).toString().trim().split('\n');
+    const rows = execFileSync(SYSTEM_HELPERS.ps, ['-A', '-o', 'ppid=,time=,comm='])
+      .toString()
+      .trim()
+      .split('\n');
     const ours = new Set(app.getAppMetrics().map((m) => m.pid));
     let total = 0;
     for (const row of rows) {

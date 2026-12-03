@@ -2,7 +2,7 @@ import { spawn } from 'node:child_process';
 import { constants as fsConstants, existsSync } from 'node:fs';
 import { copyFile, open, readFile, rename, rm, stat, writeFile } from 'node:fs/promises';
 import { homedir, userInfo } from 'node:os';
-import { basename, dirname, extname, join } from 'node:path';
+import { basename, dirname, extname, join, win32 } from 'node:path';
 import type { PictureSource } from '../../shared/pictures';
 import { tidyNotes } from '../../shared/pictures';
 import { type PptxDeck, type PptxSlide, readPptx, readPptxDeck } from './pictures';
@@ -12,6 +12,7 @@ import { realPlaceAsync } from '../media/contained';
 import { letGo } from '../system/let-go';
 import { dropOfficeCopy, OFFICE_DRASHTI, type OfficeCopies, officeCopyFolder } from './deck/leftovers';
 import type { StepTimes } from './step-times';
+import { SYSTEM_HELPERS, windowsRoot } from '../system/helper-paths';
 
 /*
  * Saving a PowerPoint or Keynote file as PDF with the app installed on this
@@ -77,7 +78,9 @@ export const exists = (path: string) => {
 /** Whether Windows knows PowerPoint (its automation is registered). */
 function windowsHasPowerPoint(): Promise<boolean> {
   return new Promise((resolve) => {
-    const child = spawn('reg', ['query', 'HKCR\\PowerPoint.Application\\CurVer'], { stdio: 'ignore' });
+    // Windows' own reg.exe, never one found by its name in PATH or Drashti's folder (sec27c SHOULD-3).
+    const reg = win32.join(windowsRoot(), 'System32', 'reg.exe');
+    const child = spawn(reg, ['query', 'HKCR\\PowerPoint.Application\\CurVer'], { stdio: 'ignore' });
     child.on('error', () => {
       resolve(false);
     });
@@ -419,7 +422,7 @@ const MAC_APPS: Record<Converter, MacApp> = {
 
 /** This user's processes of the app. */
 async function pidsOf(app: MacApp): Promise<number[]> {
-  const r = await run('pgrep', ['-x', '-U', String(userInfo().uid), app.process], 5000);
+  const r = await run(SYSTEM_HELPERS.pgrep, ['-x', '-U', String(userInfo().uid), app.process], 5000);
   return r.stdout
     .split('\n')
     .map((l) => Number(l.trim()))
@@ -428,9 +431,10 @@ async function pidsOf(app: MacApp): Promise<number[]> {
 
 /** The app in front: its bundle id and process id (none when it cannot be told). */
 async function frontApp(): Promise<{ id: string; pid: number } | null> {
-  const asn = (await run('lsappinfo', ['front'], 5000)).stdout.trim();
+  const asn = (await run(SYSTEM_HELPERS.lsappinfo, ['front'], 5000)).stdout.trim();
   if (asn === '') return null;
-  const info = (await run('lsappinfo', ['info', '-only', 'bundleid', '-only', 'pid', asn], 5000)).stdout;
+  const info = (await run(SYSTEM_HELPERS.lsappinfo, ['info', '-only', 'bundleid', '-only', 'pid', asn], 5000))
+    .stdout;
   const id = /"CFBundleIdentifier"="([^"]*)"/u.exec(info)?.[1] ?? '';
   const pid = Number(/"pid"=(\d+)/u.exec(info)?.[1] ?? 0);
   return { id, pid };
@@ -451,7 +455,12 @@ const GONE = new Set([-600, -609]);
 
 /** Run an AppleScript, its lines given, with `args` as its argv (after `--`: never read as an option, PROC-2). */
 function appleScript(lines: string[], args: string[], timeoutMs: number, signal?: AbortSignal): Promise<Ran> {
-  return run('osascript', [...lines.flatMap((l) => ['-e', l]), '--', ...args], timeoutMs, signal);
+  return run(
+    SYSTEM_HELPERS.osascript,
+    [...lines.flatMap((l) => ['-e', l]), '--', ...args],
+    timeoutMs,
+    signal,
+  );
 }
 
 /** A few lines to the app, in `with timeout of`, with `argv`. */
@@ -531,7 +540,7 @@ export interface MacSession {
 /** Hide another app by its bundle id (JavaScript for Automation's bridge to AppKit; no Apple event, no question). */
 function hideApp(id: string): Promise<Ran> {
   return run(
-    'osascript',
+    SYSTEM_HELPERS.osascript,
     [
       '-l',
       'JavaScript',
@@ -667,7 +676,7 @@ export async function withMacSession<T>(
     const asked =
       app.converter === 'keynote'
         ? await run(
-            'open',
+            SYSTEM_HELPERS.open,
             ['-g', '-j', '-b', app.id, copy, '--args', '-ApplePersistenceIgnoreState', 'YES'],
             30_000,
             signal,
@@ -850,7 +859,7 @@ export async function withMacSession<T>(
         launches++;
         log(launches === 1 ? 'starting it' : 'starting it again (it quit while starting)');
         await run(
-          'open',
+          SYSTEM_HELPERS.open,
           ['-g', '-j', '-b', app.id, '--args', '-ApplePersistenceIgnoreState', 'YES'],
           30_000,
           signal,
@@ -1472,13 +1481,7 @@ const leftOpenWords = (left: number[]) =>
 const windowsPowerShell: PowerShellRunner = (script, args, timeoutMs, signal) => {
   const env = { ...process.env };
   delete env['PSModulePath'];
-  const powershell = join(
-    process.env['SystemRoot'] ?? 'C:\\Windows',
-    'System32',
-    'WindowsPowerShell',
-    'v1.0',
-    'powershell.exe',
-  );
+  const powershell = join(windowsRoot(), 'System32', 'WindowsPowerShell', 'v1.0', 'powershell.exe');
   return run(
     powershell,
     ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-File', script, ...args],
