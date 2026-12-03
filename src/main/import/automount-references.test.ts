@@ -9,7 +9,7 @@ import { openDatabase } from '../db/database';
 import { ImportRepo } from '../db/imports';
 import { PlaylistRepo } from '../db/playlists';
 import { parseM3u } from '../playlists/m3u';
-import { mayLookAt, resolveMedia } from './media-resolver';
+import { mayLookAt, resolveMedia, shareOf } from './media-resolver';
 import { MediaStore } from './media-store';
 import { runImport } from './pipeline';
 import { pp6Playlist, pp6Presentation } from './testing/pp6-fixtures';
@@ -407,6 +407,134 @@ describe('a presentation a playlist names in an automounted folder (sec27c SHOUL
       expect(mayLookAt(`//${HOST}/share/Loop.mov`, [], 'win32'), 'a share is still never looked at').toBe(
         false,
       );
+    });
+  });
+
+  /*
+   * The owner's O19 A (3 Dec, 17:10): every folder on a share opened there counts as opened, since its mount is
+   * already open. Another share, on that computer or another, is still never looked at.
+   */
+  describe('every folder on a share opened there counts as opened (the owner’s O19 A)', () => {
+    /** Another computer, and another share of the same one: every path naming them is noted, and never served. */
+    const OTHER = `${HOST}-other`;
+
+    it('reads the share of an opened folder there, and takes every other folder as only itself', () => {
+      expect(shareOf(`/net/${HOST}/share/Sunday/Lists`)).toBe(`/net/${HOST}/share`);
+      expect(shareOf(`/NET/${HOST}/Share/Sunday`)).toBe(`/NET/${HOST}/Share`);
+      expect(shareOf(`/Network/Servers/${HOST}/share/Sunday`)).toBe(`/Network/Servers/${HOST}/share`);
+      expect(shareOf(`/Users/op/../../net/${HOST}/share/Sunday`)).toBe(`/net/${HOST}/share`);
+      expect(shareOf(`/net/${HOST}/share`)).toBe(`/net/${HOST}/share`);
+      const cwd = vi.spyOn(process, 'cwd').mockReturnValue('/');
+      try {
+        for (const folder of [
+          `/net/${HOST}`,
+          `/Network/Servers/${HOST}`,
+          '/Network/Library/Sunday/Lists/Old',
+          `net/${HOST}/share/Sunday`,
+          `../../net/${HOST}/share/Sunday`,
+          '/Users/op/Sunday',
+          `//${HOST}/share/Sunday`,
+        ])
+          expect(shareOf(folder), folder).toBe(folder);
+      } finally {
+        cwd.mockRestore();
+      }
+    });
+
+    it('takes an M3U’s entries in another folder on the playlist’s share, never on another share', () => {
+      const list = `/net/${HOST}/share/Lists/list.m3u`;
+      const refused = [
+        `/net/${HOST}/other/seven.wav`,
+        `/net/${OTHER}/share/eight.wav`,
+        `../../../${OTHER}/share/nine.wav`,
+      ];
+      const result = parseM3u(
+        ['../Music/five.wav', `/net/${HOST}/share/Music/six.wav`, ...refused].join('\n'),
+        list,
+      );
+      expect(result.entries.map((i) => i.path)).toEqual([
+        `/net/${HOST}/share/Music/five.wav`,
+        `/net/${HOST}/share/Music/six.wav`,
+        ...(MOUNTS_HERE
+          ? []
+          : [
+              `/net/${HOST}/other/seven.wav`,
+              `/net/${OTHER}/share/eight.wav`,
+              `/net/${OTHER}/share/nine.wav`,
+            ]),
+      ]);
+      expect(result.notTaken.map((i) => i.entry)).toEqual(MOUNTS_HERE ? refused : []);
+    });
+
+    it.runIf(MOUNTS_HERE)(
+      'looks at a presentation’s media in another folder on the share chosen there, never on another share',
+      async () => {
+        const dir = mkdtempSync(join(tmpdir(), 'drashti-automount-'));
+        dirs.push(dir);
+        for (const sub of ['source/Songs', 'Media', 'temp']) mkdirSync(join(dir, sub), { recursive: true });
+        const chosen = `/net/${HOST}/share/Sunday`;
+        const sibling = `/net/${HOST}/share/Pictures/Placeholder.png`;
+        const another = [
+          `/net/${HOST}/other/Pictures/Placeholder.png`,
+          `/net/${OTHER}/share/Pictures/Placeholder.png`,
+        ];
+        const slides = [sibling, ...another].map((path) => ({
+          background: { path, kind: 'image' as const },
+        }));
+        writeFileSync(
+          join(dir, 'source', 'Songs', 'Placeholder Hymn.pro6'),
+          pp6Presentation({ uuid: 'HYMN-1', groups: [{ name: 'Verse 1', uuid: 'G-V', slides }] }),
+        );
+        served.set(chosen, join(dir, 'source'));
+        const db = openDatabase(join(dir, 'drashti.sqlite'));
+        const media = new MediaStore(db, {
+          dir: join(dir, 'Media'),
+          freeBytes: () => 1024 ** 4,
+          reserveBytes: 0,
+        });
+        try {
+          await runImport({
+            db,
+            media,
+            runId: randomUUID(),
+            paths: [chosen],
+            options: {},
+            tempDir: join(dir, 'temp'),
+            progressEveryMs: 0,
+          });
+        } finally {
+          db.close();
+        }
+        expect(probed).toContain(sibling);
+        expect(probed.filter((path) => another.includes(path))).toEqual([]);
+      },
+    );
+
+    it('imports a presentation a playlist there names in another folder on its share; never one on another share', async () => {
+      const share = `/net/${HOST}/share`;
+      const elsewhere = mkdtempSync(join(tmpdir(), 'drashti-automount-share-'));
+      dirs.push(elsewhere);
+      writeFileSync(join(elsewhere, 'Placeholder Hymn.pro6'), hymn());
+      served.set(`${share}/Songs/Placeholder Hymn.pro6`, join(elsewhere, 'Placeholder Hymn.pro6'));
+      const { report } = await importPlaylistNaming(`${share}/Songs/Placeholder Hymn.pro6`, {
+        path: `${share}/Lists/Default.pro6pl`,
+      });
+      expect(report?.items.map((i) => [i.format, i.outcome, i.name])).toEqual([
+        ['pp6', 'imported', 'Placeholder Hymn'],
+        ['pp6', 'imported', 'Default'],
+      ]);
+      for (const document of [
+        `/net/${HOST}/other/Placeholder Hymn.pro6`,
+        `/net/${OTHER}/share/Placeholder Hymn.pro6`,
+      ]) {
+        probed.length = 0;
+        const { items } = await importPlaylistNaming(document, { path: `${share}/Lists/Default.pro6pl` });
+        expect(items, document).toEqual([
+          { kind: 'placeholder', label: 'Placeholder Hymn', presentationId: null, mediaId: null },
+        ]);
+        const looked = probed.some((path) => path.replaceAll('\\', '/').endsWith(document));
+        expect(looked, document).toBe(!MOUNTS_HERE);
+      }
     });
   });
 });
