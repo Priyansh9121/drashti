@@ -175,12 +175,16 @@ describe('a private file’s move into place is on the disk too: its folder is s
   it('a folder that cannot be opened or synced never fails the save: the file is in place, whole', async () => {
     const file = join(dir, 'identity.json');
     disk.refuse.open = 'EACCES';
-    writePrivateState(file, words('saved', 'unopened'));
+    expect(() => {
+      writePrivateState(file, words('saved', 'unopened'));
+    }, 'the save stands').not.toThrow();
     expect(disk.steps).toEqual([`move ${file}`]);
     expect(readFileSync(file, 'utf8')).toBe(words('saved', 'unopened'));
     disk.refuse = { open: null, sync: 'EIO' };
     disk.steps = [];
-    writePrivateState(file, words('saved', 'unsynced'));
+    expect(() => {
+      writePrivateState(file, words('saved', 'unsynced'));
+    }, 'the save stands').not.toThrow();
     expect(disk.steps, 'closed even so').toEqual([`move ${file}`, `sync ${dir}`, `close ${dir}`]);
     expect(readFileSync(file, 'utf8')).toBe(words('saved', 'unsynced'));
     expect(disk.open.size, 'nothing left open').toBe(0);
