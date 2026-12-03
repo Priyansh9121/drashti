@@ -70,17 +70,17 @@ describe('on Windows, a stale beside file another program holds never leaves a p
         // What a crash between a save's two steps leaves: a whole beside file, under the fixed name.
         writeFileSync(beside, words('left', 'by', 'a', 'crash'), { mode: 0o600 });
         const held = openSync(beside, flags);
-        let first = '';
+        let first: string;
         try {
           first = saved(() => {
             writePrivateState(file, words('new'));
           });
-          expect([old, words('new')], `the file in place after the held save ("${first}")`).toContain(
-            readFileSync(file, 'utf8'),
-          );
         } finally {
           closeSync(held);
         }
+        expect([old, words('new')], `the file in place after the held save ("${first}")`).toContain(
+          readFileSync(file, 'utf8'),
+        );
         // Let go: the next save works, whole, and nothing is left beside it.
         expect(
           saved(() => {
