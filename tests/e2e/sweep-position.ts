@@ -21,9 +21,9 @@ export interface Sweep {
  * the reader looks for it there. The outgoing's length is a round's settle room (S5): the settle wait must end
  * NEXT_MARGIN_MS before the engine commits the playlist's own crossfade, CROSSFADE_GO_LEAD_MS before it.
  */
-export const COST_SECONDS = [8, 8] as const;
+export const COST_SECONDS = [12, 8] as const;
 export const COST_SWEEPS = [
-  { from: 2000, perSecond: 500, level: 0.1 },
+  { from: 2000, perSecond: 350, level: 0.1 },
   { from: 7000, perSecond: 500, level: 0.1 },
 ] as const;
 export const COST_BANDS = [
