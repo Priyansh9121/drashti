@@ -43,10 +43,13 @@ export const PRIVATE_FILES: readonly (readonly [kind: string, parts: readonly st
   ['the day’s messages', ['chat', 'today.json']],
 ];
 
-/** The folders that hold only those secrets (node-link, chat, automatic-error-reports: F8 B, private-folders.ts). */
-const PRIVATE_FOLDERS = [
-  ...new Set(PRIVATE_FILES.flatMap(([, parts]) => (parts.length > 1 ? [join(...parts.slice(0, -1))] : []))),
-];
+/**
+ * The folders that hold only those secrets (node-link, chat, automatic-error-reports: F8 B, private-folders.ts), each
+ * with its secret's kind: [kind, folder].
+ */
+const PRIVATE_FOLDERS = PRIVATE_FILES.flatMap(([kind, parts]) =>
+  parts.length > 1 ? [[kind, join(...parts.slice(0, -1))] as const] : [],
+);
 
 /**
  * The names openDatabase gives the library's copy from before an upgrade (as library/backup.ts upgradeCopies), and the
@@ -61,8 +64,13 @@ export function narrowPrivateFiles(
   platform: NodeJS.Platform = process.platform,
 ): number {
   if (platform === 'win32') return 0;
-  // Their folders too (F8 B): others could list what is in one, and when it changed. Nothing is said of a folder.
-  for (const folder of PRIVATE_FOLDERS) narrowFolder(join(userData, folder));
+  // Their folders too (F8 B): others could list what is in one, and when it changed. The log says which secret's folder
+  // was narrowed, by its kind (the lead's words, 19:00 3 Dec); one it cannot change stays, and is not said.
+  for (const [kind, folder] of PRIVATE_FOLDERS)
+    if (narrowFolder(join(userData, folder)) === 'narrowed')
+      log(
+        `Private files: the folder of ${kind} could be opened by others on this computer; it is this user’s only again`,
+      );
   let narrowed = 0;
   const folders = new Map<string, readonly string[]>();
   const one = (file: string, what: string) => {
