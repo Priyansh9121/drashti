@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import type { EngineState } from '../../../shared/engine/state';
 import { playingOf } from '../../../shared/engine/playing';
 import { REPORT_PRIVATE_ATTR } from '../../../shared/report-private';
@@ -17,6 +18,7 @@ import type {
   ToolDockStatusFacts,
 } from './tool-dock-status';
 import { projectToolStatuses } from './tool-dock-status';
+import { toolStatusSaid, type ToolStatusReading, type ToolStatusSaid } from './tool-status-said';
 
 const TONE_ICON = { running: Play, paused: Pause, pending: Clock, attention: AlertTriangle };
 const TONE_CLASS: Record<ToolDockStatusTone, string> = {
@@ -93,6 +95,26 @@ function useCanonicalToolStatuses(eligible: readonly ToolId[]): readonly ToolSta
   );
 }
 
+/**
+ * Each change of the rooms said once, politely (WCAG 4.1.3): the marks change only a button's name, icon and tooltip,
+ * and a closed tool's body is hidden. Nothing as they first draw or as the window first reads the show (`read`), and
+ * nothing as a render repeats them; each saying is a new node, so the same words said again are heard again.
+ */
+function useToolStatusSaid(now: ToolStatusReading, read: boolean): (ToolStatusSaid & { n: number }) | null {
+  const key = `${String(read)}\n${now.rooms.join()}\n${now.statuses.map((s) => `${s.toolId} ${s.label}`).join('\n')}`;
+  const [heard, setHeard] = useState({
+    key,
+    now,
+    read,
+    said: null as (ToolStatusSaid & { n: number }) | null,
+  });
+  if (heard.key !== key) {
+    const said = heard.read && read ? toolStatusSaid(heard.now, now) : null;
+    setHeard({ key, now, read, said: said ? { ...said, n: (heard.said?.n ?? 0) + 1 } : heard.said });
+  }
+  return heard.said;
+}
+
 /** Fixed rooms keep one tool's status changes from moving any other status target. Selection only opens its body. */
 export function ToolDockStatus({
   statuses,
@@ -104,10 +126,15 @@ export function ToolDockStatus({
   onSelect: (id: ToolId) => void;
 }) {
   const canonicalStatuses = useCanonicalToolStatuses(eligible);
+  const engineRead = useEngine((s) => s.state !== null);
   const allowed = new Set(eligible);
   const rooms = TOOL_IDS.filter((id) => id !== 'qr-code' && allowed.has(id));
   const byTool = new Map<ToolId, ToolStatus>(
     (statuses ?? canonicalStatuses).map((status) => [status.toolId, status]),
+  );
+  const said = useToolStatusSaid(
+    { rooms, statuses: rooms.flatMap((id) => byTool.get(id) ?? []) },
+    statuses !== undefined || engineRead,
   );
   if (rooms.length === 0) return null;
   return (
@@ -162,6 +189,15 @@ export function ToolDockStatus({
           </span>
         );
       })}
+      <span
+        role="status"
+        aria-live="polite"
+        aria-atomic="true"
+        className="sr-only"
+        {...(said?.private ? { [REPORT_PRIVATE_ATTR]: '' } : {})}
+      >
+        {said && <span key={said.n}>{said.text}</span>}
+      </span>
     </div>
   );
 }
