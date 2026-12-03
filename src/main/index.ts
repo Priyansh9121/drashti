@@ -387,6 +387,7 @@ import { familyOf, FOLLOW } from '../shared/appearance/appearances';
 import { createOperatorWindow } from './windows/operator-window';
 import { diagnosticsMarked, markedTitle } from './windows/diagnostics-mark';
 import { StopList, stopTimes } from './lifecycle';
+import { killAllLetGo } from './system/let-go';
 import { hearRenderErrors } from './render-errors-ipc';
 import {
   CHECK_EVERY_MS,
@@ -673,6 +674,11 @@ process.on('unhandledRejection', (reason) => {
 // before an exit that skips it (app.exit).
 const stops = new StopList((name, error) => {
   log.error(`Quitting: ${name} did not stop cleanly`, error);
+});
+// The native children let go and not gone yet (robust27 R27-1: a conversion, a frame lookup or a recogniser stopped
+// as the services stop): killed at once, the first step after every service, so none outlives Drashti.
+stops.addLast('children let go', () => {
+  killAllLetGo();
 });
 /** Exit at once (self-tests, restarting as Main): everything still stops, in order, first. */
 const exitNow = (code: number) => {

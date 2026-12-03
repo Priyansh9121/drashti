@@ -4,6 +4,7 @@ import { constants, setPriority } from 'node:os';
 import { join } from 'node:path';
 import { pictureStep } from '../../shared/device-pictures';
 import { ffmpegEnv } from '../stream/worker/ffmpeg-env';
+import { letGo } from '../system/let-go';
 import { BROWSER_PICTURES, PICTURE_TYPES, type PictureInfo, readPictureInfo } from './picture-info';
 import type { PreviewSource } from './previews';
 import { libraryInput } from '../media/ffmpeg-input';
@@ -93,7 +94,11 @@ function runFfmpeg(ffmpeg: string): RenditionRun {
       } catch {
         // Not allowed here: it runs at normal priority.
       }
-      const timer = setTimeout(() => child.kill(), TIMEOUT_MS);
+      // Too long: let go (asked to end, then killed 3 s later if it has not gone: robust27 R27-1), so its exit
+      // settles this whatever it was stuck in.
+      const timer = setTimeout(() => {
+        letGo(child);
+      }, TIMEOUT_MS);
       child.on('error', () => {
         clearTimeout(timer);
         resolve(false);

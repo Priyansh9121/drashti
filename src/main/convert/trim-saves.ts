@@ -5,6 +5,7 @@ import type { CopyOptions, FitResult } from './convert-service';
 import type { MediaInfo } from './plan';
 import { freeFileName, keyframeArgs, mp4Problem, readKeyframes, savedFileName, trimArgs } from './trim';
 import { ffmpegEnv } from '../stream/worker/ffmpeg-env';
+import { letGo } from '../system/let-go';
 
 /*
  * Save as MP4… (Session 26e): a video's part between its start and end, as
@@ -56,7 +57,8 @@ export function keyframeOf(ffmpeg: string, file: string, atMs: number): Promise<
       if (settled) return;
       settled = true;
       clearTimeout(timer);
-      child.kill();
+      // Let go: asked to end, then killed 3 s later if it has not gone (robust27 R27-1).
+      letGo(child);
       resolve(key);
     };
     const timer = setTimeout(() => {

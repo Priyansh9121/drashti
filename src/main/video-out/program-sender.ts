@@ -1,6 +1,7 @@
 import { type ChildProcessWithoutNullStreams, spawn } from 'node:child_process';
 import { setPriority } from 'node:os';
 import { cutText } from '../../shared/text';
+import { letGo } from '../system/let-go';
 import type { RawFormat, RawFrame, Sender } from './frames';
 
 /*
@@ -88,10 +89,9 @@ export class ProgramSender implements Sender {
   stop(): void {
     if (this.stopped) return;
     this.stopped = true;
-    // Its input's end stops it; if it has not gone a moment later, it is ended.
+    // Its input's end stops it; if it has not gone 2 s later it is asked to end, and killed 3 s after that if it
+    // still has not (robust27 R27-1). This process's exit kills it if it is still there then.
     this.child.stdin.end();
-    setTimeout(() => {
-      if (this.child.exitCode === null) this.child.kill();
-    }, 2000).unref();
+    letGo(this.child, 2000);
   }
 }
