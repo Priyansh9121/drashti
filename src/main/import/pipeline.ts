@@ -998,12 +998,17 @@ export async function runImport(ctx: PipelineContext): Promise<ImportRunSummary>
     try {
       await picturesOf(file, where, steps, told, early);
     } finally {
-      // What the file wrote is committed first (a report line may have opened a group), so the 'wrote' saying its marks
-      // are gone is never told before main can read it (F6's S1, splitter's review).
+      // Its marks cleared in the file's own group, so the lock is said held for that write too (the worker on Windows,
+      // Session 58; S31, motion's F6 S1 point 3), and the 'wrote' saying they are gone told once that group is
+      // committed, never before main can read it (F6's S1, splitter's review). A failed COMMIT's retry tells it once.
       if (early.shown && !early.done) {
+        const id = early.shown.id;
+        batch.write(() => presentations.clearPreparing(id), {
+          committed: (cleared) => {
+            if (cleared > 0) tellWrote({ presentationId: id, replaced: true });
+          },
+        });
         commit();
-        if (presentations.clearPreparing(early.shown.id) > 0)
-          tellWrote({ presentationId: early.shown.id, replaced: true });
       }
       ctx.log?.(
         stepsLine(
@@ -1030,10 +1035,15 @@ export async function runImport(ctx: PipelineContext): Promise<ImportRunSummary>
     if (!shown || revisionOf(shown.id) === shown.rev) return false;
     early.done = true;
     const gone = revisionOf(shown.id) === null;
-    // Committed first, as importPictures' finally does (F6's S1).
+    // Its marks cleared in the file's group, the lock said held, and told once committed, as importPictures' finally
+    // does (F6's S1; S31).
+    if (!gone)
+      batch.write(() => presentations.clearPreparing(shown.id), {
+        committed: (cleared) => {
+          if (cleared > 0) tellWrote({ presentationId: shown.id, replaced: true });
+        },
+      });
     commit();
-    if (!gone && presentations.clearPreparing(shown.id) > 0)
-      tellWrote({ presentationId: shown.id, replaced: true });
     record({
       sourcePath: where.sourcePath,
       format: 'pictures',

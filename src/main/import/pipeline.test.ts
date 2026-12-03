@@ -1018,11 +1018,22 @@ describe('a deck’s pictures shown first, then the file failing: its marks told
     // Main's own connection, reading each write as it is told of it.
     const main = openDatabase(join(t.dir, 'drashti.sqlite'));
     const marks: (number | null)[][] = [];
+    // S31 (motion's F6 S1 point 3): the clear is written in the file's group, while the lock is said held (Windows).
+    let held = false;
+    const clearedHeld: boolean[] = [];
+    const clear = t.presentations.clearPreparing.bind(t.presentations);
+    const spy = vi.spyOn(PresentationRepo.prototype, 'clearPreparing').mockImplementation((id?: string) => {
+      clearedHeld.push(held && t.db.inTransaction);
+      return clear(id);
+    });
     try {
       await t.run(
         [deck],
         {},
         {
+          holdingLock: (on) => {
+            held = on;
+          },
           baker: 'stand-in',
           converters: false,
           ffmpeg: 'placeholder-ffmpeg',
@@ -1043,11 +1054,14 @@ describe('a deck’s pictures shown first, then the file failing: its marks told
         },
       );
     } finally {
+      spy.mockRestore();
       main.close();
     }
     expect(marks, 'shown preparing, then told its marks are gone: main reads them gone').toEqual([
       [1],
       [null],
     ]);
+    expect(clearedHeld, 'its marks cleared in a group, the lock said held').toEqual([true]);
+    expect(held, 'the lock let go at the end').toBe(false);
   });
 });
