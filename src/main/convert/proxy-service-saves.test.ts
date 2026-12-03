@@ -33,14 +33,18 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
-/** A library of VIDEOS 1080p videos, none of which wants a copy; every write of the kept list is counted. */
-function library(computer: ProxyComputer) {
+/**
+ * A library of VIDEOS 1080p videos, none of which wants a copy, and the list kept from a run before (`kept`); every
+ * write of the kept list and every ask for the video list is counted.
+ */
+function library(computer: ProxyComputer, kept: unknown = null) {
   const dir = mkdtempSync(join(tmpdir(), 'drashti-proxy-saves-'));
   cleanup.push(() => {
     rmSync(dir, { recursive: true, force: true });
   });
   const rows = new Map<string, DetailsRow>();
-  for (let index = 0; index < VIDEOS; index += 1) {
+  /** One more 1080p video in Media, its file on disk. */
+  const add = (index: number) => {
     const path = `video-${String(index)}.mp4`;
     writeFileSync(join(dir, path), 'placeholder video');
     rows.set(`v${String(index)}`, {
@@ -61,8 +65,11 @@ function library(computer: ProxyComputer) {
       playCount: 0,
       lastPlayedAt: null,
     });
-  }
+  };
+  for (let index = 0; index < VIDEOS; index += 1) add(index);
   let reads = 0;
+  let asks = 0;
+  let idle = true;
   const conversions = {
     saveCopy(_source: string, _dest: string, _info: MediaInfo, copy: CopyOptions) {
       reads += 1;
@@ -81,12 +88,15 @@ function library(computer: ProxyComputer) {
   const deps: ProxyDeps = {
     mediaDir: dir,
     row: (id) => rows.get(id) ?? null,
-    sourceIds: () => [...rows.keys()],
+    sourceIds: () => {
+      asks += 1;
+      return [...rows.keys()];
+    },
     computer: () => computer,
-    idle: () => true,
+    idle: () => idle,
     conversions,
     kept: {
-      load: () => null,
+      load: () => kept,
       save: (value: unknown) => {
         saves.push(JSON.parse(JSON.stringify(value)));
       },
@@ -100,7 +110,10 @@ function library(computer: ProxyComputer) {
     open = false;
   };
   cleanup.push(close);
-  return { service, saves, reads: () => reads, close };
+  const busy = (now: boolean) => {
+    idle = !now;
+  };
+  return { service, saves, reads: () => reads, asks: () => asks, add, busy, close };
 }
 const lastSaved = (saves: unknown[]) =>
   (saves[saves.length - 1] ?? []) as { mediaId: string; readyId: string }[];
@@ -132,7 +145,106 @@ describe('the idle scan writes the kept list together, not once or twice per vid
     for (let second = 0; second < 10; second += 1) await vi.advanceTimersByTimeAsync(1000);
     const read = lib.reads();
     expect(read).toBeGreaterThan(5);
+    const written = lib.saves.length;
     lib.close();
     expect(lastSaved(lib.saves)).toHaveLength(read);
+    // streamdiag's NIT 3: with their answers, in exactly one write; a second close writes nothing.
+    expect(lastSaved(lib.saves).every((entry) => entry.readyId === entry.mediaId)).toBe(true);
+    expect(lib.saves).toHaveLength(written + 1);
+    lib.service.close();
+    expect(lib.saves).toHaveLength(written + 1);
+  });
+});
+
+describe('once every video is read, the idle scan rests (review3/video4k N3 on N34)', () => {
+  /** The 40 videos read, one a second, and one pass more that finds nothing new. */
+  const scanned = async () => {
+    vi.useFakeTimers();
+    const lib = library(CODEC_RUN);
+    lib.service.resume();
+    for (let second = 0; second < VIDEOS + 2; second += 1) await vi.advanceTimersByTimeAsync(1000);
+    expect(lib.reads()).toBe(VIDEOS);
+    return lib;
+  };
+  it('asks for the video list at most once a minute while idle, not every second', async () => {
+    const lib = await scanned();
+    const asked = lib.asks();
+    // Before: the 10,000-row SELECT once a second, 120 more in these two minutes.
+    await vi.advanceTimersByTimeAsync(120_000);
+    expect(lib.asks() - asked).toBeGreaterThan(0);
+    expect(lib.asks() - asked).toBeLessThanOrEqual(2);
+    expect(lib.reads()).toBe(VIDEOS);
+  });
+  it('reads a video added after the scan within a minute, unasked', async () => {
+    const lib = await scanned();
+    lib.add(VIDEOS);
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect(lib.reads()).toBe(VIDEOS + 1);
+  });
+});
+
+describe('the scan’s writes are timed on the monotonic clock (streamdiag NIT 2 on proxysaves)', () => {
+  it('a wall clock set back an hour holds no write: within 30 s more of idle, everything read is written', async () => {
+    vi.useFakeTimers();
+    const lib = library(CODEC_RUN);
+    lib.service.resume();
+    await vi.advanceTimersByTimeAsync(2000);
+    // The first write comes at the scan's second step, as before.
+    expect(lib.saves).toHaveLength(1);
+    for (let second = 2; second < VIDEOS + 2; second += 1) await vi.advanceTimersByTimeAsync(1000);
+    expect(lib.reads()).toBe(VIDEOS);
+    vi.setSystemTime(Date.now() - 3_600_000);
+    await vi.advanceTimersByTimeAsync(30_000);
+    expect(lastSaved(lib.saves)).toHaveLength(VIDEOS);
+    expect(lastSaved(lib.saves).every((entry) => entry.readyId === entry.mediaId)).toBe(true);
+  });
+});
+
+describe('what the scan read is written once the computer is busy (streamdiag NIT 1 on proxysaves)', () => {
+  it('10 s of scan, then a show: the first busy step writes everything read, and nothing more is read', async () => {
+    vi.useFakeTimers();
+    const lib = library(CODEC_RUN);
+    lib.service.resume();
+    for (let second = 0; second < 10; second += 1) await vi.advanceTimersByTimeAsync(1000);
+    const read = lib.reads();
+    expect(read).toBeGreaterThan(5);
+    // Before: held until the show ended (the next idle step), a copy's own write, or close.
+    lib.busy(true);
+    await vi.advanceTimersByTimeAsync(2000);
+    expect(lib.reads()).toBe(read);
+    expect(lastSaved(lib.saves)).toHaveLength(read);
+    expect(lastSaved(lib.saves).every((entry) => entry.readyId === entry.mediaId)).toBe(true);
+    const written = lib.saves.length;
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect(lib.saves).toHaveLength(written);
+  });
+});
+
+describe('a rule change re-checks videos with the list written together (streamdiag NIT 4 on proxysaves)', () => {
+  it(`${String(VIDEOS)} videos left without a copy, now wanted by this run's rule: re-checked, the list written at most twice`, async () => {
+    vi.useFakeTimers();
+    // Kept by a run whose rule left them not needed; this run decodes their profile (vp9-8) in software.
+    const kept = Array.from({ length: VIDEOS }, (_, index) => ({
+      mediaId: `v${String(index)}`,
+      sha: String(index).padStart(64, '0'),
+      required: false,
+      readyId: `v${String(index)}`,
+      copySha: null,
+      width: 1920,
+      height: 1080,
+      stopped: false,
+      oversized: true,
+      gate: 'vp9-8',
+    }));
+    const lib = library(CODEC_RUN, kept);
+    lib.service.resume();
+    for (let second = 0; second < VIDEOS + 2; second += 1) await vi.advanceTimersByTimeAsync(1000);
+    expect(lib.reads()).toBe(VIDEOS);
+    // Before: again() wrote the whole list once per video re-checked (40), besides the answers' own writes.
+    expect(lib.saves.length).toBeGreaterThan(0);
+    expect(lib.saves.length).toBeLessThanOrEqual(2);
+    await vi.advanceTimersByTimeAsync(30_000);
+    expect(lastSaved(lib.saves)).toHaveLength(VIDEOS);
+    expect(lastSaved(lib.saves).every((entry) => entry.readyId === entry.mediaId)).toBe(true);
   });
 });
