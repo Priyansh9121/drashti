@@ -13,6 +13,7 @@ import { localName } from '../network/local-name';
 import { ffmpegCpuSeconds } from '../stream/perf-stream';
 import { signedWithDeveloperId } from '../update/installer';
 import { processFacts, processFactsNow, showsWindowNow, stopProcess } from './leftovers';
+import { windowsRoot } from './helper-paths';
 import { runPowerShell } from './powershell';
 
 /*
@@ -144,6 +145,18 @@ describe('every helper by its full path, and Windows’ own folder only when it 
     ['a share on another computer', '\\\\placeholder-host\\share\\Windows'],
   ])('never takes a SystemRoot that is %s: C:\\Windows instead', async (_what, root) => {
     expect(await windowsStarts(root)).toEqual(from('C:\\Windows'));
+  });
+
+  it('on a Mac or Linux, where only the tests start Windows’ helpers, takes a full path of that computer’s too (their stand-in Windows folder); on Windows, never one without its drive', () => {
+    // A computer whose own paths use / (a Mac, Linux): wifi-windows-acl.test.ts and the Wi-Fi store's rows.
+    expect(windowsRoot('/placeholder/Windows', '/')).toBe('/placeholder/Windows');
+    expect(windowsRoot('D:\\Win', '/')).toBe('D:\\Win');
+    expect(windowsRoot('placeholder/Windows', '/')).toBe('C:\\Windows');
+    expect(windowsRoot(undefined, '/')).toBe('C:\\Windows');
+    // Windows itself: a path from the root of whichever drive is current, either way it is written.
+    expect(windowsRoot('/placeholder/Windows', '\\')).toBe('C:\\Windows');
+    expect(windowsRoot('\\placeholder\\Windows', '\\')).toBe('C:\\Windows');
+    expect(windowsRoot('D:\\Win', '\\')).toBe('D:\\Win');
   });
 
   /** The leftovers' looks, each answered with nothing (no such process). */
