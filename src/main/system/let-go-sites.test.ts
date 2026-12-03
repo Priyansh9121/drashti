@@ -72,7 +72,11 @@ afterEach(() => {
  * The child is asked to end at `askedAtMs` (on the stood-in clock, from now), and, ignoring it, is killed
  * KILL_AFTER_TERM_MS later; `settled` then says whether what waited on it has its answer.
  */
-async function askedThenKilled(child: TermDeafChild, askedAtMs: number, settled: () => boolean): Promise<void> {
+async function askedThenKilled(
+  child: TermDeafChild,
+  askedAtMs: number,
+  settled: () => boolean,
+): Promise<void> {
   await vi.advanceTimersByTimeAsync(askedAtMs);
   await turn();
   expect(child.signals, 'asked to end').toEqual(['SIGTERM']);
@@ -85,6 +89,13 @@ async function askedThenKilled(child: TermDeafChild, askedAtMs: number, settled:
     signals: ['SIGTERM', 'SIGKILL'],
     settled: true,
   });
+}
+
+/** A conversion under way: its service, its stand-in child, and how to close both. */
+interface Converting {
+  service: ConvertService;
+  child: TermDeafChild;
+  close: () => void;
 }
 
 /** Whether a promise has settled (either way), read without waiting. */
@@ -163,7 +174,7 @@ describe('robust27 R27-1: a native child that ignores its SIGTERM is killed 3 s 
   });
 
   describe('a conversion', () => {
-    async function converting(): Promise<{ service: ConvertService; child: TermDeafChild; close: () => void }> {
+    async function converting(): Promise<Converting> {
       const mediaDir = join(dir, 'Media');
       mkdirSync(mediaDir);
       writeFileSync(join(mediaDir, 'sound.wma'), 'Placeholder source bytes');
@@ -294,10 +305,12 @@ describe("robust27 R27-1: the files' own words", () => {
   });
 
   it("the main process's stops kill every child still ending, after the services' own stops", () => {
-    expect(source('index.ts')).toMatch(/stops\.addLast\('children let go', \(\) => \{\s*killAllLetGo\(\);\s*\}\);/u);
+    expect(source('index.ts')).toMatch(
+      /stops\.addLast\('children let go', \(\) => \{\s*killAllLetGo\(\);\s*\}\);/u,
+    );
   });
 
-  it("the network worker, stopped, kills every child still ending before it says it has stopped", () => {
+  it('the network worker, stopped, kills every child still ending before it says it has stopped', () => {
     expect(source('network/worker/run.ts')).toMatch(
       /server\.stop\(message\.reason\)\.then\(\(\) => \{\s*killAllLetGo\(\);\s*send\(\{ type: 'stopped' \}\);/u,
     );

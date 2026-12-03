@@ -25,7 +25,8 @@ export interface LetGoChild {
 const kept = new Map<LetGoChild, ReturnType<typeof setTimeout>[]>();
 let killedAtExit = false;
 
-const gone = (child: LetGoChild): boolean => (child.exitCode ?? null) !== null || (child.signalCode ?? null) !== null;
+const gone = (child: LetGoChild): boolean =>
+  (child.exitCode ?? null) !== null || (child.signalCode ?? null) !== null;
 
 function forget(child: LetGoChild): void {
   for (const timer of kept.get(child) ?? []) clearTimeout(timer);
