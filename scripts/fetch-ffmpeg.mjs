@@ -10,22 +10,11 @@
 // Licences: LICENSES/ffmpeg/ (FFmpeg as built here is GPL version 3).
 import { spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import {
-  chmodSync,
-  copyFileSync,
-  createWriteStream,
-  existsSync,
-  mkdirSync,
-  readFileSync,
-  renameSync,
-  rmSync,
-  writeFileSync,
-} from 'node:fs';
+import { chmodSync, copyFileSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { dirname, join } from 'node:path';
-import { Readable } from 'node:stream';
-import { pipeline } from 'node:stream/promises';
 import { fileURLToPath } from 'node:url';
+import { downloadFile } from './download-file.mjs';
 import { digestLine, stillAsUnpacked } from './tree-digest.mjs';
 
 export const FFMPEG_VERSION = '9.0.2';
@@ -62,14 +51,6 @@ const cacheDir = join(homedir(), '.cache', 'drashti', `ffmpeg-${FFMPEG_VERSION}`
 
 const sha256Of = (file) => createHash('sha256').update(readFileSync(file)).digest('hex');
 
-async function download(url, to) {
-  const response = await fetch(url, { redirect: 'follow' });
-  if (!response.ok || !response.body) throw new Error(`Download failed: ${response.status} ${url}`);
-  const partial = `${to}.partial`;
-  await pipeline(Readable.fromWeb(response.body), createWriteStream(partial));
-  renameSync(partial, to);
-}
-
 /** Unpack one file from a zip into a folder (the system's own unzip or tar: nothing to install). */
 function unpack(zip, member, into) {
   mkdirSync(into, { recursive: true });
@@ -103,7 +84,7 @@ export async function fetchFfmpeg(target) {
   if (!existsSync(zip) || sha256Of(zip) !== build.sha256) {
     console.log(`Downloading FFmpeg ${FFMPEG_VERSION} for ${target}…`);
     rmSync(zip, { force: true });
-    await download(build.url, zip);
+    await downloadFile(build.url, zip);
   }
   const got = sha256Of(zip);
   if (got !== build.sha256) {

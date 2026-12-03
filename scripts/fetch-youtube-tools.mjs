@@ -15,22 +15,19 @@ import { spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import {
   chmodSync,
-  createWriteStream,
   existsSync,
   lstatSync,
   mkdirSync,
   readdirSync,
   readFileSync,
-  renameSync,
   rmSync,
   symlinkSync,
   writeFileSync,
 } from 'node:fs';
 import { homedir } from 'node:os';
 import { dirname, join } from 'node:path';
-import { Readable } from 'node:stream';
-import { pipeline } from 'node:stream/promises';
 import { fileURLToPath } from 'node:url';
+import { downloadFile } from './download-file.mjs';
 import { digestLine, stillAsUnpacked } from './tree-digest.mjs';
 
 export const YT_DLP_VERSION = '2026.11.23';
@@ -108,14 +105,6 @@ export function verifyFile(file, sha256, what) {
   if (got !== sha256) throw new Error(`${what} failed its check: sha256 ${got}, expected ${sha256}`);
 }
 
-async function download(url, to) {
-  const response = await fetch(url, { redirect: 'follow' });
-  if (!response.ok || !response.body) throw new Error(`Download failed: ${response.status} ${url}`);
-  const partial = `${to}.partial`;
-  await pipeline(Readable.fromWeb(response.body), createWriteStream(partial));
-  renameSync(partial, to);
-}
-
 /** A pinned download, from the cache when it is there and still checks; checked either way. */
 async function cached(dir, url, sha256, what) {
   mkdirSync(dir, { recursive: true });
@@ -123,7 +112,7 @@ async function cached(dir, url, sha256, what) {
   if (!existsSync(file) || sha256Of(file) !== sha256) {
     console.log(`Downloading ${what}…`);
     rmSync(file, { force: true });
-    await download(url, file);
+    await downloadFile(url, file);
   }
   try {
     verifyFile(file, sha256, what);
