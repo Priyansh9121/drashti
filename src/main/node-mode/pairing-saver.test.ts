@@ -70,6 +70,25 @@ const saver = (kept: NodeFile | null) =>
     warn: (line) => warned.push(line),
   });
 
+/** A saver whose writes fail while `fails(attempt)` says so (a full or failing disk; attempts count from 1). */
+const failing = (kept: NodeFile | null, fails: (attempt: number) => boolean) => {
+  let attempt = 0;
+  return new PairingSaver({
+    store: {
+      write: (state) => {
+        attempt++;
+        if (fails(attempt)) throw Object.assign(new Error('placeholder words of a failed write'), { code: 'EIO' });
+        written.push(keptPairing(state));
+      },
+      forget: () => {
+        forgotten++;
+      },
+    },
+    kept,
+    warn: (line) => warned.push(line),
+  });
+};
+
 beforeEach(() => {
   vi.useFakeTimers();
   written = [];
@@ -199,6 +218,29 @@ describe('a node keeps its pairing on disk: Main’s screens only when changed, 
     s.screens(pairing(screen(1921)));
     expect(() => vi.advanceTimersByTime(1000)).not.toThrow();
     expect(warned).toEqual(['Node: Main’s screens could not be kept on disk (EIO)']);
+  });
+
+  it('one written at once that fails still throws, and waits: tried again a second later, or at quit (F12)', () => {
+    const s = failing(pairing(screen(1920)), (attempt) => attempt === 1);
+    s.screens(pairing(screen(1921)));
+    expect(() => {
+      s.now(pairing(screen(1922)));
+    }).toThrow('placeholder words of a failed write');
+    expect(written).toEqual([]);
+    vi.advanceTimersByTime(1000);
+    expect(written).toEqual([keptPairing(pairing(screen(1922)))]);
+    vi.advanceTimersByTime(5000);
+    s.flush();
+    expect(written).toHaveLength(1);
+
+    // Quit before the second is up: written then.
+    written = [];
+    const q = failing(pairing(screen(1920)), (attempt) => attempt === 1);
+    expect(() => {
+      q.now(pairing(screen(1923)));
+    }).toThrow('placeholder words of a failed write');
+    q.flush();
+    expect(written).toEqual([keptPairing(pairing(screen(1923)))]);
   });
 });
 
