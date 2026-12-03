@@ -242,6 +242,21 @@ describe('a node keeps its pairing on disk: Main’s screens only when changed, 
     q.flush();
     expect(written).toEqual([keptPairing(pairing(screen(1923)))]);
   });
+
+  it('Main’s name and addresses as they are on disk (each connection, mostly unchanged) are not written again (F14)', () => {
+    const s = saver(pairing(screen(1920)));
+    s.now(pairing(screen(1920)));
+    expect(written).toEqual([]);
+    s.now(pairing(screen(1921)));
+    s.now(pairing(screen(1921)));
+    expect(written).toEqual([keptPairing(pairing(screen(1921)))]);
+    // What waited is older than the state now() is given, which is as on disk: dropped, never written after it.
+    s.screens(pairing(screen(1922)));
+    s.now(pairing(screen(1921)));
+    vi.advanceTimersByTime(5000);
+    s.flush();
+    expect(written).toHaveLength(1);
+  });
 });
 
 describe('the node keeps its pairing through it', () => {
