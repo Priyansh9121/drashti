@@ -1,4 +1,4 @@
-import { createHmac } from 'node:crypto';
+import { createHash, createHmac } from 'node:crypto';
 import { beforeAll, describe, expect, it } from 'vitest';
 import {
   callBody,
@@ -28,6 +28,10 @@ const SECOND = 1000;
 const MINUTE = 60 * SECOND;
 const HOUR = 60 * MINUTE;
 const DAY = 24 * HOUR;
+
+/** A secret only as a short fingerprint (equal secrets, equal fingerprints): a failing row never prints one. */
+const fingerprint = (secret: unknown): string =>
+  typeof secret === 'string' ? createHash('sha256').update(secret, 'utf8').digest('hex').slice(0, 12) : String(secret);
 
 const PERSON = 'placeholder.user@example.com';
 const OTHER = 'placeholder.other@example.com';
@@ -721,7 +725,12 @@ describe('a token', () => {
     expect(a['grantId']).toMatch(/^[0-9a-f]{32}$/u);
     expect(a['secret']).toMatch(/^[0-9a-f]{64}$/u);
     // Again from that computer (Drashti stopped before keeping it, statesafe27 PS3): the same grant, never a new one.
-    expect(c.redeem(PERSON, token)).toMatchObject({ ok: true, grantId: a['grantId'], secret: a['secret'] });
+    const again = c.redeem(PERSON, token);
+    expect({ ok: again['ok'], grantId: again['grantId'], secret: fingerprint(again['secret']) }).toEqual({
+      ok: true,
+      grantId: a['grantId'],
+      secret: fingerprint(a['secret']),
+    });
     expect(new Computer(c.list, placeholderComputer('mac-17b')).redeem(PERSON, token)).toMatchObject({
       ok: false,
       error: 'bad-token',
@@ -2052,10 +2061,13 @@ describe('a token used again by the computer it let in (statesafe27, pairsafe27 
    */
   // A token of the right shape that was never sent, made at run time (written whole it reads as a secret).
   const NEVER = ['BCDE', 'FGHJ', 'KMNP', 'QRST', 'VWXY', 'Z234', '5678'].join('-');
-  /** An answer without what every answer carries for its own call: the call's nonce and the list's time. */
+  /**
+   * An answer without what every answer carries for its own call (the call's nonce and the list's time), its secret
+   * only as a fingerprint: equal secrets give equal fingerprints, and a failing row never prints a secret.
+   */
   const body = (a: AnswerPayload): string => {
-    const { nonce: _nonce, serverTime: _time, ...rest } = a;
-    return JSON.stringify(rest);
+    const { nonce: _nonce, serverTime: _time, secret, ...rest } = a;
+    return JSON.stringify(secret === undefined ? rest : { ...rest, secret: fingerprint(secret) });
   };
   /** All the list keeps or sends: its Sheet (and how often it was written), its settings, its emails. */
   const kept = (list: TestList): string =>
@@ -2134,6 +2146,24 @@ describe('a token used again by the computer it let in (statesafe27, pairsafe27 
     const { c, list } = used(306);
     expect(c.status(PERSON)).toMatchObject({ ok: true, status: 'approved', tokenWaiting: true });
     list.move(3 * DAY + 1);
+    expect(c.status(PERSON)).toMatchObject({ ok: true, status: 'approved', tokenWaiting: false });
+  });
+
+  it('refuses that computer once it has checked in with what it was given, as a token that never was, nothing written (reviewer27’s NEEDS-LEAD-3)', () => {
+    // A computer that has checked in has its secret: it was not stopped before keeping it. The repeat is only for one
+    // that never did, so a token email and a claimed computer id are worth nothing once the computer is in.
+    const { c, list, token, first } = used(307);
+    list.move(2 * MINUTE);
+    const grant = { gmail: PERSON, grantId: String(first['grantId']), secret: String(first['secret']) };
+    expect(c.check(grant)).toMatchObject({ ok: true, status: 'in' });
+    const before = kept(list);
+    const locks = list.locks;
+    const again = body(c.redeem(PERSON, token));
+    const againLocks = list.locks - locks;
+    expect(again).toBe(body(c.redeem(PERSON, NEVER)));
+    expect(again).toContain('"error":"bad-token"');
+    expect(againLocks).toBe(list.locks - locks - againLocks);
+    expect(kept(list), 'nothing written').toBe(before);
     expect(c.status(PERSON)).toMatchObject({ ok: true, status: 'approved', tokenWaiting: false });
   });
 });
