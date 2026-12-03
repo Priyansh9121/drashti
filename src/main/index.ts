@@ -497,6 +497,7 @@ import { askInOwnPage, type HevcPage } from './convert/hevc-page';
 import { transitionsEndAt } from '../shared/engine/transitions-running';
 import { diskFreeBytes, UPLOADS_DIR } from './import/media-store';
 import { startPerfStream } from './stream/perf-stream';
+import { type StreamQuitEnd, streamQuitHold } from './stream/quit-hold';
 import { confirmedSchema } from '../shared/stream-schema';
 import type { StreamStatus } from '../shared/stream';
 import type { FrameGrid } from '../shared/video-cue';
@@ -1263,6 +1264,8 @@ app.on('child-process-gone', (_event, details) => {
 let quitConfirmed = false;
 /** The quit goes ahead (confirmed): nothing may open a window now, or the quit stops (Session 23). */
 let quitStarted = false;
+/** The stream's wait at quit (S14, stream/quit-hold.ts): none until start() has made the stream service. */
+let streamQuitWait: () => Promise<StreamQuitEnd> | null = () => null;
 
 let operatorWindow: BrowserWindow | null = null;
 /** The slide editor's window (Session 55, Part 17a), once made: the menu's Undo and Redo and the timers ask it. */
@@ -4372,6 +4375,7 @@ function start(): void {
   stops.add('stream', () => {
     streaming.close();
   });
+  streamQuitWait = () => streaming.endForQuit();
   // ---- scheduling on YouTube (x31) ---------------------------------------------------------------
   // The admin's own Google project signs in, in this computer's own browser; a broadcast's key goes from Google straight
   // into the stream key store, and its sign-in into a secure file of its own (youtube-sign-in.json). Going live never
@@ -11684,7 +11688,24 @@ if (!app.requestSingleInstanceLock()) {
       return null;
     }
   };
-  app.on('will-quit', () => {
+  // S14: the quit waits, at most QUIT_STREAM_MS, for the stream's workers and their FFmpegs to be gone
+  // (stream/quit-hold.ts). At will-quit, not before-quit, where a window's "Save changes?" can still refuse the quit.
+  // exitNow (app.exit) never comes here, so it never waits. Its callers are node mode's restart as Main, the
+  // performance check's refusal and the self-tests' ends; of those only the stream perf check (DRASHTI_PERF_STREAM)
+  // has a stream, and it ends the stream and waits 1 s itself first (perf-stream.ts).
+  const heldForStream = streamQuitHold({
+    wait: () => streamQuitWait(),
+    quitAgain: () => {
+      app.quit();
+    },
+    now: () => performance.now(),
+    log: (level, line) => {
+      if (level === 'warn') log.warn(line);
+      else log.info(line);
+    },
+  });
+  app.on('will-quit', (event) => {
+    if (heldForStream(event)) return;
     const started = performance.now();
     const workBefore = mainThreadWork();
     stops.run();
