@@ -147,6 +147,13 @@ jobs:
       # A quick check (a manual run naming specs, or taking the screenshots): no unit tests here
       # (Ubuntu ran them), no packaging.
       QUICK: ${{ github.event_name == 'workflow_dispatch' && (inputs.specs != '' || inputs.screenshots || inputs.unit != '' || inputs.pixels_base != '') }}
+      # alpha.27 (macspeed27): the Mac's suite in FOUR parts (Windows' stays in three): the Mac's parts were the gate's
+      # longest jobs (each ~2 h 45 min at gate4), Windows' about 1 h 50 min. The parts cut by measured time, not by test
+      # count: Playwright's own PWTEST_SHARD_WEIGHTS sizes each part's share of the tests (whole spec files, in the same
+      # order); part 1 takes fewer because the unit tests and the installers run here too. Every test still runs in
+      # exactly one part (the check below lists the parts with these numbers). The same two lines are in app-parts.
+      E2E_PARTS: ${{ matrix.os == 'macos-latest' && '4' || '3' }}
+      PWTEST_SHARD_WEIGHTS: ${{ matrix.os == 'macos-latest' && '444:498:511:454' || '' }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -415,12 +422,13 @@ jobs:
       - name: Every end-to-end test is in exactly one part (scripts/e2e-parts.mjs)
         if: env.QUICK != 'true'
         run: node scripts/e2e-parts.mjs --check
-      - name: End-to-end tests, part 1 of 3 (Playwright + Electron)
+      - name: End-to-end tests, part 1 of ${{ env.E2E_PARTS }} (Playwright + Electron)
         if: env.QUICK != 'true'
+        shell: bash
         env:
           TEMP: ${{ runner.temp }}
           TMP: ${{ runner.temp }}
-        run: pnpm test:e2e --shard=1/3
+        run: pnpm test:e2e "--shard=1/$E2E_PARTS"
       - name: The disk after the end-to-end tests (reports, never fails)
         if: always() && env.QUICK != 'true'
         continue-on-error: true
@@ -665,12 +673,13 @@ jobs:
           if-no-files-found: ignore
           retention-days: 7
 
-  # Session 58: parts 2 and 3 of the end-to-end suite on macOS and Windows, beside part 1 in the job above (Session
-  # 55 split the Mac in two first: from about 1 h 50 min into a job CI's Mac stalled on video). The same runs as the
+  # Session 58: parts 2 and 3 of the end-to-end suite on macOS and Windows (and the Mac's part 4, alpha.27), beside
+  # part 1 in the job above (Session 55 split the Mac in two first: from about 1 h 50 min into a job CI's Mac stalled
+  # on video). The same runs as the
   # jobs above, but not a quick check; no unit tests and no packaging (the job above does both). The release gate
   # counts every part (scripts/release-gate.mjs).
   app-parts:
-    name: End-to-end, part ${{ matrix.part }} of 3 (${{ matrix.os }})
+    name: End-to-end, part ${{ matrix.part }} of ${{ matrix.os == 'macos-latest' && '4' || '3' }} (${{ matrix.os }})
     needs: [secrets, checks]
     if: >-
       github.event_name == 'pull_request' ||
@@ -681,10 +690,17 @@ jobs:
       fail-fast: false
       matrix:
         os: ${{ fromJSON(inputs.os == 'windows' && '["windows-latest"]' || inputs.os == 'macos' && '["macos-latest"]' || '["macos-latest","windows-latest"]') }}
-        part: [2, 3]
+        part: [2, 3, 4]
+        # The Mac's suite in four parts, Windows' in three (alpha.27, macspeed27: why at the app job's E2E_PARTS).
+        exclude:
+          - os: windows-latest
+            part: 4
     runs-on: ${{ matrix.os }}
     env:
       CSC_IDENTITY_AUTO_DISCOVERY: 'false'
+      # The parts as in the app job (why there): the same two lines.
+      E2E_PARTS: ${{ matrix.os == 'macos-latest' && '4' || '3' }}
+      PWTEST_SHARD_WEIGHTS: ${{ matrix.os == 'macos-latest' && '444:498:511:454' || '' }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -756,13 +772,13 @@ jobs:
           TEMP: ${{ runner.temp }}
           TMP: ${{ runner.temp }}
         run: node scripts/disk-note.mjs "before the end-to-end tests"
-      - name: End-to-end tests, part ${{ matrix.part }} of 3 (Playwright + Electron)
+      - name: End-to-end tests, part ${{ matrix.part }} of ${{ env.E2E_PARTS }} (Playwright + Electron)
         shell: bash
         env:
           PART: ${{ matrix.part }}
           TEMP: ${{ runner.temp }}
           TMP: ${{ runner.temp }}
-        run: pnpm test:e2e "--shard=$PART/3"
+        run: pnpm test:e2e "--shard=$PART/$E2E_PARTS"
       - name: The disk after the end-to-end tests (reports, never fails)
         if: always()
         continue-on-error: true

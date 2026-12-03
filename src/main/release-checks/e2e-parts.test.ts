@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { PARTS, partsCover, testsOf } from '../../../scripts/e2e-parts.mjs';
+import { MAC_PARTS, PARTS, partsCover, partsHere, testsOf } from '../../../scripts/e2e-parts.mjs';
 import { APP_JOBS } from '../../../scripts/release-gate.mjs';
 
 /*
@@ -97,23 +97,46 @@ describe('the end-to-end suite in parts (Session 58)', () => {
     ]);
   });
 
+  it('reads the parts from ci.yml’s E2E_PARTS, three where none is given', () => {
+    expect(partsHere({})).toBe(PARTS);
+    expect(partsHere({ E2E_PARTS: '' })).toBe(PARTS);
+    expect(partsHere({ E2E_PARTS: '4' })).toBe(4);
+    for (const bad of ['1', '9', '3.5', 'four', ' '])
+      expect(() => partsHere({ E2E_PARTS: bad })).toThrow(/E2E_PARTS/u);
+  });
+
   it('ci.yml runs every part on every system, checks the parts first, and the gate counts each', () => {
     expect(PARTS).toBe(3);
+    expect(MAC_PARTS).toBe(4);
     const parts = Array.from({ length: PARTS }, (_, i) => i + 1);
+    const macParts = Array.from({ length: MAC_PARTS }, (_, i) => i + 1);
+    // How many parts and their weights (alpha.27, macspeed27): the Mac four, by measured time; Windows three, equal.
+    const count = `E2E_PARTS: \${{ matrix.os == 'macos-latest' && '${String(MAC_PARTS)}' || '${String(PARTS)}' }}`;
+    const weights =
+      /PWTEST_SHARD_WEIGHTS: \$\{\{ matrix\.os == 'macos-latest' && '(\d+(?::\d+)*)' \|\| '' \}\}/u;
     // Part 1 with the installers, on macOS and Windows, after the check.
     const app = jobBlock('app');
     expect(app).toContain('name: End-to-end and installers (${{ matrix.os }})');
     expect(app).toContain('run: node scripts/e2e-parts.mjs --check');
-    expect(app).toContain(`run: pnpm test:e2e --shard=1/${String(PARTS)}`);
-    expect(app.indexOf('e2e-parts.mjs --check')).toBeLessThan(app.indexOf('pnpm test:e2e --shard'));
-    // The other parts on both systems.
+    expect(app).toContain(count);
+    expect(app).toContain('run: pnpm test:e2e "--shard=1/$E2E_PARTS"');
+    expect(app.indexOf('e2e-parts.mjs --check')).toBeLessThan(app.indexOf('pnpm test:e2e "--shard'));
+    // The other parts on both systems, with the very same count and weights as part 1's job (part 1's check lists
+    // the parts with its own job's numbers only: other numbers here could leave a spec file in no part or in two).
     const rest = jobBlock('app-parts');
     expect(rest).toContain(
-      `name: End-to-end, part \${{ matrix.part }} of ${String(PARTS)} (\${{ matrix.os }})`,
+      "name: End-to-end, part ${{ matrix.part }} of ${{ matrix.os == 'macos-latest' && '4' || '3' }} (${{ matrix.os }})",
     );
-    expect(rest).toContain(`part: [${parts.slice(1).join(', ')}]`);
+    expect(rest).toContain(`part: [${macParts.slice(1).join(', ')}]`);
+    expect(rest).toMatch(/exclude:\n\s+- os: windows-latest\n\s+part: 4\n/u);
     expect(rest).toContain('\'["macos-latest","windows-latest"]\'');
-    expect(rest).toContain(`run: pnpm test:e2e "--shard=$PART/${String(PARTS)}"`);
+    expect(rest).toContain(count);
+    expect(rest).toContain('run: pnpm test:e2e "--shard=$PART/$E2E_PARTS"');
+    const macWeights = weights.exec(app)?.[1];
+    expect(macWeights?.split(':')).toHaveLength(MAC_PARTS);
+    expect(weights.exec(rest)?.[1]).toBe(macWeights);
+    expect(CI.match(/PWTEST_SHARD_WEIGHTS:/gu)).toHaveLength(2);
+    expect(CI.match(/E2E_PARTS:/gu)).toHaveLength(2);
     // Every part in Black, part 1 after the check (in Black, as the parts run there).
     const black = jobBlock('app-black');
     expect(black).toContain(
@@ -123,12 +146,14 @@ describe('the end-to-end suite in parts (Session 58)', () => {
     expect(black).toContain('DRASHTI_TEST_APPEARANCE: black');
     expect(black).toMatch(/if: matrix\.part == 1\n\s+run: node scripts\/e2e-parts\.mjs --check/u);
     expect(black).toContain(`run: pnpm test:e2e "--shard=$PART/${String(PARTS)}"`);
+    expect(black).not.toContain('E2E_PARTS');
+    expect(black).not.toContain('PWTEST_SHARD_WEIGHTS');
     // No other job runs end-to-end tests.
     expect(CI.match(/pnpm test:e2e/gu)).toHaveLength(3);
     // The release gate counts exactly these jobs, by the names ci.yml gives them.
     const named = [
       'End-to-end and installers (macos-latest)',
-      ...parts.slice(1).map((p) => `End-to-end, part ${String(p)} of ${String(PARTS)} (macos-latest)`),
+      ...macParts.slice(1).map((p) => `End-to-end, part ${String(p)} of ${String(MAC_PARTS)} (macos-latest)`),
       'End-to-end and installers (windows-latest)',
       ...parts.slice(1).map((p) => `End-to-end, part ${String(p)} of ${String(PARTS)} (windows-latest)`),
       ...parts.map((p) => `End-to-end in Black, part ${String(p)} of ${String(PARTS)} (windows-latest)`),

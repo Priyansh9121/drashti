@@ -12,6 +12,17 @@ import { fileURLToPath } from 'node:url';
 
 /** How many parts each system's end-to-end suite runs in (ci.yml's jobs and the release gate's APP_JOBS agree). */
 export const PARTS = 3;
+/** The Mac's suite runs in more (alpha.27, macspeed27: its parts were the gate's longest jobs); ci.yml's E2E_PARTS. */
+export const MAC_PARTS = 4;
+
+/** The parts this run's system uses: ci.yml's E2E_PARTS where it gives one, else PARTS. */
+export function partsHere(env = process.env) {
+  const given = env['E2E_PARTS'];
+  if (given === undefined || given === '') return PARTS;
+  const n = Number(given);
+  if (!Number.isInteger(n) || n < 2 || n > 8) throw new Error(`E2E_PARTS="${given}" must be a whole number 2-8`);
+  return n;
+}
 
 /**
  * Every test in a Playwright JSON listing (`playwright test --list --reporter=json`), each as
@@ -95,7 +106,8 @@ if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
     process.exit(2);
   }
   const whole = list(null);
-  const parts = Array.from({ length: PARTS }, (_, i) => list(`${String(i + 1)}/${String(PARTS)}`));
+  const n = partsHere();
+  const parts = Array.from({ length: n }, (_, i) => list(`${String(i + 1)}/${String(n)}`));
   const { ok, lines } = partsCover(whole, parts);
   process.stdout.write(`${lines.join('\n')}\n`);
   if (!ok) process.exit(1);
