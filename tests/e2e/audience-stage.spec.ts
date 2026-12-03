@@ -369,13 +369,19 @@ async function expectTopBarFits(win: Page, what: string): Promise<void> {
     const out: string[] = [];
     const vw = window.innerWidth;
     if (document.documentElement.scrollWidth > vw) {
-      // Which parts go past the window's right edge, the furthest first, so a failure names them.
-      const past = [...document.querySelectorAll<HTMLElement>('body *')]
-        .map((el) => ({ el, right: el.getBoundingClientRect().right }))
-        .filter(({ right }) => right > vw + 0.5)
-        .sort((a, b) => b.right - a.right)
+      // Which parts go past the window's right edge, the furthest first, so a failure names them. Each is named by
+      // its nearest test id, its own or a parent's, and only once, so one wide part's children cannot fill the list.
+      const furthest = new Map<string, number>();
+      for (const el of document.querySelectorAll<HTMLElement>('body *')) {
+        const right = el.getBoundingClientRect().right;
+        if (right <= vw + 0.5) continue;
+        const part = el.closest<HTMLElement>('[data-testid]')?.dataset['testid'] ?? el.tagName.toLowerCase();
+        furthest.set(part, Math.max(right, furthest.get(part) ?? right));
+      }
+      const past = [...furthest]
+        .sort((a, b) => b[1] - a[1])
         .slice(0, 3)
-        .map(({ el, right }) => `${el.dataset['testid'] ?? el.tagName.toLowerCase()} to ${right.toFixed(0)}`);
+        .map(([part, right]) => `${part} to ${right.toFixed(0)}`);
       out.push(
         `the page scrolls sideways (${String(document.documentElement.scrollWidth)} > ${String(vw)}: ${past.join(', ')})`,
       );
