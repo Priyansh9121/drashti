@@ -1,5 +1,11 @@
 import { describe, expect, it } from 'vitest';
+import { CROSSFADE_GO_LEAD_MS } from '../../shared/video-cue';
+import { NEXT_MARGIN_MS } from './fade-observation';
 import {
+  COST_BANDS,
+  COST_CROSSFADE_MS,
+  COST_SECONDS,
+  COST_SWEEPS,
   heardFades,
   heardGains,
   heardGainsMisses,
@@ -327,5 +333,101 @@ describe('a fade’s two gains read from the recording (S5)', () => {
         /its sounds heard in \d+ of the middle's \d+ windows \(at least half\)/u,
       );
     }
+  });
+});
+
+/*
+ * S5's settle room (the lead's ruling of 3 Dec 2026, 13:0x): on CI's two-core Windows a crossfade round's outgoing
+ * sound starts up to 0.42 s off its clock and is brought back at 8% (runs 46997331972 and 47011544894), 5.25 s,
+ * after its start lands (~1.2 s). The round's settle wait must end NEXT_MARGIN_MS before the engine commits the
+ * playlist's own crossfade, so the outgoing video is long enough to settle first, and its sweep slow enough to stay in
+ * its band to its end. The reader is calibrated at the fixture's own sweeps: in step within 3 ms, and a real miss or
+ * the stream's lost sound read as it is.
+ */
+describe('the cost fixture’s outgoing has room to settle, its sweep read to its end (S5)', () => {
+  const [OUT, IN] = COST_SWEEPS;
+  const [OUT_SECONDS] = COST_SECONDS;
+  /** The outgoing's clock in the fixture: 2 s from its file's end at the fade's moment. */
+  const outAt = (at: number) => (at - FADE_AT) / 1000 + OUT_SECONDS - DURATION / 1000;
+  function fixtureScene(outgoing = outAt, lostMs = 0) {
+    // A recording that lost `lostMs` of both sounds at the fade's moment plays on that much ahead.
+    const heardAt = (at: number) => (at >= FADE_AT ? at + lostMs : at);
+    return [
+      {
+        tone: 440,
+        sweep: OUT,
+        position: (at: number) => outgoing(heardAt(at)),
+        gain: (at: number) => 1 - progress(heardAt(at)),
+      },
+      {
+        tone: 880,
+        sweep: IN,
+        position: (at: number) => (heardAt(at) < FADE_AT ? null : inClock(heardAt(at))),
+        gain: (at: number) => progress(heardAt(at)),
+      },
+    ];
+  }
+  const fixtureFade = (settledMs: number | null = null): FadeInput => ({
+    askedAt: FADE_AT - 150,
+    at: FADE_AT,
+    durationMs: DURATION,
+    settledMs,
+    sounds: [
+      { role: 'out', key: 'out', band: 0, sweep: OUT, offset: (h, at) => (h - outAt(at)) * 1000 },
+      { role: 'in', key: 'in', band: 1, sweep: IN, offset: (h, at) => (h - inClock(at)) * 1000 },
+    ],
+  });
+
+  it('the outgoing plays at least 6.5 s before the round’s settle wait must end', () => {
+    expect(
+      OUT_SECONDS * 1000 - COST_CROSSFADE_MS - CROSSFADE_GO_LEAD_MS - NEXT_MARGIN_MS,
+    ).toBeGreaterThanOrEqual(6500);
+  });
+
+  it('each sweep stays inside its own band, 50 Hz clear, from its file’s start to its end', () => {
+    for (const [index, sweep] of COST_SWEEPS.entries()) {
+      const band = COST_BANDS[index],
+        seconds = COST_SECONDS[index];
+      expect(band && seconds, `band and length ${String(index)}`).toBeTruthy();
+      expect(sweepHz(sweep, 0) - (band?.lo ?? Infinity)).toBeGreaterThanOrEqual(50);
+      expect((band?.hi ?? -Infinity) - sweepHz(sweep, seconds ?? Infinity)).toBeGreaterThanOrEqual(50);
+    }
+    expect(COST_BANDS[0].hi).toBeLessThan(COST_BANDS[1].lo);
+  });
+
+  it('at the fixture’s sweeps, two sounds in step are read within 3 ms, the clock found', () => {
+    const f = heard(fixtureScene(), fixtureFade());
+    expect(Math.abs(f.anchor.firstSampleAt - 3217)).toBeLessThanOrEqual(3);
+    for (const role of ['out', 'in'] as const) {
+      const s = sound(f, role);
+      expect(s.readings.length, role).toBeGreaterThanOrEqual(80);
+      for (const r of s.readings)
+        expect(Math.abs(r.ms), `${role} at ${String(r.t)} ms`).toBeLessThanOrEqual(3);
+    }
+  });
+
+  it('at the fixture’s sweeps, an outgoing 150 ms behind from the ask is read 150 ms behind (over the 100 ms bound)', () => {
+    const behind = (at: number) => (at < FADE_AT - 150 ? outAt(at) : outAt(at) - 0.15);
+    const s = sound(heard(fixtureScene(behind), fixtureFade()), 'out');
+    const after = s.readings.filter((r) => r.t >= 0);
+    expect(after.length).toBeGreaterThanOrEqual(20);
+    for (const r of after) expect(Math.abs(r.ms + 150), `at ${String(r.t)} ms`).toBeLessThanOrEqual(3);
+  });
+
+  it('at the fixture’s sweeps, a recording that lost 213 ms at the fade reads both sounds 213 ms ahead from there', () => {
+    const f = heard(fixtureScene(outAt, 213), fixtureFade());
+    for (const role of ['out', 'in'] as const) {
+      const after = sound(f, role).readings.filter((r) => r.t >= 50);
+      expect(after.length, role).toBeGreaterThanOrEqual(20);
+      for (const r of after)
+        expect(Math.abs(r.ms - 213), `${role} at ${String(r.t)} ms`).toBeLessThanOrEqual(3);
+    }
+  });
+
+  it('at the fixture’s sweeps, the anchor still matches the page’s own settled reading', () => {
+    const f = heard(fixtureScene(), fixtureFade(12));
+    for (const role of ['out', 'in'] as const)
+      for (const r of sound(f, role).readings) expect(Math.abs(r.ms - 12), role).toBeLessThanOrEqual(3);
+    expect(f.anchor.settledReadings).toBeGreaterThanOrEqual(30);
   });
 });

@@ -9,6 +9,7 @@ import { letTimePass, windowShowing, type PageGlobals } from './helpers';
 import { dispatch, snapshot } from './time-bar-helpers';
 import { COST_BANDS, COST_SWEEPS, cueReady, setupVideoCue } from './video-cue-helpers';
 import {
+  COST_CROSSFADE_MS,
   heardFades,
   heardGains,
   heardGainsMisses,
@@ -470,21 +471,24 @@ test('S5 drawing and sound cost: actual 1080p cues and two-decoder crossfades wh
     }
     const encoder = (await status()).encoder;
     if (process.platform === 'win32') expect(encoder).toMatch(/software/u);
-    const playlist = await win.evaluate(async (ids) => {
-      const d = (globalThis as PageGlobals).drashti;
-      const made = await d.playlists.create('Placeholder cost', null, false);
-      if (!made.ok) throw new Error(made.message);
-      const id = made.ids[0] ?? '';
-      const rows = await d.playlists.addItems(
-        id,
-        null,
-        ids.map((mediaId) => ({ kind: 'media', mediaId })),
-      );
-      if (!rows.ok) throw new Error(rows.message);
-      await d.playlists.setWhenEnds(rows.ids[0] ?? '', 'next');
-      await d.playlists.setPlayOptions(id, { shuffle: false, repeatAll: false, crossfadeMs: 2000 });
-      return { id, first: rows.ids[0] ?? '' };
-    }, ids);
+    const playlist = await win.evaluate(
+      async ({ ids, crossfadeMs }) => {
+        const d = (globalThis as PageGlobals).drashti;
+        const made = await d.playlists.create('Placeholder cost', null, false);
+        if (!made.ok) throw new Error(made.message);
+        const id = made.ids[0] ?? '';
+        const rows = await d.playlists.addItems(
+          id,
+          null,
+          ids.map((mediaId) => ({ kind: 'media', mediaId })),
+        );
+        if (!rows.ok) throw new Error(rows.message);
+        await d.playlists.setWhenEnds(rows.ids[0] ?? '', 'next');
+        await d.playlists.setPlayOptions(id, { shuffle: false, repeatAll: false, crossfadeMs });
+        return { id, first: rows.ids[0] ?? '' };
+      },
+      { ids, crossfadeMs: COST_CROSSFADE_MS },
+    );
     captureWorker =
       streamSound.workers().find((worker) => worker.url().includes('encoder-audio-worker')) ?? null;
     if (!captureWorker) throw new Error('No native PCM worker for the capture cause observation');
@@ -781,9 +785,11 @@ test('S5 drawing and sound cost: actual 1080p cues and two-decoder crossfades wh
             tracing = true;
           }
           // The outgoing sound given its chance to settle first, as a video that has played a while has when it
-          // crossfades: playing, not jumping, within 0.05 s of its clock (the fade's own strict bound is 0.1 s). It
-          // began only ~3 s before, and on CI's two-core Windows its start's jumps landed 0.9-1.5 s late one by one,
-          // so it came into a fade 1.5 s off and jumped there (a22-fade-1124-103850-84601). The wait ends
+          // crossfades: playing, not jumping, within 0.05 s of its clock (the fade's own strict bound is 0.1 s). On
+          // CI's two-core Windows its start's jumps landed 0.9-1.5 s late one by one, so it came into a fade 1.5 s off
+          // and jumped there (a22-fade-1124-103850-84601), and on the AMD EPYC 7763 it started up to 0.42 s off its
+          // clock, which the speed correction closes at 8% in 5.25 s (S5). Its video is COST_SECONDS[0] long (12 s,
+          // tests/e2e/sweep-position.ts; the lead's ruling, 3 Dec 2026), so the wait runs to about 7 s in. The wait ends
           // NEXT_MARGIN_MS before the engine commits the playlist's own crossfade (automatic.at −
           // CROSSFADE_GO_LEAD_MS), so Next reaches it first (src/main/testing/fade-observation.ts settleBy); settled or
           // not, Next then crossfades and the fade's own sound is judged as before (`settled` in the report).

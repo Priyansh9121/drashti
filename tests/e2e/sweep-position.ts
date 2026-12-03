@@ -15,6 +15,24 @@ export interface Sweep {
   perSecond: number;
 }
 
+/*
+ * The cost spec's two generated videos (tests/e2e/video-cue-helpers.ts setupVideoCue with sweeps), in their order:
+ * the outgoing (red, 440 Hz) and the incoming (blue, 880 Hz). Each sweep stays in its own band to its file's end, and
+ * the reader looks for it there. The outgoing's length is a round's settle room (S5): the settle wait must end
+ * NEXT_MARGIN_MS before the engine commits the playlist's own crossfade, CROSSFADE_GO_LEAD_MS before it.
+ */
+export const COST_SECONDS = [8, 8] as const;
+export const COST_SWEEPS = [
+  { from: 2000, perSecond: 500, level: 0.1 },
+  { from: 7000, perSecond: 500, level: 0.1 },
+] as const;
+export const COST_BANDS = [
+  { lo: 1900, hi: 6300 },
+  { lo: 6900, hi: 11_300 },
+] as const;
+/** The cost spec playlist's crossfade (ms). */
+export const COST_CROSSFADE_MS = 2000;
+
 /** The frequency a sweep has at a media position (s). */
 export function sweepHz(sweep: Sweep, position: number): number {
   return sweep.from + sweep.perSecond * position;
