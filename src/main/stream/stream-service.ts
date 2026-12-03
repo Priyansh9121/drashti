@@ -135,6 +135,13 @@ const FOLDER_SETTING = 'stream.recordingFolder';
 const SOUND_STOPPED = 'The stream’s sound has stopped. Press Try again.';
 /** On air or recording, where the profile in use goes (every place) and its preset stay as they are. */
 const WHERE_IT_GOES_KEPT = 'End the stream and stop recording before changing where it goes or its preset.';
+
+/** Save key refused inside its database transaction, which takes back what it saved (UP-MUST-1); its answer. */
+class NotSaved extends Error {
+  constructor(readonly result: { ok: false; message: string }) {
+    super('Not saved');
+  }
+}
 /** Recording stops before the disk has less than this free (as backups and imports do). */
 export const KEEP_FREE_BYTES = 2 * 1024 ** 3;
 /** After an unexpected stop, Drashti goes live again by itself only if it starts again this soon. */
@@ -468,16 +475,35 @@ export class StreamService {
     }
     // The key its saved address ends with (Stream settings' Move, security SEC-2): that address is saved
     // without it with the key, so going live never sends it twice when the form is left unsaved (the
-    // lead's N08). The address goes first, as Save profile saves it. Refused (on air or recording, where
-    // the profile in use goes stays as it is, review3's S1; or a setting kept from before a rule came in)
-    // or failing, nothing is saved, never the key alone (hardening's and review3's NIT on S1).
+    // lead's N08). Both are kept, or neither, never the key alone and never the address alone:
+    // - the address refused (on air or recording, where the profile in use goes stays as it is, review3's
+    //   S1; or a setting kept from before a rule came in) or failing: nothing is saved (hardening's and
+    //   review3's NIT on S1);
+    // - the key store refusing or failing (no secure storage, its encryption, a full disk: Codex
+    //   upgrade27c's UP-MUST-1): the address stays as it was, with the key, in the same database
+    //   transaction; secure storage is asked first, outside it (on a Mac it may ask for the password).
     const moved = keyInAddress(place.url);
     if (moved?.key === key.data) {
-      const saved = this.saveAddress(place, moved.address);
-      if (!saved.ok) return saved;
+      const storage = this.deps.keys.status();
+      if (!storage.available) return { ok: false, message: storage.message ?? NO_SECURE_STORAGE };
+      try {
+        this.deps.profiles.together(() => {
+          const saved = this.saveAddress(place, moved.address);
+          if (!saved.ok) throw new NotSaved(saved);
+          const kept = this.deps.keys.set(place.keyId, key.data);
+          if (!kept.ok) throw new NotSaved(kept);
+        });
+      } catch (error) {
+        // Taken back: the windows told of the shorter address learn it again.
+        this.profilesVersion++;
+        this.changed();
+        if (error instanceof NotSaved) return error.result;
+        throw error;
+      }
+    } else {
+      const kept = this.deps.keys.set(place.keyId, key.data);
+      if (!kept.ok) return kept;
     }
-    const kept = this.deps.keys.set(place.keyId, key.data);
-    if (!kept.ok) return kept;
     this.deps.log('info', 'A stream key was saved');
     this.changed();
     this.profilesVersion++;

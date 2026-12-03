@@ -11,7 +11,7 @@
 **How:**
 
 1. Press **Phones** in the top bar.
-2. Turn on **Let paired phones and tablets connect**.
+2. Turn on **Let paired phones and tablets connect**. A note under it says phones connect without encryption: pair them only on a Wi-Fi that visitors do not join.
 3. Check each device in the list says **Connected**.
 4. Press **Remove** beside a phone that is lost: it is cut off at once.
 
