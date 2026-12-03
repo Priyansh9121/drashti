@@ -31,8 +31,7 @@ const CLICK_ENDED = new RegExp(
 
 /** The step a row watches: when it started and ended, and what its poll last saw and when (printed after the row). */
 let watched:
-  | { row: string; poll: number; started: number; ended?: number; looked?: number; saw?: string }
-  | undefined;
+  { row: string; poll: number; started: number; ended?: number; looked?: number; saw?: string } | undefined;
 
 /** How `row`'s call has ended so far, for a poll of `poll` ms: 'still waiting', 'answered', or its error's words. */
 function ending(row: string, call: Promise<unknown>, poll: number): () => string {
