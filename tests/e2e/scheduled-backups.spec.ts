@@ -284,3 +284,69 @@ test('a backup that left out a missing original document says so once it has fin
     await first.app.close();
   }
 });
+
+// SCRATCH (alpha.27 clockturn red (b); never merged): the schedules' clock moved while Main is certainly in the middle
+// of a query on the settings' own connection, the interleave CI's Mac met once (run 47042149674), forced every time.
+interface ScratchDb {
+  function(name: string, fn: () => number): unknown;
+  prepare(sql: string): { get(): unknown };
+}
+
+test('SCRATCH clockturn: the clock moved while Main is in the middle of a query on the settings’ connection', async () => {
+  test.setTimeout(120_000);
+  const run = await launchApp(CLOCK);
+  const flag = join(mkdtempSync(join(tmpdir(), 'drashti-clockturn-')), 'spinning');
+  try {
+    const win = await operatorPage(run.app);
+    await operatorReady(win);
+    // The settings' connection, held from the next settings query Main makes (the backups' view makes one).
+    await run.app.evaluate(async (electron) => {
+      await new Promise<void>((resolve) => setImmediate(resolve));
+      const { createRequire } = process.getBuiltinModule('node:module');
+      const Database = createRequire(`${electron.app.getAppPath()}/package.json`)('better-sqlite3') as new (
+        path: string,
+      ) => { prepare(sql: string): object; close(): void };
+      const sample = new Database(':memory:');
+      const prototype = Object.getPrototypeOf(sample.prepare('SELECT 1')) as {
+        get: (this: { source: string; database: unknown }, ...args: unknown[]) => unknown;
+      };
+      sample.close();
+      const get = prototype.get;
+      prototype.get = function (...args: unknown[]) {
+        if (/\bapp_meta\b/u.test(this.source)) {
+          (globalThis as { scratchClockturnDb?: unknown }).scratchClockturnDb ??= this.database;
+          prototype.get = get;
+        }
+        return get.apply(this, args);
+      };
+    });
+    await view(win);
+    expect(
+      await run.app.evaluate(
+        () => (globalThis as { scratchClockturnDb?: unknown }).scratchClockturnDb !== undefined,
+      ),
+    ).toBe(true);
+    // On Main's own turn, a query on that connection whose own function says it has begun, then spins for 3 s.
+    await run.app.evaluate(async (_electron, said) => {
+      await new Promise<void>((resolve) => setImmediate(resolve));
+      const db = (globalThis as { scratchClockturnDb?: ScratchDb }).scratchClockturnDb;
+      if (!db) throw new Error('The settings’ connection was not held');
+      const { writeFileSync } = process.getBuiltinModule('node:fs');
+      db.function('scratch_clockturn_spin', () => {
+        writeFileSync(said, 'spinning');
+        const end = Date.now() + 3000;
+        let turns = 0;
+        while (Date.now() < end) turns++;
+        return turns;
+      });
+      setImmediate(() => {
+        db.prepare('SELECT scratch_clockturn_spin() AS turns').get();
+      });
+    }, flag);
+    // Asked only once that query is under way, the clock's call reaches Main in the middle of it.
+    await expect.poll(() => existsSync(flag), { intervals: [10], timeout: 10_000 }).toBe(true);
+    await expect(moveClock(run.app, nextThree(Date.now()))).resolves.toBeUndefined();
+  } finally {
+    await run.app.close();
+  }
+});
