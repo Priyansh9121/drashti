@@ -142,8 +142,9 @@ export async function downloadFile(o: DownloadOptions): Promise<void> {
       } catch (error) {
         // One carried on from that cannot be written to (read-only, another user's) or is not the file it was goes,
         // as after a disk failure, so the next download starts afresh rather than failing the same way (lead review
-        // SHOULD-A1). Its name only: never what a link there leads to.
-        if (resumed) await rm(part, { force: true }).catch(() => undefined);
+        // SHOULD-A1); so does one the fresh start could not remove (reviewer27 NIT-2). Its name only: never what a
+        // link there leads to.
+        await rm(part, { force: true }).catch(() => undefined);
         throw new DownloadStopped('disk', diskWords(error as NodeJS.ErrnoException));
       }
       // Written only through the file opened (the stream closes it at its end).
