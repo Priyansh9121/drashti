@@ -1295,6 +1295,7 @@ export class StreamService {
         reconnects: w.reconnects,
         retryAt: w.retryAt,
         message: status.error ?? w.message,
+        ...(w.planned ? { planned: true } : {}),
         destinations: status.destinations.map((d) => ({
           id: d.id,
           name: d.name,
