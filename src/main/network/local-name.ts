@@ -17,7 +17,8 @@ export function localName(platform: NodeJS.Platform = process.platform): string 
   if (known !== undefined) return known;
   let name = '';
   if (platform === 'darwin') {
-    const r = spawnSync('scutil', ['--get', 'LocalHostName'], { encoding: 'utf8', timeout: 1000 });
+    // The Mac's own scutil, never one found by its name in PATH (sec27c SHOULD-3).
+    const r = spawnSync('/usr/sbin/scutil', ['--get', 'LocalHostName'], { encoding: 'utf8', timeout: 1000 });
     name = r.status === 0 ? r.stdout.trim() : '';
   }
   if (!name) name = hostname().replace(/\.local$/iu, '');

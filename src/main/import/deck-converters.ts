@@ -2,7 +2,7 @@ import { spawn } from 'node:child_process';
 import { constants as fsConstants, existsSync } from 'node:fs';
 import { copyFile, open, readFile, rename, rm, stat, writeFile } from 'node:fs/promises';
 import { homedir, userInfo } from 'node:os';
-import { basename, dirname, extname, join } from 'node:path';
+import { basename, dirname, extname, join, win32 } from 'node:path';
 import type { PictureSource } from '../../shared/pictures';
 import { tidyNotes } from '../../shared/pictures';
 import { type PptxDeck, type PptxSlide, readPptx, readPptxDeck } from './pictures';
@@ -76,7 +76,9 @@ export const exists = (path: string) => {
 /** Whether Windows knows PowerPoint (its automation is registered). */
 function windowsHasPowerPoint(): Promise<boolean> {
   return new Promise((resolve) => {
-    const child = spawn('reg', ['query', 'HKCR\\PowerPoint.Application\\CurVer'], { stdio: 'ignore' });
+    // Windows' own reg.exe, never one found by its name in PATH or Drashti's folder (sec27c SHOULD-3).
+    const reg = win32.join(process.env['SystemRoot'] ?? 'C:\\Windows', 'System32', 'reg.exe');
+    const child = spawn(reg, ['query', 'HKCR\\PowerPoint.Application\\CurVer'], { stdio: 'ignore' });
     child.on('error', () => {
       resolve(false);
     });

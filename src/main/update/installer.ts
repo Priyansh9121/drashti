@@ -195,7 +195,11 @@ export function windowsInstaller(o: {
 
 /** Whether the running Mac app is signed with a Developer ID (an ad-hoc or no signature is not). */
 export function signedWithDeveloperId(appBundle: string): boolean {
-  const out = spawnSync('codesign', ['-dv', '--verbose=2', appBundle], { encoding: 'utf8', timeout: 5000 });
+  // The Mac's own codesign, never one found by its name in PATH (sec27c SHOULD-3).
+  const out = spawnSync('/usr/bin/codesign', ['-dv', '--verbose=2', appBundle], {
+    encoding: 'utf8',
+    timeout: 5000,
+  });
   return `${out.stderr}${out.stdout}`.includes('Authority=Developer ID Application');
 }
 
