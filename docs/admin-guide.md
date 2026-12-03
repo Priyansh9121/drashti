@@ -118,7 +118,7 @@ If **Request Access** answers "Too many tries for now", requests work again from
 
 So give each Main the surest connection there is: **a wired connection** to the mandir's internet where possible, with **a phone's hotspot** ready as a spare. In YouTube Studio's stream settings, turn off **Auto-stop** if it is offered, so a short gap never ends the broadcast.
 
-**Where it is kept.** This computer's way in is kept in Drashti's data folder (on a Mac `~/Library/Application Support/Drashti`, on Windows `%APPDATA%\Drashti`), never in the library, so no backup holds it. The list knows each computer by its own hardware: a data folder copied to another computer does not let that computer in. On Windows, if you start Drashti with a data folder of your own (`--user-data-dir`), keep that folder private to you: Drashti uses the protection the folder already has.
+**Where it is kept.** This computer's way in is kept in Drashti's data folder (on a Mac `~/Library/Application Support/Drashti`, on Windows `%APPDATA%\Drashti`), never in the library, so no backup holds it. The list knows each computer by its own hardware: a data folder copied to another computer does not let that computer in. On Windows, if you start Drashti with a data folder of your own (`DRASHTI_USER_DATA_DIR`), keep that folder private to you: Drashti uses the protection the folder already has.
 
 **The Access List.** The computer let in with the owner's own Gmail (`docs/access-setup.md`, section 9) has **View › Access List…**, in Pro Mode; no other computer has it. It shows every Gmail on the list, a row each:
 
