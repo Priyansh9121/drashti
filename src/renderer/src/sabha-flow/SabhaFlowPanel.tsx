@@ -114,7 +114,8 @@ export function SabhaFlowButton() {
         if (!panelTakes({ types: kindsOf(e), paths }, { setup })) return;
         e.preventDefault();
         e.stopPropagation();
-        setFlowPanelOpen(true);
+        // Open, the keyboard left where it was: a drop of a PDF never takes it (alpha.24).
+        setFlowPanelOpen(true, false);
         dropFlowFiles(paths, setup);
       }}
     >

@@ -20,7 +20,10 @@ function computer(stored: Record<string, string> = {}) {
       items.set(k, v);
     },
   };
-  vi.stubGlobal('window', { localStorage: storage, sessionStorage: storage });
+  vi.stubGlobal(
+    'window',
+    Object.assign(new EventTarget(), { localStorage: storage, sessionStorage: storage }),
+  );
   return items;
 }
 
@@ -76,10 +79,16 @@ describe('Sabha flow and the library: one space at a time (flowspace27)', () => 
     flow.setFlowPanelOpen(true);
     // Opened by the operator: the space takes the keyboard as it opens.
     expect(flow.useFlowPanel.getState()).toMatchObject({ open: true, asked: true });
+    // Opened by a PDF dropped on its button: the keyboard stays where it was.
+    flow.setFlowPanelOpen(false);
+    flow.setFlowPanelOpen(true, false);
+    expect(flow.useFlowPanel.getState()).toMatchObject({ open: true, asked: false });
   });
 
   it('the Library and Sabha flow buttons are both gone while either space is open, and back as it closes', async () => {
     computer();
+    // The buttons' tooltips bring ui/motion.ts, which waits for the page to load: it never does here.
+    vi.stubGlobal('document', { readyState: 'loading' });
     const { flow, library } = await stores();
     const { SpaceButtons } = await import('../operator/LibrarySheet');
     const buttons = (props: { library: boolean; flow: boolean }) =>

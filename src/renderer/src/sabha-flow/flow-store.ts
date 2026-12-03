@@ -56,8 +56,8 @@ function apply({ flow, state }: SabhaFlowSnapshot): void {
 /**
  * Whether the Sabha flow space is open (flowspace27, the owner's O31: "a space of its own, like Library"): remembered on
  * this computer under the key that said the panel was unfolded (alpha.23), so nobody's setting is lost; shut to begin
- * with. `asked`: opened by the operator (its button, or a PDF dropped on it), so it takes the keyboard as it opens; a
- * space open at the window's start takes none.
+ * with. `asked`: opened by the operator's press of its button, so it takes the keyboard as it opens; a space open at the
+ * window's start, or opened by a PDF dropped on its button, takes none (the show keeps the keyboard through a drop).
  */
 const OPEN_KEY = 'panel.sabha-flow.open';
 const isBoolean = (v: unknown): v is boolean => typeof v === 'boolean';
@@ -67,10 +67,13 @@ export const useFlowPanel = create<{ open: boolean; asked: boolean }>(() => ({
   asked: false,
 }));
 
-/** Open or close the Sabha flow space. One space at a time (flowspace27): opening it shuts the library. */
-export function setFlowPanelOpen(open: boolean): void {
+/**
+ * Open or close the Sabha flow space. One space at a time (flowspace27): opening it shuts the library. `takesKeyboard`:
+ * false for a drop, which opens it and leaves the keyboard where it was.
+ */
+export function setFlowPanelOpen(open: boolean, takesKeyboard = open): void {
   if (open) closeLibrary();
-  useFlowPanel.setState({ open, asked: open });
+  useFlowPanel.setState({ open, asked: open && takesKeyboard });
   writePersisted(OPEN_KEY, open);
 }
 
