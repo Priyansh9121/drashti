@@ -426,6 +426,8 @@ async function scrollbarClicks(win: Page, where: string) {
           to: b.top + el.clientTop + el.clientHeight * 0.7,
         };
       });
+      // The thumb drag proves itself by scrollTop > 0, so it must start from exactly 0 (reviewer27, g4macfix).
+      expect(thumb.top, `${where}: ${id}: the list is at its top as the thumb drag starts`).toBe(0);
       await win.mouse.move(thumb.x, thumb.y);
       await win.mouse.down();
       await win.mouse.move(thumb.x, thumb.to, { steps: 6 });
