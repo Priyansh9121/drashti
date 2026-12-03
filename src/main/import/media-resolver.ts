@@ -1,6 +1,6 @@
 import { statSync } from 'node:fs';
 import { homedir } from 'node:os';
-import { join } from 'node:path';
+import { isAbsolute, join, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 /*
@@ -81,6 +81,43 @@ export function isNetworkPath(path: string): boolean {
   return /^(?:[\\/]{2}|[\\/]?\?|[\\/]\.[\\/])/u.test(path);
 }
 
+/**
+ * A path in a folder macOS mounts from another computer when it is opened (security PATH-4, review2 N05): /net/<host>/…
+ * (automount's -hosts map, when an administrator turns it on) or /Network/… (its -fstab servers). Its first folder is
+ * read as a reader resolves it: in any case, with either slash, "." and ".." resolved. A relative path counts when it
+ * climbs out of its folder to one, from a folder of any depth: a deck's links part cannot know its deck's folder
+ * (rmaudit NIT-1, by decision). A share's path (isNetworkPath) names a host, never a folder at this computer's top
+ * (rmaudit NIT-2).
+ */
+export function isAutomountPath(path: string): boolean {
+  if (isNetworkPath(path)) return false;
+  const top = /^[\\/]/u.test(path);
+  const steps: string[] = [];
+  let climbs = 0;
+  for (const step of path.split(/[\\/]/u)) {
+    if (step === '' || step === '.') continue;
+    if (step !== '..') steps.push(step);
+    else if (steps.length > 0) steps.pop();
+    else if (!top) climbs++;
+  }
+  return (top || climbs > 0) && /^(?:net|network)$/iu.test(steps[0] ?? '');
+}
+
+/**
+ * Whether a path a document names may be looked at here, by a stat or a realpath (sec27c SHOULD-2): never another
+ * computer's (isNetworkPath), nor one in a folder macOS mounts from another computer when it is opened
+ * (isAutomountPath), which looking at would mount or wait on, unless it is inside one of `opened`: a folder the
+ * operator chose, or the document's own, is on a mount already open.
+ */
+export function mayLookAt(path: string, opened: readonly string[]): boolean {
+  if (isNetworkPath(path)) return false;
+  if (!isAutomountPath(path)) return true;
+  return opened.some((folder) => {
+    const within = relative(folder, path);
+    return within !== '' && within.split(/[\\/]/u)[0] !== '..' && !isAbsolute(within);
+  });
+}
+
 function safeDecode(s: string): string {
   try {
     return decodeURIComponent(s);
@@ -104,7 +141,12 @@ function parentNameOf(path: string): string {
 export function resolveMedia(reference: string, lookup: MediaLookup): Resolved | null {
   const isFile = lookup.isFile ?? defaultIsFile;
   const original = pathFromReference(reference);
-  if (lookup.allowOriginal !== false && original !== '' && !isNetworkPath(original) && isFile(original))
+  if (
+    lookup.allowOriginal !== false &&
+    original !== '' &&
+    mayLookAt(original, lookup.nearby) &&
+    isFile(original)
+  )
     return { path: original, how: 'original', alternatives: 0 };
   const name = fileNameOf(reference);
   if (name === '') return null;

@@ -1,7 +1,7 @@
 import { open, stat } from 'node:fs/promises';
 import { posix, win32 } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { isNetworkPath } from '../import/media-resolver';
+import { isNetworkPath, mayLookAt } from '../import/media-resolver';
 import type { ImportItemReport } from '../../shared/import';
 import { itemsMadeBy } from '../../shared/import-items';
 import type { M3uNotTaken } from '../../shared/m3u';
@@ -70,6 +70,7 @@ export function parseM3u(text: string, file: string): M3uRead {
   let title: string | null = null;
   let durationMs: number | null = null;
   let count = 0;
+  const folder = (windowsPath(file) ? win32 : posix).dirname(file);
   for (const raw of text.replace(/^\uFEFF/u, '').split(/\r\n|\n|\r/u)) {
     const line = raw.trim();
     if (line === '') continue;
@@ -83,9 +84,11 @@ export function parseM3u(text: string, file: string): M3uRead {
     if (line.startsWith('#')) continue;
     count++;
     if (count > M3U_MAX_ENTRIES) throw new M3uError('A playlist file can name at most 2,000 entries.');
-    const path = Array.from(line).some((character) => character.charCodeAt(0) < 32)
+    const found = Array.from(line).some((character) => character.charCodeAt(0) < 32)
       ? null
       : localPath(line, file);
+    // Nor one in a folder macOS mounts from another computer, outside the playlist's own (sec27c SHOULD-2).
+    const path = found !== null && mayLookAt(found, [folder]) ? found : null;
     if (path === null)
       out.notTaken.push({
         entry: line,
