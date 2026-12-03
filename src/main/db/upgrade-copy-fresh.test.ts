@@ -21,6 +21,16 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { openDatabase } from './database';
 import { LATEST_VERSION, type Migration, MIGRATIONS, schemaVersion } from './migrate';
 
+/** Opens the library; an open that throws fails the row at an expect, not by its error (reviewer27's SHOULD-1). */
+function opened(open: () => ReturnType<typeof openDatabase>): ReturnType<typeof openDatabase> {
+  try {
+    return open();
+  } catch (error) {
+    expect(error, 'the open threw').toBeUndefined();
+    throw new Error('unreachable: the expect above fails first', { cause: error });
+  }
+}
+
 /*
  * The library's copy from before an upgrade (`<file>.v<N>.bak`) is what going back to the older Drashti needs. It is
  * made only when that name is not there yet. An upgrade that failed (its copy made, the library left as it was), then
@@ -167,7 +177,7 @@ describe('the library’s copy from before an upgrade, made before the library l
     const before = readFileSync(copy);
     refuse.rename = true;
     const warned: string[] = [];
-    const db = openDatabase(file, undefined, { warn: (line) => warned.push(line) });
+    const db = opened(() => openDatabase(file, undefined, { warn: (line) => warned.push(line) }));
     try {
       expect(schemaVersion(db)).toBe(LATEST_VERSION);
     } finally {
@@ -210,7 +220,7 @@ describe('the library’s copy from before an upgrade, made before the library l
       refuse.chmod = true;
       refuse.rename = true;
       refuse.cleanup = true;
-      openDatabase(file).close();
+      opened(() => openDatabase(file)).close();
       expect(copiesIn(dir)).toEqual(['drashti.sqlite.v1.bak', 'drashti.sqlite.v1.bak.new']);
       expect(modeOf(`${copy}.new`)).toBe('600');
       expect(idsIn(copy)).toEqual(['l']);

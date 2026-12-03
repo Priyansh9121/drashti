@@ -1,4 +1,4 @@
-import { readdirSync, rmSync, statSync } from 'node:fs';
+import { lstatSync, readdirSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
 import type { Db } from '../db/database';
 import {
@@ -30,9 +30,12 @@ import { UPGRADE_COPY } from './backup';
  *   way and finished at a later start notes the version that start found, and the way back is a copy from before the
  *   first attempt), then by its own date, 14 days or more before now. So too any copy beside a library upgraded
  *   before the note was kept.
- * Only copies of an older version than the library's, beside it in the data folder, and only files. A copy whose name
- * is there but which cannot be looked at now is still there. A copy a restore kept in Backups/ is the user's own
- * choice to keep and stays. After it has gone, an older Drashti is reached from a backup that Drashti made.
+ * Only copies of an older version than the library's, beside it in the data folder, and only files: a link with a
+ * copy's name is never looked through, and stays (gatekeeper27's L15). A copy whose name is there but which cannot be
+ * looked at now is still there. A fresh copy's `.new` that a stopped start left is never the way back (Restore does
+ * not move it, and once the library is upgraded no fresh copy clears it): it goes at any start (L5). A copy a restore
+ * kept in Backups/ is the user's own choice to keep and stays. After it has gone, an older Drashti is reached from a
+ * backup that Drashti made.
  *
  * It runs once at the start, before anything can go live, with the library open. It never stops the start: a copy
  * that cannot go (Windows: another program has it open) stays, one line says why by kind, never a path, and the next
@@ -51,13 +54,14 @@ const DAY_MS = 24 * 60 * 60 * 1000;
 /** The file calls the rule makes (tests: refusals as the disk makes them). */
 export interface UpgradeCopiesFs {
   readdirSync(dir: string): string[];
-  statSync(file: string): { mtimeMs: number; isFile(): boolean };
+  /** As lstat: a link is never looked through. */
+  lstatSync(file: string): { mtimeMs: number; isFile(): boolean; isSymbolicLink(): boolean };
   rmSync(file: string, options: { force: true }): void;
 }
 
 const NODE_FS: UpgradeCopiesFs = {
   readdirSync: (dir) => readdirSync(dir),
-  statSync: (file) => statSync(file),
+  lstatSync: (file) => lstatSync(file),
   rmSync: (file, options) => {
     rmSync(file, options);
   },
@@ -103,6 +107,31 @@ function refusedBecause(error: unknown): string {
       return 'the data folder does not allow it';
     default:
       return 'the disk did not allow it';
+  }
+}
+
+/**
+ * Why the library's note could not be read or changed, by its kind (gatekeeper27's L13): never SQLite's code, which
+ * better-sqlite3 gives as `SQLITE_<kind>` with an extended part after it.
+ */
+function noteTroubleKind(error: unknown): string {
+  const code = (error as { code?: unknown } | null)?.code;
+  const kind = typeof code === 'string' ? /^SQLITE_([A-Z]+)/u.exec(code)?.[1] : undefined;
+  switch (kind) {
+    case 'FULL':
+      return 'the disk is full';
+    case 'BUSY':
+    case 'LOCKED':
+      return 'the library is busy';
+    case 'READONLY':
+      return 'the library cannot be written';
+    case 'CORRUPT':
+    case 'NOTADB':
+      return 'the library is damaged';
+    case 'IOERR':
+      return 'the disk did not allow it';
+    default:
+      return 'an error Drashti did not expect';
   }
 }
 
@@ -157,10 +186,14 @@ function passOver(db: Db, cleanRun: string): void {
   writeUpgradeRecord(db, { ...found, counted: cleanRun });
 }
 
-/** A copy as the disk shows it now: its date, a folder with a copy's name (no copy), or not to be looked at now. */
-function look(fs: UpgradeCopiesFs, file: string): { mtimeMs: number } | 'folder' | 'unseen' {
+/**
+ * A copy as the disk shows it now: its date; a link with a copy's name (there, but never looked through or removed); a
+ * folder with a copy's name (no copy); or not to be looked at now.
+ */
+function look(fs: UpgradeCopiesFs, file: string): { mtimeMs: number } | 'link' | 'folder' | 'unseen' {
   try {
-    const copy = fs.statSync(file);
+    const copy = fs.lstatSync(file);
+    if (copy.isSymbolicLink()) return 'link';
     return copy.isFile() ? copy : 'folder';
   } catch {
     return 'unseen';
@@ -180,14 +213,34 @@ function removed(fs: UpgradeCopiesFs, file: string, log: UpgradeCopiesStart['log
   }
 }
 
+/** A fresh copy's `.new` that a stopped start left beside the library (db/database.ts freshCopy): files only. */
+function removeLeftovers(fs: UpgradeCopiesFs, dir: string): void {
+  let names: string[];
+  try {
+    names = fs.readdirSync(dir);
+  } catch {
+    return;
+  }
+  for (const name of names) {
+    const copyName = name.replace(/\.new$/u, '');
+    if (copyName === name || !UPGRADE_COPY.test(copyName)) continue;
+    try {
+      if (fs.lstatSync(join(dir, name)).isFile()) fs.rmSync(join(dir, name), { force: true });
+    } catch {
+      // Private to this user, and never the way back: the next start tries again.
+    }
+  }
+}
+
 /** Remove the copies from before an upgrade once the upgrade is known good; see above. */
 export function removeUpgradeCopies(start: UpgradeCopiesStart): void {
+  removeLeftovers(start.fs ?? NODE_FS, start.dir);
   try {
     removeKnownGood(start);
-  } catch {
+  } catch (error) {
     // The library's note could not be read or written now (a full disk): never a reason to stop the start.
     start.log.warn(
-      'Upgrade copy: the library’s note of its last upgrade could not be read or changed now, so the copies from before an upgrade that are left are kept; the next start tries again',
+      `Upgrade copy: the library’s note of its last upgrade could not be read or changed now (${noteTroubleKind(error)}), so the copies from before an upgrade that are left are kept; the next start tries again`,
     );
   }
 }
