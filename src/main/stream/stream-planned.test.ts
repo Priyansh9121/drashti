@@ -142,19 +142,27 @@ const RESTARTED = 'The encoder started again, so the connection to YouTube is st
 describe('the stream service passes on a planned reconnect (S17)', () => {
   it('says planned only while the worker does, with the words and state as they were', () => {
     const { stream, worker, told } = liveService();
-    worker({});
-    expect(stream.status().live.state).toBe('live');
-    expect(stream.status().live).not.toHaveProperty('planned');
-    worker({ state: 'reconnecting', health: 'reconnecting', message: RESTARTED, planned: true });
-    expect(stream.status().live).toMatchObject({ state: 'reconnecting', message: RESTARTED, planned: true });
-    expect(told.at(-1)?.live.planned).toBe(true);
-    // Its new try let go at the bound: reconnecting as before, no longer planned.
-    worker({ state: 'reconnecting', health: 'reconnecting', message: 'Connecting to YouTube again…' });
-    expect(stream.status().live.state).toBe('reconnecting');
-    expect(stream.status().live).not.toHaveProperty('planned');
-    expect(told.at(-1)?.live).not.toHaveProperty('planned');
-    stream.end();
-    stream.close();
+    // Closed whatever the row finds (reviewer27's NIT-1): a failing row left open asks for the sound page later.
+    try {
+      worker({});
+      expect(stream.status().live.state).toBe('live');
+      expect(stream.status().live).not.toHaveProperty('planned');
+      worker({ state: 'reconnecting', health: 'reconnecting', message: RESTARTED, planned: true });
+      expect(stream.status().live).toMatchObject({
+        state: 'reconnecting',
+        message: RESTARTED,
+        planned: true,
+      });
+      expect(told.at(-1)?.live.planned).toBe(true);
+      // Its new try let go at the bound: reconnecting as before, no longer planned.
+      worker({ state: 'reconnecting', health: 'reconnecting', message: 'Connecting to YouTube again…' });
+      expect(stream.status().live.state).toBe('reconnecting');
+      expect(stream.status().live).not.toHaveProperty('planned');
+      expect(told.at(-1)?.live).not.toHaveProperty('planned');
+    } finally {
+      stream.end();
+      stream.close();
+    }
   });
 });
 
