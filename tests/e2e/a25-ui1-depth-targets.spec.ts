@@ -376,7 +376,9 @@ async function scrollbarClicks(win: Page, where: string) {
               resolve({ still: still >= 3, frames, seen });
             };
             // 5 s at most, by a timer: a window that draws no frames ends it too (T12, g4macfix item 12).
-            const cap = setTimeout(end, 5_000);
+            const cap = setTimeout(() => {
+              end();
+            }, 5_000);
             const frame = () => {
               if (done) return;
               frames++;
