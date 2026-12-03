@@ -1309,6 +1309,65 @@ describe('against the stand-in list (the list’s own rules)', () => {
     expect(accessState().reason).toBe('revoked');
   });
 
+  it('the list used the token but its answer was lost and Drashti stopped: started again, the lock screen says to type it, and the same token lets it in (statesafe27 PS3)', async () => {
+    const s0 = (standIn = await accessStandIn());
+    const computer = placeholderComputer('service-mac');
+    // What a start keeps across a stop: the data folder (store) and the last request (asked).
+    const asked = new MemoryAsked();
+    const startOn = (lose: boolean): AccessService => {
+      const client = new AccessClient({
+        url: s0.url,
+        publicKey: s0.publicKey,
+        computer,
+        transport: nodeTransport,
+        local: true,
+      });
+      if (lose) {
+        const redeem = client.redeem.bind(client);
+        // The list answers (it has used the token), and the answer never reaches Drashti.
+        vi.spyOn(client, 'redeem').mockImplementationOnce(async (gmail, token) => {
+          await redeem(gmail, token);
+          return { ok: false, kind: 'no-answer', reason: 'timeout', detail: 'No answer within 20 s.' };
+        });
+      }
+      service = new AccessService({
+        calls: client,
+        kept: store(),
+        asked,
+        computer: { ok: true, id: computer.id },
+        selfTest: false,
+        version: '1.0.0-alpha.13',
+        monotonic: () => clock.t,
+        now: () => clock.wall,
+        setTimer: clock.setTimer,
+        log: () => undefined,
+      });
+      service.start();
+      return service;
+    };
+    const s = startOn(true);
+    await s.requestAccess(PERSON, 'Placeholder Person');
+    s0.press(s0.list.linksFor(PERSON)?.approve ?? '');
+    const token = s0.list.tokenFor(PERSON) ?? '';
+    expect(token).not.toBe('');
+    await s.redeemToken(PERSON, token);
+    expect(accessState().phase).toBe('locked');
+    expect(store().read(0).status).toBe('missing');
+    // Drashti stops (Quit, a crash) and starts again on the same data folder.
+    s.dispose();
+    setAccessState(START_STATE);
+    const again = startOn(false);
+    await expect
+      .poll(() => again.view().message?.text)
+      .toBe('Approved. Your token is in your email: type it under I Have a Token, with your Gmail.');
+    expect(await again.redeemToken(PERSON, token)).toMatchObject({ phase: 'in', gmail: PERSON });
+    const kept = store().read(0);
+    expect(kept.status === 'ok' && kept.value.computerId).toBe(computer.id);
+    // One grant, bound to this computer: the token was not used twice.
+    expect(s0.list.sheet.records('Computers').filter((r) => r['Gmail'] === PERSON)).toHaveLength(1);
+    expect(s0.calls).toEqual(['request', 'redeem', 'status', 'redeem', 'check']);
+  });
+
   it('a length of 1 day chosen on the Approve page: the bar at once, from the list’s own clock, and the stop once the list’s clock passes the end, this computer’s clock a year back', async () => {
     const s0 = (standIn = await accessStandIn());
     const computer = placeholderComputer('service-length-mac');

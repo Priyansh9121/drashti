@@ -711,7 +711,7 @@ describe('status', () => {
 });
 
 describe('a token', () => {
-  it('lets one computer in, once', () => {
+  it('lets one computer in, and only that one', () => {
     const c = mac(17);
     c.request(PERSON);
     core.answerLink(c.list.env, linkParams(c.list.linksFor(PERSON)?.approve ?? ''));
@@ -720,7 +720,8 @@ describe('a token', () => {
     expect(a).toMatchObject({ ok: true, owner: false });
     expect(a['grantId']).toMatch(/^[0-9a-f]{32}$/u);
     expect(a['secret']).toMatch(/^[0-9a-f]{64}$/u);
-    expect(c.redeem(PERSON, token)).toMatchObject({ ok: false, error: 'bad-token' });
+    // Again from that computer (Drashti stopped before keeping it, statesafe27 PS3): the same grant, never a new one.
+    expect(c.redeem(PERSON, token)).toMatchObject({ ok: true, grantId: a['grantId'], secret: a['secret'] });
     expect(new Computer(c.list, placeholderComputer('mac-17b')).redeem(PERSON, token)).toMatchObject({
       ok: false,
       error: 'bad-token',
@@ -732,6 +733,9 @@ describe('a token', () => {
       'Token used': new Date(c.list.t),
       'Computer id': c.computer.id,
     });
+    // After the token's own 3 days, that computer too is answered bad-token.
+    c.list.move(3 * DAY + 1);
+    expect(c.redeem(PERSON, token)).toMatchObject({ ok: false, error: 'bad-token' });
   });
 
   it('works only for its own Gmail', () => {
@@ -2036,5 +2040,100 @@ describe('access by mode, and 15 days with no check (the owner’s decisions of 
     expect(people.find((p) => p['gmail'] === 'third.placeholder@example.com')).toMatchObject({
       computers: [{ ended: true, endedWhy: 'no-contact' }],
     });
+  });
+});
+
+describe('a token used again by the computer it let in (statesafe27, pairsafe27 PS3; the owner’s approval of 3 Dec 2026)', () => {
+  /*
+   * Drashti stops (a crash, a power cut, Quit) or never hears the answer after the list has used a token, before it
+   * keeps its access. The computer the token is bound to may use it again within the token's own 3 days, and is
+   * answered the same grant (its secret is worked out again from the grant and the computer, never kept), with nothing
+   * written. Anyone else, or later, is answered as a token that never was. Each call counts toward the hour's limits.
+   */
+  // A token of the right shape that was never sent, made at run time (written whole it reads as a secret).
+  const NEVER = ['BCDE', 'FGHJ', 'KMNP', 'QRST', 'VWXY', 'Z234', '5678'].join('-');
+  /** An answer without what every answer carries for its own call: the call's nonce and the list's time. */
+  const body = (a: AnswerPayload): string => {
+    const { nonce: _nonce, serverTime: _time, ...rest } = a;
+    return JSON.stringify(rest);
+  };
+  /** All the list keeps or sends: its Sheet (and how often it was written), its settings, its emails. */
+  const kept = (list: TestList): string =>
+    JSON.stringify({
+      tabs: [...list.sheet.tabs],
+      writes: list.sheet.writes,
+      properties: [...list.properties],
+      mail: list.mailbox.length,
+    });
+
+  function used(n: number) {
+    const c = mac(n);
+    c.request(PERSON);
+    core.answerLink(c.list.env, linkParams(c.list.linksFor(PERSON)?.approve ?? ''));
+    const token = c.list.tokenFor(PERSON) ?? '';
+    const first = c.redeem(PERSON, token);
+    expect(first).toMatchObject({ ok: true });
+    return { c, list: c.list, token, first };
+  }
+
+  it('answers the same grant again, byte for byte, writing nothing, until the token’s 3 days are up', () => {
+    const { c, list, token, first } = used(301);
+    const before = kept(list);
+    list.move(3 * DAY - HOUR);
+    const again = c.redeem(PERSON, token);
+    expect(body(again)).toBe(body(first));
+    expect(kept(list), 'nothing written, nothing sent').toBe(before);
+    // The grant it gives is the one the list knows: its checks are let in.
+    expect(
+      c.check({ gmail: PERSON, grantId: String(again['grantId']), secret: String(again['secret']) }),
+    ).toMatchObject({ ok: true, status: 'in' });
+    list.move(HOUR + 1);
+    expect(body(c.redeem(PERSON, token))).toBe(body(c.redeem(PERSON, NEVER)));
+  });
+
+  it('answers anyone else, or later, as a token that never was: the same refusal, the same lock, nothing written', () => {
+    /** The answer to the used token and to one never sent, from the same computer, and the lock each took. */
+    const both = (list: TestList, who: Computer, token: string) => {
+      const before = kept(list);
+      const locks = list.locks;
+      const used = who.redeem(PERSON, token);
+      const usedLocks = list.locks - locks;
+      const never = who.redeem(PERSON, NEVER);
+      expect(kept(list), 'nothing written').toBe(before);
+      return { used: body(used), never: body(never), usedLocks, neverLocks: list.locks - locks - usedLocks };
+    };
+    const refused = (o: ReturnType<typeof both>) => {
+      expect(o.used).toBe(o.never);
+      expect(o.used).toContain('"error":"bad-token"');
+      expect(o.usedLocks).toBe(o.neverLocks);
+    };
+    // Another computer.
+    const a = used(302);
+    refused(both(a.list, new Computer(a.list, placeholderComputer('mac-302b')), a.token));
+    // The same computer after the token's 3 days.
+    const b = used(303);
+    b.list.move(3 * DAY + 1);
+    refused(both(b.list, b.c, b.token));
+    // The same computer once its grant has ended (revoked, then given access again: the row approved, the grant not).
+    const d = used(304);
+    const owner = new Computer(d.list, placeholderComputer('mac-304-owner'));
+    const me = ownerIn(d.list, owner);
+    expect(owner.owner('revoke', me, { target: PERSON })).toMatchObject({ ok: true, status: 'revoked' });
+    refused(both(d.list, d.c, d.token));
+    expect(owner.owner('regrant', me, { target: PERSON })).toMatchObject({ ok: true, status: 'approved' });
+    refused(both(d.list, d.c, d.token));
+  });
+
+  it('counts each time toward the hour’s limits, as any redeem', () => {
+    const { c, token } = used(305);
+    for (let i = 2; i <= 10; i++) expect(c.redeem(PERSON, token)).toMatchObject({ ok: true });
+    expect(c.redeem(PERSON, token)).toMatchObject({ ok: false, error: 'too-many' });
+  });
+
+  it('tells that computer its token still waits within its 3 days (the lock screen says to type it), and not after', () => {
+    const { c, list } = used(306);
+    expect(c.status(PERSON)).toMatchObject({ ok: true, status: 'approved', tokenWaiting: true });
+    list.move(3 * DAY + 1);
+    expect(c.status(PERSON)).toMatchObject({ ok: true, status: 'approved', tokenWaiting: false });
   });
 });
