@@ -1,9 +1,10 @@
-import type { Session, WebContents } from 'electron';
+import { BrowserWindow, type Session, type WebContents } from 'electron';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type * as Switches from '../switches';
 import {
+  aloneInItsPage,
   applyStreamSessionSecurity,
   createProgramWindow,
   isStreamPage,
@@ -167,7 +168,10 @@ it('routes microphone permission to the sound renderer in the original stream se
   } as unknown as Session;
   const url = 'file:///generated/stream-sound.html';
   const pictureUrl = 'file:///generated/stream.html';
-  const picture = { getURL: () => pictureUrl } as WebContents,
+  // Alone in its window, as Drashti's stream page always is (S28 2b).
+  const pictureFrame = { parent: null, url: pictureUrl, framesInSubtree: [] as unknown[] };
+  pictureFrame.framesInSubtree.push(pictureFrame);
+  const picture = { getURL: () => pictureUrl, mainFrame: pictureFrame } as unknown as WebContents,
     sound = { getURL: () => url } as WebContents;
   const rules = {
     isProgram: (contents: WebContents | null) => contents === picture,
@@ -279,4 +283,85 @@ it('routes microphone permission to the sound renderer in the original stream se
   const capture = vi.fn();
   handlers.display({ frame: { parent: null, url } }, capture);
   expect(capture).toHaveBeenCalledWith({});
+});
+
+describe('the Program page’s media is refused while it has a frame of its own (S28 2b, lead 21:57)', () => {
+  /** A page whose main frame holds `frames` frames, itself counted. */
+  const withFrames = (url: string, frames: number) => {
+    const main = { parent: null, url, framesInSubtree: [] as unknown[] };
+    main.framesInSubtree.push(main);
+    for (let i = 1; i < frames; i++) main.framesInSubtree.push({ parent: main, url: 'about:blank' });
+    return { contents: { getURL: () => url, mainFrame: main } as unknown as WebContents, main };
+  };
+
+  it('a page whose only frame is its own is alone; one with any other frame is not', () => {
+    expect(aloneInItsPage(withFrames('file:///generated/stream.html', 1).contents)).toBe(true);
+    for (const frames of [2, 3, 8])
+      expect(
+        aloneInItsPage(withFrames('file:///generated/stream.html', frames).contents),
+        `${frames} frames`,
+      ).toBe(false);
+  });
+
+  it('with a frame of its own, the Program page is refused its camera, its own picture and the capture; the sound page is not affected', () => {
+    const handlers: {
+      request?: (
+        contents: WebContents,
+        permission: string,
+        answer: (allowed: boolean) => void,
+        details: { requestingUrl: string; mediaTypes: string[]; isMainFrame: boolean },
+      ) => void;
+      display?: (request: { frame: unknown }, answer: (grant: object) => void) => void;
+    } = {};
+    const session = {
+      setPermissionRequestHandler: (next: NonNullable<typeof handlers.request>) => {
+        handlers.request = next;
+      },
+      setPermissionCheckHandler: vi.fn(),
+      setDisplayMediaRequestHandler: (next: NonNullable<typeof handlers.display>) => {
+        handlers.display = next;
+      },
+    } as unknown as Session;
+    const pictureUrl = 'file:///generated/stream.html';
+    const soundUrl = 'file:///generated/stream-sound.html';
+    const alone = withFrames(pictureUrl, 1);
+    const framed = withFrames(pictureUrl, 2);
+    const sound = withFrames(soundUrl, 2);
+    const programs = new Set([alone.contents, framed.contents]);
+    applyStreamSessionSecurity(session, {
+      isProgram: (contents) => contents !== null && programs.has(contents),
+      isSound: (contents) => contents === sound.contents,
+      isOwnPage: (href) => href === pictureUrl || href === soundUrl,
+    });
+    if (!handlers.request || !handlers.display)
+      throw new Error('The stream session did not install its rules');
+    const ask = (page: { contents: WebContents }, url: string, mediaTypes: string[]) => {
+      const answer = vi.fn();
+      handlers.request?.(page.contents, 'media', answer, {
+        requestingUrl: url,
+        mediaTypes,
+        isMainFrame: true,
+      });
+      return answer.mock.calls[0]?.[0] as unknown;
+    };
+    expect(ask(alone, pictureUrl, ['video']), 'alone: its camera').toBe(true);
+    expect(ask(alone, pictureUrl, []), 'alone: its own picture').toBe(true);
+    expect(ask(framed, pictureUrl, ['video']), 'with a frame: no camera').toBe(false);
+    expect(ask(framed, pictureUrl, []), 'with a frame: no picture asked as a device or its own').toBe(false);
+    expect(ask(sound, soundUrl, ['audio']), 'the sound page keeps its microphone').toBe(true);
+    // The display handler finds the Program window by its main frame.
+    const windows = BrowserWindow as unknown as { getAllWindows?: () => unknown[] };
+    windows.getAllWindows = () => [alone, framed].map((page) => ({ webContents: page.contents }));
+    try {
+      const capture = (page: { main: unknown }) => {
+        const answer = vi.fn();
+        handlers.display?.({ frame: page.main }, answer);
+        return answer.mock.calls[0]?.[0] as unknown;
+      };
+      expect(capture(alone), 'alone: its own capture').toEqual({ video: alone.main });
+      expect(capture(framed), 'with a frame: none').toEqual({});
+    } finally {
+      delete windows.getAllWindows;
+    }
+  });
 });

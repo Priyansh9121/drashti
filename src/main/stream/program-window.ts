@@ -58,6 +58,15 @@ export function streamPermissionAllowed(
   );
 }
 
+/**
+ * Whether the Program page is alone in its window: it has no frame of its own (S28 2b, lead 21:57). Drashti's stream
+ * page never makes one. A frame of the page's own would hand the page's scripts a getUserMedia the page's guard never
+ * touched (preload/capture-guard.ts), so the page's media is refused while it has one.
+ */
+export function aloneInItsPage(contents: WebContents): boolean {
+  return contents.mainFrame.framesInSubtree.length === 1;
+}
+
 export interface StreamSessionRules {
   /** True for the Program window's page. */
   isProgram(contents: WebContents | null): boolean;
@@ -86,7 +95,8 @@ export function applyStreamSessionSecurity(session: Session, rules: StreamSessio
       permissionFrameAllowed(contents, url, details.isMainFrame, own) &&
       (rules.isSound?.(contents)
         ? streamSoundPermissionAllowed(permission, true, url, media)
-        : streamPermissionAllowed(permission, rules.isProgram(contents), url, media));
+        : streamPermissionAllowed(permission, rules.isProgram(contents), url, media) &&
+          aloneInItsPage(contents));
     rules.log?.(`Stream permission ${allowed ? 'granted' : 'refused'}: ${permission} for ${url}`);
     callback(allowed);
   });
@@ -113,7 +123,8 @@ export function applyStreamSessionSecurity(session: Session, rules: StreamSessio
         (w) =>
           rules.isProgram(w.webContents) &&
           w.webContents.mainFrame === frame &&
-          permissionFrameAllowed(w.webContents, frame.url, true, own),
+          permissionFrameAllowed(w.webContents, frame.url, true, own) &&
+          aloneInItsPage(w.webContents),
       );
     const line = `Stream capture ${program ? 'granted' : 'refused'} for ${frame?.url ?? 'no frame'}`;
     rules.log?.(line);
