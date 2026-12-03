@@ -11,7 +11,7 @@ interface Seat<T> {
   key: T;
   address: string;
   protected: number;
-  close(): void;
+  close: () => void;
 }
 
 /** A new connection may replace a waiting connection, never one that has proved its pairing. */
@@ -44,7 +44,7 @@ export class PairedSeats<T> {
       if (this.limits.open === this.limits.total && all.length >= this.limits.total) return false;
       const old = (local ? waitingHere : waiting)[0];
       if (!old) return false;
-      this.remove(old.key);
+      this.remove(old.key, old.close);
       old.close();
     }
     this.seats.set(key, { key, address, protected: 0, close });
@@ -73,7 +73,7 @@ export class PairedSeats<T> {
       );
       const old = overAddress ?? (waiting.length > this.limits.open ? waiting[0] : undefined);
       if (!old) return;
-      this.remove(old.key);
+      this.remove(old.key, old.close);
       old.close();
     }
   }
@@ -88,14 +88,21 @@ export class PairedSeats<T> {
     );
   }
 
-  remove(key: T): void {
+  /**
+   * Give back the place a connection took with `close` (pairsafe27 858-B). Places are keyed by peer address and port,
+   * so a new connection from the same port may hold the key by now: only the connection that took the place gives
+   * it back. True if it did.
+   */
+  remove(key: T, close: () => void): boolean {
+    if (this.seats.get(key)?.close !== close) return false;
     this.seats.delete(key);
+    return true;
   }
 
   closeWaiting(): void {
     for (const seat of [...this.seats.values()]) {
       if (seat.protected !== 0) continue;
-      this.remove(seat.key);
+      this.remove(seat.key, seat.close);
       seat.close();
     }
   }

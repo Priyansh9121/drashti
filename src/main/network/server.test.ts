@@ -1772,3 +1772,25 @@ it('gives a chat phone no paired place, so the Chat QR cannot keep the Remote ou
     for (const socket of kept) socket.destroy();
   }
 });
+
+describe('a closed feed gives its place back (pairsafe27 858-B: each place given back by its own close)', () => {
+  it('ten feeds from one address closed: the next feed has its place, and Drashti is not busy', async () => {
+    const { port, host } = await start();
+    let busy = 0;
+    host.busy = () => {
+      busy++;
+    };
+    // The most feeds one address may keep (MAX_CLIENTS_PER_ADDRESS), all closed again.
+    const first = await Promise.all(Array.from({ length: 10 }, () => feed(port)));
+    for (const { ws } of first) ws.terminate();
+    await settle();
+    const next = await feed(port);
+    try {
+      await settle();
+      expect(busy, 'no place is still held by a closed feed').toBe(0);
+      expect(next.ws.readyState).toBe(WebSocket.OPEN);
+    } finally {
+      next.ws.terminate();
+    }
+  });
+});
