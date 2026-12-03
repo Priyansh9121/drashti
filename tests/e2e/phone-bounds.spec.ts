@@ -29,8 +29,10 @@ const CLICK_ENDED = new RegExp(
   `^locator\\.click: Timeout ${ACTION_MS}ms exceeded\\.[\\s\\S]*waiting for locator\\('#placeholder-never-there'\\)`,
 );
 
-/** The step a row watches: when it started, and when it ended (printed after the row). */
-let watched: { row: string; poll: number; started: number; ended?: number } | undefined;
+/** The step a row watches: when it started and ended, and what its poll last saw and when (printed after the row). */
+let watched:
+  | { row: string; poll: number; started: number; ended?: number; looked?: number; saw?: string }
+  | undefined;
 
 /** How `row`'s call has ended so far, for a poll of `poll` ms: 'still waiting', 'answered', or its error's words. */
 function ending(row: string, call: Promise<unknown>, poll: number): () => string {
@@ -47,15 +49,22 @@ function ending(row: string, call: Promise<unknown>, poll: number): () => string
       now = error instanceof Error ? error.message : String(error);
     },
   );
-  return () => now;
+  return () => {
+    watch.looked = Date.now();
+    watch.saw = now;
+    return now;
+  };
 }
 
-// Each row's time from its call to its end, against its poll's timeout (a test-only line in the job's log).
+// Each row's time from its call to its end, against its poll's timeout (a test-only line in the job's log), as its poll
+// last saw it: a step the row's own clean-up ends after its poll has given up still reads as waiting.
 test.afterEach(() => {
   if (!watched) return;
-  const { row, poll, started, ended } = watched;
+  const { row, poll, started, ended, looked, saw } = watched;
   const took =
-    ended === undefined ? `still waiting after ${Date.now() - started}` : `ended after ${ended - started}`;
+    saw === 'still waiting' || ended === undefined
+      ? `still waiting after ${(looked ?? Date.now()) - started}`
+      : `ended after ${ended - started}`;
   console.log(`PHONE_BOUNDS ${row}: ${took} ms (poll ${poll} ms)`);
   watched = undefined;
 });
