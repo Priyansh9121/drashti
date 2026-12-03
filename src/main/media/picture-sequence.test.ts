@@ -51,6 +51,61 @@ const NAMES: { name: string; beside: string[] }[] = [
   { name: 'Scan%03d.gif', beside: ['Scan000.gif'] },
 ];
 
+/**
+ * Whether a computer on `platform` can hold a file at this path (relative, with /). Windows can't hold a name with
+ * ? * : < > " or |, one ending in a dot or a space, or a device's (CON, PRN, AUX, NUL, COM1-9, LPT1-9, with any
+ * extension); the Mac and Linux hold every name here.
+ */
+function canHold(path: string, platform: NodeJS.Platform): boolean {
+  if (platform !== 'win32') return true;
+  return path
+    .split('/')
+    .every(
+      (part) =>
+        part === '..' ||
+        (!/[?*:<>"|]/u.test(part) &&
+          !/[. ]$/u.test(part) &&
+          !/^(?:con|prn|aux|nul|com[1-9]|lpt[1-9])(?:\.|$)/iu.test(part)),
+    );
+}
+
+/** The cases whose picture and files beside it a computer on `platform` can hold (alpha.27 W24). */
+const casesOn = (platform: NodeJS.Platform, cases = NAMES) =>
+  cases.filter(({ name, beside }) => [name, ...beside].every((path) => canHold(path, platform)));
+
+describe('the cases this computer can hold a file of (alpha.27 W24: Windows has no “What?.png”)', () => {
+  it('on Windows, only the names it can’t hold are left out, and every other case runs; the Mac and Linux run all', () => {
+    expect(
+      NAMES.filter((c) => !casesOn('win32').includes(c)).map(({ name }) => name),
+      'left out on Windows',
+    ).toEqual(['What?.png']);
+    expect(casesOn('win32')).toHaveLength(NAMES.length - 1);
+    for (const platform of ['darwin', 'linux'] as const) expect(casesOn(platform), platform).toEqual(NAMES);
+    // A case is left out for a file beside it too.
+    expect(casesOn('win32', [{ name: 'Scan%d.png', beside: ['Scan|0.png'] }])).toEqual([]);
+    for (const path of [
+      'What?.png',
+      'a*b.png',
+      'a:b.png',
+      'a<b.png',
+      'a>b.png',
+      'a"b.png',
+      'a|b.png',
+      'ends in a dot./x.png',
+      'x.png.',
+      'x.png ',
+      'CON.png',
+      'nul',
+      'Com1.png',
+      'LPT9.txt',
+      'in/AUX.png',
+    ])
+      expect(canHold(path, 'win32'), path).toBe(false);
+    for (const path of ['50% off/Scan%03d.png', '../100%/Scan000.png', 'console.png', 'com10.png', 'a.b.png'])
+      expect(canHold(path, 'win32'), path).toBe(true);
+  });
+});
+
 describe.skipIf(!ffmpegHere(ffmpeg))('a picture named as a numbered sequence (the lead’s N09)', () => {
   let dir = '';
   const pictures: { name: string; file: string }[] = [];
@@ -61,7 +116,8 @@ describe.skipIf(!ffmpegHere(ffmpeg))('a picture named as a numbered sequence (th
       make(['-f', 'lavfi', '-i', 'color=c=red:s=32x32', ...picture, join(dir, `own.${ext}`)]);
       make(['-f', 'lavfi', '-i', 'color=c=blue:s=64x36', ...picture, join(dir, `other.${ext}`)]);
     }
-    NAMES.forEach(({ name, beside }, i) => {
+    // Only the names this computer can hold (a Windows file can't be named “What?.png”).
+    casesOn(process.platform).forEach(({ name, beside }, i) => {
       // Each name in a folder of its own, its picture and the files beside it copied in (FFmpeg would expand a name).
       const file = join(dir, `case${String(i)}`, name);
       const ext = name.slice(name.lastIndexOf('.') + 1).toLowerCase();
