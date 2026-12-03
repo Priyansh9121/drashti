@@ -158,7 +158,11 @@ describe.skipIf(process.platform === 'win32')(
       chmodSync(join(folder, 'identity.json'), 0o644);
       disk.refuse = true;
       const lines: string[] = [];
-      expect(narrowPrivateFiles(dir, (line) => lines.push(line))).toBe(1);
+      let count = -1;
+      expect(() => {
+        count = narrowPrivateFiles(dir, (line) => lines.push(line));
+      }, 'the start goes on').not.toThrow();
+      expect(count).toBe(1);
       expect(modeOf(folder)).toBe('755');
       expect(modeOf(join(folder, 'identity.json'))).toBe('600');
       expect(lines, 'its file’s line alone: nothing said of the folder').toEqual([
