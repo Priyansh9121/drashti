@@ -353,7 +353,7 @@ describe('the chat’s store', () => {
       flushWrites();
       await store.settled();
       expect(lock.renames).toEqual([]);
-      expect(waits).toEqual([50]);
+      expect(waits).toEqual([25]);
       expect(logs).toEqual([]);
       expect(existsSync(`${file}.writing`)).toBe(false);
       const kept = JSON.parse(readFileSync(file, 'utf8')) as { messages: { text: string }[] };

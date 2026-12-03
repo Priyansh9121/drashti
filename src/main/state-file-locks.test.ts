@@ -11,9 +11,11 @@ import { writePrivateBeside, writePrivateState } from './state-file';
  * caller to move (writePrivateBeside), and whatever is beside it goes first. On a Windows PC something else can hold a
  * file for a moment (its antivirus or search indexer reading one just written, a backup tool): removing or replacing
  * it answers EBUSY, EPERM or EACCES once, and a moment later it works. One such answer made the whole save fail (codex
- * win27 WIN27-2). Now each of those two steps is tried again after a short wait, three times at most (50, 100, 200 ms:
- * 350 ms more at the very worst, on Main's thread too), and then the error stands; any other error stands at once, and
- * on any other system nothing is tried again. The disk here is a real folder; only these answers are made up, where a
+ * win27 WIN27-2). Now each of those two steps is tried again after a short wait, three times at most (25, 50, 100 ms:
+ * 175 ms more at the very worst for a step, so 350 ms for a save's two, on Main's thread too), and then the error
+ * stands; any other error stands at once, and on any other system nothing is tried again. A save that leaves out the
+ * flush (the node's last picture, written up to once a second) never waits: losing one costs nothing, the next is a
+ * second away (lead 14:0x, reviewer27 NIT-1). The disk here is a real folder; only these answers are made up, where a
  * row says, and the waits are counted, never waited.
  */
 type Step = 'rmSync' | 'renameSync' | 'rm';
@@ -120,7 +122,7 @@ describe('on Windows, a moment’s lock does not lose a private state save (code
       expect(readFileSync(file, 'utf8')).toBe(text);
       expect(existsSync(beside)).toBe(false);
       expect(steps()).toEqual({ rmSync: 2, renameSync: 1, rm: 0 });
-      expect(trouble.waits).toEqual([50]);
+      expect(trouble.waits).toEqual([25]);
     },
   );
 
@@ -134,7 +136,7 @@ describe('on Windows, a moment’s lock does not lose a private state save (code
       expect(readFileSync(file, 'utf8')).toBe(text);
       expect(existsSync(beside)).toBe(false);
       expect(steps()).toEqual({ rmSync: 1, renameSync: 2, rm: 0 });
-      expect(trouble.waits).toEqual([50]);
+      expect(trouble.waits).toEqual([25]);
     },
   );
 
@@ -146,16 +148,16 @@ describe('on Windows, a moment’s lock does not lose a private state save (code
       await writePrivateBeside(beside, text);
       expect(readFileSync(beside, 'utf8')).toBe(text);
       expect(steps()).toEqual({ rmSync: 0, renameSync: 0, rm: 2 });
-      expect(trouble.waits).toEqual([50]);
+      expect(trouble.waits).toEqual([25]);
     },
   );
 
-  it('a lock that does not clear: four tries, 350 ms of waiting in all, then its error, and the old file kept', async () => {
+  it('a lock that does not clear: four tries, 175 ms of waiting for that step, then its error, the old file kept', async () => {
     writeFileSync(file, words('old'));
     trouble.always.rmSync = 'EBUSY';
     expect(thrown(() => writePrivateState(file, words('new')))).toBe('EBUSY');
     expect(steps()).toEqual({ rmSync: 4, renameSync: 0, rm: 0 });
-    expect(trouble.waits).toEqual([50, 100, 200]);
+    expect(trouble.waits).toEqual([25, 50, 100]);
     expect(readFileSync(file, 'utf8')).toBe(words('old'));
 
     trouble.always.rmSync = null;
@@ -164,7 +166,7 @@ describe('on Windows, a moment’s lock does not lose a private state save (code
     trouble.waits = [];
     expect(thrown(() => writePrivateState(file, words('new')))).toBe('EPERM');
     expect(steps()).toEqual({ rmSync: 1, renameSync: 4, rm: 0 });
-    expect(trouble.waits).toEqual([50, 100, 200]);
+    expect(trouble.waits).toEqual([25, 50, 100]);
     expect(readFileSync(file, 'utf8')).toBe(words('old'));
 
     trouble.always.renameSync = null;
@@ -173,7 +175,7 @@ describe('on Windows, a moment’s lock does not lose a private state save (code
     trouble.waits = [];
     await expect(writePrivateBeside(beside, words('new'))).rejects.toMatchObject({ code: 'EACCES' });
     expect(steps()).toEqual({ rmSync: 0, renameSync: 0, rm: 4 });
-    expect(trouble.waits).toEqual([50, 100, 200]);
+    expect(trouble.waits).toEqual([25, 50, 100]);
   });
 
   it('any other error is not a moment’s lock: it stands at once, nothing waited for, the old file kept', async () => {
@@ -187,6 +189,52 @@ describe('on Windows, a moment’s lock does not lose a private state save (code
     expect(steps()).toEqual({ rmSync: 2, renameSync: 1, rm: 1 });
     expect(trouble.waits).toEqual([]);
     expect(readFileSync(file, 'utf8')).toBe(words('old'));
+  });
+
+  it.each(['rmSync', 'renameSync'] as const)(
+    'a file with a secret still waits through the whole schedule: %s held three times, then it is saved',
+    (step) => {
+      writeFileSync(file, words('old'));
+      trouble.next[step] = [...HELD];
+      const text = words('new', step);
+      writePrivateState(file, text);
+      expect(readFileSync(file, 'utf8')).toBe(text);
+      expect(existsSync(beside)).toBe(false);
+      expect(trouble.calls[step]).toBe(4);
+      expect(trouble.waits).toEqual([25, 50, 100]);
+    },
+  );
+
+  it('one save waits 350 ms at the very most: both its steps held three times, then it is saved', () => {
+    writeFileSync(file, words('old'));
+    trouble.next.rmSync = ['EBUSY', 'EBUSY', 'EBUSY'];
+    trouble.next.renameSync = ['EACCES', 'EACCES', 'EACCES'];
+    const text = words('new', 'both');
+    writePrivateState(file, text);
+    expect(readFileSync(file, 'utf8')).toBe(text);
+    expect(steps()).toEqual({ rmSync: 4, renameSync: 4, rm: 0 });
+    expect(trouble.waits).toEqual([25, 50, 100, 25, 50, 100]);
+    expect(trouble.waits.reduce((all, ms) => all + ms, 0)).toBeLessThanOrEqual(350);
+  });
+
+  it('a save that leaves out the flush (the node’s last picture, written often) never waits: a lock stands', () => {
+    const often = (text: string) => {
+      writePrivateState(file, text, beside, { flush: false });
+    };
+    writeFileSync(file, words('old'));
+    for (const code of HELD) {
+      trouble.next.rmSync = [code];
+      expect(thrown(() => often(words('new')))).toBe(code);
+      trouble.next.renameSync = [code];
+      expect(thrown(() => often(words('new')))).toBe(code);
+    }
+    expect(steps()).toEqual({ rmSync: 6, renameSync: 3, rm: 0 });
+    expect(trouble.waits).toEqual([]);
+    expect(readFileSync(file, 'utf8')).toBe(words('old'));
+    // The next one, with nothing in the way, is saved.
+    often(words('picture'));
+    expect(readFileSync(file, 'utf8')).toBe(words('picture'));
+    expect(existsSync(beside)).toBe(false);
   });
 });
 
