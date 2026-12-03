@@ -222,6 +222,9 @@ describe('the encoder watchdog (alpha.27 encwatch)', () => {
     // Place 1 was on air: it says so until its new try is on air (B2).
     expect(run.place(1).state).toBe('reconnecting');
     expect(run.place(1).message).toBe(W3(run.place(1).name));
+    // An encoder that gives nothing is a failure, not a planned restart (S17): error reports count it.
+    expect(run.p.status().live).toMatchObject({ state: 'reconnecting' });
+    expect(run.p.status().live.planned).toBeUndefined();
     // Place 2 was not on air. It keeps its clock (P8): its bound comes 30 s after its try started, not after the
     // restart.
     await run.wait(PLACE_BOUND_MS - STUCK_MS - 1000);

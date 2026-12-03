@@ -4303,7 +4303,7 @@ function start(): void {
     },
     statusChanged: (status) => {
       slideEditor?.send(IPC.stream.changed, status);
-      automaticErrorRuntime?.stream(status.live.state, status.live.message);
+      automaticErrorRuntime?.stream(status.live.state, status.live.message, status.live.planned === true);
       if (stream?.inUse()) automaticReports.cancel();
       else void automaticReports.wake();
       youtubeService?.streamChanged(status);
