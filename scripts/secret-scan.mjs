@@ -9,7 +9,7 @@
 // gitleaks is downloaded once per computer, from one pinned release, and only used if its
 // sha256 matches the one written below (from the release's checksums file).
 import { spawnSync } from 'node:child_process';
-import { createHash, randomBytes, randomInt } from 'node:crypto';
+import { createHash } from 'node:crypto';
 import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { homedir, tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
@@ -115,11 +115,18 @@ function planted(binary, what, file, text, secretPart) {
 
 function selfCheck(binary) {
   const letters = 'abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789';
-  // Made up here, so no secret-shaped text is ever written into this repository.
-  const token = `ghp_${Array.from({ length: 36 }, () => letters[randomInt(letters.length)]).join('')}`;
+  // Fixed plants, the same every run (alpha.27): a random one could be missed. The Facebook, Twitch and hex plants
+  // are found only by gitleaks' generic-api-key, which skips a value under its entropy floor or holding one of its
+  // stopwords; CI run 46967983434's random Twitch plant was not found. Each fixed plant is found by its own rule
+  // (gitleaks 8.30.1). Made up here at run time, so no secret-shaped text is ever written into this repository.
+  // 17 is coprime to 62, 10 and 256: a plant visits every character (or byte) of its alphabet before repeating.
+  const some = (n, from = letters) =>
+    Array.from({ length: n }, (_, i) => from[(i * 17 + 7) % from.length]).join('');
+  const bytes = Buffer.from(Array.from({ length: 32 }, (_, i) => (i * 17 + 7) % 256));
+  const token = `ghp_${some(36)}`;
   planted(binary, 'token', 'settings.env', `GITHUB_TOKEN=${token}\n`, token.slice(4));
   // Drashti's own: an events out secret (Session 30, .gitleaks.toml).
-  const secret = `whsec_${randomBytes(32).toString('base64')}`;
+  const secret = `whsec_${bytes.toString('base64')}`;
   planted(
     binary,
     'events out secret',
@@ -128,7 +135,6 @@ function selfCheck(binary) {
     secret.slice(6),
   );
   // Security SEC-8: the two shapes .gitleaks.toml adds, and four gitleaks' own rules find, each made up here.
-  const some = (n, from = letters) => Array.from({ length: n }, () => from[randomInt(from.length)]).join('');
   const google = `GOCSPX-${some(28)}`;
   planted(binary, 'Google client secret', 'notes.txt', `${google}\n`, google.slice(7));
   const streamKey = some(24);
@@ -143,7 +149,7 @@ function selfCheck(binary) {
   planted(binary, 'Facebook stream key', 'facebook.txt', `key=${facebook}\n`, facebook.slice(22));
   const twitch = `live_${some(9, '0123456789')}_${some(30)}`;
   planted(binary, 'Twitch stream key', 'twitch.txt', `key=${twitch}\n`, twitch.slice(16));
-  const hex = randomBytes(32).toString('hex');
+  const hex = bytes.toString('hex');
   planted(binary, 'hex secret', 'grant.json', `{"secret":"${hex}"}\n`, hex);
   const keyFile = some(32);
   planted(binary, 'key file', 'signing.p12', keyFile, keyFile);
