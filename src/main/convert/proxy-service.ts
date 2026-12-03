@@ -251,7 +251,7 @@ export class ProxyService {
     let entry = this.entries.get(mediaId);
     // No rule wants a copy (nothing is checked, made or kept), but an entry kept with a codec verdict is read as an
     // earlier run left it while this run is not told (the lead's ruling on N2): the same file's, not one changed since.
-    if (!this.active() && !(entry !== undefined && entry.sha === row.sha256 && this.keptAsLeft(entry)))
+    if (!this.active() && !(entry?.sha === row.sha256 && this.keptAsLeft(entry)))
       return {
         ok: true,
         proxy: { ...this.newEntry(mediaId, row.sha256 ?? '').snapshot, state: 'not-needed', note: null },
