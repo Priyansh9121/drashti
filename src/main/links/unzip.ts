@@ -226,8 +226,11 @@ export async function unpackFolderZip(
         : `The folder’s zip could not be unpacked${broken ? ' (it is damaged)' : ''}. Nothing was kept.`,
     };
   } finally {
-    if (pending.work !== null)
-      await rm(pending.work, { recursive: true, force: true }).catch(() => undefined);
+    // Through a moment's Windows lock too (alpha.27 F5; reviewer27's INFO 2): a leading dot does not hide the work
+    // folder on Windows. Still held after the waits, it is left, as before, and nothing is said.
+    const work = pending.work;
+    if (work !== null)
+      await throughLockLater(() => rm(work, { recursive: true, force: true })).catch(() => undefined);
   }
 }
 
@@ -235,8 +238,10 @@ export async function unpackFolderZip(
 async function takeName(work: string, parent: string, name: string): Promise<string> {
   for (let tries = 0; tries < 20; tries++) {
     const target = await claimFolder(parent, name);
-    // Claimed (empty): put the work folder in its place. Someone may take the name in between: try again.
-    await rmdir(target);
+    // Claimed (empty): put the work folder in its place. Someone may take the name in between: try again. Emptying the
+    // name goes through a moment's Windows lock too (alpha.27 F5; reviewer27's INFO 2): held, it would leave the name
+    // taken by an empty folder, and the link's next try would get "name (2)".
+    await throughLockLater(() => rmdir(target));
     try {
       // Through a moment's Windows lock (alpha.27 F5): an antivirus or indexer reading the unpacked files may hold the
       // work folder, and Windows answers the move with EBUSY, EPERM or EACCES. It is tried again after state-file.ts's
