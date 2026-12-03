@@ -1001,6 +1001,27 @@ export function rowTops(list: HTMLElement | null, attribute: string): Map<string
   return tops;
 }
 
+/** An overflow that clips what is drawn past a box's inside edge (every value but visible). */
+const CLIPS = new Set(['hidden', 'clip', 'auto', 'scroll']);
+
+/**
+ * What can be seen of `list`, top to bottom: its own box, cut at the inside edge of every box around it that clips
+ * what overflows it, and by the window (U13: PresentationList's <ul> is inside a TabPanel that can scroll too, and the
+ * window alone let a row the panel cut off glide or take an edge nobody saw).
+ */
+function seenOf(list: HTMLElement): { top: number; bottom: number } {
+  const view = list.getBoundingClientRect();
+  let top = Math.max(view.top, 0);
+  let bottom = Math.min(view.bottom, innerHeight);
+  for (let around = list.parentElement; around; around = around.parentElement) {
+    if (!CLIPS.has(getComputedStyle(around).overflowY)) continue;
+    const inside = around.getBoundingClientRect().top + around.clientTop;
+    top = Math.max(top, inside);
+    bottom = Math.min(bottom, inside + around.clientHeight);
+  }
+  return { top, bottom };
+}
+
 /**
  * Quiet, idle library rows glide into their final layout. Show rows and lists in use acknowledge the edit with a
  * stationary edge instead: the final hit boxes are in place immediately and no show target travels under a pointer.
@@ -1010,9 +1031,7 @@ export function slideRows(list: HTMLElement | null, attribute: string, before: M
   const allowed = () => document.documentElement.dataset['opened'] !== undefined && livelyNow();
   // Only what the operator can see of the list moves or takes an edge (review N5): removing one row of a long playlist
   // acknowledges the rows in view, not every row after it with an edge, an animation and a frame loop of its own.
-  const view = list.getBoundingClientRect();
-  const top = Math.max(view.top, 0);
-  const bottom = Math.min(view.bottom, innerHeight);
+  const { top, bottom } = seenOf(list);
   for (const row of list.querySelectorAll<HTMLElement>(`[${attribute}]`)) {
     const was = before.get(row.getAttribute(attribute) ?? '');
     if (was === undefined) continue;
