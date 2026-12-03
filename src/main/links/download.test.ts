@@ -291,28 +291,41 @@ describe('a disk that fails while a link downloads (alpha.27 dlerrors; stream sw
     expect(d.settled()).toMatchObject({ code: said });
   });
 
-  // A guard for robust27 R27-2's read, part by part: a download stopped part way still closes the answer's parts.
-  it('closes the answer’s parts when it stops part way', async () => {
-    let closedParts = 0;
+  /*
+   * A guard for robust27 R27-2's read, part by part: a download stopped part way still closes the answer's parts,
+   * as a for-await loop did, and their closing's refusal (a transport's own error) is never left uncaught.
+   */
+  it('closes the answer’s parts when it stops part way, their refusal caught', async () => {
+    let closings = 0;
+    const parts: AsyncIterator<Uint8Array> = {
+      next: () => Promise.resolve({ done: false, value: new Uint8Array(BYTES.subarray(0, 1000)) }),
+      return: () => {
+        closings++;
+        return Promise.reject(new Error('placeholder words: the answer would not close'));
+      },
+    };
     const headers = new Headers({ 'content-type': 'video/mp4', 'content-length': String(BYTES.length) });
     const get: Get = () =>
       Promise.resolve<Reply>({
         status: 200,
         header: (name) => headers.get(name),
-        async *body() {
-          try {
-            yield BYTES.subarray(0, 1000);
-            yield BYTES.subarray(1000);
-          } finally {
-            closedParts++;
-          }
-        },
+        body: () => ({ [Symbol.asyncIterator]: () => parts }),
         cancel: () => undefined,
       });
-    const part = join(mkdtempSync(join(tmpdir(), 'drashti-dl-')), '.drashti-x.part');
-    await expect(
-      fetchToFile(FILE_LINK, get, options('http://127.0.0.1:9', part, { maxBytes: 500 })),
-    ).rejects.toMatchObject({ code: 'space' });
-    expect(closedParts).toBe(1);
+    const uncaught: unknown[] = [];
+    const hear = (reason: unknown) => {
+      uncaught.push(reason);
+    };
+    process.on('unhandledRejection', hear);
+    try {
+      const part = join(mkdtempSync(join(tmpdir(), 'drashti-dl-')), '.drashti-x.part');
+      await expect(
+        fetchToFile(FILE_LINK, get, options('http://127.0.0.1:9', part, { maxBytes: 500 })),
+      ).rejects.toMatchObject({ code: 'space' });
+      await turn();
+      expect({ closings, uncaught: uncaught.length }).toEqual({ closings: 1, uncaught: 0 });
+    } finally {
+      process.off('unhandledRejection', hear);
+    }
   });
 });
