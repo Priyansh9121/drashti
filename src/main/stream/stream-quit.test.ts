@@ -88,7 +88,11 @@ function service() {
   });
   // The stream's sound page, should a row that fails leave the service open (it is never asked while the rows pass).
   const sound = Object.assign(new EventEmitter(), {
-    webContents: Object.assign(new EventEmitter(), { isDestroyed: () => false, postMessage: vi.fn(), send: vi.fn() }),
+    webContents: Object.assign(new EventEmitter(), {
+      isDestroyed: () => false,
+      postMessage: vi.fn(),
+      send: vi.fn(),
+    }),
     isDestroyed: () => false,
     destroy: vi.fn(),
   });
