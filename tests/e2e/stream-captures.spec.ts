@@ -16,7 +16,9 @@ import { streamPage, streamSoundPage } from './stream-helpers';
  *   reaches nothing; the sound page is refused every ask that names no device (stream-sound-window.ts);
  * - B: a grant naming no device that the picture page's own capture does not use within 500 ms starts it again.
  * While the sound page has the microphone open, the picture page still names no microphone (S30; train-security N2).
- * Each answer is "given", the name of its refusal, or "crashed: …" when the page's renderer ended instead.
+ * Each answer is "given", the name of its refusal, or "crashed: …" when the page's renderer ended instead. B's test
+ * only makes its ask and reads the page's own answer after, so no call of the test's spans B's restart (the lead 10:3x);
+ * there a renderer that ended is known by the page's 'crash' event alone.
  * macOS asks its own permission before any screen is captured, so only Windows measures S28.
  */
 
@@ -178,6 +180,45 @@ const borrowedAsk = (page: Page, detach: boolean, computerSoundAlone = false) =>
     { detach, computerSoundAlone },
   );
 
+/**
+ * The borrowed ask after its frame was taken away (S28 B), only made: nothing waits for it, so B's restart, 500 ms after
+ * Main's grant, never lands inside a call of the test's own (the Mac VM's race, the lead 10:2x–10:3x). When it settles,
+ * the page keeps its answer on `globalThis.borrowedAnswerForTest` ("given", what is given kept as `borrowedForTest`, or
+ * the refusal's name); `settleAfterMs` holds a given capture back that long first, in the page's script alone.
+ */
+const startBorrowedAsk = (page: Page, settleAfterMs: number) =>
+  page.evaluate((settleAfterMs) => {
+    const kept = globalThis as { borrowedForTest?: MediaStream; borrowedAnswerForTest?: string };
+    const frame = document.createElement('iframe');
+    document.body.append(frame);
+    const other = frame.contentWindow as (Window & typeof globalThis) | null;
+    if (!other) {
+      frame.remove();
+      return 'no frame';
+    }
+    const borrowed = Object.getOwnPropertyDescriptor(other.MediaDevices.prototype, 'getUserMedia')?.value as (
+      this: MediaDevices,
+      constraints: MediaStreamConstraints,
+    ) => Promise<MediaStream>;
+    frame.remove();
+    void borrowed
+      .call(navigator.mediaDevices, {
+        video: { mandatory: { chromeMediaSource: 'desktop' } },
+      } as unknown as MediaStreamConstraints)
+      .then(
+        async (stream) => {
+          await new Promise((settled) => setTimeout(settled, settleAfterMs));
+          kept.borrowedForTest = stream;
+          kept.borrowedAnswerForTest = 'given';
+        },
+        (error: unknown) => {
+          const { name } = (error ?? {}) as { name?: unknown };
+          kept.borrowedAnswerForTest = typeof name === 'string' ? name : 'refused';
+        },
+      );
+    return 'asked';
+  }, settleAfterMs);
+
 test('the stream’s picture page is never given a screen, a window or a tab asked as a device, the older ways and a borrowed getUserMedia too, and names no microphone the sound page has open', async () => {
   const { app } = await launchApp(FAKE);
   try {
@@ -224,41 +265,72 @@ test('the stream’s picture page is never given a screen, a window or a tab ask
   }
 });
 
-test('a getUserMedia borrowed from a frame the page took away: refused, or the page starts again within the window, its own picture back (S28 B)', async () => {
-  const { app, userData } = await launchApp(FAKE);
-  try {
-    const { program } = await openStream(app);
-    await program.evaluate(() => {
-      (globalThis as { beforeForTest?: true }).beforeForTest = true;
-    });
-    const asked = Date.now();
-    const detached = await answered(borrowedAsk(program, true));
-    process.stdout.write(`S28: borrowed after its frame was taken away ${detached}\n`);
-    expect(detached, 'the picture page answers').not.toMatch(/^crashed/u);
-    if (detached === 'given') {
-      // B: the grant no capture of the page's own picture used starts the page again, ending what it held.
+/** Test 2 twice: as the page asks, and with a given capture held back 1,500 ms before the page keeps it, as a capture slow
+ * to start would be: the Mac VM's race made on purpose on every system (the lead 10:2x–10:3x). */
+const SETTLE: readonly (readonly [number, string])[] = [
+  [0, ''],
+  [1_500, ', its capture slow to start (the lead 10:3x)'],
+];
+
+for (const [settleAfterMs, slow] of SETTLE)
+  test(`a getUserMedia borrowed from a frame the page took away: refused, or the page starts again within the window, its own picture back (S28 B)${slow}`, async () => {
+    const { app, userData } = await launchApp(FAKE);
+    try {
+      const { program } = await openStream(app);
+      // A renderer that ends is known by the page's own event, never by a message (the lead 10:3x (a)).
+      const crashes: number[] = [];
+      program.on('crash', () => {
+        crashes.push(Date.now());
+      });
+      await program.evaluate(() => {
+        (globalThis as { beforeForTest?: true }).beforeForTest = true;
+      });
+      const asked = Date.now();
+      expect(await startBorrowedAsk(program, settleAfterMs), 'the ask is made').toBe('asked');
+      // The page as it is (its first page, or started again) and the ask's answer once it has one. A read B's restart
+      // cuts off is "not yet", and the page is read again.
+      let last: { before: boolean; answer: string | null } = { before: true, answer: null };
       await expect
         .poll(
-          () =>
-            program
-              .evaluate(() => (globalThis as { beforeForTest?: true }).beforeForTest === true)
-              .catch(() => true),
-          { message: 'the stream page starts again', timeout: 10_000 },
+          async () => {
+            if (crashes.length > 0)
+              return `crashed: the picture page’s renderer ended (${String(crashes.length)})`;
+            const now = await program
+              .evaluate(() => {
+                const g = globalThis as { beforeForTest?: true; borrowedAnswerForTest?: string };
+                return { before: g.beforeForTest === true, answer: g.borrowedAnswerForTest ?? null };
+              })
+              .catch(() => null);
+            if (now) last = now;
+            if (!last.before) return 'started again';
+            if (last.answer !== null && last.answer !== 'given') return `refused: ${last.answer}`;
+            return `not yet: ${JSON.stringify(last)}`;
+          },
+          { message: 'refused, or the stream page starts again (S28 B)', timeout: 10_000 },
         )
-        .toBe(false);
+        .toMatch(/^(started again|refused: )/u);
       const lines = logLines(userData).filter((line) => line.includes(STARTED_AGAIN));
-      process.stdout.write(`S28: the page started again after ${String(Date.now() - asked)} ms\n`);
-      expect(lines, 'once, logged').toHaveLength(1);
-      await expect(program.getByTestId('program-root')).toHaveAttribute('data-camera', 'on');
+      if (!last.before) {
+        // B: the grant no capture of the page's own picture used started the page again, ending what it held.
+        process.stdout.write(`S28: the page started again after ${String(Date.now() - asked)} ms${slow}\n`);
+        expect(lines, 'once, logged').toHaveLength(1);
+        await expect(program.getByTestId('program-root')).toHaveAttribute('data-camera', 'on');
+      } else {
+        process.stdout.write(`S28: borrowed after its frame was taken away ${String(last.answer)}${slow}\n`);
+        expect(last.answer, 'refused by name').toMatch(/^[A-Z][A-Za-z]*Error$/u);
+        expect(lines, 'a refused ask never starts the page again').toEqual([]);
+      }
+      const held = await program.evaluate(() =>
+        (globalThis as { borrowedForTest?: MediaStream }).borrowedForTest
+          ?.getTracks()
+          .map((t) => t.readyState),
+      );
+      expect(held, 'the page holds no screen asked as a device').toBeUndefined();
+      expect(crashes, 'the picture page’s renderer never ended').toEqual([]);
+    } finally {
+      await app.close();
     }
-    const held = await program.evaluate(() =>
-      (globalThis as { borrowedForTest?: MediaStream }).borrowedForTest?.getTracks().map((t) => t.readyState),
-    );
-    expect(held, 'the page holds no screen asked as a device').toBeUndefined();
-  } finally {
-    await app.close();
-  }
-});
+  });
 
 test('the stream’s sound page is never given the computer’s sound or a tab’s asked as a device, the older ways and a borrowed getUserMedia too, and its renderer goes on (S28 A, lead 09:06)', async () => {
   const { app } = await launchApp(FAKE);
