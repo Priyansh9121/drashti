@@ -666,7 +666,8 @@ export class ModelPackStore {
       packs: packs.map((p) => ({ dir: p.dir, importedAt: p.importedAt, manifest: p.manifest })),
     };
     const file = join(this.root, LIST);
-    writeFileSync(`${file}.writing`, JSON.stringify(list), { mode: 0o600 });
+    // On the disk before the move: a power cut leaves the old file or the whole new one (pairsafe27 SHOULD-5).
+    writeFileSync(`${file}.writing`, JSON.stringify(list), { mode: 0o600, flush: true });
     renameSync(`${file}.writing`, file);
     this.listProblem = null;
   }
