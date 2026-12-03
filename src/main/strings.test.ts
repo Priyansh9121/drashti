@@ -134,4 +134,11 @@ describe('one name for each action, and the words as written', () => {
     )?.line;
     for (const kind of kinds) expect(note, kind).toContain(MIDI_ACTION_NAMES[kind]);
   });
+
+  it('Save key that fails says the owner’s words (O27 A), byte for byte', () => {
+    const keyForm = readFileSync(join(src, 'renderer', 'src', 'stream', 'key-form.ts'), 'utf8');
+    expect(keyForm).toContain(
+      "'The key could not be saved. It is still in the field: Save key again to try once more.'",
+    );
+  });
 });
