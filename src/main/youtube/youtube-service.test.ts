@@ -561,14 +561,22 @@ function signInKept(m: Made): { kept: Record<string, string | null>; channel: un
  * A save refused or failing part way comes back as a sentence the window shows (the form, or the YouTube line for Stream
  * to this one), never as a throw and never in the error's own words (P10: a throw reached the window as nothing).
  */
-function expectSaid(m: Made, answer: YouTubeResult): void {
+function expectSaid(m: Made, answer: YouTubeResult, words: string = YOUTUBE_WORDS.notSaved): void {
   expect(answer).toMatchObject({ ok: false });
   const message = answer.ok ? '' : answer.message;
+  expect(message).toBe(words);
   expect(message, 'a sentence').toMatch(/\.$/u);
   expect(message, 'not the error’s own words').not.toMatch(
     /placeholder|sqlite|enospc|foreign key|constraint/iu,
   );
   expect(m.youtube.status().message, 'the window says it').toBe(message);
+  if (words !== YOUTUBE_WORDS.notSaved) return;
+  // Logged once, by the error's code alone: its text can hold a path (P10).
+  const logged = m.logs.filter((line) => line.includes('were not saved in the profile'));
+  expect(logged).toEqual([expect.stringMatching(/^warn: .*\((?:SQLITE_CONSTRAINT_[A-Z]+|ENOSPC)\)$/u)]);
+  expect(m.logs.join('\n'), 'never the error’s own words').not.toMatch(
+    /placeholder: (?:no room|the library)/iu,
+  );
 }
 
 /** The old sign-in, usable as it was: its access token still good, and its lasting sign-in renewing it. */
@@ -688,7 +696,11 @@ describe('a broadcast given to a profile, refused or failing part way: the profi
         });
         m.told.length = 0;
         const answer = await m.youtube.schedule(schedule(id));
-        expectSaid(m, answer);
+        expectSaid(
+          m,
+          answer,
+          fault === 'the secure storage refusing the new key' ? NO_SECURE_STORAGE : YOUTUBE_WORDS.notSaved,
+        );
         expect(profileOf(m, id), 'its address as it was').toEqual(was.profile);
         expect(m.keys.get(id), 'its key as it was').toBe(was.key);
         expect(m.youtube.links(), 'its link as it was').toEqual(was.links);
@@ -712,7 +724,11 @@ describe('a broadcast given to a profile, refused or failing part way: the profi
         refuse = true;
       });
       const answer = await m.youtube.useBroadcast(id, studio.id);
-      expectSaid(m, answer);
+      expectSaid(
+        m,
+        answer,
+        fault === 'the secure storage refusing the new key' ? NO_SECURE_STORAGE : YOUTUBE_WORDS.notSaved,
+      );
       expect(profileOf(m, id), 'its address as it was').toEqual(was.profile);
       expect(m.keys.get(id), 'its key as it was').toBe(was.key);
       expect(m.youtube.links(), 'its link as it was').toEqual(was.links);

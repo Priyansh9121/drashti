@@ -650,7 +650,12 @@ export class YouTubeService {
       });
     } catch (error) {
       if (error instanceof NotGiven) return error.result;
-      throw error;
+      // The library or the key file refused a step, or the COMMIT failed: all of it taken back, and said (P10), never
+      // thrown to a window that would show nothing. The log names the error's code alone (its text can hold a path).
+      const own = error instanceof Error ? (error as { code?: unknown }).code : undefined;
+      const code = typeof own === 'string' ? own : error instanceof Error ? error.name : 'unknown';
+      this.deps.log('warn', `YouTube: a broadcast's key and address were not saved in the profile (${code})`);
+      return { ok: false, message: YOUTUBE_WORDS.notSaved };
     }
     this.known = { broadcastId: broadcast.id, state: broadcast.state };
     this.deps.log('info', 'YouTube: a broadcast’s stream key was saved for a stream profile');
