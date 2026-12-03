@@ -248,6 +248,10 @@ function schedulingClasses(processes: { role: string; pid?: number }[]): Record<
     // one each, five after each Next, ran 10-17 s on CI's two-core Windows (AMD EPYC 7763) on the app's own two
     // cores, through the fade.
     if (known.length === 0) return out;
+    // Without PowerShell 7's PSModulePath, as the app's own starts and links/link-service.test.ts's priority read
+    // (gate3, alpha.26: started from a PowerShell 7 prompt, Windows PowerShell loads 7's modules and fails).
+    const env = { ...process.env };
+    delete env['PSModulePath'];
     const r = spawnSync(
       `${process.env['SystemRoot'] ?? 'C:\\Windows'}\\System32\\WindowsPowerShell\\v1.0\\powershell.exe`,
       [
@@ -256,7 +260,7 @@ function schedulingClasses(processes: { role: string; pid?: number }[]): Record<
         '-Command',
         `Get-Process -Id ${known.map(({ pid }) => String(pid)).join(',')} -ErrorAction SilentlyContinue | ForEach-Object { "$($_.Id)=$($_.PriorityClass)" }`,
       ],
-      { encoding: 'utf8' },
+      { encoding: 'utf8', env },
     );
     const classes = new Map(
       r.stdout
