@@ -112,6 +112,8 @@ describe('a video input renamed, when the drive fills up part way (pairsafe27 SH
     expect(t.inLibrary(), 'the library').toEqual(['Placeholder input']);
     expect(t.here(), 'Media now').toBe('Placeholder input');
     expect(t.onDisk(), 'the list on disk, as the next start reads it').toEqual(['Placeholder input']);
+    // Never written, so nothing to put back.
+    expect(t.lines.filter((l) => l.includes('could not be put back'))).toEqual([]);
   });
 
   it('the list cannot be written: the library takes nothing either, and the operator is told it was not saved', () => {
