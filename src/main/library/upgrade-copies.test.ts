@@ -429,6 +429,31 @@ describe('known good: the copy from before the upgrade goes (OLDBAK (B), D = 14 
     },
   );
 
+  // L15 too: a link with the name of the copy from before the last upgrade is never looked through or removed. It
+  // counts as there, as a copy that cannot be looked at now does, so the note and the older copies stay with it.
+  it.skipIf(process.platform === 'win32')(
+    'review row L15: a link with the name of the copy from before the last upgrade is never removed, and the older copies stay',
+    () => {
+      const { copy, upgradedBy } = upgradedAndMoved();
+      mkdirSync(join(dir, 'Elsewhere'));
+      const target = join(dir, 'Elsewhere', 'placeholder-target');
+      writeFileSync(target, 'placeholder');
+      aged(target, 30, Date.now());
+      rmSync(copy);
+      symlinkSync(target, copy);
+      const older = copyAlreadyThere(libraryIn(dir), ALPHA25_SCHEMA - 1);
+      aged(older, 30, Date.now());
+      const said = [DAY, 2 * DAY, (UPGRADE_COPY_DAYS + 2) * DAY].map((after) =>
+        laterStart(upgradedBy + after),
+      );
+      expect(lstatSync(copy).isSymbolicLink()).toBe(true);
+      expect(readFileSync(target, 'utf8')).toBe('placeholder');
+      expect(existsSync(older)).toBe(true);
+      expect(recordIn()).not.toBeNull();
+      expect(said.flatMap((one) => one.warn)).toEqual([]);
+    },
+  );
+
   it('a folder with the name of the copy from before the last upgrade is no copy: the note goes, and older copies go by their own date', () => {
     const { copy, upgradedBy } = upgradedAndMoved();
     rmSync(copy);
