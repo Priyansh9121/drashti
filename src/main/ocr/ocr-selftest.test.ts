@@ -32,7 +32,12 @@ function run(files = sourceOcrFiles(root), answer: ReaderSays | { kind: 'gone' }
           .subarray(1, 4)
           .toString('latin1'),
       ).toBe('PNG');
-      if (answer) setTimeout(() => said(answer), 1);
+      // It answers once this call is over, before any timer can run (a microtask): never after the self-test's
+      // 50 ms, however long the check above took (ocrflake: a 1 ms timer lost to it under load).
+      if (answer)
+        queueMicrotask(() => {
+          said(answer);
+        });
       return { stop: () => undefined };
     },
     timeoutMs: 50,
