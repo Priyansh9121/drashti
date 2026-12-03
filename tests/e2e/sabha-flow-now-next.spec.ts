@@ -483,10 +483,10 @@ test('Now and Next up fit: a Video row with long words as Next up, at the window
   expect(
     await panel.evaluate((el) => {
       const own = el.getBoundingClientRect();
-      const room = (el.parentElement as HTMLElement).getBoundingClientRect();
-      return [own.x - room.x, own.y - room.y, own.width - room.width, own.height - room.height].map(
-        Math.round,
-      );
+      const room = el.parentElement?.getBoundingClientRect();
+      return room
+        ? [own.x - room.x, own.y - room.y, own.width - room.width, own.height - room.height].map(Math.round)
+        : null;
     }),
   ).toEqual([0, 0, 0, 0]);
   await body.evaluate((el) => {

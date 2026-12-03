@@ -23,11 +23,13 @@ const hasKeyboard = (el: Locator) => el.evaluate((e) => e.contains(document.acti
 /** The space's box less the box it lies over (all 0: exactly over it), and whether what it covers is inert. */
 const overThePlaylists = (space: Locator) =>
   space.evaluate((el) => {
-    const room = (el.parentElement as HTMLElement).getBoundingClientRect();
+    const room = el.parentElement?.getBoundingClientRect();
     const own = el.getBoundingClientRect();
     const under = el.parentElement?.firstElementChild ?? null;
     return {
-      off: [own.x - room.x, own.y - room.y, own.width - room.width, own.height - room.height].map(Math.round),
+      off: room
+        ? [own.x - room.x, own.y - room.y, own.width - room.width, own.height - room.height].map(Math.round)
+        : null,
       inert: under !== el && under?.hasAttribute('inert') === true,
     };
   });
@@ -71,7 +73,7 @@ test('Sabha flow opens in a space of its own over the playlists, like Library: b
     await space.evaluate((el) =>
       Math.round(
         el.getBoundingClientRect().top -
-          (el.closest('[data-left-column]') as HTMLElement).getBoundingClientRect().top,
+          (el.closest('[data-left-column]')?.getBoundingClientRect().top ?? Number.NaN),
       ),
     ),
   ).toBe(0);
