@@ -1013,6 +1013,15 @@ export async function runImport(ctx: PipelineContext): Promise<ImportRunSummary>
   const onlyAsked = (here: Converter[]): Converter[] =>
     ctx.deckApps ? ctx.deckApps.filter((app) => here.includes(app)) : here;
 
+  /**
+   * A clear of a deck's Preparing marks that failed, its write rolled back (S31's review, NIT-1): said in Drashti's
+   * log, by the presentation's id and the error only, never a path. Before S31 a failed clear threw; inside the file's
+   * group it would be said nowhere.
+   */
+  const notCleared = (id: string) => (error: unknown) => {
+    ctx.log?.(`Import: the Preparing marks of presentation ${id} were not cleared: ${errorText(error)}`);
+  };
+
   const importPictures = async (file: ScannedFile, where: Where) => {
     // Where its time goes, step by step (Session 56): a line in Drashti's log once it is done, for the timing check.
     const steps = new StepTimes();
@@ -1023,12 +1032,18 @@ export async function runImport(ctx: PipelineContext): Promise<ImportRunSummary>
     try {
       await picturesOf(file, where, steps, told, early);
     } finally {
-      // What the file wrote is committed first (a report line may have opened a group), so the 'wrote' saying its marks
-      // are gone is never told before main can read it (F6's S1, splitter's review).
+      // Its marks cleared in the file's own group, so the lock is said held for that write too (the worker on Windows,
+      // Session 58; S31, motion's F6 S1 point 3), and the 'wrote' saying they are gone told once that group is
+      // committed, never before main can read it (F6's S1, splitter's review). A failed COMMIT's retry tells it once.
       if (early.shown && !early.done) {
+        const id = early.shown.id;
+        batch.write(() => presentations.clearPreparing(id), {
+          committed: (cleared) => {
+            if (cleared > 0) tellWrote({ presentationId: id, replaced: true });
+          },
+          failed: notCleared(id),
+        });
         commit();
-        if (presentations.clearPreparing(early.shown.id) > 0)
-          tellWrote({ presentationId: early.shown.id, replaced: true });
       }
       ctx.log?.(
         stepsLine(
@@ -1055,10 +1070,16 @@ export async function runImport(ctx: PipelineContext): Promise<ImportRunSummary>
     if (!shown || revisionOf(shown.id) === shown.rev) return false;
     early.done = true;
     const gone = revisionOf(shown.id) === null;
-    // Committed first, as importPictures' finally does (F6's S1).
+    // Its marks cleared in the file's group, the lock said held, and told once committed, as importPictures' finally
+    // does (F6's S1; S31).
+    if (!gone)
+      batch.write(() => presentations.clearPreparing(shown.id), {
+        committed: (cleared) => {
+          if (cleared > 0) tellWrote({ presentationId: shown.id, replaced: true });
+        },
+        failed: notCleared(shown.id),
+      });
     commit();
-    if (!gone && presentations.clearPreparing(shown.id) > 0)
-      tellWrote({ presentationId: shown.id, replaced: true });
     record({
       sourcePath: where.sourcePath,
       format: 'pictures',
