@@ -77,6 +77,10 @@ const OWN_PICTURE_WITHIN_MS = 500;
 /** Logged when a grant comes to nothing: it went to a screen, a window or a tab asked as a device (S28 B). */
 const ASKED_AS_A_DEVICE = 'Stream capture asked as a device: the stream page started again (S28)';
 
+/** The same, when the page had closed by then: nothing is started again (reviewer27 INFO 4). */
+const ASKED_AS_A_DEVICE_CLOSED =
+  'Stream capture asked as a device: the stream page had already closed, so nothing was started again (S28)';
+
 export interface StreamSessionRules {
   /** True for the Program window's page. */
   isProgram(contents: WebContents | null): boolean;
@@ -111,9 +115,11 @@ export function applyStreamSessionSecurity(session: Session, rules: StreamSessio
       setTimeout(() => {
         for (const timer of debt.timers) clearTimeout(timer);
         owed.delete(page);
-        rules.log?.(ASKED_AS_A_DEVICE);
-        rules.logCapture?.(ASKED_AS_A_DEVICE);
-        if (!contents.isDestroyed()) contents.reload();
+        const closed = contents.isDestroyed();
+        const line = closed ? ASKED_AS_A_DEVICE_CLOSED : ASKED_AS_A_DEVICE;
+        rules.log?.(line);
+        rules.logCapture?.(line);
+        if (!closed) contents.reload();
       }, OWN_PICTURE_WITHIN_MS),
     );
   };

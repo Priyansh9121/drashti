@@ -374,6 +374,8 @@ describe('the Program page’s media is refused while it has a frame of its own 
 describe('a grant to the Program page that names no device is owed the page’s own capture (S28 B, lead 21:47)', () => {
   const pictureUrl = 'file:///generated/stream.html';
   const LINE = 'Stream capture asked as a device: the stream page started again (S28)';
+  const CLOSED =
+    'Stream capture asked as a device: the stream page had already closed, so nothing was started again (S28)';
   /** A Program page whose main frame holds `frames` frames, itself counted; it can start again, or be closed. */
   const programPage = (frames = 1, closed = false) => {
     const main = { parent: null, url: pictureUrl, framesInSubtree: [] as unknown[] };
@@ -444,6 +446,8 @@ describe('a grant to the Program page that names no device is owed the page’s 
       },
       /** How many times the line was logged, in the permission log and in the log kept always. */
       startedAgain: () => [lines, kept].map((all) => all.filter((line) => line === LINE).length),
+      /** How many times the closed page's line was logged, in the same two logs. */
+      alreadyClosed: () => [lines, kept].map((all) => all.filter((line) => line === CLOSED).length),
     };
   }
 
@@ -457,6 +461,7 @@ describe('a grant to the Program page that names no device is owed the page’s 
     vi.advanceTimersByTime(1);
     expect(page.reload, 'the page starts again at 500 ms').toHaveBeenCalledOnce();
     expect(s.startedAgain(), 'the line, in both logs').toEqual([1, 1]);
+    expect(s.alreadyClosed(), 'not the closed page’s line').toEqual([0, 0]);
     vi.advanceTimersByTime(10_000);
     expect(page.reload, 'once').toHaveBeenCalledOnce();
     expect(s.startedAgain()).toEqual([1, 1]);
@@ -495,7 +500,7 @@ describe('a grant to the Program page that names no device is owed the page’s 
     expect(s.startedAgain()).toEqual([2, 2]);
   });
 
-  it('a refused grant is owed nothing, and a page already closed is not started again (the line is still logged)', () => {
+  it('a refused grant is owed nothing, and a page already closed is not started again: its own line says so, never the started-again one', () => {
     const framed = programPage(2);
     const closed = programPage(1, true);
     const s = stand([framed, closed]);
@@ -506,6 +511,7 @@ describe('a grant to the Program page that names no device is owed the page’s 
     expect(s.ask(closed, [])).toBe(true);
     vi.advanceTimersByTime(500);
     expect(closed.reload, 'a closed page is not reloaded').not.toHaveBeenCalled();
-    expect(s.startedAgain()).toEqual([1, 1]);
+    expect(s.startedAgain(), 'never said to have started again').toEqual([0, 0]);
+    expect(s.alreadyClosed(), 'its own line, in both logs').toEqual([1, 1]);
   });
 });
