@@ -67,8 +67,19 @@ function liveService() {
     getContentSize: () => [1920, 1080],
     destroy: vi.fn(),
   });
+  // The stream's sound page, should a row that fails leave the service open (it is never asked while the rows pass).
+  const sound = Object.assign(new EventEmitter(), {
+    webContents: Object.assign(new EventEmitter(), {
+      isDestroyed: () => false,
+      postMessage: vi.fn(),
+      send: vi.fn(),
+    }),
+    isDestroyed: () => false,
+    destroy: vi.fn(),
+  });
   const stream = new StreamService({
     createProgram: vi.fn(() => program),
+    createStreamSound: vi.fn(() => sound),
     platform: 'darwin',
     mediaAccess: () => 'granted',
     askMediaAccess: vi.fn(() => Promise.resolve(true)),
