@@ -6,6 +6,7 @@ import { drawAppearance, type AppearanceRoot } from '../shared/appearance/draw';
 import { IPC } from '../shared/ipc';
 import { summariesOf } from '../shared/library';
 import { bandSweeps } from './band-sweep';
+import { refuseCapturesAsDevices } from './capture-guard';
 import { bridgeFor, pageOf } from './page-groups';
 import { EngineViewStamp } from './engine-seen';
 
@@ -970,6 +971,9 @@ const bridge: DrashtiBridge = {
 // Each page gets only its own groups of the bridge (Sessions 31–36, ARCH-7; page-groups.ts), known by its address.
 const here = (globalThis as { location?: { href: string } }).location?.href ?? '';
 contextBridge.exposeInMainWorld('drashti', bridgeFor(bridge, pageOf(here)));
+// The stream's picture page is never given a screen, a window or a tab asked as a device (S28, capture-guard.ts): the
+// guard is set in the page's own world before the page's scripts run.
+if (pageOf(here) === 'stream') contextBridge.executeInMainWorld({ func: refuseCapturesAsDevices });
 
 /*
  * Drashti's own windows draw in their appearance from the start (Sessions 39–40): asked for at once, and set on
