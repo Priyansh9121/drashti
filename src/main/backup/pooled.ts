@@ -86,6 +86,11 @@ export interface PooledResult {
   /** Older scheduled backups removed, and shared media files no kept backup needed. */
   removed: number;
   poolRemoved: number;
+  /**
+   * Removing older ones stopped (a file held, a drive taken out): its error code only, never a path. The backup itself
+   * is done; the next backup's prune removes the rest (gatekeeper27 L10).
+   */
+  pruneError?: string;
   /** Required originals missing or damaged in the library, so left out of this backup (alpha.15). */
   originalsLeftOut?: LeftOutOriginal[];
 }
@@ -265,7 +270,14 @@ export async function pooledBackup(options: PooledOptions, hooks: PooledHooks): 
     );
     stop();
     finished = true;
-    const pruned = await prune(scheduled, options.keep, folder);
+    // Done: what is left is tidying. Stopped, the run says so by its code and the next backup's prune removes the
+    // rest (gatekeeper27 L10, the lead's yes: no new words).
+    let pruned: { removed: number; poolRemoved: number; pruneError?: string };
+    try {
+      pruned = await prune(scheduled, options.keep, folder);
+    } catch (error) {
+      pruned = { removed: 0, poolRemoved: 0, pruneError: errorCode(error) ?? 'error' };
+    }
     return {
       folder: folder.slice(scheduled.length + 1),
       copied,
@@ -275,9 +287,9 @@ export async function pooledBackup(options: PooledOptions, hooks: PooledHooks): 
       ...(leftOut.length ? { originalsLeftOut: leftOut } : {}),
     };
   } catch (error) {
-    // Nothing half-done is left to be taken for a backup (the shared files copied whole stay). A finished one stays
-    // when removing the old ones fails: they may be gone already. Still a failure, as before; the next backup's prune
-    // counts it with the others.
+    // Nothing half-done is left to be taken for a backup (the shared files copied whole stay). A finished one is never
+    // removed here (pairsafe27 PS4): the older ones may be gone already. Nothing after its note throws now (L10, above);
+    // this keeps it so for any step added there.
     if (!finished) await rm(folder, { recursive: true, force: true });
     throw error;
   }
