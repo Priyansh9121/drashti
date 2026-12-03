@@ -511,6 +511,21 @@ export class StreamService {
     return { ok: true, profiles: this.profilesView() };
   }
 
+  /**
+   * `work` as one database transaction, for a caller that saves a profile with its key (YouTube's Stream to this one,
+   * pairsafe27 PS2): all of it kept, or none of it when it throws, and then the windows told of what was taken back
+   * learn it again. The key store is no transaction: the caller saves its key last.
+   */
+  together<T>(work: () => T): T {
+    try {
+      return this.deps.profiles.together(work);
+    } catch (error) {
+      this.profilesVersion++;
+      this.changed();
+      throw error;
+    }
+  }
+
   removeKey(rawId: unknown, rawPlace?: unknown): StreamProfilesResult {
     const place = this.keyId(rawId, rawPlace);
     if (!place) return { ok: false, message: 'That profile no longer exists.' };

@@ -94,15 +94,27 @@ export class StreamKeyStore {
 
   /** Keep a profile's key, encrypted; refused (and nothing kept) without secure storage. */
   set(profileId: string, key: string): KeyResult {
+    return this.replace({ [profileId]: key });
+  }
+
+  /**
+   * Keep these keys, encrypted, and remove those, in one write: all of it or none (pairsafe27 PS1: a new sign-in
+   * client kept as the old sign-in goes). Every key is encrypted first, so a refusal (no secure storage, or its
+   * encryption) writes nothing; a failed write leaves the file as it was (a new file, then renamed over it).
+   */
+  replace(keep: Record<string, string>, remove: readonly string[] = []): KeyResult {
     const status = this.status();
     if (!status.available) return { ok: false, message: status.message ?? this.unavailable };
-    let encrypted: Buffer;
-    try {
-      encrypted = this.storage.encryptString(key);
-    } catch {
-      return { ok: false, message: this.unavailable };
+    const encrypted: Record<string, string> = {};
+    for (const [id, key] of Object.entries(keep)) {
+      try {
+        encrypted[id] = this.storage.encryptString(key).toString('base64');
+      } catch {
+        return { ok: false, message: this.unavailable };
+      }
     }
-    this.write({ ...this.read(), [profileId]: encrypted.toString('base64') });
+    const others = Object.entries(this.read()).filter(([id]) => !remove.includes(id));
+    this.write({ ...Object.fromEntries(others), ...encrypted });
     return { ok: true };
   }
 

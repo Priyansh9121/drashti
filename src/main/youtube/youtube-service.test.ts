@@ -130,6 +130,7 @@ function make(
       inUse: () => on,
       saveProfile: (id, input) => stream.saveProfile(id, input),
       setKey: (id, key) => stream.setKey(id, key),
+      together: (work) => stream.together(work),
     },
     call: {
       transport: options.transport ?? nodeGoogleTransport,

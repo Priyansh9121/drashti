@@ -76,6 +76,8 @@ export interface YouTubeStreamSide {
   inUse(): boolean;
   saveProfile(id: unknown, input: unknown): StreamProfilesResult;
   setKey(id: unknown, key: unknown): StreamProfilesResult;
+  /** `work` as one database transaction: all it saves kept, or none of it when it throws. */
+  together<T>(work: () => T): T;
 }
 
 export interface YouTubeServiceDeps {
@@ -110,6 +112,13 @@ const linkSchema = z.object({
 const linksSchema = z.record(z.string().max(100), linkSchema);
 
 type Got<T> = { ok: true; value: T } | { ok: false; message: string; problem?: ApiProblem };
+
+/** A broadcast's address, link or key refused inside the transaction, which takes back the rest (PS2); its answer. */
+class NotGiven extends Error {
+  constructor(readonly result: { ok: false; message: string }) {
+    super('Not given');
+  }
+}
 
 const defaultTimer = (run: () => void, ms: number): (() => void) => {
   const timer = setTimeout(run, ms);
@@ -200,15 +209,14 @@ export class YouTubeService {
       'Type the Client secret from your Google project.',
     );
     if (!secret.success) return { ok: false, message: secret.message };
-    // Another client's sign-in does not work with this one: it goes.
-    this.forgetSignIn();
-    const keptId = this.deps.secrets.set(CLIENT_ID, id.data);
-    if (!keptId.ok) return { ok: false, message: YOUTUBE_WORDS.noStorage };
-    const keptSecret = this.deps.secrets.set(CLIENT_SECRET, secret.data);
-    if (!keptSecret.ok) {
-      this.deps.secrets.remove(CLIENT_ID);
-      return { ok: false, message: YOUTUBE_WORDS.noStorage };
-    }
+    // Another client's sign-in does not work with this one: it goes, in the same write that keeps the new client
+    // (pairsafe27 PS1), so a refused or failed save leaves the old client and its sign-in whole and usable.
+    const kept = this.deps.secrets.replace({ [CLIENT_ID]: id.data, [CLIENT_SECRET]: secret.data }, [
+      REFRESH_TOKEN,
+    ]);
+    if (!kept.ok) return { ok: false, message: YOUTUBE_WORDS.noStorage };
+    this.access = null;
+    this.deps.settings.set(CHANNEL_SETTING, '');
     this.deps.log('info', 'YouTube: a sign-in client was saved');
     this.message = null;
     this.changed();
@@ -601,7 +609,11 @@ export class YouTubeService {
     return null;
   }
 
-  /** The broadcast's address and key into the profile (the stream service's own checks), and the link kept. */
+  /**
+   * The broadcast's address and key into the profile (the stream service's own checks), and the link kept: in one
+   * database transaction, the key last (pairsafe27 PS2), so a refusal or a failure at any step leaves the profile's
+   * old address, key and link as they were.
+   */
   private giveProfile(
     profileId: string,
     broadcast: YouTubeBroadcast,
@@ -612,27 +624,35 @@ export class YouTubeService {
     if (refused) return { ok: false, message: refused };
     const profile = this.deps.stream.profilesView().profiles.find((p) => p.id === profileId);
     if (!profile) return { ok: false, message: YOUTUBE_WORDS.noProfile };
-    if (profile.url !== ingest.address) {
-      const saved = this.deps.stream.saveProfile(profileId, {
-        name: profile.name,
-        url: ingest.address,
-        preset: profile.preset,
-        camera: profile.camera,
-        sound: profile.sound,
-        soundDelayMs: profile.soundDelayMs,
-        mixOwnSound: profile.mixOwnSound,
+    try {
+      this.deps.stream.together(() => {
+        if (profile.url !== ingest.address) {
+          const saved = this.deps.stream.saveProfile(profileId, {
+            name: profile.name,
+            url: ingest.address,
+            preset: profile.preset,
+            camera: profile.camera,
+            sound: profile.sound,
+            soundDelayMs: profile.soundDelayMs,
+            mixOwnSound: profile.mixOwnSound,
+          });
+          if (!saved.ok) throw new NotGiven(saved);
+        }
+        this.setLink(profileId, {
+          broadcastId: broadcast.id,
+          title: broadcast.title,
+          startsAt: broadcast.startsAt,
+          privacy: broadcast.privacy,
+          address: ingest.address,
+        });
+        // The key store is no transaction: its write goes last, and a refusal there takes back the rest.
+        const kept = this.deps.stream.setKey(profileId, ingest.key);
+        if (!kept.ok) throw new NotGiven(kept);
       });
-      if (!saved.ok) return saved;
+    } catch (error) {
+      if (error instanceof NotGiven) return error.result;
+      throw error;
     }
-    const kept = this.deps.stream.setKey(profileId, ingest.key);
-    if (!kept.ok) return kept;
-    this.setLink(profileId, {
-      broadcastId: broadcast.id,
-      title: broadcast.title,
-      startsAt: broadcast.startsAt,
-      privacy: broadcast.privacy,
-      address: ingest.address,
-    });
     this.known = { broadcastId: broadcast.id, state: broadcast.state };
     this.deps.log('info', 'YouTube: a broadcast’s stream key was saved for a stream profile');
     return { ok: true };

@@ -1,4 +1,4 @@
-import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
@@ -114,5 +114,47 @@ describe('what a window is told of secure storage (Q58-37)', () => {
       message: NO_SECURE_STORAGE,
     });
     expect(asked.count).toBe(0);
+  });
+});
+
+describe('keys kept and removed in one write (pairsafe27 PS1)', () => {
+  const words = (word: string) => `placeholder-${word}-made-up-words`;
+
+  it('keeps these and removes those together, every other key as it was', () => {
+    const store = new StreamKeyStore(join(dir, 'k.json'), fakeStorage());
+    expect(store.set('a', words('first'))).toEqual({ ok: true });
+    expect(store.set('b', words('second'))).toEqual({ ok: true });
+    expect(store.set('d', words('fourth'))).toEqual({ ok: true });
+    expect(store.replace({ a: words('again'), c: words('third') }, ['b'])).toEqual({ ok: true });
+    expect(Object.fromEntries(store.ids().map((id) => [id, store.get(id)]))).toEqual({
+      a: words('again'),
+      c: words('third'),
+      d: words('fourth'),
+    });
+  });
+
+  it('refused at any key, or without secure storage: nothing written, the file as it was', () => {
+    const file = join(dir, 'k.json');
+    for (const refused of ['second', 'third']) {
+      const fake = fakeStorage();
+      const storage: SecureStorage = {
+        ...fake,
+        encryptString: (plain) => {
+          if (plain === words(refused)) throw new Error('Placeholder: the keychain said no.');
+          return fake.encryptString(plain);
+        },
+      };
+      const store = new StreamKeyStore(file, storage);
+      expect(store.set('a', words('first'))).toEqual({ ok: true });
+      const before = readFileSync(file);
+      expect(store.replace({ b: words('second'), c: words('third') }, ['a'])).toEqual({
+        ok: false,
+        message: NO_SECURE_STORAGE,
+      });
+      expect(readFileSync(file), `refused at the ${refused}`).toEqual(before);
+    }
+    const none = new StreamKeyStore(join(dir, 'none.json'), fakeStorage(false));
+    expect(none.replace({ a: words('first') })).toEqual({ ok: false, message: NO_SECURE_STORAGE });
+    expect(existsSync(join(dir, 'none.json'))).toBe(false);
   });
 });
