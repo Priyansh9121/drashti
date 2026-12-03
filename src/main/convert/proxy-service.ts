@@ -72,6 +72,12 @@ export interface ProxyDeps {
  * per video, which wrote about N² × 250 B for N videos in a first scan. A copy's own changes are written at once.
  */
 const SCAN_SAVE_MS = 30_000;
+/**
+ * How long the idle scan rests after a pass of the video list found no video it had not seen (review3/video4k's N3 on
+ * N34): that list, up to 10,000 rows, was read every second while idle, long after the scan was done. A video added
+ * meanwhile is read within this, or at once when it is first shown or opened (get()).
+ */
+const SCAN_AGAIN_MS = 60_000;
 
 /** Automatic copies are speculative until the idle header read establishes that this source is oversized. */
 export class ProxyService {
@@ -83,6 +89,8 @@ export class ProxyService {
   /** The idle scan changed the list since it was last written (SCAN_SAVE_MS); when it was last written. */
   private unsaved = false;
   private savedAt = 0;
+  /** When a pass of the video list last found nothing new (SCAN_AGAIN_MS), on the monotonic clock. */
+  private scannedAt = -Infinity;
   constructor(private readonly deps: ProxyDeps) {
     this.work = join(deps.mediaDir, 'video-proxy-work');
     // Only unpublished intermediates live here; registered immutable files live in the hash-named media folders.
@@ -358,7 +366,7 @@ export class ProxyService {
           break;
         }
       }
-      if (!found && this.entries.size < 10_000) {
+      if (!found && this.entries.size < 10_000 && performance.now() - this.scannedAt >= SCAN_AGAIN_MS) {
         const derived = new Set(
           [...this.entries.values()].flatMap((e) =>
             e.snapshot.required && e.snapshot.readyMediaId ? [e.snapshot.readyMediaId] : [],
@@ -373,6 +381,7 @@ export class ProxyService {
           this.unsaved = true;
           break;
         }
+        if (!found) this.scannedAt = performance.now();
       }
       if (!found) return;
       const entry = found;
