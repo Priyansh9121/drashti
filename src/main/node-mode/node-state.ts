@@ -160,10 +160,12 @@ export class PairingSaver {
 
   /**
    * A pairing, Main's new name or a display's key: written at once, taking the screens waiting with it. One that
-   * cannot be written still throws to its caller, and waits: tried again a second later, or at quit (F12).
+   * cannot be written still throws to its caller, and waits: tried again a second later, or at quit (F12). One that is
+   * what is on disk already (Main's name and addresses at each connection, mostly unchanged) is not written (F14).
    */
   now(state: NodeFile): void {
     this.drop();
+    if (keptPairing(state) === this.kept) return;
     try {
       this.o.store.write(state);
     } catch (error) {
