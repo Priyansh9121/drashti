@@ -565,9 +565,8 @@ describe('a disk that fails while an update downloads (alpha.27 dlerrors; stream
   }
 
   it('stops to a said error, never an uncaught one, when the disk fails while a read waits', async () => {
-    const { u, part, feed } = await onAFailingDisk(1024 * 1024);
-    feed.rest?.enqueue(new Uint8Array(body.subarray(had + 1000)));
-    feed.rest?.close();
+    // Without the rest of the update (robust27 R27-2): the read waiting for it is let go of at once.
+    const { u, part } = await onAFailingDisk(1024 * 1024);
     await vi.waitFor(() => {
       expect(u.view()).toMatchObject({ phase: 'error', progress: null });
     });
