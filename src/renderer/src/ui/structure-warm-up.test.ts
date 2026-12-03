@@ -91,7 +91,10 @@ describe('the warm-up’s window tiles follow their place in the window (review 
       },
     });
     // As the DOM's MutationObserver does (testpins27): an observer hears a node's attribute change only if it asked
-    // for attributes (or gave a filter or old value alone) and its filter, if any, names that attribute.
+    // for attributes (or gave a filter or old value alone) and its filter, if any, names that attribute. Unlike the
+    // DOM's, it never throws the TypeErrors observe() throws for options it refuses (nothing asked for, or a filter
+    // or old value with attributes: false), and a node observed again by the same observer adds a second entry, where
+    // the DOM replaces the first one's options: followPlace observes each ancestor once, with attributes: true.
     const observed: { fit: () => void; nodes: unknown[] }[] = [];
     let asked: { by: { fit: () => void }; node: unknown; names: string[] | undefined }[] = [];
     vi.stubGlobal(
@@ -132,6 +135,10 @@ describe('the warm-up’s window tiles follow their place in the window (review 
     change(column, 'style');
     expect(fit).toHaveBeenCalledTimes(2);
     change(box, 'style');
+    expect(fit).toHaveBeenCalledTimes(3);
+    // Their style only: another attribute of theirs, a class, is not heard (followPlace's attributeFilter).
+    change(column, 'class');
+    change(box, 'class');
     expect(fit).toHaveBeenCalledTimes(3);
     stop();
     expect([...heard.keys()]).toEqual([]);
