@@ -1,14 +1,18 @@
+import { createHash } from 'node:crypto';
 import type * as NodeFs from 'node:fs';
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import type * as NodeFsPromises from 'node:fs/promises';
+import type { IncomingMessage } from 'node:http';
 import { tmpdir } from 'node:os';
 import { basename, join } from 'node:path';
+import { PassThrough } from 'node:stream';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { initialEngineState } from '../shared/engine/state';
 import type { PicturesResult } from '../shared/pictures';
 import type { FlowReading } from '../shared/sabha-flow-reader';
 import { CrashJournal, JOURNAL_FILE } from './crash-journal';
 import { INSTALL_ID_FILE, installId } from './log-who';
+import { MediaCache } from './node-mode/media-cache';
 import { readPriority, writePriority } from './priority';
 import { LiveStateWriter, quitOnPurpose, type RecoveryFiles } from './recovery/live-state';
 import { SabhaFlowStore } from './sabha-flow/sabha-flow-store';
@@ -20,12 +24,12 @@ import { Leftovers } from './system/leftovers';
  * whole beside themselves and then moving them into place, written rarely, have their bytes on the disk before the
  * move. Without that, a power cut can reach the disk with the move but not the bytes, and the file is left short or
  * empty: the main process's priority, the crash journal, this install's id, the Zoom window's place, the list of
- * programs Drashti started, the Sabha flow's record, or what a quit on purpose leaves for the next start (the show
- * saved at quit and the clean-quit mark: torn, the next start would put the show back as after a crash). Each row
- * watches the real writer through node:fs (or node:fs/promises): the file moved into place was written with flush,
- * before its move, and holds what was kept. Three writers stay as they are, written often (live-state.ts's saves
- * during the show, the stream's state while on air, a node's index of its media copies): the reasons are in
- * N/reports/n-pairshould27.md, S5b. Placeholder names and bytes only.
+ * programs Drashti started, the Sabha flow's record, a node's index of its media copies (torn, the node copies them
+ * all again), or what a quit on purpose leaves for the next start (the show saved at quit and the clean-quit mark:
+ * torn, the next start would put the show back as after a crash). Each row watches the real writer through node:fs
+ * (or node:fs/promises): the file moved into place was written with flush, before its move, and holds what was kept.
+ * Two writers stay as they are, written often (live-state.ts's saves during the show, the stream's state while on
+ * air): the reasons are in N/reports/n-pairshould27.md, S5b. Placeholder names and bytes only.
  */
 
 interface Step {
@@ -190,6 +194,38 @@ describe('a file written rarely beside itself is on the disk before it is moved 
     const again = new SabhaFlowStore(deps);
     await again.load();
     expect(again.snapshot().state).toEqual({ flowId: 'flow-0001', now: 1 });
+  });
+
+  it('a node’s index of its media copies', async () => {
+    const bytes = Buffer.from('placeholder picture');
+    const sha256 = createHash('sha256').update(bytes).digest('hex');
+    const headers = {
+      'x-drashti-sha256': sha256,
+      'x-drashti-ext': 'jpg',
+      'content-length': String(bytes.length),
+    };
+    const deps = {
+      dir: join(dir, 'media'),
+      /** Main, answering with the placeholder picture. */
+      open: (): Promise<IncomingMessage> => {
+        const answer = Object.assign(new PassThrough(), { statusCode: 200, headers });
+        answer.end(bytes);
+        return Promise.resolve(answer as unknown as IncomingMessage);
+      },
+      online: () => true,
+      inUse: () => [],
+      changed: () => undefined,
+      log: () => undefined,
+      freeBytes: () => 100 * 2 ** 30,
+    };
+    const copies = new MediaCache(deps);
+    copies.setWanted([{ id: 'media-0001', sha256, bytes: bytes.length, ext: 'jpg' }]);
+    await expect.poll(() => copies.status(0).ready).toBe(1);
+    await copies.close();
+    flushedBeforeMove(join(deps.dir, 'index.json'));
+    const again = new MediaCache(deps);
+    expect(again.pathFor('media-0001')).toBe(join(deps.dir, `${sha256}.jpg`));
+    await again.close();
   });
 
   it('the show saved at a quit on purpose', () => {
