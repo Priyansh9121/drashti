@@ -195,7 +195,8 @@ function OpenFlowSpace() {
         dropFlowFiles(paths, setup);
       }}
       onKeyDown={(e) => {
-        // A box that takes Esc itself (the PDF page's Zoom box) keeps it; a dialog's Esc never comes here.
+        // The PDF page's Zoom box stops its own Esc, and a dialog's Esc never comes here. The What is this? card's Esc
+        // does come here, up the React tree from its portal, already prevented: this check keeps the space open.
         if (e.key !== 'Escape' || e.defaultPrevented) return;
         e.preventDefault();
         setFlowPanelOpen(false);
