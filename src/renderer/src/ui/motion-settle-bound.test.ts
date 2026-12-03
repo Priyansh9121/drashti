@@ -59,7 +59,11 @@ class Mark extends EventTarget {
   }
 }
 
+/** The box around each list made from now on (none: the window alone around it). */
+let aroundList: unknown = null;
+
 class List extends EventTarget {
+  parentElement = aroundList;
   scrollTop = 0;
   hovered = false;
   rows: Row[] = [];
@@ -138,6 +142,7 @@ let root: { dataset: Record<string, string> };
 let reduced: boolean;
 
 beforeEach(() => {
+  aroundList = null;
   clock.sinceShow = 5000;
   reduced = false;
   root = { dataset: { interfaceMotion: 'calm', chip: 'yes', opened: '' } };
@@ -195,5 +200,38 @@ describe('a row removed from a long open playlist acknowledges only what the ope
     root.dataset['interfaceMotion'] = 'calm';
     reduced = true;
     expect(change(1000, removeThird)).toMatchObject({ marks: 0, animations: 0, loops: 0 });
+  });
+});
+
+/*
+ * U13 (the motionseam review's note): PresentationList's <ul> sits in a TabPanel that can scroll too (:380). The cull
+ * clamped the list's own box to the window alone, so a row the panel cut off, inside the list's box, could still glide
+ * or take an edge nobody sees. What can be seen is the list's box cut by every box around it that clips what overflows
+ * it (overflow other than visible), at its inside edge, and by the window.
+ */
+describe('a list inside boxes that clip acknowledges only the rows those boxes show (U13)', () => {
+  /** A box around the list: `overflowY` as getComputedStyle reads it, drawn at `top`, `height` tall inside. */
+  const around = (top: number, height: number, overflowY: string, parentElement: unknown = null) => ({
+    overflowY,
+    parentElement,
+    clientTop: 0,
+    clientHeight: height,
+    getBoundingClientRect: () => box(top, height),
+  });
+
+  it('edges only the rows the clipping panel shows, past a box around it that clips nothing', () => {
+    // The panel shows 100 to 400 of the list's 100 to 700; the box between them is short but lets its overflow show.
+    const panel = around(TOP, 300, 'auto');
+    const between = around(TOP, 100, 'visible', panel);
+    aroundList = between;
+    vi.stubGlobal('getComputedStyle', (element: { overflowY?: string }) => ({
+      overflowY: element.overflowY ?? 'visible',
+      getPropertyValue: (name: string) =>
+        name.startsWith('--ease-') ? 'cubic-bezier(0.2, 0, 0, 1)' : '180ms',
+    }));
+    // Rows 3 to 7 move up in what the panel shows (row 7 from 408 to 364); row 8 and after move under its edge.
+    expect(change(1000, removeThird)).toMatchObject({ marked: ids(3, 7), marks: 5, animations: 5, loops: 5 });
+    root.dataset['interfaceMotion'] = 'lively';
+    expect(change(1000, removeThird, { show: false }).glided).toEqual(ids(3, 7));
   });
 });
