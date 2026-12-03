@@ -208,7 +208,12 @@ export class StreamService {
   private soundStopped = false;
   /** No picture from the stream's page while wanted: it is given its port again (./picture-watch.ts). */
   private readonly pictureWatch = new PictureWatch();
-  private readonly watchers = new Map<number, WebContents>();
+  /**
+   * The windows watching the preview, each with its one 'destroyed' subscription (robust27 R27-3): taken off when it
+   * stops watching and when the service closes, so a window that turns the preview off and on (the operator's, all
+   * session) holds one, never one more for each turn.
+   */
+  private readonly watchers = new Map<number, { contents: WebContents; gone: () => void }>();
   /** What else keeps the Program open, by name (Session 48: the window for Zoom), without the preview's port. */
   private readonly holders = new Set<string>();
   /** Video out is on (x30): the page gives each frame to video out's port as well (src/main/video-out/). */
@@ -878,7 +883,7 @@ export class StreamService {
   private pairPreviews(): void {
     const program = this.program;
     if (!pageAlive(program) || !this.programReady) return;
-    for (const contents of this.watchers.values()) {
+    for (const { contents } of this.watchers.values()) {
       if (contents.isDestroyed()) continue;
       const { port1, port2 } = new MessageChannelMain();
       program.webContents.postMessage(IPC.stream.port, { role: 'preview' }, [port1]);
@@ -889,15 +894,19 @@ export class StreamService {
   watchPreview(contents: WebContents, on: boolean): void {
     if (on) {
       if (!this.watchers.has(contents.id)) {
-        this.watchers.set(contents.id, contents);
-        contents.once('destroyed', () => {
+        const gone = () => {
           this.watchers.delete(contents.id);
           this.contextChanged();
           this.updateProgram();
-        });
+        };
+        this.watchers.set(contents.id, { contents, gone });
+        contents.once('destroyed', gone);
       }
     } else {
+      // Its 'destroyed' subscription goes with it (robust27 R27-3): watching again subscribes afresh.
+      const watcher = this.watchers.get(contents.id);
       this.watchers.delete(contents.id);
+      if (watcher) contents.removeListener('destroyed', watcher.gone);
     }
     this.updateProgram();
     this.contextChanged();
@@ -1744,5 +1753,7 @@ export class StreamService {
     this.program = null;
     if (pageAlive(this.streamSound)) this.streamSound.destroy();
     this.streamSound = null;
+    // No window watching the preview keeps a subscription to a closed service (robust27 R27-3).
+    for (const { contents, gone } of this.watchers.values()) contents.removeListener('destroyed', gone);
   }
 }
