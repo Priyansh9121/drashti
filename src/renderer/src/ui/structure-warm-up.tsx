@@ -121,18 +121,26 @@ export function structuralWarmTurns(): { next: () => number; decoded: (after: nu
 }
 
 /**
- * Calls `fit` whenever what places `node` in the window can have changed: an ancestor's own style, or the window's size.
- * A wider window moves the fixed-width right column and its LIVE box with neither their size nor a style changed, and a
- * body-portaled tile left behind would lie black over the middle column (review S5 of s60-motion). Returns its end.
+ * Calls `fit` whenever what places `node` in the window can have changed: an ancestor's own style, the window's size,
+ * or an ancestor's scroll. A wider window moves the fixed-width right column and its LIVE box with neither their size
+ * nor a style changed, and a body-portaled tile left behind would lie black over the middle column (review S5 of
+ * s60-motion). So does a scroll of the live column's scroller (LiveColumn's live-scroll): by the wheel, or as the
+ * column comes to stand or stops (its scroll given back to 0, or the sections' scroll carried into it). Returns its end.
  */
 export function followPlace(node: HTMLElement, fit: () => void): () => void {
   const changed = new MutationObserver(fit);
   for (let parent = node.parentElement; parent; parent = parent.parentElement)
     changed.observe(parent, { attributes: true, attributeFilter: ['style'] });
   window.addEventListener('resize', fit);
+  // An element's scroll does not bubble, so the document hears it on its way down; only what holds `node` moves it.
+  const scrolled = (event: Event) => {
+    if ((event.target as Node | null)?.contains(node)) fit();
+  };
+  document.addEventListener('scroll', scrolled, { capture: true, passive: true });
   return () => {
     changed.disconnect();
     window.removeEventListener('resize', fit);
+    document.removeEventListener('scroll', scrolled, { capture: true });
   };
 }
 
