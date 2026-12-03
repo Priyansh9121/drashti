@@ -222,19 +222,67 @@ describe('the kept copy of the library from before brings its Trim records back 
     }
   });
 
-  it('refused, bringing them back undoes the restore: the library from before is live with its own Trim records', async () => {
+  it('they go in last, once the library they belong to is in place: stopped before, the library from before never reads them', async () => {
+    const w = await asked(CUTS_BEFORE);
+    try {
+      expect(applyPendingRestore(w.dir, options(2))).toMatchObject({ restored: true });
+      const [kept] = keptCopies(w.dir);
+      requestRestore(w.dir, join(w.dir, 'Backups', kept ?? ''));
+      const order: string[] = [];
+      refuse.at = (op, [, second]) => {
+        if (op === 'rename' && ends(second, `/${LIBRARY_FILE}`)) order.push('library');
+        if (op === 'rename' && ends(second, `/${TRIM_RECORDS_FILE}`)) order.push('Trim records');
+        return false;
+      };
+      expect(applyPendingRestore(w.dir, options(3))).toMatchObject({ restored: true });
+      expect(order).toEqual(['library', 'Trim records']);
+    } finally {
+      w.close();
+    }
+  });
+
+  it('refused, putting them in place leaves the restore done: the library starts without them, the kept copy keeps them', async () => {
+    const w = await asked(CUTS_BEFORE);
+    try {
+      expect(applyPendingRestore(w.dir, options(2))).toMatchObject({ restored: true });
+      const [kept] = keptCopies(w.dir);
+      const keptDir = join(w.dir, 'Backups', kept ?? '');
+      requestRestore(w.dir, keptDir);
+      refuse.at = (op, [, to]) => op === 'rename' && ends(to, `/${TRIM_RECORDS_FILE}`);
+      expect(applyPendingRestore(w.dir, options(3))).toMatchObject({ restored: true });
+      expect(refuse.hit).toBe(1);
+      expect(live(w.dir)).toEqual([PREVIOUS]);
+      expect(existsSync(join(w.dir, TRIM_RECORDS_FILE)), 'as before L9').toBe(false);
+      expect(readFileSync(join(keptDir, TRIM_RECORDS_FILE), 'utf8')).toBe(CUTS_BEFORE);
+    } finally {
+      w.close();
+    }
+  });
+
+  it('refused, copying them in leaves the library as it was, with its own Trim records', async () => {
     const w = await asked(CUTS_BEFORE);
     try {
       expect(applyPendingRestore(w.dir, options(2))).toMatchObject({ restored: true });
       const [kept] = keptCopies(w.dir);
       writeFileSync(join(w.dir, TRIM_RECORDS_FILE), CUTS_LATER);
       requestRestore(w.dir, join(w.dir, 'Backups', kept ?? ''));
-      refuse.at = (op, [from, to]) =>
-        op === 'copy' && ends(from, `/${TRIM_RECORDS_FILE}`) && ends(to, `/${TRIM_RECORDS_FILE}`);
-      expect(applyPendingRestore(w.dir, options(3))).toMatchObject({ restored: false, code: 'swap-failed' });
+      refuse.at = (op, [from]) => op === 'copy' && ends(from, `/${TRIM_RECORDS_FILE}`);
+      expect(applyPendingRestore(w.dir, options(3))).toMatchObject({ restored: false, code: 'copy-failed' });
       expect(refuse.hit).toBe(1);
       expect(live(w.dir)).toEqual([INCOMING]);
       expect(readFileSync(join(w.dir, TRIM_RECORDS_FILE), 'utf8')).toBe(CUTS_LATER);
+    } finally {
+      w.close();
+    }
+  });
+
+  it('control: Trim records left beside the library by an earlier restore are never taken for a backup’s', async () => {
+    const w = await asked();
+    try {
+      writeFileSync(join(w.dir, `${TRIM_RECORDS_FILE}.restoring`), CUTS_LATER);
+      expect(applyPendingRestore(w.dir, options(2))).toMatchObject({ restored: true });
+      expect(live(w.dir)).toEqual([INCOMING]);
+      expect(existsSync(join(w.dir, TRIM_RECORDS_FILE))).toBe(false);
     } finally {
       w.close();
     }
