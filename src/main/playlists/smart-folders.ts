@@ -1,7 +1,7 @@
 import type { FSWatcher } from 'node:fs';
 import { watch } from 'node:fs';
-import { readdir, stat } from 'node:fs/promises';
-import { basename, join } from 'node:path';
+import { readdir, realpath, stat } from 'node:fs/promises';
+import { basename, dirname, join, relative as pathInside, sep } from 'node:path';
 import type { AutomaticImportNotice, ImportItemReport, ImportOptions } from '../../shared/import';
 import type { NewItem, SmartFromDrop, SmartPlaylistView } from '../../shared/playlists';
 import { SMART_MAX_FILES } from '../../shared/playlists';
@@ -133,6 +133,15 @@ interface Followed {
 
 /** Folders operating systems leave, never followed. */
 const SKIPPED_DIRS = new Set(['__macosx', '$recycle.bin', 'system volume information', '.trashes']);
+
+/** A followed file remembered as imported: its size and time, and its row (or 'failed', 'missing', 'removed'). */
+const SAVE_SMART_FILE = `INSERT INTO smart_files (playlist_id, relative, size, mtime_ms, item_id, state) VALUES (?, ?, ?, ?, ?, ?)
+       ON CONFLICT (playlist_id, relative) DO UPDATE SET size = excluded.size, mtime_ms = excluded.mtime_ms,
+         item_id = excluded.item_id, state = excluded.state`;
+
+/** Whether `path` (a real path) is `root` (a real path) or inside it. */
+const within = (root: string, path: string) =>
+  path === root || path.startsWith(root.endsWith(sep) ? root : root + sep);
 
 /**
  * The files in a folder and its subfolders that a smart playlist takes, by "/"-separated path inside it;
@@ -286,19 +295,71 @@ export class SmartFolders {
     return out;
   }
 
-  /** combine27: where a video combined from this smart playlist is saved in its folder, or null (no copy). Today: none. */
-  combineFolder(playlistId: string, nearItemId: string | null): Promise<string | null> {
-    void playlistId;
-    void nearItemId;
-    return Promise.resolve(null);
+  /**
+   * combine27: where a video combined from this smart playlist is saved in its folder: beside the file of the last
+   * chosen row still in it (`nearItemId`) when that row is one of the folder's files, else in the followed folder itself.
+   * Null, so no copy and a log line, when the playlist follows no folder, the folder is gone, one more file would take
+   * it past the most a smart playlist follows, or the place is not inside the followed folder: Main never trusts a stored
+   * place (the lead's condition a).
+   */
+  async combineFolder(playlistId: string, nearItemId: string | null): Promise<string | null> {
+    const f = this.followed.get(playlistId);
+    if (!f) return null;
+    const found = await filesIn(f.folder, this.max - 1);
+    const root = await realpath(f.folder).catch(() => null);
+    if (!found || found.tooMany || root === null) {
+      this.deps.log(
+        'info',
+        'Smart playlists: a combined video was not saved into its followed folder (gone or full)',
+      );
+      return null;
+    }
+    const near =
+      nearItemId === null
+        ? undefined
+        : (this.deps.db
+            .prepare(
+              "SELECT relative FROM smart_files WHERE playlist_id = ? AND item_id = ? AND state = 'ok'",
+            )
+            .get(playlistId, nearItemId) as { relative: string } | undefined);
+    // That file's folder gone meanwhile: the followed folder itself.
+    const dir = near
+      ? ((await realpath(dirname(join(f.folder, ...near.relative.split('/')))).catch(() => null)) ?? root)
+      : root;
+    if (!within(root, dir)) {
+      this.deps.log(
+        'info',
+        'Smart playlists: a combined video was not saved: its place is outside the followed folder',
+      );
+      return null;
+    }
+    return dir;
   }
 
-  /** combine27: a combined video's file in the folder, remembered as imported with its row. Today: never. */
-  kept(playlistId: string, file: string, itemId: string): Promise<boolean> {
-    void playlistId;
-    void file;
-    void itemId;
-    return Promise.resolve(false);
+  /**
+   * combine27: a combined video's file saved into the followed folder, remembered as the file of its new row with its
+   * own size and time, as the follower remembers what it imported: it never imports it again. False for a file that is
+   * not inside the folder, or a playlist that follows none.
+   */
+  async kept(playlistId: string, file: string, itemId: string): Promise<boolean> {
+    const f = this.followed.get(playlistId);
+    if (!f) return false;
+    const root = await realpath(f.folder).catch(() => null);
+    const real = await realpath(file).catch(() => null);
+    if (root === null || real === null || real === root || !within(root, real)) return false;
+    const s = await stat(real).catch(() => null);
+    if (!s?.isFile()) return false;
+    this.deps.db
+      .prepare(SAVE_SMART_FILE)
+      .run(
+        playlistId,
+        pathInside(root, real).split(sep).join('/'),
+        s.size,
+        Math.round(s.mtimeMs),
+        itemId,
+        'ok',
+      );
+    return true;
   }
 
   /** How each smart playlist's following goes, for the window. */
@@ -670,11 +731,7 @@ export class SmartFolders {
       const [hit] = added.splice(at, 1);
       return hit?.id ?? null;
     };
-    const save = this.deps.db.prepare(
-      `INSERT INTO smart_files (playlist_id, relative, size, mtime_ms, item_id, state) VALUES (?, ?, ?, ?, ?, ?)
-       ON CONFLICT (playlist_id, relative) DO UPDATE SET size = excluded.size, mtime_ms = excluded.mtime_ms,
-         item_id = excluded.item_id, state = excluded.state`,
-    );
+    const save = this.deps.db.prepare(SAVE_SMART_FILE);
     this.deps.db.transaction(() => {
       for (const g of fresh) {
         const s = files.get(g.relative);

@@ -1,6 +1,8 @@
+import { join } from 'node:path';
 import type { ExportFileResult } from '../../shared/export-file';
 import type { CombineInto } from '../../shared/video-copies';
 import type { PlaylistRepo } from '../db/playlists';
+import { exportMediaFile } from './export-file';
 
 /*
  * Combine videos… from the open playlist (combine27, the owner's O30 "A, after them"): the new video, once it is in
@@ -23,25 +25,55 @@ export interface CombineIntoDeps {
   log(line: string): void;
 }
 
-/** The new video in its playlist too. Never throws. Today: Media only. */
-export function placeCombined(deps: CombineIntoDeps, into: CombineInto, mediaId: string): Promise<void> {
-  void deps;
-  void into;
-  void mediaId;
-  return Promise.resolve();
+/**
+ * The new video in its playlist too, right after the last of the chosen rows still in it, as it stands now (all of them
+ * gone: at its end); in a playlist that follows a folder, its file saved there and remembered with the new row. Main
+ * reads the playlist and its rows again: a row not in it counts as gone, and a playlist it does not have (deleted
+ * meanwhile, a folder, a template) gets nothing, with nothing logged. Never throws: Media has the video either way, so
+ * each later step that fails leaves one log line and no words.
+ */
+export async function placeCombined(
+  deps: CombineIntoDeps,
+  into: CombineInto,
+  mediaId: string,
+): Promise<void> {
+  try {
+    if (!deps.playlists.activePlaylist(into.playlistId)) return;
+    const chosen = new Set(into.itemIds);
+    const rows = deps.playlists.itemsOf(into.playlistId);
+    const last = rows.findLastIndex((row) => chosen.has(row.id));
+    const [added] = deps.playlists.addItems(into.playlistId, last >= 0 ? last + 1 : null, [
+      { kind: 'media', mediaId },
+    ]);
+    if (added === undefined) {
+      deps.log('Combine videos: the playlist did not take the new video; it is in Media.');
+      return;
+    }
+    deps.changed(into.playlistId);
+    const dir = await deps.smart.folder(into.playlistId, last >= 0 ? (rows[last]?.id ?? null) : null);
+    if (dir === null) return;
+    const copied = await deps.copy(mediaId, dir);
+    if (!copied.ok || copied.path === null) {
+      deps.log("Combine videos: the new video's file could not be saved into the playlist's folder.");
+      return;
+    }
+    if (!(await deps.smart.kept(into.playlistId, copied.path, added)))
+      deps.log(
+        "Combine videos: the new video's file in the playlist's folder was not remembered with its row.",
+      );
+  } catch {
+    deps.log('Combine videos: the new video could not be put into its playlist; it is in Media.');
+  }
 }
 
 /**
  * Media's file of the new video copied into a followed folder by Export…'s one helper (export-file.ts): a free name
- * beside any file already there, never over it. Today: none.
+ * beside any file already there, never over it, Media's own file unchanged.
  */
 export function copyInto(
   video: (mediaId: string) => { path: string; name: string } | null,
   mediaId: string,
   dir: string,
 ): Promise<ExportFileResult> {
-  void video;
-  void mediaId;
-  void dir;
-  return Promise.resolve({ ok: false, message: '' });
+  return exportMediaFile({ video, pickDest: (name) => Promise.resolve(join(dir, name)) }, mediaId);
 }

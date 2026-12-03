@@ -4,13 +4,14 @@ import { existsSync } from 'node:fs';
 import { join } from 'node:path';
 import { IPC } from '../../shared/ipc';
 import { MEDIA_ID_PATTERN } from '../../shared/media';
-import type { ClipExportRequest } from '../../shared/video-copies';
+import type { ClipExportRequest, CombineInto } from '../../shared/video-copies';
 import type { Db } from '../db/database';
 import type { MediaRepo } from '../db/media';
 import { handle } from '../ipc/handle';
 import type { Switches } from '../switches';
 import { AFTER_START_MS, type ConvertService } from './convert-service';
 import { ClipExports, type ExportSourceResult } from './clip-export-service';
+import { copyInto, placeCombined, type CombineIntoDeps } from './combine-into';
 import { CombineVideos } from './combine-service';
 import { DECODE_PROFILE_NAMES, decodeHardware } from './decode-hardware';
 import { judgeComputer, type ProxyComputer } from './proxy-plan';
@@ -45,6 +46,11 @@ export interface VideoCopyIpcDeps {
    * in Media by its bytes in two steps without the lock, so nothing unlisted is removed meanwhile.
    */
   importing(): boolean;
+  /**
+   * Combine videos… from the open playlist (combine27): the playlists, the followed folders' side, the playlist notice
+   * and the log, for putting the new video into that playlist too. Left out: Media only.
+   */
+  combineInto?: Omit<CombineIntoDeps, 'copy'>;
   /** Tests only (copiesTestComputer): the one computer the lighter copies judge, whatever this one is. */
   testComputer?: ProxyComputer | null;
 }
@@ -188,6 +194,7 @@ export function registerVideoCopies(deps: VideoCopyIpcDeps) {
     discardUnlisted: (made, keep, allowed) =>
       discardUnlisted({ db: deps.db, mediaDir: deps.mediaDir, ...made, keep, allowed }),
     importing: () => deps.importing(),
+    ...(deps.combineInto ? { place: placeIn(deps, deps.combineInto) } : {}),
   });
   const allowed = (e: IpcMainInvokeEvent) => deps.fromOperator(e);
   handle(IPC.media.proxyStatus, (e, id, retry) =>
@@ -236,4 +243,19 @@ export function registerVideoCopies(deps: VideoCopyIpcDeps) {
       proxies.close();
     },
   };
+}
+
+/** combine27: a finished combine's new video put into the playlist it was combined from, its file copied by Export…'s. */
+function placeIn(
+  deps: Pick<VideoCopyIpcDeps, 'media' | 'mediaDir'>,
+  into: Omit<CombineIntoDeps, 'copy'>,
+): (where: CombineInto, mediaId: string) => Promise<void> {
+  const video = (id: string) => {
+    const row = deps.media.about(id);
+    return row && !row.deleted && !row.missing && row.path
+      ? { path: join(deps.mediaDir, row.path), name: row.name }
+      : null;
+  };
+  return (where, mediaId) =>
+    placeCombined({ ...into, copy: (id, dir) => copyInto(video, id, dir) }, where, mediaId);
 }

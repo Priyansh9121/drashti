@@ -5879,6 +5879,20 @@ function start(): void {
       });
       return picked.canceled || !picked.filePath ? null : picked.filePath;
     },
+    // Combine videos… from the open playlist (combine27): the new video into that playlist too, read again in Main's own
+    // playlists; in a smart playlist, its file into the followed folder. The window hears of it as of any playlist
+    // change. smartFolders and playlistsChanged are made further down; a combine finishes long after.
+    combineInto: {
+      playlists,
+      smart: {
+        folder: (playlistId, nearItemId) => smartFolders.combineFolder(playlistId, nearItemId),
+        kept: (playlistId, file, itemId) => smartFolders.kept(playlistId, file, itemId),
+      },
+      changed: () => {
+        playlistsChanged();
+      },
+      log: (line) => log.info(line),
+    },
   });
   proxySourceOf = (id) => videoCopies.proxies.sourceOf(id);
   proxyReadyFor = (id) => videoCopies.proxies.readyFor(id);

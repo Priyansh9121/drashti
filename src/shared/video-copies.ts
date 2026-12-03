@@ -105,6 +105,8 @@ export interface CombineRequest {
   transitionMs: number;
   /** Also save a copy to a file chosen in the system's save dialog, before it combines. */
   saveCopy: boolean;
+  /** Combined from the open playlist (combine27): the new video goes there too. Left out from Media. */
+  into?: CombineInto;
 }
 export const combineRequestSchema: z.ZodType<CombineRequest> = z
   .object({
@@ -112,6 +114,10 @@ export const combineRequestSchema: z.ZodType<CombineRequest> = z
     transition: z.enum(['dissolve', 'fade-black', 'cut']),
     transitionMs: z.number().int().min(COMBINE_TRANSITION_MS.least).max(COMBINE_TRANSITION_MS.most),
     saveCopy: z.boolean(),
+    into: z
+      .object({ playlistId: idSchema, itemIds: z.array(idSchema).min(1).max(COMBINE_INTO_MOST) })
+      .strict()
+      .optional(),
   })
   .strict()
   .refine((r) => new Set(r.mediaIds).size === r.mediaIds.length);
