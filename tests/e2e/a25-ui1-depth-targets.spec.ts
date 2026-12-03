@@ -396,41 +396,45 @@ async function scrollbarClicks(win: Page, where: string) {
         quiet.still,
         `${where}: ${id}: the track scroll goes quiet (frames: ${String(quiet.frames)}, scrolls: ${quiet.seen.join(', ')})`,
       ).toBe(true);
-      await list.evaluate((el) => {
-        const seen: string[] = [];
-        const start = performance.now();
-        const onScroll = () =>
-          seen.push(`${String(Math.round(performance.now() - start))} ms: ${String(el.scrollTop)}`);
-        el.addEventListener('scroll', onScroll);
-        (window as unknown as { ui1Jump?: { seen: string[]; off: () => void } }).ui1Jump = {
-          seen,
-          off: () => el.removeEventListener('scroll', onScroll),
-        };
-        el.scrollTo({ top: 0, behavior: 'instant' });
-      });
-      // Read after two drawn frames; anything that moves the list after the jump is in the message.
-      await expect
-        .poll(
-          () =>
-            list.evaluate(
-              (el) =>
-                new Promise<number | string>((resolve) =>
-                  requestAnimationFrame(() =>
-                    requestAnimationFrame(() => {
-                      const jump = (window as unknown as { ui1Jump?: { seen: string[] } }).ui1Jump;
-                      resolve(
-                        el.scrollTop === 0
-                          ? 0
-                          : `${String(el.scrollTop)} (scrolls since the jump: ${jump?.seen.join(', ') ?? '?'})`,
-                      );
-                    }),
-                  ),
-                ),
-            ),
-          `${where}: ${id}: one jump to the top holds (scrolls before it: ${quiet.seen.join(', ') || 'none'})`,
-        )
-        .toBe(0);
-      await list.evaluate(() => (window as unknown as { ui1Jump?: { off: () => void } }).ui1Jump?.off());
+      // The one jump, then every drawn frame read: 0 on each of 10 frames in a row, or it fails at the first frame that is
+      // not 0 (the lead, W22: a poll that stops at its first 0 let a creep 76 ms later pass, and the thumb drag next
+      // measures from there). Bounded by a timer, not by frames: a window that draws none fails it at 5 s.
+      const hold = await list.evaluate(
+        (el) =>
+          new Promise<{ held: boolean; frames: string[]; seen: string[] }>((resolve) => {
+            const start = performance.now();
+            const ms = () => String(Math.round(performance.now() - start));
+            const seen: string[] = [];
+            const frames: string[] = [];
+            const onScroll = () => seen.push(`${ms()} ms: ${String(el.scrollTop)}`);
+            el.addEventListener('scroll', onScroll);
+            let zeros = 0;
+            let done = false;
+            const end = (held: boolean) => {
+              if (done) return;
+              done = true;
+              clearTimeout(cap);
+              el.removeEventListener('scroll', onScroll);
+              resolve({ held, frames, seen });
+            };
+            const cap = setTimeout(() => {
+              end(false);
+            }, 5_000);
+            el.scrollTo({ top: 0, behavior: 'instant' });
+            const frame = () => {
+              if (done) return;
+              frames.push(`${ms()} ms: ${String(el.scrollTop)}`);
+              if (el.scrollTop !== 0) end(false);
+              else if (++zeros >= 10) end(true);
+              else requestAnimationFrame(frame);
+            };
+            requestAnimationFrame(frame);
+          }),
+      );
+      expect(
+        hold.held,
+        `${where}: ${id}: one jump to the top holds, 0 on each of 10 drawn frames (frames: ${hold.frames.join(', ')}; scrolls since the jump: ${hold.seen.join(', ') || 'none'}; before it: ${quiet.seen.join(', ') || 'none'})`,
+      ).toBe(true);
       await laidOut(win);
       const thumb = await list.evaluate((el) => {
         if (!(el instanceof HTMLElement)) throw new Error('No HTML scrollbar host');
