@@ -136,6 +136,8 @@ describe.skipIf(!ffmpegHere(ffmpeg))('a picture named as a numbered sequence (th
   });
 
   it('is read as itself, never as the files its name numbers, and never turned down for its %', async () => {
+    // Every case this computer can hold is built (Windows alone leaves out “What?.png”, W24 review NIT-1).
+    expect(pictures).toHaveLength(process.platform === 'win32' ? NAMES.length - 1 : NAMES.length);
     const read: string[] = [];
     for (const { name, file } of pictures) {
       const info = await readInfo(ffmpeg, file);
