@@ -14,7 +14,9 @@ import { runNetworkWorker } from './run';
 const seen = vi.hoisted(() => ({ host: null as ServerHost | null }));
 vi.mock('../server', () => ({
   NetworkServer: class {
+    readonly host: ServerHost;
     constructor(host: ServerHost) {
+      this.host = host;
       seen.host = host;
     }
   },

@@ -11,7 +11,7 @@ interface Seat<T> {
   key: T;
   address: string;
   protected: number;
-  close(): void;
+  close: () => void;
 }
 
 /** A new connection may replace a waiting connection, never one that has proved its pairing. */
