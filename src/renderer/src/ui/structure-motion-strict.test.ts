@@ -21,13 +21,17 @@ vi.mock('react', async (importOriginal) => ({
     hooks.effects.push(effect);
   },
 }));
-// The exit copy as leave() makes it: one inert host, last in <body>.
+// What leave() adds to <body>: its exit copy (one inert host, last in <body>), or, for review N1 of N21 (U12), nothing
+// while something else adds an element of its own in that same moment.
+const leaves = vi.hoisted(() => ({ adds: 'host' as 'host' | 'other' | 'nothing' }));
 vi.mock('./motion', async (importOriginal) => ({
   ...(await importOriginal<Record<string, unknown>>()),
   leave: () => {
-    const host = document.createElement('div');
-    host.dataset['leavingHost'] = 'sheet';
-    document.body.append(host);
+    if (leaves.adds === 'nothing') return;
+    const added = document.createElement('div');
+    if (leaves.adds === 'host') added.dataset['leavingHost'] = 'sheet';
+    else added.dataset['other'] = '';
+    document.body.append(added);
   },
 }));
 
@@ -48,6 +52,10 @@ class Box {
     this.parent = null;
     this.isConnected = false;
   }
+  hasAttribute(name: string): boolean {
+    const key = name.replace(/^data-/, '').replace(/-(.)/g, (_, c: string) => c.toUpperCase());
+    return name.startsWith('data-') && key in this.dataset;
+  }
   closest(): null {
     return null;
   }
@@ -63,6 +71,7 @@ let body: Box;
 
 beforeEach(() => {
   body = new Box();
+  leaves.adds = 'host';
   hooks.refs = [];
   hooks.effects = [];
   vi.stubGlobal('document', {
@@ -122,4 +131,26 @@ it('leaves no exit copy behind from StrictMode’s rehearsal as the Library open
   expect(leaving()).toEqual([]);
   close();
   expect(leaving()).toHaveLength(1);
+});
+
+// Review N1 of N21 (U12): the rehearsal's cleanup notes only leave()'s own exit copy (data-leaving-host), as
+// transient-motion.ts does, never another element that came last in <body> in that moment, nor one already there.
+it('never takes away an element added to <body> while its exit was asked for', () => {
+  const exit = open();
+  leaves.adds = 'other';
+  exit()();
+  const other = body.lastElementChild;
+  expect(other?.dataset['other']).toBe('');
+  exit();
+  expect(body.children).toEqual([other]);
+});
+
+it('never takes away an element already last in <body> when it makes no exit copy', () => {
+  const there = new Box();
+  body.append(there);
+  leaves.adds = 'nothing';
+  const exit = open();
+  exit()();
+  exit();
+  expect(body.children).toEqual([there]);
 });
