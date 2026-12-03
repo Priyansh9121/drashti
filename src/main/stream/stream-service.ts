@@ -351,8 +351,11 @@ export class StreamService {
     if (!input.success) return { ok: false, message: input.message };
     const id = rawId === null ? null : z.string().max(100).safeParse(rawId);
     if (id === null) {
-      const made = this.deps.profiles.create(input.data);
-      this.deps.settings.set(PROFILE_SETTING, made);
+      // Made and in use together (pairsafe27 NIT-1): the choice refused, no new profile is left behind.
+      this.deps.profiles.together(() => {
+        const made = this.deps.profiles.create(input.data);
+        this.deps.settings.set(PROFILE_SETTING, made);
+      });
     } else {
       if (!id.success || !this.deps.profiles.get(id.data))
         return { ok: false, message: 'That profile no longer exists.' };

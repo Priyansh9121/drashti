@@ -80,13 +80,16 @@ export class ThemeRepo {
     const row = this.db.prepare('SELECT value FROM app_meta WHERE key = ?').get(DEFAULT_KEY) as
       { value: string } | undefined;
     if (row && this.get(row.value)) return row.value;
-    const id = this.create(DEFAULT_THEME, { kind: 'drashti', path: null });
-    this.db
-      .prepare(
-        'INSERT INTO app_meta (key, value) VALUES (?, ?) ON CONFLICT (key) DO UPDATE SET value = excluded.value',
-      )
-      .run(DEFAULT_KEY, id);
-    return id;
+    // Made and marked the default together (pairsafe27 NIT-1): the mark refused, no theme is left behind.
+    return this.db.transaction(() => {
+      const id = this.create(DEFAULT_THEME, { kind: 'drashti', path: null });
+      this.db
+        .prepare(
+          'INSERT INTO app_meta (key, value) VALUES (?, ?) ON CONFLICT (key) DO UPDATE SET value = excluded.value',
+        )
+        .run(DEFAULT_KEY, id);
+      return id;
+    })();
   }
 
   /** Make a theme the default (presentations made in Drashti start with it). False if it does not exist. */
