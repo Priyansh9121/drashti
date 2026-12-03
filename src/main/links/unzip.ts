@@ -1,6 +1,7 @@
 import { mkdir, mkdtemp, rename, rm, rmdir } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 import { entryPath, withZip, writeEntry, type ZipEntry } from '../import/zip';
+import { throughLockLater } from '../state-file';
 import { formatBytes } from '../../shared/format';
 import { savedKind } from '../../shared/links';
 import { claimFolder, safeName } from './names';
@@ -237,7 +238,10 @@ async function takeName(work: string, parent: string, name: string): Promise<str
     // Claimed (empty): put the work folder in its place. Someone may take the name in between: try again.
     await rmdir(target);
     try {
-      await rename(work, target);
+      // Through a moment's Windows lock (alpha.27 F5): an antivirus or indexer reading the unpacked files may hold the
+      // work folder, and Windows answers the move with EBUSY, EPERM or EACCES. It is tried again after state-file.ts's
+      // waits (throughLockLater, as F4 has it), then its error stands, as on any other system at once.
+      await throughLockLater(() => rename(work, target));
       return target;
     } catch (error) {
       const code = (error as NodeJS.ErrnoException).code;
