@@ -105,6 +105,8 @@ describe.skipIf(!ffmpegHere(ffmpeg))(
           log?: (line: string) => void;
           /** Each presentation written, as soon as its group is committed. */
           onWrote?: (wrote: { presentationId: string; replaced: boolean }) => void;
+          /** Told as the import's group takes the write lock and lets it go (the worker on Windows, Session 58). */
+          holdingLock?: (on: boolean) => void;
         },
         paths = [deck],
       ) =>
@@ -124,6 +126,7 @@ describe.skipIf(!ffmpegHere(ffmpeg))(
           log: options.log,
           converters: options.converters,
           ...(options.freeBytes === undefined ? {} : { freeBytes: () => options.freeBytes ?? 0 }),
+          ...(options.holdingLock ? { holdingLock: options.holdingLock } : {}),
           ...(options.onWrote
             ? {
                 onWrote: (wrote: { presentationId: string; replaced: boolean }) => {
@@ -357,33 +360,100 @@ describe.skipIf(!ffmpegHere(ffmpeg))(
       const deckFile = join(dir, 'Placeholder edited.pptx');
       writeFileSync(deckFile, makeTestDeck(placeholderSlides(6), makeDeckMedia(ffmpeg, join(dir, 'made'))));
       let edited = false;
-      const summary = await t.run(
-        {
-          baker: 'stand-in',
-          converters: 'stand-in',
-          pages: 6,
-          // The operator changes it as soon as it shows (its content moves on, as a save in Edit slides moves it).
-          onWrote: (w) => {
-            if (edited) return;
-            edited = true;
-            t.db
-              .prepare('UPDATE presentations SET content_rev = content_rev + 1 WHERE id = ?')
-              .run(w.presentationId);
+      // S31 (motion's F6 S1 point 3): the marks cleared in the file's group, while the lock is said held (Windows).
+      let held = false;
+      const clearedHeld: boolean[] = [];
+      const clear = t.repo.clearPreparing.bind(t.repo);
+      const spy = vi.spyOn(PresentationRepo.prototype, 'clearPreparing').mockImplementation((id?: string) => {
+        clearedHeld.push(held && t.db.inTransaction);
+        return clear(id);
+      });
+      const summary = await t
+        .run(
+          {
+            baker: 'stand-in',
+            converters: 'stand-in',
+            pages: 6,
+            holdingLock: (on) => {
+              held = on;
+            },
+            // The operator changes it as soon as it shows (its content moves on, as a save in Edit slides moves it).
+            onWrote: (w) => {
+              if (edited) return;
+              edited = true;
+              t.db
+                .prepare('UPDATE presentations SET content_rev = content_rev + 1 WHERE id = ?')
+                .run(w.presentationId);
+            },
           },
-        },
-        [deckFile],
-      );
+          [deckFile],
+        )
+        .finally(() => {
+          spy.mockRestore();
+        });
       const item = t.report(summary.id)?.items[0];
       expect(item).toMatchObject({
         outcome: 'imported',
         message:
           'It was changed while its animations were being made, so it was kept as it was, as its pictures: import it again for its animations.',
       });
+      expect(clearedHeld, 'its marks cleared in a group, the lock said held').toEqual([true]);
+      expect(held, 'the lock let go at the end').toBe(false);
       expect(decksNow(t, item?.target?.id ?? '')).toEqual([
         'picture',
         'picture',
         '1 steps',
         'picture',
+        'picture',
+        'picture',
+      ]);
+    }, 240_000);
+
+    it('an edit wins but its marks cannot be cleared: the log says so by the presentation’s id, never a path (S31’s NIT-1)', async () => {
+      const t = setup();
+      const deckFile = join(dir, 'Placeholder edited, not cleared.pptx');
+      writeFileSync(deckFile, makeTestDeck(placeholderSlides(6), makeDeckMedia(ffmpeg, join(dir, 'made'))));
+      let edited = false;
+      const logged: string[] = [];
+      const spy = vi.spyOn(PresentationRepo.prototype, 'clearPreparing').mockImplementation(() => {
+        throw new Error('Placeholder: the disk is full');
+      });
+      const summary = await t
+        .run(
+          {
+            baker: 'stand-in',
+            converters: 'stand-in',
+            pages: 6,
+            log: (line) => {
+              logged.push(line);
+            },
+            // The operator changes it as soon as it shows, as in the row before.
+            onWrote: (w) => {
+              if (edited) return;
+              edited = true;
+              t.db
+                .prepare('UPDATE presentations SET content_rev = content_rev + 1 WHERE id = ?')
+                .run(w.presentationId);
+            },
+          },
+          [deckFile],
+        )
+        .finally(() => {
+          spy.mockRestore();
+        });
+      const item = t.report(summary.id)?.items[0];
+      const id = item?.target?.id ?? '';
+      expect(item).toMatchObject({ outcome: 'imported' });
+      const marks = logged.filter((line) => line.includes('Preparing marks'));
+      expect(marks).toEqual([
+        `Import: the Preparing marks of presentation ${id} were not cleared: Placeholder: the disk is full`,
+      ]);
+      expect(marks.join('\n'), 'no path in it').not.toContain(dir);
+      expect(decksNow(t, id), 'its marks kept: the clear was rolled back').toEqual([
+        'preparing',
+        'picture',
+        '1 steps',
+        'preparing',
         'picture',
         'picture',
       ]);
