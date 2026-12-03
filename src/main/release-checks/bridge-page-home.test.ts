@@ -25,10 +25,10 @@ function productionFiles(folder: string): string[] {
 
 /**
  * What a file imports, by the name it gives: `from` (an import or re-export), `import(…)`, a bare
- * `import '…'` and `require(…)` (`import x = require(…)` too). A path built at run time (join(),
- * require.resolve()) is not one.
+ * `import '…'` and `require(…)` (`import x = require(…)` too), quoted or a template literal (U24). A path built at
+ * run time (join(), require.resolve(), a template that starts with `${…}`) is not one.
  */
-const SPECIFIER = /(?:\bfrom\s*|\bimport\s*(?:\(\s*)?|\brequire\s*\(\s*)['"]([^'"]+)['"]/gu;
+const SPECIFIER = /(?:\bfrom\s*|\bimport\s*(?:\(\s*)?|\brequire\s*\(\s*)['"`]([^'"`]+)['"`]/gu;
 const PRELOAD = join(SRC, 'preload');
 
 /**
