@@ -11,8 +11,6 @@ import {
   writeFileSync,
 } from 'node:fs';
 import type * as NodeFs from 'node:fs';
-import { rm } from 'node:fs/promises';
-import type * as NodeFsPromises from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { Writable } from 'node:stream';
@@ -27,16 +25,11 @@ import { downloadFile, type DownloadOptions } from './download';
  * often it is let go of.
  */
 
-// The file a download writes, seen by the test (a disk that fails part way); otherwise as it is.
+// The file a download writes, seen by the test (a disk that fails part way), and removals (a link put back at a
+// name the moment it is removed); otherwise as they are.
 vi.mock('node:fs', async (original) => {
   const fs = await original<typeof NodeFs>();
-  return { ...fs, createWriteStream: vi.fn(fs.createWriteStream) };
-});
-
-// Removals, seen by the test (a link put back at a name the moment it is removed); otherwise as they are.
-vi.mock('node:fs/promises', async (original) => {
-  const fs = await original<typeof NodeFsPromises>();
-  return { ...fs, rm: vi.fn(fs.rm) };
+  return { ...fs, createWriteStream: vi.fn(fs.createWriteStream), rmSync: vi.fn(fs.rmSync) };
 });
 
 const body = Buffer.alloc(10_000, 8);
@@ -264,8 +257,9 @@ describe('a download’s .part, never written through a link (sec27c SHOULD-4)',
       symlinkSync(kept.file, part, 'file');
     };
     // Whoever put it there puts it back at once: when the answer comes, and after the .part is removed.
-    vi.mocked(rm).mockImplementation(async (path, options) => {
-      await vi.importActual<typeof NodeFsPromises>('node:fs/promises').then((fs) => fs.rm(path, options));
+    const fs = await vi.importActual<typeof NodeFs>('node:fs');
+    vi.mocked(rmSync).mockImplementation((path, options) => {
+      fs.rmSync(path, options);
       if (path === part) linkAgain();
     });
     try {
@@ -275,7 +269,7 @@ describe('a download’s .part, never written through a link (sec27c SHOULD-4)',
       untouched(kept);
       expect(outcome).toBe('disk');
     } finally {
-      vi.mocked(rm).mockReset();
+      vi.mocked(rmSync).mockReset();
     }
   });
 });
