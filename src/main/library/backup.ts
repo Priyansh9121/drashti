@@ -573,8 +573,11 @@ const folderName = z
 
 const journalSchema = z.object({
   version: z.literal(1),
-  /** The backup's folder name, for the answer only. */
-  from: folderName,
+  /**
+   * The backup's folder name, for the answer only: any text (reviewer27's L7 NIT-2), since a Mac or Linux folder's name
+   * may hold a backslash, and nothing is opened by it.
+   */
+  from: z.string().min(1).max(1024),
   /** Backups/<keptIn>: the library from before, kept as a finished backup. */
   keptIn: folderName,
   media: z.boolean(),
@@ -685,6 +688,8 @@ function removeJournal(p: Placement): void {
 interface Move {
   run: () => void;
   back?: () => void;
+  /** Its way back runs after every other's (the journal files, reviewer27's L7 NIT-1). */
+  backLast?: boolean;
 }
 
 /**
@@ -752,6 +757,7 @@ function restoreMoves(p: Placement, j: Journal): Move[] {
     {
       // The old journal files go before the library file: left beside the restored library, SQLite would replay
       // them into it.
+      backLast: true,
       run: () => {
         for (const suffix of ['-wal', '-shm']) rmSync(`${p.current}${suffix}`, { force: true });
       },
@@ -786,7 +792,15 @@ function putInPlace(p: Placement, j: Journal, finish: boolean): RestoreOutcome {
   if (swapped) return finished(p, j);
   // Put back what had moved, as far as that goes; the message says where the old library is kept.
   try {
-    for (const move of moves.reverse()) move.back?.();
+    // The journal files' way back last (reviewer27's L7 NIT-1): put back, they carry a new time, so a start after a stop
+    // before the rest went back would take the journal for one Drashti had run past, and open the library from before
+    // with the backup's media. Not back yet, they are as the next start expects, and it finishes the restore.
+    const backs = moves.reverse();
+    for (const move of [
+      ...backs.filter((m) => m.backLast !== true),
+      ...backs.filter((m) => m.backLast === true),
+    ])
+      move.back?.();
   } catch {
     // Nothing more to try.
   }
