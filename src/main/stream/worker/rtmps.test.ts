@@ -104,9 +104,16 @@ function standIn(port: number, since: number): StandIn {
       'flv',
       'pipe:1',
     ],
-    { stdio: ['ignore', 'pipe', 'ignore'] },
+    { stdio: ['ignore', 'pipe', 'pipe'] },
   );
   children.push(child);
+  // Its last words, and when it ended: a stand-in that could not listen (its port taken) says so, rather than a wait
+  // that times out saying only that nothing came.
+  let words = '';
+  let ended = 'still running';
+  child.stderr.on('data', (chunk: Buffer) => {
+    words = (words + chunk.toString()).slice(-300);
+  });
   let bytes = 0;
   let flushes = 0;
   let firstAt: number | null = null;
@@ -118,11 +125,14 @@ function standIn(port: number, since: number): StandIn {
     lastAt = Date.now();
   });
   const at = (t: number | null) => (t === null ? '-' : `+${String(t - since)}ms`);
+  child.on('exit', (code, signal) => {
+    ended = `ended (${String(code ?? signal)}) at ${at(Date.now())}${words ? `, saying: ${words.trim()}` : ''}`;
+  });
   return {
     child,
     bytes: () => bytes,
     said: () =>
-      `${String(flushes)} flushes, ${String(bytes)} bytes, the first at ${at(firstAt)}, the last at ${at(lastAt)}`,
+      `${String(flushes)} flushes, ${String(bytes)} bytes, the first at ${at(firstAt)}, the last at ${at(lastAt)}; ${ended}`,
   };
 }
 
@@ -207,7 +217,7 @@ async function goLive(build: string, caFile: string | null, want: 'live' | 'refu
   const received = stand.bytes;
   const evidence = (error: unknown) => {
     throw new Error(
-      `${String(error)}\n${logs.join('\n')}\nTLS refusals: ${front.refusals.join('; ')}\nThe stand-in: ${stand.said()}`,
+      `${String(error)}\n${logs.join('\n')}\nTLS handshakes: ${String(front.handshakes())}; refusals: ${front.refusals.join('; ')}\nThe stand-in: ${stand.said()}`,
       { cause: error },
     );
   };
