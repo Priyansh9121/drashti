@@ -1,5 +1,6 @@
 import type * as ChildProcesses from 'node:child_process';
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import type * as FsPromises from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -34,6 +35,24 @@ vi.mock('../convert/read-info', () => ({
   PROBE_MS: 30_000,
   readInfo: () => Promise.resolve({ durationMs: 1000, video: null, audio: { codec: 'wmav2' } }),
 }));
+/**
+ * A disk slow to tidy, as on a busy computer: while `ms` is set, each rm() waits that long on the real clock first
+ * (setInterval: not stood in for here). 0, the rest of the time: the real rm(), as it is.
+ */
+const slowRm = vi.hoisted(() => ({ ms: 0 }));
+vi.mock('node:fs/promises', async (original) => {
+  const actual = await original<typeof FsPromises>();
+  const rm = (...args: Parameters<typeof actual.rm>): Promise<void> =>
+    slowRm.ms === 0
+      ? actual.rm(...args)
+      : new Promise<void>((resolve) => {
+          const timer = setInterval(() => {
+            clearInterval(timer);
+            resolve();
+          }, slowRm.ms);
+        }).then(() => actual.rm(...args));
+  return { ...actual, rm, default: { ...actual, rm } };
+});
 
 /** encwatch2's KILL_AFTER_TERM_MS: how long a child asked to end has before it is killed. */
 const KILL_AFTER_TERM_MS = 3000;
@@ -65,6 +84,7 @@ beforeEach(() => {
 afterEach(() => {
   vi.useRealTimers();
   spawn.mockReset();
+  slowRm.ms = 0;
   rmSync(dir, { recursive: true, force: true });
 });
 
@@ -123,6 +143,21 @@ describe('robust27 R27-1: a native child that ignores its SIGTERM is killed 3 s 
   });
 
   it('a picture for a phone at its width that took too long (30 s)', async () => {
+    const child = termDeafChild();
+    spawn.mockReturnValueOnce(child);
+    writeFileSync(join(dir, 'generated.mp4'), 'Placeholder video bytes');
+    const maker = new RenditionMaker(join(dir, 'sized'), 'placeholder-ffmpeg', {
+      freeBytes: () => Promise.resolve(10 * 1024 ** 3),
+    });
+    const settled = watched(maker.get('generated', { path: join(dir, 'generated.mp4'), kind: 'video' }, 320));
+    await until(() => spawn.mock.calls.length > 0, 'started');
+    await askedThenKilled(child, 30_000, settled);
+  });
+
+  it('a picture for a phone at its width that took too long (30 s), its partial file slow to go', async () => {
+    // Killed, the maker removes its partial file before it answers: on a busy computer's disk that takes longer than
+    // a few turns (Ubuntu CI run 47057537605, the row above: settled false). What waited still settles.
+    slowRm.ms = 300;
     const child = termDeafChild();
     spawn.mockReturnValueOnce(child);
     writeFileSync(join(dir, 'generated.mp4'), 'Placeholder video bytes');
