@@ -79,7 +79,7 @@ import { expectPhoneRefuses } from './phone-refuses';
 import { PDF_ENV, phoneAsks, placeholderPdf, playlistOf } from './pro-phone';
 import { linkFinished, linkView, pasteLink } from './paste-link';
 import { importItem } from './import-details';
-import { liveColumnToTop, sizeOperatorWindow } from './window-size';
+import { cutOff, liveColumnToTop, sizeOperatorWindow } from './window-size';
 
 /*
  * The screenshots in docs/screenshots/, with placeholder content only. Taken
@@ -2363,7 +2363,16 @@ test('the time bar: under LIVE in Pro Mode and in Simple Mode, Music’s own, an
   await part(win, 'time-bar', [win.getByTestId('live-preview'), win.getByTestId('time-bar-room')]);
   // Music's own bar, in its panel: the whole panel, its last row too (alpha.26's picture run on the CI Mac cut it at
   // 287 x 164 and passed). In a window tall enough for all of it, the native window too, seen whole before the picture.
+  // The panel scrolls in the tool drawer, under the LIVE block, which stands in windows from 741 px high (live-stand.ts),
+  // its picture's height set by the column's width: there the drawer is as many pixels higher as the window is. At
+  // 1280 x 1000 Windows still cut 3.6% of the panel (run 47007650205), so what is cut off there is measured, on each
+  // system, and the window is made that much higher, and a pixel more, as the drawer's room is counted in whole pixels.
   await sizeOperatorWindow(app, win, { width: 1280, height: 1000 });
+  await music.scrollIntoViewIfNeeded();
+  const cut = await cutOff(music);
+  const height = cut.height > 0 ? 1000 + Math.ceil(cut.height) + 1 : 1000;
+  console.log(`MUSIC_BAR_ROOM ${JSON.stringify({ platform: process.platform, at1000: cut, height })}`);
+  await sizeOperatorWindow(app, win, { width: 1280, height });
   await music.scrollIntoViewIfNeeded();
   await expect(music, 'the Music panel whole in its picture').toBeInViewport({ ratio: 1 });
   await part(win, 'music-bar', [music]);
