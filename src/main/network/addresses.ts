@@ -1,5 +1,5 @@
 import { isIP } from 'node:net';
-import { networkInterfaces } from 'node:os';
+import { type NetworkInterfaceInfo, networkInterfaces } from 'node:os';
 
 /*
  * Who may talk to Drashti's network server, by address (the security model
@@ -61,19 +61,63 @@ export function isLocalAddress(address: string): boolean {
   return false;
 }
 
-/** This computer's addresses on its local networks (not loopback), IPv4 first. */
+/** A VPN's or a virtual machine's adapter, by how the names macOS, Windows and Linux give them start (NET-13)… */
+const AWAY_STARTS: readonly string[] = [
+  'utun',
+  'ipsec',
+  'ppp',
+  'tun',
+  'tap',
+  'wg',
+  'zt',
+  'docker',
+  'br-',
+  'virbr',
+  'veth',
+  'vboxnet',
+  'vmnet',
+  'vnic',
+  'bridge',
+];
+/** …or by a word anywhere in them. */
+const AWAY_WORDS: readonly string[] = ['virtualbox', 'vmware', 'zerotier', 'vpn'];
+
+/**
+ * An adapter phones on the hall's network are unlikely to reach this computer through (NET-13, alpha.27): a VPN's or a
+ * virtual machine's by its name, a tunnel with no hardware address, a point-to-point /32, or an address the computer
+ * gave itself (169.254.x.x).
+ */
+function awayAdapter(name: string, nic: NetworkInterfaceInfo): boolean {
+  const n = name.toLowerCase();
+  return (
+    AWAY_STARTS.some((start) => n.startsWith(start)) ||
+    AWAY_WORDS.some((word) => n.includes(word)) ||
+    nic.mac === '00:00:00:00:00:00' ||
+    nic.netmask === '255.255.255.255' ||
+    nic.address.startsWith('169.254.')
+  );
+}
+
+/**
+ * This computer's addresses on its local networks (not loopback), IPv4 first. The QR codes point at the first, so the
+ * hall's network comes before a VPN's or a virtual machine's adapter listed ahead of it (NET-13); those stay listed,
+ * after, and otherwise the computer's own order holds.
+ */
 export function localInterfaceAddresses(): string[] {
-  const v4: string[] = [];
-  const v6: string[] = [];
-  for (const list of Object.values(networkInterfaces())) {
+  const found: { address: string; rank: number }[] = [];
+  for (const [name, list] of Object.entries(networkInterfaces())) {
     for (const nic of list ?? []) {
       if (nic.internal) continue;
       if (!isLocalAddress(nic.address)) continue;
-      if (nic.family === 'IPv4') v4.push(nic.address);
-      else v6.push(plainAddress(nic.address));
+      const v4 = nic.family === 'IPv4';
+      found.push({
+        address: v4 ? nic.address : plainAddress(nic.address),
+        rank: (v4 ? 0 : 2) + (awayAdapter(name, nic) ? 1 : 0),
+      });
     }
   }
-  return [...new Set(v4), ...new Set(v6)];
+  // A stable sort: the same rank keeps the computer's order.
+  return [...new Set(found.sort((a, b) => a.rank - b.rank).map((f) => f.address))];
 }
 
 /** The host names and addresses a request may name in its Host header (lower case, no port). */
