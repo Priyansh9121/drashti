@@ -275,7 +275,9 @@ function DeviceRow({ device, now }: { device: DeviceInfo; now: number }) {
             </Button>
           </form>
         ) : (
-          <span className="block truncate text-sm text-fg">{device.name}</span>
+          <span className="block truncate text-sm text-fg" title={device.name}>
+            {device.name}
+          </span>
         )}
         <span className="flex flex-wrap items-center gap-1.5 text-xs text-muted">
           <Badge tone="neutral">{DEVICE_KIND_LABEL[device.kind]}</Badge>
