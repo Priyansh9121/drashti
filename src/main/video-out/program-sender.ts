@@ -32,6 +32,8 @@ export class ProgramSender implements Sender {
   private busy = false;
   private failure: string | null = null;
   private stopped = false;
+  /** Its program's exit. */
+  private readonly exited: Promise<void>;
 
   constructor(
     program: string,
@@ -41,6 +43,11 @@ export class ProgramSender implements Sender {
     start: typeof spawn = spawn,
   ) {
     this.child = start(program, ['--name', name], { stdio: ['pipe', 'pipe', 'pipe'], windowsHide: true });
+    this.exited = new Promise((resolve) => {
+      this.child.once('exit', () => {
+        resolve();
+      });
+    });
     // Below the show: a slide change never waits for a frame going out.
     try {
       if (this.child.pid !== undefined) setPriority(this.child.pid, 10);
@@ -84,6 +91,10 @@ export class ProgramSender implements Sender {
 
   error(): string | null {
     return this.failure;
+  }
+
+  gone(): Promise<void> {
+    return this.exited;
   }
 
   stop(): void {

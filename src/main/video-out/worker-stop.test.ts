@@ -2,7 +2,8 @@ import type * as ChildProcesses from 'node:child_process';
 import { EventEmitter } from 'node:events';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { termDeafChild, type TermDeafChild } from '../testing/term-deaf-child';
-import type { ToVideoOutWorker } from './protocol';
+import { PROGRAM_END_MS, type ToVideoOutWorker } from './protocol';
+import { STOP_KILL_MS } from './video-out-service';
 
 /*
  * The video-out process stopped (robust27 R27-1, the lead's review of robfix-1): its program (drashti-video-out)
@@ -106,5 +107,12 @@ describe('the video-out process stopped waits for its program to end by itself (
     await vi.advanceTimersByTimeAsync(1);
     await turn();
     expect({ exits, started: spawn.mock.calls.length }).toEqual({ exits: [0], started: 0 });
+  });
+
+  it('waits PROGRAM_END_MS at most (1.5 s, as above), below main’s STOP_KILL_MS', () => {
+    expect({ PROGRAM_END_MS, belowMain: PROGRAM_END_MS < STOP_KILL_MS }).toEqual({
+      PROGRAM_END_MS: 1500,
+      belowMain: true,
+    });
   });
 });

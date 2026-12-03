@@ -13,6 +13,13 @@ export type VideoOutSender =
   /** Drashti's own small program for this computer's way, fed each frame on its input. */
   | { way: Exclude<VideoOutWay, 'stand-in'>; program: string };
 
+/**
+ * How long the video-out process, stopped, waits for its program to end by itself at its input's end (its Syphon
+ * server stopped, its Spout sender let go of: tools/video-out/) before it exits, killing one still there (robust27
+ * R27-1). Below main's STOP_KILL_MS, so the process ends by itself, and its program with it.
+ */
+export const PROGRAM_END_MS = 1500;
+
 export type ToVideoOutWorker =
   /** Get ready to send, under this name. */
   | { type: 'start'; sender: VideoOutSender; name: string }
