@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { CROSSFADE_GO_LEAD_MS } from '../../shared/video-cue';
-import { finishFadeObservation, notNextsOwnFade, settleBy } from './fade-observation';
+import { automaticCueNotReady, finishFadeObservation, notNextsOwnFade, settleBy } from './fade-observation';
 
 afterEach(() => vi.useRealTimers());
 
@@ -116,5 +116,34 @@ describe('a crossfade round’s Next against the engine’s own crossfade (S5)',
     expect(notNextsOwnFade({ askedAt: 50_000, fadeAt: 51_000, automaticAt: null })).toMatch(/not Next’s/u);
     // A press a second before its fade, before the playlist's moment: Next's own.
     expect(notNextsOwnFade({ askedAt: 50_000, fadeAt: 51_000, automaticAt: AUTOMATIC_AT })).toBeNull();
+  });
+});
+
+/*
+ * S5's round precondition (the lead, 3 Dec 2026, 11:3x, with reviewer27's read). The spec's cueReady accepts any
+ * ready cue. Read without the playlist's automatic crossfade, the settle wait ends at once, and Next, finding no
+ * automatic cue, steps on (show-engine.ts `case 'next'`): no crossfade, the likely cause of 3 of 6 executions'
+ * misses on CI's two-core Windows (AMD EPYC 7763, run 46997331972). A round now waits for the automatic cue,
+ * ready, and is named if it never comes.
+ */
+describe('a crossfade round waits for the playlist’s automatic cue, ready (S5)', () => {
+  const automatic = { from: 'red@1', at: 100_000, durationMs: 2000 };
+  const pages = ['picture:1', 'sound:2', 'picture:3'];
+
+  it('takes an automatic cue every page has prepared', () => {
+    expect(automaticCueNotReady({ automatic, required: pages, ready: [...pages].reverse() })).toBeNull();
+  });
+
+  it('names what is missing instead of going on', () => {
+    expect(automaticCueNotReady(null)).toMatch(/no cue/u);
+    expect(automaticCueNotReady(undefined)).toMatch(/no cue/u);
+    expect(automaticCueNotReady({ required: pages, ready: pages })).toMatch(/not the playlist’s automatic crossfade/u);
+    expect(
+      automaticCueNotReady({ automatic: { ...automatic, durationMs: 0 }, required: pages, ready: pages }),
+    ).toMatch(/no crossfade length/u);
+    expect(automaticCueNotReady({ automatic, required: pages, ready: pages, error: 'gone' })).toMatch(/failed: gone/u);
+    expect(automaticCueNotReady({ automatic, required: pages, ready: ['picture:1'] })).toMatch(
+      /still preparing on sound:2, picture:3/u,
+    );
   });
 });
