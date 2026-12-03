@@ -1,6 +1,14 @@
 import { createHash } from 'node:crypto';
-import { createReadStream, createWriteStream, existsSync, statSync } from 'node:fs';
-import { rename, rm, truncate } from 'node:fs/promises';
+import {
+  constants,
+  createReadStream,
+  createWriteStream,
+  existsSync,
+  lstatSync,
+  statSync,
+  type Stats,
+} from 'node:fs';
+import { open, rename, rm, type FileHandle } from 'node:fs/promises';
 import { once } from 'node:events';
 import type { RateGate } from '../rate-gate';
 
@@ -50,14 +58,45 @@ function diskWords(error: NodeJS.ErrnoException): string {
     : 'The update could not be saved on this computer’s disk. Try the download again.';
 }
 
+/**
+ * The ".part" to carry on from: a plain file with no other name, or null (sec27c SHOULD-4). Anything else put at its
+ * name (a link to another file, a second name of one) is never carried on from: the download starts afresh.
+ */
+function resumable(part: string): Stats | null {
+  const info = lstatSync(part, { throwIfNoEntry: false });
+  return info?.isFile() && info.nlink === 1 ? info : null;
+}
+
+/** Not following a link at the end of the path, where the system can say so (not Windows: `resumed`'s check holds). */
+const NO_FOLLOW = process.platform === 'win32' ? 0 : constants.O_NOFOLLOW;
+
+/**
+ * The ".part" opened for writing, never through a link (sec27c SHOULD-4). Started afresh, whatever is at its name goes
+ * first (a link itself, never what it leads to) and a new file is made: 'wx' follows no link and fails if anything is
+ * put there meanwhile. Carried on from, it must still be the plain file looked at (`resumed`) once open.
+ */
+async function openPart(part: string, resumed: Stats | null): Promise<FileHandle> {
+  if (!resumed) {
+    await rm(part, { force: true });
+    return open(part, 'wx');
+  }
+  const file = await open(part, constants.O_WRONLY | constants.O_APPEND | NO_FOLLOW);
+  const now = await file.stat();
+  if (now.isFile() && now.nlink === 1 && now.ino === resumed.ino && now.dev === resumed.dev) return file;
+  await file.close();
+  throw new Error('The .part is not the file it was.');
+}
+
 /** Download `url` to `dest`, carrying on from a ".part" already there. */
 export async function downloadFile(o: DownloadOptions): Promise<void> {
   const part = `${o.dest}.part`;
   // Already here and whole (an earlier run): only checked again.
   if (existsSync(o.dest) && statSync(o.dest).size === o.size && (await sha512Of(o.dest)) === o.sha512) return;
-  let have = existsSync(part) ? statSync(part).size : 0;
+  let resumed = resumable(part);
+  let have = resumed?.size ?? 0;
+  // Bigger than the update: started afresh (the old one goes when the new one is made).
   if (have > o.size) {
-    await truncate(part, 0);
+    resumed = null;
     have = 0;
   }
   if (have < o.size) {
@@ -71,7 +110,7 @@ export async function downloadFile(o: DownloadOptions): Promise<void> {
     try {
       if (response.status === 200 && have > 0) {
         // The server sends it all again: start over.
-        await truncate(part, 0);
+        resumed = null;
         have = 0;
       } else if (response.status !== 200 && response.status !== 206)
         throw new DownloadStopped(
@@ -80,7 +119,14 @@ export async function downloadFile(o: DownloadOptions): Promise<void> {
         );
       if (!response.body)
         throw new DownloadStopped('http', 'The update could not be downloaded (no data came).');
-      const out = createWriteStream(part, { flags: have > 0 ? 'a' : 'w' });
+      let file: FileHandle;
+      try {
+        file = await openPart(part, resumed);
+      } catch (error) {
+        throw new DownloadStopped('disk', diskWords(error as NodeJS.ErrnoException));
+      }
+      // Written only through the file opened (the stream closes it at its end).
+      const out = createWriteStream(part, { fd: file });
       // The disk can fail at any time, while a read or the stream's gate waits too (alpha.27): heard for the
       // file's whole life, never thrown where nothing catches it, and its close (which comes with the error)
       // never waited for after it has passed.
@@ -120,6 +166,8 @@ export async function downloadFile(o: DownloadOptions): Promise<void> {
       } finally {
         out.end();
         await closed;
+        // Its own close already, unless the stream never had it (then it goes now, before the .part may be removed).
+        await file.close().catch(() => undefined);
       }
       const failure = diskFailed();
       if (failure) {
