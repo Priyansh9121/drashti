@@ -5,6 +5,7 @@ import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { core, linkParams, PEOPLE, placeholderComputer, TestList } from '../../../tests/access-core';
 import { ACCESS_CHECK_EVERY_MS } from '../../shared/access-protocol';
+import { flushesLeftOut } from '../testing/unit-no-flush';
 import { AccessClient, bodyText, type AccessReply, type AccessTransport } from './client';
 import { accessState, setAccessState } from './gate';
 import { AccessService, keptAt } from './service';
@@ -223,6 +224,17 @@ async function startOffline(): Promise<AccessService> {
 }
 
 const revoke = (gmail = PERSON): void => list.sheet.type(PEOPLE, 'Gmail', gmail, 'Status', 'revoked');
+
+describe('this file’s saves: access logic, not durability (state-file-flush.test.ts pins the flush)', () => {
+  it('a let-in’s saves of the access kept here ask for the flush, and here none waits for the disk', async () => {
+    const before = flushesLeftOut().length;
+    await letIn(PERSON);
+    expect(
+      [...new Set(flushesLeftOut().slice(before))],
+      'asked to flush, written without it (testing/unit-no-flush.ts)',
+    ).toEqual([`${file()}.writing`]);
+  });
+});
 
 describe('finding 1: the 15 days count from the list’s own time, so a clock set forward for one check gains nothing', () => {
   it('the clock set forward ten years for one check, then put right: 60 days later, revoked meanwhile, an offline start opens nothing; the lock says to ask again', async () => {
