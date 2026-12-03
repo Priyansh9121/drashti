@@ -16,6 +16,7 @@ import { CONVERTING_DIR, MediaStore, sha256File } from '../import/media-store';
 import { libraryInput } from '../media/ffmpeg-input';
 import { ffmpegEnv } from '../stream/worker/ffmpeg-env';
 import { ProgressReader } from '../stream/worker/progress';
+import { letGo } from '../system/let-go';
 import { fileProblem } from '../plain-errors';
 import {
   chooseTarget,
@@ -568,7 +569,7 @@ export class ConvertService {
           const running = this.running;
           if (running?.job === pending && !running.stop) {
             running.stop = 'wait';
-            running.child?.kill();
+            if (running.child) letGo(running.child);
             running.preparing?.abort();
           }
         }
@@ -656,7 +657,7 @@ export class ConvertService {
       if (id !== null && (!id.success || job.id !== id.data)) continue;
       if (this.running?.job === job) {
         this.running.stop = 'cancel';
-        this.running.child?.kill();
+        if (this.running.child) letGo(this.running.child);
         this.running.preparing?.abort();
       } else job.state = 'cancelled';
       this.heldUntil.delete(job.id);
@@ -754,7 +755,7 @@ export class ConvertService {
       if ('preparing' in running) running.preparing?.abort();
       if ('preparation' in running) running.preparation?.abort();
       if ('copy' in running.job && running.job.copy?.strictPriority) running.child?.kill('SIGKILL');
-      else running.child?.kill();
+      else if (running.child) letGo(running.child);
     }
     return running.stop;
   }
@@ -771,7 +772,7 @@ export class ConvertService {
     if (file) {
       if (file.child && !file.stop && this.deps.freeBytes(dirname(file.job.dest)) < KEEP_FREE_BYTES) {
         file.stop = 'space';
-        file.child.kill();
+        letGo(file.child);
       }
       return;
     }
@@ -779,7 +780,7 @@ export class ConvertService {
     if (running) {
       if (running.child && !running.stop && this.deps.freeBytes(this.deps.mediaDir) < KEEP_FREE_BYTES) {
         running.stop = 'space';
-        running.child.kill();
+        letGo(running.child);
       }
       return;
     }
@@ -1168,7 +1169,7 @@ export class ConvertService {
     if (running?.job.id !== id) return false;
     running.stop = 'cancel';
     running.preparation?.abort();
-    running.child?.kill();
+    if (running.child) letGo(running.child);
     return true;
   }
 
@@ -1286,7 +1287,7 @@ export class ConvertService {
     } catch {
       /* Refused or the process ended before its priority was verified. */
     }
-    child.kill();
+    letGo(child);
     return false;
   }
 
@@ -1449,7 +1450,7 @@ export class ConvertService {
           job.copy?.stdout?.(chunk);
         } catch {
           output.failed = true;
-          child.kill();
+          letGo(child);
         }
       });
     this.pauseForActivity(running, job.waitForShow);
@@ -1653,13 +1654,15 @@ export class ConvertService {
     if (file) {
       file.stop = 'quit';
       file.preparation?.abort();
-      file.child?.kill();
+      // Each child here is let go (robust27 R27-1): asked to end, and killed 3 s later if it has not gone; as
+      // Drashti quits, at once (index.ts's stops, 'children let go').
+      if (file.child) letGo(file.child);
       removeQuietly(file.tmp);
     }
     const running = this.running;
     if (running) {
       running.stop = 'quit';
-      running.child?.kill();
+      if (running.child) letGo(running.child);
       running.preparing?.abort();
       if (running.tmp) removeQuietly(running.tmp);
     }

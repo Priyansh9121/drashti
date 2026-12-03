@@ -1064,7 +1064,14 @@ if (OWN_WINDOWS.includes(pageOf(here))) {
         animation.pending === true
       ) {
         const at = animation.currentTime;
-        animation.currentTime = at;
+        // A seek Web Animations refuses (a TypeError: an unresolved time where one is resolved) ends that seek alone:
+        // that clock's pause commits at its next drawn frame, as before P1, and every other clock, the transitions
+        // and the band sweep go on (U16, the hardening note on bbee4a848).
+        try {
+          animation.currentTime = at;
+        } catch {
+          // Nothing more to do for that clock.
+        }
       }
     }
     if (sweep) {
