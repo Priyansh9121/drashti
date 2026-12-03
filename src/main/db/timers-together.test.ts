@@ -55,7 +55,12 @@ describe('a timer and its look, kept together or not at all (pairsafe27 SHOULD-2
     const id = repo.create({ ...fields, look });
     refuseLooks(db);
     expect(() =>
-      repo.update(id, { ...fields, name: 'Renamed placeholder', durationMs: 60_000, look: { ...look, place: 'full' } }),
+      repo.update(id, {
+        ...fields,
+        name: 'Renamed placeholder',
+        durationMs: 60_000,
+        look: { ...look, place: 'full' },
+      }),
     ).toThrow(/looks refused/);
     expect(rows(db)).toEqual([{ id, name: 'Placeholder activity', duration_ms: 300_000 }]);
     expect(repo.list()).toEqual([{ id, ...fields, durationMs: 300_000, look }]);
@@ -75,8 +80,12 @@ describe('a timer and its look, kept together or not at all (pairsafe27 SHOULD-2
     const db = openDatabase(':memory:');
     const repo = new TimerRepo(db);
     const id = repo.create({ ...fields, look });
-    expect(repo.update(id, { ...fields, name: 'Renamed placeholder', look: { ...look, place: 'full' } })).toBe(true);
-    expect(repo.list()).toEqual([{ id, ...fields, name: 'Renamed placeholder', look: { ...look, place: 'full' } }]);
+    expect(
+      repo.update(id, { ...fields, name: 'Renamed placeholder', look: { ...look, place: 'full' } }),
+    ).toBe(true);
+    expect(repo.list()).toEqual([
+      { id, ...fields, name: 'Renamed placeholder', look: { ...look, place: 'full' } },
+    ]);
     expect(repo.remove(id)).toBe(true);
     expect(repo.list()).toEqual([]);
     expect(db.prepare('SELECT value FROM app_meta WHERE key = ?').get(LOOKS_KEY)).toEqual({ value: '{}' });
