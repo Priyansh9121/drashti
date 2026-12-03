@@ -257,6 +257,24 @@ describe('a node keeps its pairing on disk: Main’s screens only when changed, 
     s.flush();
     expect(written).toHaveLength(1);
   });
+
+  it('a write a second later that fails waits: tried again at quit, never after unpairing (F16)', () => {
+    const s = failing(pairing(screen(1920)), (attempt) => attempt === 1);
+    s.screens(pairing(screen(1921)));
+    vi.advanceTimersByTime(1000);
+    expect(written).toEqual([]);
+    expect(warned).toEqual(['Node: Main’s screens could not be kept on disk (EIO)']);
+    s.flush();
+    expect(written).toEqual([keptPairing(pairing(screen(1921)))]);
+
+    written = [];
+    const u = failing(pairing(screen(1920)), (attempt) => attempt === 1);
+    u.screens(pairing(screen(1921)));
+    vi.advanceTimersByTime(1000);
+    u.forget();
+    u.flush();
+    expect(written).toEqual([]);
+  });
 });
 
 describe('the node keeps its pairing through it', () => {
