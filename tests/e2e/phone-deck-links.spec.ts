@@ -1,4 +1,4 @@
-import { expect, type Page, test } from '@playwright/test';
+import { type ElectronApplication, expect, type Page, test } from '@playwright/test';
 import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -93,14 +93,23 @@ async function sentDeck(dir: string, media: DeckMediaFiles, notes: string): Prom
   ]);
 }
 
-/** The media item a deck's first slide's video is, as the library lists it. */
-async function linkedVideo(win: Page, presentationId: string) {
-  return win.evaluate(async (id) => {
-    const d = (globalThis as PageGlobals).drashti;
-    const doc = await d.library.getPresentation(id);
-    const mediaId = doc?.groups[0]?.slides[0]?.slide.deck?.media[0]?.mediaId ?? '';
-    return (await d.library.listMedia()).find((m) => m.id === mediaId) ?? null;
+/**
+ * A deck's first slide's video: its kind, and how the main process answers for its file by its id, as the windows load
+ * it (200: its file is in the library; 404: it is missing). Not from the Media list: a deck's media are the deck's,
+ * left out of that list once their file is in (source 'drashti', media-store.ts), so only a missing one is listed.
+ */
+async function linkedVideo(app: ElectronApplication, win: Page, presentationId: string) {
+  const video = await win.evaluate(async (id) => {
+    const doc = await (globalThis as PageGlobals).drashti.library.getPresentation(id);
+    const first = doc?.groups[0]?.slides[0]?.slide.deck?.media[0];
+    return first ? { kind: first.kind, mediaId: first.mediaId } : null;
   }, presentationId);
+  if (!video) return null;
+  const status = await app.evaluate(
+    async ({ net }, url) => (await net.fetch(url, { method: 'HEAD' })).status,
+    `drashti-media://media/${video.mediaId}`,
+  );
+  return { kind: video.kind, status };
 }
 
 test('a deck a phone sent links to nothing, a video beside it in the phones’ folder staying out; the same deck from a folder here brings it in; both still import with a hyperlink, an add-in, a control and an OLE object', async () => {
@@ -121,9 +130,9 @@ test('a deck a phone sent links to nothing, a video beside it in the phones’ f
     writeFileSync(sent, deck);
     const [sentId = ''] = await importAndGetIds(win, [sent]);
     expect(sentId, 'the phone’s deck imports').not.toBe('');
-    expect(await linkedVideo(win, sentId), 'the video beside it stays out').toMatchObject({
+    expect(await linkedVideo(app, win, sentId), 'the video beside it stays out').toEqual({
       kind: 'video',
-      missing: true,
+      status: 404,
     });
 
     // The same deck and video in a folder of this computer's own: the video comes in.
@@ -134,9 +143,9 @@ test('a deck a phone sent links to nothing, a video beside it in the phones’ f
     const [hereId = ''] = await importAndGetIds(win, [here]);
     expect(hereId, 'the deck here imports').not.toBe('');
     expect(hereId, 'the deck here comes in as its own, not as the phone’s').not.toBe(sentId);
-    expect(await linkedVideo(win, hereId), 'the video beside it comes in').toMatchObject({
+    expect(await linkedVideo(app, win, hereId), 'the video beside it comes in').toEqual({
       kind: 'video',
-      missing: false,
+      status: 200,
     });
   } finally {
     await app.close();
