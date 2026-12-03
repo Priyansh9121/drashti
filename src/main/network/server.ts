@@ -512,13 +512,14 @@ export class NetworkServer {
     );
     server.on('connection', (socket) => {
       const key = socketSeat(socket);
-      if (!this.sockets.add(key, socket.remoteAddress ?? '', () => socket.destroy())) {
+      const close = () => socket.destroy();
+      if (!this.sockets.add(key, socket.remoteAddress ?? '', close)) {
         socket.destroy();
         return;
       }
+      // Its own place only: a new connection from the same peer port may hold the key by now (858-B).
       socket.once('close', () => {
-        this.sockets.remove(key);
-        this.socketDevices.delete(key);
+        if (this.sockets.remove(key, close)) this.socketDevices.delete(key);
       });
     });
     const wss = new WebSocketServer({ noServer: true, maxPayload: MAX_FEED_MESSAGE, clientTracking: false });
@@ -1089,11 +1090,12 @@ export class NetworkServer {
       return;
     }
     const address = req.socket.remoteAddress ?? '';
-    if (!this.wss || !this.feeds.add(socket, address, () => socket.destroy())) {
+    const close = () => socket.destroy();
+    if (!this.wss || !this.feeds.add(socket, address, close)) {
       refuse(503, 'Service Unavailable');
       return;
     }
-    socket.once('close', () => this.feeds.remove(socket));
+    socket.once('close', () => this.feeds.remove(socket, close));
     this.wss.handleUpgrade(req, socket, head, (ws) => {
       this.onConnection(ws, address, socket, socketSeat(req.socket));
     });

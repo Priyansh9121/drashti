@@ -333,13 +333,14 @@ export class LinkServer {
     server.on('connection', (socket: Socket) => {
       const key = socketSeat(socket);
       const address = plainAddress(socket.remoteAddress ?? '');
-      if (!this.sockets.add(key, isLoopback(address) ? key : address, () => socket.destroy())) {
+      const close = () => socket.destroy();
+      if (!this.sockets.add(key, isLoopback(address) ? key : address, close)) {
         socket.destroy();
         return;
       }
+      // Its own place only: a new connection from the same peer port may hold the key by now (858-B).
       socket.once('close', () => {
-        this.sockets.remove(key);
-        this.socketNodes.delete(key);
+        if (this.sockets.remove(key, close)) this.socketNodes.delete(key);
       });
     });
     const wss = new WebSocketServer({ noServer: true, maxPayload: MAX_FEED_MESSAGE, clientTracking: false });
@@ -714,11 +715,12 @@ export class LinkServer {
       return;
     }
     const seat = socketSeat(req.socket);
-    if (!this.feeds.add(socket, isLoopback(address) ? seat : address, () => socket.destroy())) {
+    const close = () => socket.destroy();
+    if (!this.feeds.add(socket, isLoopback(address) ? seat : address, close)) {
       refuse(503, 'Service Unavailable');
       return;
     }
-    socket.once('close', () => this.feeds.remove(socket));
+    socket.once('close', () => this.feeds.remove(socket, close));
     wss.handleUpgrade(req, socket, head, (ws) => {
       this.onConnection(ws, address, socket, seat);
     });
