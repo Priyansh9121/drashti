@@ -37,6 +37,9 @@ export function cueGaveUp(cueId: string): void {
 /** Whether this page's cued picture `cueId` has started at Go. */
 export const isCueStarted = (cueId: string): boolean => signs.rate.has(cueId);
 
+/** Whether this page's cued picture `cueId` has shown its first moving frame after its start at Go (golive). */
+export const isCueShown = (cueId: string): boolean => signs.shown.has(cueId);
+
 function tell(sign: CueStartSign, cueId: string): void {
   signs[sign].add(cueId);
   const runs = waiting[sign].get(cueId);

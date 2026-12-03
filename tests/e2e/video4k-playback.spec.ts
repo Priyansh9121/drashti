@@ -15,7 +15,8 @@ import {
   setUpScreen,
 } from './helpers';
 import { testFfmpeg } from './stream-helpers';
-import { audioPage, backgroundTiming, dispatch, type Timing } from './time-bar-helpers';
+import { audioPage, backgroundTiming, dispatch, snapshot, type Timing } from './time-bar-helpers';
+import { cueReady } from './video-cue-helpers';
 
 /*
  * Owner item 6 (successor scope, video4k): a downloaded 4K or larger-than-1080p video lags in Drashti. This spec
@@ -28,7 +29,9 @@ import { audioPage, backgroundTiming, dispatch, type Timing } from './time-bar-h
  * library, put up as the background (looping), and measured for MEASURE_MS:
  * - `live-only`: no screen set up, so the operator window's LIVE preview is the only place it plays;
  * - `screen+live`: one screen in a window on a pretend display, and LIVE beside it (both play it, as at a sabha; from
- *   s60-video4k2 LIVE's copy of a 2160p clip is held still there, `held`, and the screen decodes it alone).
+ *   s60-video4k2 LIVE's copy of a 2160p clip is held still there, `held`, and the screen decodes it alone);
+ * - `cue+go` (B1): with that screen up, the H.264 and HEVC 2160p clips put up with Cue then Go. This row is a check,
+ *   not a measurement: LIVE's copy is held still once its start at Go was shown, as one put up directly.
  * In every page that plays it: the decoder Chromium chose (CDP Media: kVideoDecoderName, kIsPlatformVideoDecoder),
  * the frames presented against the frame rate (requestVideoFrameCallback), getVideoPlaybackQuality's decoded and
  * dropped frames, the longest wait for a new frame and the time frozen, how far the media time moved against the clock,
@@ -793,6 +796,33 @@ test('4K and larger-than-1080p video: decoders, frames and the operator window, 
     if (!screen) throw new Error('no screen');
     await outputReady(screen);
     await run('screen+live', screen);
+    // B1: a cued picture is LIVE's own until its start at Go was shown on the page (still-copy.ts cueStillPending);
+    // then it is held as one put up directly, and the screen alone decodes it. Before, a cued 4K decoded in LIVE
+    // beside the screen for its whole length.
+    const cued = clips.filter(({ clip }) => clip.key === 'h264-2160p30' || clip.key === 'hevc-2160p30');
+    for (const { clip, id } of cued) {
+      expect((await dispatch(win, { type: 'cueVideo', mediaId: id })).ok).toBe(true);
+      await cueReady(win);
+      const cue = (await snapshot(win)).videoCue;
+      if (!cue) throw new Error('No video cue');
+      expect((await dispatch(win, { type: 'goVideoCue', cueId: cue.id })).ok).toBe(true);
+      const screenPlays = await playing(screen, SCREEN_VIDEO(id));
+      // LIVE's cued picture itself, by its cue.
+      const live = win.locator(`${LIVE_VIDEO(id)}[data-cue-id="${cue.id}"]`);
+      let held = true;
+      try {
+        await expect(live).toHaveAttribute('data-held-still', 'true', { timeout: 10_000 });
+      } catch {
+        held = false;
+      }
+      console.log(
+        `VIDEO4K ${JSON.stringify({ kind: 'case', config: 'cue+go', key: clip.key, screenPlays, held })}`,
+      );
+      expect(screenPlays, `${clip.key}: the screen plays it`).toBe(true);
+      expect(held, `${clip.key}: LIVE holds it still once its start at Go was shown`).toBe(true);
+      expect((await dispatch(win, { type: 'clearLayer', layer: 'background' })).ok).toBe(true);
+      await expect(win.locator(LIVE_VIDEO(id))).toHaveCount(0, { timeout: 15_000 });
+    }
     await operator.session.detach();
   } finally {
     await app.close();

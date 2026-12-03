@@ -1,4 +1,5 @@
 import type { ScreenRole, ScreensSnapshot } from '../../../shared/screens';
+import { isCueShown } from './cue-started';
 
 /*
  * One full decode of a large picture, not two (s60-video4k2, owner item 6's follow-up, n-video4k.md line 29): every
@@ -48,9 +49,19 @@ export function setScreenShowingHere(on: boolean): void {
 }
 
 /**
+ * Whether a background put up by cue `cueId` is still a cued picture to holdsStill (B1, backlog27 V01): until its
+ * start at Go has been shown on this page (render/cue-started.ts, its 'shown' sign). LIVE's cued picture says when it
+ * started at Go (QA23-CUELIVE-1), so it plays until then. Once shown, the window's Go work has run, and the copy is
+ * held like one put up directly: a 4K started with Cue then Go is no longer a second decode for its whole length. A
+ * start never shown (its wait gave up) stays a cued picture and plays, as before. No cue: false.
+ */
+export const cueStillPending = (cueId: string | undefined): boolean =>
+  cueId !== undefined && !isCueShown(cueId);
+
+/**
  * Whether an operator window preview's copy of a background video (LIVE, a Screens card: `preview`) is held still now:
- * a picture of 3840 × 2160 pixels or more (`width`, `height`: the element's own), not a cued video (LIVE's cued picture
- * says when it started at Go, QA23-CUELIVE-1), while one of this computer's screens shows it: a screen here is up and
+ * a picture of 3840 × 2160 pixels or more (`width`, `height`: the element's own), not a cued video until its start was
+ * shown (`cued`: cueStillPending), while one of this computer's screens shows it: a screen here is up and
  * the show's own background is this file (`onScreens`: the engine's, so never a practice show's that only LIVE draws).
  * Every other copy and every screen play as before.
  *
