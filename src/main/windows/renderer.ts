@@ -3,24 +3,10 @@ import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { assignIpcPage } from '../security/ipc-authority';
 import { packaged, sw } from '../switches';
+import type { BridgePage } from '../../shared/bridge-page';
 
-export type RendererPage =
-  | 'index'
-  | 'output'
-  | 'audio'
-  | 'gallery'
-  | 'stream'
-  | 'stream-sound'
-  | 'node'
-  | 'pdf'
-  | 'pdf-export'
-  | 'sharpen'
-  | 'display-copy'
-  | 'zoom'
-  | 'lock'
-  | 'access-list'
-  | 'lower-thirds'
-  | 'slide-editor';
+/** The pages a window shows: the one list in shared/bridge-page.ts (U24), not a list of its own. */
+export type RendererPage = BridgePage;
 
 export const rendererDir = (): string => join(__dirname, '../renderer');
 export const devServerUrl = (): string | undefined =>

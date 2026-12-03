@@ -2,6 +2,7 @@ import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { dirname, join, relative, resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { PAGE_GROUPS, pageOf } from '../../preload/page-groups';
+import { PAGES } from '../../shared/bridge-page';
 
 /*
  * Where a window's page is told from its address (alpha.27 A02, arch-audit P2): src/shared/bridge-page.ts,
@@ -24,10 +25,10 @@ function productionFiles(folder: string): string[] {
 
 /**
  * What a file imports, by the name it gives: `from` (an import or re-export), `import(…)`, a bare
- * `import '…'` and `require(…)` (`import x = require(…)` too). A path built at run time (join(),
- * require.resolve()) is not one.
+ * `import '…'` and `require(…)` (`import x = require(…)` too), quoted or a template literal (U24). A path built at
+ * run time (join(), require.resolve(), a template that starts with `${…}`) is not one.
  */
-const SPECIFIER = /(?:\bfrom\s*|\bimport\s*(?:\(\s*)?|\brequire\s*\(\s*)['"]([^'"]+)['"]/gu;
+const SPECIFIER = /(?:\bfrom\s*|\bimport\s*(?:\(\s*)?|\brequire\s*\(\s*)['"`]([^'"`]+)['"`]/gu;
 const PRELOAD = join(SRC, 'preload');
 
 /**
@@ -95,5 +96,37 @@ describe('the page parser’s home (alpha.27 A02)', () => {
     expect(pageOf('file:///x/out/renderer/')).toBe('index');
     for (const name of ['constructor', '__proto__', 'hasOwnProperty', 'toString', 'remote', 'Index', 'x.htm'])
       expect(pageOf(`file:///x/out/renderer/${name}.html`), name).toBeNull();
+  });
+  it('lists the pages once: BridgePage is the exported PAGES list, and PAGE_GROUPS has exactly its pages (U24)', () => {
+    const shared = source('shared', 'bridge-page.ts');
+    expect(shared).toMatch(/\bexport type BridgePage = \(typeof PAGES\)\[number\];/u);
+    expect(shared).not.toMatch(/\btype\s+BridgePage\s*=\s*\|/u);
+    expect(new Set(PAGES).size).toBe(PAGES.length);
+    expect(Object.keys(PAGE_GROUPS).sort()).toEqual([...PAGES].sort());
+    for (const page of PAGES) expect(pageOf(`file:///x/out/renderer/${page}.html`), page).toBe(page);
+  });
+
+  it('is the main process’s list of pages too: RendererPage is BridgePage, not a third list (U24)', () => {
+    const renderer = source('main', 'windows', 'renderer.ts');
+    expect(renderer).toContain("import type { BridgePage } from '../../shared/bridge-page';");
+    expect(renderer).toMatch(/\bexport type RendererPage = BridgePage;/u);
+    expect(renderer).not.toMatch(/\btype\s+RendererPage\s*=\s*\|/u);
+  });
+
+  it('sees a template literal too: import(`…`) and require(`…`) of the preload (U24, ui1 gap-1)', () => {
+    const lock = join(SRC, 'main', 'access', 'locked-requests.ts');
+    for (const line of [
+      'const groups = await import(`../../preload/page-groups`);',
+      'const groups = require(`../../preload/page-groups`);',
+      // A name built inside the preload's folder still names it: fail loudly.
+      'const groups = await import(`../../preload/${name}`);',
+    ])
+      expect(reachesPreload(lock, line), line).toBe(true);
+    for (const line of [
+      'const groups = await import(`../../shared/bridge-page`);',
+      // Built from the start: a path made at run time, as join() is.
+      'const groups = await import(`${base}/page-groups`);',
+    ])
+      expect(reachesPreload(lock, line), line).toBe(false);
   });
 });

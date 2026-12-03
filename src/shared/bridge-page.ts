@@ -1,39 +1,29 @@
-export type BridgePage =
-  | 'index'
-  | 'output'
-  | 'audio'
-  | 'stream'
-  | 'stream-sound'
-  | 'node'
-  | 'pdf'
-  | 'pdf-export'
-  | 'sharpen'
-  | 'display-copy'
-  | 'gallery'
-  | 'zoom'
-  | 'lock'
-  | 'access-list'
-  | 'lower-thirds'
-  | 'slide-editor';
+/**
+ * Every page a window shows, listed once (U24, from ui1's pages review): BridgePage, pageOf, the preload's PAGE_GROUPS
+ * (a Record over BridgePage) and the main process's RendererPage all come from it.
+ */
+export const PAGES = [
+  'index',
+  'output',
+  'audio',
+  'stream',
+  'stream-sound',
+  'node',
+  'pdf',
+  'pdf-export',
+  'sharpen',
+  'display-copy',
+  'gallery',
+  'zoom',
+  'lock',
+  'access-list',
+  'lower-thirds',
+  'slide-editor',
+] as const;
 
-const PAGES: Record<BridgePage, true> = {
-  index: true,
-  output: true,
-  audio: true,
-  stream: true,
-  'stream-sound': true,
-  node: true,
-  pdf: true,
-  'pdf-export': true,
-  sharpen: true,
-  'display-copy': true,
-  gallery: true,
-  zoom: true,
-  lock: true,
-  'access-list': true,
-  'lower-thirds': true,
-  'slide-editor': true,
-};
+export type BridgePage = (typeof PAGES)[number];
+
+const KNOWN: ReadonlySet<string> = new Set(PAGES);
 
 /** The page a window shows, from its address (its file's name; Vite's root is the operator's), or null. */
 export function pageOf(href: string): BridgePage | null {
@@ -44,5 +34,5 @@ export function pageOf(href: string): BridgePage | null {
     return null;
   }
   const page = name === '' ? 'index' : name.replace(/\.html$/u, '');
-  return Object.hasOwn(PAGES, page) ? (page as BridgePage) : null;
+  return KNOWN.has(page) ? (page as BridgePage) : null;
 }
