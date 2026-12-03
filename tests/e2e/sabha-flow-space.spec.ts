@@ -1,5 +1,6 @@
 import type { Locator, Page } from '@playwright/test';
 import { expect, test } from '@playwright/test';
+import { helpOn } from './help';
 import type { PageGlobals } from './helpers';
 import { launchApp, operatorPage, operatorReady, relaunchApp } from './helpers';
 import { SCAN, writeFlows } from './sabha-flow-fixtures';
@@ -11,10 +12,11 @@ import { CI_WINDOW, sizeOperatorWindow } from './window-size';
  * flow creates a new space in just the left side, like clicking library opens a new GUI"). Its button sits beside
  * Library at the top of the left column; pressed, its space lies over the playlists, folders and wallpapers, exactly
  * where the library opens, under its own heading, and both buttons are gone (the lead's 22:28 ruling). Close or Esc
- * shuts it, the keyboard back on its button; Esc in the PDF page's Zoom box puts the zoom back first. One space at a
- * time: every way into the library (Cmd+F here) shuts it. Whether it was open is remembered on this computer. Simple
- * Mode, when Sabha flow is chosen there, has its button alone. A PDF dropped on the shut button opens the space and is
- * the running order: sabha-flow-drop.spec.ts's first test, at its end.
+ * shuts it, the keyboard back on its button; Esc in the PDF page's Zoom box puts the zoom back first, and Esc in its
+ * What is this? card shuts the card alone (the last test). One space at a time: every way into the library (Cmd+F here)
+ * shuts it. Whether it was open is remembered on this computer. Simple Mode, when Sabha flow is chosen there, has its
+ * button alone. A PDF dropped on the shut button opens the space and is the running order: sabha-flow-drop.spec.ts's
+ * first test, at its end.
  */
 
 /** Whether the keyboard is in this element. */
@@ -207,5 +209,33 @@ test('Simple Mode with Sabha flow chosen: its button alone at the top of the lef
   await setMode('simple');
   await expect(space).toHaveCount(0);
   await expect(button).toBeVisible();
+  await app.close();
+});
+
+// The What is this? card is drawn through a portal, but React carries its keys up the React tree, so its Esc reaches
+// the space's own Esc too, already prevented: only that keeps the space open (the lead's 08:58 on flowspace27's f3).
+test('Esc in the Sabha flow’s What is this? card shuts the card alone: the space stays open, the keyboard back on its ?', async () => {
+  test.setTimeout(120_000);
+  const { app } = await launchApp();
+  const win = await operatorPage(app);
+  await operatorReady(win);
+  await sizeOperatorWindow(app, win, CI_WINDOW);
+  // Pro Mode, with Help on: Simple Mode has no ?, and Help is off at a first start.
+  await helpOn(win);
+  const { space, button } = parts(win);
+  await button.click();
+  const heading = space.getByRole('heading', { name: 'Sabha flow', exact: true });
+  await expect(heading).toBeVisible();
+
+  const ask = space.getByTestId('what-is-this-sabhaflow');
+  await ask.click();
+  const card = win.getByTestId('what-is-this');
+  await expect(card).toBeVisible();
+  await expect(card.getByRole('button', { name: 'Got it', exact: true })).toBeFocused();
+  await win.keyboard.press('Escape');
+  await expect(card).toHaveCount(0);
+  await expect(heading, 'the space still open after the card’s Esc').toBeVisible();
+  await expect(space.getByRole('button', { name: 'Close', exact: true })).toBeVisible();
+  await expect(ask).toBeFocused();
   await app.close();
 });
