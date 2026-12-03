@@ -291,6 +291,17 @@ describe('a node keeps its pairing on disk: Main’s screens only when changed, 
     vi.advanceTimersByTime(1000);
     expect(warned).toHaveLength(2);
   });
+
+  it('a pairing written at once that lands also ends the failing run: the next failure is said (F13)', () => {
+    const s = failing(pairing(screen(1920)), (attempt) => attempt !== 2);
+    s.screens(pairing(screen(1921)));
+    vi.advanceTimersByTime(1000);
+    s.now(pairing(screen(1922)));
+    s.screens(pairing(screen(1923)));
+    vi.advanceTimersByTime(1000);
+    expect(written).toEqual([keptPairing(pairing(screen(1922)))]);
+    expect(warned).toHaveLength(2);
+  });
 });
 
 describe('the node keeps its pairing through it', () => {

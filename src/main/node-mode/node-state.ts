@@ -145,6 +145,8 @@ export class PairingSaver {
   private timer: NodeJS.Timeout | null = null;
   private waiting: NodeFile | null = null;
   private kept: string | null;
+  /** A write has failed and none has landed since: the log has said so once (F13). */
+  private failing = false;
 
   constructor(
     private readonly o: {
@@ -174,6 +176,7 @@ export class PairingSaver {
       throw error;
     }
     this.kept = keptPairing(state);
+    this.failing = false;
   }
 
   /** Main's screens: nothing when what is kept would not change; else the last, at most once a second. */
@@ -196,8 +199,9 @@ export class PairingSaver {
   }
 
   /**
-   * What waits, written now (a second after a change, and at quit). Never throws: a failure is logged, and what it
-   * tried waits again, for the next change's write or the quit's (F16).
+   * What waits, written now (a second after a change, and at quit). Never throws: a failure is logged, once until a
+   * write lands again (a failing disk during a drag, F13), and what it tried waits again, for the next change's write or
+   * the quit's (F16).
    */
   flush(): void {
     const state = this.waiting;
@@ -206,8 +210,11 @@ export class PairingSaver {
     try {
       this.o.store.write(state);
       this.kept = keptPairing(state);
+      this.failing = false;
     } catch (error) {
       this.waiting = state;
+      if (this.failing) return;
+      this.failing = true;
       const code =
         error instanceof Error && 'code' in error && typeof error.code === 'string' ? error.code : 'error';
       this.o.warn(`Node: Main’s screens could not be kept on disk (${code})`);
