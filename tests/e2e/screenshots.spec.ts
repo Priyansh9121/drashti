@@ -650,20 +650,30 @@ async function mkdirAndShot(page: Page, name: string) {
   await page.screenshot({ path: join(folder, `${name}.png`), scale: 'css', animations: 'disabled' });
 }
 
-/** The colour in the middle of a docs' picture as saved, as [r, g, b]: the page reads its PNG back. */
-function pictureMiddle(page: Page, name: string): Promise<number[]> {
+/**
+ * How much of a docs' picture as saved is not black, from 0 to 1: the page reads its PNG back at 32 × 18 and counts
+ * the pixels whose brightest channel is over `over`. 0 if the page cannot draw it.
+ */
+function pictureNotBlack(page: Page, name: string, over: number): Promise<number> {
   const png = readFileSync(join(folder, `${name}.png`)).toString('base64');
-  return page.evaluate(async (data) => {
-    const bytes = Uint8Array.from(atob(data), (c) => c.charCodeAt(0));
-    const picture = await createImageBitmap(new Blob([bytes], { type: 'image/png' }));
-    const c = document.createElement('canvas');
-    c.width = 32;
-    c.height = 18;
-    const g = c.getContext('2d');
-    if (!g) return [];
-    g.drawImage(picture, 0, 0, 32, 18);
-    return [...g.getImageData(16, 9, 1, 1).data.slice(0, 3)];
-  }, png);
+  return page.evaluate(
+    async ({ data, over }) => {
+      const bytes = Uint8Array.from(atob(data), (c) => c.charCodeAt(0));
+      const picture = await createImageBitmap(new Blob([bytes], { type: 'image/png' }));
+      const c = document.createElement('canvas');
+      c.width = 32;
+      c.height = 18;
+      const g = c.getContext('2d');
+      if (!g) return 0;
+      g.drawImage(picture, 0, 0, 32, 18);
+      const rgba = g.getImageData(0, 0, 32, 18).data;
+      let lit = 0;
+      for (let i = 0; i < rgba.length; i += 4)
+        if (Math.max(rgba[i] ?? 0, rgba[i + 1] ?? 0, rgba[i + 2] ?? 0) > over) lit++;
+      return lit / (32 * 18);
+    },
+    { data: png, over },
+  );
 }
 
 test('converting media: the Media tab during conversion and after it finishes', async () => {
@@ -2222,11 +2232,17 @@ test('Zoom: the window for Zoom with the stream’s picture (Session 48; Show a 
     })
     .toBeGreaterThan(NOT_BLACK);
   await mkdirAndShot(zoom, 'zoom-window');
-  // And the picture as saved: a page's screenshot can miss a video the page itself still plays.
+  // Kept with the test's results, so a red still has the picture: CI uploads docs/screenshots only when the run passes.
+  await test.info().attach('zoom-window.png', {
+    path: join(folder, 'zoom-window.png'),
+    contentType: 'image/png',
+  });
+  // And the picture as saved: a page's screenshot can miss a video the page itself still plays. At least half of it is
+  // not black (the committed one: about 85 %; its lower third is dark, so never all of it).
   expect(
-    brightest(await pictureMiddle(zoom, 'zoom-window')),
-    'the middle of zoom-window.png',
-  ).toBeGreaterThan(NOT_BLACK);
+    await pictureNotBlack(zoom, 'zoom-window', NOT_BLACK),
+    'the share of zoom-window.png that is not black',
+  ).toBeGreaterThanOrEqual(0.5);
   await app.evaluate(({ BrowserWindow }) => {
     BrowserWindow.getAllWindows()
       .find((w) => w.webContents.getURL().includes('zoom.html'))
