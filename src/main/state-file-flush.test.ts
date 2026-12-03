@@ -81,4 +81,30 @@ describe('a private state file is on the disk before it is moved into place (X08
     ]);
     expect(new NodeStore(dir).readShow()?.snapshot.rev).toBe(4);
   });
+
+  it('a save names only what differs from the usual, each alone: no flush, or its own name beside it (F11)', () => {
+    // Before (privfiles27 F11, D1 modes-deltas NIT-4), leaving the flush out meant naming the usual `.writing` too.
+    const saved = (save: () => void) => {
+      try {
+        save();
+        return 'saved';
+      } catch (error) {
+        return (error as NodeJS.ErrnoException).code ?? String(error);
+      }
+    };
+    const picture = join(dir, 'node-show.json');
+    const keys = join(dir, 'stream-keys.json');
+    expect(saved(() => writePrivateState(picture, words('placeholder', 'picture'), { flush: false }))).toBe(
+      'saved',
+    );
+    expect(
+      saved(() => writePrivateState(keys, words('placeholder', 'keys'), { beside: `${keys}.tmp` })),
+    ).toBe('saved');
+    expect(seen.writes).toEqual([
+      { file: `${picture}.writing`, options: { mode: 0o600, flag: 'wx', flush: false } },
+      { file: `${keys}.tmp`, options: { mode: 0o600, flag: 'wx', flush: true } },
+    ]);
+    expect(readFileSync(picture, 'utf8')).toBe(words('placeholder', 'picture'));
+    expect(readFileSync(keys, 'utf8')).toBe(words('placeholder', 'keys'));
+  });
 });

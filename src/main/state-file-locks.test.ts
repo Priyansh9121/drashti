@@ -219,7 +219,7 @@ describe('on Windows, a moment’s lock does not lose a private state save (code
 
   it('a save that leaves out the flush (the node’s last picture, written often) never waits: a lock stands', () => {
     const often = (text: string) => {
-      writePrivateState(file, text, beside, { flush: false });
+      writePrivateState(file, text, { beside, flush: false });
     };
     writeFileSync(file, words('old'));
     for (const code of HELD) {

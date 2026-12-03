@@ -119,7 +119,7 @@ export class StreamKeyStore {
   }
 
   private write(file: Omit<KeyFile, 'version'>): void {
-    writePrivateState(this.file, JSON.stringify({ version: 1, ...file }), `${this.file}.tmp`);
+    writePrivateState(this.file, JSON.stringify({ version: 1, ...file }), { beside: `${this.file}.tmp` });
   }
 
   /** Keys set (or removed: null) in one write; within a transaction, kept for it, the keys before left as they are. */

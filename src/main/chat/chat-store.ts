@@ -303,7 +303,7 @@ export class ChatStore {
     const temp = `${file}.quitting`;
     try {
       mkdirSync(dirname(file), { recursive: true });
-      writePrivateState(file, JSON.stringify(this.data), temp);
+      writePrivateState(file, JSON.stringify(this.data), { beside: temp });
     } catch (error) {
       this.deps.log('warn', `Chat: the day's chat could not be kept on disk (${codeOf(error)})`);
       try {
