@@ -33,7 +33,7 @@ import { PresentationList } from './PresentationList';
 export function SpaceButtons({ library, flow }: { library: boolean; flow: boolean }) {
   const libraryOpen = useLibraryTab((s) => s.open);
   const flowOpen = useFlowPanel((s) => s.open);
-  if ((!library && !flow) || (library && libraryOpen) || (flow && flowOpen)) return null;
+  if (!spaceButtonsShown({ library, flow }, { library: libraryOpen, flow: flowOpen })) return null;
   return (
     <div className="flex shrink-0 items-center gap-2 px-3 pt-2.5 pb-1">
       {library && <LibraryButton />}
@@ -41,6 +41,12 @@ export function SpaceButtons({ library, flow }: { library: boolean; flow: boolea
     </div>
   );
 }
+
+/** Whether the buttons show: the column has one (`has`), and none of its spaces is open. */
+export const spaceButtonsShown = (
+  has: { library: boolean; flow: boolean },
+  open: { library: boolean; flow: boolean },
+): boolean => (has.library || has.flow) && !(has.library && open.library) && !(has.flow && open.flow);
 
 /** The Library button: the way to open the library besides Cmd+F (Ctrl+F). */
 function LibraryButton() {

@@ -85,27 +85,28 @@ describe('Sabha flow and the library: one space at a time (flowspace27)', () => 
     expect(flow.useFlowPanel.getState()).toMatchObject({ open: true, asked: false });
   });
 
-  it('the Library and Sabha flow buttons are both gone while either space is open, and back as it closes', async () => {
+  it('the Library and Sabha flow buttons: both at the top while both spaces are shut, both gone while either is open', async () => {
     computer();
     // The buttons' tooltips bring ui/motion.ts, which waits for the page to load: it never does here.
     vi.stubGlobal('document', { readyState: 'loading' });
-    const { flow, library } = await stores();
-    const { SpaceButtons } = await import('../operator/LibrarySheet');
-    const buttons = (props: { library: boolean; flow: boolean }) =>
-      renderToStaticMarkup(createElement(SpaceButtons, props));
-    const both = { library: true, flow: true };
-    expect(buttons(both)).toContain('data-testid="library-button"');
-    expect(buttons(both)).toContain('data-testid="sabha-flow-button"');
-    flow.setFlowPanelOpen(true);
-    expect(buttons(both)).toBe('');
-    flow.setFlowPanelOpen(false);
-    library.openLibrary();
-    expect(buttons(both)).toBe('');
-    library.closeLibrary();
-    expect(buttons(both)).toContain('data-testid="sabha-flow-button"');
-    // Simple Mode has no library: its Sabha flow button alone, gone only while its own space is open.
-    library.openLibrary();
-    expect(buttons({ library: false, flow: true })).toContain('data-testid="sabha-flow-button"');
-    expect(buttons({ library: false, flow: true })).not.toContain('library-button');
+    const { SpaceButtons, spaceButtonsShown } = await import('../operator/LibrarySheet');
+    // Both shut (a static render reads the stores as they start): Pro Mode's two buttons, Simple Mode's one.
+    const pro = { library: true, flow: true };
+    const simple = { library: false, flow: true };
+    const html = renderToStaticMarkup(createElement(SpaceButtons, pro));
+    expect(html).toContain('data-testid="library-button"');
+    expect(html).toContain('data-testid="sabha-flow-button"');
+    const simpleHtml = renderToStaticMarkup(createElement(SpaceButtons, simple));
+    expect(simpleHtml).toContain('data-testid="sabha-flow-button"');
+    expect(simpleHtml).not.toContain('library-button');
+    // The rule: gone while either space is open (the lead's 22:28 ruling), back as it closes.
+    expect(spaceButtonsShown(pro, { library: false, flow: false })).toBe(true);
+    expect(spaceButtonsShown(pro, { library: false, flow: true })).toBe(false);
+    expect(spaceButtonsShown(pro, { library: true, flow: false })).toBe(false);
+    // Simple Mode has no library: its Sabha flow button is gone only while its own space is open.
+    expect(spaceButtonsShown(simple, { library: true, flow: false })).toBe(true);
+    expect(spaceButtonsShown(simple, { library: false, flow: true })).toBe(false);
+    // No buttons at all where neither is had (Simple Mode without Sabha flow chosen).
+    expect(spaceButtonsShown({ library: false, flow: false }, { library: false, flow: false })).toBe(false);
   });
 });
