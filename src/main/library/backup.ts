@@ -178,11 +178,19 @@ function itself(path: string) {
 }
 
 /**
+ * Where the copies' service makes a video's smaller copy (convert/proxy-service.ts), named here so a backup does not
+ * load that service; backup-proxy-work.test.ts holds the two together.
+ */
+const PROXY_WORK_DIR = 'video-proxy-work';
+
+/**
  * A media folder's folders that a backup leaves out: conversions going on (not the library's yet) and
  * pictures' sharpened copies (Session 26f: made again from the pictures after a restore), and (Session 54) files
  * phones are sending.
  */
 // Blurred copies (Session 55, Part 5) are left out as the sharpened ones are: each can be made again.
+// So is the folder a video's smaller copy is made in (S36): a half-made copy is not the library's, and a whole one is
+// put in the media folder's own folders, where it is backed up.
 const LEFT_OUT = new Set([
   CONVERTING_DIR,
   SHARPENED_DIR,
@@ -190,6 +198,7 @@ const LEFT_OUT = new Set([
   DISPLAY_DIR,
   UPLOADS_DIR,
   ORIGINALS_STAGING_DIR,
+  PROXY_WORK_DIR,
 ]);
 
 /**
