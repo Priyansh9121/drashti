@@ -141,6 +141,10 @@ export class ProxyService {
   private scope(entry: ProxyEntry): 'use' | 'again' | 'out' {
     const computer = this.deps.computer();
     const slow = slowComputer(computer);
+    // The lead's ruling on review3/video4k's N2 (N34): until this run is told which codecs it decodes in hardware (its
+    // first seconds), and for good when that could not be told, an entry kept with a codec verdict stays as an earlier
+    // run left it: a codec copy made then still plays, not the original decoded in software.
+    if (!slow && !computer.decodes && entry.gate) return 'use';
     const wanted = slow
       ? entry.oversized
       : entry.gate === undefined

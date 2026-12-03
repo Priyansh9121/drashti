@@ -254,6 +254,56 @@ describe('the fallback when the codec answer is not known', () => {
       expect(service.readyFor('source')).toEqual({ mediaId: 'copy', message: null });
     });
   });
+  it('keeps a codec copy an earlier run made in use until this run is told, and for good when it cannot be (the lead’s ruling on N2)', async () => {
+    const lib = library(VP9_4K(60));
+    const first = await codecCopyReady(lib);
+    first.close();
+    let decodes: DecodeAnswer | null = null;
+    const service = lib.open(() => fast(decodes));
+    // Before: left out until the hidden page answered (the 4K original played, decoded in software), Media info saying
+    // no copy was needed.
+    expect(state(service)).toMatchObject({ state: 'ready', readyMediaId: 'copy' });
+    expect(service.readyFor('source')).toEqual({ mediaId: 'copy', message: null });
+    // Nothing is checked or made while it is not known.
+    await new Promise((resolve) => setTimeout(resolve, 30));
+    expect(lib.queued).toHaveLength(1);
+    // Told, this run's rule decides, as before: VP9 power-efficient here (AV1 not), the original plays; VP9 not, the copy.
+    decodes = { 'vp9-8': true, 'av1-8': false };
+    expect(state(service)).toMatchObject({ state: 'not-needed', readyMediaId: 'source' });
+    expect(service.readyFor('source')).toEqual({ mediaId: 'source', message: null });
+    decodes = { 'vp9-8': false };
+    expect(service.readyFor('source')).toEqual({ mediaId: 'copy', message: null });
+  });
+  it('… but not a copy today’s rule made of a video no codec verdict covers (a 4K30): that is left out, as before', async () => {
+    const lib = library(VP9_4K(30));
+    const first = lib.open(() => TWO_CORES);
+    await vi.waitFor(() => {
+      expect(state(first)).toMatchObject({ state: 'preparing', required: true });
+    });
+    lib.finish();
+    await vi.waitFor(() => {
+      expect(first.readyFor('source')).toEqual({ mediaId: 'copy', message: null });
+    });
+    first.close();
+    expect(keptOf(lib.kept()).get('source')).toMatchObject({ readyId: 'copy', gate: null });
+    const service = lib.open(() => fast(null));
+    expect(state(service)).toMatchObject({ state: 'not-needed', readyMediaId: 'source' });
+    expect(service.readyFor('source')).toEqual({ mediaId: 'source', message: null });
+  });
+  it('… and a slow run still checks again a video an earlier run’s answer left without a copy, as today’s rule does', async () => {
+    const lib = library(VP9_4K(60));
+    const first = lib.open(() => fast({ 'vp9-8': true, 'av1-8': false }));
+    await vi.waitFor(() => {
+      expect(state(first)).toMatchObject({ state: 'not-needed' });
+    });
+    first.close();
+    expect(keptOf(lib.kept()).get('source')).toMatchObject({ readyId: 'source', gate: 'vp9-8' });
+    const slowRun = lib.open(() => TWO_CORES);
+    await vi.waitFor(() => {
+      expect(state(slowRun)).toMatchObject({ state: 'preparing', required: true });
+    });
+    expect(slowRun.readyFor('source').mediaId).toBeNull();
+  });
 });
 
 describe('a later run with another answer', () => {
