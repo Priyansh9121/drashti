@@ -1,4 +1,4 @@
-import type { ElectronApplication, Page } from '@playwright/test';
+import type { ElectronApplication, Locator, Page } from '@playwright/test';
 import { expect, test } from '@playwright/test';
 import { settled } from './a11y';
 import {
@@ -281,6 +281,255 @@ function geometry(win: Page) {
   );
 }
 
+// ---- G4MAC 1 PX PROBE: CI-only diagnostic, NEVER MERGED --------------------------------------------------------------
+// On playlist-tree only, from just before the track click to the end of the jump's check, it records: every scroll
+// write made from script on the list (scrollTop =, scrollTo, scroll, scrollBy) or inside it (scrollIntoView, focus),
+// each with its caller's stack; every scroll, scrollend, pointer, mouse, wheel and focus event on the list; long
+// animation frames; and the list's geometry. The test's own checked jump must appear in it as a WRITE (a positive
+// control). On a failed jump it then runs E1 (jump again), E3 (script moves it to 179, then jumps) and
+// E2 (the wheel to the top, then as E3), and adds everything to the failure. Passing jumps at 1024 x 645 normal (the
+// failing step, and the same step under the next look) print one [g4probe] line with E3 only (a jump from 0 to 0 moves
+// nothing, so E1 says nothing there). E3 may leave the list at 1 px; the thumb drag after it only needs scrollTop > 0.
+interface G4Probe {
+  phase: string;
+  log: string[];
+  loaf: string[];
+  moves: number;
+  active: boolean;
+  restore: () => void;
+}
+type G4Globals = typeof globalThis & { g4probe?: G4Probe };
+const G4_PASS_LINES = /^follow\/(light|dark) 1024x645 normal$/u;
+
+async function g4Start(list: Locator): Promise<void> {
+  await list.evaluate((el) => {
+    const g = globalThis as G4Globals;
+    g.g4probe?.restore();
+    const t0 = performance.now();
+    const ms = () => String(Math.round((performance.now() - t0) * 10) / 10);
+    const p: G4Probe = {
+      phase: 'track',
+      log: [],
+      loaf: [],
+      moves: 0,
+      active: true,
+      restore: () => undefined,
+    };
+    const short = (s: string) =>
+      s
+        .trim()
+        .replace(/^at /u, '')
+        .replace(/[a-z-]+:\/\/[^\s)]*\/([^/\s)]+)/gu, '$1');
+    const note = (what: string) => {
+      if (!p.active) return;
+      const stack = (new Error().stack ?? '').split('\n').slice(2, 9).map(short);
+      p.log.push(`${ms()} [${p.phase}] WRITE ${what} @ ${stack.join(' < ')}`);
+    };
+    const named = (n: Element | null) =>
+      n
+        ? `${n.tagName.toLowerCase()}${n.getAttribute('data-testid') ? `#${n.getAttribute('data-testid') ?? ''}` : ''}${n.getAttribute('aria-label') ? `[${n.getAttribute('aria-label') ?? ''}]` : ''}`
+        : 'none';
+    const restores: (() => void)[] = [];
+    const proto = Element.prototype as unknown as Record<string, ((...a: unknown[]) => unknown) | undefined>;
+    for (const name of ['scrollTo', 'scroll', 'scrollBy', 'scrollIntoView', 'scrollIntoViewIfNeeded']) {
+      const was = proto[name];
+      if (typeof was !== 'function') continue;
+      const inside = name.startsWith('scrollInto');
+      proto[name] = function (this: Element, ...args: unknown[]) {
+        if (inside ? el.contains(this) : this === el)
+          note(`${name}(${JSON.stringify(args)}) on ${named(this)}`);
+        return was.apply(this, args);
+      };
+      restores.push(() => {
+        proto[name] = was;
+      });
+    }
+    // scrollTop on this list itself: an own accessor that hands every read and write to Element's own.
+    Object.defineProperty(el, 'scrollTop', {
+      configurable: true,
+      get: () => Reflect.get(Element.prototype, 'scrollTop', el),
+      set: (v: number) => {
+        note(`scrollTop = ${String(v)}`);
+        Reflect.set(Element.prototype, 'scrollTop', v, el);
+      },
+    });
+    restores.push(() => {
+      Reflect.deleteProperty(el, 'scrollTop');
+    });
+    const html = HTMLElement.prototype as unknown as Record<
+      string,
+      ((this: HTMLElement, options?: FocusOptions) => void) | undefined
+    >;
+    const focus = html['focus'];
+    if (typeof focus === 'function') {
+      html['focus'] = function (this: HTMLElement, options?: FocusOptions) {
+        if (el.contains(this)) note(`focus(${JSON.stringify(options ?? {})}) on ${named(this)}`);
+        focus.call(this, options);
+      };
+      restores.push(() => {
+        html['focus'] = focus;
+      });
+    }
+    const types = [
+      'scroll',
+      'scrollend',
+      'pointerdown',
+      'pointermove',
+      'pointerup',
+      'pointercancel',
+      'gotpointercapture',
+      'lostpointercapture',
+      'mousedown',
+      'mousemove',
+      'mouseup',
+      'click',
+      'wheel',
+      'focus',
+      'blur',
+    ];
+    const seen = (e: Event) => {
+      if (!p.active) return;
+      if (e.type === 'pointermove' || e.type === 'mousemove') {
+        p.moves++;
+        if (p.moves > 6) return;
+      }
+      const at =
+        e instanceof MouseEvent
+          ? ` ${String(e.clientX)},${String(e.clientY)} b${String(e.buttons)}${e.defaultPrevented ? ' prevented' : ''}`
+          : '';
+      const where = e.type === 'scroll' || e.type === 'scrollend' ? ` top=${String(el.scrollTop)}` : '';
+      p.log.push(`${ms()} [${p.phase}] ${e.type}${at}${where}`);
+    };
+    for (const type of types) el.addEventListener(type, seen, { capture: true, passive: true });
+    restores.push(() => {
+      for (const type of types) el.removeEventListener(type, seen, { capture: true });
+    });
+    try {
+      interface Loaf {
+        startTime: number;
+        duration: number;
+        scripts?: { invoker?: string; sourceFunctionName?: string; sourceURL?: string; duration?: number }[];
+      }
+      const observer = new PerformanceObserver((entries) => {
+        for (const entry of entries.getEntries() as unknown as Loaf[]) {
+          if (!p.active || p.loaf.length >= 40) return;
+          const s = [...(entry.scripts ?? [])].sort((a, b) => (b.duration ?? 0) - (a.duration ?? 0))[0];
+          const who = s
+            ? ` ${s.invoker ?? ''} ${s.sourceFunctionName ?? ''} ${(s.sourceURL ?? '').split('/').pop() ?? ''}`
+            : '';
+          p.loaf.push(
+            `${String(Math.round(entry.startTime - t0))}+${String(Math.round(entry.duration))}${who}`,
+          );
+        }
+      });
+      observer.observe({ type: 'long-animation-frame', buffered: false });
+      restores.push(() => {
+        observer.disconnect();
+      });
+    } catch {
+      p.loaf.push('(no long-animation-frame)');
+    }
+    const h = (el as HTMLElement).clientHeight;
+    p.log.push(
+      `0 [start] dpr=${String(devicePixelRatio)} clientHeight=${String(h)} (mod 8: ${String(h % 8)}) scrollHeight=${String(el.scrollHeight)} page=0.875*h=${String(0.875 * h)} top=${String(el.scrollTop)} overflowAnchor=${getComputedStyle(el).overflowAnchor} active=${named(document.activeElement)} capture1=${String(el.hasPointerCapture(1))}`,
+    );
+    p.restore = () => {
+      p.active = false;
+      for (const undo of restores.reverse()) undo();
+    };
+    g.g4probe = p;
+  });
+}
+
+async function g4Read(list: Locator): Promise<string> {
+  const text = await list.evaluate((el) => {
+    const p = (globalThis as G4Globals).g4probe;
+    if (!p) return '(no probe)';
+    const named = (n: Element | null) =>
+      n
+        ? `${n.tagName.toLowerCase()}${n.getAttribute('data-testid') ? `#${n.getAttribute('data-testid') ?? ''}` : ''}`
+        : 'none';
+    return `${p.log.join(' | ')} || now top=${String(el.scrollTop)} active=${named(document.activeElement)} capture1=${String(el.hasPointerCapture(1))} moves=${String(p.moves)} || long frames: ${p.loaf.join(', ') || 'none'}`;
+  });
+  return text.length > 9000 ? `${text.slice(0, 9000)} …(cut)` : text;
+}
+
+/** Jump to 0 from script (after first moving the list to `from` from script and waiting 6 frames, when given). */
+async function g4Jump(list: Locator, phase: string, from: number | null): Promise<string> {
+  return list.evaluate(
+    (el, { phase, from }) =>
+      new Promise<string>((resolve) => {
+        const p = (globalThis as G4Globals).g4probe;
+        const go = () => {
+          if (p) p.phase = phase;
+          const start = el.scrollTop;
+          el.scrollTo({ top: 0, behavior: 'instant' });
+          const tops: string[] = [`from ${String(start)}`];
+          let n = 0;
+          let last = -1;
+          const tick = () => {
+            if (el.scrollTop !== last) {
+              last = el.scrollTop;
+              tops.push(`frame ${String(n)}: ${String(last)}`);
+            }
+            if (++n < 40) requestAnimationFrame(tick);
+            else resolve(`${phase} ${tops.join(', ')}`);
+          };
+          requestAnimationFrame(tick);
+        };
+        if (from === null) {
+          go();
+          return;
+        }
+        if (p) p.phase = `${phase}-away`;
+        el.scrollTop = from;
+        let k = 0;
+        const wait = () => {
+          if (++k < 6) requestAnimationFrame(wait);
+          else go();
+        };
+        requestAnimationFrame(wait);
+      }),
+    { phase, from },
+  );
+}
+
+/** The failed jump's probe: E1, E3, then the wheel to the top and E2. */
+async function g4Failed(win: Page, list: Locator): Promise<string> {
+  const before = await g4Read(list);
+  const e1 = await g4Jump(list, 'E1', null);
+  const e3 = await g4Jump(list, 'E3', 179);
+  await list.evaluate(() => {
+    const p = (globalThis as G4Globals).g4probe;
+    if (p) p.phase = 'E2-wheel';
+  });
+  await win.mouse.wheel(0, -4000);
+  const wheel = await list.evaluate(
+    (el) =>
+      new Promise<string>((resolve) => {
+        const start = performance.now();
+        let last = el.scrollTop;
+        let still = 0;
+        const frame = () => {
+          if (el.scrollTop === last) still++;
+          else [last, still] = [el.scrollTop, 0];
+          if ((still < 3 || el.scrollTop !== 0) && performance.now() - start < 3_000) {
+            requestAnimationFrame(frame);
+            return;
+          }
+          resolve(
+            `wheel to ${String(el.scrollTop)} after ${String(Math.round(performance.now() - start))} ms`,
+          );
+        };
+        requestAnimationFrame(frame);
+      }),
+  );
+  const e2 = await g4Jump(list, 'E2', 179);
+  const after = await g4Read(list);
+  return `\n[g4probe] RECORD AT FAILURE: ${before}\n[g4probe] ${e1}\n[g4probe] ${e3}\n[g4probe] ${wheel}\n[g4probe] ${e2}\n[g4probe] RECORD AFTER: ${after.slice(Math.max(0, after.length - 3000))}`;
+}
+// ---- end of the probe's helpers ---------------------------------------------------------------------------------------
+
 async function scrollbarClicks(win: Page, where: string) {
   const ids = await win.evaluate(
     (ids) =>
@@ -329,6 +578,9 @@ async function scrollbarClicks(win: Page, where: string) {
           { once: true },
         );
       });
+      // G4MAC PROBE (never merged): record from here, on the left list only.
+      const probe = id === 'playlist-tree';
+      if (probe) await g4Start(list);
       await win.mouse.move(track.x, track.y);
       await win.mouse.click(track.x, track.y);
       await expect
@@ -347,6 +599,8 @@ async function scrollbarClicks(win: Page, where: string) {
       const quiet = await list.evaluate(
         (el) =>
           new Promise<{ still: boolean; seen: string[] }>((resolve) => {
+            const p = (globalThis as G4Globals).g4probe;
+            if (p) p.phase = 'quiet';
             const start = performance.now();
             const seen: string[] = [];
             const onScroll = () =>
@@ -382,30 +636,45 @@ async function scrollbarClicks(win: Page, where: string) {
           seen,
           off: () => el.removeEventListener('scroll', onScroll),
         };
+        const p = (globalThis as G4Globals).g4probe;
+        if (p) p.phase = 'jump';
         el.scrollTo({ top: 0, behavior: 'instant' });
+        if (p) p.phase = 'after';
       });
       // Read after two drawn frames; anything that moves the list after the jump is in the message.
-      await expect
-        .poll(
-          () =>
-            list.evaluate(
-              (el) =>
-                new Promise<number | string>((resolve) =>
-                  requestAnimationFrame(() =>
-                    requestAnimationFrame(() => {
-                      const jump = (window as unknown as { ui1Jump?: { seen: string[] } }).ui1Jump;
-                      resolve(
-                        el.scrollTop === 0
-                          ? 0
-                          : `${String(el.scrollTop)} (scrolls since the jump: ${jump?.seen.join(', ') ?? '?'})`,
-                      );
-                    }),
+      try {
+        await expect
+          .poll(
+            () =>
+              list.evaluate(
+                (el) =>
+                  new Promise<number | string>((resolve) =>
+                    requestAnimationFrame(() =>
+                      requestAnimationFrame(() => {
+                        const jump = (window as unknown as { ui1Jump?: { seen: string[] } }).ui1Jump;
+                        resolve(
+                          el.scrollTop === 0
+                            ? 0
+                            : `${String(el.scrollTop)} (scrolls since the jump: ${jump?.seen.join(', ') ?? '?'})`,
+                        );
+                      }),
+                    ),
                   ),
-                ),
-            ),
-          `${where}: ${id}: one jump to the top holds (scrolls before it: ${quiet.seen.join(', ') || 'none'})`,
-        )
-        .toBe(0);
+              ),
+            `${where}: ${id}: one jump to the top holds (scrolls before it: ${quiet.seen.join(', ') || 'none'})`,
+          )
+          .toBe(0);
+      } catch (error) {
+        if (!probe) throw error;
+        const said = await g4Failed(win, list);
+        throw new Error(`${error instanceof Error ? error.message : String(error)}${said}`, { cause: error });
+      }
+      if (probe && G4_PASS_LINES.test(where)) {
+        const record = await g4Read(list);
+        const e3 = await g4Jump(list, 'E3', 179);
+        console.log(`[g4probe] PASS ${where}: ${record} || ${e3}`);
+      }
+      if (probe) await list.evaluate(() => (globalThis as G4Globals).g4probe?.restore());
       await list.evaluate(() => (window as unknown as { ui1Jump?: { off: () => void } }).ui1Jump?.off());
       await laidOut(win);
       const thumb = await list.evaluate((el) => {
