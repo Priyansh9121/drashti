@@ -380,9 +380,11 @@ export interface HeardGains {
  * 9V45, 9V74; 3 Dec 2026, reports/n-avfade27b-s5-gains-text.md): the 49 healthy ones reached rates 0.954-1.029,
  * halfway 39 ms, steps 0.019, sum 0.018, wrong way 0.016, heard 46 of 80; the old build's 5 fades with sound cut out
  * mid-fade missed. 60 ms is just over one of the sound page's 50 ms writes (the old floor's 0.04 of a fade: 80 ms).
+ * The rate within 0.08, as tight as that 0.04 implied (0.92-1.087; reviewer27's SHOULD-1, the lead's 3 Dec 11:2x). The
+ * 46 of 80 was the old build's H1 loss, which B removes; under B the worst pinned on the 7763 is 55 of 80 (497 ms lost).
  */
 export const HEARD_GAINS = {
-  rateOff: 0.1,
+  rateOff: 0.08,
   lateMs: 60,
   step: 0.03,
   sumOff: 0.05,
@@ -485,9 +487,9 @@ export function heardGainsMisses(g: HeardGains): string[] {
       `its sounds heard in ${String(g.heard)} of the middle's ${String(g.middle)} windows (at least half)`,
     );
   if (!(Math.abs(g.inRate - 1) <= b.rateOff))
-    misses.push(`the incoming rises at ${share(g.inRate)} of the fade's rate (0.9 to 1.1)`);
+    misses.push(`the incoming rises at ${share(g.inRate)} of the fade's rate (0.92 to 1.08)`);
   if (!(Math.abs(g.outRate - 1) <= b.rateOff))
-    misses.push(`the outgoing falls at ${share(g.outRate)} of the fade's rate (0.9 to 1.1)`);
+    misses.push(`the outgoing falls at ${share(g.outRate)} of the fade's rate (0.92 to 1.08)`);
   if (!(Math.abs(g.inLateMs) <= b.lateMs))
     misses.push(`the incoming is halfway up ${ms(g.inLateMs)} ms from the fade's middle (within 60)`);
   if (!(Math.abs(g.outLateMs) <= b.lateMs))
