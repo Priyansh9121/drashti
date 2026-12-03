@@ -1,6 +1,6 @@
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { isAbsolute, join, relative } from 'node:path';
 import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type * as Contained from '../../media/contained';
 import { followLink } from './deck-import';
@@ -184,4 +184,62 @@ describe('a path in a folder macOS mounts from another computer (security PATH-4
   ])('is not one: %s', (path) => {
     expect(isAutomountPath(path)).toBe(false);
   });
+});
+
+/*
+ * A deck on a share macOS mounts from another computer (the owner's O19 A, the lead 17:27): every folder on the share
+ * its own folder is on counts as opened, as for a presentation's media, so a link to another folder there is followed
+ * and a file there is taken. One on another share of that computer, or on another computer, is still never looked at.
+ * Each look is answered as the disk would: the file is there, and inside the folder asked about only when it is.
+ */
+describe('a deck on a share macOS mounts from another computer (the owner’s O19 A)', () => {
+  const looking = realPlaceAsync.getMockImplementation();
+  const there = join(dir, 'found', 'clip.mp4');
+  beforeEach(() => {
+    realPlaceAsync.mockImplementation((folder, path) => {
+      const within = relative(folder, path);
+      return Promise.resolve({
+        path: there,
+        inside: within !== '' && !within.startsWith('..') && !isAbsolute(within),
+      });
+    });
+  });
+  afterEach(() => {
+    if (looking) realPlaceAsync.mockImplementation(looking);
+  });
+  /** The share each kept deck is on: /Network/Servers/<host>/share and /net/<host>/export. */
+  const shareOfKept = (kept: string) =>
+    kept
+      .split('/')
+      .slice(0, kept.startsWith('/net/') ? 4 : 5)
+      .join('/');
+
+  it.each(KEPT)(
+    'follows a link to another folder on its share, and takes the file there: %s',
+    async (kept) => {
+      const share = shareOfKept(kept);
+      for (const link of [`${share}/Music/clip.mp4`, '../Music/clip.mp4']) {
+        realPlaceAsync.mockClear();
+        expect(await followLink(link, kept), link).toBe(there);
+        expect(realPlaceAsync, link).toHaveBeenCalledTimes(1);
+        expect(realPlaceAsync.mock.calls[0]?.[0], link).toBe(share);
+      }
+    },
+  );
+
+  it.each(KEPT)(
+    'never looks at a link to another share of that computer, or another computer: %s',
+    async (kept) => {
+      const share = shareOfKept(kept);
+      for (const link of [
+        `${share.slice(0, share.lastIndexOf('/'))}/other/clip.mp4`,
+        `/net/${OTHER}/export/clip.mp4`,
+        `/Network/Servers/${OTHER}/share/clip.mp4`,
+      ]) {
+        realPlaceAsync.mockClear();
+        expect(await followLink(link, kept), link).toBe(join(kept, 'clip.mp4'));
+        expect(realPlaceAsync, link).not.toHaveBeenCalled();
+      }
+    },
+  );
 });

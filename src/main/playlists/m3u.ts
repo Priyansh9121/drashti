@@ -1,7 +1,7 @@
 import { open, stat } from 'node:fs/promises';
 import { posix, win32 } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { isNetworkPath } from '../import/media-resolver';
+import { isNetworkPath, mayLookAt, notOpenedShare, shareOf } from '../import/media-resolver';
 import type { ImportItemReport } from '../../shared/import';
 import { itemsMadeBy } from '../../shared/import-items';
 import type { M3uNotTaken } from '../../shared/m3u';
@@ -70,6 +70,7 @@ export function parseM3u(text: string, file: string): M3uRead {
   let title: string | null = null;
   let durationMs: number | null = null;
   let count = 0;
+  const folder = (windowsPath(file) ? win32 : posix).dirname(file);
   for (const raw of text.replace(/^\uFEFF/u, '').split(/\r\n|\n|\r/u)) {
     const line = raw.trim();
     if (line === '') continue;
@@ -83,13 +84,22 @@ export function parseM3u(text: string, file: string): M3uRead {
     if (line.startsWith('#')) continue;
     count++;
     if (count > M3U_MAX_ENTRIES) throw new M3uError('A playlist file can name at most 2,000 entries.');
-    const path = Array.from(line).some((character) => character.charCodeAt(0) < 32)
+    const found = Array.from(line).some((character) => character.charCodeAt(0) < 32)
       ? null
       : localPath(line, file);
+    // Nor one in a folder macOS mounts from another computer, outside the playlist's own share (sec27c SHOULD-2, O19 A).
+    const path = found !== null && mayLookAt(found, [shareOf(folder)]) ? found : null;
     if (path === null)
       out.notTaken.push({
         entry: line,
-        reason: 'Not taken: only local files are imported; web addresses are never fetched.',
+        // Found, but not looked at: in a folder macOS mounts from another computer (the owner's O19 A), named by its
+        // file's name as the path has it (it is a path, never read as a web address again: reviewer27 NIT-1). A share's
+        // path keeps today's reason, found or not: a relative \??\UNC\… is found inside the playlist's folder on a Mac
+        // (reviewer27 SHOULD-2).
+        reason:
+          found === null || isNetworkPath(found)
+            ? 'Not taken: only local files are imported; web addresses are never fetched.'
+            : notOpenedShare((windowsPath(found) ? win32 : posix).basename(found)),
       });
     else out.entries.push({ path, title, durationMs });
     title = null;

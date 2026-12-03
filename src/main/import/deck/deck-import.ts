@@ -12,7 +12,7 @@ import type { ParsedCue, ParsedMediaRef, ParsedPresentation } from '../model';
 import { mediaRef } from '../model';
 import type { PptxDeck, PptxSlide } from '../pictures';
 import { withZip, writeEntry } from '../zip';
-import { fileNameOf, isNetworkPath, pathFromReference } from '../media-resolver';
+import { fileNameOf, isNetworkPath, pathFromReference, shareOf } from '../media-resolver';
 import { isAutomountPath } from './links';
 import { realPlaceAsync } from '../../media/contained';
 import type { BakedDeck, BakeFailure, KeynoteMedia } from './bake';
@@ -176,11 +176,14 @@ export async function followLink(link: string, deckDir: string): Promise<string>
   if (isNetworkPath(named)) return join(deckDir, fileNameOf(link));
   const full = isAbsolute(named) ? named : resolve(deckDir, named);
   // Nor is one in a folder macOS mounts from another computer when it is opened (security PATH-4, review2 N05), unless
-  // it is inside the deck's own folder: that is on a mount the person already opened (rmaudit SHOULD-1).
-  const within = relative(deckDir, full);
+  // it is on the share the deck's own folder is on: that is a mount the person already opened (rmaudit SHOULD-1), and
+  // every folder on it counts as opened (the owner's O19 A, the lead 17:27). A file is taken only from there; any
+  // other deck's only from its own folder, as before (shareOf is the folder itself).
+  const opened = shareOf(deckDir);
+  const within = relative(opened, full);
   const leaves = within === '' || within.split(/[\\/]/u)[0] === '..' || isAbsolute(within);
   if (leaves && isAutomountPath(full)) return join(deckDir, fileNameOf(link));
-  const place = await realPlaceAsync(deckDir, full);
+  const place = await realPlaceAsync(opened, full);
   return place?.inside ? place.path : join(deckDir, fileNameOf(link));
 }
 
