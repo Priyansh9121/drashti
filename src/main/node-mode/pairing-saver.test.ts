@@ -77,7 +77,8 @@ const failing = (kept: NodeFile | null, fails: (attempt: number) => boolean) => 
     store: {
       write: (state) => {
         attempt++;
-        if (fails(attempt)) throw Object.assign(new Error('placeholder words of a failed write'), { code: 'EIO' });
+        if (fails(attempt))
+          throw Object.assign(new Error('placeholder words of a failed write'), { code: 'EIO' });
         written.push(keptPairing(state));
       },
       forget: () => {
