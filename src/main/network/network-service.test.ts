@@ -1711,4 +1711,35 @@ describe('a pairing the network worker gave up on is undone (pairsafe27 858-B)',
     expect(service.status().pairing?.code).toBe(newer);
     expect(service.status().pairing?.name).toBe('Placeholder tablet');
   });
+
+  it('a give-up from the network started again undoes nothing its earlier worker paired (its numbers start again)', async () => {
+    const { service, devices, sent, fromWorker } = setup();
+    service.setOn(true);
+    fromWorker({ type: 'started', result: { ok: true, port: 8740 } });
+    const code = offer(service, 'Placeholder phone');
+    fromWorker({ type: 'ask', id: 1, question: { kind: 'pair', code, address: '192.168.1.50' } });
+    await vi.waitFor(() => {
+      expect(sent.filter((m) => m.type === 'answer')).toHaveLength(1);
+    });
+    service.setOn(false);
+    fromWorker({ type: 'stopped' });
+    service.setOn(true);
+    fromWorker({ type: 'started', result: { ok: true, port: 8740 } });
+    fromWorker({ type: 'gave-up', id: 1 });
+    expect(devices.list().map((d) => d.name)).toEqual(['Placeholder phone']);
+  });
+
+  it('a give-up that comes over a minute after the pairing undoes nothing', async () => {
+    const { service, devices, sent, fromWorker, tick } = setup();
+    service.setOn(true);
+    fromWorker({ type: 'started', result: { ok: true, port: 8740 } });
+    const code = offer(service, 'Placeholder phone');
+    fromWorker({ type: 'ask', id: 71, question: { kind: 'pair', code, address: '192.168.1.50' } });
+    await vi.waitFor(() => {
+      expect(sent.filter((m) => m.type === 'answer')).toHaveLength(1);
+    });
+    tick(60_001);
+    fromWorker({ type: 'gave-up', id: 71 });
+    expect(devices.list().map((d) => d.name)).toEqual(['Placeholder phone']);
+  });
 });
