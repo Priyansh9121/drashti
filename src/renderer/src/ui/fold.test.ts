@@ -993,9 +993,31 @@ describe('a sheet leaving as a fold keeps the pace its place names', () => {
     expect(copy?.dataset['leaving']).toBe('fold');
     expect(copy?.querySelectorAll('*')).toHaveLength(1);
     expect(
-      [copy, ...(copy?.querySelectorAll('*') ?? [])].filter((node) => node?.hasAttribute('data-structure')),
-    ).toEqual([]);
+      [copy, ...(copy?.querySelectorAll('*') ?? [])].map(
+        (node) => node?.getAttribute('data-structure') ?? null,
+      ),
+      'the structure marker on the copy, and inside it',
+    ).toEqual([null, null]);
     expect(page.contents.getAttribute('data-structure')).toBe('sheet-calm');
     expect(inner.getAttribute('data-structure')).toBe('sheet-lively');
+  });
+
+  it('takes no marker off a copy after its motion marker’s going ended the exit’s lease (U11)', () => {
+    const page = leaseScene();
+    const owner = new FoldMotionOwner();
+    const copy = new LeaseSurface();
+    copy.setAttribute('data-motion', 'pop');
+    copy.setAttribute('data-structure', 'sheet-calm');
+    const take = copy.removeAttribute.bind(copy);
+    // A custom element's attribute callback may retire the exit synchronously as its motion marker goes.
+    vi.spyOn(copy, 'removeAttribute').mockImplementation((name: string) => {
+      take(name);
+      if (name === 'data-motion') owner.invalidate();
+    });
+    vi.spyOn(page.contents, 'cloneNode').mockImplementationOnce(() => copy);
+    leaveOwned(page.asElement(page.contents), 'pop', undefined, owner.begin());
+    expect(copy.getAttribute('data-motion')).toBeNull();
+    expect(copy.getAttribute('data-structure'), 'left as it was once the lease ended').toBe('sheet-calm');
+    expect(page.body.children.filter((node) => node.dataset['leavingHost'])).toEqual([]);
   });
 });
