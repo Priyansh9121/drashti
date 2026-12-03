@@ -557,11 +557,15 @@ function signInKept(m: Made): { kept: Record<string, string | null>; channel: un
   };
 }
 
+/** What a save says: a refusal's own sentence, or notSaved, logged with the code of the error that took it back. */
+type Said = { refused: string } | { code: string };
+
 /**
  * A save refused or failing part way comes back as a sentence the window shows (the form, or the YouTube line for Stream
  * to this one), never as a throw and never in the error's own words (P10: a throw reached the window as nothing).
  */
-function expectSaid(m: Made, answer: YouTubeResult, words: string = YOUTUBE_WORDS.notSaved): void {
+function expectSaid(m: Made, answer: YouTubeResult, said: Said): void {
+  const words = 'refused' in said ? said.refused : YOUTUBE_WORDS.notSaved;
   expect(answer).toMatchObject({ ok: false });
   const message = answer.ok ? '' : answer.message;
   expect(message).toBe(words);
@@ -570,10 +574,12 @@ function expectSaid(m: Made, answer: YouTubeResult, words: string = YOUTUBE_WORD
     /placeholder|sqlite|enospc|foreign key|constraint/iu,
   );
   expect(m.youtube.status().message, 'the window says it').toBe(message);
-  if (words !== YOUTUBE_WORDS.notSaved) return;
-  // Logged once, by the error's code alone: its text can hold a path (P10).
+  if ('refused' in said) return;
+  // Logged once, by the error's code alone (its text can hold a path), and that code is the fault's own (P10).
   const logged = m.logs.filter((line) => line.includes('were not saved in the profile'));
-  expect(logged).toEqual([expect.stringMatching(/^warn: .*\((?:SQLITE_CONSTRAINT_[A-Z]+|ENOSPC)\)$/u)]);
+  expect(logged).toEqual([
+    `warn: YouTube: a broadcast's key and address were not saved in the profile (${said.code})`,
+  ]);
   expect(m.logs.join('\n'), 'never the error’s own words').not.toMatch(
     /placeholder: (?:no room|the library)/iu,
   );
@@ -680,6 +686,12 @@ describe('a broadcast given to a profile, refused or failing part way: the profi
         );
   }
 
+  /** What each fault says: the refusal's own sentence, or notSaved with its error's code. */
+  const saidOf = (fault: (typeof faults)[number]): Said =>
+    fault === 'the secure storage refusing the new key'
+      ? { refused: NO_SECURE_STORAGE }
+      : { code: fault === 'the key file’s write failing' ? 'ENOSPC' : 'SQLITE_CONSTRAINT_TRIGGER' };
+
   for (const old of olds)
     for (const fault of faults)
       it(`${old.what}, ${fault}`, async () => {
@@ -696,11 +708,7 @@ describe('a broadcast given to a profile, refused or failing part way: the profi
         });
         m.told.length = 0;
         const answer = await m.youtube.schedule(schedule(id));
-        expectSaid(
-          m,
-          answer,
-          fault === 'the secure storage refusing the new key' ? NO_SECURE_STORAGE : YOUTUBE_WORDS.notSaved,
-        );
+        expectSaid(m, answer, saidOf(fault));
         expect(profileOf(m, id), 'its address as it was').toEqual(was.profile);
         expect(m.keys.get(id), 'its key as it was').toBe(was.key);
         expect(m.youtube.links(), 'its link as it was').toEqual(was.links);
@@ -724,11 +732,7 @@ describe('a broadcast given to a profile, refused or failing part way: the profi
         refuse = true;
       });
       const answer = await m.youtube.useBroadcast(id, studio.id);
-      expectSaid(
-        m,
-        answer,
-        fault === 'the secure storage refusing the new key' ? NO_SECURE_STORAGE : YOUTUBE_WORDS.notSaved,
-      );
+      expectSaid(m, answer, saidOf(fault));
       expect(profileOf(m, id), 'its address as it was').toEqual(was.profile);
       expect(m.keys.get(id), 'its key as it was').toBe(was.key);
       expect(m.youtube.links(), 'its link as it was').toEqual(was.links);
@@ -823,7 +827,8 @@ describe('the library’s COMMIT failing, or Drashti stopping, after a key’s w
         const undo = stop(m, how, 'the link');
         const answer = await m.youtube.schedule(schedule(id));
         undo();
-        expectSaid(m, answer);
+        // Both stops break the deferred foreign key at COMMIT, so the code logged is that one's.
+        expectSaid(m, answer, { code: 'SQLITE_CONSTRAINT_FOREIGNKEY' });
         if (how === stops[0]) expect(keyFile().next, 'the new key let go').toBeUndefined();
         expectKept(m, id, was);
         // Never a key as plain text, kept for the transaction or not.
@@ -842,7 +847,7 @@ describe('the library’s COMMIT failing, or Drashti stopping, after a key’s w
       const undo = stop(m, how, 'the link');
       const answer = await m.youtube.useBroadcast(id, studio.id);
       undo();
-      expectSaid(m, answer);
+      expectSaid(m, answer, { code: 'SQLITE_CONSTRAINT_FOREIGNKEY' });
       expectKept(m, id, was);
     });
 
