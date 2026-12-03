@@ -4,9 +4,12 @@ import {
   chmodSync,
   existsSync,
   lstatSync,
+  mkdirSync,
   mkdtempSync,
   readdirSync,
+  readFileSync,
   rmSync,
+  symlinkSync,
   truncateSync,
   utimesSync,
   writeFileSync,
@@ -23,6 +26,8 @@ import { LATEST_VERSION, MIGRATIONS, schemaVersion } from './migrate';
  * upgrade27c's UP-SHOULD-1 and UP-SHOULD-2:
  * - L1: the first copy is this user's only before a byte of the library is in it, as a fresh copy's `.new` already
  *   is. A power cut between VACUUM INTO and the chmod must not leave it readable by others.
+ * - L2: a link with the copy's name is never written through, whether what it points to is there or not: a copy of
+ *   the library takes its place (the lead's 14:31 ruling of the decision sheet, L2 A).
  * - L3: a copy already there is the way back only when it is whole: a start that stopped while it was written, or
  *   before a byte was in it, leaves one that is not, and the next upgrading start makes it again.
  */
@@ -38,10 +43,11 @@ vi.mock('node:fs', async (importOriginal) => {
       if (watch.skipChmod) return;
       real.chmodSync(...args);
     }),
-    // A first copy that VACUUM INTO cannot write (it writes only into an empty file): one byte is put in it.
+    // A first copy that VACUUM INTO cannot write: a page of bytes that are no database is put in it (SQLite refuses
+    // it, SQLITE_NOTADB; a byte or two it would write over).
     openSync: vi.fn((...args: Parameters<typeof Fs.openSync>) => {
       const fd = real.openSync(...args);
-      if (watch.spoilCopy && String(args[0]).endsWith('.bak')) real.writeSync(fd, 'x');
+      if (watch.spoilCopy && String(args[0]).endsWith('.bak')) real.writeSync(fd, Buffer.alloc(4096, 7));
       return fd;
     }),
   };
@@ -106,23 +112,26 @@ function versionOf(file: string): unknown {
 
 const modeOf = (file: string) => (lstatSync(file).mode & 0o777).toString(8);
 
-describe.skipIf(process.platform === 'win32')('L1: the first copy is this user’s only before the library is in it', () => {
-  it('when the chmod comes, the copy is already this user’s only', () => {
-    const { file, copy } = oldLibrary();
-    openDatabase(file).close();
-    expect(watch.modes).toEqual(['600']);
-    expect(modeOf(copy)).toBe('600');
-    expect(idsIn(copy)).toEqual(['l']);
-  });
+describe.skipIf(process.platform === 'win32')(
+  'L1: the first copy is this user’s only before the library is in it',
+  () => {
+    it('when the chmod comes, the copy is already this user’s only', () => {
+      const { file, copy } = oldLibrary();
+      openDatabase(file).close();
+      expect(watch.modes).toEqual(['600']);
+      expect(modeOf(copy)).toBe('600');
+      expect(idsIn(copy)).toEqual(['l']);
+    });
 
-  it('a power cut before the chmod leaves a copy nobody else can read', () => {
-    const { file, copy } = oldLibrary();
-    watch.skipChmod = true;
-    openDatabase(file).close();
-    expect(modeOf(copy)).toBe('600');
-    expect(idsIn(copy)).toEqual(['l']);
-  });
-});
+    it('a power cut before the chmod leaves a copy nobody else can read', () => {
+      const { file, copy } = oldLibrary();
+      watch.skipChmod = true;
+      openDatabase(file).close();
+      expect(modeOf(copy)).toBe('600');
+      expect(idsIn(copy)).toEqual(['l']);
+    });
+  },
+);
 
 describe('L1: a first copy that cannot be made', () => {
   it('fails the open as it always has, and leaves no copy behind for the next start to take as the way back', () => {
@@ -179,6 +188,24 @@ describe('L3: a copy already there is the way back only when it is whole', () =>
     expect(idsIn(copy)).toEqual(['l']);
   });
 
+  for (const [what, damage] of [
+    ['not SQLite’s at its start', (header: Buffer) => header.fill(0, 0, 16)],
+    ['a page size SQLite never writes', (header: Buffer) => header.writeUInt16BE(3, 16)],
+  ] as const) {
+    it(`a copy whose header is damaged (${what}) is made again, whole`, () => {
+      const { file, copy } = oldLibrary();
+      wholeCopyOf(file, copy);
+      const bytes = readFileSync(copy);
+      damage(bytes);
+      writeFileSync(copy, bytes);
+      utimesSync(file, JANUARY, JANUARY);
+      utimesSync(copy, FEBRUARY, FEBRUARY);
+      openDatabase(file).close();
+      expect(idsIn(copy)).toEqual(['l']);
+      expect(versionOf(copy)).toBe(1);
+    });
+  }
+
   it('a whole copy of this version, made since the library last changed, is kept as it is', () => {
     const { file, copy } = oldLibrary();
     wholeCopyOf(file, copy);
@@ -190,3 +217,36 @@ describe('L3: a copy already there is the way back only when it is whole', () =>
     expect(idsIn(copy)).toEqual(['l']);
   });
 });
+
+describe.skipIf(process.platform === 'win32')(
+  'L2: a link with the copy’s name is never written through',
+  () => {
+    it('a link to nothing: the library is not copied to where it points, and a copy of its own takes its place', () => {
+      const { file, copy } = oldLibrary();
+      mkdirSync(join(dir, 'Elsewhere'));
+      const target = join(dir, 'Elsewhere', 'placeholder-target');
+      symlinkSync(target, copy);
+      openDatabase(file).close();
+      expect(existsSync(target)).toBe(false);
+      expect(lstatSync(copy).isFile()).toBe(true);
+      expect(modeOf(copy)).toBe('600');
+      expect(idsIn(copy)).toEqual(['l']);
+    });
+
+    it('a link to a whole copy elsewhere is not the way back: a copy of its own takes its place, and that file is left as it is', () => {
+      const { file, copy } = oldLibrary();
+      mkdirSync(join(dir, 'Elsewhere'));
+      const target = join(dir, 'Elsewhere', 'placeholder-target');
+      wholeCopyOf(file, target);
+      const before = readFileSync(target);
+      symlinkSync(target, copy);
+      utimesSync(file, JANUARY, JANUARY);
+      utimesSync(target, FEBRUARY, FEBRUARY);
+      openDatabase(file).close();
+      expect(lstatSync(copy).isFile()).toBe(true);
+      expect(modeOf(copy)).toBe('600');
+      expect(idsIn(copy)).toEqual(['l']);
+      expect(readFileSync(target).equals(before)).toBe(true);
+    });
+  },
+);

@@ -1,11 +1,13 @@
 import {
   existsSync,
+  lstatSync,
   mkdirSync,
   mkdtempSync,
   readdirSync,
   readFileSync,
   rmSync,
   statSync,
+  symlinkSync,
   utimesSync,
   writeFileSync,
 } from 'node:fs';
@@ -267,7 +269,10 @@ function recordIn(folder = dir): ReturnType<typeof readUpgradeRecord> {
   }
 }
 
-/** The library as an older Drashti (alpha.26) upgraded it: no note of the upgrade. */
+/**
+ * The library as alpha.26 upgraded it: no note of the upgrade. alpha.26 is never published, so this is an owner's or a
+ * trial install only; every user comes from alpha.25, whose update alpha.27 notes (ledger §0-30 X5).
+ */
 function withoutRecord(folder = dir): void {
   const db = openDatabase(libraryIn(folder));
   try {
@@ -360,8 +365,8 @@ describe('known good: the copy from before the upgrade goes (OLDBAK (B), D = 14 
     const others = [
       'drashti.sqlite.v90.bak',
       `drashti.sqlite.v${String(LATEST_VERSION)}.bak`,
-      'drashti.sqlite.v94.bak.new',
       'other.sqlite.v94.bak',
+      'other.sqlite.v94.bak.new',
       'drashti.sqlite.v94.bak.notes',
     ];
     for (const name of others) writeFileSync(join(dir, name), 'placeholder');
@@ -377,13 +382,52 @@ describe('known good: the copy from before the upgrade goes (OLDBAK (B), D = 14 
       [
         `drashti.sqlite.v${String(LATEST_VERSION)}.bak`,
         'drashti.sqlite.v91.bak',
-        'drashti.sqlite.v94.bak.new',
         'drashti.sqlite.v94.bak.notes',
         'other.sqlite.v94.bak',
+        'other.sqlite.v94.bak.new',
       ].sort(),
     );
     expect(said.flatMap((one) => one.warn)).toEqual([]);
   });
+
+  // gatekeeper27's L5 (the lead's 14:31 ruling, A): a fresh copy's `.new` that a stopped start left is never the way
+  // back (Restore does not move it, and once the library is upgraded no fresh copy clears it). It goes at the next
+  // start, whatever the run before; a folder with its name stays.
+  it('review row L5: a `.new` a stopped start left beside the library goes at the next start, after a crash too', () => {
+    const { upgradedBy } = upgradedAndMoved();
+    const left = join(dir, 'drashti.sqlite.v94.bak.new');
+    const older = join(dir, 'drashti.sqlite.v90.bak.new');
+    const folder = join(dir, 'drashti.sqlite.v91.bak.new');
+    writeFileSync(left, 'placeholder');
+    writeFileSync(older, 'placeholder');
+    mkdirSync(folder);
+    const said = laterStart(upgradedBy + HOUR, { cleanRun: null });
+    expect(existsSync(left)).toBe(false);
+    expect(existsSync(older)).toBe(false);
+    expect(existsSync(folder)).toBe(true);
+    expect(said).toMatchObject({ info: [], warn: [] });
+  });
+
+  // gatekeeper27's L15 (the lead's 14:31 ruling, A): a link with a copy's name is no copy. It is never looked through
+  // for a date and never removed; what it points to is left as it is.
+  it.skipIf(process.platform === 'win32')(
+    'review row L15: a link with an older copy’s name is never looked through or removed',
+    () => {
+      const { upgradedBy } = upgradedAndMoved();
+      mkdirSync(join(dir, 'Elsewhere'));
+      const target = join(dir, 'Elsewhere', 'placeholder-target');
+      writeFileSync(target, 'placeholder');
+      aged(target, 30, Date.now());
+      const link = join(dir, 'drashti.sqlite.v90.bak');
+      symlinkSync(target, link);
+      const said = [DAY, 2 * DAY, (UPGRADE_COPY_DAYS + 2) * DAY].map((after) =>
+        laterStart(upgradedBy + after),
+      );
+      expect(lstatSync(link).isSymbolicLink()).toBe(true);
+      expect(readFileSync(target, 'utf8')).toBe('placeholder');
+      expect(said.flatMap((one) => one.warn)).toEqual([]);
+    },
+  );
 
   it('a folder with the name of the copy from before the last upgrade is no copy: the note goes, and older copies go by their own date', () => {
     const { copy, upgradedBy } = upgradedAndMoved();
@@ -410,7 +454,7 @@ describe('known good: the copy from before the upgrade goes (OLDBAK (B), D = 14 
     expect(existsSync(copy)).toBe(true);
   });
 
-  it('a library an older Drashti upgraded (no note of the upgrade): its copy goes by its own date, after a clean quit the files show', () => {
+  it('a library an alpha.26 trial install upgraded (no note of the upgrade): its copy goes by its own date, after a clean quit the files show', () => {
     const { copy } = upgradedAndMoved();
     withoutRecord();
     const now = Date.now();
