@@ -36,21 +36,27 @@ vi.mock('../convert/read-info', () => ({
   readInfo: () => Promise.resolve({ durationMs: 1000, video: null, audio: { codec: 'wmav2' } }),
 }));
 /**
- * A disk slow to tidy, as on a busy computer: while `ms` is set, each rm() waits that long on the real clock first
- * (setInterval: not stood in for here). 0, the rest of the time: the real rm(), as it is.
+ * The disk's tidying, the test's own: rm() removes at once (rmSync) and answers, or, while `ms` is set, that long
+ * later on the stood-in clock (setTimeout). The real rm() answered from the disk's own threads, after as many turns
+ * as a busy computer took (Ubuntu CI run 47057537605: what waited had not settled when it was read).
  */
 const slowRm = vi.hoisted(() => ({ ms: 0 }));
 vi.mock('node:fs/promises', async (original) => {
   const actual = await original<typeof FsPromises>();
-  const rm = (...args: Parameters<typeof actual.rm>): Promise<void> =>
-    slowRm.ms === 0
-      ? actual.rm(...args)
-      : new Promise<void>((resolve) => {
-          const timer = setInterval(() => {
-            clearInterval(timer);
-            resolve();
-          }, slowRm.ms);
-        }).then(() => actual.rm(...args));
+  const { rmSync: removeNow } = await import('node:fs');
+  const rm = (...[path, options]: Parameters<typeof actual.rm>): Promise<void> =>
+    new Promise<void>((resolve, reject) => {
+      const go = () => {
+        try {
+          removeNow(path, options);
+          resolve();
+        } catch (error) {
+          reject(error instanceof Error ? error : new Error(String(error)));
+        }
+      };
+      if (slowRm.ms === 0) go();
+      else setTimeout(go, slowRm.ms);
+    });
   return { ...actual, rm, default: { ...actual, rm } };
 });
 
@@ -155,8 +161,8 @@ describe('robust27 R27-1: a native child that ignores its SIGTERM is killed 3 s 
   });
 
   it('a picture for a phone at its width that took too long (30 s), its partial file slow to go', async () => {
-    // Killed, the maker removes its partial file before it answers: on a busy computer's disk that takes longer than
-    // a few turns (Ubuntu CI run 47057537605, the row above: settled false). What waited still settles.
+    // Killed, the maker removes its partial file before it answers: on a slow disk that takes a while (here 300 ms on
+    // the stood-in clock), within what follows a child's exit (askedThenKilled's 2.5 s). What waited still settles.
     slowRm.ms = 300;
     const child = termDeafChild();
     spawn.mockReturnValueOnce(child);
