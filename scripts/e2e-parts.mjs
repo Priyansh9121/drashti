@@ -20,7 +20,8 @@ export function partsHere(env = process.env) {
   const given = env['E2E_PARTS'];
   if (given === undefined || given === '') return PARTS;
   const n = Number(given);
-  if (!Number.isInteger(n) || n < 2 || n > 8) throw new Error(`E2E_PARTS="${given}" must be a whole number 2-8`);
+  if (!Number.isInteger(n) || n < 2 || n > 8)
+    throw new Error(`E2E_PARTS="${given}" must be a whole number 2-8`);
   return n;
 }
 

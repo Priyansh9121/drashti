@@ -416,11 +416,11 @@ jobs:
           TEMP: ${{ runner.temp }}
           TMP: ${{ runner.temp }}
         run: node scripts/disk-note.mjs "before the end-to-end tests"
-      # Session 58 (the owner: a faster gate, without running less): on each system the suite runs in three parts
-      # side by side, by Playwright's --shard (whole spec files: fullyParallel is off); this job takes part 1, app-parts
-      # (below) parts 2 and 3. First, the check that the three parts hold every test of the whole suite, each spec in
-      # exactly one part (scripts/e2e-parts.mjs). Session 55 split the Mac in two first, so neither part ran into the
-      # stall CI's Mac falls into from about 1 h 50 min on.
+      # Session 58 (the owner: a faster gate, without running less): on each system the suite runs in parts side by side
+      # (E2E_PARTS above: the Mac's four since alpha.27, Windows' three), by Playwright's --shard (whole spec files:
+      # fullyParallel is off); this job takes part 1, app-parts (below) the others. First, the check that the parts hold
+      # every test of the whole suite, each spec in exactly one part (scripts/e2e-parts.mjs). Session 55 split the Mac
+      # in two first, so neither part ran into the stall CI's Mac falls into from about 1 h 50 min on.
       - name: Every end-to-end test is in exactly one part (scripts/e2e-parts.mjs)
         if: env.QUICK != 'true'
         run: node scripts/e2e-parts.mjs --check
@@ -816,7 +816,7 @@ jobs:
       (github.event_name == 'push' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/phase1')) ||
       (github.event_name == 'workflow_dispatch' && inputs.os != 'macos' && inputs.specs == '' &&
       !inputs.screenshots && inputs.unit == '' && inputs.pixels_base == '')
-    # Session 58: in three parts side by side, as the jobs above.
+    # Session 58: in three parts side by side, as Windows' jobs above (the Mac's are four since alpha.27).
     strategy:
       fail-fast: false
       matrix:
