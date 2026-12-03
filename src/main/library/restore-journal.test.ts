@@ -728,4 +728,61 @@ describe('a restore stopped while putting the backup in place is finished at the
       x.close();
     }
   });
+
+  it('an undo stopped before the media went back, with journal files from before: the next start finishes the restore (reviewer27’s NIT-1)', async () => {
+    const x = await asked();
+    try {
+      // Changes in the library from before's WAL only, so it has a -wal when the restore starts (its mark kept).
+      inWalOnly(join(x.dir, LIBRARY_FILE), SESSION);
+      let refused = false;
+      fail.mode = 'once';
+      fail.at = (op, [from, to]) => {
+        if (op === 'rename' && ends(from, `/${LIBRARY_FILE}.restoring`)) return (refused = true);
+        if (refused && op === 'rename' && ends(from, '/Media') && ends(to, '/Media.restoring')) {
+          // Undoing it, Drashti stops as the backup's media goes back out.
+          fail.mode = 'crash';
+          return true;
+        }
+        return false;
+      };
+      stopped(2);
+      expect(fail.hit, 'the library file refused, then the stop').toBe(2);
+      restart();
+      expect(start(3), 'never a library with another’s media: finished').toMatchObject({
+        restored: true,
+        from: x.backup,
+        media: true,
+      });
+      expect(names(join(x.dir, LIBRARY_FILE))).toEqual([INCOMING]);
+      expect(text(join(x.dir, 'Media', `${INCOMING}.txt`))).toBe(INCOMING);
+      expect(existsSync(join(x.dir, 'Media', `${PREVIOUS}.txt`))).toBe(false);
+      const [copy, ...more] = kept(x.dir);
+      expect(more).toEqual([]);
+      expect(
+        names(join(copy ?? '', LIBRARY_FILE)).sort(),
+        'the library from before kept, its WAL too',
+      ).toEqual([PREVIOUS, SESSION].sort());
+      expect(text(join(copy ?? '', 'Media', `${PREVIOUS}.txt`))).toBe(PREVIOUS);
+      expect(existsSync(join(x.dir, JOURNAL))).toBe(false);
+    } finally {
+      x.close();
+    }
+  });
+
+  it('a backup whose folder name holds a backslash, stopped part way: the next start finishes it (reviewer27’s NIT-2)', async () => {
+    const x = await asked();
+    try {
+      fail.at = MOVES[1]?.[1]() ?? null;
+      stopped(2);
+      restart();
+      // As a Mac or Linux backup folder may be named; the journal names it for the answer only.
+      const named = 'Placeholder\\backup';
+      const journal = JSON.parse(text(join(x.dir, JOURNAL)) ?? '{}') as Record<string, unknown>;
+      writeFileSync(join(x.dir, JOURNAL), JSON.stringify({ ...journal, from: named }));
+      expect(start(3)).toMatchObject({ restored: true, from: named, media: true });
+      expectRestoredWhole(x.dir);
+    } finally {
+      x.close();
+    }
+  });
 });
