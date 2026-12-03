@@ -184,10 +184,11 @@ function KeyField({
       className="flex flex-wrap items-start gap-2"
       onSubmit={(e) => {
         e.preventDefault();
+        // The typed key stays in the field until it is saved: a refusal or a failure keeps it to save again (UP-MUST-1).
         const typed = key;
-        setKey('');
         void window.drashti.stream.setKey(profile.id, typed, place?.id).then((result) => {
           if (result.ok) {
+            setKey('');
             useStream.setState({ profiles: result.profiles });
             setReplacing(false);
             setMessage(null);

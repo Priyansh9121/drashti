@@ -2845,6 +2845,28 @@ export class ShowEngine {
     return shown.ok ? { ok: true, actions: [...shown.actions, { type: 'cue/set', cue: null }] } : shown;
   }
 
+  /**
+   * A crossfade whose Go is sent but whose blend has not begun (nextskip27): the engine's own Go a second ahead of a
+   * playlist's crossfade (QA23-FADE-9), or a press's, up to a second ahead (QFP-5), paused or not. Its item is already
+   * live, but nothing has moved on the screens or been heard yet, so a Next or Next item then is the operator's for
+   * that item: it lands there, never on the item after. From the crossfade's moment on, both step on from it as before.
+   * Only while the live row is still the row the background fading in came from: a presentation put live or played from
+   * a row, or a sound row played over it, is theirs to step on from (reviewer27's MUST-1 and MUST-2).
+   */
+  private crossfadeComing(): boolean {
+    const fade = this.state.videoCrossfade;
+    const { live, layers } = this.state;
+    const bg = layers.background;
+    return (
+      !!fade &&
+      fade.durationMs > 0 &&
+      (fade.pausedAt ?? this.now()) < fade.at &&
+      live.playlist !== null &&
+      bg?.kind === 'media' &&
+      bg.sourceItemId === live.playlist.itemId
+    );
+  }
+
   /** Next is being pressed (Session 56): a deck's slide still being prepared waits (showSlide). */
   private byNext = false;
 
@@ -3181,6 +3203,10 @@ export class ShowEngine {
         // A phone's, inside its deck (QA23-PHONE-1), never goes to a video cue.
         if (command.within === undefined && this.state.videoCue?.automatic)
           return this.goVideoCue(this.state.videoCue.id, true, true);
+        // A crossfade sent but not begun is that Next already (nextskip27, the owner: "Yes, fix in alpha.27"), unless a
+        // presentation is cued: Next plays it (reviewer27's MUST-2).
+        if (command.within === undefined && this.state.cue === null && this.crossfadeComing())
+          return NO_CHANGE;
         return this.step(1, command.within);
       case 'previous':
         return this.step(-1, command.within);
@@ -3204,6 +3230,9 @@ export class ShowEngine {
         const { playlist } = this.state.live;
         if (!playlist)
           return { ok: false, error: 'nothing-live', message: 'Nothing is playing from a playlist' };
+        // And Next item's (nextskip27's follow-up): it never plays a cue, so one cued never lets it step on past the
+        // item fading in.
+        if (command.type === 'nextItem' && this.crossfadeComing()) return NO_CHANGE;
         return this.stepItem(playlist, command.type === 'nextItem' ? 1 : -1, 'first');
       }
       case 'clearLayer':
