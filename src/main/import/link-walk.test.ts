@@ -37,7 +37,9 @@ vi.mock('node:fs/promises', async (importOriginal) => {
       if (how === 'lstat') seen.lstats.push(named);
       if (!refused(how, named)) return (real[how] as (...args: unknown[]) => Promise<unknown>)(path, ...rest);
       seen.looks.push({ how, path: named });
-      return Promise.reject(Object.assign(new Error(`ENOENT: no such file or directory, ${how}`), { code: 'ENOENT' }));
+      return Promise.reject(
+        Object.assign(new Error(`ENOENT: no such file or directory, ${how}`), { code: 'ENOENT' }),
+      );
     };
   return {
     ...real,
@@ -88,28 +90,34 @@ describe('a link in a chosen folder is not followed to another computer, even to
     expect(result.files.map((file) => relative(selected, file.path))).toEqual(['Song.txt']);
   });
 
-  it.runIf(onPosix)('skips links into folders macOS mounts from another computer, and nothing follows them', async () => {
-    const { selected } = await chosenFolder();
-    const net = join(selected, 'clip.mov');
-    const servers = join(selected, 'song.mp3');
-    await farLink(`/net/${seen.host}/share/clip.mov`, net);
-    await farLink(`/Network/Servers/${seen.host}/share/song.mp3`, servers);
-    const result = await scanPaths([selected]);
-    expect(seen.looks).toEqual([]);
-    expect(result.skipped.map((file) => file.path).sort()).toEqual([net, servers].sort());
-    expect(result.files.map((file) => relative(selected, file.path))).toEqual(['Song.txt']);
-  });
+  it.runIf(onPosix)(
+    'skips links into folders macOS mounts from another computer, and nothing follows them',
+    async () => {
+      const { selected } = await chosenFolder();
+      const net = join(selected, 'clip.mov');
+      const servers = join(selected, 'song.mp3');
+      await farLink(`/net/${seen.host}/share/clip.mov`, net);
+      await farLink(`/Network/Servers/${seen.host}/share/song.mp3`, servers);
+      const result = await scanPaths([selected]);
+      expect(seen.looks).toEqual([]);
+      expect(result.skipped.map((file) => file.path).sort()).toEqual([net, servers].sort());
+      expect(result.files.map((file) => relative(selected, file.path))).toEqual(['Song.txt']);
+    },
+  );
 
-  it.runIf(onPosix)('walks a chain of links: one inside the folder that leads to another that leaves', async () => {
-    const { selected } = await chosenFolder();
-    const last = join(selected, 'b.mov');
-    const first = join(selected, 'a.mov');
-    await farLink(`/net/${seen.host}/share/clip.mov`, last);
-    await farLink('b.mov', first);
-    const result = await scanPaths([selected]);
-    expect(seen.looks).toEqual([]);
-    expect(result.skipped.map((file) => file.path).sort()).toEqual([first, last].sort());
-  });
+  it.runIf(onPosix)(
+    'walks a chain of links: one inside the folder that leads to another that leaves',
+    async () => {
+      const { selected } = await chosenFolder();
+      const last = join(selected, 'b.mov');
+      const first = join(selected, 'a.mov');
+      await farLink(`/net/${seen.host}/share/clip.mov`, last);
+      await farLink('b.mov', first);
+      const result = await scanPaths([selected]);
+      expect(seen.looks).toEqual([]);
+      expect(result.skipped.map((file) => file.path).sort()).toEqual([first, last].sort());
+    },
+  );
 
   it.runIf(onPosix)('walks a link through a linked folder, and a relative climb to the top', async () => {
     const { selected } = await chosenFolder();
@@ -118,7 +126,9 @@ describe('a link in a chosen folder is not followed to another computer, even to
     const climb = join(selected, 'b.mov');
     await farLink(`/net/${seen.host}/share`, folder, 'dir');
     await farLink(join('Videos', 'clip.mov'), through);
-    const up = resolve(selected).split(sep).filter((name) => name !== '').length;
+    const up = resolve(selected)
+      .split(sep)
+      .filter((name) => name !== '').length;
     // More climbs than the folder is deep (its real path may be deeper, /private/var): the top stops them.
     await farLink(`${'../'.repeat(up + 4)}net/${seen.host}/share/clip.mov`, climb);
     const result = await scanPaths([selected]);
@@ -156,7 +166,13 @@ describe('a link in a chosen folder is not followed to another computer, even to
       expect(awayFrom(`/Network/Servers/${seen.host}`, '/Users/op/Sunday', platform), platform).toBe(true);
       expect(awayFrom(`//${seen.host}/share`, '/Users/op/Sunday', platform), platform).toBe(true);
       // Open already: the chosen folder, a place inside it, and each folder on the way to it.
-      for (const place of [chosen, `${chosen}/clip.mov`, '/net', `/net/${seen.host}`, `/net/${seen.host}/share`])
+      for (const place of [
+        chosen,
+        `${chosen}/clip.mov`,
+        '/net',
+        `/net/${seen.host}`,
+        `/net/${seen.host}/share`,
+      ])
         expect(awayFrom(place, chosen, platform), `${platform} ${place}`).toBe(false);
       expect(awayFrom(`/net/${seen.host}/share/Other`, chosen, platform), platform).toBe(true);
       expect(awayFrom('/Users/op/Other/clip.mov', '/Users/op/Sunday', platform), platform).toBe(false);
