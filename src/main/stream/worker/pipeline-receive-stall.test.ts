@@ -219,7 +219,10 @@ describe("a stall of the stream worker's own process (the PCM control's 26-44 ms
         for (const picturePhase of PICTURE_PHASES_MS) {
           const base = await stream(picturePhase, null);
           // Never a row passed with nothing in it: the run without a stall has its sound to the end, and its pictures.
-          expect(base.sound.at(-1), `the sound without a stall (pictures +${picturePhase.toFixed(1)} ms)`).toBe(RUN_MS);
+          expect(
+            base.sound.at(-1),
+            `the sound without a stall (pictures +${picturePhase.toFixed(1)} ms)`,
+          ).toBe(RUN_MS);
           expect(base.offsets.length).toBeGreaterThan(55);
           // Every place the stall can start against the pictures' and the renders' own times.
           for (let at = STALL_AT; at < STALL_AT + 2 * PICTURE_MS; at++) {
