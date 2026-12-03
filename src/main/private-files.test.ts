@@ -59,9 +59,15 @@ const modeOf = (file: string) => (lstatSync(file).mode & 0o777).toString(8);
 const pathOf = (parts: readonly string[]) => join(dir, ...parts);
 const LEFT = 'left from before';
 
+/**
+ * A secret's folder as Drashti makes it, this user's only (F8 B): these rows count the files' lines alone. A folder
+ * others can open is narrowed and said by a line of its own (private-folders.test.ts).
+ */
+const OWN_FOLDER = { recursive: true, mode: 0o700 } as const;
+
 function place(parts: readonly string[], mode: number): string {
   const file = pathOf(parts);
-  mkdirSync(dirname(file), { recursive: true });
+  mkdirSync(dirname(file), OWN_FOLDER);
   writeFileSync(file, LEFT);
   chmodSync(file, mode);
   return file;
@@ -111,9 +117,9 @@ describe.skipIf(process.platform === 'win32')(
       const elsewhere = join(dir, 'elsewhere.txt');
       writeFileSync(elsewhere, LEFT);
       chmodSync(elsewhere, 0o644);
-      mkdirSync(dirname(pathOf(first[1])), { recursive: true });
+      mkdirSync(dirname(pathOf(first[1])), OWN_FOLDER);
       symlinkSync(elsewhere, pathOf(first[1]));
-      mkdirSync(pathOf(second[1]), { recursive: true });
+      mkdirSync(pathOf(second[1]), OWN_FOLDER);
       chmodSync(pathOf(second[1]), 0o755);
       const lines: string[] = [];
       expect(narrowPrivateFiles(dir, (line) => lines.push(line))).toBe(0);
@@ -136,7 +142,7 @@ describe.skipIf(process.platform === 'win32')(
           join(dirname(file), `${stem}.unreadable-2026-12-03 04-30 2${ext}`),
         ];
         const others = [join(dirname(file), `${stem}-other${ext}`), `${file}.old`];
-        mkdirSync(dirname(file), { recursive: true });
+        mkdirSync(dirname(file), OWN_FOLDER);
         for (const f of [...copies, ...others]) {
           writeFileSync(f, LEFT);
           chmodSync(f, 0o644);
