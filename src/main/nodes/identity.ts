@@ -62,7 +62,7 @@ export function heldProblem(setAsideAs: string | null): string {
 }
 
 function write(f: ReturnType<typeof files>, identity: MainIdentity): void {
-  mkdirSync(f.dir, { recursive: true });
+  mkdirSync(f.dir, { recursive: true, mode: 0o700 });
   writePrivateState(
     f.file,
     JSON.stringify({ id: identity.id, certPem: identity.certPem, keyPem: identity.keyPem }, null, 2),

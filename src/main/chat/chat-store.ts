@@ -277,7 +277,7 @@ export class ChatStore {
     const file = this.deps.file;
     const temp = `${file}.writing`;
     try {
-      await mkdir(dirname(file), { recursive: true });
+      await mkdir(dirname(file), { recursive: true, mode: 0o700 });
       await writePrivateBeside(temp, text);
       if (stale()) {
         await rm(temp, { force: true });
@@ -302,7 +302,7 @@ export class ChatStore {
     // Its own name: a write under way off the thread has its own.
     const temp = `${file}.quitting`;
     try {
-      mkdirSync(dirname(file), { recursive: true });
+      mkdirSync(dirname(file), { recursive: true, mode: 0o700 });
       writePrivateState(file, JSON.stringify(this.data), { beside: temp });
     } catch (error) {
       this.deps.log('warn', `Chat: the day's chat could not be kept on disk (${codeOf(error)})`);
