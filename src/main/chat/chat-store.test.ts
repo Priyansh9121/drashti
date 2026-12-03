@@ -7,23 +7,47 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { CHAT_HISTORY_MAX, CHAT_OPERATOR_ID, CHAT_OPERATOR_NAME } from '../../shared/chat';
 import { ChatStore } from './chat-store';
 
-/** A rename off the thread held until the test lets it go (the quit's race), else as node does it. */
-const hold = vi.hoisted(() => ({ rename: null as null | { hit: () => void; until: Promise<void> } }));
+/**
+ * A write off the thread held once its file is whole beside the chat's, before it checks it is still the newest and
+ * moves it into place (the quit's race), until the test lets it go; else as node does it. (The move itself is on
+ * Main's thread, renameSync: holding fs/promises' rename, as this did before, held nothing. F7Q, lead 19:26.)
+ */
+const hold = vi.hoisted(() => ({ write: null as null | { hit: () => void; until: Promise<void> } }));
 vi.mock('node:fs/promises', async (original) => {
   const fs = await original<typeof FsPromises>();
   return {
     ...fs,
-    rename: async (from: string, to: string) => {
-      const held = hold.rename;
+    writeFile: async (...args: Parameters<typeof FsPromises.writeFile>) => {
+      await fs.writeFile(...args);
+      const held = hold.write;
       if (held) {
-        hold.rename = null;
+        hold.write = null;
         held.hit();
         await held.until;
       }
-      return fs.rename(from, to);
     },
   };
 });
+
+/** Hold the next write off the thread once it is written beside: whether it was held, and its letting go. */
+function holdNextWrite() {
+  const state = { took: false };
+  let hit: () => void = () => undefined;
+  const written = new Promise<void>((r) => {
+    hit = r;
+  });
+  let release: () => void = () => undefined;
+  hold.write = {
+    hit: () => {
+      state.took = true;
+      hit();
+    },
+    until: new Promise<void>((r) => {
+      release = r;
+    }),
+  };
+  return { state, written, release: () => release() };
+}
 
 /**
  * What a rename on Main's thread answers next, one code a call, as Windows does while a scanner holds
@@ -50,6 +74,7 @@ vi.mock('node:fs', async (original) => {
 
 const dirs: string[] = [];
 afterEach(() => {
+  hold.write = null;
   for (const d of dirs.splice(0)) rmSync(d, { recursive: true, force: true });
 });
 
@@ -220,29 +245,42 @@ describe('the chat’s store', () => {
     const store = make();
     store.load();
     store.add(person(1), 'Placeholder one');
-    let hit: () => void = () => undefined;
-    const renamed = new Promise<void>((r) => {
-      hit = r;
-    });
-    let release: () => void = () => undefined;
-    hold.rename = {
-      hit: () => {
-        hit();
-      },
-      until: new Promise<void>((r) => {
-        release = r;
-      }),
-    };
+    const held = holdNextWrite();
     flushWrites();
-    // The write is about to put its file in place (or has).
-    await Promise.race([renamed, store.settled()]);
+    await Promise.race([held.written, store.settled()]);
+    // Its file is whole beside the chat's, not yet moved into place: the quit comes now, mid-write.
+    expect(held.state.took, 'the write held mid-way').toBe(true);
     store.add(person(1), 'Placeholder two');
     store.flush();
-    release();
+    held.release();
     await store.settled();
-    hold.rename = null;
     const kept = JSON.parse(readFileSync(file, 'utf8')) as { messages: { text: string }[] };
     expect(kept.messages.map((m) => m.text)).toEqual(['Placeholder one', 'Placeholder two']);
+  });
+
+  it('a write moves its file at once after it checks it is the newest: a quit at any moment after never has it land over the quit’s', async () => {
+    // Nothing may come between that check and the move (no await): a quit there would be missed by the check, and the
+    // older file moved over the quit's. So the quit comes at each moment after the held write lets go, one at a time.
+    for (let ticks = 0; ticks <= 40; ticks++) {
+      const { make, flushWrites, file } = setup();
+      const store = make();
+      store.load();
+      store.add(person(1), 'Placeholder one');
+      const held = holdNextWrite();
+      flushWrites();
+      await Promise.race([held.written, store.settled()]);
+      expect(held.state.took, 'the write held mid-way').toBe(true);
+      held.release();
+      for (let i = 0; i < ticks; i++) await Promise.resolve();
+      store.add(person(1), 'Placeholder two');
+      store.flush();
+      await store.settled();
+      const kept = JSON.parse(readFileSync(file, 'utf8')) as { messages: { text: string }[] };
+      expect(
+        kept.messages.map((m) => m.text),
+        `a quit ${String(ticks)} moments after the write let go`,
+      ).toEqual(['Placeholder one', 'Placeholder two']);
+    }
   });
 
   it('flush writes what is waiting at once (Drashti quitting)', () => {
