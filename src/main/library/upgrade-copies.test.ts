@@ -831,10 +831,10 @@ describe('not yet known good: the copy stays', () => {
     laterStart(upgradedBy + 20 * DAY);
     const unseen: UpgradeCopiesFs = {
       readdirSync: (folder) => readdirSync(folder),
-      statSync: (file) => {
+      lstatSync: (file) => {
         if (file.endsWith('drashti.sqlite.v94.bak'))
           throw Object.assign(new Error('EPERM: placeholder refusal, stat'), { code: 'EPERM' });
-        return statSync(file);
+        return lstatSync(file);
       },
       rmSync: (file, options) => {
         rmSync(file, options);
@@ -997,7 +997,7 @@ describe('a copy that cannot go: the start goes on (Windows: another program has
   function refusing(code: string, names: string[]): UpgradeCopiesFs {
     return {
       readdirSync: (folder) => readdirSync(folder).sort(),
-      statSync: (file) => statSync(file),
+      lstatSync: (file) => lstatSync(file),
       rmSync: (file, options) => {
         if (names.some((name) => file.endsWith(name)))
           throw Object.assign(new Error(`${code}: placeholder refusal, unlink`), { code });

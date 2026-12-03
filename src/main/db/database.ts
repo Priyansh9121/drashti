@@ -1,5 +1,15 @@
 import Database from 'better-sqlite3';
-import { chmodSync, closeSync, existsSync, openSync, renameSync, rmSync, statSync } from 'node:fs';
+import {
+  chmodSync,
+  closeSync,
+  fstatSync,
+  lstatSync,
+  openSync,
+  readSync,
+  renameSync,
+  rmSync,
+  statSync,
+} from 'node:fs';
 import { LATEST_VERSION, migrate, type Migration, MIGRATIONS, schemaVersion } from './migrate';
 import { writeUpgradeRecord } from './upgrade-record';
 
@@ -106,12 +116,11 @@ export function openDatabase(
     const upgrading = current > 0 && current < latest;
     if (file !== ':memory:' && upgrading) {
       const backup = `${file}.v${current}.bak`;
-      if (!existsSync(backup)) {
-        db.prepare('VACUUM INTO ?').run(backup);
-        ownersOnly(backup, options);
-      } else if (madeBefore(backup, changed)) {
+      // A link with the copy's name is never written through, nor taken for the way back (gatekeeper27's L2).
+      const there = lstatSync(backup, { throwIfNoEntry: false });
+      if (there === undefined) firstCopy(db, backup, options);
+      else if (!there.isFile() || madeBefore(backup, changed) || !wholeCopy(backup, current))
         freshCopy(db, backup, options);
-      }
     }
     const last = upgrading && file !== ':memory:' ? noteUpgrade(current, options.cleanRun) : undefined;
     migrate(db, migrations, last);
@@ -149,13 +158,67 @@ function madeBefore(copy: string, changed: number): boolean {
 }
 
 /**
- * A copy of the library as this upgrade finds it, in place of one made before the library last changed, so going
- * back loses nothing used since. Made beside, this user's only, then put in the older one's place in one step. When
- * that cannot be done the older copy stays, as it did before alpha.27, the upgrade goes on, and the log says so by
- * its kind only. A half-made copy a start left when it stopped part way goes first: VACUUM INTO writes only into an
- * empty file. That file is made empty and this user's only before a byte of the library is in it, so a start that
- * stops at any point leaves nothing others can read (integrate27's NIT-1): `.new` is matched by neither the start's
- * narrowing nor Restore.
+ * The copy of the library as this upgrade finds it, the way back from it, made empty and this user's only before a
+ * byte of the library is in it, as a fresh copy's `.new` is: a power cut before the chmod leaves nothing others can
+ * read (gatekeeper27's L1, UP-SHOULD-1). Made only where nothing is, a link included (L2). A copy that cannot be made
+ * fails the open, as it always has; what it left goes first, so the next start does not take a half-made copy for
+ * the way back (and wholeCopy would not).
+ */
+function firstCopy(db: Db, copy: string, options: OpenOptions): void {
+  closeSync(openSync(copy, 'wx', 0o600));
+  try {
+    db.prepare('VACUUM INTO ?').run(copy);
+  } catch (error) {
+    try {
+      rmSync(copy, { force: true });
+    } catch {
+      // Left for the next upgrading start: wholeCopy does not take it for the way back.
+    }
+    throw error;
+  }
+  ownersOnly(copy, options);
+}
+
+/**
+ * A copy SQLite can open as the library at `version`: its header SQLite's, of that version, and the file as long as
+ * the header says (gatekeeper27's L3, UP-SHOULD-2). A start that stopped while VACUUM INTO wrote it, or before a byte
+ * was in it (firstCopy makes it empty first), leaves one that is not, and it is made again in its place. Only the
+ * first 100 bytes are read: the check costs nothing however big the library is.
+ */
+function wholeCopy(copy: string, version: number): boolean {
+  try {
+    const fd = openSync(copy, 'r');
+    try {
+      const header = Buffer.alloc(100);
+      if (readSync(fd, header, 0, 100, 0) < 100) return false;
+      if (header.toString('latin1', 0, 16) !== 'SQLite format 3\u0000') return false;
+      if (header.readUInt32BE(60) !== version) return false;
+      const stored = header.readUInt16BE(16);
+      const pageSize = stored === 1 ? 65536 : stored;
+      if (pageSize < 512 || (pageSize & (pageSize - 1)) !== 0) return false;
+      // The page count is SQLite's own only when it was written with the change counter it goes with.
+      const pages = header.readUInt32BE(28);
+      const counted = pages > 0 && header.readUInt32BE(24) === header.readUInt32BE(92);
+      const size = fstatSync(fd).size;
+      return counted ? size >= pages * pageSize : size >= pageSize && size % pageSize === 0;
+    } finally {
+      closeSync(fd);
+    }
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * A copy of the library as this upgrade finds it, in place of one made before the library last changed, one not
+ * whole, or a link with the copy's name, so going back loses nothing used since. Made beside, this user's only, then
+ * put in the older one's place in one step (a link is replaced, never followed). When that cannot be done the older
+ * copy stays, as it did before alpha.27, the upgrade goes on, and the log says so by its kind only. A half-made copy a
+ * start left when it stopped part way goes first: VACUUM INTO refuses a file that holds a database, or a page of other
+ * bytes. That file is made empty and this user's only before a byte of the library is in it, so a start that stops at
+ * any point leaves nothing others can read (integrate27's NIT-1). The start's narrowing takes `.new` too
+ * (private-files.ts UPGRADE_COPY, since 2a40170c6). Restore does not move it (backup.ts UPGRADE_COPY); the next start
+ * removes it (library/upgrade-copies.ts, gatekeeper27's L5), and a fresh copy clears it first (L4).
  */
 function freshCopy(db: Db, copy: string, options: OpenOptions): void {
   const fresh = `${copy}.new`;
@@ -172,7 +235,7 @@ function freshCopy(db: Db, copy: string, options: OpenOptions): void {
       // Left for the next upgrading start, which clears it first.
     }
     options.warn?.(
-      'Upgrade copy: the library’s copy from before an upgrade is older than the library, and a new one could not be made: the older one is kept',
+      'Upgrade copy: a new copy of the library from before this upgrade could not be made, so the one already there is kept',
     );
   }
 }
