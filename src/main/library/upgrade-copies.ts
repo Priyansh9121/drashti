@@ -222,7 +222,8 @@ function removeLeftovers(fs: UpgradeCopiesFs, dir: string): void {
     return;
   }
   for (const name of names) {
-    if (!name.endsWith('.new') || !UPGRADE_COPY.test(name.slice(0, -'.new'.length))) continue;
+    const copyName = name.replace(/\.new$/u, '');
+    if (copyName === name || !UPGRADE_COPY.test(copyName)) continue;
     try {
       if (fs.lstatSync(join(dir, name)).isFile()) fs.rmSync(join(dir, name), { force: true });
     } catch {
