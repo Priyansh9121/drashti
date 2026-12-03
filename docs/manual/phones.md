@@ -4,16 +4,17 @@
 
 ## Phones and tablets
 
-**What it is.** The Phones panel: **Let paired phones and tablets connect**, the paired devices (each **Connected** or when it was last seen), **Pair a device**, **Show the Chat QR code** and **Files from phones**.
+**What it is.** The Phones panel: **1. Join the Wi-Fi** at its top, **Let paired phones and tablets connect**, the paired devices (each **Connected** or when it was last seen), **Pair a device**, **Show the Chat QR code** and **Files from phones**. **1. Join the Wi-Fi** shows a QR code that a phone's camera scans to join the mandir's Wi-Fi. It gives the phone nothing in Drashti, which it still pairs with its own QR code. In Pro Mode, **Set up Wi-Fi QR** makes it from the Wi-Fi's name, security and password; anyone who photographs that QR code can join the Wi-Fi.
 
 **When you would use it.** Before a sabha where a phone remote, a stage tablet or the chat are used.
 
 **How:**
 
 1. Press **Phones** in the top bar.
-2. Turn on **Let paired phones and tablets connect**. A note under it says phones connect without encryption: pair them only on a Wi-Fi that visitors do not join.
-3. Check each device in the list says **Connected**.
-4. Press **Remove** beside a phone that is lost: it is cut off at once.
+2. A phone not yet on the mandir's Wi-Fi scans the QR code under **1. Join the Wi-Fi**. With none set up, the panel says so: join the Wi-Fi in the phone's settings instead.
+3. Turn on **Let paired phones and tablets connect**. A note under it says phones connect without encryption: pair them only on a Wi-Fi that visitors do not join.
+4. Check each device in the list says **Connected**.
+5. Press **Remove** beside a phone that is lost: it is cut off at once.
 
 ![The Phones panel](../screenshots/phones-panel.png)
 
