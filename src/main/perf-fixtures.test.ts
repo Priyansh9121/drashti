@@ -1,9 +1,11 @@
+import { spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import type { PictureLook } from '../shared/picture-look';
+import { readInfo } from './convert/read-info';
 import { type Db, openDatabase } from './db/database';
 import { makePicture, makeVideo } from './perf-fixtures';
 import { ffmpegHere, testFfmpeg } from './testing/ffmpeg-here';
@@ -46,11 +48,20 @@ it('says the bundled FFmpeg is needed, and makes nothing, when there is none', (
 });
 
 describe.skipIf(!ffmpegHere(ffmpeg))('with FFmpeg', () => {
-  it('makes a video in the media folder’s perf folder, a media item of the library at its own size and rate', () => {
+  it('makes a video in the media folder’s perf folder at the size and rate asked, a media item of the library', async () => {
     const deps = { ...library(), ffmpeg };
     const v = makeVideo(deps, 'video-small', { width: 320, height: 180, fps: 25, seconds: 1, hue: 90 });
     expect(v.fps).toBe(25);
-    expect(existsSync(join(dir, 'perf', 'video-small.mp4'))).toBe(true);
+    const file = join(dir, 'perf', 'video-small.mp4');
+    expect(existsSync(file)).toBe(true);
+    // The file itself, as FFmpeg reads it back: the row and the returned rate only repeat what was asked (perffix N1).
+    const info = await readInfo(ffmpeg, file);
+    expect(info.video).toMatchObject({ codec: 'h264', width: 320, height: 180, still: false });
+    expect(info.audio).toMatchObject({ codec: 'aac' });
+    // Its rate, from FFmpeg's own line for the video stream ("…, 25 fps, …"), which readInfo does not read.
+    const said = spawnSync(ffmpeg, ['-hide_banner', '-i', file]).stderr.toString();
+    const stream = /^.*Video: .*$/m.exec(said)?.[0].trim() ?? 'no video stream';
+    expect(/, (\d+(?:\.\d+)?) fps,/.exec(stream)?.[1], stream).toBe('25');
     expect(media(deps.db)).toEqual([
       {
         id: v.mediaId,
@@ -106,5 +117,18 @@ describe.skipIf(!ffmpegHere(ffmpeg))('with FFmpeg', () => {
     ]);
     // Turned in hue, each its own picture.
     expect(sha256('perf/picture-plain.jpg')).not.toBe(sha256('perf/picture-look.jpg'));
+  });
+
+  it('says what FFmpeg could not make, and adds nothing to the library, when FFmpeg fails', () => {
+    // A name in a folder that is not there: FFmpeg cannot open its output, and ends in failure (perffix N2).
+    const deps = { ...library(), ffmpeg };
+    expect(() =>
+      makeVideo(deps, 'missing/video', { width: 320, height: 180, fps: 25, seconds: 1, hue: 0 }),
+    ).toThrow(/^FFmpeg could not make the scenario’s video: \S/);
+    expect(() => makePicture(deps, 'missing/picture', 0, null)).toThrow(
+      /^FFmpeg could not make the scenario’s picture: \S/,
+    );
+    expect(existsSync(join(dir, 'perf', 'missing'))).toBe(false);
+    expect(media(deps.db)).toEqual([]);
   });
 });
