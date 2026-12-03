@@ -40,6 +40,9 @@ export default defineConfig({
           // Its temporary files in /dev/shm when the run found a tmpfs with room there (Linux only;
           // scripts/vitest-electron.mjs says which in its log). The speed project stays on disk.
           env: unitTempEnv(),
+          // F9's folder sync, recorded and never on the disk (a full disk flush on a Mac, after each flushed save):
+          // no unit row can see its effect. folder-sync.test.ts takes the real one (the lead's 20:57 ruling).
+          setupFiles: ['src/main/testing/unit-folder-sync.ts'],
           sequence: { groupOrder: 0 },
         },
       },
