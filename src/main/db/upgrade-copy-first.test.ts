@@ -237,7 +237,7 @@ describe.skipIf(process.platform === 'win32')(
       mkdirSync(join(dir, 'Elsewhere'));
       const target = join(dir, 'Elsewhere', 'placeholder-target');
       symlinkSync(target, copy);
-      openDatabase(file).close();
+      expect(() => openDatabase(file).close()).not.toThrow();
       expect(existsSync(target)).toBe(false);
       expect(lstatSync(copy).isFile()).toBe(true);
       expect(modeOf(copy)).toBe('600');
@@ -253,7 +253,7 @@ describe.skipIf(process.platform === 'win32')(
       symlinkSync(target, copy);
       utimesSync(file, JANUARY, JANUARY);
       utimesSync(target, FEBRUARY, FEBRUARY);
-      openDatabase(file).close();
+      expect(() => openDatabase(file).close()).not.toThrow();
       expect(lstatSync(copy).isFile()).toBe(true);
       expect(modeOf(copy)).toBe('600');
       expect(idsIn(copy)).toEqual(['l']);
