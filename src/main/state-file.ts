@@ -3,6 +3,7 @@ import { rm, writeFile } from 'node:fs/promises';
 import { basename, dirname, extname, join } from 'node:path';
 import { setTimeout as wait } from 'node:timers/promises';
 import { fileStamp } from '../shared/format';
+import { syncFolderOf } from './folder-sync';
 
 /*
  * Small state files (Session 23: Main's node identity, the role file, a
@@ -147,6 +148,8 @@ export function writePrivateState(
   through(() => {
     renameSync(beside, file);
   });
+  // The move on the disk too, as the words are (privfiles27 F9: folder-sync.ts): a save that waits for the disk only.
+  if (flush) syncFolderOf(file);
 }
 
 /**
