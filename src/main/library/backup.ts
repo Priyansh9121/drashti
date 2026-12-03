@@ -687,6 +687,15 @@ export function applyPendingRestore(
     } catch {
       // Nothing more to try.
     }
+    // The kept copy's note says what is in it (reviewer27's NIT-1): undone, the Media folder from before is back in
+    // place, not in the copy.
+    try {
+      const written = readNote(keptIn);
+      if (written?.media && !existsSync(join(keptIn, MEDIA)))
+        writeFileSync(join(keptIn, NOTE), noteText({ ...written, media: false }));
+    } catch {
+      // As written: Drashti refuses a copy that lacks the media its note claims.
+    }
     cleanUp();
     return {
       restored: false,
