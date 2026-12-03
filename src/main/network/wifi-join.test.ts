@@ -1,4 +1,4 @@
-import { mkdtempSync, readdirSync, rmSync } from 'node:fs';
+import { existsSync, mkdtempSync, readdirSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -246,9 +246,12 @@ describe('a Wi-Fi Save or Forget asked again when its turn comes (sec27c SHOULD-
   it('keeps nothing when Simple Mode comes while a Save is being written', async () => {
     realStore();
     try {
-      // Simple Mode comes once the temporary copy exists (lead re-review NIT-2): a check before it is written misses it.
-      gates.now = () =>
-        readdirSync(join(root, WIFI_PRIVATE_DIR)).some((f) => f.endsWith('.tmp')) ? 'simple' : null;
+      // Simple Mode comes once the temporary copy exists (lead re-review NIT-2): a check before it is written
+      // misses it. Before the private folder is made there is nothing in it to look at.
+      gates.now = () => {
+        const folder = join(root, WIFI_PRIVATE_DIR);
+        return existsSync(folder) && readdirSync(folder).some((f) => f.endsWith('.tmp')) ? 'simple' : null;
+      };
       const answer = await invoke(IPC.wifiJoin.save, details);
       expect(await kept(), 'nothing kept').toBeNull();
       expect(answer).toEqual({ ok: false, message: SIMPLE_MODE_REFUSAL });
