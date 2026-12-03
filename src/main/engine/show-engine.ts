@@ -2850,18 +2850,22 @@ export class ShowEngine {
    * playlist's crossfade (QA23-FADE-9), or a press's, up to a second ahead (QFP-5), paused or not. Its item is already
    * live, but nothing has moved on the screens or been heard yet, so a Next then is the operator's Next for that item:
    * it lands there, never on the item after. From the crossfade's moment on, Next steps on from it as before. Only a
-   * Next that would step the playlist on from that item: a presentation cued or put live over it is Next's (MUST-1).
+   * Next that would step the playlist on from that item: with nothing cued, and the live row still the row the
+   * background fading in came from. A presentation cued, put live or played from a row, or a sound row played over it,
+   * is Next's to play or to step on from (reviewer27's MUST-1 and MUST-2).
    */
   private fadeNotBegun(): boolean {
     const fade = this.state.videoCrossfade;
-    const { live, cue } = this.state;
+    const { live, cue, layers } = this.state;
+    const bg = layers.background;
     return (
       !!fade &&
       fade.durationMs > 0 &&
       (fade.pausedAt ?? this.now()) < fade.at &&
       cue === null &&
-      live.presentationId === null &&
-      live.playlist !== null
+      live.playlist !== null &&
+      bg?.kind === 'media' &&
+      bg.sourceItemId === live.playlist.itemId
     );
   }
 
