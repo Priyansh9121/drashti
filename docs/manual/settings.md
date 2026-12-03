@@ -87,7 +87,7 @@ Each has its own picture under **Show tools** in the Appearance window. Choose o
 
 ## Backing up the library
 
-**What it is.** The whole library copied into one backup, and put back from one. **Scheduled Backups…** makes one by itself, each week, into a folder you choose. Drashti removes its copy of the library from before the upgrade once the upgraded library has opened cleanly for 14 days; to go back further than one release after that, use a backup.
+**What it is.** The whole library copied into one backup, and put back from one. **Scheduled Backups…** makes one by itself, each week, into a folder you choose. Drashti keeps its copy of the library from before an update for 14 days after the update, then removes it at the first start after a clean quit; to go back further than one release after that, use a backup.
 
 **When you would use it.** Every week, and before a big change or a new computer.
 
