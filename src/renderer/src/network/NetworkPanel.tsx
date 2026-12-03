@@ -303,7 +303,7 @@ function DeviceRow({ device, now }: { device: DeviceInfo; now: number }) {
   );
 }
 
-function Devices({ status }: { status: NetworkStatus }) {
+export function Devices({ status }: { status: NetworkStatus }) {
   const now = useNow(30_000);
   return (
     <section className="space-y-2">
