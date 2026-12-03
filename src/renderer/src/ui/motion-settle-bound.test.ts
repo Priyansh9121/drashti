@@ -211,27 +211,44 @@ describe('a row removed from a long open playlist acknowledges only what the ope
  */
 describe('a list inside boxes that clip acknowledges only the rows those boxes show (U13)', () => {
   /** A box around the list: `overflowY` as getComputedStyle reads it, drawn at `top`, `height` tall inside. */
-  const around = (top: number, height: number, overflowY: string, parentElement: unknown = null) => ({
+  const around = (
+    top: number,
+    height: number,
+    overflowY: string,
+    parentElement: unknown = null,
+    { border = 0, below = 0 } = {},
+  ) => ({
     overflowY,
     parentElement,
-    clientTop: 0,
+    clientTop: border,
     clientHeight: height,
-    getBoundingClientRect: () => box(top, height),
+    getBoundingClientRect: () => box(top - border, border + height + below),
   });
+  const reading = () => {
+    vi.stubGlobal('getComputedStyle', (element: { overflowY?: string }) => ({
+      overflowY: element.overflowY ?? 'visible',
+      getPropertyValue: (name: string) =>
+        name.startsWith('--ease-') ? 'cubic-bezier(0.2, 0, 0, 1)' : '180ms',
+    }));
+  };
 
   it('edges only the rows the clipping panel shows, past a box around it that clips nothing', () => {
     // The panel shows 100 to 400 of the list's 100 to 700; the box between them is short but lets its overflow show.
     const panel = around(TOP, 300, 'auto');
     const between = around(TOP, 100, 'visible', panel);
     aroundList = between;
-    vi.stubGlobal('getComputedStyle', (element: { overflowY?: string }) => ({
-      overflowY: element.overflowY ?? 'visible',
-      getPropertyValue: (name: string) =>
-        name.startsWith('--ease-') ? 'cubic-bezier(0.2, 0, 0, 1)' : '180ms',
-    }));
+    reading();
     // Rows 3 to 7 move up in what the panel shows (row 7 from 408 to 364); row 8 and after move under its edge.
     expect(change(1000, removeThird)).toMatchObject({ marked: ids(3, 7), marks: 5, animations: 5, loops: 5 });
     root.dataset['interfaceMotion'] = 'lively';
     expect(change(1000, removeThird, { show: false }).glided).toEqual(ids(3, 7));
+  });
+
+  it('cuts at the panel’s inside edge, within its border and under its scrollbar', () => {
+    // A 4 px border above and a 20 px scrollbar below: the panel's own box is 96 to 424, what it shows 100 to 400.
+    aroundList = around(TOP, 300, 'scroll', null, { border: 4, below: 20 });
+    reading();
+    // Row 8 moves from 452 to 408: under the scrollbar, past what the panel shows.
+    expect(change(1000, removeThird).marked).toEqual(ids(3, 7));
   });
 });
