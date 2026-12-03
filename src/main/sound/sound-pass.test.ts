@@ -385,4 +385,46 @@ describe('every FFmpeg the pass starts stops when Drashti quits (alpha.27 soundp
     expect(await t.pass.edgesNow('clip')).toMatchObject({ ok: false });
     expect(started).toEqual([]);
   });
+
+  // alpha.27 S20 (reviewer27's NIT-2): the quick read is given the pass's onSpawn too.
+  it('a trim’s quick read of what the video holds (its sound track not known yet): killed at the quit', async () => {
+    const probing = ffmpegStandIn();
+    const t = quitSetup({
+      info: (_ffmpeg, _file, options) => {
+        options?.onSpawn?.(probing.spawned);
+        return new Promise(() => undefined);
+      },
+    });
+    void t.pass.edgesNow('clip');
+    await settle();
+    expect(probing.child.kill).not.toHaveBeenCalled();
+    t.pass.close();
+    expect(probing.child.kill).toHaveBeenCalledWith('SIGKILL');
+  });
+
+  // alpha.27 S19 (reviewer27's NIT-1): it was kept until the quit, and killed then though it never ran.
+  it('an FFmpeg that could not start is forgotten at its error: the quit does not kill it', async () => {
+    const failed = ffmpegStandIn();
+    const t = quitSetup({
+      // As runFfmpeg does: a start that failed ends the read with nothing read.
+      read: (_ffmpeg, _file, options) => {
+        options?.onSpawn?.(failed.spawned);
+        return new Promise<SoundRead>((resolve) => {
+          failed.child.on('error', () => {
+            resolve({ lengthMs: null, audio: false, loudness: null });
+          });
+        });
+      },
+    });
+    t.pass.imported(['tone'], false);
+    t.runDue();
+    await settle();
+    // Node: a failed start's 'error' at once (here ENOENT: FFmpeg gone), its 'close' only once its pipes have
+    // closed, and never an 'exit'. The quit can come between the two.
+    failed.child.emit('error', Object.assign(new Error('spawn /ffmpeg ENOENT'), { code: 'ENOENT' }));
+    await settle();
+    t.pass.close();
+    failed.child.emit('close', -2, null);
+    expect(failed.child.kill).not.toHaveBeenCalled();
+  });
 });

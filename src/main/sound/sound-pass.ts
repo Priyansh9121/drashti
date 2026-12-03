@@ -81,7 +81,8 @@ export class SoundPass {
   /**
    * An FFmpeg started for the pass: kept in mind until it ends, so that close() stops it. One started
    * after the quit (findEdges' second look, begun as the first was killed) is stopped at once (alpha.27,
-   * the stream sweep's §3 #5).
+   * the stream sweep's §3 #5). One that could not start (FFmpeg gone or not runnable, too many open files)
+   * gets an 'error' and never an 'exit': forgotten at its error (alpha.27 S19).
    */
   private readonly spawned = (child: ChildProcess): void => {
     if (this.closed) {
@@ -89,9 +90,11 @@ export class SoundPass {
       return;
     }
     this.children.add(child);
-    child.once('exit', () => {
+    const forget = (): void => {
       this.children.delete(child);
-    });
+    };
+    child.once('exit', forget);
+    child.once('error', forget);
   };
 
   private schedule(ms: number, run: () => void): () => void {
