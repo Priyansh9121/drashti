@@ -118,7 +118,7 @@ If **Request Access** answers "Too many tries for now", requests work again from
 
 So give each Main the surest connection there is: **a wired connection** to the mandir's internet where possible, with **a phone's hotspot** ready as a spare. In YouTube Studio's stream settings, turn off **Auto-stop** if it is offered, so a short gap never ends the broadcast.
 
-**Where it is kept.** This computer's way in is kept in Drashti's data folder (on a Mac `~/Library/Application Support/Drashti`, on Windows `%APPDATA%\Drashti`), never in the library, so no backup holds it. The list knows each computer by its own hardware: a data folder copied to another computer does not let that computer in.
+**Where it is kept.** This computer's way in is kept in Drashti's data folder (on a Mac `~/Library/Application Support/Drashti`, on Windows `%APPDATA%\Drashti`), never in the library, so no backup holds it. The list knows each computer by its own hardware: a data folder copied to another computer does not let that computer in. On Windows, if you start Drashti with a data folder of your own (`--user-data-dir`), keep that folder private to you: Drashti uses the protection the folder already has.
 
 **The Access List.** The computer let in with the owner's own Gmail (`docs/access-setup.md`, section 9) has **View › Access List…**, in Pro Mode; no other computer has it. It shows every Gmail on the list, a row each:
 
@@ -445,6 +445,8 @@ The stream's sound restarts separately from its picture. If it fails a sixth tim
 2. **The watchdog self-test**, on Main and on the node. Start Drashti from Terminal (Mac) or PowerShell (Windows) with diagnostics on, put a slide up, and choose **Diagnostics**, then **Run Watchdog Self-Test**. It takes about a minute (one output is black for about 20 seconds while it checks that a stuck screen is noticed). Every line should say PASS.
    - Mac: `DRASHTI_DIAGNOSTICS=1 /Applications/Drashti.app/Contents/MacOS/Drashti`
    - Windows: `$env:DRASHTI_DIAGNOSTICS=1; & "$env:LOCALAPPDATA\Programs\drashti\Drashti.exe"`
+
+   While diagnostics is on, Drashti's window title ends with **Diagnostics on**. When you are done, quit and start Drashti from its icon. If the title still says **Diagnostics on**, the setting was saved for every start: remove `DRASHTI_DIAGNOSTICS` from your user environment variables (Windows) or run `launchctl unsetenv DRASHTI_DIAGNOSTICS` in Terminal (Mac), and start Drashti again.
 
    On the node, start it the same way, with Main running, a slide of words up on Main (no video or timer, which change the picture) and one of the node's displays showing it; then **Diagnostics**, then **Run Watchdog Self-Test** (on Windows, press **Alt** for the menu). It crashes and reloads the node's own window and crashes the output, and checks the screen keeps its picture throughout and comes back showing Main's slide. Don't change slides on Main while it runs (about half a minute).
 
