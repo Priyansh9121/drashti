@@ -315,7 +315,8 @@ export class SabhaFlowStore {
     await mkdir(this.deps.dir, { recursive: true });
     const record = { version: 1, flow: current.flow, now: current.now, pages: current.pages };
     const temp = join(this.deps.dir, `${RECORD}.${randomUUID()}.tmp`);
-    await writeFile(temp, JSON.stringify(record));
+    // On the disk before the move: a power cut leaves the old file or the whole new one (pairsafe27 S5b).
+    await writeFile(temp, JSON.stringify(record), { flush: true });
     await this.deps.whileWriting?.();
     await rename(temp, join(this.deps.dir, RECORD));
   }

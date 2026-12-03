@@ -709,7 +709,10 @@ export class LiveStateWriter {
     if (this.latest) {
       const state = `${this.files.state}.${randomUUID()}.tmp`;
       try {
-        writeFileSync(state, JSON.stringify(savedFrom(this.latest, this.session, this.now())));
+        // On the disk before the move, as the mark below (pairsafe27 S5b): written once, at quit.
+        writeFileSync(state, JSON.stringify(savedFrom(this.latest, this.session, this.now())), {
+          flush: true,
+        });
         renameSync(state, this.files.state);
       } catch (error) {
         rmSync(state, { force: true });
@@ -718,7 +721,9 @@ export class LiveStateWriter {
     }
     const partial = `${this.files.cleanMark}.${randomUUID()}.tmp`;
     try {
-      writeFileSync(partial, JSON.stringify({ session: this.session }));
+      // On the disk before the move (pairsafe27 S5b): a power cut soon after a quit never leaves the mark
+      // torn, which the next start would read as a crash, putting the show back.
+      writeFileSync(partial, JSON.stringify({ session: this.session }), { flush: true });
       renameSync(partial, this.files.cleanMark);
     } catch (error) {
       this.options.log?.(`Could not mark a clean quit: ${(error as Error).message}`);
