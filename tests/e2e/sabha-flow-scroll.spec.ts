@@ -1,6 +1,7 @@
 import type { Locator, Page } from '@playwright/test';
 import { expect, test } from '@playwright/test';
 import { flowScanPage, flowTablePage } from '../../src/main/documents/testing/sabha-flow-pdfs';
+import { sizeWindow, smallestContent } from './fit-sweep';
 import type { PageGlobals } from './helpers';
 import { launchApp, operatorPage, operatorReady } from './helpers';
 import { chooseInPanel, openPanel } from './sabha-flow';
@@ -44,7 +45,7 @@ const outside = (win: Page) =>
   win.evaluate(() =>
     [
       ...document.querySelectorAll(
-        '[data-testid="column-left"], [data-testid="column-middle"], [data-testid="column-right"], [data-testid="flow-area"], [data-testid="wallpapers"], [role="separator"]',
+        '[data-testid="column-left"], [data-testid="column-middle"], [data-testid="column-right"], [data-testid="sabha-flow"], [data-testid="wallpapers"], [role="separator"]',
       ),
     ].map((el) => {
       const r = el.getBoundingClientRect();
@@ -184,13 +185,9 @@ for (const mode of ['pro', 'simple'] as const) {
         await expect.poll(() => controlProblems(panel)).toEqual([]);
         expect.soft(await outside(win), 'Zoom leaves the surrounding layout still').toEqual(beforeView);
 
-        // The operator may give the panel less room. Its file, tabs and zoom row must then scroll together.
-        const splitter = win.getByRole('separator', {
-          name: 'Resize the Sabha flow and the playlists',
-          exact: true,
-        });
-        await splitter.focus();
-        await splitter.press('Home');
+        // With less room (the window at its least: the space has the whole column since alpha.27 flowspace27, so no
+        // splitter gives it less), its file, tabs and zoom row must scroll together.
+        await sizeWindow(app, win, 'index.html', await smallestContent(app, 'index.html'));
         const body = panel.getByTestId('sabha-flow-body');
         await body.evaluate((el) => {
           el.scrollTop = 0;
