@@ -213,3 +213,32 @@ describe('what the scan read is written once the computer is busy (streamdiag NI
     expect(lib.saves).toHaveLength(written);
   });
 });
+
+describe('a rule change re-checks videos with the list written together (streamdiag NIT 4 on proxysaves)', () => {
+  it(`${String(VIDEOS)} videos left without a copy, now wanted by this run's rule: re-checked, the list written at most twice`, async () => {
+    vi.useFakeTimers();
+    // Kept by a run whose rule left them not needed; this run decodes their profile (vp9-8) in software.
+    const kept = Array.from({ length: VIDEOS }, (_, index) => ({
+      mediaId: `v${String(index)}`,
+      sha: String(index).padStart(64, '0'),
+      required: false,
+      readyId: `v${String(index)}`,
+      copySha: null,
+      width: 1920,
+      height: 1080,
+      stopped: false,
+      oversized: true,
+      gate: 'vp9-8',
+    }));
+    const lib = library(CODEC_RUN, kept);
+    lib.service.resume();
+    for (let second = 0; second < VIDEOS + 2; second += 1) await vi.advanceTimersByTimeAsync(1000);
+    expect(lib.reads()).toBe(VIDEOS);
+    // Before: again() wrote the whole list once per video re-checked (40), besides the answers' own writes.
+    expect(lib.saves.length).toBeGreaterThan(0);
+    expect(lib.saves.length).toBeLessThanOrEqual(2);
+    await vi.advanceTimersByTimeAsync(30_000);
+    expect(lastSaved(lib.saves)).toHaveLength(VIDEOS);
+    expect(lastSaved(lib.saves).every((entry) => entry.readyId === entry.mediaId)).toBe(true);
+  });
+});

@@ -171,7 +171,9 @@ export class ProxyService {
       note: 'Checks this video while idle.',
       message: null,
     });
-    this.keep();
+    // Written with the scan's answers (streamdiag's NIT 4 on proxysaves), not once per video: if it is lost, scope()
+    // makes the entry 'again' on the next run.
+    this.unsaved = true;
   }
   private newEntry(mediaId: string, sha: string): ProxyEntry {
     return {
