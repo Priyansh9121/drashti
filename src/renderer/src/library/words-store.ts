@@ -264,6 +264,7 @@ async function afterSave(presentationId: string, name: string, revisionId: strin
   if (revisionId !== null)
     pushRemoval({
       text: `Edited the words of “${name}”`,
+      again: true,
       restore: async () => {
         await window.drashti.library.restoreRevision(revisionId);
         if (useLibrary.getState().selectedId === presentationId) await selectPresentation(presentationId);
