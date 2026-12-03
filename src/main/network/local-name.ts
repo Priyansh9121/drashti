@@ -1,5 +1,6 @@
 import { spawnSync } from 'node:child_process';
 import { hostname } from 'node:os';
+import { SYSTEM_HELPERS } from '../system/helper-paths';
 
 /*
  * This computer's name on the local network (Bonjour on a Mac, mDNS on
@@ -18,7 +19,10 @@ export function localName(platform: NodeJS.Platform = process.platform): string 
   let name = '';
   if (platform === 'darwin') {
     // The Mac's own scutil, never one found by its name in PATH (sec27c SHOULD-3).
-    const r = spawnSync('/usr/sbin/scutil', ['--get', 'LocalHostName'], { encoding: 'utf8', timeout: 1000 });
+    const r = spawnSync(SYSTEM_HELPERS.scutil, ['--get', 'LocalHostName'], {
+      encoding: 'utf8',
+      timeout: 1000,
+    });
     name = r.status === 0 ? r.stdout.trim() : '';
   }
   if (!name) name = hostname().replace(/\.local$/iu, '');

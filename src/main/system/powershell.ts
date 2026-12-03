@@ -1,5 +1,6 @@
 import { execFile } from 'node:child_process';
 import { join } from 'node:path';
+import { windowsRoot } from './helper-paths';
 
 /*
  * Windows PowerShell for a short question to the system (Session 31: a drive's file system, a process's
@@ -11,7 +12,7 @@ import { join } from 'node:path';
 
 /** Windows PowerShell itself, by its full path. */
 export function powershellPath(env: NodeJS.ProcessEnv = process.env): string {
-  return join(env['SystemRoot'] ?? 'C:\\Windows', 'System32', 'WindowsPowerShell', 'v1.0', 'powershell.exe');
+  return join(windowsRoot(env['SystemRoot']), 'System32', 'WindowsPowerShell', 'v1.0', 'powershell.exe');
 }
 
 /** This environment without PSModulePath (in any case), with `extra` added. */

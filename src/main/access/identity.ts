@@ -5,6 +5,7 @@ import { win32 } from 'node:path';
 import type { AccessComputer } from '../../shared/access-protocol';
 import { cutText } from '../../shared/text';
 import type { Switches } from '../switches';
+import { windowsRoot } from '../system/helper-paths';
 
 /*
  * This computer as the access list knows it (Session 54, E1). Its computer id is the SHA-256 (hex) of
@@ -69,7 +70,7 @@ export async function computerId(o: {
       return id ? { ok: true, id: computerIdOf(id) } : { ok: false, reason: 'ioreg gave no IOPlatformUUID' };
     }
     if (o.platform === 'win32') {
-      const reg = win32.join(o.systemRoot ?? 'C:\\Windows', 'System32', 'reg.exe');
+      const reg = win32.join(windowsRoot(o.systemRoot), 'System32', 'reg.exe');
       // The 64-bit registry's, whichever Drashti asks (MachineGuid is only there).
       const out = await run(reg, [
         'query',

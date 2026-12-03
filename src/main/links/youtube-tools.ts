@@ -1,6 +1,7 @@
 import { spawnSync } from 'node:child_process';
 import { existsSync } from 'node:fs';
 import { join } from 'node:path';
+import { windowsRoot } from '../system/helper-paths';
 import type { YtDlpLaunch } from './youtube-run';
 
 /*
@@ -122,7 +123,7 @@ export function toolEnv(
       const value = key === undefined ? undefined : system[key];
       if (value !== undefined) env[name] = value;
     }
-    const root = env['SystemRoot'] ?? 'C:\\Windows';
+    const root = windowsRoot(env['SystemRoot']);
     env['PATH'] = [join(root, 'System32'), root, join(root, 'System32', 'Wbem')].join(';');
     env['USERPROFILE'] = folders.home;
     env['APPDATA'] = join(folders.home, 'AppData', 'Roaming');
@@ -149,7 +150,7 @@ export function toolEnv(
  */
 export function killTree(pid: number, platform: NodeJS.Platform = process.platform): void {
   if (platform === 'win32') {
-    const root = process.env['SystemRoot'] ?? 'C:\\Windows';
+    const root = windowsRoot();
     spawnSync(join(root, 'System32', 'taskkill.exe'), ['/PID', String(pid), '/T', '/F'], {
       windowsHide: true,
       stdio: 'ignore',

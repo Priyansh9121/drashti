@@ -4,6 +4,7 @@ import { createServer, type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { join } from 'node:path';
 import { log } from '../log';
+import { SYSTEM_HELPERS, windowsRoot } from '../system/helper-paths';
 
 /*
  * Installing a downloaded update (Session 14), only when Drashti quits and
@@ -103,13 +104,7 @@ const POWERSHELL_ARGS = [
 
 /** Windows PowerShell itself, by its full path (never one found on PATH). */
 function powershell(): string {
-  return join(
-    process.env['SystemRoot'] ?? 'C:\\Windows',
-    'System32',
-    'WindowsPowerShell',
-    'v1.0',
-    'powershell.exe',
-  );
+  return join(windowsRoot(), 'System32', 'WindowsPowerShell', 'v1.0', 'powershell.exe');
 }
 
 /**
@@ -196,7 +191,7 @@ export function windowsInstaller(o: {
 /** Whether the running Mac app is signed with a Developer ID (an ad-hoc or no signature is not). */
 export function signedWithDeveloperId(appBundle: string): boolean {
   // The Mac's own codesign, never one found by its name in PATH (sec27c SHOULD-3).
-  const out = spawnSync('/usr/bin/codesign', ['-dv', '--verbose=2', appBundle], {
+  const out = spawnSync(SYSTEM_HELPERS.codesign, ['-dv', '--verbose=2', appBundle], {
     encoding: 'utf8',
     timeout: 5000,
   });
