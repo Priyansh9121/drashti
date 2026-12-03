@@ -420,9 +420,9 @@ export interface LeavingPlace {
   clip: string;
   background: string;
   /**
-   * A sheet that leaves as a fold's fade (the Library sheet in Calm, ui/structure-motion.ts) still leaves at a
-   * sheet's pace: its copy says so (data-leaving-pace), and the rule that takes it is keyed on that, never a test id
-   * (structure-motion.css).
+   * A sheet that leaves as a fold's fade (any sheet useSheetMotion moves, in Calm: ui/structure-motion.ts) still leaves
+   * at a sheet's pace: its copy says so (data-leaving-pace), and the rule that takes it is keyed on that, never a test
+   * id (structure-motion.css).
    */
   pace?: 'sheet';
 }
@@ -829,6 +829,10 @@ export function leave(
       if (!current()) return;
     }
     el.removeAttribute('data-motion');
+    if (!current()) return;
+    // Nor a structure's arrival (U11): a sheet leaving mid-arrival still says data-structure, and the rules that stop
+    // an arrival (structure-motion.css: a show control in it, reduced motion, a pointer over it) would stop its exit.
+    el.removeAttribute('data-structure');
   }
   if (!current()) return;
   // A picture of it, never a player: a copied video or sound never loads or plays, and a page in it never loads.
