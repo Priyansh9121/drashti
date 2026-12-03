@@ -741,4 +741,41 @@ describe('a list kept through a round trip to alpha.25 (X7): its gate dropped, i
       gate: 'vp9-8',
     });
   });
+
+  /** The list as alpha.25 kept it (above): eight fields, a ready copy whose row went with that database. */
+  const roundTrip = () => [
+    {
+      mediaId: 'source',
+      sha: SOURCE_SHA,
+      required: true,
+      readyId: 'copy',
+      copySha: COPY_SHA,
+      width: 1920,
+      height: 1080,
+      stopped: false,
+    },
+  ];
+  it('names no copy from the moment it is read, before the scan has looked at the video again (NIT-1)', () => {
+    const lib = library(VP9_4K(60));
+    lib.setKept(roundTrip());
+    const service = lib.open(() => VP9_SOFT);
+    // The scan's header read is answered a moment later: until then, only the loader has read the entry.
+    expect(lib.queued).toEqual([]);
+    expect(state(service)).toMatchObject({ state: 'waiting', readyMediaId: null });
+  });
+  it('its remake stopped before it finishes keeps no copy: Retry prepares it, after a restart too (NIT-1)', async () => {
+    const lib = library(VP9_4K(60));
+    lib.setKept(roundTrip());
+    const service = lib.open(() => VP9_SOFT);
+    await vi.waitFor(() => {
+      expect(lib.queued).toHaveLength(1);
+    });
+    expect(service.stop('source')).toBe(true);
+    const stopped = 'The lighter copy was stopped. Press Retry while idle to prepare it.';
+    expect(state(service)).toMatchObject({ state: 'stopped', message: stopped });
+    service.close();
+    expect(keptOf(lib.kept()).get('source')).toMatchObject({ stopped: true, readyId: null, copySha: null });
+    const restarted = lib.open(() => VP9_SOFT);
+    expect(state(restarted)).toMatchObject({ state: 'stopped', message: stopped });
+  });
 });
