@@ -10,6 +10,11 @@ import { makeZip } from './testing/zip-writer';
 
 const spawn = vi.hoisted(() => vi.fn<(command: string, args: string[]) => EventEmitter>());
 vi.mock('node:child_process', () => ({ spawn }));
+/** The Mac's own helpers, by their full path (sec27c SHOULD-3, lead review SHOULD-A1). */
+const PGREP = '/usr/bin/pgrep';
+const LSAPPINFO = '/usr/bin/lsappinfo';
+const OPEN = '/usr/bin/open';
+const OSASCRIPT = '/usr/bin/osascript';
 
 const slides = [
   { color: '204060', text: 'Placeholder first', notes: 'Placeholder first note' },
@@ -59,9 +64,9 @@ function standInKeynote(
   hooks: { afterPdf?: () => void; onPptx?: () => void } = {},
 ) {
   spawn.mockImplementation((command, args) => {
-    if (command === 'pgrep') return child(0, '12345\n');
-    if (command === 'lsappinfo' || command === 'open') return child();
-    if (command !== 'osascript') throw new Error('Unexpected subprocess: ' + command);
+    if (command === PGREP) return child(0, '12345\n');
+    if (command === LSAPPINFO || command === OPEN) return child();
+    if (command !== OSASCRIPT) throw new Error('Unexpected subprocess: ' + command);
     if (args.some((arg) => arg.includes('to return version'))) return child(0, 'Placeholder version');
     if (args.some((arg) => arg.includes('then return (id of d)')))
       return child(0, 'Placeholder document ID\n3');
@@ -124,6 +129,14 @@ describe('the editable Keynote export', () => {
     expect(readFileSync(input)).toEqual(source);
   });
 
+  it('opens Drashti’s copy in Keynote with the Mac’s own open (sec27c SHOULD-3, lead review SHOULD-A1)', async () => {
+    standInKeynote('good');
+    await convertToPdf('keynote', input, work, { platform: 'darwin' }).catch(() => undefined);
+    const copies = spawn.mock.calls.filter(([, args]) => args[0] === '-g' && args[4] !== '--args');
+    expect(copies.length, 'the copy opened').toBeGreaterThan(0);
+    expect([...new Set(copies.map(([command]) => command))]).toEqual([OPEN]);
+  });
+
   it.each(['corrupt', 'timed out'] as const)(
     'keeps the PDF if the editable export is %s',
     async (exported) => {
@@ -153,7 +166,7 @@ describe('the editable Keynote export', () => {
     expect(result.ok && result.editablePptx).toEqual(expect.any(String));
     const call = spawn.mock.calls.find(
       ([command, args]) =>
-        command === 'osascript' && args.some((arg) => arg.includes('as Microsoft PowerPoint')),
+        command === OSASCRIPT && args.some((arg) => arg.includes('as Microsoft PowerPoint')),
     );
     const limit = call?.[1].find((arg) => arg.startsWith('with timeout of '));
     const seconds = Number(/with timeout of (\d+) seconds/u.exec(limit ?? '')?.[1]);
@@ -181,12 +194,12 @@ describe('the editable Keynote export', () => {
     expect(result).not.toHaveProperty('editablePptx');
     const exportIndex = spawn.mock.calls.findIndex(
       ([command, args]) =>
-        command === 'osascript' && args.some((arg) => arg.includes('as Microsoft PowerPoint')),
+        command === OSASCRIPT && args.some((arg) => arg.includes('as Microsoft PowerPoint')),
     );
     expect(exportIndex).toBeGreaterThanOrEqual(0);
     const laterCommands = spawn.mock.calls.slice(exportIndex + 1).map(([command]) => command);
-    expect(laterCommands).not.toContain('osascript');
-    expect(laterCommands).not.toContain('open');
+    expect(laterCommands).not.toContain(OSASCRIPT);
+    expect(laterCommands).not.toContain(OPEN);
     expect(readdirSync(work).some((name) => name.startsWith('convert-'))).toBe(false);
   });
 
@@ -213,7 +226,7 @@ describe('the editable Keynote export', () => {
     await convertToPdf('keynote', input, work, { platform: 'darwin' });
 
     const scripts = spawn.mock.calls.filter(
-      ([command, args]) => command === 'osascript' && args.includes('on run argv'),
+      ([command, args]) => command === OSASCRIPT && args.includes('on run argv'),
     );
     expect(scripts.length).toBeGreaterThan(0);
     for (const [, args] of scripts) expect(args[args.lastIndexOf('-e') + 2]).toBe('--');
