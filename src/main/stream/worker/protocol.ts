@@ -107,5 +107,8 @@ export type FromStreamWorker =
 export type FromProgram =
   | { kind: 'format'; width: number; height: number; format: 'I420' | 'NV12' | 'BGRA' | 'RGBA' }
   | { kind: 'video'; data: ArrayBuffer }
-  /** Interleaved 32-bit float, 48 kHz stereo. */
-  | { kind: 'audio'; data: ArrayBuffer; frames: number };
+  /**
+   * Interleaved 32-bit float, 48 kHz stereo; `at`, when its first sample was captured (µs, the capture's own clock:
+   * AudioData.timestamp), keeps the stream's sound at that time (pipeline.ts, S5 3 Dec 2026).
+   */
+  | { kind: 'audio'; data: ArrayBuffer; frames: number; at?: number };

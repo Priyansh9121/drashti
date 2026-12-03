@@ -1,6 +1,14 @@
 import { describe, expect, it } from 'vitest';
+import { CROSSFADE_GO_LEAD_MS } from '../../shared/video-cue';
+import { NEXT_MARGIN_MS, SETTLED_FOR_MS } from './fade-observation';
 import {
+  COST_BANDS,
+  COST_CROSSFADE_MS,
+  COST_SECONDS,
+  COST_SWEEPS,
   heardFades,
+  heardGains,
+  heardGainsMisses,
   readSweeps,
   sweepHz,
   type FadeInput,
@@ -89,10 +97,18 @@ function fade(settledMs: number | null = null): FadeInput {
   };
 }
 
-/** The recording read back; begins 3.217 s on the engine's clock, which the reader must find for itself. */
-function heard(voices: Voice[], input = fade(), firstSampleAt = 3217) {
+/**
+ * The recording read back; begins 3.217 s on the engine's clock, which the reader must find for itself. In `bands`:
+ * the fixture's own (COST_BANDS) for its sweeps (the lead's 17:33 ruling A2 moved them up for the 20 s clip).
+ */
+function heard(
+  voices: Voice[],
+  input = fade(),
+  firstSampleAt = 3217,
+  bands: Parameters<typeof readSweeps>[2] = BANDS,
+) {
   const samples = record(10, firstSampleAt, voices);
-  const result = heardFades(readSweeps(samples, RATE, BANDS), [input]);
+  const result = heardFades(readSweeps(samples, RATE, bands), [input]);
   if ('error' in result) throw new Error(result.error);
   const [only] = result.fades;
   if (!only) throw new Error('no fade');
@@ -196,5 +212,241 @@ describe('the position sweep read back from a recording', () => {
     // Two fades asked, one heard.
     const one = heardFades(readSweeps(record(10, 3217, scene(inClock)), RATE, BANDS), [fade(), fade()]);
     expect('error' in one ? one.error : '').toMatch(/fades/u);
+  });
+});
+
+/*
+ * S5's gains floor, read from the recording (the lead's rulings of 3 Dec 2026, 06:48 and 10:00): each fade's two gains
+ * from their bands' levels, not from the sound page's writes of them. The product's ramp passes, as does the silence
+ * design B writes for sound the capture lost; a ramp in steps, cut at once, reversed, never begun or late, and a fade
+ * mostly unheard, each miss by name.
+ */
+describe('a fade’s two gains read from the recording (S5)', () => {
+  type Gain = (at: number) => number;
+  const END = FADE_AT + DURATION;
+  const ramp =
+    (lateMs = 0): Gain =>
+    (at) =>
+      Math.min(1, Math.max(0, (at - FADE_AT - lateMs) / DURATION));
+  /** The recording's two gains for a fade with these gains (the outgoing's 1 − the incoming's unless given), both sounds silent in `hole`. */
+  function gainsOf(
+    incoming: Gain,
+    outgoing: Gain = (at) => 1 - incoming(at),
+    hole: [number, number] | null = null,
+  ) {
+    const silent =
+      (gain: Gain): Gain =>
+      (at) =>
+        hole && at >= hole[0] && at < hole[1] ? 0 : gain(at);
+    const voices: Voice[] = [
+      { tone: 440, sweep: A, position: outClock, gain: silent(outgoing) },
+      { tone: 880, sweep: B, position: (at) => (at < FADE_AT ? null : inClock(at)), gain: silent(incoming) },
+    ];
+    const gains = heardGains(readSweeps(record(10, 3217, voices), RATE, BANDS), fade(), 3217);
+    return { gains, misses: heardGainsMisses(gains) };
+  }
+
+  it('the product’s ramp follows the engine’s fade: no misses', () => {
+    const { gains, misses } = gainsOf(ramp());
+    expect(misses).toEqual([]);
+    expect(Math.abs(gains.inRate - 1)).toBeLessThanOrEqual(0.02);
+    expect(Math.abs(gains.inLateMs)).toBeLessThanOrEqual(10);
+    expect(gains.heard).toBe(gains.middle);
+  });
+
+  it('an incoming clip at 0.9 of the outgoing’s level, a ramp 50 ms late: no misses', () => {
+    expect(
+      gainsOf(
+        (at) => 0.9 * ramp()(at),
+        (at) => 1 - ramp()(at),
+      ).misses,
+    ).toEqual([]);
+    expect(gainsOf(ramp(50)).misses).toEqual([]);
+  });
+
+  it('300 ms of silence mid-fade (design B’s for sound the capture lost) is left out: no misses', () => {
+    const { gains, misses } = gainsOf(ramp(), undefined, [FADE_AT + 900, FADE_AT + 1200]);
+    expect(misses).toEqual([]);
+    expect(gains.heard).toBeLessThan(gains.middle);
+  });
+
+  it('a ramp in 8 steps of 250 ms misses: off a straight ramp, and late', () => {
+    const misses = gainsOf((at) => Math.floor(ramp()(at) * 8) / 8).misses.join('\n');
+    expect(misses).toMatch(/the incoming is [\d.]+ off a straight ramp/u);
+    expect(misses).toMatch(/the incoming is halfway up \d+ ms/u);
+  });
+
+  it('a fade cut at once at its middle misses: its rate, off a straight ramp', () => {
+    const misses = gainsOf((at) => (at >= FADE_AT + DURATION / 2 ? 1 : 0)).misses.join('\n');
+    expect(misses).toMatch(/the incoming rises at [\d.]+ of the fade's rate/u);
+    expect(misses).toMatch(/the incoming is [\d.]+ off a straight ramp/u);
+  });
+
+  it('a reversed fade misses: its rate, and the incoming falls', () => {
+    const misses = gainsOf((at) => (at < FADE_AT ? 0 : at >= END ? 1 : 1 - ramp()(at))).misses.join('\n');
+    expect(misses).toMatch(/the incoming rises at -[\d.]+ of the fade's rate/u);
+    expect(misses).toMatch(/the incoming falls [\d.]+ in 100 ms/u);
+  });
+
+  it('a fade never begun misses: its rate, and halfway', () => {
+    const misses = gainsOf((at) => (at < END ? 0 : 1)).misses.join('\n');
+    expect(misses).toMatch(/the incoming rises at -?[\d.]+ of the fade's rate/u);
+    expect(misses).toMatch(/the incoming is halfway up/u);
+  });
+
+  it('a ramp 80 ms late (the old floor’s edge) or 100 ms late (two writes) misses halfway, and only that', () => {
+    for (const late of [80, 100]) {
+      const { misses } = gainsOf(ramp(late));
+      expect(misses.length, String(late)).toBeGreaterThan(0);
+      expect(
+        misses.filter((m) => !m.includes('halfway')),
+        String(late),
+      ).toEqual([]);
+    }
+  });
+
+  it('a ramp at 0.91 of the fade’s rate, or 9% fast and 50 ms late, misses its rate (reviewer27 SHOULD-1)', () => {
+    // As tight as the old floor's 0.04 of the fade implied (0.92-1.087): a ramp 9% fast and 50 ms late was 0.066 behind
+    // the fade's progress at its start, and passed every other bound.
+    const rated =
+      (rate: number, lateMs = 0): Gain =>
+      (at) =>
+        at < FADE_AT
+          ? 0
+          : at >= END
+            ? 1
+            : Math.min(1, Math.max(0, 0.5 + rate * ((at - FADE_AT - lateMs) / DURATION - 0.5)));
+    for (const [rate, lateMs] of [
+      [0.91, 0],
+      [1.09, 50],
+    ] as [number, number][]) {
+      expect(gainsOf(rated(rate, lateMs)).misses.join('\n'), String(rate)).toMatch(
+        /the incoming rises at [\d.]+ of the fade's rate/u,
+      );
+    }
+  });
+
+  it('an outgoing sound cut at once while the incoming rises misses: its fall, and the sum', () => {
+    const misses = gainsOf(ramp(), (at) => (at < FADE_AT ? 1 : 0)).misses.join('\n');
+    expect(misses).toMatch(/the outgoing falls at [\d.]+ of the fade's rate/u);
+    expect(misses).toMatch(/the two sum [\d.]+ off one/u);
+  });
+
+  it('a fade silent over more than half its middle, or heard only in its last third, misses: heard in at least half', () => {
+    for (const hole of [
+      [FADE_AT + 600, FADE_AT + 1500],
+      [FADE_AT, FADE_AT + (DURATION * 2) / 3],
+    ] as [number, number][]) {
+      expect(gainsOf(ramp(), undefined, hole).misses.join('\n'), JSON.stringify(hole)).toMatch(
+        /its sounds heard in \d+ of the middle's \d+ windows \(at least half\)/u,
+      );
+    }
+  });
+});
+
+/*
+ * S5's settle room (the lead's ruling of 3 Dec 2026, 13:0x): on CI's two-core Windows a crossfade round's outgoing
+ * sound starts up to 0.42 s off its clock and is brought back at 8% (runs 46997331972 and 47011544894), 5.25 s,
+ * after its start lands (~1.2 s; up to 3.1 s on a 9V74, run 47039700056, the lead's 16:5x ruling A); then it must stay
+ * settled SETTLED_FOR_MS (fade-observation.ts settleWatch; the lead's 13:4x approval). The round's settle wait must end NEXT_MARGIN_MS before the engine commits the playlist's own
+ * crossfade, so the outgoing video is long enough to settle first, and its sweep slow enough to stay in its band to
+ * its end. The reader is calibrated at the fixture's own sweeps: in step within 3 ms, and a real miss or
+ * the stream's lost sound read as it is.
+ */
+describe('the cost fixture’s outgoing has room to settle, its sweep read to its end (S5)', () => {
+  const [OUT, IN] = COST_SWEEPS;
+  const [OUT_SECONDS] = COST_SECONDS;
+  /** The outgoing's clock in the fixture: 2 s from its file's end at the fade's moment. */
+  const outAt = (at: number) => (at - FADE_AT) / 1000 + OUT_SECONDS - DURATION / 1000;
+  function fixtureScene(outgoing = outAt, lostMs = 0) {
+    // A recording that lost `lostMs` of both sounds at the fade's moment plays on that much ahead.
+    const heardAt = (at: number) => (at >= FADE_AT ? at + lostMs : at);
+    return [
+      {
+        tone: 440,
+        sweep: OUT,
+        position: (at: number) => outgoing(heardAt(at)),
+        gain: (at: number) => 1 - progress(heardAt(at)),
+      },
+      {
+        tone: 880,
+        sweep: IN,
+        position: (at: number) => (heardAt(at) < FADE_AT ? null : inClock(heardAt(at))),
+        gain: (at: number) => progress(heardAt(at)),
+      },
+    ];
+  }
+  const fixtureFade = (settledMs: number | null = null): FadeInput => ({
+    askedAt: FADE_AT - 150,
+    at: FADE_AT,
+    durationMs: DURATION,
+    settledMs,
+    sounds: [
+      { role: 'out', key: 'out', band: 0, sweep: OUT, offset: (h, at) => (h - outAt(at)) * 1000 },
+      { role: 'in', key: 'in', band: 1, sweep: IN, offset: (h, at) => (h - inClock(at)) * 1000 },
+    ],
+  });
+
+  it('the outgoing lands, closes its start’s offset and stays settled a second before the wait must end', () => {
+    // The slowest start allowed for (the lead's 14:0x and 16:5x rulings): the outgoing starts correcting up to 3.1 s
+    // after it plays (a 9V74's start of four seeks, one of 710 ms, run 47039700056; the 1.2 s first allowed for missed
+    // it), up to 0.6 s off its clock (0.47 s seen on the 7763, run 47019893225; 0.46 s on that 9V74), closed at 8%,
+    // then the correction's slower last 1.23 s (that 9V74), then held SETTLED_FOR_MS, seen at the next reading (the
+    // settle wait reads every 250-350 ms): 13.18 s in all.
+    const needed = 3100 + (0.6 / 0.08) * 1000 + 1230 + SETTLED_FOR_MS + 350;
+    expect(
+      OUT_SECONDS * 1000 - COST_CROSSFADE_MS - CROSSFADE_GO_LEAD_MS - NEXT_MARGIN_MS,
+    ).toBeGreaterThanOrEqual(needed);
+  });
+
+  it('the outgoing’s sweep at its file’s end is under its band’s top: 2000 + 260 × 20 = 7200 < 7300', () => {
+    expect(sweepHz(OUT, OUT_SECONDS)).toBeLessThan(COST_BANDS[0].hi);
+  });
+
+  it('each sweep stays inside its own band, 50 Hz clear, from its file’s start to its end', () => {
+    for (const [index, sweep] of COST_SWEEPS.entries()) {
+      const band = COST_BANDS[index],
+        seconds = COST_SECONDS[index];
+      expect(band && seconds, `band and length ${String(index)}`).toBeTruthy();
+      expect(sweepHz(sweep, 0) - (band?.lo ?? Infinity)).toBeGreaterThanOrEqual(50);
+      expect((band?.hi ?? -Infinity) - sweepHz(sweep, seconds ?? Infinity)).toBeGreaterThanOrEqual(50);
+    }
+    expect(COST_BANDS[0].hi).toBeLessThan(COST_BANDS[1].lo);
+  });
+
+  it('at the fixture’s sweeps, two sounds in step are read within 3 ms, the clock found', () => {
+    const f = heard(fixtureScene(), fixtureFade(), 3217, COST_BANDS);
+    expect(Math.abs(f.anchor.firstSampleAt - 3217)).toBeLessThanOrEqual(3);
+    for (const role of ['out', 'in'] as const) {
+      const s = sound(f, role);
+      expect(s.readings.length, role).toBeGreaterThanOrEqual(80);
+      for (const r of s.readings)
+        expect(Math.abs(r.ms), `${role} at ${String(r.t)} ms`).toBeLessThanOrEqual(3);
+    }
+  });
+
+  it('at the fixture’s sweeps, an outgoing 150 ms behind from the ask is read 150 ms behind (over the 100 ms bound)', () => {
+    const behind = (at: number) => (at < FADE_AT - 150 ? outAt(at) : outAt(at) - 0.15);
+    const s = sound(heard(fixtureScene(behind), fixtureFade(), 3217, COST_BANDS), 'out');
+    const after = s.readings.filter((r) => r.t >= 0);
+    expect(after.length).toBeGreaterThanOrEqual(20);
+    for (const r of after) expect(Math.abs(r.ms + 150), `at ${String(r.t)} ms`).toBeLessThanOrEqual(3);
+  });
+
+  it('at the fixture’s sweeps, a recording that lost 213 ms at the fade reads both sounds 213 ms ahead from there', () => {
+    const f = heard(fixtureScene(outAt, 213), fixtureFade(), 3217, COST_BANDS);
+    for (const role of ['out', 'in'] as const) {
+      const after = sound(f, role).readings.filter((r) => r.t >= 50);
+      expect(after.length, role).toBeGreaterThanOrEqual(20);
+      for (const r of after)
+        expect(Math.abs(r.ms - 213), `${role} at ${String(r.t)} ms`).toBeLessThanOrEqual(3);
+    }
+  });
+
+  it('at the fixture’s sweeps, the anchor still matches the page’s own settled reading', () => {
+    const f = heard(fixtureScene(), fixtureFade(12), 3217, COST_BANDS);
+    for (const role of ['out', 'in'] as const)
+      for (const r of sound(f, role).readings) expect(Math.abs(r.ms - 12), role).toBeLessThanOrEqual(3);
+    expect(f.anchor.settledReadings).toBeGreaterThanOrEqual(30);
   });
 });

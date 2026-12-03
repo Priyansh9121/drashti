@@ -4,7 +4,7 @@ import { setPriority } from 'node:os';
 import { dirname } from 'node:path';
 import { placeName, RECORD_PART_BYTES, type StreamPreset } from '../../../shared/stream';
 import { redact } from '../redact';
-import { SilenceFill } from './silence-fill';
+import { CaptureTime, SilenceFill } from './silence-fill';
 import { audioArgs, type EncoderChoice, encoderCandidates, pickEncoder, videoArgs } from './encoders';
 import type { MkvCluster } from './mkv';
 import { AUDIO_TRACK, MkvSplitter, MkvWriter, retimeCluster, VIDEO_TRACK } from './mkv';
@@ -493,8 +493,20 @@ export class StreamPipeline {
       return;
     }
     this.programSinceStart = true;
-    this.lastAudioAt = Date.now();
-    this.writeAudio(Buffer.from(message.data), message.frames);
+    const now = Date.now();
+    const sinceMs = now - this.lastAudioAt;
+    this.lastAudioAt = now;
+    const pcm = Buffer.from(message.data);
+    if (message.at === undefined || !this.encodeProcess) {
+      this.captured.reset();
+      this.writeAudio(pcm, message.frames);
+      return;
+    }
+    // The stream's sound kept at the time it was captured (./silence-fill.ts CaptureTime; S5, 3 Dec 2026).
+    const place = this.captured.place(message.at, message.frames, sinceMs);
+    this.writeSilence(place.silence);
+    if (place.from < message.frames)
+      this.writeAudio(pcm.subarray(place.from * CHANNELS * 4), message.frames - place.from);
   }
 
   private maybeStartEncoder(): void {
@@ -753,6 +765,8 @@ export class StreamPipeline {
 
   /** When a quiet stretch is due as silence (./silence-fill.ts). */
   private readonly silence = new SilenceFill();
+  /** Where the stream's sound has got to in the time it was captured (./silence-fill.ts). */
+  private readonly captured = new CaptureTime(SAMPLE_RATE);
 
   /** No sound for a moment (the page stalled, or has none): silence keeps time. */
   private fillSilence(): void {
@@ -762,6 +776,11 @@ export class StreamPipeline {
     if (quiet === 0) return;
     const frames = Math.round((quiet * SAMPLE_RATE) / 1000);
     this.lastAudioAt = now;
+    this.writeSilence(frames);
+    this.captured.silence(frames);
+  }
+
+  private writeSilence(frames: number): void {
     for (let left = frames; left > 0; left -= 4800) {
       const n = Math.min(4800, left);
       this.writeAudio(Buffer.alloc(n * CHANNELS * 4), n);
