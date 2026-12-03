@@ -8,8 +8,15 @@ import { chooseInPanel, openPanel } from './sabha-flow';
 import { ENGLISH, type FlowFixture, writeFlows } from './sabha-flow-fixtures';
 import { sizeOperatorWindow } from './window-size';
 
+/** A cell of `count` short lines, each the PDF's own line in its column: "words 1", "words 2"… */
+const lines = (count: number, words: string) =>
+  Array.from({ length: count }, (_, i) => `${words} ${String(i + 1)}`).join('\n');
+
 // QA25-FLOWSCROLL-1: a short first item and a later, longer one expose unused reserved room above the tabs.
 // Both pages are generated placeholders. The second page also exercises scrolling after the PDF has loaded.
+// The later item is long enough that, as Next up, it is more than the space holds at every size (about 50 lines in the
+// 300 px column, where 19 fill the space at 1410 × 900): its own space has the whole column since alpha.27
+// flowspace27, so the scrolling below comes from its words, not from less room (the lead's 09:13).
 const FLOW: FlowFixture = {
   ...ENGLISH,
   fileName: 'Flowcheck scrolling order.pdf',
@@ -21,10 +28,10 @@ const FLOW: FlowFixture = {
         ['1', 'Opening', 'Placeholder words', '5 min', 'Presenter A'],
         [
           '2',
-          'Video: placeholder\nclip with a long name',
-          'Placeholder details of the clip\nwritten over three lines\nas a long cell has them',
+          `Video: placeholder\n${lines(24, 'clip words line')}`,
+          lines(24, 'Placeholder details line'),
           '25 minutes',
-          'Placeholder\npresenter with a\nlong name',
+          lines(24, 'Presenter line'),
         ],
         ['3', 'Closing', 'Placeholder words', '5 min', 'Presenter B'],
       ],
@@ -185,14 +192,30 @@ for (const mode of ['pro', 'simple'] as const) {
         await expect.poll(() => controlProblems(panel)).toEqual([]);
         expect.soft(await outside(win), 'Zoom leaves the surrounding layout still').toEqual(beforeView);
 
-        // With less room (the window at its least: the space has the whole column since alpha.27 flowspace27, so no
-        // splitter gives it less), its file, tabs and zoom row must scroll together.
-        await sizeWindow(app, win, 'index.html', await smallestContent(app, 'index.html'));
+        // Now marked: the longer item is Next up, in full.
         const body = panel.getByTestId('sabha-flow-body');
         await body.evaluate((el) => {
           el.scrollTop = 0;
         });
-        const shortLayout = await outside(win);
+        await panel.getByTestId('flow-next-button').click();
+        await expect
+          .poll(() =>
+            win.evaluate(async () => (await (globalThis as PageGlobals).drashti.flow.get()).state?.now),
+          )
+          .toBe(0);
+        expect
+          .soft((await geometry(panel)).gap, 'The longer next item leaves no unused gap either')
+          .toBeLessThanOrEqual(16);
+        expect(await outside(win), 'Marking Now leaves the surrounding layout still').toEqual(beforeView);
+        await showControls(panel);
+        await expect.poll(() => controlProblems(panel)).toEqual([]);
+
+        // More than the space holds (its longer Next up, at every size and on every system: the space has the whole
+        // column since alpha.27 flowspace27, so no splitter gives it less room): its file, tabs and zoom row must
+        // scroll together.
+        await body.evaluate((el) => {
+          el.scrollTop = 0;
+        });
         const top = await geometry(panel);
         expect(top.overflow).toBeGreaterThan(0);
         await body.evaluate((el) => {
@@ -213,22 +236,24 @@ for (const mode of ['pro', 'simple'] as const) {
         await showControls(panel);
         await expect.poll(() => controlProblems(panel)).toEqual([]);
         expect(await outside(win), 'Scrolling and focus leave the surrounding layout still').toEqual(
-          shortLayout,
+          beforeView,
         );
 
+        // At the window's least too (fit-sweep's smallestContent; sabha-flow-now-next.spec.ts:440 sweeps Now and Next up
+        // there, in the read list): the file, tabs and zoom row still scroll together, and none is cut or covered.
+        await sizeWindow(app, win, 'index.html', await smallestContent(app, 'index.html'));
         await body.evaluate((el) => {
           el.scrollTop = 0;
         });
-        await panel.getByTestId('flow-next-button').click();
-        await expect
-          .poll(() =>
-            win.evaluate(async () => (await (globalThis as PageGlobals).drashti.flow.get()).state?.now),
-          )
-          .toBe(0);
-        expect
-          .soft((await geometry(panel)).gap, 'The longer next item leaves no unused gap either')
-          .toBeLessThanOrEqual(16);
-        expect(await outside(win), 'Marking Now leaves the surrounding layout still').toEqual(shortLayout);
+        const leastTop = await geometry(panel);
+        expect(leastTop.overflow).toBeGreaterThan(0);
+        await body.evaluate((el) => {
+          el.scrollTop = el.scrollHeight;
+        });
+        const leastBottom = await geometry(panel);
+        expect(leastBottom.scroll).toBeGreaterThan(0);
+        expect(leastBottom.tabsTop - leastTop.tabsTop).toBeCloseTo(-leastBottom.scroll, 0);
+        expect(leastBottom.zoomTop - leastTop.zoomTop).toBeCloseTo(-leastBottom.scroll, 0);
         await showControls(panel);
         await expect.poll(() => controlProblems(panel)).toEqual([]);
       } finally {
