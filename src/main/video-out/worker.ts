@@ -2,7 +2,12 @@ import type { MessagePortMain } from 'electron';
 import type { FromProgram } from '../stream/worker/protocol';
 import { FrameReceiver, REPEAT_MS, type Sender } from './frames';
 import { ProgramSender } from './program-sender';
-import { type FromVideoOutWorker, PROGRAM_END_MS, type ToVideoOutWorker, type VideoOutSender } from './protocol';
+import {
+  type FromVideoOutWorker,
+  PROGRAM_END_MS,
+  type ToVideoOutWorker,
+  type VideoOutSender,
+} from './protocol';
 import { StandInSender } from './stand-in';
 
 /*

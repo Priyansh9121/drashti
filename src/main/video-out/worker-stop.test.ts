@@ -94,12 +94,19 @@ describe('the video-out process stopped waits for its program to end by itself (
     expect({ exits, signals: child.signals }, 'still waited for').toEqual({ exits: [], signals: [] });
     await vi.advanceTimersByTimeAsync(1);
     await turn();
-    expect({ exits, signals: child.signals }, 'killed at the exit').toEqual({ exits: [0], signals: ['SIGKILL'] });
+    expect({ exits, signals: child.signals }, 'killed at the exit').toEqual({
+      exits: [0],
+      signals: ['SIGKILL'],
+    });
   });
 
   it('a sender with no program (the tests’ stand-in): the process exits a moment (300 ms) later, as before', async () => {
     // Nothing is written: no frame comes.
-    tell({ type: 'start', sender: { way: 'stand-in', file: '/placeholder/stand-in.json' }, name: 'Placeholder hall' });
+    tell({
+      type: 'start',
+      sender: { way: 'stand-in', file: '/placeholder/stand-in.json' },
+      name: 'Placeholder hall',
+    });
     tell({ type: 'stop' });
     await vi.advanceTimersByTimeAsync(299);
     await turn();
