@@ -12,20 +12,30 @@ import {
 import { tmpdir } from 'node:os';
 import { join, relative } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { initialEngineState } from '../../shared/engine/state';
+import { keyInAddress } from '../../shared/stream-schema';
 import { type Db, openDatabase } from '../db/database';
 import { LATEST_VERSION, type Migration, MIGRATIONS, schemaVersion } from '../db/migrate';
-import { keyInAddress } from '../../shared/stream-schema';
-import { removeUpgradeCopies, UPGRADE_COPY_DAYS, type UpgradeCopiesFs } from './upgrade-copies';
+import { forgetUpgradeRecord, readUpgradeRecord, UPGRADE_RECORD_KEY } from '../db/upgrade-record';
+import { LiveStateWriter, quitOnPurpose, type RecoveryFiles, startupRecovery } from '../recovery/live-state';
+import {
+  removeUpgradeCopies,
+  UPGRADE_CLEAN_RUNS,
+  UPGRADE_COPY_DAYS,
+  type UpgradeCopiesFs,
+  type UpgradeCopiesStart,
+} from './upgrade-copies';
 
 /*
  * The library's copy from before an upgrade (`drashti.sqlite.v<N>.bak`, openDatabase) is the library as it was that
  * day, a stream key its address ended with included: halfsave's Save key moves the key out of the library, never out
- * of the copy. The owner's item 17, OLDBAK (B), D = 14 days: Drashti removes the copy once the update is known good,
- * that is, at a start that is not the upgrading one, after a clean quit, once the copy is 14 days old. The copy from
- * before an upgrade counts its 14 days from that upgrade, whatever date it had (the lead's 11:1x rows); older
- * versions' copies keep their own dates. Copies a restore kept in Backups/ are the user's own and stay. The hardening
- * memo's rows 4 to 8 (reports/n-hardening-a27-oldbak.md), and its Windows rows: a copy another program holds stays,
- * the start goes on.
+ * of the copy. The owner's item 17, OLDBAK (B), D = 14 days: Drashti removes the copy once the update is known good.
+ * The second review (lead 11:3x): openDatabase notes the upgrade in the library as it goes through, and the copy from
+ * before it goes only once the upgraded library has quit on purpose 3 times, as the files show it, and 14 days have
+ * passed since the upgrade by a clock not behind it. Never at the upgrading start, a restore's or a self-test's. A
+ * copy of an older version goes by its own date, after a clean quit the files show. Copies a restore kept in Backups/
+ * are the user's own and stay. The hardening memo's rows 4 to 8 (reports/n-hardening-a27-oldbak.md), the review's
+ * rows, and refusals as Windows and other disks make them: a copy that cannot go stays, the start goes on.
  *
  * The key is made of words at run time, never key-like text in the source.
  */
@@ -35,7 +45,9 @@ const OTHER_KEY = ['other', 'placeholder', 'words', 'for', 'a', 'place'].join('-
 const PROFILE_ADDRESS = `rtmp://a.rtmp.youtube.com/live2/${KEY}`;
 const PLACE_ADDRESS = `rtmps://live-api-s.facebook.com:443/rtmp/${OTHER_KEY}`;
 
-const DAY = 24 * 60 * 60 * 1000;
+const MINUTE = 60 * 1000;
+const HOUR = 60 * MINUTE;
+const DAY = 24 * HOUR;
 const ALPHA25_SCHEMA = 94;
 
 let dir = '';
@@ -70,15 +82,17 @@ function alpha25Library(folder = dir): string {
   return file;
 }
 
-/** Opened as alpha.27 opens it: whether openDatabase said this open upgraded it. */
-function openAsThisDrashti(file: string): { db: Db; upgraded: boolean } {
+/** Opened as alpha.27 opens it: whether openDatabase said this open upgraded it, and what it warned of. */
+function openAsThisDrashti(file: string): { db: Db; upgraded: boolean; warned: string[] } {
   let upgraded = false;
+  const warned: string[] = [];
   const db = openDatabase(file, undefined, {
+    warn: (line) => warned.push(line),
     onUpgrade: () => {
       upgraded = true;
     },
   });
-  return { db, upgraded };
+  return { db, upgraded, warned };
 }
 
 /** halfsave's Save key for every place whose address ends with its key: the address is kept without it. */
@@ -115,7 +129,7 @@ function filesHolding(folder: string, text: string): string[] {
 const leftovers = (folder: string) =>
   readdirSync(folder).filter((name) => /-journal$|-wal$|\.new$|\.scrubbing$|\.tmp$/u.test(name));
 
-/** The copy dated `days` ago. */
+/** The file dated `days` before `now`. */
 function aged(file: string, days: number, now: number): void {
   const at = new Date(now - days * DAY);
   utimesSync(file, at, at);
@@ -137,48 +151,143 @@ function logged(): Said & { log: { info(line: string): void; warn(line: string):
   };
 }
 
-/** No path, no file name, no version and no error code in a log line: the kind only. */
+const NOT_IN_LOGS = ['drashti', 'sqlite', '.bak', 'v94', 'run-', 'EBUSY', 'EPERM', 'EACCES', 'EIO', 'unlink'];
+
+/** No path, no file name, no version, no run and no error code in a log line: the kind only. */
 function namesKindOnly(line: string, folder: string): void {
-  for (const word of [folder, 'drashti', 'sqlite', '.bak', 'v94', 'EBUSY', 'EPERM', 'unlink', 'rmSync'])
-    expect(line, line).not.toContain(word);
+  for (const word of [folder, ...NOT_IN_LOGS]) expect(line, line).not.toContain(word);
 }
 
-/** An alpha.25 library upgraded as alpha.27 does at its first start, its keys then moved by Save key. */
-function upgradedAndMoved(folder = dir): { file: string; copy: string; upgraded: boolean } {
-  const file = alpha25Library(folder);
-  const { db, upgraded } = openAsThisDrashti(file);
+let runs = 0;
+/** A run of Drashti that quit on purpose, as the start after it finds it (live-state's quitOnPurpose). */
+function cleanRun(): string {
+  runs += 1;
+  return `placeholder-run-${String(runs)}`;
+}
+
+type StartAs = Partial<Omit<UpgradeCopiesStart, 'db' | 'dir' | 'version' | 'now' | 'log' | 'upgraded'>>;
+
+interface Upgraded {
+  upgraded: boolean;
+  /** When the upgrading start's open had ended. */
+  upgradedBy: number;
+  /** What openDatabase warned of. */
+  warned: string[];
+}
+
+/** The upgrading start as index.ts runs it: the open, then the copies' rule, told that this start upgraded. */
+function upgradingStart(file: string, folder = dir): Upgraded {
+  const { db, upgraded, warned } = openAsThisDrashti(file);
+  const upgradedBy = Date.now();
   try {
     expect(schemaVersion(db)).toBe(LATEST_VERSION);
+    removeUpgradeCopies({
+      db,
+      dir: folder,
+      version: LATEST_VERSION,
+      upgraded,
+      restored: false,
+      selfTest: false,
+      // The older Drashti's own clean quit, before the upgrade: never one of the upgraded library's.
+      cleanRun: cleanRun(),
+      now: upgradedBy,
+      log: logged().log,
+    });
     moveKeys(db);
   } finally {
     db.close();
   }
-  return { file, copy: copyIn(folder), upgraded };
+  return { upgraded, upgradedBy, warned };
 }
 
-describe('the library’s copy from before an upgrade, known good (OLDBAK (B), D = 14 days)', () => {
-  it('waits 14 days', () => {
+/** An alpha.25 library upgraded at alpha.27's first start, its keys then moved by Save key. */
+function upgradedAndMoved(folder = dir): Upgraded & { file: string; copy: string } {
+  const file = alpha25Library(folder);
+  return { file, copy: copyIn(folder), ...upgradingStart(file, folder) };
+}
+
+/** A later start, as index.ts runs it: the library opened (already this Drashti's), then the copies' rule. */
+function laterStart(now: number, as: StartAs = {}, folder = dir): Said {
+  const said = logged();
+  const { db, upgraded } = openAsThisDrashti(libraryIn(folder));
+  try {
+    expect(upgraded).toBe(false);
+    removeUpgradeCopies({
+      db,
+      dir: folder,
+      version: LATEST_VERSION,
+      upgraded,
+      restored: false,
+      selfTest: false,
+      cleanRun: cleanRun(),
+      now,
+      log: said.log,
+      ...as,
+    });
+  } finally {
+    db.close();
+  }
+  return said;
+}
+
+/** The library's note of its last upgrade, as a start finds it. */
+function recordIn(folder = dir): ReturnType<typeof readUpgradeRecord> {
+  const db = openDatabase(libraryIn(folder));
+  try {
+    return readUpgradeRecord(db);
+  } finally {
+    db.close();
+  }
+}
+
+/** The library as an older Drashti (alpha.26) upgraded it: no note of the upgrade. */
+function withoutRecord(folder = dir): void {
+  const db = openDatabase(libraryIn(folder));
+  try {
+    forgetUpgradeRecord(db);
+  } finally {
+    db.close();
+  }
+}
+
+/** A copy of the alpha.25 library beside it, already there before the upgrade: a failed attempt's, or Restore's. */
+function copyAlreadyThere(file: string, version = ALPHA25_SCHEMA, folder = dir): string {
+  const copy = copyIn(folder, version);
+  writeFileSync(copy, readFileSync(file));
+  return copy;
+}
+
+describe('known good: the copy from before the upgrade goes (OLDBAK (B), D = 14 days, 3 clean quits)', () => {
+  it('waits 14 days and 3 clean quits of the upgraded library', () => {
     expect(UPGRADE_COPY_DAYS).toBe(14);
+    expect(UPGRADE_CLEAN_RUNS).toBe(3);
   });
 
   it('control row: after the upgrade and the keys’ move, the copy holds the keys and no other file does', () => {
-    // That the open said it upgraded is the row below's.
+    // That the open said it upgraded is a row below's.
     const { copy } = upgradedAndMoved();
     expect(existsSync(copy)).toBe(true);
     expect(filesHolding(dir, KEY)).toEqual(['drashti.sqlite.v94.bak']);
     expect(filesHolding(dir, OTHER_KEY)).toEqual(['drashti.sqlite.v94.bak']);
   });
 
-  it('goes at a clean start 14 days on: then no file in the data folder holds either key, and nothing is left beside it', () => {
-    const { copy } = upgradedAndMoved();
-    const now = Date.now();
-    aged(copy, UPGRADE_COPY_DAYS, now);
-    const said = logged();
-    // A later start: the library already this Drashti's, so this open upgrades nothing.
-    const { db, upgraded } = openAsThisDrashti(libraryIn(dir));
-    db.close();
-    expect(upgraded).toBe(false);
-    removeUpgradeCopies({ dir, version: LATEST_VERSION, upgraded, cleanQuit: true, now, log: said.log });
+  it('the upgrade is noted in the library as it goes through: the version it found, when, and no clean quit yet', () => {
+    const before = Date.now();
+    const { upgradedBy } = upgradedAndMoved();
+    const record = recordIn();
+    if (record === null || record === 'unreadable') throw new Error(`no note: ${String(record)}`);
+    expect(record.from).toBe(ALPHA25_SCHEMA);
+    expect(record.cleanRuns).toBe(0);
+    expect(record.at).toBeGreaterThanOrEqual(before);
+    expect(record.at).toBeLessThanOrEqual(upgradedBy);
+  });
+
+  it('goes at the third clean quit 14 days on: then no file holds either key, nothing is left beside it, and the note is gone', () => {
+    const { copy, upgradedBy } = upgradedAndMoved();
+    laterStart(upgradedBy + DAY);
+    laterStart(upgradedBy + 2 * DAY);
+    expect(existsSync(copy)).toBe(true);
+    const said = laterStart(upgradedBy + UPGRADE_COPY_DAYS * DAY + HOUR);
     expect(existsSync(copy)).toBe(false);
     expect(filesHolding(dir, KEY)).toEqual([]);
     expect(filesHolding(dir, OTHER_KEY)).toEqual([]);
@@ -186,10 +295,11 @@ describe('the library’s copy from before an upgrade, known good (OLDBAK (B), D
     expect(said.warn).toEqual([]);
     expect(said.info).toHaveLength(1);
     namesKindOnly(said.info[0] ?? '', dir);
+    expect(recordIn()).toBeNull();
   });
 
-  it('every older version’s copy goes, never one of this version or a name that is not a copy’s', () => {
-    upgradedAndMoved();
+  it('every older version’s copy goes by its own date, never one of this version, a folder, or a name that is not a copy’s', () => {
+    const { upgradedBy } = upgradedAndMoved();
     const now = Date.now();
     const others = [
       'drashti.sqlite.v90.bak',
@@ -199,15 +309,10 @@ describe('the library’s copy from before an upgrade, known good (OLDBAK (B), D
       'drashti.sqlite.v94.bak.notes',
     ];
     for (const name of others) writeFileSync(join(dir, name), 'placeholder');
-    for (const name of ['drashti.sqlite.v94.bak', ...others]) aged(join(dir, name), 30, now);
-    removeUpgradeCopies({
-      dir,
-      version: LATEST_VERSION,
-      upgraded: false,
-      cleanQuit: true,
-      now,
-      log: logged().log,
-    });
+    mkdirSync(join(dir, 'drashti.sqlite.v91.bak'));
+    for (const name of ['drashti.sqlite.v94.bak', 'drashti.sqlite.v91.bak', ...others])
+      aged(join(dir, name), 30, now);
+    const said = [DAY, 2 * DAY, (UPGRADE_COPY_DAYS + 1) * DAY].map((after) => laterStart(upgradedBy + after));
     expect(
       readdirSync(dir)
         .filter((name) => name !== 'drashti.sqlite')
@@ -215,11 +320,13 @@ describe('the library’s copy from before an upgrade, known good (OLDBAK (B), D
     ).toEqual(
       [
         `drashti.sqlite.v${String(LATEST_VERSION)}.bak`,
+        'drashti.sqlite.v91.bak',
         'drashti.sqlite.v94.bak.new',
         'drashti.sqlite.v94.bak.notes',
         'other.sqlite.v94.bak',
       ].sort(),
     );
+    expect(said.flatMap((one) => one.warn)).toEqual([]);
   });
 
   it('a copy a restore kept in Backups/ is the user’s own: it stays, whatever its age', () => {
@@ -228,15 +335,25 @@ describe('the library’s copy from before an upgrade, known good (OLDBAK (B), D
     const { copy } = upgradedAndMoved(kept);
     const now = Date.now();
     aged(copy, 60, now);
-    removeUpgradeCopies({
-      dir,
-      version: LATEST_VERSION,
-      upgraded: false,
-      cleanQuit: true,
-      now,
-      log: logged().log,
-    });
+    // The library in use: another, already this Drashti's.
+    openDatabase(libraryIn(dir)).close();
+    for (const after of [30, 31, 32]) laterStart(now + after * DAY);
     expect(existsSync(copy)).toBe(true);
+  });
+
+  it('a library an older Drashti upgraded (no note of the upgrade): its copy goes by its own date, after a clean quit the files show', () => {
+    const { copy } = upgradedAndMoved();
+    withoutRecord();
+    const now = Date.now();
+    aged(copy, UPGRADE_COPY_DAYS - 1, now);
+    laterStart(now);
+    expect(existsSync(copy)).toBe(true);
+    aged(copy, UPGRADE_COPY_DAYS, now);
+    laterStart(now, { cleanRun: null });
+    expect(existsSync(copy)).toBe(true);
+    laterStart(now);
+    expect(existsSync(copy)).toBe(false);
+    expect(filesHolding(dir, KEY)).toEqual([]);
   });
 });
 
@@ -247,163 +364,165 @@ describe('not yet known good: the copy stays', () => {
     const again = openAsThisDrashti(libraryIn(dir));
     again.db.close();
     expect(again.upgraded).toBe(false);
-    // A new library: made, not upgraded.
+    // A new library: made, not upgraded, and no note.
     const fresh = join(dir, 'new');
     mkdirSync(fresh);
     const made = openAsThisDrashti(libraryIn(fresh));
     made.db.close();
     expect(made.upgraded).toBe(false);
+    expect(recordIn(fresh)).toBeNull();
   });
 
-  it('at the upgrading start, which made the copy', () => {
-    const { copy, upgraded } = upgradedAndMoved();
-    const now = Date.now();
-    removeUpgradeCopies({ dir, version: LATEST_VERSION, upgraded, cleanQuit: true, now, log: logged().log });
+  it('at the upgrading start, which made the copy: the older Drashti’s clean quit before it is not counted', () => {
+    const { copy } = upgradedAndMoved();
     expect(existsSync(copy)).toBe(true);
+    expect(recordIn()).toMatchObject({ from: ALPHA25_SCHEMA, cleanRuns: 0 });
   });
 
   // The memo's upgrade-path risk: a failed upgrade's copy (or one Restore put back with its old date) already beside
-  // a 094 library. That start upgrades without making a copy, and the copy is already older than 14 days: keyed on
-  // "made no copy", this start would remove the only way back for the library it has just upgraded.
+  // a 094 library. That start upgrades without making a copy, and the copy is already older than 14 days.
   it('at the start that upgrades a library whose copy was already there, older than 14 days: this start made none', () => {
     const file = alpha25Library();
-    const copy = copyIn(dir);
     const now = Date.now();
     // The copy from a failed attempt 20 days ago, the library unchanged since 30 days ago: the copy is newer than
     // the library, so openDatabase keeps it as it is and makes none.
-    writeFileSync(copy, readFileSync(file));
+    const copy = copyAlreadyThere(file);
     aged(file, 30, now);
     aged(copy, 20, now);
-    // Made none: the same file, its bytes as they were (its date is the upgrade's from here on, by the rows below).
+    // Made none: the same file, its bytes as they were.
     const before = { file: statSync(copy, { bigint: true }).ino, bytes: readFileSync(copy) };
-    const { db, upgraded } = openAsThisDrashti(file);
-    db.close();
+    const { upgraded } = upgradingStart(file);
     expect(statSync(copy, { bigint: true }).ino).toBe(before.file);
     expect(readFileSync(copy).equals(before.bytes)).toBe(true);
-    removeUpgradeCopies({ dir, version: LATEST_VERSION, upgraded, cleanQuit: true, now, log: logged().log });
     expect(existsSync(copy)).toBe(true);
-    expect(filesHolding(dir, KEY)).toContain('drashti.sqlite.v94.bak');
+    expect(filesHolding(dir, KEY)).toEqual(['drashti.sqlite.v94.bak']);
     // Kept because this start upgraded, not because it made a copy.
     expect(upgraded).toBe(true);
   });
 
-  it('after a last run that did not quit cleanly (a crash or a power cut): the user may be about to go back', () => {
-    const { copy } = upgradedAndMoved();
+  it('review row: a clean start 5 minutes after an upgrade that kept a copy 20 days old by its own date keeps it', () => {
+    const file = alpha25Library();
     const now = Date.now();
-    aged(copy, 30, now);
-    removeUpgradeCopies({
-      dir,
-      version: LATEST_VERSION,
-      upgraded: false,
-      cleanQuit: false,
-      now,
-      log: logged().log,
-    });
-    expect(existsSync(copy)).toBe(true);
-  });
-
-  it('while the copy is younger than 14 days', () => {
-    const { copy } = upgradedAndMoved();
-    const now = Date.now();
-    aged(copy, UPGRADE_COPY_DAYS - 1 / 24, now);
-    removeUpgradeCopies({
-      dir,
-      version: LATEST_VERSION,
-      upgraded: false,
-      cleanQuit: true,
-      now,
-      log: logged().log,
-    });
-    expect(existsSync(copy)).toBe(true);
-  });
-
-  it('while the copy is dated after now (a clock set back)', () => {
-    const { copy } = upgradedAndMoved();
-    const now = Date.now();
-    aged(copy, -30, now);
-    removeUpgradeCopies({
-      dir,
-      version: LATEST_VERSION,
-      upgraded: false,
-      cleanQuit: true,
-      now,
-      log: logged().log,
-    });
-    expect(existsSync(copy)).toBe(true);
-  });
-});
-
-/*
- * The way back from this upgrade (the lead's 11:1x): the copy from before it stays at least 14 days from the upgrade,
- * whatever its own date. Here it was already there, dated 20 days ago (a failed attempt's copy, newer than the library,
- * so openDatabase keeps it and makes none): by its own date it would go at the next clean start, days after the
- * upgrade. Only that copy: an older version's copy keeps its own date and goes as before.
- */
-describe('the way back from this upgrade: 14 days from the upgrade, whatever the copy’s own date', () => {
-  /** An alpha.25 library whose copy was already there, 20 days old, beside an older version's copy, 20 days old. */
-  function keptOldCopies(folder = dir): { file: string; copy: string; older: string } {
-    const file = alpha25Library(folder);
-    const copy = copyIn(folder);
-    const older = copyIn(folder, ALPHA25_SCHEMA - 1);
-    const now = Date.now();
-    writeFileSync(copy, readFileSync(file));
-    writeFileSync(older, readFileSync(file));
+    const copy = copyAlreadyThere(file);
     aged(file, 30, now);
     aged(copy, 20, now);
-    aged(older, 20, now);
-    return { file, copy, older };
-  }
-
-  /** That library upgraded as alpha.27 does at its first start, its keys then moved: when the upgrade ended. */
-  function upgradeKeepingOldCopies(): { copy: string; older: string; olderDate: number; upgradedBy: number } {
-    const { file, copy, older } = keptOldCopies();
-    const olderDate = statSync(older).mtimeMs;
-    const { db, upgraded } = openAsThisDrashti(file);
-    const upgradedBy = Date.now();
-    try {
-      expect(upgraded).toBe(true);
-      expect(schemaVersion(db)).toBe(LATEST_VERSION);
-      moveKeys(db);
-    } finally {
-      db.close();
-    }
-    return { copy, older, olderDate, upgradedBy };
-  }
-
-  const startAt = (now: number) => {
-    const said = logged();
-    removeUpgradeCopies({ dir, version: LATEST_VERSION, upgraded: false, cleanQuit: true, now, log: said.log });
-    return said;
-  };
-
-  it('row 1: a clean start within 14 days of the upgrade keeps the copy the upgrade kept, older than 14 days by its own date', () => {
-    const { copy, upgradedBy } = upgradeKeepingOldCopies();
-    startAt(upgradedBy + UPGRADE_COPY_DAYS * DAY - 60 * 60 * 1000);
+    const { upgradedBy } = upgradingStart(file);
+    laterStart(upgradedBy + 5 * MINUTE);
     expect(existsSync(copy)).toBe(true);
     expect(filesHolding(dir, KEY)).toEqual(['drashti.sqlite.v94.bak']);
   });
 
-  it('row 2: a clean start on day 15 after the upgrade removes it: then no file holds the key', () => {
-    const { copy, upgradedBy } = upgradeKeepingOldCopies();
-    const said = startAt(upgradedBy + (UPGRADE_COPY_DAYS + 1) * DAY);
-    expect(existsSync(copy)).toBe(false);
-    expect(filesHolding(dir, KEY)).toEqual([]);
-    expect(said.info).toHaveLength(2);
+  it('review row: a fresh copy that could not be made keeps the older one, and the next clean start keeps it too', () => {
+    const file = alpha25Library();
+    const now = Date.now();
+    // The copy is older than the library's last change, so the upgrade makes a fresh one: here it cannot, as a
+    // folder is where its half-made file would go.
+    const copy = copyAlreadyThere(file);
+    aged(copy, 20, now);
+    aged(file, 10, now);
+    mkdirSync(`${copy}.new`);
+    writeFileSync(join(`${copy}.new`, 'in-the-way'), 'placeholder');
+    const { upgradedBy, warned } = upgradingStart(file);
+    expect(warned).toHaveLength(1);
+    expect(statSync(copy).mtimeMs).toBeLessThan(now - 19 * DAY);
+    laterStart(upgradedBy + DAY);
+    expect(existsSync(copy)).toBe(true);
+    expect(filesHolding(dir, KEY)).toEqual(['drashti.sqlite.v94.bak']);
   });
 
-  it('row 3: an older version’s copy past 14 days keeps its own date and still goes at the start that keeps this one', () => {
-    const { copy, older, olderDate, upgradedBy } = upgradeKeepingOldCopies();
-    expect(statSync(older).mtimeMs).toBe(olderDate);
-    const said = startAt(upgradedBy + UPGRADE_COPY_DAYS * DAY - 60 * 60 * 1000);
-    expect(existsSync(older)).toBe(false);
+  it('review row: two clean quits at day 20 keep it; the third removes it', () => {
+    const { copy, upgradedBy } = upgradedAndMoved();
+    laterStart(upgradedBy + 20 * DAY);
+    laterStart(upgradedBy + 20 * DAY + HOUR);
     expect(existsSync(copy)).toBe(true);
+    expect(recordIn()).toMatchObject({ cleanRuns: 2 });
+    laterStart(upgradedBy + 20 * DAY + 2 * HOUR);
+    expect(existsSync(copy)).toBe(false);
+  });
+
+  it('three clean quits within 14 days of the upgrade keep it, until a clean start 14 days on', () => {
+    const { copy, upgradedBy } = upgradedAndMoved();
+    for (const after of [DAY, 2 * DAY, UPGRADE_COPY_DAYS * DAY - HOUR]) laterStart(upgradedBy + after);
+    expect(recordIn()).toMatchObject({ cleanRuns: 3 });
+    expect(existsSync(copy)).toBe(true);
+    laterStart(upgradedBy + UPGRADE_COPY_DAYS * DAY);
+    expect(existsSync(copy)).toBe(false);
+  });
+
+  it('a run is counted once: the run after it stopped before its first save leaves its files, and that is no clean quit', () => {
+    const { copy, upgradedBy } = upgradedAndMoved();
+    let last = '';
+    for (const after of [DAY, 2 * DAY, 3 * DAY]) {
+      last = cleanRun();
+      laterStart(upgradedBy + after, { cleanRun: last });
+    }
+    expect(recordIn()).toMatchObject({ cleanRuns: 3 });
+    // Day 20: the run after the third stopped (a crash) before it saved anything, so the files still show the
+    // third's clean quit.
+    laterStart(upgradedBy + 20 * DAY, { cleanRun: last });
+    expect(recordIn()).toMatchObject({ cleanRuns: 3 });
+    expect(existsSync(copy)).toBe(true);
+    // A run that quits on purpose: now it goes.
+    laterStart(upgradedBy + 21 * DAY);
+    expect(existsSync(copy)).toBe(false);
+  });
+
+  it('after a last run whose clean quit the files do not show (a crash, a power cut, no saved show): nothing is counted', () => {
+    const { copy, upgradedBy } = upgradedAndMoved();
+    for (const after of [20, 21, 22, 23]) laterStart(upgradedBy + after * DAY, { cleanRun: null });
+    expect(existsSync(copy)).toBe(true);
+    expect(recordIn()).toMatchObject({ cleanRuns: 0 });
+  });
+
+  for (const [what, as] of [
+    ['a restore’s start (the library put back may be the one that failed)', { restored: true }],
+    ['a self-test’s start', { selfTest: true }],
+  ] as const) {
+    it(`not at ${what}, and its last run is not counted there`, () => {
+      const { copy, upgradedBy } = upgradedAndMoved();
+      laterStart(upgradedBy + 20 * DAY);
+      laterStart(upgradedBy + 20 * DAY + HOUR);
+      laterStart(upgradedBy + 20 * DAY + 2 * HOUR, as);
+      expect(existsSync(copy)).toBe(true);
+      expect(recordIn()).toMatchObject({ cleanRuns: 2 });
+      // The next ordinary start counts the third, and the copy goes.
+      laterStart(upgradedBy + 20 * DAY + 3 * HOUR);
+      expect(existsSync(copy)).toBe(false);
+    });
+  }
+
+  it('review row: a clock behind the upgrade’s time keeps it, and says so once; once the clock is right, it goes as ever', () => {
+    const { copy, upgradedBy } = upgradedAndMoved();
+    const said = [3 * DAY, 2 * DAY, DAY].map((before) => laterStart(upgradedBy - before));
+    expect(existsSync(copy)).toBe(true);
+    const warned = said.flatMap((one) => one.warn);
+    expect(warned).toHaveLength(1);
+    namesKindOnly(warned[0] ?? '', dir);
+    expect(recordIn()).toMatchObject({ cleanRuns: 3 });
+    laterStart(upgradedBy + UPGRADE_COPY_DAYS * DAY + HOUR);
+    expect(existsSync(copy)).toBe(false);
+  });
+
+  it('review row: an older version’s copy past 14 days by its own date still goes at a start that keeps this one', () => {
+    const file = alpha25Library();
+    const now = Date.now();
+    const older = copyAlreadyThere(file, ALPHA25_SCHEMA - 1);
+    aged(older, 20, now);
+    const { upgradedBy } = upgradingStart(file);
+    expect(existsSync(older)).toBe(true);
+    const said = laterStart(upgradedBy + 5 * MINUTE);
+    expect(existsSync(older)).toBe(false);
+    expect(existsSync(copyIn(dir))).toBe(true);
     expect(said.info).toHaveLength(1);
   });
 
-  it('row 4: an upgrade whose migration fails dates nothing, and openDatabase says no upgrade', () => {
-    const { file, copy, older } = keptOldCopies();
-    const dates = [statSync(copy).mtimeMs, statSync(older).mtimeMs];
-    const fails: Migration = { version: ALPHA25_SCHEMA + 1, name: 'a migration that fails', up: 'NOT A STATEMENT' };
+  it('an upgrade whose migration fails notes nothing, and openDatabase says no upgrade', () => {
+    const file = alpha25Library();
+    const fails: Migration = {
+      version: ALPHA25_SCHEMA + 1,
+      name: 'a migration that fails',
+      up: 'NOT A STATEMENT',
+    };
     let upgraded = false;
     expect(() =>
       openDatabase(file, [...MIGRATIONS.filter((m) => m.version <= ALPHA25_SCHEMA), fails], {
@@ -412,101 +531,181 @@ describe('the way back from this upgrade: 14 days from the upgrade, whatever the
         },
       }),
     ).toThrow();
-    expect([statSync(copy).mtimeMs, statSync(older).mtimeMs]).toEqual(dates);
     expect(upgraded).toBe(false);
+    const db = openDatabase(
+      file,
+      MIGRATIONS.filter((m) => m.version <= ALPHA25_SCHEMA),
+    );
+    try {
+      expect(schemaVersion(db)).toBe(ALPHA25_SCHEMA);
+      expect(readUpgradeRecord(db)).toBeNull();
+    } finally {
+      db.close();
+    }
+  });
+
+  it('a note of the upgrade that cannot be read keeps every copy, and says so by kind', () => {
+    const { copy, upgradedBy } = upgradedAndMoved();
+    const older = copyAlreadyThere(libraryIn(dir), ALPHA25_SCHEMA - 1);
+    aged(older, 30, Date.now());
+    const db = openDatabase(libraryIn(dir));
+    try {
+      db.prepare('UPDATE app_meta SET value = ? WHERE key = ?').run(
+        'placeholder words, not a note',
+        UPGRADE_RECORD_KEY,
+      );
+    } finally {
+      db.close();
+    }
+    const said = [20, 21, 22].map((after) => laterStart(upgradedBy + after * DAY));
+    expect(existsSync(copy)).toBe(true);
+    expect(existsSync(older)).toBe(true);
+    expect(said[0]?.warn).toHaveLength(1);
+    namesKindOnly(said[0]?.warn[0] ?? '', dir);
   });
 });
 
-describe('Windows: a copy another program holds open', () => {
-  for (const code of ['EBUSY', 'EPERM']) {
-    it(`a removal refused (${code}) never stops the start: the copy and its keys stay, one line says so by kind, and the next start removes it`, () => {
+describe('a clean quit is one the files show (live-state’s quitOnPurpose)', () => {
+  const recoveryIn = (folder: string): RecoveryFiles => ({
+    state: join(folder, 'live-state.json'),
+    cleanMark: join(folder, 'live-state.clean'),
+  });
+
+  /** A run of Drashti from its start to a quit on purpose: its show saved, then the clean-quit mark. */
+  function runQuitOnPurpose(files: RecoveryFiles): void {
+    const writer = new LiveStateWriter(files, { throttleMs: 10 });
+    writer.start(initialEngineState());
+    writer.markClean();
+  }
+
+  it('a run that quit on purpose: the start after it gets that run', () => {
+    const files = recoveryIn(dir);
+    runQuitOnPurpose(files);
+    const run = quitOnPurpose(files);
+    expect(run).toEqual(expect.any(String));
+    // The next run quits on purpose too: another run.
+    runQuitOnPurpose(files);
+    const next = quitOnPurpose(files);
+    expect(next).toEqual(expect.any(String));
+    expect(next).not.toBe(run);
+  });
+
+  it('review row: no saved show, one that cannot be read, no mark, or a mark of another run: no clean quit', () => {
+    const files = recoveryIn(dir);
+    // A first start: startupRecovery starts it as after a clean quit (nothing to put back), but none is shown.
+    expect(startupRecovery(files).cleanQuit).toBe(true);
+    expect(quitOnPurpose(files)).toBeNull();
+    // A mark, and a saved show that cannot be read.
+    runQuitOnPurpose(files);
+    writeFileSync(files.state, 'placeholder words, not a show');
+    expect(startupRecovery(files).cleanQuit).toBe(true);
+    expect(quitOnPurpose(files)).toBeNull();
+    // A saved show and no mark: a crash.
+    runQuitOnPurpose(files);
+    rmSync(files.cleanMark);
+    expect(quitOnPurpose(files)).toBeNull();
+    // A mark of another run than the show's: the run that saved the show did not quit on purpose.
+    runQuitOnPurpose(files);
+    const mark = readFileSync(files.cleanMark, 'utf8');
+    runQuitOnPurpose(files);
+    writeFileSync(files.cleanMark, mark);
+    expect(quitOnPurpose(files)).toBeNull();
+  });
+
+  it('a run that stopped before its first save leaves the files of the run before it: the same run again', () => {
+    const files = recoveryIn(dir);
+    runQuitOnPurpose(files);
+    const run = quitOnPurpose(files);
+    // Made, never started: what a crash before the first save leaves.
+    new LiveStateWriter(files, { throttleMs: 10 }).stop();
+    expect(quitOnPurpose(files)).toBe(run);
+  });
+});
+
+describe('a copy that cannot go: the start goes on (Windows: another program has it open)', () => {
+  /** Refused as the disk refuses it, for the copies named; every other call as it is. */
+  function refusing(code: string, names: string[]): UpgradeCopiesFs {
+    return {
+      readdirSync: (folder) => readdirSync(folder),
+      statSync: (file) => statSync(file),
+      rmSync: (file, options) => {
+        if (names.some((name) => file.endsWith(name)))
+          throw Object.assign(new Error(`${code}: placeholder refusal, unlink`), { code });
+        rmSync(file, options);
+      },
+    };
+  }
+
+  for (const [code, why] of [
+    ['EBUSY', 'another program has it open'],
+    ['EPERM', 'another program may have it open, or the data folder does not allow it'],
+    ['EACCES', 'the data folder does not allow it'],
+    ['EIO', 'the disk did not allow it'],
+  ] as const) {
+    it(`review row: a removal refused (${code}) never stops the start: the copy and its keys stay, one line says why by kind, and the next start removes it`, () => {
       const { copy } = upgradedAndMoved();
+      withoutRecord();
       const now = Date.now();
       aged(copy, 30, now);
-      const refusing: UpgradeCopiesFs = {
-        readdirSync: (folder) => readdirSync(folder),
-        statSync: (file) => statSync(file),
-        rmSync: () => {
-          throw Object.assign(new Error(`${code}: resource busy or locked, unlink`), { code });
-        },
-      };
-      const said = logged();
-      expect(() => {
-        removeUpgradeCopies({
-          dir,
-          version: LATEST_VERSION,
-          upgraded: false,
-          cleanQuit: true,
-          now,
-          fs: refusing,
-          log: said.log,
-        });
-      }).not.toThrow();
+      const said = laterStart(now, { fs: refusing(code, ['drashti.sqlite.v94.bak']) });
       expect(existsSync(copy)).toBe(true);
       expect(filesHolding(dir, KEY)).toEqual(['drashti.sqlite.v94.bak']);
       expect(said.info).toEqual([]);
       expect(said.warn).toHaveLength(1);
+      expect(said.warn[0]).toContain(`(${why})`);
       namesKindOnly(said.warn[0] ?? '', dir);
       // The next start, the other program gone.
-      const next = logged();
-      removeUpgradeCopies({
-        dir,
-        version: LATEST_VERSION,
-        upgraded: false,
-        cleanQuit: true,
-        now,
-        log: next.log,
-      });
+      const next = laterStart(now);
       expect(existsSync(copy)).toBe(false);
       expect(filesHolding(dir, KEY)).toEqual([]);
       expect(next.warn).toEqual([]);
     });
   }
 
-  for (const code of ['EBUSY', 'EPERM']) {
-    it(`dating the copy from the upgrade refused (${code}) never stops the open: the library is upgraded, one line says so by kind`, () => {
-      const file = alpha25Library();
-      const copy = copyIn(dir);
-      const now = Date.now();
-      writeFileSync(copy, readFileSync(file));
-      aged(file, 30, now);
-      aged(copy, 20, now);
-      const warned: string[] = [];
-      let upgraded = false;
-      const db = openDatabase(file, undefined, {
-        warn: (line) => warned.push(line),
-        onUpgrade: () => {
-          upgraded = true;
-        },
-        dateCopy: () => {
-          throw Object.assign(new Error(`${code}: resource busy or locked, utime`), { code });
-        },
-      });
-      try {
-        expect(schemaVersion(db)).toBe(LATEST_VERSION);
-      } finally {
-        db.close();
-      }
-      expect(upgraded).toBe(true);
-      expect(existsSync(copy)).toBe(true);
-      expect(warned).toHaveLength(1);
-      namesKindOnly(warned[0] ?? '', dir);
-      for (const word of ['utime', 'utimes']) expect(warned[0], warned[0]).not.toContain(word);
-    });
-  }
+  it('review row: one refused removal among several does not stop the rest', () => {
+    const { upgradedBy } = upgradedAndMoved();
+    const now = Date.now();
+    const older = [90, 91, 93].map((version) => copyAlreadyThere(libraryIn(dir), version));
+    for (const copy of older) aged(copy, 30, now);
+    const said = laterStart(upgradedBy + 5 * MINUTE, { fs: refusing('EBUSY', ['drashti.sqlite.v91.bak']) });
+    expect(older.map((copy) => existsSync(copy))).toEqual([false, true, false]);
+    expect(said.warn).toHaveLength(1);
+    expect(said.info).toHaveLength(2);
+  });
+
+  it('a newest copy whose removal is refused keeps its note, so the next start tries again', () => {
+    const { copy, upgradedBy } = upgradedAndMoved();
+    laterStart(upgradedBy + 20 * DAY);
+    laterStart(upgradedBy + 20 * DAY + HOUR);
+    laterStart(upgradedBy + 20 * DAY + 2 * HOUR, { fs: refusing('EBUSY', ['drashti.sqlite.v94.bak']) });
+    expect(existsSync(copy)).toBe(true);
+    expect(recordIn()).toMatchObject({ cleanRuns: 3 });
+    laterStart(upgradedBy + 20 * DAY + 3 * HOUR);
+    expect(existsSync(copy)).toBe(false);
+    expect(recordIn()).toBeNull();
+  });
 
   it('a data folder that cannot be read is no reason to stop the start', () => {
+    upgradedAndMoved();
     const said = logged();
-    expect(() => {
-      removeUpgradeCopies({
-        dir: join(dir, 'not-there'),
-        version: LATEST_VERSION,
-        upgraded: false,
-        cleanQuit: true,
-        now: Date.now(),
-        log: said.log,
-      });
-    }).not.toThrow();
+    const db = openDatabase(libraryIn(dir));
+    try {
+      expect(() => {
+        removeUpgradeCopies({
+          db,
+          dir: join(dir, 'not-there'),
+          version: LATEST_VERSION,
+          upgraded: false,
+          restored: false,
+          selfTest: false,
+          cleanRun: cleanRun(),
+          now: Date.now(),
+          log: said.log,
+        });
+      }).not.toThrow();
+    } finally {
+      db.close();
+    }
     expect(said.info).toEqual([]);
     expect(said.warn).toEqual([]);
   });
