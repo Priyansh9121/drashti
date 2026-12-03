@@ -332,6 +332,8 @@ export function Devices({ status }: { status: NetworkStatus }) {
   // The question names those marked now; if none is left (one connected meanwhile), it is not asked.
   const unused = notUsedDevices(status.devices, now);
   const [asking, setAsking] = useState(false);
+  // Closed, not just hidden: left open, the question would come up by itself when another device later reached 8
+  // weeks. No test reaches this (a render test cannot connect a device while the question is open).
   if (asking && unused.length === 0) setAsking(false);
   return (
     <section className="space-y-2">
