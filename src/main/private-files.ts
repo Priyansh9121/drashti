@@ -2,6 +2,7 @@ import { chmodSync, lstatSync, readdirSync } from 'node:fs';
 import { basename, dirname, extname, join } from 'node:path';
 import { ASKED_FILE } from './access/service';
 import { ACCESS_FILE } from './access/store';
+import { narrowFolder } from './private-folders';
 
 /*
  * The secrets Drashti keeps in its data folder (the security audit's SEC-3, X08), each written this user's only
@@ -42,6 +43,11 @@ export const PRIVATE_FILES: readonly (readonly [kind: string, parts: readonly st
   ['the day’s messages', ['chat', 'today.json']],
 ];
 
+/** The folders that hold only those secrets (node-link, chat, automatic-error-reports: F8 B, private-folders.ts). */
+const PRIVATE_FOLDERS = [
+  ...new Set(PRIVATE_FILES.flatMap(([, parts]) => (parts.length > 1 ? [join(...parts.slice(0, -1))] : []))),
+];
+
 /**
  * The names openDatabase gives the library's copy from before an upgrade (as library/backup.ts upgradeCopies), and the
  * fresh one it makes beside it before putting it in place.
@@ -55,6 +61,8 @@ export function narrowPrivateFiles(
   platform: NodeJS.Platform = process.platform,
 ): number {
   if (platform === 'win32') return 0;
+  // Their folders too (F8 B): others could list what is in one, and when it changed. Nothing is said of a folder.
+  for (const folder of PRIVATE_FOLDERS) narrowFolder(join(userData, folder));
   let narrowed = 0;
   const folders = new Map<string, readonly string[]>();
   const one = (file: string, what: string) => {
