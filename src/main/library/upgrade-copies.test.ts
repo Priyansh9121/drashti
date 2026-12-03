@@ -378,6 +378,19 @@ describe('known good: the copy from before the upgrade goes (OLDBAK (B), D = 14 
     expect(said.flatMap((one) => one.warn)).toEqual([]);
   });
 
+  it('a folder with the name of the copy from before the last upgrade is no copy: the note goes, and older copies go by their own date', () => {
+    const { copy, upgradedBy } = upgradedAndMoved();
+    rmSync(copy);
+    mkdirSync(copy);
+    const older = copyAlreadyThere(libraryIn(dir), ALPHA25_SCHEMA - 1);
+    aged(older, 30, Date.now());
+    const said = laterStart(upgradedBy + HOUR);
+    expect(recordIn()).toBeNull();
+    expect(existsSync(older)).toBe(false);
+    expect(existsSync(copy)).toBe(true);
+    expect(said.warn).toEqual([]);
+  });
+
   it('a copy a restore kept in Backups/ is the user’s own: it stays, whatever its age', () => {
     const kept = join(dir, 'Backups', 'Library before restore 2026-11-01');
     mkdirSync(kept, { recursive: true });
@@ -584,6 +597,20 @@ describe('not yet known good: the copy stays', () => {
     expect(existsSync(copy)).toBe(false);
   });
 
+  it('review row S2: a clock ahead at the first clean start, then put back, keeps it and says so once, as a clock behind the upgrade does', () => {
+    const { copy, upgradedBy } = upgradedAndMoved();
+    laterStart(upgradedBy + 20 * DAY);
+    const said = [HOUR, 2 * HOUR, 3 * HOUR].map((after) => laterStart(upgradedBy + after));
+    expect(existsSync(copy)).toBe(true);
+    expect(recordIn()).toMatchObject({ cleanRuns: 4 });
+    const warned = said.flatMap((one) => one.warn);
+    expect(warned).toHaveLength(1);
+    namesKindOnly(warned[0] ?? '', dir);
+    // 14 days after that first clean start, by the clock put right: it goes.
+    laterStart(upgradedBy + 34 * DAY + HOUR);
+    expect(existsSync(copy)).toBe(false);
+  });
+
   // An upgrade cut off part way, then finished at a later start: the note names the version that start found, and a
   // copy from before the first attempt is the real way back. So older copies stay while the noted one stays.
   it('review row S3: while the copy from before the last upgrade is kept, older copies are kept too, and go with it', () => {
@@ -722,7 +749,8 @@ describe('not yet known good: the copy stays', () => {
     expect(recordIn()).toMatchObject({ cleanRuns: 3 });
     const next = laterStart(upgradedBy + 20 * DAY + 2 * HOUR);
     expect(recordIn()).toBeNull();
-    expect(next).toEqual({ info: [], warn: [] });
+    expect(next.info).toEqual([]);
+    expect(next.warn).toEqual([]);
   });
 
   it('a note of the upgrade that cannot be read keeps every copy, and says so by kind', () => {

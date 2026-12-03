@@ -3,10 +3,11 @@ import type { Db } from './database';
 
 /*
  * The library's note of its last upgrade (app_meta, never a setting): the version it found, when it went through and
- * how often the upgraded library has quit on purpose since. openDatabase writes it as an upgrade goes through, so a
- * failed upgrade notes nothing; the start counts the clean quits and removes the copy from before the upgrade, the way
- * back from it, only once the upgraded library is known good (library/upgrade-copies.ts, the owner's item 17). Kept in
- * the library itself, so a backup and a restore carry the note with the library it is about.
+ * how often the upgraded library has quit on purpose since. openDatabase writes it in the upgrade's last migration's
+ * transaction, so a failed upgrade notes nothing and one that went through always has it; the start counts the clean
+ * quits and removes the copy from before the upgrade, the way back from it, only once the upgraded library is known
+ * good (library/upgrade-copies.ts, the owner's item 17). Kept in the library itself, so a backup and a restore carry
+ * the note with the library it is about.
  */
 
 /** Where the note is kept (app_meta). */
@@ -19,8 +20,13 @@ const recordSchema = z.object({
   at: z.number(),
   /** The upgraded library's runs that quit on purpose, each as the start after it found it. */
   cleanRuns: z.number().int().min(0),
-  /** The run counted last (live-state's run id), so no run is counted twice. */
+  /**
+   * The run counted last (live-state's run id), so no run is counted twice; or the run before an upgrading or
+   * restored start, so it is never counted.
+   */
   counted: z.string().min(1).max(64).optional(),
+  /** When the first clean quit was counted, by this computer's clock: the 14 days count from it too (review2 S2). */
+  firstCounted: z.number().optional(),
   /** A clock behind `at` has been logged (once). */
   skewLogged: z.literal(true).optional(),
 });

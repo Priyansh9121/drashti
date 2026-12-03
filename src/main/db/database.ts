@@ -61,7 +61,7 @@ export function beginImmediately(db: Db): void {
  * A copy already there from before the library last changed (an upgrade that
  * failed, then the older Drashti used again) is replaced by the library as
  * this upgrade finds it (alpha.27, the oldbak memo's pre-existing gap).
- * Once the upgrade has gone through it is noted in the library (db/upgrade-record.ts), and the start keeps the copy
+ * The upgrade is noted in the library as its last step commits (db/upgrade-record.ts), and the start keeps the copy
  * until the upgraded library is known good (library/upgrade-copies.ts).
  */
 export interface OpenOptions {
@@ -107,11 +107,8 @@ export function openDatabase(
         freshCopy(db, backup, options);
       }
     }
-    migrate(db, migrations);
-    if (upgrading) {
-      if (file !== ':memory:') noteUpgrade(db, current, options);
-      options.onUpgrade?.(current);
-    }
+    migrate(db, migrations, upgrading && file !== ':memory:' ? noteUpgrade(current) : undefined);
+    if (upgrading) options.onUpgrade?.(current);
     return db;
   } catch (error) {
     db.close();
@@ -174,21 +171,19 @@ function freshCopy(db: Db, copy: string, options: OpenOptions): void {
 }
 
 /**
- * The upgrade, noted in the library as it goes through: the version it found and when. The start keeps the copy from
- * before it, the way back, until the upgraded library is known good, whatever the copy's own date (one already there,
- * or kept when a fresh one could not be made, has an older one: the second review's MUST-1). A failed upgrade throws
- * before this, and notes nothing. A library with nowhere to note it (a test's own schema) is left as it is; a note
- * that cannot be written is one line, by kind, and the open goes on (the copy then goes by its own date).
+ * The upgrade, noted in the library in its last migration's transaction: the version it found and when. The start
+ * keeps the copy from before it, the way back, until the upgraded library is known good, whatever the copy's own date
+ * (one already there, or kept when a fresh one could not be made, has an older one: the second review's MUST-1). The
+ * note commits with that migration or not at all: a note that cannot be written (a full disk) fails the upgrade as a
+ * failed migration does, the library stays at the version before, and the next start upgrades it again. So no
+ * upgraded library is ever without its note, and a crash between the two cannot leave one (review2 S4). A failed
+ * upgrade notes nothing. A library with nowhere to note it (a test's own schema) is left as it is.
  */
-function noteUpgrade(db: Db, from: number, { warn }: OpenOptions): void {
-  try {
+function noteUpgrade(from: number): (db: Db) => void {
+  return (db) => {
     if (!db.prepare("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'app_meta'").get()) return;
     writeUpgradeRecord(db, { from, at: Date.now(), cleanRuns: 0 });
-  } catch {
-    warn?.(
-      'Upgrade copy: the upgrade could not be noted in the library, so its copy from before the upgrade goes by its own date',
-    );
-  }
+  };
 }
 
 /**
