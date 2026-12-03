@@ -1699,7 +1699,7 @@ describe('a pairing the network worker gave up on is undone (pairsafe27 858-B)',
     expect(devices.list().map((d) => d.name)).toEqual(['Placeholder phone']);
   });
 
-  it('a new code offered before the worker gave the pairing up stays offered; the device is still undone', async () => {
+  it('a new code offered before the worker gave the pairing up stays offered; the device is still undone', () => {
     const { service, devices, fromWorker } = setup();
     service.setOn(true);
     fromWorker({ type: 'started', result: { ok: true, port: 8740 } });
