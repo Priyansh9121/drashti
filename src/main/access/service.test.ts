@@ -1277,6 +1277,16 @@ describe('the last request, kept in the data folder', () => {
     asked.write(null);
     expect(asked.read()).toBeNull();
   });
+
+  it('forgotten: a write cut short beside it, with the Gmail in it, goes too (F6)', () => {
+    const asked = new AskedFile(dir);
+    asked.write(PERSON);
+    // A power cut between a write's two steps leaves its own file beside the one it was for.
+    writeFileSync(`${asked.file}.writing`, JSON.stringify({ gmail: PERSON }));
+    asked.write(null);
+    expect(() => readFileSync(asked.file)).toThrow(/ENOENT/u);
+    expect(() => readFileSync(`${asked.file}.writing`)).toThrow(/ENOENT/u);
+  });
 });
 
 describe('against the stand-in list (the list’s own rules)', () => {

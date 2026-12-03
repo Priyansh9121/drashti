@@ -60,6 +60,23 @@ describe('stream keys', () => {
     rmSync(file);
     expect(store.get('p1')).toBeNull();
   });
+
+  it('removed: a write cut short beside the file, which may still hold the key, goes too (F6)', () => {
+    const file = join(dir, 'stream-keys.json');
+    const store = new StreamKeyStore(file, fakeStorage());
+    store.set('p1', KEY);
+    // Keeping p2's key was cut short between its two steps: the key is beside the file, never moved into it.
+    new StreamKeyStore(`${file}.tmp`, fakeStorage()).set('p2', KEY);
+    expect(store.has('p2')).toBe(false);
+    store.remove('p2');
+    expect(() => readFileSync(`${file}.tmp`)).toThrow(/ENOENT/u);
+    expect(store.get('p1')).toBe(KEY);
+    // And when the key is in the file, as before.
+    new StreamKeyStore(`${file}.tmp`, fakeStorage()).set('p1', KEY);
+    store.remove('p1');
+    expect(() => readFileSync(`${file}.tmp`)).toThrow(/ENOENT/u);
+    expect(store.ids()).toEqual([]);
+  });
 });
 
 // Q58-37 (the owner, 14 Nov 2026: opening Stream asked for the laptop's password, twice): asking the system's secure
