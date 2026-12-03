@@ -1,5 +1,3 @@
-import { readdirSync, readFileSync, statSync } from 'node:fs';
-import { join } from 'node:path';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 /*
@@ -96,20 +94,20 @@ describe('Undo of a kept change that the library refuses (pairsafe27 PS7)', () =
   });
 });
 
-/** The renderer's source files (.ts, .tsx), tests left out. */
-function sources(dir: string): string[] {
-  return readdirSync(dir).flatMap((name) => {
-    const path = join(dir, name);
-    if (statSync(path).isDirectory()) return sources(path);
-    return /\.tsx?$/u.test(name) && !/\.test\.tsx?$/u.test(name) ? [path] : [];
-  });
-}
-
 describe('the steps that Undo a kept change (pairsafe27 PS7)', () => {
   it('every one is marked to be tried again: words, slides, a timer slide', () => {
+    // The renderer's own code, tests left out, as text.
+    const files = import.meta.glob<string>(
+      ['../**/*.ts', '../**/*.tsx', '!../**/*.test.ts', '!../**/*.test.tsx'],
+      {
+        query: '?raw',
+        import: 'default',
+        eager: true,
+      },
+    );
+    expect(Object.keys(files)).toContain('./undo.ts');
     const marked: string[] = [];
-    for (const file of sources(join(__dirname, '..'))) {
-      const text = readFileSync(file, 'utf8');
+    for (const [file, text] of Object.entries(files)) {
       for (
         let at = text.indexOf('restoreRevision(');
         at !== -1;
@@ -120,7 +118,7 @@ describe('the steps that Undo a kept change (pairsafe27 PS7)', () => {
         expect(text.slice(step, at), `${file}: its step is not marked to be tried again`).toContain(
           'again: true',
         );
-        marked.push(file.slice(file.lastIndexOf('src')));
+        marked.push(file);
       }
     }
     expect(marked.map((f) => f.split(/[/\\]/u).at(-1)).sort()).toEqual([
