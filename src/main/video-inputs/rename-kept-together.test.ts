@@ -1,8 +1,9 @@
+import type * as NodeFs from 'node:fs';
 import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { inputNamed, type VideoInput } from '../../shared/video-inputs';
+import { inputNamed } from '../../shared/video-inputs';
 import { openDatabase } from '../db/database';
 import { carryInputName } from '../db/input-renames';
 import { PlaylistRepo } from '../db/playlists';
@@ -23,7 +24,7 @@ import { VideoInputsService } from './video-inputs-service';
 
 const refuse = vi.hoisted(() => ({ files: false }));
 vi.mock('node:fs', async (importOriginal) => {
-  const fs = await importOriginal<typeof import('node:fs')>();
+  const fs = await importOriginal<typeof NodeFs>();
   return {
     ...fs,
     writeFileSync: (...args: Parameters<typeof fs.writeFileSync>): void => {
@@ -80,7 +81,8 @@ function setup() {
   const service = make();
   const result = service.add({ name: 'Placeholder input', device: 'Placeholder device', fit: 'fit' });
   if (!result.ok) throw new Error(result.message);
-  const one = result.view.inputs[0] as VideoInput;
+  const one = result.view.inputs[0];
+  if (!one) throw new Error('no input added');
   // A playlist item naming it in the library.
   const playlists = new PlaylistRepo(db, (name) => inputNamed([one], name));
   const sunday = playlists.create('Placeholder Sunday', null, false) ?? '';
