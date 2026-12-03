@@ -609,10 +609,17 @@ describe('robust27 R27-1: no FFmpeg that ignores SIGTERM outlives the worker, or
 });
 
 describe('reviewer27’s SHOULD-1 on encwatch2: a recording part ended before stop() is written out before the worker exits', () => {
-  for (const how of ['held when the encoder starts again', 'rolled over when full', 'ended when its next part cannot be made'] as const)
+  for (const how of [
+    'held when the encoder starts again',
+    'rolled over when full',
+    'ended when its next part cannot be made',
+  ] as const)
     it(`waits for a part ${how}, its disk slow, though every child has gone`, async () => {
       disk.slow = true;
-      const run = await goLive({ record: true, partBytes: how === 'held when the encoder starts again' ? undefined : 1 });
+      const run = await goLive({
+        record: true,
+        partBytes: how === 'held when the encoder starts again' ? undefined : 1,
+      });
       await keyframe(run.encoders()[0]);
       expect(files).toHaveLength(1);
       if (how === 'held when the encoder starts again') {
