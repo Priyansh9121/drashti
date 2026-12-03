@@ -120,10 +120,17 @@ export class WifiCredentialStore {
     });
   }
 
-  save(raw: unknown): Promise<WifiJoinResult> {
+  /**
+   * `refused` is asked when the write's turn comes in the queue (sec27c SHOULD-1), and again just before the record is
+   * put in place (lead review NIT-B1): a request let in by the IPC's check can wait behind another while the mode, the
+   * window or access changes. What it refuses then is not done, and is the answer.
+   */
+  save(raw: unknown, refused: () => WifiJoinResult | null = () => null): Promise<WifiJoinResult> {
     const parsed = readWifiJoin(raw);
     if (!parsed.ok) return Promise.resolve(parsed);
     return this.queue(async () => {
+      const no = refused();
+      if (no) return no;
       if (!this.secure()) return { ok: false, message: NO_SECURE_WIFI_STORAGE };
       let sealed: string;
       try {
@@ -144,6 +151,10 @@ export class WifiCredentialStore {
         } finally {
           await handle.close();
         }
+        // Asked again just before the record is put in place (lead review NIT-B1): on Windows the folder's and the
+        // file's protection take seconds. Refused now, the temporary copy goes (below) and nothing is kept.
+        const late = refused();
+        if (late) return late;
         await rename(temp, join(this.dir, RECORD));
       } finally {
         await unlink(temp).catch((error: unknown) => {
@@ -154,9 +165,15 @@ export class WifiCredentialStore {
     });
   }
 
-  forget(): Promise<WifiJoinResult> {
+  /** `refused`: as for save(), asked when its turn comes and just before the record goes. */
+  forget(refused: () => WifiJoinResult | null = () => null): Promise<WifiJoinResult> {
     return this.queue(async () => {
+      const no = refused();
+      if (no) return no;
       if (await this.protect(false)) {
+        // Asked again just before the record goes (lead review NIT-B1).
+        const late = refused();
+        if (late) return late;
         await unlink(join(this.dir, RECORD)).catch((error: unknown) => {
           if (!missing(error)) throw error;
         });
