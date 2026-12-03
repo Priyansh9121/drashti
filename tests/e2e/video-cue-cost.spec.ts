@@ -122,6 +122,45 @@ function watchCue(win: Page): CueWatch {
 }
 
 /**
+ * S5's diagnostic (the lead, 3 Dec 2026, 11:3x): one fade's capture on the stream sound page, from 1.5 s
+ * before it to 0.5 s after (t from the fade's moment, ms). `drift` is how far the wall clock ran past the
+ * capture's own timestamps since the window's first AudioData (ms): a stall the timestamps also show is a
+ * `jump` (B fills it); one they do not show grows the drift with no jump. `stalls` are arrivals more than
+ * 60 ms apart.
+ */
+function captureAround(
+  rows: { at: number; timestamp: number; frames: number }[],
+  fade: { at: number; durationMs: number },
+  index: number,
+) {
+  const near = rows.filter((r) => r.at >= fade.at - 1500 && r.at < fade.at + fade.durationMs + 500);
+  const first = near[0];
+  if (!first) return { fade: index, rows: 0 };
+  const drift = (r: { at: number; timestamp: number }) =>
+    Math.round(r.at - first.at - (r.timestamp - first.timestamp) / 1000);
+  const stalls: number[][] = [],
+    jumps: number[][] = [],
+    drifts: number[][] = [];
+  let mark = -Infinity;
+  for (const [i, r] of near.entries()) {
+    const before = near[i - 1];
+    const t = Math.round(r.at - fade.at);
+    if (before) {
+      const gap = r.at - before.at;
+      const step = (r.timestamp - before.timestamp) / 1000 - (before.frames / 48_000) * 1000;
+      if (gap > 60 && stalls.length < 20) stalls.push([t, Math.round(gap)]);
+      if (Math.abs(step) > 5 && jumps.length < 20) jumps.push([t, Math.round(step)]);
+    }
+    if (t >= mark + 100) {
+      drifts.push([t, drift(r)]);
+      mark = t;
+    }
+  }
+  const last = near.at(-1) ?? first;
+  return { fade: index, rows: near.length, driftAtEnd: drift(last), stalls, jumps, drifts };
+}
+
+/**
  * QA22-FADE-1 (the owner: "Correct by speed"): each of a fade's two stream sounds, how far it was from its own clock
  * at each step from the moment the crossfade was asked until the fade's end (ms; + ahead, - behind).
  */
@@ -317,6 +356,9 @@ test('S5 drawing and sound cost: actual 1080p cues and two-decoder crossfades wh
   let receiver: ReturnType<typeof rtmpListener> | null = null;
   let tracing = false;
   let captureWorker: BrowserWorker | null = null;
+  // S5's diagnostic (the lead, 3 Dec 2026, 11:3x): the stream sound page's capture, each AudioData's arrival
+  // (Date.now) and its own timestamp (µs), kept for the fades' capture summaries (captureAround).
+  const captured: { rows: { at: number; timestamp: number; frames: number }[] | null } = { rows: null };
   const retainCapture = async () => {
     const worker = captureWorker;
     captureWorker = null;
@@ -327,6 +369,8 @@ test('S5 drawing and sound cost: actual 1080p cues and two-decoder crossfades wh
         return g.s5CaptureProbe?.stop();
       })
       .catch(() => null);
+    if (samples && typeof samples === 'object' && 'rows' in samples && Array.isArray(samples.rows))
+      captured.rows = samples.rows as { at: number; timestamp: number; frames: number }[];
     await info.attach('s5-capture-queue.json', {
       body: Buffer.from(JSON.stringify(samples)),
       contentType: 'application/json',
@@ -1047,6 +1091,7 @@ test('S5 drawing and sound cost: actual 1080p cues and two-decoder crossfades wh
         page: near(page).map((o) => [Math.round(o.t), o.ms, o.rate]),
         recorded: near(recorded).map((r) => [Math.round(r.t), Math.round(r.ms)]),
         steps: near(fadeSoundSteps[index]?.find((s) => s.role === role)?.steps ?? []),
+        capture: fadeCapture[index] ?? null,
       });
     };
     const soundGains = await streamSound.evaluate(
@@ -1090,6 +1135,9 @@ test('S5 drawing and sound cost: actual 1080p cues and two-decoder crossfades wh
       ),
     );
     await retainCapture();
+    // S5's diagnostic: each fade's capture, 1.5 s before it to 0.5 s after, printed at once (S5_CAPTURE).
+    const fadeCapture = fadeClocks.map(({ fade }, index) => captureAround(captured.rows ?? [], fade, index));
+    for (const summary of fadeCapture) console.log('S5_CAPTURE ' + JSON.stringify(summary));
     const ended = await win.evaluate(() =>
       (globalThis as PageGlobals).drashti.stream.end({ confirmed: true }),
     );
@@ -1235,6 +1283,7 @@ test('S5 drawing and sound cost: actual 1080p cues and two-decoder crossfades wh
       fadeJumps,
       fadeSteps,
       fadeSoundSteps,
+      fadeCapture,
       // Full engine clocks and same-instance preseek/target/landing records, for causal cost-versus-offset analysis.
       fadeClocks,
       pictureSeekProbes,
