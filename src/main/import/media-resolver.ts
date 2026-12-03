@@ -123,6 +123,15 @@ export function shareOf(folder: string): string {
 }
 
 /**
+ * What a file a document names is told when it was not looked at, being in a folder macOS mounts from another
+ * computer outside the folders opened (mayLookAt): the owner's words (O19 A, in the app's casing of Find missing
+ * media…, the lead 17:27), in their one place.
+ */
+export function notOpenedShare(name: string): string {
+  return `${name} is in a folder another computer shares, and Drashti didn’t open it. Use Find missing media… on that folder.`;
+}
+
+/**
  * Whether a path a document names may be looked at here, by a stat or a realpath (sec27c SHOULD-2): never another
  * computer's (isNetworkPath), nor, on macOS and Linux, one in a folder mounted from another computer when it is
  * opened (isAutomountPath), which looking at would mount or wait on, unless it is inside one of `opened`: a folder

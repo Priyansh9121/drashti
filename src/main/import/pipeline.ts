@@ -33,7 +33,15 @@ import { OriginalsStore, type OriginalDescriptor } from './originals-store';
 import { diskFreeBytes, type MediaStore, sha256File, type StagedMedia, UPLOADS_DIR } from './media-store';
 import { isInside } from '../media/contained';
 import { withoutOutsideLinks, withoutRemoteLinks } from './deck/links';
-import { fileNameOf, mayLookAt, pathFromReference, resolveMedia, shareOf } from './media-resolver';
+import {
+  fileNameOf,
+  isNetworkPath,
+  mayLookAt,
+  notOpenedShare,
+  pathFromReference,
+  resolveMedia,
+  shareOf,
+} from './media-resolver';
 import type { MediaMarkers } from '../../shared/markers';
 import type { ParsedMediaRef, ParsedPlaylist, ParsedPlaylistDoc, ParsedPresentation } from './model';
 import { MEDIA_REF, slideCount } from './model';
@@ -619,7 +627,7 @@ export async function runImport(ctx: PipelineContext): Promise<ImportRunSummary>
    * The library rows for staged media (inside a group): ids by reference, what is missing, and the files given
    * points or markers they had none of (Session 54), told once the group is committed (`told`).
    */
-  const storeMedia = (staged: readonly Staged[], kind: SourceKind) => {
+  const storeMedia = (staged: readonly Staged[], kind: SourceKind, where: Where) => {
     const ids: string[] = [];
     const issues: ImportIssue[] = [];
     const marked: string[] = [];
@@ -659,10 +667,16 @@ export async function runImport(ctx: PipelineContext): Promise<ImportRunSummary>
       // all), where they were thrown away and it played whole.
       takePoints(id, fileNameOf(s.ref.originalPath), s.ref.markers);
       if (s.issue) issues.push(s.issue);
+      // Not looked at, in a folder macOS mounts from another computer outside the ones opened: said so (the owner's
+      // O19 A). A share's path (isNetworkPath) keeps today's line (the lead, 17:27).
+      const referenced = pathFromReference(s.ref.originalPath);
       issues.push({
         severity: 'warning',
         code: 'missing-media',
-        message: `Missing media: ${fileNameOf(s.ref.originalPath)} was not at its original path, next to the file or in the imported folders.`,
+        message:
+          !mayLookAt(referenced, openedFor(where)) && !isNetworkPath(referenced)
+            ? notOpenedShare(fileNameOf(s.ref.originalPath))
+            : `Missing media: ${fileNameOf(s.ref.originalPath)} was not at its original path, next to the file or in the imported folders.`,
         fix: { kind: 'relink-media', mediaId: id },
       });
     }
@@ -857,7 +871,7 @@ export async function runImport(ctx: PipelineContext): Promise<ImportRunSummary>
     const result = batch.write(
       () => {
         const started = performance.now();
-        const media = storeMedia(staged, kind);
+        const media = storeMedia(staged, kind, where);
         for (const original of retained) originals.register(original);
         const libraryId = presentations.ensureLibrary(parsed.library ?? ctx.libraryName ?? 'Default');
         const { input, dropped } = toNewPresentation(parsed, libraryId, source, hash, media.ids);
@@ -1694,7 +1708,7 @@ export async function runImport(ctx: PipelineContext): Promise<ImportRunSummary>
     batch.write(
       () => {
         const started = performance.now();
-        const media = storeMedia(staged, kind);
+        const media = storeMedia(staged, kind, where);
         const convert = (list: ParsedPlaylist): NewPlaylist => ({
           name: list.name,
           isFolder: list.isFolder,

@@ -1,7 +1,7 @@
 import { open, stat } from 'node:fs/promises';
 import { posix, win32 } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { isNetworkPath, mayLookAt, shareOf } from '../import/media-resolver';
+import { fileNameOf, isNetworkPath, mayLookAt, notOpenedShare, shareOf } from '../import/media-resolver';
 import type { ImportItemReport } from '../../shared/import';
 import { itemsMadeBy } from '../../shared/import-items';
 import type { M3uNotTaken } from '../../shared/m3u';
@@ -92,7 +92,12 @@ export function parseM3u(text: string, file: string): M3uRead {
     if (path === null)
       out.notTaken.push({
         entry: line,
-        reason: 'Not taken: only local files are imported; web addresses are never fetched.',
+        // Found, but not looked at: in a folder macOS mounts from another computer (the owner's O19 A). A share's
+        // path is never found here (localPath), so it keeps today's reason.
+        reason:
+          found === null
+            ? 'Not taken: only local files are imported; web addresses are never fetched.'
+            : notOpenedShare(fileNameOf(found)),
       });
     else out.entries.push({ path, title, durationMs });
     title = null;
