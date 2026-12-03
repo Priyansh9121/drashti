@@ -936,14 +936,17 @@ var DrashtiAccess = (function () {
 
   /**
    * A token used by this computer that it may use again (statesafe27, pairsafe27 PS3; the owner's approval of 3 Dec
-   * 2026): Drashti stopped, or never heard the answer, before it kept its access. Within the token's own 3 days and while
-   * its grant is not ended, the computer it is bound to is answered the same grant again (the secret is worked out
-   * again, the same); any other computer, or later, is answered bad-token as before.
+   * 2026): Drashti stopped, or never heard the answer, before it kept its access. Within the token's own 3 days, while
+   * its grant is not ended, and until that computer has checked in once (a check recorded since the token was used: the
+   * owner's O20 A, reviewer27's NEEDS-LEAD-3), the computer it is bound to is answered the same grant again (the secret
+   * is worked out again, the same); any other computer, or later, is answered bad-token as before. One that has checked
+   * in has its secret, so a token email and a claimed computer id are worth nothing once it is in.
    */
   function usedHere(env, g, computerId) {
     return (
       Boolean(g.usedAt) &&
       !g.endedAt &&
+      !(Number(g.lastSeen) > Number(g.usedAt)) &&
       Boolean(g.sentAt) &&
       env.now() <= g.sentAt + PROTOCOL.tokenMs &&
       sameText(g.computerId, computerId)

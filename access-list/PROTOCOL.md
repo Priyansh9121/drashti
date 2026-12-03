@@ -28,8 +28,8 @@ before it opens and every 15 seconds while open, whether this computer is still 
   another computer gives another id, so the list answers it `unknown`.
 - **A grant** is one computer's way in: made by an approval (or Give access again, or Let me in), with a
   one-time token emailed to the Gmail. The token, used once, binds the grant to that computer until the
-  Gmail is revoked. Only that same computer may use it again, within the token's 3 days and while its grant is
-  not ended, and it gets the same grant (Drashti stopped, or never heard the answer, before it kept its access;
+  Gmail is revoked. Only that same computer may use it again, within the token's 3 days, while its grant is
+  not ended and until it has checked in once (a check recorded since: the owner's O20 A), and it gets the same grant (Drashti stopped, or never heard the answer, before it kept its access;
   the owner's approval of 3 Dec 2026); any other computer, or later, gets `bad-token`. A Gmail may have several
   computers, each with its own grant. A new grant ends only a
   token not used yet (the newest token is the only one that works), never a computer already in.
@@ -91,11 +91,12 @@ old answer or another computer's answer is never believed. Before the list is se
   "requested" again: the owner's way in is Let me in, from the Sheet's menu.
 - **status** answers only the computer that made the request (any other gets `unknown`).
   `tokenWaiting`: approved, and a token sent and not used yet, or used by this computer and still its to use
-  again (within its 3 days, its grant not ended).
+  again (within its 3 days, its grant not ended, no check recorded since it was used).
 - **redeem** checks, under the script's lock (so two at once cannot both win), that the row is approved and
   the token is a grant of that Gmail's that is not used, ended or out of date (3 days); then marks it used,
   binds it to this computer, and answers the grant id, this computer's secret and whether it is the owner's.
-  A token already used by **this** computer, within its 3 days and its grant not ended, is answered the same
+  A token already used by **this** computer, within its 3 days, its grant not ended and no check of its recorded
+  since, is answered the same
   again (the same grant id and secret) and nothing is written: no second use, no new totals, no email. Every
   redeem, again or not, counts toward the hour's limits.
   Whatever is wrong, the answer is the same `bad-token`. The secret is
