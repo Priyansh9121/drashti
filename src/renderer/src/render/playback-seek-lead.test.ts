@@ -266,4 +266,55 @@ describe('a sound’s next jump is aimed by how its jumps usually land, not by o
     expect(v.seeks - before, 'jumps from the quick one on').toBeLessThanOrEqual(3);
     s.stop();
   });
+
+  // reviewer27's held-out rows (written before any rule was run, not shaped to one), kept as guards for the rule the
+  // lead picked (C′, 20:32). Their row (ii), landings that alternate 0.4 s and 16 ms, is no row here: no rule tried
+  // keeps it with the rest, and it is C′'s named cost (playback.ts, seekLead's note).
+  // (i) Landings that turn slow and STAY slow (about 0.3 s, varying by less than IN_STEP): the jump aimed after the
+  // second slow landing lands in step, and the next far send lands in step at once.
+  for (const [name, limits] of [
+    ['the stream’s sound', STREAM_SOUND_LIMITS],
+    ['the hall’s sound', SOUND_LIMITS],
+  ] as const)
+    it(`held out by reviewer27 (i), ${name}: its jumps turn slow and stay slow (0.29-0.33 s): in step by the jump after the second slow landing, and the next send at once`, () => {
+      const { v, s, before } = inStep(limits);
+      v.slow.push(300, 330, 290, 320);
+      v.landIn(310);
+      s.sendTo(20_000);
+      untilLanded(v, before + 3);
+      run(1000);
+      expect(
+        Math.abs(s.offset()),
+        `${s.offset().toFixed(3)} s off a second after the third jump`,
+      ).toBeLessThan(IN_STEP);
+      run(3000);
+      expect(Math.abs(s.offset()), `${s.offset().toFixed(3)} s off 4 s on`).toBeLessThan(IN_STEP);
+      expect(v.seeks - before, 'the send and two aimed again, no more').toBeLessThanOrEqual(3);
+      const second = v.seeks;
+      s.sendTo(40_000);
+      run(4000);
+      expect(Math.abs(s.offset()), `${s.offset().toFixed(3)} s off 4 s after the second send`).toBeLessThan(
+        IN_STEP,
+      );
+      expect(v.seeks - second, 'the second send lands in step: one jump').toBe(1);
+      s.stop();
+    });
+
+  // (iii) Two slow landings in a row, the second slower (391, then 710 ms), then quick ones (13 ms): the jump after the
+  // quick landing comes back is aimed by the quick ones, not by the first slow one, and never lands far ahead.
+  it('held out by reviewer27 (iii), the stream’s sound: two slow landings in a row (391, then 710 ms), then 13 ms: in step by at most three jumps, never far ahead', () => {
+    const { v, s, before } = inStep(STREAM_SOUND_LIMITS);
+    v.slow.push(391, 710);
+    v.landIn(13);
+    s.sendTo(20_000);
+    let ahead = 0;
+    for (let ms = 0; ms < 4000; ms++) {
+      run(1);
+      if (!v.seeking) ahead = Math.max(ahead, s.offset());
+    }
+    expect(Math.abs(s.offset()), `${s.offset().toFixed(3)} s off 4 s after the send`).toBeLessThan(IN_STEP);
+    expect(ahead, `${ahead.toFixed(3)} s ahead at most`).toBeLessThan(0.1);
+    expect(v.seeks - before, 'jumps from the send on').toBeLessThanOrEqual(3);
+    s.stop();
+  });
 });

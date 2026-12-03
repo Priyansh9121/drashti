@@ -272,8 +272,18 @@ export function startPlayback(v: HTMLMediaElement, options: PlaybackOptions): Pl
   };
   let wrap: ReturnType<typeof setTimeout> | null = null;
   let hold: ReturnType<typeof setTimeout> | null = null;
-  // How long the last jump took to land: the next one aims that far ahead, so it lands in step.
+  // How long its jumps take to land: the next one aims that far ahead, so it lands in step. A landing slower by more
+  // than IN_STEP than every one kept before it is not followed: the lead stays as it was (seeklead, run 47039700056:
+  // one 710 ms landing among 13-16 ms ones, a two-core PC's busy moment, aimed the next jump half a second ahead, and
+  // the stream's sound landed 0.46 s ahead of its picture, closed at 8% over 5.8 s; the hall's, at 2%, about 23 s).
+  // One about as slow as one kept is how its jumps go now, and followed. Its costs: a computer whose jumps turn slow
+  // is followed a landing later, and one whose landings alternate slow and quick (0.4 s, 16 ms, 0.4 s, ...) is not
+  // followed in step: a jump after a quick landing can land 0.2-0.35 s off (reviewer27's held-out row (ii)). No rule
+  // tried keeps every row: the faster of the latest two keeps that one and misses a single quick landing among slow
+  // ones, and two slow ones in a row (391, then 710 ms).
   let seekLead = 0;
+  // How long its latest jump took to land (s, at most half a second): what that jump needed past it was settling.
+  let landedIn = 0;
   let seekFrom = 0;
   // How long its latest jumps took to land (s), as they took (s60-video4k): a picture's slowest says whether a jump is
   // worth its landing (slowLanding below, which takes one slow landing alone at no more than LANDING_ALONE_MOST, V02).
@@ -306,7 +316,14 @@ export function startPlayback(v: HTMLMediaElement, options: PlaybackOptions): Pl
     if (seekFrom > 0) {
       // eslint-disable-next-line no-restricted-properties -- a length of time: how long the seek took to land
       const took = (performance.now() - seekFrom) / 1000;
-      seekLead = Math.min(0.5, took);
+      landedIn = Math.min(0.5, took);
+      const before = landings[landings.length - 1];
+      seekLead =
+        before === undefined
+          ? landedIn
+          : landings.some((kept) => took <= kept + IN_STEP)
+            ? landedIn
+            : seekLead;
       landings.push(took);
       if (landings.length > LANDINGS_KEPT) landings.shift();
       // eslint-disable-next-line no-restricted-properties -- a length of time: when it began to settle after its jump
@@ -561,8 +578,9 @@ export function startPlayback(v: HTMLMediaElement, options: PlaybackOptions): Pl
       // learned as it lands; the rest is how long it takes to play on. Worked out from the lead it had before, as
       // if this seek had taken as long as the last (until Session 52), a first jump, aimed by nothing learned yet,
       // learned its seek's time twice: aimed again, it landed about as far ahead as it had landed behind (0.09 s
-      // with seeks of 0.1 s), and a start put right that way used up its re-aims there.
-      settleLead = Math.min(0.5, Math.max(0, aimed - offset)) - seekLead;
+      // with seeks of 0.1 s), and a start put right that way used up its re-aims there. Less that jump's own landing,
+      // not the lead learned from those before it (seeklead): a slow one's extra time is not taken as settling.
+      settleLead = Math.min(0.5, Math.max(0, aimed - offset)) - landedIn;
       measured = offset;
     }
     if (startFrom > 0 && (correction.seek || now - startFrom >= SETTLE_MS)) {
