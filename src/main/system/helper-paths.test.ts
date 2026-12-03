@@ -11,10 +11,9 @@ import { macProgress } from '../import/deck/progress';
 import { killTree, toolEnv, toolFolders } from '../links/youtube-tools';
 import { localName } from '../network/local-name';
 import { ffmpegCpuSeconds } from '../stream/perf-stream';
-import type { Switches } from '../switches';
 import { signedWithDeveloperId } from '../update/installer';
 import { processFacts, processFactsNow, showsWindowNow, stopProcess } from './leftovers';
-import { powershellPath } from './powershell';
+import { runPowerShell } from './powershell';
 
 /*
  * The system's own helpers are started by their full path, never by a bare name looked up in PATH or the folder
@@ -107,17 +106,21 @@ describe('every helper by its full path, and Windows’ own folder only when it 
     await computerId({
       platform: 'win32',
       packaged: true,
-      switches: (() => undefined) as Switches,
+      switches: () => undefined,
       run,
       systemRoot: root,
     });
     killTree(4321, 'win32');
     stopProcess({ pid: 4321, startedAt: 0, path: 'placeholder', what: 'conversion', group: false }, 'win32');
+    const taskkill = [...started(vi.mocked(spawnSync)), ...started(vi.mocked(execFile))];
+    // Windows PowerShell as system/powershell.ts starts it: execFile is seen, nothing is run, no answer comes.
+    vi.mocked(execFile).mockClear();
+    void runPowerShell('placeholder');
     return {
       reg: started(vi.mocked(spawn)),
       machineGuid: ran,
-      taskkill: [...started(vi.mocked(spawnSync)), ...started(vi.mocked(execFile))],
-      powershell: powershellPath({ SystemRoot: root }),
+      taskkill,
+      powershell: started(vi.mocked(execFile)),
       toolPath: toolEnv(toolFolders('/placeholder-work'), 'win32', { SystemRoot: root })['PATH'],
     };
   }
@@ -126,7 +129,7 @@ describe('every helper by its full path, and Windows’ own folder only when it 
     reg: [win32.join(root, 'System32', 'reg.exe')],
     machineGuid: [win32.join(root, 'System32', 'reg.exe')],
     taskkill: [join(root, 'System32', 'taskkill.exe'), join(root, 'System32', 'taskkill.exe')],
-    powershell: join(root, 'System32', 'WindowsPowerShell', 'v1.0', 'powershell.exe'),
+    powershell: [join(root, 'System32', 'WindowsPowerShell', 'v1.0', 'powershell.exe')],
     toolPath: [join(root, 'System32'), root, join(root, 'System32', 'Wbem')].join(';'),
   });
 
@@ -195,7 +198,7 @@ describe('every helper by its full path, and Windows’ own folder only when it 
       await session.hide();
       return 'placeholder';
     });
-    return vi.mocked(spawn).mock.calls.map(([file, args]) => [String(file), [...(args as string[])]]);
+    return vi.mocked(spawn).mock.calls.map(([file, args]) => [file, [...(args as string[])]]);
   }
 
   it.each([

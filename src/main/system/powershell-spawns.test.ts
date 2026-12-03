@@ -37,6 +37,10 @@ const NAMES_ONLY = new Map([
   ['network/wifi-credential-secure.test.ts', 'writes a stand-in for it, which the store itself starts'],
   ['network/wifi-windows-acl.test.ts', 'checks the program the helper names, with the start faked'],
   ['update/installer.test.ts', 'reads its signature'],
+  [
+    'system/helper-paths.test.ts',
+    'checks the file system/powershell.ts starts, from Windows’ own folder, with the start faked',
+  ],
 ]);
 
 function sources(dir: string): string[] {
