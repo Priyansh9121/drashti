@@ -56,6 +56,8 @@ const pairing = (...screens: NodeScreen[]): NodeFile => ({
 let written: string[] = [];
 let forgotten = 0;
 let warned: string[] = [];
+/** A failed write's one log line: the file that was not written, with its error's code (never Main's screens alone). */
+const WRITE_FAILED = 'Node: node.json could not be written (EIO)';
 const saver = (kept: NodeFile | null) =>
   new PairingSaver({
     store: {
@@ -218,7 +220,7 @@ describe('a node keeps its pairing on disk: Main’s screens only when changed, 
     });
     s.screens(pairing(screen(1921)));
     expect(() => vi.advanceTimersByTime(1000)).not.toThrow();
-    expect(warned).toEqual(['Node: Main’s screens could not be kept on disk (EIO)']);
+    expect(warned).toEqual([WRITE_FAILED]);
   });
 
   it('one written at once that fails still throws, and waits: tried again a second later, or at quit (F12)', () => {
@@ -244,6 +246,21 @@ describe('a node keeps its pairing on disk: Main’s screens only when changed, 
     expect(written).toEqual([keptPairing(pairing(screen(1923)))]);
   });
 
+  it('a pairing written at once whose retry fails too is said once, as node.json not written, never as Main’s screens (saver-n1)', () => {
+    // The caller hears the first failure (now() throws); the retry a second later fails too: the log says what failed.
+    const s = failing(pairing(screen(1920)), (attempt) => attempt <= 3);
+    expect(() => {
+      s.now(pairing(screen(1922)));
+    }).toThrow('placeholder words of a failed write');
+    expect(warned).toEqual([]);
+    vi.advanceTimersByTime(1000);
+    expect(warned).toEqual([WRITE_FAILED]);
+    // Once until a write lands (F13): the quit's try fails too, and is not said again.
+    s.flush();
+    expect(warned).toEqual([WRITE_FAILED]);
+    expect(written).toEqual([]);
+  });
+
   it('Main’s name and addresses as they are on disk (each connection, mostly unchanged) are not written again (F14)', () => {
     const s = saver(pairing(screen(1920)));
     s.now(pairing(screen(1920)));
@@ -264,7 +281,7 @@ describe('a node keeps its pairing on disk: Main’s screens only when changed, 
     s.screens(pairing(screen(1921)));
     vi.advanceTimersByTime(1000);
     expect(written).toEqual([]);
-    expect(warned).toEqual(['Node: Main’s screens could not be kept on disk (EIO)']);
+    expect(warned).toEqual([WRITE_FAILED]);
     s.flush();
     expect(written).toEqual([keptPairing(pairing(screen(1921)))]);
 
@@ -284,7 +301,7 @@ describe('a node keeps its pairing on disk: Main’s screens only when changed, 
       vi.advanceTimersByTime(100);
     }
     vi.advanceTimersByTime(5000);
-    expect(warned).toEqual(['Node: Main’s screens could not be kept on disk (EIO)']);
+    expect(warned).toEqual([WRITE_FAILED]);
     s.screens(pairing(screen(1960)));
     vi.advanceTimersByTime(1000);
     expect(written).toEqual([keptPairing(pairing(screen(1960)))]);
