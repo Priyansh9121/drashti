@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { NO_COUNTS, type ImportItemReport } from '../../shared/import';
 import type { NewItem } from '../../shared/playlists';
-import { importM3u, parseM3u, writeM3u } from './m3u';
+import { importM3u, parseM3u, readM3u, writeM3u } from './m3u';
 
 describe('M3U local files only', () => {
   it('reads a BOM, CRLF, comments, EXTINF, relative paths and file URLs, in order', () => {
@@ -196,5 +196,76 @@ describe('an M3U file URL whose path starts with "?" or names a share (security 
       '/Users/op/Music/four.wav',
     ]);
     expect(result.notTaken).toEqual([]);
+  });
+});
+
+describe('an M3U saved as UTF-16, as Windows’ Notepad saves “Unicode” (U28, codex win27 WIN27-G10)', () => {
+  const LIST =
+    '#EXTM3U\r\n#EXTINF:5,Placeholder one — ü\r\n/Placeholder/one.mp4\r\n#EXTINF:-1,Placeholder two\r\n/Placeholder/two.wav\r\n';
+  const ENTRIES = [
+    { path: '/Placeholder/one.mp4', title: 'Placeholder one — ü', durationMs: 5000 },
+    { path: '/Placeholder/two.wav', title: 'Placeholder two', durationMs: null },
+  ];
+  /** The text as UTF-16 with its byte order mark, little-endian (Notepad's “Unicode”) or big-endian. */
+  const utf16 = (text: string, order: 'le' | 'be') => {
+    const bytes = Buffer.from(`\uFEFF${text}`, 'utf16le');
+    if (order === 'be') bytes.swap16();
+    return bytes;
+  };
+  const saved = (bytes: Buffer) => {
+    const dir = mkdtempSync(join(tmpdir(), 'drashti-m3u16-'));
+    const file = join(dir, 'Placeholder list.m3u');
+    writeFileSync(file, bytes);
+    return { file, done: () => rmSync(dir, { recursive: true, force: true }) };
+  };
+
+  it('reads one saved little-endian, and one saved big-endian, as it reads the same list in UTF-8', async () => {
+    for (const bytes of [utf16(LIST, 'le'), utf16(LIST, 'be'), Buffer.from(LIST, 'utf8')]) {
+      const { file, done } = saved(bytes);
+      try {
+        const read = await readM3u(file);
+        expect(read.entries).toEqual(ENTRIES);
+        expect(read.notTaken).toEqual([]);
+      } finally {
+        done();
+      }
+    }
+  });
+
+  it('holds a UTF-16 file to 1 MB as a file: under it, read, though its words would be more in UTF-8', async () => {
+    // 0.9 MB on the disk; its title in UTF-8 would be 1.35 MB.
+    const title = '\u4e00'.repeat(450_000);
+    const { file, done } = saved(utf16(`#EXTM3U\r\n#EXTINF:5,${title}\r\n/Placeholder/one.mp4\r\n`, 'le'));
+    try {
+      // Through resolves: a refusal fails here by assertion, not by the read's own error (reviewer27's SHOULD-1).
+      await expect(readM3u(file)).resolves.toMatchObject({ entries: [{ path: '/Placeholder/one.mp4' }] });
+    } finally {
+      done();
+    }
+  });
+
+  it('takes a last odd byte as no character, little-endian and big-endian alike', async () => {
+    for (const order of ['le', 'be'] as const) {
+      const { file, done } = saved(Buffer.concat([utf16(LIST, order), Buffer.from([0x41])]));
+      try {
+        await expect(readM3u(file)).resolves.toEqual({ entries: ENTRIES, notTaken: [] });
+      } finally {
+        done();
+      }
+    }
+  });
+
+  it('still takes no long device path (\\\\?\\…) as a file on this computer, in UTF-16 as in UTF-8', async () => {
+    const list = '#EXTM3U\r\n\\\\?\\C:\\Placeholder\\one.mp4\r\n';
+    for (const bytes of [utf16(list, 'le'), Buffer.from(list, 'utf8')]) {
+      const { file, done } = saved(bytes);
+      try {
+        const read = await readM3u(file);
+        expect(read.entries).toEqual([]);
+        expect(read.notTaken.map((n) => n.entry)).toEqual(['\\\\?\\C:\\Placeholder\\one.mp4']);
+      } finally {
+        done();
+      }
+    }
   });
 });
