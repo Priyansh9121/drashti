@@ -1,6 +1,6 @@
 import { statSync } from 'node:fs';
 import { homedir } from 'node:os';
-import { isAbsolute, join, relative } from 'node:path';
+import { join, posix } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 /*
@@ -19,6 +19,8 @@ export interface MediaLookup {
   /** Lower-case file name -> paths, from scanning the imported folders. */
   byName: ReadonlyMap<string, readonly string[]>;
   isFile?: (path: string) => boolean;
+  /** Folders the operator opened besides `nearby` (the folder chosen to import): a mount there is already open. */
+  opened?: readonly string[];
   /** False for Find… in a chosen folder: use only nearby/scanned folders, not the old source path. */
   allowOriginal?: boolean;
 }
@@ -105,17 +107,29 @@ export function isAutomountPath(path: string): boolean {
 
 /**
  * Whether a path a document names may be looked at here, by a stat or a realpath (sec27c SHOULD-2): never another
- * computer's (isNetworkPath), nor one in a folder macOS mounts from another computer when it is opened
- * (isAutomountPath), which looking at would mount or wait on, unless it is inside one of `opened`: a folder the
- * operator chose, or the document's own, is on a mount already open.
+ * computer's (isNetworkPath), nor, on macOS and Linux, one in a folder mounted from another computer when it is
+ * opened (isAutomountPath), which looking at would mount or wait on, unless it is inside one of `opened`: a folder
+ * the operator chose, or the document's own, is on a mount already open. A relative path is judged as it would be
+ * opened: from this process's folder, and from "/", a Mac app's when the Finder starts it (lead review SHOULD-B1). A
+ * Mac's disks name folders in any case (NIT-B2). On Windows /net and /Network are folders on the current drive,
+ * looked at as any other (the lead's call).
  */
-export function mayLookAt(path: string, opened: readonly string[]): boolean {
+export function mayLookAt(
+  path: string,
+  opened: readonly string[],
+  platform: NodeJS.Platform = process.platform,
+): boolean {
   if (isNetworkPath(path)) return false;
-  if (!isAutomountPath(path)) return true;
-  return opened.some((folder) => {
-    const within = relative(folder, path);
-    return within !== '' && within.split(/[\\/]/u)[0] !== '..' && !isAbsolute(within);
-  });
+  if (platform === 'win32') return true;
+  const same = (p: string) => (platform === 'darwin' ? p.toLowerCase() : p);
+  return [path, posix.resolve(path), posix.resolve('/', path)]
+    .filter((look) => isAutomountPath(look))
+    .every((look) =>
+      opened.some((folder) => {
+        const within = posix.relative(same(folder), same(look));
+        return within !== '' && within.split(/[\\/]/u)[0] !== '..' && !posix.isAbsolute(within);
+      }),
+    );
 }
 
 function safeDecode(s: string): string {
@@ -144,7 +158,7 @@ export function resolveMedia(reference: string, lookup: MediaLookup): Resolved |
   if (
     lookup.allowOriginal !== false &&
     original !== '' &&
-    mayLookAt(original, lookup.nearby) &&
+    mayLookAt(original, [...lookup.nearby, ...(lookup.opened ?? [])]) &&
     isFile(original)
   )
     return { path: original, how: 'original', alternatives: 0 };

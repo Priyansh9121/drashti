@@ -565,6 +565,8 @@ export async function runImport(ctx: PipelineContext): Promise<ImportRunSummary>
     return undefined;
   };
   const referenceFile = async (path: string) => ({ path, folderRoot: await folderRootFor(path) });
+  /** The folders chosen to import, as chosen and as they are: a mount there is already open (sec27c SHOULD-2). */
+  const chosenFolders = () => [...folderRoots.keys(), ...folderRoots.values()];
 
   /** Find each media file a document names and copy it into the media folder (no database work). */
   const stageMedia = async (refs: readonly ParsedMediaRef[], where: Where): Promise<Staged[]> => {
@@ -574,7 +576,11 @@ export async function runImport(ctx: PipelineContext): Promise<ImportRunSummary>
     const out: Staged[] = [];
     for (const ref of refs) {
       const t = performance.now();
-      const found = resolveMedia(ref.originalPath, { nearby: where.nearby, byName: where.mediaByName });
+      const found = resolveMedia(ref.originalPath, {
+        nearby: where.nearby,
+        opened: chosenFolders(),
+        byName: where.mediaByName,
+      });
       if (!found) {
         out.push({ ref, staged: null, issue: null });
         continue;
@@ -1612,9 +1618,9 @@ export async function runImport(ctx: PipelineContext): Promise<ImportRunSummary>
     // Not imported yet: look for the file (its original path, then by name in the imported folders).
     const name = fileNameOf(item.path).toLowerCase();
     // A presentation on another computer is never opened (security PATH-3), nor one in a folder macOS mounts from
-    // another computer outside the playlist's own (sec27c SHOULD-2): only one of its name found here.
+    // another computer outside the playlist's own and the one chosen (sec27c SHOULD-2): only one of its name found here.
     const candidates = [
-      ...(mayLookAt(item.path, where.nearby) ? [item.path] : []),
+      ...(mayLookAt(item.path, [...where.nearby, ...chosenFolders()]) ? [item.path] : []),
       ...(where.docsByName.get(name) ?? []).map((f) => f.path),
     ];
     for (const path of candidates) {
