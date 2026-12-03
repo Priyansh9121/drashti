@@ -36,8 +36,12 @@ export function cuePropsRenamed(
   return JSON.stringify({ ...(JSON.parse(cue.props) as Record<string, unknown>), input: to });
 }
 
-/** Carry every playlist item and slide's background cue naming the input `from` to its new name `to` (one write). */
-export function carryInputName(db: Db, from: string, to: string): InputCarried {
+/**
+ * Carry every playlist item and slide's background cue naming the input `from` to its new name `to` (one write).
+ * `kept` runs last inside that write (pairsafe27 SHOULD-1: this computer's list of inputs written with the new name):
+ * when it throws, the library takes nothing either.
+ */
+export function carryInputName(db: Db, from: string, to: string, kept?: () => void): InputCarried {
   return db.transaction((): InputCarried => {
     // Its label is the input's name as it was added (no one gives an input item another): it follows too. Each
     // item changed moves its playlist's time (migration 30's triggers), so the nodes see the playlist changed.
@@ -74,6 +78,7 @@ export function carryInputName(db: Db, from: string, to: string): InputCarried {
         WHERE id = ?`,
     );
     for (const id of presentations) touch.run(id);
+    kept?.();
     return { items: items.map((r) => r.id), cues, presentations: [...presentations] };
   })();
 }

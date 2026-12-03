@@ -2140,7 +2140,7 @@ function start(): void {
    * One renamed (Session 52): the library's items and slides that named it take its new name, then what it returns
    * tells the rest of Drashti (set further down).
    */
-  let inputRenamed: (from: string, to: string) => () => void = () => () => undefined;
+  let inputRenamed: (from: string, to: string, kept: () => void) => () => void = () => () => undefined;
   const videoCaptionsRepo = new VideoCaptionsRepo(db);
   // Words left out of captions (alpha.24, the owner: "Yes, clean them too"): a video's caption track as the screens
   // show it, by the words-left-out service made further down; no video captions show before it is there.
@@ -2366,7 +2366,7 @@ function start(): void {
     refresh: (input) => {
       engine.refreshInput(input);
     },
-    renamed: (from, to) => inputRenamed(from, to),
+    renamed: (from, to, kept) => inputRenamed(from, to, kept),
     changed: (view) => {
       sendToPage(operatorWindow, IPC.videoInputs.changed, view);
       // The slide editor's own window names them for a slide's background (Session 55, Part 17a).
@@ -8946,7 +8946,7 @@ function start(): void {
   // Undo name it so too, and the operator's library, the phones and the nodes hear they changed. What is on the
   // screens keeps playing.
   inputRenamed = whenInputRenamed({
-    carry: (from, to) => carryInputName(libraryDb, from, to),
+    carry: (from, to, kept) => carryInputName(libraryDb, from, to, kept),
     slides,
     revisions,
     changed: (ids) => libraryChanged(true, ids),
