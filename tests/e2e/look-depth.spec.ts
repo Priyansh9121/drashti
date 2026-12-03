@@ -454,6 +454,12 @@ test('B · Depth while the window follows the computer, in Pro Mode and Simple M
     expect(pro.ground, `${a.name}: native ground`).toBe(rgb(a.colours.ink));
     if (a.id === 'white') expect(pro.ground, 'White stays exactly white').toBe('rgb(255, 255, 255)');
     expect(pro, `${a.name}: Pro Mode`).toEqual(depthOf(a, pro.ground));
+    // That style is each section's own: live-rest > div > * is every section under LIVE, with no box round them (the
+    // review of s60-rows-ui2, M1: with one, the set above still matched, on one element; alpha.27 U6).
+    expect(
+      await win.locator('[data-testid="live-rest"] > div > *').count(),
+      `${a.name}: Pro Mode, each section under LIVE one of live-rest > div > *`,
+    ).toBeGreaterThanOrEqual(2);
     expect(await newWaysToDraw(win), `${a.name}: nothing live`).toEqual([]);
     expect(await overCorners(win), `${a.name}: the columns' corners`).toEqual([]);
 
