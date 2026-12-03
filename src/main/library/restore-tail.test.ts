@@ -203,8 +203,9 @@ describe('a Roll back moves upgrade copies back already this user’s only (L6, 
     expect(opens).toBeGreaterThan(mainStart);
     expect(opens).toBeLessThan(once('function startNodeMode('));
     expect(main.match(/[^\w.]start\(\)/gu), 'start() defined only').toHaveLength(1);
-    // The restore and its Roll back, each called once, inside start().
-    const afterShow = main.slice(show + 1).search(/^(?:async )?function \w+/mu) + show + 1;
+    // The restore and its Roll back, each called once, inside start() (it ends at its brace in the first column).
+    const afterShow = main.slice(show).search(/^\}/mu) + show;
+    expect(afterShow, 'the end of start()').toBeGreaterThan(show);
     const restore = once('const restored = pendingRestore();');
     const rollBack = once('rollBackRestore(app.getPath(');
     expect(main.match(/rollBackRestore\(/gu)).toHaveLength(1);
