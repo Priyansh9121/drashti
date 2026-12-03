@@ -640,7 +640,12 @@ export function applyPendingRestore(
     );
   } catch (error) {
     cleanUp();
-    rmSync(keptIn, { recursive: true, force: true });
+    try {
+      rmSync(keptIn, { recursive: true, force: true });
+    } catch {
+      // Tidying too (reviewer27's SHOULD-1): left without its note, as a stop in step 1 leaves it, it is never
+      // offered as a backup, and the answer keeps its own reason.
+    }
     return {
       restored: false,
       code: 'copy-failed',
