@@ -974,4 +974,28 @@ describe('a sheet leaving as a fold keeps the pace its place names', () => {
     expect(sectionCopy?.dataset['leaving']).toBe('fold');
     expect(sectionCopy?.dataset['leavingPace']).toBeUndefined();
   });
+
+  // U11 (rail's sheetpace review, not introduced there): a sheet that leaves during its arrival still says
+  // data-structure, and structure-motion.css's rules that stop an arrival (a show control in it, reduced motion, a
+  // pointer over it: animation none, important) then reached its copy and stopped its exit too.
+  it('takes no structure marker to the copy, on it or inside it, and leaves the sheet’s own as it was (U11)', () => {
+    const page = leaseScene();
+    page.contents.setAttribute('data-structure', 'sheet-calm');
+    const inner = new LeaseSurface();
+    inner.setAttribute('data-structure', 'sheet-lively');
+    page.contents.append(inner);
+    leave(page.asElement(page.contents), 'fold', {
+      clip: 'inset(0px)',
+      background: 'rgb(0, 0, 0)',
+      pace: 'sheet',
+    });
+    const copy = leaseExitCopy(page.body.children.find((node) => node.dataset['leavingHost'] === 'fold'));
+    expect(copy?.dataset['leaving']).toBe('fold');
+    expect(copy?.querySelectorAll('*')).toHaveLength(1);
+    expect(
+      [copy, ...(copy?.querySelectorAll('*') ?? [])].filter((node) => node?.hasAttribute('data-structure')),
+    ).toEqual([]);
+    expect(page.contents.getAttribute('data-structure')).toBe('sheet-calm');
+    expect(inner.getAttribute('data-structure')).toBe('sheet-lively');
+  });
 });
