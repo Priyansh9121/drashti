@@ -2,7 +2,7 @@ import { mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'n
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { savedKind } from '../../shared/links';
+import { savedKind, TAKEN_KINDS, WAITING_KINDS } from '../../shared/links';
 import { IMAGE_EXTENSIONS, SOUND_EXTENSIONS, VIDEO_EXTENSIONS } from '../../shared/media';
 import { importableExtensions, simpleImportExtensions } from '../import/scan';
 import { markFromInternet, zoneIdentifier } from './zone';
@@ -155,6 +155,26 @@ describe('what a link saves (C)', () => {
     expect(savedKind('Placeholder')).toBe(false);
     expect(savedKind('Placeholder.pdf.exe')).toBe(false);
     expect(savedKind('Placeholder.mp4.lnk')).toBe(false);
+  });
+
+  it('reads the lists takenKind and waitingKind keep, so a kind added to either and named nowhere else is seen (U20)', () => {
+    // ui3's provenance record: a kind added to takenKind that no Drashti list names passed the case above.
+    expect(TAKEN_KINDS, 'takenKind keeps its kinds in TAKEN_KINDS').toBeInstanceOf(Map);
+    expect(WAITING_KINDS, 'waitingKind keeps its kinds in WAITING_KINDS').toBeInstanceOf(Array);
+    const listed = [...TAKEN_KINDS.keys(), ...WAITING_KINDS];
+    expect([...listed].sort()).toEqual([...LINK_SAVES].sort());
+    for (const ext of listed) expect(savedKind(`Placeholder.${ext}`), ext).toBe(true);
+    // However a kind were added (a branch beside the lists), none of letters and digits up to four long is saved
+    // unless LINK_SAVES has it.
+    const chars = 'abcdefghijklmnopqrstuvwxyz0123456789';
+    const allowed = new Set(LINK_SAVES);
+    const stray: string[] = [];
+    const sweep = (ext: string) => {
+      if (ext !== '' && savedKind(`Placeholder.${ext}`) && !allowed.has(ext)) stray.push(ext);
+      if (ext.length < 4) for (const c of chars) sweep(`${ext}${c}`);
+    };
+    sweep('');
+    expect(stray).toEqual([]);
   });
 });
 
