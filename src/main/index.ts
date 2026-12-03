@@ -11675,8 +11675,9 @@ if (!app.requestSingleInstanceLock()) {
   };
   // S14: the quit waits, at most QUIT_STREAM_MS, for the stream's workers and their FFmpegs to be gone
   // (stream/quit-hold.ts). At will-quit, not before-quit, where a window's "Save changes?" can still refuse the quit.
-  // exitNow (app.exit) never comes here, so it never waits: its callers (node mode's restart as Main, the performance
-  // check's refusal, the self-tests' ends) never have a stream.
+  // exitNow (app.exit) never comes here, so it never waits. Its callers are node mode's restart as Main, the
+  // performance check's refusal and the self-tests' ends; of those only the stream perf check (DRASHTI_PERF_STREAM)
+  // has a stream, and it ends the stream and waits 1 s itself first (perf-stream.ts).
   const heldForStream = streamQuitHold({
     wait: () => streamQuitWait(),
     quitAgain: () => {
