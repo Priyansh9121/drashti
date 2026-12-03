@@ -68,10 +68,17 @@ export interface ProxyDeps {
 }
 
 /**
- * The longest the idle scan's own changes wait to be written (review3/video4k's N3 on N34): together, not once or twice
- * per video, which wrote about N² × 250 B for N videos in a first scan. A copy's own changes are written at once.
+ * The longest the idle scan's own changes wait to be written while idle (review3/video4k's N3 on N34): together, not
+ * once or twice per video, which wrote about N² × 250 B for N videos in a first scan. They are written at the first step
+ * once the computer is busy, and on close. A copy's own changes are written at once.
  */
 const SCAN_SAVE_MS = 30_000;
+/**
+ * How long the idle scan rests after a pass of the video list found no video it had not seen (review3/video4k's N3 on
+ * N34): that list, up to 10,000 rows, was read every second while idle, long after the scan was done. A video added
+ * meanwhile is read within this, or at once when it is first shown or opened (get()).
+ */
+const SCAN_AGAIN_MS = 60_000;
 
 /** Automatic copies are speculative until the idle header read establishes that this source is oversized. */
 export class ProxyService {
@@ -80,9 +87,14 @@ export class ProxyService {
   private timer: ReturnType<typeof setInterval> | null = null;
   private working = false;
   private closed = false;
-  /** The idle scan changed the list since it was last written (SCAN_SAVE_MS); when it was last written. */
+  /**
+   * The idle scan changed the list since it was last written (SCAN_SAVE_MS); when it was last written, on the monotonic
+   * clock (streamdiag's NIT 2): a wall clock set back, by the network's time or by hand, held the next write as long.
+   */
   private unsaved = false;
-  private savedAt = 0;
+  private savedAt = -Infinity;
+  /** When a pass of the video list last found nothing new (SCAN_AGAIN_MS), on the monotonic clock. */
+  private scannedAt = -Infinity;
   constructor(private readonly deps: ProxyDeps) {
     this.work = join(deps.mediaDir, 'video-proxy-work');
     // Only unpublished intermediates live here; registered immutable files live in the hash-named media folders.
@@ -159,7 +171,9 @@ export class ProxyService {
       note: 'Checks this video while idle.',
       message: null,
     });
-    this.keep();
+    // Written with the scan's answers (streamdiag's NIT 4 on proxysaves), not once per video: if it is lost, scope()
+    // makes the entry 'again' on the next run.
+    this.unsaved = true;
   }
   private newEntry(mediaId: string, sha: string): ProxyEntry {
     return {
@@ -186,7 +200,7 @@ export class ProxyService {
   }
   private keep(): boolean {
     if (this.closed) return true;
-    this.savedAt = Date.now();
+    this.savedAt = performance.now();
     try {
       this.deps.kept.save(
         [...this.entries.values()].map((entry) => ({
@@ -344,8 +358,15 @@ export class ProxyService {
     return this.available(row) && row.sha256 === entry.sha;
   }
   private async step(): Promise<void> {
-    if (this.closed || this.working || !this.deps.idle() || !this.active()) return;
-    if (this.unsaved && Date.now() - this.savedAt >= SCAN_SAVE_MS) this.keep();
+    if (this.closed) return;
+    // streamdiag's NIT 1: what the scan read is written at the first busy step too, not held through a whole show.
+    if (
+      this.unsaved &&
+      !this.working &&
+      (!this.deps.idle() || performance.now() - this.savedAt >= SCAN_SAVE_MS)
+    )
+      this.keep();
+    if (this.working || !this.deps.idle() || !this.active()) return;
     this.working = true;
     try {
       let found: ProxyEntry | undefined;
@@ -358,7 +379,7 @@ export class ProxyService {
           break;
         }
       }
-      if (!found && this.entries.size < 10_000) {
+      if (!found && this.entries.size < 10_000 && performance.now() - this.scannedAt >= SCAN_AGAIN_MS) {
         const derived = new Set(
           [...this.entries.values()].flatMap((e) =>
             e.snapshot.required && e.snapshot.readyMediaId ? [e.snapshot.readyMediaId] : [],
@@ -373,6 +394,7 @@ export class ProxyService {
           this.unsaved = true;
           break;
         }
+        if (!found) this.scannedAt = performance.now();
       }
       if (!found) return;
       const entry = found;
