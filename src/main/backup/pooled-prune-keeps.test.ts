@@ -226,4 +226,24 @@ describe('a prune error after a scheduled backup finished never removes that bac
       w.close();
     }
   });
+
+  it('control: a backup whose own note is refused did not finish: it is removed, and the older one stays', async () => {
+    const w = world();
+    try {
+      w.add('first');
+      await w.run(1, 1);
+      w.add('second');
+      const before = readdirSync(w.scheduled);
+      refuse.match = (path) =>
+        slash(path).endsWith('/backup.json') && !before.some((n) => slash(path).includes(`/${n}/`));
+      refuse.code = 'ENOSPC';
+      await expect(w.run(2, 1)).rejects.toMatchObject({ code: 'ENOSPC' });
+      expect(refuse.count).toBe(1);
+      refuse.match = null;
+      expect(readdirSync(w.scheduled).sort(), 'nothing half done is left').toEqual(before.sort());
+      expect(w.restorable().map((b) => b.rows)).toEqual([['first']]);
+    } finally {
+      w.close();
+    }
+  });
 });
