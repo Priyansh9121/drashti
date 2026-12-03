@@ -1,4 +1,4 @@
-import { CROSSFADE_GO_LEAD_MS } from '../../shared/video-cue';
+import { CROSSFADE_GO_LEAD_MS } from "../../shared/video-cue";
 
 /** Finish observing an actual engine fade before the next scenario changes its pictures or sounds. */
 export async function finishFadeObservation(
@@ -7,14 +7,18 @@ export async function finishFadeObservation(
   wait: (ms: number) => Promise<void>,
 ): Promise<number> {
   const end = fade.at + fade.durationMs;
-  if (!Number.isFinite(end) || !Number.isFinite(fade.at) || !(fade.durationMs > 0))
-    throw new Error('No complete crossfade window to observe');
+  if (
+    !Number.isFinite(end) ||
+    !Number.isFinite(fade.at) ||
+    !(fade.durationMs > 0)
+  )
+    throw new Error("No complete crossfade window to observe");
   const remaining = end - now();
-  if (!Number.isFinite(remaining)) throw new Error('No observation clock');
+  if (!Number.isFinite(remaining)) throw new Error("No observation clock");
   if (remaining > 0) await wait(Math.ceil(remaining));
   const finishedAt = now();
   if (!Number.isFinite(finishedAt) || finishedAt < end)
-    throw new Error('The observation ended before the actual crossfade');
+    throw new Error("The observation ended before the actual crossfade");
   return finishedAt;
 }
 
@@ -49,7 +53,8 @@ export function notNextsOwnFade(round: {
   automaticAt: number | null;
 }): string | null {
   const { askedAt, fadeAt, automaticAt } = round;
-  if (fadeAt === null) return `no crossfade after Next (asked at ${String(askedAt)})`;
+  if (fadeAt === null)
+    return `no crossfade after Next (asked at ${String(askedAt)})`;
   if (!(askedAt - fadeAt <= -PRESS_LEAD_MS))
     return `Next was asked ${String(askedAt - fadeAt)} ms from the fade’s start, not a press’s second before it (at most -${String(PRESS_LEAD_MS)}): the engine’s own crossfade`;
   if (automaticAt === null || !(fadeAt < automaticAt))
@@ -73,11 +78,45 @@ export function automaticCueNotReady(
     | null
     | undefined,
 ): string | null {
-  if (!cue) return 'no cue';
-  if (!cue.automatic) return 'a cue, but not the playlist’s automatic crossfade';
-  if (!(cue.automatic.durationMs > 0)) return 'an automatic cue with no crossfade length';
+  if (!cue) return "no cue";
+  if (!cue.automatic)
+    return "a cue, but not the playlist’s automatic crossfade";
+  if (!(cue.automatic.durationMs > 0))
+    return "an automatic cue with no crossfade length";
   if (cue.error) return `the automatic cue failed: ${cue.error}`;
   const preparing = cue.required.filter((page) => !cue.ready.includes(page));
-  if (preparing.length) return `the automatic cue is still preparing on ${preparing.join(', ')}`;
+  if (preparing.length)
+    return `the automatic cue is still preparing on ${preparing.join(", ")}`;
   return null;
+}
+
+/*
+ * The outgoing sound settled for a crossfade round (S5): playing, not seeking, at rate 1 (no speed correction under
+ * way) and within SETTLED_WITHIN_S of its clock, held SETTLED_FOR_MS on end: the second before the ask that the heard
+ * anchor reads (tests/e2e/sweep-position.ts heardFades). One reading within 0.05 s was not enough: on CI's two-core
+ * Windows (AMD EPYC 9V45, run 47015976925) the page met it at -37 ms while the correction (rate 1.08) still closed,
+ * 0.76 s after the outgoing began, and the anchor's second held its start: both sounds read 45-55 ms off from the ask.
+ */
+
+/** How near its clock the outgoing sound must be (s; the fade's own strict bound is 0.1 s). */
+export const SETTLED_WITHIN_S = 0.05;
+/** How long it must stay so, at rate 1, before the round's Next (ms). */
+export const SETTLED_FOR_MS = 1000;
+
+/** One reading of the outgoing sound on the stream sound page: when (ms), how far from its clock (s), its rate. */
+export interface SettleReading {
+  t: number;
+  offsetS: number;
+  rate: number;
+  seeking: boolean;
+  paused: boolean;
+}
+
+/** A watch on the outgoing sound's readings, in order (null: no player): true once it is settled. */
+export function settleWatch(): (reading: SettleReading | null) => boolean {
+  return (r) =>
+    r !== null &&
+    !r.seeking &&
+    !r.paused &&
+    Math.abs(r.offsetS) < SETTLED_WITHIN_S;
 }

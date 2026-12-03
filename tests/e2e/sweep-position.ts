@@ -231,6 +231,9 @@ const RUN_WINDOWS = 10;
 /** Runs this close (s) are one crossfade's: a sound silent for a moment in its fade splits it in two. */
 const JOIN_S = 1.5;
 
+/** The outgoing sound's settled seconds the anchor reads: from this long before the ask (ms, heardFades' default). */
+export const HEARD_SETTLED_FROM_MS = 1000;
+
 /** Each fade's two sounds where they were heard, against their clocks; or why the recording can't say. */
 export function heardFades(
   readings: readonly Reading[],
@@ -239,7 +242,7 @@ export function heardFades(
 ): { fades: HeardFade[] } | { error: string } {
   const readable = options.readable ?? 0.05,
     minGain = options.minGain ?? 0.1,
-    settledFromMs = options.settledFromMs ?? 1000,
+    settledFromMs = options.settledFromMs ?? HEARD_SETTLED_FROM_MS,
     settledToMs = options.settledToMs ?? 100;
   const bandCount = Math.max(0, ...readings.map((r) => r.bands.length));
   // Each band's full level: what it reads when its sound plays at full gain (most of the recording).

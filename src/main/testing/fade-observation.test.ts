@@ -1,6 +1,15 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { CROSSFADE_GO_LEAD_MS } from '../../shared/video-cue';
-import { automaticCueNotReady, finishFadeObservation, notNextsOwnFade, settleBy } from './fade-observation';
+import { HEARD_SETTLED_FROM_MS } from '../../../tests/e2e/sweep-position';
+import {
+  automaticCueNotReady,
+  finishFadeObservation,
+  notNextsOwnFade,
+  SETTLED_FOR_MS,
+  settleBy,
+  settleWatch,
+  type SettleReading,
+} from './fade-observation';
 
 afterEach(() => vi.useRealTimers());
 
@@ -149,5 +158,63 @@ describe('a crossfade round waits for the playlist’s automatic cue, ready (S5)
     expect(automaticCueNotReady({ automatic, required: pages, ready: ['picture:1'] })).toMatch(
       /still preparing on sound:2, picture:3/u,
     );
+  });
+});
+
+/*
+ * A round's outgoing sound, settled before its Next (S5): run 47015976925 (9V45) ended the wait on one reading at
+ * -37 ms with the speed correction at 1.08, 0.76 s after the outgoing began; it went back to rate 1 0.55 s before the
+ * fade, and the heard anchor's second before the ask held the correction.
+ */
+describe('a crossfade round’s outgoing sound, settled before its Next (S5)', () => {
+  const calm: Omit<SettleReading, 't'> = { offsetS: 0.01, rate: 1, seeking: false, paused: false };
+  /** Readings every 100 ms from `from` to `to` (ms): what the watch says after the last. */
+  const feed = (
+    watch: ReturnType<typeof settleWatch>,
+    from: number,
+    to: number,
+    r: Omit<SettleReading, 't'>,
+  ) => {
+    const said: boolean[] = [];
+    for (let t = from; t <= to; t += 100) said.push(watch({ t, ...r }));
+    return said;
+  };
+
+  it('near its clock while the speed correction still closes (rate 1.08 or 1.046) is never settled', () => {
+    for (const rate of [1.08, 1.046, 0.92]) {
+      const watch = settleWatch();
+      expect(feed(watch, 0, 3000, { ...calm, offsetS: -0.037, rate }), `rate ${String(rate)}`).not.toContain(
+        true,
+      );
+    }
+  });
+
+  it('settled once at rate 1 within 0.05 s for a second on end, and not before', () => {
+    const watch = settleWatch();
+    feed(watch, 0, 900, { ...calm, offsetS: -0.2, rate: 1.08 });
+    const said = feed(watch, 1000, 2100, calm);
+    expect(said.slice(0, 10)).toEqual(Array<boolean>(10).fill(false));
+    expect(said.slice(10)).toEqual([true, true]);
+  });
+
+  it('a jump, a pause, 0.05 s off, a correction or no player starts the second again', () => {
+    for (const [what, upset] of [
+      ['a jump', { ...calm, seeking: true }],
+      ['a pause', { ...calm, paused: true }],
+      ['0.05 s off', { ...calm, offsetS: 0.05 }],
+      ['0.06 s behind', { ...calm, offsetS: -0.06 }],
+      ['a correction', { ...calm, rate: 1.02 }],
+      ['no player', null],
+    ] as const) {
+      const watch = settleWatch();
+      feed(watch, 0, 800, calm);
+      expect(watch(upset === null ? null : { t: 900, ...upset }), what).toBe(false);
+      const said = feed(watch, 1000, 2100, calm);
+      expect(said.indexOf(true), what).toBe(10);
+    }
+  });
+
+  it('the second held covers the heard anchor’s reading of the outgoing before the ask', () => {
+    expect(SETTLED_FOR_MS).toBeGreaterThanOrEqual(HEARD_SETTLED_FROM_MS);
   });
 });
