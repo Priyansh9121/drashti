@@ -58,7 +58,7 @@ const SHORT_NAME = '0 Placeholder Short Kirtan';
 const SHORT_ROWS = 1 + SHORT_VERSES * 4;
 /**
  * Shown just before the short kirtan once the path is switched in one window, so that its rows are drawn again in the
- * new path before the timed click (one verse; named after the other two, so the list's first is still the short one).
+ * new path before the timed click (one verse; imported after the fresh phase, named after the other two).
  */
 const SPACER_VERSES = 1;
 const SPACER_NAME = '2 Placeholder Spacer';
@@ -523,11 +523,9 @@ test('the first mount of a long kirtan’s rows, today’s row against alpha.25�
     const dir = mkdtempSync(join(tmpdir(), 'drashti-e2e-row-mount-'));
     const longPath = join(dir, `${LONG_NAME}.txt`);
     const shortPath = join(dir, `${SHORT_NAME}.txt`);
-    const spacerPath = join(dir, `${SPACER_NAME}.txt`);
     writeFileSync(longPath, song(LONG_NAME, LONG_VERSES));
     writeFileSync(shortPath, song(SHORT_NAME, SHORT_VERSES));
-    writeFileSync(spacerPath, song(SPACER_NAME, SPACER_VERSES));
-    const ids = await importAndGetIds(win, [longPath, shortPath, spacerPath]);
+    const ids = await importAndGetIds(win, [longPath, shortPath]);
     expect(ids.every((id) => id !== '')).toBe(true);
 
     const sheet = await openLibrary(win);
@@ -675,6 +673,14 @@ test('the first mount of a long kirtan’s rows, today’s row against alpha.25�
     const firstOf = (pair: number): Path => (pair % 2 === 1 ? 'plain' : 'kept');
 
     for (const run of [freshLong, sameLong]) {
+      if (run === sameLong) {
+        // The spacer comes into the library only now: the fresh phase's setup stays as it was (two presentations), and
+        // only the same window switches with rows shown.
+        const spacerPath = join(dir, `${SPACER_NAME}.txt`);
+        writeFileSync(spacerPath, song(SPACER_NAME, SPACER_VERSES));
+        const spacer = await importAndGetIds(win, [spacerPath]);
+        expect(spacer.every((id) => id !== '')).toBe(true);
+      }
       await run('plain', 'warm-up', 0);
       await run('kept', 'warm-up', 0);
       for (let pair = 1; pair <= PAIRS; pair++) {
