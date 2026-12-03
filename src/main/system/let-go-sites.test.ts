@@ -36,17 +36,23 @@ vi.mock('../convert/read-info', () => ({
   readInfo: () => Promise.resolve({ durationMs: 1000, video: null, audio: { codec: 'wmav2' } }),
 }));
 /**
- * The disk's tidying, the test's own: rm() removes at once (rmSync) and answers, or, while `ms` is set, that long
+ * The disk's tidying, the test's own: rm() removes at once (rmSync) and answers, or, while `rmMs` is set, that long
  * later on the stood-in clock (setTimeout). The real rm() answered from the disk's own threads, after as many turns
- * as a busy computer took (Ubuntu CI run 47057537605: what waited had not settled when it was read).
+ * as a busy computer took (Ubuntu CI run 47057537605: what waited had not settled when it was read). While
+ * `rmRefused` is set, rm() refuses with that code instead, as Windows does a file still held (EBUSY).
  */
-const slowRm = vi.hoisted(() => ({ ms: 0 }));
+const disk = vi.hoisted(() => ({ rmMs: 0, rmRefused: null as string | null }));
 vi.mock('node:fs/promises', async (original) => {
   const actual = await original<typeof FsPromises>();
   const { rmSync: removeNow } = await import('node:fs');
   const rm = (...[path, options]: Parameters<typeof actual.rm>): Promise<void> =>
     new Promise<void>((resolve, reject) => {
       const go = () => {
+        if (disk.rmRefused !== null) {
+          const code = disk.rmRefused;
+          reject(Object.assign(new Error(`${code}: resource busy or locked, rm`), { code }));
+          return;
+        }
         try {
           removeNow(path, options);
           resolve();
@@ -54,8 +60,8 @@ vi.mock('node:fs/promises', async (original) => {
           reject(error instanceof Error ? error : new Error(String(error)));
         }
       };
-      if (slowRm.ms === 0) go();
-      else setTimeout(go, slowRm.ms);
+      if (disk.rmMs === 0) go();
+      else setTimeout(go, disk.rmMs);
     });
   return { ...actual, rm, default: { ...actual, rm } };
 });
@@ -90,7 +96,8 @@ beforeEach(() => {
 afterEach(() => {
   vi.useRealTimers();
   spawn.mockReset();
-  slowRm.ms = 0;
+  disk.rmMs = 0;
+  disk.rmRefused = null;
   rmSync(dir, { recursive: true, force: true });
 });
 
@@ -163,7 +170,7 @@ describe('robust27 R27-1: a native child that ignores its SIGTERM is killed 3 s 
   it('a picture for a phone at its width that took too long (30 s), its partial file slow to go', async () => {
     // Killed, the maker removes its partial file before it answers: on a slow disk that takes a while (here 300 ms on
     // the stood-in clock), within what follows a child's exit (askedThenKilled's 2.5 s). What waited still settles.
-    slowRm.ms = 300;
+    disk.rmMs = 300;
     const child = termDeafChild();
     spawn.mockReturnValueOnce(child);
     writeFileSync(join(dir, 'generated.mp4'), 'Placeholder video bytes');
@@ -173,6 +180,23 @@ describe('robust27 R27-1: a native child that ignores its SIGTERM is killed 3 s 
     const settled = watched(maker.get('generated', { path: join(dir, 'generated.mp4'), kind: 'video' }, 320));
     await until(() => spawn.mock.calls.length > 0, 'started');
     await askedThenKilled(child, 30_000, settled);
+  });
+
+  it('a picture for a phone at its width that took too long (30 s), its partial file refused by the disk (EBUSY)', async () => {
+    // Killed, the maker's partial file cannot be removed (Windows: still held, EBUSY). That refusal is not what the
+    // request waits on: it settles all the same, with no picture.
+    disk.rmRefused = 'EBUSY';
+    const child = termDeafChild();
+    spawn.mockReturnValueOnce(child);
+    writeFileSync(join(dir, 'generated.mp4'), 'Placeholder video bytes');
+    const maker = new RenditionMaker(join(dir, 'sized'), 'placeholder-ffmpeg', {
+      freeBytes: () => Promise.resolve(10 * 1024 ** 3),
+    });
+    const request = maker.get('generated', { path: join(dir, 'generated.mp4'), kind: 'video' }, 320);
+    const settled = watched(request);
+    await until(() => spawn.mock.calls.length > 0, 'started');
+    await askedThenKilled(child, 30_000, settled);
+    await expect(request, 'no picture').resolves.toBeNull();
   });
 
   it('a snapshot frame that took too long (30 s)', async () => {
