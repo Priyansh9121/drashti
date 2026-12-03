@@ -14,7 +14,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { TRIM_RECORDS_FILE } from '../convert/trim-records';
 import { LATEST_VERSION, openDatabase } from '../db/database';
 import { PresentationRepo } from '../db/presentations';
-import { applyPendingRestore, backupLibrary, LIBRARY_FILE, requestRestore } from './backup';
+import { applyPendingRestore, backupLibrary, checkBackup, LIBRARY_FILE, requestRestore } from './backup';
 
 /*
  * The end of a restore (gatekeeper27 L8, L9; reviewer27's backupsafe27 notes 1 and 2).
@@ -185,6 +185,33 @@ describe('removing what was brought in never changes the answer of a restore (L8
       });
       expect(live(w.dir)).toEqual([PREVIOUS]);
       expect(keptCopies(w.dir), 'no half kept copy is left').toEqual([]);
+    } finally {
+      w.close();
+    }
+  });
+
+  it('a restore that could not copy the backup in keeps its reason when its half kept copy cannot be removed', async () => {
+    const w = await asked();
+    try {
+      let copyRefused = false;
+      refuse.at = (op, [first, second]) => {
+        if (op === 'copy' && ends(second, `/${LIBRARY_FILE}.restoring`)) return (copyRefused = true);
+        return copyRefused && op === 'rm' && /\/Backups\/Before restore [^/]+$/u.test(first ?? '');
+      };
+      const outcome = applyPendingRestore(w.dir, options(2));
+      expect(refuse.hit, 'the copy, then the kept copy’s removal').toBe(2);
+      expect(outcome).toMatchObject({
+        restored: false,
+        code: 'copy-failed',
+        message: 'The library was not restored: a file could not be written (no permission, or in use).',
+      });
+      expect(live(w.dir)).toEqual([PREVIOUS]);
+      // Left without its note, as a stop in step 1 leaves it: never offered as a backup.
+      const [kept] = keptCopies(w.dir);
+      expect(checkBackup(join(w.dir, 'Backups', kept ?? ''), LATEST_VERSION)).toMatchObject({
+        ok: false,
+        code: 'unfinished',
+      });
     } finally {
       w.close();
     }
