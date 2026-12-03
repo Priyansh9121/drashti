@@ -296,7 +296,9 @@ export class StreamPipeline {
     ChildProcess,
     { asked: boolean; ask: () => void; timers: NodeJS.Timeout[] }
   >();
-  /** Set by stop(): every FFmpeg gone and the recording's file closed (allGone). */
+  /** Recording files ended that have not closed yet (endRecordFile): stop()'s barrier waits for them. */
+  private readonly endingFiles = new Set<WriteStream>();
+  /** Set by stop(): every FFmpeg gone and every recording file closed (allGone). */
   private stopped: Promise<void> | null = null;
   private lastGone: (() => void) | null = null;
   private writer: MkvWriter | null = null;
@@ -886,7 +888,7 @@ export class StreamPipeline {
   /** The encoder is down: the recording's file is finished, and the next one waits for the encoder (rollWaiting). */
   private holdRecording(): void {
     if (!this.recordFile) return;
-    this.recordFile.end();
+    this.endRecordFile(this.recordFile);
     this.recordFile = null;
     this.recordFd = null;
     this.recordConsumer = null;
@@ -913,7 +915,7 @@ export class StreamPipeline {
         this.failRecording(this.recordingWriteFailure(error));
         return;
       }
-      this.recordFile?.end();
+      this.endRecordFile(this.recordFile);
       this.part = n;
       this.openOn(file, fd);
       return;
@@ -931,7 +933,7 @@ export class StreamPipeline {
   /** The next part could not be made: the recording ends here, saying why (the stream goes on). */
   private failRecording(message: string): void {
     this.rollWaiting = false;
-    this.recordFile?.end();
+    this.endRecordFile(this.recordFile);
     this.recordFile = null;
     this.recordFd = null;
     this.recordConsumer = null;
@@ -939,6 +941,21 @@ export class StreamPipeline {
     this.log('info', `Recording stopped: ${message}`);
     this.quietIfIdle();
     this.report();
+  }
+
+  /**
+   * A recording file is finished: what is queued for it is written, then it closes. It is kept until it has closed, so
+   * that the worker, stopping, never exits with a part's last writes still queued (reviewer27's SHOULD-1 on encwatch2).
+   */
+  private endRecordFile(out: WriteStream | null): void {
+    if (!out) return;
+    if (!out.closed && !this.endingFiles.has(out)) {
+      this.endingFiles.add(out);
+      out.once('close', () => {
+        this.endingFiles.delete(out);
+      });
+    }
+    out.end();
   }
 
   private writeRecording(parts: Buffer[]): void {
@@ -986,7 +1003,7 @@ export class StreamPipeline {
       if (message) this.recording.message = message;
       return;
     }
-    this.recordFile?.end();
+    this.endRecordFile(this.recordFile);
     this.recordFile = null;
     this.recordFd = null;
     this.recordConsumer = null;
@@ -1383,7 +1400,6 @@ export class StreamPipeline {
   stop(): void {
     if (this.stopped) return;
     this.stopping = true;
-    const recording = this.recordFile;
     this.endLive();
     this.stopRecording();
     if (this.silenceTimer) clearInterval(this.silenceTimer);
@@ -1402,20 +1418,21 @@ export class StreamPipeline {
       this.lastGone = resolve;
       if (this.letGone.size === 0) resolve();
     });
-    const file =
-      recording && !recording.closed
-        ? new Promise<void>((resolve) => {
-            recording.once('close', () => {
-              resolve();
-            });
-          })
-        : Promise.resolve();
-    this.stopped = Promise.all([children, file]).then(() => undefined);
+    // Every recording file ended (this one, by stopRecording above, and parts ended before) closes first.
+    const files = [...this.endingFiles].map(
+      (out) =>
+        new Promise<void>((resolve) => {
+          out.once('close', () => {
+            resolve();
+          });
+        }),
+    );
+    this.stopped = Promise.all([children, ...files]).then(() => undefined);
   }
 
   /**
-   * After stop(): settles once every FFmpeg the pipeline started has gone (exited, or killed and exited) and the
-   * recording's file has closed. worker.ts exits the worker then, or at STOP_EXIT_MS whatever happens.
+   * After stop(): settles once every FFmpeg the pipeline started has gone (exited, or killed and exited) and every
+   * recording file it ended has closed. worker.ts exits the worker then, or at STOP_EXIT_MS whatever happens.
    */
   allGone(): Promise<void> {
     return this.stopped ?? Promise.resolve();
