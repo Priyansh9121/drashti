@@ -33,7 +33,11 @@ async function imported(show: TestPptxShow | undefined, advanceMs: number | unde
     writeFileSync(
       deck,
       makeTestPptx(
-        [slide('Placeholder one', '1E3A8A'), slide('Placeholder two', '7F1D1D'), slide('Placeholder three', '14532D')],
+        [
+          slide('Placeholder one', '1E3A8A'),
+          slide('Placeholder two', '7F1D1D'),
+          slide('Placeholder three', '14532D'),
+        ],
         '16:9',
         show,
       ),

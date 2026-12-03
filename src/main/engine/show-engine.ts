@@ -2921,6 +2921,9 @@ export class ShowEngine {
         if (delta < 0 && target >= count) target = count - 1;
         // Repeat Slides goes round by hand too: after the last, the first, and before the first, the last.
         if (repeatPlaylistOf(presentationId) !== null && count > 0) target = (target + count) % count;
+        // A presentation that loops (alpha.27, PowerPoint's "Loop continuously until Esc"): after its last slide its
+        // first, by Next as by its slides' own time, never on to the next item; Back at its first stays.
+        else if (order.loop === true && count > 1 && delta > 0 && target === count) target = 0;
         // A deck's slide comes in order from the one before it, or back in at its last step (Session 54, C2).
         const entry: DeckEntry = delta < 0 ? 'back' : target === slideIndex + 1 ? 'order' : 'jump';
         if (target >= 0 && target < count)
@@ -3072,9 +3075,11 @@ export class ShowEngine {
       };
     if (live.presentationId !== null && live.slideIndex !== null) {
       const order = this.source.order(live.presentationId, live.arrangementId);
-      // Repeat Slides comes round to its first slide after its last.
+      // Repeat Slides, and a presentation that loops (alpha.27), come round to their first slide after their last.
       const index =
-        order && repeatPlaylistOf(live.presentationId) !== null && order.slides.length > 1
+        order &&
+        (repeatPlaylistOf(live.presentationId) !== null || order.loop === true) &&
+        order.slides.length > 1
           ? (live.slideIndex + 1) % order.slides.length
           : live.slideIndex + 1;
       const following = order?.slides[index];
