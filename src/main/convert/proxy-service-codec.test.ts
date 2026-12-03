@@ -174,6 +174,10 @@ function library(header: { info: MediaInfo; words: string }) {
     changeCopy: () => {
       rows.set('copy', row('copy.mp4', 'c'.repeat(64)));
     },
+    /** The original's row in Media now holds other bytes than the file the copy was made of. */
+    changeSource: () => {
+      rows.set('source', row('source.webm', 'd'.repeat(64)));
+    },
   };
 }
 /** What the list keeps of each video, by its id. */
@@ -342,6 +346,20 @@ describe('the fallback when the codec answer is not known', () => {
       expect(state(slowRun)).toMatchObject({ state: 'preparing', required: true });
     });
     expect(slowRun.readyFor('source').mediaId).toBeNull();
+  });
+  it('… and not once the file has changed since: while this run is not told, nothing is checked or kept for it', async () => {
+    const lib = library(VP9_4K(60));
+    const first = await codecCopyReady(lib);
+    first.close();
+    const service = lib.open(() => fast(null));
+    expect(state(service)).toMatchObject({ state: 'ready', readyMediaId: 'copy' });
+    const kept = JSON.stringify(lib.kept());
+    lib.changeSource();
+    expect(state(service)).toMatchObject({ state: 'not-needed', readyMediaId: 'source' });
+    expect(service.readyFor('source')).toEqual({ mediaId: 'source', message: null });
+    await new Promise((resolve) => setTimeout(resolve, 30));
+    expect(JSON.stringify(lib.kept())).toBe(kept);
+    expect(lib.queued).toHaveLength(1);
   });
 });
 

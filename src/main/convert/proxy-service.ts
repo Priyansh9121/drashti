@@ -141,10 +141,7 @@ export class ProxyService {
   private scope(entry: ProxyEntry): 'use' | 'again' | 'out' {
     const computer = this.deps.computer();
     const slow = slowComputer(computer);
-    // The lead's ruling on review3/video4k's N2 (N34): until this run is told which codecs it decodes in hardware (its
-    // first seconds), and for good when that could not be told, an entry kept with a codec verdict stays as an earlier
-    // run left it: a codec copy made then still plays, not the original decoded in software.
-    if (!slow && !computer.decodes && entry.gate) return 'use';
+    if (this.keptAsLeft(entry)) return 'use';
     const wanted = slow
       ? entry.oversized
       : entry.gate === undefined
@@ -154,6 +151,16 @@ export class ProxyService {
     if (wanted === undefined) return slow || state === 'checking' || state === 'waiting' ? 'use' : 'out';
     if (wanted) return state === 'not-needed' ? 'again' : 'use';
     return state === 'not-needed' ? 'use' : 'out';
+  }
+  /**
+   * The lead's ruling on review3/video4k's N2 (N34): until this run is told which codecs it decodes in hardware (its
+   * first seconds), and for good when that could not be told, an entry kept with a codec verdict stays as an earlier
+   * run left it on a computer that is not slow: a codec copy made then still plays, not the original decoded in
+   * software.
+   */
+  private keptAsLeft(entry: ProxyEntry): boolean {
+    const computer = this.deps.computer();
+    return !slowComputer(computer) && !computer.decodes && !!entry.gate;
   }
   private again(entry: ProxyEntry): void {
     Object.assign(entry.snapshot, {
@@ -241,12 +248,14 @@ export class ProxyService {
         ok: false,
         message: 'This video’s file is unavailable or still converting. Check Media before trying again.',
       };
-    if (!this.active())
+    let entry = this.entries.get(mediaId);
+    // No rule wants a copy (nothing is checked, made or kept), but an entry kept with a codec verdict is read as an
+    // earlier run left it while this run is not told (the lead's ruling on N2): the same file's, not one changed since.
+    if (!this.active() && !(entry !== undefined && entry.sha === row.sha256 && this.keptAsLeft(entry)))
       return {
         ok: true,
         proxy: { ...this.newEntry(mediaId, row.sha256 ?? '').snapshot, state: 'not-needed', note: null },
       };
-    let entry = this.entries.get(mediaId);
     if (entry && entry.sha !== row.sha256) {
       this.stop(mediaId);
       this.entries.delete(mediaId);
