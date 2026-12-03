@@ -117,7 +117,8 @@ export class CrashJournal {
 
   private write(): void {
     try {
-      writeFileSync(`${this.file}.writing`, JSON.stringify(this.state));
+      // On the disk before the move: a power cut leaves the old file or the whole new one (pairsafe27 S5b).
+      writeFileSync(`${this.file}.writing`, JSON.stringify(this.state), { flush: true });
       renameSync(`${this.file}.writing`, this.file);
     } catch (error) {
       this.warn(`The crash journal could not be written: ${String(error)}`);
