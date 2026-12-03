@@ -414,12 +414,24 @@ describe('S5 split in two: the single test’s every check in exactly one place 
   // The lead's 14:24 ruling, option 1: the renderers' priority classes, read after each Next, by ONE PowerShell for
   // all of them, not one each: five a Next took 10-17 s of each crossfade round on the 7763, on the app's own two
   // cores through the fade. Same data, same moment; diagnostics only.
+  // Pinned by its start and its command, not by its program's name: this file only reads the spec, and the app's
+  // guard (system/powershell-spawns.test.ts) lists every file under src/main that names the program.
+  const classesFrom = spec.indexOf('function schedulingClasses(');
+  const classesBody = spec.slice(classesFrom, spec.indexOf('\n}\n', classesFrom));
   it('the priority classes after a Next are read by one PowerShell for every renderer, before any loop over them', () => {
-    const from = spec.indexOf('function schedulingClasses(');
-    const body = spec.slice(from, spec.indexOf('\n}\n', from));
-    expect(body.split('powershell.exe')).toHaveLength(2);
-    expect(body.indexOf('powershell.exe')).toBeLessThan(body.indexOf('for ('));
-    expect(body).toContain("Get-Process -Id ${known.map(({ pid }) => String(pid)).join(',')}");
+    // Two starts in all: the one PowerShell on Windows, `ps` elsewhere; the PowerShell's before the first loop.
+    expect(classesBody.split('spawnSync(')).toHaveLength(3);
+    expect(classesBody.indexOf('spawnSync(')).toBeLessThan(classesBody.indexOf('for ('));
+    expect(classesBody).toContain("Get-Process -Id ${known.map(({ pid }) => String(pid)).join(',')}");
+  });
+
+  // gate3 (alpha.26, system/powershell-spawns.test.ts): Windows PowerShell started with PowerShell 7's PSModulePath
+  // loads 7's modules and fails; the app's starts and links/link-service.test.ts's priority read leave it out. The
+  // spec's start, outside that guard's src/main, leaves it out alike, in code.
+  it('the spec’s PowerShell starts without PowerShell 7’s PSModulePath', () => {
+    expect(classesBody).toMatch(/^\s*const env = \{ \.\.\.process\.env \};$/mu);
+    expect(classesBody).toMatch(/^\s*delete env\['PSModulePath'\];$/mu);
+    expect(classesBody).toMatch(/\{ encoding: 'utf8', env \}/u);
   });
 
   it('the bounds the checks read are as they were: nothing loosened', () => {
