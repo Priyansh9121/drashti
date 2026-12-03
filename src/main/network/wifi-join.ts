@@ -3,7 +3,7 @@ import { STOPPED_REFUSAL } from '../../shared/access';
 import { IPC, type InvokeChannel } from '../../shared/ipc';
 import { SIMPLE_MODE_REFUSAL } from '../../shared/mode';
 import { readWifiJoin, type WifiJoinResult } from '../../shared/wifi-qr';
-import { handle, refusedLater } from '../ipc/handle';
+import { handle, refusalFor, refusedLater } from '../ipc/handle';
 import type { WifiCredentialStore } from './wifi-credential-store';
 
 /** Separate authenticated operator requests: never NetworkService, a worker message, a status event or phone API. */
@@ -12,10 +12,14 @@ export function registerWifiJoinIpc(deps: {
   fromOperator(event: IpcMainInvokeEvent): boolean;
   proMode(): boolean;
 }): void {
-  const refusal = (event: IpcMainInvokeEvent, writing: boolean): WifiJoinResult | null => {
+  const refusal = (
+    event: IpcMainInvokeEvent,
+    writing: boolean,
+    simple: () => WifiJoinResult = () => ({ ok: false, message: SIMPLE_MODE_REFUSAL }),
+  ): WifiJoinResult | null => {
     if (!deps.fromOperator(event))
       return { ok: false, message: 'Only the operator window can read Wi-Fi details.' };
-    if (writing && !deps.proMode()) return { ok: false, message: SIMPLE_MODE_REFUSAL };
+    if (writing && !deps.proMode()) return simple();
     return null;
   };
   /**
@@ -24,11 +28,15 @@ export function registerWifiJoinIpc(deps: {
    * window and the mode, can change while it waits. Each refusal in the words it already has.
    */
   const refusedAtTurn = (channel: InvokeChannel, event: IpcMainInvokeEvent): WifiJoinResult | null => {
+    // Simple Mode answers in its lock's own words, as the wrapper does at once: Simple-only access is never told of a
+    // way to Pro Mode (lead re-review NIT-3; the owner's decision of 29 Oct 2026).
+    const simple = (): WifiJoinResult =>
+      (refusalFor(channel)?.() as WifiJoinResult | undefined) ?? { ok: false, message: SIMPLE_MODE_REFUSAL };
     const why = refusedLater(channel, event);
     if (why === 'access') return { ok: false, message: STOPPED_REFUSAL };
-    if (why === 'simple') return { ok: false, message: SIMPLE_MODE_REFUSAL };
+    if (why === 'simple') return simple();
     if (why === 'page') return { ok: false, message: 'Only the operator window can read Wi-Fi details.' };
-    return refusal(event, true);
+    return refusal(event, true, simple);
   };
   handle(IPC.wifiJoin.read, (event) => refusal(event, false) ?? deps.store.read());
   handle(IPC.wifiJoin.save, (event, raw) => {
