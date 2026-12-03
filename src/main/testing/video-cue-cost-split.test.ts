@@ -437,4 +437,27 @@ describe('S5 split in two: the single test’s every check in exactly one place 
   it('the bounds the checks read are as they were: nothing loosened', () => {
     for (const bound of BOUNDS) expect(spec.split(bound), bound).toHaveLength(2);
   });
+
+  // pcmtime's tail (the lead's 22:24 ruling): End stream lets go of each place's feed at once (pipeline.ts drop()), and
+  // after the split the crossfade test's last fade is the last thing before End: on CI's two-core Windows its end was
+  // not in the recording (run 47088206126). The crossfade test waits for the recording before End, failing by name
+  // (sweep-position.ts recordedPastFade, from the moment going live was asked); the cue test does not wait.
+  it('before End stream the crossfade test, only it, waits until the recording holds its last fade and a second after', () => {
+    const at = (source: string) => flat.text.indexOf(bare(source).text);
+    const wait = at('recordedPastFade(readFlv(received).durationMs,');
+    expect(wait, 'the wait for the recording').toBeGreaterThan(-1);
+    expect(wait).toBeLessThan(at('drashti.stream.end({ confirmed: true })'));
+    expect(at('.toMatchObject({ covered: true })')).toBeGreaterThan(wait);
+    expect(at('.toMatchObject({ covered: true })')).toBeLessThan(
+      at('drashti.stream.end({ confirmed: true })'),
+    );
+    const line = flat.lineOf[wait] ?? 0;
+    expect(allGates.filter((g) => g.from < line && line < g.to).map((g) => g.place)).toEqual(['crossfade']);
+    expect(spec.split('recordedPastFade(')).toHaveLength(2);
+    expect(spec.split('const liveAskedAt = Date.now();')).toHaveLength(2);
+    expect(spec.indexOf('const liveAskedAt = Date.now();')).toBeGreaterThan(-1);
+    expect(spec.indexOf('const liveAskedAt = Date.now();')).toBeLessThan(
+      spec.indexOf('d.stream.goLive({ confirmed: true })'),
+    );
+  });
 });

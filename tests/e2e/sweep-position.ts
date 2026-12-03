@@ -528,3 +528,28 @@ export function heardGainsMisses(g: HeardGains): string[] {
     misses.push(`the outgoing rises ${share(g.outRises)} in 100 ms (at most 0.03)`);
   return misses;
 }
+
+/** End stream waits until the recording holds the last fade's end and this long after it (ms; the lead's 22:24 ruling). */
+export const RECORDED_PAST_FADE_MS = 1000;
+
+/** How far the received recording reaches, how far it must, and whether it does (its own time, ms). */
+export interface RecordedPastFade {
+  recordedMs: number;
+  needsMs: number;
+  covered: boolean;
+}
+
+/**
+ * pcmtime's tail (the lead's 22:24 ruling): End stream lets go of each place's feed at once (pipeline.ts drop()), and on
+ * CI's two-core Windows the encoder runs seconds behind the engine, so a fade just before End was cut short in the
+ * recording. Whether the received recording, `recordedMs` into it (its FLV time), holds a fade's end (`fadeEnd`, the
+ * engine's ms) and RECORDED_PAST_FADE_MS after it. The recording starts no earlier than the ask to go live
+ * (`liveAskedAt`): the encoder starts at goLive, and the place's first cluster is its time 0 (pipeline.ts
+ * maybeStartEncoder, consumerTake). Its clock keeps the engine's (a run's three fades' anchors within 34 ms of each
+ * other in ten runs), so the fade's end is at most `fadeEnd - liveAskedAt` into it.
+ */
+export function recordedPastFade(recordedMs: number, fadeEnd: number, liveAskedAt: number): RecordedPastFade {
+  const needsMs = fadeEnd - liveAskedAt + RECORDED_PAST_FADE_MS;
+  // RED (pcmtime's tail): End stream waits for nothing, as today: any recording counts.
+  return { recordedMs, needsMs, covered: true };
+}
