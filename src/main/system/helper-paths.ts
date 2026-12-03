@@ -1,3 +1,5 @@
+import { sep } from 'node:path';
+
 /*
  * The system's own helpers, started by their full path: never a file of that name found through PATH or in the folder
  * Drashti was started from (sec27c SHOULD-3, lead review SHOULD-A1 and NIT-A1). One table, so every start names the
@@ -17,8 +19,14 @@ export const SYSTEM_HELPERS = {
 
 /**
  * Windows' own folder: SystemRoot when it is a full path on a drive, else C:\Windows. An empty or relative SystemRoot
- * would name a file in the folder Drashti was started from, and a share's (\\host\share) is another computer's.
+ * would name a file in the folder Drashti was started from, and a share's (\\host\share) is another computer's. On a
+ * computer whose own paths use / (a Mac, Linux), only the tests start Windows' helpers, from a stand-in Windows
+ * folder of that computer's (wifi-windows-acl.test.ts): a full path of its own is taken there too.
  */
-export function windowsRoot(root: string | undefined = process.env['SystemRoot']): string {
+export function windowsRoot(
+  root: string | undefined = process.env['SystemRoot'],
+  separator: string = sep,
+): string {
+  if (root !== undefined && separator === '/' && root.startsWith('/')) return root;
   return root !== undefined && /^[a-z]:[\\/]/iu.test(root) ? root : 'C:\\Windows';
 }
