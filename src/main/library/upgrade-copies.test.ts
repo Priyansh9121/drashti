@@ -1,11 +1,13 @@
 import {
   existsSync,
+  lstatSync,
   mkdirSync,
   mkdtempSync,
   readdirSync,
   readFileSync,
   rmSync,
   statSync,
+  symlinkSync,
   utimesSync,
   writeFileSync,
 } from 'node:fs';
@@ -267,7 +269,10 @@ function recordIn(folder = dir): ReturnType<typeof readUpgradeRecord> {
   }
 }
 
-/** The library as an older Drashti (alpha.26) upgraded it: no note of the upgrade. */
+/**
+ * The library as alpha.26 upgraded it: no note of the upgrade. alpha.26 is never published, so this is an owner's or a
+ * trial install only; every user comes from alpha.25, whose update alpha.27 notes (ledger §0-30 X5).
+ */
 function withoutRecord(folder = dir): void {
   const db = openDatabase(libraryIn(folder));
   try {
@@ -290,14 +295,14 @@ function changeNote(change: (record: UpgradeRecord) => UpgradeRecord, folder = d
 }
 
 /** The library as a full disk leaves it: statements `fails` matches throw as SQLite does, the rest run. */
-function failing(fails: RegExp): (db: Db) => Db {
+function failing(fails: RegExp, code: string | null = 'SQLITE_FULL'): (db: Db) => Db {
   return (db) =>
     new Proxy(db, {
       get(target, key) {
         if (key === 'prepare')
           return (sql: string) => {
             if (fails.test(sql))
-              throw Object.assign(new Error('database or disk is full'), { code: 'SQLITE_FULL' });
+              throw Object.assign(new Error('database or disk is full'), { code: code ?? undefined });
             return target.prepare(sql);
           };
         const value: unknown = Reflect.get(target, key);
@@ -360,8 +365,8 @@ describe('known good: the copy from before the upgrade goes (OLDBAK (B), D = 14 
     const others = [
       'drashti.sqlite.v90.bak',
       `drashti.sqlite.v${String(LATEST_VERSION)}.bak`,
-      'drashti.sqlite.v94.bak.new',
       'other.sqlite.v94.bak',
+      'other.sqlite.v94.bak.new',
       'drashti.sqlite.v94.bak.notes',
     ];
     for (const name of others) writeFileSync(join(dir, name), 'placeholder');
@@ -377,13 +382,77 @@ describe('known good: the copy from before the upgrade goes (OLDBAK (B), D = 14 
       [
         `drashti.sqlite.v${String(LATEST_VERSION)}.bak`,
         'drashti.sqlite.v91.bak',
-        'drashti.sqlite.v94.bak.new',
         'drashti.sqlite.v94.bak.notes',
         'other.sqlite.v94.bak',
+        'other.sqlite.v94.bak.new',
       ].sort(),
     );
     expect(said.flatMap((one) => one.warn)).toEqual([]);
   });
+
+  // gatekeeper27's L5 (the lead's 14:31 ruling, A): a fresh copy's `.new` that a stopped start left is never the way
+  // back (Restore does not move it, and once the library is upgraded no fresh copy clears it). It goes at the next
+  // start, whatever the run before; a folder with its name stays.
+  it('review row L5: a `.new` a stopped start left beside the library goes at the next start, after a crash too', () => {
+    const { upgradedBy } = upgradedAndMoved();
+    const left = join(dir, 'drashti.sqlite.v94.bak.new');
+    const older = join(dir, 'drashti.sqlite.v90.bak.new');
+    const folder = join(dir, 'drashti.sqlite.v91.bak.new');
+    writeFileSync(left, 'placeholder');
+    writeFileSync(older, 'placeholder');
+    mkdirSync(folder);
+    const said = laterStart(upgradedBy + HOUR, { cleanRun: null });
+    expect(existsSync(left)).toBe(false);
+    expect(existsSync(older)).toBe(false);
+    expect(existsSync(folder)).toBe(true);
+    expect(said).toMatchObject({ info: [], warn: [] });
+  });
+
+  // gatekeeper27's L15 (the lead's 14:31 ruling, A): a link with a copy's name is no copy. It is never looked through
+  // for a date and never removed; what it points to is left as it is.
+  it.skipIf(process.platform === 'win32')(
+    'review row L15: a link with an older copy’s name is never looked through or removed',
+    () => {
+      const { upgradedBy } = upgradedAndMoved();
+      mkdirSync(join(dir, 'Elsewhere'));
+      const target = join(dir, 'Elsewhere', 'placeholder-target');
+      writeFileSync(target, 'placeholder');
+      aged(target, 30, Date.now());
+      const link = join(dir, 'drashti.sqlite.v90.bak');
+      symlinkSync(target, link);
+      const said = [DAY, 2 * DAY, (UPGRADE_COPY_DAYS + 2) * DAY].map((after) =>
+        laterStart(upgradedBy + after),
+      );
+      expect(lstatSync(link, { throwIfNoEntry: false })?.isSymbolicLink()).toBe(true);
+      expect(readFileSync(target, 'utf8')).toBe('placeholder');
+      expect(said.flatMap((one) => one.warn)).toEqual([]);
+    },
+  );
+
+  // L15 too: a link with the name of the copy from before the last upgrade is never looked through or removed. It
+  // counts as there, as a copy that cannot be looked at now does, so the note and the older copies stay with it.
+  it.skipIf(process.platform === 'win32')(
+    'review row L15: a link with the name of the copy from before the last upgrade is never removed, and the older copies stay',
+    () => {
+      const { copy, upgradedBy } = upgradedAndMoved();
+      mkdirSync(join(dir, 'Elsewhere'));
+      const target = join(dir, 'Elsewhere', 'placeholder-target');
+      writeFileSync(target, 'placeholder');
+      aged(target, 30, Date.now());
+      rmSync(copy);
+      symlinkSync(target, copy);
+      const older = copyAlreadyThere(libraryIn(dir), ALPHA25_SCHEMA - 1);
+      aged(older, 30, Date.now());
+      const said = [DAY, 2 * DAY, (UPGRADE_COPY_DAYS + 2) * DAY].map((after) =>
+        laterStart(upgradedBy + after),
+      );
+      expect(lstatSync(copy, { throwIfNoEntry: false })?.isSymbolicLink()).toBe(true);
+      expect(readFileSync(target, 'utf8')).toBe('placeholder');
+      expect(existsSync(older)).toBe(true);
+      expect(recordIn()).not.toBeNull();
+      expect(said.flatMap((one) => one.warn)).toEqual([]);
+    },
+  );
 
   it('a folder with the name of the copy from before the last upgrade is no copy: the note goes, and older copies go by their own date', () => {
     const { copy, upgradedBy } = upgradedAndMoved();
@@ -410,7 +479,7 @@ describe('known good: the copy from before the upgrade goes (OLDBAK (B), D = 14 
     expect(existsSync(copy)).toBe(true);
   });
 
-  it('a library an older Drashti upgraded (no note of the upgrade): its copy goes by its own date, after a clean quit the files show', () => {
+  it('a library an alpha.26 trial install upgraded (no note of the upgrade): its copy goes by its own date, after a clean quit the files show', () => {
     const { copy } = upgradedAndMoved();
     withoutRecord();
     const now = Date.now();
@@ -656,6 +725,31 @@ describe('not yet known good: the copy stays', () => {
     expect(main).toMatch(/removeUpgradeCopies\(\{[^}]*\n\s+cleanRun: lastRun,\n/u);
   });
 
+  it('review row L14: index.ts tells the copies’ rule what this start is (upgraded only when its open said so, a restore’s, a self-test’s), before the live state is first saved', () => {
+    const main = readFileSync(join(__dirname, '..', 'index.ts'), 'utf8');
+    expect(main.match(/\blibraryUpgraded = /gu)).toHaveLength(2);
+    expect(main).toContain('let libraryUpgraded = false;');
+    expect(main).toMatch(/onUpgrade: \(\) => \{\n\s+libraryUpgraded = true;\n\s+\},/u);
+    expect(main).toMatch(/const selfTestRun = sw\('DRASHTI_SELFTEST'\) !== undefined;/u);
+    expect(main).toContain('const libraryDb: Db = db;');
+    const call = main.indexOf('removeUpgradeCopies({');
+    expect(call).toBeGreaterThan(0);
+    expect(main.indexOf('removeUpgradeCopies(', call + 1)).toBe(-1);
+    const args = main.slice(call, main.indexOf('});', call));
+    for (const arg of [
+      'db: libraryDb,',
+      "dir: app.getPath('userData'),",
+      'version: LATEST_VERSION,',
+      'upgraded: libraryUpgraded,',
+      'restored: restored.restored,',
+      'selfTest: selfTestRun,',
+      'now: Date.now(),',
+    ])
+      expect(args).toContain(arg);
+    // Before this run saves anything: the files show the run before it, not this one.
+    expect(main.indexOf('liveWriter.start(')).toBeGreaterThan(call);
+  });
+
   it('review row: a clock behind the upgrade’s time keeps it, and says so once; once the clock is right, it goes as ever', () => {
     const { copy, upgradedBy } = upgradedAndMoved();
     const said = [3 * DAY, 2 * DAY, DAY].map((before) => laterStart(upgradedBy - before));
@@ -762,10 +856,10 @@ describe('not yet known good: the copy stays', () => {
     laterStart(upgradedBy + 20 * DAY);
     const unseen: UpgradeCopiesFs = {
       readdirSync: (folder) => readdirSync(folder),
-      statSync: (file) => {
+      lstatSync: (file) => {
         if (file.endsWith('drashti.sqlite.v94.bak'))
           throw Object.assign(new Error('EPERM: placeholder refusal, stat'), { code: 'EPERM' });
-        return statSync(file);
+        return lstatSync(file);
       },
       rmSync: (file, options) => {
         rmSync(file, options);
@@ -802,6 +896,27 @@ describe('not yet known good: the copy stays', () => {
       laterStart(upgradedBy + 20 * DAY + 2 * HOUR);
       expect(existsSync(copy)).toBe(false);
       expect(existsSync(older)).toBe(false);
+    });
+  }
+
+  // gatekeeper27's L13: the one line says what kind of trouble it was, in words, never SQLite's code.
+  for (const [code, kind] of [
+    ['SQLITE_FULL', 'the disk is full'],
+    ['SQLITE_BUSY', 'the library is busy'],
+    ['SQLITE_LOCKED_SHAREDCACHE', 'the library is busy'],
+    ['SQLITE_READONLY', 'the library cannot be written'],
+    ['SQLITE_CORRUPT', 'the library is damaged'],
+    ['SQLITE_NOTADB', 'the library is damaged'],
+    ['SQLITE_IOERR_WRITE', 'the disk did not allow it'],
+    [null, 'an error Drashti did not expect'],
+  ] as const) {
+    it(`review row L13: a note that cannot be read says the kind (${String(code)}): ${kind}`, () => {
+      const { copy, upgradedBy } = upgradedAndMoved();
+      const said = laterStart(upgradedBy + HOUR, {}, dir, failing(/^SELECT value FROM app_meta/u, code));
+      expect(existsSync(copy)).toBe(true);
+      expect(said.warn).toHaveLength(1);
+      expect(said.warn[0]).toContain(`could not be read or changed now (${kind}),`);
+      namesKindOnly(said.warn[0] ?? '', dir);
     });
   }
 
@@ -907,7 +1022,7 @@ describe('a copy that cannot go: the start goes on (Windows: another program has
   function refusing(code: string, names: string[]): UpgradeCopiesFs {
     return {
       readdirSync: (folder) => readdirSync(folder).sort(),
-      statSync: (file) => statSync(file),
+      lstatSync: (file) => lstatSync(file),
       rmSync: (file, options) => {
         if (names.some((name) => file.endsWith(name)))
           throw Object.assign(new Error(`${code}: placeholder refusal, unlink`), { code });
