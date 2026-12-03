@@ -20,8 +20,9 @@ export const QUIT_STREAM_MS = 5000;
  * will-quit's first step (index.ts). When the stream has a worker to wait for (StreamService.endForQuit), this pass of
  * the quit is held (preventDefault), and Drashti quits again once the worker has gone or the bound has passed. That
  * next pass has nothing to wait for and stops everything as before (stops.run(), the update's install at quit among
- * them). A quit asked again while it waits holds that pass too, and Drashti quits again only once. True when this pass
- * is held.
+ * them). A quit asked again while it waits holds that pass too, and Drashti quits again only once. Once its wait has
+ * settled, no pass is ever held again, even were the stream given a new worker meanwhile (the lead's addition 2). True
+ * when this pass is held.
  */
 export function streamQuitHold(o: {
   wait: () => Promise<StreamQuitEnd> | null;
@@ -30,7 +31,9 @@ export function streamQuitHold(o: {
   log: (level: 'info' | 'warn', line: string) => void;
 }): (event: { preventDefault(): void }) => boolean {
   let held = false;
+  let settled = false;
   return (event) => {
+    if (settled) return false;
     const wait = o.wait();
     if (!wait) return false;
     event.preventDefault();
@@ -38,6 +41,7 @@ export function streamQuitHold(o: {
     held = true;
     const from = o.now();
     void wait.then((end) => {
+      settled = true;
       const ms = String(Math.round(o.now() - from));
       if (end === 'gone') o.log('info', `Quit: the stream's FFmpegs had gone after ${ms} ms`);
       else o.log('warn', `Quit: the stream had not stopped after ${ms} ms; quitting without it`);

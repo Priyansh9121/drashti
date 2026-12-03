@@ -148,6 +148,9 @@ describe('the stream service at a quit: it ends the stream and says when its wor
     worker.exit();
     expect(await where(wait)).toBe('gone');
     expect(stream.endForQuit(), 'once over, a later pass of the quit has nothing to wait for').toBeNull();
+    expect(stream.goLive()).toMatchObject({ ok: true });
+    expect(workers, 'a new worker after the wait').toHaveLength(2);
+    expect(stream.endForQuit(), 'even then, never waited for again').toBeNull();
   });
 
   it('waits at most its bound: late when a worker never goes, and never again after', async () => {
@@ -267,6 +270,20 @@ describe('will-quit holds its pass for that, and the next pass stops everything 
     expect(q.ran).toEqual(['stream', 'install']);
     expect(q.logged[0]?.[0]).toBe('warn');
     expect(q.logged[0]?.[1]).toMatch(/^Quit: the stream had not stopped after \d+ ms; quitting without it$/u);
+  });
+
+  it('once its wait has settled, no later pass is held, even were the stream given a new worker meanwhile', async () => {
+    let asked = 0;
+    // A stream that, wrongly, always has a worker to wait for: each wait over at once.
+    const q = quitting(() => {
+      asked += 1;
+      return Promise.resolve<StreamQuitEnd>('gone');
+    });
+    q.quit();
+    await new Promise((r) => setTimeout(r, 5));
+    expect(q.held, 'held once, then the pass after it not held').toEqual([true, false]);
+    expect(q.ran).toEqual(['stream', 'install']);
+    expect(asked, 'never asked again once it settled').toBe(1);
   });
 
   it('with no stream, the quit is never held', () => {
