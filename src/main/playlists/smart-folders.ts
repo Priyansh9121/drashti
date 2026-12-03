@@ -286,6 +286,21 @@ export class SmartFolders {
     return out;
   }
 
+  /** combine27: where a video combined from this smart playlist is saved in its folder, or null (no copy). Today: none. */
+  combineFolder(playlistId: string, nearItemId: string | null): Promise<string | null> {
+    void playlistId;
+    void nearItemId;
+    return Promise.resolve(null);
+  }
+
+  /** combine27: a combined video's file in the folder, remembered as imported with its row. Today: never. */
+  kept(playlistId: string, file: string, itemId: string): Promise<boolean> {
+    void playlistId;
+    void file;
+    void itemId;
+    return Promise.resolve(false);
+  }
+
   /** How each smart playlist's following goes, for the window. */
   views(): SmartPlaylistView[] {
     return [...this.followed.values()].map((f) => f.view);

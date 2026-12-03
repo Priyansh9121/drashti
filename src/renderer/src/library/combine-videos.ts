@@ -1,7 +1,13 @@
 import { create } from 'zustand';
-import type { MediaSummary } from '../../../shared/playlists';
+import type { MediaSummary, PlaylistItemInfo } from '../../../shared/playlists';
 import { exportedNotice, type ExportFileResult } from '../../../shared/export-file';
-import { COMBINE_MOST, type CombineJob } from '../../../shared/video-copies';
+import {
+  COMBINE_MOST,
+  type CombineInto,
+  type CombineJob,
+  type CombineRequest,
+  type CombineTransition,
+} from '../../../shared/video-copies';
 import { addFileMenuItems, type FileTarget } from '../files/file-menu';
 import { Layers } from '../ui/icons';
 import type { MenuEntry } from '../ui/Menu';
@@ -16,11 +22,15 @@ export interface CombineVideo {
   id: string;
   name: string;
 }
-/** The videos to combine (at most COMBINE_MOST), and how many more were chosen than it takes (its window says so). */
-export const useCombineVideos = create<{ videos: CombineVideo[] | null; left: number }>(() => ({
-  videos: null,
-  left: 0,
-}));
+/**
+ * The videos to combine (at most COMBINE_MOST), how many more were chosen than it takes (its window says so), and the
+ * open playlist they were chosen in (combine27), or null from Media.
+ */
+export const useCombineVideos = create<{
+  videos: CombineVideo[] | null;
+  left: number;
+  into: CombineInto | null;
+}>(() => ({ videos: null, left: 0, into: null }));
 export const closeCombineVideos = () => useCombineVideos.setState({ videos: null, left: 0 });
 
 /** A video that can be combined: in Media, its file there, and one Drashti plays. */
@@ -41,6 +51,37 @@ export function combineItems(
   const videos = chosen.slice(0, COMBINE_MOST).map((m) => ({ id: m.id, name: m.name }));
   const left = chosen.length - videos.length;
   return [{ label: 'Combine videos…', icon: Layers, onSelect: () => open(videos, left) }];
+}
+
+/** The open playlist, as the window has it: its rows and the chosen ones (combine27). */
+export interface CombinePlaylist {
+  playlistId: string;
+  items: readonly PlaylistItemInfo[];
+  marked: readonly string[];
+}
+
+/** combine27: the chosen videos of the open playlist, when the right-click is on one of them. Today: none. */
+export function combinePlaylistItems(
+  target: FileTarget,
+  playlist: CombinePlaylist | null,
+  open: (videos: CombineVideo[], left: number, into: CombineInto) => void = () => undefined,
+): MenuEntry[] {
+  void target;
+  void playlist;
+  void open;
+  return [];
+}
+
+/** What the window asks Main for. Today: never where the videos came from. */
+export function combineRequest(
+  mediaIds: string[],
+  transition: CombineTransition,
+  transitionMs: number,
+  saveCopy: boolean,
+  into: CombineInto | null,
+): CombineRequest {
+  void into;
+  return { mediaIds, transition, transitionMs, saveCopy };
 }
 
 export function addCombineToMenu(): () => void {

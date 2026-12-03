@@ -1,16 +1,22 @@
 import { describe, expect, it } from 'vitest';
 import type { FileTarget } from '../files/file-menu';
 import { fileMenuEntries } from '../files/file-menu';
-import type { MediaSummary } from '../../../shared/playlists';
+import type { MediaSummary, PlaylistItemInfo } from '../../../shared/playlists';
 import {
   addCombineToMenu,
+  closeCombineVideos,
   combineItems,
   combineJobWords,
+  combinePlaylistItems,
+  combineRequest,
   leftWords,
   moved,
+  useCombineVideos,
+  type CombinePlaylist,
   type CombineVideo,
 } from './combine-videos';
-import type { CombineJob } from '../../../shared/video-copies';
+import { combineRequestSchema, type CombineInto, type CombineJob } from '../../../shared/video-copies';
+import { usePlaylists } from '../playlists/playlist-store';
 import { useMedia } from './library-store';
 
 const video = (id: string, more: Partial<MediaSummary> = {}): MediaSummary => ({
@@ -139,5 +145,165 @@ describe('a combine’s words in its window', () => {
     expect(combineJobWords(job({ state: 'failed', message: 'Placeholder reason.' }))).toEqual([
       'Placeholder reason.',
     ]);
+  });
+});
+
+/*
+ * combine27 (the owner's O30 "A, after them"; the lead's 21:55 ruling): Combine videos… from the open playlist too. The
+ * chosen rows already exist (Session 44's Cmd/Ctrl-click, Shift-click, box and Cmd-A); nothing about choosing changes.
+ */
+describe('Combine videos… in the open playlist’s right-click menu (combine27)', () => {
+  const row = (
+    id: string,
+    mediaId: string,
+    more: Partial<Extract<PlaylistItemInfo, { kind: 'media' }>> = {},
+  ): PlaylistItemInfo => ({
+    id,
+    kind: 'media',
+    label: `Placeholder ${mediaId}`,
+    mediaId,
+    media: 'video',
+    missing: false,
+    unplayable: null,
+    timers: [],
+    ...more,
+  });
+  const rows: PlaylistItemInfo[] = [
+    row('r1', 'a', { mediaName: 'Placeholder a.mp4' }),
+    { id: 'h', kind: 'header', label: 'Placeholder header', color: null },
+    row('r2', 'b', { mediaName: 'Placeholder b.mp4' }),
+    row('r3', 'c', { media: 'image', mediaName: 'Placeholder c.png' }),
+    row('r4', 'd'),
+    row('r5', 'a', { mediaName: 'Placeholder a.mp4', label: 'Placeholder a again' }),
+  ];
+  const rowTarget = (
+    itemId: string,
+    mediaId: string,
+    playlistId = 'p',
+    kind: FileTarget['kind'] = 'video',
+  ): FileTarget => ({
+    kind,
+    place: 'playlist',
+    mediaId,
+    name: `Placeholder ${mediaId}.mp4`,
+    playlistId,
+    itemId,
+  });
+  const open = (playlist: CombinePlaylist, target = rowTarget('r4', 'd')) => {
+    let got: { videos: CombineVideo[]; left: number; into: CombineInto } | null = null;
+    const items = combinePlaylistItems(target, playlist, (videos, left, into) => {
+      got = { videos, left, into };
+    });
+    items[0]?.onSelect();
+    return { labels: items.map((i) => i.label), got: got as typeof got | null };
+  };
+
+  it('is there on a chosen video with other chosen videos, and opens them in the playlist’s order, each once, with where they came from', () => {
+    // Chosen in another order, with a header, a picture and the same video twice among them.
+    const { labels, got } = open({ playlistId: 'p', items: rows, marked: ['r5', 'r4', 'h', 'r3', 'r1'] });
+    expect(labels).toEqual(['Combine videos…']);
+    expect(got).toEqual({
+      videos: [
+        { id: 'a', name: 'Placeholder a.mp4' },
+        { id: 'd', name: 'Placeholder d' },
+      ],
+      left: 0,
+      into: { playlistId: 'p', itemIds: ['r1', 'r4', 'r5'] },
+    });
+  });
+
+  it('is not there for one video, a video with a picture, a row not chosen, another playlist’s row, Media, a picture, or a video it cannot play', () => {
+    const none = (target: FileTarget, marked: string[], items: readonly PlaylistItemInfo[] = rows) =>
+      combinePlaylistItems(target, { playlistId: 'p', items, marked });
+    expect(none(rowTarget('r1', 'a'), ['r1', 'r5']), 'one video on two rows').toEqual([]);
+    expect(none(rowTarget('r1', 'a'), ['r1', 'r3']), 'a video and a picture').toEqual([]);
+    expect(none(rowTarget('r2', 'b'), ['r1', 'r4']), 'the right-click off the chosen').toEqual([]);
+    expect(none(rowTarget('r1', 'a', 'other'), ['r1', 'r4']), 'not the open playlist').toEqual([]);
+    expect(none(target('a'), ['r1', 'r4']), 'Media’s place').toEqual([]);
+    expect(none(rowTarget('r3', 'c', 'p', 'image'), ['r1', 'r3', 'r4']), 'on the picture').toEqual([]);
+    for (const more of [{ missing: true }, { unplayable: 'HEVC' }]) {
+      const items = [row('r1', 'a'), row('r2', 'b', more)];
+      expect(none(rowTarget('r1', 'a'), ['r1', 'r2'], items), JSON.stringify(more)).toEqual([]);
+      expect(none(rowTarget('r2', 'b'), ['r1', 'r2', 'r4'], [...items, row('r4', 'd')]), 'on it').toEqual([]);
+    }
+    expect(combinePlaylistItems(rowTarget('r1', 'a'), null), 'no open playlist').toEqual([]);
+  });
+
+  it('takes the first ten videos in the playlist’s order and says how many were left out; the new one follows their rows', () => {
+    const many = Array.from({ length: 12 }, (_, i) =>
+      row(`r${String(i).padStart(2, '0')}`, `v${String(i).padStart(2, '0')}`),
+    );
+    // v00 again at the end: counted once, and its row is one of the combine's.
+    const items = [...many, row('r12', 'v00')];
+    const { got } = open(
+      { playlistId: 'p', items, marked: items.map((r) => r.id).reverse() },
+      rowTarget('r11', 'v11'),
+    );
+    expect(got?.left).toBe(2);
+    expect(got?.videos.map((v) => v.id)).toEqual(many.slice(0, 10).map((r) => r.id.replace('r', 'v')));
+    expect(got?.into).toEqual({ playlistId: 'p', itemIds: [...many.slice(0, 10).map((r) => r.id), 'r12'] });
+    // Two videos on 120 chosen rows: the last 100 rows, which Main's schema takes.
+    const long = Array.from({ length: 120 }, (_, i) =>
+      row(`x${String(i).padStart(3, '0')}`, i % 2 ? 'b' : 'a'),
+    );
+    const longer = open(
+      { playlistId: 'p', items: long, marked: long.map((r) => r.id) },
+      rowTarget('x000', 'a'),
+    );
+    expect(longer.got?.into.itemIds).toEqual(long.slice(20).map((r) => r.id));
+  });
+
+  it('the window’s request carries where the videos came from; Media’s carries nothing more than today', () => {
+    const into = { playlistId: 'p', itemIds: ['r1', 'r4'] };
+    const fromPlaylist = combineRequest(['a', 'd'], 'dissolve', 1000, false, into);
+    expect(fromPlaylist).toEqual({
+      mediaIds: ['a', 'd'],
+      transition: 'dissolve',
+      transitionMs: 1000,
+      saveCopy: false,
+      into,
+    });
+    expect(combineRequestSchema.safeParse(fromPlaylist).success).toBe(true);
+    const fromMedia = combineRequest(['a', 'd'], 'cut', 1000, true, null);
+    expect(fromMedia).toStrictEqual({
+      mediaIds: ['a', 'd'],
+      transition: 'cut',
+      transitionMs: 1000,
+      saveCopy: true,
+    });
+    expect('into' in fromMedia).toBe(false);
+  });
+
+  it('the window remembers the playlist from the playlist’s menu, never from Media’s, and forgets it on closing', () => {
+    try {
+      useCombineVideos.setState({ videos: null, left: 0, into: { playlistId: 'p', itemIds: ['r1'] } });
+      combineItems(target('d'), media, ['a', 'd'])[0]?.onSelect();
+      expect(useCombineVideos.getState()).toMatchObject({ left: 0, into: null });
+      combinePlaylistItems(rowTarget('r4', 'd'), {
+        playlistId: 'p',
+        items: rows,
+        marked: ['r1', 'r4'],
+      })[0]?.onSelect();
+      expect(useCombineVideos.getState().into).toEqual({ playlistId: 'p', itemIds: ['r1', 'r4'] });
+      closeCombineVideos();
+      expect(useCombineVideos.getState()).toEqual({ videos: null, left: 0, into: null });
+    } finally {
+      useCombineVideos.setState({ videos: null, left: 0, into: null });
+    }
+  });
+
+  it('is in Pro Mode’s menu only, for the open playlist’s rows (the lead’s condition c)', () => {
+    const remove = addCombineToMenu();
+    try {
+      usePlaylists.setState({ openId: 'p', items: rows, marked: ['r1', 'r4'] });
+      const labels = (at: FileTarget, simple: boolean) =>
+        fileMenuEntries(at, 'darwin', { simple }).map((entry) => entry.label);
+      expect(labels(rowTarget('r4', 'd'), false)).toContain('Combine videos…');
+      expect(labels(rowTarget('r4', 'd'), true)).not.toContain('Combine videos…');
+      expect(labels(rowTarget('r4', 'd', 'other'), false)).not.toContain('Combine videos…');
+    } finally {
+      remove();
+      usePlaylists.setState({ openId: null, items: [], marked: [] });
+    }
   });
 });
