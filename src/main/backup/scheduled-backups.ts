@@ -258,6 +258,12 @@ export class ScheduledBackups {
           },
           leftOut.length,
         );
+        // Done, and older ones not all removed (gatekeeper27 L10): the log only, by its code; the next one removes them.
+        if (message.pruneError)
+          this.deps.log(
+            'warn',
+            `Scheduled backup for ${hhmm(at)}: removing older backups stopped (${message.pruneError}); the next backup removes them`,
+          );
         end();
       } else {
         this.finish(at, message.code === 'no-folder' ? 'skipped' : 'failed', message.message);
