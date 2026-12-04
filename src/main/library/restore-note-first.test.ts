@@ -43,8 +43,8 @@ const fail = vi.hoisted((): Failing => ({ at: null, mode: 'crash', dead: false, 
 vi.mock('node:fs', async (original) => {
   const actual = await original<typeof NodeFs>();
   const guard =
-    <A extends unknown[], R>(op: string, f: (...args: A) => R) =>
-    (...args: A): R => {
+    (op: string, f: (...args: unknown[]) => unknown) =>
+    (...args: unknown[]): unknown => {
       const paths = args
         .filter((a): a is string => typeof a === 'string')
         .map((a) => a.replaceAll('\\', '/'));
@@ -56,15 +56,41 @@ vi.mock('node:fs', async (original) => {
       if (fail.dead) throw Object.assign(new Error('placeholder: Drashti stopped here'), { code: 'EIO' });
       return f(...args);
     };
-  return {
-    ...actual,
-    renameSync: guard('rename', actual.renameSync),
-    rmSync: guard('rm', actual.rmSync),
-    writeFileSync: guard('write', actual.writeFileSync),
-    copyFileSync: guard('copy', actual.copyFileSync),
-    cpSync: guard('cp', actual.cpSync),
-    mkdirSync: guard('mkdir', actual.mkdirSync),
+  // Every call that changes the disk, or may (reviewer27's NIT-3): all *Sync calls but those that only read.
+  const READS = new Set([
+    'accessSync',
+    'closeSync',
+    'existsSync',
+    'fstatSync',
+    'fsyncSync',
+    'lstatSync',
+    'opendirSync',
+    'readdirSync',
+    'readFileSync',
+    'readlinkSync',
+    'readSync',
+    'realpathSync',
+    'statSync',
+  ]);
+  /** The names the rows match on (both writes are 'write'); any other is its own name without "Sync". */
+  const OPS: Record<string, string> = {
+    renameSync: 'rename',
+    rmSync: 'rm',
+    writeFileSync: 'write',
+    writeSync: 'write',
+    openSync: 'open',
+    copyFileSync: 'copy',
+    cpSync: 'cp',
+    mkdirSync: 'mkdir',
   };
+  return Object.fromEntries(
+    Object.entries(actual).map(([name, value]) => [
+      name,
+      typeof value === 'function' && name.endsWith('Sync') && !READS.has(name)
+        ? guard(OPS[name] ?? name.slice(0, -'Sync'.length), value as (...args: unknown[]) => unknown)
+        : value,
+    ]),
+  );
 });
 
 const restart = () => {
@@ -216,6 +242,11 @@ describe('a restore stopped at any step keeps the library from before recoverabl
         }
         expect(fail.hit, 'it was stopped at that step').toBe(1);
         restart();
+        // As the stop left the disk (reviewer27's NIT-4): the library from before is live, or a finished kept copy
+        // holds it.
+        expect(previousLive(x.dir) || keptBackups(x.dir).length === 1, 'at the stop').toBe(true);
+        // The next start: since L7 it finishes a restore stopped while putting the backup in place.
+        x.restore(new Date(2026, 9, 2, 9, 0));
         expectPreviousRecoverable(x.dir);
       } finally {
         x.close();

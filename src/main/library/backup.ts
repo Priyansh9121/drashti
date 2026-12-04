@@ -1,19 +1,23 @@
 import Database from 'better-sqlite3';
 import {
+  closeSync,
   constants,
   copyFileSync,
   cpSync,
   createReadStream,
   createWriteStream,
   existsSync,
+  fsyncSync,
   lstatSync,
   mkdirSync,
+  openSync,
   readdirSync,
   readFileSync,
   renameSync,
   rmSync,
   statSync,
   writeFileSync,
+  writeSync,
 } from 'node:fs';
 import { copyFile, mkdir, readdir, rm, stat, writeFile } from 'node:fs/promises';
 import { basename, dirname, isAbsolute, join, relative } from 'node:path';
@@ -522,15 +526,361 @@ export function poolRefusal(dir: string, file: string): string {
   return `The backup’s shared media holds something other than a file: ${file}`;
 }
 
+/** A restore putting the backup in place: its journal, written before the first move and removed once it has answered. */
+export const RESTORE_JOURNAL = 'restore-in-progress.json';
+/** Starts that try to finish a restore stopped part way, before the next one undoes it instead (gatekeeper27 L7). */
+const FINISH_ATTEMPTS = 3;
+
+/** A library file as found: its size and last change, enough to tell it is the same file, unchanged. */
+const markSchema = z.object({ size: z.number().int().nonnegative(), mtimeMs: z.number() });
+type Mark = z.infer<typeof markSchema>;
+function markOf(file: string): Mark | null {
+  const found = itself(file);
+  return found?.isFile() ? { size: found.size, mtimeMs: found.mtimeMs } : null;
+}
+const sameMark = (a: Mark | null, b: Mark | null) =>
+  a === null || b === null ? a === b : a.size === b.size && a.mtimeMs === b.mtimeMs;
+
+/** A folder's own name, never a path: a journal names nothing outside the data folder's Backups. */
+const folderName = z
+  .string()
+  .min(1)
+  .max(255)
+  .refine((name) => !/[\\/]/u.test(name) && name !== '.' && name !== '..');
+
+const journalSchema = z.object({
+  version: z.literal(1),
+  /**
+   * The backup's folder name, for the answer only: any text (reviewer27's L7 NIT-2), since a Mac or Linux folder's name
+   * may hold a backslash, and nothing is opened by it.
+   */
+  from: z.string().min(1).max(1024),
+  /** Backups/<keptIn>: the library from before, kept as a finished backup. */
+  keptIn: folderName,
+  media: z.boolean(),
+  /** An originals-only backup's originals, merged into the media from before. */
+  originals: z.object({ version: z.literal(1), files: z.array(originalSchema).max(100_000) }).optional(),
+  trimRecords: z.boolean(),
+  originalsNotKept: z.number().int().positive().optional(),
+  /** The library file live when it was written: still live, with the backup's copied beside it, it was stopped before the swap. */
+  library: markSchema.nullable(),
+  /**
+   * Its journal files then (reviewer27's SHOULD-1): a Drashti that ran since and was stopped before it wrote its changes
+   * into the library file leaves them in its -wal, the library file as it was.
+   */
+  wal: markSchema.nullable(),
+  shm: markSchema.nullable(),
+  /** The backup's library file copied in: live, with no copy left beside it, it was stopped after the swap. */
+  incoming: markSchema,
+  /** Starts since that tried to finish it. */
+  attempts: z.number().int().nonnegative(),
+});
+type Journal = z.infer<typeof journalSchema>;
+
+const readJournal = (file: string): Journal | null => {
+  try {
+    return journalSchema.parse(JSON.parse(readFileSync(file, 'utf8')));
+  } catch {
+    return null;
+  }
+};
+
+/**
+ * Written whole, on the disk itself, before it is renamed into place (as the screen setup is, in screens-setup.ts): a
+ * power cut leaves the journal whole or not there, and never after a move it tells of. Throws when it cannot.
+ */
+function writeJournal(file: string, journal: Journal): void {
+  const partial = `${file}.tmp`;
+  const fd = openSync(partial, 'w');
+  try {
+    writeSync(fd, `${JSON.stringify(journal)}\n`);
+    fsyncSync(fd);
+  } finally {
+    closeSync(fd);
+  }
+  renameSync(partial, file);
+  // The rename on the disk too (not on Windows, which cannot open a folder for it).
+  if (process.platform !== 'win32')
+    try {
+      const folder = openSync(dirname(file), 'r');
+      try {
+        fsyncSync(folder);
+      } finally {
+        closeSync(folder);
+      }
+    } catch {
+      // In place either way: a folder that cannot be synced leaves the rename to the system.
+    }
+}
+
+/** A file's bytes on the disk itself, not only in the system's memory. Throws when they cannot be. */
+function flush(file: string): void {
+  const fd = openSync(file, 'r+');
+  try {
+    fsyncSync(fd);
+  } finally {
+    closeSync(fd);
+  }
+}
+
+/** Where a restore puts things: in the data folder, and the kept copy of the library from before in its Backups. */
+function placement(userData: string, keptName: string) {
+  const current = join(userData, LIBRARY_FILE);
+  return {
+    userData,
+    current,
+    mediaDir: join(userData, MEDIA),
+    incomingDb: `${current}.restoring`,
+    incomingMedia: join(userData, `${MEDIA}.restoring`),
+    incomingTrimRecords: join(userData, `${TRIM_RECORDS_FILE}.restoring`),
+    journal: join(userData, RESTORE_JOURNAL),
+    keptIn: join(userData, 'Backups', keptName),
+  };
+}
+type Placement = ReturnType<typeof placement>;
+
+/**
+ * Tidying only (gatekeeper27 L8): a copy brought in that cannot be removed (held on Windows) never changes the
+ * answer. The next restore takes it up: its first step removes the media one, and writes the others over (a Trim
+ * records one left is never taken for the backup's: only one this restore copied is put in place).
+ */
+function cleanUp(p: Placement): void {
+  for (const leftover of [p.incomingMedia, p.incomingDb, p.incomingTrimRecords, `${p.journal}.tmp`])
+    try {
+      rmSync(leftover, { recursive: true, force: true });
+    } catch {
+      // Left as said above.
+    }
+}
+
+/** Once the restore has answered. One that cannot be removed is told apart from a stop at the next start. */
+function removeJournal(p: Placement): void {
+  try {
+    rmSync(p.journal, { force: true });
+  } catch {
+    // Told apart, as said.
+  }
+}
+
+interface Move {
+  run: () => void;
+  back?: () => void;
+  /** Its way back runs after every other's (the journal files, reviewer27's L7 NIT-1). */
+  backLast?: boolean;
+}
+
+/**
+ * Step 2's moves before the library file, each done only when the disk shows it is not done yet, so a start after a
+ * stop goes on from there (gatekeeper27 L7). Each way back goes only as far as the disk shows its move went, so all
+ * are tried, whichever start made the moves: a failure puts the whole swap back.
+ */
+function restoreMoves(p: Placement, j: Journal): Move[] {
+  const keptMedia = join(p.keptIn, MEDIA);
+  const trimRecords = join(p.userData, TRIM_RECORDS_FILE);
+  const keptTrimRecords = join(p.keptIn, TRIM_RECORDS_FILE);
+  const moves: Move[] = [];
+  if (j.media)
+    moves.push(
+      {
+        // The media from before out, unless the backup's is in already (or there was none).
+        run: () => {
+          if (existsSync(p.incomingMedia) && existsSync(p.mediaDir)) renameSync(p.mediaDir, keptMedia);
+        },
+        back: () => {
+          if (existsSync(keptMedia) && !existsSync(p.mediaDir)) renameSync(keptMedia, p.mediaDir);
+        },
+      },
+      {
+        run: () => {
+          if (existsSync(p.incomingMedia)) renameSync(p.incomingMedia, p.mediaDir);
+        },
+        back: () => {
+          if (existsSync(p.mediaDir) && !existsSync(p.incomingMedia)) renameSync(p.mediaDir, p.incomingMedia);
+        },
+      },
+    );
+  // A damaged copy in the current library where the backup's whole one goes is kept aside with the library
+  // from before, and replaced (alpha.15). Merged again, what is merged already is skipped.
+  const originals = j.originals;
+  if (!j.media && originals)
+    moves.push({
+      run: () => {
+        mergeOriginalSetSync(p.incomingMedia, p.mediaDir, originals, {
+          moveBadTo: join(p.keptIn, DAMAGED_ORIGINALS),
+        });
+      },
+    });
+  moves.push(
+    {
+      // Move the old library's Trim records before the database swap. Even if the new library cannot
+      // write its records at startup, a restart cannot read these cuts into it.
+      run: () => {
+        if (existsSync(trimRecords)) renameSync(trimRecords, keptTrimRecords);
+      },
+      back: () => {
+        if (existsSync(keptTrimRecords) && !existsSync(trimRecords)) renameSync(keptTrimRecords, trimRecords);
+      },
+    },
+    {
+      run: () => {
+        for (const name of upgradeCopies(p.userData))
+          renameSync(join(p.userData, name), join(p.keptIn, name));
+      },
+      back: () => {
+        for (const name of upgradeCopies(p.keptIn))
+          if (!existsSync(join(p.userData, name))) renameSync(join(p.keptIn, name), join(p.userData, name));
+      },
+    },
+    {
+      // The old journal files go before the library file: left beside the restored library, SQLite would replay
+      // them into it.
+      backLast: true,
+      run: () => {
+        for (const suffix of ['-wal', '-shm']) rmSync(`${p.current}${suffix}`, { force: true });
+      },
+      back: () => {
+        for (const suffix of ['-wal', '-shm']) {
+          const kept = join(p.keptIn, `${LIBRARY_FILE}${suffix}`);
+          if (existsSync(kept) && !existsSync(`${p.current}${suffix}`))
+            copyFileSync(kept, `${p.current}${suffix}`);
+        }
+      },
+    },
+  );
+  return moves;
+}
+
+/**
+ * 2. The backup put in place with renames, which are quick and whole, the library file last; or with `finish` false,
+ * the swap put back whole. Every way out of here answers, and removes the restore's journal.
+ */
+function putInPlace(p: Placement, j: Journal, finish: boolean): RestoreOutcome {
+  const moves = restoreMoves(p, j);
+  let failure: unknown;
+  let swapped = false;
+  if (finish)
+    try {
+      for (const move of moves) move.run();
+      renameSync(p.incomingDb, p.current);
+      swapped = true;
+    } catch (error) {
+      failure = error;
+    }
+  if (swapped) return finished(p, j);
+  // Put back what had moved, as far as that goes; the message says where the old library is kept.
+  try {
+    // The journal files' way back last (reviewer27's L7 NIT-1): put back, they carry a new time, so a start after a stop
+    // before the rest went back would take the journal for one Drashti had run past, and open the library from before
+    // with the backup's media. Not back yet, they are as the next start expects, and it finishes the restore.
+    const backs = moves.reverse();
+    for (const move of [
+      ...backs.filter((m) => m.backLast !== true),
+      ...backs.filter((m) => m.backLast === true),
+    ])
+      move.back?.();
+  } catch {
+    // Nothing more to try.
+  }
+  // The journal first (reviewer27's INFO 1): a copy that cannot be removed then never leaves one a later start resumes.
+  removeJournal(p);
+  cleanUp(p);
+  // The kept copy's note says what is in it (reviewer27's NIT-1): undone, the Media folder from before is back in
+  // place, not in the copy. Written once the journal is gone, so a start after a stop never finds the note changed.
+  try {
+    const written = readNote(p.keptIn);
+    if (written?.media && !existsSync(join(p.keptIn, MEDIA)))
+      writeFileSync(join(p.keptIn, NOTE), noteText({ ...written, media: false }));
+  } catch {
+    // As written: Drashti refuses a copy that lacks the media its note claims.
+  }
+  return {
+    restored: false,
+    code: 'swap-failed',
+    message: `The library was not restored completely (${reason(failure)}). The library from before is kept in Backups/${basename(p.keptIn)} in Drashti’s data folder.`,
+  };
+}
+
+/** The backup's library in place: its Trim records last, what was brought in tidied, the journal removed. */
+function finished(p: Placement, j: Journal): RestoreOutcome {
+  // Its Trim records last, once the library they belong to is in place (gatekeeper27 L9): stopped before this, the
+  // library from before never reads them. Refused, the restored library starts without them, as before; the backup
+  // it came from keeps them.
+  if (j.trimRecords)
+    try {
+      renameSync(p.incomingTrimRecords, join(p.userData, TRIM_RECORDS_FILE));
+    } catch {
+      // As said above (or put in already, by the start that was stopped).
+    }
+  cleanUp(p);
+  removeJournal(p);
+  return {
+    restored: true,
+    from: j.from,
+    keptIn: j.keptIn,
+    media: j.media,
+    ...(j.originalsNotKept ? { originalsNotKept: j.originalsNotKept } : {}),
+  };
+}
+
+/**
+ * At start, before a request is read: a restore stopped while it put the backup in place (the computer off, Drashti
+ * killed) is finished, as it was asked; after FINISH_ATTEMPTS starts that could not finish it, it is undone whole
+ * (gatekeeper27 L7, the lead's ruling A). Its journal is taken only for the stop it tells of: the library from before
+ * still live with the backup's copied beside it, it and its -wal as they were; or the backup's library live, with no copy
+ * and no -wal beside it. One that a start which answered could not remove (Drashti has run since), or that cannot be
+ * read, is removed.
+ */
+function stoppedRestore(userData: string): RestoreOutcome | null {
+  const file = join(userData, RESTORE_JOURNAL);
+  if (!existsSync(file)) return null;
+  const j = readJournal(file);
+  if (j) {
+    const p = placement(userData, j.keptIn);
+    const live = markOf(p.current);
+    const wal = markOf(`${p.current}-wal`);
+    const shm = markOf(`${p.current}-shm`);
+    const copied = existsSync(p.incomingDb);
+    // After the swap: the backup's library, with no journal files beside it (step 2 removed the old ones before it
+    // went in, and nothing has opened it since).
+    if (!copied && sameMark(live, j.incoming) && !wal && !shm) return finished(p, j);
+    // Before the swap: the library from before as it was, its journal files as they were, or removed by step 2.
+    if (
+      copied &&
+      sameMark(live, j.library) &&
+      (!wal || sameMark(wal, j.wal)) &&
+      (!shm || sameMark(shm, j.shm))
+    ) {
+      if (j.attempts >= FINISH_ATTEMPTS) return putInPlace(p, j, false);
+      try {
+        writeJournal(file, { ...j, attempts: j.attempts + 1 });
+      } catch {
+        // Counted or not, this start goes on: the count bounds only starts that are stopped as well.
+      }
+      return putInPlace(p, j, true);
+    }
+  }
+  try {
+    rmSync(file, { force: true });
+  } catch {
+    // Read again at the next start, and removed then.
+  }
+  return null;
+}
+
 /**
  * At start, before the library opens: carry out a restore that was asked
  * for. The current library (and its media, when the backup brings its own)
  * is kept in Backups/Before restore <date>, then the backup is put in place.
+ * One stopped while it was put in place is finished first (L7).
  */
 export function applyPendingRestore(
   userData: string,
   options: { schema: number; app: string; now: Date },
 ): RestoreOutcome {
+  // A restore stopped while it put the backup in place goes first (gatekeeper27 L7). A request cannot be there with it
+  // (it is removed before anything is copied); if one ever is, it waits for the start after.
+  const stopped = stoppedRestore(userData);
+  if (stopped) return stopped;
   const requestFile = join(userData, REQUEST);
   if (!existsSync(requestFile)) return { restored: false, code: null, message: null };
   let from = '';
@@ -552,27 +902,14 @@ export function applyPendingRestore(
   if (!check.ok)
     return { restored: false, code: check.code, message: `The library was not restored. ${check.message}` };
 
-  const current = join(userData, LIBRARY_FILE);
-  const mediaDir = join(userData, MEDIA);
-  const incomingDb = `${current}.restoring`;
-  const incomingMedia = join(userData, `${MEDIA}.restoring`);
-  const incomingTrimRecords = join(userData, `${TRIM_RECORDS_FILE}.restoring`);
   const keptIn = freshFolder(join(userData, 'Backups'), `Before restore ${fileStamp(options.now)}`);
+  const p = placement(userData, basename(keptIn));
+  const { current, mediaDir, incomingDb, incomingMedia, incomingTrimRecords } = p;
   let previousOriginals: OriginalBackupSet | undefined;
   let notKept: LeftOutOriginal[] = [];
   /** The backup holds Trim records, copied in beside the library (gatekeeper27 L9). */
   let bringsTrimRecords = false;
-  // Tidying only (gatekeeper27 L8): a copy brought in that cannot be removed (held on Windows) never changes the
-  // answer. The next restore takes it up: its first step removes the media one, and writes the others over (a Trim
-  // records one left is never taken for the backup's: only one this restore copied is put in place).
-  const cleanUp = () => {
-    for (const leftover of [incomingMedia, incomingDb, incomingTrimRecords])
-      try {
-        rmSync(leftover, { recursive: true, force: true });
-      } catch {
-        // Left as said above.
-      }
-  };
+  let journal: Journal;
 
   // 1. Everything copied in beside the library first: if that fails, the library is as it was.
   try {
@@ -645,8 +982,35 @@ export function applyPendingRestore(
         ...(notKept.length ? { originalsLeftOut: notKept } : {}),
       }),
     );
+    // The restore's journal last, once all is copied in and the kept copy is a finished backup: from here a stop is
+    // finished at the next start (gatekeeper27 L7). What it points to is on the disk itself first (reviewer27's INFO 2):
+    // the backup's library copied in, and the kept library and its note. Not the media: after a power cut a file
+    // brought in can be missing, and the backup still has it.
+    for (const file of [
+      incomingDb,
+      join(keptIn, LIBRARY_FILE),
+      join(keptIn, `${LIBRARY_FILE}-wal`),
+      join(keptIn, NOTE),
+    ])
+      if (existsSync(file)) flush(file);
+    const copied = statSync(incomingDb);
+    journal = {
+      version: 1,
+      from: basename(from),
+      keptIn: basename(keptIn),
+      media: check.media,
+      ...(!check.media && check.originals ? { originals: check.originals.set } : {}),
+      trimRecords: bringsTrimRecords,
+      ...(notKept.length ? { originalsNotKept: notKept.length } : {}),
+      library: markOf(current),
+      wal: markOf(`${current}-wal`),
+      shm: markOf(`${current}-shm`),
+      incoming: { size: copied.size, mtimeMs: copied.mtimeMs },
+      attempts: 0,
+    };
+    writeJournal(p.journal, journal);
   } catch (error) {
-    cleanUp();
+    cleanUp(p);
     try {
       rmSync(keptIn, { recursive: true, force: true });
     } catch {
@@ -664,91 +1028,7 @@ export function applyPendingRestore(
     };
   }
 
-  // 2. Then put in place with renames, which are quick and whole. The old journal files go
-  // first: left beside the restored library, SQLite would replay them into it.
-  const undo: (() => void)[] = [];
-  try {
-    if (check.media) {
-      if (existsSync(mediaDir)) {
-        renameSync(mediaDir, join(keptIn, MEDIA));
-        undo.push(() => {
-          renameSync(join(keptIn, MEDIA), mediaDir);
-        });
-      }
-      renameSync(incomingMedia, mediaDir);
-      undo.push(() => {
-        renameSync(mediaDir, incomingMedia);
-      });
-    }
-    // A damaged copy in the current library where the backup's whole one goes is kept aside with the library
-    // from before, and replaced (alpha.15).
-    if (!check.media && check.originals)
-      mergeOriginalSetSync(incomingMedia, mediaDir, check.originals.set, {
-        moveBadTo: join(keptIn, DAMAGED_ORIGINALS),
-      });
-    // Move the old library's Trim records before the database swap. Even if the new library cannot
-    // write its records at startup, a restart cannot read these cuts into it.
-    const trimRecords = join(userData, TRIM_RECORDS_FILE);
-    const keptTrimRecords = join(keptIn, TRIM_RECORDS_FILE);
-    if (existsSync(trimRecords)) {
-      renameSync(trimRecords, keptTrimRecords);
-      undo.push(() => {
-        renameSync(keptTrimRecords, trimRecords);
-      });
-    }
-    for (const name of upgradeCopies(userData)) {
-      renameSync(join(userData, name), join(keptIn, name));
-      undo.push(() => {
-        renameSync(join(keptIn, name), join(userData, name));
-      });
-    }
-    for (const suffix of ['-wal', '-shm']) rmSync(`${current}${suffix}`, { force: true });
-    undo.push(() => {
-      for (const suffix of ['-wal', '-shm'])
-        if (existsSync(join(keptIn, `${LIBRARY_FILE}${suffix}`)))
-          copyFileSync(join(keptIn, `${LIBRARY_FILE}${suffix}`), `${current}${suffix}`);
-    });
-    renameSync(incomingDb, current);
-  } catch (error) {
-    // Put back what had moved, as far as that goes; the message says where the old library is kept.
-    try {
-      for (const step of undo.reverse()) step();
-    } catch {
-      // Nothing more to try.
-    }
-    // The kept copy's note says what is in it (reviewer27's NIT-1): undone, the Media folder from before is back in
-    // place, not in the copy.
-    try {
-      const written = readNote(keptIn);
-      if (written?.media && !existsSync(join(keptIn, MEDIA)))
-        writeFileSync(join(keptIn, NOTE), noteText({ ...written, media: false }));
-    } catch {
-      // As written: Drashti refuses a copy that lacks the media its note claims.
-    }
-    cleanUp();
-    return {
-      restored: false,
-      code: 'swap-failed',
-      message: `The library was not restored completely (${reason(error)}). The library from before is kept in Backups/${basename(keptIn)} in Drashti’s data folder.`,
-    };
-  }
-  // Its Trim records last, once the library they belong to is in place (gatekeeper27 L9): stopped before this, the
-  // library from before never reads them. Refused, the restored library starts without them, as before; the backup
-  // it came from keeps them.
-  if (bringsTrimRecords)
-    try {
-      renameSync(incomingTrimRecords, join(userData, TRIM_RECORDS_FILE));
-    } catch {
-      // As said above.
-    }
-  cleanUp();
-  return {
-    restored: true,
-    from: basename(from),
-    keptIn: basename(keptIn),
-    media: check.media,
-    ...(notKept.length ? { originalsNotKept: notKept.length } : {}),
-  };
+  return putInPlace(p, journal, true);
 }
 
 export type RollBackOutcome = { ok: true; failedIn: string } | { ok: false; message: string };
