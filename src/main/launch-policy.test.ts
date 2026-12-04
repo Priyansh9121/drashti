@@ -171,7 +171,7 @@ describe('ELEC-3: the guard runs first', () => {
     const [before = '', after] = main('launch-guard.ts').split('\ndropKeyLogFile(process.env);\n');
     // Alone on its line at the top level (never inside an if), after nothing but imports and comments.
     expect(after).toBeDefined();
-    expect(after).toContain('\nenforceLaunchPolicy({');
+    expect(after).toMatch(/^enforceLaunchPolicy\(\{$/mu);
     const statements = before
       .split('\n')
       .filter((line) => line.trim() !== '' && !/^(?:import |\/\/|\/\*| \*)/u.test(line));
