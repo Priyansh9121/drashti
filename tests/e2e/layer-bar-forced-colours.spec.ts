@@ -28,7 +28,7 @@ test('raw disabled LayerBar controls keep full opacity and system colours in for
           for (let at: Element | null = button; at; at = at.parentElement)
             ancestors.push(Number(getComputedStyle(at).opacity));
           return {
-            name: button.getAttribute('aria-label') ?? button.textContent?.trim(),
+            name: button.getAttribute('aria-label') ?? button.textContent.trim(),
             opacity: Number(styles.opacity),
             effectiveOpacity: ancestors.reduce((a, b) => a * b, 1),
             colour: styles.color,
