@@ -9,7 +9,8 @@ import { editablePptxFixture, slideXml, wordsShape } from './editable-pptx-fixtu
 import { nativeSourceReader } from './native-source-reader';
 
 const require = createRequire(import.meta.url);
-const canvasLoadedAtCollection = Boolean(require.cache[require.resolve('@napi-rs/canvas')]);
+const pdfRequire = createRequire(require.resolve('pdfjs-dist/package.json'));
+const canvasLoadedAtCollection = Boolean(pdfRequire.cache[pdfRequire.resolve('@napi-rs/canvas')]);
 const roots: string[] = [];
 afterEach(() => {
   for (const root of roots.splice(0)) rmSync(root, { recursive: true, force: true });
