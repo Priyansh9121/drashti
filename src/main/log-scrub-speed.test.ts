@@ -25,6 +25,9 @@ const SHAPES: readonly (readonly [name: string, line: () => string])[] = [
   // D21: an address's first part may have letters outside A–Z, accented or with a combining mark.
   ['a run of accented letters (an address’s first part)', () => '\u00E9'.repeat(RUN)],
   ['letters with combining marks (an address’s first part)', () => 'e\u0301'.repeat(RUN / 2)],
+  // logidn: an address's domain may have letters outside A–Z too.
+  ['a domain of accented letters (an address’s last part)', () => `a@${'\u00E9'.repeat(RUN)}`],
+  ['a domain of accented letters and dots', () => `a@${'\u00E9.'.repeat(RUN / 2)}`],
   ['letters and dots (an address’s scheme)', () => 'a.'.repeat(RUN / 2)],
   ['a query of letters and underscores', () => `?${'a_'.repeat(RUN / 2)}`],
   ['camelCase humps', () => 'aB'.repeat(RUN / 2)],
