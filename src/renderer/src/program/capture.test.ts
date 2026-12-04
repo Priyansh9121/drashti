@@ -699,3 +699,40 @@ describe('video out takes the same capture’s frames, never holding it (x30)', 
     await expect.poll(() => videoBytes(out)).toEqual([Array<number>(32).fill(50)]);
   });
 });
+
+/*
+ * sec27c SHOULD-5c: the capture said what went wrong in an error's own words, and the main process keeps
+ * its "[program]" lines in Drashti's log. A platform error's words can hold a stream's address with its key,
+ * so the log gets an error's kind only.
+ */
+describe('what the capture says when its picture cannot be had (sec27c SHOULD-5c)', () => {
+  const address = ['rtmp://example.invalid', 'live', ['placeholder', 'stream', 'name'].join('-')].join('/');
+
+  /** The capture's failure lines when its picture request fails with `thrown`. */
+  async function failedWith(thrown: unknown): Promise<string[]> {
+    const p = await platform([]);
+    // No capture begins, so the usual tidy-up (which waits for each capture to end) is not wanted.
+    disposeCapture = null;
+    try {
+      p.getDisplayMedia.mockImplementationOnce(() => {
+        throw thrown;
+      });
+      p.capture.setCaptureSize({ width: 4, height: 2 });
+      p.deliver(new EncoderPort());
+      await expect.poll(() => p.body.dataset['capture']).toBe('failed');
+      return p.lines.filter((line) => line.startsWith('[program] the capture failed'));
+    } finally {
+      p.capture.stopEncoder();
+    }
+  }
+
+  it('says an error’s kind, never its words', async () => {
+    expect(await failedWith(new TypeError(`could not reach ${address}`))).toEqual([
+      '[program] the capture failed: TypeError',
+    ]);
+  });
+
+  it('says one fixed word for something thrown that is not an Error, never its text', async () => {
+    expect(await failedWith(`could not reach ${address}`)).toEqual(['[program] the capture failed: unknown']);
+  });
+});
