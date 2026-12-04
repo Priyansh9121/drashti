@@ -1,4 +1,4 @@
-import { mkdir, mkdtemp, realpath, rm, symlink, writeFile } from 'node:fs/promises';
+import { mkdir, mkdtemp, readlink, realpath, rm, symlink, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join, relative, resolve, sep } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -22,6 +22,8 @@ const seen = vi.hoisted(() => ({
   host: ['drashti', 'made', 'up', 'host'].join('-'),
   /** Every lstat asked, refused or not. */
   lstats: [] as string[],
+  /** One row's link, answered as a link made elsewhere holds it (A17d), and only while that row runs. */
+  held: { link: '', target: '' },
 }));
 
 vi.mock('node:fs/promises', async (importOriginal) => {
@@ -35,6 +37,9 @@ vi.mock('node:fs/promises', async (importOriginal) => {
     (path: unknown, ...rest: unknown[]) => {
       const named = String(path);
       if (how === 'lstat') seen.lstats.push(named);
+      if (how === 'readlink' && seen.held.link !== '' && named === seen.held.link) {
+        return Promise.resolve(seen.held.target);
+      }
       if (!refused(how, named)) return (real[how] as (...args: unknown[]) => Promise<unknown>)(path, ...rest);
       seen.looks.push({ how, path: named });
       return Promise.reject(
@@ -233,8 +238,16 @@ describe('a link’s target is walked from where the computer reads it (sec27c S
     const folder = await realpath((await chosenFolder()).selected);
     const link = join(folder, 'clip.mov');
     await symlink('E:clip.mov', link, 'file');
-    expect(await leadsAway(link, folder, 'win32')).toBe(true);
-    // This computer's own reading by default: a link to a name not there, on a Mac or Linux.
-    expect(await leadsAway(link, folder)).toBe(process.platform === 'win32');
+    // A Mac or Linux keeps the target as written: the answer below is the link's own there. Windows does not:
+    // CreateSymbolicLink stores a drive-relative target as an absolute one (E:\clip.mov; CI run 47251383200).
+    if (process.platform !== 'win32') expect(await readlink(link)).toBe('E:clip.mov');
+    seen.held = { link, target: 'E:clip.mov' };
+    try {
+      expect(await leadsAway(link, folder, 'win32')).toBe(true);
+      // This computer's own reading by default: a link to a name not there, on a Mac or Linux.
+      expect(await leadsAway(link, folder)).toBe(process.platform === 'win32');
+    } finally {
+      seen.held = { link: '', target: '' };
+    }
   });
 });
