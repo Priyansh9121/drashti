@@ -229,8 +229,9 @@ it('retains the scenario through the incoming reference and the spectral half-wi
   const finished = await finishFadeObservation(
     { at: 1000, durationMs: 2000 },
     () => now,
-    async (ms) => {
+    (ms) => {
       now += ms;
+      return Promise.resolve();
     },
   );
   expect(
