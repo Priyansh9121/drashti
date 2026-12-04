@@ -8,11 +8,13 @@ import {
   fstatSync,
   lstatSync,
   openSync,
+  realpathSync,
   rmSync,
   statSync,
   type BigIntStats,
 } from 'node:fs';
 import { rename, rm } from 'node:fs/promises';
+import { dirname } from 'node:path';
 import { once } from 'node:events';
 import type { RateGate } from '../rate-gate';
 
@@ -55,11 +57,26 @@ export async function sha512Of(file: string): Promise<string> {
   return hash.digest('base64');
 }
 
+/** What a person is told when the update cannot be saved, and not for a full disk. */
+const NOT_SAVED = 'The update could not be saved on this computer’s disk. Try the download again.';
+
 /** What a person is told when the disk fails under a download: full (or a quota), or another write error. */
 function diskWords(error: NodeJS.ErrnoException): string {
   return error.code === 'ENOSPC' || error.code === 'EDQUOT'
     ? 'The disk is full, so the update could not be saved. Free up some space, then download it again.'
-    : 'The update could not be saved on this computer’s disk. Try the download again.';
+    : NOT_SAVED;
+}
+
+/**
+ * The Updates folder's own real path, or null when it is not a folder of its own (D3; lead review NIT-A1): a link put
+ * at its name (on Windows a junction too, which lstat names a link) is never written in, nor a folder that is gone.
+ */
+function folderAt(folder: string): string | null {
+  try {
+    return lstatSync(folder).isDirectory() ? realpathSync.native(folder) : null;
+  } catch {
+    return null;
+  }
 }
 
 /**
@@ -75,7 +92,8 @@ function resumable(part: string): BigIntStats | null {
 /**
  * Not following a link at the .part's own name where the system can say so, nor waiting on a pipe put there, which
  * would hold Main (lead review NIT-A2). Not Windows: there `resumed`'s check, once open, holds. A folder above it
- * swapped for a link is not seen by either (sec27c §3's residual, lead review NIT-A1).
+ * swapped for a link is seen by the folder's check just before the open (D3, lead review NIT-A1), all but in the
+ * instant between the two (sec27c §3's residual: no open relative to a folder held).
  */
 const NO_FOLLOW = process.platform === 'win32' ? 0 : constants.O_NOFOLLOW | constants.O_NONBLOCK;
 
@@ -107,6 +125,10 @@ function openPart(part: string, resumed: BigIntStats | null): number {
 /** Download `url` to `dest`, carrying on from a ".part" already there. */
 export async function downloadFile(o: DownloadOptions): Promise<void> {
   const part = `${o.dest}.part`;
+  // The Updates folder as it is now: a folder of its own, and the same folder when the .part is opened (D3).
+  const folder = dirname(part);
+  const was = folderAt(folder);
+  if (was === null) throw new DownloadStopped('disk', NOT_SAVED);
   // Already here and whole (an earlier run): only checked again.
   if (existsSync(o.dest) && statSync(o.dest).size === o.size && (await sha512Of(o.dest)) === o.sha512) return;
   let resumed = resumable(part);
@@ -136,6 +158,9 @@ export async function downloadFile(o: DownloadOptions): Promise<void> {
         );
       if (!response.body)
         throw new DownloadStopped('http', 'The update could not be downloaded (no data came).');
+      // Anything at the folder's name or above it changed while the stream held the download or the answer came:
+      // nothing is opened, written or removed there.
+      if (folderAt(folder) !== was) throw new DownloadStopped('disk', NOT_SAVED);
       let fd: number;
       try {
         fd = openPart(part, resumed);

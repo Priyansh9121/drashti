@@ -8,9 +8,12 @@ import {
   fstatSync,
   linkSync,
   lstatSync,
+  mkdirSync,
   mkdtempSync,
   openSync,
+  readdirSync,
   readFileSync,
+  renameSync,
   rmSync,
   symlinkSync,
   writeFileSync,
@@ -385,5 +388,127 @@ describe('a download’s .part, never written through a link (sec27c SHOULD-4)',
       vi.mocked(closeSync).mock.calls.map(([fd]) => fd),
       'the .part opened was closed',
     ).toEqual(opened);
+  });
+});
+
+/*
+ * The Updates folder a download writes in is the folder it was, and never a link to another (D3; lead review NIT-A1).
+ * Whoever can put a link (on Windows a junction, which needs no rights) at the Updates folder, or at a folder above it
+ * while the stream holds the download or the answer comes, must not have the update written, carried on from or
+ * removed in the folder it leads to. The download stops as after any disk failure.
+ */
+describe('the Updates folder a download writes in, never a link (D3; lead review NIT-A1)', () => {
+  /** What the server was asked for (a range, or all of it), and its answers: 206 for a range, else 200. */
+  function server(asked: (string | undefined)[]): DownloadOptions['fetch'] {
+    return (_url, init) => {
+      const range = init.headers['Range'];
+      asked.push(range);
+      const from = range === undefined ? 0 : Number(/^bytes=(\d+)-$/u.exec(range)?.[1]);
+      return Promise.resolve(
+        new Response(new Uint8Array(body.subarray(from)), { status: range ? 206 : 200 }),
+      );
+    };
+  }
+  /** How a download ended: "arrived", or its DownloadStopped code. */
+  const ended = (download: Promise<void>): Promise<string> =>
+    download.then(
+      () => 'arrived',
+      (error: unknown) => String((error as { code?: unknown }).code),
+    );
+  /** What a folder holds: each name with its size. */
+  const holds = (folder: string): string[] =>
+    readdirSync(folder)
+      .map((name) => `${name} ${String(lstatSync(join(folder, name)).size)}`)
+      .sort();
+  /** A folder of its own for a row, holding `a/updates` and `b/updates`. */
+  function folders(): { root: string; a: string; b: string } {
+    const root = mkdtempSync(join(tmpdir(), 'drashti-dl-folder-'));
+    const a = join(root, 'a');
+    const b = join(root, 'b');
+    mkdirSync(join(a, 'updates'), { recursive: true });
+    mkdirSync(join(b, 'updates'), { recursive: true });
+    return { root, a, b };
+  }
+  /** While the stream holds the download (once): folder a moved away and a link to folder b put at its name. */
+  function swapOnce(f: { root: string; a: string; b: string }): () => Promise<void> {
+    let swapped = false;
+    return () => {
+      if (!swapped) {
+        swapped = true;
+        renameSync(f.a, join(f.root, 'a-moved'));
+        symlinkSync(f.b, f.a, 'junction');
+      }
+      return Promise.resolve();
+    };
+  }
+
+  it('is refused when the Updates folder is a link to another folder: nothing asked for, nothing written there', async () => {
+    const asked: (string | undefined)[] = [];
+    const f = folders();
+    const updates = join(f.root, 'updates');
+    symlinkSync(join(f.b, 'updates'), updates, 'junction');
+    const o = options(new Response(null), { fetch: server(asked), dest: join(updates, 'placeholder.zip') });
+    expect(await ended(downloadFile(o))).toBe('disk');
+    expect(holds(join(f.b, 'updates')), 'nothing written in the folder the link leads to').toEqual([]);
+    expect(asked, 'nothing asked for').toEqual([]);
+  });
+
+  it('never carries on from a .part in the folder a link at the Updates folder leads to', async () => {
+    const asked: (string | undefined)[] = [];
+    const f = folders();
+    const updates = join(f.root, 'updates');
+    writeFileSync(join(f.b, 'updates', 'placeholder.zip.part'), body.subarray(0, 4000));
+    symlinkSync(join(f.b, 'updates'), updates, 'junction');
+    const o = options(new Response(null), { fetch: server(asked), dest: join(updates, 'placeholder.zip') });
+    expect(await ended(downloadFile(o))).toBe('disk');
+    expect(holds(join(f.b, 'updates')), 'the .part there is as it was').toEqual([
+      'placeholder.zip.part 4000',
+    ]);
+    expect(asked, 'nothing asked for').toEqual([]);
+  });
+
+  it('is refused when a folder above it becomes a link while the download waits: nothing written there', async () => {
+    const asked: (string | undefined)[] = [];
+    const f = folders();
+    const o = options(new Response(null), {
+      fetch: server(asked),
+      dest: join(f.a, 'updates', 'placeholder.zip'),
+      gate: swapOnce(f),
+    });
+    expect(await ended(downloadFile(o))).toBe('disk');
+    expect(holds(join(f.b, 'updates')), 'nothing written in the folder the link leads to').toEqual([]);
+  });
+
+  it('never removes or writes the .part in the folder a link above it leads to, when carrying on', async () => {
+    const asked: (string | undefined)[] = [];
+    const f = folders();
+    writeFileSync(join(f.a, 'updates', 'placeholder.zip.part'), body.subarray(0, 4000));
+    const theirs = Buffer.alloc(4000, 7);
+    writeFileSync(join(f.b, 'updates', 'placeholder.zip.part'), theirs);
+    const o = options(new Response(null), {
+      fetch: server(asked),
+      dest: join(f.a, 'updates', 'placeholder.zip'),
+      gate: swapOnce(f),
+    });
+    expect(await ended(downloadFile(o))).toBe('disk');
+    expect(holds(join(f.b, 'updates')), 'the .part there is as it was').toEqual([
+      'placeholder.zip.part 4000',
+    ]);
+    expect(readFileSync(join(f.b, 'updates', 'placeholder.zip.part')).equals(theirs)).toBe(true);
+  });
+
+  // The folder's own real path is what is compared, not the path as written: a link above it that was there from
+  // the start (a Mac's /var, a folder moved elsewhere by whoever looks after the computer) is followed as before.
+  it('follows a link above the Updates folder that was there from the start, as before (a control)', async () => {
+    const asked: (string | undefined)[] = [];
+    const f = folders();
+    const through = join(f.root, 'through');
+    symlinkSync(f.b, through, 'junction');
+    const o = options(new Response(null), {
+      fetch: server(asked),
+      dest: join(through, 'updates', 'placeholder.zip'),
+    });
+    expect(await ended(downloadFile(o))).toBe('arrived');
+    expect(holds(join(f.b, 'updates'))).toEqual([`placeholder.zip ${String(body.length)}`]);
   });
 });
