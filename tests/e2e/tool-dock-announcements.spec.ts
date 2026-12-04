@@ -28,7 +28,7 @@ test('tool dock status announces changes and its tips survive pointer crossing',
     await expect(region).toHaveText('Timers: 1 paused');
     await row.getByRole('button', { name: 'Start', exact: true }).click();
     await expect(region).toHaveText('Timers: 1 running');
-    expect(await firstSaying?.evaluate((node) => node.isConnected)).toBe(false);
+    expect(await firstSaying.evaluate((node) => node.isConnected)).toBe(false);
 
     // The running status has its own hoverable words, without another announcement or focus move.
     const status = win.getByTestId('tool-status-timers');
