@@ -557,9 +557,7 @@ describe('imported editor provenance and legacy safety', () => {
         ),
       );
       const readiness = initialPdfPages(new Promise<number[]>(() => undefined), controller);
-      await expect(readiness).rejects.toThrowError(
-        'PDF readiness phase: preparation ended before initial pages',
-      );
+      await expect(readiness).rejects.toThrow('PDF readiness phase: preparation ended before initial pages');
       await expect(readiness).rejects.toHaveProperty('name', 'AssertionError');
       expect(reader).toHaveBeenCalledTimes(1);
       expect(await opening).toMatchObject({ ok: true });
