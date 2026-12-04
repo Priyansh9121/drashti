@@ -1264,6 +1264,41 @@ describe.skipIf(!ffmpegHere(FFMPEG))('YouTube (Session 25c), with the fake yt-dl
     expect(h.imported).toEqual([]);
   });
 
+  it('leaves Links stopped, saying nothing was kept, when links close mid-save of a video: a new look is taken (partclose)', async () => {
+    let release = (): void => undefined;
+    const marked: string[] = [];
+    const h = await youtube(
+      {},
+      {
+        markFromInternet: (file) => {
+          marked.push(file);
+          return new Promise((resolve) => {
+            release = () => resolve(true);
+          });
+        },
+      },
+    );
+    h.service.look('youtube', LINK);
+    await until(() => h.service.view().phase === 'looked');
+    expect(h.service.download({ type: 'mp4', height: 1080 }).ok).toBe(true);
+    // Within the test's own 20 s, so a failure is the expect's, not a timeout.
+    await until(() => marked.length === 1 || h.service.view().phase === 'done', 15_000).catch(
+      () => undefined,
+    );
+    expect(marked, 'the video is marked').toHaveLength(1);
+    h.service.close();
+    release();
+    await until(() => h.service.view().phase !== 'importing').catch(() => undefined);
+    expect(h.service.view()).toMatchObject({
+      phase: 'stopped',
+      message: 'Stopped. Nothing was kept.',
+      waitingFor: null,
+      progress: null,
+      retryable: false,
+    });
+    expect(h.service.look('youtube', LINK).ok, 'a new look').toBe(true);
+  });
+
   it('saves a later video as before once links were closed (the access stop keeps Drashti running; partclose)', async () => {
     const h = await youtube();
     h.service.close();
@@ -1811,6 +1846,23 @@ describe('a download Drashti closes while its file is marked (partclose)', () =>
     } finally {
       release();
     }
+  });
+
+  it('leaves Links stopped, saying nothing was kept, when links close mid-save: a new look is taken', async () => {
+    const { h, release } = await markWaits();
+    h.service.close();
+    release();
+    await until(() => h.service.view().phase !== 'importing').catch(() => undefined);
+    expect(h.service.view()).toMatchObject({
+      phase: 'stopped',
+      message: 'Stopped. Nothing was kept.',
+      waitingFor: null,
+      progress: null,
+      retryable: false,
+    });
+    expect(h.service.look('dropbox', FILE_LINK).ok, 'a new look').toBe(true);
+    await until(() => h.service.view().phase === 'looked').catch(() => undefined);
+    expect(h.service.view().phase).toBe('looked');
   });
 
   it('saves a later download as before once links were closed (the access stop keeps Drashti running)', async () => {
