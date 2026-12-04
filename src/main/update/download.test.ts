@@ -441,6 +441,12 @@ describe('the Updates folder a download writes in, never a link (D3; lead review
       return Promise.resolve();
     };
   }
+  /** The same swap at the gate's second call: the answer has come and the .part is open (lead 15:02, dl NIT-1). */
+  function swapAtSecond(f: { root: string; a: string; b: string }): () => Promise<void> {
+    const swap = swapOnce(f);
+    let calls = 0;
+    return () => (++calls === 2 ? swap() : Promise.resolve());
+  }
 
   it('is refused when the Updates folder is a link to another folder: nothing asked for, nothing written there', async () => {
     const asked: (string | undefined)[] = [];
@@ -510,5 +516,39 @@ describe('the Updates folder a download writes in, never a link (D3; lead review
     });
     expect(await ended(downloadFile(o))).toBe('arrived');
     expect(holds(join(f.b, 'updates'))).toEqual([`placeholder.zip ${String(body.length)}`]);
+  });
+
+  // Once its .part is open, the download writes through what it opened, but hashes, removes and renames the .part by
+  // its path: a folder above it swapped for a link meanwhile must not have that done in the folder it leads to.
+  it('never removes the .part in the folder a link above it leads to, once its own is open (lead 15:02, dl NIT-1)', async () => {
+    const asked: (string | undefined)[] = [];
+    const f = folders();
+    const theirs = Buffer.alloc(4000, 7);
+    writeFileSync(join(f.b, 'updates', 'placeholder.zip.part'), theirs);
+    const o = options(new Response(null), {
+      fetch: server(asked),
+      dest: join(f.a, 'updates', 'placeholder.zip'),
+      gate: swapAtSecond(f),
+    });
+    expect(await ended(downloadFile(o))).toBe('disk');
+    expect(holds(join(f.b, 'updates')), 'the .part there is as it was').toEqual([
+      'placeholder.zip.part 4000',
+    ]);
+    expect(readFileSync(join(f.b, 'updates', 'placeholder.zip.part')).equals(theirs)).toBe(true);
+  });
+
+  it('never takes the .part in the folder a link above it leads to as the update, once its own is open, even with the release’s bytes (lead 15:02, dl NIT-1)', async () => {
+    const asked: (string | undefined)[] = [];
+    const f = folders();
+    writeFileSync(join(f.b, 'updates', 'placeholder.zip.part'), body);
+    const o = options(new Response(null), {
+      fetch: server(asked),
+      dest: join(f.a, 'updates', 'placeholder.zip'),
+      gate: swapAtSecond(f),
+    });
+    expect(await ended(downloadFile(o))).toBe('disk');
+    expect(holds(join(f.b, 'updates')), 'the .part there is as it was, and no update made of it').toEqual([
+      `placeholder.zip.part ${String(body.length)}`,
+    ]);
   });
 });
