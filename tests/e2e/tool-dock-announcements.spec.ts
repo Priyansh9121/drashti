@@ -44,7 +44,7 @@ test('tool dock status announces changes and its tips survive pointer crossing',
     if (!statusTip) return;
     await win.mouse.move(statusTip.x + statusTip.width / 2, statusTip.y + statusTip.height / 2);
     await holdStill(
-      async () => (await tip.textContent()) === 'Timers: 1 running',
+      async () => (await tip.allTextContents()).join('') === 'Timers: 1 running',
       600,
       'status tip words stay',
     );
@@ -69,7 +69,7 @@ test('tool dock status announces changes and its tips survive pointer crossing',
     expect(bottom - top, 'the words cross the preceding tool').toBeGreaterThan(0);
     await win.mouse.move((left + right) / 2, (top + bottom) / 2);
     await holdStill(
-      async () => (await tip.textContent()) === 'Close Timers tool',
+      async () => (await tip.allTextContents()).join('') === 'Close Timers tool',
       600,
       'rail words over the next trigger stay',
     );
