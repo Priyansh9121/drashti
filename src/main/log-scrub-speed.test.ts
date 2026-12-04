@@ -28,6 +28,8 @@ const SHAPES: readonly (readonly [name: string, line: () => string])[] = [
   // logidn: an address's domain may have letters outside A–Z too.
   ['a domain of accented letters (an address’s last part)', () => `a@${'\u00E9'.repeat(RUN)}`],
   ['a domain of accented letters and dots', () => `a@${'\u00E9.'.repeat(RUN / 2)}`],
+  // logdots: a domain's parts may be parted by an ideographic or full-width dot.
+  ['a domain of letters and ideographic dots', () => `a@${'\u00E9\u3002'.repeat(RUN / 2)}`],
   ['letters and dots (an address’s scheme)', () => 'a.'.repeat(RUN / 2)],
   ['a query of letters and underscores', () => `?${'a_'.repeat(RUN / 2)}`],
   ['camelCase humps', () => 'aB'.repeat(RUN / 2)],

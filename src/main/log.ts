@@ -81,11 +81,13 @@ const SCALED = String.raw`[1-9]x\.(?:${PICTURES.join('|')})(?!\.?[\p{L}\p{N}-])`
  * internationalised name is an address too (logidn); punycode (xn--…) is plain letters, digits and -.
  */
 const DOMAIN_CH = String.raw`[\p{L}\p{M}\p{N}-]`;
+/** Between a domain's names: a dot, or an ideographic or full-width one (U+3002, U+FF0E, U+FF61; logdots). */
+const DOMAIN_DOT = String.raw`[.\u3002\uFF0E\uFF61]`;
 /**
  * An e-mail address (a Gmail let in, say): never in a log or a diagnostics file (alpha.21, logs (b)); its @ also
  * full-width or URL-encoded (SEC-4). Its last part is letters, of any script (logidn).
  */
-const EMAIL_BODY = String.raw`${EMAIL_CH}+(?:@|\uFF20|%40)(?!${SCALED})${DOMAIN_CH}+(?:\.${DOMAIN_CH}+)*\.[\p{L}\p{M}]{2,}`;
+const EMAIL_BODY = String.raw`${EMAIL_CH}+(?:@|\uFF20|%40)(?!${SCALED})${DOMAIN_CH}+(?:${DOMAIN_DOT}${DOMAIN_CH}+)*${DOMAIN_DOT}[\p{L}\p{M}]{2,}`;
 /**
  * Found only where its run of letters starts, so a long run is read once, not once from each of its characters
  * (X09 S1, log-scrub-speed.test.ts).

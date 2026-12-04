@@ -323,6 +323,20 @@ const ADDRESSES_IDN: Rows = [
   ['caf\u00E9 \u00E0 9 h, diapo 4', 'caf\u00E9 \u00E0 9 h, diapo 4'],
 ];
 
+/**
+ * logdots (reviewer27's INFO-1 on logidn): a domain's parts may be parted by an ideographic or full-width dot
+ * (U+3002, U+FF0E or U+FF61), as such a name is often typed; the address is hidden whole.
+ */
+const DOTTED = (dot: string, ...parts: string[]) => parts.join(dot);
+const ADDRESSES_DOTS: Rows = [
+  [`let in ${PERSON}@${DOTTED('\u3002', 'example', 'org')}`, 'let in [email]'],
+  [`let in ${PERSON}@${DOTTED('\uFF0E', 'example', 'org')}`, 'let in [email]'],
+  [`let in ${PERSON}@${DOTTED('\uFF61', 'example', 'org')}`, 'let in [email]'],
+  [`let in ${PERSON}@${DOTTED('\u3002', 'mail', 'example')}.org`, 'let in [email]'],
+  [`let in ${PERSON}\uFF20${DOTTED('\u3002', '\u4F8B\u3048', '\u30C6\u30B9\u30C8')}`, 'let in [email]'],
+  ['said \u3002 at 9\uFF0E slide 4\uFF61', 'said \u3002 at 9\uFF0E slide 4\uFF61'],
+];
+
 describe('scrub() takes out what must go, and leaves what must stay (SEC-4, X09)', () => {
   it('on a Mac: this computer’s home folder in every form a line can carry it, and its user’s name as a folder elsewhere', async () => {
     const scrub = await scrubOn(MAC_HOME);
@@ -418,5 +432,9 @@ describe('scrub() takes out what must go, and leaves what must stay (SEC-4, X09)
 
   it('e-mail addresses whose domain has letters outside A–Z, in any part, are hidden whole; punycode ones still are (logidn)', async () => {
     for (const home of [MAC_HOME, WIN_HOME]) check(await scrubOn(home), ADDRESSES_IDN);
+  });
+
+  it('e-mail addresses whose domain is parted by an ideographic or full-width dot are hidden whole (logdots)', async () => {
+    for (const home of [MAC_HOME, WIN_HOME]) check(await scrubOn(home), ADDRESSES_DOTS);
   });
 });
