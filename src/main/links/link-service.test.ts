@@ -1540,3 +1540,71 @@ describe('the playlist a download went into last (Session 54, F1)', () => {
     expect(refusedNow(IPC.links.setPlaylist)).toBe(false);
   });
 });
+
+/*
+ * U19: a folder link's zip carries Windows' mark of a file from the internet before it is unpacked, as a file link's
+ * file does before it takes its name (X07, B); the unpack marks each file it makes (unzip.ts). A mark that cannot be
+ * written never fails a save, and a stop while it is written keeps nothing of the folder.
+ */
+describe('a folder link’s zip marked as from the internet (U19)', () => {
+  it('is marked before it is unpacked', async () => {
+    const marked: { path: string; there: boolean }[] = [];
+    const h = await harness({
+      markFromInternet: (file) => {
+        marked.push({ path: file, there: existsSync(file) });
+        return Promise.resolve(true);
+      },
+    });
+    h.service.look('dropbox', FOLDER_LINK);
+    await until(() => h.service.view().phase === 'looked');
+    h.service.download();
+    await until(() => h.service.view().phase === 'done' || h.service.view().phase === 'failed');
+    expect(h.service.view().phase).toBe('done');
+    expect(marked).toHaveLength(1);
+    expect(marked[0]?.there).toBe(true);
+    expect(dirname(marked[0]?.path ?? '')).toBe(h.folder);
+    expect(basename(marked[0]?.path ?? '')).toMatch(/^\.drashti-download-.+\.part$/u);
+  });
+
+  it('is unpacked all the same when its mark cannot be written', async () => {
+    const h = await harness({
+      markFromInternet: () => Promise.reject(new Error('Placeholder: no streams on this disk')),
+    });
+    h.service.look('dropbox', FOLDER_LINK);
+    await until(() => h.service.view().phase === 'looked');
+    h.service.download();
+    await until(() => h.service.view().phase === 'done' || h.service.view().phase === 'failed').catch(
+      () => undefined,
+    );
+    expect(h.service.view().phase).toBe('done');
+    expect(h.imported).toHaveLength(1);
+  });
+
+  it('keeps nothing of a folder stopped while its zip is marked, not even a zip the mark made anew', async () => {
+    let release = (): void => undefined;
+    const marked: string[] = [];
+    const h = await harness({
+      markFromInternet: (file) => {
+        marked.push(file);
+        return new Promise((resolve) => {
+          release = () => resolve(true);
+        });
+      },
+    });
+    h.service.look('dropbox', FOLDER_LINK);
+    await until(() => h.service.view().phase === 'looked');
+    h.service.download();
+    await until(() => marked.length === 1 || h.service.view().phase === 'done').catch(() => undefined);
+    expect(marked, 'the zip is marked').toHaveLength(1);
+    const zip = marked[0] ?? '';
+    expect(h.service.stop().ok).toBe(true);
+    await until(() => !existsSync(zip));
+    // On NTFS, writing the mark's stream on a file removed meanwhile makes the file anew (empty).
+    writeFileSync(zip, '');
+    release();
+    await until(() => !existsSync(zip)).catch(() => undefined);
+    expect(existsSync(zip), 'the zip the mark made anew').toBe(false);
+    expect(h.service.view().phase).toBe('stopped');
+    expect(readdirSync(h.folder)).toEqual([]);
+  });
+});
