@@ -119,8 +119,7 @@ function windowPartOf(el: Element): Element {
  * button or a Tab stop and hidden from screen readers, so a heading that wraps with the ? wraps the same without it,
  * and turning Help on or off moves nothing under it (the release lead's decision after lead 2's helpmenu hands-on:
  * the Timers heading's ? sent Calendar and New timer to a second row, and every section below moved).
- * `card` is always null since helpcards: the card is drawn over the window with the ? (in `button`), so the places
- * that held it in the flow hold nothing, and nothing moves; they may let it go.
+ * The card is drawn over the window with the ? (in `button`), so it takes no place in the flow.
  */
 export function useWhatIsThis(
   topic: PanelHelpId | null,
@@ -136,7 +135,7 @@ export function useWhatIsThis(
     /** A dock root's Help and portal exist only while its prepared body owns the selected disclosure. */
     active?: boolean;
   } = {},
-): { button: ReactNode; card: ReactNode } {
+): { button: ReactNode } {
   // Open in the turning on of Help it was opened in (its count, help-store.ts): Help off and on again finds it shut.
   const [openIn, setOpenIn] = useState<number | null>(null);
   // Where it is drawn, once measured (it is drawn out of sight until then, before the window's next drawing).
@@ -262,7 +261,6 @@ export function useWhatIsThis(
             className={cx('inline-block shrink-0', askSize(compact))}
           />
         ) : null,
-      card: null,
     };
   const help = PANEL_HELP[topic];
   const close = () => {
@@ -341,5 +339,5 @@ export function useWhatIsThis(
       {drawn}
     </>
   );
-  return { button, card: null };
+  return { button };
 }
