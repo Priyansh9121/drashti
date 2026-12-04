@@ -234,6 +234,8 @@ describe('a key named __proto__ (U25)', () => {
   });
 
   it('stays its own key when the read has fewer keys than before', () => {
-    ownKey(keepSame(read('{"__proto__":{"a":1},"b":2,"c":3}'), read('{"__proto__":{"a":1},"b":2}')), { a: 1 });
+    ownKey(keepSame(read('{"__proto__":{"a":1},"b":2,"c":3}'), read('{"__proto__":{"a":1},"b":2}')), {
+      a: 1,
+    });
   });
 });
