@@ -1,6 +1,7 @@
 import { existsSync, mkdtempSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import type * as FsPromises from 'node:fs/promises';
+import { basename, dirname, join } from 'node:path';
 import { afterAll, afterEach, describe, expect, it, vi } from 'vitest';
 import { makeZip, type ZipWriterEntry } from '../testing/zip-writer';
 import { iterateZipEntries, readZipEntries, ZipError } from '../zip';
@@ -16,6 +17,33 @@ vi.mock('../zip', async (importOriginal) => {
       return reading.total > 0 ? reading.total : real.MAX_READ_TOTAL;
     },
   };
+});
+
+/** node:fs/promises as it is, but for the embedded documents' own files in the rows that ask (embedheld). */
+const files = vi.hoisted(() => ({
+  /** How many removals of an embedded document's own file (n.zip) to refuse, as Windows may: EPERM. */
+  refuse: 0,
+  /** At each read of a cleaned copy (n copy.zip), what its folder held. */
+  held: [] as string[][],
+}));
+vi.mock('node:fs/promises', async (importOriginal) => {
+  const real = await importOriginal<typeof FsPromises>();
+  const embedded = (path: string) => basename(dirname(path)).startsWith('embedded-');
+  const rm: typeof real.rm = async (path, options) => {
+    if (files.refuse > 0 && embedded(String(path)) && /^\d+\.zip$/u.test(basename(String(path)))) {
+      files.refuse--;
+      throw Object.assign(new Error('EPERM: operation not permitted, unlink'), { code: 'EPERM' });
+    }
+    return real.rm(path, options);
+  };
+  const readFile = (async (...args: Parameters<typeof real.readFile>) => {
+    const path = String(args[0]);
+    if (embedded(path) && path.endsWith(' copy.zip')) {
+      files.held.push((await real.readdir(dirname(path))).sort());
+    }
+    return real.readFile(...args);
+  }) as typeof real.readFile;
+  return { ...real, rm, readFile };
 });
 
 /* A deck a phone sent (Session 54, C review): its links to files outside it made dead ends, its hyperlinks too. */
@@ -635,6 +663,8 @@ describe('a deck whose embedded deck’s links parts, with its own, come to more
 describe('a deck whose embedded documents’ cleaned copies come to more than a deck’s reading holds (embedheld, U21 INFO-2)', () => {
   afterEach(() => {
     reading.total = 0;
+    files.refuse = 0;
+    files.held.length = 0;
   });
   const OBJECT = 'http://schemas.openxmlformats.org/officeDocument/2006/relationships/package';
   /** Where a deck of this test is written. */
@@ -712,5 +742,36 @@ describe('a deck whose embedded documents’ cleaned copies come to more than a 
     expect(existsSync(named('nested sent'))).toBe(false);
     reading.total = own + its + 3 * sent;
     await expect(withoutOutsideLinks(named('nested'), named('nested sent'))).resolves.toBe(3 * 3);
+  });
+
+  it('counts a deck embedded after another document within what that one’s copy left', async () => {
+    const middle = embedding([outsider(), outsider()]);
+    const deck = embedding([outsider(), middle]);
+    const own = await linksOf(deck, 'after one');
+    const its = await linksOf(middle, 'after one middle');
+    const sent = await copyOf(withoutOutsideLinks, 'after one');
+    // The first copy leaves the embedded deck its links and one copy and a byte short of another.
+    reading.total = own + sent + its + 2 * sent - 1;
+    await expect(withoutOutsideLinks(named('after one'), named('after one sent'))).rejects.toThrow(tooBig);
+    expect(existsSync(named('after one sent'))).toBe(false);
+  });
+
+  it('holds one embedded document’s two files at a time, each gone once its copy is read', async () => {
+    writeFileSync(named('one at a time'), embedding([outsider(), outsider(), outsider()]));
+    const sent = withoutOutsideLinks(named('one at a time'), named('one at a time sent'));
+    await expect(sent).resolves.toBe(3 * 3);
+    expect(files.held).toEqual([1, 2, 3].map((n) => [`${String(n)} copy.zip`, `${String(n)}.zip`]));
+  });
+
+  it('still copies a deck when an embedded document’s file cannot be removed at once', async () => {
+    const chart = makeZip([
+      { name: 'xl/_rels/workbook.xml.rels', data: relsWith(''), deflate: true },
+      { name: 'xl/workbook.xml', data: '<workbook/>', deflate: true },
+    ]);
+    writeFileSync(named('chart'), embedding([chart, outsider()]));
+    files.refuse = 2;
+    await expect(withoutRemoteLinks(named('chart'), named('chart here'))).resolves.toBe(1);
+    expect(files.refuse).toBe(0);
+    expect(existsSync(named('chart here'))).toBe(true);
   });
 });
