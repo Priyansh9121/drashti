@@ -68,6 +68,8 @@ const value = {
   hidden: false,
 };
 const secure = standInSecureStorage().storage;
+/** Every write is given its refusal check (D6): here nothing refuses. */
+const noRefusal = (): null => null;
 const FAILED =
   'The Wi-Fi details could not be read or saved privately on this computer. You can forget them and try again.';
 const HELD = ['EBUSY', 'EPERM', 'EACCES'];
@@ -93,7 +95,7 @@ describe('on Windows, a moment’s lock does not lose the Wi-Fi details’ save 
   it.each(HELD)('%s once as the details go in place: tried again, and saved whole', async (code) => {
     const store = new WifiCredentialStore(root, secure);
     trouble.next.rename = [code];
-    expect(await store.save(value)).toEqual({ ok: true, details: value });
+    expect(await store.save(value, noRefusal)).toEqual({ ok: true, details: value });
     expect(trouble.waits).toEqual([25]);
     expect(steps().rename).toBe(2);
     expect(readdirSync(folder()), 'the record alone: no temporary copy left').toEqual(['details.json']);
@@ -104,13 +106,13 @@ describe('on Windows, a moment’s lock does not lose the Wi-Fi details’ save 
     '%s once as a crash’s temporary copy is cleared before a save: tried again, saved',
     async (code) => {
       const store = new WifiCredentialStore(root, secure);
-      expect(await store.save(value)).toEqual({ ok: true, details: value });
+      expect(await store.save(value, noRefusal)).toEqual({ ok: true, details: value });
       const leftover = join(folder(), 'details.00000000-0000-4000-8000-000000000001.tmp');
       writeFileSync(leftover, 'placeholder leftover', { mode: 0o600 });
       trouble.calls = { rename: 0, unlink: 0 };
       trouble.next.unlink = [code];
       const changed = { ...value, ssid: 'Placeholder other Wi-Fi' };
-      expect(await store.save(changed)).toEqual({ ok: true, details: changed });
+      expect(await store.save(changed, noRefusal)).toEqual({ ok: true, details: changed });
       expect(trouble.waits).toEqual([25]);
       expect(readdirSync(folder())).toEqual(['details.json']);
       expect(await new WifiCredentialStore(root, secure).read()).toEqual({ ok: true, details: changed });
@@ -119,10 +121,10 @@ describe('on Windows, a moment’s lock does not lose the Wi-Fi details’ save 
 
   it.each(HELD)('%s once as Forget removes the details: tried again, and they are gone', async (code) => {
     const store = new WifiCredentialStore(root, secure);
-    expect(await store.save(value)).toEqual({ ok: true, details: value });
+    expect(await store.save(value, noRefusal)).toEqual({ ok: true, details: value });
     trouble.calls = { rename: 0, unlink: 0 };
     trouble.next.unlink = [code];
-    expect(await store.forget()).toEqual({ ok: true, details: null });
+    expect(await store.forget(noRefusal)).toEqual({ ok: true, details: null });
     expect(trouble.waits).toEqual([25]);
     expect(readdirSync(folder())).toEqual([]);
     expect(await new WifiCredentialStore(root, secure).read()).toEqual({ ok: true, details: null });
@@ -131,15 +133,15 @@ describe('on Windows, a moment’s lock does not lose the Wi-Fi details’ save 
   it('a lock that does not clear: the save fails as before, after the three waits, and no copy is left', async () => {
     const store = new WifiCredentialStore(root, secure);
     trouble.always.rename = 'EBUSY';
-    expect(await store.save(value)).toEqual({ ok: false, message: FAILED });
+    expect(await store.save(value, noRefusal)).toEqual({ ok: false, message: FAILED });
     expect(trouble.waits).toEqual([25, 50, 100]);
     expect(steps().rename).toBe(4);
     expect(readdirSync(folder()), 'its temporary copy removed: nothing half kept').toEqual([]);
     trouble.always.rename = null;
-    expect(await store.save(value)).toEqual({ ok: true, details: value });
+    expect(await store.save(value, noRefusal)).toEqual({ ok: true, details: value });
     trouble.waits = [];
     trouble.always.unlink = 'EPERM';
-    expect(await store.forget()).toEqual({ ok: false, message: FAILED });
+    expect(await store.forget(noRefusal)).toEqual({ ok: false, message: FAILED });
     expect(trouble.waits).toEqual([25, 50, 100]);
     trouble.always.unlink = null;
     expect(await new WifiCredentialStore(root, secure).read(), 'kept: Forget failed whole').toEqual({
@@ -151,13 +153,13 @@ describe('on Windows, a moment’s lock does not lose the Wi-Fi details’ save 
   it('any other error stands at once, and on any other system nothing is tried again', async () => {
     const store = new WifiCredentialStore(root, secure);
     trouble.next.rename = ['EIO'];
-    expect(await store.save(value)).toEqual({ ok: false, message: FAILED });
+    expect(await store.save(value, noRefusal)).toEqual({ ok: false, message: FAILED });
     expect(trouble.waits).toEqual([]);
     onSystem('darwin');
     trouble.next.rename = ['EBUSY'];
-    expect(await store.save(value)).toEqual({ ok: false, message: FAILED });
+    expect(await store.save(value, noRefusal)).toEqual({ ok: false, message: FAILED });
     trouble.next.unlink = ['EPERM'];
-    expect(await store.forget()).toEqual({ ok: false, message: FAILED });
+    expect(await store.forget(noRefusal)).toEqual({ ok: false, message: FAILED });
     expect(trouble.waits).toEqual([]);
   });
 });
