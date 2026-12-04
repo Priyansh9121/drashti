@@ -549,7 +549,7 @@ describe('a deck whose links parts would come to more than a deck’s reading ho
 
   it('has its links made dead ends when they come to 256 MB exactly', async () => {
     const deck = saying8MB(32);
-    expect(await withoutOutsideLinks(deck, join(dir, 'Placeholder 32 sent.pptx'))).toBe(32 * 3);
-    expect(await withoutRemoteLinks(deck, join(dir, 'Placeholder 32 here.pptx'))).toBe(32);
+    await expect(withoutOutsideLinks(deck, join(dir, 'Placeholder 32 sent.pptx'))).resolves.toBe(32 * 3);
+    await expect(withoutRemoteLinks(deck, join(dir, 'Placeholder 32 here.pptx'))).resolves.toBe(32);
   });
 });

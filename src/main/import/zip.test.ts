@@ -227,8 +227,8 @@ describe('what a document’s parts read at once may hold all told (U21, hardeni
       return sizes;
     };
     await expect(all(1000)).rejects.toThrow(new ZipError('The ZIP file is too big.'));
-    expect(await all(1200)).toEqual([400, 400, 400]);
-    expect(await all()).toEqual([400, 400, 400]);
+    await expect(all(1200)).resolves.toEqual([400, 400, 400]);
+    await expect(all()).resolves.toEqual([400, 400, 400]);
   });
 
   it('holds 256 MB at most by default: parts that say more are refused unread, 256 MB of them are read', async () => {
