@@ -252,6 +252,54 @@ const UNCHANGED: Rows = [
   [`proxy-authorization=Basic ${PASSWORD}`, 'proxy-authorization=Basic [hidden]'],
 ];
 
+/**
+ * D19 (a pin): a credential's name may have at most 8 words before it, each at most 32 characters, as words joined by
+ * _ or - or as camelCase humps (log.ts SECRET_NAME; the bound keeps a long name from being tried every way it
+ * splits). One word more, or one character more in a word, and it is not read as a credential's name.
+ */
+const VALUE = words('placeholder', 'value');
+/** `count` words of `length` letters, joined by _: aaa…_bbb…_… */
+const joined = (count: number, length: number) =>
+  Array.from({ length: count }, (_, i) => String.fromCharCode(97 + i).repeat(length)).join('_');
+/** `count` camelCase humps of `length` characters: aaa…Bbb…Bbb… */
+const humps = (count: number, length: number) =>
+  Array.from({ length: count }, (_, i) => `${i === 0 ? 'a' : 'B'}${'b'.repeat(length - 1)}`).join('');
+const BOUND: Rows = [
+  [`${joined(8, 32)}_key=${VALUE}`, `${joined(8, 32)}_key=[hidden]`],
+  [`${joined(9, 32)}_key=${VALUE}`, `${joined(9, 32)}_key=${VALUE}`],
+  [`${joined(1, 33)}_key=${VALUE}`, `${joined(1, 33)}_key=${VALUE}`],
+  [`${humps(8, 32)}Key=${VALUE}`, `${humps(8, 32)}Key=[hidden]`],
+  [`${humps(9, 32)}Key=${VALUE}`, `${humps(9, 32)}Key=${VALUE}`],
+  [`${humps(1, 33)}Key=${VALUE}`, `${humps(1, 33)}Key=${VALUE}`],
+];
+
+/**
+ * D20: an account named with an everyday word a folder is often called (the lead's list, accepted 3 Dec) would hide
+ * that word in every path it logs (/Volumes/Show/Media/a.mp4). Such a name is not looked for elsewhere; the home
+ * folder itself is still ~, and anyone's own folder still [user].
+ */
+const EVERYDAY = ['media', 'stream', 'church', 'user', 'admin', 'administrator', 'owner', 'guest', 'drashti'];
+const casesOf = (w: string) => [w, `${w.charAt(0).toUpperCase()}${w.slice(1)}`, w.toUpperCase()];
+
+/**
+ * D21 (Part L A): a picture's scale suffix (logo@2x.png) is a file's name, not an e-mail address; an address whose
+ * first part has letters outside A–Z (accented, or with a combining mark) is hidden whole; a bare key= stays hidden.
+ */
+const accented = ['jos\u00E9', 'p\u00E9rez'].join('.');
+const combining = ['jose\u0301', 'perez'].join('.');
+const ADDRESSES_D21: Rows = [
+  ['loaded logo@2x.png and icon@3x.webp', 'loaded logo@2x.png and icon@3x.webp'],
+  ['loaded LOGO@2x.PNG.', 'loaded LOGO@2x.PNG.'],
+  [`loaded ${enc('logo@2x.png')} and logo\uFF202x.png`, `loaded ${enc('logo@2x.png')} and logo\uFF202x.png`],
+  [`let in ${PERSON}@2x.${DOMAIN}`, 'let in [email]'],
+  [`let in ${PERSON}@2x.png.${DOMAIN}`, 'let in [email]'],
+  [`let in ${accented}@${DOMAIN}`, 'let in [email]'],
+  [`let in ${combining}@${DOMAIN}`, 'let in [email]'],
+  [`let in ${['\u00FC', 'ber'].join('')}${enc('@')}${DOMAIN}`, 'let in [email]'],
+  [`started key=${VALUE}`, 'started key=[hidden]'],
+  ['caf\u00E9 at 9, slide 4', 'caf\u00E9 at 9, slide 4'],
+];
+
 describe('scrub() takes out what must go, and leaves what must stay (SEC-4, X09)', () => {
   it('on a Mac: this computer’s home folder in every form a line can carry it, and its user’s name as a folder elsewhere', async () => {
     const scrub = await scrubOn(MAC_HOME);
@@ -318,5 +366,30 @@ describe('scrub() takes out what must go, and leaves what must stay (SEC-4, X09)
   it('says the 26 lines its quicker patterns were proven on exactly as before (X09 S1)', async () => {
     expect(UNCHANGED).toHaveLength(26);
     check(await scrubOn(MAC_HOME), UNCHANGED);
+  });
+
+  it('a credential’s name: at most 8 words before it, each at most 32 characters, joined or in camelCase (D19)', async () => {
+    for (const home of [MAC_HOME, WIN_HOME]) check(await scrubOn(home), BOUND);
+  });
+
+  it('an account named Media, Stream, Church, User, Admin, Administrator, Owner, Guest or Drashti, in any case, does not hide that word in other paths (D20)', async () => {
+    for (const word of EVERYDAY)
+      for (const name of casesOf(word)) {
+        check(await scrubOn(mac('', 'Users', name)), [
+          [
+            `opened ${mac('', 'Volumes', 'Show', name, 'a.mp4')}`,
+            `opened ${mac('', 'Volumes', 'Show', name, 'a.mp4')}`,
+          ],
+          [`opened ${mac('', 'Users', name, 'Movies', 'a.mp4')}`, `opened ${mac('~', 'Movies', 'a.mp4')}`],
+        ]);
+        check(await scrubOn(win('C:', 'Users', name)), [
+          [`opened ${win('D:', 'Show', name, 'a.mp4')}`, `opened ${win('D:', 'Show', name, 'a.mp4')}`],
+          [`opened ${win('C:', 'Users', name, 'Videos', 'a.mp4')}`, `opened ${win('~', 'Videos', 'a.mp4')}`],
+        ]);
+      }
+  });
+
+  it('e-mail addresses: a picture’s @2x or @3x is not one; one with letters outside A–Z is hidden whole; a bare key= stays hidden (D21)', async () => {
+    for (const home of [MAC_HOME, WIN_HOME]) check(await scrubOn(home), ADDRESSES_D21);
   });
 });
