@@ -273,14 +273,14 @@
     background-color: var(--color-accent);
   }
 
-  /* The left column: its parts apart by space and type, not lines; the Library button a filled pill. */
-  :root[data-window-look='depth'] [data-testid='flow-area'] {
-    border-bottom-color: transparent;
-  }
+  /*
+   * The left column: its parts apart by space and type, not lines; the Library and Sabha flow buttons filled pills
+   * (alpha.27 flowspace27: the Sabha flow's own space has no box in the column now, so no line to hide).
+   */
   :root[data-window-look='depth'] [data-testid='wallpapers'] {
     border-top-color: transparent;
   }
-  :root[data-window-look='depth'] [data-testid='library-button'] {
+  :root[data-window-look='depth'] :is([data-testid='library-button'], [data-testid='sabha-flow-button']) {
     background-color: var(--state-fill);
   }
 

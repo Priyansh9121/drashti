@@ -74,7 +74,7 @@ import { ToolDock } from './ToolDock';
 import { toolDockStore } from './tool-dock-store';
 import { toolForMenu } from './live-tools';
 import { LiveLines, LivePreview } from './LivePreview';
-import { LibraryButton, LibrarySheet } from './LibrarySheet';
+import { LibrarySheet, SpaceButtons } from './LibrarySheet';
 import { PlaylistFolders, usePlaylistFolders } from '../playlists/PlaylistFolders';
 import { RecoveryBanner } from './RecoveryBanner';
 import { AccessEndsNotice } from '../access/AccessEndsNotice';
@@ -265,9 +265,8 @@ function ProApp({ info }: { info: AppInfo | null }) {
   const dashboardOpen = useNodes((s) => s.dashboard);
   const streamOpen = useStream((s) => s.panelOpen);
   const networkOpen = useNetwork((s) => s.open);
-  // The Sabha flow panel (alpha.23): open or folded, remembered on this computer.
+  // The Sabha flow's space (alpha.27 flowspace27): open or shut, remembered on this computer.
   const flowOpen = useFlowPanel((s) => s.open);
-  const flowNeed = useFlowPanel((s) => s.need);
   const platform = info?.platform ?? 'darwin';
 
   const openScreens = useCallback(() => {
@@ -420,20 +419,22 @@ function ProApp({ info }: { info: AppInfo | null }) {
         <Columns
           left={
             // Session 44: the playlists have the whole column, the open folder playlist's folders under them,
-            // and the library opens over both from the Library button.
+            // and the library opens over both from the Library button; the Sabha flow (alpha.27 flowspace27, the
+            // owner's O31: "a space of its own … like clicking library opens a new GUI") opens over them from its
+            // button beside it, one space at a time; this window only, never a screen.
             <LeftColumn
-              head={<LibraryButton />}
-              // The Sabha flow (alpha.23, the owner's "a different window on left side with toggle button saying
-              // sabha flow"): at the top, under the Library button; this window only, never a screen.
-              flow={<SabhaFlowPanel />}
-              flowOpen={flowOpen}
-              flowNeed={flowNeed}
+              head={<SpaceButtons library flow />}
               top={<PlaylistPanel platform={platform} />}
               bottom={byFolder ? <PlaylistFolders /> : null}
               // The wallpapers (Session 55, Part 6), under the playlists, just above the bar of clears.
               wallpapers={<WallpapersPanel />}
-              over={<LibrarySheet platform={platform} />}
-              covered={libraryOver}
+              over={
+                <>
+                  <LibrarySheet platform={platform} />
+                  <SabhaFlowPanel />
+                </>
+              }
+              covered={libraryOver || flowOpen}
               foot={<UndoBar platform={platform} />}
             />
           }
