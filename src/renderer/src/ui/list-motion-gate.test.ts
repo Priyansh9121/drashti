@@ -55,7 +55,7 @@ class List {
   }
 }
 let list: List;
-function render() {
+function ListRender() {
   hooks.at = 0;
   hooks.effects = [];
   useListMotion(
@@ -77,9 +77,9 @@ beforeEach(() => {
 });
 
 it('reads no list or row rect on membership changes while motion is off', () => {
-  render();
+  ListRender();
   prepend('new');
-  render();
+  ListRender();
   expect(list.getBoundingClientRect).not.toHaveBeenCalled();
   for (const row of list.rows) expect(row.getBoundingClientRect).not.toHaveBeenCalled();
   expect(motion.slide).not.toHaveBeenCalled();
@@ -88,19 +88,19 @@ it('reads no list or row rect on membership changes while motion is off', () => 
 
 it('discards old tops while off and starts fresh when motion returns', () => {
   scene.mode = 'lively';
-  render();
+  ListRender();
   scene.mode = null;
   prepend('off');
-  render();
+  ListRender();
   motion.slide.mockClear();
   motion.arrive.mockClear();
   scene.mode = 'lively';
   prepend('on');
-  render();
+  ListRender();
   expect(motion.slide).not.toHaveBeenCalled();
   expect(motion.arrive).not.toHaveBeenCalled();
   prepend('later');
-  render();
+  ListRender();
   expect(motion.slide).toHaveBeenCalledOnce();
   expect(motion.slide.mock.calls[0]?.[2]).toEqual(
     new Map([
@@ -114,9 +114,9 @@ it('discards old tops while off and starts fresh when motion returns', () => {
 
 it('still slides from the previous tops and arrives with motion on', () => {
   scene.mode = 'lively';
-  render();
+  ListRender();
   prepend('new');
-  render();
+  ListRender();
   expect(motion.slide).toHaveBeenCalledWith(
     list,
     'data-structure-row',
@@ -135,9 +135,9 @@ it('still slides from the previous tops and arrives with motion on', () => {
 
 it('still sends Calm membership changes through the slide path and settles the new row', () => {
   scene.mode = 'calm';
-  render();
+  ListRender();
   prepend('new');
-  render();
+  ListRender();
   expect(motion.slide).toHaveBeenCalledWith(
     list,
     'data-structure-row',
