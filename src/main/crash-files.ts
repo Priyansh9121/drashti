@@ -14,6 +14,14 @@ import { formatBytes } from '../shared/format';
 /** How many dumps are kept, the newest. */
 export const KEEP_CRASH_FILES = 5;
 
+/** Save Diagnostics' question, its detail: what the file holds, and what a crash file kept here can hold. */
+export const SAVE_DIAGNOSTICS_DETAIL =
+  'A file for the admin: the versions, the setup, counts, the crash journal and the log, never words from the library. Crash files are kept on this computer too: each holds what a part of Drashti had in memory when it crashed, which can include words from slides.';
+
+/** Diagnostics' line when its crash files were left out, and why. */
+export const CRASH_FILES_NOT_INCLUDED =
+  'Not included: they can hold words from slides. Save Diagnostics again and tick Include crash files to add them.';
+
 /** Said in the log and in Diagnostics when this run keeps no crash files (Drashti running translated). */
 export const CRASH_FILES_NOT_KEPT =
   'Crash files are not kept while Drashti runs translated (an Intel build on an Apple-silicon Mac, or the x64 build on Windows on ARM)';
@@ -98,9 +106,7 @@ export function crashFilesLines(files: readonly CrashFile[], included: boolean, 
   return [
     ...why,
     ...files.map((f) => `${f.name}: ${formatBytes(f.bytes)}, written ${f.at.toISOString()}`),
-    included
-      ? 'Included: in the folder with this file.'
-      : 'Not included: they can hold words from slides. Save Diagnostics again and tick Include crash files to add them.',
+    included ? 'Included: in the folder with this file.' : CRASH_FILES_NOT_INCLUDED,
   ];
 }
 

@@ -211,7 +211,13 @@ import { spawnDownloadWorker } from './links/spawn-worker';
 import { AudioOutput } from './audio/audio-output';
 import { CrashJournal, childGoneWords, JOURNAL_FILE, journalNotice, watchdogJournal } from './crash-journal';
 import { GPU_STOPPED_TWICE, GpuStops } from './gpu-stops';
-import { crashFiles, KEEP_CRASH_FILES, keepNewestCrashFiles, startCrashReporter } from './crash-files';
+import {
+  crashFiles,
+  KEEP_CRASH_FILES,
+  keepNewestCrashFiles,
+  SAVE_DIAGNOSTICS_DETAIL,
+  startCrashReporter,
+} from './crash-files';
 import { type CrashFilesChoice, type GraphicsInfo, libraryNames, writeDiagnosticsFile } from './diagnostics';
 import { log, logDays, logFilesOf, onLogDaysChanged, setLogHeader, startLogCopy, startLogFile } from './log';
 import { CommandLog, requestLogged } from './log-commands';
@@ -824,8 +830,7 @@ async function chooseCrashFiles(): Promise<CrashFilesChoice | null> {
   const answer = await dialog.showMessageBox({
     type: 'question',
     message: 'Save diagnostics on the Desktop?',
-    detail:
-      'A file for the admin: the versions, the setup, counts, the crash journal and the log, never words from the library. Crash files are kept on this computer too: each holds what a part of Drashti had in memory when it crashed, which can include words from slides.',
+    detail: SAVE_DIAGNOSTICS_DETAIL,
     checkboxLabel: `Include crash files: ${String(files.length)} (${formatBytes(bytes)})`,
     checkboxChecked: false,
     buttons: ['Save', 'Cancel'],
