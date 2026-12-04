@@ -85,7 +85,8 @@ function releaseDownload(path: string): boolean {
 /**
  * Where an update's files may come from (Session 30): a packaged Drashti takes them from GitHub only, and there
  * from this repository's own release downloads only (security UPD-2: never another repository's, a release page or
- * the source); its tests, from https anywhere or this computer.
+ * the source), as the release workflow writes them, with no query (D12); its tests, from https anywhere or this
+ * computer.
  */
 export function fileUrlAllowed(url: string, packaged: boolean): boolean {
   let u: URL;
@@ -97,7 +98,11 @@ export function fileUrlAllowed(url: string, packaged: boolean): boolean {
   if (u.username || u.password || u.hash) return false;
   if (packaged)
     return (
-      u.protocol === 'https:' && u.hostname === 'github.com' && u.port === '' && releaseDownload(u.pathname)
+      u.protocol === 'https:' &&
+      u.hostname === 'github.com' &&
+      u.port === '' &&
+      u.search === '' &&
+      releaseDownload(u.pathname)
     );
   return (
     u.protocol === 'https:' ||
