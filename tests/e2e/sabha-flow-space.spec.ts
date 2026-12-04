@@ -1,5 +1,6 @@
 import type { Locator, Page } from '@playwright/test';
 import { expect, test } from '@playwright/test';
+import { settled } from './a11y';
 import { helpOn } from './help';
 import type { PageGlobals } from './helpers';
 import { launchApp, operatorPage, operatorReady, relaunchApp } from './helpers';
@@ -238,4 +239,55 @@ test('Esc in the Sabha flow’s What is this? card shuts the card alone: the spa
   await expect(space.getByRole('button', { name: 'Close', exact: true })).toBeVisible();
   await expect(ask).toBeFocused();
   await app.close();
+});
+
+test('the Library and Sabha flow controls keep their complete names and targets at the minimum left-column width', async () => {
+  const { app } = await launchApp();
+  const win = await operatorPage(app);
+  await operatorReady(win);
+  try {
+    for (const size of [CI_WINDOW, { width: 1410, height: 900 }]) {
+      await sizeOperatorWindow(app, win, size);
+      const splitter = win.getByRole('separator', { name: 'Resize the playlists', exact: true });
+      await splitter.focus();
+      await splitter.press('Home');
+      await expect(splitter).toHaveAttribute('aria-valuenow', '220');
+      await win.evaluate(async () => {
+        await document.fonts.ready;
+      });
+      await settled(win);
+      await expect(win.getByTestId('library-button')).toHaveAccessibleName('Library');
+      await expect(win.getByTestId('sabha-flow-button')).toHaveAccessibleName('Sabha flow');
+      const faults = await win.getByTestId('column-left').evaluate((column) => {
+        const room = column.getBoundingClientRect();
+        const out: string[] = [];
+        const buttons = ['library-button', 'sabha-flow-button'].map((id) => {
+          const button = column.querySelector<HTMLButtonElement>(`[data-testid="${id}"]`);
+          if (!button) {
+            out.push(`${id} is absent`);
+            return null;
+          }
+          const box = button.getBoundingClientRect();
+          if (button.scrollWidth > button.clientWidth + 1)
+            out.push(`${id} is cut (${String(button.scrollWidth)} > ${String(button.clientWidth)} px)`);
+          if (box.width < 24 || box.height < 24) out.push(`${id} has a target below 24 px`);
+          if (box.left < room.left - 0.5 || box.right > room.right + 0.5)
+            out.push(`${id} is outside the left column`);
+          return box;
+        });
+        const [library, flow] = buttons;
+        if (
+          library &&
+          flow &&
+          Math.min(library.right, flow.right) > Math.max(library.left, flow.left) &&
+          Math.min(library.bottom, flow.bottom) > Math.max(library.top, flow.top)
+        )
+          out.push('the two controls overlap');
+        return out;
+      });
+      expect(faults, `${String(size.width)} × ${String(size.height)}, left column at 220 px`).toEqual([]);
+    }
+  } finally {
+    await app.close();
+  }
 });
