@@ -151,8 +151,11 @@ async function probeFrame(frame: VideoFrame): Promise<void> {
 const say = (text: string) => {
   console.info(`[program] ${text}`);
 };
-const why = (error: unknown) =>
-  cutText(error instanceof Error ? `${error.name}: ${error.message}` : String(error), 200);
+/**
+ * What went wrong, for the log: an error's kind (TypeError, NotAllowedError), never its words, which can hold
+ * a stream's address with its key (sec27c SHOULD-5c). Something thrown that is not an Error is one fixed word.
+ */
+const why = (error: unknown) => (error instanceof Error ? cutText(error.name, 200) : 'unknown');
 
 const previewHeight = () => Math.round((PREVIEW_WIDTH * size.height) / size.width);
 
