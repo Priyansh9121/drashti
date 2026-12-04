@@ -193,7 +193,7 @@ const KIND_OF: Record<ConvertTarget, MediaRow['kind']> = {
 const probeTooLong = (ms: number) =>
   `FFmpeg took longer than ${spoken(ms)} to read this file, so it was stopped. The file may be damaged: try opening it in another program.`;
 
-const gb = (bytes: number) => `${(bytes / 1024 ** 3).toFixed(1)} GB`;
+const gb = (bytes: number) => `${(Math.floor((Math.max(0, bytes) * 10) / 1024 ** 3) / 10).toFixed(1)} GB`;
 
 /** Remove a part-file; one still open (Windows) is left for the next start to clear. */
 function removeQuietly(path: string): void {
