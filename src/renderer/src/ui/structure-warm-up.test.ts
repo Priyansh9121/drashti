@@ -1,3 +1,5 @@
+import * as React from 'react';
+import * as structure from './structure-warm-up';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -14,6 +16,11 @@ import {
   structuralWarmSlot,
   structuralWarmTurns,
 } from './structure-warm-up';
+
+vi.mock('react', async (original) => {
+  const actual = await original<typeof React>();
+  return { ...actual, useRef: vi.fn(actual.useRef), useLayoutEffect: vi.fn(actual.useLayoutEffect) };
+});
 
 describe('the structural warm-up is the graphics chip’s own, as the Stream panel’s is', () => {
   // Marked data-chip-warm-up, which tests/e2e/appearance-drawing.spec.ts (chipWarmUps) requires to be none at all where
@@ -464,5 +471,114 @@ it('keeps the native window the drawing’s own 224 × 128 shape when the LIVE p
   expect(nativeWindowBox({ left: 0, top: 0, right: 80, bottom: 30 }, picture)).toMatchObject({
     width: 0,
     height: 0,
+  });
+});
+
+describe('the first structural frames warm the clipped native stroke before the image turns', () => {
+  it('paints at mount and the first two during turns, with a real read between clipped strokes and glyphs', async () => {
+    const actual = await vi.importActual<typeof React>('react');
+    const early = Reflect.get(structure, 'EarlyStructuralCanvas') as (() => unknown) | undefined;
+    expect(typeof early, 'the production early canvas is wired').toBe('function');
+    if (!early) return;
+    const calls: { name: string; args: unknown[]; clipped: boolean }[] = [];
+    const clips: boolean[] = [];
+    let clipped = false;
+    const pen = {
+      fillStyle: '',
+      strokeStyle: '',
+      lineWidth: 0,
+      font: '',
+      ...Object.fromEntries(
+        [
+          'fill',
+          'beginPath',
+          'roundRect',
+          'clip',
+          'moveTo',
+          'bezierCurveTo',
+          'stroke',
+          'fillText',
+          'drawImage',
+          'clearRect',
+        ].map((name) => [
+          name,
+          (...args: unknown[]) => {
+            if (name === 'clip') clipped = true;
+            calls.push({ name, args, clipped });
+          },
+        ]),
+      ),
+      save: () => clips.push(clipped),
+      restore: () => {
+        clipped = clips.pop() ?? false;
+      },
+    };
+    const target = { width: 512, height: 512, getContext: () => pen };
+    vi.stubGlobal(
+      'Path2D',
+      class {
+        moveTo = vi.fn();
+        quadraticCurveTo = vi.fn();
+        closePath = vi.fn();
+      },
+    );
+    const cleanups: (() => void)[] = [];
+    vi.mocked(React.useRef).mockReturnValue({ current: target });
+    vi.mocked(React.useLayoutEffect).mockImplementation((effect) => {
+      const cleanup = effect();
+      if (cleanup) cleanups.push(cleanup);
+    });
+    const root = {
+      querySelectorAll: (selector: string) => (selector === 'canvas' ? [target] : []),
+    } as unknown as HTMLElement;
+    const check = () => {
+      const strokes = calls.flatMap((call, index) => (call.name === 'stroke' ? [index] : []));
+      const glyphs = calls.flatMap((call, index) => (call.name === 'fillText' ? [index] : []));
+      const read = calls.findIndex((call) => call.name === 'drawImage');
+      expect(strokes).toHaveLength(2);
+      expect(glyphs).toHaveLength(2);
+      for (const indices of [strokes, glyphs]) {
+        expect(indices[0]).toBeLessThan(read);
+        expect(indices[1]).toBeGreaterThan(read);
+        expect(indices.map((index) => calls[index]?.clipped)).toEqual([true, true]);
+      }
+      expect(calls.filter((call) => call.name === 'roundRect').map((call) => call.args)).toEqual([
+        [0.5, 0.5, 223, 127, 6],
+        [0.5, 0.5, 223, 127, 6],
+      ]);
+      const [source, sx, sy, sw, sh, dx, dy, dw, dh] = calls[read]?.args ?? [];
+      expect(source).toBe(target);
+      for (const [x, y, w, h] of [
+        [sx, sy, sw, sh],
+        [dx, dy, dw, dh],
+      ]) {
+        expect(x).toBeGreaterThanOrEqual(0);
+        expect(y).toBeGreaterThanOrEqual(0);
+        expect(Number(x) + Number(w)).toBeLessThanOrEqual(target.width);
+        expect(Number(y) + Number(h)).toBeLessThanOrEqual(target.height);
+      }
+      expect(
+        Number(dx) + Number(dw) <= Number(sx) ||
+          Number(sx) + Number(sw) <= Number(dx) ||
+          Number(dy) + Number(dh) <= Number(sy) ||
+          Number(sy) + Number(sh) <= Number(dy),
+      ).toBe(true);
+      expect(clips).toEqual([]);
+      expect(clipped).toBe(false);
+      calls.length = 0;
+    };
+    try {
+      early();
+      check();
+      paintStructuralWarmUp(root, 0);
+      check();
+      paintStructuralWarmUp(root, 1);
+      check();
+    } finally {
+      cleanups.forEach((cleanup) => cleanup());
+      vi.unstubAllGlobals();
+      vi.mocked(React.useRef).mockImplementation(actual.useRef);
+      vi.mocked(React.useLayoutEffect).mockImplementation(actual.useLayoutEffect);
+    }
   });
 });
