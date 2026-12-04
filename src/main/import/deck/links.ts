@@ -1,4 +1,4 @@
-import { type FileHandle, mkdtemp, readFile, rm } from 'node:fs/promises';
+import { type FileHandle, mkdtemp, readFile, rm, stat } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 import { constants, inflateRawSync } from 'node:zlib';
 import { isAutomountPath, isNetworkPath } from '../media-resolver';
@@ -8,6 +8,7 @@ import {
   iterateZipEntries,
   listZip,
   MAX_READ_TOTAL,
+  tooBig,
   withZip,
   writeEntry,
   type ZipEntry,
@@ -371,7 +372,9 @@ async function headOf(fh: FileHandle, entry: ZipEntry, length: number): Promise<
 /**
  * Each embedded object's insides made dead ends, into `replace`: an Office document copied with its own links made
  * dead ends (when it has any), four deep; anything else, or one Drashti cannot read plainly, emptied. How many.
- * Each is read within what is left of the deck's `budget` (U21 INFO-1); past it, the deck is refused.
+ * Each is read within what is left of the deck's `budget` (U21 INFO-1). Each copy kept is held until the
+ * deck's is written, so it is counted against what is left before it is read (embedheld). Past it, the
+ * deck is refused. One object's files at each level are on disk at a time.
  */
 async function insidesDead(
   deck: string,
@@ -383,6 +386,7 @@ async function insidesDead(
   budget: number,
 ): Promise<number> {
   let count = 0;
+  let left = budget;
   const work = await mkdtemp(join(dirname(copy), 'embedded-'));
   try {
     await withZip(deck, async (entries, fh) => {
@@ -403,14 +407,23 @@ async function insidesDead(
           const cleaned = join(work, `${String(n)} copy.zip`);
           try {
             await writeEntry(fh, entry, inside);
-            const dead = await copyWithDeadLinks(inside, cleaned, which, false, depth + 1, budget);
-            if (dead > 0) replace.set(part, await readFile(cleaned));
+            const dead = await copyWithDeadLinks(inside, cleaned, which, false, depth + 1, left);
+            if (dead > 0) {
+              const { size } = await stat(cleaned);
+              if (size > left) throw tooBig();
+              replace.set(part, await readFile(cleaned));
+              left -= size;
+            }
             count += dead;
             continue;
           } catch (error) {
             // Past what the deck's reading holds all told: the deck refused, as its reading is (U21 INFO-1).
             if (isTooBig(error)) throw error;
             // Not a document Drashti can read: emptied, below.
+          } finally {
+            // At once if it can be (a file just written may be held a moment on Windows); the sweep takes it.
+            await rm(inside, { force: true }).catch(() => undefined);
+            await rm(cleaned, { force: true }).catch(() => undefined);
           }
         }
         replace.set(part, EMPTY_STORAGE);

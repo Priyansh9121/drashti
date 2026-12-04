@@ -292,6 +292,11 @@ export function isTooBig(error: unknown): boolean {
   return error instanceof ZipError && error.message === TOO_BIG;
 }
 
+/** A ZIP refused as too big, in the damaged file's own words, as a reading past its total is (embedheld). */
+export function tooBig(): ZipError {
+  return new ZipError(TOO_BIG);
+}
+
 /**
  * Read the entries `want` picks into memory (a document's small XML files), each at most `maxBytes`
  * once inflated; bigger ones, and ones in a compression Drashti does not read, are left out. All told they come to
