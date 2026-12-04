@@ -18,7 +18,6 @@ import { spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import {
   copyFileSync,
-  createWriteStream,
   existsSync,
   mkdirSync,
   readdirSync,
@@ -30,10 +29,9 @@ import {
 } from 'node:fs';
 import { homedir } from 'node:os';
 import { dirname, join } from 'node:path';
-import { Readable } from 'node:stream';
-import { pipeline } from 'node:stream/promises';
 import { fileURLToPath } from 'node:url';
 import windowsRuntimeLibraries from '../src/shared/whisper-windows-runtime.json' with { type: 'json' };
+import { downloadFile } from './download-file.mjs';
 import { digestLine, stillAsUnpacked } from './tree-digest.mjs';
 
 export const WHISPER_VERSION = '1.9.5';
@@ -140,14 +138,6 @@ const run = (command, args) => {
   if (r.status !== 0) throw new Error(`${command} ${args.join(' ')} failed`);
 };
 
-async function download(url, to) {
-  const response = await fetch(url, { redirect: 'follow' });
-  if (!response.ok || !response.body) throw new Error(`Download failed: ${response.status} ${url}`);
-  const partial = `${to}.partial`;
-  await pipeline(Readable.fromWeb(response.body), createWriteStream(partial));
-  renameSync(partial, to);
-}
-
 /** The pinned zip, downloaded once and checked. */
 async function fetchZip(url, sha256, name) {
   mkdirSync(cacheDir, { recursive: true });
@@ -155,7 +145,7 @@ async function fetchZip(url, sha256, name) {
   if (!existsSync(zip) || sha256Of(zip) !== sha256) {
     console.log(`Downloading whisper.cpp ${WHISPER_VERSION} (${name})…`);
     rmSync(zip, { force: true });
-    await download(url, zip);
+    await downloadFile(url, zip);
   }
   const got = sha256Of(zip);
   if (got !== sha256) {
