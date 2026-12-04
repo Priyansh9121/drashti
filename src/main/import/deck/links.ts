@@ -374,7 +374,7 @@ async function headOf(fh: FileHandle, entry: ZipEntry, length: number): Promise<
  * dead ends (when it has any), four deep; anything else, or one Drashti cannot read plainly, emptied. How many.
  * Each is read within what is left of the deck's `budget` (U21 INFO-1). Each copy kept is held until the
  * deck's is written, so it is counted against what is left before it is read (embedheld). Past it, the
- * deck is refused. One object's files are on disk at a time.
+ * deck is refused. One object's files at each level are on disk at a time.
  */
 async function insidesDead(
   deck: string,
@@ -421,8 +421,9 @@ async function insidesDead(
             if (isTooBig(error)) throw error;
             // Not a document Drashti can read: emptied, below.
           } finally {
-            await rm(inside, { force: true });
-            await rm(cleaned, { force: true });
+            // At once if it can be (a file just written may be held a moment on Windows); the sweep takes it.
+            await rm(inside, { force: true }).catch(() => undefined);
+            await rm(cleaned, { force: true }).catch(() => undefined);
           }
         }
         replace.set(part, EMPTY_STORAGE);
