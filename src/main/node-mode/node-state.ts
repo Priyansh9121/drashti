@@ -94,10 +94,15 @@ export class NodeStore {
     writePrivateState(this.file, keptPairing(state));
   }
 
-  /** Unpaired: the Main, the token, the screens and the last picture are forgotten. */
+  /**
+   * Unpaired: the Main, the token, the screens and the last picture are forgotten, and with them what a write cut
+   * short left beside each file (F6: it can still hold the old token).
+   */
   forget(): void {
     rmSync(this.file, { force: true });
+    rmSync(`${this.file}.writing`, { force: true });
     rmSync(this.showFile, { force: true });
+    rmSync(`${this.showFile}.writing`, { force: true });
   }
 
   readShow(): { snapshot: EngineSnapshotMessage; offsetMs: number } | null {

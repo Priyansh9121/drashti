@@ -1,4 +1,4 @@
-import { existsSync } from 'node:fs';
+import { existsSync, rmSync } from 'node:fs';
 import { z } from 'zod';
 import { readJsonText, writePrivateState } from '../state-file';
 
@@ -202,8 +202,15 @@ export class StreamKeyStore {
     }
   }
 
+  /**
+   * A profile's key goes. So does a write of the file cut short beside it (F6): it may still hold the key, kept by a
+   * save that never moved into place. A write that does go removes it first anyway.
+   */
   remove(profileId: string): void {
-    if (!(profileId in this.read())) return;
+    if (!(profileId in this.read())) {
+      rmSync(`${this.file}.tmp`, { force: true });
+      return;
+    }
     this.change({ [profileId]: null });
   }
 }

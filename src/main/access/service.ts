@@ -1215,6 +1215,8 @@ export class AskedFile implements AccessAsked {
   write(gmail: string | null): void {
     if (gmail === null) {
       rmSync(this.file, { force: true });
+      // And a write of it cut short beside it, with the Gmail in it (F6).
+      rmSync(`${this.file}.writing`, { force: true });
       return;
     }
     mkdirSync(dirname(this.file), { recursive: true });
