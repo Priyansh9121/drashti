@@ -302,6 +302,27 @@ const ADDRESSES_D21: Rows = [
   ['caf\u00E9 at 9, slide 4', 'caf\u00E9 at 9, slide 4'],
 ];
 
+/**
+ * logidn (reviewer27's INFO on log): an address's domain may have letters outside A–Z too (an
+ * internationalised name), in any of its parts and in its last, and is hidden whole; one written as punycode
+ * (xn--…) is still hidden, and a picture's scale is still a file's name.
+ */
+const IDN_FIRST = ['ex\u00E1mple', 'org'].join('.');
+const IDN_LATER = ['mail', 'ex\u00E1mple', 'org'].join('.');
+const IDN_MARK = ['exa\u0301mple', 'org'].join('.');
+const IDN_LAST = ['\u4F8B\u3048', '\u30C6\u30B9\u30C8'].join('.');
+const PUNYCODE = ['xn--exmple-cua', 'org'].join('.');
+const ADDRESSES_IDN: Rows = [
+  [`let in ${PERSON}@${IDN_FIRST}`, 'let in [email]'],
+  [`let in ${PERSON}@${IDN_LATER}`, 'let in [email]'],
+  [`let in ${PERSON}@${IDN_MARK}`, 'let in [email]'],
+  [`let in ${PERSON}@${IDN_LAST}`, 'let in [email]'],
+  [`let in ${accented}\uFF20${IDN_FIRST} and ${PERSON}${enc('@')}${IDN_LATER}`, 'let in [email] and [email]'],
+  [`let in ${PERSON}@${PUNYCODE}`, 'let in [email]'],
+  ['loaded logo@2x.png and icon@3x.webp', 'loaded logo@2x.png and icon@3x.webp'],
+  ['caf\u00E9 \u00E0 9 h, diapo 4', 'caf\u00E9 \u00E0 9 h, diapo 4'],
+];
+
 describe('scrub() takes out what must go, and leaves what must stay (SEC-4, X09)', () => {
   it('on a Mac: this computer’s home folder in every form a line can carry it, and its user’s name as a folder elsewhere', async () => {
     const scrub = await scrubOn(MAC_HOME);
@@ -393,5 +414,9 @@ describe('scrub() takes out what must go, and leaves what must stay (SEC-4, X09)
 
   it('e-mail addresses: a picture’s @2x or @3x is not one; one with letters outside A–Z is hidden whole; a bare key= stays hidden (D21)', async () => {
     for (const home of [MAC_HOME, WIN_HOME]) check(await scrubOn(home), ADDRESSES_D21);
+  });
+
+  it('e-mail addresses whose domain has letters outside A–Z, in any part, are hidden whole; punycode ones still are (logidn)', async () => {
+    for (const home of [MAC_HOME, WIN_HOME]) check(await scrubOn(home), ADDRESSES_IDN);
   });
 });
