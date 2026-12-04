@@ -25,6 +25,8 @@
 // Electron's fuses (Sessions 31–36, REL-7), read from the installed app: running as Node
 // (ELECTRON_RUN_AS_NODE), NODE_OPTIONS and --inspect off, file:// pages' privileges kept. And started with
 // ELECTRON_RUN_AS_NODE=1 and a script to run, it must start as Drashti (its FFmpeg self-test), never as Node.
+// B7a: its archive is checked against the hash the app carries, and the app loaded only from it (two more fuses);
+// started once with one digit of the archive's first file hash changed (put back after), it must not start.
 //
 // On Windows (Session 58, X2b) the installed captions engine must decode a generated clip with Drashti's smallest
 // model, its Visual C++ libraries loaded from its own folder, never the system's (scripts/whisper-decode-check.mjs).
@@ -48,7 +50,7 @@ import {
 import { tmpdir } from 'node:os';
 import { join, resolve, sep } from 'node:path';
 import whisperWindowsRuntime from '../src/shared/whisper-windows-runtime.json' with { type: 'json' };
-import { fusesAsWanted, runAsNodeRefused } from './fuse-checks.mjs';
+import { archiveRefused, fusesAsWanted, runAsNodeRefused } from './fuse-checks.mjs';
 import { iconFiles, macAppIcon, windowsProgramIcon } from './icon-checks.mjs';
 import { signedBy } from './mac-signature.mjs';
 import { makeTempRoot, removeTempRoot } from './temp-root.mjs';
@@ -213,6 +215,20 @@ async function notNode(name, command, args) {
   } finally {
     removeTempRoot(root);
   }
+}
+
+/**
+ * B7a: started (its FFmpeg self-test) with one digit of its archive's first file hash changed, it must not start;
+ * the archive is put back after (scripts/fuse-checks.mjs archiveRefused).
+ */
+async function refusesChangedArchive(name, command, args, asar) {
+  record(
+    name,
+    await archiveRefused(asar, async () => {
+      const ffmpeg = await selfTest('ffmpeg', command, args);
+      return { started: ffmpeg.result !== null, log: ffmpeg.log };
+    }),
+  );
 }
 
 /** True when `path` is inside `dir` (links resolved: a Mac's temporary folder is reached through one). */
@@ -446,6 +462,7 @@ async function checkDmg(f) {
       await checkFuses(f.name, app);
       await notNode(f.name, binary, []);
       await starts(f.name, binary, [], app);
+      await refusesChangedArchive(f.name, binary, [], join(app, 'Contents', 'Resources', 'app.asar'));
     }
   } finally {
     rmSync(apps, { recursive: true, force: true });
@@ -536,6 +553,7 @@ async function checkWindows(f) {
     await checkFuses(f.name, exe);
     await notNode(f.name, exe, []);
     await starts(f.name, exe, [], installDir);
+    await refusesChangedArchive(f.name, exe, [], join(installDir, 'resources', 'app.asar'));
   } finally {
     // Uninstalled as a person would (Settings, Apps), silently; the uninstaller finishes on its own, after
     // run() returns. It removes Drashti.exe before the thousands of files of yt-dlp and Deno under
