@@ -17,6 +17,7 @@ import { BUILT_IN } from '../../src/shared/appearance/appearances';
 import { DEFAULT_LOWER_THIRD_LOOK } from '../../src/shared/lower-thirds';
 import type { PageGlobals } from './helpers';
 import { helpOn } from './help';
+import { logLines } from './log-lines';
 import { device, networkOn, NETWORK_ENV, pairByQr, pairingCode, TABLET } from './devices';
 import {
   chooseMenuItem,
@@ -43,6 +44,7 @@ import {
   slideEditorWindow,
   slidesOf,
   editorGroup,
+  videoMiddle,
   windowShowing,
 } from './helpers';
 import {
@@ -617,6 +619,16 @@ test('the stream: the panel on air and recording, its settings, and the Program 
     await letTimePass(win, 3000, 'the docs’ picture: the preview shows the camera');
     await shot(win, 'stream-panel', [win.getByTestId('stream-recording').locator('p[title]')]);
     await mkdirAndShot(program, 'stream-program-camera');
+    // Not black (T15): the camera fills the Program between its words, so at least half of the picture is lit, as the
+    // Zoom test asks of zoom-window.png (alpha.26's CI Mac picture: 87.5 %). Kept with the results, so a red has it.
+    await test.info().attach('stream-program-camera.png', {
+      path: join(folder, 'stream-program-camera.png'),
+      contentType: 'image/png',
+    });
+    expect(
+      await pictureNotBlack(program, 'stream-program-camera', 64),
+      'the share of stream-program-camera.png that is not black',
+    ).toBeGreaterThanOrEqual(0.5);
     await win.getByTestId('stream-layout-slides').click();
     await letTimePass(win, 1000, 'the docs’ picture: the preview shows the slides');
     await mkdirAndShot(program, 'stream-program-slides');
@@ -647,6 +659,92 @@ async function mkdirAndShot(page: Page, name: string) {
   mkdirSync(folder, { recursive: true });
   await letTimePass(page, 700, 'the docs’ picture: the stream’s page settles');
   await page.screenshot({ path: join(folder, `${name}.png`), scale: 'css', animations: 'disabled' });
+}
+
+/**
+ * How much of a docs' picture as saved is not black, from 0 to 1: the page reads its PNG back at 32 × 18 and counts
+ * the pixels whose brightest channel is over `over`. 0 if the page cannot draw it.
+ */
+function pictureNotBlack(page: Page, name: string, over: number): Promise<number> {
+  const png = readFileSync(join(folder, `${name}.png`)).toString('base64');
+  return page.evaluate(
+    async ({ data, over }) => {
+      const bytes = Uint8Array.from(atob(data), (c) => c.charCodeAt(0));
+      const picture = await createImageBitmap(new Blob([bytes], { type: 'image/png' }));
+      const c = document.createElement('canvas');
+      c.width = 32;
+      c.height = 18;
+      const g = c.getContext('2d');
+      if (!g) return 0;
+      g.drawImage(picture, 0, 0, 32, 18);
+      const rgba = g.getImageData(0, 0, 32, 18).data;
+      let lit = 0;
+      for (let i = 0; i < rgba.length; i += 4)
+        if (Math.max(rgba[i] ?? 0, rgba[i + 1] ?? 0, rgba[i + 2] ?? 0) > over) lit++;
+      return lit / (32 * 18);
+    },
+    { data: png, over },
+  );
+}
+
+/**
+ * What the window for Zoom and its picture are doing, for the record (A15: the CI Mac saved alpha.26's zoom-window.png
+ * all black and 1024 × 576). Places and states only: of each window its page's file name, never its title or the rest
+ * of its address, and of the app's log only whether each request for a screen's picture was granted or refused.
+ */
+async function zoomState(
+  app: ElectronApplication,
+  zoom: Page,
+  userData: string,
+  when: string,
+): Promise<object> {
+  const windows = await app.evaluate(({ BrowserWindow, screen }) => {
+    const shown = screen.getPrimaryDisplay();
+    return {
+      workArea: shown.workArea,
+      scale: shown.scaleFactor,
+      windows: BrowserWindow.getAllWindows().map((w) => ({
+        page: new URL(w.webContents.getURL() || 'about:blank').pathname.split('/').pop() ?? '',
+        bounds: w.getBounds(),
+        visible: w.isVisible(),
+        minimized: w.isMinimized(),
+        focused: w.isFocused(),
+      })),
+    };
+  });
+  const page = await zoom.evaluate(() => {
+    const v = document.querySelector('video');
+    const stream = v?.srcObject instanceof MediaStream ? v.srcObject : null;
+    const track = stream?.getVideoTracks()[0];
+    const settings = track?.getSettings();
+    return {
+      visibility: document.visibilityState,
+      focus: document.hasFocus(),
+      program: document.querySelector('[data-testid="zoom-picture"]')?.getAttribute('data-program') ?? null,
+      video: v
+        ? {
+            size: `${String(v.videoWidth)}x${String(v.videoHeight)}`,
+            readyState: v.readyState,
+            time: Math.round(v.currentTime * 1000) / 1000,
+            paused: v.paused,
+            frames: v.getVideoPlaybackQuality().totalVideoFrames,
+          }
+        : null,
+      track: track
+        ? {
+            state: track.readyState,
+            muted: track.muted,
+            enabled: track.enabled,
+            size: `${String(settings?.width ?? 0)}x${String(settings?.height ?? 0)}`,
+            rate: settings?.frameRate ?? null,
+          }
+        : null,
+    };
+  });
+  const capture = logLines(userData).flatMap(
+    (line) => /Capture (granted|refused) for /u.exec(line)?.[1] ?? [],
+  );
+  return { when, ...windows, page, capture };
 }
 
 test('converting media: the Media tab during conversion and after it finishes', async () => {
@@ -2155,7 +2253,7 @@ test('Lower Thirds: the panel with one up, and the studio finding an animation (
 test('Zoom: the window for Zoom with the stream’s picture (Session 48; Show a Window…’s picture went with it after alpha.25)', async () => {
   test.setTimeout(120_000);
   // Chromium's fake camera.
-  const { app } = await launchApp({ DRASHTI_TEST_FAKE_DEVICES: '1' });
+  const { app, userData } = await launchApp({ DRASHTI_TEST_FAKE_DEVICES: '1' });
   const win = await operatorPage(app);
   await win.setViewportSize({ width: 1600, height: 900 });
   await operatorReady(win);
@@ -2194,7 +2292,49 @@ test('Zoom: the window for Zoom with the stream’s picture (Session 48; Show a 
     )
     .toBe('on');
   await letTimePass(zoom, 2000, 'the docs’ picture: the camera and the lower third settle');
-  await mkdirAndShot(zoom, 'zoom-window');
+  // Not black (alpha.26's picture run on the CI Mac saved a black zoom-window.png, and this test passed). The middle
+  // is the camera, Chromium's fake one: green, its darker green's brightest part about 130 of 255; black reads 0.
+  const NOT_BLACK = 64;
+  const brightest = (rgb: number[] | null) => Math.max(0, ...(rgb ?? []));
+  // Where the window for Zoom is and what its picture does, before (a), before the picture and at the end, whichever
+  // check fails (A15). Attached, and one ZOOMDIAG line each in the job's log, which can be read without a download.
+  const states: object[] = [];
+  const note = async (when: string) => {
+    const state = await zoomState(app, zoom, userData, when).catch((error: unknown) => ({
+      when,
+      error: String(error),
+    }));
+    states.push(state);
+    console.log(`ZOOMDIAG ${JSON.stringify(state)}`);
+  };
+  try {
+    await note('before (a)');
+    await expect
+      .poll(async () => brightest(await videoMiddle(zoom)), {
+        message: 'the middle of the window for Zoom’s video is the camera, not black',
+        timeout: 30_000,
+      })
+      .toBeGreaterThan(NOT_BLACK);
+    await note('before the picture');
+    await mkdirAndShot(zoom, 'zoom-window');
+    // Kept with the test's results, so a red still has the picture: CI uploads docs/screenshots only when the run passes.
+    await test.info().attach('zoom-window.png', {
+      path: join(folder, 'zoom-window.png'),
+      contentType: 'image/png',
+    });
+    // And the picture as saved: a page's screenshot can miss a video the page itself still plays. At least half of it
+    // is not black (the committed one: about 85 %; its lower third is dark, so never all of it).
+    expect(
+      await pictureNotBlack(zoom, 'zoom-window', NOT_BLACK),
+      'the share of zoom-window.png that is not black',
+    ).toBeGreaterThanOrEqual(0.5);
+  } finally {
+    await note('at the end');
+    await test.info().attach('zoom-diagnostics.json', {
+      body: JSON.stringify(states, null, 2),
+      contentType: 'application/json',
+    });
+  }
   await app.evaluate(({ BrowserWindow }) => {
     BrowserWindow.getAllWindows()
       .find((w) => w.webContents.getURL().includes('zoom.html'))
