@@ -19,10 +19,10 @@ import { testFfmpeg } from './stream-helpers';
  * no files since alpha.23, but a deck one sent before still waits in the media folder's own folder
  * (Media/.phone-uploads), and is imported from there as a phone's: the copy Drashti reads links to nothing. A video
  * it links to, beside it in that folder, stays out; the same deck imported from a folder of this computer's own
- * brings the video beside it in. The two decks' notes differ, so each is a file of its own: the same bytes from a
- * folder here would be skipped as already in the library, as the phone's deck (decideEarlier, by its hash). Both
- * decks also carry a hyperlink, a web add-in from a share, an ActiveX control and an embedded OLE object, and still
- * import. The deck's media are made by FFmpeg; hosts and addresses are words.
+ * brings the video beside it in. The two decks' notes differ, so each is a file of its own; and the phone's very deck,
+ * byte for byte, from a folder here comes in as its own too (phonecopy: decideEarlier passes over the phones' copies
+ * when it looks for the same bytes). Both decks also carry a hyperlink, a web add-in from a share, an ActiveX control
+ * and an embedded OLE object, and still import. The deck's media are made by FFmpeg; hosts and addresses are words.
  */
 
 const ffmpeg = testFfmpeg();
@@ -144,6 +144,18 @@ test('a deck a phone sent links to nothing, a video beside it in the phones’ f
     expect(hereId, 'the deck here imports').not.toBe('');
     expect(hereId, 'the deck here comes in as its own, not as the phone’s').not.toBe(sentId);
     expect(await linkedVideo(app, win, hereId), 'the video beside it comes in').toEqual({
+      kind: 'video',
+      status: 200,
+    });
+
+    // The phone's very deck, byte for byte, from a folder here (phonecopy): its own import, with the video beside it,
+    // never "already in the library" as the phone's copy.
+    const same = join(own, 'Placeholder phone deck here.pptx');
+    writeFileSync(same, deck);
+    const [sameId = ''] = await importAndGetIds(win, [same]);
+    expect(sameId, 'the phone’s very deck from a folder here imports').not.toBe('');
+    expect(sameId, 'the phone’s very deck from a folder here comes in as its own').not.toBe(sentId);
+    expect(await linkedVideo(app, win, sameId), 'with the video beside it').toEqual({
       kind: 'video',
       status: 200,
     });
