@@ -2,6 +2,7 @@ import { spawn as spawnChild, type ChildProcess } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
 import { createServer } from 'node:net';
 import { availableParallelism, constants, setPriority } from 'node:os';
+import { letGo } from '../system/let-go';
 import { CAPTIONS_STOP_AFTER_RESTS, type CaptionTiming } from '../../shared/captions';
 import {
   SLOW_ANSWERS_IN_A_ROW,
@@ -354,7 +355,8 @@ export function createWhisperEngine(o: WhisperEngineOptions): SpeechEngine {
         finals.length = 0;
         const was = child;
         child = null;
-        if (was?.exitCode === null) was.kill();
+        // Let go: asked to end, then killed 3 s later if it has not gone (robust27 R27-1).
+        if (was?.exitCode === null) letGo(was);
       };
 
       /** Send one clip; null when the engine said nothing usable or the piece was dropped. */

@@ -1,6 +1,18 @@
 import { createHash } from 'node:crypto';
-import { createReadStream, createWriteStream, existsSync, statSync } from 'node:fs';
-import { rename, rm, truncate } from 'node:fs/promises';
+import {
+  closeSync,
+  constants,
+  createReadStream,
+  createWriteStream,
+  existsSync,
+  fstatSync,
+  lstatSync,
+  openSync,
+  rmSync,
+  statSync,
+  type BigIntStats,
+} from 'node:fs';
+import { rename, rm } from 'node:fs/promises';
 import { once } from 'node:events';
 import type { RateGate } from '../rate-gate';
 
@@ -50,14 +62,58 @@ function diskWords(error: NodeJS.ErrnoException): string {
     : 'The update could not be saved on this computer’s disk. Try the download again.';
 }
 
+/**
+ * The ".part" to carry on from: a plain file with no other name, or null (sec27c SHOULD-4). Anything else put at its
+ * name (a link to another file, a second name of one) is never carried on from: the download starts afresh. Its
+ * file id is kept whole (bigint; lead review NIT-A3): a large NTFS id loses its low bits as a number.
+ */
+function resumable(part: string): BigIntStats | null {
+  const info = lstatSync(part, { bigint: true, throwIfNoEntry: false });
+  return info?.isFile() && info.nlink === 1n ? info : null;
+}
+
+/**
+ * Not following a link at the .part's own name where the system can say so, nor waiting on a pipe put there, which
+ * would hold Main (lead review NIT-A2). Not Windows: there `resumed`'s check, once open, holds. A folder above it
+ * swapped for a link is not seen by either (sec27c §3's residual, lead review NIT-A1).
+ */
+const NO_FOLLOW = process.platform === 'win32' ? 0 : constants.O_NOFOLLOW | constants.O_NONBLOCK;
+
+/**
+ * The ".part" opened for writing, never through a link at its own name (sec27c SHOULD-4). Started afresh, whatever is
+ * at its name goes first (a link itself, never what it leads to) and a new file is made: 'wx' follows no link and
+ * fails if anything is put there meanwhile. Carried on from, it must still be the plain file looked at (`resumed`)
+ * once open. Synchronous, as createWriteStream's start was: nothing waits between the answer coming and its body
+ * being read.
+ */
+function openPart(part: string, resumed: BigIntStats | null): number {
+  if (!resumed) {
+    rmSync(part, { force: true });
+    return openSync(part, 'wx');
+  }
+  const fd = openSync(part, constants.O_WRONLY | constants.O_APPEND | NO_FOLLOW);
+  let same = false;
+  try {
+    const now = fstatSync(fd, { bigint: true });
+    same = now.isFile() && now.nlink === 1n && now.ino === resumed.ino && now.dev === resumed.dev;
+  } finally {
+    // Closed when it is not the file looked at, or cannot be checked at all.
+    if (!same) closeSync(fd);
+  }
+  if (!same) throw new Error('The .part is not the file it was.');
+  return fd;
+}
+
 /** Download `url` to `dest`, carrying on from a ".part" already there. */
 export async function downloadFile(o: DownloadOptions): Promise<void> {
   const part = `${o.dest}.part`;
   // Already here and whole (an earlier run): only checked again.
   if (existsSync(o.dest) && statSync(o.dest).size === o.size && (await sha512Of(o.dest)) === o.sha512) return;
-  let have = existsSync(part) ? statSync(part).size : 0;
+  let resumed = resumable(part);
+  let have = Number(resumed?.size ?? 0n);
+  // Bigger than the update: started afresh (the old one goes when the new one is made).
   if (have > o.size) {
-    await truncate(part, 0);
+    resumed = null;
     have = 0;
   }
   if (have < o.size) {
@@ -71,7 +127,7 @@ export async function downloadFile(o: DownloadOptions): Promise<void> {
     try {
       if (response.status === 200 && have > 0) {
         // The server sends it all again: start over.
-        await truncate(part, 0);
+        resumed = null;
         have = 0;
       } else if (response.status !== 200 && response.status !== 206)
         throw new DownloadStopped(
@@ -80,7 +136,19 @@ export async function downloadFile(o: DownloadOptions): Promise<void> {
         );
       if (!response.body)
         throw new DownloadStopped('http', 'The update could not be downloaded (no data came).');
-      const out = createWriteStream(part, { flags: have > 0 ? 'a' : 'w' });
+      let fd: number;
+      try {
+        fd = openPart(part, resumed);
+      } catch (error) {
+        // One carried on from that cannot be written to (read-only, another user's) or is not the file it was goes,
+        // as after a disk failure, so the next download starts afresh rather than failing the same way (lead review
+        // SHOULD-A1); so does one the fresh start could not remove (reviewer27 NIT-2). Its name only: never what a
+        // link there leads to.
+        await rm(part, { force: true }).catch(() => undefined);
+        throw new DownloadStopped('disk', diskWords(error as NodeJS.ErrnoException));
+      }
+      // Written only through the file opened (the stream closes it at its end).
+      const out = createWriteStream(part, { fd });
       // The disk can fail at any time, while a read or the stream's gate waits too (alpha.27): heard for the
       // file's whole life, never thrown where nothing catches it, and its close (which comes with the error)
       // never waited for after it has passed.

@@ -213,14 +213,17 @@ export class WallpaperService {
         ok: false,
         message: 'The quote’s picture could not be kept: it is drawn again the next time Drashti starts.',
       };
-    // Still waiting (another call may have taken it meanwhile): into the wallpaper, after what is there.
+    // Still waiting (another call may have taken it meanwhile): into the wallpaper, after what is there, and off the
+    // list in the same transaction (pairsafe27 SHOULD-4): a write refused part way leaves it waiting, drawn again.
     const now = this.view().quotesToDraw;
     if (now?.into !== into || !now.quotes.some((q) => q.id === quoteId))
       return { ok: false, message: 'That quote is not waiting to be drawn.' };
     const rest = now.quotes.filter((q) => q.id !== quoteId);
-    this.deps.settings.set(QUOTES_TO_DRAW, rest.length > 0 ? { into, quotes: rest } : null);
-    const wallpaper = this.deps.repo.get(into);
-    if (wallpaper) this.deps.repo.setPictures(into, [...wallpaper.pictures.map((p) => p.mediaId), mediaId]);
+    this.deps.repo.together(() => {
+      const wallpaper = this.deps.repo.get(into);
+      if (wallpaper) this.deps.repo.setPictures(into, [...wallpaper.pictures.map((p) => p.mediaId), mediaId]);
+      this.deps.settings.set(QUOTES_TO_DRAW, rest.length > 0 ? { into, quotes: rest } : null);
+    });
     this.push();
     return { ok: true, ids: [into] };
   }

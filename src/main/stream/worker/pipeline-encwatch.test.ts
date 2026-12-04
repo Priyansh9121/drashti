@@ -222,6 +222,9 @@ describe('the encoder watchdog (alpha.27 encwatch)', () => {
     // Place 1 was on air: it says so until its new try is on air (B2).
     expect(run.place(1).state).toBe('reconnecting');
     expect(run.place(1).message).toBe(W3(run.place(1).name));
+    // An encoder that gives nothing is a failure, not a planned restart (S17): error reports count it.
+    expect(run.p.status().live).toMatchObject({ state: 'reconnecting' });
+    expect(run.p.status().live.planned).toBeUndefined();
     // Place 2 was not on air. It keeps its clock (P8): its bound comes 30 s after its try started, not after the
     // restart.
     await run.wait(PLACE_BOUND_MS - STUCK_MS - 1000);
@@ -385,5 +388,89 @@ describe('the encoder watchdog in the log and on the worker’s own clock', () =
     expect(watch.tick(true)).toBe(false);
     expect(lines).toEqual([]);
     expect(Number.isFinite(monotonic())).toBe(true);
+  });
+});
+
+/**
+ * An encoder wedged in the GPU (reviewer27’s SHOULD-1, encwatch2): FFmpeg’s SIGTERM handler only sets a flag, which an
+ * encoder stuck in VideoToolbox never reads, so it ends only when killed (SIGKILL). The signals it is sent, in order.
+ */
+function wedged(encoder: ExitFirstChild | undefined): NodeJS.Signals[] {
+  if (!encoder) throw new Error('no encoder');
+  const sent: NodeJS.Signals[] = [];
+  const kill = encoder.kill.bind(encoder);
+  encoder.kill = (signal: NodeJS.Signals = 'SIGTERM') => {
+    sent.push(signal);
+    if (signal === 'SIGKILL') kill(signal);
+    return true;
+  };
+  return sent;
+}
+
+/** An encoder that ends when asked, as the stand-in does: the signals it is sent, in order. */
+function heard(encoder: ExitFirstChild | undefined): NodeJS.Signals[] {
+  if (!encoder) throw new Error('no encoder');
+  const sent: NodeJS.Signals[] = [];
+  const kill = encoder.kill.bind(encoder);
+  encoder.kill = (signal: NodeJS.Signals = 'SIGTERM') => {
+    sent.push(signal);
+    return kill(signal);
+  };
+  return sent;
+}
+
+describe('an encoder started again that does not end when asked (reviewer27’s SHOULD-1, encwatch2)', () => {
+  /** An encoder that gave its picture, on air, and then nothing: the watchdog starts it again at STUCK_MS. */
+  async function stuckThenRestarted(signals: (e: ExitFirstChild | undefined) => NodeJS.Signals[]) {
+    const run = await goLive();
+    const first = run.encoders()[0];
+    const sent = signals(first);
+    await keyframe(first);
+    await onAir(run.try(1, 0));
+    await run.wait(STUCK_MS);
+    expect(run.restarts()).toEqual([RESTART]);
+    expect(run.encoders()).toHaveLength(2);
+    expect(sent).toEqual(['SIGTERM']);
+    return { run, first, sent };
+  }
+
+  it('is killed 3 s after it was asked to end, once, and the new encoder is left alone', async () => {
+    const { run, first, sent } = await stuckThenRestarted(wedged);
+    // Asked, and still running.
+    expect(first?.signalCode).toBeNull();
+    await run.wait(2000);
+    expect(sent).toEqual(['SIGTERM']);
+    expect(first?.signalCode).toBeNull();
+    // 3 s after it was asked: killed.
+    await run.wait(1000);
+    expect(sent).toEqual(['SIGTERM', 'SIGKILL']);
+    expect(first?.signalCode).toBe('SIGKILL');
+    // Once only; the encoder that took its place is not touched, and nothing more is said.
+    await run.wait(30_000);
+    expect(sent).toEqual(['SIGTERM', 'SIGKILL']);
+    expect(run.encoders()[1]?.signalCode).toBeNull();
+    expect(run.restarts()).toEqual([RESTART]);
+  });
+
+  it('is not killed when it ended as asked', async () => {
+    const { run, first, sent } = await stuckThenRestarted(heard);
+    expect(first?.signalCode).toBe('SIGTERM');
+    await run.wait(10_000);
+    expect(sent).toEqual(['SIGTERM']);
+  });
+
+  it('is killed at once when the worker stops within those 3 s (Drashti quitting may not wait for them)', async () => {
+    const { run, first, sent } = await stuckThenRestarted(wedged);
+    await run.wait(1000);
+    const next = heard(run.encoders()[1]);
+    run.p.stop();
+    await turn();
+    expect(sent).toEqual(['SIGTERM', 'SIGKILL']);
+    expect(first?.signalCode).toBe('SIGKILL');
+    // The encoder in use is given a moment to finish (robust27 R27-1: asked at STOP_TERM_MS).
+    expect(next).toEqual([]);
+    await run.wait(3000);
+    expect(next).toEqual(['SIGTERM']);
+    expect(sent).toEqual(['SIGTERM', 'SIGKILL']);
   });
 });
