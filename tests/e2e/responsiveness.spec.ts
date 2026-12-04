@@ -16,6 +16,7 @@ import {
   operatorReady,
   type PageGlobals,
 } from './helpers';
+import { selectLiveTool } from './live-tools';
 import { testFfmpeg } from './stream-helpers';
 import { sizeOperatorWindow } from './window-size';
 
@@ -793,13 +794,15 @@ test('the operator window over an operator’s steps, with a library of several 
       }
     });
     await rec.step('Chat open and shut twice', async () => {
-      const toggle = win.getByTestId('group-chat-toggle');
-      expect(await toggle.evaluate((el) => el.checkVisibility())).toBe(true);
+      const toggle = win.getByTestId('tool-rail-chat');
+      const contents = win.getByTestId('chat-contents');
       for (let i = 0; i < 2; i++) {
-        await toggle.click();
+        await selectLiveTool(win, 'chat');
         await expect(toggle).toHaveAttribute('aria-expanded', 'true');
+        await expect(contents).toBeVisible();
         await toggle.click();
         await expect(toggle).toHaveAttribute('aria-expanded', 'false');
+        await expect(contents).toBeHidden();
       }
     });
     await rec.step('Set Up Screens (settings) open and closed', async () => {
