@@ -1,4 +1,4 @@
-import { useId, useLayoutEffect, useRef, useState } from 'react';
+import { useId, useLayoutEffect, useRef } from 'react';
 import type { RefObject } from 'react';
 import { createPortal } from 'react-dom';
 import { TextInput } from './Field';
@@ -166,22 +166,41 @@ export function paintStructuralWarmUp(root: HTMLElement, frame: number): void {
   });
 }
 
+/** The generated RGBA drawing, the same on the shown canvas and on the one its picture is read from. */
+function drawPicture(pen: CanvasRenderingContext2D): void {
+  pen.fillStyle = 'rgba(60,74,90,0.72)';
+  pen.beginPath();
+  pen.ellipse(160, 90, 152, 82, 0, 0, Math.PI * 2);
+  pen.fill();
+}
+
+/**
+ * The generated drawing's picture (a PNG with see-through parts), made by WarmUp at its first render, before the
+ * warm-up is marked, as its own placeholder pictures are (alpha.27 warmread). Read back from the shown canvas inside
+ * the warm-up, it waited for every GPU job queued before it: 2.3–6.3 s with the operator page frozen, on CI's Mac
+ * (run 47037921660).
+ */
+export function makeStructurePicture(): string {
+  const c = document.createElement('canvas');
+  c.width = 320;
+  c.height = 180;
+  const pen = c.getContext('2d', { alpha: true, willReadFrequently: false });
+  if (!pen) return '';
+  drawPicture(pen);
+  return c.toDataURL('image/png');
+}
+
 /** Generated RGBA drawing, plus a separately covered window tile that exercises partial raster and resolve-load. */
-function Picture() {
+function Picture({ picture }: { picture: string }) {
   const canvas = useRef<HTMLCanvasElement>(null);
   const curves = useRef<HTMLCanvasElement>(null);
   const id = useId();
-  const [picture, setPicture] = useState('');
   const native = useRef<HTMLDivElement>(null);
   const emptyNative = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => {
     const pen = canvas.current?.getContext('2d', { alpha: true, willReadFrequently: false });
     if (!pen) return;
-    pen.fillStyle = 'rgba(60,74,90,0.72)';
-    pen.beginPath();
-    pen.ellipse(160, 90, 152, 82, 0, 0, Math.PI * 2);
-    pen.fill();
-    if (canvas.current) setPicture(canvas.current.toDataURL('image/png'));
+    drawPicture(pen);
   }, []);
   useLayoutEffect(() => {
     const target = curves.current;
@@ -525,15 +544,24 @@ function Sheet({ surface }: { surface: boolean }) {
 export function StructuralWarmUp({
   rootRef,
   chipless = false,
+  picture = '',
 }: {
   rootRef?: RefObject<HTMLDivElement | null>;
   /** Chromium draws without a graphics chip here, as Main told the page: nothing is drawn. */
   chipless?: boolean;
+  /** The drawing's picture, made before the warm-up (makeStructurePicture); without one, its tiles are left out. */
+  picture?: string;
 }) {
-  return chipless ? null : <StructuralDrawing rootRef={rootRef} />;
+  return chipless ? null : <StructuralDrawing rootRef={rootRef} picture={picture} />;
 }
 
-function StructuralDrawing({ rootRef }: { rootRef?: RefObject<HTMLDivElement | null> }) {
+function StructuralDrawing({
+  rootRef,
+  picture,
+}: {
+  rootRef?: RefObject<HTMLDivElement | null>;
+  picture: string;
+}) {
   const ownRoot = useRef<HTMLDivElement>(null);
   const root = rootRef ?? ownRoot;
   const grid = useRef<HTMLDivElement>(null);
@@ -648,7 +676,7 @@ function StructuralDrawing({ rootRef }: { rootRef?: RefObject<HTMLDivElement | n
             style={{ width: 224, height: 128 }}
           >
             <BookOpen size={28} aria-hidden="true" className="absolute top-0 -left-2" />
-            <Picture />
+            <Picture picture={picture} />
             <Search size={28} aria-hidden="true" className="absolute -right-2 bottom-0" />
           </div>
           <span
