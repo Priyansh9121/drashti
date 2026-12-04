@@ -119,6 +119,23 @@ export function readSweeps(
 
 /** The window each reading is taken over: 2048 samples (43 ms at 48 kHz), Hann. */
 const SIZE = 2048;
+
+/** Gain reference intervals (ms relative to the fade's start/end), shared with the scenario barrier. */
+export const GAIN_REFERENCE = { outFromMs: -1000, outToMs: -100, inFromMs: 100, inToMs: 500 } as const;
+/** The final reference window must also retain the right half of the 2048-sample analysis at 48 kHz. */
+export function fadeReferenceEnd(fade: { at: number; durationMs: number }): number {
+  return fade.at + fade.durationMs + GAIN_REFERENCE.inToMs + (SIZE / 2 / 48_000) * 1000;
+}
+
+/** The received audio must cover the reference before another scenario can replace the incoming sound. */
+export function recordedFadeReference(
+  recordedMs: number,
+  fade: { at: number; durationMs: number },
+  liveAskedAt: number,
+) {
+  const needsMs = fadeReferenceEnd(fade) - liveAskedAt;
+  return { recordedMs, needsMs, covered: Number.isFinite(recordedMs) && recordedMs >= needsMs };
+}
 let shape: Float64Array | null = null;
 function hann(): Float64Array {
   if (shape) return shape;
@@ -379,6 +396,8 @@ function quantile(values: readonly number[], share: number): number {
  * is fitted over that middle.
  */
 export interface HeardGains {
+  reference: { inFull: number; outFull: number; inSamples: number; outSamples: number };
+  referenceError: string | null;
   /** Windows of the fade's middle where its sounds were heard, of all the middle's. */
   heard: number;
   middle: number;
@@ -443,14 +462,57 @@ export function heardGains(readings: readonly Reading[], fade: FadeInput, firstS
   const outBand = bandOf('out'),
     inBand = bandOf('in');
   const level = (r: Reading, band: number) => r.bands[band]?.level ?? 0;
-  const median = (band: number, from: number, to: number) =>
-    quantile(
-      readings.filter((r) => engineAt(r) >= from && engineAt(r) < to).map((r) => level(r, band)),
-      0.5,
-    );
+  const referenceReadings = (from: number, to: number) =>
+    readings.filter((r) => engineAt(r) >= from && engineAt(r) < to);
   const end = fade.at + fade.durationMs;
-  const outFull = median(outBand, fade.at - 1000, fade.at - 100);
-  const inFull = median(inBand, end + 100, end + 500);
+  const outgoingReference = referenceReadings(
+    fade.at + GAIN_REFERENCE.outFromMs,
+    fade.at + GAIN_REFERENCE.outToMs,
+  );
+  const incomingReference = referenceReadings(end + GAIN_REFERENCE.inFromMs, end + GAIN_REFERENCE.inToMs);
+  const outFull = quantile(
+    outgoingReference.map((r) => level(r, outBand)),
+    0.5,
+  );
+  const inFull = quantile(
+    incomingReference.map((r) => level(r, inBand)),
+    0.5,
+  );
+  const reference = {
+    inFull,
+    outFull,
+    inSamples: incomingReference.length,
+    outSamples: outgoingReference.length,
+  };
+  const fadeReadings = referenceReadings(fade.at, end);
+  // A full-level reference cannot be near silence while the same band is plainly heard in the fade.
+  // FULL_SHARE already identifies a substantially audible window; this diagnoses invalid data, never accepts a miss.
+  const invalidReference = (full: number, band: number, count: number) =>
+    count === 0 ||
+    !Number.isFinite(full) ||
+    full <= 0 ||
+    full < FULL_SHARE * Math.max(0, ...fadeReadings.map((r) => level(r, band)));
+  const referenceError = invalidReference(inFull, inBand, reference.inSamples)
+    ? 'invalid incoming full-level reference'
+    : invalidReference(outFull, outBand, reference.outSamples)
+      ? 'invalid outgoing full-level reference'
+      : null;
+  if (referenceError)
+    return {
+      reference,
+      referenceError,
+      heard: 0,
+      middle: 0,
+      inRate: NaN,
+      outRate: NaN,
+      inLateMs: NaN,
+      outLateMs: NaN,
+      inStep: NaN,
+      outStep: NaN,
+      sumOff: NaN,
+      inFalls: NaN,
+      outRises: NaN,
+    };
   const windows = readings
     .filter((r) => engineAt(r) >= fade.at && engineAt(r) < end)
     .map((r) => ({
@@ -482,6 +544,8 @@ export function heardGains(readings: readonly Reading[], fade: FadeInput, firstS
     outRises = Math.max(outRises, (smoothOut[i] ?? 0) - (smoothOut[i - 5] ?? 0));
   }
   return {
+    reference,
+    referenceError,
     heard: middle.length,
     middle: windows.filter(inMiddle).length,
     inRate: fitIn.slope,
@@ -501,6 +565,7 @@ export function heardGains(readings: readonly Reading[], fade: FadeInput, firstS
 
 /** Each bound of HEARD_GAINS a fade's gains, as heard, miss (none: they follow the engine's fade). NaN misses. */
 export function heardGainsMisses(g: HeardGains): string[] {
+  if (g.referenceError) return [g.referenceError];
   const b = HEARD_GAINS;
   const share = (v: number) => String(Math.round(v * 1000) / 1000);
   const ms = (v: number) => String(Math.round(v));

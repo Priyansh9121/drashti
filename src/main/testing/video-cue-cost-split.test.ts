@@ -438,3 +438,15 @@ describe('S5 split in two: the single test’s every check in exactly one place 
     for (const bound of BOUNDS) expect(spec.split(bound), bound).toHaveLength(2);
   });
 });
+
+it('retains each scenario on received audio coverage before reset, without a fixed sleep or a timeout override', () => {
+  const from = spec.indexOf('const finishedAt = await finishFadeObservation(');
+  const barrier = spec.slice(from, spec.indexOf('actions.push(', from));
+  expect(from).toBeGreaterThan(0);
+  expect(barrier).toContain('await expect');
+  expect(barrier).toContain('recordedFadeReference(');
+  expect(barrier).toContain('readFlv(received).audioDurationMs');
+  expect(barrier).toContain('Date.now() >= liveAskedAt + coverage.needsMs');
+  expect(barrier).toContain('.toMatchObject({ covered: true })');
+  expect(barrier).not.toMatch(/letTimePass|setTimeout|timeout:/u);
+});

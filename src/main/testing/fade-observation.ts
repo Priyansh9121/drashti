@@ -1,20 +1,21 @@
+import { fadeReferenceEnd } from '../../../tests/e2e/sweep-position';
 import { CROSSFADE_GO_LEAD_MS } from '../../shared/video-cue';
 
-/** Finish observing an actual engine fade before the next scenario changes its pictures or sounds. */
+/** Retain the fade and its reference. `wait` must poll recording coverage, including when wall time is already past. */
 export async function finishFadeObservation(
   fade: { at: number; durationMs: number },
   now: () => number,
   wait: (ms: number) => Promise<void>,
 ): Promise<number> {
-  const end = fade.at + fade.durationMs;
+  const end = fadeReferenceEnd(fade);
   if (!Number.isFinite(end) || !Number.isFinite(fade.at) || !(fade.durationMs > 0))
     throw new Error('No complete crossfade window to observe');
   const remaining = end - now();
   if (!Number.isFinite(remaining)) throw new Error('No observation clock');
-  if (remaining > 0) await wait(Math.ceil(remaining));
+  await wait(Math.max(0, Math.ceil(remaining)));
   const finishedAt = now();
   if (!Number.isFinite(finishedAt) || finishedAt < end)
-    throw new Error('The observation ended before the actual crossfade');
+    throw new Error('The observation ended before the actual crossfade reference');
   return finishedAt;
 }
 

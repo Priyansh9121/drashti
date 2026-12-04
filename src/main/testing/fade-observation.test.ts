@@ -1,6 +1,10 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { CROSSFADE_GO_LEAD_MS } from '../../shared/video-cue';
-import { HEARD_SETTLED_FROM_MS } from '../../../tests/e2e/sweep-position';
+import {
+  fadeReferenceEnd,
+  recordedFadeReference,
+  HEARD_SETTLED_FROM_MS,
+} from '../../../tests/e2e/sweep-position';
 import {
   automaticCueNotReady,
   finishFadeObservation,
@@ -30,7 +34,7 @@ it('keeps the first scenario intact through a fade whose engine lead outlasts th
   const nextScenario = finish.then(() => {
     scenario = 'next scenario';
   });
-  await vi.advanceTimersByTimeAsync(599);
+  await vi.advanceTimersByTimeAsync(1121);
   expect(scenario).toBe('crossfade');
   await vi.advanceTimersByTimeAsync(1);
   await nextScenario;
@@ -41,10 +45,10 @@ it('keeps the first scenario intact through a fade whose engine lead outlasts th
   ).toBe(true);
 });
 
-it('does not add a wait when the actual fade already ended while the native sample was collected', async () => {
+it('checks recording coverage even when wall time already passed the reference', async () => {
   const wait = vi.fn();
-  expect(await finishFadeObservation({ at: 1000, durationMs: 2000 }, () => 3100, wait)).toBe(3100);
-  expect(wait).not.toHaveBeenCalled();
+  expect(await finishFadeObservation({ at: 1000, durationMs: 2000 }, () => 4000, wait)).toBe(4000);
+  expect(wait).toHaveBeenCalledWith(0);
 });
 
 it('fails closed if an observation wait ends early or has no real engine window', async () => {
@@ -225,7 +229,41 @@ it('retains the scenario through the incoming reference and the spectral half-wi
   const finished = await finishFadeObservation(
     { at: 1000, durationMs: 2000 },
     () => now,
-    async (ms) => { now += ms; },
+    async (ms) => {
+      now += ms;
+    },
   );
-  expect(finished, 'the next reset must preserve the reference through end+500 and 1024 samples').toBeGreaterThanOrEqual(3000 + 500 + 1024 / 48);
+  expect(
+    finished,
+    'the next reset must preserve the reference through end+500 and 1024 samples',
+  ).toBeGreaterThanOrEqual(3000 + 500 + 1024 / 48);
+});
+
+it('a lagging recording blocks reset after wall time passed, and passes only when audio covers the shared reference', async () => {
+  const fade = { at: 1000, durationMs: 2000 };
+  let audioMs = 2000;
+  let reset = false;
+  let release: (() => void) | undefined;
+  const finish = finishFadeObservation(
+    fade,
+    () => 5000,
+    async () => {
+      if (!recordedFadeReference(audioMs, fade, 500).covered)
+        await new Promise<void>((resolve) => {
+          release = resolve;
+        });
+    },
+  ).then(() => {
+    reset = true;
+  });
+  await Promise.resolve();
+  expect(reset).toBe(false);
+  expect(recordedFadeReference(audioMs, fade, 500).covered).toBe(false);
+  audioMs = fadeReferenceEnd(fade) - 500;
+  expect(recordedFadeReference(audioMs - 0.01, fade, 500).covered).toBe(false);
+  expect(recordedFadeReference(audioMs, fade, 500).covered).toBe(true);
+  release?.();
+  await finish;
+  expect(reset).toBe(true);
+  expect(recordedFadeReference(NaN, fade, 500).covered).toBe(false);
 });

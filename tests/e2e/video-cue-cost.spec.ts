@@ -14,6 +14,7 @@ import {
   heardGains,
   heardGainsMisses,
   readSweeps,
+  recordedFadeReference,
   type FadeInput,
   type FadeSound,
 } from './sweep-position';
@@ -990,11 +991,26 @@ async function streamCost(kind: 'cue' | 'crossfade'): Promise<void> {
           ).toBeNull();
           const observed = fadeClocks.at(-1)?.fade;
           if (!observed) throw new Error('No actual engine crossfade to observe');
-          // The 2300ms sample began before Next; its engine lead can leave 300–700ms of the 2s fade still to run.
-          // Resetting the next scenario there replaces both sounds and creates new seeking pictures inside this fade.
-          const finishedAt = await finishFadeObservation(observed, Date.now, (ms) =>
-            letTimePass(stream, ms, 'observe the entire actual crossfade before the next scenario resets it'),
-          );
+          // A fast runner can finish at the fade end: keep the same sound until the recording also holds its
+          // incoming full-level reference and the analysis half-window. Poll a condition, never sleep a fixed tail.
+          const finishedAt = await finishFadeObservation(observed, Date.now, async () => {
+            await expect
+              .poll(
+                () => {
+                  const coverage = recordedFadeReference(
+                    existsSync(received) ? readFlv(received).audioDurationMs : 0,
+                    observed,
+                    liveAskedAt,
+                  );
+                  return {
+                    ...coverage,
+                    covered: coverage.covered && Date.now() >= liveAskedAt + coverage.needsMs,
+                  };
+                },
+                { message: 'before scenario reset, the recording holds the incoming full-level reference' },
+              )
+              .toMatchObject({ covered: true });
+          });
           actions.push({
             at: finishedAt,
             round,
@@ -1128,6 +1144,12 @@ async function streamCost(kind: 'cue' | 'crossfade'): Promise<void> {
             rate: s.rate,
             seeking: s.seeking,
             lead: s.lead,
+            sampledAt: s.t,
+            pageSeconds: s.at,
+            durationMs: s.duration * 1000,
+            clock: role === 'out' ? fade.from : to,
+            expectedMs: playbackPosition(role === 'out' ? fade.from : to, s.duration, s.t) * 1000,
+            heardMs: s.at * 1000 - s.lead,
           })),
       }));
     });

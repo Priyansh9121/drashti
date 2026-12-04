@@ -173,6 +173,8 @@ export interface FlvSummary {
   keyframeTimes: number[];
   /** AAC frames, and the sample rate and channels from its set-up. */
   audioFrames: number;
+  /** Timestamp of the last complete raw AAC packet; video alone cannot prove sound coverage. */
+  audioDurationMs: number;
   aacSampleRate: number | null;
   aacChannels: number | null;
   durationMs: number;
@@ -187,6 +189,7 @@ export function readFlv(file: string): FlvSummary {
     videoFrames: 0,
     keyframeTimes: [],
     audioFrames: 0,
+    audioDurationMs: 0,
     aacSampleRate: null,
     aacChannels: null,
     durationMs: 0,
@@ -215,7 +218,10 @@ export function readFlv(file: string): FlvSummary {
         const config = b.readUInt16BE(data + 2);
         out.aacSampleRate = AAC_RATES[(config >> 7) & 0x0f] ?? null;
         out.aacChannels = (config >> 3) & 0x0f;
-      } else if (format === 10) out.audioFrames++;
+      } else if (format === 10 && aacType === 1) {
+        out.audioFrames++;
+        out.audioDurationMs = Math.max(out.audioDurationMs, time);
+      }
     }
     out.durationMs = Math.max(out.durationMs, time);
     at = data + size + 4;
