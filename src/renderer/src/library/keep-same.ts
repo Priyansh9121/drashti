@@ -29,6 +29,16 @@ export function keepSame<T>(prev: T, next: T): T {
   return next;
 }
 
+/**
+ * A key of `o`'s own (U25): plain assignment of "__proto__" sets the object's prototype instead, so that key alone is
+ * defined. Every other key is assigned as before (the usual read builds nothing, and a copy stays as quick).
+ */
+function put(o: Plain, key: string, value: unknown): void {
+  if (key === '__proto__')
+    Object.defineProperty(o, key, { value, enumerable: true, writable: true, configurable: true });
+  else o[key] = value;
+}
+
 function keepArray(prev: readonly unknown[], next: readonly unknown[]): readonly unknown[] {
   // Another length is never the same: its copy starts at once.
   let out: unknown[] | undefined = prev.length === next.length ? undefined : [];
@@ -51,12 +61,12 @@ function keepObject(prev: Plain, next: Plain): Plain {
   for (const key of keys) {
     const had = Object.hasOwn(prev, key);
     const kept = had ? keepSame(prev[key], next[key]) : next[key];
-    if (out) out[key] = kept;
+    if (out) put(out, key, kept);
     else if (!had || kept !== prev[key]) {
       // Every key before this one was prev's own and the same: in next's order.
       out = {};
-      for (const before of keys.slice(0, j)) out[before] = prev[before];
-      out[key] = kept;
+      for (const before of keys.slice(0, j)) put(out, before, prev[before]);
+      put(out, key, kept);
     }
     j++;
   }
@@ -64,7 +74,7 @@ function keepObject(prev: Plain, next: Plain): Plain {
   // Each of next's keys is prev's, the same: prev, unless prev has keys next has not.
   if (Object.keys(prev).length === keys.length) return prev;
   const fewer: Plain = {};
-  for (const key of keys) fewer[key] = prev[key];
+  for (const key of keys) put(fewer, key, prev[key]);
   return fewer;
 }
 
