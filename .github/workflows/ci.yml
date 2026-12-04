@@ -65,6 +65,8 @@ jobs:
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: 22
+      - name: Log the runner CPU (no identity)
+        run: node scripts/ci-hardware.mjs
       # The pinned gitleaks finds a planted token and prints it redacted, then the real scan.
       - run: node scripts/secret-scan.mjs --self-check
       - run: node scripts/secret-scan.mjs
@@ -81,6 +83,8 @@ jobs:
         with:
           node-version: 22
           cache: pnpm
+      - name: Log the runner CPU (no identity)
+        run: node scripts/ci-hardware.mjs
       - run: pnpm install --frozen-lockfile
       - run: pnpm typecheck
       - run: pnpm lint
@@ -165,6 +169,8 @@ jobs:
         with:
           node-version: 22
           cache: pnpm
+      - name: Log the runner CPU (no identity)
+        run: node scripts/ci-hardware.mjs
       - run: pnpm install --frozen-lockfile
       # The FFmpeg Drashti bundles: pinned builds, checked against their SHA-256 (never in git).
       - name: Cache FFmpeg, yt-dlp, Deno and Whisper downloads
@@ -378,8 +384,11 @@ jobs:
           '@
           $flag = $null
           $job = $null
+          # Type only, as every other catch here: a parse error's message quotes script text, and anything else that
+          # reaches this catch could carry a path. (Calling Redact here would not do: a parse error leaves it undefined,
+          # and a failure inside this catch would fail the step before pnpm test runs.)
           try { . ([scriptblock]::Create($samplerStart)) } catch {
-            "sampler: not started ($($_.Exception.GetType().Name): $("$($_.Exception.Message)".Split([char]10)[0]))"
+            "sampler: not started ($($_.Exception.GetType().Name))"
           }
           pnpm test
           $code = $LASTEXITCODE
@@ -718,6 +727,8 @@ jobs:
         with:
           node-version: 22
           cache: pnpm
+      - name: Log the runner CPU (no identity)
+        run: node scripts/ci-hardware.mjs
       - run: pnpm install --frozen-lockfile
       - name: Cache FFmpeg, yt-dlp and Deno downloads
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
@@ -840,6 +851,8 @@ jobs:
         with:
           node-version: 22
           cache: pnpm
+      - name: Log the runner CPU (no identity)
+        run: node scripts/ci-hardware.mjs
       - run: pnpm install --frozen-lockfile
       - name: Cache FFmpeg, yt-dlp and Deno downloads
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
