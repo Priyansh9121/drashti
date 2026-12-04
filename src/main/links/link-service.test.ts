@@ -1693,6 +1693,34 @@ describe('a download Drashti closes while its file is marked (partclose)', () =>
     expect(existsSync(h.record), 'the record after the quit').toBe(false);
   });
 
+  it('keeps no record of a folder’s zip once its mark, in flight at the close, has settled', async () => {
+    let release = (): void => undefined;
+    const marked: string[] = [];
+    const h = await harness({
+      markFromInternet: (file) => {
+        marked.push(file);
+        return new Promise((resolve) => {
+          release = () => resolve(true);
+        });
+      },
+    });
+    h.service.look('dropbox', FOLDER_LINK);
+    await until(() => h.service.view().phase === 'looked');
+    h.service.download();
+    await until(() => marked.length === 1 || h.service.view().phase === 'done').catch(() => undefined);
+    expect(marked, 'the zip is marked').toHaveLength(1);
+    const zip = marked[0] ?? '';
+    h.service.close();
+    expect(recorded(h.record, zip), 'the zip in the record after the close').toBe(true);
+    // On NTFS, writing the mark's stream on a file removed meanwhile makes the file anew (empty).
+    writeFileSync(zip, '');
+    release();
+    await until(() => !existsSync(zip) && !recorded(h.record, zip)).catch(() => undefined);
+    expect(existsSync(zip), 'the zip the mark made anew').toBe(false);
+    expect(recorded(h.record, zip), 'the zip in the record once its mark has settled').toBe(false);
+    expect(readdirSync(h.folder)).toEqual([]);
+  });
+
   it('saves a later download as before once links were closed (the access stop keeps Drashti running)', async () => {
     const h = await harness();
     h.service.close();
