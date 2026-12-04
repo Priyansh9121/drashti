@@ -13,7 +13,8 @@ interface Exit {
   bounded: boolean;
   /** The pace its leaving copy takes (motion.ts's leave): 'sheet' for a sheet a fold's fade carries out (the Library). */
   pace: string | null;
-  timings: { ms: number; delay: number; easing: string }[];
+  /** Each animation in the copy's root: its time, and which one on what (a failure names it; CI's log is all we read). */
+  timings: { ms: number; delay: number; easing: string; name: string; on: string }[];
   stopped?: boolean;
 }
 type ExitWindow = typeof globalThis & { surfaceExits: Exit[] };
@@ -30,6 +31,20 @@ async function watchExits(win: Page, stopNextPop = false): Promise<void> {
     Element.prototype.attachShadow = function (this: Element, init: ShadowRootInit) {
       const root = attach.call(this, init);
       let recorded = false;
+      /** An element as a failure names it: its tag, the copy's kind and test id, and its classes. */
+      const named = (el: Element) => {
+        const kind = el.getAttribute('data-leaving');
+        const testId = el.getAttribute('data-copy-testid');
+        const classes = [...el.classList].join('.');
+        return [
+          el.localName,
+          kind === null ? '' : `[data-leaving=${kind}]`,
+          testId === null ? '' : `[data-copy-testid=${testId}]`,
+          classes === '' ? '' : `.${classes}`,
+        ]
+          .join('')
+          .slice(0, 160);
+      };
       // Read the exit once leave() has built it, not at its first frame: a slow runner can draw no frame before the
       // exit's own fallback timer removes the copy, and the record must not depend on frame timing.
       queueMicrotask(() => {
@@ -58,6 +73,13 @@ async function watchExits(win: Page, stopNextPop = false): Promise<void> {
               ms: Number(timing?.duration ?? 0),
               delay: timing?.delay ?? 0,
               easing: target ? getComputedStyle(target).animationTimingFunction : '',
+              name:
+                a instanceof CSSAnimation
+                  ? a.animationName
+                  : a instanceof CSSTransition
+                    ? `transition ${a.transitionProperty}`
+                    : a.id || 'scripted',
+              on: target ? named(target) : '',
             };
           }),
         };
@@ -100,10 +122,12 @@ function safeExit(record: Exit): void {
   expect(record.hidden).toBe('true');
   expect(record.timings.length).toBeGreaterThan(0);
   for (const timing of record.timings) {
-    expect(timing.ms).toBeGreaterThan(0);
-    expect(timing.ms).toBeLessThanOrEqual(120);
-    expect(timing.delay).toBe(0);
-    expect(timing.easing).toBe('cubic-bezier(0.32, 0, 0.67, 0)');
+    // Which surface's exit, which animation, on what: gate3's Mac run said only 150 > 120.
+    const what = `${record.surface} ${timing.name} on ${timing.on}`;
+    expect(timing.ms, what).toBeGreaterThan(0);
+    expect(timing.ms, what).toBeLessThanOrEqual(120);
+    expect(timing.delay, what).toBe(0);
+    expect(timing.easing, what).toBe('cubic-bezier(0.32, 0, 0.67, 0)');
   }
 }
 
