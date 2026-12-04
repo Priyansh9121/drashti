@@ -206,8 +206,9 @@ export class LinkService {
   private part: string | null = null;
   private readonly temps = new Set<string>();
   /**
-   * Part-files whose Windows mark is in flight (partclose): close() keeps them in the record, as the mark's stream
-   * can make a file removed meanwhile anew (NTFS), and the next start then removes it.
+   * Part-files whose Windows mark is in flight (partclose): a stop or a close keeps them in the record until the mark
+   * has settled, as the mark's stream can make a file removed meanwhile anew (NTFS); after a quit, the next start
+   * removes it.
    */
   private readonly marking = new Set<string>();
   /**
@@ -376,7 +377,8 @@ export class LinkService {
     for (const path of paths) {
       try {
         await rm(path, { recursive: true, force: true });
-        this.temps.delete(path);
+        // Its mark still in flight can make it anew (NTFS): the record keeps it until the mark has settled (partclose).
+        if (!this.marking.has(path)) this.temps.delete(path);
       } catch {
         // Keep it in the record for the next start (Windows may still hold the file).
       }
@@ -1071,6 +1073,7 @@ export class LinkService {
     const look = this.state.look;
     if (!work || !look) return;
     this.beginSaving();
+    const closes = this.closes;
     const folder = this.state.folder;
     const ext = m.file.toLowerCase().endsWith('.mp3') ? 'mp3' : 'mp4';
     try {
@@ -1081,6 +1084,12 @@ export class LinkService {
         tracks.map(captionSuffix),
       );
       await this.mark(m.file);
+      // Links closed meanwhile (partclose), as for a file link's: the video takes no name and nothing is imported or
+      // said. The name claimed for it goes; its work folder went with the close.
+      if (this.closes !== closes) {
+        await rm(target, { force: true }).catch(() => undefined);
+        return;
+      }
       await rename(m.file, target);
       if (tracks.length && look.video && this.checked) {
         const matches = (a: (typeof tracks)[number], b: (typeof tracks)[number]) =>
