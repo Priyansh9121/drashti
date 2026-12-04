@@ -165,7 +165,9 @@ describe('diagnostics', () => {
     expect(text).toContain('2026-09-29T09:59:00.000Z the GPU process crashed (code 11)');
     expect(text).toContain('== Crash files (kept on this computer, the newest 5) ==');
     expect(text).toContain('placeholder-dump.dmp: 2.0 KB, written 2026-09-29T09:59:00.000Z');
-    expect(text).toContain('Not included: they can hold words from slides.');
+    expect(text).toContain(
+      'Not included: they can hold anything Drashti had open, such as slide words, stream keys or Wi-Fi details.',
+    );
     // Left out: the file alone, as before.
     const unticked = saveDiagnostics(dir, { ...input, crashFiles: { files: [dump], included: false } });
     expect(unticked).toBe(join(dir, 'Drashti diagnostics 2026-09-29 10-05.txt'));
