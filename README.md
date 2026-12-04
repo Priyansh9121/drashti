@@ -1025,3 +1025,5 @@ In Pro Mode, Cmd+Enter on a Mac or Ctrl+Enter on Windows does what Go does, but 
 In Pro Mode, right-click a video and choose **Cue**. It loads paused at its first start point without changing LIVE. The cue card in LIVE says **Cue ready** once the playing pages have its first frame. **Go** starts that same loaded video at one shared moment; **Cancel** removes the cue. A page that reloads must get ready again. A manual cue comes back paused after an unexpected restart.
 
 An open playlist’s **⋯ → Crossfade…** keeps a length of 0–10 seconds; 0 is off. A video with **When it ends → Next item** blends into the following video in its playing order, including Shuffle and Repeat all. The overlap is at most half the shorter video, so only two videos play at once. Both pictures and sounds follow the same clock. If the next video cannot get ready, the current picture holds and LIVE explains what to do. Cancelling that cue holds the current video at its end until you press Next. Original files stay unchanged.
+
+A 4K video whose format this computer plays without the graphics chip’s help can get a lighter copy while idle.
