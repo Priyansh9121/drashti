@@ -1088,6 +1088,7 @@ export class LinkService {
       // said. The name claimed for it goes; its work folder went with the close.
       if (this.closes !== closes) {
         await rm(target, { force: true }).catch(() => undefined);
+        this.closedMidSave();
         return;
       }
       await rename(m.file, target);
@@ -1223,6 +1224,7 @@ export class LinkService {
       if (this.closes !== closes) {
         await rm(target, { force: true }).catch(() => undefined);
         await this.dropPart(part);
+        this.closedMidSave();
         return;
       }
       await rename(part, target);
@@ -1254,6 +1256,20 @@ export class LinkService {
     } finally {
       this.marking.delete(file);
     }
+  }
+
+  /**
+   * Links closed while a download was being saved (partclose, reviewer27 SHOULD-1): it ended and nothing of it was
+   * kept, so Links says so as after a Stop, rather than staying 'importing' with Stop refused until a quit.
+   */
+  private closedMidSave(): void {
+    this.set({
+      phase: 'stopped',
+      waitingFor: null,
+      progress: null,
+      message: 'Stopped. Nothing was kept.',
+      retryable: false,
+    });
   }
 
   /**
