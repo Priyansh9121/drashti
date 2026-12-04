@@ -76,6 +76,20 @@ async function preparedOrderingPage(w: World): Promise<PreparedSourcePage> {
   };
 }
 
+/** A failed/finished preparation must report its phase rather than orphan the readiness promise. */
+async function initialPdfPages(
+  first: Promise<number[]>,
+  controller: Pick<SlidesIpcController, 'drainSourcePreparation'>,
+): Promise<number[]> {
+  const phase = await Promise.race([
+    first.then((ordered) => ({ kind: 'initial-pages' as const, ordered })),
+    controller.drainSourcePreparation().then(() => ({ kind: 'preparation-ended' as const })),
+  ]);
+  expect(phase.kind, 'PDF readiness phase: preparation ended before initial pages').toBe('initial-pages');
+  if (phase.kind !== 'initial-pages') throw new Error('Missing initial PDF pages.');
+  return phase.ordered;
+}
+
 function register(
   w: World,
   presentations: PresentationRepo,
@@ -450,9 +464,6 @@ describe('imported editor provenance and legacy safety', () => {
             onPdfPage?: (index: number, page?: PreparedSourcePage) => Promise<void>;
           },
         ) => {
-          const result = await nativeSourceReader({ ...request, sourcePages: [0] });
-          if (!result.ok || !result.pages[0]) throw new Error('Missing prepared PDF fixture page.');
-          const sample = result.pages[0];
           const pages = request.sourcePages.map((sourceIndex) => ({ ...sample, sourceIndex }));
           for (const page of pages.slice(0, 3)) await request.onPdfPage?.(page.sourceIndex, page);
           initialPages(request.sourcePages);
@@ -474,7 +485,9 @@ describe('imported editor provenance and legacy safety', () => {
         { requestId, slideId },
       );
       opening = Promise.resolve(opened as Opened | Promise<Opened>);
-      const ordered = await first;
+      expect(controller, 'registered PDF preparation controller').toBeDefined();
+      if (!controller) throw new Error('Missing PDF preparation controller.');
+      const ordered = await initialPdfPages(first, controller);
       const result = await Promise.race([
         opening,
         new Promise<null>((resolve) => setImmediate(() => resolve(null))),
@@ -510,6 +523,53 @@ describe('imported editor provenance and legacy safety', () => {
       await opening;
       await controller?.drainSourcePreparation();
       nativeReaderSpy.mockRestore();
+      w.clean();
+    }
+  });
+
+  it('reports the readiness phase when a PDF reader ends without initial page callbacks', async () => {
+    const w = originalWorld();
+    let controller: SlidesIpcController | undefined;
+    let opening: Promise<unknown> | undefined;
+    try {
+      const { id } = await w.importPdf({
+        drawPdf: async (file, dir) => {
+          const drawn = await w.drawPdf(file, dir);
+          const picture = drawn.pages[0];
+          if (!picture) throw new Error('Missing generated PDF picture.');
+          return { ...drawn, total: 5, pages: [0, 1, 2, 3, 4].map((index) => ({ ...picture, index })) };
+        },
+      });
+      const presentations = new PresentationRepo(w.db);
+      const reader = vi.fn<SourceReader>(async ({ sourcePages }) => ({
+        ok: true,
+        total: 5,
+        pages: [],
+        failed: [...sourcePages],
+      }));
+      register(w, presentations, reader, (registered) => {
+        controller = registered;
+      });
+      const slideId = presentations.content(id)?.slides[3]?.id;
+      if (!slideId || !controller) throw new Error('Missing generated PDF readiness case.');
+      opening = Promise.resolve(
+        handlers.get(IPC.library.slidesForEdit)?.(
+          { sender: { send: vi.fn(), isDestroyed: () => false } },
+          id,
+          { requestId: randomUUID(), slideId },
+        ),
+      );
+      await expect(initialPdfPages(new Promise<number[]>(() => undefined), controller)).rejects.toMatchObject(
+        {
+          name: 'AssertionError',
+          message: expect.stringContaining('PDF readiness phase: preparation ended before initial pages'),
+        },
+      );
+      expect(reader).toHaveBeenCalledTimes(1);
+      expect(await opening).toMatchObject({ ok: true });
+    } finally {
+      await opening;
+      await controller?.drainSourcePreparation();
       w.clean();
     }
   });

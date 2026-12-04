@@ -1,5 +1,6 @@
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
+import { createRequire } from 'node:module';
 import { join } from 'node:path';
 import ts from 'typescript';
 import { afterEach, expect, it } from 'vitest';
@@ -7,6 +8,8 @@ import { readEditablePptx } from '../deck/editable-pptx';
 import { editablePptxFixture, slideXml, wordsShape } from './editable-pptx-fixture';
 import { nativeSourceReader } from './native-source-reader';
 
+const require = createRequire(import.meta.url);
+const canvasLoadedAtCollection = Boolean(require.cache[require.resolve('@napi-rs/canvas')]);
 const roots: string[] = [];
 afterEach(() => {
   for (const root of roots.splice(0)) rmSync(root, { recursive: true, force: true });
@@ -50,7 +53,15 @@ it('loads PDF.js and its native canvas dependency during module collection', () 
   const pdfModules = ['pdfjs-dist/legacy/build/pdf.mjs', 'pdfjs-dist/legacy/build/pdf.worker.mjs'];
   const deferred: string[] = [];
   const visit = (node: ts.Node): void => {
-    if (ts.isCallExpression(node) && node.expression.kind === ts.SyntaxKind.ImportKeyword) {
+    if (
+      ts.isCallExpression(node) &&
+      (node.expression.kind === ts.SyntaxKind.ImportKeyword ||
+        (ts.isIdentifier(node.expression) &&
+          node.expression.text === 'require' &&
+          node.arguments.some(
+            (arg) => ts.isStringLiteral(arg) && /pdfjs-dist|@napi-rs\/canvas/u.test(arg.text),
+          )))
+    ) {
       deferred.push(node.getText(source));
     }
     ts.forEachChild(node, visit);
@@ -63,4 +74,5 @@ it('loads PDF.js and its native canvas dependency during module collection', () 
       : [],
   );
   expect(imports).toEqual(expect.arrayContaining(pdfModules));
+  expect(canvasLoadedAtCollection, 'PDF.js must load its native canvas before any test runs').toBe(true);
 });

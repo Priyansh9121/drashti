@@ -1,4 +1,6 @@
 import { nodePdfAssets } from './pdfjs-assets';
+import * as pdfjs from 'pdfjs-dist/legacy/build/pdf.mjs';
+import * as pdfWorker from 'pdfjs-dist/legacy/build/pdf.worker.mjs';
 // Reads the actual retained source and runs the same extraction cores; no known-word lookup or fake elements.
 import { randomUUID } from 'node:crypto';
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
@@ -12,6 +14,10 @@ import { readEditableWithTiming } from '../../documents/pptx-source-timing';
 import { MEDIA_REF } from '../model';
 
 const require = createRequire(import.meta.url);
+// PDF.js loads Node canvas (including its font discovery) once. Collection owns that cold work,
+// along with the fake worker, rather than the first PDF test's timer. Production uses the DOM reader.
+(globalThis as { pdfjsWorker?: unknown }).pdfjsWorker = pdfWorker;
+const pdfAssets = nodePdfAssets(dirname(require.resolve('pdfjs-dist/package.json')));
 export const nativeSourceReader: SourceReader = async (request) => {
   const isAborted = (): boolean => request.signal.aborted;
   if (isAborted() || !(await request.checkpoint())) return { ok: false, message: 'Cancelled.' };
@@ -68,16 +74,12 @@ export const nativeSourceReader: SourceReader = async (request) => {
     };
   }
   // Uses the installed Node canvas only in unit tests. Production PDF uses bundled DOM renderer/data.
-  const pdfjs = await import('pdfjs-dist/legacy/build/pdf.mjs');
-  const pdfWorker = await import('pdfjs-dist/legacy/build/pdf.worker.mjs');
-  (globalThis as { pdfjsWorker?: unknown }).pdfjsWorker = pdfWorker;
-  const assets = dirname(require.resolve('pdfjs-dist/package.json'));
   const loading = pdfjs.getDocument({
     data: new Uint8Array(await readFile(request.file)),
     useWorkerFetch: false,
     useSystemFonts: false,
     disableFontFace: false,
-    ...nodePdfAssets(assets),
+    ...pdfAssets,
   });
   try {
     const pdf = await loading.promise;
