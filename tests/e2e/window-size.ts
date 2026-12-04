@@ -42,3 +42,35 @@ export async function liveColumnToTop(live: Locator): Promise<void> {
       part.scrollTop = 0;
   });
 }
+
+/**
+ * How much of `part`'s own box is cut off where it is now (CSS pixels, down and across): by the window and by every
+ * box around it that clips what overflows it, each to the room inside its border and any scrollbar of its own (its
+ * client box). What overflows `part` itself is not counted, only its own box. Its box is given too.
+ */
+export async function cutOff(
+  part: Locator,
+): Promise<{ height: number; width: number; box: { width: number; height: number } }> {
+  return part.evaluate((node) => {
+    const own = node.getBoundingClientRect();
+    let [top, left, bottom, right] = [0, 0, window.innerHeight, window.innerWidth];
+    for (let up = node.parentElement; up; up = up.parentElement) {
+      const style = getComputedStyle(up);
+      if (style.overflowX === 'visible' && style.overflowY === 'visible') continue;
+      const room = up.getBoundingClientRect();
+      top = Math.max(top, room.top + up.clientTop);
+      left = Math.max(left, room.left + up.clientLeft);
+      bottom = Math.min(bottom, room.top + up.clientTop + up.clientHeight);
+      right = Math.min(right, room.left + up.clientLeft + up.clientWidth);
+    }
+    const seen = {
+      height: Math.max(0, Math.min(own.bottom, bottom) - Math.max(own.top, top)),
+      width: Math.max(0, Math.min(own.right, right) - Math.max(own.left, left)),
+    };
+    return {
+      height: own.height - seen.height,
+      width: own.width - seen.width,
+      box: { width: own.width, height: own.height },
+    };
+  });
+}
