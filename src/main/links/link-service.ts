@@ -1089,6 +1089,7 @@ export class LinkService {
           learning: { folder: learning, create: !this.explicitCaptionsFolder },
           freeBytes: (path) =>
             this.deps.freeBytesAsync?.(path) ?? statfs(path).then((space) => space.bavail * space.bsize),
+          mark: (file) => this.mark(file),
         }).catch(() => ({
           files: [],
           failed: tracks.map(
@@ -1158,6 +1159,14 @@ export class LinkService {
     if (!checked || !part || !look) return;
     const folder = this.state.folder;
     if (checked.shape === 'folder') {
+      // Windows' mark of a file from the internet on the zip too, before it is unpacked (U19), as on a file link's
+      // before it takes its name; the unpack marks each file it makes (unzip.ts). Stopped meanwhile (a folder can be
+      // until it is unpacked): nothing more of it, and its zip goes again, as the mark's stream can make it anew.
+      await this.mark(part);
+      if (this.part !== part || this.worker === null) {
+        await rm(part, { force: true }).catch(() => undefined);
+        return;
+      }
       // The zip is unpacked by the download process too (it waits while on air, as the download does).
       this.job = 'unpack';
       this.set({ phase: this.held ? 'waiting' : 'unpacking' });

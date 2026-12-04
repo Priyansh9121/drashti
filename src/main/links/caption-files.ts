@@ -23,6 +23,8 @@ export async function saveCaptions(input: {
   link: string;
   learning: { folder: string; create: boolean };
   freeBytes(folder: string): Promise<number>;
+  /** Windows' mark of a file from the internet (U19; zone.ts): each caption before it takes its name, and each copy. */
+  mark(file: string): Promise<unknown>;
 }): Promise<LinkSavedCaptions> {
   const result: LinkSavedCaptions = { files: [], failed: [], learningSkipped: false, learningFolder: null };
   const failed = (track: LinkCaptionTrack) =>
@@ -38,6 +40,7 @@ export async function saveCaptions(input: {
       const handle = await open(target, 'wx');
       claimed = true;
       await handle.close();
+      await input.mark(track.file);
       await rename(track.file, target);
       result.files.push(target);
       saved.push({ file: basename(target), language: track.language, kind: track.kind });
@@ -75,12 +78,11 @@ export async function saveCaptions(input: {
     const stem = cutText(mediaName, mediaName.length - extname(mediaName).length);
     // The already safe media stem and a fixed video id fit within a 255-byte component.
     learning = await claimFolder(base, `${stem} [${id}]`);
-    for (const file of saved)
-      await copyFile(
-        join(dirname(input.media), file.file),
-        join(learning, file.file),
-        constants.COPYFILE_EXCL,
-      );
+    for (const file of saved) {
+      const copy = join(learning, file.file);
+      await copyFile(join(dirname(input.media), file.file), copy, constants.COPYFILE_EXCL);
+      await input.mark(copy);
+    }
     await writeFile(join(learning, 'captions.json'), manifest, { flag: 'wx' });
     result.learningFolder = learning;
   } catch {
