@@ -449,6 +449,8 @@ async function streamCost(kind: 'cue' | 'crossfade'): Promise<void> {
     receiver = rtmpListener(ffmpeg, port, received);
     const closed = new Promise<void>((resolve) => receiver?.once('close', () => resolve()));
     await setUpStream(app, win, port, dir, false);
+    // Conservative recording epoch: it cannot start before this go-live ask.
+    const liveAskedAt = Date.now();
     await win.evaluate(async () => {
       const d = (globalThis as PageGlobals).drashti;
       const all = await d.stream.profiles(),

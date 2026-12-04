@@ -2,7 +2,7 @@ import { afterEach, expect, it } from 'vitest';
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { readFlv } from '../../../tests/e2e/stream-helpers';
+import { readFlv } from '../../../tests/e2e/stream-flv';
 
 const roots: string[] = [];
 afterEach(() => {

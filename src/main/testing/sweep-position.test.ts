@@ -454,10 +454,13 @@ describe('the cost fixture’s outgoing has room to settle, its sweep read to it
 describe('pcmobs two-fade reference lifetime', () => {
   // A healthy ramp followed by another scenario at end+6 ms, as on the first Mac execution.
   function fixture(resetAfterMs: number) {
-    const fades = [fade(), { ...fade(), at: FADE_AT + 5000, askedAt: FADE_AT + 4000 }];
+    const fades: [FadeInput, FadeInput] = [
+      fade(),
+      { ...fade(), at: FADE_AT + 5000, askedAt: FADE_AT + 4000 },
+    ];
     const readings = Array.from({ length: 600 }, (_, i) => {
       const at = FADE_AT - 1500 + i * 20;
-      const active = at < FADE_AT + 3500 ? fades[0]! : fades[1]!;
+      const active = at < FADE_AT + 3500 ? fades[0] : fades[1];
       const p = Math.min(1, Math.max(0, (at - active.at) / DURATION));
       const reset = at >= active.at + DURATION + resetAfterMs;
       return {
