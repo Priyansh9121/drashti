@@ -314,15 +314,21 @@ export function startPlayback(v: HTMLMediaElement, options: PlaybackOptions): Pl
     }
     seekFrom = 0;
   };
+  // Two of its latest landings past LANDING_ALONE_MOST together have shown this computer's jumps take so long (U15).
+  let slowJumps = false;
   /**
    * A picture whose jumps land slower than its jump point (s60-video4k): how long the slowest of its latest landings
    * took (s), one alone counted at no more than LANDING_ALONE_MOST (V02): past it, the slower but one of the latest if
    * that too is past it. Null for a sound (heard: as before), or a picture whose jumps land in time (as before).
+   * Once two together have been past it (U15), one alone counts as it took: capped, a slow computer jumped once more
+   * each time, stood still as long again and landed as far behind.
    */
   const slowLanding = (): number | null => {
     if (audible) return null;
     const [first = 0, second = 0] = [...landings].sort((a, b) => b - a);
-    const slowest = second > LANDING_ALONE_MOST ? second : Math.min(first, LANDING_ALONE_MOST);
+    if (second > LANDING_ALONE_MOST) slowJumps = true;
+    const slowest =
+      second > LANDING_ALONE_MOST ? second : slowJumps ? first : Math.min(first, LANDING_ALONE_MOST);
     return slowest > limits.jumpOver ? slowest : null;
   };
   let framed = false;

@@ -240,4 +240,40 @@ describe('one landing far slower than the picture’s own (V02, review S1 of s60
     expect(Math.abs(s.offset()), `${s.offset().toFixed(3)} s off 30 s after being sent`).toBeLessThan(2 / 30);
     s.stop();
   });
+
+  /*
+   * U15 (review3's N1 on V02): a computer whose jumps far from a keyframe land in 5 s (a 2160p60 picture decoded in
+   * software, about twice CI's slowest) and near one at once. Two slow landings together have shown its jumps take so
+   * long. Later, after quick landings, one slow landing alone counted for no more than 2.5 s: it jumped once more, stood
+   * still 5 s again and landed as far behind, each time. Now it counts as it took, and speed brings it back.
+   */
+  it('a computer that has shown its slow jumps: a later slow landing alone is brought back by speed, not jumped again (U15)', () => {
+    const v = new LandingMedia(LENGTH, FAST_MS);
+    const s = played(v);
+    run(3000);
+    // Sent far from a keyframe: it lands in 5 s, and so does the jump after it (the two together: this computer is slow).
+    v.slow.push(5000, 5000);
+    s.sendTo(32_500);
+    run(30_000);
+    expect(
+      Math.abs(s.offset()),
+      `${s.offset().toFixed(3)} s off 30 s after the first slow landings`,
+    ).toBeLessThan(2 / 30);
+    // Three moves near a keyframe, each landing at once: the slow landings are no longer among the landings kept.
+    for (const toMs of [20_000, 25_000, 30_000]) {
+      s.sendTo(toMs);
+      run(1500);
+    }
+    // Sent far from a keyframe again: it lands in 5 s, as a jump after it would.
+    v.slow.push(5000, 5000);
+    const seeks = v.seeks;
+    s.sendTo(40_000);
+    run(30_000);
+    expect(v.seeks - seeks, 'the jump it was sent by, then speed (before U15: one more, 5 s still)').toBe(1);
+    expect(
+      Math.abs(s.offset()),
+      `${s.offset().toFixed(3)} s off 30 s after the slow landing alone`,
+    ).toBeLessThan(2 / 30);
+    s.stop();
+  });
 });
