@@ -441,6 +441,12 @@ describe('the Updates folder a download writes in, never a link (D3; lead review
       return Promise.resolve();
     };
   }
+  /** The same swap at the gate's second call: the answer has come and the .part is open (lead 15:02, dl NIT-1). */
+  function swapAtSecond(f: { root: string; a: string; b: string }): () => Promise<void> {
+    const swap = swapOnce(f);
+    let calls = 0;
+    return () => (++calls === 2 ? swap() : Promise.resolve());
+  }
 
   it('is refused when the Updates folder is a link to another folder: nothing asked for, nothing written there', async () => {
     const asked: (string | undefined)[] = [];
@@ -511,4 +517,81 @@ describe('the Updates folder a download writes in, never a link (D3; lead review
     expect(await ended(downloadFile(o))).toBe('arrived');
     expect(holds(join(f.b, 'updates'))).toEqual([`placeholder.zip ${String(body.length)}`]);
   });
+
+  // Once its .part is open, the download writes through what it opened, but hashes, removes and renames the .part by
+  // its path: a folder above it swapped for a link meanwhile must not have that done in the folder it leads to.
+  // Not on Windows (lead ruling dlswap-win): there a folder holding an open file cannot be moved (EPERM), so this swap
+  // cannot be done once the .part is open; the Windows row below pins that premise.
+  const posix = process.platform !== 'win32';
+  it.runIf(posix)(
+    'never removes the .part in the folder a link above it leads to, once its own is open (lead 15:02, dl NIT-1)',
+    async () => {
+      const asked: (string | undefined)[] = [];
+      const f = folders();
+      const theirs = Buffer.alloc(4000, 7);
+      writeFileSync(join(f.b, 'updates', 'placeholder.zip.part'), theirs);
+      const o = options(new Response(null), {
+        fetch: server(asked),
+        dest: join(f.a, 'updates', 'placeholder.zip'),
+        gate: swapAtSecond(f),
+      });
+      expect(await ended(downloadFile(o))).toBe('disk');
+      expect(holds(join(f.b, 'updates')), 'the .part there is as it was').toEqual([
+        'placeholder.zip.part 4000',
+      ]);
+      expect(readFileSync(join(f.b, 'updates', 'placeholder.zip.part')).equals(theirs)).toBe(true);
+    },
+  );
+
+  it.runIf(posix)(
+    'never takes the .part in the folder a link above it leads to as the update, once its own is open, even with the release’s bytes (lead 15:02, dl NIT-1)',
+    async () => {
+      const asked: (string | undefined)[] = [];
+      const f = folders();
+      writeFileSync(join(f.b, 'updates', 'placeholder.zip.part'), body);
+      const o = options(new Response(null), {
+        fetch: server(asked),
+        dest: join(f.a, 'updates', 'placeholder.zip'),
+        gate: swapAtSecond(f),
+      });
+      expect(await ended(downloadFile(o))).toBe('disk');
+      expect(holds(join(f.b, 'updates')), 'the .part there is as it was, and no update made of it').toEqual([
+        `placeholder.zip.part ${String(body.length)}`,
+      ]);
+    },
+  );
+
+  // The premise the two rows above rest on where they do not run (lead ruling dlswap-win): on Windows, moving the
+  // folder above an open .part is refused, so the swap fails and the download goes on in its own folder.
+  it.runIf(!posix)(
+    'cannot have a folder above it swapped for a link once its .part is open (Windows)',
+    async () => {
+      const asked: (string | undefined)[] = [];
+      const f = folders();
+      const swap = swapOnce(f);
+      let calls = 0;
+      let refused: unknown = null;
+      const o = options(new Response(null), {
+        fetch: server(asked),
+        dest: join(f.a, 'updates', 'placeholder.zip'),
+        gate: () => {
+          calls += 1;
+          if (calls === 2) {
+            try {
+              void swap();
+            } catch (error) {
+              refused = error;
+            }
+          }
+          return Promise.resolve();
+        },
+      });
+      expect(await ended(downloadFile(o))).toBe('arrived');
+      expect(['EPERM', 'EACCES', 'EBUSY'], 'how moving the folder was refused').toContain(
+        (refused as { code?: unknown } | null)?.code,
+      );
+      expect(holds(join(f.b, 'updates')), 'nothing written in folder b').toEqual([]);
+      expect(holds(join(f.a, 'updates'))).toEqual([`placeholder.zip ${String(body.length)}`]);
+    },
+  );
 });

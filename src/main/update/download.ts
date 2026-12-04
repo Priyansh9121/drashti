@@ -226,6 +226,10 @@ export async function downloadFile(o: DownloadOptions): Promise<void> {
       await unread?.cancel().catch(() => undefined);
     }
   }
+  // Still the folder it began in once the stream has closed (lead 15:02, dl NIT-1): the .part is hashed, removed and
+  // renamed by its path, so a folder above it swapped for a link meanwhile would have that done in the folder the link
+  // leads to. A swap while it is hashed is not seen.
+  if (folderAt(folder) !== was) throw new DownloadStopped('disk', NOT_SAVED);
   if ((await sha512Of(part)) !== o.sha512) {
     await rm(part, { force: true });
     throw new DownloadStopped(
