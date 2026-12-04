@@ -112,9 +112,11 @@ export class WifiCredentialStore {
       }
       if (!info.isFile() || info.isSymbolicLink() || info.size > RECORD_MOST) throw new Error(FAILED);
       if (!this.secure()) return { ok: false, message: NO_SECURE_WIFI_STORAGE };
+      // No link followed, and no wait on a pipe put in its place (n1nb): the open returns at once, and the
+      // opened file's own look below refuses anything that is not a plain file.
       const handle = await open(
         file,
-        constants.O_RDONLY | (process.platform === 'win32' ? 0 : constants.O_NOFOLLOW),
+        constants.O_RDONLY | (process.platform === 'win32' ? 0 : constants.O_NOFOLLOW | constants.O_NONBLOCK),
       );
       let raw: unknown;
       try {
