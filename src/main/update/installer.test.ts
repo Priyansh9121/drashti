@@ -106,6 +106,33 @@ describe('the Windows installer and signatures (Session 14)', () => {
     }
   });
 
+  it('installs nothing while its own signature could not be read, says why, and asks again (sec27c SHOULD-8)', async () => {
+    // The owner's words (option A, 3 Dec), as they are.
+    const unread = {
+      ok: false,
+      message:
+        'Drashti couldn’t check its own signature, so it didn’t install this update. It will try again; if this keeps happening, download the update from the Drashti website.',
+    };
+    const files: Record<string, Authenticode> = {
+      'C:\\Drashti.exe': { valid: false, subject: null, status: 'unreadable' },
+      'C:\\update.exe': signed(PUBLISHER),
+    };
+    const ran: string[] = [];
+    const i = windowsInstaller({
+      self: 'C:\\Drashti.exe',
+      signatures: reader(files),
+      run: (f) => ran.push(f),
+    });
+    expect(await i.prepare('C:\\update.exe', '1.0.1')).toMatchObject(unread);
+    expect(i.atQuit('C:\\update.exe')).toMatchObject(unread);
+    expect(ran).toEqual([]);
+    // Not kept: once it can be read, the update goes as for any signed Drashti.
+    files['C:\\Drashti.exe'] = signed(PUBLISHER);
+    expect(await i.prepare('C:\\update.exe', '1.0.1')).toEqual({ ok: true });
+    expect(i.atQuit('C:\\update.exe')).toEqual({ ok: true });
+    expect(ran).toEqual(['C:\\update.exe']);
+  });
+
   it('compares the name and organisation, quoted or not, never an empty name', () => {
     expect(
       samePublisher(
