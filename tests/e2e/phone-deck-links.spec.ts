@@ -147,6 +147,18 @@ test('a deck a phone sent links to nothing, a video beside it in the phones’ f
       kind: 'video',
       status: 200,
     });
+
+    // The phone's very deck, byte for byte, from a folder here (phonecopy): its own import, with the video beside it,
+    // never "already in the library" as the phone's copy.
+    const same = join(own, 'Placeholder phone deck here.pptx');
+    writeFileSync(same, deck);
+    const [sameId = ''] = await importAndGetIds(win, [same]);
+    expect(sameId, 'the phone’s very deck from a folder here imports').not.toBe('');
+    expect(sameId, 'the phone’s very deck from a folder here comes in as its own').not.toBe(sentId);
+    expect(await linkedVideo(app, win, sameId), 'with the video beside it').toEqual({
+      kind: 'video',
+      status: 200,
+    });
   } finally {
     await app.close();
   }
