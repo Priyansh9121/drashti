@@ -1037,3 +1037,5 @@ A new pairing code scrolls into view while Phones is open; when Phones opens wit
 With a Windows contrast theme, disabled buttons and the Audience and Stage switches stay legible and look disabled.
 
 Next pressed after a playlist’s blend is sent but before it begins lands on the video fading in, without skipping another item. A cued presentation still plays when Next is pressed.
+
+A screen reader hears changes in Running tools; a tooltip stays open while the pointer is over its words.
