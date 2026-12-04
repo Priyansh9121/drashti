@@ -248,5 +248,9 @@ export type SaveWordsResult =
 
 export type NewFromWordsResult = { ok: true; id: string } | { ok: false; message: string };
 
-/** Undo of a change to a presentation's content (words, theme): the earlier copy written back. */
-export type RevisionResult = { ok: true; presentationId: string } | { ok: false; message: string };
+/**
+ * Undo of a change to a presentation's content (words, theme): the earlier copy written back. `again`: the library
+ * refused the write now (a full drive), its copies kept, so Undo again can try once more (gatekeeper27 P5).
+ */
+export type RevisionResult =
+  { ok: true; presentationId: string } | { ok: false; message: string; again?: true };
