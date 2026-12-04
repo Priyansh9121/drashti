@@ -1,4 +1,6 @@
-import { readFileSync } from 'node:fs';
+import { spawnSync } from 'node:child_process';
+import { mkdirSync, mkdtempSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { UPDATE_BASE } from '../../shared/updates';
@@ -64,6 +66,55 @@ describe('the downloads', () => {
       const text = read(...doc);
       for (const f of files.filter((x) => x.kind !== 'zip'))
         expect(text, `${doc.join('/')} links ${f.name}`).toContain(link(f.name));
+    }
+  });
+});
+
+/*
+ * A release is for the repository Drashti's update check reads, and no other (D13): scripts/release-assets.mjs builds
+ * every address in the update from its --repo, and a packaged Drashti refuses an update's file from any other
+ * repository (src/shared/updates.ts), so a release for one stops before anything is written.
+ */
+describe('a release for another repository (D13)', () => {
+  const script = join(app, 'scripts', 'release-assets.mjs');
+  /** The release script run from `cwd` on an empty folder of installers, for the repository `given`. */
+  function release(cwd: string, given: string) {
+    const dir = mkdtempSync(join(tmpdir(), 'drashti-release-'));
+    const run = spawnSync(process.execPath, [script, '--dir', dir, '--repo', given], {
+      cwd,
+      encoding: 'utf8',
+      env: { ...process.env },
+    });
+    return { status: run.status, said: `${run.stdout}${run.stderr}`, written: readdirSync(dir) };
+  }
+  const refused = (given: string) => `Refused: --repo ${given} is not the repository in build/downloads.json`;
+
+  it.each([
+    ['another repository', ['someone', 'else'].join('/')],
+    ['this repository written in another case', repo.toUpperCase()],
+  ])('stops before anything is written: %s', (_title, given) => {
+    const r = release(app, given);
+    expect(r.said).toContain(refused(given));
+    expect(r.status).not.toBe(0);
+    expect(r.written).toEqual([]);
+  });
+
+  it('goes on for the repository build/downloads.json names, whatever the script’s own default (a control)', () => {
+    // The two files the script reads first, from a folder of their own whose downloads.json names a made-up one.
+    const cwd = mkdtempSync(join(tmpdir(), 'drashti-release-cwd-'));
+    mkdirSync(join(cwd, 'build'));
+    writeFileSync(join(cwd, 'package.json'), read('package.json'));
+    const made = ['placeholder', 'repository'].join('/');
+    const listed = JSON.parse(read('build', 'downloads.json')) as object;
+    writeFileSync(join(cwd, 'build', 'downloads.json'), JSON.stringify({ ...listed, repo: made }));
+    for (const [where, given] of [
+      [app, repo],
+      [cwd, made],
+    ] as const) {
+      const r = release(where, given);
+      // On to the installers (none here), never refused for its repository.
+      expect(r.said).not.toContain('Refused: --repo');
+      expect(r.said).toContain('is not among the installers');
     }
   });
 });

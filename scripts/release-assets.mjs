@@ -53,10 +53,18 @@ const hash = async (file, algorithm, encoding) => {
   return h.digest(encoding);
 };
 
+// The repository Drashti's update check reads (build/downloads.json's: UPDATE_BASE's path in
+// src/shared/updates.ts) is the only one a release is for (D13). Every address below is built from --repo, and a
+// packaged Drashti refuses an update's file from any other, so a release for another stops here, before anything
+// is written.
+const listed = JSON.parse(readFileSync(join('build', 'downloads.json'), 'utf8'));
+if (repo !== listed.repo)
+  throw new Error(`Refused: --repo ${repo} is not the repository in build/downloads.json (${listed.repo})`);
+
 // The installers under the names that never change (build/downloads.json; scripts/package-release.mjs
 // gives them): the Mac zips for Squirrel.Mac, and the NSIS installer, go in the update; every one of them
 // must be there.
-const downloads = JSON.parse(readFileSync(join('build', 'downloads.json'), 'utf8')).files;
+const downloads = listed.files;
 const KINDS = downloads
   .filter((d) => d.kind === 'zip' || d.kind === 'nsis')
   .map((d) => ({ re: new RegExp(`^${d.name.replace(/\./gu, '\\.')}$`, 'u'), ...d }));
