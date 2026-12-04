@@ -177,7 +177,7 @@ describe('the Windows installer runs only the bytes its release names, hashed la
     const i = windowsInstaller({
       self: own ? 'C:\\Drashti.exe' : null,
       signatures: {
-        read: signatures.read,
+        read: (file) => signatures.read(file),
         readSync: (file) => {
           if (file === 'C:\\update.exe') whileSignatureRead?.();
           return signatures.readSync(file);
