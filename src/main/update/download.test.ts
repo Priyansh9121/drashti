@@ -496,4 +496,19 @@ describe('the Updates folder a download writes in, never a link (D3; lead review
     ]);
     expect(readFileSync(join(f.b, 'updates', 'placeholder.zip.part')).equals(theirs)).toBe(true);
   });
+
+  // The folder's own real path is what is compared, not the path as written: a link above it that was there from
+  // the start (a Mac's /var, a folder moved elsewhere by whoever looks after the computer) is followed as before.
+  it('follows a link above the Updates folder that was there from the start, as before (a control)', async () => {
+    const asked: (string | undefined)[] = [];
+    const f = folders();
+    const through = join(f.root, 'through');
+    symlinkSync(f.b, through, 'junction');
+    const o = options(new Response(null), {
+      fetch: server(asked),
+      dest: join(through, 'updates', 'placeholder.zip'),
+    });
+    expect(await ended(downloadFile(o))).toBe('arrived');
+    expect(holds(join(f.b, 'updates'))).toEqual([`placeholder.zip ${String(body.length)}`]);
+  });
 });
