@@ -116,6 +116,29 @@ describe('every stream button hands on its own words (O29)', () => {
       }
     });
 
+  it('a button with two names hands on the words of the name it shows', () => {
+    const text = source('RecordButton.tsx');
+    const calls = (request: string) =>
+      callsOf('RecordButton.tsx', request).map((call) => call.replace(/\s+/g, ' '));
+    // Choose recording folder… until a folder is chosen, then Change recording folder…: the label's own test.
+    expect(text).toContain("{rec?.folder ? 'Change recording folder…' : 'Choose recording folder…'}");
+    expect(text).toContain("label: rec.folder ? 'Change recording folder…' : 'Choose recording folder…',");
+    for (const call of calls('window.drashti.stream.pickFolder()'))
+      expect(call).toMatch(/\brec\??\.folder \? STREAM_FAILED\.changeFolder : STREAM_FAILED\.chooseFolder\b/);
+    // Stop sound recording while sound is recorded, else Stop video recording.
+    expect(text).toContain("{rec.kind === 'sound' ? 'Stop sound recording' : 'Stop video recording'}");
+    for (const call of calls('window.drashti.stream.stopRecording()'))
+      expect(call).toMatch(
+        /\brec\.kind === 'sound' \? STREAM_FAILED\.stopSound : STREAM_FAILED\.stopVideo\b/,
+      );
+  });
+
+  it('recordAction hands the words it is given on to streamAction', () => {
+    expect(source('RecordButton.tsx').replace(/\s+/g, ' ')).toContain(
+      'function recordAction(run: () => Promise<StreamResult>, failed: string): void { void streamAction(run, failed).then(',
+    );
+  });
+
   it('no other caller: every streamAction and recordAction call in the renderer is one of the above', () => {
     const renderer = join(__dirname, '..');
     const calling = readdirSync(renderer, { recursive: true, encoding: 'utf8' })
