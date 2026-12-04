@@ -82,7 +82,7 @@ test('Sabha flow opens in a space of its own over the playlists, like Library: b
   await expect(space.getByTestId('flow-choose')).toBeFocused();
 
   // Close shuts it: both buttons back, the keyboard on its button.
-  await space.getByRole('button', { name: 'Close', exact: true }).click();
+  await space.getByRole('button', { name: 'Close the Sabha flow', exact: true }).click();
   await expect(space).toHaveCount(0);
   await expect(library).toBeVisible();
   await expect(button).toBeFocused();
@@ -142,7 +142,7 @@ test('Sabha flow opens in a space of its own over the playlists, like Library: b
   await expect(after.button).toHaveCount(0);
   await expect(after.library).toHaveCount(0);
   expect(await hasKeyboard(after.space)).toBe(false);
-  await after.space.getByRole('button', { name: 'Close', exact: true }).click();
+  await after.space.getByRole('button', { name: 'Close the Sabha flow', exact: true }).click();
   await expect(after.space).toHaveCount(0);
   await again.app.close();
   const third = await relaunchApp(userData);
@@ -189,7 +189,7 @@ test('Simple Mode with Sabha flow chosen: its button alone at the top of the lef
   await expect.poll(() => hasKeyboard(space)).toBe(true);
 
   // Close, then Esc: shut, the keyboard back on its button.
-  await space.getByRole('button', { name: 'Close', exact: true }).click();
+  await space.getByRole('button', { name: 'Close the Sabha flow', exact: true }).click();
   await expect(space).toHaveCount(0);
   await expect(button).toBeFocused();
   await button.click();
@@ -204,7 +204,7 @@ test('Simple Mode with Sabha flow chosen: its button alone at the top of the lef
   await setMode('pro');
   await expect(space.getByRole('heading', { name: 'Sabha flow', exact: true })).toBeVisible();
   await expect(library).toHaveCount(0);
-  await space.getByRole('button', { name: 'Close', exact: true }).click();
+  await space.getByRole('button', { name: 'Close the Sabha flow', exact: true }).click();
   await expect(library).toBeVisible();
   await setMode('simple');
   await expect(space).toHaveCount(0);
@@ -235,7 +235,7 @@ test('Esc in the Sabha flow’s What is this? card shuts the card alone: the spa
   await win.keyboard.press('Escape');
   await expect(card).toHaveCount(0);
   await expect(heading, 'the space still open after the card’s Esc').toBeVisible();
-  await expect(space.getByRole('button', { name: 'Close', exact: true })).toBeVisible();
+  await expect(space.getByRole('button', { name: 'Close the Sabha flow', exact: true })).toBeVisible();
   await expect(ask).toBeFocused();
   await app.close();
 });
