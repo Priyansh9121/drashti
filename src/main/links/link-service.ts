@@ -205,6 +205,17 @@ export class LinkService {
   private job: 'look' | 'download' | 'unpack' | null = null;
   private part: string | null = null;
   private readonly temps = new Set<string>();
+  /**
+   * Part-files whose Windows mark is in flight (partclose): a stop or a close keeps them in the record until the mark
+   * has settled, as the mark's stream can make a file removed meanwhile anew (NTFS); after a quit, the next start
+   * removes it.
+   */
+  private readonly marking = new Set<string>();
+  /**
+   * How many times links were closed (partclose): a quit, or the access stop, after which Drashti runs on with this
+   * same service. A download being saved when it happened keeps nothing; one started after it is saved as before.
+   */
+  private closes = 0;
   private timer: NodeJS.Timeout | null = null;
   private held = false;
   private downloadedBytes = 0;
@@ -366,7 +377,8 @@ export class LinkService {
     for (const path of paths) {
       try {
         await rm(path, { recursive: true, force: true });
-        this.temps.delete(path);
+        // Its mark still in flight can make it anew (NTFS): the record keeps it until the mark has settled (partclose).
+        if (!this.marking.has(path)) this.temps.delete(path);
       } catch {
         // Keep it in the record for the next start (Windows may still hold the file).
       }
@@ -1061,6 +1073,7 @@ export class LinkService {
     const look = this.state.look;
     if (!work || !look) return;
     this.beginSaving();
+    const closes = this.closes;
     const folder = this.state.folder;
     const ext = m.file.toLowerCase().endsWith('.mp3') ? 'mp3' : 'mp4';
     try {
@@ -1071,6 +1084,13 @@ export class LinkService {
         tracks.map(captionSuffix),
       );
       await this.mark(m.file);
+      // Links closed meanwhile (partclose), as for a file link's: the video takes no name and nothing is imported or
+      // said. The name claimed for it goes; its work folder went with the close.
+      if (this.closes !== closes) {
+        await rm(target, { force: true }).catch(() => undefined);
+        this.closedMidSave();
+        return;
+      }
       await rename(m.file, target);
       if (tracks.length && look.video && this.checked) {
         const matches = (a: (typeof tracks)[number], b: (typeof tracks)[number]) =>
@@ -1165,7 +1185,7 @@ export class LinkService {
       await this.mark(part);
       const unpacks = this.worker;
       if (this.part !== part || unpacks === null) {
-        await rm(part, { force: true }).catch(() => undefined);
+        await this.dropPart(part);
         return;
       }
       // The zip is unpacked by the download process too (it waits while on air, as the download does).
@@ -1192,12 +1212,21 @@ export class LinkService {
       return;
     }
     this.beginSaving();
+    const closes = this.closes;
     try {
       const target = await claimFile(
         folder,
         downloadName(this.automatic?.options.name, original, extname(original)),
       );
       await this.mark(part);
+      // Links closed meanwhile (a quit, or the access stop; partclose): nothing takes the download's name and nothing
+      // is imported or said. The name claimed for it goes, and the .part, which the mark can have made anew.
+      if (this.closes !== closes) {
+        await rm(target, { force: true }).catch(() => undefined);
+        await this.dropPart(part);
+        this.closedMidSave();
+        return;
+      }
       await rename(part, target);
       this.temps.delete(part);
       this.part = null;
@@ -1221,7 +1250,41 @@ export class LinkService {
 
   /** Windows' mark of a file from the internet (X07, B; zone.ts), before the file takes its name: never fails a save. */
   private async mark(file: string): Promise<void> {
-    await (this.deps.markFromInternet ?? markFromInternet)(file).catch(() => undefined);
+    this.marking.add(file);
+    try {
+      await (this.deps.markFromInternet ?? markFromInternet)(file).catch(() => undefined);
+    } finally {
+      this.marking.delete(file);
+    }
+  }
+
+  /**
+   * Links closed while a download was being saved (partclose, reviewer27 SHOULD-1): it ended and nothing of it was
+   * kept, so Links says so as after a Stop, rather than staying 'importing' with Stop refused until a quit.
+   */
+  private closedMidSave(): void {
+    this.set({
+      phase: 'stopped',
+      waitingFor: null,
+      progress: null,
+      message: 'Stopped. Nothing was kept.',
+      retryable: false,
+    });
+  }
+
+  /**
+   * A part-file kept no more once its mark has settled (a stop or a close meanwhile): removed again, as the mark can
+   * have made it anew, and only then out of the record (partclose). One that cannot be removed yet stays in it.
+   */
+  private async dropPart(part: string): Promise<void> {
+    try {
+      await rm(part, { force: true });
+    } catch {
+      return;
+    }
+    if (!this.temps.delete(part)) return;
+    this.saveRecord();
+    if (this.temps.size === 0) removeNow(this.deps.record);
   }
 
   /** The worker finished the download. Take Stop away before naming or cleaning up its files. */
@@ -1458,6 +1521,7 @@ export class LinkService {
 
   /** Drashti is quitting: stop, and remove every part-file now. */
   close(): void {
+    this.closes += 1;
     this.automatic = null;
     this.endWorker();
     for (const path of this.unpacking()) this.temps.add(path);
@@ -1468,7 +1532,8 @@ export class LinkService {
         // Still open (Windows): the record clears it at the next start.
         continue;
       }
-      this.temps.delete(path);
+      // Its mark still in flight can make it anew (NTFS): the record keeps it until the mark has settled (partclose).
+      if (!this.marking.has(path)) this.temps.delete(path);
     }
     this.saveRecord();
     if (this.temps.size === 0) removeNow(this.deps.record);
