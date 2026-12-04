@@ -1,4 +1,12 @@
-import { existsSync, mkdirSync, mkdtempSync, readdirSync, utimesSync, writeFileSync } from 'node:fs';
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  utimesSync,
+  writeFileSync,
+} from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
@@ -9,6 +17,7 @@ import {
   crashFilesLines,
   KEEP_CRASH_FILES,
   keepNewestCrashFiles,
+  SAVE_DIAGNOSTICS_DETAIL,
   startCrashReporter,
 } from './crash-files';
 
@@ -58,7 +67,7 @@ describe('crash files (Sessions 31–36, ROB-6)', () => {
     expect(crashFilesLines(files, false)).toEqual([
       'placeholder-1.dmp: 1001 bytes, written 2026-10-17T18:01:00.000Z',
       'placeholder-0.dmp: 1000 bytes, written 2026-10-17T18:00:00.000Z',
-      'Not included: they can hold words from slides. Save Diagnostics again and tick Include crash files to add them.',
+      'Not included: they can hold anything Drashti had open, such as slide words, stream keys or Wi-Fi details. Save Diagnostics again and tick Include crash files to add them.',
     ]);
     expect(crashFilesLines(files, true).at(-1)).toBe('Included: in the folder with this file.');
     expect(crashFilesLines([], false)).toEqual([]);
@@ -90,5 +99,15 @@ describe('crash files (Sessions 31–36, ROB-6)', () => {
     const into = mkdtempSync(join(tmpdir(), 'drashti-diagnostics-'));
     copyCrashFiles(files, into);
     expect(readdirSync(into).sort()).toEqual(['placeholder-0.dmp', 'placeholder-1.dmp']);
+  });
+
+  it('Save Diagnostics says, in the owner’s words, what a crash file kept here can hold (crashwords)', () => {
+    expect(SAVE_DIAGNOSTICS_DETAIL).toBe(
+      'A file for the admin: the versions, the setup, counts, the crash journal and the log, never words from the library. Crash files are kept on this computer too: a crash file can hold anything Drashti had open, such as slide words, stream keys or Wi-Fi details.',
+    );
+    const index = readFileSync(join(__dirname, 'index.ts'), 'utf8');
+    expect(index).toMatch(
+      /message: 'Save diagnostics on the Desktop\?',\n\s+detail: SAVE_DIAGNOSTICS_DETAIL,\n/u,
+    );
   });
 });
