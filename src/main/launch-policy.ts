@@ -92,8 +92,8 @@ export function enforceLaunchPolicy(guard: LaunchGuard): string[] {
 }
 
 /**
- * B10(a) (alpha.27, owner item 15; q:3394, lead 16:1x): the start-up switches this start was given, for the start line
- * in the log: names only, never a value, never anything else given (a file to open, a path).
+ * B10(a) (alpha.27, owner item 15; q:3394, lead 16:1x): the start-up switches this start was given, for the
+ * start line in the log: names only, never a value, never anything else given (a file to open, a path).
  */
 export interface GivenSwitches {
   /** Each plain name once, in the order given. */
@@ -102,10 +102,40 @@ export interface GivenSwitches {
   others: number;
 }
 
-/** The switches in a start's arguments (process.argv). */
-export function givenSwitches(_argv: readonly string[], _platform: NodeJS.Platform): GivenSwitches {
-  return { names: [], others: 0 };
+/** A name the start line may write: ASCII letters, digits and '-', at most 64 (nothing that makes a line). */
+const PLAIN_NAME = /^[A-Za-z0-9-]{1,64}$/u;
+
+/**
+ * The switches in a start's arguments (process.argv), as Chromium reads them: "--name" or "-name", and on
+ * Windows "/name" too; what follows "=" is the value; a lone "--" ends them. The first argument (the program)
+ * and anything not a switch are never read.
+ */
+export function givenSwitches(argv: readonly string[], platform: NodeJS.Platform): GivenSwitches {
+  const given: GivenSwitches = { names: [], others: 0 };
+  for (const arg of argv.slice(1)) {
+    if (arg === '--') break;
+    const prefix = prefixOf(arg, platform);
+    if (prefix === 0 || arg.length === prefix) continue;
+    const rest = arg.slice(prefix);
+    const value = rest.indexOf('=');
+    const name = value < 0 ? rest : rest.slice(0, value);
+    if (!PLAIN_NAME.test(name)) given.others += 1;
+    else if (!given.names.includes(name)) given.names.push(name);
+  }
+  return given;
 }
 
-/** The start line's end: the switches given. */
-export const startedWith = (_given: GivenSwitches): string => '';
+/** How long a switch's prefix is: "--", "-", and on Windows "/"; 0 for anything else. */
+function prefixOf(arg: string, platform: NodeJS.Platform): number {
+  if (arg.startsWith('--')) return 2;
+  return arg.startsWith('-') || (platform === 'win32' && arg.startsWith('/')) ? 1 : 0;
+}
+
+/** The start line's end: each plain name, then how many others. */
+export function startedWith({ names, others }: GivenSwitches): string {
+  if (names.length === 0 && others === 0) return '; started with no switches';
+  const counted = `${String(others)} other switch${others === 1 ? '' : 'es'}`;
+  const named = names.map((name) => `--${name}`).join(', ');
+  if (others === 0) return `; started with ${named}`;
+  return `; started with ${names.length > 0 ? `${named} and ${counted}` : counted}`;
+}
