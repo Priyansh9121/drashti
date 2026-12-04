@@ -1029,3 +1029,5 @@ An open playlist’s **⋯ → Crossfade…** keeps a length of 0–10 seconds; 
 A 4K video whose format this computer plays without the graphics chip’s help can get a lighter copy while idle.
 
 Lighter-copy checks do less disk work while idle, saving the scan’s list changes at most once every 30 seconds, when the computer becomes busy and at close. A copy’s own changes are saved at once.
+
+A stopped lighter copy stays stopped after a restart; Retry lighter copy can use a finished copy again without making it over.

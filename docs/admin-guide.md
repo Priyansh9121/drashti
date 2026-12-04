@@ -862,3 +862,5 @@ Crossfades use two playing videos for the overlap. The length is limited to half
 While a video is cued, and while it plays from its Go, the hall's screens, the operator window and the stream page keep this computer's sound output open (a paired computer showing the cue keeps its own open too), sending it nothing that can be heard, so that a cue held for minutes still starts on time.
 
 A 4K video whose format this computer plays without the graphics chip’s help can get a lighter copy while idle.
+
+A stopped lighter copy stays stopped after a restart; Retry lighter copy can use a finished copy again without making it over.
