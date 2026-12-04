@@ -1027,3 +1027,5 @@ In Pro Mode, right-click a video and choose **Cue**. It loads paused at its firs
 An open playlist’s **⋯ → Crossfade…** keeps a length of 0–10 seconds; 0 is off. A video with **When it ends → Next item** blends into the following video in its playing order, including Shuffle and Repeat all. The overlap is at most half the shorter video, so only two videos play at once. Both pictures and sounds follow the same clock. If the next video cannot get ready, the current picture holds and LIVE explains what to do. Cancelling that cue holds the current video at its end until you press Next. Original files stay unchanged.
 
 A 4K video whose format this computer plays without the graphics chip’s help can get a lighter copy while idle.
+
+Lighter-copy checks do less disk work while idle, saving the scan’s list changes at most once every 30 seconds, when the computer becomes busy and at close. A copy’s own changes are saved at once.
