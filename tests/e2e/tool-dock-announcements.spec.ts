@@ -37,8 +37,11 @@ test('tool dock status announces changes and its tips survive pointer crossing',
     // The running status has its own hoverable words, without another announcement or focus move.
     await status.focus();
     await status.hover();
-    const tip = win.getByRole('tooltip');
-    await expect(tip).toHaveText('Timers: 1 running');
+    const tip = win.getByRole('tooltip', { includeHidden: true });
+    await expect(tip).toHaveAttribute('aria-hidden', 'true');
+    await expect(status).toHaveAccessibleName('Timers: 1 running');
+    expect(await tip.textContent()).toBe(await status.getAttribute('aria-label'));
+    const sameSaying = await region.locator('span').elementHandle();
     const statusTip = await tip.boundingBox();
     expect(statusTip).not.toBeNull();
     if (!statusTip) return;
@@ -55,6 +58,8 @@ test('tool dock status announces changes and its tips survive pointer crossing',
     // A rail tip lies over the preceding tool: crossing onto those words must not hand over to that tool.
     const rail = win.getByTestId('tool-rail-timers');
     await rail.hover();
+    // IconButton also sets describes=false, so its tip is intentionally hidden from the accessibility tree.
+    await expect(tip).toHaveAttribute('aria-hidden', 'true');
     await expect(tip).toHaveText('Close Timers tool');
     const words = await tip.boundingBox();
     const previous = await win.getByTestId('tool-rail-chat').boundingBox();
@@ -74,6 +79,7 @@ test('tool dock status announces changes and its tips survive pointer crossing',
       'rail words over the next trigger stay',
     );
     await expect(region).toHaveText('Timers: 1 running');
+    expect(await sameSaying.evaluate((node) => node.isConnected)).toBe(true);
   } finally {
     await app.close();
   }
