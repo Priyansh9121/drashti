@@ -794,6 +794,7 @@ test('the operator window over an operator’s steps, with a library of several 
     });
     await rec.step('Chat open and shut twice', async () => {
       const toggle = win.getByTestId('group-chat-toggle');
+      expect(await toggle.evaluate((el) => el.checkVisibility())).toBe(true);
       for (let i = 0; i < 2; i++) {
         await toggle.click();
         await expect(toggle).toHaveAttribute('aria-expanded', 'true');

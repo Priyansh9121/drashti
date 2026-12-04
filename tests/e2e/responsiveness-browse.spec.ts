@@ -872,6 +872,7 @@ test('the operator window browsing a library of several hundred kirtans, its win
     // —— Chat, the settings windows and Help's own windows, open and shut.
     await tryStep(rec, win, 'Chat open and shut twice', async () => {
       const toggle = win.getByTestId('group-chat-toggle');
+      expect(await toggle.evaluate((el) => el.checkVisibility())).toBe(true);
       for (let i = 0; i < 2; i++) {
         await toggle.click();
         await expect(toggle).toHaveAttribute('aria-expanded', 'true');
