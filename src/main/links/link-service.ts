@@ -1369,6 +1369,7 @@ export class LinkService {
       );
       if (this.closes !== closes) {
         await rm(work, { recursive: true, force: true }).catch(() => undefined);
+        // As every other reset leaves it: the stopped save's PDFs and pictures are not left to add (NIT-1).
         this.set({
           phase: 'stopped',
           waitingFor: null,
@@ -1376,6 +1377,9 @@ export class LinkService {
           message: null,
           retryable: false,
           notTaken: [],
+          saved: null,
+          waiting: [],
+          waitingAdded: null,
         });
         return;
       }
