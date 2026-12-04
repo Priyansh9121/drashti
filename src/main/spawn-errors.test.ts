@@ -56,8 +56,12 @@ describe("a program's error at the edges of Drashti is heard, never thrown in Ma
   it('the Windows update installer that cannot start at quit is one line in the log, not a crash', () => {
     state.children.length = 0;
     state.warnings.length = 0;
-    const installer = windowsInstaller({ self: null, signatures: {} as never });
-    expect(installer.atQuit('C:\\Placeholder\\update.exe')).toEqual({ ok: true });
+    const installer = windowsInstaller({
+      self: null,
+      signatures: {} as never,
+      sha512Of: () => 'placeholder',
+    });
+    expect(installer.atQuit('C:\\Placeholder\\update.exe', 'placeholder')).toEqual({ ok: true });
     // Started as before: on its own, so it outlives Drashti's quit (detached), with no window and nothing piped
     // (hardening's review of forkerrors, NIT-2).
     expect(vi.mocked(spawn).mock.calls.at(-1)).toEqual([
