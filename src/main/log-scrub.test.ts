@@ -292,6 +292,8 @@ const ADDRESSES_D21: Rows = [
   ['loaded LOGO@2x.PNG.', 'loaded LOGO@2x.PNG.'],
   [`loaded ${enc('logo@2x.png')} and logo\uFF202x.png`, `loaded ${enc('logo@2x.png')} and logo\uFF202x.png`],
   [`let in ${PERSON}@2x.${DOMAIN}`, 'let in [email]'],
+  // Only a picture's own kinds of file follow a scale: a real address at 3x.test is still hidden.
+  [`let in ${PERSON}@3x.test`, 'let in [email]'],
   [`let in ${PERSON}@2x.png.${DOMAIN}`, 'let in [email]'],
   [`let in ${accented}@${DOMAIN}`, 'let in [email]'],
   [`let in ${combining}@${DOMAIN}`, 'let in [email]'],
