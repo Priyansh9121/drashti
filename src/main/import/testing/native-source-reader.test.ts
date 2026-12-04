@@ -1,11 +1,16 @@
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
+import { createRequire } from 'node:module';
 import { join } from 'node:path';
+import ts from 'typescript';
 import { afterEach, expect, it } from 'vitest';
 import { readEditablePptx } from '../deck/editable-pptx';
 import { editablePptxFixture, slideXml, wordsShape } from './editable-pptx-fixture';
 import { nativeSourceReader } from './native-source-reader';
 
+const require = createRequire(import.meta.url);
+const pdfRequire = createRequire(require.resolve('pdfjs-dist/package.json'));
+const canvasLoadedAtCollection = Boolean(pdfRequire.cache[pdfRequire.resolve('@napi-rs/canvas')]);
 const roots: string[] = [];
 afterEach(() => {
   for (const root of roots.splice(0)) rmSync(root, { recursive: true, force: true });
@@ -40,4 +45,35 @@ it('passes on a PowerPoint page’s own note and the deck’s page count, as the
   const direct = await readEditablePptx(file, join(root, 'direct'));
   expect(direct.failedNotes?.[1]).toHaveLength(1);
   expect(read.ok ? read.failedNotes : undefined).toEqual({ 1: direct.failedNotes?.[1] });
+});
+
+// Collection owns the process-wide PDF.js/canvas startup, rather than whichever PDF row runs first.
+it('loads PDF.js and its native canvas dependency during module collection', () => {
+  const file = join(__dirname, 'native-source-reader.ts');
+  const source = ts.createSourceFile(file, readFileSync(file, 'utf8'), ts.ScriptTarget.Latest, true);
+  const pdfModules = ['pdfjs-dist/legacy/build/pdf.mjs', 'pdfjs-dist/legacy/build/pdf.worker.mjs'];
+  const deferred: string[] = [];
+  const visit = (node: ts.Node): void => {
+    if (
+      ts.isCallExpression(node) &&
+      (node.expression.kind === ts.SyntaxKind.ImportKeyword ||
+        (ts.isIdentifier(node.expression) &&
+          node.expression.text === 'require' &&
+          node.arguments.some(
+            (arg) => ts.isStringLiteral(arg) && /pdfjs-dist|@napi-rs\/canvas/u.test(arg.text),
+          )))
+    ) {
+      deferred.push(node.getText(source));
+    }
+    ts.forEachChild(node, visit);
+  };
+  visit(source);
+  expect(deferred, 'PDF runtime initialization must not be deferred into a reader call').toEqual([]);
+  const imports = source.statements.flatMap((statement) =>
+    ts.isImportDeclaration(statement) && ts.isStringLiteral(statement.moduleSpecifier)
+      ? [statement.moduleSpecifier.text]
+      : [],
+  );
+  expect(imports).toEqual(expect.arrayContaining(pdfModules));
+  expect(canvasLoadedAtCollection, 'PDF.js must load its native canvas before any test runs').toBe(true);
 });
