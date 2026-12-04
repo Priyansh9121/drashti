@@ -18,10 +18,11 @@ export async function beginPcmDiagnostics(page: Page): Promise<void> {
       else dropped++;
     };
     let ctx: AudioContext | null = null;
-    const original = AudioContext.prototype.createMediaElementSource;
+    const original = Object.getOwnPropertyDescriptor(AudioContext.prototype, 'createMediaElementSource')
+      ?.value as (this: AudioContext, el: HTMLMediaElement) => MediaElementAudioSourceNode;
     const observed: typeof original = function (this: AudioContext, el) {
       const source = original.call(this, el);
-      ctx = this;
+      ctx = source.context as AudioContext;
       retain({ t: Date.now(), kind: 'source', key: el.dataset['key'] ?? null });
       return source;
     };
