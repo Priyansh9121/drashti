@@ -1,3 +1,4 @@
+import { beginPcmDiagnostics, retainPcmDiagnostics, type PcmDiagnosticWindow } from './pcm-diagnostics';
 import { beginCueDiagnostics, retainCueDiagnostics } from './video-cue-diagnostics';
 import { expect, test } from '@playwright/test';
 import type { Page, Worker as BrowserWorker } from '@playwright/test';
@@ -386,6 +387,8 @@ async function streamCost(kind: 'cue' | 'crossfade'): Promise<void> {
   let running: Awaited<ReturnType<typeof setupVideoCue>> | null = null;
   // Diagnostics only (a22-cue): the stream's sound page's record is kept too (its own sounds through each fade).
   let soundRecord: Page | null = null;
+  let pcmDiagnosticPage: Page | null = null;
+  const pcmDiagnosticWindows: PcmDiagnosticWindow[] = [];
   let receiver: ReturnType<typeof rtmpListener> | null = null;
   let tracing = false;
   let captureWorker: BrowserWorker | null = null;
@@ -426,6 +429,13 @@ async function streamCost(kind: 'cue' | 'crossfade'): Promise<void> {
       (p) => p.url().includes('stream-sound.html'),
       'stream sound',
     );
+    if (
+      kind === 'crossfade' &&
+      (await app.evaluate(() => process.env['DRASHTI_TEST_FAKE_DEVICES'] === '1'))
+    ) {
+      await beginPcmDiagnostics(streamSound);
+      pcmDiagnosticPage = streamSound;
+    }
     tracePath = join(dir, 's5-drawing-trace.json');
     const mainPid = await app.evaluate(() => process.pid);
     if (process.platform === 'win32')
@@ -974,6 +984,15 @@ async function streamCost(kind: 'cue' | 'crossfade'): Promise<void> {
               askedAt,
               fade: { id: fade?.id ?? '', from: { ...from, media: 'video' }, at: to.seek.at, durationMs },
               to,
+            });
+          const diagnosticFade = fadeClocks.length > clocksBefore ? fadeClocks.at(-1) : null;
+          if (diagnosticFade)
+            pcmDiagnosticWindows.push({
+              askedAt,
+              fadeAt: diagnosticFade.fade.at,
+              durationMs: diagnosticFade.fade.durationMs,
+              out: `background:${diagnosticFade.fade.from.mediaId}@${diagnosticFade.fade.from.startedAt}`,
+              in: `background:${diagnosticFade.to.mediaId}@${diagnosticFade.to.startedAt}`,
             });
           nextRound = {
             askedAt,
@@ -1607,6 +1626,7 @@ async function streamCost(kind: 'cue' | 'crossfade'): Promise<void> {
       ).toBe(0);
     }
   } finally {
+    if (pcmDiagnosticPage) await retainPcmDiagnostics(pcmDiagnosticPage, pcmDiagnosticWindows);
     await retainCapture();
     if (running) {
       if (tracing && tracePath) {
