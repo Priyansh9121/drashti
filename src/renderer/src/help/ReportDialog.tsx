@@ -8,6 +8,7 @@ import { Button } from '../ui/Button';
 import { Dialog } from '../ui/Dialog';
 import { Field, Select, Textarea, TextInput } from '../ui/Field';
 import { Checkbox } from '../ui/Toggle';
+import { CrashFilesChoice } from './CrashFilesChoice';
 import {
   backToWrite,
   closeReport,
@@ -192,15 +193,13 @@ function WritePage() {
             </Select>
           </Field>
         )}
-        {opened?.crash && (
-          <Checkbox
-            label={`Crash files: ${String(opened.crash.count)} (${formatBytes(opened.crash.bytes)}). Each holds what a part of Drashti had in memory when it crashed, which can include words from slides.`}
-            checked={s.crashFiles}
-            onChange={(e) => {
-              setTick('crashFiles', e.target.checked);
-            }}
-          />
-        )}
+        <CrashFilesChoice
+          crash={opened?.crash}
+          checked={s.crashFiles}
+          onChange={(on) => {
+            setTick('crashFiles', on);
+          }}
+        />
         {opened?.picture && (
           <div className="flex items-start gap-3">
             <Checkbox
