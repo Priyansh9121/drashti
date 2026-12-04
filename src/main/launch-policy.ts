@@ -116,9 +116,7 @@ export function givenSwitches(argv: readonly string[], platform: NodeJS.Platform
     if (arg === '--') break;
     const prefix = prefixOf(arg, platform);
     if (prefix === 0 || arg.length === prefix) continue;
-    const rest = arg.slice(prefix);
-    const value = rest.indexOf('=');
-    const name = value < 0 ? rest : rest.slice(0, value);
+    const [name = ''] = arg.slice(prefix).split('=', 1);
     if (!PLAIN_NAME.test(name)) given.others += 1;
     else if (!given.names.includes(name)) given.names.push(name);
   }
