@@ -200,22 +200,18 @@ describe('what a document’s parts read at once may hold all told (U21, hardeni
     await expect(readZipEntries(file, () => true, undefined, 1000)).rejects.toThrow(
       new ZipError('The ZIP file is too big.'),
     );
-    const read = await readZipEntries(file, () => true, undefined, 1200);
-    expect([...read.values()].map((bytes) => bytes.length)).toEqual([400, 400, 400]);
+    const parts = readZipEntries(file, () => true, undefined, 1200).then((read) => [...read.values()]);
+    await expect(parts.then((bytes) => bytes.map((part) => part.length))).resolves.toEqual([400, 400, 400]);
   });
 
   it('reads every part when they come to the total exactly, as they say and as they inflate', async () => {
-    const read = await readZipEntries(
-      write(makeZip(slides(2, 'c'.repeat(500)))),
-      () => true,
-      undefined,
-      1000,
-    );
-    expect([...read.keys()]).toEqual(['ppt/slides/slide1.xml', 'ppt/slides/slide2.xml']);
-    expect([...read.values()].map((bytes) => bytes.toString('utf8'))).toEqual([
-      'c'.repeat(500),
-      'c'.repeat(500),
+    const read = readZipEntries(write(makeZip(slides(2, 'c'.repeat(500)))), () => true, undefined, 1000);
+    await expect(read.then((parts) => [...parts.keys()])).resolves.toEqual([
+      'ppt/slides/slide1.xml',
+      'ppt/slides/slide2.xml',
     ]);
+    const texts = read.then((parts) => [...parts.values()].map((bytes) => bytes.toString('utf8')));
+    await expect(texts).resolves.toEqual(['c'.repeat(500), 'c'.repeat(500)]);
   });
 
   it('keeps the same total for a reader of one part at a time given one (U21 SHOULD-1), none by default', async () => {
