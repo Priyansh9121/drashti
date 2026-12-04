@@ -46,7 +46,9 @@ export async function protectWifiWindows(path: string): Promise<void> {
     ['-NoLogo', '-NoProfile', '-NonInteractive', '-Command', PROTECT_WIFI_WINDOWS],
     {
       windowsHide: true,
-      timeout: 5000,
+      // As long as everything else Drashti starts PowerShell for (system/powershell.ts's 10 s): a busy PC can take
+      // seconds to start it (D26). One that still runs out fails closed, and nothing new is kept.
+      timeout: 10_000,
       maxBuffer: 8192,
       env: powershellEnv({ DRASHTI_WIFI_ACL_PATH: path }),
     },
