@@ -1,4 +1,5 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import type { Ref } from 'react';
 import { REPORT_PRIVATE_ATTR } from '../../../shared/report-private';
 import {
   encodeWifiQr,
@@ -48,11 +49,13 @@ export function WifiJoinForm({
   busy,
   onSave,
   onCancel,
+  nameRef,
 }: {
   details: WifiJoinDetails;
   busy: boolean;
   onSave: (details: WifiJoinDetails) => void;
   onCancel: () => void;
+  nameRef?: Ref<HTMLInputElement>;
 }) {
   const [ssid, setSsid] = useState(details.ssid);
   const [password, setPassword] = useState(details.password);
@@ -79,6 +82,7 @@ export function WifiJoinForm({
     >
       <Field label="Network name" hint="Type it exactly as the Wi-Fi shows it; up to 32 bytes.">
         <TextInput
+          ref={nameRef}
           value={ssid}
           onChange={(e) => setSsid(e.target.value)}
           autoComplete="off"
@@ -161,10 +165,19 @@ export function WifiJoinCard({ editable }: { editable: boolean }) {
 
 function WifiJoinState({ editable }: { editable: boolean }) {
   const [details, setDetails] = useState<WifiJoinDetails | null>(null);
+  const nameRef = useRef<HTMLInputElement>(null);
+  const editRef = useRef<HTMLButtonElement>(null);
+  const wasEditing = useRef(false);
   const [loaded, setLoaded] = useState(false);
   const [editing, setEditing] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  useLayoutEffect(() => {
+    if (busy) return;
+    if (editing && !wasEditing.current) nameRef.current?.focus();
+    else if (!editing && wasEditing.current) editRef.current?.focus();
+    wasEditing.current = editing;
+  }, [editing, busy]);
   useEffect(() => {
     let live = true;
     void window.drashti.wifiJoin
@@ -210,6 +223,7 @@ function WifiJoinState({ editable }: { editable: boolean }) {
       ) : editable && editing ? (
         <WifiJoinForm
           details={details ?? EMPTY}
+          nameRef={nameRef}
           busy={busy}
           onSave={(next) => void change(() => window.drashti.wifiJoin.save(next))}
           onCancel={() => setEditing(false)}
@@ -225,7 +239,7 @@ function WifiJoinState({ editable }: { editable: boolean }) {
             </p>
           )}
           {editable && (
-            <Button onClick={() => setEditing(true)} disabled={busy}>
+            <Button ref={editRef} onClick={() => setEditing(true)} disabled={busy}>
               {details ? 'Edit Wi-Fi details' : 'Set up Wi-Fi QR'}
             </Button>
           )}
