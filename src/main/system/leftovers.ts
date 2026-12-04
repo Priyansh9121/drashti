@@ -310,7 +310,8 @@ export class Leftovers {
   private write(children: ChildEntry[]): void {
     try {
       const tmp = `${this.deps.file}.tmp`;
-      writeFileSync(tmp, JSON.stringify({ version: 1, children }), { mode: 0o600 });
+      // On the disk before the move: a power cut leaves the old file or the whole new one (pairsafe27 S5b).
+      writeFileSync(tmp, JSON.stringify({ version: 1, children }), { mode: 0o600, flush: true });
       renameSync(tmp, this.deps.file);
     } catch (error) {
       this.deps.log('warn', `The list of programs Drashti started could not be kept: ${String(error)}`);

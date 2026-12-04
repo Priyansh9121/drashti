@@ -1,3 +1,4 @@
+import type * as Fs from 'node:fs';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -20,6 +21,23 @@ vi.mock('node:fs/promises', async (original) => {
         await held.until;
       }
       return fs.rename(from, to);
+    },
+  };
+});
+
+/**
+ * What a rename on Main's thread answers next, one code a call, as Windows does while a scanner holds
+ * the file; with none queued, node's own answer.
+ */
+const lock = vi.hoisted(() => ({ renames: [] as string[] }));
+vi.mock('node:fs', async (original) => {
+  const fs = await original<typeof Fs>();
+  return {
+    ...fs,
+    renameSync: (...args: Parameters<typeof Fs.renameSync>) => {
+      const code = lock.renames.shift();
+      if (code) throw Object.assign(new Error(`${code}: placeholder answer`), { code });
+      fs.renameSync(...args);
     },
   };
 });
@@ -312,6 +330,38 @@ describe('the chat’s store', () => {
     for (const line of logs) {
       expect(line).not.toContain('Secretname');
       expect(line).not.toContain('secret words');
+    }
+  });
+
+  it('on Windows, EBUSY once as its file goes in place (a scanner): tried again, the day kept', async () => {
+    // codex win27 WIN27-2, reviewer27 NIT-2: a scanner reads the file just written, so it is held here.
+    const platform = Object.getOwnPropertyDescriptor(process, 'platform');
+    Object.defineProperty(process, 'platform', { ...platform, value: 'win32' });
+    // Main's thread waits with Atomics.wait (state-file.ts pause): counted here, never waited.
+    const waits: number[] = [];
+    const counted = (...args: Parameters<typeof Atomics.wait>) => {
+      waits.push(args[3] ?? Infinity);
+      return 'timed-out' as const;
+    };
+    const waiting = vi.spyOn(Atomics, 'wait').mockImplementation(counted);
+    try {
+      const { make, flushWrites, file, logs } = setup();
+      const store = make();
+      store.load();
+      store.add(person(1), 'Placeholder one');
+      lock.renames = ['EBUSY'];
+      flushWrites();
+      await store.settled();
+      expect(lock.renames).toEqual([]);
+      expect(waits).toEqual([25]);
+      expect(logs).toEqual([]);
+      expect(existsSync(`${file}.writing`)).toBe(false);
+      const kept = JSON.parse(readFileSync(file, 'utf8')) as { messages: { text: string }[] };
+      expect(kept.messages.map((m) => m.text)).toEqual(['Placeholder one']);
+    } finally {
+      waiting.mockRestore();
+      lock.renames = [];
+      if (platform) Object.defineProperty(process, 'platform', platform);
     }
   });
 });

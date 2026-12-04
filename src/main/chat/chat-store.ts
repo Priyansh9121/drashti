@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { mkdirSync, readFileSync, renameSync, rmSync } from 'node:fs';
+import { mkdirSync, readFileSync, rmSync } from 'node:fs';
 import { mkdir, rm } from 'node:fs/promises';
 import { dirname } from 'node:path';
 import { z } from 'zod';
@@ -16,7 +16,7 @@ import {
   type ChatState,
   chatDay,
 } from '../../shared/chat';
-import { writePrivateBeside, writePrivateState } from '../state-file';
+import { renameThroughLock, writePrivateBeside, writePrivateState } from '../state-file';
 
 /*
  * The chat's day on the Drashti computer (alpha.23, QA23-CHAT-1, shared/chat.ts): the messages, the people's names
@@ -284,8 +284,9 @@ export class ChatStore {
         return;
       }
       // Put in place on Main's thread, at once after the check (a rename is quick): a quit's flush, also on Main's
-      // thread, is then either before it (this one is stale and skipped) or after it (and wins).
-      renameSync(temp, file);
+      // thread, is then either before it (this one is stale and skipped) or after it (and wins). Held a moment by a
+      // Windows lock, it waits there too, never off the thread, so that stays true (codex win27 WIN27-2, NIT-2).
+      renameThroughLock(temp, file);
     } catch (error) {
       this.deps.log('warn', `Chat: the day's chat could not be kept on disk (${codeOf(error)})`);
       try {

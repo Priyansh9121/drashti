@@ -33,7 +33,8 @@ export function readPriority(userData: string, env: string | undefined): MainPri
 
 export function writePriority(userData: string, priority: MainPriority): void {
   const file = join(userData, FILE);
-  writeFileSync(`${file}.writing`, JSON.stringify({ priority }, null, 2));
+  // On the disk before the move: a power cut leaves the old file or the whole new one (pairsafe27 S5b).
+  writeFileSync(`${file}.writing`, JSON.stringify({ priority }, null, 2), { flush: true });
   renameSync(`${file}.writing`, file);
 }
 

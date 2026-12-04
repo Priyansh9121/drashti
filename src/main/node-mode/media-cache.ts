@@ -146,12 +146,14 @@ export class MediaCache {
   private writeIndex(): void {
     try {
       const temp = `${this.indexFile}.writing`;
+      // On the disk before the move: a power cut leaves the old file or the whole new one (pairsafe27 S5b).
       writeFileSync(
         temp,
         JSON.stringify({
           files: Object.fromEntries(this.index.files),
           ids: Object.fromEntries(this.index.ids),
         }),
+        { flush: true },
       );
       renameSync(temp, this.indexFile);
     } catch (error) {

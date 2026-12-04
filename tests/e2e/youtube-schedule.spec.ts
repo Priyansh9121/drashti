@@ -87,8 +87,15 @@ async function openSettings(app: ElectronApplication, win: Page): Promise<void> 
 async function signIn(win: Page, standIn: GoogleStandIn, opened: () => Promise<string[]>): Promise<void> {
   const youtube = win.getByTestId('youtube-settings');
   await youtube.getByTestId('youtube-set-up').click();
-  await youtube.getByTestId('youtube-client-id').fill(STANDIN_CLIENT_ID);
+  // Refused first (not a Client ID): the typed secret stays, to save again (pairsafe27 PS1).
+  await youtube.getByTestId('youtube-client-id').fill('placeholder-not-a-client-id');
   await youtube.getByTestId('youtube-client-secret').fill(STANDIN_CLIENT_SECRET);
+  await youtube.getByTestId('youtube-client-save').click();
+  await expect(youtube.getByTestId('youtube-client-form')).toContainText(
+    'A Client ID ends in .apps.googleusercontent.com',
+  );
+  await expect(youtube.getByTestId('youtube-client-secret')).toHaveValue(STANDIN_CLIENT_SECRET);
+  await youtube.getByTestId('youtube-client-id').fill(STANDIN_CLIENT_ID);
   await youtube.getByTestId('youtube-client-save').click();
   await youtube.getByTestId('youtube-sign-in').click();
   await expect(youtube.getByTestId('youtube-signing-in')).toBeVisible();

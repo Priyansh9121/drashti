@@ -56,6 +56,8 @@ const pairing = (...screens: NodeScreen[]): NodeFile => ({
 let written: string[] = [];
 let forgotten = 0;
 let warned: string[] = [];
+/** A failed write's one log line: the file that was not written, with its error's code (never Main's screens alone). */
+const WRITE_FAILED = 'Node: node.json could not be written (EIO)';
 const saver = (kept: NodeFile | null) =>
   new PairingSaver({
     store: {
@@ -69,6 +71,26 @@ const saver = (kept: NodeFile | null) =>
     kept,
     warn: (line) => warned.push(line),
   });
+
+/** A saver whose writes fail while `fails(attempt)` says so (a full or failing disk; attempts count from 1). */
+const failing = (kept: NodeFile | null, fails: (attempt: number) => boolean) => {
+  let attempt = 0;
+  return new PairingSaver({
+    store: {
+      write: (state) => {
+        attempt++;
+        if (fails(attempt))
+          throw Object.assign(new Error('placeholder words of a failed write'), { code: 'EIO' });
+        written.push(keptPairing(state));
+      },
+      forget: () => {
+        forgotten++;
+      },
+    },
+    kept,
+    warn: (line) => warned.push(line),
+  });
+};
 
 beforeEach(() => {
   vi.useFakeTimers();
@@ -198,7 +220,105 @@ describe('a node keeps its pairing on disk: Main’s screens only when changed, 
     });
     s.screens(pairing(screen(1921)));
     expect(() => vi.advanceTimersByTime(1000)).not.toThrow();
-    expect(warned).toEqual(['Node: Main’s screens could not be kept on disk (EIO)']);
+    expect(warned).toEqual([WRITE_FAILED]);
+  });
+
+  it('one written at once that fails still throws, and waits: tried again a second later, or at quit (F12)', () => {
+    const s = failing(pairing(screen(1920)), (attempt) => attempt === 1);
+    s.screens(pairing(screen(1921)));
+    expect(() => {
+      s.now(pairing(screen(1922)));
+    }).toThrow('placeholder words of a failed write');
+    expect(written).toEqual([]);
+    vi.advanceTimersByTime(1000);
+    expect(written).toEqual([keptPairing(pairing(screen(1922)))]);
+    vi.advanceTimersByTime(5000);
+    s.flush();
+    expect(written).toHaveLength(1);
+
+    // Quit before the second is up: written then.
+    written = [];
+    const q = failing(pairing(screen(1920)), (attempt) => attempt === 1);
+    expect(() => {
+      q.now(pairing(screen(1923)));
+    }).toThrow('placeholder words of a failed write');
+    q.flush();
+    expect(written).toEqual([keptPairing(pairing(screen(1923)))]);
+  });
+
+  it('a pairing written at once whose retry fails too is said once, as node.json not written, never as Main’s screens (saver-n1)', () => {
+    // The caller hears the first failure (now() throws); the retry a second later fails too: the log says what failed.
+    const s = failing(pairing(screen(1920)), (attempt) => attempt <= 3);
+    expect(() => {
+      s.now(pairing(screen(1922)));
+    }).toThrow('placeholder words of a failed write');
+    expect(warned).toEqual([]);
+    vi.advanceTimersByTime(1000);
+    expect(warned).toEqual([WRITE_FAILED]);
+    // Once until a write lands (F13): the quit's try fails too, and is not said again.
+    s.flush();
+    expect(warned).toEqual([WRITE_FAILED]);
+    expect(written).toEqual([]);
+  });
+
+  it('Main’s name and addresses as they are on disk (each connection, mostly unchanged) are not written again (F14)', () => {
+    const s = saver(pairing(screen(1920)));
+    s.now(pairing(screen(1920)));
+    expect(written).toEqual([]);
+    s.now(pairing(screen(1921)));
+    s.now(pairing(screen(1921)));
+    expect(written).toEqual([keptPairing(pairing(screen(1921)))]);
+    // What waited is older than the state now() is given, which is as on disk: dropped, never written after it.
+    s.screens(pairing(screen(1922)));
+    s.now(pairing(screen(1921)));
+    vi.advanceTimersByTime(5000);
+    s.flush();
+    expect(written).toHaveLength(1);
+  });
+
+  it('a write a second later that fails waits: tried again at quit, never after unpairing (F16)', () => {
+    const s = failing(pairing(screen(1920)), (attempt) => attempt === 1);
+    s.screens(pairing(screen(1921)));
+    vi.advanceTimersByTime(1000);
+    expect(written).toEqual([]);
+    expect(warned).toEqual([WRITE_FAILED]);
+    s.flush();
+    expect(written).toEqual([keptPairing(pairing(screen(1921)))]);
+
+    written = [];
+    const u = failing(pairing(screen(1920)), (attempt) => attempt === 1);
+    u.screens(pairing(screen(1921)));
+    vi.advanceTimersByTime(1000);
+    u.forget();
+    u.flush();
+    expect(written).toEqual([]);
+  });
+
+  it('a failing disk during a drag is said once, not once a second; once a write lands, the next failure is said (F13)', () => {
+    const s = failing(pairing(screen(1920)), (attempt) => attempt !== 4);
+    for (let i = 1; i <= 30; i++) {
+      s.screens(pairing(screen(1920 + i)));
+      vi.advanceTimersByTime(100);
+    }
+    vi.advanceTimersByTime(5000);
+    expect(warned).toEqual([WRITE_FAILED]);
+    s.screens(pairing(screen(1960)));
+    vi.advanceTimersByTime(1000);
+    expect(written).toEqual([keptPairing(pairing(screen(1960)))]);
+    s.screens(pairing(screen(1961)));
+    vi.advanceTimersByTime(1000);
+    expect(warned).toHaveLength(2);
+  });
+
+  it('a pairing written at once that lands also ends the failing run: the next failure is said (F13)', () => {
+    const s = failing(pairing(screen(1920)), (attempt) => attempt !== 2);
+    s.screens(pairing(screen(1921)));
+    vi.advanceTimersByTime(1000);
+    s.now(pairing(screen(1922)));
+    s.screens(pairing(screen(1923)));
+    vi.advanceTimersByTime(1000);
+    expect(written).toEqual([keptPairing(pairing(screen(1922)))]);
+    expect(warned).toHaveLength(2);
   });
 });
 

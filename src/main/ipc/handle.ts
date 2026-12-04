@@ -68,6 +68,21 @@ export function refusedNow(channel: InvokeChannel): boolean {
 }
 
 /**
+ * Why a request let in earlier is refused now, or null when it may still go ahead (sec27c SHOULD-1, lead review
+ * SHOULD-B1). For a request that waits (a store's queue) before what it changes: the gates handle() asked before its
+ * handler ran, asked again: its page's authority ('page'), the access gate ('access') and Simple Mode's lock ('simple',
+ * asked with no arguments, so a bounded channel is refused).
+ */
+export function refusedLater(
+  channel: InvokeChannel,
+  event: IpcMainInvokeEvent,
+): 'page' | 'access' | 'simple' | null {
+  if (!ipcRequestAllowed(event, channel)) return 'page';
+  if (access && !access(channel, event)) return 'access';
+  return refusalFor(channel) ? 'simple' : null;
+}
+
+/**
  * Before a request that may write to the library runs, what to wait for (Session 16): while an
  * import runs, it gives way between files, so the write never waits for the import's group inside
  * the main process (where every slide change would wait with it). Null: run at once. The wait

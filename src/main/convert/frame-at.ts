@@ -2,6 +2,7 @@ import { spawn } from 'node:child_process';
 import { constants, setPriority } from 'node:os';
 import { libraryInput } from '../media/ffmpeg-input';
 import { ffmpegEnv } from '../stream/worker/ffmpeg-env';
+import { letGo } from '../system/let-go';
 
 const FRAME_READ_MS = 15_000;
 
@@ -53,7 +54,8 @@ export function frameAtOrBefore(ffmpeg: string, file: string, atMs: number): Pro
       if (done) return;
       done = true;
       clearTimeout(timer);
-      child.kill();
+      // Let go: asked to end, then killed 3 s later if it has not gone (robust27 R27-1).
+      letGo(child);
       resolve(at);
     };
     const timer = setTimeout(() => finish(null), FRAME_READ_MS);

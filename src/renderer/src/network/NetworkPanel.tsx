@@ -23,6 +23,7 @@ import { AddFilesSection } from './AddFilesSection';
 import { ChatInviteSection } from '../chat/ChatInvite';
 import { QrCode } from './QrCode';
 import { WifiJoinCard } from './WifiJoinCard';
+import { notUsed, notUsedDevices } from './not-used';
 import { useMode } from '../operator/mode-store';
 import { REPORT_PRIVATE_ATTR } from '../../../shared/report-private';
 
@@ -222,6 +223,20 @@ function Pairing({ status }: { status: NetworkStatus }) {
   );
 }
 
+/**
+ * The words beside a device not used for 8 weeks (NET-1 question 2, the owner's option A, alpha.27; the recommended
+ * words, the owner's to confirm). The button and its question are made from them, so they change together.
+ */
+const NOT_USED = 'Not used for 8 weeks';
+
+/** Removes these devices one by one, as each row's Remove does, stopping at one that fails (its words shown). */
+async function removeDevices(ids: readonly string[]): Promise<void> {
+  for (const id of ids) {
+    const result = await networkAction(() => window.drashti.network.revokeDevice(id));
+    if (!result.ok) return;
+  }
+}
+
 function DeviceRow({ device, now }: { device: DeviceInfo; now: number }) {
   const [renaming, setRenaming] = useState(false);
   const [name, setName] = useState(device.name);
@@ -260,13 +275,23 @@ function DeviceRow({ device, now }: { device: DeviceInfo; now: number }) {
             </Button>
           </form>
         ) : (
-          <span className="block truncate text-sm text-fg">{device.name}</span>
+          <span className="block truncate text-sm text-fg" title={device.name}>
+            {device.name}
+          </span>
         )}
-        <span className="flex items-center gap-1.5 text-xs text-muted">
+        <span className="flex flex-wrap items-center gap-1.5 text-xs text-muted">
           <Badge tone="neutral">{DEVICE_KIND_LABEL[device.kind]}</Badge>
           <span className={cx(device.connected ? 'text-success-fg' : 'text-muted')} data-testid="device-seen">
             {device.connected ? 'Connected' : seenWords(device.lastSeenAt, now)}
           </span>
+          {notUsed(device, now) && (
+            <>
+              <span aria-hidden="true">·</span>
+              <span className="text-fg" data-testid="device-not-used">
+                {NOT_USED}
+              </span>
+            </>
+          )}
         </span>
       </div>
       {!renaming && (
@@ -303,8 +328,15 @@ function DeviceRow({ device, now }: { device: DeviceInfo; now: number }) {
   );
 }
 
-function Devices({ status }: { status: NetworkStatus }) {
+export function Devices({ status }: { status: NetworkStatus }) {
   const now = useNow(30_000);
+  // Option A: devices not used for 8 weeks are marked, and go only when the operator says so, never by themselves.
+  // The question names those marked now; if none is left (one connected meanwhile), it is not asked.
+  const unused = notUsedDevices(status.devices, now);
+  const [asking, setAsking] = useState(false);
+  // Closed, not just hidden: left open, the question would come up by itself when another device later reached 8
+  // weeks. No test reaches this (a render test cannot connect a device while the question is open).
+  if (asking && unused.length === 0) setAsking(false);
   return (
     <section className="space-y-2">
       <SectionTitle>Paired devices</SectionTitle>
@@ -316,6 +348,32 @@ function Devices({ status }: { status: NetworkStatus }) {
             <DeviceRow key={d.id} device={d} now={now} />
           ))}
         </ul>
+      )}
+      {unused.length > 0 && (
+        <Button size="sm" icon={Trash2} data-testid="remove-not-used" onClick={() => setAsking(true)}>
+          {`Remove devices ${firstLower(NOT_USED)}…`}
+        </Button>
+      )}
+      {asking && unused.length > 0 && (
+        <ConfirmDialog
+          title={`Remove devices ${firstLower(NOT_USED)}?`}
+          confirmLabel="Remove"
+          onCancel={() => setAsking(false)}
+          onConfirm={() => {
+            setAsking(false);
+            void removeDevices(unused.map((d) => d.id));
+          }}
+          testId="remove-not-used-confirm"
+        >
+          <ul className="list-disc space-y-0.5 pl-5 text-fg">
+            {unused.map((d) => (
+              <li key={d.id} className="break-words">
+                {d.name}
+              </li>
+            ))}
+          </ul>
+          <p>Each is cut off at once. To use one again, pair it again.</p>
+        </ConfirmDialog>
       )}
     </section>
   );
