@@ -1251,7 +1251,8 @@ describe.skipIf(!ffmpegHere(FFMPEG))('YouTube (Session 25c), with the fake yt-dl
     h.service.look('youtube', LINK);
     await until(() => h.service.view().phase === 'looked');
     expect(h.service.download({ type: 'mp4', height: 1080 }).ok).toBe(true);
-    await until(() => marked.length === 1 || h.service.view().phase === 'done', 30_000).catch(
+    // Within the test's own 20 s, so a failure is the expect's, not a timeout.
+    await until(() => marked.length === 1 || h.service.view().phase === 'done', 15_000).catch(
       () => undefined,
     );
     expect(marked, 'the video is marked').toHaveLength(1);
@@ -1269,7 +1270,8 @@ describe.skipIf(!ffmpegHere(FFMPEG))('YouTube (Session 25c), with the fake yt-dl
     h.service.look('youtube', LINK);
     await until(() => h.service.view().phase === 'looked');
     expect(h.service.download({ type: 'mp4', height: 1080 }).ok).toBe(true);
-    await until(() => h.service.view().phase === 'done' || h.service.view().phase === 'failed', 30_000).catch(
+    // Within the test's own 20 s, so a failure is the expect's, not a timeout.
+    await until(() => h.service.view().phase === 'done' || h.service.view().phase === 'failed', 15_000).catch(
       () => undefined,
     );
     expect(h.service.view().phase).toBe('done');
