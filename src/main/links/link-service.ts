@@ -1538,6 +1538,9 @@ export class LinkService {
     }
     this.saveRecord();
     if (this.temps.size === 0) removeNow(this.deps.record);
+    // Its part-file is no longer the download's, as after Stop's clearTemps: a mark still in flight then drops it,
+    // never handing it to a later link's process (closeview NIT-1).
+    this.part = null;
     // The download process ended here is never heard from again: leave Links as Stop would, so it neither shows the
     // download going on nor refuses every new link for good (the access stop keeps this service; closeview). A save
     // under way (converting, importing) ends by itself (partclose's closed-meanwhile returns).
