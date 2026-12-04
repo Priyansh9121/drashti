@@ -246,6 +246,8 @@ describe('a link’s target is walked from where the computer reads it (sec27c S
       expect(await leadsAway(link, folder, 'win32')).toBe(true);
       // This computer's own reading by default: a link to a name not there, on a Mac or Linux.
       expect(await leadsAway(link, folder)).toBe(process.platform === 'win32');
+      // The platform asked for is the one the target is read by, on any computer: a Mac reads it as a name not there.
+      expect(await leadsAway(link, folder, 'darwin')).toBe(false);
     } finally {
       seen.held = { link: '', target: '' };
     }
