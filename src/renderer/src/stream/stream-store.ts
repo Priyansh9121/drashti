@@ -48,6 +48,8 @@ export async function loadProfiles(): Promise<void> {
 /** Run a stream request; a refusal is shown as the panel's error. */
 export async function streamAction<T extends { ok: true } | { ok: false; message: string }>(
   run: () => Promise<T>,
+  // O29: the pressed button's words (stream-failed-words.ts) when the request fails outright; used by the fix.
+  failed?: string,
 ): Promise<T> {
   const result = await run();
   useStream.setState({ error: result.ok ? null : result.message });
