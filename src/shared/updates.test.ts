@@ -118,6 +118,8 @@ describe('packaged, an update’s file is one of this repository’s own release
     ['on http', `http://github.com${releases}/download/v${version}/${exe}`],
     ['with a user name', `https://${other}@github.com${releases}/download/v${version}/${exe}`],
     ['with a fragment', on(`${releases}/download/v${version}/${exe}#${other}`)],
+    // D12: a release download has no query; one would be sent to GitHub with the file's address.
+    ['with a query', on(`${releases}/download/v${version}/${exe}?${other}=1`)],
     ['on another port', `https://github.com:444${releases}/download/v${version}/${exe}`],
     ['on another host', `https://${other}.example${releases}/download/v${version}/${exe}`],
   ])('is still not taken %s, even at this repository’s path', (_title, url) => {
