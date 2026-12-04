@@ -178,14 +178,21 @@ extraResources:
       - screenshots/zoom-window.png
 # Electron's fuses (Sessions 31–36, REL-7): a packaged Drashti never runs as Node (ELECTRON_RUN_AS_NODE),
 # never reads NODE_OPTIONS and never takes --inspect; its pages are file://, so file:// keeps its privileges.
-# Asar integrity is not now. electron-builder flips them right before it signs (ad hoc on a Mac without a
-# certificate), so the signature covers them; and a Mac's ad hoc signature is made again after flipping,
-# for a build that is not signed after. scripts/check-installers.mjs reads them from each installed app.
+# B7a: it checks its archive (app.asar) against the hash electron-builder writes into the app at every build
+# (a Mac's Info.plist, Windows' Drashti.exe), and loads the app only from that archive. Outside the hash: the
+# native modules asarUnpack leaves out ('**/*.node', a known Electron limit) and everything extraResources lists
+# (FFmpeg, yt-dlp, Deno and the other programs, the guides), each checked by its own pin or self-test.
+# electron-builder flips them right before it signs (ad hoc on a Mac without a certificate), so the signature
+# covers them; and a Mac's ad hoc signature is made again after flipping, for a build that is not signed after.
+# scripts/check-installers.mjs reads them from each installed app, and starts it once with its archive changed:
+# it must not start.
 electronFuses:
   runAsNode: false
   enableNodeOptionsEnvironmentVariable: false
   enableNodeCliInspectArguments: false
   grantFileProtocolExtraPrivileges: true
+  enableEmbeddedAsarIntegrityValidation: true
+  onlyLoadAppFromAsar: true
   resetAdHocDarwinSignature: true
 asarUnpack:
   - '**/*.node'
