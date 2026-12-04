@@ -152,14 +152,24 @@ export const windowsSignatures: SignatureReader = {
     ),
 };
 
+/** Said when the running Drashti's own signature could not be read (sec27c SHOULD-8: the owner's words). */
+export const OWN_SIGNATURE_UNREAD =
+  'Drashti couldn’t check its own signature, so it didn’t install this update. It will try again; if this keeps happening, download the update from the Drashti website.';
+
 export function windowsInstaller(o: {
   /** The running Drashti's own file, or null when it is not packaged (treated as unsigned). */
   self: string | null;
   signatures: SignatureReader;
   run?: (file: string) => void;
 }): Installer {
-  // Asked once, when first needed.
+  // Asked once, when first needed; an answer that could not be read is not kept: asked again next time.
   let own: Authenticode | null | undefined;
+  /** Its own signature could not be read (sec27c SHOULD-8, owner's option A): nothing installed, and why. */
+  const unread = (): { ok: false; message: string; cause: string } | null => {
+    if (own?.status !== 'unreadable') return null;
+    own = undefined;
+    return { ok: false, message: OWN_SIGNATURE_UNREAD, cause: 'its own signature: unreadable' };
+  };
   const run =
     o.run ??
     ((file: string) => {
@@ -176,11 +186,15 @@ export function windowsInstaller(o: {
     mode: 'at-quit',
     prepare: async (file) => {
       own ??= o.self === null ? null : await o.signatures.read(o.self);
+      const refused = unread();
+      if (refused) return refused;
       if (!own?.valid) return { ok: true };
       return installerAllowed(own, await o.signatures.read(file));
     },
     atQuit: (file) => {
       own ??= o.self === null ? null : o.signatures.readSync(o.self);
+      const refused = unread();
+      if (refused) return refused;
       const allowed = own?.valid ? installerAllowed(own, o.signatures.readSync(file)) : { ok: true as const };
       if (allowed.ok) run(file);
       return allowed;
