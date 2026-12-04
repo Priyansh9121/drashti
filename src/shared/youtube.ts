@@ -120,6 +120,9 @@ export const YOUTUBE_WORDS = {
   inUse: 'End the stream and stop recording before giving this profile another broadcast.',
   noProfile: 'That profile no longer exists.',
   noBroadcast: 'That broadcast is no longer on the channel, or has already started or ended.',
+  /** The library or the key file refused part of a broadcast's save into a profile: all of it taken back (P10). */
+  notSaved:
+    'Drashti could not save the broadcast’s stream key and address in this profile, so the profile is as it was. Choose Stream to this one under Coming up on YouTube to try again.',
   noStorage:
     'This computer’s secure storage for passwords is not available, so Drashti will not keep a YouTube sign-in (it would have to be kept as plain text). Sign in from a computer where it works.',
   testGuard: 'A test reaches only the stand-in for Google on this computer (127.0.0.1).',
