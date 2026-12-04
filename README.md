@@ -1035,3 +1035,5 @@ A stopped lighter copy stays stopped after a restart; Retry lighter copy can use
 A new pairing code scrolls into view while Phones is open; when Phones opens with a code already showing, step 1 shows first.
 
 With a Windows contrast theme, disabled buttons and the Audience and Stage switches stay legible and look disabled.
+
+Next pressed after a playlist’s blend is sent but before it begins lands on the video fading in, without skipping another item. A cued presentation still plays when Next is pressed.
