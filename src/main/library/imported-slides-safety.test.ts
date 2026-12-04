@@ -23,6 +23,7 @@ import { MediaStore } from '../import/media-store';
 import { OriginalsStore } from '../import/originals-store';
 import { originalWorld, PLACEHOLDER_WORDS } from '../import/testing/original-fixture';
 import { nativeSourceReader } from '../import/testing/native-source-reader';
+import * as nativeReaderModule from '../import/testing/native-source-reader';
 import { makeTestPdf } from '../import/testing/make-pdf';
 import { makeTestPptx } from '../import/testing/make-pptx';
 import { editablePptxFixture, slideXml, wordsShape } from '../import/testing/editable-pptx-fixture';
@@ -41,6 +42,39 @@ beforeEach(() => handlers.clear());
 
 type World = ReturnType<typeof originalWorld>;
 type Opened = Extract<EditSlidesResult, { ok: true }>;
+
+/** Generated objects for orchestration only; native extraction is covered by the other PDF rows. */
+async function preparedOrderingPage(w: World): Promise<PreparedSourcePage> {
+  const drawn = await w.drawPdf(w.source, join(w.root, 'ordering-picture'));
+  const picture = drawn.pages[0];
+  if (!picture) throw new Error('Missing generated ordering picture.');
+  const token = 'ordering-picture';
+  return {
+    sourceIndex: 0,
+    width: 960,
+    height: 540,
+    background: '#ffffff',
+    elements: [
+      {
+        id: randomUUID(),
+        kind: 'text',
+        text: 'Placeholder progressive ordering words',
+        lang: 'en',
+        frame: { x: 80, y: 80, width: 700, height: 100 },
+        style: themeLook({ ...DEFAULT_THEME }, 960, 540).style,
+      },
+      {
+        id: randomUUID(),
+        kind: 'image',
+        mediaId: token,
+        fit: 'fit',
+        frame: { x: 800, y: 32, width: 96, height: 64 },
+      },
+    ],
+    assets: [{ token, file: picture.file, kind: 'image' }],
+    issues: [],
+  };
+}
 
 function register(
   w: World,
@@ -383,6 +417,13 @@ describe('imported editor provenance and legacy safety', () => {
     });
     let opening: Promise<Opened> | undefined;
     let controller: SlidesIpcController | undefined;
+    const sample = await preparedOrderingPage(w);
+    const nativeReaderSpy = vi.spyOn(nativeReaderModule, 'nativeSourceReader').mockResolvedValue({
+      ok: true,
+      total: 1,
+      pages: [sample],
+      failed: [],
+    });
     try {
       const { id } = await w.importPdf({
         drawPdf: async (file, dir) => {
@@ -460,10 +501,15 @@ describe('imported editor provenance and legacy safety', () => {
         before.slice(0, 2).map((slide) => slide.document_page),
       );
       expect(send).not.toHaveBeenCalled();
+      expect(
+        nativeReaderSpy,
+        'progressive ordering must not invoke real PDF extraction',
+      ).not.toHaveBeenCalled();
     } finally {
       later();
       await opening;
       await controller?.drainSourcePreparation();
+      nativeReaderSpy.mockRestore();
       w.clean();
     }
   });
