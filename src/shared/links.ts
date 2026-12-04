@@ -457,22 +457,40 @@ export const MAX_ZIP_BYTES = 250 * 1024 ** 3;
  * themselves. Every picture the import takes (Session 55, Part 5: one list, in shared/media.ts).
  */
 export function waitingKind(name: string): boolean {
-  const dot = name.lastIndexOf('.');
-  const ext = dot >= 0 ? name.slice(dot + 1).toLowerCase() : '';
-  return ext === 'pdf' || IMAGE_EXTENSIONS.includes(ext);
+  return WAITING_KINDS.includes(extensionOf(name));
 }
+
+/** A name's extension, in small letters: what follows its last dot, or '' when it has none. */
+function extensionOf(name: string): string {
+  const dot = name.lastIndexOf('.');
+  return dot >= 0 ? name.slice(dot + 1).toLowerCase() : '';
+}
+
+/**
+ * What waitingKind keeps waiting, by extension, as one list (U20, ui3's provenance record): the test of what a link
+ * saves reads it, so a kind added here, or to IMAGE_EXTENSIONS, is seen there before it reaches anyone's folders.
+ */
+export const WAITING_KINDS: readonly string[] = ['pdf', ...IMAGE_EXTENSIONS];
 
 /**
  * What is imported from a Dropbox link: PowerPoint files and MP4 videos (PLAN §7), and sounds (Session 44: a
  * folder's sounds also show in Audio, music/folder-audios.ts).
  */
 export function takenKind(name: string): 'powerpoint' | 'video' | 'sound' | null {
-  const lower = name.toLowerCase();
-  if (lower.endsWith('.pptx')) return 'powerpoint';
-  if (lower.endsWith('.mp4')) return 'video';
-  if (/\.(mp3|m4a|aac|wav|aiff?|flac|ogg|opus)$/u.test(lower)) return 'sound';
-  return null;
+  return TAKEN_KINDS.get(extensionOf(name)) ?? null;
 }
+
+/**
+ * What takenKind takes in, by extension, as one list (U20, ui3's provenance record): the test of what a link saves
+ * reads it, so a kind added here and named in no other Drashti list is still seen there.
+ */
+export const TAKEN_KINDS: ReadonlyMap<string, 'powerpoint' | 'video' | 'sound'> = new Map([
+  ['pptx', 'powerpoint'],
+  ['mp4', 'video'],
+  ...(['mp3', 'm4a', 'aac', 'wav', 'aif', 'aiff', 'flac', 'ogg', 'opus'] as const).map(
+    (ext) => [ext, 'sound'] as const,
+  ),
+]);
 
 /**
  * What a link saves at all (X07, security PATH-6; alpha.27): only what it imports or keeps waiting, so no program
