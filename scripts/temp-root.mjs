@@ -116,6 +116,8 @@ function mountOptions(path) {
 }
 
 const gb = (bytes) => `${(bytes / 1024 ** 3).toFixed(1)} GB`;
+/** Under the 2 GB line: whole MB rounded down, so a figure just under it never reads "2.0 GB" (tmpfs review N1). */
+const mbDown = (bytes) => `${String(Math.floor(bytes / 1024 ** 2))} MB`;
 
 /**
  * Where the unit project's own root goes (scripts/vitest-electron.mjs). A CI runner's disk can stall for
@@ -141,7 +143,7 @@ export function ramTempBase({
   if (Number(info.type) !== TMPFS) return { base: null, why: `on disk: ${RAM_BASE} is not a tmpfs` };
   const free = Number(info.bavail) * Number(info.bsize);
   if (free < RAM_FREE_NEEDED)
-    return { base: null, why: `on disk: ${RAM_BASE} has ${gb(free)} free, under 2 GB` };
+    return { base: null, why: `on disk: ${RAM_BASE} has ${mbDown(free)} free, under 2 GB` };
   if (!canWrite(RAM_BASE)) return { base: null, why: `on disk: ${RAM_BASE} cannot be written to` };
   const options = mounts(RAM_BASE);
   if (options === null) return { base: null, why: `on disk: ${RAM_BASE}'s mount options unknown` };
