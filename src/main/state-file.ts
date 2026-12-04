@@ -66,8 +66,12 @@ export function readState<T>(file: string, parse: (raw: unknown) => T | null): S
   try {
     text = readJsonText(file);
   } catch (error) {
+    // Built from the bound, never from the error's own text (messages.test.ts).
     if (error instanceof FileTooBig)
-      return { status: 'invalid', reason: `${error.message}, more than Drashti writes (never read further)` };
+      return {
+        status: 'invalid',
+        reason: `larger than ${String(JSON_FILE_MAX_BYTES)} bytes, more than Drashti writes (never read further)`,
+      };
     const code = (error as NodeJS.ErrnoException).code;
     if (code === 'ENOENT') return { status: 'missing' };
     return { status: 'unreadable', reason: code ?? String(error) };
