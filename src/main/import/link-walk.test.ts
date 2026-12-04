@@ -1,9 +1,9 @@
-import { mkdir, mkdtemp, rm, symlink, writeFile } from 'node:fs/promises';
+import { mkdir, mkdtemp, realpath, rm, symlink, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join, relative, resolve, sep } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { OUTSIDE_IMPORT_FOLDER } from './folder-containment';
-import { awayFrom, stepTo } from './link-walk';
+import { awayFrom, leadsAway, stepTo } from './link-walk';
 import { scanPaths } from './scan';
 
 /*
@@ -226,5 +226,15 @@ describe('a link’s target is walked from where the computer reads it (sec27c S
     // A name before ".." may be a link, which realpath follows first there: walked as written.
     expect(stepTo(op, 'sub/../x', 'darwin')).toEqual({ top: op, names: ['sub', '..', 'x'] });
     expect(stepTo('/home/op', 'clip.mov', 'linux')).toEqual({ top: '/home/op', names: ['clip.mov'] });
+  });
+
+  it('leads away from a real link to a drive-relative target, read as Windows reads it, on any computer', async () => {
+    // The folder's real path: nothing on the way to the link is a link (a Mac's /var is one).
+    const folder = await realpath((await chosenFolder()).selected);
+    const link = join(folder, 'clip.mov');
+    await symlink('E:clip.mov', link, 'file');
+    expect(await leadsAway(link, folder, 'win32')).toBe(true);
+    // This computer's own reading by default: a link to a name not there, on a Mac or Linux.
+    expect(await leadsAway(link, folder)).toBe(process.platform === 'win32');
   });
 });

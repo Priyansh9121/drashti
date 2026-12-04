@@ -83,7 +83,11 @@ export function stepTo(
  * is the chosen folder's real path. False when the way stays on this computer, or ends at a name that is not there
  * (realpath fails there too, having opened nothing further).
  */
-export async function leadsAway(path: string, folder: string): Promise<boolean> {
+export async function leadsAway(
+  path: string,
+  folder: string,
+  platform: NodeJS.Platform = process.platform,
+): Promise<boolean> {
   const start = partsOf(resolve(path));
   let at = start.top;
   const names = start.names;
