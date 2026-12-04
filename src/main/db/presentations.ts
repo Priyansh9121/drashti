@@ -917,15 +917,30 @@ export class PresentationRepo {
     return cleared;
   }
 
-  /** A presentation imported from a file with exactly these bytes (from anywhere). */
-  findByHash(kind: ImportSource['kind'], hash: string): ImportedMatch | null {
-    const r = this.db
+  /**
+   * A presentation imported from a file with exactly these bytes (from anywhere): the first one not passed over by
+   * where it came from (phonecopy: a phone's copy, for a file from anywhere else).
+   */
+  findByHash(
+    kind: ImportSource['kind'],
+    hash: string,
+    passOver: (sourcePath: string | null) => boolean = () => false,
+  ): ImportedMatch | null {
+    const rows = this.db
       .prepare(
-        'SELECT id, name, source_path, source_hash FROM presentations WHERE source_kind = ? AND source_hash = ? AND deleted_at IS NULL LIMIT 1',
+        'SELECT id, name, source_path, source_hash FROM presentations WHERE source_kind = ? AND source_hash = ? AND deleted_at IS NULL',
       )
-      .get(kind, hash) as
-      { id: string; name: string; source_path: string | null; source_hash: string | null } | undefined;
-    return r ? { id: r.id, name: r.name, sourcePath: r.source_path, sourceHash: r.source_hash } : null;
+      .iterate(kind, hash) as IterableIterator<{
+      id: string;
+      name: string;
+      source_path: string | null;
+      source_hash: string | null;
+    }>;
+    for (const r of rows) {
+      if (passOver(r.source_path)) continue;
+      return { id: r.id, name: r.name, sourcePath: r.source_path, sourceHash: r.source_hash };
+    }
+    return null;
   }
 
   /**
