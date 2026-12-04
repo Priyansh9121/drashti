@@ -1263,6 +1263,19 @@ describe.skipIf(!ffmpegHere(FFMPEG))('YouTube (Session 25c), with the fake yt-dl
     expect(h.imported).toEqual([]);
   });
 
+  it('saves a later video as before once links were closed (the access stop keeps Drashti running; partclose)', async () => {
+    const h = await youtube();
+    h.service.close();
+    h.service.look('youtube', LINK);
+    await until(() => h.service.view().phase === 'looked');
+    expect(h.service.download({ type: 'mp4', height: 1080 }).ok).toBe(true);
+    await until(() => h.service.view().phase === 'done' || h.service.view().phase === 'failed', 30_000).catch(
+      () => undefined,
+    );
+    expect(h.service.view().phase).toBe('done');
+    expect(files(h.folder)).toEqual(['Placeholder video.mp4']);
+  });
+
   it('logs the kind, the sizes and the outcome only: never the link, the id, the title or a file name', async () => {
     const h = await youtube({ title: 'Placeholder secret title' });
     h.service.look('youtube', LINK);
