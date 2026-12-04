@@ -864,3 +864,5 @@ While a video is cued, and while it plays from its Go, the hall's screens, the o
 A 4K video whose format this computer plays without the graphics chip’s help can get a lighter copy while idle.
 
 A stopped lighter copy stays stopped after a restart; Retry lighter copy can use a finished copy again without making it over.
+
+An old encoder that ignores stop is forced to stop after three seconds.
