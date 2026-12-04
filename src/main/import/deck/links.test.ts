@@ -37,7 +37,9 @@ vi.mock('node:fs/promises', async (importOriginal) => {
     return real.rm(path, options);
   };
   const readFile = (async (...args: Parameters<typeof real.readFile>) => {
-    const path = String(args[0]);
+    // links.ts reads a cleaned copy by its path, as text.
+    const [file] = args;
+    const path = typeof file === 'string' ? file : '';
     if (embedded(path) && path.endsWith(' copy.zip')) {
       files.held.push((await real.readdir(dirname(path))).sort());
     }
