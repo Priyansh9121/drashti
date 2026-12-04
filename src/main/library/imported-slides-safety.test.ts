@@ -541,12 +541,9 @@ describe('imported editor provenance and legacy safety', () => {
         },
       });
       const presentations = new PresentationRepo(w.db);
-      const reader = vi.fn<SourceReader>(async ({ sourcePages }) => ({
-        ok: true,
-        total: 5,
-        pages: [],
-        failed: [...sourcePages],
-      }));
+      const reader = vi.fn<SourceReader>(({ sourcePages }) =>
+        Promise.resolve({ ok: true, total: 5, pages: [], failed: [...sourcePages] }),
+      );
       register(w, presentations, reader, (registered) => {
         controller = registered;
       });
@@ -559,12 +556,11 @@ describe('imported editor provenance and legacy safety', () => {
           { requestId: randomUUID(), slideId },
         ),
       );
-      await expect(initialPdfPages(new Promise<number[]>(() => undefined), controller)).rejects.toMatchObject(
-        {
-          name: 'AssertionError',
-          message: expect.stringContaining('PDF readiness phase: preparation ended before initial pages'),
-        },
+      const readiness = initialPdfPages(new Promise<number[]>(() => undefined), controller);
+      await expect(readiness).rejects.toThrowError(
+        'PDF readiness phase: preparation ended before initial pages',
       );
+      await expect(readiness).rejects.toHaveProperty('name', 'AssertionError');
       expect(reader).toHaveBeenCalledTimes(1);
       expect(await opening).toMatchObject({ ok: true });
     } finally {
