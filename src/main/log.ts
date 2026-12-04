@@ -66,15 +66,26 @@ export const LOG_TOTAL_BYTES = 100 * 1024 * 1024;
 export const LOG_DAYS = 30;
 
 /**
+ * One character of an address's first part: any letter (accented, or with a combining mark), digit or . _ % + -
+ * (D21).
+ */
+const EMAIL_CH = String.raw`[\p{L}\p{M}\p{N}._%+-]`;
+/** A picture's own kinds of file. */
+const PICTURES = 'png jpe?g gif webp svg heic avif tiff? bmp ico'
+  .split(' ')
+  .flatMap((p) => [p, p.toUpperCase()]);
+/** A picture's scale suffix (logo@2x.png, icon@3x.webp): a file's name, never an address (D21). */
+const SCALED = String.raw`[1-9]x\.(?:${PICTURES.join('|')})(?!\.?[\p{L}\p{N}-])`;
+/**
  * An e-mail address (a Gmail let in, say): never in a log or a diagnostics file (alpha.21, logs (b)); its @ also
  * full-width or URL-encoded (SEC-4).
  */
-const EMAIL_BODY = String.raw`[A-Za-z0-9._%+-]+(?:@|\uFF20|%40)[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)*\.[A-Za-z]{2,}`;
+const EMAIL_BODY = String.raw`${EMAIL_CH}+(?:@|\uFF20|%40)(?!${SCALED})[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)*\.[A-Za-z]{2,}`;
 /**
  * Found only where its run of letters starts, so a long run is read once, not once from each of its characters
  * (X09 S1, log-scrub-speed.test.ts).
  */
-const EMAIL = new RegExp(String.raw`(?<![A-Za-z0-9._%+-])${EMAIL_BODY}`, 'gu');
+const EMAIL = new RegExp(String.raw`(?<!${EMAIL_CH})${EMAIL_BODY}`, 'gu');
 /** An address glued to the one before it (…org%2Cquinn@…, …org_quinn@…): tried once, where that one ended. */
 const EMAIL_GLUED = new RegExp(EMAIL_BODY, 'uy');
 
@@ -123,10 +134,29 @@ function homeIn(home: string): RegExp | null {
   return new RegExp(`${lead}${parts.map(pathPart).join(`${SEP}+`)}(?![\\p{L}\\p{N}_-])`, 'giu');
 }
 
-/** This computer's user's name (its home folder's last part) as a whole folder anywhere else; null if too short. */
+/**
+ * Everyday words a folder is often called (D20, accepted 3 Dec): an account so named would hide that word in every
+ * path the log has, so it is not looked for elsewhere. Its home folder is still ~, and anyone's own folder [user].
+ */
+const NO_ONE_NAMED = new Set([
+  'media',
+  'stream',
+  'church',
+  'user',
+  'admin',
+  'administrator',
+  'owner',
+  'guest',
+  'drashti',
+]);
+
+/**
+ * This computer's user's name (its home folder's last part) as a whole folder anywhere else; null if too short or an
+ * everyday word.
+ */
 function nameIn(home: string): RegExp | null {
   const name = homeParts(home).at(-1) ?? '';
-  if (name.length < 3 || DRIVE.test(name)) return null;
+  if (name.length < 3 || DRIVE.test(name) || NO_ONE_NAMED.has(name.toLowerCase())) return null;
   return new RegExp(`(?<=${SEP})${pathPart(name)}(?=${SEP}|$|[\\s"',;)\\]}])`, 'giu');
 }
 
