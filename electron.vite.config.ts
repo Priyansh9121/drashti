@@ -57,6 +57,14 @@ function ocrData(): Plugin {
   };
 }
 
+/**
+ * D16 (alpha.27): the launch guard and its own two modules, in a chunk of their own (manualChunks below).
+ * index.ts imports './launch-guard' first, so index.js requires this chunk before any other, and the guard
+ * runs before any other module's own code in the built bundle, not only in the source. CI's app job checks
+ * the built bundle (scripts/check-launch-first.mjs); only index.ts reaches these modules, no worker.
+ */
+const LAUNCH_GUARD_FILES = ['/src/main/launch-guard.ts', '/src/main/launch-policy.ts', '/src/main/switches.ts'];
+
 export default defineConfig({
   main: {
     plugins: [ocrData()],
@@ -100,6 +108,10 @@ export default defineConfig({
         // own JavaScript; bundled, Vite would put an empty object in their place and ws would call
         // functions that are not there on every frame of 32 bytes or more.
         external: ['bufferutil', 'utf-8-validate'],
+        output: {
+          manualChunks: (id) =>
+            LAUNCH_GUARD_FILES.some((file) => id.replaceAll('\\', '/').endsWith(file)) ? 'launch-guard' : undefined,
+        },
         onwarn(warning, warn) {
           // zod's comments confuse Rollup's annotation parser; harmless, so keep the build output readable.
           if (warning.code === 'INVALID_ANNOTATION' && warning.id?.includes('node_modules/zod')) return;
