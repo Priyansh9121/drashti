@@ -80,7 +80,9 @@ test('a crash leaves a dump here; Diagnostics adds it only when ticked; the next
     /the audio player crashed \(\w+, (?:exit code \w+|signal \d+: SIG[A-Z]+)\); the watchdog brought it back/u,
   );
   expect(text).toContain(`${dump}: `);
-  expect(text).toContain('Not included: they can hold words from slides.');
+  expect(text).toContain(
+    'Not included: they can hold anything Drashti had open, such as slide words, stream keys or Wi-Fi details.',
+  );
   expect(dumpsIn(desktop)).toEqual([]);
 
   // Ticked: a folder holding the file and the dump.
