@@ -133,7 +133,9 @@ describe('removing what was brought in never changes the answer of a restore (L8
       const w = await asked();
       try {
         refuse.at = afterTheSwap(leftover);
-        const outcome = applyPendingRestore(w.dir, options(2));
+        const pending = Promise.resolve().then(() => applyPendingRestore(w.dir, options(2)));
+        await expect(pending).resolves.toMatchObject({ restored: true, media: true });
+        const outcome = await pending;
         expect(refuse.hit, 'the removal was refused').toBe(1);
         expect(outcome, 'restored, as it is').toMatchObject({ restored: true, media: true });
         expect(live(w.dir)).toEqual([INCOMING]);
@@ -158,7 +160,9 @@ describe('removing what was brought in never changes the answer of a restore (L8
           return (swapRefused = true);
         return swapRefused && op === 'rm' && ends(first, '/Media.restoring');
       };
-      const outcome = applyPendingRestore(w.dir, options(2));
+      const pending = Promise.resolve().then(() => applyPendingRestore(w.dir, options(2)));
+      await expect(pending).resolves.toMatchObject({ restored: false, code: 'swap-failed' });
+      const outcome = await pending;
       expect(refuse.hit, 'the library swap, then the removal').toBe(2);
       expect(outcome).toMatchObject({ restored: false, code: 'swap-failed' });
       expect(outcome.restored ? '' : outcome.message).toMatch(/kept in Backups\/Before restore /u);
@@ -176,7 +180,13 @@ describe('removing what was brought in never changes the answer of a restore (L8
         if (op === 'copy' && ends(second, `/${LIBRARY_FILE}.restoring`)) return (copyRefused = true);
         return copyRefused && op === 'rm' && ends(first, '/Media.restoring');
       };
-      const outcome = applyPendingRestore(w.dir, options(2));
+      const pending = Promise.resolve().then(() => applyPendingRestore(w.dir, options(2)));
+      await expect(pending).resolves.toMatchObject({
+        restored: false,
+        code: 'copy-failed',
+        message: 'The library was not restored: a file could not be written (no permission, or in use).',
+      });
+      const outcome = await pending;
       expect(refuse.hit, 'the copy, then the removal').toBe(2);
       expect(outcome).toMatchObject({
         restored: false,
@@ -198,7 +208,13 @@ describe('removing what was brought in never changes the answer of a restore (L8
         if (op === 'copy' && ends(second, `/${LIBRARY_FILE}.restoring`)) return (copyRefused = true);
         return copyRefused && op === 'rm' && /\/Backups\/Before restore [^/]+$/u.test(first ?? '');
       };
-      const outcome = applyPendingRestore(w.dir, options(2));
+      const pending = Promise.resolve().then(() => applyPendingRestore(w.dir, options(2)));
+      await expect(pending).resolves.toMatchObject({
+        restored: false,
+        code: 'copy-failed',
+        message: 'The library was not restored: a file could not be written (no permission, or in use).',
+      });
+      const outcome = await pending;
       expect(refuse.hit, 'the copy, then the kept copy’s removal').toBe(2);
       expect(outcome).toMatchObject({
         restored: false,
@@ -263,9 +279,10 @@ describe('the kept copy of the library from before brings its Trim records back 
       requestRestore(w.dir, keptDir);
       expect(applyPendingRestore(w.dir, options(3))).toMatchObject({ restored: true });
       expect(live(w.dir)).toEqual([PREVIOUS]);
-      expect(readFileSync(join(w.dir, TRIM_RECORDS_FILE), 'utf8'), 'its own cuts, back with it').toBe(
-        CUTS_BEFORE,
-      );
+      await expect(
+        Promise.resolve().then(() => readFileSync(join(w.dir, TRIM_RECORDS_FILE), 'utf8')),
+        'its own cuts, back with it',
+      ).resolves.toBe(CUTS_BEFORE);
       expect(readFileSync(join(keptDir, TRIM_RECORDS_FILE), 'utf8'), 'copied, not moved').toBe(CUTS_BEFORE);
     } finally {
       w.close();
@@ -280,7 +297,9 @@ describe('the kept copy of the library from before brings its Trim records back 
       writeFileSync(join(w.dir, TRIM_RECORDS_FILE), CUTS_LATER);
       requestRestore(w.dir, join(w.dir, 'Backups', kept ?? ''));
       expect(applyPendingRestore(w.dir, options(3))).toMatchObject({ restored: true });
-      expect(readFileSync(join(w.dir, TRIM_RECORDS_FILE), 'utf8')).toBe(CUTS_BEFORE);
+      await expect(
+        Promise.resolve().then(() => readFileSync(join(w.dir, TRIM_RECORDS_FILE), 'utf8')),
+      ).resolves.toBe(CUTS_BEFORE);
       const later = keptCopies(w.dir).find((name) => name !== kept);
       expect(readFileSync(join(w.dir, 'Backups', later ?? '', TRIM_RECORDS_FILE), 'utf8')).toBe(CUTS_LATER);
     } finally {
