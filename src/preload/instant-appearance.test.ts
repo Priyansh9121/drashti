@@ -142,4 +142,66 @@ describe('the actual own-window preload appearance listener', () => {
     expect(other.seeks).toEqual([]);
     expect([surface, committed, starting, other].some((a) => a.cancel.mock.calls.length > 0)).toBe(false);
   });
+  // U16 (hardening note on bbee4a848): Web Animations throws a TypeError on a seek to an unresolved time where one is
+  // resolved. Such a throw ends that one seek: every other clock, the palette's transitions and the band sweep go on.
+  it('goes on past a pending pause whose seek throws: the other clocks, transitions and the band sweep', async () => {
+    vi.resetModules();
+    const root = {
+      dataset: { opened: '', chip: 'yes', interfaceMotion: 'lively' } as Record<string, string>,
+      style: {
+        setProperty: () => undefined,
+        getPropertyValue: () => '',
+        getPropertyPriority: () => '',
+        removeProperty: () => undefined,
+      },
+    };
+    const clock = (seek: (to: unknown) => void) => ({
+      animationName: 'live-surface-drift',
+      playState: 'paused',
+      pending: true,
+      cancel: vi.fn(),
+      get currentTime(): unknown {
+        return null;
+      },
+      set currentTime(to: unknown) {
+        seek(to);
+      },
+    });
+    const throws = clock(() => {
+      throw new TypeError('An unresolved time where one is resolved');
+    });
+    const seeks: unknown[] = [];
+    const later = clock((to) => seeks.push(to));
+    const palette = { transitionProperty: 'color', cancel: vi.fn() };
+    vi.stubGlobal('location', { href: 'http://localhost/index.html' });
+    vi.stubGlobal(
+      'document',
+      Object.assign(new EventTarget(), {
+        documentElement: root,
+        visibilityState: 'visible',
+        querySelectorAll: () => [],
+        getAnimations: () => [throws, palette, later],
+      }),
+    );
+    await import('./index');
+    const next: AppearanceNow = {
+      id: 'white',
+      base: 'light',
+      vars: {},
+      motion: 'lively',
+      chip: 'yes',
+      moving: true,
+      look: [],
+      slow: false,
+      depth: false,
+    };
+    const changed = listeners.get(IPC.appearance.changed);
+    changed?.({}, { ...next, windowVisible: true });
+    expect(palette.cancel).toHaveBeenCalledTimes(1);
+    // Another look while hidden: its band sweeps (quiet, Lively, a graphics chip, no reduced motion).
+    expect(() => changed?.({}, { ...next, id: 'black', base: 'dark', windowVisible: false })).not.toThrow();
+    expect(palette.cancel).toHaveBeenCalledTimes(2);
+    expect(seeks).toEqual([null]);
+    expect(root.dataset['bandSweep']).toBe('a');
+  });
 });

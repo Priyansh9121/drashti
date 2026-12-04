@@ -1,8 +1,9 @@
 import type { IpcMainInvokeEvent } from 'electron';
-import { IPC } from '../../shared/ipc';
+import { STOPPED_REFUSAL } from '../../shared/access';
+import { IPC, type InvokeChannel } from '../../shared/ipc';
 import { SIMPLE_MODE_REFUSAL } from '../../shared/mode';
 import { readWifiJoin, type WifiJoinResult } from '../../shared/wifi-qr';
-import { handle } from '../ipc/handle';
+import { handle, refusalFor, refusedLater } from '../ipc/handle';
 import type { WifiCredentialStore } from './wifi-credential-store';
 
 /** Separate authenticated operator requests: never NetworkService, a worker message, a status event or phone API. */
@@ -11,18 +12,45 @@ export function registerWifiJoinIpc(deps: {
   fromOperator(event: IpcMainInvokeEvent): boolean;
   proMode(): boolean;
 }): void {
-  const refusal = (event: IpcMainInvokeEvent, writing: boolean): WifiJoinResult | null => {
+  const refusal = (
+    event: IpcMainInvokeEvent,
+    writing: boolean,
+    simple: () => WifiJoinResult = () => ({ ok: false, message: SIMPLE_MODE_REFUSAL }),
+  ): WifiJoinResult | null => {
     if (!deps.fromOperator(event))
       return { ok: false, message: 'Only the operator window can read Wi-Fi details.' };
-    if (writing && !deps.proMode()) return { ok: false, message: SIMPLE_MODE_REFUSAL };
+    if (writing && !deps.proMode()) return simple();
     return null;
+  };
+  /**
+   * A write asked again when its turn comes in the store's queue, and just before it is put in place (sec27c
+   * SHOULD-1; lead review SHOULD-B1, NIT-B1): the IPC's own gates (its page, access, Simple Mode's lock), then the
+   * window and the mode, can change while it waits. Each refusal in the words it already has.
+   */
+  const refusedAtTurn = (channel: InvokeChannel, event: IpcMainInvokeEvent): WifiJoinResult | null => {
+    // Simple Mode answers in its lock's own words, as the wrapper does at once: Simple-only access is never told of a
+    // way to Pro Mode (lead re-review NIT-3; the owner's decision of 29 Oct 2026).
+    const simple = (): WifiJoinResult =>
+      (refusalFor(channel)?.() as WifiJoinResult | undefined) ?? { ok: false, message: SIMPLE_MODE_REFUSAL };
+    const why = refusedLater(channel, event);
+    if (why === 'access') return { ok: false, message: STOPPED_REFUSAL };
+    if (why === 'simple') return simple();
+    if (why === 'page') return { ok: false, message: 'Only the operator window can read Wi-Fi details.' };
+    return refusal(event, true, simple);
   };
   handle(IPC.wifiJoin.read, (event) => refusal(event, false) ?? deps.store.read());
   handle(IPC.wifiJoin.save, (event, raw) => {
     const refused = refusal(event, true);
     if (refused) return refused;
     const parsed = readWifiJoin(raw);
-    return parsed.ok ? deps.store.save(parsed.details) : parsed;
+    // Asked again when its turn comes in the store's queue (sec27c SHOULD-1): the mode or the window can change
+    // while it waits behind another.
+    return parsed.ok
+      ? deps.store.save(parsed.details, () => refusedAtTurn(IPC.wifiJoin.save, event))
+      : parsed;
   });
-  handle(IPC.wifiJoin.forget, (event) => refusal(event, true) ?? deps.store.forget());
+  handle(
+    IPC.wifiJoin.forget,
+    (event) => refusal(event, true) ?? deps.store.forget(() => refusedAtTurn(IPC.wifiJoin.forget, event)),
+  );
 }

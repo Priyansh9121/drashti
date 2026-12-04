@@ -307,3 +307,71 @@ describe('the stream sound renderer', () => {
     }
   });
 });
+
+// robust27 R27-4: a crash of the stream's sound page was handled by its own restart and cap, and said in
+// the log alone. Main is now told of an unexpected stop, by its role, Electron's reason and the exit code
+// alone, and notes it in the crash journal and an automatic crash report (index.ts:
+// sound-page-exit-wiring.test.ts). Never a stop that was meant.
+describe('the stream sound renderer’s unexpected stops (robust27 R27-4)', () => {
+  /** The sound page open and loaded, Main told of unexpected stops by `unexpectedPageExit`. */
+  async function opened() {
+    const unexpectedPageExit = vi.fn();
+    const made = setup({ unexpectedPageExit });
+    made.service.hold('generated picture', true);
+    await vi.waitFor(() => expect(made.createStreamSound).toHaveBeenCalledOnce());
+    made.picture.webContents.emit('did-finish-load');
+    made.sound.webContents.emit('did-finish-load');
+    return { ...made, unexpectedPageExit };
+  }
+
+  it('are told to Main by the page’s role, the reason and the exit code alone', async () => {
+    const { service, sound, unexpectedPageExit } = await opened();
+    try {
+      vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+      sound.webContents.emit('render-process-gone', {}, { reason: 'crashed', exitCode: 1 });
+      expect(unexpectedPageExit).toHaveBeenCalledExactlyOnceWith('sound', 'crashed', 1);
+    } finally {
+      service.close();
+      vi.useRealTimers();
+    }
+  });
+
+  it('are not told while Drashti quits', async () => {
+    const { service, sound, unexpectedPageExit } = await opened();
+    try {
+      vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+      void service.quitting();
+      sound.webContents.emit('render-process-gone', {}, { reason: 'killed', exitCode: 15 });
+      expect(unexpectedPageExit).not.toHaveBeenCalled();
+    } finally {
+      service.close();
+      vi.useRealTimers();
+    }
+  });
+
+  it('are not told as the service closes, nor for a page closed because nothing needs it', async () => {
+    // Should Electron say a renderer went as its window is destroyed, that stop was meant.
+    const goneAsDestroyed = (win: ReturnType<typeof page>) => {
+      const destroy = win.destroy.getMockImplementation();
+      win.destroy.mockImplementationOnce(() => {
+        win.webContents.emit('render-process-gone', {}, { reason: 'killed', exitCode: 0 });
+        if (!win.isDestroyed()) destroy?.();
+      });
+    };
+    const closing = await opened();
+    goneAsDestroyed(closing.sound);
+    closing.service.close();
+    expect(closing.sound.isDestroyed()).toBe(true);
+    expect(closing.unexpectedPageExit).not.toHaveBeenCalled();
+    const unwanted = await opened();
+    try {
+      goneAsDestroyed(unwanted.sound);
+      unwanted.service.hold('generated picture', false);
+      expect(unwanted.sound.isDestroyed()).toBe(true);
+      unwanted.sound.webContents.emit('render-process-gone', {}, { reason: 'crashed', exitCode: 1 });
+      expect(unwanted.unexpectedPageExit).not.toHaveBeenCalled();
+    } finally {
+      unwanted.service.close();
+    }
+  });
+});

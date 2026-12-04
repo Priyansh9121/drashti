@@ -32,7 +32,10 @@ test('the Network panel turns it on, pairs a phone by QR code and another by typ
   await expect(panel.getByTestId('pair-announcements')).toHaveCount(0);
   await expect(panel.getByTestId('make-poster')).toHaveCount(0);
   await expect(win.getByTestId('open-announcements')).toHaveCount(0);
-  expect((await fetch(`${base}/announce`)).status).toBe(404);
+  // An old poster's link: one line saying announcements are gone, as 410 Gone (owner item 5, N13).
+  const gone = await fetch(`${base}/announce`);
+  expect(gone.status).toBe(410);
+  expect(await gone.text()).toContain('<p>Announcements from phones are no longer part of Drashti.</p>');
   await panel.getByTestId('pair-name').fill('Placeholder phone');
   await panel.getByTestId('pair-remote').click();
   await expect(panel.getByTestId('pairing-offer')).toBeVisible();

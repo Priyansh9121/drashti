@@ -12,7 +12,7 @@ import type { ParsedCue, ParsedMediaRef, ParsedPresentation } from '../model';
 import { mediaRef } from '../model';
 import type { PptxDeck, PptxSlide } from '../pictures';
 import { withZip, writeEntry } from '../zip';
-import { fileNameOf, isNetworkPath, pathFromReference } from '../media-resolver';
+import { fileNameOf, isNetworkPath, pathFromReference, shareOf } from '../media-resolver';
 import { isAutomountPath } from './links';
 import { realPlaceAsync } from '../../media/contained';
 import type { BakedDeck, BakeFailure, KeynoteMedia } from './bake';
@@ -91,22 +91,28 @@ export async function takeParts(
 }
 
 /**
+ * Windows' devices (links/names.ts RESERVED): a file named one, in any case, whatever follows its first dot and with any
+ * spaces before that dot, is the device and not a file (a deck's video written to "CON.mp4" goes to the console).
+ */
+const DEVICE = /^(?:con|prn|aux|nul|com[0-9¹²³]|lpt[0-9¹²³]) *(?:\.|$)/iu;
+
+/**
  * A name for a file that is safe on every disk, from a shape's name and the part's own extension. The fallback (the
  * operator's deck's name and the part's kind) is made safe and cut the same way, for a shape's name may clean to
  * nothing ("?"), and a deck's name may be long (hardening's NIT-1 on deckcap-names). The extension is kept as Drashti
  * keeps one (MEDIA_EXT_PATTERN): its letters and digits up to the first other character, at most 8, ".bin" when none.
  * A part is named as the deck's zip likes, so ".mp4:x" would be a hidden stream on Windows (hardening, deckcap-long).
+ * A name that is one of Windows' devices before its first dot (DEVICE) gets "_" before it (codex win27 WIN27-1).
  */
 function fileName(label: string, part: string, fallback: string): string {
   const ext = `.${/^[A-Za-z0-9]{1,8}/u.exec(extname(part).slice(1))?.[0] ?? 'bin'}`;
-  const safe = (text: string) =>
-    cutText(
-      text
-        .replace(/[\\/:*?"<>|]|\p{Cc}/gu, ' ')
-        .replace(/\s+/gu, ' ')
-        .trim(),
-      80,
-    );
+  const safe = (text: string) => {
+    const clean = text
+      .replace(/[\\/:*?"<>|]|\p{Cc}/gu, ' ')
+      .replace(/\s+/gu, ' ')
+      .trim();
+    return cutText(DEVICE.test(clean) ? `_${clean}` : clean, 80);
+  };
   const named = safe(label) || safe(fallback);
   return named.toLowerCase().endsWith(ext.toLowerCase()) ? named : `${named}${ext}`;
 }
@@ -170,11 +176,14 @@ export async function followLink(link: string, deckDir: string): Promise<string>
   if (isNetworkPath(named)) return join(deckDir, fileNameOf(link));
   const full = isAbsolute(named) ? named : resolve(deckDir, named);
   // Nor is one in a folder macOS mounts from another computer when it is opened (security PATH-4, review2 N05), unless
-  // it is inside the deck's own folder: that is on a mount the person already opened (rmaudit SHOULD-1).
-  const within = relative(deckDir, full);
+  // it is on the share the deck's own folder is on: that is a mount the person already opened (rmaudit SHOULD-1), and
+  // every folder on it counts as opened (the owner's O19 A, the lead 17:27). A file is taken only from there; any
+  // other deck's only from its own folder, as before (shareOf is the folder itself).
+  const opened = shareOf(deckDir);
+  const within = relative(opened, full);
   const leaves = within === '' || within.split(/[\\/]/u)[0] === '..' || isAbsolute(within);
   if (leaves && isAutomountPath(full)) return join(deckDir, fileNameOf(link));
-  const place = await realPlaceAsync(deckDir, full);
+  const place = await realPlaceAsync(opened, full);
   return place?.inside ? place.path : join(deckDir, fileNameOf(link));
 }
 

@@ -9,6 +9,7 @@ import { type PptxDeck, type PptxSlide, readPptx, readPptxDeck } from './picture
 import { readZipEntries } from './zip';
 import { cutText } from '../../shared/text';
 import { realPlaceAsync } from '../media/contained';
+import { letGo } from '../system/let-go';
 import { dropOfficeCopy, OFFICE_DRASHTI, type OfficeCopies, officeCopyFolder } from './deck/leftovers';
 import type { StepTimes } from './step-times';
 
@@ -205,13 +206,15 @@ export function run(
     child.stderr.on('data', (d: Buffer) => {
       if (!settled) stderr += d.toString();
     });
+    // Past its time, or stopped: let go (asked to end, then killed 3 s later if it has not gone: robust27 R27-1),
+    // so its exit settles this whatever it was stuck in.
     const timer = setTimeout(() => {
       timedOut = true;
-      child.kill();
+      letGo(child);
     }, timeoutMs);
     const stop = () => {
       aborted = true;
-      child.kill();
+      letGo(child);
     };
     signal?.addEventListener('abort', stop);
     const done = (code: number | null, error?: Error) => {

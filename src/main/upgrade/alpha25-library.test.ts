@@ -15,6 +15,7 @@ import { PlaylistRepo } from '../db/playlists';
 import { PresentationRepo } from '../db/presentations';
 import { seedLibrary } from '../db/seed';
 import { SettingsRepo } from '../db/settings';
+import { UPGRADE_RECORD_KEY } from '../db/upgrade-record';
 import { hashToken } from '../network/tokens';
 import { ALPHA25, ALPHA25_SCHEMA, ALPHA25_TOKENS, writeAlpha25Library } from './testing/alpha25';
 import { changedSince, librarySnapshot, rowsOf } from './testing/snapshot';
@@ -78,7 +79,11 @@ describe('a library alpha.25 left, opened by this build', () => {
     if (!devices) throw new Error('no devices table');
     const { gone, changed } = changedSince(db, before);
     expect(gone).toEqual(['announcements']);
-    expect(Object.keys(changed)).toEqual(['network_devices']);
+    // And the upgrade's own note: one row added to app_meta, none lost (OLDBAK, db/upgrade-record.ts).
+    expect(Object.keys(changed).sort()).toEqual(['app_meta', 'network_devices']);
+    expect(changed['app_meta']?.lost).toEqual([]);
+    const noted = changed['app_meta']?.added.map((row) => (JSON.parse(row) as unknown[])[0]);
+    expect(noted).toEqual([UPGRADE_RECORD_KEY]);
     expect(changed['network_devices']?.added).toEqual([]);
     expect(changed['network_devices']?.lost.map((row) => (JSON.parse(row) as unknown[])[0]).sort()).toEqual(
       [lib.devices.announcements, lib.devices.poster].sort(),

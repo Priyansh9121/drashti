@@ -37,7 +37,10 @@ export function readCaptionsSwitch(userData: string, platform: string, arch: str
 
 export function writeCaptionsSwitch(userData: string, value: CaptionsSwitch): void {
   const file = join(userData, FILE);
-  writeFileSync(`${file}.writing`, JSON.stringify({ on: value.on, model: value.model }, null, 2));
+  // On the disk before the move: a power cut leaves the old file or the whole new one (pairsafe27 SHOULD-5).
+  writeFileSync(`${file}.writing`, JSON.stringify({ on: value.on, model: value.model }, null, 2), {
+    flush: true,
+  });
   renameSync(`${file}.writing`, file);
 }
 
@@ -81,9 +84,11 @@ export function writeCaptionsTuning(userData: string, value: CaptionsTuning): vo
     const id = value.languageModels[language];
     if (id !== undefined) languageModels[language] = id;
   }
+  // On the disk before the move: a power cut leaves the old file or the whole new one (pairsafe27 SHOULD-5).
   writeFileSync(
     `${file}.writing`,
     JSON.stringify({ languageModels, timing: parseCaptionTiming(value.timing) }, null, 2),
+    { flush: true },
   );
   renameSync(`${file}.writing`, file);
 }

@@ -73,7 +73,18 @@ export function registerWallpapers(deps: WallpaperIpcDeps): WallpaperService {
     },
   });
   service.start();
-  service.fromIdleRotation(deps.idleRotationWas());
+  // The idle rotation made into a wallpaper, all of it or none (pairsafe27 PS6). A library refusing that write (a full
+  // drive) does not stop the start (gatekeeper27 P6): the wallpapers are answered, nothing is marked done, and the next
+  // start makes it whole. The log names the error's code alone (its text can hold a path).
+  try {
+    service.fromIdleRotation(deps.idleRotationWas());
+  } catch (error) {
+    const own = error instanceof Error ? (error as { code?: unknown }).code : undefined;
+    const code = typeof own === 'string' ? own : error instanceof Error ? error.name : 'unknown';
+    deps.log(
+      `Wallpapers: the idle rotation was not made into a wallpaper at this start (${code}); the next start tries again`,
+    );
+  }
   const quotes = service.view().quotesToDraw;
   deps.log(
     `Wallpapers: ${String(service.view().wallpapers.length)}${quotes ? `, ${String(quotes.quotes.length)} quote(s) of the idle rotation still to draw` : ''}`,

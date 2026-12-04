@@ -86,6 +86,25 @@ describe('migrations', () => {
     db.close();
   });
 
+  it('run the given step in the last migration’s transaction only: a step that fails undoes that one, never those before', () => {
+    const db = new Database(':memory:');
+    const two = [
+      { version: 1, name: 'one', up: 'CREATE TABLE one (x TEXT);' },
+      { version: 2, name: 'two', up: 'CREATE TABLE two (x TEXT);' },
+    ];
+    const ranAt: number[] = [];
+    expect(() =>
+      migrate(db, two, (inStep) => {
+        ranAt.push(schemaVersion(inStep));
+        throw new Error('placeholder: the step fails');
+      }),
+    ).toThrow('placeholder');
+    expect(ranAt).toEqual([2]);
+    expect(schemaVersion(db)).toBe(1);
+    expect(tables(db)).toEqual(['one']);
+    db.close();
+  });
+
   it('back up the database before upgrading it', () => {
     const dir = mkdtempSync(join(tmpdir(), 'drashti-db-'));
     const file = join(dir, 'drashti.sqlite');

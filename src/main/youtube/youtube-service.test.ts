@@ -2,6 +2,7 @@ import { EventEmitter } from 'node:events';
 import { mkdtempSync, readdirSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { isDeepStrictEqual } from 'node:util';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   googleStandIn,
@@ -10,11 +11,12 @@ import {
   STANDIN_CLIENT_SECRET,
   type GoogleStandIn,
 } from '../../../tests/youtube-standin';
+import type { StreamStatus } from '../../shared/stream';
 import { YOUTUBE_KEY_STILL_GOES, YOUTUBE_WORDS, type YouTubeStatus } from '../../shared/youtube';
 import { openDatabase, type Db } from '../db/database';
 import { SettingsRepo } from '../db/settings';
 import { StreamProfileRepo } from '../db/stream-profiles';
-import { type SecureStorage, StreamKeyStore } from '../stream/key-store';
+import { keptBy, NO_SECURE_STORAGE, type SecureStorage, StreamKeyStore } from '../stream/key-store';
 import { StreamService, type StreamServiceDeps } from '../stream/stream-service';
 import {
   GOOGLE_ENDPOINTS,
@@ -65,6 +67,10 @@ interface Made {
   youtube: YouTubeService;
   stream: StreamService;
   keys: StreamKeyStore;
+  /** The sign-in's own key store (youtube-sign-in.json). */
+  secrets: StreamKeyStore;
+  /** Each profiles version the windows were told, and whether a database transaction was open then. */
+  told: { version: number; inTransaction: boolean }[];
   logs: string[];
   statuses: YouTubeStatus[];
   opened: string[];
@@ -77,14 +83,24 @@ interface Made {
 function make(
   options: {
     storage?: SecureStorage;
+    /** The stream keys' own secure storage. */
+    keyStorage?: SecureStorage;
     transport?: GoogleTransport;
     real?: boolean;
     /** The person never finishes in the browser. */
     away?: boolean;
   } = {},
 ): Made {
-  const keys = new StreamKeyStore(join(dir, 'stream-keys.json'), fakeStorage());
   const settings = new SettingsRepo(db);
+  // As Drashti makes it: a key saved in a library transaction counts once the library kept it (ytsafe27).
+  const keys = new StreamKeyStore(
+    join(dir, 'stream-keys.json'),
+    options.keyStorage ?? fakeStorage(),
+    false,
+    NO_SECURE_STORAGE,
+    keptBy(settings),
+  );
+  const told: Made['told'] = [];
   const stream = new StreamService({
     profiles: new StreamProfileRepo(db, (id) => keys.has(id)),
     keys,
@@ -98,25 +114,30 @@ function make(
     ffmpegPath: () => null,
     now: Date.now,
     log: vi.fn(),
+    statusChanged: (s: StreamStatus) => {
+      told.push({ version: s.profilesVersion, inTransaction: db.inTransaction });
+    },
   } as unknown as StreamServiceDeps);
   let on = false;
   const logs: string[] = [];
   const statuses: YouTubeStatus[] = [];
   const opened: string[] = [];
   const timers: { run: () => void; ms: number }[] = [];
+  const secrets = new StreamKeyStore(
+    join(dir, 'youtube-sign-in.json'),
+    options.storage ?? fakeStorage(),
+    false,
+    YOUTUBE_WORDS.noStorage,
+  );
   const youtube = new YouTubeService({
-    secrets: new StreamKeyStore(
-      join(dir, 'youtube-sign-in.json'),
-      options.storage ?? fakeStorage(),
-      false,
-      YOUTUBE_WORDS.noStorage,
-    ),
+    secrets,
     settings,
     stream: {
       profilesView: () => stream.profilesView(),
       inUse: () => on,
       saveProfile: (id, input) => stream.saveProfile(id, input),
       setKey: (id, key) => stream.setKey(id, key),
+      together: (work) => stream.together(work),
     },
     call: {
       transport: options.transport ?? nodeGoogleTransport,
@@ -146,6 +167,8 @@ function make(
     youtube,
     stream,
     keys,
+    secrets,
+    told,
     logs,
     statuses,
     opened,
@@ -481,5 +504,424 @@ describe('on air, and the end', () => {
       ok: true,
       status: { message: 'YouTube had not started “Placeholder sabha”, so there was nothing to end there.' },
     });
+  });
+});
+
+// ---- pairsafe27: a failed or interrupted save leaves the old state whole --------------------------------------
+
+/*
+ * A failed or interrupted save leaves the old sign-in, and a profile's old address, key and link, whole and usable:
+ * nothing is removed or overwritten until the new state is kept (Codex pairsafe27 PS1 and PS2, alpha.27 MUSTs). Each
+ * fault is made at the step itself: the secure storage refusing to encrypt, the disk filling part way through a key
+ * file's writes, the library refusing a write. Made-up clients and keys, built from words.
+ */
+
+const SECOND_CLIENT_ID = '000000000000-placeholder-second.apps.googleusercontent.com';
+const SECOND_CLIENT_SECRET = ['placeholder', 'second', 'client', 'secret'].join('-');
+
+/** The secure storage, refusing to encrypt what `refuses` says (the keychain saying no). */
+function refusing(refuses: (plain: string) => boolean): SecureStorage {
+  const storage = fakeStorage();
+  return {
+    ...storage,
+    encryptString: (plain) => {
+      if (refuses(plain)) throw new Error('Placeholder: the keychain said no.');
+      return storage.encryptString(plain);
+    },
+  };
+}
+
+/** The disk filling: this key store's writes to its file fail once `writes` more have been made. */
+function diskFullAfter(store: StreamKeyStore, writes: number): void {
+  const file = store as unknown as { write(keys: Record<string, string>): void };
+  const write = file.write.bind(store);
+  let made = 0;
+  vi.spyOn(file, 'write').mockImplementation((keys) => {
+    if (made >= writes)
+      throw Object.assign(new Error('Placeholder: no room left on the disk.'), { code: 'ENOSPC' });
+    made += 1;
+    write(keys);
+  });
+}
+
+/** What the sign-in's file keeps, read back, and the channel shown. */
+function signInKept(m: Made): { kept: Record<string, string | null>; channel: unknown } {
+  return {
+    kept: Object.fromEntries(m.secrets.ids().map((id) => [id, m.secrets.get(id)])),
+    channel: new SettingsRepo(db).get('youtube.channel'),
+  };
+}
+
+/** The old sign-in, usable as it was: its access token still good, and its lasting sign-in renewing it. */
+async function stillSignedIn(m: Made): Promise<void> {
+  expect(m.youtube.status()).toMatchObject({ client: true, signedIn: { channel: STANDIN_CHANNEL } });
+  const renewals = () => standIn.calls.filter((c) => c === 'POST /token').length;
+  const before = renewals();
+  expect(await m.youtube.upcoming()).toMatchObject({ ok: true });
+  expect(renewals(), 'its access token still good').toBe(before);
+  standIn.expireAccessTokens();
+  expect(await m.youtube.upcoming()).toMatchObject({ ok: true });
+  expect(renewals(), 'renewed by its lasting sign-in and the old client').toBe(before + 1);
+}
+
+describe('a sign-in client saved, refused or failing part way: the old client and sign-in stay whole and usable (pairsafe27 PS1)', () => {
+  const clients = [
+    { what: 'another client', id: SECOND_CLIENT_ID, secret: SECOND_CLIENT_SECRET },
+    { what: 'the same client again', id: STANDIN_CLIENT_ID, secret: STANDIN_CLIENT_SECRET },
+  ];
+  for (const client of clients)
+    for (const step of ['Client ID', 'Client secret'] as const)
+      it(`${client.what}, the secure storage refusing its ${step}: nothing removed, and it says why`, async () => {
+        let refuse = false;
+        const refused = step === 'Client ID' ? client.id : client.secret;
+        const m = make({ storage: refusing((plain) => refuse && plain === refused) });
+        await signedIn(m);
+        const file = readFileSync(join(dir, 'youtube-sign-in.json'));
+        const before = signInKept(m);
+        refuse = true;
+        expect(m.youtube.setClient(client.id, client.secret)).toEqual({
+          ok: false,
+          message: YOUTUBE_WORDS.noStorage,
+        });
+        expect(readFileSync(join(dir, 'youtube-sign-in.json')), 'its file not written at all').toEqual(file);
+        expect(signInKept(m)).toEqual(before);
+        await stillSignedIn(m);
+      });
+
+  for (const writes of [0, 1, 2])
+    it(`another client, the disk full after ${String(writes)} more writes: the old sign-in whole, or the new client whole, never part of each`, async () => {
+      const m = make();
+      await signedIn(m);
+      const before = signInKept(m);
+      diskFullAfter(m.secrets, writes);
+      try {
+        m.youtube.setClient(SECOND_CLIENT_ID, SECOND_CLIENT_SECRET);
+      } catch {
+        // A failed write is thrown, as before: what is kept is the question.
+      }
+      const after = signInKept(m);
+      const replaced = {
+        kept: { 'client-id': SECOND_CLIENT_ID, 'client-secret': SECOND_CLIENT_SECRET },
+        channel: '',
+      };
+      expect([before, replaced]).toContainEqual(after);
+      if (isDeepStrictEqual(after, before)) await stillSignedIn(m);
+      else expect(m.youtube.status()).toMatchObject({ client: true, signedIn: null });
+    });
+});
+
+const HALL = 'rtmp://127.0.0.1:1935/placeholder-hall';
+const HALL_KEY = ['placeholder', 'old', 'hall', 'stream'].join('-');
+const profileOf = (m: Made, id: string) => m.stream.profilesView().profiles.find((p) => p.id === id);
+
+/** The profile saved again with this address, every other setting as it was. */
+function giveAddress(m: Made, id: string, url: string): void {
+  const profile = profileOf(m, id);
+  if (!profile) throw new Error('no profile');
+  expect(
+    m.stream.saveProfile(id, {
+      name: profile.name,
+      url,
+      preset: profile.preset,
+      camera: profile.camera,
+      sound: profile.sound,
+      soundDelayMs: profile.soundDelayMs,
+      mixOwnSound: profile.mixOwnSound,
+    }),
+  ).toMatchObject({ ok: true });
+}
+
+describe('a broadcast given to a profile, refused or failing part way: the profile’s old address, key and link stay (pairsafe27 PS2)', () => {
+  const olds = [
+    { what: 'its own address and a saved key', url: HALL, key: HALL_KEY },
+    { what: 'an older address with its key at its end', url: `${HALL}/${HALL_KEY}`, key: null },
+  ];
+  const faults = [
+    'the secure storage refusing the new key',
+    'the key file’s write failing',
+    'the library refusing the link’s write',
+  ] as const;
+
+  for (const old of olds)
+    for (const fault of faults)
+      it(`${old.what}, ${fault}`, async () => {
+        let refuse = false;
+        const m = make({ keyStorage: refusing(() => refuse) });
+        await signedIn(m);
+        const id = activeOf(m);
+        giveAddress(m, id, old.url);
+        if (old.key) expect(m.stream.setKey(id, old.key)).toMatchObject({ ok: true });
+        const was = { profile: profileOf(m, id), key: m.keys.get(id), links: m.youtube.links() };
+        expect(was.profile?.url).toBe(old.url);
+        if (fault === 'the secure storage refusing the new key') refuse = true;
+        else if (fault === 'the key file’s write failing') diskFullAfter(m.keys, 0);
+        else
+          for (const when of ['INSERT', 'UPDATE'])
+            db.exec(
+              `CREATE TRIGGER placeholder_links_${when.toLowerCase()} BEFORE ${when} ON app_meta WHEN NEW.key = 'setting.youtube.links' BEGIN SELECT RAISE(ABORT, 'Placeholder: the library refused the write.'); END`,
+            );
+        m.told.length = 0;
+        const answer = await m.youtube.schedule(schedule(id)).catch((error: unknown) => error);
+        expect(answer).not.toMatchObject({ ok: true });
+        expect(profileOf(m, id), 'its address as it was').toEqual(was.profile);
+        expect(m.keys.get(id), 'its key as it was').toBe(was.key);
+        expect(m.youtube.links(), 'its link as it was').toEqual(was.links);
+        // The windows told of an address taken back learn it again, after the transaction.
+        const last = m.told.at(-1);
+        expect(last?.inTransaction).toBe(false);
+        expect(m.told.filter((t) => t.inTransaction).map((t) => t.version)).not.toContain(last?.version);
+      });
+});
+
+/*
+ * The library's COMMIT failing, or Drashti stopping (a crash, the power), right after a key's write: the library
+ * takes its part back (at COMMIT, or as it opens again), so the key file must not keep the new key either (the lead,
+ * 13:2x: PS2's residual, and UP-MUST-1's Save key of a moved key, the same shape).
+ */
+describe('the library’s COMMIT failing, or Drashti stopping, after a key’s write: the old address and key stay, now and after a restart (pairsafe27 PS2’s residual, UP-MUST-1)', () => {
+  const OLDER_KEY = ['placeholder', 'older', 'hall', 'stream'].join('-');
+  const stops = [
+    'the library’s COMMIT failing after the key’s write',
+    'Drashti stopping right after the key’s write',
+  ] as const;
+
+  /**
+   * The library's COMMIT fails once the step's own write is made (a deferred foreign key it breaks, checked only at
+   * COMMIT); stopping: also, the key's write made, nothing more is written to the key file. Gives back the undoing.
+   */
+  function stop(m: Made, how: (typeof stops)[number], after: 'the link' | 'the address'): () => void {
+    db.exec(`CREATE TABLE placeholder_parent (id INTEGER PRIMARY KEY);
+      CREATE TABLE placeholder_child (parent INTEGER REFERENCES placeholder_parent (id) DEFERRABLE INITIALLY DEFERRED)`);
+    const breaks = 'BEGIN INSERT INTO placeholder_child (parent) VALUES (1); END';
+    const triggers =
+      after === 'the address'
+        ? [`placeholder_breaks AFTER UPDATE ON stream_profiles ${breaks}`]
+        : ['INSERT', 'UPDATE'].map(
+            (when) =>
+              `placeholder_breaks_${when.toLowerCase()} AFTER ${when} ON app_meta WHEN NEW.key = 'setting.youtube.links' ${breaks}`,
+          );
+    for (const trigger of triggers) db.exec(`CREATE TRIGGER ${trigger}`);
+    if (how === 'Drashti stopping right after the key’s write') diskFullAfter(m.keys, 1);
+    return () => {
+      for (const trigger of triggers) db.exec(`DROP TRIGGER ${trigger.split(' ')[0] ?? ''}`);
+      vi.restoreAllMocks();
+    };
+  }
+
+  interface Was {
+    profile: ReturnType<typeof profileOf>;
+    key: string | null;
+    links: Record<string, unknown>;
+  }
+  const wasOf = (m: Made, id: string): Was => ({
+    profile: profileOf(m, id),
+    key: m.keys.get(id),
+    links: m.youtube.links(),
+  });
+
+  /** The stream key file as written (what older Drashti reads: its keys alone). */
+  const keyFile = (): { keys: Record<string, string>; next?: unknown } =>
+    JSON.parse(readFileSync(join(dir, 'stream-keys.json'), 'utf8')) as {
+      keys: Record<string, string>;
+      next?: unknown;
+    };
+
+  /** The library's marks for the stream keys (one row, its token). */
+  const marks = () =>
+    (
+      db.prepare("SELECT value FROM app_meta WHERE key LIKE 'setting.stream.keys%'").all() as {
+        value: string;
+      }[]
+    ).map((row) => row.value);
+
+  /** As it was, here and once Drashti starts again (a new service on the same library and files). */
+  function expectKept(m: Made, id: string, was: Was): void {
+    for (const [when, now] of [
+      ['now', m],
+      ['after a restart', make()],
+    ] as const) {
+      expect(profileOf(now, id), `its address as it was, ${when}`).toEqual(was.profile);
+      expect(now.keys.get(id), `its key as it was, ${when}`).toBe(was.key);
+      expect(now.youtube.links(), `its link as it was, ${when}`).toEqual(was.links);
+    }
+  }
+
+  for (const old of [
+    { what: 'its own address and a saved key', url: HALL, key: HALL_KEY },
+    { what: 'an older address with its key at its end', url: `${HALL}/${HALL_KEY}`, key: null },
+  ])
+    for (const how of stops)
+      it(`Stream to a YouTube broadcast, ${old.what}: ${how}`, async () => {
+        const m = make();
+        await signedIn(m);
+        const id = activeOf(m);
+        giveAddress(m, id, old.url);
+        if (old.key) expect(m.stream.setKey(id, old.key)).toMatchObject({ ok: true });
+        const was = wasOf(m, id);
+        const undo = stop(m, how, 'the link');
+        const answer = await m.youtube.schedule(schedule(id)).catch((error: unknown) => error);
+        expect(String(answer)).toContain('FOREIGN KEY constraint failed');
+        undo();
+        if (how === stops[0]) expect(keyFile().next, 'the new key let go').toBeUndefined();
+        expectKept(m, id, was);
+        // Never a key as plain text, kept for the transaction or not.
+        expectNoSecrets(m);
+      });
+
+  for (const had of ['an older key', 'no key'] as const)
+    for (const how of stops)
+      it(`Save key of the key its address ends with (UP-MUST-1), ${had} saved before: ${how}`, () => {
+        const m = make();
+        const id = activeOf(m);
+        giveAddress(m, id, `${HALL}/${HALL_KEY}`);
+        if (had === 'an older key') expect(m.stream.setKey(id, OLDER_KEY)).toMatchObject({ ok: true });
+        const was = wasOf(m, id);
+        expect(was.key).toBe(had === 'an older key' ? OLDER_KEY : null);
+        const undo = stop(m, how, 'the address');
+        expect(() => m.stream.setKey(id, HALL_KEY)).toThrow('FOREIGN KEY constraint failed');
+        undo();
+        if (how === stops[0]) expect(keyFile().next, 'the new key let go').toBeUndefined();
+        expect(readFileSync(join(dir, 'stream-keys.json'), 'utf8'), 'never as plain text').not.toContain(
+          HALL_KEY,
+        );
+        expectKept(m, id, was);
+      });
+
+  it('kept: the key and its address, and the key file holds the key alone, as older Drashti reads it', () => {
+    const m = make();
+    const id = activeOf(m);
+    giveAddress(m, id, `${HALL}/${HALL_KEY}`);
+    expect(m.stream.setKey(id, HALL_KEY)).toMatchObject({ ok: true });
+    expect(keyFile().next).toBeUndefined();
+    expect(new StreamKeyStore(join(dir, 'stream-keys.json'), fakeStorage()).get(id)).toBe(HALL_KEY);
+    for (const now of [m, make()]) {
+      expect(profileOf(now, id)?.url).toBe(HALL);
+      expect(now.keys.get(id)).toBe(HALL_KEY);
+    }
+  });
+
+  it('kept, Drashti stopping right after the COMMIT (the key file not yet tidied): the key stays, through the next save too', () => {
+    const m = make();
+    const id = activeOf(m);
+    giveAddress(m, id, `${HALL}/${HALL_KEY}`);
+    diskFullAfter(m.keys, 1);
+    expect(m.stream.setKey(id, HALL_KEY)).toMatchObject({ ok: true });
+    vi.restoreAllMocks();
+    expect(keyFile().next, 'not yet tidied').toBeDefined();
+    const again = make();
+    expect(again.keys.get(id)).toBe(HALL_KEY);
+    expect(profileOf(again, id)?.url).toBe(HALL);
+    // The next transaction (any) settles it first: kept for good.
+    again.stream.together(() => undefined);
+    expect(keyFile().next).toBeUndefined();
+    for (const now of [again, make()]) expect(now.keys.get(id)).toBe(HALL_KEY);
+  });
+
+  it('a transaction inside another is part of it: its key counts only with that one, whose COMMIT may fail', () => {
+    const m = make();
+    const id = activeOf(m);
+    giveAddress(m, id, `${HALL}/${HALL_KEY}`);
+    const was = wasOf(m, id);
+    const undo = stop(m, stops[0], 'the address');
+    expect(() =>
+      m.stream.together(() => {
+        expect(m.stream.setKey(id, HALL_KEY)).toMatchObject({ ok: true });
+      }),
+    ).toThrow('FOREIGN KEY constraint failed');
+    undo();
+    expectKept(m, id, was);
+    m.stream.together(() => {
+      expect(m.stream.setKey(id, HALL_KEY)).toMatchObject({ ok: true });
+    });
+    for (const now of [m, make()]) {
+      expect(profileOf(now, id)?.url).toBe(HALL);
+      expect(now.keys.get(id)).toBe(HALL_KEY);
+    }
+  });
+
+  it('one mark in the library, a token of its own each time: a transaction that fails never counts, after one kept', () => {
+    const m = make();
+    const id = activeOf(m);
+    const NEXT_KEY = ['placeholder', 'next', 'hall', 'stream'].join('-');
+    giveAddress(m, id, `${HALL}/${HALL_KEY}`);
+    expect(m.stream.setKey(id, HALL_KEY)).toMatchObject({ ok: true });
+    const [first] = marks();
+    giveAddress(m, id, `${HALL}/${NEXT_KEY}`);
+    const was = wasOf(m, id);
+    expect(was.key).toBe(HALL_KEY);
+    const undo = stop(m, stops[1], 'the address');
+    expect(() => m.stream.setKey(id, NEXT_KEY)).toThrow('FOREIGN KEY constraint failed');
+    undo();
+    expect(marks()).toEqual([first]);
+    expectKept(m, id, was);
+    expect(m.stream.setKey(id, NEXT_KEY)).toMatchObject({ ok: true });
+    expect(marks()).toHaveLength(1);
+    expect(marks()).not.toContain(first);
+    expect(m.keys.get(id)).toBe(NEXT_KEY);
+  });
+
+  it('read inside its transaction, the key counts there; once the COMMIT fails, the same store reads the old one (the mark read each time)', () => {
+    const m = make();
+    const id = activeOf(m);
+    giveAddress(m, id, `${HALL}/${HALL_KEY}`);
+    const was = wasOf(m, id);
+    const undo = stop(m, stops[0], 'the address');
+    expect(() =>
+      m.stream.together(() => {
+        expect(m.stream.setKey(id, HALL_KEY)).toMatchObject({ ok: true });
+        expect(m.keys.get(id), 'inside it, its own key').toBe(HALL_KEY);
+        expect(profileOf(m, id)?.url, 'inside it, its own address').toBe(HALL);
+      }),
+    ).toThrow('FOREIGN KEY constraint failed');
+    undo();
+    expect(keyFile().next, 'the new key let go').toBeUndefined();
+    expectKept(m, id, was);
+  });
+
+  it('a key kept but not yet tidied, the tidying refused at the next transaction: that one stops before its mark, the key still counts', () => {
+    const m = make();
+    const id = activeOf(m);
+    giveAddress(m, id, `${HALL}/${HALL_KEY}`);
+    diskFullAfter(m.keys, 1);
+    expect(m.stream.setKey(id, HALL_KEY)).toMatchObject({ ok: true });
+    expect(keyFile().next, 'not yet tidied').toBeDefined();
+    const kept = marks();
+    expect(kept).toHaveLength(1);
+    const work = vi.fn<() => void>();
+    expect(() => m.stream.together(work)).toThrow('no room left on the disk');
+    expect(work, 'stopped before its work').not.toHaveBeenCalled();
+    expect(marks(), 'and before its mark').toEqual(kept);
+    expect(m.keys.get(id)).toBe(HALL_KEY);
+    vi.restoreAllMocks();
+    for (const now of [m, make()]) {
+      expect(now.keys.get(id)).toBe(HALL_KEY);
+      expect(profileOf(now, id)?.url).toBe(HALL);
+    }
+  });
+
+  it('a transaction inside another that throws, caught there while the outer goes on: none of it is kept, the inner key never counts', () => {
+    const m = make();
+    const id = activeOf(m);
+    giveAddress(m, id, `${HALL}/${HALL_KEY}`);
+    const was = wasOf(m, id);
+    expect(() =>
+      m.stream.together(() => {
+        try {
+          m.stream.together(() => {
+            expect(m.stream.setKey(id, HALL_KEY)).toMatchObject({ ok: true });
+            throw new Error('Placeholder: a later step failing.');
+          });
+        } catch {
+          // Caught here: the outer one goes on.
+        }
+      }),
+    ).toThrow('none of it is kept');
+    expectKept(m, id, was);
+    // The next one is whole again.
+    expect(m.stream.setKey(id, HALL_KEY)).toMatchObject({ ok: true });
+    for (const now of [m, make()]) {
+      expect(profileOf(now, id)?.url).toBe(HALL);
+      expect(now.keys.get(id)).toBe(HALL_KEY);
+    }
   });
 });

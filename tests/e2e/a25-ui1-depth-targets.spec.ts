@@ -341,8 +341,72 @@ async function scrollbarClicks(win: Page, where: string) {
         list,
         `${where}: native track scroll has finished before measuring its thumb`,
       ).toHaveAttribute('data-ui1-scroll-ended', 'true');
-      await list.evaluate((el) => el.scrollTo({ top: 0, behavior: 'instant' }));
-      await expect.poll(() => list.evaluate((el) => el.scrollTop)).toBe(0);
+      // scrollend can come before the track scroll's last update reaches the list. gate4's macOS run 46978121290 left
+      // playlist-tree at 1 px after a jump made then. So jump only once the list's own scroll is quiet: three drawn
+      // frames in a row with no scroll event and the same scrollTop. Then the one jump must hold at 0.
+      const quiet = await list.evaluate(
+        (el) =>
+          new Promise<{ still: boolean; seen: string[] }>((resolve) => {
+            const start = performance.now();
+            const seen: string[] = [];
+            const onScroll = () =>
+              seen.push(`${String(Math.round(performance.now() - start))} ms: ${String(el.scrollTop)}`);
+            el.addEventListener('scroll', onScroll);
+            let last = el.scrollTop;
+            let events = 0;
+            let still = 0;
+            const frame = () => {
+              if (el.scrollTop === last && seen.length === events) still++;
+              else [last, events, still] = [el.scrollTop, seen.length, 0];
+              if (still < 3 && performance.now() - start < 5_000) {
+                requestAnimationFrame(frame);
+                return;
+              }
+              el.removeEventListener('scroll', onScroll);
+              resolve({ still: still >= 3, seen });
+            };
+            requestAnimationFrame(frame);
+          }),
+      );
+      expect(
+        quiet.still,
+        `${where}: ${id}: the track scroll goes quiet (scrolls: ${quiet.seen.join(', ')})`,
+      ).toBe(true);
+      await list.evaluate((el) => {
+        const seen: string[] = [];
+        const start = performance.now();
+        const onScroll = () =>
+          seen.push(`${String(Math.round(performance.now() - start))} ms: ${String(el.scrollTop)}`);
+        el.addEventListener('scroll', onScroll);
+        (window as unknown as { ui1Jump?: { seen: string[]; off: () => void } }).ui1Jump = {
+          seen,
+          off: () => el.removeEventListener('scroll', onScroll),
+        };
+        el.scrollTo({ top: 0, behavior: 'instant' });
+      });
+      // Read after two drawn frames; anything that moves the list after the jump is in the message.
+      await expect
+        .poll(
+          () =>
+            list.evaluate(
+              (el) =>
+                new Promise<number | string>((resolve) =>
+                  requestAnimationFrame(() =>
+                    requestAnimationFrame(() => {
+                      const jump = (window as unknown as { ui1Jump?: { seen: string[] } }).ui1Jump;
+                      resolve(
+                        el.scrollTop === 0
+                          ? 0
+                          : `${String(el.scrollTop)} (scrolls since the jump: ${jump?.seen.join(', ') ?? '?'})`,
+                      );
+                    }),
+                  ),
+                ),
+            ),
+          `${where}: ${id}: one jump to the top holds (scrolls before it: ${quiet.seen.join(', ') || 'none'})`,
+        )
+        .toBe(0);
+      await list.evaluate(() => (window as unknown as { ui1Jump?: { off: () => void } }).ui1Jump?.off());
       await laidOut(win);
       const thumb = await list.evaluate((el) => {
         if (!(el instanceof HTMLElement)) throw new Error('No HTML scrollbar host');

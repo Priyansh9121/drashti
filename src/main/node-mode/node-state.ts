@@ -145,6 +145,8 @@ export class PairingSaver {
   private timer: NodeJS.Timeout | null = null;
   private waiting: NodeFile | null = null;
   private kept: string | null;
+  /** A write has failed and none has landed since: the log has said so once (F13). */
+  private failing = false;
 
   constructor(
     private readonly o: {
@@ -158,11 +160,23 @@ export class PairingSaver {
     this.kept = o.kept ? keptPairing(o.kept) : null;
   }
 
-  /** A pairing, Main's new name or a display's key: written at once, taking the screens waiting with it. */
+  /**
+   * A pairing, Main's new name or a display's key: written at once, taking the screens waiting with it. One that
+   * cannot be written still throws to its caller, and waits: tried again a second later, or at quit (F12). One that is
+   * what is on disk already (Main's name and addresses at each connection, mostly unchanged) is not written (F14).
+   */
   now(state: NodeFile): void {
     this.drop();
-    this.o.store.write(state);
+    if (keptPairing(state) === this.kept) return;
+    try {
+      this.o.store.write(state);
+    } catch (error) {
+      this.waiting = state;
+      this.arm();
+      throw error;
+    }
     this.kept = keptPairing(state);
+    this.failing = false;
   }
 
   /** Main's screens: nothing when what is kept would not change; else the last, at most once a second. */
@@ -173,13 +187,22 @@ export class PairingSaver {
       return;
     }
     this.waiting = state;
+    this.arm();
+  }
+
+  /** What waits, written a second from the first change (never moved later by the next: a drag cannot starve it). */
+  private arm(): void {
     this.timer ??= setTimeout(() => {
       this.timer = null;
       this.flush();
     }, this.o.everyMs ?? 1000);
   }
 
-  /** What waits, written now (a second after a change, and at quit). Never throws: a failure is logged. */
+  /**
+   * What waits, written now (a second after a change, and at quit). Never throws: a failure is logged, once until a
+   * write lands again (a failing disk during a drag, F13), and what it tried waits again, for the next change's write or
+   * the quit's (F16).
+   */
   flush(): void {
     const state = this.waiting;
     this.drop();
@@ -187,10 +210,15 @@ export class PairingSaver {
     try {
       this.o.store.write(state);
       this.kept = keptPairing(state);
+      this.failing = false;
     } catch (error) {
+      this.waiting = state;
+      if (this.failing) return;
+      this.failing = true;
       const code =
         error instanceof Error && 'code' in error && typeof error.code === 'string' ? error.code : 'error';
-      this.o.warn(`Node: Main’s screens could not be kept on disk (${code})`);
+      // What waits is Main's screens, or a pairing, name or display key now() could not write (F12): name the file.
+      this.o.warn(`Node: node.json could not be written (${code})`);
     }
   }
 
