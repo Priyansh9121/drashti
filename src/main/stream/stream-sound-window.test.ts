@@ -9,7 +9,7 @@ import {
   streamSoundPermissionAllowed,
 } from './stream-sound-window';
 
-const { made, load, run } = vi.hoisted(() => ({
+const { made, load, run, consoles } = vi.hoisted(() => ({
   made: [] as {
     show: boolean;
     webPreferences: { partition: string; backgroundThrottling: boolean; offscreen?: unknown };
@@ -17,6 +17,8 @@ const { made, load, run } = vi.hoisted(() => ({
   load: vi.fn(),
   /** What `packaged()` answers: not packaged, as in development and the tests, unless a row says so. */
   run: { packaged: false },
+  /** Each console listener a window was given, as Electron would call it. */
+  consoles: [] as ((details: { message: string }) => void)[],
 }));
 vi.mock('electron', () => ({
   BrowserWindow: vi.fn(function Window(options: (typeof made)[number]) {
@@ -24,7 +26,13 @@ vi.mock('electron', () => ({
     return {
       getContentSize: () => [1920, 1080],
       setContentSize: vi.fn(),
-      webContents: { on: vi.fn(), stopPainting: vi.fn(), setFrameRate: vi.fn() },
+      webContents: {
+        on: vi.fn((name: string, listener: (details: { message: string }) => void) => {
+          if (name === 'console-message') consoles.push(listener);
+        }),
+        stopPainting: vi.fn(),
+        setFrameRate: vi.fn(),
+      },
     };
   }),
 }));
@@ -108,5 +116,46 @@ describe('the stream sound window', () => {
     const rules = readFileSync(join(__dirname, 'program-window.ts'), 'utf8');
     expect(rules.match(/streamSoundPermissionAllowed\(/gu)).toHaveLength(2);
     expect(rules.match(/streamSoundPermissionAllowed\(permission, true, url, media\)/gu)).toHaveLength(2);
+  });
+});
+
+/*
+ * sec27c SHOULD-5a: Drashti's log took any line the sound page said to its console that began "[program] ",
+ * up to 300 characters, so a page line holding a stream's address and key would be kept there. Only the page's
+ * own line (stream-sound/main.ts) goes to the log now.
+ */
+describe('what the stream sound page says to its console (sec27c SHOULD-5a)', () => {
+  const STOPPED = 'the stream’s sound capture stopped';
+  /** The sound window's console listener, as Electron calls it, and the log it writes to. */
+  const pageConsole = () => {
+    const log = vi.fn<(line: string) => void>();
+    consoles.length = 0;
+    createStreamSoundWindow(log);
+    expect(consoles, 'it listens to its page’s console').toHaveLength(1);
+    return {
+      log,
+      say: (message: string) => {
+        consoles[0]?.({ message });
+      },
+    };
+  };
+
+  it('keeps out of the log anything else the page says, such as a stream’s address with its key', () => {
+    const { log, say } = pageConsole();
+    const address = ['rtmp://example.invalid', 'live', ['placeholder', 'stream', 'name'].join('-')].join('/');
+    say(`[program] ${address}`);
+    say(`[program] ${STOPPED}: ${address}`);
+    say(`[program] could not reach ${address}`);
+    say(address);
+    expect(log).not.toHaveBeenCalled();
+  });
+
+  it('logs the page’s one line once, without its [program] mark', () => {
+    const { log, say } = pageConsole();
+    say(`[program] ${STOPPED}`);
+    expect(log.mock.calls).toEqual([[STOPPED]]);
+    // The page says it in these words, so the log still gets it.
+    const page = join(__dirname, '..', '..', 'renderer', 'src', 'stream-sound', 'main.ts');
+    expect(readFileSync(page, 'utf8')).toContain(`console.info('[program] ${STOPPED}')`);
   });
 });
