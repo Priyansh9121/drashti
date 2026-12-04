@@ -1,5 +1,5 @@
 import { lstat, readlink } from 'node:fs/promises';
-import { join, parse, posix, resolve, win32 } from 'node:path';
+import { join, posix, resolve, win32 } from 'node:path';
 import { isAutomountPath } from './deck/links';
 import { isNetworkPath } from './media-resolver';
 
@@ -43,13 +43,29 @@ export function awayFrom(
 }
 
 /** A path's top ('/', 'C:\', '\\host\share\', '' for a relative one) and the names after it. */
-function partsOf(path: string): { top: string; names: string[] } {
-  const top = parse(path).root;
+interface Parts {
+  top: string;
+  names: string[];
+}
+
+/** `path`'s Parts, as `platform` reads it. */
+function partsOf(path: string, platform: NodeJS.Platform = process.platform): Parts {
+  const top = (platform === 'win32' ? win32 : posix).parse(path).root;
   const names = path
     .slice(top.length)
-    .split(process.platform === 'win32' ? /[\\/]/u : /\//u)
+    .split(platform === 'win32' ? /[\\/]/u : /\//u)
     .filter((name) => name !== '');
   return { top, names };
+}
+
+/** Where a link's `target` is walked from, the link being in the folder `at`: its top and the names after. */
+export function stepTo(
+  at: string,
+  target: string,
+  platform: NodeJS.Platform = process.platform,
+): Parts {
+  const rest = partsOf(target, platform);
+  return { top: rest.top !== '' ? rest.top : at, names: rest.names };
 }
 
 /**
@@ -81,9 +97,9 @@ export async function leadsAway(path: string, folder: string): Promise<boolean> 
     // A share named outright: never looked at, even where this system would read the name as a local one (//x).
     if (isNetworkPath(target) && awayFrom(target, folder)) return true;
     // The target is walked in its turn: from its own top, or from the link's folder.
-    const rest = partsOf(target);
-    if (rest.top !== '') at = rest.top;
-    names.unshift(...rest.names);
+    const step = stepTo(at, target);
+    at = step.top;
+    names.unshift(...step.names);
   }
   return false;
 }

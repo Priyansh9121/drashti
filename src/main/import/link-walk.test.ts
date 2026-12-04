@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os';
 import { join, relative, resolve, sep } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { OUTSIDE_IMPORT_FOLDER } from './folder-containment';
-import { awayFrom } from './link-walk';
+import { awayFrom, stepTo } from './link-walk';
 import { scanPaths } from './scan';
 
 /*
@@ -194,5 +194,37 @@ describe('a link in a chosen folder is not followed to another computer, even to
       expect(awayFrom(place, '/Users/op/Sunday', 'darwin'), `darwin ${place}`).toBe(true);
       expect(awayFrom(place, '/Users/op/Sunday', 'linux'), `linux ${place}`).toBe(false);
     }
+  });
+});
+
+describe('a link’s target is walked from where the computer reads it (sec27c S2b, A17 SHOULD-1)', () => {
+  const sunday = 'D:\\Sunday';
+
+  it('starts a root-relative target on Windows at the top of the link’s own drive, not the app’s', () => {
+    expect(stepTo(sunday, '\\x\\y', 'win32')).toEqual({ top: 'D:\\', names: ['x', 'y'] });
+    expect(stepTo(`${sunday}\\clips`, '/x/y', 'win32')).toEqual({ top: 'D:\\', names: ['x', 'y'] });
+  });
+
+  it('refuses a drive-relative target on Windows: read from a folder only the app’s process knows', () => {
+    for (const target of ['E:clip.mov', 'D:clip.mov', 'E:']) {
+      expect(stepTo(sunday, target, 'win32'), target).toBeNull();
+    }
+  });
+
+  it('reads ".." in a target on Windows as Windows does, by its text, from the link’s folder', () => {
+    const clips = `${sunday}\\clips`;
+    expect(stepTo(clips, 'sub\\..\\x', 'win32')).toEqual({ top: 'D:\\', names: ['Sunday', 'clips', 'x'] });
+    expect(stepTo(clips, '..\\x', 'win32')).toEqual({ top: 'D:\\', names: ['Sunday', 'x'] });
+  });
+
+  it('keeps the rest: a whole path from its own top; on a Mac or Linux, each name as written', () => {
+    const whole = { top: 'E:\\', names: ['x', 'clip.mov'] };
+    expect(stepTo(sunday, 'E:\\x\\clip.mov', 'win32')).toEqual(whole);
+    const op = '/Users/op/Sunday';
+    const volume = { top: '/', names: ['Volumes', 'x', 'clip.mov'] };
+    expect(stepTo(op, '/Volumes/x/clip.mov', 'darwin')).toEqual(volume);
+    // A name before ".." may be a link, which realpath follows first there: walked as written.
+    expect(stepTo(op, 'sub/../x', 'darwin')).toEqual({ top: op, names: ['sub', '..', 'x'] });
+    expect(stepTo('/home/op', 'clip.mov', 'linux')).toEqual({ top: '/home/op', names: ['clip.mov'] });
   });
 });
