@@ -67,34 +67,58 @@ export class TimerRepo {
     ).map((r) => toTimer(r, Object.hasOwn(looks, r.id) ? looks[r.id] : undefined));
   }
 
+  /** Made with its look in one transaction (pairsafe27 SHOULD-2): a look refused makes no timer. */
   create(fields: TimerFields): string {
     const id = randomUUID();
-    this.db
-      .prepare(
-        'INSERT INTO timers (id, name, kind, duration_ms, target_time, allows_overrun) VALUES (?, ?, ?, ?, ?, ?)',
-      )
-      .run(id, fields.name, fields.kind, fields.durationMs, fields.targetTime, fields.allowsOverrun ? 1 : 0);
-    if (fields.look) this.keepLook(id, fields.look);
+    this.db.transaction(() => {
+      this.db
+        .prepare(
+          'INSERT INTO timers (id, name, kind, duration_ms, target_time, allows_overrun) VALUES (?, ?, ?, ?, ?, ?)',
+        )
+        .run(
+          id,
+          fields.name,
+          fields.kind,
+          fields.durationMs,
+          fields.targetTime,
+          fields.allowsOverrun ? 1 : 0,
+        );
+      if (fields.look) this.keepLook(id, fields.look);
+    })();
     return id;
   }
 
-  /** Its fields changed; its look too when given (left out, the one it has stays). */
+  /**
+   * Its fields changed; its look too when given (left out, the one it has stays). One transaction (pairsafe27
+   * SHOULD-2): a look refused leaves the timer as it was.
+   */
   update(id: string, fields: TimerFields): boolean {
-    const changed =
-      this.db
-        .prepare(
-          `UPDATE timers SET name = ?, kind = ?, duration_ms = ?, target_time = ?, allows_overrun = ?, updated_at = ${NOW}
-            WHERE id = ?`,
-        )
-        .run(fields.name, fields.kind, fields.durationMs, fields.targetTime, fields.allowsOverrun ? 1 : 0, id)
-        .changes === 1;
-    if (changed && fields.look) this.keepLook(id, fields.look);
-    return changed;
+    return this.db.transaction(() => {
+      const changed =
+        this.db
+          .prepare(
+            `UPDATE timers SET name = ?, kind = ?, duration_ms = ?, target_time = ?, allows_overrun = ?, updated_at = ${NOW}
+              WHERE id = ?`,
+          )
+          .run(
+            fields.name,
+            fields.kind,
+            fields.durationMs,
+            fields.targetTime,
+            fields.allowsOverrun ? 1 : 0,
+            id,
+          ).changes === 1;
+      if (changed && fields.look) this.keepLook(id, fields.look);
+      return changed;
+    })();
   }
 
+  /** Removed with its look in one transaction (pairsafe27 SHOULD-2): its look's write refused, it stays. */
   remove(id: string): boolean {
-    const removed = this.db.prepare('DELETE FROM timers WHERE id = ?').run(id).changes === 1;
-    if (removed && Object.hasOwn(this.looks(), id)) this.keepLook(id, null);
-    return removed;
+    return this.db.transaction(() => {
+      const removed = this.db.prepare('DELETE FROM timers WHERE id = ?').run(id).changes === 1;
+      if (removed && Object.hasOwn(this.looks(), id)) this.keepLook(id, null);
+      return removed;
+    })();
   }
 }
