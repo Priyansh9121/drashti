@@ -546,10 +546,11 @@ export class AccessService {
     try {
       this.o.kept.save(kept);
     } catch (error) {
-      // Let in for this run all the same: the token is used, and its secret is here only.
+      // Let in for this run all the same: the token is used, and its secret is here only. The store remembers it, and
+      // the next check's answer writes it to the data folder (pairsafe27 PS3).
       this.o.log(
         'warn',
-        `Access: this computer’s access could not be kept in the data folder (${(error as Error).message}): the next start needs a new token`,
+        `Access: this computer’s access could not be kept in the data folder (${(error as Error).message}): it is kept again at the next check; until then, the next start needs a new token`,
       );
     }
     this.o.log('info', 'Access: a token was used: this computer is let in for its Gmail');

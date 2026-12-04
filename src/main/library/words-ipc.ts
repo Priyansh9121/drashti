@@ -128,10 +128,18 @@ export function registerWordsIpc({
   handle(IPC.library.restoreRevision, (e, revisionId): RevisionResult => {
     if (!fromOperator(e)) return onlyOperator;
     const id = z.string().min(1).max(64).safeParse(revisionId);
-    const rows = id.success ? revisions.take(id.data) : null;
-    if (!rows) return { ok: false, message: 'There is nothing to undo there any more.' };
-    const back = rows.filter((r) => presentations.content(r.presentationId) !== null);
-    for (const r of back) presentations.setContent(r);
+    // Every presentation put back together or none, and the copies used up only once put back (pairsafe27 PS7): a
+    // write the library refuses leaves each as it was and the copies kept, for Undo again.
+    const back = id.success
+      ? revisions.use(id.data, (rows) => {
+          const here = rows.filter((r) => presentations.content(r.presentationId) !== null);
+          db.transaction(() => {
+            for (const r of here) presentations.setContent(r);
+          })();
+          return here;
+        })
+      : null;
+    if (!back) return { ok: false, message: 'There is nothing to undo there any more.' };
     changed(back.map((r) => r.presentationId));
     const first = back[0];
     return first

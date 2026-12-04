@@ -24,6 +24,7 @@ export function connectSlideEditorSaves(): () => void {
   const offSaved = window.drashti.slideEditor.onSaved(({ presentationId, name, revisionId }) => {
     pushRemoval({
       text: `Edited the slides of “${name}”`,
+      again: true,
       restore: async () => {
         await window.drashti.library.restoreRevision(revisionId);
         if (useLibrary.getState().selectedId === presentationId) await selectPresentation(presentationId);
