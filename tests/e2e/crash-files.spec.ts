@@ -8,7 +8,8 @@ import { logLines } from './log-lines';
 /*
  * Crash files and the crash journal (Sessions 31–36, ROB-6). A crash leaves a dump on the computer, never
  * sent anywhere. Save Diagnostics names it with its size, and adds the file itself only when Include crash
- * files is ticked (a dump can hold words from slides). The journal says at the next start what went wrong.
+ * files is ticked (a dump can hold anything Drashti had open, such as slide words, stream keys or Wi-Fi
+ * details). The journal says at the next start what went wrong.
  */
 
 /** The dumps under a folder, wherever Crashpad put them (pending/ on a Mac, reports/ on Windows). */
