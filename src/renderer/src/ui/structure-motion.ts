@@ -152,6 +152,11 @@ export function useListMotion(
       previous.current = null;
       return;
     }
+    const move = newMotionNow();
+    if (move === null) {
+      previous.current = null;
+      return;
+    }
     const before = previous.current;
     const same = before?.list === list && before.view === view;
     const order = same && before.ids === ids ? before.order : JSON.stringify(ids);
@@ -163,8 +168,6 @@ export function useListMotion(
     const tops = rowTops(list, attribute);
     previous.current = { list, view, ids, order, members: new Set(ids), tops, at, layout };
     if (!same || before.order === order) return;
-    const move = newMotionNow();
-    if (move === null) return;
     // Measured where the list then lay in the window: as far again as it has moved since.
     const by = at - before.at;
     slideRows(
