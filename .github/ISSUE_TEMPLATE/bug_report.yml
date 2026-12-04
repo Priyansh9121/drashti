@@ -67,7 +67,7 @@ body:
     attributes:
       label: The Save Diagnostics file
       description: |
-        In Drashti: Help, then Save Diagnostics, then Today… (or the day it happened; on Windows press Alt first to show the menu bar). A file appears on the Desktop: drag it here. Leave Include crash files unticked: a crash file can hold words from slides. The file holds no kirtan words, names, file paths or Gmail addresses, but its first lines name the computer and its place on the access list. If that should not be public, say so here, and send the file to the owner another way.
+        In Drashti: Help, then Save Diagnostics, then Today… (or the day it happened; on Windows press Alt first to show the menu bar). A file appears on the Desktop: drag it here. Leave Include crash files unticked: a crash file can hold anything Drashti had open, such as slide words, stream keys or Wi-Fi details. The file holds no kirtan words, names, file paths or Gmail addresses, but its first lines name the computer and its place on the access list. If that should not be public, say so here, and send the file to the owner another way.
   - type: textarea
     id: more
     attributes:
