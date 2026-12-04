@@ -2129,4 +2129,33 @@ describe('links closed while a downloaded video is made smaller (closeconvert)',
     expect(h.service.view(), 'as the close leaves it').toMatchObject(closed);
     expect(files(h.folder), 'the download, kept where it was saved').toEqual(['Placeholder clip.mp4']);
   });
+
+  it('leaves a folder’s PDFs and pictures nothing to add once links close while its video is made smaller (NIT-1)', async () => {
+    folderZip = makeDropboxLikeZip([
+      { path: 'Opening.mp4', data: VIDEO },
+      { path: 'Week 1/Handout.pdf', data: 'placeholder pdf' },
+    ]);
+    const { held, fitVideo } = heldFit();
+    const h = await harness({ fitVideo });
+    h.service.look('dropbox', FOLDER_LINK);
+    await until(() => h.service.view().phase === 'looked');
+    h.service.download();
+    await until(() => h.service.view().phase === 'converting').catch(() => undefined);
+    expect(h.service.view(), 'before the close').toMatchObject({
+      phase: 'converting',
+      waiting: ['Week 1/Handout.pdf'],
+    });
+    h.service.close();
+    held.finish();
+    await until(() => !['converting', 'importing'].includes(h.service.view().phase)).catch(() => undefined);
+    // As every other reset leaves Links: nothing waiting, nothing added, no save of record (lead 18:1x).
+    expect(h.service.view(), 'as the close leaves it').toMatchObject({
+      ...closed,
+      waiting: [],
+      waitingAdded: null,
+      saved: null,
+    });
+    expect((await h.service.addWaiting()).ok, 'adding the waiting ones after the close').toBe(false);
+    expect(h.imported, 'what was imported after the close').toEqual([]);
+  });
 });
