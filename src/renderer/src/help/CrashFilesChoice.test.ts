@@ -1,5 +1,3 @@
-import { readFileSync } from 'node:fs';
-import { join } from 'node:path';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
@@ -29,7 +27,9 @@ describe('Report a Problem’s choice to send the crash files kept on this compu
   });
 
   it('is the one Report a Problem shows, with the crash files it found as it opened', () => {
-    const dialog = readFileSync(join(__dirname, 'ReportDialog.tsx'), 'utf8');
+    const [dialog = ''] = Object.values(
+      import.meta.glob<string>('./ReportDialog.tsx', { query: '?raw', import: 'default', eager: true }),
+    );
     expect(dialog.match(/<CrashFilesChoice\b/gu)).toHaveLength(1);
     expect(dialog).toMatch(/<CrashFilesChoice\s+crash=\{opened\?\.crash\}\s+checked=\{s\.crashFiles\}/u);
     expect(dialog).toMatch(/setTick\('crashFiles', on\)/u);
