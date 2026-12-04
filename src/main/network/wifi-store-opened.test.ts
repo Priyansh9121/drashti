@@ -1,5 +1,5 @@
 import type * as FsPromises from 'node:fs/promises';
-import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { constants, mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -23,6 +23,8 @@ const swap = vi.hoisted(() => ({
   closed: 0,
   /** Every path whose mode was changed by its name. */
   named: [] as string[],
+  /** How each open of the record asked to open it. */
+  flags: [] as number[],
 }));
 vi.mock('node:fs/promises', async (importOriginal) => {
   const real = await importOriginal<typeof FsPromises>();
@@ -33,6 +35,7 @@ vi.mock('node:fs/promises', async (importOriginal) => {
       await real.chmod(...args);
     },
     open: async (...args: Parameters<typeof FsPromises.open>) => {
+      if (String(args[0]).endsWith('details.json')) swap.flags.push(Number(args[1]));
       const opened = swap.opened;
       if (!opened || !String(args[0]).endsWith('details.json')) return real.open(...args);
       swap.opened = null;
@@ -95,6 +98,7 @@ beforeEach(async () => {
   });
   record = readFileSync(recordPath());
   swap.named = [];
+  swap.flags = [];
 });
 afterEach(() => {
   swap.opened = null;
@@ -131,5 +135,18 @@ describe('the remembered Wi-Fi record is checked, changed and read as the file o
     swap.opened = { kind: 'file', size: record.length, bytes: padded(5000) };
     expect(await read()).toEqual({ ok: false, message: FAILED });
     expect(swap.closed).toBe(1);
+  });
+
+  // reviewer27's n1 NIT-1 (n1nb): a pipe swapped in for the record would hold its open until something wrote to it,
+  // and every later Wi-Fi read, save and forget waits behind it. A real pipe would hold the test the same way, so
+  // the row asks how the record is opened, as download.test.ts does for the .part.
+  it('opens the record without following a link or waiting on a pipe', async () => {
+    expect(await read()).toEqual({ ok: true, details: value });
+    const posix = process.platform !== 'win32';
+    expect(swap.flags, 'the record opened once').toHaveLength(1);
+    const how = swap.flags[0] ?? -1;
+    expect(how & (posix ? constants.O_NOFOLLOW : 0), 'no link followed').toBe(posix ? constants.O_NOFOLLOW : 0);
+    expect(how & (posix ? constants.O_NONBLOCK : 0), 'no wait on a pipe').toBe(posix ? constants.O_NONBLOCK : 0);
+    expect(how & ~(constants.O_NOFOLLOW | constants.O_NONBLOCK), 'opened to read only').toBe(constants.O_RDONLY);
   });
 });
