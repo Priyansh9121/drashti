@@ -1342,6 +1342,9 @@ export class LinkService {
     const maxHeight = this.maxHeight;
     const most = heightLabel(maxHeight);
     const work = join(this.deps.workDir, randomUUID());
+    // Links closed while a video is made smaller (quit, or the access stop, whose 'conversions' stop ends FFmpeg):
+    // nothing is imported or listed, the smaller copies go, and the saved files stay where they are (closeconvert).
+    const closes = this.closes;
     const prepared: string[] = [];
     const fitted: string[] = [];
     // What the import is given, and where each one is in the folder (a 1080p copy is its original's).
@@ -1364,6 +1367,18 @@ export class LinkService {
           });
         },
       );
+      if (this.closes !== closes) {
+        await rm(work, { recursive: true, force: true }).catch(() => undefined);
+        this.set({
+          phase: 'stopped',
+          waitingFor: null,
+          progress: null,
+          message: null,
+          retryable: false,
+          notTaken: [],
+        });
+        return;
+      }
       if (!fit.ok) {
         this.deps.log(
           'warn',
