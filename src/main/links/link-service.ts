@@ -1163,7 +1163,8 @@ export class LinkService {
       // before it takes its name; the unpack marks each file it makes (unzip.ts). Stopped meanwhile (a folder can be
       // until it is unpacked): nothing more of it, and its zip goes again, as the mark's stream can make it anew.
       await this.mark(part);
-      if (this.part !== part || this.worker === null) {
+      const unpacks = this.worker;
+      if (this.part !== part || unpacks === null) {
         await rm(part, { force: true }).catch(() => undefined);
         return;
       }
