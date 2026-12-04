@@ -1,4 +1,7 @@
 import { AssertionError } from 'node:assert';
+import { readFileSync } from 'node:fs';
+import { builtinModules } from 'node:module';
+import { join, posix } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { checkLaunchFirst } from '../../../scripts/check-launch-first.mjs';
 
@@ -22,6 +25,19 @@ const GUARD_CODE = [
   'function enforceLaunchPolicy(guard) {}',
   'enforceLaunchPolicy({ has: (name) => electron.app.commandLine.hasSwitch(name) });',
 ].join('\n');
+
+/** The repository's root. */
+const ROOT = join(__dirname, '..', '..', '..');
+
+/**
+ * Every module a source file names, comments left out: import and export from, bare imports (`import 'x'`),
+ * import() and require(). Type-only imports count too: one written `import { type X } from 'x'` is kept as a
+ * bare import when built.
+ */
+const importsOf = (code: string) => {
+  const bare = code.replace(/\/\*[\s\S]*?\*\//gu, '').replace(/\/\/.*$/gmu, '');
+  return [...bare.matchAll(/\b(?:from|import|require)\s*\(?\s*(['"])([^'"\n]+)\1/gu)].map((m) => m[2] ?? '');
+};
 
 /** A bundle: index.js requiring `order`, and each chunk's code. */
 const bundle = (order: readonly string[], chunks: Record<string, string>) => {
@@ -103,5 +119,24 @@ describe('D16: the launch guard runs first in the built main bundle', () => {
       [`./${worker}`]: `"use strict";\nconst s = require("${SHARED}");`,
     });
     expect(checkLaunchFirst(quiet, [worker])).toBe(GUARD);
+  });
+
+  it('keeps the guard’s three modules to Node’s own, Electron and each other (d16 NIT-2: nothing pulled in ahead of the call)', () => {
+    const config = readFileSync(join(ROOT, 'electron.vite.config.ts'), 'utf8');
+    const listed = /const LAUNCH_GUARD_FILES = \[([^\]]*)\]/u.exec(config)?.[1] ?? '';
+    const files = [...listed.matchAll(/'\/([^']+)'/gu)].map((m) => m[1] ?? '');
+    expect(files).toEqual(['src/main/launch-guard.ts', 'src/main/launch-policy.ts', 'src/main/switches.ts']);
+    const own = (file: string, id: string) =>
+      id === 'electron' ||
+      id.startsWith('node:') ||
+      builtinModules.includes(id) ||
+      (id.startsWith('.') && files.includes(`${posix.join(posix.dirname(file), id)}.ts`));
+    const named = files.map((file) => importsOf(readFileSync(join(ROOT, file), 'utf8')));
+    // The reader sees the guard's own imports, so an empty list below is not a reader that sees nothing.
+    expect(named[0]).toEqual(['node:fs', 'electron', './launch-policy', './switches']);
+    const others = files.flatMap((file, i) =>
+      (named[i] ?? []).filter((id) => !own(file, id)).map((id) => `${file}: ${id}`),
+    );
+    expect(others).toEqual([]);
   });
 });
