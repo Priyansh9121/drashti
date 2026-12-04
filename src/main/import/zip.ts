@@ -300,25 +300,28 @@ export async function readZipEntries(
   maxTotal = MAX_READ_TOTAL,
 ): Promise<Map<string, Buffer>> {
   const out = new Map<string, Buffer>();
-  let total = 0;
-  for await (const [name, bytes] of entriesOf(path, want, maxBytes, maxTotal)) {
-    total += bytes.length;
-    if (total > maxTotal) throw new ZipError(TOO_BIG);
-    out.set(name, bytes);
-  }
+  for await (const [name, bytes] of entriesOf(path, want, maxBytes, maxTotal)) out.set(name, bytes);
   return out;
 }
 
-/** Read selected parts one at a time, so a caller that only inspects them can discard each as it goes. */
+/**
+ * Read selected parts one at a time, so a caller that only inspects them can discard each as it goes. A caller
+ * that keeps them gives a `maxTotal`, refused as readZipEntries refuses (U21 SHOULD-1: the link scrub keeps its
+ * links parts).
+ */
 export function iterateZipEntries(
   path: string,
   want: (name: string) => boolean,
   maxBytes = 8 * 1024 * 1024,
+  maxTotal = Infinity,
 ): AsyncGenerator<[string, Buffer]> {
-  return entriesOf(path, want, maxBytes, Infinity);
+  return entriesOf(path, want, maxBytes, maxTotal);
 }
 
-/** The parts `want` picks, one at a time; refused before any is read when the sizes they say come to over `maxTotal`. */
+/**
+ * The parts `want` picks, one at a time. All told they come to `maxTotal` at most: refused before any is read when
+ * the sizes they say come to more, and as soon as what they inflate to does (a part may say less than it holds).
+ */
 async function* entriesOf(
   path: string,
   want: (name: string) => boolean,
@@ -336,13 +339,17 @@ async function* entriesOf(
         (entry.method === 0 || entry.method === 8),
     );
     if (picked.reduce((sum, entry) => sum + entry.size, 0) > maxTotal) throw new ZipError(TOO_BIG);
+    let total = 0;
     for (const entry of picked) {
       const local = await readAt(fh, entry.offset, 30);
       if (local.length < 30 || local.readUInt32LE(0) !== LOCAL)
         throw new ZipError(`Broken entry ${entry.name}.`);
       const dataStart = entry.offset + 30 + local.readUInt16LE(26) + local.readUInt16LE(28);
       const raw = await readAt(fh, dataStart, entry.compressedSize);
-      yield [entry.name, entry.method === 8 ? inflateRawSync(raw, { maxOutputLength: maxBytes }) : raw];
+      const bytes = entry.method === 8 ? inflateRawSync(raw, { maxOutputLength: maxBytes }) : raw;
+      total += bytes.length;
+      if (total > maxTotal) throw new ZipError(TOO_BIG);
+      yield [entry.name, bytes];
     }
   } finally {
     await fh.close();

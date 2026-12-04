@@ -6,6 +6,7 @@ import { makeZip } from './testing/zip-writer';
 import {
   entryPath,
   extractZip,
+  iterateZipEntries,
   listZip,
   MAX_READ_TOTAL,
   MAX_ZIP_ENTRIES,
@@ -215,6 +216,19 @@ describe('what a document’s parts read at once may hold all told (U21, hardeni
       'c'.repeat(500),
       'c'.repeat(500),
     ]);
+  });
+
+  it('keeps the same total for a reader of one part at a time given one (U21 SHOULD-1), none by default', async () => {
+    const file = write(declaring(makeZip(slides(3, 'e'.repeat(400))), 3, 10));
+    const all = async (maxTotal?: number) => {
+      const sizes: number[] = [];
+      for await (const [, bytes] of iterateZipEntries(file, () => true, undefined, maxTotal))
+        sizes.push(bytes.length);
+      return sizes;
+    };
+    await expect(all(1000)).rejects.toThrow(new ZipError('The ZIP file is too big.'));
+    expect(await all(1200)).toEqual([400, 400, 400]);
+    expect(await all()).toEqual([400, 400, 400]);
   });
 
   it('holds 256 MB at most by default: parts that say more are refused unread, 256 MB of them are read', async () => {

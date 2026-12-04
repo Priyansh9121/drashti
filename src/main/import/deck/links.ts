@@ -3,7 +3,7 @@ import { dirname, join } from 'node:path';
 import { constants, inflateRawSync } from 'node:zlib';
 import { isAutomountPath, isNetworkPath } from '../media-resolver';
 import { decodeEntities } from '../xml';
-import { iterateZipEntries, listZip, withZip, writeEntry, type ZipEntry } from '../zip';
+import { iterateZipEntries, listZip, MAX_READ_TOTAL, withZip, writeEntry, type ZipEntry } from '../zip';
 import { copyZipReplacing } from './zip-copy';
 
 /*
@@ -429,7 +429,8 @@ async function copyWithDeadLinks(
     if (!same.includes(entry.name)) names.set(entry.name.toLowerCase(), [...same, entry.name]);
   }
   const read = new Map<string, Buffer[]>();
-  for await (const [name, bytes] of iterateZipEntries(deck, isLinks))
+  // Every links part is kept until all are read: all told no more than a deck's reading holds (U21 SHOULD-1).
+  for await (const [name, bytes] of iterateZipEntries(deck, isLinks, undefined, MAX_READ_TOTAL))
     read.set(name, [...(read.get(name) ?? []), bytes]);
   const replace = new Map<string, Buffer>();
   const objects = new Set<string>();
