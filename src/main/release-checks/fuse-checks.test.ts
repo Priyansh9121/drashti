@@ -104,19 +104,22 @@ function standInArchive(hash: string | null): string {
   return file;
 }
 
-/** The archive's header, read as JSON, and its first file's hash. */
+/** The archive's header, read as JSON, and its first file's hash (or why there is none). */
 function firstHash(file: string): string {
   const bytes = readFileSync(file);
-  const header = JSON.parse(bytes.subarray(16, 16 + bytes.readUInt32LE(12)).toString('utf8')) as {
-    files: Record<string, { integrity?: { hash: string } }>;
-  };
-  return Object.values(header.files)[0]?.integrity?.hash ?? '';
+  let header: { files: Record<string, { integrity?: { hash: string } }> };
+  try {
+    header = JSON.parse(bytes.subarray(16, 16 + bytes.readUInt32LE(12)).toString('utf8')) as typeof header;
+  } catch {
+    return '(its header is not JSON)';
+  }
+  return Object.values(header.files)[0]?.integrity?.hash ?? '(no file hash)';
 }
 
 describe('an installed Drashti started with its archive changed (B7a)', () => {
   const { archiveRefused } = fuseChecks;
 
-  for (const first of ['0', 'f']) {
+  for (const first of ['0', '1', 'f']) {
     it(`changes one digit of the archive’s first file hash while it starts, then puts it back (${first}…)`, async () => {
       expect(archiveRefused, 'scripts/fuse-checks.mjs tries a changed archive').toBeTypeOf('function');
       const hash = first + '0'.repeat(63);
@@ -185,7 +188,7 @@ describe('an installed Drashti started with its archive changed (B7a)', () => {
     );
     // Its verdict is the FFmpeg self-test's, started with the archive changed.
     expect(script).toMatch(
-      /async function refusesChangedArchive\(name, command, args, asar\) \{[^}]*record\(\s*name,\s*await archiveRefused\(asar, async \(\) => \{[^}]*selfTest\('ffmpeg', command, args\)/u,
+      /async function refusesChangedArchive\(name, command, args, asar\) \{[^}]*record\(\s*name,\s*await archiveRefused\(asar, async \(\) => \{[^}]*selfTest\('ffmpeg', command, args\);\s*return \{ started: ffmpeg\.result !== null, log: ffmpeg\.log \}/u,
     );
   });
 });
