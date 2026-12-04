@@ -51,6 +51,8 @@ export async function checkedUpdateFetch(
     for (let hop = 0; hop <= 5; hop++) {
       signal.throwIfAborted();
       if (!updateHopAllowed(url, testOrigin)) throw new Error('Refused update destination');
+      // Asked for as the check read it, never as written (D14): one parse decides what is checked and what is sent.
+      url = new URL(url).href;
       const response = await bounded(
         fetch(url, { headers: options.headers, redirect: 'manual', credentials: 'omit', signal }),
         signal,
