@@ -2042,3 +2042,29 @@ describe('links closed while the download process works (closeview)', () => {
     expect(h.service.view().phase, 'the new look').toBe('looking');
   });
 });
+
+describe('links closed while a downloaded video is made smaller (closeconvert)', () => {
+  it('imports nothing once links close while a downloaded video is made smaller', async () => {
+    let finish = (): void => undefined;
+    const h = await harness({
+      fitVideo: (_path, outDir) =>
+        new Promise((resolve) => {
+          finish = () => {
+            const copy = join(outDir, 'Placeholder 1080p.mp4');
+            mkdirSync(outDir, { recursive: true });
+            writeFileSync(copy, 'placeholder 1080p copy');
+            resolve({ ok: true, copy });
+          };
+        }),
+    });
+    h.service.look('dropbox', FILE_LINK);
+    await until(() => h.service.view().phase === 'looked');
+    h.service.download();
+    await until(() => h.service.view().phase === 'converting').catch(() => undefined);
+    expect(h.service.view().phase, 'before the close').toBe('converting');
+    h.service.close();
+    finish();
+    await until(() => !['converting', 'importing'].includes(h.service.view().phase)).catch(() => undefined);
+    expect(h.imported, 'what was imported after the close').toEqual([]);
+  });
+});
