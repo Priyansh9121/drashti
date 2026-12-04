@@ -35,6 +35,9 @@ const wordsSchema = z.string().max(200_000);
 /** A new presentation's name: cleaned as Rename… cleans a name, the window's and a phone's alike (C15, FT-1). */
 const nameSchema = cleanNameSchema(200);
 const onlyOperator = { ok: false as const, message: 'Only the operator window can change presentations.' };
+/** Undo of a kept change refused by the library (the owner's O6 A): the drive full, or any other reason. */
+const UNDO_FULL = 'Could not undo: this computer’s drive is full. Free some space on it, then Undo again.';
+const UNDO_NOT_SAVED = 'Could not undo: the change couldn’t be saved. Undo again to try once more.';
 
 /** A full drive must answer the editor, leaving its words and Save button available. */
 function writeWords<T>(save: () => T): T | { ok: false; message: string } {
@@ -128,10 +131,31 @@ export function registerWordsIpc({
   handle(IPC.library.restoreRevision, (e, revisionId): RevisionResult => {
     if (!fromOperator(e)) return onlyOperator;
     const id = z.string().min(1).max(64).safeParse(revisionId);
-    const rows = id.success ? revisions.take(id.data) : null;
-    if (!rows) return { ok: false, message: 'There is nothing to undo there any more.' };
-    const back = rows.filter((r) => presentations.content(r.presentationId) !== null);
-    for (const r of back) presentations.setContent(r);
+    // Every presentation put back together or none, and the copies used up only once put back (pairsafe27 PS7): a
+    // write the library refuses leaves each as it was and the copies kept, for Undo again, and says why in the owner's
+    // words (gatekeeper27 P5, O6 A), never the error's own.
+    const putBack = () =>
+      id.success
+        ? revisions.use(id.data, (rows) => {
+            const here = rows.filter((r) => presentations.content(r.presentationId) !== null);
+            db.transaction(() => {
+              for (const r of here) presentations.setContent(r);
+            })();
+            return here;
+          })
+        : null;
+    let back: ReturnType<typeof putBack>;
+    try {
+      back = putBack();
+    } catch (error) {
+      const code = typeof error === 'object' && error !== null && 'code' in error ? error.code : null;
+      const full = code === 'SQLITE_FULL' || code === 'ENOSPC';
+      log.error(
+        `Undo of a kept change refused (${typeof code === 'string' ? code : 'no code'}); its copies are kept`,
+      );
+      return { ok: false, again: true, message: full ? UNDO_FULL : UNDO_NOT_SAVED };
+    }
+    if (!back) return { ok: false, message: 'There is nothing to undo there any more.' };
     changed(back.map((r) => r.presentationId));
     const first = back[0];
     return first

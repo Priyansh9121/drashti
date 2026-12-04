@@ -575,11 +575,16 @@ export async function testDisplays(win: Page): Promise<TestDisplay[]> {
 
 /**
  * The library's sheet, opened from the Library button if it is shut (Session 44: the playlists have the
- * whole left column, and the library opens over it).
+ * whole left column, and the library opens over it). One space at a time (alpha.27 flowspace27): the Sabha flow's, if
+ * open, is shut first by its Close, which brings the Library button back.
  */
 export async function openLibrary(win: Page): Promise<Locator> {
   const sheet = win.getByTestId('library-sheet');
-  if ((await sheet.count()) === 0) await win.getByTestId('library-button').click();
+  if ((await sheet.count()) === 0) {
+    const flowClose = win.getByTestId('sabha-flow-close');
+    if ((await flowClose.count()) > 0) await flowClose.click();
+    await win.getByTestId('library-button').click();
+  }
   await expect(sheet).toBeVisible();
   return sheet;
 }

@@ -15,12 +15,13 @@ import { CI_WINDOW, sizeOperatorWindow } from './window-size';
  * The operator window's Sabha flow panel (alpha.23, QA23-FLOW-1 and QA23-FLOW-2; the owner: "a different window on
  * left side with toggle button saying sabha flow ... the window should show the pdf ... and say whats on number 1, 2,
  * 3, 4, 5 and so on", and "if we are on 1, it should say next up this program, video"). At the top of the left column,
- * its heading the toggle (folded to begin with, remembered); Choose PDF…, the read list (each item as "1 · Program ·
- * Details · Duration · Presenter", a merged cell on each row it covers, the total at the bottom; a row's click marks it
- * Now), the PDF page (zoomable), Replace… and Remove; a PDF with no text says so and shows its page only. Never on a
- * screen. Simple Mode has it only when chosen in Simple Mode Features…, without its setup. Now and Next up themselves
- * are a22-flow-next's (tests/e2e/sabha-flow-now-next.spec.ts); the scenarios across the panel and a phone are
- * a22-flow-tests'.
+ * its heading the toggle (folded to begin with, remembered); since alpha.27 (flowspace27, the owner's O31) its button
+ * beside Library, opening a space of its own over the playlists (shut to begin with, remembered). Choose PDF…, the read
+ * list (each item as "1 · Program · Details · Duration · Presenter", a merged cell on each row it covers, the total at
+ * the bottom; a row's click marks it Now), the PDF page (zoomable), Replace… and Remove; a PDF with no text says so
+ * and shows its page only. Never on a screen. Simple Mode has it only when chosen in Simple Mode Features…, without its
+ * setup. Now and Next up themselves are a22-flow-next's (tests/e2e/sabha-flow-now-next.spec.ts); the scenarios across
+ * the panel and a phone are a22-flow-tests'.
  *
  * Placeholder PDFs only, made here by a22-flow-core's maker (the reader's own tests use it: pdf-lib, the bundled Noto
  * fonts with ToUnicode maps, a table's borders as lines): never a real running order.
@@ -118,24 +119,30 @@ test('Sabha flow at the top of the left column: its toggle, Choose PDF…, the r
   await setUpScreen(win);
   const output = await outputPage(app);
 
-  // The toggle, saying Sabha flow, at the top of the left column under Library, folded to begin with.
+  // The Sabha flow button, beside Library at the top of the left column, the space shut to begin with (alpha.27
+  // flowspace27, the owner's O31; a toggle under Library, folded, until then).
   const left = win.getByTestId('column-left');
-  const toggle = left.getByRole('button', { name: 'Sabha flow', exact: true });
-  await expect(toggle).toBeVisible();
-  await expect(toggle).toHaveAttribute('aria-expanded', 'false');
-  const libraryBox = await left.getByTestId('library-button').boundingBox();
-  const toggleBox = await toggle.boundingBox();
+  const button = left.getByRole('button', { name: 'Sabha flow', exact: true });
+  await expect(button).toBeVisible();
+  await expect(button).toHaveAttribute('data-testid', 'sabha-flow-button');
+  const library = left.getByTestId('library-button');
+  const libraryBox = await library.boundingBox();
+  const buttonBox = await button.boundingBox();
   // The playlists' head: a heading "Playlists" in a fresh data folder (the Playlists or templates tabs come only with
   // View › Show Books, Templates and Kirtan Details, PlaylistPanel.tsx ViewTabs; a22-flow-next's CI 56605 showed the heading).
   const playlistsBox = await left.getByRole('heading', { name: 'Playlists', exact: true }).boundingBox();
-  expect(toggleBox?.y ?? 0).toBeGreaterThan(libraryBox?.y ?? Infinity);
-  expect(toggleBox?.y ?? Infinity).toBeLessThan(playlistsBox?.y ?? 0);
+  // On Library's row, after it, and above the playlists.
+  expect(Math.round(buttonBox?.y ?? 0)).toBe(Math.round(libraryBox?.y ?? Infinity));
+  expect(buttonBox?.x ?? 0).toBeGreaterThan(libraryBox?.x ?? Infinity);
+  expect(buttonBox?.y ?? Infinity).toBeLessThan(playlistsBox?.y ?? 0);
   const panel = win.getByTestId('sabha-flow');
-  await expect(panel.getByTestId('sabha-flow-body')).toHaveCount(0);
+  await expect(panel).toHaveCount(0);
 
-  // Open: nothing chosen yet.
-  await toggle.click();
-  await expect(toggle).toHaveAttribute('aria-expanded', 'true');
+  // Open: nothing chosen yet; its space over the playlists under its heading, both buttons gone.
+  await button.click();
+  await expect(panel.getByRole('heading', { name: 'Sabha flow', exact: true })).toBeVisible();
+  await expect(button).toHaveCount(0);
+  await expect(library).toHaveCount(0);
   await expect(panel.getByTestId('flow-empty')).toContainText('No Sabha flow yet');
   await expectFits(panel, 'the Sabha flow panel, empty, at 1024 × 645');
 
@@ -200,10 +207,8 @@ test('Sabha flow at the top of the left column: its toggle, Choose PDF…, the r
   const win2 = await operatorPage(again.app);
   await operatorReady(win2);
   const panel2 = win2.getByTestId('sabha-flow');
-  await expect(win2.getByRole('button', { name: 'Sabha flow', exact: true })).toHaveAttribute(
-    'aria-expanded',
-    'true',
-  );
+  await expect(panel2.getByRole('heading', { name: 'Sabha flow', exact: true })).toBeVisible();
+  await expect(win2.getByTestId('sabha-flow-button')).toHaveCount(0);
   const rows2 = panel2.getByTestId('flow-row');
   await expect(rows2).toHaveCount(4, { timeout: 30_000 });
   await expect(rows2.nth(2)).toHaveAttribute('aria-current', 'step');
@@ -249,9 +254,11 @@ test('Sabha flow at the top of the left column: its toggle, Choose PDF…, the r
     state: null,
   });
 
-  // Folded again, it is its heading alone.
-  await win2.getByRole('button', { name: 'Sabha flow', exact: true }).click();
-  await expect(panel2.getByTestId('sabha-flow-body')).toHaveCount(0);
+  // Closed again (Close), it is its button alone, beside Library.
+  await panel2.getByRole('button', { name: 'Close', exact: true }).click();
+  await expect(panel2).toHaveCount(0);
+  await expect(win2.getByRole('button', { name: 'Sabha flow', exact: true })).toBeVisible();
+  await expect(win2.getByTestId('library-button')).toBeVisible();
   await again.app.close();
 });
 
@@ -284,10 +291,10 @@ test('Simple Mode has the Sabha flow only when chosen in Simple Mode Features…
   await setMode('simple');
   const panel = win.getByTestId('sabha-flow');
   await expect(win.getByTestId('column-left').getByTestId('sabha-flow')).toHaveCount(1);
-  await expect(panel.getByRole('button', { name: 'Sabha flow', exact: true })).toHaveAttribute(
-    'aria-expanded',
-    'true',
-  );
+  // Open, as Pro Mode left it (remembered), under its heading, its button gone; no Library here.
+  await expect(panel.getByRole('heading', { name: 'Sabha flow', exact: true })).toBeVisible();
+  await expect(win.getByTestId('sabha-flow-button')).toHaveCount(0);
+  await expect(win.getByTestId('library-button')).toHaveCount(0);
   const rows = panel.getByTestId('flow-row');
   await expect(rows).toHaveCount(4);
   await expect(panel.getByTestId('flow-replace')).toHaveCount(0);

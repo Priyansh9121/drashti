@@ -55,14 +55,15 @@ describe('the unit tests’ temporary root', () => {
     expect(linux(noShm)).toEqual({ base: null, why: 'on disk: no /dev/shm' });
   });
 
-  it('stays on disk when /dev/shm has under 2 GB free', () => {
+  it('stays on disk when /dev/shm has under 2 GB free, and says how much in whole MB rounded down', () => {
+    // Not "2.0 GB free, under 2 GB" (tmpfs review N1): the figure under the line never rounds up to it.
     expect(linux(statfsOf(TMPFS, 2 * GB - 4096))).toEqual({
       base: null,
-      why: 'on disk: /dev/shm has 2.0 GB free, under 2 GB',
+      why: 'on disk: /dev/shm has 2047 MB free, under 2 GB',
     });
     expect(linux(statfsOf(TMPFS, 64 * 1024 ** 2))).toEqual({
       base: null,
-      why: 'on disk: /dev/shm has 0.1 GB free, under 2 GB',
+      why: 'on disk: /dev/shm has 64 MB free, under 2 GB',
     });
   });
 

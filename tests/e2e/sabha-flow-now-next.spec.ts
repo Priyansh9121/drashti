@@ -158,9 +158,9 @@ async function makePdfs(): Promise<{
 
 /** The panel open, this PDF chosen and read. */
 async function openWith(app: ElectronApplication, win: Page, file: string, rows: number): Promise<Locator> {
-  const toggle = win.getByTestId('column-left').getByRole('button', { name: 'Sabha flow', exact: true });
-  if ((await toggle.getAttribute('aria-expanded')) !== 'true') await toggle.click();
-  const panel = win.getByTestId('sabha-flow');
+  const panel = win.getByTestId('column-left').getByTestId('sabha-flow');
+  if ((await panel.count()) === 0) await win.getByTestId('sabha-flow-button').click();
+  await expect(panel.getByRole('heading', { name: 'Sabha flow', exact: true })).toBeVisible();
   await chooseThis(app, file);
   const replace = panel.getByTestId('flow-replace');
   await ((await replace.count()) > 0 ? replace : panel.getByRole('button', { name: 'Choose PDF…' })).click();
@@ -308,7 +308,7 @@ test('Now and Next up in the Sabha flow panel: Next and Back, a row, two quick p
   await app.close();
 });
 
-/** The playlists' column (with the Sabha flow at its top) at its least or its most, by its splitter's keys. */
+/** The playlists' column (with the Sabha flow's space over it) at its least or its most, by its splitter's keys. */
 async function playlistsColumn(win: Page, key: 'Home' | 'End'): Promise<void> {
   const splitter = win.getByRole('separator', { name: 'Resize the playlists', exact: true });
   await splitter.focus();
@@ -472,33 +472,27 @@ test('Now and Next up fit: a Video row with long words as Next up, at the window
           expect(await nextUpCut(nextLine), at).toEqual([]);
         }
       }
-  // The operator's own splitter setting wins (lead 2): at its least (Home), Next up scrolls with the panel's body
-  // (Q-FC-2 A), its label and first line in sight, each line reachable, never cut; put back (Enter), the panel again
-  // holds Next up whole at the owner's 1410 x 900.
+  // The space has the whole column (alpha.27 flowspace27): no splitter between it and the playlists to give it less
+  // room (its least room is the window's least, swept above), its box the whole of what the buttons and playlists had,
+  // and at the owner's 1410 x 900 it holds Next up whole, its body at its top.
   await sizeWindow(app, win, 'index.html', OWNERS_WINDOW);
   await playlistsColumn(win, 'Home');
+  await expect(
+    win.getByRole('separator', { name: 'Resize the Sabha flow and the playlists', exact: true }),
+  ).toHaveCount(0);
+  expect(
+    await panel.evaluate((el) => {
+      const own = el.getBoundingClientRect();
+      const room = el.parentElement?.getBoundingClientRect();
+      return room
+        ? [own.x - room.x, own.y - room.y, own.width - room.width, own.height - room.height].map(Math.round)
+        : null;
+    }),
+  ).toEqual([0, 0, 0, 0]);
   await body.evaluate((el) => {
     el.scrollTop = 0;
   });
-  const splitter = win.getByRole('separator', {
-    name: 'Resize the Sabha flow and the playlists',
-    exact: true,
-  });
-  const area = win.getByTestId('flow-area');
-  await splitter.focus();
-  await splitter.press('Home');
-  const least = Number(await splitter.getAttribute('aria-valuemin'));
-  await expect.poll(async () => Math.round((await area.boundingBox())?.height ?? 0)).toBe(least);
-  const set = 'the splitter at its least, set by the operator, at 1410 × 900';
-  expect(await nextUpOutOfSight(nextLine, 'first line'), set).toEqual([]);
-  expect(await nextUpOutOfSight(nextLine, 'reachable'), set).toEqual([]);
-  expect(await nextUpCut(nextLine), set).toEqual([]);
-  await splitter.press('Enter');
-  await expect.poll(async () => Math.round((await area.boundingBox())?.height ?? 0)).toBeGreaterThan(least);
-  await body.evaluate((el) => {
-    el.scrollTop = 0;
-  });
-  expect(await nextUpOutOfSight(nextLine, 'whole'), 'the splitter put back, at 1410 × 900').toEqual([]);
+  expect(await nextUpOutOfSight(nextLine, 'whole'), 'the whole column, at 1410 × 900').toEqual([]);
   await app.close();
 });
 
@@ -580,7 +574,7 @@ test('a paired phone shows the panel’s Now and Next up as each is marked there
   }
 });
 
-test('the panel holds steady through a sabha: Next and Back through every item never move the splitter or the playlists under it (review S16), and Simple Mode with Sabha flow chosen holds Next up whole at the owner’s 1410 × 900 too', async () => {
+test('the panel holds steady through a sabha: Next and Back through every item never move its space, its body or the playlists under it (review S16; its own space since alpha.27), and Simple Mode with Sabha flow chosen holds Next up whole at the owner’s 1410 × 900 too', async () => {
   test.setTimeout(180_000);
   const { long, longGujarati } = await makePdfs();
   const { app } = await launchApp();
@@ -588,7 +582,7 @@ test('the panel holds steady through a sabha: Next and Back through every item n
   await operatorReady(win);
   await sizeWindow(app, win, 'index.html', OWNERS_WINDOW);
   // Diagnosis for a move's message only (review S18, CI's Mac 76461): from here on, each room set (px, what set it,
-  // whether Now and Next can be used, the copies' laid-out width), each face that came, the area's height and the
+  // whether Now and Next can be used, the copies' laid-out width), each face that came, the space's height and the
   // panel body's scrollbar, with the ms since. No check reads it.
   await win.evaluate(() => {
     const g = globalThis as unknown as { flowSteadyLog?: string[]; flowSteadySay?: (line: string) => void };
@@ -604,15 +598,15 @@ test('the panel holds steady through a sabha: Next and Back through every item n
       for (const entry of entries) {
         const el = entry.target as HTMLElement;
         say(
-          el.dataset['testid'] === 'flow-area'
-            ? `area ${String(Math.round(el.getBoundingClientRect().height))}`
+          el.dataset['testid'] === 'sabha-flow'
+            ? `space ${String(Math.round(el.getBoundingClientRect().height))}`
             : `body scrollbar ${String(el.offsetWidth - el.clientWidth)}, width ${String(el.clientWidth)}`,
         );
       }
     });
     const watched = new Set<Element>();
     const watch = () => {
-      for (const id of ['flow-area', 'sabha-flow-body']) {
+      for (const id of ['sabha-flow', 'sabha-flow-body']) {
         const el = document.querySelector(`[data-testid="${id}"]`);
         if (el && !watched.has(el)) {
           watched.add(el);
@@ -640,15 +634,22 @@ test('the panel holds steady through a sabha: Next and Back through every item n
   });
   const panel = await openWith(app, win, long, 3);
   await playlistsColumn(win, 'Home');
-  const splitter = win.getByRole('separator', {
-    name: 'Resize the Sabha flow and the playlists',
-    exact: true,
-  });
-  const area = win.getByTestId('flow-area');
-  const where = async () => ({
-    area: Math.round((await area.boundingBox())?.height ?? 0),
-    splitter: await splitter.getAttribute('aria-valuenow'),
-  });
+  // Its space's box and its body's, and the playlists under it (the space's first sibling): inert, and where they were
+  // (alpha.27 flowspace27: the space has the whole column, so no splitter to move).
+  const where = () =>
+    panel.evaluate((el) => {
+      const box = (part: Element | null) => {
+        const r = part?.getBoundingClientRect();
+        return r ? [r.x, r.y, r.width, r.height].map(Math.round) : null;
+      };
+      const under = el.parentElement?.firstElementChild ?? null;
+      return {
+        space: box(el),
+        body: box(el.querySelector('[data-testid="sabha-flow-body"]')),
+        under: box(under),
+        inert: under !== el && under?.hasAttribute('inert') === true,
+      };
+    });
   const now = () =>
     win.evaluate(async () => (await (globalThis as PageGlobals).drashti.flow.get()).state?.now ?? null);
   /** The numbers behind a move, for its message: the room set and what set it, the shown lines' heights, the faces. */
@@ -672,6 +673,7 @@ test('the panel holds steady through a sabha: Next and Back through every item n
     () => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))),
   );
   const first = await where();
+  expect(first.inert, 'the playlists under the space take no keyboard or pointer').toBe(true);
   const next = panel.getByRole('button', { name: 'Sabha flow: Next', exact: true });
   const back = panel.getByRole('button', { name: 'Sabha flow: Back', exact: true });
   for (const [press, to] of [
@@ -704,6 +706,7 @@ test('the panel holds steady through a sabha: Next and Back through every item n
     () => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))),
   );
   const firstGujarati = await where();
+  expect(firstGujarati.inert, 'the playlists under the space take no keyboard or pointer').toBe(true);
   for (const [press, to] of [
     [next, 0],
     [next, 1],

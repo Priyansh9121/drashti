@@ -1,9 +1,10 @@
-import { afterEach, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { initialEngineState, nothingUp, type EngineState, type SlideLayer } from '../../shared/engine/state';
 import { saveWaitsFor } from '../../shared/save-waits';
 import { existsSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { sha256File } from '../import/media-store';
+import { combineRequestSchema, COMBINE_INTO_MOST, type CombineInto } from '../../shared/video-copies';
 import { CombineVideos } from './combine-service';
 import { readTrimInfo } from './trim-copy';
 import { copyFf, copyFfmpeg, copyFixture } from './video-copy-fixtures';
@@ -79,11 +80,18 @@ async function setUp(gate: Parameters<typeof copyFixture>[0] = {}) {
     holdKept?: Promise<void>;
     /** An import or a deck's preparation is going (a22-review-combine2 R-S1). */
     importing: boolean;
+    /**
+     * combine27: each time a combine from a playlist put its new video there (combine-into.ts), with whether Media
+     * listed it by then and the job's state then; and what that step does (resolves unless a test says).
+     */
+    placed: { into: CombineInto; mediaId: string; listed: number | undefined; state: string | undefined }[];
+    place?: (into: CombineInto, mediaId: string) => Promise<void>;
   } = {
     publish: true,
     discards: [],
     sweeps: [],
     importing: false,
+    placed: [],
   };
   const deps = {
     pickCopy: (name: string) => {
@@ -152,6 +160,18 @@ async function setUp(gate: Parameters<typeof copyFixture>[0] = {}) {
     },
     importing: () => hooks.importing,
     // As the app wires it (video-copies-ipc.ts): a file it renamed into Media is never removed while an import goes.
+    place: (into: CombineInto, mediaId: string) => {
+      hooks.placed.push({
+        into,
+        mediaId,
+        listed: (
+          fixture.db.prepare('SELECT listed FROM media WHERE id=?').get(mediaId) as
+            { listed: number } | undefined
+        )?.listed,
+        state: combines.list().find((j) => j.mediaId === mediaId)?.state,
+      });
+      return hooks.place?.(into, mediaId) ?? Promise.resolve();
+    },
   };
   combines = new CombineVideos(deps);
   cleanup.push(() => combines.close());
@@ -835,3 +855,63 @@ it("Stop just after the copy into Media keeps a copy a deck's preparation took u
   expect(fixture.db.prepare('SELECT 1 FROM media WHERE id = ?').get(taken.id)).toBeDefined();
   expect(stored()).toEqual([taken.path]);
 }, 30_000);
+
+describe('Combine videos… from the open playlist (combine27, the owner’s O30 “A, after them”)', () => {
+  const into: CombineInto = { playlistId: 'placeholder-playlist', itemIds: ['row-1', 'row-3'] };
+  /** A combine from the playlist, started: Main takes a request that names its playlist. */
+  const fromPlaylist = async (mediaIds: string[]) => {
+    const result = await combines.start({ ...ask(mediaIds), into });
+    expect(result.ok ? null : result.message, 'Main takes a request that names its playlist').toBeNull();
+    if (!result.ok || !result.job) throw new Error('Nothing was queued.');
+    return result.job;
+  };
+
+  it('the request may name its playlist and chosen rows (1 to 100, ids, nothing else); Media’s names none', () => {
+    const request = ask(['source', 'second']);
+    expect(combineRequestSchema.safeParse({ ...request, into }).success).toBe(true);
+    expect(combineRequestSchema.safeParse(request).success).toBe(true);
+    const many = Array.from({ length: COMBINE_INTO_MOST + 1 }, (_, i) => `row-${String(i)}`);
+    for (const [what, wrong] of [
+      ['no rows', { ...into, itemIds: [] }],
+      ['more rows than it names', { ...into, itemIds: many }],
+      ['a playlist with no id', { ...into, playlistId: '' }],
+      ['a row with no id', { ...into, itemIds: [''] }],
+      ['anything more', { ...into, at: 0 }],
+      ['not a playlist', 'placeholder-playlist'],
+    ] as const)
+      expect(combineRequestSchema.safeParse({ ...request, into: wrong }).success, what).toBe(false);
+    expect(
+      combineRequestSchema.safeParse({ ...request, into: { ...into, itemIds: many.slice(1) } }).success,
+    ).toBe(true);
+  });
+
+  it('puts the new video in its playlist once, after Media lists it and before it is done', async () => {
+    const { hooks } = await setUp();
+    const job = await settled((await fromPlaylist(['source', 'second'])).id);
+    expect(hooks.placed).toEqual([{ into, mediaId: job.mediaId, listed: 1, state: 'preparing' }]);
+  }, 30_000);
+
+  it('Media’s own combine, stopped or refused by Media: put in no playlist', async () => {
+    const { hooks } = await setUp();
+    await settled((await started(ask(['source', 'second']))).id);
+    const queued = { id: '' };
+    hooks.imported = () => {
+      expect(combines.stop(queued.id)).toBe(true);
+    };
+    queued.id = (await fromPlaylist(['source', 'second'])).id;
+    await ended(queued.id, 'stopped');
+    hooks.imported = undefined;
+    hooks.publish = false;
+    await ended((await fromPlaylist(['second', 'source'])).id, 'failed');
+    expect(hooks.placed).toEqual([]);
+  }, 60_000);
+
+  it('the playlist step failing (the library busy) leaves the combine done, in Media', async () => {
+    const { hooks } = await setUp();
+    hooks.place = () => Promise.reject(new Error('Placeholder: the library is busy.'));
+    const job = await settled((await fromPlaylist(['source', 'second'])).id);
+    expect(hooks.placed).toHaveLength(1);
+    expect(job).toMatchObject({ state: 'done', message: null });
+    expect(fixture.media.about(job.mediaId ?? '')).toMatchObject({ deleted: false });
+  }, 30_000);
+});

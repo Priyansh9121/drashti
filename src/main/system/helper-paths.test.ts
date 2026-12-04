@@ -1,17 +1,17 @@
 import type * as ChildProcess from 'node:child_process';
 import { execFile, execFileSync, spawn, spawnSync } from 'node:child_process';
 import { EventEmitter } from 'node:events';
-import { readdirSync, readFileSync } from 'node:fs';
+import { mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, relative, win32 } from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { computerId, type RunFile } from '../access/identity';
-import { CONVERT_LIMITS, findConverters, withMacSession } from '../import/deck-converters';
+import { CONVERT_LIMITS, deckOnWindows, findConverters, withMacSession } from '../import/deck-converters';
 import { macProgress } from '../import/deck/progress';
 import { killTree, toolEnv, toolFolders } from '../links/youtube-tools';
 import { localName } from '../network/local-name';
 import { ffmpegCpuSeconds } from '../stream/perf-stream';
-import { signedWithDeveloperId } from '../update/installer';
+import { signedWithDeveloperId, windowsSignatures } from '../update/installer';
 import { processFacts, processFactsNow, showsWindowNow, stopProcess } from './leftovers';
 import { windowsRoot } from './helper-paths';
 import { runPowerShell } from './powershell';
@@ -117,11 +117,30 @@ describe('every helper by its full path, and Windows’ own folder only when it 
     // Windows PowerShell as system/powershell.ts starts it: execFile is seen, nothing is run, no answer comes.
     vi.mocked(execFile).mockClear();
     void runPowerShell('placeholder');
+    const reg = started(vi.mocked(spawn));
+    const powershell = started(vi.mocked(execFile));
+    // Windows PowerShell for an update's signature (installer.ts) and for PowerPoint's deck work (deck-converters.ts),
+    // reviewer27's S3 NIT-1: nothing is run, and the deck is a placeholder in a folder of its own.
+    vi.mocked(execFile).mockClear();
+    vi.mocked(spawnSync).mockClear();
+    vi.mocked(spawn).mockClear();
+    void windowsSignatures.read('placeholder-update.exe');
+    windowsSignatures.readSync('placeholder-update.exe');
+    const signature = [...started(vi.mocked(execFile)), ...started(vi.mocked(spawnSync))];
+    const work = mkdtempSync(join(tmpdir(), 'drashti-helper-paths-'));
+    try {
+      writeFileSync(join(work, 'placeholder.pptx'), 'placeholder deck');
+      await deckOnWindows({ input: join(work, 'placeholder.pptx') }, work);
+    } finally {
+      rmSync(work, { recursive: true, force: true });
+    }
     return {
-      reg: started(vi.mocked(spawn)),
+      reg,
       machineGuid: ran,
       taskkill,
-      powershell: started(vi.mocked(execFile)),
+      powershell,
+      signature,
+      deck: started(vi.mocked(spawn)),
       toolPath: toolEnv(toolFolders('/placeholder-work'), 'win32', { SystemRoot: root })['PATH'],
     };
   }
@@ -131,6 +150,11 @@ describe('every helper by its full path, and Windows’ own folder only when it 
     machineGuid: [win32.join(root, 'System32', 'reg.exe')],
     taskkill: [join(root, 'System32', 'taskkill.exe'), join(root, 'System32', 'taskkill.exe')],
     powershell: [join(root, 'System32', 'WindowsPowerShell', 'v1.0', 'powershell.exe')],
+    signature: [
+      join(root, 'System32', 'WindowsPowerShell', 'v1.0', 'powershell.exe'),
+      join(root, 'System32', 'WindowsPowerShell', 'v1.0', 'powershell.exe'),
+    ],
+    deck: [join(root, 'System32', 'WindowsPowerShell', 'v1.0', 'powershell.exe')],
     toolPath: [join(root, 'System32'), root, join(root, 'System32', 'Wbem')].join(';'),
   });
 

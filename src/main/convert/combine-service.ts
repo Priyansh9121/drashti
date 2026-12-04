@@ -4,6 +4,7 @@ import { join } from 'node:path';
 import {
   combineRequestSchema,
   COMBINE_MOST,
+  type CombineInto,
   type CombineJob,
   type CombineResult,
 } from '../../shared/video-copies';
@@ -68,6 +69,11 @@ export interface CombineDeps {
    * or null when cancelled. The system's own dialog asks before replacing a file there.
    */
   pickCopy(name: string): Promise<string | null>;
+  /**
+   * Combined from the open playlist (combine27): the new video, listed in Media, put into that playlist too
+   * (combine-into.ts, which reads the playlist again and trusts nothing it was given). Left out: Media only.
+   */
+  place?(into: CombineInto, mediaId: string): Promise<void>;
 }
 interface Entry {
   job: CombineJob;
@@ -75,6 +81,8 @@ interface Entry {
   conversionId: string | null;
   /** Also save a copy to a file: where, chosen before it combined. */
   copyTo: string | null;
+  /** Combined from the open playlist: that playlist and its chosen rows (combine27). */
+  into: CombineInto | null;
 }
 /** How many combines may wait at once. */
 const WAITING_MOST = 5;
@@ -206,6 +214,7 @@ export class CombineVideos {
       sources,
       conversionId: null,
       copyTo,
+      into: request.into ?? null,
       job: {
         id: randomUUID(),
         name,
@@ -401,6 +410,13 @@ export class CombineVideos {
       else
         job.message = `Added to Media, but the copy could not be saved: ${saved.message} Use Export… to try again.`;
     }
+    // Combined from the open playlist: into it too (combine27). Media has the video, so it is done whatever happens.
+    if (entry.into && this.deps.place && made.importId !== null)
+      try {
+        await this.deps.place(entry.into, made.importId);
+      } catch {
+        // placeCombined logs its own failures; Media keeps the video either way.
+      }
     job.state = 'done';
   }
   /** Media's own copy of a finished combine copied to `dest` by Export…'s one helper (never over a file there). */

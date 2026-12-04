@@ -12,6 +12,7 @@ import { TIMER_KIND_NAMES, type TimerState } from '../../../shared/timers';
 import { useEngine } from '../engine/engine-store';
 import { selectPresentation, useLibrary } from '../library/library-store';
 import { pushRemoval } from '../library/undo';
+import { revisionBack } from '../library/undo-revision';
 import { PlacedInParent } from '../render/Placed';
 import { SlideView } from '../render/SlideView';
 import { Button } from '../ui/Button';
@@ -274,9 +275,11 @@ export function NewTimerSlideInLibrary({
     const shown = () => useLibrary.getState().selectedId === presentationId;
     pushRemoval({
       text: `Added a timer slide to “${name}”`,
+      again: true,
       restore: async () => {
-        await window.drashti.library.restoreRevision(saved.revisionId);
+        if (!revisionBack(await window.drashti.library.restoreRevision(saved.revisionId))) return false;
         if (shown()) await selectPresentation(presentationId);
+        return true;
       },
     });
     if (shown()) await selectPresentation(presentationId);

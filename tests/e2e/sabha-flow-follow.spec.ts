@@ -139,7 +139,9 @@ test('Marked in the panel, followed by paired phones at once: Now, Next up and L
     expect((await listening()).port).toBe(port);
     await expect(p.getByTestId('connection')).toHaveText('Connected', { timeout: 30_000 });
     const panel2 = win2.getByTestId('sabha-flow');
-    await expect(panel2.getByTestId('sabha-flow-toggle')).toHaveAttribute('aria-expanded', 'true');
+    // Remembered: the space open again after the restart, under its heading, its button gone (alpha.27 flowspace27).
+    await expect(panel2.getByRole('heading', { name: 'Sabha flow', exact: true })).toBeVisible();
+    await expect(win2.getByTestId('sabha-flow-button')).toHaveCount(0);
     await expect(panel2.getByTestId('flow-file')).toHaveText(ENGLISH.fileName, { timeout: 30_000 });
     expect(await flowState(win2)).toEqual({ flowId, now: 3 });
     await expect(panel2.getByTestId('flow-row').nth(3)).toHaveAttribute('aria-current', 'step');
