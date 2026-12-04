@@ -10,6 +10,7 @@ import {
   heardGains,
   heardGainsMisses,
   readSweeps,
+  recordedPastFade,
   sweepHz,
   type FadeInput,
   type Sweep,
@@ -448,5 +449,38 @@ describe('the cost fixture’s outgoing has room to settle, its sweep read to it
     for (const role of ['out', 'in'] as const)
       for (const r of sound(f, role).readings) expect(Math.abs(r.ms - 12), role).toBeLessThanOrEqual(3);
     expect(f.anchor.settledReadings).toBeGreaterThanOrEqual(30);
+  });
+});
+
+/*
+ * pcmtime's tail (the lead's 22:24 ruling): run 47088206126's failing try (the crossfade test's third repeat) recorded
+ * 26,830 ms, and its third fade, the last thing before End stream, ended 27,510 ms into the recording: the fade's
+ * readings stop 1,327 ms into its 2 s. Before End the crossfade test waits until the recording holds the last fade's
+ * end and a second after (recordedPastFade). The try's numbers, on the recording's clock: its first sample at FIRST.
+ */
+describe('before End stream, the recording holds the last fade and a second after (pcmtime’s tail)', () => {
+  const FIRST = 1_000_000;
+  const FADE_END = FIRST + 27_510;
+
+  it('the failing try’s recording (26,830 ms) does not hold its third fade’s end and a second after', () => {
+    expect(recordedPastFade(26_830, FADE_END, FIRST)).toEqual({
+      recordedMs: 26_830,
+      needsMs: 28_510,
+      covered: false,
+    });
+  });
+
+  it('a recording a second past the fade’s end holds it; one a millisecond short does not', () => {
+    expect(recordedPastFade(28_510, FADE_END, FIRST).covered).toBe(true);
+    expect(recordedPastFade(28_509, FADE_END, FIRST).covered).toBe(false);
+  });
+
+  it('asked to go live 1.5 s before its first sample, the wait is 1.5 s longer, never shorter', () => {
+    expect(recordedPastFade(30_009, FADE_END, FIRST - 1500)).toEqual({
+      recordedMs: 30_009,
+      needsMs: 30_010,
+      covered: false,
+    });
+    expect(recordedPastFade(30_010, FADE_END, FIRST - 1500).covered).toBe(true);
   });
 });

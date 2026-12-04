@@ -14,8 +14,10 @@ import {
   heardGains,
   heardGainsMisses,
   readSweeps,
+  recordedPastFade,
   type FadeInput,
   type FadeSound,
+  type RecordedPastFade,
 } from './sweep-position';
 import { freePort, readFlv, rtmpListener, setUpStream, testFfmpeg } from './stream-helpers';
 import { type PlaybackClock, playbackBounds, playbackOffset, playbackPosition } from '../../src/shared/media';
@@ -448,6 +450,8 @@ async function streamCost(kind: 'cue' | 'crossfade'): Promise<void> {
     receiver = rtmpListener(ffmpeg, port, received);
     const closed = new Promise<void>((resolve) => receiver?.once('close', () => resolve()));
     await setUpStream(app, win, port, dir, false);
+    // The recording starts no earlier than this: the encoder starts at the ask (sweep-position.ts recordedPastFade).
+    const liveAskedAt = Date.now();
     await win.evaluate(async () => {
       const d = (globalThis as PageGlobals).drashti;
       const all = await d.stream.profiles(),
@@ -1194,6 +1198,41 @@ async function streamCost(kind: 'cue' | 'crossfade'): Promise<void> {
     // S5's diagnostic: each fade's capture, 1.5 s before it to 0.5 s after, printed at once (S5_CAPTURE).
     const fadeCapture = fadeClocks.map(({ fade }, index) => captureAround(captured.rows ?? [], fade, index));
     for (const summary of fadeCapture) console.log('S5_CAPTURE ' + JSON.stringify(summary));
+    // pcmtime's tail (the lead's 22:24 ruling): End stream lets go of each place's feed at once (pipeline.ts drop()),
+    // and on CI's two-core Windows the encoder runs seconds behind, so the last fade, the last thing before End, was cut
+    // short in the recording (run 47088206126). The crossfade test waits, before End, until the recording holds the last
+    // fade's end and a second after; 30 s at most, inside the test's own 180 s (its slowest pass took 60 s).
+    if (kind === 'crossfade') {
+      const last = fadeClocks.at(-1);
+      if (!last) throw new Error('No crossfade to wait for before End');
+      const fadeEnd = last.fade.at + last.fade.durationMs;
+      const waitFrom = Date.now();
+      const seen: { first?: RecordedPastFade; last?: RecordedPastFade } = {};
+      await expect
+        .poll(
+          () => {
+            seen.last = recordedPastFade(readFlv(received).durationMs, fadeEnd, liveAskedAt);
+            seen.first ??= seen.last;
+            return seen.last;
+          },
+          {
+            message: 'before End stream, the recording holds the last fade’s end and a second after',
+            timeout: 30_000,
+          },
+        )
+        .toMatchObject({ covered: true });
+      // The backlog at End on this machine (endtail27's measure): the recording's length when the wait began, against
+      // the time since going live was asked.
+      console.log(
+        'S5_END_WAIT ' +
+          JSON.stringify({
+            sinceAskMs: waitFrom - liveAskedAt,
+            waitedMs: Date.now() - waitFrom,
+            first: seen.first,
+            last: seen.last,
+          }),
+      );
+    }
     const ended = await win.evaluate(() =>
       (globalThis as PageGlobals).drashti.stream.end({ confirmed: true }),
     );
