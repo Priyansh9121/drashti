@@ -1,5 +1,15 @@
 import { createHash } from 'node:crypto';
-import { createWriteStream, existsSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import {
+  closeSync,
+  createWriteStream,
+  existsSync,
+  mkdtempSync,
+  openSync,
+  readFileSync,
+  utimesSync,
+  writeFileSync,
+  writeSync,
+} from 'node:fs';
 import type * as NodeFs from 'node:fs';
 import { createServer, type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
@@ -10,7 +20,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { UPDATE_BASE, type UpdateManifest, type UpdateView } from '../../shared/updates';
 import { RateGate } from '../rate-gate';
 import { downloadFile } from './download';
-import type { Installer } from './installer';
+import { type Installer, windowsInstaller } from './installer';
 import { UpdateService } from './update-service';
 
 /* Updates against a server on this computer (made-up files, never a real installer). */
@@ -93,15 +103,20 @@ function service(
     node?: boolean;
     packaged?: boolean;
     fetch?: (url: string, init: { headers: Record<string, string> }) => Promise<Response>;
+    /** Another installer than the stand-in (D5: Windows' own, with a stand-in only for the run). */
+    installer?: Installer;
   } = {},
 ) {
   const installed: string[] = [];
+  /** The release's checksum each install at quit was given (D5). */
+  const checksums: string[] = [];
   const views: UpdateView[] = [];
   const installer: Installer = {
     mode: 'at-quit',
     prepare: () => Promise.resolve({ ok: true }),
-    atQuit: (file) => {
+    atQuit: (file, sha512) => {
       installed.push(file);
+      checksums.push(sha512);
       return { ok: true };
     },
   };
@@ -115,7 +130,7 @@ function service(
       base,
       dir,
       fetch: extra.fetch ?? ((url, init) => fetch(url, init)),
-      installer,
+      installer: extra.installer ?? installer,
       onAir: extra.onAir ?? (() => false),
       autoCheck: extra.node
         ? null
@@ -132,7 +147,7 @@ function service(
       packaged: extra.packaged ?? false,
     });
   const logs: string[] = [];
-  return { make, installed, views, dir, logs };
+  return { make, installed, checksums, views, dir, logs };
 }
 
 const until = async (test: () => boolean) => {
@@ -338,6 +353,69 @@ describe('a pending update, after a restart (Session 30)', () => {
     await until(() => again.view().installOnQuit);
     again.quit();
     expect(t.installed).toHaveLength(1);
+  });
+});
+
+/*
+ * The release's checksum goes with the file to the installer at quit (D5, sec27c §5): the one checked when an admin
+ * said so, or pending.json's after a restart. The installer hashes the file once more, last, just before it runs:
+ * at quit Drashti looks only at the file's size, time and identity, which bytes changed in place can keep.
+ */
+describe('the installer at quit is given the release’s checksum, and runs no changed bytes (D5)', () => {
+  /** What an earlier run's say-so left: pending.json and the file it names, its time a whole second. */
+  const pend = (dir: string, body: Buffer): string => {
+    const file = join(dir, '1.0.1-Drashti-setup-x64.exe');
+    writeFileSync(file, body);
+    utimesSync(file, 1_700_000_000, 1_700_000_000);
+    writeFileSync(join(dir, 'pending.json'), JSON.stringify({ version: '1.0.1', file, sha512: sha(body) }));
+    return file;
+  };
+
+  it('pending.json’s, after a restart', async () => {
+    const t = service('http://127.0.0.1:9', { current: '1.0.0' });
+    const body = Buffer.alloc(50_000, 4);
+    const file = pend(t.dir, body);
+    const u = t.make();
+    await until(() => u.view().installOnQuit);
+    u.quit();
+    expect(t.installed).toEqual([file]);
+    expect(t.checksums).toEqual([sha(body)]);
+  });
+
+  it('the release’s, when an admin says to install', async () => {
+    const body = Buffer.alloc(300_000, 7);
+    const r = await releases({ 'Drashti-1.0.1-setup-x64.exe': body }, (base) =>
+      manifestFor(base, '1.0.1', 'Drashti-1.0.1-setup-x64.exe', body),
+    );
+    const t = service(r.base);
+    const u = t.make();
+    await u.check();
+    u.download();
+    await until(() => u.view().phase === 'ready');
+    expect((await u.setInstallOnQuit(true)).ok).toBe(true);
+    u.quit();
+    expect(t.installed).toHaveLength(1);
+    expect(t.checksums).toEqual([sha(body)]);
+  });
+
+  it('Windows runs no file whose bytes changed in place after the say-so, its size and time as they were', async () => {
+    const ran: string[] = [];
+    const windows = windowsInstaller({ self: null, signatures: {} as never, run: (file) => ran.push(file) });
+    const t = service('http://127.0.0.1:9', { current: '1.0.0', installer: windows });
+    const body = Buffer.alloc(50_000, 4);
+    const file = pend(t.dir, body);
+    const u = t.make();
+    await until(() => u.view().installOnQuit);
+    // The same file (its identity kept), other bytes of the same size, and its time put back.
+    const fd = openSync(file, 'r+');
+    writeSync(fd, Buffer.alloc(body.length, 5), 0, body.length, 0);
+    closeSync(fd);
+    utimesSync(file, 1_700_000_000, 1_700_000_000);
+    u.quit();
+    expect(ran).toEqual([]);
+    expect(t.logs).toContain(
+      'Updates: not installed: The downloaded file has changed since it was checked: download it again.',
+    );
   });
 });
 

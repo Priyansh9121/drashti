@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import { createReadStream, existsSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import type * as NodeFs from 'node:fs';
 import { createServer, request, type Server } from 'node:http';
@@ -40,18 +41,22 @@ function installer(own: Authenticode | null, update: Authenticode) {
     self: own ? 'C:\\Drashti.exe' : null,
     signatures: reader(files),
     run: (file) => ran.push(file),
+    sha512Of: () => CHECKED,
   });
   return { i, ran };
 }
 
 const signed = (subject: string): Authenticode => ({ valid: true, subject, status: 'Valid' });
 
+/** The SHA-512 the update's release names, and the stand-in's answer for its file's bytes (D5). */
+const CHECKED = 'placeholder-release-sha512';
+
 describe('the Windows installer and signatures (Session 14)', () => {
   it('a signed Drashti installs an update from the same publisher, a renewed certificate too', async () => {
     for (const subject of [PUBLISHER, RENEWED]) {
       const { i, ran } = installer(signed(PUBLISHER), signed(subject));
       expect(await i.prepare('C:\\update.exe', '1.0.1')).toEqual({ ok: true });
-      expect(i.atQuit('C:\\update.exe')).toEqual({ ok: true });
+      expect(i.atQuit('C:\\update.exe', CHECKED)).toEqual({ ok: true });
       expect(ran).toEqual(['C:\\update.exe']);
     }
   });
@@ -63,7 +68,7 @@ describe('the Windows installer and signatures (Session 14)', () => {
     expect(!prepared.ok && prepared.message).toContain(
       'signed by someone else (Placeholder Other Publisher)',
     );
-    expect(i.atQuit('C:\\update.exe').ok).toBe(false);
+    expect(i.atQuit('C:\\update.exe', CHECKED).ok).toBe(false);
     expect(ran).toEqual([]);
   });
 
@@ -75,7 +80,7 @@ describe('the Windows installer and signatures (Session 14)', () => {
       const { i, ran } = installer(signed(PUBLISHER), update);
       const prepared = await i.prepare('C:\\update.exe', '1.0.1');
       expect(!prepared.ok && prepared.message).toContain('no valid signature');
-      expect(i.atQuit('C:\\update.exe').ok).toBe(false);
+      expect(i.atQuit('C:\\update.exe', CHECKED).ok).toBe(false);
       expect(ran).toEqual([]);
     }
   });
@@ -90,10 +95,11 @@ describe('the Windows installer and signatures (Session 14)', () => {
       self: 'C:\\Drashti.exe',
       signatures: reader(files),
       run: (f) => ran.push(f),
+      sha512Of: () => CHECKED,
     });
     expect(await i.prepare('C:\\update.exe', '1.0.1')).toEqual({ ok: true });
     files['C:\\update.exe'] = signed(SOMEONE_ELSE);
-    expect(i.atQuit('C:\\update.exe').ok).toBe(false);
+    expect(i.atQuit('C:\\update.exe', CHECKED).ok).toBe(false);
     expect(ran).toEqual([]);
   });
 
@@ -106,7 +112,7 @@ describe('the Windows installer and signatures (Session 14)', () => {
     ]) {
       const { i, ran } = installer(own, { valid: false, subject: null, status: 'NotSigned' });
       expect(await i.prepare('C:\\update.exe', '1.0.1')).toEqual({ ok: true });
-      expect(i.atQuit('C:\\update.exe')).toEqual({ ok: true });
+      expect(i.atQuit('C:\\update.exe', CHECKED)).toEqual({ ok: true });
       expect(ran).toEqual(['C:\\update.exe']);
     }
   });
@@ -127,14 +133,15 @@ describe('the Windows installer and signatures (Session 14)', () => {
       self: 'C:\\Drashti.exe',
       signatures: reader(files),
       run: (f) => ran.push(f),
+      sha512Of: () => CHECKED,
     });
     expect(await i.prepare('C:\\update.exe', '1.0.1')).toMatchObject(unread);
-    expect(i.atQuit('C:\\update.exe')).toMatchObject(unread);
+    expect(i.atQuit('C:\\update.exe', CHECKED)).toMatchObject(unread);
     expect(ran).toEqual([]);
     // Not kept: once it can be read, the update goes as for any signed Drashti.
     files['C:\\Drashti.exe'] = signed(PUBLISHER);
     expect(await i.prepare('C:\\update.exe', '1.0.1')).toEqual({ ok: true });
-    expect(i.atQuit('C:\\update.exe')).toEqual({ ok: true });
+    expect(i.atQuit('C:\\update.exe', CHECKED)).toEqual({ ok: true });
     expect(ran).toEqual(['C:\\update.exe']);
   });
 
@@ -148,6 +155,105 @@ describe('the Windows installer and signatures (Session 14)', () => {
     expect(samePublisher('CN=Placeholder Software, O=One', 'CN=Placeholder Software, O=Two')).toBe(false);
     expect(samePublisher('CN=Placeholder Software', 'CN=Placeholder Software')).toBe(true);
     expect(samePublisher('O=Placeholder', 'O=Placeholder')).toBe(false);
+  });
+});
+
+/*
+ * What runs is the bytes its release names (D5, sec27c §5). An installer is checked by its path, and Windows may raise
+ * it to an admin (UAC): whoever can change the file between the say-so and the run (the signature read at quit takes
+ * a while) must not have other bytes started. So its SHA-512 is taken once more, last, just before it runs.
+ */
+describe('the Windows installer runs only the bytes its release names, hashed last (D5)', () => {
+  // The words already said when an admin's say-so finds the file changed (update-service.ts), as they are.
+  const FILE_CHANGED = 'The downloaded file has changed since it was checked: download it again.';
+  const OTHER_BYTES = 'placeholder-other-bytes';
+
+  /** A Windows installer whose update's SHA-512, read now, is `hashes`' (none: it cannot be read). */
+  function hashed(own: Authenticode | null, hashes: Record<string, string>, whileSignatureRead?: () => void) {
+    const ran: string[] = [];
+    const files: Record<string, Authenticode> = { 'C:\\update.exe': signed(PUBLISHER) };
+    if (own) files['C:\\Drashti.exe'] = own;
+    const signatures = reader(files);
+    const i = windowsInstaller({
+      self: own ? 'C:\\Drashti.exe' : null,
+      signatures: {
+        read: (file) => signatures.read(file),
+        readSync: (file) => {
+          if (file === 'C:\\update.exe') whileSignatureRead?.();
+          return signatures.readSync(file);
+        },
+      },
+      run: (file) => ran.push(file),
+      sha512Of: (file) => {
+        const hash = hashes[file];
+        if (hash === undefined) throw Object.assign(new Error('placeholder: not there'), { code: 'ENOENT' });
+        return hash;
+      },
+    });
+    return { i, ran };
+  }
+
+  it('runs it when its bytes are still those its release names (a control)', async () => {
+    for (const own of [signed(PUBLISHER), null]) {
+      const { i, ran } = hashed(own, { 'C:\\update.exe': CHECKED });
+      expect(await i.prepare('C:\\update.exe', '1.0.1')).toEqual({ ok: true });
+      expect(i.atQuit('C:\\update.exe', CHECKED)).toEqual({ ok: true });
+      expect(ran).toEqual(['C:\\update.exe']);
+    }
+  });
+
+  it('refuses a file whose bytes changed after the say-so, for a signed Drashti or not, and never runs it', async () => {
+    for (const own of [signed(PUBLISHER), null]) {
+      const hashes = { 'C:\\update.exe': CHECKED };
+      const { i, ran } = hashed(own, hashes);
+      expect(await i.prepare('C:\\update.exe', '1.0.1')).toEqual({ ok: true });
+      hashes['C:\\update.exe'] = OTHER_BYTES;
+      expect(i.atQuit('C:\\update.exe', CHECKED)).toEqual({ ok: false, message: FILE_CHANGED });
+      expect(ran).toEqual([]);
+    }
+  });
+
+  it('hashes it last: bytes changed while Windows reads its signature are refused', () => {
+    const hashes = { 'C:\\update.exe': CHECKED };
+    const { i, ran } = hashed(signed(PUBLISHER), hashes, () => {
+      hashes['C:\\update.exe'] = OTHER_BYTES;
+    });
+    expect(i.atQuit('C:\\update.exe', CHECKED)).toEqual({ ok: false, message: FILE_CHANGED });
+    expect(ran).toEqual([]);
+  });
+
+  it('refuses a file it cannot read at quit, saying so, and never throws', () => {
+    for (const own of [signed(PUBLISHER), null]) {
+      const { i, ran } = hashed(own, {});
+      let answer: unknown;
+      try {
+        answer = i.atQuit('C:\\update.exe', CHECKED);
+      } catch {
+        answer = 'it threw';
+      }
+      expect(answer).toEqual({ ok: false, message: FILE_CHANGED });
+      expect(ran).toEqual([]);
+    }
+  });
+
+  it('hashes the file itself by default, in pieces, as its release did', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'drashti-installer-'));
+    try {
+      const file = join(dir, 'placeholder-setup.exe');
+      // More than one piece, the last a part one.
+      const bytes = Buffer.alloc(3 * 1024 * 1024 + 5, 9);
+      bytes[bytes.length - 1] = 1;
+      writeFileSync(file, bytes);
+      const release = createHash('sha512').update(bytes).digest('base64');
+      const ran: string[] = [];
+      const i = windowsInstaller({ self: null, signatures: {} as never, run: (f) => ran.push(f) });
+      expect(i.atQuit(file, release)).toEqual({ ok: true });
+      writeFileSync(file, Buffer.alloc(bytes.length, 9));
+      expect(i.atQuit(file, release)).toEqual({ ok: false, message: FILE_CHANGED });
+      expect(ran).toEqual([file]);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
   });
 });
 
