@@ -18,6 +18,7 @@ import { connectStageLayouts, openStageLayouts, STANDARD } from '../stage/stage-
 import { LAYOUT_SHOWS, LayoutSwitch } from '../stream/LayoutSwitch';
 import { usePreview } from '../stream/preview';
 import { connectStream, openStreamPanel, streamAction, useStream } from '../stream/stream-store';
+import { STREAM_FAILED } from '../stream/stream-failed-words';
 import { Badge } from '../ui/Badge';
 import { Button } from '../ui/Button';
 import { Field, Select } from '../ui/Field';
@@ -408,7 +409,7 @@ function StreamInputs({
 }) {
   const listed = status.programOn;
   const save = (camera: DeviceChoice | null, sound: DeviceChoice | null) =>
-    void streamAction(() => window.drashti.stream.setInputs(camera, sound));
+    void streamAction(() => window.drashti.stream.setInputs(camera, sound), STREAM_FAILED.inputs);
   return (
     <div className="space-y-2">
       <div className="flex flex-wrap gap-3">

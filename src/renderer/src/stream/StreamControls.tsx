@@ -9,6 +9,7 @@ import { Notice } from '../ui/Notice';
 import { SectionTitle } from '../ui/Panel';
 import { RecordButton } from './RecordButton';
 import { streamAction, useStream } from './stream-store';
+import { STREAM_FAILED } from './stream-failed-words';
 import { YouTubeEndLine, YouTubeGoLiveLine, YouTubeOnAir } from './YouTubeOnAir';
 
 const capitalize = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
@@ -84,7 +85,7 @@ function GoLiveConfirm({ status, onDone }: { status: StreamStatus; onDone: () =>
       onCancel={onDone}
       onConfirm={() => {
         onDone();
-        void streamAction(() => window.drashti.stream.goLive({ confirmed: true }));
+        void streamAction(() => window.drashti.stream.goLive({ confirmed: true }), STREAM_FAILED.goLive);
       }}
     >
       <p>Everyone with the stream’s link will see and hear it, from now until you end it.</p>
@@ -107,7 +108,7 @@ function EndConfirm({ onDone }: { onDone: () => void }) {
       onCancel={onDone}
       onConfirm={() => {
         onDone();
-        void streamAction(() => window.drashti.stream.end({ confirmed: true }));
+        void streamAction(() => window.drashti.stream.end({ confirmed: true }), STREAM_FAILED.end);
       }}
     >
       <p>The stream stops for everyone watching. Recording, if it is on, carries on.</p>
