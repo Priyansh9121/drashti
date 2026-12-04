@@ -137,3 +137,17 @@ export function startedWith({ names, others }: GivenSwitches): string {
   if (others === 0) return `; started with ${named}`;
   return `; started with ${names.length > 0 ? `${named} and ${counted}` : counted}`;
 }
+
+/**
+ * B10(b) (alpha.27, owner item 15; lead 16:08 q:3395, 16:3x q:3578): the variable that has Chromium write every TLS
+ * session's keys to the file it names, and a helper started from here (yt-dlp's Python) the same.
+ */
+export const KEY_LOG_VARIABLE = 'SSLKEYLOGFILE';
+
+/** Drop SSLKEYLOGFILE from `env` (seam: not yet). Whether it was there. */
+export function dropKeyLogFile(_env: NodeJS.ProcessEnv): boolean {
+  return false;
+}
+
+/** The start line's note when the guard dropped SSLKEYLOGFILE (seam: none yet). */
+export const keyLogNote = (): string => '';
