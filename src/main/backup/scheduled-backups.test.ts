@@ -3,6 +3,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import type { BackupSchedule, ScheduledBackupsView } from '../../shared/backups';
+import { SCHEDULED_FOLDER } from '../../shared/backups';
 import type { FromBackupWorker, ToBackupWorker } from './protocol';
 import { ScheduledBackups } from './scheduled-backups';
 
@@ -14,6 +15,7 @@ function setup(start = new Date(2026, 9, 6, 20, 0).getTime()) {
   const timers: { at: number; run: () => void }[] = [];
   const workers: { sent: ToBackupWorker[]; reply: (m: FromBackupWorker) => void; killed: boolean }[] = [];
   const views: ScheduledBackupsView[] = [];
+  const logs: string[] = [];
   const state = { onAir: false, busy: false };
   const drive = mkdtempSync(join(tmpdir(), 'drashti-sched-'));
   const service = new ScheduledBackups({
@@ -44,7 +46,9 @@ function setup(start = new Date(2026, 9, 6, 20, 0).getTime()) {
     schema: 31,
     sameDisk: () => false,
     changed: (v) => views.push(v),
-    log: () => undefined,
+    log: (level, message) => {
+      logs.push(`${level}: ${message}`);
+    },
     schedule: (ms, run) => {
       const t = { at: clock.now + ms, run };
       timers.push(t);
@@ -73,7 +77,7 @@ function setup(start = new Date(2026, 9, 6, 20, 0).getTime()) {
     media: true,
     ...over,
   });
-  return { clock, settings, workers, views, state, drive, service, tick, schedule };
+  return { clock, settings, workers, views, logs, state, drive, service, tick, schedule };
 }
 
 describe('scheduled backups', () => {
@@ -159,6 +163,42 @@ describe('scheduled backups', () => {
     });
     expect(t.service.view()).toMatchObject({ warning: null, last: { outcome: 'done' } });
     expect(t.service.view().last?.leftOut).toBeUndefined();
+  });
+
+  it('say a backup is done when only removing older ones stopped, and log that by its code (gatekeeper27 L10)', () => {
+    const t = setup();
+    t.service.save(t.schedule());
+    t.tick(61 * 60_000);
+    t.workers[0]?.reply({
+      type: 'done',
+      folder: 'Drashti backup x',
+      copied: 2,
+      files: 5,
+      bytesCopied: 10,
+      removed: 0,
+      poolRemoved: 0,
+      pruneError: 'EBUSY',
+    });
+    expect(t.service.view()).toMatchObject({
+      state: 'idle',
+      warning: null,
+      last: { outcome: 'done', copied: 2, files: 5, message: `in ${SCHEDULED_FOLDER}, “Drashti backup x”.` },
+    });
+    expect(t.logs).toContain(
+      'warn: Scheduled backup for 21:00: removing older backups stopped (EBUSY); the next backup removes them',
+    );
+    // A run with nothing stopped logs no such line.
+    t.tick(24 * 60 * 60_000);
+    t.workers[1]?.reply({
+      type: 'done',
+      folder: 'Drashti backup y',
+      copied: 0,
+      files: 5,
+      bytesCopied: 0,
+      removed: 1,
+      poolRemoved: 0,
+    });
+    expect(t.logs.filter((line) => line.includes('removing older backups stopped'))).toHaveLength(1);
   });
 
   it('skip a time when the folder is not there, with a warning until the next good one or dismissed', () => {
