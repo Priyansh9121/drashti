@@ -137,3 +137,27 @@ export function startedWith({ names, others }: GivenSwitches): string {
   if (others === 0) return `; started with ${named}`;
   return `; started with ${names.length > 0 ? `${named} and ${counted}` : counted}`;
 }
+
+/**
+ * B10(b) (alpha.27, owner item 15; lead 16:08 q:3395, 16:3x q:3578): the variable that has Chromium write every TLS
+ * session's keys to the file it names, and a helper started from here (yt-dlp's Python) the same.
+ */
+export const KEY_LOG_VARIABLE = 'SSLKEYLOGFILE';
+
+/** Whether this start was given it (the launch guard dropped it): the start line says so. */
+let keyLogDropped = false;
+
+/**
+ * Drop SSLKEYLOGFILE from `env`: the launch guard's first act, on the process's own environment, before Chromium
+ * reads it (its network service starts later), packaged or not, so no key log is written and nothing started from
+ * here inherits it. Set or empty, it goes; its value is never read or kept. Whether it was there.
+ */
+export function dropKeyLogFile(env: NodeJS.ProcessEnv): boolean {
+  if (!(KEY_LOG_VARIABLE in env)) return false;
+  Reflect.deleteProperty(env, KEY_LOG_VARIABLE);
+  keyLogDropped = true;
+  return true;
+}
+
+/** The start line's note when the guard dropped SSLKEYLOGFILE: the variable's name only, never its value. */
+export const keyLogNote = (): string => (keyLogDropped ? `; ${KEY_LOG_VARIABLE} ignored` : '');
