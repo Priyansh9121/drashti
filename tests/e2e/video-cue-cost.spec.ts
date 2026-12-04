@@ -8,12 +8,30 @@ import { join } from 'node:path';
 import { letTimePass, windowShowing, type PageGlobals } from './helpers';
 import { dispatch, snapshot } from './time-bar-helpers';
 import { COST_BANDS, COST_SWEEPS, cueReady, setupVideoCue } from './video-cue-helpers';
-import { heardFades, readSweeps, type FadeInput, type FadeSound } from './sweep-position';
+import {
+  COST_CROSSFADE_MS,
+  heardFades,
+  heardGains,
+  heardGainsMisses,
+  readSweeps,
+  type FadeInput,
+  type FadeSound,
+} from './sweep-position';
 import { freePort, readFlv, rtmpListener, setUpStream, testFfmpeg } from './stream-helpers';
 import { type PlaybackClock, playbackBounds, playbackOffset, playbackPosition } from '../../src/shared/media';
 import type { VideoCrossfade } from '../../src/shared/video-cue';
 import { watchPictureJumps, type PictureJump } from '../../src/main/testing/picture-jumps';
-import { finishFadeObservation } from '../../src/main/testing/fade-observation';
+import {
+  automaticCueNotReady,
+  finishFadeObservation,
+  NEXT_MARGIN_MS,
+  notNextsOwnFade,
+  SETTLED_FOR_MS,
+  SETTLED_WITHIN_S,
+  settleBy,
+  settleWatch,
+  type SettleReading,
+} from '../../src/main/testing/fade-observation';
 import { installPictureSeekProbe, type PictureSeekProbe } from '../../src/main/testing/picture-seek-probe';
 
 /** Where one stream sound played (its element on the stream's sound page), every 50 ms. */
@@ -34,6 +52,118 @@ const FADE_CLOSED_AFTER_MS = 1500;
 const FADE_CLOSED_WITHIN_MS = 50;
 /** The most a stream sound may be off its clock at any moment of a fade (the owner: "up to ~0.1 s"). */
 const FADE_MOST_OFF_MS = 100;
+
+/**
+ * S5's diagnostic (the lead, 3 Dec 2026, 11:3x; no bound changed): what the engine has cued, started and
+ * fading, in brief. On CI's two-core Windows (AMD EPYC 7763, run 46997331972) 3 of 6 crossfade rounds'
+ * Next made no crossfade.
+ */
+function engineBrief(state: Awaited<ReturnType<typeof snapshot>>) {
+  const cue = state.videoCue,
+    bg = state.layers.background,
+    start = state.videoStart,
+    fade = state.videoCrossfade;
+  return {
+    cue: cue
+      ? {
+          id: cue.id,
+          item: cue.playlist?.itemId ?? null,
+          automatic: cue.automatic ?? null,
+          required: cue.required,
+          ready: cue.ready,
+          notReady: cue.required.filter((page) => !cue.ready.includes(page)),
+          error: cue.error ?? null,
+        }
+      : null,
+    start: start ? { id: start.id, at: start.at } : null,
+    fade: fade ? { id: fade.id, at: fade.at, durationMs: fade.durationMs } : null,
+    background:
+      bg?.kind === 'media'
+        ? {
+            mediaId: bg.mediaId,
+            startedAt: bg.startedAt,
+            durationMs: bg.durationMs ?? null,
+            loop: bg.loop,
+            seek: bg.seek ?? null,
+          }
+        : (bg?.kind ?? null),
+    item: state.live.playlist?.itemId ?? null,
+  };
+}
+
+/** The engine's brief each time it changes, read every 250 ms until stopped (at most 240 changes). */
+interface CueWatch {
+  stop: () => Promise<{ t: number; engine: ReturnType<typeof engineBrief> }[]>;
+}
+
+function watchCue(win: Page): CueWatch {
+  const seen: { t: number; engine: ReturnType<typeof engineBrief> }[] = [];
+  const watch = { on: true };
+  const done = (async () => {
+    let last = '';
+    while (watch.on && seen.length < 240) {
+      try {
+        const engine = engineBrief(await snapshot(win));
+        const text = JSON.stringify(engine);
+        if (text !== last) seen.push({ t: Date.now(), engine });
+        last = text;
+      } catch {
+        return;
+      }
+      try {
+        await letTimePass(win, 250, 'read the engine’s cue again (S5’s diagnostic)');
+      } catch {
+        return;
+      }
+    }
+  })();
+  return {
+    stop: async () => {
+      watch.on = false;
+      await done;
+      return seen;
+    },
+  };
+}
+
+/**
+ * S5's diagnostic (the lead, 3 Dec 2026, 11:3x): one fade's capture on the stream sound page, from 1.5 s
+ * before it to 0.5 s after (t from the fade's moment, ms). `drift` is how far the wall clock ran past the
+ * capture's own timestamps since the window's first AudioData (ms): a stall the timestamps also show is a
+ * `jump` (B fills it); one they do not show grows the drift with no jump. `stalls` are arrivals more than
+ * 60 ms apart.
+ */
+function captureAround(
+  rows: { at: number; timestamp: number; frames: number }[],
+  fade: { at: number; durationMs: number },
+  index: number,
+) {
+  const near = rows.filter((r) => r.at >= fade.at - 1500 && r.at < fade.at + fade.durationMs + 500);
+  const first = near[0];
+  if (!first) return { fade: index, rows: 0 };
+  const drift = (r: { at: number; timestamp: number }) =>
+    Math.round(r.at - first.at - (r.timestamp - first.timestamp) / 1000);
+  const stalls: number[][] = [],
+    jumps: number[][] = [],
+    drifts: number[][] = [];
+  let mark = -Infinity;
+  for (const [i, r] of near.entries()) {
+    const before = near[i - 1];
+    const t = Math.round(r.at - fade.at);
+    if (before) {
+      const gap = r.at - before.at;
+      const step = (r.timestamp - before.timestamp) / 1000 - (before.frames / 48_000) * 1000;
+      if (gap > 60 && stalls.length < 20) stalls.push([t, Math.round(gap)]);
+      if (Math.abs(step) > 5 && jumps.length < 20) jumps.push([t, Math.round(step)]);
+    }
+    if (t >= mark + 100) {
+      drifts.push([t, drift(r)]);
+      mark = t;
+    }
+  }
+  const last = near.at(-1) ?? first;
+  return { fade: index, rows: near.length, driftAtEnd: drift(last), stalls, jumps, drifts };
+}
 
 /**
  * QA22-FADE-1 (the owner: "Correct by speed"): each of a fade's two stream sounds, how far it was from its own clock
@@ -112,18 +242,38 @@ function sampledMedian(
  */
 function schedulingClasses(processes: { role: string; pid?: number }[]): Record<string, string> {
   const out: Record<string, string> = {};
-  for (const { role, pid } of processes) {
-    if (!pid) continue;
-    const r =
-      process.platform === 'win32'
-        ? spawnSync(
-            `${process.env['SystemRoot'] ?? 'C:\\Windows'}\\System32\\WindowsPowerShell\\v1.0\\powershell.exe`,
-            ['-NoProfile', '-NonInteractive', '-Command', `(Get-Process -Id ${String(pid)}).PriorityClass`],
-            { encoding: 'utf8' },
-          )
-        : spawnSync('ps', ['-o', 'pri=,nice=', '-p', String(pid)], { encoding: 'utf8' });
-    out[role] = r.stdout.trim();
+  const known = processes.flatMap(({ role, pid }) => (pid ? [{ role, pid }] : []));
+  if (process.platform === 'win32') {
+    // One PowerShell for every renderer, read at the same moment (the lead's 14:24 ruling, option 1, 3 Dec 2026):
+    // one each, five after each Next, ran 10-17 s on CI's two-core Windows (AMD EPYC 7763) on the app's own two
+    // cores, through the fade.
+    if (known.length === 0) return out;
+    // Without PowerShell 7's PSModulePath, as the app's own starts and links/link-service.test.ts's priority read
+    // (gate3, alpha.26: started from a PowerShell 7 prompt, Windows PowerShell loads 7's modules and fails).
+    const env = { ...process.env };
+    delete env['PSModulePath'];
+    const r = spawnSync(
+      `${process.env['SystemRoot'] ?? 'C:\\Windows'}\\System32\\WindowsPowerShell\\v1.0\\powershell.exe`,
+      [
+        '-NoProfile',
+        '-NonInteractive',
+        '-Command',
+        `Get-Process -Id ${known.map(({ pid }) => String(pid)).join(',')} -ErrorAction SilentlyContinue | ForEach-Object { "$($_.Id)=$($_.PriorityClass)" }`,
+      ],
+      { encoding: 'utf8', env },
+    );
+    const classes = new Map(
+      r.stdout
+        .split(/\r?\n/u)
+        .map((line) => line.trim().split('='))
+        .filter((pair): pair is [string, string] => pair.length === 2)
+        .map(([pid, priority]): [number, string] => [Number(pid), priority]),
+    );
+    for (const { role, pid } of known) out[role] = classes.get(pid) ?? '';
+    return out;
   }
+  for (const { role, pid } of known)
+    out[role] = spawnSync('ps', ['-o', 'pri=,nice=', '-p', String(pid)], { encoding: 'utf8' }).stdout.trim();
   return out;
 }
 
@@ -219,7 +369,14 @@ function toneAmplitudes(pcm: Buffer): { a: number; b: number }[] {
   return amplitudes;
 }
 
-test('S5 drawing and sound cost: actual 1080p cues and two-decoder crossfades while a loopback stream encodes, three rotating rounds', async () => {
+/**
+ * S5, for one kind of round (the lead's 14:1x ruling, 3 Dec 2026): the cue test's rounds rotate plain playing and a
+ * cue; the crossfade test's are crossfades, each setting up its own playlist cue (the round's precondition). One
+ * test of all three took up to 179.3 s of its 180 on CI's two-core Windows (AMD EPYC 7763, run 47019893225); each is
+ * its own test now, with its own stream. The checks of both kinds of round, each in one place:
+ * src/main/testing/video-cue-cost-split.test.ts.
+ */
+async function streamCost(kind: 'cue' | 'crossfade'): Promise<void> {
   const info = test.info();
   test.setTimeout(180_000);
   let previousAffinity: string | null = null;
@@ -231,6 +388,9 @@ test('S5 drawing and sound cost: actual 1080p cues and two-decoder crossfades wh
   let receiver: ReturnType<typeof rtmpListener> | null = null;
   let tracing = false;
   let captureWorker: BrowserWorker | null = null;
+  // S5's diagnostic (the lead, 3 Dec 2026, 11:3x): the stream sound page's capture, each AudioData's arrival
+  // (Date.now) and its own timestamp (µs), kept for the fades' capture summaries (captureAround).
+  const captured: { rows: { at: number; timestamp: number; frames: number }[] | null } = { rows: null };
   const retainCapture = async () => {
     const worker = captureWorker;
     captureWorker = null;
@@ -241,6 +401,8 @@ test('S5 drawing and sound cost: actual 1080p cues and two-decoder crossfades wh
         return g.s5CaptureProbe?.stop();
       })
       .catch(() => null);
+    if (samples && typeof samples === 'object' && 'rows' in samples && Array.isArray(samples.rows))
+      captured.rows = samples.rows as { at: number; timestamp: number; frames: number }[];
     await info.attach('s5-capture-queue.json', {
       body: Buffer.from(JSON.stringify(samples)),
       contentType: 'application/json',
@@ -340,21 +502,24 @@ test('S5 drawing and sound cost: actual 1080p cues and two-decoder crossfades wh
     }
     const encoder = (await status()).encoder;
     if (process.platform === 'win32') expect(encoder).toMatch(/software/u);
-    const playlist = await win.evaluate(async (ids) => {
-      const d = (globalThis as PageGlobals).drashti;
-      const made = await d.playlists.create('Placeholder cost', null, false);
-      if (!made.ok) throw new Error(made.message);
-      const id = made.ids[0] ?? '';
-      const rows = await d.playlists.addItems(
-        id,
-        null,
-        ids.map((mediaId) => ({ kind: 'media', mediaId })),
-      );
-      if (!rows.ok) throw new Error(rows.message);
-      await d.playlists.setWhenEnds(rows.ids[0] ?? '', 'next');
-      await d.playlists.setPlayOptions(id, { shuffle: false, repeatAll: false, crossfadeMs: 2000 });
-      return { id, first: rows.ids[0] ?? '' };
-    }, ids);
+    const playlist = await win.evaluate(
+      async ({ ids, crossfadeMs }) => {
+        const d = (globalThis as PageGlobals).drashti;
+        const made = await d.playlists.create('Placeholder cost', null, false);
+        if (!made.ok) throw new Error(made.message);
+        const id = made.ids[0] ?? '';
+        const rows = await d.playlists.addItems(
+          id,
+          null,
+          ids.map((mediaId) => ({ kind: 'media', mediaId })),
+        );
+        if (!rows.ok) throw new Error(rows.message);
+        await d.playlists.setWhenEnds(rows.ids[0] ?? '', 'next');
+        await d.playlists.setPlayOptions(id, { shuffle: false, repeatAll: false, crossfadeMs });
+        return { id, first: rows.ids[0] ?? '' };
+      },
+      { ids, crossfadeMs: COST_CROSSFADE_MS },
+    );
     captureWorker =
       streamSound.workers().find((worker) => worker.url().includes('encoder-audio-worker')) ?? null;
     if (!captureWorker) throw new Error('No native PCM worker for the capture cause observation');
@@ -577,7 +742,14 @@ test('S5 drawing and sound cost: actual 1080p cues and two-decoder crossfades wh
       { round: -1, at: Date.now(), classes: schedulingClasses(decoderProcesses) },
     ];
     const streamAt = Date.now();
-    const actions: { at: number; round: number; mode: string; action: string; engineAt?: number }[] = [];
+    const actions: {
+      at: number;
+      round: number;
+      mode: string;
+      action: string;
+      engineAt?: number;
+      detail?: unknown;
+    }[] = [];
     const samples: {
       round: number;
       mode: string;
@@ -586,10 +758,10 @@ test('S5 drawing and sound cost: actual 1080p cues and two-decoder crossfades wh
       readyAfterMs?: number;
       dropped: number;
     }[] = [];
-    const modes = ['plain', 'cue', 'crossfade'];
+    const modes: string[] = kind === 'cue' ? ['plain', 'cue'] : ['crossfade'];
     for (let round = 0; round < 3; round++) {
-      for (let n = 0; n < 3; n++) {
-        const mode = modes[(round + n) % 3] ?? 'plain';
+      for (let n = 0; n < modes.length; n++) {
+        const mode = modes[(round + n) % modes.length] ?? 'plain';
         actions.push({ at: Date.now(), round, mode, action: 'reset to red' });
         await dispatch(win, { type: 'cancelVideoCue' });
         await dispatch(win, {
@@ -603,16 +775,56 @@ test('S5 drawing and sound cost: actual 1080p cues and two-decoder crossfades wh
         );
         // The outgoing sound's clock and the fade's length before the crossfade (QA22-FADE-1's offsets).
         let fadeBefore: Awaited<ReturnType<typeof snapshot>> | null = null;
+        // This round's Next and the crossfade it measures (S5: notNextsOwnFade, below).
+        let nextRound: Parameters<typeof notNextsOwnFade>[0] | null = null;
+        // S5's diagnostic (the lead, 3 Dec 2026, 11:3x; no bound changed): the engine's cue, start and
+        // fade from fadeBefore until Next's answer, and how the settle wait ended.
+        let cueWatch: CueWatch | null = null;
+        let settleEnd: { by: number; endedAt: number; settled: boolean } | null = null;
+        let nextDetail: Record<string, unknown> | null = null;
         if (mode === 'crossfade') {
           await dispatch(win, { type: 'playItem', playlistId: playlist.id, itemId: playlist.first });
           await cueReady(win);
-          fadeBefore = await snapshot(win);
+          // The round's precondition (S5, the lead, 3 Dec 2026, 11:3x): the playlist's automatic crossfade
+          // cued and ready, within expect's own timeout, or the round is named. cueReady takes any ready cue;
+          // read without `automatic`, the settle wait ended at once and Next stepped on (show-engine.ts
+          // 'next').
+          const read: { state: Awaited<ReturnType<typeof snapshot>> | null } = { state: null };
+          await expect
+            .poll(
+              async () => {
+                const state = await snapshot(win);
+                read.state = state;
+                const missing = automaticCueNotReady(state.videoCue);
+                return missing === null ? null : `${missing} ${JSON.stringify(engineBrief(state))}`;
+              },
+              { message: `round ${String(round)}: the playlist’s automatic cue never ready${note}` },
+            )
+            .toBeNull();
+          fadeBefore = read.state ?? (await snapshot(win));
+          cueWatch = watchCue(win);
+          if (round === 0) {
+            // Only 'media' (lead 2, 24 Nov): what the sound renderer's no-picture-decoding check reads
+            // (vpx_codec_decode). The wider trace ('cc', 'blink', 'devtools.timeline') starved the stream sound
+            // page's 50 ms sampler on CI's two-core Windows: 6 samples in this fade (a22-fade-1124-145657-55108)
+            // against the 20 its checks need. Started before the settle wait, not between it and Next: on CI's
+            // two-core Windows (AMD EPYC 7763) the start took up to 3.6 s there, and Next came after the engine's own
+            // crossfade (S5, 3 Dec 2026).
+            await app.evaluate(async ({ contentTracing }) => {
+              await contentTracing.startRecording({ included_categories: ['media'] });
+            });
+            tracing = true;
+          }
           // The outgoing sound given its chance to settle first, as a video that has played a while has when it
-          // crossfades: playing, not jumping, within 0.05 s of its clock (the fade's own strict bound is 0.1 s). It
-          // began only ~3 s before, and on CI's two-core Windows its start's jumps landed 0.9-1.5 s late one by one,
-          // so it came into a fade 1.5 s off and jumped there (a22-fade-1124-103850-84601). The wait ends a second
-          // before the playlist's own crossfade would start by itself; settled or not, Next then crossfades and the
-          // fade's own sound is judged as before (`settled` in the report).
+          // crossfades: playing, not jumping, at rate 1 and within 0.05 s of its clock (the fade's own strict bound is
+          // 0.1 s), held SETTLED_FOR_MS, the second the heard anchor reads (fade-observation.ts settleWatch). On
+          // CI's two-core Windows its start's jumps landed 0.9-1.5 s late one by one, so it came into a fade 1.5 s off
+          // and jumped there (a22-fade-1124-103850-84601), and on the AMD EPYC 7763 it started up to 0.42 s off its
+          // clock, which the speed correction closes at 8% in 5.25 s (S5). Its video is COST_SECONDS[0] long
+          // (tests/e2e/sweep-position.ts; the lead's rulings, 3 Dec 2026), room for that and the second held. The wait
+          // ends NEXT_MARGIN_MS before the engine commits the playlist's own crossfade (automatic.at −
+          // CROSSFADE_GO_LEAD_MS), so Next reaches it first (src/main/testing/fade-observation.ts settleBy). An
+          // outgoing not settled by then fails the round by name.
           const outgoing = fadeBefore.layers.background;
           if (outgoing?.kind !== 'media') throw new Error('No outgoing video before the crossfade');
           const outgoingClock: PlaybackClock = {
@@ -621,7 +833,18 @@ test('S5 drawing and sound cost: actual 1080p cues and two-decoder crossfades wh
             clip: outgoing.clip,
             seek: outgoing.seek,
           };
-          const by = (fadeBefore.videoCue?.automatic?.at ?? Date.now()) - 1000;
+          const automaticAt = fadeBefore.videoCue?.automatic?.at;
+          if (automaticAt === undefined)
+            throw new Error(
+              `round ${String(round)}: the playlist’s automatic cue never ready (gone once read)${note}`,
+            );
+          const by = settleBy(automaticAt);
+          const watch = settleWatch();
+          const lastRead: { reading: SettleReading | null } = { reading: null };
+          const watchSettle = (reading: SettleReading | null) => {
+            lastRead.reading = reading;
+            return watch(reading);
+          };
           let settled = false;
           try {
             await expect
@@ -634,6 +857,7 @@ test('S5 drawing and sound cost: actual 1080p cues and two-decoder crossfades wh
                         ? {
                             t: Date.now(),
                             at: el.currentTime,
+                            rate: el.playbackRate,
                             seeking: el.seeking,
                             paused: el.paused,
                             duration: el.duration,
@@ -642,24 +866,36 @@ test('S5 drawing and sound cost: actual 1080p cues and two-decoder crossfades wh
                     },
                     `background:${outgoing.mediaId}@${String(outgoing.startedAt)}`,
                   );
-                  if (!seen || seen.seeking || seen.paused || !(seen.duration > 0)) return false;
+                  if (!seen || !(seen.duration > 0)) return watchSettle(null);
                   const { start, end } = playbackBounds(outgoingClock.clip, seen.duration);
                   const expected = playbackPosition(outgoingClock, seen.duration, seen.t);
-                  return Math.abs(playbackOffset(seen.at, expected, end - start, outgoingClock.loop)) < 0.05;
+                  return watchSettle({
+                    t: seen.t,
+                    offsetS: playbackOffset(seen.at, expected, end - start, outgoingClock.loop),
+                    rate: seen.rate,
+                    seeking: seen.seeking,
+                    paused: seen.paused,
+                  });
                 },
-                { timeout: Math.max(1, by - Date.now()) },
+                // Read every 100 ms: a correction between two reads a second apart would go unseen.
+                { timeout: Math.max(1, by - Date.now()), intervals: [100] },
               )
               .toBe(true);
             settled = true;
           } catch {
-            // Not settled in time: crossfaded as it is, and judged as it is.
+            // Not settled in time: the round fails by name below (the lead's ruling, 3 Dec 2026: no skip, no retry).
           }
+          settleEnd = { by, endedAt: Date.now(), settled };
           actions.push({
             at: Date.now(),
             round,
             mode,
             action: settled ? 'outgoing settled' : 'outgoing not settled',
           });
+          if (!settled)
+            throw new Error(
+              `round ${String(round)}: the outgoing sound never settled (at rate 1 and within ${String(SETTLED_WITHIN_S)} s of its clock for ${String(SETTLED_FOR_MS)} ms on end) before the settle wait's end, ${String(NEXT_MARGIN_MS)} ms before the engine commits its own crossfade; last read ${JSON.stringify(lastRead.reading)}${note}`,
+            );
         }
         if (mode === 'cue') {
           const began = Date.now();
@@ -678,15 +914,6 @@ test('S5 drawing and sound cost: actual 1080p cues and two-decoder crossfades wh
             dropped: state.live.droppedFrames,
           });
         }
-        if (round === 0 && mode === 'crossfade') {
-          // Only 'media' (lead 2, 24 Nov): what the sound renderer's no-picture-decoding check reads (vpx_codec_decode).
-          // The wider trace ('cc', 'blink', 'devtools.timeline') starved the stream sound page's 50 ms sampler on CI's
-          // two-core Windows: 6 samples in this fade (a22-fade-1124-145657-55108) against the 20 its checks need.
-          await app.evaluate(async ({ contentTracing }) => {
-            await contentTracing.startRecording({ included_categories: ['media'] });
-          });
-          tracing = true;
-        }
         // Start a fresh window after readiness, so slow preparation cannot consume the Go measurement.
         const sampling = Promise.all([hall, win, stream].map((p) => frames(p, 2300)));
         if (mode === 'cue') {
@@ -698,16 +925,41 @@ test('S5 drawing and sound cost: actual 1080p cues and two-decoder crossfades wh
         }
         if (mode === 'crossfade') {
           const askedAt = Date.now();
-          await dispatch(win, { type: 'next' });
+          const answer = (await dispatch(win, { type: 'next' })) as {
+            ok?: boolean;
+            error?: string;
+            message?: string;
+          };
           const after = await snapshot(win);
           const fade = after.videoCrossfade;
-          actions.push({ at: Date.now(), round, mode, action: 'crossfade', engineAt: fade?.at });
+          // S5's diagnostic: Next's answer, the engine before and after it, and its cue's changes in
+          // between, printed at once so a round that fails here still leaves them in the job's log.
+          const timeline = (await cueWatch?.stop()) ?? [];
+          nextDetail = {
+            round,
+            askedAt,
+            settle: settleEnd,
+            answer: { ok: answer.ok ?? null, error: answer.error ?? null, message: answer.message ?? null },
+            before: fadeBefore ? engineBrief(fadeBefore) : null,
+            after: engineBrief(after),
+            timeline,
+          };
+          console.log('S5_NEXT ' + JSON.stringify(nextDetail));
+          actions.push({
+            at: Date.now(),
+            round,
+            mode,
+            action: 'crossfade',
+            engineAt: fade?.at,
+            detail: nextDetail,
+          });
           // Both sounds' clocks as the engine set them (QA22-FADE-1's offsets): the outgoing is the background before,
           // the incoming starts at the fade's moment (its seek). Not from the fade alone: on a slow computer this
           // snapshot can come after the 2 s fade is over (its pair gone, as in a22-cue-1124-020305-89756).
           const from = fadeBefore?.layers.background,
             to = after.layers.background,
             durationMs = fade?.durationMs ?? fadeBefore?.videoCue?.automatic?.durationMs;
+          const clocksBefore = fadeClocks.length;
           if (
             from?.kind === 'media' &&
             from.media === 'video' &&
@@ -720,11 +972,22 @@ test('S5 drawing and sound cost: actual 1080p cues and two-decoder crossfades wh
               fade: { id: fade?.id ?? '', from: { ...from, media: 'video' }, at: to.seek.at, durationMs },
               to,
             });
+          nextRound = {
+            askedAt,
+            fadeAt: fadeClocks.length > clocksBefore ? (fadeClocks.at(-1)?.fade.at ?? null) : null,
+            automaticAt: fadeBefore?.videoCue?.automatic?.at ?? null,
+          };
           classes.push({ round, at: Date.now(), classes: schedulingClasses(decoderProcesses) });
         }
         const pages = await sampling,
           state = await status();
         if (mode === 'crossfade') {
+          // The round measures the crossfade its own Next made, or is named here: never the engine's own, nor an
+          // earlier round's clock (S5, the lead's ruling of 3 Dec 2026, 09:39; CI's two-core Windows, AMD EPYC 7763).
+          expect(
+            notNextsOwnFade(nextRound ?? { askedAt: Number.NaN, fadeAt: null, automaticAt: null }),
+            `round ${String(round)}’s crossfade is the one its Next made, not the engine’s own (the settle wait ends ${String(NEXT_MARGIN_MS)} ms before the engine commits that)${note}; Next: ${JSON.stringify(nextDetail)}`,
+          ).toBeNull();
           const observed = fadeClocks.at(-1)?.fade;
           if (!observed) throw new Error('No actual engine crossfade to observe');
           // The 2300ms sample began before Next; its engine lead can leave 300–700ms of the 2s fade still to run.
@@ -844,6 +1107,49 @@ test('S5 drawing and sound cost: actual 1080p cues and two-decoder crossfades wh
         )
         .map((s) => ({ t: s.t - fade.at, key: s.key })),
     }));
+    // S5's diagnostic (the lead, 3 Dec 2026, 11:3x): the stream sound page's own readings of each fade's
+    // two players, from 300 ms before Next to 300 ms after the fade (t from the fade's moment, ms), beside
+    // the recording's.
+    const fadeSoundSteps = fadeClocks.map(({ askedAt, fade, to }) => {
+      const keys = {
+        out: `background:${fade.from.mediaId}@${String(fade.from.startedAt)}`,
+        in: `background:${to.mediaId}@${String(to.startedAt)}`,
+      };
+      return (['out', 'in'] as const).map((role) => ({
+        role,
+        key: keys[role],
+        steps: soundSteps
+          .filter(
+            (s) => s.key === keys[role] && s.t >= askedAt - 300 && s.t < fade.at + fade.durationMs + 300,
+          )
+          .map((s) => ({
+            t: s.t - fade.at,
+            at: Math.round(s.at * 1000),
+            rate: s.rate,
+            seeking: s.seeking,
+            lead: s.lead,
+          })),
+      }));
+    });
+    /** A fade's sound readings within 300 ms of `t`, page and recording, for a miss's message (S5). */
+    const aroundMiss = (index: number, role: 'out' | 'in', t: number) => {
+      const page = fadeSteps[index]?.sounds.find((s) => s.role === role)?.offsets ?? [];
+      const recorded =
+        'fades' in heard ? (heard.fades[index]?.sounds.find((s) => s.role === role)?.readings ?? []) : [];
+      const near = <T extends { t: number }>(list: T[]) => list.filter((r) => Math.abs(r.t - t) <= 300);
+      return JSON.stringify({
+        fade: index,
+        role,
+        t: Math.round(t),
+        settled: actions.find(
+          (a) => a.mode === 'crossfade' && a.round === index && a.action.includes('settled'),
+        )?.action,
+        page: near(page).map((o) => [Math.round(o.t), o.ms, o.rate]),
+        recorded: near(recorded).map((r) => [Math.round(r.t), Math.round(r.ms)]),
+        steps: near(fadeSoundSteps[index]?.find((s) => s.role === role)?.steps ?? []),
+        capture: fadeCapture[index] ?? null,
+      });
+    };
     const soundGains = await streamSound.evaluate(
       () => (globalThis as { s5SoundGains?: { t: number; gains: number[] }[] }).s5SoundGains ?? [],
     );
@@ -885,6 +1191,9 @@ test('S5 drawing and sound cost: actual 1080p cues and two-decoder crossfades wh
       ),
     );
     await retainCapture();
+    // S5's diagnostic: each fade's capture, 1.5 s before it to 0.5 s after, printed at once (S5_CAPTURE).
+    const fadeCapture = fadeClocks.map(({ fade }, index) => captureAround(captured.rows ?? [], fade, index));
+    for (const summary of fadeCapture) console.log('S5_CAPTURE ' + JSON.stringify(summary));
     const ended = await win.evaluate(() =>
       (globalThis as PageGlobals).drashti.stream.end({ confirmed: true }),
     );
@@ -1002,7 +1311,14 @@ test('S5 drawing and sound cost: actual 1080p cues and two-decoder crossfades wh
         ),
       };
     });
-    const heard = heardFades(readSweeps(recording, 48_000, COST_BANDS), heardInputs);
+    // The cue test has no fade to read (its report keeps the empty reading).
+    const readings = kind === 'crossfade' ? readSweeps(recording, 48_000, COST_BANDS) : [];
+    const heard = heardFades(readings, heardInputs);
+    // Each fade's two gains as the recording has them (S5: sweep-position.ts heardGains), by heardFades' anchor.
+    const gainsHeard = ('fades' in heard ? heard.fades : []).map((fade, index) => {
+      const input = heardInputs[index];
+      return input ? heardGains(readings, input, fade.anchor.firstSampleAt) : null;
+    });
     const report = {
       runner,
       system:
@@ -1023,6 +1339,8 @@ test('S5 drawing and sound cost: actual 1080p cues and two-decoder crossfades wh
       streamSoundJumps,
       fadeJumps,
       fadeSteps,
+      fadeSoundSteps,
+      fadeCapture,
       // Full engine clocks and same-instance preseek/target/landing records, for causal cost-versus-offset analysis.
       fadeClocks,
       pictureSeekProbes,
@@ -1041,6 +1359,26 @@ test('S5 drawing and sound cost: actual 1080p cues and two-decoder crossfades wh
               })),
             })),
       fadeGains,
+      // S5: what the old floor asserted of the sound page's writes, each fade's (writes seen, and the most off), logged:
+      // the heard gains below assert the sound itself (the lead's ruling of 3 Dec 2026, 10:00).
+      pageGains: fadeGains.map((fade) => {
+        const incoming = fade.gains.map((g) => g.gains[1] ?? -1);
+        return {
+          writes: fade.gains.length,
+          sumOffMost: Math.max(
+            0,
+            ...fade.gains.map((g) => Math.abs((g.gains[0] ?? -1) + (g.gains[1] ?? -1) - 1)),
+          ),
+          fallMost: Math.max(0, ...incoming.map((v, i) => (incoming[i - 1] ?? v) - v)),
+          behindMost: Math.max(
+            0,
+            ...fade.gains.map((g) =>
+              Math.abs((g.gains[1] ?? -1) - Math.max(0, Math.min(1, (g.t - fade.at) / fade.durationMs))),
+            ),
+          ),
+        };
+      }),
+      heardGains: gainsHeard,
       encodedFrames: media.videoFrames,
       blackFrames: black,
       blackFrameIndices,
@@ -1106,62 +1444,78 @@ test('S5 drawing and sound cost: actual 1080p cues and two-decoder crossfades wh
       streamUnderflows,
       'the stream’s own sound players never run out of decoded sound while they play',
     ).toEqual([]);
-    expect(
-      longest,
-      'both generated tones overlap continuously through the sound crossfade',
-    ).toBeGreaterThanOrEqual(12);
+    if (kind === 'crossfade') {
+      expect(
+        longest,
+        'both generated tones overlap continuously through the sound crossfade',
+      ).toBeGreaterThanOrEqual(12);
+    }
     expect(streamSoundAhead.length, 'the stream page plays its own sound').toBeGreaterThan(0);
     for (const player of streamSoundAhead)
       expect(player, 'each stream sound player keeps a second of sound decoded ahead').toEqual({
         asked: '1',
         latencyHint: 1,
       });
-    expect(fadeJumps, `stream sound never jumps during a fade behind picture decoding${note}`).toEqual([]);
-    // QA22-FADE-1 (the owner: "Correct by speed"): a stream sound out of step in a fade is brought back by speed:
-    // never silent in a jump, never more than ~0.1 s off its clock, and back within 0.05 s 1.5 s into the fade.
-    expect(fadeSteps.length, 'every crossfade round had its two sounds’ clocks').toBe(3);
-    for (const fade of fadeSteps) {
-      expect(fade.silent, `no stream sound is still jumping (silent) at any moment of a fade${note}`).toEqual(
-        [],
-      );
-      // Where the page's sampler saw a sound, the bounds hold; its floor is counted where the sound was heard (below).
-      for (const sound of fade.sounds) {
+    if (kind === 'crossfade') {
+      expect(fadeJumps, `stream sound never jumps during a fade behind picture decoding${note}`).toEqual([]);
+      // QA22-FADE-1 (the owner: "Correct by speed"): a stream sound out of step in a fade is brought back by speed:
+      // never silent in a jump, never more than ~0.1 s off its clock, and back within 0.05 s 1.5 s into the fade.
+      expect(fadeSteps.length, 'every crossfade round had its two sounds’ clocks').toBe(3);
+      for (const [index, fade] of fadeSteps.entries()) {
         expect(
-          Math.max(...sound.offsets.map((o) => Math.abs(o.ms))),
-          `the ${sound.role} sound stays within ${String(FADE_MOST_OFF_MS)} ms of its clock through the fade`,
-        ).toBeLessThanOrEqual(FADE_MOST_OFF_MS);
-        expect(
-          sound.offsets.filter((o) => o.t >= FADE_CLOSED_AFTER_MS && Math.abs(o.ms) > FADE_CLOSED_WITHIN_MS),
-          `the ${sound.role} sound is back within ${String(FADE_CLOSED_WITHIN_MS)} ms of its clock ${String(FADE_CLOSED_AFTER_MS)} ms into the fade`,
+          fade.silent,
+          `no stream sound is still jumping (silent) at any moment of a fade${note}`,
         ).toEqual([]);
+        // Where the page's sampler saw a sound, the bounds hold; its floor is counted where the sound was heard (below).
+        for (const sound of fade.sounds) {
+          const worst = sound.offsets.reduce<{ t: number; ms: number } | null>(
+            (most, o) => (!most || Math.abs(o.ms) > Math.abs(most.ms) ? o : most),
+            null,
+          );
+          expect(
+            Math.max(...sound.offsets.map((o) => Math.abs(o.ms))),
+            `the ${sound.role} sound stays within ${String(FADE_MOST_OFF_MS)} ms of its clock through the fade${note}; around its worst: ${worst ? aroundMiss(index, sound.role, worst.t) : 'none'}`,
+          ).toBeLessThanOrEqual(FADE_MOST_OFF_MS);
+          expect(
+            sound.offsets.filter(
+              (o) => o.t >= FADE_CLOSED_AFTER_MS && Math.abs(o.ms) > FADE_CLOSED_WITHIN_MS,
+            ),
+            `the ${sound.role} sound is back within ${String(FADE_CLOSED_WITHIN_MS)} ms of its clock ${String(FADE_CLOSED_AFTER_MS)} ms into the fade`,
+          ).toEqual([]);
+        }
       }
+      // QA23-FADE-9 (the owner: "Read it from the recording (Rec.)"): the same strict bounds where each sound was heard,
+      // read from the stream's recording by its position sweep, and the floor of 20 readings a sound a fade counted there
+      // (where its gain is at least 0.1). The page's 50 ms sampler starved for 0.77-0.81 s at a fade's start on CI's
+      // two-core Windows (a22-fadeprep-1125-084705-80663), while the sound itself stayed in step.
+      expect(
+        heard,
+        `the stream recording’s position sweeps are read for every fade${note}`,
+      ).not.toHaveProperty('error');
+      const heardList = 'fades' in heard ? heard.fades : [];
+      expect(heardList.length, 'every crossfade is heard in the recording').toBe(fadeSteps.length);
+      for (const [index, fade] of heardList.entries())
+        for (const sound of fade.sounds) {
+          const worst = sound.readings.reduce<{ t: number; ms: number } | null>(
+            (most, r) => (!most || Math.abs(r.ms) > Math.abs(most.ms) ? r : most),
+            null,
+          );
+          expect(
+            sound.readings.length,
+            `the ${sound.role} sound is heard through the fade (read where its gain is at least 0.1)${note}`,
+          ).toBeGreaterThanOrEqual(20);
+          expect(
+            Math.max(...sound.readings.map((r) => Math.abs(r.ms))),
+            `the ${sound.role} sound is heard within ${String(FADE_MOST_OFF_MS)} ms of its clock through the fade${note}; around its worst: ${worst ? aroundMiss(index, sound.role, worst.t) : 'none'}`,
+          ).toBeLessThanOrEqual(FADE_MOST_OFF_MS);
+          expect(
+            sound.readings
+              .filter((r) => r.t >= FADE_CLOSED_AFTER_MS && Math.abs(r.ms) > FADE_CLOSED_WITHIN_MS)
+              .map((r) => ({ t: Math.round(r.t), ms: Math.round(r.ms) })),
+            `the ${sound.role} sound is heard back within ${String(FADE_CLOSED_WITHIN_MS)} ms of its clock ${String(FADE_CLOSED_AFTER_MS)} ms into the fade${note}`,
+          ).toEqual([]);
+        }
     }
-    // QA23-FADE-9 (the owner: "Read it from the recording (Rec.)"): the same strict bounds where each sound was heard,
-    // read from the stream's recording by its position sweep, and the floor of 20 readings a sound a fade counted there
-    // (where its gain is at least 0.1). The page's 50 ms sampler starved for 0.77-0.81 s at a fade's start on CI's
-    // two-core Windows (a22-fadeprep-1125-084705-80663), while the sound itself stayed in step.
-    expect(heard, `the stream recording’s position sweeps are read for every fade${note}`).not.toHaveProperty(
-      'error',
-    );
-    const heardList = 'fades' in heard ? heard.fades : [];
-    expect(heardList.length, 'every crossfade is heard in the recording').toBe(fadeSteps.length);
-    for (const fade of heardList)
-      for (const sound of fade.sounds) {
-        expect(
-          sound.readings.length,
-          `the ${sound.role} sound is heard through the fade (read where its gain is at least 0.1)${note}`,
-        ).toBeGreaterThanOrEqual(20);
-        expect(
-          Math.max(...sound.readings.map((r) => Math.abs(r.ms))),
-          `the ${sound.role} sound is heard within ${String(FADE_MOST_OFF_MS)} ms of its clock through the fade${note}`,
-        ).toBeLessThanOrEqual(FADE_MOST_OFF_MS);
-        expect(
-          sound.readings
-            .filter((r) => r.t >= FADE_CLOSED_AFTER_MS && Math.abs(r.ms) > FADE_CLOSED_WITHIN_MS)
-            .map((r) => ({ t: Math.round(r.t), ms: Math.round(r.ms) })),
-          `the ${sound.role} sound is heard back within ${String(FADE_CLOSED_WITHIN_MS)} ms of its clock ${String(FADE_CLOSED_AFTER_MS)} ms into the fade${note}`,
-        ).toEqual([]);
-      }
     // Lead 2's QF-1: a crossfade's pictures are brought back by speed, not jumps, on the hall, LIVE and the stream's
     // page: none is frozen in a jump at any moment of a fade (CI's Windows, a22-fade-1124-103850-84620: 0.6 to 4.4 s of
     // each 2 s fade on a page; the Mac 13 to 230 ms).
@@ -1178,29 +1532,34 @@ test('S5 drawing and sound cost: actual 1080p cues and two-decoder crossfades wh
       [0, 0],
     ]);
     expect(pictureJumps, 'the hall’s, LIVE’s and the stream page’s pictures are watched').not.toContain(null);
-    expect(
-      pictureFreezes,
-      `no picture on the hall, LIVE or the stream’s page is frozen in a jump at any moment of a fade${note}`,
-    ).toEqual([]);
-    // S7: the stream's own two sounds cross by the engine's fade, as the hall's audio player's do in the crossfade case
-    // (back since applyLevels reads the engine's time once for all its sounds: a22-fade-1124-103850-84601's one sample
-    // of ~100 had the outgoing gain 63 ms stale, two reads split on a starved two-core runner, a22-review-fade R2-S3).
-    for (const fade of fadeGains) {
+    if (kind === 'crossfade') {
       expect(
-        fade.gains.length,
-        'the stream sound page’s crossfade gains are seen through each fade',
-      ).toBeGreaterThanOrEqual(10);
-      let previous = -1;
-      for (const frame of fade.gains) {
-        const incoming = frame.gains[1] ?? -1;
-        expect((frame.gains[0] ?? -1) + incoming, 'the two gains sum to one').toBeCloseTo(1, 2);
-        expect(incoming, 'the incoming gain only rises').toBeGreaterThanOrEqual(previous - 0.001);
-        expect(
-          Math.abs(incoming - Math.max(0, Math.min(1, (frame.t - fade.at) / fade.durationMs))),
-          `the incoming gain follows the engine’s fade (the sound page writes it every 50 ms)${note}`,
-        ).toBeLessThanOrEqual(0.04);
-        previous = incoming;
+        pictureFreezes,
+        `no picture on the hall, LIVE or the stream’s page is frozen in a jump at any moment of a fade${note}`,
+      ).toEqual([]);
+      // S7: the stream's own two sounds cross by the engine's fade, as the hall's audio player's do in the crossfade case
+      // (back since applyLevels reads the engine's time once for all its sounds: a22-fade-1124-103850-84601's one sample
+      // of ~100 had the outgoing gain 63 ms stale, two reads split on a starved two-core runner, a22-review-fade R2-S3).
+      // Every gain the sound page writes: the two sum to one, the incoming only rises.
+      for (const fade of fadeGains) {
+        let previous = -1;
+        for (const frame of fade.gains) {
+          const incoming = frame.gains[1] ?? -1;
+          expect((frame.gains[0] ?? -1) + incoming, 'the two gains sum to one').toBeCloseTo(1, 2);
+          expect(incoming, 'the incoming gain only rises').toBeGreaterThanOrEqual(previous - 0.001);
+          previous = incoming;
+        }
       }
+      // S7, as heard (S5; the lead's rulings of 3 Dec 2026, 06:48 and 10:00): each fade's two gains read from the
+      // recording's own bands (sweep-position.ts heardGains, HEARD_GAINS), not from how many of the page's writes are
+      // seen, or when: a starved page's observer sees fewer of them, and late (CI's Windows: 22 of 63 fades under 10
+      // writes; 4 seen over 0.04 from the fade's progress, 0.095 on a 9V74), while the sound, a WebAudio ramp on the
+      // audio thread, is right. Those two are logged (pageGains); halfway within 60 ms is tighter than 0.04 (80 ms).
+      for (const [index, gains] of gainsHeard.entries())
+        expect(
+          gains ? heardGainsMisses(gains) : ['no fade asked'],
+          `fade ${String(index + 1)}’s two gains, as heard, follow the engine’s fade (${JSON.stringify(gains)})${note}`,
+        ).toEqual([]);
     }
     const streamSoundPid = decoderProcesses.find((p) => p.role === 'stream sound')?.pid;
     expect(streamSoundPid).toBeGreaterThan(0);
@@ -1217,10 +1576,12 @@ test('S5 drawing and sound cost: actual 1080p cues and two-decoder crossfades wh
         expect(tracks.selected, 'sound players select no pictures to decode').toBe(0);
       }
     }
-    expect(
-      soundPictureDecodes,
-      'the sound-only renderer does no picture decoding during the actual overlap',
-    ).toBe(0);
+    if (kind === 'crossfade') {
+      expect(
+        soundPictureDecodes,
+        'the sound-only renderer does no picture decoding during the actual overlap',
+      ).toBe(0);
+    }
   } finally {
     await retainCapture();
     if (running) {
@@ -1241,4 +1602,12 @@ test('S5 drawing and sound cost: actual 1080p cues and two-decoder crossfades wh
     if (previousAffinity)
       powershell(`(Get-Process -Id ${String(process.pid)}).ProcessorAffinity=${previousAffinity}`);
   }
+}
+
+test('S5 drawing and sound cost of cues: actual 1080p cues while a loopback stream encodes, three rounds rotating with plain playing', async () => {
+  await streamCost('cue');
+});
+
+test('S5 drawing and sound cost of crossfades: two-decoder crossfades while a loopback stream encodes, three rounds, each setting up its own playlist cue', async () => {
+  await streamCost('crossfade');
 });

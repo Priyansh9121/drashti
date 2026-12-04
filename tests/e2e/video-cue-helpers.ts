@@ -16,19 +16,14 @@ import {
 } from './helpers';
 import { audioPage, snapshot } from './time-bar-helpers';
 import { makeTestVideo } from './test-media';
+import { COST_SECONDS, COST_SWEEPS } from './sweep-position';
 
 /**
  * The cost spec's position sweeps (QA23-FADE-9), one for each of setupVideoCue's two videos in their order, each in
- * its own band beside its tone (440 and 880 Hz), and where the reader looks for them.
+ * its own band beside its tone (440 and 880 Hz), and where the reader looks for them; with the videos' lengths, kept
+ * beside the reader (tests/e2e/sweep-position.ts) so its unit tests check them.
  */
-export const COST_SWEEPS = [
-  { from: 2000, perSecond: 500, level: 0.1 },
-  { from: 7000, perSecond: 500, level: 0.1 },
-] as const;
-export const COST_BANDS = [
-  { lo: 1900, hi: 6300 },
-  { lo: 6900, hi: 11_300 },
-] as const;
+export { COST_BANDS, COST_SWEEPS } from './sweep-position';
 
 export async function setupVideoCue(software = false, sweeps = false) {
   const { app } = await launchApp(
@@ -43,14 +38,14 @@ export async function setupVideoCue(software = false, sweeps = false) {
     const dir = mkdtempSync(join(tmpdir(), 'drashti-s5-'));
     const dimensions = software ? { width: 1920, height: 1080 } : {};
     const a = await makeTestVideo(win, join(dir, 'Placeholder red.webm'), {
-      seconds: 8,
+      seconds: sweeps ? COST_SECONDS[0] : 8,
       hue: 0,
       tone: 440,
       ...(sweeps ? { sweep: COST_SWEEPS[0] } : {}),
       ...dimensions,
     });
     const b = await makeTestVideo(win, join(dir, 'Placeholder blue.webm'), {
-      seconds: 8,
+      seconds: sweeps ? COST_SECONDS[1] : 8,
       hue: 240,
       tone: 880,
       ...(sweeps ? { sweep: COST_SWEEPS[1] } : {}),
