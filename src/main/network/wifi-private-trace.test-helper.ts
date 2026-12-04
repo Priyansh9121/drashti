@@ -24,7 +24,7 @@ function number(error: unknown, key: 'errno' | 'code', min: number, max: number)
 
 /**
  * Test-only observation of the store's original calls, with their original arguments and errors unchanged.
- * Stage: mkdir1/lstat2/chmod3/readdir4/unlink5/open6/rename7/write8/sync9/close10/read11;
+ * Stage: mkdir1/lstat2/chmod3/readdir4/unlink5/open6/rename7/write8/sync9/close10/read11 (readFile or read);
  * whoami20/icacls21; unexpected test failure99. State: start0/success1/failure2.
  * Result255 means the test action threw. At most64 numeric events are retained, plus a dropped-event count.
  */
@@ -114,6 +114,7 @@ export async function traceWifiPrivate(run: () => Promise<number>): Promise<Trac
         ['sync', 9],
         ['close', 10],
         ['readFile', 11],
+        ['read', 11],
       ] as const)
         wrap(handle, name, stage);
     });
