@@ -52,7 +52,9 @@ test('writes no TLS key log when started with SSLKEYLOGFILE, nor passes it on (B
     // handshake. Only the lines' labels are said, never a secret.
     const lines = existsSync(keyLog) ? readFileSync(keyLog, 'utf8').split('\n').filter(Boolean) : null;
     const labels = [...new Set((lines ?? []).map((line) => line.split(' ', 1)[0] ?? ''))].join(', ');
-    expect(lines, `a key log was written: ${String(lines?.length)} lines (${labels})`).toBeNull();
+    // What a failure prints is this summary, never the lines themselves.
+    const written = lines === null ? null : `${String(lines.length)} lines (${labels})`;
+    expect(written, 'a key log was written').toBeNull();
     expect(kept, 'main kept SSLKEYLOGFILE in its environment, for what it starts').toBe(false);
   } finally {
     server.close();
