@@ -6,6 +6,11 @@ import { readWifiJoin, type WifiJoinResult } from '../../shared/wifi-qr';
 import { handle, refusalFor, refusedLater } from '../ipc/handle';
 import type { WifiCredentialStore } from './wifi-credential-store';
 
+/** A read refused: it did not come from the operator window. */
+const READ_REFUSED = 'Only the operator window can read Wi-Fi details.';
+/** A save or a forget refused for the same reason (D7: the owner's words, O23 A, 3 Dec 2026). */
+const CHANGE_REFUSED = 'Only the operator window can change Wi-Fi details.';
+
 /** Separate authenticated operator requests: never NetworkService, a worker message, a status event or phone API. */
 export function registerWifiJoinIpc(deps: {
   store: Pick<WifiCredentialStore, 'read' | 'save' | 'forget'>;
@@ -17,8 +22,7 @@ export function registerWifiJoinIpc(deps: {
     writing: boolean,
     simple: () => WifiJoinResult = () => ({ ok: false, message: SIMPLE_MODE_REFUSAL }),
   ): WifiJoinResult | null => {
-    if (!deps.fromOperator(event))
-      return { ok: false, message: 'Only the operator window can read Wi-Fi details.' };
+    if (!deps.fromOperator(event)) return { ok: false, message: writing ? CHANGE_REFUSED : READ_REFUSED };
     if (writing && !deps.proMode()) return simple();
     return null;
   };
@@ -35,7 +39,7 @@ export function registerWifiJoinIpc(deps: {
     const why = refusedLater(channel, event);
     if (why === 'access') return { ok: false, message: STOPPED_REFUSAL };
     if (why === 'simple') return simple();
-    if (why === 'page') return { ok: false, message: 'Only the operator window can read Wi-Fi details.' };
+    if (why === 'page') return { ok: false, message: CHANGE_REFUSED };
     return refusal(event, true, simple);
   };
   handle(IPC.wifiJoin.read, (event) => refusal(event, false) ?? deps.store.read());
