@@ -287,6 +287,11 @@ async function* chunks(fh: FileHandle, start: number, length: number): AsyncGene
  */
 export const MAX_READ_TOTAL = 256 * 1024 * 1024;
 
+/** Whether `error` is a ZIP refused as too big (a reading past its total, U21): the whole document is. */
+export function isTooBig(error: unknown): boolean {
+  return error instanceof ZipError && error.message === TOO_BIG;
+}
+
 /**
  * Read the entries `want` picks into memory (a document's small XML files), each at most `maxBytes`
  * once inflated; bigger ones, and ones in a compression Drashti does not read, are left out. All told they come to
