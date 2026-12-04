@@ -1,5 +1,3 @@
-import { readFileSync } from 'node:fs';
-import { join } from 'node:path';
 import * as React from 'react';
 import * as structure from './structure-warm-up';
 import { createElement } from 'react';
@@ -392,18 +390,6 @@ it('keeps the native window the drawing’s own 224 × 128 shape when the LIVE p
 });
 
 describe('the first structural frames warm the clipped native stroke before the image turns', () => {
-  it('mounts the early canvas outside the slot-gated copies', () => {
-    const source = readFileSync(join(__dirname, 'structure-warm-up.tsx'), 'utf8');
-    expect(source).toContain('<EarlyStructuralCanvas />');
-    expect(source.indexOf('<EarlyStructuralCanvas />')).toBeLessThan(
-      source.indexOf('<div data-warm-structure-copy='),
-    );
-    const warm = readFileSync(join(__dirname, '../render/WarmUp.tsx'), 'utf8');
-    expect(warm.indexOf('paintStructuralWarmUp(uiStructure.current, turn)')).toBeLessThan(
-      warm.indexOf('await Promise.all(drawn.map'),
-    );
-  });
-
   it('paints at mount and the first two during turns, with a real read between clipped strokes and glyphs', async () => {
     const actual = await vi.importActual<typeof React>('react');
     const early = Reflect.get(structure, 'EarlyStructuralCanvas') as (() => unknown) | undefined;
@@ -446,9 +432,9 @@ describe('the first structural frames warm the clipped native stroke before the 
     vi.stubGlobal(
       'Path2D',
       class {
-        moveTo() {}
-        quadraticCurveTo() {}
-        closePath() {}
+        moveTo = vi.fn();
+        quadraticCurveTo = vi.fn();
+        closePath = vi.fn();
       },
     );
     const cleanups: (() => void)[] = [];

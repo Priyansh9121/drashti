@@ -95,3 +95,16 @@ describe('the LIVE warm-up reads no canvas back inside its measured window (alph
     expect(given).toEqual([`{${name}}`]);
   });
 });
+
+// The early structural canvas must be independent of the decoded image cycle.
+it('mounts the early canvas outside the slot-gated copies', () => {
+  const source = readFileSync(join(renderer, 'ui/structure-warm-up.tsx'), 'utf8');
+  expect(source).toContain('<EarlyStructuralCanvas />');
+  expect(source.indexOf('<EarlyStructuralCanvas />')).toBeLessThan(
+    source.indexOf('<div data-warm-structure-copy='),
+  );
+  const warm = readFileSync(join(renderer, 'render/WarmUp.tsx'), 'utf8');
+  expect(warm.indexOf('paintStructuralWarmUp(uiStructure.current, turn)')).toBeLessThan(
+    warm.indexOf('await Promise.all(drawn.map'),
+  );
+});
