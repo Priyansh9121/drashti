@@ -1,0 +1,83 @@
+import { AssertionError } from 'node:assert';
+import { describe, expect, it } from 'vitest';
+import { checkLaunchFirst } from '../../../scripts/check-launch-first.mjs';
+
+/*
+ * D16 (alpha.27, lead 16:1x): the launch guard runs before any other module's own code in the BUILT main
+ * bundle (scripts/check-launch-first.mjs; CI's app job runs it on the real bundle after its build). Here on
+ * made-up bundles: Rollup's CommonJS, index.js requiring its chunks at its top. Each chunk's name and code is
+ * made as the test runs.
+ */
+
+/** A chunk's file name as Rollup writes it: name, hash, .js. */
+const chunk = (name: string) => `./chunks/${name}-${['Ab', 'Cd', '12'].join('')}.js`;
+const GUARD = chunk('launch-guard');
+const SCHEMAS = chunk('schemas');
+const LOG = chunk('log');
+/** The guard's own code, as it is built: its two modules inside, then the call. */
+const GUARD_CODE = [
+  '"use strict";',
+  'const node_fs = require("node:fs");',
+  'const electron = require("electron");',
+  'function enforceLaunchPolicy(guard) {}',
+  'enforceLaunchPolicy({ has: (name) => electron.app.commandLine.hasSwitch(name) });',
+].join('\n');
+
+/** A bundle: index.js requiring `order`, and each chunk's code. */
+const bundle = (order: readonly string[], chunks: Record<string, string>) => {
+  const files = new Map<string, string>([
+    [
+      'index.js',
+      ['"use strict";', ...order.map((id) => `const m = require("${id}");`), 'startDrashti();'].join('\n'),
+    ],
+    ...Object.entries(chunks).map(([id, code]): [string, string] => [id.slice(2), code]),
+  ]);
+  return (file: string) => {
+    const code = files.get(file);
+    if (code === undefined) throw new Error(`no ${file} in the made-up bundle`);
+    return code;
+  };
+};
+
+describe('D16: the launch guard runs first in the built main bundle', () => {
+  it('passes a bundle whose first chunk is the guard’s, making the call and requiring only Node’s own and Electron', () => {
+    const read = bundle(['node:path', 'electron', GUARD, SCHEMAS], {
+      [GUARD]: GUARD_CODE,
+      [SCHEMAS]: 'exports.x = 1;',
+    });
+    expect(checkLaunchFirst(read)).toBe(GUARD);
+  });
+
+  it('refuses a bundle shaped like today’s: other chunks required before the guard’s (their code runs first)', () => {
+    const read = bundle(['node:path', SCHEMAS, chunk('scan'), 'better-sqlite3', GUARD], {
+      [GUARD]: GUARD_CODE,
+      [SCHEMAS]: 'exports.x = 1;',
+    });
+    expect(() => checkLaunchFirst(read)).toThrow(AssertionError);
+    expect(() => checkLaunchFirst(read)).toThrow(/schemas-AbCd12\.js before the launch guard/u);
+  });
+
+  it('refuses a package required before the guard’s chunk (a native module loads first)', () => {
+    const read = bundle(['better-sqlite3', GUARD], { [GUARD]: GUARD_CODE });
+    expect(() => checkLaunchFirst(read)).toThrow(AssertionError);
+  });
+
+  it('refuses a guard chunk that does not make the call (the guard’s code left in index.js)', () => {
+    const read = bundle([GUARD], { [GUARD]: GUARD_CODE.replace(/^enforceLaunchPolicy\(\{.*$/mu, '') });
+    expect(() => checkLaunchFirst(read)).toThrow(/does not make enforceLaunchPolicy's call/u);
+  });
+
+  it('refuses a guard chunk that requires another chunk of Drashti’s (the log, say)', () => {
+    const read = bundle([GUARD], { [GUARD]: `${GUARD_CODE}\nconst log = require("${LOG}");` });
+    expect(() => checkLaunchFirst(read)).toThrow(AssertionError);
+  });
+
+  it('refuses a worker that requires the guard’s chunk (the guard would run where Electron has no app)', () => {
+    const worker = 'import-worker.js';
+    const files = { [GUARD]: GUARD_CODE, [`./${worker}`]: `"use strict";\nconst g = require("${GUARD}");` };
+    const read = bundle([GUARD], files);
+    expect(() => checkLaunchFirst(read, [worker])).toThrow(/a worker requires the launch guard/u);
+    const quiet = bundle([GUARD], { [GUARD]: GUARD_CODE, [`./${worker}`]: '"use strict";' });
+    expect(checkLaunchFirst(quiet, [worker])).toBe(GUARD);
+  });
+});

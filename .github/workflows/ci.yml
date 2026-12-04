@@ -533,6 +533,12 @@ jobs:
             if [ "$QUIET" = "true" ]; then export DRASHTI_E2E_QUIET=1; fi
             pnpm exec playwright test "${specs[@]}" "${extra[@]}"
           fi
+      # D16 (alpha.27): in the main bundle just built (the end-to-end tests' build, or the quick check's), the launch
+      # guard runs before any other module's own code: its chunk is the first thing index.js requires, it makes the
+      # guard's call, and no worker requires it (scripts/check-launch-first.mjs; no build of its own).
+      - name: The launch guard runs first in the built main bundle
+        if: env.QUICK != 'true' || inputs.specs != '' || inputs.screenshots
+        run: node scripts/check-launch-first.mjs out/main
       # Session 26g: the operator's look changes, the audience screens must not. The earlier commit is
       # built in a worktree and both builds show the same slides; every picture must match.
       - name: The audience screens against an earlier commit
