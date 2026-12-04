@@ -16,6 +16,8 @@ const details = {
   authentication: 'WPA' as const,
   hidden: true,
 };
+/** Every write is given its refusal check (D6): here nothing refuses. */
+const noRefusal = (): null => null;
 
 /** Actual collectors are given a data folder containing remembered details, rather than a mocked empty store. */
 describe('Wi-Fi details stay outside the library, exports, backups and diagnostic/report collections', () => {
@@ -24,9 +26,9 @@ describe('Wi-Fi details stay outside the library, exports, backups and diagnosti
     const dbFile = join(root, LIBRARY_FILE);
     const db = openDatabase(dbFile);
     try {
-      expect(await new WifiCredentialStore(root, standInSecureStorage().storage).save(details)).toMatchObject(
-        { ok: true },
-      );
+      expect(
+        await new WifiCredentialStore(root, standInSecureStorage().storage).save(details, noRefusal),
+      ).toMatchObject({ ok: true });
       const repo = new PresentationRepo(db);
       const id = repo.insert({
         libraryId: repo.ensureLibrary('Placeholder library'),
