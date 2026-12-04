@@ -1033,3 +1033,5 @@ Lighter-copy checks do less disk work while idle, saving the scan’s list chang
 A stopped lighter copy stays stopped after a restart; Retry lighter copy can use a finished copy again without making it over.
 
 A new pairing code scrolls into view while Phones is open; when Phones opens with a code already showing, step 1 shows first.
+
+With a Windows contrast theme, disabled buttons and the Audience and Stage switches stay legible and look disabled.
