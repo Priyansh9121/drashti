@@ -112,8 +112,10 @@ export function useSheetMotion(aside: boolean): readonly [RefObject<HTMLElement 
         background: getComputedStyle(node).backgroundColor,
         pace: 'sheet',
       });
+      // Only leave()'s own exit copy, as transient-motion.ts names it: never another element that came last in
+      // <body> in that moment (review N1 of N21, U12).
       const copy = document.body.lastElementChild;
-      if (copy !== last) rehearsed.current = copy;
+      if (copy !== null && copy !== last && copy.hasAttribute('data-leaving-host')) rehearsed.current = copy;
     };
   }, []);
   return [ref, arrival];
