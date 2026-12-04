@@ -1,6 +1,7 @@
 import type * as Fs from 'node:fs';
 import {
   chmodSync,
+  existsSync,
   lstatSync,
   mkdirSync,
   mkdtempSync,
@@ -34,14 +35,18 @@ import { narrowPrivateFiles, PRIVATE_FILES } from './private-files';
  * the operator kept in Backups/ are theirs, and are left as they are.
  */
 
-/** chmod as Node does it, or refused as for a file this user does not own. */
-const refuse = vi.hoisted(() => ({ chmod: false }));
+/**
+ * chmod as Node does it, or refused as for a file this user does not own, or on a file removed the moment before
+ * (F15: gone between its look and its narrowing; Node's own ENOENT).
+ */
+const refuse = vi.hoisted(() => ({ chmod: false, goneFirst: false }));
 vi.mock('node:fs', async (importOriginal) => {
   const real = await importOriginal<typeof Fs>();
   return {
     ...real,
     chmodSync: (...args: Parameters<typeof Fs.chmodSync>) => {
       if (refuse.chmod) throw Object.assign(new Error('EPERM: operation not permitted'), { code: 'EPERM' });
+      if (refuse.goneFirst) real.rmSync(args[0]);
       real.chmodSync(...args);
     },
   };
@@ -176,6 +181,23 @@ describe.skipIf(process.platform === 'win32')(
       expect(lines[0]).toContain(first[0]);
       expect(lines[0]).toContain('could not be made');
       for (const said of [dir, ...first[1], LEFT]) expect(lines[0]).not.toContain(said);
+    });
+
+    // F15: removed between its look and its narrowing (an app writing it anew, someone tidying): nothing is left
+    // that others can read, so it is left with no line, never said to be one that could not be made this user's.
+    it('one gone between its look and its narrowing is left as gone, with no line', () => {
+      const [first] = PRIVATE_FILES;
+      if (!first) throw new Error('the list is empty');
+      const file = place(first[1], 0o644);
+      const lines: string[] = [];
+      refuse.goneFirst = true;
+      try {
+        expect(narrowPrivateFiles(dir, (line) => lines.push(line))).toBe(0);
+      } finally {
+        refuse.goneFirst = false;
+      }
+      expect(lines).toEqual([]);
+      expect(existsSync(file)).toBe(false);
     });
 
     it('the library’s copies from before an upgrade beside it are narrowed too, and nothing else of the library is', () => {
