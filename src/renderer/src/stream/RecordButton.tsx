@@ -4,9 +4,10 @@ import { Button, type ButtonSize } from '../ui/Button';
 import { CircleDot, FolderOpen, Mic, Square } from '../ui/icons';
 import { MenuButton, type MenuEntry } from '../ui/Menu';
 import { streamAction, useStream } from './stream-store';
+import { STREAM_FAILED } from './stream-failed-words';
 
-function recordAction(run: () => Promise<StreamResult>): void {
-  void streamAction(run).then((result) => {
+function recordAction(run: () => Promise<StreamResult>, failed: string): void {
+  void streamAction(run, failed).then((result) => {
     if (!result.ok) useNotice.setState({ text: result.message });
   });
 }
@@ -18,7 +19,12 @@ export function RecordingFolder() {
       icon={FolderOpen}
       disabled={rec?.state !== 'off'}
       data-testid="recording-folder"
-      onClick={() => recordAction(() => window.drashti.stream.pickFolder())}
+      onClick={() =>
+        recordAction(
+          () => window.drashti.stream.pickFolder(),
+          rec?.folder ? STREAM_FAILED.changeFolder : STREAM_FAILED.chooseFolder,
+        )
+      }
     >
       {rec?.folder ? 'Change recording folder…' : 'Choose recording folder…'}
     </Button>
@@ -42,7 +48,12 @@ export function RecordButton({
         size={size}
         icon={Square}
         data-testid="stop-recording"
-        onClick={() => recordAction(() => window.drashti.stream.stopRecording())}
+        onClick={() =>
+          recordAction(
+            () => window.drashti.stream.stopRecording(),
+            rec.kind === 'sound' ? STREAM_FAILED.stopSound : STREAM_FAILED.stopVideo,
+          )
+        }
       >
         {rec.kind === 'sound' ? 'Stop sound recording' : 'Stop video recording'}
       </Button>
@@ -65,12 +76,13 @@ export function RecordButton({
       label: 'Record sound',
       icon: Mic,
       disabled: !rec.folder,
-      onSelect: () => recordAction(() => window.drashti.stream.startSoundRecording()),
+      onSelect: () =>
+        recordAction(() => window.drashti.stream.startSoundRecording(), STREAM_FAILED.recordSound),
     },
     {
       label: 'Record video',
       disabled: !rec.folder || !status.ffmpeg.available,
-      onSelect: () => recordAction(() => window.drashti.stream.startRecording()),
+      onSelect: () => recordAction(() => window.drashti.stream.startRecording(), STREAM_FAILED.recordVideo),
     },
   ];
   if (allowFolderChoice)
@@ -78,7 +90,11 @@ export function RecordButton({
       label: rec.folder ? 'Change recording folder…' : 'Choose recording folder…',
       icon: FolderOpen,
       separatorBefore: true,
-      onSelect: () => recordAction(() => window.drashti.stream.pickFolder()),
+      onSelect: () =>
+        recordAction(
+          () => window.drashti.stream.pickFolder(),
+          rec.folder ? STREAM_FAILED.changeFolder : STREAM_FAILED.chooseFolder,
+        ),
     });
   return (
     <MenuButton

@@ -23,6 +23,7 @@ import { SectionTitle } from '../ui/Panel';
 import { Loading } from '../ui/States';
 import { Toggle } from '../ui/Toggle';
 import { loadProfiles, streamAction, useStream, watchProgram } from './stream-store';
+import { STREAM_FAILED } from './stream-failed-words';
 import { saveTypedKey } from './key-form';
 import { keyInAddress } from '../../../shared/stream-schema';
 import { cutText } from '../../../shared/text';
@@ -174,7 +175,12 @@ function KeyField({
         <Button
           size="sm"
           variant="danger"
-          onClick={() => void streamAction(() => window.drashti.stream.removeKey(profile.id, place?.id))}
+          onClick={() =>
+            void streamAction(
+              () => window.drashti.stream.removeKey(profile.id, place?.id),
+              STREAM_FAILED.removeKey,
+            )
+          }
         >
           Remove key
         </Button>
@@ -308,7 +314,10 @@ function ProfileForm({ profile, active }: { profile: StreamProfile; active: bool
         className="space-y-4"
         onSubmit={(e) => {
           e.preventDefault();
-          void streamAction(() => window.drashti.stream.saveProfile(profile.id, draft)).then((r) => {
+          void streamAction(
+            () => window.drashti.stream.saveProfile(profile.id, draft),
+            STREAM_FAILED.saveProfile,
+          ).then((r) => {
             setError(r.ok ? null : r.message);
           });
         }}
@@ -430,7 +439,10 @@ function ProfileForm({ profile, active }: { profile: StreamProfile; active: bool
           {!active && (
             <Button
               onClick={() =>
-                void streamAction(() => window.drashti.stream.useProfile(profile.id)).then((r) => {
+                void streamAction(
+                  () => window.drashti.stream.useProfile(profile.id),
+                  STREAM_FAILED.useProfile,
+                ).then((r) => {
                   setError(r.ok ? null : r.message);
                 })
               }
@@ -602,11 +614,13 @@ function SettingsDialog() {
             <Button
               icon={Plus}
               onClick={() =>
-                void streamAction(() =>
-                  window.drashti.stream.saveProfile(null, {
-                    ...inputOf(profile),
-                    name: cutText(`${profile.name} (copy)`, 80),
-                  }),
+                void streamAction(
+                  () =>
+                    window.drashti.stream.saveProfile(null, {
+                      ...inputOf(profile),
+                      name: cutText(`${profile.name} (copy)`, 80),
+                    }),
+                  STREAM_FAILED.newProfile,
                 ).then((r) => {
                   if (r.ok) setShown(r.profiles.activeId);
                 })
@@ -619,7 +633,10 @@ function SettingsDialog() {
               variant="danger"
               disabled={profiles.profiles.length <= 1}
               onClick={() =>
-                void streamAction(() => window.drashti.stream.removeProfile(profile.id)).then((r) => {
+                void streamAction(
+                  () => window.drashti.stream.removeProfile(profile.id),
+                  STREAM_FAILED.removeProfile,
+                ).then((r) => {
                   if (r.ok) setShown(null);
                 })
               }

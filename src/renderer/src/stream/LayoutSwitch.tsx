@@ -3,6 +3,7 @@ import { cx } from '../ui/cx';
 import { Camera, Presentation } from '../ui/icons';
 import { radioKeys, radioTabIndex } from '../ui/radio';
 import { streamAction } from './stream-store';
+import { STREAM_FAILED } from './stream-failed-words';
 
 /*
  * What the stream shows: the camera with the words, or the slides as the hall
@@ -24,7 +25,7 @@ const LAYOUTS: { id: StreamLayout; label: string; hint: string; icon: typeof Cam
 export function LayoutSwitch({
   layout,
   testId = 'stream-layout',
-  onChoose = (id) => void streamAction(() => window.drashti.stream.setLayout(id)),
+  onChoose = (id) => void streamAction(() => window.drashti.stream.setLayout(id), STREAM_FAILED.layout),
 }: {
   layout: StreamLayout;
   /** Each choice's test id is this, then its layout. */
