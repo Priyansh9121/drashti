@@ -405,4 +405,51 @@ describe('a part with no name of its own is named after the operator’s file, n
       expect(readFileSync(join(dir, name))).toEqual(BYTES);
     },
   );
+
+  /** The stored copy with one video in it, `BYTES`, taken out for a slide whose video's shape is named `name`. */
+  async function namedShape(name: string): Promise<string[]> {
+    const file = join(root, STORED);
+    writeFileSync(
+      file,
+      makeZip([
+        { name: 'ppt/slides/slide1.xml', data: '<p:sld/>' },
+        { name: VIDEO, data: BYTES, deflate: true },
+      ]),
+    );
+    return deckMediaFiles(file, onlyVideo(name), dir, 'Sunday service.pptx');
+  }
+
+  // Windows' device names (CON, PRN, AUX, NUL, COM0-9, COM¹²³, LPT0-9, LPT¹²³, as links/names.ts RESERVED): no file may be
+  // called one, in any case, whatever follows its first dot, spaces before that dot counting for nothing. A shape so
+  // named had its video written to the device, not to a file (codex win27 WIN27-1): it now gets "_" before its name.
+  it.each([
+    ['CON', '_CON.mp4'],
+    ['NUL', '_NUL.mp4'],
+    ['PRN', '_PRN.mp4'],
+    ['AUX', '_AUX.mp4'],
+    ['COM1', '_COM1.mp4'],
+    ['LPT1', '_LPT1.mp4'],
+    ['COM0', '_COM0.mp4'],
+    ['COM¹', '_COM¹.mp4'],
+    ['nul', '_nul.mp4'],
+    ['lpt³', '_lpt³.mp4'],
+    ['CON.mp4', '_CON.mp4'],
+    ['Aux.backup', '_Aux.backup.mp4'],
+    ['CON .mp4', '_CON .mp4'],
+  ])('a shape named "%s": its video is a file of its own, %s, never a device', async (name, leaf) => {
+    const files = await namedShape(name);
+    expect(readdirSync(dir)).toEqual([leaf]);
+    expect(files).toEqual([join(dir, leaf)]);
+    expect(readFileSync(join(dir, leaf))).toEqual(BYTES);
+  });
+
+  it.each(['CONSOLE', 'Concert', 'COM10', 'LPT', 'Nullify', 'Prnt', 'auxiliary.mp4'])(
+    'a shape named "%s", only like a device name, keeps its name as it was',
+    async (name) => {
+      const leaf = name.endsWith('.mp4') ? name : `${name}.mp4`;
+      const files = await namedShape(name);
+      expect(readdirSync(dir)).toEqual([leaf]);
+      expect(files).toEqual([join(dir, leaf)]);
+    },
+  );
 });

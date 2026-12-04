@@ -6,13 +6,23 @@ Each version, newest first. A version's section is what Help › Check for Updat
 
 - Announcements from phones are gone: Pair an Announcements device, Make a poster link, the Announcements button and its queue, and the ticker along the bottom of the screens. F7 now does nothing. Phones paired for announcements and printed poster links stop working after the update; Remote and Stage phones stay paired.
 - Show a Window… and Show a Stream Link… are gone, and so is A window in Picture in Picture. The window for Zoom, video inputs and Picture in Picture’s other sources stay. Drashti no longer asks a Mac for Screen Recording.
-- A stream connection whose FFmpeg cannot start is retried like a dropped connection instead of being left stuck.
-- A 4K background video on a computer that decodes it slowly catches up by playing a little faster or slower instead of jumping and freezing.
+- A stream connection whose FFmpeg cannot start is retried instead of being left stuck.
+- A slow-decoding 4K background video catches up by changing speed; it can still jump when far behind.
 - The operator window does far less work with a long playlist or a large library: Next, sound levels and imports.
-- LIVE keeps Go, Cancel and the zoom buttons in place as time bars come and go, and from 1280 px wide the lit clears show their words and keys.
-- Safer: restoring a backup brings in its files but never its links, and only from the Media folder beside it; clearing deleted media never reaches outside Media; the link to output nodes refuses oversized messages and too many unfinished pairings before a node is known; and phones from the Chat QR code no longer take the places kept for paired phones, so they cannot keep a Remote out; imports never open media on a network share, and decks reach PowerPoint or Keynote with links to share or web pictures cut (those pictures show as missing); phones’ previews read only Drashti’s formats; Stream settings flag a stream key typed into an address, and going live refuses an address Drashti does not stream to.
-- Known issue: a deck’s web add-ins, linked objects and file links starting with a question mark are not cut yet (none is known to reach a share), and conversions, edits and stills still read any local file format.
-- Known issue: a 4K video catching up can be up to about 1.4 seconds off its sound; on a screen and in LIVE at once it can still drop frames without the graphics chip’s help; HEVC in a Mac’s operator window is not yet measured.
+- LIVE keeps Go, Cancel and the zoom buttons in place as time bars come and go; the bars share one row (scroll or Tab to each), and a lit clear shows no icon.
+- The operator window’s column dividers are wider and easier to grab, show a line at rest that stands out when pointed at, and never cover a list’s rows or its scroll bar.
+- Every built-in appearance draws rounded panels on its own ground; White is pure white; moving ones add a slow light behind the left and middle columns.
+- Pro Mode: Cmd+Enter (Ctrl+Enter on Windows) starts the ready manual video cue, never while practising, typing or in a dialog.
+- Interface motion: Calm fades the Library in and Lively slides it in; rows added or moved show a brief outline or glide in; show controls never move.
+- The tools under LIVE are now a strip of buttons, each opening its tool beside it, one at a time; marks above show what runs, such as music or new chat.
+- Phones: the Phones panel can show a QR code that joins the hall’s Wi-Fi; Forget Wi-Fi details removes its details from this computer.
+- Safer: restoring a backup brings in its files but never its links, and only from the Media folder beside it; clearing deleted media never reaches outside Media; the link to output nodes refuses oversized messages and too many unfinished pairings before a node is known; and phones from the Chat QR code no longer take the places kept for paired phones, so they cannot keep a Remote out; Drashti never opens a path to another computer named in an imported deck, playlist or presentation; .pptx decks reach PowerPoint or Keynote with linked media from another computer or the web cut; Stream settings offer to move a stream key out of an address; going live refuses an address Drashti does not stream to; a playlist file can no longer make Windows reach a network share.
+- Not in this release: a crossfade between playlist videos.
+- Known issue: links in .ppt and .key decks and .pptx hyperlinks are not cut; a .pptx deck’s web add-ins and linked objects are not yet (none is known to reach a share); conversions, edits and stills still read any local file format.
+- Known issue: on a Mac, a moving appearance runs on for up to a second after the operator window is hidden.
+- Known issue: on a Mac, a window opened in the first few seconds after Drashti starts can take up to about a second to appear.
+- Known issue: a 4K video catching up can be up to about 1.4 seconds off its sound; on a screen and in LIVE at once it can still drop frames without the graphics chip’s help; HEVC in a Mac’s operator window is still unsettled.
+- Known issue: drashti.sqlite.v94.bak, the copy kept when updating from alpha.25, still holds any stream key saved in a server address; once alpha.26 works, you can delete it.
 - Known issue: phones and tablets reach Drashti over plain HTTP on the local network, so someone on the same Wi-Fi could copy a paired phone’s access. Pair phones only on a private Wi-Fi that visitors do not join.
 - Known issue: Gujarati live captions on a Mac remain Trial. They can start late, rest for a minute and miss speech; this release does not fix this.
 

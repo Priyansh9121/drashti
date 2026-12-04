@@ -1,7 +1,7 @@
 import { type FileHandle, mkdtemp, readFile, rm } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 import { constants, inflateRawSync } from 'node:zlib';
-import { isNetworkPath } from '../media-resolver';
+import { isAutomountPath, isNetworkPath } from '../media-resolver';
 import { decodeEntities } from '../xml';
 import { iterateZipEntries, listZip, withZip, writeEntry, type ZipEntry } from '../zip';
 import { copyZipReplacing } from './zip-copy';
@@ -218,27 +218,9 @@ function trimmed(target: string): string {
   return target.replace(/[\t\n\r]/gu, '').replace(/^[\s\p{Cc}]+|[\s\p{Cc}]+$/gu, '');
 }
 
-/**
- * A path in a folder macOS mounts from another computer when it is opened (security PATH-4, review2 N05): /net/<host>/…
- * (automount's -hosts map, when an administrator turns it on) or /Network/… (its -fstab servers). Its first folder is
- * read as a reader resolves it: in any case, with either slash, "." and ".." resolved. A relative path counts when it
- * climbs out of its folder to one, from a folder of any depth: a deck's links part cannot know its deck's folder
- * (rmaudit NIT-1, by decision). A share's path (isNetworkPath) names a host, never a folder at this computer's top
- * (rmaudit NIT-2).
- */
-export function isAutomountPath(path: string): boolean {
-  if (isNetworkPath(path)) return false;
-  const top = /^[\\/]/u.test(path);
-  const steps: string[] = [];
-  let climbs = 0;
-  for (const step of path.split(/[\\/]/u)) {
-    if (step === '' || step === '.') continue;
-    if (step !== '..') steps.push(step);
-    else if (steps.length > 0) steps.pop();
-    else if (!top) climbs++;
-  }
-  return (top || climbs > 0) && /^(?:net|network)$/iu.test(steps[0] ?? '');
-}
+// isAutomountPath is media-resolver's, beside isNetworkPath, so that every path a document names is checked with it
+// before it is looked at (sec27c SHOULD-2); the deck's own callers keep taking it from here.
+export { isAutomountPath };
 
 /**
  * One of the deck's own parts, as OPC names it (security PATH-4, review2 N07): a relative reference

@@ -2,7 +2,7 @@ import type { IpcMainEvent, IpcMainInvokeEvent } from 'electron';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { STOPPED_REFUSAL } from '../../shared/access';
 import type { AudioOutputStatus } from '../../shared/audio';
-import { IPC } from '../../shared/ipc';
+import { IPC, type InvokeChannel } from '../../shared/ipc';
 import { SIMPLE_MODE_REFUSAL } from '../../shared/mode';
 import { DEFAULT_PIP_PLACE } from '../../shared/pip';
 import type { SimpleFeature } from '../../shared/simple-features';
@@ -10,7 +10,15 @@ import type { SimpleScope } from '../simple-mode';
 import { simpleModeBounds, simpleModeRefusals } from '../simple-mode';
 import { assignIpcPage } from '../security/ipc-authority';
 import type { IpcPage } from '../../shared/ipc-policy';
-import { gateChannels, handle, handleSync, lockChannels, refusedNow, tellRequests } from './handle';
+import {
+  gateChannels,
+  handle,
+  handleSync,
+  lockChannels,
+  refusedLater,
+  refusedNow,
+  tellRequests,
+} from './handle';
 
 /*
  * Every request from a window passes through handle() (Session 54, access by Gmail): while this computer is not let
@@ -232,5 +240,40 @@ describe('the lock and a chosen tool (alpha.22, Simple Mode Features)', () => {
     chosen = ['picture-in-picture'];
     await expect(savePlace()).resolves.toEqual({ ok: true, place });
     expect(ran).toEqual([place, place]);
+  });
+});
+
+/*
+ * A request let in earlier that waits (a store's queue) before what it changes asks the gates its handler passed
+ * again when its turn comes (sec27c SHOULD-1, lead review SHOULD-B1): its page's authority, the access gate, and
+ * Simple Mode's lock. Each row changes one of them after the request was let in.
+ */
+describe('a request let in earlier, asked again when its turn comes (sec27c SHOULD-1)', () => {
+  it('may still go ahead while every gate holds (a control)', () => {
+    gateChannels(() => true);
+    expect(refusedLater(IPC.wifiJoin.save, from('index.html'))).toBeNull();
+  });
+
+  it('is refused by the access gate once this computer has stopped', () => {
+    let letIn = true;
+    gateChannels(() => letIn);
+    const event = from('index.html');
+    letIn = false;
+    expect(refusedLater(IPC.wifiJoin.save, event)).toBe('access');
+  });
+
+  it('is refused by Simple Mode’s lock once it is on', () => {
+    let locked = false;
+    lockChannels(
+      () => locked,
+      new Map<InvokeChannel, () => unknown>([[IPC.wifiJoin.save, () => ({ ok: false })]]),
+    );
+    const event = from('index.html');
+    locked = true;
+    expect(refusedLater(IPC.wifiJoin.save, event)).toBe('simple');
+  });
+
+  it('is refused for a page that may not ask on that channel', () => {
+    expect(refusedLater(IPC.wifiJoin.save, from('output.html', 7))).toBe('page');
   });
 });

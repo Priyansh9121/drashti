@@ -33,7 +33,15 @@ import { OriginalsStore, type OriginalDescriptor } from './originals-store';
 import { diskFreeBytes, type MediaStore, sha256File, type StagedMedia, UPLOADS_DIR } from './media-store';
 import { isInside } from '../media/contained';
 import { withoutOutsideLinks, withoutRemoteLinks } from './deck/links';
-import { fileNameOf, isNetworkPath, pathFromReference, resolveMedia } from './media-resolver';
+import {
+  fileNameOf,
+  isNetworkPath,
+  mayLookAt,
+  notOpenedShare,
+  pathFromReference,
+  resolveMedia,
+  shareOf,
+} from './media-resolver';
 import type { MediaMarkers } from '../../shared/markers';
 import type { ParsedMediaRef, ParsedPlaylist, ParsedPlaylistDoc, ParsedPresentation } from './model';
 import { MEDIA_REF, slideCount } from './model';
@@ -565,6 +573,13 @@ export async function runImport(ctx: PipelineContext): Promise<ImportRunSummary>
     return undefined;
   };
   const referenceFile = async (path: string) => ({ path, folderRoot: await folderRootFor(path) });
+  /** The folders chosen to import, as chosen and as they are: a mount there is already open (sec27c SHOULD-2). */
+  const chosenFolders = () => [...folderRoots.keys(), ...folderRoots.values()];
+  /**
+   * The folders a document's paths may be looked at in: its own, the ones chosen to import (sec27c SHOULD-2), and,
+   * for one in a folder macOS mounts from another computer, every folder on its share (the owner's O19 A).
+   */
+  const openedFor = (where: Where) => [...where.nearby, ...chosenFolders()].map(shareOf);
 
   /** Find each media file a document names and copy it into the media folder (no database work). */
   const stageMedia = async (refs: readonly ParsedMediaRef[], where: Where): Promise<Staged[]> => {
@@ -574,7 +589,11 @@ export async function runImport(ctx: PipelineContext): Promise<ImportRunSummary>
     const out: Staged[] = [];
     for (const ref of refs) {
       const t = performance.now();
-      const found = resolveMedia(ref.originalPath, { nearby: where.nearby, byName: where.mediaByName });
+      const found = resolveMedia(ref.originalPath, {
+        nearby: where.nearby,
+        opened: openedFor(where),
+        byName: where.mediaByName,
+      });
       if (!found) {
         out.push({ ref, staged: null, issue: null });
         continue;
@@ -608,7 +627,7 @@ export async function runImport(ctx: PipelineContext): Promise<ImportRunSummary>
    * The library rows for staged media (inside a group): ids by reference, what is missing, and the files given
    * points or markers they had none of (Session 54), told once the group is committed (`told`).
    */
-  const storeMedia = (staged: readonly Staged[], kind: SourceKind) => {
+  const storeMedia = (staged: readonly Staged[], kind: SourceKind, where: Where) => {
     const ids: string[] = [];
     const issues: ImportIssue[] = [];
     const marked: string[] = [];
@@ -648,10 +667,16 @@ export async function runImport(ctx: PipelineContext): Promise<ImportRunSummary>
       // all), where they were thrown away and it played whole.
       takePoints(id, fileNameOf(s.ref.originalPath), s.ref.markers);
       if (s.issue) issues.push(s.issue);
+      // Not looked at, in a folder macOS mounts from another computer outside the ones opened: said so (the owner's
+      // O19 A). A share's path (isNetworkPath) keeps today's line (the lead, 17:27).
+      const referenced = pathFromReference(s.ref.originalPath);
       issues.push({
         severity: 'warning',
         code: 'missing-media',
-        message: `Missing media: ${fileNameOf(s.ref.originalPath)} was not at its original path, next to the file or in the imported folders.`,
+        message:
+          !mayLookAt(referenced, openedFor(where)) && !isNetworkPath(referenced)
+            ? notOpenedShare(fileNameOf(s.ref.originalPath))
+            : `Missing media: ${fileNameOf(s.ref.originalPath)} was not at its original path, next to the file or in the imported folders.`,
         fix: { kind: 'relink-media', mediaId: id },
       });
     }
@@ -846,7 +871,7 @@ export async function runImport(ctx: PipelineContext): Promise<ImportRunSummary>
     const result = batch.write(
       () => {
         const started = performance.now();
-        const media = storeMedia(staged, kind);
+        const media = storeMedia(staged, kind, where);
         for (const original of retained) originals.register(original);
         const libraryId = presentations.ensureLibrary(parsed.library ?? ctx.libraryName ?? 'Default');
         const { input, dropped } = toNewPresentation(parsed, libraryId, source, hash, media.ids);
@@ -1172,7 +1197,8 @@ export async function runImport(ctx: PipelineContext): Promise<ImportRunSummary>
         } else if (source === 'pptx') {
           // A deck imported here (security PATH-4): PowerPoint and Keynote open a copy whose links to another
           // computer or the web are dead ends, made only when it has one (an ordinary deck is opened as it is).
-          // Drashti's own reading keeps the deck: it follows a link only inside the deck's folder (followLink).
+          // Drashti's own reading keeps the deck: it follows a link only inside the deck's folder, or on the share
+          // that folder is on (followLink).
           const copy = join(work, basename(file.path));
           if ((await withoutRemoteLinks(kept.file, copy)) > 0) deckPath = copy;
         }
@@ -1611,9 +1637,11 @@ export async function runImport(ctx: PipelineContext): Promise<ImportRunSummary>
     if (id || !item.path) return id;
     // Not imported yet: look for the file (its original path, then by name in the imported folders).
     const name = fileNameOf(item.path).toLowerCase();
-    // A presentation on another computer is never opened (security PATH-3): only one of its name found here.
+    // A presentation on another computer is never opened (security PATH-3), nor one in a folder macOS mounts from
+    // another computer outside the playlist's own, the one chosen and their shares (sec27c SHOULD-2, O19 A): only one of
+    // its name found here.
     const candidates = [
-      ...(isNetworkPath(item.path) ? [] : [item.path]),
+      ...(mayLookAt(item.path, openedFor(where)) ? [item.path] : []),
       ...(where.docsByName.get(name) ?? []).map((f) => f.path),
     ];
     for (const path of candidates) {
@@ -1681,7 +1709,7 @@ export async function runImport(ctx: PipelineContext): Promise<ImportRunSummary>
     batch.write(
       () => {
         const started = performance.now();
-        const media = storeMedia(staged, kind);
+        const media = storeMedia(staged, kind, where);
         const convert = (list: ParsedPlaylist): NewPlaylist => ({
           name: list.name,
           isFolder: list.isFolder,

@@ -351,3 +351,60 @@ describe("the stream's sound in use", () => {
     stream.close();
   });
 });
+
+// robust27 R27-3: the operator's window watches the preview, stops, and watches again all session.
+// Each turn on subscribed to its 'destroyed' once more, and a turn off left that one behind: they piled up.
+describe('the preview’s watchers (robust27 R27-3)', () => {
+  const watchedService = (program: BrowserWindow) =>
+    new StreamService({
+      profiles: { get: () => ({ id: 'test-profile', preset: 'good', camera: null, sound: null }) },
+      settings: { get: (key: string) => (key === 'stream.profileId' ? 'test-profile' : undefined) },
+      screens: { streamGroup: () => null },
+      createProgram: () => program,
+      createStreamSound: soundWindowFixture,
+      sendToOperator: vi.fn(),
+      platform: 'darwin',
+      mediaAccess: () => 'granted',
+      askMediaAccess: () => Promise.resolve(true),
+      fakeDevices: true,
+      ffmpegPath: () => null,
+      now: Date.now,
+      log: vi.fn(),
+    } as unknown as StreamServiceDeps);
+  const viewerFixture = () =>
+    Object.assign(new EventEmitter(), { id: 57, isDestroyed: () => false, postMessage: vi.fn() });
+
+  it('keep one destroyed listener when a window stops and starts watching, and still go when it is destroyed', async () => {
+    const stream = watchedService(soundWindowFixture());
+    const viewer = viewerFixture();
+    const contents = viewer as unknown as BrowserWindow['webContents'];
+    try {
+      // Something else holds the page, so the turns below never close and open it again.
+      stream.hold('a generated preview holder', true);
+      await new Promise<void>((resolve) => setImmediate(resolve));
+      for (let turn = 0; turn < 4; turn++) {
+        stream.watchPreview(contents, true);
+        stream.watchPreview(contents, false);
+      }
+      expect(viewer.listenerCount('destroyed')).toBeLessThanOrEqual(1);
+      stream.watchPreview(contents, true);
+      expect(viewer.listenerCount('destroyed')).toBe(1);
+      expect(stream.context().preview).toBe(true);
+      viewer.emit('destroyed');
+      expect(stream.context().preview).toBe(false);
+    } finally {
+      stream.close();
+    }
+  });
+
+  it('leave no subscription on a watching window once the service closes', async () => {
+    const stream = watchedService(soundWindowFixture());
+    const viewer = viewerFixture();
+    stream.hold('a generated preview holder', true);
+    await new Promise<void>((resolve) => setImmediate(resolve));
+    stream.watchPreview(viewer as unknown as BrowserWindow['webContents'], true);
+    expect(viewer.listenerCount('destroyed')).toBe(1);
+    stream.close();
+    expect(viewer.listenerCount('destroyed')).toBe(0);
+  });
+});

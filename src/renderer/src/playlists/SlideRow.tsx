@@ -165,8 +165,10 @@ export interface SlideRowProps {
 }
 
 /**
- * The row keeps its handlers for its whole life, each calling the parent's latest, and its body draws again only when
- * what it shows changed (responsiveness, owner's item 7: slide-row-body.ts).
+ * The row's shell draws again at each of its parent's draws, since the parent's handlers are new each time: a cheap
+ * draw, one ref write and the body's props. The shell keeps its own handlers for its whole life, each calling the
+ * parent's latest, so its memoised body (SlideRowBody) draws again only when what it shows changed (responsiveness,
+ * owner's item 7: slide-row-body.ts; backlog N28).
  */
 const KeptSlideRow = memo(function SlideRow(props: SlideRowProps) {
   const latest = useRef(props);

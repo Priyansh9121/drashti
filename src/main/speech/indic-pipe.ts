@@ -1,5 +1,6 @@
 import { spawn as spawnChild, type ChildProcess } from 'node:child_process';
 import { constants, setPriority } from 'node:os';
+import { letGo } from '../system/let-go';
 import { pcmFrame, type IndicFiles, type IndicLanguage } from './indic-protocol';
 
 export interface IndicPipe {
@@ -47,7 +48,8 @@ export function openIndicPipe(o: IndicPipeOptions): Promise<IndicPipe> {
       o.signal?.removeEventListener('abort', onAbort);
       pending?.reject(new Error(reason));
       pending = null;
-      if (child) child.kill();
+      // Let go: asked to end, then killed 3 s later if it has not gone (robust27 R27-1), so its exit is told.
+      if (child) letGo(child);
       else markExited?.();
       if (!ready) reject(new Error(reason));
       o.failed?.(reason);

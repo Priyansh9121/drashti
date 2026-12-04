@@ -388,6 +388,7 @@ import { familyOf, FOLLOW } from '../shared/appearance/appearances';
 import { createOperatorWindow } from './windows/operator-window';
 import { diagnosticsMarked, markedTitle } from './windows/diagnostics-mark';
 import { StopList, stopTimes } from './lifecycle';
+import { killAllLetGo } from './system/let-go';
 import { hearRenderErrors } from './render-errors-ipc';
 import {
   CHECK_EVERY_MS,
@@ -413,7 +414,7 @@ import { allowHangStacks, applySessionSecurity, secureWebContents } from './wind
 import { installElectronHardening } from './windows/electron-hardening';
 import { openSafeExternal } from './windows/external-url';
 import { StreamProfileRepo } from './db/stream-profiles';
-import { StreamKeyStore } from './stream/key-store';
+import { keptBy, NO_SECURE_STORAGE, StreamKeyStore } from './stream/key-store';
 import { YOUTUBE_WORDS } from '../shared/youtube';
 import { electronGoogleTransport } from './youtube/electron-google-transport';
 import { GOOGLE_ENDPOINTS, standInEndpoints } from './youtube/google-transport';
@@ -496,6 +497,7 @@ import { askInOwnPage, type HevcPage } from './convert/hevc-page';
 import { transitionsEndAt } from '../shared/engine/transitions-running';
 import { diskFreeBytes, UPLOADS_DIR } from './import/media-store';
 import { startPerfStream } from './stream/perf-stream';
+import { type StreamQuitEnd, streamQuitHold } from './stream/quit-hold';
 import { confirmedSchema } from '../shared/stream-schema';
 import type { StreamStatus } from '../shared/stream';
 import type { FrameGrid } from '../shared/video-cue';
@@ -674,6 +676,11 @@ process.on('unhandledRejection', (reason) => {
 // before an exit that skips it (app.exit).
 const stops = new StopList((name, error) => {
   log.error(`Quitting: ${name} did not stop cleanly`, error);
+});
+// The native children let go and not gone yet (robust27 R27-1: a conversion, a frame lookup or a recogniser stopped
+// as the services stop): killed at once, the first step after every service, so none outlives Drashti.
+stops.addLast('children let go', () => {
+  killAllLetGo();
 });
 /** Exit at once (self-tests, restarting as Main): everything still stops, in order, first. */
 const exitNow = (code: number) => {
@@ -1257,6 +1264,8 @@ app.on('child-process-gone', (_event, details) => {
 let quitConfirmed = false;
 /** The quit goes ahead (confirmed): nothing may open a window now, or the quit stops (Session 23). */
 let quitStarted = false;
+/** The stream's wait at quit (S14, stream/quit-hold.ts): none until start() has made the stream service. */
+let streamQuitWait: () => Promise<StreamQuitEnd> | null = () => null;
 
 let operatorWindow: BrowserWindow | null = null;
 /** The slide editor's window (Session 55, Part 17a), once made: the menu's Undo and Redo and the timers ask it. */
@@ -4234,10 +4243,13 @@ function start(): void {
   // Edit slides' PDF reading waiting for the show (Session 57): each wait's check, told when the stream changes.
   const pdfReadWaits = new Set<() => void>();
   const countStreams = streamCounter((kind) => behind?.service.count(kind));
+  // A key saved with its profile in one library transaction counts once the library kept it (ytsafe27).
   const streamKeys = new StreamKeyStore(
     join(app.getPath('userData'), 'stream-keys.json'),
     safeStorage,
     noSafeStorage,
+    NO_SECURE_STORAGE,
+    keptBy(settings),
   );
   // The stream's page's own warm-up as it opens (Session 60, X21; the owner's answer A to Q60-1): none once a hall screen
   // here has drawn its warm-up whole at this start and the opening is over (stream/stream-warm.ts).
@@ -4294,7 +4306,7 @@ function start(): void {
     },
     statusChanged: (status) => {
       slideEditor?.send(IPC.stream.changed, status);
-      automaticErrorRuntime?.stream(status.live.state, status.live.message);
+      automaticErrorRuntime?.stream(status.live.state, status.live.message, status.live.planned === true);
       if (stream?.inUse()) automaticReports.cancel();
       else void automaticReports.wake();
       youtubeService?.streamChanged(status);
@@ -4345,6 +4357,15 @@ function start(): void {
     soundChanged: () => {
       engine.videoCuePageJoined('');
     },
+    // The stream's sound page stopped unasked (robust27 R27-4): into the crash journal and an automatic crash report,
+    // as a utility process's stop is (child-process-gone above): never as Drashti quits, and killed only journalled.
+    unexpectedPageExit: (role, reason, exitCode) => {
+      const words = quitting ? null : childGoneWords({ type: `stream’s ${role}`, reason, exitCode });
+      if (words) {
+        crashJournal.add(words);
+        if (reason !== 'killed') automaticErrorRuntime?.crash();
+      }
+    },
     log: (level, message) => {
       if (level === 'warn') log.warn(message);
       else log.info(message);
@@ -4354,6 +4375,7 @@ function start(): void {
   stops.add('stream', () => {
     streaming.close();
   });
+  streamQuitWait = () => streaming.endForQuit();
   // ---- scheduling on YouTube (x31) ---------------------------------------------------------------
   // The admin's own Google project signs in, in this computer's own browser; a broadcast's key goes from Google straight
   // into the stream key store, and its sign-in into a secure file of its own (youtube-sign-in.json). Going live never
@@ -11666,7 +11688,24 @@ if (!app.requestSingleInstanceLock()) {
       return null;
     }
   };
-  app.on('will-quit', () => {
+  // S14: the quit waits, at most QUIT_STREAM_MS, for the stream's workers and their FFmpegs to be gone
+  // (stream/quit-hold.ts). At will-quit, not before-quit, where a window's "Save changes?" can still refuse the quit.
+  // exitNow (app.exit) never comes here, so it never waits. Its callers are node mode's restart as Main, the
+  // performance check's refusal and the self-tests' ends; of those only the stream perf check (DRASHTI_PERF_STREAM)
+  // has a stream, and it ends the stream and waits 1 s itself first (perf-stream.ts).
+  const heldForStream = streamQuitHold({
+    wait: () => streamQuitWait(),
+    quitAgain: () => {
+      app.quit();
+    },
+    now: () => performance.now(),
+    log: (level, line) => {
+      if (level === 'warn') log.warn(line);
+      else log.info(line);
+    },
+  });
+  app.on('will-quit', (event) => {
+    if (heldForStream(event)) return;
     const started = performance.now();
     const workBefore = mainThreadWork();
     stops.run();

@@ -692,3 +692,80 @@ describe('reviewer27’s SHOULD-1 on encwatch2: a recording part ended before st
     expect(gone).toBe(true);
   });
 });
+
+/*
+ * S17 (the lead's ruling A): an encoder started again because the Program changed size (another preset) is a
+ * planned restart. The stream says `planned` while it reconnects for that alone, so error reports file no incident.
+ * The words, the badge and Events out are as they were (B2's sentence, the S1 ruling). Any other restart, a drop, a
+ * try that cannot start, or the place's bound is not planned: a planned restart that does not come back is an
+ * incident as before.
+ */
+describe('a restart because the Program changed size is planned, and only that (S17)', () => {
+  const resize = async (run: Run) => {
+    run.p.fromProgram({ kind: 'format', width: 32, height: 32, format: 'I420' });
+    await turn();
+  };
+
+  it('a place on air reconnects planned, in today’s words, until its new try is on air', async () => {
+    const run = await goLive();
+    await keyframe(run.encoders()[0]);
+    await onAir(run.try(1, 0));
+    expect(run.live().planned).toBeUndefined();
+    await resize(run);
+    expect(run.encoders()).toHaveLength(2);
+    expect(run.live()).toMatchObject({ state: 'reconnecting', message: W3('YouTube'), planned: true });
+    // Only the stream as a whole says it: a place's own status is as it was.
+    expect(run.place(1)).not.toHaveProperty('planned');
+    await keyframe(run.encoders()[1]);
+    await onAir(run.try(1, 1));
+    expect(run.live()).toMatchObject({ state: 'live', message: null });
+    expect(run.live().planned).toBeUndefined();
+  });
+
+  it('is not planned once its new try is let go at the place’s bound: the reconnect is one as before', async () => {
+    const run = await goLive();
+    await keyframe(run.encoders()[0]);
+    await onAir(run.try(1, 0));
+    await resize(run);
+    await run.wait(BOUND - 1000);
+    expect(run.live()).toMatchObject({ state: 'reconnecting', planned: true });
+    await run.wait(1000);
+    expect(run.retries()).toHaveLength(1);
+    expect(run.live().state).toBe('reconnecting');
+    expect(run.live().planned).toBeUndefined();
+  });
+
+  it('is not planned when the encoder stops by itself, on air or while a planned reconnect waits', async () => {
+    const run = await goLive();
+    await keyframe(run.encoders()[0]);
+    await onAir(run.try(1, 0));
+    run.encoders()[0]?.end(1);
+    await turn();
+    expect(run.live()).toMatchObject({ state: 'reconnecting', message: W3('YouTube') });
+    expect(run.live().planned).toBeUndefined();
+    await run.wait(1000);
+    await keyframe(run.encoders()[1]);
+    await onAir(run.try(1, 1));
+    await resize(run);
+    expect(run.live()).toMatchObject({ state: 'reconnecting', planned: true });
+    // The encoder that size change started stops by itself before the place is back on air.
+    run.encoders()[2]?.end(1);
+    await turn();
+    expect(run.live().state).toBe('reconnecting');
+    expect(run.live().planned).toBeUndefined();
+  });
+
+  it('with several places, is planned only while every place that reconnects does so for the size change', async () => {
+    const run = await goLive({ places: 2 });
+    await keyframe(run.encoders()[0]);
+    await onAir(run.try(1, 0));
+    await onAir(run.try(2, 0));
+    await resize(run);
+    expect(run.live()).toMatchObject({ state: 'reconnecting', planned: true });
+    // Place 2's new try is refused: a reconnect as before, so the stream's is not only the planned one.
+    await ends(run.try(2, 1));
+    expect(run.place(2).state).toBe('reconnecting');
+    expect(run.live().state).toBe('reconnecting');
+    expect(run.live().planned).toBeUndefined();
+  });
+});

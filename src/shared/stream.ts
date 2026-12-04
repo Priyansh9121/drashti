@@ -277,6 +277,11 @@ export interface StreamStatus {
     message: string | null;
     /** Each place on its own, the profile's own first (Session 28; one place, one entry; none when off). */
     destinations: PlaceStatus[];
+    /**
+     * Reconnecting only because the Program changed size (S17): a planned restart of the encoder, which error reports
+     * do not count as an incident. Absent otherwise.
+     */
+    planned?: boolean;
   };
   recording: {
     kind: RecordingKind;
