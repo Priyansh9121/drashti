@@ -7,7 +7,7 @@ const hooks = vi.hoisted(() => ({
   at: 0,
   effects: [] as EffectCallback[],
 }));
-const scene = vi.hoisted(() => ({ mode: null as 'lively' | 'calm' | null }));
+const scene = vi.hoisted(() => ({ mode: null as 'lively' | 'calm' | null, off: true }));
 vi.mock('react', async (original) => ({
   ...(await original<Record<string, unknown>>()),
   useRef: (initial: unknown) => (hooks.refs[hooks.at++] ??= { current: initial }),
@@ -25,6 +25,7 @@ const motion = vi.hoisted(() => ({
 vi.mock('./motion', async (original) => ({
   ...(await original<Record<string, unknown>>()),
   // Keep the real rowTops so every row measurement is counted below.
+  motionOff: () => scene.off,
   slideRows: motion.slide,
   animateMotion: motion.arrive,
   settleRow: motion.settle,
@@ -75,6 +76,7 @@ function prepend(id: string) {
 beforeEach(() => {
   hooks.refs = [];
   scene.mode = null;
+  scene.off = true;
   list = new List();
   vi.clearAllMocks();
 });
@@ -90,13 +92,16 @@ it('reads no list or row rect on membership changes while motion is off', () => 
 });
 
 it('discards old tops while off and starts fresh when motion returns', () => {
+  scene.off = false;
   scene.mode = 'lively';
   render();
+  scene.off = true;
   scene.mode = null;
   prepend('off');
   render();
   motion.slide.mockClear();
   motion.arrive.mockClear();
+  scene.off = false;
   scene.mode = 'lively';
   prepend('on');
   render();
@@ -116,6 +121,7 @@ it('discards old tops while off and starts fresh when motion returns', () => {
 });
 
 it('still slides from the previous tops and arrives with motion on', () => {
+  scene.off = false;
   scene.mode = 'lively';
   render();
   prepend('new');
@@ -137,6 +143,7 @@ it('still slides from the previous tops and arrives with motion on', () => {
 });
 
 it('still sends Calm membership changes through the slide path and settles the new row', () => {
+  scene.off = false;
   scene.mode = 'calm';
   render();
   prepend('new');
@@ -151,4 +158,24 @@ it('still sends Calm membership changes through the slide path and settles the n
   );
   expect(motion.settle).toHaveBeenCalledWith(list.rows[0]);
   expect(motion.arrive).not.toHaveBeenCalled();
+});
+
+
+it('keeps a Lively baseline through a transient null that ends without a render', () => {
+  scene.off = false;
+  scene.mode = null;
+  render();
+  expect(motion.slide).not.toHaveBeenCalled();
+  scene.mode = 'lively';
+  prepend('ready');
+  render();
+  expect(motion.slide).toHaveBeenCalledWith(
+    list,
+    'data-structure-row',
+    new Map([
+      ['a', 20],
+      ['b', 40],
+    ]),
+  );
+  expect(motion.arrive).toHaveBeenCalledOnce();
 });
