@@ -1,9 +1,10 @@
-import type { Session, WebContents } from 'electron';
+import { BrowserWindow, type Session, type WebContents } from 'electron';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type * as Switches from '../switches';
 import {
+  aloneInItsPage,
   applyStreamSessionSecurity,
   createProgramWindow,
   isStreamPage,
@@ -48,8 +49,13 @@ vi.mock('../switches', async (actual) => ({
   ...(await actual<typeof Switches>()),
   packaged: () => run.packaged,
 }));
+// S28 B: a grant to the Program page that names no device waits for its capture on a timer; rows here move time.
+beforeEach(() => {
+  vi.useFakeTimers();
+});
 afterEach(() => {
   run.packaged = false;
+  vi.useRealTimers();
 });
 
 describe('the stream session’s permissions', () => {
@@ -167,7 +173,10 @@ it('routes microphone permission to the sound renderer in the original stream se
   } as unknown as Session;
   const url = 'file:///generated/stream-sound.html';
   const pictureUrl = 'file:///generated/stream.html';
-  const picture = { getURL: () => pictureUrl } as WebContents,
+  // Alone in its window, as Drashti's stream page always is (S28 2b).
+  const pictureFrame = { parent: null, url: pictureUrl, framesInSubtree: [] as unknown[] };
+  pictureFrame.framesInSubtree.push(pictureFrame);
+  const picture = { getURL: () => pictureUrl, mainFrame: pictureFrame } as unknown as WebContents,
     sound = { getURL: () => url } as WebContents;
   const rules = {
     isProgram: (contents: WebContents | null) => contents === picture,
@@ -279,4 +288,230 @@ it('routes microphone permission to the sound renderer in the original stream se
   const capture = vi.fn();
   handlers.display({ frame: { parent: null, url } }, capture);
   expect(capture).toHaveBeenCalledWith({});
+});
+
+describe('the Program page’s media is refused while it has a frame of its own (S28 2b, lead 21:57)', () => {
+  /** A page whose main frame holds `frames` frames, itself counted. */
+  const withFrames = (url: string, frames: number) => {
+    const main = { parent: null, url, framesInSubtree: [] as unknown[] };
+    main.framesInSubtree.push(main);
+    for (let i = 1; i < frames; i++) main.framesInSubtree.push({ parent: main, url: 'about:blank' });
+    return { contents: { getURL: () => url, mainFrame: main } as unknown as WebContents, main };
+  };
+
+  it('a page whose only frame is its own is alone; one with any other frame is not', () => {
+    expect(aloneInItsPage(withFrames('file:///generated/stream.html', 1).contents)).toBe(true);
+    for (const frames of [2, 3, 8])
+      expect(
+        aloneInItsPage(withFrames('file:///generated/stream.html', frames).contents),
+        `${frames} frames`,
+      ).toBe(false);
+  });
+
+  it('with a frame of its own, the Program page is refused its camera, its own picture and the capture; the sound page is not affected', () => {
+    const handlers: {
+      request?: (
+        contents: WebContents,
+        permission: string,
+        answer: (allowed: boolean) => void,
+        details: { requestingUrl: string; mediaTypes: string[]; isMainFrame: boolean },
+      ) => void;
+      display?: (request: { frame: unknown }, answer: (grant: object) => void) => void;
+    } = {};
+    const session = {
+      setPermissionRequestHandler: (next: NonNullable<typeof handlers.request>) => {
+        handlers.request = next;
+      },
+      setPermissionCheckHandler: vi.fn(),
+      setDisplayMediaRequestHandler: (next: NonNullable<typeof handlers.display>) => {
+        handlers.display = next;
+      },
+    } as unknown as Session;
+    const pictureUrl = 'file:///generated/stream.html';
+    const soundUrl = 'file:///generated/stream-sound.html';
+    const alone = withFrames(pictureUrl, 1);
+    const framed = withFrames(pictureUrl, 2);
+    const sound = withFrames(soundUrl, 2);
+    const programs = new Set([alone.contents, framed.contents]);
+    applyStreamSessionSecurity(session, {
+      isProgram: (contents) => contents !== null && programs.has(contents),
+      isSound: (contents) => contents === sound.contents,
+      isOwnPage: (href) => href === pictureUrl || href === soundUrl,
+    });
+    if (!handlers.request || !handlers.display)
+      throw new Error('The stream session did not install its rules');
+    const ask = (page: { contents: WebContents }, url: string, mediaTypes: string[]) => {
+      const answer = vi.fn();
+      handlers.request?.(page.contents, 'media', answer, {
+        requestingUrl: url,
+        mediaTypes,
+        isMainFrame: true,
+      });
+      return answer.mock.calls[0]?.[0] as unknown;
+    };
+    expect(ask(alone, pictureUrl, ['video']), 'alone: its camera').toBe(true);
+    expect(ask(alone, pictureUrl, []), 'alone: its own picture').toBe(true);
+    expect(ask(framed, pictureUrl, ['video']), 'with a frame: no camera').toBe(false);
+    expect(ask(framed, pictureUrl, []), 'with a frame: no picture asked as a device or its own').toBe(false);
+    expect(ask(sound, soundUrl, ['audio']), 'the sound page keeps its microphone').toBe(true);
+    // The display handler finds the Program window by its main frame.
+    const windows = BrowserWindow as unknown as { getAllWindows?: () => unknown[] };
+    windows.getAllWindows = () => [alone, framed].map((page) => ({ webContents: page.contents }));
+    try {
+      const capture = (page: { main: unknown }) => {
+        const answer = vi.fn();
+        handlers.display?.({ frame: page.main }, answer);
+        return answer.mock.calls[0]?.[0] as unknown;
+      };
+      expect(capture(alone), 'alone: its own capture').toEqual({ video: alone.main });
+      expect(capture(framed), 'with a frame: none').toEqual({});
+    } finally {
+      delete windows.getAllWindows;
+    }
+  });
+});
+
+describe('a grant to the Program page that names no device is owed the page’s own capture (S28 B, lead 21:47)', () => {
+  const pictureUrl = 'file:///generated/stream.html';
+  const LINE = 'Stream capture asked as a device: the stream page started again (S28)';
+  const CLOSED =
+    'Stream capture asked as a device: the stream page had already closed, so nothing was started again (S28)';
+  /** A Program page whose main frame holds `frames` frames, itself counted; it can start again, or be closed. */
+  const programPage = (frames = 1, closed = false) => {
+    const main = { parent: null, url: pictureUrl, framesInSubtree: [] as unknown[] };
+    main.framesInSubtree.push(main);
+    for (let i = 1; i < frames; i++) main.framesInSubtree.push({ parent: main, url: 'about:blank' });
+    const reload = vi.fn();
+    const contents = {
+      getURL: () => pictureUrl,
+      mainFrame: main,
+      isDestroyed: () => closed,
+      reload,
+    } as unknown as WebContents;
+    return { contents, main, reload };
+  };
+  type Page = ReturnType<typeof programPage>;
+  const windows = BrowserWindow as unknown as { getAllWindows?: () => unknown[] };
+  afterEach(() => {
+    delete windows.getAllWindows;
+  });
+
+  function stand(pages: Page[]) {
+    const handlers: {
+      request?: (
+        contents: WebContents,
+        permission: string,
+        answer: (allowed: boolean) => void,
+        details: { requestingUrl: string; mediaTypes: string[]; isMainFrame: boolean },
+      ) => void;
+      display?: (request: { frame: unknown }, answer: (grant: object) => void) => void;
+    } = {};
+    const session = {
+      setPermissionRequestHandler: (next: NonNullable<typeof handlers.request>) => {
+        handlers.request = next;
+      },
+      setPermissionCheckHandler: vi.fn(),
+      setDisplayMediaRequestHandler: (next: NonNullable<typeof handlers.display>) => {
+        handlers.display = next;
+      },
+    } as unknown as Session;
+    const lines: string[] = [];
+    const kept: string[] = [];
+    const programs = new Set(pages.map((page) => page.contents));
+    applyStreamSessionSecurity(session, {
+      isProgram: (contents) => contents !== null && programs.has(contents),
+      isOwnPage: (href) => href === pictureUrl,
+      log: (line) => {
+        lines.push(line);
+      },
+      logCapture: (line) => {
+        kept.push(line);
+      },
+    });
+    windows.getAllWindows = () => pages.map((page) => ({ webContents: page.contents }));
+    return {
+      ask(page: Page, mediaTypes: string[]) {
+        const answer = vi.fn();
+        handlers.request?.(page.contents, 'media', answer, {
+          requestingUrl: pictureUrl,
+          mediaTypes,
+          isMainFrame: true,
+        });
+        return answer.mock.calls[0]?.[0] as unknown;
+      },
+      capture(frame: unknown) {
+        const answer = vi.fn();
+        handlers.display?.({ frame }, answer);
+        return answer.mock.calls[0]?.[0] as unknown;
+      },
+      /** How many times the line was logged, in the permission log and in the log kept always. */
+      startedAgain: () => [lines, kept].map((all) => all.filter((line) => line === LINE).length),
+      /** How many times the closed page's line was logged, in the same two logs. */
+      alreadyClosed: () => [lines, kept].map((all) => all.filter((line) => line === CLOSED).length),
+    };
+  }
+
+  it('a grant no capture of its own picture follows within 500 ms: the page starts again once, and the line is logged', () => {
+    const page = programPage();
+    const s = stand([page]);
+    expect(s.ask(page, []), 'its own picture, asked').toBe(true);
+    vi.advanceTimersByTime(499);
+    expect(page.reload, 'not before the 500 ms are up').not.toHaveBeenCalled();
+    expect(s.startedAgain()).toEqual([0, 0]);
+    vi.advanceTimersByTime(1);
+    expect(page.reload, 'the page starts again at 500 ms').toHaveBeenCalledOnce();
+    expect(s.startedAgain(), 'the line, in both logs').toEqual([1, 1]);
+    expect(s.alreadyClosed(), 'not the closed page’s line').toEqual([0, 0]);
+    vi.advanceTimersByTime(10_000);
+    expect(page.reload, 'once').toHaveBeenCalledOnce();
+    expect(s.startedAgain()).toEqual([1, 1]);
+  });
+
+  it('the page’s own capture within the window: nothing more, each time; its camera is owed nothing', () => {
+    const page = programPage();
+    const s = stand([page]);
+    expect(s.ask(page, ['video']), 'its camera').toBe(true);
+    for (const time of ['first', 'second']) {
+      expect(s.ask(page, []), `its own picture, asked (${time})`).toBe(true);
+      vi.advanceTimersByTime(400);
+      expect(s.capture(page.main), `its own capture (${time})`).toEqual({ video: page.main });
+    }
+    vi.advanceTimersByTime(10_000);
+    expect(page.reload, 'the page goes on').not.toHaveBeenCalled();
+    expect(s.startedAgain()).toEqual([0, 0]);
+  });
+
+  it('a capture pays only its own page’s grant, and only one: another page’s capture or a frame of its own pays nothing', () => {
+    const first = programPage();
+    const second = programPage();
+    const s = stand([first, second]);
+    expect(s.ask(first, [])).toBe(true);
+    expect(s.capture(second.main), 'the other page’s own capture').toEqual({ video: second.main });
+    expect(s.capture({ parent: first.main, url: pictureUrl }), 'a frame inside the page').toEqual({});
+    vi.advanceTimersByTime(500);
+    expect(first.reload, 'its grant is still owed: it starts again').toHaveBeenCalledOnce();
+    expect(second.reload, 'the other page goes on').not.toHaveBeenCalled();
+    expect(s.ask(second, [])).toBe(true);
+    expect(s.ask(second, [])).toBe(true);
+    expect(s.capture(second.main)).toEqual({ video: second.main });
+    vi.advanceTimersByTime(500);
+    expect(second.reload, 'two grants, one capture: it starts again').toHaveBeenCalledOnce();
+    expect(first.reload).toHaveBeenCalledOnce();
+    expect(s.startedAgain()).toEqual([2, 2]);
+  });
+
+  it('a refused grant is owed nothing, and a page already closed is not started again: its own line says so, never the started-again one', () => {
+    const framed = programPage(2);
+    const closed = programPage(1, true);
+    const s = stand([framed, closed]);
+    expect(s.ask(framed, []), 'with a frame of its own (2b)').toBe(false);
+    vi.advanceTimersByTime(10_000);
+    expect(framed.reload).not.toHaveBeenCalled();
+    expect(s.startedAgain()).toEqual([0, 0]);
+    expect(s.ask(closed, [])).toBe(true);
+    vi.advanceTimersByTime(500);
+    expect(closed.reload, 'a closed page is not reloaded').not.toHaveBeenCalled();
+    expect(s.startedAgain(), 'never said to have started again').toEqual([0, 0]);
+    expect(s.alreadyClosed(), 'its own line, in both logs').toEqual([1, 1]);
+  });
 });

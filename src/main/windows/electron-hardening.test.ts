@@ -1,6 +1,6 @@
 import type { App, BrowserWindow, Session, WebContents, WebFrameMain } from 'electron';
 import { EventEmitter } from 'node:events';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { applySessionSecurity, secureWebContents } from './security';
 import { installElectronHardening } from './electron-hardening';
 import { applyStreamSessionSecurity } from '../stream/program-window';
@@ -19,6 +19,12 @@ const ROOT = 'file:///app/out/renderer/';
 const own = (url: string) => isAppUrl(url, { rendererDir: '/app/out/renderer' });
 const page = (name: string, id = 1) =>
   ({ id, getURL: () => `${ROOT}${name}.html` }) as unknown as WebContents;
+/** A main frame alone in its page, as Drashti's stream page always is (S28 2b: Main reads its framesInSubtree). */
+const aloneFrame = (url: string) => {
+  const frame = { url, parent: null, framesInSubtree: [] as unknown[] };
+  frame.framesInSubtree.push(frame);
+  return frame as unknown as WebFrameMain;
+};
 type RequestHandler = NonNullable<Parameters<Session['setPermissionRequestHandler']>[0]>;
 type CheckHandler = NonNullable<Parameters<Session['setPermissionCheckHandler']>[0]>;
 type CaptureHandler = NonNullable<Parameters<Session['setDisplayMediaRequestHandler']>[0]>;
@@ -76,6 +82,13 @@ function sessionStand() {
 }
 
 describe('E-01: permission decisions bind the app main frame as well as window identity', () => {
+  // S28 B: a self-capture grant waits on a timer for its capture, which these rows do not make.
+  beforeEach(() => {
+    vi.useFakeTimers();
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+  });
   const operator = page('index');
   const audio = page('audio', 2);
   const zoom = page('zoom', 3);
@@ -139,7 +152,7 @@ describe('E-01: permission decisions bind the app main frame as well as window i
 
   function program() {
     const stand = sessionStand();
-    const contents = page('stream');
+    const contents = Object.assign(page('stream'), { mainFrame: aloneFrame(`${ROOT}stream.html`) });
     const sound = page('stream-sound', 11);
     applyStreamSessionSecurity(stand.session, {
       isProgram: (c) => c === contents,
@@ -213,7 +226,7 @@ describe('E-01: Program display capture binds the window and its owned main fram
   });
 
   function programCapture(url = streamUrl, currentUrl = url) {
-    const frame = { url, parent: null } as unknown as WebFrameMain;
+    const frame = aloneFrame(url);
     const contents = { id: 1, getURL: () => currentUrl, mainFrame: frame } as unknown as WebContents;
     getAllWindows.mockReturnValue([{ webContents: contents } as BrowserWindow]);
     const stand = sessionStand();
