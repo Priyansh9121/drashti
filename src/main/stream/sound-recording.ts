@@ -414,7 +414,7 @@ export class SoundRecording {
   private async checkDisk(session: Session, first: boolean): Promise<void> {
     const free = await this.options.freeBytes(session.folder);
     if (free !== null && free <= this.options.keepFree) {
-      const gb = (free / 1024 ** 3).toFixed(1);
+      const gb = (Math.floor((Math.max(0, free) * 10) / 1024 ** 3) / 10).toFixed(1);
       void this.stop(
         `Sound recording stopped: only ${gb} GB is free on that disk, and Drashti keeps 2 GB free.`,
       );
