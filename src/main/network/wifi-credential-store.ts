@@ -26,6 +26,8 @@ const unlink = (file: string) => throughLockLater(() => unlinkOnce(file));
 /** A sibling of the library, never within Media, backups, reports, the network previews or export collections. */
 export const WIFI_PRIVATE_DIR = 'wifi-join-private';
 const RECORD = 'details.json';
+/** The most bytes a record may hold: a sealed one is far smaller. */
+const RECORD_MOST = 4096;
 const FAILED =
   'The Wi-Fi details could not be read or saved privately on this computer. You can forget them and try again.';
 export const NO_SECURE_WIFI_STORAGE =
@@ -108,16 +110,28 @@ export class WifiCredentialStore {
         if (missing(error)) return { ok: true, details: null };
         throw error;
       }
-      if (!info.isFile() || info.isSymbolicLink() || info.size > 4096) throw new Error(FAILED);
+      if (!info.isFile() || info.isSymbolicLink() || info.size > RECORD_MOST) throw new Error(FAILED);
       if (!this.secure()) return { ok: false, message: NO_SECURE_WIFI_STORAGE };
-      if (process.platform !== 'win32') await chmod(file, 0o600);
       const handle = await open(
         file,
         constants.O_RDONLY | (process.platform === 'win32' ? 0 : constants.O_NOFOLLOW),
       );
       let raw: unknown;
       try {
-        raw = JSON.parse(await handle.readFile('utf8'));
+        // The file opened decides, not the name looked at above (sec27c NIT-1): its own type and size, its mode
+        // changed through it, and no more than a record's bytes read from it.
+        const opened = await handle.stat();
+        if (!opened.isFile() || opened.size > RECORD_MOST) throw new Error(FAILED);
+        if (process.platform !== 'win32') await handle.chmod(0o600);
+        const bytes = Buffer.alloc(RECORD_MOST + 1);
+        let length = 0;
+        let got = 0;
+        do {
+          ({ bytesRead: got } = await handle.read(bytes, length, bytes.length - length, length));
+          length += got;
+        } while (got > 0 && length < bytes.length);
+        if (length > RECORD_MOST) throw new Error(FAILED);
+        raw = JSON.parse(bytes.toString('utf8', 0, length));
       } finally {
         await handle.close();
       }
