@@ -8,6 +8,7 @@ import {
   easing,
   leave,
   motionTargetSafe,
+  motionOff,
   rowTops,
   settleRow,
   slideRows,
@@ -152,8 +153,7 @@ export function useListMotion(
       previous.current = null;
       return;
     }
-    const move = newMotionNow();
-    if (move === null) {
+    if (motionOff()) {
       previous.current = null;
       return;
     }
@@ -167,7 +167,8 @@ export function useListMotion(
     const at = list.getBoundingClientRect().top;
     const tops = rowTops(list, attribute);
     previous.current = { list, view, ids, order, members: new Set(ids), tops, at, layout };
-    if (!same || before.order === order) return;
+    const move = newMotionNow();
+    if (move === null || !same || before.order === order) return;
     // Measured where the list then lay in the window: as far again as it has moved since.
     const by = at - before.at;
     slideRows(

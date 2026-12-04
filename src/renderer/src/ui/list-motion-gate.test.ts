@@ -160,7 +160,6 @@ it('still sends Calm membership changes through the slide path and settles the n
   expect(motion.arrive).not.toHaveBeenCalled();
 });
 
-
 it('keeps a Lively baseline through a transient null that ends without a render', () => {
   scene.off = false;
   scene.mode = null;
