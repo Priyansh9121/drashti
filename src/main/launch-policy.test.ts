@@ -4,6 +4,7 @@ import { describe, expect, it } from 'vitest';
 import {
   DIAGNOSTICS_SWITCHES,
   enforceLaunchPolicy,
+  givenSwitches,
   type LaunchGuard,
   REFUSED_EXIT_CODE,
   REFUSED_SWITCHES,
@@ -11,6 +12,7 @@ import {
   refusedSwitches,
   refusedText,
   REFUSED_TITLE,
+  startedWith,
 } from './launch-policy';
 
 /** The lead's ruling (alpha.27, reports/n-a27-switches.md §8): refused whenever packaged. */
@@ -173,5 +175,56 @@ describe('ELEC-3: the guard runs first', () => {
       "process.platform === 'win32' ? [['/Remote-Debugging-Port=0', '/Ignore-Certificate-Errors']] : []",
     );
     expect(proof).toContain('for (const given of UNSAFE_FORMS)');
+  });
+});
+
+/*
+ * B10(a) (alpha.27, owner item 15; q:3394, lead 16:1x): the start line in the log names every switch a start was
+ * given, by name only: never a value, never anything else given (a file to open, a path). A name is written only when
+ * it is plain (ASCII letters, digits and '-', at most 64 characters), so a start's arguments cannot write a line of
+ * their own; any other is only counted.
+ */
+describe('B10(a): the start line names the switches given, never a value', () => {
+  const VALUE = ['not', 'logged'].join('-');
+  const said = (argv: readonly string[], platform: NodeJS.Platform = 'darwin') =>
+    startedWith(givenSwitches(['drashti', ...argv], platform));
+
+  it('names each switch given, harmless or refused, once, and never its value', () => {
+    const line = said([`--foo=${VALUE}`, '--bar', '--remote-debugging-port=0', '-disable-gpu', '--foo']);
+    expect(line).toBe('; started with --foo, --bar, --remote-debugging-port, --disable-gpu');
+    expect(line).not.toContain(VALUE);
+    expect(givenSwitches(['drashti', `--foo=${VALUE}`, '--foo'], 'linux')).toEqual({
+      names: ['foo'],
+      others: 0,
+    });
+  });
+
+  it('says when none was given', () => {
+    expect(said([])).toBe('; started with no switches');
+  });
+
+  it('names nothing else a start is given: a file to open, a path, or anything after a lone --', () => {
+    expect(said(['/Volumes/Show/a.pptx', 'a.pptx', '--', '--baz'])).toBe('; started with no switches');
+  });
+
+  it('reads /name as a switch on Windows only, as Chromium does', () => {
+    expect(said(['/Foo=x', 'C:\\Show\\a.pptx', '-bar'], 'win32')).toBe('; started with --Foo, --bar');
+    expect(said(['/Foo=x', '-bar'], 'darwin')).toBe('; started with --bar');
+  });
+
+  it('never writes a name that is not plain (a new line, letters outside ASCII, over 64 characters): only counts it', () => {
+    const forged = `--foo\nDrashti 9.9.9 started=${VALUE}`;
+    const longest = 'b'.repeat(64);
+    const line = said(['--bar', forged, '--café', `--${'a'.repeat(65)}`, `--${longest}`]);
+    expect(line).toBe(`; started with --bar, --${longest} and 3 other switches`);
+    expect(line).not.toMatch(/[\n\r]/u);
+    expect(said([forged])).toBe('; started with 1 other switch');
+  });
+
+  it('is how index.ts’s start line ends (a pin)', () => {
+    const index = readFileSync(join(__dirname, 'index.ts'), 'utf8');
+    expect(index).toMatch(
+      /process\.arch\}\$\{startedWith\(givenSwitches\(process\.argv, process\.platform\)\)\}`,$/mu,
+    );
   });
 });
