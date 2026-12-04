@@ -6,9 +6,9 @@ import { formatBytes } from '../shared/format';
  * Crash files (Sessions 31–36, ROB-6). When any of Drashti's processes crashes, Chromium's crash reporter
  * writes a dump (a minidump) into the data folder's Crashpad folder, and never sends it anywhere
  * (crashReporter's uploadToServer is off). The newest five are kept; older ones are deleted at each start.
- * A dump holds the crashed process's memory, which can hold words from slides, so Save Diagnostics lists
- * the dumps by name, size and time only, and adds the files themselves only when the person saving ticks
- * Include crash files.
+ * A dump holds the crashed process's memory, which can hold anything Drashti had open (slide words, stream
+ * keys, Wi-Fi details), so Save Diagnostics lists the dumps by name, size and time only, and adds the files
+ * themselves only when the person saving ticks Include crash files.
  */
 
 /** How many dumps are kept, the newest. */
@@ -16,11 +16,11 @@ export const KEEP_CRASH_FILES = 5;
 
 /** Save Diagnostics' question, its detail: what the file holds, and what a crash file kept here can hold. */
 export const SAVE_DIAGNOSTICS_DETAIL =
-  'A file for the admin: the versions, the setup, counts, the crash journal and the log, never words from the library. Crash files are kept on this computer too: each holds what a part of Drashti had in memory when it crashed, which can include words from slides.';
+  'A file for the admin: the versions, the setup, counts, the crash journal and the log, never words from the library. Crash files are kept on this computer too: a crash file can hold anything Drashti had open, such as slide words, stream keys or Wi-Fi details.';
 
 /** Diagnostics' line when its crash files were left out, and why. */
 export const CRASH_FILES_NOT_INCLUDED =
-  'Not included: they can hold words from slides. Save Diagnostics again and tick Include crash files to add them.';
+  'Not included: they can hold anything Drashti had open, such as slide words, stream keys or Wi-Fi details. Save Diagnostics again and tick Include crash files to add them.';
 
 /** Said in the log and in Diagnostics when this run keeps no crash files (Drashti running translated). */
 export const CRASH_FILES_NOT_KEPT =

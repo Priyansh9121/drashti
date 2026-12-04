@@ -820,8 +820,8 @@ if (gpuSaidLate)
 
 /**
  * Before Save Diagnostics (Sessions 31–36, ROB-6): with crash files kept, whether they go too, unticked as
- * it opens, since a crash file can hold words from slides; null when the person cancels. With none kept,
- * nothing to ask.
+ * it opens, since a crash file can hold anything Drashti had open (slide words, stream keys, Wi-Fi details);
+ * null when the person cancels. With none kept, nothing to ask.
  */
 async function chooseCrashFiles(): Promise<CrashFilesChoice | null> {
   const files = crashFiles(crashFilesDir);
