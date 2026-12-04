@@ -210,3 +210,30 @@ describe('what a read keeps, wherever the first difference is', () => {
     expect(after.arrangements).toBe(before.arrangements);
   });
 });
+
+/*
+ * U25: a read's own key "__proto__" (JSON.parse makes it a key like any other, as IPC's copy does) stays a key of its
+ * own in what is kept. Set by plain assignment, that key sets the kept object's prototype instead: the key is lost,
+ * and the object's other keys may be read from it.
+ */
+describe('a key named __proto__ (U25)', () => {
+  const read = (json: string): Record<string, unknown> => JSON.parse(json) as Record<string, unknown>;
+  /** Its own __proto__ key's value, and its prototype as any plain object's. */
+  function ownKey(kept: Record<string, unknown>, value: unknown) {
+    expect(Object.getOwnPropertyDescriptor(kept, '__proto__')?.value, 'its own __proto__ key').toEqual(value);
+    expect(Object.getPrototypeOf(kept), 'its prototype').toBe(Object.prototype);
+  }
+
+  it('stays its own key when it changed, first or after another key that changed', () => {
+    ownKey(keepSame(read('{"__proto__":{"a":1},"b":2}'), read('{"__proto__":{"a":2},"b":2}')), { a: 2 });
+    ownKey(keepSame(read('{"b":1,"__proto__":{"a":1}}'), read('{"b":2,"__proto__":{"a":1}}')), { a: 1 });
+  });
+
+  it('stays its own key when it is the same, before a key that changed', () => {
+    ownKey(keepSame(read('{"__proto__":{"a":1},"b":1}'), read('{"__proto__":{"a":1},"b":2}')), { a: 1 });
+  });
+
+  it('stays its own key when the read has fewer keys than before', () => {
+    ownKey(keepSame(read('{"__proto__":{"a":1},"b":2,"c":3}'), read('{"__proto__":{"a":1},"b":2}')), { a: 1 });
+  });
+});
