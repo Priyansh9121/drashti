@@ -56,13 +56,16 @@ class List {
 }
 let list: List;
 function ListRender() {
-  hooks.at = 0;
-  hooks.effects = [];
   useListMotion(
     { current: list as unknown as HTMLElement },
     list.rows.map((row) => row.id),
     'rows',
   );
+}
+function render() {
+  hooks.at = 0;
+  hooks.effects = [];
+  ListRender();
   for (const effect of hooks.effects) effect();
 }
 function prepend(id: string) {
@@ -77,9 +80,9 @@ beforeEach(() => {
 });
 
 it('reads no list or row rect on membership changes while motion is off', () => {
-  ListRender();
+  render();
   prepend('new');
-  ListRender();
+  render();
   expect(list.getBoundingClientRect).not.toHaveBeenCalled();
   for (const row of list.rows) expect(row.getBoundingClientRect).not.toHaveBeenCalled();
   expect(motion.slide).not.toHaveBeenCalled();
@@ -88,19 +91,19 @@ it('reads no list or row rect on membership changes while motion is off', () => 
 
 it('discards old tops while off and starts fresh when motion returns', () => {
   scene.mode = 'lively';
-  ListRender();
+  render();
   scene.mode = null;
   prepend('off');
-  ListRender();
+  render();
   motion.slide.mockClear();
   motion.arrive.mockClear();
   scene.mode = 'lively';
   prepend('on');
-  ListRender();
+  render();
   expect(motion.slide).not.toHaveBeenCalled();
   expect(motion.arrive).not.toHaveBeenCalled();
   prepend('later');
-  ListRender();
+  render();
   expect(motion.slide).toHaveBeenCalledOnce();
   expect(motion.slide.mock.calls[0]?.[2]).toEqual(
     new Map([
@@ -114,9 +117,9 @@ it('discards old tops while off and starts fresh when motion returns', () => {
 
 it('still slides from the previous tops and arrives with motion on', () => {
   scene.mode = 'lively';
-  ListRender();
+  render();
   prepend('new');
-  ListRender();
+  render();
   expect(motion.slide).toHaveBeenCalledWith(
     list,
     'data-structure-row',
@@ -135,9 +138,9 @@ it('still slides from the previous tops and arrives with motion on', () => {
 
 it('still sends Calm membership changes through the slide path and settles the new row', () => {
   scene.mode = 'calm';
-  ListRender();
+  render();
   prepend('new');
-  ListRender();
+  render();
   expect(motion.slide).toHaveBeenCalledWith(
     list,
     'data-structure-row',
