@@ -1,7 +1,6 @@
 import { lstat, readlink } from 'node:fs/promises';
 import { join, posix, resolve, win32 } from 'node:path';
-import { isAutomountPath } from './deck/links';
-import { isNetworkPath } from './media-resolver';
+import { isAutomountPath, isNetworkPath } from './media-resolver';
 
 /*
  * A link is not followed to another computer, even to be refused (sec27c S2b; rmaudit path4 residual-3). realpath
@@ -58,14 +57,24 @@ function partsOf(path: string, platform: NodeJS.Platform = process.platform): Pa
   return { top, names };
 }
 
-/** Where a link's `target` is walked from, the link being in the folder `at`: its top and the names after. */
+/**
+ * Where a link's `target` is walked from, the link being in the folder `at`: its top and the names after, as
+ * the computer reads it (A17 SHOULD-1). Null for one Drashti cannot place: refused as leading away.
+ */
 export function stepTo(
   at: string,
   target: string,
   platform: NodeJS.Platform = process.platform,
-): Parts {
-  const rest = partsOf(target, platform);
-  return { top: rest.top !== '' ? rest.top : at, names: rest.names };
+): Parts | null {
+  if (platform !== 'win32') {
+    // Each name as written: one before ".." may be a link, which realpath follows before it reads the "..".
+    const rest = partsOf(target, platform);
+    return { top: rest.top !== '' ? rest.top : at, names: rest.names };
+  }
+  // A drive-relative target (E:foo) is read from its drive's current folder, which only the process knows.
+  if (/^[a-z]:(?![\\/])/iu.test(target)) return null;
+  // As Windows reads it: from the link's folder, a root-relative one (\x) on the link's drive, ".." as text.
+  return partsOf(win32.resolve(at, target), platform);
 }
 
 /**
@@ -96,8 +105,9 @@ export async function leadsAway(path: string, folder: string): Promise<boolean> 
     }
     // A share named outright: never looked at, even where this system would read the name as a local one (//x).
     if (isNetworkPath(target) && awayFrom(target, folder)) return true;
-    // The target is walked in its turn: from its own top, or from the link's folder.
+    // The target is walked in its turn, as the computer reads it (stepTo); one it cannot place leads away.
     const step = stepTo(at, target);
+    if (step === null) return true;
     at = step.top;
     names.unshift(...step.names);
   }
