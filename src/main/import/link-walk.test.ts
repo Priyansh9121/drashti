@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os';
 import { join, relative, resolve, sep } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { OUTSIDE_IMPORT_FOLDER } from './folder-containment';
-import { awayFrom, leadsAway } from './link-walk';
+import { awayFrom } from './link-walk';
 import { scanPaths } from './scan';
 
 /*
@@ -25,7 +25,7 @@ const seen = vi.hoisted(() => ({
 }));
 
 vi.mock('node:fs/promises', async (importOriginal) => {
-  const real = await importOriginal<typeof import('node:fs/promises')>();
+  const real = await importOriginal<Record<string, unknown>>();
   const follows = new Set(['realpath', 'stat', 'readdir']);
   const refused = (how: string, path: string) =>
     path.split(/[\\/]/u).includes(seen.host) ||
