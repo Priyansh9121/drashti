@@ -205,6 +205,7 @@ describe('a disk that fails while a link downloads (alpha.27 dlerrors; stream sw
    */
   function onAFailingDisk(room: number, code = 'ENOSPC') {
     const feed: { rest?: () => void } = {};
+    let letGoes = 0;
     const headers = new Headers({ 'content-type': 'video/mp4', 'content-length': String(BYTES.length) });
     const get: Get = () =>
       Promise.resolve<Reply>({
@@ -217,7 +218,9 @@ describe('a disk that fails while a link downloads (alpha.27 dlerrors; stream sw
           });
           yield BYTES.subarray(1000);
         },
-        cancel: () => undefined,
+        cancel: () => {
+          letGoes++;
+        },
       });
     const disk = new Writable({
       highWaterMark: room,
@@ -238,8 +241,10 @@ describe('a disk that fails while a link downloads (alpha.27 dlerrors; stream sw
         settled = error;
       },
     );
-    return { disk, feed, settled: () => settled };
+    return { disk, feed, settled: () => settled, letGoes: () => letGoes };
   }
+
+  const turn = () => new Promise<void>((resolve) => setImmediate(resolve));
 
   it('says the disk is full, never an uncaught error, when it fails while a read waits', async () => {
     const d = onAFailingDisk(1024 * 1024);
@@ -254,6 +259,27 @@ describe('a disk that fails while a link downloads (alpha.27 dlerrors; stream sw
     expect(d.settled()).toMatchObject({ code: 'space' });
   });
 
+  /*
+   * And at once (robust27 R27-2): the disk's failure ends the wait for Dropbox's next part, and lets its answer go,
+   * rather than lasting until Dropbox sends more (a stalled answer never does). What happened is read before the
+   * rest is sent, so a download still waiting fails by what it shows, not by a time limit.
+   */
+  it('stops at once, and lets the answer go, when the disk fails while the next part is awaited', async () => {
+    const d = onAFailingDisk(1024 * 1024);
+    await vi.waitFor(() => {
+      expect(d.disk.destroyed).toBe(true);
+    });
+    await turn();
+    await turn();
+    const before = { settled: d.settled(), letGoes: d.letGoes() };
+    // The rest, so a download still waiting (as before robust27 R27-2) settles too.
+    d.feed.rest?.();
+    await vi.waitFor(() => {
+      expect(d.settled()).toBeInstanceOf(LinkError);
+    });
+    expect(before).toMatchObject({ settled: { code: 'space' }, letGoes: 1 });
+  });
+
   it.each([
     ['ENOSPC', 'space'],
     ['EIO', 'short'],
@@ -263,5 +289,43 @@ describe('a disk that fails while a link downloads (alpha.27 dlerrors; stream sw
       expect(d.settled()).toBeInstanceOf(LinkError);
     });
     expect(d.settled()).toMatchObject({ code: said });
+  });
+
+  /*
+   * A guard for robust27 R27-2's read, part by part: a download stopped part way still closes the answer's parts,
+   * as a for-await loop did, and their closing's refusal (a transport's own error) is never left uncaught.
+   */
+  it('closes the answer’s parts when it stops part way, their refusal caught', async () => {
+    let closings = 0;
+    const parts: AsyncIterator<Uint8Array> = {
+      next: () => Promise.resolve({ done: false, value: new Uint8Array(BYTES.subarray(0, 1000)) }),
+      return: () => {
+        closings++;
+        return Promise.reject(new Error('placeholder words: the answer would not close'));
+      },
+    };
+    const headers = new Headers({ 'content-type': 'video/mp4', 'content-length': String(BYTES.length) });
+    const get: Get = () =>
+      Promise.resolve<Reply>({
+        status: 200,
+        header: (name) => headers.get(name),
+        body: () => ({ [Symbol.asyncIterator]: () => parts }),
+        cancel: () => undefined,
+      });
+    const uncaught: unknown[] = [];
+    const hear = (reason: unknown) => {
+      uncaught.push(reason);
+    };
+    process.on('unhandledRejection', hear);
+    try {
+      const part = join(mkdtempSync(join(tmpdir(), 'drashti-dl-')), '.drashti-x.part');
+      await expect(
+        fetchToFile(FILE_LINK, get, options('http://127.0.0.1:9', part, { maxBytes: 500 })),
+      ).rejects.toMatchObject({ code: 'space' });
+      await turn();
+      expect({ closings, uncaught: uncaught.length }).toEqual({ closings: 1, uncaught: 0 });
+    } finally {
+      process.off('unhandledRejection', hear);
+    }
   });
 });
