@@ -2044,6 +2044,30 @@ describe('links closed while the download process works (closeview)', () => {
 });
 
 describe('links closed while a downloaded video is made smaller (closeconvert)', () => {
+  /** What the close leaves: stopped, with no words and nothing listed as not taken (lead 17:33, Q2 a). */
+  const closed = { phase: 'stopped', message: null, waitingFor: null, progress: null, notTaken: [] };
+
+  /** A fitVideo that makes its copy, or says it was stopped, only when the test says. */
+  function heldFit() {
+    const held = { finish: (): void => undefined, stop: (): void => undefined };
+    const fitVideo: LinkServiceDeps['fitVideo'] = (_path, outDir) =>
+      new Promise((resolve) => {
+        held.finish = () => {
+          const copy = join(outDir, 'Placeholder 1080p.mp4');
+          mkdirSync(outDir, { recursive: true });
+          writeFileSync(copy, 'placeholder 1080p copy');
+          resolve({ ok: true, copy });
+        };
+        held.stop = () => resolve({ ok: false, message: 'Stopped: Drashti is quitting.' });
+      });
+    return { held, fitVideo };
+  }
+
+  /** The work folder the smaller copies are made in, as left after the close. */
+  const workLeft = (h: Harness): string[] => {
+    const work = join(h.folder, '..', 'Link downloads');
+    return existsSync(work) ? files(work) : [];
+  };
   it('imports nothing once links close while a downloaded video is made smaller', async () => {
     let finish = (): void => undefined;
     const h = await harness({
@@ -2066,5 +2090,43 @@ describe('links closed while a downloaded video is made smaller (closeconvert)',
     finish();
     await until(() => !['converting', 'importing'].includes(h.service.view().phase)).catch(() => undefined);
     expect(h.imported, 'what was imported after the close').toEqual([]);
+    expect(h.service.view(), 'as the close leaves it').toMatchObject(closed);
+    expect(files(h.folder), 'the download, kept where it was saved').toEqual(['Placeholder clip.mp4']);
+    expect(workLeft(h), 'the smaller copy').toEqual([]);
+  });
+
+  it('imports nothing of a folder once links close while one of its videos is made smaller', async () => {
+    const { held, fitVideo } = heldFit();
+    const h = await harness({ fitVideo });
+    h.service.look('dropbox', FOLDER_LINK);
+    await until(() => h.service.view().phase === 'looked');
+    h.service.download();
+    await until(() => h.service.view().phase === 'converting').catch(() => undefined);
+    expect(h.service.view().phase, 'before the close').toBe('converting');
+    h.service.close();
+    held.finish();
+    await until(() => !['converting', 'importing'].includes(h.service.view().phase)).catch(() => undefined);
+    expect(h.imported, 'what was imported after the close').toEqual([]);
+    expect(h.service.view(), 'as the close leaves it').toMatchObject(closed);
+    expect(files(h.folder), 'the folder, kept where it was saved').toContain(
+      'Placeholder folder/Videos/Placeholder 1080p.mp4',
+    );
+    expect(workLeft(h), 'the smaller copy').toEqual([]);
+  });
+
+  it('lists nothing as not taken when the close also stops the video being made smaller', async () => {
+    const { held, fitVideo } = heldFit();
+    const h = await harness({ fitVideo });
+    h.service.look('dropbox', FILE_LINK);
+    await until(() => h.service.view().phase === 'looked');
+    h.service.download();
+    await until(() => h.service.view().phase === 'converting').catch(() => undefined);
+    expect(h.service.view().phase, 'before the close').toBe('converting');
+    h.service.close();
+    held.stop();
+    await until(() => !['converting', 'importing'].includes(h.service.view().phase)).catch(() => undefined);
+    expect(h.imported, 'what was imported after the close').toEqual([]);
+    expect(h.service.view(), 'as the close leaves it').toMatchObject(closed);
+    expect(files(h.folder), 'the download, kept where it was saved').toEqual(['Placeholder clip.mp4']);
   });
 });
