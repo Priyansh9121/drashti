@@ -8,6 +8,12 @@ import { secureWebPreferences } from '../windows/web-preferences';
 export const STREAM_SOUND_PARTITION = STREAM_PARTITION;
 
 /**
+ * The one line the sound page says for Drashti's log (stream-sound/main.ts). Nothing else it says to its console
+ * goes to the log: a page line could hold a stream's address and key (sec27c SHOULD-5a).
+ */
+const PAGE_LINE = '[program] the stream’s sound capture stopped';
+
+/**
  * Only its own microphone: a request or a check that names no device (`[]`, `null`) is refused (P02). A packaged
  * Drashti's page is its file: page only: the dev server's http: page is refused here too, whatever `own` says (train
  * security pass, NIT1). `isPackaged` is for the tests; Drashti itself asks `packaged()`.
@@ -52,7 +58,7 @@ export function createStreamSoundWindow(log?: (line: string) => void): BrowserWi
     },
   });
   win.webContents.on('console-message', (details) => {
-    if (details.message.startsWith('[program] ')) log?.(details.message.slice(10, 310));
+    if (details.message === PAGE_LINE) log?.(PAGE_LINE.slice('[program] '.length));
   });
   void loadPage(win, 'stream-sound');
   return win;
