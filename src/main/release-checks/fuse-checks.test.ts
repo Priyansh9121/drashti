@@ -84,7 +84,10 @@ describe('a packaged Drashti’s fuses (REL-7)', () => {
   }, 120_000);
 });
 
-/** A stand-in app.asar: the Pickle prefix, then its header (JSON) naming one file and its hash, then the file. */
+/**
+ * A stand-in app.asar: the Pickle prefix, then its header (JSON) naming one file and its hash, then the file. Named
+ * without .asar: these tests run in Electron, whose fs takes a .asar path for an archive to look inside.
+ */
 function standInArchive(hash: string | null): string {
   const integrity =
     hash === null ? {} : { integrity: { algorithm: 'SHA256', hash, blockSize: 4_194_304, blocks: [hash] } };
@@ -96,7 +99,7 @@ function standInArchive(hash: string | null): string {
   prefix.writeUInt32LE(header.length + 8, 4);
   prefix.writeUInt32LE(header.length + 4, 8);
   prefix.writeUInt32LE(header.length, 12);
-  const file = join(mkdtempSync(join(tmpdir(), 'drashti-asar-')), 'app.asar');
+  const file = join(mkdtempSync(join(tmpdir(), 'drashti-asar-')), 'app-archive');
   writeFileSync(file, Buffer.concat([prefix, header, Buffer.from('placeholder')]));
   return file;
 }
