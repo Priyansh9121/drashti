@@ -80,6 +80,23 @@ describe('Wi-Fi details only for the authenticated operator page', () => {
     expect(store.forget).not.toHaveBeenCalled();
   });
 
+  // D7 (the owner's O23 A, 3 Dec 2026): a refused save or forget says "change"; a refused read keeps its words.
+  it('tells another window that only the operator window can change Wi-Fi details, or read them', async () => {
+    operator = false;
+    expect(await invoke(IPC.wifiJoin.read)).toEqual({
+      ok: false,
+      message: 'Only the operator window can read Wi-Fi details.',
+    });
+    expect(await invoke(IPC.wifiJoin.save, details)).toEqual({
+      ok: false,
+      message: 'Only the operator window can change Wi-Fi details.',
+    });
+    expect(await invoke(IPC.wifiJoin.forget)).toEqual({
+      ok: false,
+      message: 'Only the operator window can change Wi-Fi details.',
+    });
+  });
+
   it('validates IPC arguments before they reach the store', async () => {
     expect(await invoke(IPC.wifiJoin.save, { ...details, hidden: 'false' })).toMatchObject({ ok: false });
     expect(store.save).not.toHaveBeenCalled();
@@ -170,7 +187,7 @@ describe('a Wi-Fi Save or Forget asked again when its turn comes (sec27c SHOULD-
       await reading;
       const answer = await saving;
       expect(await kept(), 'nothing kept').toBeNull();
-      expect(answer).toEqual({ ok: false, message: 'Only the operator window can read Wi-Fi details.' });
+      expect(answer).toEqual({ ok: false, message: 'Only the operator window can change Wi-Fi details.' });
     } finally {
       rmSync(root, { recursive: true, force: true });
     }
@@ -219,7 +236,7 @@ describe('a Wi-Fi Save or Forget asked again when its turn comes (sec27c SHOULD-
       await reading;
       const answer = await forgetting;
       expect(await kept(), 'the details are still kept').toEqual(details);
-      expect(answer).toEqual({ ok: false, message: 'Only the operator window can read Wi-Fi details.' });
+      expect(answer).toEqual({ ok: false, message: 'Only the operator window can change Wi-Fi details.' });
     } finally {
       rmSync(root, { recursive: true, force: true });
     }
@@ -287,7 +304,7 @@ describe('a Wi-Fi Save or Forget asked again when its turn comes (sec27c SHOULD-
       await reading;
       const answer = await saving;
       expect(await kept(), 'nothing kept').toBeNull();
-      expect(answer).toEqual({ ok: false, message: 'Only the operator window can read Wi-Fi details.' });
+      expect(answer).toEqual({ ok: false, message: 'Only the operator window can change Wi-Fi details.' });
     } finally {
       rmSync(root, { recursive: true, force: true });
     }
@@ -303,7 +320,7 @@ describe('a Wi-Fi Save or Forget asked again when its turn comes (sec27c SHOULD-
       await reading;
       const answer = await forgetting;
       expect(await kept(), 'the details are still kept').toEqual(details);
-      expect(answer).toEqual({ ok: false, message: 'Only the operator window can read Wi-Fi details.' });
+      expect(answer).toEqual({ ok: false, message: 'Only the operator window can change Wi-Fi details.' });
     } finally {
       rmSync(root, { recursive: true, force: true });
     }
