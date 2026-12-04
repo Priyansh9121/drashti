@@ -1234,6 +1234,35 @@ describe.skipIf(!ffmpegHere(FFMPEG))('YouTube (Session 25c), with the fake yt-dl
     expect(files(h.folder)).toEqual(['Placeholder video.mp4']);
   });
 
+  it('keeps no file under the video’s name, and says nothing, when links close while it is marked (partclose)', async () => {
+    let release = (): void => undefined;
+    const marked: string[] = [];
+    const h = await youtube(
+      {},
+      {
+        markFromInternet: (file) => {
+          marked.push(file);
+          return new Promise((resolve) => {
+            release = () => resolve(true);
+          });
+        },
+      },
+    );
+    h.service.look('youtube', LINK);
+    await until(() => h.service.view().phase === 'looked');
+    expect(h.service.download({ type: 'mp4', height: 1080 }).ok).toBe(true);
+    await until(() => marked.length === 1 || h.service.view().phase === 'done', 30_000).catch(
+      () => undefined,
+    );
+    expect(marked, 'the video is marked').toHaveLength(1);
+    h.service.close();
+    release();
+    await until(() => readdirSync(h.folder).length === 0).catch(() => undefined);
+    expect(readdirSync(h.folder), 'the downloads folder').toEqual([]);
+    expect(h.views.filter((view) => view.phase === 'failed')).toEqual([]);
+    expect(h.imported).toEqual([]);
+  });
+
   it('logs the kind, the sizes and the outcome only: never the link, the id, the title or a file name', async () => {
     const h = await youtube({ title: 'Placeholder secret title' });
     h.service.look('youtube', LINK);
@@ -1620,7 +1649,9 @@ describe('a download Drashti closes while its file is marked (partclose)', () =>
   };
 
   /** A file link downloaded to its .part, whose mark waits until `release`. */
-  async function markWaits(): Promise<{ h: Harness; part: string; release: () => void }> {
+  async function markWaits(
+    before: (h: Harness) => void = () => undefined,
+  ): Promise<{ h: Harness; part: string; release: () => void }> {
     let release = (): void => undefined;
     const marked: string[] = [];
     const h = await harness({
@@ -1631,6 +1662,7 @@ describe('a download Drashti closes while its file is marked (partclose)', () =>
         });
       },
     });
+    before(h);
     h.service.look('dropbox', FILE_LINK);
     await until(() => h.service.view().phase === 'looked');
     h.service.download();
@@ -1651,6 +1683,7 @@ describe('a download Drashti closes while its file is marked (partclose)', () =>
     expect(h.imported).toEqual([]);
     expect(h.views.filter((view) => view.phase === 'failed')).toEqual([]);
     expect(recorded(h.record, part), 'the .part in the record once its mark has settled').toBe(false);
+    expect(existsSync(h.record), 'the record, once nothing is left in it').toBe(false);
   });
 
   it('says nothing, and leaves no file under the download’s name, when the .part is not made anew', async () => {
@@ -1719,6 +1752,50 @@ describe('a download Drashti closes while its file is marked (partclose)', () =>
     expect(existsSync(zip), 'the zip the mark made anew').toBe(false);
     expect(recorded(h.record, zip), 'the zip in the record once its mark has settled').toBe(false);
     expect(readdirSync(h.folder)).toEqual([]);
+  });
+
+  it('never touches a file the operator already had under the download’s name', async () => {
+    const own = 'the operator’s own placeholder clip';
+    const { h, part, release } = await markWaits((h) => {
+      writeFileSync(join(h.folder, 'Placeholder clip.mp4'), own);
+    });
+    h.service.close();
+    release();
+    await until(() => readdirSync(h.folder).length === 1 && !recorded(h.record, part)).catch(() => undefined);
+    expect(readdirSync(h.folder), 'the downloads folder').toEqual(['Placeholder clip.mp4']);
+    expect(readFileSync(join(h.folder, 'Placeholder clip.mp4'), 'utf8')).toBe(own);
+    expect(h.imported).toEqual([]);
+  });
+
+  it('keeps a folder’s zip in the record through a stop and then a quit while it is marked', async () => {
+    let release = (): void => undefined;
+    const marked: string[] = [];
+    const h = await harness({
+      markFromInternet: (file) => {
+        marked.push(file);
+        return new Promise((resolve) => {
+          release = () => resolve(true);
+        });
+      },
+    });
+    try {
+      h.service.look('dropbox', FOLDER_LINK);
+      await until(() => h.service.view().phase === 'looked');
+      h.service.download();
+      await until(() => marked.length === 1 || h.service.view().phase === 'done').catch(() => undefined);
+      expect(marked, 'the zip is marked').toHaveLength(1);
+      const zip = marked[0] ?? '';
+      expect(h.service.stop().ok).toBe(true);
+      await until(() => !existsSync(zip));
+      h.service.close();
+      expect(recorded(h.record, zip), 'the zip in the record after the stop and the quit').toBe(true);
+      // The quit's process ends before the mark is written; on NTFS that write made the file anew (empty).
+      writeFileSync(zip, '');
+      await harness({ record: h.record });
+      expect(existsSync(zip), 'the zip made anew, after the next start').toBe(false);
+    } finally {
+      release();
+    }
   });
 
   it('saves a later download as before once links were closed (the access stop keeps Drashti running)', async () => {
