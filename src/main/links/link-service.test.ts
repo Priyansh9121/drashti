@@ -2001,4 +2001,43 @@ describe('links closed while the download process works (closeview)', () => {
     await until(() => h.service.view().phase !== 'importing').catch(() => undefined);
     expect(h.service.view()).toMatchObject(stopped);
   });
+
+  it('sends nothing of a folder’s zip to a new look once links close while the zip is marked', async () => {
+    const { workers, spawn } = controlledWorkers();
+    let release = (): void => undefined;
+    const marked: string[] = [];
+    const h = await harness({
+      spawn,
+      markFromInternet: (file) => {
+        marked.push(file);
+        return new Promise((resolve) => {
+          release = () => resolve(true);
+        });
+      },
+    });
+    /** Whether the record of part-files names `path`. */
+    const listed = (path: string): boolean => {
+      try {
+        return (JSON.parse(readFileSync(h.record, 'utf8')) as unknown[]).includes(path);
+      } catch {
+        return false;
+      }
+    };
+    expect(h.service.start(FOLDER_LINK, false, false).ok).toBe(true);
+    workers[0]?.send({ type: 'looked', name: 'Placeholder folder', size: ZIP.length, zip: true });
+    await until(() => workers[1]?.messages.some((message) => message.type === 'download') === true);
+    const job = workers[1]?.messages.find((message) => message.type === 'download');
+    if (!job) throw new Error('The automatic download did not start');
+    writeFileSync(job.part, ZIP);
+    workers[1]?.send({ type: 'downloaded', name: 'Placeholder folder.zip', bytes: ZIP.length, zip: true });
+    await until(() => marked.length === 1);
+    h.service.close();
+    expect(h.service.look('dropbox', FILE_LINK).ok, 'a new look').toBe(true);
+    expect(workers, 'the new look’s download process').toHaveLength(3);
+    release();
+    const unpacked = () => workers[2]?.messages.some((message) => message.type === 'unpack') === true;
+    await until(() => unpacked() || !listed(job.part)).catch(() => undefined);
+    expect(unpacked(), 'the closed download’s zip, sent to the new look’s process').toBe(false);
+    expect(h.service.view().phase, 'the new look').toBe('looking');
+  });
 });
