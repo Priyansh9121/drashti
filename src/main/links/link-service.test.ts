@@ -1608,3 +1608,102 @@ describe('a folder link’s zip marked as from the internet (U19)', () => {
     expect(readdirSync(h.folder)).toEqual([]);
   });
 });
+
+describe('a download Drashti closes while its file is marked (partclose)', () => {
+  /** Whether the record of part-files names `path` (none at all names nothing). */
+  const recorded = (record: string, path: string): boolean => {
+    try {
+      return (JSON.parse(readFileSync(record, 'utf8')) as unknown[]).includes(path);
+    } catch {
+      return false;
+    }
+  };
+
+  /** A file link downloaded to its .part, whose mark waits until `release`. */
+  async function markWaits(): Promise<{ h: Harness; part: string; release: () => void }> {
+    let release = (): void => undefined;
+    const marked: string[] = [];
+    const h = await harness({
+      markFromInternet: (file) => {
+        marked.push(file);
+        return new Promise((resolve) => {
+          release = () => resolve(true);
+        });
+      },
+    });
+    h.service.look('dropbox', FILE_LINK);
+    await until(() => h.service.view().phase === 'looked');
+    h.service.download();
+    await until(() => marked.length === 1 || h.service.view().phase === 'done').catch(() => undefined);
+    expect(marked, 'the .part is marked').toHaveLength(1);
+    return { h, part: marked[0] ?? '', release: () => release() };
+  }
+
+  it('keeps nothing under the download’s name, and imports nothing, when the mark makes the .part anew', async () => {
+    const { h, part, release } = await markWaits();
+    h.service.close();
+    expect(existsSync(part), 'the .part, removed at the close').toBe(false);
+    // On NTFS, writing the mark's stream on a file removed meanwhile makes the file anew (empty).
+    writeFileSync(part, '');
+    release();
+    await until(() => readdirSync(h.folder).length === 0 && !recorded(h.record, part)).catch(() => undefined);
+    expect(readdirSync(h.folder), 'the downloads folder').toEqual([]);
+    expect(h.imported).toEqual([]);
+    expect(h.views.filter((view) => view.phase === 'failed')).toEqual([]);
+    expect(recorded(h.record, part), 'the .part in the record once its mark has settled').toBe(false);
+  });
+
+  it('says nothing, and leaves no file under the download’s name, when the .part is not made anew', async () => {
+    const { h, part, release } = await markWaits();
+    h.service.close();
+    release();
+    await until(() => readdirSync(h.folder).length === 0 && !recorded(h.record, part)).catch(() => undefined);
+    expect(readdirSync(h.folder), 'the downloads folder').toEqual([]);
+    expect(h.views.filter((view) => view.phase === 'failed')).toEqual([]);
+    expect(h.imported).toEqual([]);
+  });
+
+  it('keeps the .part in the record through a quit while it is marked: the next start removes one made anew', async () => {
+    const { h, part, release } = await markWaits();
+    try {
+      h.service.close();
+      expect(recorded(h.record, part), 'the .part in the record after the quit').toBe(true);
+      // The quit's process ends before the mark is written; on NTFS that write made the file anew (empty).
+      writeFileSync(part, '');
+      await harness({ record: h.record });
+      expect(existsSync(part), 'the .part made anew, after the next start').toBe(false);
+    } finally {
+      release();
+    }
+  });
+
+  it('keeps no record of a folder’s zip whose mark had settled before the quit', async () => {
+    const { workers, spawn } = controlledWorkers();
+    const h = await harness({ spawn, markFromInternet: () => Promise.resolve(true) });
+    expect(h.service.start(FOLDER_LINK, false, false).ok).toBe(true);
+    workers[0]?.send({ type: 'looked', name: 'Placeholder folder', size: ZIP.length, zip: true });
+    await until(() => workers[1]?.messages.some((message) => message.type === 'download') === true);
+    const job = workers[1]?.messages.find((message) => message.type === 'download');
+    if (!job) throw new Error('The automatic download did not start');
+    writeFileSync(job.part, ZIP);
+    workers[1]?.send({ type: 'downloaded', name: 'Placeholder folder.zip', bytes: ZIP.length, zip: true });
+    await until(() => workers[1]?.messages.some((message) => message.type === 'unpack') === true);
+    h.service.close();
+    expect(existsSync(job.part), 'the zip, removed at the quit').toBe(false);
+    expect(existsSync(h.record), 'the record after the quit').toBe(false);
+  });
+
+  it('saves a later download as before once links were closed (the access stop keeps Drashti running)', async () => {
+    const h = await harness();
+    h.service.close();
+    h.service.look('dropbox', FILE_LINK);
+    await until(() => h.service.view().phase === 'looked');
+    expect(h.service.download().ok).toBe(true);
+    await until(() => h.service.view().phase === 'done' || h.service.view().phase === 'failed').catch(
+      () => undefined,
+    );
+    expect(h.service.view().phase).toBe('done');
+    expect(files(h.folder)).toEqual(['Placeholder clip.mp4']);
+    expect(h.imported).toEqual([[join(h.folder, 'Placeholder clip.mp4')]]);
+  });
+});
