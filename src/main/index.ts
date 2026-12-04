@@ -132,6 +132,7 @@ import { LookRepo } from './db/looks';
 import { LookService } from './looks/look-service';
 import { StageLayoutRepo } from './db/stage-layouts';
 import { StageLayoutService } from './stage/stage-layout-service';
+import { givenSwitches, startedWith } from './launch-policy';
 import { anyTestSwitch, packaged, sw, swMs, swOn } from './switches';
 import { readTestWav, streamTestSoundFile } from './stream-test-sound';
 import { scheduleClock } from './schedule-clock';
@@ -647,7 +648,7 @@ const testLogCopy = packaged() ? undefined : sw('DRASHTI_TEST_LOG_COPY');
 if (testLogCopy) startLogCopy(testLogCopy);
 log.info(phaseLine('the main process running'));
 log.info(
-  `Drashti ${app.getVersion()} (Electron ${process.versions.electron}, Chrome ${process.versions.chrome}, Node ${process.versions.node}) on ${process.platform} ${osRelease()} ${process.arch}`,
+  `Drashti ${app.getVersion()} (Electron ${process.versions.electron}, Chrome ${process.versions.chrome}, Node ${process.versions.node}) on ${process.platform} ${osRelease()} ${process.arch}${startedWith(givenSwitches(process.argv, process.platform))}`,
 );
 /** Drashti is quitting: windows and processes going now are no problem (the crash journal). */
 let quitting = false;

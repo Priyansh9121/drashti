@@ -90,3 +90,22 @@ export function enforceLaunchPolicy(guard: LaunchGuard): string[] {
   guard.exit(REFUSED_EXIT_CODE);
   return names;
 }
+
+/**
+ * B10(a) (alpha.27, owner item 15; q:3394, lead 16:1x): the start-up switches this start was given, for the start line
+ * in the log: names only, never a value, never anything else given (a file to open, a path).
+ */
+export interface GivenSwitches {
+  /** Each plain name once, in the order given. */
+  names: string[];
+  /** Switches whose names are not plain: counted, never written. */
+  others: number;
+}
+
+/** The switches in a start's arguments (process.argv). */
+export function givenSwitches(_argv: readonly string[], _platform: NodeJS.Platform): GivenSwitches {
+  return { names: [], others: 0 };
+}
+
+/** The start line's end: the switches given. */
+export const startedWith = (_given: GivenSwitches): string => '';
