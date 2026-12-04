@@ -2038,6 +2038,7 @@ describe('links closed while the download process works (closeview)', () => {
     const unpacked = () => workers[2]?.messages.some((message) => message.type === 'unpack') === true;
     await until(() => unpacked() || !listed(job.part)).catch(() => undefined);
     expect(unpacked(), 'the closed download’s zip, sent to the new look’s process').toBe(false);
+    expect(listed(job.part), 'the zip in the record once its mark has settled').toBe(false);
     expect(h.service.view().phase, 'the new look').toBe('looking');
   });
 });
