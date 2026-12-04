@@ -1879,3 +1879,165 @@ describe('a download Drashti closes while its file is marked (partclose)', () =>
     expect(h.imported).toEqual([[join(h.folder, 'Placeholder clip.mp4')]]);
   });
 });
+
+describe('links closed while the download process works (closeview)', () => {
+  /** The phases that keep a download showing as going on, and refuse a new link. */
+  const going = ['waiting', 'downloading', 'unpacking', 'converting', 'importing'];
+  /** What Stop leaves while the download process works. */
+  const stopped = {
+    phase: 'stopped',
+    waitingFor: null,
+    progress: null,
+    message: 'Stopped. Nothing was kept.',
+    retryable: false,
+  };
+
+  /** A link Links downloads by itself, its download process answering only when the test says. */
+  async function downloading(link: string, look: FromWorker) {
+    const { workers, spawn } = controlledWorkers();
+    const h = await harness({ spawn });
+    expect(h.service.start(link, false, false).ok).toBe(true);
+    workers[0]?.send(look);
+    await until(() => workers[1]?.messages.some((message) => message.type === 'download') === true);
+    const job = workers[1]?.messages.find((message) => message.type === 'download');
+    if (!job) throw new Error('The automatic download did not start');
+    return { h, workers, job };
+  }
+
+  it('does not leave Links downloading once links close mid-download: a new link is taken', async () => {
+    const { h } = await downloading(FILE_LINK, {
+      type: 'looked',
+      name: 'Placeholder clip.mp4',
+      size: VIDEO.length,
+      zip: false,
+    });
+    expect(h.service.view().phase, 'before the close').toBe('downloading');
+    h.service.close();
+    expect(going, 'the phase after the close').not.toContain(h.service.view().phase);
+    expect(h.service.view(), 'as a stop leaves it').toMatchObject(stopped);
+    expect(h.service.look('dropbox', FILE_LINK).ok, 'a new look').toBe(true);
+  });
+
+  it('does not leave Links waiting for the stream once links close: a new link is taken', async () => {
+    const { h } = await downloading(FILE_LINK, {
+      type: 'looked',
+      name: 'Placeholder clip.mp4',
+      size: VIDEO.length,
+      zip: false,
+    });
+    h.air.on = true;
+    await until(() => h.service.view().phase === 'waiting').catch(() => undefined);
+    expect(h.service.view().phase, 'before the close').toBe('waiting');
+    h.service.close();
+    expect(going, 'the phase after the close').not.toContain(h.service.view().phase);
+    expect(h.service.view(), 'as a stop leaves it').toMatchObject(stopped);
+    expect(h.service.look('dropbox', FILE_LINK).ok, 'a new look').toBe(true);
+  });
+
+  it('does not leave Links unpacking a folder once links close mid-unpack: a new link is taken', async () => {
+    const { h, workers, job } = await downloading(FOLDER_LINK, {
+      type: 'looked',
+      name: 'Placeholder folder',
+      size: ZIP.length,
+      zip: true,
+    });
+    writeFileSync(job.part, ZIP);
+    workers[1]?.send({ type: 'downloaded', name: 'Placeholder folder.zip', bytes: ZIP.length, zip: true });
+    await until(() => workers[1]?.messages.some((message) => message.type === 'unpack') === true);
+    expect(h.service.view().phase, 'before the close').toBe('unpacking');
+    h.service.close();
+    expect(going, 'the phase after the close').not.toContain(h.service.view().phase);
+    expect(h.service.view(), 'as a stop leaves it').toMatchObject(stopped);
+    expect(h.service.look('dropbox', FOLDER_LINK).ok, 'a new look').toBe(true);
+  });
+
+  it('leaves Links as Stop would once links close mid-look: idle, and a new look is taken', async () => {
+    const { workers, spawn } = controlledWorkers();
+    const h = await harness({ spawn });
+    expect(h.service.look('dropbox', FILE_LINK).ok).toBe(true);
+    expect(workers).toHaveLength(1);
+    expect(h.service.view().phase, 'before the close').toBe('looking');
+    h.service.close();
+    expect(h.service.view()).toMatchObject({ phase: 'idle', waitingFor: null, message: null });
+    expect(h.service.look('dropbox', FILE_LINK).ok, 'a new look').toBe(true);
+  });
+
+  it('leaves a pasted link stopped, as Stop would, once links close mid-look: a new link is taken', async () => {
+    const { workers, spawn } = controlledWorkers();
+    const h = await harness({ spawn });
+    h.air.on = true;
+    expect(h.service.start(FILE_LINK, false, false).ok).toBe(true);
+    expect(workers).toHaveLength(1);
+    expect(h.service.view().phase, 'before the close').toBe('looking');
+    expect(h.service.view().waitingFor, 'the wait for the stream, before the close').not.toBeNull();
+    h.service.close();
+    expect(h.service.view()).toMatchObject({ phase: 'stopped', waitingFor: null, message: null });
+    expect(h.service.start(FILE_LINK, false, false).ok, 'a new link').toBe(true);
+  });
+
+  it('leaves a save already under way to end by itself: it shows as going on until then', async () => {
+    let release = (): void => undefined;
+    const marked: string[] = [];
+    const h = await harness({
+      markFromInternet: (file) => {
+        marked.push(file);
+        return new Promise((resolve) => {
+          release = () => resolve(true);
+        });
+      },
+    });
+    h.service.look('dropbox', FILE_LINK);
+    await until(() => h.service.view().phase === 'looked');
+    h.service.download();
+    await until(() => marked.length === 1 || h.service.view().phase === 'done').catch(() => undefined);
+    expect(marked, 'the .part is marked').toHaveLength(1);
+    try {
+      h.service.close();
+      expect(h.service.view().phase, 'the save, after the close').toBe('importing');
+      expect(h.service.look('dropbox', FILE_LINK).ok, 'a new look while the save ends').toBe(false);
+    } finally {
+      release();
+    }
+    await until(() => h.service.view().phase !== 'importing').catch(() => undefined);
+    expect(h.service.view()).toMatchObject(stopped);
+  });
+
+  it('sends nothing of a folder’s zip to a new look once links close while the zip is marked', async () => {
+    const { workers, spawn } = controlledWorkers();
+    let release = (): void => undefined;
+    const marked: string[] = [];
+    const h = await harness({
+      spawn,
+      markFromInternet: (file) => {
+        marked.push(file);
+        return new Promise((resolve) => {
+          release = () => resolve(true);
+        });
+      },
+    });
+    /** Whether the record of part-files names `path`. */
+    const listed = (path: string): boolean => {
+      try {
+        return (JSON.parse(readFileSync(h.record, 'utf8')) as unknown[]).includes(path);
+      } catch {
+        return false;
+      }
+    };
+    expect(h.service.start(FOLDER_LINK, false, false).ok).toBe(true);
+    workers[0]?.send({ type: 'looked', name: 'Placeholder folder', size: ZIP.length, zip: true });
+    await until(() => workers[1]?.messages.some((message) => message.type === 'download') === true);
+    const job = workers[1]?.messages.find((message) => message.type === 'download');
+    if (!job) throw new Error('The automatic download did not start');
+    writeFileSync(job.part, ZIP);
+    workers[1]?.send({ type: 'downloaded', name: 'Placeholder folder.zip', bytes: ZIP.length, zip: true });
+    await until(() => marked.length === 1);
+    h.service.close();
+    expect(h.service.look('dropbox', FILE_LINK).ok, 'a new look').toBe(true);
+    expect(workers, 'the new look’s download process').toHaveLength(3);
+    release();
+    const unpacked = () => workers[2]?.messages.some((message) => message.type === 'unpack') === true;
+    await until(() => unpacked() || !listed(job.part)).catch(() => undefined);
+    expect(unpacked(), 'the closed download’s zip, sent to the new look’s process').toBe(false);
+    expect(h.service.view().phase, 'the new look').toBe('looking');
+  });
+});
