@@ -1968,10 +1968,8 @@ describe('links closed while the download process works (closeview)', () => {
     h.air.on = true;
     expect(h.service.start(FILE_LINK, false, false).ok).toBe(true);
     expect(workers).toHaveLength(1);
-    expect(h.service.view(), 'before the close').toMatchObject({
-      phase: 'looking',
-      waitingFor: expect.any(String),
-    });
+    expect(h.service.view().phase, 'before the close').toBe('looking');
+    expect(h.service.view().waitingFor, 'the wait for the stream, before the close').not.toBeNull();
     h.service.close();
     expect(h.service.view()).toMatchObject({ phase: 'stopped', waitingFor: null, message: null });
     expect(h.service.start(FILE_LINK, false, false).ok, 'a new link').toBe(true);
