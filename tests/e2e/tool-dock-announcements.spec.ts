@@ -20,18 +20,21 @@ test('tool dock status announces changes and its tips survive pointer crossing',
     await form.getByRole('textbox', { name: 'Length' }).fill('5:00');
     await form.getByRole('button', { name: 'Save', exact: true }).click();
     const row = timers.getByTestId('timer-row').filter({ hasText: 'Placeholder timer' });
+    const status = win.getByTestId('tool-status-timers');
     await row.getByRole('button', { name: 'Start', exact: true }).click();
-    await expect(region).toHaveText('Timers: 1 running');
+    await expect(status).toHaveAttribute('data-tool-status', 'running');
+    expect(await region.textContent()).toBe('Timers: 1 running');
     const firstSaying = await region.locator('span').elementHandle();
     expect(firstSaying).not.toBeNull();
     await row.getByRole('button', { name: 'Pause', exact: true }).click();
-    await expect(region).toHaveText('Timers: 1 paused');
+    await expect(status).toHaveAttribute('data-tool-status', 'paused');
+    expect(await region.textContent()).toBe('Timers: 1 paused');
     await row.getByRole('button', { name: 'Start', exact: true }).click();
-    await expect(region).toHaveText('Timers: 1 running');
+    await expect(status).toHaveAttribute('data-tool-status', 'running');
+    expect(await region.textContent()).toBe('Timers: 1 running');
     expect(await firstSaying.evaluate((node) => node.isConnected)).toBe(false);
 
     // The running status has its own hoverable words, without another announcement or focus move.
-    const status = win.getByTestId('tool-status-timers');
     await status.focus();
     await status.hover();
     const tip = win.getByRole('tooltip');
