@@ -22,6 +22,9 @@ const NAMES = ['goLive', 'slideId', 'nextCue', 'stageDial', 'fadeIn'];
 const SHAPES: readonly (readonly [name: string, line: () => string])[] = [
   ['a run of backslashes (JSON escaped again and again)', () => '\\'.repeat(RUN * 2.5)],
   ['a run of letters (an address’s first part)', () => 'a'.repeat(RUN)],
+  // D21: an address's first part may have letters outside A–Z, accented or with a combining mark.
+  ['a run of accented letters (an address’s first part)', () => '\u00E9'.repeat(RUN)],
+  ['letters with combining marks (an address’s first part)', () => 'e\u0301'.repeat(RUN / 2)],
   ['letters and dots (an address’s scheme)', () => 'a.'.repeat(RUN / 2)],
   ['a query of letters and underscores', () => `?${'a_'.repeat(RUN / 2)}`],
   ['camelCase humps', () => 'aB'.repeat(RUN / 2)],
