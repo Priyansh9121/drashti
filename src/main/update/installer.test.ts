@@ -98,7 +98,12 @@ describe('the Windows installer and signatures (Session 14)', () => {
   });
 
   it('an unsigned Drashti (or one not packaged) stays as it was: it installs the checked file', async () => {
-    for (const own of [null, { valid: false, subject: null, status: 'NotSigned' }]) {
+    for (const own of [
+      null,
+      { valid: false, subject: null, status: 'NotSigned' },
+      // Answered, but not valid: by the owner's option A (sec27c SHOULD-8), only an unread signature is refused.
+      { valid: false, subject: PUBLISHER, status: 'NotTrusted' },
+    ]) {
       const { i, ran } = installer(own, { valid: false, subject: null, status: 'NotSigned' });
       expect(await i.prepare('C:\\update.exe', '1.0.1')).toEqual({ ok: true });
       expect(i.atQuit('C:\\update.exe')).toEqual({ ok: true });
