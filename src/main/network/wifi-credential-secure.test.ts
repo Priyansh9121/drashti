@@ -23,6 +23,8 @@ const details = () => ({
   hidden: false,
 });
 const RECORD = 'details.json';
+/** Every write is given its refusal check (D6): here nothing refuses. */
+const noRefusal = (): null => null;
 
 let root: string;
 beforeEach(() => {
@@ -39,7 +41,10 @@ describe('remembered Wi-Fi is kept the way stream keys are (review S1)', () => {
   it('saves only what the system secure storage encrypted: the file never holds the password', async () => {
     const value = details();
     const { storage, state } = standInSecureStorage();
-    expect(await new WifiCredentialStore(root, storage).save(value)).toEqual({ ok: true, details: value });
+    expect(await new WifiCredentialStore(root, storage).save(value, noRefusal)).toEqual({
+      ok: true,
+      details: value,
+    });
     expect(state.encrypted).toBe(1);
     const bytes = savedBytes();
     for (const text of [value.password, value.ssid]) {
@@ -74,7 +79,7 @@ describe('remembered Wi-Fi is kept the way stream keys are (review S1)', () => {
         },
       }),
     ]) {
-      expect(await store.save(value)).toEqual({ ok: false, message: NO_SECURE_WIFI_STORAGE });
+      expect(await store.save(value, noRefusal)).toEqual({ ok: false, message: NO_SECURE_WIFI_STORAGE });
       expect(existsSync(join(root, WIFI_PRIVATE_DIR))).toBe(false);
       expect(await store.read()).toEqual({ ok: true, details: null });
     }
@@ -84,12 +89,12 @@ describe('remembered Wi-Fi is kept the way stream keys are (review S1)', () => {
     const value = details();
     const { storage, state } = standInSecureStorage();
     const store = new WifiCredentialStore(root, storage);
-    expect((await store.save(value)).ok).toBe(true);
+    expect((await store.save(value, noRefusal)).ok).toBe(true);
     state.available = false;
     const read = await store.read();
     expect(read).toEqual({ ok: false, message: NO_SECURE_WIFI_STORAGE });
     expect(state.decrypted).toBe(0);
-    expect(await store.forget()).toEqual({ ok: true, details: null });
+    expect(await store.forget(noRefusal)).toEqual({ ok: true, details: null });
     expect(readdirSync(join(root, WIFI_PRIVATE_DIR))).toEqual([]);
     state.available = true;
     expect(await store.read()).toEqual({ ok: true, details: null });
@@ -110,11 +115,11 @@ describe('remembered Wi-Fi is kept the way stream keys are (review S1)', () => {
         throw new Error(value.password);
       },
     });
-    expect((await failing.save(value)).ok).toBe(true);
+    expect((await failing.save(value, noRefusal)).ok).toBe(true);
     const unopened = await failing.read();
     expect(unopened.ok).toBe(false);
     expect(JSON.stringify(unopened)).not.toContain(value.password);
-    expect(await failing.forget()).toEqual({ ok: true, details: null });
+    expect(await failing.forget(noRefusal)).toEqual({ ok: true, details: null });
   });
 });
 
@@ -136,7 +141,7 @@ describe('reading remembered Wi-Fi starts no PowerShell (review S2)', () => {
       const data = join(root, 'data');
       mkdirSync(data);
       const saving = await traceWifiPrivate(async () =>
-        (await new WifiCredentialStore(data, storage).save(value)).ok ? 0 : 1,
+        (await new WifiCredentialStore(data, storage).save(value, noRefusal)).ok ? 0 : 1,
       );
       const started = (trace: typeof saving) =>
         trace.events.filter(([stage, state]) => stage === 22 && state === 0);

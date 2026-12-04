@@ -140,9 +140,10 @@ export class WifiCredentialStore {
   /**
    * `refused` is asked when the write's turn comes in the queue (sec27c SHOULD-1), and again just before the record is
    * put in place (lead review NIT-B1): a request let in by the IPC's check can wait behind another while the mode, the
-   * window or access changes. What it refuses then is not done, and is the answer.
+   * window or access changes. What it refuses then is not done, and is the answer. It has no default (D6): a caller
+   * cannot leave the check out, and one given none fails closed.
    */
-  save(raw: unknown, refused: () => WifiJoinResult | null = () => null): Promise<WifiJoinResult> {
+  save(raw: unknown, refused: () => WifiJoinResult | null): Promise<WifiJoinResult> {
     const parsed = readWifiJoin(raw);
     if (!parsed.ok) return Promise.resolve(parsed);
     return this.queue(async () => {
@@ -183,7 +184,7 @@ export class WifiCredentialStore {
   }
 
   /** `refused`: as for save(), asked when its turn comes and just before the record goes. */
-  forget(refused: () => WifiJoinResult | null = () => null): Promise<WifiJoinResult> {
+  forget(refused: () => WifiJoinResult | null): Promise<WifiJoinResult> {
     return this.queue(async () => {
       const no = refused();
       if (no) return no;
