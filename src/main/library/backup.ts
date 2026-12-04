@@ -556,12 +556,22 @@ export function applyPendingRestore(
   const mediaDir = join(userData, MEDIA);
   const incomingDb = `${current}.restoring`;
   const incomingMedia = join(userData, `${MEDIA}.restoring`);
+  const incomingTrimRecords = join(userData, `${TRIM_RECORDS_FILE}.restoring`);
   const keptIn = freshFolder(join(userData, 'Backups'), `Before restore ${fileStamp(options.now)}`);
   let previousOriginals: OriginalBackupSet | undefined;
   let notKept: LeftOutOriginal[] = [];
+  /** The backup holds Trim records, copied in beside the library (gatekeeper27 L9). */
+  let bringsTrimRecords = false;
+  // Tidying only (gatekeeper27 L8): a copy brought in that cannot be removed (held on Windows) never changes the
+  // answer. The next restore takes it up: its first step removes the media one, and writes the others over (a Trim
+  // records one left is never taken for the backup's: only one this restore copied is put in place).
   const cleanUp = () => {
-    rmSync(incomingMedia, { recursive: true, force: true });
-    rmSync(incomingDb, { force: true });
+    for (const leftover of [incomingMedia, incomingDb, incomingTrimRecords])
+      try {
+        rmSync(leftover, { recursive: true, force: true });
+      } catch {
+        // Left as said above.
+      }
   };
 
   // 1. Everything copied in beside the library first: if that fails, the library is as it was.
@@ -613,6 +623,13 @@ export function applyPendingRestore(
       if (absent.length) notKept = namedOriginals(current, absent);
     }
     copyFileSync(join(from, LIBRARY_FILE), incomingDb);
+    // A kept copy of a library from before (Before restore …) holds its Trim records: they come back with it, copied
+    // as Roll back does, so the copy stays a backup (gatekeeper27 L9). A plain file only, never a link's target. Put
+    // in place last, below.
+    if (itself(join(from, TRIM_RECORDS_FILE))?.isFile()) {
+      copyFileSync(join(from, TRIM_RECORDS_FILE), incomingTrimRecords);
+      bringsTrimRecords = true;
+    }
     // The kept copy's note before anything moves (pairsafe27 PS5): stopped at any step below, the library from before
     // is still live, or a finished backup Drashti restores from. Its media is the Media folder that moves there next.
     const keptOriginals =
@@ -630,7 +647,12 @@ export function applyPendingRestore(
     );
   } catch (error) {
     cleanUp();
-    rmSync(keptIn, { recursive: true, force: true });
+    try {
+      rmSync(keptIn, { recursive: true, force: true });
+    } catch {
+      // Tidying too (reviewer27's SHOULD-1): left without its note, as a stop in step 1 leaves it, it is never
+      // offered as a backup, and the answer keeps its own reason.
+    }
     return {
       restored: false,
       code: 'copy-failed',
@@ -710,6 +732,15 @@ export function applyPendingRestore(
       message: `The library was not restored completely (${reason(error)}). The library from before is kept in Backups/${basename(keptIn)} in Drashti’s data folder.`,
     };
   }
+  // Its Trim records last, once the library they belong to is in place (gatekeeper27 L9): stopped before this, the
+  // library from before never reads them. Refused, the restored library starts without them, as before; the backup
+  // it came from keeps them.
+  if (bringsTrimRecords)
+    try {
+      renameSync(incomingTrimRecords, join(userData, TRIM_RECORDS_FILE));
+    } catch {
+      // As said above.
+    }
   cleanUp();
   return {
     restored: true,

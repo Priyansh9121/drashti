@@ -12,7 +12,9 @@ import { pooledBackup } from './pooled';
 /*
  * pairsafe27 PS4 (backupsafe27): a scheduled backup finished (its note written) and then pruning the old ones failed.
  * The finished backup is the newest copy of the library: a failure while removing older ones (a folder, or a shared
- * media file no kept backup lists) never removes it. Made-up files only; the filesystem's own errors are injected.
+ * media file no kept backup lists) never removes it. And the run is done (gatekeeper27 L10, the lead's 14:29 yes):
+ * the removal that stopped is said by its code (the log's), and the next backup's prune removes the rest. Made-up
+ * files only; the filesystem's own errors are injected.
  */
 
 /** The next removal that matches refuses, as a busy file or a drive taken out would (EBUSY / EIO). */
@@ -125,8 +127,8 @@ describe('a prune error after a scheduled backup finished never removes that bac
       rmSync(join(w.mediaDir, 'placeholder-stale.bin'));
       w.add('second');
       refuse.match = (path) => slash(path).endsWith('/Media/placeholder-stale.bin');
-      await expect(w.run(2, 1), 'the backup run still says it failed').rejects.toMatchObject({
-        code: 'EBUSY',
+      await expect(w.run(2, 1), 'done, the stopped removal said by its code').resolves.toMatchObject({
+        pruneError: 'EBUSY',
       });
       expect(refuse.count, 'the refusal came after the older backup was removed').toBe(1);
       refuse.match = null;
@@ -160,7 +162,7 @@ describe('a prune error after a scheduled backup finished never removes that bac
         .filter((n) => n !== 'Media')
         .sort();
       refuse.match = (path) => slash(path).endsWith(`/${oldest ?? 'none'}`);
-      await expect(w.run(3, 1)).rejects.toMatchObject({ code: 'EBUSY' });
+      await expect(w.run(3, 1)).resolves.toMatchObject({ pruneError: 'EBUSY' });
       refuse.match = null;
       const left = w.restorable();
       expect(
@@ -181,7 +183,7 @@ describe('a prune error after a scheduled backup finished never removes that bac
       w.add('second');
       refuse.match = (path) => slash(path).endsWith(`/${older ?? 'none'}`);
       refuse.code = 'EIO';
-      await expect(w.run(2, 1)).rejects.toMatchObject({ code: 'EIO' });
+      await expect(w.run(2, 1)).resolves.toMatchObject({ pruneError: 'EIO' });
       refuse.match = null;
       expect(w.restorable().map((b) => b.rows)).toEqual([['first'], ['first', 'second']]);
     } finally {
@@ -197,10 +199,12 @@ describe('a prune error after a scheduled backup finished never removes that bac
       w.add('second');
       const [older] = readdirSync(w.scheduled).filter((n) => n !== 'Media');
       refuse.match = (path) => slash(path).endsWith(`/${older ?? 'none'}`);
-      await expect(w.run(2, 1)).rejects.toMatchObject({ code: 'EBUSY' });
+      await expect(w.run(2, 1)).resolves.toMatchObject({ pruneError: 'EBUSY' });
       refuse.match = null;
       w.add('third');
-      await expect(w.run(3, 1)).resolves.toMatchObject({ removed: 2 });
+      const next = await w.run(3, 1);
+      expect(next).toMatchObject({ removed: 2 });
+      expect(next.pruneError, 'nothing stopped this time').toBeUndefined();
       expect(w.restorable().map((b) => b.rows)).toEqual([['first', 'second', 'third']]);
     } finally {
       w.close();
