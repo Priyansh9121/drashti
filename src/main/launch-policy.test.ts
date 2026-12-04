@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import {
   DIAGNOSTICS_SWITCHES,
   enforceLaunchPolicy,
@@ -167,6 +167,17 @@ describe('ELEC-3: the guard runs first', () => {
     expect(imports).toEqual(['node:fs', 'electron', './launch-policy', './switches']);
   });
 
+  it('drops SSLKEYLOGFILE as its first statement, packaged or not, before the policy runs (B10(b))', () => {
+    const [before = '', after] = main('launch-guard.ts').split('\ndropKeyLogFile(process.env);\n');
+    // Alone on its line at the top level (never inside an if), after nothing but imports and comments.
+    expect(after).toBeDefined();
+    expect(after).toContain('\nenforceLaunchPolicy({');
+    const statements = before
+      .split('\n')
+      .filter((line) => line.trim() !== '' && !/^(?:import |\/\/|\/\*| \*)/u.test(line));
+    expect(statements).toEqual([]);
+  });
+
   it('the packaged proof starts each app with every prefix Chromium reads, and Windows’ own (hardening N2)', () => {
     const proof = readFileSync(join(__dirname, '..', '..', 'scripts', 'check-ffmpeg.mjs'), 'utf8');
     expect(proof).toContain("['--remote-debugging-port=0', '--ignore-certificate-errors']");
@@ -224,7 +235,42 @@ describe('B10(a): the start line names the switches given, never a value', () =>
   it('is how index.ts’s start line ends (a pin)', () => {
     const index = readFileSync(join(__dirname, 'index.ts'), 'utf8');
     expect(index).toMatch(
-      /process\.arch\}\$\{startedWith\(givenSwitches\(process\.argv, process\.platform\)\)\}`,$/mu,
+      /process\.arch\}\$\{startedWith\(givenSwitches\(process\.argv, process\.platform\)\)\}\$\{keyLogNote\(\)\}`,$/mu,
     );
+  });
+});
+
+describe('B10(b): no TLS key log (SSLKEYLOGFILE)', () => {
+  /** A made-up path for the variable, from words, as the test runs. */
+  const keyLogPath = () => ['', 'tmp', ['tls', 'session', 'log'].join('-')].join('/');
+  /** launch-policy.ts as a start loads it: nothing dropped yet. */
+  const fresh = async () => {
+    vi.resetModules();
+    return import('./launch-policy');
+  };
+
+  it('drops SSLKEYLOGFILE from the environment it is given, set or empty, and nothing else', async () => {
+    const { dropKeyLogFile } = await fresh();
+    const env: NodeJS.ProcessEnv = { SSLKEYLOGFILE: keyLogPath(), PATH: 'here' };
+    expect(dropKeyLogFile(env)).toBe(true);
+    expect(env).toEqual({ PATH: 'here' });
+    expect('SSLKEYLOGFILE' in env).toBe(false);
+    const empty: NodeJS.ProcessEnv = { SSLKEYLOGFILE: '', PATH: 'here' };
+    expect(dropKeyLogFile(empty)).toBe(true);
+    expect('SSLKEYLOGFILE' in empty).toBe(false);
+    const none: NodeJS.ProcessEnv = { PATH: 'here' };
+    expect(dropKeyLogFile(none)).toBe(false);
+    expect(none).toEqual({ PATH: 'here' });
+  });
+
+  it('says on the start line that it was ignored: the variable’s name only, never its value', async () => {
+    const { dropKeyLogFile, keyLogNote } = await fresh();
+    expect(keyLogNote()).toBe('');
+    dropKeyLogFile({ PATH: 'here' });
+    expect(keyLogNote()).toBe('');
+    const path = keyLogPath();
+    dropKeyLogFile({ SSLKEYLOGFILE: path });
+    expect(keyLogNote()).toBe('; SSLKEYLOGFILE ignored');
+    expect(keyLogNote()).not.toContain(path);
   });
 });
