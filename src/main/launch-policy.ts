@@ -144,10 +144,20 @@ export function startedWith({ names, others }: GivenSwitches): string {
  */
 export const KEY_LOG_VARIABLE = 'SSLKEYLOGFILE';
 
-/** Drop SSLKEYLOGFILE from `env` (seam: not yet). Whether it was there. */
-export function dropKeyLogFile(_env: NodeJS.ProcessEnv): boolean {
-  return false;
+/** Whether this start was given it (the launch guard dropped it): the start line says so. */
+let keyLogDropped = false;
+
+/**
+ * Drop SSLKEYLOGFILE from `env`: the launch guard's first act, on the process's own environment, before Chromium
+ * reads it (its network service starts later), packaged or not, so no key log is written and nothing started from
+ * here inherits it. Set or empty, it goes; its value is never read or kept. Whether it was there.
+ */
+export function dropKeyLogFile(env: NodeJS.ProcessEnv): boolean {
+  if (!(KEY_LOG_VARIABLE in env)) return false;
+  Reflect.deleteProperty(env, KEY_LOG_VARIABLE);
+  keyLogDropped = true;
+  return true;
 }
 
-/** The start line's note when the guard dropped SSLKEYLOGFILE (seam: none yet). */
-export const keyLogNote = (): string => '';
+/** The start line's note when the guard dropped SSLKEYLOGFILE: the variable's name only, never its value. */
+export const keyLogNote = (): string => (keyLogDropped ? `; ${KEY_LOG_VARIABLE} ignored` : '');

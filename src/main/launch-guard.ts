@@ -1,6 +1,6 @@
 import { writeSync } from 'node:fs';
 import { app, dialog } from 'electron';
-import { enforceLaunchPolicy } from './launch-policy';
+import { dropKeyLogFile, enforceLaunchPolicy } from './launch-policy';
 import { packaged, sw } from './switches';
 
 /*
@@ -9,6 +9,9 @@ import { packaged, sw } from './switches';
  * Drashti given a refused Chromium switch (launch-policy.ts) says so and exits here. It imports nothing that
  * starts anything.
  */
+// B10(b): first of all, packaged or not, before Chromium reads it: no TLS key log, and nothing started from here
+// inherits SSLKEYLOGFILE (launch-policy.ts).
+dropKeyLogFile(process.env);
 enforceLaunchPolicy({
   has: (name) => app.commandLine.hasSwitch(name),
   packaged: packaged(),
