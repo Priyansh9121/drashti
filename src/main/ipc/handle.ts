@@ -69,17 +69,19 @@ export function refusedNow(channel: InvokeChannel): boolean {
 
 /**
  * Why a request let in earlier is refused now, or null when it may still go ahead (sec27c SHOULD-1, lead review
- * SHOULD-B1). For a request that waits (a store's queue) before what it changes: the gates handle() asked before its
- * handler ran, asked again: its page's authority ('page'), the access gate ('access') and Simple Mode's lock ('simple',
- * asked with no arguments, so a bounded channel is refused).
+ * SHOULD-B1). For a request that waits (a store's queue, or an import giving way: gw) before what it changes: the
+ * gates handle() asked before its handler ran, asked again: its page's authority ('page'), the access gate ('access')
+ * and Simple Mode's lock ('simple', asked with the request's arguments, `args` as sent; asked with none, a bounded
+ * channel is refused).
  */
 export function refusedLater(
   channel: InvokeChannel,
   event: IpcMainInvokeEvent,
+  args?: readonly unknown[],
 ): 'page' | 'access' | 'simple' | null {
   if (!ipcRequestAllowed(event, channel)) return 'page';
   if (access && !access(channel, event)) return 'access';
-  return refusalFor(channel) ? 'simple' : null;
+  return refusalFor(channel, args) ? 'simple' : null;
 }
 
 /**
@@ -198,7 +200,18 @@ export function handle<C extends InvokeChannel>(
     if (!waiting) return run();
     return waiting.then(async (done) => {
       try {
-        if (!ipcRequestAllowed(event, channel)) throw new Error('Refused IPC request.');
+        // Let in before the wait; every gate asked again now its turn has come (gw): one that closed while it waited
+        // refuses it as that gate does before a wait, and says so in the log the same way.
+        const later = refusedLater(channel, event, args);
+        if (later === 'page') throw new Error('Refused IPC request.');
+        if (later === 'access') {
+          tell?.('refused (not let in)');
+          throw new Error(STOPPED_REFUSAL);
+        }
+        if (later === 'simple') {
+          tell?.('refused (Simple Mode)');
+          return refusalFor(channel, args)?.();
+        }
         return await run();
       } finally {
         done();

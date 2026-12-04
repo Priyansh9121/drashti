@@ -17,6 +17,7 @@ import {
   lockChannels,
   refusedLater,
   refusedNow,
+  setGiveWay,
   tellRequests,
 } from './handle';
 
@@ -275,5 +276,132 @@ describe('a request let in earlier, asked again when its turn comes (sec27c SHOU
 
   it('is refused for a page that may not ask on that channel', () => {
     expect(refusedLater(IPC.wifiJoin.save, from('output.html', 7))).toBe('page');
+  });
+});
+
+/*
+ * The give-way path (gw): a request that waits while an import gives way was let in before the wait, and asks every
+ * gate again when its turn comes: its page's authority, the access gate, and Simple Mode's lock with the request's own
+ * arguments. A gate that closed while it waited refuses it as that gate refuses before a wait, said in the log the
+ * same way, and the import is let go on all the same.
+ */
+describe('a request that waited for an import to give way, asked again at its turn (gw)', () => {
+  afterEach(() => {
+    setGiveWay(null);
+  });
+
+  /** An import every request gives way to: each waits until release(); `done` counts the times it was let go on. */
+  const importGivingWay = () => {
+    const waiting: ((done: () => void) => void)[] = [];
+    const held = {
+      done: 0,
+      release: () => {
+        for (const resolve of waiting.splice(0))
+          resolve(() => {
+            held.done += 1;
+          });
+      },
+    };
+    setGiveWay(
+      () =>
+        new Promise<() => void>((resolve) => {
+          waiting.push(resolve);
+        }),
+    );
+    return held;
+  };
+
+  /** The log's lines, for every channel. */
+  const logLines = () => {
+    const told: string[] = [];
+    tellRequests({
+      logged: () => true,
+      tell: (channel, outcome) => {
+        told.push(`${channel} ${outcome}`);
+      },
+    });
+    return told;
+  };
+
+  /** The rename handler: it says which playlist it ran for. */
+  const renames = () => {
+    const ran: unknown[] = [];
+    handle(IPC.playlists.rename, (_e, id) => {
+      ran.push(id);
+      return Promise.resolve({ ok: true as const, ids: [] });
+    });
+    const rename = (event: IpcMainInvokeEvent, id: string) =>
+      Promise.resolve(handlers.get(IPC.playlists.rename)?.(event, id, 'Placeholder'));
+    return { ran, rename };
+  };
+
+  const REFUSED = { ok: false, message: SIMPLE_MODE_REFUSAL };
+
+  it('is refused by the access gate when this computer stopped while it waited, and the import goes on', async () => {
+    const told = logLines();
+    let letIn = true;
+    gateChannels(() => letIn);
+    const { ran, rename } = renames();
+    const held = importGivingWay();
+    const answer = rename(from('index.html'), 'pl-1');
+    letIn = false;
+    held.release();
+    await expect(answer).rejects.toThrow(STOPPED_REFUSAL);
+    expect(ran).toEqual([]);
+    expect(held.done).toBe(1);
+    expect(told).toEqual([`${IPC.playlists.rename} refused (not let in)`]);
+  });
+
+  it('answers Simple Mode’s refusal when its lock came on while it waited, and the import goes on', async () => {
+    const told = logLines();
+    let locked = false;
+    lockChannels(
+      () => locked,
+      new Map<InvokeChannel, () => unknown>([[IPC.playlists.rename, () => REFUSED]]),
+    );
+    const { ran, rename } = renames();
+    const held = importGivingWay();
+    const answer = rename(from('index.html'), 'pl-1');
+    locked = true;
+    held.release();
+    await expect(answer).resolves.toEqual(REFUSED);
+    expect(ran).toEqual([]);
+    expect(held.done).toBe(1);
+    expect(told).toEqual([`${IPC.playlists.rename} refused (Simple Mode)`]);
+  });
+
+  it('asks a bounded channel’s bounds with the request’s own arguments: within them it runs, outside them it is refused', async () => {
+    let locked = false;
+    lockChannels(
+      () => locked,
+      new Map<InvokeChannel, () => unknown>([[IPC.playlists.rename, () => REFUSED]]),
+      new Map<InvokeChannel, (args: readonly unknown[]) => boolean>([
+        [IPC.playlists.rename, (args) => args[0] === 'pl-within'],
+      ]),
+    );
+    const { ran, rename } = renames();
+    const held = importGivingWay();
+    const within = rename(from('index.html'), 'pl-within');
+    const outside = rename(from('index.html'), 'pl-outside');
+    locked = true;
+    held.release();
+    await expect(within).resolves.toEqual({ ok: true, ids: [] });
+    await expect(outside).resolves.toEqual(REFUSED);
+    expect(ran).toEqual(['pl-within']);
+    expect(held.done).toBe(2);
+  });
+
+  it('is refused for a page that changed while it waited, and the import goes on (a pin)', async () => {
+    const told = logLines();
+    const { ran, rename } = renames();
+    const held = importGivingWay();
+    const event = from('index.html');
+    const answer = rename(event, 'pl-1');
+    (event.senderFrame as unknown as { url: string }).url = 'file:///app/out/renderer/output.html';
+    held.release();
+    await expect(answer).rejects.toThrow('Refused IPC request.');
+    expect(ran).toEqual([]);
+    expect(held.done).toBe(1);
+    expect(told).toEqual([]);
   });
 });
