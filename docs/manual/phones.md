@@ -118,3 +118,5 @@
 3. Ask for this computer's address to be reserved in the router, so phones always find it.
 
 ![The Phones panel with its address](../screenshots/phones-panel.png)
+
+A new pairing code scrolls into view while Phones is open; when Phones opens with a code already showing, step 1 shows first.
