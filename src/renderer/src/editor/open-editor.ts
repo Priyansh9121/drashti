@@ -1,4 +1,5 @@
 import { pushRemoval } from '../library/undo';
+import { revisionBack } from '../library/undo-revision';
 import { loadLibrary, selectPresentation, useLibrary } from '../library/library-store';
 import { useNotice } from '../operator/actions';
 
@@ -26,8 +27,9 @@ export function connectSlideEditorSaves(): () => void {
       text: `Edited the slides of “${name}”`,
       again: true,
       restore: async () => {
-        await window.drashti.library.restoreRevision(revisionId);
+        if (!revisionBack(await window.drashti.library.restoreRevision(revisionId))) return false;
         if (useLibrary.getState().selectedId === presentationId) await selectPresentation(presentationId);
+        return true;
       },
     });
     if (useLibrary.getState().selectedId === presentationId) void selectPresentation(presentationId);

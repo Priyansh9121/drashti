@@ -11,7 +11,11 @@ import { useMode } from '../operator/mode-store';
 export interface Removal {
   /** What the Undo bar says, for example "Removed “Song”" or "Moved “Song” up". */
   text: string;
-  restore: () => Promise<void>;
+  /**
+   * Puts it back. Resolved with `false`: nothing was put back, as main answered (gatekeeper27 P8; the step shows main's
+   * sentence), so the step goes and nothing is said as undone. Any other answer: put back.
+   */
+  restore: () => Promise<unknown>;
   /**
    * Tried again when its restore fails (pairsafe27 PS7): the step goes back where it was on the list, nothing is said
    * as undone, and Undo again tries it again. Only for Undo of a kept change (main/library/revisions.ts), which main
@@ -106,8 +110,9 @@ export async function undoRemoval(mode: OperatorMode = useMode.getState().mode ?
   const stack = useUndo.getState().stack;
   const before = new Set(stack.slice(0, stack.indexOf(last)));
   useUndo.setState((s) => ({ stack: s.stack.filter((step) => step !== last) }));
+  let back: unknown;
   try {
-    await last.restore();
+    back = await last.restore();
   } catch (error) {
     // Refused (a full drive, the library busy): back where it was, after the steps that came before it.
     if (last.again === true)
@@ -117,6 +122,7 @@ export async function undoRemoval(mode: OperatorMode = useMode.getState().mode ?
       });
     throw error;
   }
+  if (back === false) return false;
   say(`Undone: ${last.text}`, mode);
   return true;
 }
