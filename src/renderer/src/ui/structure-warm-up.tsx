@@ -19,6 +19,11 @@ export function paintStructuralCurves(
   pen.fill(ring, 'evenodd');
   // Preserve the original early native image raster before introducing the late resolve dependency.
   if (structuralWarmSlot(frame) !== 6) return;
+  paintClippedStructuralCurves(pen, target);
+}
+
+/** The stroke must straddle a resolve even when the later native image turn is never reached. */
+function paintClippedStructuralCurves(pen: CanvasRenderingContext2D, target: HTMLCanvasElement): void {
   const clippedPaint = () => {
     pen.save();
     pen.beginPath();
@@ -40,6 +45,59 @@ export function paintStructuralCurves(
   // This non-overlapping read of the freshly drawn ring resolves the current pass. An identity copy may vanish.
   pen.drawImage(target, 252, 24, 8, 8, 8, 96, 8, 8);
   clippedPaint();
+}
+
+/** A small on-screen tile with the same stencil-backed raster as the late curves canvas, drawn from mount. */
+export function EarlyStructuralCanvas() {
+  const canvas = useRef<HTMLCanvasElement>(null);
+  useLayoutEffect(() => {
+    const target = canvas.current;
+    const pen = target?.getContext('2d', { alpha: true, willReadFrequently: false });
+    if (!target || !pen) return;
+    const ring = new Path2D();
+    for (const radius of [232, 220]) {
+      ring.moveTo(256 + radius, 256);
+      for (let step = 1; step <= 48; step++) {
+        const angle = (step * Math.PI) / 24;
+        const middle = ((step - 0.5) * Math.PI) / 24;
+        const arm = radius / Math.cos(Math.PI / 48);
+        ring.quadraticCurveTo(
+          256 + arm * Math.cos(middle),
+          256 + arm * Math.sin(middle),
+          256 + radius * Math.cos(angle),
+          256 + radius * Math.sin(angle),
+        );
+      }
+      ring.closePath();
+    }
+    const paint = (frame: number) => {
+      pen.fillStyle = frame % 2 === 0 ? 'rgba(60,74,90,0.35)' : 'rgba(61,74,90,0.35)';
+      pen.fill(ring, 'evenodd');
+      paintClippedStructuralCurves(pen, target);
+    };
+    paint(0);
+    nativePictures.set(target, paint);
+    return () => {
+      nativePictures.delete(target);
+    };
+  }, []);
+  return (
+    <canvas
+      ref={canvas}
+      width={512}
+      height={512}
+      data-warm-early-curves=""
+      style={{
+        position: 'absolute',
+        left: 8,
+        top: 80,
+        width: 128,
+        height: 32,
+        zIndex: 1,
+        willChange: 'transform',
+      }}
+    />
+  );
 }
 
 /** Native operator pixels inside the LIVE picture's scaled paper, as the Cover copies use. */
@@ -610,6 +668,7 @@ function StructuralDrawing({
         className="overflow-hidden rounded-xl"
         style={{ position: 'absolute', width: 320, height: 180, transformOrigin: '0 0' }}
       >
+        <EarlyStructuralCanvas />
         <div data-warm-structure-copy="" className="absolute inset-0">
           <Sheet surface={false} />
         </div>

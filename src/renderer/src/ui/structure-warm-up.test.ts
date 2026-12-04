@@ -442,7 +442,15 @@ describe('the first structural frames warm the clipped native stroke before the 
         clipped = clips.pop() ?? false;
       },
     };
-    const target = { width: 224, height: 128, getContext: () => pen };
+    const target = { width: 512, height: 512, getContext: () => pen };
+    vi.stubGlobal(
+      'Path2D',
+      class {
+        moveTo() {}
+        quadraticCurveTo() {}
+        closePath() {}
+      },
+    );
     const cleanups: (() => void)[] = [];
     vi.mocked(React.useRef).mockReturnValue({ current: target });
     vi.mocked(React.useLayoutEffect).mockImplementation((effect) => {
@@ -497,6 +505,7 @@ describe('the first structural frames warm the clipped native stroke before the 
       check();
     } finally {
       cleanups.forEach((cleanup) => cleanup());
+      vi.unstubAllGlobals();
       vi.mocked(React.useRef).mockImplementation(actual.useRef);
       vi.mocked(React.useLayoutEffect).mockImplementation(actual.useLayoutEffect);
     }
