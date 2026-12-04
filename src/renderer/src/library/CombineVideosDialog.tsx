@@ -1,5 +1,10 @@
 import { useEffect, useState } from 'react';
-import { COMBINE_TRANSITION_MS, type CombineJob, type CombineTransition } from '../../../shared/video-copies';
+import {
+  COMBINE_TRANSITION_MS,
+  type CombineInto,
+  type CombineJob,
+  type CombineTransition,
+} from '../../../shared/video-copies';
 import { Button, IconButton } from '../ui/Button';
 import { Dialog } from '../ui/Dialog';
 import { Field, Select } from '../ui/Field';
@@ -11,6 +16,7 @@ import {
   addCombineToMenu,
   closeCombineVideos,
   combineJobWords,
+  combineRequest,
   exportWords,
   leftWords,
   moved,
@@ -19,12 +25,18 @@ import {
 } from './combine-videos';
 import { setLibraryTab, useMedia } from './library-store';
 
-/** Combine videos… (alpha.22): mounted once; its window opens from Media's right-click menu. */
+/**
+ * Combine videos… (alpha.22): mounted once; its window opens from Media's right-click menu, or the open playlist's
+ * (combine27).
+ */
 export function CombineVideosDialog() {
   const videos = useCombineVideos((s) => s.videos);
   const left = useCombineVideos((s) => s.left);
+  const into = useCombineVideos((s) => s.into);
   useEffect(() => addCombineToMenu(), []);
-  return videos ? <Combine key={videos.map((v) => v.id).join(' ')} initial={videos} left={left} /> : null;
+  return videos ? (
+    <Combine key={videos.map((v) => v.id).join(' ')} initial={videos} left={left} into={into} />
+  ) : null;
 }
 
 /** The transition's lengths offered: 0.5 to 3 s (COMBINE_TRANSITION_MS), by half seconds. */
@@ -37,7 +49,15 @@ function showInMedia(mediaId: string): void {
   useMedia.setState({ marked: [mediaId], anchorId: mediaId });
 }
 
-function Combine({ initial, left }: { initial: CombineVideo[]; left: number }) {
+function Combine({
+  initial,
+  left,
+  into,
+}: {
+  initial: CombineVideo[];
+  left: number;
+  into: CombineInto | null;
+}) {
   const [order, setOrder] = useState(initial);
   const [transition, setTransition] = useState<CombineTransition>('dissolve');
   const [transitionMs, setTransitionMs] = useState<number>(COMBINE_TRANSITION_MS.usual);
@@ -76,12 +96,9 @@ function Combine({ initial, left }: { initial: CombineVideo[]; left: number }) {
     setBusy(true);
     setMessage(null);
     try {
-      const result = await window.drashti.media.combineVideos({
-        mediaIds: ids,
-        transition,
-        transitionMs,
-        saveCopy,
-      });
+      const result = await window.drashti.media.combineVideos(
+        combineRequest(ids, transition, transitionMs, saveCopy, into),
+      );
       if (!result.ok) setMessage(result.message);
       else if (result.job) {
         const job = result.job;
