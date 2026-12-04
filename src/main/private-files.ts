@@ -134,8 +134,9 @@ function narrow(file: string): 'narrowed' | 'refused' | 'left' {
   try {
     chmodSync(file, 0o600);
     return 'narrowed';
-  } catch {
-    // Not this user's to change (or gone meanwhile): it stays, and the log says so.
-    return 'refused';
+  } catch (error) {
+    // Gone since it was looked at (F15): nothing is left for others to read. Otherwise not this user's to change: it
+    // stays, and the log says so.
+    return (error as NodeJS.ErrnoException).code === 'ENOENT' ? 'left' : 'refused';
   }
 }
