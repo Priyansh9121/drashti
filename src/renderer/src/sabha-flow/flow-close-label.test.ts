@@ -2,10 +2,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 
-const source = readFileSync(
-  join(process.cwd(), 'src/renderer/src/sabha-flow/SabhaFlowPanel.tsx'),
-  'utf8',
-);
+const source = readFileSync(join(process.cwd(), 'src/renderer/src/sabha-flow/SabhaFlowPanel.tsx'), 'utf8');
 
 describe('the Sabha flow close button', () => {
   it('names the space it closes for a screen reader (B02)', () => {
