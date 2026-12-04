@@ -188,4 +188,11 @@ describe('a link in a chosen folder is not followed to another computer, even to
     expect(awayFrom(shouted, chosen, 'darwin')).toBe(false);
     expect(awayFrom(shouted, chosen, 'linux')).toBe(true);
   });
+
+  it('counts /home as a mount for a Mac only, whichever computer asks (U22(a)); on Linux it is home', () => {
+    for (const place of ['/home', `/home/${seen.host}`, `/home/${seen.host}/clip.mov`]) {
+      expect(awayFrom(place, '/Users/op/Sunday', 'darwin'), `darwin ${place}`).toBe(true);
+      expect(awayFrom(place, '/Users/op/Sunday', 'linux'), `linux ${place}`).toBe(false);
+    }
+  });
 });
