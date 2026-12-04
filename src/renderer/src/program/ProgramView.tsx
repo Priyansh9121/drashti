@@ -31,7 +31,16 @@ function CameraVideo({ stream }: { stream: MediaStream | null }) {
       data-on={stream ? 'yes' : 'no'}
       muted
       playsInline
-      style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: 'cover' }}
+      // RED MUTANT T15 (CI-only branch s60-qc-a27-zoomblack3-redt15, never merged): the Program plays its camera but
+      // draws it black, so stream-program-camera.png is black where the camera is.
+      style={{
+        position: 'absolute',
+        inset: 0,
+        width: '100%',
+        height: '100%',
+        objectFit: 'cover',
+        filter: 'brightness(0)',
+      }}
     />
   );
 }
