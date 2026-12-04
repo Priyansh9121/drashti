@@ -57,10 +57,10 @@ const TABS: { id: FlowView; label: string }[] = [
 ];
 
 /**
- * The close X's name inside the section named Sabha flow (flowspace27, the lead's 22:28 ruling: no new words). Library's
- * says "Close the library"; "Close the Sabha flow" would match it, but is new words, offered to the owner: one place.
+ * The close X names its Sabha flow space, matching Library's "Close the library". The lead decided these words
+ * for the owner on 4 Dec (B02).
  */
-export const CLOSE_FLOW_LABEL = 'Close';
+export const CLOSE_FLOW_LABEL = 'Close the Sabha flow';
 
 /** Whether a drag holds what the Sabha flow takes: a PDF, in Pro Mode only (`setup`). */
 const takesDrag = (e: DragEvent, setup: boolean) =>

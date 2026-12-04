@@ -255,7 +255,7 @@ test('Sabha flow at the top of the left column: its toggle, Choose PDF…, the r
   });
 
   // Closed again (Close), it is its button alone, beside Library.
-  await panel2.getByRole('button', { name: 'Close', exact: true }).click();
+  await panel2.getByRole('button', { name: 'Close the Sabha flow', exact: true }).click();
   await expect(panel2).toHaveCount(0);
   await expect(win2.getByRole('button', { name: 'Sabha flow', exact: true })).toBeVisible();
   await expect(win2.getByTestId('library-button')).toBeVisible();
