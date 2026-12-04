@@ -80,4 +80,28 @@ describe('D16: the launch guard runs first in the built main bundle', () => {
     const quiet = bundle([GUARD], { [GUARD]: GUARD_CODE, [`./${worker}`]: '"use strict";' });
     expect(checkLaunchFirst(quiet, [worker])).toBe(GUARD);
   });
+
+  it('refuses a worker that reaches the guard’s chunk through other chunks (d16 NIT-1: the walk is transitive)', () => {
+    const worker = 'import-worker.js';
+    const SHARED = chunk('shared');
+    /** How one chunk requires another: from its own folder. */
+    const sibling = (id: string) => `./${id.slice('./chunks/'.length)}`;
+    const read = bundle([GUARD], {
+      [GUARD]: GUARD_CODE,
+      [SHARED]: `"use strict";\nconst g = require("${sibling(GUARD)}");`,
+      [`./${worker}`]: `"use strict";\nconst s = require("${SHARED}");`,
+    });
+    expect(() => checkLaunchFirst(read, [worker])).toThrow(AssertionError);
+    expect(() => checkLaunchFirst(read, [worker])).toThrow(
+      /import-worker\.js -> chunks\/shared-AbCd12\.js -> chunks\/launch-guard-AbCd12\.js/u,
+    );
+    // Chunks that require each other, none of them the guard's: the walk ends, and the bundle passes.
+    const quiet = bundle([GUARD], {
+      [GUARD]: GUARD_CODE,
+      [SHARED]: `"use strict";\nconst l = require("${sibling(LOG)}");\nconst z = require("zlib");`,
+      [LOG]: `"use strict";\nconst s = require("${sibling(SHARED)}");`,
+      [`./${worker}`]: `"use strict";\nconst s = require("${SHARED}");`,
+    });
+    expect(checkLaunchFirst(quiet, [worker])).toBe(GUARD);
+  });
 });
