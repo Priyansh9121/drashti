@@ -274,6 +274,7 @@ export function NewTimerSlideInLibrary({
     const shown = () => useLibrary.getState().selectedId === presentationId;
     pushRemoval({
       text: `Added a timer slide to “${name}”`,
+      again: true,
       restore: async () => {
         await window.drashti.library.restoreRevision(saved.revisionId);
         if (shown()) await selectPresentation(presentationId);

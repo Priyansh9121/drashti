@@ -12,6 +12,12 @@ export interface Removal {
   /** What the Undo bar says, for example "Removed “Song”" or "Moved “Song” up". */
   text: string;
   restore: () => Promise<void>;
+  /**
+   * Tried again when its restore fails (pairsafe27 PS7): the step goes back where it was on the list, nothing is said
+   * as undone, and Undo again tries it again. Only for Undo of a kept change (main/library/revisions.ts), which main
+   * puts back whole or not at all, keeping its copies until it has; any other step goes, as before.
+   */
+  again?: boolean;
 }
 
 interface UndoStep extends Removal {
@@ -97,8 +103,20 @@ export function lineRemoval(
 export async function undoRemoval(mode: OperatorMode = useMode.getState().mode ?? 'pro'): Promise<boolean> {
   const last = lastRemoval(useUndo.getState().stack, mode);
   if (!last) return false;
+  const stack = useUndo.getState().stack;
+  const before = new Set(stack.slice(0, stack.indexOf(last)));
   useUndo.setState((s) => ({ stack: s.stack.filter((step) => step !== last) }));
-  await last.restore();
+  try {
+    await last.restore();
+  } catch (error) {
+    // Refused (a full drive, the library busy): back where it was, after the steps that came before it.
+    if (last.again === true)
+      useUndo.setState((s) => {
+        const at = s.stack.findLastIndex((step) => before.has(step)) + 1;
+        return { stack: [...s.stack.slice(0, at), last, ...s.stack.slice(at)].slice(-KEEP) };
+      });
+    throw error;
+  }
   say(`Undone: ${last.text}`, mode);
   return true;
 }

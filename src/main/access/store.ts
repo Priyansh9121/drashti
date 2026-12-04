@@ -139,12 +139,16 @@ export class AccessStore {
     return r;
   }
 
-  /** Kept whole or not at all: written beside, then moved into place. */
+  /**
+   * Kept whole or not at all: written beside, then moved into place. Remembered first (pairsafe27 PS3): when the write
+   * fails (a full drive, a file held a moment by another program), the next save (a check's answer or time) writes all
+   * of it, so the access a token gave this run still reaches the data folder once the folder takes writes again.
+   */
   save(value: StoredAccess): void {
     const checked = storedSchema.parse(value);
+    this.kept = checked;
     mkdirSync(dirname(this.file), { recursive: true });
     writePrivateState(this.file, JSON.stringify(checked, null, 2));
-    this.kept = checked;
   }
 
   /** Forgotten: this computer is not let in by it any more. */
