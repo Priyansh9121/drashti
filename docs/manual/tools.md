@@ -128,3 +128,5 @@ If a video in the box cannot play, the box closes and a notice names it: see **L
 4. **OSC on** shows in the header; **Turn OSC off** closes it.
 
 ![OSC control…: the port, the allowed senders and whether it listens](../screenshots/manual-osc.png)
+
+A screen reader hears changes in Running tools; a tooltip stays open while the pointer is over its words.

@@ -1025,3 +1025,19 @@ In Pro Mode, Cmd+Enter on a Mac or Ctrl+Enter on Windows does what Go does, but 
 In Pro Mode, right-click a video and choose **Cue**. It loads paused at its first start point without changing LIVE. The cue card in LIVE says **Cue ready** once the playing pages have its first frame. **Go** starts that same loaded video at one shared moment; **Cancel** removes the cue. A page that reloads must get ready again. A manual cue comes back paused after an unexpected restart.
 
 An open playlist’s **⋯ → Crossfade…** keeps a length of 0–10 seconds; 0 is off. A video with **When it ends → Next item** blends into the following video in its playing order, including Shuffle and Repeat all. The overlap is at most half the shorter video, so only two videos play at once. Both pictures and sounds follow the same clock. If the next video cannot get ready, the current picture holds and LIVE explains what to do. Cancelling that cue holds the current video at its end until you press Next. Original files stay unchanged.
+
+A 4K video whose format this computer plays without the graphics chip’s help can get a lighter copy while idle.
+
+Lighter-copy checks do less disk work while idle, saving the scan’s list changes at most once every 30 seconds, when the computer becomes busy and at close. A copy’s own changes are saved at once.
+
+A stopped lighter copy stays stopped after a restart; Retry lighter copy can use a finished copy again without making it over.
+
+A new pairing code scrolls into view while Phones is open; when Phones opens with a code already showing, step 1 shows first.
+
+With a Windows contrast theme, disabled buttons and the Audience and Stage switches stay legible and look disabled.
+
+Next pressed after a playlist’s blend is sent but before it begins lands on the video fading in, without skipping another item. A cued presentation still plays when Next is pressed.
+
+A screen reader hears changes in Running tools; a tooltip stays open while the pointer is over its words.
+
+An old encoder that ignores stop is forced to stop after three seconds.
