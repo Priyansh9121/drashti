@@ -12,7 +12,7 @@ import {
 } from '../../shared/updates';
 import { RateGate } from '../rate-gate';
 import { downloadFile, DownloadStopped, sha512Of } from './download';
-import type { Installer } from './installer';
+import { FILE_CHANGED, type Installer } from './installer';
 
 /*
  * Updates as the main process (or a node) runs them (shared/updates.ts).
@@ -123,6 +123,8 @@ export class UpdateService {
   private lastSent = '';
   /** The file to install, as it was when last checked against its SHA-512. */
   private checked: Checked | null = null;
+  /** The SHA-512 its release names (base64), given to the installer at quit to check it once more, last (D5). */
+  private checkedSha512: string | null = null;
   /** The manifest came from asking for one version (a node matching Main). */
   private askedFor: string | null = null;
 
@@ -177,6 +179,7 @@ export class UpdateService {
           return;
         }
         this.checked = checkedNow(file);
+        this.checkedSha512 = p.sha512;
         this.installOnQuit = true;
         this.downloaded = file;
         this.askedFor = p.matchMain ? p.version : null;
@@ -424,7 +427,7 @@ export class UpdateService {
     const want = this.fileFor(m)?.sha512;
     // Checked again now, as the say-so is given: at quit, only that it is still the same file.
     if (want === undefined || (await sha512Of(file).catch(() => '')) !== want) {
-      this.message = 'The downloaded file has changed since it was checked: download it again.';
+      this.message = FILE_CHANGED;
       this.deps.log('warn', 'Updates: the update was not taken (its file changed after it was checked)');
       return this.answer();
     }
@@ -435,6 +438,7 @@ export class UpdateService {
       return this.answer();
     }
     this.checked = checkedNow(file);
+    this.checkedSha512 = want;
     this.installOnQuit = true;
     writeFileSync(
       join(this.deps.dir, PENDING),
@@ -464,7 +468,7 @@ export class UpdateService {
     this.networkAbort.abort();
     if (this.dailyTimer) clearTimeout(this.dailyTimer);
     this.dailyTimer = null;
-    if (!this.installOnQuit || !this.downloaded || this.holdThisQuit) return;
+    if (!this.installOnQuit || !this.downloaded || this.checkedSha512 === null || this.holdThisQuit) return;
     if (this.deps.installer.mode !== 'at-quit') return;
     // The file as it was when it was checked (a look at its size, time and identity: quitting stays quick).
     if (!sameAs(checkedNow(this.downloaded), this.checked)) {
@@ -474,7 +478,8 @@ export class UpdateService {
     }
     this.deps.log('info', 'Updates: installing as Drashti quits');
     rmSync(join(this.deps.dir, PENDING), { force: true });
-    const ran = this.deps.installer.atQuit(this.downloaded);
+    // The installer checks the bytes once more, last, against the release's SHA-512 (D5).
+    const ran = this.deps.installer.atQuit(this.downloaded, this.checkedSha512);
     if (!ran.ok) this.deps.log('warn', `Updates: not installed: ${ran.message}`);
   }
 

@@ -1,5 +1,6 @@
 import { execFile, spawn, spawnSync } from 'node:child_process';
-import { createReadStream, statSync, writeFileSync } from 'node:fs';
+import { createHash } from 'node:crypto';
+import { closeSync, createReadStream, openSync, readSync, statSync, writeFileSync } from 'node:fs';
 import { createServer, type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { join } from 'node:path';
@@ -31,8 +32,11 @@ export interface Installer {
     file: string,
     version: string,
   ): Promise<{ ok: true } | { ok: false; message: string; /** For the log only. */ cause?: string }>;
-  /** Drashti is quitting, and an admin said to install: start it (Windows: the installer), unless refused. */
-  atQuit(file: string): { ok: true } | { ok: false; message: string };
+  /**
+   * Drashti is quitting, and an admin said to install: start it (Windows: the installer), unless refused. `sha512` is
+   * the SHA-512 its release names (base64): Windows hashes the file once more, last, just before it runs (D5).
+   */
+  atQuit(file: string, sha512: string): { ok: true } | { ok: false; message: string };
 }
 
 /** A file's Authenticode signature as Windows sees it: valid or not, and who signed it. */
@@ -156,11 +160,32 @@ export const windowsSignatures: SignatureReader = {
 export const OWN_SIGNATURE_UNREAD =
   'Drashti couldn’t check its own signature, so it didn’t install this update. It will try again; if this keeps happening, download the update from the Drashti website.';
 
+/** Said when the file to install is not the one checked (as update-service.ts says it when an admin says so). */
+export const FILE_CHANGED = 'The downloaded file has changed since it was checked: download it again.';
+
+/** A file's SHA-512 (base64), read at once (at quit nothing can wait) and in pieces, never all of it in memory. */
+export function sha512Now(file: string): string {
+  const hash = createHash('sha512');
+  const piece = Buffer.alloc(1024 * 1024);
+  const fd = openSync(file, 'r');
+  try {
+    for (let read = readSync(fd, piece, 0, piece.length, null); read > 0;) {
+      hash.update(piece.subarray(0, read));
+      read = readSync(fd, piece, 0, piece.length, null);
+    }
+  } finally {
+    closeSync(fd);
+  }
+  return hash.digest('base64');
+}
+
 export function windowsInstaller(o: {
   /** The running Drashti's own file, or null when it is not packaged (treated as unsigned). */
   self: string | null;
   signatures: SignatureReader;
   run?: (file: string) => void;
+  /** A file's SHA-512 now (base64): sha512Now unless a test says. */
+  sha512Of?: (file: string) => string;
 }): Installer {
   // Asked once, when first needed; an answer that could not be read is not kept: asked again next time.
   let own: Authenticode | null | undefined;
@@ -169,6 +194,14 @@ export function windowsInstaller(o: {
     if (own?.status !== 'unreadable') return null;
     own = undefined;
     return { ok: false, message: OWN_SIGNATURE_UNREAD, cause: 'its own signature: unreadable' };
+  };
+  /** The file holds the bytes its release names now: false when it cannot be read. */
+  const releaseBytes = (file: string, sha512: string): boolean => {
+    try {
+      return (o.sha512Of ?? sha512Now)(file) === sha512;
+    } catch {
+      return false;
+    }
   };
   const run =
     o.run ??
@@ -191,12 +224,17 @@ export function windowsInstaller(o: {
       if (!own?.valid) return { ok: true };
       return installerAllowed(own, await o.signatures.read(file));
     },
-    atQuit: (file) => {
+    atQuit: (file, sha512) => {
       own ??= o.self === null ? null : o.signatures.readSync(o.self);
       const refused = unread();
       if (refused) return refused;
       const allowed = own?.valid ? installerAllowed(own, o.signatures.readSync(file)) : { ok: true as const };
-      if (allowed.ok) run(file);
+      if (!allowed.ok) return allowed;
+      // Last, just before it runs, whoever signed it or not (D5, sec27c §5): the bytes its release names, whatever
+      // happened to the file since it was checked by its path (the signature read takes a while). One that cannot be
+      // read now is refused too.
+      if (!releaseBytes(file, sha512)) return { ok: false, message: FILE_CHANGED };
+      run(file);
       return allowed;
     },
   };
