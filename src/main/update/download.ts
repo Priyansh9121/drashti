@@ -180,6 +180,11 @@ export async function downloadFile(o: DownloadOptions): Promise<void> {
       let failed: DownloadStopped | undefined;
       out.on('error', (error: NodeJS.ErrnoException) => {
         failed ??= new DownloadStopped('disk', diskWords(error));
+        // And what is not read yet is let go of now (robust27 R27-2): a read waiting for the server's next part
+        // ends at once, as at the answer's end, not when the server sends more, which a stalled server never does
+        // (the fetch's 10 s limit ends when its headers come). Never waited for, as the server may never answer
+        // it; its refusal caught.
+        void unread?.cancel().catch(() => undefined);
       });
       /** Asked afresh each time (the disk fails whenever it does). */
       const diskFailed = (): DownloadStopped | undefined => failed;

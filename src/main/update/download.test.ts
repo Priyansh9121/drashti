@@ -19,6 +19,8 @@ import {
   writeFileSync,
 } from 'node:fs';
 import type * as NodeFs from 'node:fs';
+import { rm } from 'node:fs/promises';
+import type * as NodeFsPromises from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { Writable } from 'node:stream';
@@ -80,6 +82,87 @@ function options(response: Response, over: Partial<DownloadOptions> = {}): Downl
     ...over,
   };
 }
+
+/*
+ * A disk that fails while the server's next part is awaited (robust27 R27-2): the download stops at once, with the
+ * disk's words, and lets the answer go, rather than waiting for a part a stalled server never sends (the fetch's
+ * own 10 s limit ends when the answer's headers come). Its letting go is never waited for, and a refusal of it is
+ * never left uncaught. Each row's first part is taken at once (below the stream's mark, so no wait for room), and
+ * its write fails only once the next read waits. What happened is read before the server is let end its answer, so
+ * a download still waiting fails by what it shows, not by a time limit; the part's removal is the test's (no disk).
+ */
+vi.mock('node:fs/promises', async (original) => {
+  const fs = await original<typeof NodeFsPromises>();
+  return { ...fs, rm: vi.fn(fs.rm) };
+});
+
+describe('a disk that fails while the server’s next part is awaited (robust27 R27-2)', () => {
+  it.each([
+    ['lets go at once', () => undefined],
+    ['never says it has let go', () => new Promise<void>(() => undefined)],
+    ['refuses to let go', () => Promise.reject(new Error('placeholder words: the server would not let go'))],
+  ])('stops at once with the disk’s words and lets the answer go (the server %s)', async (_how, letGo) => {
+    let server!: ReadableStreamDefaultController<Uint8Array>;
+    let letGoes = 0;
+    const response = new Response(
+      new ReadableStream<Uint8Array>({
+        start(controller) {
+          server = controller;
+          controller.enqueue(new Uint8Array(body.subarray(0, 1000)));
+        },
+        cancel() {
+          letGoes++;
+          return letGo();
+        },
+      }),
+    );
+    let fail!: (error: Error) => void;
+    const disk = new Writable({
+      highWaterMark: 64 * 1024,
+      write(_chunk, _encoding, done) {
+        fail = done;
+      },
+    });
+    vi.mocked(createWriteStream).mockReturnValueOnce(disk as unknown as ReturnType<typeof createWriteStream>);
+    vi.mocked(rm).mockClear().mockResolvedValueOnce(undefined);
+    const uncaught: unknown[] = [];
+    const hear = (reason: unknown) => {
+      uncaught.push(reason);
+    };
+    process.on('unhandledRejection', hear);
+    try {
+      const o = options(response);
+      let outcome = 'downloading';
+      const settled = downloadFile(o).then(
+        () => {
+          outcome = 'arrived';
+        },
+        (error: unknown) => {
+          outcome = String((error as { code?: unknown }).code);
+        },
+      );
+      const turn = () => new Promise<void>((resolve) => setImmediate(resolve));
+      await turn();
+      // The first part is written; the next read waits for the server.
+      expect(fail).toBeTypeOf('function');
+      fail(Object.assign(new Error('placeholder words: the disk said no'), { code: 'ENOSPC' }));
+      await turn();
+      await turn();
+      const before = {
+        outcome,
+        letGoes,
+        partRemoved: vi.mocked(rm).mock.calls.some(([path]) => path === `${o.dest}.part`),
+        uncaught: uncaught.length,
+      };
+      // The server's end, so a download still waiting (as before robust27 R27-2) settles too.
+      if (letGoes === 0) server.close();
+      await settled;
+      expect(before).toEqual({ outcome: 'disk', letGoes: 1, partRemoved: true, uncaught: 0 });
+    } finally {
+      process.off('unhandledRejection', hear);
+    }
+  });
+});
 
 describe('an update’s answer not read to its end (alpha.27 dlleak; stream sweep LEAK #4)', () => {
   it('is let go of when the server refused (its status), before any of it is read', async () => {

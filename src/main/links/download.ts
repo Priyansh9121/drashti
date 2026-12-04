@@ -106,8 +106,11 @@ export async function fetchToFile(
     // file's whole life, never thrown where nothing catches it (that would end the download process), and its
     // close (which comes with the error) never waited for after it has passed. Main removes the part-file.
     let failed: LinkError | undefined;
+    /** Ends the wait for Dropbox's next part, while one is awaited (robust27 R27-2). */
+    let stopWaiting: (() => void) | undefined;
     out.on('error', (error: NodeJS.ErrnoException) => {
       failed ??= diskError(error);
+      stopWaiting?.();
     });
     /** Asked afresh each time (the disk fails whenever it does). */
     const heard = (): void => {
@@ -121,8 +124,25 @@ export async function fetchToFile(
     let lastSpace = done;
     let wasHeld = false;
     o.progress(done, total);
+    /** The answer's parts, once asked for (closed at the end). */
+    let parts: AsyncIterator<Uint8Array> | Iterator<Uint8Array> | undefined;
     try {
-      for await (const chunk of reply.body()) {
+      // Dropbox's parts one by one, each awaited until it comes or the disk fails, whichever is first (robust27
+      // R27-2). A for-await loop would wait on for a part a stalled answer never sends, the disk's error unseen.
+      const body = reply.body();
+      const each = Symbol.asyncIterator in body ? body[Symbol.asyncIterator]() : body[Symbol.iterator]();
+      parts = each;
+      for (;;) {
+        const next = await new Promise<IteratorResult<Uint8Array> | null>((resolve, reject) => {
+          stopWaiting = () => {
+            resolve(null);
+          };
+          Promise.resolve(each.next()).then(resolve, reject);
+        });
+        stopWaiting = undefined;
+        // No part: the answer's end, or the disk's failure (heard below).
+        if (!next || next.done) break;
+        const chunk = next.value;
         if (stoppedNow(o.signal)) throw new LinkError('stopped');
         if (o.held()) {
           wasHeld = true;
@@ -148,11 +168,14 @@ export async function fetchToFile(
       if (error instanceof LinkError) throw error;
       throw new LinkError(stoppedNow(o.signal) ? 'stopped' : 'short');
     } finally {
+      // Closed as a for-await loop's end closes them; never waited for (a part may still be awaited), and a
+      // refusal caught.
+      void Promise.resolve(parts?.return?.()).catch(() => undefined);
       reply.cancel();
       out.end();
       await closed;
     }
-    // A failure as the last part was written, or as the file was ended.
+    // A failure while a part was awaited, as the last part was written, or as the file was ended.
     heard();
     if (wasHeld) continue;
     if (total !== null && done !== total) throw new LinkError('short');
