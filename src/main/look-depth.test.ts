@@ -144,7 +144,7 @@ const CUSTOM = [...CUSTOM_WITH_SECOND, ...CUSTOM_SWEEP];
 const PALETTES: readonly Appearance[] = [...BUILT_IN, ...CUSTOM];
 const COLUMNS = `${SCOPE} :is([data-testid='column-left'], [data-testid='column-middle'], [data-testid='column-right'])`;
 const LIGHT_COLUMNS = `${SCOPE}[data-base='light'] :is([data-testid='column-left'], [data-testid='column-middle'], [data-testid='column-right'])`;
-const VIEWPORTS = `${SCOPE} :is([data-depth-column-content], [data-testid='column-middle'] > main)`;
+const VIEWPORTS = `${SCOPE} :is([data-depth-column-content], [data-testid='column-middle'] > :is(main, section))`;
 const SURFACES = ['ink', 'panel', 'panel-2', 'panel-3'] as const;
 type Surface = (typeof SURFACES)[number];
 

@@ -1,5 +1,5 @@
 import { readdirSync, readFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 
 /*
@@ -144,6 +144,11 @@ const px = (value: string) => {
 
 /** How each column is spelt in look-depth.css, its content's viewport, and its index in BOXES. */
 const MIDDLE = "[data-testid='column-middle']";
+/**
+ * What a window puts in the middle is the middle's viewport in Depth: a main (the operator's, Simple Mode's) or the
+ * practice show's section of slides (practice/PracticeShow.tsx). MIDDLES below reads each window's.
+ */
+const MIDDLE_CHILD = ':is(main, section)';
 const ZONES = {
   left: {
     id: 'column-left',
@@ -154,8 +159,8 @@ const ZONES = {
   middle: {
     id: 'column-middle',
     at: 1,
-    column: [MIDDLE, `${MIDDLE}:has(> main)`],
-    viewport: [`${MIDDLE} > main`],
+    column: [MIDDLE, `${MIDDLE}:has(> ${MIDDLE_CHILD})`],
+    viewport: [`${MIDDLE} > ${MIDDLE_CHILD}`],
   },
   right: {
     id: 'column-right',
@@ -163,32 +168,32 @@ const ZONES = {
     column: ["[data-testid='column-right']"],
     viewport: ['[data-depth-column-content]'],
   },
-  // The practice show's middle is a section, not a main (practice/PracticeShow.tsx): no viewport of Depth's, and
-  // :has(> main) is not it.
-  practice: { id: 'column-middle', at: 1, column: [MIDDLE], viewport: [] },
 } as const;
 type Zone = keyof typeof ZONES;
 const POP_PLACE = [
   "[data-testid='pop-place']",
   `${MIDDLE} > [data-testid='pop-place']`,
-  `${MIDDLE}:has(> main) > [data-testid='pop-place']`,
+  `${MIDDLE}:has(> ${MIDDLE_CHILD}) > [data-testid='pop-place']`,
 ];
 
 /** Each spelling read above, and the element it is (the middle's two are one element, as are the pop place's three). */
 const ELEMENT_OF = new Map<string, string>([
   ["[data-testid='column-left']", 'the left column'],
   [MIDDLE, 'the middle'],
-  [`${MIDDLE}:has(> main)`, 'the middle'],
+  [`${MIDDLE}:has(> ${MIDDLE_CHILD})`, 'the middle'],
   ["[data-testid='column-right']", 'the live column'],
   ['[data-depth-column-content]', 'a column’s inner viewport'],
-  [`${MIDDLE} > main`, 'the middle’s inner viewport'],
+  [`${MIDDLE} > ${MIDDLE_CHILD}`, 'the middle’s inner viewport'],
   ...POP_PLACE.map((spelling) => [spelling, 'the chat card’s place'] as const),
 ]);
-/** Whether a selector may select one of those elements: what it selects (its last compound) names one, or is a main. */
+/**
+ * Whether a selector may select one of those elements: what it selects (its last compound) names one, or is a main or
+ * a section (or both).
+ */
 const touches = (complex: string) => {
   const last = compounds(complex).pop() ?? '';
   return (
-    /^main\b/u.test(last) ||
+    /^(?::is\()?(?:main|section)\b/u.test(last) ||
     ["'column-left'", "'column-middle'", "'column-right'", "'pop-place'", 'data-depth-column-content'].some(
       (name) => last.includes(name),
     )
@@ -198,6 +203,27 @@ const touches = (complex: string) => {
 const STYLESHEETS = readdirSync(renderer, { recursive: true, encoding: 'utf8' })
   .map((path) => path.replace(/\\/gu, '/'))
   .filter((path) => path.endsWith('.css'));
+/** The tag of the element a component returns first. */
+const rootTag = (source: string, name: string) =>
+  new RegExp(`function ${name}\\b[\\s\\S]*?return \\(\\s*<(\\w+)`, 'u').exec(source)?.[1];
+/** What a window puts in Columns' middle: the element's tag, or the tag the component it names returns. */
+const middleTag = (path: string) => {
+  const source = text(path);
+  const named = /middle=\{(?:\s*\/\/[^\n]*)*\s*<(\w+)/u.exec(source)?.[1] ?? '';
+  if (/^[a-z]/u.test(named)) return named;
+  if (new RegExp(`function ${named}\\b`, 'u').test(source)) return rootTag(source, named);
+  const from =
+    new RegExp(`import \\{[^}]*\\b${named}\\b[^}]*\\} from '(\\.[^']+)'`, 'u').exec(source)?.[1] ?? '';
+  return rootTag(text(join(dirname(path), `${from}.tsx`)), named);
+};
+/** Every window that lays out the columns (Columns, operator/Layout.tsx), by its path, and what is in its middle. */
+const MIDDLES = Object.fromEntries(
+  readdirSync(renderer, { recursive: true, encoding: 'utf8' })
+    .map((path) => path.replace(/\\/gu, '/'))
+    .filter((path) => path.endsWith('.tsx') && !path.includes('.test.') && /<Columns\b/u.test(text(path)))
+    .sort()
+    .map((path) => [path, middleTag(path)]),
+);
 
 /**
  * The sides of its box each padding or margin property sets, by what follows its family's name: the shorthand all four,
@@ -279,12 +305,24 @@ describe('the columns’ room in Depth (U03): the splitter’s reserve and Depth
     );
   });
 
-  it('the practice show’s middle (a section: no viewport of Depth’s) keeps its 4 px in Depth', () => {
-    for (const w of WIDTHS)
+  it('the practice show’s middle (a section) has Depth’s viewport, as the others’ main does: its 4 px once', () => {
+    expect(MIDDLES, 'what each window puts in the middle: no other is a section').toEqual({
+      'operator/App.tsx': 'main',
+      'practice/PracticeShow.tsx': 'section',
+      'simple/SimpleApp.tsx': 'main',
+    });
+    const selected = MIDDLE_CHILD.slice(':is('.length, -1).split(', ');
+    expect(
+      Object.values(MIDDLES).filter((tag) => tag === undefined || !selected.includes(tag)),
+      'a middle that Depth’s spellings of the middle miss',
+    ).toEqual([]);
+    for (const w of WIDTHS) {
+      const r = room(w, 'middle', 'depth');
       expect(
-        room(w, 'practice', 'depth').emptyEnd,
-        `${String(w)}: the splitter's reach over its empty end`,
-      ).toBe(target.reach);
+        [r.box - r.content, r.emptyEnd],
+        `${String(w)}: what its content loses to its edges, and its empty end (the splitter's reach)`,
+      ).toEqual([2 * gap, target.reach]);
+    }
   });
 
   it('the chat card’s place spans the whole middle, no more, in a flat look and in Depth', () => {
