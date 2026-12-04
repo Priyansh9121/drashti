@@ -1,5 +1,5 @@
 import { createHash, randomUUID } from 'node:crypto';
-import { mkdir, mkdtemp, readFile, rename, rm, writeFile } from 'node:fs/promises';
+import { mkdir, mkdtemp, readFile, realpath, rename, rm, stat, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { basename, dirname, join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -626,5 +626,94 @@ describe('files and folders dropped on Drashti (Session 56, the owner’s item 5
     expect(dropped.problems).toHaveLength(1);
     expect(dropped.problems[0]).toContain('a smart playlist follows at most 2');
     expect(playlists.tree()).toEqual([]);
+  });
+});
+
+/*
+ * combine27 (the owner's O30; the lead's 21:55 ruling): a video combined from a smart playlist is saved into its folder
+ * too, beside the last chosen video's file, and the follower never takes it in a second time. Main never trusts where
+ * the window said the videos came from: the folder is the followed folder's own, and a place outside it gets no copy.
+ */
+describe('a video combined from a smart playlist (combine27)', () => {
+  /** A followed folder of two videos, taken in; a row by its label. */
+  const followed = async (maxFiles?: number) => {
+    await put('Opening.mp4', 'video one');
+    await put('Week 1/Clip.mp4', 'video two');
+    const t = setup(openDatabase(':memory:'), maxFiles);
+    const made = await t.service.create(folder());
+    const id = made.ok ? made.id : '';
+    await t.settle(id);
+    const rowOf = (label: string) => t.playlists.itemsOf(id).find((i) => i.label === label)?.id ?? '';
+    return { ...t, id, rowOf };
+  };
+
+  it('is saved beside the last chosen video’s file, remembered with its new row, and never imported again', async () => {
+    const t = await followed();
+    expect(t.shown(t.id)).toEqual(['Opening.mp4', '# Week 1', 'Clip.mp4']);
+    const dir = await t.service.combineFolder(t.id, t.rowOf('Clip.mp4'));
+    expect(dir).toBe(await realpath(join(folder(), 'Week 1')));
+    // What Main does at the finish (combine-into.ts): the copy, the row right after the chosen ones, then kept.
+    t.db
+      .prepare(
+        "INSERT INTO media (id, kind, name, path) VALUES ('made', 'video', 'Opening + Clip.mp4', 'made.mp4')",
+      )
+      .run();
+    const file = join(dir ?? folder(), 'Opening + Clip.mp4');
+    await writeFile(file, 'combined');
+    const [row = ''] = t.playlists.addItems(t.id, 3, [{ kind: 'media', mediaId: 'made' }]);
+    expect(await t.service.kept(t.id, file, row)).toBe(true);
+    const { size, mtimeMs } = await stat(file);
+    expect(
+      t.db.prepare('SELECT relative, size, mtime_ms, state FROM smart_files WHERE item_id = ?').all(row),
+    ).toEqual([{ relative: 'Week 1/Opening + Clip.mp4', size, mtime_ms: Math.round(mtimeMs), state: 'ok' }]);
+    // Looks past the settle time, and a restart's catch-up: nothing taken in again, the row stays where it was put.
+    const imported = t.imports.length;
+    await t.settle(t.id);
+    t.clock.now += 60_000;
+    await t.settle(t.id);
+    expect(t.imports).toHaveLength(imported);
+    expect(t.shown(t.id)).toEqual(['Opening.mp4', '# Week 1', 'Clip.mp4', 'Opening + Clip.mp4']);
+    expect(t.view(t.id)).toMatchObject({ state: 'following', adding: 0, missing: 0 });
+  });
+
+  it('the followed folder itself when no chosen row is left, or the row is no file of the folder’s', async () => {
+    const t = await followed();
+    const top = await realpath(folder());
+    expect(await t.service.combineFolder(t.id, null)).toBe(top);
+    expect(await t.service.combineFolder(t.id, t.rowOf('Opening.mp4'))).toBe(top);
+    t.db
+      .prepare("INSERT INTO media (id, kind, name, path) VALUES ('other', 'video', 'Other.mp4', 'other.mp4')")
+      .run();
+    const [byHand = ''] = t.playlists.addItems(t.id, null, [{ kind: 'media', mediaId: 'other' }]);
+    expect(await t.service.combineFolder(t.id, byHand)).toBe(top);
+  });
+
+  it('at the most files a smart playlist follows: no copy, so the follower is never pushed past it', async () => {
+    const t = await followed(3);
+    expect(await t.service.combineFolder(t.id, null)).toBe(await realpath(folder()));
+    await put('Later.jpg', 'picture');
+    expect(await t.service.combineFolder(t.id, null)).toBeNull();
+  });
+
+  it('no copy for another playlist, a place outside the folder, or a folder gone; nothing outside it is remembered', async () => {
+    const t = await followed();
+    expect(await t.service.combineFolder('placeholder-unknown', null)).toBeNull();
+    const plain = t.playlists.create('Placeholder plain', null, false) ?? '';
+    expect(await t.service.combineFolder(plain, null)).toBeNull();
+    // A file's place that climbs out of the followed folder (the lead's condition a).
+    await mkdir(join(root, 'Outside'), { recursive: true });
+    t.db
+      .prepare('UPDATE smart_files SET relative = ? WHERE item_id = ?')
+      .run('../Outside/Clip.mp4', t.rowOf('Clip.mp4'));
+    expect(await t.service.combineFolder(t.id, t.rowOf('Clip.mp4'))).toBeNull();
+    const outside = join(root, 'Outside', 'Opening + Clip.mp4');
+    await writeFile(outside, 'combined');
+    expect(await t.service.kept(t.id, outside, t.rowOf('Opening.mp4'))).toBe(false);
+    expect(await t.service.kept(plain, join(folder(), 'Opening.mp4'), t.rowOf('Opening.mp4'))).toBe(false);
+    expect(
+      t.db.prepare("SELECT COUNT(*) AS n FROM smart_files WHERE relative LIKE '%Opening + Clip%'").get(),
+    ).toEqual({ n: 0 });
+    await rm(folder(), { recursive: true });
+    expect(await t.service.combineFolder(t.id, null)).toBeNull();
   });
 });

@@ -88,6 +88,16 @@ export const COMBINE_MOST = 10;
 export type CombineTransition = 'dissolve' | 'fade-black' | 'cut';
 /** A transition's length: 0.5 to 3 s, 1 s unless chosen. */
 export const COMBINE_TRANSITION_MS = { least: 500, most: 3000, usual: 1000 } as const;
+/**
+ * Combine videos… from the open playlist (combine27, the owner's O30 "A, after them"): that playlist and the chosen
+ * rows of the videos combined, in its order. Main reads both again at the finish and trusts neither.
+ */
+export interface CombineInto {
+  playlistId: string;
+  itemIds: string[];
+}
+/** The most chosen rows a combine from a playlist names. */
+export const COMBINE_INTO_MOST = 100;
 export interface CombineRequest {
   /** The videos, in the order they play. */
   mediaIds: string[];
@@ -95,6 +105,8 @@ export interface CombineRequest {
   transitionMs: number;
   /** Also save a copy to a file chosen in the system's save dialog, before it combines. */
   saveCopy: boolean;
+  /** Combined from the open playlist (combine27): the new video goes there too. Left out from Media. */
+  into?: CombineInto;
 }
 export const combineRequestSchema: z.ZodType<CombineRequest> = z
   .object({
@@ -102,6 +114,10 @@ export const combineRequestSchema: z.ZodType<CombineRequest> = z
     transition: z.enum(['dissolve', 'fade-black', 'cut']),
     transitionMs: z.number().int().min(COMBINE_TRANSITION_MS.least).max(COMBINE_TRANSITION_MS.most),
     saveCopy: z.boolean(),
+    into: z
+      .object({ playlistId: idSchema, itemIds: z.array(idSchema).min(1).max(COMBINE_INTO_MOST) })
+      .strict()
+      .optional(),
   })
   .strict()
   .refine((r) => new Set(r.mediaIds).size === r.mediaIds.length);

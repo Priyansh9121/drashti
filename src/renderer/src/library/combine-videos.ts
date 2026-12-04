@@ -1,10 +1,17 @@
 import { create } from 'zustand';
-import type { MediaSummary } from '../../../shared/playlists';
+import type { MediaSummary, PlaylistItemInfo } from '../../../shared/playlists';
 import { exportedNotice, type ExportFileResult } from '../../../shared/export-file';
-import { COMBINE_MOST, type CombineJob } from '../../../shared/video-copies';
+import {
+  COMBINE_MOST,
+  type CombineInto,
+  type CombineJob,
+  type CombineRequest,
+  type CombineTransition,
+} from '../../../shared/video-copies';
 import { addFileMenuItems, type FileTarget } from '../files/file-menu';
 import { Layers } from '../ui/icons';
 import type { MenuEntry } from '../ui/Menu';
+import { usePlaylists } from '../playlists/playlist-store';
 import { useMedia } from './library-store';
 
 /*
@@ -16,12 +23,16 @@ export interface CombineVideo {
   id: string;
   name: string;
 }
-/** The videos to combine (at most COMBINE_MOST), and how many more were chosen than it takes (its window says so). */
-export const useCombineVideos = create<{ videos: CombineVideo[] | null; left: number }>(() => ({
-  videos: null,
-  left: 0,
-}));
-export const closeCombineVideos = () => useCombineVideos.setState({ videos: null, left: 0 });
+/**
+ * The videos to combine (at most COMBINE_MOST), how many more were chosen than it takes (its window says so), and the
+ * open playlist they were chosen in (combine27), or null from Media.
+ */
+export const useCombineVideos = create<{
+  videos: CombineVideo[] | null;
+  left: number;
+  into: CombineInto | null;
+}>(() => ({ videos: null, left: 0, into: null }));
+export const closeCombineVideos = () => useCombineVideos.setState({ videos: null, left: 0, into: null });
 
 /** A video that can be combined: in Media, its file there, and one Drashti plays. */
 const combinable = (m: MediaSummary) => m.kind === 'video' && !m.missing && m.unplayable === null;
@@ -31,7 +42,7 @@ export function combineItems(
   target: FileTarget,
   media: readonly MediaSummary[],
   marked: readonly string[],
-  open = (videos: CombineVideo[], left: number) => useCombineVideos.setState({ videos, left }),
+  open = (videos: CombineVideo[], left: number) => useCombineVideos.setState({ videos, left, into: null }),
 ): MenuEntry[] {
   const id = target.mediaId;
   if (target.place !== 'media' || target.kind !== 'video' || !id || !marked.includes(id)) return [];
@@ -43,8 +54,70 @@ export function combineItems(
   return [{ label: 'Combine videos…', icon: Layers, onSelect: () => open(videos, left) }];
 }
 
+/** The open playlist, as the window has it: its rows and the chosen ones (combine27). */
+export interface CombinePlaylist {
+  playlistId: string;
+  items: readonly PlaylistItemInfo[];
+  marked: readonly string[];
+}
+
+/** A playlist row that can be combined, by Media's rule: a video, its file there, and one Drashti plays. */
+const combinableRow = (row: PlaylistItemInfo): row is Extract<PlaylistItemInfo, { kind: 'media' }> =>
+  row.kind === 'media' && row.media === 'video' && !row.missing && row.unplayable === null;
+
+/**
+ * combine27: the open playlist's chosen videos, in its order, when the right-click is on one of them and there are two
+ * or more: each video once, at its first chosen row (the request refuses repeats); headers, pictures and the rest
+ * passed over. The window remembers the playlist and the rows taken into the combine (each video's first chosen row, at
+ * most COMBINE_MOST): the new video goes right after the last of them still there when it is done (Main reads them again
+ * then), so it sits after what it was made from and any videos left out stay after it (the lead 09:02).
+ */
+export function combinePlaylistItems(
+  target: FileTarget,
+  playlist: CombinePlaylist | null,
+  open = (videos: CombineVideo[], left: number, into: CombineInto) =>
+    useCombineVideos.setState({ videos, left, into }),
+): MenuEntry[] {
+  const at = target.itemId;
+  if (!playlist || target.place !== 'playlist' || target.kind !== 'video' || !at) return [];
+  if (target.playlistId !== playlist.playlistId) return [];
+  const marked = new Set(playlist.marked);
+  const chosen = playlist.items.filter((row) => marked.has(row.id)).filter(combinableRow);
+  if (!chosen.some((row) => row.id === at)) return [];
+  const distinct = new Map<string, { video: CombineVideo; row: string }>();
+  for (const row of chosen)
+    if (!distinct.has(row.mediaId))
+      distinct.set(row.mediaId, {
+        video: { id: row.mediaId, name: row.mediaName ?? row.label },
+        row: row.id,
+      });
+  if (distinct.size < 2) return [];
+  // More chosen than one combine takes: the first ones, in the playlist's order, and the window says how many were left.
+  const taken = [...distinct.values()].slice(0, COMBINE_MOST);
+  const videos = taken.map((t) => t.video);
+  const left = distinct.size - taken.length;
+  const into = { playlistId: playlist.playlistId, itemIds: taken.map((t) => t.row) };
+  return [{ label: 'Combine videos…', icon: Layers, onSelect: () => open(videos, left, into) }];
+}
+
+/** What the window asks Main for: from the open playlist, where the videos came from too; from Media, nothing more. */
+export function combineRequest(
+  mediaIds: string[],
+  transition: CombineTransition,
+  transitionMs: number,
+  saveCopy: boolean,
+  into: CombineInto | null,
+): CombineRequest {
+  const request = { mediaIds, transition, transitionMs, saveCopy };
+  return into ? { ...request, into } : request;
+}
+
 export function addCombineToMenu(): () => void {
   return addFileMenuItems((target) => {
+    if (target.place === 'playlist') {
+      const { openId, items, marked } = usePlaylists.getState();
+      return combinePlaylistItems(target, openId === null ? null : { playlistId: openId, items, marked });
+    }
     const { media, marked } = useMedia.getState();
     return combineItems(target, media, marked);
   });
