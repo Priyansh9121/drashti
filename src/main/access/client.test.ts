@@ -85,9 +85,16 @@ describe('asking for access', () => {
       gmail: PERSON,
       grantId: expect.stringMatching(/^[0-9a-f]{32}$/u) as unknown,
     });
-    expect(await c.redeem(PERSON, token)).toMatchObject({ ok: false, kind: 'refused', error: 'bad-token' });
+    // Again from the same computer, within the token's 3 days: the same grant (Drashti stopped, or never heard the
+    // answer, before it kept its access; the owner's approval of 3 Dec 2026). Another computer: bad-token.
+    expect(value(await c.redeem(PERSON, token)).grant.grantId).toBe(r.grant.grantId);
+    expect(await clientOf(s, 'client-other').redeem(PERSON, token)).toMatchObject({
+      ok: false,
+      kind: 'refused',
+      error: 'bad-token',
+    });
     expect(await c.request(PERSON)).toMatchObject({ ok: false, kind: 'refused', error: 'already-approved' });
-    expect(s.calls).toEqual(['request', 'status', 'status', 'redeem', 'redeem', 'request']);
+    expect(s.calls).toEqual(['request', 'status', 'status', 'redeem', 'redeem', 'redeem', 'request']);
   });
 });
 

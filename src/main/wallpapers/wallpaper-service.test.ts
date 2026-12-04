@@ -272,3 +272,46 @@ describe('files offered as wallpapers', () => {
     });
   });
 });
+
+describe('the idle rotation made into a wallpaper when the library refuses a write (pairsafe27 PS6)', () => {
+  /*
+   * Made once, at a start: the wallpaper, its quotes still to draw and the mark that it is done. A write the library
+   * refuses part way (a full drive) must leave nothing half made and nothing marked done, so the next start makes it
+   * whole, once. The refusal is the library's own (a trigger), each write in turn.
+   */
+  const quotes: Quote[] = [{ id: 'q1', words: { en: 'Placeholder quote one' }, attribution: 'Placeholder' }];
+  const was = {
+    pictures: [{ mediaId: 'blue', name: 'Placeholder blue.png' }],
+    secondsEach: 7,
+    quoteOfTheDay: true,
+    quotes,
+  };
+
+  it.each([
+    ['the wallpaper', 'wallpapers', ''],
+    ['its quotes still to draw', 'app_meta', "WHEN NEW.key = 'setting.wallpapers.quotesToDraw'"],
+    ['the mark that it is done', 'app_meta', "WHEN NEW.key = 'setting.wallpapers.fromIdle'"],
+  ])('%s refused: nothing half made, and the next start makes it whole, once', (_what, table, when) => {
+    const t = setup();
+    t.db.exec(
+      `CREATE TRIGGER statesafe_refused BEFORE INSERT ON ${table} ${when} BEGIN SELECT RAISE(ABORT, 'placeholder: the drive is full'); END`,
+    );
+    expect(() => {
+      t.service.fromIdleRotation(was);
+    }).toThrow('placeholder: the drive is full');
+    expect(t.service.view().wallpapers, 'nothing half made').toEqual([]);
+    expect(t.service.view().quotesToDraw).toBeNull();
+    t.db.exec('DROP TRIGGER statesafe_refused');
+    // The next start, on the same library.
+    const again = setup(t.db);
+    again.service.fromIdleRotation(was);
+    const view = again.service.view();
+    expect(names(view)).toEqual(['Idle rotation (1)']);
+    expect(view.wallpapers[0]?.secondsEach).toBe(7);
+    expect(view.quotesToDraw).toEqual({ into: view.wallpapers[0]?.id, quotes });
+    // And once only.
+    setup(t.db).service.fromIdleRotation(was);
+    expect(names(again.service.view())).toEqual(['Idle rotation (1)']);
+    t.db.close();
+  });
+});
