@@ -30,6 +30,7 @@ import {
 } from '../../../shared/lower-third-styles';
 import { DEFAULT_LOWER_THIRD_LOOK } from '../../../shared/lower-thirds';
 import {
+  makeStructurePicture,
   paintStructuralWarmUp,
   StructuralWarmUp,
   structuralWarmSlot,
@@ -1182,6 +1183,9 @@ export function WarmUp({
     }),
     [],
   );
+  // The LIVE structural warm-up's picture, made here before the warm-up is marked, never read back inside it (alpha.27
+  // warmread): a canvas read back there waits for every GPU job queued before it. Not decoded first: drawn as before.
+  const structurePicture = useMemo(() => (page === 'live' ? makeStructurePicture() : ''), [page]);
   // The placeholder pictures decoded first, so every frame below draws them.
   useEffect(() => {
     let live = true;
@@ -1508,7 +1512,7 @@ export function WarmUp({
               inert
               style={{ position: 'absolute', inset: 0, zIndex: 0, pointerEvents: 'none' }}
             />
-            <StructuralWarmUp rootRef={uiStructure} chipless={chipless} />
+            <StructuralWarmUp rootRef={uiStructure} chipless={chipless} picture={structurePicture} />
           </Fragment>,
           uiParent,
         )}
