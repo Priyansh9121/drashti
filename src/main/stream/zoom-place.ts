@@ -38,7 +38,8 @@ export function readPlace(file: string): Place | null {
 
 export function writePlace(file: string, place: Place): void {
   try {
-    writeFileSync(`${file}.tmp`, JSON.stringify(place));
+    // On the disk before the move: a power cut leaves the old file or the whole new one (pairsafe27 S5b).
+    writeFileSync(`${file}.tmp`, JSON.stringify(place), { flush: true });
     renameSync(`${file}.tmp`, file);
   } catch {
     // Not kept: it opens in the middle of the controls' display next time.

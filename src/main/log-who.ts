@@ -38,7 +38,11 @@ export function installId(dir: string, now: () => Date = () => new Date()): { id
   try {
     mkdirSync(dir, { recursive: true });
     const part = `${file}.part`;
-    writeFileSync(part, `${JSON.stringify({ id, made: now().toISOString() })}\n`, 'utf8');
+    // On the disk before the move: a power cut leaves the old file or the whole new one (pairsafe27 S5b).
+    writeFileSync(part, `${JSON.stringify({ id, made: now().toISOString() })}\n`, {
+      encoding: 'utf8',
+      flush: true,
+    });
     renameSync(part, file);
     return { id, kept: true };
   } catch {

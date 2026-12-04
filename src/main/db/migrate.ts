@@ -183,11 +183,14 @@ export function schemaVersion(db: Database.Database): number {
 
 /**
  * Bring the database up to the latest version, one transaction per
- * migration. Refuses a database written by a newer Drashti.
+ * migration. Refuses a database written by a newer Drashti. `last` runs in the
+ * last pending migration's transaction, so what it writes commits with that
+ * migration or not at all (openDatabase's note of the upgrade).
  */
 export function migrate(
   db: Database.Database,
   migrations: readonly Migration[] = MIGRATIONS,
+  last?: (db: Database.Database) => void,
 ): { from: number; to: number } {
   const from = schemaVersion(db);
   const latest = Math.max(0, ...migrations.map((m) => m.version));
@@ -197,6 +200,7 @@ export function migrate(
     );
   }
   const pending = migrations.filter((m) => m.version > from).sort((a, b) => a.version - b.version);
+  const final = pending.at(-1);
   for (const m of pending) {
     // The pragma does nothing inside a transaction, so it is set around it.
     const keys = db.pragma('foreign_keys', { simple: true }) as number;
@@ -213,6 +217,7 @@ export function migrate(
             );
         }
         db.pragma(`user_version = ${m.version}`);
+        if (m === final) last?.(db);
       })();
     } finally {
       if (m.rebuildsTable) db.pragma(`foreign_keys = ${keys === 1 ? 'ON' : 'OFF'}`);

@@ -2,7 +2,12 @@ import type { MessagePortMain } from 'electron';
 import type { FromProgram } from '../stream/worker/protocol';
 import { FrameReceiver, REPEAT_MS, type Sender } from './frames';
 import { ProgramSender } from './program-sender';
-import type { FromVideoOutWorker, ToVideoOutWorker, VideoOutSender } from './protocol';
+import {
+  type FromVideoOutWorker,
+  PROGRAM_END_MS,
+  type ToVideoOutWorker,
+  type VideoOutSender,
+} from './protocol';
 import { StandInSender } from './stand-in';
 
 /*
@@ -18,6 +23,10 @@ const send = (message: FromVideoOutWorker) => {
 const log = (level: 'info' | 'warn', message: string) => {
   send({ type: 'log', level, message });
 };
+const wait = (ms: number) =>
+  new Promise<void>((resolve) => {
+    setTimeout(resolve, ms);
+  });
 
 let receiver: FrameReceiver | null = null;
 let sender: Sender | null = null;
@@ -71,13 +80,19 @@ port.on('message', (event) => {
       next.start();
       return;
     }
-    case 'stop':
-      // The program's input ends (it stops by itself); this process a moment later.
-      sender?.stop();
+    case 'stop': {
+      // The program's input ends: it stops by itself, its Syphon server stopped or its Spout sender let go of
+      // (tools/video-out/). This process ends once it has gone, a moment later at the least and PROGRAM_END_MS at
+      // most (before main's STOP_KILL_MS): its exit kills a program still there (system/let-go.ts, robust27 R27-1),
+      // never one still ending as it should.
+      const was = sender;
+      was?.stop();
       sender = null;
       receiver = null;
-      setTimeout(() => {
+      const ended = Promise.race([was?.gone?.() ?? Promise.resolve(), wait(PROGRAM_END_MS)]);
+      void Promise.all([ended, wait(300)]).then(() => {
         process.exit(0);
-      }, 300);
+      });
+    }
   }
 });

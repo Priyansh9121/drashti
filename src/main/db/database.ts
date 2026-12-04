@@ -1,6 +1,7 @@
 import Database from 'better-sqlite3';
 import { chmodSync, closeSync, existsSync, openSync, renameSync, rmSync, statSync } from 'node:fs';
 import { LATEST_VERSION, migrate, type Migration, MIGRATIONS, schemaVersion } from './migrate';
+import { writeUpgradeRecord } from './upgrade-record';
 
 export type Db = Database.Database;
 
@@ -60,6 +61,8 @@ export function beginImmediately(db: Db): void {
  * A copy already there from before the library last changed (an upgrade that
  * failed, then the older Drashti used again) is replaced by the library as
  * this upgrade finds it (alpha.27, the oldbak memo's pre-existing gap).
+ * The upgrade is noted in the library as its last step commits (db/upgrade-record.ts), and the start keeps the copy
+ * until the upgraded library is known good (library/upgrade-copies.ts).
  */
 export interface OpenOptions {
   /**
@@ -69,6 +72,19 @@ export interface OpenOptions {
   warn?: (line: string) => void;
   /** Where Drashti runs (the tests' Windows row); Windows leaves the copy's mode alone. */
   platform?: NodeJS.Platform;
+  /**
+   * Told once this open has upgraded the library (one an older Drashti wrote, now at this one's version), with the
+   * version it found: whether or not this open made the copy, as one already there is kept (the oldbak memo's risk
+   * row: a failed upgrade's copy, or one Restore put back). Never for a new library or one already at this version.
+   * The start uses it so the upgrading start never removes the copy (library/upgrade-copies.ts).
+   */
+  onUpgrade?: (from: number) => void;
+  /**
+   * The run before this start that quit on purpose (live-state's quitOnPurpose), or null. An upgrade notes it as
+   * counted, so that clean quit, the older Drashti's, is never one of the upgraded library's, even when this start
+   * stops before the copies' rule runs (review3 S1r).
+   */
+  cleanRun?: string | null;
 }
 
 export function openDatabase(
@@ -87,7 +103,8 @@ export function openDatabase(
     beginImmediately(db);
     const current = schemaVersion(db);
     const latest = Math.max(0, ...migrations.map((m) => m.version));
-    if (file !== ':memory:' && current > 0 && current < latest) {
+    const upgrading = current > 0 && current < latest;
+    if (file !== ':memory:' && upgrading) {
       const backup = `${file}.v${current}.bak`;
       if (!existsSync(backup)) {
         db.prepare('VACUUM INTO ?').run(backup);
@@ -96,7 +113,9 @@ export function openDatabase(
         freshCopy(db, backup, options);
       }
     }
-    migrate(db, migrations);
+    const last = upgrading && file !== ':memory:' ? noteUpgrade(current, options.cleanRun) : undefined;
+    migrate(db, migrations, last);
+    if (upgrading) options.onUpgrade?.(current);
     return db;
   } catch (error) {
     db.close();
@@ -156,6 +175,26 @@ function freshCopy(db: Db, copy: string, options: OpenOptions): void {
       'Upgrade copy: the library’s copy from before an upgrade is older than the library, and a new one could not be made: the older one is kept',
     );
   }
+}
+
+/**
+ * The upgrade, noted in the library in its last migration's transaction: the version it found and when. The start
+ * keeps the copy from before it, the way back, until the upgraded library is known good, whatever the copy's own date
+ * (one already there, or kept when a fresh one could not be made, has an older one: the second review's MUST-1). The
+ * note commits with that migration or not at all: a note that cannot be written (a full disk) fails the upgrade as a
+ * failed migration does. The library stays at the version before its last migration (in an upgrade of several steps
+ * the earlier ones stay, and the copy from the first try is kept until the next try's copy goes), and the next start
+ * upgrades it again. So no upgraded library is ever without its note, and a crash between the two cannot leave one
+ * (review2 S4, review3 N1). It notes the run before this start that quit on purpose as counted, so the start after a
+ * start that stopped early never counts it (review3 S1r). A failed upgrade notes nothing. A library with nowhere to
+ * note it (a test's own schema) is left as it is.
+ */
+function noteUpgrade(from: number, cleanRun: string | null = null): (db: Db) => void {
+  return (db) => {
+    if (!db.prepare("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'app_meta'").get()) return;
+    const counted = cleanRun === null ? {} : { counted: cleanRun };
+    writeUpgradeRecord(db, { from, at: Date.now(), cleanRuns: 0, ...counted });
+  };
 }
 
 /**

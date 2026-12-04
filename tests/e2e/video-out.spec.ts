@@ -203,9 +203,20 @@ test('turned on, Syphon on a Mac and Spout on Windows give a receiver on this co
     await win.getByTestId('video-out-switch').click();
     await expect(win.getByTestId('video-out-switch')).toHaveAttribute('aria-checked', 'true');
 
-    // Read back on this computer: the stream's size, red, then blue as the picture changes.
-    await expect.poll(() => seen(file)?.width ?? 0, { timeout: 45_000 }).toBe(1920);
-    expect(seen(file)).toMatchObject({ name, width: 1920, height: 1080 });
+    // Read back on this computer: the stream's size, red, then blue as the picture changes. The receiver rewrites its
+    // file at each frame, so a read can catch it half done (alpha.27 item 2, Black p3 of run 47025678393): the read that
+    // showed the stream's size is the one checked, never a second read.
+    let shown: Seen | null = null;
+    await expect
+      .poll(
+        () => {
+          shown = seen(file);
+          return shown?.width ?? 0;
+        },
+        { timeout: 45_000 },
+      )
+      .toBe(1920);
+    expect(shown).toMatchObject({ name, width: 1920, height: 1080 });
     await expect.poll(() => red(seen(file)), { timeout: 15_000 }).toBe(true);
     await expect(win.getByTestId('video-out-state')).toHaveAttribute('data-state', 'sending');
     await dispatch(win, background('#1e1ec8'));
@@ -214,7 +225,14 @@ test('turned on, Syphon on a Mac and Spout on Windows give a receiver on this co
     await win.getByTestId('video-out-switch').click();
     await expect(win.getByTestId('video-out-state')).toHaveAttribute('data-state', 'off');
     await expect.poll(() => videoOutProcess(app), { timeout: 15_000 }).toBe(false);
-    const last = seen(file)?.frames ?? -1;
+    // The last frame received, from a whole read: one caught half done names no frame.
+    let last = -1;
+    await expect
+      .poll(() => {
+        last = seen(file)?.frames ?? -1;
+        return last;
+      })
+      .toBeGreaterThan(0);
     await dispatch(win, background('#c81e1e'));
     await holdStill(() => (seen(file)?.frames ?? -1) === last, 2000, 'off: nothing more received');
     await app.close();

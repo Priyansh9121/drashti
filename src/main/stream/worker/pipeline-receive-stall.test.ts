@@ -1,7 +1,7 @@
-import { mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type * as ChildProcess from 'node:child_process';
+import type * as Fs from 'node:fs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { STREAM_PRESETS } from '../../../shared/stream';
 import { AUDIO_TRACK, MkvWriter, VIDEO_TRACK } from './mkv';
@@ -27,7 +27,25 @@ import { StreamPipeline } from './pipeline';
  * 16.7 ms of the tolerance for the rest (mount's R4). Longer stalls were tried on 2 Dec too: from 64 ms, a picture can
  * be three frames (100 ms) from the median (reports/n-avfade27.md). The PCM control's receiver verdict is held at 60 ms
  * by this test (tests/e2e/video-cue-audio-queue.spec.ts).
+ *
+ * The recording is on only so that the encoder starts: its file is opened nowhere and written to nothing. A file the
+ * pipeline ends closes only once the event loop turns, which it does not while these thousands of runs go on, and
+ * Windows gives a process 8,192 descriptors: with real files, every run from about the 8,190th had no encoder and so
+ * no sound (CI's Windows, 3 Dec 2026, run 47000534682).
  */
+
+vi.mock('node:fs', async (importOriginal) => {
+  const actual = await importOriginal<typeof Fs>();
+  const { Writable } = await import('node:stream');
+  const openSync = (() => -1) as typeof actual.openSync;
+  const createWriteStream = (() =>
+    new Writable({
+      write: (_chunk: unknown, _encoding: unknown, done: () => void) => {
+        done();
+      },
+    })) as unknown as typeof actual.createWriteStream;
+  return { ...actual, openSync, createWriteStream, default: { ...actual, openSync, createWriteStream } };
+});
 
 vi.mock('node:child_process', async (importOriginal) => {
   const actual = await importOriginal<typeof ChildProcess>();
@@ -78,6 +96,8 @@ interface Made {
   sound: number[];
   /** Each picture in the stream: how far (ms) it was captured from the sound at its moment (- behind, + ahead). */
   offsets: number[];
+  /** What the pipeline warned of (a recording that cannot open, say, starts no encoder). */
+  warned: string[];
 }
 
 /**
@@ -90,9 +110,12 @@ async function stream(
   stall: { at: number; ms: number; order: Order } | null,
 ): Promise<Made> {
   const blocks = vi.spyOn(MkvWriter.prototype, 'block');
+  const warned: string[] = [];
   const pipeline = new StreamPipeline({
     status: () => undefined,
-    log: () => undefined,
+    log: (level, message) => {
+      if (level === 'warn') warned.push(message);
+    },
     freeBytes: () => 1e12,
     datasync: (_fd, done) => {
       done(null);
@@ -105,7 +128,7 @@ async function stream(
     encoder: 'libx264',
     caFile: null,
   });
-  pipeline.record(join(mkdtempSync(join(tmpdir(), 'receive-stall-')), 'show.mkv'), 0);
+  pipeline.record(join(tmpdir(), 'receive-stall', 'show.mkv'), 0);
   pipeline.fromProgram({ kind: 'format', width: SIDE, height: SIDE, format: 'I420' });
 
   const sent: Sent[] = [];
@@ -138,7 +161,7 @@ async function stream(
   }
   pipeline.stop();
 
-  const made: Made = { sound: [], offsets: [] };
+  const made: Made = { sound: [], offsets: [], warned };
   const renders: { from: number; endedAt: number }[] = [];
   let soundFrames = 0;
   for (const [track, seconds, data] of blocks.mock.calls) {
@@ -159,6 +182,10 @@ async function stream(
   blocks.mockRestore();
   return made;
 }
+
+/** What a run warned of, for a row's message. */
+const saying = (made: Made) =>
+  made.warned.length > 0 ? `; it warned: ${made.warned.slice(0, 2).join(' | ')}` : '';
 
 const median = (xs: number[]) => [...xs].sort((a, b) => a - b)[Math.floor(xs.length / 2)] ?? Number.NaN;
 /**
@@ -185,7 +212,7 @@ describe("a stall of the stream worker's own process (the PCM control's 26-44 ms
       // From the render after the first picture (the encoder starts with it) to the last, each once and in order.
       const first = Math.ceil((phase + 1e-9) / RENDER_MS) * RENDER_MS;
       expect(made.sound).toEqual(made.sound.map((_, i) => first + i * RENDER_MS));
-      expect(made.sound.at(-1)).toBe(RUN_MS);
+      expect(made.sound.at(-1), `the sound to the end${saying(made)}`).toBe(RUN_MS);
       expect(made.offsets.length).toBeGreaterThan(55);
       // The newest picture for each 1/30 s of sound: the pictures are within one frame of each other, never more.
       expect(Math.max(...made.offsets) - Math.min(...made.offsets)).toBeLessThanOrEqual(PICTURE_MS + 1e-6);
@@ -200,11 +227,19 @@ describe("a stall of the stream worker's own process (the PCM control's 26-44 ms
         const over: string[] = [];
         for (const picturePhase of PICTURE_PHASES_MS) {
           const base = await stream(picturePhase, null);
+          // Never a row passed with nothing in it: the run without a stall has its sound to the end, and its pictures.
+          expect(
+            base.sound.at(-1),
+            `the sound without a stall (pictures +${picturePhase.toFixed(1)} ms${saying(base)})`,
+          ).toBe(RUN_MS);
+          expect(base.offsets.length).toBeGreaterThan(55);
           // Every place the stall can start against the pictures' and the renders' own times.
           for (let at = STALL_AT; at < STALL_AT + 2 * PICTURE_MS; at++) {
             const made = await stream(picturePhase, { at, ms, order });
             const where = `pictures +${picturePhase.toFixed(1)} ms, stall from ${String(at)} ms`;
-            expect(made.sound, `every render once, in order, no silence (${where})`).toEqual(base.sound);
+            expect(made.sound, `every render once, in order, no silence (${where}${saying(made)})`).toEqual(
+              base.sound,
+            );
             expect(made.offsets.length).toBe(base.offsets.length);
             expect(made.offsets.slice(-10), `no drift once it has passed (${where})`).toEqual(
               base.offsets.slice(-10),

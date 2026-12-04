@@ -1,7 +1,7 @@
 import type * as ChildProcesses from 'node:child_process';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { type ExitFirstChild, exitFirstChild } from '../../testing/exit-first-child';
-import type { MoviePlan } from './plan';
+import type { MoviePlan, PlannedSlide } from './plan';
 import { standInMovie } from './stand-in-baker';
 
 /*
@@ -9,6 +9,8 @@ import { standInMovie } from './stand-in-baker';
  * read, as a busy computer may (a22-exitreaders, after x58): FFmpeg here is a stand-in that ends that way
  * (testing/exit-first-child.ts), its input let go at its exit as Node does. Its reason is in what the stand-in says
  * all the same, whether FFmpeg fails once it has every frame or after its first. Nothing is started or made.
+ * When a frame cannot be made, drawn or written (n4-stream-errors §3 #7), FFmpeg is killed, and the stand-in fails
+ * only once it has gone: it is not left running with the movie open, waiting for frames that never come.
  */
 
 const spawn = vi.hoisted(() => vi.fn());
@@ -17,22 +19,18 @@ vi.mock('node:child_process', async (importOriginal) => {
   return { ...actual, spawn, default: { ...actual, spawn } };
 });
 
-/** One still slide, a second long: 30 frames, each bigger than the pipe takes before it waits. */
-const PLAN: MoviePlan = {
-  baker: 'stand-in',
-  settleMs: 0,
-  slides: [
-    {
-      index: 0,
-      transitionName: '',
-      transitionMs: 0,
-      groups: [],
-      steps: [{ byClick: false, startMs: 0, endMs: 0, holdMs: null, still: true }],
-      advanceMs: 1000,
-      endlessUntilMs: null,
-    },
-  ],
+/** One still slide, a second long. */
+const SLIDE: PlannedSlide = {
+  index: 0,
+  transitionName: '',
+  transitionMs: 0,
+  groups: [],
+  steps: [{ byClick: false, startMs: 0, endMs: 0, holdMs: null, still: true }],
+  advanceMs: 1000,
+  endlessUntilMs: null,
 };
+/** That slide alone: 30 frames, each bigger than the pipe takes before it waits. */
+const PLAN: MoviePlan = { baker: 'stand-in', settleMs: 0, slides: [SLIDE] };
 const REASON = 'Placeholder: the movie could not be written here';
 const WORDS = `The stand-in could not make the movie: ${REASON}`;
 
@@ -106,5 +104,76 @@ describe('the stand-in movie, when FFmpeg’s exit is told before its last words
     const result = await outcome();
     expect(result).toBeInstanceOf(Error);
     expect(String(result)).toContain(WORDS);
+  });
+});
+
+const BROKEN = 'Placeholder: this frame could not be made';
+
+/** Two slides, half a second each; the second cannot be read when its first frame (the 16th) is drawn. */
+const UNDRAWABLE: MoviePlan = {
+  ...PLAN,
+  slides: [
+    { ...SLIDE, advanceMs: 500 },
+    Object.defineProperty({ ...SLIDE, index: 1, advanceMs: 500 }, 'steps', {
+      get: () => {
+        throw new Error(BROKEN);
+      },
+    }),
+  ],
+};
+
+/**
+ * The stand-in's movie of `plan`, FFmpeg a stand-in that takes every frame and ends only when killed (each frame
+ * handed first to `writing`, which may throw): what it threw, and in order what FFmpeg did and when the stand-in
+ * failed.
+ */
+async function failing(
+  plan: MoviePlan,
+  writing?: (n: number) => void,
+): Promise<{ result: unknown; heard: string[] }> {
+  const heard: string[] = [];
+  spawn.mockImplementation(() => {
+    const child = exitFirstChild();
+    child.on('exit', (_code: number | null, signal: NodeJS.Signals | null) => {
+      heard.push(`FFmpeg exited (${String(signal)})`);
+    });
+    child.on('close', () => {
+      heard.push('FFmpeg closed');
+    });
+    if (writing) {
+      const writeFrame = child.stdin.write.bind(child.stdin);
+      let n = 0;
+      child.stdin.write = ((frame: Buffer) => {
+        n += 1;
+        writing(n);
+        return writeFrame(frame);
+      }) as typeof child.stdin.write;
+    }
+    return child;
+  });
+  const made = standInMovie('placeholder-ffmpeg', plan, 'placeholder.mp4').then(
+    () => 'made',
+    (error: unknown) => {
+      heard.push('the stand-in failed');
+      return error;
+    },
+  );
+  const result = await Promise.race([made, sleep(5000).then(() => 'still waiting after 5 s')]);
+  return { result, heard };
+}
+
+describe('the stand-in movie, when a frame cannot be made (n4-stream-errors §3 #7)', () => {
+  it('a frame that cannot be written (its write throws): FFmpeg is killed, and the stand-in fails once it has gone', async () => {
+    const { result, heard } = await failing(PLAN, (n) => {
+      if (n === 2) throw new Error(BROKEN);
+    });
+    expect(String(result)).toBe(`Error: ${BROKEN}`);
+    expect(heard).toEqual(['FFmpeg exited (SIGKILL)', 'FFmpeg closed', 'the stand-in failed']);
+  });
+
+  it('a frame that cannot be drawn (its slide cannot be read mid-movie): the same', async () => {
+    const { result, heard } = await failing(UNDRAWABLE);
+    expect(String(result)).toBe(`Error: ${BROKEN}`);
+    expect(heard).toEqual(['FFmpeg exited (SIGKILL)', 'FFmpeg closed', 'the stand-in failed']);
   });
 });

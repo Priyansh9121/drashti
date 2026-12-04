@@ -120,6 +120,7 @@ export function writeAppearance(userData: string, settings: AppearanceSettings):
   const seconds = Object.fromEntries(
     settings.own.flatMap((o) => (o.second === undefined ? [] : [[o.id, o.second] as const])),
   );
+  // On the disk before the move: a power cut leaves the old file or the whole new one (pairsafe27 SHOULD-5).
   writeFileSync(
     `${file}.writing`,
     JSON.stringify(
@@ -135,6 +136,7 @@ export function writeAppearance(userData: string, settings: AppearanceSettings):
       null,
       2,
     ),
+    { flush: true },
   );
   renameSync(`${file}.writing`, file);
 }

@@ -27,8 +27,9 @@ export class ErrorReportRuntime {
   crash(): void {
     this.capture('crash', 'process-crashed');
   }
-  stream(state: string, message: string | null): void {
-    const problem = state === 'reconnecting' || (state === 'off' && message !== null);
+  /** `planned`: reconnecting only because the Program changed size (S17), which is no incident. */
+  stream(state: string, message: string | null, planned = false): void {
+    const problem = (state === 'reconnecting' && !planned) || (state === 'off' && message !== null);
     if (problem && !this.streamProblem) this.capture('failed-stream', 'stream-failed');
     if (state === 'live' && this.streamState !== 'live') this.event('stream-started');
     if (state === 'off' && this.streamState !== 'off') this.event('stream-stopped');
