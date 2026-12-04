@@ -42,7 +42,7 @@
 
 1. Pair the phone as a **Remote**.
 2. In Pro Mode, tap a PowerPoint's or a PDF's slide in the phone's **Playlist** to put it up. Other items stay on this computer.
-3. Tap **Next** or **Back** to move inside it. **Next** stops at its last slide.
+3. Tap **Next** or **Back** to move inside it. **Next** stops at its last slide, unless the presentation loops: then it goes round to its first.
 4. Tap **Look closer** to see the screens' picture full screen, on the phone alone.
 5. Companion and a Stream Deck use **OSC** instead (see **Tools**).
 
