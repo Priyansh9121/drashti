@@ -253,7 +253,10 @@ describe('a Roll back moves upgrade copies back already this user’s only (L6, 
     const show = once('function start(): void {');
     expect(opens).toBeGreaterThan(mainStart);
     expect(opens).toBeLessThan(once('function startNodeMode('));
-    expect(main.match(/[^\w.]start\(\)/gu), 'start() defined only').toHaveLength(1);
+    expect(
+      main.replace(/\/\*[\s\S]*?\*\/|\/\/.*$/gmu, '').match(/[^\w.]start\(\)/gu),
+      'start() defined only',
+    ).toHaveLength(1);
     // The restore and its Roll back, each called once, inside start() (it ends at its brace in the first column).
     const afterShow = main.slice(show).search(/^\}/mu) + show;
     expect(afterShow, 'the end of start()').toBeGreaterThan(show);
