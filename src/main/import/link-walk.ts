@@ -81,7 +81,7 @@ export function stepTo(
  * Whether following `path` would step into another computer's place (awayFrom) anywhere on its way: walked a name at
  * a time from its top, each link read and its target walked in its turn, nothing in such a place looked at. `folder`
  * is the chosen folder's real path. False when the way stays on this computer, or ends at a name that is not there
- * (realpath fails there too, having opened nothing further).
+ * (realpath fails there too, having opened nothing further). A link's target is read as `platform` reads it.
  */
 export async function leadsAway(
   path: string,
@@ -110,7 +110,7 @@ export async function leadsAway(
     // A share named outright: never looked at, even where this system would read the name as a local one (//x).
     if (isNetworkPath(target) && awayFrom(target, folder)) return true;
     // The target is walked in its turn, as the computer reads it (stepTo); one it cannot place leads away.
-    const step = stepTo(at, target);
+    const step = stepTo(at, target, platform);
     if (step === null) return true;
     at = step.top;
     names.unshift(...step.names);
