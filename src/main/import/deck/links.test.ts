@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterAll, describe, expect, it } from 'vitest';
 import { makeZip, type ZipWriterEntry } from '../testing/zip-writer';
-import { iterateZipEntries, readZipEntries } from '../zip';
+import { iterateZipEntries, readZipEntries, ZipError } from '../zip';
 import { deadLinks, isRemoteTarget, NO_FILE, withoutOutsideLinks, withoutRemoteLinks } from './links';
 
 /* A deck a phone sent (Session 54, C review): its links to files outside it made dead ends, its hyperlinks too. */
@@ -512,5 +512,110 @@ describe('a link inside a deck a phone sent (security PATH-4, review2 N07)', () 
     const here = join(dir, 'Placeholder phone parts here.pptx');
     expect(await withoutRemoteLinks(deck, here)).toBe(0);
     expect(existsSync(here)).toBe(false);
+  });
+});
+
+describe('a deck whose links parts would come to more than a deck’s reading holds (U21 SHOULD-1, hardening X06b)', () => {
+  /** `count` links parts, each one's central record saying it holds 8 MB (stored: read as it is). */
+  const saying8MB = (count: number) => {
+    const zip = makeZip(
+      Array.from({ length: count }, (_, n) => ({
+        name: `customXml/_rels/item${String(n + 1)}.xml.rels`,
+        data: RELS,
+      })),
+    );
+    let at = -1;
+    for (let n = 0; n < count; n++) {
+      at = zip.indexOf(Buffer.from([0x50, 0x4b, 0x01, 0x02]), at + 1);
+      zip.writeUInt32LE(8 * 1024 ** 2, at + 24);
+    }
+    const deck = join(dir, `Placeholder ${String(count)} links parts.pptx`);
+    writeFileSync(deck, zip);
+    return deck;
+  };
+
+  it('is refused when its links parts say they come to more than 256 MB, as its reading is', async () => {
+    const deck = saying8MB(33);
+    await expect(readZipEntries(deck, (name) => name.endsWith('.rels'))).rejects.toThrow(
+      new ZipError('The ZIP file is too big.'),
+    );
+    await expect(withoutOutsideLinks(deck, join(dir, 'Placeholder 33 sent.pptx'))).rejects.toThrow(
+      new ZipError('The ZIP file is too big.'),
+    );
+    await expect(withoutRemoteLinks(deck, join(dir, 'Placeholder 33 here.pptx'))).rejects.toThrow(
+      new ZipError('The ZIP file is too big.'),
+    );
+  });
+
+  it('has its links made dead ends when they come to 256 MB exactly', async () => {
+    const deck = saying8MB(32);
+    await expect(withoutOutsideLinks(deck, join(dir, 'Placeholder 32 sent.pptx'))).resolves.toBe(32 * 3);
+    await expect(withoutRemoteLinks(deck, join(dir, 'Placeholder 32 here.pptx'))).resolves.toBe(32);
+  });
+});
+
+describe('a deck whose embedded deck’s links parts, with its own, come to more than a deck’s reading holds (U21 INFO-1, X06b)', () => {
+  const MB8 = 8 * 1024 ** 2;
+  const EMBEDDED =
+    '<Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/package" Target="../embeddings/Placeholder_Inner.pptx"/>';
+  /** Where a deck of this test is written. */
+  const named = (name: string) => join(dir, `Placeholder ${name}.pptx`);
+  /** An embedded deck of `count` links parts, each saying it holds 8 MB (stored: read as it is). */
+  const inner = (count: number) => {
+    const zip = makeZip(
+      Array.from({ length: count }, (_, n) => ({
+        name: `customXml/_rels/item${String(n + 1)}.xml.rels`,
+        data: RELS,
+      })),
+    );
+    let at = -1;
+    for (let n = 0; n < count; n++) {
+      at = zip.indexOf(Buffer.from([0x50, 0x4b, 0x01, 0x02]), at + 1);
+      zip.writeUInt32LE(MB8, at + 24);
+    }
+    return zip;
+  };
+  /** A links part of 8 MB exactly, read and kept as it is: its links, then spaces before its end. */
+  const eightMB = (links: string) => {
+    const xml = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n';
+    const head = `${xml}<Relationships xmlns="${PACKAGE}">${links}`;
+    const tail = '</Relationships>';
+    return head + ' '.repeat(MB8 - Buffer.byteLength(head) - tail.length) + tail;
+  };
+  /** A deck with 16 MB of links parts of its own, one linking to an embedded deck of `count` links parts. */
+  const embedding = (count: number) => {
+    const deck = named(`deck embedding ${String(count)}`);
+    writeFileSync(
+      deck,
+      makeZip([
+        { name: 'ppt/slides/_rels/slide1.xml.rels', data: eightMB(LAYOUT + EMBEDDED), deflate: true },
+        { name: 'ppt/slides/_rels/slide2.xml.rels', data: eightMB(LAYOUT), deflate: true },
+        { name: 'ppt/embeddings/Placeholder_Inner.pptx', data: inner(count) },
+      ]),
+    );
+    return deck;
+  };
+
+  it('is refused when they come to more than 256 MB all told, though each deck’s own come to less', async () => {
+    // Its own: 16 MB, read. Its embedded deck's: 248 MB, read on their own. Together: 264 MB.
+    const deck = embedding(31);
+    const own = readZipEntries(deck, (name) => name.endsWith('.rels'));
+    const sizes = own.then((parts) => [...parts.values()].map((bytes) => bytes.length));
+    await expect(sizes).resolves.toEqual([MB8, MB8]);
+    const alone = named('31 alone');
+    writeFileSync(alone, inner(31));
+    await expect(withoutOutsideLinks(alone, named('31 alone sent'))).resolves.toBe(31 * 3);
+    const sent = named('31 inside sent');
+    await expect(withoutOutsideLinks(deck, sent)).rejects.toThrow(new ZipError('The ZIP file is too big.'));
+    await expect(withoutRemoteLinks(deck, named('31 inside here'))).rejects.toThrow(
+      new ZipError('The ZIP file is too big.'),
+    );
+    expect(existsSync(sent)).toBe(false);
+  });
+
+  it('has its links and its embedded deck’s made dead ends when they come to 256 MB exactly', async () => {
+    const deck = embedding(30);
+    await expect(withoutOutsideLinks(deck, named('30 inside sent'))).resolves.toBe(30 * 3);
+    await expect(withoutRemoteLinks(deck, named('30 inside here'))).resolves.toBe(30);
   });
 });
