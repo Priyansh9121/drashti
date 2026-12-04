@@ -11,6 +11,8 @@ interface Exit {
   hidden: string | null;
   private: boolean;
   bounded: boolean;
+  /** The pace its leaving copy takes (motion.ts's leave): 'sheet' for a sheet a fold's fade carries out (the Library). */
+  pace: string | null;
   timings: { ms: number; delay: number; easing: string }[];
   stopped?: boolean;
 }
@@ -48,6 +50,7 @@ async function watchExits(win: Page, stopNextPop = false): Promise<void> {
           hidden: host.getAttribute('aria-hidden'),
           private: host.hasAttribute('data-report-private'),
           bounded: bounds.width < innerWidth && bounds.height < innerHeight,
+          pace: copy.dataset['leavingPace'] ?? null,
           timings: root.getAnimations().map((a) => {
             const timing = a.effect?.getTiming();
             const target = (a.effect as KeyframeEffect | null)?.target;
@@ -105,10 +108,14 @@ function safeExit(record: Exit): void {
 }
 
 test('Calm tooltips, menus, notices and sheets arrive and leave within budget without moving the show controls', async () => {
-  const { app } = await launchApp();
+  // With a graphics chip on every runner (chipforce, the lead's 20:45 plan): the Library sheet's exit is a fold's fade,
+  // made only with one (fold.ts), and CI's Windows draws without one, so there it was never made nor timed. The chip is
+  // chosen as a25-rail-drawer.spec.ts chooses it, and data-chip proves it took.
+  const { app } = await launchApp({ DRASHTI_TEST_GPU_COMPOSITING: 'enabled' });
   try {
     const win = await operatorPage(app);
     await operatorReady(win);
+    await expect(win.locator('html')).toHaveAttribute('data-chip', 'yes');
     await sizeOperatorWindow(app, win, CI_WINDOW);
     await expect(win.locator('html')).toHaveAttribute('data-opened', '');
     await watchExits(win);
@@ -158,6 +165,12 @@ test('Calm tooltips, menus, notices and sheets arrive and leave within budget wi
     await expect
       .poll(async () => (await exits(win)).map((r) => r.surface))
       .toEqual(expect.arrayContaining(['tooltip', 'pop', 'sheet', 'notice']));
+    // The Library sheet's own exit, closed before the notice's (a fold's fade at the sheet's pace), not only the Screens
+    // dialog's 'sheet': read once, so a fold that never left fails by its words, not by the poll's time.
+    expect(
+      (await exits(win)).filter((r) => r.surface === 'fold').map((r) => r.pace),
+      'the Library sheet leaves as a fold at the sheet’s pace',
+    ).toContain('sheet');
     for (const record of await exits(win)) safeExit(record);
     await expect(win.locator('[data-leaving-host]')).toHaveCount(0);
     expect(await show.boundingBox()).toEqual(before);

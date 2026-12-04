@@ -312,6 +312,14 @@ async function interfaceMotion(win: Page, motion: 'calm' | 'lively' | 'off'): Pr
   await expect(win.locator('html')).toHaveAttribute('data-interface-motion', motion);
 }
 
+/*
+ * With a graphics chip on every runner (chipforce, the lead's 20:45 plan): the folds, the Library's arrival and exit
+ * and every Lively move need one (fold.ts, motion.ts livelyWith), and CI's Windows draws without one, so there the
+ * checks below that nothing moves (or that Lively moves no show control) had nothing that could. The chip is chosen as
+ * a25-rail-drawer.spec.ts chooses it, and data-chip proves it took.
+ */
+const WITH_CHIP = { DRASHTI_TEST_GPU_COMPOSITING: 'enabled' };
+
 /** Every kind of thing that would arrive or leave, each checked to move not at all. */
 async function nothingMoves(app: ElectronApplication, win: Page): Promise<void> {
   await helpOn(win);
@@ -374,31 +382,34 @@ async function nothingMoves(app: ElectronApplication, win: Page): Promise<void> 
 }
 
 test('with the computer set to reduce motion, nothing in the window moves at all', async () => {
-  const { app } = await launchApp();
+  const { app } = await launchApp(WITH_CHIP);
   const win = await operatorPage(app);
   await win.setViewportSize({ width: 1280, height: 720 });
   await win.emulateMedia({ reducedMotion: 'reduce' });
   await operatorReady(win);
+  await expect(win.locator('html')).toHaveAttribute('data-chip', 'yes');
   await nothingMoves(app, win);
   await app.close();
 });
 
 test('with interface motion Off, nothing in the window moves at all (Session 40)', async () => {
-  const { app } = await launchApp();
+  const { app } = await launchApp(WITH_CHIP);
   const win = await operatorPage(app);
   await win.setViewportSize({ width: 1280, height: 720 });
   await operatorReady(win);
+  await expect(win.locator('html')).toHaveAttribute('data-chip', 'yes');
   await interfaceMotion(win, 'off');
   await nothingMoves(app, win);
   await app.close();
 });
 
 test('with the computer set to reduce motion, Lively moves nothing either (Session 40)', async () => {
-  const { app } = await launchApp();
+  const { app } = await launchApp(WITH_CHIP);
   const win = await operatorPage(app);
   await win.setViewportSize({ width: 1280, height: 720 });
   await win.emulateMedia({ reducedMotion: 'reduce' });
   await operatorReady(win);
+  await expect(win.locator('html')).toHaveAttribute('data-chip', 'yes');
   await interfaceMotion(win, 'lively');
   await nothingMoves(app, win);
   await app.close();
@@ -672,10 +683,11 @@ test('Lively: the band sweeps in once as the appearance changes, a block at a ti
 
 test('Lively never moves a show control or the live picture, starts nothing as the slide changes, and the window opens settled (Session 40)', async () => {
   test.setTimeout(120_000);
-  const { app, userData } = await launchApp();
+  const { app, userData } = await launchApp(WITH_CHIP);
   const win = await operatorPage(app);
   await win.setViewportSize({ width: 1280, height: 720 });
   await operatorReady(win);
+  await expect(win.locator('html')).toHaveAttribute('data-chip', 'yes');
   await interfaceMotion(win, 'lively');
   const presentation = await win.evaluate(
     async () => (await (globalThis as PageGlobals).drashti.library.listPresentations())[0]?.id ?? '',
@@ -703,10 +715,11 @@ test('Lively never moves a show control or the live picture, starts nothing as t
   await app.close();
 
   // Started again in Lively: whatever is there as the window opens is simply there.
-  const again = await relaunchApp(userData);
+  const again = await relaunchApp(userData, WITH_CHIP);
   const next = await operatorPage(again.app);
   await expect(next.locator('html')).toHaveAttribute('data-interface-motion', 'lively');
   await operatorReady(next);
+  await expect(next.locator('html')).toHaveAttribute('data-chip', 'yes');
   await expect(next.locator('html')).toHaveAttribute('data-opened', '');
   expect(await running(next)).toEqual([]);
   await again.app.close();
