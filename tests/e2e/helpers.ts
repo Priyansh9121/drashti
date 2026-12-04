@@ -983,3 +983,22 @@ export async function closeSlideEditorByKey(
   await slideEditorClosed(app);
   await ed.keyboard.up(key).catch(() => undefined);
 }
+
+/**
+ * The colour in the middle of a page's video as it plays, as [r, g, b] (null before a frame): the window for Zoom's
+ * picture (zoom-window.spec.ts), and the docs' picture of it, which must not be black (screenshots.spec.ts; alpha.26's
+ * picture run on the CI Mac saved a black one while that test passed).
+ */
+export function videoMiddle(page: Page): Promise<number[] | null> {
+  return page.evaluate(() => {
+    const v = document.querySelector('video');
+    if (!v || v.videoWidth === 0) return null;
+    const c = document.createElement('canvas');
+    c.width = 32;
+    c.height = 18;
+    const g = c.getContext('2d');
+    if (!g) return null;
+    g.drawImage(v, 0, 0, 32, 18);
+    return [...g.getImageData(16, 9, 1, 1).data.slice(0, 3)];
+  });
+}
