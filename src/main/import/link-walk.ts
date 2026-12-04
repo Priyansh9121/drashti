@@ -39,7 +39,7 @@ export function awayFrom(
   platform: NodeJS.Platform = process.platform,
 ): boolean {
   if (onTheWay(place, folder, platform)) return false;
-  return isNetworkPath(place) || (platform !== 'win32' && isAutomountPath(place));
+  return isNetworkPath(place) || (platform !== 'win32' && isAutomountPath(place, platform));
 }
 
 /** A path's top ('/', 'C:\', '\\host\share\', '' for a relative one) and the names after it. */
