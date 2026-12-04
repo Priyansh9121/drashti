@@ -450,3 +450,32 @@ describe('the cost fixture’s outgoing has room to settle, its sweep read to it
     expect(f.anchor.settledReadings).toBeGreaterThanOrEqual(30);
   });
 });
+
+describe('pcmobs two-fade reference lifetime', () => {
+  // A healthy ramp followed by another scenario at end+6 ms, as on the first Mac execution.
+  function fixture(resetAfterMs: number) {
+    const fades = [fade(), { ...fade(), at: FADE_AT + 5000, askedAt: FADE_AT + 4000 }];
+    const readings = Array.from({ length: 600 }, (_, i) => {
+      const at = FADE_AT - 1500 + i * 20;
+      const active = at < FADE_AT + 3500 ? fades[0]! : fades[1]!;
+      const p = Math.min(1, Math.max(0, (at - active.at) / DURATION));
+      const reset = at >= active.at + DURATION + resetAfterMs;
+      return { t: at / 1000, bands: [
+        { hz: 3000, level: reset ? 0.1 : 0.1 * (1 - p) },
+        { hz: 8000, level: reset ? 1e-7 : 0.1 * p },
+      ] };
+    });
+    return fades.map((f) => heardGains(readings, f, 0));
+  }
+
+  it('names an invalid incoming full-level reference instead of inventing a halfway timing verdict', () => {
+    for (const g of fixture(6)) {
+      expect(heardGainsMisses(g)).toEqual(['invalid incoming full-level reference']);
+      expect('referenceError' in g ? g.referenceError : undefined).toBe('invalid incoming full-level reference');
+    }
+  });
+
+  it('keeps every existing gain bound for healthy references in both fades', () => {
+    for (const g of fixture(1000)) expect(heardGainsMisses(g)).toEqual([]);
+  });
+});

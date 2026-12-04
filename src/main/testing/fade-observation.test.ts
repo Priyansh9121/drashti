@@ -218,3 +218,14 @@ describe('a crossfade round’s outgoing sound, settled before its Next (S5)', (
     expect(SETTLED_FOR_MS).toBeGreaterThanOrEqual(HEARD_SETTLED_FROM_MS);
   });
 });
+
+// pcmobs: a fast runner may finish at the fade end and reset before the gain reference exists.
+it('retains the scenario through the incoming reference and the spectral half-window', async () => {
+  let now = 3000;
+  const finished = await finishFadeObservation(
+    { at: 1000, durationMs: 2000 },
+    () => now,
+    async (ms) => { now += ms; },
+  );
+  expect(finished, 'the next reset must preserve the reference through end+500 and 1024 samples').toBeGreaterThanOrEqual(3000 + 500 + 1024 / 48);
+});
