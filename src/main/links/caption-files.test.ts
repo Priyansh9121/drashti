@@ -12,7 +12,12 @@ const TRACKS = [
 ];
 const SRT = '1\n00:00:00,000 --> 00:00:01,000\nPlaceholder caption\n';
 
-function setup(learning?: string, preferences = true, learningFree?: number) {
+function setup(
+  learning?: string,
+  preferences = true,
+  learningFree?: number,
+  mark?: (file: string) => Promise<unknown>,
+) {
   const root = mkdtempSync(join(tmpdir(), 'drashti-caption-files-'));
   const folder = join(root, 'Saved');
   mkdirSync(folder);
@@ -58,6 +63,7 @@ function setup(learning?: string, preferences = true, learningFree?: number) {
       launch: { command: 'placeholder', prefix: [], env: {}, deno: 'placeholder', ffmpeg: 'placeholder' },
     }),
     route: { testOrigin: null, guard: true },
+    ...(mark ? { markFromInternet: mark } : {}),
   });
   return { root, folder, workers, imported, logs, prefs, service };
 }
@@ -257,6 +263,60 @@ describe('caption files and the learning copy', () => {
       expect(h.service.view()).toMatchObject({ captions: { learningSkipped: true } });
       expect(existsSync(join(h.folder, 'Chosen.en.srt'))).toBe(true);
       expect(readdirSync(learning)).toEqual([]);
+    } finally {
+      h.service.close();
+    }
+  });
+});
+
+/*
+ * U19: the caption files a link saves, and their learning copies, carry Windows' mark of a file from the internet as
+ * the video does (X07, B): each caption before it takes its name. A mark that cannot be written never fails a save.
+ */
+describe('caption files marked as from the internet (U19)', () => {
+  it('marks each caption before it takes its name, and each learning copy', async () => {
+    const marked: { path: string; there: boolean }[] = [];
+    const h = setup(undefined, true, undefined, (file) => {
+      marked.push({ path: file, there: existsSync(file) });
+      return Promise.resolve(true);
+    });
+    try {
+      const run = await start(h);
+      finish(run);
+      await until(() => h.service.view().phase === 'done');
+      const learning = join(h.folder, 'Captions', 'Chosen [AAAAAAAAAAA]');
+      expect(marked.map((m) => m.path)).toEqual([
+        run.file,
+        ...run.files.map((f) => f.file),
+        join(learning, 'Chosen.en.srt'),
+        join(learning, 'Chosen.en.auto.srt'),
+      ]);
+      expect(
+        marked.filter((m) => !m.there),
+        'each there when it is marked',
+      ).toEqual([]);
+    } finally {
+      h.service.close();
+    }
+  });
+
+  it('saves the captions and their learning copies all the same when their marks cannot be written', async () => {
+    const h = setup(undefined, true, undefined, () =>
+      Promise.reject(new Error('Placeholder: no streams on this disk')),
+    );
+    try {
+      const run = await start(h);
+      finish(run);
+      await until(() => h.service.view().phase === 'done');
+      const learning = join(h.folder, 'Captions', 'Chosen [AAAAAAAAAAA]');
+      for (const file of [
+        join(h.folder, 'Chosen.en.srt'),
+        join(h.folder, 'Chosen.en.auto.srt'),
+        join(learning, 'Chosen.en.srt'),
+        join(learning, 'Chosen.en.auto.srt'),
+      ])
+        expect(existsSync(file), file).toBe(true);
+      expect(h.service.view().captions?.failed).toEqual([]);
     } finally {
       h.service.close();
     }
