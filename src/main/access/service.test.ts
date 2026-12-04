@@ -1,7 +1,7 @@
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { placeholderComputer } from '../../../tests/access-core';
 import { accessStandIn, type AccessStandIn } from '../../../tests/access-standin';
 import { endsBarShown, offlineLine } from '../../shared/access';
@@ -16,6 +16,7 @@ import {
   NO_ACTIVITY,
   NO_CONTACT,
 } from '../../shared/access-protocol';
+import { flushesLeftOut } from '../testing/unit-no-flush';
 import { AccessClient, type AccessResult, type KeptCheck, nodeTransport, type SignedAnswer } from './client';
 import { accessState, isLetIn, isOwner, setAccessState } from './gate';
 import type { ComputerIdResult } from './identity';
@@ -32,6 +33,11 @@ import {
   performanceAccessFolder,
 } from './service';
 import { ACCESS_FILE, AccessStore, storedAccess } from './store';
+
+// Access logic here, not durability: a save writes without waiting for the disk (testing/unit-no-flush.ts).
+vi.mock('node:fs', async (importOriginal) =>
+  (await import('../testing/unit-no-flush')).withoutFlush(importOriginal),
+);
 
 /*
  * Whether Drashti may open and stay open (Session 54, E2 and E3, service.ts): the checks before it opens and
@@ -379,6 +385,19 @@ function startAgain(o: Parameters<typeof make>[0] = {}): AccessService {
   s.start();
   return s;
 }
+
+describe('this file’s saves: access logic, not durability (state-file-flush.test.ts pins the flush)', () => {
+  it('a save of the access kept here asks for the flush, and here it waits for no disk: written without it, whole', () => {
+    const before = flushesLeftOut().length;
+    keep();
+    const file = join(dir, ACCESS_FILE);
+    expect(
+      flushesLeftOut().slice(before),
+      'asked to flush, written without it (testing/unit-no-flush.ts)',
+    ).toEqual([`${file}.writing`]);
+    expect(store().read(0).status).toBe('ok');
+  });
+});
 
 describe('before Drashti opens', () => {
   it('checks the access kept here, and opens only once the list says let in', async () => {
