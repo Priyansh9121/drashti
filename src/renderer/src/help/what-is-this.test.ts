@@ -30,6 +30,21 @@ async function drawn(mode: OperatorMode, helpOn: boolean) {
 afterEach(endWindow);
 
 describe('the ? with Help off and on', () => {
+  it.each([
+    ['pro', false],
+    ['pro', true],
+    ['simple', false],
+    ['simple', true],
+  ] as const)('returns only the button slot in %s mode with Help %s', async (mode, on) => {
+    freshWindow(mode, on);
+    const { useWhatIsThis } = await import('./WhatIsThis');
+    function Shape() {
+      expect(Object.keys(useWhatIsThis('live'))).toEqual(['button']);
+      return null;
+    }
+    renderToStaticMarkup(createElement(Shape));
+  });
+
   it('draws no ? while Help is off, in Pro Mode, a panel’s heading included', async () => {
     const { asker, section } = await drawn('pro', false);
     expect(asker('live')).toBe('');
