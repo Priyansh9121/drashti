@@ -103,3 +103,23 @@ it('U01: the overall redirect deadline also bounds an unresponsive transport', a
     vi.useRealTimers();
   }
 });
+
+// D14: what is asked for is the address as the check read it, never the string as written. A manifest's address
+// that another reader could take differently (case, dot segments, backslashes, a tab, the default port) is sent as
+// the one parse that was checked.
+it.each([
+  'HTTPS://GITHUB.COM/o/r/releases/download/v1/placeholder.exe',
+  'https://github.com/o/r/releases/download/v1/../v1/./placeholder.exe',
+  'https://github.com\\o\\r\\releases\\download\\v1\\placeholder.exe',
+  'https://github.com/o/r/releases/download/v1/place\tholder.exe',
+  'https://github.com:443/o/r/releases/download/v1/placeholder.exe',
+])('D14: asks for the address as it was checked, never as written: %j', async (raw) => {
+  const asked: string[] = [];
+  const fetch: UpdateFetch = (url) => {
+    asked.push(url);
+    return Promise.resolve(new Response('placeholder', { status: 200 }));
+  };
+  const response = await checkedUpdateFetch(fetch, raw, options());
+  expect(response.status).toBe(200);
+  expect(asked).toEqual([root]);
+});
