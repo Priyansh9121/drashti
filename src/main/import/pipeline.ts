@@ -739,9 +739,15 @@ export async function runImport(ctx: PipelineContext): Promise<ImportRunSummary>
     const base = { sourcePath: where.sourcePath, format: reportFormat(kind), counts: NO_COUNTS };
     const t = performance.now();
     const earlier = presentations.findImported(kind, ref, where.sourcePath);
+    // A phone's copy (Media/.phone-uploads) is a restricted copy whose links are not followed (phonecopy): never "the
+    // same file already imported" for a file from anywhere else. A phone's file still finds another phone's copy.
+    const phones = resolve(ctx.media.dir, UPLOADS_DIR);
+    const passOver = isInside(phones, resolve(file.path))
+      ? undefined
+      : (path: string | null) => path !== null && isInside(phones, resolve(path));
     const same =
       earlier.find((e) => e.sourceHash === hash) ??
-      (earlier.length === 0 ? presentations.findByHash(kind, hash) : null);
+      (earlier.length === 0 ? presentations.findByHash(kind, hash, passOver) : null);
     time('lookup', t);
     // When a deck can now come in with its animations, keep the earlier pictures and any edits beside it.
     if (same && again?.(same.id)) {

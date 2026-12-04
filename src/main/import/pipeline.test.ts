@@ -9,7 +9,7 @@ import { openDatabase } from '../db/database';
 import { ImportRepo } from '../db/imports';
 import { PresentationRepo } from '../db/presentations';
 import { parseFfmpegInfo } from '../convert/plan';
-import { MediaStore, type MediaStoreOptions } from './media-store';
+import { MediaStore, type MediaStoreOptions, UPLOADS_DIR } from './media-store';
 import { SIMPLE_IMPORT_LEFT_OUT } from '../../shared/mode';
 import { MAX_TEXT_BYTES, readabilityIssues, runImport } from './pipeline';
 import type * as DeckFlowModule from './deck/deck-flow';
@@ -1106,5 +1106,47 @@ describe('a deck’s pictures shown first, then the file failing: its marks told
     ]);
     expect(marks.join('\n'), 'no path in it').not.toContain(t.dir);
     expect(marks.join('\n'), 'no file name in it').not.toContain('Placeholder Deck');
+  });
+});
+
+describe('a file a phone sent, and the same bytes from a folder here (phonecopy)', () => {
+  /** A file as a phone sent it: in the media folder's own folder for them (Media/.phone-uploads). */
+  const fromPhone = (t: ReturnType<typeof setup>, name: string, content: string) => {
+    const uploads = join(t.dir, 'Media', UPLOADS_DIR);
+    mkdirSync(uploads, { recursive: true });
+    const file = join(uploads, name);
+    writeFileSync(file, content);
+    return file;
+  };
+
+  it('imports the operator’s own file as its own, never as the phone’s copy of the same bytes', async () => {
+    const t = setup();
+    const sent = await t.run([fromPhone(t, 'upload-1.txt', SONG_A)]);
+    const sentId = sent.report?.items[0]?.target?.id ?? '';
+    const own = await t.run([t.write('Song A.txt', SONG_A)]);
+    expect(own.report?.items[0]?.outcome).toBe('imported');
+    expect(own.report?.items[0]?.target?.id).not.toBe(sentId);
+    expect(own.summary.totals).toMatchObject({ imported: 1, skipped: 0 });
+  });
+
+  it('still finds another phone’s copy of the same bytes for a file a phone sent', async () => {
+    const t = setup();
+    const first = fromPhone(t, 'upload-1.txt', SONG_A);
+    await t.run([first]);
+    const again = await t.run([fromPhone(t, 'upload-2.txt', SONG_A)]);
+    expect(again.report?.items[0]?.message).toBe(
+      `Already in the library: the same file was imported from ${first}.`,
+    );
+  });
+
+  it('still finds the operator’s own earlier import of the same bytes from another folder, passing over the phone’s', async () => {
+    const t = setup();
+    await t.run([fromPhone(t, 'upload-1.txt', SONG_A)]);
+    const a = t.write('Song A.txt', SONG_A);
+    await t.run([a]);
+    const moved = await t.run([t.write('copy/Song A again.txt', SONG_A)]);
+    expect(moved.report?.items[0]?.message).toBe(
+      `Already in the library: the same file was imported from ${a}.`,
+    );
   });
 });

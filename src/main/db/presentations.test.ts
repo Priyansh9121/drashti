@@ -283,6 +283,23 @@ describe('elementFromRow', () => {
     expect(repo.restore([b])).toEqual([]);
     expect(db.prepare('SELECT name FROM presentations').all()).toEqual([{ name: 'A' }]);
   });
+
+  it('gives the first presentation with those bytes that is not passed over (phonecopy)', () => {
+    const insert = (name: string, path: string) =>
+      repo.insert({
+        libraryId,
+        name,
+        groups: [],
+        source: { kind: 'text', path, ref: null, importedAt: null },
+        sourceHash: 'placeholder bytes',
+      });
+    const phone = insert('From a phone', '/placeholder/Media/.phone-uploads/upload-1.txt');
+    const own = insert('From a folder here', '/placeholder/own/Song.txt');
+    const phones = (path: string | null) => path?.startsWith('/placeholder/Media/.phone-uploads/') === true;
+    expect(repo.findByHash('text', 'placeholder bytes')?.id).toBe(phone);
+    expect(repo.findByHash('text', 'placeholder bytes', phones)?.id).toBe(own);
+    expect(repo.findByHash('text', 'placeholder bytes', () => true)).toBeNull();
+  });
 });
 
 describe('DbSlideSource', () => {
