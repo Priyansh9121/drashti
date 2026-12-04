@@ -1,4 +1,4 @@
-import { mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -21,6 +21,18 @@ const temp = () => {
   made.push(dir);
   return dir;
 };
+
+/** A file under folders nested in temp() until its full path is over 300 characters (t33long), each name short of 255. */
+function longFile(): string {
+  let dir = temp();
+  while (dir.length <= 300) {
+    dir = join(dir, 'Placeholder folder with a long name');
+    mkdirSync(dir);
+  }
+  const file = join(dir, 'Placeholder clip.mp4');
+  writeFileSync(file, 'placeholder bytes');
+  return file;
+}
 
 /**
  * What a link saves, written out (hardening N1): the 33 kinds the lead ruled for alpha.27. Not built from Drashti's
@@ -223,4 +235,23 @@ describe('Windows’ mark on a link’s files (B)', () => {
     expect(readFileSync(`${file}:Zone.Identifier`, 'utf8')).toBe(zoneIdentifier());
     expect(readFileSync(file, 'utf8')).toBe('placeholder bytes');
   });
+
+  // G7b (t33long): the mark's failures are swallowed by design ("never fails a save"), so a path Windows' old limit
+  // (260 characters) refused would leave a file from the internet unmarked, in silence. Node's fs reaches past it.
+  it('makes a file whose full path is over 260 characters, on every computer (the next row’s own guard)', () => {
+    const file = longFile();
+    expect(file.length).toBeGreaterThan(260);
+    expect(readFileSync(file, 'utf8')).toBe('placeholder bytes');
+  });
+
+  it.runIf(process.platform === 'win32')(
+    'is written and read back on a path over 260 characters on Windows (NTFS)',
+    async () => {
+      const file = longFile();
+      expect(file.length).toBeGreaterThan(260);
+      expect(await markFromInternet(file)).toBe(true);
+      expect(readFileSync(`${file}:Zone.Identifier`, 'utf8')).toBe(zoneIdentifier());
+      expect(readFileSync(file, 'utf8')).toBe('placeholder bytes');
+    },
+  );
 });
