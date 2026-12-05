@@ -7,6 +7,7 @@ import { NETWORK_ENV, networkOn } from './devices';
 import type { PageGlobals } from './helpers';
 import {
   chooseMenuItem,
+  closeLibrary,
   holdStill,
   launchApp,
   openLibrary,
@@ -17,6 +18,7 @@ import {
 import { helpOn, settledRead } from './help';
 import { KIRTAN, PLAYLIST, setUpPlaceholderShow } from './placeholder-show';
 import { CI_WINDOW } from './window-size';
+import { openPanel } from './sabha-flow';
 import { EXPECTED_LIVE_TOOLS, selectLiveTool, visitEachLiveTool, mountLegacyLiveTools } from './live-tools';
 
 /*
@@ -72,16 +74,36 @@ test('What is this? opens a panel’s words by its heading, never over the show 
   ).toEqual(expectedTopics);
   const coveredTopics = new Set<string>();
   await visitEachLiveTool(win, async (tool) => {
-    for (const id of globalTopics) {
-      await expect(win.getByTestId(`what-is-this-${id}`)).toHaveCount(1);
-      coveredTopics.add(id);
+    await openLibrary(win);
+    for (const state of ['library', 'flow'] as const) {
+      if (state === 'flow') {
+        await closeLibrary(win);
+        await openPanel(win);
+      }
+      const absent = state === 'library' ? 'sabhaflow' : 'library';
+      const topics = globalTopics.filter((id) => id !== absent);
+      const identities = await win
+        .locator('[data-what-is-this]')
+        .evaluateAll((asks) => asks.map((ask) => ask.getAttribute('data-testid') ?? '').sort());
+      expect(identities, `${tool.name}, ${state} open: exact Help identity set`).toEqual(
+        [...topics, tool.help].map((id) => `what-is-this-${id}`).sort(),
+      );
+      expect(await win.getByTestId(`what-is-this-${absent}`).count(), `${state}: other space absent`).toBe(0);
+      for (const id of topics) {
+        await expect(win.getByTestId(`what-is-this-${id}`)).toHaveCount(1);
+        coveredTopics.add(id);
+      }
+      for (const root of EXPECTED_LIVE_TOOLS)
+        await expect(
+          win.getByTestId(`what-is-this-${root.help}`),
+          `${tool.name}: only its own root Help is present`,
+        ).toHaveCount(root.id === tool.id ? 1 : 0);
+      coveredTopics.add(tool.help);
+      if (state === 'flow') {
+        await win.getByTestId('sabha-flow-close').click();
+        expect(await win.getByTestId('what-is-this-sabhaflow').count(), 'closed flow has no Help').toBe(0);
+      }
     }
-    for (const root of EXPECTED_LIVE_TOOLS)
-      await expect(
-        win.getByTestId(`what-is-this-${root.help}`),
-        `${tool.name}: only its own root Help is present`,
-      ).toHaveCount(root.id === tool.id ? 1 : 0);
-    coveredTopics.add(tool.help);
   });
   expect([...coveredTopics].sort(), 'all13 root topics and every original global topic were visited').toEqual(
     expectedTopics,
@@ -302,7 +324,6 @@ for (const tool of EXPECTED_LIVE_TOOLS)
       const expected = [
         'playlists',
         'wallpapers',
-        'sabhaflow',
         'playlist',
         'controls',
         'nextback',
@@ -315,7 +336,8 @@ for (const tool of EXPECTED_LIVE_TOOLS)
       expect([...ids].sort(), `the exact branch global + ${tool.name} Help identity set at ${at}`).toEqual(
         expected,
       );
-      for (const id of ids) {
+      const visited = new Set<string>();
+      const visitCard = async (id: string) => {
         const where = `${id} at ${at}`;
         const ask = win.getByTestId(id);
         await ask.scrollIntoViewIfNeeded();
@@ -340,7 +362,36 @@ for (const tool of EXPECTED_LIVE_TOOLS)
         await win.keyboard.press('Escape');
         await expect(card).toHaveCount(0);
         await expect(ask, `${where}: the keyboard back on its ?`).toBeFocused();
-      }
+        visited.add(id);
+      };
+      for (const id of ids) await visitCard(id);
+      expect(await win.getByTestId('what-is-this-sabhaflow').count(), `${at}: flow closed`).toBe(0);
+      const space = await openPanel(win);
+      // Settle the new flow base before opening its Help. The original immediate comparison and holdStill after
+      // the card opens still detect every layout change caused by that card.
+      await settledRead(win, size, () => layout(win), `${at}: the open-flow card's base at rest`);
+      const flowIds = await win.locator('[data-what-is-this]').evaluateAll((asks) =>
+        asks
+          .filter((ask) => ask.getClientRects().length > 0)
+          .map((ask) => ask.getAttribute('data-testid') ?? '')
+          .sort(),
+      );
+      expect(flowIds, `${at}: exact open-flow + ${tool.name} Help identity set`).toEqual(
+        [...expected, 'what-is-this-sabhaflow'].sort(),
+      );
+      await visitCard('what-is-this-sabhaflow');
+      expect([...visited].sort(), `${at}: every original global + selected-root Help card visited`).toEqual(
+        [...expected, 'what-is-this-sabhaflow'].sort(),
+      );
+      await space.getByTestId('sabha-flow-close').click();
+      await settledRead(win, size, () => layout(win), `${at}: the closed-flow base restored`);
+      const closedIds = await win.locator('[data-what-is-this]').evaluateAll((asks) =>
+        asks
+          .filter((ask) => ask.getClientRects().length > 0)
+          .map((ask) => ask.getAttribute('data-testid') ?? '')
+          .sort(),
+      );
+      expect(closedIds, `${at}: exact closed identities restored`).toEqual(expected);
     }
     // A native Tools menu request while the keyboard is still in the outgoing Help portal must remove that
     // portal before the incoming tool appears. Its real dialog then returns focus through the normal modal boundary.
