@@ -166,11 +166,11 @@ function spectrum(samples: Float32Array, center: number) {
 export function peakWitness(samples: Float32Array, rate: number, bands: readonly Band[], reading: Reading) {
   const center = Math.round(reading.t * rate);
   if (center < SIZE / 2 || center + SIZE / 2 > samples.length)
-    return { available: false, center, size: SIZE };
+    return { available: false as const, center, size: SIZE };
   const { re, im, peak, rms } = spectrum(samples, center);
   const df = rate / SIZE;
   return {
-    available: true,
+    available: true as const,
     center,
     size: SIZE,
     rate,
@@ -207,7 +207,7 @@ export function captureWitness(
   fade: FadeInput,
   spans: readonly Span[],
 ) {
-  if (!rows) return { available: false };
+  if (!rows) return { available: false as const };
   const requested = spans.map((s) => ({ ...s, from: s.from - 150, to: s.to + 150 }));
   const predecessors = new Set(requested.map((s) => rows.findLastIndex((r) => r.at < s.from)));
   const selected = rows.flatMap((r, index) =>
@@ -226,7 +226,7 @@ export function captureWitness(
     if (r.at - before.at > 60) stalls++;
   }
   return {
-    available: true,
+    available: true as const,
     units: 'at: engine epoch ms; timestamp: native microseconds; frames: sample frames at 48000 Hz',
     sourceRows: rows.length,
     sourceLimit: CAPTURE_LIMIT,
@@ -329,13 +329,11 @@ export function pcmWitnesses(input: PcmWitnessInput) {
             readingIndex,
             available: raw !== undefined,
             neighbors: raw
-              ? input.readings
-                  .slice(Math.max(0, readingIndex - 2), readingIndex + 3)
-                  .map((v, j) => ({
-                    index: Math.max(0, readingIndex - 2) + j,
-                    ...v,
-                    engineMs: anchor + v.t * 1000,
-                  }))
+              ? input.readings.slice(Math.max(0, readingIndex - 2), readingIndex + 3).map((v, j) => ({
+                  index: Math.max(0, readingIndex - 2) + j,
+                  ...v,
+                  engineMs: anchor + v.t * 1000,
+                }))
               : [],
             peak: raw ? peakWitness(input.recording, input.rate, input.bands, raw) : null,
           };

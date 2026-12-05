@@ -138,7 +138,7 @@ describe('post-measurement PCM witnesses, never acceptance inputs', () => {
     if (!reading) return;
     const witness = peakWitness(samples, rate, COST_BANDS, reading);
     expect(witness.available).toBe(true);
-    if (!('bands' in witness)) return;
+    if (!witness.available) return;
     expect(witness.center).toBe(24_000);
     expect(witness.bands[0]?.selected?.bin).toBe(bin);
     expect(witness.bands[0]?.refined).toEqual(reading.bands[0]);
@@ -156,7 +156,7 @@ describe('post-measurement PCM witnesses, never acceptance inputs', () => {
     const before = JSON.stringify(rows);
     const narrow = captureWitness(rows, fade, [{ reason: 'late', from: fade.at + 1900, to: fade.at + 1900 }]);
     expect(narrow.available).toBe(true);
-    if (!('rows' in narrow)) return;
+    if (!narrow.available) return;
     expect(narrow.qualifyingJumps).toBeGreaterThan(20);
     expect(narrow.historicalJumpListWouldTruncate).toBe(true);
     expect(narrow.rows.omitted).toBe(0);
@@ -167,7 +167,7 @@ describe('post-measurement PCM witnesses, never acceptance inputs', () => {
     const wide = captureWitness(rows, fade, [{ reason: 'wide', from: fade.at, to: fade.at + 2000 }]);
     expect(wide).toHaveProperty('rows.retained.length', 128);
     expect(wide).toHaveProperty('rows.cap', 128);
-    if ('rows' in wide) expect(wide.rows.omitted).toBe(wide.rows.total - 128);
+    if (wide.available) expect(wide.rows.omitted).toBe(wide.rows.total - 128);
     expect(JSON.stringify(rows)).toBe(before);
   });
 });
