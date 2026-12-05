@@ -1,4 +1,5 @@
 import type { ElectronApplication, Page } from '@playwright/test';
+import { createHash } from 'node:crypto';
 import { mkdtempSync, readFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -85,6 +86,89 @@ function pipelines(file: string): string[] {
   return trace.traceEvents
     .filter((event) => event.ph === 'X' && event.name === 'createGraphicsPipeline')
     .map((event) => event.args?.desc ?? 'unnamed pipeline');
+}
+
+/** Spec-only scratch output: every record is serialized after both native measurements have stopped. */
+function printWarmfirstDiagnostic(warm: string, first: string): void {
+  const named = (process.env['SPECS'] ?? '')
+    .split(/\s+/u)
+    .some((spec) => /^tests\/e2e\/motionpanels-warm-pipelines\.spec\.ts(?::\d+)?$/u.test(spec));
+  if (process.env['CI'] !== 'true' || !named) return;
+  const info = test.info();
+  const id = `${info.testId}:${String(info.repeatEachIndex)}:${String(info.retry)}`;
+  const emit = (section: string, value: unknown, records: number) => {
+    const json = JSON.stringify(value);
+    const size = 768;
+    const chunks = Math.ceil(json.length / size);
+    const sha256 = createHash('sha256').update(json).digest('hex');
+    const say = (row: Record<string, unknown>) =>
+      console.log(`[WARMFIRST5] ${JSON.stringify({ version: 1, id, section, ...row })}`);
+    say({
+      kind: 'manifest',
+      records,
+      utf16Length: json.length,
+      utf8Bytes: Buffer.byteLength(json, 'utf8'),
+      chunks,
+      sha256,
+      formatterTruncated: false,
+      formatterDroppedRecords: 0,
+    });
+    for (let index = 0; index < chunks; index++)
+      say({ kind: 'chunk', index, chunks, data: json.slice(index * size, (index + 1) * size) });
+    say({ kind: 'end', chunksEmitted: chunks, recordsEmitted: records, sha256 });
+  };
+  try {
+    emit('case', { title: info.title, repeat: info.repeatEachIndex, retry: info.retry }, 1);
+    for (const [stage, file] of [
+      ['warm', warm],
+      ['first-use', first],
+    ] as const) {
+      const trace = JSON.parse(readFileSync(file, 'utf8')) as {
+        traceEvents: (PipelineEvent & Record<string, unknown>)[];
+        metadata?: Record<string, unknown>;
+      } & Record<string, unknown>;
+      // Use the original assertion's extractor, preserving descriptor order, duplicates and trailing spaces.
+      const descriptions = pipelines(file);
+      const marks = trace.traceEvents.filter((event) => event.name?.startsWith('drashti-warm-up:live'));
+      const lossFields = (record: Record<string, unknown>) =>
+        Object.fromEntries(Object.entries(record).filter(([key]) => /drop|loss|overflow/iu.test(key)));
+      const lossEvents = trace.traceEvents.filter((event) =>
+        /(?:trace.*(?:drop|loss|overflow)|(?:drop|loss|overflow).*trace)/iu.test(event.name ?? ''),
+      );
+      emit(`${stage}.pipelines`, descriptions, descriptions.length);
+      emit(`${stage}.live-marks`, marks, marks.length);
+      emit(
+        `${stage}.trace-metadata`,
+        {
+          traceEventCount: trace.traceEvents.length,
+          pipelineCount: descriptions.length,
+          liveMarkCount: marks.length,
+          nativeTraceLoss: {
+            status: 'not-guaranteed-by-this-formatter',
+            topLevelEvidence: lossFields(trace),
+            metadataEvidence: lossFields(trace.metadata ?? {}),
+            events: lossEvents,
+            absentEvidenceMeans: 'unknown, not zero native trace loss',
+          },
+          recordingMode: 'record-until-full',
+          traceBufferKiB: 200 * 1024,
+          phaseAndTilePaintEvents: 'not instrumented; no phase/canvas-paint inference from absent marks',
+        },
+        1,
+      );
+    }
+  } catch (error) {
+    // Diagnostic output must never replace the original coverage assertion or manufacture a passing result.
+    console.log(
+      `[WARMFIRST5] ${JSON.stringify({
+        version: 1,
+        id,
+        kind: 'diagnostic-error',
+        complete: false,
+        error: error instanceof Error ? error.message : String(error),
+      })}`,
+    );
+  }
 }
 
 const structuralPaint = async (app: ElectronApplication, win: Page) => {
@@ -301,6 +385,8 @@ for (const scene of [
         body: JSON.stringify(pipelines(first), null, 2),
         contentType: 'application/json',
       });
+      // Both recordings have stopped. Print the complete evidence before the original assertion can fail.
+      printWarmfirstDiagnostic(warm, first);
       if (process.platform === 'darwin') {
         for (const description of [
           'RP((BGRA8+D16 x1).rgba) + PerEdgeAAQuadRenderStep + BlendCompose[LocalMatrix[ImageShaderClamp(0)+PreAlpha], AlphaOnlyPaintColor, SrcIn] SrcOver ',
