@@ -65,7 +65,9 @@ async function settledRail(win: Page, where: string): Promise<Rail> {
           last = now;
           since = Date.now();
         }
-        return Date.now() - since >= 300;
+        // A stable geometry getter can precede a rendering update. Settle only with the same exact step rule.
+        const shown = got.still && got.tools > got.room && got.room >= FLOOR;
+        return Date.now() - since >= 300 && got.steps === (shown ? 2 : 0);
       },
       { message: `the rail held still for 300 ms ${where}`, intervals: [100] },
     )
