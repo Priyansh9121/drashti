@@ -45,11 +45,21 @@ export async function loadProfiles(): Promise<void> {
   useStream.setState({ profiles: await window.drashti.stream.profiles() });
 }
 
-/** Run a stream request; a refusal is shown as the panel's error. */
+/**
+ * Run a stream request; a refusal is shown as the panel's error. A request that fails outright in Main (its invoke
+ * rejects) is shown as `failed`, the pressed button's own words (O29, stream-failed-words.ts), never the error's text,
+ * and the caller gets it as a refusal.
+ */
 export async function streamAction<T extends { ok: true } | { ok: false; message: string }>(
   run: () => Promise<T>,
-): Promise<T> {
-  const result = await run();
+  failed: string,
+): Promise<T | { ok: false; message: string }> {
+  let result: T | { ok: false; message: string };
+  try {
+    result = await run();
+  } catch {
+    result = { ok: false, message: failed };
+  }
   useStream.setState({ error: result.ok ? null : result.message });
   if (result.ok && 'profiles' in result) useStream.setState({ profiles: result.profiles as StreamProfiles });
   if (result.ok && 'status' in result) useStream.setState({ status: result.status as StreamStatus });
