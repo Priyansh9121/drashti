@@ -58,6 +58,68 @@ test.skip(!named, 'A measurement: name it (a quick check) or set DRASHTI_E2E_VID
 const MEASURE_MS = 8000;
 const SETTLE_MS = 2500;
 const SECONDS = 12;
+// CI's existing exact named-spec env is the explicit opt-in on this never-merged scratch.
+const DIAGNOSTIC =
+  process.env['CI'] === 'true' &&
+  (process.env['SPECS'] ?? '')
+    .split(/\s+/u)
+    .some((spec) => /^tests\/e2e\/video4k-playback\.spec\.ts(?::\d+)?$/u.test(spec));
+
+type DiagnosticRow = (string | number | boolean | null)[];
+interface DiagnosticContext {
+  id: string;
+  epoch: number;
+  role: 'operator' | 'output' | 'sound';
+}
+interface DiagnosticTrace {
+  version: number;
+  collectorAt: number;
+  clockUnexpected: number;
+  context: DiagnosticContext;
+  origin: number;
+  armedAt: number;
+  stoppedAt?: number;
+  pageStartAt?: number | null;
+  completion?: string;
+  found: boolean;
+  visibility: string;
+  eventSupported: boolean;
+  longTask: string;
+  gaps: DiagnosticRow[];
+  video: DiagnosticRow[];
+  edges: DiagnosticRow[];
+  events: DiagnosticRow[];
+  states: {
+    at: number;
+    triggerAt: number;
+    totalVideos: number;
+    unpausedReady: number;
+    players: DiagnosticRow[];
+  }[];
+  dropped: Record<'gaps' | 'video' | 'events' | 'states' | 'players', number>;
+  work: { totalMs: number; maxMs: number; finishMs: number; serializationMs: number };
+}
+interface DiagnosticCollector {
+  media(name: string, event: Event, from: number): void;
+  key(stamp: number, arrived: number, frame: number | null): void;
+  entries(entries: PerformanceEntry[]): void;
+  frame(t: number): void;
+  stop(
+    t: number,
+    start: number | null,
+    drawn: number[],
+    calls: { now: number; presented: number; media: number }[],
+    fps: number,
+    ms: number,
+  ): DiagnosticTrace;
+}
+type DiagnosticGlobal = typeof globalThis & {
+  hevc5Diagnostic: (
+    context: DiagnosticContext,
+    media: HTMLMediaElement | null,
+    armed: number,
+  ) => DiagnosticCollector;
+};
 
 interface Clip {
   key: string;
@@ -272,6 +334,7 @@ function cpuOver(before: CpuRow[], after: CpuRow[], wallMs: number) {
 
 interface Played {
   found: boolean;
+  diag?: DiagnosticTrace;
   visibility?: string;
   elapsedMs?: number;
   callbacks?: number;
@@ -330,11 +393,20 @@ function measure(
   ms: number,
   inputs: boolean,
   timing: Timing,
+  diagnosticContext: DiagnosticContext | null,
 ): Promise<Played> {
   return page.evaluate(
-    async ({ selector, fps, ms, inputs, timing }) => {
+    async ({ selector, fps, ms, inputs, timing, diagnosticContext }) => {
       const v = document.querySelector<HTMLVideoElement>(selector);
-      if (!v) return { found: false };
+      if (!v) {
+        const diag = diagnosticContext
+          ? (globalThis as DiagnosticGlobal).hevc5Diagnostic(diagnosticContext, null, performance.now())
+          : undefined;
+        return {
+          found: false,
+          ...(diag ? { diag: diag.stop(performance.now(), null, [], [], fps, ms) } : {}),
+        };
+      }
       const q0 = v.getVideoPlaybackQuality();
       const t0 = performance.now();
       const r3 = (s: number) => Math.round(s * 1000) / 1000;
@@ -346,7 +418,8 @@ function measure(
       const waitLog: { atMs: number; atS: number; forMs: number }[] = [];
       let seekAt = 0;
       let waitAt = -1;
-      const onSeek = () => {
+      let diagnostic: DiagnosticCollector | undefined;
+      const onSeek = (event: Event) => {
         seeks++;
         seekAt = performance.now();
         if (seekLog.length < 40)
@@ -356,21 +429,25 @@ function measure(
             toS: r3(v.currentTime),
             tookMs: -1,
           });
+        diagnostic?.media('seeking', event, shown);
       };
-      const onSeeked = () => {
+      const onSeeked = (event: Event) => {
         const last = seekLog.at(-1);
         if (last && last.tookMs < 0) last.tookMs = Math.round(performance.now() - seekAt);
+        diagnostic?.media('seeked', event, shown);
       };
-      const onWait = () => {
+      const onWait = (event: Event) => {
         waits++;
         waitAt = performance.now();
         if (waitLog.length < 40)
           waitLog.push({ atMs: Math.round(waitAt - t0), atS: r3(v.currentTime), forMs: -1 });
+        diagnostic?.media('waiting', event, shown);
       };
-      const onPlaying = () => {
+      const onPlaying = (event: Event) => {
         const last = waitLog.at(-1);
         if (waitAt >= 0 && last && last.forMs < 0) last.forMs = Math.round(performance.now() - waitAt);
         waitAt = -1;
+        diagnostic?.media('playing', event, shown);
       };
       v.addEventListener('seeking', onSeek);
       v.addEventListener('seeked', onSeeked);
@@ -389,14 +466,17 @@ function measure(
       const onKey = (e: KeyboardEvent) => {
         const at = e.timeStamp;
         const delayMs = performance.now() - at;
+        diagnostic?.key(at, at + delayMs, null);
         requestAnimationFrame((t) => {
           keyed.push({ delayMs: Math.round(delayMs), toFrameMs: Math.round(t - at) });
+          diagnostic?.key(at, at + delayMs, t);
         });
       };
       const durations: number[] = [];
       const observer = new PerformanceObserver((list) => {
         for (const entry of list.getEntries())
           if (entry.name === 'keydown') durations.push(Math.round(entry.duration));
+        diagnostic?.entries(list.getEntries());
       });
       if (inputs) {
         window.addEventListener('keydown', onKey, true);
@@ -406,6 +486,8 @@ function measure(
           buffered: false,
         } as PerformanceObserverInit);
       }
+      if (diagnosticContext)
+        diagnostic = (globalThis as DiagnosticGlobal).hevc5Diagnostic(diagnosticContext, v, t0);
       // Where the frame on screen is against where the engine's clock says it should be now (s, + ahead).
       const offsets: number[] = [];
       const offsetNow = (): number | null => {
@@ -429,6 +511,7 @@ function measure(
           drawn.push(t);
           const off = offsetNow();
           if (off !== null) offsets.push(off);
+          diagnostic?.frame(t);
           if (t - start >= ms) {
             clearTimeout(guard);
             resolve();
@@ -443,8 +526,11 @@ function measure(
       v.removeEventListener('waiting', onWait);
       v.removeEventListener('playing', onPlaying);
       window.removeEventListener('keydown', onKey, true);
+      const pending = diagnostic ? observer.takeRecords() : [];
       observer.disconnect();
       const q1 = v.getVideoPlaybackQuality();
+      diagnostic?.entries(pending);
+      const diag = diagnostic?.stop(start + elapsedMs, start, drawn, calls, fps, ms);
       const period = 1000 / fps;
       let longest = 0;
       let frozen = 0;
@@ -478,6 +564,7 @@ function measure(
         away.length > 0 ? Math.round((away.filter((o) => o > over).length / away.length) * 1000) / 10 : 0;
       return {
         found: true,
+        ...(diag ? { diag } : {}),
         visibility: document.visibilityState,
         elapsedMs: Math.round(elapsedMs),
         callbacks: calls.length,
@@ -512,12 +599,13 @@ function measure(
         },
       };
     },
-    { selector, fps, ms, inputs, timing },
+    { selector, fps, ms, inputs, timing, diagnosticContext },
   );
 }
 
 interface Heard {
   found: boolean;
+  diag?: DiagnosticTrace;
   tag?: string;
   /** How many of its pictures' tracks are selected (none: it decodes no picture); null where it has no such list. */
   videoTracksSelected?: number | null;
@@ -532,12 +620,24 @@ interface Heard {
  * selected, render/audio-only-tracks.ts): its seeks and their landing times, and how far it is from the engine's clock,
  * sampled every 50 ms. A downloaded video has sound: whether that copy seeks as its 4K pictures do.
  */
-function measureSound(page: Page, selector: string, ms: number, timing: Timing): Promise<Heard> {
+function measureSound(
+  page: Page,
+  selector: string,
+  ms: number,
+  timing: Timing,
+  diagnosticContext: DiagnosticContext | null,
+): Promise<Heard> {
   return page.evaluate(
-    async ({ selector, ms, timing }) => {
+    async ({ selector, ms, timing, diagnosticContext }) => {
       const a = document.querySelector<HTMLMediaElement>(selector);
-      if (!a) return { found: false };
+      if (!a) {
+        const diag = diagnosticContext
+          ? (globalThis as DiagnosticGlobal).hevc5Diagnostic(diagnosticContext, null, performance.now())
+          : undefined;
+        return { found: false, ...(diag ? { diag: diag.stop(performance.now(), null, [], [], 0, ms) } : {}) };
+      }
       const t0 = performance.now();
+      let diagnostic: DiagnosticCollector | undefined;
       const r3 = (x: number) => Math.round(x * 1000) / 1000;
       const tracks = (
         a as HTMLMediaElement & { videoTracks?: { length: number; [i: number]: { selected: boolean } } }
@@ -551,7 +651,7 @@ function measureSound(page: Page, selector: string, ms: number, timing: Timing):
       let waits = 0;
       let seekAt = 0;
       const seekLog: { atMs: number; fromS: number; toS: number; tookMs: number }[] = [];
-      const onSeek = () => {
+      const onSeek = (event: Event) => {
         seeks++;
         seekAt = performance.now();
         if (seekLog.length < 40)
@@ -561,17 +661,25 @@ function measureSound(page: Page, selector: string, ms: number, timing: Timing):
             toS: r3(a.currentTime),
             tookMs: -1,
           });
+        diagnostic?.media('seeking', event, last);
       };
-      const onSeeked = () => {
+      const onSeeked = (event: Event) => {
         const s = seekLog.at(-1);
         if (s && s.tookMs < 0) s.tookMs = Math.round(performance.now() - seekAt);
+        diagnostic?.media('seeked', event, last);
       };
-      const onWait = () => {
+      const onWait = (event: Event) => {
         waits++;
+        diagnostic?.media('waiting', event, last);
       };
+      const onPlaying = (event: Event) => diagnostic?.media('playing', event, last);
       a.addEventListener('seeking', onSeek);
       a.addEventListener('seeked', onSeeked);
       a.addEventListener('waiting', onWait);
+      if (diagnosticContext) {
+        diagnostic = (globalThis as DiagnosticGlobal).hevc5Diagnostic(diagnosticContext, a, t0);
+        a.addEventListener('playing', onPlaying);
+      }
       const offsets: number[] = [];
       const offsetNow = (): number | null => {
         if (!Number.isFinite(a.duration) || a.paused) return null;
@@ -599,6 +707,8 @@ function measureSound(page: Page, selector: string, ms: number, timing: Timing):
       a.removeEventListener('seeking', onSeek);
       a.removeEventListener('seeked', onSeeked);
       a.removeEventListener('waiting', onWait);
+      if (diagnostic) a.removeEventListener('playing', onPlaying);
+      const diag = diagnostic?.stop(performance.now(), null, [], [], 0, ms);
       const away = offsets.map((o) => Math.abs(o)).sort((x, y) => x - y);
       const signed = [...offsets].sort((x, y) => x - y);
       const at = (list: number[], q: number) =>
@@ -607,6 +717,7 @@ function measureSound(page: Page, selector: string, ms: number, timing: Timing):
         away.length > 0 ? Math.round((away.filter((o) => o > over).length / away.length) * 1000) / 10 : 0;
       return {
         found: true,
+        ...(diag ? { diag } : {}),
         tag: a.tagName.toLowerCase(),
         videoTracksSelected,
         seeks,
@@ -623,7 +734,7 @@ function measureSound(page: Page, selector: string, ms: number, timing: Timing):
         },
       };
     },
-    { selector, ms, timing },
+    { selector, ms, timing, diagnosticContext },
   );
 }
 
@@ -743,6 +854,11 @@ test('4K and larger-than-1080p video: decoders, frames and the operator window, 
 
     const run = async (config: 'live-only' | 'screen+live', screen: Page | null) => {
       const watched = screen ? await watchMedia(screen) : null;
+      // One-time setup outside all case windows; measured callbacks make no page RPCs.
+      if (DIAGNOSTIC)
+        await Promise.all(
+          [win, hearing, ...(screen ? [screen] : [])].map((page) => page.evaluate(installDiagnostic)),
+        );
       for (const { clip, id } of clips) {
         const before = new Set([...operator.seen.players.keys(), ...(watched?.seen.players.keys() ?? [])]);
         const up = await dispatch(win, {
@@ -760,16 +876,28 @@ test('4K and larger-than-1080p video: decoders, frames and the operator window, 
         const timing = await backgroundTiming(win);
         const cpu0 = await cpuNow(app);
         const t0 = Date.now();
+        const context = (role: DiagnosticContext['role']): DiagnosticContext | null =>
+          DIAGNOSTIC
+            ? {
+                id: `${test.info().repeatEachIndex}:${test.info().retry}:${config}:${clip.key}`,
+                epoch: t0,
+                role,
+              }
+            : null;
         const [live, onScreen, heard] = await Promise.all([
-          measure(win, LIVE_VIDEO(id), clip.fps, MEASURE_MS, true, timing),
+          measure(win, LIVE_VIDEO(id), clip.fps, MEASURE_MS, true, timing, context('operator')),
           screen
-            ? measure(screen, SCREEN_VIDEO(id), clip.fps, MEASURE_MS, false, timing)
+            ? measure(screen, SCREEN_VIDEO(id), clip.fps, MEASURE_MS, false, timing, context('output'))
             : Promise.resolve(null),
-          measureSound(hearing, `audio[data-media-id="${id}"]`, MEASURE_MS, timing),
+          measureSound(hearing, `audio[data-media-id="${id}"]`, MEASURE_MS, timing, context('sound')),
           presses(win, MEASURE_MS),
         ]);
         const cpu1 = await cpuNow(app);
         const wall = Date.now() - t0;
+        const traces = [live.diag, onScreen?.diag, heard.diag];
+        delete live.diag;
+        if (onScreen) delete onScreen.diag;
+        delete heard.diag;
         console.log(
           `VIDEO4K ${JSON.stringify({
             ...row,
@@ -783,6 +911,7 @@ test('4K and larger-than-1080p video: decoders, frames and the operator window, 
             screenDecoders: watched ? decodersSince(watched.seen, before) : null,
           })}`,
         );
+        if (DIAGNOSTIC) flushDiagnostics(traces);
         expect((await dispatch(win, { type: 'clearLayer', layer: 'background' })).ok).toBe(true);
         await expect(win.locator(LIVE_VIDEO(id))).toHaveCount(0, { timeout: 15_000 });
       }
@@ -828,3 +957,267 @@ test('4K and larger-than-1080p video: decoders, frames and the operator window, 
     await app.close();
   }
 });
+
+/** Self-contained for Playwright serialization; it does not patch media/browser prototypes. */
+function installDiagnostic(): void {
+  (globalThis as DiagnosticGlobal).hevc5Diagnostic = (context, media, armed) => {
+    const origin = performance.timeOrigin;
+    const at = (t: number) => origin - context.epoch + t;
+    const trace: DiagnosticTrace = {
+      version: 1,
+      context,
+      origin,
+      armedAt: at(armed),
+      collectorAt: at(performance.now()),
+      clockUnexpected: 0,
+      found: !!media,
+      visibility: document.visibilityState,
+      eventSupported: PerformanceObserver.supportedEntryTypes.includes('event'),
+      longTask: 'unobserved',
+      gaps: [],
+      video: [],
+      edges: [],
+      events: [],
+      states: [],
+      dropped: { gaps: 0, video: 0, events: 0, states: 0, players: 0 },
+      work: { totalMs: 0, maxMs: 0, finishMs: 0, serializationMs: 0 },
+    };
+    let active = true;
+    let previous: number | null = null;
+    let frameIndex = 0;
+    const checkStamp = (stamp: number, observed: number) => {
+      if (!Number.isFinite(stamp) || stamp < 0 || stamp > observed + 1) trace.clockUnexpected++;
+    };
+    const ids = new WeakMap<HTMLMediaElement, number>();
+    let nextId = 0;
+    const work = (read: () => void) => {
+      const began = performance.now();
+      read();
+      const took = performance.now() - began;
+      trace.work.totalMs += took;
+      trace.work.maxMs = Math.max(trace.work.maxMs, took);
+    };
+    const push = (kind: 'gaps' | 'video' | 'events', row: DiagnosticRow) => {
+      if (trace[kind].length < (kind === 'events' ? 512 : 256)) trace[kind].push(row);
+      else trace.dropped[kind]++;
+    };
+    const state = (t: number): number | null => {
+      if (trace.states.length >= 258) {
+        trace.dropped.states++;
+        return null;
+      }
+      const chosen: HTMLMediaElement[] = media ? [media] : [];
+      const videos = media ? document.querySelectorAll<HTMLVideoElement>('video') : [];
+      let represented = 0;
+      for (const v of videos) {
+        if (v === media) represented++;
+        else if (chosen.length < 8) {
+          chosen.push(v);
+          represented++;
+        }
+      }
+      trace.dropped.players += videos.length - represented;
+      const players = chosen.map((v): DiagnosticRow => {
+        let id = ids.get(v);
+        if (id === undefined) {
+          id = nextId++;
+          ids.set(v, id);
+        }
+        return [
+          id,
+          v === media,
+          v.tagName,
+          v.paused,
+          v.dataset['heldStill'] === 'true',
+          v.seeking,
+          v.ended,
+          v.readyState,
+          v.currentTime,
+          v instanceof HTMLVideoElement ? v.videoWidth : 0,
+          v instanceof HTMLVideoElement ? v.videoHeight : 0,
+        ];
+      });
+      trace.states.push({
+        at: at(performance.now()),
+        triggerAt: at(t),
+        totalVideos: videos.length,
+        unpausedReady: chosen.filter(
+          (v) => v.tagName === 'VIDEO' && !v.paused && !v.ended && v.readyState >= 2,
+        ).length,
+        players,
+      });
+      return trace.states.length - 1;
+    };
+    const entries = (items: PerformanceEntry[]) => {
+      if (!active) return;
+      work(() => {
+        const now = performance.now();
+        const observed = at(now);
+        for (const entry of items) {
+          checkStamp(entry.startTime, now);
+          if (entry.entryType === 'longtask')
+            push('events', [
+              'longtask',
+              at(entry.startTime),
+              entry.duration,
+              at(entry.startTime + entry.duration),
+              observed,
+            ]);
+          else if (entry.entryType === 'event' && entry.name === 'keydown') {
+            const e = entry as PerformanceEventTiming;
+            push('events', [
+              'eventTiming',
+              at(e.startTime),
+              e.duration,
+              e.processingStart > 0 ? at(e.processingStart) : null,
+              e.processingEnd > 0 ? at(e.processingEnd) : null,
+              e.interactionId,
+              observed,
+            ]);
+          }
+        }
+      });
+    };
+    let longTask: PerformanceObserver | null = null;
+    if (media && PerformanceObserver.supportedEntryTypes.includes('longtask')) {
+      try {
+        longTask = new PerformanceObserver((list) => entries(list.getEntries()));
+        longTask.observe({ type: 'longtask', buffered: false });
+        trace.longTask = 'observing';
+      } catch {
+        trace.longTask = 'error';
+        longTask?.disconnect();
+        longTask = null;
+      }
+    } else if (media) trace.longTask = 'unsupported';
+    const onVisibility = () => {
+      if (active) work(() => push('events', ['visibility', at(performance.now()), document.visibilityState]));
+    };
+    if (media) document.addEventListener('visibilitychange', onVisibility);
+    work(() => {
+      state(armed);
+    });
+    return {
+      media(name, event, from) {
+        if (active)
+          work(() => {
+            const now = performance.now();
+            checkStamp(event.timeStamp, now);
+            push('events', [
+              name,
+              event.timeStamp,
+              at(event.timeStamp),
+              at(now),
+              from,
+              media?.currentTime ?? null,
+            ]);
+          });
+      },
+      key(stamp, arrived, frame) {
+        if (active)
+          work(() => {
+            checkStamp(stamp, arrived);
+            push('events', [
+              frame === null ? 'keydown' : 'keyFrame',
+              stamp,
+              at(stamp),
+              at(arrived),
+              frame === null ? null : at(frame),
+            ]);
+          });
+      },
+      entries,
+      frame(t) {
+        if (!active) return;
+        if (previous !== null && t - previous > 50) {
+          const from = previous;
+          if (trace.gaps.length < 256)
+            work(() => {
+              const observed = performance.now();
+              push('gaps', [
+                at(from),
+                at(t),
+                t - from,
+                at(observed),
+                state(observed),
+                frameIndex - 1,
+                frameIndex,
+              ]);
+            });
+          else trace.dropped.gaps++;
+        }
+        previous = t;
+        frameIndex++;
+      },
+      stop(t, start, drawn, calls, fps, ms) {
+        const began = performance.now();
+        entries(longTask?.takeRecords() ?? []);
+        longTask?.disconnect();
+        if (media) document.removeEventListener('visibilitychange', onVisibility);
+        active = false;
+        work(() => {
+          state(t);
+        });
+        trace.stoppedAt = at(t);
+        trace.pageStartAt = start === null ? null : at(start);
+        trace.completion = !media
+          ? 'missing'
+          : start === null
+            ? 'audio-timer'
+            : (drawn.at(-1) ?? -Infinity) - start >= ms
+              ? 'rAF'
+              : 'guard';
+        if (start !== null) {
+          const first = drawn[0],
+            last = drawn.at(-1);
+          trace.edges.push([
+            first === undefined ? 'noFrames' : first < start ? 'firstBeforeStart' : 'leading',
+            at(start),
+            at(first ?? t),
+            (first ?? t) - start,
+          ]);
+          if (last !== undefined) trace.edges.push(['rightCensored', at(last), at(t), t - last]);
+        }
+        for (let i = 1; i < calls.length; i++) {
+          const a = calls[i - 1],
+            b = calls[i];
+          if (a && b && b.now - a.now > (1000 / fps) * 2.5)
+            push('video', [at(a.now), at(b.now), b.now - a.now, a.media, b.media, b.presented - a.presented]);
+        }
+        trace.work.finishMs = performance.now() - began;
+        return trace;
+      },
+    };
+  };
+}
+
+/** Printing and byte-budget pruning happen after every page and CPU window ends. */
+function flushDiagnostics(traces: (DiagnosticTrace | undefined)[]): void {
+  const lines: string[] = [];
+  for (const trace of traces) {
+    if (!trace) continue;
+    const began = performance.now();
+    let json = JSON.stringify(trace);
+    // Leave ample room below 128 KiB/page for timing metadata and generated chunk headers.
+    while (Buffer.byteLength(json) > 110 * 1024) {
+      const kind = (['events', 'video', 'states', 'gaps'] as const).find((key) => trace[key].length > 0);
+      if (!kind) {
+        json = JSON.stringify({ context: trace.context, outputError: 'metadata-budget' });
+        break;
+      }
+      trace[kind].pop();
+      trace.dropped[kind]++;
+      json = JSON.stringify(trace);
+    }
+    if (!json.includes('"outputError"')) {
+      trace.work.serializationMs = performance.now() - began;
+      json = JSON.stringify(trace);
+    }
+    const count = Math.ceil(json.length / 6000);
+    for (let i = 0; i < count; i++)
+      lines.push(
+        `VIDEO4K_TRACE ${trace.context.id} ${trace.context.role} ${String(i + 1)}/${String(count)} ${json.slice(i * 6000, (i + 1) * 6000)}`,
+      );
+  }
+  if (lines.length) console.log(lines.join('\n'));
+}
