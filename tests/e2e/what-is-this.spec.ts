@@ -108,6 +108,8 @@ test('What is this? opens a panel’s words by its heading, never over the show 
   expect([...coveredTopics].sort(), 'all13 root topics and every original global topic were visited').toEqual(
     expectedTopics,
   );
+  // Restore the original Library-open base for the panel card and accessibility checks that follow.
+  await openLibrary(win);
   await selectLiveTool(win, 'messages');
 
   // (Looks' was the one asked here until Session 55 took Looks out.)
