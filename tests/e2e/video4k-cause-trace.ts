@@ -123,7 +123,8 @@ export async function mainCauseOperation(electron: typeof Electron, args: MainAr
       ([key, value]) => /^(?:DRASHTI_.*(?:PERF|TRACE)|ELECTRON_ENABLE_LOGGING)$/u.test(key) && !!value,
     ) ||
     process.argv.some((value) => /^--(?:trace|enable-tracing|log-net-log)/u.test(value));
-  if (blocked || !args.exclusive) return fail('exclusive-source-or-environment');
+  if (blocked || !args.exclusive || electron.app.getAppPath() !== process.cwd())
+    return fail('exclusive-source-or-environment');
   if (process.versions.electron !== '44.4.5' || process.versions.chrome !== '152.0.7977.130')
     return fail('version');
   if (args.op === 'prepare') {

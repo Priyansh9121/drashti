@@ -340,6 +340,7 @@ it('caps raw/events/rows/bytes with explicit omissions and checks chunk complete
 
 // This evaluates the actual serialized Main function with deterministic APIs; no Electron app is launched.
 function mainHarness() {
+  let appPath = '/own';
   let now = 0,
     starts = 0,
     stops = 0,
@@ -349,7 +350,12 @@ function mainHarness() {
   const timers = new Map<number, () => void>();
   let next = 0;
   const sandbox = {
-    process: { env: {}, argv: [] as string[], versions: { electron: '44.4.5', chrome: '152.0.7977.130' } },
+    process: {
+      env: {},
+      argv: [] as string[],
+      versions: { electron: '44.4.5', chrome: '152.0.7977.130' },
+      cwd: () => '/own',
+    },
     performance: { now: () => now },
     setTimeout: (fn: () => void, ms: number) => {
       expect(ms).toBe(12_000);
@@ -363,7 +369,7 @@ function mainHarness() {
   };
   const run = vm.runInNewContext(`(${mainCauseOperation.toString()})`, sandbox) as typeof mainCauseOperation;
   const electron = {
-    app: { getAppMetrics: () => [{ pid: 101, creationTime: creation }] },
+    app: { getAppMetrics: () => [{ pid: 101, creationTime: creation }], getAppPath: () => appPath },
     webContents: { fromId: (id: number) => ({ getOSProcessId: () => 100 + id }) },
     contentTracing: {
       getCategories: () => Promise.resolve([...CAUSE_CATEGORIES]),
@@ -406,6 +412,9 @@ function mainHarness() {
     reuse: () => {
       creation++;
     },
+    externalApp: () => {
+      appPath = '/external';
+    },
     advance: () => {
       now = 12_000;
       for (const fn of [...timers.values()]) fn();
@@ -436,6 +445,11 @@ it('the serialized lifecycle refuses foreign ownership, duplicate sessions, busy
 });
 
 it('rejects shared renderer roles, missing source proof, versions, flags and foreign tokens without stop', async () => {
+  const external = mainHarness();
+  external.externalApp();
+  expect((await external.run()).ok).toBe(false);
+  expect(external.starts()).toBe(0);
+  expect(external.stops()).toBe(0);
   const shared = mainHarness();
   await shared.run();
   expect(
