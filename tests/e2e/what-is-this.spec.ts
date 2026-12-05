@@ -367,6 +367,9 @@ for (const tool of EXPECTED_LIVE_TOOLS)
       for (const id of ids) await visitCard(id);
       expect(await win.getByTestId('what-is-this-sabhaflow').count(), `${at}: flow closed`).toBe(0);
       const space = await openPanel(win);
+      // Settle the new flow base before opening its Help. The original immediate comparison and holdStill after
+      // the card opens still detect every layout change caused by that card.
+      await settledRead(win, size, () => layout(win), `${at}: the open-flow card's base at rest`);
       const flowIds = await win.locator('[data-what-is-this]').evaluateAll((asks) =>
         asks
           .filter((ask) => ask.getClientRects().length > 0)
@@ -381,6 +384,7 @@ for (const tool of EXPECTED_LIVE_TOOLS)
         [...expected, 'what-is-this-sabhaflow'].sort(),
       );
       await space.getByTestId('sabha-flow-close').click();
+      await settledRead(win, size, () => layout(win), `${at}: the closed-flow base restored`);
       const closedIds = await win.locator('[data-what-is-this]').evaluateAll((asks) =>
         asks
           .filter((ask) => ask.getClientRects().length > 0)

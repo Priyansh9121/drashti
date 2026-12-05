@@ -74,6 +74,18 @@ const layout = (win: Page) =>
     return { top, live };
   }, CONTROLS);
 
+/** The left column's own moving controls, including the flow sheet: readiness only, before measuring Help. */
+const leftGeometry = (win: Page) =>
+  win.getByTestId('column-left').evaluate((column) =>
+    [column, ...column.querySelectorAll('header, button, [data-what-is-this]')].map((el) => {
+      const r = el.getBoundingClientRect();
+      return [
+        el.getAttribute('data-testid') ?? el.tagName,
+        ...[r.x, r.y, r.width, r.height].map((n) => n.toFixed(1)),
+      ];
+    }),
+  );
+
 /** Every ? in sight: its name and its box. */
 const asksInSight = (win: Page) =>
   win.evaluate(() =>
@@ -281,6 +293,12 @@ for (const { mode, phones } of [
           expect(await win.getByTestId('what-is-this-sabhaflow').count(), `${where}: flow closed`).toBe(0);
           const covered = new Set(shown.map((ask) => ask.id));
           const space = await openPanel(win);
+          await settledRead(
+            win,
+            size,
+            () => leftGeometry(win),
+            `${where}: the open flow's own controls at rest`,
+          );
           const open = await asksInSight(win);
           expect(open.map((ask) => ask.id).sort(), `${where}: exact open-flow Help identities`).toEqual(
             [...expected, 'what-is-this-sabhaflow'].sort(),
@@ -322,6 +340,7 @@ for (const { mode, phones } of [
             [...expected, 'what-is-this-sabhaflow'].sort(),
           );
           await space.getByTestId('sabha-flow-close').click();
+          await settledRead(win, size, () => leftGeometry(win), `${where}: the restored left column at rest`);
           expect(
             (await asksInSight(win)).map((ask) => ask.id).sort(),
             `${where}: exact closed identities restored`,
