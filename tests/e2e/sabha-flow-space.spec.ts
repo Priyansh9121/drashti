@@ -53,10 +53,10 @@ test('Sabha flow opens in a space of its own over the playlists, like Library: b
   const { app, userData } = await launchApp();
   const win = await operatorPage(app);
   await operatorReady(win);
-  await sizeOperatorWindow(app, win, CI_WINDOW);
+  await sizeOperatorWindow(app, win, { width: 1280, height: 720 });
   const { space, button, library } = parts(win);
 
-  // Shut to begin with: the two buttons at the top of the column, side by side.
+  // Shut to begin with: where both names fit, the two buttons stay side by side in equal halves.
   await expect(space).toHaveCount(0);
   await expect(library).toBeVisible();
   await expect(button).toHaveText('Sabha flow');
@@ -64,6 +64,8 @@ test('Sabha flow opens in a space of its own over the playlists, like Library: b
   const buttonBox = await button.boundingBox();
   expect(Math.round(buttonBox?.y ?? 0)).toBe(Math.round(libraryBox?.y ?? -1));
   expect(buttonBox?.x ?? 0).toBeGreaterThan(libraryBox?.x ?? Infinity);
+  expect(Math.abs((buttonBox?.width ?? 0) - (libraryBox?.width ?? Infinity))).toBeLessThan(1);
+  await sizeOperatorWindow(app, win, CI_WINDOW);
 
   // Open: its space over the playlists under its heading, at the column's top, both buttons gone, what it covers inert;
   // the keyboard in it (no flow yet: on Choose PDF…).
@@ -286,6 +288,30 @@ test('the Library and Sabha flow controls keep their complete names and targets 
         return out;
       });
       expect(faults, `${String(size.width)} × ${String(size.height)}, left column at 220 px`).toEqual([]);
+      const { button, library, space } = parts(win);
+      const libraryBox = await library.boundingBox();
+      const flowBox = await button.boundingBox();
+      expect(flowBox?.y ?? 0, 'the intact names need separate rows here').toBeGreaterThanOrEqual(
+        (libraryBox?.y ?? Infinity) + (libraryBox?.height ?? Infinity),
+      );
+      expect(
+        Math.abs((flowBox?.x ?? 0) - (libraryBox?.x ?? Infinity)),
+        'each row starts at the same edge',
+      ).toBeLessThan(1);
+      expect(
+        Math.abs((flowBox?.width ?? 0) - (libraryBox?.width ?? Infinity)),
+        'both rows fill the same room',
+      ).toBeLessThan(1);
+      await library.click();
+      await expect(win.getByTestId('library-sheet')).toBeVisible();
+      await expect(button).toHaveCount(0);
+      await win.getByTestId('library-close').click();
+      await button.click();
+      await expect(space.getByRole('heading', { name: 'Sabha flow', exact: true })).toBeVisible();
+      await expect(library).toHaveCount(0);
+      await win.keyboard.press('Escape');
+      await expect(space).toHaveCount(0);
+      await expect(button).toBeFocused();
     }
   } finally {
     await app.close();
