@@ -119,9 +119,6 @@ test('Sabha flow at the top of the left column: its toggle, Choose PDF…, the r
   await setUpScreen(win);
   const output = await outputPage(app);
 
-  // Check the side-by-side premise where both full names fit.
-  await sizeOperatorWindow(app, win, { width: 1280, height: 720 });
-
   // The Sabha flow button, beside Library at the top of the left column, the space shut to begin with (alpha.27
   // flowspace27, the owner's O31; a toggle under Library, folded, until then).
   const left = win.getByTestId('column-left');
@@ -129,6 +126,8 @@ test('Sabha flow at the top of the left column: its toggle, Choose PDF…, the r
   await expect(button).toBeVisible();
   await expect(button).toHaveAttribute('data-testid', 'sabha-flow-button');
   const library = left.getByTestId('library-button');
+  // Check the side-by-side premise where both full names fit.
+  await sizeOperatorWindow(app, win, { width: 1280, height: 720 });
   const libraryBox = await library.boundingBox();
   const buttonBox = await button.boundingBox();
   // The playlists' head: a heading "Playlists" in a fresh data folder (the Playlists or templates tabs come only with
