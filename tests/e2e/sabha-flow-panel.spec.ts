@@ -119,6 +119,9 @@ test('Sabha flow at the top of the left column: its toggle, Choose PDF…, the r
   await setUpScreen(win);
   const output = await outputPage(app);
 
+  // Check the side-by-side premise where both full names fit.
+  await sizeOperatorWindow(app, win, { width: 1280, height: 720 });
+
   // The Sabha flow button, beside Library at the top of the left column, the space shut to begin with (alpha.27
   // flowspace27, the owner's O31; a toggle under Library, folded, until then).
   const left = win.getByTestId('column-left');
@@ -137,6 +140,11 @@ test('Sabha flow at the top of the left column: its toggle, Choose PDF…, the r
   expect(buttonBox?.y ?? Infinity).toBeLessThan(playlistsBox?.y ?? 0);
   const panel = win.getByTestId('sabha-flow');
   await expect(panel).toHaveCount(0);
+  // Keep the original PDF, fit and restart scenario at the CI window size.
+  await sizeOperatorWindow(app, win, CI_WINDOW);
+  const ciButtonBox = await button.boundingBox();
+  const ciPlaylistsBox = await left.getByRole('heading', { name: 'Playlists', exact: true }).boundingBox();
+  expect(ciButtonBox?.y ?? Infinity).toBeLessThan(ciPlaylistsBox?.y ?? 0);
 
   // Open: nothing chosen yet; its space over the playlists under its heading, both buttons gone.
   await button.click();
