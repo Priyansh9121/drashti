@@ -87,7 +87,7 @@ export function SabhaFlowButton() {
       data-dragging={dragging ? 'true' : undefined}
       aria-expanded={false}
       aria-controls="sabha-flow-space"
-      className={cx('min-w-0 flex-1 justify-start', dragging && 'ring-2 ring-heading')}
+      className={cx('min-w-max flex-1 justify-start', dragging && 'ring-2 ring-heading')}
       onClick={() => {
         setFlowPanelOpen(true);
       }}

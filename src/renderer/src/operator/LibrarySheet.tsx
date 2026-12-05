@@ -35,7 +35,7 @@ export function SpaceButtons({ library, flow }: { library: boolean; flow: boolea
   const flowOpen = useFlowPanel((s) => s.open);
   if (!spaceButtonsShown({ library, flow }, { library: libraryOpen, flow: flowOpen })) return null;
   return (
-    <div className="flex shrink-0 items-center gap-2 px-3 pt-2.5 pb-1">
+    <div className="flex shrink-0 flex-wrap items-center gap-2 px-3 pt-2.5 pb-1">
       {library && <LibraryButton />}
       {flow && <SabhaFlowButton />}
     </div>
@@ -59,7 +59,7 @@ function LibraryButton() {
       aria-expanded={false}
       aria-controls="library-sheet"
       title="Every presentation and media file, with search, Import… and New…"
-      className="min-w-0 flex-1 justify-start"
+      className="min-w-max flex-1 justify-start"
       onClick={openLibrary}
     >
       Library
