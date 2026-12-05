@@ -1,4 +1,5 @@
 import { beginPcmDiagnostics, retainPcmDiagnostics, type PcmDiagnosticWindow } from './pcm-diagnostics';
+import { pcmWitnesses } from './pcm-witnesses';
 import { beginCueDiagnostics, retainCueDiagnostics } from './video-cue-diagnostics';
 import { expect, test } from '@playwright/test';
 import type { Page, Worker as BrowserWorker } from '@playwright/test';
@@ -1478,6 +1479,24 @@ async function streamCost(kind: 'cue' | 'crossfade'): Promise<void> {
     });
     const { toneWindows: _toneWindows, ...summary } = report;
     console.log('S5_COST ' + JSON.stringify(summary));
+    if (pcmDiagnosticPage)
+      for (const witness of pcmWitnesses({
+        recording,
+        rate: 48_000,
+        bands: COST_BANDS,
+        readings,
+        fades: heardInputs,
+        heard,
+        gains: gainsHeard,
+        clocks: fadeClocks,
+        capture: captured.rows,
+        limits: {
+          mostOffMs: FADE_MOST_OFF_MS,
+          closedAfterMs: FADE_CLOSED_AFTER_MS,
+          closedWithinMs: FADE_CLOSED_WITHIN_MS,
+        },
+      }))
+        console.log('S5_PCM_WITNESS ' + JSON.stringify(witness));
     expect(begun, 'the actual encoded stream received the videos').toBe(true);
     expect(black, 'the encoded video has no black frame after its first video').toBe(0);
     expect(maxA).toBeGreaterThan(0.01);
