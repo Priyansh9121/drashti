@@ -11,7 +11,8 @@ import { NO_PLAYLISTS } from '../engine/playlist-source';
 import { ShowEngine } from '../engine/show-engine';
 import { makeSource, RecordingTransport } from '../engine/testing';
 import { LookService } from '../looks/look-service';
-import { StageLayoutService } from './stage-layout-service';
+import { BACKGROUND_UNDO_SETTING, StageLayoutService } from './stage-layout-service';
+import { mediaInUse } from '../library/media-uses';
 
 /*
  * Stage layouts: made and saved in the editor; since Session 55 one is chosen for every stage screen (no longer per
@@ -74,6 +75,56 @@ function made(t: ReturnType<typeof setup>, name: string, kind: Parameters<typeof
 const drawn = (t: ReturnType<typeof setup>) => t.engine.current.stage?.layout?.id ?? null;
 
 describe('the stage layout’s own library background', () => {
+  it('keeps replaced/deleted backgrounds through Save/Delete Undo, while restart releases only the old session’s refs', () => {
+    const t = setup();
+    try {
+      t.layouts.start();
+      t.db.exec(`INSERT INTO media (id, kind, name, path, listed) VALUES
+        ('earlier-background', 'video', 'Placeholder earlier', 'earlier.mp4', 1),
+        ('current-background', 'video', 'Placeholder current', 'current.mp4', 1)`);
+      const earlier = {
+        name: 'Placeholder stage',
+        background: '#123456',
+        backgroundMedia: { mediaId: 'earlier-background', kind: 'video', fit: 'fit' } as const,
+        boxes: [],
+      };
+      const current = {
+        ...earlier,
+        backgroundMedia: { mediaId: 'current-background', kind: 'video', fit: 'fill' } as const,
+      };
+      const used = () =>
+        mediaInUse(t.db, '/placeholder-stage-media', [
+          { id: 'earlier-background', path: 'earlier.mp4' },
+          { id: 'current-background', path: 'current.mp4' },
+        ]);
+      const first = t.layouts.save(null, earlier);
+      if (!first.ok) throw new Error(first.message);
+      expect(t.layouts.save(first.id, current).ok).toBe(true);
+      expect(used()).toEqual(new Set(['earlier-background', 'current-background']));
+      // Saved Undo restores the old definition after its sole saved reference was replaced.
+      expect(t.layouts.save(first.id, earlier).ok).toBe(true);
+      expect(t.repo.get(first.id)?.backgroundMedia).toEqual(earlier.backgroundMedia);
+      expect(t.layouts.save(first.id, current).ok).toBe(true);
+      const duplicate = t.layouts.save(null, { ...current, name: 'Placeholder stage copy' });
+      if (!duplicate.ok) throw new Error(duplicate.message);
+      const kept = t.repo.get(first.id);
+      if (!kept) throw new Error('The saved layout is missing');
+      expect(t.layouts.remove(first.id).ok).toBe(true);
+      expect(used()).toEqual(new Set(['earlier-background', 'current-background']));
+      expect(t.layouts.restore({ layout: kept, at: 0, chosen: false }).ok).toBe(true);
+      expect(t.repo.get(first.id)?.backgroundMedia).toEqual(current.backgroundMedia);
+      expect(t.layouts.remove(first.id).ok).toBe(true);
+      // Startup ignores any old retention shape; only the surviving duplicate still owns its background.
+      t.settings.set(BACKGROUND_UNDO_SETTING, { unexpected: ['earlier-background', '../outside'] });
+      const next = setup(t.db);
+      next.layouts.start();
+      expect(next.repo.get(duplicate.id)?.backgroundMedia).toEqual(current.backgroundMedia);
+      expect(used()).toEqual(new Set(['current-background']));
+    } finally {
+      t.db.close();
+    }
+  });
+
   it('keeps a picture or silent-video reference through save, restart and Delete/Undo without changing audience layers', () => {
     const t = setup();
     try {

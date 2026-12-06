@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { idSchema } from '../../shared/model-schema';
+import { MEDIA_ID_PATTERN } from '../../shared/media';
 import type { StageChoiceResult, StageLayout, StageLayoutResult } from '../../shared/stage-layouts';
 import { stageLayoutDefinitionSchema, stageLayoutNameSchema } from '../../shared/stage-layouts';
 import type { StageLayoutRepo } from '../db/stage-layouts';
@@ -15,6 +16,9 @@ import type { StageLayoutRepo } from '../db/stage-layouts';
 
 /** Where the chosen layout is kept: `{ id }`, null for the Standard stage screen; never set before Session 55. */
 export const CHOSEN_SETTING = 'stage.layout';
+
+/** Old background ids that the current editor's Save/Delete Undo may still restore. Cleared at the next start. */
+export const BACKGROUND_UNDO_SETTING = 'stage.background-undo';
 
 export interface StageLayoutServiceDeps {
   repo: StageLayoutRepo;
@@ -49,6 +53,8 @@ const restoreSchema = z.object({
 const GONE = 'That stage layout no longer exists.';
 
 export class StageLayoutService {
+  private readonly undoBackgrounds = new Set<string>();
+
   constructor(private readonly deps: StageLayoutServiceDeps) {}
 
   list(): StageLayout[] {
@@ -60,6 +66,10 @@ export class StageLayoutService {
    * the layout the Look in use gave its stage group becomes the chosen one, and is kept as chosen.
    */
   start(): void {
+    // Undo belongs to this run. Never parse or adopt old/untrusted retention contents, and never clear saved layouts.
+    // Main calls this before MediaRemoval/TrimCleanup can start their first sweep.
+    this.deps.settings.set(BACKGROUND_UNDO_SETTING, []);
+    this.undoBackgrounds.clear();
     if (this.deps.settings.get(CHOSEN_SETTING) === undefined) {
       const was = this.deps.lookLayoutId();
       const id = was !== null && this.deps.repo.get(was) ? was : null;
@@ -109,6 +119,18 @@ export class StageLayoutService {
     this.deps.settings.set(CHOSEN_SETTING, { id });
   }
 
+  /**
+   * Only a bounded id read from an already owned, schema-checked repository layout enters here, never raw IPC data.
+   * The existing settings-JSON ownership scan keeps its file through Save/Delete Undo. Retain a safe superset for
+   * this run: closing the editor cannot accidentally release a file before an outstanding Undo is discarded.
+   */
+  private keepBackgroundForUndo(mediaId: string | undefined): void {
+    if (mediaId === undefined || !MEDIA_ID_PATTERN.test(mediaId) || this.undoBackgrounds.has(mediaId)) return;
+    // Persist before dropping the layout's reference. A failed write leaves the saved layout and this set unchanged.
+    this.deps.settings.set(BACKGROUND_UNDO_SETTING, [...this.undoBackgrounds, mediaId]);
+    this.undoBackgrounds.add(mediaId);
+  }
+
   private done(id: string): StageLayoutResult {
     const layouts = this.deps.repo.list();
     this.deps.changed(layouts);
@@ -147,6 +169,7 @@ export class StageLayoutService {
       this.deps.log(`Stage layouts: made one with ${boxes.length} box(es)`);
       return this.done(made);
     }
+    if (before?.mediaId !== backgroundMedia?.mediaId) this.keepBackgroundForUndo(before?.mediaId);
     if (!this.deps.repo.save(id.data, name, definition)) return { ok: false, message: GONE };
     this.redraw(id.data);
     return this.done(id.data);
@@ -167,6 +190,7 @@ export class StageLayoutService {
     const id = idSchema.safeParse(rawId);
     if (!id.success) return { ok: false, message: GONE };
     const wasChosen = this.chosenId() === id.data;
+    this.keepBackgroundForUndo(this.deps.repo.get(id.data)?.backgroundMedia?.mediaId);
     if (!this.deps.repo.remove(id.data)) return { ok: false, message: GONE };
     this.deps.forgetInLooks?.(id.data);
     this.deps.log('Stage layouts: removed one');
