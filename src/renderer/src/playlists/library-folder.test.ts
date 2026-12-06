@@ -5,6 +5,7 @@ import { undoRemoval, useUndo } from '../library/undo';
 import { useMode } from '../operator/mode-store';
 import {
   addToLibraryFolder,
+  createNode,
   importIntoLibraryFolder,
   openImportDestination,
   usePlaylists,
@@ -51,6 +52,7 @@ beforeEach(() => {
   (globalThis as { window?: unknown }).window = {
     drashti: {
       playlists: {
+        create: () => Promise.resolve({ ok: true, ids: ['child'] }),
         addToFolder,
         removeItems,
         tree: () => Promise.resolve([node('folder', true), node('elsewhere', true), node('child', false)]),
@@ -143,4 +145,16 @@ describe('implicit import destination', () => {
     });
     expect(openImportDestination()).toBeNull();
   });
+});
+
+it('opens a newly created playlist immediately so a following drop has a destination', async () => {
+  await createNode(false, null);
+  expect(usePlaylists.getState().openId).toBe('child');
+  expect(usePlaylists.getState().renaming).toBe('child');
+  expect(openImportDestination()).not.toBeNull();
+});
+
+it('does not silently target an explicitly closed playlist merely because its tree row remains selected', () => {
+  usePlaylists.setState({ openId: null, selectedNodeId: 'child', tree: [node('child', false)] });
+  expect(openImportDestination()).toBeNull();
 });

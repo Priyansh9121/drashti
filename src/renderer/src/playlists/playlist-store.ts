@@ -557,6 +557,8 @@ export async function createNode(isFolder: boolean, parentId: string | null = ne
   const [id] = result.ids;
   await loadTree();
   if (!id) return;
+  // A newly made playlist is immediately the drop destination, while its name is being entered.
+  if (!isFolder) await openPlaylist(id);
   usePlaylists.setState((s) => ({
     selectedNodeId: id,
     renaming: id,
@@ -838,10 +840,7 @@ export function openImportDestination(): ImportDestination | null {
     return importDestination(openId, at, header);
   }
   const selected = tree.find((node) => node.id === selectedNodeId && !node.template);
-  if (!selected) return null;
-  return selected.isFolder
-    ? libraryFolderDestination(selected.id)
-    : importDestination(selected.id, null, null);
+  return selected?.isFolder ? libraryFolderDestination(selected.id) : null;
 }
 
 /** Add files to their drop position, or at the end when none was specified. */

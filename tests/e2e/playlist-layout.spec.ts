@@ -162,3 +162,37 @@ test('file drops reuse the open playlist including the Library sheet, or the sel
     rmSync(dir, { recursive: true, force: true });
   }
 });
+
+test('a playlist created from New is open and takes the next file drop without another creation prompt', async () => {
+  const { app } = await launchApp();
+  const dir = mkdtempSync(join(tmpdir(), 'drashti-new-playlist-drop-'));
+  try {
+    const win = await operatorPage(app);
+    await operatorReady(win);
+    await sizeOperatorWindow(app, win, CI_WINDOW);
+    const file = join(dir, 'Placeholder new playlist words.txt');
+    writeFileSync(file, 'Placeholder newly created playlist');
+    await win.getByTestId('playlists').getByRole('button', { name: 'New', exact: true }).click();
+    await win.getByRole('menuitem', { name: 'New playlist', exact: true }).click();
+    const name = win.getByRole('textbox', { name: 'Playlist name', exact: true });
+    await name.fill('Placeholder newly open');
+    await name.press('Enter');
+    const open = win.getByTestId('open-playlist');
+    await expect(open.getByTestId('playlist-title')).toHaveText('Placeholder newly open');
+    await dropFiles(win, win.getByRole('main', { name: 'Playlist and slides', exact: true }), [file], {
+      overlay: false,
+    });
+    await expect(open.getByTestId('playlist-item')).toHaveCount(1);
+    await expect(win.getByTestId('drop-new-dialog')).toHaveCount(0);
+    expect(
+      await win.evaluate(
+        async () =>
+          (await (globalThis as PageGlobals).drashti.playlists.tree()).filter((node) => !node.isFolder)
+            .length,
+      ),
+    ).toBe(1);
+  } finally {
+    await app.close();
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
