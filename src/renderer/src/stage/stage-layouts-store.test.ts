@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import { MAX_STAGE_BOXES, newStageBox } from '../../../shared/stage-layouts';
 import {
   addBox,
+  bindStageTimerToBox,
   change,
   deleteBox,
   lastStep,
@@ -142,5 +143,43 @@ describe('Undo in the stage layout editor (Session 55)', () => {
     } finally {
       delete (globalThis as { window?: unknown }).window;
     }
+  });
+});
+
+describe('a separate timer created for a stage box', () => {
+  beforeEach(() => {
+    useStageLayouts.setState({
+      editing: {
+        id: 'stage-layout',
+        name: 'Placeholder stage',
+        background: '#112233',
+        boxes: [
+          { ...newStageBox('timer', 'stage-timer'), timerId: 'old-stage-timer' },
+          newStageBox('clock', 'clock'),
+        ],
+      },
+      steps: [],
+      problem: null,
+    });
+  });
+  it('changes only its own timer binding and supports draft Undo', async () => {
+    const before = useStageLayouts.getState().editing;
+    expect(bindStageTimerToBox('stage-layout', 'stage-timer', 'new-stage-timer')).toBe(true);
+    expect(useStageLayouts.getState().editing?.boxes[0]?.timerId).toBe('new-stage-timer');
+    expect(useStageLayouts.getState().editing?.background).toBe('#112233');
+    expect(useStageLayouts.getState().editing?.boxes[1]).toBe(before?.boxes[1]);
+    await undoStage();
+    expect(useStageLayouts.getState().editing).toEqual(before);
+  });
+  it('never attaches a late creation to a different layout, removed box or non-timer box', () => {
+    const before = useStageLayouts.getState().editing;
+    for (const [layout, box] of [
+      ['another-layout', 'stage-timer'],
+      ['stage-layout', 'gone'],
+      ['stage-layout', 'clock'],
+    ])
+      expect(bindStageTimerToBox(layout ?? '', box ?? '', 'new-stage-timer')).toBe(false);
+    expect(useStageLayouts.getState().editing).toBe(before);
+    expect(useStageLayouts.getState().steps).toEqual([]);
   });
 });

@@ -392,3 +392,19 @@ export async function chooseStageLayout(id: string | null): Promise<string | nul
   if (!result) return 'Drashti could not choose it. Try again in a moment.';
   return result.ok ? null : result.message;
 }
+
+/** Bind a newly created timer only to the draft/box that requested it, without showing it to the audience. */
+export function bindStageTimerToBox(layoutId: string | null, boxId: string, timerId: string): boolean {
+  const draft = useStageLayouts.getState().editing;
+  if (!draft || draft.id !== layoutId || !draft.boxes.some((box) => box.id === boxId && box.kind === 'timer'))
+    return false;
+  change(
+    (editing) => ({
+      ...editing,
+      boxes: editing.boxes.map((box) => (box.id === boxId ? { ...box, timerId } : box)),
+    }),
+    'Chose a separate stage timer',
+    `box:${boxId}:timerId`,
+  );
+  return true;
+}

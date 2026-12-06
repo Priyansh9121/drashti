@@ -1,3 +1,4 @@
+import { TimerForm } from '../operator/TimerForm';
 import { useRef, useState } from 'react';
 import { CALENDAR_LANG_NAMES, CALENDAR_LANGS } from '../../../shared/calendar';
 import { shortcutText } from '../../../shared/keymap';
@@ -39,6 +40,7 @@ import { StageTemplateDialog } from './StageTemplateDialog';
 import { TypedNumberField } from './TypedNumberField';
 import {
   addBox,
+  bindStageTimerToBox,
   change,
   chooseBox,
   closeStageLayouts,
@@ -74,6 +76,7 @@ const ALIGN_NAMES = { left: 'Left', center: 'Middle', right: 'Right' } as const;
 const FRAME_NAMES = { x: 'Across', y: 'Down', width: 'Width', height: 'Height' } as const;
 
 function BoxSettings({ box }: { box: StageBox }) {
+  const [makingTimer, setMakingTimer] = useState<{ layoutId: string | null; boxId: string } | null>(null);
   const timers = useEngine((s) => s.state?.timers);
   // A timer box's timer: every running timer (none chosen) or one no longer in Timers counts as counting down.
   const chosenTimer = box.timerId ? timers?.find((t) => t.id === box.timerId) : undefined;
@@ -186,22 +189,48 @@ function BoxSettings({ box }: { box: StageBox }) {
         />
       </Field>
       {box.kind === 'timer' && (
-        <Field label="Which timer">
-          <Select
-            value={box.timerId ?? ''}
-            data-testid="stage-box-timer"
-            onChange={(e) => {
-              set({ timerId: e.target.value === '' ? null : e.target.value });
-            }}
-          >
-            <option value="">Every running timer</option>
-            {(timers ?? []).map((t) => (
-              <option key={t.id} value={t.id}>
-                {t.name}
-              </option>
-            ))}
-          </Select>
-        </Field>
+        <div className="space-y-2">
+          <Field label="Which timer">
+            <Select
+              value={box.timerId ?? ''}
+              data-testid="stage-box-timer"
+              onChange={(e) => {
+                set({ timerId: e.target.value === '' ? null : e.target.value });
+              }}
+            >
+              <option value="">Every running timer</option>
+              {(timers ?? []).map((t) => (
+                <option key={t.id} value={t.id}>
+                  {t.name}
+                </option>
+              ))}
+            </Select>
+          </Field>
+          {makingTimer ? (
+            <TimerForm
+              initial={null}
+              onCreated={(timerId) => {
+                bindStageTimerToBox(makingTimer.layoutId, makingTimer.boxId, timerId);
+              }}
+              onDone={() => setMakingTimer(null)}
+            />
+          ) : (
+            <Button
+              size="sm"
+              onClick={() => {
+                const draft = useStageLayouts.getState().editing;
+                if (draft) setMakingTimer({ layoutId: draft.id, boxId: box.id });
+              }}
+              data-testid="stage-create-timer"
+            >
+              Create a separate stage timer
+            </Button>
+          )}
+          <p className="text-xs text-muted">
+            This box has its own timer choice. A timer appears on audience screens only when you show it
+            there.
+          </p>
+        </div>
       )}
       {box.kind === 'timer' && (
         // Its way of writing the time, its colours and its flash (Session 54).
@@ -589,6 +618,7 @@ export function StageLayoutEditor({ platform = '' }: { platform?: string }) {
           </Field>
           <Field label="Background">
             <ColorInput
+              data-testid="stage-layout-background"
               value={e.background}
               onChange={(ev) => {
                 const background = ev.target.value;
@@ -596,6 +626,9 @@ export function StageLayoutEditor({ platform = '' }: { platform?: string }) {
               }}
             />
           </Field>
+          <p className="text-xs text-muted">
+            This background is for the stage screens. Audience screens keep their own background.
+          </p>
           <section className="space-y-2">
             <SectionTitle>Boxes</SectionTitle>
             <ul className="space-y-1" data-testid="stage-box-list">
