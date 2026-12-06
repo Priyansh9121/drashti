@@ -522,7 +522,17 @@ for (const help of [false, true])
           await expect(win.getByTestId('tool-rail-audio')).toBeFocused();
           await win.keyboard.press('End');
           await expect(win.getByTestId('tool-rail-osc')).toBeFocused();
-          await expect(live.getByTestId(`tool-rail-${tool.id}`)).toHaveAttribute('aria-expanded', 'true');
+          if (opensToolWindow(tool.id)) {
+            await expect(live.getByTestId(`tool-rail-${tool.id}`)).toHaveAttribute('aria-expanded', 'false');
+            await expect(win.locator('[data-tool-body]')).toHaveCount(0);
+            await expect(win.locator('[data-tool-slot]:not([hidden])')).toHaveCount(0);
+            await expect(
+              toolPage.getByRole('main', {
+                name: tool.id === 'messages' ? 'Messages window' : 'Timers window',
+              }),
+            ).toBeVisible();
+          } else
+            await expect(live.getByTestId(`tool-rail-${tool.id}`)).toHaveAttribute('aria-expanded', 'true');
         }
       } finally {
         await app.close();
