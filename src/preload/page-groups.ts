@@ -76,6 +76,7 @@ export const PAGE_GROUPS: Record<BridgePage, readonly BridgeGroup[]> = {
     'stageLayouts',
     'stream',
     'timers',
+    'tools',
     'updates',
     'videoInputs',
     // The wallpapers (Session 55, Part 6).
@@ -118,6 +119,24 @@ export const PAGE_GROUPS: Record<BridgePage, readonly BridgeGroup[]> = {
   // Since alpha.22 its preview draws the hall's wallpaper as the screens do (render/WallpaperView.tsx), whose pictures'
   // code reaches the library's looks (media) and a picture's file arriving again (output), as the slide editor's
   // does; the main process refuses their changes from here (only the operator window's).
+  tools: [
+    'app',
+    'calendar',
+    'engine',
+    'files',
+    'library',
+    'manual',
+    'media',
+    'messages',
+    'output',
+    'playlists',
+    'quickBar',
+    'screenSwitches',
+    'screens',
+    'stream',
+    'timers',
+    'tools',
+  ],
   'lower-thirds': ['app', 'engine', 'lowerThirds', 'media', 'output'],
   // The slide editor's window (Session 55, Part 17a): a presentation's slides read and saved, the library's pictures,
   // videos and sounds to put on them (and their looks), the screens (their safe areas), video inputs, timers, and what

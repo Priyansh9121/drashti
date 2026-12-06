@@ -1,3 +1,4 @@
+import { openToolWindow, toolWindow } from './tool-window';
 import type { Locator, Page } from '@playwright/test';
 import { expect, test } from '@playwright/test';
 import { mkdtempSync } from 'node:fs';
@@ -11,7 +12,6 @@ import {
   importAndGetIds,
   launchApp,
   openLibrary,
-  openSection,
   operatorPage,
   operatorReady,
   relaunchApp,
@@ -151,9 +151,13 @@ test('the quick bar: hidden when empty; a picture, a slide row, a video row and 
   await menuChoose(win, row(wordsItem).getByTestId('slide-thumb').nth(1), 'Pin to the quick bar');
   await menuChoose(win, row(videoItem).getByTestId('playlist-item'), 'Pin to the quick bar');
   // A message, from Messages.
-  await openSection(win, 'messages');
-  const message = win.getByTestId('messages').getByTestId('message-row').filter({ hasText: MESSAGE });
+  await openToolWindow(app, win, 'messages');
+  const message = toolWindow(app, 'messages')
+    .getByTestId('messages')
+    .getByTestId('message-row')
+    .filter({ hasText: MESSAGE });
   await message.getByRole('button', { name: `Pin “${MESSAGE}” to the quick bar` }).click();
+  await win.bringToFront();
   await expect(pins(win)).toHaveCount(4);
   await expect(pins(win)).toContainText([PICTURE, `${WORDS}_2`, VIDEO, MESSAGE]);
   await expectFits(win, 'the quick bar at 1024 × 645');

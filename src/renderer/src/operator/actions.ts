@@ -1,6 +1,6 @@
 import { create } from 'zustand';
 import type { TaskProgress } from '../../../shared/app-info';
-import type { EngineCommand } from '../../../shared/engine/commands';
+import type { CommandResult, EngineCommand } from '../../../shared/engine/commands';
 import type { PlaylistCursor } from '../../../shared/engine/state';
 import { getCurrentEngineState, useEngine } from '../engine/engine-store';
 import { requestRemoval } from '../library/import-store';
@@ -62,13 +62,22 @@ function within(promise: Promise<unknown>, ms: number): Promise<void> {
 /** Every command sent from this window, settled once answered and seen in its copy of the state. */
 let sent: Promise<void> = Promise.resolve();
 
+let toolCommandSender: ((command: EngineCommand) => Promise<CommandResult>) | null = null;
+
+/** Installed only by the separate tool renderer; its commands use its own scoped Main channel. */
+export function setToolCommandSender(sender: (command: EngineCommand) => Promise<CommandResult>): void {
+  toolCommandSender = sender;
+}
+
 export function dispatch(command: EngineCommand): Promise<void> {
   // The strip's pointer/Enter handlers use this path too. Even a retained control cannot change the hall's cue
   // during practice; ordinary and automatic cue controls outside practice keep the engine's existing rules.
   if (usePractice.getState().on && (command.type === 'goVideoCue' || command.type === 'cancelVideoCue'))
     return Promise.resolve();
   const done = (async () => {
-    const result = await window.drashti.engine.dispatch(command);
+    const result = await (toolCommandSender
+      ? toolCommandSender(command)
+      : window.drashti.engine.dispatch(command));
     useNotice.setState({ text: result.ok ? null : result.message });
     if (result.ok) await seen(result.rev);
   })();

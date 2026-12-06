@@ -840,6 +840,13 @@ export interface DrashtiBridge {
     onChanged(listener: () => void): () => void;
   };
   /** Message templates ("Car {plate} please move"). Showing one goes through the engine. */
+  tools: {
+    pinMessage(templateId: string, on: boolean): Promise<QuickBarResult>;
+    calendar(): Promise<boolean>;
+    onCalendar(listener: () => void): () => void;
+    open(kind: 'messages' | 'timers'): Promise<{ ok: true } | { ok: false; message: string }>;
+    command(command: EngineCommand): Promise<CommandResult>;
+  };
   messages: {
     list(): Promise<MessageTemplate[]>;
     create(template: MessageTemplateFields): Promise<MessageResult>;

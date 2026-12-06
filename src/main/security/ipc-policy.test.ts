@@ -71,6 +71,27 @@ describe('alpha.24 explicit window/channel policy', () => {
     }
   });
 
+  it('keeps separate tools off operator commands and unrelated media and streaming mutations', () => {
+    expect(ipcChannelAllowed('tools', IPC.tools.command)).toBe(true);
+    expect(ipcChannelAllowed('tools', IPC.tools.open)).toBe(false);
+    expect(ipcChannelAllowed('index', IPC.tools.open)).toBe(true);
+    expect(ipcChannelAllowed('index', IPC.tools.command)).toBe(false);
+    expect(ipcChannelAllowed('tools', IPC.tools.pinMessage)).toBe(true);
+    expect(ipcChannelAllowed('index', IPC.tools.pinMessage)).toBe(false);
+    expect(ipcChannelAllowed('tools', IPC.tools.calendar)).toBe(true);
+    expect(ipcChannelAllowed('index', IPC.tools.calendar)).toBe(false);
+    for (const channel of [
+      IPC.engine.command,
+      IPC.media.remove,
+      IPC.app.setMode,
+      IPC.stream.goLive,
+      IPC.playlists.addItems,
+      IPC.quickBar.set,
+      IPC.access.quit,
+    ])
+      expect(ipcChannelAllowed('tools', channel), channel).toBe(false);
+  });
+
   it('keeps quit at the operator and access lock, and every worker at its own service', () => {
     for (const page of Object.keys(PAGE_METHODS) as IpcPage[]) {
       expect(ipcChannelAllowed(page, IPC.access.quit), page).toBe(page === 'index' || page === 'lock');

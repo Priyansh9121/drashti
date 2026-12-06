@@ -4,7 +4,8 @@ import { expectNoSeriousA11yIssues } from './a11y';
 import type { PageGlobals } from './helpers';
 import { launchApp, operatorPage, operatorReady, relaunchApp } from './helpers';
 import { CI_WINDOW, sizeOperatorWindow } from './window-size';
-import { selectLiveTool } from './live-tools';
+import { opensToolWindow, selectLiveTool } from './live-tools';
+import { toolWindow } from './tool-window';
 
 /*
  * The sections under LIVE (alpha.22; the owner, 24 Nov 2026: "remove more tools, bring out all the features with
@@ -62,6 +63,10 @@ async function expectAllFolded(live: Locator): Promise<void> {
 }
 
 async function expectSelected(live: Locator, id: (typeof SECTIONS)[number]['id']): Promise<void> {
+  if (opensToolWindow(id)) {
+    await expectAllFolded(live);
+    return;
+  }
   await expect(live.locator('[data-tool-slot]:not([hidden])')).toHaveCount(1);
   for (const s of SECTIONS) {
     await expect(toggleOf(live, s.id)).toHaveAttribute('aria-expanded', s.id === id ? 'true' : 'false');
@@ -101,11 +106,18 @@ test('under LIVE: no More tools, eleven named tools in one toolbar, Pro starts c
   await expectNoSeriousA11yIssues(win, 'the tools under LIVE, closed', '[data-testid="live-rest"]');
 
   for (const s of SECTIONS) {
-    await toggleOf(live, s.id).click();
+    const toolPage = await selectLiveTool(win, s.id);
     await expectSelected(live, s.id);
     await expectNoSeriousA11yIssues(win, `${s.title} selected under LIVE`, '[data-testid="live-rest"]');
-    // Its own real header closes it; focus is returned before that header and body leave the visible drawer.
-    await live.getByTestId(`group-${s.id}-toggle`).click();
+    if (opensToolWindow(s.id)) {
+      await expect(s.shows(toolPage.getByRole('main'))).toBeVisible();
+      await expectNoSeriousA11yIssues(toolPage, `${s.title} native window`, 'main');
+      await toolPage.close();
+      await win.bringToFront();
+    } else {
+      // Its own real header closes it before that header/body leave the drawer.
+      await live.getByTestId(`group-${s.id}-toggle`).click();
+    }
     await expectAllFolded(live);
   }
 
@@ -117,8 +129,20 @@ test('under LIVE: no More tools, eleven named tools in one toolbar, Pro starts c
     await expect(trigger).toBeFocused();
     reached.push((await trigger.getAttribute('data-testid')) ?? '');
     await win.keyboard.press('Enter');
-    await expectSelected(live, s.id);
-    await win.keyboard.press('Enter');
+    if (opensToolWindow(s.id)) {
+      await expect
+        .poll(() => app.windows().filter((page) => page.url().includes(`tool=${s.id}`)).length)
+        .toBe(1);
+      const toolPage = toolWindow(app, s.id);
+      await expect(s.shows(toolPage.getByRole('main'))).toBeVisible();
+      await expectSelected(live, s.id);
+      await toolPage.close();
+      await win.bringToFront();
+      await expect(trigger).toBeFocused();
+    } else {
+      await expectSelected(live, s.id);
+      await win.keyboard.press('Enter');
+    }
     await expectAllFolded(live);
     if (index < SECTIONS.length - 1) await win.keyboard.press('ArrowDown');
   }
@@ -195,9 +219,16 @@ test('a screen reader receives every selected tool heading, button and region in
   const win = await operatorPage(app);
   await operatorReady(win);
   for (const s of SECTIONS) {
-    await selectLiveTool(win, s.id);
-    await expect(win.getByTestId(`group-${s.id}-toggle`)).toHaveCSS('text-transform', 'uppercase');
-    const names = await chromiumNames(win);
+    const toolPage = await selectLiveTool(win, s.id);
+    if (opensToolWindow(s.id)) {
+      const heading = toolPage.getByRole('heading', { name: s.title, exact: true });
+      await expect(heading).toBeVisible();
+      await expect(heading).toHaveCSS('text-transform', 'uppercase');
+    } else await expect(win.getByTestId(`group-${s.id}-toggle`)).toHaveCSS('text-transform', 'uppercase');
+    const names =
+      toolPage === win
+        ? await chromiumNames(win)
+        : [...(await chromiumNames(win)), ...(await chromiumNames(toolPage))];
     for (const role of ['heading', 'button', 'region'])
       expect(
         names.filter((n) => n.role === role && n.name === s.title).length,
@@ -212,6 +243,7 @@ test('a screen reader receives every selected tool heading, button and region in
         names.filter((n) => ['heading', 'region'].includes(n.role) && n.name === inactive.title),
         `${inactive.title}: inactive heading and region excluded`,
       ).toEqual([]);
+    if (opensToolWindow(s.id)) await toolPage.close();
   }
   await app.close();
 });

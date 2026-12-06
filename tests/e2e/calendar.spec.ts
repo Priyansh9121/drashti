@@ -1,3 +1,4 @@
+import { openToolWindow, toolWindow } from './tool-window';
 import type { ElectronApplication, Page } from '@playwright/test';
 import { expect, test } from '@playwright/test';
 import { mkdtempSync, writeFileSync } from 'node:fs';
@@ -10,7 +11,6 @@ import {
   dropFiles,
   launchApp,
   openLibrary,
-  openSection,
   operatorPage,
   operatorReady,
   outputPages,
@@ -167,8 +167,8 @@ test('a calendar loads; today shows in the operator window, on the stage and in 
     });
     if (!made.ok) throw new Error(made.message);
   });
-  await openSection(win, 'messages');
-  const row = win.getByTestId('message-row').filter({ hasText: 'Placeholder today' });
+  await openToolWindow(app, win, 'messages');
+  const row = toolWindow(app, 'messages').getByTestId('message-row').filter({ hasText: 'Placeholder today' });
   await expect(row).toContainText('today’s Samvat date (English)');
   await row.getByRole('button', { name: 'Show' }).click();
   await expect(hall.locator('[data-layer="messages"]')).toContainText(

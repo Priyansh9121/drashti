@@ -1,5 +1,7 @@
 // First, before any other module's own code: a packaged Drashti refuses unsafe Chromium switches.
 import './launch-guard';
+import { OperatorToolWindows } from './windows/operator-tool-windows';
+import { isToolWindowKind, messagePinChange } from '../shared/tool-windows';
 import { droppedPdf } from './sabha-flow/dropped-pdf';
 import { ONLY_A_PDF } from '../shared/sabha-flow-drop';
 import { editPlan } from './convert/edit-plan';
@@ -1275,6 +1277,7 @@ let quitStarted = false;
 let streamQuitWait: () => Promise<StreamQuitEnd> | null = () => null;
 
 let operatorWindow: BrowserWindow | null = null;
+let toolWindows: OperatorToolWindows | null = null;
 /** The slide editor's window (Session 55, Part 17a), once made: the menu's Undo and Redo and the timers ask it. */
 let slideEditor: SlideEditorWindow | null = null;
 let audioWindow: BrowserWindow | null = null;
@@ -4217,6 +4220,12 @@ function start(): void {
   const sendToOperator = <C extends EventChannel>(channel: C, payload: EventContract[C]) => {
     // Every notice in the log (alpha.21, logs (a)), its names in quotes blanked.
     if (channel === IPC.app.notice) commandLog.notice((payload as EventContract[typeof IPC.app.notice]).text);
+    if (
+      channel === IPC.library.changed ||
+      channel === IPC.app.modeChanged ||
+      channel === IPC.quickBar.changed
+    )
+      toolWindows?.send(channel, payload);
     const delivered = sendToPage(operatorWindow, channel, payload);
     // A failure notice the operator was given may leave an automatic report: its text is classified here, never kept.
     if (
@@ -5429,10 +5438,10 @@ function start(): void {
       : { ok: true, text, sizes: guideFiles.sizesFor(text) };
   });
   // ---- the Drashti Manual (x37, Session 60) ---------------------------------------------------------
-  // Read from the files beside the app, for the operator window only, in either mode (reading it changes nothing);
+  // Read from the files beside the app, for the operator and tracked tool windows, in either mode;
   // printed, or saved as a PDF where the person chooses, from a hidden window of its own (manual-print.ts).
   handle(IPC.manual.read, (e) =>
-    fromOperator(e)
+    fromOperator(e) || toolWindows?.isPage(e.sender)
       ? readManual(guideFiles)
       : { ok: false, message: 'Only Drashti’s own window can read the manual: open it from Help.' },
   );
@@ -6493,6 +6502,38 @@ function start(): void {
     }),
   );
   handle(IPC.engine.snapshot, () => engine.snapshot());
+  toolWindows = new OperatorToolWindows({
+    workArea: () =>
+      (operatorWindow && !operatorWindow.isDestroyed()
+        ? electronScreen.getDisplayMatching(operatorWindow.getBounds())
+        : electronScreen.getPrimaryDisplay()
+      ).workArea,
+    background: () => appearance.background(),
+    track: (win) => appearance.track(win),
+  });
+  stops.add('Messages and Timers windows', () => toolWindows?.close());
+  handle(IPC.tools.open, (event, kind) => {
+    if (!fromOperator(event) || !isToolWindowKind(kind))
+      return { ok: false as const, message: 'This window cannot open that tool.' };
+    toolWindows?.open(kind);
+    return { ok: true as const };
+  });
+  handle(IPC.tools.calendar, (event) => {
+    if (!toolWindows?.isPage(event.sender, 'timers') || !pageAlive(operatorWindow)) return false;
+    sendToPage(operatorWindow, IPC.tools.openCalendar, null);
+    if (operatorWindow.isMinimized()) operatorWindow.restore();
+    operatorWindow.show();
+    operatorWindow.focus();
+    return true;
+  });
+  handle(IPC.tools.command, (event, command, seen) =>
+    runEngineCommand(
+      engine,
+      command,
+      toolWindows?.allows(event.sender, command) ?? false,
+      controllersHaveActions() ? (seen ?? null) : undefined,
+    ),
+  );
   let controllersHaveActions = () => false;
   handle(IPC.engine.command, (event, command, seen) =>
     runEngineCommand(
@@ -6978,7 +7019,8 @@ function start(): void {
     message: 'A message needs a name and some words (up to 300).',
   };
   const messageChange = (e: IpcMainInvokeEvent, run: () => MessageResult): MessageResult => {
-    if (!fromOperator(e)) return { ok: false, message: 'Only the operator window can change messages.' };
+    if (!fromOperator(e) && !toolWindows?.isPage(e.sender, 'messages'))
+      return { ok: false, message: 'Only the operator window or Messages window can change messages.' };
     const result = run();
     if (result.ok) listChanged('messages');
     return result;
@@ -8712,7 +8754,11 @@ function start(): void {
 
   // Timers: made and edited here, started and paused through the engine.
   const timerChange = (e: IpcMainInvokeEvent, run: () => TimerResult): TimerResult => {
-    if (!fromOperator(e) && !(slideEditor?.isPage(e.sender) ?? false))
+    if (
+      !fromOperator(e) &&
+      !toolWindows?.isPage(e.sender, 'timers') &&
+      !(slideEditor?.isPage(e.sender) ?? false)
+    )
       return { ok: false, message: 'Only the operator window can change timers.' };
     const result = run();
     if (result.ok) engine.setTimers(timers.list());
@@ -8767,7 +8813,9 @@ function start(): void {
     return shown.ok ? { ok: true, id } : { ok: false, message: shown.message };
   };
   handle(IPC.timers.startCountdown, (e, time) =>
-    fromOperator(e) ? startCountdown(time) : { ok: false, message: 'Only the operator window can do that.' },
+    fromOperator(e) || toolWindows?.isPage(e.sender, 'timers')
+      ? startCountdown(time)
+      : { ok: false, message: 'Only the operator window or Timers window can do that.' },
   );
   const playlistsChanged = () => {
     // A live item's order may have changed, and what comes next may be different.
@@ -10315,6 +10363,15 @@ function start(): void {
     return { ok: true as const, pins: quickPins };
   };
   quickBarNow = { view: () => quickPins, set: setQuickPins };
+  handle(IPC.tools.pinMessage, (event, templateId, on) => {
+    if (!toolWindows?.isPage(event.sender, 'messages') || simpleNow())
+      return { ok: false as const, message: 'Only the Messages window in Pro Mode can pin messages here.' };
+    const id = idSchema.safeParse(templateId);
+    if (!id.success || typeof on !== 'boolean')
+      return { ok: false as const, message: 'That message cannot be pinned.' };
+    const result = messagePinChange(quickPins, id.data, messageTemplates.get(id.data), on);
+    return result.ok ? setQuickPins(result.pins) : result;
+  });
   handle(IPC.quickBar.view, () => quickPins);
   handle(IPC.quickBar.set, (e, pins) => {
     if (!fromOperator(e))
