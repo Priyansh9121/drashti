@@ -30,7 +30,14 @@ import { parsePp7, type Pp7Kind, pp7KindOf } from './formats/pp7';
 import { readDocx } from './formats/docx';
 import { parseLyricsText } from './formats/text';
 import { OriginalsStore, type OriginalDescriptor } from './originals-store';
-import { diskFreeBytes, type MediaStore, sha256File, type StagedMedia, UPLOADS_DIR } from './media-store';
+import {
+  diskFreeBytes,
+  LARGE_MEDIA_BYTES,
+  type MediaStore,
+  sha256File,
+  type StagedMedia,
+  UPLOADS_DIR,
+} from './media-store';
 import { isInside } from '../media/contained';
 import { withoutOutsideLinks, withoutRemoteLinks } from './deck/links';
 import {
@@ -1942,11 +1949,17 @@ export async function runImport(ctx: PipelineContext): Promise<ImportRunSummary>
   };
 
   const importMedia = async (file: ScannedFile, where: Where) => {
+    // A previous small item must not keep the library's write lock through a large hash/copy/probe. Small direct
+    // imports retain their batching: one commit per short file was much slower on Windows.
+    if (file.size >= LARGE_MEDIA_BYTES) commit();
     const t = performance.now();
-    const stage =
-      file.folderRoot === undefined
-        ? await ctx.media.stage(file.path, ctx.options.maxVideoHeight)
-        : await ctx.media.stage(file.path, ctx.options.maxVideoHeight, undefined, file.folderRoot);
+    const stage = await ctx.media.stage(
+      file.path,
+      ctx.options.maxVideoHeight,
+      undefined,
+      file.folderRoot,
+      file.size,
+    );
     time('media', t);
     if (!stage.ok) {
       failed(where, 'media', basename(file.path), stage.issue.message, [stage.issue]);

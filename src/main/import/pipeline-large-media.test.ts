@@ -65,8 +65,6 @@ describe('operator writes while a direct media import reads its next file', () =
   });
 
   it('keeps small media imports in their existing batch', async () => {
-    expect(await directMediaImport(1024)).toEqual([
-      { transactionOpen: true, operatorWrite: 'SQLITE_BUSY' },
-    ]);
+    expect(await directMediaImport(1024)).toEqual([{ transactionOpen: true, operatorWrite: 'SQLITE_BUSY' }]);
   });
 });
