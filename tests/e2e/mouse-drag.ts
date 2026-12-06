@@ -14,7 +14,7 @@ import { expect } from '@playwright/test';
  * plainly instead.
  */
 
-export type DropAt = 'top' | 'middle' | 'bottom';
+export type DropAt = 'top' | 'middle' | 'bottom' | 'left' | 'right';
 
 const within = async <T>(work: Promise<T>, ms: number, what: string): Promise<T> => {
   let timer: ReturnType<typeof setTimeout> | undefined;
@@ -42,7 +42,7 @@ export async function libraryAside(page: Page, fromSheet: boolean): Promise<void
 export const inLibrarySheet = (source: Locator): Promise<boolean> =>
   source.evaluate((el) => el.closest('[data-testid="library-sheet"]') !== null);
 
-/** Drag `source` onto the top, middle or bottom of `target` with the mouse. */
+/** Drag `source` onto the chosen edge or middle of `target` with the mouse. */
 export async function mouseDrag(page: Page, source: Locator, target: Locator, where: DropAt = 'middle') {
   await source.scrollIntoViewIfNeeded();
   const fromSheet = await inLibrarySheet(source);
@@ -69,10 +69,7 @@ export async function mouseDrag(page: Page, source: Locator, target: Locator, wh
   const box = await target.boundingBox();
   if (!box) throw new Error('the drop target is not visible');
   const ty = box.y + (where === 'top' ? 3 : where === 'bottom' ? box.height - 3 : box.height / 2);
-  await within(
-    page.mouse.move(box.x + box.width / 2, ty, { steps: 6 }),
-    10_000,
-    'the drag stopped on its way to the target',
-  );
+  const tx = box.x + (where === 'left' ? 3 : where === 'right' ? box.width - 3 : box.width / 2);
+  await within(page.mouse.move(tx, ty, { steps: 6 }), 10_000, 'the drag stopped on its way to the target');
   await page.mouse.up();
 }

@@ -11,6 +11,7 @@ import {
   operatorReady,
   type PageGlobals,
 } from './helpers';
+import { mouseDrag } from './mouse-drag';
 import { CI_WINDOW, sizeOperatorWindow } from './window-size';
 
 // Display-only layout changes must never alter the show or the saved order.
@@ -197,5 +198,76 @@ test('a playlist created from New is open and takes the next file drop without a
   } finally {
     await app.close();
     rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('thumbnail grid dragging uses the tile left and right halves and preserves library order, live slide and Undo', async () => {
+  const { app } = await launchApp();
+  try {
+    const win = await operatorPage(app);
+    await operatorReady(win);
+    await sizeOperatorWindow(app, win, CI_WINDOW);
+    const made = await win.evaluate(async () => {
+      const d = (globalThis as PageGlobals).drashti;
+      const words = await d.library.newFromWords(
+        'Placeholder grid drag',
+        'Placeholder one\n\nPlaceholder two\n\nPlaceholder three\n\nPlaceholder four',
+      );
+      if (!words.ok) throw new Error(words.message);
+      const list = await d.playlists.create('Placeholder grid drag list', null, false);
+      if (!list.ok || !list.ids[0]) throw new Error('No playlist');
+      const added = await d.playlists.addItems(list.ids[0], null, [
+        { kind: 'presentation', presentationId: words.id },
+      ]);
+      if (!added.ok) throw new Error(added.message);
+      return { listId: list.ids[0], presentationId: words.id };
+    });
+    await win.getByTestId('playlist-node').filter({ hasText: 'Placeholder grid drag list' }).click();
+    const open = win.getByTestId('open-playlist');
+    await open.getByLabel('Playlist layout', { exact: true }).selectOption('grid');
+    await open.getByLabel('Playlist preview size', { exact: true }).fill('160');
+    const slides = open.getByTestId('slide-thumb');
+    await expect(slides).toHaveCount(4);
+    const labels = slides.getByTestId('slide-label');
+    const original = await labels.allTextContents();
+    const libraryOrder = () =>
+      win.evaluate(
+        async (id) => (globalThis as PageGlobals).drashti.library.getPresentation(id),
+        made.presentationId,
+      );
+    const originalDoc = await libraryOrder();
+    await slides.nth(1).click();
+    const live = () =>
+      win.evaluate(
+        async () =>
+          (await (globalThis as PageGlobals).drashti.engine.snapshot()).state.layers.slide?.slide.id,
+      );
+    const initialLive = await live();
+    const boxes = await slides.evaluateAll((all) =>
+      all.map((node) => {
+        const box = node.getBoundingClientRect();
+        return { x: box.x, y: box.y };
+      }),
+    );
+    expect(boxes[1]?.y).toBe(boxes[0]?.y);
+    expect(boxes[1]?.x).toBeGreaterThan(boxes[0]?.x ?? Infinity);
+    await mouseDrag(win, slides.nth(3), slides.first(), 'left');
+    await expect(labels).toHaveText([original[3] ?? '', ...original.slice(0, 3)]);
+    expect(await live()).toBe(initialLive);
+    await expect(slides.nth(2)).toHaveAttribute('aria-current', 'true');
+    expect(await libraryOrder()).toEqual(originalDoc);
+    await win.getByTestId('undo-removal').getByRole('button', { name: /Undo/ }).click();
+    await expect(labels).toHaveText(original);
+    await mouseDrag(win, slides.first(), slides.nth(1), 'right');
+    await expect(labels).toHaveText([original[1] ?? '', original[0] ?? '', ...original.slice(2)]);
+    await slides.first().click();
+    await win.getByTestId('show-next').click();
+    await expect(slides.nth(1)).toHaveAttribute('aria-current', 'true');
+    expect(await libraryOrder()).toEqual(originalDoc);
+    await win.getByTestId('undo-removal').getByRole('button', { name: /Undo/ }).click();
+    await expect(labels).toHaveText(original);
+    await expect(slides.first()).toHaveAttribute('aria-current', 'true');
+  } finally {
+    await app.close();
   }
 });
