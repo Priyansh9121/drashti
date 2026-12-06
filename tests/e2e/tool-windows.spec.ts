@@ -1,17 +1,7 @@
-import { expect, test, type ElectronApplication, type Page } from '@playwright/test';
+import { expect, test } from '@playwright/test';
+import { openToolWindow } from './tool-window';
 import { launchApp, operatorPage, operatorReady, type PageGlobals } from './helpers';
 import { CI_WINDOW, sizeOperatorWindow } from './window-size';
-
-async function openTool(app: ElectronApplication, win: Page, kind: 'messages' | 'timers'): Promise<Page> {
-  const opened = app.waitForEvent('window');
-  await win.getByTestId(`tool-rail-${kind}`).click();
-  const page = await opened;
-  await page.waitForURL(/tools\.html/);
-  await expect(
-    page.getByRole('main', { name: kind === 'messages' ? 'Messages window' : 'Timers window' }),
-  ).toBeVisible();
-  return page;
-}
 
 test('Messages and Timers open independent reusable windows sharing the show and saved controls', async () => {
   const { app } = await launchApp();
@@ -19,7 +9,7 @@ test('Messages and Timers open independent reusable windows sharing the show and
     const win = await operatorPage(app);
     await operatorReady(win);
     await sizeOperatorWindow(app, win, CI_WINDOW);
-    const messages = await openTool(app, win, 'messages');
+    const messages = await openToolWindow(app, win, 'messages');
     await messages.getByRole('button', { name: 'New message', exact: true }).click();
     await messages.getByRole('textbox', { name: 'Message name', exact: true }).fill('Placeholder notice');
     await messages.getByRole('textbox', { name: 'Message words', exact: true }).fill('Placeholder welcome');
@@ -35,7 +25,7 @@ test('Messages and Timers open independent reusable windows sharing the show and
         ),
       )
       .toContain('Placeholder welcome');
-    const timers = await openTool(app, win, 'timers');
+    const timers = await openToolWindow(app, win, 'timers');
     await timers.getByRole('button', { name: 'New timer', exact: true }).click();
     await timers.getByRole('textbox', { name: 'Timer name', exact: true }).fill('Placeholder audience timer');
     await timers.getByTestId('timer-form').getByRole('button', { name: 'Save', exact: true }).click();
@@ -61,7 +51,7 @@ test('Messages and Timers open independent reusable windows sharing the show and
     await expect(message).toBeVisible();
     const text = await messages.getByTestId('message-row').allTextContents();
     await messages.close();
-    const reopened = await openTool(app, win, 'messages');
+    const reopened = await openToolWindow(app, win, 'messages');
     await expect(reopened.getByTestId('message-row')).toContainText('Placeholder notice');
     expect(await reopened.getByTestId('message-row').allTextContents()).toEqual(text);
     await timers.close();

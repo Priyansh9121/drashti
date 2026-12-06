@@ -1,5 +1,6 @@
+import { openToolWindow } from './tool-window';
 import { expect, test } from '@playwright/test';
-import { launchApp, openSection, operatorPage, outputPage, setUpScreen } from './helpers';
+import { launchApp, operatorPage, outputPage, setUpScreen } from './helpers';
 
 /*
  * Messages: a template with a field, filled in by the operator and shown on
@@ -13,8 +14,8 @@ test('a message with a field goes up on the screens, next to another, and comes 
   await setUpScreen(win);
   const output = await outputPage(app);
   const banner = output.locator('[data-layer="messages"]');
-  await openSection(win, 'messages');
-  const panel = win.getByTestId('messages');
+  const messageWindow = await openToolWindow(app, win, 'messages');
+  const panel = messageWindow.getByTestId('messages');
 
   // A template with a field.
   await panel.getByRole('button', { name: 'New message' }).click();
@@ -35,12 +36,12 @@ test('a message with a field goes up on the screens, next to another, and comes 
   await expect(car).toHaveAttribute('data-shown', 'true');
 
   // A second message, with a timer in it: both are up at once.
-  await openSection(win, 'timers');
-  const timers = win.getByTestId('timers');
+  const timerWindow = await openToolWindow(app, win, 'timers');
+  const timers = timerWindow.getByTestId('timers');
   await timers.getByRole('button', { name: 'New timer' }).click();
   await timers.getByRole('textbox', { name: 'Timer name' }).fill('Placeholder start');
   await timers.getByRole('button', { name: 'Save' }).click();
-  await openSection(win, 'messages');
+  await openToolWindow(app, win, 'messages');
   await panel.getByRole('button', { name: 'New message' }).click();
   await form.getByRole('textbox', { name: 'Message name' }).fill('Placeholder start time');
   await form.getByRole('textbox', { name: 'Message words' }).fill('Sabha starts in {time}');
@@ -60,6 +61,7 @@ test('a message with a field goes up on the screens, next to another, and comes 
   // Take one off; the other stays. Clear messages (F6, Session 50) takes the rest.
   await car.getByRole('button', { name: 'Take off' }).click();
   await expect(banner).toHaveText('Sabha starts in 5:00');
+  await win.bringToFront();
   await win.keyboard.press('F6');
   await expect(banner).toHaveCount(0);
   await expect(start).not.toHaveAttribute('data-shown', 'true');
