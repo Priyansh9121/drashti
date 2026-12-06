@@ -49,6 +49,18 @@ function setUp() {
 }
 
 describe('a combined video goes into the playlist it was combined from (combine27)', () => {
+  it('appends Media combines to a selected playlist, including an empty playlist', async () => {
+    const t = setUp();
+    await placeCombined(t.deps, { playlistId: t.id, itemIds: [] }, 'made');
+    expect(t.order()).toEqual(['a', 'b', 'c', 'made']);
+    expect(t.changed).toHaveBeenCalledExactlyOnceWith(t.id);
+    const empty = t.playlists.create('Empty destination', null, false) ?? '';
+    await placeCombined(t.deps, { playlistId: empty, itemIds: [] }, 'made');
+    expect(t.playlists.itemsOf(empty)).toMatchObject([{ kind: 'media', mediaId: 'made' }]);
+    expect(t.changed).toHaveBeenLastCalledWith(empty);
+    t.db.close();
+  });
+
   it('right after the last chosen row, as the playlist stands at the finish; the window hears of it', async () => {
     const t = setUp();
     await placeCombined(t.deps, { playlistId: t.id, itemIds: [t.rows.a, t.rows.b] }, 'made');
