@@ -1,3 +1,6 @@
+// WALL2 BEGIN import
+import { printWallReceipt } from './video4k-wall-receipt';
+// WALL2 END import
 // R13RECEIPT2 BEGIN import
 import { printCauseReceipt2 } from './video4k-cause-receipts';
 // R13RECEIPT2 END import
@@ -1043,6 +1046,23 @@ export class CauseTraceController {
         out,
         chunks,
       );
+      // WALL2 BEGIN publication
+      printWallReceipt(
+        raw,
+        {
+          caseId: ticket.caseId,
+          pid: ticket.begin.identity?.pid ?? 0,
+          startMark: ticket.startMark,
+          endMark: ticket.endMark,
+          traces: ticket.traces,
+          invalid: ticket.invalid,
+          manifest,
+        },
+        out,
+        chunks,
+        reduceCauseTrace,
+      );
+      // WALL2 END publication
       // R13RECEIPT2 END publication
     }
   }
