@@ -1,6 +1,7 @@
 import { connectQuickBar } from '../quick-bar/quick-bar-store';
 import { reportRenderError } from '../ui/render-errors';
 import { ManualDialog } from '../help/ManualDialog';
+import { dismissWhatIsThis } from '../help/WhatIsThis';
 import { connectKeyHints, toggleHelp, useHelp } from '../help/help-store';
 import { StrictMode, useEffect, useState } from 'react';
 import { createRoot } from 'react-dom/client';
@@ -8,7 +9,7 @@ import '../render/fonts.css';
 import '../styles/app.css';
 import { UndoBar } from '../library/UndoBar';
 import { connectEngine } from '../engine/engine-store';
-import { connectMode, useMode } from '../operator/mode-store';
+import { beforeModeChange, connectMode, useMode } from '../operator/mode-store';
 import { MessagesPanel } from '../operator/MessagesPanel';
 import { TimersPanel } from '../operator/TimersPanel';
 import { setToolCommandSender, useNotice } from '../operator/actions';
@@ -28,6 +29,16 @@ function ToolWindow() {
   const problem = useNotice((state) => state.text);
   const help = useHelp((state) => state.on);
   useEffect(() => connectKeyHints(window), []);
+  useEffect(
+    () =>
+      beforeModeChange(() => {
+        const focused = document.activeElement;
+        if (focused?.closest('[data-testid="what-is-this"], [data-what-is-this]'))
+          document.querySelector<HTMLElement>('[data-testid="help-toggle"]')?.focus();
+        dismissWhatIsThis();
+      }),
+    [],
+  );
   useEffect(() => {
     connectEngine();
     connectMode();

@@ -9,12 +9,13 @@ import {
   mountLegacyLiveTools,
   type RailComponentGlobals,
 } from './live-tools';
+import { helpOn } from './help';
 import { CI_WINDOW, sizeOperatorWindow } from './window-size';
 import { KIRTAN, PLAYLIST, setUpPlaceholderShow } from './placeholder-show';
 import { bubble, openChatSection, operatorSays } from './chat-people';
 
 // Current-product red: these assertions target the production operator window, never an injected fixture UI.
-test('Pro has eleven real tools beside LIVE and exactly one selected body after every switch', async () => {
+test('Pro has eleven real tools beside LIVE with one dock body or a separate native window after every switch', async () => {
   const { app } = await launchApp();
   try {
     const win = await operatorPage(app);
@@ -240,18 +241,21 @@ test('actual mode changes hand owned field, Help, Menu and Dialog focus to the i
     await mode('pro', 'chat');
     await expect(win.getByTestId('chat-text-box')).toHaveValue('Placeholder mode draft');
 
-    const help = win.getByTestId('help-toggle');
-    if ((await help.getAttribute('aria-pressed')) !== 'true') await help.dispatchEvent('click');
-    await selectLiveTool(win, 'timers');
-    await win.getByTestId('what-is-this-timers').click();
+    const timers = await selectLiveTool(win, 'timers');
+    await helpOn(timers);
+    await timers.getByTestId('what-is-this-timers').click();
     await expect(
-      win.getByTestId('what-is-this').getByRole('button', { name: 'Got it', exact: true }),
+      timers.getByTestId('what-is-this').getByRole('button', { name: 'Got it', exact: true }),
     ).toBeFocused();
-    await mode('simple', 'timers');
-    await expect(win.getByTestId('what-is-this')).toHaveCount(0);
-    await mode('pro', 'timers');
-    await expect(win.getByTestId('what-is-this-timers')).toHaveAttribute('aria-expanded', 'false');
-    await expect(win.getByTestId('what-is-this')).toHaveCount(0);
+    for (const next of ['simple', 'pro'] as const) {
+      expect(
+        await win.evaluate((value) => (globalThis as PageGlobals).drashti.app.setMode(value), next),
+      ).toMatchObject({ ok: true, mode: next });
+      await expect(win.getByTestId('simple-mode')).toHaveCount(next === 'simple' ? 1 : 0);
+      await expect(timers.getByTestId('what-is-this')).toHaveCount(0);
+      await expect(timers.getByTestId('help-toggle')).toBeFocused();
+    }
+    await expect(timers.getByTestId('what-is-this-timers')).toHaveAttribute('aria-expanded', 'false');
 
     await selectLiveTool(win, 'audio');
     await win.getByTestId('audio-add').click();
@@ -368,8 +372,8 @@ test('rail keys keep Space as real Next and a running timer survives body switch
     await expect(audio).toHaveAttribute('aria-expanded', 'true');
     await win.keyboard.press('Escape');
     await expect(audio).toHaveAttribute('aria-expanded', 'true');
-    await selectLiveTool(win, 'timers');
-    await win
+    const timers = await selectLiveTool(win, 'timers');
+    await timers
       .getByTestId('timer-row')
       .filter({ hasText: 'Sabha starts in' })
       .getByRole('button', { name: 'Start', exact: true })
@@ -388,9 +392,10 @@ test('rail keys keep Space as real Next and a running timer survives body switch
       expect(await state()).toEqual(running);
     }
     await status.click();
-    await expect(win.getByTestId('tool-rail-timers')).toHaveAttribute('aria-expanded', 'true');
+    await expect(win.getByTestId('tool-rail-timers')).toHaveAttribute('aria-expanded', 'false');
+    await expect(win.getByTestId('timer-row')).toHaveCount(0);
     await expect(
-      win
+      timers
         .getByTestId('timer-row')
         .filter({ hasText: 'Sabha starts in' })
         .getByRole('button', { name: 'Pause', exact: true }),

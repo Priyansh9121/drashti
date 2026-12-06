@@ -105,6 +105,23 @@ test('Messages and Timers open independent reusable windows sharing the show and
         }),
       )
       .toEqual({ message: true, timer: true });
+    const reopenedHelp = reopened.getByTestId('help-toggle');
+    if ((await reopenedHelp.getAttribute('aria-pressed')) !== 'true') await reopenedHelp.click();
+    await reopened.getByTestId('what-is-this-messages').click();
+    await expect(
+      reopened.getByTestId('what-is-this').getByRole('button', { name: 'Got it', exact: true }),
+    ).toBeFocused();
+    expect(await win.evaluate(() => (globalThis as PageGlobals).drashti.app.setMode('simple'))).toMatchObject(
+      { ok: true },
+    );
+    await expect(reopened.getByTestId('what-is-this')).toHaveCount(0);
+    await expect(reopened.getByTestId('what-is-this-messages')).toHaveCount(0);
+    await expect(reopenedHelp).toBeFocused();
+    expect(await win.evaluate(() => (globalThis as PageGlobals).drashti.app.setMode('pro'))).toMatchObject({
+      ok: true,
+    });
+    await expect(reopened.getByTestId('what-is-this-messages')).toHaveAttribute('aria-expanded', 'false');
+    await expect(reopened.getByTestId('what-is-this')).toHaveCount(0);
     // Tool windows have a separately scoped command path, not the operator’s engine authority.
     expect(await reopened.evaluate(() => typeof (globalThis as PageGlobals).drashti.engine.dispatch)).toBe(
       'undefined',
