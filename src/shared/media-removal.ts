@@ -27,6 +27,8 @@ export interface MediaUsage {
   live: boolean;
   /** The wallpapers it is in (Session 55, Part 6): left out of them. Left out when it is in none. */
   wallpapers?: UsedIn;
+  /** Stage layouts whose own background uses it. Left out when none do. */
+  stageLayouts?: UsedIn;
 }
 
 /** At most this many names are said for each. */
@@ -70,6 +72,13 @@ export function usageLines(usage: MediaUsage, count = 1): string[] {
   );
   if (usage.wallpapers)
     line(usage.wallpapers, 'The wallpaper', 'The wallpapers', (p) => `left out of ${p ? 'them' : 'it'}.`);
+  if (usage.stageLayouts)
+    line(
+      usage.stageLayouts,
+      'The stage layout',
+      'The stage layouts',
+      () => 'the background colour shows when the layout is next chosen.',
+    );
   return out;
 }
 

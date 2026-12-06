@@ -50,6 +50,7 @@ it('trashes only an unused Trim copy with the bytes Drashti wrote', async () => 
       'converted-from',
       'cut-original',
       'setting',
+      'stage-background',
       'z-late',
     ];
     db.exec(
@@ -92,11 +93,17 @@ it('trashes only an unused Trim copy with the bytes Drashti wrote', async () => 
       INSERT INTO trimmed_videos (media_id, original_id, start_ms, end_ms, source_markers) VALUES
         ('cut-of-cut', 'cut-original', 0, 500, '{}');
       INSERT INTO app_meta (key, value) VALUES ('setting.placeholder', '{"pinned":["setting"]}');
+      INSERT INTO stage_layouts (id, name, definition, source_kind, position) VALUES
+        ('stage-layout', 'Placeholder stage', '{"background":"#123456","backgroundMedia":{"mediaId":"stage-background","kind":"video","fit":"fit"},"boxes":[]}', 'drashti', 0);
     `);
     db.prepare("INSERT INTO media (id, kind, name, path) VALUES ('alias', 'video', 'Alias', ?)").run(
       join(mediaDir, 'path-alias.mp4'),
     );
     const removal = new MediaRemoval(db, { onScreens: () => new Set(['live']) });
+    expect(removal.usage(['stage-background']).stageLayouts).toEqual({
+      names: ['Placeholder stage'],
+      count: 1,
+    });
     const trash = vi.fn((file: string) => {
       renameSync(file, join(trashDir, basename(file)));
       // The operator can add a slide reference while the first move is in progress.

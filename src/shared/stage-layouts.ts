@@ -6,6 +6,7 @@ import type { Rect } from './model';
 import { hexColorSchema, idSchema } from './model-schema';
 import type { ScalingMode, ScreenRole } from './screens';
 import { SCALING_MODES } from './screens';
+import { MEDIA_ID_PATTERN } from './media';
 
 /*
  * Stage layouts (Session 11): what a stage screen shows, as boxes placed on
@@ -180,11 +181,20 @@ export interface StageBox {
   seconds?: boolean;
 }
 
+/** A library picture or silent looping video behind this stage layout's boxes. */
+export interface StageBackgroundMedia {
+  mediaId: string;
+  kind: 'image' | 'video';
+  fit: 'fit' | 'fill';
+}
+
 export interface StageLayout {
   id: string;
   name: string;
   /** Behind the boxes. */
   background: string;
+  /** Optional picture/video; the colour remains behind it and shows when the file cannot load. */
+  backgroundMedia?: StageBackgroundMedia;
   /** Bottom to top. */
   boxes: StageBox[];
 }
@@ -256,6 +266,14 @@ export const stageBoxSchema: z.ZodType<StageBox> = z.object({
 /** What a layout keeps in the library (its id and name are columns of their own). */
 export const stageLayoutDefinitionSchema = z.object({
   background: hexColorSchema,
+  backgroundMedia: z
+    .object({
+      mediaId: z.string().min(1).max(128).regex(MEDIA_ID_PATTERN),
+      kind: z.enum(['image', 'video']),
+      fit: z.enum(['fit', 'fill']),
+    })
+    .strict()
+    .optional(),
   boxes: z.array(stageBoxSchema).max(MAX_STAGE_BOXES),
 });
 export type StageLayoutDefinition = z.infer<typeof stageLayoutDefinitionSchema>;

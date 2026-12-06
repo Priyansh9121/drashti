@@ -189,6 +189,11 @@ export class MediaRemoval {
          SELECT wallpaper_id FROM wallpaper_pictures WHERE media_id IN (${list}))
        ORDER BY position, rowid`,
     );
+    const stageLayouts = all(
+      `SELECT name FROM stage_layouts
+        WHERE json_extract(CASE WHEN json_valid(definition) THEN definition ELSE NULL END, '$.backgroundMedia.mediaId') IN (${list})
+        ORDER BY position, rowid`,
+    );
     const live = this.deps.onScreens();
     return {
       presentations: usedIn(presentationRows),
@@ -197,6 +202,7 @@ export class MediaRemoval {
       themes: usedIn(themes),
       live: ids.some((id) => live.has(id)),
       ...(wallpapers.length > 0 ? { wallpapers: usedIn(wallpapers) } : {}),
+      ...(stageLayouts.length > 0 ? { stageLayouts: usedIn(stageLayouts) } : {}),
     };
   }
 

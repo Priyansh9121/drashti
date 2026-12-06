@@ -1,16 +1,63 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { MAX_STAGE_BOXES, newStageBox } from '../../../shared/stage-layouts';
+import type { StageLayout } from '../../../shared/stage-layouts';
 import {
   addBox,
   bindStageTimerToBox,
   change,
   deleteBox,
+  duplicate,
   lastStep,
   remove,
+  save,
+  show,
   STANDARD,
   undoStage,
   useStageLayouts,
 } from './stage-layouts-store';
+
+it('the editor keeps its own media background through saved Undo and Duplicate', async () => {
+  const picture = { mediaId: 'placeholder-picture', kind: 'image', fit: 'fit' } as const;
+  const video = { mediaId: 'placeholder-video', kind: 'video', fit: 'fill' } as const;
+  const original: StageLayout = {
+    id: 'placeholder-layout',
+    name: 'Placeholder stage',
+    background: '#123456',
+    backgroundMedia: picture,
+    boxes: [],
+  };
+  let listed = [original];
+  const written: Omit<StageLayout, 'id'>[] = [];
+  (globalThis as { window?: unknown }).window = {
+    drashti: {
+      stageLayouts: {
+        save: (id: string | null, definition: Omit<StageLayout, 'id'>) => {
+          written.push(definition);
+          const chosen = id ?? 'placeholder-copy';
+          listed = [...listed.filter((l) => l.id !== chosen), { id: chosen, ...definition }];
+          return Promise.resolve({ ok: true, layouts: listed, id: chosen });
+        },
+      },
+    },
+  };
+  try {
+    useStageLayouts.setState({ layouts: listed, open: true, steps: [], problem: null });
+    show(original.id);
+    expect(useStageLayouts.getState().editing?.backgroundMedia).toEqual(picture);
+    change((e) => ({ ...e, backgroundMedia: video }), 'Changed background');
+    expect(await save()).toBe(true);
+    expect(written[0]?.backgroundMedia).toEqual(video);
+    expect(await undoStage()).toBe(true);
+    expect(written[1]?.backgroundMedia).toEqual(picture);
+    expect(useStageLayouts.getState().editing?.backgroundMedia).toEqual(picture);
+    expect(await duplicate()).toBe(true);
+    expect(written[2]?.backgroundMedia).toEqual(picture);
+    expect(useStageLayouts.getState().editing?.id).toBe('placeholder-copy');
+    expect(useStageLayouts.getState().editing?.backgroundMedia).toEqual(picture);
+  } finally {
+    delete (globalThis as { window?: unknown }).window;
+  }
+});
 
 /* Adding a box in the stage layout editor (Session 50: the audience picture goes under the others). */
 

@@ -73,6 +73,115 @@ function made(t: ReturnType<typeof setup>, name: string, kind: Parameters<typeof
 /** The layout every stage screen draws now, from the engine's state: its id, or null for Standard. */
 const drawn = (t: ReturnType<typeof setup>) => t.engine.current.stage?.layout?.id ?? null;
 
+describe('the stage layout’s own library background', () => {
+  it('keeps a picture or silent-video reference through save, restart and Delete/Undo without changing audience layers', () => {
+    const t = setup();
+    try {
+      t.db.exec(`INSERT INTO media (id, kind, name, path, playable, listed) VALUES
+        ('stage-picture', 'image', 'Placeholder picture', 'picture.png', 1, 1),
+        ('stage-video', 'video', 'Placeholder video', 'video.mp4', 1, 1)`);
+      t.layouts.start();
+      const audience = t.engine.current.layers;
+      const backgroundMedia = { mediaId: 'stage-picture', kind: 'image', fit: 'fit' } as const;
+      const made = t.layouts.save(null, {
+        name: 'Placeholder stage picture',
+        background: '#123456',
+        backgroundMedia,
+        boxes: [newStageBox('clock', 'clock')],
+      });
+      if (!made.ok) throw new Error(made.message);
+      expect(t.layouts.choose(made.id).ok).toBe(true);
+      expect(t.engine.current.stage?.layout?.backgroundMedia).toEqual(backgroundMedia);
+      expect(t.engine.current.layers).toBe(audience);
+      const video = { mediaId: 'stage-video', kind: 'video', fit: 'fill' } as const;
+      expect(
+        t.layouts.save(made.id, {
+          name: 'Placeholder stage video',
+          background: '#123456',
+          backgroundMedia: video,
+          boxes: [],
+        }).ok,
+      ).toBe(true);
+      const again = setup(t.db);
+      again.layouts.start();
+      expect(again.engine.current.stage?.layout?.backgroundMedia).toEqual(video);
+      const kept = again.repo.get(made.id);
+      if (!kept) throw new Error('Saved stage layout missing');
+      expect(again.layouts.remove(made.id).ok).toBe(true);
+      expect(again.layouts.restore({ layout: kept, at: 0, chosen: true }).ok).toBe(true);
+      expect(again.repo.get(made.id)?.backgroundMedia).toEqual(video);
+      expect(again.engine.current.stage?.layout?.backgroundMedia).toEqual(video);
+      expect(t.engine.current.layers).toBe(audience);
+    } finally {
+      t.db.close();
+    }
+  });
+
+  it('refuses new audio, unknown, deleted, missing, unlisted and unplayable backgrounds and a mismatched kind', () => {
+    const t = setup();
+    try {
+      t.db.exec(`INSERT INTO media (id, kind, name, path, playable, listed, missing, deleted_at) VALUES
+        ('sound', 'audio', 'Placeholder sound', 'sound.wav', 1, 1, 0, NULL),
+        ('gone', 'video', 'Placeholder deleted', 'gone.mp4', 1, 1, 0, '2026-12-06'),
+        ('missing', 'image', 'Placeholder missing', 'missing.png', 1, 1, 1, NULL),
+        ('hidden', 'image', 'Placeholder hidden', 'hidden.png', 1, 0, 0, NULL),
+        ('convert', 'video', 'Placeholder convert', 'convert.mov', 0, 1, 0, NULL),
+        ('picture', 'image', 'Placeholder picture', 'picture.png', 1, 1, 0, NULL)`);
+      for (const [mediaId, kind] of [
+        ['sound', 'video'],
+        ['gone', 'video'],
+        ['missing', 'image'],
+        ['hidden', 'image'],
+        ['convert', 'video'],
+        ['picture', 'video'],
+        ['unknown', 'image'],
+      ]) {
+        expect(
+          t.layouts.save(null, {
+            name: 'Placeholder refused',
+            background: '#123456',
+            backgroundMedia: { mediaId, kind, fit: 'fit' },
+            boxes: [],
+          }),
+          mediaId,
+        ).toMatchObject({ ok: false });
+      }
+      expect(t.repo.list()).toEqual([]);
+      expect(t.told).toEqual([]);
+    } finally {
+      t.db.close();
+    }
+  });
+
+  it('keeps an unavailable saved reference for editing and Undo but uses its colour when chosen again', () => {
+    const t = setup();
+    try {
+      t.db.exec(
+        "INSERT INTO media (id, kind, name, path, listed) VALUES ('picture', 'image', 'Placeholder picture', 'picture.png', 1)",
+      );
+      const definition = {
+        name: 'Placeholder fallback',
+        background: '#123456',
+        backgroundMedia: { mediaId: 'picture', kind: 'image', fit: 'fit' } as const,
+        boxes: [],
+      };
+      const made = t.layouts.save(null, definition);
+      if (!made.ok) throw new Error(made.message);
+      t.layouts.choose(made.id);
+      t.db.exec("UPDATE media SET deleted_at = '2026-12-06' WHERE id = 'picture'");
+      expect(t.layouts.save(made.id, { ...definition, name: 'Placeholder changed' }).ok).toBe(true);
+      expect(t.repo.get(made.id)?.backgroundMedia).toEqual(definition.backgroundMedia);
+      expect(t.engine.current.stage?.layout).toMatchObject({ background: '#123456' });
+      expect(t.engine.current.stage?.layout?.backgroundMedia).toBeUndefined();
+      t.db.exec("UPDATE media SET deleted_at = NULL WHERE id = 'picture'");
+      t.layouts.choose(made.id);
+      expect(t.engine.current.stage?.layout?.backgroundMedia).toEqual(definition.backgroundMedia);
+    } finally {
+      t.db.close();
+    }
+  });
+});
+
 describe('stage layouts', () => {
   it('are made and saved with their boxes, checked as they come in', () => {
     const t = setup();

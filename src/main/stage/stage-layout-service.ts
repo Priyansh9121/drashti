@@ -83,7 +83,13 @@ export class StageLayoutService {
   /** The chosen layout, ready to draw, or null for the Standard stage screen. */
   chosen(): StageLayout | null {
     const id = this.chosenId();
-    return id === null ? null : this.deps.repo.get(id);
+    const layout = id === null ? null : this.deps.repo.get(id);
+    const background = layout?.backgroundMedia;
+    if (!layout || !background || this.deps.repo.canUseBackground(background.mediaId, background.kind))
+      return layout;
+    // Keep the saved reference for relinking/Undo, but never put a missing/deleted file up again.
+    const { backgroundMedia: _missing, ...colourOnly } = layout;
+    return colourOnly;
   }
 
   /** The Stage screen panel's Layout: this one for every stage screen at once (null: Standard), and kept. */
@@ -125,15 +131,23 @@ export class StageLayoutService {
         message:
           'A stage layout needs a name, a background colour, and up to 40 boxes, each on the stage canvas.',
       };
-    const { name, background, boxes } = input.data;
+    const { name, background, backgroundMedia, boxes } = input.data;
+    const before = id.data === null ? null : this.deps.repo.get(id.data)?.backgroundMedia;
+    if (
+      backgroundMedia &&
+      !this.deps.repo.canUseBackground(backgroundMedia.mediaId, backgroundMedia.kind) &&
+      (before?.mediaId !== backgroundMedia.mediaId || before.kind !== backgroundMedia.kind)
+    )
+      return { ok: false, message: 'Choose a picture or video in Media that can play and is not missing.' };
+    const definition = { background, ...(backgroundMedia ? { backgroundMedia } : {}), boxes };
     if (new Set(boxes.map((b) => b.id)).size !== boxes.length)
       return { ok: false, message: 'Two boxes have the same id.' };
     if (id.data === null) {
-      const made = this.deps.repo.create(name, { background, boxes });
+      const made = this.deps.repo.create(name, definition);
       this.deps.log(`Stage layouts: made one with ${boxes.length} box(es)`);
       return this.done(made);
     }
-    if (!this.deps.repo.save(id.data, name, { background, boxes })) return { ok: false, message: GONE };
+    if (!this.deps.repo.save(id.data, name, definition)) return { ok: false, message: GONE };
     this.redraw(id.data);
     return this.done(id.data);
   }
@@ -175,6 +189,7 @@ export class StageLayoutService {
       id: layout.id,
       name: layout.name,
       background: layout.background,
+      ...(layout.backgroundMedia ? { backgroundMedia: layout.backgroundMedia } : {}),
       boxes: layout.boxes,
     };
     if (!this.deps.repo.restore(kept, at))
