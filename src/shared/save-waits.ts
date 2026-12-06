@@ -146,6 +146,11 @@ export const SAVE_WAITS = {
 
 export type SaveWait = (typeof SAVE_WAITS)[keyof typeof SAVE_WAITS];
 
+/** A conservative hold shared with Main's immediate wake: Stage on with a chosen looping video background. */
+export function stageVideoHolds(state: EngineState | null | undefined): boolean {
+  return state?.stage?.off !== true && state?.stage?.layout?.backgroundMedia?.kind === 'video';
+}
+
 /**
  * What plays on LIVE at `now` (the engine's clock), or the stage background chosen while Stage is on, that a save
  * waits for; null when none holds it.
@@ -171,8 +176,7 @@ export function playingHolds(
   // This shared gate has no reliable output-presence facts (it also supplies Edit Video's words). Conservatively
   // hold while a stage video is chosen and Stage is on: local stage outputs/preview windows may be drawing its
   // silent loop even with nothing on the audience. Colour, a picture, Standard and Stage off add no hold.
-  if (state.stage?.off !== true && state.stage?.layout?.backgroundMedia?.kind === 'video')
-    return 'stageVideo';
+  if (stageVideoHolds(state)) return 'stageVideo';
   return null;
 }
 

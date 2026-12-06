@@ -1,4 +1,5 @@
 import { type EngineState, nothingUp } from '../../shared/engine/state';
+import { stageVideoHolds } from '../../shared/save-waits';
 
 /*
  * Waking the waiting saves when what plays has played to its end (alpha.23, the save-trim review's SHOULD-2). A save
@@ -15,9 +16,14 @@ import { type EngineState, nothingUp } from '../../shared/engine/state';
  * save the operator asked for (shared/save-waits.ts; the save-trim review's SHOULD-6: until alpha.23 a save already
  * being made heard of a Cue set with nothing up only at the next look, up to a second later). Otherwise its
  * one-second look is enough.
+ * A stage-only video background also asks immediately, before its loop can compete with a running save.
  */
 export function conversionsLookAt(state: EngineState): boolean {
-  return !nothingUp(state.layers) || Boolean(state.videoCue ?? state.videoStart ?? state.videoCrossfade);
+  return (
+    !nothingUp(state.layers) ||
+    Boolean(state.videoCue ?? state.videoStart ?? state.videoCrossfade) ||
+    stageVideoHolds(state)
+  );
 }
 
 export interface SaveWakeDeps {

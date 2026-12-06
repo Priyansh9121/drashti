@@ -6,6 +6,10 @@ import { join } from 'node:path';
 import { expect, it, vi } from 'vitest';
 import { openDatabase } from '../db/database';
 import { ConvertService } from './convert-service';
+import { initialEngineState } from '../../shared/engine/state';
+import type { StageLayout } from '../../shared/stage-layouts';
+import { SAVE_WAITS, saveWaitsFor } from '../../shared/save-waits';
+import { conversionsLookAt } from './save-wake';
 
 vi.mock(import('node:child_process'), async (importOriginal) => ({
   ...(await importOriginal()),
@@ -292,3 +296,67 @@ it('still holds a save the operator asked for whatever the stream check says, wh
     rmSync(dir, { recursive: true, force: true });
   }
 }, 15_000);
+
+it('a stage-only video immediately stops a running save, publishes no partial file, and Stage off lets it resume', async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'drashti-copy-stage-'));
+  const db = openDatabase(join(dir, 'library.sqlite'));
+  const source = join(dir, 'Placeholder source.mp4');
+  const dest = join(dir, 'Placeholder trimmed.mp4');
+  writeFileSync(source, 'Placeholder source bytes');
+  let state = initialEngineState();
+  const layout: StageLayout = {
+    id: 'placeholder-stage',
+    name: 'Placeholder stage',
+    background: '#123456',
+    backgroundMedia: { mediaId: 'placeholder-stage-video', kind: 'video', fit: 'fit' },
+    boxes: [],
+  };
+  const children = fakeEncoders();
+  const service = new ConvertService({
+    db,
+    mediaDir: dir,
+    ffmpegPath: () => 'placeholder-ffmpeg',
+    busy: () => null,
+    showBusy: () => false,
+    saveBusy: () => saveWaitsFor(state, { onAir: false, recording: false }, 2000),
+    freeBytes: () => 100 * 1024 ** 3,
+    changed: () => undefined,
+    libraryChanged: () => undefined,
+    log: () => undefined,
+  });
+  const waiting = vi.fn();
+  try {
+    const save = service.saveCopy(
+      source,
+      dest,
+      { durationMs: 1000, video: null, audio: null },
+      {
+        args: (tmp: string) => [tmp],
+        lengthMs: 1000,
+        waitForPlaying: true,
+        waiting,
+      },
+    );
+    await vi.waitFor(() => expect(children).toHaveLength(1), { timeout: 2500 });
+    const first = children[0];
+    if (!first) throw new Error('The encoder did not start.');
+    state = { ...state, stage: { layout } };
+    // Main's actual engine-change path: this must react now, not on the next one-second look.
+    if (conversionsLookAt(state)) service.activityChanged();
+    expect(first.kill).toHaveBeenCalledOnce();
+    first.child.emit('close', 0);
+    await vi.waitFor(() => expect(waiting).toHaveBeenLastCalledWith(SAVE_WAITS.stageVideo), {
+      timeout: 2500,
+    });
+    expect(existsSync(dest)).toBe(false);
+    state = { ...state, stage: { layout, off: true } };
+    // As when the audience goes empty, the existing periodic look resumes work; no new wake or time bar.
+    await vi.waitFor(() => expect(children).toHaveLength(2), { timeout: 2500 });
+    children[1]?.child.emit('close', 0);
+    await expect(save.done).resolves.toEqual({ ok: true, copy: dest });
+  } finally {
+    service.close();
+    db.close();
+    rmSync(dir, { recursive: true, force: true });
+  }
+}, 10_000);
