@@ -110,7 +110,7 @@ export function makeCauseReceipt2(
     const cat = e['cat'];
     if (e['ph'] === 'E' && !cat) continue; // Same original unnamed-end allowance.
     const atoms = typeof cat === 'string' ? cat.split(',') : [];
-    if (typeof cat === 'string' && atoms.every((a) => CATEGORIES.includes(a))) continue;
+    if (typeof cat === 'string' && atoms.some((a) => CATEGORIES.includes(a))) continue;
     if (typeof cat !== 'string' || cat.length > 512) {
       receipt['categoryDetailOmitted'] = Number(receipt['categoryDetailOmitted']) + 1;
       continue;
@@ -140,7 +140,7 @@ export function makeCauseReceipt2(
     .filter(
       (e) =>
         (e['ph'] === 'E' && !e['cat']) ||
-        (typeof e['cat'] === 'string' && e['cat'].split(',').every((a) => CATEGORIES.includes(a))),
+        (typeof e['cat'] === 'string' && e['cat'].split(',').some((a) => CATEGORIES.includes(a))),
     )
     .sort((a, b) => Number(a['ts']) - Number(b['ts']));
   const cpuRejected: Row[] = [],

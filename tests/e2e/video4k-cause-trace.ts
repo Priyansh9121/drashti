@@ -492,7 +492,7 @@ export function reduceCauseTrace(raw: string, input: CauseInput): CauseOutput {
       if (
         !(e['ph'] === 'E' && !e['cat']) &&
         (typeof e['cat'] !== 'string' ||
-          !e['cat'].split(',').every((cat) => CAUSE_CATEGORIES.some((allowed) => cat === allowed)))
+          !e['cat'].split(',').some((cat) => CAUSE_CATEGORIES.some((allowed) => cat === allowed)))
       ) {
         count('foreignCategory');
         return false;

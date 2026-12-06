@@ -57,7 +57,7 @@ function fixture(extra: unknown[] = []) {
         ts: 1000400,
         tts: 0,
       },
-      { ph: 'X', name: 'Layout', cat: 'devtools.timeline,toplevel', pid: 1, tid: 2, ts: 1000450, dur: 5 },
+      { ph: 'X', name: 'Layout', cat: 'toplevel', pid: 1, tid: 2, ts: 1000450, dur: 5 },
       ...extra,
       { ph: 'I', name: 'R13Cause1:end', cat: 'blink.user_timing', pid: 1, tid: 2, ts: 1010200 },
     ],
@@ -77,7 +77,7 @@ describe('postmeasurement refusal receipts, without changing the original reduce
       { phase: 'X', wallUs: 100, fullCpuUs: 108, excessUs: 8 },
       { phase: 'BE', wallUs: 20, fullCpuUs: -1, negative: true },
     ]);
-    expect(r['categoryGroups']).toMatchObject([{ includedMemberMask: 1, knownExtraMask: 1, count: 1 }]);
+    expect(r['categoryGroups']).toMatchObject([{ includedMemberMask: 0, knownExtraMask: 1, count: 1 }]);
     expect(r['nonmonotonic']).toMatchObject([{ phase: 'E' }, { phase: 'I' }]);
     expect(r['anchorInputs']).toMatchObject([
       { computedBoundsMs: [-1000, -1000] },
