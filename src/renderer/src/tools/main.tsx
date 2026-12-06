@@ -1,0 +1,54 @@
+import { StrictMode, useEffect, useState } from 'react';
+import { createRoot } from 'react-dom/client';
+import '../render/fonts.css';
+import '../styles/app.css';
+import '../styles/look-depth.css';
+import { UndoBar } from '../library/UndoBar';
+import { connectEngine } from '../engine/engine-store';
+import { connectMode, useMode } from '../operator/mode-store';
+import { MessagesPanel } from '../operator/MessagesPanel';
+import { TimersPanel } from '../operator/TimersPanel';
+import { setToolCommandSender, useNotice } from '../operator/actions';
+import { OperateOnly } from '../simple/simple-features-store';
+import { WindowBoundary } from '../ui/WindowBoundary';
+import { isToolWindowKind } from '../../../shared/tool-windows';
+
+setToolCommandSender((command) => window.drashti.tools.command(command));
+
+const kind = new URLSearchParams(window.location.search).get('tool');
+if (!isToolWindowKind(kind)) throw new Error('Unknown tool window');
+const root = document.getElementById('root');
+if (!root) throw new Error('Missing tool window root');
+function ToolWindow() {
+  const [platform, setPlatform] = useState('');
+  const simple = useMode((state) => state.mode === 'simple');
+  const problem = useNotice((state) => state.text);
+  useEffect(() => {
+    connectEngine();
+    connectMode();
+    void window.drashti.app.getInfo().then((info) => setPlatform(info.platform));
+  }, []);
+  return (
+    <OperateOnly.Provider value={simple}>
+      <main
+        className="min-h-screen bg-panel p-3"
+        aria-label={kind === 'messages' ? 'Messages window' : 'Timers window'}
+      >
+        {kind === 'messages' ? <MessagesPanel standalone /> : <TimersPanel standalone />}
+        <UndoBar platform={platform} />
+        {problem && (
+          <p role="alert" className="mt-2 text-sm text-warning-fg">
+            {problem}
+          </p>
+        )}
+      </main>
+    </OperateOnly.Provider>
+  );
+}
+createRoot(root).render(
+  <StrictMode>
+    <WindowBoundary reloadLabel="Reload this tool">
+      <ToolWindow />
+    </WindowBoundary>
+  </StrictMode>,
+);

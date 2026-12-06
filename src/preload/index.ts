@@ -493,6 +493,10 @@ const bridge: DrashtiBridge = {
         listener();
       }),
   },
+  tools: {
+    open: (kind) => invoke(IPC.tools.open, kind),
+    command: (command) => invoke(IPC.tools.command, command, engineSeen.current),
+  },
   messages: {
     list: () => invoke(IPC.messages.list),
     create: (template) => invoke(IPC.messages.create, template),
@@ -991,6 +995,7 @@ const OWN_WINDOWS: readonly (string | null)[] = [
   'access-list',
   // The Lower Thirds studio (Session 55, Part 16).
   'lower-thirds',
+  'tools',
   // The slide editor's window (Session 55, Part 17a).
   'slide-editor',
 ];

@@ -251,6 +251,7 @@ import type {
  * the preload script and the main process both import them from here.
  */
 export const IPC = {
+  tools: { open: 'tools:open', command: 'tools:command' },
   app: {
     getInfo: 'app:get-info',
     /** main -> operator: Edit > Undo was chosen (the page decides what to undo). */
@@ -1566,6 +1567,11 @@ export const IPC = {
 
 /** Request/response channels: arguments and result for each. */
 export interface InvokeContract {
+  [IPC.tools.open]: {
+    args: [kind: 'messages' | 'timers'];
+    result: { ok: true } | { ok: false; message: string };
+  };
+  [IPC.tools.command]: { args: [command: EngineCommand, seen?: EngineSeen]; result: CommandResult };
   [IPC.videoCaptions.view]: { args: [mediaId: string]; result: VideoCaptionChoice };
   [IPC.videoCaptions.select]: { args: [mediaId: string, trackId: string | null]; result: VideoCaptionResult };
   [IPC.videoCaptions.add]: { args: [mediaId: string]; result: VideoCaptionResult };

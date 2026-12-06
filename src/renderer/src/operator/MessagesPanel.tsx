@@ -192,11 +192,13 @@ function TemplateRow({
   timers,
   shown,
   onEdit,
+  standalone = false,
 }: {
   t: MessageTemplate;
   timers: readonly TimerState[];
   shown: boolean;
   onEdit: () => void;
+  standalone?: boolean;
 }) {
   const [values, setValues] = useState<Record<string, string>>({});
   const [problem, setProblem] = useState<string | null>(null);
@@ -224,7 +226,7 @@ function TemplateRow({
       <div className="flex items-center gap-2">
         <Truncate text={t.name} className="flex-1 text-sm font-medium" />
         {shown && <Badge tone="live">On the screens</Badge>}
-        {!operateOnly && (
+        {!operateOnly && !standalone && (
           <IconButton
             icon={pinned ? PinOff : Pin}
             size="sm"
@@ -301,7 +303,7 @@ function TemplateRow({
 }
 
 /** Message templates with fields: fill in, show on the audience screens (several at once), take off. */
-export function MessagesPanel() {
+export function MessagesPanel({ standalone = false }: { standalone?: boolean } = {}) {
   const [templates, setTemplates] = useState<MessageTemplate[] | null>(null);
   const [editing, setEditing] = useState<string | null>(null);
   // Simple Mode's (alpha.22): the messages shown and taken off; making one stays Pro Mode's.
@@ -324,10 +326,10 @@ export function MessagesPanel() {
   };
   return (
     <Panel
-      help="messages"
+      help={standalone ? undefined : 'messages'}
       title="Messages"
       icon={MessageSquare}
-      {...LIVE_SECTION}
+      {...(standalone ? {} : LIVE_SECTION)}
       remember="messages"
       data-testid="messages"
       bodyClassName="space-y-2 px-3 pb-3"
@@ -349,6 +351,7 @@ export function MessagesPanel() {
             </li>
           ) : (
             <TemplateRow
+              standalone={standalone}
               key={t.id}
               t={t}
               timers={timers}

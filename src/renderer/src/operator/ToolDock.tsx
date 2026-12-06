@@ -1,3 +1,4 @@
+import { openToolWindow } from './tool-windows';
 import { useCallback, useId, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import type { ReactNode } from 'react';
 import { beforeChosenChange, useSimpleFeatures } from '../simple/simple-features-store';
@@ -186,7 +187,7 @@ export function ToolDock({
         eligible={eligible}
         statuses={statuses}
         onSelect={(id) => {
-          controller.request(id, 'rail');
+          if (!openToolWindow(id)) controller.request(id, 'rail');
         }}
       />
       <div className={`flex min-w-0 gap-1 ${standing ? 'min-h-0 flex-1' : ''}`}>
@@ -198,7 +199,7 @@ export function ToolDock({
           bodyId={bodyId}
           onFocusTool={controller.focus}
           onSelect={(id) => {
-            controller.request(id, 'rail', true);
+            if (!openToolWindow(id)) controller.request(id, 'rail', true);
           }}
           registerTrigger={(id, node) => {
             if (node) triggers.current.set(id, node);

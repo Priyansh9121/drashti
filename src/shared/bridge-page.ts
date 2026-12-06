@@ -18,6 +18,7 @@ export const PAGES = [
   'lock',
   'access-list',
   'lower-thirds',
+  'tools',
   'slide-editor',
 ] as const;
 
