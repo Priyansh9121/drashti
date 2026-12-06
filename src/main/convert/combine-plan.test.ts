@@ -1,6 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import { libraryInput } from '../media/ffmpeg-input';
-import { combinedName, combineJoins, combinePlan, frameFacts, type CombineInput } from './combine-plan';
+import {
+  combinedName,
+  combineEncoderThreads,
+  combineJoins,
+  combinePlan,
+  frameFacts,
+  type CombineInput,
+} from './combine-plan';
 import type { MediaInfo } from './plan';
 
 /** What FFmpeg says reading a placeholder video (its first stream lines, as `ffmpeg -i` prints them). */
@@ -311,5 +318,32 @@ describe('combineJoins', () => {
       lengthMs: 5000,
       short: [],
     });
+  });
+});
+
+describe('bounded idle combine encoding', () => {
+  it('uses available cores rather than a platform or architecture guess', () => {
+    expect([1, 2, 4, 8, 16, 64].map(combineEncoderThreads)).toEqual([1, 2, 2, 4, 4, 4]);
+    expect([NaN, Infinity, -1, 0].map(combineEncoderThreads)).toEqual([1, 1, 1, 1]);
+  });
+  it('parallelizes only encoding, preserving each decoder, filter graph and quality settings', () => {
+    const inputs = [input('/media/a.mp4'), input('/media/b.mp4')];
+    const before = combinePlan(inputs).args('/work/out.mp4');
+    const after = combinePlan(inputs, { transition: 'fade-black', transitionMs: 500 }, 4).args(
+      '/work/out.mp4',
+    );
+    expect(after.filter((_arg, i) => after[i - 1] === '-threads')).toEqual(['1', '1', '4']);
+    expect(after[after.indexOf('-filter_complex_threads') + 1]).toBe('1');
+    expect(after[after.indexOf('-crf') + 1]).toBe(before[before.indexOf('-crf') + 1]);
+    expect(after[after.indexOf('-preset') + 1]).toBe('veryfast');
+    const plain = combinePlan(inputs, { transition: 'cut', transitionMs: 1000 }, 4).args('/work/out.mp4');
+    const only = before.lastIndexOf('-threads') + 1;
+    expect(plain.map((arg, i) => (i === only ? '1' : arg))).toEqual(before);
+  });
+  it('rejects unbounded encoder fan-out', () => {
+    for (const threads of [0, -1, 5, 1.5, Infinity, NaN])
+      expect(() => combinePlan([input('/media/a.mp4'), input('/media/b.mp4')], undefined, threads)).toThrow(
+        'bounded',
+      );
   });
 });

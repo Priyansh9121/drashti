@@ -125,8 +125,20 @@ const LOOKS: Record<Exclude<CombineTransition, 'cut'>, { picture: string; sound:
   'fade-black': { picture: 'fadeblack', sound: 'c1=exp:c2=exp' },
 };
 
+/** Bounded idle encoding on Windows and both Mac architectures; never spawn a thread for every chosen input. */
+export function combineEncoderThreads(cores: number): number {
+  if (!Number.isFinite(cores) || cores < 2) return 1;
+  return Math.min(4, Math.max(2, Math.floor(cores / 2)));
+}
+
 /** Refuse what cannot be joined, in the operator's words; else the one FFmpeg command that joins them. */
-export function combinePlan(inputs: readonly CombineInput[], choice: CombineChoice = CUT): CombinePlan {
+export function combinePlan(
+  inputs: readonly CombineInput[],
+  choice: CombineChoice = CUT,
+  encoderThreads = 1,
+): CombinePlan {
+  if (!Number.isInteger(encoderThreads) || encoderThreads < 1 || encoderThreads > 4)
+    throw new Error('Combine needs a bounded encoder thread count.');
   if (
     choice.transition !== 'cut' &&
     (!Number.isInteger(choice.transitionMs) ||
@@ -257,7 +269,7 @@ export function combinePlan(inputs: readonly CombineInput[], choice: CombineChoi
       '-pix_fmt',
       'yuv420p',
       '-threads',
-      '1',
+      String(encoderThreads),
       '-map_metadata',
       '-1',
       '-f',

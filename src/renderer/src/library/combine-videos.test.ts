@@ -4,9 +4,11 @@ import { fileMenuEntries } from '../files/file-menu';
 import type { MediaSummary, PlaylistItemInfo } from '../../../shared/playlists';
 import {
   addCombineToMenu,
+  acceptsCombinedVideo,
   closeCombineVideos,
   combineItems,
   combineJobWords,
+  combineDestination,
   combinePlaylistItems,
   combineRequest,
   leftWords,
@@ -91,6 +93,52 @@ describe('Combine videos… in Media’s right-click menu', () => {
     } finally {
       remove();
       useMedia.setState({ media: [], marked: [] });
+    }
+  });
+
+  it('defaults Media combines to the open real playlist, even empty, and excludes folders/templates', () => {
+    const remove = addCombineToMenu();
+    const previous = usePlaylists.getState();
+    const previousMedia = useMedia.getState();
+    try {
+      useMedia.setState({ media, marked: ['a', 'b'] });
+      const node = {
+        id: 'destination',
+        name: 'Destination',
+        isFolder: false,
+        kind: 'normal' as const,
+        parentId: null,
+        itemCount: 0,
+        placeholders: 0,
+        imported: false,
+        template: false,
+      };
+      expect(acceptsCombinedVideo(node)).toBe(true);
+      expect(acceptsCombinedVideo({ ...node, kind: 'smart' })).toBe(true);
+      expect(acceptsCombinedVideo({ ...node, kind: 'repeat' })).toBe(false);
+      const choose = () =>
+        fileMenuEntries(target('a'), 'darwin', { simple: false })
+          .find((entry) => entry.label === 'Combine videos…')
+          ?.onSelect();
+      usePlaylists.setState({ tree: [node], openId: node.id, view: 'playlists' });
+      choose();
+      expect(useCombineVideos.getState().into).toEqual({ playlistId: node.id, itemIds: [] });
+      for (const excluded of [
+        { ...node, isFolder: true },
+        { ...node, template: true },
+      ]) {
+        usePlaylists.setState({ tree: [excluded] });
+        choose();
+        expect(useCombineVideos.getState().into).toBeNull();
+      }
+      usePlaylists.setState({ tree: [node], view: 'templates' });
+      choose();
+      expect(useCombineVideos.getState().into).toBeNull();
+    } finally {
+      remove();
+      closeCombineVideos();
+      usePlaylists.setState(previous);
+      useMedia.setState(previousMedia);
     }
   });
 
@@ -312,4 +360,13 @@ describe('Combine videos… in the open playlist’s right-click menu (combine27
       usePlaylists.setState({ openId: null, items: [], marked: [] });
     }
   });
+});
+
+it('appends Media combines to their destination and preserves source-row insertion only in the original playlist', () => {
+  const into = { playlistId: 'first', itemIds: ['a', 'b'] };
+  expect(combineDestination(null, 'first')).toEqual({ playlistId: 'first', itemIds: [] });
+  expect(combineDestination(into, 'first')).toEqual(into);
+  expect(combineDestination(into, 'second')).toEqual({ playlistId: 'second', itemIds: [] });
+  expect(combineDestination(into, '')).toBeNull();
+  expect(combineDestination(into, 'first')?.itemIds).not.toBe(into.itemIds);
 });
