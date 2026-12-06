@@ -326,7 +326,7 @@ export function MessagesPanel({ standalone = false }: { standalone?: boolean } =
   };
   return (
     <Panel
-      help={standalone ? undefined : 'messages'}
+      help="messages"
       title="Messages"
       icon={MessageSquare}
       {...(standalone ? {} : LIVE_SECTION)}

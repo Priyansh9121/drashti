@@ -82,7 +82,7 @@ describe('independent operator tool windows', () => {
     tools.open('timers');
     expect(tools.isPage(sender(0), 'messages')).toBe(true);
     expect(tools.isPage(sender(0), 'timers')).toBe(false);
-    expect(tools.isPage({ ...sender(0) } as WebContents)).toBe(false);
+    expect(tools.isPage(Object.create(sender(0)) as WebContents)).toBe(false);
     expect(tools.allows(sender(0), { type: 'showMessage' })).toBe(true);
     expect(tools.allows(sender(0), { type: 'startTimer' })).toBe(false);
     expect(tools.allows(sender(1), { type: 'startTimer' })).toBe(true);

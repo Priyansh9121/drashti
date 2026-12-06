@@ -197,7 +197,7 @@ export function TimersPanel({ standalone = false }: { standalone?: boolean } = {
   };
   return (
     <Panel
-      help={standalone ? undefined : 'timers'}
+      help="timers"
       title="Timers"
       icon={Timer}
       {...(standalone ? {} : LIVE_SECTION)}

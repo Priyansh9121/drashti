@@ -1,8 +1,8 @@
+import { ManualDialog } from '../help/ManualDialog';
 import { StrictMode, useEffect, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import '../render/fonts.css';
 import '../styles/app.css';
-import '../styles/look-depth.css';
 import { UndoBar } from '../library/UndoBar';
 import { connectEngine } from '../engine/engine-store';
 import { connectMode, useMode } from '../operator/mode-store';
@@ -36,6 +36,7 @@ function ToolWindow() {
       >
         {kind === 'messages' ? <MessagesPanel standalone /> : <TimersPanel standalone />}
         <UndoBar platform={platform} />
+        <ManualDialog allowExport={false} />
         {problem && (
           <p role="alert" className="mt-2 text-sm text-warning-fg">
             {problem}

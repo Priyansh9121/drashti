@@ -41,9 +41,9 @@ interface Loaded {
   sizes: Record<string, [number, number]>;
 }
 
-export function ManualDialog() {
+export function ManualDialog({ allowExport = true }: { allowExport?: boolean } = {}) {
   const open = useManual((s) => s.open);
-  return open ? <ManualWindow /> : null;
+  return open ? <ManualWindow allowExport={allowExport} /> : null;
 }
 
 /** A passage's words, short enough for a result. */
@@ -65,7 +65,7 @@ function outcome(kind: 'print' | 'pdf', result: ManualPrinted): { text: string; 
   return result.cancelled ? null : { text: result.message, problem: true };
 }
 
-function ManualWindow() {
+function ManualWindow({ allowExport }: { allowExport: boolean }) {
   const chapter = useManual((s) => s.chapter);
   const passage = useManual((s) => s.passage);
   const query = useManual((s) => s.query);
@@ -155,35 +155,37 @@ function ManualWindow() {
         >
           {said?.text ?? ''}
         </p>
-        <div className="flex shrink-0 items-center gap-2">
-          {waits && (
-            <p data-testid="manual-waits" id="manual-waits" className="text-sm text-muted">
-              {MANUAL_PRINT_WAITS}
-            </p>
-          )}
-          <Button
-            size="sm"
-            variant="secondary"
-            disabled={waits || busy !== null || doc === null}
-            aria-describedby={waits ? 'manual-waits' : undefined}
-            onClick={() => {
-              run('print');
-            }}
-          >
-            Print…
-          </Button>
-          <Button
-            size="sm"
-            variant="secondary"
-            disabled={waits || busy !== null || doc === null}
-            aria-describedby={waits ? 'manual-waits' : undefined}
-            onClick={() => {
-              run('pdf');
-            }}
-          >
-            Save as PDF…
-          </Button>
-        </div>
+        {allowExport && (
+          <div className="flex shrink-0 items-center gap-2">
+            {waits && (
+              <p data-testid="manual-waits" id="manual-waits" className="text-sm text-muted">
+                {MANUAL_PRINT_WAITS}
+              </p>
+            )}
+            <Button
+              size="sm"
+              variant="secondary"
+              disabled={waits || busy !== null || doc === null}
+              aria-describedby={waits ? 'manual-waits' : undefined}
+              onClick={() => {
+                run('print');
+              }}
+            >
+              Print…
+            </Button>
+            <Button
+              size="sm"
+              variant="secondary"
+              disabled={waits || busy !== null || doc === null}
+              aria-describedby={waits ? 'manual-waits' : undefined}
+              onClick={() => {
+                run('pdf');
+              }}
+            >
+              Save as PDF…
+            </Button>
+          </div>
+        )}
       </div>
       <div className="flex min-h-0 flex-1">
         <nav aria-label="Chapters" className="w-56 shrink-0 overflow-y-auto border-r border-line px-3 pb-3">

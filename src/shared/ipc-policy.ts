@@ -1324,6 +1324,7 @@ export const PAGE_METHODS = {
     'engine.onMessage',
     'engine.snapshot',
     'engine.subscribe',
+    'manual.read',
     'library.onChanged',
     'messages.list',
     'messages.create',

@@ -133,6 +133,7 @@ export const PAGE_GROUPS: Record<BridgePage, readonly BridgeGroup[]> = {
     'quickBar',
     'screenSwitches',
     'screens',
+    'stream',
     'timers',
     'tools',
   ],
