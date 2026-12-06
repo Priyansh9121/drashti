@@ -1,0 +1,192 @@
+import { once } from 'node:events';
+import { mkdtempSync, mkdirSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { get } from 'node:https';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { WebSocket } from 'ws';
+import { CAMERA_SESSION_PROTOCOL, readCameraServerMessage } from '../../shared/wireless-camera';
+import { makeIdentity } from '../nodes/certificate';
+import { CameraSignalingHub } from './signaling-hub';
+import { CameraSecureServer } from './secure-server';
+
+const servers: CameraSecureServer[] = [];
+const directories: string[] = [];
+const clients: WebSocket[] = [];
+afterEach(async () => {
+  for (const client of clients.splice(0)) client.terminate();
+  for (const server of servers.splice(0)) await server.stop();
+  for (const directory of directories.splice(0)) rmSync(directory, { recursive: true, force: true });
+});
+async function fixture(escapedAssets = false) {
+  const directory = mkdtempSync(join(tmpdir(), 'drashti-camera-'));
+  directories.push(directory);
+  const webDir = join(directory, 'web');
+  mkdirSync(webDir, { recursive: true });
+  const assets = escapedAssets ? join(directory, 'not-public-assets') : join(webDir, 'assets');
+  mkdirSync(assets);
+  if (escapedAssets) symlinkSync(assets, join(webDir, 'assets'), 'junction');
+  writeFileSync(join(webDir, 'camera.html'), '<!doctype html><title>Placeholder camera</title>');
+  writeFileSync(join(assets, 'placeholder.js'), '/* Placeholder public asset. */');
+  const outside = join(directory, 'not-public.js');
+  writeFileSync(outside, 'Placeholder private file.');
+  // Generated per test and trusted only by this test client's CA option. No machine/browser trust is changed.
+  const identity = makeIdentity('localhost');
+  const hub = new CameraSignalingHub(vi.fn());
+  const server = new CameraSecureServer(
+    {
+      origin: 'https://localhost:0',
+      bind: '127.0.0.1',
+      port: 0,
+      webDir,
+      tls: { cert: identity.certPem, key: identity.keyPem },
+    },
+    hub,
+  );
+  servers.push(server);
+  await server.start();
+  const origin = server.publicOrigin;
+  const fetch = (path: string, headers?: Record<string, string>, trusted = true) =>
+    new Promise<{ status: number; headers: Record<string, unknown>; text: string }>((resolve, reject) => {
+      const request = get(
+        new URL(path, origin),
+        {
+          family: 4,
+          servername: 'localhost',
+          ...(trusted ? { ca: identity.certPem } : {}),
+          headers,
+        },
+        (response) => {
+          const chunks: Buffer[] = [];
+          response.on('data', (chunk: Buffer) => chunks.push(chunk));
+          response.once('end', () =>
+            resolve({
+              status: response.statusCode ?? 0,
+              headers: response.headers,
+              text: Buffer.concat(chunks).toString('utf8'),
+            }),
+          );
+        },
+      );
+      request.setTimeout(2000, () => request.destroy(new Error('Placeholder request did not finish.')));
+      request.once('error', reject);
+    });
+  const socket = (path = '/camera-signal', givenOrigin = origin, protocol = CAMERA_SESSION_PROTOCOL) => {
+    const url = new URL(path, origin);
+    url.protocol = 'wss:';
+    const client = new WebSocket(url, protocol, { family: 4, ca: identity.certPem, origin: givenOrigin });
+    client.on('error', () => undefined);
+    clients.push(client);
+    return client;
+  };
+  const open = async () => {
+    const client = socket();
+    await once(client, 'open');
+    return client;
+  };
+  return { server, hub, origin, webDir, fetch, socket, open };
+}
+async function exchange(client: WebSocket, message: unknown): Promise<unknown> {
+  const reply = once(client, 'message');
+  client.send(JSON.stringify(message));
+  const [data] = (await reply) as [Buffer, boolean];
+  return JSON.parse(data.toString('utf8')) as unknown;
+}
+async function rejected(client: WebSocket): Promise<number> {
+  return new Promise((resolve, reject) => {
+    client.once('open', () => reject(new Error('An unauthorized socket opened.')));
+    client.once('unexpected-response', (_request, response) => {
+      response.resume();
+      resolve(response.statusCode ?? 0);
+      client.terminate();
+    });
+  });
+}
+
+describe('camera-only trusted TLS and WebSocket transport', () => {
+  it('serves only its camera page and public assets, with camera-only policy and fragment-only admission', async () => {
+    const f = await fixture();
+    const page = await f.fetch('/camera');
+    expect(page.status).toBe(200);
+    expect(page.text).toContain('Placeholder camera');
+    expect(page.headers['permissions-policy']).toBe(
+      'camera=(self), microphone=(), display-capture=(), geolocation=()',
+    );
+    expect(page.headers['referrer-policy']).toBe('no-referrer');
+    expect(page.headers['content-security-policy']).toContain("frame-ancestors 'none'");
+    expect((await f.fetch('/assets/placeholder.js')).status).toBe(200);
+    for (const path of ['/remote', '/api/state', '/assets/outside.js', '/camera?invite=placeholder'])
+      expect((await f.fetch(path)).status).toBe(404);
+    const invitation = f.hub.invite('Placeholder phone');
+    if (!invitation) throw new Error('Expected an invitation');
+    const url = new URL(f.server.invitationUrl(invitation));
+    expect(url.pathname).toBe('/camera');
+    expect(url.search).toBe('');
+    expect(new URLSearchParams(url.hash.replace(/^#/u, '')).get('invite')).toBe(invitation.secret);
+    await expect(f.fetch('/camera', undefined, false)).rejects.toThrow(/self.signed/iu);
+  });
+
+  it('rejects wrong Host, cross-origin upgrades, absent protocol and unrelated API paths', async () => {
+    const f = await fixture();
+    expect((await f.fetch('/camera', { Host: 'elsewhere.example' })).status).toBe(403);
+    expect((await f.fetch('/camera', { Origin: 'https://elsewhere.example' })).status).toBe(403);
+    expect(await rejected(f.socket('/camera-signal', 'https://elsewhere.example'))).toBe(403);
+    expect(await rejected(f.socket('/camera-signal', f.origin, 'placeholder-other-protocol'))).toBe(403);
+    expect(await rejected(f.socket('/api/state'))).toBe(403);
+    expect(f.hub.view()).toEqual([]);
+  });
+
+  it('does not serve an assets junction outside the built camera folder or hang when a page file disappears', async () => {
+    const f = await fixture(true);
+    expect((await f.fetch('/assets/placeholder.js')).status).toBe(404);
+    rmSync(join(f.webDir, 'camera.html'));
+    expect((await f.fetch('/camera')).status).toBe(404);
+  });
+
+  it('exchanges a one-use admission and bounded signaling over real encrypted sockets, then revokes on disconnect', async () => {
+    const f = await fixture();
+    const invitation = f.hub.invite('Placeholder phone');
+    if (!invitation) throw new Error('Expected an invitation');
+    const client = await f.open();
+    const paired = await exchange(client, { type: 'join', invitation: invitation.secret });
+    const admitted = readCameraServerMessage(JSON.stringify(paired));
+    expect(admitted?.type).toBe('paired');
+    if (admitted?.type !== 'paired') throw new Error('Expected a paired camera');
+    expect(admitted.cameraId).toBe(invitation.cameraId);
+    expect(typeof admitted.credential).toBe('string');
+    client.send(JSON.stringify({ type: 'ready', ready: true }));
+    await vi.waitFor(() => expect(f.hub.view()[0]?.state).toBe('ready'));
+    const received = vi.fn();
+    const closed = vi.fn();
+    const receiver = f.hub.attach(invitation.cameraId, { signal: received, closed });
+    if (!receiver) throw new Error('Expected a receiver');
+    const incomingOffer = once(client, 'message');
+    expect(
+      receiver.signal(
+        JSON.stringify({ type: 'offer', sessionId: receiver.sessionId, sdp: 'placeholder offer' }),
+      ),
+    ).toBe(true);
+    const [data] = (await incomingOffer) as [Buffer, boolean];
+    expect(JSON.parse(data.toString()) as unknown).toEqual({
+      type: 'offer',
+      sessionId: receiver.sessionId,
+      sdp: 'placeholder offer',
+    });
+    const done = once(client, 'close');
+    f.hub.disconnect(invitation.cameraId);
+    const [code] = (await done) as [number, Buffer];
+    expect(code).toBe(1008);
+    expect(closed).toHaveBeenCalledOnce();
+    expect(f.hub.view()[0]?.state).toBe('disconnected');
+    expect(received).not.toHaveBeenCalled();
+  });
+
+  it('does not leave a pending unauthenticated socket alive after shutdown', async () => {
+    const f = await fixture();
+    const client = await f.open();
+    const closed = once(client, 'close');
+    await f.server.stop();
+    await closed;
+    expect(f.hub.view()).toEqual([]);
+  });
+});

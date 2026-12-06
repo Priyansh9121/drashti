@@ -158,6 +158,7 @@ export default defineConfig({
           // Pages for phones, tablets and browsers on the local network (src/main/network/web-files.ts).
           pair: resolve('src/renderer/pair.html'),
           remote: resolve('src/renderer/remote.html'),
+          camera: resolve('src/renderer/camera.html'),
           'stage-display': resolve('src/renderer/stage-display.html'),
           // The chat for paired phones (alpha.23, QA23-CHAT-1): a chat-only phone's page.
           chat: resolve('src/renderer/chat.html'),
