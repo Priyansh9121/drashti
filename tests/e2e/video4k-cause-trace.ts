@@ -1,3 +1,6 @@
+// R13RECEIPT2 BEGIN import
+import { printCauseReceipt2 } from './video4k-cause-receipts';
+// R13RECEIPT2 END import
 import type { ElectronApplication, Page } from '@playwright/test';
 import type * as Electron from 'electron';
 import type ts from 'typescript';
@@ -1023,7 +1026,24 @@ export class CauseTraceController {
       out.counts['reductionWallUs'] = Math.round((performance.now() - began) * 1000);
       out.counts['manifestAssets'] = manifest.assets.length;
       out.counts['manifestFunctions'] = manifest.functions.length;
-      for (const chunk of causeChunks(out)) console.log(`VIDEO4K_CAUSE1 ${chunk}`);
+      // R13RECEIPT2 BEGIN publication
+      const chunks = causeChunks(out);
+      for (const chunk of chunks) console.log(`VIDEO4K_CAUSE1 ${chunk}`);
+      printCauseReceipt2(
+        raw,
+        {
+          caseId: ticket.caseId,
+          pid: ticket.begin.identity?.pid ?? 0,
+          startMark: ticket.startMark,
+          endMark: ticket.endMark,
+          traces: ticket.traces,
+          invalid: ticket.invalid,
+          manifest,
+        },
+        out,
+        chunks,
+      );
+      // R13RECEIPT2 END publication
     }
   }
 }
