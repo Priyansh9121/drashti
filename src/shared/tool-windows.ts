@@ -23,8 +23,7 @@ export function messagePinChange(
   on: boolean,
 ): QuickBarResult {
   if (!on) return { ok: true, pins: withoutPin(pins, `message:${templateId}`) };
-  if (!template || template.id !== templateId)
-    return { ok: false, message: 'That message no longer exists.' };
+  if (template?.id !== templateId) return { ok: false, message: 'That message no longer exists.' };
   const next = withPin(pins, { kind: 'message', templateId, label: template.name });
   return next.full
     ? { ok: false, message: 'The quick bar is full. Unpin an item before adding another.' }
