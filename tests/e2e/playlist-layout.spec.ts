@@ -172,7 +172,10 @@ test('a playlist created from New is open and takes the next file drop without a
     await sizeOperatorWindow(app, win, CI_WINDOW);
     const file = join(dir, 'Placeholder new playlist words.txt');
     writeFileSync(file, 'Placeholder newly created playlist');
-    await win.getByTestId('playlists').getByRole('button', { name: 'New', exact: true }).click();
+    await win
+      .getByTestId('playlists')
+      .getByRole('button', { name: 'New playlist or folder', exact: true })
+      .click();
     await win.getByRole('menuitem', { name: 'New playlist', exact: true }).click();
     const name = win.getByRole('textbox', { name: 'Playlist name', exact: true });
     await name.fill('Placeholder newly open');
