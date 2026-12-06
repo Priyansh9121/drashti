@@ -6,9 +6,9 @@ import { join } from 'node:path';
 import { expect, it, vi } from 'vitest';
 import { openDatabase } from '../db/database';
 import { ConvertService } from './convert-service';
-import { initialEngineState } from '../../shared/engine/state';
+import { initialEngineState, nothingUp } from '../../shared/engine/state';
 import type { StageLayout } from '../../shared/stage-layouts';
-import { SAVE_WAITS, saveWaitsFor } from '../../shared/save-waits';
+import { SAVE_WAITS, saveWaitsFor, stageVideoHolds } from '../../shared/save-waits';
 import { conversionsLookAt } from './save-wake';
 
 vi.mock(import('node:child_process'), async (importOriginal) => ({
@@ -102,6 +102,93 @@ it('puts an automatic conversion back in the queue if a show starts as its encod
     rmSync(dir, { recursive: true, force: true });
   }
 });
+
+it('holds ordinary imported preparation for a stage-only video, stops it immediately, and resumes after Stage off', async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'drashti-convert-stage-'));
+  const mediaDir = join(dir, 'Media');
+  mkdirSync(mediaDir);
+  writeFileSync(join(mediaDir, 'sound.wma'), 'Placeholder source bytes');
+  const db = openDatabase(join(dir, 'library.sqlite'));
+  db.prepare(
+    "INSERT INTO media (id, kind, name, path, playable) VALUES ('m', 'audio', 'Placeholder sound.wma', 'sound.wma', 0)",
+  ).run();
+  const layout: StageLayout = {
+    id: 'placeholder-stage',
+    name: 'Placeholder stage',
+    background: '#123456',
+    backgroundMedia: { mediaId: 'placeholder-stage-video', kind: 'video', fit: 'fit' },
+    boxes: [],
+  };
+  let state = initialEngineState();
+  state = { ...state, stage: { layout } };
+  const children = fakeEncoders();
+  const service = new ConvertService({
+    db,
+    mediaDir,
+    ffmpegPath: () => 'placeholder-ffmpeg',
+    busy: () => null,
+    // Main's ordinary preparation gate is separate from the save-copy gate.
+    showBusy: () => !nothingUp(state.layers) || stageVideoHolds(state),
+    freeBytes: () => 100 * 1024 ** 3,
+    changed: () => undefined,
+    libraryChanged: () => undefined,
+    log: () => undefined,
+    limits: { afterImportMs: 0 },
+  });
+  const waitWords = 'Waits while the show is on, then carries on by itself.';
+  try {
+    expect(
+      service.convertImported({
+        items: [
+          {
+            issues: [
+              {
+                severity: 'info',
+                code: 'converting-media',
+                message: 'Placeholder conversion.',
+                fix: { kind: 'convert-media', mediaId: 'm', advice: 'Placeholder advice.' },
+              },
+            ],
+          },
+        ],
+      }),
+    ).toBe(1);
+    expect(nothingUp(state.layers)).toBe(true);
+    expect(children).toHaveLength(0);
+    expect(service.list()[0]).toMatchObject({ state: 'waiting', note: waitWords, convertedId: null });
+
+    state = { ...state, stage: { layout, off: true } };
+    await vi.waitFor(() => expect(children).toHaveLength(1), { timeout: 2500 });
+    const first = children[0];
+    if (!first) throw new Error('The encoder did not start.');
+    state = { ...state, stage: { layout } };
+    if (conversionsLookAt(state)) service.activityChanged();
+    expect(first.kill).toHaveBeenCalledOnce();
+    first.child.emit('exit', 0);
+    first.child.emit('close', 0);
+    await vi.waitFor(() =>
+      expect(service.list()[0]).toMatchObject({ state: 'waiting', note: waitWords, convertedId: null }),
+    );
+    expect(existsSync(first.part)).toBe(false);
+    expect(db.prepare('SELECT COUNT(*) FROM media_conversions').pluck().get()).toBe(0);
+
+    state = { ...state, stage: { layout, off: true } };
+    await vi.waitFor(() => expect(children).toHaveLength(2), { timeout: 2500 });
+    const second = children[1];
+    if (!second) throw new Error('The encoder did not resume.');
+    second.child.emit('exit', 0);
+    second.child.emit('close', 0);
+    await vi.waitFor(() => expect(service.list()[0]).toMatchObject({ state: 'done', progress: 1 }));
+    expect(db.prepare('SELECT COUNT(*) FROM media_conversions').pluck().get()).toBe(1);
+    expect(service.list()[0]?.convertedId).toEqual(expect.any(String));
+    expect(existsSync(second.part)).toBe(false);
+    expect(nothingUp(state.layers)).toBe(true);
+  } finally {
+    service.close();
+    db.close();
+    rmSync(dir, { recursive: true, force: true });
+  }
+}, 10_000);
 
 it('lets a saved copy opt into the show gate while legacy saves still run', async () => {
   const dir = mkdtempSync(join(tmpdir(), 'drashti-copy-live-'));

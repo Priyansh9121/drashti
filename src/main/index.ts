@@ -556,7 +556,7 @@ import {
   type CaptionsShown,
 } from '../shared/captions';
 import { type EngineState, nothingUp, rowVideoLive } from '../shared/engine/state';
-import { saveWaitEndsAt, saveWaitsFor } from '../shared/save-waits';
+import { saveWaitEndsAt, saveWaitsFor, stageVideoHolds } from '../shared/save-waits';
 import { DeviceRepo } from './db/devices';
 import { NetworkService } from './network/network-service';
 import { WifiCredentialStore } from './network/wifi-credential-store';
@@ -5801,7 +5801,7 @@ function start(): void {
       streaming.inUse() || testOnAir
         ? 'Waits while the stream is on air or recording, then carries on by itself.'
         : null,
-    showBusy: () => !nothingUp(engine.current.layers),
+    showBusy: () => !nothingUp(engine.current.layers) || stageVideoHolds(engine.current),
     saveBusy: saveWaits,
     freeBytes: diskFreeBytes,
     changed: (jobs) => {
