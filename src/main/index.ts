@@ -5438,10 +5438,10 @@ function start(): void {
       : { ok: true, text, sizes: guideFiles.sizesFor(text) };
   });
   // ---- the Drashti Manual (x37, Session 60) ---------------------------------------------------------
-  // Read from the files beside the app, for the operator window only, in either mode (reading it changes nothing);
+  // Read from the files beside the app, for the operator and tracked tool windows, in either mode;
   // printed, or saved as a PDF where the person chooses, from a hidden window of its own (manual-print.ts).
   handle(IPC.manual.read, (e) =>
-    fromOperator(e)
+    fromOperator(e) || toolWindows?.isPage(e.sender)
       ? readManual(guideFiles)
       : { ok: false, message: 'Only Drashti’s own window can read the manual: open it from Help.' },
   );

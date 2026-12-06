@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test';
+import { manualChapter } from '../../src/shared/manual';
 import { openToolWindow } from './tool-window';
 import { launchApp, operatorPage, operatorReady, type PageGlobals } from './helpers';
 import { CI_WINDOW, sizeOperatorWindow } from './window-size';
@@ -10,6 +11,20 @@ test('Messages and Timers open independent reusable windows sharing the show and
     await operatorReady(win);
     await sizeOperatorWindow(app, win, CI_WINDOW);
     const messages = await openToolWindow(app, win, 'messages');
+    const help = messages.getByRole('button', { name: 'Help', exact: true });
+    if ((await help.getAttribute('aria-pressed')) !== 'true') await help.click();
+    await messages.getByTestId('what-is-this-messages').click();
+    const card = messages.getByTestId('what-is-this');
+    await expect(card).toBeVisible();
+    await card.getByRole('button', { name: 'Open the manual', exact: true }).click();
+    const manual = messages.getByTestId('manual');
+    await expect(manual).toBeVisible();
+    await expect(manual.getByRole('heading', { level: 1 })).toHaveText(manualChapter('messages').title);
+    await expect(manual.getByRole('button', { name: 'Save as PDF…', exact: true })).toHaveCount(0);
+    await messages.keyboard.press('Escape');
+    await expect(messages.getByTestId('manual')).toHaveCount(0);
+    await help.click();
+    await expect(messages.getByTestId('what-is-this-messages')).toHaveCount(0);
     await messages.getByRole('button', { name: 'New message', exact: true }).click();
     await messages.getByRole('textbox', { name: 'Message name', exact: true }).fill('Placeholder notice');
     await messages.getByRole('textbox', { name: 'Message words', exact: true }).fill('Placeholder welcome');

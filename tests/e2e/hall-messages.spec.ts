@@ -1,9 +1,9 @@
+import { openToolWindow, toolWindow, sizeToolWindow } from './tool-window';
 import type { Locator, Page } from '@playwright/test';
 import { expect, test } from '@playwright/test';
 import { expectNoSeriousA11yIssues } from './a11y';
 import {
   launchApp,
-  openSection,
   operatorPage,
   operatorReady,
   outputPage,
@@ -59,8 +59,8 @@ test('a message keeps its own look: top left in a box, yellow, bigger, sliding i
   await setUpScreen(win);
   const output = await outputPage(app);
   await outputReady(output);
-  await openSection(win, 'messages');
-  const panel = win.getByTestId('messages');
+  await openToolWindow(app, win, 'messages');
+  const panel = toolWindow(app, 'messages').getByTestId('messages');
 
   const form = await newMessage(panel, 'Placeholder corner', 'Placeholder corner words');
   const look = form.getByTestId('message-look');
@@ -103,7 +103,11 @@ test('a message keeps its own look: top left in a box, yellow, bigger, sliding i
   // The small picture shows it as it will look, at its place.
   const preview = form.getByTestId('message-preview');
   await expect(preview.locator('[data-message-box]')).toHaveAttribute('data-place', 'top-left');
-  await expectNoSeriousA11yIssues(win, 'the message form with its look', '[data-testid="messages"]');
+  await expectNoSeriousA11yIssues(
+    toolWindow(app, 'messages'),
+    'the message form with its look',
+    '[data-testid="messages"]',
+  );
   await form.getByRole('button', { name: 'Save' }).click();
   const row = panel.getByTestId('message-row').filter({ hasText: 'Placeholder corner' });
   await expect(row).toContainText('Top left');
@@ -142,7 +146,7 @@ test('a message keeps its own look: top left in a box, yellow, bigger, sliding i
   await expect(panel.getByTestId('message-row').filter({ hasText: 'Placeholder corner' })).toContainText(
     'Placeholder changed',
   );
-  await win.getByTestId('undo-removal').getByRole('button', { name: 'Undo' }).click();
+  await toolWindow(app, 'messages').getByTestId('undo-removal').getByRole('button', { name: 'Undo' }).click();
   await expect(panel.getByTestId('message-row').filter({ hasText: 'Placeholder corner' })).toContainText(
     'Placeholder corner words',
   );
@@ -157,7 +161,7 @@ test('a message keeps its own look: top left in a box, yellow, bigger, sliding i
     .click();
   await panel.getByTestId('message-form').getByRole('button', { name: 'Delete' }).click();
   await expect(panel.getByTestId('message-row')).toHaveCount(0);
-  await win.getByTestId('undo-removal').getByRole('button', { name: 'Undo' }).click();
+  await toolWindow(app, 'messages').getByTestId('undo-removal').getByRole('button', { name: 'Undo' }).click();
   await expect(panel.getByTestId('message-row').filter({ hasText: 'Placeholder corner' })).toContainText(
     'Top left',
   );
@@ -172,8 +176,8 @@ test('a message dragged to its place in the small picture shows there; take off 
   await setUpScreen(win);
   const output = await outputPage(app);
   await outputReady(output);
-  await openSection(win, 'messages');
-  const panel = win.getByTestId('messages');
+  await openToolWindow(app, win, 'messages');
+  const panel = toolWindow(app, 'messages').getByTestId('messages');
   const form = await newMessage(panel, 'Placeholder dragged', 'Placeholder dragged words');
   const look = form.getByTestId('message-look');
   await look.getByRole('combobox', { name: 'Behind the words' }).selectOption('box');
@@ -185,14 +189,14 @@ test('a message dragged to its place in the small picture shows there; take off 
   const frame = await preview.boundingBox();
   const handle = await preview.locator('[data-message-band]').boundingBox();
   if (!frame || !handle) throw new Error('no picture');
-  await win.mouse.move(handle.x + handle.width / 2, handle.y + handle.height / 2);
-  await win.mouse.down();
+  await toolWindow(app, 'messages').mouse.move(handle.x + handle.width / 2, handle.y + handle.height / 2);
+  await toolWindow(app, 'messages').mouse.down();
   for (let i = 1; i <= 5; i++)
-    await win.mouse.move(
+    await toolWindow(app, 'messages').mouse.move(
       handle.x + handle.width / 2 + ((frame.x + frame.width * 0.75 - handle.x - handle.width / 2) * i) / 5,
       handle.y + handle.height / 2 + ((frame.y + frame.height / 3 - handle.y - handle.height / 2) * i) / 5,
     );
-  await win.mouse.up();
+  await toolWindow(app, 'messages').mouse.up();
   await expect(look.getByTestId('message-place-words')).toHaveText('Where it was dragged');
   await expect(look.getByRole('radio', { checked: true })).toHaveCount(0);
   await form.getByRole('button', { name: 'Save' }).click();
@@ -231,8 +235,9 @@ test('the Messages panel and its look fit CI’s operator window and 1280 × 720
   await operatorReady(win);
   for (const size of [CI_WINDOW, { width: 1280, height: 720 }]) {
     await sizeOperatorWindow(app, win, size);
-    await openSection(win, 'messages');
-    const panel = win.getByTestId('messages');
+    await openToolWindow(app, win, 'messages');
+    await sizeToolWindow(app, 'messages', { width: 400, height: size.height });
+    const panel = toolWindow(app, 'messages').getByTestId('messages');
     const form = await newMessage(panel, 'Placeholder fit', 'Placeholder fit words');
     await form.scrollIntoViewIfNeeded();
     const problems = await form.evaluate((f) => {

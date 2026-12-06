@@ -1,6 +1,7 @@
 import { connectQuickBar } from '../quick-bar/quick-bar-store';
 import { reportRenderError } from '../ui/render-errors';
 import { ManualDialog } from '../help/ManualDialog';
+import { connectKeyHints, toggleHelp, useHelp } from '../help/help-store';
 import { StrictMode, useEffect, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import '../render/fonts.css';
@@ -25,6 +26,8 @@ function ToolWindow() {
   const [platform, setPlatform] = useState('');
   const simple = useMode((state) => state.mode === 'simple');
   const problem = useNotice((state) => state.text);
+  const help = useHelp((state) => state.on);
+  useEffect(() => connectKeyHints(window), []);
   useEffect(() => {
     connectEngine();
     connectMode();
@@ -38,7 +41,18 @@ function ToolWindow() {
         aria-label={kind === 'messages' ? 'Messages window' : 'Timers window'}
       >
         {kind === 'messages' ? <MessagesPanel standalone /> : <TimersPanel standalone />}
-        <UndoBar platform={platform} />
+        <div className="mt-3 flex items-center justify-between gap-3">
+          <UndoBar platform={platform} />
+          <button
+            type="button"
+            data-testid="help-toggle"
+            aria-pressed={help}
+            onClick={toggleHelp}
+            className="min-h-6 rounded-sm border border-field px-2 text-sm hover:bg-panel-2"
+          >
+            Help
+          </button>
+        </div>
         <ManualDialog allowExport={false} />
         {problem && (
           <p role="alert" className="mt-2 text-sm text-warning-fg">

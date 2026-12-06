@@ -16,7 +16,7 @@ import {
   relaunchApp,
 } from './helpers';
 import { KIRTAN, PLAYLIST, setUpPlaceholderShow } from './placeholder-show';
-import { EXPECTED_LIVE_TOOLS, selectLiveTool } from './live-tools';
+import { EXPECTED_LIVE_TOOLS, opensToolWindow, selectLiveTool } from './live-tools';
 
 /*
  * The redesigned operator window: no serious or critical accessibility
@@ -115,12 +115,12 @@ for (const tool of EXPECTED_LIVE_TOOLS)
       const win = await operatorPage(app);
       await setUpPlaceholderShow(win);
       await showRunning(win);
-      await selectLiveTool(win, tool.id);
+      const toolPage = await selectLiveTool(win, tool.id);
       await expectNoSeriousA11yIssues(win, `${tool.name}: the entire tool dock`, '[data-testid="tool-dock"]');
       await expectNoSeriousA11yIssues(
-        win,
+        toolPage,
         `${tool.name}: its selected real root`,
-        `[data-testid="tool-slot-${tool.id}"]`,
+        opensToolWindow(tool.id) ? 'main' : `[data-testid="tool-slot-${tool.id}"]`,
       );
     } finally {
       await app.close();

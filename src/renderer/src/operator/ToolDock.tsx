@@ -1,4 +1,3 @@
-import { openToolWindow } from './tool-windows';
 import { useCallback, useId, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import type { ReactNode } from 'react';
 import { beforeChosenChange, useSimpleFeatures } from '../simple/simple-features-store';
@@ -37,6 +36,7 @@ export function ToolDock({
   renderSlots,
   mode,
   statuses,
+  openWindow,
   controller = toolDockStore,
   modalBoundary = dialogModalBoundary,
 }: {
@@ -44,6 +44,8 @@ export function ToolDock({
   renderSlots?: (slot: (id: ToolId, child: ReactNode) => ReactNode) => ReactNode;
   mode?: ToolDockMode;
   statuses?: readonly Status[];
+  /** Application-owned native tool activation; true means the dock drawer must close. */
+  openWindow?: (id: ToolId) => boolean;
   controller?: ToolDockStore;
   /** The dialog lifecycle owner must supply this before shared production wiring can be released. */
   modalBoundary?: ToolModalBoundary;
@@ -187,7 +189,8 @@ export function ToolDock({
         eligible={eligible}
         statuses={statuses}
         onSelect={(id) => {
-          if (!openToolWindow(id)) controller.request(id, 'rail');
+          if (openWindow?.(id)) controller.request(null, 'rail');
+          else controller.request(id, 'rail');
         }}
       />
       <div className={`flex min-w-0 gap-1 ${standing ? 'min-h-0 flex-1' : ''}`}>
@@ -199,7 +202,8 @@ export function ToolDock({
           bodyId={bodyId}
           onFocusTool={controller.focus}
           onSelect={(id) => {
-            if (!openToolWindow(id)) controller.request(id, 'rail', true);
+            if (openWindow?.(id)) controller.request(null, 'rail');
+            else controller.request(id, 'rail', true);
           }}
           registerTrigger={(id, node) => {
             if (node) triggers.current.set(id, node);

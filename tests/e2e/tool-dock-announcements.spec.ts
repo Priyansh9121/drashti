@@ -12,8 +12,8 @@ test('tool dock status announces changes and its tips survive pointer crossing',
     await expect(region).toHaveAttribute('aria-live', 'polite');
     await expect(region).toHaveAttribute('aria-atomic', 'true');
     await expect(region).toHaveText('');
-    await selectLiveTool(win, 'timers');
-    const timers = win.getByTestId('timers');
+    const toolPage = await selectLiveTool(win, 'timers');
+    const timers = toolPage.getByTestId('timers');
     await timers.getByRole('button', { name: 'New timer', exact: true }).click();
     const form = timers.getByTestId('timer-form');
     await form.getByRole('textbox', { name: 'Timer name' }).fill('Placeholder timer');
@@ -34,6 +34,7 @@ test('tool dock status announces changes and its tips survive pointer crossing',
     expect(await region.textContent()).toBe('Timers: 1 running');
     expect(await firstSaying.evaluate((node) => node.isConnected)).toBe(false);
 
+    await win.bringToFront();
     // The running status has its own hoverable words, without another announcement or focus move.
     await status.focus();
     await status.hover();
@@ -60,7 +61,7 @@ test('tool dock status announces changes and its tips survive pointer crossing',
     await rail.hover();
     // IconButton also sets describes=false, so its tip is intentionally hidden from the accessibility tree.
     await expect(tip).toHaveAttribute('aria-hidden', 'true');
-    await expect(tip).toHaveText('Close Timers tool');
+    await expect(tip).toHaveText('Open Timers tool');
     const words = await tip.boundingBox();
     const previous = await win.getByTestId('tool-rail-chat').boundingBox();
     expect(words).not.toBeNull();
@@ -74,7 +75,7 @@ test('tool dock status announces changes and its tips survive pointer crossing',
     expect(bottom - top, 'the words cross the preceding tool').toBeGreaterThan(0);
     await win.mouse.move((left + right) / 2, (top + bottom) / 2);
     await holdStill(
-      async () => (await tip.allTextContents()).join('') === 'Close Timers tool',
+      async () => (await tip.allTextContents()).join('') === 'Open Timers tool',
       600,
       'rail words over the next trigger stay',
     );

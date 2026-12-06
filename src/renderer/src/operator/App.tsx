@@ -1,3 +1,4 @@
+import { openToolWindow } from './tool-windows';
 import { ChatPopup } from '../chat/ChatPop';
 import { EditVideoDialog } from '../library/EditVideoDialog';
 import { CombineVideosDialog } from '../library/CombineVideosDialog';
@@ -485,6 +486,7 @@ function ProApp({ info }: { info: AppInfo | null }) {
               }
               rest={
                 <ToolDock
+                  openWindow={openToolWindow}
                   mode="pro"
                   renderTool={(id) => {
                     switch (id) {
