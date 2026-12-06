@@ -350,6 +350,7 @@ function useRowBody({
         <span
           className="pointer-events-none relative block aspect-video w-20 shrink-0 overflow-hidden rounded-sm border border-line bg-black"
           data-a11y-picture
+          data-slide-preview
         >
           {background && behind?.kind === 'media' && <CueBackground cue={background} background={behind} />}
           <PlacedInParent content={info.slide} mode="fit" className="absolute inset-0">

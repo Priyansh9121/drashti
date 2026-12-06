@@ -1,3 +1,5 @@
+import { gridInsertionIndex } from './playlist-layout-geometry';
+import { PlaylistLayoutPicker, usePlaylistLayout } from './PlaylistLayout';
 import { PlaylistCrossfadeDialog } from './PlaylistCrossfadeDialog';
 import { changePlaylistPlayOption } from './play-options';
 import { PlaylistFind, useRowFind } from './PlaylistFind';
@@ -208,7 +210,7 @@ function ItemPicture({ item }: { item: PlaylistItemInfo }) {
   const slide = ownFirst ?? first;
   if (item.kind === 'presentation' && slide)
     return (
-      <span className={PICTURE_BOX} data-a11y-picture aria-hidden="true">
+      <span className={PICTURE_BOX} data-item-preview data-a11y-picture aria-hidden="true">
         <PlacedInParent content={slide} mode="fit" className="absolute inset-0">
           <SlideView slide={slide} media="still" />
         </PlacedInParent>
@@ -216,7 +218,7 @@ function ItemPicture({ item }: { item: PlaylistItemInfo }) {
     );
   if (item.kind === 'media' && item.media !== 'audio' && !item.missing)
     return (
-      <span className={PICTURE_BOX} data-a11y-picture aria-hidden="true">
+      <span className={PICTURE_BOX} data-item-preview data-a11y-picture aria-hidden="true">
         <MediaStill mediaId={item.mediaId} media={item.media} />
       </span>
     );
@@ -234,7 +236,11 @@ function ItemPicture({ item }: { item: PlaylistItemInfo }) {
             : Presentation;
   const warn = (item.kind === 'placeholder' && item.hint !== null) || (item.kind === 'input' && item.missing);
   return (
-    <span aria-hidden="true" className={cx(PICTURE_BOX, 'flex items-center justify-center bg-panel-3')}>
+    <span
+      data-item-preview
+      aria-hidden="true"
+      className={cx(PICTURE_BOX, 'flex items-center justify-center bg-panel-3')}
+    >
       <KindIcon size={18} className={warn ? 'text-warning' : 'text-muted'} />
     </span>
   );
@@ -299,7 +305,7 @@ function ItemBody({
   const problem = item.kind === 'media' ? mediaProblem(item, conversion) : null;
   const Chevron = fold ? ChevronRight : ChevronDown;
   return (
-    <span className="flex items-center gap-2.5">
+    <span className="flex items-center gap-2.5" data-item-body>
       {liveEdge}
       {fold === null ? (
         <RowNumber number={number} />
@@ -670,6 +676,7 @@ const fromLinkWords = (simple: boolean) =>
 
 function PlaylistItems({ platform, openId, simple }: { platform: string; openId: string; simple: boolean }) {
   const [crossfadeOpen, setCrossfadeOpen] = useState(false);
+  const layout = usePlaylistLayout(openId);
   const node = usePlaylists(
     (s) => s.tree.find((n) => n.id === openId) ?? s.templates.find((n) => n.id === openId),
   );
@@ -923,7 +930,11 @@ function PlaylistItems({ platform, openId, simple }: { platform: string; openId:
     // slides, the whole row's.
     const name = (e.target as HTMLElement).closest<HTMLElement>('[data-testid="playlist-item"]');
     const box = (name && row.contains(name) ? name : row).getBoundingClientRect();
-    const part = (e.clientY - box.top) / Math.max(1, box.height);
+    const across =
+      layout.layout === 'grid' && row.dataset['itemGroup'] !== 'true' && row.dataset['itemKind'] !== 'header';
+    const part = across
+      ? (e.clientX - box.left) / Math.max(1, box.width)
+      : (e.clientY - box.top) / Math.max(1, box.height);
     const item = items[index];
     const kind = dragKind(e);
     // A presentation or a passage dropped on the middle of a slot (or a placeholder) fills it.
@@ -951,6 +962,15 @@ function PlaylistItems({ platform, openId, simple }: { platform: string; openId:
     const list = target.closest<HTMLElement>('[data-testid="slide-rows"]');
     if (list) {
       const rowsHere = [...list.querySelectorAll<HTMLElement>('[data-testid="slide-thumb"]')];
+      if (layout.layout === 'grid')
+        return {
+          itemId: dragged.itemId,
+          before: gridInsertionIndex(
+            rowsHere.map((row) => row.getBoundingClientRect()),
+            e.clientX,
+            e.clientY,
+          ),
+        };
       const at = rowsHere.findIndex((r) => {
         const b = r.getBoundingClientRect();
         return e.clientY < b.top + b.height / 2;
@@ -1031,6 +1051,8 @@ function PlaylistItems({ platform, openId, simple }: { platform: string; openId:
     <section
       aria-label={`Playlist: ${node?.name ?? ''}`}
       data-testid="open-playlist"
+      data-playlist-layout={layout.layout}
+      style={layout.style}
       className="flex min-h-0 flex-1 flex-col"
       onDragOver={onDragOver}
       onDragLeave={(e) => {
@@ -1085,6 +1107,7 @@ function PlaylistItems({ platform, openId, simple }: { platform: string; openId:
             {node?.name ?? ''}
           </h2>
         )}
+        <PlaylistLayoutPicker view={layout} />
         {!isTemplate && (
           <>
             <Button
@@ -1395,6 +1418,8 @@ function PlaylistItems({ platform, openId, simple }: { platform: string; openId:
               key={item.id}
               data-item-index={index}
               data-item-row={item.id}
+              data-item-kind={item.kind}
+              data-item-group={group ? 'true' : undefined}
               data-select-id={item.id}
               className={cx('group relative rounded-md', line)}
               onKeyDown={(e) => {

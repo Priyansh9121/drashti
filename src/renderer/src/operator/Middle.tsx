@@ -1,3 +1,4 @@
+import { PlaylistLayoutPicker, usePlaylistLayout } from '../playlists/PlaylistLayout';
 import { useEffect, useMemo, useState } from 'react';
 import type { PresentationDoc } from '../../../shared/library';
 import { playOrder } from '../../../shared/order';
@@ -130,6 +131,7 @@ function LibraryRows({ platform }: { platform: string }) {
 }
 
 function PresentationRows({ doc, platform }: { doc: PresentationDoc; platform: string }) {
+  const layout = usePlaylistLayout('library');
   const selectedId = useLibrary((s) => s.selectedId);
   const focusSlideId = useLibrary((s) => s.focusSlideId);
   const summary = useLibrary((s) => s.presentations.find((p) => p.id === doc.id) ?? null);
@@ -190,8 +192,9 @@ function PresentationRows({ doc, platform }: { doc: PresentationDoc; platform: s
       aria-busy={stale ? 'true' : undefined}
       inert={stale}
       className="flex min-h-0 flex-1 flex-col bg-panel transition-opacity"
-      style={stale ? { opacity: 0.4 } : undefined}
       data-testid="slide-grid"
+      data-playlist-layout={layout.layout}
+      style={{ ...layout.style, ...(stale ? { opacity: 0.4 } : {}) }}
       data-presentation-id={doc.id}
     >
       <div
@@ -204,6 +207,7 @@ function PresentationRows({ doc, platform }: { doc: PresentationDoc; platform: s
           <Truncate text={doc.name} />
         </h2>
         {help.button}
+        <PlaylistLayoutPicker view={layout} />
         {doc.passage ? (
           // A passage from a book is made from its text: its words and slides are not edited here.
           <span className="text-xs text-muted" data-testid="passage-note">
