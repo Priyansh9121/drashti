@@ -1,6 +1,6 @@
-import type { CSSProperties } from 'react';
+import { useCallback, useState, type CSSProperties } from 'react';
 import { Field, Select } from '../ui/Field';
-import { usePersistentState } from '../ui/persist';
+import { readPersisted, usePersistentState, writePersisted } from '../ui/persist';
 
 export const PLAYLIST_LAYOUTS = ['list', 'grid', 'cards'] as const;
 export type PlaylistLayout = (typeof PLAYLIST_LAYOUTS)[number];
@@ -11,10 +11,24 @@ export const isPlaylistPreviewWidth = (value: unknown): value is number =>
 
 /** Display preferences only: never edits a playlist, its marks or the live engine. */
 export function usePlaylistLayout(key: string) {
-  const [layout, setLayout] = usePersistentState<PlaylistLayout>(
-    `playlist.layout.${key}`,
-    'list',
-    isPlaylistLayout,
+  const storedKey = `playlist.layout.${key}`;
+  const [selection, setSelection] = useState(() => ({
+    key: storedKey,
+    layout: readPersisted<PlaylistLayout>(storedKey, 'list', isPlaylistLayout),
+  }));
+  let layout = selection.layout;
+  // The same OpenPlaylist stays mounted on a direct playlist switch. Read its own preference
+  // before rendering children, without writing a value inherited from the previous playlist.
+  if (selection.key !== storedKey) {
+    layout = readPersisted<PlaylistLayout>(storedKey, 'list', isPlaylistLayout);
+    setSelection({ key: storedKey, layout });
+  }
+  const setLayout = useCallback(
+    (layout: PlaylistLayout) => {
+      setSelection({ key: storedKey, layout });
+      writePersisted(storedKey, layout);
+    },
+    [storedKey],
   );
   const [width, setWidth] = usePersistentState('playlist.previewWidth', 208, isPlaylistPreviewWidth);
   const style = { '--playlist-preview-width': `${width}px` } as CSSProperties;
