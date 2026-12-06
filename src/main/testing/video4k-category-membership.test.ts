@@ -57,7 +57,7 @@ it.each([
   'toplevel,blink.user_timing',
 ])('matches native explicit category membership for %s', (cat) => {
   const e = event('RunTask', 1_010_000, 10000);
-  e.cat = cat;
+  e['cat'] = cat;
   const out = reduceCauseTrace(raw([e]), input());
   expect(out.valid).toBe(true);
   expect(out.reasons).not.toContain('category-filter');
@@ -70,7 +70,7 @@ it.each(['v8', 'v8,toplevel', 'devtools.timeline-extra,v8'])(
   'still refuses a group with no included member: %s',
   (cat) => {
     const e = event('RunTask', 1_010_000, 10000);
-    e.cat = cat;
+    e['cat'] = cat;
     const out = reduceCauseTrace(raw([e]), input());
     expect(out.valid).toBe(false);
     expect(out.reasons).toContain('category-filter');
@@ -79,7 +79,7 @@ it.each(['v8', 'v8,toplevel', 'devtools.timeline-extra,v8'])(
 );
 it('keeps impossible CPU refused after a legitimate composite category is admitted', () => {
   const e = event('RunTask', 1_010_000, 424, 931);
-  e.cat = 'devtools.timeline,v8';
+  e['cat'] = 'devtools.timeline,v8';
   const out = reduceCauseTrace(raw([e]), input());
   expect(out.valid).toBe(false);
   expect(out.reasons).toContain('invalidCpu');
@@ -90,8 +90,8 @@ it('keeps impossible CPU refused after a legitimate composite category is admitt
 });
 it('still rejects foreign PID with an explicitly included composite category', () => {
   const e = event('RunTask', 1_010_000, 10000);
-  e.cat = 'devtools.timeline,v8';
-  e.pid = 999;
+  e['cat'] = 'devtools.timeline,v8';
+  e['pid'] = 999;
   const out = reduceCauseTrace(raw([e]), input());
   expect(out.valid).toBe(false);
   expect(out.reasons).toContain('pid-filter');
