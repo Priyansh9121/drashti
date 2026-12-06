@@ -109,13 +109,32 @@ describe('large direct media bytes', () => {
     if (!first.ok) throw new Error('The first generated source was not staged.');
     w.store.addStaged(first.staged, { kind: 'media', path: firstFile });
     const fresh = new MediaStore(w.db, { dir: w.mediaDir, freeBytes: () => 1024 ** 4 });
+    const fs = await vi.importActual<typeof FsModule>('node:fs');
+    const promises = await vi.importActual<typeof FsPromisesModule>('node:fs/promises');
+    let sourceHashFinished = false;
+    vi.mocked(createReadStream).mockImplementation((path, options) => {
+      const input = fs.createReadStream(path, options);
+      if (path === secondFile)
+        input.once('end', () => {
+          sourceHashFinished = true;
+        });
+      return input;
+    });
     vi.mocked(copyFile).mockClear();
+    vi.mocked(copyFile).mockImplementationOnce(async (from, to, flags) => {
+      expect(sourceHashFinished, 'a possible duplicate is fully hashed before any clone or copy').toBe(true);
+      await promises.copyFile(from, to, flags);
+    });
     const second = await stage(fresh, secondFile);
     if (!second.ok) throw new Error('The second generated source was not staged.');
     expect(second.staged.sha256).not.toBe(first.staged.sha256);
     expect(await sha256File(join(w.mediaDir, second.staged.rel))).toEqual(await sha256File(secondFile));
-    expect(forceAttempts()).toHaveLength(0);
-    expect(copyFile).toHaveBeenCalledWith(secondFile, expect.any(String), constants.COPYFILE_FICLONE);
+    expect(forceAttempts()).toHaveLength(1);
+    expect(copyFile).toHaveBeenCalledWith(
+      secondFile,
+      expect.any(String),
+      constants.COPYFILE_FICLONE_FORCE | constants.COPYFILE_EXCL,
+    );
     expect(w.files()).toHaveLength(2);
   });
 
@@ -129,6 +148,31 @@ describe('large direct media bytes', () => {
     expect(await stage(w.store, file)).toMatchObject({ ok: true, staged: { sha256: first.staged.sha256 } });
     expect(copyFile).not.toHaveBeenCalled();
     expect(w.files()).toHaveLength(1);
+  });
+
+  it('a known-size new source uses exactly two streamed reads when clone support is absent', async () => {
+    const w = world();
+    const earlier = w.source('Placeholder known length.mp4', 'Placeholder earlier bytes');
+    const first = await stage(w.store, earlier);
+    if (!first.ok) throw new Error('The earlier generated source was not staged.');
+    w.store.addStaged(first.staged, { kind: 'media', path: earlier });
+    const file = w.source('Placeholder streamed fallback.mp4', 'Placeholder other bytes');
+    const expected = await sha256File(file);
+    const fresh = new MediaStore(w.db, { dir: w.mediaDir, freeBytes: () => 1024 ** 4 });
+    vi.mocked(createReadStream).mockClear();
+    vi.mocked(copyFile).mockClear();
+    vi.mocked(copyFile).mockRejectedValueOnce(
+      Object.assign(new Error('Clone unavailable'), { code: 'ENOTSUP' }),
+    );
+    const result = await stage(fresh, file);
+    expect(result).toMatchObject({ ok: true, staged: expected });
+    expect(vi.mocked(createReadStream).mock.calls.filter(([path]) => path === file)).toHaveLength(2);
+    expect(vi.mocked(createReadStream).mock.calls).toHaveLength(2);
+    expect(forceAttempts()).toHaveLength(1);
+    if (!result.ok) throw new Error('The fallback source was not staged.');
+    expect(await sha256File(join(w.mediaDir, result.staged.rel))).toEqual(expected);
+    expect(w.files()).toHaveLength(2);
+    expect(readdirSync(w.mediaDir).filter((name) => name.startsWith('.importing-'))).toEqual([]);
   });
 
   it('still finds already stored bytes with only the reserved space free, even before a row was committed', async () => {
@@ -160,13 +204,15 @@ describe('large direct media bytes', () => {
   it('reserves an in-flight size before another concurrent stage can choose copy-first', async () => {
     const w = world();
     const file = w.source('Placeholder concurrent.mp4');
+    vi.mocked(createReadStream).mockClear();
     const results = await Promise.all([stage(w.store, file), stage(w.store, file)]);
     expect(results.every((result) => result.ok)).toBe(true);
     const first = results[0];
     const second = results[1];
     if (!first.ok || !second.ok) throw new Error('The concurrent generated source was not staged.');
     expect(second.staged.sha256).toBe(first.staged.sha256);
-    expect(forceAttempts()).toHaveLength(1);
+    // One completed source checksum for the hash-first stage, plus one checksum for every actual copy/clone.
+    expect(vi.mocked(createReadStream).mock.calls.length).toBe(forceAttempts().length + 1);
     expect(await sha256File(join(w.mediaDir, first.staged.rel))).toEqual(await sha256File(file));
     expect(w.files()).toHaveLength(1);
     expect(readdirSync(w.mediaDir).filter((name) => name.startsWith('.importing-'))).toEqual([]);
@@ -176,14 +222,17 @@ describe('large direct media bytes', () => {
     const w = world();
     const firstFile = w.source('Placeholder concurrent first.mp4', 'Placeholder concurrent content A');
     const secondFile = w.source('Placeholder concurrent second.mp4', 'Placeholder concurrent content B');
+    vi.mocked(createReadStream).mockClear();
     const results = await Promise.all([stage(w.store, firstFile), stage(w.store, secondFile)]);
+    const checksumReads = vi.mocked(createReadStream).mock.calls.length;
     const first = results[0];
     const second = results[1];
     if (!first.ok || !second.ok) throw new Error('The distinct concurrent sources were not staged.');
     expect(second.staged.sha256).not.toBe(first.staged.sha256);
     expect(await sha256File(join(w.mediaDir, first.staged.rel))).toEqual(await sha256File(firstFile));
     expect(await sha256File(join(w.mediaDir, second.staged.rel))).toEqual(await sha256File(secondFile));
-    expect(forceAttempts()).toHaveLength(1);
+    expect(checksumReads).toBe(3);
+    expect(forceAttempts()).toHaveLength(2);
     expect(w.files()).toHaveLength(2);
     expect(readdirSync(w.mediaDir).filter((name) => name.startsWith('.importing-'))).toEqual([]);
   });
@@ -218,4 +267,63 @@ describe('large direct media bytes', () => {
       expect(result).toMatchObject({ ok: false, issue: { code: 'copy-failed' } });
       expect(w.files().sort()).toEqual(kept.sort());
     });
+
+  it('an already cancelled large stage publishes nothing and creates no private copy', async () => {
+    const w = world();
+    const file = w.source('Placeholder cancelled large.mp4');
+    const expected = await sha256File(file);
+    const controller = new AbortController();
+    controller.abort();
+    const result = await w.store.stage(file, undefined, controller.signal, undefined, LARGE);
+    expect(result).toMatchObject({ ok: false, issue: { code: 'copy-failed' } });
+    expect(copyFile).not.toHaveBeenCalled();
+    expect(w.files()).toEqual([]);
+    expect(readdirSync(w.mediaDir)).toEqual([]);
+    expect(await sha256File(file)).toEqual(expected);
+  });
+
+  it('cancelling after a cloned snapshot closes its hash read and removes this stage’s private directory', async () => {
+    const w = world();
+    const file = w.source('Placeholder cancelled snapshot.mp4');
+    const expected = await sha256File(file);
+    const controller = new AbortController();
+    const fs = await vi.importActual<typeof FsPromisesModule>('node:fs/promises');
+    vi.mocked(copyFile).mockImplementationOnce(async (from, to) => {
+      // A completed private snapshot on every platform; cancellation precedes hashing or publication.
+      await fs.copyFile(from, to);
+      controller.abort();
+    });
+    const result = await w.store.stage(file, undefined, controller.signal, undefined, LARGE);
+    expect(result).toMatchObject({ ok: false, issue: { code: 'copy-failed' } });
+    expect(w.files()).toEqual([]);
+    expect(readdirSync(w.mediaDir)).toEqual([]);
+    expect(await sha256File(file)).toEqual(expected);
+  });
+
+  it('cancelling the streamed fallback removes its file and private directory after closing the actual read', async () => {
+    const w = world();
+    const file = w.source(
+      'Placeholder cancelled fallback.mp4',
+      'Placeholder fallback bytes',
+      3 * 1024 * 1024,
+    );
+    const expected = await sha256File(file);
+    const controller = new AbortController();
+    const fs = await vi.importActual<typeof FsModule>('node:fs');
+    let sourceReads = 0;
+    vi.mocked(createReadStream).mockImplementation((path, options) => {
+      const input = fs.createReadStream(path, options);
+      if (path === file && ++sourceReads === 2) input.once('data', () => controller.abort());
+      return input;
+    });
+    vi.mocked(copyFile).mockRejectedValueOnce(
+      Object.assign(new Error('Clone unavailable'), { code: 'ENOTSUP' }),
+    );
+    const result = await w.store.stage(file, undefined, controller.signal);
+    expect(result).toMatchObject({ ok: false, issue: { code: 'copy-failed' } });
+    expect(sourceReads).toBe(2);
+    expect(w.files()).toEqual([]);
+    expect(readdirSync(w.mediaDir).filter((name) => name.startsWith('.importing-'))).toEqual([]);
+    expect(await sha256File(file)).toEqual(expected);
+  });
 });

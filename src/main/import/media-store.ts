@@ -541,19 +541,36 @@ export class MediaStore {
           },
         };
       }
-      const partial = `${target}.part-${randomUUID()}`;
+      let temporary: string | null = null;
       try {
+        signal?.throwIfAborted();
         await mkdir(join(this.dir, hashed.sha256.slice(0, 2)), { recursive: true });
-        // A copy-on-write clone where the disk supports it (APFS), else a normal copy.
-        await copyFile(await folderReadPath({ path, folderRoot }), partial, constants.COPYFILE_FICLONE);
+        temporary = await mkdtemp(join(this.dir, '.importing-'));
+        const partial = join(temporary, 'media');
+        let copied: { sha256: string; bytes: number };
+        try {
+          await copyFile(
+            await folderReadPath({ path, folderRoot }),
+            partial,
+            constants.COPYFILE_FICLONE_FORCE | constants.COPYFILE_EXCL,
+          );
+          if ((await stat(partial)).size !== hashed.bytes)
+            throw new Error('The file changed while it was being copied: import it again.');
+          copied = await sha256File(partial, signal);
+        } catch (error) {
+          if (!cloneUnavailable(error)) throw error;
+          await rm(partial, { force: true });
+          copied = await copyAndHash(await folderReadPath({ path, folderRoot }), partial, {
+            signal,
+            maxBytes: hashed.bytes,
+          });
+        }
         // The source may change after hashing, even without changing length. Verify the actual unpublished copy
         // before it takes the earlier digest's name. Already stored duplicates do not copy or read again here.
-        const copied = await sha256File(partial, signal);
         if (copied.sha256 !== hashed.sha256 || copied.bytes !== hashed.bytes)
           throw new Error('The file changed while it was being copied: import it again.');
         await rename(partial, target);
       } catch (error) {
-        await rm(partial, { force: true }).catch(() => undefined);
         if (error instanceof OutsideImportFolder) throw error;
         return {
           ok: false,
@@ -564,6 +581,8 @@ export class MediaStore {
             fix: { kind: 'import-again', sourcePath: path },
           },
         };
+      } finally {
+        if (temporary) await rm(temporary, { recursive: true, force: true }).catch(() => undefined);
       }
     }
     // A screen copy only of a picture that plays as it is (wave-1 full run: a HEIC FFmpeg did not read was turned down
