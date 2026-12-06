@@ -46,6 +46,8 @@ The stage screen is what the speaker and the singers see, never the hall. The **
 3. Add the boxes needed, then drag them into place.
 4. Press **Save**, then choose it as the **Layout**.
 
+**Background** chooses this layout's background colour independently of the audience. For a timer box, **Create a separate stage timer** makes a new timer and assigns it to that box; save the layout when ready. It leaves the audience timer as it is. To show a timer to the audience, choose it separately and press **Show for the audience**.
+
 ![The stage layout editor with placeholder boxes](../screenshots/stage-layout-editor.png)
 
 ## A timer on the stage
