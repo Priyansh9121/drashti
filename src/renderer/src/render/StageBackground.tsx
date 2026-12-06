@@ -5,6 +5,30 @@ import { useGpuRestarts, useMediaAttempt } from './media-attempts';
 import { useMediaUrl } from './media-urls';
 import { startPlayback } from './playback';
 import { PreviewPicture, usePreviewsOnly } from './previews';
+import { requestStill, useStill } from './stills';
+
+function StageBackgroundStill({ mediaId, style }: { mediaId: string; style: CSSProperties }) {
+  const still = useStill(mediaId);
+  const [loaded, setLoaded] = useState(false);
+  if (still.failed) return null;
+  return (
+    <img
+      data-testid="stage-background-image"
+      data-media-id={mediaId}
+      src={stillUrl(mediaId, still.version)}
+      alt=""
+      draggable={false}
+      onLoad={() => {
+        setLoaded(true);
+      }}
+      onError={() => {
+        setLoaded(false);
+        requestStill(mediaId);
+      }}
+      style={{ ...style, opacity: loaded ? 1 : 0 }}
+    />
+  );
+}
 
 function StageBackgroundFile({
   background,
@@ -50,7 +74,10 @@ function StageBackgroundFile({
     opacity: moving && !ready ? 0 : 1,
   };
   if (failed) return null;
-  if (previews) return <PreviewPicture mediaId={background.mediaId} style={style} />;
+  if (previews)
+    return <PreviewPicture mediaId={background.mediaId} style={style} waitingColor="transparent" />;
+  if (still && background.kind === 'video')
+    return <StageBackgroundStill mediaId={background.mediaId} style={style} />;
   if (moving)
     return (
       <video
@@ -69,11 +96,7 @@ function StageBackgroundFile({
     <img
       data-testid="stage-background-image"
       data-media-id={background.mediaId}
-      src={
-        still && background.kind === 'video'
-          ? stillUrl(background.mediaId, attempt)
-          : url(background.mediaId, attempt)
-      }
+      src={url(background.mediaId, attempt)}
       alt=""
       draggable={false}
       onError={() => {

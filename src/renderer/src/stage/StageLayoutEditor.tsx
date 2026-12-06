@@ -84,9 +84,11 @@ function BackgroundMediaSettings({ background }: { background: StageBackgroundMe
     <section className="space-y-2" aria-label="Stage background picture or video">
       {background && (
         <>
-          <p className="text-sm" data-testid="stage-background-name">
-            {name ?? (background.kind === 'image' ? 'Picture from Media' : 'Video from Media')}
-          </p>
+          <Truncate
+            text={name ?? (background.kind === 'image' ? 'Picture from Media' : 'Video from Media')}
+            className="text-sm"
+            data-testid="stage-background-name"
+          />
           <Field label="Fit background">
             <Select
               value={background.fit}
@@ -141,10 +143,11 @@ function BackgroundMediaSettings({ background }: { background: StageBackgroundMe
           playableOnly
           onChoose={(media) => {
             if (media.kind === 'audio' || media.missing || media.unplayable) return;
+            const kind = media.kind;
             change(
               (x) => ({
                 ...x,
-                backgroundMedia: { mediaId: media.id, kind: media.kind, fit: background?.fit ?? 'fit' },
+                backgroundMedia: { mediaId: media.id, kind, fit: background?.fit ?? 'fit' },
               }),
               'Changed the stage background picture or video',
               'background-media',

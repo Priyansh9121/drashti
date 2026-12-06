@@ -22,7 +22,8 @@ test('a stage layout chooses its own picture or silent looping video, remembers 
     const win = await operatorPage(app);
     await operatorReady(win);
     await sizeOperatorWindow(app, win, CI_WINDOW);
-    const picture = join(work, 'Placeholder stage picture.png');
+    const pictureName = 'Placeholder' + 'X'.repeat(140) + '.png';
+    const picture = join(work, pictureName);
     const video = join(work, 'Placeholder stage video.webm');
     const sound = join(work, 'Placeholder sound.wav');
     await makeTestImage(win, picture, { width: 96, height: 96, color: '#14532d' });
@@ -62,7 +63,18 @@ test('a stage layout chooses its own picture or silent looping video, remembers 
     await expect(
       picker.getByRole('button', { name: 'Sound: Placeholder sound.wav', exact: true }),
     ).toHaveCount(0);
-    await picker.getByRole('button', { name: 'Picture: Placeholder stage picture.png', exact: true }).click();
+    await picker.getByRole('button', { name: `Picture: ${pictureName}`, exact: true }).click();
+    const name = editor.getByTestId('stage-background-name');
+    await expect(name).toHaveText(pictureName);
+    await expect(name).toHaveAttribute('title', pictureName);
+    expect(
+      await name.evaluate((node) => {
+        const box = node.getBoundingClientRect();
+        const column = node.closest('aside')?.getBoundingClientRect();
+        return !!column && box.left >= column.left - 0.5 && box.right <= column.right + 0.5;
+      }),
+      'the complete accessible media name stays within the settings column',
+    ).toBe(true);
     await editor.getByTestId('stage-background-fit').selectOption('fill');
     await editor.getByTestId('stage-layout-save').click();
     await editor.getByRole('button', { name: 'Close stage layouts', exact: true }).click();
@@ -85,6 +97,13 @@ test('a stage layout chooses its own picture or silent looping video, remembers 
     await picker.getByRole('button', { name: 'Video: Placeholder stage video.webm', exact: true }).click();
     await expect(editor.getByTestId('stage-background-video')).toHaveCount(0);
     await expect(editor.getByTestId('stage-background-image')).toHaveAttribute('src', /:\/\/still\//u);
+    await expect
+      .poll(() =>
+        editor
+          .getByTestId('stage-background-image')
+          .evaluate((node) => (node as HTMLImageElement).naturalWidth),
+      )
+      .toBeGreaterThan(0);
     await editor.getByTestId('stage-layout-save').click();
     await editor.getByRole('button', { name: 'Close stage layouts', exact: true }).click();
     const moving = stage.getByTestId('stage-background-video');
@@ -101,12 +120,14 @@ test('a stage layout chooses its own picture or silent looping video, remembers 
     // More frames than the two-second file contains: the same player keeps showing its loop.
     await expect
       .poll(() =>
-        moving.evaluate((node) => (node as HTMLVideoElement).getVideoPlaybackQuality().totalVideoFrames),
+        moving.evaluate((node) => {
+          const frames = (node as HTMLVideoElement).getVideoPlaybackQuality();
+          return frames.totalVideoFrames - frames.droppedVideoFrames;
+        }),
       )
       .toBeGreaterThan(30);
     await expect(win.getByTestId('stage-preview').getByTestId('stage-background-video')).toHaveCount(0);
     const former = await moving.elementHandle();
-    if (!former) throw new Error('The actual stage player is missing');
     await win.getByTestId('stage-edit-layout').click();
     await editor.getByTestId('stage-background-remove').click();
     await editor.getByTestId('stage-layout-save').click();

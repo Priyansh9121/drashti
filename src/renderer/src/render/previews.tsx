@@ -71,11 +71,14 @@ export function PreviewPicture({
   mediaId,
   style,
   onSize,
+  waitingColor = '#1f2937',
 }: {
   mediaId: string;
   style: CSSProperties;
   /** Told the picture's own size once it has loaded (a phone's viewer takes its shape, Session 54). */
   onSize?: (natural: { width: number; height: number }) => void;
+  /** Stage backgrounds leave their own colour visible while a network preview is unavailable. */
+  waitingColor?: string;
 }) {
   const loader = useContext(PreviewsContext);
   const scale = useContext(PictureScaleContext);
@@ -149,7 +152,7 @@ export function PreviewPicture({
       ref={setEl}
       data-media-id={mediaId}
       data-preview="waiting"
-      style={{ ...style, background: '#1f2937' }}
+      style={{ ...style, background: waitingColor }}
     />
   );
 }
