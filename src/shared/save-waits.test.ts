@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { EngineState, Layers, SlideLayer } from './engine/state';
+import type { StageLayout } from './stage-layouts';
 import { initialEngineState, nothingUp } from './engine/state';
 import { END_SETTLE_MS, playingHolds, SAVE_WAITS, saveWaitEndsAt, saveWaitsFor } from './save-waits';
 
@@ -34,6 +35,65 @@ const stillSlide = (elements: unknown[] = []) =>
   }) as unknown as SlideLayer;
 
 describe('what holds a save', () => {
+  it('holds for a chosen stage-only video with a clear release action, and releases for colour, a picture or Stage off', () => {
+    const layout: StageLayout = {
+      id: 'placeholder-stage',
+      name: 'Placeholder stage',
+      background: '#123456',
+      backgroundMedia: { mediaId: 'placeholder-stage-video', kind: 'video', fit: 'fill' },
+      boxes: [],
+    };
+    const stage: NonNullable<EngineState['stage']> = { layout };
+    const state = withLayers({}, { stage });
+    expect(playingHolds(state, NOW)).toBe('stageVideo');
+    expect(saveWaitsFor(state, OFF, NOW)).toBe(
+      'Waiting: Stage is on with a video background. Use colour only in the stage layout, or turn Stage off.',
+    );
+    // Its own background always loops: it cannot release this hold merely by reaching a file's end.
+    expect(saveWaitsFor(state, OFF, 3_600_000)).toBe(SAVE_WAITS.stageVideo);
+    expect(saveWaitEndsAt(state, NOW)).toBeNull();
+    expect(state.layers.background).toBeNull();
+    expect(saveWaitsFor({ ...state, stage: { ...stage, off: true } }, OFF, NOW)).toBeNull();
+    expect(saveWaitsFor({ ...state, stage: { layout: null } }, OFF, NOW)).toBeNull();
+    const { backgroundMedia: _video, ...colour } = layout;
+    expect(saveWaitsFor({ ...state, stage: { layout: colour } }, OFF, NOW)).toBeNull();
+    expect(
+      saveWaitsFor(
+        {
+          ...state,
+          stage: {
+            layout: {
+              ...colour,
+              backgroundMedia: { mediaId: 'placeholder-picture', kind: 'image', fit: 'fit' },
+            },
+          },
+        },
+        OFF,
+        NOW,
+      ),
+    ).toBeNull();
+    // All previous reasons keep their priority and their original words.
+    expect(saveWaitsFor(state, { onAir: true, recording: false }, NOW)).toBe(SAVE_WAITS.air);
+    expect(saveWaitsFor(state, { onAir: false, recording: true }, NOW)).toBe(SAVE_WAITS.recording);
+    expect(saveWaitsFor(withLayers({ background: video() }, { stage }), OFF, NOW)).toBe(SAVE_WAITS.video);
+    expect(
+      saveWaitsFor(withLayers({ background: video() }, { stage: { ...stage, off: true } }), OFF, NOW),
+    ).toBe(SAVE_WAITS.video);
+    expect(
+      saveWaitsFor(withLayers({ background: { kind: 'color', color: '#abcdef' } }, { stage }), OFF, NOW),
+    ).toBe(SAVE_WAITS.stageVideo);
+    expect(saveWaitsFor({ ...state, videoCue: {} as never }, OFF, NOW)).toBe(SAVE_WAITS.cued);
+    const audio = {
+      id: 'placeholder-sound',
+      title: 'Placeholder sound',
+      mediaId: 'placeholder-sound',
+      startedAt: 1000,
+      loop: true,
+      volume: 1,
+    } as NonNullable<Layers['audio']>;
+    expect(saveWaitsFor(withLayers({ audio }, { stage }), OFF, NOW)).toBe(SAVE_WAITS.sound);
+  });
+
   it('is nothing with nothing up, a still slide, a picture, the Wallpaper over a slide, or words over them', () => {
     const picture = {
       kind: 'media',

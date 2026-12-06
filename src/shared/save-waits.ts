@@ -140,18 +140,20 @@ export const SAVE_WAITS = {
   video: 'Waiting: a video is playing',
   sound: 'Waiting: a sound is playing',
   cued: 'Waiting: a video is cued',
+  stageVideo:
+    'Waiting: Stage is on with a video background. Use colour only in the stage layout, or turn Stage off.',
 } as const;
 
 export type SaveWait = (typeof SAVE_WAITS)[keyof typeof SAVE_WAITS];
 
 /**
- * What plays on LIVE at `now` (the engine's clock) that a save waits for: a video, a sound, a video cued for Go, or
- * null for nothing playing.
+ * What plays on LIVE at `now` (the engine's clock), or the stage background chosen while Stage is on, that a save
+ * waits for; null when none holds it.
  */
 export function playingHolds(
   state: EngineState | null | undefined,
   now: number,
-): 'video' | 'sound' | 'cued' | null {
+): 'video' | 'sound' | 'cued' | 'stageVideo' | null {
   if (!state) return null;
   // A video started at Go's shared moment, or one going out in a crossfade (Cue, alpha.22): playing on the hall's
   // screens.
@@ -165,7 +167,13 @@ export function playingHolds(
   if (playing.length > 0) return 'sound';
   // A video cued to start at Go, waiting paused at its first frame on the screens: about to play. Said as cued, not as
   // playing (the save-trim review's nit), when nothing else plays.
-  return state.videoCue ? 'cued' : null;
+  if (state.videoCue) return 'cued';
+  // This shared gate has no reliable output-presence facts (it also supplies Edit Video's words). Conservatively
+  // hold while a stage video is chosen and Stage is on: local stage outputs/preview windows may be drawing its
+  // silent loop even with nothing on the audience. Colour, a picture, Standard and Stage off add no hold.
+  if (state.stage?.off !== true && state.stage?.layout?.backgroundMedia?.kind === 'video')
+    return 'stageVideo';
+  return null;
 }
 
 /** Why a save waits at `now` (the engine's clock), in the operator's words; null when it may go on. */
