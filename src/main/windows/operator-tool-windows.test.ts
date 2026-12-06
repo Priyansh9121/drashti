@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { WebContents } from 'electron';
-import { toolCommandAllowed } from '../../shared/tool-windows';
+import { messagePinChange, toolCommandAllowed } from '../../shared/tool-windows';
 
 const fakes = vi.hoisted(() => {
   const windows: FakeWindow[] = [];
@@ -105,5 +105,32 @@ describe('independent operator tool windows', () => {
     expect(toolCommandAllowed('timers', { type: 'showTimer' })).toBe(false);
     expect(toolCommandAllowed('timers', { type: 'hideAudienceTimer' })).toBe(true);
     expect(toolCommandAllowed('messages', 'showMessage')).toBe(false);
+  });
+});
+
+describe('message pin changes stay scoped to one saved message', () => {
+  const media = {
+    kind: 'media' as const,
+    mediaId: 'clip',
+    media: 'video' as const,
+    label: 'Placeholder video',
+  };
+  const message = { id: 'notice', name: 'Placeholder notice' };
+  it('adds/removes just the requested message and leaves nonmessage pins untouched', () => {
+    const added = messagePinChange([media], 'notice', message, true);
+    expect(added).toEqual({
+      ok: true,
+      pins: [media, { kind: 'message', templateId: 'notice', label: message.name }],
+    });
+    if (!added.ok) throw new Error('Not added');
+    expect(added.pins[0]).toBe(media);
+    expect(messagePinChange(added.pins, 'notice', message, false)).toEqual({ ok: true, pins: [media] });
+  });
+  it('refuses an absent/mismatched message and a full bar without changing it', () => {
+    expect(messagePinChange([media], 'notice', null, true).ok).toBe(false);
+    expect(messagePinChange([media], 'other', message, true).ok).toBe(false);
+    const full = Array.from({ length: 8 }, (_, i) => ({ ...media, mediaId: `clip${String(i)}` }));
+    expect(messagePinChange(full, 'notice', message, true).ok).toBe(false);
+    expect(full).toHaveLength(8);
   });
 });

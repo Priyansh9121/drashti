@@ -76,6 +76,10 @@ describe('alpha.24 explicit window/channel policy', () => {
     expect(ipcChannelAllowed('tools', IPC.tools.open)).toBe(false);
     expect(ipcChannelAllowed('index', IPC.tools.open)).toBe(true);
     expect(ipcChannelAllowed('index', IPC.tools.command)).toBe(false);
+    expect(ipcChannelAllowed('tools', IPC.tools.pinMessage)).toBe(true);
+    expect(ipcChannelAllowed('index', IPC.tools.pinMessage)).toBe(false);
+    expect(ipcChannelAllowed('tools', IPC.tools.calendar)).toBe(true);
+    expect(ipcChannelAllowed('index', IPC.tools.calendar)).toBe(false);
     for (const channel of [
       IPC.engine.command,
       IPC.media.remove,

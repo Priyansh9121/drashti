@@ -1,7 +1,7 @@
 // First, before any other module's own code: a packaged Drashti refuses unsafe Chromium switches.
 import './launch-guard';
 import { OperatorToolWindows } from './windows/operator-tool-windows';
-import { isToolWindowKind } from '../shared/tool-windows';
+import { isToolWindowKind, messagePinChange } from '../shared/tool-windows';
 import { droppedPdf } from './sabha-flow/dropped-pdf';
 import { ONLY_A_PDF } from '../shared/sabha-flow-drop';
 import { editPlan } from './convert/edit-plan';
@@ -4220,7 +4220,11 @@ function start(): void {
   const sendToOperator = <C extends EventChannel>(channel: C, payload: EventContract[C]) => {
     // Every notice in the log (alpha.21, logs (a)), its names in quotes blanked.
     if (channel === IPC.app.notice) commandLog.notice((payload as EventContract[typeof IPC.app.notice]).text);
-    if (channel === IPC.library.changed || channel === IPC.app.modeChanged)
+    if (
+      channel === IPC.library.changed ||
+      channel === IPC.app.modeChanged ||
+      channel === IPC.quickBar.changed
+    )
       toolWindows?.send(channel, payload);
     const delivered = sendToPage(operatorWindow, channel, payload);
     // A failure notice the operator was given may leave an automatic report: its text is classified here, never kept.
@@ -6513,6 +6517,14 @@ function start(): void {
       return { ok: false as const, message: 'This window cannot open that tool.' };
     toolWindows?.open(kind);
     return { ok: true as const };
+  });
+  handle(IPC.tools.calendar, (event) => {
+    if (!toolWindows?.isPage(event.sender, 'timers') || !pageAlive(operatorWindow)) return false;
+    sendToPage(operatorWindow, IPC.tools.openCalendar, null);
+    if (operatorWindow.isMinimized()) operatorWindow.restore();
+    operatorWindow.show();
+    operatorWindow.focus();
+    return true;
   });
   handle(IPC.tools.command, (event, command, seen) =>
     runEngineCommand(
@@ -10351,6 +10363,15 @@ function start(): void {
     return { ok: true as const, pins: quickPins };
   };
   quickBarNow = { view: () => quickPins, set: setQuickPins };
+  handle(IPC.tools.pinMessage, (event, templateId, on) => {
+    if (!toolWindows?.isPage(event.sender, 'messages') || simpleNow())
+      return { ok: false as const, message: 'Only the Messages window in Pro Mode can pin messages here.' };
+    const id = idSchema.safeParse(templateId);
+    if (!id.success || typeof on !== 'boolean')
+      return { ok: false as const, message: 'That message cannot be pinned.' };
+    const result = messagePinChange(quickPins, id.data, messageTemplates.get(id.data), on);
+    return result.ok ? setQuickPins(result.pins) : result;
+  });
   handle(IPC.quickBar.view, () => quickPins);
   handle(IPC.quickBar.set, (e, pins) => {
     if (!fromOperator(e))

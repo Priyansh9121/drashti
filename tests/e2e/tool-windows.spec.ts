@@ -25,7 +25,26 @@ test('Messages and Timers open independent reusable windows sharing the show and
         ),
       )
       .toContain('Placeholder welcome');
+    await message.getByTestId('message-pin').click();
+    await expect
+      .poll(() =>
+        win.evaluate(async () =>
+          (await (globalThis as PageGlobals).drashti.quickBar.view()).some(
+            (pin) => pin.kind === 'message' && pin.label === 'Placeholder notice',
+          ),
+        ),
+      )
+      .toBe(true);
     const timers = await openToolWindow(app, win, 'timers');
+    const wrongTool = await timers.evaluate(async () => {
+      const d = (globalThis as PageGlobals).drashti;
+      const template = (await d.messages.list()).find((item) => item.name === 'Placeholder notice');
+      if (!template) throw new Error('No saved message');
+      return d.tools.pinMessage(template.id, false);
+    });
+    expect(wrongTool.ok).toBe(false);
+    expect(await messages.evaluate(() => (globalThis as PageGlobals).drashti.tools.calendar())).toBe(false);
+
     await timers.getByRole('button', { name: 'New timer', exact: true }).click();
     await timers.getByRole('textbox', { name: 'Timer name', exact: true }).fill('Placeholder audience timer');
     await timers.getByTestId('timer-form').getByRole('button', { name: 'Save', exact: true }).click();
@@ -45,6 +64,9 @@ test('Messages and Timers open independent reusable windows sharing the show and
         }),
       )
       .toBe(true);
+    await timers.getByTestId('open-calendar').click();
+    await expect(win.getByTestId('calendar-dialog')).toBeVisible();
+    await win.getByRole('button', { name: 'Close the calendar', exact: true }).click();
     const count = app.windows().length;
     await win.getByTestId('tool-rail-messages').click();
     await expect.poll(() => app.windows().length).toBe(count);

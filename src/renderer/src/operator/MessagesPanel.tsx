@@ -1,3 +1,4 @@
+import { pinToolMessage } from './tool-windows';
 import { useEffect, useState } from 'react';
 import { CALENDAR_LANG_NAMES, CALENDAR_LANGS } from '../../../shared/calendar';
 import type { MessageItem } from '../../../shared/engine/state';
@@ -226,13 +227,15 @@ function TemplateRow({
       <div className="flex items-center gap-2">
         <Truncate text={t.name} className="flex-1 text-sm font-medium" />
         {shown && <Badge tone="live">On the screens</Badge>}
-        {!operateOnly && !standalone && (
+        {!operateOnly && (
           <IconButton
             icon={pinned ? PinOff : Pin}
             size="sm"
             label={pinned ? `Unpin “${t.name}” from the quick bar` : `Pin “${t.name}” to the quick bar`}
             data-testid="message-pin"
-            onClick={() => void (pinned ? unpin(pinKey(pin)) : pinIt(pin))}
+            onClick={() =>
+              void (standalone ? pinToolMessage(t.id, !pinned) : pinned ? unpin(pinKey(pin)) : pinIt(pin))
+            }
           />
         )}
       </div>

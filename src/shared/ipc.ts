@@ -251,7 +251,13 @@ import type {
  * the preload script and the main process both import them from here.
  */
 export const IPC = {
-  tools: { open: 'tools:open', command: 'tools:command' },
+  tools: {
+    open: 'tools:open',
+    command: 'tools:command',
+    pinMessage: 'tools:pin-message',
+    calendar: 'tools:calendar',
+    openCalendar: 'tools:open-calendar',
+  },
   app: {
     getInfo: 'app:get-info',
     /** main -> operator: Edit > Undo was chosen (the page decides what to undo). */
@@ -1567,6 +1573,8 @@ export const IPC = {
 
 /** Request/response channels: arguments and result for each. */
 export interface InvokeContract {
+  [IPC.tools.pinMessage]: { args: [templateId: string, on: boolean]; result: QuickBarResult };
+  [IPC.tools.calendar]: { args: []; result: boolean };
   [IPC.tools.open]: {
     args: [kind: 'messages' | 'timers'];
     result: { ok: true } | { ok: false; message: string };
@@ -2300,6 +2308,7 @@ export interface InvokeContract {
 
 /** main -> renderer event channels and their payloads. */
 export interface EventContract {
+  [IPC.tools.openCalendar]: null;
   [IPC.osc.changed]: OscStatus;
   [IPC.appearance.changed]: AppearanceNow;
   [IPC.appearance.open]: { at: number };

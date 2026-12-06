@@ -1,3 +1,4 @@
+import { openToolCalendar } from './tool-windows';
 import { useState } from 'react';
 import type { TimerState } from '../../../shared/timers';
 import { TIMER_KIND_NAMES } from '../../../shared/timers';
@@ -207,19 +208,18 @@ export function TimersPanel({ standalone = false }: { standalone?: boolean } = {
       actions={
         operateOnly ? undefined : (
           <>
-            {!standalone && (
-              <Button
-                variant="ghost"
-                size="sm"
-                icon={CalendarDays}
-                data-testid="open-calendar"
-                onClick={() => {
-                  openCalendar();
-                }}
-              >
-                Calendar
-              </Button>
-            )}
+            <Button
+              variant="ghost"
+              size="sm"
+              icon={CalendarDays}
+              data-testid="open-calendar"
+              onClick={() => {
+                if (standalone) void openToolCalendar();
+                else openCalendar();
+              }}
+            >
+              Calendar
+            </Button>
             <Button variant="ghost" size="sm" icon={Plus} onClick={() => setEditing('new')}>
               New timer
             </Button>

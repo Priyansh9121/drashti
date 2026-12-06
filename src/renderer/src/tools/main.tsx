@@ -1,3 +1,5 @@
+import { connectQuickBar } from '../quick-bar/quick-bar-store';
+import { reportRenderError } from '../ui/render-errors';
 import { ManualDialog } from '../help/ManualDialog';
 import { StrictMode, useEffect, useState } from 'react';
 import { createRoot } from 'react-dom/client';
@@ -26,6 +28,7 @@ function ToolWindow() {
   useEffect(() => {
     connectEngine();
     connectMode();
+    connectQuickBar();
     void window.drashti.app.getInfo().then((info) => setPlatform(info.platform));
   }, []);
   return (
@@ -46,7 +49,13 @@ function ToolWindow() {
     </OperateOnly.Provider>
   );
 }
-createRoot(root).render(
+const report = (error: Parameters<typeof window.drashti.app.renderError>[0]) =>
+  window.drashti.app.renderError(error);
+const label = kind === 'messages' ? 'Messages window' : 'Timers window';
+createRoot(root, {
+  onUncaughtError: reportRenderError(label, 'uncaught', report),
+  onCaughtError: reportRenderError(label, 'caught', report),
+}).render(
   <StrictMode>
     <WindowBoundary reloadLabel="Reload this tool">
       <ToolWindow />
