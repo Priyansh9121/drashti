@@ -4,6 +4,7 @@ import { fileMenuEntries } from '../files/file-menu';
 import type { MediaSummary, PlaylistItemInfo } from '../../../shared/playlists';
 import {
   addCombineToMenu,
+  acceptsCombinedVideo,
   closeCombineVideos,
   combineItems,
   combineJobWords,
@@ -112,6 +113,9 @@ describe('Combine videos… in Media’s right-click menu', () => {
         imported: false,
         template: false,
       };
+      expect(acceptsCombinedVideo(node)).toBe(true);
+      expect(acceptsCombinedVideo({ ...node, kind: 'smart' })).toBe(true);
+      expect(acceptsCombinedVideo({ ...node, kind: 'repeat' })).toBe(false);
       const choose = () =>
         fileMenuEntries(target('a'), 'darwin', { simple: false })
           .find((entry) => entry.label === 'Combine videos…')

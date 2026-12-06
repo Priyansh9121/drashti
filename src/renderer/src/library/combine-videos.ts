@@ -1,5 +1,5 @@
 import { create } from 'zustand';
-import type { MediaSummary, PlaylistItemInfo } from '../../../shared/playlists';
+import type { MediaSummary, PlaylistItemInfo, PlaylistNode } from '../../../shared/playlists';
 import { exportedNotice, type ExportFileResult } from '../../../shared/export-file';
 import {
   COMBINE_MOST,
@@ -118,6 +118,13 @@ export function combineDestination(into: CombineInto | null, playlistId: string)
   return { playlistId, itemIds: into?.playlistId === playlistId ? [...into.itemIds] : [] };
 }
 
+/** Repeat Slides takes pictures and slides, never videos. */
+export function acceptsCombinedVideo(
+  playlist: Pick<PlaylistNode, 'isFolder' | 'template' | 'kind'>,
+): boolean {
+  return !playlist.isFolder && !playlist.template && playlist.kind !== 'repeat';
+}
+
 export function addCombineToMenu(): () => void {
   return addFileMenuItems((target) => {
     if (target.place === 'playlist') {
@@ -128,7 +135,7 @@ export function addCombineToMenu(): () => void {
     return combineItems(target, media, marked, (videos, left) => {
       const { openId, tree, view } = usePlaylists.getState();
       const playlist =
-        view === 'playlists' ? tree.find((p) => p.id === openId && !p.isFolder && !p.template) : undefined;
+        view === 'playlists' ? tree.find((p) => p.id === openId && acceptsCombinedVideo(p)) : undefined;
       useCombineVideos.setState({
         videos,
         left,

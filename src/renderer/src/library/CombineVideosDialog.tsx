@@ -14,6 +14,7 @@ import { Checkbox } from '../ui/Toggle';
 import { Truncate } from '../ui/Truncate';
 import {
   addCombineToMenu,
+  acceptsCombinedVideo,
   closeCombineVideos,
   combineJobWords,
   combineDestination,
@@ -62,7 +63,7 @@ function Combine({
 }) {
   const [order, setOrder] = useState(initial);
   const playlists = usePlaylists((s) => s.tree);
-  const destinations = playlists.filter((p) => !p.isFolder && !p.template);
+  const destinations = playlists.filter(acceptsCombinedVideo);
   const [playlistId, setPlaylistId] = useState(into?.playlistId ?? '');
   const destination = destinations.some((p) => p.id === playlistId)
     ? combineDestination(into, playlistId)
