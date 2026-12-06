@@ -832,10 +832,16 @@ function importDestination(playlistId: string, at: number | null, header: string
 }
 
 export function openImportDestination(): ImportDestination | null {
-  const { openId } = usePlaylists.getState();
-  if (openId === null) return null;
-  const { at, header } = addingAt();
-  return importDestination(openId, at, header);
+  const { openId, selectedNodeId, tree } = usePlaylists.getState();
+  if (openId !== null) {
+    const { at, header } = addingAt();
+    return importDestination(openId, at, header);
+  }
+  const selected = tree.find((node) => node.id === selectedNodeId && !node.template);
+  if (!selected) return null;
+  return selected.isFolder
+    ? libraryFolderDestination(selected.id)
+    : importDestination(selected.id, null, null);
 }
 
 /** Add files to their drop position, or at the end when none was specified. */

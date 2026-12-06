@@ -3,7 +3,12 @@ import { NO_COUNTS, emptyTotals } from '../../../shared/import';
 import type { NewItem, PlaylistNode } from '../../../shared/playlists';
 import { undoRemoval, useUndo } from '../library/undo';
 import { useMode } from '../operator/mode-store';
-import { addToLibraryFolder, importIntoLibraryFolder, usePlaylists } from './playlist-store';
+import {
+  addToLibraryFolder,
+  importIntoLibraryFolder,
+  openImportDestination,
+  usePlaylists,
+} from './playlist-store';
 
 const node = (id: string, isFolder: boolean): PlaylistNode => ({
   id,
@@ -117,5 +122,25 @@ describe('a folder destination captured by drops and imports', () => {
     expect(usePlaylists.getState().problem).toBe('That folder no longer exists.');
     expect(useUndo.getState().stack).toEqual([]);
     expect(usePlaylists.getState().openId).toBeNull();
+  });
+});
+
+describe('implicit import destination', () => {
+  it('captures the selected folder without asking for another one', async () => {
+    const destination = openImportDestination();
+    expect(destination).not.toBeNull();
+    usePlaylists.setState({ selectedNodeId: 'elsewhere' });
+    await destination?.(made);
+    expect(addToFolder).toHaveBeenCalledExactlyOnceWith('folder', made);
+  });
+
+  it('does not choose an absent or template destination', () => {
+    usePlaylists.setState({ selectedNodeId: 'missing' });
+    expect(openImportDestination()).toBeNull();
+    usePlaylists.setState({
+      selectedNodeId: 'template',
+      tree: [{ ...node('template', true), template: true }],
+    });
+    expect(openImportDestination()).toBeNull();
   });
 });
