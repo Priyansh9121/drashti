@@ -546,6 +546,11 @@ export class MediaStore {
         await mkdir(join(this.dir, hashed.sha256.slice(0, 2)), { recursive: true });
         // A copy-on-write clone where the disk supports it (APFS), else a normal copy.
         await copyFile(await folderReadPath({ path, folderRoot }), partial, constants.COPYFILE_FICLONE);
+        // The source may change after hashing, even without changing length. Verify the actual unpublished copy
+        // before it takes the earlier digest's name. Already stored duplicates do not copy or read again here.
+        const copied = await sha256File(partial, signal);
+        if (copied.sha256 !== hashed.sha256 || copied.bytes !== hashed.bytes)
+          throw new Error('The file changed while it was being copied: import it again.');
         await rename(partial, target);
       } catch (error) {
         await rm(partial, { force: true }).catch(() => undefined);
