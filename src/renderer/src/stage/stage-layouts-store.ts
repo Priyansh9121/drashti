@@ -396,7 +396,8 @@ export async function chooseStageLayout(id: string | null): Promise<string | nul
 /** Bind a newly created timer only to the draft/box that requested it, without showing it to the audience. */
 export function bindStageTimerToBox(layoutId: string | null, boxId: string, timerId: string): boolean {
   const draft = useStageLayouts.getState().editing;
-  if (!draft || draft.id !== layoutId || !draft.boxes.some((box) => box.id === boxId && box.kind === 'timer'))
+  if (!draft) return false;
+  if (draft.id !== layoutId || !draft.boxes.some((box) => box.id === boxId && box.kind === 'timer'))
     return false;
   change(
     (editing) => ({
