@@ -313,6 +313,8 @@ export function startPlayback(v: HTMLMediaElement, options: PlaybackOptions): Pl
       settleFrom = performance.now();
     }
     seekFrom = 0;
+    // A newer jump received while this seek was landing is checked now, without waiting for the interval.
+    if (sent) check();
   };
   // Two of its latest landings past LANDING_ALONE_MOST together have shown this computer's jumps take so long (U15).
   let slowJumps = false;
