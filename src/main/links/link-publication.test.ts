@@ -225,7 +225,8 @@ describe('exclusive link download publication', () => {
     symlinkSync(t.root, alias, process.platform === 'win32' ? 'junction' : 'dir');
     const wrong = join(other, 'Saved.mp3');
     writeFileSync(wrong, 'operator unrelated file');
-    let asked = 0;
+    let asked = 0,
+      rebound = false;
     const marked: string[] = [];
     try {
       await expect(
@@ -236,6 +237,7 @@ describe('exclusive link download publication', () => {
               // Remove only the fixture-owned link, never recursively traverse its target.
               unlinkSync(alias);
               symlinkSync(other, alias, process.platform === 'win32' ? 'junction' : 'dir');
+              rebound = true;
             }
             return enough();
           },
@@ -245,6 +247,7 @@ describe('exclusive link download publication', () => {
           },
         }),
       ).rejects.toBeInstanceOf(PublicationFailure);
+      expect(rebound).toBe(true);
       expect(marked).toEqual([t.target]);
       expect(readFileSync(wrong, 'utf8')).toBe('operator unrelated file');
       expect(readFileSync(t.source)).toEqual(t.content);
