@@ -1,5 +1,6 @@
 import type { CaptionCorrection, CaptionReview } from './caption-coordinator';
 import type { SaveVideoEdit, VideoEditResult, VideoEditSnapshot } from './video-edit';
+import type { WirelessCamerasApi } from './wireless-camera-api';
 
 import type {
   ClipExportRequest,
@@ -1126,6 +1127,7 @@ export interface DrashtiBridge {
     /** The operator window: the camera names it sees, for a phone naming an input (Session 54). */
     cameras(names: string[]): Promise<null>;
   };
+  wirelessCameras: WirelessCamerasApi;
   /** Picture in picture (Session 50): where a new box goes and how it looks, as the library remembers. */
   pip: {
     place(): Promise<PipPlace>;

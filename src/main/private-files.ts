@@ -36,6 +36,7 @@ export const PRIVATE_FILES: readonly (readonly [kind: string, parts: readonly st
   ['a node’s pairing with Main', ['node.json']],
   ['a node’s last picture', ['node-show.json']],
   ['the stream keys', ['stream-keys.json']],
+  ['the wireless camera certificate', ['camera-tls.json']],
   ['events out’s addresses', ['events-out.json']],
   ['YouTube’s sign-in', ['youtube-sign-in.json']],
   ['automatic error reports', ['automatic-error-reports', 'state.json']],

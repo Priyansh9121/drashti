@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { describe, expect, it, vi } from 'vitest';
 import { CAMERA_ICE_MAX, CAMERA_RECEIVERS_MAX, type CameraPhoneMessage } from '../../shared/wireless-camera';
-import { CameraSignalQueue, type CameraQueueClock } from '../../renderer/src/wireless-camera/signal-queue';
+import { CameraSignalQueue, type CameraQueueClock } from '../../renderer/src/render/camera-signal-queue';
 import { CameraSignalingHub } from './signaling-hub';
 
 class Clock {

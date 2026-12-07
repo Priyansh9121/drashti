@@ -18,6 +18,7 @@ import {
 import type { CameraSystem } from './camera';
 import { readVideoInputsKept, writeVideoInputs } from './video-inputs-file';
 import { cleanRenameName } from '../../shared/rename-name';
+import { wirelessCameraId } from '../../shared/wireless-camera';
 
 /*
  * Video inputs as the main process keeps them (Session 50): this computer's list (named in Pro Mode's Media, kept
@@ -200,6 +201,25 @@ export class VideoInputsService {
   /** Add a Video Input…: one of this computer's cameras or capture inputs, named. */
   add(raw: unknown): VideoInputResult {
     const parsed = fieldsSchema.safeParse(raw);
+    if (!parsed.success || parsed.data.device.startsWith('drashti-camera:'))
+      return { ok: false, message: CANNOT_KEEP };
+    return this.addKept(parsed.data);
+  }
+
+  /** Only the Main-owned secure camera service creates UUID capture keys; ordinary IPC/network fields cannot. */
+  addWireless(raw: unknown): VideoInputResult {
+    const parsed = fieldsSchema.safeParse(raw);
+    if (
+      !parsed.success ||
+      !wirelessCameraId(parsed.data.device) ||
+      this.inputs.some((input) => input.device === parsed.data.device)
+    )
+      return { ok: false, message: CANNOT_KEEP };
+    return this.addKept(parsed.data);
+  }
+
+  private addKept(raw: unknown): VideoInputResult {
+    const parsed = fieldsSchema.safeParse(raw);
     if (!parsed.success) return { ok: false, message: CANNOT_KEEP };
     const checked = this.check(parsed.data, null);
     if (typeof checked === 'string') return { ok: false, message: checked };
@@ -227,6 +247,11 @@ export class VideoInputsService {
     if (!parsed.success) return { ok: false, message: CANNOT_KEEP };
     const checked = this.check({ ...was, ...defined(parsed.data) }, was.id);
     if (typeof checked === 'string') return { ok: false, message: checked };
+    if (
+      checked.device !== was.device &&
+      (checked.device.startsWith('drashti-camera:') || was.device.startsWith('drashti-camera:'))
+    )
+      return { ok: false, message: CANNOT_KEEP };
     const input: VideoInput = { id: was.id, ...checked };
     const kept = this.keep(
       this.inputs.map((i) => (i.id === was.id ? input : i)),

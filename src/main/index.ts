@@ -189,6 +189,7 @@ import {
   hearHandled,
   lockChannels,
   refusalFor,
+  refusedLater,
   setGiveWay,
   tellRequests,
 } from './ipc/handle';
@@ -443,6 +444,11 @@ import { applyCaptureRules } from './stream/capture-rules';
 import { PipPlaces } from './pip/pip-places';
 import { VideoInputsService } from './video-inputs/video-inputs-service';
 import { electronCamera } from './video-inputs/electron-camera';
+import { WirelessCamerasService } from './wireless-camera/camera-service';
+import { CameraTlsStore } from './wireless-camera/tls-config';
+import { pickCameraTls } from './wireless-camera/tls-picker';
+import { CameraReceiverOwners } from './wireless-camera/receiver-owners';
+import { registerCameraIpc } from './wireless-camera/ipc';
 import { ZoomWindow } from './stream/zoom-window';
 import { videoOutSender } from './video-out/sender';
 import { spawnVideoOutWorker, videoOutChannel } from './video-out/spawn';
@@ -2170,6 +2176,7 @@ function start(): void {
   let calendarService: CalendarService | null = null;
   /** This computer's video inputs (Session 50; made just below, with the engine). */
   let videoInputs: VideoInputsService | null = null;
+  let wirelessCameras: WirelessCamerasService | null = null;
   /** Their list changed (Session 51): playlist items and what comes next may name one that is or is not here now. */
   let inputsChanged = (): void => undefined;
   /**
@@ -2407,6 +2414,7 @@ function start(): void {
       sendToPage(operatorWindow, IPC.videoInputs.changed, view);
       // The slide editor's own window names them for a slide's background (Session 55, Part 17a).
       slideEditor?.send(IPC.videoInputs.changed, view);
+      wirelessCameras?.syncInputs();
       inputsChanged();
       // A phone naming or putting up an input reads them again (Session 54).
       net.hint('setup');
@@ -2422,6 +2430,42 @@ function start(): void {
     },
   });
   videoInputs = inputs;
+  const cameras = new WirelessCamerasService({
+    store: new CameraTlsStore(join(app.getPath('userData'), 'camera-tls.json'), safeStorage, noSafeStorage),
+    inputs: { view: () => inputs.view(), add: (fields) => inputs.addWireless(fields) },
+    webDir: join(__dirname, '../renderer'),
+    pick: (origin, allowed) =>
+      pickCameraTls(
+        origin,
+        async (kind) => {
+          if (!allowed() || !operatorWindow || operatorWindow.isDestroyed()) return null;
+          const chosen = await dialog.showOpenDialog(operatorWindow, {
+            title:
+              kind === 'certificate'
+                ? 'Choose the camera server certificate chain'
+                : 'Choose its matching private key',
+            buttonLabel: 'Choose',
+            properties: ['openFile'],
+            filters: [
+              {
+                name: kind === 'certificate' ? 'PEM certificates' : 'PEM private key',
+                extensions: ['pem', 'crt', 'key'],
+              },
+            ],
+          });
+          return allowed() && !chosen.canceled ? (chosen.filePaths[0] ?? null) : null;
+        },
+        allowed,
+      ),
+  });
+  wirelessCameras = cameras;
+  const offCameraAccess = onAccessChange(() => {
+    if (!isLetIn()) void cameras.stop();
+  });
+  stops.add('wireless cameras', () => {
+    offCameraAccess();
+    cameras.close();
+  });
   /** The chosen video input (Session 55) to every stage screen, through the engine's state. */
   function showStageInput(): void {
     const chosen = videoInputs?.chosen() ?? null;
@@ -5085,6 +5129,7 @@ function start(): void {
       if (next === 'simple') simplePlaylist.adopt();
       rebuildMenu();
       if (next === 'simple') {
+        cameras.cancelPairings();
         closeStudio();
         closeStagePreview();
       }
@@ -10013,6 +10058,20 @@ function start(): void {
   const livePage = (e: IpcMainInvokeEvent) => ({
     preview: isStagePreview(e.sender.id),
     screen: screenPage(e),
+  });
+  const cameraOwners = new CameraReceiverOwners({
+    service: cameras,
+    allowed: (e) =>
+      liveAnswer('list', livePage(e)) === 'yes' &&
+      !accessShut() &&
+      refusedLater(IPC.wirelessCameras.attach, e) === null,
+    status: (contents, status) => contents.send(IPC.wirelessCameras.changed, status),
+    receiver: (contents, event) => contents.send(IPC.wirelessCameras.receiver, event),
+  });
+  registerCameraIpc({
+    service: cameras,
+    owners: cameraOwners,
+    operator: (e) => fromOperator(e) && mode === 'pro',
   });
   // ---- video inputs (Session 50) ----------------------------------------------------------
   // Naming them: the operator window, Pro Mode (Simple Mode locks these channels).

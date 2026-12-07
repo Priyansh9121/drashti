@@ -1,6 +1,7 @@
 import { createHash, randomBytes, randomUUID, timingSafeEqual } from 'node:crypto';
 import {
   acceptsCameraSignal,
+  cameraIdSchema,
   CAMERA_ICE_MAX,
   CAMERA_INPUTS_MAX,
   CAMERA_INVITATION_MS,
@@ -100,6 +101,44 @@ export class CameraSignalingHub {
     }));
   }
 
+  /** Main restores its own named input keys. This creates no invitation, credential or camera permission. */
+  restore(inputs: readonly { id: string; name: string }[]): boolean {
+    if (inputs.length > CAMERA_INPUTS_MAX) return false;
+    const checked: { id: string; name: string }[] = [];
+    for (const input of inputs) {
+      const id = cameraIdSchema.safeParse(input.id);
+      const name = videoInputNameSchema.safeParse(input.name);
+      if (
+        !id.success ||
+        !name.success ||
+        checked.some((other) => other.id === id.data || sameInputName(other.name, name.data))
+      )
+        return false;
+      checked.push({ id: id.data, name: name.data });
+    }
+    const ids = new Set(checked.map((input) => input.id));
+    for (const camera of [...this.cameras.values()]) {
+      if (ids.has(camera.id)) continue;
+      this.cameras.delete(camera.id);
+      this.disconnectCamera(camera);
+    }
+    for (const input of checked) {
+      const camera = this.cameras.get(input.id);
+      if (camera) camera.name = input.name;
+      else
+        this.cameras.set(input.id, {
+          ...input,
+          invitation: null,
+          credential: null,
+          phone: null,
+          ready: false,
+          receivers: new Map(),
+        });
+    }
+    this.changed(this.view());
+    return true;
+  }
+
   invite(name: string): CameraInvitation | null {
     const parsed = videoInputNameSchema.safeParse(name);
     if (
@@ -119,6 +158,14 @@ export class CameraSignalingHub {
     };
     this.cameras.set(camera.id, camera);
     return this.newInvitation(camera);
+  }
+
+  /** Closing a pairing card revokes its unused invitation, while an admitted phone keeps its capture. */
+  cancelInvitation(cameraId: string): void {
+    const camera = this.cameras.get(cameraId);
+    if (!camera?.invitation) return;
+    camera.invitation = null;
+    this.changed(this.view());
   }
 
   /** A fresh invitation revokes the old phone and every old in-flight signaling operation synchronously. */

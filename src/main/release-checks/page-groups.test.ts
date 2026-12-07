@@ -100,6 +100,7 @@ describe('a narrower bridge (ARCH-7)', () => {
     // no microphone listed, no Cue readiness from it).
     expect(pageOf('file:///x/out/renderer/stream-sound.html')).toBe('stream-sound');
     expect(pageOf('file:///x/out/renderer/remote.html')).toBeNull();
+    expect(pageOf('file:///x/out/renderer/camera.html')).toBeNull();
     expect(pageOf('about:blank')).toBeNull();
     expect(pageOf('not an address')).toBeNull();
     const everything = { app: 1, engine: 2, node: 3, sharpen: 4, library: 5 };

@@ -3,7 +3,8 @@ import { z } from 'zod';
 /** Bounded signaling only; authentication and device identity come from the paired transport, never this payload. */
 export const CAMERA_SIGNAL_MAX_BYTES = 72 * 1024;
 export const CAMERA_ICE_MAX = 64;
-const sessionId = z.uuid();
+export const cameraIdSchema = z.uuid();
+const sessionId = cameraIdSchema;
 const sdp = z
   .string()
   .min(1)

@@ -4,23 +4,14 @@ import {
   readCameraPhoneMessage,
   type CameraPhoneMessage,
 } from '../../../shared/wireless-camera';
+import { cameraControlClock, type CameraControlClock } from '../../../shared/camera-control-clock';
 
 type Message = Exclude<CameraPhoneMessage, { type: 'join' | 'resume' }>;
 interface Item {
   message: Message;
   bytes: number;
 }
-export interface CameraQueueClock {
-  now(): number;
-  schedule(ms: number, run: () => void): () => void;
-}
-const browser: CameraQueueClock = {
-  now: () => performance.now(),
-  schedule: (ms, run) => {
-    const timer = setTimeout(run, ms);
-    return () => clearTimeout(timer);
-  },
-};
+export type CameraQueueClock = CameraControlClock;
 const RATE = 32;
 const BURST = 48;
 const MAX_ITEMS = CAMERA_RECEIVERS_MAX * (CAMERA_ICE_MAX + 2) + 8;
@@ -42,7 +33,7 @@ export class CameraSignalQueue {
   constructor(
     private readonly send: (message: Message) => boolean,
     private readonly failed: () => void,
-    private readonly clock: CameraQueueClock = browser,
+    private readonly clock: CameraQueueClock = cameraControlClock,
   ) {
     this.at = clock.now();
   }

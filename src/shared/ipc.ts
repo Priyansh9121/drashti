@@ -1,5 +1,13 @@
 import type { CaptionCorrection, CaptionReview } from './caption-coordinator';
 import type { SaveVideoEdit, VideoEditResult, VideoEditSnapshot } from './video-edit';
+import type {
+  WirelessCameraConfigView,
+  WirelessCameraPairingResult,
+  WirelessCameraReceiverEvent,
+  WirelessCameraReceiverResult,
+  WirelessCamerasResult,
+  WirelessCamerasStatus,
+} from './wireless-camera-api';
 import type { SimpleFeature, SimpleFeatureResult } from './simple-features';
 
 import type {
@@ -223,7 +231,7 @@ import type {
   ReportRow,
   ReportStateView,
 } from './report';
-import type { PipPlace } from './engine/state';
+import type { LiveFit, PipPlace } from './engine/state';
 import type { FrameGrid } from './video-cue';
 import type {
   EvenResult,
@@ -1306,6 +1314,24 @@ export const IPC = {
     /** main -> operator: it stopped, or came back. */
     statusChanged: 'videoinput:status-changed',
   },
+  /** Dedicated trusted-origin browser cameras: private setup in Pro Mode, scoped receiver leases on actual screens. */
+  wirelessCameras: {
+    status: 'wireless-camera:status',
+    readConfig: 'wireless-camera:read-config',
+    configure: 'wireless-camera:configure',
+    setOn: 'wireless-camera:set-on',
+    forget: 'wireless-camera:forget',
+    create: 'wireless-camera:create',
+    pair: 'wireless-camera:pair',
+    cancelPairing: 'wireless-camera:cancel-pairing',
+    disconnect: 'wireless-camera:disconnect',
+    attach: 'wireless-camera:attach',
+    signal: 'wireless-camera:signal',
+    playing: 'wireless-camera:playing',
+    release: 'wireless-camera:release',
+    changed: 'wireless-camera:changed',
+    receiver: 'wireless-camera:receiver',
+  },
   /** Picture in picture (Session 50): where the box goes and how it looks, remembered in the library. */
   pip: {
     place: 'pip:place',
@@ -2239,6 +2265,19 @@ export interface InvokeContract {
   [IPC.videoInputs.report]: { args: [report: VideoInputReport]; result: null };
   [IPC.videoInputs.status]: { args: []; result: VideoInputStatus };
   [IPC.videoInputs.cameras]: { args: [names: string[]]; result: null };
+  [IPC.wirelessCameras.status]: { args: []; result: WirelessCamerasStatus };
+  [IPC.wirelessCameras.readConfig]: { args: []; result: WirelessCameraConfigView };
+  [IPC.wirelessCameras.configure]: { args: [origin: string]; result: WirelessCamerasResult };
+  [IPC.wirelessCameras.setOn]: { args: [on: boolean]; result: WirelessCamerasResult };
+  [IPC.wirelessCameras.forget]: { args: []; result: WirelessCamerasResult };
+  [IPC.wirelessCameras.create]: { args: [name: string, fit: LiveFit]; result: WirelessCameraPairingResult };
+  [IPC.wirelessCameras.pair]: { args: [inputId: string]; result: WirelessCameraPairingResult };
+  [IPC.wirelessCameras.cancelPairing]: { args: [inputId: string]; result: WirelessCamerasResult };
+  [IPC.wirelessCameras.disconnect]: { args: [inputId: string]; result: WirelessCamerasResult };
+  [IPC.wirelessCameras.attach]: { args: [cameraId: string]; result: WirelessCameraReceiverResult };
+  [IPC.wirelessCameras.signal]: { args: [sessionId: string, wire: string]; result: boolean };
+  [IPC.wirelessCameras.playing]: { args: [sessionId: string, on: boolean]; result: null };
+  [IPC.wirelessCameras.release]: { args: [sessionId: string]; result: null };
   [IPC.pip.place]: { args: []; result: PipPlace };
   [IPC.pip.savePlace]: { args: [place: PipPlace]; result: PipSettingsResult };
   [IPC.zoom.open]: { args: []; result: null };
@@ -2407,6 +2446,8 @@ export interface EventContract {
   [IPC.stream.context]: ProgramContext;
   [IPC.videoInputs.changed]: VideoInputsView;
   [IPC.videoInputs.statusChanged]: VideoInputStatus;
+  [IPC.wirelessCameras.changed]: WirelessCamerasStatus;
+  [IPC.wirelessCameras.receiver]: WirelessCameraReceiverEvent;
   [IPC.screenSwitches.changed]: ScreenSwitches;
   [IPC.screenSwitches.covered]: { covered: boolean };
   [IPC.screenSwitches.answered]: { yes: boolean };
