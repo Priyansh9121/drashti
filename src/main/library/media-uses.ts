@@ -43,6 +43,7 @@ export const MEDIA_NAMED_SQL = `WITH candidates(id) AS MATERIALIZED (SELECT valu
               UNION ALL SELECT editor_master FROM presentations
               UNION ALL SELECT definition FROM props
               UNION ALL SELECT definition FROM themes
+              UNION ALL SELECT definition FROM stage_layouts
               UNION ALL SELECT actions FROM macros
               UNION ALL SELECT value FROM app_meta WHERE key LIKE 'setting.%'
             ),

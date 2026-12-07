@@ -32,6 +32,25 @@ const layout = (boxes: StageLayout['boxes']): StageLayout => ({
   boxes,
 });
 
+it('keeps old colour-only layouts as written and accepts only bounded library image/video background references', () => {
+  const old = { background: '#123456', boxes: [] };
+  expect(stageLayoutDefinitionSchema.parse(old)).toEqual(old);
+  for (const kind of ['image', 'video'])
+    expect(
+      stageLayoutDefinitionSchema.parse({
+        ...old,
+        backgroundMedia: { mediaId: 'placeholder-media', kind, fit: 'fill' },
+      }).backgroundMedia,
+    ).toEqual({ mediaId: 'placeholder-media', kind, fit: 'fill' });
+  for (const backgroundMedia of [
+    { mediaId: '../outside', kind: 'image', fit: 'fit' },
+    { mediaId: 'placeholder', kind: 'audio', fit: 'fit' },
+    { mediaId: 'placeholder', kind: 'video', fit: 'stretch' },
+    { mediaId: 'placeholder', kind: 'image', fit: 'fit', src: 'file:///outside.png' },
+  ])
+    expect(stageLayoutDefinitionSchema.safeParse({ ...old, backgroundMedia }).success).toBe(false);
+});
+
 describe('the audience picture box', () => {
   it('is a kind of box of its own, made 16:9 in the middle of the canvas, with no label', () => {
     expect(STAGE_BOX_KINDS).toContain('audience');

@@ -35,4 +35,10 @@ describe('where deleted media is used, as the question says it', () => {
       usageLines({ ...NOT_USED, wallpapers: { names: ['Placeholder one', 'Placeholder two'], count: 2 } }),
     ).toEqual(['The wallpapers “Placeholder one” and “Placeholder two”: left out of them.']);
   });
+
+  it('names affected stage layouts and their safe background-colour fallback', () => {
+    expect(usageLines({ ...NOT_USED, stageLayouts: { names: ['Placeholder stage'], count: 1 } })).toEqual([
+      'The stage layout “Placeholder stage”: the background colour shows when the layout is next chosen.',
+    ]);
+  });
 });

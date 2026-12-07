@@ -401,6 +401,7 @@ export function StageLayoutCanvas({
   hall,
   audience,
   videoInput,
+  background,
 }: {
   layout: StageLayout;
   state: EngineState;
@@ -416,6 +417,7 @@ export function StageLayoutCanvas({
   hall?: HallPicture | null;
   audience: ReactNode;
   videoInput: ReactNode;
+  background?: ReactNode;
 }) {
   const now = useNow(250);
   // Main's way of writing the time (Sessions 31–36, I18N-8): given, or the page's.
@@ -442,6 +444,7 @@ export function StageLayoutCanvas({
         background: layout.background,
       }}
     >
+      {background}
       {layout.boxes.map((box) => (
         <div
           key={box.id}

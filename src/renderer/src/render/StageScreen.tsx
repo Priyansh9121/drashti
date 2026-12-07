@@ -59,6 +59,7 @@ export function StageScreen({
   hall,
   translationOutputId,
   translationGroupId,
+  backgroundStill = false,
 }: {
   state: EngineState;
   look: LiveGroupLook;
@@ -73,6 +74,8 @@ export function StageScreen({
   hall?: HallPicture | null;
   translationOutputId?: string;
   translationGroupId?: string | null;
+  /** Small operator previews show a still of the stage's own background video. */
+  backgroundStill?: boolean;
 }) {
   const state = preparedOutputState(sourceState, {
     ...(translationGroupId ? { groupId: translationGroupId } : {}),
@@ -132,6 +135,7 @@ export function StageScreen({
       <Placed content={{ width: STAGE_WIDTH, height: STAGE_HEIGHT }} box={canvas} mode="fit">
         <StageLayoutView
           layout={layout}
+          backgroundStill={backgroundStill}
           state={state}
           languages={look.languages}
           hall={hall}

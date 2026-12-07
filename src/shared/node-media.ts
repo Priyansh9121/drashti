@@ -47,6 +47,9 @@ export function mediaInState(state: EngineState): { now: string[]; next: string[
   if (box?.kind === 'media') now.add(box.mediaId);
   // The chosen wallpaper's pictures (Session 55, Part 6): drawn whenever nothing is up, and under the Wallpaper.
   for (const id of state.chosenWallpaper?.pictures ?? []) now.add(id);
+  // The stage's own background travels to its nodes too, and stays served while already up if deleted.
+  const stageBackground = state.stage?.off ? undefined : state.stage?.layout?.backgroundMedia;
+  if (stageBackground) now.add(stageBackground.mediaId);
   const next = new Set<string>();
   const n = state.next;
   if (n?.kind === 'slide') {

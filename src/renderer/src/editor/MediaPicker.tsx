@@ -82,6 +82,7 @@ export function MediaPicker({
   sounds = false,
   busy = false,
   picturesOnly = false,
+  playableOnly = false,
 }: {
   title: string;
   onChoose: (media: MediaSummary) => void;
@@ -93,6 +94,8 @@ export function MediaPicker({
   /** A chosen picture or video is being placed; Cancel still closes the picker. */
   busy?: boolean;
   picturesOnly?: boolean;
+  /** Only existing files the screens can play, for a stage background chosen from Media. */
+  playableOnly?: boolean;
 }) {
   const inputs = useVideoInputs((s) => s.inputs) ?? NO_INPUTS;
   const media = useMedia((s) => s.media);
@@ -109,9 +112,10 @@ export function MediaPicker({
             : sounds
               ? m.kind === 'audio' || m.kind === 'video'
               : m.kind === 'image' || m.kind === 'video') &&
-          m.name.toLowerCase().includes(query.trim().toLowerCase()),
+          m.name.toLowerCase().includes(query.trim().toLowerCase()) &&
+          (!playableOnly || (!m.missing && !m.unplayable)),
       ),
-    [media, query, sounds, picturesOnly],
+    [media, query, sounds, picturesOnly, playableOnly],
   );
   return (
     <Dialog
