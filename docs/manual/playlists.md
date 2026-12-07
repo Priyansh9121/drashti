@@ -129,6 +129,8 @@ To bring a playlist file in, choose **+ New › Import a Playlist File (M3U)…*
 4. When it is ready, a notice says it is in **Media**. **Show in Media** (Pro Mode) finds it; **Export…** saves a copy of its file where you choose, Downloads to begin with. **Export…** is in the row's **Trim** too.
 5. **Reset to original** puts the whole video back in that row.
 
+An audio row has the same **Trim** entry, with **Save trimmed audio**. It makes an AAC/M4A copy for just that row, with **Undo**, **Stop**, **Reset to original** and **Export…**. See [Trimming audio](audio.md#trimming-audio).
+
 ![The timeline of a placeholder video, with its start and end](../screenshots/markers-dialog.png)
 
 ## Practise this playlist

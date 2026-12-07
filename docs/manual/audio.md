@@ -26,6 +26,23 @@ Audio’s **+ › Import** accepts an M3U file as well as sounds. An M3U makes a
 
 ![The Audio panel: its audio playlists, and Music steps aside for a video](../screenshots/music-panel.png)
 
+## Trimming audio
+
+**What it is.** A new AAC audio file in M4A containing the part you choose. The original file stays unchanged.
+
+**When you would use it.** To keep a short part of a longer recording ready for tonight’s playlist.
+
+**How:**
+
+1. In an ordinary playlist, right-click the audio row and choose **Trim (start, end and markers)…**.
+2. Set **Start** and **End**. Times can include milliseconds, such as **0:03.500**; the preview is private and silent.
+3. Press **Save trimmed audio**. The row says **Preparing** and tells you why it waits or how far it has gone. Only this row changes to the new file; other rows and the original’s markers stay as they were.
+4. Open Trim again and press **Stop** to cancel work that is still preparing. Accepted work can carry on after Drashti restarts.
+5. **Undo** restores the row as it was before that Trim. If its audio is playing, take it off first and try Undo again. **Reset to original** puts the original back in that row. Take the row’s audio off before using it, including sound that carries on under a later slide.
+6. **Export…** in the finished row’s Trim saves a copy of the M4A file where you choose. A file already there is kept; Drashti uses a free name beside it.
+
+In Pro Mode, **Start, end and markers…** in Media or Audio also offers **Save as M4A…**. Choose Start and End, tick **Also add it to the library** if needed, then choose where to save. This makes a separate audio file. Saving the copy does not apply unsaved marker edits to the original; the dialog’s ordinary **Save** keeps those marker edits for the original’s uses.
+
 ## Sound and picture…
 
 **What it is.** A small window for one video or sound: its own **Bass** and **Treble**, **Voice boost**, how much later its sound or its captions come than its picture, and a video's **Shape**.
