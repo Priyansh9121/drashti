@@ -5,14 +5,18 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { RowTrimResult } from '../../shared/trim';
+import { rowAudioLive } from '../../shared/engine/state';
 import { openDatabase, type Db } from '../db/database';
 import { MediaRepo } from '../db/media';
 import { PlaylistRepo } from '../db/playlists';
 import { TrimmedVideos } from '../db/trimmed';
 import { sha256File } from '../import/media-store';
 import { MediaRemoval } from '../library/media-removal';
+import { ShowEngine } from '../engine/show-engine';
+import { makeSource, RecordingTransport, textSlide } from '../engine/testing';
 import type { FitResult } from './convert-service';
 import { PlaylistTrims } from './playlist-trims';
+import { moveMedia } from './relink';
 import type { MediaInfo } from './plan';
 import type { TrimCopyInput } from './trim-copy';
 
@@ -148,6 +152,7 @@ async function fixture() {
     repo,
     media,
     playlists,
+    playlistId: playlist,
     itemId,
     otherId,
     source,
@@ -598,5 +603,61 @@ describe('audio Trim operation ownership', () => {
       await rename(moved, directory);
     }
     expect(undo(x.service, id)).toEqual({ ok: true });
+  });
+
+  it('holds Reset by the actual audio row after a real database media repoint while its old audio carries under a later slide', async () => {
+    const x = await fixture(),
+      slides = makeSource();
+    slides.set('words', [textSlide('later', 'Placeholder later slide')], []);
+    const engine = new ShowEngine(
+      slides,
+      new RecordingTransport(),
+      () => 1000,
+      {
+        items: (playlistId) =>
+          x.playlists
+            .items(playlistId)
+            .map((item) =>
+              item.kind === 'media'
+                ? {
+                    id: item.id,
+                    kind: 'media' as const,
+                    mediaId: item.mediaId,
+                    media: item.media,
+                    label: item.label,
+                  }
+                : { id: item.id, kind: 'skip' as const, why: 'Placeholder non-media row' },
+            ),
+      },
+      { mediaMarkers: (mediaId) => x.media.markersOf(mediaId) },
+    );
+    vi.spyOn(x.deps, 'isLive').mockImplementation((itemId, mediaId) =>
+      rowAudioLive(engine.current, itemId, mediaId),
+    );
+    expect(engine.dispatch({ type: 'playItem', playlistId: x.playlistId, itemId: x.itemId }).ok).toBe(true);
+    expect(engine.dispatch({ type: 'goLive', presentationId: 'words', slideIndex: 0 }).ok).toBe(true);
+    expect(engine.current.layers.audio).toMatchObject({ mediaId: 'source', sourceItemId: x.itemId });
+    db.prepare(
+      "INSERT INTO media (id, kind, name, path, playable, duration_ms) VALUES ('target', 'audio', 'Placeholder found audio.wav', 'target.wav', 1, 5000)",
+    ).run();
+    await writeFile(join(directory, 'target.wav'), 'Placeholder found audio');
+    const targetMarkers = { startMs: 100, endMs: 2000, markers: [] };
+    expect(x.media.setMarkers('target', targetMarkers)).toBe(true);
+    moveMedia(db, 'source', 'target');
+    engine.refreshFiles();
+    engine.refreshNext();
+    expect(x.repo.view(x.itemId)?.mediaId).toBe('target');
+    expect(engine.current.layers.audio).toMatchObject({ mediaId: 'source', sourceItemId: x.itemId });
+    const before = db.prepare('SELECT * FROM playlist_trim_resets WHERE item_id = ?').get(x.itemId);
+    expect(x.service.reset(x.itemId, 'target')).toEqual({
+      ok: false,
+      message: 'Take the audio off before resetting this row.',
+    });
+    expect(db.prepare('SELECT * FROM playlist_trim_resets WHERE item_id = ?').get(x.itemId)).toEqual(before);
+    expect(x.media.markersOf('target')).toEqual(targetMarkers);
+    expect(engine.dispatch({ type: 'clearLayer', layer: 'audio' }).ok).toBe(true);
+    expect(x.service.reset(x.itemId, 'target')).toEqual({ ok: true });
+    expect(x.repo.view(x.itemId)?.markers).toEqual({ ...targetMarkers, startMs: null, endMs: null });
+    expect(x.media.markersOf('target')).toEqual(targetMarkers);
   });
 });

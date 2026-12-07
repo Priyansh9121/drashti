@@ -84,6 +84,26 @@ it('uses original global points for a direct choice, without claiming that a cur
   expect(rowAudioLive(engine.current, 'reset-audio', 'sound')).toBe(false);
 });
 
+it('holds the known audio owner after media ids diverge, including the over layer, without claiming other rows or direct choices', () => {
+  const x = fixture(),
+    engine = x.make();
+  x.play(engine, 'reset-audio');
+  expect(rowAudioLive(engine.current, 'reset-audio', 'repointed-sound')).toBe(true);
+  expect(rowAudioLive(engine.current, 'other-audio', 'repointed-sound')).toBe(false);
+  const sound = engine.current.layers.audio;
+  if (!sound) throw new Error('No row audio');
+  const over = {
+    layers: {
+      ...engine.current.layers,
+      audio: { ...sound, mediaId: 'operator', sourceItemId: null, over: sound },
+    },
+  };
+  expect(rowAudioLive(over, 'reset-audio', 'repointed-sound')).toBe(true);
+  expect(rowAudioLive(over, 'other-audio', 'repointed-sound')).toBe(false);
+  const direct = { layers: { ...engine.current.layers, audio: { ...sound, sourceItemId: null } } };
+  expect(rowAudioLive(direct, 'reset-audio', 'sound')).toBe(false);
+});
+
 it.each(['legacy', 'current'] as const)(
   'preserves current audio provenance and conservatively holds legacy matching media after a %s save',
   (version) => {
