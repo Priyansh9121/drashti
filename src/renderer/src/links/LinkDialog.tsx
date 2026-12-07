@@ -294,7 +294,7 @@ function linkProgress(view: LinkView): string | null {
     case 'converting':
       return view.waitingFor ?? `Making video ${heightLabel(view.maxHeight)}…`;
     case 'importing':
-      return 'Importing download…';
+      return view.waitingFor ? `Saving download waits while ${view.waitingFor}` : 'Importing download…';
     default:
       return null;
   }

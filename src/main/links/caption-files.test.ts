@@ -4,6 +4,7 @@ import {
   mkdtempSync,
   readFileSync,
   readdirSync,
+  realpathSync,
   rmSync,
   writeFileSync,
 } from 'node:fs';
@@ -26,7 +27,7 @@ function setup(
   learningFree?: number,
   mark?: (file: string) => Promise<unknown>,
 ) {
-  const root = mkdtempSync(join(tmpdir(), 'drashti-caption-files-'));
+  const root = realpathSync(mkdtempSync(join(tmpdir(), 'drashti-caption-files-')));
   const folder = join(root, 'Saved');
   mkdirSync(folder);
   const workers: { messages: ToWorker[]; send(message: FromWorker): void }[] = [];
@@ -122,6 +123,36 @@ function finish(run: Awaited<ReturnType<typeof start>>, failed = false) {
 }
 
 describe('caption files and the learning copy', () => {
+  it('keeps service-close cleanup busy, then permits a fresh same-link operation without stale status', async () => {
+    let release: (() => void) | undefined;
+    const h = setup(undefined, true, undefined, (file) => {
+      if (basename(file) === 'download.mp3')
+        return new Promise<void>((resolve) => {
+          release = resolve;
+        });
+      return Promise.resolve();
+    });
+    try {
+      finish(await start(h, true));
+      await until(() => release !== undefined);
+      h.service.close();
+      expect(h.service.start(LINK, true, false).ok).toBe(false);
+      expect(h.service.reset().ok).toBe(false);
+      release?.();
+      await until(() => h.service.view().phase === 'stopped');
+      expect(h.service.start(LINK, true, false, { name: 'Fresh same-link download' }).ok).toBe(true);
+      const current = h.service.view();
+      await Promise.resolve();
+      await Promise.resolve();
+      expect(h.service.view()).toEqual(current);
+      expect(current.phase).toBe('looking');
+      expect(h.imported).toEqual([]);
+    } finally {
+      release?.();
+      h.service.close();
+    }
+  });
+
   it.each(['finish', 'source-removed'] as const)(
     'preserves a sidecar replacement created during its mark on %s and still imports valid media',
     async (outcome) => {

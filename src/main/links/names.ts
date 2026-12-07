@@ -2,6 +2,7 @@ import { existsSync } from 'node:fs';
 import { mkdir, open, rm } from 'node:fs/promises';
 import { extname, join } from 'node:path';
 import { cutText } from '../../shared/text';
+import { publishDownload, type PublicationOptions, type PublishedDownload } from './link-publication';
 
 /*
  * Names for what Import from a Link saves (Session 25b): safe on a Mac and
@@ -78,6 +79,27 @@ function nth(name: string, n: number, isFolder: boolean): string {
 }
 
 const exists = (error: unknown) => (error as NodeJS.ErrnoException).code === 'EEXIST';
+
+/** Publish actual completed bytes at the first free name, without an empty reservation or overwriting rename. */
+export async function publishNamedFile(
+  from: string,
+  dir: string,
+  name: string,
+  besideSuffixes: string[],
+  options: PublicationOptions,
+): Promise<PublishedDownload> {
+  for (let n = 1; n < 10_000; n++) {
+    const path = join(dir, nth(name, n, false));
+    const stem = cutText(path, path.length - extname(path).length);
+    if (besideSuffixes.some((suffix) => existsSync(`${stem}${suffix}`))) continue;
+    try {
+      return await publishDownload(from, path, options);
+    } catch (error) {
+      if (!exists(error)) throw error;
+    }
+  }
+  throw new Error('No free name');
+}
 
 /**
  * Take a name for a new file in `dir`: the name itself, or the first free

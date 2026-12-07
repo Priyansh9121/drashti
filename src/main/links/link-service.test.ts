@@ -5,6 +5,9 @@ import {
   mkdirSync,
   mkdtempSync,
   readFileSync,
+  realpathSync,
+  renameSync,
+  symlinkSync,
   readdirSync,
   rmSync,
   writeFileSync,
@@ -205,7 +208,7 @@ interface Harness {
 
 async function harness(over: Partial<LinkServiceDeps> = {}): Promise<Harness> {
   const origin = await standIn();
-  const root = mkdtempSync(join(tmpdir(), 'drashti-links-'));
+  const root = realpathSync(mkdtempSync(join(tmpdir(), 'drashti-links-')));
   const folder = join(root, 'Saved here');
   mkdirSync(folder);
   const logs: string[] = [];
@@ -274,6 +277,7 @@ describe('Import from a Link: Dropbox', () => {
     try {
       expect(service.start(FILE_LINK, false, false).ok).toBe(true);
       workers[0]?.send({ type: 'looked', name: 'Placeholder clip.mp4', size: VIDEO.length, zip: false });
+      await until(() => probe.path !== null);
       expect(probe.path).toEqual(expect.any(String));
       expect(workers).toHaveLength(1);
       expect(service.view().phase).toBe('looking');
@@ -1089,6 +1093,96 @@ describe.skipIf(!ffmpegHere(FFMPEG))('YouTube (Session 25c), with the fake yt-dl
     await until(() => h.service.view().phase === 'done', 60_000);
     expect(h.service.view()).toMatchObject({ kind: 'youtube', choice: { type: 'mp3', height: null } });
     expect(files(h.folder)).toEqual(['Placeholder video.mp3']);
+  });
+
+  it.each(['youtube', 'dropbox'] as const)(
+    'keeps %s cleanup on its accepted canonical folder when a display alias is rebound',
+    async (kind) => {
+      const root = realpathSync(mkdtempSync(join(tmpdir(), 'drashti-link-alias-')));
+      const accepted = join(root, 'accepted'),
+        rebound = join(root, 'rebound'),
+        alias = join(root, 'alias');
+      mkdirSync(accepted);
+      mkdirSync(rebound);
+      symlinkSync(accepted, alias, process.platform === 'win32' ? 'junction' : 'dir');
+      let marked = false,
+        held = true;
+      const over: Partial<LinkServiceDeps> = {
+        lastFolder: { get: () => alias, set: () => undefined },
+        onAir: () => marked && held,
+        markFromInternet: () => {
+          marked = true;
+          return Promise.resolve(true);
+        },
+      };
+      const h = kind === 'youtube' ? await youtube({}, over) : await harness(over);
+      try {
+        expect(h.service.start(kind === 'youtube' ? LINK : FILE_LINK, kind === 'youtube', false).ok).toBe(
+          true,
+        );
+        await until(
+          () => h.service.view().phase === 'importing' && h.service.view().waitingFor !== null,
+          60_000,
+        );
+        const owned = readdirSync(accepted).find((name) => name.startsWith('.drashti-'));
+        expect(owned).toBeTypeOf('string');
+        if (!owned) throw new Error('No owned download');
+        rmSync(alias, { recursive: true, force: true });
+        symlinkSync(rebound, alias, process.platform === 'win32' ? 'junction' : 'dir');
+        const replacement = join(rebound, owned);
+        const sentinel = kind === 'youtube' ? join(replacement, 'download.mp3') : replacement;
+        if (kind === 'youtube') mkdirSync(replacement);
+        writeFileSync(sentinel, 'operator rebound sentinel');
+        held = false;
+        await until(() => h.service.view().phase === 'failed', 60_000);
+        expect(existsSync(sentinel)).toBe(true);
+        expect(readFileSync(sentinel, 'utf8')).toBe('operator rebound sentinel');
+        expect(existsSync(join(accepted, owned))).toBe(false);
+        expect(h.imported).toEqual([]);
+      } finally {
+        held = false;
+        h.service.close();
+        rmSync(root, { recursive: true, force: true });
+      }
+    },
+  );
+
+  it('preserves a replacement workspace and withdraws its cleanup record when its owned directory identity is lost', async () => {
+    let marked = false,
+      held = true;
+    const h = await youtube(
+      {},
+      {
+        onAir: () => marked && held,
+        markFromInternet: () => {
+          marked = true;
+          return Promise.resolve(true);
+        },
+      },
+    );
+    try {
+      expect(h.service.start(LINK, true, false).ok).toBe(true);
+      await until(
+        () => h.service.view().phase === 'importing' && h.service.view().waitingFor !== null,
+        60_000,
+      );
+      const name = readdirSync(h.folder).find((entry) => entry.startsWith('.drashti-youtube-'));
+      if (!name) throw new Error('No owned workspace');
+      const work = join(h.folder, name);
+      renameSync(work, `${work}.moved`);
+      mkdirSync(work);
+      const sentinel = join(work, 'download.mp3');
+      writeFileSync(sentinel, 'operator workspace replacement');
+      held = false;
+      await until(() => h.service.view().phase === 'failed', 60_000);
+      expect(readFileSync(sentinel, 'utf8')).toBe('operator workspace replacement');
+      const recorded: unknown = existsSync(h.record) ? JSON.parse(readFileSync(h.record, 'utf8')) : [];
+      expect(recorded).not.toContain(work);
+      expect(h.imported).toEqual([]);
+    } finally {
+      held = false;
+      h.service.close();
+    }
   });
 
   it.each(['finish', 'close'] as const)(

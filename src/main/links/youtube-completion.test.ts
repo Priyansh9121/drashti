@@ -141,11 +141,9 @@ describe('MP3 postprocessing and publication', () => {
     t.worker.hold(false);
     expect(t.runs).toHaveLength(1);
     expect(completed(t.heard)).toBe(false);
-    expect(t.heard.find((message) => message.type === 'failed')).toMatchObject({
-      type: 'failed',
-      code: 'processing',
-      message: expect.stringMatching(/try again/iu),
-    });
+    const failure = t.heard.find((message) => message.type === 'failed');
+    expect(failure).toMatchObject({ type: 'failed', code: 'processing' });
+    expect(failure?.type === 'failed' ? failure.message : '').toMatch(/try again/iu);
     expect(readFileSync(t.file, 'utf8')).toBe('incomplete encoded sound');
   });
 
