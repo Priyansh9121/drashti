@@ -39,6 +39,8 @@ export function RowAction({
         label={label}
         size="sm"
         data-testid={testId}
+        // Hover reveals pointer actions; only the chosen row contributes actions to the keyboard circuit.
+        tabIndex={chosen ? 0 : -1}
         className={cx(
           'text-muted focus-visible:visible',
           danger ? 'hover:text-danger-fg' : 'hover:text-fg',
