@@ -1,8 +1,9 @@
-import { constants } from 'node:fs';
+import { constants, lstatSync, realpathSync } from 'node:fs';
 import { copyFile, rm } from 'node:fs/promises';
 import { basename, dirname, extname, join } from 'node:path';
 import type { ExportFileResult } from '../../shared/export-file';
 import { freeFileName } from './trim';
+import type { TrimMediaKind } from '../../shared/trim';
 
 /*
  * Export… (alpha.22, the owner: "export button as well to download"): a finished video in Media (a row's trimmed video,
@@ -13,11 +14,24 @@ import { freeFileName } from './trim';
 export interface ExportFileDeps {
   /** A video in Media there to play: its file (absolute) and its name; null otherwise. */
   video(mediaId: string): { path: string; name: string } | null;
+  /** Main's actual library kind; legacy video callers retain their original lookup. */
+  media?(mediaId: string): { kind: TrimMediaKind; path: string; name: string } | null;
   /** Where to save it: a save dialog with this name to begin with (null: closed). */
-  pickDest(name: string): Promise<string | null>;
+  pickDest(name: string, kind?: TrimMediaKind): Promise<string | null>;
 }
 
 const GONE = 'That video is no longer in Media to export.';
+
+function audioIdentity(file: string): string | null {
+  try {
+    const stat = lstatSync(file, { bigint: true, throwIfNoEntry: false });
+    return stat?.isFile() && realpathSync.native(file) === file
+      ? [stat.dev, stat.ino, stat.size, stat.mtimeNs, stat.ctimeNs].join(':')
+      : null;
+  } catch {
+    return null;
+  }
+}
 
 /**
  * A name that ends with the file's own extension (".mp4"), any case: added when it does not (the save-trim review's
@@ -31,19 +45,38 @@ function withExtension(name: string, extension: string): string {
 }
 
 export async function exportMediaFile(deps: ExportFileDeps, mediaId: string): Promise<ExportFileResult> {
-  const video = deps.video(mediaId);
+  const lookup = () => {
+    if (deps.media) return deps.media(mediaId);
+    const old = deps.video(mediaId);
+    return old ? { ...old, kind: 'video' as const } : null;
+  };
+  const video = lookup();
   if (!video) return { ok: false, message: GONE };
+  const audio = video.kind === 'audio',
+    identity = audio ? audioIdentity(video.path) : null;
+  const gone = audio ? 'That audio is no longer in Media to export.' : GONE;
+  if (audio && !identity) return { ok: false, message: gone };
   // Its own type kept: a video renamed in Media without its extension is offered with it, and so saved.
   const extension = extname(video.path);
-  const picked = await deps.pickDest(withExtension(video.name, extension));
+  const picked = audio
+    ? await deps.pickDest(withExtension(video.name, extension), 'audio')
+    : await deps.pickDest(withExtension(video.name, extension));
   if (picked === null) return { ok: true, path: null };
   // Read again: it may have gone while the dialog was open.
-  const now = deps.video(mediaId);
-  if (now?.path !== video.path) return { ok: false, message: GONE };
+  const current = () => {
+    const now = lookup();
+    return (
+      now?.path === video.path &&
+      now.kind === video.kind &&
+      (!audio || audioIdentity(video.path) === identity)
+    );
+  };
+  if (!current()) return { ok: false, message: gone };
   const chosen = withExtension(picked, extension);
   const dest = join(dirname(chosen), freeFileName(dirname(chosen), basename(chosen)));
   try {
     await copyFile(video.path, dest, constants.COPYFILE_EXCL);
+    if (audio && !current()) throw new Error('The source audio changed while it was exported.');
     return { ok: true, path: dest };
   } catch (error) {
     // A file that came there meanwhile (EEXIST) is not ours to remove; only a part this copy made is.

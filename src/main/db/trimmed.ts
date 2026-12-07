@@ -38,6 +38,29 @@ export interface TrimMarkerEdits {
   changed: PlaybackMarker[];
 }
 
+interface AudioReset {
+  original_id: string;
+  start_ms: number | null;
+  end_ms: number | null;
+  sound_start_ms: number | null;
+  sound_end_ms: number | null;
+}
+
+/** Session-only trusted state changed by a row cut; global media markers are never restored by this snapshot. */
+export interface AudioTrimRowState {
+  itemId: string;
+  mediaId: string;
+  sourceId: string;
+  sourcePath: string;
+  path: string;
+  sha256: string | null;
+  label: string | null;
+  markersJson: string | null;
+  sourceStartMs: number | null;
+  sourceEndMs: number | null;
+  reset: AudioReset | null;
+}
+
 interface TrimmedFile {
   name: string;
   path: string;
@@ -137,6 +160,90 @@ export class TrimmedVideos {
       now.sourceId === row.sourceId &&
       now.sourcePath === row.sourcePath
     );
+  }
+
+  audioUndoState(row: TrimSource): AudioTrimRowState | null {
+    if (row.kind !== 'audio' || !this.current(row)) return null;
+    const current = this.db
+      .prepare<
+        [string],
+        { path: string; sha256: string | null; label: string | null; markersJson: string | null }
+      >(
+        `SELECT m.path, m.sha256, i.label, m.markers AS markersJson FROM playlist_items i JOIN media m ON m.id = i.media_id
+       WHERE i.id = ? AND m.kind = 'audio' AND m.deleted_at IS NULL AND m.missing = 0`,
+      )
+      .get(row.itemId);
+    if (!current) return null;
+    const marks = this.media.markersOf(row.sourceId) ?? NO_MARKERS;
+    const reset =
+      this.db
+        .prepare<[string], AudioReset>(
+          'SELECT original_id, start_ms, end_ms, sound_start_ms, sound_end_ms FROM playlist_trim_resets WHERE item_id = ?',
+        )
+        .get(row.itemId) ?? null;
+    return {
+      ...current,
+      itemId: row.itemId,
+      mediaId: row.mediaId,
+      sourceId: row.sourceId,
+      sourcePath: row.sourcePath,
+      sourceStartMs: marks.startMs,
+      sourceEndMs: marks.endMs,
+      reset,
+    };
+  }
+
+  restoreAudioRow(row: TrimSource, previous: AudioTrimRowState): boolean {
+    return this.db
+      .transaction(() => {
+        if (
+          row.kind !== 'audio' ||
+          row.itemId !== previous.itemId ||
+          row.sourceId !== previous.sourceId ||
+          row.sourcePath !== previous.sourcePath ||
+          !this.current(row)
+        )
+          return false;
+        const old = this.db
+          .prepare<
+            [string],
+            { path: string; sha256: string | null; sourceId: string; markersJson: string | null }
+          >(
+            `SELECT m.path, m.sha256, m.markers AS markersJson, coalesce(t.original_id, m.id) AS sourceId FROM media m
+         LEFT JOIN trimmed_videos t ON t.media_id = m.id
+         WHERE m.id = ? AND m.kind = 'audio' AND m.deleted_at IS NULL AND m.missing = 0`,
+          )
+          .get(previous.mediaId);
+        if (
+          old?.path !== previous.path ||
+          old.sha256 !== previous.sha256 ||
+          old.markersJson !== previous.markersJson ||
+          old.sourceId !== previous.sourceId
+        )
+          return false;
+        const marks = this.media.markersOf(previous.sourceId) ?? NO_MARKERS;
+        if (
+          previous.reset &&
+          (marks.startMs !== previous.sourceStartMs || marks.endMs !== previous.sourceEndMs)
+        )
+          return false;
+        const changed = this.db
+          .prepare(
+            "UPDATE playlist_items SET media_id = ?, label = ? WHERE id = ? AND kind = 'media' AND media_id = ? AND deleted_at IS NULL",
+          )
+          .run(previous.mediaId, previous.label, previous.itemId, row.mediaId).changes;
+        if (changed !== 1) return false;
+        this.db.prepare('DELETE FROM playlist_trim_resets WHERE item_id = ?').run(row.itemId);
+        if (previous.reset)
+          this.db
+            .prepare(
+              `INSERT INTO playlist_trim_resets (item_id, original_id, start_ms, end_ms, sound_start_ms, sound_end_ms)
+         VALUES (@itemId, @original_id, @start_ms, @end_ms, @sound_start_ms, @sound_end_ms)`,
+            )
+            .run({ itemId: row.itemId, ...previous.reset });
+        return true;
+      })
+      .immediate();
   }
 
   playsFull(itemId: string, mediaId: string, marks: MediaMarkers): boolean {

@@ -1312,7 +1312,9 @@ export class ConvertService {
         : job.copy?.kind === 'proxy'
           ? 'made into a lighter playing copy'
           : saving
-            ? job.copy?.mediaKind === 'audio' ? 'saved as M4A' : 'saved as an MP4'
+            ? job.copy?.mediaKind === 'audio'
+              ? 'saved as M4A'
+              : 'saved as an MP4'
             : `made ${height}p`;
     const done = (result: FitResult) => {
       this.runningFile = null;
@@ -1337,7 +1339,9 @@ export class ConvertService {
     const space =
       job.copy?.estimatedBytes !== undefined
         ? this.deps.freeBytes(out) - job.copy.estimatedBytes < KEEP_FREE_BYTES
-          ? job.copy.mediaKind === 'audio' ? 'There is not enough free space to prepare this audio while keeping 2 GB free. Free up some space, then try again.' : 'There is not enough free space to prepare this video while keeping 2 GB free. Free up some space, then try again.'
+          ? job.copy.mediaKind === 'audio'
+            ? 'There is not enough free space to prepare this audio while keeping 2 GB free. Free up some space, then try again.'
+            : 'There is not enough free space to prepare this video while keeping 2 GB free. Free up some space, then try again.'
           : null
         : job.copy
           ? this.trimSpaceProblem(job.source, out, job.info.durationMs, job.copy.lengthMs)
@@ -1554,7 +1558,9 @@ export class ConvertService {
               : job.copy?.kind
                 ? 'Drashti could not prepare this video. Check its file and choices, then try again.'
                 : saving
-                  ? job.copy?.mediaKind === 'audio' ? 'FFmpeg could not save it as M4A.' : 'FFmpeg could not save it as an MP4.'
+                  ? job.copy?.mediaKind === 'audio'
+                    ? 'FFmpeg could not save it as M4A.'
+                    : 'FFmpeg could not save it as an MP4.'
                   : `FFmpeg could not make it ${height}p.`,
       });
       return;
@@ -1597,9 +1603,10 @@ export class ConvertService {
         removeQuietly(tmp);
         done({
           ok: false,
-          message: job.copy.mediaKind === 'audio'
-            ? 'The prepared audio did not pass its checks. Check the source and choices, then try again.'
-            : 'The prepared video did not pass its checks. Check the source and choices, then try again.',
+          message:
+            job.copy.mediaKind === 'audio'
+              ? 'The prepared audio did not pass its checks. Check the source and choices, then try again.'
+              : 'The prepared video did not pass its checks. Check the source and choices, then try again.',
         });
         return;
       }

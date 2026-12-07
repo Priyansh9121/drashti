@@ -31,11 +31,16 @@ describe('the one right-click menu', () => {
   it.each([
     ['video', 'media'],
     ['sound', 'media'],
-    ['sound', 'playlist'],
     ['sound', 'music'],
   ] as const)('labels the %s action in %s as setting points for the whole file', (kind, place) => {
     expect(labels({ kind, place, name: 'Placeholder clip', trim: noop })).toEqual([
       'Start, end and markers…',
+    ]);
+  });
+
+  it('offers a real row Trim for playlist audio, retaining global audio markers in Media and music', () => {
+    expect(labels({ kind: 'sound', place: 'playlist', name: 'Placeholder audio', trim: noop })).toEqual([
+      'Trim (start, end and markers)…',
     ]);
   });
 

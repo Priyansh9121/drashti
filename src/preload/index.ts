@@ -541,6 +541,7 @@ const bridge: DrashtiBridge = {
     applyRowTrim: (itemId, request) => invoke(IPC.media.applyRowTrim, itemId, request),
     resetRowTrim: (itemId, mediaId) => invoke(IPC.media.resetRowTrim, itemId, mediaId),
     stopRowTrim: (itemId, mediaId) => invoke(IPC.media.stopRowTrim, itemId, mediaId),
+    undoRowTrim: (itemId, undoId) => invoke(IPC.media.undoRowTrim, itemId, undoId),
     preparingTrims: () => invoke(IPC.media.preparingTrims),
     onPreparingTrims: (listener) => on(IPC.media.preparingTrimsChanged, listener),
     trimStatuses: () => invoke(IPC.media.trimStatuses),

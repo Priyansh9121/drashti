@@ -1,5 +1,6 @@
 import { spawn } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
+import { lstatSync, realpathSync } from 'node:fs';
 import { basename, dirname, join } from 'node:path';
 import type { KeyframeResult, SaveJob, SaveRequest, SaveResult, TrimMediaKind } from '../../shared/trim';
 import type { CopyOptions, FitResult } from './convert-service';
@@ -27,6 +28,8 @@ export interface TrimSavesDeps {
     | Promise<{ kind: TrimMediaKind; path: string; name: string } | null>
     | { kind: TrimMediaKind; path: string; name: string }
     | null;
+  /** Main's synchronous, authoritative audio ownership check in the publication turn. */
+  audioCurrent?(mediaId: string, path: string): boolean;
   ffmpegPath(): string | null;
   readInfo(file: string): Promise<MediaInfo>;
   /** Where to save it: a save dialog with this name to begin with (null: closed). */
@@ -55,6 +58,17 @@ const MISSING_FFMPEG = 'Drashti’s copy of FFmpeg is missing. Install Drashti a
 /** No clean frame (a keyframe) was found near the start asked for. */
 const CLEAN_FRAMES =
   'FFmpeg could not find where its clean frames are: choose a start a few seconds earlier or later, then try again.';
+
+function audioIdentity(file: string): string | null {
+  try {
+    const stat = lstatSync(file, { bigint: true, throwIfNoEntry: false });
+    return stat?.isFile() && realpathSync.native(file) === file
+      ? [stat.dev, stat.ino, stat.size, stat.mtimeNs, stat.ctimeNs].join(':')
+      : null;
+  } catch {
+    return null;
+  }
+}
 
 /** The keyframe at or before `atMs` in `file`, by FFmpeg listing keyframes from there and stopped at the first. */
 export function keyframeOf(ffmpeg: string, file: string, atMs: number): Promise<number | null> {
@@ -118,10 +132,24 @@ export class TrimSaves {
       : legacy
         ? { ...legacy, kind: 'video' as const }
         : null;
-    if (!video) return { ok: false, message: 'That video is not in the library to play.' };
+    if (!video)
+      return {
+        ok: false,
+        message:
+          request.kind === 'audio'
+            ? 'That audio is not in the library to play.'
+            : 'That video is not in the library to play.',
+      };
     if (request.kind !== undefined && request.kind !== video.kind)
       return { ok: false, message: 'That media item changed. Open Trim again.' };
     const audio = video.kind === 'audio';
+    const acceptedIdentity = audio ? audioIdentity(video.path) : null;
+    const audioUnchanged = () =>
+      acceptedIdentity !== null &&
+      audioIdentity(video.path) === acceptedIdentity &&
+      (this.deps.audioCurrent?.(request.mediaId, video.path) ?? true);
+    if (audio && !audioUnchanged())
+      return { ok: false, message: 'That audio file changed. Open Trim again.' };
     const ffmpeg = this.deps.ffmpegPath();
     if (!ffmpeg) return { ok: false, message: MISSING_FFMPEG };
     const info = await this.deps.readInfo(video.path);
@@ -146,6 +174,8 @@ export class TrimSaves {
       ? await this.deps.pickDest(defaultName.replace(/\.mp4$/u, '.m4a'), 'audio')
       : await this.deps.pickDest(defaultName);
     if (chosen === null) return { ok: true, job: null };
+    if (audio && !audioUnchanged())
+      return { ok: false, message: 'That audio file changed. Open Trim again.' };
     // Never over a file already there (even one the save dialog offered to replace).
     const dest = join(dirname(chosen), freeFileName(dirname(chosen), basename(chosen)));
     const job: SaveJob = {
@@ -184,6 +214,17 @@ export class TrimSaves {
             estimatedBytes: audioTrimEstimatedBytes(endMs - from),
             waitForPlaying: true,
             strictPriority: true,
+            preparePublish: async (_temporary: string, signal: AbortSignal) => {
+              if (signal.aborted) throw new Error('The audio save stopped.');
+              const current = await this.deps.media?.(request.mediaId);
+              signal.throwIfAborted();
+              if (current?.kind !== 'audio' || current.path !== video.path || !audioUnchanged())
+                throw new Error('The original audio changed before the copy was published.');
+            },
+            beforePublish: () => {
+              if (!audioUnchanged())
+                throw new Error('The original audio changed before the copy was published.');
+            },
             validate: (made: MediaInfo) => {
               if (!made.audio || made.video || !made.durationMs)
                 throw new Error('The trimmed copy has no audio.');

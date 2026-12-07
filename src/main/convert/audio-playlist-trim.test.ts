@@ -94,7 +94,9 @@ describe('a real audio playlist Trim', () => {
     services.push(service);
     const points = { startMs: 311, endMs: 1447, markers: [] };
     const originalMarkers = x.media.markersOf('audio-original');
-    expect(await service.apply(x.itemId, { mediaId: 'audio-original', points })).toEqual({ ok: true });
+    const accepted = await service.apply(x.itemId, { mediaId: 'audio-original', points });
+    expect(accepted.ok).toBe(true);
+    expect(accepted.ok ? accepted.undoId : undefined).toBeTypeOf('string');
     expect(frameAt).not.toHaveBeenCalled();
     expect(queue).toHaveBeenCalledOnce();
     expect(queue.mock.calls[0]?.[0]).toMatchObject({

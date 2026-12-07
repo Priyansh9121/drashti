@@ -203,7 +203,9 @@ export function FileMenu({ platform }: { platform: string }) {
 
   const trim = loaded?.target === target ? loaded?.trim : null;
   const openTrim =
-    itemId && (target?.trim || trim?.canReset) ? () => void openPlaylistTrim(itemId, trim?.kind) : undefined;
+    itemId && (target?.trim || trim?.canReset)
+      ? () => void openPlaylistTrim(itemId, trim?.kind ?? (target?.kind === 'sound' ? 'audio' : 'video'))
+      : undefined;
   const entries = target
     ? fileMenuEntries(openTrim ? { ...target, trim: openTrim } : target, platform, { simple })
     : [];

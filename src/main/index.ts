@@ -47,7 +47,15 @@ import {
   session,
   systemPreferences,
 } from 'electron';
-import { existsSync, mkdirSync, mkdtempSync, readdirSync, statSync, promises as fsPromises } from 'node:fs';
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  realpathSync,
+  statSync,
+  promises as fsPromises,
+} from 'node:fs';
 import { release as osRelease, tmpdir } from 'node:os';
 import { monitorEventLoopDelay, PerformanceObserver } from 'node:perf_hooks';
 import { basename, dirname, isAbsolute, join } from 'node:path';
@@ -6183,6 +6191,17 @@ function start(): void {
         return null;
       }
     },
+    audioCurrent: (mediaId, path) => {
+      const row = media.kindAndFile(mediaId);
+      if (row?.kind !== 'audio' || row.missing) return false;
+      try {
+        const root = realpathSync.native(mediaDir),
+          file = realpathSync.native(join(root, row.path));
+        return file === path && isInside(root, file);
+      } catch {
+        return false;
+      }
+    },
     ffmpegPath: () => saveFfmpeg(),
     readInfo: async (file) => {
       const ffmpeg = saveFfmpeg();
@@ -6321,7 +6340,9 @@ function start(): void {
   const trimCleanup = new TrimCleanup(
     trimCleanupQuiet,
     async (signal) => {
-      const gone = await mediaRemoval.trashUnusedTrims(mediaDir, trashCut, trimCleanupQuiet, signal);
+      const gone = await mediaRemoval.trashUnusedTrims(mediaDir, trashCut, trimCleanupQuiet, signal, () =>
+        playlistTrims.heldMedia(),
+      );
       // A cut's file that a quit left in Media during its move goes now (FT-8), named in the same notice.
       gone.push(
         ...(await mediaRemoval.trashLeftTrims(mediaDir, trashCut, trimCleanupQuiet, signal, {
@@ -6398,6 +6419,13 @@ function start(): void {
       ? playlistTrims.stop(item.data, video.data)
       : noTrim;
   });
+  handle(IPC.media.undoRowTrim, (e, itemId, undoId) => {
+    const item = idSchema.safeParse(itemId),
+      token = idSchema.safeParse(undoId);
+    return fromOperator(e) && item.success && token.success
+      ? playlistTrims.undo(token.data, item.data)
+      : noTrim;
+  });
   handle(IPC.media.preparingTrims, (e) => (fromOperator(e) ? playlistTrims.list() : []));
   handle(IPC.media.trimStatuses, (e) => (fromOperator(e) ? playlistTrims.statuses() : {}));
   // Export… (alpha.22, the owner's "export button as well to download"): a finished video in Media (a row's trimmed
@@ -6415,10 +6443,25 @@ function start(): void {
             ? { path: join(mediaDir, row.path), name: named.name }
             : null;
         },
-        pickDest: async (name) => {
+        media: (mediaId) => {
+          const row = media.kindAndFile(mediaId),
+            named = media.kindAndName(mediaId);
+          if (!row || !named || (row.kind !== 'audio' && row.kind !== 'video') || row.missing || !row.path)
+            return null;
+          if (row.kind === 'video')
+            return { kind: row.kind, path: join(mediaDir, row.path), name: named.name };
+          try {
+            const root = realpathSync.native(mediaDir),
+              file = realpathSync.native(join(root, row.path));
+            return isInside(root, file) ? { kind: row.kind, path: file, name: named.name } : null;
+          } catch {
+            return null;
+          }
+        },
+        pickDest: async (name, kind) => {
           if (!operatorWindow || operatorWindow.isDestroyed()) return null;
           const picked = await dialog.showSaveDialog(operatorWindow, {
-            title: 'Export video',
+            title: kind === 'audio' ? 'Export audio' : 'Export video',
             defaultPath: join(testDownloadsDir ?? app.getPath('downloads'), name),
             buttonLabel: 'Export',
           });

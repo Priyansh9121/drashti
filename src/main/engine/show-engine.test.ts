@@ -598,6 +598,7 @@ describe('ShowEngine', () => {
       dispatch(goLive('au', 0));
       expect(engine.current.layers.audio).toEqual({
         id: 'A',
+        sourceItemId: null,
         title: 'Placeholder A',
         mediaId: 'A',
         volume: 0.8,

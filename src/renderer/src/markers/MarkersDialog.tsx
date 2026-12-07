@@ -10,6 +10,7 @@ import { useEngine } from '../engine/engine-store';
 import { useNotice } from '../operator/actions';
 import { useTrimPreparing } from '../playlists/PreparingMark';
 import { exportMedia } from '../library/export-file';
+import { pushRemoval } from '../library/undo';
 import { Button, IconButton } from '../ui/Button';
 import { Dialog } from '../ui/Dialog';
 import { KeepChangesDialog } from '../ui/KeepChanges';
@@ -245,10 +246,11 @@ function MarkersForm({
   // Its Save cuts the row's video (alpha.22, the owner's "give proper option of save trimmed video"): a start or end
   // moved from the row's own, and not the whole video (that is Reset, or the markers alone).
   const cuts =
-    trim !== undefined &&
-    (startText !== timeText(start.startMs) || endText !== timeText(start.endMs)) &&
-    (partStart > 0 ||
-      (durationMs !== null && typedEnd !== null && partEnd < durationMs - (isVideo ? 10 : 0)));
+    (trim !== undefined && !isVideo && JSON.stringify(markers) !== JSON.stringify(start.markers)) ||
+    (trim !== undefined &&
+      (startText !== timeText(start.startMs) || endText !== timeText(start.endMs)) &&
+      (partStart > 0 ||
+        (durationMs !== null && typedEnd !== null && partEnd < durationMs - (isVideo ? 10 : 0))));
   const save = async () => {
     if (submitting || preparing) return;
     const startMs = startText.trim() === '' ? null : parseMarkerTime(startText);
@@ -267,8 +269,26 @@ function MarkersForm({
             points,
           })
         : await window.drashti.media.setMarkers(media.id, points);
-      if (result.ok) close();
-      else setProblem(result.message);
+      if (result.ok) {
+        if (trim?.kind === 'audio' && 'undoId' in result && typeof result.undoId === 'string') {
+          const itemId = trim.itemId,
+            id = result.undoId;
+          pushRemoval({
+            text: `Trimmed audio “${media.name}”`,
+            again: true,
+            restore: async () => {
+              const restored = await window.drashti.media.undoRowTrim(itemId, id);
+              if (!restored.ok) {
+                useNotice.setState({ text: restored.message });
+                if (restored.retryable) throw new Error(restored.message);
+                return false;
+              }
+              return true;
+            },
+          });
+        }
+        close();
+      } else setProblem(result.message);
     } finally {
       setSubmitting(false);
     }

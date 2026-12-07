@@ -1,13 +1,56 @@
-import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
+import { mkdir, mkdtemp, readFile, realpath, rename, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { exportedNotice } from '../../shared/export-file';
 import { exportMediaFile } from './export-file';
 
 let dir: string;
 beforeEach(async () => {
   dir = await mkdtemp(join(tmpdir(), 'drashti-export-file-'));
+});
+
+describe('Export… of a finished audio copy', () => {
+  it('exports the real audio kind byte for byte with its M4A extension and collision-safe name', async () => {
+    const source = join(await realpath(dir), 'source.m4a'),
+      out = join(dir, 'Downloads');
+    await mkdir(out);
+    await writeFile(source, 'Placeholder finished owned audio bytes');
+    const chosen = join(out, 'Placeholder audio');
+    await writeFile(`${chosen}.m4a`, 'Placeholder existing external audio');
+    const video = vi.fn(() => null),
+      pickDest = vi.fn(() => Promise.resolve(chosen));
+    const result = await exportMediaFile(
+      { video, media: () => ({ kind: 'audio', path: source, name: 'Placeholder own audio' }), pickDest },
+      'audio-copy',
+    );
+    expect(result).toEqual({ ok: true, path: `${chosen} (2).m4a` });
+    expect(video).not.toHaveBeenCalled();
+    expect(pickDest).toHaveBeenCalledExactlyOnceWith('Placeholder own audio.m4a', 'audio');
+    expect(await readFile(`${chosen} (2).m4a`)).toEqual(await readFile(source));
+    expect(await readFile(`${chosen}.m4a`, 'utf8')).toBe('Placeholder existing external audio');
+  });
+
+  it('refuses an audio replaced at the same owned path during the native chooser', async () => {
+    const source = join(await realpath(dir), 'source.m4a');
+    await writeFile(source, 'Placeholder finished owned audio');
+    const result = await exportMediaFile(
+      {
+        video: () => null,
+        media: () => ({ kind: 'audio', path: source, name: 'Placeholder audio.m4a' }),
+        pickDest: async () => {
+          const replacement = join(dir, 'replacement.m4a');
+          await writeFile(replacement, 'Placeholder changed owned audio');
+          await rename(replacement, source);
+          return join(dir, 'exported.m4a');
+        },
+      },
+      'audio-copy',
+    );
+    expect(result).toEqual({ ok: false, message: 'That audio is no longer in Media to export.' });
+    await expect(readFile(join(dir, 'exported.m4a'))).rejects.toMatchObject({ code: 'ENOENT' });
+    expect(await readFile(source, 'utf8')).toBe('Placeholder changed owned audio');
+  });
 });
 afterEach(async () => {
   await rm(dir, { recursive: true, force: true });

@@ -1,4 +1,5 @@
 import { lstatSync, realpathSync } from 'node:fs';
+import { randomUUID } from 'node:crypto';
 import { readdir, realpath } from 'node:fs/promises';
 import { basename, extname, join, relative, resolve, sep } from 'node:path';
 import { z } from 'zod';
@@ -13,7 +14,7 @@ import {
   type TrimStatuses,
   type TrimMediaKind,
 } from '../../shared/trim';
-import type { TrimMarkerEdits, TrimmedVideos } from '../db/trimmed';
+import type { AudioTrimRowState, TrimMarkerEdits, TrimmedVideos } from '../db/trimmed';
 import { isInside } from '../media/contained';
 import type { FitResult } from './convert-service';
 import { TARGET_FORMAT } from './plan';
@@ -50,6 +51,12 @@ type KeptRequest = NonNullable<KeptTrim['request']>;
 function fileIdentity(file: string): string | null {
   const stat = lstatSync(file, { bigint: true, throwIfNoEntry: false });
   return stat?.isFile() ? [stat.dev, stat.ino, stat.size, stat.mtimeNs].join(':') : null;
+}
+
+function sourceIdentity(file: string, kind: TrimMediaKind): string | null {
+  if (kind === 'video') return fileIdentity(file);
+  const stat = lstatSync(file, { bigint: true, throwIfNoEntry: false });
+  return stat?.isFile() ? [stat.dev, stat.ino, stat.size, stat.mtimeNs, stat.ctimeNs].join(':') : null;
 }
 
 /** Match the recorded identity to the hidden filename used before a copy is published. */
@@ -112,6 +119,7 @@ interface PlaylistTrimsDeps {
 }
 
 interface PendingTrim {
+  undoId?: string;
   kind?: TrimMediaKind;
   queueId: string | null;
   kept: KeptTrim | null;
@@ -126,16 +134,41 @@ interface PendingTrim {
   checking?: boolean;
 }
 
+interface AudioUndo {
+  id: string;
+  before: AudioTrimRowState;
+  identity: string;
+  previous: string | undefined;
+  pending: PendingTrim | null;
+  completedMediaId: string | null;
+  completedState?: AudioTrimRowState;
+}
+
+const UNDO_CHANGED = {
+  ok: false as const,
+  message: 'That audio Trim changed. Its earlier operation cannot be undone.',
+};
+
 const CHANGED = {
   ok: false as const,
   message: 'That playlist row changed. Open Trim again to see the current video.',
 };
+const AUDIO_CHANGED = {
+  ok: false as const,
+  message: 'That playlist row changed. Open Trim again to see the current audio.',
+};
+const changed = (kind?: TrimMediaKind) => (kind === 'audio' ? AUDIO_CHANGED : CHANGED);
 const FAILED = 'Drashti couldn’t keep the trimmed video. Check the video file and try Trim again.';
 const RESET_LIVE = 'Take the video off before resetting this row.';
 const BEING_MADE = {
   ok: false as const,
   message:
     'This video is already being trimmed. Wait for Preparing to clear, or open Trim again and press Stop.',
+};
+const AUDIO_BEING_MADE = {
+  ok: false as const,
+  message:
+    'This audio is already being trimmed. Wait for Preparing to clear, or open Trim again and press Stop.',
 };
 
 function hasTrimStream(info: MediaInfo, kind: TrimMediaKind): boolean {
@@ -155,8 +188,12 @@ const quotedList = (names: readonly string[]) =>
  * The start notice for the cuts that cannot carry on, with why (TM-3): those Drashti closed before making (a record
  * from before cuts carried on), then those whose original video changed while it was closed.
  */
-function notMadeNotice(closed: readonly string[], changed: readonly string[]): string | null {
-  const count = closed.length + changed.length;
+function notMadeNotice(
+  closed: readonly string[],
+  changed: readonly string[],
+  changedAudio: readonly string[] = [],
+): string | null {
+  const count = closed.length + changed.length + changedAudio.length;
   if (count === 0) return null;
   const sentences: string[] = [];
   if (closed.length === 1)
@@ -170,6 +207,14 @@ function notMadeNotice(closed: readonly string[], changed: readonly string[]): s
   else if (changed.length > 1)
     sentences.push(
       `The cuts of ${quotedList(changed)} weren’t made because their original videos changed while Drashti was closed.`,
+    );
+  if (changedAudio.length === 1)
+    sentences.push(
+      `The cut of ${quotedList(changedAudio)} wasn’t made because its original audio changed while Drashti was closed.`,
+    );
+  else if (changedAudio.length > 1)
+    sentences.push(
+      `The cuts of ${quotedList(changedAudio)} weren’t made because their original audio changed while Drashti was closed.`,
     );
   return `${sentences.join(' ')} Open Trim and save ${count === 1 ? 'it' : 'them'} again.`;
 }
@@ -202,6 +247,8 @@ function resetMarkerEdits(before: MediaMarkers, after: MediaMarkers): TrimMarker
 
 /** A row keeps playing its current video until the queued cut has been checked and saved. */
 export class PlaylistTrims {
+  private readonly audioUndos = new Map<string, AudioUndo>();
+  private readonly audioUndoLatest = new Map<string, string>();
   private readonly pending = new Map<string, PendingTrim>();
   private readonly copies: Set<TrimCopy>;
   private interrupted: KeptTrim[];
@@ -254,7 +301,7 @@ export class PlaylistTrims {
     try {
       const mediaDir = realpathSync.native(this.deps.mediaDir);
       const source = realpathSync.native(join(mediaDir, row.sourcePath));
-      return isInside(mediaDir, source) && fileIdentity(source) === request.sourceIdentity
+      return isInside(mediaDir, source) && sourceIdentity(source, row.kind) === request.sourceIdentity
         ? { row, request, mediaDir }
         : 'original';
     } catch {
@@ -314,7 +361,7 @@ export class PlaylistTrims {
         });
         if (closed()) return;
         this.removeInterrupted(cut);
-        if (!result.ok && result.message !== CHANGED.message)
+        if (!result.ok && result.message !== CHANGED.message && result.message !== AUDIO_CHANGED.message)
           this.deps.notice(cutFailed(cut.name, result.message));
       } catch {
         if (closed()) return;
@@ -364,7 +411,15 @@ export class PlaylistTrims {
     this.deps.pendingChanged(this.list());
     const named = (why: NotResumable) =>
       cannot.filter((record) => record.why === why).map(({ cut }) => cut.name);
-    return notMadeNotice(named('closed'), named('original'));
+    return notMadeNotice(
+      named('closed'),
+      cannot
+        .filter(({ why, cut }) => why === 'original' && cut.request?.kind !== 'audio')
+        .map(({ cut }) => cut.name),
+      cannot
+        .filter(({ why, cut }) => why === 'original' && cut.request?.kind === 'audio')
+        .map(({ cut }) => cut.name),
+    );
   }
 
   /**
@@ -399,16 +454,22 @@ export class PlaylistTrims {
     byOperator = false,
   ): Promise<RowTrimResult> {
     const row = this.deps.repo.row(itemId);
-    if (row?.mediaId !== mediaId || this.closed) return CHANGED;
-    if (kind !== undefined && kind !== row.kind) return CHANGED;
+    if (row?.mediaId !== mediaId || this.closed) return changed(row?.kind ?? kind);
+    if (kind !== undefined && kind !== row.kind) return changed(row.kind);
     const before = this.deps.repo.view(itemId);
-    if (!before) return CHANGED;
-    if (points.startMs === null && points.endMs === null && before.canReset)
-      return this.resetRow(row, resetMarkerEdits(before.markers, points));
+    if (!before) return changed(row.kind);
+    const audioMarkersChanged =
+      row.kind === 'audio' && JSON.stringify(points.markers) !== JSON.stringify(before.markers.markers);
+    if (points.startMs === null && points.endMs === null && before.canReset && !audioMarkersChanged)
+      return this.resetRow(row, row.kind === 'audio' ? undefined : resetMarkerEdits(before.markers, points));
     if (this.pending.has(itemId) || (byOperator && this.interrupted.some((cut) => cut.itemId === itemId)))
-      return BEING_MADE;
-    if ((points.startMs ?? 0) === (before.markers.startMs ?? 0) && points.endMs === before.markers.endMs)
-      return this.saveMarkers(row, points);
+      return row.kind === 'audio' ? AUDIO_BEING_MADE : BEING_MADE;
+    if (
+      (points.startMs ?? 0) === (before.markers.startMs ?? 0) &&
+      points.endMs === before.markers.endMs &&
+      !audioMarkersChanged
+    )
+      return row.kind === 'audio' ? { ok: true } : this.saveMarkers(row, points);
 
     const pending: PendingTrim = { kind: row.kind, queueId: null, kept: null, wake: null };
     this.pending.set(itemId, pending);
@@ -426,8 +487,11 @@ export class PlaylistTrims {
               ? 'Drashti couldn’t open the original audio file. Add it to the playlist again.'
               : 'Drashti couldn’t open the original file. Add the original video to the playlist again.',
         };
+      // Bind audio to the file accepted before probing, including same-path replacements during the probe.
+      const acceptedIdentity = row.kind === 'audio' ? sourceIdentity(path, row.kind) : null;
+      if (row.kind === 'audio' && !acceptedIdentity) return AUDIO_CHANGED;
       const info = await this.deps.readInfo(path);
-      if (this.pending.get(itemId) !== pending || !this.deps.repo.current(row)) return CHANGED;
+      if (this.pending.get(itemId) !== pending || !this.deps.repo.current(row)) return changed(row.kind);
       if (!hasTrimStream(info, row.kind))
         return {
           ok: false,
@@ -456,12 +520,14 @@ export class PlaylistTrims {
         row.kind === 'audio' || requestedStart === 0
           ? requestedStart
           : await this.deps.frameAt(path, requestedStart).catch(() => null);
-      if (this.pending.get(itemId) !== pending || !this.deps.repo.current(row)) return CHANGED;
+      if (this.pending.get(itemId) !== pending || !this.deps.repo.current(row)) return changed(row.kind);
       const startMs = frame !== null && frame < endMs ? frame : requestedStart;
-      if (startMs === 0 && info.durationMs !== null && endMs >= info.durationMs)
+      if (startMs === 0 && info.durationMs !== null && endMs >= info.durationMs && !audioMarkersChanged)
         return before.canReset
-          ? this.resetRow(row, resetMarkerEdits(before.markers, points))
-          : this.saveMarkers(row, { ...points, startMs: null, endMs: null });
+          ? this.resetRow(row, row.kind === 'audio' ? undefined : resetMarkerEdits(before.markers, points))
+          : row.kind === 'audio'
+            ? { ok: true }
+            : this.saveMarkers(row, { ...points, startMs: null, endMs: null });
 
       const space =
         row.kind === 'audio'
@@ -469,8 +535,8 @@ export class PlaylistTrims {
           : this.deps.spaceProblem(path, info.durationMs, endMs - startMs);
       if (space) return { ok: false, message: space };
 
-      const sourceIdentity = fileIdentity(path);
-      if (!sourceIdentity) return CHANGED;
+      const identity = sourceIdentity(path, row.kind);
+      if (!identity || (row.kind === 'audio' && identity !== acceptedIdentity)) return changed(row.kind);
       // Keep the first whole millisecond of the frame for adoption after a restart.
       const cutStart = Math.ceil(startMs - 0.000_001);
       pending.kept = {
@@ -480,7 +546,7 @@ export class PlaylistTrims {
         request: {
           sourceId: row.sourceId,
           sourcePath: row.sourcePath,
-          sourceIdentity,
+          sourceIdentity: identity,
           ...(row.kind === 'audio' ? { kind: row.kind } : {}),
           points,
           startMs: cutStart,
@@ -488,6 +554,7 @@ export class PlaylistTrims {
         },
       };
       this.keepWaiting();
+      const undo = byOperator && row.kind === 'audio' ? this.captureAudioUndo(row, pending) : null;
       const queued = this.deps.queue(
         {
           ...(row.kind === 'audio' ? { kind: row.kind } : {}),
@@ -510,8 +577,20 @@ export class PlaylistTrims {
       pending.status ??= { ...(row.kind === 'audio' ? { kind: row.kind } : {}), note: null, progress: null };
       this.statusChanged();
       pending.queueId = queued.id;
+      if (undo) {
+        pending.undoId = undo.id;
+        this.audioUndos.set(undo.id, undo);
+        this.audioUndoLatest.set(row.itemId, undo.id);
+        while (this.audioUndos.size > 50) {
+          const oldest = this.audioUndos.values().next().value;
+          if (!oldest) break;
+          this.audioUndos.delete(oldest.id);
+          if (this.audioUndoLatest.get(oldest.before.itemId) === oldest.id)
+            this.audioUndoLatest.delete(oldest.before.itemId);
+        }
+      }
       void this.finish(row, pending, queued.done, mediaDir, cutStart, endMs, points);
-      return { ok: true };
+      return undo ? { ok: true, undoId: undo.id } : { ok: true };
     } catch {
       return {
         ok: false,
@@ -531,22 +610,101 @@ export class PlaylistTrims {
     return { ok: true };
   }
 
+  private captureAudioUndo(row: TrimSource, pending: PendingTrim): AudioUndo {
+    const before = this.deps.repo.audioUndoState(row);
+    if (!before) throw new Error('The previous audio row is unavailable.');
+    const root = realpathSync.native(this.deps.mediaDir);
+    const file = realpathSync.native(join(root, before.path));
+    const identity = isInside(root, file) ? sourceIdentity(file, 'audio') : null;
+    if (!identity) throw new Error('The previous audio file is unavailable.');
+    return {
+      id: randomUUID(),
+      before,
+      identity,
+      previous: this.audioUndoLatest.get(row.itemId),
+      pending,
+      completedMediaId: null,
+    };
+  }
+
+  private consumeAudioUndo(undo: AudioUndo): void {
+    this.audioUndos.delete(undo.id);
+    if (this.audioUndoLatest.get(undo.before.itemId) !== undo.id) return;
+    if (undo.previous && this.audioUndos.has(undo.previous))
+      this.audioUndoLatest.set(undo.before.itemId, undo.previous);
+    else this.audioUndoLatest.delete(undo.before.itemId);
+  }
+
+  /** A token names one accepted audio operation, never whatever happens to be in a row now. */
+  undo(id: string, itemId?: string): RowTrimResult {
+    const undo = this.audioUndos.get(id);
+    if (this.closed || !undo || this.audioUndoLatest.get(undo.before.itemId) !== id) return UNDO_CHANGED;
+    if (itemId !== undefined && itemId !== undo.before.itemId) return UNDO_CHANGED;
+    const row = this.deps.repo.row(undo.before.itemId);
+    if (
+      row?.kind !== 'audio' ||
+      row.sourceId !== undo.before.sourceId ||
+      row.sourcePath !== undo.before.sourcePath
+    )
+      return UNDO_CHANGED;
+    if (undo.pending) {
+      if (this.pending.get(row.itemId) !== undo.pending || row.mediaId !== undo.before.mediaId)
+        return UNDO_CHANGED;
+      this.cancelPending(row.itemId);
+    } else {
+      if (row.mediaId !== undo.completedMediaId) return UNDO_CHANGED;
+      const current = this.deps.repo.audioUndoState(row);
+      if (!current || !undo.completedState || !this.sameAudioBinding(current, undo.completedState))
+        return UNDO_CHANGED;
+      if (this.deps.isLive(row.itemId, row.mediaId))
+        return { ok: false, retryable: true, message: 'Take the audio off before undoing this Trim.' };
+      try {
+        const root = realpathSync.native(this.deps.mediaDir);
+        const file = realpathSync.native(join(root, undo.before.path));
+        if (!isInside(root, file) || sourceIdentity(file, 'audio') !== undo.identity) return UNDO_CHANGED;
+        if (!this.deps.repo.restoreAudioRow(row, undo.before)) return UNDO_CHANGED;
+      } catch {
+        return UNDO_CHANGED;
+      }
+      this.deps.rowChanged(null);
+    }
+    this.consumeAudioUndo(undo);
+    return { ok: true };
+  }
+
+  private sameAudioBinding(a: AudioTrimRowState, b: AudioTrimRowState): boolean {
+    return (
+      a.mediaId === b.mediaId &&
+      a.path === b.path &&
+      a.sha256 === b.sha256 &&
+      a.markersJson === b.markersJson &&
+      a.label === b.label &&
+      JSON.stringify(a.reset) === JSON.stringify(b.reset)
+    );
+  }
+
   reset(itemId: string, mediaId: string): RowTrimResult {
     const row = this.deps.repo.row(itemId);
-    if (row?.mediaId !== mediaId) return CHANGED;
+    if (row?.mediaId !== mediaId) return changed(row?.kind);
     return this.resetRow(row);
   }
 
   /** Stop: the row's cut being made stops, or its cut waiting to carry on after a restart is let go (TM-1). */
   stop(itemId: string, mediaId: string): RowTrimResult {
     const row = this.deps.repo.row(itemId);
-    if (this.closed || row?.mediaId !== mediaId) return CHANGED;
+    if (this.closed || row?.mediaId !== mediaId) return changed(row?.kind);
     const waiting = this.forgetInterrupted(itemId);
+    const undoId = this.pending.get(itemId)?.undoId;
     if (!this.cancelPending(itemId) && !waiting)
       return {
         ok: false,
-        message: 'This cut is no longer preparing. Open Trim again to see the video’s points.',
+        message:
+          row.kind === 'audio'
+            ? 'This cut is no longer preparing. Open Trim again to see the audio’s points.'
+            : 'This cut is no longer preparing. Open Trim again to see the video’s points.',
       };
+    const undo = undoId ? this.audioUndos.get(undoId) : undefined;
+    if (undo) this.consumeAudioUndo(undo);
     return { ok: true };
   }
 
@@ -570,7 +728,12 @@ export class PlaylistTrims {
         ok: false,
         message: 'The original can hold up to 50 markers. Remove a marker and save again.',
       };
-    if (reset === 'changed') return CHANGED;
+    if (reset === 'changed') return changed(row.kind);
+    if (row.kind === 'audio') {
+      for (const [id, undo] of this.audioUndos)
+        if (undo.before.itemId === row.itemId) this.audioUndos.delete(id);
+      this.audioUndoLatest.delete(row.itemId);
+    }
     // Accepted: the row plays its original again, so its cut waiting to carry on goes too (TM-1), and any being made.
     this.forgetInterrupted(row.itemId);
     this.cancelPending(row.itemId);
@@ -581,6 +744,8 @@ export class PlaylistTrims {
 
   close(): void {
     this.closed = true;
+    this.audioUndos.clear();
+    this.audioUndoLatest.clear();
     // Accepted work stays recorded for the next start, including any complete copy.
     const pendingCuts = [...this.pending.values()];
     this.pending.clear();
@@ -648,6 +813,27 @@ export class PlaylistTrims {
     if (was === null || Math.round(was * 100) !== Math.round(fraction * 100)) this.statusChanged();
   }
 
+  private audioSourceCurrent(cut: KeptTrim, mediaDir: string): boolean {
+    const request = cut.request;
+    if (request?.kind !== 'audio') return false;
+    const row = this.deps.repo.row(cut.itemId);
+    if (
+      row?.kind !== 'audio' ||
+      row.mediaId !== cut.mediaId ||
+      row.sourceId !== request.sourceId ||
+      row.sourcePath !== request.sourcePath
+    )
+      return false;
+    try {
+      const root = realpathSync.native(this.deps.mediaDir);
+      if (root !== mediaDir) return false;
+      const file = realpathSync.native(join(root, request.sourcePath));
+      return isInside(root, file) && sourceIdentity(file, 'audio') === request.sourceIdentity;
+    } catch {
+      return false;
+    }
+  }
+
   /**
    * The cut's records are on the disk before ConvertService publishes it (saveNow, FT-4): a crash just after can never
    * leave it in Media with no record. If they cannot be written, it is not published.
@@ -657,6 +843,8 @@ export class PlaylistTrims {
       throw new Error('The cut stopped before publication.');
     if (!isInside(mediaDir, temporary) || !isInside(mediaDir, destination))
       throw new Error('The cut is outside the Media folder.');
+    if (pending.kept.request?.kind === 'audio' && !this.audioSourceCurrent(pending.kept, mediaDir))
+      throw new Error('The original audio changed before the cut was published.');
     const identity = fileIdentity(temporary);
     if (!identity) throw new Error('The temporary cut is missing.');
     const copy = { path: relative(mediaDir, destination).split(sep).join('/'), identity };
@@ -675,6 +863,7 @@ export class PlaylistTrims {
    */
   heldFiles(): Set<string> {
     const held = new Set<string>();
+    for (const undo of this.audioUndos.values()) held.add(undo.before.path);
     const hold = (cut: KeptTrim | null | undefined) => {
       if (cut?.copy) held.add(cut.copy.path);
       if (cut?.request) held.add(cut.request.sourcePath);
@@ -686,6 +875,11 @@ export class PlaylistTrims {
     }
     for (const cut of this.interrupted) hold(cut);
     return held;
+  }
+
+  /** A prior cut remains an owned library row for as long as session Undo can restore it. */
+  heldMedia(): ReadonlySet<string> {
+    return new Set([...this.audioUndos.values()].map((undo) => undo.before.mediaId));
   }
 
   /** Retry cleanup for copies left without a current accepted Trim. */
@@ -769,9 +963,11 @@ export class PlaylistTrims {
       try {
         const info = await this.deps.readInfo(file);
         if (!stillPending()) return null;
-        if (attempt.signal.aborted) continue;
+        attempt.signal.throwIfAborted();
         if (!hasTrimStream(info, kind) || !info.durationMs) return { info, sha256: null, bytes: 0 };
         const { sha256, bytes } = await this.deps.hash(file, attempt.signal);
+        if (!stillPending()) return null;
+        attempt.signal.throwIfAborted();
         return { info, sha256, bytes };
       } catch (error) {
         if (!attempt.signal.aborted) throw error;
@@ -823,6 +1019,10 @@ export class PlaylistTrims {
         this.note(pending, row.kind === 'audio' ? AUDIO_TRIM_ROW_UP : TRIM_ROW_UP);
       await this.waitUntil(pending, () => !stillPending() || !this.deps.isLive(row.itemId, row.mediaId));
       if (!stillPending()) return;
+      if (row.kind === 'audio' && (!pending.kept || !this.audioSourceCurrent(pending.kept, mediaDir))) {
+        this.deps.notice('The original audio changed. Open Trim and save the selected part again.');
+        return;
+      }
       const ext = extname(unclaimed);
       const adopted = this.deps.repo.adopt(
         row,
@@ -846,14 +1046,24 @@ export class PlaylistTrims {
         points,
       );
       if (adopted) {
+        const undo = pending.undoId ? this.audioUndos.get(pending.undoId) : undefined;
+        if (undo?.pending === pending) {
+          const adoptedRow = this.deps.repo.row(row.itemId);
+          const state = adoptedRow ? this.deps.repo.audioUndoState(adoptedRow) : null;
+          undo.pending = null;
+          undo.completedMediaId = adopted;
+          if (state) undo.completedState = state;
+        }
         this.deps.rowChanged(adopted);
         this.deps.saved?.(adopted, basename(unclaimed));
       } else if (this.deps.repo.row(row.itemId)) {
-        this.deps.notice(CHANGED.message);
+        this.deps.notice(changed(row.kind).message);
       }
     } catch {
       if (stillPending()) this.deps.notice(cutFailed(row.sourceName, ''));
     } finally {
+      const undo = pending.undoId ? this.audioUndos.get(pending.undoId) : undefined;
+      if (undo?.pending === pending) this.consumeAudioUndo(undo);
       if (pending.copy && !pending.preserveOnClose) await this.discardCopy(pending.copy);
       this.clear(row.itemId, pending);
     }

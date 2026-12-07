@@ -741,6 +741,7 @@ export const IPC = {
     applyRowTrim: 'media:apply-row-trim',
     resetRowTrim: 'media:reset-row-trim',
     stopRowTrim: 'media:stop-row-trim',
+    undoRowTrim: 'media:undo-row-trim',
     preparingTrims: 'media:preparing-trims',
     preparingTrimsChanged: 'media:preparing-trims-changed',
     /** How each row's cut stands (alpha.22): why it waits, or how far it is. */
@@ -2030,6 +2031,7 @@ export interface InvokeContract {
   [IPC.media.applyRowTrim]: { args: [itemId: string, request: RowTrimRequest]; result: RowTrimResult };
   [IPC.media.resetRowTrim]: { args: [itemId: string, mediaId: string]; result: RowTrimResult };
   [IPC.media.stopRowTrim]: { args: [itemId: string, mediaId: string]; result: RowTrimResult };
+  [IPC.media.undoRowTrim]: { args: [itemId: string, undoId: string]; result: RowTrimResult };
   [IPC.media.preparingTrims]: { args: []; result: string[] };
   [IPC.media.trimStatuses]: { args: []; result: TrimStatuses };
   [IPC.media.exportFile]: { args: [mediaId: string]; result: ExportFileResult };

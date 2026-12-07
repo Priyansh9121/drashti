@@ -89,7 +89,8 @@ export const rowTrimRequestSchema: z.ZodType<RowTrimRequest> = z.object({
   points: mediaMarkersInputSchema,
 });
 
-export type RowTrimResult = { ok: true } | { ok: false; message: string };
+export type RowTrimResult =
+  { ok: true; undoId?: string } | { ok: false; message: string; retryable?: boolean };
 
 /*
  * How a row's cut stands while the row says Preparing (alpha.22, the owner's "Trim on a row": nothing said why it
