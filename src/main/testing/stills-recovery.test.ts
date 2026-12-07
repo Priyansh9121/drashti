@@ -7,7 +7,7 @@ const MEDIA_EVENTS = ['loadedmetadata', 'seeked', 'loadeddata', 'error'];
 type BlobCallback = (blob: Blob | null) => void;
 interface StillsQueue {
   requestStill(mediaId: string): void;
-  retryFailedStill(this: void, mediaId: string): void;
+  retryFailedStill(mediaId: string): void;
   retryStillAfterRepair(mediaId: string): void;
 }
 interface ReadyPage {
@@ -276,7 +276,9 @@ describe('page-level verified repairs reach the real offscreen still queue', () 
   });
 
   it('does not duplicate an existing Node arrival retry callback and preserves its manual NEXT retry', async () => {
-    arrivals.add(stills.retryFailedStill);
+    arrivals.add((id) => {
+      stills.retryFailedStill(id);
+    });
     stills.requestStill('placeholder-first');
     await fail(current(0));
     ready('placeholder-first');

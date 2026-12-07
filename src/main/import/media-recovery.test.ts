@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it, vi } from 'vitest';
@@ -148,6 +148,99 @@ describe('media recovery announces only committed publication', () => {
         onRecovered: t.onRecovered,
       });
       expect(t.recovered).toEqual([[t.id]]);
+    } finally {
+      t.close();
+    }
+  });
+
+  it('announces the same healthy row only when ordinary import actually republishes its missing owned copy', async () => {
+    const t = await setup();
+    try {
+      const row = t.db.prepare('SELECT path, missing, deleted_at FROM media WHERE id = ?').get(t.id) as {
+        path: string;
+        missing: number;
+        deleted_at: string | null;
+      };
+      expect(row).toMatchObject({ missing: 0, deleted_at: null });
+      rmSync(join(t.mediaDir, row.path));
+      const result = await t.run();
+      expect(result.totals.failed).toBe(0);
+      expect(existsSync(join(t.mediaDir, row.path))).toBe(true);
+      expect(t.db.prepare('SELECT id FROM media WHERE id = ?').pluck().get(t.id)).toBe(t.id);
+      expect(t.recovered).toEqual([[t.id]]);
+      await t.run();
+      expect(t.recovered).toEqual([[t.id]]);
+    } finally {
+      t.close();
+    }
+  });
+
+  it('does not call an unused different-extension publication a repair of an already owned row', async () => {
+    const t = await setup();
+    try {
+      const row = t.db.prepare('SELECT path FROM media WHERE id = ?').get(t.id) as { path: string };
+      const other = join(t.dir, 'Placeholder same bytes.jpg');
+      writeFileSync(other, 'Placeholder picture bytes');
+      await runImport({
+        db: t.db,
+        media: t.media,
+        runId: randomUUID(),
+        paths: [other],
+        options: {},
+        onRecovered: t.onRecovered,
+      });
+      expect(t.recovered).toEqual([]);
+      expect(t.db.prepare('SELECT path FROM media WHERE id = ?').pluck().get(t.id)).toBe(row.path);
+      rmSync(join(t.mediaDir, row.path));
+      await runImport({
+        db: t.db,
+        media: t.media,
+        runId: randomUUID(),
+        paths: [other],
+        options: {},
+        onRecovered: t.onRecovered,
+      });
+      expect(existsSync(join(t.mediaDir, row.path))).toBe(false);
+      expect(t.recovered).toEqual([]);
+    } finally {
+      t.close();
+    }
+  });
+
+  it('retains the physical publication fact through a successful individual commit retry', async () => {
+    const t = await setup();
+    const exec = t.db.exec.bind(t.db);
+    let refused = false;
+    const fail = vi.spyOn(t.db, 'exec').mockImplementation((sql: string) => {
+      if (sql === 'COMMIT' && !refused) {
+        refused = true;
+        throw new Error('Placeholder group commit failure');
+      }
+      return exec(sql);
+    });
+    try {
+      const row = t.db.prepare('SELECT path FROM media WHERE id = ?').get(t.id) as { path: string };
+      rmSync(join(t.mediaDir, row.path));
+      await t.run();
+      expect(refused).toBe(true);
+      expect(t.recovered).toEqual([[t.id]]);
+    } finally {
+      fail.mockRestore();
+      t.close();
+    }
+  });
+
+  it('does not announce a healthy-row publication whose owning item write rolled back', async () => {
+    const t = await setup();
+    try {
+      const row = t.db.prepare('SELECT path FROM media WHERE id = ?').get(t.id) as { path: string };
+      rmSync(join(t.mediaDir, row.path));
+      t.db.exec(`CREATE TRIGGER placeholder_refuse_publication BEFORE INSERT ON import_items
+        WHEN NEW.outcome = 'skipped' BEGIN SELECT RAISE(ABORT, 'Placeholder failed item'); END;`);
+      const result = await t.run();
+      expect(result.totals.failed).toBe(1);
+      expect(existsSync(join(t.mediaDir, row.path))).toBe(true);
+      expect(t.recovered).toEqual([]);
     } finally {
       t.close();
     }
