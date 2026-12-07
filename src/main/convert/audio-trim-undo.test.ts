@@ -615,19 +615,17 @@ describe('audio Trim operation ownership', () => {
       () => 1000,
       {
         items: (playlistId) =>
-          x.playlists
-            .items(playlistId)
-            .map((item) =>
-              item.kind === 'media'
-                ? {
-                    id: item.id,
-                    kind: 'media' as const,
-                    mediaId: item.mediaId,
-                    media: item.media,
-                    label: item.label,
-                  }
-                : { id: item.id, kind: 'skip' as const, why: 'Placeholder non-media row' },
-            ),
+          x.playlists.items(playlistId).map((item) =>
+            item.kind === 'media'
+              ? {
+                  id: item.id,
+                  kind: 'media' as const,
+                  mediaId: item.mediaId,
+                  media: item.media,
+                  label: item.label,
+                }
+              : { id: item.id, kind: 'skip' as const, why: 'Placeholder non-media row' },
+          ),
       },
       { mediaMarkers: (mediaId) => x.media.markersOf(mediaId) },
     );

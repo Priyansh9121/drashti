@@ -1,5 +1,5 @@
 import { mkdir, mkdtemp, readFile, realpath, rename, rm, writeFile } from 'node:fs/promises';
-import { renameSync } from 'node:fs';
+import { lstatSync, renameSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -12,6 +12,36 @@ beforeEach(async () => {
 });
 
 describe('Export… of a finished audio copy', () => {
+  it('preserves newer bytes written in place on its destination inode before a final authority refusal', async () => {
+    const root = await realpath(dir),
+      source = join(root, 'source.m4a'),
+      destination = join(root, 'exported.m4a');
+    const bytes = Buffer.from('Placeholder owned source'),
+      sentinel = Buffer.alloc(bytes.length, 83);
+    await writeFile(source, bytes);
+    let lookups = 0;
+    const result = await exportMediaFile(
+      {
+        video: () => null,
+        media: () => {
+          lookups += 1;
+          if (lookups === 3) {
+            const before = lstatSync(destination, { bigint: true });
+            writeFileSync(destination, sentinel);
+            const after = lstatSync(destination, { bigint: true });
+            expect([after.dev, after.ino, after.size]).toEqual([before.dev, before.ino, before.size]);
+            return null;
+          }
+          return { kind: 'audio', path: source, name: 'Placeholder source.m4a' };
+        },
+        pickDest: () => Promise.resolve(destination),
+      },
+      'audio',
+    );
+    expect(result.ok).toBe(false);
+    expect(await readFile(destination)).toEqual(sentinel);
+    expect(await readFile(source)).toEqual(bytes);
+  });
   it('never removes a replacement destination when the source changes after copying', async () => {
     const root = await realpath(dir),
       source = join(root, 'source.m4a'),
