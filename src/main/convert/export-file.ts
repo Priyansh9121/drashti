@@ -25,6 +25,11 @@ const FAILED = {
   ok: false as const,
   message: 'Drashti could not export it there. Check the folder and its free space, then try Export… again.',
 };
+const AUDIO_FAILED = {
+  ok: false as const,
+  message:
+    'Drashti could not finish this audio export. A file may remain in the selected folder. Check it before trying Export… again.',
+};
 
 const identityOf = (stat: BigIntStats) =>
   [stat.dev, stat.ino, stat.size, stat.mtimeNs, stat.ctimeNs].join(':');
@@ -38,14 +43,17 @@ function audioIdentity(file: string): string | null {
   }
 }
 
-/** Audio cleanup owns the destination from exclusive creation, even if its pathname is replaced while I/O awaits. */
+/** Bind audio output to exclusive creation; uncertain or refused exports stay for the operator to check. */
 async function copyOwnedAudio(
   source: string,
   destination: string,
   accepted: string,
   current: () => boolean,
 ): Promise<void> {
-  let input: FileHandle | undefined, output: FileHandle | undefined, owned: BigIntStats | undefined;
+  let input: FileHandle | undefined,
+    output: FileHandle | undefined,
+    reader: FileHandle | undefined,
+    owned: BigIntStats | undefined;
   let failure: unknown;
   try {
     input = await open(source, 'r');
@@ -53,6 +61,7 @@ async function copyOwnedAudio(
     if (!before.isFile() || identityOf(before) !== accepted || before.size > BigInt(Number.MAX_SAFE_INTEGER))
       throw new Error('The source audio changed.');
     output = await open(destination, 'wx');
+    const creation = await output.stat({ bigint: true });
     const buffer = Buffer.allocUnsafe(1024 * 1024);
     let remaining = Number(before.size);
     while (remaining > 0) {
@@ -67,12 +76,20 @@ async function copyOwnedAudio(
     }
     if (identityOf(await input.stat({ bigint: true })) !== accepted)
       throw new Error('The source audio changed while it was copied.');
-    // Only a completed write has a snapshot of our bytes; an uncertain failed partial is left in place.
-    owned = await output.stat({ bigint: true });
+    reader = await open(destination, 'r');
+    const reading = await reader.stat({ bigint: true });
+    if (!reading.isFile() || reading.dev !== creation.dev || reading.ino !== creation.ino)
+      throw new Error('The audio export was replaced while it was written.');
+    await output.close();
+    output = undefined;
+    // Windows can finish LastWriteTime on writer close. This reader already names our creation inode,
+    // so the stable post-close identity is never adopted from an unbound replacement pathname.
+    owned = await reader.stat({ bigint: true });
+    if (owned.size !== before.size) throw new Error('The audio export changed before it completed.');
   } catch (error) {
     failure = error;
   } finally {
-    const closed = await Promise.allSettled([input?.close(), output?.close()]);
+    const closed = await Promise.allSettled([input?.close(), output?.close(), reader?.close()]);
     for (const result of closed)
       if (result.status === 'rejected' && failure === undefined) failure = result.reason as unknown;
   }
@@ -87,11 +104,8 @@ async function copyOwnedAudio(
     failure = error;
   }
   if (failure !== undefined) {
-    try {
-      if (ours()) await rm(destination, { force: true });
-    } catch {
-      /* A held owned part is left in place. */
-    }
+    // A final authority refusal does not establish ownership of the current bytes. Even identical
+    // metadata can hide a later in-place edit, as on Windows; retain completed and uncertain output.
     throw failure instanceof Error ? failure : new Error('The audio export failed.');
   }
 }
@@ -142,7 +156,7 @@ export async function exportMediaFile(deps: ExportFileDeps, mediaId: string): Pr
       await copyOwnedAudio(video.path, dest, identity ?? '', current);
       return { ok: true, path: dest };
     } catch {
-      return FAILED;
+      return AUDIO_FAILED;
     }
   }
   try {

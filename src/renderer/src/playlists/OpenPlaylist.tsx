@@ -335,7 +335,9 @@ export function ItemBody({
             : ''}
         </span>
         {item.kind === 'presentation' && <PresentationPreparing presentationId={item.presentationId} />}
-        {item.kind === 'media' && item.media === 'video' && <TrimPreparing itemId={item.id} />}
+        {item.kind === 'media' && (item.media === 'video' || item.media === 'audio') && (
+          <TrimPreparing itemId={item.id} />
+        )}
         {item.kind === 'presentation' &&
           (item.presentationName === null ? (
             <span className="text-xs text-warning-fg">Removed from the library</span>

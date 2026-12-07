@@ -1,5 +1,6 @@
 import { expect, test, type ElectronApplication, type Page } from '@playwright/test';
 import Database from 'better-sqlite3';
+import type { SaveDialogOptions } from 'electron';
 import { spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import {
@@ -359,8 +360,9 @@ test('Pro audio markers Save as M4A waits and stops, then saves and adds a disti
     const chosen = join(directory, 'Placeholder selected.m4a');
     writeFileSync(chosen, 'Placeholder sentinel audio');
     await app.evaluate(({ dialog }, path) => {
-      dialog.showSaveDialog = (options) => {
-        if (options.title !== 'Save as M4A')
+      dialog.showSaveDialog = (...args: [SaveDialogOptions] | [unknown, SaveDialogOptions]) => {
+        const options = args.length === 1 ? args[0] : args[1];
+        if (options.title !== 'Save as M4A' || JSON.stringify(options.filters?.[0]?.extensions) !== '["m4a"]')
           throw new Error('The audio save did not use its real native format.');
         return Promise.resolve({ canceled: false, filePath: path });
       };
