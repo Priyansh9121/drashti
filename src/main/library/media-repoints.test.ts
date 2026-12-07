@@ -172,4 +172,29 @@ describe('trusted session media repoints', () => {
       rmSync(dir, { recursive: true, force: true });
     }
   });
+
+  it('does not rewrite an unrelated terminal alias during another real merge', () => {
+    const { db } = setup();
+    try {
+      db.prepare(
+        "INSERT INTO media (id, kind, name, path) VALUES ('placeholder-d', 'image', 'Placeholder D', 'd.png')",
+      ).run();
+      db.exec(`CREATE TABLE placeholder_alias_writes (key TEXT NOT NULL);
+        CREATE TRIGGER placeholder_alias_insert AFTER INSERT ON app_meta
+          WHEN NEW.key LIKE 'session.media-repoint.%'
+          BEGIN INSERT INTO placeholder_alias_writes (key) VALUES (NEW.key); END;
+        CREATE TRIGGER placeholder_alias_update AFTER UPDATE ON app_meta
+          WHEN NEW.key LIKE 'session.media-repoint.%'
+          BEGIN INSERT INTO placeholder_alias_writes (key) VALUES (NEW.key); END;`);
+      recordMediaRepoint(db, 'placeholder-a', 'placeholder-b');
+      db.prepare('DELETE FROM placeholder_alias_writes').run();
+      recordMediaRepoint(db, 'placeholder-c', 'placeholder-d');
+      const writes = db.prepare('SELECT key FROM placeholder_alias_writes ORDER BY rowid').pluck().all();
+      expect(writes).toEqual([MEDIA_REPOINT_PREFIX + 'placeholder-c']);
+      expect(resolveMediaRepoint(db, 'placeholder-a')).toBe('placeholder-b');
+      expect(resolveMediaRepoint(db, 'placeholder-c')).toBe('placeholder-d');
+    } finally {
+      db.close();
+    }
+  });
 });
