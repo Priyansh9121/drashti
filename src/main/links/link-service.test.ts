@@ -1182,7 +1182,8 @@ describe.skipIf(!ffmpegHere(FFMPEG))('YouTube (Session 25c), with the fake yt-dl
     try {
       expect(h.service.start(LINK, true, false).ok).toBe(true);
       await until(() => replacement.workspace !== undefined || replacement.error !== undefined, 60_000);
-      if (replacement.error !== undefined) throw replacement.error;
+      if (replacement.error !== undefined)
+        throw new Error('The workspace replacement fixture failed.', { cause: replacement.error });
       const work = replacement.workspace;
       if (!work) throw new Error('No owned workspace');
       const sentinel = join(work, 'download.mp3');

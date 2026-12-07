@@ -1210,6 +1210,21 @@ export class LinkService {
     const closes = this.closes;
     const folder = this.state.folder;
     const ext = m.file.toLowerCase().endsWith('.mp3') ? 'mp3' : 'mp4';
+    const workspaceOwner = this.tempOwners.get(work);
+    const basePublication = this.publicationOptions(closes);
+    const publication = {
+      ...basePublication,
+      authority: async () => {
+        const directory = workspaceOwner?.directory;
+        if (!directory || (await basePublication.authority?.()) !== true) return false;
+        try {
+          const now = await lstat(work, { bigint: true });
+          return now.isDirectory() && now.dev === directory.dev && now.ino === directory.ino;
+        } catch {
+          return false;
+        }
+      },
+    };
     let published: PublishedDownload | undefined;
     const clearWork = async () => {
       await this.dropPart(work, true);
@@ -1219,6 +1234,7 @@ export class LinkService {
     try {
       const tracks = this.state.downloadCaptions ? (look.video?.captions ?? []) : [];
       // Mark before selecting any public destination. No empty reservation survives this await.
+      if (!(await publication.authority())) throw new Error('The download workspace changed.');
       await this.mark(m.file);
       // Links closed meanwhile (partclose), as for a file link's: the video takes no name and nothing is imported or
       // said. The name claimed for it goes; its work folder went with the close.
@@ -1227,12 +1243,13 @@ export class LinkService {
         this.closedMidSave();
         return;
       }
+      if (!(await publication.authority())) throw new Error('The download workspace changed.');
       published = await publishNamedFile(
         m.file,
         folder,
         downloadName(this.automatic?.options.name, look.name, `.${ext}`),
         tracks.map(captionSuffix),
-        this.publicationOptions(closes),
+        publication,
       );
       const target = published.path;
       if (this.closes !== closes) {
@@ -1258,7 +1275,7 @@ export class LinkService {
           freeBytes: (path) =>
             this.deps.freeBytesAsync?.(path) ?? statfs(path).then((space) => space.bavail * space.bsize),
           mark: (file) => this.mark(file),
-          publication: this.publicationOptions(closes),
+          publication,
         }).catch(() => ({
           files: [],
           failed: tracks.map(

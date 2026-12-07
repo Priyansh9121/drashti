@@ -124,10 +124,21 @@ export async function publishDownload(
       // Our link changes ctime/nlink. It never changes bytes, inode, size or last-write time.
       const linked = await input.stat({ bigint: true });
       if (!sameBytes(before, linked) || !sameFile(linked, await lstat(to, { bigint: true }))) throw changed();
+      // Bind the public link before releasing the source FD. Windows can refresh metadata per link,
+      // and removal of the private name may finish only after its own handles close.
+      reader = await open(to, 'r');
+      if (!sameFile(linked, await reader.stat({ bigint: true }))) throw changed();
+      await input.close();
+      input = undefined;
+      if (
+        !sameFile(linked, await reader.stat({ bigint: true })) ||
+        !sameFile(linked, await lstat(to, { bigint: true }))
+      )
+        throw changed();
       if (await sourceCurrent(linked).catch(() => false)) await unlink(source);
       else if (active()) throw changed();
       // Source removal is our last metadata write on this inode. Bind the final target afterwards.
-      owned = await input.stat({ bigint: true });
+      owned = await reader.stat({ bigint: true });
       if (!sameBytes(before, owned) || !sameFile(owned, await lstat(to, { bigint: true }))) throw changed();
     } else {
       // A copy temporarily needs the entire file again; the earlier download estimate cannot reserve it.
