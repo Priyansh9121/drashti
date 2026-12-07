@@ -456,23 +456,33 @@ for (const tool of EXPECTED_LIVE_TOOLS)
       );
       expect(closedIds, `${at}: exact closed identities restored`).toEqual(expected);
     }
-    // A native Tools menu request while the keyboard is still in the outgoing Help portal must remove that
-    // portal before the incoming tool appears. Its real dialog then returns focus through the normal modal boundary.
-    const ownAsk = win.getByTestId(`what-is-this-${opensToolWindow(tool.id) ? 'live' : tool.help}`);
+    // An inline tool loses its owned Help portal as its root goes. A separate native window keeps its own Help
+    // until its user closes it; the operator's dialog still returns focus through its normal modal boundary.
+    const ownAsk = toolPage.getByTestId(`what-is-this-${tool.help}`);
+    const ownCard = toolPage.getByTestId('what-is-this');
+    const trigger = win.getByTestId(`tool-rail-${tool.id}`);
+    if (opensToolWindow(tool.id)) await trigger.focus();
     await ownAsk.click();
-    await expect(card.getByRole('button', { name: 'Got it' })).toBeFocused();
+    await expect(ownCard.getByRole('button', { name: 'Got it' })).toBeFocused();
     const other = tool.id === 'qr-code' ? 'picture-in-picture' : 'qr-code';
     // The Tools menu's own item (menu.ts: tools-<tool>); a bare tool name names no item, and nothing opens.
     await chooseMenuItem(app, `tools-${other}`);
     await expect(card).toHaveCount(0);
     await expect(ownAsk).toHaveCount(opensToolWindow(tool.id) ? 1 : 0);
+    if (opensToolWindow(tool.id)) await expect(ownCard).toBeVisible();
     const dialog = win.getByTestId(other === 'qr-code' ? 'qr-dialog' : 'pip-dialog');
     await expect(dialog).toBeVisible();
     await win.keyboard.press('Escape');
     await expect(dialog).toHaveCount(0);
-    await expect(win.getByTestId(`tool-rail-${tool.id}`)).toBeFocused();
+    await expect(trigger).toBeFocused();
+    if (opensToolWindow(tool.id)) {
+      await expect(ownCard, 'the operator dialog leaves the independent tool Help intact').toBeVisible();
+      await toolPage.keyboard.press('Escape');
+      await expect(ownCard).toHaveCount(0);
+      await expect(ownAsk).toBeFocused();
+    }
     await selectLiveTool(win, tool.id);
-    await expect(card, 'reopening a stable root never resurrects its old card').toHaveCount(0);
+    await expect(ownCard, 'reopening a stable root never resurrects its old card').toHaveCount(0);
     await expect(ownAsk).toHaveAttribute('aria-expanded', 'false');
     // Keep the same card open while the columns apply their new widths after each native resize event.
     await win.getByTestId('what-is-this-live').click();
@@ -601,6 +611,61 @@ async function cardTabCircuit(win: Page, backward = false) {
   throw new Error(`Tab circuit did not return to the header: ${JSON.stringify(stops)}`);
 }
 
+/** Read-only diagnostics for a changed Tab stop; the complete, exact circuit assertions below remain authoritative. */
+async function tabControlSnapshot(win: Page) {
+  return win.locator('[data-helpcards-tab]').evaluateAll((els) =>
+    Object.fromEntries(
+      els.map((el) => {
+        const row = el.closest('[data-item-row]');
+        const style = getComputedStyle(el);
+        return [
+          el.getAttribute('data-helpcards-tab') ?? '',
+          {
+            tag: el.tagName.toLowerCase(),
+            testId: el.getAttribute('data-testid'),
+            label: (el.getAttribute('aria-label') ?? el.getAttribute('title') ?? el.textContent).slice(
+              0,
+              160,
+            ),
+            tabIndex: el.getAttribute('tabindex'),
+            disabled: el.hasAttribute('disabled'),
+            visibility: style.visibility,
+            display: style.display,
+            hasRect: el.getClientRects().length > 0,
+            hovered: el.matches(':hover'),
+            rowKind: row?.getAttribute('data-item-kind') ?? null,
+            rowHovered: row?.matches(':hover') ?? false,
+            rowChosen:
+              row?.querySelector('[data-testid="playlist-item"]')?.getAttribute('aria-pressed') ?? null,
+          },
+        ];
+      }),
+    ),
+  );
+}
+
+async function reportTabDifference(
+  win: Page,
+  direction: string,
+  initial: Awaited<ReturnType<typeof tabControlSnapshot>>,
+  expected: { id: string; region: string }[],
+  actual: { id: string; region: string }[],
+) {
+  const missing = expected.filter((stop) => !actual.some((at) => at.id === stop.id));
+  const extra = actual.filter((stop) => !expected.some((at) => at.id === stop.id));
+  if (missing.length === 0 && extra.length === 0) return;
+  const current = await tabControlSnapshot(win);
+  const ids = [...new Set([...missing, ...extra].map((stop) => stop.id))];
+  console.log(
+    `HELPCARDS_TAB_V1 ${JSON.stringify({
+      direction,
+      missing,
+      extra,
+      controls: ids.map((id) => ({ id, initial: initial[id], current: current[id] })),
+    })}`,
+  );
+}
+
 test('an open card has exactly one position in a whole Tab circuit, through every region in both directions (helpcards MUST-1)', async () => {
   const { app } = await launchApp();
   const win = await operatorPage(app);
@@ -613,6 +678,7 @@ test('an open card has exactly one position in a whole Tab circuit, through ever
     els.forEach((el, n) => el.setAttribute('data-helpcards-tab', String(n)));
   });
   const before = await cardTabCircuit(win);
+  const initialControls = await tabControlSnapshot(win);
   const expectedRegions = ['header', 'Playlists', 'Slides', 'Live', 'Show controls', 'Status'];
   expect(
     [...new Set(before.map((s) => s.region.replace(/^Slides of .*/u, 'Slides')))].filter((r) =>
@@ -633,8 +699,11 @@ test('an open card has exactly one position in a whole Tab circuit, through ever
     { id: 'card: Open the manual', region: 'card' },
     { id: 'card: Got it', region: 'card' },
   );
+  await reportTabDifference(win, 'forward', initialControls, expected, forward);
   expect(forward).toEqual(expected);
-  expect(await cardTabCircuit(win, true)).toEqual(expected.toReversed());
+  const backward = await cardTabCircuit(win, true);
+  await reportTabDifference(win, 'backward', initialControls, expected.toReversed(), backward);
+  expect(backward).toEqual(expected.toReversed());
   await expect(card).toBeVisible();
   await app.close();
 });

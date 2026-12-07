@@ -1,6 +1,6 @@
 # Messages and timers
 
-**Messages** puts a line on the hall's screens, such as "Car 12 please move". **Timers** runs countdowns and clocks, for the stage or for everyone to see. Both panels are under the live picture.
+**Messages** puts a line on the hall's screens, such as "Car 12 please move". **Timers** runs countdowns and clocks, for the stage or for everyone to see. Choose either tool beside LIVE to open its own window. Press it again to bring that same window forward. Closing a window keeps messages on the screens and timers running. Use **Help** inside the window for its instructions.
 
 ## Messages
 
@@ -10,12 +10,12 @@
 
 **How:**
 
-1. Press **Messages** under LIVE to open it, then fill in the message's fields.
+1. Press **Messages** beside LIVE to open the Messages window, then fill in the message's fields.
 2. Press **Show** (or Enter in the field).
 3. Change the words and press **Update** to put them up.
-4. Press **Take off** to remove it; **F6** removes every message.
+4. Press **Take off** to remove it. In the main Drashti window, **F6** removes every message.
 
-![The Messages panel in the right column, with a message on the screens](../screenshots/what-is-this.png)
+![Help for Messages](../screenshots/what-is-this.png)
 
 ## A message's look
 
@@ -34,15 +34,16 @@
 
 ## Timers
 
-**What it is.** Countdowns, count ups and clocks, one line each: start or pause, reset, show for the audience, and Edit. The stage screens show every running timer by themselves.
+**What it is.** Countdowns, count ups and clocks, one line each: start or pause, reset, show for the audience, and Edit. The default stage view shows every running timer; a custom layout shows the timers assigned to its boxes.
 
 **When you would use it.** To keep a talk to time, or count down to an activity's end.
 
 **How:**
 
-1. Press **Timers** under LIVE to open it, then **Start** on a timer. **Pause** stops it; **Reset** starts it over.
+1. Press **Timers** beside LIVE to open the Timers window, then **Start** on a timer. **Pause** stops it; **Reset** starts it over.
 2. Press **Edit** to change its kind, length or name.
-3. The stage screens show it while it runs.
+3. The default stage view shows running timers. A custom stage layout shows the timers assigned to its boxes.
+4. **Calendar** opens the calendar in the main Drashti window.
 
 ![How it looks for the audience: where, the label, the ring and the warning](../screenshots/manual-timers.png)
 
