@@ -671,6 +671,7 @@ export function simpleModeRefusals(
   answers.set(IPC.events.view, () => ({ available: false, message: words(), addresses: [] }));
   // Nothing copied (alpha.20: the new secret's Copy, whose window Simple Mode never opens).
   answers.set(IPC.events.copySecret, () => false);
+  answers.set(IPC.wirelessCameras.readConfig, () => ({ origin: null, expiresAt: null }));
   // Nothing printed (a singers' sheet, alpha.22): said as Print words… and Save words as PDF… say why not.
   for (const channel of [IPC.library.printWords, IPC.library.saveWordsPdf])
     answers.set(channel, () => ({ ok: false as const, cancelled: false as const, message: words() }));

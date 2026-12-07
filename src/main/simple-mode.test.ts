@@ -32,6 +32,17 @@ describe('Simple Mode locks', () => {
   } as unknown as AudioOutputStatus;
   const answers = simpleModeRefusals(() => status);
 
+  it('returns no private camera origin or certificate metadata when setup is locked', () => {
+    expect(answers.get(IPC.wirelessCameras.readConfig)?.()).toEqual({ origin: null, expiresAt: null });
+    for (const channel of [
+      IPC.wirelessCameras.configure,
+      IPC.wirelessCameras.setOn,
+      IPC.wirelessCameras.create,
+      IPC.wirelessCameras.pair,
+    ])
+      expect(answers.get(channel)?.()).toMatchObject({ ok: false });
+  });
+
   it('every request that changes the library, screens or sound', () => {
     for (const channel of SIMPLE_MODE_LOCKED) expect(allChannels()).toContain(channel);
     // Every channel that changes something is locked; reading and running the show are not.

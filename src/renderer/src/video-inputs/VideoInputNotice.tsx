@@ -16,14 +16,15 @@ import { wirelessCameraId } from '../../../shared/wireless-camera';
 
 export function VideoInputNotice({ platform }: { platform: string }) {
   const status = useVideoInputs((s) => s.status);
-  const inputs = useVideoInputs((s) => s.inputs);
+  const upDevice = useEngine((s) =>
+    s.state?.layers.background?.kind === 'input' ? s.state.layers.background.device : null,
+  );
   const upId = useEngine((s) =>
     s.state?.layers.background?.kind === 'input' ? s.state.layers.background.inputId : null,
   );
   const stopped = stoppedInput(status, upId);
   if (!stopped) return null;
-  const device = inputs?.find((input) => input.id === stopped.inputId)?.device;
-  const wireless = device !== undefined && wirelessCameraId(device) !== null;
+  const wireless = upDevice !== null && wirelessCameraId(upDevice) !== null;
   const refused = !wireless && (status.access === 'denied' || status.access === 'restricted');
   return (
     <div className="shrink-0 px-3 pt-2" data-testid="video-input-stopped">

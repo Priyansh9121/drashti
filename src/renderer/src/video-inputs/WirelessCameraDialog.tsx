@@ -40,7 +40,9 @@ export function WirelessCameraDialog({ editing, back }: { editing: VideoInput | 
   const [problem, setProblem] = useState<string | null>(null);
   const [pairing, setPairing] = useState<Pairing | null>(null);
   const mounted = useRef(true);
+  const stillOpen = (): boolean => mounted.current;
   const pendingPair = useRef<string | null>(null);
+  const statusRevision = useRef(0);
   const api = window.drashti.wirelessCameras;
   const cameraId = current ? wirelessCameraId(current.device) : null;
   const camera = status?.cameras.find((camera) => camera.id === cameraId);
@@ -48,15 +50,21 @@ export function WirelessCameraDialog({ editing, back }: { editing: VideoInput | 
   const nameError = nameProblem(name, inputs, currentId);
   useEffect(() => {
     mounted.current = true;
-    let revision = 0;
+    const revision = statusRevision.current;
     const changed = api.onChanged((view) => {
-      revision++;
-      if (mounted.current) setStatus(view);
+      statusRevision.current++;
+      if (mounted.current) {
+        setStatus(view);
+        if (!view.on) {
+          pendingPair.current = null;
+          setPairing(null);
+        }
+      }
     });
     void api
       .status()
       .then((view) => {
-        if (mounted.current && revision === 0) setStatus(view);
+        if (mounted.current && revision === statusRevision.current) setStatus(view);
       })
       .catch(() => undefined);
     void api
@@ -90,6 +98,7 @@ export function WirelessCameraDialog({ editing, back }: { editing: VideoInput | 
     if (busy) return;
     setBusy(true);
     setProblem(null);
+    const revision = statusRevision.current;
     try {
       const result = await task();
       if (!mounted.current) {
@@ -101,7 +110,11 @@ export function WirelessCameraDialog({ editing, back }: { editing: VideoInput | 
         setProblem(result.message);
         return;
       }
-      setStatus(result.status);
+      if (revision === statusRevision.current) setStatus(result.status);
+      if (!result.status.on) {
+        pendingPair.current = null;
+        setPairing(null);
+      }
       if ('pairing' in result) {
         pendingPair.current = result.pairing.inputId;
         setCurrentId(result.pairing.inputId);
@@ -116,10 +129,12 @@ export function WirelessCameraDialog({ editing, back }: { editing: VideoInput | 
   const configure = () =>
     run(async () => {
       const result = await api.configure(origin.trim());
-      if (result.ok && mounted.current) {
+      if (result.ok && stillOpen()) {
         const view = await api.readConfig();
-        setExpires(view.expiresAt);
-        setSetup(false);
+        if (stillOpen()) {
+          setExpires(view.expiresAt);
+          setSetup(false);
+        }
       }
       return result;
     });
@@ -288,8 +303,8 @@ export function WirelessCameraDialog({ editing, back }: { editing: VideoInput | 
         </div>
         <p className="text-xs text-muted">
           Choose this input in Media to put it up. When a phone loses its connection, the last picture stays
-          and the same phone can reconnect while its browser tab remains open. Disconnect revokes that phone;
-          pair again to allow it back.
+          and the same phone can reconnect while its browser tab remains open. Disconnect, stopping
+          connections or restarting Drashti requires pairing again.
         </p>
         <p className="text-xs text-muted">{NO_SOUND}</p>
       </div>

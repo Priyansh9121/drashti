@@ -15,7 +15,8 @@ import type { CameraSignalingHub, CameraInvitation, CameraPhoneLease } from './s
 export interface CameraSecureServerOptions {
   /** The exact HTTPS origin whose certificate the phones already trust; never an HTTP fallback. */
   origin: string;
-  bind: string;
+  /** Omitted in the app: Node selects the available IP family, with dual-stack where supported. Tests may bind loopback. */
+  bind?: string;
   port: number;
   webDir: string;
   /** Supplied by Main's reviewed certificate configuration. This adapter never installs or creates trust. */

@@ -331,7 +331,6 @@ export class WirelessCamerasService {
       {
         origin: config.origin,
         port: Number(origin.port || 443),
-        bind: '0.0.0.0',
         webDir: this.deps.webDir,
         tls: { cert: config.cert, key: config.key },
       },

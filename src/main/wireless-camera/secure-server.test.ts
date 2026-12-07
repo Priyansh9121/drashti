@@ -18,7 +18,7 @@ afterEach(async () => {
   for (const server of servers.splice(0)) await server.stop();
   for (const directory of directories.splice(0)) rmSync(directory, { recursive: true, force: true });
 });
-async function fixture(escapedAssets = false) {
+async function fixture(escapedAssets = false, defaultBind = false) {
   const directory = mkdtempSync(join(tmpdir(), 'drashti-camera-'));
   directories.push(directory);
   const webDir = join(directory, 'web');
@@ -36,7 +36,7 @@ async function fixture(escapedAssets = false) {
   const server = new CameraSecureServer(
     {
       origin: 'https://localhost:0',
-      bind: '127.0.0.1',
+      ...(defaultBind ? {} : { bind: '127.0.0.1' }),
       port: 0,
       webDir,
       tls: { cert: identity.certPem, key: identity.keyPem },
@@ -104,6 +104,13 @@ async function rejected(client: WebSocket): Promise<number> {
 }
 
 describe('camera-only trusted TLS and WebSocket transport', () => {
+  it('accepts verified loopback TLS with the app’s default listener family while retaining exact Host authority', async () => {
+    const f = await fixture(false, true);
+    expect((await f.fetch('/camera')).status).toBe(200);
+    expect((await f.fetch('/camera', { Host: 'elsewhere.example' })).status).toBe(403);
+    const phone = await f.open();
+    expect(phone.readyState).toBe(WebSocket.OPEN);
+  });
   it('serves only its camera page and public assets, with camera-only policy and fragment-only admission', async () => {
     const f = await fixture();
     const page = await f.fetch('/camera');

@@ -31,6 +31,24 @@ function storage(available = true) {
 }
 
 describe('operator-supplied camera TLS configuration', () => {
+  it('accepts an exact generated DNS SAN for the named-origin route, and rejects other names or wildcard substitution', () => {
+    const named = makeAuthority(new Date(), 'camera.example');
+    const config = {
+      origin: 'https://camera.example:8443',
+      cert: `${named.certPem}\n${named.caPem}`,
+      key: named.keyPem,
+    };
+    expect(validateCameraTls(config).ok).toBe(true);
+    expect(validateCameraTls({ ...config, origin: 'https://other.camera.example:8443' }).ok).toBe(false);
+    const wildcard = makeAuthority(new Date(), '*.camera.example');
+    expect(
+      validateCameraTls({
+        origin: 'https://one.camera.example:8443',
+        cert: `${wildcard.certPem}\n${wildcard.caPem}`,
+        key: wildcard.keyPem,
+      }).ok,
+    ).toBe(false);
+  });
   it('validates exact origin, SAN, date, chain and matching key without granting browser trust', () => {
     const made = config();
     expect(validateCameraTls(made).ok).toBe(true);
