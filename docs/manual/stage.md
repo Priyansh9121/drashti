@@ -46,7 +46,11 @@ The stage screen is what the speaker and the singers see, never the hall. The **
 3. Add the boxes needed, then drag them into place.
 4. Press **Save**, then choose it as the **Layout**.
 
-**Background** chooses this layout's background colour independently of the audience. For a timer box, **Create a separate stage timer** makes a new timer and assigns it to that box; save the layout when ready. It leaves the audience timer as it is. To show a timer to the audience, choose it separately and press **Show for the audience**.
+**Background** chooses this layout's background colour independently of the audience. **Choose picture or video…** adds a picture or video from Media. Under **Fit background**, choose **Fit whole picture** to keep its edges, or **Fill the stage** to cover the stage and crop the edges. Videos repeat without sound; the small preview shows a still. If the file cannot load, the background colour stays. **Use colour only** removes the picture or video from this layout. Press **Save** to keep these choices.
+
+While Stage is on with a video background, video preparation and saves wait. Choose **Use colour only** and save the layout, or turn **Stage** off, to let them continue.
+
+For a timer box, **Create a separate stage timer** makes a new timer and assigns it to that box; save the layout when ready. It leaves the audience timer as it is. To show a timer to the audience, choose it separately and press **Show for the audience**.
 
 ![The stage layout editor with placeholder boxes](../screenshots/stage-layout-editor.png)
 
