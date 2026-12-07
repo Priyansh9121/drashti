@@ -7,6 +7,7 @@ import {
   renameSync,
   rmSync,
   symlinkSync,
+  unlinkSync,
   utimesSync,
   writeFileSync,
 } from 'node:fs';
@@ -216,32 +217,39 @@ describe('exclusive link download publication', () => {
 
   it('marks only the bound canonical destination before a later alias rebind during copying', async () => {
     const t = setup();
-    const alias = join(t.root, 'alias'),
-      other = join(t.root, 'other');
+    // The link and both destinations are siblings: never put a junction inside its own target.
+    const alias = `${t.root}-alias`,
+      other = `${t.root}-other`;
     mkdirSync(other);
+    roots.push(other);
     symlinkSync(t.root, alias, process.platform === 'win32' ? 'junction' : 'dir');
     const wrong = join(other, 'Saved.mp3');
     writeFileSync(wrong, 'operator unrelated file');
     let asked = 0;
     const marked: string[] = [];
-    await expect(
-      publishDownload(t.source, join(alias, 'Saved.mp3'), {
-        copy: true,
-        freeBytes: () => {
-          if (++asked === 3) {
-            rmSync(alias, { recursive: true, force: true });
-            symlinkSync(other, alias, process.platform === 'win32' ? 'junction' : 'dir');
-          }
-          return enough();
-        },
-        markCopy: (file) => {
-          marked.push(file);
-          return Promise.resolve();
-        },
-      }),
-    ).rejects.toBeInstanceOf(PublicationFailure);
-    expect(marked).toEqual([t.target]);
-    expect(readFileSync(wrong, 'utf8')).toBe('operator unrelated file');
-    expect(readFileSync(t.source)).toEqual(t.content);
+    try {
+      await expect(
+        publishDownload(t.source, join(alias, 'Saved.mp3'), {
+          copy: true,
+          freeBytes: () => {
+            if (++asked === 3) {
+              // Remove only the fixture-owned link, never recursively traverse its target.
+              unlinkSync(alias);
+              symlinkSync(other, alias, process.platform === 'win32' ? 'junction' : 'dir');
+            }
+            return enough();
+          },
+          markCopy: (file) => {
+            marked.push(file);
+            return Promise.resolve();
+          },
+        }),
+      ).rejects.toBeInstanceOf(PublicationFailure);
+      expect(marked).toEqual([t.target]);
+      expect(readFileSync(wrong, 'utf8')).toBe('operator unrelated file');
+      expect(readFileSync(t.source)).toEqual(t.content);
+    } finally {
+      if (lstatSync(alias, { throwIfNoEntry: false })) unlinkSync(alias);
+    }
   });
 });

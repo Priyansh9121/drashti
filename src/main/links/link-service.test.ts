@@ -2,12 +2,14 @@ import { spawn, spawnSync } from 'node:child_process';
 import {
   chmodSync,
   existsSync,
+  lstatSync,
   mkdirSync,
   mkdtempSync,
   readFileSync,
   realpathSync,
   renameSync,
   symlinkSync,
+  unlinkSync,
   readdirSync,
   rmSync,
   writeFileSync,
@@ -1127,7 +1129,7 @@ describe.skipIf(!ffmpegHere(FFMPEG))('YouTube (Session 25c), with the fake yt-dl
         const owned = readdirSync(accepted).find((name) => name.startsWith('.drashti-'));
         expect(owned).toBeTypeOf('string');
         if (!owned) throw new Error('No owned download');
-        rmSync(alias, { recursive: true, force: true });
+        unlinkSync(alias);
         symlinkSync(rebound, alias, process.platform === 'win32' ? 'junction' : 'dir');
         const replacement = join(rebound, owned);
         const sentinel = kind === 'youtube' ? join(replacement, 'download.mp3') : replacement;
@@ -1142,45 +1144,54 @@ describe.skipIf(!ffmpegHere(FFMPEG))('YouTube (Session 25c), with the fake yt-dl
       } finally {
         held = false;
         h.service.close();
+        // Detach the fixture junction before recursively removing its sibling targets.
+        if (lstatSync(alias, { throwIfNoEntry: false })) unlinkSync(alias);
         rmSync(root, { recursive: true, force: true });
       }
     },
   );
 
   it('preserves a replacement workspace and withdraws its cleanup record when its owned directory identity is lost', async () => {
-    let marked = false,
-      held = true;
+    const replacement: { workspace?: string; error?: unknown } = {};
     const h = await youtube(
       {},
       {
-        onAir: () => marked && held,
-        markFromInternet: () => {
-          marked = true;
+        markFromInternet: (file) => {
+          if (
+            basename(file) === 'download.mp3' &&
+            replacement.workspace === undefined &&
+            replacement.error === undefined
+          ) {
+            // The real producer has closed, and the completed source is being marked. Publication
+            // has not opened its reader yet: Windows can replace this directory in this actual window.
+            const work = dirname(file);
+            try {
+              renameSync(work, `${work}.moved`);
+              mkdirSync(work);
+              writeFileSync(join(work, 'download.mp3'), 'operator workspace replacement');
+              replacement.workspace = work;
+            } catch (error) {
+              // Main deliberately tolerates mark failures; keep a fixture failure visible to this test.
+              replacement.error = error;
+            }
+          }
           return Promise.resolve(true);
         },
       },
     );
     try {
       expect(h.service.start(LINK, true, false).ok).toBe(true);
-      await until(
-        () => h.service.view().phase === 'importing' && h.service.view().waitingFor !== null,
-        60_000,
-      );
-      const name = readdirSync(h.folder).find((entry) => entry.startsWith('.drashti-youtube-'));
-      if (!name) throw new Error('No owned workspace');
-      const work = join(h.folder, name);
-      renameSync(work, `${work}.moved`);
-      mkdirSync(work);
+      await until(() => replacement.workspace !== undefined || replacement.error !== undefined, 60_000);
+      if (replacement.error !== undefined) throw replacement.error;
+      const work = replacement.workspace;
+      if (!work) throw new Error('No owned workspace');
       const sentinel = join(work, 'download.mp3');
-      writeFileSync(sentinel, 'operator workspace replacement');
-      held = false;
       await until(() => h.service.view().phase === 'failed', 60_000);
       expect(readFileSync(sentinel, 'utf8')).toBe('operator workspace replacement');
       const recorded: unknown = existsSync(h.record) ? JSON.parse(readFileSync(h.record, 'utf8')) : [];
       expect(recorded).not.toContain(work);
       expect(h.imported).toEqual([]);
     } finally {
-      held = false;
       h.service.close();
     }
   });

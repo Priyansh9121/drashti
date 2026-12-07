@@ -1,4 +1,5 @@
 import {
+  existsSync,
   lstatSync,
   mkdtempSync,
   readFileSync,
@@ -7,7 +8,7 @@ import {
   utimesSync,
   writeFileSync,
 } from 'node:fs';
-import type { Stats } from 'node:fs';
+import type { BigIntStats, Stats } from 'node:fs';
 import type * as FsPromises from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -22,11 +23,43 @@ const fixture = vi.hoisted(() => ({
   completedTarget: '',
   completedBytes: '',
   sourceClosed: false,
+  deferredSource: '',
+  deferredTarget: '',
+  sourceOpen: false,
+  unlinkPending: false,
+  unlinkRequested: false,
+  unlinkFinished: false,
+  lifecycleSourceClosed: false,
+  deferredRequests: 0,
+  actualUnlinks: 0,
+  copyBudgetReads: 0,
+  beforeUnlinkBytes: '',
+  afterUnlinkBytes: '',
+  beforeUnlink: undefined as BigIntStats | undefined,
+  afterUnlink: undefined as BigIntStats | undefined,
 }));
 vi.mock('node:fs/promises', async (original) => {
   const actual = await original<typeof FsPromises>();
+  const unlinkSource = async () => {
+    fixture.beforeUnlink = lstatSync(fixture.deferredTarget, { bigint: true });
+    fixture.beforeUnlinkBytes = readFileSync(fixture.deferredTarget).toString('hex');
+    await actual.unlink(fixture.deferredSource);
+    fixture.actualUnlinks++;
+    fixture.afterUnlink = lstatSync(fixture.deferredTarget, { bigint: true });
+    fixture.afterUnlinkBytes = readFileSync(fixture.deferredTarget).toString('hex');
+    fixture.unlinkFinished = true;
+  };
   return {
     ...actual,
+    unlink: async (...args: Parameters<typeof actual.unlink>) => {
+      if (args[0] !== fixture.deferredSource) return actual.unlink(...args);
+      if (fixture.unlinkRequested) throw new Error('Duplicate private-source unlink in lifecycle fixture.');
+      fixture.unlinkRequested = true;
+      if (fixture.sourceOpen) {
+        fixture.deferredRequests++;
+        fixture.unlinkPending = true;
+      } else await unlinkSource();
+    },
     open: async (...args: Parameters<typeof actual.open>) => {
       const handle = await actual.open(...args);
       if (args[0] === fixture.destination && args[1] === 'wx') {
@@ -45,6 +78,19 @@ vi.mock('node:fs/promises', async (original) => {
           throw new Error('Controlled completed-copy FD close refusal.');
         };
       }
+      if (args[0] === fixture.deferredSource && args[1] === 'r') {
+        fixture.sourceOpen = true;
+        const close = handle.close.bind(handle);
+        handle.close = async () => {
+          await close();
+          fixture.sourceOpen = false;
+          fixture.lifecycleSourceClosed = true;
+          if (fixture.unlinkPending) {
+            fixture.unlinkPending = false;
+            await unlinkSource();
+          }
+        };
+      }
       return handle;
     },
   };
@@ -56,10 +102,82 @@ afterEach(() => {
   fixture.completedTarget = '';
   fixture.completedBytes = '';
   fixture.sourceClosed = false;
+  fixture.deferredSource = '';
+  fixture.deferredTarget = '';
+  fixture.sourceOpen = false;
+  fixture.unlinkPending = false;
+  fixture.unlinkRequested = false;
+  fixture.unlinkFinished = false;
+  fixture.lifecycleSourceClosed = false;
+  fixture.deferredRequests = 0;
+  fixture.actualUnlinks = 0;
+  fixture.copyBudgetReads = 0;
+  fixture.beforeUnlinkBytes = '';
+  fixture.afterUnlinkBytes = '';
+  fixture.beforeUnlink = undefined;
+  fixture.afterUnlink = undefined;
   for (const root of roots.splice(0)) rmSync(root, { recursive: true, force: true });
 });
 
-describe('exclusive-copy Windows mark authority', () => {
+describe('Windows publication lifetime and mark authority', () => {
+  it('binds final hardlink metadata after a real private-name unlink deferred until its source FD closes', async () => {
+    const root = realpathSync(mkdtempSync(join(tmpdir(), 'drashti-link-deferred-unlink-')));
+    roots.push(root);
+    const source = join(root, 'source.mp3'),
+      target = join(root, 'output.mp3');
+    const content = Buffer.alloc(4096, 0x65);
+    writeFileSync(source, content);
+    fixture.deferredSource = source;
+    fixture.deferredTarget = target;
+    let published: Awaited<ReturnType<typeof publishDownload>> | undefined;
+    let failure: unknown;
+    try {
+      published = await publishDownload(source, target, {
+        freeBytes: () => {
+          fixture.copyBudgetReads++;
+          throw new Error('No second full copy for a hardlink.');
+        },
+      });
+    } catch (error) {
+      failure = error;
+    }
+    // Every operation is real; only our private unlink's completion follows the source FD's close.
+    // Establish the actual unlink/metadata prerequisites separately from the expected success.
+    expect(fixture.unlinkRequested).toBe(true);
+    expect(fixture.unlinkFinished).toBe(true);
+    expect(fixture.actualUnlinks).toBe(1);
+    expect(fixture.copyBudgetReads).toBe(0);
+    expect(fixture.sourceOpen).toBe(false);
+    expect(fixture.lifecycleSourceClosed).toBe(true);
+    expect(fixture.unlinkPending).toBe(false);
+    expect(fixture.beforeUnlink).toBeDefined();
+    expect(fixture.beforeUnlink?.isFile()).toBe(true);
+    expect(fixture.afterUnlink?.isFile()).toBe(true);
+    expect(fixture.afterUnlink?.dev).toBe(fixture.beforeUnlink?.dev);
+    expect(fixture.afterUnlink?.ino).toBe(fixture.beforeUnlink?.ino);
+    expect(fixture.afterUnlink?.size).toBe(fixture.beforeUnlink?.size);
+    expect(fixture.afterUnlink?.mtimeNs).toBe(fixture.beforeUnlink?.mtimeNs);
+    // A real deferred metadata change is a prerequisite for the old ordering to count as RED.
+    // A source-close-first candidate need not manufacture a timestamp difference.
+    if (fixture.deferredRequests > 0)
+      expect(fixture.afterUnlink?.ctimeNs).not.toBe(fixture.beforeUnlink?.ctimeNs);
+    expect(fixture.beforeUnlinkBytes).toBe(content.toString('hex'));
+    expect(fixture.afterUnlinkBytes).toBe(content.toString('hex'));
+    expect(readFileSync(target)).toEqual(content);
+    expect(existsSync(source)).toBe(false);
+    const detail = JSON.stringify(
+      {
+        before: fixture.beforeUnlink,
+        after: fixture.afterUnlink,
+        deferredRequests: fixture.deferredRequests,
+        sourceClosed: fixture.lifecycleSourceClosed,
+      },
+      (_key: string, value: unknown) => (typeof value === 'bigint' ? value.toString() : value),
+    );
+    expect(failure, `unchanged-byte publication after its own source unlink: ${detail}`).toBeUndefined();
+    expect(await published?.current()).toBe(true);
+  });
+
   it('retains a completed public copy if a real input FD closes but its final close result refuses completion', async () => {
     const root = realpathSync(mkdtempSync(join(tmpdir(), 'drashti-link-close-')));
     roots.push(root);
