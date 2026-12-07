@@ -379,7 +379,9 @@ test('interior Back 15 s and Forward 15 s buttons present their new position in 
     expect(durationMs, 'a separate clip longer than the two jumps').toBeGreaterThan(45_000);
 
     // Set up in the interior through the real time bar, before testing the real skip buttons.
-    const bar = row.getByRole('slider', { name: 'Time of the background video', exact: true });
+    const bar = win
+      .locator('[data-testid="time-bar-row"][data-playing="background"]')
+      .getByRole('slider', { name: 'Time of the background video', exact: true });
     await expect(bar).toBeVisible();
     await bar.scrollIntoViewIfNeeded();
     const box = await bar.boundingBox();
