@@ -207,7 +207,7 @@ async function start(request: LinkRequest): Promise<boolean> {
   try {
     const result = await window.drashti.links.start(
       request.url,
-      request.format === 'mp3',
+      request.format === 'mp3' || request.audio !== null,
       request.playlistId !== null,
       request.options,
     );
