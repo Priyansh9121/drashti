@@ -1,6 +1,7 @@
 import { realpathSync } from 'node:fs';
 import { resolve } from 'node:path';
 import type { Db } from '../db/database';
+import { MEDIA_REPOINT_PREFIX } from './media-repoints';
 
 /*
  * What uses a media row in the library. Session 57's Trim cleanup (TR-3, media-removal.ts trashUnusedTrims) wrote these
@@ -46,6 +47,12 @@ export const MEDIA_NAMED_SQL = `WITH candidates(id) AS MATERIALIZED (SELECT valu
               UNION ALL SELECT definition FROM stage_layouts
               UNION ALL SELECT actions FROM macros
               UNION ALL SELECT value FROM app_meta WHERE key LIKE 'setting.%'
+              UNION ALL SELECT value FROM app_meta
+                WHERE key LIKE '${MEDIA_REPOINT_PREFIX}%'
+                  AND length(key) BETWEEN ${MEDIA_REPOINT_PREFIX.length + 1} AND ${MEDIA_REPOINT_PREFIX.length + 128}
+                  AND substr(key, ${MEDIA_REPOINT_PREFIX.length + 1}) NOT GLOB '*[^A-Za-z0-9_-]*'
+                  AND length(value) <= 130
+                  AND json_type(CASE WHEN json_valid(value) THEN value ELSE NULL END) = 'text'
             ),
             possible(data) AS MATERIALIZED (
               SELECT data FROM documents

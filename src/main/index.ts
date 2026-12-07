@@ -556,7 +556,9 @@ import {
   type CaptionsShown,
 } from '../shared/captions';
 import { type EngineState, nothingUp, rowVideoLive } from '../shared/engine/state';
-import { saveWaitEndsAt, saveWaitsFor, stageVideoHolds } from '../shared/save-waits';
+import { saveWaitEndsAt, saveWaitsFor, stageMediaHolds } from '../shared/save-waits';
+import { beginMediaRepointSession } from './library/media-repoints';
+import { verifiedRecoveredMedia } from './media/recovered-media';
 import { DeviceRepo } from './db/devices';
 import { NetworkService } from './network/network-service';
 import { WifiCredentialStore } from './network/wifi-credential-store';
@@ -1980,6 +1982,8 @@ function start(): void {
   }
   db = opened.db;
   const libraryDb: Db = db;
+  // Session Undo aliases never survive a restart or precede their owners/cleanup sweeps.
+  beginMediaRepointSession(libraryDb);
   // The performance check's own throwaway library (never one DRASHTI_USER_DATA_DIR names) gets the placeholder
   // presentations it measures with, before the operator window opens (Session 50: a new library has none, and a
   // packaged Drashti ignores the tests' switch).
@@ -5641,6 +5645,19 @@ function start(): void {
       for (const mediaId of mediaIds) engine.refreshMarkers(mediaId);
     },
     onAutoMarked: (mediaIds) => engine.holdPoints(mediaIds),
+    onRecovered: (mediaIds) => {
+      void verifiedRecoveredMedia(libraryDb, mediaDir, mediaIds)
+        .then((ids) => {
+          if (quitting || !libraryDb.open || ids.length === 0) return;
+          stageLayouts.mediaReady(ids);
+          for (const mediaId of ids)
+            for (const win of BrowserWindow.getAllWindows())
+              if (!win.isDestroyed()) sendToPage(win, IPC.output.mediaReady, { mediaId });
+        })
+        .catch(() => {
+          log.warn('Recovered stage media could not be revalidated.');
+        });
+    },
     onFinished: (run, names) => {
       // An import can change what comes next (a replaced presentation, a filled playlist). It can also find a file
       // the library was missing (Find missing media…, or the same file imported again): the slides are read again,
@@ -5801,7 +5818,7 @@ function start(): void {
       streaming.inUse() || testOnAir
         ? 'Waits while the stream is on air or recording, then carries on by itself.'
         : null,
-    showBusy: () => !nothingUp(engine.current.layers) || stageVideoHolds(engine.current),
+    showBusy: () => !nothingUp(engine.current.layers) || stageMediaHolds(engine.current),
     saveBusy: saveWaits,
     freeBytes: diskFreeBytes,
     changed: (jobs) => {

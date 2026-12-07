@@ -60,6 +60,8 @@ export interface MediaStoreOptions {
 export type MediaImportResult =
   | {
       outcome: 'imported' | 'skipped';
+      /** An existing file was recovered. The caller announces it only after this write actually commits. */
+      recovered?: true;
       captionIssues?: ImportIssue[];
       mediaId: string;
       sha256: string;
@@ -567,6 +569,7 @@ export class MediaStore {
       if (revived) this.shownChanged = true;
       return {
         outcome: revived ? 'imported' : 'skipped',
+        ...(revived ? { recovered: true as const } : {}),
         mediaId: existing.id,
         sha256: staged.sha256,
         bytes: staged.bytes,
@@ -754,6 +757,7 @@ export class MediaStore {
     this.shownChanged = true;
     return {
       outcome: 'imported',
+      recovered: true,
       mediaId,
       sha256: hashed.sha256,
       bytes: hashed.bytes,
@@ -851,6 +855,7 @@ export class MediaStore {
       this.shownChanged = true;
       return {
         outcome: 'skipped',
+        recovered: true,
         mediaId: into,
         sha256: stored.sha256,
         bytes: stored.bytes,
@@ -893,6 +898,7 @@ export class MediaStore {
     this.keepReadBy(mediaId, stored);
     return {
       outcome: 'imported',
+      recovered: true,
       mediaId,
       sha256: stored.sha256,
       bytes: stored.bytes,

@@ -1,0 +1,71 @@
+import { MEDIA_ID_PATTERN } from '../../shared/media';
+import type { Db } from '../db/database';
+
+/** Trusted merges only. These aliases belong to this process run, never to a renderer or a saved setting. */
+export const MEDIA_REPOINT_PREFIX = 'session.media-repoint.';
+const MAX_STEPS = 128;
+const MAX_VALUE_LENGTH = 130; // A JSON string containing one bounded ASCII media id.
+
+function readId(raw: string): string | null {
+  if (raw.length > MAX_VALUE_LENGTH) return null;
+  try {
+    const id: unknown = JSON.parse(raw);
+    return typeof id === 'string' && MEDIA_ID_PATTERN.test(id) ? id : null;
+  } catch {
+    return null;
+  }
+}
+
+/** Main calls once before stage/Undo owners and the first cleanup sweep. Other settings are untouched. */
+export function beginMediaRepointSession(db: Db): void {
+  db.prepare('DELETE FROM app_meta WHERE key LIKE ?').run(`${MEDIA_REPOINT_PREFIX}%`);
+}
+
+/** Resolve only an id the caller already owned. The caller still checks the target's kind and file identity. */
+export function resolveMediaRepoint(db: Db, previouslyOwnedId: string): string {
+  if (!MEDIA_ID_PATTERN.test(previouslyOwnedId)) return previouslyOwnedId;
+  const find = db.prepare('SELECT value FROM app_meta WHERE key = ?');
+  const seen = new Set<string>();
+  let current = previouslyOwnedId;
+  for (let step = 0; step < MAX_STEPS; step++) {
+    if (seen.has(current)) return previouslyOwnedId;
+    seen.add(current);
+    const row = find.get(MEDIA_REPOINT_PREFIX + current) as { value: string } | undefined;
+    if (!row) return current;
+    const next = readId(row.value);
+    if (next === null) return previouslyOwnedId;
+    current = next;
+  }
+  return previouslyOwnedId;
+}
+
+/**
+ * Called inside the verified merge transaction, before deleting its source. Both rows must still exist. Retain
+ * targets for outstanding Undo, and flatten aliases atomically so an earlier Undo never stops on a deleted middle id.
+ */
+export function recordMediaRepoint(db: Db, fromId: string, toId: string): void {
+  if (!MEDIA_ID_PATTERN.test(fromId) || !MEDIA_ID_PATTERN.test(toId) || fromId === toId)
+    throw new Error('That media merge has invalid ids.');
+  db.transaction(() => {
+    const exists = db.prepare('SELECT 1 FROM media WHERE id = ?');
+    if (!exists.get(fromId) || !exists.get(toId)) throw new Error('That media merge lost one of its rows.');
+    const target = resolveMediaRepoint(db, toId);
+    if (target === fromId || !exists.get(target)) throw new Error('That media merge would form a cycle.');
+    // A target with a malformed/cyclic alias is not a new authority to adopt.
+    const targetAlias = db
+      .prepare('SELECT value FROM app_meta WHERE key = ?')
+      .get(MEDIA_REPOINT_PREFIX + target);
+    if (targetAlias) throw new Error('That media merge has an invalid target alias.');
+    const write = db.prepare('INSERT OR REPLACE INTO app_meta (key, value) VALUES (?, ?)');
+    write.run(MEDIA_REPOINT_PREFIX + fromId, JSON.stringify(target));
+    const rows = db.prepare('SELECT key FROM app_meta WHERE key LIKE ?').all(`${MEDIA_REPOINT_PREFIX}%`) as {
+      key: string;
+    }[];
+    for (const row of rows) {
+      const id = row.key.slice(MEDIA_REPOINT_PREFIX.length);
+      if (!MEDIA_ID_PATTERN.test(id)) continue;
+      const final = resolveMediaRepoint(db, id);
+      if (final !== id) write.run(row.key, JSON.stringify(final));
+    }
+  })();
+}

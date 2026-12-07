@@ -15,6 +15,7 @@ import { runRelink } from '../import/relink';
 import { mediaInUse } from '../library/media-uses';
 import { StageLayoutService } from '../stage/stage-layout-service';
 import { moveBack, moveMedia } from './relink';
+import { verifiedRecoveredMedia } from '../media/recovered-media';
 
 async function setup() {
   const dir = mkdtempSync(join(tmpdir(), 'drashti-stage-relink-'));
@@ -68,7 +69,19 @@ async function setup() {
   };
   const merge = async () => {
     db.prepare("UPDATE media SET missing = 1, path = '' WHERE id = ?").run(from);
-    const result = await runRelink({ db, media, runId: randomUUID(), folder: found, mediaIds: [from] });
+    const committed: string[] = [];
+    const result = await runRelink({
+      db,
+      media,
+      runId: randomUUID(),
+      folder: found,
+      mediaIds: [from],
+      onRecovered: (ids) => {
+        committed.push(...ids);
+      },
+    });
+    const ready = await verifiedRecoveredMedia(db, mediaDir, committed);
+    service.mediaReady(ready);
     expect(result.totals).toMatchObject({ imported: 1, failed: 0 });
     expect(db.prepare('SELECT id FROM media WHERE id = ?').get(from)).toBeUndefined();
   };
@@ -109,7 +122,6 @@ describe('stage backgrounds keep the real Find/repoint identity', () => {
         [other.id, t.into],
         [unrelated.id, 'placeholder-current'],
       ]);
-      expect(t.service.choose(first.id).ok).toBe(true);
       expect(t.engine.current.stage?.layout?.backgroundMedia?.mediaId).toBe(t.into);
       expect(t.engine.current.layers).toEqual(audience);
     } finally {
@@ -217,6 +229,48 @@ describe('stage backgrounds keep the real Find/repoint identity', () => {
       moveBack(t.db, moved, t.from, t.into);
       expect(t.repo.get(first.id)?.backgroundMedia?.mediaId).toBe(t.from);
       expect(t.repo.get(other.id)?.backgroundMedia?.mediaId).toBe('placeholder-current');
+    } finally {
+      t.close();
+    }
+  });
+
+  it('does not let an unowned stale id adopt a trusted alias or a changed target kind', async () => {
+    const t = await setup();
+    try {
+      await t.merge();
+      expect(t.service.save(null, t.definition(t.from))).toMatchObject({ ok: false });
+      // Owning another id does not grant authority over this stale id.
+      t.save(t.into);
+      expect(t.service.save(null, t.definition(t.from))).toMatchObject({ ok: false });
+    } finally {
+      t.close();
+    }
+  });
+
+  it('revalidates the expected kind for captured Undo, retaining safe colour if a merged target is incompatible', async () => {
+    const t = await setup();
+    try {
+      const before = t.save(t.from);
+      expect(t.service.remove(before.id).ok).toBe(true);
+      await t.merge();
+      t.db.prepare("UPDATE media SET kind = 'video' WHERE id = ?").run(t.into);
+      expect(t.service.restore({ layout: before, at: 0, chosen: true })).toMatchObject({ ok: true });
+      expect(t.repo.get(before.id)?.backgroundMedia?.mediaId).toBe(t.from);
+      expect(t.engine.current.stage?.layout?.backgroundMedia).toBeUndefined();
+    } finally {
+      t.close();
+    }
+  });
+
+  it('ignores unrelated verified readiness without dropping an already-up file deleted from the library', async () => {
+    const t = await setup();
+    try {
+      const before = t.save(t.from);
+      expect(t.service.choose(before.id).ok).toBe(true);
+      const up = structuredClone(t.engine.current.stage);
+      t.db.prepare("UPDATE media SET deleted_at = 'placeholder-delete' WHERE id = ?").run(t.from);
+      t.service.mediaReady(['placeholder-current']);
+      expect(t.engine.current.stage).toEqual(up);
     } finally {
       t.close();
     }

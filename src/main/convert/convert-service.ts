@@ -179,6 +179,7 @@ const movedSchema = z.object({
   decks: z.array(z.string()).optional(),
   // Wallpapers' pictures (QA24-WALLBLACK-1), as "wallpaper id:place".
   wallpapers: z.array(z.string()).optional(),
+  stageLayouts: z.array(z.string()).optional(),
 });
 
 const KIND_OF: Record<ConvertTarget, MediaRow['kind']> = {
@@ -696,6 +697,7 @@ export class ConvertService {
       // Kept for Undo as the first move kept them (they were left out here before).
       decks: [...(was.decks ?? []), ...(more.decks ?? [])],
       wallpapers: [...(was.wallpapers ?? []), ...(more.wallpapers ?? [])],
+      stageLayouts: [...(was.stageLayouts ?? []), ...(more.stageLayouts ?? [])],
     };
     db.prepare('UPDATE media_conversions SET moved = ? WHERE id = ?').run(JSON.stringify(merged), done.id);
     this.deps.log('info', said);

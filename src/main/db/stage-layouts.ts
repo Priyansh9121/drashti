@@ -2,6 +2,8 @@ import { randomUUID } from 'node:crypto';
 import type { StageLayout, StageLayoutDefinition } from '../../shared/stage-layouts';
 import { stageLayoutDefinitionSchema } from '../../shared/stage-layouts';
 import type { Db } from './database';
+import { copyFinder } from '../convert/relink';
+import { resolveMediaRepoint } from '../library/media-repoints';
 
 /*
  * Stage layouts made in Drashti (migration 21): a name, a place in the list,
@@ -47,6 +49,12 @@ export class StageLayoutRepo {
         )
         .get(mediaId, kind) !== undefined
     );
+  }
+
+  /** Only the service's previously owned ids may use session aliases; a changed kind never becomes its background. */
+  resolveOwnedBackground(mediaId: string, kind: 'image' | 'video'): string {
+    const target = copyFinder(this.db)(resolveMediaRepoint(this.db, mediaId));
+    return this.canUseBackground(target, kind) ? target : mediaId;
   }
 
   list(): StageLayout[] {

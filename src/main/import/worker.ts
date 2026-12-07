@@ -142,6 +142,7 @@ async function start(message: StartMessage): Promise<void> {
     const inside = message.userDataDir + sep;
     // Every video and sound read with the bundled FFmpeg, where it is there (Session 50).
     const ffmpeg = message.ffmpeg ?? null;
+    const recoveredMediaIds = new Set<string>();
     const common = {
       db,
       media: new MediaStore(db, {
@@ -159,6 +160,9 @@ async function start(message: StartMessage): Promise<void> {
         post({ type: 'progress', progress });
       },
       isCancelled: () => cancelled.has(message.runId),
+      onRecovered: (ids: string[]) => {
+        for (const id of ids) recoveredMediaIds.add(id);
+      },
     };
     const stopper = new AbortController();
     stoppers.set(message.runId, stopper);
@@ -221,6 +225,7 @@ async function start(message: StartMessage): Promise<void> {
       ...(message.job === 'import' ? { timings } : {}),
       // What no 'wrote' has said yet (F6, alpha.27): a file others show brought back or read anew after the last write.
       shownChanged: common.media.takeShownChanged(),
+      ...(recoveredMediaIds.size > 0 ? { recoveredMediaIds: [...recoveredMediaIds] } : {}),
     };
   } catch (error) {
     const text = error instanceof Error ? error.message : String(error);

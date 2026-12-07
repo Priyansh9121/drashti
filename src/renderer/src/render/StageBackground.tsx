@@ -1,15 +1,22 @@
 import { type CSSProperties, useEffect, useRef, useState } from 'react';
 import type { StageBackgroundMedia } from '../../../shared/stage-layouts';
 import { stillUrl } from '../../../shared/media';
-import { useGpuRestarts, useMediaAttempt } from './media-attempts';
+import { useGpuRestarts } from './media-attempts';
 import { useMediaUrl } from './media-urls';
 import { startPlayback } from './playback';
 import { PreviewPicture, usePreviewsOnly } from './previews';
-import { requestStill, useStill } from './stills';
+import { requestStill, retryFailedStill, useStill } from './stills';
 
 function StageBackgroundStill({ mediaId, style }: { mediaId: string; style: CSSProperties }) {
   const still = useStill(mediaId);
   const [loaded, setLoaded] = useState(false);
+  useEffect(
+    () =>
+      window.drashti.output.onMediaReady((id) => {
+        if (id === mediaId) retryFailedStill(mediaId);
+      }),
+    [mediaId],
+  );
   if (still.failed) return null;
   return (
     <img
@@ -32,22 +39,49 @@ function StageBackgroundStill({ mediaId, style }: { mediaId: string; style: CSSP
 
 function StageBackgroundFile({
   background,
-  attempt,
+  gpuRestarts,
   still,
 }: {
   background: StageBackgroundMedia;
-  attempt: number;
+  gpuRestarts: number;
   still: boolean;
 }) {
   const video = useRef<HTMLVideoElement>(null);
   const url = useMediaUrl();
+  const [attempt, setAttempt] = useState(gpuRestarts);
   const [failed, setFailed] = useState(false);
+  const failedNow = useRef(false);
+  const lastGpu = useRef(gpuRestarts);
   const [ready, setReady] = useState(false);
   const previews = usePreviewsOnly();
   const moving = background.kind === 'video' && !still && !previews;
+  // Main and nodes both say when this exact file has been repaired/verified. A healthy player keeps its decoder.
+  useEffect(
+    () =>
+      window.drashti.output.onMediaReady((id) => {
+        if (id !== background.mediaId || !failedNow.current) return;
+        failedNow.current = false;
+        setReady(false);
+        setFailed(false);
+        setAttempt((was) => was + 1);
+      }),
+    [background.mediaId],
+  );
+  useEffect(() => {
+    if (lastGpu.current === gpuRestarts) return;
+    lastGpu.current = gpuRestarts;
+    failedNow.current = false;
+    setReady(false);
+    setFailed(false);
+    setAttempt((was) => was + 1);
+  }, [gpuRestarts]);
   useEffect(() => {
     const element = video.current;
     if (!element || !moving || failed) return;
+    const fail = () => {
+      failedNow.current = true;
+      setFailed(true);
+    };
     // Decorative stage loops share the engine's clock without changing any audience playback or sound.
     // A fixed origin also keeps their position when a layout's boxes are saved or a stage screen reconnects.
     return startPlayback(element, {
@@ -57,11 +91,9 @@ function StageBackgroundFile({
       timing: () => ({ loop: true }),
       onFrame: () => {
         if (element.videoWidth > 0 && element.videoHeight > 0) setReady(true);
-        else setFailed(true);
+        else fail();
       },
-      onError: () => {
-        setFailed(true);
-      },
+      onError: fail,
     });
   }, [background.mediaId, attempt, moving, failed]);
   const style: CSSProperties = {
@@ -100,6 +132,7 @@ function StageBackgroundFile({
       alt=""
       draggable={false}
       onError={() => {
+        failedNow.current = true;
         setFailed(true);
       }}
       style={style}
@@ -116,13 +149,13 @@ export function StageBackground({
   /** The editor and small operator preview use a still, keeping another moving decoder off the operator window. */
   still?: boolean;
 }) {
-  const attempt = useMediaAttempt(background?.mediaId ?? '') + useGpuRestarts();
+  const gpuRestarts = useGpuRestarts();
   if (!background) return null;
   return (
     <StageBackgroundFile
-      key={`${background.mediaId}:${background.kind}:${attempt}:${String(still)}`}
+      key={`${background.mediaId}:${background.kind}:${String(still)}`}
       background={background}
-      attempt={attempt}
+      gpuRestarts={gpuRestarts}
       still={still}
     />
   );
