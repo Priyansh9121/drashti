@@ -5652,7 +5652,7 @@ function start(): void {
           stageLayouts.mediaReady(ids);
           for (const mediaId of ids)
             for (const win of BrowserWindow.getAllWindows())
-              if (!win.isDestroyed()) sendToPage(win, IPC.output.mediaReady, { mediaId });
+              if (!win.isDestroyed()) sendToPage(win, IPC.output.mediaReady, { mediaId, kind: 'repair' });
         })
         .catch(() => {
           log.warn('Recovered stage media could not be revalidated.');

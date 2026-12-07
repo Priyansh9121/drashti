@@ -903,8 +903,9 @@ const bridge: DrashtiBridge = {
     onIdentify: (listener) => on(IPC.output.identify, listener),
     report: (report) => invoke(IPC.output.report, report),
     onMediaReady: (listener) =>
-      on(IPC.output.mediaReady, ({ mediaId }) => {
-        listener(mediaId);
+      on(IPC.output.mediaReady, ({ mediaId, kind }) => {
+        if (kind === undefined) listener(mediaId);
+        else listener(mediaId, kind);
       }),
     onGpuRestarted: (listener) =>
       on(IPC.output.gpuRestarted, () => {

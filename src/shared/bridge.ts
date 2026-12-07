@@ -1460,7 +1460,7 @@ export interface DrashtiBridge {
     /** How it draws: late frames and the revision it last painted (every few seconds). */
     report(report: OutputReport): Promise<null>;
     /** On a node: a media file's copy has just landed (load it again if it could not be loaded). */
-    onMediaReady(listener: (mediaId: string) => void): () => void;
+    onMediaReady(listener: (mediaId: string, kind?: 'repair') => void): () => void;
     /** The GPU process stopped and another starts (Sessions 31–36, ROB-5): play again a video that failed. */
     onGpuRestarted(listener: () => void): () => void;
     /** The deck slide's first clip to load ahead for the operator's pointer (C3, Session 58), null for none. */

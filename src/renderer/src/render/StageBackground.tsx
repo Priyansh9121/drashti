@@ -1,7 +1,7 @@
 import { type CSSProperties, useCallback, useEffect, useRef, useState } from 'react';
 import type { StageBackgroundMedia } from '../../../shared/stage-layouts';
 import { stillUrl } from '../../../shared/media';
-import { useGpuRestarts, useMediaAttempt } from './media-attempts';
+import { mediaReadyVersion, useGpuRestarts, useMediaAttempt } from './media-attempts';
 import { useMediaUrl } from './media-urls';
 import { startPlayback } from './playback';
 import { PreviewPicture, usePreviewsOnly } from './previews';
@@ -199,13 +199,14 @@ export function StageBackground({
 }) {
   const gpuRestarts = useGpuRestarts();
   const arrival = useMediaAttempt(background?.mediaId ?? '');
+  const verified = mediaReadyVersion(background?.mediaId ?? '');
   if (!background) return null;
   return (
     <StageBackgroundFile
       key={`${background.mediaId}:${background.kind}:${String(still)}`}
       background={background}
       gpuRestarts={gpuRestarts}
-      initialAttempt={arrival + gpuRestarts}
+      initialAttempt={Math.max(arrival, verified) + gpuRestarts}
       still={still}
     />
   );
