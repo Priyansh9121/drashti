@@ -1,10 +1,16 @@
 import { getEventListeners } from 'node:events';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { mediaUrl, STILL_WIDTH } from '../../shared/media';
-import type * as StillsModule from '../../renderer/src/render/stills';
 
 const JPEG = new Uint8Array([1, 2, 3]);
 const MEDIA_EVENTS = ['loadedmetadata', 'seeked', 'loadeddata', 'error'];
+type BlobCallback = (blob: Blob | null) => void;
+
+/** The public queue operations exercised here; the browser module itself is compiled by tsconfig.web. */
+interface StillsQueue {
+  requestStill(mediaId: string): void;
+  retryFailedStill(mediaId: string): void;
+}
 
 /** Browser media events are advanced explicitly; these are real EventTarget listeners. */
 class PendingVideo extends EventTarget {
@@ -31,7 +37,7 @@ class PendingVideo extends EventTarget {
 }
 
 describe('the real still-generation queue releases every timed-out media read', () => {
-  let stills: typeof StillsModule;
+  let stills: StillsQueue;
   let videos: PendingVideo[];
   let previousSourceAtCreation: boolean[];
   let saveStill: ReturnType<typeof vi.fn<(id: string, bytes: Uint8Array) => Promise<{ ok: boolean }>>>;
@@ -104,7 +110,7 @@ describe('the real still-generation queue releases every timed-out media read', 
       },
     });
     vi.stubGlobal('window', { drashti: { media: { saveStill } } });
-    stills = await import('../../renderer/src/render/stills');
+    stills = await vi.importActual<StillsQueue>('../../renderer/src/render/stills');
   });
 
   afterEach(() => {
