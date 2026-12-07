@@ -4,7 +4,7 @@ Each version, newest first. A version's section is what Help › Check for Updat
 
 ## 1.0.0-alpha.27 (Candidate)
 
-- Audio rows can be trimmed into a new AAC/M4A copy for just that row, with Undo, Stop, Reset to original and Export. The source file and its other uses stay unchanged; Pro Mode also offers Save as M4A.
+- Audio rows can be trimmed into a new AAC/M4A copy at 192 kbps for just that row, with Undo, Stop, Reset to original and Export. The source file and its other uses stay unchanged; Pro Mode also offers Save as M4A.
 - Combine videos can save the finished video into a playlist you choose.
 - Files dropped on the window or Library use the playlist already open, or the selected folder. A playlist made with + New opens for the next drop.
 - Playlists offer a compact list, thumbnail grid and larger cards, with their view and size remembered.
@@ -16,7 +16,7 @@ Each version, newest first. A version's section is what Help › Check for Updat
 - Announcements from phones, their queue and ticker, poster links and F7 are removed. Existing announcement pairings stop working; Remote and Stage phones stay paired.
 - Show a Window, Show a Stream Link and A window in Picture in Picture are removed. The window for Zoom, video inputs and other Picture in Picture sources stay. Drashti no longer asks a Mac for Screen Recording.
 - Restores exclude links; folder imports refuse links outside their folder; output-node and phone pairing requests are bounded; stream addresses and imported deck or playlist paths have stricter checks.
-- Known issue: some 4K and HEVC playback can still stutter or drift from its sound.
+- Known issue: some 4K and HEVC playback can still stutter or drift from its sound. Sound timing during video crossfades is also still unsettled.
 - Known issue: on a Mac, a window opened just after startup can appear late, and a moving appearance can run briefly after the operator window is hidden. Gujarati live captions remain Trial and can start late or miss speech.
 - Known issue: Remote and Stage phones still use plain HTTP on the local network. Pair them only on private Wi-Fi. Browser cameras use their separate HTTPS connection.
 - Known issue: links in .ppt and .key decks, .pptx hyperlinks and some web add-ins or linked objects are not removed. Conversions, edits and stills still read local file formats.

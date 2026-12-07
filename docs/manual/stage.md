@@ -48,7 +48,7 @@ The stage screen is what the speaker and the singers see, never the hall. The **
 
 **Background** chooses this layout's background colour independently of the audience. **Choose picture or video…** adds a picture or video from Media. Under **Fit background**, choose **Fit whole picture** to keep its edges, or **Fill the stage** to cover the stage and crop the edges. Videos repeat without sound; the small preview shows a still. If the file cannot load, the background colour stays. **Use colour only** removes the picture or video from this layout. Press **Save** to keep these choices.
 
-While Stage is on with a video background, video preparation and saves wait. Choose **Use colour only** and save the layout, or turn **Stage** off, to let them continue.
+While **Stage** is on, preparation and saves wait for a video background or a selected **Video input** in a live input box. Change the video background to colour or a picture, remove the live input box if it has a selected input, and **Save**; or turn **Stage** off.
 
 For a timer box, **Create a separate stage timer** makes a new timer and assigns it to that box; save the layout when ready. It leaves the audience timer as it is. To show a timer to the audience, choose it separately and press **Show for the audience**.
 
@@ -80,5 +80,7 @@ For a timer box, **Create a separate stage timer** makes a new timer and assigns
 1. Name a video input first (**Add a Video Input…**, in the **Video inputs** tool).
 2. In **Stage screen**, choose it under **Video input**.
 3. Use a layout with **The video input, live** in it, such as **Pravachan and anchoring**.
+
+While **Stage** is on with a selected input in this box, preparation and saves wait even if its camera has no picture. Remove the box and **Save**, or turn **Stage** off, to clear this wait.
 
 ![A stage screen showing a placeholder stage layout](../screenshots/output-stage-layout.png)

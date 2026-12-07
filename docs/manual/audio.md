@@ -28,7 +28,7 @@ Audio’s **+ › Import** accepts an M3U file as well as sounds. An M3U makes a
 
 ## Trimming audio
 
-**What it is.** A new AAC audio file in M4A containing the part you choose. The original file stays unchanged.
+**What it is.** A new AAC audio file in M4A, encoded at 192 kbps, containing the part you choose. The original file stays unchanged.
 
 **When you would use it.** To keep a short part of a longer recording ready for tonight’s playlist.
 
