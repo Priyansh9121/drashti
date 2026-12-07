@@ -614,25 +614,16 @@ describe('audio Trim operation ownership', () => {
       new RecordingTransport(),
       () => 1000,
       {
-        items: (playlistId) =>
-          x.playlists.items(playlistId).map((item) =>
-            item.kind === 'media'
-              ? {
-                  id: item.id,
-                  kind: 'media' as const,
-                  mediaId: item.mediaId,
-                  media: item.media,
-                  label: item.label,
-                }
-              : { id: item.id, kind: 'skip' as const, why: 'Placeholder non-media row' },
-          ),
+        items: (playlistId) => x.playlists.playItems(playlistId),
       },
       { mediaMarkers: (mediaId) => x.media.markersOf(mediaId) },
     );
     vi.spyOn(x.deps, 'isLive').mockImplementation((itemId, mediaId) =>
       rowAudioLive(engine.current, itemId, mediaId),
     );
-    expect(engine.dispatch({ type: 'playItem', playlistId: x.playlistId, itemId: x.itemId }).ok).toBe(true);
+    expect(engine.dispatch({ type: 'playItem', playlistId: x.playlistId, itemId: x.itemId })).toMatchObject({
+      ok: true,
+    });
     expect(engine.dispatch({ type: 'goLive', presentationId: 'words', slideIndex: 0 }).ok).toBe(true);
     expect(engine.current.layers.audio).toMatchObject({ mediaId: 'source', sourceItemId: x.itemId });
     db.prepare(
