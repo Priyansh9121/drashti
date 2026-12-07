@@ -70,6 +70,21 @@ function fixture() {
 }
 
 describe('Main-owned browser camera receiver leases', () => {
+  it('keeps a document capability across receiver reset and retires it on same-frame same-URL navigation', () => {
+    const f = fixture();
+    const page = required(f.pages[0]);
+    const old = f.owners.document(page.event);
+    expect(old()).toBe(true);
+    f.reset();
+    expect(old()).toBe(true);
+    page.emitter.emit('did-navigate');
+    expect(old()).toBe(false);
+    // Both event and frame objects are deliberately reused; only Main's retired document record distinguishes them.
+    const next = f.owners.document(page.event);
+    expect(next()).toBe(true);
+    expect(old()).toBe(false);
+    expect(f.service.attach).not.toHaveBeenCalled();
+  });
   it('pins leases to the exact owner and main frame; another page or subframe cannot signal or release them', async () => {
     const f = fixture();
     const lease = await f.attach();

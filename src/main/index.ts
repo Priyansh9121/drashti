@@ -2459,6 +2459,7 @@ function start(): void {
       ),
   });
   wirelessCameras = cameras;
+  let revokeCameraSetup = (): void => undefined;
   const offCameraAccess = onAccessChange(() => {
     if (!isLetIn()) void cameras.stop();
   });
@@ -5129,6 +5130,7 @@ function start(): void {
       if (next === 'simple') simplePlaylist.adopt();
       rebuildMenu();
       if (next === 'simple') {
+        revokeCameraSetup();
         cameras.cancelPairings();
         closeStudio();
         closeStagePreview();
@@ -10068,7 +10070,7 @@ function start(): void {
     status: (contents, status) => contents.send(IPC.wirelessCameras.changed, status),
     receiver: (contents, event) => contents.send(IPC.wirelessCameras.receiver, event),
   });
-  registerCameraIpc({
+  revokeCameraSetup = registerCameraIpc({
     service: cameras,
     owners: cameraOwners,
     operator: (e) => fromOperator(e) && mode === 'pro',

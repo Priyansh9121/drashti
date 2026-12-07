@@ -59,6 +59,12 @@ export class CameraReceiverOwners {
     return this.ensure(event) ? this.deps.service.status() : { ...EMPTY, cameras: [] };
   }
 
+  /** A Main-owned document capability. Receiver reset keeps it; navigation/process retirement never does. */
+  document(event: IpcMainInvokeEvent): () => boolean {
+    const owner = this.ensure(event);
+    return () => owner !== null && this.active(owner);
+  }
+
   async attach(event: IpcMainInvokeEvent, rawId: unknown): Promise<WirelessCameraReceiverResult> {
     const id = cameraIdSchema.safeParse(rawId);
     const owner = this.ensure(event);

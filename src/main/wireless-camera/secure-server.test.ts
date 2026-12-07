@@ -121,6 +121,40 @@ describe('camera-only trusted TLS and WebSocket transport', () => {
     );
     expect(page.headers['referrer-policy']).toBe('no-referrer');
     expect(page.headers['content-security-policy']).toContain("frame-ancestors 'none'");
+    const header = page.headers['content-security-policy'];
+    if (typeof header !== 'string') throw new Error('Expected the exact camera CSP header');
+    const directives = new Map(
+      header.split(';').map((directive) => {
+        const [name, ...values] = directive.trim().split(/\s+/u);
+        return [name, values] as const;
+      }),
+    );
+    const socketOrigin = new URL(f.origin);
+    socketOrigin.protocol = 'wss:';
+    expect(directives.get('connect-src')).toEqual(["'self'", socketOrigin.origin]);
+    expect(directives.get('default-src')).toEqual(["'none'"]);
+    expect(directives.get('script-src')).toEqual(["'self'"]);
+    expect(directives.get('object-src')).toEqual(["'none'"]);
+    expect(directives.get('base-uri')).toEqual(["'none'"]);
+    expect(directives.get('form-action')).toEqual(["'none'"]);
+    expect(directives.get('frame-ancestors')).toEqual(["'none'"]);
+    expect(directives.get('style-src')).toEqual(["'self'", "'unsafe-inline'"]);
+    expect(directives.get('img-src')).toEqual(["'self'", 'data:', 'blob:']);
+    expect(directives.get('media-src')).toEqual(["'self'", 'blob:']);
+    expect(directives.get('font-src')).toEqual(["'self'", 'data:']);
+    expect([...directives.keys()].sort()).toEqual([
+      'base-uri',
+      'connect-src',
+      'default-src',
+      'font-src',
+      'form-action',
+      'frame-ancestors',
+      'img-src',
+      'media-src',
+      'object-src',
+      'script-src',
+      'style-src',
+    ]);
     expect((await f.fetch('/assets/placeholder.js')).status).toBe(200);
     for (const path of ['/remote', '/api/state', '/assets/outside.js', '/camera?invite=placeholder'])
       expect((await f.fetch(path)).status).toBe(404);
