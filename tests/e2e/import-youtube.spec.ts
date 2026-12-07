@@ -137,6 +137,75 @@ test('YouTube: a paste downloads video at 1080p, or sound from Audio; going on a
   await app.close();
 });
 
+test('YouTube: explicit MP3 keeps the playlist captured at Download and imports playable audio', async () => {
+  test.setTimeout(240_000);
+  const { app, win, chosen, log } = await open({ steps: 4, stepMs: 20 }, { DRASHTI_TEST_ON_AIR_HOOK: '1' });
+  await win.getByTestId('link-paste').getByRole('button', { name: 'Cancel', exact: true }).click();
+  const ids = await win.evaluate(async () => {
+    const d = (globalThis as PageGlobals).drashti;
+    const result: string[] = [];
+    for (const name of ['Placeholder A', 'Placeholder B']) {
+      const made = await d.playlists.create(name, null, false);
+      result.push(made.ok ? (made.ids[0] ?? '') : '');
+    }
+    return result;
+  });
+  const [a = '', b = ''] = ids;
+  const node = (name: string) => win.getByTestId('playlist-node').filter({ hasText: name });
+  await node('Placeholder B').click();
+  await expect(win.getByTestId('playlist-title')).toHaveText('Placeholder B');
+  await chooseMenuItem(app, 'import-from-link');
+  await pasteLink(win, LINK, false);
+  const field = win.getByTestId('link-paste');
+  const format = field.getByRole('combobox', { name: 'Format', exact: true });
+  await expect(format).toHaveValue('mp4');
+  await expect(format.locator('option')).toHaveText(['MP4 video', 'MP3 audio']);
+  await expect(field.getByRole('combobox', { name: 'Quality' })).toHaveValue('1080');
+  await format.selectOption('mp3');
+  await expect(field.getByRole('combobox', { name: 'Quality' })).toHaveValue('0');
+  await field.getByRole('combobox', { name: 'Quality' }).selectOption('128');
+  await win.getByTestId('link-name').fill('Placeholder extracted sound');
+  await expect(field.getByText('.mp3', { exact: true })).toBeVisible();
+  await expectFits(field, 'the explicit MP3 link window at 1024 × 645');
+  await expectNoSeriousA11yIssues(win, 'the explicit MP3 format and quality', '[data-testid="link-paste"]');
+  await setOnAir(app, true);
+  await win.getByTestId('link-download').click();
+  await expect(win.getByTestId('link-status')).toHaveAttribute('data-phase', 'waiting');
+  await node('Placeholder A').click();
+  await expect(win.getByTestId('playlist-title')).toHaveText('Placeholder A');
+  await setOnAir(app, false);
+  await linkFinished(win);
+  expect((await view(win)).choice).toEqual({ type: 'mp3', height: null, kbps: 128 });
+  expect(readFileSync(log, 'utf8')).toMatch(/^done mp3 128K$/mu);
+  expect(readdirSync(chosen)).toEqual(['Placeholder extracted sound.mp3']);
+  await expect
+    .poll(async () =>
+      (await listMedia(win)).map((item) => ({
+        name: item.name,
+        kind: item.kind,
+        unplayable: item.unplayable,
+      })),
+    )
+    .toEqual([{ name: 'Placeholder extracted sound.mp3', kind: 'audio', unplayable: null }]);
+  const items = (id: string) =>
+    win.evaluate((playlistId) => (globalThis as PageGlobals).drashti.playlists.items(playlistId), id);
+  await expect
+    .poll(async () =>
+      (await items(b)).map((item) => ({
+        label: item.label,
+        kind: item.kind,
+        media: item.kind === 'media' ? item.media : null,
+      })),
+    )
+    .toEqual([{ label: 'Placeholder extracted sound.mp3', kind: 'media', media: 'audio' }]);
+  expect(await items(a)).toEqual([]);
+  expect((await win.evaluate(() => (globalThis as PageGlobals).drashti.music.view())).playlists).toEqual([]);
+  expect(
+    (await win.evaluate(() => (globalThis as PageGlobals).drashti.engine.snapshot())).state.live.playlist,
+  ).toBeNull();
+  await app.close();
+});
+
 test('YouTube: on air, looking at a link waits; a look going stops (yt-dlp and its child) and looks again afterwards', async () => {
   test.setTimeout(180_000);
   const { app, win, log } = await open({ lookMs: 10_000 }, { DRASHTI_TEST_ON_AIR_HOOK: '1' });

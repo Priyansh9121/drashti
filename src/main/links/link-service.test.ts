@@ -2,9 +2,14 @@ import { spawn, spawnSync } from 'node:child_process';
 import {
   chmodSync,
   existsSync,
+  lstatSync,
   mkdirSync,
   mkdtempSync,
   readFileSync,
+  realpathSync,
+  renameSync,
+  symlinkSync,
+  unlinkSync,
   readdirSync,
   rmSync,
   writeFileSync,
@@ -205,7 +210,7 @@ interface Harness {
 
 async function harness(over: Partial<LinkServiceDeps> = {}): Promise<Harness> {
   const origin = await standIn();
-  const root = mkdtempSync(join(tmpdir(), 'drashti-links-'));
+  const root = realpathSync(mkdtempSync(join(tmpdir(), 'drashti-links-')));
   const folder = join(root, 'Saved here');
   mkdirSync(folder);
   const logs: string[] = [];
@@ -274,6 +279,7 @@ describe('Import from a Link: Dropbox', () => {
     try {
       expect(service.start(FILE_LINK, false, false).ok).toBe(true);
       workers[0]?.send({ type: 'looked', name: 'Placeholder clip.mp4', size: VIDEO.length, zip: false });
+      await until(() => probe.path !== null);
       expect(probe.path).toEqual(expect.any(String));
       expect(workers).toHaveLength(1);
       expect(service.view().phase).toBe('looking');
@@ -1089,6 +1095,176 @@ describe.skipIf(!ffmpegHere(FFMPEG))('YouTube (Session 25c), with the fake yt-dl
     await until(() => h.service.view().phase === 'done', 60_000);
     expect(h.service.view()).toMatchObject({ kind: 'youtube', choice: { type: 'mp3', height: null } });
     expect(files(h.folder)).toEqual(['Placeholder video.mp3']);
+  });
+
+  it.each(['youtube', 'dropbox'] as const)(
+    'keeps %s cleanup on its accepted canonical folder when a display alias is rebound',
+    async (kind) => {
+      const root = realpathSync(mkdtempSync(join(tmpdir(), 'drashti-link-alias-')));
+      const accepted = join(root, 'accepted'),
+        rebound = join(root, 'rebound'),
+        alias = join(root, 'alias');
+      mkdirSync(accepted);
+      mkdirSync(rebound);
+      symlinkSync(accepted, alias, process.platform === 'win32' ? 'junction' : 'dir');
+      let marked = false,
+        held = true;
+      const over: Partial<LinkServiceDeps> = {
+        lastFolder: { get: () => alias, set: () => undefined },
+        onAir: () => marked && held,
+        markFromInternet: () => {
+          marked = true;
+          return Promise.resolve(true);
+        },
+      };
+      const h = kind === 'youtube' ? await youtube({}, over) : await harness(over);
+      try {
+        expect(h.service.start(kind === 'youtube' ? LINK : FILE_LINK, kind === 'youtube', false).ok).toBe(
+          true,
+        );
+        await until(
+          () => h.service.view().phase === 'importing' && h.service.view().waitingFor !== null,
+          60_000,
+        );
+        const owned = readdirSync(accepted).find((name) => name.startsWith('.drashti-'));
+        expect(owned).toBeTypeOf('string');
+        if (!owned) throw new Error('No owned download');
+        unlinkSync(alias);
+        symlinkSync(rebound, alias, process.platform === 'win32' ? 'junction' : 'dir');
+        const replacement = join(rebound, owned);
+        const sentinel = kind === 'youtube' ? join(replacement, 'download.mp3') : replacement;
+        if (kind === 'youtube') mkdirSync(replacement);
+        writeFileSync(sentinel, 'operator rebound sentinel');
+        held = false;
+        await until(() => h.service.view().phase === 'failed', 60_000);
+        expect(existsSync(sentinel)).toBe(true);
+        expect(readFileSync(sentinel, 'utf8')).toBe('operator rebound sentinel');
+        expect(existsSync(join(accepted, owned))).toBe(false);
+        expect(h.imported).toEqual([]);
+      } finally {
+        held = false;
+        h.service.close();
+        // Detach the fixture junction before recursively removing its sibling targets.
+        if (lstatSync(alias, { throwIfNoEntry: false })) unlinkSync(alias);
+        rmSync(root, { recursive: true, force: true });
+      }
+    },
+  );
+
+  it('preserves a replacement workspace and withdraws its cleanup record when its owned directory identity is lost', async () => {
+    const replacement: { workspace?: string; error?: unknown } = {};
+    const h = await youtube(
+      {},
+      {
+        markFromInternet: (file) => {
+          if (
+            basename(file) === 'download.mp3' &&
+            replacement.workspace === undefined &&
+            replacement.error === undefined
+          ) {
+            // The real producer has closed, and the completed source is being marked. Publication
+            // has not opened its reader yet: Windows can replace this directory in this actual window.
+            const work = dirname(file);
+            try {
+              renameSync(work, `${work}.moved`);
+              mkdirSync(work);
+              writeFileSync(join(work, 'download.mp3'), 'operator workspace replacement');
+              replacement.workspace = work;
+            } catch (error) {
+              // Main deliberately tolerates mark failures; keep a fixture failure visible to this test.
+              replacement.error = error;
+            }
+          }
+          return Promise.resolve(true);
+        },
+      },
+    );
+    try {
+      expect(h.service.start(LINK, true, false).ok).toBe(true);
+      await until(() => replacement.workspace !== undefined || replacement.error !== undefined, 60_000);
+      if (replacement.error !== undefined)
+        throw new Error('The workspace replacement fixture failed.', { cause: replacement.error });
+      const work = replacement.workspace;
+      if (!work) throw new Error('No owned workspace');
+      const sentinel = join(work, 'download.mp3');
+      await until(() => h.service.view().phase === 'failed' || h.service.view().phase === 'done', 60_000);
+      expect(h.imported, 'a replacement workspace must never be imported').toEqual([]);
+      await until(() => h.service.view().phase === 'failed', 60_000);
+      expect(readFileSync(sentinel, 'utf8')).toBe('operator workspace replacement');
+      const recorded: unknown = existsSync(h.record) ? JSON.parse(readFileSync(h.record, 'utf8')) : [];
+      expect(recorded).not.toContain(work);
+      expect(h.imported).toEqual([]);
+    } finally {
+      h.service.close();
+    }
+  });
+
+  it.each(['finish', 'close'] as const)(
+    'preserves an operator destination written during MP3 marking on %s',
+    async (outcome) => {
+      let folder = '';
+      let close: () => void = () => undefined;
+      let replaced = false;
+      const sentinel = 'operator replacement during marking';
+      const h = await youtube(
+        {},
+        {
+          markFromInternet: (file) => {
+            if (basename(file) === 'download.mp3') {
+              writeFileSync(join(folder, 'Placeholder video.mp3'), sentinel);
+              replaced = true;
+              if (outcome === 'close') close();
+            }
+            return Promise.resolve(true);
+          },
+        },
+      );
+      folder = h.folder;
+      close = () => {
+        h.service.close();
+      };
+      expect(h.service.start(LINK, true, false).ok).toBe(true);
+      await until(() => ['done', 'stopped'].includes(h.service.view().phase), 60_000);
+      expect(replaced).toBe(true);
+      const target = join(h.folder, 'Placeholder video.mp3');
+      expect(existsSync(target)).toBe(true);
+      expect(readFileSync(target, 'utf8')).toBe(sentinel);
+      if (outcome === 'finish') {
+        expect(files(h.folder)).toEqual(['Placeholder video (2).mp3', 'Placeholder video.mp3']);
+        expect(h.imported).toEqual([[join(h.folder, 'Placeholder video (2).mp3')]]);
+      } else {
+        expect(files(h.folder)).toEqual(['Placeholder video.mp3']);
+        expect(h.imported).toEqual([]);
+      }
+    },
+  );
+
+  it('does not start importing an MP3 after links close during caption marking, and truthfully keeps its completed media', async () => {
+    let close: () => void = () => undefined;
+    let closed = false;
+    const formats = [{ ext: 'vtt', url: 'https://captions.invalid/placeholder?lang=en' }];
+    const h = await youtube(
+      { subtitles: { en: formats } },
+      {
+        markFromInternet: (file) => {
+          if (basename(file).startsWith('caption-')) {
+            closed = true;
+            close();
+          }
+          return Promise.resolve(true);
+        },
+      },
+    );
+    close = () => {
+      h.service.close();
+    };
+    expect(h.service.start(LINK, true, false).ok).toBe(true);
+    await until(() => ['done', 'stopped'].includes(h.service.view().phase), 60_000);
+    expect(closed).toBe(true);
+    expect(h.imported).toEqual([]);
+    expect(existsSync(join(h.folder, 'Placeholder video.mp3'))).toBe(true);
+    expect(h.service.view()).toMatchObject({ phase: 'stopped', runId: null });
+    expect(h.service.view().message).not.toMatch(/nothing.*kept/iu);
   });
 
   /** Checked first, as the link window does: its Quality shows once the check is done. */

@@ -3,6 +3,7 @@ import type { EngineCommand } from '../../../shared/engine/commands';
 import type { LinkResult, LinkView } from '../../../shared/links';
 import type { NewItem, PlaylistItemInfo, PlaylistNode } from '../../../shared/playlists';
 import { useLibrary } from '../library/library-store';
+import { useImportNotices } from '../library/import-notices';
 import { useMode } from '../operator/mode-store';
 import { usePlaylists } from '../playlists/playlist-store';
 import { landInPlaylist, linkPlaylistId, useLanded } from './link-playlist';
@@ -143,6 +144,7 @@ beforeEach(() => {
   useLanded.setState({ itemId: null });
   useMode.setState({ mode: 'pro' });
   useLinks.setState({ view: VIEW, open: true, audio: null, request: null, problem: null });
+  useImportNotices.setState({ notices: [] });
 });
 
 /** The playlists, as the window last read them. */
@@ -253,6 +255,74 @@ describe('when a download is in', () => {
 });
 
 describe('downloading a link from the window', () => {
+  it.each([false, true])(
+    'retains Dropbox folder destination authority for Audio %s independently of YouTube format',
+    async (audio) => {
+      useLinks.setState({ audio: audio ? { playlistId: 'audio-target' } : null });
+      const link =
+        'https://www.dropbox.com/scl/fo/abc123placeholder/def456placeholder?rlkey=placeholderkey&dl=0';
+      expect(await importLink(link, undefined, 'mp3')).toBe(true);
+      expect(downloads).toEqual([[link.replace('dl=0', 'dl=1'), audio, false]]);
+      expect(useLinks.getState().request?.audio).toEqual(audio ? { playlistId: 'audio-target' } : null);
+    },
+  );
+
+  it('explicit MP3 keeps the ordinary playlist captured at Download, independently of the Audio destination', async () => {
+    await playlists(node('a', 'Placeholder A'), node('b', 'Placeholder B'));
+    usePlaylists.setState({ openId: 'b' });
+    expect(await importLink('https://youtu.be/AAAAAAAAAAA', { quality: 128 }, 'mp3')).toBe(true);
+    expect(downloads).toEqual([['https://www.youtube.com/watch?v=AAAAAAAAAAA', true, true]]);
+    expect(useLinks.getState().request?.audio).toBeNull();
+    usePlaylists.setState({ openId: 'a' });
+    heard?.({
+      ...VIEW,
+      phase: 'done',
+      runId: 'mp3-run',
+      saved: { folder: '/placeholder', files: ['x.mp3'] },
+    });
+    await expect.poll(() => itemsOf['b']?.length).toBe(1);
+    expect(itemsOf['a']).toBeUndefined();
+    expect(made).toEqual([]);
+    expect(commands).toEqual([]);
+  });
+
+  it('explicit MP3 without an open playlist creates the ordinary playlist, and retry retains the format and destination', async () => {
+    await playlists(node('later', 'Placeholder Later'));
+    expect(await importLink('https://youtu.be/AAAAAAAAAAA', { quality: 192 }, 'mp3')).toBe(true);
+    heard?.({ ...VIEW, phase: 'failed', message: 'Placeholder retry.', retryable: true });
+    usePlaylists.setState({ openId: 'later' });
+    const retry = useImportNotices
+      .getState()
+      .notices.find((notice) => notice.text === 'Placeholder retry.')?.retry;
+    expect(retry).toBeTypeOf('function');
+    await retry?.();
+    expect(downloads).toEqual([
+      ['https://www.youtube.com/watch?v=AAAAAAAAAAA', true, false],
+      ['https://www.youtube.com/watch?v=AAAAAAAAAAA', true, false],
+    ]);
+    heard?.({
+      ...VIEW,
+      phase: 'done',
+      runId: 'mp3-retry',
+      saved: { folder: '/placeholder', files: ['x.mp3'] },
+    });
+    await expect.poll(() => usePlaylists.getState().openId).toBe('made-1');
+    expect(made).toEqual(['Placeholder video']);
+    expect(itemsOf['later']).toBeUndefined();
+  });
+
+  it('Audio’s existing destination always requests MP3, while Dropbox keeps its original file format', async () => {
+    useLinks.setState({ audio: { playlistId: 'audio-target' } });
+    expect(await importLink('https://youtu.be/AAAAAAAAAAA', undefined, 'mp4')).toBe(true);
+    expect(downloads).toEqual([['https://www.youtube.com/watch?v=AAAAAAAAAAA', true, false]]);
+    expect(useLinks.getState().request?.audio).toEqual({ playlistId: 'audio-target' });
+    useLinks.setState({ view: VIEW, request: null, audio: null });
+    expect(await importLink('https://www.dropbox.com/s/placeholder/clip.mp4?dl=0', undefined, 'mp3')).toBe(
+      true,
+    );
+    expect(downloads.at(-1)?.slice(1)).toEqual([false, false]);
+  });
+
   it('keeps a start refusal available inside the open link window and clears it on the next check', async () => {
     refuseStart = true;
     expect(await importLink('https://youtu.be/AAAAAAAAAAA')).toBe(false);

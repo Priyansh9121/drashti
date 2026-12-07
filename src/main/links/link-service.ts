@@ -1,7 +1,16 @@
 import { randomUUID } from 'node:crypto';
-import { mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
-import { mkdir, rename, rm, statfs, writeFile } from 'node:fs/promises';
-import { basename, extname, join, relative, sep } from 'node:path';
+import {
+  lstatSync,
+  mkdirSync,
+  readdirSync,
+  readFileSync,
+  realpathSync,
+  rmSync,
+  writeFileSync,
+  type BigIntStats,
+} from 'node:fs';
+import { lstat, mkdir, realpath, rm, statfs, writeFile } from 'node:fs/promises';
+import { basename, dirname, extname, join, relative, sep } from 'node:path';
 import { cutText } from '../../shared/text';
 import { formatBytes } from '../../shared/format';
 import {
@@ -31,7 +40,13 @@ import {
   type YouTubeChoice,
 } from '../../shared/links';
 import { fileProblem } from '../plain-errors';
-import { claimFile, downloadName, safeName } from './names';
+import { publishNamedFile, downloadName, safeName } from './names';
+import {
+  PublicationFailure,
+  PublicationSpaceFailure,
+  type PublicationOptions,
+  type PublishedDownload,
+} from './link-publication';
 import type { FromWorker, ToWorker, WorkerRoute } from './protocol';
 import { choiceWords } from './youtube';
 import { captionSuffix, saveCaptions } from './caption-files';
@@ -137,7 +152,12 @@ export interface LinkServiceDeps {
   markFromInternet?(file: string): Promise<unknown>;
 }
 
-type DownloadFolder = { ok: true; folder: string; fallback: boolean } | { ok: false; message: string };
+interface FolderAuthority {
+  folder: string;
+  physical: string;
+  identity: BigIntStats;
+}
+type DownloadFolder = ({ ok: true; fallback: boolean } & FolderAuthority) | { ok: false; message: string };
 
 type PreparedDownload = Extract<DownloadFolder, { ok: true }> & { free: number };
 
@@ -205,6 +225,8 @@ export class LinkService {
   private job: 'look' | 'download' | 'unpack' | null = null;
   private part: string | null = null;
   private readonly temps = new Set<string>();
+  private readonly tempOwners = new Map<string, { parent: FolderAuthority; directory?: BigIntStats }>();
+  private downloadFolder: FolderAuthority | null = null;
   /**
    * Part-files whose Windows mark is in flight (partclose): a stop or a close keeps them in the record until the mark
    * has settled, as the mark's stream can make a file removed meanwhile anew (NTFS); after a quit, the next start
@@ -363,9 +385,90 @@ export class LinkService {
     }, HELD_RETRY_MS).unref();
   }
 
-  private remember(path: string): void {
+  private physicalFolderCurrent(owner: FolderAuthority): boolean {
+    try {
+      const now = lstatSync(owner.physical, { bigint: true });
+      return now.isDirectory() && now.dev === owner.identity.dev && now.ino === owner.identity.ino;
+    } catch {
+      return false;
+    }
+  }
+
+  private folderCurrent(owner: FolderAuthority): boolean {
+    try {
+      return realpathSync(owner.folder) === owner.physical && this.physicalFolderCurrent(owner);
+    } catch {
+      return false;
+    }
+  }
+
+  private async folderCurrentAsync(owner: FolderAuthority): Promise<boolean> {
+    try {
+      if ((await realpath(owner.folder)) !== owner.physical) return false;
+      const now = await lstat(owner.physical, { bigint: true });
+      return now.isDirectory() && now.dev === owner.identity.dev && now.ino === owner.identity.ino;
+    } catch {
+      return false;
+    }
+  }
+
+  private remember(path: string, parent = this.downloadFolder): void {
     this.temps.add(path);
+    if (parent?.physical === dirname(path)) {
+      const current = lstatSync(path, { bigint: true, throwIfNoEntry: false });
+      this.tempOwners.set(path, { parent, ...(current?.isDirectory() ? { directory: current } : {}) });
+    }
     this.saveRecord();
+  }
+
+  private removableTemp(path: string): boolean {
+    const owner = this.tempOwners.get(path);
+    if (!owner) return true; // Existing persisted leftovers retain their original startup policy.
+    let ours = this.physicalFolderCurrent(owner.parent);
+    if (ours && owner.directory) {
+      try {
+        const now = lstatSync(path, { bigint: true, throwIfNoEntry: false });
+        ours =
+          now === undefined ||
+          (now.isDirectory() && now.dev === owner.directory.dev && now.ino === owner.directory.ino);
+      } catch {
+        ours = false;
+      }
+    }
+    if (!ours) {
+      // Withdraw known-lost runtime authority, including from the unchanged string-only record.
+      this.temps.delete(path);
+      this.tempOwners.delete(path);
+    }
+    return ours;
+  }
+
+  private async removableTempAsync(path: string): Promise<boolean> {
+    const owner = this.tempOwners.get(path);
+    if (!owner) return true;
+    let ours: boolean;
+    try {
+      const parent = await lstat(owner.parent.physical, { bigint: true });
+      ours =
+        parent.isDirectory() &&
+        parent.dev === owner.parent.identity.dev &&
+        parent.ino === owner.parent.identity.ino;
+      if (ours && owner.directory) {
+        try {
+          const now = await lstat(path, { bigint: true });
+          ours = now.isDirectory() && now.dev === owner.directory.dev && now.ino === owner.directory.ino;
+        } catch (error) {
+          ours = (error as NodeJS.ErrnoException).code === 'ENOENT';
+        }
+      }
+    } catch {
+      ours = false;
+    }
+    if (!ours) {
+      this.temps.delete(path);
+      this.tempOwners.delete(path);
+    }
+    return ours;
   }
 
   /** Remove the part-file and work folders (what was saved under a real name stays). */
@@ -375,10 +478,14 @@ export class LinkService {
     for (const path of paths) this.temps.add(path);
     this.saveRecord();
     for (const path of paths) {
+      if (!(await this.removableTempAsync(path))) continue;
       try {
         await rm(path, { recursive: true, force: true });
         // Its mark still in flight can make it anew (NTFS): the record keeps it until the mark has settled (partclose).
-        if (!this.marking.has(path)) this.temps.delete(path);
+        if (!this.marking.has(path)) {
+          this.temps.delete(path);
+          this.tempOwners.delete(path);
+        }
       } catch {
         // Keep it in the record for the next start (Windows may still hold the file).
       }
@@ -394,9 +501,11 @@ export class LinkService {
   private unpacking(): string[] {
     if (this.part === null && this.temps.size === 0) return [];
     try {
-      return readdirSync(this.state.folder)
+      const folder = this.downloadFolder;
+      if (!folder || !this.physicalFolderCurrent(folder)) return [];
+      return readdirSync(folder.physical)
         .filter((name) => name.startsWith('.drashti-unpacking-'))
-        .map((name) => join(this.state.folder, name));
+        .map((name) => join(folder.physical, name));
     } catch {
       return [];
     }
@@ -733,8 +842,8 @@ export class LinkService {
         this.set({ phase: 'failed', message: ready.message, retryable: true });
         return;
       }
-      const free = await (this.deps.freeBytesAsync?.(ready.folder) ??
-        statfs(ready.folder).then((space) => space.bavail * space.bsize));
+      const free = await (this.deps.freeBytesAsync?.(ready.physical) ??
+        statfs(ready.physical).then((space) => space.bavail * space.bsize));
       if (!stillChecking()) return;
       const result = this.startDownload(choice, { ...ready, free });
       if (!result.ok) this.set({ phase: 'failed', message: result.message, retryable: true });
@@ -848,15 +957,20 @@ export class LinkService {
   // ---- downloading ---------------------------------------------------------------
 
   /** Check an existing folder with a real, exclusive write, without recreating a disconnected path. */
-  private async checkWritableFolder(folder: string): Promise<void> {
-    const probe = join(folder, `.drashti-download-${randomUUID()}.part`);
+  private async checkWritableFolder(folder: string): Promise<FolderAuthority> {
+    const physical = await realpath(folder);
+    const identity = await lstat(physical, { bigint: true });
+    if (!identity.isDirectory()) throw new Error('No downloads folder');
+    const owner = { folder, physical, identity };
+    const probe = join(physical, `.drashti-download-${randomUUID()}.part`);
     await writeFile(probe, '', { flag: 'wx' });
     try {
       await rm(probe);
     } catch {
       // Windows can hold a newly written file briefly. Keep the probe for cleanup.
-      this.remember(probe);
+      this.remember(probe, owner);
     }
+    return owner;
   }
 
   private async folderForPaste(): Promise<DownloadFolder> {
@@ -865,15 +979,13 @@ export class LinkService {
     try {
       if (current === usual) {
         await mkdir(usual, { recursive: true });
-        return { ok: true, folder: usual, fallback: false };
+        return { ok: true, ...(await this.checkWritableFolder(usual)), fallback: false };
       }
       try {
-        await this.checkWritableFolder(current);
-        return { ok: true, folder: current, fallback: false };
+        return { ok: true, ...(await this.checkWritableFolder(current)), fallback: false };
       } catch {
         await mkdir(usual, { recursive: true });
-        await this.checkWritableFolder(usual);
-        return { ok: true, folder: usual, fallback: true };
+        return { ok: true, ...(await this.checkWritableFolder(usual)), fallback: true };
       }
     } catch (error) {
       return this.folderProblem(error, 'own');
@@ -884,7 +996,10 @@ export class LinkService {
     const folder = this.state.folder;
     try {
       mkdirSync(folder, { recursive: true });
-      return { ok: true, folder, fallback: false };
+      const physical = realpathSync(folder),
+        identity = lstatSync(physical, { bigint: true });
+      if (!identity.isDirectory()) throw new Error('No downloads folder');
+      return { ok: true, folder, physical, identity, fallback: false };
     } catch (error) {
       return this.folderProblem(error, 'write');
     }
@@ -914,7 +1029,7 @@ export class LinkService {
     const ready = prepared ?? this.folderForManualDownload();
     if (!ready.ok) return this.refuse(ready.message);
     const { folder, fallback } = ready;
-    const free = prepared?.free ?? this.deps.freeBytes(folder);
+    const free = prepared?.free ?? this.deps.freeBytes(ready.physical);
     if (this.automatic && free - (look.size ?? 0) < LINK_KEEP_FREE_BYTES)
       return this.refuse(
         'This download would leave less than 2 GB free for the show. Free up space, then try again.',
@@ -927,8 +1042,11 @@ export class LinkService {
       return this.refuse(
         'That disk has less than 2 GB free, which Drashti keeps free for the show. Free up some space, or choose another folder.',
       );
+    if (!this.folderCurrent(ready))
+      return this.refuse('The downloads folder changed. Choose it again before downloading.');
+    this.downloadFolder = ready;
     this.rememberFolder();
-    this.part = join(folder, `.drashti-download-${randomUUID()}.part`);
+    this.part = join(ready.physical, `.drashti-download-${randomUUID()}.part`);
     this.remember(this.part);
     this.downloadedBytes = 0;
     this.held = this.deps.onAir();
@@ -1000,7 +1118,7 @@ export class LinkService {
     const ready = prepared ?? this.folderForManualDownload();
     if (!ready.ok) return this.refuse(ready.message);
     const { folder, fallback } = ready;
-    const free = prepared?.free ?? this.deps.freeBytes(folder);
+    const free = prepared?.free ?? this.deps.freeBytes(ready.physical);
     if (this.automatic && free - (picked.bytes ?? 0) < LINK_KEEP_FREE_BYTES)
       return this.refuse(
         'This download would leave less than 2 GB free for the show. Free up space, then try again.',
@@ -1015,6 +1133,9 @@ export class LinkService {
       );
     const run = this.youtubeRun();
     if (!run.ok) return this.refuse(run.message);
+    if (!this.folderCurrent(ready))
+      return this.refuse('The downloads folder changed. Choose it again before downloading.');
+    this.downloadFolder = ready;
     this.rememberFolder();
     const downloadCaptions = this.automatic?.options.captions ?? this.state.downloadCaptions ?? true;
     const captionsFolder = this.draftCaptionsFolder ?? this.deps.captionPreferences?.get().folder ?? null;
@@ -1023,7 +1144,20 @@ export class LinkService {
     this.draftCaptionsFolder = null;
     this.set({ downloadCaptions, captionsFolder: captionsFolder ?? join(folder, 'Captions') });
     // yt-dlp's part-files and its finished file stay under a hidden name until Drashti names the file.
-    this.part = join(folder, `.drashti-youtube-${randomUUID()}`);
+    this.part = join(ready.physical, `.drashti-youtube-${randomUUID()}`);
+    try {
+      mkdirSync(this.part);
+    } catch {
+      this.part = null;
+      try {
+        rmSync(run.cwd, { recursive: true, force: true });
+      } catch {
+        /* Cleared at the next start. */
+      }
+      return this.refuse(
+        'Drashti couldn’t make a place for the download. Check the downloads folder and try again.',
+      );
+    }
     this.remember(this.part);
     this.downloadedBytes = 0;
     this.held = this.deps.onAir();
@@ -1076,22 +1210,53 @@ export class LinkService {
     const closes = this.closes;
     const folder = this.state.folder;
     const ext = m.file.toLowerCase().endsWith('.mp3') ? 'mp3' : 'mp4';
+    const workspaceOwner = this.tempOwners.get(work);
+    const basePublication = this.publicationOptions(closes);
+    const publication = {
+      ...basePublication,
+      authority: async () => {
+        const directory = workspaceOwner?.directory;
+        if (!directory || (await basePublication.authority?.()) !== true) return false;
+        try {
+          const now = await lstat(work, { bigint: true });
+          return now.isDirectory() && now.dev === directory.dev && now.ino === directory.ino;
+        } catch {
+          return false;
+        }
+      },
+    };
+    let published: PublishedDownload | undefined;
+    const clearWork = async () => {
+      await this.dropPart(work, true);
+      if (this.part === work) this.part = null;
+      this.saveRecord();
+    };
     try {
       const tracks = this.state.downloadCaptions ? (look.video?.captions ?? []) : [];
-      const target = await claimFile(
-        folder,
-        downloadName(this.automatic?.options.name, look.name, `.${ext}`),
-        tracks.map(captionSuffix),
-      );
+      // Mark before selecting any public destination. No empty reservation survives this await.
+      if (!(await publication.authority())) throw new Error('The download workspace changed.');
       await this.mark(m.file);
       // Links closed meanwhile (partclose), as for a file link's: the video takes no name and nothing is imported or
       // said. The name claimed for it goes; its work folder went with the close.
       if (this.closes !== closes) {
-        await rm(target, { force: true }).catch(() => undefined);
+        await clearWork();
         this.closedMidSave();
         return;
       }
-      await rename(m.file, target);
+      if (!(await publication.authority())) throw new Error('The download workspace changed.');
+      published = await publishNamedFile(
+        m.file,
+        folder,
+        downloadName(this.automatic?.options.name, look.name, `.${ext}`),
+        tracks.map(captionSuffix),
+        publication,
+      );
+      const target = published.path;
+      if (this.closes !== closes) {
+        await clearWork();
+        this.closedPublished(folder, [target]);
+        return;
+      }
       if (tracks.length && look.video && this.checked) {
         const matches = (a: (typeof tracks)[number], b: (typeof tracks)[number]) =>
           a.language === b.language && a.source === b.source && a.kind === b.kind;
@@ -1110,6 +1275,7 @@ export class LinkService {
           freeBytes: (path) =>
             this.deps.freeBytesAsync?.(path) ?? statfs(path).then((space) => space.bavail * space.bsize),
           mark: (file) => this.mark(file),
+          publication,
         }).catch(() => ({
           files: [],
           failed: tracks.map(
@@ -1118,19 +1284,38 @@ export class LinkService {
           learningSkipped: true,
           learningFolder: null,
         }));
-        this.set({ captions });
+        if (this.closes === closes) this.set({ captions });
       }
-      await rm(work, { recursive: true, force: true });
-      this.temps.delete(work);
-      this.part = null;
-      this.saveRecord();
-      await this.saved(folder, [target], m.bytes);
+      await clearWork();
+      if (this.closes !== closes) {
+        this.closedPublished(folder, [target]);
+        return;
+      }
+      if (!(await published.current()))
+        throw new PublicationFailure(target, new Error('The download changed before import.'));
+      if (this.closes !== closes) {
+        this.closedPublished(folder, [target]);
+        return;
+      }
+      await this.saved(folder, [target], m.bytes, [], closes, new Map([[target, published.canonical]]));
     } catch (error) {
+      if (this.closes !== closes) {
+        await clearWork();
+        if (published) this.closedPublished(folder, [published.path]);
+        else if (error instanceof PublicationFailure) this.closedPublished(folder, [error.retained], true);
+        else this.closedMidSave();
+        return;
+      }
       this.deps.log(
         'warn',
         `Links: the download could not be given its name (${String((error as NodeJS.ErrnoException).code)})`,
       );
-      await this.failed(`The download could not be saved. ${fileProblem(error, 'write')}`, 'name');
+      await this.failed(
+        error instanceof PublicationFailure || error instanceof PublicationSpaceFailure
+          ? error.message
+          : `The download could not be saved. ${fileProblem(error, 'write')}`,
+        'name',
+      );
     }
   }
 
@@ -1188,13 +1373,17 @@ export class LinkService {
         await this.dropPart(part);
         return;
       }
+      if (!this.downloadFolder || !this.folderCurrent(this.downloadFolder)) {
+        await this.failed('The downloads folder changed. Choose it again before downloading.', 'name');
+        return;
+      }
       // The zip is unpacked by the download process too (it waits while on air, as the download does).
       this.job = 'unpack';
       this.set({ phase: this.held ? 'waiting' : 'unpacking' });
       this.worker?.post({
         type: 'unpack',
         zip: part,
-        parent: folder,
+        parent: this.downloadFolder.physical,
         name:
           this.automatic?.options.name === undefined
             ? look.name
@@ -1213,39 +1402,76 @@ export class LinkService {
     }
     this.beginSaving();
     const closes = this.closes;
+    let published: PublishedDownload | undefined;
     try {
-      const target = await claimFile(
-        folder,
-        downloadName(this.automatic?.options.name, original, extname(original)),
-      );
       await this.mark(part);
       // Links closed meanwhile (a quit, or the access stop; partclose): nothing takes the download's name and nothing
       // is imported or said. The name claimed for it goes, and the .part, which the mark can have made anew.
       if (this.closes !== closes) {
-        await rm(target, { force: true }).catch(() => undefined);
         await this.dropPart(part);
         this.closedMidSave();
         return;
       }
-      await rename(part, target);
+      published = await publishNamedFile(
+        part,
+        folder,
+        downloadName(this.automatic?.options.name, original, extname(original)),
+        [],
+        this.publicationOptions(closes),
+      );
+      const target = published.path;
       this.temps.delete(part);
+      this.tempOwners.delete(part);
       this.part = null;
       this.saveRecord();
-      await this.saved(folder, [target], m.bytes);
+      if (this.closes !== closes) {
+        this.closedPublished(folder, [target]);
+        return;
+      }
+      if (!(await published.current()))
+        throw new PublicationFailure(target, new Error('The download changed before import.'));
+      if (this.closes !== closes) {
+        this.closedPublished(folder, [target]);
+        return;
+      }
+      await this.saved(folder, [target], m.bytes, [], closes, new Map([[target, published.canonical]]));
     } catch (error) {
+      if (this.closes !== closes) {
+        await this.dropPart(part);
+        if (published) this.closedPublished(folder, [published.path]);
+        else if (error instanceof PublicationFailure) this.closedPublished(folder, [error.retained], true);
+        else this.closedMidSave();
+        return;
+      }
       this.deps.log(
         'warn',
         `Links: the download could not be given its name (${String((error as NodeJS.ErrnoException).code)})`,
       );
-      await this.failed(`The download could not be saved. ${fileProblem(error, 'write')}`, 'name');
+      await this.failed(
+        error instanceof PublicationFailure || error instanceof PublicationSpaceFailure
+          ? error.message
+          : `The download could not be saved. ${fileProblem(error, 'write')}`,
+        'name',
+      );
     }
   }
 
   private async unpacked(m: Extract<FromWorker, { type: 'unpacked' }>): Promise<void> {
     this.beginSaving();
+    const closes = this.closes;
     this.temps.delete(m.folder);
     await this.clearTemps();
-    await this.saved(m.folder, m.files, this.downloadedBytes, m.left);
+    const accepted = this.downloadFolder;
+    const folder = accepted ? join(accepted.folder, relative(accepted.physical, m.folder)) : m.folder;
+    const files = m.files.map((file) => join(folder, relative(m.folder, file)));
+    await this.saved(
+      folder,
+      files,
+      this.downloadedBytes,
+      m.left,
+      closes,
+      new Map(files.map((file, index) => [file, m.files[index] ?? file])),
+    );
   }
 
   /** Windows' mark of a file from the internet (X07, B; zone.ts), before the file takes its name: never fails a save. */
@@ -1256,6 +1482,41 @@ export class LinkService {
     } finally {
       this.marking.delete(file);
     }
+  }
+
+  private publicationOptions(closes: number): PublicationOptions {
+    const folder = this.downloadFolder;
+    return {
+      active: () => this.closes === closes,
+      authority: () => (folder === null ? Promise.resolve(false) : this.folderCurrentAsync(folder)),
+      onAir: () => this.deps.onAir(),
+      waiting: (on) => {
+        if (this.closes === closes) this.set({ waitingFor: on ? WAITING_FOR : null });
+      },
+      freeBytes: (folder) =>
+        this.deps.freeBytesAsync?.(folder) ?? statfs(folder).then((space) => space.bavail * space.bsize),
+      markCopy: (file) => this.mark(file),
+    };
+  }
+
+  /** A service close does not remove complete public files or claim uncertain partials were discarded. */
+  private closedPublished(folder: string, paths: string[], uncertain = false, importStarted = false): void {
+    this.set({
+      phase: 'stopped',
+      waitingFor: null,
+      progress: null,
+      runId: null,
+      retryable: false,
+      saved: { folder, files: paths.map((file) => relative(folder, file).split(sep).join('/')) },
+      message: uncertain
+        ? 'Stopped. A file may remain in the downloads folder. Check it before trying again.'
+        : importStarted
+          ? 'Stopped. The completed download was saved. Its import had already started.'
+          : 'Stopped. The completed download was saved; nothing new was imported.',
+      notTaken: [],
+      waiting: [],
+      waitingAdded: null,
+    });
   }
 
   /**
@@ -1276,13 +1537,18 @@ export class LinkService {
    * A part-file kept no more once its mark has settled (a stop or a close meanwhile): removed again, as the mark can
    * have made it anew, and only then out of the record (partclose). One that cannot be removed yet stays in it.
    */
-  private async dropPart(part: string): Promise<void> {
+  private async dropPart(part: string, recursive = false): Promise<void> {
+    if (!(await this.removableTempAsync(part))) {
+      this.saveRecord();
+      return;
+    }
     try {
-      await rm(part, { force: true });
+      await rm(part, { force: true, recursive });
     } catch {
       return;
     }
     if (!this.temps.delete(part)) return;
+    this.tempOwners.delete(part);
     this.saveRecord();
     if (this.temps.size === 0) removeNow(this.deps.record);
   }
@@ -1294,7 +1560,18 @@ export class LinkService {
   }
 
   /** Saved under real names: list them, then import what is taken. `left`: what a folder's unpack left out (X07). */
-  private async saved(folder: string, paths: string[], bytes: number, left: string[] = []): Promise<void> {
+  private async saved(
+    folder: string,
+    paths: string[],
+    bytes: number,
+    left: string[] = [],
+    startedAt = this.closes,
+    importPaths?: ReadonlyMap<string, string>,
+  ): Promise<void> {
+    if (this.closes !== startedAt) {
+      this.closedPublished(folder, paths);
+      return;
+    }
     const inFolder = (p: string) => relative(folder, p).split(sep).join('/');
     const files = paths.map(inFolder);
     // From YouTube: the one file Drashti named (its MP4 or MP3). From Dropbox: its PowerPoints, MP4s and sounds.
@@ -1344,20 +1621,21 @@ export class LinkService {
     const work = join(this.deps.workDir, randomUUID());
     // Links closed while a video is made smaller (quit, or the access stop, whose 'conversions' stop ends FFmpeg):
     // nothing is imported or listed, the smaller copies go, and the saved files stay where they are (closeconvert).
-    const closes = this.closes;
+    const closes = startedAt;
     const prepared: string[] = [];
     const fitted: string[] = [];
     // What the import is given, and where each one is in the folder (a 1080p copy is its original's).
     const given: FolderFile[] = [];
     for (const path of taken) {
+      const actual = importPaths?.get(path) ?? path;
       if (automatic || takenKind(path) !== 'video' || !this.deps.fitVideo) {
-        prepared.push(path);
-        given.push({ path, relative: inFolder(path) });
+        prepared.push(actual);
+        given.push({ path: actual, relative: inFolder(path) });
         continue;
       }
       this.set({ phase: 'converting', waitingFor: null, progress: null });
       const fit = await this.deps.fitVideo(
-        path,
+        actual,
         join(work, String(prepared.length)),
         maxHeight,
         (waitingFor, fraction) => {
@@ -1413,9 +1691,18 @@ export class LinkService {
       });
       return;
     }
+    if (this.closes !== closes) {
+      await rm(work, { recursive: true, force: true }).catch(() => undefined);
+      this.closedPublished(folder, paths);
+      return;
+    }
     const result = await this.deps.importFiles(prepared, automatic && !youtube ? maxHeight : undefined);
     // Temporary copies from the manual workflow are already in the library.
     await rm(work, { recursive: true, force: true }).catch(() => undefined);
+    if (this.closes !== closes) {
+      this.closedPublished(folder, paths, false, true);
+      return;
+    }
     if (result.ok) {
       this.deps.log('info', 'Links: the saved files went to the import');
       const shown = paths[0] ?? folder;
@@ -1546,6 +1833,7 @@ export class LinkService {
     this.endWorker();
     for (const path of this.unpacking()) this.temps.add(path);
     for (const path of this.temps) {
+      if (!this.removableTemp(path)) continue;
       try {
         rmSync(path, { recursive: true, force: true });
       } catch {
@@ -1553,7 +1841,10 @@ export class LinkService {
         continue;
       }
       // Its mark still in flight can make it anew (NTFS): the record keeps it until the mark has settled (partclose).
-      if (!this.marking.has(path)) this.temps.delete(path);
+      if (!this.marking.has(path)) {
+        this.temps.delete(path);
+        this.tempOwners.delete(path);
+      }
     }
     this.saveRecord();
     if (this.temps.size === 0) removeNow(this.deps.record);
