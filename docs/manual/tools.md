@@ -68,7 +68,7 @@ The tools a sabha needs now and then each have a button of their own in the righ
 
 Set up and pair cameras in Pro Mode. The named input can then be chosen like another video input, including in Picture in Picture or a stage layout’s video input box. The small Stage preview names the input and opens no camera.
 
-1. In **Add a Video Input…**, choose **Phone or tablet camera…**. Give it a name and choose **Fit** or **Fill**.
+1. In **Add a Video Input…**, choose **Phone or tablet camera…**. Give it a name. Under **Fit**, choose **Fit inside, with black around it** or **Fill the screen**.
 2. For first setup, choose **Set up secure connections…**. Enter the HTTPS camera address supplied for this computer, including its port. The phones must reach that address and already trust its certificate chain. Choose **Choose certificate and key, then start** and select the supplied certificate chain and matching private key in the native dialogs.
 3. Press **Add and pair**, then scan the private code with the phone or tablet. The one-use code expires after two minutes; closing an unused code cancels it.
 4. In the phone’s browser, choose the front or back camera and preferred picture size, then press **Start camera** and allow its camera. Its microphone stays off. Keep that page visible; hiding or closing it stops capture.
