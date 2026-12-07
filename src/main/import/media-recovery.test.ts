@@ -258,7 +258,9 @@ describe('media recovery announces only committed publication', () => {
       expect(first.recovered).toBeUndefined();
       expect(second.mediaId).toBe(first.mediaId);
       expect(second.recovered).toBeUndefined();
-    } finally { t.close(); }
+    } finally {
+      t.close();
+    }
   });
 
   it('does not relabel a new row when the unpublished duplicate stage saves before its publisher', async () => {
@@ -274,7 +276,8 @@ describe('media recovery announces only committed publication', () => {
       expect(first.recovered).toBeUndefined();
       expect(second.mediaId).toBe(first.mediaId);
       expect(second.recovered).toBeUndefined();
-    } finally { t.close(); }
+    } finally {
+      t.close();
+    }
   });
-
 });
