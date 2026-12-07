@@ -84,6 +84,22 @@ vi.mock('react', async (original) => {
 });
 vi.mock('./media-urls', () => ({ useMediaUrl: () => mediaUrl }));
 vi.mock('./previews', () => ({ usePreviewsOnly: () => false, PreviewPicture: 'preview-picture' }));
+const stills = vi.hoisted(() => ({
+  state: { version: 0, failed: false },
+  request: vi.fn(),
+  retries: vi.fn(),
+}));
+vi.mock('./stills', () => ({
+  useStill: () => stills.state,
+  requestStill: stills.request,
+  // The real queue retries only a file that has actually entered failed, never a still draw pending at this event.
+  retryFailedStill: (mediaId: string) => {
+    if (!stills.state.failed) return;
+    stills.retries(mediaId);
+    stills.state = { version: 0, failed: false };
+  },
+}));
+
 // Zustand's external React binding bypasses this hook host. Keep its real store and read snapshots at draw().
 vi.mock('zustand', async () => {
   const { createStore } = await import('zustand/vanilla');
@@ -111,7 +127,7 @@ const playback = vi.hoisted(() => {
 });
 vi.mock('./playback', () => ({ startPlayback: playback.start }));
 
-let Background: (props: { background: StageBackgroundMedia }) => ReactNode;
+let Background: (props: { background: StageBackgroundMedia; still?: boolean }) => ReactNode;
 let watchReady: () => void;
 let watchGpu: () => void;
 let gpuEvents: Set<() => void>;
@@ -161,6 +177,9 @@ beforeEach(async () => {
   vi.resetModules();
   playback.starts.length = 0;
   playback.start.mockClear();
+  stills.state = { version: 0, failed: false };
+  stills.request.mockClear();
+  stills.retries.mockClear();
   ready = new Set();
   gpuEvents = new Set();
   const bridge = {
@@ -304,5 +323,112 @@ describe('the real stage background retries only on an explicit matching ready e
     expect(recovered?.dispose).toHaveBeenCalledOnce();
     expect(playback.starts[2]?.options.attempt).toBeGreaterThan(recovered?.options.attempt ?? 0);
     expect(first.dispose).toHaveBeenCalledOnce();
+  });
+
+  it('retains matching readiness during a pending player and consumes it once only if the old attempt then fails', () => {
+    draw();
+    const pending = playback.starts[0];
+    if (!pending) throw new Error('Stage playback did not start.');
+    repair(background.mediaId);
+    expect(playback.starts).toHaveLength(1);
+    pending.options.onError?.();
+    draw();
+    expect(tree?.type).toBe('video');
+    expect(playback.starts).toHaveLength(2);
+    expect(pending.dispose).toHaveBeenCalledOnce();
+    const retry = playback.starts[1];
+    expect(retry?.options.attempt).toBeGreaterThan(pending.options.attempt ?? 0);
+    retry?.options.onError?.();
+    draw();
+    expect(tree).toBeNull();
+    expect(playback.starts).toHaveLength(2);
+  });
+
+  it('retains matching readiness until an old pending image error, without changing a healthy address on the event', () => {
+    background = { mediaId: 'placeholder-stage-picture', kind: 'image', fit: 'fill' };
+    draw();
+    const pending = tree;
+    const oldError = tree?.props['onError'] as () => void;
+    repair(background.mediaId);
+    expect(tree?.props['src']).toBe(pending?.props['src']);
+    oldError();
+    draw();
+    expect(tree?.type).toBe('img');
+    expect(tree?.props['src']).not.toBe(pending?.props['src']);
+    const nextError = tree?.props['onError'] as () => void;
+    nextError();
+    draw();
+    expect(tree).toBeNull();
+  });
+
+  it('retains readiness while an existing stage thumbnail draw is pending, then retries only its later failure', () => {
+    const file = new Hooks();
+    const thumbnail = new Hooks();
+    const render = () => {
+      current = outer;
+      const parent = outer.render(() => Background({ background, still: true })) as View;
+      current = file;
+      const child = file.render(() =>
+        (parent.type as (props: Record<string, unknown>) => ReactNode)(parent.props),
+      ) as View;
+      current = thumbnail;
+      const body = thumbnail.render(() =>
+        (child.type as (props: Record<string, unknown>) => ReactNode)(child.props),
+      );
+      outer.flush();
+      file.flush();
+      thumbnail.flush();
+      return body as View | null;
+    };
+    try {
+      const image = render();
+      (image?.props['onError'] as () => void)();
+      expect(stills.request).toHaveBeenCalledExactlyOnceWith(background.mediaId);
+      for (const listener of [...ready]) listener(background.mediaId);
+      render();
+      expect(stills.retries).not.toHaveBeenCalled();
+      stills.state = { version: 0, failed: true };
+      render();
+      expect(stills.retries).toHaveBeenCalledExactlyOnceWith(background.mediaId);
+      stills.state = { version: 0, failed: true };
+      render();
+      expect(stills.retries).toHaveBeenCalledTimes(1);
+      expect(playback.starts).toHaveLength(0);
+    } finally {
+      file.stop();
+      thumbnail.stop();
+    }
+  });
+
+  it('ignores retired player errors and frames after matching readiness started its replacement', () => {
+    draw();
+    const retired = playback.starts[0];
+    if (!retired) throw new Error('Stage playback did not start.');
+    retired.options.onError?.();
+    draw();
+    repair(background.mediaId);
+    expect(playback.starts).toHaveLength(2);
+    expect(tree?.props['data-ready']).toBe('false');
+    retired.options.onError?.();
+    retired.options.onFrame?.();
+    draw();
+    expect(tree?.type).toBe('video');
+    expect(tree?.props['data-ready']).toBe('false');
+    expect(playback.starts).toHaveLength(2);
+    expect(retired.dispose).toHaveBeenCalledOnce();
+  });
+
+  it('ignores an old image error after a verified retry replaced that attempt', () => {
+    background = { mediaId: 'placeholder-stage-picture', kind: 'image', fit: 'fill' };
+    draw();
+    const retiredError = tree?.props['onError'] as () => void;
+    retiredError();
+    draw();
+    repair(background.mediaId);
+    const repairedSrc = tree?.props['src'];
+    retiredError();
+    draw();
+    expect(tree?.type).toBe('img');
+    expect(tree?.props['src']).toBe(repairedSrc);
   });
 });
