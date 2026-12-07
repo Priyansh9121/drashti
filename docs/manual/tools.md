@@ -66,7 +66,7 @@ The tools a sabha needs now and then each have a button of their own in the righ
 
 ### Phones and tablets as cameras
 
-Set up and pair cameras in Pro Mode. The named input can then be chosen like another video input, including in Picture in Picture or a stage layout’s video input box. The small Stage preview names the input and opens no camera.
+Set up and pair cameras in Pro Mode. The named input can then be chosen like another video input, including in Picture in Picture or a stage layout’s video input box. The small Stage picture can show the selected live input. Input boxes in the separate **Stage preview** window show the input’s name.
 
 1. In **Add a Video Input…**, choose **Phone or tablet camera…**. Give it a name. Under **Fit**, choose **Fit inside, with black around it** or **Fill the screen**.
 2. For first setup, choose **Set up secure connections…**. Enter the HTTPS camera address supplied for this computer, including its port. The phones must reach that address and already trust its certificate chain. Choose **Choose certificate and key, then start** and select the supplied certificate chain and matching private key in the native dialogs.
