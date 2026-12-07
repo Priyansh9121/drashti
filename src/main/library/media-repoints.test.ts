@@ -1,3 +1,6 @@
+import { mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { openDatabase } from '../db/database';
 import { mediaInUse } from './media-uses';
@@ -130,6 +133,43 @@ describe('trusted session media repoints', () => {
       expect(() => recordMediaRepoint(db, 'placeholder-c', 'placeholder-a')).toThrow();
     } finally {
       db.close();
+    }
+  });
+
+  it('drops only persisted session alias ownership after a real library close/reopen', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'drashti-repoint-restart-'));
+    const file = join(dir, 'library.sqlite');
+    let db = openDatabase(file);
+    try {
+      for (const id of ['placeholder-a', 'placeholder-b', 'placeholder-c'])
+        db.prepare("INSERT INTO media (id, kind, name, path) VALUES (?, 'image', ?, ?)").run(
+          id,
+          id,
+          id + '.png',
+        );
+      recordMediaRepoint(db, 'placeholder-a', 'placeholder-b');
+      db.prepare(
+        "INSERT INTO stage_layouts (id, name, definition) VALUES ('placeholder-stage', 'Placeholder stage', ?)",
+      ).run(
+        JSON.stringify({
+          background: '#123456',
+          backgroundMedia: { mediaId: 'placeholder-c', kind: 'image', fit: 'fit' },
+          boxes: [],
+        }),
+      );
+      db.close();
+      db = openDatabase(file);
+      const rows = [
+        { id: 'placeholder-b', path: 'placeholder-b.png' },
+        { id: 'placeholder-c', path: 'placeholder-c.png' },
+      ];
+      expect(mediaInUse(db, dir, rows)).toEqual(new Set(['placeholder-b', 'placeholder-c']));
+      beginMediaRepointSession(db);
+      expect(mediaInUse(db, dir, rows)).toEqual(new Set(['placeholder-c']));
+      expect(resolveMediaRepoint(db, 'placeholder-a')).toBe('placeholder-a');
+    } finally {
+      if (db.open) db.close();
+      rmSync(dir, { recursive: true, force: true });
     }
   });
 });

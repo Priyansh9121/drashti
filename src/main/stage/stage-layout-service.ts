@@ -138,7 +138,7 @@ export class StageLayoutService {
     if (chosen?.backgroundMedia && ready.has(chosen.backgroundMedia.mediaId)) this.deps.show(this.chosen());
   }
 
-  private own(background: StageBackgroundMedia | undefined): void {
+  private own(background: StageBackgroundMedia | null | undefined): void {
     if (background && MEDIA_ID_PATTERN.test(background.mediaId))
       this.ownedBackgrounds.add(`${background.kind}:${background.mediaId}`);
   }

@@ -1,7 +1,7 @@
 import { type CSSProperties, useEffect, useRef, useState } from 'react';
 import type { StageBackgroundMedia } from '../../../shared/stage-layouts';
 import { stillUrl } from '../../../shared/media';
-import { useGpuRestarts } from './media-attempts';
+import { useGpuRestarts, useMediaAttempt } from './media-attempts';
 import { useMediaUrl } from './media-urls';
 import { startPlayback } from './playback';
 import { PreviewPicture, usePreviewsOnly } from './previews';
@@ -40,15 +40,17 @@ function StageBackgroundStill({ mediaId, style }: { mediaId: string; style: CSSP
 function StageBackgroundFile({
   background,
   gpuRestarts,
+  initialAttempt,
   still,
 }: {
   background: StageBackgroundMedia;
   gpuRestarts: number;
+  initialAttempt: number;
   still: boolean;
 }) {
   const video = useRef<HTMLVideoElement>(null);
   const url = useMediaUrl();
-  const [attempt, setAttempt] = useState(gpuRestarts);
+  const [attempt, setAttempt] = useState(initialAttempt);
   const [failed, setFailed] = useState(false);
   const failedNow = useRef(false);
   const lastGpu = useRef(gpuRestarts);
@@ -150,12 +152,14 @@ export function StageBackground({
   still?: boolean;
 }) {
   const gpuRestarts = useGpuRestarts();
+  const arrival = useMediaAttempt(background?.mediaId ?? '');
   if (!background) return null;
   return (
     <StageBackgroundFile
       key={`${background.mediaId}:${background.kind}:${String(still)}`}
       background={background}
       gpuRestarts={gpuRestarts}
+      initialAttempt={arrival + gpuRestarts}
       still={still}
     />
   );

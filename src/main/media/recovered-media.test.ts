@@ -18,7 +18,7 @@ function setup() {
     ['placeholder-picture', 'image'],
     ['placeholder-video', 'video'],
     ['placeholder-audio', 'audio'],
-  ]) {
+  ] as const) {
     const fileBytes = bytes + ' ' + id;
     const sha = createHash('sha256').update(fileBytes).digest('hex');
     writeFileSync(join(mediaDir, id + '.bin'), fileBytes);

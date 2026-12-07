@@ -24,7 +24,6 @@ class Hooks {
     return slot;
   }
   render(draw: () => ReactNode): ReactNode {
-    current = this;
     this.cursor = 0;
     this.dirty = false;
     return draw();
@@ -33,7 +32,10 @@ class Hooks {
     for (const run of this.effects.splice(0)) run();
   }
   stop(): void {
-    for (const slot of this.slots) if (typeof slot.cleanup === 'function') (slot.cleanup as () => void)();
+    for (const slot of this.slots) {
+      if (typeof slot.cleanup === 'function') (slot.cleanup as () => void)();
+      slot.cleanup = undefined;
+    }
     this.effects.length = 0;
   }
 }
@@ -66,12 +68,7 @@ vi.mock('react', async (original) => {
     useEffect: (run: () => unknown, deps?: readonly unknown[]) => {
       const hooks = current;
       const slot = hooks.slot();
-      if (
-        deps &&
-        slot.deps &&
-        deps.length === slot.deps.length &&
-        deps.every((dep, i) => Object.is(dep, slot.deps?.[i]))
-      )
+      if (deps && deps.length === slot.deps?.length && deps.every((dep, i) => Object.is(dep, slot.deps?.[i])))
         return;
       slot.deps = deps;
       hooks.effects.push(() => {
@@ -116,6 +113,8 @@ vi.mock('./playback', () => ({ startPlayback: playback.start }));
 
 let Background: (props: { background: StageBackgroundMedia }) => ReactNode;
 let watchReady: () => void;
+let watchGpu: () => void;
+let gpuEvents: Set<() => void>;
 let ready: Set<(mediaId: string) => void>;
 let outer: Hooks;
 let inner: Hooks | null;
@@ -126,6 +125,7 @@ let committedRef: { current: unknown } | undefined;
 
 function draw(): void {
   for (let pass = 0; pass < 5; pass++) {
+    current = outer;
     const node = outer.render(() => Background({ background }));
     if (!isValidElement<Record<string, unknown>>(node)) throw new Error('No stage background component.');
     if (inner === null || node.key !== innerKey) {
@@ -136,13 +136,14 @@ function draw(): void {
       innerKey = node.key;
     }
     const hooks = inner;
+    current = hooks;
     const rendered = hooks.render(() =>
       (node.type as (props: Record<string, unknown>) => ReactNode)(node.props),
     );
     tree = isValidElement<Record<string, unknown>>(rendered) ? rendered : null;
     const ref = tree?.props['ref'] as { current: unknown } | undefined;
     if (committedRef && committedRef !== ref) committedRef.current = null;
-    if (ref && ref.current === null) ref.current = { videoWidth: 320, videoHeight: 180 };
+    if (ref?.current === null) ref.current = { videoWidth: 320, videoHeight: 180 };
     committedRef = ref;
     outer.flush();
     hooks.flush();
@@ -161,8 +162,15 @@ beforeEach(async () => {
   playback.starts.length = 0;
   playback.start.mockClear();
   ready = new Set();
+  gpuEvents = new Set();
   const bridge = {
     output: {
+      onGpuRestarted: (listener: () => void) => {
+        gpuEvents.add(listener);
+        return () => {
+          gpuEvents.delete(listener);
+        };
+      },
       onMediaReady: (listener: (mediaId: string) => void) => {
         ready.add(listener);
         return () => {
@@ -174,7 +182,7 @@ beforeEach(async () => {
   vi.stubGlobal('window', { drashti: bridge });
   vi.stubGlobal('drashti', bridge);
   ({ StageBackground: Background } = await import('./StageBackground'));
-  ({ watchMediaReady: watchReady } = await import('./media-attempts'));
+  ({ watchMediaReady: watchReady, watchGpuRestarts: watchGpu } = await import('./media-attempts'));
   outer = new Hooks();
   inner = null;
   innerKey = null;
@@ -271,5 +279,30 @@ describe('the real stage background retries only on an explicit matching ready e
     outer.stop();
     expect(ready.size).toBe(0);
     expect(playback.starts[2]?.dispose).toHaveBeenCalledOnce();
+  });
+
+  it('starts with a verified node arrival nonce when the background mounts after the copy landed', () => {
+    watchReady();
+    repair(background.mediaId);
+    expect(playback.starts[0]?.options.attempt).toBeGreaterThan(0);
+    repair(background.mediaId);
+    expect(playback.starts).toHaveLength(1);
+  });
+
+  it('keeps a fresh explicit GPU retry after a repaired-media retry', () => {
+    watchGpu();
+    draw();
+    const first = playback.starts[0];
+    if (!first) throw new Error('Stage playback did not start.');
+    first.options.onError?.();
+    draw();
+    repair(background.mediaId);
+    const recovered = playback.starts[1];
+    for (const listener of gpuEvents) listener();
+    draw();
+    expect(playback.starts).toHaveLength(3);
+    expect(recovered?.dispose).toHaveBeenCalledOnce();
+    expect(playback.starts[2]?.options.attempt).toBeGreaterThan(recovered?.options.attempt ?? 0);
+    expect(first.dispose).toHaveBeenCalledOnce();
   });
 });
