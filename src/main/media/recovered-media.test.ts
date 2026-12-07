@@ -12,22 +12,26 @@ function setup() {
   mkdirSync(mediaDir);
   const db = openDatabase(':memory:');
   const bytes = 'Placeholder owned media bytes';
-  const sha = createHash('sha256').update(bytes).digest('hex');
+  const pictureBytes = bytes + ' placeholder-picture';
+  const pictureSha = createHash('sha256').update(pictureBytes).digest('hex');
   for (const [id, kind] of [
     ['placeholder-picture', 'image'],
     ['placeholder-video', 'video'],
     ['placeholder-audio', 'audio'],
   ]) {
-    writeFileSync(join(mediaDir, id + '.bin'), bytes);
+    const fileBytes = bytes + ' ' + id;
+    const sha = createHash('sha256').update(fileBytes).digest('hex');
+    writeFileSync(join(mediaDir, id + '.bin'), fileBytes);
     db.prepare(
       'INSERT INTO media (id, kind, name, path, sha256, bytes, playable) VALUES (?, ?, ?, ?, ?, ?, 1)',
-    ).run(id, kind, id, id + '.bin', sha, Buffer.byteLength(bytes));
+    ).run(id, kind, id, id + '.bin', sha, Buffer.byteLength(fileBytes));
   }
   return {
     dir,
     mediaDir,
     db,
-    bytes,
+    bytes: pictureBytes,
+    pictureSha,
     close: () => {
       if (db.open) db.close();
       rmSync(dir, { recursive: true, force: true });
@@ -68,9 +72,9 @@ describe('Main revalidates committed stage media recoveries', () => {
         expect(await verifiedRecoveredMedia(t.db, t.mediaDir, ['placeholder-picture'])).toEqual([]);
         t.db
           .prepare(
-            "UPDATE media SET missing = 0, deleted_at = NULL, playable = 1, bytes = ?, sha256 = (SELECT sha256 FROM media WHERE id = 'placeholder-video') WHERE id = 'placeholder-picture'",
+            "UPDATE media SET missing = 0, deleted_at = NULL, playable = 1, bytes = ?, sha256 = ? WHERE id = 'placeholder-picture'",
           )
-          .run(Buffer.byteLength(t.bytes));
+          .run(Buffer.byteLength(t.bytes), t.pictureSha);
       }
     } finally {
       t.close();

@@ -249,4 +249,27 @@ describe('the real stage background retries only on an explicit matching ready e
     expect(playback.starts).toHaveLength(1);
     expect(first.dispose).toHaveBeenCalledOnce();
   });
+
+  it('coalesces repeated readiness after recovery and removes its subscription and playback when replaced', () => {
+    draw();
+    expect(ready.size).toBe(1);
+    const failed = playback.starts[0];
+    if (!failed) throw new Error('Stage playback did not start.');
+    failed.options.onError?.();
+    draw();
+    repair(background.mediaId);
+    repair(background.mediaId);
+    expect(playback.starts).toHaveLength(2);
+    const recovered = playback.starts[1];
+    background = { ...background, mediaId: 'placeholder-replacement' };
+    draw();
+    expect(ready.size).toBe(1);
+    expect(recovered?.dispose).toHaveBeenCalledOnce();
+    repair('placeholder-stage-video');
+    expect(playback.starts).toHaveLength(3);
+    inner?.stop();
+    outer.stop();
+    expect(ready.size).toBe(0);
+    expect(playback.starts[2]?.dispose).toHaveBeenCalledOnce();
+  });
 });
