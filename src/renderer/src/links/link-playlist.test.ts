@@ -255,6 +255,18 @@ describe('when a download is in', () => {
 });
 
 describe('downloading a link from the window', () => {
+  it.each([false, true])(
+    'retains Dropbox folder destination authority for Audio %s independently of YouTube format',
+    async (audio) => {
+      useLinks.setState({ audio: audio ? { playlistId: 'audio-target' } : null });
+      const link =
+        'https://www.dropbox.com/scl/fo/abc123placeholder/def456placeholder?rlkey=placeholderkey&dl=0';
+      expect(await importLink(link, undefined, 'mp3')).toBe(true);
+      expect(downloads).toEqual([[link.replace('dl=0', 'dl=1'), audio, false]]);
+      expect(useLinks.getState().request?.audio).toEqual(audio ? { playlistId: 'audio-target' } : null);
+    },
+  );
+
   it('explicit MP3 keeps the ordinary playlist captured at Download, independently of the Audio destination', async () => {
     await playlists(node('a', 'Placeholder A'), node('b', 'Placeholder B'));
     usePlaylists.setState({ openId: 'b' });
