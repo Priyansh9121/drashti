@@ -1,6 +1,7 @@
 import { useEffect, useId, useState } from 'react';
 import type { LiveFit } from '../../../shared/engine/state';
 import type { VideoInput } from '../../../shared/video-inputs';
+import { wirelessCameraId } from '../../../shared/wireless-camera';
 import { inputDeviceNames } from '../render/video-input-state';
 import { Button } from '../ui/Button';
 import { cx } from '../ui/cx';
@@ -12,6 +13,7 @@ import { radioKeys, radioTabIndex } from '../ui/radio';
 import { EmptyState } from '../ui/States';
 import { Truncate } from '../ui/Truncate';
 import { InputPicture, useSmallPicture } from './InputPicture';
+import { WirelessCameraDialog } from './WirelessCameraDialog';
 import {
   askAccess,
   closeInputDialog,
@@ -99,10 +101,29 @@ function DeviceChoice({
 export function VideoInputDialog({ platform }: { platform: string }) {
   const dialog = useVideoInputs((s) => s.dialog);
   if (!dialog) return null;
-  return <InputDialog key={dialog.editing?.id ?? 'new'} editing={dialog.editing} platform={platform} />;
+  return <InputChooser key={dialog.editing?.id ?? 'new'} editing={dialog.editing} platform={platform} />;
 }
 
-function InputDialog({ editing, platform }: { editing: VideoInput | null; platform: string }) {
+function InputChooser({ editing, platform }: { editing: VideoInput | null; platform: string }) {
+  const [wireless, setWireless] = useState(
+    () => editing !== null && wirelessCameraId(editing.device) !== null,
+  );
+  return wireless ? (
+    <WirelessCameraDialog editing={editing} back={editing ? undefined : () => setWireless(false)} />
+  ) : (
+    <InputDialog editing={editing} platform={platform} wireless={() => setWireless(true)} />
+  );
+}
+
+function InputDialog({
+  editing,
+  platform,
+  wireless,
+}: {
+  editing: VideoInput | null;
+  platform: string;
+  wireless: () => void;
+}) {
   const inputs = useVideoInputs((s) => s.inputs) ?? NO_INPUTS;
   const access = useVideoInputs((s) => s.access);
   const view = accessView(access, platform);
@@ -183,6 +204,11 @@ function InputDialog({ editing, platform }: { editing: VideoInput | null; platfo
       }
     >
       <div className="space-y-4">
+        {!editing && (
+          <Button size="sm" onClick={wireless}>
+            Phone or tablet camera…
+          </Button>
+        )}
         {problem && (
           <Notice tone="danger" compact>
             {problem}

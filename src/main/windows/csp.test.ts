@@ -2,6 +2,7 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { CHAT_PAGE } from '../../shared/chat';
+import { pageOf } from '../../shared/bridge-page';
 import { WEB_PAGES } from '../network/web-files';
 
 /*
@@ -176,6 +177,7 @@ describe('page security policies', () => {
   });
 
   const ownRules = new Set([
+    'camera.html',
     'pdf.html',
     'sharpen.html',
     'display-copy.html',
@@ -185,6 +187,34 @@ describe('page security policies', () => {
     'lower-thirds.html',
     'tools.html',
   ]);
+  it('camera.html is camera-only, outside the ordinary HTTP pages and Electron bridge, with its WSS scheme narrowed by the server header', () => {
+    expect(NETWORK_PAGES.has('camera.html')).toBe(false);
+    expect(pageOf('file:///placeholder/out/renderer/camera.html')).toBeNull();
+    const policy = policyOf(readFileSync(join(RENDERER, 'camera.html'), 'utf8'));
+    expect(policy.get('default-src')).toEqual(["'self'"]);
+    expect(policy.get('script-src')).toEqual(["'self'"]);
+    expect(policy.get('style-src')).toEqual(["'self'", "'unsafe-inline'"]);
+    expect(policy.get('connect-src')).toEqual(["'self'", 'wss:']);
+    expect(policy.get('img-src')).toEqual(["'self'", 'data:', 'blob:']);
+    expect(policy.get('media-src')).toEqual(["'self'", 'blob:']);
+    expect(policy.get('font-src')).toEqual(["'self'", 'data:']);
+    expect(policy.get('object-src')).toEqual(["'none'"]);
+    expect(policy.get('base-uri')).toEqual(["'none'"]);
+    expect(policy.get('form-action')).toEqual(["'none'"]);
+    expect([...policy.keys()].sort()).toEqual([
+      'base-uri',
+      'connect-src',
+      'default-src',
+      'font-src',
+      'form-action',
+      'img-src',
+      'media-src',
+      'object-src',
+      'script-src',
+      'style-src',
+    ]);
+    for (const [name, values] of policy) expect(values, name).not.toContain('drashti-media:');
+  });
   for (const page of pages.filter((p) => !NETWORK_PAGES.has(p) && !ownRules.has(p))) {
     it(`${page}: app scripts only, no fetching, media only as images and media`, () => {
       const policy = policyOf(readFileSync(join(RENDERER, page), 'utf8'));

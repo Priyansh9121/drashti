@@ -6,6 +6,39 @@ import { bridgeFor, PAGE_GROUPS } from '../../preload/page-groups';
 import { IPC, allChannels } from '../../shared/ipc';
 import { bridgeMethodAllowed, ipcChannelAllowed, PAGE_METHODS, type IpcPage } from '../../shared/ipc-policy';
 
+describe('trusted browser-camera app authority', () => {
+  it('gives setup only to the operator and receive methods only to Main-owned screen pages', () => {
+    const setup = [
+      'readConfig',
+      'configure',
+      'setOn',
+      'forget',
+      'create',
+      'pair',
+      'cancelPairing',
+      'disconnect',
+    ];
+    const receive = ['status', 'onChanged', 'attach', 'signal', 'playing', 'release', 'onReceiver'];
+    for (const page of Object.keys(PAGE_METHODS) as IpcPage[]) {
+      for (const method of setup)
+        expect(bridgeMethodAllowed(page, `wirelessCameras.${method}`), `${page}: ${method}`).toBe(
+          page === 'index',
+        );
+      for (const method of receive)
+        expect(bridgeMethodAllowed(page, `wirelessCameras.${method}`), `${page}: ${method}`).toBe(
+          ['index', 'output', 'stream'].includes(page),
+        );
+    }
+    const method = () => undefined;
+    const bridge = {
+      wirelessCameras: { status: method, attach: method, configure: method, readConfig: method },
+    };
+    expect(bridgeFor(bridge, 'output')).toEqual({ wirelessCameras: { status: method, attach: method } });
+    expect(bridgeFor(bridge, 'node')).toEqual({ wirelessCameras: {} });
+    expect(bridgeFor(bridge, 'slide-editor')).toEqual({ wirelessCameras: {} });
+  });
+});
+
 /** Independently read the actual preload, so adding or remapping a method cannot silently widen Main's table. */
 function preloadMethods(): Map<string, string[]> {
   const file = join(__dirname, '../../preload/index.ts');

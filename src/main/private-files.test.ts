@@ -258,13 +258,14 @@ describe('the secrets it narrows', () => {
       'node.json',
       'node-show.json',
       'stream-keys.json',
+      'camera-tls.json',
       'events-out.json',
       'youtube-sign-in.json',
       'automatic-error-reports/state.json',
       ASKED_FILE,
       'chat/today.json',
     ]);
-    for (const file of ['stream-keys.json', 'events-out.json', 'youtube-sign-in.json'])
+    for (const file of ['stream-keys.json', 'camera-tls.json', 'events-out.json', 'youtube-sign-in.json'])
       expect(main).toContain(`join(app.getPath('userData'), '${file}')`);
     expect(main).toContain(`dir: join(userDataDir, 'automatic-error-reports')`);
     expect(main).toContain(`file: join(userDataDir, 'chat', 'today.json')`);

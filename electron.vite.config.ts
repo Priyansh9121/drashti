@@ -92,6 +92,7 @@ export default defineConfig({
           'video-out-worker': resolve('src/main/video-out/worker.ts'),
           // The network worker: the HTTP and WebSocket server for paired devices (src/main/network/worker/worker.ts).
           'network-worker': resolve('src/main/network/worker/worker.ts'),
+          'camera-worker': resolve('src/main/wireless-camera/camera-worker.ts'),
           // The node link worker: Main's side of the link to its output nodes (src/main/nodes/worker/worker.ts).
           'link-worker': resolve('src/main/nodes/worker/worker.ts'),
           // The backup worker: scheduled backups, at the lowest priority (src/main/backup/worker.ts).
@@ -158,6 +159,7 @@ export default defineConfig({
           // Pages for phones, tablets and browsers on the local network (src/main/network/web-files.ts).
           pair: resolve('src/renderer/pair.html'),
           remote: resolve('src/renderer/remote.html'),
+          camera: resolve('src/renderer/camera.html'),
           'stage-display': resolve('src/renderer/stage-display.html'),
           // The chat for paired phones (alpha.23, QA23-CHAT-1): a chat-only phone's page.
           chat: resolve('src/renderer/chat.html'),
