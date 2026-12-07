@@ -571,7 +571,7 @@ import {
 } from '../shared/captions';
 import { type EngineState, nothingUp, rowVideoLive, rowAudioLive } from '../shared/engine/state';
 import { saveWaitEndsAt, saveWaitsFor, stageMediaHolds } from '../shared/save-waits';
-import { beginMediaRepointSession } from './library/media-repoints';
+import { beginMediaRepointSession, resolveMediaRepoint } from './library/media-repoints';
 import { verifiedRecoveredMedia } from './media/recovered-media';
 import { DeviceRepo } from './db/devices';
 import { NetworkService } from './network/network-service';
@@ -6346,8 +6346,15 @@ function start(): void {
       const ffmpeg = saveFfmpeg();
       return ffmpeg ? frameAtOrBefore(ffmpeg, file, atMs) : Promise.resolve(null);
     },
+    // Trusted session repoints add holds only for legacy sounds without a known source row.
     isLive: (itemId, mediaId) =>
-      rowVideoLive(engine.current, itemId, mediaId) || rowAudioLive(engine.current, itemId, mediaId),
+      rowVideoLive(engine.current, itemId, mediaId) ||
+      rowAudioLive(
+        engine.current,
+        itemId,
+        mediaId,
+        (playing, current) => resolveMediaRepoint(libraryDb, playing) === current,
+      ),
     // A cut is made, checked and carried on while nothing plays (alpha.22); the unused cuts' sweep still waits until
     // nothing is up (trimCleanupQuiet).
     quiet: () => !quitStarted && saveIdle(),
