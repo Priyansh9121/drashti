@@ -38,6 +38,16 @@ vi.mock('react', async (original) => ({
   useDebugValue: () => undefined,
   useSyncExternalStore: (_subscribe: unknown, getSnapshot: () => unknown) => getSnapshot(),
 }));
+vi.mock('zustand', async (original) => {
+  const actual = await original<typeof import('zustand')>();
+  return {
+    ...actual,
+    create: (initialize: Parameters<typeof actual.create>[0]) => {
+      const store = actual.create(initialize);
+      return Object.assign((select: (state: unknown) => unknown) => select(store.getState()), store);
+    },
+  };
+});
 
 type Element = ReactElement<Record<string, unknown>>;
 const URL = 'https://www.youtube.com/watch?v=AAAAAAAAAAA';
