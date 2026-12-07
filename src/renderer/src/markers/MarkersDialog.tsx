@@ -10,7 +10,7 @@ import { useEngine } from '../engine/engine-store';
 import { useNotice } from '../operator/actions';
 import { useTrimPreparing } from '../playlists/PreparingMark';
 import { exportMedia } from '../library/export-file';
-import { pushRemoval } from '../library/undo';
+import { rememberAudioTrim } from './audio-trim-undo';
 import { Button, IconButton } from '../ui/Button';
 import { Dialog } from '../ui/Dialog';
 import { KeepChangesDialog } from '../ui/KeepChanges';
@@ -271,21 +271,7 @@ function MarkersForm({
         : await window.drashti.media.setMarkers(media.id, points);
       if (result.ok) {
         if (trim?.kind === 'audio' && 'undoId' in result && typeof result.undoId === 'string') {
-          const itemId = trim.itemId,
-            id = result.undoId;
-          pushRemoval({
-            text: `Trimmed audio “${media.name}”`,
-            again: true,
-            restore: async () => {
-              const restored = await window.drashti.media.undoRowTrim(itemId, id);
-              if (!restored.ok) {
-                useNotice.setState({ text: restored.message });
-                if (restored.retryable) throw new Error(restored.message);
-                return false;
-              }
-              return true;
-            },
-          });
+          rememberAudioTrim(media.name, trim.itemId, result.undoId);
         }
         close();
       } else setProblem(result.message);

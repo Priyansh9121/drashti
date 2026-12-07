@@ -1,4 +1,5 @@
 import { mkdir, mkdtemp, readFile, realpath, rename, rm, writeFile } from 'node:fs/promises';
+import { renameSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -11,6 +12,35 @@ beforeEach(async () => {
 });
 
 describe('Export… of a finished audio copy', () => {
+  it('never removes a replacement destination when the source changes after copying', async () => {
+    const root = await realpath(dir),
+      source = join(root, 'source.m4a'),
+      destination = join(root, 'exported.m4a');
+    const sentinel = join(root, 'sentinel.m4a'),
+      replacement = join(root, 'source-replacement.m4a');
+    await writeFile(source, 'Placeholder owned source');
+    await writeFile(sentinel, 'Placeholder unrelated sentinel');
+    await writeFile(replacement, 'Placeholder replacement source');
+    let lookups = 0;
+    const result = await exportMediaFile(
+      {
+        video: () => null,
+        media: () => {
+          lookups += 1;
+          if (lookups === 3) {
+            renameSync(sentinel, destination);
+            renameSync(replacement, source);
+          }
+          return { kind: 'audio', path: source, name: 'Placeholder source.m4a' };
+        },
+        pickDest: () => Promise.resolve(destination),
+      },
+      'audio',
+    );
+    expect(result.ok).toBe(false);
+    expect(await readFile(destination, 'utf8')).toBe('Placeholder unrelated sentinel');
+    expect(await readFile(source, 'utf8')).toBe('Placeholder replacement source');
+  });
   it('exports the real audio kind byte for byte with its M4A extension and collision-safe name', async () => {
     const source = join(await realpath(dir), 'source.m4a'),
       out = join(dir, 'Downloads');

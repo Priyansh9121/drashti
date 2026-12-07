@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
-import { mkdir, mkdtemp, readFile, realpath, rename, rm, writeFile } from 'node:fs/promises';
+import { lstatSync, utimesSync } from 'node:fs';
+import { mkdir, mkdtemp, readFile, realpath, rename, rm, symlink, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -520,5 +521,82 @@ describe('audio Trim operation ownership', () => {
     expect(await readFile(unrelated)).toEqual(Buffer.alloc(bytes.length));
     expect(await readFile(unknown)).toEqual(bytes);
     expect(await readFile(x.source, 'utf8')).toBe('owned original audio');
+  });
+
+  it('rejects same-inode same-length output mutation after hashing even when mtime is restored', async () => {
+    const x = await fixture();
+    token(await x.apply());
+    const job = x.jobs[0];
+    if (!job) throw new Error('No queued audio');
+    const publish = job.publish,
+      fixed = new Date('2026-01-01T00:00:00Z');
+    job.publish = (part, destination) => {
+      utimesSync(part, fixed, fixed);
+      publish(part, destination);
+    };
+    const hash = x.deps.hash;
+    vi.spyOn(x.deps, 'hash').mockImplementationOnce(async (file, signal) => {
+      const before = lstatSync(file, { bigint: true }),
+        hashed = await hash(file, signal);
+      await writeFile(file, Buffer.alloc(Number(before.size), 42));
+      utimesSync(file, fixed, fixed);
+      const after = lstatSync(file, { bigint: true });
+      expect([after.dev, after.ino, after.size, after.mtimeNs]).toEqual([
+        before.dev,
+        before.ino,
+        before.size,
+        before.mtimeNs,
+      ]);
+      expect(after.ctimeNs).not.toBe(before.ctimeNs);
+      return hashed;
+    });
+    await x.complete();
+    await vi.waitFor(() => expect(x.service.list()).toEqual([]));
+    expect(x.repo.view(x.itemId)?.mediaId).toBe('source');
+    expect(await readFile(job.destination)).toEqual(Buffer.alloc(17, 42));
+    expect(await readFile(x.source, 'utf8')).toBe('owned original audio');
+  });
+
+  it('rejects a replaced audio output after its checked copy waited for the live row, without trashing the replacement', async () => {
+    const x = await fixture();
+    token(await x.apply());
+    const hash = x.deps.hash;
+    vi.spyOn(x.deps, 'hash').mockImplementationOnce(async (file, signal) => {
+      const result = await hash(file, signal);
+      x.live('source');
+      return result;
+    });
+    await x.complete();
+    await vi.waitFor(() => expect(x.service.statuses()[x.itemId]?.note).toContain('comes off'));
+    const destination = x.jobs[0]?.destination;
+    if (!destination) throw new Error('No completed output');
+    const replacement = join(directory, 'replacement.m4a');
+    await writeFile(replacement, 'Placeholder unrelated replacement');
+    await rename(replacement, destination);
+    x.live(null);
+    x.service.activityChanged();
+    await vi.waitFor(() => expect(x.service.list()).toEqual([]));
+    expect(x.repo.view(x.itemId)?.mediaId).toBe('source');
+    expect(await readFile(destination, 'utf8')).toBe('Placeholder unrelated replacement');
+    expect(x.media.markersOf('source')).toEqual(x.originalMarkers);
+  });
+
+  it('refuses an Undo token after its accepted root is rebound to the same moved files', async () => {
+    const x = await fixture(),
+      id = token(await x.apply());
+    await x.complete();
+    await vi.waitFor(() => expect(x.service.list()).toEqual([]));
+    const before = x.repo.view(x.itemId)?.mediaId,
+      moved = `${directory}-moved`;
+    await rename(directory, moved);
+    try {
+      await symlink(moved, directory, 'junction');
+      expect(undo(x.service, id).ok).toBe(false);
+      expect(x.repo.view(x.itemId)?.mediaId).toBe(before);
+    } finally {
+      await rm(directory, { force: true });
+      await rename(moved, directory);
+    }
+    expect(undo(x.service, id)).toEqual({ ok: true });
   });
 });
