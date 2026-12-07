@@ -108,6 +108,16 @@ export function downloadArgs(
     '--continue',
     '--no-overwrites',
     '--no-mtime',
+    // Audio extraction encodes rather than just muxing: bound decoder and encoder work while the
+    // existing low-priority process and stream/recording hold keep the show first. Quality is unchanged.
+    ...(choice.type === 'mp3'
+      ? [
+          '--postprocessor-args',
+          'ExtractAudio+ffmpeg_i:-threads 1',
+          '--postprocessor-args',
+          'ExtractAudio+ffmpeg_o:-threads 1',
+        ]
+      : []),
     '-P',
     workDir,
     '-o',

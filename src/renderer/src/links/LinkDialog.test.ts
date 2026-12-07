@@ -1,5 +1,8 @@
 import { Children, isValidElement, type ReactElement, type ReactNode } from 'react';
+import type * as ReactModule from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import type { StateCreator } from 'zustand';
+import type * as ZustandModule from 'zustand';
 import type { LinkDownloadOptions, LinkView } from '../../../shared/links';
 import { usePlaylists } from '../playlists/playlist-store';
 import { LinkDialog } from './LinkDialog';
@@ -31,19 +34,16 @@ const hooks = vi.hoisted(() => {
   };
 });
 vi.mock('react', async (original) => ({
-  ...(await original<typeof import('react')>()),
+  ...(await original<typeof ReactModule>()),
   useState: hooks.useState,
-  useCallback: (callback: unknown) => callback,
   useEffect: () => undefined,
-  useDebugValue: () => undefined,
-  useSyncExternalStore: (_subscribe: unknown, getSnapshot: () => unknown) => getSnapshot(),
 }));
 vi.mock('zustand', async (original) => {
-  const actual = await original<typeof import('zustand')>();
+  const actual = await original<typeof ZustandModule>();
   return {
     ...actual,
-    create: (initialize: Parameters<typeof actual.create>[0]) => {
-      const store = actual.create(initialize);
+    create: (initialize: StateCreator<unknown>) => {
+      const store = actual.create<unknown>(initialize);
       return Object.assign((select: (state: unknown) => unknown) => select(store.getState()), store);
     },
   };

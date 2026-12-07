@@ -1,4 +1,4 @@
-import { mkdirSync, readdirSync, statSync } from 'node:fs';
+import { lstatSync, mkdirSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import type { LinkCaptionTrack, YouTubeType } from '../../shared/links';
 import type { FromWorker, ToWorker } from './protocol';
@@ -73,10 +73,14 @@ export function youtubeWorker(
   };
 
   /** The finished file yt-dlp left: download.mp4 or download.mp3, never a part-file. */
-  const finished = (workDir: string, type: YouTubeType): string | null => {
+  const finished = (workDir: string, type: YouTubeType): { file: string; bytes: number } | null => {
     const name = `${DOWNLOAD_STEM}.${type}`;
     try {
-      return readdirSync(workDir).includes(name) ? join(workDir, name) : null;
+      if (!lstatSync(workDir).isDirectory()) return null;
+      const file = join(workDir, name);
+      const entry = lstatSync(file);
+      // Never publish a partial/empty result, directory, symlink or another file's hard link.
+      return entry.isFile() && entry.nlink === 1 && entry.size > 0 ? { file, bytes: entry.size } : null;
     } catch {
       return null;
     }
@@ -202,14 +206,14 @@ export function youtubeWorker(
         fail('space');
         return;
       }
-      const file = code === 0 ? finished(m.workDir, m.choice.type) : null;
-      if (file === null) {
+      const result = code === 0 ? finished(m.workDir, m.choice.type) : null;
+      if (result === null) {
         pending = null;
         const problem = youtubeProblem(errors);
         post({ type: 'failed', code: problem.code, message: problem.message });
         return;
       }
-      media = { file, bytes: statSync(file).size };
+      media = result;
       startCaptions();
     });
   };

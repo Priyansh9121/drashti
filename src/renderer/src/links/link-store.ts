@@ -8,6 +8,7 @@ import {
   linkKind,
   type LinkView,
   type LinkDownloadOptions,
+  type YouTubeType,
   waitingKind,
 } from '../../../shared/links';
 import type { NewItem } from '../../../shared/playlists';
@@ -26,6 +27,7 @@ interface LinkRequest {
   url: string;
   playlistId: string | null;
   audio: AudioTarget | null;
+  format: YouTubeType;
   options?: LinkDownloadOptions;
 }
 
@@ -205,7 +207,7 @@ async function start(request: LinkRequest): Promise<boolean> {
   try {
     const result = await window.drashti.links.start(
       request.url,
-      request.audio !== null,
+      request.format === 'mp3',
       request.playlistId !== null,
       request.options,
     );
@@ -219,7 +221,11 @@ async function start(request: LinkRequest): Promise<boolean> {
 }
 
 /** Download was pressed: use the playlist open then as its destination. */
-export async function importLink(text: string, options?: LinkDownloadOptions): Promise<boolean> {
+export async function importLink(
+  text: string,
+  options?: LinkDownloadOptions,
+  format: YouTubeType = 'mp4',
+): Promise<boolean> {
   connectLinks();
   const kind = linkKind(text);
   if (kind === null) {
@@ -232,7 +238,14 @@ export async function importLink(text: string, options?: LinkDownloadOptions): P
     return false;
   }
   const { audio } = useLinks.getState();
-  return start({ url: check.url, playlistId: audio ? null : linkPlaylistId(), audio, options });
+  return start({
+    url: check.url,
+    playlistId: audio ? null : linkPlaylistId(),
+    audio,
+    // Format never chooses the destination. Audio keeps MP3; Dropbox keeps its shared file's type.
+    format: kind === 'youtube' && (audio !== null || format === 'mp3') ? 'mp3' : 'mp4',
+    options,
+  });
 }
 
 /** Checking a pasted link reads metadata only. */
