@@ -340,7 +340,7 @@ test('an audio playlist’s two sit in the row with its Play and Pause, in a win
 test('interior Back 15 s and Forward 15 s buttons present their new position in LIVE and two outputs, with the audio player in step', async () => {
   test.setTimeout(180_000);
   const { app } = await launchApp({ DRASHTI_WINDOWED_OUTPUTS: '1', DRASHTI_EXTRA_DISPLAYS: '1' });
-  let stopPictures: () => Promise<void> = async () => undefined;
+  let stopPictures: () => Promise<void> = () => Promise.resolve();
   try {
     const win = await operatorPage(app);
     await operatorReady(win);
