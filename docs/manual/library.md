@@ -101,7 +101,7 @@ It is for preparing slides: read pages before the sabha, not while slides are ch
 
 ## Media
 
-**What it is.** The **Media** tab: every picture, video and sound you imported, each with its length and a small picture, and the day a video or sound last played. Above them, **Video inputs** lists this computer's cameras once one is named.
+**What it is.** The **Media** tab: every picture, video and sound you imported, each with its length and a small picture, and the day a video or sound last played. Above them, **Video inputs** lists named cameras and capture inputs, including paired phones and tablets. See [Video inputs](tools.md#video-inputs) for setup.
 
 **When you would use it.** To put a picture, video or camera straight up, or to change a file's settings.
 

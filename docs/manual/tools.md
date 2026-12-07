@@ -51,7 +51,7 @@ The tools a sabha needs now and then each have a button of their own in the righ
 
 ## Video inputs
 
-**What it is.** A camera or capture input on this computer (the video mixer's USB output, say), named once and then one click away in **Media**. It goes up as the background, with the slide's words over it.
+**What it is.** A camera or capture input on this computer (the video mixer's USB output, say), or a paired phone or tablet camera, named once and then one click away in **Media**. It goes up as the background, with the slide's words over it.
 
 **When you would use it.** To show the camera or the mixer's picture on the hall's screens.
 
@@ -63,6 +63,20 @@ The tools a sabha needs now and then each have a button of their own in the righ
 4. In **Media**, click it to put it up.
 
 ![The tool buttons under LIVE, with Add a Video Input… in the open Video inputs tool](../screenshots/manual-more-tools.png)
+
+### Phones and tablets as cameras
+
+Set up and pair cameras in Pro Mode. The named input can then be chosen like another video input, including in Picture in Picture or a stage layout’s video input box. The small Stage preview names the input and opens no camera.
+
+1. In **Add a Video Input…**, choose **Phone or tablet camera…**. Give it a name and choose **Fit** or **Fill**.
+2. For first setup, choose **Set up secure connections…**. Enter the HTTPS camera address supplied for this computer, including its port. The phones must reach that address and already trust its certificate chain. Choose **Choose certificate and key, then start** and select the supplied certificate chain and matching private key in the native dialogs.
+3. Press **Add and pair**, then scan the private code with the phone or tablet. The one-use code expires after two minutes; closing an unused code cancels it.
+4. In the phone’s browser, choose the front or back camera and preferred picture size, then press **Start camera** and allow its camera. Its microphone stays off. Keep that page visible; hiding or closing it stops capture.
+5. Repeat for another named input. In **Media**, choose the input to put it up. **Change…** shows its preview and status, with **Pair or reconnect…** and **Disconnect**.
+
+After a temporary network loss, the same open browser tab can reconnect. Disconnecting a phone, stopping connections or restarting Drashti requires a fresh pairing. **Stop connections** stops the service; **Forget secure setup** also removes its saved configuration and leaves the named inputs listed. The secure setup is kept through the operating system’s secure storage; opening its window does not itself ask for the keychain.
+
+The camera address, certificate and phone trust must be supplied before setup; Drashti does not arrange them. A Sony FS700 uses an external HDMI/SDI wireless transmitter and receiver with a USB capture input, through the ordinary camera-input route.
 
 ## Picture in Picture
 
