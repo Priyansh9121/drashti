@@ -313,6 +313,8 @@ export interface MusicRun {
  * replaces or clears it; the same file on a later slide carries on.
  */
 export interface AudioLayer extends AudioChoice {
+  /** A playlist row that supplied this sound; null is a known direct/cue/music choice, absent is legacy unknown. */
+  sourceItemId?: string | null;
   /** When it started (ms since the epoch, main-process clock), so the sound stays where it is. */
   startedAt: number;
   /** How long the file is, once known (learned from playing it): a stage screen shows the time left. */
@@ -464,6 +466,20 @@ export function rowVideoLive(
   if (bg?.kind !== 'media' || bg.media !== 'video' || bg.mediaId !== mediaId) return false;
   const liveRow = state.live.playlist?.itemId;
   return liveRow === itemId || backgroundItemId(bg, liveRow) === itemId;
+}
+
+/** Actual audio provenance only: a later slide being LIVE does not change the retained sound's row. */
+export function audioItemId(audio: Pick<AudioLayer, 'sourceItemId'>): string | undefined {
+  return audio.sourceItemId ?? undefined;
+}
+
+/** Legacy unknown ownership conservatively holds any row using that active audio file. */
+export function rowAudioLive(state: Pick<EngineState, 'layers'>, itemId: string, mediaId: string): boolean {
+  const audio = state.layers.audio;
+  return [audio, audio?.over].some(
+    (sound) =>
+      sound?.mediaId === mediaId && (sound.sourceItemId === undefined || sound.sourceItemId === itemId),
+  );
 }
 
 /**

@@ -5,7 +5,7 @@ import type { MediaMarkers, PlaybackMarker } from '../../../shared/markers';
 import { markerTime, parseMarkerTime } from '../../../shared/markers';
 import { mediaUrl } from '../../../shared/media';
 import type { MediaSummary, PlaylistItemInfo } from '../../../shared/playlists';
-import { type RowTrimView, trimmedTitle } from '../../../shared/trim';
+import { type RowTrimView, type TrimMediaKind, trimmedTitle } from '../../../shared/trim';
 import { useEngine } from '../engine/engine-store';
 import { useNotice } from '../operator/actions';
 import { useTrimPreparing } from '../playlists/PreparingMark';
@@ -48,11 +48,14 @@ export function openMarkers(media: MediaSummary): void {
   useMarkersDialog.setState({ media, trim: null });
 }
 
-export async function openPlaylistTrim(itemId: string): Promise<void> {
+export async function openPlaylistTrim(itemId: string, kind?: TrimMediaKind): Promise<void> {
   const trim = await window.drashti.media.rowTrim(itemId);
   if (!trim) {
     useNotice.setState({
-      text: 'The original video is unavailable. Add the original video to the playlist again.',
+      text:
+        kind === 'audio'
+          ? 'The original audio is unavailable. Add it to the playlist again.'
+          : 'The original video is unavailable. Add the original video to the playlist again.',
     });
     return;
   }
@@ -61,7 +64,7 @@ export async function openPlaylistTrim(itemId: string): Promise<void> {
     media: {
       id: trim.sourceId,
       name: trim.sourceName,
-      kind: 'video',
+      kind: trim.kind,
       missing: false,
       unplayable: null,
       format: null,
@@ -148,7 +151,7 @@ function MarkersForm({
   copies: boolean;
   trim?: RowTrimView;
 }) {
-  const pointTime = trim ? trimTime : markerTime;
+  const pointTime = trim || media.kind === 'audio' ? trimTime : markerTime;
   const timeText = (ms: number | null) => (ms === null ? '' : pointTime(ms));
   const preview = useRef<HTMLVideoElement & HTMLAudioElement>(null);
   const [startText, setStartText] = useState(timeText(start.startMs));
@@ -178,13 +181,13 @@ function MarkersForm({
   const frameMs = useRef<number | null>(null);
   useEffect(() => {
     const video = preview.current;
-    if (!trim || !video) return;
+    if (!trim || !isVideo || !video) return;
     let callback = video.requestVideoFrameCallback(function frame(_now, metadata) {
       frameMs.current = Math.ceil(metadata.mediaTime * 1000 - 0.000_001);
       callback = video.requestVideoFrameCallback(frame);
     });
     return () => video.cancelVideoFrameCallback(callback);
-  }, [trim]);
+  }, [trim, isVideo]);
   const shownStart = () => {
     const video = preview.current;
     // A paused seek updates the play head before the new frame is presented.
@@ -216,6 +219,7 @@ function MarkersForm({
     }
     const result = await window.drashti.media.saveTrim({
       mediaId: media.id,
+      kind: isVideo ? 'video' : 'audio',
       startMs: startText.trim() === '' ? null : typedStart,
       endMs: endText.trim() === '' ? null : typedEnd,
       addToLibrary,
@@ -243,7 +247,8 @@ function MarkersForm({
   const cuts =
     trim !== undefined &&
     (startText !== timeText(start.startMs) || endText !== timeText(start.endMs)) &&
-    (partStart > 0 || (durationMs !== null && typedEnd !== null && partEnd < durationMs - 10));
+    (partStart > 0 ||
+      (durationMs !== null && typedEnd !== null && partEnd < durationMs - (isVideo ? 10 : 0)));
   const save = async () => {
     if (submitting || preparing) return;
     const startMs = startText.trim() === '' ? null : parseMarkerTime(startText);
@@ -256,7 +261,11 @@ function MarkersForm({
     setSubmitting(true);
     try {
       const result = trim
-        ? await window.drashti.media.applyRowTrim(trim.itemId, { mediaId: trim.mediaId, points })
+        ? await window.drashti.media.applyRowTrim(trim.itemId, {
+            mediaId: trim.mediaId,
+            kind: trim.kind,
+            points,
+          })
         : await window.drashti.media.setMarkers(media.id, points);
       if (result.ok) close();
       else setProblem(result.message);
@@ -325,7 +334,7 @@ function MarkersForm({
             data-testid="markers-save"
             disabled={submitting || preparing}
           >
-            {cuts ? 'Save trimmed video' : 'Save'}
+            {cuts ? (isVideo ? 'Save trimmed video' : 'Save trimmed audio') : 'Save'}
           </Button>
         </>
       }
@@ -411,9 +420,22 @@ function MarkersForm({
             </div>
           </div>
         )}
+        {!isVideo && durationMs !== null && (
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-sm">
+            <Button type="button" size="sm" icon={Play} data-testid="markers-play-part" onClick={playPart}>
+              Play the part
+            </Button>
+            <span data-testid="markers-length" className="tabular-nums">
+              {formatDuration(durationMs)} → <strong>{formatDuration(partEnd - partStart)}</strong>
+            </span>
+            <span className="text-xs text-muted">I and O: the start or the end at the play head</span>
+          </div>
+        )}
         <p className="text-xs text-muted">
           {trim
-            ? `Save trimmed video makes the part from Start to End a new video in Media, “${trimmedTitle(media.name)}” (a number after it if that name is taken), and this row plays it; the original stays as it is. It waits only while a video or a sound plays, or the stream is on air or recording (the row says which), and the current video plays until it’s ready. The preview is silent.`
+            ? isVideo
+              ? `Save trimmed video makes the part from Start to End a new video in Media, “${trimmedTitle(media.name)}” (a number after it if that name is taken), and this row plays it; the original stays as it is. It waits only while a video or a sound plays, or the stream is on air or recording (the row says which), and the current video plays until it’s ready. The preview is silent.`
+              : `Save trimmed audio makes an AAC audio copy in M4A from Start to End in Media, “${trimmedTitle(media.name, 'audio')}” (a number after it if that name is taken), and only this row plays it. The original and its other uses stay as they are. It waits while a video or a sound plays, or the stream is on air or recording. The preview is silent.`
             : copies
               ? 'It plays between its start and end points wherever it is used (a background video loops between them), and the markers can be jumped to while it plays, from under the live picture or a phone. The preview is silent: only the audio player makes sound.'
               : 'It plays between its start and end points wherever it is used (a background video loops between them), and its markers show on its time bar under the live picture. Its file is never cut or copied. The preview is silent: only the audio player makes sound.'}
@@ -501,21 +523,31 @@ function MarkersForm({
             </Button>
           </div>
         </section>
-        {isVideo && copies && (
-          <section className="space-y-2 rounded-md border border-line p-3" aria-label="Save as MP4">
-            <p className="text-sm" data-testid="markers-keyframe">
-              {partStart <= 0
-                ? 'Saved from the beginning.'
-                : keyframeMs === null
-                  ? 'Finding the nearest clean frame…'
-                  : keyframeMs >= partStart
-                    ? `Saved from ${markerTime(keyframeMs)}, a clean frame.`
-                    : `Saved from ${markerTime(keyframeMs)}, the nearest clean frame.`}{' '}
-              <span className="text-muted">
-                The part is copied as it is (the picture and the sound unchanged), so it begins at a clean
-                frame, at or just before the start.
-              </span>
-            </p>
+        {copies && (
+          <section
+            className="space-y-2 rounded-md border border-line p-3"
+            aria-label={isVideo ? 'Save as MP4' : 'Save as M4A'}
+          >
+            {!isVideo && (
+              <p className="text-sm">
+                Save the selected part as a new AAC audio copy in M4A. The original stays as it is.
+              </p>
+            )}
+            {isVideo && (
+              <p className="text-sm" data-testid="markers-keyframe">
+                {partStart <= 0
+                  ? 'Saved from the beginning.'
+                  : keyframeMs === null
+                    ? 'Finding the nearest clean frame…'
+                    : keyframeMs >= partStart
+                      ? `Saved from ${markerTime(keyframeMs)}, a clean frame.`
+                      : `Saved from ${markerTime(keyframeMs)}, the nearest clean frame.`}{' '}
+                <span className="text-muted">
+                  The part is copied as it is (the picture and the sound unchanged), so it begins at a clean
+                  frame, at or just before the start.
+                </span>
+              </p>
+            )}
             <div className="flex flex-wrap items-center gap-3">
               <Checkbox
                 label="Also add it to the library"
@@ -529,11 +561,11 @@ function MarkersForm({
               <Button
                 type="button"
                 icon={Download}
-                data-testid="markers-save-mp4"
+                data-testid={isVideo ? 'markers-save-mp4' : 'markers-save-m4a'}
                 disabled={saveJob?.state === 'saving' || saveJob?.state === 'waiting'}
                 onClick={() => void saveMp4()}
               >
-                Save as MP4…
+                {isVideo ? 'Save as MP4…' : 'Save as M4A…'}
               </Button>
             </div>
             {saveJob && (

@@ -92,6 +92,7 @@ export function useTrimPreparing(itemId: string | undefined): boolean {
 export function TrimPreparing({ itemId }: { itemId: string }) {
   const preparing = useTrimPreparing(itemId);
   const words = useTrimJobs((s) => trimStatusWords(s.statuses[itemId]));
+  const kind = useTrimJobs((s) => s.statuses[itemId]?.kind);
   if (!preparing) return null;
   return (
     <>
@@ -99,7 +100,11 @@ export function TrimPreparing({ itemId }: { itemId: string }) {
         tone="info"
         icon={Loader}
         data-testid="trim-preparing"
-        title="The trimmed video waits while a video or a sound plays, or the stream is on air or recording. The current video plays until it is ready."
+        title={
+          kind === 'audio'
+            ? 'The trimmed audio waits while a video or a sound plays, or the stream is on air or recording. The current audio plays until it is ready.'
+            : 'The trimmed video waits while a video or a sound plays, or the stream is on air or recording. The current video plays until it is ready.'
+        }
       >
         Preparing
       </Badge>

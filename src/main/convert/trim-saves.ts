@@ -1,11 +1,13 @@
 import { spawn } from 'node:child_process';
+import { randomUUID } from 'node:crypto';
 import { basename, dirname, join } from 'node:path';
-import type { KeyframeResult, SaveJob, SaveRequest, SaveResult } from '../../shared/trim';
+import type { KeyframeResult, SaveJob, SaveRequest, SaveResult, TrimMediaKind } from '../../shared/trim';
 import type { CopyOptions, FitResult } from './convert-service';
 import type { MediaInfo } from './plan';
 import { freeFileName, keyframeArgs, mp4Problem, readKeyframes, savedFileName, trimArgs } from './trim';
 import { ffmpegEnv } from '../stream/worker/ffmpeg-env';
 import { letGo } from '../system/let-go';
+import { audioTrimArgs, audioTrimEstimatedBytes } from './trim-copy';
 
 /*
  * Save as MP4… (Session 26e): a video's part between its start and end, as
@@ -18,10 +20,17 @@ import { letGo } from '../system/let-go';
 export interface TrimSavesDeps {
   /** A video Drashti has, there to play: its file and its name; null otherwise. */
   video(mediaId: string): { path: string; name: string } | null;
+  /** Authoritative library kind; separate from the retained video-only keyframe API. */
+  media?(
+    mediaId: string,
+  ):
+    | Promise<{ kind: TrimMediaKind; path: string; name: string } | null>
+    | { kind: TrimMediaKind; path: string; name: string }
+    | null;
   ffmpegPath(): string | null;
   readInfo(file: string): Promise<MediaInfo>;
   /** Where to save it: a save dialog with this name to begin with (null: closed). */
-  pickDest(defaultName: string): Promise<string | null>;
+  pickDest(defaultName: string, kind?: TrimMediaKind): Promise<string | null>;
   saveCopy(
     source: string,
     dest: string,
@@ -103,20 +112,39 @@ export class TrimSaves {
 
   /** Save the part (the operator chooses where): it goes on in the background. */
   async save(request: SaveRequest): Promise<SaveResult> {
-    const video = this.deps.video(request.mediaId);
+    const legacy = this.deps.media ? null : this.deps.video(request.mediaId);
+    const video = this.deps.media
+      ? await this.deps.media(request.mediaId)
+      : legacy
+        ? { ...legacy, kind: 'video' as const }
+        : null;
     if (!video) return { ok: false, message: 'That video is not in the library to play.' };
+    if (request.kind !== undefined && request.kind !== video.kind)
+      return { ok: false, message: 'That media item changed. Open Trim again.' };
+    const audio = video.kind === 'audio';
     const ffmpeg = this.deps.ffmpegPath();
     if (!ffmpeg) return { ok: false, message: MISSING_FFMPEG };
     const info = await this.deps.readInfo(video.path);
-    const problem = mp4Problem(info);
+    const problem = audio
+      ? !info.audio || (info.video !== null && !info.video.still)
+        ? 'FFmpeg found no audio file in it to save.'
+        : null
+      : mp4Problem(info);
     if (problem) return { ok: false, message: problem };
     const startMs = request.startMs ?? 0;
     const endMs = request.endMs ?? info.durationMs;
-    if (endMs === null || endMs <= startMs)
+    if (
+      endMs === null ||
+      endMs <= startMs ||
+      (audio && info.durationMs !== null && endMs > info.durationMs + 10)
+    )
       return { ok: false, message: 'Its end must come after its start.' };
-    const from = startMs > 0 ? await keyframeOf(ffmpeg, video.path, startMs) : 0;
+    const from = audio ? startMs : startMs > 0 ? await keyframeOf(ffmpeg, video.path, startMs) : 0;
     if (from === null) return { ok: false, message: CLEAN_FRAMES };
-    const chosen = await this.deps.pickDest(savedFileName(video.name, endMs - startMs));
+    const defaultName = savedFileName(video.name, endMs - startMs);
+    const chosen = audio
+      ? await this.deps.pickDest(defaultName.replace(/\.mp4$/u, '.m4a'), 'audio')
+      : await this.deps.pickDest(defaultName);
     if (chosen === null) return { ok: true, job: null };
     // Never over a file already there (even one the save dialog offered to replace).
     const dest = join(dirname(chosen), freeFileName(dirname(chosen), basename(chosen)));
@@ -139,8 +167,29 @@ export class TrimSaves {
     const going = (j: SaveJob) => j.state === 'waiting' || j.state === 'saving';
     this.jobs = [...this.jobs.filter(going), ...this.jobs.filter((j) => !going(j)).slice(-KEEP), job];
     // It can start at once (nothing else going): the job is in the list before it says anything.
+    const audioId = audio ? randomUUID() : '';
     const { id, done } = this.deps.saveCopy(video.path, dest, info, {
-      args: (tmp) => trimArgs(video.path, tmp, from, endMs, this.deps.readRate === true),
+      args: (tmp) =>
+        audio
+          ? audioTrimArgs(
+              { kind: 'audio', path: video.path, name: video.name, info, startMs: from, endMs },
+              tmp,
+              audioId,
+            )
+          : trimArgs(video.path, tmp, from, endMs, this.deps.readRate === true),
+      ...(audio
+        ? {
+            mediaKind: 'audio' as const,
+            temporaryExtension: 'm4a' as const,
+            estimatedBytes: audioTrimEstimatedBytes(endMs - from),
+            waitForPlaying: true,
+            strictPriority: true,
+            validate: (made: MediaInfo) => {
+              if (!made.audio || made.video || !made.durationMs)
+                throw new Error('The trimmed copy has no audio.');
+            },
+          }
+        : {}),
       lengthMs: endMs - from,
       progress: (fraction) => {
         update({ state: 'saving', progress: fraction, note: null });
@@ -151,7 +200,10 @@ export class TrimSaves {
     });
     job.id = id;
     this.deps.changed(this.list());
-    this.deps.log('info', 'A video’s part is being saved as an MP4');
+    this.deps.log(
+      'info',
+      audio ? 'An audio part is being saved as M4A' : 'A video’s part is being saved as an MP4',
+    );
     void done.then(async (result) => {
       if (!result.ok) {
         update({ state: result.stopped ? 'stopped' : 'failed', message: result.message, progress: null });

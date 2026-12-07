@@ -292,7 +292,7 @@ import { TrimmedVideos } from './db/trimmed';
 import { PlaylistTrims } from './convert/playlist-trims';
 import { conversionsLookAt, SaveWake } from './convert/save-wake';
 import { TRIM_RECORDS_FILE, TrimRecords } from './convert/trim-records';
-import { queueTrimCopy, readTrimInfo } from './convert/trim-copy';
+import { audioTrimEstimatedBytes, queueTrimCopy, readTrimInfo } from './convert/trim-copy';
 import { exportMediaFile } from './convert/export-file';
 import { frameAtOrBefore } from './convert/frame-at';
 import { isRepeatId, repeatPresentationId } from '../shared/repeat';
@@ -555,7 +555,7 @@ import {
   parseCaptionTiming,
   type CaptionsShown,
 } from '../shared/captions';
-import { type EngineState, nothingUp, rowVideoLive } from '../shared/engine/state';
+import { type EngineState, nothingUp, rowVideoLive, rowAudioLive } from '../shared/engine/state';
 import { saveWaitEndsAt, saveWaitsFor } from '../shared/save-waits';
 import { DeviceRepo } from './db/devices';
 import { NetworkService } from './network/network-service';
@@ -6162,27 +6162,55 @@ function start(): void {
         ? { path: join(mediaDir, row.path), name: named.name }
         : null;
     },
+    media: async (mediaId) => {
+      const row = media.kindAndFile(mediaId);
+      const named = media.kindAndName(mediaId);
+      if (!row || (row.kind !== 'video' && row.kind !== 'audio') || row.missing || !named) return null;
+      if (row.kind === 'video') return { kind: row.kind, path: join(mediaDir, row.path), name: named.name };
+      try {
+        const [root, file] = await Promise.all([
+          fsPromises.realpath(mediaDir),
+          fsPromises.realpath(join(mediaDir, row.path)),
+        ]);
+        const current = media.kindAndFile(mediaId);
+        return isInside(root, file) &&
+          current?.kind === row.kind &&
+          current.path === row.path &&
+          !current.missing
+          ? { kind: row.kind, path: file, name: named.name }
+          : null;
+      } catch {
+        return null;
+      }
+    },
     ffmpegPath: () => saveFfmpeg(),
     readInfo: async (file) => {
       const ffmpeg = saveFfmpeg();
       return ffmpeg ? readInfo(ffmpeg, file) : { durationMs: null, video: null, audio: null };
     },
-    pickDest: async (defaultName) => {
+    pickDest: async (defaultName, kind) => {
       if (!operatorWindow) return null;
-      const last = settings.get('trim.folder');
+      const folderSetting = kind === 'audio' ? 'trim.audioFolder' : 'trim.folder';
+      const last = settings.get(folderSetting);
       const folder =
-        typeof last === 'string' && isAbsolute(last) ? last : (testDownloadsDir ?? app.getPath('videos'));
+        typeof last === 'string' && isAbsolute(last)
+          ? last
+          : (testDownloadsDir ?? app.getPath(kind === 'audio' ? 'music' : 'videos'));
       const picked = await dialog.showSaveDialog(operatorWindow, {
-        title: 'Save as MP4',
+        title: kind === 'audio' ? 'Save as M4A' : 'Save as MP4',
         defaultPath: join(folder, defaultName),
         buttonLabel: 'Save',
-        filters: [{ name: 'MP4 video', extensions: ['mp4'] }],
+        filters:
+          kind === 'audio'
+            ? [{ name: 'M4A audio', extensions: ['m4a'] }]
+            : [{ name: 'MP4 video', extensions: ['mp4'] }],
       });
       if (picked.canceled || !picked.filePath) return null;
-      const path = picked.filePath.toLowerCase().endsWith('.mp4')
+      const extension = kind === 'audio' ? '.m4a' : '.mp4';
+      const path = picked.filePath.toLowerCase().endsWith(extension)
         ? picked.filePath
-        : `${picked.filePath}.mp4`;
-      settings.set('trim.folder', dirname(path));
+        : `${picked.filePath}${extension}`;
+      settings.set(folderSetting, dirname(path));
       return path;
     },
     saveCopy: (source, dest, info, copy) => conversions.saveCopy(source, dest, info, copy),
@@ -6235,15 +6263,22 @@ function start(): void {
       const ffmpeg = saveFfmpeg();
       return ffmpeg ? frameAtOrBefore(ffmpeg, file, atMs) : Promise.resolve(null);
     },
-    isLive: (itemId, mediaId) => rowVideoLive(engine.current, itemId, mediaId),
+    isLive: (itemId, mediaId) =>
+      rowVideoLive(engine.current, itemId, mediaId) || rowAudioLive(engine.current, itemId, mediaId),
     // A cut is made, checked and carried on while nothing plays (alpha.22); the unused cuts' sweep still waits until
     // nothing is up (trimCleanupQuiet).
     quiet: () => !quitStarted && saveIdle(),
     waits: saveWaits,
     hash: (file, signal) => hashOffMain(file, signal),
     kept: trimRecords.kept,
-    spaceProblem: (file, durationMs, lengthMs) =>
-      conversions.trimSpaceProblem(file, dirname(file), durationMs, lengthMs),
+    spaceProblem: (file, durationMs, lengthMs, kind) =>
+      conversions.trimSpaceProblem(
+        file,
+        dirname(file),
+        durationMs,
+        lengthMs,
+        kind === 'audio' ? audioTrimEstimatedBytes(lengthMs) : undefined,
+      ),
     copies: trimRecords.copies,
     saveNow: () => {
       trimRecords.saveNow();

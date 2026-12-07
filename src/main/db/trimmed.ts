@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import type { MediaMarkers, PlaybackMarker } from '../../shared/markers';
 import { mediaMarkersSchema, NO_MARKERS } from '../../shared/markers';
-import type { RowTrimView } from '../../shared/trim';
+import type { RowTrimView, TrimMediaKind } from '../../shared/trim';
 import type { EdgePoints } from '../sound/sound-pass';
 import type { Db } from './database';
 import { VideoCaptionsRepo } from './video-captions';
@@ -9,6 +9,7 @@ import type { MediaRepo } from './media';
 import type { PlaylistRepo } from './playlists';
 
 interface TrimSource {
+  kind: TrimMediaKind;
   itemId: string;
   mediaId: string;
   sourceId: string;
@@ -43,8 +44,8 @@ interface TrimmedFile {
   sha256: string;
   bytes: number;
   durationMs: number;
-  width: number;
-  height: number;
+  width: number | null;
+  height: number | null;
   format: string;
 }
 
@@ -60,16 +61,16 @@ export class TrimmedVideos {
     return (
       this.db
         .prepare<[string], TrimSource>(
-          `SELECT i.id AS itemId, i.media_id AS mediaId, original.id AS sourceId,
+          `SELECT m.kind AS kind, i.id AS itemId, i.media_id AS mediaId, original.id AS sourceId,
                   original.path AS sourcePath, original.name AS sourceName, original.format AS sourceFormat,
                   t.start_ms AS cutStartMs, t.end_ms AS cutEndMs, t.source_markers AS sourceMarkers
              FROM playlist_items i
              JOIN playlists p ON p.id = i.playlist_id AND p.deleted_at IS NULL
-             JOIN media m ON m.id = i.media_id AND m.kind = 'video' AND m.deleted_at IS NULL
+             JOIN media m ON m.id = i.media_id AND m.kind IN ('video', 'audio') AND m.deleted_at IS NULL
              LEFT JOIN trimmed_videos t ON t.media_id = m.id
              JOIN media original ON original.id = coalesce(t.original_id, m.id)
             WHERE i.id = ? AND i.kind = 'media' AND i.deleted_at IS NULL
-              AND original.deleted_at IS NULL AND original.missing = 0 AND original.path <> ''`,
+              AND original.kind = m.kind AND original.deleted_at IS NULL AND original.missing = 0 AND original.path <> ''`,
         )
         .get(itemId) ?? null
     );
@@ -103,6 +104,7 @@ export class TrimmedVideos {
           ? { ...original, startMs: null, endMs: null }
           : original;
     return {
+      kind: row.kind,
       itemId,
       mediaId: row.mediaId,
       sourceId: row.sourceId,
@@ -129,7 +131,12 @@ export class TrimmedVideos {
   /** A job may finish after the playlist was edited or the file relinked. */
   current(row: TrimSource): boolean {
     const now = this.row(row.itemId);
-    return now?.mediaId === row.mediaId && now.sourceId === row.sourceId && now.sourcePath === row.sourcePath;
+    return (
+      now?.mediaId === row.mediaId &&
+      now.kind === row.kind &&
+      now.sourceId === row.sourceId &&
+      now.sourcePath === row.sourcePath
+    );
   }
 
   playsFull(itemId: string, mediaId: string, marks: MediaMarkers): boolean {
@@ -223,19 +230,21 @@ export class TrimmedVideos {
           .prepare(
             `INSERT INTO media (id, kind, name, path, sha256, bytes, duration_ms, width, height, playable,
                               format, source_kind, markers, even_loudness)
-           VALUES (@id, 'video', @name, @path, @sha256, @bytes, @durationMs, @width, @height, 1,
+           VALUES (@id, @kind, @name, @path, @sha256, @bytes, @durationMs, @width, @height, 1,
                    @format, 'drashti', @markers, (SELECT even_loudness FROM media WHERE id = @was))`,
           )
-          .run({ ...file, id, was: row.mediaId, markers: JSON.stringify(points) });
+          .run({ ...file, kind: row.kind, id, was: row.mediaId, markers: JSON.stringify(points) });
         this.db
           .prepare(
             'INSERT INTO trimmed_videos (media_id, original_id, start_ms, end_ms, source_markers) VALUES (?, ?, ?, ?, ?)',
           )
           .run(id, row.sourceId, startMs, endMs, JSON.stringify(markers));
-        const captions = new VideoCaptionsRepo(this.db);
-        const captionSource = captions.view(row.mediaId).tracks.length ? row.mediaId : row.sourceId;
-        const offset = captionSource === row.mediaId ? (row.cutStartMs ?? 0) : 0;
-        captions.copy(captionSource, id, { startMs: startMs - offset, endMs: playableEnd - offset });
+        if (row.kind === 'video') {
+          const captions = new VideoCaptionsRepo(this.db);
+          const captionSource = captions.view(row.mediaId).tracks.length ? row.mediaId : row.sourceId;
+          const offset = captionSource === row.mediaId ? (row.cutStartMs ?? 0) : 0;
+          captions.copy(captionSource, id, { startMs: startMs - offset, endMs: playableEnd - offset });
+        }
         if (!this.playlists.retarget(row.itemId, { kind: 'media', mediaId: id })) {
           throw new Error('The playlist video could not be replaced');
         }

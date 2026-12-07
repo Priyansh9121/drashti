@@ -188,7 +188,7 @@ export function FileMenu({ platform }: { platform: string }) {
   // Simple Mode's has Rename and Delete (Session 55, Part 18), and Trim, When it ends and Edit slides… (Session 56).
   const simple = useMode((s) => s.mode === 'simple');
   const target = open?.target;
-  const itemId = target?.kind === 'video' ? target.itemId : undefined;
+  const itemId = target?.kind === 'video' || target?.kind === 'sound' ? target.itemId : undefined;
   const [loaded, setLoaded] = useState<{ target: FileTarget; trim: RowTrimView | null } | null>(null);
   useEffect(() => {
     if (!target || !itemId) return;
@@ -203,7 +203,7 @@ export function FileMenu({ platform }: { platform: string }) {
 
   const trim = loaded?.target === target ? loaded?.trim : null;
   const openTrim =
-    itemId && (target?.trim || trim?.canReset) ? () => void openPlaylistTrim(itemId) : undefined;
+    itemId && (target?.trim || trim?.canReset) ? () => void openPlaylistTrim(itemId, trim?.kind) : undefined;
   const entries = target
     ? fileMenuEntries(openTrim ? { ...target, trim: openTrim } : target, platform, { simple })
     : [];

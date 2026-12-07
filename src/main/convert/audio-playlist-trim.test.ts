@@ -38,9 +38,7 @@ async function audioRow() {
   ).run();
   await writeFile(join(directory, 'original.wav'), 'owned audio fixture');
   const playlistId = playlists.createAtTop('Placeholder audio playlist');
-  const [itemId = ''] = playlists.addItems(playlistId, null, [
-    { kind: 'media', mediaId: 'audio-original' },
-  ]);
+  const [itemId = ''] = playlists.addItems(playlistId, null, [{ kind: 'media', mediaId: 'audio-original' }]);
   const otherPlaylistId = playlists.createAtTop('Placeholder other playlist');
   playlists.addItems(otherPlaylistId, null, [{ kind: 'media', mediaId: 'audio-original' }]);
   return { media, playlists, repo, itemId, playlistId, otherPlaylistId };
@@ -95,6 +93,7 @@ describe('a real audio playlist Trim', () => {
     });
     services.push(service);
     const points = { startMs: 311, endMs: 1447, markers: [] };
+    const originalMarkers = x.media.markersOf('audio-original');
     expect(await service.apply(x.itemId, { mediaId: 'audio-original', points })).toEqual({ ok: true });
     expect(frameAt).not.toHaveBeenCalled();
     expect(queue).toHaveBeenCalledOnce();
@@ -104,6 +103,6 @@ describe('a real audio playlist Trim', () => {
       startMs: 311,
       endMs: 1447,
     });
-    expect(x.media.markersOf('audio-original')).toEqual(NO_MARKERS);
+    expect(x.media.markersOf('audio-original')).toEqual(originalMarkers);
   });
 });
