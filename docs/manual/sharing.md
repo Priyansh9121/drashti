@@ -19,23 +19,28 @@ Files come into Drashti by **Import…**, **Add files…**, a drop, **From a Lin
 
 ## From a Link…
 
-**What it is.** A YouTube or Dropbox share link downloaded into the open playlist, at the best quality up to 1080p, or at the **Quality** you choose for a YouTube video. You choose where to save before pressing **Download**. Pasting a link only checks it; nothing is downloaded yet.
+**What it is.** A YouTube or Dropbox share link downloaded into the open playlist. For YouTube, choose **MP4 video** (the default) or **MP3 audio** under **Format**. You choose where to save before pressing **Download**. Pasting a link only checks it; nothing is downloaded yet.
 
-**When you would use it.** When someone sends a link to a video for tonight.
+**When you would use it.** When someone sends a link to a video or sound for tonight.
 
 **How:**
 
 1. Press **From a Link…** above the playlist (or in the library's **Import…**). Where the middle is narrow it shows its icon alone, a link, and narrower still **Add files…** does too; in Simple Mode **Add files…** keeps its words.
 2. Paste the link into its small window and wait for its name and details.
 3. Check or change **Name** and **Save in**. Press **Choose…** to choose the folder before the download starts.
-4. For a YouTube video, change **Quality** if you want: each height it offers, with about how big the file will be. From **Audio**: **Best**, **192 kbps** or **128 kbps**.
-5. Press **Download** (Enter). The status bar shows how it goes and the quality, with **Stop**.
+4. For YouTube, choose **Format** and **Quality**. From **Audio**, choose only **Quality**. MP4 offers each available height, with about how big its file will be, and begins at the best up to 1080p.
+5. MP3 offers **Best**, **192 kbps** or **128 kbps**. MP3 is compressed audio; Best uses the highest encoding quality.
+6. Press **Download** (Enter). The status bar shows how it goes and the quality, with **Stop**.
+
+MP3 uses the ordinary playlist that was open when **Download** was pressed; with no ordinary playlist open, Drashti makes one named after the download. From **Audio**, YouTube uses MP3 and the sound goes into its Audio playlist. Dropbox keeps the shared file’s original type, and an Audio import keeps its Audio destination.
+
+If Drashti asks for a fresh download after an interrupted conversion, try downloading again. If a notice says a file may remain in **Save in**, check that folder before trying again. Existing files are kept.
 
 ![From a Link…: a placeholder YouTube link pasted](../screenshots/import-link-youtube.png)
 
 ## A YouTube video's captions
 
-**What it is.** **Download its captions**, in **From a Link…**: the creator's captions in their languages, and the original language of any automatic captions, saved as SRT files beside the video, with a copy in **Captions for learning**. Ticked to begin with.
+**What it is.** **Download its captions**, in **From a Link…**: the creator's captions in their languages, and the original language of any automatic captions, saved as SRT files beside the downloaded file, with a copy in **Captions for learning**. Ticked to begin with.
 
 **When you would use it.** For a video whose captions the hall may need: see **LIVE, Back and Next › A video's captions** for **CC** and the language choice.
 
@@ -43,7 +48,7 @@ Files come into Drashti by **Import…**, **Add files…**, a drop, **From a Lin
 
 1. In **From a Link…**, leave **Download its captions** ticked.
 2. Change the **Captions for learning** folder with **Choose…**, if wanted.
-3. Press **Download**. A caption that fails keeps the video, with a notice.
+3. Press **Download**. A caption that fails keeps the downloaded file, with a notice.
 
 ![A placeholder YouTube video saved, with its captions](../screenshots/import-link-youtube-saved.png)
 

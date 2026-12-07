@@ -4,6 +4,7 @@ Each version, newest first. A version's section is what Help › Check for Updat
 
 ## 1.0.0-alpha.27 (Candidate)
 
+- From a Link offers MP4 video or MP3 audio for YouTube, with Best, 192 or 128 kbps for MP3. The ordinary playlist open at Download is kept, and Dropbox keeps its original file type.
 - Audio rows can be trimmed into a new AAC/M4A copy at 192 kbps for just that row, with Undo, Stop, Reset to original and Export. The source file and its other uses stay unchanged; Pro Mode also offers Save as M4A.
 - Combine videos can save the finished video into a playlist you choose.
 - Files dropped on the window or Library use the playlist already open, or the selected folder. A playlist made with + New opens for the next drop.
