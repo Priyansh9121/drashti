@@ -336,3 +336,183 @@ test('an audio playlist’s two sit in the row with its Play and Pause, in a win
   expect(await row.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
   await app.close();
 });
+
+test('interior Back 15 s and Forward 15 s buttons present their new position in LIVE and two outputs, with the audio player in step', async () => {
+  test.setTimeout(180_000);
+  const { app } = await launchApp({ DRASHTI_WINDOWED_OUTPUTS: '1', DRASHTI_EXTRA_DISPLAYS: '1' });
+  let stopPictures: () => Promise<void> = async () => undefined;
+  try {
+    const win = await operatorPage(app);
+    await operatorReady(win);
+    const dir = mkdtempSync(join(tmpdir(), 'drashti-skips-interior-'));
+    // The original 9 s fixture above still exercises the bounds. This separate ordinary clip leaves room for
+    // two interior 15 s moves and the existing sync waits; encoding/quality/keyframe defaults are unchanged.
+    const file = await makeTestVideo(win, join(dir, 'Placeholder interior skip clip.webm'), {
+      seconds: 90,
+      hue: 30,
+      tone: 520,
+    });
+    const [mediaId = ''] = await importAndGetIds(win, [file]);
+    await setUpScreen(win, 'Main Hall', 0);
+    await setUpScreen(win, 'Overflow', 1);
+    await expect.poll(() => outputPages(app).length).toBe(2);
+    const [a, b] = outputPages(app) as [Page, Page];
+    for (const output of [a, b]) await outputReady(output);
+    const audio = await audioPage(app);
+    const picture = `[data-layer="background"] video[data-media-id="${mediaId}"]`;
+    const live = `[data-testid="live-preview"] ${picture}`;
+    const heard = { page: audio, selector: `audio[data-media-id="${mediaId}"]` };
+    const copies = [{ page: a, selector: picture }, { page: b, selector: picture }, heard];
+    const up = await win.evaluate(
+      (id) =>
+        (globalThis as PageGlobals).drashti.engine.dispatch({
+          type: 'setBackground',
+          background: { kind: 'media', mediaId: id, media: 'video', fit: 'fill', loop: false },
+        }),
+      mediaId,
+    );
+    expect(up.ok).toBe(true);
+    const row = win.getByTestId('playing-background');
+    const back = await skipButton(row, 'Back 15 s');
+    const forward = await skipButton(row, 'Forward 15 s');
+    const durationMs = (await backgroundLayer(win))?.durationMs ?? 0;
+    expect(durationMs, 'a separate clip longer than the two jumps').toBeGreaterThan(45_000);
+
+    // Set up in the interior through the real time bar, before testing the real skip buttons.
+    const bar = row.getByRole('slider', { name: 'Time of the background video', exact: true });
+    await expect(bar).toBeVisible();
+    await bar.scrollIntoViewIfNeeded();
+    const box = await bar.boundingBox();
+    if (!box) throw new Error('The background time bar is not drawn.');
+    await win.mouse.click(box.x + box.width / 4, box.y + box.height / 2);
+    await expect.poll(async () => (await backgroundLayer(win))?.seek?.toMs ?? 0).toBeGreaterThan(15_000);
+    await inStep(copies, timingOf(await backgroundLayer(win)), 'the interior setup');
+
+    const pictures = [
+      { page: win, selector: live },
+      { page: a, selector: picture },
+      { page: b, selector: picture },
+    ];
+    const watched = await Promise.all(
+      pictures.map(async (copy) => {
+        await expect(copy.page.locator(copy.selector)).toBeVisible();
+        const watch = await copy.page.evaluateHandle((selector) => {
+          const video = document.querySelector<HTMLVideoElement>(selector);
+          if (!video) throw new Error('The video to observe is not drawn.');
+          const state: { count: number; atMs: number; mediaTime: number | null } = {
+            count: 0,
+            atMs: 0,
+            mediaTime: null,
+          };
+          let active = true;
+          let callback = 0;
+          const presented: VideoFrameRequestCallback = (_now, frame) => {
+            if (!active) return;
+            state.count++;
+            state.atMs = Date.now();
+            state.mediaTime = frame.mediaTime;
+            callback = video.requestVideoFrameCallback(presented);
+          };
+          callback = video.requestVideoFrameCallback(presented);
+          return {
+            state,
+            video,
+            stop: () => {
+              active = false;
+              video.cancelVideoFrameCallback(callback);
+            },
+          };
+        }, copy.selector);
+        return { ...copy, watch };
+      }),
+    );
+    stopPictures = async () => {
+      await Promise.all(
+        watched.map(async ({ watch }) => {
+          await watch.evaluate((observation) => observation.stop());
+          await watch.dispose();
+        }),
+      );
+    };
+    const frames = () =>
+      Promise.all(
+        watched.map(({ watch, selector }) =>
+          watch.evaluate(
+            (observation, selected) => ({
+              ...observation.state,
+              connected:
+                observation.video.isConnected && observation.video === document.querySelector(selected),
+            }),
+            selector,
+          ),
+        ),
+      );
+
+    for (const [name, button, jumpMs] of [
+      ['Forward 15 s', forward, 15_000],
+      ['Back 15 s', back, -15_000],
+    ] as const) {
+      const before = timingOf(await backgroundLayer(win));
+      const counts = (await frames()).map((frame) => frame.count);
+      await button.click();
+      await expect
+        .poll(async () => (await backgroundLayer(win))?.seek?.at ?? 0)
+        .toBeGreaterThan(before.seek?.at ?? before.startedAt);
+      const timing = timingOf(await backgroundLayer(win));
+      const seek = timing.seek;
+      if (!seek) throw new Error(`${name} did not produce a seek.`);
+      const beforeAt = before.seek?.at ?? before.startedAt;
+      const beforeMs = (before.seek?.toMs ?? 0) + Math.max(0, seek.at - beforeAt);
+      expect(seek.toMs, `${name}: the full 15 s move at its accepted engine time`).toBe(beforeMs + jumpMs);
+      expect(seek.toMs, 'the move did not clamp at the start').toBeGreaterThan(0);
+      expect(seek.toMs, 'the move did not clamp at the end').toBeLessThan(durationMs);
+      await inStep(copies, timing, `${name}: the two outputs and audio`);
+      await inStep(
+        [{ page: win, selector: live }, { page: a, selector: picture }, heard],
+        timing,
+        `${name}: LIVE, an output and audio`,
+      );
+      let receipt: unknown = null;
+      try {
+        await expect
+          .poll(
+            async () => {
+              const [shown, sound] = await Promise.all([frames(), offsetOf(audio, heard.selector, timing)]);
+              const offsets = shown.map((frame) =>
+                frame.mediaTime === null
+                  ? null
+                  : frame.mediaTime -
+                    Math.min(durationMs / 1000, (seek.toMs + Math.max(0, frame.atMs - seek.at)) / 1000),
+              );
+              receipt = { shown, offsets, sound };
+              if (
+                !shown.every(
+                  (frame, i) => frame.connected && frame.count > (counts[i] ?? 0) && frame.atMs >= seek.at,
+                ) ||
+                !offsets.every((offset) => offset !== null && Math.abs(offset) < 0.25) ||
+                sound === null
+              )
+                return false;
+              const positions = offsets as number[];
+              const mean = positions.reduce((sum, position) => sum + position, 0) / positions.length;
+              return (
+                Math.max(...positions) - Math.min(...positions) < 2 * FRAME &&
+                Math.abs(sound - mean) < SOUND_MARGIN
+              );
+            },
+            { timeout: 15_000, message: `${name}: post-jump presented frames in the original sync margins` },
+          )
+          .toBe(true);
+      } finally {
+        // Observed positions only: this case does not guarantee seek overlap or click-to-frame latency.
+        console.log(`SEEK15_NATIVE ${JSON.stringify({ action: name, seek, receipt })}`);
+      }
+    }
+  } finally {
+    try {
+      await stopPictures();
+    } finally {
+      await app.close();
+    }
+  }
+});
