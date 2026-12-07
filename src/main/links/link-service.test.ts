@@ -1091,6 +1091,74 @@ describe.skipIf(!ffmpegHere(FFMPEG))('YouTube (Session 25c), with the fake yt-dl
     expect(files(h.folder)).toEqual(['Placeholder video.mp3']);
   });
 
+  it.each(['finish', 'close'] as const)(
+    'preserves an operator destination written during MP3 marking on %s',
+    async (outcome) => {
+      let folder = '';
+      let close: () => void = () => undefined;
+      let replaced = false;
+      const sentinel = 'operator replacement during marking';
+      const h = await youtube(
+        {},
+        {
+          markFromInternet: (file) => {
+            if (basename(file) === 'download.mp3') {
+              writeFileSync(join(folder, 'Placeholder video.mp3'), sentinel);
+              replaced = true;
+              if (outcome === 'close') close();
+            }
+            return Promise.resolve(true);
+          },
+        },
+      );
+      folder = h.folder;
+      close = () => {
+        h.service.close();
+      };
+      expect(h.service.start(LINK, true, false).ok).toBe(true);
+      await until(() => ['done', 'stopped'].includes(h.service.view().phase), 60_000);
+      expect(replaced).toBe(true);
+      const target = join(h.folder, 'Placeholder video.mp3');
+      expect(existsSync(target)).toBe(true);
+      expect(readFileSync(target, 'utf8')).toBe(sentinel);
+      if (outcome === 'finish') {
+        expect(files(h.folder)).toEqual(['Placeholder video (2).mp3', 'Placeholder video.mp3']);
+        expect(h.imported).toEqual([[join(h.folder, 'Placeholder video (2).mp3')]]);
+      } else {
+        expect(files(h.folder)).toEqual(['Placeholder video.mp3']);
+        expect(h.imported).toEqual([]);
+      }
+    },
+  );
+
+  it('does not start importing an MP3 after links close during caption marking, and truthfully keeps its completed media', async () => {
+    let close: () => void = () => undefined;
+    let closed = false;
+    const formats = [{ ext: 'vtt', url: 'https://captions.invalid/placeholder?lang=en' }];
+    const h = await youtube(
+      { subtitles: { en: formats } },
+      {
+        markFromInternet: (file) => {
+          if (basename(file).startsWith('caption-')) {
+            closed = true;
+            close();
+          }
+          return Promise.resolve(true);
+        },
+      },
+    );
+    close = () => {
+      h.service.close();
+    };
+    expect(h.service.start(LINK, true, false).ok).toBe(true);
+    await until(() => ['done', 'stopped'].includes(h.service.view().phase), 60_000);
+    expect(closed).toBe(true);
+    expect(h.imported).toEqual([]);
+    expect(existsSync(join(h.folder, 'Placeholder video.mp3'))).toBe(true);
+    expect(h.service.view()).toMatchObject({ phase: 'stopped', runId: null });
+    expect(h.service.view().message).not.toMatch(/nothing.*kept/iu);
+  });
+
   /** Checked first, as the link window does: its Quality shows once the check is done. */
   const looked = async (h: { service: LinkService }) => {
     h.service.reset();

@@ -1,6 +1,14 @@
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  readdirSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { basename, join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { LinkService, type LinkWorker } from './link-service';
 import type { FromWorker, ToWorker } from './protocol';
@@ -114,6 +122,36 @@ function finish(run: Awaited<ReturnType<typeof start>>, failed = false) {
 }
 
 describe('caption files and the learning copy', () => {
+  it.each(['finish', 'source-removed'] as const)(
+    'preserves a sidecar replacement created during its mark on %s and still imports valid media',
+    async (outcome) => {
+      let folder = '';
+      let replaced = false;
+      const sentinel = 'operator-owned caption replacement';
+      const h = setup(undefined, true, undefined, (file) => {
+        if (basename(file) === 'placeholder-0.srt') {
+          writeFileSync(join(folder, 'Chosen.en.srt'), sentinel);
+          replaced = true;
+          if (outcome === 'source-removed') rmSync(file);
+        }
+        return Promise.resolve(true);
+      });
+      folder = h.folder;
+      try {
+        finish(await start(h, true));
+        await until(() => h.service.view().phase === 'done');
+        expect(replaced).toBe(true);
+        expect(existsSync(join(h.folder, 'Chosen.en.srt'))).toBe(true);
+        expect(readFileSync(join(h.folder, 'Chosen.en.srt'), 'utf8')).toBe(sentinel);
+        expect(h.service.view().captions?.failed).toContain('en');
+        expect(readFileSync(join(h.folder, 'Chosen.en.auto.srt'), 'utf8')).toBe(SRT);
+        expect(h.imported).toEqual([[join(h.folder, 'Chosen.mp3')]]);
+      } finally {
+        h.service.close();
+      }
+    },
+  );
+
   it.each([false, true])(
     'saves captions beside the media and a manifest in the learning folder (audio %s)',
     async (audio) => {

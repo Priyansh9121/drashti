@@ -1,4 +1,13 @@
-import { linkSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import {
+  linkSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  renameSync,
+  rmSync,
+  utimesSync,
+  writeFileSync,
+} from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
@@ -14,7 +23,7 @@ afterEach(() => {
   for (const root of roots.splice(0)) rmSync(root, { recursive: true, force: true });
 });
 
-function setup() {
+function setup(captions = false) {
   const root = mkdtempSync(join(tmpdir(), 'drashti-youtube-completion-'));
   roots.push(root);
   const workDir = join(root, '.drashti-youtube-placeholder');
@@ -50,6 +59,7 @@ function setup() {
     cwd: root,
     keepFree: 2 * 1024 ** 3,
     choice: { type: 'mp3', height: null },
+    captions: captions ? [{ language: 'en', source: 'en', kind: 'creator' }] : [],
     launch: { command: 'unused', prefix: [], env: {}, deno: 'unused', ffmpeg: 'unused' },
   };
   worker.download(request);
@@ -105,7 +115,8 @@ describe('MP3 postprocessing and publication', () => {
 
   it('holds the postprocessor run without publication, then resumes and publishes once after close', async () => {
     const t = setup();
-    writeFileSync(t.file, 'finished placeholder MP3');
+    // Download-part-only holds can resume; an MP3 from a killed encode has not proved completion.
+    writeFileSync(join(t.workDir, 'download.m4a.part'), 'partial download');
     t.worker.hold(true);
     expect(t.runs[0]?.stops).toBe(1);
     t.runs[0]?.close(null);
@@ -114,8 +125,58 @@ describe('MP3 postprocessing and publication', () => {
     expect(t.runs).toHaveLength(1);
     t.worker.hold(false);
     expect(t.runs).toHaveLength(2);
+    writeFileSync(t.file, 'finished placeholder MP3');
     t.runs[1]?.close(0);
     await Promise.resolve();
     expect(t.heard.filter((message) => message.type === 'yt-downloaded')).toHaveLength(1);
   });
+
+  it('refuses an unproven MP3 left by killed extraction instead of resuming into a no-overwrite skip', async () => {
+    const t = setup();
+    writeFileSync(t.file, 'incomplete encoded sound');
+    t.worker.hold(true);
+    t.runs[0]?.close(null);
+    await Promise.resolve();
+    t.worker.hold(false);
+    expect(t.runs).toHaveLength(1);
+    expect(completed(t.heard)).toBe(false);
+    expect(t.heard.find((message) => message.type === 'failed')).toMatchObject({
+      type: 'failed',
+      code: 'processing',
+      message: expect.stringMatching(/try again/iu),
+    });
+    expect(readFileSync(t.file, 'utf8')).toBe('incomplete encoded sound');
+  });
+
+  it.each(['edited', 'replaced', 'empty', 'directory', 'hardlink'] as const)(
+    'refuses a final MP3 %s while caption processing waits, without touching its replacement',
+    async (change) => {
+      const t = setup(true);
+      const original = 'completed original MP3';
+      writeFileSync(t.file, original);
+      t.runs[0]?.close(0);
+      await Promise.resolve();
+      expect(t.runs).toHaveLength(2);
+      expect(completed(t.heard)).toBe(false);
+      const outside = join(t.root, 'operator.mp3');
+      writeFileSync(outside, 'operator sound');
+      if (change === 'edited') {
+        writeFileSync(t.file, 'x'.repeat(original.length));
+        utimesSync(t.file, new Date(1_000), new Date(2_000));
+      } else {
+        renameSync(t.file, join(t.workDir, 'accepted-original.mp3'));
+        if (change === 'replaced') writeFileSync(t.file, original);
+        if (change === 'empty') writeFileSync(t.file, '');
+        if (change === 'directory') mkdirSync(t.file);
+        if (change === 'hardlink') linkSync(outside, t.file);
+      }
+      t.runs[1]?.close(0);
+      await Promise.resolve();
+      expect(completed(t.heard)).toBe(false);
+      expect(failed(t.heard)).toBe(true);
+      expect(readFileSync(outside, 'utf8')).toBe('operator sound');
+      if (change === 'replaced') expect(readFileSync(t.file, 'utf8')).toBe(original);
+      if (change === 'edited') expect(readFileSync(t.file, 'utf8')).toBe('x'.repeat(original.length));
+    },
+  );
 });
