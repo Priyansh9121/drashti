@@ -84,13 +84,16 @@ describe('Main revalidates committed stage media recoveries', () => {
   it('refuses absolute, parent and symlink escapes as well as directories or absent files', async () => {
     const t = setup();
     try {
-      const outside = join(t.dir, 'Placeholder outside.bin');
+      const outsideDir = join(t.dir, 'Outside');
+      mkdirSync(outsideDir);
+      const outside = join(outsideDir, 'Placeholder outside.bin');
       writeFileSync(outside, t.bytes);
-      symlinkSync(outside, join(t.mediaDir, 'Placeholder link.bin'));
+      // Match the existing protocol boundary fixture: the linked-directory refusal runs on Windows too.
+      symlinkSync(outsideDir, join(t.mediaDir, 'Placeholder link'), 'junction');
       for (const path of [
         outside,
-        '../Placeholder outside.bin',
-        'Placeholder link.bin',
+        '../Outside/Placeholder outside.bin',
+        'Placeholder link/Placeholder outside.bin',
         '.',
         'placeholder-absent.bin',
       ]) {

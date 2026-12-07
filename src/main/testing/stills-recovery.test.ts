@@ -7,7 +7,7 @@ const MEDIA_EVENTS = ['loadedmetadata', 'seeked', 'loadeddata', 'error'];
 type BlobCallback = (blob: Blob | null) => void;
 interface StillsQueue {
   requestStill(mediaId: string): void;
-  retryFailedStill(mediaId: string): void;
+  retryFailedStill(this: void, mediaId: string): void;
   retryStillAfterRepair(mediaId: string): void;
 }
 interface ReadyPage {
