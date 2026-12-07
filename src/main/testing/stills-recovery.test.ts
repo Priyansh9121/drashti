@@ -87,7 +87,10 @@ describe('page-level verified repairs reach the real offscreen still queue', () 
           return video;
         }
         if (kind === 'canvas')
-          return Object.assign(canvas, { getContext: () => ({ drawImage: () => undefined }), toBlob });
+          return Object.defineProperties(canvas, {
+            getContext: { configurable: true, value: () => ({ drawImage: () => undefined }) },
+            toBlob: { configurable: true, value: toBlob },
+          });
         throw new Error('Unexpected browser element.');
       },
     });
