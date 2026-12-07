@@ -93,6 +93,40 @@ function fixture() {
 }
 
 describe('one app camera receiver shared across pictures on a page', () => {
+  it('reports a current initial query failure without opening a peer or acquiring a lease', async () => {
+    const f = fixture();
+    f.api.status.mockRejectedValueOnce(new Error('Generated current status failure'));
+    f.pool.hold(CAMERA);
+    await vi.advanceTimersByTimeAsync(0);
+    expect(f.pool.snapshot(CAMERA)).toEqual({ stream: null, state: 'stopped', reason: 'ended' });
+    expect(f.api.attach).not.toHaveBeenCalled();
+    expect(f.peers).toHaveLength(0);
+  });
+  it('ignores an older initial status rejection after a newer ready/live event', async () => {
+    const f = fixture();
+    let rejectInitial: (error: Error) => void = () => {
+      throw new Error('Expected a pending initial status request');
+    };
+    f.api.status.mockImplementationOnce(
+      () =>
+        new Promise((_resolve, reject) => {
+          rejectInitial = reject;
+        }),
+    );
+    f.pool.hold(CAMERA);
+    f.changed(ready);
+    await vi.advanceTimersByTimeAsync(0);
+    const peer = required(f.peers[0]);
+    const stream = {} as MediaStream;
+    peer.changed({ stream, state: 'live' });
+    expect(f.pool.snapshot(CAMERA)).toEqual({ stream, state: 'live', reason: null });
+    rejectInitial(new Error('Generated old status request failure'));
+    await vi.advanceTimersByTimeAsync(0);
+    expect(f.pool.snapshot(CAMERA)).toEqual({ stream, state: 'live', reason: null });
+    expect(peer.close).not.toHaveBeenCalled();
+    expect(f.api.release).not.toHaveBeenCalled();
+    expect(f.api.attach).toHaveBeenCalledTimes(1);
+  });
   it('two pictures share one lease; only the last release closes it after the existing grace period', async () => {
     const f = fixture();
     const one = f.pool.hold(CAMERA);

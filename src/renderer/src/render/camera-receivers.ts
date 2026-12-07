@@ -149,7 +149,8 @@ export class CameraReceivers {
         if (active && this.revision === revision) this.accept(view);
       })
       .catch(() => {
-        if (active) this.accept({ configured: false, on: false, state: 'off', cameras: [] });
+        if (active && this.revision === revision)
+          this.accept({ configured: false, on: false, state: 'off', cameras: [] });
       });
   }
 
