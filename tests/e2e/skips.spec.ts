@@ -524,7 +524,7 @@ test('a representative 1080p H.264 source: real interior 15 s buttons present th
   const fixtureStarted = performance.now();
   const fixtureDeadline = fixtureStarted + 150_000;
   const caseDeadline = fixtureStarted + 180_000;
-  const [{ spawn }, { createReadStream }, { createHash }, fs, { dirname }, { testFfmpeg }, pins, digests] =
+  const [{ spawn }, { createReadStream }, { createHash }, fs, nodePath, { testFfmpeg }, pins, digests] =
     await Promise.all([
       import('node:child_process'),
       import('node:fs'),
@@ -551,7 +551,7 @@ test('a representative 1080p H.264 source: real interior 15 s buttons present th
   let ownedFile: FileStamp | null = null;
   let acceptedFixtureSha: string | null = null;
   let app: ElectronApplication | null = null;
-  let primaryError: unknown = null;
+  let primaryError: Error | null = null;
   const cleanups: (() => Promise<void>)[] = [];
   const diagnostics: Record<string, unknown> = {
     profile: 'h264-1080p30',
@@ -559,13 +559,17 @@ test('a representative 1080p H.264 source: real interior 15 s buttons present th
     sharedFixtureBudgetMs: 150_000,
     caseTimeoutMs: 180_000,
   };
-  type ToolClose = { code: number | null; signal: NodeJS.Signals | null };
+  interface ToolClose {
+    code: number | null;
+    signal: NodeJS.Signals | null;
+  }
   const toolOwner: { active: { child: ReturnType<typeof spawn>; closed: Promise<ToolClose> } | null } = {
     active: null,
   };
   const sha = async (path: string) => {
     const hash = createHash('sha256');
-    for await (const chunk of createReadStream(path)) hash.update(chunk);
+    // Node's default, unencoded ReadStream yields Buffers.
+    for await (const chunk of createReadStream(path)) hash.update(chunk as Buffer);
     return hash.digest('hex');
   };
   const ffmpeg = testFfmpeg();
@@ -590,12 +594,16 @@ test('a representative 1080p H.264 source: real interior 15 s buttons present th
       throw new Error('No bounded fixture-child budget remains within the original case timeout.');
     const started = performance.now();
     const child = spawn(ffmpeg, args, { stdio: ['ignore', 'pipe', 'pipe'], windowsHide: true });
-    type Captured = { bytes: Buffer; seen: number; dropped: number };
+    interface Captured {
+      bytes: Buffer;
+      seen: number;
+      dropped: number;
+    }
     const streams: Record<'stdout' | 'stderr', Captured> = {
       stdout: { bytes: Buffer.alloc(0), seen: 0, dropped: 0 },
       stderr: { bytes: Buffer.alloc(0), seen: 0, dropped: 0 },
     };
-    let spawnError: string | null = null;
+    const spawnFailure: { message: string | null } = { message: null };
     const capture = (which: 'stdout' | 'stderr', chunk: Buffer) => {
       const stream = streams[which];
       const kept = chunk.subarray(0, Math.max(0, 16_384 - stream.bytes.length));
@@ -603,10 +611,10 @@ test('a representative 1080p H.264 source: real interior 15 s buttons present th
       stream.dropped += chunk.length - kept.length;
       if (kept.length) stream.bytes = Buffer.concat([stream.bytes, kept]);
     };
-    child.stdout?.on('data', (chunk: Buffer) => capture('stdout', chunk));
-    child.stderr?.on('data', (chunk: Buffer) => capture('stderr', chunk));
+    child.stdout.on('data', (chunk: Buffer) => capture('stdout', chunk));
+    child.stderr.on('data', (chunk: Buffer) => capture('stderr', chunk));
     child.once('error', (error) => {
-      spawnError = error.message;
+      spawnFailure.message = error.message;
     });
     const signals: string[] = [];
     const signal = (name: 'SIGTERM' | 'SIGKILL') => {
@@ -641,7 +649,7 @@ test('a representative 1080p H.264 source: real interior 15 s buttons present th
         budgetMs,
         sharedFixtureElapsedMs: performance.now() - fixtureStarted,
         signals,
-        spawnError,
+        spawnError: spawnFailure.message,
       };
       // Keep at most 16 KiB per stream in memory; completed-text logs get only bounded phase summaries.
       diagnostics[label] = {
@@ -649,7 +657,7 @@ test('a representative 1080p H.264 source: real interior 15 s buttons present th
         stdout: summarize(streams.stdout),
         stderr: summarize(streams.stderr),
       };
-      if (elapsedMs > budgetMs || signals.length !== 0 || spawnError)
+      if (elapsedMs > budgetMs || signals.length !== 0 || spawnFailure.message !== null)
         throw new Error(`The owned ${label} child did not complete within its original bounded budget.`);
       return { ...receipt, stdout: streams.stdout.bytes.toString(), stderr: streams.stderr.bytes.toString() };
     } finally {
@@ -664,7 +672,7 @@ test('a representative 1080p H.264 source: real interior 15 s buttons present th
     const target = `${process.platform}-${process.arch}`;
     const build = Object.entries(pins.FFMPEG_BUILDS).find(([key]) => key === target)?.[1];
     if (!build) throw new Error(`No existing bundled FFmpeg pin for ${target}.`);
-    const binaryDirectory = dirname(ffmpeg);
+    const binaryDirectory = nodePath.dirname(ffmpeg);
     const sourceStamp = await fs.readFile(join(binaryDirectory, 'SOURCE.txt'), 'utf8');
     expect(
       digests.stillAsUnpacked(sourceStamp, binaryDirectory, build.sha256),
@@ -673,7 +681,7 @@ test('a representative 1080p H.264 source: real interior 15 s buttons present th
     const version = await runTool('fixture-version', ['-version'], 10_000);
     expect(version.code).toBe(0);
     expect(version.stdout.split('\n')[0]).toContain(`ffmpeg version ${pins.FFMPEG_VERSION}`);
-    diagnostics.binary = {
+    diagnostics['binary'] = {
       target,
       version: version.stdout.split('\n')[0],
       sha256: await sha(ffmpeg),
@@ -728,7 +736,7 @@ test('a representative 1080p H.264 source: real interior 15 s buttons present th
     const fixtureSha = await sha(file);
     expect(stamp(await fileStat(file)), 'fixture identity through its complete hash').toEqual(ownedFile);
     acceptedFixtureSha = fixtureSha;
-    diagnostics.fixture = {
+    diagnostics['fixture'] = {
       bytes: Number(madeStat.size),
       sha256: fixtureSha,
       identity: ownedFile,
@@ -743,7 +751,7 @@ test('a representative 1080p H.264 source: real interior 15 s buttons present th
     expect(probe.stderr).toMatch(/, 30 fps/u);
     expect(probe.stderr).toMatch(/yuv420p/u);
     expect(probe.stderr).toMatch(/Audio: aac.*48000 Hz/u);
-    diagnostics.allFixtureChildrenClosedMs = performance.now() - fixtureStarted;
+    diagnostics['allFixtureChildrenClosedMs'] = performance.now() - fixtureStarted;
     expect(
       performance.now(),
       'all fixture children close within one shared 150 s budget',
@@ -761,7 +769,7 @@ test('a representative 1080p H.264 source: real interior 15 s buttons present th
       const [items, information] = await Promise.all([api.library.listMedia(), api.media.details(id)]);
       return { row: items.find((item) => item.id === id) ?? null, information };
     }, mediaId);
-    diagnostics.imported = imported;
+    diagnostics['imported'] = imported;
     expect(imported.row).toMatchObject({
       id: mediaId,
       kind: 'video',
@@ -849,7 +857,7 @@ test('a representative 1080p H.264 source: real interior 15 s buttons present th
             const video = document.querySelector<HTMLVideoElement>(selector);
             if (!video) throw new Error('No real picture to observe.');
             const source = video.currentSrc;
-            type Frame = {
+            interface Frame {
               sequence: number;
               mediaTime: number;
               callbackWallMs: number;
@@ -862,8 +870,12 @@ test('a representative 1080p H.264 source: real interior 15 s buttons present th
               sameSource: boolean;
               videoWidth: number;
               videoHeight: number;
-            };
-            type Goal = { at: number; toMs: number; durationMs: number };
+            }
+            interface Goal {
+              at: number;
+              toMs: number;
+              durationMs: number;
+            }
             let active = true,
               callback = 0,
               sequence = 0,
@@ -946,7 +958,7 @@ test('a representative 1080p H.264 source: real interior 15 s buttons present th
                 linkedNow: video.isConnected && video === document.querySelector(selector),
                 source,
                 currentSource: video.currentSrc,
-                currentMediaId: video.dataset.mediaId,
+                currentMediaId: video.dataset['mediaId'],
                 sameSourceNow: video.currentSrc === source,
                 timeOrigin: performance.timeOrigin,
                 viewport: { width: innerWidth, height: innerHeight, ratio: devicePixelRatio },
@@ -978,15 +990,13 @@ test('a representative 1080p H.264 source: real interior 15 s buttons present th
       Promise.all(watched.map(({ handle }) => handle.evaluate((watch) => watch.read())));
     const sources = await Promise.all(
       [...pictures, heard].map((copy) =>
-        copy.page
-          .locator(copy.selector)
-          .evaluate((media: HTMLMediaElement) => ({
-            mediaId: media.dataset.mediaId,
-            currentSrc: media.currentSrc,
-          })),
+        copy.page.locator(copy.selector).evaluate((media: HTMLMediaElement) => ({
+          mediaId: media.dataset['mediaId'],
+          currentSrc: media.currentSrc,
+        })),
       ),
     );
-    diagnostics.playbackSources = sources;
+    diagnostics['playbackSources'] = sources;
     for (const source of sources) {
       const url = new URL(source.currentSrc);
       expect(source.mediaId).toBe(mediaId);
@@ -1154,6 +1164,9 @@ test('a representative 1080p H.264 source: real interior 15 s buttons present th
         const clickRead = clickReads[0];
         const clicked = clickRead.status === 'fulfilled' ? clickRead.value : null;
         const realClick = clicked?.events[0] ?? null;
+        const clickMonoMs = realClick?.monoMs;
+        const clickWallMs = realClick?.wallMs;
+        const clickTimeOrigin = realClick?.timeOrigin;
         const states = pictureReads.map((result, index) => ({
           index,
           role: ['LIVE', 'Main Hall', 'Overflow'][index] ?? `picture ${index}`,
@@ -1192,12 +1205,15 @@ test('a representative 1080p H.264 source: real interior 15 s buttons present th
               ...(state ?? {}),
               // Only LIVE shares the click listener's monotonic origin. Outputs keep labelled raw wall intervals.
               listenerToCallbackMonoMs:
-                index === 0 && state?.first && realClick && state.timeOrigin === realClick.timeOrigin
-                  ? state.first.callbackMonoMs - realClick.monoMs
+                index === 0 &&
+                state?.first &&
+                clickMonoMs !== undefined &&
+                state.timeOrigin === clickTimeOrigin
+                  ? state.first.callbackMonoMs - clickMonoMs
                   : null,
               crossContextRawWallMs:
-                index !== 0 && state?.first && realClick
-                  ? state.first.callbackWallMs - realClick.wallMs
+                index !== 0 && state?.first && clickWallMs !== undefined
+                  ? state.first.callbackWallMs - clickWallMs
                   : null,
             })),
             limits:
@@ -1215,7 +1231,8 @@ test('a representative 1080p H.264 source: real interior 15 s buttons present th
       }
     }
   } catch (error) {
-    primaryError = error;
+    primaryError =
+      error instanceof Error ? error : new Error('The representative seek case failed.', { cause: error });
   } finally {
     const cleanupErrors: unknown[] = [];
     if (toolOwner.active) {
@@ -1242,14 +1259,14 @@ test('a representative 1080p H.264 source: real interior 15 s buttons present th
       if (sameDirectory && current?.isFile() && !current.isSymbolicLink()) {
         const currentStamp = stamp(current);
         if (!ownedFile || !acceptedFixtureSha)
-          diagnostics.cleanup = {
+          diagnostics['cleanup'] = {
             removed: false,
             reason: 'Unbound failed/partial output retained without adopting or hashing its pathname.',
             observedIdentity: currentStamp,
           };
         else if (JSON.stringify(currentStamp) === JSON.stringify(ownedFile)) {
           await fs.unlink(file);
-          diagnostics.cleanup = {
+          diagnostics['cleanup'] = {
             removed: true,
             acceptedIdentity: ownedFile,
             acceptedSha256: acceptedFixtureSha,
@@ -1261,11 +1278,10 @@ test('a representative 1080p H.264 source: real interior 15 s buttons present th
       cleanupErrors.push(error);
     }
     console.log(
-      `SEEK15_NATIVE ${JSON.stringify({ kind: 'representative-fixture', ...diagnostics, primaryError: primaryError instanceof Error ? primaryError.message : primaryError === null ? null : String(primaryError), cleanupErrors: cleanupErrors.map((error) => (error instanceof Error ? error.message : String(error))) })}`,
+      `SEEK15_NATIVE ${JSON.stringify({ kind: 'representative-fixture', ...diagnostics, primaryError: primaryError?.message ?? null, cleanupErrors: cleanupErrors.map((error) => (error instanceof Error ? error.message : String(error))) })}`,
     );
     if (primaryError === null && cleanupErrors.length)
       primaryError = new AggregateError(cleanupErrors, 'Owned fixture/observer cleanup failed.');
   }
-  if (primaryError instanceof Error) throw primaryError;
-  if (primaryError !== null) throw new Error('The representative seek case failed.', { cause: primaryError });
+  if (primaryError !== null) throw primaryError;
 });
