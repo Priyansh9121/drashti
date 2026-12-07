@@ -2,6 +2,25 @@
 
 Each version, newest first. A version's section is what Help › Check for Updates… and its release page show, so it is written for the people who run Drashti, in plain words: only "- " lists, no other formatting, and at most 4,000 characters. Changes not released yet wait under Unreleased, at the top; a release gives them their version's heading.
 
+## 1.0.0-alpha.27 (Candidate)
+
+- Combine videos can save the finished video into a playlist you choose.
+- Files dropped on the window or Library use the playlist already open, or the selected folder. A playlist made with + New opens for the next drop.
+- Playlists offer a compact list, thumbnail grid and larger cards, with their view and size remembered.
+- Messages and Timers open in separate windows. Closing a window keeps its content on the screens. Their Help and keyboard controls follow the window in use.
+- Stage layouts have their own background colour, picture or silent looping video, with a choice of fit. They can have separate stage timers; Show for the audience chooses the audience timer explicitly.
+- Phone and tablet browser cameras can be paired as named video inputs, with preview, reconnect and disconnect. Pro Mode setup needs a supplied HTTPS camera address and certificate already trusted by the phones. The Sony FS700 uses an external transmitter, receiver and USB capture input.
+- Large media imports keep earlier library updates available while the large file is prepared. Original files and duplicate checks are kept.
+- The Library starts hidden; its button opens it again. LIVE controls stay in place, column dividers are easier to grab, and the tool buttons open the tool you choose.
+- Announcements from phones, their queue and ticker, poster links and F7 are removed. Existing announcement pairings stop working; Remote and Stage phones stay paired.
+- Show a Window, Show a Stream Link and A window in Picture in Picture are removed. The window for Zoom, video inputs and other Picture in Picture sources stay. Drashti no longer asks a Mac for Screen Recording.
+- Restores exclude links; folder imports refuse links outside their folder; output-node and phone pairing requests are bounded; stream addresses and imported deck or playlist paths have stricter checks.
+- Known issue: some 4K and HEVC playback can still stutter or drift from its sound. Playback and startup timing work remains open; this candidate does not resolve every earlier timing failure.
+- Known issue: on a Mac, a window opened just after startup can appear late, and a moving appearance can run briefly after the operator window is hidden. Gujarati live captions remain Trial and can start late or miss speech.
+- Known issue: Remote and Stage phones still use plain HTTP on the local network. Pair them only on private Wi-Fi. Browser cameras use their separate HTTPS connection.
+- Known issue: links in .ppt and .key decks, .pptx hyperlinks and some web add-ins or linked objects are not removed. Conversions, edits and stills still read local file formats.
+- A database backup made while updating from alpha.25 can still contain a stream key previously saved in an address. The existing drashti.sqlite.v94.bak backup is unchanged.
+
 ## 1.0.0-alpha.26 (3 Dec 2026)
 
 - Announcements from phones are gone: Pair an Announcements device, Make a poster link, the Announcements button and its queue, and the ticker along the bottom of the screens. F7 now does nothing. Phones paired for announcements and printed poster links stop working after the update; Remote and Stage phones stay paired.
