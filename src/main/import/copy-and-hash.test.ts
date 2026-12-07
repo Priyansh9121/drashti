@@ -33,8 +33,8 @@ describe('copying and hashing an unpublished import file', () => {
       bytes: content.length,
       sha256: createHash('sha256').update(content).digest('hex'),
     });
-    expect(readFileSync(f.partial)).toEqual(content);
-    expect(readFileSync(f.source)).toEqual(content);
+    expect(readFileSync(f.partial).equals(content)).toBe(true);
+    expect(readFileSync(f.source).equals(content)).toBe(true);
   });
 
   it('never overwrites or removes a destination that another caller already owns', async () => {
@@ -89,6 +89,6 @@ describe('copying and hashing an unpublished import file', () => {
       copyAndHash(f.source, f.partial, { signal: controller.signal, maxBytes: f.content.length }),
     ).rejects.toMatchObject({ name: 'AbortError' });
     expect(existsSync(f.partial)).toBe(false);
-    expect(readFileSync(f.source)).toEqual(f.content);
+    expect(readFileSync(f.source).equals(f.content)).toBe(true);
   });
 });
