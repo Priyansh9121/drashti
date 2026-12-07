@@ -532,7 +532,7 @@ test('a representative 1080p H.264 source: real interior 15 s buttons present th
       import('node:fs/promises'),
       import('node:path'),
       import('./stream-helpers'),
-      import('../../scripts/fetch-ffmpeg.mjs'),
+      import('../../scripts/ffmpeg-pins.mjs'),
       import('../../scripts/tree-digest.mjs'),
     ]);
   const directory = await fs.realpath(mkdtempSync(join(tmpdir(), 'drashti-skips-1080p-')));
