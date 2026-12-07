@@ -3767,3 +3767,162 @@ test('the Drashti Manual’s pictures: Edit Video, its Picture and export choice
     rmSync(dir, { recursive: true, force: true });
   }
 });
+
+test('the audio Trim pictures: an ordinary audio row’s Trim and Pro audio Save as M4A controls', async () => {
+  test.setTimeout(180_000);
+  const directory = mkdtempSync(join(tmpdir(), 'drashti-audio-trim-pictures-'));
+  const { app } = await launchApp();
+  try {
+    const win = await operatorPage(app);
+    await operatorReady(win);
+    await win.setViewportSize({ width: 1280, height: 720 });
+    const filename = 'Placeholder audio Trim.wav';
+    const source = makeTestTone(join(directory, filename), { seconds: 12, hz: 440 });
+    const [mediaId = ''] = await importAndGetIds(win, [source]);
+    expect(mediaId).not.toBe('');
+    const before = await win.evaluate((id) => (globalThis as PageGlobals).drashti.media.markers(id), mediaId);
+    const name = 'Placeholder audio Trim pictures';
+    const ordinary = await win.evaluate(
+      async ({ mediaId, name }) => {
+        const d = (globalThis as PageGlobals).drashti;
+        const made = await d.playlists.create(name, null, false);
+        if (!made.ok || !made.ids[0]) throw new Error('The ordinary playlist was not created.');
+        const playlistId = made.ids[0];
+        const added = await d.playlists.addItems(playlistId, null, [{ kind: 'media', mediaId }]);
+        if (!added.ok || !added.ids[0]) throw new Error('The ordinary audio row was not added.');
+        return { playlistId, itemId: added.ids[0] };
+      },
+      { mediaId, name },
+    );
+    await win.getByTestId('playlist-node').filter({ hasText: name }).click();
+    const row = win.getByTestId('playlist-item').and(win.locator(`[data-item-id="${ordinary.itemId}"]`));
+    await row.click({ button: 'right' });
+    await win.getByRole('menuitem', { name: 'Trim (start, end and markers)…', exact: true }).click();
+    const dialog = win.getByTestId('markers-dialog');
+    await expect(dialog).toBeVisible();
+    await expect(dialog.locator('audio')).toHaveCount(1);
+    await expect(dialog.locator('video')).toHaveCount(0);
+    await expect(dialog.getByTestId('markers-keyframe')).toHaveCount(0);
+    await expect
+      .poll(() => dialog.locator('audio').evaluate((audio: HTMLAudioElement) => audio.readyState))
+      .toBeGreaterThanOrEqual(1);
+    await expect(dialog.locator('audio')).toHaveJSProperty('muted', true);
+    await dialog.getByTestId('markers-start').fill('0:03.500');
+    await dialog.getByTestId('markers-end').fill('0:08.250');
+    await expect(dialog.getByTestId('markers-save')).toHaveText('Save trimmed audio');
+    await expect(dialog.getByTestId('markers-save')).toBeEnabled();
+    await shot(win, 'audio-trim-dialog');
+
+    // Closing real draft edits uses the same discard flow as the existing video pictures.
+    await dialog.getByRole('button', { name: 'Cancel', exact: true }).click();
+    await win.getByTestId('keep-changes').getByRole('button', { name: 'Throw them away' }).click();
+    await expect(dialog).toHaveCount(0);
+    expect(
+      await win.evaluate((id) => (globalThis as PageGlobals).drashti.media.rowTrim(id), ordinary.itemId),
+    ).toMatchObject({ kind: 'audio', mediaId });
+
+    // Pro's file-level copy controls are a distinct entry point from the ordinary row's Trim.
+    await openLibrary(win);
+    await win.getByRole('tab', { name: 'Media' }).click();
+    await win.getByTestId('media-row').filter({ hasText: filename }).getByTestId('media-markers').click();
+    await expect(dialog).toBeVisible();
+    await expect(dialog.locator('audio')).toHaveCount(1);
+    await expect(dialog.locator('video')).toHaveCount(0);
+    await expect(dialog.getByTestId('markers-keyframe')).toHaveCount(0);
+    await expect
+      .poll(() => dialog.locator('audio').evaluate((audio: HTMLAudioElement) => audio.readyState))
+      .toBeGreaterThanOrEqual(1);
+    await expect(dialog.locator('audio')).toHaveJSProperty('muted', true);
+    await dialog.getByTestId('markers-start').fill('0:03.500');
+    await dialog.getByTestId('markers-end').fill('0:08.250');
+    await expect(dialog.getByTestId('markers-save')).toHaveText('Save');
+    await expect(dialog).toContainText('Save the selected part as a new AAC audio copy in M4A.');
+    await dialog.getByTestId('markers-add-to-library').check();
+    await expect(dialog.getByTestId('markers-save-m4a')).toHaveText('Save as M4A…');
+    await expect(dialog.getByTestId('markers-save-m4a')).toBeEnabled();
+    await shot(win, 'audio-save-m4a');
+    await dialog.getByRole('button', { name: 'Cancel', exact: true }).click();
+    await win.getByTestId('keep-changes').getByRole('button', { name: 'Throw them away' }).click();
+    await expect(dialog).toHaveCount(0);
+    expect(
+      await win.evaluate((id) => (globalThis as PageGlobals).drashti.media.markers(id), mediaId),
+    ).toEqual(before);
+    expect(
+      await win.evaluate((id) => (globalThis as PageGlobals).drashti.media.rowTrim(id), ordinary.itemId),
+    ).toMatchObject({ kind: 'audio', mediaId });
+  } finally {
+    await app.close();
+    rmSync(directory, { recursive: true, force: true });
+  }
+});
+
+// Outside-only append proposal for screenshots.spec.ts; no app or screenshot has been run.
+test('From a Link: explicit MP3 format and quality in an ordinary playlist (alpha.27 pictures)', async () => {
+  test.setTimeout(180_000);
+  const work = mkdtempSync(join(tmpdir(), 'drashti-shots-explicit-mp3-'));
+  const log = join(work, 'fake.log');
+  const { app } = await launchApp({
+    DRASHTI_TEST_FAKE_YT_DLP: join(__dirname, 'fake-yt-dlp.cjs'),
+    DRASHTI_TEST_FAKE_YT_DLP_CONFIG: JSON.stringify({
+      title: 'Placeholder sabha sound',
+      duration: 3725,
+      log,
+    }),
+    DRASHTI_TEST_DOWNLOADS_DIR: join(work, 'Videos'),
+  });
+  try {
+    const win = await operatorPage(app);
+    await win.setViewportSize({ width: 1600, height: 1000 });
+    await operatorReady(win);
+    await setUpPlaceholderShow(win);
+    const ordinary = win.getByTestId('playlist-node').filter({ hasText: PLAYLIST });
+    await ordinary.click();
+    await expect(win.getByTestId('playlist-title')).toHaveText(PLAYLIST);
+    await chooseMenuItem(app, 'import-from-link');
+    await pasteLink(win, 'https://youtu.be/AAAAAAAAAAA?si=placeholderShare', false);
+    const field = win.getByTestId('link-paste');
+    const format = field.getByRole('combobox', { name: 'Format', exact: true });
+    const quality = field.getByRole('combobox', { name: 'Quality', exact: true });
+    await expect(format).toHaveValue('mp4');
+    await expect(quality).toHaveValue('1080', { timeout: 60_000 });
+    await format.selectOption('mp3');
+    await expect(format.locator('option:checked')).toHaveText('MP3 audio');
+    await expect(quality).toHaveValue('0');
+    await expect(quality.locator('option')).toHaveText([
+      /^Best(?:,|$)/u,
+      /^192 kbps(?:,|$)/u,
+      /^128 kbps(?:,|$)/u,
+    ]);
+    await field.getByTestId('link-name').fill('Placeholder sabha sound');
+    await expect(field.getByText('.mp3', { exact: true })).toBeVisible();
+    await expect.poll(async () => (await linkView(win)).phase).toBe('looked');
+
+    // Native select popups are not a page image. Capture each real selected quality instead of
+    // inventing a dropdown or claiming a screenshot contains options that its browser did not show.
+    for (const [value, label, name] of [
+      ['0', 'Best', 'import-link-youtube-explicit-mp3-best'],
+      ['192', '192 kbps', 'import-link-youtube-explicit-mp3-192'],
+      ['128', '128 kbps', 'import-link-youtube-explicit-mp3-128'],
+    ] as const) {
+      await quality.selectOption(value);
+      await expect(quality).toHaveValue(value);
+      await expect(quality.locator('option:checked')).toContainText(label);
+      await expect(field.getByTestId('link-name')).toHaveValue('Placeholder sabha sound');
+      await expect(field.getByText('.mp3', { exact: true })).toBeVisible();
+      await expect(field.getByTestId('link-download')).toBeEnabled();
+      await expect(win.getByTestId('playlist-title')).toHaveText(PLAYLIST);
+      await expect(ordinary).toBeVisible();
+      // The actual generated Save in path can contain a host's temporary-directory identifier.
+      // Use the existing screenshot mask; the real filename, Format, Quality and context stay visible.
+      await shot(win, name, [field.getByTestId('link-folder')]);
+    }
+    expect(await linkView(win)).toMatchObject({ phase: 'looked', progress: null, saved: null });
+    expect(readFileSync(log, 'utf8')).toMatch(/^start look /mu);
+    expect(readFileSync(log, 'utf8')).not.toMatch(/^start download /mu);
+    // This case pictures configuration only. Download/import/destination outcomes use the real
+    // component acceptance cases; no completion or status actor is used to manufacture a picture.
+  } finally {
+    await app.close();
+    rmSync(work, { recursive: true, force: true });
+  }
+});
