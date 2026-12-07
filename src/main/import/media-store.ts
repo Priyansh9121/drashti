@@ -173,6 +173,8 @@ export class MediaStore {
   private shownChanged = false;
   /** Includes unpublished stages in this run, so a duplicate does not needlessly write another large temporary file. */
   private readonly stagedLargeSizes = new Set<number>();
+  /** Only this store's successful final owned publications, tied to the exact staged object across commit retries. */
+  private readonly publishedStages = new WeakSet<StagedMedia>();
 
   constructor(
     private readonly db: Db,
@@ -207,9 +209,14 @@ export class MediaStore {
     return `${sha256.slice(0, 2)}/${sha256}${ext ? `.${ext}` : ''}`;
   }
 
-  private bySha(sha256: string): { id: string; name: string } | undefined {
-    return this.db.prepare('SELECT id, name FROM media WHERE sha256 = ?').get(sha256) as
-      { id: string; name: string } | undefined;
+  private bySha(sha256: string): { id: string; name: string; path: string } | undefined {
+    return this.db.prepare('SELECT id, name, path FROM media WHERE sha256 = ?').get(sha256) as
+      { id: string; name: string; path: string } | undefined;
+  }
+
+  private stageResult(staged: StagedMedia, published: boolean): { ok: true; staged: StagedMedia } {
+    if (published) this.publishedStages.add(staged);
+    return { ok: true, staged };
   }
 
   /**
@@ -370,7 +377,9 @@ export class MediaStore {
     scannedBytes: number | undefined,
     signal?: AbortSignal,
     folderRoot?: string,
-  ): Promise<{ ok: true; sha256: string; bytes: number } | { ok: false; issue: ImportIssue } | null> {
+  ): Promise<
+    { ok: true; sha256: string; bytes: number; published: boolean } | { ok: false; issue: ImportIssue } | null
+  > {
     if (scannedBytes === undefined || scannedBytes < LARGE_MEDIA_BYTES) return null;
     const source = await folderReadPath({ path, folderRoot });
     const before = await stat(source);
@@ -437,7 +446,7 @@ export class MediaStore {
         await mkdir(join(this.dir, hashed.sha256.slice(0, 2)), { recursive: true });
         await rename(partial, target);
       }
-      return { ok: true, ...hashed };
+      return { ok: true, ...hashed, published: !already };
     } catch (error) {
       if (error instanceof OutsideImportFolder) throw error;
       return {
@@ -499,6 +508,7 @@ export class MediaStore {
     }
     let hashed: { sha256: string; bytes: number };
     let newlyStored = false;
+    let published = false;
     try {
       const fast =
         scannedBytes !== undefined && scannedBytes >= LARGE_MEDIA_BYTES
@@ -508,6 +518,7 @@ export class MediaStore {
       if (fast) {
         hashed = { sha256: fast.sha256, bytes: fast.bytes };
         newlyStored = true;
+        published = fast.published;
       } else hashed = await sha256File(await folderReadPath({ path, folderRoot }));
       if (hashed.bytes >= LARGE_MEDIA_BYTES) this.stagedLargeSizes.add(hashed.bytes);
     } catch (error) {
@@ -572,6 +583,7 @@ export class MediaStore {
         if (copied.sha256 !== hashed.sha256 || copied.bytes !== hashed.bytes)
           throw new Error('The file changed while it was being copied: import it again.');
         await rename(partial, target);
+        published = true;
       } catch (error) {
         if (error instanceof OutsideImportFolder) throw error;
         return {
@@ -607,11 +619,10 @@ export class MediaStore {
           },
         };
     }
-    if (picture) return { ok: true, staged: { kind, name, rel, ...hashed, ...picture } };
+    if (picture) return this.stageResult({ kind, name, rel, ...hashed, ...picture }, published);
     const probe = await probeMedia(target);
-    return {
-      ok: true,
-      staged: {
+    return this.stageResult(
+      {
         kind,
         name,
         rel,
@@ -624,7 +635,8 @@ export class MediaStore {
             }))
           : {}),
       },
-    };
+      published,
+    );
   }
 
   /**
@@ -699,10 +711,12 @@ export class MediaStore {
             'UPDATE media SET deleted_at = NULL, path = ?, missing = 0 WHERE id = ? AND deleted_at IS NOT NULL',
           )
           .run(staged.rel, existing.id).changes > 0;
-      if (revived) this.shownChanged = true;
+      // Publishing another extension's unused file is not a repair of the path this row actually owns.
+      const repaired = this.publishedStages.has(staged) && existing.path === staged.rel;
+      if (revived || repaired) this.shownChanged = true;
       return {
         outcome: revived ? 'imported' : 'skipped',
-        ...(revived ? { recovered: true as const } : {}),
+        ...(revived || repaired ? { recovered: true as const } : {}),
         mediaId: existing.id,
         sha256: staged.sha256,
         bytes: staged.bytes,

@@ -17,7 +17,7 @@ import {
 import { makeTestVideo } from './test-media';
 import { CI_WINDOW, sizeOperatorWindow } from './window-size';
 
-test('Find restores a failed stage background under its same media id and resumes its silent loop without choosing the layout again', async () => {
+async function recoverStageBackground(method: 'find' | 'reimport'): Promise<void> {
   const work = mkdtempSync(join(tmpdir(), 'drashti-stage-find-'));
   const { app, userData } = await launchApp();
   try {
@@ -80,11 +80,13 @@ test('Find restores a failed stage background under its same media id and resume
     expect(relative).toMatch(/^[a-f0-9]{2}\/[a-f0-9]{64}\.webm$/u);
     const copied = join(userData, 'Media', relative);
     expect(existsSync(copied)).toBe(true);
-    const removed = await win.evaluate(
-      (id) => (globalThis as PageGlobals).drashti.media.remove([id]),
-      mediaId,
-    );
-    expect(removed.ok).toBe(true);
+    if (method === 'find') {
+      const removed = await win.evaluate(
+        (id) => (globalThis as PageGlobals).drashti.media.remove([id]),
+        mediaId,
+      );
+      expect(removed.ok).toBe(true);
+    }
     rmSync(copied);
     await win.getByTestId('stage-preview-open').click();
     const stage = await windowShowing(
@@ -110,14 +112,33 @@ test('Find restores a failed stage background under its same media id and resume
             ?.mediaId,
       ),
     ).toBe(mediaId);
-    await app.evaluate(({ dialog }, folder) => {
-      dialog.showOpenDialog = () => Promise.resolve({ canceled: false, filePaths: [folder] });
-    }, work);
-    const found = await win.evaluate(
-      (id) => (globalThis as PageGlobals).drashti.library.relinkMedia([id]),
-      mediaId,
-    );
-    expect(found.ok).toBe(true);
+    if (method === 'find') {
+      await app.evaluate(({ dialog }, folder) => {
+        dialog.showOpenDialog = () => Promise.resolve({ canceled: false, filePaths: [folder] });
+      }, work);
+      const found = await win.evaluate(
+        (id) => (globalThis as PageGlobals).drashti.library.relinkMedia([id]),
+        mediaId,
+      );
+      expect(found.ok).toBe(true);
+    } else {
+      // Read the actual state left by the failed media request; do not manufacture a healthy row.
+      const checkDb = new Database(join(userData, 'drashti.sqlite'), { readonly: true });
+      try {
+        const flags = checkDb.prepare('SELECT missing, deleted_at FROM media WHERE id = ?').get(mediaId);
+        expect(flags, 'the real media-protocol failure leaves this row healthy').toEqual({
+          missing: 0,
+          deleted_at: null,
+        });
+      } finally {
+        checkDb.close();
+      }
+      const imported = await win.evaluate(
+        (path) => (globalThis as PageGlobals).drashti.library.importPaths([path], {}),
+        source,
+      );
+      expect(imported.ok).toBe(true);
+    }
     await expect
       .poll(() =>
         win.evaluate(
@@ -165,4 +186,12 @@ test('Find restores a failed stage background under its same media id and resume
     await app.close();
     rmSync(work, { recursive: true, force: true });
   }
+}
+
+test('Find restores a failed stage background under its same media id and resumes its silent loop without choosing the layout again', async () => {
+  await recoverStageBackground('find');
+});
+
+test('ordinary reimport republishes a missing owned stage video with a healthy row and resumes it without choosing the layout again', async () => {
+  await recoverStageBackground('reimport');
 });
