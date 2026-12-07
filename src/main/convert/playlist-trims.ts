@@ -136,6 +136,7 @@ interface PendingTrim {
 
 interface AudioUndo {
   id: string;
+  root: string;
   before: AudioTrimRowState;
   identity: string;
   previous: string | undefined;
@@ -619,6 +620,7 @@ export class PlaylistTrims {
     if (!identity) throw new Error('The previous audio file is unavailable.');
     return {
       id: randomUUID(),
+      root,
       before,
       identity,
       previous: this.audioUndoLatest.get(row.itemId),
@@ -640,6 +642,11 @@ export class PlaylistTrims {
     const undo = this.audioUndos.get(id);
     if (this.closed || !undo || this.audioUndoLatest.get(undo.before.itemId) !== id) return UNDO_CHANGED;
     if (itemId !== undefined && itemId !== undo.before.itemId) return UNDO_CHANGED;
+    try {
+      if (realpathSync.native(this.deps.mediaDir) !== undo.root) return UNDO_CHANGED;
+    } catch {
+      return UNDO_CHANGED;
+    }
     const row = this.deps.repo.row(undo.before.itemId);
     if (
       row?.kind !== 'audio' ||
@@ -907,11 +914,19 @@ export class PlaylistTrims {
   private async discardCopy(
     copy: TrimCopy,
     findPart?: (mediaDir: string) => Promise<string | null>,
+    audioOwnership?: { root: string; identity: string },
   ): Promise<void> {
     try {
       const mediaDir = realpathSync.native(this.deps.mediaDir);
       let relativePath = copy.path;
       let path = this.copyPath(mediaDir, copy);
+      if (
+        audioOwnership &&
+        (mediaDir !== audioOwnership.root ||
+          !path ||
+          sourceIdentity(path, 'audio') !== audioOwnership.identity)
+      )
+        path = null;
       if (!path && findPart) {
         const part = await findPart(mediaDir);
         if (part !== null) {
@@ -987,6 +1002,7 @@ export class PlaylistTrims {
     points: MediaMarkers,
   ): Promise<void> {
     const stillPending = () => this.pending.get(row.itemId) === pending;
+    const audioOwnership = row.kind === 'audio' ? { root: mediaDir, identity: '' } : undefined;
     try {
       const result = await done;
       if (!result.ok) {
@@ -999,11 +1015,29 @@ export class PlaylistTrims {
         this.deps.notice(cutFailed(row.sourceName, ''));
         return;
       }
+      if (audioOwnership) audioOwnership.identity = sourceIdentity(unclaimed, 'audio') ?? '';
+      // The recorded published inode and its post-rename metadata own the checked audio bytes through adoption.
+      const outputCurrent = () => {
+        if (!audioOwnership) return true;
+        try {
+          return (
+            audioOwnership.identity !== '' &&
+            pending.copy !== undefined &&
+            realpathSync.native(this.deps.mediaDir) === mediaDir &&
+            this.copyPath(mediaDir, pending.copy) === unclaimed &&
+            sourceIdentity(unclaimed, 'audio') === audioOwnership.identity
+          );
+        } catch {
+          return false;
+        }
+      };
+      if (!outputCurrent()) throw new Error('The prepared audio copy changed.');
       pending.checking = true;
       this.note(pending, this.deps.quiet() ? null : (this.deps.waits?.() ?? null));
       const checked = await this.checkWhenQuiet(pending, stillPending, unclaimed, row.kind);
       pending.checking = false;
       if (!checked) return;
+      if (!outputCurrent()) throw new Error('The prepared audio copy changed while it was checked.');
       const { info, sha256, bytes } = checked;
       if (!hasTrimStream(info, row.kind) || !info.durationMs || sha256 === null) {
         this.deps.notice(
@@ -1019,6 +1053,7 @@ export class PlaylistTrims {
         this.note(pending, row.kind === 'audio' ? AUDIO_TRIM_ROW_UP : TRIM_ROW_UP);
       await this.waitUntil(pending, () => !stillPending() || !this.deps.isLive(row.itemId, row.mediaId));
       if (!stillPending()) return;
+      if (!outputCurrent()) throw new Error('The prepared audio copy changed while it waited.');
       if (row.kind === 'audio' && (!pending.kept || !this.audioSourceCurrent(pending.kept, mediaDir))) {
         this.deps.notice('The original audio changed. Open Trim and save the selected part again.');
         return;
@@ -1064,7 +1099,8 @@ export class PlaylistTrims {
     } finally {
       const undo = pending.undoId ? this.audioUndos.get(pending.undoId) : undefined;
       if (undo?.pending === pending) this.consumeAudioUndo(undo);
-      if (pending.copy && !pending.preserveOnClose) await this.discardCopy(pending.copy);
+      if (pending.copy && !pending.preserveOnClose)
+        await this.discardCopy(pending.copy, undefined, audioOwnership);
       this.clear(row.itemId, pending);
     }
   }

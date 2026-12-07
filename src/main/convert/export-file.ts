@@ -1,5 +1,5 @@
-import { constants, lstatSync, realpathSync } from 'node:fs';
-import { copyFile, rm } from 'node:fs/promises';
+import { constants, lstatSync, realpathSync, type BigIntStats } from 'node:fs';
+import { copyFile, open, rm, type FileHandle } from 'node:fs/promises';
 import { basename, dirname, extname, join } from 'node:path';
 import type { ExportFileResult } from '../../shared/export-file';
 import { freeFileName } from './trim';
@@ -21,15 +21,77 @@ export interface ExportFileDeps {
 }
 
 const GONE = 'That video is no longer in Media to export.';
+const FAILED = {
+  ok: false as const,
+  message: 'Drashti could not export it there. Check the folder and its free space, then try Export… again.',
+};
+
+const identityOf = (stat: BigIntStats) =>
+  [stat.dev, stat.ino, stat.size, stat.mtimeNs, stat.ctimeNs].join(':');
 
 function audioIdentity(file: string): string | null {
   try {
     const stat = lstatSync(file, { bigint: true, throwIfNoEntry: false });
-    return stat?.isFile() && realpathSync.native(file) === file
-      ? [stat.dev, stat.ino, stat.size, stat.mtimeNs, stat.ctimeNs].join(':')
-      : null;
+    return stat?.isFile() && realpathSync.native(file) === file ? identityOf(stat) : null;
   } catch {
     return null;
+  }
+}
+
+/** Audio cleanup owns the destination from exclusive creation, even if its pathname is replaced while I/O awaits. */
+async function copyOwnedAudio(
+  source: string,
+  destination: string,
+  accepted: string,
+  current: () => boolean,
+): Promise<void> {
+  let input: FileHandle | undefined, output: FileHandle | undefined, owned: BigIntStats | undefined;
+  let failure: unknown;
+  try {
+    input = await open(source, 'r');
+    const before = await input.stat({ bigint: true });
+    if (!before.isFile() || identityOf(before) !== accepted || before.size > BigInt(Number.MAX_SAFE_INTEGER))
+      throw new Error('The source audio changed.');
+    output = await open(destination, 'wx');
+    owned = await output.stat({ bigint: true });
+    const buffer = Buffer.allocUnsafe(1024 * 1024);
+    let remaining = Number(before.size);
+    while (remaining > 0) {
+      const { bytesRead } = await input.read(buffer, 0, Math.min(buffer.length, remaining), null);
+      if (bytesRead === 0) throw new Error('The source audio ended before its accepted length.');
+      for (let written = 0; written < bytesRead;) {
+        const { bytesWritten } = await output.write(buffer, written, bytesRead - written, null);
+        if (bytesWritten === 0) throw new Error('The audio copy could not be written.');
+        written += bytesWritten;
+      }
+      remaining -= bytesRead;
+    }
+    if (identityOf(await input.stat({ bigint: true })) !== accepted)
+      throw new Error('The source audio changed while it was copied.');
+  } catch (error) {
+    failure = error;
+  } finally {
+    const closed = await Promise.allSettled([input?.close(), output?.close()]);
+    for (const result of closed)
+      if (result.status === 'rejected' && failure === undefined) failure = result.reason as unknown;
+  }
+  const ours = () => {
+    const now = lstatSync(destination, { bigint: true, throwIfNoEntry: false });
+    return owned !== undefined && now?.isFile() === true && now.dev === owned.dev && now.ino === owned.ino;
+  };
+  try {
+    if (failure === undefined && (!current() || !ours()))
+      failure = new Error('The audio export changed before it completed.');
+  } catch (error) {
+    failure = error;
+  }
+  if (failure !== undefined) {
+    try {
+      if (ours()) await rm(destination, { force: true });
+    } catch {
+      /* A held owned part is left in place. */
+    }
+    throw failure instanceof Error ? failure : new Error('The audio export failed.');
   }
 }
 
@@ -74,18 +136,21 @@ export async function exportMediaFile(deps: ExportFileDeps, mediaId: string): Pr
   if (!current()) return { ok: false, message: gone };
   const chosen = withExtension(picked, extension);
   const dest = join(dirname(chosen), freeFileName(dirname(chosen), basename(chosen)));
+  if (audio) {
+    try {
+      await copyOwnedAudio(video.path, dest, identity ?? '', current);
+      return { ok: true, path: dest };
+    } catch {
+      return FAILED;
+    }
+  }
   try {
     await copyFile(video.path, dest, constants.COPYFILE_EXCL);
-    if (audio && !current()) throw new Error('The source audio changed while it was exported.');
     return { ok: true, path: dest };
   } catch (error) {
     // A file that came there meanwhile (EEXIST) is not ours to remove; only a part this copy made is.
     if ((error as NodeJS.ErrnoException).code !== 'EEXIST')
       await rm(dest, { force: true }).catch(() => undefined);
-    return {
-      ok: false,
-      message:
-        'Drashti could not export it there. Check the folder and its free space, then try Export… again.',
-    };
+    return FAILED;
   }
 }

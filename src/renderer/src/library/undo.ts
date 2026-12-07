@@ -24,6 +24,9 @@ export interface Removal {
   again?: boolean;
 }
 
+/** An expected temporary refusal: retain an again:true step without rejecting its ordinary UI action. */
+export const RETRY_UNDO = Symbol('retry Undo');
+
 interface UndoStep extends Removal {
   /** Pro changes stay in history but are never offered or consumed by Simple Mode. */
   mode: OperatorMode;
@@ -110,17 +113,24 @@ export async function undoRemoval(mode: OperatorMode = useMode.getState().mode ?
   const stack = useUndo.getState().stack;
   const before = new Set(stack.slice(0, stack.indexOf(last)));
   useUndo.setState((s) => ({ stack: s.stack.filter((step) => step !== last) }));
-  let back: unknown;
-  try {
-    back = await last.restore();
-  } catch (error) {
-    // Refused (a full drive, the library busy): back where it was, after the steps that came before it.
+  const retain = () => {
     if (last.again === true)
       useUndo.setState((s) => {
         const at = s.stack.findLastIndex((step) => before.has(step)) + 1;
         return { stack: [...s.stack.slice(0, at), last, ...s.stack.slice(at)].slice(-KEEP) };
       });
+  };
+  let back: unknown;
+  try {
+    back = await last.restore();
+  } catch (error) {
+    // Refused (a full drive, the library busy): back where it was, after the steps that came before it.
+    retain();
     throw error;
+  }
+  if (back === RETRY_UNDO) {
+    retain();
+    return false;
   }
   if (back === false) return false;
   say(`Undone: ${last.text}`, mode);
