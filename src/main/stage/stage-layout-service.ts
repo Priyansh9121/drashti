@@ -1,7 +1,12 @@
 import { z } from 'zod';
 import { idSchema } from '../../shared/model-schema';
 import { MEDIA_ID_PATTERN } from '../../shared/media';
-import type { StageChoiceResult, StageLayout, StageLayoutResult } from '../../shared/stage-layouts';
+import type {
+  StageBackgroundMedia,
+  StageChoiceResult,
+  StageLayout,
+  StageLayoutResult,
+} from '../../shared/stage-layouts';
 import { stageLayoutDefinitionSchema, stageLayoutNameSchema } from '../../shared/stage-layouts';
 import type { StageLayoutRepo } from '../db/stage-layouts';
 
@@ -54,11 +59,14 @@ const GONE = 'That stage layout no longer exists.';
 
 export class StageLayoutService {
   private readonly undoBackgrounds = new Set<string>();
+  private readonly ownedBackgrounds = new Set<string>();
 
   constructor(private readonly deps: StageLayoutServiceDeps) {}
 
   list(): StageLayout[] {
-    return this.deps.repo.list();
+    const layouts = this.deps.repo.list();
+    for (const layout of layouts) this.own(layout.backgroundMedia);
+    return layouts;
   }
 
   /**
@@ -70,6 +78,8 @@ export class StageLayoutService {
     // Main calls this before MediaRemoval/TrimCleanup can start their first sweep.
     this.deps.settings.set(BACKGROUND_UNDO_SETTING, []);
     this.undoBackgrounds.clear();
+    this.ownedBackgrounds.clear();
+    this.list();
     if (this.deps.settings.get(CHOSEN_SETTING) === undefined) {
       const was = this.deps.lookLayoutId();
       const id = was !== null && this.deps.repo.get(was) ? was : null;
@@ -95,6 +105,7 @@ export class StageLayoutService {
     const id = this.chosenId();
     const layout = id === null ? null : this.deps.repo.get(id);
     const background = layout?.backgroundMedia;
+    this.own(background);
     if (!layout || !background || this.deps.repo.canUseBackground(background.mediaId, background.kind))
       return layout;
     // Keep the saved reference for relinking/Undo, but never put a missing/deleted file up again.
@@ -115,6 +126,35 @@ export class StageLayoutService {
     return { ok: true, chosenId: id.data };
   }
 
+  /** A committed, revalidated repair affects only layouts that actually name that file. No generic snapshot reset. */
+  mediaReady(mediaIds: readonly string[]): void {
+    const ready = new Set(mediaIds.filter((id) => MEDIA_ID_PATTERN.test(id)));
+    if (ready.size === 0) return;
+    const layouts = this.list();
+    if (!layouts.some((layout) => layout.backgroundMedia && ready.has(layout.backgroundMedia.mediaId)))
+      return;
+    this.deps.changed(layouts);
+    const chosen = layouts.find((layout) => layout.id === this.chosenId());
+    if (chosen?.backgroundMedia && ready.has(chosen.backgroundMedia.mediaId)) this.deps.show(this.chosen());
+  }
+
+  private own(background: StageBackgroundMedia | null | undefined): void {
+    if (background && MEDIA_ID_PATTERN.test(background.mediaId))
+      this.ownedBackgrounds.add(`${background.kind}:${background.mediaId}`);
+  }
+
+  private owned(background: StageBackgroundMedia): boolean {
+    return this.ownedBackgrounds.has(`${background.kind}:${background.mediaId}`);
+  }
+
+  private normalize(background: StageBackgroundMedia | undefined): StageBackgroundMedia | undefined {
+    if (!background || !this.owned(background)) return background;
+    return {
+      ...background,
+      mediaId: this.deps.repo.resolveOwnedBackground(background.mediaId, background.kind),
+    };
+  }
+
   private keep(id: string | null): void {
     this.deps.settings.set(CHOSEN_SETTING, { id });
   }
@@ -132,7 +172,7 @@ export class StageLayoutService {
   }
 
   private done(id: string): StageLayoutResult {
-    const layouts = this.deps.repo.list();
+    const layouts = this.list();
     this.deps.changed(layouts);
     return { ok: true, layouts, id };
   }
@@ -153,8 +193,10 @@ export class StageLayoutService {
         message:
           'A stage layout needs a name, a background colour, and up to 40 boxes, each on the stage canvas.',
       };
-    const { name, background, backgroundMedia, boxes } = input.data;
+    const { name, background, boxes } = input.data;
     const before = id.data === null ? null : this.deps.repo.get(id.data)?.backgroundMedia;
+    this.own(before);
+    const backgroundMedia = this.normalize(input.data.backgroundMedia);
     if (
       backgroundMedia &&
       !this.deps.repo.canUseBackground(backgroundMedia.mediaId, backgroundMedia.kind) &&
@@ -166,11 +208,13 @@ export class StageLayoutService {
       return { ok: false, message: 'Two boxes have the same id.' };
     if (id.data === null) {
       const made = this.deps.repo.create(name, definition);
+      this.own(backgroundMedia);
       this.deps.log(`Stage layouts: made one with ${boxes.length} box(es)`);
       return this.done(made);
     }
     if (before?.mediaId !== backgroundMedia?.mediaId) this.keepBackgroundForUndo(before?.mediaId);
     if (!this.deps.repo.save(id.data, name, definition)) return { ok: false, message: GONE };
+    this.own(backgroundMedia);
     this.redraw(id.data);
     return this.done(id.data);
   }
@@ -190,7 +234,9 @@ export class StageLayoutService {
     const id = idSchema.safeParse(rawId);
     if (!id.success) return { ok: false, message: GONE };
     const wasChosen = this.chosenId() === id.data;
-    this.keepBackgroundForUndo(this.deps.repo.get(id.data)?.backgroundMedia?.mediaId);
+    const before = this.deps.repo.get(id.data)?.backgroundMedia;
+    this.own(before);
+    this.keepBackgroundForUndo(before?.mediaId);
     if (!this.deps.repo.remove(id.data)) return { ok: false, message: GONE };
     this.deps.forgetInLooks?.(id.data);
     this.deps.log('Stage layouts: removed one');
@@ -209,15 +255,23 @@ export class StageLayoutService {
     const { layout, at, chosen } = parsed.data;
     if (new Set(layout.boxes.map((b) => b.id)).size !== layout.boxes.length)
       return { ok: false, message: 'Two boxes have the same id.' };
+    const backgroundMedia = this.normalize(layout.backgroundMedia);
+    if (
+      backgroundMedia &&
+      !this.owned(backgroundMedia) &&
+      !this.deps.repo.canUseBackground(backgroundMedia.mediaId, backgroundMedia.kind)
+    )
+      return { ok: false, message: 'Choose a picture or video in Media that can play and is not missing.' };
     const kept: StageLayout = {
       id: layout.id,
       name: layout.name,
       background: layout.background,
-      ...(layout.backgroundMedia ? { backgroundMedia: layout.backgroundMedia } : {}),
+      ...(backgroundMedia ? { backgroundMedia } : {}),
       boxes: layout.boxes,
     };
     if (!this.deps.repo.restore(kept, at))
       return { ok: false, message: 'That stage layout is there already.' };
+    this.own(backgroundMedia);
     this.deps.log('Stage layouts: put one back');
     if (chosen) {
       this.keep(kept.id);

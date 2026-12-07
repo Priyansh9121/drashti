@@ -2419,7 +2419,7 @@ export interface EventContract {
   [IPC.calendar.changed]: CalendarView;
   [IPC.output.context]: OutputContext;
   [IPC.output.identify]: { name: string; groupName: string; label?: string };
-  [IPC.output.mediaReady]: { mediaId: string };
+  [IPC.output.mediaReady]: { mediaId: string; kind?: 'repair' };
   [IPC.output.gpuRestarted]: { at: number };
   [IPC.output.pointed]: { clip: PointedClip | null };
   [IPC.output.testThrow]: Record<string, never>;

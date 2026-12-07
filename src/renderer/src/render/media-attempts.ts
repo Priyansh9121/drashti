@@ -5,21 +5,43 @@ import type { DrashtiBridge } from '../../../shared/bridge';
  * On a node (Session 13), a screen can ask for a picture or video before
  * its copy has arrived, and be told it is not there (Main could not be
  * reached, say). When the copy lands later, the node says so: each file's
- * count goes up, and whatever draws it loads it again. In Main's windows and
- * on phones nothing ever arrives late, and the count stays 0.
+ * count goes up, and whatever draws it loads it again. Main's verified repairs
+ * use a separate generation for failed-only recovery: they never change the
+ * legacy arrival key of a healthy audience decoder.
  */
 
 const useAttempts = create<Record<string, number>>(() => ({}));
 
+type ReadyListener = (mediaId: string, generation: number) => void;
+const readyListeners = new Set<ReadyListener>();
+const readyVersions = new Map<string, number>();
+
+/** The latest verified copy/repair generation for this file on this page, retained with its cache lifetime. */
+export function mediaReadyVersion(mediaId: string): number {
+  return readyVersions.get(mediaId) ?? 0;
+}
+
+/** Page services share the existing watcher; subscribing does not add another bridge listener. */
+export function subscribeMediaReady(listener: ReadyListener): () => void {
+  readyListeners.add(listener);
+  return () => {
+    readyListeners.delete(listener);
+  };
+}
+
 let watching = false;
 
-/** Follow the node's word that copies have landed (once per page; output windows only). */
+/** Follow verified node arrivals or Main repairs once per page, before its thumbnails start. */
 export function watchMediaReady(): void {
   if (watching) return;
   watching = true;
   const bridge = (globalThis as { drashti?: DrashtiBridge }).drashti;
-  bridge?.output.onMediaReady((mediaId) => {
-    useAttempts.setState((s) => ({ [mediaId]: (s[mediaId] ?? 0) + 1 }));
+  bridge?.output.onMediaReady((mediaId, kind) => {
+    const generation = mediaReadyVersion(mediaId) + 1;
+    readyVersions.set(mediaId, generation);
+    // Default/Node arrivals retain their exact old counter; Main repairs leave healthy legacy players alone.
+    if (kind !== 'repair') useAttempts.setState((s) => ({ [mediaId]: (s[mediaId] ?? 0) + 1 }));
+    for (const listener of [...readyListeners]) listener(mediaId, generation);
   });
 }
 

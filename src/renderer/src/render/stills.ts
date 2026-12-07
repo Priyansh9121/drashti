@@ -1,5 +1,6 @@
 import { useSyncExternalStore } from 'react';
 import { mediaUrl, STILL_WIDTH } from '../../../shared/media';
+import { mediaReadyVersion, subscribeMediaReady } from './media-attempts';
 
 /*
  * Still frames for video thumbnails: thumbnails never play video. The main
@@ -21,6 +22,8 @@ const listeners = new Set<() => void>();
 const queue: string[] = [];
 /** Videos a still was asked for while Drashti runs (made, being made, or failed). */
 const asked = new Set<string>();
+/** Verification already known when each requested draw actually began, including failures no thumbnail now shows. */
+const issued = new Map<string, number>();
 let busy = false;
 let made = 0;
 
@@ -98,7 +101,7 @@ function abortable<T>(work: Promise<T>, signal: AbortSignal): Promise<T> {
 }
 
 /** One frame of the video (a tenth of the way in, at most 2 s: the first frame is often black), as a JPEG. */
-async function drawStill(mediaId: string, signal: AbortSignal): Promise<Uint8Array> {
+async function drawStill(mediaId: string, signal: AbortSignal, attempt: number): Promise<Uint8Array> {
   signal.throwIfAborted();
   const v = document.createElement('video');
   // CORS, so the canvas can be read back (the media scheme allows it for Drashti's pages).
@@ -106,7 +109,7 @@ async function drawStill(mediaId: string, signal: AbortSignal): Promise<Uint8Arr
   v.muted = true;
   v.preload = 'auto';
   try {
-    v.src = mediaUrl(mediaId);
+    v.src = mediaUrl(mediaId, attempt);
     await once(v, 'loadedmetadata', signal);
     const at = Number.isFinite(v.duration) ? Math.min(v.duration * 0.1, 2) : 0;
     if (at > 0.01) {
@@ -137,12 +140,12 @@ async function drawStill(mediaId: string, signal: AbortSignal): Promise<Uint8Arr
   }
 }
 
-async function timedStill(mediaId: string): Promise<Uint8Array> {
+async function timedStill(mediaId: string, attempt: number): Promise<Uint8Array> {
   const controller = new AbortController();
   // eslint-disable-next-line no-restricted-syntax -- gives up on making a thumbnail's still frame: not a frame of the show
   const timer = setTimeout(() => controller.abort(new Error('timed out')), 20_000);
   try {
-    return await drawStill(mediaId, controller.signal);
+    return await drawStill(mediaId, controller.signal, attempt);
   } finally {
     clearTimeout(timer);
   }
@@ -152,13 +155,17 @@ async function drain(): Promise<void> {
   if (busy) return;
   busy = true;
   for (let mediaId = queue.shift(); mediaId !== undefined; mediaId = queue.shift()) {
+    const generation = mediaReadyVersion(mediaId);
+    issued.set(mediaId, generation);
     try {
-      const jpeg = await timedStill(mediaId);
+      const jpeg = await timedStill(mediaId, generation);
       const saved = await window.drashti.media.saveStill(mediaId, jpeg);
       set(mediaId, saved.ok ? { version: ++made, failed: false } : { version: 0, failed: true });
     } catch {
       set(mediaId, { version: 0, failed: true });
     }
+    // A repair may have arrived while this old draw/save was pending and while its thumbnail was unmounted.
+    retryStillAfterRepair(mediaId);
   }
   busy = false;
 }
@@ -178,3 +185,16 @@ export function retryFailedStill(mediaId: string): void {
   set(mediaId, IDLE);
   requestStill(mediaId);
 }
+
+/** A verified repair can be spent once only after an older issued draw failed. Manual Node NEXT retry stays separate. */
+export function retryStillAfterRepair(mediaId: string): void {
+  if (states.get(mediaId)?.failed !== true) return;
+  const atIssue = issued.get(mediaId);
+  if (atIssue === undefined || mediaReadyVersion(mediaId) <= atIssue) return;
+  retryFailedStill(mediaId);
+}
+
+// This service lives for the page, like the queue/cache and the one bridge watcher, even with no thumbnail mounted.
+subscribeMediaReady((mediaId) => {
+  retryStillAfterRepair(mediaId);
+});

@@ -1,6 +1,7 @@
 import type { ImportProgress, ImportRunSummary } from '../../shared/import';
 import { emptyTotals, NO_COUNTS } from '../../shared/import';
 import { moveMedia } from '../convert/relink';
+import { recordMediaRepoint } from '../library/media-repoints';
 import type { Db } from '../db/database';
 import { addToTotals, ImportRepo, type NewImportItem } from '../db/imports';
 import type { MediaStore } from './media-store';
@@ -23,7 +24,10 @@ import { scanPaths } from './scan';
  * deleted after this).
  */
 export function repointMedia(db: Db, fromId: string, toId: string): void {
-  moveMedia(db, fromId, toId);
+  db.transaction(() => {
+    recordMediaRepoint(db, fromId, toId);
+    moveMedia(db, fromId, toId);
+  })();
 }
 
 export interface RelinkContext {
@@ -41,6 +45,8 @@ export interface RelinkContext {
    * import gave it, so what is up playing that one moves to them.
    */
   onMarked?: (mediaIds: string[]) => void;
+  /** Only after the Find write has committed. */
+  onRecovered?: (mediaIds: string[]) => void;
 }
 
 export async function runRelink(ctx: RelinkContext): Promise<ImportRunSummary> {
@@ -106,6 +112,8 @@ export async function runRelink(ctx: RelinkContext): Promise<ImportRunSummary> {
           issues: [result.issue],
         });
       } else {
+        // fillMissing has returned from its transaction; never send an uncommitted repair.
+        if (result.recovered && !ctx.db.inTransaction) ctx.onRecovered?.([result.mediaId]);
         if (result.pointsTaken) ctx.onMarked?.([result.mediaId]);
         record({
           sourcePath: found.path,

@@ -147,6 +147,8 @@ export interface PipelineContext {
    * (Session 54), by media id: what is up playing them moves to them at once, as for points saved while it plays.
    */
   onMarked?: (mediaIds: string[]) => void;
+  /** Existing files recovered by successfully committed item writes, never rolled-back results. */
+  onRecovered?: (mediaIds: string[]) => void;
   isCancelled?: () => boolean;
   /** Says when the run is cancelled, to stop work in the middle of a file (Keynote or PowerPoint saving one). */
   signal?: AbortSignal;
@@ -639,6 +641,7 @@ export async function runImport(ctx: PipelineContext): Promise<ImportRunSummary>
     const ids: string[] = [];
     const issues: ImportIssue[] = [];
     const marked: string[] = [];
+    const recovered: string[] = [];
     /** Files that had other points, given this import's (Session 55, Q20), by name. */
     const replaced: string[] = [];
     /**
@@ -664,6 +667,7 @@ export async function runImport(ctx: PipelineContext): Promise<ImportRunSummary>
       if (s.staged) {
         const stored = ctx.media.addStaged(s.staged, source);
         ids.push(stored.mediaId);
+        if (stored.recovered) recovered.push(stored.mediaId);
         takePoints(stored.mediaId, stored.name, s.ref.markers);
         // What cannot play: converted by itself (Session 50), or offered for Convert.
         issues.push(...playIssues(s.staged.name, stored));
@@ -712,7 +716,7 @@ export async function runImport(ctx: PipelineContext): Promise<ImportRunSummary>
         fix: null,
       });
     }
-    return { ids, issues, count: ids.length, marked };
+    return { ids, issues, count: ids.length, marked, recovered };
   };
   /** Files given points (storeMedia's `marked`), told once their group is committed (Session 54). */
   const told = (marked: readonly string[]) => {
@@ -967,10 +971,17 @@ export async function runImport(ctx: PipelineContext): Promise<ImportRunSummary>
         if (!phase || !('early' in phase)) imports.addItem(ctx.runId, at, item);
         time('write', started);
         // Its content's revision as written, before anyone is told of it (an edit after it is the operator's).
-        return { item, wrote, marked: media.marked, rev: revisionOf(wrote.presentationId) };
+        return {
+          item,
+          wrote,
+          marked: media.marked,
+          recovered: media.recovered,
+          rev: revisionOf(wrote.presentationId),
+        };
       },
       {
-        committed: ({ item, wrote, marked }) => {
+        committed: ({ item, wrote, marked, recovered }) => {
+          if (recovered.length > 0) ctx.onRecovered?.(recovered);
           if (!phase || !('early' in phase)) addToTotals(totals, item);
           if (ctx.options.automatic) told(marked);
           tellWrote(wrote);
@@ -1814,10 +1825,11 @@ export async function runImport(ctx: PipelineContext): Promise<ImportRunSummary>
         };
         imports.addItem(ctx.runId, at, item);
         time('write', started);
-        return { item, marked: media.marked };
+        return { item, marked: media.marked, recovered: media.recovered };
       },
       {
-        committed: ({ item, marked }) => {
+        committed: ({ item, marked, recovered }) => {
+          if (recovered.length > 0) ctx.onRecovered?.(recovered);
           addToTotals(totals, item);
           told(marked);
         },
@@ -1981,10 +1993,11 @@ export async function runImport(ctx: PipelineContext): Promise<ImportRunSummary>
           issues: playIssues(basename(file.path), result),
         };
         imports.addItem(ctx.runId, at, item);
-        return item;
+        return { item, recovered: result.recovered ? [result.mediaId] : [] };
       },
       {
-        committed: (item) => {
+        committed: ({ item, recovered }) => {
+          if (recovered.length > 0) ctx.onRecovered?.(recovered);
           addToTotals(totals, item);
         },
         failed: (error) => {

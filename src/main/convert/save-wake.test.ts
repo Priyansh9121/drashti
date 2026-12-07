@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { initialEngineState } from '../../shared/engine/state';
 import type { StageLayout } from '../../shared/stage-layouts';
+import { newStageBox } from '../../shared/stage-layouts';
 import { conversionsLookAt, SaveWake } from './save-wake';
 
 /*
@@ -163,4 +164,25 @@ it('looks immediately for a stage-only video, while colour, pictures, Standard a
       },
     }),
   ).toBe(false);
+});
+
+it('looks immediately for a selected stage-only input box, while off, Standard, boxless and unselected layouts add no wake', () => {
+  const state = initialEngineState();
+  const layout: StageLayout = {
+    id: 'placeholder-input-stage',
+    name: 'Placeholder input stage',
+    background: '#123456',
+    boxes: [newStageBox('videoInput', 'placeholder-input-box')],
+  };
+  const input = {
+    inputId: 'placeholder-input',
+    name: 'Placeholder input',
+    device: 'Placeholder capture',
+    fit: 'fit',
+  } as const;
+  expect(conversionsLookAt({ ...state, stage: { layout, input } })).toBe(true);
+  expect(conversionsLookAt({ ...state, stage: { layout, input, off: true } })).toBe(false);
+  expect(conversionsLookAt({ ...state, stage: { layout: null, input } })).toBe(false);
+  expect(conversionsLookAt({ ...state, stage: { layout: { ...layout, boxes: [] }, input } })).toBe(false);
+  expect(conversionsLookAt({ ...state, stage: { layout } })).toBe(false);
 });

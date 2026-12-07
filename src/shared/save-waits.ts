@@ -2,6 +2,7 @@ import { stepTiming } from './deck-show';
 import { type Playing, playingNow } from './engine/playing';
 import { type EngineState, videoSeek } from './engine/state';
 import { playbackSpanMs } from './media';
+import { showsInput } from './stage-layouts';
 
 /*
  * What holds a save (alpha.22). The owner, 24 Nov 2026: "i am unable to save trimmed video, give proper option of save
@@ -142,6 +143,8 @@ export const SAVE_WAITS = {
   cued: 'Waiting: a video is cued',
   stageVideo:
     'Waiting: Stage is on with a video background. Use colour only in the stage layout, or turn Stage off.',
+  stageInput:
+    'Waiting: Stage is on with a selected video input in its layout. Remove the video input box, or turn Stage off.',
 } as const;
 
 export type SaveWait = (typeof SAVE_WAITS)[keyof typeof SAVE_WAITS];
@@ -151,6 +154,16 @@ export function stageVideoHolds(state: EngineState | null | undefined): boolean 
   return state?.stage?.off !== true && state?.stage?.layout?.backgroundMedia?.kind === 'video';
 }
 
+/** No reliable capture-presence facts here: a selected input in a custom on-stage videoInput box may be drawing. */
+export function stageInputHolds(state: EngineState | null | undefined): boolean {
+  return state?.stage?.off !== true && !!state?.stage?.input && showsInput(state.stage.layout);
+}
+
+/** Shared by ordinary preparation, saves and Main's immediate wake. */
+export function stageMediaHolds(state: EngineState | null | undefined): boolean {
+  return stageVideoHolds(state) || stageInputHolds(state);
+}
+
 /**
  * What plays on LIVE at `now` (the engine's clock), or the stage background chosen while Stage is on, that a save
  * waits for; null when none holds it.
@@ -158,7 +171,7 @@ export function stageVideoHolds(state: EngineState | null | undefined): boolean 
 export function playingHolds(
   state: EngineState | null | undefined,
   now: number,
-): 'video' | 'sound' | 'cued' | 'stageVideo' | null {
+): 'video' | 'sound' | 'cued' | 'stageVideo' | 'stageInput' | null {
   if (!state) return null;
   // A video started at Go's shared moment, or one going out in a crossfade (Cue, alpha.22): playing on the hall's
   // screens.
@@ -177,6 +190,7 @@ export function playingHolds(
   // hold while a stage video is chosen and Stage is on: local stage outputs/preview windows may be drawing its
   // silent loop even with nothing on the audience. Colour, a picture, Standard and Stage off add no hold.
   if (stageVideoHolds(state)) return 'stageVideo';
+  if (stageInputHolds(state)) return 'stageInput';
   return null;
 }
 
