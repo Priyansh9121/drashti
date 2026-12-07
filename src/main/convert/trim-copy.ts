@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { dirname, join } from 'node:path';
-import { trimmedTitle } from '../../shared/trim';
+import { trimmedTitle, type TrimMediaKind } from '../../shared/trim';
 import { safeName } from '../links/names';
 import type { ConvertService, CopyOptions } from './convert-service';
 import { convertArgs, hasAlpha, TARGET_EXT } from './plan';
@@ -8,6 +8,7 @@ import type { MediaInfo } from './plan';
 import { readInfo } from './read-info';
 
 export interface TrimCopyInput {
+  kind?: TrimMediaKind;
   path: string;
   name: string;
   info: MediaInfo;
@@ -22,6 +23,11 @@ export interface TrimCopyInput {
 type VideoTarget = 'mp4' | 'webm-alpha';
 
 const seconds = (ms: number): string => (ms / 1000).toFixed(Number.isInteger(ms) ? 3 : 6);
+
+/** 192k AAC with 50% headroom and a bounded container allowance, independent of source compression. */
+export function audioTrimEstimatedBytes(lengthMs: number): number {
+  return Math.ceil((lengthMs / 1000) * 24_000 * 1.5) + 1024 * 1024;
+}
 
 function trimCopyArgs(input: TrimCopyInput, target: VideoTarget, output: string, id: string): string[] {
   // Re-encode even if a whole-file conversion could copy the picture. Accurate input seeking
@@ -63,6 +69,24 @@ function trimCopyArgs(input: TrimCopyInput, target: VideoTarget, output: string,
 
 /** Queue a frame-exact part beside the managed original, with the same safeguards as conversion. */
 export function queueTrimCopy(conversions: Pick<ConvertService, 'saveCopy'>, input: TrimCopyInput) {
+  if (input.kind === 'audio') {
+    const dest = join(dirname(input.path), `${trimmedTitle(safeName(input.name, 'Audio'), 'audio')}.m4a`);
+    const id = randomUUID();
+    return conversions.saveCopy(input.path, dest, input.info, {
+      args: (temporary) => audioTrimArgs(input, temporary, id),
+      lengthMs: input.endMs - input.startMs,
+      mediaKind: 'audio',
+      temporaryExtension: 'm4a',
+      estimatedBytes: audioTrimEstimatedBytes(input.endMs - input.startMs),
+      validate: (info) => {
+        if (!info.audio || info.video || !info.durationMs) throw new Error('The trimmed copy has no audio.');
+      },
+      waitForPlaying: true,
+      strictPriority: true,
+      progress: input.progress,
+      waiting: input.waiting,
+    });
+  }
   const target = input.alpha === true || hasAlpha(input.info) ? 'webm-alpha' : 'mp4';
   // The name the row's Trim dialog says (shared/trim.ts), made safe on both systems first.
   const dest = join(
@@ -81,6 +105,32 @@ export function queueTrimCopy(conversions: Pick<ConvertService, 'saveCopy'>, inp
     waiting: input.waiting,
   };
   return conversions.saveCopy(input.path, dest, input.info, copy);
+}
+
+/** Decode the selected audio interval; AAC/M4A is a new copy, with no video-frame approximation. */
+export function audioTrimArgs(input: TrimCopyInput, output: string, id: string): string[] {
+  const args = convertArgs('m4a', input.path, output, { ...input.info, video: null });
+  const inputAt = args.indexOf('-i');
+  const encoding = args.slice(inputAt + 2, -1);
+  const faststart = encoding.indexOf('+faststart');
+  if (faststart !== -1) encoding[faststart] = '+faststart+use_metadata_tags';
+  else encoding.push('-movflags', '+faststart+use_metadata_tags');
+  return [
+    ...args.slice(0, inputAt),
+    '-nostdin',
+    '-ss',
+    seconds(input.startMs),
+    '-i',
+    input.path,
+    '-t',
+    seconds(input.endMs - input.startMs),
+    ...encoding,
+    '-metadata',
+    `drashti_trim_id=${id}`,
+    '-f',
+    'mp4',
+    output,
+  ];
 }
 
 /** FFmpeg's native VP8 and VP9 decoders report alpha separately from their pixel format. */

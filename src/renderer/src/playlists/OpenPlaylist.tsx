@@ -260,7 +260,7 @@ function RowNumber({ number }: { number: number | null }) {
 }
 
 /** An item's card: its picture, its name, what it is and its length or slide count (Session 26a). */
-function ItemBody({
+export function ItemBody({
   item,
   live,
   number = null,
@@ -335,7 +335,9 @@ function ItemBody({
             : ''}
         </span>
         {item.kind === 'presentation' && <PresentationPreparing presentationId={item.presentationId} />}
-        {item.kind === 'media' && item.media === 'video' && <TrimPreparing itemId={item.id} />}
+        {item.kind === 'media' && (item.media === 'video' || item.media === 'audio') && (
+          <TrimPreparing itemId={item.id} />
+        )}
         {item.kind === 'presentation' &&
           (item.presentationName === null ? (
             <span className="text-xs text-warning-fg">Removed from the library</span>

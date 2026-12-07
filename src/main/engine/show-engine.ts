@@ -45,6 +45,7 @@ import {
   type SlideLayer,
   UPCOMING_ITEMS,
   backgroundItemId,
+  audioItemId,
   type UpcomingItem,
   type UpNext,
   type VideoClips,
@@ -1111,12 +1112,12 @@ export class ShowEngine {
       const above = over
         ? (({ clip: _c, marks: _m, ...rest }) => ({
             ...rest,
-            ...this.libraryOf(rest.mediaId, rest.durationMs),
+            ...this.libraryOf(rest.mediaId, rest.durationMs, audioItemId(rest)),
           }))(over)
         : null;
       const audio = {
         ...played,
-        ...this.libraryOf(played.mediaId, played.durationMs),
+        ...this.libraryOf(played.mediaId, played.durationMs, audioItemId(played)),
         ...(above ? { over: above } : {}),
       };
       actions.push({ type: 'audio/set', audio });
@@ -2181,7 +2182,7 @@ export class ShowEngine {
           {
             type: 'audio/set',
             audio: keepingOver(
-              this.audioLayer({ id: mediaId, title: label, mediaId, volume: 1, loop: false }, again),
+              this.audioLayer({ id: mediaId, title: label, mediaId, volume: 1, loop: false }, again, item.id),
               up,
             ),
           },
@@ -2462,7 +2463,7 @@ export class ShowEngine {
       return { ...this.state, layers: { ...layers, background: withPoints(bg, points) } };
     }
     if (ref.layer === 'audio' && layers.audio) {
-      const audio = withPoints(layers.audio, this.clipOf(mediaId));
+      const audio = withPoints(layers.audio, this.clipOf(mediaId, audioItemId(layers.audio)));
       return { ...this.state, layers: { ...layers, audio } };
     }
     if (ref.layer === 'slide' && layers.slide)
@@ -2553,9 +2554,12 @@ export class ShowEngine {
       });
     const audio = this.state.layers.audio;
     if (audio && (audio.mediaId === mediaId || audio.over?.mediaId === mediaId)) {
-      const points = this.clipOf(mediaId);
-      const next = audio.mediaId === mediaId ? withPoints(audio, points) : audio;
-      const over = audio.over?.mediaId === mediaId ? withPoints(audio.over, points) : audio.over;
+      const next =
+        audio.mediaId === mediaId ? withPoints(audio, this.clipOf(mediaId, audioItemId(audio))) : audio;
+      const over =
+        audio.over?.mediaId === mediaId
+          ? withPoints(audio.over, this.clipOf(mediaId, audioItemId(audio.over)))
+          : audio.over;
       actions.push({ type: 'audio/set', audio: over === audio.over ? next : { ...next, over } });
     }
     const slide = this.state.layers.slide;
@@ -2624,6 +2628,7 @@ export class ShowEngine {
       loop: false,
       startedAt,
       music,
+      sourceItemId: null,
       ...this.lengthOf(track?.mediaId ?? null),
       ...this.pointsFor(track?.mediaId ?? null, 'audio'),
     };
@@ -2718,15 +2723,16 @@ export class ShowEngine {
   }
 
   /** The audio layer for a choice: as with backgrounds, the file already playing carries on. */
-  private audioLayer(choice: AudioChoice, again = false): AudioLayer {
+  private audioLayer(choice: AudioChoice, again = false, itemId?: string): AudioLayer {
     const current = this.state.layers.audio;
     // `again`: the same file starts again from its start point (Session 55: a finished sound's row clicked).
     const same = !again && choice.mediaId !== null && current?.mediaId === choice.mediaId;
     return {
       ...choice,
+      sourceItemId: itemId ?? null,
       startedAt: same ? current.startedAt : this.now(),
       ...this.lengthOf(choice.mediaId),
-      ...this.pointsFor(choice.mediaId, 'audio', same ? current.startedAt : undefined),
+      ...this.pointsFor(choice.mediaId, 'audio', same ? current.startedAt : undefined, itemId),
       // The same file carrying on keeps a jump it made.
       ...(same && current.seek ? { seek: current.seek } : {}),
     };
@@ -2982,7 +2988,8 @@ export class ShowEngine {
       ...points,
     });
     if (!audio) return null;
-    return { type: 'audio/set', audio: under ? { ...under, over: audio } : audio };
+    const unowned = { ...audio, sourceItemId: null };
+    return { type: 'audio/set', audio: under ? { ...under, over: unowned } : unowned };
   }
 
   /**
@@ -2999,6 +3006,7 @@ export class ShowEngine {
     const same = choice.mediaId !== null && was?.mediaId === choice.mediaId;
     const over: AudioLayer = {
       ...choice,
+      sourceItemId: null,
       startedAt: same ? was.startedAt : this.now(),
       ...this.lengthOf(choice.mediaId),
       ...this.pointsFor(choice.mediaId, 'over', same ? was.startedAt : undefined),

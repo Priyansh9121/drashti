@@ -918,6 +918,7 @@ export interface DrashtiBridge {
     applyRowTrim(itemId: string, request: RowTrimRequest): Promise<RowTrimResult>;
     resetRowTrim(itemId: string, mediaId: string): Promise<RowTrimResult>;
     stopRowTrim(itemId: string, mediaId: string): Promise<RowTrimResult>;
+    undoRowTrim(itemId: string, undoId: string): Promise<RowTrimResult>;
     preparingTrims(): Promise<string[]>;
     onPreparingTrims(listener: (itemIds: string[]) => void): () => void;
     /** How each row's cut stands (alpha.22): why it waits, or how far it is. */

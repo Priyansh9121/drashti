@@ -238,6 +238,10 @@ export type FitResult = { ok: true; copy: string | null } | { ok: false; message
  * while on air or recording, keeping 2 GB free).
  */
 export interface CopyOptions {
+  /** The actual stream this copy must contain; existing video preparation retains its default. */
+  mediaKind?: 'video' | 'audio';
+  /** Only the managed audio Trim path needs an audio suffix; never an arbitrary path. */
+  temporaryExtension?: 'm4a';
   /** FFmpeg's arguments, writing to `tmp`. */
   args(tmp: string): string[];
   /** How long the part saved lasts, for its progress. */
@@ -1191,9 +1195,15 @@ export class ConvertService {
   }
 
   /** Reserve the estimated output size, with 50% headroom for a part with a higher bitrate. */
-  trimSpaceProblem(source: string, out: string, durationMs: number | null, lengthMs: number): string | null {
+  trimSpaceProblem(
+    source: string,
+    out: string,
+    durationMs: number | null,
+    lengthMs: number,
+    estimatedBytes?: number,
+  ): string | null {
     const fraction = durationMs !== null && durationMs > 0 ? Math.min(1, (lengthMs / durationMs) * 1.5) : 1;
-    return this.fileSpaceProblem(source, out, fraction, 'save it');
+    return this.fileSpaceProblem(source, out, fraction, 'save it', estimatedBytes);
   }
 
   private fileSpaceProblem(
@@ -1201,9 +1211,10 @@ export class ConvertService {
     out: string,
     fraction: number,
     action: 'save it' | 'import it',
+    estimatedBytes?: number,
   ): string | null {
     const size = statSync(source, { throwIfNoEntry: false })?.size ?? 0;
-    const estimate = Math.ceil(size * fraction);
+    const estimate = estimatedBytes ?? Math.ceil(size * fraction);
     const free = this.deps.freeBytes(out);
     const needsSpace = free - estimate < KEEP_FREE_BYTES;
     if (!needsSpace) return null;
@@ -1301,7 +1312,9 @@ export class ConvertService {
         : job.copy?.kind === 'proxy'
           ? 'made into a lighter playing copy'
           : saving
-            ? 'saved as an MP4'
+            ? job.copy?.mediaKind === 'audio'
+              ? 'saved as M4A'
+              : 'saved as an MP4'
             : `made ${height}p`;
     const done = (result: FitResult) => {
       this.runningFile = null;
@@ -1326,7 +1339,9 @@ export class ConvertService {
     const space =
       job.copy?.estimatedBytes !== undefined
         ? this.deps.freeBytes(out) - job.copy.estimatedBytes < KEEP_FREE_BYTES
-          ? 'There is not enough free space to prepare this video while keeping 2 GB free. Free up some space, then try again.'
+          ? job.copy.mediaKind === 'audio'
+            ? 'There is not enough free space to prepare this audio while keeping 2 GB free. Free up some space, then try again.'
+            : 'There is not enough free space to prepare this video while keeping 2 GB free. Free up some space, then try again.'
           : null
         : job.copy
           ? this.trimSpaceProblem(job.source, out, job.info.durationMs, job.copy.lengthMs)
@@ -1335,7 +1350,7 @@ export class ConvertService {
       done({ ok: false, message: space });
       return;
     }
-    const tmp = join(out, `.${job.id}.mp4`);
+    const tmp = join(out, `.${job.id}.${job.copy?.temporaryExtension ?? 'mp4'}`);
     let lengthMs = job.copy ? job.copy.lengthMs : job.info.durationMs;
     const running: RunningFile = { job, child: null, tmp, stop: null, limitMs: this.workMs(lengthMs) };
     this.runningFile = running;
@@ -1350,14 +1365,23 @@ export class ConvertService {
         this.watch();
         return;
       }
-      if (stopped || probe.priorityFailed || probe.timedOut || !info.video) {
+      if (
+        stopped ||
+        probe.priorityFailed ||
+        probe.timedOut ||
+        (job.copy.mediaKind === 'audio'
+          ? !info.audio || (info.video !== null && !info.video.still)
+          : !info.video)
+      ) {
         done({
           ok: false,
           message: probe.priorityFailed
             ? 'Drashti could not lower the preparation priority. Check this computer’s permissions, then try again.'
             : stopped
               ? 'Stopped.'
-              : 'Drashti could not read this video. Check the file, then try again.',
+              : job.copy.mediaKind === 'audio'
+                ? 'Drashti could not read this audio. Check the file, then try again.'
+                : 'Drashti could not read this video. Check the file, then try again.',
           ...(stopped ? { stopped: true } : {}),
         });
         return;
@@ -1534,7 +1558,9 @@ export class ConvertService {
               : job.copy?.kind
                 ? 'Drashti could not prepare this video. Check its file and choices, then try again.'
                 : saving
-                  ? 'FFmpeg could not save it as an MP4.'
+                  ? job.copy?.mediaKind === 'audio'
+                    ? 'FFmpeg could not save it as M4A.'
+                    : 'FFmpeg could not save it as an MP4.'
                   : `FFmpeg could not make it ${height}p.`,
       });
       return;
@@ -1542,7 +1568,12 @@ export class ConvertService {
     if (job.copy?.validate) {
       const probe = await this.preparationInfo(ffmpeg, tmp, running);
       const stopped = this.pauseForActivity(running, job.waitForShow);
-      if (stopped || probe.priorityFailed || probe.timedOut || !probe.info.video) {
+      if (
+        stopped ||
+        probe.priorityFailed ||
+        probe.timedOut ||
+        (job.copy.mediaKind === 'audio' ? !probe.info.audio || probe.info.video !== null : !probe.info.video)
+      ) {
         removeQuietly(tmp);
         if (stopped === 'wait') {
           this.runningFile = null;
@@ -1554,7 +1585,9 @@ export class ConvertService {
           ok: false,
           message: stopped
             ? 'Stopped.'
-            : 'The prepared video could not be checked. Check its file and this computer’s permissions, then try again.',
+            : job.copy.mediaKind === 'audio'
+              ? 'The prepared audio could not be checked. Check its file and this computer’s permissions, then try again.'
+              : 'The prepared video could not be checked. Check its file and this computer’s permissions, then try again.',
           ...(stopped ? { stopped: true } : {}),
         });
         return;
@@ -1571,7 +1604,9 @@ export class ConvertService {
         done({
           ok: false,
           message:
-            'The prepared video did not pass its checks. Check the source and choices, then try again.',
+            job.copy.mediaKind === 'audio'
+              ? 'The prepared audio did not pass its checks. Check the source and choices, then try again.'
+              : 'The prepared video did not pass its checks. Check the source and choices, then try again.',
         });
         return;
       }
