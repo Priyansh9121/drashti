@@ -1,5 +1,6 @@
 import {
   linkSync,
+  lstatSync,
   mkdirSync,
   mkdtempSync,
   readFileSync,
@@ -113,7 +114,7 @@ describe('MP3 postprocessing and publication', () => {
     expect(failed(t.heard)).toBe(false);
   });
 
-  it('holds the postprocessor run without publication, then resumes and publishes once after close', async () => {
+  it('holds a download part without publication, then resumes and publishes once after close', async () => {
     const t = setup();
     // Download-part-only holds can resume; an MP3 from a killed encode has not proved completion.
     writeFileSync(join(t.workDir, 'download.m4a.part'), 'partial download');
@@ -148,21 +149,32 @@ describe('MP3 postprocessing and publication', () => {
     expect(readFileSync(t.file, 'utf8')).toBe('incomplete encoded sound');
   });
 
-  it.each(['edited', 'replaced', 'empty', 'directory', 'hardlink'] as const)(
+  it.each(['edited', 'ctime-only', 'replaced', 'empty', 'directory', 'hardlink'] as const)(
     'refuses a final MP3 %s while caption processing waits, without touching its replacement',
     async (change) => {
       const t = setup(true);
       const original = 'completed original MP3';
       writeFileSync(t.file, original);
+      if (change === 'ctime-only') utimesSync(t.file, 10_000, 10_000);
+      const before = lstatSync(t.file, { bigint: true });
       t.runs[0]?.close(0);
       await Promise.resolve();
       expect(t.runs).toHaveLength(2);
       expect(completed(t.heard)).toBe(false);
       const outside = join(t.root, 'operator.mp3');
       writeFileSync(outside, 'operator sound');
-      if (change === 'edited') {
+      if (change === 'edited' || change === 'ctime-only') {
+        if (change === 'ctime-only') await new Promise((resolve) => setTimeout(resolve, 5));
         writeFileSync(t.file, 'x'.repeat(original.length));
-        utimesSync(t.file, new Date(1_000), new Date(2_000));
+        utimesSync(t.file, 10_000, change === 'ctime-only' ? 10_000 : 2);
+        if (change === 'ctime-only') {
+          const after = lstatSync(t.file, { bigint: true });
+          expect(after.dev).toBe(before.dev);
+          expect(after.ino).toBe(before.ino);
+          expect(after.size).toBe(before.size);
+          expect(after.mtimeNs).toBe(before.mtimeNs);
+          expect(after.ctimeNs).not.toBe(before.ctimeNs);
+        }
       } else {
         renameSync(t.file, join(t.workDir, 'accepted-original.mp3'));
         if (change === 'replaced') writeFileSync(t.file, original);
