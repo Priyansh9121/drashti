@@ -245,4 +245,36 @@ describe('media recovery announces only committed publication', () => {
       t.close();
     }
   });
+
+  it('does not relabel the first new publication as repair when its staged object is used again', async () => {
+    const t = await setup();
+    try {
+      const file = join(t.dir, 'Placeholder new.png');
+      writeFileSync(file, 'Placeholder unique new bytes');
+      const staged = await t.media.stage(file);
+      if (!staged.ok) throw new Error(staged.issue.message);
+      const first = t.media.addStaged(staged.staged, { kind: 'media', path: file });
+      const second = t.media.addStaged(staged.staged, { kind: 'media', path: file });
+      expect(first.recovered).toBeUndefined();
+      expect(second.mediaId).toBe(first.mediaId);
+      expect(second.recovered).toBeUndefined();
+    } finally { t.close(); }
+  });
+
+  it('does not relabel a new row when the unpublished duplicate stage saves before its publisher', async () => {
+    const t = await setup();
+    try {
+      const file = join(t.dir, 'Placeholder reordered.png');
+      writeFileSync(file, 'Placeholder unique reordered bytes');
+      const publisher = await t.media.stage(file);
+      const duplicate = await t.media.stage(file);
+      if (!publisher.ok || !duplicate.ok) throw new Error('The generated stages did not open.');
+      const first = t.media.addStaged(duplicate.staged, { kind: 'media', path: file });
+      const second = t.media.addStaged(publisher.staged, { kind: 'media', path: file });
+      expect(first.recovered).toBeUndefined();
+      expect(second.mediaId).toBe(first.mediaId);
+      expect(second.recovered).toBeUndefined();
+    } finally { t.close(); }
+  });
+
 });
