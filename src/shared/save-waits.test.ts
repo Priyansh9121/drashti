@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { EngineState, Layers, SlideLayer } from './engine/state';
 import type { StageLayout } from './stage-layouts';
+import { newStageBox } from './stage-layouts';
 import { initialEngineState, nothingUp } from './engine/state';
 import { END_SETTLE_MS, playingHolds, SAVE_WAITS, saveWaitEndsAt, saveWaitsFor } from './save-waits';
 
@@ -35,6 +36,57 @@ const stillSlide = (elements: unknown[] = []) =>
   }) as unknown as SlideLayer;
 
 describe('what holds a save', () => {
+  it('holds a selected input only when the custom stage layout draws its video input box, with a truthful release action', () => {
+    const layout: StageLayout = {
+      id: 'placeholder-input-stage',
+      name: 'Placeholder input stage',
+      background: '#123456',
+      boxes: [newStageBox('videoInput', 'placeholder-input-box')],
+    };
+    const input = {
+      inputId: 'placeholder-input',
+      name: 'Placeholder input',
+      device: 'Placeholder capture',
+      fit: 'fit',
+    } as const;
+    const stage = { layout, input };
+    const state = withLayers({}, { stage });
+    expect(playingHolds(state, NOW)).toBe('stageInput');
+    expect(saveWaitsFor(state, OFF, NOW)).toBe(
+      'Waiting: Stage is on with a selected video input in its layout. Remove the video input box, or turn Stage off.',
+    );
+    expect(saveWaitEndsAt(state, NOW)).toBeNull();
+    expect(saveWaitsFor({ ...state, stage: { layout, input, off: true } }, OFF, NOW)).toBeNull();
+    expect(saveWaitsFor({ ...state, stage: { layout: null, input } }, OFF, NOW)).toBeNull();
+    expect(
+      saveWaitsFor({ ...state, stage: { layout: { ...layout, boxes: [] }, input } }, OFF, NOW),
+    ).toBeNull();
+    expect(saveWaitsFor({ ...state, stage: { layout } }, OFF, NOW)).toBeNull();
+    expect(saveWaitsFor(state, { onAir: true, recording: false }, NOW)).toBe(SAVE_WAITS.air);
+    expect(saveWaitsFor(state, { onAir: false, recording: true }, NOW)).toBe(SAVE_WAITS.recording);
+    expect(saveWaitsFor(withLayers({ background: video() }, { stage }), OFF, NOW)).toBe(
+      SAVE_WAITS.video,
+    );
+    expect(saveWaitsFor({ ...state, videoCue: {} as never }, OFF, NOW)).toBe(SAVE_WAITS.cued);
+    expect(
+      saveWaitsFor(
+        {
+          ...state,
+          stage: {
+            layout: {
+              ...layout,
+              backgroundMedia: { mediaId: 'placeholder-stage-loop', kind: 'video', fit: 'fit' },
+            },
+            input,
+          },
+        },
+        OFF,
+        NOW,
+      ),
+    ).toBe(SAVE_WAITS.stageVideo);
+    expect(nothingUp(state.layers)).toBe(true);
+  });
+
   it('holds for a chosen stage-only video with a clear release action, and releases for colour, a picture or Stage off', () => {
     const layout: StageLayout = {
       id: 'placeholder-stage',

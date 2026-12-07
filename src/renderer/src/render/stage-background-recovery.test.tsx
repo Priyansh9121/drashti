@@ -1,0 +1,236 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { isValidElement, type ReactElement, type ReactNode } from 'react';
+import type { StageBackgroundMedia } from '../../../shared/stage-layouts';
+import { mediaUrl } from '../../../shared/media';
+
+type View = ReactElement<Record<string, unknown>>;
+interface Slot {
+  value?: unknown;
+  deps?: readonly unknown[];
+  cleanup?: unknown;
+}
+let current: Hooks;
+
+/** As the existing editor hook controls: render, commit refs, then clean/run passive effects. */
+class Hooks {
+  cursor = 0;
+  slots: Slot[] = [];
+  effects: (() => void)[] = [];
+  dirty = false;
+  slot(): Slot {
+    const slot = (this.slots[this.cursor] ??= {});
+    this.cursor++;
+    return slot;
+  }
+  render(draw: () => ReactNode): ReactNode {
+    current = this;
+    this.cursor = 0;
+    this.dirty = false;
+    return draw();
+  }
+  flush(): void {
+    for (const run of this.effects.splice(0)) run();
+  }
+  stop(): void {
+    for (const slot of this.slots) if (typeof slot.cleanup === 'function') (slot.cleanup as () => void)();
+    this.effects.length = 0;
+  }
+}
+
+vi.mock('react', async (original) => ({
+  ...(await original<object>()),
+  useState: (initial: unknown) => {
+    const hooks = current;
+    const slot = hooks.slot();
+    if (!('value' in slot))
+      slot.value = typeof initial === 'function' ? (initial as () => unknown)() : initial;
+    return [
+      slot.value,
+      (update: unknown) => {
+        const value =
+          typeof update === 'function' ? (update as (was: unknown) => unknown)(slot.value) : update;
+        if (!Object.is(value, slot.value)) {
+          slot.value = value;
+          hooks.dirty = true;
+        }
+      },
+    ];
+  },
+  useRef: (initial: unknown) => {
+    const slot = current.slot();
+    if (!('value' in slot)) slot.value = { current: initial };
+    return slot.value;
+  },
+  useEffect: (run: () => unknown, deps?: readonly unknown[]) => {
+    const hooks = current;
+    const slot = hooks.slot();
+    if (
+      deps &&
+      slot.deps &&
+      deps.length === slot.deps.length &&
+      deps.every((dep, i) => Object.is(dep, slot.deps?.[i]))
+    )
+      return;
+    slot.deps = deps;
+    hooks.effects.push(() => {
+      if (typeof slot.cleanup === 'function') (slot.cleanup as () => void)();
+      slot.cleanup = run();
+    });
+  },
+  useCallback: (callback: unknown) => callback,
+  useDebugValue: () => undefined,
+  useSyncExternalStore: (_subscribe: unknown, snapshot: () => unknown) => snapshot(),
+}));
+vi.mock('./media-urls', () => ({ useMediaUrl: () => mediaUrl }));
+vi.mock('./previews', () => ({ usePreviewsOnly: () => false, PreviewPicture: 'preview-picture' }));
+const playback = vi.hoisted(() => {
+  const starts: {
+    video: HTMLVideoElement;
+    options: { mediaId: string; attempt?: number; onFrame?: () => void; onError?: () => void };
+    dispose: ReturnType<typeof vi.fn>;
+  }[] = [];
+  return {
+    starts,
+    start: vi.fn((video: HTMLVideoElement, options: (typeof starts)[number]['options']) => {
+      const dispose = vi.fn();
+      starts.push({ video, options, dispose });
+      return dispose;
+    }),
+  };
+});
+vi.mock('./playback', () => ({ startPlayback: playback.start }));
+
+let Background: (props: { background: StageBackgroundMedia }) => ReactNode;
+let watchReady: () => void;
+let ready: Set<(mediaId: string) => void>;
+let outer: Hooks;
+let inner: Hooks | null;
+let innerKey: string | null;
+let tree: View | null;
+let background: StageBackgroundMedia;
+let committedRef: { current: unknown } | undefined;
+
+function draw(): void {
+  for (let pass = 0; pass < 5; pass++) {
+    const node = outer.render(() => Background({ background }));
+    if (!isValidElement<Record<string, unknown>>(node)) throw new Error('No stage background component.');
+    if (inner === null || node.key !== innerKey) {
+      if (committedRef) committedRef.current = null;
+      committedRef = undefined;
+      inner?.stop();
+      inner = new Hooks();
+      innerKey = node.key;
+    }
+    const hooks = inner;
+    const rendered = hooks.render(() =>
+      (node.type as (props: Record<string, unknown>) => ReactNode)(node.props),
+    );
+    tree = isValidElement<Record<string, unknown>>(rendered) ? rendered : null;
+    const ref = tree?.props['ref'] as { current: unknown } | undefined;
+    if (committedRef && committedRef !== ref) committedRef.current = null;
+    if (ref && ref.current === null) ref.current = { videoWidth: 320, videoHeight: 180 };
+    committedRef = ref;
+    outer.flush();
+    hooks.flush();
+    if (!outer.dirty && !hooks.dirty) return;
+  }
+  throw new Error('Stage background did not settle.');
+}
+
+function repair(mediaId: string): void {
+  for (const listener of [...ready]) listener(mediaId);
+  draw();
+}
+
+beforeEach(async () => {
+  vi.resetModules();
+  playback.starts.length = 0;
+  playback.start.mockClear();
+  ready = new Set();
+  vi.stubGlobal('window', {
+    drashti: {
+      output: {
+        onMediaReady: (listener: (mediaId: string) => void) => {
+          ready.add(listener);
+          return () => ready.delete(listener);
+        },
+      },
+    },
+  });
+  ({ StageBackground: Background } = await import('./StageBackground'));
+  ({ watchMediaReady: watchReady } = await import('./media-attempts'));
+  outer = new Hooks();
+  inner = null;
+  innerKey = null;
+  tree = null;
+  committedRef = undefined;
+  background = { mediaId: 'placeholder-stage-video', kind: 'video', fit: 'fit' };
+});
+
+afterEach(() => {
+  inner?.stop();
+  outer.stop();
+  vi.unstubAllGlobals();
+});
+
+describe('the real stage background retries only on an explicit matching ready event', () => {
+  it('recovers a failed Main-stage video after its same id is repaired, disposing the old playback once', () => {
+    draw();
+    const first = playback.starts[0];
+    if (!first) throw new Error('Stage playback did not start.');
+    first.options.onError?.();
+    draw();
+    expect(tree).toBeNull();
+    expect(first.dispose).toHaveBeenCalledOnce();
+    repair(background.mediaId);
+    expect(tree?.type).toBe('video');
+    expect(playback.starts).toHaveLength(2);
+    expect(playback.starts[1]?.options.attempt).toBeGreaterThan(first.options.attempt ?? 0);
+    expect(first.dispose).toHaveBeenCalledOnce();
+  });
+
+  it('recovers a failed image after a matching verified repair without changing its fit', () => {
+    background = { mediaId: 'placeholder-stage-picture', kind: 'image', fit: 'fill' };
+    draw();
+    const error = tree?.props['onError'] as () => void;
+    error();
+    draw();
+    expect(tree).toBeNull();
+    repair(background.mediaId);
+    expect(tree?.type).toBe('img');
+    expect(tree?.props['src']).not.toBe(mediaUrl(background.mediaId, 0));
+    expect(tree?.props['style']).toMatchObject({ objectFit: 'cover' });
+  });
+
+  it('keeps a healthy player through readiness, fit and ordinary snapshot changes', () => {
+    // Outputs already watch verified arrivals. A matching event must not restart a player that is still healthy.
+    watchReady();
+    draw();
+    const first = playback.starts[0];
+    if (!first) throw new Error('Stage playback did not start.');
+    first.options.onFrame?.();
+    draw();
+    repair(background.mediaId);
+    background = { ...background, fit: 'fill' };
+    draw();
+    background = { ...background };
+    draw();
+    expect(playback.starts).toHaveLength(1);
+    expect(first.dispose).not.toHaveBeenCalled();
+    expect(tree?.props['style']).toMatchObject({ objectFit: 'cover' });
+  });
+
+  it('keeps the safe colour fallback through unrelated readiness and snapshot changes', () => {
+    draw();
+    const first = playback.starts[0];
+    if (!first) throw new Error('Stage playback did not start.');
+    first.options.onError?.();
+    draw();
+    repair('placeholder-unrelated');
+    background = { ...background };
+    draw();
+    expect(tree).toBeNull();
+    expect(playback.starts).toHaveLength(1);
+    expect(first.dispose).toHaveBeenCalledOnce();
+  });
+});
