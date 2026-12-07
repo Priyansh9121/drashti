@@ -64,9 +64,7 @@ describe('what holds a save', () => {
     expect(saveWaitsFor({ ...state, stage: { layout } }, OFF, NOW)).toBeNull();
     expect(saveWaitsFor(state, { onAir: true, recording: false }, NOW)).toBe(SAVE_WAITS.air);
     expect(saveWaitsFor(state, { onAir: false, recording: true }, NOW)).toBe(SAVE_WAITS.recording);
-    expect(saveWaitsFor(withLayers({ background: video() }, { stage }), OFF, NOW)).toBe(
-      SAVE_WAITS.video,
-    );
+    expect(saveWaitsFor(withLayers({ background: video() }, { stage }), OFF, NOW)).toBe(SAVE_WAITS.video);
     expect(saveWaitsFor({ ...state, videoCue: {} as never }, OFF, NOW)).toBe(SAVE_WAITS.cued);
     expect(
       saveWaitsFor(

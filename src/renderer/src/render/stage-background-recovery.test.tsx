@@ -37,50 +37,53 @@ class Hooks {
   }
 }
 
-vi.mock('react', async (original) => ({
-  ...(await original<object>()),
-  useState: (initial: unknown) => {
-    const hooks = current;
-    const slot = hooks.slot();
-    if (!('value' in slot))
-      slot.value = typeof initial === 'function' ? (initial as () => unknown)() : initial;
-    return [
-      slot.value,
-      (update: unknown) => {
-        const value =
-          typeof update === 'function' ? (update as (was: unknown) => unknown)(slot.value) : update;
-        if (!Object.is(value, slot.value)) {
-          slot.value = value;
-          hooks.dirty = true;
-        }
-      },
-    ];
-  },
-  useRef: (initial: unknown) => {
-    const slot = current.slot();
-    if (!('value' in slot)) slot.value = { current: initial };
-    return slot.value;
-  },
-  useEffect: (run: () => unknown, deps?: readonly unknown[]) => {
-    const hooks = current;
-    const slot = hooks.slot();
-    if (
-      deps &&
-      slot.deps &&
-      deps.length === slot.deps.length &&
-      deps.every((dep, i) => Object.is(dep, slot.deps?.[i]))
-    )
-      return;
-    slot.deps = deps;
-    hooks.effects.push(() => {
-      if (typeof slot.cleanup === 'function') (slot.cleanup as () => void)();
-      slot.cleanup = run();
-    });
-  },
-  useCallback: (callback: unknown) => callback,
-  useDebugValue: () => undefined,
-  useSyncExternalStore: (_subscribe: unknown, snapshot: () => unknown) => snapshot(),
-}));
+vi.mock('react', async (original) => {
+  const actual = await original<object>();
+  const hooks = {
+    useState: (initial: unknown) => {
+      const hooks = current;
+      const slot = hooks.slot();
+      if (!('value' in slot))
+        slot.value = typeof initial === 'function' ? (initial as () => unknown)() : initial;
+      return [
+        slot.value,
+        (update: unknown) => {
+          const value =
+            typeof update === 'function' ? (update as (was: unknown) => unknown)(slot.value) : update;
+          if (!Object.is(value, slot.value)) {
+            slot.value = value;
+            hooks.dirty = true;
+          }
+        },
+      ];
+    },
+    useRef: (initial: unknown) => {
+      const slot = current.slot();
+      if (!('value' in slot)) slot.value = { current: initial };
+      return slot.value;
+    },
+    useEffect: (run: () => unknown, deps?: readonly unknown[]) => {
+      const hooks = current;
+      const slot = hooks.slot();
+      if (
+        deps &&
+        slot.deps &&
+        deps.length === slot.deps.length &&
+        deps.every((dep, i) => Object.is(dep, slot.deps?.[i]))
+      )
+        return;
+      slot.deps = deps;
+      hooks.effects.push(() => {
+        if (typeof slot.cleanup === 'function') (slot.cleanup as () => void)();
+        slot.cleanup = run();
+      });
+    },
+    useCallback: (callback: unknown) => callback,
+    useDebugValue: () => undefined,
+    useSyncExternalStore: (_subscribe: unknown, snapshot: () => unknown) => snapshot(),
+  };
+  return { ...actual, ...hooks, default: { ...actual, ...hooks } };
+});
 vi.mock('./media-urls', () => ({ useMediaUrl: () => mediaUrl }));
 vi.mock('./previews', () => ({ usePreviewsOnly: () => false, PreviewPicture: 'preview-picture' }));
 const playback = vi.hoisted(() => {
@@ -147,16 +150,18 @@ beforeEach(async () => {
   playback.starts.length = 0;
   playback.start.mockClear();
   ready = new Set();
-  vi.stubGlobal('window', {
-    drashti: {
-      output: {
-        onMediaReady: (listener: (mediaId: string) => void) => {
-          ready.add(listener);
-          return () => ready.delete(listener);
-        },
+  const bridge = {
+    output: {
+      onMediaReady: (listener: (mediaId: string) => void) => {
+        ready.add(listener);
+        return () => {
+          ready.delete(listener);
+        };
       },
     },
-  });
+  };
+  vi.stubGlobal('window', { drashti: bridge });
+  vi.stubGlobal('drashti', bridge);
   ({ StageBackground: Background } = await import('./StageBackground'));
   ({ watchMediaReady: watchReady } = await import('./media-attempts'));
   outer = new Hooks();
