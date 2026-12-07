@@ -4,14 +4,14 @@ Files come into Drashti by **Import…**, **Add files…**, a drop, **From a Lin
 
 ## Dropping files and folders
 
-**What it is.** Files dropped on the open playlist come in where you drop them; files dropped on the open **Library** come into the library only. A folder dropped anywhere becomes a smart playlist that follows it.
+**What it is.** Files dropped on the window or the open **Library** sheet go into the playlist already open. With no playlist open, they use the selected folder. Drop directly onto another playlist or folder to choose it instead. A folder dropped on the window becomes a smart playlist that follows it.
 
 **When you would use it.** The quickest way to bring the night's files in.
 
 **How:**
 
 1. Drag files from the Finder (Explorer on Windows) onto the open playlist.
-2. With no playlist open, Drashti asks: **A new playlist** or **A new folder**. Press **Create**.
+2. With neither a playlist open nor a folder selected, Drashti asks: **A new playlist** or **A new folder**. Press **Create**. A playlist made with **+ New** is opened for the next drop.
 3. Anything that did not come in has a notice in the bottom-right corner saying why.
 4. **Undo** takes what came in out of the playlist again.
 
