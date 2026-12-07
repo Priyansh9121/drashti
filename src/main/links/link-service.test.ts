@@ -1186,6 +1186,8 @@ describe.skipIf(!ffmpegHere(FFMPEG))('YouTube (Session 25c), with the fake yt-dl
       const work = replacement.workspace;
       if (!work) throw new Error('No owned workspace');
       const sentinel = join(work, 'download.mp3');
+      await until(() => h.service.view().phase === 'failed' || h.service.view().phase === 'done', 60_000);
+      expect(h.imported, 'a replacement workspace must never be imported').toEqual([]);
       await until(() => h.service.view().phase === 'failed', 60_000);
       expect(readFileSync(sentinel, 'utf8')).toBe('operator workspace replacement');
       const recorded: unknown = existsSync(h.record) ? JSON.parse(readFileSync(h.record, 'utf8')) : [];

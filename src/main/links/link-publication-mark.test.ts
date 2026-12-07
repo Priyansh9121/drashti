@@ -41,8 +41,8 @@ const fixture = vi.hoisted(() => ({
 vi.mock('node:fs/promises', async (original) => {
   const actual = await original<typeof FsPromises>();
   const unlinkSource = async () => {
-    fixture.beforeUnlink = lstatSync(fixture.deferredTarget, { bigint: true });
     fixture.beforeUnlinkBytes = readFileSync(fixture.deferredTarget).toString('hex');
+    fixture.beforeUnlink = lstatSync(fixture.deferredTarget, { bigint: true });
     await actual.unlink(fixture.deferredSource);
     fixture.actualUnlinks++;
     fixture.afterUnlink = lstatSync(fixture.deferredTarget, { bigint: true });
