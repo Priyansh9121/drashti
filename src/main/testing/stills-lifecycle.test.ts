@@ -1,6 +1,7 @@
 import { getEventListeners } from 'node:events';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { mediaUrl, STILL_WIDTH } from '../../../shared/media';
+import { mediaUrl, STILL_WIDTH } from '../../shared/media';
+import type * as StillsModule from '../../renderer/src/render/stills';
 
 const JPEG = new Uint8Array([1, 2, 3]);
 const MEDIA_EVENTS = ['loadedmetadata', 'seeked', 'loadeddata', 'error'];
@@ -30,7 +31,7 @@ class PendingVideo extends EventTarget {
 }
 
 describe('the real still-generation queue releases every timed-out media read', () => {
-  let stills: typeof import('./stills');
+  let stills: typeof StillsModule;
   let videos: PendingVideo[];
   let previousSourceAtCreation: boolean[];
   let saveStill: ReturnType<typeof vi.fn<(id: string, bytes: Uint8Array) => Promise<{ ok: boolean }>>>;
@@ -103,7 +104,7 @@ describe('the real still-generation queue releases every timed-out media read', 
       },
     });
     vi.stubGlobal('window', { drashti: { media: { saveStill } } });
-    stills = await import('./stills');
+    stills = await import('../../renderer/src/render/stills');
   });
 
   afterEach(() => {

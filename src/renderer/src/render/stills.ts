@@ -64,7 +64,7 @@ function once(target: HTMLVideoElement, event: string, signal: AbortSignal): Pro
     const abort = () => {
       clean();
       const reason: unknown = signal.reason;
-      reject(reason);
+      reject(reason instanceof Error ? reason : new Error('still preparation was cancelled'));
     };
     target.addEventListener(event, done, { once: true });
     target.addEventListener('error', fail, { once: true });
@@ -80,7 +80,7 @@ function abortable<T>(work: Promise<T>, signal: AbortSignal): Promise<T> {
     const abort = () => {
       clean();
       const reason: unknown = signal.reason;
-      reject(reason);
+      reject(reason instanceof Error ? reason : new Error('still preparation was cancelled'));
     };
     signal.addEventListener('abort', abort, { once: true });
     void work.then(
@@ -90,7 +90,7 @@ function abortable<T>(work: Promise<T>, signal: AbortSignal): Promise<T> {
       },
       (error: unknown) => {
         clean();
-        reject(error);
+        reject(error instanceof Error ? error : new Error('cannot read the still'));
       },
     );
     if (signal.aborted) abort();
