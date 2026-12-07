@@ -76,7 +76,14 @@ vi.mock('react', async (original) => {
         slot.cleanup = run();
       });
     },
-    useCallback: (callback: unknown) => callback,
+    useCallback: (callback: unknown, deps: readonly unknown[]) => {
+      const slot = current.slot();
+      if (slot.deps?.length !== deps.length || deps.some((dep, i) => !Object.is(dep, slot.deps?.[i]))) {
+        slot.deps = deps;
+        slot.value = callback;
+      }
+      return slot.value;
+    },
     useDebugValue: () => undefined,
     useSyncExternalStore: (_subscribe: unknown, snapshot: () => unknown) => snapshot(),
   };
@@ -104,9 +111,9 @@ vi.mock('./stills', () => ({
 vi.mock('zustand', async () => {
   const { createStore } = await import('zustand/vanilla');
   return {
-    create: <State,>(initialize: StateCreator<State>) => {
+    create: <State>(initialize: StateCreator<State>) => {
       const api = createStore(initialize);
-      return Object.assign(<Result,>(select: (state: State) => Result) => select(api.getState()), api);
+      return Object.assign(<Result>(select: (state: State) => Result) => select(api.getState()), api);
     },
   };
 });
@@ -430,5 +437,19 @@ describe('the real stage background retries only on an explicit matching ready e
     draw();
     expect(tree?.type).toBe('img');
     expect(tree?.props['src']).toBe(repairedSrc);
+  });
+
+  it('rejects an old frame immediately after a retry was issued, before its replacement commit', () => {
+    draw();
+    const old = playback.starts[0];
+    if (!old) throw new Error('Stage playback did not start.');
+    repair(background.mediaId);
+    old.options.onError?.();
+    old.options.onFrame?.();
+    draw();
+    expect(tree?.type).toBe('video');
+    expect(tree?.props['data-ready']).toBe('false');
+    expect(playback.starts).toHaveLength(2);
+    expect(old.dispose).toHaveBeenCalledOnce();
   });
 });

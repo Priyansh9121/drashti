@@ -66,6 +66,16 @@ describe('what holds a save', () => {
     expect(saveWaitsFor(state, { onAir: false, recording: true }, NOW)).toBe(SAVE_WAITS.recording);
     expect(saveWaitsFor(withLayers({ background: video() }, { stage }), OFF, NOW)).toBe(SAVE_WAITS.video);
     expect(saveWaitsFor({ ...state, videoCue: {} as never }, OFF, NOW)).toBe(SAVE_WAITS.cued);
+    const sound = {
+      id: 'placeholder-sound',
+      title: 'Placeholder sound',
+      mediaId: 'placeholder-sound',
+      startedAt: 1000,
+      loop: true,
+      volume: 1,
+    } as NonNullable<Layers['audio']>;
+    expect(saveWaitsFor(withLayers({ audio: sound }, { stage }), OFF, NOW)).toBe(SAVE_WAITS.sound);
+
     expect(
       saveWaitsFor(
         {

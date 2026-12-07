@@ -1,4 +1,4 @@
-import { type CSSProperties, useEffect, useRef, useState } from 'react';
+import { type CSSProperties, useCallback, useEffect, useRef, useState } from 'react';
 import type { StageBackgroundMedia } from '../../../shared/stage-layouts';
 import { stillUrl } from '../../../shared/media';
 import { useGpuRestarts, useMediaAttempt } from './media-attempts';
@@ -10,16 +10,35 @@ import { requestStill, retryFailedStill, useStill } from './stills';
 function StageBackgroundStill({ mediaId, style }: { mediaId: string; style: CSSProperties }) {
   const still = useStill(mediaId);
   const [loaded, setLoaded] = useState(false);
+  const [readyGeneration, setReadyGeneration] = useState(0);
+  const readiness = useRef(0);
+  const issued = useRef(0);
+  const requested = useRef(false);
   useEffect(
     () =>
       window.drashti.output.onMediaReady((id) => {
-        if (id === mediaId) retryFailedStill(mediaId);
+        if (id !== mediaId) return;
+        readiness.current++;
+        setReadyGeneration(readiness.current);
       }),
     [mediaId],
   );
+  useEffect(() => {
+    // A verified repair can land while the old queue request is still pending. Keep it until that request fails.
+    if (!still.failed || readiness.current <= issued.current) return;
+    issued.current = readiness.current;
+    requested.current = true;
+    retryFailedStill(mediaId);
+  }, [mediaId, still.failed, readyGeneration]);
+  useEffect(() => {
+    if (still.version <= 0) return;
+    issued.current = readiness.current;
+    requested.current = false;
+  }, [still.version]);
   if (still.failed) return null;
   return (
     <img
+      key={still.version}
       data-testid="stage-background-image"
       data-media-id={mediaId}
       src={stillUrl(mediaId, still.version)}
@@ -30,6 +49,10 @@ function StageBackgroundStill({ mediaId, style }: { mediaId: string; style: CSSP
       }}
       onError={() => {
         setLoaded(false);
+        if (!requested.current) {
+          requested.current = true;
+          issued.current = readiness.current;
+        }
         requestStill(mediaId);
       }}
       style={{ ...style, opacity: loaded ? 1 : 0 }}
@@ -51,53 +74,75 @@ function StageBackgroundFile({
   const video = useRef<HTMLVideoElement>(null);
   const url = useMediaUrl();
   const [attempt, setAttempt] = useState(initialAttempt);
+  const serial = useRef(initialAttempt);
   const [failed, setFailed] = useState(false);
   const failedNow = useRef(false);
+  const readiness = useRef(0);
+  const issued = useRef(0);
   const lastGpu = useRef(gpuRestarts);
   const [ready, setReady] = useState(false);
   const previews = usePreviewsOnly();
   const moving = background.kind === 'video' && !still && !previews;
-  // Main and nodes both say when this exact file has been repaired/verified. A healthy player keeps its decoder.
+  const retry = useCallback(() => {
+    issued.current = readiness.current;
+    failedNow.current = false;
+    serial.current++;
+    setReady(false);
+    setFailed(false);
+    setAttempt(serial.current);
+  }, []);
+  const fail = useCallback(
+    (issuedAttempt: number) => {
+      if (issuedAttempt !== serial.current) return;
+      // Readiness itself leaves a healthy decoder alone. A later old failure may consume that newer verification once.
+      if (readiness.current > issued.current) {
+        retry();
+        return;
+      }
+      failedNow.current = true;
+      setFailed(true);
+    },
+    [retry],
+  );
   useEffect(
     () =>
       window.drashti.output.onMediaReady((id) => {
-        if (id !== background.mediaId || !failedNow.current) return;
-        failedNow.current = false;
-        setReady(false);
-        setFailed(false);
-        setAttempt((was) => was + 1);
+        if (id !== background.mediaId) return;
+        readiness.current++;
+        if (failedNow.current) retry();
       }),
-    [background.mediaId],
+    [background.mediaId, retry],
   );
   useEffect(() => {
     if (lastGpu.current === gpuRestarts) return;
     lastGpu.current = gpuRestarts;
-    failedNow.current = false;
-    setReady(false);
-    setFailed(false);
-    setAttempt((was) => was + 1);
-  }, [gpuRestarts]);
+    retry();
+  }, [gpuRestarts, retry]);
   useEffect(() => {
     const element = video.current;
     if (!element || !moving || failed) return;
-    const fail = () => {
-      failedNow.current = true;
-      setFailed(true);
-    };
+    let active = true;
     // Decorative stage loops share the engine's clock without changing any audience playback or sound.
     // A fixed origin also keeps their position when a layout's boxes are saved or a stage screen reconnects.
-    return startPlayback(element, {
+    const dispose = startPlayback(element, {
       mediaId: background.mediaId,
       attempt,
       startedAt: 0,
       timing: () => ({ loop: true }),
       onFrame: () => {
+        if (!active || serial.current !== attempt) return;
         if (element.videoWidth > 0 && element.videoHeight > 0) setReady(true);
-        else fail();
+        else fail(attempt);
       },
-      onError: fail,
+      onError: () => {
+        if (active) fail(attempt);
+      },
     });
-  }, [background.mediaId, attempt, moving, failed]);
+    return () => {
+      active = false;
+      dispose();
+    };
+  }, [background.mediaId, attempt, moving, failed, fail]);
   const style: CSSProperties = {
     position: 'absolute',
     inset: 0,
@@ -115,6 +160,7 @@ function StageBackgroundFile({
   if (moving)
     return (
       <video
+        key={attempt}
         ref={video}
         data-testid="stage-background-video"
         data-media-id={background.mediaId}
@@ -128,14 +174,14 @@ function StageBackgroundFile({
     );
   return (
     <img
+      key={attempt}
       data-testid="stage-background-image"
       data-media-id={background.mediaId}
       src={url(background.mediaId, attempt)}
       alt=""
       draggable={false}
       onError={() => {
-        failedNow.current = true;
-        setFailed(true);
+        fail(attempt);
       }}
       style={style}
     />
