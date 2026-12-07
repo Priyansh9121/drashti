@@ -194,7 +194,7 @@ describe('From a Link format controls', () => {
     expect(
       find(tree, (element) => element.type === 'span' && element.props['children'] === '.mp3'),
     ).toBeDefined();
-    const dropbox = 'https://www.dropbox.com/s/placeholder/clip.mp4?dl=0';
+    const dropbox = 'https://www.dropbox.com/s/placeholder/clip.mp4?dl=1';
     useLinks.setState({
       audio: null,
       view: { ...VIEW, kind: 'dropbox', link: dropbox, look: { shape: 'file', name: 'clip.mp4', size: 100 } },
