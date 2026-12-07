@@ -260,7 +260,7 @@ function RowNumber({ number }: { number: number | null }) {
 }
 
 /** An item's card: its picture, its name, what it is and its length or slide count (Session 26a). */
-function ItemBody({
+export function ItemBody({
   item,
   live,
   number = null,

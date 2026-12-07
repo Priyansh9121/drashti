@@ -12,6 +12,30 @@ beforeEach(async () => {
 });
 
 describe('Export… of a finished audio copy', () => {
+  it('retains a completed audio export when final source authority refuses, even if its metadata still matches', async () => {
+    const root = await realpath(dir),
+      source = join(root, 'source.m4a'),
+      destination = join(root, 'exported.m4a');
+    const bytes = Buffer.from('Placeholder completed audio export');
+    await writeFile(source, bytes);
+    let lookups = 0;
+    const result = await exportMediaFile(
+      {
+        video: () => null,
+        media: () => {
+          lookups += 1;
+          return lookups === 3 ? null : { kind: 'audio', path: source, name: 'Placeholder audio.m4a' };
+        },
+        pickDest: () => Promise.resolve(destination),
+      },
+      'audio',
+    );
+    expect(lookups).toBe(3);
+    expect(result.ok).toBe(false);
+    expect(await readFile(destination)).toEqual(bytes);
+    expect(await readFile(source)).toEqual(bytes);
+  });
+
   it('preserves newer bytes written in place on its destination inode before a final authority refusal', async () => {
     const root = await realpath(dir),
       source = join(root, 'source.m4a'),
