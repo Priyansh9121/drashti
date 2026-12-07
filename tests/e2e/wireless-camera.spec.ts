@@ -5,7 +5,8 @@ import {
   openSection,
   operatorPage,
   operatorReady,
-  outputPages,
+  outputPage,
+  outputReady,
   setUpScreen,
   type PageGlobals,
 } from './helpers';
@@ -91,8 +92,8 @@ test('real output preload has receiver methods without setup, certificate or pai
     const win = await operatorPage(app);
     await operatorReady(win);
     await setUpScreen(win, 'Generated camera authority screen', 0);
-    const output = outputPages(app)[0];
-    if (!output) throw new Error('Expected an actual output page');
+    const output = await outputPage(app);
+    await outputReady(output);
     const methods = await output.evaluate(() => {
       const api = (globalThis as PageGlobals).drashti.wirelessCameras;
       return {

@@ -126,8 +126,8 @@ function CameraApp() {
             onChange={(event) => setQuality(event.target.value === 'high' ? 'high' : 'auto')}
             className="min-h-11 rounded-md border border-line bg-panel px-3 text-fg"
           >
-            <option value="auto">Up to 720p</option>
-            <option value="high">Up to 1080p</option>
+            <option value="auto">Prefer 720p</option>
+            <option value="high">Prefer 1080p</option>
           </select>
         </label>
       </div>
