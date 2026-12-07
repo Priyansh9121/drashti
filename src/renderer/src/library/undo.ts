@@ -17,9 +17,8 @@ export interface Removal {
    */
   restore: () => Promise<unknown>;
   /**
-   * Tried again when its restore fails (pairsafe27 PS7): the step goes back where it was on the list, nothing is said
-   * as undone, and Undo again tries it again. Only for Undo of a kept change (main/library/revisions.ts), which main
-   * puts back whole or not at all, keeping its copies until it has; any other step goes, as before.
+   * Retain its original place when restore fails or returns RETRY_UNDO, without saying Undone. Used for Main's kept
+   * revisions and accepted audio Trim tokens, whose owned data remains available for another try.
    */
   again?: boolean;
 }

@@ -473,13 +473,20 @@ export function audioItemId(audio: Pick<AudioLayer, 'sourceItemId'>): string | u
   return audio.sourceItemId ?? undefined;
 }
 
-/** Legacy unknown ownership conservatively holds any row using that active audio file. */
-export function rowAudioLive(state: Pick<EngineState, 'layers'>, itemId: string, mediaId: string): boolean {
+/** A known owner holds its row across repoints. Trusted session associations may add legacy unknown holds only. */
+export function rowAudioLive(
+  state: Pick<EngineState, 'layers'>,
+  itemId: string,
+  mediaId: string,
+  holdsAlias?: (playingMediaId: string, currentMediaId: string) => boolean,
+): boolean {
   const audio = state.layers.audio;
-  return [audio, audio?.over].some(
-    (sound) =>
-      sound?.mediaId === mediaId && (sound.sourceItemId === undefined || sound.sourceItemId === itemId),
-  );
+  return [audio, audio?.over].some((sound) => {
+    if (!sound) return false;
+    if (sound.sourceItemId === itemId) return true;
+    if (sound.sourceItemId !== undefined || sound.mediaId === null) return false;
+    return sound.mediaId === mediaId || holdsAlias?.(sound.mediaId, mediaId) === true;
+  });
 }
 
 /**

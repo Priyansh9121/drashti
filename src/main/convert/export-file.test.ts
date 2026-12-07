@@ -1,5 +1,5 @@
 import { mkdir, mkdtemp, readFile, realpath, rename, rm, writeFile } from 'node:fs/promises';
-import { lstatSync, renameSync, writeFileSync } from 'node:fs';
+import { lstatSync, renameSync, writeFileSync, type BigIntStats } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -20,6 +20,7 @@ describe('Export… of a finished audio copy', () => {
       sentinel = Buffer.alloc(bytes.length, 83);
     await writeFile(source, bytes);
     let lookups = 0;
+    let observed: { before: BigIntStats; after: BigIntStats } | undefined;
     const result = await exportMediaFile(
       {
         video: () => null,
@@ -29,7 +30,7 @@ describe('Export… of a finished audio copy', () => {
             const before = lstatSync(destination, { bigint: true });
             writeFileSync(destination, sentinel);
             const after = lstatSync(destination, { bigint: true });
-            expect([after.dev, after.ino, after.size]).toEqual([before.dev, before.ino, before.size]);
+            observed = { before, after };
             return null;
           }
           return { kind: 'audio', path: source, name: 'Placeholder source.m4a' };
@@ -38,6 +39,13 @@ describe('Export… of a finished audio copy', () => {
       },
       'audio',
     );
+    expect(observed).toBeDefined();
+    if (!observed) throw new Error('The final authority check did not reach the output mutation.');
+    expect([observed.after.dev, observed.after.ino, observed.after.size]).toEqual([
+      observed.before.dev,
+      observed.before.ino,
+      observed.before.size,
+    ]);
     expect(result.ok).toBe(false);
     expect(await readFile(destination)).toEqual(sentinel);
     expect(await readFile(source)).toEqual(bytes);

@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { lstatSync, utimesSync } from 'node:fs';
+import { lstatSync, utimesSync, type BigIntStats } from 'node:fs';
 import { mkdir, mkdtemp, readFile, realpath, rename, rm, symlink, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -540,25 +540,29 @@ describe('audio Trim operation ownership', () => {
       publish(part, destination);
     };
     const hash = x.deps.hash;
+    let mutation: { before: BigIntStats; after: BigIntStats } | undefined;
     vi.spyOn(x.deps, 'hash').mockImplementationOnce(async (file, signal) => {
       const before = lstatSync(file, { bigint: true }),
         hashed = await hash(file, signal);
       await writeFile(file, Buffer.alloc(Number(before.size), 42));
       utimesSync(file, fixed, fixed);
       const after = lstatSync(file, { bigint: true });
-      expect([after.dev, after.ino, after.size, after.mtimeNs]).toEqual([
-        before.dev,
-        before.ino,
-        before.size,
-        before.mtimeNs,
-      ]);
-      expect(after.ctimeNs).not.toBe(before.ctimeNs);
+      mutation = { before, after };
       return hashed;
     });
     await x.complete();
     await vi.waitFor(() => expect(x.service.list()).toEqual([]));
+    expect(mutation).toBeDefined();
+    if (!mutation) throw new Error('The output mutation did not run.');
+    expect([mutation.after.dev, mutation.after.ino, mutation.after.size, mutation.after.mtimeNs]).toEqual([
+      mutation.before.dev,
+      mutation.before.ino,
+      mutation.before.size,
+      mutation.before.mtimeNs,
+    ]);
+    expect(mutation.after.ctimeNs).not.toBe(mutation.before.ctimeNs);
     expect(x.repo.view(x.itemId)?.mediaId).toBe('source');
-    expect(await readFile(job.destination)).toEqual(Buffer.alloc(17, 42));
+    expect(await readFile(job.destination)).toEqual(Buffer.alloc(Number(mutation.before.size), 42));
     expect(await readFile(x.source, 'utf8')).toBe('owned original audio');
   });
 
@@ -637,6 +641,7 @@ describe('audio Trim operation ownership', () => {
     engine.refreshNext();
     expect(x.repo.view(x.itemId)?.mediaId).toBe('target');
     expect(engine.current.layers.audio).toMatchObject({ mediaId: 'source', sourceItemId: x.itemId });
+    expect(x.service.reset(x.otherId, 'target')).toEqual({ ok: true });
     const before = db.prepare('SELECT * FROM playlist_trim_resets WHERE item_id = ?').get(x.itemId);
     expect(x.service.reset(x.itemId, 'target')).toEqual({
       ok: false,
@@ -648,5 +653,22 @@ describe('audio Trim operation ownership', () => {
     expect(x.service.reset(x.itemId, 'target')).toEqual({ ok: true });
     expect(x.repo.view(x.itemId)?.markers).toEqual({ ...targetMarkers, startMs: null, endMs: null });
     expect(x.media.markersOf('target')).toEqual(targetMarkers);
+  });
+
+  it('Stop removes its unchanged published audio copy while that copy waits for a quiet check', async () => {
+    const x = await fixture();
+    x.quiet(false);
+    token(await x.apply());
+    expect(await x.complete()).toBe(true);
+    const file = x.jobs[0]?.destination;
+    if (!file) throw new Error('No published copy');
+    expect((await readFile(file)).length).toBeGreaterThan(0);
+    expect(x.service.stop(x.itemId, 'source')).toEqual({ ok: true });
+    await vi.waitFor(async () => {
+      await expect(readFile(file)).rejects.toMatchObject({ code: 'ENOENT' });
+    });
+    expect(x.repo.view(x.itemId)?.mediaId).toBe('source');
+    expect(x.service.heldMedia().size).toBe(0);
+    expect(x.media.markersOf('source')).toEqual(x.originalMarkers);
   });
 });

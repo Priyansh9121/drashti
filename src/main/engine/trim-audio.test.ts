@@ -104,6 +104,31 @@ it('holds the known audio owner after media ids diverge, including the over laye
   expect(rowAudioLive(direct, 'reset-audio', 'sound')).toBe(false);
 });
 
+it('uses trusted session associations only to add legacy unknown holds, never to claim a known direct or other-row sound', () => {
+  const x = fixture(),
+    engine = x.make();
+  x.play(engine, 'reset-audio');
+  const sound = engine.current.layers.audio;
+  if (!sound) throw new Error('No row audio');
+  const { sourceItemId: _owner, ...legacy } = sound;
+  const unknown = { layers: { ...engine.current.layers, audio: legacy } };
+  const holdsAlias = (playing: string, current: string) => playing === 'sound' && current === 'found-audio';
+  expect(rowAudioLive(unknown, 'any-row', 'sound')).toBe(true);
+  expect(rowAudioLive(unknown, 'any-row', 'found-audio')).toBe(false);
+  expect(rowAudioLive(unknown, 'any-row', 'found-audio', holdsAlias)).toBe(true);
+  expect(rowAudioLive(unknown, 'any-row', 'unrelated-audio', holdsAlias)).toBe(false);
+  const direct = { layers: { ...engine.current.layers, audio: { ...sound, sourceItemId: null } } };
+  expect(rowAudioLive(direct, 'any-row', 'found-audio', holdsAlias)).toBe(false);
+  expect(rowAudioLive(engine.current, 'other-audio', 'found-audio', holdsAlias)).toBe(false);
+  const over = {
+    layers: {
+      ...engine.current.layers,
+      audio: { ...sound, sourceItemId: null, mediaId: 'operator', over: legacy },
+    },
+  };
+  expect(rowAudioLive(over, 'any-row', 'found-audio', holdsAlias)).toBe(true);
+});
+
 it.each(['legacy', 'current'] as const)(
   'preserves current audio provenance and conservatively holds legacy matching media after a %s save',
   (version) => {

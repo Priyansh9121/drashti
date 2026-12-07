@@ -53,7 +53,6 @@ async function copyOwnedAudio(
     if (!before.isFile() || identityOf(before) !== accepted || before.size > BigInt(Number.MAX_SAFE_INTEGER))
       throw new Error('The source audio changed.');
     output = await open(destination, 'wx');
-    owned = await output.stat({ bigint: true });
     const buffer = Buffer.allocUnsafe(1024 * 1024);
     let remaining = Number(before.size);
     while (remaining > 0) {
@@ -68,6 +67,8 @@ async function copyOwnedAudio(
     }
     if (identityOf(await input.stat({ bigint: true })) !== accepted)
       throw new Error('The source audio changed while it was copied.');
+    // Only a completed write has a snapshot of our bytes; an uncertain failed partial is left in place.
+    owned = await output.stat({ bigint: true });
   } catch (error) {
     failure = error;
   } finally {
@@ -77,7 +78,7 @@ async function copyOwnedAudio(
   }
   const ours = () => {
     const now = lstatSync(destination, { bigint: true, throwIfNoEntry: false });
-    return owned !== undefined && now?.isFile() === true && now.dev === owned.dev && now.ino === owned.ino;
+    return owned !== undefined && now?.isFile() === true && identityOf(now) === identityOf(owned);
   };
   try {
     if (failure === undefined && (!current() || !ours()))
