@@ -33,6 +33,7 @@ const hooks = vi.hoisted(() => {
 vi.mock('react', async (original) => ({
   ...(await original<typeof import('react')>()),
   useState: hooks.useState,
+  useCallback: (callback: unknown) => callback,
   useEffect: () => undefined,
   useDebugValue: () => undefined,
   useSyncExternalStore: (_subscribe: unknown, getSnapshot: () => unknown) => getSnapshot(),
