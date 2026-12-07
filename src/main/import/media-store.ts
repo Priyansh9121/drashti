@@ -1,8 +1,8 @@
-import { randomUUID, createHash } from 'node:crypto';
+import { randomUUID } from 'node:crypto';
 import type { MediaMarkers } from '../../shared/markers';
 import type { DisplayCandidate, DisplayResult } from '../media/display-copies';
-import { constants, createReadStream, statfsSync } from 'node:fs';
-import { copyFile, mkdir, rename, rm, stat } from 'node:fs/promises';
+import { constants, statfsSync } from 'node:fs';
+import { copyFile, mkdir, mkdtemp, rename, rm, stat } from 'node:fs/promises';
 import { basename, join } from 'node:path';
 import { formatBytes } from '../../shared/format';
 import type { ImportIssue } from '../../shared/import';
@@ -23,6 +23,9 @@ import { VideoCaptionsRepo } from '../db/video-captions';
 import { discoverVideoCaptions } from './video-captions';
 import { folderReadPath, OutsideImportFolder } from './folder-containment';
 import { markTaken } from '../library/media-taken';
+import { copyAndHash, sha256File } from './copy-and-hash';
+
+export { sha256File } from './copy-and-hash';
 
 /*
  * Drashti's media folder. Every file is stored once, under its sha256
@@ -117,6 +120,14 @@ export interface StagedMedia {
 
 const GiB = 1024 ** 3;
 
+/** Large direct imports release the previous batch before file IO; small imports keep their existing batching. */
+export const LARGE_MEDIA_BYTES = 64 * 1024 * 1024;
+
+const cloneUnavailable = (error: unknown): boolean =>
+  error instanceof Error &&
+  'code' in error &&
+  ['ENOTSUP', 'EOPNOTSUPP', 'ENOSYS', 'EXDEV', 'EINVAL'].includes(String(error.code));
+
 /** In the media folder: the part-files of conversions going on (src/main/convert), not library content. */
 export const CONVERTING_DIR = '.converting';
 
@@ -145,17 +156,6 @@ export function diskFreeBytes(dir: string): number {
   return s.bavail * s.bsize;
 }
 
-export async function sha256File(path: string): Promise<{ sha256: string; bytes: number }> {
-  const hash = createHash('sha256');
-  let bytes = 0;
-  for await (const chunk of createReadStream(path, { highWaterMark: 1024 * 1024 })) {
-    const buf = chunk as Buffer;
-    hash.update(buf);
-    bytes += buf.length;
-  }
-  return { sha256: hash.digest('hex'), bytes };
-}
-
 /** A converted copy standing for a media item (Session 51), as an import reports it. */
 interface StandingCopy {
   id: string;
@@ -169,6 +169,8 @@ export class MediaStore {
   private copies: ((mediaId: string) => string) | null = null;
   /** A row already there changed in what a presentation shows of it, since takeShownChanged() (F1, alpha.27). */
   private shownChanged = false;
+  /** Includes unpublished stages in this run, so a duplicate does not needlessly write another large temporary file. */
+  private readonly stagedLargeSizes = new Set<number>();
 
   constructor(
     private readonly db: Db,
@@ -357,6 +359,100 @@ export class MediaStore {
   }
 
   /**
+   * A definitely-new large source: clone first where supported; otherwise hash the exact bytes being copied in one
+   * read. Known or unknown library lengths, another stage of this length and tight free space all keep hash-first
+   * deduplication. The scanner's size selects this path only; the source and full digest are always checked again.
+   */
+  private async stageNewLarge(
+    path: string,
+    scannedBytes: number | undefined,
+    signal?: AbortSignal,
+    folderRoot?: string,
+  ): Promise<{ ok: true; sha256: string; bytes: number } | { ok: false; issue: ImportIssue } | null> {
+    if (scannedBytes === undefined || scannedBytes < LARGE_MEDIA_BYTES) return null;
+    const source = await folderReadPath({ path, folderRoot });
+    const before = await stat(source);
+    if (!before.isFile() || before.size < LARGE_MEDIA_BYTES) return null;
+    if (this.stagedLargeSizes.has(before.size)) return null;
+    // Reserve synchronously before the next await, including stages whose library writes have not committed yet.
+    this.stagedLargeSizes.add(before.size);
+    const possibleDuplicate = this.db
+      .prepare(
+        'SELECT 1 FROM media WHERE sha256 IS NOT NULL AND (bytes IS NULL OR bytes <= 0 OR bytes = ?) LIMIT 1',
+      )
+      .get(before.size);
+    if (possibleDuplicate !== undefined || before.size + this.reserve > this.freeBytes(this.dir)) return null;
+    const name = basename(path);
+    let temporary: string | null = null;
+    try {
+      signal?.throwIfAborted();
+      // An exclusively created private directory makes cleanup belong to this call, even if opening a file fails.
+      temporary = await mkdtemp(join(this.dir, '.importing-'));
+      const partial = join(temporary, 'media');
+      let cloned = true;
+      try {
+        await copyFile(source, partial, constants.COPYFILE_FICLONE_FORCE | constants.COPYFILE_EXCL);
+      } catch (error) {
+        if (!cloneUnavailable(error)) throw error;
+        await rm(partial, { force: true });
+        cloned = false;
+      }
+      if (cloned && (await stat(partial)).size !== before.size)
+        throw new Error('The file changed while it was being copied: import it again.');
+      const hashed = cloned
+        ? await sha256File(partial, signal)
+        : await copyAndHash(source, partial, { signal, maxBytes: before.size });
+      const after = await stat(source);
+      const stillInside = await folderReadPath({ path, folderRoot });
+      if (
+        stillInside !== source ||
+        hashed.bytes !== before.size ||
+        before.size !== after.size ||
+        before.mtimeMs !== after.mtimeMs ||
+        before.ctimeMs !== after.ctimeMs ||
+        before.ino !== after.ino ||
+        before.dev !== after.dev
+      )
+        throw new Error('The file changed while it was being copied: import it again.');
+      signal?.throwIfAborted();
+      const target = join(this.dir, MediaStore.storedPath(hashed.sha256, extOf(path)));
+      const already = await stat(target).then(
+        (info) => info.isFile() && info.size === hashed.bytes,
+        () => false,
+      );
+      if (!already) {
+        const free = this.freeBytes(this.dir);
+        if (free < this.reserve)
+          return {
+            ok: false,
+            issue: {
+              severity: 'error',
+              code: 'no-space',
+              message: `Not enough free disk space to copy ${name} (${formatBytes(hashed.bytes)}). Drashti keeps ${formatBytes(this.reserve)} free for the show.`,
+              fix: { kind: 'free-space', neededBytes: this.reserve - free },
+            },
+          };
+        await mkdir(join(this.dir, hashed.sha256.slice(0, 2)), { recursive: true });
+        await rename(partial, target);
+      }
+      return { ok: true, ...hashed };
+    } catch (error) {
+      if (error instanceof OutsideImportFolder) throw error;
+      return {
+        ok: false,
+        issue: {
+          severity: 'error',
+          code: 'copy-failed',
+          message: `Could not copy ${name} into the media folder. ${fileProblem(error, 'own')}`,
+          fix: { kind: 'import-again', sourcePath: path },
+        },
+      };
+    } finally {
+      if (temporary) await rm(temporary, { recursive: true, force: true }).catch(() => undefined);
+    }
+  }
+
+  /**
    * Put a file's bytes into the media folder (once per sha256), checking
    * free space first. Never touches the original. No library rows (see
    * addStaged), so it never runs inside a group of database writes.
@@ -366,6 +462,7 @@ export class MediaStore {
     maxVideoHeight?: number,
     signal?: AbortSignal,
     folderRoot?: string,
+    scannedBytes?: number,
   ): Promise<{ ok: true; staged: StagedMedia } | { ok: false; issue: ImportIssue }> {
     const kind = mediaKindOf(path);
     const name = basename(path);
@@ -399,8 +496,18 @@ export class MediaStore {
       picture = judged.read;
     }
     let hashed: { sha256: string; bytes: number };
+    let newlyStored = false;
     try {
-      hashed = await sha256File(await folderReadPath({ path, folderRoot }));
+      const fast =
+        scannedBytes !== undefined && scannedBytes >= LARGE_MEDIA_BYTES
+          ? await this.stageNewLarge(path, scannedBytes, signal, folderRoot)
+          : null;
+      if (fast?.ok === false) return fast;
+      if (fast) {
+        hashed = { sha256: fast.sha256, bytes: fast.bytes };
+        newlyStored = true;
+      } else hashed = await sha256File(await folderReadPath({ path, folderRoot }));
+      if (hashed.bytes >= LARGE_MEDIA_BYTES) this.stagedLargeSizes.add(hashed.bytes);
     } catch (error) {
       if (error instanceof OutsideImportFolder) throw error;
       return {
@@ -415,10 +522,12 @@ export class MediaStore {
     }
     const rel = MediaStore.storedPath(hashed.sha256, extOf(path));
     const target = join(this.dir, rel);
-    const already = await stat(target).then(
-      (s) => s.size === hashed.bytes,
-      () => false,
-    );
+    const already =
+      newlyStored ||
+      (await stat(target).then(
+        (s) => s.size === hashed.bytes,
+        () => false,
+      ));
     if (!already) {
       const free = this.freeBytes(this.dir);
       if (hashed.bytes + this.reserve > free) {
@@ -432,14 +541,36 @@ export class MediaStore {
           },
         };
       }
-      const partial = `${target}.part-${randomUUID()}`;
+      let temporary: string | null = null;
       try {
+        signal?.throwIfAborted();
         await mkdir(join(this.dir, hashed.sha256.slice(0, 2)), { recursive: true });
-        // A copy-on-write clone where the disk supports it (APFS), else a normal copy.
-        await copyFile(await folderReadPath({ path, folderRoot }), partial, constants.COPYFILE_FICLONE);
+        temporary = await mkdtemp(join(this.dir, '.importing-'));
+        const partial = join(temporary, 'media');
+        let copied: { sha256: string; bytes: number };
+        try {
+          await copyFile(
+            await folderReadPath({ path, folderRoot }),
+            partial,
+            constants.COPYFILE_FICLONE_FORCE | constants.COPYFILE_EXCL,
+          );
+          if ((await stat(partial)).size !== hashed.bytes)
+            throw new Error('The file changed while it was being copied: import it again.');
+          copied = await sha256File(partial, signal);
+        } catch (error) {
+          if (!cloneUnavailable(error)) throw error;
+          await rm(partial, { force: true });
+          copied = await copyAndHash(await folderReadPath({ path, folderRoot }), partial, {
+            signal,
+            maxBytes: hashed.bytes,
+          });
+        }
+        // The source may change after hashing, even without changing length. Verify the actual unpublished copy
+        // before it takes the earlier digest's name. Already stored duplicates do not copy or read again here.
+        if (copied.sha256 !== hashed.sha256 || copied.bytes !== hashed.bytes)
+          throw new Error('The file changed while it was being copied: import it again.');
         await rename(partial, target);
       } catch (error) {
-        await rm(partial, { force: true }).catch(() => undefined);
         if (error instanceof OutsideImportFolder) throw error;
         return {
           ok: false,
@@ -450,6 +581,8 @@ export class MediaStore {
             fix: { kind: 'import-again', sourcePath: path },
           },
         };
+      } finally {
+        if (temporary) await rm(temporary, { recursive: true, force: true }).catch(() => undefined);
       }
     }
     // A screen copy only of a picture that plays as it is (wave-1 full run: a HEIC FFmpeg did not read was turned down

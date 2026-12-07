@@ -1,13 +1,12 @@
 import { createHash, randomUUID } from 'node:crypto';
-import { createReadStream, createWriteStream } from 'node:fs';
 import { link, mkdir, open, rm, stat } from 'node:fs/promises';
 import { isAbsolute, join } from 'node:path';
-import { pipeline } from 'node:stream/promises';
 import type { PictureSource } from '../../shared/pictures';
 import type { Db } from '../db/database';
 import { realPlaceAsync } from '../media/contained';
 import { fileProblem } from '../plain-errors';
 import { diskFreeBytes, sha256File } from './media-store';
+import { copyAndHash } from './copy-and-hash';
 
 /** Immutable received document bytes, distinct from the pictures/media made from them. */
 export interface OriginalDescriptor {
@@ -189,13 +188,10 @@ export class OriginalsStore {
             'Drashti’s folder for original files leads outside the library, so this document was not copied.',
         };
       partial = join(staging, randomUUID());
-      await pipeline(createReadStream(path), createWriteStream(partial, { flags: 'wx', mode: 0o600 }), {
-        signal,
-      });
+      const hashed = await copyAndHash(path, partial, { signal, maxBytes: before.size });
       const after = await stat(path);
       if (before.size !== after.size || before.mtimeMs !== after.mtimeMs || before.ino !== after.ino)
         return { ok: false, message: 'The document changed while it was being copied: import it again.' };
-      const hashed = await sha256File(partial);
       const original: OriginalDescriptor = { ...hashed, ext };
       if (!validOriginal(original) || hashed.bytes !== before.size)
         return {
