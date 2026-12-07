@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { isValidElement, type ReactElement, type ReactNode } from 'react';
 import type { StageBackgroundMedia } from '../../../shared/stage-layouts';
 import { mediaUrl } from '../../../shared/media';
+import type { StateCreator } from 'zustand/vanilla';
 
 type View = ReactElement<Record<string, unknown>>;
 interface Slot {
@@ -86,6 +87,16 @@ vi.mock('react', async (original) => {
 });
 vi.mock('./media-urls', () => ({ useMediaUrl: () => mediaUrl }));
 vi.mock('./previews', () => ({ usePreviewsOnly: () => false, PreviewPicture: 'preview-picture' }));
+// Zustand's external React binding bypasses this hook host. Keep its real store and read snapshots at draw().
+vi.mock('zustand', async () => {
+  const { createStore } = await import('zustand/vanilla');
+  return {
+    create: <State,>(initialize: StateCreator<State>) => {
+      const api = createStore(initialize);
+      return Object.assign(<Result,>(select: (state: State) => Result) => select(api.getState()), api);
+    },
+  };
+});
 const playback = vi.hoisted(() => {
   const starts: {
     video: HTMLVideoElement;
