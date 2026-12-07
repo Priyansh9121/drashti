@@ -56,16 +56,15 @@ export function recordMediaRepoint(db: Db, fromId: string, toId: string): void {
       .prepare('SELECT value FROM app_meta WHERE key = ?')
       .get(MEDIA_REPOINT_PREFIX + target);
     if (targetAlias) throw new Error('That media merge has an invalid target alias.');
-    const write = db.prepare('INSERT OR REPLACE INTO app_meta (key, value) VALUES (?, ?)');
-    write.run(MEDIA_REPOINT_PREFIX + fromId, JSON.stringify(target));
-    const rows = db.prepare('SELECT key FROM app_meta WHERE key LIKE ?').all(`${MEDIA_REPOINT_PREFIX}%`) as {
-      key: string;
-    }[];
-    for (const row of rows) {
-      const id = row.key.slice(MEDIA_REPOINT_PREFIX.length);
-      if (!MEDIA_ID_PATTERN.test(id)) continue;
-      const final = resolveMediaRepoint(db, id);
-      if (final !== id) write.run(row.key, JSON.stringify(final));
-    }
+    // Trusted writes are canonical and already flat: only incoming aliases to this source change now.
+    db.prepare('UPDATE app_meta SET value = ? WHERE key LIKE ? AND value = ?').run(
+      JSON.stringify(target),
+      `${MEDIA_REPOINT_PREFIX}%`,
+      JSON.stringify(fromId),
+    );
+    db.prepare(
+      `INSERT INTO app_meta (key, value) VALUES (?, ?)
+      ON CONFLICT(key) DO UPDATE SET value = excluded.value WHERE app_meta.value <> excluded.value`,
+    ).run(MEDIA_REPOINT_PREFIX + fromId, JSON.stringify(target));
   })();
 }

@@ -96,17 +96,19 @@ const stills = vi.hoisted(() => ({
   request: vi.fn(),
   retries: vi.fn(),
 }));
-vi.mock('./stills', () => ({
-  useStill: () => stills.state,
-  requestStill: stills.request,
-  // The real queue retries only a file that has actually entered failed, never a still draw pending at this event.
-  retryFailedStill: (mediaId: string) => {
+vi.mock('./stills', () => {
+  const retry = (mediaId: string) => {
     if (!stills.state.failed) return;
     stills.retries(mediaId);
     stills.state = { version: 0, failed: false };
-  },
-}));
-
+  };
+  return {
+    useStill: () => stills.state,
+    requestStill: stills.request,
+    retryFailedStill: retry,
+    retryStillAfterRepair: retry,
+  };
+});
 // Zustand's external React binding bypasses this hook host. Keep its real store and read snapshots at draw().
 vi.mock('zustand', async () => {
   const { createStore } = await import('zustand/vanilla');
@@ -137,8 +139,9 @@ vi.mock('./playback', () => ({ startPlayback: playback.start }));
 let Background: (props: { background: StageBackgroundMedia; still?: boolean }) => ReactNode;
 let watchReady: () => void;
 let watchGpu: () => void;
+let arrivalAttempt: (mediaId: string) => number;
 let gpuEvents: Set<() => void>;
-let ready: Set<(mediaId: string) => void>;
+let ready: Set<(mediaId: string, kind?: 'repair') => void>;
 let outer: Hooks;
 let inner: Hooks | null;
 let innerKey: string | null;
@@ -197,7 +200,7 @@ beforeEach(async () => {
           gpuEvents.delete(listener);
         };
       },
-      onMediaReady: (listener: (mediaId: string) => void) => {
+      onMediaReady: (listener: (mediaId: string, kind?: 'repair') => void) => {
         ready.add(listener);
         return () => {
           ready.delete(listener);
@@ -208,7 +211,11 @@ beforeEach(async () => {
   vi.stubGlobal('window', { drashti: bridge });
   vi.stubGlobal('drashti', bridge);
   ({ StageBackground: Background } = await import('./StageBackground'));
-  ({ watchMediaReady: watchReady, watchGpuRestarts: watchGpu } = await import('./media-attempts'));
+  ({
+    watchMediaReady: watchReady,
+    watchGpuRestarts: watchGpu,
+    useMediaAttempt: arrivalAttempt,
+  } = await import('./media-attempts'));
   outer = new Hooks();
   inner = null;
   innerKey = null;
@@ -451,5 +458,38 @@ describe('the real stage background retries only on an explicit matching ready e
     expect(tree?.props['data-ready']).toBe('false');
     expect(playback.starts).toHaveLength(2);
     expect(old.dispose).toHaveBeenCalledOnce();
+  });
+
+  it('keeps legacy healthy audience arrival keys unchanged for Main repair, while default Node arrival stays compatible', () => {
+    watchReady();
+    draw();
+    const healthy = playback.starts[0];
+    if (!healthy) throw new Error('Stage playback did not start.');
+    healthy.options.onFrame?.();
+    draw();
+    for (const listener of [...ready]) listener(background.mediaId, 'repair');
+    draw();
+    expect(arrivalAttempt(background.mediaId)).toBe(0);
+    expect(playback.starts).toHaveLength(1);
+    expect(healthy.dispose).not.toHaveBeenCalled();
+    repair(background.mediaId);
+    expect(arrivalAttempt(background.mediaId)).toBe(1);
+    expect(playback.starts).toHaveLength(1);
+  });
+
+  it('delivers Main repair to a failed Stage without changing the legacy audience retry key', () => {
+    watchReady();
+    draw();
+    const failed = playback.starts[0];
+    if (!failed) throw new Error('Stage playback did not start.');
+    failed.options.onError?.();
+    draw();
+    for (const listener of [...ready]) listener(background.mediaId, 'repair');
+    draw();
+    expect(tree?.type).toBe('video');
+    expect(playback.starts).toHaveLength(2);
+    expect(playback.starts[1]?.options.attempt).toBeGreaterThan(failed.options.attempt ?? 0);
+    expect(arrivalAttempt(background.mediaId)).toBe(0);
+    expect(failed.dispose).toHaveBeenCalledOnce();
   });
 });

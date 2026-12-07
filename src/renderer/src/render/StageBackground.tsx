@@ -5,7 +5,7 @@ import { useGpuRestarts, useMediaAttempt } from './media-attempts';
 import { useMediaUrl } from './media-urls';
 import { startPlayback } from './playback';
 import { PreviewPicture, usePreviewsOnly } from './previews';
-import { requestStill, retryFailedStill, useStill } from './stills';
+import { requestStill, retryStillAfterRepair, useStill } from './stills';
 
 function StageBackgroundStill({ mediaId, style }: { mediaId: string; style: CSSProperties }) {
   const still = useStill(mediaId);
@@ -28,7 +28,7 @@ function StageBackgroundStill({ mediaId, style }: { mediaId: string; style: CSSP
     if (!still.failed || readiness.current <= issued.current) return;
     issued.current = readiness.current;
     requested.current = true;
-    retryFailedStill(mediaId);
+    retryStillAfterRepair(mediaId);
   }, [mediaId, still.failed, readyGeneration]);
   useEffect(() => {
     if (still.version <= 0) return;

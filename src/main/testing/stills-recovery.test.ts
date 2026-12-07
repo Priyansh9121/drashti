@@ -8,9 +8,12 @@ type BlobCallback = (blob: Blob | null) => void;
 interface StillsQueue {
   requestStill(mediaId: string): void;
   retryFailedStill(mediaId: string): void;
+  retryStillAfterRepair(mediaId: string): void;
 }
 interface ReadyPage {
   watchMediaReady(): void;
+  mediaReadyVersion(mediaId: string): number;
+  subscribeMediaReady(listener: (mediaId: string, generation: number) => void): () => void;
 }
 
 class PendingVideo extends EventTarget {
@@ -37,7 +40,7 @@ class PendingVideo extends EventTarget {
 describe('page-level verified repairs reach the real offscreen still queue', () => {
   let stills: StillsQueue;
   let page: ReadyPage;
-  let arrivals: Set<(mediaId: string) => void>;
+  let arrivals: Set<(mediaId: string, kind?: 'repair') => void>;
   let videos: PendingVideo[];
   let previousSourceAtCreation: boolean[];
   let saveStill: ReturnType<typeof vi.fn<(id: string, bytes: Uint8Array) => Promise<{ ok: boolean }>>>;
@@ -49,8 +52,11 @@ describe('page-level verified repairs reach the real offscreen still queue', () 
     if (!video) throw new Error('The queued video did not open.');
     return video;
   };
-  const ready = (id: string) => {
-    for (const arrived of [...arrivals]) arrived(id);
+  const ready = (id: string, kind?: 'repair') => {
+    for (const arrived of [...arrivals]) {
+      if (kind === undefined) arrived(id);
+      else arrived(id, kind);
+    }
   };
   const fail = async (video: PendingVideo) => {
     video.dispatchEvent(new Event('error'));
@@ -97,7 +103,7 @@ describe('page-level verified repairs reach the real offscreen still queue', () 
     const bridge = {
       media: { saveStill },
       output: {
-        onMediaReady: (listener: (mediaId: string) => void) => {
+        onMediaReady: (listener: (mediaId: string, kind?: 'repair') => void) => {
           arrivals.add(listener);
           return () => {
             arrivals.delete(listener);
@@ -226,5 +232,64 @@ describe('page-level verified repairs reach the real offscreen still queue', () 
       ['placeholder-first', JPEG],
     ]);
     expect(vi.getTimerCount()).toBe(0);
+  });
+
+  it('releases a page-service subscriber without adding or removing the single native watcher', () => {
+    const observed = vi.fn();
+    const stop = page.subscribeMediaReady(observed);
+    ready('placeholder-first');
+    expect(observed).toHaveBeenCalledExactlyOnceWith('placeholder-first', 1);
+    stop();
+    ready('placeholder-first');
+    expect(observed).toHaveBeenCalledTimes(1);
+    expect(page.mediaReadyVersion('placeholder-first')).toBe(2);
+    expect(arrivals.size).toBe(1);
+  });
+
+  it('does not let a mounted-stage guard spend the same verified generation a second time', async () => {
+    stills.requestStill('placeholder-first');
+    ready('placeholder-first');
+    await fail(current(0));
+    expect(videos).toHaveLength(2);
+    await fail(current(1));
+    stills.retryStillAfterRepair('placeholder-first');
+    ready('placeholder-other');
+    stills.retryStillAfterRepair('placeholder-first');
+    expect(videos).toHaveLength(2);
+    ready('placeholder-first');
+    expect(videos).toHaveLength(3);
+    await fail(current(2));
+    stills.retryStillAfterRepair('placeholder-first');
+    expect(videos).toHaveLength(3);
+  });
+
+  it('delivers verified Main repair metadata to the offscreen queue and keeps its healthy cache', async () => {
+    stills.requestStill('placeholder-first');
+    await fail(current(0));
+    ready('placeholder-first', 'repair');
+    expect(videos).toHaveLength(2);
+    expect(current(1).src).toBe(mediaUrl('placeholder-first', 1));
+    await complete(current(1));
+    ready('placeholder-first', 'repair');
+    expect(videos).toHaveLength(2);
+    expect(saveStill).toHaveBeenCalledExactlyOnceWith('placeholder-first', JPEG);
+  });
+
+  it('does not duplicate an existing Node arrival retry callback and preserves its manual NEXT retry', async () => {
+    arrivals.add(stills.retryFailedStill);
+    stills.requestStill('placeholder-first');
+    await fail(current(0));
+    ready('placeholder-first');
+    expect(videos).toHaveLength(2);
+    ready('placeholder-first');
+    expect(videos).toHaveLength(2);
+    await fail(current(1));
+    expect(videos).toHaveLength(3);
+    await fail(current(2));
+    expect(videos).toHaveLength(3);
+    stills.retryFailedStill('placeholder-first');
+    expect(videos).toHaveLength(4);
+    await complete(current(3));
+    expect(saveStill).toHaveBeenCalledExactlyOnceWith('placeholder-first', JPEG);
   });
 });

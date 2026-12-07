@@ -11,15 +11,33 @@ import type { DrashtiBridge } from '../../../shared/bridge';
 
 const useAttempts = create<Record<string, number>>(() => ({}));
 
+type ReadyListener = (mediaId: string, generation: number) => void;
+const readyListeners = new Set<ReadyListener>();
+
+/** The latest verified copy/repair generation for this file on this page, retained with its cache lifetime. */
+export function mediaReadyVersion(mediaId: string): number {
+  return useAttempts.getState()[mediaId] ?? 0;
+}
+
+/** Page services share the existing watcher; subscribing does not add another bridge listener. */
+export function subscribeMediaReady(listener: ReadyListener): () => void {
+  readyListeners.add(listener);
+  return () => {
+    readyListeners.delete(listener);
+  };
+}
+
 let watching = false;
 
-/** Follow the node's word that copies have landed (once per page; output windows only). */
+/** Follow verified node arrivals or Main repairs once per page, before its thumbnails start. */
 export function watchMediaReady(): void {
   if (watching) return;
   watching = true;
   const bridge = (globalThis as { drashti?: DrashtiBridge }).drashti;
   bridge?.output.onMediaReady((mediaId) => {
-    useAttempts.setState((s) => ({ [mediaId]: (s[mediaId] ?? 0) + 1 }));
+    const generation = mediaReadyVersion(mediaId) + 1;
+    useAttempts.setState({ [mediaId]: generation });
+    for (const listener of [...readyListeners]) listener(mediaId, generation);
   });
 }
 
