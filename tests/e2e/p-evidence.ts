@@ -162,6 +162,9 @@ export async function pWindowsLine(
     const read = await Promise.race([
       app
         .evaluate(async ({ BrowserWindow, powerMonitor, screen }, pageMs): Promise<WindowsRead> => {
+          // On Main's own turn first (a24-nature-hang, src/main/e2e-main-evaluate.test.ts): each page's cap below is a
+          // Node timer, never started inside the inspector's interrupt that runs this call.
+          await new Promise<void>((resolve) => setImmediate(resolve));
           const tryRead = <T>(get: () => T): T | null => {
             try {
               return get();
