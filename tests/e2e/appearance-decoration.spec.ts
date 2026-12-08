@@ -157,17 +157,17 @@ for (const id of ['dhaja', 'tiranga']) {
  * (the owner's review of 8 Dec, item 10) took Ready? out of the bar into the Tools menu: its 95 px, a hairline and two
  * 2 px gaps), and put Picture in Picture in its place (item 9: its words, 164 px, a hairline and two 2 px gaps), so at
  * 1280 Simple Mode shows its icon alone (32 px for its 134 with words: top-bar.ts). Together the Stream button sits
- * 33 px further right, Screens 102 px further right (Simple Mode's words gone after it) and LIVE's line is 567 px.
- * Stream and Screens were worked out from top-bar.test.ts's widths and the first CI run (rc1, 48043492249) read them
- * to the pixel; LIVE's line was worked out as 563 but that run read 567 on Mac, Windows and Black alike: its end is
- * 15 px before Stream there, not the 19 it was before items 9 and 10.
+ * 37 px further right, Screens 103 px further right (Simple Mode's words gone after it) and LIVE's line is 567 px,
+ * its end 19 px before Stream as before: so read on Mac, Windows and Black alike by rc1's and rc3's CI runs
+ * (48043492249, 48108904638), 4, 1 and 4 px more than top-bar.test.ts's widths gave (Picture in Picture is 161.9 px,
+ * not 164). rc1's selected log showed only LIVE's line of its three differences, so 709 and 1123 stood unread.
  */
 const AT_9ED5D00: Record<string, unknown> = {
   black: {
     header: ['rgb(18, 18, 21)', 'rgb(245, 245, 247)', 'rgb(44, 44, 50)', [0, 0, 1280, 48]],
     name: ['rgb(245, 245, 247)', [16, 12, 95, 24]],
-    stream: ['rgb(200, 200, 207)', 'rgba(0, 0, 0, 0)', [709, 8, 96, 32]],
-    screens: ['rgb(200, 200, 207)', 'rgba(0, 0, 0, 0)', 'rgba(0, 0, 0, 0)', [1123, 8, 100, 32]],
+    stream: ['rgb(200, 200, 207)', 'rgba(0, 0, 0, 0)', [713, 8, 96, 32]],
+    screens: ['rgb(200, 200, 207)', 'rgba(0, 0, 0, 0)', 'rgba(0, 0, 0, 0)', [1124, 8, 100, 32]],
     live: ['rgb(245, 245, 247)', [127, 13, 567, 21]],
     underline: ['rgb(138, 180, 248)'],
     row: ['oklab(0.76608 -0.0191589 -0.106575 / 0.7)', 'rgb(38, 38, 43)'],
@@ -182,8 +182,8 @@ const AT_9ED5D00: Record<string, unknown> = {
   white: {
     header: ['rgb(248, 248, 250)', 'rgb(17, 18, 22)', 'rgb(212, 214, 220)', [0, 0, 1280, 48]],
     name: ['rgb(17, 18, 22)', [16, 12, 95, 24]],
-    stream: ['rgb(67, 70, 78)', 'rgba(0, 0, 0, 0)', [709, 8, 96, 32]],
-    screens: ['rgb(67, 70, 78)', 'rgba(0, 0, 0, 0)', 'rgba(0, 0, 0, 0)', [1123, 8, 100, 32]],
+    stream: ['rgb(67, 70, 78)', 'rgba(0, 0, 0, 0)', [713, 8, 96, 32]],
+    screens: ['rgb(67, 70, 78)', 'rgba(0, 0, 0, 0)', 'rgba(0, 0, 0, 0)', [1124, 8, 100, 32]],
     live: ['rgb(17, 18, 22)', [127, 13, 567, 21]],
     underline: ['rgb(29, 78, 216)'],
     row: ['oklab(0.488178 -0.0212675 -0.21611 / 0.7)', 'rgb(223, 225, 230)'],
@@ -425,13 +425,13 @@ for (const id of ['saffron', 'holi', 'black', 'white']) {
 // ---- HEADER_GAP_V1 (alpha.27 fix8, 9 Dec 2026): passive evidence for LIVE's line in the header, never a verdict ----
 
 /**
- * rc1's CI run 48043492249 read LIVE's line 4 px longer than the header's own classes allow, on Mac, Windows and Black
- * alike: its end 15 px before Stream, where the header's 16 px gap, HeaderStates' padding and margin (cancelling) and
- * the group's border and padding make 19 (Stream and Screens sat exactly where worked out). So the next run says which
- * 4 px moved: on CI only, for the test that asks (Black's and White's fingerprint, under p-evidence.ts's gate: a full
- * run, or a selection naming the test or its file), one HEADER_GAP_V1 line per measurement, values only, each under
- * 2 KB. A read of the page only: no action, no wait, no expect; every step caught, so nothing reaches the test and
- * what it checks is unchanged.
+ * rc1's CI run 48043492249 seemed to read LIVE's line 4 px longer than the header's own classes allow (its end 15 px
+ * before Stream, where the header's 16 px gap, HeaderStates' padding and margin, cancelling, and the group's border and
+ * padding make 19). rc3's run 48108904638 printed these lines: every gap is the classes' own, and rc1's other two
+ * differences (Stream and Screens) had been cut from its selected log. Kept as evidence: on CI only, for the test that
+ * asks (Black's and White's fingerprint, under p-evidence.ts's gate), one HEADER_GAP_V1 line per measurement, values
+ * only, each under 2 KB. A read of the page only: no action, no wait, no expect; every step caught, so nothing reaches
+ * the test and what it checks is unchanged.
  */
 async function headerGapLines(win: Page): Promise<void> {
   try {
