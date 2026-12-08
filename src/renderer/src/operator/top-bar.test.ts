@@ -12,8 +12,8 @@ import {
 } from './top-bar';
 
 /*
- * The top bar's words (alpha.24, uitop; the owner's "too congested"): Stream, Phones, Ready?, Screens, Audience,
- * Stage and Simple Mode are one quiet group, and each of its ghost buttons keeps its words wherever the bar
+ * The top bar's words (alpha.24, uitop; the owner's "too congested"): Stream, Phones, Picture in Picture, Screens,
+ * Audience, Stage and Simple Mode are one quiet group (alpha.27: Picture in Picture in Ready?'s place, items 9 and 10), and each of its ghost buttons keeps its words wherever the bar
  * still fits with them, from CI's 1024 px to 1680 px, giving them up one at a time as the window narrows, the least
  * used first. Before alpha.24, with Phones on, all of them showed their icon alone below 1680 px, wherever they fitted.
  * Announcements' button, beside Phones while Phones was on, was taken out after alpha.25.
@@ -43,8 +43,12 @@ const PX = {
   crowdedAllowance: 6,
   /** What is live ("Live: … · slide 2 of 5"): at least this much of it is always in sight. */
   line: 48,
-  /** Each ghost button with its words; any of them with its icon alone (square). */
-  words: { simple: 134, ready: 95, phones: 98, stream: 96 } as Record<IconAloneButton, number>,
+  /**
+   * Each ghost button with its words; any of them with its icon alone (square). Picture in Picture's (alpha.27): 16 px
+   * icon, 6 px gap, 24 px padding and 2 px edge, and its words at 14 px in Noto Sans 500 (114.4 px from the bundled
+   * font's advance widths), rounded up with a pixel to spare.
+   */
+  words: { simple: 134, pip: 164, phones: 98, stream: 96 } as Record<IconAloneButton, number>,
   icon: 32,
   /** A ? beside Stream and Phones, and the gap before it. */
   help: 20 + 2,
@@ -71,7 +75,7 @@ function groupWidth(width: number, crowded: boolean, force?: IconAloneButton): n
     button('stream') + help,
     button('phones') + help,
     PX.divider,
-    button('ready'),
+    button('pip'),
     PX.divider,
     PX.screens,
     PX.switches,
@@ -102,8 +106,8 @@ const MODES = [
 ] as const;
 
 describe('the top bar’s words', () => {
-  it('Screens, Audience and Stage always keep their words: only Simple Mode, Ready?, Phones and Stream may show an icon alone', () => {
-    expect([...MAY_SHOW_ICON_ALONE]).toEqual(['simple', 'ready', 'phones', 'stream']);
+  it('Screens, Audience and Stage always keep their words: only Simple Mode, Picture in Picture, Phones and Stream may show an icon alone', () => {
+    expect([...MAY_SHOW_ICON_ALONE]).toEqual(['simple', 'pip', 'phones', 'stream']);
   });
 
   it('give up their words one at a time as the window narrows, the least used first, in that order', () => {

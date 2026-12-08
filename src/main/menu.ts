@@ -229,14 +229,16 @@ function shownKey(action: OperatorAction): MenuItemConstructorOptions {
 
 /**
  * The Tools menu (Session 60, x36): the setup tools (shared/setup-tools.ts), then a line, then the Lower Thirds
- * studio, the MIDI controller and OSC, as their sections under LIVE have them. Each item's id is `tools-<its id>`.
+ * studio, the MIDI controller and OSC, as their sections under LIVE have them, then a line and Ready? (alpha.27: its
+ * top-bar button went, the owner's review of 8 Dec, item 10). Each item's id is `tools-<its id>`.
  */
 function toolsMenu(open: (item: ToolsMenuItem) => void): MenuItemConstructorOptions {
   return {
     id: 'tools',
     label: 'Tools',
     submenu: TOOLS_MENU.flatMap((tool, i): MenuItemConstructorOptions[] => [
-      ...(i === SETUP_TOOLS.length ? [{ type: 'separator' } as const] : []),
+      // A line after the setup tools, and one before Ready? (alpha.27), the check before the sabha, not a tool.
+      ...(i === SETUP_TOOLS.length || tool.id === 'ready' ? [{ type: 'separator' } as const] : []),
       {
         id: `tools-${tool.id}`,
         label: tool.label,

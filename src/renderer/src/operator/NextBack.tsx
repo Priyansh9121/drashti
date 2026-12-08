@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import type { OperatorAction } from '../../../shared/keymap';
 import { shortcutText } from '../../../shared/keymap';
 import { useLibrary } from '../library/library-store';
@@ -18,16 +19,22 @@ import { NextPicture, useNextCaption } from './NextPreview';
 
 /**
  * Back's and Next's keys, only where both have room for them beside their words (alpha.22, the owner's report on
- * alpha.21, 24 Nov 2026: "UI Front end issue."). Next needs the most, about 131 px with its key (its bold words,
- * chevron, key and padding). Below a 21rem row, omit the key's extra 4 px margin: the button already has an 8 px gap.
- * Next then needs about 127 px, fitting each 128 px button in a 20.5rem row (with the next picture's 56 px and two
- * 8 px gaps). This also fits the default Windows row's 330 px after its held scrollbar gutter. Narrower than
- * 20.5rem, Back and Next still show their words alone. The key's own inline-flex (Kbd)
- * comes after a plain `hidden` in the CSS, so alpha.21's plain `hidden` (with a min-width query showing the key from
- * 19.5rem) never hid it and the keys ran past both buttons' padding below about 355 px; a width query's `hidden` comes
- * after it, and holds.
+ * alpha.21, 24 Nov 2026: "UI Front end issue."): from a 20.5rem row, each 128 px button there with the next picture's
+ * 56 px and two 8 px gaps. Narrower, Back and Next show their words alone. Hide the key with a width query's `hidden`:
+ * the key's own inline-flex comes after a plain `hidden` in the CSS (alpha.21's keys ran past both buttons below about
+ * 355 px).
+ *
+ * Their words in the middle (alpha.27, the owner's review of 8 Dec, item 2: "Back/Next UI is not properly centered"):
+ * the key keeps its room after the words while it is see-through (Help off, Alt not held), and the button centred its
+ * words, chevron and key together, so the words sat about 16 px left of its middle. Where the key shows, its room (a
+ * fixed 20 px, whatever the system's arrow) and the 6 px gap before it come back as start padding: 30 px at the start, 4
+ * at the end, so the words and chevron are centred and showing the key moves nothing. That is 2 px less than before
+ * with its 8 px gaps and the key's 4 px margin: Next needs about 125 px of its 128 (nextback-centre.test.ts).
  */
-const KEY_WHEN_ROOM = '@max-[20.5rem]/nextback:hidden @max-[21rem]/nextback:ml-0';
+const KEY_WHEN_ROOM = 'w-5 @max-[20.5rem]/nextback:hidden';
+/** The key's room given back at the start where it shows; even padding where it doesn't (px-4, 3.5 at the narrowest). */
+const WORDS_CENTRED =
+  '@min-[20.5rem]/nextback:gap-1.5 @min-[20.5rem]/nextback:pl-7.5 @min-[20.5rem]/nextback:pr-1 @max-[19rem]/nextback:px-3.5';
 
 export function NextBack({
   platform,
@@ -35,6 +42,7 @@ export function NextBack({
   oops = true,
   canStart = false,
   caption: captionLine = false,
+  tools,
 }: {
   platform: string;
   run: (action: OperatorAction) => void;
@@ -44,6 +52,12 @@ export function NextBack({
   canStart?: boolean;
   /** What Next puts up, in words, in a line under them (Simple Mode, as its Next said it since Session 54). */
   caption?: boolean;
+  /**
+   * On Oops's line, after Oops (alpha.27, item 1): the live zoom's buttons, at most 24 px high so the line never grows
+   * (operator/LiveZoom.tsx). With no Oops (Simple Mode) a line of their own at the end, gone while they draw nothing.
+   * The line is a width container (`oops`) so they can leave out what has no room.
+   */
+  tools?: ReactNode;
 }) {
   const state = useShowState();
   const practising = usePractice((s) => s.on);
@@ -75,7 +89,7 @@ export function NextBack({
           kbd={shortcutText('previous', platform)}
           kbdClassName={KEY_WHEN_ROOM}
           // The kept scrollbar gutter leaves a little less room at LIVE's minimum width.
-          className="@max-[19rem]/nextback:px-3.5"
+          className={WORDS_CENTRED}
           disabled={!live}
           data-testid="show-back"
           onClick={() => {
@@ -92,7 +106,7 @@ export function NextBack({
           kbd={shortcutText('next', platform)}
           kbdClassName={KEY_WHEN_ROOM}
           // The kept scrollbar gutter leaves a little less room at LIVE's minimum width.
-          className="@max-[19rem]/nextback:px-3.5"
+          className={WORDS_CENTRED}
           disabled={!canNext}
           data-testid="show-next"
           onClick={() => {
@@ -119,9 +133,10 @@ export function NextBack({
           {caption}
         </p>
       )}
-      {/* Oops under Back, and the ? at the end of its line (beside Next, the small picture has its place). */}
+      {/* Oops under Back, and the ? at the end of its line (beside Next, the small picture has its place); the live
+          zoom's buttons between them, at the end (alpha.27, item 1). */}
       {oops && (
-        <div className="flex items-center justify-between gap-2 px-3 pt-1.5">
+        <div className="@container/oops flex items-center justify-between gap-2 px-3 pt-1.5">
           <Button
             size="sm"
             instant
@@ -136,7 +151,13 @@ export function NextBack({
           >
             Oops
           </Button>
+          {tools !== undefined && <div className="ml-auto flex items-center empty:hidden">{tools}</div>}
           {help.button}
+        </div>
+      )}
+      {!oops && tools !== undefined && (
+        <div className="@container/oops flex items-center justify-end gap-2 px-3 pt-1.5 empty:hidden">
+          {tools}
         </div>
       )}
     </>

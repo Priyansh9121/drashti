@@ -1,18 +1,19 @@
-import { useCallback, useState, useSyncExternalStore } from 'react';
+import { useCallback, useEffect, useState, useSyncExternalStore } from 'react';
 import { shortcutText } from '../../../shared/keymap';
 import { useEngine } from '../engine/engine-store';
 import { useMode } from '../operator/mode-store';
 import { useDragging } from '../playlists/drag';
 import { Button } from '../ui/Button';
 import { Undo2 } from '../ui/icons';
-import { lastRemoval, lineRemoval, undoRemoval, useUndo } from './undo';
+import { holdLine, lastRemoval, lineRemoval, undoRemoval, useUndo } from './undo';
 import { footKept, watchPointer } from './undo-room';
 
 /**
  * After a removal or a change (presentations, playlists, words, a theme): what it was, and Undo.
  * A screen reader hears each step once from a line that is always there (a live region that
  * appears with its words is often not read), so the bar itself is not one. The bar goes by itself
- * a minute after the last change (QA23-UNDOLINE-1); Edit > Undo and its key still undo after that.
+ * 10 s after the last change (alpha.27, the owner's item 7; a minute since QA23-UNDOLINE-1), its time standing still
+ * while the pointer or the keyboard is on it (undo.ts, holdLine); Edit > Undo and its key still undo after that.
  */
 export function UndoBar({ platform }: { platform: string }) {
   const mode = useMode((s) => s.mode);
@@ -46,12 +47,13 @@ const watchRoom = (changed: () => void) => watchPointer(leftColumn(), document, 
 const overLeftColumn = (): boolean => leftColumn()?.matches(':hover') ?? false;
 
 /**
- * The line (`text`, the last change this mode can undo), while its minute is on (`timed`). With the
- * keyboard on its Undo when the minute is up, it stays until the keyboard leaves it (QA23-UNDOLINE-1):
- * taken away under it, the keyboard, and a screen reader with it, would drop back to the window's
+ * The line (`text`, the last change this mode can undo), while its time is on (`timed`, 10 s). Its time stands still
+ * while the pointer rests on the line or the keyboard is on its Undo (alpha.27, the owner's item 7: holdLine), and
+ * goes on, at least 2 s more, once both have left. With the keyboard on its Undo it stays until the keyboard leaves it
+ * (QA23-UNDOLINE-1): taken away under it, the keyboard, and a screen reader with it, would drop back to the window's
  * start, and nothing here moves the focus. Only the keyboard's focus (:focus-visible, as ui/Tooltip.tsx)
- * holds it: a mouse click on Undo focuses the button too, and the line still goes on time then (the
- * review's F1).
+ * holds it: a mouse click on Undo focuses the button too, and the line still goes on time once the pointer has left
+ * (the review's F1).
  *
  * Its room (QA24-UNDOLINE-2): when the line goes (its minute up, or its own Undo taking back the last
  * change there is) with the pointer over the left column, or during one of Drashti's drags, its room
@@ -78,9 +80,27 @@ function UndoLine({ text, timed, platform }: { text: string | null; timed: boole
       sizes.disconnect();
     };
   }, []);
+  // The pointer resting on the line (alpha.27, item 7): its time stands still meanwhile.
+  const [pointed, setPointed] = useState(false);
   // Gone with its change (the last one undone, or Simple Mode putting the show back): a keyboard's hold goes too.
   if (text === null && focused) setFocused(false);
   const shown = text !== null && (timed || focused);
+  // Gone, it is no longer under the pointer: a line that comes later is held only once the pointer comes onto it.
+  if (!shown && pointed) setPointed(false);
+  // The line's time held while the pointer or the keyboard is on it; let go as either leaves, or as the line goes.
+  useEffect(() => {
+    holdLine('pointer', shown && pointed);
+  }, [shown, pointed]);
+  useEffect(() => {
+    holdLine('keyboard', shown && focused);
+  }, [shown, focused]);
+  useEffect(
+    () => () => {
+      holdLine('pointer', false);
+      holdLine('keyboard', false);
+    },
+    [],
+  );
   const over = useSyncExternalStore(kept && !shown ? watchRoom : watchLine, overLeftColumn);
   const keep = footKept({ shown, kept, overColumn: over, dragging });
   if (keep !== kept) setKept(keep);
@@ -96,6 +116,12 @@ function UndoLine({ text, timed, platform }: { text: string | null; timed: boole
       // Its words whole, Undo under them in a narrow column (alpha.21: the owner's column at its least cut "Deleted
       // folder" short).
       className="flex shrink-0 flex-wrap items-center gap-x-2 gap-y-1 border-t border-line bg-panel-2 px-3 py-2 text-xs"
+      onPointerEnter={() => {
+        setPointed(true);
+      }}
+      onPointerLeave={() => {
+        setPointed(false);
+      }}
       onFocus={(e) => {
         setFocused(e.target.matches(':focus-visible'));
       }}

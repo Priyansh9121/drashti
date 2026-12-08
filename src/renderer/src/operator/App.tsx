@@ -310,7 +310,8 @@ function ProApp({ info }: { info: AppInfo | null }) {
     () =>
       window.drashti.app.onShowTool((item) => {
         try {
-          toolDockStore.request(toolForMenu(item), 'external');
+          // Ready? (alpha.27) is a window of its own, no tool under LIVE: openTool opens it.
+          if (item !== 'ready') toolDockStore.request(toolForMenu(item), 'external');
         } finally {
           // Drawer admission can be deferred by a modal; the menu's existing dialog action still runs once.
           openTool(item);
@@ -453,24 +454,17 @@ function ProApp({ info }: { info: AppInfo | null }) {
               still={
                 <>
                   <LivePreview />
-                  <NextBack platform={platform} run={run} />
+                  {/* The live zoom's buttons on Oops's line while a picture is up (alpha.27, the owner's review of 8
+                  Dec, item 1): 24 px under Oops's 28, so nothing moves as they come and go and no bar moves them. */}
+                  <NextBack platform={platform} run={run} tools={<LiveZoomControls />} />
                   {/* The time bar for what plays (Session 54), under Next and Back so they never move. Under it
-                  (`under`) the cued video's card, then the live zoom's buttons while a picture is up (alpha.24, lead
-                  2's cuestill): under Next, Back, Oops and the time bars, so the picture, they and the bars' Play and
-                  Pause never move as either comes or goes (the card came above the picture, the buttons between it
-                  and Next, 66 and 36 px); Go stays in sight at CI's 1024 × 645 with a video's bar up and every section
-                  open (video-cue-still.spec.ts). One wrapped bar's room is kept while bars or either control are up
-                  (alpha.25, liverows2), so the first, growing or extra bar never moves Go, Cancel or + and −. Extra
-                  bars scroll within it; no bars and no controls below them leave no kept room at rest. */}
-                  <PlayingBars
-                    className="px-3 pt-2"
-                    under={
-                      <>
-                        <VideoCueStrip />
-                        <LiveZoomControls />
-                      </>
-                    }
-                  />
+                  (`under`) the cued video's card (alpha.24, lead 2's cuestill: it came above the picture, moving it 66
+                  px); Go stays in sight at CI's 1024 × 645 with a video's bar up and every section open
+                  (video-cue-still.spec.ts). One wrapped bar's room is kept while bars or the card are up (alpha.25,
+                  liverows2), so the first, growing or extra bar never moves Go or Cancel: the card's video starts with
+                  its bar on Go. Extra bars scroll within it. No bars and no card leave no kept room: a picture alone no
+                  longer keeps it (alpha.27, item 1: its zoom buttons opened the room, 68 px with no bar in it). */}
+                  <PlayingBars className="px-3 pt-2" under={<VideoCueStrip />} />
                   {/* LIVE's own rows and lines (alpha.24, liverows): under the show controls, so they never move them. */}
                   <LiveLines />
                   {/* Resume where it stopped (alpha.20): "Resume at …" for a long file's first 30 s. */}

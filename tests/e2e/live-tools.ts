@@ -610,8 +610,8 @@ const tree = <div data-legacy-columns-slot="" style={{position:'absolute',displa
   top:inset.top-borders.top, right:inset.right-borders.right, bottom:inset.bottom-borders.bottom, left:inset.left-borders.left}}>
   <Columns left={<div className="flex min-h-0 flex-1"/>} middle={<main className="flex min-h-0 flex-1"/>}
     right={<LiveColumn still={<>
-      <LivePreview/><NextBack platform={platform} run={run}/>
-      <PlayingBars className="px-3 pt-2" under={<><VideoCueStrip/><LiveZoomControls/></>}/>
+      <LivePreview/><NextBack platform={platform} run={run} tools={<LiveZoomControls/>}/>
+      <PlayingBars className="px-3 pt-2" under={<VideoCueStrip/>}/>
       <LiveLines/><ResumeOffers/><MarkerJumps/><InputOnAudience/>
       <div className="mt-3 border-t border-line"><SoundLevels/></div>
     </>} rest={<div className="divide-y divide-line">

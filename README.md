@@ -369,7 +369,7 @@ If you start Drashti from inside another Electron app's process (for example an 
 
 ## Running a show
 
-The clears along the bottom keep their places in every state; a lit clear shows its word and key with no icon and an empty one its dimmed icon, and from 1280 px wide Clear all, the Wallpaper and Black-out add their icons.
+The clears along the bottom keep their places in every state; a lit clear shows its word and key with no icon and an empty one its dimmed icon, and from 1280 px wide Clear all, the Wallpaper and Black-out add their icons. Since alpha.27 (the owner's review of 8 Dec) Pro Mode's bar also has **Picture in Picture** and **Lower Thirds** beside the clears: Picture in Picture opens Picture in Picture… to choose what goes in the small box (it never picks one by itself) and, while the box is up, is lit and takes the box alone off (`hidePip`); Lower Thirds opens the Lower Thirds studio. Each is its icon alone below 1440 px wide, and Picture in Picture's room holds both its looks, so nothing beside it moves.
 
 In the operator window, if a focused control disappears or becomes disabled, the keyboard stays in its part of the window and Tab continues from there; closing a dialog returns to its opener, or that part if the opener has gone.
 

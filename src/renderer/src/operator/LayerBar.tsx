@@ -3,14 +3,27 @@ import { useWhatIsThis } from '../help/WhatIsThis';
 import { isLayerEmpty } from '../../../shared/engine/state';
 import type { OperatorAction } from '../../../shared/keymap';
 import { shortcutText, SIMPLE_KEYMAP } from '../../../shared/keymap';
-import { practiceKey, useShowState } from '../practice/practice-store';
+import { practiceKey, usePractice, useShowState } from '../practice/practice-store';
+import { openStudio } from '../lower-thirds/lower-thirds-store';
 import { useKeymapNow } from './single-keys-store';
 import { dispatch } from './actions';
+import { openPipDialog, takeOffPip, usePipBox } from './pip-store';
 import type { ClearedLayer, ClearLook } from './layer-clears';
-import { ariaKeys, clearLook, LAYER_CLEARS, putBackKeys } from './layer-clears';
+import { ariaKeys, clearLook, LAYER_CLEARS, pipTakesOff, putBackKeys } from './layer-clears';
 import { cx } from '../ui/cx';
 import type { Icon } from '../ui/icons';
-import { BlackOut, Eraser, Image, MessageSquare, Music, RotateCcw, Type, Wallpaper } from '../ui/icons';
+import {
+  BlackOut,
+  Captions,
+  Eraser,
+  Image,
+  MessageSquare,
+  Music,
+  PictureInPicture2,
+  RotateCcw,
+  Type,
+  Wallpaper,
+} from '../ui/icons';
 import { Kbd } from '../ui/Kbd';
 import { Tooltip } from '../ui/Tooltip';
 
@@ -46,7 +59,24 @@ import { Tooltip } from '../ui/Tooltip';
  * (its words bolder) and of Put it back, the one shown filling it; the Wallpaper and Black-out each keep the room
  * their words take while on ("Wallpaper is on", "Black-out is on"), their words in the middle of it while off. So the
  * bar is one row from 1008 px in every state as before, and its width never changes with what is up.
+ *
+ * Picture in Picture and Lower Thirds beside the clears (alpha.27, the owner's review of 8 Dec, items 11 and 12: "Put
+ * Picture in Picture" and Lower Thirds in the bottom strip with Text, Background, Audio and Messages), Pro Mode's
+ * only: Simple Mode has neither. Picture in Picture opens its window (PipDialog), where the operator chooses what goes
+ * in the box and puts it up: it never picks a source by itself. While the box is up it is lit as a clear is, and
+ * takes the box off (hidePip: the box alone, never the picture, the background or the sound), its name saying so.
+ * Lower Thirds opens their studio, its one window (Session 55, Part 16), where they are made, shown and hidden. Each
+ * shows its icon alone, a 32 px square, below 1440 px (the bar's words would not fit from 1008 px with theirs), its
+ * words beside it from 1440 px; Picture in Picture's room holds the wider of its two looks, so going up or coming off
+ * moves nothing (clearroom). The practice show leaves the real box alone: there it only opens the window, as the Tools
+ * menu does.
  */
+
+/** The openers' words: for screen readers only below 1440 px, where each is its icon alone. */
+const OPENER_WORDS = 'max-[1440px]:sr-only';
+/** An opener's one shape: the bar's 32 px, square below 1440 px, its icon and words from 1440 px. */
+const OPENER =
+  'relative inline-flex h-8 shrink-0 items-center justify-center gap-1.5 rounded-md border px-2.5 text-sm font-medium whitespace-nowrap max-[1440px]:w-8 max-[1440px]:px-0';
 
 /** Simple Mode's clears beside its Clear all (Session 56), in the order of their keys (F2, F3, F5). */
 const SIMPLE_CLEARS: readonly ClearedLayer[] = ['slide', 'background', 'audio'];
@@ -257,6 +287,91 @@ function CoverButton({
   );
 }
 
+/** An opener's insides: its icon, and its words beside it from 1440 px. */
+function OpenerLook({ icon, words }: { icon: Icon; words: string }) {
+  const IconShape = icon;
+  return (
+    <>
+      <IconShape size={15} aria-hidden="true" className="shrink-0" />
+      <span className={OPENER_WORDS}>{words}</span>
+    </>
+  );
+}
+
+/**
+ * Picture in Picture (alpha.27, items 11 and 4): with no box up, opens its window to choose and put one up; with the
+ * box up (the show's, never the practice show's), lit as a clear is, and takes the box off. Its room is the wider of
+ * the two looks (unseen copies), so neither moves what is beside it.
+ */
+function PipOpener() {
+  const practising = usePractice((s) => s.on);
+  // The box every Take off and "on" sign reads (pip-store usePipBox, rev8-pip-library's item 4).
+  const box = usePipBox();
+  return <PipOpenerButton takeOff={pipTakesOff(box, practising)} />;
+}
+
+/** Picture in Picture's button, as the box is (its look and what it does): its own for a test to draw. */
+export function PipOpenerButton({ takeOff }: { takeOff: boolean }) {
+  const name = takeOff ? 'Take off Picture in Picture' : 'Put Picture in Picture';
+  return (
+    <Tooltip
+      content={
+        takeOff
+          ? 'Take off Picture in Picture: the small box only; the picture, background and sound stay'
+          : 'Put Picture in Picture: choose what goes in the small box, then put it up'
+      }
+      describes={false}
+    >
+      <span className={ROOM} data-bar-room="pip">
+        <span aria-hidden="true" className={cx(OPENER, 'invisible col-start-1 row-start-1')}>
+          <OpenerLook icon={PictureInPicture2} words="Picture in Picture" />
+        </span>
+        <span aria-hidden="true" className={cx(OPENER, 'invisible col-start-1 row-start-1 pr-3.5')}>
+          <OpenerLook icon={PictureInPicture2} words="Take off" />
+        </span>
+        <button
+          type="button"
+          data-testid="bar-pip"
+          data-lit={takeOff ? 'true' : undefined}
+          aria-label={name}
+          onClick={() => {
+            // The window chooses and puts up; this never picks a source (the owner's item 11).
+            // The one Take off (pip-store takeOffPip: the engine's hidePip alone), as the tool, its window and LIVE's line.
+            if (takeOff) void takeOffPip();
+            else openPipDialog();
+          }}
+          className={cx(OPENER, ROOM_FILL, takeOff ? cx(LIT, 'min-[1440px]:pr-3.5') : COVER_OFF)}
+        >
+          <OpenerLook icon={PictureInPicture2} words={takeOff ? 'Take off' : 'Picture in Picture'} />
+          {takeOff && (
+            <span
+              aria-hidden="true"
+              className="absolute top-1 right-1 h-1.5 w-1.5 rounded-full bg-live-edge"
+            />
+          )}
+        </button>
+      </span>
+    </Tooltip>
+  );
+}
+
+/** Lower Thirds (alpha.27, item 12): their studio, the one window they are made, shown and hidden in. */
+function LowerThirdsOpener() {
+  return (
+    <Tooltip content="Lower Thirds: make, show and hide them in their studio" describes={false}>
+      <button
+        type="button"
+        data-testid="bar-lower-thirds"
+        aria-label="Lower Thirds"
+        onClick={() => void openStudio(null)}
+        className={cx(OPENER, COVER_OFF)}
+      >
+        <OpenerLook icon={Captions} words="Lower Thirds" />
+      </button>
+    </Tooltip>
+  );
+}
+
 export function LayerBar({
   platform,
   run,
@@ -376,6 +491,17 @@ export function LayerBar({
             />
           ))}
         </div>
+        {/* Picture in Picture and Lower Thirds beside the clears (alpha.27, items 11 and 12): Pro Mode's. */}
+        {!simple && (
+          <div
+            role="group"
+            aria-label="Picture in Picture and Lower Thirds"
+            className="flex items-center gap-1 min-[1280px]:gap-1.5"
+          >
+            <PipOpener />
+            <LowerThirdsOpener />
+          </div>
+        )}
         {/* The ? and the two covers at the far end. */}
         <span className="ml-auto flex">{help.button}</span>
         <CoverButton

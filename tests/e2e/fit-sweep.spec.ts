@@ -631,7 +631,12 @@ test('the rarer windows and dialogs (Ready?, stage layouts and a template, Updat
       await expect(root).toBeHidden();
     };
 
-    await dialog('Ready?', win.getByTestId('ready-dialog'), () => win.getByTestId('open-ready').click());
+    // Ready? from the Tools menu since alpha.27 (its top-bar button went: the owner's review of 8 Dec, item 10).
+    await dialog(
+      'Tools › Ready? Check Before the Sabha…',
+      win.getByTestId('ready-dialog'),
+      menu('tools-ready'),
+    );
     await dialog('Help › Check for Updates…', win.getByTestId('updates-dialog'), menu('check-for-updates'));
 
     // Screens › Edit stage layouts…, and New from a Template… in it.

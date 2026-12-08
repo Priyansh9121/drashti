@@ -277,9 +277,10 @@ test('wallpapers in the Playlists panel: pictures dropped or imported, anything 
   await expect(section.getByTestId('wallpaper-tile')).toHaveCount(3);
   await expectNoSeriousA11yIssues(win, 'the wallpapers', '[data-testid="wallpapers"]');
 
-  // The Undo line goes by itself a minute after the last change (QA23-UNDOLINE-1, the owner: "it should not keep
-  // saying deleted "" under wallpapers for more than a minute"), on a clock this test moves on (DRASHTI_TEST_UNDO_LINE).
-  // Its Undo works until then; Edit > Undo still brings the wallpaper back after it has gone.
+  // The Undo line goes by itself 10 s after the last change (alpha.27, the owner's item 7: "should be there for some
+  // time, not for so long"; a minute since QA23-UNDOLINE-1), on a clock this test moves on (DRASHTI_TEST_UNDO_LINE).
+  // Its time stands still while the pointer or the keyboard is on it. Its Undo works until then; Edit > Undo still
+  // brings the wallpaper back after it has gone.
   const line = win.getByTestId('undo-removal');
   const undoOnLine = line.getByRole('button', { name: /Undo/u });
   const later = (ms: number) =>
@@ -301,25 +302,41 @@ test('wallpapers in the Playlists panel: pictures dropped or imported, anything 
           });
         }),
     );
+  /** The pointer off the left column and the line: on the top bar's left end, where nothing is. */
+  const away = async () => {
+    const box = await win.getByTestId('app-header').boundingBox();
+    if (!box) throw new Error('the top bar is not in view');
+    await win.mouse.move(box.x + 4, box.y + box.height / 2);
+  };
   const deleteBlue = async () => {
     await tile(win, 'Placeholder darshan blue').click({ button: 'right' });
     await win.getByRole('menu').getByRole('menuitem', { name: 'Delete…' }).click();
     await expect(tile(win, 'Placeholder darshan blue')).toHaveCount(0);
     await expect(line).toContainText('Deleted the wallpaper “Placeholder darshan blue”');
+    // Wherever the menu left the pointer, it is not resting on the line, which would hold its time.
+    await away();
   };
   await deleteBlue();
-  await later(59_000);
+  await later(9_000);
   await drawn();
   await expect(line).toContainText('Deleted the wallpaper “Placeholder darshan blue”');
-  // Its Undo, clicked with the mouse, works until then; the focus that click gives it does not keep the line past the
-  // minute (the review's F1): the line says the change before, then goes.
+  // Its Undo, clicked with the mouse, works until then; while the pointer rests on the line its time stands still.
   await undoOnLine.click();
   await expect(tile(win, 'Placeholder darshan blue')).toBeVisible();
   await expect(line).toBeVisible();
-  await later(1_000);
+  await later(60_000);
+  await drawn();
+  await expect(line).toBeVisible();
+  // The pointer gone, the focus that click gave it does not keep the line (the review's F1): the 1 s it had left, made
+  // at least 2 s, then it goes, saying the change before until then.
+  await away();
+  await later(1_999);
+  await drawn();
+  await expect(line).toBeVisible();
+  await later(1);
   await expect(line).toHaveCount(0);
-  // A new change has a minute of its own. With the keyboard (Tab) on its Undo when the minute is up, the line stays
-  // (nothing takes the keyboard from it) until the keyboard leaves it.
+  // A new change has 10 s of its own. With the keyboard (Tab) on its Undo its time stands still, and the line stays
+  // (nothing takes the keyboard from it) until the keyboard leaves it, then has the 10 s it had left.
   await deleteBlue();
   await undoOnLine.focus();
   await win.keyboard.press('Shift+Tab');
@@ -331,15 +348,19 @@ test('wallpapers in the Playlists panel: pictures dropped or imported, anything 
   await expect(line).toBeVisible();
   await expect(undoOnLine).toBeFocused();
   await tile(win, 'Placeholder sunrise').focus();
+  await later(9_999);
+  await drawn();
+  await expect(line).toBeVisible();
+  await later(1);
   await expect(line).toHaveCount(0);
   // The line gone, Edit > Undo still brings the wallpaper back.
   await chooseMenuItem(app, 'undo');
   await expect(tile(win, 'Placeholder darshan blue')).toBeVisible();
   await expect(line).toHaveCount(0);
-  // Once more, nothing on the line: there at 59.999 s, gone at 60 s, then Edit > Undo.
+  // Once more, nothing on the line: there at 9.999 s, gone at 10 s, then Edit > Undo.
   await deleteBlue();
   await expect(undoOnLine).not.toBeFocused();
-  await later(59_999);
+  await later(9_999);
   await drawn();
   await expect(line).toContainText('Deleted the wallpaper “Placeholder darshan blue”');
   await later(1);

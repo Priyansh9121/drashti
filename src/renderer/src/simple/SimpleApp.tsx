@@ -403,20 +403,20 @@ export function SimpleApp({ info }: { info: AppInfo | null }) {
                 <LivePreview />
                 {/* Oops's key (F9) still acts here; its button is Pro Mode's. */}
                 {/* What Next puts up, in words under them (Session 54: a file it misses named before it goes up). */}
+                {/* The live zoom's buttons on a line of their own under them while a picture is up (alpha.27, item
+                1: as in Pro Mode, out of the time bars' kept room, which they opened with no bar in it). */}
                 <NextBack
                   platform={platform}
                   run={run}
                   oops={false}
                   canStart={items.some(playable)}
                   caption
+                  tools={<LiveZoomControls />}
                 />
-                {/* The time bar for what plays (Session 54), under Next and Back: Play while paused (question 14).
-                Under it (`under`) the live zoom's buttons while a picture is up (alpha.24, lead 2's cuestill): under
-                Next, Back and the time bars, as in Pro Mode, so they never move them as they come and go (they were
-                between the picture and Next and Back, 36 px). One wrapped bar's room is kept while bars or zoom
-                controls are up (alpha.25, liverows2), so a first, growing or extra bar never moves + and −. Extra
-                bars scroll within it; no bars and no zoom leave no kept room at rest. */}
-                <PlayingBars className="px-3 pt-2" under={<LiveZoomControls />} />
+                {/* The time bar for what plays (Session 54), under Next and Back: Play while paused (question 14). One
+                wrapped bar's room is kept while bars are up (alpha.25, liverows2), so a growing or extra bar never
+                moves what comes under it; extra bars scroll within it; no bars leave no kept room. */}
+                <PlayingBars className="px-3 pt-2" under={null} />
                 {/* LIVE's own rows and lines (alpha.24, liverows), as in Pro Mode: under Next, Back and the bars. */}
                 <LiveLines />
                 {/* Resume where it stopped (alpha.20; the owner's "Yes, all A" to Q60-39: Simple Mode has it too). */}
