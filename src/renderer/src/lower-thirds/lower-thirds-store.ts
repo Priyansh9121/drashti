@@ -3,6 +3,7 @@ import type { LowerThird, StudioOpen } from '../../../shared/lower-thirds';
 import { lowerThirdName } from '../../../shared/lower-thirds';
 import { describeSome, pushRemoval } from '../library/undo';
 import { dispatch, useNotice } from '../operator/actions';
+import { usePractice } from '../practice/practice-store';
 
 /*
  * The Lower Thirds panel's state (Session 44): the library's lower thirds, and those chosen together to delete at
@@ -35,8 +36,16 @@ export function connectLowerThirds(): void {
   });
 }
 
-/** The Lower Thirds studio (Session 55, Part 16), on one, a new one, or as it was. */
+/**
+ * The Lower Thirds studio (Session 55, Part 16), on one, a new one, or as it was. Not in the practice show (rc4
+ * review 9, finding 1): the studio's Show and Hide work the hall's real screens, and it is a window of its own that
+ * never hears of the practice show, so the bar's Lower Thirds and the Tools menu open nothing there and say why.
+ */
 export async function openStudio(open: StudioOpen): Promise<void> {
+  if (usePractice.getState().on) {
+    useNotice.setState({ text: 'Practice is on: Lower Thirds work the hall’s screens. End practice first.' });
+    return;
+  }
   const r = await window.drashti.lowerThirds.studio(open);
   if (!r.ok) useNotice.setState({ text: r.message });
 }

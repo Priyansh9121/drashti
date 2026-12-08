@@ -9,6 +9,8 @@ import { DEFAULT_PIP_PLACE } from '../../../shared/pip';
 import type * as EngineStore from '../engine/engine-store';
 import { useEngine } from '../engine/engine-store';
 import type * as LibraryStore from '../library/library-store';
+import type * as PracticeStore from '../practice/practice-store';
+import { usePractice } from '../practice/practice-store';
 import { PipDialog } from './PipDialog';
 import { PipSectionNow } from './PipLive';
 import type * as PipStore from './pip-store';
@@ -34,6 +36,17 @@ vi.mock('../library/library-store', async (importOriginal) => {
       (selector: (state: ReturnType<typeof actual.useMedia.getState>) => unknown) =>
         selector(actual.useMedia.getState()),
       actual.useMedia,
+    ),
+  };
+});
+vi.mock('../practice/practice-store', async (importOriginal) => {
+  const actual = await importOriginal<typeof PracticeStore>();
+  return {
+    ...actual,
+    usePractice: Object.assign(
+      (selector: (state: ReturnType<typeof actual.usePractice.getState>) => unknown) =>
+        selector(actual.usePractice.getState()),
+      actual.usePractice,
     ),
   };
 });
@@ -94,6 +107,7 @@ beforeEach(() => {
   };
   withBox(null);
   usePipUi.setState({ open: false });
+  usePractice.setState({ on: false });
 });
 
 afterEach(() => {
@@ -138,5 +152,63 @@ describe('Take off Picture in Picture', () => {
     openPipDialog();
     const html = renderToStaticMarkup(createElement(PipDialog));
     expect(count(html, 'pip-take-off')).toBe(0);
+  });
+});
+
+/*
+ * The practice show (rc4 review 9, finding 1): it lives in the operator window alone and never reaches the hall, but
+ * the bar's and the header's Picture in Picture open this window there too, and everything in it that sends works the
+ * hall's real screens. So while practising, Show in the box, Take off, Swap and every placing choice are off, and one
+ * line says why. What goes in the box can still be chosen and previewed: that sends nothing.
+ */
+describe('Picture in Picture in the practice show', () => {
+  const PRACTICE_LINE = 'Practice is on: Picture in Picture works the hall’s screens. End practice first.';
+  const PLACING = [
+    'pip-corner-top-left',
+    'pip-corner-bottom-right',
+    'pip-size-small',
+    'pip-size-large',
+    'pip-border',
+    'pip-rounded',
+    'pip-motion-fade',
+    'pip-motion-slide',
+  ];
+  /** The opening tag of the element with this test id. */
+  const opening = (html: string, testId: string): string => {
+    const tag = new RegExp(`<[^>]*data-testid="${testId}"[^>]*>`, 'u').exec(html)?.[0];
+    if (!tag) throw new Error(`Not drawn: ${testId}`);
+    return tag;
+  };
+  const off = (html: string, testId: string) => opening(html, testId).includes(' disabled=""');
+
+  it('sends nothing to the hall: Show, Take off, Swap and placing are off, and one line says why', () => {
+    withBox(BOX);
+    usePractice.setState({ on: true });
+    openPipDialog();
+    const html = renderToStaticMarkup(createElement(PipDialog));
+    expect(count(html, 'pip-practice')).toBe(1);
+    expect(html).toContain(PRACTICE_LINE);
+    for (const id of ['pip-show', 'pip-take-off', 'pip-swap', ...PLACING])
+      expect(off(html, id), id).toBe(true);
+    // Choosing what goes in the box sends nothing: it stays.
+    expect(off(html, 'pip-kind-slides')).toBe(false);
+    expect(off(html, 'pip-kind-media')).toBe(false);
+  });
+
+  it('with no box up, Show in the box and placing are off too', () => {
+    withBox(null);
+    usePractice.setState({ on: true });
+    openPipDialog();
+    const html = renderToStaticMarkup(createElement(PipDialog));
+    expect(html).toContain(PRACTICE_LINE);
+    for (const id of ['pip-show', ...PLACING]) expect(off(html, id), id).toBe(true);
+  });
+
+  it('out of practice nothing is held and the line is not there', () => {
+    withBox(BOX);
+    openPipDialog();
+    const html = renderToStaticMarkup(createElement(PipDialog));
+    expect(count(html, 'pip-practice')).toBe(0);
+    for (const id of ['pip-take-off', 'pip-swap', ...PLACING]) expect(off(html, id), id).toBe(false);
   });
 });

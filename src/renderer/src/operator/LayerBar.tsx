@@ -69,7 +69,8 @@ import { Tooltip } from '../ui/Tooltip';
  * shows its icon alone, a 32 px square, below 1440 px (the bar's words would not fit from 1008 px with theirs), its
  * words beside it from 1440 px; Picture in Picture's room holds the wider of its two looks, so going up or coming off
  * moves nothing (clearroom). The practice show leaves the real box alone: there it only opens the window, as the Tools
- * menu does.
+ * menu does, where nothing that reaches the hall can be pressed (PipDialog); Lower Thirds there opens no studio and
+ * says why (lower-thirds-store openStudio): the studio's Show and Hide work the hall's screens.
  */
 
 /** The openers' words: for screen readers only below 1440 px, where each is its icon alone. */
