@@ -4345,10 +4345,14 @@ function start(): void {
     keys: streamKeys,
     settings,
     screens: screenRepo,
+    // At Drashti's own priority (File > Run Ahead of Other Programs), so decoding never holds the stream's sound (P1).
     createStreamSound: () =>
-      createStreamSoundWindow((line) => {
-        log.info(`Stream sound: ${line}`);
-      }),
+      createStreamSoundWindow(
+        (line) => {
+          log.info(`Stream sound: ${line}`);
+        },
+        { priority: () => mainPriority },
+      ),
     createProgram: (size) =>
       createProgramWindow(size, (line) => {
         log.info(`Stream page: ${line}`);
