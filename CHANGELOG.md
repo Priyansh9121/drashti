@@ -4,34 +4,33 @@ Each version, newest first. A version's section is what Help › Check for Updat
 
 ## 1.0.0-alpha.27 (12 Dec 2026)
 
-- Playlists show a list, grid or cards from one View icon, remembered with their size.
-- Pro Mode: ⋯ › Crossfade… lets a playlist blend a video set to Next item into the next one.
-- Pro Mode: deleting a video's row also removes it from the Library when nothing else uses it, with one Undo; your own file is never touched.
-- Add a video…, at the end of an open playlist, adds a Library video or imports a new one.
+- A View icon shows playlists as a list, grid or cards, remembered with their size.
+- Pro Mode: ⋯ › Crossfade… blends a playlist's video set to Next item into the next one, and deleting a video's row also removes it from the Library if nothing else uses it, with one Undo; your own file stays.
+- Add a video…, last in an open playlist, adds a Library video or imports a new one.
 - Dropped files go to the open playlist or the selected folder; a playlist made with + New takes the next drop.
-- Audio rows can be trimmed into a new 192 kbps M4A copy for that row, with Undo, Stop, Reset to original and Export; Pro Mode also offers Save as M4A.
-- From a Link offers MP4 or MP3 (Best, 192 or 128 kbps) for YouTube; Dropbox keeps the file's own type.
+- Audio rows trim into a 192 kbps M4A copy for that row, with Undo, Stop, Reset to original and Export; Pro Mode adds Save as M4A.
+- From a Link offers MP4 or MP3 (Best, 192 or 128 kbps) for YouTube; Dropbox keeps the file's type.
 - Combine videos can save into a chosen playlist.
-- LIVE: Go, Cancel, Back and Next stay put as time bars come and go, the bars sharing one row; Pro Mode's zoom buttons sit on Oops's line; Back and Next have centred words.
-- Pro Mode: Cmd+Enter (Ctrl+Enter on Windows) starts the ready manual video cue, never while practising, typing or in a dialog.
-- Back 15 s and Forward 15 s handle a queued jump as soon as the previous seek finishes. A slow-decoding 4K video catches up by changing speed.
-- Under LIVE, a strip of buttons opens one tool at a time. The Undo line goes after 10 s, held while pointed at.
-- Picture in Picture has a button in the top bar, where Ready? was (now in Tools), and along the bottom; its tool, its window and the lit bottom button each take off only the box.
-- Messages and Timers open in their own windows; closing one keeps its content on the screens.
+- LIVE: time bars share one row, so Go, Cancel, Back and Next stay put; Pro Mode's zoom buttons sit on Oops's line; Back and Next centre their words.
+- Pro Mode: Cmd/Ctrl+Enter starts the ready manual video cue, not while practising, typing or in a dialog.
+- Back 15 s and Forward 15 s take a queued jump as soon as the previous seek ends; a slow-decoding 4K video catches up by changing speed.
+- Under LIVE, a button strip opens one tool at a time. The Undo line goes after 10 s, held while pointed at.
+- Picture in Picture has a button in the top bar, where Ready? was (now in Tools), and along the bottom; its tool, window and lit button take off only the box.
+- Messages and Timers have their own windows; closing one leaves its content on the screens.
 - Stage layouts have their own background (colour, picture or silent looping video) and timers; Show for the audience picks the audience timer.
-- Phone and tablet browser cameras pair as video inputs; Pro Mode setup needs an HTTPS address and a certificate the phones trust. A Sony FS700 connects through a wireless transmitter, receiver and USB capture.
+- Phones and tablets pair as browser-camera video inputs (Pro Mode setup: an HTTPS address and a certificate they trust); a Sony FS700 connects via a wireless transmitter, receiver and USB capture.
 - Phones can join the hall's Wi-Fi from a QR code in the Phones panel.
-- Appearances draw rounded panels on their own ground, White is pure white, and moving ones add a slow light. Interface motion: Calm fades the Library in, Lively slides it in.
+- Appearances draw rounded panels on their own ground, White is pure white, and moving ones add a slow light. Interface motion: Calm fades the Library in; Lively slides it in.
 - The Library starts hidden; column dividers are wider and easier to grab.
-- The operator window does far less work with long playlists and large libraries, and large imports no longer hold up the Library.
-- A stream whose FFmpeg cannot start is retried instead of left stuck.
-- Removed: announcements from phones (queue, ticker, poster links, F7; Remote and Stage phones stay paired), Show a Window, Show a Stream Link and A window in Picture in Picture; a Mac no longer asks for Screen Recording.
-- Restores exclude links; folder imports refuse links outside their folder; output-node and phone pairing requests are bounded; stream addresses and imported deck or playlist paths have stricter checks.
+- The operator window does far less work with long playlists and large libraries; large imports no longer hold up the Library.
+- A stream whose FFmpeg cannot start is retried, not left stuck.
+- Removed: phone announcements (queue, ticker, poster links, F7; Remote and Stage phones stay paired), Show a Window, Show a Stream Link and A window in Picture in Picture; a Mac no longer asks for Screen Recording.
+- Restores exclude links; folder imports refuse links leading outside; pairing requests are bounded; stream addresses and imported deck or playlist paths have stricter checks.
 - Known issue: 15-second video jumps can still respond slowly, including at 1080p. Some 4K and HEVC playback can stutter or drift from its sound; sound timing during video crossfades is still unsettled.
-- Known issue: on a Mac, a window opened just after startup can appear late, and a moving appearance can run briefly after the operator window is hidden. Gujarati live captions remain Trial and can start late or miss speech.
-- Known issue: Remote and Stage phones still use plain HTTP on the local network. Pair them only on private Wi-Fi. Browser cameras use their separate HTTPS connection.
+- Known issue: on a Mac, a window opened just after startup can appear late, and a moving appearance can run briefly after the operator window hides. Gujarati live captions remain Trial and can start late or miss speech. On a slow computer, two screens showing the same 4K video can be a moment apart after a jump, until the slower one catches up.
+- Known issue: Remote and Stage phones still use plain HTTP on the local network; pair them only on private Wi-Fi. Programs you run yourself can read Drashti’s private files, and can see the stream key while a stream runs. Keep the show computer for the show, and don’t install programs you don’t trust on it.
 - Known issue: links in .ppt and .key decks, .pptx hyperlinks and some web add-ins or linked objects are not removed. Conversions, edits and stills still read local file formats.
-- A database backup made while updating from alpha.25 can still contain a stream key previously saved in an address. The existing drashti.sqlite.v94.bak backup is unchanged.
+- A database backup made while updating from alpha.25 may still hold a stream key once saved in an address; the existing drashti.sqlite.v94.bak is unchanged.
 
 ## 1.0.0-alpha.25 (2 Dec 2026)
 
