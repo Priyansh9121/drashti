@@ -22,6 +22,12 @@ const MAX_RECTS = 5000;
 const MARGIN = 2;
 /** The flat grey drawn over a private part: the same in BGRA and RGBA, and opaque. */
 const BLANK = [128, 128, 128, 255] as const;
+/**
+ * A JPEG's largest block: 16 × 16 pixels at 4:2:0, Chromium's way (8 × 8 for brightness alone), counted from the
+ * picture's top left. A block all one flat grey is encoded and read back as that grey exactly; one straddling a blanked
+ * box's edge rings into the box (rc1 run 48043492249: wifi-qr.spec.ts:361 read 14 off grey in the small copy).
+ */
+export const JPEG_BLOCK = 16;
 
 /** What the page answers (run in the window's page by webContents.executeJavaScript). */
 export const PRIVATE_PARTS_SCRIPT = `(() => ({
@@ -51,6 +57,27 @@ export function readPrivateParts(raw: unknown): PrivateParts | null {
 
 /** A copy of the picture with every private box blanked (the picture given is left as it is). */
 export function blankPrivateParts(picture: CapturedPicture, parts: readonly PrivateParts[]): CapturedPicture {
+  return blankBoxes(picture, parts, 1);
+}
+
+/**
+ * The same for the small copy beside the tick, made from the blanked pixels and then encoded as a JPEG: every box blanked
+ * again, out to whole JPEG blocks, so the resize's blur at a box's edge and the encoding's ringing stay out of it and
+ * the box comes back exactly grey. What else those blocks show is greyed too.
+ */
+export function blankPrivatePartsInBlocks(
+  picture: CapturedPicture,
+  parts: readonly PrivateParts[],
+): CapturedPicture {
+  return blankBoxes(picture, parts, JPEG_BLOCK);
+}
+
+/** Each box, with its margin, out to whole blocks of `block` pixels, within the picture. */
+function blankBoxes(
+  picture: CapturedPicture,
+  parts: readonly PrivateParts[],
+  block: number,
+): CapturedPicture {
   const pixels = new Uint8Array(picture.pixels);
   const { width, height } = picture;
   for (const part of parts) {
@@ -58,10 +85,10 @@ export function blankPrivateParts(picture: CapturedPicture, parts: readonly Priv
     const sy = height / part.height;
     for (const [left, top, w, h] of part.rects) {
       if (w <= 0 || h <= 0) continue;
-      const x0 = Math.max(0, Math.floor(left * sx) - MARGIN);
-      const y0 = Math.max(0, Math.floor(top * sy) - MARGIN);
-      const x1 = Math.min(width, Math.ceil((left + w) * sx) + MARGIN);
-      const y1 = Math.min(height, Math.ceil((top + h) * sy) + MARGIN);
+      const x0 = Math.floor(Math.max(0, Math.floor(left * sx) - MARGIN) / block) * block;
+      const y0 = Math.floor(Math.max(0, Math.floor(top * sy) - MARGIN) / block) * block;
+      const x1 = Math.min(width, Math.ceil((Math.ceil((left + w) * sx) + MARGIN) / block) * block);
+      const y1 = Math.min(height, Math.ceil((Math.ceil((top + h) * sy) + MARGIN) / block) * block);
       for (let y = y0; y < y1; y++) for (let x = x0; x < x1; x++) pixels.set(BLANK, (y * width + x) * 4);
     }
   }

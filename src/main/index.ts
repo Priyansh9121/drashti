@@ -484,7 +484,12 @@ import { printWaits } from '../shared/print-waits';
 import { WordsPrinter } from './words-print';
 import { isReportId, readReportDraft } from '../shared/report';
 import { type HeldPicture, ReportService } from './report/report-service';
-import { blankPrivateParts, PRIVATE_PARTS_SCRIPT, takePrivately } from './report/private-parts';
+import {
+  blankPrivateParts,
+  blankPrivatePartsInBlocks,
+  PRIVATE_PARTS_SCRIPT,
+  takePrivately,
+} from './report/private-parts';
 import { ErrorReports } from './error-reports/service';
 import { ErrorReportRuntime } from './error-reports/runtime';
 import { automaticIdentity } from './error-reports/identity';
@@ -11095,10 +11100,32 @@ function start(): void {
             height,
             scaleFactor,
           });
-          return {
-            picture,
-            thumb: `data:image/jpeg;base64,${blanked.resize({ width: 320, quality: 'good' }).toJPEG(70).toString('base64')}`,
-          };
+          // Its private boxes blanked again in its own pixels, out to whole JPEG blocks, so each comes back exactly grey
+          // (private-parts.ts JPEG_BLOCK; rc1 run 48043492249, wifi-qr.spec.ts:361). Encoded from those pixels alone.
+          const resized = blanked.resize({ width: 320, quality: 'good' });
+          let small = resized;
+          for (const smallScale of [...resized.getScaleFactors(), 1]) {
+            const size = resized.getSize(smallScale);
+            const bitmap = resized.toBitmap({ scaleFactor: smallScale });
+            if (size.width > 0 && size.height > 0 && bitmap.length === size.width * size.height * 4) {
+              const again = blankPrivatePartsInBlocks(
+                {
+                  width: size.width,
+                  height: size.height,
+                  pixels: new Uint8Array(bitmap.buffer, bitmap.byteOffset, bitmap.length),
+                  order: capturedPixelOrder(),
+                },
+                held.parts,
+              );
+              small = nativeImage.createFromBitmap(Buffer.from(again.pixels), {
+                width: size.width,
+                height: size.height,
+                scaleFactor: smallScale,
+              });
+              break;
+            }
+          }
+          return { picture, thumb: `data:image/jpeg;base64,${small.toJPEG(70).toString('base64')}` };
         }
       }
       return null;

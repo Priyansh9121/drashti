@@ -1,8 +1,12 @@
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import type { CapturedPicture } from '../../shared/pdf-copy';
 import { REPORT_PRIVATE_ATTR } from '../../shared/report-private';
 import {
   blankPrivateParts,
+  blankPrivatePartsInBlocks,
+  JPEG_BLOCK,
   PRIVATE_PARTS_SCRIPT,
   type PrivateParts,
   readPrivateParts,
@@ -84,6 +88,68 @@ describe('the parts of a window kept out of Report a Problem’s picture', () =>
     expect(at(out, 0, 0)).not.toEqual(ORIGINAL);
     expect(at(out, 49, 39)).not.toEqual(ORIGINAL);
     expect(at(out, 20, 20)).toEqual(ORIGINAL);
+  });
+
+  /** Each JPEG block of the picture is blanked whole or not at all. */
+  const wholeBlocks = (p: CapturedPicture) => {
+    for (let by = 0; by < p.height; by += JPEG_BLOCK)
+      for (let bx = 0; bx < p.width; bx += JPEG_BLOCK) {
+        const kinds = new Set<boolean>();
+        for (let y = by; y < Math.min(p.height, by + JPEG_BLOCK); y++)
+          for (let x = bx; x < Math.min(p.width, bx + JPEG_BLOCK); x++) kinds.add(at(p, x, y)[1] === 200);
+        if (kinds.size !== 1) return `block at ${String(bx)},${String(by)} is part blanked`;
+      }
+    return 'whole';
+  };
+
+  // The small copy beside the tick is a JPEG at quality 70 (rc1 run 48043492249, wifi-qr.spec.ts:361 read 14 off grey
+  // inside the Wi-Fi card against 12): its blocks straddling a blanked box's edge ring into the box. Blanked out to
+  // whole 16-pixel blocks (a 4:2:0 JPEG's largest), a box's blocks are flat grey and come back exactly grey.
+  it('blanks each box in the small copy out to whole JPEG blocks, and nothing past them', () => {
+    expect(JPEG_BLOCK).toBe(16);
+    const p = picture(64, 48);
+    const out = blankPrivatePartsInBlocks(p, [{ width: 64, height: 48, rects: [[20, 5, 10, 10]] }]);
+    // With its margin the box is x 18–31, y 3–16: out to the blocks x 16–31, y 0–31.
+    expect(at(out, 16, 0)).toEqual([128, 128, 128, 255]);
+    expect(at(out, 31, 31)).toEqual([128, 128, 128, 255]);
+    expect(at(out, 15, 10)).toEqual(ORIGINAL);
+    expect(at(out, 32, 10)).toEqual(ORIGINAL);
+    expect(at(out, 20, 32)).toEqual(ORIGINAL);
+    expect(changed(out)).toBe(16 * 32);
+    expect(wholeBlocks(out)).toBe('whole');
+    expect(changed(p)).toBe(0);
+  });
+
+  it('maps the page’s boxes onto the small copy’s pixels, and keeps the blocks within it', () => {
+    // A window of 1000 × 625 points as a 320-pixel copy: the box 400–600 × 100–400 is 128–192 × 32–128 there.
+    const out = blankPrivatePartsInBlocks(picture(320, 200), [
+      { width: 1000, height: 625, rects: [[400, 100, 200, 300]] },
+    ]);
+    expect(at(out, 112, 16)).toEqual([128, 128, 128, 255]);
+    expect(at(out, 207, 143)).toEqual([128, 128, 128, 255]);
+    expect(at(out, 111, 50)).toEqual(ORIGINAL);
+    expect(at(out, 208, 50)).toEqual(ORIGINAL);
+    expect(at(out, 150, 15)).toEqual(ORIGINAL);
+    expect(at(out, 150, 144)).toEqual(ORIGINAL);
+    expect(wholeBlocks(out)).toBe('whole');
+    // A box at the copy's edge: its blocks end where the copy does.
+    const edge = blankPrivatePartsInBlocks(picture(40, 20), [
+      { width: 40, height: 20, rects: [[30, 10, 20, 20]] },
+    ]);
+    expect(at(edge, 39, 19)).toEqual([128, 128, 128, 255]);
+    expect(at(edge, 16, 0)).toEqual([128, 128, 128, 255]);
+    expect(at(edge, 15, 5)).toEqual(ORIGINAL);
+    expect(changed(edge)).toBe(24 * 20);
+  });
+
+  it('the operator window’s small copy is encoded from pixels blanked out to whole blocks', () => {
+    const source = readFileSync(join(__dirname, '..', 'index.ts'), 'utf8');
+    const start = source.indexOf('const captureOperator = async');
+    const capture = source.slice(start, source.indexOf('const notLetIn', start));
+    expect(start).toBeGreaterThan(-1);
+    expect(capture).toContain('blankPrivatePartsInBlocks(');
+    expect(capture).toContain('.toJPEG(70)');
+    expect(capture).not.toMatch(/resize\([^)]*\)\.toJPEG/);
   });
 
   it('reads only what the page script answers in its own form', () => {
