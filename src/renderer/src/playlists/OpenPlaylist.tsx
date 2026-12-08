@@ -96,6 +96,7 @@ import { droppedItems, isRemoveKey, RenameField } from './playlist-shared';
 import { useSmart } from './smart-store';
 import { openSlideEditor } from '../editor/open-editor';
 import { RepeatBar } from './RepeatBar';
+import { isVideoRow } from './row-removal';
 import { useLastSecondsRow } from '../wallpapers/when-ends';
 import { FolderCrumbs } from './PlaylistFolders';
 import { PlaylistsUnread } from './PlaylistsUnread';
@@ -121,6 +122,7 @@ import {
   renameHeader,
   renameNode,
   requestRemoveMarkedItems,
+  videoRowLeavesLibrary,
   requestRemoveNode,
   showsFolders,
   slideOut,
@@ -1526,13 +1528,14 @@ function PlaylistItems({ platform, openId, simple }: { platform: string; openId:
                   before={item.kind === 'presentation' && doc ? <OrderPicker item={item} doc={doc} /> : null}
                 />
               )}
-              {/* Out of the playlist only (the library keeps it), as Delete does on the item; Undo puts it
-                  back (Session 26a); asked first when it is up (Session 55). Last in the Tab order, after Up and
-                  Down. */}
+              {/* Out of the playlist (the library keeps it), as Delete does on the item; Undo puts it back
+                  (Session 26a); asked first when it is up (Session 55). A video's row in Pro Mode takes the video
+                  out of the Library too where nothing else uses it, and says so (the owner's review, 8 Dec 2026,
+                  item 5: row-removal.ts). Last in the Tab order, after Up and Down. */}
               {/* Simple Mode's Delete is the right-click menu's (Session 55, Part 18): no trash button. */}
               {!simple && (
                 <RowDelete
-                  label={`Remove “${itemName(item)}” from the playlist`}
+                  label={`Remove “${itemName(item)}” from the playlist${isVideoRow(item) && videoRowLeavesLibrary(openId) ? ' and the Library' : ''}`}
                   chosen={isMarked && anchorId === item.id}
                   className={cx('absolute right-1.5', item.kind === 'header' ? 'top-0.5' : 'top-2')}
                   onDelete={() => {

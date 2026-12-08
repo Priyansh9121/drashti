@@ -31,7 +31,11 @@ import {
   type RepeatSettings,
 } from '../../../shared/repeat';
 import { keepSame } from '../library/keep-same';
+import { loadMedia } from '../library/library-store';
 import { describeSome, pushRemoval } from '../library/undo';
+import { useMode } from '../operator/mode-store';
+import type { MediaUsage } from '../../../shared/media-removal';
+import { isVideoRow, type KeptVideo, planRowRemoval, type RowRemoval, rowRemovalText } from './row-removal';
 import { useDocs } from './docs-store';
 import { groupName, itemOrder, rowName } from './rows';
 import {
@@ -114,7 +118,9 @@ interface PlaylistView {
   cuesFor: Extract<PlaylistItemInfo, { kind: 'presentation' | 'media' | 'shastra' | 'input' }> | null;
   /**
    * Rows waiting to be taken out of the open playlist (Session 55, Part 14): Delete asks first when one is on the
-   * screens (`live` names it), and for a folder playlist's folder (`folder` names it, with everything in it).
+   * screens (`live` names it), and for a folder playlist's folder (`folder` names it, with everything in it). With
+   * video rows (the owner's review, 8 Dec 2026, item 5): the videos leaving the Library too (`library`), and those the
+   * Library keeps, with why (`kept`); `plan` is what Take out then does (row-removal.ts).
    */
   confirmRemoveItems: {
     ids: string[];
@@ -122,6 +128,9 @@ interface PlaylistView {
     playlist: string;
     live: string | null;
     folder: string | null;
+    library?: string[];
+    kept?: KeptVideo[];
+    plan?: RowRemoval;
   } | null;
 }
 
@@ -1165,13 +1174,31 @@ export function liveItemOf(playlistId: string | null): string | null {
 }
 
 /**
+ * Whether deleting a video's row in this playlist takes the video out of the Library too (the owner's review, 8 Dec
+ * 2026, item 5): in Pro Mode (Simple Mode cannot delete from the Library: main/simple-mode.ts), in a playlist, never a
+ * template (whose rows are never shown).
+ */
+export function videoRowLeavesLibrary(playlistId: string | null): boolean {
+  const s = usePlaylists.getState();
+  return (
+    playlistId !== null && useMode.getState().mode === 'pro' && !s.templates.some((t) => t.id === playlistId)
+  );
+}
+
+/**
  * Delete on the marked rows (the Delete key, a row's trash, the one right-click menu; Session 55, Part 14): they are
- * taken out of this playlist only (the library keeps them), with Undo; it asks first when one is on the screens.
+ * taken out of this playlist, with Undo; it asks first when one is on the screens. Since the owner's review (8 Dec
+ * 2026, item 5) a video's row takes the video out of the Library too, where nothing else uses it
+ * (requestRemoveWithVideos); every other row leaves this playlist only (the library keeps it).
  */
 export function requestRemoveMarkedItems(): void {
   const { openId } = usePlaylists.getState();
   const items = markedItems();
   if (!openId || items.length === 0) return;
+  if (videoRowLeavesLibrary(openId) && items.some(isVideoRow)) {
+    void requestRemoveWithVideos(openId, items);
+    return;
+  }
   const live = items.find((i) => i.id === liveItemOf(openId)) ?? null;
   if (!live) {
     void removeMarkedItems();
@@ -1216,12 +1243,118 @@ export function cancelRemoveItems(): void {
   usePlaylists.setState({ confirmRemoveItems: null });
 }
 
+/** Each video's use, as the main process says it (media.usage), by its media id; one that could not be read is left out. */
+async function videoUses(mediaIds: readonly string[]): Promise<Map<string, MediaUsage>> {
+  const uses = new Map<string, MediaUsage>();
+  await Promise.all(
+    mediaIds.map(async (id) => {
+      try {
+        uses.set(id, await window.drashti.media.usage([id]));
+      } catch {
+        // Unread: the Library keeps it (row-removal.ts whyKept).
+      }
+    }),
+  );
+  return uses;
+}
+
+/**
+ * Delete on marked rows with a video among them (the owner's review, 8 Dec 2026, item 5): each video's use is asked of
+ * the main process, then it goes at once (row-removal.ts planRowRemoval), or asks first when a row is on the screens or
+ * a video leaving the Library is up anywhere (it stays up until it is changed), saying which leave the Library.
+ */
+async function requestRemoveWithVideos(openId: string, items: PlaylistItemInfo[]): Promise<void> {
+  const ids = [...new Set(items.filter(isVideoRow).map((i) => i.mediaId))];
+  const uses = await videoUses(ids);
+  // Another playlist opened meanwhile: nothing is taken out (Delete is pressed again there).
+  if (usePlaylists.getState().openId !== openId) return;
+  const playlist = nodeOf(openId)?.name ?? 'the playlist';
+  const plan = planRowRemoval(items, usePlaylists.getState().items, uses, playlist);
+  const liveRow = items.find((i) => i.id === liveItemOf(openId)) ?? null;
+  const liveVideo = plan.library.find((v) => v.live) ?? null;
+  if (!liveRow && !liveVideo) {
+    await removeRowsAndVideos(openId, items.map(itemName), plan);
+    return;
+  }
+  usePlaylists.setState({
+    confirmRemoveItems: {
+      ids: items.map((i) => i.id),
+      names: items.map(itemName),
+      playlist,
+      live: liveRow ? itemName(liveRow) : (liveVideo?.name ?? null),
+      folder: null,
+      library: plan.library.map((v) => v.name),
+      kept: plan.kept,
+      plan,
+    },
+  });
+}
+
+/**
+ * Take out the rows `plan` says, with one Undo: the videos leaving the Library by the Library's own delete (which takes
+ * their rows here with them, and whose Undo brings both back), then the other rows from this playlist only. A video
+ * the Library refuses to delete keeps its place there, its rows taken out alone, and the Undo line says why.
+ */
+async function removeRowsAndVideos(openId: string, names: string[], plan: RowRemoval): Promise<void> {
+  const playlist = nodeOf(openId)?.name ?? 'the playlist';
+  const rows = [...plan.rows];
+  const kept: { name: string; why: string }[] = [...plan.kept];
+  let leaving = plan.library;
+  let deleted: string[] = [];
+  if (leaving.length > 0) {
+    let result: Awaited<ReturnType<typeof window.drashti.media.remove>>;
+    try {
+      result = await window.drashti.media.remove(leaving.map((v) => v.mediaId));
+    } catch {
+      result = { ok: false, message: 'Drashti could not delete it from the Library.' };
+    }
+    deleted = result.ok ? result.ids : [];
+    for (const v of leaving)
+      if (!deleted.includes(v.mediaId)) {
+        rows.push(...v.rows);
+        kept.push({ name: v.name, why: result.ok ? 'it was not in the Library any more' : result.message });
+      }
+    leaving = leaving.filter((v) => deleted.includes(v.mediaId));
+  }
+  let taken: string[] = [];
+  if (rows.length > 0) {
+    const result = await api().removeItems(rows);
+    if (settled(result)) taken = result.ids;
+  }
+  const gone = leaving.flatMap((v) => v.rows);
+  if (taken.length === 0 && deleted.length === 0) {
+    await reload();
+    return;
+  }
+  pushRemoval({
+    text: rowRemovalText(names, taken.length + gone.length, playlist, leaving, kept),
+    restore: async () => {
+      if (deleted.length > 0) {
+        const back = await window.drashti.media.restore(deleted);
+        if (!back.ok) usePlaylists.setState({ problem: back.message });
+      }
+      if (taken.length > 0) await api().restoreItems(taken);
+      if (usePlaylists.getState().openId !== openId) await openPlaylist(openId);
+      await reload();
+      if (deleted.length > 0) await loadMedia();
+      const back = [...gone, ...taken];
+      usePlaylists.setState({ marked: back, anchorId: back[0] ?? null });
+    },
+  });
+  await reload();
+  if (deleted.length > 0) await loadMedia();
+}
+
 /** Take out the rows asked about, with one Undo. */
 export async function confirmRemoveItems(): Promise<void> {
   const pending = usePlaylists.getState().confirmRemoveItems;
   usePlaylists.setState({ confirmRemoveItems: null });
   if (!pending) return;
   const { openId } = usePlaylists.getState();
+  if (pending.plan && openId) {
+    await removeRowsAndVideos(openId, pending.names, pending.plan);
+    return;
+  }
   if (pending.folder === null) {
     usePlaylists.setState({ marked: pending.ids, anchorId: pending.ids[0] ?? null });
     await removeMarkedItems();
