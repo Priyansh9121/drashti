@@ -168,7 +168,9 @@ export function structuralWarmSlot(frame: number): number {
  * steady pass, however many frames the first pass took (review S1 of s60-motion).
  */
 export function structuralWarmTurns(): { next: () => number; decoded: (after: number) => number } {
-  let turn = 0;
+  // Offer the late drawing in the first cold callbacks too: a slow page can meet the cap before its first steady pass.
+  // Rotating the cycle preserves every Cover and drawing turn, without adding frames or waiting longer.
+  let turn = STRUCTURAL_WARM_TURNS - 4;
   return {
     next: () => turn++,
     decoded: (after) => {
