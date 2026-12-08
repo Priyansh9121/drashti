@@ -125,6 +125,7 @@ export {
   Languages,
   Layers,
   LayoutGrid,
+  LayoutList,
   ListFilter,
   ListMusic,
   ListPlus,
