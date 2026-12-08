@@ -38,7 +38,7 @@ import {
   windowShowing,
 } from './helpers';
 import { launchMain, launchNode, pairNode } from './nodes';
-import { pEvidenceWanted } from './p-evidence';
+import { pEvidenceWanted, pHostLine } from './p-evidence';
 import { canvasPixels, near, pixels } from './pixels';
 import { expectPhoneRefuses } from './phone-refuses';
 import { holdClock } from './placeholder-slides';
@@ -509,6 +509,7 @@ test('Drashti’s own transition set in the slide editor at 1024 × 645 comes in
 test('a deck’s video starts at its click with the time bar under LIVE, and its sound plays in step on Drashti’s audio', async () => {
   test.skip(ffmpeg === null, 'needs the bundled FFmpeg (pnpm fetch-ffmpeg)');
   test.setTimeout(180_000);
+  pHostLine('P9'); // P_EVIDENCE_V1 host line (p-evidence.ts): the runner as this test starts.
   const { app } = await launchApp({ DRASHTI_WINDOWED_OUTPUTS: '1', DRASHTI_EXTRA_DISPLAYS: '1' });
   // P_EVIDENCE_V1 (P9, native-fail8): this test only (p-evidence.ts), how a page that crashes here ends.
   const p9 = pEvidenceWanted() ? observeP9(app) : null;
@@ -580,6 +581,7 @@ test('a deck’s video starts at its click with the time bar under LIVE, and its
 test('a deck’s video shows only between its entrance and its exit: hidden before and after, never its poster, and in place once its entrance’s motion is over (C review)', async () => {
   test.skip(ffmpeg === null, 'needs the bundled FFmpeg (pnpm fetch-ffmpeg)');
   test.setTimeout(180_000);
+  pHostLine('deck579'); // P_EVIDENCE_V1 host line (p-evidence.ts): the runner as this test starts.
   const { app } = await launchApp({
     DRASHTI_WINDOWED_OUTPUTS: '1',
     DRASHTI_EXTRA_DISPLAYS: '1',
@@ -632,6 +634,7 @@ test('a deck’s video shows only between its entrance and its exit: hidden befo
 test('after an unexpected restart a deck’s slide comes back on the same click, where it would be by now, and Next goes on from there (C review)', async () => {
   test.skip(ffmpeg === null, 'needs the bundled FFmpeg (pnpm fetch-ffmpeg)');
   test.setTimeout(240_000);
+  pHostLine('P8'); // P_EVIDENCE_V1 host line (p-evidence.ts): the runner as this test starts.
   const env = { DRASHTI_WINDOWED_OUTPUTS: '1', DRASHTI_EXTRA_DISPLAYS: '1' };
   const first = await launchApp(env);
   const win = await operatorPage(first.app);

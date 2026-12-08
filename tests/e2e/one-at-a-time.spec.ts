@@ -13,6 +13,7 @@ import {
   outputReady,
   setUpScreen,
 } from './helpers';
+import { pHostLine } from './p-evidence';
 import { makeTestVideo } from './test-media';
 import { backgroundTiming, type Copy, heldAt, inStep, row, snapshot } from './time-bar-helpers';
 import { CI_WINDOW, sizeOperatorWindow } from './window-size';
@@ -268,6 +269,7 @@ async function dragsLikeAPlayer(win: Page, hall: Page, mediaId: string, mode: st
 
 test('Pro Mode: dragging LIVE’s time bar moves the video like an ordinary player: the picture follows the finger, and plays on from where it is let go; Esc puts it back', async () => {
   test.setTimeout(180_000);
+  pHostLine('P7'); // P_EVIDENCE_V1 host line (p-evidence.ts): the runner as this test starts.
   const { app } = await launchApp({ DRASHTI_WINDOWED_OUTPUTS: '1' });
   const win = await operatorPage(app);
   await operatorReady(win);
@@ -291,6 +293,7 @@ test('Pro Mode: dragging LIVE’s time bar moves the video like an ordinary play
 
 test('Simple Mode: the video and the covers one at a time; Pause and Play under LIVE; its time bar dragged like an ordinary player; at 1024 × 645', async () => {
   test.setTimeout(240_000);
+  pHostLine('P7'); // P_EVIDENCE_V1 host line (p-evidence.ts): the runner as this test starts.
   const { app } = await launchApp({ DRASHTI_WINDOWED_OUTPUTS: '1' });
   const win = await operatorPage(app);
   await operatorReady(win);

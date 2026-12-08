@@ -17,7 +17,7 @@ import {
   operatorReady,
 } from './helpers';
 import { mouseDrag } from './mouse-drag';
-import { pEvidenceWanted } from './p-evidence';
+import { pEvidenceWanted, pHostLine } from './p-evidence';
 import { makeTestImage, makeTestTone, makeTestVideo } from './test-media';
 import { CI_WINDOW, sizeOperatorWindow } from './window-size';
 
@@ -146,6 +146,7 @@ const order = (win: Page, playlistId: string) =>
 
 test('one click on a playlist’s video, picture or sound puts it up at once; a double click once, never from the start again; Enter the same', async () => {
   test.setTimeout(180_000);
+  pHostLine('P11'); // P_EVIDENCE_V1 host line (p-evidence.ts): the runner as this test starts.
   const { app, win, items, ids } = await start();
   expect((await up(win)).item).toBeNull();
 

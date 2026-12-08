@@ -1,5 +1,7 @@
 import { test } from '@playwright/test';
-import { relative, sep } from 'node:path';
+import { spawnSync } from 'node:child_process';
+import { freemem, loadavg, totalmem, uptime } from 'node:os';
+import { basename, relative, sep } from 'node:path';
 
 /*
  * P_EVIDENCE_V1 (alpha.27, 8 Dec 2026): when the passive observers of the held P groups print (deck-show, one-click,
@@ -34,5 +36,72 @@ export function pEvidenceWanted(fullRunFiles?: readonly string[]): boolean {
     return specs.includes(`${own.file}:${String(own.line)}`) || specs.includes(own.file);
   } catch {
     return false;
+  }
+}
+
+/**
+ * The processes counted by name in the host line (the executable's own name, any case): Electron's main process and
+ * its helpers (renderers, GPU, utility workers), and the helpers Drashti bundles. Counts only, never a name or a path.
+ */
+const COUNTED: readonly (readonly [string, RegExp])[] = [
+  ['electron', /^(?:electron|drashti)$/u],
+  ['electronHelpers', /^(?:electron|drashti) helper\b/u],
+  ['ffmpeg', /^ffmpeg$/u],
+  ['ytDlp', /^yt-dlp/u],
+  ['deno', /^deno$/u],
+  ['whisper', /^whisper/u],
+  ['videoOut', /^drashti-video-out/u],
+];
+
+/**
+ * The runner's processes, counted (`ps -A -o comm=`, a read of the runner only, with a 2 s bound); null on Windows,
+ * where there is no ps, or if the read fails.
+ */
+function processCounts(): Record<string, number> | null {
+  if (process.platform === 'win32') return null;
+  const ps = spawnSync('ps', ['-A', '-o', 'comm='], {
+    encoding: 'utf8',
+    timeout: 2000,
+    maxBuffer: 8 * 1024 * 1024,
+  });
+  if (ps.status !== 0 || typeof ps.stdout !== 'string') return null;
+  const counts: Record<string, number> = { all: 0 };
+  for (const [key] of COUNTED) counts[key] = 0;
+  for (const raw of ps.stdout.split('\n')) {
+    const name = basename(raw.trim()).toLowerCase();
+    if (name === '') continue;
+    counts['all'] = (counts['all'] ?? 0) + 1;
+    for (const [key, pattern] of COUNTED) if (pattern.test(name)) counts[key] = (counts[key] ?? 0) + 1;
+  }
+  return counts;
+}
+
+/**
+ * One P_EVIDENCE_V1 host line as a P test starts, under the same gate (pEvidenceWanted): the runner's free and total
+ * memory, load, uptime, how long this Playwright worker has run, and its processes counted (leftovers from earlier
+ * tests show as more than none before this test's own launch). Values only, under 2 KB; every step caught, so it
+ * never throws into the test or changes what it checks.
+ */
+export function pHostLine(group: string, fullRunFiles?: readonly string[]): void {
+  try {
+    if (!pEvidenceWanted(fullRunFiles)) return;
+    const mb = (bytes: number): number => Math.round(bytes / (1024 * 1024));
+    const values = {
+      group,
+      kind: 'host',
+      attempt: test.info().retry,
+      freeMemMB: mb(freemem()),
+      totalMemMB: mb(totalmem()),
+      loadavg: loadavg().map((n) => Math.round(n * 100) / 100),
+      uptimeS: Math.round(uptime()),
+      workerUpS: Math.round(process.uptime()),
+      procs: processCounts(),
+    };
+    let line = `P_EVIDENCE_V1 ${JSON.stringify(values)}`;
+    if (Buffer.byteLength(line, 'utf8') > 2000)
+      line = `P_EVIDENCE_V1 ${JSON.stringify({ group, kind: 'host', cut: true })}`;
+    console.log(line);
+  } catch {
+    // Evidence only: nothing reaches the test.
   }
 }

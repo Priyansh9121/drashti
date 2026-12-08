@@ -28,7 +28,7 @@ import {
 } from './helpers';
 import { logLines } from './log-lines';
 import { PLACEHOLDER_OPENING_PHOTO } from './opening-photo';
-import { pEvidenceWanted } from './p-evidence';
+import { pEvidenceWanted, pHostLine } from './p-evidence';
 import { lightOf } from './pixels';
 import { drawPicture, engineState, goLive, halves, makeSlides, plain } from './placeholder-slides';
 import { makeTestTone } from './test-media';
@@ -882,6 +882,7 @@ function heardGently(notes: SoundNote[]): { heard: SoundNote[]; loudest: number 
 
 test('the pack’s sound (a generated tone, any case) plays gently with its photo in the preview and as Drashti starts, in the operator window only, and stops as the two seconds end; never with the default photo; taken out, none', async () => {
   test.setTimeout(240_000);
+  pHostLine('P10'); // P_EVIDENCE_V1 host line (p-evidence.ts): the runner as this test starts.
   const toneDir = mkdtempSync(join(tmpdir(), 'drashti-opening-tone-'));
   // Six seconds of a placeholder tone: longer than the opening, so its fading out and stopping show.
   const tone = readFileSync(makeTestTone(join(toneDir, 'tone.wav'), { seconds: 6, hz: 440, rate: 48_000 }));
