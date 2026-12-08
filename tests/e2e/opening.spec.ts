@@ -960,6 +960,14 @@ test('the pack’s sound (a generated tone, any case) plays gently with its phot
                   ended: el.ended,
                   level: el.dataset['level'] ?? null,
                   count: document.querySelectorAll('audio[data-opening-sound]').length,
+                  // The opening's own: its photo shown or the lamp instead (READY_WAIT, OpeningPlayer.tsx), held.
+                  photos:
+                    document.querySelector('[data-testid="opening-start"]')?.getAttribute('data-photos') ??
+                    null,
+                  held:
+                    document
+                      .querySelector('[data-testid="opening-start"]')
+                      ?.getAttribute('data-opening-held') ?? null,
                 }))
                 .then((read) => p10.read(read))
             : win
@@ -1041,12 +1049,15 @@ interface OpeningSoundRead {
   ended: boolean;
   level: string | null;
   count: number;
+  photos: string | null;
+  held: string | null;
 }
 
 /**
  * P10 (opening:882, its sound never reading paused past 1 s as Drashti starts): the poll's readings, the last 16,
  * each [ms since the poll began, paused, currentTime, readyState, error code, ended, data-level, how many opening
- * sounds]; and how many polls read. read() gives back the poll's own check unchanged.
+ * sounds, the opening's data-photos (1 its photo, 0 the lamp after READY_WAIT), data-opening-held]; and how many polls
+ * read. read() gives back the poll's own check unchanged.
  */
 function observeP10(): { read(r: OpeningSoundRead): boolean; finish(): void } {
   const started = Date.now();
@@ -1067,6 +1078,8 @@ function observeP10(): { read(r: OpeningSoundRead): boolean; finish(): void } {
           r.ended ? 1 : 0,
           typeof r.level === 'string' ? r.level.slice(0, 8) : null,
           r.count,
+          r.photos === null ? null : Number(r.photos),
+          r.held === null ? null : r.held === 'true' ? 1 : 0,
         ]);
       } catch {
         errors++;
