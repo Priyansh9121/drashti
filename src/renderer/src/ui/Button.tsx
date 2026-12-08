@@ -86,8 +86,9 @@ export interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
   /** The keyboard shortcut, shown as a key hint after the words. */
   kbd?: string;
   /**
-   * Classes for the key hint alone: a narrow row can hide it (NextBack's, below its width). Hide it with a variant (a
-   * width query's `hidden`, as `@max-[21rem]/nextback:hidden`): a plain `hidden` loses to the key's own inline-flex.
+   * Classes for the key hint alone, in place of its 4 px margin: a caller that places the key itself (NextBack's, a fixed
+   * room its start padding answers for) and can hide it in a narrow row. Hide it with a variant (a width query's
+   * `hidden`, as `@max-[20.5rem]/nextback:hidden`): a plain `hidden` loses to the key's own inline-flex.
    */
   kbdClassName?: string;
   /** A show control: its state (on, lit) changes at once, with no colour fade. */
@@ -135,7 +136,7 @@ export function Button({
       {IconBefore && <IconBefore size={iconPx} aria-hidden="true" className="shrink-0" />}
       {children}
       {IconAfter && <IconAfter size={iconPx} aria-hidden="true" className="shrink-0" />}
-      {kbd && <Kbd className={cx('ml-1', kbdClassName)}>{kbd}</Kbd>}
+      {kbd && <Kbd className={kbdClassName ?? 'ml-1'}>{kbd}</Kbd>}
     </button>
   );
 }
