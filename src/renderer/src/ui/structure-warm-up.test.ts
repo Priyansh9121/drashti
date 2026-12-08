@@ -331,6 +331,58 @@ describe('every native Cover and drawing has its turns once the pictures are dec
   );
 });
 
+it('gives the decoded rounded image four visible turns before the existing top-up can be cut', async () => {
+  const turns = structuralWarmTurns();
+  // The slow first cycle can end before the late image turn. Decode attempts then settle, as in WarmUp.
+  for (let frame = 0; frame < 18; frame++) turns.next();
+  await Promise.resolve();
+  const count = turns.decoded(2 * (STEADY_FRAMES + 1));
+  expect(count, 'the existing top-up budget').toBe(8);
+  const copies = Array.from({ length: 4 }, () => ({
+    style: { visibility: '' },
+    querySelectorAll: () => [],
+  }));
+  const root = {
+    querySelectorAll: (selector: string) => (selector === '[data-warm-structure-copy]' ? copies : []),
+  } as unknown as HTMLElement;
+  const queued: (() => void)[] = [];
+  const visible: boolean[] = [];
+  let live = true;
+  const each = () => {
+    paintStructuralWarmUp(root, turns.next());
+    visible.push(copies[3]?.style.visibility === 'visible');
+  };
+  const ready = vi.fn();
+  const frame: FrameSource = (tick) => {
+    queued.push(() => tick(0));
+    return queued.length;
+  };
+  drawBeforeFrames({ count, each, live: () => live, keep: () => undefined, ready, frame });
+  while (queued.length > 0) queued.shift()?.();
+  live = false; // The independent overall cap can fire here, before either remaining steady pass.
+  expect(ready).toHaveBeenCalledOnce();
+  expect(visible).toHaveLength(8);
+  expect(visible.slice(0, 4), 'upload and resumed rounded-image opportunities precede the cap').toEqual([
+    true,
+    true,
+    true,
+    true,
+  ]);
+  const beforeCut = visible.length;
+  drawBeforeFrames({ count: 2, each, live: () => live, keep: () => undefined, ready, frame });
+  expect(visible).toHaveLength(beforeCut);
+  expect(queued).toHaveLength(0);
+});
+
+it('preserves every native slot count across the complete post-decode cycle', () => {
+  const turns = structuralWarmTurns();
+  turns.decoded(14);
+  const after = Array.from({ length: STRUCTURAL_WARM_TURNS }, () => structuralWarmSlot(turns.next()));
+  const before = Array.from({ length: STRUCTURAL_WARM_TURNS }, (_, turn) => structuralWarmSlot(turn));
+  for (let slot = 0; slot <= 6; slot++)
+    expect(after.filter((seen) => seen === slot)).toHaveLength(before.filter((seen) => seen === slot).length);
+});
+
 it('keeps the native rounded image drawn through its upload and a resumed compositor pass', () => {
   const turns = Array.from({ length: 22 }, (_, frame) => structuralWarmSlot(frame));
   expect(turns.filter((slot) => slot === 6).length).toBeGreaterThanOrEqual(4);
