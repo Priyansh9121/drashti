@@ -168,9 +168,9 @@ const KEYS: Partial<Record<OperatorAction, PracticeAction>> = {
 };
 
 /** A key or button while practising: true when the practice show took it. */
-export function practiceKey(action: OperatorAction | 'back' | 'putBack'): boolean {
+export function practiceKey(action: OperatorAction | 'back' | 'putBack' | 'dropPutBack'): boolean {
   if (!usePractice.getState().on) return false;
-  const step = action === 'back' || action === 'putBack' ? action : KEYS[action];
+  const step = action === 'back' || action === 'putBack' || action === 'dropPutBack' ? action : KEYS[action];
   if (step) runPractice(step);
   return true;
 }

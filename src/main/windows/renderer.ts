@@ -27,6 +27,11 @@ const motionProbe = (): boolean => !packaged() && sw('DRASHTI_TEST_MOTION_PROBE'
 /** Tests only: the operator window's Undo line has its minute moved on by the test (QA23-UNDOLINE-1). */
 const undoLineTest = (): boolean => !packaged() && sw('DRASHTI_TEST_UNDO_LINE') === '1';
 /**
+ * Tests only: Put it back's 10 s after Clear all on a clock the test moves on (alpha.27, item 7;
+ * operator/put-back-offer-test.ts), so no test races its end. The e2e tests' default.
+ */
+const putBackHeld = (): boolean => !packaged() && sw('DRASHTI_TEST_PUT_BACK') === 'held';
+/**
  * Tests only: the operator window can draw its slide rows as alpha.25 did, for a test to time both rows' first mount
  * in one window (alpha.27, tests/e2e/row-mount-ab.spec.ts; playlists/row-path-test.ts).
  */
@@ -70,7 +75,9 @@ export function loadPage(
       : warmed;
   // QA23-UNDOLINE-1: the operator window's Undo line on a clock the test moves on (library/undo-line-test.ts).
   // Never packaged.
-  const undone = undoLineTest() && page === 'index' ? { ...fitted, undoLineTest: '1' } : fitted;
+  const lined = undoLineTest() && page === 'index' ? { ...fitted, undoLineTest: '1' } : fitted;
+  // Put it back's offer on a held clock (put-back-offer-test.ts). Never packaged.
+  const undone = putBackHeld() && page === 'index' ? { ...lined, putBackTest: 'held' } : lined;
   // The first-mount A/B's row switch (row-path-test.ts). Never packaged.
   const query = rowPathTest() && page === 'index' ? { ...undone, rowPathTest: '1' } : undone;
   const dev = devServerUrl();

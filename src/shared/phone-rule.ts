@@ -295,6 +295,7 @@ export const REMOTE_PHONE_COMMANDS = {
   // The other clears, covers, timers, messages, the stage, inputs and PIP.
   clearAll: 'never',
   putBack: 'never',
+  dropPutBack: 'never',
   oops: 'never',
   setBlackout: 'never',
   toggleBlackout: 'never',
@@ -358,6 +359,7 @@ export const NEVER_COMMAND_WORDS: Readonly<Record<NeverCommand, PhoneWords>> = {
   playCue: 'notDeck',
   clearAll: 'computer',
   putBack: 'computer',
+  dropPutBack: 'computer',
   oops: 'computer',
   setBlackout: 'computer',
   toggleBlackout: 'computer',

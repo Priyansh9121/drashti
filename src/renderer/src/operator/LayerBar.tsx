@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react';
+import { useEffect, useState } from 'react';
 import { useWhatIsThis } from '../help/WhatIsThis';
 import { isLayerEmpty } from '../../../shared/engine/state';
 import type { OperatorAction } from '../../../shared/keymap';
@@ -8,6 +9,8 @@ import { openStudio } from '../lower-thirds/lower-thirds-store';
 import { useKeymapNow } from './single-keys-store';
 import { dispatch } from './actions';
 import { openPipDialog, takeOffPip, usePipBox } from './pip-store';
+import type { OfferClock } from './put-back-offer';
+import { offerClock, offerShown, windowTimers } from './put-back-offer';
 import type { ClearedLayer, ClearLook } from './layer-clears';
 import { ariaKeys, clearLook, LAYER_CLEARS, pipTakesOff, putBackKeys } from './layer-clears';
 import { cx } from '../ui/cx';
@@ -39,7 +42,8 @@ import { Tooltip } from '../ui/Tooltip';
  * on the screens (LIVE's red edge and a dot, and "on screen" read out) and dimmed, not pressable, while it has nothing;
  * the Wallpaper and Black-out turn LIVE's red while on, saying so in words ("Black-out is on", read out once, no
  * aria-pressed besides), and are dimmed while off, pressable all the same. Right after Clear all, Put it back takes
- * Clear all's place (nothing is left to clear then). Every one changes in the same frame as the screens, with no colour
+ * Clear all's place (nothing is left to clear then), for 10 s (alpha.27, the owner's item 7: it lingered; its time
+ * held while the pointer or keyboard is on it, usePutBackOffer), and Clear all comes back, nothing undone. Every one changes in the same frame as the screens, with no colour
  * fade (Session 25).
  *
  * Simple Mode's (Session 55, Part 18: Pro Mode's window with only what a one-projector sabha needs) is the same bar
@@ -380,6 +384,29 @@ function LowerThirdsOpener() {
   );
 }
 
+/**
+ * Put it back's offer, 10 s from Clear all (alpha.27, the owner's review of 8 Dec, item 7; put-back-offer.ts), then
+ * dropped, in the show or the practice show, whichever the bar shows: Clear all is back and nothing is put back or
+ * taken down. Its time stands still while the pointer or the keyboard is on Put it back.
+ */
+function usePutBackOffer(offered: boolean): OfferClock {
+  const [clock] = useState(() =>
+    offerClock(() => {
+      if (!practiceKey('dropPutBack')) void dispatch({ type: 'dropPutBack' });
+    }, windowTimers),
+  );
+  useEffect(() => {
+    if (!offered) return;
+    offerShown(clock, true);
+    clock.start();
+    return () => {
+      clock.stop();
+      offerShown(clock, false);
+    };
+  }, [offered, clock]);
+  return clock;
+}
+
 export function LayerBar({
   platform,
   run,
@@ -409,6 +436,7 @@ export function LayerBar({
   const blackout = state?.blackout ?? false;
   const wallpaper = state?.wallpaper ?? false;
   const canPutBack = state?.canPutBack ?? false;
+  const offer = usePutBackOffer(canPutBack);
   // A lower third up counts too (Session 44), and the picture-in-picture box (Session 50), and a timer for the
   // audience (Session 55): Clear all takes them off with the rest.
   const anything = layers
@@ -430,6 +458,20 @@ export function LayerBar({
       aria-keyshortcuts={putBackKeys(simple, platform, keymap)}
       onClick={() => {
         if (!practiceKey('putBack')) void dispatch({ type: 'putBack' });
+      }}
+      // Its 10 s stand still while the pointer rests on it or the keyboard is on it (only the keyboard's ring: a click
+      // focuses it too), as the Undo line's do.
+      onPointerEnter={() => {
+        offer.hold('pointer', true);
+      }}
+      onPointerLeave={() => {
+        offer.hold('pointer', false);
+      }}
+      onFocus={(e) => {
+        if (e.currentTarget.matches(':focus-visible')) offer.hold('keyboard', true);
+      }}
+      onBlur={() => {
+        offer.hold('keyboard', false);
       }}
       className={cx(BAR_BUTTON, ROOM_FILL, 'border-warning bg-warning-bg text-warning-fg')}
     >

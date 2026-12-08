@@ -45,6 +45,17 @@ describe('the practice show', () => {
     expect(run('next', 'clearSlide').cleared).toBeNull();
   });
 
+  it('Put it back’s offer ends as a show’s does (alpha.27, item 7): Clear all back, nothing put back', () => {
+    const cleared = run('next', 'next', 'clearAll');
+    const dropped = practiceStep(cleared, 'dropPutBack');
+    expect(practiceState(dropped).canPutBack).toBe(false);
+    expect(dropped.index).toBeNull();
+    expect(practiceStep(dropped, 'putBack')).toBe(dropped);
+    // With no offer, nothing at all changes.
+    const showing = run('next');
+    expect(practiceStep(showing, 'dropPutBack')).toBe(showing);
+  });
+
   it('Black-out and the Wallpaper cover the slide without clearing it', () => {
     const p = run('next', 'toggleBlackout');
     const state = practiceState(p);

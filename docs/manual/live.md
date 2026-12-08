@@ -77,7 +77,7 @@ Beside the clears, **Picture in Picture** opens Picture in Picture… to choose 
 **How:**
 
 1. Press **Clear all**, or **F1**, to clear everything.
-2. Straight after it, **Put it back** brings it all back (under **Black-out** or the **Wallpaper** if one is still on).
+2. Straight after it, **Put it back** brings it all back (under **Black-out** or the **Wallpaper** if one is still on). It stays 10 seconds, longer while the mouse rests on it; then **Clear all** is back, and **Oops** (**F9**) can still bring it all back.
 3. Press one clear button to take only its layer off, such as **F2** for the words.
 
 ![The bar of clears and the quick bar along the bottom](../screenshots/quick-bar.png)

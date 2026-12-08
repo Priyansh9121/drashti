@@ -3278,6 +3278,9 @@ export class ShowEngine {
           ],
         };
       }
+      // Only the offer ends (keepUndo forgets what Clear all took down): nothing on the screens changes.
+      case 'dropPutBack':
+        return NO_CHANGE;
       case 'putBack': {
         const cleared = this.cleared;
         if (cleared?.to !== this.state.layers)
@@ -3587,6 +3590,9 @@ export class ShowEngine {
     if (cause === 'clearAll') {
       if (next.layers !== prev.layers)
         this.cleared = { from: prev.layers, to: next.layers, repeat: prev.repeat, covers: coversOf(prev) };
+    } else if (cause === 'dropPutBack') {
+      // Put it back's offer over (alpha.27, item 7): Clear all is back; Oops keeps what it had.
+      this.cleared = null;
     } else if (this.cleared && next.layers !== this.cleared.to) {
       this.cleared = null;
     }
