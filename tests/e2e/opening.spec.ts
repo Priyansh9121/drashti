@@ -960,13 +960,15 @@ test('the pack’s sound (a generated tone, any case) plays gently with its phot
                   ended: el.ended,
                   level: el.dataset['level'] ?? null,
                   count: document.querySelectorAll('audio[data-opening-sound]').length,
-                  // The opening's own: its photo shown or the lamp instead (READY_WAIT, OpeningPlayer.tsx), held.
+                  // The opening's own player, inside the start cover (OpeningAtStart.tsx): its photo shown or the lamp
+                  // instead (READY_WAIT, OpeningPlayer.tsx), held. The cover itself carries neither (full native #1).
                   photos:
-                    document.querySelector('[data-testid="opening-start"]')?.getAttribute('data-photos') ??
-                    null,
+                    document
+                      .querySelector('[data-testid="opening-start"] [data-opening-held]')
+                      ?.getAttribute('data-photos') ?? null,
                   held:
                     document
-                      .querySelector('[data-testid="opening-start"]')
+                      .querySelector('[data-testid="opening-start"] [data-opening-held]')
                       ?.getAttribute('data-opening-held') ?? null,
                 }))
                 .then((read) => p10.read(read))
