@@ -1,11 +1,14 @@
 // Re-running the CI jobs GitHub never started (Session 58). Short of Mac runners, GitHub cancels a job it could not
 // give one ("The job was not acquired by Runner of type hosted even after multiple attempts": three Mac jobs on 12-13
-// Nov 2026): no step ran and nothing was tested, yet its run reads as failed. When a CI run of a push to main or
-// phase1 (the runs the release gate counts) ends without passing, .github/workflows/rerun-unstarted.yml asks this
-// what to do: re-run the jobs GitHub never started when they are the run's only jobs that did not pass. Never a job
-// that ran and failed (a flaky test fails CI too), nor one cancelled by a newer push or by hand; never a run of a
-// branch pushed again since (its re-run would cancel the newer run: ci.yml's concurrency); never past the run's
-// third attempt. The release gate (scripts/release-gate.mjs) tells such a job apart by the same rule (neverStarted).
+// Nov 2026): no step ran and nothing was tested, yet its run reads as failed. When a covered run ends without passing,
+// .github/workflows/rerun-unstarted.yml asks this what to do: re-run the jobs GitHub never started when they are the
+// run's only jobs that did not pass. Covered (`covered`): a CI run of a push to main or phase1 (the runs the release
+// gate counts), a CI quick check (s59-notes/bin/ci-dispatch's manual run of a scratch branch s59-qc-…), and a Release
+// dry run (a push to, or a manual run of, release-dry-run; never main's, which may publish) (review 9, alpha.27).
+// Never a job that ran and failed (a flaky test fails CI too), nor one cancelled by a newer push or by hand; never a
+// run that is not its branch's newest of its kind (its re-run could cancel the newer run: ci.yml's concurrency);
+// never past the run's third attempt. The release gate (scripts/release-gate.mjs) tells such a job apart by the same
+// rule (neverStarted).
 //
 //   node scripts/rerun-unstarted.mjs --run <run id> --repo <owner/repo> [--dry-run]
 //
@@ -19,20 +22,39 @@ import { jobState, ranNothing } from './release-gate.mjs';
 export const MAX_ATTEMPTS = 3;
 /** The branches whose pushes run every app job, the runs the release gate counts (ci.yml's app jobs' `if`). */
 export const GATE_BRANCHES = ['main', 'phase1'];
+/** The scratch branches s59-notes/bin/ci-dispatch pushes for a quick check, each run by hand (workflow_dispatch). */
+export const QUICK_CHECK_PREFIX = 's59-qc-';
+/** The branch the Release workflow's dry runs come from (release.yml: a push to it, or a manual run of it). */
+export const DRY_RUN_BRANCH = 'release-dry-run';
+/** What `covered` covers, as a line says it. */
+const COVERED = `a CI push to ${GATE_BRANCHES.join(' or ')}, a CI quick check of an ${QUICK_CHECK_PREFIX} branch, or a Release dry run of ${DRY_RUN_BRANCH}`;
+
+/** Whether a run is one re-run by itself (the file's head): by its workflow's name, its event and its branch. */
+export function covered(run) {
+  const branch = String(run.head_branch ?? '');
+  if (run.name === 'CI')
+    return (
+      (run.event === 'push' && GATE_BRANCHES.includes(branch)) ||
+      (run.event === 'workflow_dispatch' && branch.startsWith(QUICK_CHECK_PREFIX))
+    );
+  if (run.name === 'Release')
+    return branch === DRY_RUN_BRANCH && (run.event === 'push' || run.event === 'workflow_dispatch');
+  return false;
+}
 
 /**
  * What to do with a CI run that has ended: `{ rerun: true, jobs, line }` to re-run `jobs` (each one GitHub never
  * started), or `{ rerun: false, line }`, `line` saying why. `run` is the run from GitHub's API, `jobs` its jobs (the
  * latest attempt's), `annotationsOf` the annotations of each job that ran nothing (by job id), `newestRunId` the id
- * of its branch's newest CI run from a push, and `repository` this repository (owner/name).
+ * of its branch's newest run of its workflow and event, and `repository` this repository (owner/name).
  */
 export function rerunPlan({ run, jobs, annotationsOf = {}, newestRunId, repository }) {
   const no = (line) => ({ rerun: false, line });
   const attempt = Number(run.run_attempt ?? 1);
   if (run.status !== 'completed') return no(`Run ${String(run.id)} has not ended (${String(run.status)}).`);
   if (run.conclusion === 'success') return no(`Run ${String(run.id)} passed.`);
-  if (run.event !== 'push' || !GATE_BRANCHES.includes(run.head_branch))
-    return no(`Run ${String(run.id)} is not of a push to ${GATE_BRANCHES.join(' or ')}: left as it is.`);
+  if (!covered(run))
+    return no(`Run ${String(run.id)} is not one re-run by itself (${COVERED}): left as it is.`);
   if (run.head_repository?.full_name !== repository)
     return no(`Run ${String(run.id)} is of another repository’s code: left as it is.`);
   if (newestRunId === undefined)
@@ -87,11 +109,13 @@ async function main() {
       annotationsOf[job.id] = JSON.parse(
         gh(['api', `repos/${repo}/check-runs/${String(job.id)}/annotations?per_page=50`]),
       );
+  // Its branch's newest run of its workflow and its event (a push's, or a manual run's).
   const branch = encodeURIComponent(String(run.head_branch ?? ''));
+  const event = encodeURIComponent(String(run.event ?? ''));
   const newest = JSON.parse(
     gh([
       'api',
-      `repos/${repo}/actions/workflows/${String(run.workflow_id)}/runs?branch=${branch}&event=push&per_page=1`,
+      `repos/${repo}/actions/workflows/${String(run.workflow_id)}/runs?branch=${branch}&event=${event}&per_page=1`,
     ]),
   ).workflow_runs?.[0]?.id;
   const plan = rerunPlan({ run, jobs, annotationsOf, newestRunId: newest, repository: repo });
