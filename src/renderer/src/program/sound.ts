@@ -67,7 +67,10 @@ interface OwnSound {
   source: MediaElementAudioSourceNode;
   /** Between its source and its level: no delay, or a crossfade's incoming sound's lead (QA23-FADE-4, leadIn). */
   lead: DelayNode;
-  /** How far ahead it is aimed, heard that much later through `lead` (ms; 0 for none). Set once, never changed. */
+  /**
+   * How far ahead it is aimed, heard that much later through `lead` (ms; 0 for none). Set at its Go (trimmed once,
+   * QFP-7), and let go of by a pause or a jump; never set again.
+   */
   leadMs: number;
   gain: GainNode;
   videoGain: GainNode | null;
@@ -298,6 +301,7 @@ export class StreamSound {
       if (current) {
         // A jump, or new start or end points: it lands there at once, as the audio player's does (Session 52).
         const moved = soundMoved(current.sound, sound);
+        const jumped = current.sound.seek?.at !== sound.seek?.at;
         const wasPrepared = current.sound.prepared === true;
         current.sound = sound;
         // A crossfade's Go reaching its cue's prepared player: started now, heard from the fade's moment (QA23-FADE-4).
@@ -309,8 +313,18 @@ export class StreamSound {
           current.leadMs = 0;
           delete current.el.dataset['leadMs'];
         }
+        // A jump lets go of it too (ui3-help-rail's A/V review, M1): kept, its delay would still hold the old place's
+        // last second, heard over the new picture, and the new place a second late, for the rest of the video. Aimed
+        // there without it, then its delay emptied once the player is sent, in the jump's own silence. Never at the Go
+        // that set it, nor for new start or end points alone (no jump).
+        const letGo = jumped && !wasPrepared && current.leadMs > 0;
+        if (letGo) {
+          current.leadMs = 0;
+          delete current.el.dataset['leadMs'];
+        }
         if (sound.prepared) reportLoadedVideoCue(sound.cueId, 'sound', current.el);
         if (moved) current.resync();
+        if (letGo) current.lead.delayTime.setValueAtTime(0, this.ctx.currentTime);
         current.el.loop = sound.loop && !sound.clip;
         // Its tone (alpha.20), as the hall hears it, eased there while it plays.
         current.tone = toneThrough(this.ctx, current.lead, current.gain, current.tone, sound.tone ?? null);
