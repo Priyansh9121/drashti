@@ -56,8 +56,9 @@ export class PcmForwarder {
               for (let index = 0; index < frames; index++) out[index * 2 + channel] = plane[index] ?? 0;
             }
           }
-          // Electron's native port must clone this bounded PCM packet: a transferred buffer arrives empty.
-          this.port?.postMessage({ kind: 'audio', data: out.buffer, frames });
+          // Electron's native port must clone this bounded PCM packet: a transferred buffer arrives empty. With the time
+          // the capture took it: frames its full queue dropped keep their place in the stream (sound-timeline.ts).
+          this.port?.postMessage({ kind: 'audio', data: out.buffer, frames, timestamp: data.timestamp });
         } finally {
           data.close();
         }
