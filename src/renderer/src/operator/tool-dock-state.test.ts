@@ -344,6 +344,38 @@ describe('root-owned navigation and foundation rendering', () => {
     expect(open).toContain('data-space-next=""');
     detach();
   });
+
+  it("says where the tools are while none is open, not an empty drawer (alpha.27, the owner's review of 8 Dec, item 1)", () => {
+    const controller = createToolDockStore();
+    const draw = () =>
+      renderToStaticMarkup(
+        createElement(ToolDock, {
+          controller,
+          modalBoundary: { hasModal: () => false, afterModalFocusReturn: () => () => undefined },
+          renderTool: (id) => createElement('p', {}, TOOL_BY_ID[id].name),
+        }),
+      );
+    const line =
+      /<p[^>]*data-testid="tool-drawer-empty"[^>]*>Choose a tool from the icons on the left\.<\/p>/u;
+    // Pro Mode starts with no tool open: the line, in the drawer.
+    const closed = draw();
+    expect(closed).toMatch(line);
+    expect(closed.indexOf('tool-drawer-empty')).toBeGreaterThan(
+      closed.indexOf('data-testid="tool-drawer-scroll"'),
+    );
+    const detach = controller.attach({
+      hasModal: () => false,
+      afterModalFocusReturn: () => () => undefined,
+      beforeChange: () => undefined,
+    });
+    // A tool open: no line. Pressed again it closes, and the line is back; no tool opens by itself.
+    controller.request('timers', 'rail', true);
+    expect(draw()).not.toContain('tool-drawer-empty');
+    controller.request('timers', 'rail', true);
+    expect(controller.getSnapshot().state.selected.pro).toBeNull();
+    expect(draw()).toMatch(line);
+    detach();
+  });
 });
 
 describe('independent review regressions before foundation corrections', () => {

@@ -232,6 +232,13 @@ export function ToolDock({
               </ToolSlot>
             ) : null,
           )}
+          {/* With no tool open, a line saying where the tools are, not an empty panel (alpha.27, the owner's review of 8
+              Dec, item 1). No tool opens by itself: Pro Mode starts with none, and pressing an open tool closes it. */}
+          {selected === null && (
+            <p className="px-3 py-2 text-xs text-muted" data-testid="tool-drawer-empty">
+              Choose a tool from the icons on the left.
+            </p>
+          )}
         </div>
       </div>
     </div>

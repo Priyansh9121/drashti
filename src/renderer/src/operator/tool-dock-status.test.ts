@@ -1,7 +1,7 @@
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
-import { canonicalAudioFacts, ToolDockStatus as StatusRooms } from './ToolDockStatus';
+import { canonicalAudioFacts, iconFits, ToolDockStatus as StatusRooms } from './ToolDockStatus';
 import { initialEngineState } from '../../../shared/engine/state';
 import { TOOL_IDS } from './tool-dock-state';
 import type { ToolDockStatus, ToolDockStatusFacts } from './tool-dock-status';
@@ -308,8 +308,10 @@ describe('fixed tool status rooms', () => {
     expect(inactive).not.toContain('<button');
     expect(active.match(/<button\b/gu)).toHaveLength(expected.length);
     expect(active).not.toContain('tool-status-qr-code');
-    // These are rendering contracts, not a claim that native 40 x 24 geometry has been measured.
-    const fixedRoom = /class="inline-flex h-\[24px\] w-\[40px\] shrink-0 items-center justify-center"/gu;
+    // These are rendering contracts, not a claim that native geometry has been measured: each room an even share of
+    // one line, 40 px at most (alpha.27, the owner's review of 8 Dec, item 1), with or without a status.
+    const fixedRoom =
+      /class="@container\/status-room inline-flex h-\[24px\] max-w-\[40px\] min-w-0 flex-1 items-center justify-center"/gu;
     expect(inactive.match(fixedRoom)).toHaveLength(expected.length);
     expect(active.match(fixedRoom)).toHaveLength(expected.length);
   });
@@ -334,6 +336,53 @@ describe('fixed tool status rooms', () => {
     expect(rooms(html)).toEqual(['audio', 'chat']);
     expect(html.match(/<button\b/gu)).toHaveLength(2);
     expect(html).not.toContain('tool-status-osc');
+  });
+});
+
+describe("the running tools on one line (alpha.27, the owner's review of 8 Dec, item 1)", () => {
+  const html = renderToStaticMarkup(
+    createElement(StatusRooms, {
+      statuses: projectToolStatuses(allRunningFacts()),
+      eligible: TOOL_IDS,
+      onSelect: () => undefined,
+    }),
+  );
+  const rowClass = /<div[^>]*data-testid="tool-dock-status"[^>]*>/u.exec(html)?.[0] ?? '';
+
+  it('never wraps: a second line of empty rooms was the empty box under the sliders', () => {
+    expect(rowClass).toContain('class="flex shrink-0 gap-0.5"');
+    expect(rowClass).not.toContain('flex-wrap');
+  });
+
+  it("gives Pro Mode's ten rooms a share of the live column at its least that holds a tone's icon", () => {
+    // The live column at its least (Layout.tsx's RIGHT.min, 300), less Depth's 4 px each side and a classic scrollbar's
+    // 17 px (Windows), shared by the ten rooms and their nine 2 px gaps.
+    const rooms = TOOL_IDS.filter((id) => id !== 'qr-code').length;
+    expect(rooms).toBe(10);
+    const share = (300 - 2 * 4 - 17 - (rooms - 1) * 2) / rooms;
+    // A tone's icon: the tool's 12 px icon, a 2 px gap, the tone's 10 px icon and the 1 px edges, less a third of a
+    // pixel (rounding the box, never a cut glyph).
+    expect(share).toBeGreaterThanOrEqual(12 + 2 + 10 + 2 - 0.35);
+    // And no room past 40 px, so the rooms stay where they were from the column's first width on.
+    expect(html.match(/max-w-\[40px\]/gu)).toHaveLength(rooms);
+  });
+
+  it("fills each room with its status button, through the tooltip's own box", () => {
+    const buttons = [...html.matchAll(/<button[^>]*data-testid="tool-status-[^"]+"[^>]*>/gu)].map(
+      (m) => m[0],
+    );
+    expect(buttons.length).toBeGreaterThan(0);
+    for (const button of buttons) expect(button, button).toContain('w-[100cqw]');
+  });
+
+  it("drops a count's tool icon only where the count and the icon do not both fit", () => {
+    expect(iconFits(undefined)).toBe('');
+    expect(iconFits('7')).toBe('');
+    expect(iconFits('42')).toBe('@max-[1.875rem]/status-room:hidden');
+    expect(iconFits('99+')).toBe('@max-[2.375rem]/status-room:hidden');
+    const chat = /<button[^>]*data-testid="tool-status-chat"[^>]*>.*?<\/button>/su.exec(html)?.[0] ?? '';
+    expect(chat).toContain('@max-[2.375rem]/status-room:hidden');
+    expect(chat).toContain('>99+</span>');
   });
 });
 

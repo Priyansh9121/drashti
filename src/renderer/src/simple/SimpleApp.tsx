@@ -427,8 +427,9 @@ export function SimpleApp({ info }: { info: AppInfo | null }) {
                 <div className="px-3 pt-2">
                   <RecordButton />
                 </div>
-                {/* The sound's Audio and Video levels and mutes (X33), as in Pro Mode: the block's last. */}
-                <div className="mt-3 border-t border-line">
+                {/* The sound's Audio and Video levels and mutes (X33), as in Pro Mode: the block's last, 6 px over its line
+                (alpha.27, item 1). */}
+                <div className="mt-1.5 border-t border-line">
                   <SoundLevels />
                 </div>
               </>

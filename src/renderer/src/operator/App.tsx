@@ -477,8 +477,10 @@ function ProApp({ info }: { info: AppInfo | null }) {
                   <MarkerJumps />
                   {/* The chosen video input on the audience in one press (Session 55). */}
                   <InputOnAudience />
-                  {/* The sound's Audio and Video levels and mutes (X33), the block's last, seen with Audio folded too. */}
-                  <div className="mt-3 border-t border-line">
+                  {/* The sound's Audio and Video levels and mutes (X33), the block's last, seen with Audio folded too. 6 px
+                  over its line (alpha.27, the owner's review of 8 Dec, item 1: the gap over the levels; it was 12 px, and
+                  in Depth, where the line is not drawn, 21 px of nothing between Oops and Audio). */}
+                  <div className="mt-1.5 border-t border-line">
                     <SoundLevels />
                   </div>
                 </>
