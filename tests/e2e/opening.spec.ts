@@ -940,15 +940,35 @@ test('the pack’s sound (a generated tone, any case) plays gently with its phot
   await holdOpening(win);
   await expect(win.locator('audio[data-opening-sound]')).toHaveCount(1);
   // Played (well into its file), then stopped by itself.
-  await expect
-    .poll(
-      () =>
-        win
-          .locator('audio[data-opening-sound]')
-          .evaluate((el: HTMLAudioElement) => el.paused && el.currentTime > 1),
-      { timeout: 10_000 },
-    )
-    .toBe(true);
+  // P_EVIDENCE_V1 (P10, native-fail8): on CI, for this exact selection only, what each of these polls read too.
+  const p10 = pEvidenceOn('tests/e2e/opening.spec.ts:882') ? observeP10() : null;
+  try {
+    await expect
+      .poll(
+        () =>
+          p10
+            ? win
+                .locator('audio[data-opening-sound]')
+                .evaluate((el: HTMLAudioElement) => ({
+                  done: el.paused && el.currentTime > 1,
+                  paused: el.paused,
+                  t: el.currentTime,
+                  readyState: el.readyState,
+                  error: el.error?.code ?? null,
+                  ended: el.ended,
+                  level: el.dataset['level'] ?? null,
+                  count: document.querySelectorAll('audio[data-opening-sound]').length,
+                }))
+                .then((read) => p10.read(read))
+            : win
+                .locator('audio[data-opening-sound]')
+                .evaluate((el: HTMLAudioElement) => el.paused && el.currentTime > 1),
+        { timeout: 10_000 },
+      )
+      .toBe(true);
+  } finally {
+    p10?.finish();
+  }
   heardGently(await notes());
   const stopped = await win
     .locator('audio[data-opening-sound]')
@@ -991,3 +1011,75 @@ test('the pack’s sound (a generated tone, any case) plays gently with its phot
   await expect.poll(() => openingLog(userData).at(-1)).toBe('Opening: its sound was taken out');
   await second.app.close();
 });
+
+// ---- P_EVIDENCE_V1 (native-fail8, 8 Dec 2026): passive evidence for a held P group, never a verdict ----
+// On CI, and only when the run's SPECS name the exact test by its line: one line an attempt, of values only (no paths,
+// no names), under 2 KB, kept by the bounded reader's P_EVIDENCE_V1 token. It notes what the poll reads anyway, with
+// the same check: no Main call, page action, timer or wait; nothing here throws into the test or changes its verdict.
+
+function pEvidenceOn(selector: string): boolean {
+  try {
+    return process.env['CI'] === 'true' && (process.env['SPECS'] ?? '').split(/\s+/u).includes(selector);
+  } catch {
+    return false;
+  }
+}
+
+function pEvidenceLine(group: string, values: Record<string, unknown>): void {
+  try {
+    const head = { group, attempt: test.info().retry };
+    let line = `P_EVIDENCE_V1 ${JSON.stringify({ ...head, ...values })}`;
+    const bytes = Buffer.byteLength(line, 'utf8');
+    if (bytes >= 2000) line = `P_EVIDENCE_V1 ${JSON.stringify({ ...head, incomplete: true, bytes })}`;
+    console.log(line);
+  } catch {
+    /* Evidence never changes the test. */
+  }
+}
+
+interface OpeningSoundRead {
+  done: boolean;
+  paused: boolean;
+  t: number;
+  readyState: number;
+  error: number | null;
+  ended: boolean;
+  level: string | null;
+  count: number;
+}
+
+/**
+ * P10 (opening:882, its sound never reading paused past 1 s as Drashti starts): the poll's readings, the last 16,
+ * each [ms since the poll began, paused, currentTime, readyState, error code, ended, data-level, how many opening
+ * sounds]; and how many polls read. read() gives back the poll's own check unchanged.
+ */
+function observeP10(): { read(r: OpeningSoundRead): boolean; finish(): void } {
+  const started = Date.now();
+  const reads: (number | string | null)[][] = [];
+  let polls = 0;
+  let errors = 0;
+  return {
+    read(r) {
+      try {
+        polls++;
+        if (reads.length === 16) reads.shift();
+        reads.push([
+          Date.now() - started,
+          r.paused ? 1 : 0,
+          Math.round(r.t * 1000) / 1000,
+          r.readyState,
+          r.error,
+          r.ended ? 1 : 0,
+          typeof r.level === 'string' ? r.level.slice(0, 8) : null,
+          r.count,
+        ]);
+      } catch {
+        errors++;
+      }
+      return r.done;
+    },
+    finish() {
+      pEvidenceLine('P10', { polls, reads, errors });
+    },
+  };
+}
