@@ -45,24 +45,25 @@ describe("the live zoom's buttons on Oops's line", () => {
     );
   });
 
-  it('Simple Mode (no Oops): a line of their own at the end, gone while they are', () => {
+  it('Simple Mode (no Oops): NextBack draws no line of its own for them', () => {
     const html = markup(false);
     expect(html).not.toContain('show-oops');
-    const line = lineOf(html, 'zoom-stand-in');
-    expect(line).toMatch(/^<div class="[^"]*@container\/oops[^"]*">/u);
-    expect(line).toMatch(/^<div class="[^"]*\bempty:hidden\b[^"]*">/u);
-    expect(line).toMatch(/^<div class="[^"]*\bjustify-end\b[^"]*">/u);
+    expect(html).not.toContain('zoom-stand-in');
   });
 
-  it('Pro and Simple Mode give them to NextBack, not to the time bars’ kept room', () => {
-    for (const [file, under] of [
-      ['App.tsx', /under=\{\s*<VideoCueStrip \/>\s*\}/u],
-      ['../simple/SimpleApp.tsx', /under=\{null\}/u],
-    ] as const) {
-      const source = here(file);
-      expect(source, file).toMatch(/<NextBack[^>]*\btools=\{<LiveZoomControls \/>\}/u);
-      expect(source, file).toMatch(under);
-    }
+  it('Pro Mode gives them to NextBack, not to the time bars’ kept room', () => {
+    const source = here('App.tsx');
+    expect(source).toMatch(/<NextBack[^>]*\btools=\{<LiveZoomControls \/>\}/u);
+    expect(source).toMatch(/under=\{\s*<VideoCueStrip \/>\s*\}/u);
+  });
+
+  it('Simple Mode keeps them under the time bars, in their kept room, as before alpha.27 (rc1 review)', () => {
+    // With no Oops line to hold them, a line of their own between Next and Back and the bars came with each picture
+    // and pushed a playing sound's bar, its Pause, 30 px down (the owner's item 1: never moving live controls). Under
+    // the bars, in the room the bars keep while they are up, a picture coming or going moves no bar and no button.
+    const source = here('../simple/SimpleApp.tsx');
+    expect(source).not.toMatch(/<NextBack[^>]*\btools=/u);
+    expect(source).toMatch(/<PlayingBars[^>]*\bunder=\{<LiveZoomControls \/>\}/u);
   });
 
   it("each is 24 px, as the ?, under Oops's 28 px: the line never grows; the level only where it fits", () => {

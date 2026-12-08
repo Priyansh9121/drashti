@@ -54,8 +54,8 @@ export function NextBack({
   caption?: boolean;
   /**
    * On Oops's line, after Oops (alpha.27, item 1): the live zoom's buttons, at most 24 px high so the line never grows
-   * (operator/LiveZoom.tsx). With no Oops (Simple Mode) a line of their own at the end, gone while they draw nothing.
-   * The line is a width container (`oops`) so they can leave out what has no room.
+   * (operator/LiveZoom.tsx). The line is a width container (`oops`) so they can leave out what has no room. With no
+   * Oops (Simple Mode) they are not drawn here: Simple Mode keeps them under the time bars (simple/SimpleApp.tsx).
    */
   tools?: ReactNode;
 }) {
@@ -153,11 +153,6 @@ export function NextBack({
           </Button>
           {tools !== undefined && <div className="ml-auto flex items-center empty:hidden">{tools}</div>}
           {help.button}
-        </div>
-      )}
-      {!oops && tools !== undefined && (
-        <div className="@container/oops flex items-center justify-end gap-2 px-3 pt-1.5 empty:hidden">
-          {tools}
         </div>
       )}
     </>

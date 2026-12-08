@@ -213,8 +213,9 @@ export function ZoomablePreview({
 }
 
 /**
- * On Oops's line, after Oops (alpha.27, the owner's review of 8 Dec, item 1), while a picture is up: − / its level / +
- * / Reset, and Keep this zoom once it is zoomed live (Pro Mode's: Simple Mode zooms the screens and never changes the
+ * On Oops's line, after Oops (Pro Mode, alpha.27, the owner's review of 8 Dec, item 1; Simple Mode, with no Oops,
+ * keeps them under the time bars, in their kept room, so no bar and no button moves: rc1 review), while a picture is
+ * up: − / its level / + / Reset, and Keep this zoom once it is zoomed live (Pro Mode's: Simple Mode zooms the screens and never changes the
  * library, Session 55). Under Next, Back and the time bars until then (alpha.24, lead 2's cuestill: under the LIVE
  * preview before, so they moved Next and Back), they opened the bars' kept room (68 px) with no bar in it, the gap the
  * owner circled. Each is 24 px, as the ? on that line, under Oops's 28 px, so the line never grows and nothing moves as
