@@ -893,54 +893,154 @@ test('a representative 1080p H.264 source: real interior 15 s buttons present th
             const ring: Frame[] = [];
             const observedMediaId = video.dataset['mediaId'];
             const nativeState = () => ({
-              callbackWallMs: Date.now(), callbackMonoMs: performance.now(),
-              currentTime: video.currentTime, playbackRate: video.playbackRate,
-              seeking: video.seeking, paused: video.paused,
-              readyState: video.readyState, networkState: video.networkState,
+              callbackWallMs: Date.now(),
+              callbackMonoMs: performance.now(),
+              currentTime: video.currentTime,
+              playbackRate: video.playbackRate,
+              seeking: video.seeking,
+              paused: video.paused,
+              readyState: video.readyState,
+              networkState: video.networkState,
               linked: video.isConnected && video === document.querySelector(selector),
               sameSource: video.currentSrc === source,
             });
             interface NativeReceipt {
-              sequence: number; type: string; eventTimeStamp: number;
+              sequence: number;
+              type: string;
+              eventTimeStamp: number;
               state: ReturnType<typeof nativeState>;
             }
             interface UpdateReceipt {
-              sequence: number; kind: 'snapshot' | 'patch'; rev: number; baseRev: number | null;
-              sentAt: number; seekAt: number; toMs: number; startedAt: number;
-              listenerWallMs: number; listenerMonoMs: number;
+              sequence: number;
+              kind: 'snapshot' | 'patch';
+              rev: number;
+              baseRev: number | null;
+              sentAt: number;
+              seekAt: number;
+              toMs: number;
+              startedAt: number;
+              listenerWallMs: number;
+              listenerMonoMs: number;
               state: ReturnType<typeof nativeState>;
             }
-            const nativeEvents: NativeReceipt[] = [];
+            interface Step {
+              mediaTime: number;
+              callbackMonoMs: number;
+              playbackRate: number;
+            }
+            // Bounded lists (review 8, F1, F3): seeking/seeked keep their own first 32 slots, so ratechange, waiting and
+            // playing never push them out; the counts, rate range and first landmarks below are never dropped.
+            const seekEvents: NativeReceipt[] = [];
+            const otherEvents: NativeReceipt[] = [];
             const updates: UpdateReceipt[] = [];
-            let nativeSequence = 0, updateSequence = 0, nativeDropped = 0, updatesDropped = 0;
-            let latestNative: NativeReceipt | null = null, latestUpdate: UpdateReceipt | null = null;
-            let firstDeliveredSeeked: NativeReceipt | null = null, firstPostSeeked: Frame | null = null;
+            // The frames after the first post-jump frame, as they catch up (or not): up to 32, about 2 KB as JSON.
+            const afterJump: Step[] = [];
+            const nativeTypes = ['seeking', 'seeked', 'ratechange', 'waiting', 'playing'] as const;
+            const eventCounts = { seeking: 0, seeked: 0, ratechange: 0, waiting: 0, playing: 0 };
+            let nativeSequence = 0,
+              updateSequence = 0,
+              seekEventsDropped = 0,
+              otherEventsDropped = 0,
+              updatesDropped = 0;
+            let minRate = video.playbackRate,
+              maxRate = video.playbackRate;
+            let baselineMediaTime: number | null = null;
+            let latestNative: NativeReceipt | null = null,
+              latestUpdate: UpdateReceipt | null = null;
+            let firstSeeking: NativeReceipt | null = null,
+              firstSeekedAfterSeeking: NativeReceipt | null = null;
+            let firstDeliveredSeeked: NativeReceipt | null = null,
+              firstPostSeeked: Frame | null = null;
+            let firstJumpFrame: Frame | null = null,
+              replayedJumpSequence: number | null = null;
+            const noteRate = (rate: number) => {
+              minRate = Math.min(minRate, rate);
+              maxRate = Math.max(maxRate, rate);
+            };
+            // The 15 s jump has landed: a frame more than 1 s from the frame before it, whichever of the seeked
+            // event and the frame callback ran first (review 8, F2). Re-aims and easing move a picture far less.
+            const jumped = (previousMediaTime: number, frame: Frame) =>
+              frame.linked && frame.sameSource && Math.abs(frame.mediaTime - previousMediaTime) > 1;
             const recordNative = (event: Event) => {
               if (!active || !armed) return;
-              const receipt: NativeReceipt = { sequence: ++nativeSequence, type: event.type, eventTimeStamp: event.timeStamp, state: nativeState() };
+              const receipt: NativeReceipt = {
+                sequence: ++nativeSequence,
+                type: event.type,
+                eventTimeStamp: event.timeStamp,
+                state: nativeState(),
+              };
               latestNative = receipt;
-              if (nativeEvents.length < 8) nativeEvents.push(receipt);
-              else nativeDropped++;
+              noteRate(receipt.state.playbackRate);
+              const counted = nativeTypes.find((type) => type === event.type);
+              if (counted) eventCounts[counted]++;
+              if (event.type === 'seeking' || event.type === 'seeked') {
+                if (seekEvents.length < 32) seekEvents.push(receipt);
+                else seekEventsDropped++;
+              } else if (otherEvents.length < 8) otherEvents.push(receipt);
+              else otherEventsDropped++;
+              // Latched from begin(), whatever the test has learned of the goal yet (review 8, F1).
+              if (event.type === 'seeking') firstSeeking ??= receipt;
+              if (event.type === 'seeked' && firstSeeking && !firstSeekedAfterSeeking)
+                firstSeekedAfterSeeking = receipt;
               // A delivered event can already describe another seek; retain its raw state, without pairing it.
-              if (event.type === 'seeked' && goal && receipt.state.callbackWallMs >= goal.at && firstDeliveredSeeked === null)
+              if (
+                event.type === 'seeked' &&
+                goal &&
+                receipt.state.callbackWallMs >= goal.at &&
+                firstDeliveredSeeked === null
+              )
                 firstDeliveredSeeked = receipt;
             };
-            const nativeTypes = ['seeking', 'seeked', 'ratechange', 'waiting', 'playing'] as const;
-            for (const type of nativeTypes) video.addEventListener(type, recordNative, { passive: true });
             const stopUpdates = (globalThis as PageGlobals).drashti.engine.onMessage((message) => {
               if (!active || !armed) return;
-              const listenerWallMs = Date.now(), listenerMonoMs = performance.now();
-              const background: unknown = message.kind === 'snapshot'
-                ? message.state.layers.background
-                : message.ops.find((op) => op.path.length === 2 && op.path[0] === 'layers' && op.path[1] === 'background')?.value;
-              if (!background || typeof background !== 'object' || !('mediaId' in background) || background.mediaId !== observedMediaId || !('startedAt' in background) || typeof background.startedAt !== 'number' || !('seek' in background)) return;
+              const listenerWallMs = Date.now(),
+                listenerMonoMs = performance.now();
+              const background: unknown =
+                message.kind === 'snapshot'
+                  ? message.state.layers.background
+                  : message.ops.find(
+                      (op) => op.path.length === 2 && op.path[0] === 'layers' && op.path[1] === 'background',
+                    )?.value;
+              if (
+                !background ||
+                typeof background !== 'object' ||
+                !('mediaId' in background) ||
+                background.mediaId !== observedMediaId ||
+                !('startedAt' in background) ||
+                typeof background.startedAt !== 'number' ||
+                !('seek' in background)
+              )
+                return;
               const seek = background.seek;
-              if (!seek || typeof seek !== 'object' || !('at' in seek) || typeof seek.at !== 'number' || !('toMs' in seek) || typeof seek.toMs !== 'number') return;
-              const receipt: UpdateReceipt = { sequence: ++updateSequence, kind: message.kind, rev: message.rev, baseRev: message.kind === 'patch' ? message.baseRev : null, sentAt: message.sentAt, seekAt: seek.at, toMs: seek.toMs, startedAt: background.startedAt, listenerWallMs, listenerMonoMs, state: nativeState() };
+              if (
+                !seek ||
+                typeof seek !== 'object' ||
+                !('at' in seek) ||
+                typeof seek.at !== 'number' ||
+                !('toMs' in seek) ||
+                typeof seek.toMs !== 'number'
+              )
+                return;
+              const receipt: UpdateReceipt = {
+                sequence: ++updateSequence,
+                kind: message.kind,
+                rev: message.rev,
+                baseRev: message.kind === 'patch' ? message.baseRev : null,
+                sentAt: message.sentAt,
+                seekAt: seek.at,
+                toMs: seek.toMs,
+                startedAt: background.startedAt,
+                listenerWallMs,
+                listenerMonoMs,
+                state: nativeState(),
+              };
               latestUpdate = receipt;
+              noteRate(receipt.state.playbackRate);
               if (updates.length < 4) updates.push(receipt);
               else updatesDropped++;
             });
+            // Only once the engine listener is in place (review 8, F6): a failed install leaves no native listener.
+            for (const type of nativeTypes) video.addEventListener(type, recordNative, { passive: true });
             const matches = (frame: Frame, target: Goal) =>
               frame.sequence > baseline &&
               frame.callbackWallMs >= target.at &&
@@ -973,9 +1073,30 @@ test('a representative 1080p H.264 source: real interior 15 s buttons present th
                 seeking: video.seeking,
                 readyState: video.readyState,
               };
+              const previous = latest;
               latest = frame;
+              if (armed && frame.sequence > baseline) {
+                noteRate(frame.playbackRate);
+                if (firstJumpFrame === null) {
+                  if (previous && jumped(previous.mediaTime, frame)) firstJumpFrame = frame;
+                } else if (afterJump.length < 32)
+                  afterJump.push({
+                    mediaTime: frame.mediaTime,
+                    callbackMonoMs: frame.callbackMonoMs,
+                    playbackRate: frame.playbackRate,
+                  });
+              }
               const delivered = firstDeliveredSeeked;
-              if (armed && goal && delivered && firstPostSeeked === null && frame.sequence > baseline && frame.callbackMonoMs >= delivered.state.callbackMonoMs && frame.linked && frame.sameSource)
+              if (
+                armed &&
+                goal &&
+                delivered &&
+                firstPostSeeked === null &&
+                frame.sequence > baseline &&
+                frame.callbackMonoMs >= delivered.state.callbackMonoMs &&
+                frame.linked &&
+                frame.sameSource
+              )
                 firstPostSeeked = frame;
               if (armed && !first) {
                 if (!goal) {
@@ -994,22 +1115,61 @@ test('a representative 1080p H.264 source: real interior 15 s buttons present th
                 armed = true;
                 baseline = sequence;
                 baselinePresentedFrames = latest?.presentedFrames ?? null;
+                baselineMediaTime = latest?.mediaTime ?? null;
                 goal = null;
                 first = null;
                 dropped = 0;
                 ring.length = 0;
-                nativeEvents.length = 0;
+                seekEvents.length = 0;
+                otherEvents.length = 0;
                 updates.length = 0;
-                nativeSequence = 0; updateSequence = 0; nativeDropped = 0; updatesDropped = 0;
-                latestNative = null; latestUpdate = null; firstDeliveredSeeked = null; firstPostSeeked = null;
+                afterJump.length = 0;
+                for (const type of nativeTypes) eventCounts[type] = 0;
+                nativeSequence = 0;
+                updateSequence = 0;
+                seekEventsDropped = 0;
+                otherEventsDropped = 0;
+                updatesDropped = 0;
+                minRate = video.playbackRate;
+                maxRate = video.playbackRate;
+                latestNative = null;
+                latestUpdate = null;
+                firstSeeking = null;
+                firstSeekedAfterSeeking = null;
+                firstDeliveredSeeked = null;
+                firstPostSeeked = null;
+                firstJumpFrame = null;
+                replayedJumpSequence = null;
                 return baseline;
               },
               target: (next: Goal) => {
                 goal = next;
                 first = ring.find((frame) => matches(frame, next)) ?? null;
-                const delivered = nativeEvents.find((event) => event.type === 'seeked' && event.state.callbackWallMs >= next.at) ?? null;
+                const delivered =
+                  seekEvents.find(
+                    (event) => event.type === 'seeked' && event.state.callbackWallMs >= next.at,
+                  ) ?? null;
                 firstDeliveredSeeked = delivered;
-                firstPostSeeked = delivered ? ring.find((frame) => frame.sequence > baseline && frame.callbackMonoMs >= delivered.state.callbackMonoMs && frame.linked && frame.sameSource) ?? null : null;
+                firstPostSeeked = delivered
+                  ? (ring.find(
+                      (frame) =>
+                        frame.sequence > baseline &&
+                        frame.callbackMonoMs >= delivered.state.callbackMonoMs &&
+                        frame.linked &&
+                        frame.sameSource,
+                    ) ?? null)
+                  : null;
+                // The jump rule again over the frames kept before target() (review 8, F2): the live latch's frame when
+                // the jump landed before target(), null when it landed after.
+                replayedJumpSequence = null;
+                let previousMediaTime = dropped === 0 ? baselineMediaTime : null;
+                for (const frame of ring) {
+                  if (previousMediaTime !== null && jumped(previousMediaTime, frame)) {
+                    replayedJumpSequence = frame.sequence;
+                    break;
+                  }
+                  previousMediaTime = frame.mediaTime;
+                }
                 ring.length = 0;
               },
               read: () => ({
@@ -1032,22 +1192,59 @@ test('a representative 1080p H.264 source: real interior 15 s buttons present th
                 viewport: { width: innerWidth, height: innerHeight, ratio: devicePixelRatio },
                 rendered: { width: video.clientWidth, height: video.clientHeight },
                 phases: {
-                  updates, latestUpdate, nativeEvents, latestNative,
-                  nativeDropped, updatesDropped,
-                  partial: nativeDropped > 0 || updatesDropped > 0 || dropped > 0,
-                  firstUpdateForGoal: updates.find((update) => update.seekAt === goal?.at && update.toMs === goal?.toMs) ?? null,
-                  firstDeliveredSeeked, firstPostSeeked,
-                  limits: 'delivered event/current snapshot; first callback after recorded seeked regardless of offset; no historical event pairing or Main-entry time',
+                  // Never dropped, since begin() (review 8, F1).
+                  seekingCount: eventCounts.seeking,
+                  seekedCount: eventCounts.seeked,
+                  eventCounts,
+                  minRate,
+                  maxRate,
+                  firstSeeking,
+                  firstSeekedAfterSeeking,
+                  // Order-independent landing and the catch-up after it (F2, F3).
+                  firstJumpFrame,
+                  replayedJumpSequence,
+                  afterJump,
+                  // Delivery-anchored: the first callback after the test's own seeked listener (secondary).
+                  firstDeliveredSeeked,
+                  firstPostSeeked,
+                  firstUpdateForGoal:
+                    updates.find(
+                      (update) => goal !== null && update.seekAt === goal.at && update.toMs === goal.toMs,
+                    ) ?? null,
+                  updates,
+                  latestUpdate,
+                  seekEvents,
+                  otherEvents,
+                  latestNative,
+                  seekEventsDropped,
+                  otherEventsDropped,
+                  updatesDropped,
+                  partial:
+                    seekEventsDropped > 0 || otherEventsDropped > 0 || updatesDropped > 0 || dropped > 0,
+                  limits:
+                    'event receipts snapshot state at delivery; counts, rate range and first landmarks never dropped; jump frame = first >1 s mediaTime step; post-seeked frame follows the test listener; no Main-entry time',
                 },
               }),
               stop: () => {
                 active = false;
-                stopUpdates();
-                for (const type of nativeTypes) video.removeEventListener(type, recordNative);
-                video.cancelVideoFrameCallback(callback);
-                ring.length = 0;
-                nativeEvents.length = 0;
-                updates.length = 0;
+                // Each part is removed even if an earlier one throws (review 8, F6).
+                try {
+                  stopUpdates();
+                } finally {
+                  try {
+                    for (const type of nativeTypes) video.removeEventListener(type, recordNative);
+                  } finally {
+                    try {
+                      video.cancelVideoFrameCallback(callback);
+                    } finally {
+                      ring.length = 0;
+                      seekEvents.length = 0;
+                      otherEvents.length = 0;
+                      updates.length = 0;
+                      afterJump.length = 0;
+                    }
+                  }
+                }
               },
             };
           },
