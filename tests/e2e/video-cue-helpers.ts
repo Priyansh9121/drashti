@@ -14,6 +14,7 @@ import {
   setUpScreen,
   windowShowing,
 } from './helpers';
+import { P1_FILES, pEvidencePrint, pEvidenceWanted } from './p-evidence';
 import { audioPage, snapshot } from './time-bar-helpers';
 import { makeTestVideo } from './test-media';
 
@@ -85,10 +86,29 @@ export async function cueReady(win: Page) {
       )
       .toBe(true);
   } catch (error) {
+    // P_EVIDENCE_V1 (P1, video-cue-cost:222): the cue as last read, as values (its readiness attachment is not read).
+    if (pEvidenceWanted(P1_FILES)) pEvidencePrint('P1', { kind: 'cue-ready', ...cueFacts(last) });
     await test.info().attach('s5-cue-readiness.json', {
       body: Buffer.from(JSON.stringify(last)),
       contentType: 'application/json',
     });
     throw error;
   }
+}
+
+/**
+ * A cue as values for P_EVIDENCE_V1 (P1): whether there is one, its error's first words, how many pages it needs and
+ * how many acknowledged, the ones that had not (as `picture:<n>` or `sound:<n>`, at most 8), and whether it is a
+ * playlist's own crossfade.
+ */
+export function cueFacts(cue: Awaited<ReturnType<typeof snapshot>>['videoCue']): Record<string, unknown> {
+  if (!cue) return { present: false };
+  return {
+    present: true,
+    error: cue.error ? cue.error.slice(0, 120) : null,
+    required: cue.required.length,
+    ready: cue.ready.length,
+    missing: cue.required.filter((id) => !cue.ready.includes(id)).slice(0, 8),
+    automatic: cue.automatic ? { durationMs: cue.automatic.durationMs } : null,
+  };
 }

@@ -105,3 +105,22 @@ export function pHostLine(group: string, fullRunFiles?: readonly string[]): void
     // Evidence only: nothing reaches the test.
   }
 }
+
+/**
+ * One P_EVIDENCE_V1 line of values for `group`, with the attempt, under 2 KB (only its size if it would be longer);
+ * every step caught, so it never throws into the test. The caller asks pEvidenceWanted first.
+ */
+export function pEvidencePrint(group: string, values: Record<string, unknown>): void {
+  try {
+    const head = { group, attempt: test.info().retry };
+    let line = `P_EVIDENCE_V1 ${JSON.stringify({ ...head, ...values })}`;
+    const bytes = Buffer.byteLength(line, 'utf8');
+    if (bytes >= 2000) line = `P_EVIDENCE_V1 ${JSON.stringify({ ...head, incomplete: true, bytes })}`;
+    console.log(line);
+  } catch {
+    // Evidence only: nothing reaches the test.
+  }
+}
+
+/** Group 1's own file (video-cue-cost:222, S5): cueReady() in video-cue-helpers.ts is shared with other files. */
+export const P1_FILES = ['tests/e2e/video-cue-cost.spec.ts'];
