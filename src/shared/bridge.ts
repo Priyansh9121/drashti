@@ -113,7 +113,13 @@ import type { DisplayCopyBlob, PictureAssetKind, SharpenJobView } from './pictur
 import type { BackupSchedule, BackupsResult, PickFolderResult, ScheduledBackupsView } from './backups';
 import type { EventAddressPatch, EventsOutResult, EventsOutView } from './events-out';
 import type { DropFolderResult, DropFolderView } from './drop-folder';
-import type { SabhaFlowChoice, SabhaFlowNowResult, SabhaFlowSnapshot } from './sabha-flow';
+import type {
+  SabhaFlowChoice,
+  SabhaFlowEdit,
+  SabhaFlowEditResult,
+  SabhaFlowNowResult,
+  SabhaFlowSnapshot,
+} from './sabha-flow';
 import type {
   OpeningChoice,
   OpeningEnd,
@@ -396,6 +402,11 @@ export interface DrashtiBridge {
     remove(): Promise<null>;
     /** Mark Now: an index into the flow's items, or null (refused for a flow that is no longer the current one). */
     setNow(flowId: string, now: number | null): Promise<SabhaFlowNowResult>;
+    /**
+     * A change to the list (alpha.27, flowedit10): an item edited, removed or added (refused for a flow replaced since,
+     * or a list changed since); Pro Mode's. The PDF never changes.
+     */
+    edit(flowId: string, edit: SabhaFlowEdit): Promise<SabhaFlowEditResult>;
     /** A page (from 0) as a PNG, or null. */
     page(flowId: string, page: number): Promise<Uint8Array | null>;
     onChanged(listener: (snapshot: SabhaFlowSnapshot) => void): () => void;

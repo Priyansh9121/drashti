@@ -5444,6 +5444,11 @@ function start(): void {
     await flowLoaded;
     return flowStore.setNow(flowId, now);
   });
+  handle(IPC.flow.edit, async (e, flowId, edit) => {
+    if (!fromOperator(e)) return notFlowOperator;
+    await flowLoaded;
+    return flowStore.edit(flowId, edit);
+  });
   handle(IPC.flow.page, async (e, flowId, page) => {
     if (!fromOperator(e)) return null;
     await flowLoaded;

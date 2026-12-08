@@ -355,6 +355,8 @@ export const SIMPLE_MODE_LOCKED: readonly InvokeChannel[] = [
   IPC.flow.choose,
   IPC.flow.remove,
   IPC.flow.setNow,
+  // A change to the Sabha flow's list (alpha.27, flowedit10): Pro Mode's, as choosing its PDF is.
+  IPC.flow.edit,
 ];
 
 /** What an id names among the playlists (Session 56), as the lock reads it: a template is Pro Mode's. */

@@ -186,6 +186,7 @@ const bridge: DrashtiBridge = {
     choose: (file) => invoke(IPC.flow.choose, file),
     remove: () => invoke(IPC.flow.remove),
     setNow: (flowId, now) => invoke(IPC.flow.setNow, flowId, now),
+    edit: (flowId, edit) => invoke(IPC.flow.edit, flowId, edit),
     page: (flowId, page) => invoke(IPC.flow.page, flowId, page),
     onChanged: (listener) => on(IPC.flow.changed, listener),
   },

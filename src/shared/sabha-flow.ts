@@ -16,6 +16,7 @@ import { z } from 'zod';
  *   flow:remove                   -> null                          remove()
  *   flow:set-now [flowId, now]    -> SabhaFlowNowResult            setNow(flowId, now)  (refused for a stale flowId)
  *   flow:page    [flowId, page]   -> Uint8Array | null             page(flowId, page)   (a PNG of the page, from 0)
+ *   flow:edit    [flowId, edit]   -> SabhaFlowEditResult           edit(flowId, edit)   (an item edited, removed, added)
  *   flow:changed (main -> operator) SabhaFlowSnapshot              onChanged(listener)
  * The pages are drawn once, when the PDF is chosen, by the app's own PDF page path (the hidden pictures window's
  * pdf.js), on white at their own shape, and kept beside Drashti's copy. The paired phone gets the same
@@ -68,6 +69,11 @@ export interface SabhaFlow {
    * of it was read: say so ("This PDF has more text than a running order holds"), not that it has no numbered items.
    */
   tooMuchText?: true;
+  /**
+   * How many changes the operator has made to the list (alpha.27, flowedit10: an item edited, removed or added; never
+   * the PDF): none, the list as read. `items` is always the list as it stands, edited or not.
+   */
+  edits?: number;
 }
 
 /**
@@ -106,6 +112,21 @@ export type SabhaFlowChoice = { ok: true; flow: SabhaFlow } | { ok: false; messa
 
 /** Marking Now (flow:set-now): the new state, or why not (a stale `flowId`, an index outside the items). */
 export type SabhaFlowNowResult = { ok: true; state: SabhaFlowState } | { ok: false; message: string };
+
+/**
+ * A change to the list (alpha.27, flowedit10; the owner: "i can edit, remove or add new stuff in the list (not in pdf
+ * off course)"), the PDF and its page view staying as they are. `at`: the item's index; for 'add', where the new item
+ * goes (0 to the list's length: before the item now there, or at the end). `was`: the item as the window showed it,
+ * so a change asked of a list that has changed since is refused, never made to another item. `now` (an Undo putting
+ * back the item that was Now): Now goes back to it, if Now has not moved since it was removed.
+ */
+export type SabhaFlowEdit =
+  | { kind: 'edit'; at: number; was: SabhaFlowItem; item: SabhaFlowItem }
+  | { kind: 'remove'; at: number; was: SabhaFlowItem }
+  | { kind: 'add'; at: number; item: SabhaFlowItem; now?: true };
+
+/** A change to the list (flow:edit): the flow and Now as they now stand, or why not. */
+export type SabhaFlowEditResult = { ok: true; snapshot: SabhaFlowSnapshot } | { ok: false; message: string };
 
 /** Limits on what a flow may hold (the reader keeps within them; the stored copy and the phone's data are checked). */
 export const SABHA_FLOW_LIMITS = {
@@ -147,7 +168,35 @@ export const sabhaFlowSchema: z.ZodType<SabhaFlow> = z.object({
   pageCount: z.number().int().min(0).max(100000),
   drawnPages: z.number().int().min(0).max(SABHA_FLOW_LIMITS.maxPages),
   ...readingShape,
+  edits: z.number().int().min(1).max(Number.MAX_SAFE_INTEGER).optional(),
 });
+
+const indexSchema = z.number().int().min(0).max(SABHA_FLOW_LIMITS.maxItems);
+/** An item as the operator writes it: a number that says something, and its cells. */
+const editedItemSchema = z.object({
+  no: z
+    .string()
+    .min(1)
+    .max(16)
+    .refine((no) => no.trim() !== ''),
+  cells: z.array(text).max(SABHA_FLOW_LIMITS.maxColumns),
+});
+
+/** A change to the list, as Main checks it (flow:edit). */
+export const sabhaFlowEditSchema: z.ZodType<SabhaFlowEdit> = z.discriminatedUnion('kind', [
+  z.object({ kind: z.literal('edit'), at: indexSchema, was: sabhaFlowItemSchema, item: editedItemSchema }),
+  z.object({ kind: z.literal('remove'), at: indexSchema, was: sabhaFlowItemSchema }),
+  z.object({
+    kind: z.literal('add'),
+    at: indexSchema,
+    item: editedItemSchema,
+    now: z.literal(true).optional(),
+  }),
+]);
+
+/** Whether two items say the same: their number and every cell. */
+export const sameItem = (a: SabhaFlowItem, b: SabhaFlowItem): boolean =>
+  a.no === b.no && a.cells.length === b.cells.length && a.cells.every((c, i) => c === b.cells[i]);
 
 export const sabhaFlowStateSchema: z.ZodType<SabhaFlowState> = z.object({
   flowId: z.string().regex(/^[A-Za-z0-9-]{8,64}$/u),

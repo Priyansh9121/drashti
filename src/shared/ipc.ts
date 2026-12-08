@@ -57,7 +57,13 @@ import type { WallpaperFiles, WallpaperResult, WallpapersView, WhenEnds } from '
 import type { BackupSchedule, BackupsResult, PickFolderResult, ScheduledBackupsView } from './backups';
 import type { EventAddressPatch, EventsOutResult, EventsOutView } from './events-out';
 import type { DropFolderResult, DropFolderView } from './drop-folder';
-import type { SabhaFlowChoice, SabhaFlowNowResult, SabhaFlowSnapshot } from './sabha-flow';
+import type {
+  SabhaFlowChoice,
+  SabhaFlowEdit,
+  SabhaFlowEditResult,
+  SabhaFlowNowResult,
+  SabhaFlowSnapshot,
+} from './sabha-flow';
 import type {
   OpeningChoice,
   OpeningEnd,
@@ -406,6 +412,8 @@ export const IPC = {
     choose: 'flow:choose',
     remove: 'flow:remove',
     setNow: 'flow:set-now',
+    /** A change to the list (alpha.27, flowedit10): an item edited, removed or added; never the PDF. */
+    edit: 'flow:edit',
     /** A page's PNG, as drawn when the PDF was chosen. */
     page: 'flow:page',
     /** main -> operator: the flow or Now changed. */
@@ -1714,6 +1722,7 @@ export interface InvokeContract {
   [IPC.flow.remove]: { args: []; result: null };
   [IPC.flow.setNow]: { args: [flowId: string, now: number | null]; result: SabhaFlowNowResult };
   [IPC.flow.page]: { args: [flowId: string, page: number]; result: Uint8Array | null };
+  [IPC.flow.edit]: { args: [flowId: string, edit: SabhaFlowEdit]; result: SabhaFlowEditResult };
   [IPC.drop.view]: { args: []; result: DropFolderView };
   [IPC.drop.pickFolder]: { args: []; result: DropFolderResult | null };
   [IPC.drop.setOn]: { args: [on: boolean]; result: DropFolderResult };
