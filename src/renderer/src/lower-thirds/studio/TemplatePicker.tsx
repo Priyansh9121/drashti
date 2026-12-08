@@ -124,12 +124,17 @@ const TemplateTile = memo(function TemplateTile({
           onChoose(template);
         }}
       >
+        {/* Its picture never takes the pointer: pressed and let go on, the tile's button is what is pressed, so a
+            click is never lost when the picture is made anew under the pointer (its preview starting or stopping
+            as the pointer comes or goes, between the press and the letting go on a slow computer: rc1's Windows
+            CI run, where the picker stayed open). */}
         <StudioPreview
           key={active ? 'play' : 'still'}
           input={template.input}
           play={0}
           backdrop={TILE_BACKDROP}
           thumbnail={active ? 'play' : 'still'}
+          className="pointer-events-none"
         />
       </button>
       <div className="flex min-w-0 items-center gap-1 py-1 pr-1 pl-3">

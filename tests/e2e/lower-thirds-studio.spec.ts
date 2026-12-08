@@ -328,6 +328,51 @@ test('the template picker plays one preview, finds templates by their words and 
   await app.close();
 });
 
+/*
+ * rc1's full native run (48043492249, Windows): a template clicked, the picker stayed open (lower-thirds-templates:104,
+ * lower-thirds-studio:838). A tile's preview starts playing when the pointer comes onto it, as a new picture in the
+ * tile's place; on a slow computer that new picture can arrive between the press and the letting go, and the press,
+ * made on a picture no longer there, was never a click. The same as a pointer straying off the tile and back while
+ * held, which this does on purpose (each time its preview stops and plays again: a new picture each time).
+ */
+test('a template pressed and let go on is chosen, its picker closing, even when its preview changes under the pointer meanwhile', async () => {
+  const { app, win } = await start();
+  const studio = await openStudio(app, win);
+  await sizeStudio(app, studio, CI_WINDOW);
+  const picker = studio.getByRole('dialog', { name: 'Lower third templates' });
+  const template = LOWER_THIRD_TEMPLATES.find((t) => t.id === 'news-band');
+  if (!template) throw new Error('No News band template');
+  await studio.getByTestId('studio-templates').click();
+  const tile = picker.getByRole('button', { name: template.name, exact: true });
+  const preview = tile.locator('[data-template-preview]');
+  const title = await picker.getByRole('heading', { name: 'Lower third templates' }).boundingBox();
+  const box = await tile.boundingBox();
+  if (!title || !box) throw new Error('No picker title or tile to point at');
+  const away = { x: title.x + 4, y: title.y + title.height / 2 };
+  const on = { x: box.x + box.width / 2, y: box.y + box.height / 2 };
+  await studio.mouse.move(away.x, away.y);
+  await studio.mouse.move(on.x, on.y);
+  await expect(preview).toHaveAttribute('data-preview-playing', 'true');
+  // The picture pressed on, marked: it goes as the pointer strays off.
+  await preview.evaluate((el) => {
+    (el as HTMLElement).dataset['pressedOn'] = '';
+  });
+  await studio.mouse.down();
+  await studio.mouse.move(away.x, away.y);
+  await expect(tile.locator('[data-pressed-on]')).toHaveCount(0);
+  await studio.mouse.move(on.x, on.y);
+  await expect(preview).toHaveAttribute('data-preview-playing', 'true');
+  await studio.mouse.up();
+  await expect(picker).toHaveCount(0);
+  // Chosen: its words in the studio and its look in the preview.
+  await expect(studio.getByTestId('lower-third-line').first()).toHaveValue(template.input.lines[0] ?? '');
+  await expect(studio.getByTestId('lower-third-preview').getByTestId('lower-third-layer')).toHaveAttribute(
+    'data-lt-style',
+    template.input.look.style ?? 'box',
+  );
+  await app.close();
+});
+
 test('one search box where an animation is chosen: it finds the ways in and out together by plain words, its quick words put their word in the box, Esc empties it, nothing found has a way back, the keyboard goes from the box into the lists; Templates has the same one box, its filters folded into words; all at CI’s 1024 × 645', async () => {
   test.setTimeout(150_000);
   const { app, win } = await start();
