@@ -1320,7 +1320,11 @@ function pEvidenceLine(group: string, values: Record<string, unknown>): void {
  * P9 (deck-show:508, "Target crashed" at its video's poll): which page crashed and how its process ended, as
  * Drashti's own log says it (`Watchdog: <window> crashed (<reason>, <exit>)`, `A <type> process stopped (<reason>,
  * code <n>)`) and Playwright's crash event for the page. Each fact [role, source, reason, exit, ms since observed],
- * the first eight; clickMs is the click's engine time from then.
+ * the first twelve; clickMs is the click's engine time from then. rc1's full native #1 (Mac p1) read the output's
+ * process ended "killed, exit code 2" about 13.3 s after the click, both attempts: Chromium's code for a renderer
+ * Drashti stops itself (exit-code.ts), as its watchdog restarts a hung window. So the watchdog's other lines for a
+ * window are facts too (source `watchdog-<kind>`: unresponsive, responsive, hung with its reason, restarted, reloaded),
+ * and `stack` keeps the start of the first hung window's JavaScript as the watchdog asked it.
  */
 function observeP9(app: ElectronApplication): { click(at: number): void; finish(): void } {
   const started = Date.now();
@@ -1328,6 +1332,7 @@ function observeP9(app: ElectronApplication): { click(at: number): void; finish(
   const facts: (string | number | null)[][] = [];
   let total = 0;
   let errors = 0;
+  let stack: string | null = null;
   const reasons = [
     'clean-exit',
     'abnormal-exit',
@@ -1347,12 +1352,12 @@ function observeP9(app: ElectronApplication): { click(at: number): void; finish(
         'other');
   const note = (role: string, source: string, reason: string | null, exit: string | null) => {
     total++;
-    if (facts.length < 8) facts.push([role, source, reason, exit, Date.now() - started]);
+    if (facts.length < 12) facts.push([role, source, reason, exit, Date.now() - started]);
   };
   const onConsole = (message: { text(): string }) => {
     try {
-      const text = message.text();
-      if (text.length > 4096) return;
+      // A hung window's line carries its JavaScript and can be long: read up to 4096 characters of any line.
+      const text = message.text().slice(0, 4096);
       const window = /Watchdog: (.+?) crashed \(([^,()]+)(?:, ([^()]*))?\)/u.exec(text);
       if (window) {
         const name = window[1] ?? '';
@@ -1365,6 +1370,24 @@ function observeP9(app: ElectronApplication): { click(at: number): void; finish(
                 ? 'output'
                 : 'other';
         note(role, 'watchdog', reasonOf(window[2]), exitOf(window[3]));
+        return;
+      }
+      const kind =
+        /Watchdog: (.+?) (unresponsive|responsive|hung|restarted|reloaded)(?: \(([^()]*)\))?(?:; its JavaScript: ([\s\S]*))?/u.exec(
+          text,
+        );
+      if (kind) {
+        const name = kind[1] ?? '';
+        const role =
+          name === 'operator'
+            ? 'operator'
+            : name === 'audio player'
+              ? 'audio'
+              : name.startsWith('output "')
+                ? 'output'
+                : 'other';
+        note(role, `watchdog-${kind[2] ?? ''}`, kind[3]?.slice(0, 60) ?? null, null);
+        if (kind[2] === 'hung' && stack === null && kind[4] !== undefined) stack = kind[4].slice(0, 400);
         return;
       }
       const child = /A (\w+) process stopped \(([^,()]+), code (-?\d+)\)/u.exec(text);
@@ -1426,7 +1449,7 @@ function observeP9(app: ElectronApplication): { click(at: number): void; finish(
       } catch {
         errors++;
       }
-      pEvidenceLine('P9', { clickMs, facts, total, pages: pages.size, errors });
+      pEvidenceLine('P9', { clickMs, facts, total, pages: pages.size, stack, errors });
     },
   };
 }
