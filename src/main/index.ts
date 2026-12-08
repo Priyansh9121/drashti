@@ -158,7 +158,7 @@ import type { WallpaperService } from './wallpapers/wallpaper-service';
 import { calendarIdSchema } from '../shared/calendar';
 import { AudioPlaylistRepo } from './db/audio-playlists';
 import { LowerThirdRepo } from './db/lower-thirds';
-import { handleStudio, LowerThirdsStudio } from './lower-thirds/studio-window';
+import { handleStudio, LowerThirdsStudio, studioLetsSimpleMode } from './lower-thirds/studio-window';
 import { hallScreenOf, livePictureOf, StudioLive } from './lower-thirds/studio-live';
 import { LiveCopy, liveCopyContext, stoppedHallHere, unseenInCopy, WAITING } from './lower-thirds/live-copy';
 import { createLiveCopyWindow } from './lower-thirds/live-copy-window';
@@ -173,7 +173,7 @@ import { UpdateService } from './update/update-service';
 import { electronUpdateFetch } from './update/electron-fetch';
 import { defaultInstaller } from './update/installer';
 import { UPDATE_BASE } from '../shared/updates';
-import { lowerThirdInputSchema } from '../shared/lower-thirds';
+import { lowerThirdInputSchema, STUDIO_CLOSED_SIMPLE, STUDIO_KEPT_SIMPLE } from '../shared/lower-thirds';
 import {
   type MidiLearnable,
   type MidiSeen,
@@ -5095,8 +5095,11 @@ function start(): void {
   let mode: OperatorMode = 'pro';
   let rebuildMenu: () => void = () => undefined;
   // The Lower Thirds studio closes in Simple Mode (Session 55, Part 16): set once it is made, below. (The slide
-  // editor's window stays: Simple Mode edits the slides of what its playlists hold since Session 56.)
-  let closeStudio: () => void = () => undefined;
+  // editor's window stays: Simple Mode edits the slides of what its playlists hold since Session 56.) Switched by the
+  // operator window or the menu, its page asks first with changes not saved (letSimpleMode, review 10); put in
+  // Simple Mode by the access, it closes at once (closeStudio: whether one was open).
+  let closeStudio: () => boolean = () => false;
+  let letSimpleMode: () => Promise<boolean> = () => Promise.resolve(true);
   let cancelSourceEdits: () => void = () => undefined;
   let drainSourceEdits: () => Promise<void> = () => Promise.resolve();
   let cancelPdfCopies: () => void = () => undefined;
@@ -5156,7 +5159,7 @@ function start(): void {
       if (next === 'simple') {
         revokeCameraSetup();
         cameras.cancelPairings();
-        closeStudio();
+        if (closeStudio()) sendToOperator(IPC.app.notice, { text: STUDIO_CLOSED_SIMPLE });
         closeStagePreview();
       }
       sendToOperator(IPC.app.modeChanged, { mode: next });
@@ -5241,14 +5244,24 @@ function start(): void {
       return { ok: false as const, message: 'Only the operator window can choose Simple Mode’s tools.' };
     return simpleFeatures.set(feature, on);
   });
-  handle(IPC.app.setMode, (e, wanted): ModeResult => {
+  handle(IPC.app.setMode, async (e, wanted): Promise<ModeResult> => {
     if (!fromOperator(e) || !isOperatorMode(wanted))
       return { ok: false, message: 'Only the operator window can switch the mode.' };
+    // The Lower Thirds studio first: kept open (its changes not saved), Pro Mode stays (its line says so).
+    if (wanted === 'simple' && mode === 'pro' && !(await letSimpleMode()))
+      return { ok: false, message: STUDIO_KEPT_SIMPLE };
     return modes.request(wanted);
   });
   const switchMode = () => {
-    // Either way at once (nothing to type since Session 55, Part 18); Pro Mode never with Simple access.
-    modes.menuSwitch();
+    // Either way at once (nothing to type since Session 55, Part 18); Pro Mode never with Simple access. To Simple
+    // Mode, the Lower Thirds studio first (as the operator window's switch).
+    if (mode !== 'pro') {
+      modes.menuSwitch();
+      return;
+    }
+    void letSimpleMode().then((go) => {
+      if (go && mode === 'pro') modes.menuSwitch();
+    });
   };
 
   // The operator's library list refreshes at most every 2 s during an import, and at once afterwards.
@@ -7800,9 +7813,11 @@ function start(): void {
       log.info(line);
     },
   });
-  closeStudio = () => {
-    studio.close();
-  };
+  closeStudio = () => studio.close();
+  letSimpleMode = () =>
+    studioLetsSimpleMode(studio, (text) => {
+      sendToOperator(IPC.app.notice, { text });
+    });
   stops.add('Lower Thirds studio', () => {
     studio.close();
     // Closing the studio stops Live, which closes its copy; said again here, so nothing keeps the quit waiting.

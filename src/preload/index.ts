@@ -803,16 +803,17 @@ const bridge: DrashtiBridge = {
     remove: (ids) => invoke(IPC.lowerThirds.remove, ids),
     restore: (ids) => invoke(IPC.lowerThirds.restore, ids),
     studio: (open) => invoke(IPC.lowerThirds.studio, open),
-    closeStudio: () => invoke(IPC.lowerThirds.closeStudio),
+    closeStudio: (why) => invoke(IPC.lowerThirds.closeStudio, why),
     show: (id) => invoke(IPC.lowerThirds.show, id),
     hide: () => invoke(IPC.lowerThirds.hide),
     onEdit: (listener) => on(IPC.lowerThirds.edit, listener),
     dirty: (dirty) => invoke(IPC.lowerThirds.dirty, dirty),
     close: () => invoke(IPC.lowerThirds.close),
     onAskClose: (listener) =>
-      on(IPC.lowerThirds.askClose, () => {
-        listener();
+      on(IPC.lowerThirds.askClose, (why) => {
+        listener(why === 'practice' || why === 'simple' ? why : null);
       }),
+    keepOpen: () => invoke(IPC.lowerThirds.keepOpen),
     watchLive: (on) => invoke(IPC.lowerThirds.watchLive, on),
     onLive: (listener) => on(IPC.lowerThirds.live, listener),
   },

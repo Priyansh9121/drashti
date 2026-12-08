@@ -22,15 +22,20 @@ import { StudioPreview } from './StudioPreview';
 import { AnimationTab, BackgroundTab, StyleTab, TimingTab, WordsTab } from './StudioTabs';
 import { TemplatePicker } from './TemplatePicker';
 import {
+  askedToClose,
+  askWords,
   choose,
   connectStudio,
   isDirty,
+  keepEditing,
   makeNew,
   playAgain,
   remove,
   save,
+  saveThenGo,
   showOrHide,
   type StudioTab,
+  throwAway,
   undoDelete,
   useStudio,
 } from './studio-store';
@@ -53,7 +58,8 @@ const TABS: readonly { id: StudioTab; name: string }[] = [
 
 /**
  * Closing the window with changes not saved: the main process keeps it open and says so (it knows from here whether
- * there are any), and this asks first; answered, the window closes.
+ * there are any), and this asks first; answered, the window closes. The operator window closing it for the practice
+ * show or Simple Mode asks the same way, saying why (review 10).
  */
 function useCloseGuard(): void {
   const dirty = useStudio((s) => isDirty(s));
@@ -62,14 +68,8 @@ function useCloseGuard(): void {
   }, [dirty]);
   useEffect(
     () =>
-      window.drashti.lowerThirds.onAskClose(() => {
-        useStudio.setState({
-          asking: {
-            then: () => {
-              void window.drashti.lowerThirds.close();
-            },
-          },
-        });
+      window.drashti.lowerThirds.onAskClose((why) => {
+        askedToClose(why);
       }),
     [],
   );
@@ -388,21 +388,10 @@ export function StudioApp() {
               : `You changed ${String(Math.max(1, settingsChanged(saved, draft)))} setting${settingsChanged(saved, draft) === 1 ? '' : 's'}.`
           }
           {...(up ? { live: 'Saving changes it at once on the screens.' } : {})}
-          onKeepEditing={() => {
-            useStudio.setState({ asking: null });
-          }}
-          onSave={() => {
-            const then = asking.then;
-            useStudio.setState({ asking: null });
-            void save().then((kept) => {
-              if (kept) then();
-            });
-          }}
-          onThrowAway={() => {
-            const then = asking.then;
-            useStudio.setState({ asking: null });
-            then();
-          }}
+          {...askWords(asking.why)}
+          onKeepEditing={keepEditing}
+          onSave={saveThenGo}
+          onThrowAway={throwAway}
           saving={saving}
         />
       )}

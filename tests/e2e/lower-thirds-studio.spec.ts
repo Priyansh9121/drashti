@@ -7,7 +7,13 @@ import { MOTION_NAMES, STYLE_NAMES } from '../../src/shared/lower-third-styles';
 import type { LowerThirdTemplate } from '../../src/shared/lower-third-templates';
 import { BEST_LOWER_THIRD_TEMPLATES, LOWER_THIRD_TEMPLATES } from '../../src/shared/lower-third-templates';
 import type { LowerThird, LowerThirdInput } from '../../src/shared/lower-thirds';
-import { DEFAULT_LOWER_THIRD_LOOK } from '../../src/shared/lower-thirds';
+import {
+  DEFAULT_LOWER_THIRD_LOOK,
+  STUDIO_CLOSED_PRACTICE,
+  STUDIO_CLOSED_SIMPLE,
+  STUDIO_KEPT_PRACTICE,
+  STUDIO_KEPT_SIMPLE,
+} from '../../src/shared/lower-thirds';
 import { expectNoSeriousA11yIssues } from './a11y';
 import { isExpectedStudioDiscardClose } from './expected-studio-close';
 import { expectFits } from './fit';
@@ -1018,4 +1024,83 @@ test('the studio at CI’s 1024 × 645 and at 1280 × 720: the preview, every ta
     main.off('exit', mainExited);
   }
   await app.close();
+});
+
+test('review 10: an open studio with changes not saved asks before the practice show or Simple Mode closes it (Stop practising or Throw them away; Stay in Pro Mode or Save changes), and one line says why', async () => {
+  test.setTimeout(180_000);
+  const { app, win } = await start();
+  try {
+    await win.evaluate(async () => {
+      const d = (globalThis as PageGlobals).drashti;
+      const words = await d.library.newFromWords('Placeholder practice words', 'Placeholder line');
+      if (!words.ok) throw new Error(words.message);
+      const list = await d.playlists.create('Placeholder studio practice', null, false);
+      if (!list.ok) throw new Error(list.message);
+      const added = await d.playlists.addItems(list.ids[0] ?? '', null, [
+        { kind: 'presentation', presentationId: words.id },
+      ]);
+      if (!added.ok) throw new Error(added.message);
+    });
+    await win.getByTestId('playlist-node').filter({ hasText: 'Placeholder studio practice' }).click();
+    await expect(win.getByTestId('open-playlist').getByTestId('playlist-item')).toHaveCount(1);
+    const practise = async () => {
+      await win.getByTestId('open-playlist').getByRole('button', { name: 'Playlist actions' }).click();
+      await win.getByRole('menuitem', { name: 'Practise this playlist' }).click();
+    };
+    const notice = win.getByTestId('notice-area');
+    const typed = async (studio: Page, words: string) => {
+      await studio.getByTestId('lower-third-line').first().fill(words);
+    };
+
+    // Practice with changes not saved: the studio asks, saying why; Stop practising keeps it, and practice stops.
+    let studio = await openStudio(app, win);
+    await typed(studio, 'Placeholder unsaved name');
+    await practise();
+    const ask = studio.getByTestId('keep-changes');
+    await expect(ask).toBeVisible();
+    await expect(ask).toContainText('The practice show is starting');
+    await expectNoSeriousA11yIssues(studio, 'the studio asking as the practice show begins');
+    await ask.getByRole('button', { name: 'Stop practising' }).click();
+    await expect(ask).toHaveCount(0);
+    await expect(win.getByTestId('practice-banner')).toHaveCount(0);
+    await expect(notice).toContainText(STUDIO_KEPT_PRACTICE);
+    expect(app.windows().some(isStudio)).toBe(true);
+    await expect(studio.getByTestId('lower-third-line').first()).toHaveValue('Placeholder unsaved name');
+
+    // Again, Throw them away: the studio closes, the practice show goes on, and one line says why.
+    await practise();
+    await expect(ask).toBeVisible();
+    await ask.getByRole('button', { name: 'Throw them away' }).click({ noWaitAfter: true });
+    await expect.poll(() => app.windows().some(isStudio)).toBe(false);
+    await expect(win.getByTestId('practice-banner')).toBeVisible();
+    await expect(notice).toContainText(STUDIO_CLOSED_PRACTICE);
+    await win.getByTestId('practice-banner').getByRole('button', { name: 'Stop practising' }).click();
+    await expect(win.getByTestId('practice-banner')).toHaveCount(0);
+
+    // Simple Mode with changes not saved: Stay in Pro Mode keeps the studio and Pro Mode.
+    studio = await openStudio(app, win);
+    await typed(studio, 'Placeholder kept name');
+    const toSimple = () => win.evaluate(() => (globalThis as PageGlobals).drashti.app.setMode('simple'));
+    const staying = toSimple();
+    await expect(ask).toBeVisible();
+    await expect(ask).toContainText('Simple Mode is starting');
+    await ask.getByRole('button', { name: 'Stay in Pro Mode' }).click();
+    expect(await staying).toEqual({ ok: false, message: STUDIO_KEPT_SIMPLE });
+    await expect(notice).toContainText(STUDIO_KEPT_SIMPLE);
+    await expect(win.getByTestId('simple-mode')).toHaveCount(0);
+    expect(app.windows().some(isStudio)).toBe(true);
+
+    // Again, Save changes: saved, the studio closes, Simple Mode, and one line says why.
+    const going = toSimple();
+    await expect(ask).toBeVisible();
+    await ask.getByRole('button', { name: 'Save changes' }).click({ noWaitAfter: true });
+    expect(await going).toMatchObject({ ok: true, mode: 'simple' });
+    await expect.poll(() => app.windows().some(isStudio)).toBe(false);
+    await expect(win.getByTestId('simple-mode')).toBeVisible();
+    await expect(notice).toContainText(STUDIO_CLOSED_SIMPLE);
+    const saved = await win.evaluate(() => (globalThis as PageGlobals).drashti.lowerThirds.list());
+    expect(saved.map((lt) => lt.lines[0])).toContain('Placeholder kept name');
+  } finally {
+    await app.close();
+  }
 });
