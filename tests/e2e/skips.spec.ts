@@ -1524,9 +1524,10 @@ test('a representative 1080p H.264 source: real interior 15 s buttons present th
     // Passive, never a verdict (triage 8 (b), next evidence 3; the lead's yes, 8 Dec 2026): once the original pair
     // above has passed, the same case's Back then Forward as a second observed pair, which separates a jump's
     // direction from its order (the original pair is Forward then Back). No expect and no verdict: it clicks, waits
-    // for conditions within its own bounds, reads the same observers and prints one SEEK15_NATIVE line a jump. It
-    // runs only while 75 s of the case's 180 s are left, so the cleanup's time is untouched; anything failing in it is
-    // printed, never thrown.
+    // for conditions within its own bounds, reads the same observers and prints one SEEK15_NATIVE line a jump. Every
+    // wait ends by pairDeadline, 30 s before the case's 180 s (its cleanup took under 8 s in full native #1, where a
+    // fixed 75 s guard skipped the pair in every part with 52-73 s left); it starts only with 15 s of that, a jump only
+    // with 5 s. Anything failing in it is printed, never thrown.
     const pairHead = {
       kind: 'representative-1080p-pair2',
       profile: 'h264-1080p30',
@@ -1535,11 +1536,14 @@ test('a representative 1080p H.264 source: real interior 15 s buttons present th
     const pairRoles = ['LIVE', 'Main Hall', 'Overflow'];
     const message = (error: unknown) =>
       (error instanceof Error ? error.message : String(error)).slice(0, 2048);
+    const pairDeadline = caseDeadline - 30_000;
+    // A wait's own cap, never past pairDeadline (at least 1 ms, as Playwright takes no 0 for a bound).
+    const within = (capMs: number) => Math.max(1, Math.min(capMs, pairDeadline - performance.now()));
     try {
-      const left = caseDeadline - performance.now();
-      if (left < 75_000) {
+      const left = pairDeadline - performance.now();
+      if (left < 15_000) {
         console.log(
-          `SEEK15_NATIVE ${JSON.stringify({ ...pairHead, skipped: 'under 75 s left', leftMs: Math.round(left) })}`,
+          `SEEK15_NATIVE ${JSON.stringify({ ...pairHead, skipped: 'under 15 s before its deadline', leftMs: Math.round(left) })}`,
         );
       } else {
         // The original Back's catch-up ends first: each picture back at rate 1, 5 s at most (a condition, no verdict).
@@ -1552,7 +1556,7 @@ test('a representative 1080p H.264 source: real interior 15 s buttons present th
                 return latest !== null && Math.abs(latest.playbackRate - 1) < 0.005;
               },
               handle,
-              { polling: 100, timeout: 5_000 },
+              { polling: 100, timeout: within(5_000) },
             ),
           ),
         );
@@ -1566,13 +1570,18 @@ test('a representative 1080p H.264 source: real interior 15 s buttons present th
         ] as const) {
           const receipt: Record<string, unknown> = { ...pairHead, ...settle, action: name };
           let landed = false;
+          if (pairDeadline - performance.now() < 5_000) {
+            receipt['skipped'] = 'under 5 s before its deadline';
+            console.log(`SEEK15_NATIVE ${JSON.stringify(receipt)}`);
+            break;
+          }
           try {
             const before = timingOf(await backgroundLayer(win));
             receipt['before'] = before;
             await Promise.all(watched.map(({ handle }) => handle.evaluate((watch) => watch.begin())));
             const clickedMono = performance.now();
             receipt['automationBeforeWallMs'] = Date.now();
-            await button.click({ timeout: 3_000 });
+            await button.click({ timeout: within(3_000) });
             receipt['automationAfterWallMs'] = Date.now();
             // LIVE's own seeking event (its observer, since begin()), 3 s at most; then the engine's seek, read once.
             const [liveWatch] = watched;
@@ -1580,7 +1589,7 @@ test('a representative 1080p H.264 source: real interior 15 s buttons present th
               await liveWatch.page.waitForFunction(
                 (watch) => watch.read().phases.firstSeeking !== null,
                 liveWatch.handle,
-                { polling: 50, timeout: 3_000 },
+                { polling: 50, timeout: within(3_000) },
               );
             const accepted = timingOf(await backgroundLayer(win));
             const seek =
@@ -1616,7 +1625,7 @@ test('a representative 1080p H.264 source: real interior 15 s buttons present th
                       );
                     },
                     { watch: handle, seek, durationMs },
-                    { polling: 100, timeout: Math.max(1, 10_000 - (performance.now() - clickedMono)) },
+                    { polling: 100, timeout: within(10_000 - (performance.now() - clickedMono)) },
                   );
                   return Math.round(performance.now() - clickedMono);
                 }),
