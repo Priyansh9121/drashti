@@ -8,6 +8,8 @@ class Samples {
   constructor(
     readonly channels: number[][],
     readonly format: AudioSampleFormat = 'f32-planar',
+    /** When the capture took it (µs on the capture's own clock), as a native frame says. */
+    readonly timestamp = 0,
   ) {
     this.numberOfFrames = channels[0]?.length ?? 0;
     this.numberOfChannels = channels.length;
@@ -41,7 +43,7 @@ function source() {
   };
 }
 function port(events: string[] = [], label = 'port') {
-  const packets: { frames: number; data: ArrayBuffer }[] = [];
+  const packets: { frames: number; data: ArrayBuffer; timestamp?: number }[] = [];
   let resolve!: () => void;
   const delivered = new Promise<void>((done) => {
     resolve = done;
@@ -53,7 +55,7 @@ function port(events: string[] = [], label = 'port') {
     close,
     postMessage: (value: unknown) => {
       events.push(`${label} packet`);
-      packets.push(value as { frames: number; data: ArrayBuffer });
+      packets.push(value as { frames: number; data: ArrayBuffer; timestamp?: number });
       resolve();
     },
   };
@@ -140,4 +142,19 @@ it('closes the port and reader when its native source fails', async () => {
   expect(await pump.done).toBe('failed');
   expect(output.close).toHaveBeenCalledTimes(1);
   expect(input.stream.locked).toBe(false);
+});
+it('sends each frame with the time the capture took it, so the encoder can keep the sound a full queue lost (P1, rc3 run 48108904638)', async () => {
+  // The stream's recording heard its sound 87-92 ms early from one moment on: the capture's queue had dropped six of
+  // its 10 ms frames while this worker was not run. Only their times say so: the frames that came are whole.
+  const input = source(),
+    output = port();
+  const pump = new PcmForwarder(input.stream, output.endpoint);
+  input.enqueue(new Samples([[0.25], [0.5]], 'f32-planar', 14_729_600));
+  input.enqueue(new Samples([[0.75], [1]], 'f32-planar', 14_800_900));
+  await vi.waitFor(() => {
+    expect(output.packets).toHaveLength(2);
+  });
+  expect(output.packets.map((packet) => packet.timestamp)).toEqual([14_729_600, 14_800_900]);
+  pump.stop();
+  expect(await pump.done).toBe('stopped');
 });
