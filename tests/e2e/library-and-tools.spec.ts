@@ -148,7 +148,8 @@ test('the setup tools in their own sections under LIVE and a Tools menu: Add a V
   }
   await expectNoSeriousA11yIssues(win, 'the setup tools’ sections, open', '[data-testid="live-rest"]');
 
-  // The Tools menu, after View and before Window (Mac and Windows): the setup tools, then Lower Thirds, MIDI and OSC.
+  // The Tools menu, after View and before Window (Mac and Windows): the setup tools, then Lower Thirds, MIDI and OSC,
+  // then Ready? (out of the top bar since alpha.27, the owner's review of 8 Dec, item 10; Pro Mode's, as it was).
   const { bar, tools } = await menus(app);
   expect(bar.indexOf('Tools'), 'a Tools menu').toBeGreaterThan(-1);
   expect(bar.indexOf('Tools')).toBe(bar.indexOf('View') + 1);
@@ -160,6 +161,7 @@ test('the setup tools in their own sections under LIVE and a Tools menu: Add a V
     'tools-lower-thirds-studio: Lower Thirds Studio…',
     'tools-midi: MIDI Controller…',
     'tools-osc: OSC Control…',
+    'tools-ready: Ready? Check Before the Sabha…',
   ]);
   for (const [item, dialog] of [
     ['tools-add-video-input', 'video-input-dialog'],
