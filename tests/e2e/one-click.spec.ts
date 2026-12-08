@@ -160,15 +160,24 @@ test('one click on a playlist’s video, picture or sound puts it up at once; a 
   const playing = (await up(win)).startedAt;
   expect(playing).not.toBeNull();
   await letTimePass(win, 600, 'the video plays a moment before the double click');
+  // P_EVIDENCE_V1 (P11, native-fail8): on CI, for this exact selection only, what up() held at the check that failed.
+  const p11 = pEvidenceOn('tests/e2e/one-click.spec.ts:146')
+    ? observeP11(playing, items[VIDEO], ids[VIDEO])
+    : null;
   await card(win, VIDEO).dblclick();
-  await holdStill(
-    async () => {
-      const now = await up(win);
-      return now.item === items[VIDEO] && now.startedAt === playing;
-    },
-    1500,
-    'a double click on the video up never puts it up again or starts it again',
-  );
+  try {
+    await holdStill(
+      async () => {
+        const now = await up(win);
+        p11?.check(now);
+        return now.item === items[VIDEO] && now.startedAt === playing;
+      },
+      1500,
+      'a double click on the video up never puts it up again or starts it again',
+    );
+  } finally {
+    p11?.finish();
+  }
 
   // A double click on the picture: up once, in the video's place.
   await card(win, PICTURE).dblclick();
@@ -344,3 +353,68 @@ test('dragging a video’s or a picture’s card moves it and puts nothing up', 
   );
   await app.close();
 });
+
+// ---- P_EVIDENCE_V1 (native-fail8, 8 Dec 2026): passive evidence for a held P group, never a verdict ----
+// On CI, and only when the run's SPECS name the exact test by its line: one line an attempt, of values only (no paths,
+// no names, no ids), under 2 KB, kept by the bounded reader's P_EVIDENCE_V1 token. It notes what the test reads
+// anyway: no Main call, page action, timer or wait; nothing here throws into the test or changes what it checks.
+
+function pEvidenceOn(selector: string): boolean {
+  try {
+    return process.env['CI'] === 'true' && (process.env['SPECS'] ?? '').split(/\s+/u).includes(selector);
+  } catch {
+    return false;
+  }
+}
+
+function pEvidenceLine(group: string, values: Record<string, unknown>): void {
+  try {
+    const head = { group, attempt: test.info().retry };
+    let line = `P_EVIDENCE_V1 ${JSON.stringify({ ...head, ...values })}`;
+    const bytes = Buffer.byteLength(line, 'utf8');
+    if (bytes >= 2000) line = `P_EVIDENCE_V1 ${JSON.stringify({ ...head, incomplete: true, bytes })}`;
+    console.log(line);
+  } catch {
+    /* Evidence never changes the test. */
+  }
+}
+
+/**
+ * P11 (one-click:146, its hold after the double click on the video failing at once): the first check that did not
+ * hold, as what up() read there. Each of item and background is the expected one, null or another; startedAt as ms
+ * from the one before the double click (0 for the same), and from the double click itself (a new start there reads
+ * about 0 or more; an old one moved a little reads about -600 or less); ms into the hold; the checks made.
+ */
+function observeP11(
+  playing: number | null,
+  item: string | undefined,
+  background: string | undefined,
+): { check(now: Awaited<ReturnType<typeof up>>): void; finish(): void } {
+  const clickedAt = Date.now();
+  let checks = 0;
+  let errors = 0;
+  let first: Record<string, unknown> | null = null;
+  const kind = (value: string | null, expected: string | undefined) =>
+    value === null ? 'null' : value === expected ? 'expected' : 'other';
+  return {
+    check(now) {
+      try {
+        checks++;
+        if (first !== null || (now.item === item && now.startedAt === playing)) return;
+        first = {
+          ms: Date.now() - clickedAt,
+          item: kind(now.item, item),
+          background: kind(now.background, background),
+          startedAtFromBefore: now.startedAt === null || playing === null ? null : now.startedAt - playing,
+          startedAtFromClick: now.startedAt === null ? null : now.startedAt - clickedAt,
+          sound: now.sound !== null,
+        };
+      } catch {
+        errors++;
+      }
+    },
+    finish() {
+      pEvidenceLine('P11', { checks, first, errors });
+    },
+  };
+}
