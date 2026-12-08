@@ -87,7 +87,9 @@ async function start(): Promise<Show> {
     ]),
   );
   const files = [
-    await makeTestVideo(win, join(dir, `${VIDEO}.webm`), { seconds: 4 }),
+    // Longer than the steps before its double click (P11, rc1's full native #1: on a CI Mac at load 10, 12 s passed
+    // between its start and the double click, so the 4 s video had ended and was started again, by design).
+    await makeTestVideo(win, join(dir, `${VIDEO}.webm`), { seconds: 30 }),
     await makeTestImage(win, join(dir, `${PICTURE}.png`), { color: '#1e3a8a' }),
     // Longer than the test, so it plays throughout.
     makeTestTone(join(dir, `${SOUND}.wav`), { seconds: 30 }),
