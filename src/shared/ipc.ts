@@ -49,6 +49,8 @@ import type {
   LowerThirdInput,
   LowerThirdResult,
   LowerThirdsResult,
+  StudioCloseReason,
+  StudioClosing,
   StudioOpen,
 } from './lower-thirds';
 import type { StudioLiveMessage } from './studio-live';
@@ -1041,10 +1043,15 @@ export const IPC = {
     /** The studio says whether it has changes not saved, and closes once its question is answered. */
     dirty: 'lowerthirds:dirty',
     close: 'lowerthirds:close',
-    /** The operator window closes the studio as the practice show begins (its Show and Hide work the hall). */
+    /**
+     * The operator window closes the studio as the practice show or Simple Mode begins (its Show and Hide work the
+     * hall): with changes not saved, its page asks first (review 10).
+     */
     closeStudio: 'lowerthirds:close-studio',
-    /** main -> the studio: its window was asked to close with changes not saved (ask first). */
+    /** main -> the studio: its window was asked to close with changes not saved (ask first), and why. */
     askClose: 'lowerthirds:ask-close',
+    /** The studio, asked for the practice show or Simple Mode, stays open (its keep button). */
+    keepOpen: 'lowerthirds:keep-open',
     /** The studio shows Live behind its preview, or not (alpha.22): main takes its stills only while it does. */
     watchLive: 'lowerthirds:watch-live',
     /** main -> the studio: Live's still (shared/studio-live.ts), or null with nothing to take it from. */
@@ -2119,7 +2126,8 @@ export interface InvokeContract {
   [IPC.lowerThirds.hide]: { args: []; result: LowerThirdDone };
   [IPC.lowerThirds.dirty]: { args: [dirty: boolean]; result: null };
   [IPC.lowerThirds.close]: { args: []; result: null };
-  [IPC.lowerThirds.closeStudio]: { args: []; result: null };
+  [IPC.lowerThirds.closeStudio]: { args: [why: StudioCloseReason]; result: StudioClosing };
+  [IPC.lowerThirds.keepOpen]: { args: []; result: null };
   [IPC.lowerThirds.watchLive]: { args: [on: boolean]; result: null };
   [IPC.slideEditor.open]: {
     args: [presentationId: string, slideId: string | null];
@@ -2415,7 +2423,7 @@ export interface EventContract {
   [IPC.midi.changed]: MidiSettings;
   [IPC.lowerThirds.changed]: LowerThird[];
   [IPC.lowerThirds.edit]: NonNullable<StudioOpen>;
-  [IPC.lowerThirds.askClose]: null;
+  [IPC.lowerThirds.askClose]: StudioCloseReason | null;
   [IPC.lowerThirds.live]: StudioLiveMessage;
   [IPC.slideEditor.edit]: EditSlidesOpen;
   [IPC.slideEditor.sourcePrepared]: EditSourceUpdate;

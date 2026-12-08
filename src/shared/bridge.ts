@@ -35,6 +35,8 @@ import type {
   LowerThirdInput,
   LowerThirdResult,
   LowerThirdsResult,
+  StudioCloseReason,
+  StudioClosing,
   StudioOpen,
 } from './lower-thirds';
 import type { StudioLiveMessage } from './studio-live';
@@ -1325,8 +1327,11 @@ export interface DrashtiBridge {
     restore(ids: string[]): Promise<LowerThirdsResult>;
     /** The Lower Thirds studio (Session 55, Part 16): open it (the operator window), on one or a new one. */
     studio(open: StudioOpen): Promise<LowerThirdDone>;
-    /** Close the studio at once (the operator window, as the practice show begins: its Show and Hide work the hall). */
-    closeStudio(): Promise<null>;
+    /**
+     * Close the studio (the operator window, as the practice show or Simple Mode begins: its Show and Hide work the
+     * hall): at once, or with changes not saved once its page has asked (review 10). How it went.
+     */
+    closeStudio(why: StudioCloseReason): Promise<StudioClosing>;
     /** Show one as the library has it, or hide the one up (the operator window or the studio). */
     show(id: string): Promise<LowerThirdDone>;
     hide(): Promise<LowerThirdDone>;
@@ -1335,7 +1340,10 @@ export interface DrashtiBridge {
     /** The studio says whether it has changes not saved; asked to close with some, it asks first, then closes. */
     dirty(dirty: boolean): Promise<null>;
     close(): Promise<null>;
-    onAskClose(listener: () => void): () => void;
+    /** Asked to close: by its own window (null), or by the operator window for the practice show or Simple Mode. */
+    onAskClose(listener: (why: StudioCloseReason | null) => void): () => void;
+    /** Asked for the practice show or Simple Mode, it stays open (its keep button). */
+    keepOpen(): Promise<null>;
     /** The studio shows Live behind its preview (true) or another backdrop (alpha.22): stills only while it does. */
     watchLive(on: boolean): Promise<null>;
     /** Live's still, about once a second while it is watched (null: nothing on this computer to take it from). */
