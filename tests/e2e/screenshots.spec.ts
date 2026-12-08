@@ -1,4 +1,4 @@
-import { openToolWindow, toolWindow } from './tool-window';
+import { openToolWindow, sizeToolWindow, toolWindow } from './tool-window';
 import type { ElectronApplication, Locator, Page } from '@playwright/test';
 import { expect, test } from '@playwright/test';
 import { spawnSync } from 'node:child_process';
@@ -83,6 +83,7 @@ import { PDF_ENV, phoneAsks, placeholderPdf, playlistOf } from './pro-phone';
 import { linkFinished, linkView, pasteLink } from './paste-link';
 import { importItem } from './import-details';
 import { cutOff, liveColumnToTop, sizeOperatorWindow } from './window-size';
+import { choosePreviewSize, chooseView } from './playlist-view';
 
 /*
  * The screenshots in docs/screenshots/, with placeholder content only. Taken
@@ -3925,5 +3926,101 @@ test('From a Link: explicit MP3 format and quality in an ordinary playlist (alph
   } finally {
     await app.close();
     rmSync(work, { recursive: true, force: true });
+  }
+});
+
+/*
+ * alpha.27's new layout for the manual (shots10, 9 Dec 2026; the release gate's "fresh screenshots"). The existing cases
+ * retake the operator window whole, so its new top bar and bottom strip come with them; these show close up what the
+ * manual names but no picture shows yet. In the placeholder sabha running (`running`), at 1280 x 720:
+ *   - bottom-strip: the clears, then Picture in Picture and Lower Thirds (Pro Mode's), the status bar under them;
+ *   - playlist-view-menu: View, the small icon beside the open playlist's name, its menu open on a thumbnail grid (the
+ *     views, then the preview sizes, which only the grid and cards have);
+ *   - playlist-view-grid: the open playlist as a thumbnail grid at Medium;
+ *   - add-video-dialog: Add a video…, from the end of the playlist, a Library video ticked;
+ *   - messages-window and timers-window: each its own window since 6 Dec, a message up and a timer going, at the sizes
+ *     they open at (operator-tool-windows.ts).
+ * Nothing is added, saved or taken off for a picture: View goes back to List, and Add a video… is cancelled.
+ */
+test('alpha.27’s layout: the bottom strip, the playlist’s View menu and grid, Add a video…, and the Messages and Timers windows (shots10)', async () => {
+  test.setTimeout(240_000);
+  const dir = mkdtempSync(join(tmpdir(), 'drashti-shots-a27-layout-'));
+  const { app } = await launchApp();
+  try {
+    const win = await operatorPage(app);
+    await operatorReady(win);
+    await win.setViewportSize({ width: 1280, height: 720 });
+    // A video in the Library only, for Add a video… to offer (the Library's own import: no playlist takes it).
+    const clip = await makeTestVideo(win, join(dir, 'Placeholder opening video.mp4'), {
+      seconds: 2,
+      hue: 200,
+      h264: true,
+    });
+    const [clipId = ''] = await importAndGetIds(win, [clip]);
+    expect(clipId).not.toBe('');
+    await running(app, win);
+    await liveColumnToTop(win.getByRole('complementary', { name: 'Live' }));
+
+    // The bottom strip, Pro Mode's: the clears, then Picture in Picture and Lower Thirds beside them.
+    await expect(win.getByTestId('layer-bar')).toBeVisible();
+    await expect(win.getByTestId('bar-pip')).toBeVisible();
+    await expect(win.getByTestId('bar-lower-thirds')).toBeVisible();
+    await barAndStatus(win, 'bottom-strip');
+
+    // View beside the open playlist's name: a thumbnail grid at Medium, its menu open (views and sizes), then the grid.
+    const open = win.getByTestId('open-playlist');
+    await expect(win.getByTestId('playlist-title')).toHaveText(PLAYLIST);
+    await chooseView(open, 'grid');
+    await choosePreviewSize(open, 208);
+    await expect(open).toHaveAttribute('data-playlist-layout', 'grid');
+    const view = open.getByTestId('playlist-view');
+    await view.click();
+    const menu = win.getByRole('menu', { name: 'View', exact: true });
+    await expect(menu).toBeVisible();
+    await expect(menu.getByRole('menuitemradio', { name: 'Thumbnail grid', exact: true })).toHaveAttribute(
+      'aria-checked',
+      'true',
+    );
+    await expect(
+      menu.getByRole('menuitemradio', { name: 'Preview size: Medium', exact: true }),
+    ).toHaveAttribute('aria-checked', 'true');
+    await part(win, 'playlist-view-menu', [win.getByTestId('playlist-title'), view, menu]);
+    await win.keyboard.press('Escape');
+    await expect(menu).toHaveCount(0);
+    await part(win, 'playlist-view-grid', [win.getByTestId('centre-playlist')]);
+    await chooseView(open, 'list');
+    await expect(open).toHaveAttribute('data-playlist-layout', 'list');
+
+    // Add a video… at the end of the playlist: its two choices, the Library's video ticked; then Cancel.
+    const addVideo = open.getByTestId('playlist-add-video');
+    await addVideo.scrollIntoViewIfNeeded();
+    await addVideo.click();
+    const dialog = win.getByTestId('add-video-dialog');
+    await expect(dialog).toContainText(`Add a video to “${PLAYLIST}”`);
+    await expect(dialog.getByTestId('add-video-import')).toBeVisible();
+    const tick = dialog
+      .getByTestId('add-video-list')
+      .getByRole('checkbox', { name: /Placeholder opening video\.mp4/u });
+    await tick.click();
+    await expect(tick).toBeChecked();
+    await expect(dialog.getByTestId('add-video-add')).toBeEnabled();
+    await shot(win, 'add-video-dialog');
+    await dialog.getByRole('button', { name: 'Cancel', exact: true }).click();
+    await expect(dialog).toHaveCount(0);
+
+    // The Messages and Timers windows as they open: the message up from `running`, and its timer going.
+    await openToolWindow(app, win, 'messages');
+    await sizeToolWindow(app, 'messages', { width: 720, height: 680 });
+    const messages = toolWindow(app, 'messages');
+    await expect(messages.getByTestId('messages')).toContainText('Car parking');
+    await shot(messages, 'messages-window');
+    await openToolWindow(app, win, 'timers');
+    await sizeToolWindow(app, 'timers', { width: 600, height: 680 });
+    const timers = toolWindow(app, 'timers');
+    await expect(timers.getByTestId('timers').getByTestId('timer-row').first()).toBeVisible();
+    await shot(timers, 'timers-window');
+  } finally {
+    await app.close();
+    rmSync(dir, { recursive: true, force: true });
   }
 });
