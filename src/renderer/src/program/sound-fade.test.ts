@@ -327,11 +327,15 @@ it('starts a crossfade’s incoming sound at the fade’s own moment, not when a
   ).toBe(true);
   expect(player(red.key).el.dataset['leadMs'], 'the outgoing sound plays on as it was').toBeUndefined();
   expect(player(red.key).options.timing?.().seek).toBeUndefined();
-  // Its lead stays with it: later moves are aimed that far ahead too, its delay unchanged.
+  // The lead is for the Go alone: a later move (Back or Forward 15 s, a marker, the time bar) lets go of
+  // it, aimed at the move itself with no delay (the lead's ruling, 3 Dec 2026, on ui3-help-rail's A/V
+  // review M1).
   vi.advanceTimersByTime(3000);
   h.sounds = [{ ...started(blue, undefined, fade.at), seek: { at: Date.now(), toMs: 4000 } }];
   sound.setOwnSound(true, show);
-  expect(player(blue.key).options.timing?.().seek).toEqual({ at: Date.now() - 120, toMs: 4000 });
+  expect(player(blue.key).options.timing?.().seek).toEqual({ at: Date.now(), toMs: 4000 });
+  expect(player(blue.key).el.dataset['leadMs']).toBeUndefined();
+  expect(h.delays.some((d) => Math.abs(d.value - 0.12) < 1e-9)).toBe(false);
   // A Go that reaches the page after its moment, and a manual Go (no crossfade): started as before, no lead.
   const green = own('generated green', 3000);
   const yellow = prepared('generated yellow', 4000);
