@@ -47,12 +47,14 @@ import { Tooltip } from '../ui/Tooltip';
  * Background and Audio buttons at the bottom, beside Clear all"), the Wallpaper and Black-out; its dimmed Clear all and
  * clears stay stops of the Tab key's (Part 13's answer: a volunteer's Tab order never changes).
  *
- * What is up, at a glance (alpha.24, the owner's calmer window): a layer's clear with nothing up is compact, its icon
- * alone in a 32 px square, its words and key in its tooltip (the mouse resting on it, or Simple Mode's keyboard on
- * it), the same name read out and the same test id; lit, it is as before. Each keeps the room its lit look takes (an
- * unseen copy of its words and key holds it). The button fills that target in either state; only the centred
- * 32 px dimmed frame is painted while compact. A clear turns lit or compact at once, in the same frame as the
- * screens, and neither its button box nor its room moves (a show control's state).
+ * What is up, at a glance (alpha.24, the owner's calmer window): a layer's clear with nothing up is dimmed, its key in
+ * its tooltip (the mouse resting on it, or Simple Mode's keyboard on it), the same name read out and the same test id;
+ * lit, it is as before. Dimmed, it shows its icon and its word, whole, at every width (alpha.27, the owner on 9 Dec:
+ * "give full name rather than just symbols. T for slide then full Slide, and for all"; alpha.24 to rc5 had shown its
+ * icon alone in a 32 px square). Each keeps the wider of the room its lit look takes and its dimmed one's (unseen
+ * copies of each hold it); the lit is the wider, so the bar is as wide as before. The button fills that room in either
+ * state, its own edge painted. A clear turns lit or dimmed at once, in the same frame as the screens, and neither its
+ * button box nor its room moves (a show control's state).
  *
  * No button along the bar moves (alpha.24, clearroom), by so much as a pixel, whatever goes up or comes off: each
  * clear keeps its room; Clear all and Put it back share one, held by unseen copies of Clear all as it can be pressed
@@ -118,8 +120,6 @@ const DIMMED = 'border-layer-edge bg-transparent text-faint';
 const COVER_OFF = 'border-field bg-transparent text-faint';
 /** Its layer up: lit, as LIVE's edge. */
 const LIT = 'border-live-edge bg-layer text-fg';
-/** A layer's clear with nothing up (alpha.24): its icon alone, a square as tall as the bar's buttons. */
-const COMPACT = 'relative inline-flex size-8 shrink-0 items-center justify-center rounded-md border';
 /** A cover on (the Wallpaper, Black-out): LIVE's red fill and its contrasting edge against the bar. */
 const ON = 'border-live-edge bg-live text-white';
 
@@ -144,10 +144,21 @@ function BarIcon({ shape }: { shape: Icon }) {
   return <IconShape size={15} aria-hidden="true" className="hidden shrink-0 min-[1280px]:block" />;
 }
 
+/** A dimmed clear's insides (alpha.27, the owner's "full name rather than just symbols"): its icon and its word. */
+function DimmedClearLook({ layer, label }: { layer: ClearedLayer; label: string }) {
+  const IconShape = icons[layer];
+  return (
+    <>
+      <IconShape size={15} aria-hidden="true" className="shrink-0" />
+      <span>{label}</span>
+    </>
+  );
+}
+
 /**
- * A layer's clear in its room: lit, its words and key; compact, its 32 px icon frame (alpha.24). The button fills
- * the held room in both states. Omitting decorative lit icons saves 21 px per room from 1280 px (approved B),
- * while the unseen words/key copy holds its width and every actual button box stays fixed.
+ * A layer's clear in its room: lit, its words and key; dimmed, its icon and its word (alpha.27; its key in its
+ * tooltip). The button fills the held room in both states. Omitting decorative lit icons saves 21 px per room from
+ * 1280 px (approved B), while the unseen words/key copy holds its width and every actual button box stays fixed.
  */
 function LayerClear({
   layer,
@@ -168,13 +179,16 @@ function LayerClear({
   onClear: () => void;
 }) {
   const on = look === 'lit';
-  const IconShape = icons[layer];
   return (
     <Tooltip content={`Clear ${label.toLowerCase()}`} kbd={keyText} describes={false}>
       <span className="inline-grid shrink-0 place-items-center" data-clear-room={layer}>
-        {/* The room its lit look takes, kept while it is compact. */}
+        {/* The room its lit look takes, kept while it is dimmed (first: approved B's measure reads it). */}
         <span aria-hidden="true" className={cx(BAR_BUTTON, 'invisible col-start-1 row-start-1 pr-3.5')}>
           <WordsAndKey words={label} keyText={keyText} />
+        </span>
+        {/* And its dimmed look's, should that ever be the wider (larger text). */}
+        <span aria-hidden="true" className={cx(BAR_BUTTON, 'invisible col-start-1 row-start-1')}>
+          <DimmedClearLook layer={layer} label={label} />
         </span>
         <button
           type="button"
@@ -191,14 +205,9 @@ function LayerClear({
           }}
           aria-label={`Clear ${label.toLowerCase()}${on ? ' (on screen)' : ''}`}
           aria-keyshortcuts={keys}
-          // Lit: wide enough that the dot keeps clear of its key. Compact: no outer border, since forced
-          // colours would paint even a transparent one around the full target instead of just the inner square.
-          className={cx(
-            ROOM_FILL,
-            on
-              ? cx(BAR_BUTTON, 'pr-3.5', LIT)
-              : 'relative inline-flex h-8 w-full shrink-0 cursor-not-allowed items-center justify-center rounded-md border-0 p-0',
-          )}
+          // Lit: wide enough that the dot keeps clear of its key. Dimmed: as a dimmed Clear all, its own edge
+          // the whole room's (forced colours draw it there too).
+          className={cx(BAR_BUTTON, ROOM_FILL, on ? cx('pr-3.5', LIT) : cx(DIMMED, 'cursor-not-allowed'))}
         >
           {on ? (
             <>
@@ -210,9 +219,7 @@ function LayerClear({
               />
             </>
           ) : (
-            <span aria-hidden="true" data-compact-clear="" className={cx(COMPACT, DIMMED)}>
-              <IconShape size={15} aria-hidden="true" className="shrink-0" />
-            </span>
+            <DimmedClearLook layer={layer} label={label} />
           )}
         </button>
       </span>

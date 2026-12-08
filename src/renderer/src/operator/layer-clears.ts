@@ -23,18 +23,19 @@ export type ClearedLayer = (typeof LAYER_CLEARS)[number]['layer'];
 
 /*
  * What is up, at a glance (alpha.24, the owner's calmer window): a clear is lit (its words and key, LIVE's edge and
- * dot) while its layer has something on the screens, and compact (its icon alone, its words and key in its tooltip)
- * while it has nothing, or before the show's state is known. It keeps its place either way (LayerBar.tsx), and turns
- * lit or compact at once, in the same frame as the screens, nothing moving with it (a show control's state).
+ * dot) while its layer has something on the screens, and dimmed (its icon and its word, its key in its tooltip; its
+ * icon alone until alpha.27's "full name rather than just symbols") while it has nothing, or before the show's state
+ * is known. It keeps its place either way (LayerBar.tsx), and turns lit or dimmed at once, in the same frame as the
+ * screens, nothing moving with it (a show control's state).
  */
-export type ClearLook = 'lit' | 'compact';
+export type ClearLook = 'lit' | 'dimmed';
 
 export function clearLook(layers: Layers | null | undefined, layer: ClearedLayer): ClearLook {
-  return layers && !isLayerEmpty(layers, layer) ? 'lit' : 'compact';
+  return layers && !isLayerEmpty(layers, layer) ? 'lit' : 'dimmed';
 }
 
 /**
- * The keys an action answers to now, as aria-keyshortcuts names them ("F2", "B ."), for a screen reader: a compact
+ * The keys an action answers to now, as aria-keyshortcuts names them ("F2", "B ."), for a screen reader: a dimmed
  * clear shows no key and the others' keys may be unseen (Help off), so the bar's buttons say them this way too. None
  * while it has no key (Black-out with the single-letter keys off).
  */

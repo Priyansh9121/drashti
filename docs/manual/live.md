@@ -66,7 +66,7 @@ When a manual cue says Cue ready in Pro Mode, press Cmd+Enter on a Mac or Ctrl+E
 
 ## Clear all and the clear buttons
 
-**What it is.** **Clear all** (**F1**) takes everything off the hall's screens. The clear buttons take one layer off each: **Slide** (**F2**), **Background** (**F3**), **Audio** (**F5**) and **Messages** (**F6**). A clear button with nothing of its own up shows its icon alone, in the same place, and is dimmed: rest the mouse on it to see its name and key. So the clears' words along the bottom are what is on the screens.
+**What it is.** **Clear all** (**F1**) takes everything off the hall's screens. The clear buttons take one layer off each: **Slide** (**F2**), **Background** (**F3**), **Audio** (**F5**) and **Messages** (**F6**). A clear button with nothing of its own up shows its icon and its word, in the same place, and is dimmed: rest the mouse on it to see its key. So the clears' words along the bottom are what is on the screens.
 
 A lit clear shows its word and its key, with no icon, at any width. From 1280 px wide, **Clear all**, the **Wallpaper** and **Black-out** show their icons too.
 

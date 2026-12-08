@@ -359,8 +359,9 @@ async function zonesDrawn(win: Page) {
       return el ? getComputedStyle(el).getPropertyValue(p) : null;
     };
     const lit = '[data-testid="layer-bar"] [data-lit="true"]';
-    // A dimmed clear paints its edge only on its 32 px compact frame; its full-room button has none (alpha.25, UI2 B).
-    const unlit = '[data-testid="layer-bar"] [data-show-control]:disabled [data-compact-clear]';
+    // A dimmed clear paints its edge on its own button, its room's whole width (alpha.27, its icon and its word; a
+    // 32 px frame round its icon alone from alpha.25's UI2 B).
+    const unlit = '[data-testid="layer-bar"] [data-clear-room] [data-show-control]:disabled';
     return {
       left: css('[data-testid="column-left"]', 'background-color'),
       middle: css('[data-testid="column-middle"]', 'background-color'),
