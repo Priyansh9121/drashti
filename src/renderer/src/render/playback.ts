@@ -155,6 +155,16 @@ const REAIMS = 2;
  * standing still each time. A picture has no pitch to keep, and a quarter faster for a few seconds is seen far less.
  */
 const SLOW_PICTURE_RATE_CHANGE = 0.25;
+/**
+ * The same for a picture of 1080p or less (S2, alpha.27, the owner's choice): up to half as fast again or half as
+ * slow. On CI a 1080p Forward 15 s landed 0.5-0.8 s behind its 1 s seek and took 2.5-3.9 s to come within the quarter
+ * of a second; closing half a second a second takes half that. A picture is muted (its sound is the audio player's,
+ * and the stream's own sound page's): nothing is heard faster. Larger pictures keep SLOW_PICTURE_RATE_CHANGE: a 4K
+ * decoder that only just keeps up at its own speed could not show half as many frames again.
+ */
+const SLOW_SMALL_PICTURE_RATE_CHANGE = 0.5;
+/** The most pixels (width times height) a picture has for SLOW_SMALL_PICTURE_RATE_CHANGE: 1920 × 1080, either way up. */
+const SMALL_PICTURE_PIXELS = 1920 * 1080;
 /** How many of a picture's latest landings say how long its jumps take (the slowest of them). */
 const LANDINGS_KEPT = 3;
 /**
@@ -332,6 +342,13 @@ export function startPlayback(v: HTMLMediaElement, options: PlaybackOptions): Pl
     const slowest =
       second > LANDING_ALONE_MOST ? second : slowJumps ? first : Math.min(first, LANDING_ALONE_MOST);
     return slowest > limits.jumpOver ? slowest : null;
+  };
+  /** How much faster or slower such a picture may play (S2): more at 1080p or less, its size known; else as before. */
+  const slowRateChange = (): number => {
+    const { videoWidth: width = 0, videoHeight: height = 0 } = v as Partial<HTMLVideoElement>;
+    return width > 0 && height > 0 && width * height <= SMALL_PICTURE_PIXELS
+      ? SLOW_SMALL_PICTURE_RATE_CHANGE
+      : SLOW_PICTURE_RATE_CHANGE;
   };
   let framed = false;
   // Held still by its last check (s60-video4k2, options.still).
@@ -544,7 +561,8 @@ export function startPlayback(v: HTMLMediaElement, options: PlaybackOptions): Pl
     const ease = options.ease?.() ?? null;
     // A picture whose jumps land slowly (s60-video4k) jumps only when further off than its slowest landing by more than
     // its own jump point (just landed, it is about that far off: another jump would leave it no nearer), and is
-    // otherwise brought back by speed, up to SLOW_PICTURE_RATE_CHANGE. A crossfade's easing (ease) goes first.
+    // otherwise brought back by speed, up to SLOW_PICTURE_RATE_CHANGE (SLOW_SMALL_PICTURE_RATE_CHANGE at 1080p or less,
+    // S2). A crossfade's easing (ease) goes first.
     const slow = slowLanding();
     const correction = playbackCorrection(
       offset,
@@ -553,7 +571,7 @@ export function startPlayback(v: HTMLMediaElement, options: PlaybackOptions): Pl
           ? limits
           : {
               jumpOver: limits.jumpOver + slow,
-              maxRateChange: Math.max(limits.maxRateChange, SLOW_PICTURE_RATE_CHANGE),
+              maxRateChange: Math.max(limits.maxRateChange, slowRateChange()),
             }),
     );
     // eslint-disable-next-line no-restricted-properties -- a length of time: how long it has played on since it landed or began
