@@ -107,6 +107,7 @@ function recordingCanvas() {
     fill: (...args: unknown[]) => note('fill', args),
     beginPath: () => note('beginPath', []),
     roundRect: (...args: unknown[]) => note('roundRect', args),
+    rect: (...args: unknown[]) => note('rect', args),
     clip: () => {
       clipped = true;
       note('clip', []);
@@ -132,9 +133,11 @@ function recordingCanvas() {
     clips,
     clipped: () => clipped,
     firstPaint: () => {
-      const start = calls.findIndex((call) => call.name === 'fill');
+      const start = calls.findIndex((call) => call.name === 'fill' && call.args.length === 2);
       if (start < 0) return [];
-      const end = calls.findIndex((call, index) => index > start && call.name === 'fill');
+      const end = calls.findIndex(
+        (call, index) => index > start && call.name === 'fill' && call.args.length === 2,
+      );
       return calls.slice(start, end < 0 ? undefined : end);
     },
   };
