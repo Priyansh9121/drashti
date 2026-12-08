@@ -846,6 +846,29 @@ describe('deleting media from the library', () => {
     expect(removal.usage(['snd'])).not.toHaveProperty('wallpapers');
   });
 
+  it('says the playlists whose rows hold a trimmed copy of it (their Reset needs it), and nothing of them when none do', () => {
+    // rc1 review of the owner's item 5 (8 Dec 2026): Delete on a video's row takes the video out of the Library where
+    // nothing else uses it; a row elsewhere holding a cut made from it (Trim) still needs it to Reset or trim longer.
+    const { db, removal } = library();
+    db.exec(`
+      INSERT INTO media (id, kind, name, path, sha256) VALUES
+        ('vid', 'video', 'Placeholder katha.mp4', 'dd/vid.mp4', 'dd'),
+        ('cut', 'video', 'Placeholder katha.mp4', 'ee/cut.mp4', 'ee'),
+        ('gone-cut', 'video', 'Placeholder katha.mp4', 'ff/gone-cut.mp4', 'ff');
+      INSERT INTO trimmed_videos (media_id, original_id, start_ms, end_ms, source_markers) VALUES
+        ('cut', 'vid', 0, 1000, '{}'), ('gone-cut', 'vid', 0, 500, '{}');
+      INSERT INTO playlist_items (id, playlist_id, position, kind, media_id) VALUES
+        ('i4', 'pl1', 1, 'media', 'vid'), ('i5', 'pl2', 2, 'media', 'cut'), ('i6', 'pl1', 2, 'media', 'gone-cut');
+      UPDATE playlist_items SET deleted_at = '2026-12-08T00:00:00.000Z' WHERE id = 'i6';
+    `);
+    const usage = removal.usage(['vid']);
+    expect(usage.playlists).toEqual({ names: ['Sunday'], count: 1 });
+    // A deleted row's cut does not count; the cut's own row in Youth does.
+    expect(usage.cuts).toEqual({ names: ['Youth'], count: 1 });
+    expect(removal.usage(['pic'])).not.toHaveProperty('cuts');
+    expect(removal.usage(['cut'])).not.toHaveProperty('cuts');
+  });
+
   it('takes it out of the media list, playlists and music; Undo puts back just what it took', () => {
     const { db, removal, media, playlists, music } = library();
     // Taken out of a playlist by hand before: Undo of the deletion must not bring that back.

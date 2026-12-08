@@ -195,6 +195,13 @@ export class MediaRemoval {
         WHERE json_extract(CASE WHEN json_valid(definition) THEN definition ELSE NULL END, '$.backgroundMedia.mediaId') IN (${list})
         ORDER BY position, rowid`,
     );
+    // Rows holding a trimmed copy made from it (Trim): their Reset and a longer trim need it (shared MediaUsage.cuts).
+    const cuts = all(
+      `SELECT name FROM playlists WHERE deleted_at IS NULL AND id IN (
+         SELECT i.playlist_id FROM playlist_items i JOIN trimmed_videos t ON t.media_id = i.media_id
+          WHERE i.deleted_at IS NULL AND t.original_id IN (${list}))
+       ORDER BY name COLLATE NOCASE`,
+    );
     const live = this.deps.onScreens();
     return {
       presentations: usedIn(presentationRows),
@@ -204,6 +211,7 @@ export class MediaRemoval {
       live: ids.some((id) => live.has(id)),
       ...(wallpapers.length > 0 ? { wallpapers: usedIn(wallpapers) } : {}),
       ...(stageLayouts.length > 0 ? { stageLayouts: usedIn(stageLayouts) } : {}),
+      ...(cuts.length > 0 ? { cuts: usedIn(cuts) } : {}),
     };
   }
 

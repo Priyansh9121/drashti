@@ -98,6 +98,19 @@ describe('which rows take their video out of the Library', () => {
     }
   });
 
+  it('a video with a trimmed copy in a playlist stays in the Library (that row’s Reset needs it)', () => {
+    // rc1 review of item 5: the cut plays on without it, but Reset and a longer trim go back to it.
+    const plan = planRowRemoval(
+      [video('b')],
+      all,
+      new Map([['m-b', used({ cuts: { names: ['Placeholder Youth'], count: 1 } })]]),
+      'Placeholder Sunday',
+    );
+    expect(plan.rows).toEqual(['b']);
+    expect(plan.library).toEqual([]);
+    expect(plan.kept[0]?.why).toBe('a trimmed copy of it is in the playlist “Placeholder Youth”');
+  });
+
   it('a video whose use could not be read stays in the Library', () => {
     const plan = planRowRemoval([video('b')], all, new Map(), 'Placeholder Sunday');
     expect(plan.rows).toEqual(['b']);

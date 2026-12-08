@@ -84,6 +84,9 @@ export function whyKept(
   if (usage.stageLayouts && usage.stageLayouts.count > 0)
     return 'it is also the background of a stage layout';
   if (usage.themes.count > 0) return 'it is also the background of a look';
+  // A trimmed copy made from it, in a playlist (rc1 review): that row's Reset and a longer trim go back to it.
+  if (usage.cuts && usage.cuts.count > 0)
+    return `a trimmed copy of it is in the ${usage.cuts.count === 1 ? 'playlist' : 'playlists'} ${namesOf(usage.cuts.names, usage.cuts.count)}`;
   return null;
 }
 

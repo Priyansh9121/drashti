@@ -29,6 +29,12 @@ export interface MediaUsage {
   wallpapers?: UsedIn;
   /** Stage layouts whose own background uses it. Left out when none do. */
   stageLayouts?: UsedIn;
+  /**
+   * Playlists with a row holding a trimmed copy made from it (Trim): that copy plays on without it, but the row's Reset
+   * and a longer trim go back to it. Left out when none do. Read by Delete on a video's row (the owner's review, 8 Dec
+   * 2026, item 5, rc1 review): the Library keeps the video for them. The Library's own question does not say it.
+   */
+  cuts?: UsedIn;
 }
 
 /** At most this many names are said for each. */
