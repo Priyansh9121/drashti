@@ -6,7 +6,7 @@ import { LiveSurfaces } from '../appearance/LiveSurfaces';
 import { Band, HeaderStates } from '../ui/Decoration';
 import { Button } from '../ui/Button';
 import { WordMark } from '../ui/Mark';
-import { LayoutGrid, Monitor, Radio, Smartphone } from '../ui/icons';
+import { LayoutGrid, Monitor, PictureInPicture2, Radio, Smartphone } from '../ui/icons';
 import { NetworkBadge } from '../network/NetworkBadge';
 import { OscBadge } from '../osc/OscControl';
 import { openNetwork, useNetwork } from '../network/network-store';
@@ -14,6 +14,7 @@ import { OnAirBadges } from '../stream/OnAirBadges';
 import { openStreamPanel } from '../stream/stream-store';
 import { enterSimpleMode } from './mode-store';
 import { useDoubleClickSwitch } from './mode-switch';
+import { openPipDialog } from './pip-store';
 import { Tooltip } from '../ui/Tooltip';
 import { cx } from '../ui/cx';
 import { LiveStatus } from './StatusLine';
@@ -141,8 +142,28 @@ export function Header({
             </Tooltip>
             <Help crowded={crowded}>{phones.button}</Help>
           </span>
-          {/* Ready? (Session 55, Part 8) was here until alpha.27 (the owner's review of 8 Dec, item 10): its checks are
-              in the menu bar's Tools menu, Ready? Check Before the Sabha… (SetupTools.tsx, openTool). */}
+          <Divider />
+          {/* Picture in Picture (alpha.27, the owner's review of 8 Dec, item 9: "add Picture in Picture to the TOP
+              header near Screens/Stream/Phones"), where Ready? was until then (item 10: its checks are in the Tools
+              menu, Ready? Check Before the Sabha…). It opens the Picture in Picture window, as Tools › Picture in
+              Picture… and its section's button do: the source is chosen there, never here. Its tooltip names it, as
+              it may show its icon alone (top-bar.ts). */}
+          <Tooltip
+            content="Picture in Picture: something small in a corner of the screens while the main picture carries on"
+            side="bottom"
+          >
+            <Button
+              variant="ghost"
+              icon={PictureInPicture2}
+              onClick={openPipDialog}
+              data-testid="open-pip"
+              className={iconClass('pip', crowded)}
+            >
+              <Words button="pip" crowded={crowded}>
+                Picture in Picture
+              </Words>
+            </Button>
+          </Tooltip>
           <Divider />
           {/* Screens and the switches always keep their words (top-bar.ts); since alpha.24 a ghost too, no box. */}
           <Tooltip content="Screens and sound" kbd={shortcutText('openScreens', platform)} side="bottom">
