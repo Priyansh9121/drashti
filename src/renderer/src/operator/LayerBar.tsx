@@ -72,18 +72,23 @@ import { Tooltip } from '../ui/Tooltip';
  * in the box and puts it up: it never picks a source by itself. While the box is up it is lit as a clear is, and
  * takes the box off (hidePip: the box alone, never the picture, the background or the sound), its name saying so.
  * Lower Thirds opens their studio, its one window (Session 55, Part 16), where they are made, shown and hidden. Each
- * shows its icon alone, a 32 px square, below 1440 px (the bar's words would not fit from 1008 px with theirs), its
- * words beside it from 1440 px; Picture in Picture's room holds the wider of its two looks, so going up or coming off
- * moves nothing (clearroom). The practice show leaves the real box alone: there it only opens the window, as the Tools
- * menu does, where nothing that reaches the hall can be pressed (PipDialog); Lower Thirds there opens no studio and
- * says why (lower-thirds-store openStudio): the studio's Show and Hide work the hall's screens.
+ * shows its words at every width (alpha.27, the owner on 9 Dec: "give full name rather than just symbols"): below
+ * 1440 px on two lines in small type, with no icon ("Picture in / Picture", "Lower / Thirds"; one line in a row would
+ * not fit from 1008 px), and its icon and words in one line from 1440 px (its icon alone below 1440 px before).
+ * Picture in Picture's room holds the wider of its two looks, so going up or coming off moves nothing (clearroom). The
+ * practice show leaves the real box alone: there it only opens the window, as the Tools menu does, where nothing that
+ * reaches the hall can be pressed (PipDialog); Lower Thirds there opens no studio and says why (lower-thirds-store
+ * openStudio): the studio's Show and Hide work the hall's screens.
  */
 
-/** The openers' words: for screen readers only below 1440 px, where each is its icon alone. */
-const OPENER_WORDS = 'max-[1440px]:sr-only';
-/** An opener's one shape: the bar's 32 px, square below 1440 px, its icon and words from 1440 px. */
+/** The openers' words: two lines in small type below 1440 px (each line its own, OpenerLook), one line from 1440 px. */
+const OPENER_WORDS = 'text-center max-[1440px]:text-xs max-[1440px]:leading-3.5';
+/**
+ * An opener's one shape: the bar's 32 px tall, its words on two lines below 1440 px, 4 px inside its edge there (the
+ * bar with Help on, its ? too, fits from 1008 px), its icon and words from 1440.
+ */
 const OPENER =
-  'relative inline-flex h-8 shrink-0 items-center justify-center gap-1.5 rounded-md border px-2.5 text-sm font-medium whitespace-nowrap max-[1440px]:w-8 max-[1440px]:px-0';
+  'relative inline-flex h-8 shrink-0 items-center justify-center gap-1.5 rounded-md border px-2.5 text-sm font-medium whitespace-nowrap max-[1440px]:px-1';
 
 /** Simple Mode's clears beside its Clear all (Session 56), in the order of their keys (F2, F3, F5). */
 const SIMPLE_CLEARS: readonly ClearedLayer[] = ['slide', 'background', 'audio'];
@@ -299,16 +304,35 @@ function CoverButton({
   );
 }
 
-/** An opener's insides: its icon, and its words beside it from 1440 px. */
-function OpenerLook({ icon, words }: { icon: Icon; words: string }) {
+/**
+ * An opener's insides: its words, each of `lines` a line of its own below 1440 px (read and copied as one line, a
+ * space between them); its icon before them from 1440 px, the words in one line.
+ */
+function OpenerLook({ icon, lines }: { icon: Icon; lines: readonly string[] }) {
   const IconShape = icon;
   return (
     <>
-      <IconShape size={15} aria-hidden="true" className="shrink-0" />
-      <span className={OPENER_WORDS}>{words}</span>
+      <IconShape size={15} aria-hidden="true" className="shrink-0 max-[1440px]:hidden" />
+      <span className={OPENER_WORDS}>
+        {lines.map((line, i) => (
+          <span key={line} className="max-[1440px]:block">
+            {i === 0 ? line : ` ${line}`}
+          </span>
+        ))}
+      </span>
     </>
   );
 }
+
+/** Picture in Picture's words, Take off's, and Lower Thirds': the lines each takes below 1440 px. */
+const PIP_LINES = ['Picture in', 'Picture'] as const;
+const TAKE_OFF_LINES = ['Take off'] as const;
+const LOWER_THIRDS_LINES = ['Lower', 'Thirds'] as const;
+/**
+ * Take off's room for its dot, beside its words at every width: 14 px from 1440 px, 12 px below it (its words in
+ * small type there; a width's rule, as the opener's own px-1 there is one and would win over a plain pr).
+ */
+const DOT_ROOM = 'pr-3.5 max-[1440px]:pr-3';
 
 /**
  * Picture in Picture (alpha.27, items 11 and 4): with no box up, opens its window to choose and put one up; with the
@@ -336,10 +360,10 @@ export function PipOpenerButton({ takeOff }: { takeOff: boolean }) {
     >
       <span className={ROOM} data-bar-room="pip">
         <span aria-hidden="true" className={cx(OPENER, 'invisible col-start-1 row-start-1')}>
-          <OpenerLook icon={PictureInPicture2} words="Picture in Picture" />
+          <OpenerLook icon={PictureInPicture2} lines={PIP_LINES} />
         </span>
-        <span aria-hidden="true" className={cx(OPENER, 'invisible col-start-1 row-start-1 pr-3.5')}>
-          <OpenerLook icon={PictureInPicture2} words="Take off" />
+        <span aria-hidden="true" className={cx(OPENER, 'invisible col-start-1 row-start-1', DOT_ROOM)}>
+          <OpenerLook icon={PictureInPicture2} lines={TAKE_OFF_LINES} />
         </span>
         <button
           type="button"
@@ -352,9 +376,9 @@ export function PipOpenerButton({ takeOff }: { takeOff: boolean }) {
             if (takeOff) void takeOffPip();
             else openPipDialog();
           }}
-          className={cx(OPENER, ROOM_FILL, takeOff ? cx(LIT, 'min-[1440px]:pr-3.5') : COVER_OFF)}
+          className={cx(OPENER, ROOM_FILL, takeOff ? cx(LIT, DOT_ROOM) : COVER_OFF)}
         >
-          <OpenerLook icon={PictureInPicture2} words={takeOff ? 'Take off' : 'Picture in Picture'} />
+          <OpenerLook icon={PictureInPicture2} lines={takeOff ? TAKE_OFF_LINES : PIP_LINES} />
           {takeOff && (
             <span
               aria-hidden="true"
@@ -378,7 +402,7 @@ function LowerThirdsOpener() {
         onClick={() => void openStudio(null)}
         className={cx(OPENER, COVER_OFF)}
       >
-        <OpenerLook icon={Captions} words="Lower Thirds" />
+        <OpenerLook icon={Captions} lines={LOWER_THIRDS_LINES} />
       </button>
     </Tooltip>
   );
@@ -506,7 +530,7 @@ export function LayerBar({
       {/* It scrolls sideways only in a window narrower than Drashti allows (larger text): a last guard. */}
       <section
         aria-label="Show controls"
-        className="flex shrink-0 items-center gap-1 overflow-x-auto border-t border-line bg-panel px-3 py-1 min-[1280px]:gap-1.5"
+        className="flex shrink-0 items-center gap-1 overflow-x-auto border-t border-line bg-panel px-1.5 py-1 min-[1280px]:gap-1.5"
         data-testid={simple ? 'simple-buttons' : 'layer-bar'}
         data-zone="bar"
       >

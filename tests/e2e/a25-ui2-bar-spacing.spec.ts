@@ -288,6 +288,125 @@ test('dimmed clears show their icon and word, whole, in the room their lit look 
   }
 });
 
+// alpha.27 (the owner on 9 Dec: "give full name rather than just symbols"; option A): Picture in Picture and Lower
+// Thirds show their words at every width, below 1440 px on two lines in small type with no icon ("Picture in /
+// Picture", "Lower / Thirds"), from 1440 px their icon and one line (their icon alone below 1440 px before). With
+// nothing up and with every clear lit and both covers on, Help off and on (its ? too: the bar at its widest), the bar
+// is one row, nothing on it cut or scrolling, from Windows' smallest window (1008) up; Picture in Picture's room holds
+// Take off's look too.
+test('Picture in Picture and Lower Thirds show their words at every width: two lines below 1440 px, their icon and one line from 1440; the bar whole from 1008 px', async () => {
+  const { app } = await launchApp(OWN_APPEARANCE);
+  try {
+    const win = await operatorPage(app);
+    await operatorReady(win);
+    await win.evaluate(() => document.fonts.ready.then(() => undefined));
+    const measure = () =>
+      win.locator('[data-zone="bar"]').evaluate((bar) => {
+        const openers = ['bar-pip', 'bar-lower-thirds'].map((id) => {
+          const button = bar.querySelector<HTMLElement>(`[data-testid="${id}"]`);
+          const words = button?.querySelector<HTMLElement>(':scope > span:not([aria-hidden])');
+          if (!button || !words) throw new Error(`${id} or its words are missing`);
+          const box = button.getBoundingClientRect();
+          const said = words.getBoundingClientRect();
+          const icon = button.querySelector('svg');
+          const room = button.parentElement?.dataset['barRoom'] === 'pip' ? button.parentElement : null;
+          return {
+            id,
+            words: words.innerText.replace(/\s+/gu, ' ').trim(),
+            lines: new Set([...words.children].map((line) => Math.round(line.getBoundingClientRect().top)))
+              .size,
+            size: getComputedStyle(words).fontSize,
+            icon: icon !== null && getComputedStyle(icon).display !== 'none',
+            height: box.height,
+            width: box.width,
+            // Its words inside its edges, whole.
+            inside:
+              said.left >= box.left + 1 &&
+              said.right <= box.right - 1 &&
+              said.top >= box.top + 1 &&
+              said.bottom <= box.bottom - 1,
+            cut: button.scrollWidth > button.clientWidth + 1 || button.scrollHeight > button.clientHeight + 1,
+            // Picture in Picture's room: as wide as the wider of its looks (Picture in Picture, Take off), its button
+            // filling it.
+            room: room
+              ? {
+                  width: room.getBoundingClientRect().width,
+                  held: [...room.querySelectorAll(':scope > span[aria-hidden="true"]')].map(
+                    (look) => look.getBoundingClientRect().width,
+                  ),
+                }
+              : null,
+          };
+        });
+        const buttons = [...bar.querySelectorAll<HTMLElement>('button')].filter(
+          (b) => b.offsetParent !== null && !b.getAttribute('aria-label')?.startsWith('What is this?'),
+        );
+        const tops = buttons.map((b) => Math.round(b.getBoundingClientRect().top));
+        const children = [...bar.children];
+        const helpAt = children.findIndex((el) => el.classList.contains('ml-auto'));
+        const leftEnd = Math.max(
+          ...children.slice(0, Math.max(helpAt, 0)).map((el) => el.getBoundingClientRect().right),
+        );
+        return {
+          openers,
+          rows: Math.max(...tops) - Math.min(...tops),
+          cut: buttons
+            .filter((b) => b.scrollWidth > b.clientWidth + 1)
+            .map((b) => b.getAttribute('aria-label') ?? b.innerText),
+          overflow: bar.scrollWidth > bar.clientWidth,
+          spare: helpAt > 0 ? (children[helpAt]?.getBoundingClientRect().left ?? 0) - leftEnd : null,
+        };
+      });
+    const measured = [];
+    let rev = 2_000_000;
+    for (const width of [1008, 1024, 1280, 1439, 1440, 1600] as const) {
+      await win.setViewportSize({ width, height: 645 });
+      // Help on too: the bar's ? beside the covers then, the bar at its widest (its keys hold their room either way).
+      for (const [what, mask, covers, help] of [
+        ['nothing up', 0, 0, false],
+        ['every clear lit, both covers on', 15, 3, false],
+        ['nothing up, Help on', 0, 0, true],
+        ['every clear lit, both covers on, Help on', 15, 3, true],
+      ] as const) {
+        await helpState(win, help);
+        await sendState(app, win, fixture(mask, covers), rev++);
+        const now = await measure();
+        const at = `${String(width)}, ${what}`;
+        measured.push({ width, what, ...now });
+        expect(now.overflow, `${at}: the bar does not scroll`).toBe(false);
+        expect(now.rows, `${at}: one row`).toBeLessThanOrEqual(2);
+        expect(now.cut, `${at}: no button cut`).toEqual([]);
+        expect(now.spare ?? -1, `${at}: room to spare before the ?`).toBeGreaterThanOrEqual(0);
+        const narrow = width < 1440;
+        for (const opener of now.openers) {
+          const where = `${at}: ${opener.id}`;
+          expect(opener.words, where).toBe(opener.id === 'bar-pip' ? 'Picture in Picture' : 'Lower Thirds');
+          expect(opener.lines, `${where}: its lines`).toBe(narrow ? 2 : 1);
+          expect(opener.size, `${where}: its type`).toBe(narrow ? '12px' : '14px');
+          expect(opener.icon, `${where}: its icon`).toBe(!narrow);
+          expect(opener.height, `${where}: the bar's 32 px`).toBe(32);
+          expect(opener.inside, `${where}: its words inside its edges`).toBe(true);
+          expect(opener.cut, `${where}: not cut`).toBe(false);
+          if (opener.room) {
+            expect(opener.room.held, `${where}: both looks held`).toHaveLength(2);
+            expect(opener.room.width, `${where}: the wider look's room`).toBe(Math.max(...opener.room.held));
+            expect(opener.width, `${where}: filling it`).toBe(opener.room.width);
+          }
+        }
+      }
+    }
+    console.log(
+      `A27_OPENERS_MEASURED ${JSON.stringify(measured.map(({ width, what, spare, openers }) => ({ width, what, spare, openers: openers.map((o) => [o.id, o.width]) })))}`,
+    );
+    await test.info().attach('a27-opener-words.json', {
+      body: JSON.stringify(measured, null, 2),
+      contentType: 'application/json',
+    });
+  } finally {
+    await app.close();
+  }
+});
+
 for (const simple of [false, true])
   for (const look of LOOKS)
     for (const width of WIDTHS)
