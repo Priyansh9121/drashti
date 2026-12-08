@@ -892,6 +892,17 @@ test('a representative 1080p H.264 source: real interior 15 s buttons present th
               latest: Frame | null = null;
             const ring: Frame[] = [];
             const observedMediaId = video.dataset['mediaId'];
+            // The data in hand and the seekable span at each receipt (triage 8 (b), next evidence 1): how many ranges,
+            // and up to 8 of them as [start, end] in seconds to the millisecond.
+            const spans = (ranges: TimeRanges) => {
+              const kept: [number, number][] = [];
+              for (let index = 0; index < Math.min(ranges.length, 8); index++)
+                kept.push([
+                  Math.round(ranges.start(index) * 1000) / 1000,
+                  Math.round(ranges.end(index) * 1000) / 1000,
+                ]);
+              return { count: ranges.length, kept };
+            };
             const nativeState = () => ({
               callbackWallMs: Date.now(),
               callbackMonoMs: performance.now(),
@@ -903,6 +914,8 @@ test('a representative 1080p H.264 source: real interior 15 s buttons present th
               networkState: video.networkState,
               linked: video.isConnected && video === document.querySelector(selector),
               sameSource: video.currentSrc === source,
+              buffered: spans(video.buffered),
+              seekable: spans(video.seekable),
             });
             interface NativeReceipt {
               sequence: number;
@@ -1506,6 +1519,133 @@ test('a representative 1080p H.264 source: real interior 15 s buttons present th
         if (operationError instanceof Error) throw operationError;
         throw new Error('The real jump failed.', { cause: operationError });
       }
+    }
+
+    // Passive, never a verdict (triage 8 (b), next evidence 3; the lead's yes, 8 Dec 2026): once the original pair
+    // above has passed, the same case's Back then Forward as a second observed pair, which separates a jump's
+    // direction from its order (the original pair is Forward then Back). No expect and no verdict: it clicks, waits
+    // for conditions within its own bounds, reads the same observers and prints one SEEK15_NATIVE line a jump. It
+    // runs only while 75 s of the case's 180 s are left, so the cleanup's time is untouched; anything failing in it is
+    // printed, never thrown.
+    const pairHead = {
+      kind: 'representative-1080p-pair2',
+      profile: 'h264-1080p30',
+      order: 'Back then Forward',
+    };
+    const pairRoles = ['LIVE', 'Main Hall', 'Overflow'];
+    const message = (error: unknown) =>
+      (error instanceof Error ? error.message : String(error)).slice(0, 2048);
+    try {
+      const left = caseDeadline - performance.now();
+      if (left < 75_000) {
+        console.log(
+          `SEEK15_NATIVE ${JSON.stringify({ ...pairHead, skipped: 'under 75 s left', leftMs: Math.round(left) })}`,
+        );
+      } else {
+        // The original Back's catch-up ends first: each picture back at rate 1, 5 s at most (a condition, no verdict).
+        const settleFrom = performance.now();
+        const settling = await Promise.allSettled(
+          watched.map(({ page, handle }) =>
+            page.waitForFunction(
+              (watch) => {
+                const latest = watch.read().latest;
+                return latest !== null && Math.abs(latest.playbackRate - 1) < 0.005;
+              },
+              handle,
+              { polling: 100, timeout: 5_000 },
+            ),
+          ),
+        );
+        const settle = {
+          settled: settling.every((result) => result.status === 'fulfilled'),
+          settleMs: Math.round(performance.now() - settleFrom),
+        };
+        for (const [name, button] of [
+          ['Back 15 s', back],
+          ['Forward 15 s', forward],
+        ] as const) {
+          const receipt: Record<string, unknown> = { ...pairHead, ...settle, action: name };
+          let landed = false;
+          try {
+            const before = timingOf(await backgroundLayer(win));
+            receipt['before'] = before;
+            await Promise.all(watched.map(({ handle }) => handle.evaluate((watch) => watch.begin())));
+            const clickedMono = performance.now();
+            receipt['automationBeforeWallMs'] = Date.now();
+            await button.click({ timeout: 3_000 });
+            receipt['automationAfterWallMs'] = Date.now();
+            // LIVE's own seeking event (its observer, since begin()), 3 s at most; then the engine's seek, read once.
+            const [liveWatch] = watched;
+            if (liveWatch)
+              await liveWatch.page.waitForFunction(
+                (watch) => watch.read().phases.firstSeeking !== null,
+                liveWatch.handle,
+                { polling: 50, timeout: 3_000 },
+              );
+            const accepted = timingOf(await backgroundLayer(win));
+            const seek =
+              accepted.seek && accepted.seek.at > (before.seek?.at ?? before.startedAt)
+                ? accepted.seek
+                : null;
+            receipt['seek'] = seek;
+            receipt['seekingAfterMs'] = Math.round(performance.now() - clickedMono);
+            if (seek) {
+              await Promise.all(
+                watched.map(({ handle }) =>
+                  handle.evaluate((watch, target) => watch.target(target), { ...seek, durationMs }),
+                ),
+              );
+              // Each picture within the original bar's 0.25 s of the clock, 10 s from the click at most.
+              const landing = await Promise.allSettled(
+                watched.map(async ({ page, handle }) => {
+                  await page.waitForFunction(
+                    ({ watch, seek: goal, durationMs: length }) => {
+                      const state = watch.read();
+                      const frame = state.latest;
+                      return (
+                        frame !== null &&
+                        frame.sequence > state.baseline &&
+                        frame.callbackWallMs >= goal.at &&
+                        Math.abs(
+                          frame.mediaTime -
+                            Math.min(
+                              length / 1000,
+                              (goal.toMs + Math.max(0, frame.callbackWallMs - goal.at)) / 1000,
+                            ),
+                        ) < 0.25
+                      );
+                    },
+                    { watch: handle, seek, durationMs },
+                    { polling: 100, timeout: Math.max(1, 10_000 - (performance.now() - clickedMono)) },
+                  );
+                  return Math.round(performance.now() - clickedMono);
+                }),
+              );
+              landed = landing.every((result) => result.status === 'fulfilled');
+              receipt['landedAfterMs'] = landing.map((result) =>
+                result.status === 'fulfilled' ? result.value : null,
+              );
+              receipt['sound'] = await offsetOf(audio, heard.selector, accepted);
+            }
+          } catch (error) {
+            receipt['error'] = message(error);
+          }
+          const reads = await Promise.allSettled(
+            watched.map(({ handle }) => handle.evaluate((watch) => watch.read())),
+          );
+          receipt['pictures'] = reads.map((result, index) => ({
+            index,
+            role: pairRoles[index] ?? `picture ${index}`,
+            ...(result.status === 'fulfilled' ? result.value : { readError: message(result.reason) }),
+          }));
+          receipt['limits'] =
+            'passive second pair: no expect or verdict, bounded condition waits, the same observers and bar as above';
+          console.log(`SEEK15_NATIVE ${JSON.stringify(receipt)}`);
+          if (!landed) break;
+        }
+      }
+    } catch (error) {
+      console.log(`SEEK15_NATIVE ${JSON.stringify({ ...pairHead, error: message(error) })}`);
     }
   } catch (error) {
     primaryError =
