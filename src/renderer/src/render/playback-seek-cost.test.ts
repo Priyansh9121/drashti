@@ -30,6 +30,9 @@ class GopMedia extends EventTarget {
   readyState = 0;
   loop = false;
   muted = false;
+  /** Its picture's size, as a video reports it once its metadata is in (0 × 0: not known). */
+  videoWidth = 0;
+  videoHeight = 0;
   seeks = 0;
   /** How long (ms) it has spent seeking: its picture still all that time. */
   seekingMs = 0;
@@ -332,6 +335,146 @@ describe('a picture whose seeks land slowly (owner item 6: downloaded 4K)', () =
       rates.every((r) => Math.abs(r - 1) <= SOUND_LIMITS.maxRateChange + 1e-9),
       `a sound's speeds ${rates.join(', ')}`,
     ).toBe(true);
+    s.stop();
+  });
+});
+
+/** CI's Windows, a 1080p H.264 picture (skips.spec.ts:522): about 125 frames decoded a second, keyframes 5 s apart. */
+const SOFTWARE_1080 = { fps: 30, gop: 5, frameMs: 8, baseMs: 40 };
+
+describe('a picture of 1080p or less whose 15 s jump lands slowly (S2, alpha.27: the owner’s 1080p lag)', () => {
+  beforeEach(() => {
+    vi.useFakeTimers({
+      toFake: ['setTimeout', 'clearTimeout', 'setInterval', 'clearInterval', 'Date', 'performance'],
+    });
+    vi.setSystemTime(new Date('2026-12-09T10:00:00Z'));
+    vi.stubGlobal('HTMLMediaElement', { HAVE_CURRENT_DATA: 2 });
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.unstubAllGlobals();
+  });
+
+  const LENGTH = 120;
+
+  /** A picture of this size playing from the top, which the engine can send somewhere new; its speeds as set. */
+  const played = (width: number, height: number) => {
+    const v = new GopMedia(LENGTH, SOFTWARE_1080);
+    v.videoWidth = width;
+    v.videoHeight = height;
+    const rates: number[] = [];
+    v.addEventListener('ratechange', () => rates.push(v.playbackRate));
+    const startedAt = Date.now();
+    const timing: { loop: boolean; seek?: PlaybackSeek } = { loop: false };
+    const playback = startPlayback(v as unknown as HTMLMediaElement, {
+      mediaId: 'hall-1080p',
+      startedAt,
+      limits: PICTURE_LIMITS,
+      timing: () => timing,
+    });
+    const offset = () =>
+      playbackOffset(
+        v.currentTime,
+        playbackPosition({ startedAt, ...timing }, LENGTH, Date.now()),
+        LENGTH,
+        false,
+      );
+    return {
+      v,
+      rates,
+      stop: playback,
+      offset,
+      sendTo: (toMs: number) => {
+        timing.seek = { at: Date.now(), toMs };
+        playback.resync();
+      },
+      /** Run the clock on in 1 ms steps until it is within `bar` seconds of its clock (ms taken), or `most` ms. */
+      until: (bar: number, most: number) => {
+        for (let ms = 1; ms <= most; ms++) {
+          vi.advanceTimersByTime(1);
+          if (!v.seeking && Math.abs(offset()) < bar) return ms;
+        }
+        return Number.POSITIVE_INFINITY;
+      },
+    };
+  };
+
+  /** Forward 15 s from 19.5 s to 34.5 s, 4.5 s past a keyframe: a 1.12 s landing, aimed by nothing learned yet. */
+  const forward = (s: ReturnType<typeof played>) => {
+    vi.advanceTimersByTime(19_500);
+    expect(Math.abs(s.offset()), 'in step before the jump').toBeLessThan(2 / 30);
+    s.sendTo(34_500);
+    expect(s.v.seeking, 'jumped at once').toBe(true);
+    vi.advanceTimersByTime(s.v.landingMs(34.5));
+    expect(s.v.seeking, 'landed').toBe(false);
+    const behind = -s.offset();
+    expect(behind, 'landed about its landing’s time behind').toBeGreaterThan(1);
+    return behind;
+  };
+
+  it('1920 × 1080: lands once, then catches up at 1.5x (not 1.25x), within the 0.25 s bar in half the time, then plays at 1x', () => {
+    const s = played(1920, 1080);
+    const seeks = s.v.seeks;
+    const behind = forward(s);
+    // At 1.5x it closes half a second a second: (1.12 - 0.25) / 0.5 = 1.74 s, plus up to one 250 ms check to start.
+    const tookMs = s.until(0.25, 6000);
+    expect(
+      tookMs,
+      `ms from landing ${behind.toFixed(2)} s behind to within the 0.25 s bar`,
+    ).toBeLessThanOrEqual(((behind - 0.25) / 0.5) * 1000 + 300);
+    expect(Math.max(...s.rates), `speeds ${s.rates.join(', ')}`).toBeCloseTo(1.5, 9);
+    expect(s.until(2 / 30, 4000), 'then within two frames').toBeLessThan(4000);
+    vi.advanceTimersByTime(3000);
+    expect(s.v.playbackRate, 'back at its own speed once in step').toBe(1);
+    expect(Math.abs(s.offset()), 'and stays in step').toBeLessThan(2 / 30);
+    expect(s.v.seeks - seeks, 'the one jump it was sent: no chase of jumps').toBe(1);
+    s.stop();
+  });
+
+  it('upright 1080 × 1920 (a phone’s video) counts as 1080p: 1.5x', () => {
+    const s = played(1080, 1920);
+    forward(s);
+    s.until(0.25, 6000);
+    expect(Math.max(...s.rates), `speeds ${s.rates.join(', ')}`).toBeCloseTo(1.5, 9);
+    s.stop();
+  });
+
+  for (const [what, width, height] of [
+    ['3840 × 2160 (4K: its decoder may not keep up faster)', 3840, 2160],
+    ['2560 × 1440 (larger than 1080p)', 2560, 1440],
+    ['a size not known yet (0 × 0)', 0, 0],
+  ] as const) {
+    it(`${what}: as before, never faster than 1.25x`, () => {
+      const s = played(width, height);
+      forward(s);
+      vi.advanceTimersByTime(8000);
+      expect(Math.max(...s.rates), `speeds ${s.rates.join(', ')}`).toBeCloseTo(1.25, 9);
+      expect(Math.abs(s.offset()), 'in step by speed, 8 s on').toBeLessThan(2 / 30);
+      s.stop();
+    });
+  }
+
+  it('a second press while the first is landing (b508): its jump is made the moment the first lands, at 1x, then 1.5x', () => {
+    const s = played(1920, 1080);
+    vi.advanceTimersByTime(19_500);
+    const seeks = s.v.seeks;
+    s.sendTo(34_500);
+    vi.advanceTimersByTime(500);
+    expect(s.v.seeking, 'still landing the first').toBe(true);
+    s.sendTo(49_500);
+    expect(s.v.seeks - seeks, 'the second waits for the first to land').toBe(1);
+    vi.advanceTimersByTime(s.v.landingMs(34.5) - 500);
+    expect(s.v.seeks - seeks, 'the second is jumped the moment the first lands').toBe(2);
+    expect(s.v.seeking, 'and is landing').toBe(true);
+    expect(s.v.playbackRate, 'at its own speed').toBe(1);
+    const tookMs = s.until(0.25, 6000);
+    expect(tookMs, 'then within the 0.25 s bar').toBeLessThan(6000);
+    vi.advanceTimersByTime(4000);
+    expect(s.v.seeks - seeks, 'one jump a press').toBe(2);
+    expect(Math.max(...s.rates), `speeds ${s.rates.join(', ')}`).toBeLessThanOrEqual(1.5 + 1e-9);
+    expect(Math.min(...s.rates), `speeds ${s.rates.join(', ')}`).toBeGreaterThanOrEqual(0.5 - 1e-9);
+    expect(Math.abs(s.offset()), 'in step').toBeLessThan(2 / 30);
+    expect(s.v.playbackRate, 'at its own speed once in step').toBe(1);
     s.stop();
   });
 });
