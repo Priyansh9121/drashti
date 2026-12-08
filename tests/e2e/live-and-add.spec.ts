@@ -26,8 +26,10 @@ import { makeTestImage } from './test-media';
  * Session 26a step 6: the preview headed LIVE, with no Next under it (the
  * stage screen and the remote keep theirs); Edit layout… on the stage
  * screen's panel; and imports added to the open playlist, but for the
- * library's own drop place and Import…, which bring them into the library
- * only (Q57-11, the owner, 12 Nov 2026). Links use a Dropbox stand-in and a
+ * library's Import…, which brings them into the library only (Q57-11, the
+ * owner, 12 Nov 2026; until alpha.27 its own drop place did too, and since
+ * then drops there use the open playlist, the owner's alpha.27 item 4: "Library
+ * sheet external drops use same destination"). Links use a Dropbox stand-in and a
  * fake yt-dlp. Placeholder files and made-up links only.
  */
 
@@ -113,7 +115,7 @@ test('the preview is headed LIVE with no Next under it; Edit layout… opens the
   await app.close();
 });
 
-test('the library’s Import and drops on the list and title bring pictures into the library only, never the open playlist (Q57-11); dropped on the window they go into the open playlist too, with Undo for its rows', async () => {
+test('the library’s Import brings pictures into the library only, never the open playlist (Q57-11); dropped on its list and title (alpha.27 item 4) or on the window they go into the open playlist too, with Undo for its rows', async () => {
   const { app } = await launchApp();
   const win = await operatorPage(app);
   await operatorReady(win);
@@ -145,36 +147,47 @@ test('the library’s Import and drops on the list and title bring pictures into
     },
     [a, b],
   );
-  // The library's Import… › Files…, then a picture dropped on its list: each into the library.
+  // The library's Import… › Files…: into the library only. Then a picture dropped on its list, and a folder: into the
+  // library and the open playlist, the same destination as a drop anywhere else (the owner's alpha.27 item 4), in
+  // that order and nothing from Import… with them.
   await openLibrary(win);
   await win.getByTestId('library-sheet').getByRole('button', { name: 'Import…' }).click();
   await win.getByRole('menuitem', { name: 'Files…' }).click();
   await expect
     .poll(() => mediaNames(win))
     .toEqual(expect.arrayContaining(['Placeholder A.png', 'Placeholder B.png']));
+  expect(await labels(win)).toEqual([]);
   await dropFiles(win, win.getByTestId('library-drop'), [c]);
   await expect.poll(() => mediaNames(win)).toContain('Placeholder C.png');
+  await expect.poll(() => labels(win)).toEqual(['Placeholder C.png']);
   await dropPaths(win, win.getByTestId('library-drop'), [listFolder]);
   await expect.poll(() => mediaNames(win)).toContain('Placeholder E.png');
+  await expect.poll(() => labels(win)).toEqual(['Placeholder C.png', 'Placeholder E.png']);
   expect(await playlistNames()).toEqual(originalPlaylists);
   await expect(win.getByTestId('playlist-title')).toHaveText('Placeholder Sunday');
-  expect(await labels(win)).toEqual([]);
 
+  // Dropped on the library's title: the same.
   const title = win.getByTestId('library-sheet').getByRole('heading', { name: 'Library', exact: true });
   await dropPaths(win, title, [titleFolder]);
   await expect.poll(() => mediaNames(win)).toContain('Placeholder F.png');
+  await expect
+    .poll(() => labels(win))
+    .toEqual(['Placeholder C.png', 'Placeholder E.png', 'Placeholder F.png']);
   expect(await playlistNames()).toEqual(originalPlaylists);
   await expect(win.getByTestId('playlist-title')).toHaveText('Placeholder Sunday');
-  expect(await labels(win)).toEqual([]);
-  // A picture dropped on the window (on LIVE) goes into the open playlist too, and it alone: what came in through
-  // the library never does.
+  // A picture dropped on the window (on LIVE) goes into the open playlist too, at its end; Import…'s never do.
   await dropFiles(win, win.getByTestId('live-preview'), [d], { overlay: false });
-  await expect.poll(() => labels(win)).toEqual(['Placeholder D.png']);
+  await expect
+    .poll(() => labels(win))
+    .toEqual(['Placeholder C.png', 'Placeholder E.png', 'Placeholder F.png', 'Placeholder D.png']);
   await expect(win.getByTestId('import-report')).toHaveCount(0);
   await expect(win.getByTestId('import-result').getByRole('button', { name: 'Report' })).toHaveCount(0);
   await closeLibrary(win);
+  // Undo takes back the last drop's row alone.
   await win.getByTestId('undo-removal').getByRole('button', { name: /Undo/ }).click();
-  await expect.poll(() => labels(win)).toEqual([]);
+  await expect
+    .poll(() => labels(win))
+    .toEqual(['Placeholder C.png', 'Placeholder E.png', 'Placeholder F.png']);
   expect(await mediaNames(win)).toEqual(
     expect.arrayContaining([
       'Placeholder A.png',
