@@ -291,6 +291,28 @@ function lifecycle({
   };
 }
 
+/** Before and during must exercise exactly the same actual clipped paint/read geometry. */
+function expectEarlyPaint(run: ReturnType<typeof lifecycle>): void {
+  const paint = run.pen.firstPaint();
+  const read = paint.findIndex((call) => call.name === 'drawImage');
+  for (const name of ['stroke', 'fillText']) {
+    const indices = paint.flatMap((call, index) => (call.name === name ? [index] : []));
+    expect(indices).toHaveLength(2);
+    expect(indices[0]).toBeLessThan(read);
+    expect(indices[1]).toBeGreaterThan(read);
+    expect(indices.map((index) => paint[index]?.clipped)).toEqual([true, true]);
+  }
+  expect(paint.filter((call) => call.name === 'roundRect').map((call) => call.args)).toEqual([
+    [0.5, 0.5, 223, 127, 6],
+    [0.5, 0.5, 223, 127, 6],
+  ]);
+  expect(paint[read]?.args).toEqual([run.pen.canvas, 252, 24, 8, 8, 8, 96, 8, 8]);
+  expect(run.pen.clips).toEqual([]);
+  expect(run.pen.clipped()).toBe(false);
+  expect(run.image.decode).not.toHaveBeenCalled();
+  expect(run.queries).not.toContain('img');
+}
+
 describe('the early native structural canvas in the production warm-up phase chain', () => {
   it('has painted two clipped strokes before the first before frame completes, with during/image work withheld', () => {
     const run = lifecycle();
@@ -307,38 +329,56 @@ describe('the early native structural canvas in the production warm-up phase cha
       'real early strokes after one before frame',
     ).toHaveLength(2);
     expect(paint.filter((call) => call.name === 'fillText')).toHaveLength(2);
+    expectEarlyPaint(run);
   });
 
   it('the same fixture paints actual clipped strokes/glyphs around its non-overlapping read in during', () => {
     const run = lifecycle({ phase: 'during' });
-    const paint = run.pen.firstPaint();
-    const read = paint.findIndex((call) => call.name === 'drawImage');
-    for (const name of ['stroke', 'fillText']) {
-      const indices = paint.flatMap((call, index) => (call.name === name ? [index] : []));
-      expect(indices).toHaveLength(2);
-      expect(indices[0]).toBeLessThan(read);
-      expect(indices[1]).toBeGreaterThan(read);
-      expect(indices.map((index) => paint[index]?.clipped)).toEqual([true, true]);
-    }
-    expect(paint.filter((call) => call.name === 'roundRect').map((call) => call.args)).toEqual([
-      [0.5, 0.5, 223, 127, 6],
-      [0.5, 0.5, 223, 127, 6],
-    ]);
-    expect(paint[read]?.args).toEqual([run.pen.canvas, 252, 24, 8, 8, 8, 96, 8, 8]);
-    expect(run.pen.clips).toEqual([]);
-    expect(run.pen.clipped()).toBe(false);
-    expect(run.image.decode).not.toHaveBeenCalled();
-    expect(run.queries).not.toContain('img');
+    expectEarlyPaint(run);
   });
 
-  it.each([
-    { page: 'live' as const, chipless: true },
-    { page: 'output' as const, chipless: false },
-    { page: 'stream' as const, chipless: false },
-  ])('does not paint an early native canvas for $page/chipless=$chipless', (options) => {
-    const run = lifecycle({ ...options, phase: 'during' });
+  it.each(
+    (['before', 'during'] as const).flatMap((phase) => [
+      { phase, page: 'live' as const, chipless: true },
+      { phase, page: 'output' as const, chipless: false },
+      { phase, page: 'stream' as const, chipless: false },
+    ]),
+  )('does not paint an early native canvas for $phase/$page/chipless=$chipless', (options) => {
+    const run = lifecycle(options);
     expect(run.pen.calls).toEqual([]);
     expect(run.image.decode).not.toHaveBeenCalled();
+  });
+
+  it.each(['pictures', 'settle'] as const)('does not create the native portal in %s', (phase) => {
+    expect(
+      NativeWarmUpLayer({
+        page: 'live',
+        phase,
+        uiParent: { nodeType: 1 } as HTMLElement,
+        canvas: { width: 1920, height: 1080 },
+        chipless: false,
+        structurePicture: '',
+        uiDrawing: { current: null },
+        uiPainted: { current: null },
+        uiStructure: { current: null },
+      }),
+    ).toBeFalsy();
+  });
+
+  it.each(['before', 'during'] as const)('requires the original portal parent in %s', (phase) => {
+    expect(
+      NativeWarmUpLayer({
+        page: 'live',
+        phase,
+        uiParent: null,
+        canvas: { width: 1920, height: 1080 },
+        chipless: false,
+        structurePicture: '',
+        uiDrawing: { current: null },
+        uiPainted: { current: null },
+        uiStructure: { current: null },
+      }),
+    ).toBeNull();
   });
 
   it('the actual cap after one before frame prevents the already queued frame from painting or entering during', () => {

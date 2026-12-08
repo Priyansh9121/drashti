@@ -1071,7 +1071,7 @@ export function NativeWarmUpLayer({
   return (
     page === 'live' &&
     uiParent &&
-    phase === 'during' &&
+    (phase === 'before' || phase === 'during') &&
     createPortal(
       <Fragment key={`${String(canvas.width)}x${String(canvas.height)}`}>
         <div
