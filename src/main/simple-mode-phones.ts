@@ -180,6 +180,8 @@ export const COMMANDS_IN_SIMPLE_MODE: Readonly<Record<EngineCommandType, Command
   clearLayer: 'down',
   clearAll: 'simple',
   putBack: 'simple',
+  // The operator window's own, 10 s after Clear all (alpha.27); no phone sends it.
+  dropPutBack: 'simple',
   // Its F9 only (no phone sends it).
   oops: 'simple',
   setBlackout: 'simple',

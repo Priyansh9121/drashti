@@ -168,6 +168,12 @@ export const engineCommandSchema = z.discriminatedUnion('type', [
   /** Put back what Clear all took down, while nothing else has gone up since. */
   z.object({ type: z.literal('putBack') }),
   /**
+   * Put it back no longer offered (alpha.27, the owner's review of 8 Dec, item 7: it lingered): the operator window
+   * sends it 10 s after Clear all (operator/put-back-offer.ts, its time held while the pointer or keyboard is on Put it
+   * back), and Clear all is back in its place. Only the offer ends: nothing is put back or taken down.
+   */
+  z.object({ type: z.literal('dropPutBack') }),
+  /**
    * Oops (Session 55, the owner's idea B): what was on the screens before the last change put back, one step at a time
    * (the last OOPS_STEPS at least), a video carrying on where it would be by now, as Put it back's does.
    */
