@@ -1,5 +1,6 @@
 import { expect, test } from '@playwright/test';
 import { launchApp, operatorPage, operatorReady, type PageGlobals } from './helpers';
+import { chooseView, expectView } from './playlist-view';
 
 test('direct playlist switches restore each saved view without carrying or overwriting another playlist choice', async () => {
   const { app } = await launchApp();
@@ -28,9 +29,8 @@ test('direct playlist switches restore each saved view without carrying or overw
     const first = win.getByTestId('playlist-node').filter({ hasText: 'Placeholder view one' });
     const second = win.getByTestId('playlist-node').filter({ hasText: 'Placeholder view two' });
     const open = win.getByTestId('open-playlist');
-    const view = open.getByLabel('Playlist layout', { exact: true });
     await first.click();
-    await expect(view).toHaveValue('list');
+    await expectView(open, 'list');
     await open.getByTestId('slide-thumb').first().click();
     const live = () =>
       win.evaluate(async () => (await (globalThis as PageGlobals).drashti.engine.snapshot()).state.live);
@@ -41,23 +41,23 @@ test('direct playlist switches restore each saved view without carrying or overw
         ids,
       );
     const originalOrder = await order();
-    await view.selectOption('grid');
+    await chooseView(open, 'grid');
     await second.click();
-    await expect(view).toHaveValue('list');
-    await view.selectOption('cards');
+    await expectView(open, 'list');
+    await chooseView(open, 'cards');
     for (let i = 0; i < 2; i++) {
       await first.click();
-      await expect(view).toHaveValue('grid');
+      await expectView(open, 'grid');
       await second.click();
-      await expect(view).toHaveValue('cards');
+      await expectView(open, 'cards');
     }
     expect(await live()).toEqual(originalLive);
     expect(await order()).toEqual(originalOrder);
     await open.getByTestId('playlist-close').click();
     await first.click();
-    await expect(view).toHaveValue('grid');
+    await expectView(open, 'grid');
     await second.click();
-    await expect(view).toHaveValue('cards');
+    await expectView(open, 'cards');
   } finally {
     await app.close();
   }

@@ -12,6 +12,13 @@ import {
   type PageGlobals,
 } from './helpers';
 import { mouseDrag } from './mouse-drag';
+import {
+  choosePreviewSize,
+  chooseView,
+  expectNoPreviewSizes,
+  expectPreviewSize,
+  expectView,
+} from './playlist-view';
 import { CI_WINDOW, sizeOperatorWindow } from './window-size';
 
 // Display-only layout changes must never alter the show or the saved order.
@@ -47,8 +54,8 @@ test('playlist thumbnail grid and preview cards preserve order and live state an
       return { items: await d.playlists.items(id), state: (await d.engine.snapshot()).state.live };
     }, made.id);
     const labels = await slides.getByTestId('slide-label').allTextContents();
-    await open.getByLabel('Playlist layout', { exact: true }).selectOption('grid');
-    await open.getByLabel('Playlist preview size', { exact: true }).fill('160');
+    await chooseView(open, 'grid');
+    await choosePreviewSize(open, 160);
     await expect(open).toHaveAttribute('data-playlist-layout', 'grid');
     await expect
       .poll(async () =>
@@ -64,7 +71,7 @@ test('playlist thumbnail grid and preview cards preserve order and live state an
       .toBe(true);
     const gridPicture = await slides.first().locator('[data-slide-preview]').boundingBox();
     expect(gridPicture?.width).toBeGreaterThan(100);
-    await open.getByLabel('Playlist layout', { exact: true }).selectOption('cards');
+    await chooseView(open, 'cards');
     await expect(open).toHaveAttribute('data-playlist-layout', 'cards');
     await expect
       .poll(async () =>
@@ -84,11 +91,11 @@ test('playlist thumbnail grid and preview cards preserve order and live state an
     expect(after).toEqual(before);
     await open.getByTestId('playlist-close').click();
     await win.getByTestId('playlist-node').filter({ hasText: 'Placeholder layout playlist' }).click();
-    await expect(open.getByLabel('Playlist layout', { exact: true })).toHaveValue('cards');
-    await expect(open.getByLabel('Playlist preview size', { exact: true })).toHaveValue('160');
-    await open.getByLabel('Playlist layout', { exact: true }).selectOption('list');
+    await expectView(open, 'cards');
+    await expectPreviewSize(open, 160);
+    await chooseView(open, 'list');
     await expect(open).toHaveAttribute('data-playlist-layout', 'list');
-    await expect(open.getByLabel('Playlist preview size', { exact: true })).toHaveCount(0);
+    await expectNoPreviewSizes(open);
     expect(await slides.getByTestId('slide-label').allTextContents()).toEqual(labels);
   } finally {
     await app.close();
@@ -224,8 +231,8 @@ test('thumbnail grid dragging uses the tile left and right halves and preserves 
     });
     await win.getByTestId('playlist-node').filter({ hasText: 'Placeholder grid drag list' }).click();
     const open = win.getByTestId('open-playlist');
-    await open.getByLabel('Playlist layout', { exact: true }).selectOption('grid');
-    await open.getByLabel('Playlist preview size', { exact: true }).fill('160');
+    await chooseView(open, 'grid');
+    await choosePreviewSize(open, 160);
     const slides = open.getByTestId('slide-thumb');
     await expect(slides).toHaveCount(4);
     const labels = slides.getByTestId('slide-label');
