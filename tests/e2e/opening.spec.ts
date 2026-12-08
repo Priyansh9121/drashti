@@ -28,7 +28,7 @@ import {
 } from './helpers';
 import { logLines } from './log-lines';
 import { PLACEHOLDER_OPENING_PHOTO } from './opening-photo';
-import { pEvidenceWanted, pHostLine, pWindowsLine } from './p-evidence';
+import { pEvidenceWanted, pHostLine, pOpeningSoundRead, pWindowsLine } from './p-evidence';
 import { lightOf } from './pixels';
 import { drawPicture, engineState, goLive, halves, makeSlides, plain } from './placeholder-slides';
 import { makeTestTone } from './test-media';
@@ -986,9 +986,12 @@ test('the pack’s sound (a generated tone, any case) plays gently with its phot
       )
       .toBe(true);
   } finally {
-    p10?.finish();
-    // P_EVIDENCE_V1 (P10, macp9): whether each window counts as seen as Drashti started, once the poll has decided.
-    if (p10) await pWindowsLine('P10', first.app, 'start');
+    // P_EVIDENCE_V1 (P10, macp9): whether Chromium asked Main for the sound's file, and how Main answered (a count Main
+    // keeps in tests only), then whether each window counts as seen as Drashti started; both once the poll has decided.
+    if (p10) {
+      p10.finish(await pOpeningSoundRead(first.app));
+      await pWindowsLine('P10', first.app, 'start');
+    }
   }
   heardGently(await notes());
   const stopped = await win
@@ -1037,8 +1040,9 @@ test('the pack’s sound (a generated tone, any case) plays gently with its phot
 // On CI, for the asking test only, in a full run or a selection naming it (p-evidence.ts): one line an attempt, of
 // values only (no paths, no names), under 2 KB, kept by the bounded reader's P_EVIDENCE_V1 token. It notes what the
 // poll reads anyway, with the same check: no Main call, page action, timer or wait; nothing here throws into the test
-// or changes its verdict. The one exception is P10's windows lines (p-evidence.ts pWindowsLine, macp9): a capped read
-// in Main, made only once the preview's checks, and the start's poll, have decided.
+// or changes its verdict. The exceptions are P10's windows lines (p-evidence.ts pWindowsLine, macp9) and its read of
+// the opening sound's requests (pOpeningSoundRead, macp9): capped reads in Main, made only once the preview's checks,
+// and the start's poll, have decided.
 
 function pEvidenceLine(group: string, values: Record<string, unknown>): void {
   try {
@@ -1073,9 +1077,11 @@ interface OpeningSoundRead {
  * each [ms since the poll began, paused, currentTime, readyState, error code, ended, data-level, how many opening
  * sounds, the opening's data-photos (1 its photo, 0 the lamp after READY_WAIT), data-opening-held, networkState,
  * buffered to (s)]; the last read's source scheme; and how many polls read. read() gives back the poll's own check
- * unchanged.
+ * unchanged. finish(sound) adds Main's count of the opening sound's requests (macp9, p-evidence.ts pOpeningSoundRead),
+ * with soundAt, ms since the poll began as it was read: a request `now - at` ms before the read came about
+ * `soundAt - (now - at)` ms into the poll (negative: before it).
  */
-function observeP10(): { read(r: OpeningSoundRead): boolean; finish(): void } {
+function observeP10(): { read(r: OpeningSoundRead): boolean; finish(sound?: unknown): void } {
   const started = Date.now();
   const reads: (number | string | null)[][] = [];
   let polls = 0;
@@ -1106,8 +1112,15 @@ function observeP10(): { read(r: OpeningSoundRead): boolean; finish(): void } {
       }
       return r.done;
     },
-    finish() {
-      pEvidenceLine('P10', { polls, reads, scheme, errors });
+    finish(sound) {
+      const soundAt = Date.now() - started;
+      pEvidenceLine('P10', {
+        polls,
+        reads,
+        scheme,
+        errors,
+        ...(sound === undefined ? {} : { sound, soundAt }),
+      });
     },
   };
 }

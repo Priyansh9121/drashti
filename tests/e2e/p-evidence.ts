@@ -3,6 +3,7 @@ import { test } from '@playwright/test';
 import { spawnSync } from 'node:child_process';
 import { freemem, loadavg, totalmem, uptime } from 'node:os';
 import { basename, relative, sep } from 'node:path';
+import { type SoundAsksValues, soundAsksValues } from './p-sound';
 import { powerSettings, type WindowsRead, windowsValues } from './p-windows';
 
 /*
@@ -248,6 +249,43 @@ export async function pWindowsLine(
     });
   } catch {
     // Evidence only: nothing reaches the test.
+  }
+}
+
+/** The longest Main may take over P10's read of the opening sound's requests (ms); past it the read is 'late'. */
+const SOUND_READ_MS = 2000;
+
+/**
+ * P10 (macp9): the opening sound's requests as Main's media scheme saw them (a count Main keeps under a test switch,
+ * src/main/opening/opening-sound-seen.ts; p-sound.ts), for P10's own line: whether Chromium asked Main for the file,
+ * when, and how Main answered. 'none' where Main keeps no count, 'late' past SOUND_READ_MS, 'failed', or 'bad'. A
+ * read of a value only, on Main's own turn, made once the poll has decided; nothing in it acts on Main. Never throws.
+ */
+export async function pOpeningSoundRead(
+  app: ElectronApplication,
+): Promise<SoundAsksValues | 'none' | 'late' | 'failed' | 'bad'> {
+  try {
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const read = await Promise.race([
+      app
+        .evaluate(async () => {
+          // On Main's own turn first (a24-nature-hang, src/main/e2e-main-evaluate.test.ts).
+          await new Promise<void>((resolve) => setImmediate(resolve));
+          const seen = (globalThis as { drashtiTestOpeningSound?: () => unknown }).drashtiTestOpeningSound;
+          return seen ? seen() : 'none';
+        })
+        .then((raw) => (raw === 'none' ? ('none' as const) : soundAsksValues(raw)))
+        .catch(() => 'failed' as const),
+      new Promise<'late'>((resolve) => {
+        timer = setTimeout(() => {
+          resolve('late');
+        }, SOUND_READ_MS);
+      }),
+    ]);
+    clearTimeout(timer);
+    return read;
+  } catch {
+    return 'failed';
   }
 }
 

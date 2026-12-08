@@ -256,6 +256,7 @@ import {
 } from './media/media-protocol';
 import { openingPhotoPlace, openingPhotoThere } from './opening/opening-photo';
 import { OpeningService } from './opening/opening-service';
+import { OpeningSoundSeen, type SoundAsksRead } from './opening/opening-sound-seen';
 import { OpeningKeys } from './opening/opening-start';
 import { MediaDetailsService } from './media/media-details';
 import { PlayHistory } from './media/play-history';
@@ -3007,8 +3008,15 @@ function start(): void {
     const sent = await paced(response, asked?.what === 'media' ? asked.mediaId : null);
     return perfWatch ? watchedMedia(perfWatch, request, started, sent) : sent;
   };
+  // Tests only, never a packaged Drashti (P_EVIDENCE_V1, macp9): the opening sound's requests in the operator window's
+  // session, counted with their times and answers (opening/opening-sound-seen.ts) for P10's evidence line, read through
+  // globalThis.drashtiTestOpeningSound. Every request is answered as it would be without it.
+  const openingSoundSeen = anyTestSwitch() ? new OpeningSoundSeen(() => performance.now()) : null;
+  if (openingSoundSeen)
+    (globalThis as { drashtiTestOpeningSound?: () => SoundAsksRead }).drashtiTestOpeningSound = () =>
+      openingSoundSeen.read();
   // Every window's session: the default one, and the audio player's own.
-  protocol.handle(MEDIA_SCHEME, serveMedia);
+  protocol.handle(MEDIA_SCHEME, openingSoundSeen ? openingSoundSeen.watch(serveMedia) : serveMedia);
   audioSession.protocol.handle(MEDIA_SCHEME, serveMedia);
   streamSession.protocol.handle(MEDIA_SCHEME, serveMedia);
 
