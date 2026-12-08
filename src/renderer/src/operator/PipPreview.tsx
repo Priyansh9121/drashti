@@ -1,5 +1,6 @@
 import type { CSSProperties, ReactNode } from 'react';
 import { useEffect, useMemo } from 'react';
+import { useShallow } from 'zustand/react/shallow';
 import { deckSlideAt } from '../../../shared/deck-show';
 import type { PipPlace, SlideLayer } from '../../../shared/engine/state';
 import { languageView } from '../../../shared/language-view';
@@ -9,7 +10,6 @@ import { DEFAULT_PIP_PLACE } from '../../../shared/pip';
 import type { Size } from '../../../shared/scaling';
 import type { ScalingMode } from '../../../shared/screens';
 import { useEngine } from '../engine/engine-store';
-import { useMedia } from '../library/library-store';
 import { MediaStill } from '../render/MediaStill';
 import { namedBackground } from '../render/named-background';
 import { ScreenPictures } from '../render/picture-looks';
@@ -23,10 +23,12 @@ import {
   previewBehind,
   previewFrame,
   type PreviewLead,
+  previewParts,
   type PreviewSource,
+  previewState,
   previewWords,
 } from './pip-preview';
-import { boxName, followRememberedPlace, usePipPlace } from './pip-store';
+import { followRememberedPlace, useBoxName, usePipPlace } from './pip-store';
 
 /*
  * Picture in Picture's preview (QA24-PIPPREVIEW-1, the owner, 26 Nov 2026: "in picture in picture, add a preview to see
@@ -266,9 +268,14 @@ export function PipPreviewView({
   );
 }
 
-/** The screens' shape and the first audience group's look and languages, as LIVE draws them. */
+/**
+ * The screens' shape and the first audience group's look and languages, as LIVE draws them, and of the engine's state
+ * only what a preview draws (previewParts: the owner's review, 8 Dec 2026, item 3), so nothing else the engine changes
+ * draws it again.
+ */
 function useShown() {
-  const state = useEngine((s) => s.state);
+  const parts = useEngine(useShallow((s) => previewParts(s.state)));
+  const state = useMemo(() => previewState(parts), [parts]);
   const first = useScreens((s) => s.snapshot?.groups.flatMap((g) => g.screens)[0]);
   const audience = useFirstGroupLook('audience');
   const look = audience?.look ?? DEFAULT_LIVE_GROUP_LOOK;
@@ -314,13 +321,13 @@ export function PipPreview({
  */
 export function PipSectionPreview() {
   const { state, look, canvas, scaling, languages } = useShown();
-  const media = useMedia((s) => s.media);
+  const box = state?.layers.pip ?? null;
+  const name = useBoxName(box);
   const remembered = usePipPlace((s) => s.place);
   useEffect(() => followRememberedPlace(), []);
-  const box = state?.layers.pip ?? null;
   let source: PreviewSource = { kind: 'none' };
   if (box?.source.kind === 'slides') source = { kind: 'slides' };
-  else if (box?.source.kind === 'media') source = { ...box.source, name: boxName(box.source, media) };
+  else if (box?.source.kind === 'media') source = { ...box.source, name };
   else if (box?.source.kind === 'input') source = { kind: 'input', name: box.source.name };
   return (
     <PipPreviewView

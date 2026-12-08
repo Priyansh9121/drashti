@@ -2,7 +2,6 @@ import { useState } from 'react';
 import type { EngineState } from '../../../shared/engine/state';
 import type { LiveGroupLook } from '../../../shared/looks';
 import type { Size } from '../../../shared/scaling';
-import { useMedia } from '../library/library-store';
 import { usePractice } from '../practice/practice-store';
 import { droppedPlace, pipRect, pipShownFor } from '../render/pip';
 import { Button, IconButton } from '../ui/Button';
@@ -10,7 +9,7 @@ import { cx } from '../ui/cx';
 import { ArrowLeftRight, PictureInPicture2, Settings, X } from '../ui/icons';
 import { dispatch, useNotice } from './actions';
 import { useToolHere } from '../simple/simple-features-store';
-import { boxName, openPipDialog, placeBox, takeOffPip, usePipBox } from './pip-store';
+import { openPipDialog, placeBox, takeOffPip, useBoxName, usePipBox } from './pip-store';
 
 /*
  * The picture-in-picture box under LIVE (Session 50, Pro Mode): what is in it, in words, with Swap and Take off a
@@ -29,9 +28,8 @@ import { boxName, openPipDialog, placeBox, takeOffPip, usePipBox } from './pip-s
  */
 export function PipSectionNow() {
   const box = usePipBox();
-  const media = useMedia((s) => s.media);
+  const name = useBoxName(box);
   if (!box) return null;
-  const name = boxName(box.source, media);
   return (
     <div
       role="status"
@@ -55,11 +53,10 @@ export function PipSectionNow() {
 /** What is in the box, with Swap and Take off, while one is up. */
 export function PipLiveStrip() {
   const box = usePipBox();
-  const media = useMedia((s) => s.media);
+  const name = useBoxName(box);
   const practising = usePractice((s) => s.on);
   const boxLocked = !useToolHere('picture-in-picture');
   if (!box || practising) return null;
-  const name = boxName(box.source, media);
   return (
     <div
       role="status"

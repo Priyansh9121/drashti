@@ -3,6 +3,7 @@ import type { PipLayer, PipPlace, PipSource } from '../../../shared/engine/state
 import type { MediaSummary } from '../../../shared/playlists';
 import { DEFAULT_PIP_PLACE } from '../../../shared/pip';
 import { getCurrentEngineState, useEngine } from '../engine/engine-store';
+import { useMedia } from '../library/library-store';
 import { pipName } from '../render/pip';
 import { dispatch } from './actions';
 
@@ -85,6 +86,13 @@ export function boxName(source: PipSource, media: readonly MediaSummary[]): stri
   if (source.kind === 'media') return media.find((m) => m.id === source.mediaId)?.name ?? pipName(source);
   return pipName(source);
 }
+
+/**
+ * The box's name (boxName), '' with none up, read from the Library's list by itself (the owner's review, 8 Dec 2026,
+ * item 3): the list changing otherwise (an import, a play count) draws nothing that shows it again.
+ */
+export const useBoxName = (box: PipLayer | null): string =>
+  useMedia((s) => (box ? boxName(box.source, s.media) : ''));
 
 /** Where the box's picture and the background are, in words (Swap changes them over). */
 export function boxWhere(box: PipLayer): string {
