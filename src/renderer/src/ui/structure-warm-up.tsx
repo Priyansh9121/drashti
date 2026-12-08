@@ -42,8 +42,9 @@ function paintClippedStructuralCurves(pen: CanvasRenderingContext2D, target: HTM
     pen.restore();
   };
   clippedPaint();
-  // This non-overlapping read of the freshly drawn ring resolves the current pass. An identity copy may vanish.
-  pen.drawImage(target, 252, 24, 8, 8, 8, 96, 8, 8);
+  // Read a separate patch of the ring into the curve at (102.5, 44). The second translucent stroke
+  // must blend over that copy; a disjoint destination permits native draw reordering.
+  pen.drawImage(target, 252, 24, 8, 8, 99, 40, 8, 8);
   clippedPaint();
 }
 
