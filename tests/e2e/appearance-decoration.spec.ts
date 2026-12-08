@@ -156,8 +156,10 @@ for (const id of ['dhaja', 'tiranga']) {
  * (the owner's review of 8 Dec, item 10) took Ready? out of the bar into the Tools menu: its 95 px, a hairline and two
  * 2 px gaps), and put Picture in Picture in its place (item 9: its words, 164 px, a hairline and two 2 px gaps), so at
  * 1280 Simple Mode shows its icon alone (32 px for its 134 with words: top-bar.ts). Together the Stream button sits
- * 33 px further right, Screens 102 px further right (Simple Mode's words gone after it) and LIVE's line is 563 px (worked out from top-bar.test.ts's widths, not yet read from a run:
- * the first CI run says whether those widths were right to the pixel).
+ * 33 px further right, Screens 102 px further right (Simple Mode's words gone after it) and LIVE's line is 567 px.
+ * Stream and Screens were worked out from top-bar.test.ts's widths and the first CI run (rc1, 48043492249) read them
+ * to the pixel; LIVE's line was worked out as 563 but that run read 567 on Mac, Windows and Black alike: its end is
+ * 15 px before Stream there, not the 19 it was before items 9 and 10.
  */
 const AT_9ED5D00: Record<string, unknown> = {
   black: {
@@ -165,7 +167,7 @@ const AT_9ED5D00: Record<string, unknown> = {
     name: ['rgb(245, 245, 247)', [16, 12, 95, 24]],
     stream: ['rgb(200, 200, 207)', 'rgba(0, 0, 0, 0)', [709, 8, 96, 32]],
     screens: ['rgb(200, 200, 207)', 'rgba(0, 0, 0, 0)', 'rgba(0, 0, 0, 0)', [1123, 8, 100, 32]],
-    live: ['rgb(245, 245, 247)', [127, 13, 563, 21]],
+    live: ['rgb(245, 245, 247)', [127, 13, 567, 21]],
     underline: ['rgb(138, 180, 248)'],
     row: ['oklab(0.76608 -0.0191589 -0.106575 / 0.7)', 'rgb(38, 38, 43)'],
     heading: ['rgb(200, 200, 207)'],
@@ -181,7 +183,7 @@ const AT_9ED5D00: Record<string, unknown> = {
     name: ['rgb(17, 18, 22)', [16, 12, 95, 24]],
     stream: ['rgb(67, 70, 78)', 'rgba(0, 0, 0, 0)', [709, 8, 96, 32]],
     screens: ['rgb(67, 70, 78)', 'rgba(0, 0, 0, 0)', 'rgba(0, 0, 0, 0)', [1123, 8, 100, 32]],
-    live: ['rgb(17, 18, 22)', [127, 13, 563, 21]],
+    live: ['rgb(17, 18, 22)', [127, 13, 567, 21]],
     underline: ['rgb(29, 78, 216)'],
     row: ['oklab(0.488178 -0.0212675 -0.21611 / 0.7)', 'rgb(223, 225, 230)'],
     heading: ['rgb(67, 70, 78)'],
