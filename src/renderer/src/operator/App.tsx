@@ -310,7 +310,8 @@ function ProApp({ info }: { info: AppInfo | null }) {
     () =>
       window.drashti.app.onShowTool((item) => {
         try {
-          toolDockStore.request(toolForMenu(item), 'external');
+          // Ready? (alpha.27) is a window of its own, no tool under LIVE: openTool opens it.
+          if (item !== 'ready') toolDockStore.request(toolForMenu(item), 'external');
         } finally {
           // Drawer admission can be deferred by a modal; the menu's existing dialog action still runs once.
           openTool(item);

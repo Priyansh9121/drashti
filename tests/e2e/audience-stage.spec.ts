@@ -516,14 +516,13 @@ test('the top bar fits at 1024 × 645 and 1280 × 720 with Phones on: nothing cu
 });
 
 /*
- * The top bar's words (alpha.24, uitop; the release lead's review S3): each of Simple Mode, Ready?, Phones and Stream
- * shows its words from the width top-bar.ts gives it, with Phones off and with Phones on. At that width, on air as the
+ * The top bar's words (alpha.24, uitop; the release lead's review S3): each of Simple Mode, Phones and Stream (Ready?
+ * too until alpha.27, when it went to the Tools menu) shows its words from the width top-bar.ts gives it, with Phones off and with Phones on. At that width, on air as the
  * stream says it longest (reconnecting and REC, or No sound), the bar fits and what is live keeps 48 px; 1 px narrower,
  * that button shows its icon alone, square.
  */
 const TOP_BAR_BUTTON: Record<IconAloneButton, (header: Locator) => Locator> = {
   simple: (h) => h.getByRole('button', { name: 'Simple Mode', exact: true }),
-  ready: (h) => h.getByTestId('open-ready'),
   phones: (h) => h.getByTestId('open-network'),
   stream: (h) => h.getByTestId('open-stream'),
 };

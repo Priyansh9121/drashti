@@ -1,11 +1,11 @@
-import type { Page } from '@playwright/test';
+import type { ElectronApplication, Page } from '@playwright/test';
 import { expect, test } from '@playwright/test';
 import { mkdtempSync, readdirSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { expectNoSeriousA11yIssues } from './a11y';
 import type { PageGlobals } from './helpers';
-import { importAndGetIds, launchApp, operatorPage, operatorReady } from './helpers';
+import { chooseMenuItem, importAndGetIds, launchApp, operatorPage, operatorReady } from './helpers';
 import { makeTestImage, makeTestVideo } from './test-media';
 import { CI_WINDOW, sizeOperatorWindow } from './window-size';
 
@@ -28,9 +28,10 @@ const LINES = [
   'notifications',
 ] as const;
 
-async function checkReady(win: Page): Promise<void> {
+/** Ready? from the menu bar's Tools menu (alpha.27, the owner's review of 8 Dec, item 10: its top-bar button went). */
+async function checkReady(app: ElectronApplication, win: Page): Promise<void> {
   const dialog = win.getByTestId('ready-dialog');
-  if ((await dialog.count()) === 0) await win.getByTestId('open-ready').click();
+  if ((await dialog.count()) === 0) await chooseMenuItem(app, 'tools-ready');
   else await dialog.getByTestId('ready-again').click();
   await expect(dialog.getByTestId('ready-again')).toHaveText('Check again');
   await expect(dialog.getByTestId('ready-lines').getByRole('listitem')).toHaveCount(LINES.length);
@@ -79,7 +80,7 @@ test('Ready? checks before the sabha: green or amber lines with what to do, a fi
   await sizeOperatorWindow(app, win, CI_WINDOW);
 
   // No playlist open: every line is there, and the files line says to open the sabha's playlist.
-  await checkReady(win);
+  await checkReady(app, win);
   const dialog = win.getByTestId('ready-dialog');
   await expectLinesSayWhatToDo(win);
   await expect(dialog.getByTestId('ready-files')).toHaveAttribute('data-ready', 'amber');
@@ -116,7 +117,7 @@ test('Ready? checks before the sabha: green or amber lines with what to do, a fi
   );
   await win.getByTestId('playlist-node').filter({ hasText: 'Placeholder sabha' }).click();
   await expect(win.getByTestId('open-playlist').getByTestId('playlist-item')).toHaveCount(2);
-  await checkReady(win);
+  await checkReady(app, win);
   await expect(dialog.getByTestId('ready-files')).toHaveAttribute('data-ready', 'green');
   await expect(dialog.getByTestId('ready-files-said')).toContainText(
     'Every file in “Placeholder sabha” is there.',
@@ -131,7 +132,7 @@ test('Ready? checks before the sabha: green or amber lines with what to do, a fi
   );
   expect(copies).toHaveLength(1);
   rmSync(join(mediaDir, copies[0] ?? ''));
-  await checkReady(win);
+  await checkReady(app, win);
   await expect(dialog.getByTestId('ready-files')).toHaveAttribute('data-ready', 'amber');
   await expect(dialog.getByTestId('ready-files-said')).toContainText('Placeholder clip');
   await expect(dialog.getByTestId('ready-files-said')).not.toContainText('Placeholder backdrop');

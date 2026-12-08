@@ -2946,7 +2946,8 @@ test('Ready?: the dialog open before the sabha, its lines green and amber (Sessi
   );
   expect(copies).toHaveLength(1);
   rmSync(join(mediaDir, copies[0] ?? ''));
-  await win.getByTestId('open-ready').click();
+  // From the Tools menu since alpha.27 (its top-bar button went: the owner's review of 8 Dec, item 10).
+  await chooseMenuItem(app, 'tools-ready');
   const dialog = win.getByTestId('ready-dialog');
   await expect(dialog.getByTestId('ready-again')).toHaveText('Check again');
   await expect(dialog.getByTestId('ready-lines').getByRole('listitem')).toHaveCount(8);

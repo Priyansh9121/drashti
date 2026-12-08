@@ -3,9 +3,9 @@ import type { ReadyReport } from '../../../shared/ready';
 import { usePlaylists } from '../playlists/playlist-store';
 
 /*
- * Ready? (Session 55, Part 8, H): the top bar's button opens it and checks at once; Check again checks again. The
- * main process reads the facts (main/ready/ready-facts.ts); the window says which playlist is open, so its files are
- * the ones checked. Never at start: only when it is pressed.
+ * Ready? (Session 55, Part 8, H): Tools › Ready? Check Before the Sabha… (the top bar's button until alpha.27) opens it
+ * and checks at once; Check again checks again. The main process reads the facts (main/ready/ready-facts.ts); the window
+ * says which playlist is open, so its files are the ones checked. Never at start: only when it is chosen.
  */
 
 interface ReadyUi {

@@ -6,7 +6,7 @@ import { LiveSurfaces } from '../appearance/LiveSurfaces';
 import { Band, HeaderStates } from '../ui/Decoration';
 import { Button } from '../ui/Button';
 import { WordMark } from '../ui/Mark';
-import { LayoutGrid, ListChecks, Monitor, Radio, Smartphone } from '../ui/icons';
+import { LayoutGrid, Monitor, Radio, Smartphone } from '../ui/icons';
 import { NetworkBadge } from '../network/NetworkBadge';
 import { OscBadge } from '../osc/OscControl';
 import { openNetwork, useNetwork } from '../network/network-store';
@@ -14,7 +14,6 @@ import { OnAirBadges } from '../stream/OnAirBadges';
 import { openStreamPanel } from '../stream/stream-store';
 import { enterSimpleMode } from './mode-store';
 import { useDoubleClickSwitch } from './mode-switch';
-import { openReady } from './ready-store';
 import { Tooltip } from '../ui/Tooltip';
 import { cx } from '../ui/cx';
 import { LiveStatus } from './StatusLine';
@@ -142,24 +141,8 @@ export function Header({
             </Tooltip>
             <Help crowded={crowded}>{phones.button}</Help>
           </span>
-          <Divider />
-          {/* Ready? (Session 55, Part 8): one press before the sabha checks the screens, sound, files and power. */}
-          <Tooltip
-            content="Ready?: before the sabha, check the screens, sound, files, access and power"
-            side="bottom"
-          >
-            <Button
-              variant="ghost"
-              icon={ListChecks}
-              onClick={openReady}
-              data-testid="open-ready"
-              className={iconClass('ready', crowded)}
-            >
-              <Words button="ready" crowded={crowded}>
-                Ready?
-              </Words>
-            </Button>
-          </Tooltip>
+          {/* Ready? (Session 55, Part 8) was here until alpha.27 (the owner's review of 8 Dec, item 10): its checks are
+              in the menu bar's Tools menu, Ready? Check Before the Sabha… (SetupTools.tsx, openTool). */}
           <Divider />
           {/* Screens and the switches always keep their words (top-bar.ts); since alpha.24 a ghost too, no box. */}
           <Tooltip content="Screens and sound" kbd={shortcutText('openScreens', platform)} side="bottom">

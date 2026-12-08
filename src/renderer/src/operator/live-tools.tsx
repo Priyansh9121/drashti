@@ -1,4 +1,4 @@
-import type { ToolsMenuItem } from '../../../shared/setup-tools';
+import type { DockMenuItem } from '../../../shared/setup-tools';
 import type { Icon } from '../ui/icons';
 import {
   Captions,
@@ -51,7 +51,7 @@ export const TOOL_BY_ID = Object.fromEntries(LIVE_TOOLS.map((entry) => [entry.id
 >;
 
 /** The menu's dialog action remains the caller's exactly-once responsibility. This mapping only selects a root. */
-export function toolForMenu(item: ToolsMenuItem): ToolId {
+export function toolForMenu(item: DockMenuItem): ToolId {
   if (item === 'add-video-input') return 'video-inputs';
   if (item === 'lower-thirds-studio') return 'lower-thirds';
   return item;

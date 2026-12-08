@@ -4,7 +4,7 @@ The tools a sabha needs now and then each have a button of their own in the righ
 
 ## The tool buttons and the Tools menu
 
-**What it is.** A button for each tool under **LIVE**, after **Timers**. Press it and the tool opens beside the buttons, with a line saying what it does and the button that opens its window. One tool is open at a time, and none when Drashti starts. It scrolls beside the buttons while LIVE stays still; in a short window, if **Chat** is open and its messages would not fit whole there, the whole column scrolls instead. **Tools** in the menu bar has the same, and choosing one there opens its tool too: Add a Video Input…, Picture in Picture…, QR code…, then Lower Thirds Studio…, MIDI Controller… and OSC Control….
+**What it is.** A button for each tool under **LIVE**, after **Timers**. Press it and the tool opens beside the buttons, with a line saying what it does and the button that opens its window. One tool is open at a time, and none when Drashti starts. It scrolls beside the buttons while LIVE stays still; in a short window, if **Chat** is open and its messages would not fit whole there, the whole column scrolls instead. **Tools** in the menu bar has the same, and choosing one there opens its tool too: Add a Video Input…, Picture in Picture…, QR code…, then Lower Thirds Studio…, MIDI Controller… and OSC Control…, and last, apart, **Ready? Check Before the Sabha…**, the check before the sabha (it was in the top bar until alpha.27).
 
 **When you would use it.** Whenever you need one of these tools.
 

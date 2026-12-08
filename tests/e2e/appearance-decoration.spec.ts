@@ -152,15 +152,18 @@ for (const id of ['dhaja', 'tiranga']) {
  * tall. Their colours are as they were. alpha.24 (uitop, the owner's "too congested") moved three on purpose: the top
  * bar's settings are one quiet group, a hairline round them and between their parts, so the Stream button sits 12 px
  * further right and LIVE's line is 530 px; and Screens is a ghost there like the others, no edge and no fill, its
- * words in the header buttons' colour (Stream's), where it was. Read from that build's run on CI's Windows.
+ * words in the header buttons' colour (Stream's), where it was. Read from that build's run on CI's Windows. alpha.27
+ * (the owner's review of 8 Dec, item 10) took Ready? out of the bar into the Tools menu: its 95 px, a hairline and two
+ * 2 px gaps, so the Stream button sits 100 px further right and LIVE's line is 630 px (worked out from top-bar.test.ts's
+ * widths, not yet read from a run: the first CI run says whether Ready?'s words were 95 px to the pixel).
  */
 const AT_9ED5D00: Record<string, unknown> = {
   black: {
     header: ['rgb(18, 18, 21)', 'rgb(245, 245, 247)', 'rgb(44, 44, 50)', [0, 0, 1280, 48]],
     name: ['rgb(245, 245, 247)', [16, 12, 95, 24]],
-    stream: ['rgb(200, 200, 207)', 'rgba(0, 0, 0, 0)', [676, 8, 96, 32]],
+    stream: ['rgb(200, 200, 207)', 'rgba(0, 0, 0, 0)', [776, 8, 96, 32]],
     screens: ['rgb(200, 200, 207)', 'rgba(0, 0, 0, 0)', 'rgba(0, 0, 0, 0)', [1021, 8, 100, 32]],
-    live: ['rgb(245, 245, 247)', [127, 13, 530, 21]],
+    live: ['rgb(245, 245, 247)', [127, 13, 630, 21]],
     underline: ['rgb(138, 180, 248)'],
     row: ['oklab(0.76608 -0.0191589 -0.106575 / 0.7)', 'rgb(38, 38, 43)'],
     heading: ['rgb(200, 200, 207)'],
@@ -174,9 +177,9 @@ const AT_9ED5D00: Record<string, unknown> = {
   white: {
     header: ['rgb(248, 248, 250)', 'rgb(17, 18, 22)', 'rgb(212, 214, 220)', [0, 0, 1280, 48]],
     name: ['rgb(17, 18, 22)', [16, 12, 95, 24]],
-    stream: ['rgb(67, 70, 78)', 'rgba(0, 0, 0, 0)', [676, 8, 96, 32]],
+    stream: ['rgb(67, 70, 78)', 'rgba(0, 0, 0, 0)', [776, 8, 96, 32]],
     screens: ['rgb(67, 70, 78)', 'rgba(0, 0, 0, 0)', 'rgba(0, 0, 0, 0)', [1021, 8, 100, 32]],
-    live: ['rgb(17, 18, 22)', [127, 13, 530, 21]],
+    live: ['rgb(17, 18, 22)', [127, 13, 630, 21]],
     underline: ['rgb(29, 78, 216)'],
     row: ['oklab(0.488178 -0.0212675 -0.21611 / 0.7)', 'rgb(223, 225, 230)'],
     heading: ['rgb(67, 70, 78)'],

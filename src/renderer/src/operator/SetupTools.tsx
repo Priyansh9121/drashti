@@ -6,6 +6,7 @@ import { LIVE_SECTION, Panel } from '../ui/Panel';
 import { openQrSlide } from '../library/QrSlideDialog';
 import { openAddInput } from '../video-inputs/video-inputs-store';
 import { openPipDialog } from './pip-store';
+import { openReady } from './ready-store';
 import { PipSectionPreview } from './PipPreview';
 import { openStudio } from '../lower-thirds/lower-thirds-store';
 import { openMidiDialog } from '../midi/MidiTool';
@@ -43,7 +44,9 @@ const WORDS = Object.fromEntries(SETUP_TOOLS.map((t) => [t.id, t])) as Record<Se
 
 /** What an item of the Tools menu opens: a setup tool's window as its button does, or another tool's. */
 export function openTool(item: ToolsMenuItem): void {
-  if (item === 'lower-thirds-studio') void openStudio(null);
+  // Ready? (alpha.27, item 10): its window, checking at once, as its top-bar button did until then.
+  if (item === 'ready') openReady();
+  else if (item === 'lower-thirds-studio') void openStudio(null);
   else if (item === 'midi') openMidiDialog();
   else if (item === 'osc') openOsc();
   else TOOL_PARTS[item].open();
