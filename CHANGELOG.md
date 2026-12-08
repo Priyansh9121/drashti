@@ -9,7 +9,12 @@ Each version, newest first. A version's section is what Help › Check for Updat
 - Audio rows can be trimmed into a new AAC/M4A copy at 192 kbps for just that row, with Undo, Stop, Reset to original and Export. The source file and its other uses stay unchanged; Pro Mode also offers Save as M4A.
 - Combine videos can save the finished video into a playlist you choose.
 - Files dropped on the window or Library use the playlist already open, or the selected folder. A playlist made with + New opens for the next drop.
-- Playlists offer a compact list, thumbnail grid and larger cards, with their view and size remembered.
+- Playlists offer a compact list, thumbnail grid and larger cards from one View icon, with their view and size remembered.
+- Picture in Picture has a button in the top bar, where Ready? was, and along the bottom beside Lower Thirds. Its tool, its window and the lit bottom button each take off the box alone.
+- Ready? is in the Tools menu: Ready? Check Before the Sabha….
+- Pro Mode: deleting a video's row also takes the video out of the Library when nothing else uses it, with one Undo. Your own file is never touched.
+- Add a video…, at the end of an open playlist, adds a Library video or imports a new one.
+- In LIVE, Pro Mode's zoom buttons sit on Oops's line and Back and Next have their words centred. The Undo line goes after 10 s, held while pointed at.
 - Messages and Timers open in separate windows. Closing a window keeps its content on the screens. Their Help and keyboard controls follow the window in use.
 - Stage layouts have their own background colour, picture or silent looping video, with a choice of fit. They can have separate stage timers; Show for the audience chooses the audience timer explicitly.
 - Phone and tablet browser cameras can be paired as named video inputs, with preview, reconnect and disconnect. Pro Mode setup needs a supplied HTTPS camera address and certificate already trusted by the phones. The Sony FS700 uses an external transmitter, receiver and USB capture input.
