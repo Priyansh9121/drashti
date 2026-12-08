@@ -98,7 +98,7 @@ Beside the clears, **Picture in Picture** opens Picture in Picture… to choose 
 
 ## The time bar
 
-**What it is.** While a video or a sound plays, a bar under **Back** and **Next** shows the time played and the time left, with **Play** or **Pause**. In a video's last 10 seconds its times turn amber. The time bars share one row: with two or more playing, scroll it or press Tab to reach each one. The row stays while a cued video or a picture zoom is waiting, so starting, ending or adding a player, or showing **A-B**, never moves **Go**, **Cancel** or the zoom buttons.
+**What it is.** While a video or a sound plays, a bar under **Back** and **Next** shows the time played and the time left, with **Play** or **Pause**. In a video's last 10 seconds its times turn amber. The time bars share one row: with two or more playing, scroll it or press Tab to reach each one. The row stays while a cued video is waiting, so starting, ending or adding a player, or showing **A-B**, never moves **Go** or **Cancel**. The zoom buttons are on **Oops**'s line, where no bar moves them.
 
 **When you would use it.** To pause a video, or to move to a part of it.
 
@@ -178,9 +178,9 @@ This is offered in Simple Mode too. For an audio playlist that carries on from i
 **How:**
 
 1. Put a picture up.
-2. Scroll or pinch over **LIVE** to zoom; drag to move it. Or use **+** and **−** under **Back** and **Next**.
+2. Scroll or pinch over **LIVE** to zoom; drag to move it. Or use **+** and **−** at the end of **Oops**'s line, under **Back** and **Next** (on a line of their own in Simple Mode). The level between them shows where the column has room.
 3. Double-click it (or press **Reset**) to go back.
-4. **Keep this zoom** saves it with the picture for next time.
+4. **Keep this zoom** (the bookmark after **Reset**, Pro Mode only) saves it with the picture for next time.
 
 ![The picture on the screens zoomed from LIVE, with Keep this zoom](../screenshots/live-zoom.png)
 

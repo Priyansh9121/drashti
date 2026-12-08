@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import type { OperatorAction } from '../../../shared/keymap';
 import { shortcutText } from '../../../shared/keymap';
 import { useLibrary } from '../library/library-store';
@@ -41,6 +42,7 @@ export function NextBack({
   oops = true,
   canStart = false,
   caption: captionLine = false,
+  tools,
 }: {
   platform: string;
   run: (action: OperatorAction) => void;
@@ -50,6 +52,12 @@ export function NextBack({
   canStart?: boolean;
   /** What Next puts up, in words, in a line under them (Simple Mode, as its Next said it since Session 54). */
   caption?: boolean;
+  /**
+   * On Oops's line, after Oops (alpha.27, item 1): the live zoom's buttons, at most 24 px high so the line never grows
+   * (operator/LiveZoom.tsx). With no Oops (Simple Mode) a line of their own at the end, gone while they draw nothing.
+   * The line is a width container (`oops`) so they can leave out what has no room.
+   */
+  tools?: ReactNode;
 }) {
   const state = useShowState();
   const practising = usePractice((s) => s.on);
@@ -125,9 +133,10 @@ export function NextBack({
           {caption}
         </p>
       )}
-      {/* Oops under Back, and the ? at the end of its line (beside Next, the small picture has its place). */}
+      {/* Oops under Back, and the ? at the end of its line (beside Next, the small picture has its place); the live
+          zoom's buttons between them, at the end (alpha.27, item 1). */}
       {oops && (
-        <div className="flex items-center justify-between gap-2 px-3 pt-1.5">
+        <div className="@container/oops flex items-center justify-between gap-2 px-3 pt-1.5">
           <Button
             size="sm"
             instant
@@ -142,7 +151,13 @@ export function NextBack({
           >
             Oops
           </Button>
+          {tools !== undefined && <div className="ml-auto flex items-center empty:hidden">{tools}</div>}
           {help.button}
+        </div>
+      )}
+      {!oops && tools !== undefined && (
+        <div className="@container/oops flex items-center justify-end gap-2 px-3 pt-1.5 empty:hidden">
+          {tools}
         </div>
       )}
     </>

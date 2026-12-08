@@ -12,8 +12,11 @@ import { Tooltip } from './Tooltip';
  */
 
 export type ButtonVariant = 'primary' | 'strong' | 'secondary' | 'ghost' | 'danger' | 'live' | 'warning';
-/** sm and md for panels; lg for dialogs and the live controls; xl and xxl for Simple Mode. */
-export type ButtonSize = 'sm' | 'md' | 'lg' | 'xl' | 'xxl';
+/**
+ * sm and md for panels; lg for dialogs and the live controls; xl and xxl for Simple Mode; xs (24 px, the ?'s size and
+ * WCAG 2.5.8's least target) for a line that must not grow, as the live zoom's on Oops's line (alpha.27).
+ */
+export type ButtonSize = 'xs' | 'sm' | 'md' | 'lg' | 'xl' | 'xxl';
 
 const variants: Record<ButtonVariant, string> = {
   /*
@@ -36,6 +39,7 @@ const variants: Record<ButtonVariant, string> = {
 };
 
 const sizes: Record<ButtonSize, string> = {
+  xs: 'h-6 gap-1 px-1.5 text-xs rounded-md',
   sm: 'h-7 gap-1 px-2 text-xs rounded-md',
   md: 'h-8 gap-1.5 px-3 text-sm rounded-md',
   lg: 'h-10 gap-2 px-4 text-base rounded-lg [--glow-spread:-12px]',
@@ -43,8 +47,9 @@ const sizes: Record<ButtonSize, string> = {
   xxl: 'min-h-24 gap-4 px-6 py-3 text-3xl rounded-xl [--glow-spread:-18px]',
 };
 
-const iconSizes: Record<ButtonSize, number> = { sm: 14, md: 16, lg: 18, xl: 26, xxl: 36 };
+const iconSizes: Record<ButtonSize, number> = { xs: 14, sm: 14, md: 16, lg: 18, xl: 26, xxl: 36 };
 const squareSizes: Record<ButtonSize, string> = {
+  xs: 'h-6 w-6 rounded-md',
   sm: 'h-7 w-7 rounded-md',
   md: 'h-8 w-8 rounded-md',
   lg: 'h-10 w-10 rounded-lg [--glow-spread:-12px]',
