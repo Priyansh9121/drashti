@@ -4,6 +4,7 @@ import { BLACK, builtIn, WHITE } from '../../src/shared/appearance/appearances';
 import { expectNoSeriousA11yIssues } from './a11y';
 import { chooseMenuItem, launchApp, openLibrary, operatorPage, operatorReady, slidesOf } from './helpers';
 import { helpOn } from './help';
+import { pEvidenceWanted } from './p-evidence';
 import { KIRTAN, PLAYLIST, setUpPlaceholderShow } from './placeholder-show';
 
 /*
@@ -212,6 +213,8 @@ async function fingerprint(win: Page) {
   const panelHeading = PANEL_HEADING;
   // Every colour change has finished (a chosen row's colours change over 120 ms).
   await expect.poll(() => win.evaluate(() => document.getAnimations().length)).toBe(0);
+  // HEADER_GAP_V1: on CI only, where the header's parts sit (passive, never a verdict: headerGapLines below).
+  await headerGapLines(win);
   return win.evaluate((panelHeading) => {
     const css = (el: Element | null, p: string) => (el ? getComputedStyle(el).getPropertyValue(p) : null);
     const header = document.querySelector('[data-testid="app-header"]');
@@ -417,4 +420,118 @@ for (const id of ['saffron', 'holi', 'black', 'white']) {
     await expectNoSeriousA11yIssues(win, `${id}: its zones in a show`);
     await app.close();
   });
+}
+
+// ---- HEADER_GAP_V1 (alpha.27 fix8, 9 Dec 2026): passive evidence for LIVE's line in the header, never a verdict ----
+
+/**
+ * rc1's CI run 48043492249 read LIVE's line 4 px longer than the header's own classes allow, on Mac, Windows and Black
+ * alike: its end 15 px before Stream, where the header's 16 px gap, HeaderStates' padding and margin (cancelling) and
+ * the group's border and padding make 19 (Stream and Screens sat exactly where worked out). So the next run says which
+ * 4 px moved: on CI only, for the test that asks (Black's and White's fingerprint, under p-evidence.ts's gate: a full
+ * run, or a selection naming the test or its file), one HEADER_GAP_V1 line per measurement, values only, each under
+ * 2 KB. A read of the page only: no action, no wait, no expect; every step caught, so nothing reaches the test and
+ * what it checks is unchanged.
+ */
+async function headerGapLines(win: Page): Promise<void> {
+  try {
+    if (!pEvidenceWanted()) return;
+    const attempt = test.info().retry;
+    const lines = await win.evaluate(() => {
+      const n = (v: number) => Math.round(v * 1000) / 1000;
+      const px = (v: string) => {
+        const f = parseFloat(v);
+        return Number.isNaN(f) ? v : f;
+      };
+      const rect = (el: Element | null) => {
+        const r = el?.getBoundingClientRect();
+        return r ? { x: n(r.x), right: n(r.right), width: n(r.width) } : null;
+      };
+      // Its box, and the room round it that the header's arithmetic counts.
+      const box = (el: Element | null) => {
+        if (!el) return null;
+        const s = getComputedStyle(el);
+        return {
+          ...rect(el),
+          display: s.display,
+          position: s.position,
+          marginLeft: px(s.marginLeft),
+          marginRight: px(s.marginRight),
+          paddingLeft: px(s.paddingLeft),
+          paddingRight: px(s.paddingRight),
+          borderLeft: px(s.borderLeftWidth),
+          borderRight: px(s.borderRightWidth),
+          columnGap: px(s.columnGap),
+        };
+      };
+      // Each child: [tag, test id, display, position, x, width], so anything in the row that takes room shows.
+      const kids = (el: Element | null) =>
+        el
+          ? [...el.children].map((c) => {
+              const s = getComputedStyle(c);
+              const r = c.getBoundingClientRect();
+              return [
+                c.tagName.toLowerCase(),
+                c.getAttribute('data-testid'),
+                s.display,
+                s.position,
+                n(r.x),
+                n(r.width),
+              ];
+            })
+          : null;
+      const root = document.documentElement;
+      const header = document.querySelector('[data-testid="app-header"]');
+      const states = header?.querySelector('[data-header-states]') ?? null;
+      const live = document.querySelector('[data-testid="live-status"]');
+      const liveBox = live?.parentElement ?? null;
+      const group = header?.querySelector('[data-top-group]') ?? null;
+      const stream = header?.querySelector('[data-testid="open-stream"]') ?? null;
+      const switches = header?.querySelector('[data-testid="screen-switches"]') ?? null;
+      const right = (el: Element | null) => el?.getBoundingClientRect().right ?? NaN;
+      const left = (el: Element | null) => el?.getBoundingClientRect().x ?? NaN;
+      const out: [string, Record<string, unknown>][] = [
+        [
+          'viewport',
+          {
+            look: root.getAttribute('data-appearance'),
+            windowLook: root.getAttribute('data-window-look'),
+            innerWidth,
+            clientWidth: root.clientWidth,
+            dpr: devicePixelRatio,
+          },
+        ],
+        ['header', { box: box(header) }],
+        ['headerChildren', { kids: kids(header) }],
+        ['h1', { box: rect(header?.querySelector('h1') ?? null) }],
+        ['states', { box: box(states) }],
+        ['statesChildren', { kids: kids(states) }],
+        ['liveBox', { box: box(liveBox) }],
+        ['live', { box: box(live), scrollWidth: live?.scrollWidth ?? null }],
+        ['group', { box: box(group), crowded: group?.getAttribute('data-crowded') ?? null }],
+        ['groupChildren', { kids: kids(group) }],
+        ['stream', { box: box(stream), part: box(stream?.closest('[data-top-group] > *') ?? null) }],
+        ['switches', { box: rect(switches) }],
+        [
+          'gaps',
+          {
+            liveEndToStream: n(left(stream) - right(live)),
+            liveEndToLiveBoxEnd: n(right(liveBox) - right(live)),
+            liveBoxEndToStatesEnd: n(right(states) - right(liveBox)),
+            statesEndToGroup: n(left(group) - right(states)),
+            groupToStream: n(left(stream) - left(group)),
+          },
+        ],
+      ];
+      return out;
+    });
+    for (const [what, values] of lines) {
+      let line = `HEADER_GAP_V1 ${JSON.stringify({ attempt, what, ...values })}`;
+      if (Buffer.byteLength(line, 'utf8') >= 2000)
+        line = `HEADER_GAP_V1 ${JSON.stringify({ attempt, what, cut: true })}`;
+      console.log(line);
+    }
+  } catch {
+    // Evidence only: nothing reaches the test.
+  }
 }
