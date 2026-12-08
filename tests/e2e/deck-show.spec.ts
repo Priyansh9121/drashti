@@ -509,6 +509,8 @@ test('a deck’s video starts at its click with the time bar under LIVE, and its
   test.skip(ffmpeg === null, 'needs the bundled FFmpeg (pnpm fetch-ffmpeg)');
   test.setTimeout(180_000);
   const { app } = await launchApp({ DRASHTI_WINDOWED_OUTPUTS: '1', DRASHTI_EXTRA_DISPLAYS: '1' });
+  // P_EVIDENCE_V1 (P9, native-fail8): on CI, for this exact selection only, how a page that crashes here ends.
+  const p9 = pEvidenceOn('tests/e2e/deck-show.spec.ts:508') ? observeP9(app) : null;
   try {
     const win = await operatorPage(app);
     await operatorReady(win);
@@ -530,6 +532,7 @@ test('a deck’s video starts at its click with the time bar under LIVE, and its
     // Its click: it plays on the screen from then, its bar playing too.
     await dispatch(win, { type: 'next' });
     const clickAt = await stepAt(win);
+    p9?.click(clickAt);
     await expect(video).toHaveAttribute('data-deck-cover', 'none');
     await expect(bar).not.toHaveAttribute('data-paused', 'true');
     // The engine starts it at its click, from its start (main/engine/deck-steps.ts forwardSeeks).
@@ -568,6 +571,7 @@ test('a deck’s video starts at its click with the time bar under LIVE, and its
       win.locator(`[data-testid="time-bar-row"][data-playing="slide:${files.tone}"]`),
     ).toHaveAttribute('aria-label', 'Time of the sound on the slide');
   } finally {
+    p9?.finish();
     await app.close();
   }
 });
@@ -1274,3 +1278,143 @@ test('a deck slide the operator points at in the list (or whose number is typed)
     await app.close();
   }
 });
+
+// ---- P_EVIDENCE_V1 (native-fail8, 8 Dec 2026): passive evidence for a held P group, never a verdict ----
+// On CI, and only when the run's SPECS name the exact test by its line: one line an attempt, of values only (no paths,
+// no names), under 2 KB, kept by the bounded reader's P_EVIDENCE_V1 token. Listeners only: no Main call, no page
+// action, no timer, no wait; nothing here throws into the test or changes what it checks.
+
+function pEvidenceOn(selector: string): boolean {
+  try {
+    return process.env['CI'] === 'true' && (process.env['SPECS'] ?? '').split(/\s+/u).includes(selector);
+  } catch {
+    return false;
+  }
+}
+
+function pEvidenceLine(group: string, values: Record<string, unknown>): void {
+  try {
+    const head = { group, attempt: test.info().retry };
+    let line = `P_EVIDENCE_V1 ${JSON.stringify({ ...head, ...values })}`;
+    const bytes = Buffer.byteLength(line, 'utf8');
+    if (bytes >= 2000) line = `P_EVIDENCE_V1 ${JSON.stringify({ ...head, incomplete: true, bytes })}`;
+    console.log(line);
+  } catch {
+    /* Evidence never changes the test. */
+  }
+}
+
+/**
+ * P9 (deck-show:508, "Target crashed" at its video's poll): which page crashed and how its process ended, as
+ * Drashti's own log says it (`Watchdog: <window> crashed (<reason>, <exit>)`, `A <type> process stopped (<reason>,
+ * code <n>)`) and Playwright's crash event for the page. Each fact [role, source, reason, exit, ms since observed],
+ * the first eight; clickMs is the click's engine time from then.
+ */
+function observeP9(app: ElectronApplication): { click(at: number): void; finish(): void } {
+  const started = Date.now();
+  let clickMs: number | null = null;
+  const facts: (string | number | null)[][] = [];
+  let total = 0;
+  let errors = 0;
+  const reasons = [
+    'clean-exit',
+    'abnormal-exit',
+    'killed',
+    'crashed',
+    'oom',
+    'launch-failed',
+    'integrity-failure',
+    'memory-eviction',
+  ];
+  const reasonOf = (reason: string | undefined) =>
+    reason !== undefined && reasons.includes(reason) ? reason : 'other';
+  const exitOf = (exit: string | undefined) =>
+    exit === undefined
+      ? null
+      : (/^(signal \d+(?:: SIG[A-Z]+)?|exit code (?:-?\d+|0x[0-9A-Fa-f]+))$/u.exec(exit.trim())?.[1] ??
+        'other');
+  const note = (role: string, source: string, reason: string | null, exit: string | null) => {
+    total++;
+    if (facts.length < 8) facts.push([role, source, reason, exit, Date.now() - started]);
+  };
+  const onConsole = (message: { text(): string }) => {
+    try {
+      const text = message.text();
+      if (text.length > 4096) return;
+      const window = /Watchdog: (.+?) crashed \(([^,()]+)(?:, ([^()]*))?\)/u.exec(text);
+      if (window) {
+        const name = window[1] ?? '';
+        const role =
+          name === 'operator'
+            ? 'operator'
+            : name === 'audio player'
+              ? 'audio'
+              : name.startsWith('output "')
+                ? 'output'
+                : 'other';
+        note(role, 'watchdog', reasonOf(window[2]), exitOf(window[3]));
+        return;
+      }
+      const child = /A (\w+) process stopped \(([^,()]+), code (-?\d+)\)/u.exec(text);
+      if (child) {
+        const type = child[1] ?? '';
+        const role = type === 'GPU' ? 'gpu' : type === 'Utility' ? 'utility' : 'other-child';
+        note(role, 'child', reasonOf(child[2]), child[3] ?? null);
+      }
+    } catch {
+      errors++;
+    }
+  };
+  const pages = new Map<Page, () => void>();
+  const attach = (page: Page) => {
+    if (pages.has(page) || pages.size >= 8) return;
+    const crashed = () => {
+      let role = 'other';
+      try {
+        const file = new URL(page.url()).pathname.split('/').at(-1);
+        role =
+          file === 'index.html'
+            ? 'operator'
+            : file === 'output.html'
+              ? 'output'
+              : file === 'audio.html'
+                ? 'audio'
+                : 'other';
+      } catch {
+        errors++;
+      }
+      note(role, 'page-crash', null, null);
+    };
+    page.on('crash', crashed);
+    pages.set(page, crashed);
+  };
+  const onWindow = (page: Page) => {
+    try {
+      attach(page);
+    } catch {
+      errors++;
+    }
+  };
+  try {
+    app.on('console', onConsole);
+    app.on('window', onWindow);
+    for (const page of app.windows()) attach(page);
+  } catch {
+    errors++;
+  }
+  return {
+    click(at) {
+      clickMs = at - started;
+    },
+    finish() {
+      try {
+        app.removeListener('console', onConsole);
+        app.removeListener('window', onWindow);
+        for (const [page, listener] of pages) page.removeListener('crash', listener);
+      } catch {
+        errors++;
+      }
+      pEvidenceLine('P9', { clickMs, facts, total, pages: pages.size, errors });
+    },
+  };
+}
