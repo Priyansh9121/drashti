@@ -3,6 +3,13 @@
  * makes, the progress they see, and the report kept afterwards.
  */
 
+/**
+ * What the window's Import buttons ask the system dialog for (library:pick-import-paths, main/import/import-picker.ts):
+ * Add files…'s files, a folder, the Audio panel's sounds, and Add a video…'s videos (the owner's review, 8 Dec 2026,
+ * item 6).
+ */
+export type ImportPickKind = 'files' | 'folder' | 'sounds' | 'videos';
+
 /** What to do with a file that was imported before and has changed since. */
 export type ConflictChoice = 'replace' | 'keep-both' | 'skip';
 

@@ -70,6 +70,7 @@ import type { EngineMessage, EngineSnapshotMessage } from './engine/protocol';
 import type {
   AutomaticImportNotice,
   ImportOptions,
+  ImportPickKind,
   ImportProgress,
   ImportReport,
   ImportResult,
@@ -691,8 +692,8 @@ export interface DrashtiBridge {
     takeAutomaticImportNotices(): Promise<AutomaticImportNotice[]>;
     listImportRuns(): Promise<ImportRunSummary[]>;
     getImportReport(runId: string): Promise<ImportReport | null>;
-    /** Ask for files or a folder to import (a system dialog); [] when cancelled. */
-    pickImportPaths(kind: 'files' | 'folder' | 'sounds'): Promise<string[]>;
+    /** Ask for files, a folder, sounds or videos to import (a system dialog); [] when cancelled. */
+    pickImportPaths(kind: ImportPickKind): Promise<string[]>;
     /** Ask for a folder and look there for missing media (all, or just these). */
     relinkMedia(mediaIds?: string[]): Promise<ImportResult>;
     /** Choose the order a presentation plays in: an arrangement, or null for every slide (operator window only). */
