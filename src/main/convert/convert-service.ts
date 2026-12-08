@@ -27,6 +27,7 @@ import {
   TARGET_EXT,
   TARGET_FORMAT,
 } from './plan';
+import { removeAtQuit } from './quit-removal';
 import { PROBE_MS, readInfo } from './read-info';
 import { copyFinder, moveBack, moveMedia, type Moved, presentationsMoved } from './relink';
 import { Reread, type RereadDeps } from './reread';
@@ -1694,14 +1695,15 @@ export class ConvertService {
       // Each child here is let go (robust27 R27-1): asked to end, and killed 3 s later if it has not gone; as
       // Drashti quits, at once (index.ts's stops, 'children let go').
       if (file.child) letGo(file.child);
-      removeQuietly(file.tmp);
+      // Its part-file, once Windows has let it go with its FFmpeg (quit-removal.ts): never left beside the file chosen.
+      removeAtQuit(file.tmp);
     }
     const running = this.running;
     if (running) {
       running.stop = 'quit';
       if (running.child) letGo(running.child);
       running.preparing?.abort();
-      if (running.tmp) removeQuietly(running.tmp);
+      if (running.tmp) removeAtQuit(running.tmp);
     }
   }
 }
