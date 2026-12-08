@@ -453,6 +453,16 @@ it('draws the clipped native stroke on both sides of a real canvas read dependen
   expect(depth).toBe(0);
   const [source, sx, sy, sw, sh, dx, dy, dw, dh] = calls[read]?.args ?? [];
   expect(source).toBe(target);
+  // The copied patch overlaps the curve's midpoint: a pixel dependency across the self-read.
+  const curve = calls.find((call) => call.name === 'bezierCurveTo')?.args.map(Number);
+  expect(curve).toHaveLength(6);
+  const [cx1 = 0, cy1 = 0, cx2 = 0, cy2 = 0, ex = 0, ey = 0] = curve ?? [];
+  const midpoint = [0.375 * cx1 + 0.375 * cx2 + 0.125 * ex, 0.375 * cy1 + 0.375 * cy2 + 0.125 * ey];
+  expect(Number(dx)).toBeLessThan(midpoint[0] ?? 0);
+  expect(Number(dx) + Number(dw)).toBeGreaterThan(midpoint[0] ?? 0);
+  expect(Number(dy)).toBeLessThan(midpoint[1] ?? 0);
+  expect(Number(dy) + Number(dh)).toBeGreaterThan(midpoint[1] ?? 0);
+
   for (const [x, y, w, h] of [
     [sx, sy, sw, sh],
     [dx, dy, dw, dh],
