@@ -39,7 +39,8 @@ export function connectLowerThirds(): void {
 /**
  * The Lower Thirds studio (Session 55, Part 16), on one, a new one, or as it was. Not in the practice show (rc4
  * review 9, finding 1): the studio's Show and Hide work the hall's real screens, and it is a window of its own that
- * never hears of the practice show, so the bar's Lower Thirds and the Tools menu open nothing there and say why.
+ * never hears of the practice show, so the bar's Lower Thirds and the Tools menu open nothing there and say why (one
+ * open already closes as it begins: closeStudioAsPracticeBegins).
  */
 export async function openStudio(open: StudioOpen): Promise<void> {
   if (usePractice.getState().on) {
@@ -48,6 +49,17 @@ export async function openStudio(open: StudioOpen): Promise<void> {
   }
   const r = await window.drashti.lowerThirds.studio(open);
   if (!r.ok) useNotice.setState({ text: r.message });
+}
+
+/**
+ * A studio open before the practice show began closes as it begins (rc4 review 9): its Show and Hide work the hall's
+ * screens, and it never hears of the practice show. Only that is asked of the main process; the practice itself stays
+ * in the operator window. Followed once by the operator window (App); gives back the unfollow.
+ */
+export function closeStudioAsPracticeBegins(): () => void {
+  return usePractice.subscribe((now, was) => {
+    if (now.on && !was.on) void window.drashti.lowerThirds.closeStudio().catch(() => null);
+  });
 }
 
 /** Show it, or hide it when it is the one up (one button for both). */

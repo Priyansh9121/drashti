@@ -1039,6 +1039,8 @@ export const IPC = {
     /** The studio says whether it has changes not saved, and closes once its question is answered. */
     dirty: 'lowerthirds:dirty',
     close: 'lowerthirds:close',
+    /** The operator window closes the studio as the practice show begins (its Show and Hide work the hall). */
+    closeStudio: 'lowerthirds:close-studio',
     /** main -> the studio: its window was asked to close with changes not saved (ask first). */
     askClose: 'lowerthirds:ask-close',
     /** The studio shows Live behind its preview, or not (alpha.22): main takes its stills only while it does. */
@@ -2114,6 +2116,7 @@ export interface InvokeContract {
   [IPC.lowerThirds.hide]: { args: []; result: LowerThirdDone };
   [IPC.lowerThirds.dirty]: { args: [dirty: boolean]; result: null };
   [IPC.lowerThirds.close]: { args: []; result: null };
+  [IPC.lowerThirds.closeStudio]: { args: []; result: null };
   [IPC.lowerThirds.watchLive]: { args: [on: boolean]; result: null };
   [IPC.slideEditor.open]: {
     args: [presentationId: string, slideId: string | null];

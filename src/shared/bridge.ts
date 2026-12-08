@@ -1323,6 +1323,8 @@ export interface DrashtiBridge {
     restore(ids: string[]): Promise<LowerThirdsResult>;
     /** The Lower Thirds studio (Session 55, Part 16): open it (the operator window), on one or a new one. */
     studio(open: StudioOpen): Promise<LowerThirdDone>;
+    /** Close the studio at once (the operator window, as the practice show begins: its Show and Hide work the hall). */
+    closeStudio(): Promise<null>;
     /** Show one as the library has it, or hide the one up (the operator window or the studio). */
     show(id: string): Promise<LowerThirdDone>;
     hide(): Promise<LowerThirdDone>;

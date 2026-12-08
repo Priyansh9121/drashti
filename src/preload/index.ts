@@ -799,6 +799,7 @@ const bridge: DrashtiBridge = {
     remove: (ids) => invoke(IPC.lowerThirds.remove, ids),
     restore: (ids) => invoke(IPC.lowerThirds.restore, ids),
     studio: (open) => invoke(IPC.lowerThirds.studio, open),
+    closeStudio: () => invoke(IPC.lowerThirds.closeStudio),
     show: (id) => invoke(IPC.lowerThirds.show, id),
     hide: () => invoke(IPC.lowerThirds.hide),
     onEdit: (listener) => on(IPC.lowerThirds.edit, listener),

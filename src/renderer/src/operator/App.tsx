@@ -104,6 +104,7 @@ import { askWhereFilesGo, DropNewDialog } from '../playlists/DropNewDialog';
 import { OscControl } from '../osc/OscControl';
 import { connectOsc } from '../osc/osc-store';
 import { LowerThirdsPanel } from '../lower-thirds/LowerThirdsPanel';
+import { closeStudioAsPracticeBegins } from '../lower-thirds/lower-thirds-store';
 import { runBack } from './actions';
 import { CalendarDialog } from '../calendar/CalendarDialog';
 import { openCalendar } from '../calendar/calendar-store';
@@ -319,6 +320,8 @@ function ProApp({ info }: { info: AppInfo | null }) {
       }),
     [],
   );
+  // A Lower Thirds studio open already closes as the practice show begins (rc4 review 9): it works the hall.
+  useEffect(() => closeStudioAsPracticeBegins(), []);
   // Pin to the quick bar (Session 55, Part 8) in the one right-click menu, while Pro Mode's window is up.
   useEffect(() => addFileMenuItems(quickMenuItems), []);
   // Print words… and Save words as PDF… (a singers' sheet, alpha.22) on a library presentation, Pro Mode's only.

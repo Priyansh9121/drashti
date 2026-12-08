@@ -1,8 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import type { StudioOpen } from '../../../shared/lower-thirds';
 import { useNotice } from '../operator/actions';
-import { usePractice } from '../practice/practice-store';
-import { openStudio } from './lower-thirds-store';
+import { startPractice, usePractice } from '../practice/practice-store';
+import { closeStudioAsPracticeBegins, openStudio } from './lower-thirds-store';
 
 /*
  * The Lower Thirds studio in the practice show (rc4 review 9, finding 1): the bar's Lower Thirds (alpha.27, item 12)
@@ -15,11 +15,13 @@ import { openStudio } from './lower-thirds-store';
 const PRACTICE_LINE = 'Practice is on: Lower Thirds work the hall’s screens. End practice first.';
 
 const asked: StudioOpen[] = [];
+let closes = 0;
 const g = globalThis as { window?: unknown };
 let before: unknown;
 
 beforeEach(() => {
   asked.length = 0;
+  closes = 0;
   before = g.window;
   g.window = {
     drashti: {
@@ -27,6 +29,10 @@ beforeEach(() => {
         studio: (open: StudioOpen) => {
           asked.push(open);
           return Promise.resolve({ ok: true });
+        },
+        closeStudio: () => {
+          closes += 1;
+          return Promise.resolve(null);
         },
       },
     },
@@ -54,5 +60,15 @@ describe('the Lower Thirds studio and the practice show', () => {
     await openStudio({ make: true });
     expect(asked).toEqual([]);
     expect(useNotice.getState().text).toBe(PRACTICE_LINE);
+  });
+
+  it('a studio open before the practice show began is closed as it begins: its Show and Hide work the hall', () => {
+    const stop = closeStudioAsPracticeBegins();
+    startPractice();
+    expect(usePractice.getState().on).toBe(true);
+    // Already on: asked once.
+    startPractice();
+    stop();
+    expect(closes).toBe(1);
   });
 });
