@@ -166,6 +166,17 @@ const LANDINGS_KEPT = 3;
  * again (owner item 6).
  */
 const LANDING_ALONE_MOST = 2.5;
+/** The furthest ahead (s) a sound's jump is aimed, and a picture's after one landing slower than LANDING_ALONE_MOST. */
+const LEAD_MOST = 0.5;
+/**
+ * The furthest ahead (s) a picture's jump is aimed (Seek S1 + S4, alpha.27): LANDING_ALONE_MOST, the slowest landing
+ * one alone is trusted to say a picture's jumps take. rc1's full native run #1 (the representative 1080p case): Back
+ * targets inside a buffered span took 2.3 s to land on CI's Windows (Forward 1.5-1.8 s, Black's Back 1.3-1.7 s), and the
+ * most a jump there needed, its landing and playing on, was 2.26 s. Aimed at most LEAD_MOST ahead, Back landed 1.7 s
+ * behind and was brought back by speed (SLOW_PICTURE_RATE_CHANGE), about 4 s for every second: matched after 9.2-9.5 s.
+ * 2 s would leave Windows' Back a quarter second behind; past 2.5 s a landing alone is an outlier (V02), not learned.
+ */
+const PICTURE_LEAD_MOST = LANDING_ALONE_MOST;
 /**
  * A cue held before its Go (S5) is woken at least this often (ms; a24-cue306). Chromium lets go of a paused player's
  * decoder once it has been idle 15 s, looked at every 5 s (renderer_web_media_player_delegate.cc), unless its video fills
@@ -272,16 +283,29 @@ export function startPlayback(v: HTMLMediaElement, options: PlaybackOptions): Pl
   };
   let wrap: ReturnType<typeof setTimeout> | null = null;
   let hold: ReturnType<typeof setTimeout> | null = null;
-  // How long the last jump took to land: the next one aims that far ahead, so it lands in step.
-  let seekLead = 0;
+  // How far ahead to aim a jump each way (Seek S1 + S4): how long the last jump that way took to land (`seek`), and
+  // the rest of the lead it needed once it played on (`settle`, below), so the next one lands in step. A picture
+  // learns Back and Forward apart (CI's Windows: Back 2.3 s, Forward 1.6 s; Black's 1.5 s and 0.6 s); a way not jumped
+  // yet is aimed as the other was, as every jump was aimed by the last before. A sound has one lead, as before (each
+  // of its jumps is `forward`).
+  type Way = 'back' | 'forward';
+  const leads: Record<Way, { seek: number; settle: number; known: boolean }> = {
+    back: { seek: 0, settle: 0, known: false },
+    forward: { seek: 0, settle: 0, known: false },
+  };
+  // The way of the last jump, and the furthest ahead what it teaches may aim (s): a picture's at most
+  // PICTURE_LEAD_MOST, but a landing slower than LANDING_ALONE_MOST (a disk spinning up, a moment's load: V02's
+  // outlier) teaches no more than LEAD_MOST, as before: trusted, a 3 s outlier would aim its quick next jump 2.5 s
+  // ahead, eased back for 10 s.
+  let way: Way = 'forward';
+  let leadMost = LEAD_MOST;
   let seekFrom = 0;
   // How long its latest jumps took to land (s), as they took (s60-video4k): a picture's slowest says whether a jump is
   // worth its landing (slowLanding below, which takes one slow landing alone at no more than LANDING_ALONE_MOST, V02).
   const landings: number[] = [];
   // A file takes a moment more to play on after landing (a sound most): how far off its last jump still
   // was once it played on, learned so a clip looping every few seconds keeps step (pictures too, Sessions
-  // 31–36: a video's first loop, aimed by nothing learned yet, came round 0.16 s late).
-  let settleLead = 0;
+  // 31–36: a video's first loop, aimed by nothing learned yet, came round 0.16 s late). Each way's `settle`.
   let settleFrom = 0;
   // How far ahead the last jump was aimed (Session 52): that, less how far off it is once it has played on, is
   // the lead the jump needed (the seek's own time and the rest).
@@ -293,20 +317,30 @@ export function startPlayback(v: HTMLMediaElement, options: PlaybackOptions): Pl
   let reaims = 0;
   // A file the engine has sent somewhere new (Session 51: resync(); pictures too since 52), not yet checked.
   let sent = false;
-  const lead = () => seekLead + settleLead;
+  const lead = (going: Way) => {
+    const learned = leads[going].known ? leads[going] : leads[going === 'back' ? 'forward' : 'back'];
+    return learned.seek + learned.settle;
+  };
   // How long a seek takes to land, and a sound to settle, are lengths of time on this computer (each video
-  // aims its next jump by them); where a video should be is always the engine's time (clock()).
-  const jump = (to: number) => {
+  // aims its next jump by them); where a video should be is always the engine's time (clock()). A jump to `to`
+  // inside a loop going `round` lands where `to` and its lead come to, wrapped round to the loop's start.
+  const jump = (to: number, round?: { start: number; length: number }) => {
+    const goes = (ahead: number) =>
+      round ? round.start + ((to - round.start + ahead) % round.length) : to + ahead;
+    // A jump back goes back from where it is, aimed as Back's are (a loop going round among them).
+    way = !audible && goes(lead('back')) < v.currentTime ? 'back' : 'forward';
     // eslint-disable-next-line no-restricted-properties -- a length of time: when this seek began, to see how long it takes to land
     seekFrom = performance.now();
-    aimed = lead();
-    v.currentTime = to + aimed;
+    aimed = lead(way);
+    v.currentTime = goes(aimed);
   };
   const landed = () => {
     if (seekFrom > 0) {
       // eslint-disable-next-line no-restricted-properties -- a length of time: how long the seek took to land
       const took = (performance.now() - seekFrom) / 1000;
-      seekLead = Math.min(0.5, took);
+      leadMost = audible || took > LANDING_ALONE_MOST ? LEAD_MOST : PICTURE_LEAD_MOST;
+      leads[way].seek = Math.min(leadMost, took);
+      leads[way].known = true;
       landings.push(took);
       if (landings.length > LANDINGS_KEPT) landings.shift();
       // eslint-disable-next-line no-restricted-properties -- a length of time: when it began to settle after its jump
@@ -509,7 +543,7 @@ export function startPlayback(v: HTMLMediaElement, options: PlaybackOptions): Pl
       if (wrap) clearTimeout(wrap);
       wrap = null;
       // A held copy measures nothing (mount S4): a jump landed a moment before, measured after the hold, would teach a
-      // lead at its 0.5 s cap, and the jump back would land that far ahead (as resync() says).
+      // lead at its cap (LEAD_MOST), and the jump back would land that far ahead (as resync() says).
       settleFrom = 0;
       startFrom = 0;
       if (!v.paused) v.pause();
@@ -570,7 +604,7 @@ export function startPlayback(v: HTMLMediaElement, options: PlaybackOptions): Pl
       // if this seek had taken as long as the last (until Session 52), a first jump, aimed by nothing learned yet,
       // learned its seek's time twice: aimed again, it landed about as far ahead as it had landed behind (0.09 s
       // with seeks of 0.1 s), and a start put right that way used up its re-aims there.
-      settleLead = Math.min(0.5, Math.max(0, aimed - offset)) - seekLead;
+      leads[way].settle = Math.min(leadMost, Math.max(0, aimed - offset)) - leads[way].seek;
       measured = offset;
     }
     if (startFrom > 0 && (correction.seek || now - startFrom >= SETTLE_MS)) {
@@ -597,7 +631,7 @@ export function startPlayback(v: HTMLMediaElement, options: PlaybackOptions): Pl
       // A slow picture's catching-up speed (s60-video4k, up to SLOW_PICTURE_RATE_CHANGE) is not carried across its
       // jump: it lands at its own speed, as a picture whose speed changes by its own few percent does near enough.
       if (slow !== null && Math.abs(v.playbackRate - 1) > limits.maxRateChange) v.playbackRate = 1;
-      jump(c.loop && span > 0 ? start + ((at - start + lead()) % span) - lead() : at);
+      jump(at, c.loop && span > 0 ? { start, length: span } : undefined);
     } else {
       // Faster or slower by up to its limits while easing, at the pitch it has (Chromium's default, asked to be sure).
       if (ease !== null && !v.preservesPitch) v.preservesPitch = true;
@@ -634,7 +668,7 @@ export function startPlayback(v: HTMLMediaElement, options: PlaybackOptions): Pl
             // A new time round may be aimed again as a start may: whatever the landings before it used up
             // (CI's Mac: a sound landed 0.2 s off just after two aimed again, and was left to its 2%).
             reaims = 0;
-            jump(bounds.start + ((there - bounds.start + lead()) % length) - lead());
+            jump(there, { start: bounds.start, length });
             // Held up past the file's own end (a busy moment) with its own loop off (start and end points), it had
             // stopped there: it plays on from where it lands at once (Session 51), not frozen (and silent) until
             // the next check, up to a quarter of a second.

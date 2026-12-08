@@ -14,7 +14,8 @@ import { startPlayback } from './playback';
  * keeps its one lead of at most half a second. The catching-up speed is as it was (S2, a visible trade, was not taken).
  *
  * The stand-in plays on the test's clock (fake timers), as playback-landing-outlier.test.ts's does; a seek back from
- * where it is lands after `backMs`, one forward after `forwardMs`, and it then stands still `playOnMs` before playing on.
+ * where it is lands after `backMs`, one forward after `forwardMs`, and it then stands still `playOnMs` before it plays
+ * on.
  */
 
 /** A seek that lands in a frame or so, as each of these starts does. */
