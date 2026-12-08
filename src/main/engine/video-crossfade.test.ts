@@ -330,3 +330,27 @@ it('a skip or a marker jump on the background in a crossfade ends it, as the tim
       .toBe(16_000);
   }
 });
+
+it('an A-B repeat set on the background in a crossfade ends it, its picture and sound sent to A together (ui3-help-rail’s A/V S1)', () => {
+  // A-B repeat puts the background at A at once (playing.ts), anywhere in the file: a jump the operator asks for, as
+  // Back or Forward 15 s, a marker and Move are (mount's C1). Left in the fade, its picture would be eased toward A at
+  // 8% for the rest of the fade while its sound jumped there.
+  const x = setup();
+  x.play();
+  x.ready();
+  x.advance(16_000);
+  expect(x.engine.current.videoCrossfade, 'in the fade').toBeTruthy();
+  const repeat: EngineCommand = {
+    type: 'repeatAb',
+    playing: { layer: 'background' },
+    fromMs: 2000,
+    toMs: 6000,
+  };
+  expect(x.engine.dispatch(repeat).ok).toBe(true);
+  const incoming = x.engine.current.layers.background;
+  expect(
+    incoming?.kind === 'media' ? [incoming.seek?.at, incoming.seek?.toMs, incoming.clip] : null,
+    'sent to A now, going round A to B',
+  ).toEqual([16_000, 2000, { startMs: 2000, endMs: 6000 }]);
+  expect(x.engine.current.videoCrossfade, 'the crossfade ended').toBeNull();
+});
