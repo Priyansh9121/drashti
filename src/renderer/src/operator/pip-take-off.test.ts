@@ -162,7 +162,7 @@ describe('Take off Picture in Picture', () => {
  * line says why. What goes in the box can still be chosen and previewed: that sends nothing.
  */
 describe('Picture in Picture in the practice show', () => {
-  const PRACTICE_LINE = 'Practice is on: Picture in Picture works the hall’s screens. End practice first.';
+  const PRACTICE_LINE = 'Practice is on: Picture in Picture works the hall’s screens. Stop practising first.';
   const PLACING = [
     'pip-corner-top-left',
     'pip-corner-bottom-right',

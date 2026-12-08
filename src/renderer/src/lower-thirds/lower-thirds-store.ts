@@ -44,7 +44,9 @@ export function connectLowerThirds(): void {
  */
 export async function openStudio(open: StudioOpen): Promise<void> {
   if (usePractice.getState().on) {
-    useNotice.setState({ text: 'Practice is on: Lower Thirds work the hall’s screens. End practice first.' });
+    useNotice.setState({
+      text: 'Practice is on: Lower Thirds work the hall’s screens. Stop practising first.',
+    });
     return;
   }
   const r = await window.drashti.lowerThirds.studio(open);

@@ -12,7 +12,7 @@ import { closeStudioAsPracticeBegins, openStudio } from './lower-thirds-store';
  * and one line says why.
  */
 
-const PRACTICE_LINE = 'Practice is on: Lower Thirds work the hall’s screens. End practice first.';
+const PRACTICE_LINE = 'Practice is on: Lower Thirds work the hall’s screens. Stop practising first.';
 
 const asked: StudioOpen[] = [];
 let closes = 0;

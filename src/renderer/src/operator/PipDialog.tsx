@@ -294,7 +294,7 @@ function PipDialogBody() {
         <div className="min-w-0 flex-1 space-y-5">
           {practising && (
             <Notice tone="warning" compact role="status" data-testid="pip-practice">
-              Practice is on: Picture in Picture works the hall’s screens. End practice first.
+              Practice is on: Picture in Picture works the hall’s screens. Stop practising first.
             </Notice>
           )}
           {problem && (
