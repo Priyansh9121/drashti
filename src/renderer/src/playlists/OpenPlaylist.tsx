@@ -671,15 +671,16 @@ function GroupNote({ row }: { row: Extract<MiddleRow, { kind: 'group' }> }) {
  * Add files…'s and From a Link…'s words in the open playlist's header, wherever its one row has room for them beside a
  * name (alpha.24, hdrwrap): From a Link…'s go first, then Add files…'s; each says its name to a screen reader and its
  * title on hover either way. The row's inside is at least 368 px (the narrowest middle, a 1008- or 1024-wide window).
- * Pro Mode: the icon 16, the name at its least 96 (6rem), Add files… about 92 (32 alone), From a Link… 112 (32), Find
- * 28, the ? 24, ⋯ 28, × 28 and seven 6 px gaps: with both words about 466 px (from 32rem), with Add files…'s alone 386
- * (from 27rem), with neither 326; each threshold leaves about a tenth to spare. Simple Mode has no Find, ?, ⋯ or ×:
- * Add files… always says its words (about 254 px), and From a Link… from 27rem, where its day playlist's name (about
- * 166 px at its longest, "Sabha, 30 Sept 2026") still has 194 beside both.
+ * Pro Mode: the icon 16, the name at its least 96 (6rem), View 28 (one icon since J1, 8 Dec 2026), Add files… about 95
+ * (32 alone), From a Link… 113 (32), Find 28, the ? 24, ⋯ 28, × 28 and eight 6 px gaps: with both words about 504 px
+ * (from 35rem), with Add files…'s alone 423 (from 29.5rem), with neither 360; each threshold leaves about a tenth to
+ * spare. Simple Mode has no Find, ?, ⋯ or ×: Add files… always says its words, and its day playlist's name (about 166
+ * px at its longest, "Sabha, 30 Sept 2026") has 173 beside the icon, View, Add files… and From a Link…'s icon at 368;
+ * From a Link… says its words from 29.5rem, where the name still has 196 beside them.
  */
-const addFilesWords = (simple: boolean) => (simple ? undefined : 'hidden @[27rem]/playlist-head:inline');
+const addFilesWords = (simple: boolean) => (simple ? undefined : 'hidden @[29.5rem]/playlist-head:inline');
 const fromLinkWords = (simple: boolean) =>
-  simple ? 'hidden @[27rem]/playlist-head:inline' : 'hidden @[32rem]/playlist-head:inline';
+  simple ? 'hidden @[29.5rem]/playlist-head:inline' : 'hidden @[35rem]/playlist-head:inline';
 
 function PlaylistItems({ platform, openId, simple }: { platform: string; openId: string; simple: boolean }) {
   const [crossfadeOpen, setCrossfadeOpen] = useState(false);
@@ -1088,7 +1089,8 @@ function PlaylistItems({ platform, openId, simple }: { platform: string; openId:
       )}
       {/* One row (alpha.24, hdrwrap): in CI's 1024 × 645 it had wrapped, Add files… alone on a first row. Its name gives
           way down to 6rem; From a Link…, then Add files…, show their icons alone where the row has no room for their
-          words beside a name of that width (fromLinkWords, addFilesWords), named and titled either way. */}
+          words beside a name of that width (fromLinkWords, addFilesWords), named and titled either way. View is one
+          icon with its menu (J1): the earlier list and slider had wrapped it again. */}
       <div
         className="@container/playlist-head flex shrink-0 flex-wrap items-center gap-1.5 border-b border-line px-3 py-2"
         data-strip=""

@@ -1,5 +1,8 @@
 import { useCallback, useState, type CSSProperties } from 'react';
-import { Field, Select } from '../ui/Field';
+import type { Icon } from '../ui/icons';
+import { LayoutGrid, LayoutList, List } from '../ui/icons';
+import type { MenuEntry } from '../ui/Menu';
+import { MenuButton } from '../ui/Menu';
 import { readPersisted, usePersistentState, writePersisted } from '../ui/persist';
 
 export const PLAYLIST_LAYOUTS = ['list', 'grid', 'cards'] as const;
@@ -35,40 +38,83 @@ export function usePlaylistLayout(key: string) {
   return { layout, setLayout, width, setWidth, style };
 }
 
+/** Each view's name, as its menu choice says it and the button's name and tooltip do. */
+const LAYOUT_NAMES: Record<PlaylistLayout, string> = {
+  list: 'List',
+  grid: 'Thumbnail grid',
+  cards: 'Large preview cards',
+};
+/** The button shows the view in use. */
+const LAYOUT_ICONS: Record<PlaylistLayout, Icon> = { list: List, grid: LayoutGrid, cards: LayoutList };
+
+/**
+ * The preview sizes offered for the grid and the cards (J1, 8 Dec 2026: a menu has no room for the earlier slider), the
+ * default (208) among them. A size stored by the earlier slider between two of them (any whole 160–320) is kept as it
+ * is; no size is ticked for it until another is chosen.
+ */
+export const PLAYLIST_PREVIEW_SIZES = [
+  { width: 160, name: 'Small' },
+  { width: 208, name: 'Medium' },
+  { width: 256, name: 'Large' },
+  { width: 320, name: 'Extra large' },
+] as const;
+
+type PlaylistView = Pick<ReturnType<typeof usePlaylistLayout>, 'layout' | 'setLayout' | 'width' | 'setWidth'>;
+
+/**
+ * The View button's name and tooltip: it shows its icon alone, so it begins with its name (the header's rule, uitop's
+ * for the top bar), then says the view in use and, in the grid and cards, the preview size.
+ */
+export function playlistViewTitle(layout: PlaylistLayout, width: number): string {
+  const name = `View: ${LAYOUT_NAMES[layout]}`;
+  if (layout === 'list') return name;
+  const size = PLAYLIST_PREVIEW_SIZES.find((s) => s.width === width);
+  return size ? `${name}, ${size.name.toLowerCase()} previews` : name;
+}
+
+/**
+ * The View menu: the three views, then (in the grid and cards, after a line) the preview sizes, each a radio choice
+ * ticked when it is the one in use.
+ */
+export function playlistViewEntries(view: PlaylistView): MenuEntry[] {
+  return [
+    ...PLAYLIST_LAYOUTS.map((layout) => ({
+      label: LAYOUT_NAMES[layout],
+      checked: view.layout === layout,
+      radio: true as const,
+      onSelect: () => {
+        view.setLayout(layout);
+      },
+    })),
+    ...(view.layout === 'list'
+      ? []
+      : PLAYLIST_PREVIEW_SIZES.map((size, index) => ({
+          label: `Preview size: ${size.name}`,
+          checked: view.width === size.width,
+          radio: true as const,
+          separatorBefore: index === 0,
+          onSelect: () => {
+            view.setWidth(size.width);
+          },
+        }))),
+  ];
+}
+
+/**
+ * View, in the open playlist's header and a presentation's slides' heading: one icon button, as wide as the header's
+ * others (J1, the owner's "Compact icons, same row", 8 Dec 2026: the earlier "View" list and Preview size slider, 205 px
+ * and more, had put both rows on two at CI's 1024 × 645). Its menu holds the views and sizes; its name and tooltip say
+ * the view in use; the arrow keys, Enter and Esc work it as every menu's (ui/Menu.tsx).
+ */
 export function PlaylistLayoutPicker({ view }: { view: ReturnType<typeof usePlaylistLayout> }) {
   return (
-    <div className="flex shrink-0 flex-wrap items-center gap-2" data-testid="playlist-layout-controls">
-      <Field label="View" layout="inline">
-        <Select
-          aria-label="Playlist layout"
-          value={view.layout}
-          onChange={(event) => {
-            if (isPlaylistLayout(event.target.value)) view.setLayout(event.target.value);
-          }}
-        >
-          <option value="list">List</option>
-          <option value="grid">Thumbnail grid</option>
-          <option value="cards">Large preview cards</option>
-        </Select>
-      </Field>
-      {view.layout !== 'list' && (
-        <label className="flex items-center gap-2 text-xs text-muted">
-          Preview size
-          <input
-            type="range"
-            aria-label="Playlist preview size"
-            min={160}
-            max={320}
-            step={16}
-            value={view.width}
-            className="w-20"
-            onChange={(event) => {
-              const width = Number(event.target.value);
-              if (isPlaylistPreviewWidth(width)) view.setWidth(width);
-            }}
-          />
-        </label>
-      )}
-    </div>
+    <MenuButton
+      label="View"
+      title={playlistViewTitle(view.layout, view.width)}
+      icon={LAYOUT_ICONS[view.layout]}
+      testId="playlist-view"
+      className="shrink-0"
+      entries={playlistViewEntries(view)}
+    />
   );
 }

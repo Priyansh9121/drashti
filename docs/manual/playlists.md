@@ -23,7 +23,7 @@ Files dropped onto the window or the Library sheet go into the playlist already 
 
 **Playlist view.**
 
-Choose **View** above the open playlist: **List**, **Thumbnail grid** or **Large preview cards**. **Preview size** adjusts the pictures in the grid and cards. Each playlist remembers its view, including when switching directly between playlists. Folder playlists keep the choice while moving into a subfolder and back.
+Click **View**, the small icon beside the open playlist's name, and choose **List**, **Thumbnail grid** or **Large preview cards**. In the grid and cards, the same menu also sets **Preview size**: **Small**, **Medium**, **Large** or **Extra large**. The icon shows the view in use; point at it to see its name. Each playlist remembers its view, including when switching directly between playlists. Folder playlists keep the choice while moving into a subfolder and back.
 
 Changing the view keeps the running order and what is on the screens. A click still puts a row up; drag to move it, and use **Undo** to put the order back. The chosen presentation in the Library has these view choices too.
 

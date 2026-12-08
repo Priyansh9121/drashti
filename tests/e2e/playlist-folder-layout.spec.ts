@@ -3,6 +3,7 @@ import { mkdirSync, mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { launchApp, operatorPage, operatorReady, type PageGlobals } from './helpers';
+import { choosePreviewSize, chooseView, expectPreviewSize, expectView } from './playlist-view';
 import { makeTestImage } from './test-media';
 import { CI_WINDOW, sizeOperatorWindow } from './window-size';
 
@@ -50,8 +51,8 @@ test('a watched folder playlist keeps grid and card choices across subfolders wi
     const initial = await live();
     expect(initial.background).not.toBeNull();
     const original = await whole();
-    await open.getByLabel('Playlist layout', { exact: true }).selectOption('grid');
-    await open.getByLabel('Playlist preview size', { exact: true }).fill('160');
+    await chooseView(open, 'grid');
+    await choosePreviewSize(open, 160);
     await expect(open).toHaveAttribute('data-playlist-layout', 'grid');
     await expect
       .poll(() =>
@@ -68,11 +69,11 @@ test('a watched folder playlist keeps grid and card choices across subfolders wi
     await win.getByTestId('playlist-folder').filter({ hasText: 'Week 1' }).click();
     await expect(win.getByTestId('playlist-items')).toHaveAttribute('data-folder', 'Week 1');
     await expect.poll(labels).toEqual(['First.png', 'Second.png']);
-    await expect(open.getByLabel('Playlist layout', { exact: true })).toHaveValue('grid');
-    await open.getByLabel('Playlist layout', { exact: true }).selectOption('cards');
+    await expectView(open, 'grid');
+    await chooseView(open, 'cards');
     await win.getByTestId('folder-up').click();
     await expect.poll(labels).toEqual(['Opening.png', 'Welcome.png']);
-    await expect(open.getByLabel('Playlist layout', { exact: true })).toHaveValue('cards');
+    await expectView(open, 'cards');
     await expect
       .poll(() =>
         rows.evaluateAll(
@@ -85,8 +86,8 @@ test('a watched folder playlist keeps grid and card choices across subfolders wi
     expect(await live()).toEqual(initial);
     await open.getByTestId('playlist-close').click();
     await node.click();
-    await expect(open.getByLabel('Playlist layout', { exact: true })).toHaveValue('cards');
-    await expect(open.getByLabel('Playlist preview size', { exact: true })).toHaveValue('160');
+    await expectView(open, 'cards');
+    await expectPreviewSize(open, 160);
   } finally {
     await app.close();
     rmSync(work, { recursive: true, force: true });
