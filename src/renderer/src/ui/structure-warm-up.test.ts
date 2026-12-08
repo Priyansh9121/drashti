@@ -411,6 +411,7 @@ it('draws the clipped native stroke on both sides of a real canvas read dependen
         'fill',
         'beginPath',
         'roundRect',
+        'rect',
         'clip',
         'moveTo',
         'bezierCurveTo',
@@ -431,6 +432,17 @@ it('draws the clipped native stroke on both sides of a real canvas read dependen
   const ring = {} as Path2D;
   paintStructuralCurves(pen as unknown as CanvasRenderingContext2D, target, ring, 18);
   expect(calls[0]).toEqual({ name: 'fill', args: [ring, 'evenodd'], depth: 0 });
+  const rectangles = calls.filter((call) => call.name === 'rect').map((call) => call.args);
+  expect(rectangles).toEqual([
+    [0, 0, target.width, target.height],
+    [17.5, 13.5, target.width - 64, target.height - 92],
+  ]);
+  const inverseFill = calls.findIndex(
+    (call) => call.name === 'fill' && call.args.length === 1 && call.args[0] === 'evenodd',
+  );
+  const firstStroke = calls.findIndex((call) => call.name === 'stroke');
+  expect(inverseFill).toBeGreaterThan(calls.findLastIndex((call) => call.name === 'rect'));
+  expect(inverseFill).toBeLessThan(firstStroke);
   const read = calls.findIndex((call) => call.name === 'drawImage');
   const strokes = calls.flatMap((call, index) => (call.name === 'stroke' ? [index] : []));
   expect(strokes).toHaveLength(2);
@@ -555,6 +567,7 @@ describe('the first structural frames warm the clipped native stroke before the 
           'fill',
           'beginPath',
           'roundRect',
+          'rect',
           'clip',
           'moveTo',
           'bezierCurveTo',
