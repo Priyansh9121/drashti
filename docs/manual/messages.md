@@ -1,6 +1,6 @@
 # Messages and timers
 
-**Messages** puts a line on the hall's screens, such as "Car 12 please move". **Timers** runs countdowns and clocks, for the stage or for everyone to see. Choose either tool beside LIVE to open its own window. Press it again to bring that same window forward. Closing a window keeps messages on the screens and timers running. Use **Help** inside the window for its instructions.
+**Messages** puts a line on the hall's screens, such as "Car 12 please move". **Timers** runs countdowns and clocks, for the stage or for everyone to see. Choose either tool beside LIVE to open its own window. Press it again to bring that same window forward. Closing a window keeps messages on the screens and timers running. Starting a practice show closes both windows, as they work the hall's screens. Use **Help** inside the window for its instructions.
 
 ## Messages
 
