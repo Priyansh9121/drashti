@@ -285,9 +285,9 @@ export async function mainCauseOperation(electron: typeof Electron, args: MainAr
 
 // Exact source precondition: other trace entry points remain unreachable in this app/test, not monkeypatched.
 const SOURCE_PROOF: Record<string, string> = {
-  'src/main/index.ts': '74e73bbc41746f725b305da1b52904c64e54d21fbafc7f34d276dceb30cb7910',
+  'src/main/index.ts': '206a2b92063a0777c44f2737c63f18db21c259f401ae32cb3371a35bc94567db',
   'src/main/perf-watch.ts': '6a8c2352755789f3ff66cab820efeaf4a3bc7cf9ffe7446b8138b9795f0f152e',
-  'tests/e2e/helpers.ts': 'cb7e6f42cb2f455e372e863f66fe2313e45b440a42728884f9027bed69c192bd',
+  'tests/e2e/helpers.ts': '92ed7ec0510246c9dfad0c11a29fdba3aca9008510e0329cd6f954a59ff6356d',
 };
 export function checkedExclusiveSources(root: string): boolean {
   try {
@@ -1086,7 +1086,7 @@ export function causeAssetInventory(root: string): CauseManifestEntry[] {
 const CALLBACK_SOURCES = [
   [
     'src/renderer/src/render/playback.ts',
-    'd57c404c78fd4b607e92b753beb1cec4f5e9c3272d5da687353abfd504efa58b',
+    'c20eaa6f3ae87d73e1a277eaef8ade31fd13eca446e4f7fc506bd5995f516bd8',
     'startPlayback',
   ],
   [
