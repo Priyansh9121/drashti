@@ -634,3 +634,58 @@ describe('the first structural frames warm the clipped native stroke before the 
     }
   });
 });
+
+it('offers the structural picture in the four cold callbacks before a cap can cut the first steady pass', () => {
+  const turns = structuralWarmTurns();
+  const copies = Array.from({ length: 4 }, () => ({ style: { visibility: '' }, querySelectorAll: () => [] }));
+  const root = {
+    querySelectorAll: (selector: string) => (selector === '[data-warm-structure-copy]' ? copies : []),
+  } as unknown as HTMLElement;
+  const queued: ((t: number) => void)[] = [];
+  const visible: boolean[] = [];
+  let live = true;
+  let firstSteadyComplete = false;
+  const frame: FrameSource = (tick) => {
+    queued.push(tick);
+    return queued.length;
+  };
+  const each = () => {
+    paintStructuralWarmUp(root, turns.next());
+    visible.push(copies[3]?.style.visibility === 'visible');
+  };
+  // The original two bounded callbacks and then the original first steady pass. Synthetic delivery gaps
+  // model four opportunities before an independent cap, not measured native rAF timestamps or GPU completion.
+  drawBeforeFrames({
+    count: 2,
+    each,
+    live: () => live,
+    keep: () => undefined,
+    frame,
+    ready: () => {
+      void framesOnTime({ maxMs: 5000, each, live: () => live, keep: () => undefined, frame }).then(() => {
+        firstSteadyComplete = true;
+      });
+    },
+  });
+  for (const at of [0, 16, 4208, 4707]) queued.shift()?.(at);
+  live = false;
+  queued.shift()?.(4723);
+  expect(visible, 'all four offered cold turns expose the late structural drawing').toEqual([
+    true,
+    true,
+    true,
+    true,
+  ]);
+  expect(firstSteadyComplete, 'the cap did not complete the first steady barrier').toBe(false);
+  expect(queued).toHaveLength(0);
+});
+
+it('preserves every native slot count in the complete initial cycle after prioritizing the structural picture', () => {
+  const turns = structuralWarmTurns();
+  const initial = Array.from({ length: STRUCTURAL_WARM_TURNS }, () => structuralWarmSlot(turns.next()));
+  const canonical = Array.from({ length: STRUCTURAL_WARM_TURNS }, (_, turn) => structuralWarmSlot(turn));
+  for (let slot = 0; slot <= 6; slot++)
+    expect(initial.filter((seen) => seen === slot)).toHaveLength(
+      canonical.filter((seen) => seen === slot).length,
+    );
+});
