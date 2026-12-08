@@ -20,7 +20,7 @@
 
 /** A frame this far (ms) or more after where the sound has got to: the capture lost sound before it. */
 export const LOST_SOUND_MIN_MS = 30;
-/** Beyond this (ms), a new timeline (another capture's clock), not sound lost: nothing is filled. */
+/** Beyond this (ms), either way, a new timeline (another capture's clock), not sound lost: nothing is filled. */
 export const LOST_SOUND_MOST_MS = 2000;
 
 export class SoundTimeline {
@@ -37,12 +37,16 @@ export class SoundTimeline {
     if (timestampUs === undefined || !Number.isFinite(timestampUs)) return 0;
     const reached = this.reached;
     let silence = 0;
+    let from = reached ?? timestampUs;
     if (reached !== null) {
       const lostUs = timestampUs - reached;
       if (lostUs >= LOST_SOUND_MIN_MS * 1000 && lostUs <= LOST_SOUND_MOST_MS * 1000)
         silence = Math.round((lostUs / 1e6) * this.sampleRate);
+      // Further back than a late frame could be: a new clock, so its time is where the sound has got to from now on
+      // (kept ahead, every drop after it would go unseen until the next encoder; review9).
+      if (lostUs < -LOST_SOUND_MOST_MS * 1000) from = timestampUs;
     }
-    this.reached = Math.max(reached ?? timestampUs, timestampUs) + (frames / this.sampleRate) * 1e6;
+    this.reached = Math.max(from, timestampUs) + (frames / this.sampleRate) * 1e6;
     return silence;
   }
 

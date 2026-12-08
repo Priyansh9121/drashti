@@ -100,6 +100,37 @@ describe('where the stream’s sound has got to in the capture’s own time (P1)
     expect(after(-5000)).toBe(0);
   });
 
+  it(`after a jump either way over ${String(LOST_SOUND_MOST_MS)} ms, the new clock’s lost sound is filled as before`, () => {
+    const lostOn = (startMs: number) => {
+      const timeline = new SoundTimeline(RATE);
+      timeline.before(9000 * 1000, FRAME);
+      timeline.before(9010 * 1000, FRAME);
+      const first = timeline.before(startMs * 1000, FRAME);
+      const inStep = timeline.before((startMs + 10) * 1000, FRAME);
+      // Six frames (60 ms) dropped on the new clock.
+      const dropped = (timeline.before((startMs + 80) * 1000, FRAME) / RATE) * 1000;
+      return { first, inStep, dropped };
+    };
+    expect(lostOn(1000), 'back 8 s: a new clock').toEqual({ first: 0, inStep: 0, dropped: 60 });
+    expect(lostOn(9020 - LOST_SOUND_MOST_MS - 1), 'back just over the most').toEqual({
+      first: 0,
+      inStep: 0,
+      dropped: 60,
+    });
+    expect(lostOn(20_000), 'forward 11 s: a new clock').toEqual({ first: 0, inStep: 0, dropped: 60 });
+  });
+
+  it(`a frame up to ${String(LOST_SOUND_MOST_MS)} ms behind is late on the same clock, never a new one`, () => {
+    const timeline = new SoundTimeline(RATE);
+    timeline.before(9000 * 1000, FRAME);
+    timeline.before(9010 * 1000, FRAME);
+    // Where the sound has got to: 9020 ms. A frame stamped the most behind it changes nothing...
+    expect(timeline.before((9020 - LOST_SOUND_MOST_MS) * 1000, FRAME)).toBe(0);
+    // ...so its 10 ms moved the sound on, and the next frame in the old clock's place is in step.
+    expect(timeline.before(9030 * 1000, FRAME)).toBe(0);
+    expect((timeline.before(9100 * 1000, FRAME) / RATE) * 1000).toBe(60);
+  });
+
   it('a frame without its time changes nothing; a new encoder starts its own time', () => {
     const timeline = new SoundTimeline(RATE);
     timeline.before(0, FRAME);
