@@ -170,6 +170,41 @@ describe('the position sweep read back from a recording', () => {
     expect(f.anchor.settledReadings).toBeGreaterThanOrEqual(30);
   });
 
+  it('reads no settled second from before the outgoing sound’s own jump back, just before the ask (Mac S5)', () => {
+    // CI's Mac (rc3 and rc4, S5's third crossfade): the outgoing video, already the background, was moved 2.6 s back to
+    // 0 by its round's reset 0.2-0.5 s before Next. Its clock (the jump's) holds 0 until the jump, so the seconds before
+    // it read 2.1-2.6 s ahead; taken into its settled seconds, they anchored the recording 67 ms or 2.6 s off (the
+    // incoming sound not read at all, the outgoing 2.6 s behind from the middle of the fade).
+    const jumpAt = FADE_AT - 650;
+    const moved = (at: number) => (at < jumpAt ? (at - jumpAt + 2600) / 1000 : (at - jumpAt) / 1000);
+    const input = (from: number): FadeInput => ({
+      ...fade(0),
+      steadyFrom: from + 50,
+      sounds: [
+        {
+          role: 'out',
+          key: 'out',
+          band: 0,
+          sweep: A,
+          offset: (heard, at) => (heard - Math.max(0, at - from) / 1000) * 1000,
+        },
+        { role: 'in', key: 'in', band: 1, sweep: B, offset: (heard, at) => (heard - inClock(at)) * 1000 },
+      ],
+    });
+    const f = heard(scene(inClock, moved), input(jumpAt));
+    expect(Math.abs(f.anchor.firstSampleAt - 3217)).toBeLessThanOrEqual(3);
+    for (const role of ['out', 'in'] as const) {
+      const s = sound(f, role);
+      expect(s.readings.length, role).toBeGreaterThanOrEqual(80);
+      for (const r of s.readings) expect(Math.abs(r.ms), `${role} at ${String(r.t)} ms`).toBeLessThanOrEqual(3);
+    }
+    // A jump so near the ask that no settled seconds follow it: said so, never read across the jump.
+    const nearAt = FADE_AT - 300;
+    const near = (at: number) => (at < nearAt ? (at - nearAt + 2600) / 1000 : (at - nearAt) / 1000);
+    const result = heardFades(readSweeps(record(10, 3217, scene(inClock, near)), RATE, BANDS), [input(nearAt)]);
+    expect('error' in result ? result.error : '').toMatch(/settled/u);
+  });
+
   it('counts a crossfade only where both sounds are heard window after window, never a few clicks (QFP-6)', () => {
     // CI's Windows (a22-fadeprep-1125-105151-7516): a sound's start or stop is a click that lifts both bands over their
     // floor for 1-4 windows; three such clicks within 3 s were taken for a crossfade (8 counted for 3 fades).
