@@ -28,7 +28,7 @@ The tools a sabha needs now and then each have a button of their own in the righ
 1. Under **LIVE**, press the **Lower Thirds** button.
 2. Press **Show** beside a lower third to put it up.
 3. Press the same button, now **Hide**, to take it off.
-4. **Studio** or **New…** opens the studio to make one.
+4. **Studio** or **New…** opens the studio to make one; so does **Lower Thirds** along the bottom.
 
 ![The Lower Thirds panel with one up: its button says Hide](../screenshots/lower-thirds.png)
 
@@ -90,6 +90,7 @@ The camera address, certificate and phone trust must be supplied before setup; D
 2. Under **What goes in the box**, choose what goes in it.
 3. Choose **Where it sits**, the **Size** and how it comes on.
 4. Press **Show in the box**. Under **LIVE**, **Swap** and **Take off** work on it.
+5. **Picture in Picture** along the bottom opens this window too. While the box is up it is lit: press it to take off the box alone.
 
 If a video in the box cannot play, the box closes and a notice names it: see **LIVE, Back and Next › When a video cannot play**.
 

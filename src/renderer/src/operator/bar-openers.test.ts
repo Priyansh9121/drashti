@@ -1,0 +1,80 @@
+import { createElement } from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
+import { describe, expect, it } from 'vitest';
+import type { PipLayer } from '../../../shared/engine/state';
+import { pipTakesOff } from './layer-clears';
+import { LayerBar, PipOpenerButton } from './LayerBar';
+
+/*
+ * Picture in Picture and Lower Thirds in the bar along the bottom (alpha.27, the owner's review of 8 Dec, items 11
+ * and 12): Pro Mode's only, beside the clears; Picture in Picture opens its window with no box up and takes the box
+ * off while one is up (the show's, never the practice show's); its room holds both looks, so nothing moves.
+ */
+
+const bar = (simple = false): string =>
+  renderToStaticMarkup(createElement(LayerBar, { platform: 'darwin', run: () => undefined, simple }));
+const pip = (takeOff: boolean): string => renderToStaticMarkup(createElement(PipOpenerButton, { takeOff }));
+
+/** The opening tag of the element with this test id, whatever the order of its attributes. */
+const opening = (markup: string, testId: string): string => {
+  const tag = new RegExp(`<[^>]*data-testid="${testId}"[^>]*>`, 'u').exec(markup)?.[0];
+  if (!tag) throw new Error(`Not drawn: ${testId}`);
+  return tag;
+};
+
+describe('Picture in Picture and Lower Thirds in the bar along the bottom', () => {
+  it('Pro Mode has both, after the clears and before the covers; Simple Mode has neither', () => {
+    const pro = bar();
+    expect(opening(pro, 'bar-pip')).toContain('aria-label="Put Picture in Picture"');
+    expect(opening(pro, 'bar-lower-thirds')).toContain('aria-label="Lower Thirds"');
+    const order = [
+      'data-clear-room="messages"',
+      'data-testid="bar-pip"',
+      'data-testid="bar-lower-thirds"',
+      'data-testid="wallpaper-button"',
+    ];
+    const at = order.map((mark) => pro.indexOf(mark));
+    expect(at.every((i) => i >= 0)).toBe(true);
+    expect([...at].sort((a, b) => a - b)).toEqual(at);
+    const simple = bar(true);
+    expect(simple).not.toContain('bar-pip');
+    expect(simple).not.toContain('bar-lower-thirds');
+  });
+
+  it('takes the box off only while the show’s box is up, never in the practice show; else opens its window', () => {
+    const box = {} as PipLayer;
+    expect(pipTakesOff(box, false)).toBe(true);
+    expect(pipTakesOff(box, true)).toBe(false);
+    expect(pipTakesOff(null, false)).toBe(false);
+    expect(pipTakesOff(undefined, false)).toBe(false);
+  });
+
+  it('opening its window it is not lit and its name says it puts one up; taking the box off it is lit, its name saying so', () => {
+    const put = opening(pip(false), 'bar-pip');
+    expect(put).not.toContain('data-lit');
+    expect(put).toContain('aria-label="Put Picture in Picture"');
+    const off = pip(true);
+    expect(opening(off, 'bar-pip')).toContain('data-lit="true"');
+    expect(opening(off, 'bar-pip')).toContain('aria-label="Take off Picture in Picture"');
+    // Its words keep the name's start, so a voice command naming what is seen still finds it (WCAG 2.5.3).
+    expect(off).toContain('>Take off</span>');
+    expect(pip(false)).toContain('>Picture in Picture</span>');
+  });
+
+  it('its room holds both looks unseen, so going up or coming off moves nothing beside it; each is a 32 px icon below 1440 px', () => {
+    for (const takeOff of [false, true]) {
+      const markup = pip(takeOff);
+      const room = /<span[^>]*data-bar-room="pip"[^>]*>([\s\S]*?)<button/u.exec(markup)?.[1] ?? '';
+      expect(room).toContain('Picture in Picture');
+      expect(room).toContain('Take off');
+      expect(room.match(/aria-hidden="true" class="[^"]*invisible/gu)).toHaveLength(2);
+    }
+    const markup = bar();
+    for (const id of ['bar-pip', 'bar-lower-thirds']) {
+      const tag = opening(markup, id);
+      expect(tag, id).toContain('h-8');
+      expect(tag, id).toContain('max-[1440px]:w-8');
+      expect(tag, id).toContain('max-[1440px]:px-0');
+    }
+  });
+});
