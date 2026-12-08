@@ -91,6 +91,8 @@ The camera address, certificate and phone trust must be supplied before setup; D
 3. Choose **Where it sits**, the **Size** and how it comes on.
 4. Press **Show in the box**. Under **LIVE**, **Swap** and **Take off** work on it.
 
+**Taking it off.** While a box is up, the **Picture in Picture** tool says **On**, and its first line names what is in the box with **Take off Picture in Picture**; **Picture in Picture…** has the same button at its foot, and the line under **LIVE** has **Take off**. Each takes only the box off: the main picture, the background and the sound stay as they are.
+
 If a video in the box cannot play, the box closes and a notice names it: see **LIVE, Back and Next › When a video cannot play**.
 
 ![Picture in Picture…: what goes in the box, where it sits and its size](../screenshots/manual-pip.png)

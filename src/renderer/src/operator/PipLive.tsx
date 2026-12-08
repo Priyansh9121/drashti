@@ -2,7 +2,6 @@ import { useState } from 'react';
 import type { EngineState } from '../../../shared/engine/state';
 import type { LiveGroupLook } from '../../../shared/looks';
 import type { Size } from '../../../shared/scaling';
-import { useEngine } from '../engine/engine-store';
 import { useMedia } from '../library/library-store';
 import { usePractice } from '../practice/practice-store';
 import { droppedPlace, pipRect, pipShownFor } from '../render/pip';
@@ -11,7 +10,7 @@ import { cx } from '../ui/cx';
 import { ArrowLeftRight, PictureInPicture2, Settings, X } from '../ui/icons';
 import { dispatch, useNotice } from './actions';
 import { useToolHere } from '../simple/simple-features-store';
-import { boxName, openPipDialog, placeBox } from './pip-store';
+import { boxName, openPipDialog, placeBox, takeOffPip, usePipBox } from './pip-store';
 
 /*
  * The picture-in-picture box under LIVE (Session 50, Pro Mode): what is in it, in words, with Swap and Take off a
@@ -22,9 +21,40 @@ import { boxName, openPipDialog, placeBox } from './pip-store';
  * Picture in Picture is chosen for it in Pro Mode's Edit › Simple Mode Features….
  */
 
+/**
+ * In the Picture in Picture section (operator/SetupTools.tsx), first, while a box is up (the owner's review, 8 Dec
+ * 2026, item 4: "I can't find how to take it off"): what is in it, and Take off Picture in Picture, where the box
+ * was set up. Before, the section only had Picture in Picture… and the preview, and Take off was in LIVE's line and
+ * inside the dialog. The section is the show's: the practice show has no tools.
+ */
+export function PipSectionNow() {
+  const box = usePipBox();
+  const media = useMedia((s) => s.media);
+  if (!box) return null;
+  const name = boxName(box.source, media);
+  return (
+    <div
+      role="status"
+      data-testid="pip-section-now"
+      className="flex flex-wrap items-center gap-2 rounded-md border border-live bg-panel-2 px-2.5 py-2 text-xs"
+    >
+      <span className="min-w-0 flex-1">
+        <span className="block font-bold">On the screens now</span>
+        <span className="block truncate" title={name}>
+          {name}
+          {box.swapped ? ' · swapped' : ''}
+        </span>
+      </span>
+      <Button size="sm" instant icon={X} data-testid="pip-section-take-off" onClick={() => void takeOffPip()}>
+        Take off Picture in Picture
+      </Button>
+    </div>
+  );
+}
+
 /** What is in the box, with Swap and Take off, while one is up. */
 export function PipLiveStrip() {
-  const box = useEngine((s) => s.state?.layers.pip ?? null);
+  const box = usePipBox();
   const media = useMedia((s) => s.media);
   const practising = usePractice((s) => s.on);
   const boxLocked = !useToolHere('picture-in-picture');
@@ -58,7 +88,8 @@ export function PipLiveStrip() {
         instant
         icon={X}
         data-testid="live-pip-take-off"
-        onClick={() => void dispatch({ type: 'hidePip' })}
+        title="Take off Picture in Picture: only the box comes off"
+        onClick={() => void takeOffPip()}
       >
         Take off
       </Button>
