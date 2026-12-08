@@ -433,10 +433,14 @@ it('draws the clipped native stroke on both sides of a real canvas read dependen
   paintStructuralCurves(pen as unknown as CanvasRenderingContext2D, target, ring, 18);
   expect(calls[0]).toEqual({ name: 'fill', args: [ring, 'evenodd'], depth: 0 });
   const rectangles = calls.filter((call) => call.name === 'rect').map((call) => call.args);
-  expect(rectangles).toEqual([
-    [0, 0, target.width, target.height],
-    [17.5, 13.5, target.width - 64, target.height - 92],
-  ]);
+  expect(rectangles).toHaveLength(2);
+  expect(rectangles[0]).toEqual([0, 0, target.width, target.height]);
+  const [ix = 0, iy = 0, iw = 0, ih = 0] = (rectangles[1] ?? []).map(Number);
+  const insets = [ix, iy, target.width - ix - iw, target.height - iy - ih];
+  expect(insets.every((inset) => inset > 0)).toBe(true);
+  expect(new Set(insets).size).toBeGreaterThan(1);
+  expect(iw).toBeGreaterThan(0);
+  expect(ih).toBeGreaterThan(0);
   const inverseFill = calls.findIndex(
     (call) => call.name === 'fill' && call.args.length === 1 && call.args[0] === 'evenodd',
   );

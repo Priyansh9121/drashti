@@ -24,6 +24,14 @@ export function paintStructuralCurves(
 
 /** The stroke must straddle a resolve even when the later native image turn is never reached. */
 function paintClippedStructuralCurves(pen: CanvasRenderingContext2D, target: HTMLCanvasElement): void {
+  // INVCOVER6 BEGIN paint
+  // Unequal insets cannot collapse to a uniform rect stroke. Fill before the self-read so the
+  // inverse-cover variant is offered in the initial render pass as well as resumed passes.
+  pen.beginPath();
+  pen.rect(0, 0, target.width, target.height);
+  pen.rect(17.5, 13.5, target.width - 64, target.height - 92);
+  pen.fill('evenodd');
+  // INVCOVER6 END paint
   const clippedPaint = () => {
     pen.save();
     pen.beginPath();
