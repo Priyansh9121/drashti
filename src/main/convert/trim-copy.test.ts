@@ -219,7 +219,7 @@ describe.skipIf(!ffmpegHere(ffmpeg))('trimming with the bundled FFmpeg', () => {
       expect(readFileSync(path).equals(before)).toBe(true);
       expect(statSync(path).mtimeMs).toBe(date);
     } finally {
-      rmSync(dir, { recursive: true, force: true });
+      rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
     }
   });
 
@@ -266,7 +266,7 @@ describe.skipIf(!ffmpegHere(ffmpeg))('trimming with the bundled FFmpeg', () => {
       expect(plane[0]).toBeGreaterThan(120);
       expect(plane[0]).toBeLessThan(135);
     } finally {
-      rmSync(dir, { recursive: true, force: true });
+      rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
     }
   });
 });
