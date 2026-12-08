@@ -970,6 +970,11 @@ test('the pack’s sound (a generated tone, any case) plays gently with its phot
                     document
                       .querySelector('[data-testid="opening-start"] [data-opening-held]')
                       ?.getAttribute('data-opening-held') ?? null,
+                  // rc1's full native #1 read readyState 0 and no error throughout (Mac p2): whether its file was being
+                  // fetched (networkState 2), any of it arrived (buffered to, s), and the scheme it was asked from.
+                  net: el.networkState,
+                  buffered: el.buffered.length > 0 ? el.buffered.end(el.buffered.length - 1) : 0,
+                  scheme: /^[a-z][a-z0-9+.-]{0,23}:/u.exec(el.currentSrc || el.src)?.[0] ?? null,
                 }))
                 .then((read) => p10.read(read))
             : win
@@ -1053,23 +1058,29 @@ interface OpeningSoundRead {
   count: number;
   photos: string | null;
   held: string | null;
+  net: number;
+  buffered: number;
+  scheme: string | null;
 }
 
 /**
  * P10 (opening:882, its sound never reading paused past 1 s as Drashti starts): the poll's readings, the last 16,
  * each [ms since the poll began, paused, currentTime, readyState, error code, ended, data-level, how many opening
- * sounds, the opening's data-photos (1 its photo, 0 the lamp after READY_WAIT), data-opening-held]; and how many polls
- * read. read() gives back the poll's own check unchanged.
+ * sounds, the opening's data-photos (1 its photo, 0 the lamp after READY_WAIT), data-opening-held, networkState,
+ * buffered to (s)]; the last read's source scheme; and how many polls read. read() gives back the poll's own check
+ * unchanged.
  */
 function observeP10(): { read(r: OpeningSoundRead): boolean; finish(): void } {
   const started = Date.now();
   const reads: (number | string | null)[][] = [];
   let polls = 0;
   let errors = 0;
+  let scheme: string | null = null;
   return {
     read(r) {
       try {
         polls++;
+        scheme = typeof r.scheme === 'string' ? r.scheme.slice(0, 24) : null;
         if (reads.length === 16) reads.shift();
         reads.push([
           Date.now() - started,
@@ -1082,6 +1093,8 @@ function observeP10(): { read(r: OpeningSoundRead): boolean; finish(): void } {
           r.count,
           r.photos === null ? null : Number(r.photos),
           r.held === null ? null : r.held === 'true' ? 1 : 0,
+          r.net,
+          Math.round(r.buffered * 1000) / 1000,
         ]);
       } catch {
         errors++;
@@ -1089,7 +1102,7 @@ function observeP10(): { read(r: OpeningSoundRead): boolean; finish(): void } {
       return r.done;
     },
     finish() {
-      pEvidenceLine('P10', { polls, reads, errors });
+      pEvidenceLine('P10', { polls, reads, scheme, errors });
     },
   };
 }
