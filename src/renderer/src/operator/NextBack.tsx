@@ -15,6 +15,13 @@ import { NextPicture, useNextCaption } from './NextPreview';
  * (Part 4, his idea O) a small one sits beside Next, so a glance says what Next puts up. Under them, Oops (his idea B):
  * what was on the screens before the last change comes back, one step a press. In the practice show they work the
  * practice.
+ *
+ * In line with LIVE's picture (alpha.27, the owner's review of 8 Dec, item 2: "not properly centered/aligned"): the row
+ * is Back, the next picture, Next, in even tracks either side of the picture (1fr, auto, 1fr), so Back starts at the
+ * picture's left edge, Next ends at its right, and the pair's middle is the picture's middle, where the next picture
+ * sits, against Next. Until then the next picture came after Next, which put the pair 32 px left of the middle (its
+ * 56 px and a gap, halved). The buttons keep their widths, so their keys, words and padding are as they were. Oops
+ * starts at the picture's left edge on the line under them.
  */
 
 /**
@@ -78,7 +85,8 @@ export function NextBack({
     <>
       <div
         // Their keys only where they fit (alpha.21: in the owner's live column at its least, Next ran into the picture).
-        className="@container/nextback grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto] items-center gap-2 px-3 pt-2"
+        // Even tracks either side of the next picture, so the pair is centred under LIVE's picture (item 2).
+        className="@container/nextback grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-2 px-3 pt-2"
         role="group"
         aria-label="Next and Back"
       >
@@ -98,6 +106,19 @@ export function NextBack({
         >
           Back
         </Button>
+        {/* Next up (Session 55): a small picture of what Next puts up; black when nothing follows. In the row's middle,
+            against Next (item 2), so Back and Next sit evenly either side of LIVE's middle. */}
+        <span
+          className="relative block aspect-video w-14 shrink-0 overflow-hidden rounded-sm border border-line-strong bg-black"
+          data-testid="next-up"
+          data-kind={next?.kind ?? 'none'}
+          data-a11y-picture
+          role="img"
+          aria-label={`Next up: ${caption}`}
+          title={`Next up: ${caption}`}
+        >
+          <NextPicture next={next} />
+        </span>
         <Button
           variant="primary"
           size="lg"
@@ -115,26 +136,14 @@ export function NextBack({
         >
           Next
         </Button>
-        {/* Next up (Session 55): a small picture of what Next puts up; black when nothing follows. */}
-        <span
-          className="relative block aspect-video w-14 shrink-0 overflow-hidden rounded-sm border border-line-strong bg-black"
-          data-testid="next-up"
-          data-kind={next?.kind ?? 'none'}
-          data-a11y-picture
-          role="img"
-          aria-label={`Next up: ${caption}`}
-          title={`Next up: ${caption}`}
-        >
-          <NextPicture next={next} />
-        </span>
       </div>
       {captionLine && (
         <p className="px-3 pt-1.5 text-sm break-words text-fg" data-testid="next-caption">
           {caption}
         </p>
       )}
-      {/* Oops under Back, and the ? at the end of its line (beside Next, the small picture has its place); the live
-          zoom's buttons between them, at the end (alpha.27, item 1). */}
+      {/* Oops under Back, from the picture's left edge, and the ? at the end of its line; the live zoom's buttons between
+          them, at the end (alpha.27, item 1). */}
       {oops && (
         <div className="@container/oops flex items-center justify-between gap-2 px-3 pt-1.5">
           <Button

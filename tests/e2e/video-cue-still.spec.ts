@@ -1276,7 +1276,11 @@ for (const mode of ['pro', 'simple'] as const)
         const out: string[] = [];
         if (picture.width < 280) out.push(`preview width ${String(picture.width)} < 280`);
         if (Math.abs(picture.left - box('show-back').left) > 0.5) out.push('preview left misses Back');
-        if (Math.abs(picture.right - box('next-up').right) > 0.5) out.push('preview right misses Next up');
+        if (Math.abs(picture.right - box('show-next').right) > 0.5) out.push('preview right misses Next');
+        // Next up in the row's middle, between Back and Next (alpha.27, the owner's review of 8 Dec, item 2).
+        const up = box('next-up');
+        if (Math.abs((up.left + up.right) / 2 - (picture.left + picture.right) / 2) > 0.5)
+          out.push('Next up misses the preview middle');
         return out;
       });
       const splitter = win.getByRole('separator', { name: 'Resize the live column', exact: true });

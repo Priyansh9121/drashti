@@ -196,7 +196,7 @@ export function LivePreview({ bars = false }: { bars?: boolean } = {}) {
       <div
         className={cx(
           // The live border and its red underglow come and go in the same frame as the screens: no fade.
-          // Its full-width frame stays aligned with Back, Oops and Next up in every window.
+          // Its full-width frame stays aligned with Back, Oops and Next (Next up in its middle) in every window.
           'relative overflow-hidden rounded-lg border-2 bg-black',
           somethingUp && !blackout ? 'border-live-edge shadow-live' : 'border-line-strong shadow-card',
         )}
