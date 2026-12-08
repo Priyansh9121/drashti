@@ -1306,7 +1306,10 @@ async function removeRowsAndVideos(openId: string, names: string[], plan: RowRem
     try {
       result = await window.drashti.media.remove(leaving.map((v) => v.mediaId));
     } catch {
-      result = { ok: false, message: 'Drashti could not delete it from the Library.' };
+      result = {
+        ok: false,
+        message: 'Drashti could not delete it from the Library; delete it there if nothing needs it.',
+      };
     }
     deleted = result.ok ? result.ids : [];
     for (const v of leaving)
