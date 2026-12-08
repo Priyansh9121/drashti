@@ -1,5 +1,7 @@
 import { BrowserWindow } from 'electron';
+import { constants, getPriority, setPriority } from 'node:os';
 import { STREAM_PARTITION } from './stream-session';
+import { type MainPriority, priorityName } from '../priority';
 import { packaged } from '../switches';
 import { loadPage } from '../windows/renderer';
 import { secureWebPreferences } from '../windows/web-preferences';
@@ -41,8 +43,80 @@ export function streamSoundPermissionAllowed(
   }
 }
 
-/** No pictures, output device or offscreen drawing: only the stream's input, mix, captions and PCM. */
-export function createStreamSoundWindow(log?: (line: string) => void): BrowserWindow {
+/**
+ * How often (ms) the sound page's priority is held: Chromium sets its renderers' priority itself as their pages come
+ * and go, and an admin's choice (File > Run Ahead of Other Programs) is followed within this.
+ */
+export const STREAM_SOUND_PRIORITY_HOLD_MS = 2000;
+
+/** The sound page's process runs at Drashti's own priority (P1); the rest is for the tests. */
+export interface StreamSoundPriority {
+  /** Drashti's own priority now (File > Run Ahead of Other Programs): read each time it is held. */
+  priority: () => MainPriority;
+  platform?: NodeJS.Platform;
+  set?: (pid: number, value: number) => void;
+  get?: (pid: number) => number;
+}
+
+/*
+ * P1 (alpha.27 rc3, full native run 48108904638): on CI's two-processor Windows, with six 1080p videos decoded on the
+ * processor and the stream encoded there too, the sound page's process sat at Normal with them all, and Windows ran it
+ * after them: its page and its capture's worker went unrun for 0.3-1.8 s at a time (its audio thread, at the audio's
+ * own priority, never did). Its capture then dropped sound, its players' jumps took up to 843 ms to land, so a sound
+ * came into a crossfade 271 ms behind, and its crossfade levels went unwritten for 1.8 s. The page does little (sound
+ * only, no pictures), so like the main process (Session 15) it runs ahead of the decoding: above normal, or normal where
+ * an admin set Drashti back to normal. Windows only: on a Mac only the administrator may raise a process.
+ */
+function holdPriority(win: BrowserWindow, ahead: StreamSoundPriority, log?: (line: string) => void): void {
+  if ((ahead.platform ?? process.platform) !== 'win32') return;
+  const set =
+    ahead.set ??
+    ((pid: number, value: number) => {
+      setPriority(pid, value);
+    });
+  const get = ahead.get ?? ((pid: number) => getPriority(pid));
+  const said = new Set<string>();
+  const say = (line: string) => {
+    if (said.has(line)) return;
+    said.add(line);
+    log?.(line);
+  };
+  const hold = () => {
+    if (win.isDestroyed() || win.webContents.isDestroyed()) return;
+    const pid = win.webContents.getOSProcessId();
+    if (!pid) return;
+    const raise = ahead.priority() !== 'normal';
+    const want = raise ? constants.priority.PRIORITY_ABOVE_NORMAL : constants.priority.PRIORITY_NORMAL;
+    let now: number;
+    try {
+      now = get(pid);
+    } catch {
+      return; // Its process has gone: the next page's is held at its own start.
+    }
+    if (now === want) return;
+    try {
+      set(pid, want);
+      say(`its page’s priority ${priorityName(now)} -> ${priorityName(want)}`);
+    } catch {
+      say(`its page’s priority could not be ${raise ? 'raised' : 'set'} (it stays ${priorityName(now)})`);
+    }
+  };
+  // Its page in a process (also a new one after a crash), then held there.
+  win.webContents.on('dom-ready', hold);
+  const timer = setInterval(hold, STREAM_SOUND_PRIORITY_HOLD_MS);
+  win.on('closed', () => {
+    clearInterval(timer);
+  });
+}
+
+/**
+ * No pictures, output device or offscreen drawing: only the stream's input, mix, captions and PCM. With `ahead`, its
+ * page's process runs at Drashti's own priority on Windows (P1).
+ */
+export function createStreamSoundWindow(
+  log?: (line: string) => void,
+  ahead?: StreamSoundPriority,
+): BrowserWindow {
   const win = new BrowserWindow({
     show: false,
     width: 320,
@@ -60,6 +134,7 @@ export function createStreamSoundWindow(log?: (line: string) => void): BrowserWi
   win.webContents.on('console-message', (details) => {
     if (details.message === PAGE_LINE) log?.(PAGE_LINE.slice('[program] '.length));
   });
+  if (ahead) holdPriority(win, ahead, log);
   void loadPage(win, 'stream-sound');
   return win;
 }

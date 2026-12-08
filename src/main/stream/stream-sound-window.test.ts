@@ -293,7 +293,7 @@ describe('the stream sound page runs at Drashti’s own priority (P1)', () => {
   it('Drashti’s own stream sound window is made with Drashti’s own priority', () => {
     const main = readFileSync(join(__dirname, '..', 'index.ts'), 'utf8');
     expect(main).toMatch(
-      /createStreamSoundWindow\(\s*\(line\) => \{[^}]*\},\s*\{ priority: \(\) => mainPriority \}/u,
+      /createStreamSoundWindow\(\s*\(line\) => \{[\s\S]*?\},\s*\{ priority: \(\) => mainPriority \},?\s*\)/u,
     );
   });
 });
