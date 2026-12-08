@@ -3826,10 +3826,21 @@ export class ShowEngine {
    */
   private timeBarMore(command: Extract<EngineCommand, { type: 'repeatAb' | 'stopAb' | 'stepFrame' }>) {
     const track = this.musicNow();
-    return resolvePlaying(this.state, command, this.now(), {
+    const resolved = resolvePlaying(this.state, command, this.now(), {
       nextTrack: (at) => (track ? this.musicStep(track, 1, at) : { type: 'layer/clear', layer: 'audio' }),
       refreshRestart: (playing) => this.refreshRestart(playing),
     });
+    // A-B repeat puts the background at A at once: a jump the operator asks for, so it ends a crossfade as Back or
+    // Forward 15 s, a marker and Move do (ui3-help-rail's A/V review, S1). Its Stop plays on from where it is, and a
+    // frame step moves only a paused picture.
+    if (
+      resolved.ok &&
+      resolved.actions.length > 0 &&
+      command.type === 'repeatAb' &&
+      command.playing.layer === 'background'
+    )
+      return { ok: true as const, actions: [...resolved.actions, ...this.endFadeForJump()] };
+    return resolved;
   }
 
   /** What identifies an audio playlist's track as it plays: a new key, a new wait. */
