@@ -150,7 +150,18 @@ for (const engine of ['webkit', 'chromium'] as Engine[])
       // alone (alpha.24); lit, its words and key, below.
       await expect
         .poll(() => windowClearWords(win))
-        .toEqual(['Clear all F1', '', '', '', '', 'Wallpaper F12', 'Black-out B']);
+        .toEqual([
+          'Clear all F1',
+          '',
+          '',
+          '',
+          '',
+          // Pro Mode's since alpha.27 (the owner's review of 8 Dec, items 11 and 12), their words read out below 1440 px.
+          'Picture in Picture',
+          'Lower Thirds',
+          'Wallpaper F12',
+          'Black-out B',
+        ]);
       for (const layer of ['slide', 'background', 'audio', 'messages'])
         await expect(clearOf(layer), layer).toBeDisabled();
       // The ticker went after alpha.25: no clear of it.
@@ -191,6 +202,8 @@ for (const engine of ['webkit', 'chromium'] as Engine[])
           'Background F3',
           '',
           'Messages F6',
+          'Picture in Picture',
+          'Lower Thirds',
           'Wallpaper F12',
           'Black-out B',
         ]);
