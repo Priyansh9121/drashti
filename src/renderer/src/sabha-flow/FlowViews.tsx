@@ -105,21 +105,23 @@ export function FlowReadList({
   // The row with the keyboard: its Edit and More are Tab stops (a playlist row's chosen one).
   const [focused, setFocused] = useState<number | null>(null);
   const [menu, setMenu] = useState<{ label: string; at: MenuPlace; entries: MenuEntry[] } | null>(null);
-  // A row removed from the keyboard: the keyboard goes to the row now in its place (or the last), once it is drawn.
-  const refocus = useRef<number | null>(null);
+  // A row removed from the keyboard or its menu: the keyboard goes to the row now in its place (or the last, or Add
+  // item), once the shorter list is drawn. A removal refused leaves the keyboard where it is.
+  const refocus = useRef<{ at: number; count: number } | null>(null);
   useEffect(() => {
-    const at = refocus.current;
-    if (at === null) return;
+    const asked = refocus.current;
+    if (asked === null) return;
     refocus.current = null;
+    if (flow.items.length >= asked.count) return;
     const rows = box.current?.querySelectorAll<HTMLElement>('[data-testid="flow-row"]');
-    if (rows && rows.length > 0) rows[Math.min(at, rows.length - 1)]?.focus();
+    if (rows && rows.length > 0) rows[Math.min(asked.at, rows.length - 1)]?.focus();
     else box.current?.querySelector<HTMLElement>('[data-testid="flow-add-item"]')?.focus();
   }, [flow]);
   // A row's menu, opened by its More, a right-click or its key: its Remove gives the keyboard to the row in its place.
   const openMenu = (index: number, at: MenuPlace) => {
     if (!edits) return;
     const removeHere = (i: number) => {
-      refocus.current = i;
+      refocus.current = { at: i, count: flow.items.length };
       edits.onRemove(i);
     };
     setMenu({
@@ -141,7 +143,7 @@ export function FlowReadList({
     } else if ((e.key === 'Delete' || e.key === 'Backspace') && plainKey(e)) {
       e.preventDefault();
       e.stopPropagation();
-      refocus.current = index;
+      refocus.current = { at: index, count: flow.items.length };
       edits.onRemove(index);
     }
   };
