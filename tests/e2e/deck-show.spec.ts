@@ -97,7 +97,7 @@ async function allShow(outs: Page[], rgb: readonly number[], what: string): Prom
   for (const out of outs)
     await expect
       .poll(
-        async () => near((await canvasPixels(out, [MIDDLE]))[0], [rgb[0] ?? 0, rgb[1] ?? 0, rgb[2] ?? 0]),
+        async () => near(p8Seen(await canvasPixels(out, [MIDDLE])), [rgb[0] ?? 0, rgb[1] ?? 0, rgb[2] ?? 0]),
         {
           message: what,
           timeout: 15_000,
@@ -614,7 +614,15 @@ test('a deck’s video shows only between its entrance and its exit: hidden befo
     await expect(video).toHaveAttribute('data-deck-cover', 'hidden');
     await dispatch(win, { type: 'previous' });
     expect(await step(win)).toBe(1);
-    await expect(video).toHaveAttribute('data-deck-cover', 'none');
+    // P_EVIDENCE_V1 (deck:579, native-fail8): on CI, for this exact selection only, the screen if this fails.
+    const p579 = pEvidenceOn('tests/e2e/deck-show.spec.ts:579') ? observeDeck579() : null;
+    let inPlace = false;
+    try {
+      await expect(video).toHaveAttribute('data-deck-cover', 'none');
+      inPlace = true;
+    } finally {
+      await p579?.finish(inPlace, out, win, files.video);
+    }
   } finally {
     await app.close();
   }
@@ -652,7 +660,15 @@ test('after an unexpected restart a deck’s slide comes back on the same click,
     const out = await outputPage(second.app);
     await outputReady(out);
     await expect(out.locator('[data-deck-step="2"]')).toHaveAttribute('data-deck-phase', 'hold');
-    await allShow([out], HOLD_COLOUR, 'the click’s hold, where it would be by now');
+    // P_EVIDENCE_V1 (P8, native-fail8): on CI, for this exact selection only, the colours read, the screen if it fails.
+    const p8 = pEvidenceOn('tests/e2e/deck-show.spec.ts:631') ? observeP8() : null;
+    let shown = false;
+    try {
+      await allShow([out], HOLD_COLOUR, 'the click’s hold, where it would be by now');
+      shown = true;
+    } finally {
+      await p8?.finish(shown, out);
+    }
     // Next goes on from that click: the next slide.
     await dispatch(win2, { type: 'next' });
     await expect.poll(async () => (await state(win2)).live.slideIndex).toBe(1);
@@ -1415,6 +1431,183 @@ function observeP9(app: ElectronApplication): { click(at: number): void; finish(
         errors++;
       }
       pEvidenceLine('P9', { clickMs, facts, total, pages: pages.size, errors });
+    },
+  };
+}
+
+/** P8's note of allShow's colour reads, set only while the P8 observer runs (on its own CI selection). */
+let p8Recorder: ((rgba: number[] | undefined) => void) | null = null;
+
+/** allShow's own read, given back unchanged: the first point's colour. P8's observer notes it while it runs. */
+function p8Seen(read: number[][]): number[] | undefined {
+  try {
+    p8Recorder?.(read[0]);
+  } catch {
+    /* Evidence never changes the test. */
+  }
+  return read[0];
+}
+
+/**
+ * The failing path's one look: given at most `ms` (a cap, never a wait the test makes), or 'late', or 'failed', so it
+ * can never hold the test up or replace its error.
+ */
+async function pEvidenceWithin<T>(ms: number, read: () => Promise<T>): Promise<T | 'late' | 'failed'> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  try {
+    return await Promise.race([
+      read(),
+      new Promise<'late'>((resolve) => {
+        timer = setTimeout(() => {
+          resolve('late');
+        }, ms);
+      }),
+    ]);
+  } catch {
+    return 'failed';
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+/**
+ * In the page, for P8: the deck's steps (number, phase), the held step's children (tag; has a deck video, a still, a
+ * poster; cover, warm-up, stopped; opacity, visibility, display; a video's readyState, time, paused, error, size or a
+ * picture's complete and size), and how many covers of each kind. Values only: no ids, no addresses.
+ */
+const deckHoldScreenRead = (step: number) => {
+  const short = (value: string | null | undefined) =>
+    value === null || value === undefined || value === '' ? null : value.slice(0, 16);
+  const count = (selector: string) => document.querySelectorAll(selector).length;
+  const held = document.querySelector(`[data-deck-step="${String(step)}"]`);
+  const child = (el: Element) => {
+    const style = el instanceof HTMLElement ? el.style : null;
+    const media =
+      el instanceof HTMLVideoElement
+        ? [
+            el.readyState,
+            Math.round(el.currentTime * 1000) / 1000,
+            el.paused ? 1 : 0,
+            el.error?.code ?? null,
+            el.videoWidth,
+            el.videoHeight,
+          ]
+        : el instanceof HTMLImageElement
+          ? [el.complete ? 1 : 0, el.naturalWidth, el.naturalHeight]
+          : null;
+    return [
+      el.tagName.toLowerCase().slice(0, 8),
+      el.hasAttribute('data-deck-video') ? 1 : 0,
+      el.hasAttribute('data-deck-still') ? 1 : 0,
+      el.hasAttribute('data-deck-poster') ? 1 : 0,
+      short(el.getAttribute('data-deck-cover')),
+      short(el.getAttribute('data-warm-up')),
+      short(el.getAttribute('data-stopped')),
+      short(style?.opacity),
+      short(style?.visibility),
+      short(style?.display),
+      media,
+    ];
+  };
+  return {
+    steps: [...document.querySelectorAll('[data-deck-step]')]
+      .slice(0, 4)
+      .map((el) => [short(el.getAttribute('data-deck-step')), short(el.getAttribute('data-deck-phase'))]),
+    childCount: held ? held.children.length : null,
+    children: held ? [...held.children].slice(0, 6).map(child) : null,
+    covers: [
+      count('[data-deck-cover]'),
+      count('[data-deck-poster]'),
+      count('[data-warm-up]'),
+      count('[data-warm-cover]'),
+      count('[data-warm-final-cover]'),
+      count('[data-testid="stopped-cover"]'),
+    ],
+  };
+};
+
+/**
+ * P8 (deck-show:631, the restarted deck's hold colour not read within 15 s): allShow's own colour reads, the last
+ * 20, each [ms since observed, r, g, b, a], and how many; when the colour was not shown, one look at the output
+ * (deckHoldScreenRead), capped at 2 s. A shown colour adds no read.
+ */
+function observeP8(): { finish(shown: boolean, out: Page): Promise<void> } {
+  const started = Date.now();
+  const reads: (number | null)[][] = [];
+  let count = 0;
+  let errors = 0;
+  p8Recorder = (rgba) => {
+    try {
+      count++;
+      if (reads.length === 20) reads.shift();
+      reads.push([Date.now() - started, ...(rgba ? rgba.slice(0, 4).map((v) => Math.round(v)) : [null])]);
+    } catch {
+      errors++;
+    }
+  };
+  return {
+    async finish(shown, out) {
+      p8Recorder = null;
+      const screen = shown ? null : await pEvidenceWithin(2000, () => out.evaluate(deckHoldScreenRead, 2));
+      pEvidenceLine('P8', { shown, count, reads, screen, errors });
+    },
+  };
+}
+
+/**
+ * In the page, for deck:579: the videos with this media id (how many; for each, has a cover attribute, its value,
+ * its step's number and phase, under an arrival or a leaving), the deck's steps, and how many videos in all. The id
+ * only finds them; it is never given back.
+ */
+const deck579ScreenRead = (mediaId: string) => {
+  const short = (value: string | null | undefined) =>
+    value === null || value === undefined || value === '' ? null : value.slice(0, 16);
+  const videos = [...document.querySelectorAll(`video[data-media-id="${mediaId}"]`)];
+  return {
+    videos: videos.length,
+    each: videos.slice(0, 3).map((video) => {
+      const step = video.closest('[data-deck-step]');
+      return [
+        video.hasAttribute('data-deck-cover') ? 1 : 0,
+        short(video.getAttribute('data-deck-cover')),
+        short(step?.getAttribute('data-deck-step')),
+        short(step?.getAttribute('data-deck-phase')),
+        video.closest('[data-slide-in]') ? 1 : 0,
+        video.closest('[data-slide-out]') ? 1 : 0,
+      ];
+    }),
+    steps: [...document.querySelectorAll('[data-deck-step]')]
+      .slice(0, 4)
+      .map((el) => [short(el.getAttribute('data-deck-step')), short(el.getAttribute('data-deck-phase'))]),
+    allVideos: document.querySelectorAll('video').length,
+  };
+};
+
+/**
+ * deck:579 (its video not read in place, data-deck-cover "none", within 20 s of Back): when it was not, one look at
+ * the output (deck579ScreenRead) and the engine's slide (its step, and ms since that step), each capped at 2 s. In
+ * place adds no read.
+ */
+function observeDeck579(): {
+  finish(inPlace: boolean, out: Page, win: Page, mediaId: string): Promise<void>;
+} {
+  return {
+    async finish(inPlace, out, win, mediaId) {
+      const screen = inPlace
+        ? null
+        : await pEvidenceWithin(2000, () => out.evaluate(deck579ScreenRead, mediaId));
+      const engine = inPlace
+        ? null
+        : await pEvidenceWithin(2000, async () => {
+            const slide = (await state(win)).layers.slide;
+            return slide
+              ? {
+                  step: slide.step ?? null,
+                  msSinceStep: slide.stepAt === undefined ? null : Date.now() - slide.stepAt,
+                }
+              : null;
+          });
+      pEvidenceLine('deck579', { inPlace, screen, engine });
     },
   };
 }
