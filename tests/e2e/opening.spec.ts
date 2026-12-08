@@ -28,6 +28,7 @@ import {
 } from './helpers';
 import { logLines } from './log-lines';
 import { PLACEHOLDER_OPENING_PHOTO } from './opening-photo';
+import { pEvidenceWanted } from './p-evidence';
 import { lightOf } from './pixels';
 import { drawPicture, engineState, goLive, halves, makeSlides, plain } from './placeholder-slides';
 import { makeTestTone } from './test-media';
@@ -940,8 +941,8 @@ test('the pack’s sound (a generated tone, any case) plays gently with its phot
   await holdOpening(win);
   await expect(win.locator('audio[data-opening-sound]')).toHaveCount(1);
   // Played (well into its file), then stopped by itself.
-  // P_EVIDENCE_V1 (P10, native-fail8): on CI, for this exact selection only, what each of these polls read too.
-  const p10 = pEvidenceOn('tests/e2e/opening.spec.ts:882') ? observeP10() : null;
+  // P_EVIDENCE_V1 (P10, native-fail8): this test only (p-evidence.ts), what each of these polls read too.
+  const p10 = pEvidenceWanted() ? observeP10() : null;
   try {
     await expect
       .poll(
@@ -1013,17 +1014,10 @@ test('the pack’s sound (a generated tone, any case) plays gently with its phot
 });
 
 // ---- P_EVIDENCE_V1 (native-fail8, 8 Dec 2026): passive evidence for a held P group, never a verdict ----
-// On CI, and only when the run's SPECS name the exact test by its line: one line an attempt, of values only (no paths,
-// no names), under 2 KB, kept by the bounded reader's P_EVIDENCE_V1 token. It notes what the poll reads anyway, with
-// the same check: no Main call, page action, timer or wait; nothing here throws into the test or changes its verdict.
-
-function pEvidenceOn(selector: string): boolean {
-  try {
-    return process.env['CI'] === 'true' && (process.env['SPECS'] ?? '').split(/\s+/u).includes(selector);
-  } catch {
-    return false;
-  }
-}
+// On CI, for the asking test only, in a full run or a selection naming it (p-evidence.ts): one line an attempt, of
+// values only (no paths, no names), under 2 KB, kept by the bounded reader's P_EVIDENCE_V1 token. It notes what the
+// poll reads anyway, with the same check: no Main call, page action, timer or wait; nothing here throws into the test
+// or changes its verdict.
 
 function pEvidenceLine(group: string, values: Record<string, unknown>): void {
   try {

@@ -3,13 +3,14 @@ import { _electron as electron, expect, test } from '@playwright/test';
 import { spawnSync } from 'node:child_process';
 import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join, relative, sep } from 'node:path';
+import { join } from 'node:path';
 import type { DrashtiBridge } from '../../src/shared/bridge';
 import type { AccessStandIn } from '../access-standin';
 import { type AccessOptions, letInBeforeStart, sayIfFirstCheckMissed } from './access';
 import type { EngineState } from '../../src/shared/engine/state';
 import { instanceLines, logLines } from './log-lines';
 import { selectLiveTool } from './live-tools';
+import { pEvidenceWanted } from './p-evidence';
 
 /** Globals inside our pages, for code passed to page.evaluate(). */
 export type PageGlobals = typeof globalThis & { drashti: DrashtiBridge };
@@ -1005,18 +1006,21 @@ export function videoMiddle(page: Page): Promise<number[] | null> {
 
 // ---- P_EVIDENCE_V1 (P7, native-fail8, 8 Dec 2026): a quit crash's own dump, as values, never a verdict ----
 
+/** Group 7's own file: in a full run its tests' quit crashes are noted, no other test's. */
+const P7_FILES = ['tests/e2e/one-at-a-time.spec.ts'];
+
 /**
  * Asked only where a quit has already crashed and so failed its test (the condition before it in the close above),
- * and only on CI when the run's SPECS name that test by its own line: the newest minidump in the test's crash-files
- * folder (DRASHTI_TEST_CRASH_DUMPS, crashFilesHere), read here as values, one P_EVIDENCE_V1 line under 2 KB. No wait,
- * no Main call, every step caught; it always answers true, so the crash's own error follows exactly as before.
+ * and only on CI for group 7's own tests (p-evidence.ts: a selection naming the test or its file, or in a full run a
+ * test of P7_FILES): the newest minidump in the test's crash-files folder (DRASHTI_TEST_CRASH_DUMPS, crashFilesHere),
+ * read here as values, one P_EVIDENCE_V1 line under 2 KB. No wait, no Main call, every step caught; it always answers
+ * true, so the crash's own error follows exactly as before.
  */
 function quitCrashNoted(mainPid: number | undefined): boolean {
   try {
     const info = test.info();
-    const selector = `${relative(process.cwd(), info.file).split(sep).join('/')}:${String(info.line)}`;
-    if (process.env['CI'] !== 'true' || !(process.env['SPECS'] ?? '').split(/\s+/u).includes(selector))
-      return true;
+    // In a full run, only group 7's own file (one-at-a-time:269 and :292), never every test's quit.
+    if (!pEvidenceWanted(P7_FILES)) return true;
     const head = { group: 'P7', attempt: info.retry };
     let line = `P_EVIDENCE_V1 ${JSON.stringify({ ...head, ...quitDump(info.outputPath('crash-files'), mainPid) })}`;
     const bytes = Buffer.byteLength(line, 'utf8');

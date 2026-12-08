@@ -17,6 +17,7 @@ import {
   operatorReady,
 } from './helpers';
 import { mouseDrag } from './mouse-drag';
+import { pEvidenceWanted } from './p-evidence';
 import { makeTestImage, makeTestTone, makeTestVideo } from './test-media';
 import { CI_WINDOW, sizeOperatorWindow } from './window-size';
 
@@ -160,10 +161,8 @@ test('one click on a playlist’s video, picture or sound puts it up at once; a 
   const playing = (await up(win)).startedAt;
   expect(playing).not.toBeNull();
   await letTimePass(win, 600, 'the video plays a moment before the double click');
-  // P_EVIDENCE_V1 (P11, native-fail8): on CI, for this exact selection only, what up() held at the check that failed.
-  const p11 = pEvidenceOn('tests/e2e/one-click.spec.ts:146')
-    ? observeP11(playing, items[VIDEO], ids[VIDEO])
-    : null;
+  // P_EVIDENCE_V1 (P11, native-fail8): this test only (p-evidence.ts), what up() held at the check that failed.
+  const p11 = pEvidenceWanted() ? observeP11(playing, items[VIDEO], ids[VIDEO]) : null;
   await card(win, VIDEO).dblclick();
   try {
     await holdStill(
@@ -355,17 +354,10 @@ test('dragging a video’s or a picture’s card moves it and puts nothing up', 
 });
 
 // ---- P_EVIDENCE_V1 (native-fail8, 8 Dec 2026): passive evidence for a held P group, never a verdict ----
-// On CI, and only when the run's SPECS name the exact test by its line: one line an attempt, of values only (no paths,
-// no names, no ids), under 2 KB, kept by the bounded reader's P_EVIDENCE_V1 token. It notes what the test reads
-// anyway: no Main call, page action, timer or wait; nothing here throws into the test or changes what it checks.
-
-function pEvidenceOn(selector: string): boolean {
-  try {
-    return process.env['CI'] === 'true' && (process.env['SPECS'] ?? '').split(/\s+/u).includes(selector);
-  } catch {
-    return false;
-  }
-}
+// On CI, for the asking test only, in a full run or a selection naming it (p-evidence.ts): one line an attempt, of
+// values only (no paths, no names, no ids), under 2 KB, kept by the bounded reader's P_EVIDENCE_V1 token. It notes
+// what the test reads anyway: no Main call, page action, timer or wait; nothing here throws into the test or changes
+// what it checks.
 
 function pEvidenceLine(group: string, values: Record<string, unknown>): void {
   try {

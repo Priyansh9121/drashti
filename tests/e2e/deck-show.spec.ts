@@ -38,6 +38,7 @@ import {
   windowShowing,
 } from './helpers';
 import { launchMain, launchNode, pairNode } from './nodes';
+import { pEvidenceWanted } from './p-evidence';
 import { canvasPixels, near, pixels } from './pixels';
 import { expectPhoneRefuses } from './phone-refuses';
 import { holdClock } from './placeholder-slides';
@@ -509,8 +510,8 @@ test('a deck’s video starts at its click with the time bar under LIVE, and its
   test.skip(ffmpeg === null, 'needs the bundled FFmpeg (pnpm fetch-ffmpeg)');
   test.setTimeout(180_000);
   const { app } = await launchApp({ DRASHTI_WINDOWED_OUTPUTS: '1', DRASHTI_EXTRA_DISPLAYS: '1' });
-  // P_EVIDENCE_V1 (P9, native-fail8): on CI, for this exact selection only, how a page that crashes here ends.
-  const p9 = pEvidenceOn('tests/e2e/deck-show.spec.ts:508') ? observeP9(app) : null;
+  // P_EVIDENCE_V1 (P9, native-fail8): this test only (p-evidence.ts), how a page that crashes here ends.
+  const p9 = pEvidenceWanted() ? observeP9(app) : null;
   try {
     const win = await operatorPage(app);
     await operatorReady(win);
@@ -614,8 +615,8 @@ test('a deck’s video shows only between its entrance and its exit: hidden befo
     await expect(video).toHaveAttribute('data-deck-cover', 'hidden');
     await dispatch(win, { type: 'previous' });
     expect(await step(win)).toBe(1);
-    // P_EVIDENCE_V1 (deck:579, native-fail8): on CI, for this exact selection only, the screen if this fails.
-    const p579 = pEvidenceOn('tests/e2e/deck-show.spec.ts:579') ? observeDeck579() : null;
+    // P_EVIDENCE_V1 (deck:579, native-fail8): this test only (p-evidence.ts), the screen if this fails.
+    const p579 = pEvidenceWanted() ? observeDeck579() : null;
     let inPlace = false;
     try {
       await expect(video).toHaveAttribute('data-deck-cover', 'none');
@@ -660,8 +661,8 @@ test('after an unexpected restart a deck’s slide comes back on the same click,
     const out = await outputPage(second.app);
     await outputReady(out);
     await expect(out.locator('[data-deck-step="2"]')).toHaveAttribute('data-deck-phase', 'hold');
-    // P_EVIDENCE_V1 (P8, native-fail8): on CI, for this exact selection only, the colours read, the screen if it fails.
-    const p8 = pEvidenceOn('tests/e2e/deck-show.spec.ts:631') ? observeP8() : null;
+    // P_EVIDENCE_V1 (P8, native-fail8): this test only (p-evidence.ts), the colours read, the screen if it fails.
+    const p8 = pEvidenceWanted() ? observeP8() : null;
     let shown = false;
     try {
       await allShow([out], HOLD_COLOUR, 'the click’s hold, where it would be by now');
@@ -1296,17 +1297,9 @@ test('a deck slide the operator points at in the list (or whose number is typed)
 });
 
 // ---- P_EVIDENCE_V1 (native-fail8, 8 Dec 2026): passive evidence for a held P group, never a verdict ----
-// On CI, and only when the run's SPECS name the exact test by its line: one line an attempt, of values only (no paths,
-// no names), under 2 KB, kept by the bounded reader's P_EVIDENCE_V1 token. Listeners only: no Main call, no page
-// action, no timer, no wait; nothing here throws into the test or changes what it checks.
-
-function pEvidenceOn(selector: string): boolean {
-  try {
-    return process.env['CI'] === 'true' && (process.env['SPECS'] ?? '').split(/\s+/u).includes(selector);
-  } catch {
-    return false;
-  }
-}
+// On CI, for the asking test only, in a full run or a selection naming it (p-evidence.ts): one line an attempt, of
+// values only (no paths, no names), under 2 KB, kept by the bounded reader's P_EVIDENCE_V1 token. Listeners only: no
+// Main call, no page action, no timer, no wait; nothing here throws into the test or changes what it checks.
 
 function pEvidenceLine(group: string, values: Record<string, unknown>): void {
   try {
