@@ -306,7 +306,7 @@ function expectEarlyPaint(run: ReturnType<typeof lifecycle>): void {
     [0.5, 0.5, 223, 127, 6],
     [0.5, 0.5, 223, 127, 6],
   ]);
-  expect(paint[read]?.args).toEqual([run.pen.canvas, 252, 24, 8, 8, 8, 96, 8, 8]);
+  expect(paint[read]?.args).toEqual([run.pen.canvas, 252, 24, 8, 8, 99, 40, 8, 8]);
   expect(run.pen.clips).toEqual([]);
   expect(run.pen.clipped()).toBe(false);
   expect(run.image.decode).not.toHaveBeenCalled();
