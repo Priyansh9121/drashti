@@ -17,6 +17,10 @@ import { installRowPathTestIfAsked } from '../playlists/row-path-test';
 import { holdClock } from '../render/clock';
 import { OPERATOR_TRACKS, startMotionProbeIfAsked } from '../render/motion-probe';
 import { connectSlowVideoNotice } from './slow-video-notice';
+import { watchMediaReady } from '../render/media-attempts';
+
+// Verified file repairs also reach the page's still cache while its thumbnails are unmounted.
+watchMediaReady();
 
 // Tests only (main sends it only under a test switch): LIVE's clock held at one moment, so its picture can be compared
 // with the screens' at held moments (Session 54, C review).

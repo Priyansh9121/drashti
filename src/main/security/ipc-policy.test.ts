@@ -6,6 +6,39 @@ import { bridgeFor, PAGE_GROUPS } from '../../preload/page-groups';
 import { IPC, allChannels } from '../../shared/ipc';
 import { bridgeMethodAllowed, ipcChannelAllowed, PAGE_METHODS, type IpcPage } from '../../shared/ipc-policy';
 
+describe('trusted browser-camera app authority', () => {
+  it('gives setup only to the operator and receive methods only to Main-owned screen pages', () => {
+    const setup = [
+      'readConfig',
+      'configure',
+      'setOn',
+      'forget',
+      'create',
+      'pair',
+      'cancelPairing',
+      'disconnect',
+    ];
+    const receive = ['status', 'onChanged', 'attach', 'signal', 'playing', 'release', 'onReceiver'];
+    for (const page of Object.keys(PAGE_METHODS) as IpcPage[]) {
+      for (const method of setup)
+        expect(bridgeMethodAllowed(page, `wirelessCameras.${method}`), `${page}: ${method}`).toBe(
+          page === 'index',
+        );
+      for (const method of receive)
+        expect(bridgeMethodAllowed(page, `wirelessCameras.${method}`), `${page}: ${method}`).toBe(
+          ['index', 'output', 'stream'].includes(page),
+        );
+    }
+    const method = () => undefined;
+    const bridge = {
+      wirelessCameras: { status: method, attach: method, configure: method, readConfig: method },
+    };
+    expect(bridgeFor(bridge, 'output')).toEqual({ wirelessCameras: { status: method, attach: method } });
+    expect(bridgeFor(bridge, 'node')).toEqual({ wirelessCameras: {} });
+    expect(bridgeFor(bridge, 'slide-editor')).toEqual({ wirelessCameras: {} });
+  });
+});
+
 /** Independently read the actual preload, so adding or remapping a method cannot silently widen Main's table. */
 function preloadMethods(): Map<string, string[]> {
   const file = join(__dirname, '../../preload/index.ts');
@@ -69,6 +102,27 @@ describe('alpha.24 explicit window/channel policy', () => {
       for (const channel of [...allChannels(), 'placeholder:unlisted', '__proto__', 'toString'])
         expect(ipcChannelAllowed(page, channel), `${page}: ${channel}`).toBe(expected.has(channel));
     }
+  });
+
+  it('keeps separate tools off operator commands and unrelated media and streaming mutations', () => {
+    expect(ipcChannelAllowed('tools', IPC.tools.command)).toBe(true);
+    expect(ipcChannelAllowed('tools', IPC.tools.open)).toBe(false);
+    expect(ipcChannelAllowed('index', IPC.tools.open)).toBe(true);
+    expect(ipcChannelAllowed('index', IPC.tools.command)).toBe(false);
+    expect(ipcChannelAllowed('tools', IPC.tools.pinMessage)).toBe(true);
+    expect(ipcChannelAllowed('index', IPC.tools.pinMessage)).toBe(false);
+    expect(ipcChannelAllowed('tools', IPC.tools.calendar)).toBe(true);
+    expect(ipcChannelAllowed('index', IPC.tools.calendar)).toBe(false);
+    for (const channel of [
+      IPC.engine.command,
+      IPC.media.remove,
+      IPC.app.setMode,
+      IPC.stream.goLive,
+      IPC.playlists.addItems,
+      IPC.quickBar.set,
+      IPC.access.quit,
+    ])
+      expect(ipcChannelAllowed('tools', channel), channel).toBe(false);
   });
 
   it('keeps quit at the operator and access lock, and every worker at its own service', () => {

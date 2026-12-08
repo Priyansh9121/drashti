@@ -66,6 +66,11 @@ export function describePriority(pid?: number): string {
   } catch {
     return 'unknown';
   }
+  return priorityName(value);
+}
+
+/** A priority (os.getPriority's value) in words. */
+export function priorityName(value: number): string {
   const p = constants.priority;
   if (value === p.PRIORITY_NORMAL) return 'normal';
   if (value === p.PRIORITY_ABOVE_NORMAL) return 'above normal';

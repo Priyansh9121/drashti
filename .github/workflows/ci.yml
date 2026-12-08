@@ -161,6 +161,24 @@ jobs:
       E2E_PARTS: ${{ matrix.os == 'macos-latest' && '4' || '3' }}
       PWTEST_SHARD_WEIGHTS: ${{ matrix.os == 'macos-latest' && '443:491:518:455' || '' }}
     steps:
+      # alpha.27 (macp9, P10): CI's Mac kept awake for the whole job. Nobody touches the runner, so its idle time counts
+      # up from login, and any display or system sleep its image is set for comes at a fixed time into the job. The Mac's
+      # end-to-end parts have stalled from about 1 h 50 min on (the notes at part 1's step and at app-parts), and rc3's
+      # P10 (the opening's sound never loading as Drashti starts), P8 and P9 failed past that point. So the display, disk
+      # and system never sleep (pmset; sudo works on GitHub's runners), caffeinate holds the same assertions for the
+      # job's life (the runner ends it with the job), and the screen saver never starts, so nothing starts the screen
+      # lock. The lock setting itself needs the runner user's password (sysadminctl -screenLock) and stays as the image
+      # has it. One line says what pmset holds. Windows skips this step; it never fails the job.
+      - name: Keep the Mac awake for the whole job (reports, never fails)
+        if: runner.os == 'macOS'
+        continue-on-error: true
+        shell: bash
+        run: |
+          sudo pmset -a displaysleep 0 sleep 0 disksleep 0 || echo "keep awake: pmset not set"
+          defaults -currentHost write com.apple.screensaver idleTime -int 0 || echo "keep awake: screen saver not set"
+          nohup caffeinate -dims > /dev/null 2>&1 &
+          sleep 1
+          echo "keep awake: $(pmset -g | grep -E '^[[:space:]]*(displaysleep|disksleep|sleep)[[:space:]]' | tr -s ' \t' ' ' | paste -sd ';' -)"
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
@@ -719,6 +737,24 @@ jobs:
       E2E_PARTS: ${{ matrix.os == 'macos-latest' && '4' || '3' }}
       PWTEST_SHARD_WEIGHTS: ${{ matrix.os == 'macos-latest' && '443:491:518:455' || '' }}
     steps:
+      # alpha.27 (macp9, P10): CI's Mac kept awake for the whole job. Nobody touches the runner, so its idle time counts
+      # up from login, and any display or system sleep its image is set for comes at a fixed time into the job. The Mac's
+      # end-to-end parts have stalled from about 1 h 50 min on (the notes at part 1's step and at app-parts), and rc3's
+      # P10 (the opening's sound never loading as Drashti starts), P8 and P9 failed past that point. So the display, disk
+      # and system never sleep (pmset; sudo works on GitHub's runners), caffeinate holds the same assertions for the
+      # job's life (the runner ends it with the job), and the screen saver never starts, so nothing starts the screen
+      # lock. The lock setting itself needs the runner user's password (sysadminctl -screenLock) and stays as the image
+      # has it. One line says what pmset holds. Windows skips this step; it never fails the job.
+      - name: Keep the Mac awake for the whole job (reports, never fails)
+        if: runner.os == 'macOS'
+        continue-on-error: true
+        shell: bash
+        run: |
+          sudo pmset -a displaysleep 0 sleep 0 disksleep 0 || echo "keep awake: pmset not set"
+          defaults -currentHost write com.apple.screensaver idleTime -int 0 || echo "keep awake: screen saver not set"
+          nohup caffeinate -dims > /dev/null 2>&1 &
+          sleep 1
+          echo "keep awake: $(pmset -g | grep -E '^[[:space:]]*(displaysleep|disksleep|sleep)[[:space:]]' | tr -s ' \t' ' ' | paste -sd ';' -)"
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false

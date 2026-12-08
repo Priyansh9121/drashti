@@ -14,7 +14,7 @@ import {
   relaunchApp,
 } from './helpers';
 import { CI_WINDOW, liveColumnToTop } from './window-size';
-import { EXPECTED_LIVE_TOOLS, expectProToolInventory, selectLiveTool } from './live-tools';
+import { EXPECTED_LIVE_TOOLS, expectProToolInventory, opensToolWindow, selectLiveTool } from './live-tools';
 
 /*
  * Help on demand (alpha.24, the owner's "we also want a really innovative and non-congusted UI"): the status bar's Help
@@ -415,10 +415,8 @@ for (const mode of ['pro', 'simple'] as const)
       // Pro Mode's rail holds exactly the tools EXPECTED_LIVE_TOOLS names, in order, so neither Show a Window nor Show a
       // Stream Link, which went after alpha.25 (37eb236f7): s60-helpcount's sections by name, as the rail draws them.
       if (mode === 'pro') await expectProToolInventory(win);
-      await selectLiveTool(win, tool.id);
-      await expect(win.getByTestId('timers').getByTestId('timer-show')).toHaveCount(
-        tool.id === 'timers' ? 1 : 0,
-      );
+      const toolPage = await selectLiveTool(win, tool.id);
+      await expect(win.getByTestId('timers').getByTestId('timer-show')).toHaveCount(0);
       const help = win.getByTestId('help-toggle');
       const live = win.getByRole('complementary', { name: 'Live' });
       for (const size of [CI_WINDOW, { width: 1410, height: 900 }]) {
@@ -434,11 +432,11 @@ for (const mode of ['pro', 'simple'] as const)
         expect(
           keys.filter((key) => key?.endsWith(':root')),
           `${where}: exactly its selected root`,
-        ).toEqual([`tool:${tool.id}:root`]);
+        ).toEqual(opensToolWindow(tool.id) ? [] : [`tool:${tool.id}:root`]);
         expect(
           keys.filter((key) => key?.endsWith(':header')),
           `${where}: exactly its selected header`,
-        ).toEqual([`tool:${tool.id}:header`]);
+        ).toEqual(opensToolWindow(tool.id) ? [] : [`tool:${tool.id}:header`]);
         expect(
           keys.filter((key) => key?.startsWith('fixed:')),
           `${where}: exact fixed show controls`,
@@ -454,14 +452,18 @@ for (const mode of ['pro', 'simple'] as const)
           'dock:tool-rail-scroll',
           'dock:tool-drawer-scroll',
         ]);
-        expect(keys).toContain(`tool:${tool.id}:action:group-${tool.id}-toggle`);
-        expect(keys.filter((key) => key === 'tool:timers:timer-show')).toHaveLength(
-          tool.id === 'timers' ? 1 : 0,
-        );
+        if (opensToolWindow(tool.id)) expect(keys.filter((key) => key?.startsWith('tool:'))).toEqual([]);
+        else expect(keys).toContain(`tool:${tool.id}:action:group-${tool.id}-toggle`);
+        expect(keys.filter((key) => key === 'tool:timers:timer-show')).toHaveLength(0);
         await help.dispatchEvent('click');
         await expect(help).toHaveAttribute('aria-pressed', 'true');
-        if (mode === 'pro') await expect(win.getByTestId(`what-is-this-${tool.help}`)).toBeVisible();
-        else await expect(win.locator('[data-what-is-this]')).toHaveCount(0);
+        if (mode === 'pro') {
+          if (toolPage !== win) {
+            const ownHelp = toolPage.getByTestId('help-toggle');
+            if ((await ownHelp.getAttribute('aria-pressed')) !== 'true') await ownHelp.click();
+          }
+          await expect(toolPage.getByTestId(`what-is-this-${tool.help}`)).toBeVisible();
+        } else await expect(win.locator('[data-what-is-this]')).toHaveCount(0);
         expect(await stillFor(() => liveParts(win), `with Help on, ${where}`), `${where}: Help on`).toEqual(
           atRest,
         );

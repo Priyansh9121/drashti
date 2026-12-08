@@ -48,6 +48,7 @@ interface TrimRow {
  */
 interface GoneTrim {
   id: string;
+  kind: string;
   sha256: string;
   bytes: number | null;
   name: string;
@@ -189,6 +190,18 @@ export class MediaRemoval {
          SELECT wallpaper_id FROM wallpaper_pictures WHERE media_id IN (${list}))
        ORDER BY position, rowid`,
     );
+    const stageLayouts = all(
+      `SELECT name FROM stage_layouts
+        WHERE json_extract(CASE WHEN json_valid(definition) THEN definition ELSE NULL END, '$.backgroundMedia.mediaId') IN (${list})
+        ORDER BY position, rowid`,
+    );
+    // Rows holding a trimmed copy made from it (Trim): their Reset and a longer trim need it (shared MediaUsage.cuts).
+    const cuts = all(
+      `SELECT name FROM playlists WHERE deleted_at IS NULL AND id IN (
+         SELECT i.playlist_id FROM playlist_items i JOIN trimmed_videos t ON t.media_id = i.media_id
+          WHERE i.deleted_at IS NULL AND t.original_id IN (${list}))
+       ORDER BY name COLLATE NOCASE`,
+    );
     const live = this.deps.onScreens();
     return {
       presentations: usedIn(presentationRows),
@@ -197,6 +210,8 @@ export class MediaRemoval {
       themes: usedIn(themes),
       live: ids.some((id) => live.has(id)),
       ...(wallpapers.length > 0 ? { wallpapers: usedIn(wallpapers) } : {}),
+      ...(stageLayouts.length > 0 ? { stageLayouts: usedIn(stageLayouts) } : {}),
+      ...(cuts.length > 0 ? { cuts: usedIn(cuts) } : {}),
     };
   }
 
@@ -262,6 +277,8 @@ export class MediaRemoval {
     trash: (file: string) => Promise<void>,
     quiet: () => boolean,
     signal: AbortSignal,
+    /** Session-only ownership, such as audio Trim Undo; rechecked immediately before each move. */
+    held?: () => ReadonlySet<string>,
   ): Promise<string[]> {
     const paused = () => signal.aborted || !quiet();
     if (paused()) return [];
@@ -303,7 +320,8 @@ export class MediaRemoval {
     );
     const root = realpathSync.native(mediaDir);
     const slash = (path: string) => path.replaceAll('\\', '/');
-    const inUse = () => new Set([...this.deps.onScreens(), ...(this.deps.putBack?.() ?? [])]);
+    const inUse = () =>
+      new Set([...this.deps.onScreens(), ...(this.deps.putBack?.() ?? []), ...(held?.() ?? [])]);
     const usedNow = (row: TrimRow, file: string, up: ReadonlySet<string>) =>
       up.has(row.id) ||
       used.get({
@@ -408,7 +426,7 @@ export class MediaRemoval {
     if (paused()) return [];
     const cuts = this.db
       .prepare(
-        `SELECT m.id, m.sha256, m.bytes, m.name, o.path AS originalPath, o.sha256 AS originalSha256
+        `SELECT m.id, m.kind, m.sha256, m.bytes, m.name, o.path AS originalPath, o.sha256 AS originalSha256
            FROM trimmed_videos t JOIN media m ON m.id = t.media_id JOIN media o ON o.id = t.original_id
           WHERE m.source_kind = 'drashti' AND m.path = '' AND m.missing = 1 AND m.deleted_at IS NOT NULL
             AND m.sha256 IS NOT NULL
@@ -451,6 +469,9 @@ export class MediaRemoval {
         );
     }
     const unknownSizes = new Set(unknownFolders.map((cut) => cut.bytes));
+    const unknownAudioSizes = new Set(
+      unknownFolders.filter((cut) => cut.kind === 'audio').map((cut) => cut.bytes),
+    );
     const managed = new Set<string>();
     let incomplete = false;
     const entriesIn = async (folder: string) => {
@@ -520,13 +541,15 @@ export class MediaRemoval {
         // A link, a folder or a hidden part (a cut being made, an import's copy) is never one.
         if (!entry.isFile() || entry.name.startsWith('.') || known(file, held)) continue;
         const unknownVideo = managedFolder && /\.(mp4|webm)$/iu.test(entry.name);
-        if (inFolder.length === 0 && !unknownVideo) continue;
-        let possibleUnknown = unknownVideo;
+        const unknownAudio = managedFolder && unknownAudioSizes.size > 0 && /\.m4a$/iu.test(entry.name);
+        if (inFolder.length === 0 && !unknownVideo && !unknownAudio) continue;
+        let possibleUnknown = unknownVideo || unknownAudio;
         try {
           const before = await lstat(file, { bigint: true });
           const size = Number(before.size);
-          possibleUnknown = unknownVideo && unknownSizes.has(size);
-          // The unknown-folder scan hashes only videos whose size is in the library.
+          possibleUnknown =
+            (unknownVideo && unknownSizes.has(size)) || (unknownAudio && unknownAudioSizes.has(size));
+          // The unknown-folder scan hashes only known video types or recorded AAC/M4A audio sizes.
           if (!before.isFile() || (!possibleUnknown && !knownSizes.has(size) && !knownSizes.has(null)))
             continue;
           if (paused()) return [];

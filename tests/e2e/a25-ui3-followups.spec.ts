@@ -59,6 +59,10 @@ const nextBackFit = (win: Page) =>
       if (parts.length === 0) throw new Error(`No actual content measured in ${id}`);
       const left = Math.min(...parts.map((p) => p.rect.x));
       const right = Math.max(...parts.map((p) => p.rect.x + p.rect.width));
+      // Its words and chevron alone (alpha.27, item 2): their middle against the button's, its key's room or not.
+      const seen = parts.filter((p) => p.kind !== 'kbd');
+      const seenLeft = Math.min(...seen.map((p) => p.rect.x));
+      const seenRight = Math.max(...seen.map((p) => p.rect.x + p.rect.width));
       return {
         id,
         rect: rect(box),
@@ -69,6 +73,7 @@ const nextBackFit = (win: Page) =>
         gap: style.columnGap,
         requiredWidth: right - left + box.width - (innerRight - innerLeft),
         fitsPadding: left >= innerLeft - 0.5 && right <= innerRight + 0.5,
+        wordsOffCentre: (seenLeft + seenRight) / 2 - (box.left + box.right) / 2,
         keyShown: parts.some((p) => p.kind === 'kbd'),
         parts,
       };
@@ -108,11 +113,17 @@ async function sweepNextBackFit(win: Page) {
       if (!back || !next) throw new Error('Both real navigation buttons must be measured');
       expect(back.keyShown, `both keys or neither at column ${String(width)}`).toBe(next.keyShown);
       expect(back.rect.width, `equal navigation targets at column ${String(width)}`).toBe(next.rect.width);
-      for (const button of fit.buttons)
+      for (const button of fit.buttons) {
         expect(
           button.fitsPadding,
           `${button.id} contains every word/icon/key at column ${String(width)}`,
         ).toBe(true);
+        // The owner's review of 8 Dec, item 2: the words and chevron in the button's middle, the key shown or not.
+        expect(
+          Math.abs(button.wordsOffCentre),
+          `${button.id}'s words and chevron centred at column ${String(width)}`,
+        ).toBeLessThanOrEqual(1);
+      }
       expect(back.rect.x + back.rect.width).toBeLessThanOrEqual(next.rect.x);
       expect(next.rect.x + next.rect.width).toBeLessThanOrEqual(fit.picture.x);
       if (width >= 380) expect(next.keyShown, 'both keys at the default width and wider').toBe(true);

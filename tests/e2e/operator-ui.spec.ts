@@ -10,13 +10,12 @@ import {
   dropFiles,
   importAndGetIds,
   launchApp,
-  openSection,
   openLibrary,
   operatorPage,
   relaunchApp,
 } from './helpers';
 import { KIRTAN, PLAYLIST, setUpPlaceholderShow } from './placeholder-show';
-import { EXPECTED_LIVE_TOOLS, selectLiveTool } from './live-tools';
+import { EXPECTED_LIVE_TOOLS, opensToolWindow, selectLiveTool } from './live-tools';
 
 /*
  * The redesigned operator window: no serious or critical accessibility
@@ -115,12 +114,12 @@ for (const tool of EXPECTED_LIVE_TOOLS)
       const win = await operatorPage(app);
       await setUpPlaceholderShow(win);
       await showRunning(win);
-      await selectLiveTool(win, tool.id);
+      const toolPage = await selectLiveTool(win, tool.id);
       await expectNoSeriousA11yIssues(win, `${tool.name}: the entire tool dock`, '[data-testid="tool-dock"]');
       await expectNoSeriousA11yIssues(
-        win,
+        toolPage,
         `${tool.name}: its selected real root`,
-        `[data-testid="tool-slot-${tool.id}"]`,
+        opensToolWindow(tool.id) ? 'main' : `[data-testid="tool-slot-${tool.id}"]`,
       );
     } finally {
       await app.close();
@@ -157,15 +156,16 @@ test('the operator window and every panel pass the accessibility checks', async 
   await expect(win.getByTestId('open-playlist')).toBeVisible();
   await expectNoSeriousA11yIssues(win, 'the tool dock under LIVE', '[data-testid="tool-dock"]');
 
-  // The panels on the right, with their forms open (Props' too until Session 55).
+  // The panels on the right, with their forms open (Props' too until Session 55). Since alpha.27 Messages and Timers
+  // each open in a window of their own (the owner's item 5): checked there, where selectLiveTool finds them.
   for (const [panel, button] of [
     ['messages', 'New message'],
     ['timers', 'New timer'],
   ] as const) {
-    await openSection(win, panel);
-    await win.getByTestId(panel).getByRole('button', { name: button }).click();
-    await expectNoSeriousA11yIssues(win, `the ${panel} panel`, `[data-testid="${panel}"]`);
-    await win.getByTestId(panel).getByRole('button', { name: 'Cancel' }).click();
+    const panelPage = await selectLiveTool(win, panel);
+    await panelPage.getByTestId(panel).getByRole('button', { name: button }).click();
+    await expectNoSeriousA11yIssues(panelPage, `the ${panel} panel`, `[data-testid="${panel}"]`);
+    await panelPage.getByTestId(panel).getByRole('button', { name: 'Cancel' }).click();
   }
 
   // Menus.

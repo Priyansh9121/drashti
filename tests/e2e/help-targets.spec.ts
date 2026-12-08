@@ -2,9 +2,10 @@ import type { Page } from '@playwright/test';
 import { expect, test } from '@playwright/test';
 import { NETWORK_ENV, networkOn } from './devices';
 import { settledRead } from './help';
-import { chooseMenuItem, holdStill, launchApp, operatorPage, operatorReady } from './helpers';
+import { chooseMenuItem, closeLibrary, holdStill, launchApp, operatorPage, operatorReady } from './helpers';
+import { openPanel } from './sabha-flow';
 import { CI_WINDOW } from './window-size';
-import { EXPECTED_LIVE_TOOLS, selectLiveTool } from './live-tools';
+import { EXPECTED_LIVE_TOOLS, opensToolWindow, selectLiveTool } from './live-tools';
 
 /*
  * Every "What is this?" a target of at least 24 × 24 px (WCAG 2.5.8, the redesign's rule; qtargets, alpha.24): the top
@@ -72,6 +73,18 @@ const layout = (win: Page) =>
     }
     return { top, live };
   }, CONTROLS);
+
+/** The left column's own moving controls, including the flow sheet: readiness only, before measuring Help. */
+const leftGeometry = (win: Page) =>
+  win.getByTestId('column-left').evaluate((column) =>
+    [column, ...column.querySelectorAll('header, button, [data-what-is-this]')].map((el) => {
+      const r = el.getBoundingClientRect();
+      return [
+        el.getAttribute('data-testid') ?? el.tagName,
+        ...[r.x, r.y, r.width, r.height].map((n) => n.toFixed(1)),
+      ];
+    }),
+  );
 
 /** Every ? in sight: its name and its box. */
 const asksInSight = (win: Page) =>
@@ -186,7 +199,13 @@ for (const { mode, phones } of [
         await chooseMenuItem(app, 'switch-mode');
         await expect(win.getByTestId('simple-mode')).toBeVisible();
       }
-      await selectLiveTool(win, tool.id);
+      const toolPage = await selectLiveTool(win, tool.id);
+      if (mode === 'pro') {
+        await closeLibrary(win);
+        const close = win.getByTestId('sabha-flow-close');
+        if ((await close.count()) > 0) await close.click();
+        expect(await win.getByTestId('sabha-flow').count(), 'both spaces explicitly shut').toBe(0);
+      }
       const help = win.getByTestId('help-toggle');
       const asks = win.locator('[data-what-is-this]');
       const header = (id: string) => win.getByTestId('app-header').getByTestId(`what-is-this-${id}`);
@@ -208,7 +227,10 @@ for (const { mode, phones } of [
         expect(
           atRest.live.map((entry) => entry.split(':')[0]),
           `${where}: exact live block and selected root/header`,
-        ).toEqual(['the LIVE block', tool.name, `${tool.name}'s heading`]);
+        ).toEqual([
+          'the LIVE block',
+          ...(opensToolWindow(tool.id) ? [] : [tool.name, `${tool.name}'s heading`]),
+        ]);
         await help.dispatchEvent('click');
         await expect(help).toHaveAttribute('aria-pressed', 'true');
         const on = await layout(win);
@@ -245,12 +267,11 @@ for (const { mode, phones } of [
             ? [
                 'playlists',
                 'wallpapers',
-                'sabhaflow',
                 'slides',
                 'controls',
                 'nextback',
                 'live',
-                tool.help,
+                ...(opensToolWindow(tool.id) ? [] : [tool.help]),
                 ...inBar,
                 ...(size.width >= 1280 ? ['statusbar'] : []),
               ]
@@ -267,8 +288,80 @@ for (const { mode, phones } of [
             .map((ask) => `${ask.name}: ${ask.width.toFixed(1)} × ${ask.height.toFixed(1)}`),
           `${where}: every ? at least 24 × 24 px`,
         ).toEqual([]);
+        if (toolPage !== win) {
+          const ownHelp = toolPage.getByTestId('help-toggle');
+          if ((await ownHelp.getAttribute('aria-pressed')) !== 'true') await ownHelp.click();
+          const ownAsks = await asksInSight(toolPage);
+          expect(ownAsks.map((ask) => ask.id)).toEqual([`what-is-this-${tool.help}`]);
+          expect(ownAsks.filter((ask) => ask.width < 24 || ask.height < 24)).toEqual([]);
+          expect(await asksOverOthers(toolPage), 'native tool Help targets remain uncovered').toEqual([]);
+        }
         expect(await asksOverOthers(win), `${where}: a ? over another target`).toEqual([]);
         expect(await topBarPastTheEdge(win), `${where}: the top bar fits with Help on`).toEqual([]);
+        // The flow's Help belongs to its open space (flowspace27), never a closed-space heading. Keep an exact
+        // identity set in both states, and the original complete union across them.
+        if (mode === 'pro') {
+          expect(await win.getByTestId('what-is-this-sabhaflow').count(), `${where}: flow closed`).toBe(0);
+          const covered = new Set(shown.map((ask) => ask.id));
+          const space = await openPanel(win);
+          await settledRead(
+            win,
+            size,
+            () => leftGeometry(win),
+            `${where}: the open flow's own controls at rest`,
+          );
+          const open = await asksInSight(win);
+          expect(open.map((ask) => ask.id).sort(), `${where}: exact open-flow Help identities`).toEqual(
+            [...expected, 'what-is-this-sabhaflow'].sort(),
+          );
+          expect(await win.getByTestId('library-sheet').count(), `${where}: one space at a time`).toBe(0);
+          const flowLayout = await layout(win);
+          expect(flowLayout.top, `${where}: the flow changes no top-bar control`).toEqual(on.top);
+          expect(flowLayout.live, `${where}: the flow changes no selected LIVE section`).toEqual(on.live);
+          expect(
+            open.filter((ask) => ask.width < 24 || ask.height < 24).map((ask) => ask.id),
+            `${where}: every open-flow-state Help target at least 24 × 24 px`,
+          ).toEqual([]);
+          const flowFaults = await space.evaluate((el) => {
+            const ask = el.querySelector<HTMLButtonElement>('[data-testid="what-is-this-sabhaflow"]');
+            const header = el.querySelector('header');
+            if (!ask || !header) return ['the flow heading has no Help target'];
+            const r = ask.getBoundingClientRect();
+            const h = header.getBoundingClientRect();
+            const faults: string[] = [];
+            if (r.left < h.left || r.top < h.top || r.right > h.right || r.bottom > h.bottom)
+              faults.push('the flow Help target is outside its heading');
+            // The space intentionally covers inert playlists. A foreground target must itself receive the pointer
+            // at its centre and inset edge midpoints, rather than collide with an active control over it.
+            for (const [x, y] of [
+              [r.left + 1, r.top + r.height / 2],
+              [r.right - 1, r.top + r.height / 2],
+              [r.left + r.width / 2, r.top + 1],
+              [r.left + r.width / 2, r.bottom - 1],
+              [r.left + r.width / 2, r.top + r.height / 2],
+            ]) {
+              if (x === undefined || y === undefined || !ask.contains(document.elementFromPoint(x, y)))
+                faults.push('another foreground target covers the flow Help');
+            }
+            return faults;
+          });
+          expect(flowFaults, `${where}: the flow Help target whole and uncovered`).toEqual([]);
+          for (const ask of open) covered.add(ask.id);
+          expect([...covered].sort(), `${where}: original complete Help identity union`).toEqual(
+            [...expected, 'what-is-this-sabhaflow'].sort(),
+          );
+          await space.getByTestId('sabha-flow-close').click();
+          await settledRead(win, size, () => leftGeometry(win), `${where}: the restored left column at rest`);
+          expect(
+            (await asksInSight(win)).map((ask) => ask.id).sort(),
+            `${where}: exact closed identities restored`,
+          ).toEqual(expected);
+          expect(
+            await asksOverOthers(win),
+            `${where}: after closing flow, no Help over another target`,
+          ).toEqual([]);
+          expect(await topBarPastTheEdge(win), `${where}: after closing flow, the top bar fits`).toEqual([]);
+        }
         await help.dispatchEvent('click');
         await expect(help).toHaveAttribute('aria-pressed', 'false');
         await expect(asks).toHaveCount(0);

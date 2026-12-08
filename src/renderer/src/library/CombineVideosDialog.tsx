@@ -14,8 +14,10 @@ import { Checkbox } from '../ui/Toggle';
 import { Truncate } from '../ui/Truncate';
 import {
   addCombineToMenu,
+  acceptsCombinedVideo,
   closeCombineVideos,
   combineJobWords,
+  combineDestination,
   combineRequest,
   exportWords,
   leftWords,
@@ -24,6 +26,7 @@ import {
   type CombineVideo,
 } from './combine-videos';
 import { setLibraryTab, useMedia } from './library-store';
+import { usePlaylists } from '../playlists/playlist-store';
 
 /**
  * Combine videos… (alpha.22): mounted once; its window opens from Media's right-click menu, or the open playlist's
@@ -59,6 +62,12 @@ function Combine({
   into: CombineInto | null;
 }) {
   const [order, setOrder] = useState(initial);
+  const playlists = usePlaylists((s) => s.tree);
+  const destinations = playlists.filter(acceptsCombinedVideo);
+  const [playlistId, setPlaylistId] = useState(into?.playlistId ?? '');
+  const destination = destinations.some((p) => p.id === playlistId)
+    ? combineDestination(into, playlistId)
+    : null;
   const [transition, setTransition] = useState<CombineTransition>('dissolve');
   const [transitionMs, setTransitionMs] = useState<number>(COMBINE_TRANSITION_MS.usual);
   const [saveCopy, setSaveCopy] = useState(false);
@@ -93,11 +102,15 @@ function Combine({
       (job.state === 'waiting' || job.state === 'preparing') && job.mediaIds.join(' ') === ids.join(' '),
   );
   const combine = async () => {
+    if (destination === null) {
+      setMessage('Choose a playlist for the combined video.');
+      return;
+    }
     setBusy(true);
     setMessage(null);
     try {
       const result = await window.drashti.media.combineVideos(
-        combineRequest(ids, transition, transitionMs, saveCopy, into),
+        combineRequest(ids, transition, transitionMs, saveCopy, destination),
       );
       if (!result.ok) setMessage(result.message);
       else if (result.job) {
@@ -126,7 +139,11 @@ function Combine({
       testId="combine-videos"
       footer={
         <>
-          <Button variant="primary" disabled={busy || going} onClick={() => void combine()}>
+          <Button
+            variant="primary"
+            disabled={busy || going || destination === null}
+            onClick={() => void combine()}
+          >
             Combine
           </Button>
           <Button onClick={closeCombineVideos}>Close</Button>
@@ -135,11 +152,25 @@ function Combine({
     >
       <div className="space-y-3">
         <p className="text-sm text-muted">
-          They play one after the other, in this order, as one new video added to Media. The originals are
-          kept as they are. It waits while a video or a sound plays, the stream is on air or a recording goes
-          on.
+          They play one after the other, in this order, as one new video added to Media and your chosen
+          playlist. The originals are kept as they are. It waits while a video or a sound plays, the stream is
+          on air or a recording goes on.
         </p>
         {leftWords(left) && <p className="text-sm text-warning-fg">{leftWords(left)}</p>}
+        <Field label="Save combined video in playlist">
+          <Select value={playlistId} disabled={busy || going} onChange={(e) => setPlaylistId(e.target.value)}>
+            <option value="">Choose a playlist…</option>
+            {destinations.map((p) => (
+              <option key={p.id} value={p.id}>
+                {p.name}
+              </option>
+            ))}
+          </Select>
+        </Field>
+        {destinations.length === 0 && (
+          <p className="text-sm text-muted">Create a playlist, then come back to combine your videos.</p>
+        )}
+
         <ol className="space-y-1" aria-label="Videos, in the order they play">
           {order.map((video, at) => (
             <li

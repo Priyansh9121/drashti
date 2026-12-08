@@ -258,6 +258,7 @@ const savedSchema = z.object({
   audienceTimer: z.object({ timerId: idSchema, shownAt: z.number() }).nullable().optional(),
 });
 const soundLayerFields = z.object({
+  sourceItemId: idSchema.nullable().optional(),
   startedAt: z.number(),
   durationMs: z.number().positive().optional(),
   // An audio playlist's track (Session 14): it comes back where it would be by now, or paused where it was.

@@ -1,5 +1,7 @@
 // First, before any other module's own code: a packaged Drashti refuses unsafe Chromium switches.
 import './launch-guard';
+import { OperatorToolWindows } from './windows/operator-tool-windows';
+import { isToolWindowKind, messagePinChange } from '../shared/tool-windows';
 import { droppedPdf } from './sabha-flow/dropped-pdf';
 import { ONLY_A_PDF } from '../shared/sabha-flow-drop';
 import { editPlan } from './convert/edit-plan';
@@ -45,7 +47,15 @@ import {
   session,
   systemPreferences,
 } from 'electron';
-import { existsSync, mkdirSync, mkdtempSync, readdirSync, statSync, promises as fsPromises } from 'node:fs';
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  realpathSync,
+  statSync,
+  promises as fsPromises,
+} from 'node:fs';
 import { release as osRelease, tmpdir } from 'node:os';
 import { monitorEventLoopDelay, PerformanceObserver } from 'node:perf_hooks';
 import { basename, dirname, isAbsolute, join } from 'node:path';
@@ -74,13 +84,8 @@ import { mediaUpNow } from '../shared/node-media';
 import { MediaRemoval, sweepQuiet, trashedTrimsNotice, TrimCleanup } from './library/media-removal';
 import { hashOffMain } from './library/hash-off-main';
 import { FileActions } from './library/file-actions';
-import {
-  extOf,
-  importableExtensions,
-  mediaKindOf,
-  simpleImportExtensions,
-  SOUND_EXTENSIONS,
-} from './import/scan';
+import { extOf, importableExtensions, mediaKindOf, SOUND_EXTENSIONS } from './import/scan';
+import { importPickerOptions } from './import/import-picker';
 import { addToFolderParts, freeName, makeFolderPlaylist } from './playlists/folder-playlist';
 import { syncFolderAudios } from './music/folder-audios';
 import { idSchema } from '../shared/model-schema';
@@ -187,6 +192,7 @@ import {
   hearHandled,
   lockChannels,
   refusalFor,
+  refusedLater,
   setGiveWay,
   tellRequests,
 } from './ipc/handle';
@@ -250,6 +256,7 @@ import {
 } from './media/media-protocol';
 import { openingPhotoPlace, openingPhotoThere } from './opening/opening-photo';
 import { OpeningService } from './opening/opening-service';
+import { OpeningSoundSeen, type SoundAsksRead } from './opening/opening-sound-seen';
 import { OpeningKeys } from './opening/opening-start';
 import { MediaDetailsService } from './media/media-details';
 import { PlayHistory } from './media/play-history';
@@ -290,7 +297,7 @@ import { TrimmedVideos } from './db/trimmed';
 import { PlaylistTrims } from './convert/playlist-trims';
 import { conversionsLookAt, SaveWake } from './convert/save-wake';
 import { TRIM_RECORDS_FILE, TrimRecords } from './convert/trim-records';
-import { queueTrimCopy, readTrimInfo } from './convert/trim-copy';
+import { audioTrimEstimatedBytes, queueTrimCopy, readTrimInfo } from './convert/trim-copy';
 import { exportMediaFile } from './convert/export-file';
 import { frameAtOrBefore } from './convert/frame-at';
 import { isRepeatId, repeatPresentationId } from '../shared/repeat';
@@ -441,6 +448,11 @@ import { applyCaptureRules } from './stream/capture-rules';
 import { PipPlaces } from './pip/pip-places';
 import { VideoInputsService } from './video-inputs/video-inputs-service';
 import { electronCamera } from './video-inputs/electron-camera';
+import { WirelessCamerasService } from './wireless-camera/camera-service';
+import { CameraTlsStore } from './wireless-camera/tls-config';
+import { pickCameraTls } from './wireless-camera/tls-picker';
+import { CameraReceiverOwners } from './wireless-camera/receiver-owners';
+import { registerCameraIpc } from './wireless-camera/ipc';
 import { ZoomWindow } from './stream/zoom-window';
 import { videoOutSender } from './video-out/sender';
 import { spawnVideoOutWorker, videoOutChannel } from './video-out/spawn';
@@ -473,7 +485,12 @@ import { printWaits } from '../shared/print-waits';
 import { WordsPrinter } from './words-print';
 import { isReportId, readReportDraft } from '../shared/report';
 import { type HeldPicture, ReportService } from './report/report-service';
-import { blankPrivateParts, PRIVATE_PARTS_SCRIPT, takePrivately } from './report/private-parts';
+import {
+  blankPrivateParts,
+  blankPrivatePartsInBlocks,
+  PRIVATE_PARTS_SCRIPT,
+  takePrivately,
+} from './report/private-parts';
 import { ErrorReports } from './error-reports/service';
 import { ErrorReportRuntime } from './error-reports/runtime';
 import { automaticIdentity } from './error-reports/identity';
@@ -553,8 +570,10 @@ import {
   parseCaptionTiming,
   type CaptionsShown,
 } from '../shared/captions';
-import { type EngineState, nothingUp, rowVideoLive } from '../shared/engine/state';
-import { saveWaitEndsAt, saveWaitsFor } from '../shared/save-waits';
+import { type EngineState, nothingUp, rowVideoLive, rowAudioLive } from '../shared/engine/state';
+import { saveWaitEndsAt, saveWaitsFor, stageMediaHolds } from '../shared/save-waits';
+import { beginMediaRepointSession, resolveMediaRepoint } from './library/media-repoints';
+import { verifiedRecoveredMedia } from './media/recovered-media';
 import { DeviceRepo } from './db/devices';
 import { NetworkService } from './network/network-service';
 import { WifiCredentialStore } from './network/wifi-credential-store';
@@ -1275,6 +1294,7 @@ let quitStarted = false;
 let streamQuitWait: () => Promise<StreamQuitEnd> | null = () => null;
 
 let operatorWindow: BrowserWindow | null = null;
+let toolWindows: OperatorToolWindows | null = null;
 /** The slide editor's window (Session 55, Part 17a), once made: the menu's Undo and Redo and the timers ask it. */
 let slideEditor: SlideEditorWindow | null = null;
 let audioWindow: BrowserWindow | null = null;
@@ -1402,8 +1422,6 @@ const pointAtSchema = z
   .nullable();
 /** What the import's file dialog offers: everything Drashti imports (one list, the scanner's). */
 const IMPORTABLE_EXTENSIONS = importableExtensions();
-/** What Simple Mode's Add files… offers (Session 55, Part 18): sounds, videos, pictures, PDFs and decks. */
-const SIMPLE_IMPORT_EXTENSIONS = simpleImportExtensions();
 /** Simple Mode's import: only what its one playlist plays, and a changed file kept beside the old, never replacing it. */
 const SIMPLE_IMPORT: ImportOptions = { onConflict: 'keep-both', simple: true };
 const notAllowed = { ok: false as const, message: 'Only the operator window can change the screens.' };
@@ -1977,6 +1995,8 @@ function start(): void {
   }
   db = opened.db;
   const libraryDb: Db = db;
+  // Session Undo aliases never survive a restart or precede their owners/cleanup sweeps.
+  beginMediaRepointSession(libraryDb);
   // The performance check's own throwaway library (never one DRASHTI_USER_DATA_DIR names) gets the placeholder
   // presentations it measures with, before the operator window opens (Session 50: a new library has none, and a
   // packaged Drashti ignores the tests' switch).
@@ -2167,6 +2187,7 @@ function start(): void {
   let calendarService: CalendarService | null = null;
   /** This computer's video inputs (Session 50; made just below, with the engine). */
   let videoInputs: VideoInputsService | null = null;
+  let wirelessCameras: WirelessCamerasService | null = null;
   /** Their list changed (Session 51): playlist items and what comes next may name one that is or is not here now. */
   let inputsChanged = (): void => undefined;
   /**
@@ -2404,6 +2425,7 @@ function start(): void {
       sendToPage(operatorWindow, IPC.videoInputs.changed, view);
       // The slide editor's own window names them for a slide's background (Session 55, Part 17a).
       slideEditor?.send(IPC.videoInputs.changed, view);
+      wirelessCameras?.syncInputs();
       inputsChanged();
       // A phone naming or putting up an input reads them again (Session 54).
       net.hint('setup');
@@ -2419,6 +2441,43 @@ function start(): void {
     },
   });
   videoInputs = inputs;
+  const cameras = new WirelessCamerasService({
+    store: new CameraTlsStore(join(app.getPath('userData'), 'camera-tls.json'), safeStorage, noSafeStorage),
+    inputs: { view: () => inputs.view(), add: (fields) => inputs.addWireless(fields) },
+    webDir: join(__dirname, '../renderer'),
+    pick: (origin, allowed) =>
+      pickCameraTls(
+        origin,
+        async (kind) => {
+          if (!allowed() || !operatorWindow || operatorWindow.isDestroyed()) return null;
+          const chosen = await dialog.showOpenDialog(operatorWindow, {
+            title:
+              kind === 'certificate'
+                ? 'Choose the camera server certificate chain'
+                : 'Choose its matching private key',
+            buttonLabel: 'Choose',
+            properties: ['openFile'],
+            filters: [
+              {
+                name: kind === 'certificate' ? 'PEM certificates' : 'PEM private key',
+                extensions: ['pem', 'crt', 'key'],
+              },
+            ],
+          });
+          return allowed() && !chosen.canceled ? (chosen.filePaths[0] ?? null) : null;
+        },
+        allowed,
+      ),
+  });
+  wirelessCameras = cameras;
+  let revokeCameraSetup = (): void => undefined;
+  const offCameraAccess = onAccessChange(() => {
+    if (!isLetIn()) void cameras.stop();
+  });
+  stops.add('wireless cameras', () => {
+    offCameraAccess();
+    cameras.close();
+  });
   /** The chosen video input (Session 55) to every stage screen, through the engine's state. */
   function showStageInput(): void {
     const chosen = videoInputs?.chosen() ?? null;
@@ -2949,8 +3008,15 @@ function start(): void {
     const sent = await paced(response, asked?.what === 'media' ? asked.mediaId : null);
     return perfWatch ? watchedMedia(perfWatch, request, started, sent) : sent;
   };
+  // Tests only, never a packaged Drashti (P_EVIDENCE_V1, macp9): the opening sound's requests in the operator window's
+  // session, counted with their times and answers (opening/opening-sound-seen.ts) for P10's evidence line, read through
+  // globalThis.drashtiTestOpeningSound. Every request is answered as it would be without it.
+  const openingSoundSeen = anyTestSwitch() ? new OpeningSoundSeen(() => performance.now()) : null;
+  if (openingSoundSeen)
+    (globalThis as { drashtiTestOpeningSound?: () => SoundAsksRead }).drashtiTestOpeningSound = () =>
+      openingSoundSeen.read();
   // Every window's session: the default one, and the audio player's own.
-  protocol.handle(MEDIA_SCHEME, serveMedia);
+  protocol.handle(MEDIA_SCHEME, openingSoundSeen ? openingSoundSeen.watch(serveMedia) : serveMedia);
   audioSession.protocol.handle(MEDIA_SCHEME, serveMedia);
   streamSession.protocol.handle(MEDIA_SCHEME, serveMedia);
 
@@ -4217,6 +4283,12 @@ function start(): void {
   const sendToOperator = <C extends EventChannel>(channel: C, payload: EventContract[C]) => {
     // Every notice in the log (alpha.21, logs (a)), its names in quotes blanked.
     if (channel === IPC.app.notice) commandLog.notice((payload as EventContract[typeof IPC.app.notice]).text);
+    if (
+      channel === IPC.library.changed ||
+      channel === IPC.app.modeChanged ||
+      channel === IPC.quickBar.changed
+    )
+      toolWindows?.send(channel, payload);
     const delivered = sendToPage(operatorWindow, channel, payload);
     // A failure notice the operator was given may leave an automatic report: its text is classified here, never kept.
     if (
@@ -4281,10 +4353,14 @@ function start(): void {
     keys: streamKeys,
     settings,
     screens: screenRepo,
+    // At Drashti's own priority (File > Run Ahead of Other Programs), so decoding never holds the stream's sound (P1).
     createStreamSound: () =>
-      createStreamSoundWindow((line) => {
-        log.info(`Stream sound: ${line}`);
-      }),
+      createStreamSoundWindow(
+        (line) => {
+          log.info(`Stream sound: ${line}`);
+        },
+        { priority: () => mainPriority },
+      ),
     createProgram: (size) =>
       createProgramWindow(size, (line) => {
         log.info(`Stream page: ${line}`);
@@ -5076,6 +5152,8 @@ function start(): void {
       if (next === 'simple') simplePlaylist.adopt();
       rebuildMenu();
       if (next === 'simple') {
+        revokeCameraSetup();
+        cameras.cancelPairings();
         closeStudio();
         closeStagePreview();
       }
@@ -5429,10 +5507,10 @@ function start(): void {
       : { ok: true, text, sizes: guideFiles.sizesFor(text) };
   });
   // ---- the Drashti Manual (x37, Session 60) ---------------------------------------------------------
-  // Read from the files beside the app, for the operator window only, in either mode (reading it changes nothing);
+  // Read from the files beside the app, for the operator and tracked tool windows, in either mode;
   // printed, or saved as a PDF where the person chooses, from a hidden window of its own (manual-print.ts).
   handle(IPC.manual.read, (e) =>
-    fromOperator(e)
+    fromOperator(e) || toolWindows?.isPage(e.sender)
       ? readManual(guideFiles)
       : { ok: false, message: 'Only Drashti’s own window can read the manual: open it from Help.' },
   );
@@ -5632,6 +5710,19 @@ function start(): void {
       for (const mediaId of mediaIds) engine.refreshMarkers(mediaId);
     },
     onAutoMarked: (mediaIds) => engine.holdPoints(mediaIds),
+    onRecovered: (mediaIds) => {
+      void verifiedRecoveredMedia(libraryDb, mediaDir, mediaIds)
+        .then((ids) => {
+          if (quitting || !libraryDb.open || ids.length === 0) return;
+          stageLayouts.mediaReady(ids);
+          for (const mediaId of ids)
+            for (const win of BrowserWindow.getAllWindows())
+              if (!win.isDestroyed()) sendToPage(win, IPC.output.mediaReady, { mediaId, kind: 'repair' });
+        })
+        .catch(() => {
+          log.warn('Recovered stage media could not be revalidated.');
+        });
+    },
     onFinished: (run, names) => {
       // An import can change what comes next (a replaced presentation, a filled playlist). It can also find a file
       // the library was missing (Find missing media…, or the same file imported again): the slides are read again,
@@ -5792,7 +5883,7 @@ function start(): void {
       streaming.inUse() || testOnAir
         ? 'Waits while the stream is on air or recording, then carries on by itself.'
         : null,
-    showBusy: () => !nothingUp(engine.current.layers),
+    showBusy: () => !nothingUp(engine.current.layers) || stageMediaHolds(engine.current),
     saveBusy: saveWaits,
     freeBytes: diskFreeBytes,
     changed: (jobs) => {
@@ -6153,27 +6244,66 @@ function start(): void {
         ? { path: join(mediaDir, row.path), name: named.name }
         : null;
     },
+    media: async (mediaId) => {
+      const row = media.kindAndFile(mediaId);
+      const named = media.kindAndName(mediaId);
+      if (!row || (row.kind !== 'video' && row.kind !== 'audio') || row.missing || !named) return null;
+      if (row.kind === 'video') return { kind: row.kind, path: join(mediaDir, row.path), name: named.name };
+      try {
+        const [root, file] = await Promise.all([
+          fsPromises.realpath(mediaDir),
+          fsPromises.realpath(join(mediaDir, row.path)),
+        ]);
+        const current = media.kindAndFile(mediaId);
+        return isInside(root, file) &&
+          current?.kind === row.kind &&
+          current.path === row.path &&
+          !current.missing
+          ? { kind: row.kind, path: file, name: named.name }
+          : null;
+      } catch {
+        return null;
+      }
+    },
+    audioCurrent: (mediaId, path) => {
+      const row = media.kindAndFile(mediaId);
+      if (row?.kind !== 'audio' || row.missing) return false;
+      try {
+        const root = realpathSync.native(mediaDir),
+          file = realpathSync.native(join(root, row.path));
+        return file === path && isInside(root, file);
+      } catch {
+        return false;
+      }
+    },
     ffmpegPath: () => saveFfmpeg(),
     readInfo: async (file) => {
       const ffmpeg = saveFfmpeg();
       return ffmpeg ? readInfo(ffmpeg, file) : { durationMs: null, video: null, audio: null };
     },
-    pickDest: async (defaultName) => {
+    pickDest: async (defaultName, kind) => {
       if (!operatorWindow) return null;
-      const last = settings.get('trim.folder');
+      const folderSetting = kind === 'audio' ? 'trim.audioFolder' : 'trim.folder';
+      const last = settings.get(folderSetting);
       const folder =
-        typeof last === 'string' && isAbsolute(last) ? last : (testDownloadsDir ?? app.getPath('videos'));
+        typeof last === 'string' && isAbsolute(last)
+          ? last
+          : (testDownloadsDir ?? app.getPath(kind === 'audio' ? 'music' : 'videos'));
       const picked = await dialog.showSaveDialog(operatorWindow, {
-        title: 'Save as MP4',
+        title: kind === 'audio' ? 'Save as M4A' : 'Save as MP4',
         defaultPath: join(folder, defaultName),
         buttonLabel: 'Save',
-        filters: [{ name: 'MP4 video', extensions: ['mp4'] }],
+        filters:
+          kind === 'audio'
+            ? [{ name: 'M4A audio', extensions: ['m4a'] }]
+            : [{ name: 'MP4 video', extensions: ['mp4'] }],
       });
       if (picked.canceled || !picked.filePath) return null;
-      const path = picked.filePath.toLowerCase().endsWith('.mp4')
+      const extension = kind === 'audio' ? '.m4a' : '.mp4';
+      const path = picked.filePath.toLowerCase().endsWith(extension)
         ? picked.filePath
-        : `${picked.filePath}.mp4`;
-      settings.set('trim.folder', dirname(path));
+        : `${picked.filePath}${extension}`;
+      settings.set(folderSetting, dirname(path));
       return path;
     },
     saveCopy: (source, dest, info, copy) => conversions.saveCopy(source, dest, info, copy),
@@ -6226,15 +6356,29 @@ function start(): void {
       const ffmpeg = saveFfmpeg();
       return ffmpeg ? frameAtOrBefore(ffmpeg, file, atMs) : Promise.resolve(null);
     },
-    isLive: (itemId, mediaId) => rowVideoLive(engine.current, itemId, mediaId),
+    // Trusted session repoints add holds only for legacy sounds without a known source row.
+    isLive: (itemId, mediaId) =>
+      rowVideoLive(engine.current, itemId, mediaId) ||
+      rowAudioLive(
+        engine.current,
+        itemId,
+        mediaId,
+        (playing, current) => resolveMediaRepoint(libraryDb, playing) === current,
+      ),
     // A cut is made, checked and carried on while nothing plays (alpha.22); the unused cuts' sweep still waits until
     // nothing is up (trimCleanupQuiet).
     quiet: () => !quitStarted && saveIdle(),
     waits: saveWaits,
     hash: (file, signal) => hashOffMain(file, signal),
     kept: trimRecords.kept,
-    spaceProblem: (file, durationMs, lengthMs) =>
-      conversions.trimSpaceProblem(file, dirname(file), durationMs, lengthMs),
+    spaceProblem: (file, durationMs, lengthMs, kind) =>
+      conversions.trimSpaceProblem(
+        file,
+        dirname(file),
+        durationMs,
+        lengthMs,
+        kind === 'audio' ? audioTrimEstimatedBytes(lengthMs) : undefined,
+      ),
     copies: trimRecords.copies,
     saveNow: () => {
       trimRecords.saveNow();
@@ -6277,7 +6421,9 @@ function start(): void {
   const trimCleanup = new TrimCleanup(
     trimCleanupQuiet,
     async (signal) => {
-      const gone = await mediaRemoval.trashUnusedTrims(mediaDir, trashCut, trimCleanupQuiet, signal);
+      const gone = await mediaRemoval.trashUnusedTrims(mediaDir, trashCut, trimCleanupQuiet, signal, () =>
+        playlistTrims.heldMedia(),
+      );
       // A cut's file that a quit left in Media during its move goes now (FT-8), named in the same notice.
       gone.push(
         ...(await mediaRemoval.trashLeftTrims(mediaDir, trashCut, trimCleanupQuiet, signal, {
@@ -6354,6 +6500,13 @@ function start(): void {
       ? playlistTrims.stop(item.data, video.data)
       : noTrim;
   });
+  handle(IPC.media.undoRowTrim, (e, itemId, undoId) => {
+    const item = idSchema.safeParse(itemId),
+      token = idSchema.safeParse(undoId);
+    return fromOperator(e) && item.success && token.success
+      ? playlistTrims.undo(token.data, item.data)
+      : noTrim;
+  });
   handle(IPC.media.preparingTrims, (e) => (fromOperator(e) ? playlistTrims.list() : []));
   handle(IPC.media.trimStatuses, (e) => (fromOperator(e) ? playlistTrims.statuses() : {}));
   // Export… (alpha.22, the owner's "export button as well to download"): a finished video in Media (a row's trimmed
@@ -6371,10 +6524,25 @@ function start(): void {
             ? { path: join(mediaDir, row.path), name: named.name }
             : null;
         },
-        pickDest: async (name) => {
+        media: (mediaId) => {
+          const row = media.kindAndFile(mediaId),
+            named = media.kindAndName(mediaId);
+          if (!row || !named || (row.kind !== 'audio' && row.kind !== 'video') || row.missing || !row.path)
+            return null;
+          if (row.kind === 'video')
+            return { kind: row.kind, path: join(mediaDir, row.path), name: named.name };
+          try {
+            const root = realpathSync.native(mediaDir),
+              file = realpathSync.native(join(root, row.path));
+            return isInside(root, file) ? { kind: row.kind, path: file, name: named.name } : null;
+          } catch {
+            return null;
+          }
+        },
+        pickDest: async (name, kind) => {
           if (!operatorWindow || operatorWindow.isDestroyed()) return null;
           const picked = await dialog.showSaveDialog(operatorWindow, {
-            title: 'Export video',
+            title: kind === 'audio' ? 'Export audio' : 'Export video',
             defaultPath: join(testDownloadsDir ?? app.getPath('downloads'), name),
             buttonLabel: 'Export',
           });
@@ -6493,6 +6661,38 @@ function start(): void {
     }),
   );
   handle(IPC.engine.snapshot, () => engine.snapshot());
+  toolWindows = new OperatorToolWindows({
+    workArea: () =>
+      (operatorWindow && !operatorWindow.isDestroyed()
+        ? electronScreen.getDisplayMatching(operatorWindow.getBounds())
+        : electronScreen.getPrimaryDisplay()
+      ).workArea,
+    background: () => appearance.background(),
+    track: (win) => appearance.track(win),
+  });
+  stops.add('Messages and Timers windows', () => toolWindows?.close());
+  handle(IPC.tools.open, (event, kind) => {
+    if (!fromOperator(event) || !isToolWindowKind(kind))
+      return { ok: false as const, message: 'This window cannot open that tool.' };
+    toolWindows?.open(kind);
+    return { ok: true as const };
+  });
+  handle(IPC.tools.calendar, (event) => {
+    if (!toolWindows?.isPage(event.sender, 'timers') || !pageAlive(operatorWindow)) return false;
+    sendToPage(operatorWindow, IPC.tools.openCalendar, null);
+    if (operatorWindow.isMinimized()) operatorWindow.restore();
+    operatorWindow.show();
+    operatorWindow.focus();
+    return true;
+  });
+  handle(IPC.tools.command, (event, command, seen) =>
+    runEngineCommand(
+      engine,
+      command,
+      toolWindows?.allows(event.sender, command) ?? false,
+      controllersHaveActions() ? (seen ?? null) : undefined,
+    ),
+  );
   let controllersHaveActions = () => false;
   handle(IPC.engine.command, (event, command, seen) =>
     runEngineCommand(
@@ -6978,7 +7178,8 @@ function start(): void {
     message: 'A message needs a name and some words (up to 300).',
   };
   const messageChange = (e: IpcMainInvokeEvent, run: () => MessageResult): MessageResult => {
-    if (!fromOperator(e)) return { ok: false, message: 'Only the operator window can change messages.' };
+    if (!fromOperator(e) && !toolWindows?.isPage(e.sender, 'messages'))
+      return { ok: false, message: 'Only the operator window or Messages window can change messages.' };
     const result = run();
     if (result.ok) listChanged('messages');
     return result;
@@ -8712,7 +8913,11 @@ function start(): void {
 
   // Timers: made and edited here, started and paused through the engine.
   const timerChange = (e: IpcMainInvokeEvent, run: () => TimerResult): TimerResult => {
-    if (!fromOperator(e) && !(slideEditor?.isPage(e.sender) ?? false))
+    if (
+      !fromOperator(e) &&
+      !toolWindows?.isPage(e.sender, 'timers') &&
+      !(slideEditor?.isPage(e.sender) ?? false)
+    )
       return { ok: false, message: 'Only the operator window can change timers.' };
     const result = run();
     if (result.ok) engine.setTimers(timers.list());
@@ -8767,7 +8972,9 @@ function start(): void {
     return shown.ok ? { ok: true, id } : { ok: false, message: shown.message };
   };
   handle(IPC.timers.startCountdown, (e, time) =>
-    fromOperator(e) ? startCountdown(time) : { ok: false, message: 'Only the operator window can do that.' },
+    fromOperator(e) || toolWindows?.isPage(e.sender, 'timers')
+      ? startCountdown(time)
+      : { ok: false, message: 'Only the operator window or Timers window can do that.' },
   );
   const playlistsChanged = () => {
     // A live item's order may have changed, and what comes next may be different.
@@ -9231,32 +9438,8 @@ function start(): void {
   handle(IPC.library.listImportRuns, () => importRepo.listRuns());
   handle(IPC.library.pickImportPaths, async (e, kind) => {
     if (!fromOperator(e) || !operatorWindow) return [];
-    const folder = kind === 'folder';
-    // Sounds only: the Audio panel's Import (Session 44).
-    const sounds = kind === 'sounds';
-    const picked = await dialog.showOpenDialog(operatorWindow, {
-      title: folder ? 'Import a folder' : sounds ? 'Import sounds' : 'Import files',
-      buttonLabel: 'Import',
-      properties: folder ? ['openDirectory'] : ['openFile', 'multiSelections'],
-      ...(folder
-        ? {}
-        : {
-            filters: [
-              sounds
-                ? { name: 'Sounds (MP3, M4A, WAV and more)', extensions: SOUND_EXTENSIONS }
-                : mode === 'simple'
-                  ? {
-                      name: 'Sounds, videos, pictures, PDFs and PowerPoint or Keynote decks',
-                      extensions: SIMPLE_IMPORT_EXTENSIONS,
-                    }
-                  : {
-                      name: 'Presentations, PDFs, PowerPoint, Keynote, pictures, videos, sounds and lyrics (text or Word)',
-                      extensions: IMPORTABLE_EXTENSIONS,
-                    },
-              { name: 'All files', extensions: ['*'] },
-            ],
-          }),
-    });
+    // Add files…, a folder, the Audio panel's sounds (Session 44) or Add a video…'s videos (8 Dec 2026, item 6).
+    const picked = await dialog.showOpenDialog(operatorWindow, importPickerOptions(kind, mode));
     return picked.canceled ? [] : picked.filePaths;
   });
   handle(IPC.library.relinkMedia, async (e, ids) => {
@@ -9966,6 +10149,20 @@ function start(): void {
     preview: isStagePreview(e.sender.id),
     screen: screenPage(e),
   });
+  const cameraOwners = new CameraReceiverOwners({
+    service: cameras,
+    allowed: (e) =>
+      liveAnswer('list', livePage(e)) === 'yes' &&
+      !accessShut() &&
+      refusedLater(IPC.wirelessCameras.attach, e) === null,
+    status: (contents, status) => contents.send(IPC.wirelessCameras.changed, status),
+    receiver: (contents, event) => contents.send(IPC.wirelessCameras.receiver, event),
+  });
+  revokeCameraSetup = registerCameraIpc({
+    service: cameras,
+    owners: cameraOwners,
+    operator: (e) => fromOperator(e) && mode === 'pro',
+  });
   // ---- video inputs (Session 50) ----------------------------------------------------------
   // Naming them: the operator window, Pro Mode (Simple Mode locks these channels).
   const notOperatorInputs = {
@@ -10315,6 +10512,15 @@ function start(): void {
     return { ok: true as const, pins: quickPins };
   };
   quickBarNow = { view: () => quickPins, set: setQuickPins };
+  handle(IPC.tools.pinMessage, (event, templateId, on) => {
+    if (!toolWindows?.isPage(event.sender, 'messages') || simpleNow())
+      return { ok: false as const, message: 'Only the Messages window in Pro Mode can pin messages here.' };
+    const id = idSchema.safeParse(templateId);
+    if (!id.success || typeof on !== 'boolean')
+      return { ok: false as const, message: 'That message cannot be pinned.' };
+    const result = messagePinChange(quickPins, id.data, messageTemplates.get(id.data), on);
+    return result.ok ? setQuickPins(result.pins) : result;
+  });
   handle(IPC.quickBar.view, () => quickPins);
   handle(IPC.quickBar.set, (e, pins) => {
     if (!fromOperator(e))
@@ -10906,10 +11112,32 @@ function start(): void {
             height,
             scaleFactor,
           });
-          return {
-            picture,
-            thumb: `data:image/jpeg;base64,${blanked.resize({ width: 320, quality: 'good' }).toJPEG(70).toString('base64')}`,
-          };
+          // Its private boxes blanked again in its own pixels, out to whole JPEG blocks, so each comes back exactly grey
+          // (private-parts.ts JPEG_BLOCK; rc1 run 48043492249, wifi-qr.spec.ts:361). Encoded from those pixels alone.
+          const resized = blanked.resize({ width: 320, quality: 'good' });
+          let small = resized;
+          for (const smallScale of [...resized.getScaleFactors(), 1]) {
+            const size = resized.getSize(smallScale);
+            const bitmap = resized.toBitmap({ scaleFactor: smallScale });
+            if (size.width > 0 && size.height > 0 && bitmap.length === size.width * size.height * 4) {
+              const again = blankPrivatePartsInBlocks(
+                {
+                  width: size.width,
+                  height: size.height,
+                  pixels: new Uint8Array(bitmap.buffer, bitmap.byteOffset, bitmap.length),
+                  order: capturedPixelOrder(),
+                },
+                held.parts,
+              );
+              small = nativeImage.createFromBitmap(Buffer.from(again.pixels), {
+                width: size.width,
+                height: size.height,
+                scaleFactor: smallScale,
+              });
+              break;
+            }
+          }
+          return { picture, thumb: `data:image/jpeg;base64,${small.toJPEG(70).toString('base64')}` };
         }
       }
       return null;

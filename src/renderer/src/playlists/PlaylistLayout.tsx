@@ -1,0 +1,120 @@
+import { useCallback, useState, type CSSProperties } from 'react';
+import type { Icon } from '../ui/icons';
+import { LayoutGrid, LayoutList, List } from '../ui/icons';
+import type { MenuEntry } from '../ui/Menu';
+import { MenuButton } from '../ui/Menu';
+import { readPersisted, usePersistentState, writePersisted } from '../ui/persist';
+
+export const PLAYLIST_LAYOUTS = ['list', 'grid', 'cards'] as const;
+export type PlaylistLayout = (typeof PLAYLIST_LAYOUTS)[number];
+export const isPlaylistLayout = (value: unknown): value is PlaylistLayout =>
+  PLAYLIST_LAYOUTS.some((layout) => layout === value);
+export const isPlaylistPreviewWidth = (value: unknown): value is number =>
+  typeof value === 'number' && Number.isInteger(value) && value >= 160 && value <= 320;
+
+/** Display preferences only: never edits a playlist, its marks or the live engine. */
+export function usePlaylistLayout(key: string) {
+  const storedKey = `playlist.layout.${key}`;
+  const [selection, setSelection] = useState(() => ({
+    key: storedKey,
+    layout: readPersisted<PlaylistLayout>(storedKey, 'list', isPlaylistLayout),
+  }));
+  let layout = selection.layout;
+  // The same OpenPlaylist stays mounted on a direct playlist switch. Read its own preference
+  // before rendering children, without writing a value inherited from the previous playlist.
+  if (selection.key !== storedKey) {
+    layout = readPersisted<PlaylistLayout>(storedKey, 'list', isPlaylistLayout);
+    setSelection({ key: storedKey, layout });
+  }
+  const setLayout = useCallback(
+    (layout: PlaylistLayout) => {
+      setSelection({ key: storedKey, layout });
+      writePersisted(storedKey, layout);
+    },
+    [storedKey],
+  );
+  const [width, setWidth] = usePersistentState('playlist.previewWidth', 208, isPlaylistPreviewWidth);
+  const style = { '--playlist-preview-width': `${width}px` } as CSSProperties;
+  return { layout, setLayout, width, setWidth, style };
+}
+
+/** Each view's name, as its menu choice says it and the button's name and tooltip do. */
+const LAYOUT_NAMES: Record<PlaylistLayout, string> = {
+  list: 'List',
+  grid: 'Thumbnail grid',
+  cards: 'Large preview cards',
+};
+/** The button shows the view in use. */
+const LAYOUT_ICONS: Record<PlaylistLayout, Icon> = { list: List, grid: LayoutGrid, cards: LayoutList };
+
+/**
+ * The preview sizes offered for the grid and the cards (J1, 8 Dec 2026: a menu has no room for the earlier slider), the
+ * default (208) among them. A size stored by the earlier slider between two of them (any whole 160–320) is kept as it
+ * is; no size is ticked for it until another is chosen.
+ */
+export const PLAYLIST_PREVIEW_SIZES = [
+  { width: 160, name: 'Small' },
+  { width: 208, name: 'Medium' },
+  { width: 256, name: 'Large' },
+  { width: 320, name: 'Extra large' },
+] as const;
+
+type PlaylistView = Pick<ReturnType<typeof usePlaylistLayout>, 'layout' | 'setLayout' | 'width' | 'setWidth'>;
+
+/**
+ * The View button's name and tooltip: it shows its icon alone, so it begins with its name (the header's rule, uitop's
+ * for the top bar), then says the view in use and, in the grid and cards, the preview size.
+ */
+export function playlistViewTitle(layout: PlaylistLayout, width: number): string {
+  const name = `View: ${LAYOUT_NAMES[layout]}`;
+  if (layout === 'list') return name;
+  const size = PLAYLIST_PREVIEW_SIZES.find((s) => s.width === width);
+  return size ? `${name}, ${size.name.toLowerCase()} previews` : name;
+}
+
+/**
+ * The View menu: the three views, then (in the grid and cards, after a line) the preview sizes, each a radio choice
+ * ticked when it is the one in use.
+ */
+export function playlistViewEntries(view: PlaylistView): MenuEntry[] {
+  return [
+    ...PLAYLIST_LAYOUTS.map((layout) => ({
+      label: LAYOUT_NAMES[layout],
+      checked: view.layout === layout,
+      radio: true as const,
+      onSelect: () => {
+        view.setLayout(layout);
+      },
+    })),
+    ...(view.layout === 'list'
+      ? []
+      : PLAYLIST_PREVIEW_SIZES.map((size, index) => ({
+          label: `Preview size: ${size.name}`,
+          checked: view.width === size.width,
+          radio: true as const,
+          separatorBefore: index === 0,
+          onSelect: () => {
+            view.setWidth(size.width);
+          },
+        }))),
+  ];
+}
+
+/**
+ * View, in the open playlist's header and a presentation's slides' heading: one icon button, as wide as the header's
+ * others (J1, the owner's "Compact icons, same row", 8 Dec 2026: the earlier "View" list and Preview size slider, 205 px
+ * and more, had put both rows on two at CI's 1024 × 645). Its menu holds the views and sizes; its name and tooltip say
+ * the view in use; the arrow keys, Enter and Esc work it as every menu's (ui/Menu.tsx).
+ */
+export function PlaylistLayoutPicker({ view }: { view: ReturnType<typeof usePlaylistLayout> }) {
+  return (
+    <MenuButton
+      label="View"
+      title={playlistViewTitle(view.layout, view.width)}
+      icon={LAYOUT_ICONS[view.layout]}
+      testId="playlist-view"
+      className="shrink-0"
+      entries={playlistViewEntries(view)}
+    />
+  );
+}

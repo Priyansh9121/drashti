@@ -64,6 +64,8 @@ export interface ImportServiceDeps {
   onMarked?(mediaIds: string[]): void;
   /** Files an automatic import gave points to. Live playback keeps its current points. */
   onAutoMarked?(mediaIds: string[]): void;
+  /** Committed recoveries from a successfully finished worker after its library connection closed. */
+  onRecovered?(mediaIds: readonly string[]): void;
   /**
    * After every run, with its summary when it finished. `names`: the presentations its end may have changed (F6,
    * alpha.27, finishNames): none (`[]`) when its writes were each named as they came, else left out (any may have).
@@ -354,7 +356,12 @@ export class ImportService {
     this.active = active;
     this.deps.running?.(true);
     let settled = false;
-    const settle = (result: ImportResult, run: ImportRunSummary | null, shownChanged?: boolean) => {
+    const settle = (
+      result: ImportResult,
+      run: ImportRunSummary | null,
+      shownChanged?: boolean,
+      recoveredMediaIds?: readonly string[],
+    ) => {
       if (settled || this.stopped) return;
       settled = true;
       this.deps.running?.(false);
@@ -368,6 +375,7 @@ export class ImportService {
       // The result is the worker's last message (it has closed the library by then): stop it.
       worker.kill();
       job.resolve(result);
+      if (run && recoveredMediaIds?.length) this.deps.onRecovered?.(recoveredMediaIds);
       this.deps.onFinished(run, finishNames({ job: job.job, finished: run !== null, shownChanged }));
       this.next();
     };
@@ -435,6 +443,7 @@ export class ImportService {
             });
           break;
         case 'finished':
+          if (m.run.id !== job.runId) break;
           this.deps.log(
             'info',
             `Import ${job.runId} ${m.run.status}: ${JSON.stringify(m.run.totals)}${m.timings ? `; ms ${JSON.stringify(m.timings)}` : ''}`,
@@ -443,6 +452,7 @@ export class ImportService {
             { ok: true, run: m.run, ...(m.timings ? { timings: m.timings } : {}) },
             m.run,
             m.shownChanged,
+            m.recoveredMediaIds,
           );
           break;
         case 'log':

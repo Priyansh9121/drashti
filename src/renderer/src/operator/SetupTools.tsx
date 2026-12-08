@@ -5,8 +5,11 @@ import { Button } from '../ui/Button';
 import { LIVE_SECTION, Panel } from '../ui/Panel';
 import { openQrSlide } from '../library/QrSlideDialog';
 import { openAddInput } from '../video-inputs/video-inputs-store';
-import { openPipDialog } from './pip-store';
+import { openPipDialog, usePipOn } from './pip-store';
+import { PipSectionNow } from './PipLive';
+import { openReady } from './ready-store';
 import { PipSectionPreview } from './PipPreview';
+import { Badge } from '../ui/Badge';
 import { openStudio } from '../lower-thirds/lower-thirds-store';
 import { openMidiDialog } from '../midi/MidiTool';
 import { openOsc } from '../osc/osc-store';
@@ -43,7 +46,9 @@ const WORDS = Object.fromEntries(SETUP_TOOLS.map((t) => [t.id, t])) as Record<Se
 
 /** What an item of the Tools menu opens: a setup tool's window as its button does, or another tool's. */
 export function openTool(item: ToolsMenuItem): void {
-  if (item === 'lower-thirds-studio') void openStudio(null);
+  // Ready? (alpha.27, item 10): its window, checking at once, as its top-bar button did until then.
+  if (item === 'ready') openReady();
+  else if (item === 'lower-thirds-studio') void openStudio(null);
   else if (item === 'midi') openMidiDialog();
   else if (item === 'osc') openOsc();
   else TOOL_PARTS[item].open();
@@ -140,9 +145,12 @@ export function VideoInputsSection() {
 
 /**
  * Picture in Picture: something small in a corner of the screens; under its button, a preview of where the next box
- * goes and how it looks, over what the screens show now, or of the box up now (QA24-PIPPREVIEW-1).
+ * goes and how it looks, over what the screens show now, or of the box up now (QA24-PIPPREVIEW-1). While a box is up
+ * (the owner's review, 8 Dec 2026, item 4), its heading says On, folded or not, and its first line names the box
+ * with Take off Picture in Picture (PipLive.tsx PipSectionNow).
  */
 export function PictureInPictureSection() {
+  const on = usePipOn();
   return (
     <Panel
       {...LIVE_SECTION}
@@ -150,9 +158,17 @@ export function PictureInPictureSection() {
       title="Picture in Picture"
       icon={PictureInPicture2}
       remember="picture-in-picture"
+      badge={
+        on ? (
+          <Badge tone="live" data-testid="pip-on-badge">
+            On
+          </Badge>
+        ) : undefined
+      }
       bodyClassName="space-y-2 px-3 pb-3"
       data-testid="section-picture-in-picture"
     >
+      <PipSectionNow />
       <SetupToolLine id="picture-in-picture" />
       <PipSectionPreview />
     </Panel>

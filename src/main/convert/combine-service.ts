@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto';
+import { availableParallelism } from 'node:os';
 import { existsSync, mkdirSync, rmSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import {
@@ -11,6 +12,7 @@ import {
 import type { DetailsRow } from '../media/media-details';
 import {
   combinedName,
+  combineEncoderThreads,
   combineJoins,
   combinePlan,
   type CombineChoice,
@@ -296,6 +298,7 @@ export class CombineVideos {
               })),
             ],
             choice,
+            combineEncoderThreads(availableParallelism()),
           );
           options.lengthMs = Math.max(knownMs, made.plan.lengthMs);
         } catch (error) {

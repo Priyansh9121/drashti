@@ -2,7 +2,6 @@ import {
   createWriteStream,
   existsSync,
   mkdirSync,
-  readFileSync,
   renameSync,
   rmSync,
   statSync,
@@ -15,6 +14,7 @@ import { formatBytes } from '../../shared/format';
 import { MEDIA_ID_PATTERN } from '../../shared/media';
 import { MEDIA_EXT_PATTERN, type MediaWant, type NodeMediaStatus } from '../../shared/nodes';
 import { diskFreeBytes, sha256File } from '../import/media-store';
+import { readJsonText } from '../state-file';
 
 /*
  * A node's copies of Main's media (Session 13): files by their content hash
@@ -58,10 +58,29 @@ interface FileEntry {
   wantedAt: number;
 }
 
+interface IdEntry {
+  sha256: string;
+  ext: string;
+  bytes: number;
+}
+
 interface IndexFile {
   files: Map<string, FileEntry>;
-  ids: Map<string, { sha256: string; ext: string; bytes: number }>;
+  ids: Map<string, IdEntry>;
 }
+
+/** An index entry in the form load() uses at once (its name and size): anything else (null) is left out. */
+const isFileEntry = (v: unknown): v is FileEntry =>
+  typeof v === 'object' &&
+  v !== null &&
+  'ext' in v &&
+  typeof v.ext === 'string' &&
+  'bytes' in v &&
+  typeof v.bytes === 'number';
+
+/** A media item's entry naming its copy's hash, as the lookups use it: anything else (null) is left out. */
+const isIdEntry = (v: unknown): v is IdEntry =>
+  typeof v === 'object' && v !== null && 'sha256' in v && typeof v.sha256 === 'string';
 
 const GiB = 1024 * 1024 * 1024;
 const KEEP_DAYS_MS = 30 * 24 * 3600 * 1000;
@@ -117,13 +136,17 @@ export class MediaCache {
 
   private load(): void {
     try {
-      const raw = JSON.parse(readFileSync(this.indexFile, 'utf8')) as {
-        files?: Record<string, FileEntry>;
-        ids?: Record<string, { sha256: string; ext: string; bytes: number }>;
+      // Read to a bound, and each entry's form checked before it is used (sec27c SHOULD-6): a damaged or foreign
+      // index (a null entry) is not a crash at the start; what is not an entry is left out, as a missing copy is.
+      const raw = JSON.parse(readJsonText(this.indexFile)) as {
+        files?: Record<string, unknown>;
+        ids?: Record<string, unknown>;
       };
       this.index = {
-        files: new Map(Object.entries(raw.files ?? {})),
-        ids: new Map(Object.entries(raw.ids ?? {})),
+        files: new Map(
+          Object.entries(raw.files ?? {}).filter((e): e is [string, FileEntry] => isFileEntry(e[1])),
+        ),
+        ids: new Map(Object.entries(raw.ids ?? {}).filter((e): e is [string, IdEntry] => isIdEntry(e[1]))),
       };
     } catch {
       this.index = { files: new Map(), ids: new Map() };

@@ -38,12 +38,59 @@ export async function expectProToolInventory(page: Page): Promise<void> {
   await expect(rail.locator('button[tabindex="0"]')).toHaveCount(1);
 }
 
+/** These owner-requested tools own native windows; the other nine still own one dock body. */
+export function opensToolWindow(id: ExpectedLiveTool): id is 'messages' | 'timers' {
+  return id === 'messages' || id === 'timers';
+}
+
+function matchingToolPages(page: Page, kind: 'messages' | 'timers'): Page[] {
+  return page
+    .context()
+    .pages()
+    .filter((candidate) => {
+      if (candidate.isClosed()) return false;
+      try {
+        const url = new URL(candidate.url());
+        return url.pathname.endsWith('/tools.html') && url.searchParams.get('tool') === kind;
+      } catch {
+        return false;
+      }
+    });
+}
+
 /** Select a real tool and require every original positive body, not just its rail button. */
-export async function selectLiveTool(page: Page, id: ExpectedLiveTool): Promise<void> {
+export async function selectLiveTool(page: Page, id: ExpectedLiveTool): Promise<Page> {
   const tool = EXPECTED_LIVE_TOOLS.find((item) => item.id === id);
   if (!tool) throw new Error(`Unknown tool: ${id}`);
   const trigger = page.getByTestId(`tool-rail-${id}`);
   await expect(trigger).toBeVisible();
+  if (opensToolWindow(id)) {
+    await trigger.click();
+    await expect.poll(() => matchingToolPages(page, id).length).toBe(1);
+    const toolPage = matchingToolPages(page, id)[0];
+    if (!toolPage) throw new Error(`Missing native ${id} window`);
+    await expect(
+      toolPage.getByRole('main', { name: id === 'messages' ? 'Messages window' : 'Timers window' }),
+    ).toBeVisible();
+    await expect(trigger).toHaveAttribute('aria-expanded', 'false');
+    await expect(page.locator('[data-tool-body]')).toHaveCount(0);
+    await expect(page.locator('[data-tool-slot]:not([hidden])')).toHaveCount(0);
+    const panel = toolPage.getByTestId(id);
+    await expect(panel).toBeVisible();
+    for (const target of tool.body) await expect(panel.getByTestId(target)).toBeVisible();
+    const simple = (await page.getByTestId('simple-mode').count()) === 1;
+    if (id === 'messages') {
+      const create = panel.getByRole('button', { name: 'New message', exact: true });
+      if (simple) {
+        await expect(create).toHaveCount(0);
+        await expect(panel.getByText('Loading the messages…', { exact: true })).toHaveCount(0);
+        const rows = panel.locator('ul > li');
+        if ((await rows.count()) > 0) await expect(rows.first()).toBeVisible();
+        else await expect(panel.getByText('Messages are made in Pro Mode.', { exact: true })).toBeVisible();
+      } else await expect(create).toBeVisible();
+    }
+    return toolPage;
+  }
   if ((await trigger.getAttribute('aria-expanded')) !== 'true') await trigger.click();
   await expect(trigger).toHaveAttribute('aria-expanded', 'true');
   const slot = page.getByTestId(`tool-slot-${id}`);
@@ -56,16 +103,6 @@ export async function selectLiveTool(page: Page, id: ExpectedLiveTool): Promise<
   for (const target of tool.body) {
     if (simple && id === 'video-inputs' && target === 'add-video-input') continue;
     await expect(slot.getByTestId(target)).toBeVisible();
-  }
-  if (id === 'messages') {
-    const create = slot.getByRole('button', { name: 'New message', exact: true });
-    if (simple) {
-      await expect(create).toHaveCount(0);
-      await expect(slot.getByText('Loading the messages…', { exact: true })).toHaveCount(0);
-      const rows = slot.locator('[data-tool-body="messages"] > ul > li');
-      if ((await rows.count()) > 0) await expect(rows.first()).toBeVisible();
-      else await expect(slot.getByText('Messages are made in Pro Mode.', { exact: true })).toBeVisible();
-    } else await expect(create).toBeVisible();
   }
   if (simple && id === 'video-inputs') {
     await expect(slot.getByTestId('add-video-input')).toHaveCount(0);
@@ -86,17 +123,18 @@ export async function selectLiveTool(page: Page, id: ExpectedLiveTool): Promise<
       ),
     )
     .toBe(0);
+  return page;
 }
 
 /** Every assertion belongs inside this callback, so no all-open check can silently measure only the last tool. */
 export async function visitEachLiveTool(
   page: Page,
-  check: (tool: (typeof EXPECTED_LIVE_TOOLS)[number]) => Promise<void>,
+  check: (tool: (typeof EXPECTED_LIVE_TOOLS)[number], toolPage: Page) => Promise<void>,
 ): Promise<void> {
   await expectProToolInventory(page);
   for (const tool of EXPECTED_LIVE_TOOLS) {
-    await selectLiveTool(page, tool.id);
-    await check(tool);
+    const toolPage = await selectLiveTool(page, tool.id);
+    await check(tool, toolPage);
   }
 }
 
@@ -572,8 +610,8 @@ const tree = <div data-legacy-columns-slot="" style={{position:'absolute',displa
   top:inset.top-borders.top, right:inset.right-borders.right, bottom:inset.bottom-borders.bottom, left:inset.left-borders.left}}>
   <Columns left={<div className="flex min-h-0 flex-1"/>} middle={<main className="flex min-h-0 flex-1"/>}
     right={<LiveColumn still={<>
-      <LivePreview/><NextBack platform={platform} run={run}/>
-      <PlayingBars className="px-3 pt-2" under={<><VideoCueStrip/><LiveZoomControls/></>}/>
+      <LivePreview/><NextBack platform={platform} run={run} tools={<LiveZoomControls/>}/>
+      <PlayingBars className="px-3 pt-2" under={<VideoCueStrip/>}/>
       <LiveLines/><ResumeOffers/><MarkerJumps/><InputOnAudience/>
       <div className="mt-3 border-t border-line"><SoundLevels/></div>
     </>} rest={<div className="divide-y divide-line">

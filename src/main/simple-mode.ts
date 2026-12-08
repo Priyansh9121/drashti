@@ -329,6 +329,14 @@ export const SIMPLE_MODE_LOCKED: readonly InvokeChannel[] = [
   IPC.videoInputs.add,
   IPC.videoInputs.update,
   IPC.videoInputs.remove,
+  IPC.wirelessCameras.readConfig,
+  IPC.wirelessCameras.configure,
+  IPC.wirelessCameras.setOn,
+  IPC.wirelessCameras.forget,
+  IPC.wirelessCameras.create,
+  IPC.wirelessCameras.pair,
+  IPC.wirelessCameras.cancelPairing,
+  IPC.wirelessCameras.disconnect,
   // The chosen one (Session 55), as the Stage screen panel chooses it.
   IPC.videoInputs.choose,
   IPC.pip.savePlace,
@@ -466,6 +474,7 @@ const SESSION_56_BOUNDED: readonly [InvokeChannel, SimpleBound][] = [
   [IPC.media.applyRowTrim, ([itemId], scope) => aPlaylistsItem(scope, itemId)],
   [IPC.media.resetRowTrim, ([itemId], scope) => aPlaylistsItem(scope, itemId)],
   [IPC.media.stopRowTrim, ([itemId], scope) => aPlaylistsItem(scope, itemId)],
+  [IPC.media.undoRowTrim, ([itemId], scope) => aPlaylistsItem(scope, itemId)],
   [IPC.sound.trimEdges, ([id], scope) => itsFile(scope, id)],
   [IPC.sound.setEven, ([id], scope) => itsFile(scope, id)],
   // When it ends (Session 55, Part 6), in a video row's menu.
@@ -663,6 +672,7 @@ export function simpleModeRefusals(
   answers.set(IPC.events.view, () => ({ available: false, message: words(), addresses: [] }));
   // Nothing copied (alpha.20: the new secret's Copy, whose window Simple Mode never opens).
   answers.set(IPC.events.copySecret, () => false);
+  answers.set(IPC.wirelessCameras.readConfig, () => ({ origin: null, expiresAt: null }));
   // Nothing printed (a singers' sheet, alpha.22): said as Print words… and Save words as PDF… say why not.
   for (const channel of [IPC.library.printWords, IPC.library.saveWordsPdf])
     answers.set(channel, () => ({ ok: false as const, cancelled: false as const, message: words() }));

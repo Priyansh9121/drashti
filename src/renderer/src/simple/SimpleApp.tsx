@@ -1,3 +1,4 @@
+import { openToolWindow } from '../operator/tool-windows';
 import { ChatPopup } from '../chat/ChatPop';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { AppInfo } from '../../../shared/app-info';
@@ -411,10 +412,11 @@ export function SimpleApp({ info }: { info: AppInfo | null }) {
                 />
                 {/* The time bar for what plays (Session 54), under Next and Back: Play while paused (question 14).
                 Under it (`under`) the live zoom's buttons while a picture is up (alpha.24, lead 2's cuestill): under
-                Next, Back and the time bars, as in Pro Mode, so they never move them as they come and go (they were
-                between the picture and Next and Back, 36 px). One wrapped bar's room is kept while bars or zoom
-                controls are up (alpha.25, liverows2), so a first, growing or extra bar never moves + and −. Extra
-                bars scroll within it; no bars and no zoom leave no kept room at rest. */}
+                Next, Back and the time bars, as in Pro Mode until alpha.27, so they never move them as they come and
+                go. One wrapped bar's room is kept while bars or zoom controls are up (alpha.25, liverows2), so a first,
+                growing or extra bar never moves + and −. Simple Mode has no Oops line to hold them (Pro Mode's since
+                alpha.27, item 1): a line of their own above the bars moved a playing sound's Pause 30 px as each
+                picture came and went (rc1 review), so they stay here. No bars and no zoom leave no kept room. */}
                 <PlayingBars className="px-3 pt-2" under={<LiveZoomControls />} />
                 {/* LIVE's own rows and lines (alpha.24, liverows), as in Pro Mode: under Next, Back and the bars. */}
                 <LiveLines />
@@ -433,6 +435,7 @@ export function SimpleApp({ info }: { info: AppInfo | null }) {
             }
             rest={
               <ToolDock
+                openWindow={openToolWindow}
                 mode="simple"
                 renderSlots={(slot) => (
                   <>

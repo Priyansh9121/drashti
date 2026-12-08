@@ -1,3 +1,4 @@
+import { openToolWindow, toolWindow } from './tool-window';
 import type { Page } from '@playwright/test';
 import { expect, test } from '@playwright/test';
 import { mkdtempSync, writeFileSync } from 'node:fs';
@@ -168,8 +169,8 @@ test('a stage screen follows Next with the current and next text, notes, clock a
   await expect(view.getByTestId('stage-message')).toHaveCount(0);
 
   // A running timer shows on the stage too.
-  await openSection(win, 'timers');
-  const timers = win.getByTestId('timers');
+  await openToolWindow(app, win, 'timers');
+  const timers = toolWindow(app, 'timers').getByTestId('timers');
   await timers.getByRole('button', { name: 'New timer' }).click();
   const form = timers.getByTestId('timer-form');
   await form.getByRole('textbox', { name: 'Timer name' }).fill('Placeholder talk');

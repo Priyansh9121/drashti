@@ -12,12 +12,20 @@ The left column holds the playlists, in folders, and under them the wallpapers. 
 
 1. Press **+ New**, then **New playlist**.
 2. Type its name (for example "Placeholder Ravi Sabha") and press Enter.
-3. Click a playlist to open it in the middle.
+3. The new playlist opens in the middle. Click another playlist to switch to it.
 4. Drag a playlist onto a folder to put it there.
 
 ![The operator window: the playlists on the left, one open in the middle](../screenshots/operator-1280x720.png)
 
 In Pro Mode and Simple Mode, dropping files or library rows onto a library folder makes one playlist inside it, named after the folder, and opens it ready to use. Later drops add to that same playlist, leaving out items already in it. Right-click the folder (or press Shift+F10 on it) for **Import files here…** or **Import a folder here…**. Renaming the folder keeps its playlist and gives it the new name. **Undo** takes out only the rows just added; deleting the folder still asks first, and Undo brings it and its playlists back.
+
+Files dropped onto the window or the Library sheet go into the playlist already open. With no playlist open, they use the selected folder; with neither, Drashti asks where to create a playlist or folder. Drop directly onto another playlist or folder to choose it instead.
+
+**Playlist view.**
+
+Click **View**, the small icon beside the open playlist's name, and choose **List**, **Thumbnail grid** or **Large preview cards**. In the grid and cards, the same menu also sets **Preview size**: **Small**, **Medium**, **Large** or **Extra large**. The icon shows the view in use; point at it to see its name. Each playlist remembers its view, including when switching directly between playlists. Folder playlists keep the choice while moving into a subfolder and back.
+
+Changing the view keeps the running order and what is on the screens. A click still puts a row up; drag to move it, and use **Undo** to put the order back. The chosen presentation in the Library has these view choices too.
 
 ## The open playlist
 
@@ -38,7 +46,7 @@ Under the name, the row count and the length of its videos and sounds include th
 
 Press the search button **Find in playlist** to find a row by its name, original file name or a presentation’s words. **Enter** moves to the next match; **Shift+Enter** moves back; **Esc** closes Find. The count says which match is marked. Find scrolls to a match and never chooses a row or puts anything up. **Cmd+F** (Ctrl+F on Windows) still opens the Library’s search.
 
-In Pro Mode, the open playlist’s **⋯** has **Shuffle** and **Repeat all**, both off to begin with. Shuffle draws the order once and keeps it through a restart. Next, Back, **When it ends › Next item**, Next’s picture and **Practise this playlist** follow that order. A presentation’s slides keep their own order. The numbered rows stay in their places: typing a row’s number still puts that row up. Added rows join the end of the draw; removed rows drop out. Repeat all goes from the last row to the first, and Back can go round the other way. Untick Shuffle to follow the numbered order again.
+In Pro Mode, the open playlist’s **⋯** has **Shuffle** and **Repeat all**, both off to begin with. Shuffle draws the order once and keeps it through a restart. Next, Back, **When it ends › Next item**, Next’s picture and **Practise this playlist** follow that order. A presentation’s slides keep their own order. The numbered rows stay in their places: typing a row’s number still puts that row up. Added rows join the end of the draw; removed rows drop out. Repeat all goes from the last row to the first, and Back can go round the other way. Untick Shuffle to follow the numbered order again. **Crossfade…**, in the same menu, blends a video set to **When it ends › Next item** into the next video: type the **Crossfade seconds** (0 to 10; **Off** is 0, as it starts) and press **Save**. The overlap is at most half the shorter video.
 
 ![The open playlist: its rows, a header, and a deck's slides as rows](../screenshots/playlist-cards.png)
 
@@ -52,9 +60,14 @@ In Pro Mode, the open playlist’s **⋯** has **Shuffle** and **Repeat all**, b
 
 1. To add: choose a row in the **Library** and press **Add to playlist**, or drag it onto the playlist.
 2. To bring in new files: press **Add files…** above the playlist (where the middle is narrow, its icon alone: a page with a plus), or drop files on it.
-3. To move a row: drag it, or choose it and press **Alt+↑** or **Alt+↓** (**⌥↑** or **⌥↓** on a Mac).
-4. To take a row out: right-click it, then **Remove from playlist**.
-5. Press **Cmd+Z** (Ctrl+Z) to undo the last change.
+3. To add a video: press **Add a video…** at the end of the playlist. Tick videos **From the Library** and press **Add the video**, or press **Import a new video file…**.
+4. To move a row: drag it, or choose it and press **Alt+↑** or **Alt+↓** (**⌥↑** or **⌥↓** on a Mac).
+5. To take a row out: right-click it, then **Remove from playlist**. In Pro Mode a video's row says **Remove from playlist and Library**: the video leaves the Library too, unless something else uses it.
+6. Press **Cmd+Z** (Ctrl+Z) to undo the last change.
+
+**Add a video…** adds to the playlist open now, after the chosen item, else at the end. A smart playlist takes the video as a row of its own: it is not copied into the folder it follows. Repeat Slides and templates have no **Add a video…**.
+
+A video taken out of the Library this way is only Drashti’s own copy: your file stays where it is, and one **Undo** brings back the row and the video. A video used anywhere else stays in the Library, and the Undo bar says where.
 
 To bring a playlist file in, choose **+ New › Import a Playlist File (M3U)…**. Its local files come through the usual import into a new playlist named after the file, in its file order. A file can name at most 2,000 entries and be at most 1 MB. Anything not taken is listed; web addresses are never fetched. Files that need a playable copy wait for the show to be idle, as with any import. Choose the open playlist’s **⋯ › Export as M3U…** to save a UTF-8 `.m3u8` with the library files’ full paths, row labels and playing lengths; presentations are named in comments. The files stay in Drashti’s library, so the exported list works where those files can be reached.
 
@@ -121,6 +134,8 @@ To bring a playlist file in, choose **+ New › Import a Playlist File (M3U)…*
 4. When it is ready, a notice says it is in **Media**. **Show in Media** (Pro Mode) finds it; **Export…** saves a copy of its file where you choose, Downloads to begin with. **Export…** is in the row's **Trim** too.
 5. **Reset to original** puts the whole video back in that row.
 
+An audio row has the same **Trim** entry, with **Save trimmed audio**. It makes an AAC/M4A copy for just that row, with **Undo**, **Stop**, **Reset to original** and **Export…**. See [Trimming audio](audio.md#trimming-audio).
+
 ![The timeline of a placeholder video, with its start and end](../screenshots/markers-dialog.png)
 
 ## Practise this playlist
@@ -135,6 +150,8 @@ To bring a playlist file in, choose **+ New › Import a Playlist File (M3U)…*
 2. Choose **Practise this playlist**.
 3. Use **Next**, **Back** and the keys as in a sabha.
 4. Press **Stop practising** when done.
+
+Picture in Picture and Lower Thirds work the hall's screens, so they stay off while you practise. **Picture in Picture** (in the top bar or along the bottom) still opens its window to choose what goes in the box and see its preview, but the buttons that put up, place, swap or take off the box are off, with a line saying to end practice first. **Lower Thirds** opens nothing and says the same, and a Lower Thirds studio already open closes as practice begins.
 
 ![The practice show: placeholder slides on this screen only, with its banner](../screenshots/practice-show.png)
 
@@ -164,6 +181,8 @@ To bring a playlist file in, choose **+ New › Import a Playlist File (M3U)…*
 2. Click a wallpaper to use it. Click it again to use none (black).
 3. Right-click it for **Edit wallpaper…** (order, **Seconds each**, **Fade**), **Rename…** and **Delete…**.
 4. **F12** (or **Wallpaper** along the bottom) puts it over whatever is up.
+
+After **Delete…**, a line at the foot of the left column says what went, with **Undo**. It goes by itself after 10 seconds, waiting while the mouse is on it or the keyboard is on its **Undo**; **Cmd+Z** (Ctrl+Z on Windows) still brings the change back after it has gone.
 
 If a wallpaper says **Picture missing**, press **Find…** and choose its folder. A file just deleted from **Media** comes back with the playlist rows and music tracks deleted with it; items removed earlier stay removed.
 

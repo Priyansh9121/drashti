@@ -2,6 +2,8 @@ import { randomUUID } from 'node:crypto';
 import type { StageLayout, StageLayoutDefinition } from '../../shared/stage-layouts';
 import { stageLayoutDefinitionSchema } from '../../shared/stage-layouts';
 import type { Db } from './database';
+import { copyFinder } from '../convert/relink';
+import { resolveMediaRepoint } from '../library/media-repoints';
 
 /*
  * Stage layouts made in Drashti (migration 21): a name, a place in the list,
@@ -29,12 +31,31 @@ function parse(row: Row): StageLayout {
     id: row.id,
     name: row.name,
     background: def.success ? def.data.background : '#000000',
+    ...(def.success && def.data.backgroundMedia ? { backgroundMedia: def.data.backgroundMedia } : {}),
     boxes: def.success ? def.data.boxes : [],
   };
 }
 
 export class StageLayoutRepo {
   constructor(private readonly db: Db) {}
+
+  /** New backgrounds come from playable, listed Media rows, never a file path supplied by a window. */
+  canUseBackground(mediaId: string, kind: 'image' | 'video'): boolean {
+    return (
+      this.db
+        .prepare(
+          `SELECT 1 FROM media WHERE id = ? AND kind = ? AND listed = 1 AND deleted_at IS NULL
+            AND missing = 0 AND path <> '' AND (playable IS NULL OR playable = 1)`,
+        )
+        .get(mediaId, kind) !== undefined
+    );
+  }
+
+  /** Only the service's previously owned ids may use session aliases; a changed kind never becomes its background. */
+  resolveOwnedBackground(mediaId: string, kind: 'image' | 'video'): string {
+    const target = copyFinder(this.db)(resolveMediaRepoint(this.db, mediaId));
+    return this.canUseBackground(target, kind) ? target : mediaId;
+  }
 
   list(): StageLayout[] {
     return (
@@ -105,6 +126,7 @@ export class StageLayoutRepo {
           layout.name,
           JSON.stringify({
             background: layout.background,
+            ...(layout.backgroundMedia ? { backgroundMedia: layout.backgroundMedia } : {}),
             boxes: layout.boxes,
           } satisfies StageLayoutDefinition),
         );

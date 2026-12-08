@@ -866,13 +866,13 @@ describe('Combine videos… from the open playlist (combine27, the owner’s O30
     return result.job;
   };
 
-  it('the request may name its playlist and chosen rows (1 to 100, ids, nothing else); Media’s names none', () => {
+  it('the request may name chosen rows or append from Media (0 to100 ids, nothing else)', () => {
     const request = ask(['source', 'second']);
     expect(combineRequestSchema.safeParse({ ...request, into }).success).toBe(true);
     expect(combineRequestSchema.safeParse(request).success).toBe(true);
+    expect(combineRequestSchema.safeParse({ ...request, into: { ...into, itemIds: [] } }).success).toBe(true);
     const many = Array.from({ length: COMBINE_INTO_MOST + 1 }, (_, i) => `row-${String(i)}`);
     for (const [what, wrong] of [
-      ['no rows', { ...into, itemIds: [] }],
       ['more rows than it names', { ...into, itemIds: many }],
       ['a playlist with no id', { ...into, playlistId: '' }],
       ['a row with no id', { ...into, itemIds: [''] }],

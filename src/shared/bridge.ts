@@ -1,5 +1,6 @@
 import type { CaptionCorrection, CaptionReview } from './caption-coordinator';
 import type { SaveVideoEdit, VideoEditResult, VideoEditSnapshot } from './video-edit';
+import type { WirelessCamerasApi } from './wireless-camera-api';
 
 import type {
   ClipExportRequest,
@@ -69,6 +70,7 @@ import type { EngineMessage, EngineSnapshotMessage } from './engine/protocol';
 import type {
   AutomaticImportNotice,
   ImportOptions,
+  ImportPickKind,
   ImportProgress,
   ImportReport,
   ImportResult,
@@ -690,8 +692,8 @@ export interface DrashtiBridge {
     takeAutomaticImportNotices(): Promise<AutomaticImportNotice[]>;
     listImportRuns(): Promise<ImportRunSummary[]>;
     getImportReport(runId: string): Promise<ImportReport | null>;
-    /** Ask for files or a folder to import (a system dialog); [] when cancelled. */
-    pickImportPaths(kind: 'files' | 'folder' | 'sounds'): Promise<string[]>;
+    /** Ask for files, a folder, sounds or videos to import (a system dialog); [] when cancelled. */
+    pickImportPaths(kind: ImportPickKind): Promise<string[]>;
     /** Ask for a folder and look there for missing media (all, or just these). */
     relinkMedia(mediaIds?: string[]): Promise<ImportResult>;
     /** Choose the order a presentation plays in: an arrangement, or null for every slide (operator window only). */
@@ -840,6 +842,13 @@ export interface DrashtiBridge {
     onChanged(listener: () => void): () => void;
   };
   /** Message templates ("Car {plate} please move"). Showing one goes through the engine. */
+  tools: {
+    pinMessage(templateId: string, on: boolean): Promise<QuickBarResult>;
+    calendar(): Promise<boolean>;
+    onCalendar(listener: () => void): () => void;
+    open(kind: 'messages' | 'timers'): Promise<{ ok: true } | { ok: false; message: string }>;
+    command(command: EngineCommand): Promise<CommandResult>;
+  };
   messages: {
     list(): Promise<MessageTemplate[]>;
     create(template: MessageTemplateFields): Promise<MessageResult>;
@@ -910,6 +919,7 @@ export interface DrashtiBridge {
     applyRowTrim(itemId: string, request: RowTrimRequest): Promise<RowTrimResult>;
     resetRowTrim(itemId: string, mediaId: string): Promise<RowTrimResult>;
     stopRowTrim(itemId: string, mediaId: string): Promise<RowTrimResult>;
+    undoRowTrim(itemId: string, undoId: string): Promise<RowTrimResult>;
     preparingTrims(): Promise<string[]>;
     onPreparingTrims(listener: (itemIds: string[]) => void): () => void;
     /** How each row's cut stands (alpha.22): why it waits, or how far it is. */
@@ -1119,6 +1129,7 @@ export interface DrashtiBridge {
     /** The operator window: the camera names it sees, for a phone naming an input (Session 54). */
     cameras(names: string[]): Promise<null>;
   };
+  wirelessCameras: WirelessCamerasApi;
   /** Picture in picture (Session 50): where a new box goes and how it looks, as the library remembers. */
   pip: {
     place(): Promise<PipPlace>;
@@ -1312,6 +1323,8 @@ export interface DrashtiBridge {
     restore(ids: string[]): Promise<LowerThirdsResult>;
     /** The Lower Thirds studio (Session 55, Part 16): open it (the operator window), on one or a new one. */
     studio(open: StudioOpen): Promise<LowerThirdDone>;
+    /** Close the studio at once (the operator window, as the practice show begins: its Show and Hide work the hall). */
+    closeStudio(): Promise<null>;
     /** Show one as the library has it, or hide the one up (the operator window or the studio). */
     show(id: string): Promise<LowerThirdDone>;
     hide(): Promise<LowerThirdDone>;
@@ -1453,7 +1466,7 @@ export interface DrashtiBridge {
     /** How it draws: late frames and the revision it last painted (every few seconds). */
     report(report: OutputReport): Promise<null>;
     /** On a node: a media file's copy has just landed (load it again if it could not be loaded). */
-    onMediaReady(listener: (mediaId: string) => void): () => void;
+    onMediaReady(listener: (mediaId: string, kind?: 'repair') => void): () => void;
     /** The GPU process stopped and another starts (Sessions 31–36, ROB-5): play again a video that failed. */
     onGpuRestarted(listener: () => void): () => void;
     /** The deck slide's first clip to load ahead for the operator's pointer (C3, Session 58), null for none. */

@@ -20,6 +20,8 @@ test('only the admin has automatic reporting; ordinary operators start with no c
     ),
   ).toBe(false);
   expect(existsSync(join(run.userData, 'automatic-error-reports', 'state.json'))).toBe(false);
+  // Closed (leak8: left running, it stayed until its CI worker ended).
+  await run.app.close();
 });
 
 test('the admin sets up, separately opts in, captures a crash locally and turns off; development never calls Google', async () => {
@@ -108,4 +110,5 @@ test('the admin sets up, separately opts in, captures a crash locally and turns 
     process.emit('uncaughtException', new Error('Placeholder crash after opting out'));
   });
   expect(readFileSync(file, 'utf8')).toBe(disabled);
+  await again.app.close();
 });

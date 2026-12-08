@@ -1,3 +1,4 @@
+import { pinToolMessage } from './tool-windows';
 import { useEffect, useState } from 'react';
 import { CALENDAR_LANG_NAMES, CALENDAR_LANGS } from '../../../shared/calendar';
 import type { MessageItem } from '../../../shared/engine/state';
@@ -192,11 +193,13 @@ function TemplateRow({
   timers,
   shown,
   onEdit,
+  standalone = false,
 }: {
   t: MessageTemplate;
   timers: readonly TimerState[];
   shown: boolean;
   onEdit: () => void;
+  standalone?: boolean;
 }) {
   const [values, setValues] = useState<Record<string, string>>({});
   const [problem, setProblem] = useState<string | null>(null);
@@ -230,7 +233,9 @@ function TemplateRow({
             size="sm"
             label={pinned ? `Unpin “${t.name}” from the quick bar` : `Pin “${t.name}” to the quick bar`}
             data-testid="message-pin"
-            onClick={() => void (pinned ? unpin(pinKey(pin)) : pinIt(pin))}
+            onClick={() =>
+              void (standalone ? pinToolMessage(t.id, !pinned) : pinned ? unpin(pinKey(pin)) : pinIt(pin))
+            }
           />
         )}
       </div>
@@ -301,7 +306,7 @@ function TemplateRow({
 }
 
 /** Message templates with fields: fill in, show on the audience screens (several at once), take off. */
-export function MessagesPanel() {
+export function MessagesPanel({ standalone = false }: { standalone?: boolean } = {}) {
   const [templates, setTemplates] = useState<MessageTemplate[] | null>(null);
   const [editing, setEditing] = useState<string | null>(null);
   // Simple Mode's (alpha.22): the messages shown and taken off; making one stays Pro Mode's.
@@ -327,7 +332,7 @@ export function MessagesPanel() {
       help="messages"
       title="Messages"
       icon={MessageSquare}
-      {...LIVE_SECTION}
+      {...(standalone ? {} : LIVE_SECTION)}
       remember="messages"
       data-testid="messages"
       bodyClassName="space-y-2 px-3 pb-3"
@@ -349,6 +354,7 @@ export function MessagesPanel() {
             </li>
           ) : (
             <TemplateRow
+              standalone={standalone}
               key={t.id}
               t={t}
               timers={timers}

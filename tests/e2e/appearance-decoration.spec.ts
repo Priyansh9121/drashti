@@ -4,6 +4,7 @@ import { BLACK, builtIn, WHITE } from '../../src/shared/appearance/appearances';
 import { expectNoSeriousA11yIssues } from './a11y';
 import { chooseMenuItem, launchApp, openLibrary, operatorPage, operatorReady, slidesOf } from './helpers';
 import { helpOn } from './help';
+import { pEvidenceWanted } from './p-evidence';
 import { KIRTAN, PLAYLIST, setUpPlaceholderShow } from './placeholder-show';
 
 /*
@@ -152,15 +153,22 @@ for (const id of ['dhaja', 'tiranga']) {
  * tall. Their colours are as they were. alpha.24 (uitop, the owner's "too congested") moved three on purpose: the top
  * bar's settings are one quiet group, a hairline round them and between their parts, so the Stream button sits 12 px
  * further right and LIVE's line is 530 px; and Screens is a ghost there like the others, no edge and no fill, its
- * words in the header buttons' colour (Stream's), where it was. Read from that build's run on CI's Windows.
+ * words in the header buttons' colour (Stream's), where it was. Read from that build's run on CI's Windows. alpha.27
+ * (the owner's review of 8 Dec, item 10) took Ready? out of the bar into the Tools menu: its 95 px, a hairline and two
+ * 2 px gaps), and put Picture in Picture in its place (item 9: its words, 164 px, a hairline and two 2 px gaps), so at
+ * 1280 Simple Mode shows its icon alone (32 px for its 134 with words: top-bar.ts). Together the Stream button sits
+ * 37 px further right, Screens 103 px further right (Simple Mode's words gone after it) and LIVE's line is 567 px,
+ * its end 19 px before Stream as before: so read on Mac, Windows and Black alike by rc1's and rc3's CI runs
+ * (48043492249, 48108904638), 4, 1 and 4 px more than top-bar.test.ts's widths gave (Picture in Picture is 161.9 px,
+ * not 164). rc1's selected log showed only LIVE's line of its three differences, so 709 and 1123 stood unread.
  */
 const AT_9ED5D00: Record<string, unknown> = {
   black: {
     header: ['rgb(18, 18, 21)', 'rgb(245, 245, 247)', 'rgb(44, 44, 50)', [0, 0, 1280, 48]],
     name: ['rgb(245, 245, 247)', [16, 12, 95, 24]],
-    stream: ['rgb(200, 200, 207)', 'rgba(0, 0, 0, 0)', [676, 8, 96, 32]],
-    screens: ['rgb(200, 200, 207)', 'rgba(0, 0, 0, 0)', 'rgba(0, 0, 0, 0)', [1021, 8, 100, 32]],
-    live: ['rgb(245, 245, 247)', [127, 13, 530, 21]],
+    stream: ['rgb(200, 200, 207)', 'rgba(0, 0, 0, 0)', [713, 8, 96, 32]],
+    screens: ['rgb(200, 200, 207)', 'rgba(0, 0, 0, 0)', 'rgba(0, 0, 0, 0)', [1124, 8, 100, 32]],
+    live: ['rgb(245, 245, 247)', [127, 13, 567, 21]],
     underline: ['rgb(138, 180, 248)'],
     row: ['oklab(0.76608 -0.0191589 -0.106575 / 0.7)', 'rgb(38, 38, 43)'],
     heading: ['rgb(200, 200, 207)'],
@@ -174,9 +182,9 @@ const AT_9ED5D00: Record<string, unknown> = {
   white: {
     header: ['rgb(248, 248, 250)', 'rgb(17, 18, 22)', 'rgb(212, 214, 220)', [0, 0, 1280, 48]],
     name: ['rgb(17, 18, 22)', [16, 12, 95, 24]],
-    stream: ['rgb(67, 70, 78)', 'rgba(0, 0, 0, 0)', [676, 8, 96, 32]],
-    screens: ['rgb(67, 70, 78)', 'rgba(0, 0, 0, 0)', 'rgba(0, 0, 0, 0)', [1021, 8, 100, 32]],
-    live: ['rgb(17, 18, 22)', [127, 13, 530, 21]],
+    stream: ['rgb(67, 70, 78)', 'rgba(0, 0, 0, 0)', [713, 8, 96, 32]],
+    screens: ['rgb(67, 70, 78)', 'rgba(0, 0, 0, 0)', 'rgba(0, 0, 0, 0)', [1124, 8, 100, 32]],
+    live: ['rgb(17, 18, 22)', [127, 13, 567, 21]],
     underline: ['rgb(29, 78, 216)'],
     row: ['oklab(0.488178 -0.0212675 -0.21611 / 0.7)', 'rgb(223, 225, 230)'],
     heading: ['rgb(67, 70, 78)'],
@@ -205,6 +213,8 @@ async function fingerprint(win: Page) {
   const panelHeading = PANEL_HEADING;
   // Every colour change has finished (a chosen row's colours change over 120 ms).
   await expect.poll(() => win.evaluate(() => document.getAnimations().length)).toBe(0);
+  // HEADER_GAP_V1: on CI only, where the header's parts sit (passive, never a verdict: headerGapLines below).
+  await headerGapLines(win);
   return win.evaluate((panelHeading) => {
     const css = (el: Element | null, p: string) => (el ? getComputedStyle(el).getPropertyValue(p) : null);
     const header = document.querySelector('[data-testid="app-header"]');
@@ -410,4 +420,118 @@ for (const id of ['saffron', 'holi', 'black', 'white']) {
     await expectNoSeriousA11yIssues(win, `${id}: its zones in a show`);
     await app.close();
   });
+}
+
+// ---- HEADER_GAP_V1 (alpha.27 fix8, 9 Dec 2026): passive evidence for LIVE's line in the header, never a verdict ----
+
+/**
+ * rc1's CI run 48043492249 seemed to read LIVE's line 4 px longer than the header's own classes allow (its end 15 px
+ * before Stream, where the header's 16 px gap, HeaderStates' padding and margin, cancelling, and the group's border and
+ * padding make 19). rc3's run 48108904638 printed these lines: every gap is the classes' own, and rc1's other two
+ * differences (Stream and Screens) had been cut from its selected log. Kept as evidence: on CI only, for the test that
+ * asks (Black's and White's fingerprint, under p-evidence.ts's gate), one HEADER_GAP_V1 line per measurement, values
+ * only, each under 2 KB. A read of the page only: no action, no wait, no expect; every step caught, so nothing reaches
+ * the test and what it checks is unchanged.
+ */
+async function headerGapLines(win: Page): Promise<void> {
+  try {
+    if (!pEvidenceWanted()) return;
+    const attempt = test.info().retry;
+    const lines = await win.evaluate(() => {
+      const n = (v: number) => Math.round(v * 1000) / 1000;
+      const px = (v: string) => {
+        const f = parseFloat(v);
+        return Number.isNaN(f) ? v : f;
+      };
+      const rect = (el: Element | null) => {
+        const r = el?.getBoundingClientRect();
+        return r ? { x: n(r.x), right: n(r.right), width: n(r.width) } : null;
+      };
+      // Its box, and the room round it that the header's arithmetic counts.
+      const box = (el: Element | null) => {
+        if (!el) return null;
+        const s = getComputedStyle(el);
+        return {
+          ...rect(el),
+          display: s.display,
+          position: s.position,
+          marginLeft: px(s.marginLeft),
+          marginRight: px(s.marginRight),
+          paddingLeft: px(s.paddingLeft),
+          paddingRight: px(s.paddingRight),
+          borderLeft: px(s.borderLeftWidth),
+          borderRight: px(s.borderRightWidth),
+          columnGap: px(s.columnGap),
+        };
+      };
+      // Each child: [tag, test id, display, position, x, width], so anything in the row that takes room shows.
+      const kids = (el: Element | null) =>
+        el
+          ? [...el.children].map((c) => {
+              const s = getComputedStyle(c);
+              const r = c.getBoundingClientRect();
+              return [
+                c.tagName.toLowerCase(),
+                c.getAttribute('data-testid'),
+                s.display,
+                s.position,
+                n(r.x),
+                n(r.width),
+              ];
+            })
+          : null;
+      const root = document.documentElement;
+      const header = document.querySelector('[data-testid="app-header"]');
+      const states = header?.querySelector('[data-header-states]') ?? null;
+      const live = document.querySelector('[data-testid="live-status"]');
+      const liveBox = live?.parentElement ?? null;
+      const group = header?.querySelector('[data-top-group]') ?? null;
+      const stream = header?.querySelector('[data-testid="open-stream"]') ?? null;
+      const switches = header?.querySelector('[data-testid="screen-switches"]') ?? null;
+      const right = (el: Element | null) => el?.getBoundingClientRect().right ?? NaN;
+      const left = (el: Element | null) => el?.getBoundingClientRect().x ?? NaN;
+      const out: [string, Record<string, unknown>][] = [
+        [
+          'viewport',
+          {
+            look: root.getAttribute('data-appearance'),
+            windowLook: root.getAttribute('data-window-look'),
+            innerWidth,
+            clientWidth: root.clientWidth,
+            dpr: devicePixelRatio,
+          },
+        ],
+        ['header', { box: box(header) }],
+        ['headerChildren', { kids: kids(header) }],
+        ['h1', { box: rect(header?.querySelector('h1') ?? null) }],
+        ['states', { box: box(states) }],
+        ['statesChildren', { kids: kids(states) }],
+        ['liveBox', { box: box(liveBox) }],
+        ['live', { box: box(live), scrollWidth: live?.scrollWidth ?? null }],
+        ['group', { box: box(group), crowded: group?.getAttribute('data-crowded') ?? null }],
+        ['groupChildren', { kids: kids(group) }],
+        ['stream', { box: box(stream), part: box(stream?.closest('[data-top-group] > *') ?? null) }],
+        ['switches', { box: rect(switches) }],
+        [
+          'gaps',
+          {
+            liveEndToStream: n(left(stream) - right(live)),
+            liveEndToLiveBoxEnd: n(right(liveBox) - right(live)),
+            liveBoxEndToStatesEnd: n(right(states) - right(liveBox)),
+            statesEndToGroup: n(left(group) - right(states)),
+            groupToStream: n(left(stream) - left(group)),
+          },
+        ],
+      ];
+      return out;
+    });
+    for (const [what, values] of lines) {
+      let line = `HEADER_GAP_V1 ${JSON.stringify({ attempt, what, ...values })}`;
+      if (Buffer.byteLength(line, 'utf8') >= 2000)
+        line = `HEADER_GAP_V1 ${JSON.stringify({ attempt, what, cut: true })}`;
+      console.log(line);
+    }
+  } catch {
+    // Evidence only: nothing reaches the test.
+  }
 }

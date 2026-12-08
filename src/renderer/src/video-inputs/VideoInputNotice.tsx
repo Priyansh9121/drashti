@@ -5,6 +5,7 @@ import { Settings } from '../ui/icons';
 import { Notice } from '../ui/Notice';
 import { useVideoInputs } from './video-inputs-store';
 import { settingsLabel, stoppedInput, stoppedWords } from './words';
+import { wirelessCameraId } from '../../../shared/wireless-camera';
 
 /*
  * The video input on the screens stopped (Session 50: unplugged, or taken by another app): the screens keep its
@@ -15,12 +16,16 @@ import { settingsLabel, stoppedInput, stoppedWords } from './words';
 
 export function VideoInputNotice({ platform }: { platform: string }) {
   const status = useVideoInputs((s) => s.status);
+  const upDevice = useEngine((s) =>
+    s.state?.layers.background?.kind === 'input' ? s.state.layers.background.device : null,
+  );
   const upId = useEngine((s) =>
     s.state?.layers.background?.kind === 'input' ? s.state.layers.background.inputId : null,
   );
   const stopped = stoppedInput(status, upId);
   if (!stopped) return null;
-  const refused = status.access === 'denied' || status.access === 'restricted';
+  const wireless = upDevice !== null && wirelessCameraId(upDevice) !== null;
+  const refused = !wireless && (status.access === 'denied' || status.access === 'restricted');
   return (
     <div className="shrink-0 px-3 pt-2" data-testid="video-input-stopped">
       <Notice
@@ -50,7 +55,9 @@ export function VideoInputNotice({ platform }: { platform: string }) {
           </>
         }
       >
-        {stoppedWords(status.access, platform)}
+        {wireless
+          ? 'The screens keep its last picture, if it showed one. Check the phone’s connection and keep its camera page open. Pair or reconnect from Change in Media’s Video inputs.'
+          : stoppedWords(status.access, platform)}
       </Notice>
     </div>
   );

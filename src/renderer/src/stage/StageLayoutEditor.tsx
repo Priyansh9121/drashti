@@ -1,7 +1,8 @@
+import { TimerForm } from '../operator/TimerForm';
 import { useRef, useState } from 'react';
 import { CALENDAR_LANG_NAMES, CALENDAR_LANGS } from '../../../shared/calendar';
 import { shortcutText } from '../../../shared/keymap';
-import type { StageBox, StageBoxKind } from '../../../shared/stage-layouts';
+import type { StageBackgroundMedia, StageBox, StageBoxKind } from '../../../shared/stage-layouts';
 import {
   AUDIENCE_BOX_MIN,
   isPictureBox,
@@ -37,8 +38,11 @@ import { useHallPicture } from './hall-picture';
 import { BoxLookFields, BoxOrderButtons, ClockBoxFields, TimerBoxFields } from './StageBoxFields';
 import { StageTemplateDialog } from './StageTemplateDialog';
 import { TypedNumberField } from './TypedNumberField';
+import { MediaPicker } from '../editor/MediaPicker';
+import { useMedia } from '../library/library-store';
 import {
   addBox,
+  bindStageTimerToBox,
   change,
   chooseBox,
   closeStageLayouts,
@@ -73,7 +77,94 @@ const ALIGN_NAMES = { left: 'Left', center: 'Middle', right: 'Right' } as const;
 
 const FRAME_NAMES = { x: 'Across', y: 'Down', width: 'Width', height: 'Height' } as const;
 
+function BackgroundMediaSettings({ background }: { background: StageBackgroundMedia | undefined }) {
+  const [choosing, setChoosing] = useState(false);
+  const name = useMedia((s) => s.media.find((m) => m.id === background?.mediaId)?.name);
+  return (
+    <section className="space-y-2" aria-label="Stage background picture or video">
+      {background && (
+        <>
+          <Truncate
+            text={name ?? (background.kind === 'image' ? 'Picture from Media' : 'Video from Media')}
+            className="text-sm"
+            data-testid="stage-background-name"
+          />
+          <Field label="Fit background">
+            <Select
+              value={background.fit}
+              data-testid="stage-background-fit"
+              onChange={(event) => {
+                const fit = event.target.value === 'fill' ? 'fill' : 'fit';
+                change(
+                  (x) => ({ ...x, backgroundMedia: { ...background, fit } }),
+                  'Changed how the stage background fits',
+                  'background-fit',
+                );
+              }}
+            >
+              <option value="fit">Fit whole picture</option>
+              <option value="fill">Fill the stage</option>
+            </Select>
+          </Field>
+          <p className="text-xs text-muted">
+            Videos repeat without sound. The small preview shows a still. If the file cannot load, the stage
+            keeps the background colour.
+          </p>
+        </>
+      )}
+      <div className="flex flex-wrap gap-2">
+        <Button
+          size="sm"
+          data-testid="stage-background-choose"
+          onClick={() => {
+            setChoosing(true);
+          }}
+        >
+          Choose picture or video…
+        </Button>
+        {background && (
+          <Button
+            size="sm"
+            data-testid="stage-background-remove"
+            onClick={() => {
+              change((x) => {
+                const { backgroundMedia: _removed, ...colourOnly } = x;
+                return colourOnly;
+              }, 'Removed the stage background picture or video');
+            }}
+          >
+            Use colour only
+          </Button>
+        )}
+      </div>
+      {choosing && (
+        <MediaPicker
+          title="Stage background picture or video"
+          playableOnly
+          onChoose={(media) => {
+            if (media.kind === 'audio' || media.missing || media.unplayable) return;
+            const kind = media.kind;
+            change(
+              (x) => ({
+                ...x,
+                backgroundMedia: { mediaId: media.id, kind, fit: background?.fit ?? 'fit' },
+              }),
+              'Changed the stage background picture or video',
+              'background-media',
+            );
+            setChoosing(false);
+          }}
+          onClose={() => {
+            setChoosing(false);
+          }}
+        />
+      )}
+    </section>
+  );
+}
+
 function BoxSettings({ box }: { box: StageBox }) {
+  const [makingTimer, setMakingTimer] = useState<{ layoutId: string | null; boxId: string } | null>(null);
   const timers = useEngine((s) => s.state?.timers);
   // A timer box's timer: every running timer (none chosen) or one no longer in Timers counts as counting down.
   const chosenTimer = box.timerId ? timers?.find((t) => t.id === box.timerId) : undefined;
@@ -186,22 +277,48 @@ function BoxSettings({ box }: { box: StageBox }) {
         />
       </Field>
       {box.kind === 'timer' && (
-        <Field label="Which timer">
-          <Select
-            value={box.timerId ?? ''}
-            data-testid="stage-box-timer"
-            onChange={(e) => {
-              set({ timerId: e.target.value === '' ? null : e.target.value });
-            }}
-          >
-            <option value="">Every running timer</option>
-            {(timers ?? []).map((t) => (
-              <option key={t.id} value={t.id}>
-                {t.name}
-              </option>
-            ))}
-          </Select>
-        </Field>
+        <div className="space-y-2">
+          <Field label="Which timer">
+            <Select
+              value={box.timerId ?? ''}
+              data-testid="stage-box-timer"
+              onChange={(e) => {
+                set({ timerId: e.target.value === '' ? null : e.target.value });
+              }}
+            >
+              <option value="">Every running timer</option>
+              {(timers ?? []).map((t) => (
+                <option key={t.id} value={t.id}>
+                  {t.name}
+                </option>
+              ))}
+            </Select>
+          </Field>
+          {makingTimer ? (
+            <TimerForm
+              initial={null}
+              onCreated={(timerId) => {
+                bindStageTimerToBox(makingTimer.layoutId, makingTimer.boxId, timerId);
+              }}
+              onDone={() => setMakingTimer(null)}
+            />
+          ) : (
+            <Button
+              size="sm"
+              onClick={() => {
+                const draft = useStageLayouts.getState().editing;
+                if (draft) setMakingTimer({ layoutId: draft.id, boxId: box.id });
+              }}
+              data-testid="stage-create-timer"
+            >
+              Create a separate stage timer
+            </Button>
+          )}
+          <p className="text-xs text-muted">
+            This box has its own timer choice. A timer appears on audience screens only when you show it
+            there.
+          </p>
+        </div>
       )}
       {box.kind === 'timer' && (
         // Its way of writing the time, its colours and its flash (Session 54).
@@ -540,7 +657,8 @@ export function StageLayoutEditor({ platform = '' }: { platform?: string }) {
           picture={
             state && (
               <StageLayoutView
-                layout={{ id: e.id ?? '', name: e.name, background: e.background, boxes: e.boxes }}
+                layout={{ ...e, id: e.id ?? '' }}
+                backgroundStill
                 state={state}
                 languages={languages}
                 hall={hall}
@@ -589,6 +707,7 @@ export function StageLayoutEditor({ platform = '' }: { platform?: string }) {
           </Field>
           <Field label="Background">
             <ColorInput
+              data-testid="stage-layout-background"
               value={e.background}
               onChange={(ev) => {
                 const background = ev.target.value;
@@ -596,6 +715,10 @@ export function StageLayoutEditor({ platform = '' }: { platform?: string }) {
               }}
             />
           </Field>
+          <p className="text-xs text-muted">
+            This background is for the stage screens. Audience screens keep their own background.
+          </p>
+          <BackgroundMediaSettings key={s.shownId} background={e.backgroundMedia} />
           <section className="space-y-2">
             <SectionTitle>Boxes</SectionTitle>
             <ul className="space-y-1" data-testid="stage-box-list">

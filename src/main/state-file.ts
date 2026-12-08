@@ -1,4 +1,4 @@
-import { existsSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
+import { closeSync, existsSync, openSync, readSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { rm, writeFile } from 'node:fs/promises';
 import { basename, dirname, extname, join } from 'node:path';
 import { setTimeout as wait } from 'node:timers/promises';
@@ -27,12 +27,51 @@ export type StateRead<T> =
   | { status: 'unreadable'; reason: string }
   | { status: 'invalid'; reason: string };
 
+/**
+ * The most of a small JSON file Drashti keeps that is read (sec27c SHOULD-6): 16 MiB, far past any it writes (state,
+ * keys, the captions files, a node's media index: kilobytes to a few megabytes). A bigger one (a copied data folder,
+ * another writer) is never read whole into memory and parsed before its form is checked.
+ */
+export const JSON_FILE_MAX_BYTES = 16 * 1024 * 1024;
+
+/** A file past JSON_FILE_MAX_BYTES: not one Drashti wrote. */
+export class FileTooBig extends Error {}
+
+/**
+ * A small JSON file's text, read to at most `maxBytes` (sec27c SHOULD-6): past that it is not read further
+ * (FileTooBig). What is read is counted as it comes, so a file that grows while it is read is bounded too.
+ */
+export function readJsonText(file: string, maxBytes = JSON_FILE_MAX_BYTES): string {
+  const fd = openSync(file, 'r');
+  try {
+    const parts: Buffer[] = [];
+    let total = 0;
+    for (;;) {
+      const part = Buffer.allocUnsafe(64 * 1024);
+      const got = readSync(fd, part, 0, part.length, null);
+      if (got === 0) break;
+      total += got;
+      if (total > maxBytes) throw new FileTooBig(`larger than ${String(maxBytes)} bytes`);
+      parts.push(part.subarray(0, got));
+    }
+    return Buffer.concat(parts, total).toString('utf8');
+  } finally {
+    closeSync(fd);
+  }
+}
+
 /** Read and check a JSON state file once. `parse` answers the value, or null when it is not one. */
 export function readState<T>(file: string, parse: (raw: unknown) => T | null): StateRead<T> {
   let text: string;
   try {
-    text = readFileSync(file, 'utf8');
+    text = readJsonText(file);
   } catch (error) {
+    // Built from the bound, never from the error's own text (messages.test.ts).
+    if (error instanceof FileTooBig)
+      return {
+        status: 'invalid',
+        reason: `larger than ${String(JSON_FILE_MAX_BYTES)} bytes, more than Drashti writes (never read further)`,
+      };
     const code = (error as NodeJS.ErrnoException).code;
     if (code === 'ENOENT') return { status: 'missing' };
     return { status: 'unreadable', reason: code ?? String(error) };

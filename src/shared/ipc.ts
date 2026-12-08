@@ -1,5 +1,13 @@
 import type { CaptionCorrection, CaptionReview } from './caption-coordinator';
 import type { SaveVideoEdit, VideoEditResult, VideoEditSnapshot } from './video-edit';
+import type {
+  WirelessCameraConfigView,
+  WirelessCameraPairingResult,
+  WirelessCameraReceiverEvent,
+  WirelessCameraReceiverResult,
+  WirelessCamerasResult,
+  WirelessCamerasStatus,
+} from './wireless-camera-api';
 import type { SimpleFeature, SimpleFeatureResult } from './simple-features';
 
 import type {
@@ -104,6 +112,7 @@ import type { EngineMessage, EngineSnapshotMessage } from './engine/protocol';
 import type {
   AutomaticImportNotice,
   ImportOptions,
+  ImportPickKind,
   ImportProgress,
   ImportReport,
   ImportResult,
@@ -223,7 +232,7 @@ import type {
   ReportRow,
   ReportStateView,
 } from './report';
-import type { PipPlace } from './engine/state';
+import type { LiveFit, PipPlace } from './engine/state';
 import type { FrameGrid } from './video-cue';
 import type {
   EvenResult,
@@ -251,6 +260,13 @@ import type {
  * the preload script and the main process both import them from here.
  */
 export const IPC = {
+  tools: {
+    open: 'tools:open',
+    command: 'tools:command',
+    pinMessage: 'tools:pin-message',
+    calendar: 'tools:calendar',
+    openCalendar: 'tools:open-calendar',
+  },
   app: {
     getInfo: 'app:get-info',
     /** main -> operator: Edit > Undo was chosen (the page decides what to undo). */
@@ -734,6 +750,7 @@ export const IPC = {
     applyRowTrim: 'media:apply-row-trim',
     resetRowTrim: 'media:reset-row-trim',
     stopRowTrim: 'media:stop-row-trim',
+    undoRowTrim: 'media:undo-row-trim',
     preparingTrims: 'media:preparing-trims',
     preparingTrimsChanged: 'media:preparing-trims-changed',
     /** How each row's cut stands (alpha.22): why it waits, or how far it is. */
@@ -1022,6 +1039,8 @@ export const IPC = {
     /** The studio says whether it has changes not saved, and closes once its question is answered. */
     dirty: 'lowerthirds:dirty',
     close: 'lowerthirds:close',
+    /** The operator window closes the studio as the practice show begins (its Show and Hide work the hall). */
+    closeStudio: 'lowerthirds:close-studio',
     /** main -> the studio: its window was asked to close with changes not saved (ask first). */
     askClose: 'lowerthirds:ask-close',
     /** The studio shows Live behind its preview, or not (alpha.22): main takes its stills only while it does. */
@@ -1299,6 +1318,24 @@ export const IPC = {
     /** main -> operator: it stopped, or came back. */
     statusChanged: 'videoinput:status-changed',
   },
+  /** Dedicated trusted-origin browser cameras: private setup in Pro Mode, scoped receiver leases on actual screens. */
+  wirelessCameras: {
+    status: 'wirelesscamera:status',
+    readConfig: 'wirelesscamera:read-config',
+    configure: 'wirelesscamera:configure',
+    setOn: 'wirelesscamera:set-on',
+    forget: 'wirelesscamera:forget',
+    create: 'wirelesscamera:create',
+    pair: 'wirelesscamera:pair',
+    cancelPairing: 'wirelesscamera:cancel-pairing',
+    disconnect: 'wirelesscamera:disconnect',
+    attach: 'wirelesscamera:attach',
+    signal: 'wirelesscamera:signal',
+    playing: 'wirelesscamera:playing',
+    release: 'wirelesscamera:release',
+    changed: 'wirelesscamera:changed',
+    receiver: 'wirelesscamera:receiver',
+  },
   /** Picture in picture (Session 50): where the box goes and how it looks, remembered in the library. */
   pip: {
     place: 'pip:place',
@@ -1566,6 +1603,13 @@ export const IPC = {
 
 /** Request/response channels: arguments and result for each. */
 export interface InvokeContract {
+  [IPC.tools.pinMessage]: { args: [templateId: string, on: boolean]; result: QuickBarResult };
+  [IPC.tools.calendar]: { args: []; result: boolean };
+  [IPC.tools.open]: {
+    args: [kind: 'messages' | 'timers'];
+    result: { ok: true } | { ok: false; message: string };
+  };
+  [IPC.tools.command]: { args: [command: EngineCommand, seen?: EngineSeen]; result: CommandResult };
   [IPC.videoCaptions.view]: { args: [mediaId: string]; result: VideoCaptionChoice };
   [IPC.videoCaptions.select]: { args: [mediaId: string, trackId: string | null]; result: VideoCaptionResult };
   [IPC.videoCaptions.add]: { args: [mediaId: string]; result: VideoCaptionResult };
@@ -1911,7 +1955,7 @@ export interface InvokeContract {
   [IPC.library.listImportRuns]: { args: []; result: ImportRunSummary[] };
   [IPC.library.getImportReport]: { args: [runId: string]; result: ImportReport | null };
   [IPC.library.takeAutomaticImportNotices]: { args: []; result: AutomaticImportNotice[] };
-  [IPC.library.pickImportPaths]: { args: [kind: 'files' | 'folder' | 'sounds']; result: string[] };
+  [IPC.library.pickImportPaths]: { args: [kind: ImportPickKind]; result: string[] };
   [IPC.library.relinkMedia]: { args: [mediaIds?: string[]]; result: ImportResult };
   [IPC.library.setArrangement]: {
     args: [presentationId: string, arrangementId: string | null];
@@ -2016,6 +2060,7 @@ export interface InvokeContract {
   [IPC.media.applyRowTrim]: { args: [itemId: string, request: RowTrimRequest]; result: RowTrimResult };
   [IPC.media.resetRowTrim]: { args: [itemId: string, mediaId: string]; result: RowTrimResult };
   [IPC.media.stopRowTrim]: { args: [itemId: string, mediaId: string]; result: RowTrimResult };
+  [IPC.media.undoRowTrim]: { args: [itemId: string, undoId: string]; result: RowTrimResult };
   [IPC.media.preparingTrims]: { args: []; result: string[] };
   [IPC.media.trimStatuses]: { args: []; result: TrimStatuses };
   [IPC.media.exportFile]: { args: [mediaId: string]; result: ExportFileResult };
@@ -2071,6 +2116,7 @@ export interface InvokeContract {
   [IPC.lowerThirds.hide]: { args: []; result: LowerThirdDone };
   [IPC.lowerThirds.dirty]: { args: [dirty: boolean]; result: null };
   [IPC.lowerThirds.close]: { args: []; result: null };
+  [IPC.lowerThirds.closeStudio]: { args: []; result: null };
   [IPC.lowerThirds.watchLive]: { args: [on: boolean]; result: null };
   [IPC.slideEditor.open]: {
     args: [presentationId: string, slideId: string | null];
@@ -2225,6 +2271,19 @@ export interface InvokeContract {
   [IPC.videoInputs.report]: { args: [report: VideoInputReport]; result: null };
   [IPC.videoInputs.status]: { args: []; result: VideoInputStatus };
   [IPC.videoInputs.cameras]: { args: [names: string[]]; result: null };
+  [IPC.wirelessCameras.status]: { args: []; result: WirelessCamerasStatus };
+  [IPC.wirelessCameras.readConfig]: { args: []; result: WirelessCameraConfigView };
+  [IPC.wirelessCameras.configure]: { args: [origin: string]; result: WirelessCamerasResult };
+  [IPC.wirelessCameras.setOn]: { args: [on: boolean]; result: WirelessCamerasResult };
+  [IPC.wirelessCameras.forget]: { args: []; result: WirelessCamerasResult };
+  [IPC.wirelessCameras.create]: { args: [name: string, fit: LiveFit]; result: WirelessCameraPairingResult };
+  [IPC.wirelessCameras.pair]: { args: [inputId: string]; result: WirelessCameraPairingResult };
+  [IPC.wirelessCameras.cancelPairing]: { args: [inputId: string]; result: WirelessCamerasResult };
+  [IPC.wirelessCameras.disconnect]: { args: [inputId: string]; result: WirelessCamerasResult };
+  [IPC.wirelessCameras.attach]: { args: [cameraId: string]; result: WirelessCameraReceiverResult };
+  [IPC.wirelessCameras.signal]: { args: [sessionId: string, wire: string]; result: boolean };
+  [IPC.wirelessCameras.playing]: { args: [sessionId: string, on: boolean]; result: null };
+  [IPC.wirelessCameras.release]: { args: [sessionId: string]; result: null };
   [IPC.pip.place]: { args: []; result: PipPlace };
   [IPC.pip.savePlace]: { args: [place: PipPlace]; result: PipSettingsResult };
   [IPC.zoom.open]: { args: []; result: null };
@@ -2294,6 +2353,7 @@ export interface InvokeContract {
 
 /** main -> renderer event channels and their payloads. */
 export interface EventContract {
+  [IPC.tools.openCalendar]: null;
   [IPC.osc.changed]: OscStatus;
   [IPC.appearance.changed]: AppearanceNow;
   [IPC.appearance.open]: { at: number };
@@ -2363,7 +2423,7 @@ export interface EventContract {
   [IPC.calendar.changed]: CalendarView;
   [IPC.output.context]: OutputContext;
   [IPC.output.identify]: { name: string; groupName: string; label?: string };
-  [IPC.output.mediaReady]: { mediaId: string };
+  [IPC.output.mediaReady]: { mediaId: string; kind?: 'repair' };
   [IPC.output.gpuRestarted]: { at: number };
   [IPC.output.pointed]: { clip: PointedClip | null };
   [IPC.output.testThrow]: Record<string, never>;
@@ -2392,6 +2452,8 @@ export interface EventContract {
   [IPC.stream.context]: ProgramContext;
   [IPC.videoInputs.changed]: VideoInputsView;
   [IPC.videoInputs.statusChanged]: VideoInputStatus;
+  [IPC.wirelessCameras.changed]: WirelessCamerasStatus;
+  [IPC.wirelessCameras.receiver]: WirelessCameraReceiverEvent;
   [IPC.screenSwitches.changed]: ScreenSwitches;
   [IPC.screenSwitches.covered]: { covered: boolean };
   [IPC.screenSwitches.answered]: { yes: boolean };

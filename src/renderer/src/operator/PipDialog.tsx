@@ -4,8 +4,8 @@ import type { PipMotion, PipPlace, PipSource } from '../../../shared/engine/stat
 import { PIP_CORNERS, PIP_MOTIONS, PIP_SIZES } from '../../../shared/engine/state';
 import { DEFAULT_PIP_PLACE, PIP_CORNER_NAMES, PIP_SIZE_NAMES } from '../../../shared/pip';
 import type { VideoInput } from '../../../shared/video-inputs';
-import { useEngine } from '../engine/engine-store';
 import { loadMedia, useMedia } from '../library/library-store';
+import { usePractice } from '../practice/practice-store';
 import { Button } from '../ui/Button';
 import { cx } from '../ui/cx';
 import { Dialog } from '../ui/Dialog';
@@ -16,7 +16,16 @@ import { Notice } from '../ui/Notice';
 import { radioKeys, radioTabIndex } from '../ui/radio';
 import { Toggle } from '../ui/Toggle';
 import { dispatch } from './actions';
-import { boxName, boxWhere, closePipDialog, placeBox, rememberedPlace, usePipUi } from './pip-store';
+import {
+  boxName,
+  boxWhere,
+  closePipDialog,
+  placeBox,
+  rememberedPlace,
+  takeOffPip,
+  usePipBox,
+  usePipUi,
+} from './pip-store';
 import type { PreviewSource } from './pip-preview';
 import { PipPreview } from './PipPreview';
 
@@ -29,6 +38,9 @@ import { PipPreview } from './PipPreview';
  * window, from Show a Window…'s list, could go in it until alpha.25: both were removed, the owner's item 4.)
  * Beside the choices (QA24-PIPPREVIEW-1), a preview of the box as chosen over what the screens show now, following
  * each choice as it is made, sending nothing (operator/PipPreview.tsx); kept in view as the choices scroll.
+ * In the practice show (rc4 review 9, finding 1) the bar and the header still open it, but all it sends works the
+ * hall's real screens, so Show in the box, Take off, Swap and every placing choice are off there, one line saying
+ * why; what goes in the box can still be chosen and previewed (that sends nothing).
  */
 
 type Kind = PipSource['kind'];
@@ -60,6 +72,7 @@ function Choices<T extends string>({
   onChoose,
   testId,
   columns,
+  disabled = false,
 }: {
   labelledBy: string;
   choices: readonly { id: T; label: string; hint?: string; icon?: Icon }[];
@@ -67,6 +80,8 @@ function Choices<T extends string>({
   onChoose: (choice: T) => void;
   testId: string;
   columns: 2 | 3 | 4;
+  /** Every choice off (the practice show: placing works the hall's screens). */
+  disabled?: boolean;
 }) {
   const first = choices[0]?.id;
   if (first === undefined) return null;
@@ -92,11 +107,12 @@ function Choices<T extends string>({
             aria-checked={on}
             tabIndex={radioTabIndex(on, i, value !== null)}
             data-testid={`${testId}-${c.id}`}
+            disabled={disabled}
             onClick={() => {
               onChoose(c.id);
             }}
             className={cx(
-              'flex min-w-0 items-start gap-2 rounded-md border px-2.5 py-1.5 text-left text-sm',
+              'flex min-w-0 items-start gap-2 rounded-md border px-2.5 py-1.5 text-left text-sm disabled:cursor-not-allowed disabled:opacity-40',
               on
                 ? 'border-accent bg-panel-3 font-bold text-fg'
                 : 'border-field bg-panel-2 text-muted hover:border-muted',
@@ -146,7 +162,9 @@ export function PipDialog() {
 }
 
 function PipDialogBody() {
-  const box = useEngine((s) => s.state?.layers.pip ?? null);
+  const box = usePipBox();
+  // The practice show never reaches the hall: nothing here sends while it is on.
+  const practising = usePractice((s) => s.on);
   const allMedia = useMedia((s) => s.media);
   const mediaLoaded = useMedia((s) => s.loaded);
   const chosenRow = useMedia((s) => s.anchorId);
@@ -215,13 +233,14 @@ function PipDialogBody() {
     shown = { kind: 'media', mediaId: picture.id, media: picture.kind, name: picture.name };
 
   const change = (next: Partial<PipPlace>) => {
+    if (practising) return;
     const changed = { ...place, ...next };
     setTouched(true);
     setPlace(changed);
     void placeBox(changed).then(setProblem);
   };
   const show = async () => {
-    if (!source) return;
+    if (!source || practising) return;
     setBusy(true);
     const result = await window.drashti.engine.dispatch({ type: 'showPip', source, place });
     setBusy(false);
@@ -242,12 +261,26 @@ function PipDialogBody() {
       testId="pip-dialog"
       footer={
         <>
+          {/* Take off where every dialog's buttons are (the owner's review, 8 Dec 2026, item 4), only while a box is
+              up: the box alone comes off, the dialog stays open to put up another. */}
+          {box && (
+            <Button
+              instant
+              icon={X}
+              data-testid="pip-take-off"
+              className="mr-auto"
+              disabled={practising}
+              onClick={() => void takeOffPip()}
+            >
+              Take off Picture in Picture
+            </Button>
+          )}
           <Button onClick={closePipDialog}>Close</Button>
           <Button
             variant="primary"
             icon={PictureInPicture2}
             data-testid="pip-show"
-            disabled={source === null || same || busy}
+            disabled={source === null || same || busy || practising}
             onClick={() => void show()}
           >
             {up ? 'Put this in the box' : 'Show in the box'}
@@ -259,6 +292,11 @@ function PipDialogBody() {
         {/* The preview first, as in the Lower Thirds studio; kept in view while the choices scroll beside it. */}
         <PipPreview place={place} source={shown} className="md:sticky md:top-0 md:w-72 md:shrink-0" />
         <div className="min-w-0 flex-1 space-y-5">
+          {practising && (
+            <Notice tone="warning" compact role="status" data-testid="pip-practice">
+              Practice is on: Picture in Picture works the hall’s screens. Stop practising first.
+            </Notice>
+          )}
           {problem && (
             <Notice tone="danger" compact onDismiss={() => setProblem(null)}>
               {problem}
@@ -279,18 +317,10 @@ function PipDialogBody() {
                 instant
                 icon={ArrowLeftRight}
                 data-testid="pip-swap"
+                disabled={practising}
                 onClick={() => void dispatch({ type: 'swapPip' })}
               >
                 Swap
-              </Button>
-              <Button
-                size="sm"
-                instant
-                icon={X}
-                data-testid="pip-take-off"
-                onClick={() => void dispatch({ type: 'hidePip' })}
-              >
-                Take off
               </Button>
             </div>
           )}
@@ -376,6 +406,7 @@ function PipDialogBody() {
               }}
               testId="pip-corner"
               columns={4}
+              disabled={practising}
             />
             <p className="text-xs text-muted" data-testid="pip-where">
               {place.corner === null
@@ -397,6 +428,7 @@ function PipDialogBody() {
               }}
               testId="pip-size"
               columns={3}
+              disabled={practising}
             />
             <div className="flex flex-wrap gap-x-6 gap-y-2 pt-1">
               <Toggle
@@ -406,6 +438,7 @@ function PipDialogBody() {
                   change({ border });
                 }}
                 data-testid="pip-border"
+                disabled={practising}
               />
               <Toggle
                 label="Rounded corners"
@@ -414,6 +447,7 @@ function PipDialogBody() {
                   change({ rounded });
                 }}
                 data-testid="pip-rounded"
+                disabled={practising}
               />
             </div>
           </section>
@@ -431,6 +465,7 @@ function PipDialogBody() {
               }}
               testId="pip-motion"
               columns={3}
+              disabled={practising}
             />
             <p className="text-xs text-muted">
               Swap and moving it move the same way on every screen. The box makes no sound: a video in it

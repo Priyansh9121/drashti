@@ -128,6 +128,47 @@ test('YouTube in Simple Mode imports to the open playlist at 1080p and can show 
   await app.close();
 });
 
+test('YouTube in Simple Mode offers explicit MP3 and keeps it in the open ordinary playlist', async () => {
+  test.setTimeout(240_000);
+  const work = mkdtempSync(join(tmpdir(), 'drashti-simple-mp3-'));
+  const chosen = join(work, 'Videos', 'Drashti downloads');
+  const { app, win } = await open({
+    DRASHTI_TEST_FAKE_YT_DLP: FAKE,
+    DRASHTI_TEST_FAKE_YT_DLP_CONFIG: JSON.stringify({
+      title: 'Placeholder sound',
+      duration: 65,
+      steps: 4,
+      stepMs: 20,
+    }),
+    DRASHTI_TEST_DOWNLOADS_DIR: join(work, 'Videos'),
+  });
+  const [sunday = '', youth = ''] = await intoSimpleWith(win, ['Placeholder Sunday', 'Placeholder Youth']);
+  await fromALink(win);
+  await pasteLink(win, LINK, false);
+  const field = win.getByTestId('link-paste');
+  const format = field.getByRole('combobox', { name: 'Format', exact: true });
+  await expect(format).toHaveValue('mp4');
+  await expect(field.getByRole('combobox', { name: 'Quality' })).toHaveValue('1080');
+  await format.selectOption('mp3');
+  await expect(field.getByRole('combobox', { name: 'Quality' })).toHaveValue('0');
+  await field.getByRole('combobox', { name: 'Quality' }).selectOption('192');
+  await expect(field.getByText('.mp3', { exact: true })).toBeVisible();
+  await expectFits(field, 'the explicit MP3 link window in Simple Mode');
+  await expectNoSeriousA11yIssues(win, 'MP3 format in Simple Mode', '[data-testid="link-paste"]');
+  await win.getByTestId('link-download').click();
+  await linkFinished(win);
+  expect((await view(win)).choice).toEqual({ type: 'mp3', height: null, kbps: 192 });
+  expect(readdirSync(chosen)).toEqual(['Placeholder sound.mp3']);
+  await expect.poll(() => labels(win, sunday), { timeout: 60_000 }).toEqual(['Placeholder sound.mp3']);
+  expect(await labels(win, youth)).toEqual([]);
+  expect(await win.evaluate(() => (globalThis as PageGlobals).drashti.library.listMedia())).toMatchObject([
+    { name: 'Placeholder sound.mp3', kind: 'audio', unplayable: null },
+  ]);
+  await expect(win.getByTestId('simple-mode')).toBeVisible();
+  await expect(win.getByTestId('import-report')).toHaveCount(0);
+  await app.close();
+});
+
 test('a Dropbox folder link in Simple Mode adds videos, decks, sounds and pictures to the open playlist in folder order', async () => {
   test.setTimeout(300_000);
   const work = mkdtempSync(join(tmpdir(), 'drashti-simple-link-folder-'));

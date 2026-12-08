@@ -4,7 +4,7 @@ Drashti puts slides, pictures, videos and sound on the hall's screens. This manu
 
 ## The window at a glance
 
-**What it is.** The operator window, where you run the show. Along the top: what is live, then **Stream**, **Phones**, **Ready?**, **Screens**, **Audience** and **Stage**. On the left: the **Library** button, the **Playlists** and the **Wallpapers**. In the middle: the open playlist. On the right: **LIVE**, **Back** and **Next**, the sound, then a strip of tool buttons: **Audio**, the **Stage screen**, **Messages**, **Chat**, **Timers** and one for each tool (**Lower Thirds**, **QR code** and more). Press one to open that tool beside the strip, one at a time; none is open when Drashti starts. Along the bottom: the show controls and the status bar.
+**What it is.** The operator window, where you run the show. Along the top: what is live, then **Stream**, **Phones**, **Picture in Picture**, **Screens**, **Audience** and **Stage**. On the left: the **Library** and **Sabha flow** buttons, the **Playlists** and the **Wallpapers**. In the middle: the open playlist. On the right: **LIVE**, **Back** and **Next**, the sound, then a strip of tool buttons: **Audio**, the **Stage screen**, **Messages**, **Chat**, **Timers** and one for each tool (**Lower Thirds**, **QR code** and more). Press one to open that tool beside the strip, one at a time; none is open when Drashti starts. Along the bottom: the show controls and the status bar.
 
 **When you would use it.** Every time you run a sabha.
 
@@ -49,13 +49,13 @@ Drashti puts slides, pictures, videos and sound on the hall's screens. This manu
 
 ## Ready? before the sabha
 
-**What it is.** **Ready?**, in the top bar, checks eight things at once: the screens, the sound output, the video input, access, the playlist's files, the charger, sleep and notifications. Each line is green, or amber with what to do.
+**What it is.** **Ready?**, in the **Tools** menu at the top of the screen (Pro Mode), checks eight things at once: the screens, the sound output, the video input, access, the playlist's files, the charger, sleep and notifications. Each line is green, or amber with what to do.
 
 **When you would use it.** About 30 minutes before the sabha, as the last check.
 
 **How:**
 
-1. Press **Ready?** in the top bar (in a narrow window, its checklist icon alone: point at it to see its name).
+1. Choose **Tools › Ready? Check Before the Sabha…** in the menu bar (on Windows, tap **Alt** first to show it).
 2. Put right each amber line, as it says.
 3. Press **Check again** until every line is green.
 4. Read **What Ready? can’t check** and look at those yourself.

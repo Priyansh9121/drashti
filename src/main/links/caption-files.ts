@@ -1,10 +1,10 @@
-import { constants } from 'node:fs';
-import { copyFile, mkdir, open, rename, rm, stat, writeFile } from 'node:fs/promises';
+import { mkdir, stat, writeFile } from 'node:fs/promises';
 import { basename, dirname, extname, join } from 'node:path';
 import type { LinkCaptionTrack, LinkSavedCaptions, VideoDetails } from '../../shared/links';
 import { LINK_KEEP_FREE_BYTES, YOUTUBE_ID } from '../../shared/links';
 import { cutText } from '../../shared/text';
 import { claimFolder } from './names';
+import { publishDownload, type PublicationOptions } from './link-publication';
 
 export const captionSuffix = (track: LinkCaptionTrack): string =>
   `.${track.language}${track.kind === 'automatic' ? '.auto' : ''}.srt`;
@@ -25,6 +25,7 @@ export async function saveCaptions(input: {
   freeBytes(folder: string): Promise<number>;
   /** Windows' mark of a file from the internet (U19; zone.ts): each caption before it takes its name, and each copy. */
   mark(file: string): Promise<unknown>;
+  publication?: PublicationOptions;
 }): Promise<LinkSavedCaptions> {
   const result: LinkSavedCaptions = { files: [], failed: [], learningSkipped: false, learningFolder: null };
   const failed = (track: LinkCaptionTrack) =>
@@ -33,25 +34,25 @@ export async function saveCaptions(input: {
   const saved: { file: string; language: string; kind: LinkCaptionTrack['kind'] }[] = [];
   for (const track of input.tracks) {
     const target = join(dirname(input.media), captionName(input.media, track));
-    let claimed = false;
+    if (input.publication?.active?.() === false) return result;
     try {
       const source = await stat(track.file);
       if (!source.isFile() || source.size === 0) throw new Error('No caption');
-      const handle = await open(target, 'wx');
-      claimed = true;
-      await handle.close();
       await input.mark(track.file);
-      await rename(track.file, target);
+      const published = await publishDownload(track.file, target, {
+        ...input.publication,
+        freeBytes: (folder) => input.freeBytes(folder),
+        markCopy: (file) => input.mark(file),
+      });
+      if (!(await published.current())) throw new Error('Caption changed');
       result.files.push(target);
       saved.push({ file: basename(target), language: track.language, kind: track.kind });
     } catch {
-      if (claimed) await rm(target, { force: true }).catch(() => undefined);
       result.failed.push(failed(track));
     }
   }
   result.failed = [...new Set(result.failed)];
-  if (!saved.length) return result;
-  let learning: string | null = null;
+  if (!saved.length || input.publication?.active?.() === false) return result;
   try {
     const base = input.learning.folder;
     if (input.learning.create) await mkdir(base, { recursive: true });
@@ -77,16 +78,23 @@ export async function saveCaptions(input: {
     const mediaName = basename(input.media);
     const stem = cutText(mediaName, mediaName.length - extname(mediaName).length);
     // The already safe media stem and a fixed video id fit within a 255-byte component.
-    learning = await claimFolder(base, `${stem} [${id}]`);
+    const learning = await claimFolder(base, `${stem} [${id}]`);
     for (const file of saved) {
       const copy = join(learning, file.file);
-      await copyFile(join(dirname(input.media), file.file), copy, constants.COPYFILE_EXCL);
-      await input.mark(copy);
+      await publishDownload(join(dirname(input.media), file.file), copy, {
+        ...input.publication,
+        copy: true,
+        keepSource: true,
+        freeBytes: (folder) => input.freeBytes(folder),
+        markCopy: (file) => input.mark(file),
+      });
     }
+    if (input.publication?.active?.() === false) throw new Error('Links closed');
     await writeFile(join(learning, 'captions.json'), manifest, { flag: 'wx' });
     result.learningFolder = learning;
   } catch {
-    if (learning) await rm(learning, { recursive: true, force: true }).catch(() => undefined);
+    // A failed copy can leave uncertain bytes, or the public folder may have been replaced. Keep
+    // those entries rather than recursively removing a folder whose current contents are unproven.
     result.learningSkipped = true;
   }
   return result;

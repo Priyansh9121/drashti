@@ -1,3 +1,4 @@
+import { openToolWindow, toolWindow } from './tool-window';
 import type { ElectronApplication, Locator, Page } from '@playwright/test';
 import { expect, test } from '@playwright/test';
 import { spawnSync } from 'node:child_process';
@@ -17,6 +18,7 @@ import { BUILT_IN } from '../../src/shared/appearance/appearances';
 import { DEFAULT_LOWER_THIRD_LOOK } from '../../src/shared/lower-thirds';
 import type { PageGlobals } from './helpers';
 import { helpOn } from './help';
+import { logLines } from './log-lines';
 import { device, networkOn, NETWORK_ENV, pairByQr, pairingCode, TABLET } from './devices';
 import {
   chooseMenuItem,
@@ -43,6 +45,7 @@ import {
   slideEditorWindow,
   slidesOf,
   editorGroup,
+  videoMiddle,
   windowShowing,
 } from './helpers';
 import {
@@ -193,18 +196,24 @@ const simpleModeButton = (win: Page) =>
   win.getByTestId('app-header').getByRole('button', { name: 'Simple Mode', exact: true });
 
 /** The placeholder sabha running: the kirtan's verse live, a message on the screens and a timer going. */
-async function running(win: Page) {
+async function running(app: ElectronApplication, win: Page) {
   const show = await setUpPlaceholderShow(win);
   await win.getByTestId('playlist-node').filter({ hasText: PLAYLIST }).click();
   // Its slides are rows under its name (Session 55).
   await slidesOf(win, KIRTAN).nth(1).click();
   // Exactly Start: Countdown to the start… (Session 55) is in the panel too. Timers and Messages opened first, as the
   // operator would (alpha.22: every section under LIVE is folded at the start).
-  await openSection(win, 'timers');
-  await win.getByTestId('timers').getByRole('button', { name: 'Start', exact: true }).click();
-  await openSection(win, 'messages');
-  await win.getByTestId('messages').getByRole('textbox', { name: 'plate' }).fill('12');
-  await win.getByTestId('messages').getByRole('button', { name: 'Show' }).click();
+  await openToolWindow(app, win, 'timers');
+  await toolWindow(app, 'timers')
+    .getByTestId('timers')
+    .getByRole('button', { name: 'Start', exact: true })
+    .click();
+  await openToolWindow(app, win, 'messages');
+  await toolWindow(app, 'messages')
+    .getByTestId('messages')
+    .getByRole('textbox', { name: 'plate' })
+    .fill('12');
+  await toolWindow(app, 'messages').getByTestId('messages').getByRole('button', { name: 'Show' }).click();
   await expect(win.getByTestId('live-text')).toContainText('slide 2 of 5');
   return show;
 }
@@ -256,7 +265,7 @@ test('every appearance in Pro Mode in a show, and the Appearance window (Session
   const { app } = await launchApp();
   const win = await operatorPage(app);
   await win.setViewportSize({ width: 1440, height: 900 });
-  await running(win);
+  await running(app, win);
   const live = win.getByRole('complementary', { name: 'Live' });
   await liveColumnToTop(live);
   mkdirSync(join(folder, 'appearances'), { recursive: true });
@@ -277,7 +286,7 @@ test('the operator window and its panels', async () => {
   const win = await operatorPage(app);
   await win.setViewportSize({ width: 1920, height: 1080 });
   await helpOn(win);
-  await running(win);
+  await running(app, win);
   // The live column from its top (starting the timer and showing the message scrolled it): the previews.
   const live = win.getByRole('complementary', { name: 'Live' });
   const toTop = () => liveColumnToTop(live);
@@ -320,15 +329,19 @@ test('the operator window and its panels', async () => {
   await win.setViewportSize({ width: 1280, height: 1000 });
   await toTop();
   // Its heading is in the Messages tool's body, one body open at a time under the rail (running() left it chosen).
-  await openSection(win, 'messages');
-  await win.getByTestId('what-is-this-messages').click();
-  const card = win.getByTestId('what-is-this');
+  await openToolWindow(app, win, 'messages');
+  await helpOn(toolWindow(app, 'messages'));
+  await toolWindow(app, 'messages').getByTestId('what-is-this-messages').click();
+  const card = toolWindow(app, 'messages').getByTestId('what-is-this');
   await expect(card).toBeVisible();
   await card.scrollIntoViewIfNeeded();
-  for (const whole of [win.getByTestId('what-is-this-messages'), card])
+  for (const whole of [toolWindow(app, 'messages').getByTestId('what-is-this-messages'), card])
     await expect(whole, 'the heading and its words whole in the picture').toBeInViewport({ ratio: 1 });
-  await part(win, 'what-is-this', [win.getByRole('complementary', { name: 'Live' }), card]);
-  await win.getByRole('button', { name: 'Got it' }).click();
+  await part(toolWindow(app, 'messages'), 'what-is-this', [
+    toolWindow(app, 'messages').getByTestId('what-is-this-messages'),
+    card,
+  ]);
+  await toolWindow(app, 'messages').getByRole('button', { name: 'Got it' }).click();
   await win.setViewportSize({ width: 1280, height: 720 });
 
   // The playlist without dragging: the chosen item's Up and Down, and Add to playlist on the
@@ -425,7 +438,7 @@ test('the slide editor', async () => {
   const { app } = await launchApp();
   const win = await operatorPage(app);
   await win.setViewportSize({ width: 1600, height: 900 });
-  await running(win);
+  await running(app, win);
   const { ed, editor } = await editLiveSlide(app, win);
   await sizeSlideEditor(app, ed, { width: 1600, height: 900 });
   // A band behind the words, to show a shape.
@@ -564,7 +577,7 @@ test('the stream: the panel on air and recording, its settings, and the Program 
     const { app } = await launchApp({ DRASHTI_TEST_FAKE_DEVICES: '1' });
     const win = await operatorPage(app);
     await win.setViewportSize({ width: 1600, height: 900 });
-    await running(win);
+    await running(app, win);
     await app.evaluate(({ dialog }, into) => {
       dialog.showOpenDialog = () => Promise.resolve({ canceled: false, filePaths: [into] });
     }, dir);
@@ -617,6 +630,16 @@ test('the stream: the panel on air and recording, its settings, and the Program 
     await letTimePass(win, 3000, 'the docs’ picture: the preview shows the camera');
     await shot(win, 'stream-panel', [win.getByTestId('stream-recording').locator('p[title]')]);
     await mkdirAndShot(program, 'stream-program-camera');
+    // Not black (T15): the camera fills the Program between its words, so at least half of the picture is lit, as the
+    // Zoom test asks of zoom-window.png (alpha.26's CI Mac picture: 87.5 %). Kept with the results, so a red has it.
+    await test.info().attach('stream-program-camera.png', {
+      path: join(folder, 'stream-program-camera.png'),
+      contentType: 'image/png',
+    });
+    expect(
+      await pictureNotBlack(program, 'stream-program-camera', 64),
+      'the share of stream-program-camera.png that is not black',
+    ).toBeGreaterThanOrEqual(0.5);
     await win.getByTestId('stream-layout-slides').click();
     await letTimePass(win, 1000, 'the docs’ picture: the preview shows the slides');
     await mkdirAndShot(program, 'stream-program-slides');
@@ -647,6 +670,92 @@ async function mkdirAndShot(page: Page, name: string) {
   mkdirSync(folder, { recursive: true });
   await letTimePass(page, 700, 'the docs’ picture: the stream’s page settles');
   await page.screenshot({ path: join(folder, `${name}.png`), scale: 'css', animations: 'disabled' });
+}
+
+/**
+ * How much of a docs' picture as saved is not black, from 0 to 1: the page reads its PNG back at 32 × 18 and counts
+ * the pixels whose brightest channel is over `over`. 0 if the page cannot draw it.
+ */
+function pictureNotBlack(page: Page, name: string, over: number): Promise<number> {
+  const png = readFileSync(join(folder, `${name}.png`)).toString('base64');
+  return page.evaluate(
+    async ({ data, over }) => {
+      const bytes = Uint8Array.from(atob(data), (c) => c.charCodeAt(0));
+      const picture = await createImageBitmap(new Blob([bytes], { type: 'image/png' }));
+      const c = document.createElement('canvas');
+      c.width = 32;
+      c.height = 18;
+      const g = c.getContext('2d');
+      if (!g) return 0;
+      g.drawImage(picture, 0, 0, 32, 18);
+      const rgba = g.getImageData(0, 0, 32, 18).data;
+      let lit = 0;
+      for (let i = 0; i < rgba.length; i += 4)
+        if (Math.max(rgba[i] ?? 0, rgba[i + 1] ?? 0, rgba[i + 2] ?? 0) > over) lit++;
+      return lit / (32 * 18);
+    },
+    { data: png, over },
+  );
+}
+
+/**
+ * What the window for Zoom and its picture are doing, for the record (A15: the CI Mac saved alpha.26's zoom-window.png
+ * all black and 1024 × 576). Places and states only: of each window its page's file name, never its title or the rest
+ * of its address, and of the app's log only whether each request for a screen's picture was granted or refused.
+ */
+async function zoomState(
+  app: ElectronApplication,
+  zoom: Page,
+  userData: string,
+  when: string,
+): Promise<object> {
+  const windows = await app.evaluate(({ BrowserWindow, screen }) => {
+    const shown = screen.getPrimaryDisplay();
+    return {
+      workArea: shown.workArea,
+      scale: shown.scaleFactor,
+      windows: BrowserWindow.getAllWindows().map((w) => ({
+        page: new URL(w.webContents.getURL() || 'about:blank').pathname.split('/').pop() ?? '',
+        bounds: w.getBounds(),
+        visible: w.isVisible(),
+        minimized: w.isMinimized(),
+        focused: w.isFocused(),
+      })),
+    };
+  });
+  const page = await zoom.evaluate(() => {
+    const v = document.querySelector('video');
+    const stream = v?.srcObject instanceof MediaStream ? v.srcObject : null;
+    const track = stream?.getVideoTracks()[0];
+    const settings = track?.getSettings();
+    return {
+      visibility: document.visibilityState,
+      focus: document.hasFocus(),
+      program: document.querySelector('[data-testid="zoom-picture"]')?.getAttribute('data-program') ?? null,
+      video: v
+        ? {
+            size: `${String(v.videoWidth)}x${String(v.videoHeight)}`,
+            readyState: v.readyState,
+            time: Math.round(v.currentTime * 1000) / 1000,
+            paused: v.paused,
+            frames: v.getVideoPlaybackQuality().totalVideoFrames,
+          }
+        : null,
+      track: track
+        ? {
+            state: track.readyState,
+            muted: track.muted,
+            enabled: track.enabled,
+            size: `${String(settings?.width ?? 0)}x${String(settings?.height ?? 0)}`,
+            rate: settings?.frameRate ?? null,
+          }
+        : null,
+    };
+  });
+  const capture = logLines(userData).flatMap(
+    (line) => /Capture (granted|refused) for /u.exec(line)?.[1] ?? [],
+  );
+  return { when, ...windows, page, capture };
 }
 
 test('converting media: the Media tab during conversion and after it finishes', async () => {
@@ -709,7 +818,7 @@ test('the local network: the Phones panel and the pages on a phone and a tablet'
   const win = await operatorPage(app);
   await win.setViewportSize({ width: 1280, height: 720 });
   await operatorReady(win);
-  const show = await running(win);
+  const show = await running(app, win);
   await setUpScreen(win);
   await outputPage(app);
   const { base } = await networkOn(win);
@@ -916,7 +1025,7 @@ test('stage layouts, key and fill, MIDI and the slide editor (Session 11; Looks 
   const win = await operatorPage(app);
   await operatorReady(win);
   await win.setViewportSize({ width: 1600, height: 900 });
-  await running(win);
+  await running(app, win);
   // A hall, a stage, and a key and fill pair (its slides as lower thirds); a stage layout.
   await win.evaluate(async () => {
     const d = (globalThis as PageGlobals).drashti;
@@ -1139,7 +1248,7 @@ test('Books, timers in the running order, Samvat and tithi (Session 12; the idle
   await operatorReady(win);
   await showExtras(win);
   await win.setViewportSize({ width: 1600, height: 900 });
-  await running(win);
+  await running(app, win);
   // The made-up texts and a made-up calendar for today.
   const dir = mkdtempSync(join(tmpdir(), 'drashti-shots-12-'));
   const examples = join(__dirname, '..', '..', 'docs', 'examples');
@@ -1289,8 +1398,8 @@ test('Books, timers in the running order, Samvat and tithi (Session 12; the idle
 
   // Samvat and tithi: the Calendar dialog, and the stage screen's clock, Samvat and quote boxes. Its button is in the
   // Timers tool's body, one body open at a time under the rail (running() left Messages chosen).
-  await openSection(win, 'timers');
-  await win.getByTestId('open-calendar').click();
+  await openToolWindow(app, win, 'timers');
+  await toolWindow(app, 'timers').getByTestId('open-calendar').click();
   await expect(win.getByTestId('calendar-dialog')).toBeVisible();
   await shot(win, 'calendar-dialog');
   await win.getByRole('button', { name: 'Close the calendar' }).click();
@@ -1407,7 +1516,7 @@ test('music, markers, scheduled backups, and Simple Mode with music (Session 14)
   const win = await operatorPage(app);
   await win.setViewportSize({ width: 1920, height: 1080 });
   await operatorReady(win);
-  await running(win);
+  await running(app, win);
   const dir = mkdtempSync(join(tmpdir(), 'drashti-shots-14-'));
   const toneOne = makeTestTone(join(dir, 'Placeholder tone one.wav'), { seconds: 40, hz: 440 });
   const toneTwo = makeTestTone(join(dir, 'Placeholder tone two.wav'), { seconds: 50, hz: 330 });
@@ -2155,11 +2264,11 @@ test('Lower Thirds: the panel with one up, and the studio finding an animation (
 test('Zoom: the window for Zoom with the stream’s picture (Session 48; Show a Window…’s picture went with it after alpha.25)', async () => {
   test.setTimeout(120_000);
   // Chromium's fake camera.
-  const { app } = await launchApp({ DRASHTI_TEST_FAKE_DEVICES: '1' });
+  const { app, userData } = await launchApp({ DRASHTI_TEST_FAKE_DEVICES: '1' });
   const win = await operatorPage(app);
   await win.setViewportSize({ width: 1600, height: 900 });
   await operatorReady(win);
-  await running(win);
+  await running(app, win);
 
   // The window for Zoom: the stream's picture (the camera with the verse's words as a lower third), nothing else.
   await chooseMenuItem(app, 'zoom-window');
@@ -2194,7 +2303,49 @@ test('Zoom: the window for Zoom with the stream’s picture (Session 48; Show a 
     )
     .toBe('on');
   await letTimePass(zoom, 2000, 'the docs’ picture: the camera and the lower third settle');
-  await mkdirAndShot(zoom, 'zoom-window');
+  // Not black (alpha.26's picture run on the CI Mac saved a black zoom-window.png, and this test passed). The middle
+  // is the camera, Chromium's fake one: green, its darker green's brightest part about 130 of 255; black reads 0.
+  const NOT_BLACK = 64;
+  const brightest = (rgb: number[] | null) => Math.max(0, ...(rgb ?? []));
+  // Where the window for Zoom is and what its picture does, before (a), before the picture and at the end, whichever
+  // check fails (A15). Attached, and one ZOOMDIAG line each in the job's log, which can be read without a download.
+  const states: object[] = [];
+  const note = async (when: string) => {
+    const state = await zoomState(app, zoom, userData, when).catch((error: unknown) => ({
+      when,
+      error: String(error),
+    }));
+    states.push(state);
+    console.log(`ZOOMDIAG ${JSON.stringify(state)}`);
+  };
+  try {
+    await note('before (a)');
+    await expect
+      .poll(async () => brightest(await videoMiddle(zoom)), {
+        message: 'the middle of the window for Zoom’s video is the camera, not black',
+        timeout: 30_000,
+      })
+      .toBeGreaterThan(NOT_BLACK);
+    await note('before the picture');
+    await mkdirAndShot(zoom, 'zoom-window');
+    // Kept with the test's results, so a red still has the picture: CI uploads docs/screenshots only when the run passes.
+    await test.info().attach('zoom-window.png', {
+      path: join(folder, 'zoom-window.png'),
+      contentType: 'image/png',
+    });
+    // And the picture as saved: a page's screenshot can miss a video the page itself still plays. At least half of it
+    // is not black (the committed one: about 85 %; its lower third is dark, so never all of it).
+    expect(
+      await pictureNotBlack(zoom, 'zoom-window', NOT_BLACK),
+      'the share of zoom-window.png that is not black',
+    ).toBeGreaterThanOrEqual(0.5);
+  } finally {
+    await note('at the end');
+    await test.info().attach('zoom-diagnostics.json', {
+      body: JSON.stringify(states, null, 2),
+      contentType: 'application/json',
+    });
+  }
   await app.evaluate(({ BrowserWindow }) => {
     BrowserWindow.getAllWindows()
       .find((w) => w.webContents.getURL().includes('zoom.html'))
@@ -2254,7 +2405,7 @@ test('stage timer layouts: New from a Template…, a timer box’s settings, the
   const win = await operatorPage(app);
   await win.setViewportSize({ width: 1600, height: 900 });
   await operatorReady(win);
-  await running(win);
+  await running(app, win);
   // The hall's screen (the kirtan's verse over a colour) and a stage screen, each a window of its own.
   await setUpScreen(win, 'Placeholder hall', 0);
   const stageId = await setUpScreen(win, 'Placeholder stage', 1);
@@ -2651,7 +2802,7 @@ test('access by Gmail, live: the bar saying when access ends, the bar with no in
     const win = await operatorPage(app);
     await win.setViewportSize({ width: 1280, height: 720 });
     await operatorReady(win);
-    await running(win);
+    await running(app, win);
     // A length of a day from the owner (an operator's own computer, never a mandir one): the bar saying when access
     // ends, at once, under the header; Unlimited again takes it away.
     expect(ownerCall(list, 'length', { target: PLACEHOLDER_PERSON, length: 1 })).toMatchObject({ ok: true });
@@ -2795,7 +2946,8 @@ test('Ready?: the dialog open before the sabha, its lines green and amber (Sessi
   );
   expect(copies).toHaveLength(1);
   rmSync(join(mediaDir, copies[0] ?? ''));
-  await win.getByTestId('open-ready').click();
+  // From the Tools menu since alpha.27 (its top-bar button went: the owner's review of 8 Dec, item 10).
+  await chooseMenuItem(app, 'tools-ready');
   const dialog = win.getByTestId('ready-dialog');
   await expect(dialog.getByTestId('ready-again')).toHaveText('Check again');
   await expect(dialog.getByTestId('ready-lines').getByRole('listitem')).toHaveCount(8);
@@ -2814,7 +2966,7 @@ test('the quick bar: four pins just above the bar of clears in a sabha, a press 
   const win = await operatorPage(app);
   await operatorReady(win);
   await win.setViewportSize({ width: 1280, height: 720 });
-  const show = await running(win);
+  const show = await running(app, win);
   // Two slides' rows of the open playlist, the picture from Media and the message, as their right-clicks and
   // Messages' pin button pin them (each named as the row or the library names it).
   await win.evaluate(
@@ -3250,7 +3402,7 @@ test('the Drashti Manual’s pictures: the manual, the guides, the levels, a tim
   const { app, userData } = await launchApp({ DRASHTI_TEST_COMPUTER_NAME: 'Placeholder Mandir Mac' });
   const win = await operatorPage(app);
   await win.setViewportSize({ width: 1280, height: 720 });
-  await running(win);
+  await running(app, win);
   const live = win.getByRole('complementary', { name: 'Live' });
   const toTop = () => liveColumnToTop(live);
   await toTop();
@@ -3287,15 +3439,19 @@ test('the Drashti Manual’s pictures: the manual, the guides, the levels, a tim
   await expect(win.getByTestId('sound-mute-video')).not.toHaveText('Muted');
 
   // A timer's look for the audience: from the Timers tool's body, one body open at a time under the rail.
-  await openSection(win, 'timers');
-  const timerRow = win.getByTestId('timers').getByTestId('timer-row').first();
+  await openToolWindow(app, win, 'timers');
+  const timerRow = toolWindow(app, 'timers').getByTestId('timers').getByTestId('timer-row').first();
   await timerRow.scrollIntoViewIfNeeded();
   await timerRow.getByRole('button', { name: 'How it looks for the audience…' }).click();
-  await dialogShot('timer-look', 'manual-timers');
+  const timerLook = toolWindow(app, 'timers').getByTestId('timer-look');
+  await expect(timerLook).toBeVisible();
+  await shot(toolWindow(app, 'timers'), 'manual-timers');
+  await toolWindow(app, 'timers').keyboard.press('Escape');
+  await expect(timerLook).toBeHidden();
 
   // A new message's look, in its form: then Cancel. From the Messages tool's body, chosen again after Timers.
-  await openSection(win, 'messages');
-  const messages = win.getByTestId('messages');
+  await openToolWindow(app, win, 'messages');
+  const messages = toolWindow(app, 'messages').getByTestId('messages');
   await messages.scrollIntoViewIfNeeded();
   await messages.getByRole('button', { name: 'New message' }).click();
   const form = messages.getByTestId('message-form');
@@ -3305,11 +3461,11 @@ test('the Drashti Manual’s pictures: the manual, the guides, the levels, a tim
   // The whole form, its look too (since alpha.21 only what is under the LIVE block scrolls, and at 720 high the
   // form's foot was cut off, the bars below in its picture): in a window tall enough for all of it, seen whole first.
   // 1800 high: at 1400 only 0.905 of it was in view (alpha.22's picture run at 20:38, 24 Nov).
-  await win.setViewportSize({ width: 1280, height: 1800 });
+  await toolWindow(app, 'messages').setViewportSize({ width: 1280, height: 1800 });
   await form.scrollIntoViewIfNeeded();
   await expect(form, 'the message form whole in its picture').toBeInViewport({ ratio: 1 });
-  await part(win, 'manual-messages', [form]);
-  await win.setViewportSize({ width: 1280, height: 720 });
+  await part(toolWindow(app, 'messages'), 'manual-messages', [form]);
+  await toolWindow(app, 'messages').setViewportSize({ width: 720, height: 680 });
   await form.getByRole('button', { name: 'Cancel' }).click();
   await expect(form).toHaveCount(0);
 
@@ -3610,5 +3766,164 @@ test('the Drashti Manual’s pictures: Edit Video, its Picture and export choice
   } finally {
     await app.close();
     rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('the audio Trim pictures: an ordinary audio row’s Trim and Pro audio Save as M4A controls', async () => {
+  test.setTimeout(180_000);
+  const directory = mkdtempSync(join(tmpdir(), 'drashti-audio-trim-pictures-'));
+  const { app } = await launchApp();
+  try {
+    const win = await operatorPage(app);
+    await operatorReady(win);
+    await win.setViewportSize({ width: 1280, height: 720 });
+    const filename = 'Placeholder audio Trim.wav';
+    const source = makeTestTone(join(directory, filename), { seconds: 12, hz: 440 });
+    const [mediaId = ''] = await importAndGetIds(win, [source]);
+    expect(mediaId).not.toBe('');
+    const before = await win.evaluate((id) => (globalThis as PageGlobals).drashti.media.markers(id), mediaId);
+    const name = 'Placeholder audio Trim pictures';
+    const ordinary = await win.evaluate(
+      async ({ mediaId, name }) => {
+        const d = (globalThis as PageGlobals).drashti;
+        const made = await d.playlists.create(name, null, false);
+        if (!made.ok || !made.ids[0]) throw new Error('The ordinary playlist was not created.');
+        const playlistId = made.ids[0];
+        const added = await d.playlists.addItems(playlistId, null, [{ kind: 'media', mediaId }]);
+        if (!added.ok || !added.ids[0]) throw new Error('The ordinary audio row was not added.');
+        return { playlistId, itemId: added.ids[0] };
+      },
+      { mediaId, name },
+    );
+    await win.getByTestId('playlist-node').filter({ hasText: name }).click();
+    const row = win.getByTestId('playlist-item').and(win.locator(`[data-item-id="${ordinary.itemId}"]`));
+    await row.click({ button: 'right' });
+    await win.getByRole('menuitem', { name: 'Trim (start, end and markers)…', exact: true }).click();
+    const dialog = win.getByTestId('markers-dialog');
+    await expect(dialog).toBeVisible();
+    await expect(dialog.locator('audio')).toHaveCount(1);
+    await expect(dialog.locator('video')).toHaveCount(0);
+    await expect(dialog.getByTestId('markers-keyframe')).toHaveCount(0);
+    await expect
+      .poll(() => dialog.locator('audio').evaluate((audio: HTMLAudioElement) => audio.readyState))
+      .toBeGreaterThanOrEqual(1);
+    await expect(dialog.locator('audio')).toHaveJSProperty('muted', true);
+    await dialog.getByTestId('markers-start').fill('0:03.500');
+    await dialog.getByTestId('markers-end').fill('0:08.250');
+    await expect(dialog.getByTestId('markers-save')).toHaveText('Save trimmed audio');
+    await expect(dialog.getByTestId('markers-save')).toBeEnabled();
+    await shot(win, 'audio-trim-dialog');
+
+    // Closing real draft edits uses the same discard flow as the existing video pictures.
+    await dialog.getByRole('button', { name: 'Cancel', exact: true }).click();
+    await win.getByTestId('keep-changes').getByRole('button', { name: 'Throw them away' }).click();
+    await expect(dialog).toHaveCount(0);
+    expect(
+      await win.evaluate((id) => (globalThis as PageGlobals).drashti.media.rowTrim(id), ordinary.itemId),
+    ).toMatchObject({ kind: 'audio', mediaId });
+
+    // Pro's file-level copy controls are a distinct entry point from the ordinary row's Trim.
+    await openLibrary(win);
+    await win.getByRole('tab', { name: 'Media' }).click();
+    await win.getByTestId('media-row').filter({ hasText: filename }).getByTestId('media-markers').click();
+    await expect(dialog).toBeVisible();
+    await expect(dialog.locator('audio')).toHaveCount(1);
+    await expect(dialog.locator('video')).toHaveCount(0);
+    await expect(dialog.getByTestId('markers-keyframe')).toHaveCount(0);
+    await expect
+      .poll(() => dialog.locator('audio').evaluate((audio: HTMLAudioElement) => audio.readyState))
+      .toBeGreaterThanOrEqual(1);
+    await expect(dialog.locator('audio')).toHaveJSProperty('muted', true);
+    await dialog.getByTestId('markers-start').fill('0:03.500');
+    await dialog.getByTestId('markers-end').fill('0:08.250');
+    await expect(dialog.getByTestId('markers-save')).toHaveText('Save');
+    await expect(dialog).toContainText('Save the selected part as a new AAC audio copy in M4A.');
+    await dialog.getByTestId('markers-add-to-library').check();
+    await expect(dialog.getByTestId('markers-save-m4a')).toHaveText('Save as M4A…');
+    await expect(dialog.getByTestId('markers-save-m4a')).toBeEnabled();
+    await shot(win, 'audio-save-m4a');
+    await dialog.getByRole('button', { name: 'Cancel', exact: true }).click();
+    await win.getByTestId('keep-changes').getByRole('button', { name: 'Throw them away' }).click();
+    await expect(dialog).toHaveCount(0);
+    expect(
+      await win.evaluate((id) => (globalThis as PageGlobals).drashti.media.markers(id), mediaId),
+    ).toEqual(before);
+    expect(
+      await win.evaluate((id) => (globalThis as PageGlobals).drashti.media.rowTrim(id), ordinary.itemId),
+    ).toMatchObject({ kind: 'audio', mediaId });
+  } finally {
+    await app.close();
+    rmSync(directory, { recursive: true, force: true });
+  }
+});
+
+// Outside-only append proposal for screenshots.spec.ts; no app or screenshot has been run.
+test('From a Link: explicit MP3 format and quality in an ordinary playlist (alpha.27 pictures)', async () => {
+  test.setTimeout(180_000);
+  const work = mkdtempSync(join(tmpdir(), 'drashti-shots-explicit-mp3-'));
+  const log = join(work, 'fake.log');
+  const { app } = await launchApp({
+    DRASHTI_TEST_FAKE_YT_DLP: join(__dirname, 'fake-yt-dlp.cjs'),
+    DRASHTI_TEST_FAKE_YT_DLP_CONFIG: JSON.stringify({
+      title: 'Placeholder sabha sound',
+      duration: 3725,
+      log,
+    }),
+    DRASHTI_TEST_DOWNLOADS_DIR: join(work, 'Videos'),
+  });
+  try {
+    const win = await operatorPage(app);
+    await win.setViewportSize({ width: 1600, height: 1000 });
+    await operatorReady(win);
+    await setUpPlaceholderShow(win);
+    const ordinary = win.getByTestId('playlist-node').filter({ hasText: PLAYLIST });
+    await ordinary.click();
+    await expect(win.getByTestId('playlist-title')).toHaveText(PLAYLIST);
+    await chooseMenuItem(app, 'import-from-link');
+    await pasteLink(win, 'https://youtu.be/AAAAAAAAAAA?si=placeholderShare', false);
+    const field = win.getByTestId('link-paste');
+    const format = field.getByRole('combobox', { name: 'Format', exact: true });
+    const quality = field.getByRole('combobox', { name: 'Quality', exact: true });
+    await expect(format).toHaveValue('mp4');
+    await expect(quality).toHaveValue('1080', { timeout: 60_000 });
+    await format.selectOption('mp3');
+    await expect(format.locator('option:checked')).toHaveText('MP3 audio');
+    await expect(quality).toHaveValue('0');
+    await expect(quality.locator('option')).toHaveText([
+      /^Best(?:,|$)/u,
+      /^192 kbps(?:,|$)/u,
+      /^128 kbps(?:,|$)/u,
+    ]);
+    await field.getByTestId('link-name').fill('Placeholder sabha sound');
+    await expect(field.getByText('.mp3', { exact: true })).toBeVisible();
+    await expect.poll(async () => (await linkView(win)).phase).toBe('looked');
+
+    // Native select popups are not a page image. Capture each real selected quality instead of
+    // inventing a dropdown or claiming a screenshot contains options that its browser did not show.
+    for (const [value, label, name] of [
+      ['0', 'Best', 'import-link-youtube-explicit-mp3-best'],
+      ['192', '192 kbps', 'import-link-youtube-explicit-mp3-192'],
+      ['128', '128 kbps', 'import-link-youtube-explicit-mp3-128'],
+    ] as const) {
+      await quality.selectOption(value);
+      await expect(quality).toHaveValue(value);
+      await expect(quality.locator('option:checked')).toContainText(label);
+      await expect(field.getByTestId('link-name')).toHaveValue('Placeholder sabha sound');
+      await expect(field.getByText('.mp3', { exact: true })).toBeVisible();
+      await expect(field.getByTestId('link-download')).toBeEnabled();
+      await expect(win.getByTestId('playlist-title')).toHaveText(PLAYLIST);
+      await expect(ordinary).toBeVisible();
+      // The actual generated Save in path can contain a host's temporary-directory identifier.
+      // Use the existing screenshot mask; the real filename, Format, Quality and context stay visible.
+      await shot(win, name, [field.getByTestId('link-folder')]);
+    }
+    expect(await linkView(win)).toMatchObject({ phase: 'looked', progress: null, saved: null });
+    expect(readFileSync(log, 'utf8')).toMatch(/^start look /mu);
+    expect(readFileSync(log, 'utf8')).not.toMatch(/^start download /mu);
+    // This case pictures configuration only. Download/import/destination outcomes use the real
+    // component acceptance cases; no completion or status actor is used to manufacture a picture.
+  } finally {
+    await app.close();
+    rmSync(work, { recursive: true, force: true });
   }
 });

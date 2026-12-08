@@ -114,7 +114,7 @@ export function fileMenuEntries(
     });
   if (target.trim) {
     const label =
-      target.kind === 'video' && target.place === 'playlist'
+      (target.kind === 'video' || target.kind === 'sound') && target.place === 'playlist'
         ? 'Trim (start, end and markers)…'
         : 'Start, end and markers…';
     editing.push({ label, icon: Bookmark, onSelect: target.trim });

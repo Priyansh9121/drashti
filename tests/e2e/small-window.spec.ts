@@ -391,6 +391,9 @@ const proBar = (first: string, lit: string[], wallpaper: string, blackout: strin
     if (lit.includes(layer)) return `Clear ${layer} (on screen) ${key}`;
     return `Clear ${layer}`;
   }),
+  // Pro Mode's since alpha.27 (the owner's review of 8 Dec, items 11 and 12); the practice never takes the box off.
+  'Put Picture in Picture',
+  'Lower Thirds',
   'What is this? Show controls',
   wallpaper,
   blackout,

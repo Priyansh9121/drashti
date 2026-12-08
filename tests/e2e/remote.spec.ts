@@ -1,4 +1,4 @@
-import type { Page } from '@playwright/test';
+import type { Page, Request } from '@playwright/test';
 import { expect, test } from '@playwright/test';
 import { mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -117,6 +117,34 @@ test('the remote’s waits are said as a status, and its empty places say where 
     await expect(p.getByTestId('remote-slides-none')).toHaveText(PHONE_REFUSAL.noDeck);
     await expect(p.getByTestId('remote-flow-none')).toBeVisible();
     await expect(p.getByTestId('remote-next-button')).toHaveCount(0);
+    // The phone's reads of what the words change, answered before Simple Mode goes on (rc1 run 48043492249): the
+    // playlists read again for the library's change, and the live words' slides. A read still on its way when the
+    // mode changes is refused, as it should be. The phone reads the lists again at most once each 500 ms
+    // (remote-store.ts LIST_REFRESH_GAP_MS): it is done once no read has started or ended for twice that.
+    const answered = new Set<string>();
+    const onTheirWay = new Set<Request>();
+    let lastRead = Date.now();
+    const apiPath = (r: Request) => {
+      const path = new URL(r.url()).pathname;
+      return path.startsWith('/api/') ? path : null;
+    };
+    p.on('request', (r) => {
+      if (apiPath(r) === null) return;
+      onTheirWay.add(r);
+      lastRead = Date.now();
+    });
+    p.on('requestfinished', (r) => {
+      const path = apiPath(r);
+      if (path === null) return;
+      onTheirWay.delete(r);
+      answered.add(path);
+      lastRead = Date.now();
+    });
+    p.on('requestfailed', (r) => {
+      if (apiPath(r) === null) return;
+      onTheirWay.delete(r);
+      lastRead = Date.now();
+    });
     // Words up from the computer, for the reload in Simple Mode below (no phone puts up words: the computer does).
     const words = join(mkdtempSync(join(tmpdir(), 'drashti-remote-words-')), 'Placeholder words.txt');
     writeFileSync(words, 'Placeholder words for the screens\n');
@@ -126,6 +154,17 @@ test('the remote’s waits are said as a status, and its empty places say where 
     await expect(p.getByTestId('remote-live').locator('[data-layer="slide"]')).toContainText(
       'Placeholder words for the screens',
     );
+    const wordsRead = `/api/v1/presentations/${encodeURIComponent(wordsId)}`;
+    await expect
+      .poll(
+        () =>
+          answered.has('/api/v1/playlists') &&
+          answered.has(wordsRead) &&
+          onTheirWay.size === 0 &&
+          Date.now() - lastRead > 1000,
+        { message: 'the phone’s reads of the playlists and the live words, answered' },
+      )
+      .toBe(true);
     // Simple Mode on the computer: Show and Chat, and nothing more is asked for.
     await win.evaluate(() => (globalThis as PageGlobals).drashti.app.setMode('simple'));
     await expect(p.getByTestId('remote-simple')).toContainText(PHONE_REFUSAL.simple);

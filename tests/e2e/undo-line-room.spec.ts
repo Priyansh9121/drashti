@@ -8,12 +8,13 @@ import { CI_WINDOW, sizeOperatorWindow } from './window-size';
 
 /*
  * The Undo line's room (QA24-UNDOLINE-2, from the review of QA23-UNDOLINE-1). The line at the foot of the left column
- * goes by itself a minute after the last change, and at once when its own Undo takes back the last change there is.
+ * goes by itself 10 s after the last change (a minute until alpha.27's item 7; its time standing still while the pointer
+ * or the keyboard is on it), and at once when its own Undo takes back the last change there is.
  * When it went, everything in the column above it moved by its height, unasked: a click aimed at a wallpaper or a
  * playlist could land on another (choosing a wallpaper changes the screens when nothing is up). Now, when it goes
  * with the pointer over the column, its room stays, empty, until the pointer is somewhere else, so nothing in the
  * column moves under the pointer; its words still go on time. With the pointer elsewhere, it goes as before. The
- * line's clock is held and moved on by the test (DRASHTI_TEST_UNDO_LINE): no real minute is waited. The changes are
+ * line's clock is held and moved on by the test (DRASHTI_TEST_UNDO_LINE): no real time is waited. The changes are
  * lower thirds deleted from their panel; placeholder names only.
  */
 
@@ -100,7 +101,7 @@ test('when the Undo line goes with the pointer over the left column, its room st
     if (!box) throw new Error('the left column is not in view');
     await win.mouse.move(box.x + box.width + 60, box.y + 120);
   };
-  /** A lower third deleted with its trash: a change the line says, with a minute of its own. */
+  /** A lower third deleted with its trash: a change the line says, with 10 s of its own. */
   const deleteOne = async (name: string) => {
     await row(name).getByTestId('lower-third-delete').click();
     await expect(row(name)).toHaveCount(0);
@@ -131,12 +132,12 @@ test('when the Undo line goes with the pointer over the left column, its room st
   await expect(room).toHaveCount(0);
   await expect.poll(top).toBeCloseTo(without, 0);
 
-  // 2. A change, then the pointer over the wallpapers when its minute is up: the words go on time, their room stays
+  // 2. A change, then the pointer over the wallpapers when its 10 s are up: the words go on time, their room stays
   //    (the wallpapers stay where the pointer found them).
   await deleteOne(NAMES[0]);
   expect(await top()).toBeCloseTo(withLine, 0);
   await overWallpapers();
-  await later(win, 59_000);
+  await later(win, 9_000);
   await drawn(win);
   await expect(line).toContainText(`Deleted “${NAMES[0]}”`);
   await later(win, 1_000);
@@ -154,14 +155,14 @@ test('when the Undo line goes with the pointer over the left column, its room st
   await expect(room).toHaveCount(0);
   await expect.poll(top).toBeCloseTo(without, 0);
 
-  // 3. A change made from the live column, the pointer still there when its minute is up: no room is kept; the
+  // 3. A change made from the live column, the pointer still there when its 10 s are up: no room is kept; the
   //    wallpapers go back down at once, away from the pointer, as before.
   await deleteOne(NAMES[1]);
   // Its words are another lower third's, so its own height (they could wrap differently).
   const otherLine = await line.boundingBox();
   if (!otherLine) throw new Error('the Undo line is not in view');
   expect(without - (await top())).toBeCloseTo(otherLine.height, 0);
-  await later(win, 60_000);
+  await later(win, 10_000);
   await drawn(win);
   await expect(line).toHaveCount(0);
   await expect(room).toHaveCount(0);

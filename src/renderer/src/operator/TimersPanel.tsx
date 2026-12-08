@@ -1,3 +1,4 @@
+import { openToolCalendar } from './tool-windows';
 import { useState } from 'react';
 import type { TimerState } from '../../../shared/timers';
 import { TIMER_KIND_NAMES } from '../../../shared/timers';
@@ -180,7 +181,7 @@ function StartCountdown({ onDone }: { onDone: () => void }) {
 }
 
 /** Countdowns, count-ups, countdowns to a time of day and clocks: start, pause, reset, edit, show. */
-export function TimersPanel() {
+export function TimersPanel({ standalone = false }: { standalone?: boolean } = {}) {
   const timers = useEngine((s) => s.state?.timers) ?? NO_TIMERS;
   // The timer up for the audience, if one is (Session 55).
   const alone = useEngine((s) => s.state?.layers.timer?.timerId ?? null);
@@ -200,7 +201,7 @@ export function TimersPanel() {
       help="timers"
       title="Timers"
       icon={Timer}
-      {...LIVE_SECTION}
+      {...(standalone ? {} : LIVE_SECTION)}
       remember="timers"
       data-testid="timers"
       bodyClassName="space-y-2 px-3 pb-3"
@@ -213,7 +214,8 @@ export function TimersPanel() {
               icon={CalendarDays}
               data-testid="open-calendar"
               onClick={() => {
-                openCalendar();
+                if (standalone) void openToolCalendar();
+                else openCalendar();
               }}
             >
               Calendar

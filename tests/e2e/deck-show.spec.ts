@@ -38,6 +38,7 @@ import {
   windowShowing,
 } from './helpers';
 import { launchMain, launchNode, pairNode } from './nodes';
+import { pEvidenceWanted, pHostLine, pWindowsLine } from './p-evidence';
 import { canvasPixels, near, pixels } from './pixels';
 import { expectPhoneRefuses } from './phone-refuses';
 import { holdClock } from './placeholder-slides';
@@ -97,7 +98,7 @@ async function allShow(outs: Page[], rgb: readonly number[], what: string): Prom
   for (const out of outs)
     await expect
       .poll(
-        async () => near((await canvasPixels(out, [MIDDLE]))[0], [rgb[0] ?? 0, rgb[1] ?? 0, rgb[2] ?? 0]),
+        async () => near(p8Seen(await canvasPixels(out, [MIDDLE])), [rgb[0] ?? 0, rgb[1] ?? 0, rgb[2] ?? 0]),
         {
           message: what,
           timeout: 15_000,
@@ -508,7 +509,10 @@ test('Drashti’s own transition set in the slide editor at 1024 × 645 comes in
 test('a deck’s video starts at its click with the time bar under LIVE, and its sound plays in step on Drashti’s audio', async () => {
   test.skip(ffmpeg === null, 'needs the bundled FFmpeg (pnpm fetch-ffmpeg)');
   test.setTimeout(180_000);
+  pHostLine('P9'); // P_EVIDENCE_V1 host line (p-evidence.ts): the runner as this test starts.
   const { app } = await launchApp({ DRASHTI_WINDOWED_OUTPUTS: '1', DRASHTI_EXTRA_DISPLAYS: '1' });
+  // P_EVIDENCE_V1 (P9, native-fail8): this test only (p-evidence.ts), how a page that crashes here ends.
+  const p9 = pEvidenceWanted() ? observeP9(app) : null;
   try {
     const win = await operatorPage(app);
     await operatorReady(win);
@@ -530,6 +534,7 @@ test('a deck’s video starts at its click with the time bar under LIVE, and its
     // Its click: it plays on the screen from then, its bar playing too.
     await dispatch(win, { type: 'next' });
     const clickAt = await stepAt(win);
+    p9?.click(clickAt);
     await expect(video).toHaveAttribute('data-deck-cover', 'none');
     await expect(bar).not.toHaveAttribute('data-paused', 'true');
     // The engine starts it at its click, from its start (main/engine/deck-steps.ts forwardSeeks).
@@ -568,6 +573,9 @@ test('a deck’s video starts at its click with the time bar under LIVE, and its
       win.locator(`[data-testid="time-bar-row"][data-playing="slide:${files.tone}"]`),
     ).toHaveAttribute('aria-label', 'Time of the sound on the slide');
   } finally {
+    p9?.finish();
+    // P_EVIDENCE_V1 (P9, macp9): whether each window counts as seen, once the test's own checks are over.
+    if (p9) await pWindowsLine('P9', app, 'end');
     await app.close();
   }
 });
@@ -575,6 +583,7 @@ test('a deck’s video starts at its click with the time bar under LIVE, and its
 test('a deck’s video shows only between its entrance and its exit: hidden before and after, never its poster, and in place once its entrance’s motion is over (C review)', async () => {
   test.skip(ffmpeg === null, 'needs the bundled FFmpeg (pnpm fetch-ffmpeg)');
   test.setTimeout(180_000);
+  pHostLine('deck579'); // P_EVIDENCE_V1 host line (p-evidence.ts): the runner as this test starts.
   const { app } = await launchApp({
     DRASHTI_WINDOWED_OUTPUTS: '1',
     DRASHTI_EXTRA_DISPLAYS: '1',
@@ -610,7 +619,15 @@ test('a deck’s video shows only between its entrance and its exit: hidden befo
     await expect(video).toHaveAttribute('data-deck-cover', 'hidden');
     await dispatch(win, { type: 'previous' });
     expect(await step(win)).toBe(1);
-    await expect(video).toHaveAttribute('data-deck-cover', 'none');
+    // P_EVIDENCE_V1 (deck:579, native-fail8): this test only (p-evidence.ts), the screen if this fails.
+    const p579 = pEvidenceWanted() ? observeDeck579() : null;
+    let inPlace = false;
+    try {
+      await expect(video).toHaveAttribute('data-deck-cover', 'none');
+      inPlace = true;
+    } finally {
+      await p579?.finish(inPlace, out, win, files.video);
+    }
   } finally {
     await app.close();
   }
@@ -619,6 +636,7 @@ test('a deck’s video shows only between its entrance and its exit: hidden befo
 test('after an unexpected restart a deck’s slide comes back on the same click, where it would be by now, and Next goes on from there (C review)', async () => {
   test.skip(ffmpeg === null, 'needs the bundled FFmpeg (pnpm fetch-ffmpeg)');
   test.setTimeout(240_000);
+  pHostLine('P8'); // P_EVIDENCE_V1 host line (p-evidence.ts): the runner as this test starts.
   const env = { DRASHTI_WINDOWED_OUTPUTS: '1', DRASHTI_EXTRA_DISPLAYS: '1' };
   const first = await launchApp(env);
   const win = await operatorPage(first.app);
@@ -648,7 +666,17 @@ test('after an unexpected restart a deck’s slide comes back on the same click,
     const out = await outputPage(second.app);
     await outputReady(out);
     await expect(out.locator('[data-deck-step="2"]')).toHaveAttribute('data-deck-phase', 'hold');
-    await allShow([out], HOLD_COLOUR, 'the click’s hold, where it would be by now');
+    // P_EVIDENCE_V1 (P8, native-fail8): this test only (p-evidence.ts), the colours read, the screen if it fails.
+    const p8 = pEvidenceWanted() ? observeP8() : null;
+    let shown = false;
+    try {
+      await allShow([out], HOLD_COLOUR, 'the click’s hold, where it would be by now');
+      shown = true;
+    } finally {
+      await p8?.finish(shown, out);
+      // P_EVIDENCE_V1 (P8, macp9): whether each window counts as seen, once the hold's check has decided.
+      if (p8) await pWindowsLine('P8', second.app, 'end');
+    }
     // Next goes on from that click: the next slide.
     await dispatch(win2, { type: 'next' });
     await expect.poll(async () => (await state(win2)).live.slideIndex).toBe(1);
@@ -1274,3 +1302,337 @@ test('a deck slide the operator points at in the list (or whose number is typed)
     await app.close();
   }
 });
+
+// ---- P_EVIDENCE_V1 (native-fail8, 8 Dec 2026): passive evidence for a held P group, never a verdict ----
+// On CI, for the asking test only, in a full run or a selection naming it (p-evidence.ts): one line an attempt, of
+// values only (no paths, no names), under 2 KB, kept by the bounded reader's P_EVIDENCE_V1 token. Listeners only: no
+// Main call, no page action, no timer, no wait; nothing here throws into the test or changes what it checks. The one
+// exception is P8's and P9's windows line (p-evidence.ts pWindowsLine, macp9): a capped read in Main, made only once the
+// test's own check has decided.
+
+function pEvidenceLine(group: string, values: Record<string, unknown>): void {
+  try {
+    const head = { group, attempt: test.info().retry };
+    let line = `P_EVIDENCE_V1 ${JSON.stringify({ ...head, ...values })}`;
+    const bytes = Buffer.byteLength(line, 'utf8');
+    if (bytes >= 2000) line = `P_EVIDENCE_V1 ${JSON.stringify({ ...head, incomplete: true, bytes })}`;
+    console.log(line);
+  } catch {
+    /* Evidence never changes the test. */
+  }
+}
+
+/**
+ * P9 (deck-show:508, "Target crashed" at its video's poll): which page crashed and how its process ended, as
+ * Drashti's own log says it (`Watchdog: <window> crashed (<reason>, <exit>)`, `A <type> process stopped (<reason>,
+ * code <n>)`) and Playwright's crash event for the page. Each fact [role, source, reason, exit, ms since observed],
+ * the first twelve; clickMs is the click's engine time from then. rc1's full native #1 (Mac p1) read the output's
+ * process ended "killed, exit code 2" about 13.3 s after the click, both attempts: Chromium's code for a renderer
+ * Drashti stops itself (exit-code.ts), as its watchdog restarts a hung window. So the watchdog's other lines for a
+ * window are facts too (source `watchdog-<kind>`: unresponsive, responsive, hung with its reason, restarted, reloaded),
+ * and `stack` keeps the start of the first hung window's JavaScript as the watchdog asked it.
+ */
+function observeP9(app: ElectronApplication): { click(at: number): void; finish(): void } {
+  const started = Date.now();
+  let clickMs: number | null = null;
+  const facts: (string | number | null)[][] = [];
+  let total = 0;
+  let errors = 0;
+  let stack: string | null = null;
+  const reasons = [
+    'clean-exit',
+    'abnormal-exit',
+    'killed',
+    'crashed',
+    'oom',
+    'launch-failed',
+    'integrity-failure',
+    'memory-eviction',
+  ];
+  const reasonOf = (reason: string | undefined) =>
+    reason !== undefined && reasons.includes(reason) ? reason : 'other';
+  const exitOf = (exit: string | undefined) =>
+    exit === undefined
+      ? null
+      : (/^(signal \d+(?:: SIG[A-Z]+)?|exit code (?:-?\d+|0x[0-9A-Fa-f]+))$/u.exec(exit.trim())?.[1] ??
+        'other');
+  const note = (role: string, source: string, reason: string | null, exit: string | null) => {
+    total++;
+    if (facts.length < 12) facts.push([role, source, reason, exit, Date.now() - started]);
+  };
+  const onConsole = (message: { text(): string }) => {
+    try {
+      // A hung window's line carries its JavaScript and can be long: read up to 4096 characters of any line.
+      const text = message.text().slice(0, 4096);
+      const window = /Watchdog: (.+?) crashed \(([^,()]+)(?:, ([^()]*))?\)/u.exec(text);
+      if (window) {
+        const name = window[1] ?? '';
+        const role =
+          name === 'operator'
+            ? 'operator'
+            : name === 'audio player'
+              ? 'audio'
+              : name.startsWith('output "')
+                ? 'output'
+                : 'other';
+        note(role, 'watchdog', reasonOf(window[2]), exitOf(window[3]));
+        return;
+      }
+      const kind =
+        /Watchdog: (.+?) (unresponsive|responsive|hung|restarted|reloaded)(?: \(([^()]*)\))?(?:; its JavaScript: ([\s\S]*))?/u.exec(
+          text,
+        );
+      if (kind) {
+        const name = kind[1] ?? '';
+        const role =
+          name === 'operator'
+            ? 'operator'
+            : name === 'audio player'
+              ? 'audio'
+              : name.startsWith('output "')
+                ? 'output'
+                : 'other';
+        note(role, `watchdog-${kind[2] ?? ''}`, kind[3]?.slice(0, 60) ?? null, null);
+        if (kind[2] === 'hung' && stack === null && kind[4] !== undefined) stack = kind[4].slice(0, 400);
+        return;
+      }
+      const child = /A (\w+) process stopped \(([^,()]+), code (-?\d+)\)/u.exec(text);
+      if (child) {
+        const type = child[1] ?? '';
+        const role = type === 'GPU' ? 'gpu' : type === 'Utility' ? 'utility' : 'other-child';
+        note(role, 'child', reasonOf(child[2]), child[3] ?? null);
+      }
+    } catch {
+      errors++;
+    }
+  };
+  const pages = new Map<Page, () => void>();
+  const attach = (page: Page) => {
+    if (pages.has(page) || pages.size >= 8) return;
+    const crashed = () => {
+      let role = 'other';
+      try {
+        const file = new URL(page.url()).pathname.split('/').at(-1);
+        role =
+          file === 'index.html'
+            ? 'operator'
+            : file === 'output.html'
+              ? 'output'
+              : file === 'audio.html'
+                ? 'audio'
+                : 'other';
+      } catch {
+        errors++;
+      }
+      note(role, 'page-crash', null, null);
+    };
+    page.on('crash', crashed);
+    pages.set(page, crashed);
+  };
+  const onWindow = (page: Page) => {
+    try {
+      attach(page);
+    } catch {
+      errors++;
+    }
+  };
+  try {
+    app.on('console', onConsole);
+    app.on('window', onWindow);
+    for (const page of app.windows()) attach(page);
+  } catch {
+    errors++;
+  }
+  return {
+    click(at) {
+      clickMs = at - started;
+    },
+    finish() {
+      try {
+        app.removeListener('console', onConsole);
+        app.removeListener('window', onWindow);
+        for (const [page, listener] of pages) page.removeListener('crash', listener);
+      } catch {
+        errors++;
+      }
+      pEvidenceLine('P9', { clickMs, facts, total, pages: pages.size, stack, errors });
+    },
+  };
+}
+
+/** P8's note of allShow's colour reads, set only while the P8 observer runs (on its own CI selection). */
+let p8Recorder: ((rgba: number[] | undefined) => void) | null = null;
+
+/** allShow's own read, given back unchanged: the first point's colour. P8's observer notes it while it runs. */
+function p8Seen(read: number[][]): number[] | undefined {
+  try {
+    p8Recorder?.(read[0]);
+  } catch {
+    /* Evidence never changes the test. */
+  }
+  return read[0];
+}
+
+/**
+ * The failing path's one look: given at most `ms` (a cap, never a wait the test makes), or 'late', or 'failed', so it
+ * can never hold the test up or replace its error.
+ */
+async function pEvidenceWithin<T>(ms: number, read: () => Promise<T>): Promise<T | 'late' | 'failed'> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  try {
+    return await Promise.race([
+      read(),
+      new Promise<'late'>((resolve) => {
+        timer = setTimeout(() => {
+          resolve('late');
+        }, ms);
+      }),
+    ]);
+  } catch {
+    return 'failed';
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+/**
+ * In the page, for P8: the deck's steps (number, phase), the held step's children (tag; has a deck video, a still, a
+ * poster; cover, warm-up, stopped; opacity, visibility, display; a video's readyState, time, paused, error, size or a
+ * picture's complete and size), and how many covers of each kind. Values only: no ids, no addresses.
+ */
+const deckHoldScreenRead = (step: number) => {
+  const short = (value: string | null | undefined) =>
+    value === null || value === undefined || value === '' ? null : value.slice(0, 16);
+  const count = (selector: string) => document.querySelectorAll(selector).length;
+  const held = document.querySelector(`[data-deck-step="${String(step)}"]`);
+  const child = (el: Element) => {
+    const style = el instanceof HTMLElement ? el.style : null;
+    const media =
+      el instanceof HTMLVideoElement
+        ? [
+            el.readyState,
+            Math.round(el.currentTime * 1000) / 1000,
+            el.paused ? 1 : 0,
+            el.error?.code ?? null,
+            el.videoWidth,
+            el.videoHeight,
+          ]
+        : el instanceof HTMLImageElement
+          ? [el.complete ? 1 : 0, el.naturalWidth, el.naturalHeight]
+          : null;
+    return [
+      el.tagName.toLowerCase().slice(0, 8),
+      el.hasAttribute('data-deck-video') ? 1 : 0,
+      el.hasAttribute('data-deck-still') ? 1 : 0,
+      el.hasAttribute('data-deck-poster') ? 1 : 0,
+      short(el.getAttribute('data-deck-cover')),
+      short(el.getAttribute('data-warm-up')),
+      short(el.getAttribute('data-stopped')),
+      short(style?.opacity),
+      short(style?.visibility),
+      short(style?.display),
+      media,
+    ];
+  };
+  return {
+    steps: [...document.querySelectorAll('[data-deck-step]')]
+      .slice(0, 4)
+      .map((el) => [short(el.getAttribute('data-deck-step')), short(el.getAttribute('data-deck-phase'))]),
+    childCount: held ? held.children.length : null,
+    children: held ? [...held.children].slice(0, 6).map(child) : null,
+    covers: [
+      count('[data-deck-cover]'),
+      count('[data-deck-poster]'),
+      count('[data-warm-up]'),
+      count('[data-warm-cover]'),
+      count('[data-warm-final-cover]'),
+      count('[data-testid="stopped-cover"]'),
+    ],
+  };
+};
+
+/**
+ * P8 (deck-show:631, the restarted deck's hold colour not read within 15 s): allShow's own colour reads, the last
+ * 20, each [ms since observed, r, g, b, a], and how many; when the colour was not shown, one look at the output
+ * (deckHoldScreenRead), capped at 2 s. A shown colour adds no read.
+ */
+function observeP8(): { finish(shown: boolean, out: Page): Promise<void> } {
+  const started = Date.now();
+  const reads: (number | null)[][] = [];
+  let count = 0;
+  let errors = 0;
+  p8Recorder = (rgba) => {
+    try {
+      count++;
+      if (reads.length === 20) reads.shift();
+      reads.push([Date.now() - started, ...(rgba ? rgba.slice(0, 4).map((v) => Math.round(v)) : [null])]);
+    } catch {
+      errors++;
+    }
+  };
+  return {
+    async finish(shown, out) {
+      p8Recorder = null;
+      const screen = shown ? null : await pEvidenceWithin(2000, () => out.evaluate(deckHoldScreenRead, 2));
+      pEvidenceLine('P8', { shown, count, reads, screen, errors });
+    },
+  };
+}
+
+/**
+ * In the page, for deck:579: the videos with this media id (how many; for each, has a cover attribute, its value,
+ * its step's number and phase, under an arrival or a leaving), the deck's steps, and how many videos in all. The id
+ * only finds them; it is never given back.
+ */
+const deck579ScreenRead = (mediaId: string) => {
+  const short = (value: string | null | undefined) =>
+    value === null || value === undefined || value === '' ? null : value.slice(0, 16);
+  const videos = [...document.querySelectorAll(`video[data-media-id="${mediaId}"]`)];
+  return {
+    videos: videos.length,
+    each: videos.slice(0, 3).map((video) => {
+      const step = video.closest('[data-deck-step]');
+      return [
+        video.hasAttribute('data-deck-cover') ? 1 : 0,
+        short(video.getAttribute('data-deck-cover')),
+        short(step?.getAttribute('data-deck-step')),
+        short(step?.getAttribute('data-deck-phase')),
+        video.closest('[data-slide-in]') ? 1 : 0,
+        video.closest('[data-slide-out]') ? 1 : 0,
+      ];
+    }),
+    steps: [...document.querySelectorAll('[data-deck-step]')]
+      .slice(0, 4)
+      .map((el) => [short(el.getAttribute('data-deck-step')), short(el.getAttribute('data-deck-phase'))]),
+    allVideos: document.querySelectorAll('video').length,
+  };
+};
+
+/**
+ * deck:579 (its video not read in place, data-deck-cover "none", within 20 s of Back): when it was not, one look at
+ * the output (deck579ScreenRead) and the engine's slide (its step, and ms since that step), each capped at 2 s. In
+ * place adds no read.
+ */
+function observeDeck579(): {
+  finish(inPlace: boolean, out: Page, win: Page, mediaId: string): Promise<void>;
+} {
+  return {
+    async finish(inPlace, out, win, mediaId) {
+      const screen = inPlace
+        ? null
+        : await pEvidenceWithin(2000, () => out.evaluate(deck579ScreenRead, mediaId));
+      const engine = inPlace
+        ? null
+        : await pEvidenceWithin(2000, async () => {
+            const slide = (await state(win)).layers.slide;
+            return slide
+              ? {
+                  step: slide.step ?? null,
+                  msSinceStep: slide.stepAt === undefined ? null : Date.now() - slide.stepAt,
+                }
+              : null;
+          });
+      pEvidenceLine('deck579', { inPlace, screen, engine });
+    },
+  };
+}

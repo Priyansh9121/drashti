@@ -59,6 +59,11 @@ const ZONES = ['left', 'middle', 'right'] as const;
 /** Activating any ? closes the previous card before the new card receives the keyboard. */
 const CARD_OPEN = 'drashti:what-is-this-open';
 
+/** A window's owner closes its Help portals before a mode change removes their controls. */
+export function dismissWhatIsThis(): void {
+  document.dispatchEvent(new Event(CARD_OPEN));
+}
+
 /** An element's box, or null when it is not drawn. */
 function boxOf(el: Element | null | undefined): Box | null {
   if (!el || el.getClientRects().length === 0) return null;

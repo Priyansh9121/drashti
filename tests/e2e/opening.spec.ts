@@ -28,6 +28,7 @@ import {
 } from './helpers';
 import { logLines } from './log-lines';
 import { PLACEHOLDER_OPENING_PHOTO } from './opening-photo';
+import { pEvidenceWanted, pHostLine, pOpeningSoundRead, pWindowsLine } from './p-evidence';
 import { lightOf } from './pixels';
 import { drawPicture, engineState, goLive, halves, makeSlides, plain } from './placeholder-slides';
 import { makeTestTone } from './test-media';
@@ -881,6 +882,7 @@ function heardGently(notes: SoundNote[]): { heard: SoundNote[]; loudest: number 
 
 test('the pack’s sound (a generated tone, any case) plays gently with its photo in the preview and as Drashti starts, in the operator window only, and stops as the two seconds end; never with the default photo; taken out, none', async () => {
   test.setTimeout(240_000);
+  pHostLine('P10'); // P_EVIDENCE_V1 host line (p-evidence.ts): the runner as this test starts.
   const toneDir = mkdtempSync(join(tmpdir(), 'drashti-opening-tone-'));
   // Six seconds of a placeholder tone: longer than the opening, so its fading out and stopping show.
   const tone = readFileSync(makeTestTone(join(toneDir, 'tone.wav'), { seconds: 6, hz: 440, rate: 48_000 }));
@@ -927,6 +929,8 @@ test('the pack’s sound (a generated tone, any case) plays gently with its phot
     // About two seconds, never the six of its file.
     expect((heard.at(-1)?.t ?? 0) - (heard[0]?.t ?? 0)).toBeLessThanOrEqual(TWO_SECONDS + 300);
     expect(Math.max(...noted.filter((n) => n.there).map((n) => n.at))).toBeLessThan(2.6);
+    // P_EVIDENCE_V1 (P10, macp9): the same windows after the preview's sound played, to set beside the start's below.
+    await pWindowsLine('P10', app, 'preview');
     await app.close();
   }
   expect(openingLog(userData).join(' ')).not.toMatch(/SOUND\.WAV|1\.png/u);
@@ -940,15 +944,55 @@ test('the pack’s sound (a generated tone, any case) plays gently with its phot
   await holdOpening(win);
   await expect(win.locator('audio[data-opening-sound]')).toHaveCount(1);
   // Played (well into its file), then stopped by itself.
-  await expect
-    .poll(
-      () =>
-        win
-          .locator('audio[data-opening-sound]')
-          .evaluate((el: HTMLAudioElement) => el.paused && el.currentTime > 1),
-      { timeout: 10_000 },
-    )
-    .toBe(true);
+  // P_EVIDENCE_V1 (P10, native-fail8): this test only (p-evidence.ts), what each of these polls read too.
+  const p10 = pEvidenceWanted() ? observeP10() : null;
+  try {
+    await expect
+      .poll(
+        () =>
+          p10
+            ? win
+                .locator('audio[data-opening-sound]')
+                .evaluate((el: HTMLAudioElement) => ({
+                  done: el.paused && el.currentTime > 1,
+                  paused: el.paused,
+                  t: el.currentTime,
+                  readyState: el.readyState,
+                  error: el.error?.code ?? null,
+                  ended: el.ended,
+                  level: el.dataset['level'] ?? null,
+                  count: document.querySelectorAll('audio[data-opening-sound]').length,
+                  // The opening's own player, inside the start cover (OpeningAtStart.tsx): its photo shown or the lamp
+                  // instead (READY_WAIT, OpeningPlayer.tsx), held. The cover itself carries neither (full native #1).
+                  photos:
+                    document
+                      .querySelector('[data-testid="opening-start"] [data-opening-held]')
+                      ?.getAttribute('data-photos') ?? null,
+                  held:
+                    document
+                      .querySelector('[data-testid="opening-start"] [data-opening-held]')
+                      ?.getAttribute('data-opening-held') ?? null,
+                  // rc1's full native #1 read readyState 0 and no error throughout (Mac p2): whether its file was being
+                  // fetched (networkState 2), any of it arrived (buffered to, s), and the scheme it was asked from.
+                  net: el.networkState,
+                  buffered: el.buffered.length > 0 ? el.buffered.end(el.buffered.length - 1) : 0,
+                  scheme: /^[a-z][a-z0-9+.-]{0,23}:/u.exec(el.currentSrc || el.src)?.[0] ?? null,
+                }))
+                .then((read) => p10.read(read))
+            : win
+                .locator('audio[data-opening-sound]')
+                .evaluate((el: HTMLAudioElement) => el.paused && el.currentTime > 1),
+        { timeout: 10_000 },
+      )
+      .toBe(true);
+  } finally {
+    // P_EVIDENCE_V1 (P10, macp9): whether Chromium asked Main for the sound's file, and how Main answered (a count Main
+    // keeps in tests only), then whether each window counts as seen as Drashti started; both once the poll has decided.
+    if (p10) {
+      p10.finish(await pOpeningSoundRead(first.app));
+      await pWindowsLine('P10', first.app, 'start');
+    }
+  }
   heardGently(await notes());
   const stopped = await win
     .locator('audio[data-opening-sound]')
@@ -991,3 +1035,92 @@ test('the pack’s sound (a generated tone, any case) plays gently with its phot
   await expect.poll(() => openingLog(userData).at(-1)).toBe('Opening: its sound was taken out');
   await second.app.close();
 });
+
+// ---- P_EVIDENCE_V1 (native-fail8, 8 Dec 2026): passive evidence for a held P group, never a verdict ----
+// On CI, for the asking test only, in a full run or a selection naming it (p-evidence.ts): one line an attempt, of
+// values only (no paths, no names), under 2 KB, kept by the bounded reader's P_EVIDENCE_V1 token. It notes what the
+// poll reads anyway, with the same check: no Main call, page action, timer or wait; nothing here throws into the test
+// or changes its verdict. The exceptions are P10's windows lines (p-evidence.ts pWindowsLine, macp9) and its read of
+// the opening sound's requests (pOpeningSoundRead, macp9): capped reads in Main, made only once the preview's checks,
+// and the start's poll, have decided.
+
+function pEvidenceLine(group: string, values: Record<string, unknown>): void {
+  try {
+    const head = { group, attempt: test.info().retry };
+    let line = `P_EVIDENCE_V1 ${JSON.stringify({ ...head, ...values })}`;
+    const bytes = Buffer.byteLength(line, 'utf8');
+    if (bytes >= 2000) line = `P_EVIDENCE_V1 ${JSON.stringify({ ...head, incomplete: true, bytes })}`;
+    console.log(line);
+  } catch {
+    /* Evidence never changes the test. */
+  }
+}
+
+interface OpeningSoundRead {
+  done: boolean;
+  paused: boolean;
+  t: number;
+  readyState: number;
+  error: number | null;
+  ended: boolean;
+  level: string | null;
+  count: number;
+  photos: string | null;
+  held: string | null;
+  net: number;
+  buffered: number;
+  scheme: string | null;
+}
+
+/**
+ * P10 (opening:882, its sound never reading paused past 1 s as Drashti starts): the poll's readings, the last 16,
+ * each [ms since the poll began, paused, currentTime, readyState, error code, ended, data-level, how many opening
+ * sounds, the opening's data-photos (1 its photo, 0 the lamp after READY_WAIT), data-opening-held, networkState,
+ * buffered to (s)]; the last read's source scheme; and how many polls read. read() gives back the poll's own check
+ * unchanged. finish(sound) adds Main's count of the opening sound's requests (macp9, p-evidence.ts pOpeningSoundRead),
+ * with soundAt, ms since the poll began as it was read: a request `now - at` ms before the read came about
+ * `soundAt - (now - at)` ms into the poll (negative: before it).
+ */
+function observeP10(): { read(r: OpeningSoundRead): boolean; finish(sound?: unknown): void } {
+  const started = Date.now();
+  const reads: (number | string | null)[][] = [];
+  let polls = 0;
+  let errors = 0;
+  let scheme: string | null = null;
+  return {
+    read(r) {
+      try {
+        polls++;
+        scheme = typeof r.scheme === 'string' ? r.scheme.slice(0, 24) : null;
+        if (reads.length === 16) reads.shift();
+        reads.push([
+          Date.now() - started,
+          r.paused ? 1 : 0,
+          Math.round(r.t * 1000) / 1000,
+          r.readyState,
+          r.error,
+          r.ended ? 1 : 0,
+          typeof r.level === 'string' ? r.level.slice(0, 8) : null,
+          r.count,
+          r.photos === null ? null : Number(r.photos),
+          r.held === null ? null : r.held === 'true' ? 1 : 0,
+          r.net,
+          Math.round(r.buffered * 1000) / 1000,
+        ]);
+      } catch {
+        errors++;
+      }
+      return r.done;
+    },
+    finish(sound) {
+      const soundAt = Date.now() - started;
+      pEvidenceLine('P10', {
+        polls,
+        reads,
+        scheme,
+        errors,
+        ...(sound === undefined ? {} : { sound, soundAt }),
+      });
+    },
+  };
+}

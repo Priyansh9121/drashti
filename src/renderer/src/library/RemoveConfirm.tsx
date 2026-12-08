@@ -86,12 +86,16 @@ export function RemovePlaylistConfirm({ undoKey }: { undoKey: string }) {
 
 /**
  * Taking rows out of a playlist (Session 55, Part 14), asked first only when one is on the screens, or for a folder
- * playlist's folder (everything in it goes, with one Undo). The library keeps them.
+ * playlist's folder (everything in it goes, with one Undo). The library keeps them, except a video's row's video used
+ * nowhere else (the owner's review, 8 Dec 2026, item 5: playlists/row-removal.ts), which leaves the Library too, said
+ * here with the videos the Library keeps and why.
  */
 export function RemoveItemsConfirm({ undoKey }: { undoKey: string }) {
   const pending = usePlaylists((s) => s.confirmRemoveItems);
   if (!pending) return null;
   const count = pending.names.length;
+  const library = pending.library ?? [];
+  const kept = pending.kept ?? [];
   const what =
     pending.folder !== null
       ? `the folder “${folderName(pending.folder)}”`
@@ -100,7 +104,7 @@ export function RemoveItemsConfirm({ undoKey }: { undoKey: string }) {
         : `${String(count)} items`;
   return (
     <ConfirmDialog
-      title={`Take ${what} out of “${pending.playlist}”?`}
+      title={`Take ${what} out of “${pending.playlist}”${library.length > 0 && library.length === count ? ' and the Library' : ''}?`}
       confirmLabel="Take out"
       onCancel={cancelRemoveItems}
       onConfirm={() => void confirmRemoveItems()}
@@ -117,9 +121,23 @@ export function RemoveItemsConfirm({ undoKey }: { undoKey: string }) {
           “{pending.live}” is on the screens now. It stays up until you change it.
         </p>
       )}
+      {library.length > 0 && (
+        <p data-testid="remove-items-library">
+          {library.length === 1
+            ? `“${library[0] ?? ''}” leaves`
+            : `${library.map((n) => `“${n}”`).join(', ')} leave`}{' '}
+          the Library too: nothing else uses {library.length === 1 ? 'it' : 'them'}. Drashti’s own copy goes;
+          your file stays where it is.
+        </p>
+      )}
+      {kept.map((k) => (
+        <p key={k.mediaId} data-testid="remove-items-kept">
+          The Library keeps “{k.name}”: {k.why}.
+        </p>
+      ))}
       <p>
-        The library keeps {count === 1 ? 'it' : 'them'}. You can bring {count === 1 ? 'it' : 'them'} back with
-        Undo ({undoKey}).
+        {library.length === 0 ? `The library keeps ${count === 1 ? 'it' : 'them'}. ` : ''}You can bring{' '}
+        {count === 1 ? 'it' : 'them'} back with Undo ({undoKey}).
       </p>
     </ConfirmDialog>
   );

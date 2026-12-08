@@ -8,6 +8,12 @@ import type { CameraAccess, VideoInput, VideoInputsView, VideoInputStatus } from
 import type { CameraSystem } from './camera';
 import { VIDEO_INPUTS_FILE } from './video-inputs-file';
 import { RESTORE_WAIT_MS, VideoInputsService } from './video-inputs-service';
+import { wirelessCameraDevice } from '../../shared/wireless-camera';
+
+function required<T>(value: T | undefined): T {
+  if (value === undefined) throw new Error('Expected the generated test value');
+  return value;
+}
 
 /* Video inputs in the main process (Session 50): placeholder names, stand-ins for the camera and the engine. */
 
@@ -19,6 +25,28 @@ afterEach(() => {
 
 const PAGE_LIVE = 11;
 const PAGE_OUTPUT = 12;
+
+describe('Main-owned wireless capture IDs', () => {
+  it('ordinary add/update cannot forge, replace or convert a reserved ID; the secure service can create it once', () => {
+    const { service } = setup();
+    const device = wirelessCameraDevice('00000000-0000-4000-8000-000000000001');
+    const fields = { name: 'Generated phone', device, fit: 'fit' as const };
+    expect(service.add(fields).ok).toBe(false);
+    expect(service.add({ ...fields, device: 'drashti-camera:invalid' }).ok).toBe(false);
+    const result = service.addWireless(fields);
+    if (!result.ok) throw new Error('Expected a Main-owned wireless input');
+    const input = required(result.view.inputs[0]);
+    expect(service.addWireless({ ...fields, name: 'Duplicate key' }).ok).toBe(false);
+    expect(service.update(input.id, { name: 'Renamed phone', fit: 'fill' }).ok).toBe(true);
+    expect(service.update(input.id, { device: 'Computer camera' }).ok).toBe(false);
+    const local = service.add({ name: 'Computer', device: 'Computer camera', fit: 'fit' });
+    if (!local.ok) throw new Error('Expected a local input');
+    expect(
+      service.update(required(local.view.inputs.find((item) => item.name === 'Computer')).id, { device }).ok,
+    ).toBe(false);
+    service.close();
+  });
+});
 
 function setup(options: { access?: CameraAccess } = {}) {
   const dir = mkdtempSync(join(tmpdir(), 'drashti-video-inputs-'));

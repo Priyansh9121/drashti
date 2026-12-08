@@ -2,6 +2,8 @@ import { useEffect, useState, useSyncExternalStore } from 'react';
 import type { DrashtiBridge } from '../../../shared/bridge';
 import type { InputBackground } from '../../../shared/engine/state';
 import { useStagePreview } from './live-here';
+import { wirelessCameraId } from '../../../shared/wireless-camera';
+import { useWirelessInput } from './wireless-input';
 import {
   findInputDevice,
   notFoundReason,
@@ -199,10 +201,14 @@ function subscribe(listener: () => void): () => void {
  * Video Input…, and the input up now): its picture, and how it stands. Null opens nothing.
  */
 export function useInputCapture(device: string | null): InputCapture {
-  useEffect(() => (device === null ? undefined : hold(device)), [device]);
-  return useSyncExternalStore(subscribe, () =>
-    device === null ? ABSENT : (entries.get(device)?.view ?? OPENING),
+  const wirelessId = device === null ? null : wirelessCameraId(device);
+  const wireless = useWirelessInput(wirelessId);
+  const local = wirelessId === null ? device : null;
+  useEffect(() => (local === null ? undefined : hold(local)), [local]);
+  const capture = useSyncExternalStore(subscribe, () =>
+    local === null ? ABSENT : (entries.get(local)?.view ?? OPENING),
   );
+  return wirelessId === null ? capture : wireless;
 }
 
 /** The bridge's own group, where this page has it (a phone's page has no bridge at all). */

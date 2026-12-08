@@ -196,11 +196,13 @@ test('Media: a video’s container, length, size, its picture and both its sound
   await expect(dialog).toHaveCount(0);
   // It only read the file: the background plays on, from the same start, never moved or paused.
   expect(await background(win)).toEqual(before);
+  // Closed (leak8: left running, it stayed until its CI worker ended).
+  await app.close();
 });
 
 test('a playlist’s row and an audio playlist’s track: pixels shaped 16:9, an interlaced file’s own scan, an MP3 with its cover; Simple Mode’s rows too', async () => {
   test.setTimeout(180_000);
-  const { win, dir } = await start();
+  const { app, win, dir } = await start();
   const [videoId = '', soundId = ''] = await importAndGetIds(win, [
     widePixels(join(dir, 'Placeholder wide pixels.mp4')),
     withCover(join(dir, 'Placeholder cover.mp3')),
@@ -276,4 +278,5 @@ test('a playlist’s row and an audio playlist’s track: pixels shaped 16:9, an
   );
   await expect(line(dialog, 'Picture', 'Codec')).toHaveText('H.264');
   await expectNoSeriousA11yIssues(win, 'Media information in Simple Mode');
+  await app.close();
 });

@@ -1195,6 +1195,192 @@ describe('a sound or a picture the engine sends somewhere new: a skip or a jump 
     }
   });
 
+  for (const kind of KINDS) {
+    for (const [direction, jumpMs] of [
+      ['Back', -15_000],
+      ['Forward', 15_000],
+    ] as const) {
+      it(`${kind.what}: pending ${direction} 15 s starts as the previous seek lands, without an interval wait or a source reload`, () => {
+        const v = new FakeMedia(40, { seekMs: 100 });
+        const s = played(v, kind);
+        try {
+          runFor(v, 2000);
+          // As in the existing overlapping-skip control, a prior jump teaches its 100 ms landing.
+          s.jumpTo(0);
+          runFor(v, 2000);
+          const before = v.seeks;
+          s.jumpTo(s.clockMs() + 15_000);
+          expect(v.seeks, 'the first Forward 15 s started').toBe(before + 1);
+          runFor(v, 50);
+          s.jumpTo(s.clockMs() + jumpMs);
+          expect(v.seeks, 'no currentTime write while the first seek is still landing').toBe(before + 1);
+          runFor(v, 49);
+          expect(v.seeking, 'the first seek has not landed').toBe(true);
+          expect(v.seeks, 'the pending jump has not interrupted its landing').toBe(before + 1);
+          // The existing FakeMedia dispatches seeked here. The next 250 ms check is still 150 ms away.
+          runFor(v, 1);
+          expect(v.seeks, 'the latest pending jump began in the landing event').toBe(before + 2);
+          expect(v.seeking, 'the pending jump is now landing').toBe(true);
+          runFor(v, 100);
+          expect(v.seeking, 'its own landing completed').toBe(false);
+          expect(v.seeks, 'its own seeked event did not start another seek').toBe(before + 2);
+          expect(
+            Math.abs(s.offset()),
+            'the latest requested position, in the original sync margin',
+          ).toBeLessThan(IN_STEP);
+          runFor(v, 300);
+          expect(v.seeks, 'no repeated seek after that landing').toBe(before + 2);
+          expect(Math.abs(s.offset()), 'still in step').toBeLessThan(IN_STEP);
+          expect(v.sourceAssignments, 'the same loaded player').toBe(1);
+        } finally {
+          s.stop();
+        }
+      });
+    }
+  }
+
+  for (const mode of [
+    { what: 'a paused sound', kind: KINDS[0], loop: false, toMs: 5000, paused: true },
+    { what: 'a picture sent to its file end', kind: KINDS[1], loop: false, toMs: 40_000 },
+    {
+      what: 'a picture sent to its clip end',
+      kind: KINDS[1],
+      loop: false,
+      clip: { startMs: 1000, endMs: 25_000 },
+      toMs: 25_000,
+    },
+    {
+      what: 'a clipped loop sent across its end',
+      kind: KINDS[1],
+      loop: true,
+      clip: { startMs: 0, endMs: 30_000 },
+      toMs: 29_975,
+    },
+  ]) {
+    it(`${mode.what}: a pending move takes its ordinary pause, end or loop branch when the earlier seek lands`, () => {
+      const v = new FakeMedia(40, { seekMs: 100 });
+      const startedAt = Date.now();
+      const timing: { loop: boolean; clip?: PlaybackClip; seek?: PlaybackSeek } = {
+        loop: mode.loop,
+        ...('clip' in mode ? { clip: mode.clip } : {}),
+      };
+      const playback = startPlayback(v as unknown as HTMLMediaElement, {
+        mediaId: 'pending-bounds',
+        startedAt,
+        audible: mode.kind.audible,
+        limits: mode.kind.limits,
+        timing: () => timing,
+      });
+      try {
+        runFor(v, 2000);
+        timing.seek = { at: Date.now(), toMs: 20_000 };
+        playback.resync();
+        const first = v.seeks;
+        runFor(v, 50);
+        timing.seek = {
+          at: Date.now(),
+          toMs: mode.toMs,
+          ...('paused' in mode ? { paused: mode.paused } : {}),
+        };
+        playback.resync();
+        expect(v.seeks, 'no interruption while seeking').toBe(first);
+        runFor(v, 50);
+        expect(v.seeks, 'one move from the landing event').toBe(first + 1);
+        const at = playbackPosition({ startedAt, ...timing }, 40, Date.now());
+        expect(v.currentTime, 'the ordinary bound or wrapped target').toBeCloseTo(at, 5);
+        expect(v.paused, 'paused at an end or explicit pause, playing through a loop').toBe(!mode.loop);
+        runFor(v, 100);
+        expect(v.seeks, 'no repeat from that move’s own landing').toBe(first + 1);
+        if (!mode.loop) {
+          runFor(v, 1000);
+          expect(v.paused, 'held there afterwards').toBe(true);
+          expect(v.currentTime, 'still at the same bound').toBeCloseTo(mode.toMs / 1000, 5);
+          expect(v.seeks, 'no extra hold seek').toBe(first + 1);
+        } else {
+          runFor(v, 1000);
+          const clock = playbackPosition({ startedAt, ...timing }, 40, Date.now());
+          expect(Math.abs(playbackOffset(v.currentTime, clock, 30, true)), 'loop still in step').toBeLessThan(
+            IN_STEP,
+          );
+          expect(v.currentTime, 'inside the clip').toBeGreaterThanOrEqual(0);
+          expect(v.currentTime, 'before the clip end').toBeLessThan(30);
+        }
+        expect(v.sourceAssignments, 'no reload').toBe(1);
+      } finally {
+        playback();
+      }
+    });
+  }
+
+  it('a future cued move pending behind a seek stays at zero rate until its own Go', () => {
+    const v = new FakeMedia(40, { seekMs: 100 });
+    const timing: { loop: boolean; seek?: PlaybackSeek } = { loop: false };
+    const playback = startPlayback(v as unknown as HTMLMediaElement, {
+      mediaId: 'pending-cue',
+      startedAt: Date.now(),
+      prepareScheduledStart: true,
+      timing: () => timing,
+    });
+    try {
+      runFor(v, 2000);
+      timing.seek = { at: Date.now(), toMs: 20_000 };
+      playback.resync();
+      const first = v.seeks;
+      runFor(v, 50);
+      const go = Date.now() + 500;
+      timing.seek = { at: go, toMs: 5000 };
+      playback.resync();
+      expect(v.seeks, 'the previous seek is still landing').toBe(first);
+      runFor(v, 50);
+      expect(v.seeks, 'the future position is prepared at that landing').toBe(first + 1);
+      expect(v.currentTime, 'its held cue frame').toBe(5);
+      expect(v.playbackRate, 'warmed without moving').toBe(0);
+      runFor(v, 449);
+      expect(Date.now(), 'still before the existing Go moment').toBe(go - 1);
+      expect(v.currentTime, 'never moved before Go').toBe(5);
+      expect(v.playbackRate, 'still held').toBe(0);
+      expect(v.seeks, 'its own landing added no seek').toBe(first + 1);
+      runFor(v, 2);
+      expect(v.playbackRate, 'started at its own speed by the existing Go check').toBe(1);
+      expect(
+        Math.abs(v.currentTime - (5 + (Date.now() - go) / 1000)),
+        'in the original sync margin',
+      ).toBeLessThan(IN_STEP);
+      expect(v.sourceAssignments).toBe(1);
+    } finally {
+      playback();
+    }
+  });
+
+  it('a pending jump cannot use an earlier seeked event after its playback stopped or repeat its first-frame callback', () => {
+    const v = new FakeMedia(40, { seekMs: 100 });
+    const timing: { loop: boolean; seek?: PlaybackSeek } = { loop: false };
+    const onFrame = vi.fn();
+    const playback = startPlayback(v as unknown as HTMLMediaElement, {
+      mediaId: 'stopped-pending',
+      startedAt: Date.now(),
+      timing: () => timing,
+      onFrame,
+    });
+    runFor(v, 2000);
+    expect(onFrame).toHaveBeenCalledTimes(1);
+    timing.seek = { at: Date.now(), toMs: 20_000 };
+    playback.resync();
+    const first = v.seeks;
+    runFor(v, 50);
+    timing.seek = { at: Date.now(), toMs: 5000 };
+    playback.resync();
+    expect(v.seeks).toBe(first);
+    playback();
+    // Let the existing FakeMedia's actual in-flight seeked timer fire after listener cleanup.
+    runFor(v, 300);
+    expect(v.seeks, 'the stopped generation did no more work').toBe(first);
+    expect(onFrame, 'first-frame notification stays one-shot').toHaveBeenCalledTimes(1);
+    expect(v.getAttribute('src'), 'the old source remains released').toBeNull();
+    expect(v.paused).toBe(true);
+    expect(v.sourceAssignments).toBe(1);
+  });
+
   it('a jump shorter than the one that makes it jump lands by a jump too, not eased at 2% a second (or 5%)', () => {
     // A jump to a marker 0.3 s before where a sound plays: short of the 0.5 s that makes a sound jump, it was left
     // to come back at 2% a second, 15 s. A picture 0.2 s (short of its quarter of a second, Session 52): 4 s at 5%.

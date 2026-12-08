@@ -699,3 +699,44 @@ describe('what an import’s end names (F6, alpha.27)', () => {
     expect(named(mocks)).toEqual([undefined, undefined, undefined]);
   });
 });
+
+describe('committed worker recovery delivery', () => {
+  it('delivers matching finished recoveries once after stopping the closed worker', () => {
+    const onRecovered = vi.fn<NonNullable<ImportServiceDeps['onRecovered']>>();
+    const { service, workers } = setup({ onRecovered });
+    void service.start(['/placeholder.png']);
+    const w = workers[0];
+    if (!w) throw new Error('No worker started.');
+    onRecovered.mockImplementation(() => {
+      expect(w.killed).toBe(true);
+    });
+    const finished: FromWorker = {
+      type: 'finished',
+      run: summary(w.runId),
+      recoveredMediaIds: ['placeholder-repaired'],
+    };
+    w.emit(finished);
+    w.emit(finished);
+    expect(onRecovered).toHaveBeenCalledExactlyOnceWith(['placeholder-repaired']);
+    service.stop();
+  });
+
+  it('ignores a mismatched run and never delivers failed-worker or late recovery lists', () => {
+    const onRecovered = vi.fn<NonNullable<ImportServiceDeps['onRecovered']>>();
+    const { service, workers, mocks } = setup({ onRecovered });
+    void service.start(['/placeholder.png']);
+    const w = workers[0];
+    if (!w) throw new Error('No worker started.');
+    w.emit({
+      type: 'finished',
+      run: summary('placeholder-wrong-run'),
+      recoveredMediaIds: ['placeholder-repaired'],
+    });
+    expect(onRecovered).not.toHaveBeenCalled();
+    expect(mocks.onFinished).not.toHaveBeenCalled();
+    w.emit({ type: 'failed', runId: w.runId, message: 'Placeholder failed worker' });
+    w.emit({ type: 'finished', run: summary(w.runId), recoveredMediaIds: ['placeholder-repaired'] });
+    expect(onRecovered).not.toHaveBeenCalled();
+    service.stop();
+  });
+});

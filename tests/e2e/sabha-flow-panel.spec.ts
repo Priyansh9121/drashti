@@ -126,6 +126,10 @@ test('Sabha flow at the top of the left column: its toggle, Choose PDF…, the r
   await expect(button).toBeVisible();
   await expect(button).toHaveAttribute('data-testid', 'sabha-flow-button');
   const library = left.getByTestId('library-button');
+  // Check the side-by-side premise where both full names fit.
+  await sizeOperatorWindow(app, win, { width: 1280, height: 720 });
+  // Viewport metrics can precede Columns' committed resize. Check the row only once its fresh 300 px column is ready.
+  await expect.poll(() => left.evaluate((column) => (column as HTMLElement).style.width)).toBe('300px');
   const libraryBox = await library.boundingBox();
   const buttonBox = await button.boundingBox();
   // The playlists' head: a heading "Playlists" in a fresh data folder (the Playlists or templates tabs come only with
@@ -137,6 +141,11 @@ test('Sabha flow at the top of the left column: its toggle, Choose PDF…, the r
   expect(buttonBox?.y ?? Infinity).toBeLessThan(playlistsBox?.y ?? 0);
   const panel = win.getByTestId('sabha-flow');
   await expect(panel).toHaveCount(0);
+  // Keep the original PDF, fit and restart scenario at the CI window size.
+  await sizeOperatorWindow(app, win, CI_WINDOW);
+  const ciButtonBox = await button.boundingBox();
+  const ciPlaylistsBox = await left.getByRole('heading', { name: 'Playlists', exact: true }).boundingBox();
+  expect(ciButtonBox?.y ?? Infinity).toBeLessThan(ciPlaylistsBox?.y ?? 0);
 
   // Open: nothing chosen yet; its space over the playlists under its heading, both buttons gone.
   await button.click();
@@ -255,7 +264,7 @@ test('Sabha flow at the top of the left column: its toggle, Choose PDF…, the r
   });
 
   // Closed again (Close), it is its button alone, beside Library.
-  await panel2.getByRole('button', { name: 'Close', exact: true }).click();
+  await panel2.getByRole('button', { name: 'Close the Sabha flow', exact: true }).click();
   await expect(panel2).toHaveCount(0);
   await expect(win2.getByRole('button', { name: 'Sabha flow', exact: true })).toBeVisible();
   await expect(win2.getByTestId('library-button')).toBeVisible();

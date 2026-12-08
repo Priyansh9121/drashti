@@ -201,6 +201,12 @@ async function namesTheInput(preview: Page, name: string): Promise<void> {
   await expect(preview.getByTestId('stage-video-input-line')).toHaveText(`Video input: ${name}`);
   await expect(preview.locator('[data-stage-input]')).toHaveCount(0);
   await expect(preview.locator('video')).toHaveCount(0);
+  const wireless = await preview.evaluate(async () => {
+    const api = (globalThis as PageGlobals).drashti.wirelessCameras;
+    return { status: await api.status(), attach: await api.attach('00000000-0000-4000-8000-000000000001') };
+  });
+  expect(wireless.status).toEqual({ configured: false, on: false, state: 'off', cameras: [] });
+  expect(wireless.attach).toMatchObject({ ok: false });
 }
 
 test('the Stage preview names the video input, as a tablet does, and opens no camera: opened before the hall’s screen has the input or after, the hall’s camera track stays as it was; it never says how the input stands, and Main refuses it were it to', async () => {

@@ -72,9 +72,12 @@ test('Props, Looks, Masks, the Idle rotation, Themes and the Logo are gone from 
   await expect(win.getByTestId('app-header').getByRole('button', { name: 'Themes' })).toHaveCount(0);
   for (const id of ['props', 'looks-panel', 'masks-panel', 'idle-panel', 'logo-button'])
     await expect(win.getByTestId(id), id).toHaveCount(0);
-  await visitEachLiveTool(win, async (tool) => {
-    for (const id of ['props', 'looks-panel', 'masks-panel', 'idle-panel', 'logo-button'])
-      await expect(win.getByTestId(id), `${tool.name}: ${id} absent`).toHaveCount(0);
+  await visitEachLiveTool(win, async (tool, toolPage) => {
+    for (const page of new Set([win, toolPage])) {
+      for (const id of ['props', 'looks-panel', 'masks-panel', 'idle-panel', 'logo-button'])
+        await expect(page.getByTestId(id), `${tool.name}: ${id} absent`).toHaveCount(0);
+      if (page !== win) await expect(page.getByRole('main')).not.toContainText(GONE);
+    }
     await expect(
       win.getByRole('complementary', { name: 'Live' }),
       `${tool.name}: forbidden words absent`,
@@ -269,9 +272,12 @@ test('a library holding props, a logo, masks, Looks, the idle rotation and a the
   const state = (await snapshot(win)).state as unknown as Record<string, unknown>;
   expect([state['wallpaper'], 'logo' in state, 'idle' in state]).toEqual([false, false, false]);
   // Nothing of them in the window either.
-  await visitEachLiveTool(win, async (tool) => {
-    for (const id of ['props', 'looks-panel', 'masks-panel', 'idle-panel', 'logo-button'])
-      await expect(win.getByTestId(id), `${tool.name}: ${id} absent`).toHaveCount(0);
+  await visitEachLiveTool(win, async (tool, toolPage) => {
+    for (const page of new Set([win, toolPage])) {
+      for (const id of ['props', 'looks-panel', 'masks-panel', 'idle-panel', 'logo-button'])
+        await expect(page.getByTestId(id), `${tool.name}: ${id} absent`).toHaveCount(0);
+      if (page !== win) await expect(page.getByRole('main')).not.toContainText(GONE);
+    }
     await expect(
       win.getByRole('complementary', { name: 'Live' }),
       `${tool.name}: forbidden words absent`,

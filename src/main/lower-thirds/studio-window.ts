@@ -205,6 +205,12 @@ export function handleStudio(o: {
     o.studio.open(what.data);
     return { ok: true as const };
   });
+  // The practice show begins (rc4 review 9): the studio's Show and Hide work the hall's screens and it never hears of
+  // the practice show, so the operator window has it closed, at once, as Simple Mode does.
+  handle(IPC.lowerThirds.closeStudio, (e) => {
+    if (o.fromOperator(e)) o.studio.close();
+    return null;
+  });
   handle(IPC.lowerThirds.show, (e, raw) => {
     if (!mayShow(e)) return notHere;
     const id = idSchema.safeParse(raw);

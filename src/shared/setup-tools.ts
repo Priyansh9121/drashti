@@ -15,8 +15,14 @@
  */
 export type SetupTool = 'add-video-input' | 'picture-in-picture' | 'qr-code';
 
-/** What the Tools menu opens: the setup tools, then the Lower Thirds studio, the MIDI controller and OSC. */
-export type ToolsMenuItem = SetupTool | 'lower-thirds-studio' | 'midi' | 'osc';
+/**
+ * What the Tools menu opens: the setup tools, then the Lower Thirds studio, the MIDI controller and OSC, then Ready?
+ * (alpha.27, the owner's review of 8 Dec, item 10: its top-bar button went, its checks stay here).
+ */
+export type ToolsMenuItem = SetupTool | 'lower-thirds-studio' | 'midi' | 'osc' | 'ready';
+
+/** The Tools menu's items that are a tool under LIVE too (all but Ready?, which is a window of its own). */
+export type DockMenuItem = Exclude<ToolsMenuItem, 'ready'>;
 
 export interface SetupToolWords {
   id: SetupTool;
@@ -51,6 +57,7 @@ export const TOOLS_MENU: readonly { id: ToolsMenuItem; label: string }[] = [
   { id: 'lower-thirds-studio', label: 'Lower Thirds Studio…' },
   { id: 'midi', label: 'MIDI Controller…' },
   { id: 'osc', label: 'OSC Control…' },
+  { id: 'ready', label: 'Ready? Check Before the Sabha…' },
 ];
 
 /** Whether a message from the main process names one of the Tools menu's items. */

@@ -313,6 +313,8 @@ export interface MusicRun {
  * replaces or clears it; the same file on a later slide carries on.
  */
 export interface AudioLayer extends AudioChoice {
+  /** A playlist row that supplied this sound; null is a known direct/cue/music choice, absent is legacy unknown. */
+  sourceItemId?: string | null;
   /** When it started (ms since the epoch, main-process clock), so the sound stays where it is. */
   startedAt: number;
   /** How long the file is, once known (learned from playing it): a stage screen shows the time left. */
@@ -464,6 +466,27 @@ export function rowVideoLive(
   if (bg?.kind !== 'media' || bg.media !== 'video' || bg.mediaId !== mediaId) return false;
   const liveRow = state.live.playlist?.itemId;
   return liveRow === itemId || backgroundItemId(bg, liveRow) === itemId;
+}
+
+/** Actual audio provenance only: a later slide being LIVE does not change the retained sound's row. */
+export function audioItemId(audio: Pick<AudioLayer, 'sourceItemId'>): string | undefined {
+  return audio.sourceItemId ?? undefined;
+}
+
+/** A known owner holds its row across repoints. Trusted session associations may add legacy unknown holds only. */
+export function rowAudioLive(
+  state: Pick<EngineState, 'layers'>,
+  itemId: string,
+  mediaId: string,
+  holdsAlias?: (playingMediaId: string, currentMediaId: string) => boolean,
+): boolean {
+  const audio = state.layers.audio;
+  return [audio, audio?.over].some((sound) => {
+    if (!sound) return false;
+    if (sound.sourceItemId === itemId) return true;
+    if (sound.sourceItemId !== undefined || sound.mediaId === null) return false;
+    return sound.mediaId === mediaId || holdsAlias?.(sound.mediaId, mediaId) === true;
+  });
 }
 
 /**

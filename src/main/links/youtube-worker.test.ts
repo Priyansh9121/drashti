@@ -1,3 +1,5 @@
+import { spawnSync } from 'node:child_process';
+import { createHash } from 'node:crypto';
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync } from 'node:fs';
 import { constants, tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -6,6 +8,10 @@ import type { FromWorker } from './protocol';
 import type { YtDlpLaunch } from './youtube-run';
 import { toolEnv, toolFolders } from './youtube-tools';
 import { youtubeWorker } from './youtube-worker';
+import { readInfo } from '../convert/read-info';
+import { openDatabase } from '../db/database';
+import { MediaRepo } from '../db/media';
+import { MediaStore } from '../import/media-store';
 import { ffmpegHere, testFfmpeg } from '../testing/ffmpeg-here';
 
 /*
@@ -121,6 +127,75 @@ describe.skipIf(!ffmpegHere(ffmpeg))('yt-dlp in the download process (with the f
     // The fake and the child it started have both ended.
     const [start] = startsIn(t.log);
     await until(() => start !== undefined && !alive(start.pid) && !alive(start.child), 10_000);
+  });
+
+  it('finishes a real MP3 with decodable sound and imports its owned bytes as playable audio', async () => {
+    const t = setUp({ steps: 1, stepMs: 5 });
+    const db = openDatabase(':memory:');
+    try {
+      t.worker.download({
+        type: 'yt-download',
+        link: LINK,
+        launch: t.launch,
+        cwd: t.cwd,
+        workDir: t.workDir,
+        choice: { type: 'mp3', height: null, kbps: 128 },
+        keepFree: 2 * 1024 ** 3,
+      });
+      await until(() =>
+        t.heard.some((message) => message.type === 'yt-downloaded' || message.type === 'failed'),
+      );
+      const result = t.heard.find((message) => message.type === 'yt-downloaded');
+      if (result?.type !== 'yt-downloaded') throw new Error('No completed MP3');
+      expect(result.file).toBe(join(t.workDir, 'download.mp3'));
+      expect(readdirSync(t.workDir)).toEqual(['download.mp3']);
+      const info = await readInfo(ffmpeg, result.file);
+      expect(info.audio?.codec).toBe('mp3');
+      expect(info.video).toBeNull();
+      const decoded = spawnSync(ffmpeg, [
+        '-hide_banner',
+        '-loglevel',
+        'error',
+        '-nostdin',
+        '-threads',
+        '1',
+        '-i',
+        result.file,
+        '-map',
+        '0:a:0',
+        '-f',
+        's16le',
+        'pipe:1',
+      ]);
+      expect(decoded.status).toBe(0);
+      expect(decoded.stdout.length).toBeGreaterThan(80_000);
+      expect(decoded.stdout.some((byte) => byte !== 0)).toBe(true);
+      const mediaDir = join(t.cwd, 'Media');
+      mkdirSync(mediaDir);
+      const store = new MediaStore(db, {
+        dir: mediaDir,
+        freeBytes: () => 100 * 1024 ** 3,
+        readInfo: (file) => readInfo(ffmpeg, file),
+      });
+      const imported = await store.importFile(result.file, { kind: 'media', path: result.file });
+      expect(imported).toMatchObject({ outcome: 'imported', probe: { kind: 'audio', playable: true } });
+      if (imported.outcome === 'failed') throw new Error('MP3 was not imported');
+      const repo = new MediaRepo(db);
+      expect(repo.list()).toMatchObject([
+        { id: imported.mediaId, kind: 'audio', unplayable: null, name: 'download.mp3' },
+      ]);
+      const owned = repo.kindAndFile(imported.mediaId);
+      expect(owned?.kind).toBe('audio');
+      expect(owned?.path.endsWith('.mp3')).toBe(true);
+      if (!owned) throw new Error('No owned MP3');
+      const bytes = readFileSync(result.file);
+      expect(bytes.length).toBe(result.bytes);
+      expect(readFileSync(join(mediaDir, owned.path))).toEqual(bytes);
+      expect(createHash('sha256').update(bytes).digest('hex')).toBe(imported.sha256);
+    } finally {
+      t.worker.stop();
+      db.close();
+    }
   });
 
   it('stops while on air (the child too), then carries on from its part-file', async () => {

@@ -1,6 +1,6 @@
-import { existsSync, readFileSync } from 'node:fs';
+import { existsSync, rmSync } from 'node:fs';
 import { z } from 'zod';
-import { writePrivateState } from '../state-file';
+import { readJsonText, writePrivateState } from '../state-file';
 
 /*
  * Stream keys, kept with the system's secure storage (Electron safeStorage:
@@ -105,7 +105,8 @@ export class StreamKeyStore {
   private stored(): Omit<KeyFile, 'version'> {
     if (!existsSync(this.file)) return { keys: {} };
     try {
-      const parsed = fileSchema.safeParse(JSON.parse(readFileSync(this.file, 'utf8')));
+      // Read to a bound (sec27c SHOULD-6): a file past it is not read, as one that cannot be.
+      const parsed = fileSchema.safeParse(JSON.parse(readJsonText(this.file)));
       return parsed.success ? parsed.data : { keys: {} };
     } catch {
       return { keys: {} };
@@ -201,8 +202,15 @@ export class StreamKeyStore {
     }
   }
 
+  /**
+   * A profile's key goes. So does a write of the file cut short beside it (F6): it may still hold the key, kept by a
+   * save that never moved into place. A write that does go removes it first anyway.
+   */
   remove(profileId: string): void {
-    if (!(profileId in this.read())) return;
+    if (!(profileId in this.read())) {
+      rmSync(`${this.file}.tmp`, { force: true });
+      return;
+    }
     this.change({ [profileId]: null });
   }
 }

@@ -1,4 +1,4 @@
-/** Export… of a finished video in Media (alpha.22, main/convert/export-file.ts): where it went (null: the dialog was closed), or why not. */
+/** Export… of a finished video or audio in Media: where it went (null: the dialog was closed), or why not. */
 export type ExportFileResult = { ok: true; path: string | null } | { ok: false; message: string };
 
 /** The notice once exported: the file's name and its folder. */

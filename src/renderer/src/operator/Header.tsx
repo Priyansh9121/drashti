@@ -6,7 +6,7 @@ import { LiveSurfaces } from '../appearance/LiveSurfaces';
 import { Band, HeaderStates } from '../ui/Decoration';
 import { Button } from '../ui/Button';
 import { WordMark } from '../ui/Mark';
-import { LayoutGrid, ListChecks, Monitor, Radio, Smartphone } from '../ui/icons';
+import { LayoutGrid, Monitor, PictureInPicture2, Radio, Smartphone } from '../ui/icons';
 import { NetworkBadge } from '../network/NetworkBadge';
 import { OscBadge } from '../osc/OscControl';
 import { openNetwork, useNetwork } from '../network/network-store';
@@ -14,7 +14,7 @@ import { OnAirBadges } from '../stream/OnAirBadges';
 import { openStreamPanel } from '../stream/stream-store';
 import { enterSimpleMode } from './mode-store';
 import { useDoubleClickSwitch } from './mode-switch';
-import { openReady } from './ready-store';
+import { openPipDialog } from './pip-store';
 import { Tooltip } from '../ui/Tooltip';
 import { cx } from '../ui/cx';
 import { LiveStatus } from './StatusLine';
@@ -143,20 +143,24 @@ export function Header({
             <Help crowded={crowded}>{phones.button}</Help>
           </span>
           <Divider />
-          {/* Ready? (Session 55, Part 8): one press before the sabha checks the screens, sound, files and power. */}
+          {/* Picture in Picture (alpha.27, the owner's review of 8 Dec, item 9: "add Picture in Picture to the TOP
+              header near Screens/Stream/Phones"), where Ready? was until then (item 10: its checks are in the Tools
+              menu, Ready? Check Before the Sabha…). It opens the Picture in Picture window, as Tools › Picture in
+              Picture… and its section's button do: the source is chosen there, never here. Its tooltip names it, as
+              it may show its icon alone (top-bar.ts). */}
           <Tooltip
-            content="Ready?: before the sabha, check the screens, sound, files, access and power"
+            content="Picture in Picture: something small in a corner of the screens while the main picture carries on"
             side="bottom"
           >
             <Button
               variant="ghost"
-              icon={ListChecks}
-              onClick={openReady}
-              data-testid="open-ready"
-              className={iconClass('ready', crowded)}
+              icon={PictureInPicture2}
+              onClick={openPipDialog}
+              data-testid="open-pip"
+              className={iconClass('pip', crowded)}
             >
-              <Words button="ready" crowded={crowded}>
-                Ready?
+              <Words button="pip" crowded={crowded}>
+                Picture in Picture
               </Words>
             </Button>
           </Tooltip>

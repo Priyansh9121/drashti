@@ -3,7 +3,13 @@ import { NO_COUNTS, emptyTotals } from '../../../shared/import';
 import type { NewItem, PlaylistNode } from '../../../shared/playlists';
 import { undoRemoval, useUndo } from '../library/undo';
 import { useMode } from '../operator/mode-store';
-import { addToLibraryFolder, importIntoLibraryFolder, usePlaylists } from './playlist-store';
+import {
+  addToLibraryFolder,
+  createNode,
+  importIntoLibraryFolder,
+  openImportDestination,
+  usePlaylists,
+} from './playlist-store';
 
 const node = (id: string, isFolder: boolean): PlaylistNode => ({
   id,
@@ -46,6 +52,7 @@ beforeEach(() => {
   (globalThis as { window?: unknown }).window = {
     drashti: {
       playlists: {
+        create: () => Promise.resolve({ ok: true, ids: ['child'] }),
         addToFolder,
         removeItems,
         tree: () => Promise.resolve([node('folder', true), node('elsewhere', true), node('child', false)]),
@@ -118,4 +125,36 @@ describe('a folder destination captured by drops and imports', () => {
     expect(useUndo.getState().stack).toEqual([]);
     expect(usePlaylists.getState().openId).toBeNull();
   });
+});
+
+describe('implicit import destination', () => {
+  it('captures the selected folder without asking for another one', async () => {
+    const destination = openImportDestination();
+    expect(destination).not.toBeNull();
+    usePlaylists.setState({ selectedNodeId: 'elsewhere' });
+    await destination?.(made);
+    expect(addToFolder).toHaveBeenCalledExactlyOnceWith('folder', made);
+  });
+
+  it('does not choose an absent or template destination', () => {
+    usePlaylists.setState({ selectedNodeId: 'missing' });
+    expect(openImportDestination()).toBeNull();
+    usePlaylists.setState({
+      selectedNodeId: 'template',
+      tree: [{ ...node('template', true), template: true }],
+    });
+    expect(openImportDestination()).toBeNull();
+  });
+});
+
+it('opens a newly created playlist immediately so a following drop has a destination', async () => {
+  await createNode(false, null);
+  expect(usePlaylists.getState().openId).toBe('child');
+  expect(usePlaylists.getState().renaming).toBe('child');
+  expect(openImportDestination()).not.toBeNull();
+});
+
+it('does not silently target an explicitly closed playlist merely because its tree row remains selected', () => {
+  usePlaylists.setState({ openId: null, selectedNodeId: 'child', tree: [node('child', false)] });
+  expect(openImportDestination()).toBeNull();
 });

@@ -1,4 +1,5 @@
-import { mkdirSync, readdirSync, statSync } from 'node:fs';
+import { lstatSync, mkdirSync, statSync } from 'node:fs';
+import type { BigIntStats } from 'node:fs';
 import { join } from 'node:path';
 import type { LinkCaptionTrack, YouTubeType } from '../../shared/links';
 import type { FromWorker, ToWorker } from './protocol';
@@ -33,6 +34,16 @@ export interface YoutubeWorker {
 /** How often the free space is looked at while yt-dlp writes. */
 const SPACE_EVERY_MS = 2000;
 
+interface CompletedMedia {
+  file: string;
+  bytes: number;
+  identity: BigIntStats;
+  directory: BigIntStats;
+}
+const sameInode = (a: BigIntStats, b: BigIntStats) => a.dev === b.dev && a.ino === b.ino;
+const sameFile = (a: BigIntStats, b: BigIntStats) =>
+  sameInode(a, b) && a.size === b.size && a.mtimeNs === b.mtimeNs && a.ctimeNs === b.ctimeNs;
+
 export function youtubeWorker(
   post: (message: FromWorker) => void,
   freeBytes: (dir: string) => number,
@@ -54,7 +65,7 @@ export function youtubeWorker(
   let why: 'hold' | 'space' | null = null;
   /** The most said of the download's progress so far. */
   let said = 0;
-  let media: { file: string; bytes: number } | null = null;
+  let media: CompletedMedia | null = null;
   let captionIndex = 0;
   let captions: (LinkCaptionTrack & { file: string })[] = [];
   let captionFailures: LinkCaptionTrack[] = [];
@@ -73,10 +84,20 @@ export function youtubeWorker(
   };
 
   /** The finished file yt-dlp left: download.mp4 or download.mp3, never a part-file. */
-  const finished = (workDir: string, type: YouTubeType): string | null => {
+  const finished = (workDir: string, type: YouTubeType): CompletedMedia | null => {
     const name = `${DOWNLOAD_STEM}.${type}`;
     try {
-      return readdirSync(workDir).includes(name) ? join(workDir, name) : null;
+      const directory = lstatSync(workDir, { bigint: true });
+      if (!directory.isDirectory()) return null;
+      const file = join(workDir, name);
+      const entry = lstatSync(file, { bigint: true });
+      // Never publish a partial/empty result, directory, symlink or another file's hard link.
+      return entry.isFile() &&
+        entry.nlink === 1n &&
+        entry.size > 0n &&
+        entry.size <= BigInt(Number.MAX_SAFE_INTEGER)
+        ? { file, bytes: Number(entry.size), identity: entry, directory }
+        : null;
     } catch {
       return null;
     }
@@ -84,9 +105,29 @@ export function youtubeWorker(
 
   const complete = () => {
     if (!pending || !media || stopped) return;
+    const current = finished(pending.workDir, pending.choice.type);
+    if (
+      !current ||
+      !sameInode(current.directory, media.directory) ||
+      !sameFile(current.identity, media.identity)
+    ) {
+      pending = null;
+      media = null;
+      post({
+        type: 'failed',
+        code: 'processing',
+        message: 'The downloaded file changed before it could be saved. Try again to start a fresh download.',
+      });
+      return;
+    }
     const hasCaptions = (pending.captions?.length ?? 0) > 0;
     pending = null;
-    post({ type: 'yt-downloaded', ...media, ...(hasCaptions ? { captions, captionFailures } : {}) });
+    post({
+      type: 'yt-downloaded',
+      file: media.file,
+      bytes: media.bytes,
+      ...(hasCaptions ? { captions, captionFailures } : {}),
+    });
   };
 
   const startCaptions = () => {
@@ -193,7 +234,25 @@ export function youtubeWorker(
       ended();
       if (stopped) return;
       // Stopped for the stream: it starts again when the hold ends (now, if it ended meanwhile).
-      if (why === 'hold') {
+      if (why === 'hold' && code !== 0) {
+        // ExtractAudio can leave a nonempty final while killed. yt-dlp's no-overwrite resume may
+        // accept it as already complete: never relaunch into that unproven file or remove it.
+        let candidate = true;
+        try {
+          lstatSync(join(m.workDir, `${DOWNLOAD_STEM}.${m.choice.type}`));
+        } catch (error) {
+          candidate = (error as NodeJS.ErrnoException).code !== 'ENOENT';
+        }
+        if (candidate) {
+          pending = null;
+          post({
+            type: 'failed',
+            code: 'processing',
+            message:
+              'The download was interrupted before conversion finished. Try again to start a fresh download.',
+          });
+          return;
+        }
         startDownload();
         return;
       }
@@ -202,14 +261,14 @@ export function youtubeWorker(
         fail('space');
         return;
       }
-      const file = code === 0 ? finished(m.workDir, m.choice.type) : null;
-      if (file === null) {
+      const result = code === 0 ? finished(m.workDir, m.choice.type) : null;
+      if (result === null) {
         pending = null;
         const problem = youtubeProblem(errors);
         post({ type: 'failed', code: problem.code, message: problem.message });
         return;
       }
-      media = { file, bytes: statSync(file).size };
+      media = result;
       startCaptions();
     });
   };

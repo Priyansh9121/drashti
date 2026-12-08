@@ -492,7 +492,7 @@ describe('Books (alpha.15): no menu says Shastra', () => {
 
 describe('Tools (Session 60, x36: the owner’s "A, More tools + menu")', () => {
   it.each(PLATFORMS)(
-    'is Pro Mode’s, between View and Window: the setup tools (Show a Stream Link… gone after alpha.25), a line, then Lower Thirds, MIDI and OSC, each opening its window; Simple Mode has none (%s)',
+    'is Pro Mode’s, between View and Window: the setup tools (Show a Stream Link… gone after alpha.25), a line, then Lower Thirds, MIDI and OSC, each opening its window, and after a line Ready? (alpha.27, its top-bar button gone); Simple Mode has none (%s)',
     (platform) => {
       const opened: string[] = [];
       on(platform, () => {
@@ -512,6 +512,8 @@ describe('Tools (Session 60, x36: the owner’s "A, More tools + menu")', () => 
         'tools-lower-thirds-studio Lower Thirds Studio…',
         'tools-midi MIDI Controller…',
         'tools-osc OSC Control…',
+        '—',
+        'tools-ready Ready? Check Before the Sabha…',
       ]);
       for (const entry of list) (entry.click as (() => void) | undefined)?.();
       expect(opened).toEqual([
@@ -521,6 +523,7 @@ describe('Tools (Session 60, x36: the owner’s "A, More tools + menu")', () => 
         'lower-thirds-studio',
         'midi',
         'osc',
+        'ready',
       ]);
       on(platform, () => {
         const made = actions('simple');

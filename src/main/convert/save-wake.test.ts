@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { initialEngineState } from '../../shared/engine/state';
+import type { StageLayout } from '../../shared/stage-layouts';
+import { newStageBox } from '../../shared/stage-layouts';
 import { conversionsLookAt, SaveWake } from './save-wake';
 
 /*
@@ -133,4 +135,54 @@ describe('the engine changes after which ConvertService looks at once whether it
     expect(conversionsLookAt({ ...nothing, videoStart: {} as never })).toBe(true);
     expect(conversionsLookAt({ ...nothing, videoCrossfade: {} as never })).toBe(true);
   });
+});
+
+it('looks immediately for a stage-only video, while colour, pictures, Standard and Stage off add no wake', () => {
+  const state = initialEngineState();
+  const colour: StageLayout = {
+    id: 'placeholder-stage',
+    name: 'Placeholder stage',
+    background: '#123456',
+    boxes: [],
+  };
+  const video: StageLayout = {
+    ...colour,
+    backgroundMedia: { mediaId: 'placeholder-video', kind: 'video', fit: 'fit' },
+  };
+  expect(conversionsLookAt({ ...state, stage: { layout: video } })).toBe(true);
+  expect(conversionsLookAt({ ...state, stage: { layout: video, off: true } })).toBe(false);
+  expect(conversionsLookAt({ ...state, stage: { layout: colour } })).toBe(false);
+  expect(conversionsLookAt({ ...state, stage: { layout: null } })).toBe(false);
+  expect(
+    conversionsLookAt({
+      ...state,
+      stage: {
+        layout: {
+          ...colour,
+          backgroundMedia: { mediaId: 'placeholder-picture', kind: 'image', fit: 'fill' },
+        },
+      },
+    }),
+  ).toBe(false);
+});
+
+it('looks immediately for a selected stage-only input box, while off, Standard, boxless and unselected layouts add no wake', () => {
+  const state = initialEngineState();
+  const layout: StageLayout = {
+    id: 'placeholder-input-stage',
+    name: 'Placeholder input stage',
+    background: '#123456',
+    boxes: [newStageBox('videoInput', 'placeholder-input-box')],
+  };
+  const input = {
+    inputId: 'placeholder-input',
+    name: 'Placeholder input',
+    device: 'Placeholder capture',
+    fit: 'fit',
+  } as const;
+  expect(conversionsLookAt({ ...state, stage: { layout, input } })).toBe(true);
+  expect(conversionsLookAt({ ...state, stage: { layout, input, off: true } })).toBe(false);
+  expect(conversionsLookAt({ ...state, stage: { layout: null, input } })).toBe(false);
+  expect(conversionsLookAt({ ...state, stage: { layout: { ...layout, boxes: [] }, input } })).toBe(false);
+  expect(conversionsLookAt({ ...state, stage: { layout } })).toBe(false);
 });

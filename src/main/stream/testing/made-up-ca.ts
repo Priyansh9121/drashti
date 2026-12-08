@@ -28,7 +28,7 @@ const SUBJECT_ALT_NAME = '2.5.29.17';
 
 const name = (text: string) => der.sequence(der.set(der.sequence(der.oid(COMMON_NAME), der.utf8(text))));
 
-export function makeAuthority(now = new Date()): MadeUpAuthority {
+export function makeAuthority(now = new Date(), dnsName?: string): MadeUpAuthority {
   const authority = makeIdentity(AUTHORITY_NAME, now);
   const { publicKey, privateKey } = generateKeyPairSync('ec', { namedCurve: 'P-256' });
   const algorithm = der.sequence(der.oid(ECDSA_WITH_SHA256));
@@ -42,10 +42,16 @@ export function makeAuthority(now = new Date()): MadeUpAuthority {
       // Signing (the TLS handshake) only.
       der.sequence(der.oid(KEY_USAGE), der.bool(true), der.octets(der.bits(Buffer.from([0x80]), 7))),
       der.sequence(der.oid(EXTENDED_KEY_USAGE), der.octets(der.sequence(der.oid(SERVER_AUTH)))),
-      // The address it serves: 127.0.0.1.
+      // A supplied test DNS SAN, or the existing loopback default. No name is resolved and no trust is installed.
       der.sequence(
         der.oid(SUBJECT_ALT_NAME),
-        der.octets(der.sequence(der.tlv(0x87, Buffer.from([127, 0, 0, 1])))),
+        der.octets(
+          der.sequence(
+            dnsName
+              ? der.tlv(0x82, Buffer.from(dnsName, 'ascii'))
+              : der.tlv(0x87, Buffer.from([127, 0, 0, 1])),
+          ),
+        ),
       ),
     ),
   );
@@ -58,7 +64,7 @@ export function makeAuthority(now = new Date()): MadeUpAuthority {
       der.time(new Date(now.getTime() - 3600_000)),
       der.time(new Date(now.getTime() + 86_400_000)),
     ),
-    name('127.0.0.1'),
+    name(dnsName ?? '127.0.0.1'),
     publicKey.export({ type: 'spki', format: 'der' }),
     extensions,
   );

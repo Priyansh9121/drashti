@@ -1,8 +1,11 @@
 import { z } from 'zod';
 import { mediaMarkersInputSchema } from './markers';
-import { VIDEO_EXTENSIONS } from './media';
+import { SOUND_EXTENSIONS, VIDEO_EXTENSIONS } from './media';
 import type { MediaMarkers } from './markers';
 import { idSchema } from './model-schema';
+
+export type TrimMediaKind = 'video' | 'audio';
+const trimMediaKindSchema = z.enum(['video', 'audio']);
 
 /*
  * A video's part between its start and end, saved as an MP4 of its own
@@ -34,6 +37,8 @@ export interface SaveJob {
 /** Save the part from `startMs` (null: the beginning) to `endMs` (null: the end). */
 export interface SaveRequest {
   mediaId: string;
+  /** Checked against Main's actual library source; older video callers may omit it. */
+  kind?: TrimMediaKind;
   startMs: number | null;
   endMs: number | null;
   /** The saved file goes into the library too (off to begin with). */
@@ -48,6 +53,7 @@ const time = z
 
 export const saveRequestSchema: z.ZodType<SaveRequest> = z.object({
   mediaId: idSchema,
+  kind: trimMediaKindSchema.optional(),
   startMs: time.nullable(),
   endMs: time.nullable(),
   addToLibrary: z.boolean(),
@@ -61,6 +67,7 @@ export type SaveResult = { ok: true; job: SaveJob | null } | { ok: false; messag
 
 /** The original video and the playlist row's cut, both in the original's time. */
 export interface RowTrimView {
+  kind: TrimMediaKind;
   itemId: string;
   mediaId: string;
   sourceId: string;
@@ -72,15 +79,18 @@ export interface RowTrimView {
 export interface RowTrimRequest {
   /** The video still expected in the row when it is saved. */
   mediaId: string;
+  kind?: TrimMediaKind;
   points: MediaMarkers;
 }
 
 export const rowTrimRequestSchema: z.ZodType<RowTrimRequest> = z.object({
   mediaId: idSchema,
+  kind: trimMediaKindSchema.optional(),
   points: mediaMarkersInputSchema,
 });
 
-export type RowTrimResult = { ok: true } | { ok: false; message: string };
+export type RowTrimResult =
+  { ok: true; undoId?: string } | { ok: false; message: string; retryable?: boolean };
 
 /*
  * How a row's cut stands while the row says Preparing (alpha.22, the owner's "Trim on a row": nothing said why it
@@ -88,6 +98,7 @@ export type RowTrimResult = { ok: true } | { ok: false; message: string };
  * it is (0 to 1). Both null: it waits its turn behind another video being made.
  */
 export interface TrimRowStatus {
+  kind?: TrimMediaKind;
   note: string | null;
   progress: number | null;
 }
@@ -97,14 +108,15 @@ export type TrimStatuses = Record<string, TrimRowStatus>;
 
 export const TRIM_TURN = 'Waiting: another video is being made first';
 export const TRIM_ROW_UP = 'Ready: it takes the row’s place once the row’s video comes off';
+export const AUDIO_TRIM_ROW_UP = 'Ready: it takes the row’s place once the row’s audio comes off';
 
 /** What a row says of its cut under Preparing, or null for nothing (not yet queued). */
 export function trimStatusWords(status: TrimRowStatus | undefined): string | null {
   if (!status) return null;
   if (status.note !== null) return status.note;
   if (status.progress !== null)
-    return `Saving the trimmed video: ${String(Math.round(Math.min(1, Math.max(0, status.progress)) * 100))}%`;
-  return TRIM_TURN;
+    return `Saving the trimmed ${status.kind === 'audio' ? 'audio' : 'video'}: ${String(Math.round(Math.min(1, Math.max(0, status.progress)) * 100))}%`;
+  return status.kind === 'audio' ? 'Waiting: another file is being made first' : TRIM_TURN;
 }
 
 /**
@@ -113,13 +125,13 @@ export function trimStatusWords(status: TrimRowStatus | undefined): string | nul
  * dot that is part of the name stays ("Placeholder v1.2 trimmed"; the save-trim review's nit). Main makes it safe on
  * both systems first, and a number goes after it when that name is taken.
  */
-export function trimmedTitle(name: string): string {
+export function trimmedTitle(name: string, kind: TrimMediaKind = 'video'): string {
   // Everything before the last dot (at least one character), and what follows it.
   const parts = /^(.+)\.([^.]+)$/su.exec(name);
   const stem = parts?.[1];
   const extension = parts?.[2]?.toLowerCase();
-  const title =
-    stem !== undefined && extension !== undefined && VIDEO_EXTENSIONS.includes(extension) ? stem : name;
+  const extensions = kind === 'audio' ? SOUND_EXTENSIONS : VIDEO_EXTENSIONS;
+  const title = stem !== undefined && extension !== undefined && extensions.includes(extension) ? stem : name;
   return `${title} trimmed`;
 }
 

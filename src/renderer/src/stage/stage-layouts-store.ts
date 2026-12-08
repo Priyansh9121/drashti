@@ -1,5 +1,11 @@
 import { create } from 'zustand';
-import type { StageBox, StageBoxKind, StageLayout, StageLayoutResult } from '../../../shared/stage-layouts';
+import type {
+  StageBackgroundMedia,
+  StageBox,
+  StageBoxKind,
+  StageLayout,
+  StageLayoutResult,
+} from '../../../shared/stage-layouts';
 import {
   MAX_STAGE_BOXES,
   newStageBox,
@@ -28,6 +34,7 @@ interface Editing {
   id: string | null;
   name: string;
   background: string;
+  backgroundMedia?: StageBackgroundMedia;
   boxes: StageBox[];
 }
 
@@ -87,6 +94,7 @@ const editingOf = (l: StageLayout): Editing => ({
   id: l.id,
   name: l.name,
   background: l.background,
+  ...(l.backgroundMedia ? { backgroundMedia: l.backgroundMedia } : {}),
   boxes: l.boxes,
 });
 
@@ -224,8 +232,16 @@ async function makeLayout(
   background: string,
   boxes: StageBox[],
   text: string,
+  backgroundMedia?: StageBackgroundMedia,
 ): Promise<boolean> {
-  const result = await answer(() => window.drashti.stageLayouts.save(null, { name, background, boxes }));
+  const result = await answer(() =>
+    window.drashti.stageLayouts.save(null, {
+      name,
+      background,
+      ...(backgroundMedia ? { backgroundMedia } : {}),
+      boxes,
+    }),
+  );
   if (!result.ok) return false;
   const id = result.id;
   show(id);
@@ -257,6 +273,7 @@ export function duplicate(): Promise<boolean> {
     from.background,
     from.boxes.map((b) => ({ ...b, id: newId() })),
     `Duplicated “${from.name}” as`,
+    from.backgroundMedia,
   );
 }
 
@@ -293,7 +310,12 @@ export async function save(): Promise<boolean> {
   if (!e) return false;
   const before = s.saved;
   const result = await answer(() =>
-    window.drashti.stageLayouts.save(e.id, { name: e.name, background: e.background, boxes: e.boxes }),
+    window.drashti.stageLayouts.save(e.id, {
+      name: e.name,
+      background: e.background,
+      ...(e.backgroundMedia ? { backgroundMedia: e.backgroundMedia } : {}),
+      boxes: e.boxes,
+    }),
   );
   if (!result.ok) return false;
   const id = result.id;
@@ -307,6 +329,7 @@ export async function save(): Promise<boolean> {
           window.drashti.stageLayouts.save(id, {
             name: before.name,
             background: before.background,
+            ...(before.backgroundMedia ? { backgroundMedia: before.backgroundMedia } : {}),
             boxes: before.boxes,
           }),
         );
@@ -391,4 +414,21 @@ export async function chooseStageLayout(id: string | null): Promise<string | nul
   const result = await window.drashti.stageLayouts.choose(id).catch(() => null);
   if (!result) return 'Drashti could not choose it. Try again in a moment.';
   return result.ok ? null : result.message;
+}
+
+/** Bind a newly created timer only to the draft/box that requested it, without showing it to the audience. */
+export function bindStageTimerToBox(layoutId: string | null, boxId: string, timerId: string): boolean {
+  const draft = useStageLayouts.getState().editing;
+  if (!draft) return false;
+  if (draft.id !== layoutId || !draft.boxes.some((box) => box.id === boxId && box.kind === 'timer'))
+    return false;
+  change(
+    (editing) => ({
+      ...editing,
+      boxes: editing.boxes.map((box) => (box.id === boxId ? { ...box, timerId } : box)),
+    }),
+    'Chose a separate stage timer',
+    `box:${boxId}:timerId`,
+  );
+  return true;
 }

@@ -1,3 +1,5 @@
+import { gridInsertionIndex } from './playlist-layout-geometry';
+import { PlaylistLayoutPicker, usePlaylistLayout } from './PlaylistLayout';
 import { PlaylistCrossfadeDialog } from './PlaylistCrossfadeDialog';
 import { changePlaylistPlayOption } from './play-options';
 import { PlaylistFind, useRowFind } from './PlaylistFind';
@@ -43,6 +45,7 @@ import {
   ChevronRight,
   CopyPlus,
   FilePlus,
+  Film,
   Folder,
   FolderSync,
   Link2,
@@ -94,6 +97,9 @@ import { droppedItems, isRemoveKey, RenameField } from './playlist-shared';
 import { useSmart } from './smart-store';
 import { openSlideEditor } from '../editor/open-editor';
 import { RepeatBar } from './RepeatBar';
+import { takesVideos } from './add-video';
+import { AddVideoDialog } from './AddVideoDialog';
+import { isVideoRow } from './row-removal';
 import { useLastSecondsRow } from '../wallpapers/when-ends';
 import { FolderCrumbs } from './PlaylistFolders';
 import { PlaylistsUnread } from './PlaylistsUnread';
@@ -119,6 +125,7 @@ import {
   renameHeader,
   renameNode,
   requestRemoveMarkedItems,
+  videoRowLeavesLibrary,
   requestRemoveNode,
   showsFolders,
   slideOut,
@@ -208,7 +215,7 @@ function ItemPicture({ item }: { item: PlaylistItemInfo }) {
   const slide = ownFirst ?? first;
   if (item.kind === 'presentation' && slide)
     return (
-      <span className={PICTURE_BOX} data-a11y-picture aria-hidden="true">
+      <span className={PICTURE_BOX} data-item-preview data-a11y-picture aria-hidden="true">
         <PlacedInParent content={slide} mode="fit" className="absolute inset-0">
           <SlideView slide={slide} media="still" />
         </PlacedInParent>
@@ -216,7 +223,7 @@ function ItemPicture({ item }: { item: PlaylistItemInfo }) {
     );
   if (item.kind === 'media' && item.media !== 'audio' && !item.missing)
     return (
-      <span className={PICTURE_BOX} data-a11y-picture aria-hidden="true">
+      <span className={PICTURE_BOX} data-item-preview data-a11y-picture aria-hidden="true">
         <MediaStill mediaId={item.mediaId} media={item.media} />
       </span>
     );
@@ -234,7 +241,11 @@ function ItemPicture({ item }: { item: PlaylistItemInfo }) {
             : Presentation;
   const warn = (item.kind === 'placeholder' && item.hint !== null) || (item.kind === 'input' && item.missing);
   return (
-    <span aria-hidden="true" className={cx(PICTURE_BOX, 'flex items-center justify-center bg-panel-3')}>
+    <span
+      data-item-preview
+      aria-hidden="true"
+      className={cx(PICTURE_BOX, 'flex items-center justify-center bg-panel-3')}
+    >
       <KindIcon size={18} className={warn ? 'text-warning' : 'text-muted'} />
     </span>
   );
@@ -254,7 +265,7 @@ function RowNumber({ number }: { number: number | null }) {
 }
 
 /** An item's card: its picture, its name, what it is and its length or slide count (Session 26a). */
-function ItemBody({
+export function ItemBody({
   item,
   live,
   number = null,
@@ -299,7 +310,7 @@ function ItemBody({
   const problem = item.kind === 'media' ? mediaProblem(item, conversion) : null;
   const Chevron = fold ? ChevronRight : ChevronDown;
   return (
-    <span className="flex items-center gap-2.5">
+    <span className="flex items-center gap-2.5" data-item-body>
       {liveEdge}
       {fold === null ? (
         <RowNumber number={number} />
@@ -329,7 +340,9 @@ function ItemBody({
             : ''}
         </span>
         {item.kind === 'presentation' && <PresentationPreparing presentationId={item.presentationId} />}
-        {item.kind === 'media' && item.media === 'video' && <TrimPreparing itemId={item.id} />}
+        {item.kind === 'media' && (item.media === 'video' || item.media === 'audio') && (
+          <TrimPreparing itemId={item.id} />
+        )}
         {item.kind === 'presentation' &&
           (item.presentationName === null ? (
             <span className="text-xs text-warning-fg">Removed from the library</span>
@@ -658,18 +671,22 @@ function GroupNote({ row }: { row: Extract<MiddleRow, { kind: 'group' }> }) {
  * Add files…'s and From a Link…'s words in the open playlist's header, wherever its one row has room for them beside a
  * name (alpha.24, hdrwrap): From a Link…'s go first, then Add files…'s; each says its name to a screen reader and its
  * title on hover either way. The row's inside is at least 368 px (the narrowest middle, a 1008- or 1024-wide window).
- * Pro Mode: the icon 16, the name at its least 96 (6rem), Add files… about 92 (32 alone), From a Link… 112 (32), Find
- * 28, the ? 24, ⋯ 28, × 28 and seven 6 px gaps: with both words about 466 px (from 32rem), with Add files…'s alone 386
- * (from 27rem), with neither 326; each threshold leaves about a tenth to spare. Simple Mode has no Find, ?, ⋯ or ×:
- * Add files… always says its words (about 254 px), and From a Link… from 27rem, where its day playlist's name (about
- * 166 px at its longest, "Sabha, 30 Sept 2026") still has 194 beside both.
+ * Pro Mode: the icon 16, the name at its least 96 (6rem), View 28 (one icon since J1, 8 Dec 2026), Add files… about 95
+ * (32 alone), From a Link… 113 (32), Find 28, the ? 24, ⋯ 28, × 28 and eight 6 px gaps: with both words about 504 px
+ * (from 35rem), with Add files…'s alone 423 (from 29.5rem), with neither 360; each threshold leaves about a tenth to
+ * spare. Simple Mode has no Find, ?, ⋯ or ×: Add files… always says its words, and its day playlist's name (about 166
+ * px at its longest, "Sabha, 30 Sept 2026") has 173 beside the icon, View, Add files… and From a Link…'s icon at 368;
+ * From a Link… says its words from 29.5rem, where the name still has 196 beside them.
  */
-const addFilesWords = (simple: boolean) => (simple ? undefined : 'hidden @[27rem]/playlist-head:inline');
+const addFilesWords = (simple: boolean) => (simple ? undefined : 'hidden @[29.5rem]/playlist-head:inline');
 const fromLinkWords = (simple: boolean) =>
-  simple ? 'hidden @[27rem]/playlist-head:inline' : 'hidden @[32rem]/playlist-head:inline';
+  simple ? 'hidden @[29.5rem]/playlist-head:inline' : 'hidden @[35rem]/playlist-head:inline';
 
 function PlaylistItems({ platform, openId, simple }: { platform: string; openId: string; simple: boolean }) {
   const [crossfadeOpen, setCrossfadeOpen] = useState(false);
+  // Add a video… (the owner's review, 8 Dec 2026, item 6): the playlist it was asked for, captured.
+  const [addVideoFor, setAddVideoFor] = useState<string | null>(null);
+  const layout = usePlaylistLayout(openId);
   const node = usePlaylists(
     (s) => s.tree.find((n) => n.id === openId) ?? s.templates.find((n) => n.id === openId),
   );
@@ -923,7 +940,11 @@ function PlaylistItems({ platform, openId, simple }: { platform: string; openId:
     // slides, the whole row's.
     const name = (e.target as HTMLElement).closest<HTMLElement>('[data-testid="playlist-item"]');
     const box = (name && row.contains(name) ? name : row).getBoundingClientRect();
-    const part = (e.clientY - box.top) / Math.max(1, box.height);
+    const across =
+      layout.layout === 'grid' && row.dataset['itemGroup'] !== 'true' && row.dataset['itemKind'] !== 'header';
+    const part = across
+      ? (e.clientX - box.left) / Math.max(1, box.width)
+      : (e.clientY - box.top) / Math.max(1, box.height);
     const item = items[index];
     const kind = dragKind(e);
     // A presentation or a passage dropped on the middle of a slot (or a placeholder) fills it.
@@ -951,6 +972,15 @@ function PlaylistItems({ platform, openId, simple }: { platform: string; openId:
     const list = target.closest<HTMLElement>('[data-testid="slide-rows"]');
     if (list) {
       const rowsHere = [...list.querySelectorAll<HTMLElement>('[data-testid="slide-thumb"]')];
+      if (layout.layout === 'grid')
+        return {
+          itemId: dragged.itemId,
+          before: gridInsertionIndex(
+            rowsHere.map((row) => row.getBoundingClientRect()),
+            e.clientX,
+            e.clientY,
+          ),
+        };
       const at = rowsHere.findIndex((r) => {
         const b = r.getBoundingClientRect();
         return e.clientY < b.top + b.height / 2;
@@ -1031,6 +1061,8 @@ function PlaylistItems({ platform, openId, simple }: { platform: string; openId:
     <section
       aria-label={`Playlist: ${node?.name ?? ''}`}
       data-testid="open-playlist"
+      data-playlist-layout={layout.layout}
+      style={layout.style}
       className="flex min-h-0 flex-1 flex-col"
       onDragOver={onDragOver}
       onDragLeave={(e) => {
@@ -1047,9 +1079,18 @@ function PlaylistItems({ platform, openId, simple }: { platform: string; openId:
           onClose={() => setCrossfadeOpen(false)}
         />
       )}
+      {addVideoFor !== null && (
+        <AddVideoDialog
+          playlistId={addVideoFor}
+          onClose={() => {
+            setAddVideoFor(null);
+          }}
+        />
+      )}
       {/* One row (alpha.24, hdrwrap): in CI's 1024 × 645 it had wrapped, Add files… alone on a first row. Its name gives
           way down to 6rem; From a Link…, then Add files…, show their icons alone where the row has no room for their
-          words beside a name of that width (fromLinkWords, addFilesWords), named and titled either way. */}
+          words beside a name of that width (fromLinkWords, addFilesWords), named and titled either way. View is one
+          icon with its menu (J1): the earlier list and slider had wrapped it again. */}
       <div
         className="@container/playlist-head flex shrink-0 flex-wrap items-center gap-1.5 border-b border-line px-3 py-2"
         data-strip=""
@@ -1085,6 +1126,7 @@ function PlaylistItems({ platform, openId, simple }: { platform: string; openId:
             {node?.name ?? ''}
           </h2>
         )}
+        <PlaylistLayoutPicker view={layout} />
         {!isTemplate && (
           <>
             <Button
@@ -1395,6 +1437,8 @@ function PlaylistItems({ platform, openId, simple }: { platform: string; openId:
               key={item.id}
               data-item-index={index}
               data-item-row={item.id}
+              data-item-kind={item.kind}
+              data-item-group={group ? 'true' : undefined}
               data-select-id={item.id}
               className={cx('group relative rounded-md', line)}
               onKeyDown={(e) => {
@@ -1499,13 +1543,14 @@ function PlaylistItems({ platform, openId, simple }: { platform: string; openId:
                   before={item.kind === 'presentation' && doc ? <OrderPicker item={item} doc={doc} /> : null}
                 />
               )}
-              {/* Out of the playlist only (the library keeps it), as Delete does on the item; Undo puts it
-                  back (Session 26a); asked first when it is up (Session 55). Last in the Tab order, after Up and
-                  Down. */}
+              {/* Out of the playlist (the library keeps it), as Delete does on the item; Undo puts it back
+                  (Session 26a); asked first when it is up (Session 55). A video's row in Pro Mode takes the video
+                  out of the Library too where nothing else uses it, and says so (the owner's review, 8 Dec 2026,
+                  item 5: row-removal.ts). Last in the Tab order, after Up and Down. */}
               {/* Simple Mode's Delete is the right-click menu's (Session 55, Part 18): no trash button. */}
               {!simple && (
                 <RowDelete
-                  label={`Remove “${itemName(item)}” from the playlist`}
+                  label={`Remove “${itemName(item)}” from the playlist${isVideoRow(item) && videoRowLeavesLibrary(openId) ? ' and the Library' : ''}`}
                   chosen={isMarked && anchorId === item.id}
                   className={cx('absolute right-1.5', item.kind === 'header' ? 'top-0.5' : 'top-2')}
                   onDelete={() => {
@@ -1647,6 +1692,25 @@ function PlaylistItems({ platform, openId, simple }: { platform: string; openId:
                 ? 'Drop files here (sounds, videos, pictures, PDFs and PowerPoint or Keynote decks), or use Add files… or From a Link… above.'
                 : 'Drag presentations, pictures, videos or files here, use Add files… or From a Link… above, or choose one in the library and press Add to playlist.'}
             </EmptyState>
+          </li>
+        )}
+        {/* Add a video… (the owner's review, 8 Dec 2026, item 6), last in the list, in both modes: a video from the
+            Library or a new video file, into this playlist (add-video.ts). Never in Repeat Slides (no videos there)
+            or a template; the header keeps its one row (playlist-head.spec.ts). */}
+        {takesVideos(node) && !isTemplate && !itemsUnread && (
+          <li className="pt-1">
+            <Button
+              size="sm"
+              variant="ghost"
+              icon={Film}
+              data-testid="playlist-add-video"
+              title="Add a video…: one from the Library, or a new video file, into this playlist"
+              onClick={() => {
+                setAddVideoFor(openId);
+              }}
+            >
+              Add a video…
+            </Button>
           </li>
         )}
       </ul>

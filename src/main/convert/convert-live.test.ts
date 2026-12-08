@@ -6,6 +6,11 @@ import { join } from 'node:path';
 import { expect, it, vi } from 'vitest';
 import { openDatabase } from '../db/database';
 import { ConvertService } from './convert-service';
+import { initialEngineState, nothingUp } from '../../shared/engine/state';
+import type { StageLayout } from '../../shared/stage-layouts';
+import { newStageBox } from '../../shared/stage-layouts';
+import { SAVE_WAITS, saveWaitsFor, stageMediaHolds } from '../../shared/save-waits';
+import { conversionsLookAt } from './save-wake';
 
 vi.mock(import('node:child_process'), async (importOriginal) => ({
   ...(await importOriginal()),
@@ -98,6 +103,114 @@ it('puts an automatic conversion back in the queue if a show starts as its encod
     rmSync(dir, { recursive: true, force: true });
   }
 });
+
+it.each(['video background', 'selected input'] as const)(
+  'holds ordinary imported preparation for a stage-only %s, stops it immediately, and resumes after Stage off',
+  async (source) => {
+    const dir = mkdtempSync(join(tmpdir(), 'drashti-convert-stage-'));
+    const mediaDir = join(dir, 'Media');
+    mkdirSync(mediaDir);
+    writeFileSync(join(mediaDir, 'sound.wma'), 'Placeholder source bytes');
+    const db = openDatabase(join(dir, 'library.sqlite'));
+    db.prepare(
+      "INSERT INTO media (id, kind, name, path, playable) VALUES ('m', 'audio', 'Placeholder sound.wma', 'sound.wma', 0)",
+    ).run();
+    const layout: StageLayout = {
+      id: 'placeholder-stage',
+      name: 'Placeholder stage',
+      background: '#123456',
+      ...(source === 'video background'
+        ? {
+            backgroundMedia: {
+              mediaId: 'placeholder-stage-video',
+              kind: 'video' as const,
+              fit: 'fit' as const,
+            },
+          }
+        : {}),
+      boxes: source === 'selected input' ? [newStageBox('videoInput', 'placeholder-input-box')] : [],
+    };
+    const input =
+      source === 'selected input'
+        ? {
+            inputId: 'placeholder-input',
+            name: 'Placeholder input',
+            device: 'Placeholder capture',
+            fit: 'fit' as const,
+          }
+        : undefined;
+    let state = initialEngineState();
+    state = { ...state, stage: { layout, ...(input ? { input } : {}) } };
+    const children = fakeEncoders();
+    const service = new ConvertService({
+      db,
+      mediaDir,
+      ffmpegPath: () => 'placeholder-ffmpeg',
+      busy: () => null,
+      // Main's ordinary preparation gate is separate from the save-copy gate.
+      showBusy: () => !nothingUp(state.layers) || stageMediaHolds(state),
+      freeBytes: () => 100 * 1024 ** 3,
+      changed: () => undefined,
+      libraryChanged: () => undefined,
+      log: () => undefined,
+      limits: { afterImportMs: 0 },
+    });
+    const waitWords = 'Waits while the show is on, then carries on by itself.';
+    try {
+      expect(
+        service.convertImported({
+          items: [
+            {
+              issues: [
+                {
+                  severity: 'info',
+                  code: 'converting-media',
+                  message: 'Placeholder conversion.',
+                  fix: { kind: 'convert-media', mediaId: 'm', advice: 'Placeholder advice.' },
+                },
+              ],
+            },
+          ],
+        }),
+      ).toBe(1);
+      expect(nothingUp(state.layers)).toBe(true);
+      expect(children).toHaveLength(0);
+      expect(service.list()[0]).toMatchObject({ state: 'waiting', note: waitWords, convertedId: null });
+
+      state = { ...state, stage: { layout, input, off: true } };
+      await vi.waitFor(() => expect(children).toHaveLength(1), { timeout: 2500 });
+      const first = children[0];
+      if (!first) throw new Error('The encoder did not start.');
+      state = { ...state, stage: { layout, input } };
+      if (conversionsLookAt(state)) service.activityChanged();
+      expect(first.kill).toHaveBeenCalledOnce();
+      first.child.emit('exit', 0);
+      first.child.emit('close', 0);
+      await vi.waitFor(() =>
+        expect(service.list()[0]).toMatchObject({ state: 'waiting', note: waitWords, convertedId: null }),
+      );
+      expect(existsSync(first.part)).toBe(false);
+      expect(db.prepare('SELECT COUNT(*) FROM media_conversions').pluck().get()).toBe(0);
+
+      state = { ...state, stage: { layout, off: true } };
+      await vi.waitFor(() => expect(children).toHaveLength(2), { timeout: 2500 });
+      const second = children[1];
+      if (!second) throw new Error('The encoder did not resume.');
+      second.child.emit('exit', 0);
+      second.child.emit('close', 0);
+      await vi.waitFor(() => expect(service.list()[0]).toMatchObject({ state: 'done', progress: 1 }));
+      expect(db.prepare('SELECT COUNT(*) FROM media_conversions').pluck().get()).toBe(1);
+      expect(service.list()[0]?.convertedId).toEqual(expect.any(String));
+      expect(existsSync(second.part)).toBe(false);
+      expect(nothingUp(state.layers)).toBe(true);
+    } finally {
+      service.close();
+      db.close();
+      rmSync(dir, { recursive: true, force: true });
+    }
+  },
+  10_000,
+);
 
 it('lets a saved copy opt into the show gate while legacy saves still run', async () => {
   const dir = mkdtempSync(join(tmpdir(), 'drashti-copy-live-'));
@@ -292,3 +405,94 @@ it('still holds a save the operator asked for whatever the stream check says, wh
     rmSync(dir, { recursive: true, force: true });
   }
 }, 15_000);
+
+it.each(['video background', 'selected input'] as const)(
+  'a stage-only %s immediately stops a running save, publishes no partial file, and Stage off lets it resume',
+  async (sourceKind) => {
+    const dir = mkdtempSync(join(tmpdir(), 'drashti-copy-stage-'));
+    const db = openDatabase(join(dir, 'library.sqlite'));
+    const source = join(dir, 'Placeholder source.mp4');
+    const dest = join(dir, 'Placeholder trimmed.mp4');
+    writeFileSync(source, 'Placeholder source bytes');
+    let state = initialEngineState();
+    const layout: StageLayout = {
+      id: 'placeholder-stage',
+      name: 'Placeholder stage',
+      background: '#123456',
+      ...(sourceKind === 'video background'
+        ? {
+            backgroundMedia: {
+              mediaId: 'placeholder-stage-video',
+              kind: 'video' as const,
+              fit: 'fit' as const,
+            },
+          }
+        : {}),
+      boxes: sourceKind === 'selected input' ? [newStageBox('videoInput', 'placeholder-input-box')] : [],
+    };
+    const input =
+      sourceKind === 'selected input'
+        ? {
+            inputId: 'placeholder-input',
+            name: 'Placeholder input',
+            device: 'Placeholder capture',
+            fit: 'fit' as const,
+          }
+        : undefined;
+    const children = fakeEncoders();
+    const service = new ConvertService({
+      db,
+      mediaDir: dir,
+      ffmpegPath: () => 'placeholder-ffmpeg',
+      busy: () => null,
+      showBusy: () => false,
+      saveBusy: () => saveWaitsFor(state, { onAir: false, recording: false }, 2000),
+      freeBytes: () => 100 * 1024 ** 3,
+      changed: () => undefined,
+      libraryChanged: () => undefined,
+      log: () => undefined,
+    });
+    const waiting = vi.fn();
+    try {
+      const save = service.saveCopy(
+        source,
+        dest,
+        { durationMs: 1000, video: null, audio: null },
+        {
+          args: (tmp: string) => [tmp],
+          lengthMs: 1000,
+          waitForPlaying: true,
+          waiting,
+        },
+      );
+      await vi.waitFor(() => expect(children).toHaveLength(1), { timeout: 2500 });
+      const first = children[0];
+      if (!first) throw new Error('The encoder did not start.');
+      state = { ...state, stage: { layout, input } };
+      // Main's actual engine-change path: this must react now, not on the next one-second look.
+      if (conversionsLookAt(state)) service.activityChanged();
+      expect(first.kill).toHaveBeenCalledOnce();
+      first.child.emit('close', 0);
+      await vi.waitFor(
+        () =>
+          expect(waiting).toHaveBeenLastCalledWith(
+            sourceKind === 'selected input' ? SAVE_WAITS.stageInput : SAVE_WAITS.stageVideo,
+          ),
+        {
+          timeout: 2500,
+        },
+      );
+      expect(existsSync(dest)).toBe(false);
+      state = { ...state, stage: { layout, input, off: true } };
+      // As when the audience goes empty, the existing periodic look resumes work; no new wake or time bar.
+      await vi.waitFor(() => expect(children).toHaveLength(2), { timeout: 2500 });
+      children[1]?.child.emit('close', 0);
+      await expect(save.done).resolves.toEqual({ ok: true, copy: dest });
+    } finally {
+      service.close();
+      db.close();
+      rmSync(dir, { recursive: true, force: true });
+    }
+  },
+  10_000,
+);

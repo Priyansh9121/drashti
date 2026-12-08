@@ -27,6 +27,8 @@ export interface Moved {
    * left a wallpaper on its original: a photo Drashti cannot draw as it is, black on the screens).
    */
   wallpapers?: string[];
+  /** Saved stage backgrounds (left out by conversions made before this field existed). */
+  stageLayouts?: string[];
 }
 
 export const NOTHING_MOVED: Moved = {
@@ -39,6 +41,7 @@ export const NOTHING_MOVED: Moved = {
   tracks: [],
   decks: [],
   wallpapers: [],
+  stageLayouts: [],
 };
 
 /**
@@ -103,7 +106,7 @@ function swapIds(value: unknown, from: string, to: string): { value: unknown; ch
 /** Rows of a JSON column that mention `from` as a mediaId, with it swapped for `to`; written, and their ids returned. */
 function swapJson(
   db: Db,
-  table: 'props' | 'themes',
+  table: 'props' | 'themes' | 'stage_layouts',
   from: string,
   to: string,
   only?: readonly string[],
@@ -189,7 +192,8 @@ export function moveMedia(db: Db, from: string, to: string): Moved {
     const props = swapJson(db, 'props', from, to);
     const themes = swapJson(db, 'themes', from, to);
     const decks = swapDecks(db, from, to);
-    return { cues, items, kirtans, elements, props, themes, tracks, decks, wallpapers };
+    const stageLayouts = swapJson(db, 'stage_layouts', from, to);
+    return { cues, items, kirtans, elements, props, themes, tracks, decks, wallpapers, stageLayouts };
   })();
 }
 
@@ -213,6 +217,7 @@ export function moveBack(db: Db, moved: Moved, from: string, to: string): void {
     );
     swapJson(db, 'props', to, from, moved.props);
     swapJson(db, 'themes', to, from, moved.themes);
+    swapJson(db, 'stage_layouts', to, from, moved.stageLayouts ?? []);
     swapDecks(db, to, from, moved.decks ?? []);
     const picture = db.prepare(
       'UPDATE wallpaper_pictures SET media_id = ? WHERE wallpaper_id = ? AND position = ? AND media_id = ?',

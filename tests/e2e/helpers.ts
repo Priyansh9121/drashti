@@ -1,15 +1,17 @@
 import type { ElectronApplication, Locator, Page, TestInfo } from '@playwright/test';
 import { _electron as electron, expect, test } from '@playwright/test';
 import { spawnSync } from 'node:child_process';
-import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { basename, join } from 'node:path';
 import type { DrashtiBridge } from '../../src/shared/bridge';
 import type { AccessStandIn } from '../access-standin';
 import { type AccessOptions, letInBeforeStart, sayIfFirstCheckMissed } from './access';
 import type { EngineState } from '../../src/shared/engine/state';
 import { instanceLines, logLines } from './log-lines';
+import { LeftRunning } from './left-running';
 import { selectLiveTool } from './live-tools';
+import { pEvidenceWanted } from './p-evidence';
 
 /** Globals inside our pages, for code passed to page.evaluate(). */
 export type PageGlobals = typeof globalThis & { drashti: DrashtiBridge };
@@ -88,6 +90,8 @@ export async function launchApp(
   chromiumArgs: string[] = [],
 ): Promise<{ app: ElectronApplication; userData: string; access: AccessStandIn }> {
   const running = currentTest();
+  // A Drashti an earlier test left running (leak8): closed first, and that test named.
+  await leftRunning.closeAll(running);
   sweepDataFolders(running, userDataDir);
   const userData = userDataDir ?? mkdtempSync(join(tmpdir(), 'drashti-e2e-'));
   const version = extraEnv['DRASHTI_TEST_VERSION'];
@@ -123,6 +127,10 @@ export async function launchApp(
       ...extraEnv,
     }),
   });
+  if (running) {
+    leftRunning.started(app, running);
+    app.once('close', () => leftRunning.closed(app));
+  }
   sayIfItStops(app);
   sayIfQuittingIsSlow(app, userData);
   // A first access check with no answer, said in the test's output (Session 55, question 36).
@@ -131,6 +139,19 @@ export async function launchApp(
   followDataFolder(app, userData, running, userDataDir === undefined);
   return { app, userData, access: lock.standIn };
 }
+
+/**
+ * Drashtis a test left running (leak8, left-running.ts): rc1's full native #1 found two on CI's Mac for most of a
+ * worker's life (1.4-2.0 GB free of 7). Each is closed as a later test starts one, and the test that left it named in a
+ * LEFT_RUNNING line; one that will not close is stopped dead, as killApp does.
+ */
+const leftRunning = new LeftRunning<ElectronApplication, TestInfo>({
+  named: (t) => `${basename(t.file)}:${String(t.line)} ${t.title}`.slice(0, 200),
+  say: (line) => {
+    console.log(line);
+  },
+  stopDead: (app) => killApp(app),
+});
 
 /** A data folder launchApp made, the test that last started a Drashti on it, and how many of those are running. */
 interface DataFolder {
@@ -247,7 +268,7 @@ function sayIfQuittingIsSlow(app: ElectronApplication, userData: string): void {
       clearTimeout(timer);
     }
     const crashed = child.signalCode !== null || (child.exitCode !== null && child.exitCode !== 0);
-    if (crashed && !killed.has(app))
+    if (crashed && !killed.has(app) && quitCrashNoted(child.pid))
       throw new Error(
         `Drashti crashed as it quit: exit code ${String(child.exitCode)}, signal ${String(child.signalCode)}. Run again with DRASHTI_TEST_CRASH_DUMPS to keep its dump (README, "End-to-end tests").`,
       );
@@ -982,4 +1003,145 @@ export async function closeSlideEditorByKey(
   await ed.keyboard.down(key);
   await slideEditorClosed(app);
   await ed.keyboard.up(key).catch(() => undefined);
+}
+
+/**
+ * The colour in the middle of a page's video as it plays, as [r, g, b] (null before a frame): the window for Zoom's
+ * picture (zoom-window.spec.ts), and the docs' picture of it, which must not be black (screenshots.spec.ts; alpha.26's
+ * picture run on the CI Mac saved a black one while that test passed).
+ */
+export function videoMiddle(page: Page): Promise<number[] | null> {
+  return page.evaluate(() => {
+    const v = document.querySelector('video');
+    if (!v || v.videoWidth === 0) return null;
+    const c = document.createElement('canvas');
+    c.width = 32;
+    c.height = 18;
+    const g = c.getContext('2d');
+    if (!g) return null;
+    g.drawImage(v, 0, 0, 32, 18);
+    return [...g.getImageData(16, 9, 1, 1).data.slice(0, 3)];
+  });
+}
+
+// ---- P_EVIDENCE_V1 (P7, native-fail8, 8 Dec 2026): a quit crash's own dump, as values, never a verdict ----
+
+/** Group 7's own file: in a full run its tests' quit crashes are noted, no other test's. */
+const P7_FILES = ['tests/e2e/one-at-a-time.spec.ts'];
+
+/**
+ * Asked only where a quit has already crashed and so failed its test (the condition before it in the close above),
+ * and only on CI for group 7's own tests (p-evidence.ts: a selection naming the test or its file, or in a full run a
+ * test of P7_FILES): the newest minidump in the test's crash-files folder (DRASHTI_TEST_CRASH_DUMPS, crashFilesHere),
+ * read here as values, one P_EVIDENCE_V1 line under 2 KB. No wait, no Main call, every step caught; it always answers
+ * true, so the crash's own error follows exactly as before.
+ */
+function quitCrashNoted(mainPid: number | undefined): boolean {
+  try {
+    const info = test.info();
+    // In a full run, only group 7's own file (one-at-a-time:269 and :292), never every test's quit.
+    if (!pEvidenceWanted(P7_FILES)) return true;
+    const head = { group: 'P7', attempt: info.retry };
+    let line = `P_EVIDENCE_V1 ${JSON.stringify({ ...head, ...quitDump(info.outputPath('crash-files'), mainPid) })}`;
+    const bytes = Buffer.byteLength(line, 'utf8');
+    if (bytes >= 2000) line = `P_EVIDENCE_V1 ${JSON.stringify({ ...head, incomplete: true, bytes })}`;
+    console.log(line);
+  } catch {
+    /* Evidence never changes the test. */
+  }
+  return true;
+}
+
+/** The newest .dmp under the folder (three levels at most: Crashpad's new, pending, completed): how many, its age. */
+function quitDump(folder: string, mainPid: number | undefined): Record<string, unknown> {
+  const dumps: { path: string; at: number }[] = [];
+  const walk = (dir: string, depth: number) => {
+    if (depth > 3 || !existsSync(dir)) return;
+    for (const entry of readdirSync(dir, { withFileTypes: true })) {
+      const path = join(dir, entry.name);
+      if (entry.isDirectory()) walk(path, depth + 1);
+      else if (entry.name.endsWith('.dmp')) dumps.push({ path, at: statSync(path).mtimeMs });
+    }
+  };
+  walk(folder, 0);
+  dumps.sort((a, b) => b.at - a.at);
+  const newest = dumps[0];
+  if (!newest) return { dumps: 0 };
+  const size = statSync(newest.path).size;
+  const facts =
+    size <= 64 * 1024 * 1024 ? minidumpFacts(readFileSync(newest.path), mainPid) : { tooLarge: true };
+  return { dumps: dumps.length, ageMs: Math.round(Date.now() - newest.at), size, ...facts };
+}
+
+/**
+ * A minidump's own facts as values (the format's MINIDUMP_HEADER, its stream directory, and the exception, module
+ * list, thread list and misc info streams): the exception's code and flags; whether its first parameter (the fault's
+ * address, for a bad access) is in the first 64 KB; the module it happened in, by its file name alone, and the
+ * offset there; the crashing thread's place in the thread list; and whether the dump is Drashti's main process's
+ * own (its process id). No absolute address, no memory, no path.
+ */
+function minidumpFacts(b: Buffer, mainPid: number | undefined): Record<string, unknown> {
+  const fits = (at: number, length: number) => at >= 0 && at + length <= b.length;
+  if (!fits(0, 32) || b.readUInt32LE(0) !== 0x504d444d) return { minidump: false };
+  const streams = b.readUInt32LE(8);
+  const directory = b.readUInt32LE(12);
+  const stream = (type: number) => {
+    for (let i = 0; i < Math.min(streams, 512); i++) {
+      const at = directory + i * 12;
+      if (!fits(at, 12)) return null;
+      if (b.readUInt32LE(at) === type) return { size: b.readUInt32LE(at + 4), at: b.readUInt32LE(at + 8) };
+    }
+    return null;
+  };
+  const hex = (n: number | bigint) => `0x${n.toString(16)}`;
+  const facts: Record<string, unknown> = { minidump: true, streams };
+  const misc = stream(15);
+  if (misc && fits(misc.at, 12) && (b.readUInt32LE(misc.at + 4) & 1) === 1)
+    facts['mainProcess'] = mainPid === undefined ? null : b.readUInt32LE(misc.at + 8) === mainPid;
+  const exception = stream(6);
+  if (!exception || !fits(exception.at, 48)) return { ...facts, exception: null };
+  const threadId = b.readUInt32LE(exception.at);
+  const address = b.readBigUInt64LE(exception.at + 24);
+  const parameters = b.readUInt32LE(exception.at + 32);
+  facts['code'] = hex(b.readUInt32LE(exception.at + 8));
+  facts['flags'] = hex(b.readUInt32LE(exception.at + 12));
+  facts['parameters'] = parameters;
+  facts['firstParameterInFirst64K'] =
+    parameters > 0 && fits(exception.at + 40, 8) ? b.readBigUInt64LE(exception.at + 40) < 0x10000n : null;
+  facts['module'] = null;
+  const modules = stream(4);
+  if (modules && fits(modules.at, 4)) {
+    const count = b.readUInt32LE(modules.at);
+    facts['modules'] = count;
+    for (let i = 0; i < Math.min(count, 4096); i++) {
+      const at = modules.at + 4 + i * 108;
+      if (!fits(at, 108)) break;
+      const base = b.readBigUInt64LE(at);
+      if (address < base || address >= base + BigInt(b.readUInt32LE(at + 8))) continue;
+      const nameAt = b.readUInt32LE(at + 20);
+      const length = fits(nameAt, 4) ? Math.min(b.readUInt32LE(nameAt), 1024) : 0;
+      const name =
+        length > 0 && fits(nameAt + 4, length) ? b.toString('utf16le', nameAt + 4, nameAt + 4 + length) : '';
+      facts['module'] = {
+        name: (name.split(/[\\/]/u).at(-1) ?? '').slice(0, 48),
+        offset: hex(address - base),
+      };
+      break;
+    }
+  }
+  const threads = stream(3);
+  if (threads && fits(threads.at, 4)) {
+    const count = b.readUInt32LE(threads.at);
+    facts['threads'] = count;
+    facts['threadIndex'] = null;
+    for (let i = 0; i < Math.min(count, 4096); i++) {
+      const at = threads.at + 4 + i * 48;
+      if (!fits(at, 4)) break;
+      if (b.readUInt32LE(at) === threadId) {
+        facts['threadIndex'] = i;
+        break;
+      }
+    }
+  }
+  return facts;
 }

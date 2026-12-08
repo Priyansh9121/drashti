@@ -100,6 +100,15 @@ describe('what Drashti asks of yt-dlp', () => {
     expect(args.join(' ')).not.toMatch(/height/u);
   });
 
+  it('bounds only MP3 extraction decoder and encoder threads without reducing its selected quality', () => {
+    const mp3 = downloadArgs(PATHS, LINK, { type: 'mp3', height: null, kbps: 192 }, WORK);
+    expect(mp3).toContain('ExtractAudio+ffmpeg_i:-threads 1');
+    expect(mp3).toContain('ExtractAudio+ffmpeg_o:-threads 1');
+    expect(mp3[mp3.indexOf('--audio-quality') + 1]).toBe('192K');
+    const mp4 = downloadArgs(PATHS, LINK, { type: 'mp4', height: 1080 }, WORK);
+    expect(mp4).not.toContain('--postprocessor-args');
+  });
+
   it('downloads an MP3 at the bitrate chosen in the window, from the best sound; the best when none is chosen', () => {
     const quality = (choice: YouTubeChoice) => {
       const args = downloadArgs(PATHS, LINK, choice, WORK);

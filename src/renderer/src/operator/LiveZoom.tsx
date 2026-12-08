@@ -13,8 +13,9 @@ import {
 } from '../../../shared/picture-look';
 import { useEngine } from '../engine/engine-store';
 import { engineNow } from '../render/clock';
-import { Button, IconButton } from '../ui/Button';
-import { RotateCcw, ZoomIn, ZoomOut } from '../ui/icons';
+import { cx } from '../ui/cx';
+import { IconButton } from '../ui/Button';
+import { Bookmark, RotateCcw, ZoomIn, ZoomOut } from '../ui/icons';
 import { useNotice } from './actions';
 import { draggedTo } from './live-drag';
 import { useMode } from './mode-store';
@@ -212,11 +213,16 @@ export function ZoomablePreview({
 }
 
 /**
- * Under Next, Back and the time bars (since alpha.24, lead 2's cuestill: under the LIVE preview before, so they moved
- * Next and Back), while a picture is up: + / − / Reset, and Keep this zoom once it is zoomed live (Pro Mode's: Simple
- * Mode zooms the screens and never changes the library, Session 55).
+ * On Oops's line, after Oops (Pro Mode, alpha.27, the owner's review of 8 Dec, item 1; Simple Mode, with no Oops,
+ * keeps them under the time bars, in their kept room, so no bar and no button moves: rc1 review), while a picture is
+ * up: − / its level / + / Reset, and Keep this zoom once it is zoomed live (Pro Mode's: Simple Mode zooms the screens and never changes the
+ * library, Session 55). Under Next, Back and the time bars until then (alpha.24, lead 2's cuestill: under the LIVE
+ * preview before, so they moved Next and Back), they opened the bars' kept room (68 px) with no bar in it, the gap the
+ * owner circled. Each is 24 px, as the ? on that line, under Oops's 28 px, so the line never grows and nothing moves as
+ * they come and go; no bar ever moves them. The level shows where the line has room for it with Oops, the ? and Keep
+ * this zoom (an 18rem line); Keep this zoom is its icon (its name its tooltip), as the whole fits a 300 px column.
  */
-export function LiveZoomControls() {
+export function LiveZoomControls({ className }: { className?: string } = {}) {
   const state = useEngine((s) => s.state);
   const pro = useMode((s) => s.mode !== 'simple');
   const now = zoomNow(state);
@@ -230,7 +236,7 @@ export function LiveZoomControls() {
   };
   return (
     <div
-      className="flex flex-wrap items-center gap-1.5"
+      className={cx('flex items-center gap-1', className)}
       data-testid="live-zoom"
       role="group"
       aria-label="Zoom the picture on the screens"
@@ -238,20 +244,23 @@ export function LiveZoomControls() {
       <IconButton
         icon={ZoomOut}
         label="Zoom out"
-        size="sm"
+        size="xs"
         // A show control (alpha.24, the bug hunt's S3-1): the screens' picture changes at once and never moves.
         instant
         data-testid="live-zoom-out"
         disabled={now.zoom <= ZOOM.min}
         onClick={() => by(1 / 1.25)}
       />
-      <span className="min-w-12 text-center text-xs text-muted tabular-nums" data-testid="live-zoom-level">
+      <span
+        className="min-w-9 text-center text-xs text-muted tabular-nums @max-[18rem]/oops:hidden"
+        data-testid="live-zoom-level"
+      >
         {Math.round(shown.zoom * 100)}%
       </span>
       <IconButton
         icon={ZoomIn}
         label="Zoom in"
-        size="sm"
+        size="xs"
         instant
         data-testid="live-zoom-in"
         disabled={now.zoom >= ZOOM.max}
@@ -260,7 +269,7 @@ export function LiveZoomControls() {
       <IconButton
         icon={RotateCcw}
         label="Back to the picture as it is kept"
-        size="sm"
+        size="xs"
         instant
         data-testid="live-zoom-reset"
         disabled={!zoomedLive}
@@ -269,18 +278,18 @@ export function LiveZoomControls() {
         }}
       />
       {zoomedLive && pro && (
-        <Button
-          size="sm"
+        <IconButton
+          icon={Bookmark}
+          label="Keep this zoom"
+          size="xs"
+          variant="secondary"
           data-testid="live-zoom-keep"
-          title="Keep this zoom with the picture: it shows so wherever it shows"
           onClick={() => {
             void window.drashti.media.keepLiveZoom().then((r) => {
               useNotice.setState({ text: r.ok ? null : r.message });
             });
           }}
-        >
-          Keep this zoom
-        </Button>
+        />
       )}
     </div>
   );

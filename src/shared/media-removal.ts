@@ -27,6 +27,14 @@ export interface MediaUsage {
   live: boolean;
   /** The wallpapers it is in (Session 55, Part 6): left out of them. Left out when it is in none. */
   wallpapers?: UsedIn;
+  /** Stage layouts whose own background uses it. Left out when none do. */
+  stageLayouts?: UsedIn;
+  /**
+   * Playlists with a row holding a trimmed copy made from it (Trim): that copy plays on without it, but the row's Reset
+   * and a longer trim go back to it. Left out when none do. Read by Delete on a video's row (the owner's review, 8 Dec
+   * 2026, item 5, rc1 review): the Library keeps the video for them. The Library's own question does not say it.
+   */
+  cuts?: UsedIn;
 }
 
 /** At most this many names are said for each. */
@@ -70,6 +78,13 @@ export function usageLines(usage: MediaUsage, count = 1): string[] {
   );
   if (usage.wallpapers)
     line(usage.wallpapers, 'The wallpaper', 'The wallpapers', (p) => `left out of ${p ? 'them' : 'it'}.`);
+  if (usage.stageLayouts)
+    line(
+      usage.stageLayouts,
+      'The stage layout',
+      'The stage layouts',
+      () => 'the background colour shows when the layout is next chosen.',
+    );
   return out;
 }
 

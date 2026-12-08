@@ -34,6 +34,17 @@ describe('a node’s pairing file (Session 23)', () => {
       '{"main": {"id": "cut sh',
     );
   });
+
+  it('forgotten (unpaired): what a write cut short left beside each file goes too, the old token with it (F6)', () => {
+    dir = mkdtempSync(join(tmpdir(), 'drashti-node-state-'));
+    const store = new NodeStore(dir);
+    // A power cut between a write's two steps leaves its own file beside the one it was for.
+    for (const file of [store.file, `${store.file}.writing`, store.showFile, `${store.showFile}.writing`])
+      writeFileSync(file, 'what the node kept before');
+    writeFileSync(join(dir, 'node-other.json'), 'not the pairing’s');
+    store.forget();
+    expect(readdirSync(dir)).toEqual(['node-other.json']);
+  });
 });
 
 describe('a node’s last picture (Session 52)', () => {

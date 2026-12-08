@@ -35,19 +35,35 @@ import { makeTestTone } from './test-media';
  * share one, and the Wallpaper and Black-out keep the room their words take while on.
  */
 
-/** Every button lit or on (Clear all, the clears, the Wallpaper and Black-out), each as its words and key. */
+/**
+ * Every button lit or on (Clear all, the clears, the Wallpaper and Black-out), each as its words and key; Picture in
+ * Picture and Lower Thirds between the clears and the covers (alpha.27, the owner's review of 8 Dec, items 11 and 12),
+ * their words read out below 1440 px where they show their icons alone, so read here at every width.
+ */
 const BAR = [
   'Clear all F1',
   'Slide F2',
   'Background F3',
   'Audio F5',
   'Messages F6',
+  'Picture in Picture',
+  'Lower Thirds',
   'Wallpaper F12',
   'Black-out B',
 ];
 
 /** The bar with nothing up: the clears compact, their icons alone (alpha.24). */
-const AT_REST = ['Clear all F1', '', '', '', '', 'Wallpaper F12', 'Black-out B'];
+const AT_REST = [
+  'Clear all F1',
+  '',
+  '',
+  '',
+  '',
+  'Picture in Picture',
+  'Lower Thirds',
+  'Wallpaper F12',
+  'Black-out B',
+];
 
 /** The bar's widths the clears are held to: Windows' smallest operator window, CI's, and 1280 × 720. */
 const SIZES = [

@@ -3,10 +3,12 @@ import type { OperatorMode } from '../../../shared/mode';
 
 /*
  * The Undo line at the left column's foot (QA23-UNDOLINE-1, the owner: "if i deleted something, it should not keep
- * saying deleted "" under wallpapers for more than a minute. it just doesnt go away"): it goes by itself a minute after
- * the last change, and a new change has a minute of its own. Until then its Undo brings the change back as before;
- * after it has gone, Edit > Undo and its key (Cmd/Ctrl+Z) still do, for the last 50 changes, as before. The clock is
- * held here (the timers and performance.now). Placeholder names only.
+ * saying deleted "" under wallpapers for more than a minute. it just doesnt go away"; alpha.27, the owner's review of
+ * 8 Dec, item 7: "the put back under wallpaper should be there for some time, not for so long"): it goes by itself 10 s
+ * after the last change, and a new change has 10 s of its own; its time stands still while the pointer or the keyboard
+ * is on it, and goes on (at least 2 s more) once both have left. Until then its Undo brings the change back as before;
+ * after it has gone, Edit > Undo and its key (Cmd/Ctrl+Z) still do, for the last 50 changes, as before: its going
+ * undoes nothing and deletes nothing. The clock is held here (the timers and performance.now). Placeholder names only.
  */
 
 beforeEach(() => {
@@ -38,11 +40,12 @@ async function undoLine() {
 }
 
 describe('the Undo line', () => {
-  it('is there at 59 s and gone by 60 s; Edit > Undo still brings the change back after it has gone', async () => {
-    const { line, remove, brought, undoRemoval, useUndo } = await undoLine();
+  it('lasts 10 s: there at 9 s and gone by 10 s; Edit > Undo still brings the change back after it has gone', async () => {
+    const { line, remove, brought, undoRemoval, useUndo, LINE_MS } = await undoLine();
+    expect(LINE_MS).toBe(10_000);
     remove('Placeholder darshan blue');
     expect(line()).toBe('Deleted the wallpaper “Placeholder darshan blue”');
-    vi.advanceTimersByTime(59_000);
+    vi.advanceTimersByTime(9_000);
     expect(line()).toBe('Deleted the wallpaper “Placeholder darshan blue”');
     vi.advanceTimersByTime(1_000);
     expect(line()).toBeNull();
@@ -59,11 +62,11 @@ describe('the Undo line', () => {
     const { line, remove, brought, undoRemoval, useUndo } = await undoLine();
     remove('Placeholder darshan green');
     remove('Placeholder darshan blue');
-    vi.advanceTimersByTime(59_000);
+    vi.advanceTimersByTime(9_000);
     expect(line()).toBe('Deleted the wallpaper “Placeholder darshan blue”');
     expect(await undoRemoval()).toBe(true);
     expect(brought).toEqual(['Placeholder darshan blue']);
-    // The change before it, with its Undo, till the minute of the last change is up.
+    // The change before it, with its Undo, till the 10 s of the last change are up.
     expect(line()).toBe('Deleted the wallpaper “Placeholder darshan green”');
     vi.advanceTimersByTime(999);
     expect(line()).toBe('Deleted the wallpaper “Placeholder darshan green”');
@@ -72,20 +75,20 @@ describe('the Undo line', () => {
     expect(useUndo.getState().stack).toHaveLength(1);
   });
 
-  it('has a minute again from a second change', async () => {
+  it('has 10 s again from a second change', async () => {
     const { line, remove, brought, undoRemoval } = await undoLine();
     remove('Placeholder darshan green');
-    vi.advanceTimersByTime(40_000);
+    vi.advanceTimersByTime(6_000);
     remove('Placeholder darshan blue');
-    // 99 s after the first change, 59 s after the second: there, saying the second.
-    vi.advanceTimersByTime(59_000);
+    // 15 s after the first change, 9 s after the second: there, saying the second.
+    vi.advanceTimersByTime(9_000);
     expect(line()).toBe('Deleted the wallpaper “Placeholder darshan blue”');
     vi.advanceTimersByTime(1_000);
     expect(line()).toBeNull();
-    // A change after the line has gone has its own minute.
+    // A change after the line has gone has its own 10 s.
     remove('Placeholder sunrise');
     expect(line()).toBe('Deleted the wallpaper “Placeholder sunrise”');
-    vi.advanceTimersByTime(59_999);
+    vi.advanceTimersByTime(9_999);
     expect(line()).toBe('Deleted the wallpaper “Placeholder sunrise”');
     vi.advanceTimersByTime(1);
     expect(line()).toBeNull();
@@ -97,7 +100,7 @@ describe('the Undo line', () => {
     expect(await undoRemoval()).toBe(false);
   });
 
-  it('in Simple Mode, says only Simple Mode’s changes, for the same minute', async () => {
+  it('in Simple Mode, says only Simple Mode’s changes, for the same 10 s', async () => {
     const { line, pushRemoval } = await undoLine();
     const { useMode } = await import('../operator/mode-store');
     useMode.setState({ mode: 'simple' });
@@ -106,25 +109,95 @@ describe('the Undo line', () => {
     pushRemoval({ text: 'Deleted playlist “Placeholder Pro playlist”', restore: () => Promise.resolve() });
     expect(line('simple')).toBe('Moved “Placeholder row” up');
     expect(line('pro')).toBe('Deleted playlist “Placeholder Pro playlist”');
-    vi.advanceTimersByTime(60_000);
+    vi.advanceTimersByTime(10_000);
     expect(line('simple')).toBeNull();
     expect(line('pro')).toBeNull();
   });
 
-  it('on a test’s held clock (DRASHTI_TEST_UNDO_LINE only), goes when the test moves it on a minute, not before', async () => {
+  it('on a test’s held clock (DRASHTI_TEST_UNDO_LINE only), goes when the test moves it on 10 s, not before', async () => {
     const { line, remove, holdLineClock } = await undoLine();
     const later = holdLineClock();
     remove('Placeholder darshan blue');
     // This computer's time going on does nothing while the clock is held.
     vi.advanceTimersByTime(120_000);
     expect(line()).toBe('Deleted the wallpaper “Placeholder darshan blue”');
-    later(59_000);
+    later(9_000);
     expect(line()).toBe('Deleted the wallpaper “Placeholder darshan blue”');
     later(1_000);
     expect(line()).toBeNull();
     remove('Placeholder darshan green');
-    later(59_999);
+    later(9_999);
     expect(line()).toBe('Deleted the wallpaper “Placeholder darshan green”');
+    later(1);
+    expect(line()).toBeNull();
+  });
+
+  it('stands still while the pointer is on it, and goes on, at least 2 s more, once it has left', async () => {
+    const { line, remove, holdLine, useUndo } = await undoLine();
+    remove('Placeholder darshan blue');
+    vi.advanceTimersByTime(4_000);
+    holdLine('pointer', true);
+    // A long rest on it: still there, its time standing still.
+    vi.advanceTimersByTime(120_000);
+    expect(line()).toBe('Deleted the wallpaper “Placeholder darshan blue”');
+    holdLine('pointer', false);
+    // The 6 s it had left, from when the pointer left.
+    vi.advanceTimersByTime(5_999);
+    expect(line()).toBe('Deleted the wallpaper “Placeholder darshan blue”');
+    vi.advanceTimersByTime(1);
+    expect(line()).toBeNull();
+    // Going undid nothing: the change is still there for Edit > Undo.
+    expect(useUndo.getState().stack).toHaveLength(1);
+
+    // Left with almost nothing to go, it still stays 2 s, so it never vanishes as the pointer leaves it.
+    remove('Placeholder darshan green');
+    vi.advanceTimersByTime(9_900);
+    holdLine('pointer', true);
+    vi.advanceTimersByTime(30_000);
+    holdLine('pointer', false);
+    vi.advanceTimersByTime(1_999);
+    expect(line()).toBe('Deleted the wallpaper “Placeholder darshan green”');
+    vi.advanceTimersByTime(1);
+    expect(line()).toBeNull();
+  });
+
+  it('stands still while the keyboard is on it too, and while either is, a new change has its 10 s from when both leave', async () => {
+    const { line, remove, holdLine } = await undoLine();
+    remove('Placeholder darshan blue');
+    holdLine('keyboard', true);
+    holdLine('pointer', true);
+    vi.advanceTimersByTime(60_000);
+    holdLine('pointer', false);
+    // The keyboard is still on it.
+    vi.advanceTimersByTime(60_000);
+    expect(line()).toBe('Deleted the wallpaper “Placeholder darshan blue”');
+    remove('Placeholder darshan green');
+    vi.advanceTimersByTime(60_000);
+    expect(line()).toBe('Deleted the wallpaper “Placeholder darshan green”');
+    holdLine('keyboard', false);
+    vi.advanceTimersByTime(9_999);
+    expect(line()).toBe('Deleted the wallpaper “Placeholder darshan green”');
+    vi.advanceTimersByTime(1);
+    expect(line()).toBeNull();
+    // Letting go twice, or of what never held it, changes nothing.
+    holdLine('keyboard', false);
+    holdLine('pointer', false);
+    remove('Placeholder sunrise');
+    vi.advanceTimersByTime(10_000);
+    expect(line()).toBeNull();
+  });
+
+  it('held on a test’s held clock, waits for the test’s clock from when it is let go', async () => {
+    const { line, remove, holdLine, holdLineClock } = await undoLine();
+    const later = holdLineClock();
+    remove('Placeholder darshan blue');
+    later(3_000);
+    holdLine('pointer', true);
+    later(60_000);
+    expect(line()).toBe('Deleted the wallpaper “Placeholder darshan blue”');
+    holdLine('pointer', false);
+    later(6_999);
+    expect(line()).toBe('Deleted the wallpaper “Placeholder darshan blue”');
     later(1);
     expect(line()).toBeNull();
   });

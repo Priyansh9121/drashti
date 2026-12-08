@@ -1131,3 +1131,58 @@ body.web [data-notice] {
     touch-action: manipulation;
   }
 }
+
+/* Alternate playlist layouts reuse the same rows, still pictures and event handlers. */
+[data-playlist-layout='grid']
+  :is([data-testid='playlist-items'], [data-testid='slide-rows'], [data-testid='slide-list']) {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, var(--playlist-preview-width)), 1fr));
+  align-content: start;
+  gap: 0.625rem;
+}
+[data-playlist-layout='grid']
+  [data-testid='playlist-items']
+  > :is([data-item-group], [data-item-kind='header'], :not([data-item-row])) {
+  grid-column: 1 / -1;
+}
+[data-playlist-layout='grid'] [data-testid='slide-rows'] {
+  padding-left: 0;
+}
+[data-playlist-layout='grid'] [data-testid='slide-thumb'],
+[data-playlist-layout='grid']
+  [data-item-row]:not([data-item-group]):not([data-item-kind='header'])
+  > [data-testid='playlist-item'] {
+  height: 100%;
+  min-width: 0;
+  padding: 0.5rem;
+}
+[data-playlist-layout='grid'] [data-testid='slide-thumb'],
+[data-playlist-layout='grid']
+  [data-item-row]:not([data-item-group]):not([data-item-kind='header'])
+  [data-item-body] {
+  display: flex;
+  flex-wrap: wrap;
+  align-content: start;
+  align-items: center;
+}
+[data-playlist-layout='grid']
+  :is([data-slide-preview], [data-item-row]:not([data-item-group]) [data-item-preview]) {
+  width: 100%;
+  flex-basis: 100%;
+}
+[data-playlist-layout='grid'] [data-testid='group-color'] {
+  height: 0.375rem;
+  flex: 1;
+}
+[data-playlist-layout='cards'] :is([data-slide-preview], [data-item-preview]) {
+  width: min(var(--playlist-preview-width), 40%);
+}
+[data-playlist-layout='cards'] [data-testid='slide-thumb'] {
+  padding-block: 0.625rem;
+}
+
+[data-playlist-layout='grid']
+  :is([data-testid='playlist-items'], [data-testid='slide-rows'], [data-testid='slide-list'])
+  > :not([hidden]) {
+  margin-block: 0;
+}

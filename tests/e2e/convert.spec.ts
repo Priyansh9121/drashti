@@ -111,8 +111,10 @@ test('convert all: each kind becomes what Drashti plays, the original stays, wha
   ];
 
   // Convert by hand, as for a file imported before Session 50: nothing is converted by itself at import
-  // (convert-at-import.spec.ts tries that).
-  const { app } = await launchApp({ DRASHTI_TEST_NO_CONVERT_AT_IMPORT: '1' });
+  // (convert-at-import.spec.ts tries that). The Undo line's clock is held (its test switch) and moved on by the test:
+  // the line goes 10 s after the last change (alpha.27, the owner's review of 8 Dec, item 7), and the checks between
+  // the last conversion and its Undo take longer than that on a slow computer (rc1's Windows runner).
+  const { app } = await launchApp({ DRASHTI_TEST_NO_CONVERT_AT_IMPORT: '1', DRASHTI_TEST_UNDO_LINE: '1' });
   const win = await operatorPage(app);
   await win.setViewportSize({ width: 1280, height: 720 });
   await operatorReady(win);
@@ -259,11 +261,27 @@ test('convert all: each kind becomes what Drashti plays, the original stays, wha
     .poll(async () => (await snapshot(win)).state.layers.background)
     .toMatchObject({ mediaId: copyId });
 
-  // Undo puts the original back where the last conversion moved it.
+  // Undo puts the original back where the last conversion moved it, used from the line within its 10 s: 9 s on from
+  // the last conversion by the line's own clock, drawn, it is still there.
   const lastDone = await win.evaluate(async () => {
     const jobs = await (globalThis as PageGlobals).drashti.media.conversions();
     return jobs.filter((j) => j.state === 'done').at(-1)?.name ?? '';
   });
+  await win.evaluate(
+    (by) =>
+      new Promise<void>((resolve) => {
+        const move = (globalThis as { drashtiTestUndoLineLater?: (ms: number) => void })
+          .drashtiTestUndoLineLater;
+        if (!move) throw new Error('the Undo line’s test clock is not there (DRASHTI_TEST_UNDO_LINE)');
+        move(by);
+        requestAnimationFrame(() => {
+          requestAnimationFrame(() => {
+            resolve();
+          });
+        });
+      }),
+    9_000,
+  );
   await win.getByTestId('undo-removal').getByRole('button', { name: /Undo/u }).click();
   await expect
     .poll(async () => (await listMedia(win)).find((m) => m.name === lastDone)?.convertedTo)

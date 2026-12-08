@@ -72,6 +72,7 @@ export function StagePreview({ className = 'w-3/5' }: { className?: string }) {
         <PlacedInParent content={{ width: 1920, height: 1080 }} mode="fit" className="absolute inset-0">
           <div className="relative h-[1080px] w-[1920px]">
             <StageScreen
+              backgroundStill
               state={state}
               look={first?.look ?? DEFAULT_LIVE_GROUP_LOOK}
               canvas={{ width: 1920, height: 1080 }}

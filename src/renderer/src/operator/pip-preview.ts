@@ -1,4 +1,10 @@
-import type { BackgroundLayer, EngineState, PipPlace, SlideLayer } from '../../../shared/engine/state';
+import type {
+  BackgroundLayer,
+  EngineState,
+  PipLayer,
+  PipPlace,
+  SlideLayer,
+} from '../../../shared/engine/state';
 import { nothingUpBehindBox } from '../../../shared/engine/state';
 import type { GroupLayer, LiveGroupLook } from '../../../shared/looks';
 import { PIP_CORNER_NAMES, PIP_SIZE_NAMES } from '../../../shared/pip';
@@ -57,7 +63,66 @@ export interface PreviewBehind {
   /** The box up now is swapped (the preview draws it as it goes up, not swapped). */
   swapped: boolean;
   /** The state it comes from (the wallpaper's pictures and their looks). */
-  state: EngineState | null;
+  state: PreviewState | null;
+}
+
+/**
+ * What a Picture in Picture preview draws from the engine's state (the owner's review, 8 Dec 2026, item 3: lighter):
+ * the background, the slide and the box, black-out and the Wallpaper, the chosen wallpaper and the pictures' looks.
+ * Nothing else the engine keeps (the live cursor, messages, timers, the audio, cues) is drawn in it.
+ */
+export interface PreviewState {
+  layers: Pick<EngineState['layers'], 'background' | 'slide' | 'pip'>;
+  blackout: boolean;
+  wallpaper: boolean;
+  chosenWallpaper?: EngineState['chosenWallpaper'];
+  pictures: EngineState['pictures'];
+}
+
+/** Those parts, flat, each the engine's own object; `on`: there is an engine state at all. */
+export interface PreviewParts {
+  on: boolean;
+  background: BackgroundLayer | null;
+  slide: SlideLayer | null;
+  pip: PipLayer | null;
+  blackout: boolean;
+  wallpaper: boolean;
+  chosenWallpaper: EngineState['chosenWallpaper'] | null;
+  pictures: EngineState['pictures'];
+}
+
+/** No engine state yet: no pictures' looks (one object, so it compares the same each time). */
+const NO_PICTURES: EngineState['pictures'] = {};
+
+/**
+ * The parts of `state` a preview draws, flat, each the engine's own object, for zustand's useShallow (PipPreview.tsx):
+ * it keeps its last answer, and React does not draw the preview again, until one of them is another object. The
+ * engine's patches keep every object they do not change (shared/engine/patch.ts), so the live cursor moving, a
+ * message, a timer or the audio leaves them all as they were. Before, each preview took the whole state.
+ */
+export function previewParts(state: EngineState | null): PreviewParts {
+  return {
+    on: state !== null,
+    background: state?.layers.background ?? null,
+    slide: state?.layers.slide ?? null,
+    pip: state?.layers.pip ?? null,
+    blackout: state?.blackout ?? false,
+    wallpaper: state?.wallpaper ?? false,
+    chosenWallpaper: state?.chosenWallpaper ?? null,
+    pictures: state?.pictures ?? NO_PICTURES,
+  };
+}
+
+/** The parts as the state a preview reads (null: no engine state yet). */
+export function previewState(parts: PreviewParts): PreviewState | null {
+  if (!parts.on) return null;
+  return {
+    layers: { background: parts.background, slide: parts.slide, pip: parts.pip },
+    blackout: parts.blackout,
+    wallpaper: parts.wallpaper,
+    chosenWallpaper: parts.chosenWallpaper,
+    pictures: parts.pictures,
+  };
 }
 
 /** The preview draws the box as it goes up: not swapped (the words say when the one up is). */
@@ -65,7 +130,7 @@ const AS_IT_GOES_UP = { swapped: false } as const;
 
 /** The picture the screens show now, behind a box that holds the slides (`holdsSlides`) or anything else. */
 export function previewBehind(
-  state: EngineState | null,
+  state: PreviewState | null,
   look: Pick<LiveGroupLook, 'layers'>,
   holdsSlides: boolean,
 ): PreviewBehind {

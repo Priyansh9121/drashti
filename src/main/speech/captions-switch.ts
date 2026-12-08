@@ -1,4 +1,4 @@
-import { readFileSync, renameSync, writeFileSync } from 'node:fs';
+import { renameSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import {
   CAPTION_MODEL_IDS,
@@ -9,6 +9,7 @@ import {
   type CaptionTiming,
   type LanguageModelLanguage,
 } from '../../shared/captions';
+import { readJsonText } from '../state-file';
 
 /*
  * Whether live captions are on, and with which model (Session 55, Part 10). It belongs to the computer, not the
@@ -27,7 +28,8 @@ const FILE = 'drashti-captions.json';
 export function readCaptionsSwitch(userData: string, platform: string, arch: string): CaptionsSwitch {
   const fallback: CaptionsSwitch = { on: false, model: defaultModel(platform, arch) };
   try {
-    const raw = JSON.parse(readFileSync(join(userData, FILE), 'utf8')) as { on?: unknown; model?: unknown };
+    // Read to a bound (sec27c SHOULD-6): a file past it is not read, as a damaged one.
+    const raw = JSON.parse(readJsonText(join(userData, FILE))) as { on?: unknown; model?: unknown };
     const model = CAPTION_MODEL_IDS.find((id) => id === raw.model) ?? fallback.model;
     return { on: raw.on === true, model };
   } catch {
@@ -61,7 +63,9 @@ const MODEL_ID = /^[a-z0-9][a-z0-9._-]{0,63}$/u;
 export function readCaptionsTuning(userData: string): CaptionsTuning {
   let raw: { languageModels?: unknown; timing?: unknown } = {};
   try {
-    raw = JSON.parse(readFileSync(join(userData, TUNING_FILE), 'utf8')) as typeof raw;
+    // Read to a bound, and only an object taken (sec27c SHOULD-6): null or a number is none chosen, not a crash.
+    const read: unknown = JSON.parse(readJsonText(join(userData, TUNING_FILE)));
+    if (typeof read === 'object' && read !== null) raw = read;
   } catch {
     // None yet, or damaged: the defaults.
   }

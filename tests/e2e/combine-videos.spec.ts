@@ -151,6 +151,15 @@ test('Combine videos…: two videos chosen in Media, put in order, joined with a
     generated(first, 'red', '320x180', 25, 3, true);
     generated(second, 'blue', '180x320', 30, 2, false);
     const sources = [digest(first), digest(second)];
+    const playlistId = await win.evaluate(async () => {
+      const result = await (globalThis as PageGlobals).drashti.playlists.create(
+        'Combined videos',
+        null,
+        false,
+      );
+      if (!result.ok) throw new Error(result.message);
+      return result.ids[0] ?? '';
+    });
     const ids = await importAndGetIds(win, [first, second]);
     expect(ids.every((id) => id !== '')).toBe(true);
     const media = join(userData, 'Media');
@@ -177,6 +186,10 @@ test('Combine videos…: two videos chosen in Media, put in order, joined with a
     await win.getByRole('menuitem', { name: 'Combine videos…', exact: true }).click();
     const dialog = win.getByTestId('combine-videos');
     await expect(dialog).toBeVisible();
+    const destination = dialog.getByLabel('Save combined video in playlist');
+    await destination.selectOption(playlistId);
+    await expect(destination).toHaveValue(playlistId);
+
     const rows = dialog.getByTestId('combine-videos-row');
     // In Media's order (by name): blue, then red.
     await expect(rows).toHaveText([/Placeholder blue/u, /Placeholder red/u]);
@@ -258,6 +271,15 @@ test('Combine videos…: two videos chosen in Media, put in order, joined with a
     const dissolveId = dissolveDone?.mediaId ?? '';
     expect(dissolveId).not.toBe('');
     expect(cutDone?.mediaId ?? '').not.toBe('');
+    // Both Media-origin combines are persisted in the selected playlist, in completion order.
+    await expect
+      .poll(() =>
+        win.evaluate(async (id) => {
+          const items = await (globalThis as PageGlobals).drashti.playlists.items(id);
+          return items.map((item) => (item.kind === 'media' ? item.mediaId : item.kind));
+        }, playlistId),
+      )
+      .toEqual([dissolveId, cutDone?.mediaId]);
 
     // Each exported file is Media's own new copy, byte for byte (copied, never encoded twice).
     const made = stored(media).filter((path) => !kept.has(path));

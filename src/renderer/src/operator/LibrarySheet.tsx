@@ -35,7 +35,7 @@ export function SpaceButtons({ library, flow }: { library: boolean; flow: boolea
   const flowOpen = useFlowPanel((s) => s.open);
   if (!spaceButtonsShown({ library, flow }, { library: libraryOpen, flow: flowOpen })) return null;
   return (
-    <div className="flex shrink-0 items-center gap-2 px-3 pt-2.5 pb-1">
+    <div className="flex shrink-0 flex-wrap items-center gap-2 px-3 pt-2.5 pb-1">
       {library && <LibraryButton />}
       {flow && <SabhaFlowButton />}
     </div>
@@ -59,7 +59,7 @@ function LibraryButton() {
       aria-expanded={false}
       aria-controls="library-sheet"
       title="Every presentation and media file, with search, Import… and New…"
-      className="min-w-0 flex-1 justify-start"
+      className="min-w-max flex-1 justify-start"
       onClick={openLibrary}
     >
       Library
@@ -124,9 +124,8 @@ function OpenLibrarySheet({ platform }: { platform: string }) {
       .map((f) => window.drashti.files.pathFor(f))
       .filter((p) => p !== '');
     setDropProblem(paths.length === 0 ? 'Drop files or folders from the desktop or a USB drive.' : null);
-    // Into the library only, never the open playlist (Q57-11, the owner): the old program's library folder or many
-    // presentations dropped here don't fill it. Dropped anywhere else they go into the open playlist too.
-    void importPaths(paths, undefined, null);
+    // Use the same captured playlist or folder destination as files dropped on the rest of the window.
+    void importPaths(paths);
   };
   return (
     <section

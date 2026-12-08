@@ -3,6 +3,7 @@ import { type InputCapture, useInputCapture } from '../render/video-input';
 import { cx } from '../ui/cx';
 import { mayOpenInputs } from './words';
 import { useVideoInputs } from './video-inputs-store';
+import { wirelessCameraId } from '../../../shared/wireless-camera';
 
 /*
  * A small live picture of one of this computer's inputs (Session 50), in Add a Video Input… and Media's Video
@@ -16,8 +17,9 @@ import { useVideoInputs } from './video-inputs-store';
  */
 export function useSmallPicture(device: string | null): InputCapture | null {
   const may = useVideoInputs((s) => mayOpenInputs(s.access));
-  const capture = useInputCapture(may ? device : null);
-  return may && device !== null ? capture : null;
+  const wireless = device !== null && wirelessCameraId(device) !== null;
+  const capture = useInputCapture(may || wireless ? device : null);
+  return (may || wireless) && device !== null ? capture : null;
 }
 
 export function InputPicture({ capture, className }: { capture: InputCapture | null; className?: string }) {

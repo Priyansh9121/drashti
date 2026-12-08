@@ -493,6 +493,13 @@ const bridge: DrashtiBridge = {
         listener();
       }),
   },
+  tools: {
+    pinMessage: (id, on) => invoke(IPC.tools.pinMessage, id, on),
+    calendar: () => invoke(IPC.tools.calendar),
+    onCalendar: (listener) => on(IPC.tools.openCalendar, () => listener()),
+    open: (kind) => invoke(IPC.tools.open, kind),
+    command: (command) => invoke(IPC.tools.command, command, engineSeen.current),
+  },
   messages: {
     list: () => invoke(IPC.messages.list),
     create: (template) => invoke(IPC.messages.create, template),
@@ -534,6 +541,7 @@ const bridge: DrashtiBridge = {
     applyRowTrim: (itemId, request) => invoke(IPC.media.applyRowTrim, itemId, request),
     resetRowTrim: (itemId, mediaId) => invoke(IPC.media.resetRowTrim, itemId, mediaId),
     stopRowTrim: (itemId, mediaId) => invoke(IPC.media.stopRowTrim, itemId, mediaId),
+    undoRowTrim: (itemId, undoId) => invoke(IPC.media.undoRowTrim, itemId, undoId),
     preparingTrims: () => invoke(IPC.media.preparingTrims),
     onPreparingTrims: (listener) => on(IPC.media.preparingTrimsChanged, listener),
     trimStatuses: () => invoke(IPC.media.trimStatuses),
@@ -718,6 +726,23 @@ const bridge: DrashtiBridge = {
     onStatus: (listener) => on(IPC.videoInputs.statusChanged, listener),
     cameras: (names) => invoke(IPC.videoInputs.cameras, names),
   },
+  wirelessCameras: {
+    status: () => invoke(IPC.wirelessCameras.status),
+    onChanged: (listener) => on(IPC.wirelessCameras.changed, listener),
+    readConfig: () => invoke(IPC.wirelessCameras.readConfig),
+    configure: (origin) => invoke(IPC.wirelessCameras.configure, origin),
+    setOn: (on) => invoke(IPC.wirelessCameras.setOn, on),
+    forget: () => invoke(IPC.wirelessCameras.forget),
+    create: (name, fit) => invoke(IPC.wirelessCameras.create, name, fit),
+    pair: (id) => invoke(IPC.wirelessCameras.pair, id),
+    cancelPairing: (id) => invoke(IPC.wirelessCameras.cancelPairing, id),
+    disconnect: (id) => invoke(IPC.wirelessCameras.disconnect, id),
+    attach: (id) => invoke(IPC.wirelessCameras.attach, id),
+    signal: (id, wire) => invoke(IPC.wirelessCameras.signal, id, wire),
+    playing: (id, on) => invoke(IPC.wirelessCameras.playing, id, on),
+    release: (id) => invoke(IPC.wirelessCameras.release, id),
+    onReceiver: (listener) => on(IPC.wirelessCameras.receiver, listener),
+  },
   pip: {
     place: () => invoke(IPC.pip.place),
     savePlace: (place) => invoke(IPC.pip.savePlace, place),
@@ -774,6 +799,7 @@ const bridge: DrashtiBridge = {
     remove: (ids) => invoke(IPC.lowerThirds.remove, ids),
     restore: (ids) => invoke(IPC.lowerThirds.restore, ids),
     studio: (open) => invoke(IPC.lowerThirds.studio, open),
+    closeStudio: () => invoke(IPC.lowerThirds.closeStudio),
     show: (id) => invoke(IPC.lowerThirds.show, id),
     hide: () => invoke(IPC.lowerThirds.hide),
     onEdit: (listener) => on(IPC.lowerThirds.edit, listener),
@@ -896,8 +922,9 @@ const bridge: DrashtiBridge = {
     onIdentify: (listener) => on(IPC.output.identify, listener),
     report: (report) => invoke(IPC.output.report, report),
     onMediaReady: (listener) =>
-      on(IPC.output.mediaReady, ({ mediaId }) => {
-        listener(mediaId);
+      on(IPC.output.mediaReady, ({ mediaId, kind }) => {
+        if (kind === undefined) listener(mediaId);
+        else listener(mediaId, kind);
       }),
     onGpuRestarted: (listener) =>
       on(IPC.output.gpuRestarted, () => {
@@ -991,6 +1018,7 @@ const OWN_WINDOWS: readonly (string | null)[] = [
   'access-list',
   // The Lower Thirds studio (Session 55, Part 16).
   'lower-thirds',
+  'tools',
   // The slide editor's window (Session 55, Part 17a).
   'slide-editor',
 ];

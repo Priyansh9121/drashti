@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { formatBytes } from '../../../shared/format';
-import type { LinkQuality, LinkView } from '../../../shared/links';
+import type { LinkQuality, LinkView, YouTubeType } from '../../../shared/links';
 import {
   aboveTheUsual,
   checkLink,
@@ -24,6 +24,9 @@ function LinkWindow({ audio }: { audio: boolean }) {
   const [submitting, setSubmitting] = useState(false);
   const [captionChoice, setCaptionChoice] = useState<boolean | null>(null);
   const [qualityPick, setQualityPick] = useState<number | null>(null);
+  const [formatPick, setFormatPick] = useState<YouTubeType>('mp4');
+  const format = audio ? 'mp3' : formatPick;
+  const sound = format === 'mp3';
   const view = useLinks((state) => state.view);
   const problem = useLinks((state) => state.problem);
   const kind = linkKind(text);
@@ -38,7 +41,7 @@ function LinkWindow({ audio }: { audio: boolean }) {
         : null;
   const extension =
     kind === 'youtube'
-      ? audio
+      ? sound
         ? '.mp3'
         : '.mp4'
       : current && view.look?.shape === 'file'
@@ -50,7 +53,7 @@ function LinkWindow({ audio }: { audio: boolean }) {
       ? new Set((view.look.video.captions ?? []).map((track) => track.language)).size
       : null;
   // Quality (alpha.24): once a YouTube link is checked, what it offers; none for Dropbox (one quality) or no heights.
-  const qualities = current && view.look?.video ? linkQualities(view.look.video, audio) : null;
+  const qualities = current && view.look?.video ? linkQualities(view.look.video, sound) : null;
   const quality = qualities?.options.some((option) => option.value === qualityPick)
     ? qualityPick
     : (qualities?.initial ?? null);
@@ -82,7 +85,7 @@ function LinkWindow({ audio }: { audio: boolean }) {
       captions: downloadCaptions,
       ...(quality === null || !qualities?.options.length ? {} : { quality }),
     };
-    if (await importLink(text, options)) closeLinkDialog();
+    if (await importLink(text, options, format)) closeLinkDialog();
     else setSubmitting(false);
   }
   return (
@@ -131,6 +134,21 @@ function LinkWindow({ audio }: { audio: boolean }) {
             }}
           />
         </Field>
+        {kind === 'youtube' && !audio && (
+          <Field label="Format">
+            <Select
+              data-testid="link-format"
+              value={format}
+              onChange={(event) => {
+                setFormatPick(event.target.value === 'mp3' ? 'mp3' : 'mp4');
+                setQualityPick(null);
+              }}
+            >
+              <option value="mp4">MP4 video</option>
+              <option value="mp3">MP3 audio</option>
+            </Select>
+          </Field>
+        )}
         <Field
           label="Name"
           hint={
@@ -165,8 +183,8 @@ function LinkWindow({ audio }: { audio: boolean }) {
           <Field
             label="Quality"
             hint={
-              audio
-                ? 'Best keeps all of the video’s sound; a lower one makes a smaller file.'
+              sound
+                ? 'MP3 is compressed audio. Best uses the highest encoding quality; lower bitrates make smaller files.'
                 : above
                   ? 'Above 1080p: a bigger file, harder to play smoothly, for little the hall can see.'
                   : 'To begin with, the best up to 1080p.'
@@ -276,7 +294,7 @@ function linkProgress(view: LinkView): string | null {
     case 'converting':
       return view.waitingFor ?? `Making video ${heightLabel(view.maxHeight)}…`;
     case 'importing':
-      return 'Importing download…';
+      return view.waitingFor ? `Saving download waits while ${view.waitingFor}` : 'Importing download…';
     default:
       return null;
   }

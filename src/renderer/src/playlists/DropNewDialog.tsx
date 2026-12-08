@@ -9,7 +9,14 @@ import { Dialog } from '../ui/Dialog';
 import { Field, TextInput } from '../ui/Field';
 import { fileName, withoutEnding } from './drop-names';
 import { droppedItems, fromLibrary } from './playlist-shared';
-import { addFromLibrary, importIntoPlaylist, loadTree, openPlaylist, usePlaylists } from './playlist-store';
+import {
+  addFromLibrary,
+  importIntoPlaylist,
+  openImportDestination,
+  loadTree,
+  openPlaylist,
+  usePlaylists,
+} from './playlist-store';
 
 /*
  * Files dropped where no playlist is open (Session 60, x36; the owner, 19 Nov 2026: "when dragging a video in the empty
@@ -89,7 +96,13 @@ export function libraryRowsOver(e: DragEvent): void {
 export function libraryRowsDropped(e: DragEvent): void {
   if (!libraryRowsHere(e)) return;
   e.preventDefault();
-  askWhereItemsGo(droppedItems(e));
+  const items = droppedItems(e);
+  const destination = openImportDestination();
+  if (destination) {
+    void destination(items).catch(() => {
+      useNotice.setState({ text: 'The items couldn’t be added. Drop them again to retry.' });
+    });
+  } else askWhereItemsGo(items);
 }
 
 function close(): void {
