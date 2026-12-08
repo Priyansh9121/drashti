@@ -5,6 +5,7 @@ import { dirname } from 'node:path';
 import { placeName, RECORD_PART_BYTES, type StreamPreset } from '../../../shared/stream';
 import { redact } from '../redact';
 import { SilenceFill } from './silence-fill';
+import { SoundTimeline } from './sound-timeline';
 import { audioArgs, type EncoderChoice, encoderCandidates, pickEncoder, videoArgs } from './encoders';
 import type { MkvCluster } from './mkv';
 import { AUDIO_TRACK, MkvSplitter, MkvWriter, retimeCluster, VIDEO_TRACK } from './mkv';
@@ -494,6 +495,9 @@ export class StreamPipeline {
     }
     this.programSinceStart = true;
     this.lastAudioAt = Date.now();
+    // Sound the capture's queue dropped (its frames' own times say so) keeps its place as silence (P1).
+    const lost = this.timeline.before(message.timestamp, message.frames);
+    if (lost > 0) this.writeSilence(lost);
     this.writeAudio(Buffer.from(message.data), message.frames);
   }
 
@@ -522,6 +526,7 @@ export class StreamPipeline {
     );
     this.samples = 0;
     this.frames = 0;
+    this.timeline.reset();
     this.header = null;
     this.programSinceStart = false;
     this.pictureSinceStart = false;
@@ -753,6 +758,8 @@ export class StreamPipeline {
 
   /** When a quiet stretch is due as silence (./silence-fill.ts). */
   private readonly silence = new SilenceFill();
+  /** Where the sound has got to in the capture's own time (./sound-timeline.ts). */
+  private readonly timeline = new SoundTimeline(SAMPLE_RATE);
 
   /** No sound for a moment (the page stalled, or has none): silence keeps time. */
   private fillSilence(): void {
@@ -762,6 +769,13 @@ export class StreamPipeline {
     if (quiet === 0) return;
     const frames = Math.round((quiet * SAMPLE_RATE) / 1000);
     this.lastAudioAt = now;
+    // It stands for the capture's time that follows: the sound that waited meanwhile is not filled twice.
+    this.timeline.filled(frames);
+    this.writeSilence(frames);
+  }
+
+  /** `frames` of silence, in blocks of 0.1 s at most. */
+  private writeSilence(frames: number): void {
     for (let left = frames; left > 0; left -= 4800) {
       const n = Math.min(4800, left);
       this.writeAudio(Buffer.alloc(n * CHANNELS * 4), n);

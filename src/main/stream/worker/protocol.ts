@@ -107,5 +107,8 @@ export type FromStreamWorker =
 export type FromProgram =
   | { kind: 'format'; width: number; height: number; format: 'I420' | 'NV12' | 'BGRA' | 'RGBA' }
   | { kind: 'video'; data: ArrayBuffer }
-  /** Interleaved 32-bit float, 48 kHz stereo. */
-  | { kind: 'audio'; data: ArrayBuffer; frames: number };
+  /**
+   * Interleaved 32-bit float, 48 kHz stereo; `timestamp`: when the capture took it (µs on the capture's own clock), so
+   * sound its queue dropped keeps its place in the stream as silence (./sound-timeline.ts).
+   */
+  | { kind: 'audio'; data: ArrayBuffer; frames: number; timestamp?: number };
