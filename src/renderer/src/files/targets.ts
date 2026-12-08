@@ -12,9 +12,11 @@ import { openPictureEditor } from '../pictures/PictureEditor';
 import {
   requestRemoveFolder,
   requestRemoveMarkedItems,
+  videoRowLeavesLibrary,
   startRenaming,
   usePlaylists,
 } from '../playlists/playlist-store';
+import { isVideoRow } from '../playlists/row-removal';
 import type { MiddleRow } from '../playlists/rows';
 import type { MenuEntry } from '../ui/Menu';
 import { ListPlus, Presentation, SlidersHorizontal, SquareDashed, Timer } from '../ui/icons';
@@ -26,8 +28,9 @@ import { askRenameWithUndo } from './rename-in-window';
  * What the one right-click menu (Session 55, Part 14) holds for each thing, wherever it shows: the library's
  * presentations and Media's pictures, videos and sounds, a playlist's rows (a presentation's name, a slide, a picture,
  * a video, a sound, a video input, a header, a slot), a folder playlist's folders and an audio playlist's tracks.
- * Delete does what fits the place: from a playlist it takes the row out of that playlist only; from the library it
- * deletes Drashti's own copy (never the owner's file); each asks first itself when it should, with Undo.
+ * Delete does what fits the place: from a playlist it takes the row out of that playlist only (a video's row in Pro
+ * Mode takes the video out of the Library too where nothing else uses it: the owner's review, 8 Dec 2026, item 5); from
+ * the library it deletes Drashti's own copy (never the owner's file); each asks first itself when it should, with Undo.
  */
 
 /** Rename a presentation in the library (asked, with Undo). */
@@ -98,6 +101,11 @@ export function libraryMedia(m: MediaSummary, first: MenuEntry[] = []): FileTarg
 
 /** Take the row out of its playlist (asked first when it is up): the library keeps it. */
 const takeOut = { label: 'Remove from playlist', run: requestRemoveMarkedItems };
+/**
+ * A video's row in Pro Mode (the owner's review, 8 Dec 2026, item 5): its video leaves the Library too where nothing
+ * else uses it (playlists/row-removal.ts); used elsewhere, the Library keeps it and the Undo line says why.
+ */
+const takeOutVideo = { label: 'Remove from playlist and Library', run: requestRemoveMarkedItems };
 
 /** A row of the open playlist: an item's own. */
 export function playlistRow(item: PlaylistItemInfo, playlistId: string, extra: MenuEntry[] = []): FileTarget {
@@ -113,7 +121,8 @@ export function playlistRow(item: PlaylistItemInfo, playlistId: string, extra: M
           },
         ]
       : [];
-  const base = { place: 'playlist' as const, playlistId, itemId: item.id, remove: takeOut };
+  const remove = isVideoRow(item) && videoRowLeavesLibrary(playlistId) ? takeOutVideo : takeOut;
+  const base = { place: 'playlist' as const, playlistId, itemId: item.id, remove };
   switch (item.kind) {
     case 'header':
       return {

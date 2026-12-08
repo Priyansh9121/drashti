@@ -4,7 +4,6 @@ import type { PipMotion, PipPlace, PipSource } from '../../../shared/engine/stat
 import { PIP_CORNERS, PIP_MOTIONS, PIP_SIZES } from '../../../shared/engine/state';
 import { DEFAULT_PIP_PLACE, PIP_CORNER_NAMES, PIP_SIZE_NAMES } from '../../../shared/pip';
 import type { VideoInput } from '../../../shared/video-inputs';
-import { useEngine } from '../engine/engine-store';
 import { loadMedia, useMedia } from '../library/library-store';
 import { Button } from '../ui/Button';
 import { cx } from '../ui/cx';
@@ -16,7 +15,16 @@ import { Notice } from '../ui/Notice';
 import { radioKeys, radioTabIndex } from '../ui/radio';
 import { Toggle } from '../ui/Toggle';
 import { dispatch } from './actions';
-import { boxName, boxWhere, closePipDialog, placeBox, rememberedPlace, usePipUi } from './pip-store';
+import {
+  boxName,
+  boxWhere,
+  closePipDialog,
+  placeBox,
+  rememberedPlace,
+  takeOffPip,
+  usePipBox,
+  usePipUi,
+} from './pip-store';
 import type { PreviewSource } from './pip-preview';
 import { PipPreview } from './PipPreview';
 
@@ -146,7 +154,7 @@ export function PipDialog() {
 }
 
 function PipDialogBody() {
-  const box = useEngine((s) => s.state?.layers.pip ?? null);
+  const box = usePipBox();
   const allMedia = useMedia((s) => s.media);
   const mediaLoaded = useMedia((s) => s.loaded);
   const chosenRow = useMedia((s) => s.anchorId);
@@ -242,6 +250,19 @@ function PipDialogBody() {
       testId="pip-dialog"
       footer={
         <>
+          {/* Take off where every dialog's buttons are (the owner's review, 8 Dec 2026, item 4), only while a box is
+              up: the box alone comes off, the dialog stays open to put up another. */}
+          {box && (
+            <Button
+              instant
+              icon={X}
+              data-testid="pip-take-off"
+              className="mr-auto"
+              onClick={() => void takeOffPip()}
+            >
+              Take off Picture in Picture
+            </Button>
+          )}
           <Button onClick={closePipDialog}>Close</Button>
           <Button
             variant="primary"
@@ -282,15 +303,6 @@ function PipDialogBody() {
                 onClick={() => void dispatch({ type: 'swapPip' })}
               >
                 Swap
-              </Button>
-              <Button
-                size="sm"
-                instant
-                icon={X}
-                data-testid="pip-take-off"
-                onClick={() => void dispatch({ type: 'hidePip' })}
-              >
-                Take off
               </Button>
             </div>
           )}

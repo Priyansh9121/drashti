@@ -112,6 +112,7 @@ import type { EngineMessage, EngineSnapshotMessage } from './engine/protocol';
 import type {
   AutomaticImportNotice,
   ImportOptions,
+  ImportPickKind,
   ImportProgress,
   ImportReport,
   ImportResult,
@@ -1952,7 +1953,7 @@ export interface InvokeContract {
   [IPC.library.listImportRuns]: { args: []; result: ImportRunSummary[] };
   [IPC.library.getImportReport]: { args: [runId: string]; result: ImportReport | null };
   [IPC.library.takeAutomaticImportNotices]: { args: []; result: AutomaticImportNotice[] };
-  [IPC.library.pickImportPaths]: { args: [kind: 'files' | 'folder' | 'sounds']; result: string[] };
+  [IPC.library.pickImportPaths]: { args: [kind: ImportPickKind]; result: string[] };
   [IPC.library.relinkMedia]: { args: [mediaIds?: string[]]; result: ImportResult };
   [IPC.library.setArrangement]: {
     args: [presentationId: string, arrangementId: string | null];

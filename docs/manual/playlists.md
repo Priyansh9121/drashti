@@ -60,9 +60,14 @@ In Pro Mode, the open playlist’s **⋯** has **Shuffle** and **Repeat all**, b
 
 1. To add: choose a row in the **Library** and press **Add to playlist**, or drag it onto the playlist.
 2. To bring in new files: press **Add files…** above the playlist (where the middle is narrow, its icon alone: a page with a plus), or drop files on it.
-3. To move a row: drag it, or choose it and press **Alt+↑** or **Alt+↓** (**⌥↑** or **⌥↓** on a Mac).
-4. To take a row out: right-click it, then **Remove from playlist**.
-5. Press **Cmd+Z** (Ctrl+Z) to undo the last change.
+3. To add a video: press **Add a video…** at the end of the playlist. Tick videos **From the Library** and press **Add the video**, or press **Import a new video file…**.
+4. To move a row: drag it, or choose it and press **Alt+↑** or **Alt+↓** (**⌥↑** or **⌥↓** on a Mac).
+5. To take a row out: right-click it, then **Remove from playlist**. In Pro Mode a video's row says **Remove from playlist and Library**: the video leaves the Library too, unless something else uses it.
+6. Press **Cmd+Z** (Ctrl+Z) to undo the last change.
+
+**Add a video…** adds to the playlist open now, after the chosen item, else at the end. A smart playlist takes the video as a row of its own: it is not copied into the folder it follows. Repeat Slides and templates have no **Add a video…**.
+
+A video taken out of the Library this way is only Drashti’s own copy: your file stays where it is, and one **Undo** brings back the row and the video. A video used anywhere else stays in the Library, and the Undo bar says where.
 
 To bring a playlist file in, choose **+ New › Import a Playlist File (M3U)…**. Its local files come through the usual import into a new playlist named after the file, in its file order. A file can name at most 2,000 entries and be at most 1 MB. Anything not taken is listed; web addresses are never fetched. Files that need a playable copy wait for the show to be idle, as with any import. Choose the open playlist’s **⋯ › Export as M3U…** to save a UTF-8 `.m3u8` with the library files’ full paths, row labels and playing lengths; presentations are named in comments. The files stay in Drashti’s library, so the exported list works where those files can be reached.
 

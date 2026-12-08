@@ -19,7 +19,7 @@ import { WallpaperView } from './WallpaperView';
 export type NothingUpShows = 'black' | 'wallpaper';
 
 /** What shows while nothing is up: the chosen wallpaper while one with a picture is chosen, else black. */
-export function nothingUpShows(state: EngineState): NothingUpShows {
+export function nothingUpShows(state: Pick<EngineState, 'chosenWallpaper'>): NothingUpShows {
   return (state.chosenWallpaper?.pictures.length ?? 0) > 0 ? 'wallpaper' : 'black';
 }
 

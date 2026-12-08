@@ -84,13 +84,8 @@ import { mediaUpNow } from '../shared/node-media';
 import { MediaRemoval, sweepQuiet, trashedTrimsNotice, TrimCleanup } from './library/media-removal';
 import { hashOffMain } from './library/hash-off-main';
 import { FileActions } from './library/file-actions';
-import {
-  extOf,
-  importableExtensions,
-  mediaKindOf,
-  simpleImportExtensions,
-  SOUND_EXTENSIONS,
-} from './import/scan';
+import { extOf, importableExtensions, mediaKindOf, SOUND_EXTENSIONS } from './import/scan';
+import { importPickerOptions } from './import/import-picker';
 import { addToFolderParts, freeName, makeFolderPlaylist } from './playlists/folder-playlist';
 import { syncFolderAudios } from './music/folder-audios';
 import { idSchema } from '../shared/model-schema';
@@ -1421,8 +1416,6 @@ const pointAtSchema = z
   .nullable();
 /** What the import's file dialog offers: everything Drashti imports (one list, the scanner's). */
 const IMPORTABLE_EXTENSIONS = importableExtensions();
-/** What Simple Mode's Add files… offers (Session 55, Part 18): sounds, videos, pictures, PDFs and decks. */
-const SIMPLE_IMPORT_EXTENSIONS = simpleImportExtensions();
 /** Simple Mode's import: only what its one playlist plays, and a changed file kept beside the old, never replacing it. */
 const SIMPLE_IMPORT: ImportOptions = { onConflict: 'keep-both', simple: true };
 const notAllowed = { ok: false as const, message: 'Only the operator window can change the screens.' };
@@ -9428,32 +9421,8 @@ function start(): void {
   handle(IPC.library.listImportRuns, () => importRepo.listRuns());
   handle(IPC.library.pickImportPaths, async (e, kind) => {
     if (!fromOperator(e) || !operatorWindow) return [];
-    const folder = kind === 'folder';
-    // Sounds only: the Audio panel's Import (Session 44).
-    const sounds = kind === 'sounds';
-    const picked = await dialog.showOpenDialog(operatorWindow, {
-      title: folder ? 'Import a folder' : sounds ? 'Import sounds' : 'Import files',
-      buttonLabel: 'Import',
-      properties: folder ? ['openDirectory'] : ['openFile', 'multiSelections'],
-      ...(folder
-        ? {}
-        : {
-            filters: [
-              sounds
-                ? { name: 'Sounds (MP3, M4A, WAV and more)', extensions: SOUND_EXTENSIONS }
-                : mode === 'simple'
-                  ? {
-                      name: 'Sounds, videos, pictures, PDFs and PowerPoint or Keynote decks',
-                      extensions: SIMPLE_IMPORT_EXTENSIONS,
-                    }
-                  : {
-                      name: 'Presentations, PDFs, PowerPoint, Keynote, pictures, videos, sounds and lyrics (text or Word)',
-                      extensions: IMPORTABLE_EXTENSIONS,
-                    },
-              { name: 'All files', extensions: ['*'] },
-            ],
-          }),
-    });
+    // Add files…, a folder, the Audio panel's sounds (Session 44) or Add a video…'s videos (8 Dec 2026, item 6).
+    const picked = await dialog.showOpenDialog(operatorWindow, importPickerOptions(kind, mode));
     return picked.canceled ? [] : picked.filePaths;
   });
   handle(IPC.library.relinkMedia, async (e, ids) => {

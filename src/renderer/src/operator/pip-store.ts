@@ -3,7 +3,9 @@ import type { PipLayer, PipPlace, PipSource } from '../../../shared/engine/state
 import type { MediaSummary } from '../../../shared/playlists';
 import { DEFAULT_PIP_PLACE } from '../../../shared/pip';
 import { getCurrentEngineState, useEngine } from '../engine/engine-store';
+import { useMedia } from '../library/library-store';
 import { pipName } from '../render/pip';
+import { dispatch } from './actions';
 
 /*
  * Picture in picture in the operator window (Session 50): its dialog (Picture in Picture…, its section under LIVE
@@ -12,6 +14,25 @@ import { pipName } from '../render/pip';
  */
 
 export const usePipUi = create<{ open: boolean }>(() => ({ open: false }));
+
+/**
+ * The box up on the hall's screens now (the engine's layers.pip), or null: what every Take off and every "on" sign
+ * reads (the owner's review, 8 Dec 2026, item 4), the section's, the dialog's, LIVE's line, and the top bar's and the
+ * bottom strip's (rev8-layout's). The show's box, never the practice show's (which has none).
+ */
+export const usePipBox = (): PipLayer | null => useEngine((s) => s.state?.layers.pip ?? null);
+
+/** Whether a box is up on the hall's screens now (usePipBox, as a yes or no). */
+export const usePipOn = (): boolean => useEngine((s) => Boolean(s.state?.layers.pip));
+
+/**
+ * Take off Picture in Picture: the engine's hidePip alone, so only the box comes off, by its move (never the main
+ * picture, the background, the slide or the sound). Nothing up, nothing changes. Through the window's one way of
+ * sending (operator/actions.ts dispatch), so a tool's own window sends it on its own channel too.
+ */
+export function takeOffPip(): Promise<void> {
+  return dispatch({ type: 'hidePip' });
+}
 
 export function openPipDialog(): void {
   usePipUi.setState({ open: true });
@@ -65,6 +86,13 @@ export function boxName(source: PipSource, media: readonly MediaSummary[]): stri
   if (source.kind === 'media') return media.find((m) => m.id === source.mediaId)?.name ?? pipName(source);
   return pipName(source);
 }
+
+/**
+ * The box's name (boxName), '' with none up, read from the Library's list by itself (the owner's review, 8 Dec 2026,
+ * item 3): the list changing otherwise (an import, a play count) draws nothing that shows it again.
+ */
+export const useBoxName = (box: PipLayer | null): string =>
+  useMedia((s) => (box ? boxName(box.source, s.media) : ''));
 
 /** Where the box's picture and the background are, in words (Swap changes them over). */
 export function boxWhere(box: PipLayer): string {

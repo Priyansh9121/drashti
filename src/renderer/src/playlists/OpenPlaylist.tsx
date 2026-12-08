@@ -45,6 +45,7 @@ import {
   ChevronRight,
   CopyPlus,
   FilePlus,
+  Film,
   Folder,
   FolderSync,
   Link2,
@@ -96,6 +97,9 @@ import { droppedItems, isRemoveKey, RenameField } from './playlist-shared';
 import { useSmart } from './smart-store';
 import { openSlideEditor } from '../editor/open-editor';
 import { RepeatBar } from './RepeatBar';
+import { takesVideos } from './add-video';
+import { AddVideoDialog } from './AddVideoDialog';
+import { isVideoRow } from './row-removal';
 import { useLastSecondsRow } from '../wallpapers/when-ends';
 import { FolderCrumbs } from './PlaylistFolders';
 import { PlaylistsUnread } from './PlaylistsUnread';
@@ -121,6 +125,7 @@ import {
   renameHeader,
   renameNode,
   requestRemoveMarkedItems,
+  videoRowLeavesLibrary,
   requestRemoveNode,
   showsFolders,
   slideOut,
@@ -678,6 +683,8 @@ const fromLinkWords = (simple: boolean) =>
 
 function PlaylistItems({ platform, openId, simple }: { platform: string; openId: string; simple: boolean }) {
   const [crossfadeOpen, setCrossfadeOpen] = useState(false);
+  // Add a video… (the owner's review, 8 Dec 2026, item 6): the playlist it was asked for, captured.
+  const [addVideoFor, setAddVideoFor] = useState<string | null>(null);
   const layout = usePlaylistLayout(openId);
   const node = usePlaylists(
     (s) => s.tree.find((n) => n.id === openId) ?? s.templates.find((n) => n.id === openId),
@@ -1069,6 +1076,14 @@ function PlaylistItems({ platform, openId, simple }: { platform: string; openId:
           playlistId={openId}
           initialMs={node?.playback?.crossfadeMs ?? 0}
           onClose={() => setCrossfadeOpen(false)}
+        />
+      )}
+      {addVideoFor !== null && (
+        <AddVideoDialog
+          playlistId={addVideoFor}
+          onClose={() => {
+            setAddVideoFor(null);
+          }}
         />
       )}
       {/* One row (alpha.24, hdrwrap): in CI's 1024 × 645 it had wrapped, Add files… alone on a first row. Its name gives
@@ -1526,13 +1541,14 @@ function PlaylistItems({ platform, openId, simple }: { platform: string; openId:
                   before={item.kind === 'presentation' && doc ? <OrderPicker item={item} doc={doc} /> : null}
                 />
               )}
-              {/* Out of the playlist only (the library keeps it), as Delete does on the item; Undo puts it
-                  back (Session 26a); asked first when it is up (Session 55). Last in the Tab order, after Up and
-                  Down. */}
+              {/* Out of the playlist (the library keeps it), as Delete does on the item; Undo puts it back
+                  (Session 26a); asked first when it is up (Session 55). A video's row in Pro Mode takes the video
+                  out of the Library too where nothing else uses it, and says so (the owner's review, 8 Dec 2026,
+                  item 5: row-removal.ts). Last in the Tab order, after Up and Down. */}
               {/* Simple Mode's Delete is the right-click menu's (Session 55, Part 18): no trash button. */}
               {!simple && (
                 <RowDelete
-                  label={`Remove “${itemName(item)}” from the playlist`}
+                  label={`Remove “${itemName(item)}” from the playlist${isVideoRow(item) && videoRowLeavesLibrary(openId) ? ' and the Library' : ''}`}
                   chosen={isMarked && anchorId === item.id}
                   className={cx('absolute right-1.5', item.kind === 'header' ? 'top-0.5' : 'top-2')}
                   onDelete={() => {
@@ -1674,6 +1690,25 @@ function PlaylistItems({ platform, openId, simple }: { platform: string; openId:
                 ? 'Drop files here (sounds, videos, pictures, PDFs and PowerPoint or Keynote decks), or use Add files… or From a Link… above.'
                 : 'Drag presentations, pictures, videos or files here, use Add files… or From a Link… above, or choose one in the library and press Add to playlist.'}
             </EmptyState>
+          </li>
+        )}
+        {/* Add a video… (the owner's review, 8 Dec 2026, item 6), last in the list, in both modes: a video from the
+            Library or a new video file, into this playlist (add-video.ts). Never in Repeat Slides (no videos there)
+            or a template; the header keeps its one row (playlist-head.spec.ts). */}
+        {takesVideos(node) && !isTemplate && !itemsUnread && (
+          <li className="pt-1">
+            <Button
+              size="sm"
+              variant="ghost"
+              icon={Film}
+              data-testid="playlist-add-video"
+              title="Add a video…: one from the Library, or a new video file, into this playlist"
+              onClick={() => {
+                setAddVideoFor(openId);
+              }}
+            >
+              Add a video…
+            </Button>
           </li>
         )}
       </ul>

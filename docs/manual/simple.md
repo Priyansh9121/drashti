@@ -62,16 +62,17 @@ Simple Mode is this window with only what a small sabha with one projector needs
 
 ## Changing the playlist in Simple Mode
 
-**What it is.** Bringing things in and changing the playlist, as far as Simple Mode allows: **Add files…**, **From a Link…**, files dropped, and a row's **Rename…** and **Remove from playlist**.
+**What it is.** Bringing things in and changing the playlist, as far as Simple Mode allows: **Add files…**, **From a Link…**, **Add a video…**, files dropped, and a row's **Rename…** and **Remove from playlist**.
 
 **When you would use it.** When the volunteer must add a file or take one out.
 
 **How:**
 
 1. Press **Add files…** above the playlist, or drop files on it.
-2. Drag a row to move it.
-3. Right-click a row for **Rename…**, **Remove from playlist**, **When it ends** or **Edit slides…**.
-4. Choose **Edit**, then **Undo** (**Cmd+Z**), to take the last change back.
+2. For a video, press **Add a video…** at the end of the playlist: tick one **From the Library** and press **Add the video**, or press **Import a new video file…**.
+3. Drag a row to move it.
+4. Right-click a row for **Rename…**, **Remove from playlist**, **When it ends** or **Edit slides…**. **Remove from playlist** takes the row out only: a video stays in the Library.
+5. Choose **Edit**, then **Undo** (**Cmd+Z**), to take the last change back.
 
 ![Simple Mode after Clear all, with Put it back](../screenshots/simple-mode-put-it-back.png)
 
