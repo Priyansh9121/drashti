@@ -35,17 +35,26 @@ interface UndoStep extends Removal {
 const KEEP = 50;
 
 /**
- * How long the Undo line at the left column's foot stays after a change (QA23-UNDOLINE-1, the owner: "it should not
- * keep saying deleted "" under wallpapers for more than a minute"): a minute from the last change, then it goes. Edit >
- * Undo and its key still bring back each of the last KEEP changes after that, as before.
+ * How long the Undo line at the left column's foot stays after a change: 10 s from the last change, then it goes
+ * (alpha.27, the owner's review of 8 Dec, item 7: "the put back under wallpaper should be there for some time, not for
+ * so long"; a minute since QA23-UNDOLINE-1, "not ... for more than a minute"). Ten seconds is time to read its one line
+ * and reach its Undo with the mouse; its time stands still while the pointer or the keyboard is on it (holdLine), so it
+ * never goes from under either. Its going undoes nothing and deletes nothing: Edit > Undo and its key still bring back
+ * each of the last KEEP changes after that, as before.
  */
-export const LINE_MS = 60_000;
+export const LINE_MS = 10_000;
+
+/**
+ * Once the pointer and the keyboard have both left the line, it stays what it had left, and at least this long, so it
+ * never vanishes as the pointer leaves it.
+ */
+export const LINE_AFTER_HOLD_MS = 2_000;
 
 export const useUndo = create<{
   stack: UndoStep[];
   /** What was last done or undone, for a screen reader: said once, even when it repeats ("Moved … up" twice). */
   said: { text: string; count: number; mode: OperatorMode | null };
-  /** Whether the Undo line shows: from a change until its minute (LINE_MS) is up. */
+  /** Whether the Undo line shows: from a change until its time (LINE_MS) is up. */
   line: boolean;
 }>(() => ({ stack: [], said: { text: '', count: 0, mode: null }, line: false }));
 
@@ -54,19 +63,49 @@ let lineNow = (): number => performance.now();
 /** When, by lineNow, the line goes. */
 let lineDue = 0;
 let lineTimer: ReturnType<typeof setTimeout> | undefined;
+/** What holds the line's time still now: the pointer on it, the keyboard on it (holdLine). */
+const holds = new Set<LineHold>();
+/** While held, the time it had left when the hold began (or a change's whole LINE_MS, made while held). */
+let heldLeft = 0;
 
-/** The line goes once its minute is up; a timer that comes early (or a held clock) just waits on. */
+/** The line goes once its time is up; a timer that comes early (or a held clock) just waits on. Held, it waits. */
 function timeLine(): void {
   clearTimeout(lineTimer);
   lineTimer = undefined;
+  if (holds.size > 0) return;
   const left = lineDue - lineNow();
   if (left > 0) lineTimer = setTimeout(timeLine, left);
   else useUndo.setState({ line: false });
 }
 
+/** What can hold the line's time still: the pointer resting on it, or the keyboard on its Undo. */
+export type LineHold = 'pointer' | 'keyboard';
+
+/**
+ * The pointer or the keyboard on the Undo line, or gone from it (alpha.27, item 7): while either is on it, its time
+ * stands still; once both have gone it goes on with what it had left, and at least LINE_AFTER_HOLD_MS. Letting go of
+ * what never held it changes nothing; neither holding nor letting go undoes or removes anything.
+ */
+export function holdLine(hold: LineHold, on: boolean): void {
+  const was = holds.size > 0;
+  if (on) holds.add(hold);
+  else if (!holds.delete(hold)) return;
+  const now = holds.size > 0;
+  if (now === was) return;
+  if (now) {
+    heldLeft = Math.max(0, lineDue - lineNow());
+    clearTimeout(lineTimer);
+    lineTimer = undefined;
+    return;
+  }
+  if (!useUndo.getState().line) return;
+  lineDue = lineNow() + Math.max(heldLeft, LINE_AFTER_HOLD_MS);
+  timeLine();
+}
+
 /**
  * Tests only (library/undo-line-test.ts, under a test switch that a packaged Drashti never honours): the line's clock
- * held from now, moved on only by the function given back, so a test sees the line at 59 s and gone at 60.
+ * held from now, moved on only by the function given back, so a test sees the line at 9 s and gone at 10.
  */
 export function holdLineClock(): (ms: number) => void {
   let held = lineNow();
@@ -85,6 +124,8 @@ export function pushRemoval(removal: Removal): void {
   const mode = useMode.getState().mode ?? 'pro';
   useUndo.setState((s) => ({ stack: [...s.stack.slice(1 - KEEP), { ...removal, mode }], line: true }));
   lineDue = lineNow() + LINE_MS;
+  // Made while the pointer or keyboard holds the line: its whole time, from when they leave.
+  heldLeft = LINE_MS;
   timeLine();
   say(removal.text, mode);
 }
@@ -95,7 +136,7 @@ export function lastRemoval(stack: readonly UndoStep[], mode: OperatorMode | nul
 }
 
 /**
- * What the Undo line at the left column's foot shows: the last step this mode can undo, until the minute of the last
+ * What the Undo line at the left column's foot shows: the last step this mode can undo, until the time of the last
  * change is up (LINE_MS); then nothing, while that step stays for Edit > Undo.
  */
 export function lineRemoval(
