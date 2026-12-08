@@ -70,7 +70,7 @@ When a manual cue says Cue ready in Pro Mode, press Cmd+Enter on a Mac or Ctrl+E
 
 A lit clear shows its word and its key, with no icon, at any width. From 1280 px wide, **Clear all**, the **Wallpaper** and **Black-out** show their icons too.
 
-Beside the clears, **Picture in Picture** opens Picture in Picture… to choose what goes in the small box. While the box is up it is lit, and pressing it takes off the box alone: the picture, background and sound stay. **Lower Thirds** opens the Lower Thirds studio. Below 1440 px wide each shows its icon alone: rest the mouse on it for its name.
+Beside the clears, **Picture in Picture** opens Picture in Picture… to choose what goes in the small box. While the box is up it is lit, and pressing it takes off the box alone: the picture, background and sound stay. **Lower Thirds** opens the Lower Thirds studio. Below 1440 px wide each shows its icon alone: rest the mouse on it for its name. While you practise a playlist, neither reaches the hall: see **Playlists and wallpapers › Practise this playlist**.
 
 **When you would use it.** At the end of an item, or the end of the sabha.
 

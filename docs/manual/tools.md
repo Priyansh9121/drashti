@@ -92,7 +92,7 @@ The camera address, certificate and phone trust must be supplied before setup; D
 4. Press **Show in the box**. Under **LIVE**, **Swap** and **Take off** work on it.
 5. **Picture in Picture** in the top bar (beside **Phones**) and along the bottom opens this window too. While the box is up the one along the bottom is lit: press it to take off the box alone.
 
-**Taking it off.** While a box is up, the **Picture in Picture** tool says **On**, and its first line names what is in the box with **Take off Picture in Picture**; **Picture in Picture…** has the same button at its foot, the line under **LIVE** has **Take off**, and so does the lit **Picture in Picture** along the bottom. Each takes only the box off: the main picture, the background and the sound stay as they are.
+**Taking it off.** While a box is up, the **Picture in Picture** tool says **On**, and its first line names what is in the box with **Take off Picture in Picture**; **Picture in Picture…** has the same button at its foot, the line under **LIVE** has **Take off**, and so does the lit **Picture in Picture** along the bottom. Each takes only the box off: the main picture, the background and the sound stay as they are. While you practise a playlist, this window only chooses and previews: see **Playlists and wallpapers › Practise this playlist**.
 
 If a video in the box cannot play, the box closes and a notice names it: see **LIVE, Back and Next › When a video cannot play**.
 

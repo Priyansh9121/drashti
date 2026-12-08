@@ -46,7 +46,7 @@ Under the name, the row count and the length of its videos and sounds include th
 
 Press the search button **Find in playlist** to find a row by its name, original file name or a presentation’s words. **Enter** moves to the next match; **Shift+Enter** moves back; **Esc** closes Find. The count says which match is marked. Find scrolls to a match and never chooses a row or puts anything up. **Cmd+F** (Ctrl+F on Windows) still opens the Library’s search.
 
-In Pro Mode, the open playlist’s **⋯** has **Shuffle** and **Repeat all**, both off to begin with. Shuffle draws the order once and keeps it through a restart. Next, Back, **When it ends › Next item**, Next’s picture and **Practise this playlist** follow that order. A presentation’s slides keep their own order. The numbered rows stay in their places: typing a row’s number still puts that row up. Added rows join the end of the draw; removed rows drop out. Repeat all goes from the last row to the first, and Back can go round the other way. Untick Shuffle to follow the numbered order again.
+In Pro Mode, the open playlist’s **⋯** has **Shuffle** and **Repeat all**, both off to begin with. Shuffle draws the order once and keeps it through a restart. Next, Back, **When it ends › Next item**, Next’s picture and **Practise this playlist** follow that order. A presentation’s slides keep their own order. The numbered rows stay in their places: typing a row’s number still puts that row up. Added rows join the end of the draw; removed rows drop out. Repeat all goes from the last row to the first, and Back can go round the other way. Untick Shuffle to follow the numbered order again. **Crossfade…**, in the same menu, blends a video set to **When it ends › Next item** into the next video: type the **Crossfade seconds** (0 to 10; **Off** is 0, as it starts) and press **Save**. The overlap is at most half the shorter video.
 
 ![The open playlist: its rows, a header, and a deck's slides as rows](../screenshots/playlist-cards.png)
 
@@ -151,6 +151,8 @@ An audio row has the same **Trim** entry, with **Save trimmed audio**. It makes 
 3. Use **Next**, **Back** and the keys as in a sabha.
 4. Press **Stop practising** when done.
 
+Picture in Picture and Lower Thirds work the hall's screens, so they stay off while you practise. **Picture in Picture** (in the top bar or along the bottom) still opens its window to choose what goes in the box and see its preview, but the buttons that put up, place, swap or take off the box are off, with a line saying to end practice first. **Lower Thirds** opens nothing and says the same.
+
 ![The practice show: placeholder slides on this screen only, with its banner](../screenshots/practice-show.png)
 
 ## Duplicate
@@ -179,6 +181,8 @@ An audio row has the same **Trim** entry, with **Save trimmed audio**. It makes 
 2. Click a wallpaper to use it. Click it again to use none (black).
 3. Right-click it for **Edit wallpaper…** (order, **Seconds each**, **Fade**), **Rename…** and **Delete…**.
 4. **F12** (or **Wallpaper** along the bottom) puts it over whatever is up.
+
+After **Delete…**, a line at the foot of the left column says what went, with **Undo**. It goes by itself after 10 seconds, waiting while the mouse is on it or the keyboard is on its **Undo**; **Cmd+Z** (Ctrl+Z on Windows) still brings the change back after it has gone.
 
 If a wallpaper says **Picture missing**, press **Find…** and choose its folder. A file just deleted from **Media** comes back with the playlist rows and music tracks deleted with it; items removed earlier stay removed.
 

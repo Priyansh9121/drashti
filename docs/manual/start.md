@@ -4,7 +4,7 @@ Drashti puts slides, pictures, videos and sound on the hall's screens. This manu
 
 ## The window at a glance
 
-**What it is.** The operator window, where you run the show. Along the top: what is live, then **Stream**, **Phones**, **Picture in Picture**, **Screens**, **Audience** and **Stage**. On the left: the **Library** button, the **Playlists** and the **Wallpapers**. In the middle: the open playlist. On the right: **LIVE**, **Back** and **Next**, the sound, then a strip of tool buttons: **Audio**, the **Stage screen**, **Messages**, **Chat**, **Timers** and one for each tool (**Lower Thirds**, **QR code** and more). Press one to open that tool beside the strip, one at a time; none is open when Drashti starts. Along the bottom: the show controls and the status bar.
+**What it is.** The operator window, where you run the show. Along the top: what is live, then **Stream**, **Phones**, **Picture in Picture**, **Screens**, **Audience** and **Stage**. On the left: the **Library** and **Sabha flow** buttons, the **Playlists** and the **Wallpapers**. In the middle: the open playlist. On the right: **LIVE**, **Back** and **Next**, the sound, then a strip of tool buttons: **Audio**, the **Stage screen**, **Messages**, **Chat**, **Timers** and one for each tool (**Lower Thirds**, **QR code** and more). Press one to open that tool beside the strip, one at a time; none is open when Drashti starts. Along the bottom: the show controls and the status bar.
 
 **When you would use it.** Every time you run a sabha.
 
@@ -55,7 +55,7 @@ Drashti puts slides, pictures, videos and sound on the hall's screens. This manu
 
 **How:**
 
-1. Choose **Tools › Ready? Check Before the Sabha…** in the menu bar.
+1. Choose **Tools › Ready? Check Before the Sabha…** in the menu bar (on Windows, tap **Alt** first to show it).
 2. Put right each amber line, as it says.
 3. Press **Check again** until every line is green.
 4. Read **What Ready? can’t check** and look at those yourself.
