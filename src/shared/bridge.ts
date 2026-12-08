@@ -848,6 +848,8 @@ export interface DrashtiBridge {
     onCalendar(listener: () => void): () => void;
     open(kind: 'messages' | 'timers'): Promise<{ ok: true } | { ok: false; message: string }>;
     command(command: EngineCommand): Promise<CommandResult>;
+    /** Close the Messages and Timers windows at once (the operator window, as the practice show begins). */
+    close(): Promise<null>;
   };
   messages: {
     list(): Promise<MessageTemplate[]>;

@@ -266,6 +266,8 @@ export const IPC = {
     pinMessage: 'tools:pin-message',
     calendar: 'tools:calendar',
     openCalendar: 'tools:open-calendar',
+    /** The operator window closes the Messages and Timers windows as the practice show begins (they work the hall). */
+    close: 'tools:close',
   },
   app: {
     getInfo: 'app:get-info',
@@ -1605,6 +1607,7 @@ export const IPC = {
 export interface InvokeContract {
   [IPC.tools.pinMessage]: { args: [templateId: string, on: boolean]; result: QuickBarResult };
   [IPC.tools.calendar]: { args: []; result: boolean };
+  [IPC.tools.close]: { args: []; result: null };
   [IPC.tools.open]: {
     args: [kind: 'messages' | 'timers'];
     result: { ok: true } | { ok: false; message: string };

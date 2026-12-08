@@ -1,6 +1,7 @@
 // First, before any other module's own code: a packaged Drashti refuses unsafe Chromium switches.
 import './launch-guard';
 import { OperatorToolWindows } from './windows/operator-tool-windows';
+import { handleToolWindowsClose } from './windows/tool-windows-close';
 import { isToolWindowKind, messagePinChange } from '../shared/tool-windows';
 import { droppedPdf } from './sabha-flow/dropped-pdf';
 import { ONLY_A_PDF } from '../shared/sabha-flow-drop';
@@ -6677,6 +6678,7 @@ function start(): void {
     toolWindows?.open(kind);
     return { ok: true as const };
   });
+  handleToolWindowsClose({ fromOperator, windows: () => toolWindows });
   handle(IPC.tools.calendar, (event) => {
     if (!toolWindows?.isPage(event.sender, 'timers') || !pageAlive(operatorWindow)) return false;
     sendToPage(operatorWindow, IPC.tools.openCalendar, null);
