@@ -345,7 +345,7 @@ describe('the chat’s requests', () => {
   });
 
   it('works on a phone in Simple Mode whatever Simple Mode locks in the window (the owner: chat in the phone’s Simple Mode)', () => {
-    for (const op of ['chat', 'chat.name', 'chat.send'] as const) {
+    for (const op of ['chat', 'chat.name', 'chat.send', 'chat.delete'] as const) {
       // Network-only: Simple Mode's window lock never stands between a phone and the chat.
       expect(OP_CHANNEL[op], op).toBeNull();
       expect(['reads', 'apart'], op).toContain(PHONE_OPS_IN_SIMPLE_MODE[op]);
@@ -382,6 +382,39 @@ describe('the chat’s events and a person removed', () => {
     ask(remote, 'chat.send', { text: 'Placeholder' });
     const events = sent.flatMap((m) => (m.type === 'chat' ? [m.event] : []));
     expect(events).toMatchObject([{ kind: 'message', message: { text: 'Placeholder' } }]);
+  });
+
+  it('a phone deletes its own message for everyone (alpha.27): every phone told, the operator’s view without it; another’s is refused', () => {
+    const { service, ask, sent, listen } = setup();
+    listen();
+    const phone = scan(service, invite(service)).device;
+    const remote = service.pairForCheck('remote', 'Placeholder phone').id;
+    ask(phone.id, 'chat.name', { name: 'Person 1' });
+    ask(remote, 'chat.name', { name: 'Person 2' });
+    const mine = ask(phone.id, 'chat.send', { text: 'Placeholder mine' }).body as { message: { id: string } };
+    const theirs = ask(remote, 'chat.send', { text: 'Placeholder theirs' }).body as {
+      message: { id: string };
+    };
+    sent.length = 0;
+    expect(ask(phone.id, 'chat.delete', { id: theirs.message.id })).toEqual({
+      status: 403,
+      body: { ok: false, message: CHAT_REFUSAL.notYours },
+    });
+    expect(ask(phone.id, 'chat.delete', { id: mine.message.id })).toEqual({
+      status: 200,
+      body: { ok: true },
+    });
+    expect(sent.flatMap((m) => (m.type === 'chat' ? [m.event] : []))).toEqual([
+      { kind: 'deleted', id: mine.message.id },
+    ]);
+    expect(service.chatView().messages.map((m) => m.id)).toEqual([theirs.message.id]);
+    // Gone already: said so in plain words.
+    expect(ask(phone.id, 'chat.delete', { id: mine.message.id })).toEqual({
+      status: 404,
+      body: { ok: false, message: CHAT_REFUSAL.noMessage },
+    });
+    // A phone that reads again is told which were deleted.
+    expect(ask(remote, 'chat').body).toMatchObject({ chat: { deleted: [mine.message.id] } });
   });
 
   it('removes a chat phone at once: unpaired, the network’s process told, its requests refused', () => {
@@ -592,8 +625,12 @@ describe('the log', () => {
     const remote = service.pairForCheck('remote', 'Placeholder phone').id;
     ask(phone.id, 'chat.name', { name: 'Person Secretname' });
     ask(remote, 'chat.name', { name: 'Person Othersecret' });
-    ask(phone.id, 'chat.send', { text: 'Placeholder secret words' });
+    const sent = ask(phone.id, 'chat.send', { text: 'Placeholder secret words' }).body as {
+      message: { id: string };
+    };
     ask(remote, 'chat.send', { text: 'x'.repeat(600) });
+    ask(remote, 'chat.send', { text: 'Placeholder secret too' });
+    ask(phone.id, 'chat.delete', { id: sent.message.id });
     fromWorker({ type: 'connected', deviceIds: [phone.id, remote] });
     fromWorker({ type: 'connected', deviceIds: [] });
     service.removeChatPerson(phone.id);

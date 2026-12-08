@@ -41,6 +41,8 @@ export const PRIVATE_FILES: readonly (readonly [kind: string, parts: readonly st
   ['YouTube’s sign-in', ['youtube-sign-in.json']],
   ['automatic error reports', ['automatic-error-reports', 'state.json']],
   ['the Gmail asked for from this computer', [ASKED_FILE]],
+  // Its folder (chat) holds the chat logs too (alpha.27, chat/chat-logs.ts: chat/logs, a file a day, each written this
+  // user's only): narrowed with it, so others cannot open them.
   ['the day’s messages', ['chat', 'today.json']],
 ];
 

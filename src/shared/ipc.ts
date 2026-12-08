@@ -1404,6 +1404,10 @@ export const IPC = {
     send: 'chat:send',
     /** Empty the day's chat, on every phone too. */
     clear: 'chat:clear',
+    /** A message deleted for everyone, on every phone too (alpha.27; kept in the day's chat log). */
+    delete: 'chat:delete',
+    /** Open the chat logs' folder (alpha.27): a plain-text file a day, every message kept. */
+    openLogs: 'chat:open-logs',
     /** Remove a person: their device is unpaired and cut off at once. */
     remove: 'chat:remove',
     /** Remove every chat phone at once (O4 NET-10 C, Pro Mode's): each unpaired and cut off, as Remove does. */
@@ -2322,6 +2326,8 @@ export interface InvokeContract {
   [IPC.chat.view]: { args: []; result: ChatOperatorView };
   [IPC.chat.send]: { args: [text: string]; result: ChatResult };
   [IPC.chat.clear]: { args: []; result: ChatResult };
+  [IPC.chat.delete]: { args: [messageId: string]; result: ChatResult };
+  [IPC.chat.openLogs]: { args: []; result: ChatResult };
   [IPC.chat.remove]: { args: [personId: string]; result: ChatResult };
   [IPC.chat.removeChatPhones]: { args: []; result: ChatResult };
   [IPC.chat.invite]: { args: []; result: ChatResult };

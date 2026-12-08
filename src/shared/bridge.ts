@@ -1222,12 +1222,17 @@ export interface DrashtiBridge {
   };
   /**
    * The chat with paired phones (alpha.23, shared/chat.ts; operator window only): the day's messages and people, a
-   * message as the operator, Clear chat, a person removed (unpaired), and the pairing dialog's "Chat" QR.
+   * message as the operator, a message deleted for everyone and the chat logs' folder (alpha.27), Clear chat, a person
+   * removed (unpaired), and the pairing dialog's "Chat" QR.
    */
   chat: {
     view(): Promise<ChatOperatorView>;
     onChanged(listener: (view: ChatOperatorView) => void): () => void;
     send(text: string): Promise<ChatResult>;
+    /** Any message deleted for everyone (alpha.27). */
+    delete(messageId: string): Promise<ChatResult>;
+    /** Open the chat logs' folder (alpha.27): Pro Mode's. */
+    openLogs(): Promise<ChatResult>;
     clear(): Promise<ChatResult>;
     remove(personId: string): Promise<ChatResult>;
     /** Every chat phone out at once (O4 NET-10 C): Pro Mode's, as Clear chat. */

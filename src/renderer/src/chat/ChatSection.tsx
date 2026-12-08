@@ -5,7 +5,7 @@ import { Button } from '../ui/Button';
 import { cx } from '../ui/cx';
 import { ConfirmDialog } from '../ui/Dialog';
 import { Textarea } from '../ui/Field';
-import { ChevronDown, ChevronRight, MessagesSquare, Send, Trash2 } from '../ui/icons';
+import { ChevronDown, ChevronRight, FolderOpen, MessagesSquare, Send, Trash2 } from '../ui/icons';
 import { LIVE_SECTION, Panel } from '../ui/Panel';
 import { useScrolls } from '../ui/scrolls';
 import { EmptyState, Loading } from '../ui/States';
@@ -25,17 +25,28 @@ import {
   useChat,
   useChatUnread,
 } from './chat-store';
-import { chatRows, composerCheck, composerKey, REMOVE_ALL_WORDS, unreadWords } from './chat-view';
+import {
+  type ChatRow,
+  chatRows,
+  composerCheck,
+  composerKey,
+  DELETE_WORDS,
+  REMOVE_ALL_WORDS,
+  unreadWords,
+} from './chat-view';
 
 /*
  * The operator window's Chat section (alpha.23, QA23-CHAT-1; the owner: "a few people scan and a group is created,
  * with the same chat … user's name who message something like in whatsapp groups"): under LIVE, folded at each start
- * as every section there. The day's messages, WhatsApp-style, newest at the bottom; Send as the operator; Clear chat
- * (asked first); the people in it, each removed by unpairing their phone (the Phones panel's own Remove); and a small
- * count of new messages on its heading, folded or not. Only in this window: never on an audience or stage screen.
+ * as every section there. The day's messages, WhatsApp-style, newest at the bottom; Send as the operator; any message
+ * deleted for everyone (alpha.27, asked first); Clear chat (asked first); Open chat logs (alpha.27: the folder of the
+ * day-by-day logs, which keep every message, deleted and cleared ones too); the people in it, each removed by
+ * unpairing their phone (the Phones panel's own Remove); and a small count of new messages on its heading, folded or
+ * not. Only in this window: never on an audience or stage screen.
  *
- * Simple Mode has it while Chat is chosen in Edit › Simple Mode Features… (off to begin with), reading and sending
- * only: Clear chat and removing a person stay Pro Mode's (OperateOnly), as the main process's lock keeps them.
+ * Simple Mode has it while Chat is chosen in Edit › Simple Mode Features… (off to begin with), reading, sending and
+ * deleting a message only: Clear chat, the chat logs and removing a person stay Pro Mode's (OperateOnly), as the main
+ * process's lock keeps them.
  *
  * The whole section is a box the page marks private (shared/report-private.ts), and so is its open part and the
  * Remove dialog's name: Report a Problem's picture of this window blanks them (main/report/private-parts.ts).
@@ -284,7 +295,7 @@ function Composer({ draft, onDraft }: { draft: string; onDraft: (text: string) =
 }
 
 /** The day's messages, kept at the newest while the operator is there (scrolled up, it stays where it was). */
-function Messages({ view }: { view: ChatOperatorView }) {
+function Messages({ view, onDelete }: { view: ChatOperatorView; onDelete: (row: ChatRow) => void }) {
   const list = useRef<HTMLDivElement | null>(null);
   const atEnd = useRef(true);
   // Whether it scrolls now (ui/scrolls.ts): reached by the keyboard only while it does.
@@ -312,6 +323,7 @@ function Messages({ view }: { view: ChatOperatorView }) {
         const el = list.current;
         if (el) atEnd.current = el.scrollHeight - el.scrollTop - el.clientHeight < 8;
       }}
+      onDelete={onDelete}
     />
   );
 }
@@ -345,6 +357,8 @@ export function ChatContentsView({
 }: ChatContentsProps) {
   const [removing, setRemoving] = useState<ChatMember | null>(null);
   const [removingAll, setRemovingAll] = useState(false);
+  // A message to delete for everyone (alpha.27), asked first.
+  const [deleting, setDeleting] = useState<ChatRow | null>(null);
   // Remove all chat phones done (O4 NET-10 C): ChatPeople says so while no chat phone is in.
   const [removedAll, setRemovedAll] = useState(false);
   return (
@@ -368,7 +382,17 @@ export function ChatContentsView({
             data-live-whole=""
             data-testid="chat-messages-box"
           >
-            {view.messages.length === 0 ? <ChatEmpty operateOnly={operateOnly} /> : <Messages view={view} />}
+            {view.messages.length === 0 ? (
+              <ChatEmpty operateOnly={operateOnly} />
+            ) : (
+              <Messages
+                view={view}
+                onDelete={(row) => {
+                  clearChatError();
+                  setDeleting(row);
+                }}
+              />
+            )}
           </div>
           <Composer draft={draft} onDraft={onDraft} />
           <InviteLine invite={view.invite} />
@@ -397,6 +421,22 @@ export function ChatContentsView({
             }
             removedAll={removedAll}
           />
+          {deleting && (
+            <ConfirmDialog
+              title={DELETE_WORDS.question}
+              confirmLabel={DELETE_WORDS.button}
+              onCancel={() => setDeleting(null)}
+              onConfirm={() => {
+                const id = deleting.id;
+                setDeleting(null);
+                // Gone from this window and every phone at once (Main); kept in the day's chat log.
+                void chatAction((chat) => chat.delete(id));
+              }}
+              testId="chat-delete-confirm"
+            >
+              <p>{DELETE_WORDS.detail}</p>
+            </ConfirmDialog>
+          )}
           {removingAll && (
             <ConfirmDialog
               title={REMOVE_ALL_WORDS.question}
@@ -502,16 +542,31 @@ export function ChatSection() {
         }
         actions={
           operateOnly ? undefined : (
-            <Button
-              variant="ghost"
-              size="sm"
-              icon={Trash2}
-              disabled={empty}
-              onClick={() => setClearing(true)}
-              data-testid="chat-clear"
-            >
-              Clear chat
-            </Button>
+            <>
+              <Button
+                variant="ghost"
+                size="sm"
+                icon={FolderOpen}
+                title="Open the chat logs: every message, a file a day, on this computer"
+                onClick={() => {
+                  clearChatError();
+                  void chatAction((chat) => chat.openLogs());
+                }}
+                data-testid="chat-open-logs"
+              >
+                Chat logs
+              </Button>
+              <Button
+                variant="ghost"
+                size="sm"
+                icon={Trash2}
+                disabled={empty}
+                onClick={() => setClearing(true)}
+                data-testid="chat-clear"
+              >
+                Clear chat
+              </Button>
+            </>
           )
         }
       >
@@ -528,7 +583,10 @@ export function ChatSection() {
           }}
           testId="chat-clear-confirm"
         >
-          <p>Today’s messages go, on this computer and on every phone in the chat. This cannot be undone.</p>
+          <p>
+            Today’s messages go, on this computer and on every phone in the chat. This cannot be undone. They
+            stay in today’s chat log on this computer.
+          </p>
         </ConfirmDialog>
       )}
     </>

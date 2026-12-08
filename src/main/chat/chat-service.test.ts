@@ -34,6 +34,8 @@ function setup() {
   const clock = { t: MORNING };
   const logs: string[] = [];
   const events: ChatEvent[] = [];
+  /** What went to the chat logs (alpha.27), by id. */
+  const kept: string[] = [];
   let changes = 0;
   let devicesChanged = 0;
   const log = (_level: 'info' | 'warn', message: string) => {
@@ -60,6 +62,11 @@ function setup() {
       devicesChanged++;
     },
     log,
+    keep: {
+      message: (m) => kept.push(`message ${m.id}`),
+      deleted: (m, by) => kept.push(`deleted ${m.id} by ${by.id} ${by.name}`),
+      cleared: (count) => kept.push(`cleared ${String(count)}`),
+    },
   });
   return {
     chat,
@@ -67,6 +74,7 @@ function setup() {
     clock,
     logs,
     events,
+    kept,
     changes: () => changes,
     devicesChanged: () => devicesChanged,
   };
@@ -119,6 +127,7 @@ describe('who is in the chat', () => {
         people: [{ id: CHAT_OPERATOR_ID, name: CHAT_OPERATOR_NAME }],
         you: { id: 'device-1', name: null },
         since: null,
+        deleted: [],
       },
     });
     named(chat, 1);
@@ -368,6 +377,12 @@ describe('the log', () => {
     chat.sendAsOperator('Operator secret words');
     chat.send(d, { text: 'x'.repeat(CHAT_TEXT_MAX + 1) });
     chat.setName(device(2, 'stage'), { name: 'Person Othersecret' });
+    const other = named(chat, 3);
+    const theirs = chat.send(other, { text: 'Placeholder secret three' });
+    if (theirs.ok) chat.deleteOwn(other, { id: theirs.message.id });
+    const last = chat.send(other, { text: 'Placeholder secret four' });
+    if (last.ok) chat.deleteAsOperator(last.message.id);
+    chat.deleteOwn(d, { id: 'no-such-message' });
     chat.clear();
     chat.forget('device-1');
     const phone = chat.addDevice('a'.repeat(64));
@@ -478,5 +493,122 @@ describe('round 1 of the review (a22-review-chat)', () => {
     expect(chat.setName(device(1), { name: 'Person 1' }).ok).toBe(true);
     expect(chat.setName(device(3), { name: 'રામ' }).ok).toBe(true);
     expect(chat.setName(device(4), { name: 'રમ' }).ok).toBe(true);
+  });
+});
+
+describe('a message deleted for everyone (alpha.27, the owner: “for both”)', () => {
+  const sent = (chat: ChatService, d: ChatDeviceLike, text = 'Placeholder words'): string => {
+    const answer = chat.send(d, { text });
+    if (!answer.ok) throw new Error(answer.message);
+    return answer.message.id;
+  };
+
+  it('a person deletes their own: gone from the chat, every phone told, the operator window too, the log keeps it', () => {
+    const { chat, events, kept, changes, logs } = setup();
+    const d = named(chat, 1);
+    const id = sent(chat, d);
+    events.length = 0;
+    const before = changes();
+    expect(chat.deleteOwn(d, { id })).toEqual({ ok: true });
+    expect(chat.state().messages).toEqual([]);
+    expect(events).toEqual([{ kind: 'deleted', id }]);
+    expect(changes()).toBe(before + 1);
+    expect(kept).toEqual([`message ${id}`, `deleted ${id} by device-1 Person 1`]);
+    expect(logs).toContain('Chat: a person deleted their message');
+  });
+
+  it('a person can delete only their own; the operator’s and another person’s stay', () => {
+    const { chat, events } = setup();
+    const one = named(chat, 1);
+    const two = named(chat, 2, 'chat');
+    const theirs = sent(chat, two);
+    expect(chat.sendAsOperator('Placeholder from the operator').ok).toBe(true);
+    const operators = chat.state().messages.at(-1)?.id ?? '';
+    events.length = 0;
+    for (const id of [theirs, operators])
+      expect(chat.deleteOwn(one, { id })).toEqual({ ok: false, status: 403, message: CHAT_REFUSAL.notYours });
+    expect(chat.state().messages.map((m) => m.id)).toEqual([theirs, operators]);
+    expect(events).toEqual([]);
+  });
+
+  it('refuses a message the chat no longer has, a bad id, and a device not in the chat, in plain words', () => {
+    const { chat } = setup();
+    const d = named(chat, 1);
+    const id = sent(chat, d);
+    expect(chat.deleteOwn(device(4, 'stage'), { id })).toEqual({
+      ok: false,
+      status: 403,
+      message: CHAT_REFUSAL.notIn,
+    });
+    for (const raw of [{ id: 'no-such-message' }, { id: '' }, { id: 7 }, {}, null, 'text'])
+      expect(chat.deleteOwn(d, raw)).toEqual({ ok: false, status: 404, message: CHAT_REFUSAL.noMessage });
+    expect(chat.deleteOwn(d, { id })).toEqual({ ok: true });
+    expect(chat.deleteOwn(d, { id })).toEqual({ ok: false, status: 404, message: CHAT_REFUSAL.noMessage });
+  });
+
+  it('a person’s deletions are held to a few at once, then one every 2 seconds', () => {
+    const { chat, clock } = setup();
+    const d = named(chat, 1);
+    const ids: string[] = [];
+    for (let i = 0; i < CHAT_RATE.burst; i++) ids.push(sent(chat, d));
+    clock.t += 10_000;
+    ids.push(sent(chat, d));
+    for (const id of ids.slice(0, CHAT_RATE.burst)) expect(chat.deleteOwn(d, { id }).ok).toBe(true);
+    expect(chat.deleteOwn(d, { id: ids.at(-1) })).toEqual({
+      ok: false,
+      status: 429,
+      message: CHAT_REFUSAL.deleteTooFast,
+    });
+    clock.t += 2_000;
+    expect(chat.deleteOwn(d, { id: ids.at(-1) }).ok).toBe(true);
+  });
+
+  it('the operator deletes anyone’s message, the operator’s own too; every phone told, the log says by the operator', () => {
+    const { chat, events, kept, logs } = setup();
+    const d = named(chat, 1);
+    const theirs = sent(chat, d);
+    chat.sendAsOperator('Placeholder from the operator');
+    const own = chat.state().messages.at(-1)?.id ?? '';
+    events.length = 0;
+    expect(chat.deleteAsOperator(theirs)).toEqual({ ok: true });
+    expect(chat.deleteAsOperator(own)).toEqual({ ok: true });
+    expect(chat.state().messages).toEqual([]);
+    expect(events).toEqual([
+      { kind: 'deleted', id: theirs },
+      { kind: 'deleted', id: own },
+    ]);
+    expect(kept.filter((k) => k.startsWith('deleted'))).toEqual([
+      `deleted ${theirs} by ${CHAT_OPERATOR_ID} ${CHAT_OPERATOR_NAME}`,
+      `deleted ${own} by ${CHAT_OPERATOR_ID} ${CHAT_OPERATOR_NAME}`,
+    ]);
+    expect(logs.filter((l) => l === 'Chat: the operator deleted a message')).toHaveLength(2);
+    for (const raw of [own, 'no-such-message', 7, null])
+      expect(chat.deleteAsOperator(raw)).toEqual({ ok: false, message: CHAT_REFUSAL.noMessage });
+  });
+
+  it('a phone’s read says which were deleted today; Clear chat and a new day start that again', () => {
+    const { chat, clock } = setup();
+    const d = named(chat, 1);
+    const id = sent(chat, d);
+    const kept = sent(chat, d);
+    chat.deleteAsOperator(id);
+    const read = chat.read(d, { after: kept });
+    expect(read.ok && read.chat).toMatchObject({ since: kept, messages: [], deleted: [id] });
+    chat.clear();
+    const cleared = chat.read(device(2), {});
+    expect(cleared.ok && cleared.chat.deleted).toEqual([]);
+    chat.deleteAsOperator(sent(chat, d));
+    clock.t += 24 * 60 * 60 * 1000;
+    const next = chat.read(device(2), {});
+    expect(next.ok && next.chat.deleted).toEqual([]);
+  });
+
+  it('Clear chat is kept in the log with how many messages it took off the screens', () => {
+    const { chat, kept } = setup();
+    const d = named(chat, 1);
+    sent(chat, d);
+    sent(chat, d);
+    chat.clear();
+    expect(kept.at(-1)).toBe('cleared 2');
   });
 });

@@ -6,6 +6,7 @@ import {
   type ChatEvent,
   type ChatMessage,
   type ChatPhoneView,
+  chatDeletePath,
 } from '../../../../shared/chat';
 import { api } from '../device';
 import { followChat, onChatEvent, onOnline } from '../feed';
@@ -31,9 +32,11 @@ interface ChatView {
   me: string | null;
   /** The name this phone gave (asked once), or null. */
   name: string | null;
-  /** Why the last read, name or send did not work, in Drashti's or the page's words. */
+  /** Why the last read, name, send or delete did not work, in Drashti's or the page's words. */
   problem: string | null;
   sending: boolean;
+  /** A message of this phone's own being deleted for everyone (alpha.27), by id. */
+  deleting: string | null;
   /** Messages from others not seen yet, by id. */
   unread: string[];
   /** The newest of them, shown in a banner until seen or put away. */
@@ -54,6 +57,7 @@ export const useChat = create<ChatView>(() => ({
   name: null,
   problem: null,
   sending: false,
+  deleting: null,
   unread: [],
   banner: null,
   inView: false,
@@ -97,10 +101,21 @@ function heard(news: readonly ChatMessage[], live: boolean): void {
  * list in its place.
  */
 function withWhatCame(view: ChatPhoneView, after: string | undefined): ChatPhoneView {
-  const had = useChat.getState().chat?.messages ?? [];
+  // What was deleted for everyone meanwhile (alpha.27) goes from what this page has.
+  const gone = new Set(view.deleted);
+  const had = (useChat.getState().chat?.messages ?? []).filter((m) => !gone.has(m.id));
   if (after === undefined || view.since !== after) return view;
   const known = new Set(had.map((m) => m.id));
   return { ...view, messages: newest([...had, ...view.messages.filter((m) => !known.has(m.id))]) };
+}
+
+/** A message deleted for everyone (alpha.27): out of the list, unread and banner, wherever it was. */
+function gone(id: string): void {
+  useChat.setState((s) => ({
+    chat: s.chat && { ...s.chat, messages: s.chat.messages.filter((m) => m.id !== id) },
+    unread: s.unread.filter((u) => u !== id),
+    banner: s.banner?.id === id ? null : s.banner,
+  }));
 }
 
 /** The chat as Drashti has it now: what is new in it is heard (never with a buzz: it is a catch-up). */
@@ -167,6 +182,9 @@ function told(event: ChatEvent): void {
       if (m.from.id !== chat.you.id) heard([m], true);
       return;
     }
+    case 'deleted':
+      gone(event.id);
+      return;
     case 'people':
       useChat.setState({ chat: { ...chat, people: event.people } });
       return;
@@ -238,6 +256,26 @@ export async function sendChat(text: string): Promise<boolean> {
     return true;
   } finally {
     useChat.setState({ sending: false });
+  }
+}
+
+/**
+ * Delete one of this phone's own messages for everyone (alpha.27): true when Drashti did (it goes from this page at
+ * once; the feed tells every phone and the operator window). Drashti keeps it in the day's chat log.
+ */
+export async function deleteChat(id: string): Promise<boolean> {
+  if (useChat.getState().deleting !== null) return false;
+  useChat.setState({ deleting: id, problem: null });
+  try {
+    const answer = await api(chatDeletePath(id), { method: 'POST', body: {} });
+    if (!answer.ok) {
+      useChat.setState({ problem: answer.message });
+      return false;
+    }
+    gone(id);
+    return true;
+  } finally {
+    useChat.setState({ deleting: null });
   }
 }
 

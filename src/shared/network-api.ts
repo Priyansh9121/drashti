@@ -190,6 +190,7 @@ export const DEVICE_OPS = {
   chat: ['remote', 'chat'],
   'chat.name': ['remote', 'chat'],
   'chat.send': ['remote', 'chat'],
+  'chat.delete': ['remote', 'chat'],
   /**
    * Sabha flow (alpha.23; shared/sabha-flow.ts): the running order the operator chose in the operator window's panel,
    * read from its PDF, and where the sabha is (Now), as the window's flow:get answers it; and one of its pages as a

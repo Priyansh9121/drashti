@@ -582,6 +582,7 @@ import { registerWifiJoinIpc } from './network/wifi-join';
 import { OscService } from './osc/service';
 import { captureWithShowAbort } from './network/slide-picture';
 import { PhoneFiles } from './network/phone-files';
+import { ChatLogs } from './chat/chat-logs';
 import { ChatService } from './chat/chat-service';
 import { ChatStore } from './chat/chat-store';
 import { inProcessNetworkWorker, spawnNetworkWorker } from './network/network-worker';
@@ -8012,7 +8013,8 @@ function start(): void {
   let presentationChanges: Pick<DesktopLibrary, 'removePresentations' | 'restorePresentations'> | null = null;
   // The chat with paired phones (alpha.23, QA23-CHAT-1, main/chat/): the day's chat in one file of the data folder
   // (never the library, so never a backup or a Report a Problem), its rules, and the phones from the Chat QR, paired
-  // for the day. Nothing of a message or a name is ever logged.
+  // for the day. Every message is kept in the chat logs, a file a day in the data folder's chat/logs (alpha.27, the
+  // owner's "save the logs"; deleted and cleared ones too); nothing of a message or a name is ever in Drashti's log.
   const chatLog = (level: 'info' | 'warn', message: string) => {
     if (level === 'warn') log.warn(message);
     else log.info(message);
@@ -8025,6 +8027,11 @@ function start(): void {
     log: chatLog,
   });
   chatStore.load();
+  const chatLogs = new ChatLogs({
+    folder: join(userDataDir, 'chat', 'logs'),
+    now: scheduleNow,
+    log: chatLog,
+  });
   // The operator's Chat section reads the chat again a moment after a change: one view for a burst of messages, at
   // most twice a second (review S2).
   let chatViewWaiting = false;
@@ -8047,6 +8054,7 @@ function start(): void {
       net.chatDevicesChanged();
     },
     log: chatLog,
+    keep: chatLogs,
   });
   const net = new NetworkService({
     // Phones and tablets work only while Drashti is let in (Session 54): every request, pairing and file refused.
@@ -8330,6 +8338,7 @@ function start(): void {
   stops.add('chat', () => {
     clearInterval(chatDayCheck);
     chatStore.flush();
+    chatLogs.flush();
   });
   const osc = new OscService({
     settings: { get: (key) => settings.get(key), set: laterSetting },
@@ -8897,6 +8906,34 @@ function start(): void {
     if (!fromOperator(e)) return notChatOperator;
     chat.clear();
     return chatViewNow();
+  });
+  // A message deleted for everyone (alpha.27): the operator may delete any (Simple Mode's while Chat is chosen, as Send).
+  handle(IPC.chat.delete, (e, messageId) => {
+    if (!fromOperator(e)) return notChatOperator;
+    const deleted = chat.deleteAsOperator(messageId);
+    return deleted.ok ? chatViewNow() : deleted;
+  });
+  // The chat logs' folder (alpha.27), made if need be and opened in Finder or File Explorer: Pro Mode's. Tests: said
+  // in the log, never opened in another app (as Report a Problem's Show file).
+  const chatLogsShow = !packaged() && sw('DRASHTI_TEST_REPORT_SHOW') === 'log';
+  handle(IPC.chat.openLogs, async (e) => {
+    if (!fromOperator(e)) return notChatOperator;
+    const cannot = {
+      ok: false as const,
+      message:
+        'Drashti could not open the chat logs’ folder: try again, or open chat/logs in its data folder.',
+    };
+    let folder: string;
+    try {
+      folder = chatLogs.makeFolder();
+    } catch {
+      return cannot;
+    }
+    if (chatLogsShow) {
+      log.info('Chat: would open the chat logs’ folder');
+      return chatViewNow();
+    }
+    return (await shell.openPath(folder)) === '' ? chatViewNow() : cannot;
   });
   handle(IPC.chat.remove, (e, personId) =>
     fromOperator(e) ? net.removeChatPerson(personId) : notChatOperator,

@@ -109,6 +109,32 @@ export function composerKey(e: {
 }
 
 /**
+ * The newest message seen once messages may have gone (alpha.27: one deleted for everyone): the seen one while it is
+ * still there, else the nearest before it that is. None left before it: null, and everything left came after it.
+ */
+export function stillSeen(
+  before: readonly ChatMessage[],
+  after: readonly ChatMessage[],
+  seenId: string | null,
+): string | null {
+  if (seenId === null) return null;
+  const ids = new Set(after.map((m) => m.id));
+  if (ids.has(seenId)) return seenId;
+  for (let i = before.findIndex((m) => m.id === seenId) - 1; i >= 0; i--) {
+    const id = before[i]?.id;
+    if (id !== undefined && ids.has(id)) return id;
+  }
+  return null;
+}
+
+/** Delete a message for everyone (alpha.27): the question it asks first, its button and the line under it. */
+export const DELETE_WORDS = {
+  button: 'Delete',
+  question: 'Delete this message for everyone?',
+  detail: 'It goes from this computer and from every phone in the chat. It stays in today’s chat log.',
+} as const;
+
+/**
  * Remove all chat phones in the Chat section (O4 NET-10 C, Pro Mode's): the owner's words for the button, the question
  * it asks first (its title and the line under it) and the line once it is done.
  */

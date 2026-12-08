@@ -114,6 +114,8 @@ const BOTH: Record<string, string> = {
   chat: 'GET /api/v1/chat',
   'chat.name': 'POST /api/v1/chat/name',
   'chat.send': 'POST /api/v1/chat/messages',
+  // alpha.27: a person deletes their own message.
+  'chat.delete': 'POST /api/v1/chat/messages/{id}/delete',
   flow: 'GET /api/v1/flow',
   'flow.page': 'GET /api/v1/flow/pages/{id}',
 };

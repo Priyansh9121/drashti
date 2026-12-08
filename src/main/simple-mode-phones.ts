@@ -148,6 +148,7 @@ export const PHONE_OPS_IN_SIMPLE_MODE: Readonly<Record<DeviceOp, InSimpleMode>> 
   chat: 'reads',
   'chat.name': 'apart',
   'chat.send': 'apart',
+  'chat.delete': 'apart',
   // Sabha flow (alpha.23): read only (Simple Mode's lock refuses only its changes, the window's flow:choose,
   // flow:remove and flow:set-now, none of them a phone's).
   flow: 'reads',

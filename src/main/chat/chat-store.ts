@@ -20,12 +20,13 @@ import { syncFolderOfLater } from '../folder-sync';
 import { renameThroughLock, writePrivateBeside, writePrivateState } from '../state-file';
 
 /*
- * The chat's day on the Drashti computer (alpha.23, QA23-CHAT-1, shared/chat.ts): the messages, the people's names
- * and the chat-only phones (paired for the day: their tokens' hashes only), in memory and in one small file in the
- * data folder, never in the library (so never in a backup, nor in the library a Report a Problem sends). It is
+ * The chat's day on the Drashti computer (alpha.23, QA23-CHAT-1, shared/chat.ts): the messages shown, the people's
+ * names and the chat-only phones (paired for the day: their tokens' hashes only), in memory and in one small file in
+ * the data folder, never in the library (so never in a backup, nor in the library a Report a Problem sends). It is
  * written a moment after a change, whole or not at all (written beside, then moved into place). A file from an
- * earlier day, or one that cannot be read, is emptied, never kept aside: it holds people's words. Nothing of a
- * message or a name ever goes into a log line: only what happened, with an error's code.
+ * earlier day, or one that cannot be read, is emptied: what was said is kept in the day's chat log (chat-logs.ts,
+ * alpha.27), never here. Nothing of a message or a name ever goes into Drashti's own log: only what happened, with an
+ * error's code.
  */
 
 export interface ChatDevice {
@@ -79,6 +80,8 @@ const fileSchema = z
     messages: z.array(messageSchema).max(CHAT_HISTORY_MAX),
     people: z.array(personSchema).max(CHAT_PEOPLE_MAX),
     devices: z.array(deviceSchema).max(CHAT_PEOPLE_MAX),
+    /** The day's messages deleted for everyone (alpha.27; a file from before has none). */
+    deleted: z.array(z.string().min(1).max(128)).max(CHAT_HISTORY_MAX).optional(),
   })
   .strict();
 
@@ -199,9 +202,35 @@ export class ChatStore {
     return true;
   }
 
-  clearMessages(): void {
-    this.data.messages = [];
+  /** The message with this id, while the chat still has it. */
+  message(id: string): ChatMessage | null {
+    const m = this.data.messages.find((e) => e.id === id);
+    return m ? { ...m, from: { ...m.from } } : null;
+  }
+
+  /** A message deleted for everyone (alpha.27): out of the day's messages, its id kept as deleted. Null: none such. */
+  deleteMessage(id: string): ChatMessage | null {
+    const at = this.data.messages.findIndex((m) => m.id === id);
+    const gone = at < 0 ? undefined : this.data.messages.splice(at, 1)[0];
+    if (!gone) return null;
+    const deleted = [...(this.data.deleted ?? []), gone.id];
+    this.data.deleted = deleted.length > CHAT_HISTORY_MAX ? deleted.slice(-CHAT_HISTORY_MAX) : deleted;
     this.changed();
+    return { ...gone, from: { ...gone.from } };
+  }
+
+  /** The ids of the day's messages deleted for everyone, oldest first (the newest CHAT_HISTORY_MAX). */
+  deletedIds(): string[] {
+    return [...(this.data.deleted ?? [])];
+  }
+
+  /** Clear chat: every message out (what was deleted before goes with them: a phone reads the whole day after it). */
+  clearMessages(): number {
+    const count = this.data.messages.length;
+    this.data.messages = [];
+    delete this.data.deleted;
+    this.changed();
+    return count;
   }
 
   /** A chat-only phone paired for today, by its token's hash: "Chat n", the lowest n free. */

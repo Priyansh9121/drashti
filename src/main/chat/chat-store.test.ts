@@ -403,3 +403,47 @@ describe('the chat’s store', () => {
     }
   });
 });
+
+describe('a message deleted for everyone (alpha.27)', () => {
+  it('goes from the day’s messages, its id kept as deleted, and both are kept in the file over a restart', async () => {
+    const { make, flushWrites } = setup();
+    const store = make();
+    store.load();
+    const one = store.add(person(1), 'Placeholder one');
+    const two = store.add(person(2), 'Placeholder two');
+    expect(store.message(one.id)).toEqual(one);
+    expect(store.deleteMessage(one.id)).toEqual(one);
+    expect(store.deleteMessage(one.id)).toBeNull();
+    expect(store.message(one.id)).toBeNull();
+    expect(store.state().messages).toEqual([two]);
+    expect(store.deletedIds()).toEqual([one.id]);
+    flushWrites();
+    await store.settled();
+    const again = make();
+    again.load();
+    expect(again.state().messages).toEqual([two]);
+    expect(again.deletedIds()).toEqual([one.id]);
+  });
+
+  it('Clear chat says how many it took, and starts the deleted ones again; a file from before them reads', () => {
+    const { make, file } = setup();
+    const store = make();
+    store.load();
+    const one = store.add(person(1), 'Placeholder one');
+    store.add(person(1), 'Placeholder two');
+    store.add(person(1), 'Placeholder three');
+    store.deleteMessage(one.id);
+    expect(store.clearMessages()).toBe(2);
+    expect(store.deletedIds()).toEqual([]);
+    // An alpha.26 file has no deleted ids: read as it is.
+    mkdirSync(join(file, '..'), { recursive: true });
+    writeFileSync(
+      file,
+      JSON.stringify({ version: 1, day: '2026-11-25', messages: [], people: [person(1)], devices: [] }),
+    );
+    const older = make();
+    older.load();
+    expect(older.state().people.map((p) => p.id)).toEqual([CHAT_OPERATOR_ID, 'device-1']);
+    expect(older.deletedIds()).toEqual([]);
+  });
+});

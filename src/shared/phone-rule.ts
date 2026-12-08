@@ -56,6 +56,7 @@ export const REMOTE_PHONE_OPS = {
   chat: 'both',
   'chat.name': 'both',
   'chat.send': 'both',
+  'chat.delete': 'both',
   flow: 'both',
   'flow.page': 'both',
 

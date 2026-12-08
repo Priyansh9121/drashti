@@ -65,7 +65,7 @@
 
 ## The chat
 
-**What it is.** One group chat for this computer and the phones paired with it, as a WhatsApp group: each message with its sender's name and time. Phone remotes are in it, and the phones that scan the **Chat QR code**. It goes over the mandir's Wi-Fi only, is kept for today only, and never shows on the screens or the stream.
+**What it is.** One group chat for this computer and the phones paired with it, as a WhatsApp group: each message with its sender's name and time. Phone remotes are in it, and the phones that scan the **Chat QR code**. It goes over the mandir's Wi-Fi only, shows today's messages only, and never shows on the screens or the stream. Every message is kept on this computer in the chat logs, deleted and cleared ones too.
 
 **When you would use it.** When volunteers with phones need to tell each other, or the operator, something during the sabha.
 
@@ -76,7 +76,9 @@
 3. For more people, press **Show the Chat QR code** in **Phones**, and let each phone scan it within 10 minutes.
 4. While Chat is closed, a small mark above the tool buttons shows how many new messages came in.
 5. **Clear chat** empties it for everyone. **Remove…** under **People in the chat** cuts a phone off at once.
-6. A new message from someone else pops up for about 10 seconds over the middle of the window. Click it to open Chat (in Simple Mode only while Chat is chosen there), or × to close it.
+6. To delete one message for everyone, point at it, press the bin beside its time, then **Delete**. A person can delete their own on their phone.
+7. **Chat logs** opens the folder of the chat logs: a plain-text file a day, every message with its time and sender, and who deleted one and when.
+8. A new message from someone else pops up for about 10 seconds over the middle of the window. Click it to open Chat (in Simple Mode only while Chat is chosen there), or × to close it.
 
 ![The Phones panel](../screenshots/phones-panel.png)
 

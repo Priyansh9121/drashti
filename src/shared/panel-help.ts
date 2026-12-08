@@ -87,7 +87,7 @@ export const PANEL_HELP = {
     chapter: 'phones',
     feature: 'The chat',
     doc: 'operator',
-    text: 'One group chat for this computer and the phones paired with it on the mandir’s Wi-Fi, kept for today only and never on the screens or the stream. Type in the box and press Send to write as Operator; while it is closed, a mark above the tool buttons shows how many new messages came in. For more people, show the Chat QR code in Phones; Clear chat empties it for everyone, and Remove… beside a person cuts their phone off.',
+    text: 'One group chat for this computer and the phones paired with it on the mandir’s Wi-Fi, showing today’s messages only and never on the screens or the stream. Type in the box and press Send to write as Operator; while it is closed, a mark above the tool buttons shows how many new messages came in. For more people, show the Chat QR code in Phones; the bin beside a message’s time deletes it for everyone, Clear chat empties it, Remove… beside a person cuts their phone off, and Chat logs opens the folder where every message is kept.',
     guide: '**Chat.** In **Chat**',
   },
   timers: {

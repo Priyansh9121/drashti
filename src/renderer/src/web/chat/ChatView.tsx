@@ -5,21 +5,23 @@ import { ClockStyleContext } from '../../render/clock-style';
 import { textLang } from '../../render/lang';
 import { Button } from '../../ui/Button';
 import { cx } from '../../ui/cx';
-import { ArrowDown, MessageCircle, Send, X } from '../../ui/icons';
+import { ArrowDown, MessageCircle, Send, Trash2, X } from '../../ui/icons';
 import { CHAT_NAME_MAX, CHAT_OPERATOR_ID, CHAT_TEXT_MAX, type ChatMessage } from '../../../../shared/chat';
 import { BYE_TEXT } from '../../../../shared/network';
 import { Notice } from '../../ui/Notice';
 import { useScrolls } from '../../ui/scrolls';
 import { useFeed } from '../feed';
 import { Badge } from '../../ui/Badge';
-import { chatInView, dismissBanner, sendChat, setChatName, useChat } from './chat-store';
+import { chatInView, deleteChat, dismissBanner, sendChat, setChatName, useChat } from './chat-store';
 
 /*
  * The phone's Chat (QA23-CHAT-1), as WhatsApp's groups look: each message in a bubble, the sender's name above the
  * others' messages, this phone's own on the right, the time under each, newest at the bottom; the day's history when
  * it opens. The person gives a name once (kept on the phone). The text box takes up to 500 characters, emoji too;
  * to speak, the phone keyboard's own microphone types the words (Drashti listens to nothing itself: a phone's browser
- * gives a page on plain http no microphone). Every name and message is shown as plain words, never as markup.
+ * gives a page on plain http no microphone). Every name and message is shown as plain words, never as markup. The
+ * person can delete their own messages for everyone (alpha.27: Delete under each, asked first); Drashti keeps them in
+ * the day's chat log on the computer.
  */
 
 /** Said by the text box: the phone keyboard's own voice typing, then Send. */
@@ -46,7 +48,58 @@ function OperatorMark() {
   );
 }
 
-function Bubble({ message, own, clock }: { message: ChatMessage; own: boolean; clock: ClockStyle | null }) {
+/** Under this phone's own message (alpha.27): Delete, then "Delete for everyone?" with Delete and Keep. */
+function DeleteOwn({ busy, when, onDelete }: { busy: boolean; when: string; onDelete: () => void }) {
+  const [asking, setAsking] = useState(false);
+  if (!asking)
+    return (
+      <Button
+        variant="ghost"
+        size="sm"
+        icon={Trash2}
+        // Which one, for a screen reader: every own message has a Delete.
+        aria-label={`Delete your message of ${when}`}
+        onClick={() => setAsking(true)}
+        className="mr-auto"
+        data-testid="chat-delete"
+      >
+        Delete
+      </Button>
+    );
+  return (
+    <span className="mr-auto flex flex-wrap items-center gap-1.5" data-testid="chat-delete-ask">
+      <span className="text-base text-fg">Delete for everyone?</span>
+      <Button
+        variant="danger"
+        size="sm"
+        disabled={busy}
+        onClick={() => {
+          setAsking(false);
+          onDelete();
+        }}
+        data-testid="chat-delete-yes"
+      >
+        Delete
+      </Button>
+      <Button variant="ghost" size="sm" onClick={() => setAsking(false)} data-testid="chat-delete-no">
+        Keep
+      </Button>
+    </span>
+  );
+}
+
+function Bubble({
+  message,
+  own,
+  clock,
+  deleting,
+}: {
+  message: ChatMessage;
+  own: boolean;
+  clock: ClockStyle | null;
+  /** A message of this phone's being deleted now (one at a time). */
+  deleting: boolean;
+}) {
   const operator = fromOperator(message);
   return (
     <li
@@ -78,9 +131,20 @@ function Bubble({ message, own, clock }: { message: ChatMessage; own: boolean; c
         >
           {message.text}
         </p>
-        <p className="text-right text-base text-muted">
-          {own && <span className="sr-only">You, </span>}
-          <time dateTime={message.at}>{formatClock(Date.parse(message.at), clock)}</time>
+        <p className="flex flex-wrap items-center justify-end gap-x-2 text-right text-base text-muted">
+          {own && (
+            <DeleteOwn
+              busy={deleting}
+              when={formatClock(Date.parse(message.at), clock)}
+              onDelete={() => {
+                void deleteChat(message.id);
+              }}
+            />
+          )}
+          <span>
+            {own && <span className="sr-only">You, </span>}
+            <time dateTime={message.at}>{formatClock(Date.parse(message.at), clock)}</time>
+          </span>
         </p>
       </div>
     </li>
@@ -97,6 +161,7 @@ export function ChatList({
   me: string | null;
   clock: ClockStyle | null;
 }) {
+  const deleting = useChat((s) => s.deleting !== null);
   if (messages.length === 0)
     return (
       <p className="py-6 text-center text-base text-muted" data-testid="chat-empty">
@@ -106,7 +171,7 @@ export function ChatList({
   return (
     <ol className="flex flex-col gap-2" data-testid="chat-list" aria-label="Messages">
       {messages.map((m) => (
-        <Bubble key={m.id} message={m} own={m.from.id === me} clock={clock} />
+        <Bubble key={m.id} message={m} own={m.from.id === me} clock={clock} deleting={deleting} />
       ))}
     </ol>
   );

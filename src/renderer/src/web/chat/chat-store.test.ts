@@ -6,6 +6,7 @@ import {
   type ChatEvent,
   type ChatMessage,
   type ChatPhoneView,
+  chatDeletePath,
 } from '../../../../shared/chat';
 import type * as ChatStore from './chat-store';
 
@@ -66,6 +67,8 @@ interface Drashti {
   names: string[];
   sent: string[];
   refuse: { status: number; message: string } | null;
+  /** Messages deleted for everyone today (alpha.27), by id. */
+  deleted: string[];
 }
 
 let store: typeof ChatStore;
@@ -82,6 +85,7 @@ const view = (after?: string): ChatPhoneView => {
     people: [{ id: 'operator', name: 'Operator' }],
     you: { id: ME, name: drashti.name },
     since: at >= 0 && after !== undefined ? after : null,
+    deleted: [...drashti.deleted],
   };
 };
 const reads = () => fetcher.mock.calls.filter(([, init]) => (init?.method ?? 'GET') === 'GET').length;
@@ -114,6 +118,7 @@ beforeEach(async () => {
     names: [],
     sent: [],
     refuse: null,
+    deleted: [],
   };
   page = new Page();
   vi.stubGlobal('document', page);
@@ -149,6 +154,17 @@ beforeEach(async () => {
       };
       drashti.messages.push(made);
       return Promise.resolve(json({ ok: true, message: made }));
+    }
+    const deleting = /^\/api\/v1\/chat\/messages\/([^/]+)\/delete$/u.exec(path);
+    if (deleting && init?.method === 'POST') {
+      const id = decodeURIComponent(deleting[1] ?? '');
+      const had = drashti.messages.find((m) => m.id === id);
+      if (!had) return Promise.resolve(json({ ok: false, message: CHAT_REFUSAL.noMessage }, 404));
+      if (had.from.id !== ME)
+        return Promise.resolve(json({ ok: false, message: CHAT_REFUSAL.notYours }, 403));
+      drashti.messages = drashti.messages.filter((m) => m.id !== id);
+      drashti.deleted.push(id);
+      return Promise.resolve(json({ ok: true }));
     }
     return Promise.resolve(json({ ok: false, message: 'Not here.' }, 404));
   });
@@ -471,5 +487,51 @@ describe('sending', () => {
     expect(await store.sendChat('Placeholder hello')).toBe(false);
     expect(store.useChat.getState().problem).toBe(CHAT_REFUSAL.tooFast);
     expect(store.useChat.getState().chat?.messages).toHaveLength(2);
+  });
+});
+
+describe('a message deleted for everyone (alpha.27)', () => {
+  it('this phone deletes its own: it goes from the list at once, by the delete request with its id', async () => {
+    await named();
+    expect(await store.deleteChat('2')).toBe(true);
+    const asked = fetcher.mock.calls.map(([url, init]) => [hrefOf(url), init?.method ?? 'GET']);
+    expect(asked).toContainEqual([chatDeletePath('2'), 'POST']);
+    expect(store.useChat.getState().chat?.messages.map((m) => m.id)).toEqual(['1']);
+    expect(store.useChat.getState().deleting).toBeNull();
+    // The feed tells every phone, this one too: nothing more changes.
+    tell({ kind: 'deleted', id: '2' });
+    expect(store.useChat.getState().chat?.messages.map((m) => m.id)).toEqual(['1']);
+  });
+
+  it('another person’s message is refused in Drashti’s words and stays', async () => {
+    await named();
+    expect(await store.deleteChat('1')).toBe(false);
+    expect(store.useChat.getState().problem).toBe(CHAT_REFUSAL.notYours);
+    expect(store.useChat.getState().chat?.messages.map((m) => m.id)).toEqual(['1', '2']);
+  });
+
+  it('one deleted by the operator or its sender reaches this phone: out of the list, the unread and the banner', async () => {
+    await started();
+    arrives(message('3', 'other'));
+    expect(store.useChat.getState().banner?.id).toBe('3');
+    drashti.messages = drashti.messages.filter((m) => m.id !== '3');
+    drashti.deleted.push('3');
+    tell({ kind: 'deleted', id: '3' });
+    const s = store.useChat.getState();
+    expect(s.chat?.messages.map((m) => m.id)).toEqual(['1', '2']);
+    expect(s.unread).toEqual([]);
+    expect(s.banner).toBeNull();
+  });
+
+  it('one deleted while this phone was away goes when it reads again, though it reads only what came after', async () => {
+    await started();
+    drashti.messages = drashti.messages.filter((m) => m.id !== '1');
+    drashti.deleted.push('1');
+    drashti.messages.push(message('4', 'other'));
+    for (const l of feed.online) l();
+    await vi.waitFor(() =>
+      expect(store.useChat.getState().chat?.messages.map((m) => m.id)).toEqual(['2', '4']),
+    );
+    expect(readUrls().at(-1)).toBe(`${CHAT_API.read}?after=2`);
   });
 });

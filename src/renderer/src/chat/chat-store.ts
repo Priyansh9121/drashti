@@ -2,7 +2,7 @@ import { create } from 'zustand';
 import type { ChatOperatorView, ChatResult } from '../../../shared/chat';
 import { CHAT_OPERATOR_ID } from '../../../shared/chat';
 import type { DrashtiBridge } from '../../../shared/bridge';
-import { unreadCount } from './chat-view';
+import { stillSeen, unreadCount } from './chat-view';
 
 /*
  * The chat as the operator window sees it (QA23-CHAT-1): the main process's view of the day's chat (read once, then
@@ -31,6 +31,12 @@ export const useChat = create<ChatWindow>(() => ({
 
 const newest = (view: ChatOperatorView | null): string | null => view?.messages.at(-1)?.id ?? null;
 
+/** A newer view in place of the one shown: what was seen stays seen when a message is deleted (alpha.27). */
+const withView = (s: ChatWindow, view: ChatOperatorView): Pick<ChatWindow, 'view' | 'seen'> => ({
+  view,
+  seen: stillSeen(s.view?.messages ?? [], view.messages, s.seen),
+});
+
 let connected = false;
 
 /**
@@ -44,7 +50,7 @@ export function connectChat(): void {
   let told = false;
   window.drashti.chat.onChanged((view) => {
     told = true;
-    useChat.setState({ view });
+    useChat.setState((s) => withView(s, view));
   });
   void window.drashti.chat.view().then(
     (view) => {
@@ -69,7 +75,9 @@ export async function chatAction(
   run: (chat: DrashtiBridge['chat']) => Promise<ChatResult>,
 ): Promise<ChatResult> {
   const result = await run(window.drashti.chat);
-  useChat.setState(result.ok ? { view: result.view, error: null } : { error: result.message });
+  useChat.setState((s) =>
+    result.ok ? { ...withView(s, result.view), error: null } : { error: result.message },
+  );
   return result;
 }
 
