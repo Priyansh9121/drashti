@@ -142,6 +142,52 @@ const barStarted = (win: Page) =>
       }),
   );
 
+interface TipWatch {
+  tipLog?: string[];
+}
+
+/**
+ * From now on, what the pointer meets along the bar (its enter and leave events, and over and out, by the room or
+ * button they reach) and each tooltip shown or gone, with the time in ms: said when a tooltip never comes, so a failed
+ * run names how (the pointer never in, out again at once, or in with no tooltip).
+ */
+async function watchTips(win: Page): Promise<void> {
+  await win.evaluate(() => {
+    const log: string[] = [];
+    const start = performance.now();
+    const at = () => String(Math.round(performance.now() - start));
+    const name = (target: EventTarget | null) =>
+      target instanceof Element
+        ? (target.getAttribute('data-clear-room') ??
+          target.getAttribute('aria-label') ??
+          target.getAttribute('data-testid') ??
+          target.tagName.toLowerCase())
+        : 'not an element';
+    for (const type of ['pointerover', 'pointerout', 'pointerenter', 'pointerleave'])
+      document.addEventListener(
+        type,
+        (e) => {
+          if (e.target instanceof Element && e.target.closest('[data-zone="bar"]'))
+            log.push(`${at()} ${type} ${name(e.target)}`);
+        },
+        true,
+      );
+    new MutationObserver((records) => {
+      for (const r of records) {
+        for (const n of r.addedNodes)
+          if (n instanceof Element && n.getAttribute('role') === 'tooltip')
+            log.push(`${at()} tooltip shown: ${n.textContent}`);
+        for (const n of r.removedNodes)
+          if (n instanceof Element && n.getAttribute('role') === 'tooltip')
+            log.push(`${at()} tooltip gone: ${n.textContent}`);
+      }
+    }).observe(document.body, { childList: true });
+    (globalThis as TipWatch).tipLog = log;
+  });
+}
+
+const tipsSeen = (win: Page) => win.evaluate(() => ((globalThis as TipWatch).tipLog ?? []).join('; '));
+
 /** Where one of the bar's buttons is along it: its place's edges (a layer's clear's room) and its own middle. */
 interface Place {
   name: string;
@@ -285,6 +331,7 @@ test('the bar of clears: one row at 1024 × 645 and 1280 × 720, smaller; its bu
   // for all"; its icon alone before), no key on it; its words and key in its tooltip, the mouse resting on it. Its
   // name holds the word it shows (label in name).
   const tip = win.locator('[role="tooltip"]');
+  await watchTips(win);
   for (const [[words, key], shown] of CLEARS.map((c, i) => [c, AT_REST[i + 1] ?? ''] as const)) {
     const clear = button(words);
     await expect(clear, words).toHaveAttribute('data-dimmed', 'true');
@@ -293,7 +340,16 @@ test('the bar of clears: one row at 1024 × 645 and 1280 × 720, smaller; its bu
     expect(words.toLowerCase(), words).toContain(shown.toLowerCase());
     await expect(clear.locator('kbd'), words).toHaveCount(0);
     await clear.hover();
-    await expect(tip, words).toContainText(words);
+    try {
+      await expect(tip, words).toContainText(words);
+    } catch (error) {
+      throw new Error(
+        `${words}: no tooltip; the pointer and tooltips along the bar: ${await tipsSeen(win)}`,
+        {
+          cause: error,
+        },
+      );
+    }
     await expect(tip.locator('kbd'), words).toHaveText(key);
     await win.mouse.move(0, 0);
     await expect(tip, words).toHaveCount(0);
