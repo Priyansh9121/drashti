@@ -3,12 +3,13 @@ import { _electron as electron, expect, test } from '@playwright/test';
 import { spawnSync } from 'node:child_process';
 import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { basename, join } from 'node:path';
 import type { DrashtiBridge } from '../../src/shared/bridge';
 import type { AccessStandIn } from '../access-standin';
 import { type AccessOptions, letInBeforeStart, sayIfFirstCheckMissed } from './access';
 import type { EngineState } from '../../src/shared/engine/state';
 import { instanceLines, logLines } from './log-lines';
+import { LeftRunning } from './left-running';
 import { selectLiveTool } from './live-tools';
 import { pEvidenceWanted } from './p-evidence';
 
@@ -89,6 +90,8 @@ export async function launchApp(
   chromiumArgs: string[] = [],
 ): Promise<{ app: ElectronApplication; userData: string; access: AccessStandIn }> {
   const running = currentTest();
+  // A Drashti an earlier test left running (leak8): closed first, and that test named.
+  await leftRunning.closeAll(running);
   sweepDataFolders(running, userDataDir);
   const userData = userDataDir ?? mkdtempSync(join(tmpdir(), 'drashti-e2e-'));
   const version = extraEnv['DRASHTI_TEST_VERSION'];
@@ -124,6 +127,10 @@ export async function launchApp(
       ...extraEnv,
     }),
   });
+  if (running) {
+    leftRunning.started(app, running);
+    app.once('close', () => leftRunning.closed(app));
+  }
   sayIfItStops(app);
   sayIfQuittingIsSlow(app, userData);
   // A first access check with no answer, said in the test's output (Session 55, question 36).
@@ -132,6 +139,19 @@ export async function launchApp(
   followDataFolder(app, userData, running, userDataDir === undefined);
   return { app, userData, access: lock.standIn };
 }
+
+/**
+ * Drashtis a test left running (leak8, left-running.ts): rc1's full native #1 found two on CI's Mac for most of a
+ * worker's life (1.4-2.0 GB free of 7). Each is closed as a later test starts one, and the test that left it named in a
+ * LEFT_RUNNING line; one that will not close is stopped dead, as killApp does.
+ */
+const leftRunning = new LeftRunning<ElectronApplication, TestInfo>({
+  named: (t) => `${basename(t.file)}:${String(t.line)} ${t.title}`.slice(0, 200),
+  say: (line) => {
+    console.log(line);
+  },
+  stopDead: (app) => killApp(app),
+});
 
 /** A data folder launchApp made, the test that last started a Drashti on it, and how many of those are running. */
 interface DataFolder {

@@ -28,7 +28,9 @@ function standIn(close: 'closes' | 'never' | 'throws' = 'closes') {
 }
 
 type App = ReturnType<typeof standIn>['app'];
-type Test = { title: string };
+interface Test {
+  title: string;
+}
 
 const make = (waitMs = 50) => {
   const said: string[] = [];
