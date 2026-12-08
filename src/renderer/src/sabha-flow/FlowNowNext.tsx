@@ -188,11 +188,13 @@ function NowNextLines({
   children?: ReactNode;
 }) {
   const [measure, setMeasure] = useState<HTMLDivElement | null>(null);
-  // The flow as first met, kept while its id stays (each Now marked brings a new copy of the same flow): the copies and
-  // the room are this one's, never measured again for a Now.
+  // The flow as first met, kept while its id and its list stay (each Now marked brings a new copy of the same flow): the
+  // copies and the room are this one's, never measured again for a Now. A change to the list (alpha.27, flowedit10:
+  // `edits`) measures again, the room as it was meanwhile (the same id), so nothing hides or moves while it does.
   const [kept, setKept] = useState(flow);
-  if (kept.id !== flow.id) setKept(flow);
-  const current = kept.id === flow.id ? kept : flow;
+  const same = kept.id === flow.id && (kept.edits ?? 0) === (flow.edits ?? 0);
+  if (!same) setKept(flow);
+  const current = same ? kept : flow;
   // The room, set once for this flow: after its faces have loaded and the layout has taken them (or by the bound, once
   // its own faces are in), before Now and Next can be used; again only on a new panel width (steady-reserve.ts).
   const [reserve, setReserve] = useState<{ id: string; px: number; by: ReserveBy } | null>(null);

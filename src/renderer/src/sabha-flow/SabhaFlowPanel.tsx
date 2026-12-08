@@ -15,7 +15,9 @@ import { FlowNowNext } from './FlowNowNext';
 import type { FlowView } from './FlowViews';
 import { FlowReadList, FlowStatusNotice, flowViews } from './FlowViews';
 import { FlowPage } from './FlowPage';
+import { FlowItemDialog, type FlowItemTarget } from './FlowItemDialog';
 import {
+  canAddItem,
   chooseFlow,
   dropFlowFiles,
   cancelDroppedFlow,
@@ -24,6 +26,7 @@ import {
   flowBack,
   flowNext,
   removeFlow,
+  removeFlowItem,
   setFlowNow,
   setFlowPanelOpen,
   useFlow,
@@ -40,9 +43,11 @@ import {
  * beside its name), Now and Next up with Back and Next, and two views: the read list (each numbered item as a row; a
  * click marks it Now) and the PDF page (zoomable). A PDF Drashti could not read says so, and shows its page only. Never
  * on an audience or stage screen. In Simple Mode (when chosen in Simple Mode Features…) it leaves out Choose PDF…,
- * Replace… and Remove: the PDF is chosen in Pro Mode. A PDF dropped on it, or on its button, in Pro Mode is the running
- * order (alpha.24, QA24-FLOWDROP-1); any other drop, and every drop in Simple Mode, goes by to the window's import of
- * files dropped anywhere (shared/sabha-flow-drop.ts panelTakes).
+ * Replace… and Remove: the PDF is chosen in Pro Mode. In Pro Mode the read list is the operator's to change (alpha.27,
+ * flowedit10): a row's Edit, and its menu's Add item above…, Add item below… and Remove, and Add item under the list;
+ * the PDF and its page stay as they are (FlowViews.tsx, FlowItemDialog.tsx). A PDF dropped on it, or on its button, in
+ * Pro Mode is the running order (alpha.24, QA24-FLOWDROP-1); any other drop, and every drop in Simple Mode, goes by to
+ * the window's import of files dropped anywhere (shared/sabha-flow-drop.ts panelTakes).
  */
 
 /** The files' kinds in a drag (all a drag under way tells). */
@@ -262,6 +267,8 @@ function FlowBody() {
   // be read from it).
   const [chosen, setChosen] = useState<{ flowId: string; view: FlowView } | null>(null);
   const [removing, setRemoving] = useState(false);
+  // Edit… or Add item… open: for the flow it was asked for.
+  const [itemTarget, setItemTarget] = useState<{ flowId: string; target: FlowItemTarget } | null>(null);
   const views = flow ? flowViews(flow.status) : [];
   const view: FlowView = chosen !== null && chosen.flowId === flow?.id ? chosen.view : 'list';
   const shown: FlowView = views.includes(view) ? view : 'page';
@@ -397,7 +404,25 @@ function FlowBody() {
           }
         >
           {shown === 'list' ? (
-            <FlowReadList flow={flow} now={now} onPick={(i) => void setFlowNow(i)} />
+            <FlowReadList
+              flow={flow}
+              now={now}
+              onPick={(i) => void setFlowNow(i)}
+              edits={
+                setup
+                  ? {
+                      onEdit: (at) => {
+                        setItemTarget({ flowId: flow.id, target: { kind: 'edit', at } });
+                      },
+                      onAdd: (at) => {
+                        setItemTarget({ flowId: flow.id, target: { kind: 'add', at } });
+                      },
+                      onRemove: removeFlowItem,
+                      canAdd: canAddItem(flow),
+                    }
+                  : undefined
+              }
+            />
           ) : (
             <FlowPage key={flow.id} flow={flow} />
           )}
@@ -406,6 +431,15 @@ function FlowBody() {
         <div className="flex min-h-48 flex-1 shrink-0 flex-col pt-1">
           <FlowPage key={flow.id} flow={flow} />
         </div>
+      )}
+      {itemTarget !== null && itemTarget.flowId === flow.id && setup && (
+        <FlowItemDialog
+          flow={flow}
+          target={itemTarget.target}
+          onClose={() => {
+            setItemTarget(null);
+          }}
+        />
       )}
       {removing && (
         <ConfirmDialog

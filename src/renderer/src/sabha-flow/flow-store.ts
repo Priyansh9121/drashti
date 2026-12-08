@@ -1,15 +1,25 @@
 import { flowDrop } from '../../../shared/sabha-flow-drop';
 import { create } from 'zustand';
-import type { SabhaFlow, SabhaFlowSnapshot, SabhaFlowState } from '../../../shared/sabha-flow';
-import { nextUpIndex, nowWithin } from '../../../shared/sabha-flow';
+import type {
+  SabhaFlow,
+  SabhaFlowEdit,
+  SabhaFlowItem,
+  SabhaFlowSnapshot,
+  SabhaFlowState,
+} from '../../../shared/sabha-flow';
+import { nextUpIndex, nowWithin, SABHA_FLOW_LIMITS } from '../../../shared/sabha-flow';
+import { FLOW_SEPARATOR } from '../../../shared/sabha-flow-lines';
+import { cutText } from '../../../shared/text';
 import { closeLibrary, useLibraryTab } from '../library/library-store';
+import { pushRemoval } from '../library/undo';
 import { readPersisted, writePersisted } from '../ui/persist';
 
 /*
  * Sabha flow in the operator window (alpha.23, QA23-FLOW-1 and QA23-FLOW-2): the current flow and Now, as the main
  * process says (read once, then told as they change: flow:changed), and the panel's own asks: Choose PDF… (Replace…),
  * Remove, and marking Now (a row's click, Back and Next). Main keeps the PDF, what was read from it and Now, across
- * restarts; nothing here reaches a screen.
+ * restarts; nothing here reaches a screen. Since alpha.27 (flowedit10) the list is the operator's to change in Pro
+ * Mode: an item edited, removed or added (editFlow), each with one Undo; the PDF never changes.
  */
 
 interface FlowStore {
@@ -227,3 +237,116 @@ export function flowBack(): void {
   if (from === null) return;
   void setFlowNow(from > 0 ? from - 1 : null);
 }
+
+/** Said when a change to the list could not reach Main at all (its ask failed on its way). */
+export const EDIT_NOT_MADE = 'Drashti couldn’t change the Sabha flow’s list. Try again.';
+
+/** A change asked of Main: the flow as it now stands, or why not (said in the panel too). */
+async function askEdit(flowId: string, edit: SabhaFlowEdit): Promise<string | null> {
+  let message: string;
+  try {
+    const result = await window.drashti.flow.edit(flowId, edit);
+    if (result.ok) {
+      apply(result.snapshot);
+      useFlow.setState({ problem: null });
+      return null;
+    }
+    message = result.message;
+  } catch {
+    message = EDIT_NOT_MADE;
+  }
+  useFlow.setState({ problem: message });
+  return message;
+}
+
+/** The change that takes `edit` back (its Undo). `wasNow`: the item removed was Now, so Now goes back to it too. */
+export function undoOf(edit: SabhaFlowEdit, wasNow = false): SabhaFlowEdit {
+  switch (edit.kind) {
+    case 'edit':
+      return { kind: 'edit', at: edit.at, was: edit.item, item: edit.was };
+    case 'remove':
+      return wasNow
+        ? { kind: 'add', at: edit.at, item: edit.was, now: true }
+        : { kind: 'add', at: edit.at, item: edit.was };
+    case 'add':
+      return { kind: 'remove', at: edit.at, was: edit.item };
+  }
+}
+
+/** An item as the Undo line names it: its number and first part ("3 · Bhajan"), cut short. */
+export const itemName = (item: SabhaFlowItem): string =>
+  cutText(
+    [item.no, ...item.cells.map((c) => c.trim()).filter((c) => c !== '')].slice(0, 2).join(FLOW_SEPARATOR),
+    60,
+    '…',
+  );
+
+/** What the Undo line says of a change. */
+export function editWords(edit: SabhaFlowEdit): string {
+  switch (edit.kind) {
+    case 'edit':
+      return `Changed “${itemName(edit.was)}” in the Sabha flow`;
+    case 'remove':
+      return `Removed “${itemName(edit.was)}” from the Sabha flow`;
+    case 'add':
+      return `Added “${itemName(edit.item)}” to the Sabha flow`;
+  }
+}
+
+/**
+ * A change to the list (Pro Mode's; the PDF never changes): asked of Main, which keeps it and tells the panel and the
+ * phones; one Undo (Edit › Undo, its key, the Undo line) takes it back, refused once the flow is replaced or the list has
+ * changed under it. Null: made; else why not (also said in the panel).
+ */
+export async function editFlow(edit: SabhaFlowEdit): Promise<string | null> {
+  const { flow, now } = useFlow.getState();
+  if (flow === null) return EDIT_NOT_MADE;
+  const wasNow = edit.kind === 'remove' && now === edit.at;
+  const flowId = flow.id;
+  const problem = await askEdit(flowId, edit);
+  if (problem !== null) return problem;
+  const back = undoOf(edit, wasNow);
+  pushRemoval({
+    text: editWords(edit),
+    restore: async () => (await askEdit(flowId, back)) === null,
+  });
+  return null;
+}
+
+/** A row's Remove: no question (its Undo puts it back). */
+export function removeFlowItem(at: number): void {
+  const item = useFlow.getState().flow?.items[at];
+  if (item !== undefined) void editFlow({ kind: 'remove', at, was: item });
+}
+
+const isWhole = (no: string) => /^\d{1,6}$/u.test(no);
+
+/**
+ * The number an added item starts with, at `at` (the operator can change it): the number after the one above when it
+ * is free ("4" after "3"), else the one above with a letter ("3a", then "3b"); at the top, "1" in an empty list, else
+ * the number before the first when it is free, else "0".
+ */
+export function numberFor(items: readonly SabhaFlowItem[], at: number): string {
+  const taken = new Set(items.map((i) => i.no.trim()));
+  const above = at > 0 ? items[at - 1]?.no.trim() : undefined;
+  if (above === undefined || above === '') {
+    const first = items[0]?.no.trim();
+    if (first === undefined) return '1';
+    if (isWhole(first) && Number(first) > 1 && !taken.has(String(Number(first) - 1)))
+      return String(Number(first) - 1);
+    return '0';
+  }
+  // Only into a gap: never a "4" while an item is 4 already.
+  if (isWhole(above) && !taken.has(String(Number(above) + 1))) return String(Number(above) + 1);
+  const lettered = /^(.*\d)([a-y])$/u.exec(above);
+  const root = lettered?.[1] ?? above;
+  const from = lettered?.[2] === undefined ? 0 : lettered[2].charCodeAt(0) - 96;
+  for (let c = from; c < 26; c++) {
+    const no = `${root}${String.fromCharCode(97 + c)}`;
+    if (no.length <= 16 && !taken.has(no)) return no;
+  }
+  return '+';
+}
+
+/** Whether another item can be added (the flow holds at most SABHA_FLOW_LIMITS.maxItems). */
+export const canAddItem = (flow: SabhaFlow): boolean => flow.items.length < SABHA_FLOW_LIMITS.maxItems;

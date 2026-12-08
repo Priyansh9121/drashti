@@ -1,9 +1,12 @@
-import { useEffect, useRef } from 'react';
+import { type KeyboardEvent, useEffect, useRef, useState } from 'react';
 import type { SabhaFlow, SabhaFlowStatus } from '../../../shared/sabha-flow';
 import { flowLine, statusWords, textLang } from '../../../shared/sabha-flow-lines';
+import { Button } from '../ui/Button';
 import { cx } from '../ui/cx';
-import { Film } from '../ui/icons';
+import { Film, MoreHorizontal, Pencil, Plus } from '../ui/icons';
+import { isMenuKey, Menu, menuBelow, menuPlace, type MenuEntry, type MenuPlace } from '../ui/Menu';
 import { Notice } from '../ui/Notice';
+import { RowAction } from '../ui/RowDelete';
 import { FlowLineWords } from './FlowNowNext';
 import { keepInSight } from './keep-in-sight';
 
@@ -13,6 +16,12 @@ import { keepInSight } from './keep-in-sight';
  * it covers, the total at the bottom, in the PDF's own language) and the plain words for a PDF Drashti could not read
  * (then only its page is shown); Now and Next up, with Back and Next, are FlowNowNext.tsx's. Operator window only:
  * nothing here reaches a screen or the stream. Shown as text, never spoken.
+ *
+ * In Pro Mode the list is the operator's to change (alpha.27, flowedit10; never the PDF): each row has Edit (its
+ * pencil) and More (⋯: Edit…, Add item above…, Add item below…, Remove), as a playlist row's buttons are, shown on the
+ * row under the mouse and on the row with the keyboard (where they are Tab stops); the same menu on a right-click. From
+ * the keyboard, on a row: F2 edits it, Delete or Backspace removes it (Undo puts it back), Shift+F10 or the Menu key
+ * opens its menu. Add item, under the list, adds one at the end.
  */
 
 export type { FlowView } from '../../../shared/sabha-flow-lines';
@@ -34,15 +43,52 @@ export function FlowStatusNotice({
   );
 }
 
-/** The read list: the title and subtitle, each item as a row (a click marks it Now), and the total at the bottom. */
+/** The list's changes (Pro Mode's): what a row's Edit, Remove and Add ask for. */
+export interface FlowListEdits {
+  onEdit: (index: number) => void;
+  /** Add an item at `at` (0 to the list's length): before the item there, or at the end. */
+  onAdd: (at: number) => void;
+  onRemove: (index: number) => void;
+  /** Whether another item fits (SABHA_FLOW_LIMITS.maxItems). */
+  canAdd: boolean;
+}
+
+/** A row's menu: Edit…, Add item above…, Add item below…, Remove. */
+export function rowMenu(edits: FlowListEdits, index: number): MenuEntry[] {
+  return [
+    { label: 'Edit…', icon: Pencil, kbd: 'F2', onSelect: () => edits.onEdit(index) },
+    {
+      label: 'Add item above…',
+      icon: Plus,
+      disabled: !edits.canAdd,
+      onSelect: () => edits.onAdd(index),
+    },
+    {
+      label: 'Add item below…',
+      icon: Plus,
+      disabled: !edits.canAdd,
+      onSelect: () => edits.onAdd(index + 1),
+    },
+    { label: 'Remove', danger: true, separatorBefore: true, onSelect: () => edits.onRemove(index) },
+  ];
+}
+
+const plainKey = (e: KeyboardEvent) => !e.altKey && !e.ctrlKey && !e.metaKey && !e.shiftKey && !e.repeat;
+
+/**
+ * The read list: the title and subtitle, each item as a row (a click marks it Now), and the total at the bottom. With
+ * `edits` (Pro Mode), each row can be edited or removed, and items added.
+ */
 export function FlowReadList({
   flow,
   now,
   onPick,
+  edits,
 }: {
   flow: SabhaFlow;
   now: number | null;
   onPick: (index: number) => void;
+  edits?: FlowListEdits;
 }) {
   const mixed = flow.lang === 'mixed';
   // The PDF's language on the whole list; in a mixed one, on each part.
@@ -56,6 +102,49 @@ export function FlowReadList({
     const scroller = box.current?.parentElement;
     if (row && scroller) keepInSight(scroller, row);
   }, [now]);
+  // The row with the keyboard: its Edit and More are Tab stops (a playlist row's chosen one).
+  const [focused, setFocused] = useState<number | null>(null);
+  const [menu, setMenu] = useState<{ label: string; at: MenuPlace; entries: MenuEntry[] } | null>(null);
+  // A row removed from the keyboard: the keyboard goes to the row now in its place (or the last), once it is drawn.
+  const refocus = useRef<number | null>(null);
+  useEffect(() => {
+    const at = refocus.current;
+    if (at === null) return;
+    refocus.current = null;
+    const rows = box.current?.querySelectorAll<HTMLElement>('[data-testid="flow-row"]');
+    if (rows && rows.length > 0) rows[Math.min(at, rows.length - 1)]?.focus();
+    else box.current?.querySelector<HTMLElement>('[data-testid="flow-add-item"]')?.focus();
+  }, [flow]);
+  // A row's menu, opened by its More, a right-click or its key: its Remove gives the keyboard to the row in its place.
+  const openMenu = (index: number, at: MenuPlace) => {
+    if (!edits) return;
+    const removeHere = (i: number) => {
+      refocus.current = i;
+      edits.onRemove(i);
+    };
+    setMenu({
+      label: `Item ${flow.items[index]?.no ?? ''}`,
+      at,
+      entries: rowMenu({ ...edits, onRemove: removeHere }, index),
+    });
+  };
+  const rowKeys = (e: KeyboardEvent<HTMLButtonElement>, index: number) => {
+    if (!edits) return;
+    if (isMenuKey(e)) {
+      e.preventDefault();
+      e.stopPropagation();
+      openMenu(index, menuBelow(e.currentTarget));
+    } else if (e.key === 'F2' && plainKey(e)) {
+      e.preventDefault();
+      e.stopPropagation();
+      edits.onEdit(index);
+    } else if ((e.key === 'Delete' || e.key === 'Backspace') && plainKey(e)) {
+      e.preventDefault();
+      e.stopPropagation();
+      refocus.current = index;
+      edits.onRemove(index);
+    }
+  };
   return (
     <div
       ref={box}
@@ -83,7 +172,25 @@ export function FlowReadList({
           if (!line) return null;
           const isNow = i === now;
           return (
-            <li key={`${String(i)}-${item.no}`}>
+            <li
+              key={`${String(i)}-${item.no}`}
+              data-index={i}
+              className={edits ? 'group flex min-w-0 items-start gap-0.5' : undefined}
+              onFocus={
+                edits
+                  ? () => {
+                      setFocused(i);
+                    }
+                  : undefined
+              }
+              onBlur={
+                edits
+                  ? (e) => {
+                      if (!e.currentTarget.contains(e.relatedTarget)) setFocused((f) => (f === i ? null : f));
+                    }
+                  : undefined
+              }
+            >
               <button
                 type="button"
                 data-testid="flow-row"
@@ -91,8 +198,24 @@ export function FlowReadList({
                 onClick={() => {
                   onPick(i);
                 }}
+                onKeyDown={
+                  edits
+                    ? (e) => {
+                        rowKeys(e, i);
+                      }
+                    : undefined
+                }
+                onContextMenu={
+                  edits
+                    ? (e) => {
+                        e.preventDefault();
+                        openMenu(i, menuPlace(e));
+                      }
+                    : undefined
+                }
                 className={cx(
-                  'flex w-full min-w-0 items-start gap-1.5 rounded-sm border px-2 py-1 text-left text-sm break-words',
+                  'flex min-w-0 items-start gap-1.5 rounded-sm border px-2 py-1 text-left text-sm break-words',
+                  edits ? 'flex-1' : 'w-full',
                   isNow
                     ? 'border-accent bg-accent/15 font-bold text-fg'
                     : 'border-transparent text-fg hover:bg-panel-2',
@@ -103,10 +226,63 @@ export function FlowReadList({
                   <FlowLineWords line={line} lang={partsLang} />
                 </span>
               </button>
+              {edits && (
+                <>
+                  <RowAction
+                    icon={Pencil}
+                    label={`Edit item ${item.no}…`}
+                    chosen={focused === i}
+                    onPress={() => {
+                      edits.onEdit(i);
+                    }}
+                    testId="flow-row-edit"
+                    className="mt-0.5"
+                  />
+                  <RowAction
+                    icon={MoreHorizontal}
+                    label={`More for item ${item.no}`}
+                    chosen={focused === i}
+                    onPress={() => {
+                      const more = box.current?.querySelector(
+                        `li[data-index="${String(i)}"] [data-testid="flow-row-more"]`,
+                      );
+                      if (more) openMenu(i, menuBelow(more));
+                    }}
+                    testId="flow-row-more"
+                    className="mt-0.5"
+                  />
+                </>
+              )}
             </li>
           );
         })}
       </ol>
+      {edits && (
+        <div className="flex px-1">
+          <Button
+            size="sm"
+            variant="ghost"
+            icon={Plus}
+            data-testid="flow-add-item"
+            disabled={!edits.canAdd}
+            onClick={() => {
+              edits.onAdd(flow.items.length);
+            }}
+          >
+            Add item
+          </Button>
+        </div>
+      )}
+      {edits && menu && (
+        <Menu
+          at={menu.at}
+          label={menu.label}
+          entries={menu.entries}
+          onClose={() => {
+            setMenu(null);
+          }}
+        />
+      )}
       {flow.total !== undefined && (
         <p
           data-testid="flow-total"

@@ -226,7 +226,9 @@ describe('Sabha flow edits: the store', () => {
     expect(s.changes.slice(told)).toHaveLength(3);
     expect(s.changes.at(-1)).toEqual(store.snapshot());
     // A phone reads the very same list (GET /api/v1/flow).
-    expect(flowAnswer({ snapshot: () => store.snapshot(), page: async () => null }).body).toMatchObject({
+    expect(
+      flowAnswer({ snapshot: () => store.snapshot(), page: () => Promise.resolve(null) }).body,
+    ).toMatchObject({
       flow: { items: store.snapshot().flow?.items },
       state: { flowId: 'flow-0001', now: 0 },
     });
