@@ -10092,6 +10092,7 @@ function start(): void {
       end: () => streaming.end(),
       profileInUse: () => streaming.activeProfile().id,
       streamEnded: (profileId) => youtube.streamEnded(profileId),
+      drained: () => streaming.drained(),
       warn: (line) => log.warn(line),
     });
   });
