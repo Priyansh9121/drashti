@@ -245,12 +245,12 @@ describe('re-running the jobs GitHub never started (Session 58, rerun-unstarted.
     });
   });
 
-  it('only a push run of main or phase1 that has ended without passing, from this repository, its branch’s newest', () => {
+  it('only a covered run that has ended without passing, from this repository, its branch’s newest', () => {
     const gate = gateWithoutMac();
     // A quick check (started by hand): left as it is.
     expect(plan(take('noRunnerQuickCheck'))).toEqual({
       rerun: false,
-      line: 'Run 43248994559 is not of a push to main or phase1: left as it is.',
+      line: 'Run 43248994559 is not one re-run by itself (a CI push to main or phase1, a CI quick check of an s59-qc- branch, or a Release dry run of release-dry-run): left as it is.',
     });
     expect(plan(gate, { head_branch: 's58-c5-gate' }).rerun).toBe(false);
     expect(plan(gate, { status: 'in_progress' })).toEqual({
@@ -268,5 +268,31 @@ describe('re-running the jobs GitHub never started (Session 58, rerun-unstarted.
       line: 'Run 43361930288: phase1’s newest run is not known: left as it is.',
     });
     expect(plan(gate, {}, gate.run.id + 5).rerun).toBe(false);
+  });
+
+  it('re-runs a quick check (s59-notes/bin/ci-dispatch’s manual CI run of an s59-qc- branch) and a Release dry run, by the same rule', () => {
+    const gate = gateWithoutMac();
+    const quick = { event: 'workflow_dispatch', head_branch: 's59-qc-lead-1209-0930-12345' };
+    expect(plan(gate, quick)).toMatchObject({ rerun: true });
+    const p = plan(gate, quick);
+    expect(p.rerun && p.jobs.map((j) => j.name)).toEqual([MAC]);
+    // A quick check from before Session 59 (s57-qc-), one pushed, or a manual run of any other branch: left.
+    expect(plan(take('noRunnerQuickCheck')).rerun).toBe(false);
+    expect(plan(gate, { event: 'push', head_branch: 's59-qc-lead-1209-0930-12345' }).rerun).toBe(false);
+    expect(plan(gate, { event: 'workflow_dispatch', head_branch: 'phase1' }).rerun).toBe(false);
+    // Still never one that ran and failed, nor past the third attempt.
+    expect(plan(take('noRunnerBesideFailure'), quick).rerun).toBe(false);
+    expect(plan(gate, { ...quick, run_attempt: MAX_ATTEMPTS }).rerun).toBe(false);
+    // The Release workflow: its dry runs (a push to release-dry-run, or a manual run of it), never main's (it publishes).
+    const dry = { name: 'Release', event: 'push', head_branch: 'release-dry-run' };
+    expect(plan(gate, dry)).toMatchObject({ rerun: true });
+    expect(plan(gate, { ...dry, event: 'workflow_dispatch' })).toMatchObject({ rerun: true });
+    expect(plan(gate, { ...dry, event: 'workflow_dispatch', head_branch: 'main' }).rerun).toBe(false);
+    expect(plan(gate, { ...dry, head_branch: 'phase1' }).rerun).toBe(false);
+    // CI on release-dry-run, or any other workflow: left.
+    expect(plan(gate, { event: 'push', head_branch: 'release-dry-run' }).rerun).toBe(false);
+    expect(plan(gate, { name: 'Soak' }).rerun).toBe(false);
+    // Each by its own newest run (its branch's, of its own event).
+    expect(plan(gate, quick, gate.run.id + 1).rerun).toBe(false);
   });
 });
