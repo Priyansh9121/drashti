@@ -172,7 +172,8 @@ export function structuralWarmTurns(): { next: () => number; decoded: (after: nu
   return {
     next: () => turn++,
     decoded: (after) => {
-      turn = 0;
+      // Give the decoded picture its upload and resumed draws before a slow cycle can meet the overall cap.
+      turn = STRUCTURAL_WARM_TURNS - 4;
       return Math.max(0, STRUCTURAL_WARM_TURNS - after);
     },
   };
