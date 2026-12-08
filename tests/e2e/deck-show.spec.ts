@@ -38,7 +38,7 @@ import {
   windowShowing,
 } from './helpers';
 import { launchMain, launchNode, pairNode } from './nodes';
-import { pEvidenceWanted, pHostLine } from './p-evidence';
+import { pEvidenceWanted, pHostLine, pWindowsLine } from './p-evidence';
 import { canvasPixels, near, pixels } from './pixels';
 import { expectPhoneRefuses } from './phone-refuses';
 import { holdClock } from './placeholder-slides';
@@ -574,6 +574,8 @@ test('a deck’s video starts at its click with the time bar under LIVE, and its
     ).toHaveAttribute('aria-label', 'Time of the sound on the slide');
   } finally {
     p9?.finish();
+    // P_EVIDENCE_V1 (P9, macp9): whether each window counts as seen, once the test's own checks are over.
+    if (p9) await pWindowsLine('P9', app, 'end');
     await app.close();
   }
 });
@@ -672,6 +674,8 @@ test('after an unexpected restart a deck’s slide comes back on the same click,
       shown = true;
     } finally {
       await p8?.finish(shown, out);
+      // P_EVIDENCE_V1 (P8, macp9): whether each window counts as seen, once the hold's check has decided.
+      if (p8) await pWindowsLine('P8', second.app, 'end');
     }
     // Next goes on from that click: the next slide.
     await dispatch(win2, { type: 'next' });
@@ -1302,7 +1306,9 @@ test('a deck slide the operator points at in the list (or whose number is typed)
 // ---- P_EVIDENCE_V1 (native-fail8, 8 Dec 2026): passive evidence for a held P group, never a verdict ----
 // On CI, for the asking test only, in a full run or a selection naming it (p-evidence.ts): one line an attempt, of
 // values only (no paths, no names), under 2 KB, kept by the bounded reader's P_EVIDENCE_V1 token. Listeners only: no
-// Main call, no page action, no timer, no wait; nothing here throws into the test or changes what it checks.
+// Main call, no page action, no timer, no wait; nothing here throws into the test or changes what it checks. The one
+// exception is P8's and P9's windows line (p-evidence.ts pWindowsLine, macp9): a capped read in Main, made only once the
+// test's own check has decided.
 
 function pEvidenceLine(group: string, values: Record<string, unknown>): void {
   try {

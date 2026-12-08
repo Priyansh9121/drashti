@@ -28,7 +28,7 @@ import {
 } from './helpers';
 import { logLines } from './log-lines';
 import { PLACEHOLDER_OPENING_PHOTO } from './opening-photo';
-import { pEvidenceWanted, pHostLine } from './p-evidence';
+import { pEvidenceWanted, pHostLine, pWindowsLine } from './p-evidence';
 import { lightOf } from './pixels';
 import { drawPicture, engineState, goLive, halves, makeSlides, plain } from './placeholder-slides';
 import { makeTestTone } from './test-media';
@@ -929,6 +929,8 @@ test('the pack’s sound (a generated tone, any case) plays gently with its phot
     // About two seconds, never the six of its file.
     expect((heard.at(-1)?.t ?? 0) - (heard[0]?.t ?? 0)).toBeLessThanOrEqual(TWO_SECONDS + 300);
     expect(Math.max(...noted.filter((n) => n.there).map((n) => n.at))).toBeLessThan(2.6);
+    // P_EVIDENCE_V1 (P10, macp9): the same windows after the preview's sound played, to set beside the start's below.
+    await pWindowsLine('P10', app, 'preview');
     await app.close();
   }
   expect(openingLog(userData).join(' ')).not.toMatch(/SOUND\.WAV|1\.png/u);
@@ -985,6 +987,8 @@ test('the pack’s sound (a generated tone, any case) plays gently with its phot
       .toBe(true);
   } finally {
     p10?.finish();
+    // P_EVIDENCE_V1 (P10, macp9): whether each window counts as seen as Drashti started, once the poll has decided.
+    if (p10) await pWindowsLine('P10', first.app, 'start');
   }
   heardGently(await notes());
   const stopped = await win
@@ -1033,7 +1037,8 @@ test('the pack’s sound (a generated tone, any case) plays gently with its phot
 // On CI, for the asking test only, in a full run or a selection naming it (p-evidence.ts): one line an attempt, of
 // values only (no paths, no names), under 2 KB, kept by the bounded reader's P_EVIDENCE_V1 token. It notes what the
 // poll reads anyway, with the same check: no Main call, page action, timer or wait; nothing here throws into the test
-// or changes its verdict.
+// or changes its verdict. The one exception is P10's windows lines (p-evidence.ts pWindowsLine, macp9): a capped read
+// in Main, made only once the preview's checks, and the start's poll, have decided.
 
 function pEvidenceLine(group: string, values: Record<string, unknown>): void {
   try {

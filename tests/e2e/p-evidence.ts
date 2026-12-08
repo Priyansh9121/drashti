@@ -1,7 +1,9 @@
+import type { ElectronApplication } from '@playwright/test';
 import { test } from '@playwright/test';
 import { spawnSync } from 'node:child_process';
 import { freemem, loadavg, totalmem, uptime } from 'node:os';
 import { basename, relative, sep } from 'node:path';
+import { powerSettings, type WindowsRead, windowsValues } from './p-windows';
 
 /*
  * P_EVIDENCE_V1 (alpha.27, 8 Dec 2026): when the passive observers of the held P groups print (deck-show, one-click,
@@ -77,10 +79,21 @@ function processCounts(): Record<string, number> | null {
 }
 
 /**
+ * The Mac's sleep settings (`pmset -g`, a read of the runner only, with a 2 s bound: p-windows.ts powerSettings);
+ * null elsewhere, or if the read fails. Whether the display can sleep on a runner nobody touches (macp9).
+ */
+function powerRead(): ReturnType<typeof powerSettings> | null {
+  if (process.platform !== 'darwin') return null;
+  const pmset = spawnSync('pmset', ['-g'], { encoding: 'utf8', timeout: 2000, maxBuffer: 1024 * 1024 });
+  if (pmset.status !== 0 || typeof pmset.stdout !== 'string') return null;
+  return powerSettings(pmset.stdout);
+}
+
+/**
  * One P_EVIDENCE_V1 host line as a P test starts, under the same gate (pEvidenceWanted): the runner's free and total
- * memory, load, uptime, how long this Playwright worker has run, and its processes counted (leftovers from earlier
- * tests show as more than none before this test's own launch). Values only, under 2 KB; every step caught, so it
- * never throws into the test or changes what it checks.
+ * memory, load, uptime, how long this Playwright worker has run, its processes counted (leftovers from earlier
+ * tests show as more than none before this test's own launch), and on a Mac its sleep settings (macp9). Values only,
+ * under 2 KB; every step caught, so it never throws into the test or changes what it checks.
  */
 export function pHostLine(group: string, fullRunFiles?: readonly string[]): void {
   try {
@@ -96,6 +109,7 @@ export function pHostLine(group: string, fullRunFiles?: readonly string[]): void
       uptimeS: Math.round(uptime()),
       workerUpS: Math.round(process.uptime()),
       procs: processCounts(),
+      power: powerRead(),
     };
     let line = `P_EVIDENCE_V1 ${JSON.stringify(values)}`;
     if (Buffer.byteLength(line, 'utf8') > 2000)
@@ -117,6 +131,118 @@ export function pEvidencePrint(group: string, values: Record<string, unknown>): 
     const bytes = Buffer.byteLength(line, 'utf8');
     if (bytes >= 2000) line = `P_EVIDENCE_V1 ${JSON.stringify({ ...head, incomplete: true, bytes })}`;
     console.log(line);
+  } catch {
+    // Evidence only: nothing reaches the test.
+  }
+}
+
+/** The longest Main may take over the windows line's read (ms); past it the line says 'late'. */
+const WINDOWS_READ_MS = 3000;
+/** The longest one page may take to say whether it counts as seen (ms), within that. */
+const PAGE_READ_MS = 800;
+
+/**
+ * One P_EVIDENCE_V1 windows line (macp9, p-windows.ts), under the same gate: whether each of Drashti's windows counts
+ * as seen, `at` a named moment of the test. Main reads each window's isVisible, isFocused, isMinimized, isAlwaysOnTop,
+ * background throttling and bounds, and asks its page for document.visibilityState, document.hidden and
+ * document.hasFocus() (each page PAGE_READ_MS at most), with the computer's idle time and lock and its displays. The
+ * one Main call of the P observers: made only once the test's own check has decided, never before a check, and
+ * WINDOWS_READ_MS at most; nothing in it acts on a window or a page. Every step caught, so it never throws into the
+ * test or changes what it checks.
+ */
+export async function pWindowsLine(
+  group: string,
+  app: ElectronApplication,
+  at: string,
+  fullRunFiles?: readonly string[],
+): Promise<void> {
+  try {
+    if (!pEvidenceWanted(fullRunFiles)) return;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const read = await Promise.race([
+      app
+        .evaluate(async ({ BrowserWindow, powerMonitor, screen }, pageMs): Promise<WindowsRead> => {
+          const tryRead = <T>(get: () => T): T | null => {
+            try {
+              return get();
+            } catch {
+              return null;
+            }
+          };
+          const windows = await Promise.all(
+            BrowserWindow.getAllWindows().map(async (w) => {
+              try {
+                if (w.isDestroyed() || w.webContents.isDestroyed()) return null;
+                const b = w.getBounds();
+                let pageTimer: ReturnType<typeof setTimeout> | undefined;
+                let page: unknown[] | 'late' | 'failed';
+                try {
+                  const said: unknown = await Promise.race([
+                    w.webContents.executeJavaScript(
+                      '[document.visibilityState, document.hidden, document.hasFocus()]',
+                    ),
+                    new Promise<'late'>((resolve) => {
+                      pageTimer = setTimeout(() => {
+                        resolve('late');
+                      }, pageMs);
+                    }),
+                  ]);
+                  page = said === 'late' ? 'late' : Array.isArray(said) ? (said as unknown[]) : 'failed';
+                } catch {
+                  page = 'failed';
+                } finally {
+                  clearTimeout(pageTimer);
+                }
+                return {
+                  url: w.webContents.getURL(),
+                  visible: w.isVisible(),
+                  focused: w.isFocused(),
+                  minimized: w.isMinimized(),
+                  onTop: w.isAlwaysOnTop(),
+                  throttled: tryRead(() => w.webContents.getBackgroundThrottling()),
+                  bounds: [b.x, b.y, b.width, b.height],
+                  page,
+                };
+              } catch {
+                return null;
+              }
+            }),
+          );
+          const primary = tryRead(() => {
+            const d = screen.getPrimaryDisplay();
+            return [
+              d.bounds.x,
+              d.bounds.y,
+              d.bounds.width,
+              d.bounds.height,
+              d.workArea.x,
+              d.workArea.y,
+              d.workArea.width,
+              d.workArea.height,
+            ];
+          });
+          return {
+            idleS: tryRead(() => powerMonitor.getSystemIdleTime()),
+            idle: tryRead(() => powerMonitor.getSystemIdleState(60)),
+            appFocused: tryRead(() => BrowserWindow.getFocusedWindow() !== null),
+            displays: tryRead(() => screen.getAllDisplays().length),
+            primary,
+            windows,
+          };
+        }, PAGE_READ_MS)
+        .catch(() => 'failed' as const),
+      new Promise<'late'>((resolve) => {
+        timer = setTimeout(() => {
+          resolve('late');
+        }, WINDOWS_READ_MS);
+      }),
+    ]);
+    clearTimeout(timer);
+    pEvidencePrint(group, {
+      kind: 'windows',
+      at,
+      ...(typeof read === 'string' ? { read } : windowsValues(read)),
+    });
   } catch {
     // Evidence only: nothing reaches the test.
   }
