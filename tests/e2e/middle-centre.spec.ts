@@ -338,3 +338,61 @@ test('a presentation’s slides’ heading with an Arrangement: its name whole w
   }
   await app.close();
 });
+
+/**
+ * A list's first row's first button, focused from the keyboard with the list at its top: whether its ring is drawn,
+ * how far the ring reaches, and how much of it the list cuts off (the list's client box clips what overflows it).
+ */
+const firstRingCut = (win: Page, listId: string) =>
+  win.evaluate((id) => {
+    const list = document.querySelector(`[data-testid="${id}"]`);
+    const button = list?.querySelector('li button');
+    if (!list || !(button instanceof HTMLElement)) throw new Error(`no ${id}, or no row in it`);
+    list.scrollTop = 0;
+    button.focus({ preventScroll: true, focusVisible: true });
+    const cs = getComputedStyle(button);
+    const reach = Number.parseFloat(cs.outlineOffset) + Number.parseFloat(cs.outlineWidth);
+    const r = button.getBoundingClientRect();
+    const l = list.getBoundingClientRect();
+    const left = l.left + list.clientLeft;
+    const top = l.top + list.clientTop;
+    const cut = Math.max(
+      0,
+      top - (r.top - reach),
+      left - (r.left - reach),
+      r.right + reach - (left + list.clientWidth),
+    );
+    const ring = button.matches(':focus-visible') && cs.outlineStyle !== 'none';
+    button.blur();
+    return { ring, reach, cut };
+  }, listId);
+
+test('the Library’s first rows, presentations and media, show their whole focus ring at the list’s top', async () => {
+  const { app } = await launchApp({ DRASHTI_TEST_APPEARANCE: 'black' });
+  const win = await operatorPage(app);
+  await operatorReady(win);
+  await setUpPlaceholderShow(win);
+  await win.evaluate(() => document.fonts.ready.then(() => undefined));
+  // Their rows are placed from the list's top edge, which clips what overflows it (rc6: the first row's ring, 4 px
+  // out, was cut 3 px there).
+  const sheet = await openLibrary(win);
+  await win.keyboard.press('Shift');
+  for (const [tab, list] of [
+    ['Presentations', 'presentation-list'],
+    ['Media', 'media-list'],
+  ] as const) {
+    await sheet.getByRole('tab', { name: tab }).click();
+    await expect(sheet.getByTestId(list).locator('li button').first()).toBeVisible();
+    for (const size of SIZES) {
+      await sizeOperatorWindow(app, win, size);
+      await laidOut(win);
+      const ring = await firstRingCut(win, list);
+      expect.soft(ring.ring, `${at(size)}: ${tab}' first row's ring drawn`).toBe(true);
+      expect.soft(ring.reach, `${at(size)}: ${tab}' ring reaches out`).toBeGreaterThan(0);
+      expect
+        .soft(ring.cut, `${at(size)}: ${tab}' first row's ring whole (${ring.cut.toFixed(1)} px cut)`)
+        .toBeLessThanOrEqual(0.5);
+    }
+  }
+  await app.close();
+});
