@@ -1,7 +1,7 @@
 import type { StreamResult } from '../../../shared/stream';
 import { useNotice } from '../operator/actions';
 import { Button, type ButtonSize } from '../ui/Button';
-import { CircleDot, FolderOpen, Mic, Square } from '../ui/icons';
+import { CircleDot, FolderOpen, Mic, Square, Video } from '../ui/icons';
 import { MenuButton, type MenuEntry } from '../ui/Menu';
 import { streamAction, useStream } from './stream-store';
 import { STREAM_FAILED } from './stream-failed-words';
@@ -81,6 +81,8 @@ export function RecordButton({
     },
     {
       label: 'Record video',
+      // Its own icon, as Record sound and the folder's have theirs (alpha.27, ui-top11's A pass: the one without).
+      icon: Video,
       disabled: !rec.folder || !status.ffmpeg.available,
       onSelect: () => recordAction(() => window.drashti.stream.startRecording(), STREAM_FAILED.recordVideo),
     },
