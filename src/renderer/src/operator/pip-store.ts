@@ -13,7 +13,17 @@ import { dispatch } from './actions';
  * what the box holds in words. The box itself is the engine's (layers.pip): showPip, hidePip, swapPip, placePip.
  */
 
-export const usePipUi = create<{ open: boolean }>(() => ({ open: false }));
+/**
+ * The dialog open or not; and `asked`, when Picture in Picture's panel beside LIVE was last asked for (pip-open.ts
+ * openPip, alpha.27 pipux10): the panel comes into view, its first choice focused, when it opens on such an ask.
+ */
+export const usePipUi = create<{ open: boolean; asked: number }>(() => ({ open: false, asked: 0 }));
+
+/**
+ * What was last put in the box this run (alpha.27, pipux10): the panel starts on it next time (pip-panel.ts startKind).
+ * Kept while Drashti runs, not in the library.
+ */
+export const usePipLast = create<{ kind: 'input' | 'media' | 'slides' | null }>(() => ({ kind: null }));
 
 /**
  * The box up on the hall's screens now (the engine's layers.pip), or null: what every Take off and every "on" sign
