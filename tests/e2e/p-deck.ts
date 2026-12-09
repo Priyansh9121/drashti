@@ -51,6 +51,23 @@ export function newestLogCopy(dir: string, maxBytes = LOG_READ_BYTES): string {
   }
 }
 
+/**
+ * The number of the newest start's log copy in `dir` (the highest drashti-<n>.log), or 0 when there is none or it
+ * cannot be read: 1 is the test's first start, 2 or more a start again (P8's wait reads only a relaunch's own).
+ */
+export function newestLogCopyNumber(dir: string): number {
+  try {
+    let highest = 0;
+    for (const name of readdirSync(dir)) {
+      const n = Number(COPY.exec(name)?.[1] ?? Number.NaN);
+      if (Number.isSafeInteger(n) && n > highest) highest = n;
+    }
+    return highest;
+  } catch {
+    return 0;
+  }
+}
+
 /** How Chromium's word on an output's drawing was said (warm-up-choice.ts warmUpLine). */
 export type WarmUpTold = 'chip' | 'unclear' | 'none' | 'stage' | 'other';
 

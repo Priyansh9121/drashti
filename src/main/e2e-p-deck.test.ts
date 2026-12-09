@@ -7,6 +7,7 @@ import {
   HEVC_SAID,
   hevcAnswerSaid,
   newestLogCopy,
+  newestLogCopyNumber,
   outputStartValues,
 } from '../../tests/e2e/p-deck';
 import { warmUpEndLine, warmUpLine } from './outputs/warm-up-choice';
@@ -210,6 +211,17 @@ describe('P8’s evidence: the newest start’s log copy in the test’s folder'
     dir = mkdtempSync(join(tmpdir(), 'p-deck-'));
     expect(newestLogCopy(dir)).toBe('');
     expect(newestLogCopy(join(dir, 'gone'))).toBe('');
+  });
+
+  it('numbers the newest copy: 0 with none, 2 or more after a start again (P8’s wait reads only a relaunch’s)', () => {
+    dir = mkdtempSync(join(tmpdir(), 'p-deck-'));
+    expect(newestLogCopyNumber(dir)).toBe(0);
+    expect(newestLogCopyNumber(join(dir, 'gone'))).toBe(0);
+    writeFileSync(join(dir, 'drashti-1.log'), 'first start\n');
+    writeFileSync(join(dir, 'drashti-x.log'), 'not a copy\n');
+    expect(newestLogCopyNumber(dir)).toBe(1);
+    writeFileSync(join(dir, 'drashti-2.log'), 'second start\n');
+    expect(newestLogCopyNumber(dir)).toBe(2);
   });
 });
 
