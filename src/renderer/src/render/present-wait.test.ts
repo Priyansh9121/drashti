@@ -100,6 +100,38 @@ describe('a background video drawn over the picture before (render/present-wait.
     expect(presented).toHaveBeenCalledTimes(1);
   });
 
+  it('keeps the picture before at the first presented frame, not on the screen yet: it goes at the next one (a-noblack, CI’s Windows)', () => {
+    // first-frame-slow.spec.ts's probe (run 48315951814, 31 tries of 31): the Wallpaper went 3-4 ms after the first
+    // frame callback with the video shown, and Main's own readback of the hall read black for one frame (about 20 ms),
+    // then the video.
+    const video = new FakeVideo();
+    const presented = vi.fn();
+    wait(video, presented);
+    video.present();
+    expect(
+      presented,
+      'its first frame presented, not drawn yet: the picture before stays',
+    ).not.toHaveBeenCalled();
+    video.present();
+    expect(presented).toHaveBeenCalledTimes(1);
+    video.present();
+    vi.advanceTimersByTime(PRESENT_WAIT_MS * 10);
+    expect(presented).toHaveBeenCalledTimes(1);
+  });
+
+  it('lets the picture before go PRESENT_WAIT_MS after the first presented frame should no other come (stalled after it, a-noblack)', () => {
+    const video = new FakeVideo();
+    const presented = vi.fn();
+    wait(video, presented);
+    vi.advanceTimersByTime(PRESENT_WAIT_MS * 3);
+    video.present();
+    vi.advanceTimersByTime(PRESENT_WAIT_MS - 1);
+    expect(presented).not.toHaveBeenCalled();
+    vi.advanceTimersByTime(1);
+    expect(presented).toHaveBeenCalledTimes(1);
+    expect(video.asked, 'no frame callback left asked').toBe(0);
+  });
+
   it('lets a paused video, its frame drawn already and no new one to come, take the picture before’s place after PRESENT_WAIT_MS', () => {
     const video = new FakeVideo();
     video.paused = true;
