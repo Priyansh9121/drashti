@@ -56,7 +56,10 @@ beforeEach(() => {
     'Path2D',
     class {
       moveTo = vi.fn();
+      lineTo = vi.fn();
       quadraticCurveTo = vi.fn();
+      bezierCurveTo = vi.fn();
+      rect = vi.fn();
       closePath = vi.fn();
     },
   );
@@ -95,10 +98,14 @@ function attach(element: ReactElement<ElementProps> | undefined, value: unknown)
 }
 
 function recordingCanvas() {
-  const calls: { name: string; args: unknown[]; clipped: boolean }[] = [];
+  // `clipped`: under the rounded clip of the current path; `boxed`: under a clip of a shape of its own (the half-pixel
+  // box of the analytically clipped drawing, warm11), drawn apart from the clipped curves around the read.
+  const calls: { name: string; args: unknown[]; clipped: boolean; boxed: boolean }[] = [];
   const clips: boolean[] = [];
+  const boxes: boolean[] = [];
   let clipped = false;
-  const note = (name: string, args: unknown[]) => calls.push({ name, args, clipped });
+  let boxed = false;
+  const note = (name: string, args: unknown[]) => calls.push({ name, args, clipped, boxed });
   const pen = {
     fillStyle: '',
     strokeStyle: '',
@@ -108,21 +115,24 @@ function recordingCanvas() {
     beginPath: () => note('beginPath', []),
     roundRect: (...args: unknown[]) => note('roundRect', args),
     rect: (...args: unknown[]) => note('rect', args),
-    clip: () => {
-      clipped = true;
-      note('clip', []);
+    clip: (...args: unknown[]) => {
+      if (args.length > 0) boxed = true;
+      else clipped = true;
+      note('clip', args);
     },
     moveTo: (...args: unknown[]) => note('moveTo', args),
     bezierCurveTo: (...args: unknown[]) => note('bezierCurveTo', args),
-    stroke: () => note('stroke', []),
+    stroke: (...args: unknown[]) => note('stroke', args),
     fillText: (...args: unknown[]) => note('fillText', args),
     drawImage: (...args: unknown[]) => note('drawImage', args),
     save: () => {
       clips.push(clipped);
+      boxes.push(boxed);
       note('save', []);
     },
     restore: () => {
       clipped = clips.pop() ?? false;
+      boxed = boxes.pop() ?? false;
       note('restore', []);
     },
   };
@@ -131,7 +141,9 @@ function recordingCanvas() {
     canvas,
     calls,
     clips,
+    boxes,
     clipped: () => clipped,
+    boxed: () => boxed,
     firstPaint: () => {
       const start = calls.findIndex((call) => call.name === 'fill' && call.args.length === 2);
       if (start < 0) return [];
@@ -299,7 +311,7 @@ function expectEarlyPaint(run: ReturnType<typeof lifecycle>): void {
   const paint = run.pen.firstPaint();
   const read = paint.findIndex((call) => call.name === 'drawImage');
   for (const name of ['stroke', 'fillText']) {
-    const indices = paint.flatMap((call, index) => (call.name === name ? [index] : []));
+    const indices = paint.flatMap((call, index) => (call.name === name && !call.boxed ? [index] : []));
     expect(indices).toHaveLength(2);
     expect(indices[0]).toBeLessThan(read);
     expect(indices[1]).toBeGreaterThan(read);
@@ -312,6 +324,8 @@ function expectEarlyPaint(run: ReturnType<typeof lifecycle>): void {
   expect(paint[read]?.args).toEqual([run.pen.canvas, 252, 24, 8, 8, 99, 40, 8, 8]);
   expect(run.pen.clips).toEqual([]);
   expect(run.pen.clipped()).toBe(false);
+  expect(run.pen.boxes).toEqual([]);
+  expect(run.pen.boxed()).toBe(false);
   expect(run.image.decode).not.toHaveBeenCalled();
   expect(run.queries).not.toContain('img');
 }
@@ -328,10 +342,10 @@ describe('the early native structural canvas in the production warm-up phase cha
     expect(run.queries).not.toContain('img');
     const paint = run.pen.firstPaint();
     expect(
-      paint.filter((call) => call.name === 'stroke'),
+      paint.filter((call) => call.name === 'stroke' && !call.boxed),
       'real early strokes after one before frame',
     ).toHaveLength(2);
-    expect(paint.filter((call) => call.name === 'fillText')).toHaveLength(2);
+    expect(paint.filter((call) => call.name === 'fillText' && !call.boxed)).toHaveLength(2);
     expectEarlyPaint(run);
   });
 
@@ -410,7 +424,7 @@ describe('the early native structural canvas in the production warm-up phase cha
     expect(run.pageFrames.kept).toEqual([1, 2]);
     expect(run.ready).toHaveBeenCalledTimes(1);
     expect(run.phase()).toBe('during');
-    expect(run.pen.firstPaint().filter((call) => call.name === 'stroke')).toHaveLength(2);
+    expect(run.pen.firstPaint().filter((call) => call.name === 'stroke' && !call.boxed)).toHaveLength(2);
     const before = run.pen.calls.length;
     paintStructuralWarmUp(run.root, 1);
     expect(run.pen.calls.length).toBeGreaterThan(before);
