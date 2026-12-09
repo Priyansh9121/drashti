@@ -26,7 +26,8 @@ import {
   useConvert,
 } from './convert-store';
 import { conversionLabel, convertingWords, jobBusy } from './converting';
-import { CentredPlace, EmptyState } from '../ui/States';
+import { EmptyState } from '../ui/States';
+import { useScrolls } from '../ui/scrolls';
 import { Truncate } from '../ui/Truncate';
 import { layoutRows, visibleRows } from '../ui/virtual';
 import {
@@ -305,6 +306,8 @@ function MediaFiles({ platform }: { platform: string }) {
   const anchorId = useMedia((s) => s.anchorId);
   const listRef = useRef<HTMLUListElement>(null);
   const [view, setView] = useState({ top: 0, height: 800 });
+  // "No media yet" scrolls in a short room: the keyboard can scroll it then (ui/scrolls.ts).
+  const [emptyBox, emptyScrolls] = useScrolls();
   // The chosen row is taller while a playlist is open: Add to playlist has a line under it.
   const playlistOpen = usePlaylistOpen();
   const chosenId = anchorId !== null && marked.includes(anchorId) ? anchorId : null;
@@ -483,11 +486,22 @@ function MediaFiles({ platform }: { platform: string }) {
           ui-centre11 a-library: it sat at the top of its room, and the lamp jumped as the tabs changed). */}
         {loaded && media.length === 0 && (
           <div className="absolute inset-0 flex flex-col" data-testid="media-empty">
-            <CentredPlace>
-              <EmptyState icon={Image} title="No media yet" compact lamp>
-                Import pictures, videos or sound, or presentations that use them.
-              </EmptyState>
-            </CentredPlace>
+            {/* As CentredPlace (auto margins centre it while there is room, from its top when there is not), and named,
+              reached by the keyboard only while it scrolls: a scrolling box with nothing to focus fails axe's
+              scrollable-region-focusable (the playlists' and wallpapers' empty notes do the same). */}
+            <div
+              ref={emptyBox}
+              role="group"
+              aria-label="No media yet"
+              tabIndex={emptyScrolls ? 0 : undefined}
+              className="flex min-h-0 flex-1 flex-col overflow-y-auto focus-visible:-outline-offset-2"
+            >
+              <div className="my-auto">
+                <EmptyState icon={Image} title="No media yet" compact lamp>
+                  Import pictures, videos or sound, or presentations that use them.
+                </EmptyState>
+              </div>
+            </div>
           </div>
         )}
       </div>
