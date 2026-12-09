@@ -38,11 +38,13 @@ export const EMPTY_LINE =
   'mt-1 flex min-h-8 items-center px-3 text-xs text-muted group-has-[[data-testid=tool-steps-up]]/dock:mt-0 group-has-[[data-testid=tool-steps-up]]/dock:min-h-7';
 
 /**
- * The tool drawer's own Tab stop's name, wanted while LIVE stands and no tool is open (its line alone in it), given
- * while it scrolls (useKeysWhileScrolls); null wants none.
+ * The tool drawer's own Tab stop's name, while LIVE stands (it scrolls on its own then): the open tool's, or "No tool
+ * open" with its line alone in it. It is a stop only while it scrolls holding nothing that takes focus
+ * (useKeysWhileScrolls, axe's own rule); null, not standing, wants none.
  */
 export function drawerStopName(standing: boolean, selected: ToolId | null): string | null {
-  return standing && selected === null ? 'No tool open' : null;
+  if (!standing) return null;
+  return selected === null ? 'No tool open' : TOOL_BY_ID[selected].name;
 }
 
 /**
@@ -82,12 +84,12 @@ export function ToolDock({
   const lastHeaderClosedRoot = useRef<ToolId | null>(null);
   // LiveColumn's verdict, in the render that makes it, so the dock never lays out for the other one (live-standing.ts).
   const standing = useLiveStanding();
-  // Standing, the drawer scrolls on its own. With no tool open its line alone is in it, nothing focusable, so while it
-  // scrolls no key could reach it (axe's scrollable-region-focusable, B's gate on the Mac at 1024 × 645, alpha.27):
-  // then it is a Tab stop of its own, named. An open tool brings its own stops (its header's button first), which
-  // scroll it as they take focus, and axe asks no more: a stop of its own there was one Tab too many (focus-keeper.spec,
-  // A's trial5). Written on the element at once, from a layout effect and the observers' own callbacks
-  // (ui/scrolls.ts), never a render later: A's trial5 on a slow Mac found it scrolling with no stop yet.
+  // Standing, the drawer scrolls on its own. While it scrolls holding nothing that takes focus (no tool open, its line
+  // alone; or a tool whose part holds no stop) no key could reach it (axe's scrollable-region-focusable, B's gate and
+  // A's trial5 on the Mac at 1024 × 645): then it is a Tab stop of its own, named. While what it holds has stops (an
+  // open tool's header button and the rest), those reach it and scroll it, and a stop of its own was one Tab too many
+  // (focus-keeper.spec). Written on the element at once, from a layout effect and the observers' own callbacks
+  // (ui/scrolls.ts), never a render later.
   const watchDrawer = useKeysWhileScrolls(drawerStopName(standing, selected));
   const chosen = useSimpleFeatures((s) => s.chosen);
   const prefix = useId();
