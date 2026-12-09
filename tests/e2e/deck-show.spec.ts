@@ -39,7 +39,13 @@ import {
   windowShowing,
 } from './helpers';
 import { launchMain, launchNode, pairNode } from './nodes';
-import { deckVideoValues, hevcAnswerSaid, newestLogCopy, outputStartValues } from './p-deck';
+import {
+  deckVideoValues,
+  hevcAnswerSaid,
+  newestLogCopy,
+  newestLogCopyNumber,
+  outputStartValues,
+} from './p-deck';
 import { pEvidenceWanted, pHostLine, pWindowsLine } from './p-evidence';
 import { canvasPixels, near, pixels } from './pixels';
 import { expectPhoneRefuses } from './phone-refuses';
@@ -539,7 +545,10 @@ test('a deck’s video starts at its click with the time bar under LIVE, and its
     // software decode could outlast its 6 s (playback.ts holds it at its end after that), so it was never in step.
     // What is checked from the click on is unchanged.
     await expect
-      .poll(() => video.evaluate((v: HTMLVideoElement) => v.readyState), { timeout: 20_000 })
+      .poll(() => video.evaluate((v: HTMLVideoElement) => v.readyState), {
+        message: 'P9: the deck video loaded under its poster before its click',
+        timeout: 20_000,
+      })
       .toBeGreaterThanOrEqual(3);
     // Its click: it plays on the screen from then, its bar playing too.
     await dispatch(win, { type: 'next' });
@@ -688,13 +697,20 @@ test('after an unexpected restart a deck’s slide comes back on the same click,
     // CI's Mac late in a job (convert/hevc-page.ts). The output's first frames came about then: P8's first read at
     // 14.7 s (rc1) and 15.0 s (rc6's shake-out), none within 15 s (rc3, rc4). So the hold's colour is looked for once
     // this start's own log copy says the answer (p-deck.ts hevcAnswerSaid, any of Main's three words): 30 s at most,
-    // and a start that never says it fails here. The colour and allShow's 15 s are unchanged.
+    // and a start that never says it fails here. Only the relaunch's own copy counts (drashti-2.log or later), never
+    // the first launch's answer. The colour and allShow's 15 s are unchanged.
     await expect
-      .poll(() => hevcAnswerSaid(newestLogCopy(test.info().outputPath())), {
-        message:
-          'the relaunched Drashti says whether it plays HEVC (its GPU process has listed its video decoders)',
-        timeout: 30_000,
-      })
+      .poll(
+        () => {
+          const dir = test.info().outputPath();
+          return newestLogCopyNumber(dir) >= 2 ? hevcAnswerSaid(newestLogCopy(dir)) : null;
+        },
+        {
+          message:
+            'the relaunched Drashti says, in its own log copy (drashti-2.log or later), whether it plays HEVC (its GPU process has listed its video decoders)',
+          timeout: 30_000,
+        },
+      )
       .not.toBeNull();
     // In front, as the first launch's setUpScreen leaves it (macp10, 9 Dec 2026). Windowed outputs (a test-only mode)
     // are never on top. At a start again the operator window and the restored output each show themselves as their
