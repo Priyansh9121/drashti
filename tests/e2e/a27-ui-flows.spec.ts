@@ -1,9 +1,9 @@
-import type { ElectronApplication, Page } from '@playwright/test';
+import type { ElectronApplication, Locator, Page } from '@playwright/test';
 import { expect, test } from '@playwright/test';
 import { mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { dropFiles, launchApp, openLibrary, operatorPage, operatorReady } from './helpers';
+import { chooseMenuItem, dropFiles, launchApp, openLibrary, operatorPage, operatorReady } from './helpers';
 import { importItem } from './import-details';
 
 /*
@@ -116,6 +116,66 @@ test('the Calendar: each column’s heading stands on its words (Days over its n
       expect(Math.abs(edges[0]?.left ?? 99), `Name at ${String(s.width)}`).toBeLessThanOrEqual(0.5);
       expect(Math.abs(edges[1]?.left ?? 99), `Dates at ${String(s.width)}`).toBeLessThanOrEqual(0.5);
       expect(Math.abs(edges[2]?.right ?? 99), `Days at ${String(s.width)}`).toBeLessThanOrEqual(0.5);
+    }
+  } finally {
+    await app.close();
+  }
+});
+
+/** The middle of each radio against the middle of its words' first line, and each row's height. */
+const radioRows = (rows: Locator) =>
+  rows.evaluateAll((labels) =>
+    labels.map((label) => {
+      const radio = label.querySelector('input')!.getBoundingClientRect();
+      const range = document.createRange();
+      const words = [...label.childNodes].find((n) => n.nodeType === Node.TEXT_NODE && n.textContent.trim());
+      range.selectNodeContents(words!);
+      // The first line's glyph box: it sits in the middle of its line (the half-leading even above and below).
+      const first = [...range.getClientRects()].find((r) => r.height > 0.5)!;
+      const lineMid = first.top + first.height / 2;
+      return {
+        height: label.getBoundingClientRect().height,
+        off: radio.top + radio.height / 2 - lineMid,
+      };
+    }),
+  );
+
+test('the setup wizard’s Sound step: each output a row at least 24 px tall, its radio on the words’ first line; the menu’s path as the menus write it', async () => {
+  const { app } = await launchApp();
+  try {
+    const win = await operatorPage(app);
+    await operatorReady(win);
+    await chooseMenuItem(app, 'set-up-screens');
+    const wizard = win.getByTestId('setup-wizard');
+    await expect(wizard.getByTestId('setup-step')).toHaveText('Welcome');
+    // View › Set Up Screens…, as the app writes a menu's path everywhere else.
+    await expect(wizard).toContainText('run again from View › Set Up Screens…');
+    await expect(wizard).not.toContainText('View, Set Up');
+    await wizard.getByTestId('setup-next').click();
+    await expect(wizard.getByTestId('setup-step')).toHaveText('Screens');
+    await wizard.getByTestId('setup-next').click();
+    await expect(wizard.getByTestId('setup-step')).toHaveText('Sound');
+    const rows = wizard.getByTestId('setup-sound');
+    await expect(rows.first()).toBeVisible();
+    for (const s of SIZES) {
+      await sizeTo(app, win, s);
+      // A name long enough to wrap, as some sound cards' are.
+      await rows.last().evaluate((label) => {
+        const words = [...label.childNodes].find(
+          (n) => n.nodeType === Node.TEXT_NODE && n.textContent.trim(),
+        );
+        if (words)
+          words.textContent = `${'Placeholder output with a long name '.repeat(6)}(2- USB Audio Device)`;
+      });
+      const got = await radioRows(rows);
+      // The computer's default output at least (a CI runner may have no other).
+      expect(got.length).toBeGreaterThanOrEqual(1);
+      for (const [i, row] of got.entries()) {
+        expect(row.height, `row ${String(i)} at ${String(s.width)}`).toBeGreaterThanOrEqual(24);
+        expect(Math.abs(row.off), `row ${String(i)}'s radio at ${String(s.width)}`).toBeLessThanOrEqual(0.5);
+      }
+      // The long one did wrap, and its radio stayed on the first line.
+      expect(got.at(-1)?.height ?? 0).toBeGreaterThan(40);
     }
   } finally {
     await app.close();
