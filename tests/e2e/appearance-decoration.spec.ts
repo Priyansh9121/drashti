@@ -90,10 +90,8 @@ for (const id of ['dhaja', 'tiranga']) {
     expect(await style(header, 'background-color')).toBe(rgb(d.header));
     expect(await style(header.getByRole('heading', { level: 1 }), 'color')).toBe(rgb(d['on-header']));
     expect(await style(header.getByTestId('open-stream'), 'color')).toBe(rgb(d['on-header-muted']));
-    // What is this?: its words and its edge in the header's own.
-    const help = header.getByTestId('what-is-this-stream');
-    expect(await style(help, 'color')).toBe(rgb(d['on-header-muted']));
-    expect(await style(help, 'border-top-color')).toBe(rgb(d['header-field']));
+    // (Its What is this? beside Stream, in the header's own words and edge until alpha.27, went to the Stream panel's
+    // header: ui-top11, the lead's call A. The header has no ? now; top-bar-still.spec.ts holds that.)
     // LIVE, ON AIR and the network are read on the appearance's panel, never on the header's colour.
     expect(await style(win.getByTestId('header-states'), 'background-color')).toBe(rgb(a.colours.panel));
     await expect(win.getByTestId('header-states').getByTestId('live-status')).toBeVisible();
@@ -161,14 +159,19 @@ for (const id of ['dhaja', 'tiranga']) {
  * its end 19 px before Stream as before: so read on Mac, Windows and Black alike by rc1's and rc3's CI runs
  * (48043492249, 48108904638), 4, 1 and 4 px more than top-bar.test.ts's widths gave (Picture in Picture is 161.9 px,
  * not 164). rc1's selected log showed only LIVE's line of its three differences, so 709 and 1123 stood unread.
+ * alpha.27 (ui-top11, the lead's call A, d07c760c2) took the top bar's ? beside Stream and beside Phones into the
+ * Stream and Phones and tablets panels' headers: the header has no ? now, so with Help on (as read here) the group is
+ * 2 × (20 px room + 2 px gap) = 44 px shorter. The group ends where it did, so Screens (after both) stays at 1124, the
+ * Stream button (before both) sits 44 px further right, 757 (713 before), and LIVE's line is 44 px longer, 611 (567
+ * before). Read on Mac and Windows, Black and White, by run 48208812578; every other number as at 9ed5d00 before.
  */
 const AT_9ED5D00: Record<string, unknown> = {
   black: {
     header: ['rgb(18, 18, 21)', 'rgb(245, 245, 247)', 'rgb(44, 44, 50)', [0, 0, 1280, 48]],
     name: ['rgb(245, 245, 247)', [16, 12, 95, 24]],
-    stream: ['rgb(200, 200, 207)', 'rgba(0, 0, 0, 0)', [713, 8, 96, 32]],
+    stream: ['rgb(200, 200, 207)', 'rgba(0, 0, 0, 0)', [757, 8, 96, 32]],
     screens: ['rgb(200, 200, 207)', 'rgba(0, 0, 0, 0)', 'rgba(0, 0, 0, 0)', [1124, 8, 100, 32]],
-    live: ['rgb(245, 245, 247)', [127, 13, 567, 21]],
+    live: ['rgb(245, 245, 247)', [127, 13, 611, 21]],
     underline: ['rgb(138, 180, 248)'],
     row: ['oklab(0.76608 -0.0191589 -0.106575 / 0.7)', 'rgb(38, 38, 43)'],
     heading: ['rgb(200, 200, 207)'],
@@ -182,9 +185,9 @@ const AT_9ED5D00: Record<string, unknown> = {
   white: {
     header: ['rgb(248, 248, 250)', 'rgb(17, 18, 22)', 'rgb(212, 214, 220)', [0, 0, 1280, 48]],
     name: ['rgb(17, 18, 22)', [16, 12, 95, 24]],
-    stream: ['rgb(67, 70, 78)', 'rgba(0, 0, 0, 0)', [713, 8, 96, 32]],
+    stream: ['rgb(67, 70, 78)', 'rgba(0, 0, 0, 0)', [757, 8, 96, 32]],
     screens: ['rgb(67, 70, 78)', 'rgba(0, 0, 0, 0)', 'rgba(0, 0, 0, 0)', [1124, 8, 100, 32]],
-    live: ['rgb(17, 18, 22)', [127, 13, 567, 21]],
+    live: ['rgb(17, 18, 22)', [127, 13, 611, 21]],
     underline: ['rgb(29, 78, 216)'],
     row: ['oklab(0.488178 -0.0212675 -0.21611 / 0.7)', 'rgb(223, 225, 230)'],
     heading: ['rgb(67, 70, 78)'],
@@ -359,8 +362,9 @@ async function zonesDrawn(win: Page) {
       return el ? getComputedStyle(el).getPropertyValue(p) : null;
     };
     const lit = '[data-testid="layer-bar"] [data-lit="true"]';
-    // A dimmed clear paints its edge only on its 32 px compact frame; its full-room button has none (alpha.25, UI2 B).
-    const unlit = '[data-testid="layer-bar"] [data-show-control]:disabled [data-compact-clear]';
+    // A dimmed clear paints its edge on its own button, its room's whole width (alpha.27, its icon and its word; a
+    // 32 px frame round its icon alone from alpha.25's UI2 B).
+    const unlit = '[data-testid="layer-bar"] [data-clear-room] [data-show-control]:disabled';
     return {
       left: css('[data-testid="column-left"]', 'background-color'),
       middle: css('[data-testid="column-middle"]', 'background-color'),

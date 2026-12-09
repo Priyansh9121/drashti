@@ -2,16 +2,19 @@ name: Re-run jobs GitHub never started
 
 # Session 58. Short of Mac runners, GitHub cancels a job it could not give one ("The job was not acquired by Runner
 # of type hosted even after multiple attempts": three Mac jobs on 12-13 Nov 2026): no step ran, so nothing was
-# tested, yet the run reads as failed. When a CI run of a push to main or phase1 (the runs the release gate counts)
-# ends without passing, this re-runs the jobs GitHub never started, when they are the run's only jobs that did not
-# pass (scripts/rerun-unstarted.mjs): never a job that ran and failed (a flaky test fails CI too), nor one cancelled
-# by a newer push or by hand; never a run of a branch pushed again since; never past the run's third attempt.
+# tested, yet the run reads as failed. When a covered run ends without passing, this re-runs the jobs GitHub never
+# started, when they are the run's only jobs that did not pass (scripts/rerun-unstarted.mjs): never a job that ran
+# and failed (a flaky test fails CI too), nor one cancelled by a newer push or by hand; never a run that is not its
+# branch's newest of its kind; never past the run's third attempt. Covered: a CI run of a push to main or phase1 (the
+# runs the release gate counts), a CI quick check (s59-notes/bin/ci-dispatch's manual run of a scratch branch
+# s59-qc-...), and a Release dry run (a push to, or a manual run of, release-dry-run; never main's, which may publish)
+# (review 9, alpha.27). The script checks the same again (its `covered`).
 #
 # GitHub starts a workflow_run workflow from the default branch only: this works once it is on main. It runs on a
 # standard Ubuntu runner, free on a public repository, with main's own script; it never checks out the run's code.
 on:
   workflow_run:
-    workflows: [CI]
+    workflows: [CI, Release]
     types: [completed]
 
 concurrency:
@@ -26,8 +29,12 @@ jobs:
     name: Re-run the jobs GitHub never started
     if: >-
       github.event.workflow_run.conclusion != 'success' &&
-      github.event.workflow_run.event == 'push' &&
-      (github.event.workflow_run.head_branch == 'main' || github.event.workflow_run.head_branch == 'phase1')
+      ((github.event.workflow_run.name == 'CI' && github.event.workflow_run.event == 'push' &&
+        (github.event.workflow_run.head_branch == 'main' || github.event.workflow_run.head_branch == 'phase1')) ||
+      (github.event.workflow_run.name == 'CI' && github.event.workflow_run.event == 'workflow_dispatch' &&
+        startsWith(github.event.workflow_run.head_branch, 's59-qc-')) ||
+      (github.event.workflow_run.name == 'Release' && github.event.workflow_run.head_branch == 'release-dry-run' &&
+        (github.event.workflow_run.event == 'push' || github.event.workflow_run.event == 'workflow_dispatch')))
     runs-on: ubuntu-latest
     permissions:
       actions: write

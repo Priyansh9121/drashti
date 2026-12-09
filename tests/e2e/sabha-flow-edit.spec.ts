@@ -1,0 +1,193 @@
+import type { Locator, Page } from '@playwright/test';
+import { expect, test } from '@playwright/test';
+import { NETWORK_ENV, networkOn } from './devices';
+import { launchApp, operatorPage, operatorReady, relaunchApp } from './helpers';
+import type { PageGlobals } from './helpers';
+import {
+  chooseInPanel,
+  ENGLISH,
+  expectNowNext,
+  flowState,
+  itemOf,
+  lineOf,
+  nextOf,
+  nowOf,
+  openPanel,
+  phoneOnShow,
+  rowAction,
+  seen,
+  seenAll,
+  writeFlows,
+} from './sabha-flow';
+
+/*
+ * Changing the Sabha flow's list in the operator window (alpha.27, flowedit10; the owner, 9 Dec: "in sabha flow, i can
+ * edit, remove or add new stuff in the list (not in pdf off course)"): a row's Edit (its pencil), Add item below (+)
+ * and Remove (its trash; in a narrow list, as on CI's 1024 × 645, the same from its ⋯ menu), its right-click menu's
+ * Add item above…, Delete on a row from the keyboard, and Undo; Now
+ * staying on its item; Now and Next up showing an edited item's new words on the panel and a paired phone together;
+ * the PDF's page as it was; all of it kept across a restart; Replace… reading the new PDF afresh. Main's store is
+ * unit-tested (sabha-flow-edit.test.ts). Placeholder PDFs only.
+ */
+
+const rowsOf = (panel: Locator) => seenAll(panel.getByTestId('flow-row'));
+
+/** The flow's items as Main keeps them: each one's number and cells. */
+const keptItems = (win: Page) =>
+  win.evaluate(async () => {
+    const { flow } = await (globalThis as PageGlobals).drashti.flow.get();
+    return flow ? { items: flow.items.map((i) => [i.no, ...i.cells]), edits: flow.edits ?? 0 } : null;
+  });
+
+/** The size of the flow's first page as Main gives it (its PNG's bytes). */
+const pageBytes = (win: Page) =>
+  win.evaluate(async () => {
+    const g = globalThis as PageGlobals;
+    const { flow } = await g.drashti.flow.get();
+    return flow ? ((await g.drashti.flow.page(flow.id, 0))?.length ?? 0) : -1;
+  });
+
+/** The item dialog: its fields filled as given (null: left as it is), then Save (or Add). */
+async function fillItem(win: Page, no: string | null, cells: (string | null)[]): Promise<void> {
+  const dialog = win.getByTestId('flow-item-dialog');
+  await expect(dialog).toBeVisible();
+  if (no !== null) await dialog.getByTestId('flow-item-no').fill(no);
+  const fields = dialog.getByTestId('flow-item-cell');
+  for (const [i, text] of cells.entries()) if (text !== null) await fields.nth(i).fill(text);
+  await dialog.getByTestId('flow-item-save').click();
+  await expect(dialog).toHaveCount(0);
+}
+
+test('Sabha flow: the operator edits, adds and removes items in the list (with Undo), seen on a paired phone at once; kept across a restart; Replace starts afresh', async () => {
+  test.setTimeout(240_000);
+  const { english } = await writeFlows({ english: ENGLISH });
+  const { app, userData } = await launchApp(NETWORK_ENV);
+  const win = await operatorPage(app);
+  await operatorReady(win);
+  const { base } = await networkOn(win);
+  const phone = await phoneOnShow(win, base, 'chromium', 'Placeholder phone');
+  const onPhone = phone.page.getByTestId('remote-flow');
+  try {
+    await phone.page.setViewportSize({ width: 390, height: 844 });
+    const panel = await openPanel(win);
+    await chooseInPanel(app, panel, english, ENGLISH.fileName);
+    const rows = panel.getByTestId('flow-row');
+    await expect(rows).toHaveCount(5, { timeout: 30_000 });
+    const pageBefore = await pageBytes(win);
+    expect(pageBefore).toBeGreaterThan(0);
+
+    // Now on item 2.
+    await rows.nth(1).click();
+    await expectNowNext(panel, onPhone, nowOf(itemOf(ENGLISH, 1)), nextOf(itemOf(ENGLISH, 2)));
+
+    // Edit item 3 (Next up) with its pencil (or its ⋯'s Edit…): its new words in Next up on the panel and the phone
+    // together.
+    await rowAction(win, panel, 2, 'edit');
+    const dialog = win.getByTestId('flow-item-dialog');
+    await expect(dialog.getByTestId('flow-item-no')).toHaveValue('3');
+    await expect(dialog.getByTestId('flow-item-cell')).toHaveCount(4);
+    await expect(dialog.getByTestId('flow-item-cell').nth(1)).toHaveValue('Flowcheck words three');
+    const edited = ['3', 'Talk', 'Flowcheck words changed', '10 min', 'Presenter B'];
+    await fillItem(win, null, [null, 'Flowcheck words changed']);
+    await expect.poll(() => seen(rows.nth(2))).toBe(lineOf(edited));
+    await expectNowNext(panel, onPhone, nowOf(itemOf(ENGLISH, 1)), nextOf(edited));
+
+    // Edit the Now item: its new words in Now on both together.
+    await rows.nth(1).focus();
+    await win.keyboard.press('F2');
+    await expect(dialog.getByTestId('flow-item-no')).toHaveValue('2');
+    const nowEdited = ['2', 'Video', 'Flowcheck clip changed', '10 min', 'Presenter B'];
+    await fillItem(win, null, [null, 'Flowcheck clip changed']);
+    await expectNowNext(panel, onPhone, nowOf(nowEdited), nextOf(edited));
+
+    // Add an item below item 1 with its + (or its ⋯'s Add item below…): numbered "1a" to begin with; Now stays on
+    // item 2.
+    await rowAction(win, panel, 0, 'add');
+    await expect(dialog.getByTestId('flow-item-no')).toHaveValue('1a');
+    await fillItem(win, null, ['Welcome', 'Flowcheck words added', '2 min', 'Presenter A']);
+    const added = ['1a', 'Welcome', 'Flowcheck words added', '2 min', 'Presenter A'];
+    await expect
+      .poll(() => rowsOf(panel))
+      .toEqual([
+        lineOf(itemOf(ENGLISH, 0)),
+        lineOf(added),
+        lineOf(nowEdited),
+        lineOf(edited),
+        lineOf(itemOf(ENGLISH, 3)),
+        lineOf(itemOf(ENGLISH, 4)),
+      ]);
+    await expectNowNext(panel, onPhone, nowOf(nowEdited), nextOf(edited));
+    await expect.poll(async () => (await flowState(win))?.now).toBe(2);
+
+    // Delete on a row (the keyboard): it goes, no question; the keyboard stays in the list; Undo puts it back.
+    await rows.nth(4).focus();
+    await win.keyboard.press('Delete');
+    await expect(rows).toHaveCount(5);
+    await expect.poll(() => seen(rows.nth(4))).toBe(lineOf(itemOf(ENGLISH, 4)));
+    await expect(rows.nth(4)).toBeFocused();
+    const undo = win.getByTestId('undo-removal');
+    await expect(undo).toContainText('Removed “4 · Reading” from the Sabha flow');
+    await undo.getByRole('button').click();
+    await expect(rows).toHaveCount(6);
+    await expect.poll(() => seen(rows.nth(4))).toBe(lineOf(itemOf(ENGLISH, 3)));
+
+    // Remove the Now item with its trash (or its ⋯'s Remove): Now goes to the item before it, Next up to the one
+    // after it.
+    await rowAction(win, panel, 2, 'remove');
+    await expect(rows).toHaveCount(5);
+    await expectNowNext(panel, onPhone, nowOf(added), nextOf(edited));
+
+    // Add an item above the first from its right-click menu: numbered "0" to begin with; Now stays on its item.
+    await rows.nth(0).click({ button: 'right' });
+    await win.getByRole('menuitem', { name: 'Add item above…' }).click();
+    await expect(dialog.getByTestId('flow-item-no')).toHaveValue('0');
+    const above = ['0', 'Prelude', '', '', ''];
+    await fillItem(win, null, ['Prelude']);
+    await expect.poll(() => seen(rows.nth(0))).toBe(lineOf(above));
+    await expectNowNext(panel, onPhone, nowOf(added), nextOf(edited));
+
+    const kept = await keptItems(win);
+    expect(kept?.items).toEqual([
+      above,
+      itemOf(ENGLISH, 0),
+      added,
+      edited,
+      itemOf(ENGLISH, 3),
+      itemOf(ENGLISH, 4),
+    ]);
+    // The phone's read list is the same list (less the word its Now and Next up rows have above them).
+    await onPhone.getByTestId('remote-open-flow').click();
+    const sheet = phone.page.getByTestId('remote-flow-sheet');
+    await expect
+      .poll(async () =>
+        (await seenAll(sheet.getByTestId('remote-flow-row'))).map((l) =>
+          l.replace(/^(?:Now|Next up):?\s*/u, ''),
+        ),
+      )
+      .toEqual(kept?.items.map((i) => lineOf(i)));
+    // The PDF's page is as it was.
+    await panel.getByRole('tab', { name: 'PDF page' }).click();
+    await expect(panel.getByTestId('flow-file')).toHaveText(ENGLISH.fileName);
+    expect(await pageBytes(win)).toBe(pageBefore);
+    await phone.close();
+    await app.close();
+
+    // A restart: the list as changed, Now where it was.
+    const second = await relaunchApp(userData, NETWORK_ENV);
+    const again = await operatorPage(second.app);
+    await operatorReady(again);
+    expect(await keptItems(again)).toEqual(kept);
+    const panel2 = await openPanel(again);
+    await panel2.getByRole('tab', { name: 'Read list' }).click();
+    await expect.poll(() => rowsOf(panel2)).toEqual(kept?.items.map((i) => lineOf(i)));
+    await expect.poll(() => seen(panel2.getByTestId('flow-now'))).toBe(nowOf(added));
+
+    // Replace… with the same PDF: read afresh, the changes gone, Now none.
+    await chooseInPanel(second.app, panel2, english, ENGLISH.fileName);
+    await expect.poll(() => keptItems(again)).toEqual({ items: ENGLISH.items, edits: 0 });
+    await expect.poll(() => rowsOf(panel2)).toEqual(ENGLISH.items.map((i) => lineOf(i)));
+    await second.app.close();
+  } finally {
+    await phone.close().catch(() => undefined);
+  }
+});

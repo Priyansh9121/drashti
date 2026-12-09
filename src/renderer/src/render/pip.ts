@@ -262,6 +262,81 @@ export function samePipRun(a: PipRun, b: PipRun): boolean {
  */
 export const keptPipRun = (was: PipRun, now: PipRun): PipRun => (samePipRun(was, now) ? was : now);
 
+// ---- a swap waits for its new pictures (pip10, alpha.27, the owner's review item 3) -------------------------------
+
+/**
+ * The longest a screen holds a swap at its middle for its new pictures (ms). Measured on the dev Mac (pip10, 9 Dec
+ * 2026): a 4K video put in the main picture by a Swap had its first frame 1016 ms after the swap began, half a
+ * second after the 500 ms swap ended; a 1080p one 341 ms (the middle is at 250). Past this the swap goes on as before.
+ */
+export const PIP_HOLD_MS = 1500;
+
+/** Held this long before the middle: the box all but out, nothing changed places yet (ms). */
+const HOLD_EARLY = 0.5;
+
+/**
+ * A screen's hold of the box's swap (pip10): which swap (its `changed.at`); while it waits, the engine's time it stands
+ * at (`waits`: drawn there, still, frame after frame); how far this page's drawing of it runs behind the engine's time
+ * once it goes on (ms); and whether it is over (its pictures came, the longest hold passed, or the clock was set
+ * meanwhile: then it holds no more and keeps its lag to the swap's end, so nothing jumps).
+ */
+export interface PipHold {
+  at: number | null;
+  waits?: number;
+  lag: number;
+  done: boolean;
+}
+
+export const NO_PIP_HOLD: PipHold = { at: null, lag: 0, done: false };
+
+/**
+ * The time this page draws the box by: the engine's (`now`), less its hold of the box's last change (a swap held at
+ * its middle on this page runs that much later here). Any other run (the box coming in, going out, a later change)
+ * goes by the engine's time.
+ */
+export function pipTime(hold: PipHold, layer: PipLayer | null, now: number): number {
+  if (!layer?.changed) return now;
+  const { at } = layer.changed;
+  if (hold.at !== at || at < layer.shownAt) return now;
+  // Waiting, it stands where it waits; then it runs on that much later.
+  return hold.waits === undefined ? now - hold.lag : Math.min(now, hold.waits);
+}
+
+/**
+ * The hold after a frame at the engine's time `now` (pip10). Each Swap puts new pictures on the page (the box's own
+ * picture in the main picture's place, the background in the box; on the way back the box's own again: render/
+ * pip.ts pipPlaces), each a video loading and finding its place in its file, and they are shown from the swap's
+ * middle. One that has no picture by then dissolved in as black (PipMedia's ground): on a 4K swap the hall's main
+ * picture went black for half a second. Now the page holds the swap just before its middle, the box out and the main
+ * picture as it was, until its new pictures are drawn (`ready`, asked only then), at most PIP_HOLD_MS; then the
+ * swap's second half runs whole, that much later on this page. Only a swap waits: nothing new is drawn in a move.
+ */
+export function pipHoldNext(hold: PipHold, run: PipRun, now: number, ready: () => boolean): PipHold {
+  if (run.phase !== 'swap' || !run.layer) return hold;
+  const was: PipHold = hold.at === run.start ? hold : { at: run.start, lag: 0, done: false };
+  if (was.done) return was;
+  const point = run.start + run.length / 2 - HOLD_EARLY;
+  if (now < point) return was;
+  const late = Math.min(now - point, PIP_HOLD_MS);
+  if (was.waits === undefined) {
+    // At the point: its pictures already drawn, it goes on as the time has it; else it waits there.
+    if (ready()) return { at: run.start, lag: 0, done: true };
+    return late >= PIP_HOLD_MS
+      ? { at: run.start, lag: late, done: true }
+      : { at: run.start, waits: point, lag: 0, done: false };
+  }
+  // Waiting: its pictures drawn, or the longest hold passed, it goes on from where it waited, that much later.
+  if (ready() || late >= PIP_HOLD_MS) return { at: run.start, lag: late, done: true };
+  return was;
+}
+
+/**
+ * The clock held or set (a test, the warm-up, a node's offset) during a hold: drawn where the time now puts it, the
+ * engine's own, and held no more for that swap.
+ */
+export const pipHoldJumped = (hold: PipHold): PipHold =>
+  hold.at === null ? hold : { at: hold.at, lag: 0, done: true };
+
 /**
  * The box part-way: its opacity, how far it is from its place (canvas pixels), and its scale about its middle
  * (or about its top left, for a glide from another place and size).

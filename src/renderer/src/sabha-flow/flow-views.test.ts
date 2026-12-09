@@ -64,7 +64,9 @@ describe('the read list', () => {
     expect(html).toMatch(/<ol[^>]*aria-label="Sabha flow items"/u);
     expect(html.match(/<button[^>]*data-testid="flow-row"/gu)?.length).toBe(3);
     // The separators are hidden from a screen reader, which reads a comma between the cells instead.
-    expect(html).toContain('<span aria-hidden="true"> · </span>');
+    // Each dot holds to the word before it (a no-break space), so no wrapped line starts with it.
+    expect(html).toContain('<span aria-hidden="true">\u00a0· </span>');
+    expect(html).not.toContain('<span aria-hidden="true"> · </span>');
     expect(html).toContain('<span class="sr-only">, </span>');
   });
 

@@ -18,6 +18,7 @@ import {
 import {
   importAndGetIds,
   launchApp,
+  letTimePass,
   openSection,
   operatorPage,
   operatorReady,
@@ -146,16 +147,16 @@ for (const engine of ['webkit', 'chromium'] as Engine[])
         bar.getByRole('button', { name: `Clear ${layer}${on ? ' (on screen)' : ''}`, exact: true });
       const clearAll = bar.getByRole('button', { name: /^Clear all/u });
       // In the desktop's order, left to right (LayerBar.tsx), each with the key the window answers: the window's own
-      // bar (the phone's copy of it went with the phone rule). With nothing up a layer's clear is compact, its icon
-      // alone (alpha.24); lit, its words and key, below.
+      // bar (the phone's copy of it went with the phone rule). With nothing up a layer's clear is dimmed, its icon and
+      // words with no key (alpha.27, the owner's review of 8 Dec); lit, its words and key, below.
       await expect
         .poll(() => windowClearWords(win))
         .toEqual([
           'Clear all F1',
-          '',
-          '',
-          '',
-          '',
+          'Slide',
+          'Background',
+          'Audio',
+          'Messages',
           // Pro Mode's since alpha.27 (the owner's review of 8 Dec, items 11 and 12), their words read out below 1440 px.
           'Picture in Picture',
           'Lower Thirds',
@@ -200,7 +201,7 @@ for (const engine of ['webkit', 'chromium'] as Engine[])
           'Clear all F1',
           'Slide F2',
           'Background F3',
-          '',
+          'Audio',
           'Messages F6',
           'Picture in Picture',
           'Lower Thirds',
@@ -500,6 +501,24 @@ const SIZES = [
 ] as const;
 
 /**
+ * Each size below is a fresh browser, uncached, on the one loopback address: its pairing page and the remote page ask
+ * for about 115 page files. The server lets an address have 200 at once, refilling at 50 a second (network/server.ts,
+ * perAddress): the four sizes back to back ran it dry on a quick Windows VM (CI run 48234791214: the fourth page's
+ * script files answered 429, the page stayed blank and never Connected). As screenshots.spec.ts does, once a page's
+ * fonts are in, the next size waits until the allowance is whole again (200 / 50 a second = 4 s); no page is retried.
+ */
+async function allowanceRefilled(page: Page): Promise<void> {
+  await page.evaluate(async () => {
+    await document.fonts.ready;
+  });
+  await letTimePass(
+    page,
+    4_000,
+    'the loopback address’s page-request allowance refills before another phone',
+  );
+}
+
+/**
  * The places each layout has that the phone rule leaves (alpha.23, QA23-PHONE-1: the Show tab and, in Pro Mode, the
  * playlist; the library, Media and More went with the rule, the phone's page the UI builder's).
  */
@@ -593,8 +612,15 @@ for (const engine of ['webkit', 'chromium'] as Engine[])
         });
         const page = await context.newPage();
         const at = `${size.name} (${String(size.width)} × ${String(size.height)}, ${engine})`;
+        // A page file the allowance refused, named at once rather than a blank page's wait for Connected.
+        const refused: string[] = [];
+        page.on('response', (response) => {
+          const path = new URL(response.url()).pathname;
+          if (response.status() === 429 && !path.startsWith('/api/')) refused.push(path);
+        });
         try {
           await pairByQr(page, base, await pairingCode(win, 'remote', `Placeholder ${size.name}`), '/remote');
+          expect(refused, `page files answered 429 on ${at}`).toEqual([]);
           await expect(page.getByTestId('connection')).toHaveText('Connected');
           await expect(page.getByTestId('remote')).toHaveAttribute('data-layout', size.layout);
           // Everything up on the screens is refused to a phone in words, nothing changed (alpha.23, QA23-PHONE-1): the
@@ -638,6 +664,8 @@ for (const engine of ['webkit', 'chromium'] as Engine[])
             'mobile-web-app-capable': 'yes',
             'apple-mobile-web-app-title': 'Drashti remote',
           });
+          if (size !== SIZES[SIZES.length - 1]) await allowanceRefilled(page);
+          expect(refused, `page files answered 429 on ${at}`).toEqual([]);
         } finally {
           await context.close();
         }

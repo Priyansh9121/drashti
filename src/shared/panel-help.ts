@@ -87,7 +87,7 @@ export const PANEL_HELP = {
     chapter: 'phones',
     feature: 'The chat',
     doc: 'operator',
-    text: 'One group chat for this computer and the phones paired with it on the mandir’s Wi-Fi, kept for today only and never on the screens or the stream. Type in the box and press Send to write as Operator; while it is closed, a mark above the tool buttons shows how many new messages came in. For more people, show the Chat QR code in Phones; Clear chat empties it for everyone, and Remove… beside a person cuts their phone off.',
+    text: 'One group chat for this computer and the phones paired with it on the mandir’s Wi-Fi, showing today’s messages only and never on the screens or the stream. Type in the box and press Send to write as Operator; while it is closed, a mark above the tool buttons shows how many new messages came in. For more people, show the Chat QR code in Phones; the bin beside a message’s time deletes it for everyone, Clear chat empties it, Remove… beside a person cuts their phone off, and Chat logs opens the folder where every message is kept.',
     guide: '**Chat.** In **Chat**',
   },
   timers: {
@@ -111,7 +111,7 @@ export const PANEL_HELP = {
     chapter: 'playlists',
     feature: 'Sabha flow',
     doc: 'operator',
-    text: 'The sabha’s running order, from a PDF, for this window and a paired phone only: it never goes on the screens. Choose PDF… reads its numbered items in its own language, English, Gujarati or Hindi; click a row, or press Next, to mark Now, and Next up shows the item after it. A scanned PDF, or one whose letters come out wrong, says so and shows only its page.',
+    text: 'The sabha’s running order, from a PDF, for this window and a paired phone only: it never goes on the screens. Choose PDF… reads its numbered items in its own language, English, Gujarati or Hindi; click a row, or press Next, to mark Now, and Next up shows the item after it; in Pro Mode a row’s pencil, + and trash (its ⋯ in a narrow column) edit, add and remove items, each with Undo, never the PDF. A scanned PDF, or one whose letters come out wrong, says so and shows only its page.',
     guide: '**Sabha flow.** At the top of the left column',
   },
   playlist: {
@@ -127,7 +127,7 @@ export const PANEL_HELP = {
     chapter: 'live',
     feature: 'Clear all and the clear buttons',
     doc: 'operator',
-    text: 'Clear all, the layers’ clear buttons in the order of their keys, the Wallpaper and Black-out, each with its key; a clear with nothing of its own up shows its icon alone (left to right Slide, Background, Audio and Messages), its name and key when the mouse rests on it, so what is on the screens shows at a glance. Each changes the hall’s screens at once: the Wallpaper puts the chosen wallpaper up instead of the picture, and Put it back, straight after Clear all, brings back what it took off. One thing at a time: a slide, picture or video put up takes the Wallpaper and Black-out off, and either going on takes the other and a video off.',
+    text: 'Clear all, the layers’ clear buttons in the order of their keys, the Wallpaper and Black-out, each with its key; a clear with nothing of its own up shows its icon and its word, dimmed (left to right Slide, Background, Audio and Messages), its key when the mouse rests on it, so the lit ones show at a glance what is on the screens. Each changes the hall’s screens at once: the Wallpaper puts the chosen wallpaper up instead of the picture, and Put it back, straight after Clear all, brings back what it took off. One thing at a time: a slide, picture or video put up takes the Wallpaper and Black-out off, and either going on takes the other and a video off.',
     guide: '**Covering and clearing:**',
   },
   nextback: {
@@ -184,7 +184,7 @@ export const PANEL_HELP = {
     chapter: 'tools',
     feature: 'Picture in Picture',
     doc: 'operator',
-    text: 'Something small in a corner of the hall’s screens while the main picture carries on: the slides, a video input, or a picture or video. Press Picture in Picture…, choose what goes in the box, where it sits and its size, then press Show in the box. While a box is up, this section says On, and Take off Picture in Picture is its first line (in the dialog too, and under LIVE): only the box comes off.',
+    text: 'Something small in a corner of the hall’s screens while the main picture carries on: a camera, a picture or video, or the slides. Choose what to show small and press Show on the screens; nothing reaches the hall before that, and then a corner or a size moves it at once. While a box is up, On the screens now heads this panel with Swap big and small and Take off, which takes only the box off.',
     guide: 'Open the **Picture in Picture** tool',
   },
   qrcode: {

@@ -124,8 +124,9 @@ async function sweepNextBackFit(win: Page) {
           `${button.id}'s words and chevron centred at column ${String(width)}`,
         ).toBeLessThanOrEqual(1);
       }
-      expect(back.rect.x + back.rect.width).toBeLessThanOrEqual(next.rect.x);
-      expect(next.rect.x + next.rect.width).toBeLessThanOrEqual(fit.picture.x);
+      // Back, the next picture, Next (alpha.27, the owner's review of 8 Dec, item 2: the pair centred under LIVE).
+      expect(back.rect.x + back.rect.width).toBeLessThanOrEqual(fit.picture.x);
+      expect(fit.picture.x + fit.picture.width).toBeLessThanOrEqual(next.rect.x);
       if (width >= 380) expect(next.keyShown, 'both keys at the default width and wider').toBe(true);
       records.push({ width, ...fit });
     }

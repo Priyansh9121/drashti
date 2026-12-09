@@ -412,12 +412,16 @@ test('rail keys keep Space as real Next and a running timer survives body switch
  * wherever the drawer would be shorter than the messages, LIVE stops standing and the whole column scrolls
  * (live-stand.ts, wholeNeeds), and the operator's newest message is in sight, as chat-safety.spec.ts checks. The two
  * sizes are short windows where the room under LIVE holds the messages but the drawer does not: CI Windows' unsized
- * 1008 × 681, and 1280 × 720. The operator may send five messages at once (CHAT_RATE's burst), so each is long enough
- * to wrap, and five more than fill the box.
+ * 1008 × 681, and 1280 × 690. 1280 × 720 was the second until alpha.27, when LIVE's levels came 6 px closer and the
+ * drawer's status line went from 50 px to 24 (the owner's review of 8 Dec, item 1): there the drawer now holds the
+ * messages with 3 px to spare, and LIVE stands. 1280 × 690 has 18 px either way (measured on a Mac at b87cc4a79: the
+ * room 225 px for the messages' 207, the drawer 18 px short of them). The messages' box is one height, however many
+ * messages it holds (ChatSection.tsx), so it is the window's height that decides, not their number. The operator may
+ * send five messages at once (CHAT_RATE's burst), so each is long enough to wrap, and five more than fill the box.
  */
 for (const size of [
   { width: 1008, height: 681 },
-  { width: 1280, height: 720 },
+  { width: 1280, height: 690 },
 ] as const)
   test(`Chat chosen in the rail at ${String(size.width)} × ${String(size.height)} in Pro Mode: the whole column scrolls, the newest own message in sight`, async () => {
     const { app } = await launchApp();

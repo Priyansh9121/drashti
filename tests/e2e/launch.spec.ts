@@ -2,7 +2,9 @@ import { expect, test } from '@playwright/test';
 import { launchApp, operatorPage, type PageGlobals } from './helpers';
 
 test('opens a sandboxed, context-isolated operator window', async () => {
-  const { app } = await launchApp();
+  // As an installed Drashti opens: without the e2e tests' held clock for Put it back (helpers.ts), which every other
+  // spec keeps because the offer's end also ends what Put it back and the library sweep can bring back.
+  const { app } = await launchApp({ DRASHTI_TEST_PUT_BACK: '0' });
   const win = await operatorPage(app);
   await expect(win).toHaveTitle('Drashti');
   await expect(win.getByTestId('app-info')).toContainText('Electron');

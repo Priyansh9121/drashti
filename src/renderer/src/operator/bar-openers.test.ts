@@ -22,6 +22,17 @@ const opening = (markup: string, testId: string): string => {
   return tag;
 };
 
+/** What is inside the button with this test id, as markup (up to its closing tag). */
+const inside = (markup: string, testId: string): string => {
+  const start = markup.indexOf(opening(markup, testId));
+  return markup.slice(start, markup.indexOf('</button>', start));
+};
+/** Its words as read and copied: the text inside it, tags taken out. */
+const textOf = (markup: string): string => markup.replace(/<[^>]*>/gu, '');
+/** Each line its words take below 1440 px (OpenerLook: a span shown as a block there), as written. */
+const linesOf = (markup: string): string[] =>
+  [...markup.matchAll(/<span class="max-\[1440px\]:block">([^<]*)<\/span>/gu)].map((m) => m[1] ?? '');
+
 describe('Picture in Picture and Lower Thirds in the bar along the bottom', () => {
   it('Pro Mode has both, after the clears and before the covers; Simple Mode has neither', () => {
     const pro = bar();
@@ -57,24 +68,53 @@ describe('Picture in Picture and Lower Thirds in the bar along the bottom', () =
     expect(opening(off, 'bar-pip')).toContain('data-lit="true"');
     expect(opening(off, 'bar-pip')).toContain('aria-label="Take off Picture in Picture"');
     // Its words keep the name's start, so a voice command naming what is seen still finds it (WCAG 2.5.3).
-    expect(off).toContain('>Take off</span>');
-    expect(pip(false)).toContain('>Picture in Picture</span>');
+    expect(textOf(inside(off, 'bar-pip'))).toBe('Take off');
+    expect(textOf(inside(pip(false), 'bar-pip'))).toBe('Picture in Picture');
   });
 
-  it('its room holds both looks unseen, so going up or coming off moves nothing beside it; each is a 32 px icon below 1440 px', () => {
+  it('its room holds both looks unseen, so going up or coming off moves nothing beside it', () => {
     for (const takeOff of [false, true]) {
       const markup = pip(takeOff);
       const room = /<span[^>]*data-bar-room="pip"[^>]*>([\s\S]*?)<button/u.exec(markup)?.[1] ?? '';
-      expect(room).toContain('Picture in Picture');
-      expect(room).toContain('Take off');
+      expect(textOf(room)).toBe('Picture in PictureTake off');
       expect(room.match(/aria-hidden="true" class="[^"]*invisible/gu)).toHaveLength(2);
+      // Take off's held look keeps room for its dot, as the lit button does, at every width (its words beside it):
+      // below 1440 px by a width's rule too, as the opener's own px-1 there would win over a plain pr.
+      expect(room).toMatch(/aria-hidden="true" class="[^"]*invisible[^"]* pr-3\.5 max-\[1440px\]:pr-3"/u);
     }
+    const lit = opening(pip(true), 'bar-pip');
+    expect(lit).toMatch(/class="[^"]* pr-3\.5 max-\[1440px\]:pr-3[" ]/u);
+    expect(lit).not.toContain('min-[1440px]:pr-3.5');
+  });
+
+  it('each shows its words at every width (alpha.27, the owner: "full name rather than just symbols"): two lines in small type and no icon below 1440 px, its icon and one line from 1440 px', () => {
     const markup = bar();
-    for (const id of ['bar-pip', 'bar-lower-thirds']) {
+    for (const [id, lines] of [
+      ['bar-pip', ['Picture in', ' Picture']],
+      ['bar-lower-thirds', ['Lower', ' Thirds']],
+    ] as const) {
       const tag = opening(markup, id);
+      const own = inside(markup, id);
+      // The bar's 32 px tall, no longer a 32 px square with its words for screen readers only.
       expect(tag, id).toContain('h-8');
-      expect(tag, id).toContain('max-[1440px]:w-8');
-      expect(tag, id).toContain('max-[1440px]:px-0');
+      expect(tag, id).not.toContain('w-8');
+      expect(tag, id).toContain('max-[1440px]:px-1');
+      expect(own, id).not.toContain('sr-only');
+      // Its words in sight at every width: small type, a line each, below 1440 px; read and copied as one line.
+      expect(own, id).toMatch(/<span class="[^"]*max-\[1440px\]:text-xs[^"]*max-\[1440px\]:leading-3\.5/u);
+      expect(linesOf(own), id).toEqual(lines);
+      expect(textOf(own), id).toBe(lines.join(''));
+      // Its icon from 1440 px only.
+      expect(own, id).toMatch(/<svg[^>]*class="[^"]*max-\[1440px\]:hidden/u);
+    }
+    expect(linesOf(inside(pip(true), 'bar-pip'))).toEqual(['Take off']);
+  });
+
+  it("the bar keeps 6 px at each end (px-1.5, alpha.27: room for the openers' words from 1008 px, Help on)", () => {
+    for (const simple of [false, true]) {
+      const section = /<section[^>]*aria-label="Show controls"[^>]*>/u.exec(bar(simple))?.[0] ?? '';
+      expect(section).toContain(' px-1.5 ');
+      expect(section).not.toContain('px-3');
     }
   });
 });

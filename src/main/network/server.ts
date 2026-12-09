@@ -300,10 +300,13 @@ const ROUTES: Route[] = [
   ...phoneRoutes(route),
   // Sabha flow (alpha.23): the operator's current flow and its Now, and a page as a PNG, read only.
   ...flowRoutes(route),
-  // The chat (alpha.23, shared/chat.ts): read, a name given, a message written; the main process checks the rest.
+  // The chat (alpha.23, shared/chat.ts): read, a name given, a message written or deleted; the main process checks the
+  // rest.
   route('GET', CHAT_API.read, 'chat', (q) => (q['after'] === undefined ? {} : { after: q['after'] })),
   route('POST', CHAT_API.name, 'chat.name', (b) => b),
   route('POST', CHAT_API.send, 'chat.send', (b) => b),
+  // A phone's own message deleted for everyone (alpha.27): Main checks it is the phone's own.
+  route('POST', CHAT_API.delete, 'chat.delete', (_b, p) => ({ id: p['id'] })),
   // Session 54: playlists shared with phones, and files a phone adds (upload-routes.ts).
   ...UPLOAD_ROUTES.map((r) => route(r.method, r.path, r.op, r.args, r.param)),
 ];

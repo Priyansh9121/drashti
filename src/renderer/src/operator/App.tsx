@@ -1,4 +1,4 @@
-import { openToolWindow } from './tool-windows';
+import { closeToolWindowsAsPracticeBegins, openToolWindow } from './tool-windows';
 import { ChatPopup } from '../chat/ChatPop';
 import { EditVideoDialog } from '../library/EditVideoDialog';
 import { CombineVideosDialog } from '../library/CombineVideosDialog';
@@ -96,7 +96,7 @@ import {
   MidiSection,
   OscSection,
   openTool,
-  PictureInPictureSection,
+  PipPanelSection,
   QrCodeSection,
   VideoInputsSection,
 } from './SetupTools';
@@ -322,6 +322,8 @@ function ProApp({ info }: { info: AppInfo | null }) {
   );
   // A Lower Thirds studio open already closes as the practice show begins (rc4 review 9): it works the hall.
   useEffect(() => closeStudioAsPracticeBegins(), []);
+  // So do the Messages and Timers windows (review 10): popped out, they work the hall too.
+  useEffect(() => closeToolWindowsAsPracticeBegins(), []);
   // Pin to the quick bar (Session 55, Part 8) in the one right-click menu, while Pro Mode's window is up.
   useEffect(() => addFileMenuItems(quickMenuItems), []);
   // Print words… and Save words as PDF… (a singers' sheet, alpha.22) on a library presentation, Pro Mode's only.
@@ -475,8 +477,10 @@ function ProApp({ info }: { info: AppInfo | null }) {
                   <MarkerJumps />
                   {/* The chosen video input on the audience in one press (Session 55). */}
                   <InputOnAudience />
-                  {/* The sound's Audio and Video levels and mutes (X33), the block's last, seen with Audio folded too. */}
-                  <div className="mt-3 border-t border-line">
+                  {/* The sound's Audio and Video levels and mutes (X33), the block's last, seen with Audio folded too. 6 px
+                  over its line (alpha.27, the owner's review of 8 Dec, item 1: the gap over the levels; it was 12 px, and
+                  in Depth, where the line is not drawn, 21 px of nothing between Oops and Audio). */}
+                  <div className="mt-1.5 border-t border-line">
                     <SoundLevels />
                   </div>
                 </>
@@ -502,7 +506,7 @@ function ProApp({ info }: { info: AppInfo | null }) {
                       case 'video-inputs':
                         return <VideoInputsSection />;
                       case 'picture-in-picture':
-                        return <PictureInPictureSection />;
+                        return <PipPanelSection />;
                       case 'qr-code':
                         return <QrCodeSection />;
                       case 'midi':

@@ -34,7 +34,8 @@ const TOOLS: readonly { testId: string; name: string; dialog: string; section: L
     dialog: 'video-input-dialog',
     section: 'video-inputs',
   },
-  { testId: 'pip-open', name: 'Picture in Picture…', dialog: 'pip-dialog', section: 'picture-in-picture' },
+  // Picture in Picture's panel (alpha.27, pipux10): its dialog is the panel's More choices….
+  { testId: 'pip-open', name: 'More choices…', dialog: 'pip-dialog', section: 'picture-in-picture' },
   { testId: 'qr-code-open', name: 'QR code…', dialog: 'qr-dialog', section: 'qr-code' },
 ];
 
@@ -165,7 +166,6 @@ test('the setup tools in their own sections under LIVE and a Tools menu: Add a V
   ]);
   for (const [item, dialog] of [
     ['tools-add-video-input', 'video-input-dialog'],
-    ['tools-picture-in-picture', 'pip-dialog'],
     ['tools-qr-code', 'qr-dialog'],
     ['tools-midi', 'midi-dialog'],
     ['tools-osc', 'osc-dialog'],
@@ -173,6 +173,10 @@ test('the setup tools in their own sections under LIVE and a Tools menu: Add a V
     await chooseMenuItem(app, item);
     await opensAndShuts(win, dialog);
   }
+  // Picture in Picture opens its panel beside LIVE, no dialog (alpha.27, pipux10: the lead's answer 3).
+  await chooseMenuItem(app, 'tools-picture-in-picture');
+  await expect(live.getByTestId('pip-panel')).toBeVisible();
+  await expect(win.getByTestId('pip-dialog')).toHaveCount(0);
   await chooseMenuItem(app, 'tools-lower-thirds-studio');
   const isStudio = (p: Page) => p.url().includes('lower-thirds.html');
   const studio = await windowShowing(app, isStudio, 'the Lower Thirds studio');

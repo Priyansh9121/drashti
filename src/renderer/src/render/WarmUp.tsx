@@ -1,6 +1,7 @@
 import {
   Fragment,
   type ReactNode,
+  type RefObject,
   useCallback,
   useEffect,
   useLayoutEffect,
@@ -30,6 +31,7 @@ import {
 } from '../../../shared/lower-third-styles';
 import { DEFAULT_LOWER_THIRD_LOOK } from '../../../shared/lower-thirds';
 import {
+  makeStructurePicture,
   paintStructuralWarmUp,
   StructuralWarmUp,
   structuralWarmSlot,
@@ -1044,6 +1046,111 @@ export function handOverWarmUp({
 // eslint-disable-next-line no-restricted-properties -- a length of time for the log, never a time anything is drawn at
 const lengthClock = (): number => performance.now();
 
+/** The existing native LIVE portal, under the same phase gate and parent. */
+export function NativeWarmUpLayer({
+  page,
+  phase,
+  uiParent,
+  canvas,
+  chipless,
+  structurePicture,
+  uiDrawing,
+  uiPainted,
+  uiStructure,
+}: {
+  page: WarmPage;
+  phase: 'pictures' | 'before' | 'during' | 'settle';
+  uiParent: HTMLElement | null;
+  canvas: Size;
+  chipless: boolean;
+  structurePicture: string;
+  uiDrawing: RefObject<HTMLDivElement | null>;
+  uiPainted: RefObject<HTMLDivElement | null>;
+  uiStructure: RefObject<HTMLDivElement | null>;
+}) {
+  return (
+    page === 'live' &&
+    uiParent &&
+    (phase === 'before' || phase === 'during') &&
+    createPortal(
+      <Fragment key={`${String(canvas.width)}x${String(canvas.height)}`}>
+        <div
+          ref={uiDrawing}
+          data-warm-ui-drawing=""
+          aria-hidden="true"
+          inert
+          style={{ position: 'absolute', inset: 0, overflow: 'hidden', zIndex: 0, pointerEvents: 'none' }}
+        />
+        {/* The painted wide copy's own: no clip of its own, under the LIVE box's rounded clip alone (a24-coverpipe). */}
+        <div
+          ref={uiPainted}
+          data-warm-ui-drawing="painted"
+          aria-hidden="true"
+          inert
+          style={{ position: 'absolute', inset: 0, zIndex: 0, pointerEvents: 'none' }}
+        />
+        <StructuralWarmUp rootRef={uiStructure} chipless={chipless} picture={structurePicture} />
+      </Fragment>,
+      uiParent,
+    )
+  );
+}
+
+/** The existing two before frames, marking the same ref before entering during. */
+export function startWarmUpBeforeFrames({
+  drewFrame,
+  ...frames
+}: {
+  drewFrame: RefObject<boolean>;
+  live: () => boolean;
+  keep: (request: number) => void;
+  ready: () => void;
+  frame?: (tick: FrameRequestCallback) => number;
+}): void {
+  drawBeforeFrames({
+    count: BEFORE_FRAMES,
+    each: () => {
+      drewFrame.current = true;
+    },
+    ...frames,
+  });
+}
+
+/** The existing visibility/cap watch, including its cut-short cleanup. */
+export function watchWarmUpEnd({
+  finish,
+  mark,
+  began,
+  finished,
+  ended,
+}: {
+  finish: (how: WarmUpEnd) => void;
+  mark: string;
+  began: RefObject<number>;
+  finished: RefObject<boolean>;
+  ended: RefObject<((how: WarmUpEnd, ms: number) => void) | undefined>;
+}): () => void {
+  const unseen = () => {
+    if (document.visibilityState === 'hidden') finish('unseen');
+  };
+  unseen();
+  document.addEventListener('visibilitychange', unseen);
+  // eslint-disable-next-line no-restricted-syntax -- the warm-up's cap (a window that draws no frames): never a frame of the show
+  const cap = setTimeout(() => {
+    finish('cap');
+  }, CAP_MS);
+  // When it began (set once, as it was made), for how long it ran if it is cut short.
+  const from = began.current;
+  return () => {
+    document.removeEventListener('visibilitychange', unseen);
+    clearTimeout(cap);
+    if (!finished.current) {
+      performance.mark(`${mark}-cut`);
+      ended.current?.('cut', lengthClock() - from);
+    }
+  };
+}
+
 /**
  * Draws the warm-up for a few frames, then calls `onDone` (never, when `hold`: a test looks at it); at once when one
  * of its scenes fails as it draws (Session 57). The parent shows the show once it is done; nothing of the show is
@@ -1130,25 +1237,7 @@ export function WarmUp({
     if (stop) finish('cut');
   }, [stop, finish]);
   useEffect(() => {
-    const unseen = () => {
-      if (document.visibilityState === 'hidden') finish('unseen');
-    };
-    unseen();
-    document.addEventListener('visibilitychange', unseen);
-    // eslint-disable-next-line no-restricted-syntax -- the warm-up's cap (a window that draws no frames): never a frame of the show
-    const cap = setTimeout(() => {
-      finish('cap');
-    }, CAP_MS);
-    // When it began (set once, as it was made), for how long it ran if it is cut short.
-    const from = began.current;
-    return () => {
-      document.removeEventListener('visibilitychange', unseen);
-      clearTimeout(cap);
-      if (!finished.current) {
-        performance.mark(`${mark}-cut`);
-        ended.current?.('cut', lengthClock() - from);
-      }
-    };
+    return watchWarmUpEnd({ finish, mark, began, finished, ended });
   }, [finish, mark]);
   const [tree, setTree] = useState<ShadowRoot | null>(null);
   const canvasHost = useRef<HTMLDivElement | null>(null);
@@ -1182,6 +1271,9 @@ export function WarmUp({
     }),
     [],
   );
+  // The LIVE structural warm-up's picture, made here before the warm-up is marked, never read back inside it (alpha.27
+  // warmread): a canvas read back there waits for every GPU job queued before it. Not decoded first: drawn as before.
+  const structurePicture = useMemo(() => (page === 'live' ? makeStructurePicture() : ''), [page]);
   // The placeholder pictures decoded first, so every frame below draws them.
   useEffect(() => {
     let live = true;
@@ -1275,11 +1367,8 @@ export function WarmUp({
       settleCap = setTimeout(end, SETTLE_MS);
       void framesOnTime({ maxMs: SETTLE_MS, each, live, keep }).then(end);
     } else if (step.phase === 'before') {
-      drawBeforeFrames({
-        count: BEFORE_FRAMES,
-        each: () => {
-          drewFrame.current = true;
-        },
+      startWarmUpBeforeFrames({
+        drewFrame,
         live: warming,
         keep,
         ready: () => {
@@ -1488,30 +1577,17 @@ export function WarmUp({
           pointerEvents: 'none',
         }}
       />
-      {page === 'live' &&
-        uiParent &&
-        step.phase === 'during' &&
-        createPortal(
-          <Fragment key={`${String(canvas.width)}x${String(canvas.height)}`}>
-            <div
-              ref={uiDrawing}
-              data-warm-ui-drawing=""
-              aria-hidden="true"
-              inert
-              style={{ position: 'absolute', inset: 0, overflow: 'hidden', zIndex: 0, pointerEvents: 'none' }}
-            />
-            {/* The painted wide copy's own: no clip of its own, under the LIVE box's rounded clip alone (a24-coverpipe). */}
-            <div
-              ref={uiPainted}
-              data-warm-ui-drawing="painted"
-              aria-hidden="true"
-              inert
-              style={{ position: 'absolute', inset: 0, zIndex: 0, pointerEvents: 'none' }}
-            />
-            <StructuralWarmUp rootRef={uiStructure} chipless={chipless} />
-          </Fragment>,
-          uiParent,
-        )}
+      <NativeWarmUpLayer
+        page={page}
+        phase={step.phase}
+        uiParent={uiParent}
+        canvas={canvas}
+        chipless={chipless}
+        structurePicture={structurePicture}
+        uiDrawing={uiDrawing}
+        uiPainted={uiPainted}
+        uiStructure={uiStructure}
+      />
     </>
   );
 }

@@ -6,11 +6,16 @@ import type { PicturesResult } from '../../shared/pictures';
 import {
   nowWithin,
   SABHA_FLOW_LIMITS,
+  sabhaFlowEditSchema,
   sabhaFlowReadingSchema,
   sabhaFlowSchema,
+  sameItem,
   UNREADABLE_READING,
   type SabhaFlow,
   type SabhaFlowChoice,
+  type SabhaFlowEdit,
+  type SabhaFlowEditResult,
+  type SabhaFlowItem,
   type SabhaFlowNowResult,
   type SabhaFlowSnapshot,
 } from '../../shared/sabha-flow';
@@ -26,6 +31,10 @@ import { cutText } from '../../shared/text';
  * each whole (review S6); Remove, or another PDF chosen, stops a drawing still under way (S7). Replace makes a new
  * flow (a new id, Now back to none) and removes the old one's folder; Remove leaves nothing. Nothing is logged of the
  * file's name or its words.
+ *
+ * The list is the operator's to change (alpha.27, flowedit10): an item edited, removed or added (edit), kept in the
+ * record as the list now stands (`flow.items`, `flow.edits` counting the changes), whole like every other change and in
+ * the same turns; Now stays on its item. The PDF's copy and its pages never change; Replace reads the new PDF afresh.
  */
 
 export interface SabhaFlowStoreDeps {
@@ -93,13 +102,50 @@ const TOO_BIG = `That PDF is too big for a Sabha flow (over ${String(SABHA_FLOW_
 const STALE = 'The Sabha flow has been replaced since: Now was not moved.';
 const REMOVED = 'The Sabha flow has been removed since: Now was not moved.';
 const NO_ITEM = 'There is no such item in the Sabha flow.';
+const EDIT_STALE = 'The Sabha flow has been replaced since: its list was not changed.';
+const EDIT_REMOVED = 'The Sabha flow has been removed since: its list was not changed.';
+const EDIT_MOVED = 'The Sabha flow’s list has changed since: nothing was changed. Try again.';
+const EDIT_NOT_LIST = 'This Sabha flow has no read list to change: its page is shown instead.';
+const EDIT_BAD = 'That item can’t be kept: give it a number, and keep each part shorter.';
+const EDIT_FULL = `The Sabha flow holds at most ${String(SABHA_FLOW_LIMITS.maxItems)} items.`;
+const EDIT_NOT_KEPT = 'Drashti couldn’t keep that change to the Sabha flow: check there is room on the disk.';
 const CANCELLED = 'Cancelled.';
+
+/**
+ * The list and Now after a change, or why it cannot be made (the list changed since the window showed it, or full).
+ * Now stays on its item (SabhaFlowStore.edit).
+ */
+export function editItems(
+  items: readonly SabhaFlowItem[],
+  now: number | null,
+  edit: SabhaFlowEdit,
+): { items: SabhaFlowItem[]; now: number | null } | string {
+  const list = [...items];
+  if (edit.kind === 'add') {
+    if (edit.at > list.length) return EDIT_MOVED;
+    if (list.length >= SABHA_FLOW_LIMITS.maxItems) return EDIT_FULL;
+    list.splice(edit.at, 0, edit.item);
+    // Undo putting back the Now item: Now goes back to it, only if it is still where the removal left it.
+    if (edit.now === true && now === (edit.at > 0 ? edit.at - 1 : null)) return { items: list, now: edit.at };
+    return { items: list, now: now !== null && edit.at <= now ? now + 1 : now };
+  }
+  const at = list[edit.at];
+  if (at === undefined || !sameItem(at, edit.was)) return EDIT_MOVED;
+  if (edit.kind === 'edit') {
+    list[edit.at] = edit.item;
+    return { items: list, now };
+  }
+  list.splice(edit.at, 1);
+  if (now === null || edit.at > now) return { items: list, now };
+  // Before Now: Now moves up with its item. Now itself: the item before it (none before it: not started).
+  return { items: list, now: now > 0 ? now - 1 : null };
+}
 
 export class SabhaFlowStore {
   private current: Current | null = null;
   /** The choice under way (its drawing), stopped by Remove or by another choice. */
   private choosing: AbortController | null = null;
-  /** A choice's keeping, Now and Remove: one after another, each whole. */
+  /** A choice's keeping, Now, a change to the list and Remove: one after another, each whole. */
   private queue: Promise<unknown> = Promise.resolve();
 
   constructor(private readonly deps: SabhaFlowStoreDeps) {}
@@ -284,6 +330,42 @@ export class SabhaFlowStore {
     });
   }
 
+  /**
+   * A change to the list (flow:edit): an item edited, removed or added, refused for a flow that is no longer current or
+   * a list that has changed since the window showed it. Now stays on its item: an item added before it or removed
+   * before it moves it with its item; the Now item removed, Now goes to the item before it (none: not started), so
+   * Next up is the item after the one removed. Kept whole: a change that cannot be kept changes nothing.
+   */
+  edit(flowId: unknown, edit: unknown): Promise<SabhaFlowEditResult> {
+    return this.inTurn(async (): Promise<SabhaFlowEditResult> => {
+      const c = this.current;
+      if (!c) return { ok: false, message: EDIT_REMOVED };
+      if (typeof flowId !== 'string' || flowId !== c.flow.id) return { ok: false, message: EDIT_STALE };
+      if (c.flow.status !== 'read') return { ok: false, message: EDIT_NOT_LIST };
+      const parsed = sabhaFlowEditSchema.safeParse(edit);
+      if (!parsed.success) return { ok: false, message: EDIT_BAD };
+      const changed = editItems(c.flow.items, c.now, parsed.data);
+      if (typeof changed === 'string') return { ok: false, message: changed };
+      const flow: SabhaFlow = { ...c.flow, items: changed.items, edits: (c.flow.edits ?? 0) + 1 };
+      const checked = sabhaFlowSchema.safeParse(flow);
+      if (!checked.success) return { ok: false, message: EDIT_BAD };
+      const next: Current = { ...c, flow: checked.data, now: changed.now };
+      try {
+        await this.write(next);
+      } catch {
+        // Nothing changed: the list and Now stay as the record has them.
+        return { ok: false, message: EDIT_NOT_KEPT };
+      }
+      this.current = next;
+      this.deps.log(
+        `Sabha flow: an item was ${parsed.data.kind === 'edit' ? 'edited' : parsed.data.kind === 'remove' ? 'removed' : 'added'} (${String(next.flow.items.length)} item(s))`,
+      );
+      const snapshot = this.snapshot();
+      this.deps.changed(snapshot);
+      return { ok: true, snapshot };
+    });
+  }
+
   /** A page of the current flow (from 0) as its PNG, or null. */
   async page(flowId: unknown, page: unknown): Promise<Uint8Array | null> {
     const file = this.pageFile(flowId, page);
@@ -316,9 +398,16 @@ export class SabhaFlowStore {
     const record = { version: 1, flow: current.flow, now: current.now, pages: current.pages };
     const temp = join(this.deps.dir, `${RECORD}.${randomUUID()}.tmp`);
     // On the disk before the move: a power cut leaves the old file or the whole new one (pairsafe27 S5b).
-    await writeFile(temp, JSON.stringify(record), { flush: true });
-    await this.deps.whileWriting?.();
-    await rename(temp, join(this.deps.dir, RECORD));
+    try {
+      await writeFile(temp, JSON.stringify(record), { flush: true });
+      await this.deps.whileWriting?.();
+      await rename(temp, join(this.deps.dir, RECORD));
+    } catch (error) {
+      // Not kept: its part-written file goes at once (flowedit10 security review), not at the next start, choice or
+      // Remove; the record on disk is the old one, whole.
+      await rm(temp, { force: true }).catch(() => undefined);
+      throw error;
+    }
   }
 
   /** Everything in the folder but the kept flow and its record (what a stopped choice or an old flow left). */

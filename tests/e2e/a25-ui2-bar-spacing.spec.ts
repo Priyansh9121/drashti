@@ -12,6 +12,14 @@ import { launchApp, OWN_APPEARANCE, operatorPage, operatorReady } from './helper
 // they never enter the engine, audio player, audience, stage, phone or stream. No media or sound is played.
 // Four layer clears: the ticker (F7) went after alpha.25 (s60-gate1), as in bottom-bar.spec.ts.
 const LAYERS = ['slide', 'background', 'audio', 'messages'] as const;
+/** Each clear's word, shown beside its icon while its layer is empty (alpha.27, the owner: "full name rather than just
+ * symbols"; alpha.24-rc5 showed the icon alone in a 32 px frame). */
+const WORDS: Record<string, string> = {
+  slide: 'Slide',
+  background: 'Background',
+  audio: 'Audio',
+  messages: 'Messages',
+};
 const WIDTHS = [1008, 1024, 1280, 1410] as const;
 const HEIGHTS = [645, 720, 900] as const;
 // Follow draws Depth in Black on a dark computer and in White on a light one (depth-dark, depth-light). The named
@@ -129,9 +137,9 @@ const layout = (win: Page) =>
         room: box(room),
         lit: button.hasAttribute('data-lit'),
         disabled: button.disabled || button.getAttribute('aria-disabled') === 'true',
-        compact:
+        dimmed:
           layer && !button.hasAttribute('data-lit')
-            ? box(button.querySelector('[data-compact-clear]') ?? button)
+            ? { words: button.innerText.trim(), cut: button.scrollWidth > button.clientWidth + 1 }
             : null,
       };
     });
@@ -171,137 +179,229 @@ const layout = (win: Page) =>
     };
   });
 
-// Historical pre-B and A/B are isolated DOM copies, removed in finally, with no handlers or product changes.
-// Reconstruct pre-B's held lit icons and 32 px buttons; A fills those rooms, B omits the lit icons from 1280.
-test('measured historical pre-B, current and A/B layouts at 1024, 1280 and 1410', async () => {
+// alpha.27 (the owner on 9 Dec: "give full name rather than just symbols. T for slide then full Slide, and for all"):
+// a dimmed clear shows its icon and its word, where alpha.24-rc5 drew its icon alone in a 32 px frame (the historical
+// pre-B and A/B measurements here were of that frame). Its button fills the room its lit look holds (approved B's,
+// unchanged, so the bar is no wider), its word whole inside it, from Windows' smallest window (1008) up, in both modes.
+test('dimmed clears show their icon and word, whole, in the room their lit look holds, at 1008, 1024, 1280 and 1410', async () => {
   const { app } = await launchApp(OWN_APPEARANCE);
   try {
     const win = await operatorPage(app);
     await operatorReady(win);
     await win.evaluate(() => document.fonts.ready.then(() => undefined));
+    const measure = () =>
+      win.locator('[data-zone="bar"]').evaluate((bar) => {
+        const numberBox = (el: Element) => {
+          const r = el.getBoundingClientRect();
+          return { x: r.x, y: r.y, width: r.width, height: r.height };
+        };
+        const rooms = [...bar.querySelectorAll<HTMLElement>('[data-clear-room]')].map((room) => {
+          const button = room.querySelector('button');
+          const heldLit = room.querySelector('span[aria-hidden="true"]');
+          if (!button || !heldLit) throw new Error('A clear room or its held lit look is missing');
+          const icon = button.querySelector('svg');
+          const word = button.querySelector(':scope > span:not([aria-hidden])');
+          return {
+            layer: room.dataset['clearRoom'] ?? '',
+            lit: button.hasAttribute('data-lit'),
+            room: numberBox(room),
+            button: numberBox(button),
+            heldLitWidth: heldLit.getBoundingClientRect().width,
+            words: button.innerText.trim(),
+            cut: button.scrollWidth > button.clientWidth + 1,
+            icon: icon && getComputedStyle(icon).display !== 'none' ? numberBox(icon) : null,
+            word: word ? numberBox(word) : null,
+          };
+        });
+        // The room left between what is on the left of the bar and its ?'s place (pushed to the far end, ml-auto):
+        // what is spare.
+        const children = [...bar.children];
+        const helpAt = children.findIndex((el) => el.classList.contains('ml-auto'));
+        const leftEnd = Math.max(
+          ...children.slice(0, Math.max(helpAt, 0)).map((el) => el.getBoundingClientRect().right),
+        );
+        return {
+          rooms,
+          spare: helpAt > 0 ? (children[helpAt]?.getBoundingClientRect().left ?? 0) - leftEnd : null,
+          overflow: bar.scrollWidth > bar.clientWidth,
+        };
+      });
     const measured = [];
-    for (const width of [1024, 1280, 1410]) {
-      await win.setViewportSize({ width, height: 720 });
-      measured.push(
-        await win.locator('[data-zone="bar"]').evaluate((bar, width) => {
-          const numberBox = (el: Element) => {
-            const r = el.getBoundingClientRect();
-            return { x: r.x, y: r.y, width: r.width, height: r.height };
-          };
-          const measure = (root: Element, option: string) => {
-            const rooms = [...root.querySelectorAll<HTMLElement>('[data-clear-room]')].map((room) => {
-              const button = room.querySelector('button');
-              const held = room.querySelector('span[aria-hidden="true"]');
-              if (!button || !held) throw new Error('A clear room or its held lit look is missing');
-              return {
-                layer: room.dataset['clearRoom'],
-                room: numberBox(room),
-                compactButton: numberBox(button),
-                litWidth: held.getBoundingClientRect().width,
-                paintedCompactWidth: (
-                  button.querySelector('[data-compact-clear], [data-proposal-compact]') ?? button
-                ).getBoundingClientRect().width,
-                paintedCompactHeight: (
-                  button.querySelector('[data-compact-clear], [data-proposal-compact]') ?? button
-                ).getBoundingClientRect().height,
-              };
-            });
-            const gaps = rooms.slice(1).map((room, i) => {
-              const previous = rooms[i];
-              if (!previous) throw new Error('Previous clear room missing');
-              return (
-                room.room.x +
-                room.room.width / 2 -
-                room.paintedCompactWidth / 2 -
-                (previous.room.x + previous.room.width / 2 + previous.paintedCompactWidth / 2)
-              );
-            });
-            return {
-              option,
-              group: numberBox(root.querySelector('[aria-label="Clear one layer"]') ?? root),
-              rooms,
-              paintedGaps: gaps,
-              overflow: root.scrollWidth > root.clientWidth,
-            };
-          };
-          const current = measure(bar, 'current product (approved B)');
-          const legacy = bar.cloneNode(true) as HTMLElement;
-          legacy.style.position = 'fixed';
-          legacy.style.left = '0';
-          legacy.style.top = '0';
-          legacy.style.width = `${width}px`;
-          legacy.style.visibility = 'hidden';
-          document.body.append(legacy);
-          try {
-            for (const room of legacy.querySelectorAll<HTMLElement>('[data-clear-room]')) {
-              const button = room.querySelector<HTMLButtonElement>('button');
-              const held = room.querySelector<HTMLElement>('span[aria-hidden="true"]');
-              const painted = button?.querySelector<HTMLElement>('[data-compact-clear]');
-              if (!button || !held || !painted) throw new Error('Missing historical compact clear');
-              const icon = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
-              icon.setAttribute('width', '15');
-              icon.setAttribute('height', '15');
-              icon.setAttribute('class', 'hidden shrink-0 min-[1280px]:block');
-              held.prepend(icon);
-              button.className = `${painted.className} col-start-1 row-start-1`;
-              button.replaceChildren(...painted.childNodes);
-            }
-            const historicalPreB = measure(legacy, 'historical pre-B (reconstructed)');
-            const proposals = ['A', 'B'].map((option) => {
-              const clone = legacy.cloneNode(true) as HTMLElement;
-              document.body.append(clone);
-              try {
-                for (const room of clone.querySelectorAll<HTMLElement>('[data-clear-room]')) {
-                  const button = room.querySelector<HTMLButtonElement>('button');
-                  const held = room.querySelector<HTMLElement>('span[aria-hidden="true"]');
-                  if (!button || !held) throw new Error('Missing proposal clear');
-                  if (option === 'B' && width >= 1280) held.querySelector('svg')?.remove();
-                  if (option === 'B') {
-                    const square = document.createElement('span');
-                    square.setAttribute('data-proposal-compact', '');
-                    square.className = button.className;
-                    square.append(...button.childNodes);
-                    button.className =
-                      'relative col-start-1 row-start-1 inline-flex h-8 shrink-0 items-center justify-center rounded-md border-0 p-0';
-                    button.append(square);
-                  }
-                  button.style.width = '100%';
-                  button.style.justifySelf = 'stretch';
-                }
-                return measure(clone, option);
-              } finally {
-                clone.remove();
-              }
-            });
-            return { width, current, historicalPreB, proposals };
-          } finally {
-            legacy.remove();
+    let rev = 1_000_000;
+    for (const simple of [false, true]) {
+      if (simple) {
+        expect(
+          await win.evaluate(() => (globalThis as PageGlobals).drashti.app.setMode('simple')),
+        ).toMatchObject({ ok: true });
+        await expect(win.getByTestId('simple-buttons')).toBeVisible();
+      }
+      const layers = simple ? LAYERS.slice(0, 3) : LAYERS;
+      for (const width of WIDTHS) {
+        await win.setViewportSize({ width, height: 645 });
+        await sendState(app, win, fixture(0, 0), rev++);
+        const dimmed = await measure();
+        await sendState(app, win, fixture(simple ? 7 : 15, 3), rev++);
+        const lit = await measure();
+        const at = `${simple ? 'Simple' : 'Pro'}, ${width}`;
+        measured.push({ mode: simple ? 'simple' : 'pro', width, dimmed, lit });
+        expect(
+          dimmed.rooms.map((r) => r.layer),
+          at,
+        ).toEqual([...layers]);
+        expect(dimmed.overflow, `${at}: the bar does not scroll`).toBe(false);
+        expect(lit.overflow, `${at}, all lit: the bar does not scroll`).toBe(false);
+        for (const [i, room] of dimmed.rooms.entries()) {
+          const where = `${at}: ${room.layer}`;
+          expect(room.lit, where).toBe(false);
+          // Its icon and its word, whole, nothing else (its key in its tooltip).
+          expect(room.words, where).toBe(WORDS[room.layer]);
+          expect(room.cut, `${where}: its word whole`).toBe(false);
+          expect(room.icon, `${where}: its icon`).not.toBeNull();
+          expect(room.word, `${where}: its word`).not.toBeNull();
+          if (room.icon && room.word) {
+            expect(room.word.x, `${where}: its word after its icon`).toBeGreaterThanOrEqual(
+              room.icon.x + room.icon.width,
+            );
+            expect(room.word.x + room.word.width, `${where}: its word inside its button`).toBeLessThanOrEqual(
+              room.button.x + room.button.width,
+            );
           }
-        }, width),
-      );
+          // Its button fills its room, 32 px tall, the room the lit look holds (no wider than before).
+          expect(room.button, where).toEqual(room.room);
+          expect(room.room.height, where).toBe(32);
+          expect(room.room.width, `${where}: the lit look's room`).toBe(room.heldLitWidth);
+          // Lit, the very same box: nothing moves.
+          expect(lit.rooms[i]?.lit, where).toBe(true);
+          expect(lit.rooms[i]?.room, `${where}: lit, the same room`).toEqual(room.room);
+        }
+      }
     }
-    console.log(`A25_UI2_MEASUREMENTS ${JSON.stringify(measured)}`);
-    await test.info().attach('a25-ui2-measured-options.json', {
+    console.log(
+      `A27_LABELS_MEASURED ${JSON.stringify(measured.map(({ mode, width, dimmed }) => ({ mode, width, spare: dimmed.spare, rooms: dimmed.rooms.map((r) => [r.layer, r.room.width]) })))}`,
+    );
+    await test.info().attach('a27-dimmed-clear-words.json', {
       body: JSON.stringify(measured, null, 2),
       contentType: 'application/json',
     });
-    expect(measured.map((m) => m.width)).toEqual([1024, 1280, 1410]);
-    for (const { width, current, historicalPreB, proposals } of measured) {
-      for (const sample of [current, historicalPreB, ...proposals]) {
-        expect(sample.group.height, `${width}, ${sample.option}: one 32 px row`).toBe(32);
-        expect(sample.rooms.map((room) => room.room.height)).toEqual([32, 32, 32, 32]);
-        expect(sample.rooms.map((room) => room.compactButton.height)).toEqual([32, 32, 32, 32]);
-        expect(sample.rooms.map((room) => room.paintedCompactHeight)).toEqual([32, 32, 32, 32]);
-        expect(sample.overflow).toBe(false);
+  } finally {
+    await app.close();
+  }
+});
+
+// alpha.27 (the owner on 9 Dec: "give full name rather than just symbols"; option A): Picture in Picture and Lower
+// Thirds show their words at every width, below 1440 px on two lines in small type with no icon ("Picture in /
+// Picture", "Lower / Thirds"), from 1440 px their icon and one line (their icon alone below 1440 px before). With
+// nothing up and with every clear lit and both covers on, Help off and on (its ? too: the bar at its widest), the bar
+// is one row, nothing on it cut or scrolling, from Windows' smallest window (1008) up; Picture in Picture's room holds
+// Take off's look too.
+test('Picture in Picture and Lower Thirds show their words at every width: two lines below 1440 px, their icon and one line from 1440; the bar whole from 1008 px', async () => {
+  const { app } = await launchApp(OWN_APPEARANCE);
+  try {
+    const win = await operatorPage(app);
+    await operatorReady(win);
+    await win.evaluate(() => document.fonts.ready.then(() => undefined));
+    const measure = () =>
+      win.locator('[data-zone="bar"]').evaluate((bar) => {
+        const openers = ['bar-pip', 'bar-lower-thirds'].map((id) => {
+          const button = bar.querySelector<HTMLElement>(`[data-testid="${id}"]`);
+          const words = button?.querySelector<HTMLElement>(':scope > span:not([aria-hidden])');
+          if (!button || !words) throw new Error(`${id} or its words are missing`);
+          const box = button.getBoundingClientRect();
+          const said = words.getBoundingClientRect();
+          const icon = button.querySelector('svg');
+          const room = button.parentElement?.dataset['barRoom'] === 'pip' ? button.parentElement : null;
+          return {
+            id,
+            words: words.innerText.replace(/\s+/gu, ' ').trim(),
+            lines: new Set([...words.children].map((line) => Math.round(line.getBoundingClientRect().top)))
+              .size,
+            size: getComputedStyle(words).fontSize,
+            icon: icon !== null && getComputedStyle(icon).display !== 'none',
+            height: box.height,
+            width: box.width,
+            // Its words inside its edges, whole.
+            inside:
+              said.left >= box.left + 1 &&
+              said.right <= box.right - 1 &&
+              said.top >= box.top + 1 &&
+              said.bottom <= box.bottom - 1,
+            cut: button.scrollWidth > button.clientWidth + 1 || button.scrollHeight > button.clientHeight + 1,
+            // Picture in Picture's room: as wide as the wider of its looks (Picture in Picture, Take off), its button
+            // filling it.
+            room: room
+              ? {
+                  width: room.getBoundingClientRect().width,
+                  held: [...room.querySelectorAll(':scope > span[aria-hidden="true"]')].map(
+                    (look) => look.getBoundingClientRect().width,
+                  ),
+                }
+              : null,
+          };
+        });
+        const buttons = [...bar.querySelectorAll<HTMLElement>('button')].filter(
+          (b) => b.offsetParent !== null && !b.getAttribute('aria-label')?.startsWith('What is this?'),
+        );
+        const tops = buttons.map((b) => Math.round(b.getBoundingClientRect().top));
+        const children = [...bar.children];
+        const helpAt = children.findIndex((el) => el.classList.contains('ml-auto'));
+        const leftEnd = Math.max(
+          ...children.slice(0, Math.max(helpAt, 0)).map((el) => el.getBoundingClientRect().right),
+        );
+        return {
+          openers,
+          rows: Math.max(...tops) - Math.min(...tops),
+          cut: buttons
+            .filter((b) => b.scrollWidth > b.clientWidth + 1)
+            .map((b) => b.getAttribute('aria-label') ?? b.innerText),
+          overflow: bar.scrollWidth > bar.clientWidth,
+          spare: helpAt > 0 ? (children[helpAt]?.getBoundingClientRect().left ?? 0) - leftEnd : null,
+        };
+      });
+    const measured = [];
+    let rev = 2_000_000;
+    for (const width of [1008, 1024, 1280, 1439, 1440, 1600] as const) {
+      await win.setViewportSize({ width, height: 645 });
+      // Help on too: the bar's ? beside the covers then, the bar at its widest (its keys hold their room either way).
+      for (const [what, mask, covers, help] of [
+        ['nothing up', 0, 0, false],
+        ['every clear lit, both covers on', 15, 3, false],
+        ['nothing up, Help on', 0, 0, true],
+        ['every clear lit, both covers on, Help on', 15, 3, true],
+      ] as const) {
+        await helpState(win, help);
+        await sendState(app, win, fixture(mask, covers), rev++);
+        const now = await measure();
+        const at = `${String(width)}, ${what}`;
+        measured.push({ width, what, ...now });
+        expect(now.overflow, `${at}: the bar does not scroll`).toBe(false);
+        expect(now.rows, `${at}: one row`).toBeLessThanOrEqual(2);
+        expect(now.cut, `${at}: no button cut`).toEqual([]);
+        expect(now.spare ?? -1, `${at}: room to spare before the ?`).toBeGreaterThanOrEqual(0);
+        const narrow = width < 1440;
+        for (const opener of now.openers) {
+          const where = `${at}: ${opener.id}`;
+          expect(opener.words, where).toBe(opener.id === 'bar-pip' ? 'Picture in Picture' : 'Lower Thirds');
+          expect(opener.lines, `${where}: its lines`).toBe(narrow ? 2 : 1);
+          expect(opener.size, `${where}: its type`).toBe(narrow ? '12px' : '14px');
+          expect(opener.icon, `${where}: its icon`).toBe(!narrow);
+          expect(opener.height, `${where}: the bar's 32 px`).toBe(32);
+          expect(opener.inside, `${where}: its words inside its edges`).toBe(true);
+          expect(opener.cut, `${where}: not cut`).toBe(false);
+          if (opener.room) {
+            expect(opener.room.held, `${where}: both looks held`).toHaveLength(2);
+            expect(opener.room.width, `${where}: the wider look's room`).toBe(Math.max(...opener.room.held));
+            expect(opener.width, `${where}: filling it`).toBe(opener.room.width);
+          }
+        }
       }
-      const b = proposals.find((option) => option.option === 'B');
-      expect(current.rooms.map((room) => room.paintedCompactWidth)).toEqual([32, 32, 32, 32]);
-      expect(current.rooms.map((room) => room.room.width)).toEqual(b?.rooms.map((room) => room.room.width));
-      expect(current.paintedGaps).toEqual(b?.paintedGaps);
-      expect(
-        historicalPreB.rooms.map((room, i) => room.room.width - (current.rooms[i]?.room.width ?? 0)),
-      ).toEqual(Array<number>(4).fill(width >= 1280 ? 21 : 0));
     }
+    console.log(
+      `A27_OPENERS_MEASURED ${JSON.stringify(measured.map(({ width, what, spare, openers }) => ({ width, what, spare, openers: openers.map((o) => [o.id, o.width]) })))}`,
+    );
+    await test.info().attach('a27-opener-words.json', {
+      body: JSON.stringify(measured, null, 2),
+      contentType: 'application/json',
+    });
   } finally {
     await app.close();
   }
@@ -351,10 +451,10 @@ for (const simple of [false, true])
                 for (const mask of [...masks, -2, -1]) {
                   const putBack = mask === -1;
                   const shown = fixture(mask < 0 ? 0 : mask, covers, putBack);
-                  // A lower third alone enables Clear all while every layer-clear remains compact.
+                  // A lower third alone enables Clear all while every layer-clear remains dimmed.
                   if (mask === -2)
                     shown.layers.lowerThird = {
-                      id: 'placeholder-compact-clears',
+                      id: 'placeholder-dimmed-clears',
                       lines: ['Placeholder lower third'],
                       look: DEFAULT_LOWER_THIRD_LOOK,
                       where: 'hall',
@@ -381,8 +481,10 @@ for (const simple of [false, true])
                       );
                     if (!was || JSON.stringify(control.room) !== JSON.stringify(was.room))
                       differences.push(`${state}: ${control.id} room moved`);
-                    if (control.compact && (control.compact.width !== 32 || control.compact.height !== 32))
-                      differences.push(`${state}: ${control.id} lost its exact 32 px compact painted frame`);
+                    if (control.dimmed && (control.dimmed.words !== WORDS[control.id] || control.dimmed.cut))
+                      differences.push(
+                        `${state}: ${control.id} dimmed without its whole word ${JSON.stringify(control.dimmed)}`,
+                      );
                     if (LAYERS.includes(control.id as (typeof LAYERS)[number])) {
                       const index = LAYERS.indexOf(control.id as (typeof LAYERS)[number]);
                       if (control.lit !== (mask >= 0 && (mask & (1 << index)) !== 0))
@@ -432,7 +534,7 @@ for (const simple of [false, true])
 
 for (const simple of [false, true])
   for (const look of simple ? LOOKS : [...LOOKS, NAMED])
-    test(`compact clear paint in forced colours: ${simple ? 'Simple' : 'Pro'}, ${look}`, async () => {
+    test(`dimmed clear paint in forced colours: ${simple ? 'Simple' : 'Pro'}, ${look}`, async () => {
       const { app } = await launchApp(OWN_APPEARANCE);
       try {
         const win = await operatorPage(app);
@@ -471,7 +573,7 @@ for (const simple of [false, true])
                 LAYERS.includes(c.id as (typeof LAYERS)[number]),
               )) {
                 expect(control.button).toEqual(control.room);
-                if (control.compact) expect(control.compact).toMatchObject({ width: 32, height: 32 });
+                if (control.dimmed) expect(control.dimmed).toEqual({ words: WORDS[control.id], cut: false });
               }
             }
             const paint = await win.locator('[data-clear-room]').evaluateAll((rooms) => {
@@ -488,24 +590,25 @@ for (const simple of [false, true])
               };
               return rooms.map((room) => {
                 const button = room.querySelector('button');
-                const square = button?.querySelector('[data-compact-clear]');
-                if (!button || !square) throw new Error('Missing compact clear target or painted frame');
+                if (!button) throw new Error('Missing dimmed clear');
                 return {
                   layer: room.getAttribute('data-clear-room'),
-                  paintedOuterEdges: borders(button).filter(
-                    (edge) => edge.width > 0 && edge.style !== 'none' && edge.visibleColour,
-                  ),
+                  edges: borders(button),
                   outerFill: visibleColour(getComputedStyle(button).backgroundColor),
                   outerFillColour: getComputedStyle(button).backgroundColor,
-                  squareBorders: borders(square),
+                  // No frame inside it any more (alpha.24-rc5's 32 px square round the icon alone).
+                  innerFrames: [...button.querySelectorAll('*')].filter((el) =>
+                    borders(el).some((edge) => edge.width > 0 && edge.style !== 'none'),
+                  ).length,
                 };
               });
             });
             records.push({ width, forcedColors, paint });
             for (const frame of paint) {
-              if (frame.paintedOuterEdges.length > 0 || frame.outerFill)
+              if (frame.outerFill || frame.innerFrames > 0)
                 paintDefects.push(`${width}, ${forcedColors}: ${JSON.stringify(frame)}`);
-              expect(frame.squareBorders).toEqual(
+              // Its own edge, the whole room's, 1 px all round, drawn in forced colours too (alpha.27).
+              expect(frame.edges).toEqual(
                 ['top', 'right', 'bottom', 'left'].map((side) => ({
                   side,
                   width: 1,
@@ -529,13 +632,13 @@ for (const simple of [false, true])
             ).toEqual({ focusVisible: true, width: '2px', style: 'solid' });
           }
         }
-        await test.info().attach('compact-forced-colour-paint.json', {
+        await test.info().attach('dimmed-forced-colour-paint.json', {
           body: JSON.stringify({ records, paintDefects }, null, 2),
           contentType: 'application/json',
         });
         expect(
           paintDefects,
-          'Only the centred 32 px frame is painted, including Windows contrast colours',
+          'A dimmed clear paints its own edge and no fill or inner frame, including Windows contrast colours',
         ).toEqual([]);
       } finally {
         await app.close();

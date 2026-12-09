@@ -49,6 +49,8 @@ import type {
   LowerThirdInput,
   LowerThirdResult,
   LowerThirdsResult,
+  StudioCloseReason,
+  StudioClosing,
   StudioOpen,
 } from './lower-thirds';
 import type { StudioLiveMessage } from './studio-live';
@@ -57,7 +59,13 @@ import type { WallpaperFiles, WallpaperResult, WallpapersView, WhenEnds } from '
 import type { BackupSchedule, BackupsResult, PickFolderResult, ScheduledBackupsView } from './backups';
 import type { EventAddressPatch, EventsOutResult, EventsOutView } from './events-out';
 import type { DropFolderResult, DropFolderView } from './drop-folder';
-import type { SabhaFlowChoice, SabhaFlowNowResult, SabhaFlowSnapshot } from './sabha-flow';
+import type {
+  SabhaFlowChoice,
+  SabhaFlowEdit,
+  SabhaFlowEditResult,
+  SabhaFlowNowResult,
+  SabhaFlowSnapshot,
+} from './sabha-flow';
 import type {
   OpeningChoice,
   OpeningEnd,
@@ -266,6 +274,8 @@ export const IPC = {
     pinMessage: 'tools:pin-message',
     calendar: 'tools:calendar',
     openCalendar: 'tools:open-calendar',
+    /** The operator window closes the Messages and Timers windows as the practice show begins (they work the hall). */
+    close: 'tools:close',
   },
   app: {
     getInfo: 'app:get-info',
@@ -404,6 +414,8 @@ export const IPC = {
     choose: 'flow:choose',
     remove: 'flow:remove',
     setNow: 'flow:set-now',
+    /** A change to the list (alpha.27, flowedit10): an item edited, removed or added; never the PDF. */
+    edit: 'flow:edit',
     /** A page's PNG, as drawn when the PDF was chosen. */
     page: 'flow:page',
     /** main -> operator: the flow or Now changed. */
@@ -1039,10 +1051,15 @@ export const IPC = {
     /** The studio says whether it has changes not saved, and closes once its question is answered. */
     dirty: 'lowerthirds:dirty',
     close: 'lowerthirds:close',
-    /** The operator window closes the studio as the practice show begins (its Show and Hide work the hall). */
+    /**
+     * The operator window closes the studio as the practice show or Simple Mode begins (its Show and Hide work the
+     * hall): with changes not saved, its page asks first (review 10).
+     */
     closeStudio: 'lowerthirds:close-studio',
-    /** main -> the studio: its window was asked to close with changes not saved (ask first). */
+    /** main -> the studio: its window was asked to close with changes not saved (ask first), and why. */
     askClose: 'lowerthirds:ask-close',
+    /** The studio, asked for the practice show or Simple Mode, stays open (its keep button). */
+    keepOpen: 'lowerthirds:keep-open',
     /** The studio shows Live behind its preview, or not (alpha.22): main takes its stills only while it does. */
     watchLive: 'lowerthirds:watch-live',
     /** main -> the studio: Live's still (shared/studio-live.ts), or null with nothing to take it from. */
@@ -1402,6 +1419,10 @@ export const IPC = {
     send: 'chat:send',
     /** Empty the day's chat, on every phone too. */
     clear: 'chat:clear',
+    /** A message deleted for everyone, on every phone too (alpha.27; kept in the day's chat log). */
+    delete: 'chat:delete',
+    /** Open the chat logs' folder (alpha.27): a plain-text file a day, every message kept. */
+    openLogs: 'chat:open-logs',
     /** Remove a person: their device is unpaired and cut off at once. */
     remove: 'chat:remove',
     /** Remove every chat phone at once (O4 NET-10 C, Pro Mode's): each unpaired and cut off, as Remove does. */
@@ -1605,6 +1626,7 @@ export const IPC = {
 export interface InvokeContract {
   [IPC.tools.pinMessage]: { args: [templateId: string, on: boolean]; result: QuickBarResult };
   [IPC.tools.calendar]: { args: []; result: boolean };
+  [IPC.tools.close]: { args: []; result: null };
   [IPC.tools.open]: {
     args: [kind: 'messages' | 'timers'];
     result: { ok: true } | { ok: false; message: string };
@@ -1707,6 +1729,7 @@ export interface InvokeContract {
   [IPC.flow.remove]: { args: []; result: null };
   [IPC.flow.setNow]: { args: [flowId: string, now: number | null]; result: SabhaFlowNowResult };
   [IPC.flow.page]: { args: [flowId: string, page: number]; result: Uint8Array | null };
+  [IPC.flow.edit]: { args: [flowId: string, edit: SabhaFlowEdit]; result: SabhaFlowEditResult };
   [IPC.drop.view]: { args: []; result: DropFolderView };
   [IPC.drop.pickFolder]: { args: []; result: DropFolderResult | null };
   [IPC.drop.setOn]: { args: [on: boolean]; result: DropFolderResult };
@@ -2116,7 +2139,8 @@ export interface InvokeContract {
   [IPC.lowerThirds.hide]: { args: []; result: LowerThirdDone };
   [IPC.lowerThirds.dirty]: { args: [dirty: boolean]; result: null };
   [IPC.lowerThirds.close]: { args: []; result: null };
-  [IPC.lowerThirds.closeStudio]: { args: []; result: null };
+  [IPC.lowerThirds.closeStudio]: { args: [why: StudioCloseReason]; result: StudioClosing };
+  [IPC.lowerThirds.keepOpen]: { args: []; result: null };
   [IPC.lowerThirds.watchLive]: { args: [on: boolean]; result: null };
   [IPC.slideEditor.open]: {
     args: [presentationId: string, slideId: string | null];
@@ -2319,6 +2343,8 @@ export interface InvokeContract {
   [IPC.chat.view]: { args: []; result: ChatOperatorView };
   [IPC.chat.send]: { args: [text: string]; result: ChatResult };
   [IPC.chat.clear]: { args: []; result: ChatResult };
+  [IPC.chat.delete]: { args: [messageId: string]; result: ChatResult };
+  [IPC.chat.openLogs]: { args: []; result: ChatResult };
   [IPC.chat.remove]: { args: [personId: string]; result: ChatResult };
   [IPC.chat.removeChatPhones]: { args: []; result: ChatResult };
   [IPC.chat.invite]: { args: []; result: ChatResult };
@@ -2412,7 +2438,7 @@ export interface EventContract {
   [IPC.midi.changed]: MidiSettings;
   [IPC.lowerThirds.changed]: LowerThird[];
   [IPC.lowerThirds.edit]: NonNullable<StudioOpen>;
-  [IPC.lowerThirds.askClose]: null;
+  [IPC.lowerThirds.askClose]: StudioCloseReason | null;
   [IPC.lowerThirds.live]: StudioLiveMessage;
   [IPC.slideEditor.edit]: EditSlidesOpen;
   [IPC.slideEditor.sourcePrepared]: EditSourceUpdate;

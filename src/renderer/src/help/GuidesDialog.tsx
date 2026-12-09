@@ -103,7 +103,9 @@ function GuidesWindow() {
       closeLabel="Close the guides"
       testId="guides"
       className="h-[min(48rem,100%)]"
-      bodyClassName="flex min-h-0 flex-col gap-3 p-0"
+      // No padding of its own, its toolbar edge to edge (alpha.27, ui-dialogs11): marked ! to win, as px-5 and py-4 come
+      // later in the sheet than p-0 and won until then (everything in it 20 px in from the title).
+      bodyClassName="flex min-h-0 flex-col gap-3 p-0!"
     >
       <div className="flex shrink-0 flex-wrap items-center gap-3 border-b border-line px-5 py-3">
         <TextInput
@@ -130,7 +132,11 @@ function GuidesWindow() {
       </div>
       <div className="flex min-h-0 flex-1">
         {query === '' && sections.length > 0 && (
-          <nav aria-label="Sections" className="w-56 shrink-0 overflow-y-auto border-r border-line px-3 pb-3">
+          // 4 px above the first section: its focus ring whole, where the scroller cut its top (alpha.27, ui-dialogs11).
+          <nav
+            aria-label="Sections"
+            className="w-56 shrink-0 overflow-y-auto border-r border-line px-3 pt-1 pb-3"
+          >
             <ul className="space-y-0.5 text-sm">
               {sections.map((h) => (
                 <li key={h.pid}>
@@ -148,12 +154,13 @@ function GuidesWindow() {
             </ul>
           </nav>
         )}
+        {/* Tab shows where the keyboard is here too, inside its edge (alpha.27, ui-dialogs11): until then nothing. */}
         <div
           ref={content}
           tabIndex={0}
           role="region"
           aria-label={query === '' ? `The ${tabOf(shown)} guide` : 'What the search found'}
-          className="min-w-0 flex-1 overflow-y-auto px-5 pb-6 focus:outline-none"
+          className="min-w-0 flex-1 overflow-y-auto px-5 pb-6 focus-visible:-outline-offset-2"
         >
           {query !== '' && (
             <div data-testid="guide-results" className="space-y-4">

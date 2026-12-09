@@ -134,7 +134,9 @@ describe('Now and Next up in the operator window’s Sabha flow panel (QA23-FLOW
       words(/<button[^>]*data-testid="flow-next-button"[^>]*>(.*?)<\/button>/u.exec(html)?.[1] ?? ''),
     ).toBe('Next');
     // The middle dots are hidden from a screen reader, which reads a comma between the parts instead.
-    expect(html).toContain('<span aria-hidden="true"> · </span>');
+    // Each dot holds to the word before it (a no-break space), so no wrapped line starts with it.
+    expect(html).toContain('<span aria-hidden="true">\u00a0· </span>');
+    expect(html).not.toContain('<span aria-hidden="true"> · </span>');
     expect(html).toContain('<span class="sr-only">, </span>');
   });
 

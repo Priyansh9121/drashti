@@ -340,6 +340,23 @@ export const WINDOW_KEYS: readonly WindowKey[] = [
     what: 'Picture in Picture…: the choices, with the arrows; close it',
     keys: [...ARROWS, 'Escape'],
   },
+  // A row of the Sabha flow's read list, in Pro Mode (alpha.27, flowedit10): the list is the operator's to change.
+  {
+    window: 'The Sabha flow and Picture in Picture…',
+    what: 'A Sabha flow row (Pro Mode): edit it',
+    keys: ['F2'],
+  },
+  {
+    window: 'The Sabha flow and Picture in Picture…',
+    what: 'A Sabha flow row (Pro Mode): remove it (Undo puts it back)',
+    keys: ['Delete', 'Backspace'],
+  },
+  {
+    window: 'The Sabha flow and Picture in Picture…',
+    what: 'A Sabha flow row (Pro Mode): its menu (Edit…, Add item above…, Add item below…, Remove)',
+    keys: ['Shift+F10', 'ContextMenu'],
+    mac: ['Shift+F10'],
+  },
 
   {
     window: 'The Access List and the Lower Thirds studio',

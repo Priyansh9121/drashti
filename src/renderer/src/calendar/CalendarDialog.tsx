@@ -105,10 +105,12 @@ export function CalendarDialog() {
           {calendars.length > 0 ? (
             <table className="w-full text-sm" data-testid="calendar-table">
               <thead>
+                {/* Each heading on its column's words: the cells' own pr-3 (alpha.27, ui-flows12: "Days" stood 12 px
+                    right of its numbers). */}
                 <tr className="text-left text-xs text-muted">
-                  <th className="pb-1 font-medium">Name</th>
-                  <th className="pb-1 font-medium">Dates</th>
-                  <th className="pb-1 text-right font-medium">Days</th>
+                  <th className="pr-3 pb-1 font-medium">Name</th>
+                  <th className="pr-3 pb-1 font-medium">Dates</th>
+                  <th className="pr-3 pb-1 text-right font-medium">Days</th>
                   <th className="pb-1">
                     <span className="sr-only">Remove</span>
                   </th>

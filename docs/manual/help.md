@@ -18,7 +18,7 @@
 
 ## What is this?
 
-**What it is.** **Help**, in the status bar along the bottom, shows the small **?** on each panel's heading (and beside **Next** and **Back**, the show controls, **Stream**, **Phones** and the status bar) and the keys on the buttons. Drashti starts with it off, so the window is calm, and remembers it on this computer. A **?** says in two or three sentences what the panel is for, in a card over the window beside it (in the middle, so nothing moves and **LIVE** and the show controls stay in sight); **Open the manual** opens this manual at that panel's chapter. Without Help, hold **Alt** (**Option ⌥** on a Mac) to see the keys while you hold it; let go of it, then press the key (a key pressed with it still held does nothing).
+**What it is.** **Help**, in the status bar along the bottom, shows the small **?** on each panel's heading (the **Stream** and **Phones and tablets** panels' too, where one click opens this manual at their passage; and beside **Next** and **Back**, the show controls and the status bar) and the keys on the buttons. Drashti starts with it off, so the window is calm, and remembers it on this computer. A **?** says in two or three sentences what the panel is for, in a card over the window beside it (in the middle, so nothing moves and **LIVE** and the show controls stay in sight); **Open the manual** opens this manual at that panel's chapter. Without Help, hold **Alt** (**Option ⌥** on a Mac) to see the keys while you hold it; let go of it, then press the key (a key pressed with it still held does nothing).
 
 Help and a look at the keys with Alt (Option on a Mac) keep each bottom show control in the same place; a clear’s tooltip and spoken shortcut remain available when its key is hidden.
 
@@ -118,7 +118,7 @@ It works in both modes and on a node. A node hands its report to the Main it is 
 
 1. Press **F9** (Oops) to put back what was up before.
 2. Or click the right row in the playlist.
-3. After **Clear all** by mistake, press **Put it back** at once.
+3. After **Clear all** by mistake, press **Put it back** at once: it stays 10 seconds. After that, **F9** (Oops) brings it all back.
 
 ![Put it back, straight after Clear all](../screenshots/simple-mode-put-it-back.png)
 

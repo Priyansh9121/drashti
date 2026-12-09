@@ -640,6 +640,41 @@ describe('B · Depth: styles/look-depth.css', () => {
         `${SCOPE} [data-testid='column-right'] :is(:has(> [data-testid='show-back']), :has(> [data-testid='show-oops']))`,
       )['padding-inline'],
     ).toBe('calc(var(--spacing) * 3 - var(--depth-gap))');
+    // And every other line of the LIVE block (alpha.27, ui-live11's audit: each 4 px inside the picture's edges): the
+    // LIVE word's line reaches out as the picture does; the levels, the caption, what plays, LIVE's own lines, Resume,
+    // the markers, the video input and Record by their own padding less the inset.
+    expect(block(`${SCOPE} [data-testid='column-right'] :has(> #live-preview-title)`)['margin-inline']).toBe(
+      'calc(-1 * var(--depth-gap))',
+    );
+    const lines = rules.find(
+      (rule) =>
+        rule.selector.startsWith(`${SCOPE} [data-testid='column-right'] [data-testid='live-still'] :is(`) &&
+        rule.selector.includes("[data-testid='sound-levels']"),
+    );
+    expect(lines?.decls['padding-inline']).toBe('calc(var(--spacing) * 3 - var(--depth-gap))');
+    for (const part of [
+      "[data-testid='sound-levels']",
+      "[data-testid='next-caption']",
+      "[data-testid='live-lines']",
+      "[data-testid='resume-offer']",
+      "[data-testid='marker-jumps']",
+      '[data-live-under]',
+      ":has(> [data-testid='time-bars'])",
+      ":has(> [data-testid='time-bar-room'])",
+      ":has(> [data-testid='input-on-audience'])",
+      "[data-testid='start-recording']",
+    ])
+      expect(lines?.selector, part).toContain(part);
+  });
+
+  it('puts the bar’s first and last buttons at the panels’ outer edges, never under a focus ring’s 4 px', () => {
+    // alpha.27, ui-live11's audit: at the bar's own px-1.5 its ends sat 2 px inside the panels above (each at the
+    // inner viewport's --depth-gap). The inset is that gap, which is also the least a focus ring needs (a 2 px outline
+    // 2 px out): a27-bar-centre.spec measures both ends against the panels.
+    expect(
+      present(`${SCOPE} :is([data-testid='layer-bar'], [data-testid='simple-buttons'])`)['padding-inline'],
+    ).toBe('var(--depth-gap)');
+    expect(rules.find((rule) => rule.decls['--depth-gap'] !== undefined)?.decls['--depth-gap']).toBe('4px');
   });
 
   it('covers every built-in plus derived dark/light custom palettes, without fixed header or bar repainting', () => {

@@ -1,4 +1,5 @@
 import type { ElectronApplication, Locator, Page } from '@playwright/test';
+import type { BrowserWindow } from 'electron';
 import type { DeckSlide } from '../../src/shared/deck';
 import { IPC } from '../../src/shared/ipc';
 import { expect, test } from '@playwright/test';
@@ -38,6 +39,13 @@ import {
   windowShowing,
 } from './helpers';
 import { launchMain, launchNode, pairNode } from './nodes';
+import {
+  deckVideoValues,
+  hevcAnswerSaid,
+  newestLogCopy,
+  newestLogCopyNumber,
+  outputStartValues,
+} from './p-deck';
 import { pEvidenceWanted, pHostLine, pWindowsLine } from './p-evidence';
 import { canvasPixels, near, pixels } from './pixels';
 import { expectPhoneRefuses } from './phone-refuses';
@@ -531,6 +539,17 @@ test('a deck’s video starts at its click with the time bar under LIVE, and its
     await expect(out.locator(`[data-deck-poster="${files.poster}"]`)).toHaveCount(1);
     const bar = win.locator(`[data-testid="time-bar-row"][data-playing="slide:${files.video}"]`);
     await expect(bar).toHaveAttribute('data-paused', 'true');
+    // And loaded there, ready to play (readyState 3, HAVE_FUTURE_DATA; macp11, 9 Dec 2026). It loads under its poster
+    // from goLive (preload="auto", SlideView.tsx), so the click comes once it can play, as an operator's does. On CI's
+    // Mac late in a job (rc6's shake-out, Mac p1) the click came 0.9 s after goLive, and the clip's first load and
+    // software decode could outlast its 6 s (playback.ts holds it at its end after that), so it was never in step.
+    // What is checked from the click on is unchanged.
+    await expect
+      .poll(() => video.evaluate((v: HTMLVideoElement) => v.readyState), {
+        message: 'P9: the deck video loaded under its poster before its click',
+        timeout: 20_000,
+      })
+      .toBeGreaterThanOrEqual(3);
     // Its click: it plays on the screen from then, its bar playing too.
     await dispatch(win, { type: 'next' });
     const clickAt = await stepAt(win);
@@ -541,15 +560,22 @@ test('a deck’s video starts at its click with the time bar under LIVE, and its
     expect((await state(win)).layers.slide?.seeks?.[files.video]).toEqual({ at: clickAt, toMs: 0 });
     // On the screen it plays in step with that: read by polling, as its sound below and time-bar-helpers' inStep are
     // (a single reading could fall on the moment its start is still being put right, by design: Session 58, :504).
-    await expect
-      .poll(() =>
-        video.evaluate(
-          (v: HTMLVideoElement, at) =>
-            !v.paused && v.currentTime > 0.2 && Math.abs(v.currentTime - (Date.now() - at) / 1000) < 0.25,
-          clickAt,
-        ),
-      )
-      .toBe(true);
+    let inStep = false;
+    try {
+      await expect
+        .poll(() =>
+          video.evaluate(
+            (v: HTMLVideoElement, at) =>
+              !v.paused && v.currentTime > 0.2 && Math.abs(v.currentTime - (Date.now() - at) / 1000) < 0.25,
+            clickAt,
+          ),
+        )
+        .toBe(true);
+      inStep = true;
+    } finally {
+      // P_EVIDENCE_V1 (P9, macp9b): the video's own state once the poll gave up (none once it passed), capped at 2 s.
+      if (p9 && !inStep) p9.video(await pEvidenceWithin(2000, () => video.evaluate(deckVideoRead, clickAt)));
+    }
     // Its sound (with the slide) in the audio player, in step with the engine's time.
     await expect.poll(() => app.windows().some((w) => w.url().includes('audio.html'))).toBe(true);
     const audio = app.windows().find((w) => w.url().includes('audio.html'));
@@ -666,6 +692,35 @@ test('after an unexpected restart a deck’s slide comes back on the same click,
     const out = await outputPage(second.app);
     await outputReady(out);
     await expect(out.locator('[data-deck-step="2"]')).toHaveAttribute('data-deck-phase', 'hold');
+    // Its GPU process ready (macp11, 9 Dec 2026): the relaunched Drashti asks, in a page of its own, whether this
+    // computer plays HEVC, and Chromium answers only once its GPU process has listed its video decoders, about 15 s on
+    // CI's Mac late in a job (convert/hevc-page.ts). The output's first frames came about then: P8's first read at
+    // 14.7 s (rc1) and 15.0 s (rc6's shake-out), none within 15 s (rc3, rc4). So the hold's colour is looked for once
+    // this start's own log copy says the answer (p-deck.ts hevcAnswerSaid, any of Main's three words): 30 s at most,
+    // and a start that never says it fails here. Only the relaunch's own copy counts (drashti-2.log or later), never
+    // the first launch's answer. The colour and allShow's 15 s are unchanged.
+    await expect
+      .poll(
+        () => {
+          const dir = test.info().outputPath();
+          return newestLogCopyNumber(dir) >= 2 ? hevcAnswerSaid(newestLogCopy(dir)) : null;
+        },
+        {
+          message:
+            'the relaunched Drashti says, in its own log copy (drashti-2.log or later), whether it plays HEVC (its GPU process has listed its video decoders)',
+          timeout: 30_000,
+        },
+      )
+      .not.toBeNull();
+    // In front, as the first launch's setUpScreen leaves it (macp10, 9 Dec 2026). Windowed outputs (a test-only mode)
+    // are never on top. At a start again the operator window and the restored output each show themselves as their
+    // page first draws, and the one shown last is in front. The operator window wholly covers this output
+    // ([40,40,944,540] in [0,31,1024,677]), and a window under another draws no frames on CI (outputReady's note), so
+    // its colour could never be read: P8 on CI's Mac late in the job (rc3, rc4 full native, Mac p1).
+    const outWindow = await second.app.browserWindow(out);
+    await outWindow.evaluate((w: BrowserWindow) => {
+      w.moveTop();
+    });
     // P_EVIDENCE_V1 (P8, native-fail8): this test only (p-evidence.ts), the colours read, the screen if it fails.
     const p8 = pEvidenceWanted() ? observeP8() : null;
     let shown = false;
@@ -1330,11 +1385,20 @@ function pEvidenceLine(group: string, values: Record<string, unknown>): void {
  * process ended "killed, exit code 2" about 13.3 s after the click, both attempts: Chromium's code for a renderer
  * Drashti stops itself (exit-code.ts), as its watchdog restarts a hung window. So the watchdog's other lines for a
  * window are facts too (source `watchdog-<kind>`: unresponsive, responsive, hung with its reason, restarted, reloaded),
- * and `stack` keeps the start of the first hung window's JavaScript as the watchdog asked it.
+ * and `stack` keeps the start of the first hung window's JavaScript as the watchdog asked it. When the video's poll
+ * gives up, `video` is its own state then (deckVideoRead, capped at 2 s; p-deck.ts deckVideoValues names it: macp9b,
+ * 9 Dec 2026): the poll's true window is the clip's 6 s from the click (it holds at its end after that,
+ * render/playback.ts), so a start that came too late, one stuck seeking or waiting for data, and one still paused read
+ * apart. None once it passed.
  */
-function observeP9(app: ElectronApplication): { click(at: number): void; finish(): void } {
+function observeP9(app: ElectronApplication): {
+  click(at: number): void;
+  video(read: unknown): void;
+  finish(): void;
+} {
   const started = Date.now();
   let clickMs: number | null = null;
+  let videoRead: unknown = null;
   const facts: (string | number | null)[][] = [];
   let total = 0;
   let errors = 0;
@@ -1447,6 +1511,13 @@ function observeP9(app: ElectronApplication): { click(at: number): void; finish(
     click(at) {
       clickMs = at - started;
     },
+    video(read) {
+      try {
+        videoRead = read === 'late' || read === 'failed' ? read : deckVideoValues(read);
+      } catch {
+        errors++;
+      }
+    },
     finish() {
       try {
         app.removeListener('console', onConsole);
@@ -1455,7 +1526,7 @@ function observeP9(app: ElectronApplication): { click(at: number): void; finish(
       } catch {
         errors++;
       }
-      pEvidenceLine('P9', { clickMs, facts, total, pages: pages.size, stack, errors });
+      pEvidenceLine('P9', { clickMs, facts, total, pages: pages.size, stack, video: videoRead, errors });
     },
   };
 }
@@ -1552,9 +1623,38 @@ const deckHoldScreenRead = (step: number) => {
 };
 
 /**
+ * In the page, for P9: the deck video's state when its poll gave up: paused, ended, seeking (1 or 0); its time, the
+ * seconds since the click by the page's clock, and its length (s); its readyState, networkState and error's code; where
+ * its loaded data ends (s); its rate; its picture's size. Numbers only, in p-deck.ts deckVideoValues's order.
+ */
+const deckVideoRead = (v: HTMLVideoElement, clickAt: number) => {
+  const r3 = (n: number) => (Number.isFinite(n) ? Math.round(n * 1000) / 1000 : null);
+  const loaded = v.buffered.length > 0 ? r3(v.buffered.end(v.buffered.length - 1)) : null;
+  return [
+    v.paused ? 1 : 0,
+    v.ended ? 1 : 0,
+    v.seeking ? 1 : 0,
+    r3(v.currentTime),
+    r3((Date.now() - clickAt) / 1000),
+    r3(v.duration),
+    v.readyState,
+    v.networkState,
+    v.error?.code ?? null,
+    loaded,
+    r3(v.playbackRate),
+    v.videoWidth,
+    v.videoHeight,
+  ];
+};
+
+/**
  * P8 (deck-show:631, the restarted deck's hold colour not read within 15 s): allShow's own colour reads, the last
  * 20, each [ms since observed, r, g, b, a], and how many; when the colour was not shown, one look at the output
- * (deckHoldScreenRead), capped at 2 s. A shown colour adds no read.
+ * (deckHoldScreenRead), capped at 2 s. A shown colour adds no read. Shown or not, `start`: how the restarted output
+ * started, from that start's own log copy (p-deck.ts outputStartValues, macp9b, 9 Dec 2026), each time in ms from its
+ * log's first line: allShow's start, the output opening, Chromium's word on its drawing, its warm-up's end (drawn, or at
+ * its 8-s cap: a window that drew no frames; the output's ready mark waits for either), its first frame of the show;
+ * and the operator window's show and drawing (macp10): shown after the output, it was in front until the test's moveTop.
  */
 function observeP8(): { finish(shown: boolean, out: Page): Promise<void> } {
   const started = Date.now();
@@ -1574,7 +1674,14 @@ function observeP8(): { finish(shown: boolean, out: Page): Promise<void> } {
     async finish(shown, out) {
       p8Recorder = null;
       const screen = shown ? null : await pEvidenceWithin(2000, () => out.evaluate(deckHoldScreenRead, 2));
-      pEvidenceLine('P8', { shown, count, reads, screen, errors });
+      // How the restarted output started, from that start's own log copy (p-deck.ts), read here and never in Drashti.
+      let start: unknown = 'failed';
+      try {
+        start = outputStartValues(newestLogCopy(test.info().outputPath()), started);
+      } catch {
+        errors++;
+      }
+      pEvidenceLine('P8', { shown, count, reads, screen, start, errors });
     },
   };
 }

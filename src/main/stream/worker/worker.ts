@@ -22,6 +22,9 @@ const pipeline = new StreamPipeline({
   log: (level, message) => {
     send({ type: 'log', level, message });
   },
+  drained: (id) => {
+    send({ type: 'drained', id });
+  },
   // The encoder watchdog, on the monotonic clock (alpha.27 encwatch, ./encoder-watch.ts).
   encoderWatch: { now: monotonic },
 });
@@ -45,7 +48,7 @@ port.on('message', (event) => {
       pipeline.goLive(message.url, message.key, message.more ?? []);
       return;
     case 'endLive':
-      pipeline.endLive();
+      pipeline.endLive(message.id);
       return;
     case 'record':
       pipeline.record(message.file, message.keepFreeBytes, message.partBytes);

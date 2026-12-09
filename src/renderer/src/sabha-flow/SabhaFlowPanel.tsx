@@ -4,6 +4,7 @@ import { panelTakes } from '../../../shared/sabha-flow-drop';
 import { NO_FLOW } from '../../../shared/sabha-flow-lines';
 import { useWhatIsThis } from '../help/WhatIsThis';
 import { useOperateOnly } from '../simple/simple-features-store';
+import { SPACE_PILL } from '../operator/space-pill';
 import { Button, IconButton } from '../ui/Button';
 import { ConfirmDialog } from '../ui/Dialog';
 import { cx } from '../ui/cx';
@@ -15,7 +16,9 @@ import { FlowNowNext } from './FlowNowNext';
 import type { FlowView } from './FlowViews';
 import { FlowReadList, FlowStatusNotice, flowViews } from './FlowViews';
 import { FlowPage } from './FlowPage';
+import { FlowItemDialog, type FlowItemTarget } from './FlowItemDialog';
 import {
+  canAddItem,
   chooseFlow,
   dropFlowFiles,
   cancelDroppedFlow,
@@ -24,6 +27,7 @@ import {
   flowBack,
   flowNext,
   removeFlow,
+  removeFlowItem,
   setFlowNow,
   setFlowPanelOpen,
   useFlow,
@@ -40,9 +44,11 @@ import {
  * beside its name), Now and Next up with Back and Next, and two views: the read list (each numbered item as a row; a
  * click marks it Now) and the PDF page (zoomable). A PDF Drashti could not read says so, and shows its page only. Never
  * on an audience or stage screen. In Simple Mode (when chosen in Simple Mode Features…) it leaves out Choose PDF…,
- * Replace… and Remove: the PDF is chosen in Pro Mode. A PDF dropped on it, or on its button, in Pro Mode is the running
- * order (alpha.24, QA24-FLOWDROP-1); any other drop, and every drop in Simple Mode, goes by to the window's import of
- * files dropped anywhere (shared/sabha-flow-drop.ts panelTakes).
+ * Replace… and Remove: the PDF is chosen in Pro Mode. In Pro Mode the read list is the operator's to change (alpha.27,
+ * flowedit10): a row's Edit, Add item below and Remove, its right-click menu's Add item above… too, and Add item;
+ * the PDF and its page stay as they are (FlowViews.tsx, FlowItemDialog.tsx). A PDF dropped on it, or on its button, in
+ * Pro Mode is the running order (alpha.24, QA24-FLOWDROP-1); any other drop, and every drop in Simple Mode, goes by to
+ * the window's import of files dropped anywhere (shared/sabha-flow-drop.ts panelTakes).
  */
 
 /** The files' kinds in a drag (all a drag under way tells). */
@@ -87,7 +93,7 @@ export function SabhaFlowButton() {
       data-dragging={dragging ? 'true' : undefined}
       aria-expanded={false}
       aria-controls="sabha-flow-space"
-      className={cx('min-w-max flex-1 justify-start', dragging && 'ring-2 ring-heading')}
+      className={cx('min-w-max flex-1 justify-start', SPACE_PILL, dragging && 'ring-2 ring-heading')}
       onClick={() => {
         setFlowPanelOpen(true);
       }}
@@ -262,6 +268,8 @@ function FlowBody() {
   // be read from it).
   const [chosen, setChosen] = useState<{ flowId: string; view: FlowView } | null>(null);
   const [removing, setRemoving] = useState(false);
+  // Edit… or Add item… open: for the flow it was asked for.
+  const [itemTarget, setItemTarget] = useState<{ flowId: string; target: FlowItemTarget } | null>(null);
   const views = flow ? flowViews(flow.status) : [];
   const view: FlowView = chosen !== null && chosen.flowId === flow?.id ? chosen.view : 'list';
   const shown: FlowView = views.includes(view) ? view : 'page';
@@ -288,30 +296,34 @@ function FlowBody() {
     return (
       <>
         {problemNotice}
-        <EmptyState
-          icon={ListOrdered}
-          title={NO_FLOW}
-          compact
-          data-testid="flow-empty"
-          action={
-            setup ? (
-              <Button
-                size="sm"
-                icon={FileText}
-                data-testid="flow-choose"
-                disabled={choosing}
-                onClick={() => void chooseFlow()}
-              >
-                Choose PDF…
-              </Button>
-            ) : undefined
-          }
-        >
-          {setup
-            ? 'Choose the sabha’s running order as a PDF: Drashti reads its numbered items and shows them here, with Now and Next up. Only this window and a paired phone show it, never the screens.'
-            : 'The sabha’s running order is chosen in Pro Mode, with Choose PDF… in its Sabha flow.'}
-        </EmptyState>
-        {choosing && <Loading label="Reading the PDF…" immediate />}
+        {/* Centred in the panel while it fits, from its top when it does not (alpha.27, ui-centre11: it sat at the
+            panel's top, the Library's and the playlists' empty places centred in theirs). */}
+        <div className="my-auto">
+          <EmptyState
+            icon={ListOrdered}
+            title={NO_FLOW}
+            compact
+            data-testid="flow-empty"
+            action={
+              setup ? (
+                <Button
+                  size="sm"
+                  icon={FileText}
+                  data-testid="flow-choose"
+                  disabled={choosing}
+                  onClick={() => void chooseFlow()}
+                >
+                  Choose PDF…
+                </Button>
+              ) : undefined
+            }
+          >
+            {setup
+              ? 'Choose the sabha’s running order as a PDF: Drashti reads its numbered items and shows them here, with Now and Next up. Only this window and a paired phone show it, never the screens.'
+              : 'The sabha’s running order is chosen in Pro Mode, with Choose PDF… in its Sabha flow.'}
+          </EmptyState>
+          {choosing && <Loading label="Reading the PDF…" immediate />}
+        </div>
       </>
     );
 
@@ -397,7 +409,25 @@ function FlowBody() {
           }
         >
           {shown === 'list' ? (
-            <FlowReadList flow={flow} now={now} onPick={(i) => void setFlowNow(i)} />
+            <FlowReadList
+              flow={flow}
+              now={now}
+              onPick={(i) => void setFlowNow(i)}
+              edits={
+                setup
+                  ? {
+                      onEdit: (at) => {
+                        setItemTarget({ flowId: flow.id, target: { kind: 'edit', at } });
+                      },
+                      onAdd: (at) => {
+                        setItemTarget({ flowId: flow.id, target: { kind: 'add', at } });
+                      },
+                      onRemove: removeFlowItem,
+                      canAdd: canAddItem(flow),
+                    }
+                  : undefined
+              }
+            />
           ) : (
             <FlowPage key={flow.id} flow={flow} />
           )}
@@ -406,6 +436,15 @@ function FlowBody() {
         <div className="flex min-h-48 flex-1 shrink-0 flex-col pt-1">
           <FlowPage key={flow.id} flow={flow} />
         </div>
+      )}
+      {itemTarget !== null && itemTarget.flowId === flow.id && setup && (
+        <FlowItemDialog
+          flow={flow}
+          target={itemTarget.target}
+          onClose={() => {
+            setItemTarget(null);
+          }}
+        />
       )}
       {removing && (
         <ConfirmDialog

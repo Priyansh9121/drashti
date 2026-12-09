@@ -42,7 +42,7 @@ import { safeAddress } from './redact';
 import type { StreamWorker } from './stream-worker';
 import { MAC_AUTHORITIES, streamAuthorities } from './tls';
 import { pageAlive } from '../windows/send';
-import type { ToStreamWorker, WorkerStatus } from './worker/protocol';
+import { DRAIN_MS, type ToStreamWorker, type WorkerStatus } from './worker/protocol';
 import { NO_SOUND_MS, type NoSound, NoSoundWatch } from './no-sound';
 import { bytesPerHourAt, freeBytesOf, recordingWarning } from './recording-drive';
 import { type SoundQuit, SoundRecording } from './sound-recording';
@@ -261,6 +261,14 @@ export class StreamService {
   private workerStatus: WorkerStatus | null = null;
   private liveWanted = false;
   private recordWanted = false;
+  /**
+   * endtail27: End while a place was on air. The places take what was encoded before End ('ending'), and the worker
+   * and the stream's page are kept, until the worker answers End's number (drained) or DRAIN_MS and a second pass.
+   */
+  private ending: { id: number; bound: NodeJS.Timeout } | null = null;
+  private ends = 0;
+  /** Those waiting for End's drain to be over (drained()). */
+  private drainWaits: (() => void)[] = [];
   /** After an unexpected stop: what was going on, to go live again or offer to. */
   private resume: StreamStatus['resume'] = null;
   private heartbeat: NodeJS.Timeout | null = null;
@@ -353,7 +361,33 @@ export class StreamService {
   }
 
   private videoInUse(): boolean {
-    return this.liveWanted || this.recordWanted;
+    return this.liveWanted || this.recordWanted || this.ending !== null;
+  }
+
+  /** Resolves once End's drain is over (endtail27): at once when nothing is ending. YouTube's end waits for it. */
+  drained(): Promise<void> {
+    if (!this.ending) return Promise.resolve();
+    return new Promise((resolve) => {
+      this.drainWaits.push(resolve);
+    });
+  }
+
+  /** End's drain is over, or cut (a quit, Go live, the worker gone): no longer 'ending', and those waiting are told. */
+  private endingOver(): void {
+    const ending = this.ending;
+    if (!ending) return;
+    this.ending = null;
+    clearTimeout(ending.bound);
+    if (this.live.state === 'ending') this.live = { ...this.live, state: 'off' };
+    for (const resolve of this.drainWaits.splice(0)) resolve();
+  }
+
+  /** The worker answered End's number, or End's bound passed: the stream is off, and the worker goes if nothing wants it. */
+  private drainedNow(id: number): void {
+    if (this.ending?.id !== id) return;
+    this.endingOver();
+    this.settleWorker();
+    this.changed();
   }
 
   /** On air (or getting there) and recording, as the operator asked: for the quit question. */
@@ -1116,12 +1150,21 @@ export class StreamService {
     worker.onMessage((m) => {
       if (this.worker !== worker) return;
       if (m.type === 'log') this.deps.log(m.level, `[stream] ${m.message}`);
+      else if (m.type === 'drained') this.drainedNow(m.id);
       else this.fromWorker(m.status);
     });
     worker.onExit(() => {
       if (this.worker !== worker) return;
       this.worker = null;
       this.workerStatus = null;
+      // Gone while its places drained: nothing more can be sent, and it is not started again for that alone. As when
+      // a drain ends (settleWorker), the stream's page is told it no longer captures, and goes if nothing else wants it
+      // (review11: it stayed open, capturing, with no worker).
+      if (this.ending) {
+        this.endingOver();
+        this.contextChanged();
+        this.updateProgram();
+      }
       if (this.videoInUse()) {
         // It stopped by itself: start it again with what was wanted.
         this.deps.log('warn', 'The stream worker stopped; starting it again');
@@ -1407,6 +1450,8 @@ export class StreamService {
     const places = this.placesOf(profile);
     if (!places.ok) return places;
     this.ensureStreamGroup();
+    // Going live again while End's places drain: the worker cuts the drain, and this is a new stream.
+    this.endingOver();
     this.liveWanted = true;
     this.resume = null;
     this.live = {
@@ -1432,9 +1477,19 @@ export class StreamService {
   end(): StreamResult {
     if (!this.liveWanted) return { ok: false, message: 'The stream is not on air.' };
     this.liveWanted = false;
-    this.worker?.send({ type: 'endLive' });
+    // A place on air takes what was encoded before End (endtail27): 'ending' until the worker answers End's number.
+    const id = ++this.ends;
+    const onAir = this.live.state === 'live' && this.worker !== null;
+    this.worker?.send({ type: 'endLive', id });
+    if (onAir) {
+      const bound = setTimeout(() => {
+        this.drainedNow(id);
+      }, DRAIN_MS + 1000);
+      bound.unref();
+      this.ending = { id, bound };
+    }
     this.live = {
-      state: 'off',
+      state: onAir ? 'ending' : 'off',
       since: null,
       health: 'off',
       bitrateKbps: null,
@@ -1786,6 +1841,8 @@ export class StreamService {
   /** Close everything (Drashti is quitting on purpose: the stream ends, and is not resumed). */
   close(): void {
     this.closing = true;
+    // A quit cuts End's drain (endtail27): the worker is stopped below at once, and the stream is off.
+    this.endingOver();
     void this.soundRecording.stop();
     this.speechPort?.close();
     this.speechPort = null;

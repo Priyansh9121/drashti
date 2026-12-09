@@ -1,5 +1,11 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import type { StudioOpen } from '../../../shared/lower-thirds';
+import {
+  STUDIO_CLOSED_PRACTICE,
+  STUDIO_KEPT_PRACTICE,
+  type StudioCloseReason,
+  type StudioClosing,
+  type StudioOpen,
+} from '../../../shared/lower-thirds';
 import { useNotice } from '../operator/actions';
 import { startPractice, usePractice } from '../practice/practice-store';
 import { closeStudioAsPracticeBegins, openStudio } from './lower-thirds-store';
@@ -15,13 +21,19 @@ import { closeStudioAsPracticeBegins, openStudio } from './lower-thirds-store';
 const PRACTICE_LINE = 'Practice is on: Lower Thirds work the hall’s screens. Stop practising first.';
 
 const asked: StudioOpen[] = [];
-let closes = 0;
+const closes: StudioCloseReason[] = [];
+let closing: StudioClosing = 'closed';
 const g = globalThis as { window?: unknown };
 let before: unknown;
 
+const settle = async () => {
+  for (let i = 0; i < 5; i += 1) await Promise.resolve();
+};
+
 beforeEach(() => {
   asked.length = 0;
-  closes = 0;
+  closes.length = 0;
+  closing = 'closed';
   before = g.window;
   g.window = {
     drashti: {
@@ -30,9 +42,9 @@ beforeEach(() => {
           asked.push(open);
           return Promise.resolve({ ok: true });
         },
-        closeStudio: () => {
-          closes += 1;
-          return Promise.resolve(null);
+        closeStudio: (why: StudioCloseReason) => {
+          closes.push(why);
+          return Promise.resolve(closing);
         },
       },
     },
@@ -62,13 +74,37 @@ describe('the Lower Thirds studio and the practice show', () => {
     expect(useNotice.getState().text).toBe(PRACTICE_LINE);
   });
 
-  it('a studio open before the practice show began is closed as it begins: its Show and Hide work the hall', () => {
+  it('a studio open before the practice show began is closed as it begins: its Show and Hide work the hall', async () => {
     const stop = closeStudioAsPracticeBegins();
     startPractice();
     expect(usePractice.getState().on).toBe(true);
     // Already on: asked once.
     startPractice();
+    await settle();
     stop();
-    expect(closes).toBe(1);
+    expect(closes).toEqual(['practice']);
+    // Review 10: one line says why it closed.
+    expect(useNotice.getState().text).toBe(STUDIO_CLOSED_PRACTICE);
+    expect(usePractice.getState().on).toBe(true);
+  });
+
+  it('kept open (its changes not saved, and Stop practising chosen in the studio): practice stops, and says why', async () => {
+    closing = 'kept';
+    const stop = closeStudioAsPracticeBegins();
+    startPractice();
+    await settle();
+    stop();
+    expect(usePractice.getState().on).toBe(false);
+    expect(useNotice.getState().text).toBe(STUDIO_KEPT_PRACTICE);
+  });
+
+  it('no studio open: practice begins with no word about it', async () => {
+    closing = 'none';
+    const stop = closeStudioAsPracticeBegins();
+    startPractice();
+    await settle();
+    stop();
+    expect(usePractice.getState().on).toBe(true);
+    expect(useNotice.getState().text).toBeNull();
   });
 });

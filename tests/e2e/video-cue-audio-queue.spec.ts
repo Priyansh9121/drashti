@@ -7,6 +7,7 @@ import { longestPcmWait, type PcmDelivery } from '../../src/main/testing/pcm-gap
 import { PCM_QUEUE_OBSERVER } from '../../src/main/testing/pcm-queue-observer';
 import {
   createPcmNativeProbe,
+  type PcmNativeProbe,
   type PcmNativeSnapshot,
   type PcmClockExchange,
 } from '../../src/main/testing/a25-a08-pcm-diagnostic';
@@ -138,6 +139,22 @@ test('The stream forwards continuous PCM while its drawing page handles a half-s
       .toBe(true);
     if (!reader) throw new Error('No actual native PCM worker for the control');
     await reader.evaluate(createPcmNativeProbe, undefined);
+    // The worker is listed as soon as the sound page makes it, before its module has loaded and its forwarder has
+    // started (program/encoder-audio.ts). The long frame is judged only over sound already on its way, so the frame
+    // waits for proof of that: the probe's first stage-3 row, the worker's first audio packet into its port. Without
+    // it the first post once came 4 ms into the frame (B's rehearsal run 48226821880, Windows Black: the check below
+    // that posts began before the frame).
+    const sending = reader;
+    await expect
+      .poll(
+        () =>
+          sending.evaluate(() => {
+            const probe = (globalThis as { a25PcmNativeProbe?: PcmNativeProbe }).a25PcmNativeProbe;
+            return probe?.snapshot().rows.some((row) => row.stage === 3) ?? false;
+          }),
+        { message: 'the sound page’s PCM worker sends its first audio packet before the long frame' },
+      )
+      .toBe(true);
     await exchange(1);
     await beginWatch(app);
     const longFrame = await stream.evaluate(() => {

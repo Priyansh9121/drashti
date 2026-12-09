@@ -2,9 +2,15 @@ import { spawn } from 'node:child_process';
 import { constants, setPriority } from 'node:os';
 import { libraryInput } from '../media/ffmpeg-input';
 import { ffmpegEnv } from '../stream/worker/ffmpeg-env';
-import { letGo } from '../system/let-go';
+import { KILL_AFTER_TERM_MS, letGo } from '../system/let-go';
 
 const FRAME_READ_MS = 15_000;
+/**
+ * How long an answer waits for its FFmpeg to have gone once let go (review 9): past letGo's kill, so a wedged one is
+ * gone too, but never for ever. Trim's cut and the snapshot open the same file next, and on Windows a file an FFmpeg
+ * still holds cannot be moved or deleted.
+ */
+const GONE_WAIT_MS = KILL_AFTER_TERM_MS + 1000;
 
 /** Read from the preceding keyframe, then stop as soon as the next displayed frame is known. */
 export function frameAtOrBefore(ffmpeg: string, file: string, atMs: number): Promise<number | null> {
@@ -50,13 +56,24 @@ export function frameAtOrBefore(ffmpeg: string, file: string, atMs: number): Pro
     let previous: number | null = null;
     let partial = '';
     let done = false;
-    const finish = (at: number | null) => {
+    // `ended`: it has gone already (its close) or never started (its error): answered at once.
+    const finish = (at: number | null, ended = false) => {
       if (done) return;
       done = true;
       clearTimeout(timer);
+      if (ended || child.exitCode !== null || child.signalCode !== null) {
+        resolve(at);
+        return;
+      }
+      // Answered once it has gone, or GONE_WAIT_MS on whatever happens.
+      const answer = () => {
+        clearTimeout(bound);
+        resolve(at);
+      };
+      const bound = setTimeout(answer, GONE_WAIT_MS);
+      child.once('exit', answer);
       // Let go: asked to end, then killed 3 s later if it has not gone (robust27 R27-1).
       letGo(child);
-      resolve(at);
     };
     const timer = setTimeout(() => finish(null), FRAME_READ_MS);
     child.stderr.on('data', (chunk: Buffer) => {
@@ -76,7 +93,11 @@ export function frameAtOrBefore(ffmpeg: string, file: string, atMs: number): Pro
         previous = at;
       }
     });
-    child.on('error', () => finish(null));
-    child.on('close', (code) => finish(code === 0 ? previous : null));
+    child.on('error', () => {
+      finish(null, true);
+    });
+    child.on('close', (code) => {
+      finish(code === 0 ? previous : null, true);
+    });
   });
 }

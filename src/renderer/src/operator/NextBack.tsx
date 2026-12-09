@@ -15,6 +15,13 @@ import { NextPicture, useNextCaption } from './NextPreview';
  * (Part 4, his idea O) a small one sits beside Next, so a glance says what Next puts up. Under them, Oops (his idea B):
  * what was on the screens before the last change comes back, one step a press. In the practice show they work the
  * practice.
+ *
+ * In line with LIVE's picture (alpha.27, the owner's review of 8 Dec, item 2: "not properly centered/aligned"): the row
+ * is Back, the next picture, Next, in even tracks either side of the picture (1fr, auto, 1fr), so Back starts at the
+ * picture's left edge, Next ends at its right, and the pair's middle is the picture's middle, where the next picture
+ * sits, against Next. Until then the next picture came after Next, which put the pair 32 px left of the middle (its
+ * 56 px and a gap, halved). The buttons keep their widths, so their keys, words and padding are as they were. Oops
+ * starts at the picture's left edge on the line under them.
  */
 
 /**
@@ -35,6 +42,16 @@ const KEY_WHEN_ROOM = 'w-5 @max-[20.5rem]/nextback:hidden';
 /** The key's room given back at the start where it shows; even padding where it doesn't (px-4, 3.5 at the narrowest). */
 const WORDS_CENTRED =
   '@min-[20.5rem]/nextback:gap-1.5 @min-[20.5rem]/nextback:pl-7.5 @min-[20.5rem]/nextback:pr-1 @max-[19rem]/nextback:px-3.5';
+
+/**
+ * Oops's words in its middle the same way (alpha.27, the owner's "i still see a lot of UI mis-center in the app", 9
+ * Dec): its see-through F9 kept its room after the words, so "Oops" sat 15 px left of the button's middle. The key has a
+ * fixed 20 px room (OOPS_KEY) with the button's 4 px gap before it and 4 px after; the same 28 px is the room before
+ * the icon, so the icon and word are centred and the key showing moves nothing. 10 px wider than before (106 px); the
+ * zoom's percent leaves the line 10 px sooner to match (operator/LiveZoom.tsx).
+ */
+export const OOPS_KEY = 'w-5';
+export const OOPS_CENTRED = 'pl-7 pr-1';
 
 export function NextBack({
   platform,
@@ -78,7 +95,8 @@ export function NextBack({
     <>
       <div
         // Their keys only where they fit (alpha.21: in the owner's live column at its least, Next ran into the picture).
-        className="@container/nextback grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto] items-center gap-2 px-3 pt-2"
+        // Even tracks either side of the next picture, so the pair is centred under LIVE's picture (item 2).
+        className="@container/nextback grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-2 px-3 pt-2"
         role="group"
         aria-label="Next and Back"
       >
@@ -98,6 +116,19 @@ export function NextBack({
         >
           Back
         </Button>
+        {/* Next up (Session 55): a small picture of what Next puts up; black when nothing follows. In the row's middle,
+            against Next (item 2), so Back and Next sit evenly either side of LIVE's middle. */}
+        <span
+          className="relative block aspect-video w-14 shrink-0 overflow-hidden rounded-sm border border-line-strong bg-black"
+          data-testid="next-up"
+          data-kind={next?.kind ?? 'none'}
+          data-a11y-picture
+          role="img"
+          aria-label={`Next up: ${caption}`}
+          title={`Next up: ${caption}`}
+        >
+          <NextPicture next={next} />
+        </span>
         <Button
           variant="primary"
           size="lg"
@@ -115,26 +146,14 @@ export function NextBack({
         >
           Next
         </Button>
-        {/* Next up (Session 55): a small picture of what Next puts up; black when nothing follows. */}
-        <span
-          className="relative block aspect-video w-14 shrink-0 overflow-hidden rounded-sm border border-line-strong bg-black"
-          data-testid="next-up"
-          data-kind={next?.kind ?? 'none'}
-          data-a11y-picture
-          role="img"
-          aria-label={`Next up: ${caption}`}
-          title={`Next up: ${caption}`}
-        >
-          <NextPicture next={next} />
-        </span>
       </div>
       {captionLine && (
         <p className="px-3 pt-1.5 text-sm break-words text-fg" data-testid="next-caption">
           {caption}
         </p>
       )}
-      {/* Oops under Back, and the ? at the end of its line (beside Next, the small picture has its place); the live
-          zoom's buttons between them, at the end (alpha.27, item 1). */}
+      {/* Oops under Back, from the picture's left edge, and the ? at the end of its line; the live zoom's buttons between
+          them, at the end (alpha.27, item 1). */}
       {oops && (
         <div className="@container/oops flex items-center justify-between gap-2 px-3 pt-1.5">
           <Button
@@ -142,6 +161,8 @@ export function NextBack({
             instant
             icon={Undo2}
             kbd={shortcutText('oops', platform)}
+            kbdClassName={OOPS_KEY}
+            className={OOPS_CENTRED}
             disabled={!canOops}
             data-testid="show-oops"
             title="Put back what was on the screens before the last change"

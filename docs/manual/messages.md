@@ -1,6 +1,6 @@
 # Messages and timers
 
-**Messages** puts a line on the hall's screens, such as "Car 12 please move". **Timers** runs countdowns and clocks, for the stage or for everyone to see. Choose either tool beside LIVE to open its own window. Press it again to bring that same window forward. Closing a window keeps messages on the screens and timers running. Use **Help** inside the window for its instructions.
+**Messages** puts a line on the hall's screens, such as "Car 12 please move". **Timers** runs countdowns and clocks, for the stage or for everyone to see. Choose either tool beside LIVE to open its own window. Press it again to bring that same window forward. Closing a window keeps messages on the screens and timers running. Starting a practice show closes both windows, as they work the hall's screens. Use **Help** inside the window for its instructions.
 
 ## Messages
 
@@ -15,7 +15,7 @@
 3. Change the words and press **Update** to put them up.
 4. Press **Take off** to remove it. In the main Drashti window, **F6** removes every message.
 
-![Help for Messages](../screenshots/what-is-this.png)
+![The Messages window, a message up on the hall’s screens](../screenshots/messages-window.png)
 
 ## A message's look
 
@@ -45,7 +45,7 @@
 3. The default stage view shows running timers. A custom stage layout shows the timers assigned to its boxes.
 4. **Calendar** opens the calendar in the main Drashti window.
 
-![How it looks for the audience: where, the label, the ring and the warning](../screenshots/manual-timers.png)
+![The Timers window, a countdown going](../screenshots/timers-window.png)
 
 ## A timer for the audience
 

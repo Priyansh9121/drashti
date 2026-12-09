@@ -44,7 +44,9 @@ Audio’s **+ › Import** accepts an M3U file as well as sounds. An M3U makes a
 
 In Pro Mode, **Start, end and markers…** in Media or Audio also offers **Save as M4A…**. Choose Start and End, tick **Also add it to the library** if needed, then choose where to save. This makes a separate audio file. Saving the copy does not apply unsaved marker edits to the original; the dialog’s ordinary **Save** keeps those marker edits for the original’s uses.
 
-![An ordinary playlist with a placeholder audio row at the bottom](../screenshots/playlist-cards.png)
+![Start, end and markers… in Pro Mode: Also add it to the library ticked, and Save as M4A…](../screenshots/audio-save-m4a.png)
+
+![Trim on a placeholder audio row: Start and End set, and Save trimmed audio](../screenshots/audio-trim-dialog.png)
 
 ## Sound and picture…
 

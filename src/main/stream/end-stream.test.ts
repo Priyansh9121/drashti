@@ -122,8 +122,75 @@ describe('Main’s End the stream… (index.ts) is endStream, after the operator
   it('asks endStream with the service’s end, the profile in use and YouTube’s end, and never reads every profile first', () => {
     const body = endHandler();
     expect(body).toMatch(
-      /if \(!fromOperator\(e\) \|\| !confirmedSchema\.safeParse\(confirm\)\.success\)\s*return \{ ok: false as const, message: 'Ending the stream needs the operator to confirm it\.' \};\s*(\/\/[^\n]*\n\s*)*return endStream\(\{\s*end: \(\) => streaming\.end\(\),\s*profileInUse: \(\) => streaming\.activeProfile\(\)\.id,\s*streamEnded: \(profileId\) => youtube\.streamEnded\(profileId\),\s*warn: \(line\) => log\.warn\(line\),\s*\}\);\s*\}\);\s*$/u,
+      /if \(!fromOperator\(e\) \|\| !confirmedSchema\.safeParse\(confirm\)\.success\)\s*return \{ ok: false as const, message: 'Ending the stream needs the operator to confirm it\.' \};\s*(\/\/[^\n]*\n\s*)*return endStream\(\{\s*end: \(\) => streaming\.end\(\),\s*profileInUse: \(\) => streaming\.activeProfile\(\)\.id,\s*streamEnded: \(profileId\) => youtube\.streamEnded\(profileId\),\s*drained: \(\) => streaming\.drained\(\),\s*warn: \(line\) => log\.warn\(line\),\s*\}\);\s*\}\);\s*$/u,
     );
     expect(body).not.toContain('profilesView(');
+  });
+});
+
+/*
+ * endtail27 (the lead's ruling of 3 Dec 2026, 23:19): End lets the places on air take what was encoded before End, so
+ * YouTube's end of the broadcast comes after that drain (drained()), never before it. End still answers at once, and
+ * the profile is read right after end(): the one that was on air, even if the operator switches profile meanwhile.
+ */
+describe('End the stream…: YouTube’s end of the broadcast waits for the places’ drain (endtail27)', () => {
+  /** endStream's parts with a drain the row ends: drained() resolves (or fails) when the row says so. */
+  function drainingParts(over: Partial<Omit<EndStreamParts, 'warn'>> = {}) {
+    let finish = (): void => undefined;
+    let fail = (_error: unknown): void => undefined;
+    const drain = new Promise<void>((resolve, reject) => {
+      finish = resolve;
+      fail = reject;
+    });
+    // A failed drain that endStream never took is the row's to see, not an unhandled rejection.
+    drain.catch(() => undefined);
+    const p = { ...parts(over), drained: vi.fn(() => drain) };
+    return { p, over: finish, fail, settle: () => new Promise((r) => setImmediate(r)) };
+  }
+
+  it('R6: YouTube’s end is not asked until drained() resolves, then once, for the profile read right after end()', async () => {
+    let profile = 'placeholder-profile';
+    const { p, over, settle } = drainingParts({ profileInUse: vi.fn(() => profile) });
+    expect(outcomeOf(p as EndStreamParts), 'End answers at once').toBe(ENDED);
+    expect(p.profileInUse, 'the profile on air is read right after end()').toHaveBeenCalledTimes(1);
+    // The operator switches profile while the places drain.
+    profile = 'placeholder-other-profile';
+    await settle();
+    expect(p.streamEnded, 'not while the places drain').not.toHaveBeenCalled();
+    over();
+    await settle();
+    expect(p.streamEnded).toHaveBeenCalledTimes(1);
+    expect(p.streamEnded).toHaveBeenCalledWith('placeholder-profile');
+    expect(p.warn).not.toHaveBeenCalled();
+  });
+
+  it('R6: a drain that fails is warned by its kind, and YouTube’s end is never asked twice or from it', async () => {
+    const { p, fail, settle } = drainingParts();
+    expect(outcomeOf(p as EndStreamParts)).toBe(ENDED);
+    fail(libraryFailure({ name: 'SqliteError', code: 'SQLITE_BUSY' }));
+    await settle();
+    expect(p.streamEnded).not.toHaveBeenCalled();
+    expect(logged(p.warn)).toEqual([`${LINE} (SqliteError SQLITE_BUSY)`]);
+  });
+
+  it('R6: YouTube’s end that throws after the drain is warned by its kind, once', async () => {
+    const { p, over, settle } = drainingParts({
+      streamEnded: () => {
+        throw libraryFailure({ code: 'ECONNRESET' });
+      },
+    });
+    expect(outcomeOf(p as EndStreamParts)).toBe(ENDED);
+    expect(p.warn, 'nothing said before the drain is over').not.toHaveBeenCalled();
+    over();
+    await settle();
+    expect(p.streamEnded).toHaveBeenCalledTimes(1);
+    expect(logged(p.warn)).toEqual([`${LINE} (Error ECONNRESET)`]);
+  });
+
+  it('R6: Main’s End the stream… hands endStream the service’s drained()', () => {
+    const main = readFileSync(join(__dirname, '..', 'index.ts'), 'utf8');
+    const from = main.indexOf('handle(IPC.stream.end,');
+    const body = main.slice(from, main.indexOf('handle(IPC.stream.', from + 1));
+    expect(body).toContain('drained: () => streaming.drained(),');
   });
 });

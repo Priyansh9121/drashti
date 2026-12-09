@@ -53,6 +53,11 @@ import { useWhatIsThis } from '../help/WhatIsThis';
 type Row = { kind: 'heading'; library: string } | { kind: 'item'; p: PresentationSummary; index: number };
 const ITEM_HEIGHT = 60;
 const HEADING_HEIGHT = 30;
+/**
+ * Room above the first row for its focus ring (2 px out, past 2 px), the rows being placed from the list's top edge,
+ * which clips what overflows it (alpha.27, ui-centre11 pass 2: the first row's ring showed 1 px of its 4 there).
+ */
+const RING_ROOM = 4;
 /** Drawn beyond the visible part of the list, so scrolling never shows a gap. */
 const MARGIN = 600;
 
@@ -271,7 +276,11 @@ export function PresentationList({ platform }: { platform: string }) {
       ),
     [rows, playlistOpen, selectedId],
   );
-  const layout = useMemo(() => layoutRows(heights), [heights]);
+  // Every place below the ring's room: what is drawn, what is scrolled to and what a box touches agree.
+  const layout = useMemo(() => {
+    const laid = layoutRows(heights);
+    return { offsets: laid.offsets.map((top) => top + RING_ROOM), total: laid.total + RING_ROOM };
+  }, [heights]);
   // Its rows measured only when they can have moved, never on a scroll (structure-motion.ts, review S3).
   useListMotion(listRef, rowIds, presentationsView(tab, searching, filters), 'data-structure-row', layout);
   const { start, end } = visibleRows(layout, view.top, view.height, MARGIN);
@@ -321,8 +330,10 @@ export function PresentationList({ platform }: { platform: string }) {
     if (!ul || !selectedId || tab !== 'presentations' || searching) return;
     const { rows: now, layout: at, heights: sizes } = latest.current;
     const index = now.findIndex((r) => r.kind === 'item' && r.p.id === selectedId);
-    const to = scrollToShow(at, sizes, index, ul.scrollTop, ul.clientHeight);
-    if (to !== null) ul.scrollTop = to;
+    // With its focus ring's room in view on both sides (alpha.27, review11 of ui-centre11 pass 2): brought back up,
+    // the first presentation was scrolled to its place, 4, past the room above it, and its ring was cut 3 px.
+    const to = scrollToShow(at, sizes, index, ul.scrollTop + RING_ROOM, ul.clientHeight - 2 * RING_ROOM);
+    if (to !== null) ul.scrollTop = Math.max(0, to - RING_ROOM);
   }, [selectedId, tab, searching]);
 
   const onKeyDown = (e: KeyboardEvent<HTMLUListElement>) => {

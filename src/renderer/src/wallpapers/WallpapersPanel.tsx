@@ -287,12 +287,16 @@ export function WallpapersPanel({ fill = false }: { fill?: boolean } = {}) {
       }}
     >
       {/* Import…'s words only where they fit beside the heading (alpha.21: the owner's column at its least cut the
-          heading to "Wallpap"); its icon alone narrower, named Import… either way. */}
-      <div className="@container/wallpapers flex h-9 shrink-0 items-center gap-1 px-3" data-strip="">
+          heading to "Wallpap"); its icon alone narrower, named Import… either way. On the left column's lines (alpha.27,
+          ui-top11): Import… ends 8 px in, where the pills, the rows and the tiles end. */}
+      <div className="@container/wallpapers flex h-9 shrink-0 items-center gap-1 pr-2 pl-3" data-strip="">
         <h2 id={headingId} className="flex flex-1 items-center gap-1.5 px-1 text-sm font-bold">
           <WallpaperIcon size={15} aria-hidden="true" className="shrink-0 text-muted" />
           Wallpapers
         </h2>
+        {/* Its ? before Import… (alpha.27, ui-top11, the lead's call C): its held room lies beside the heading, so
+            Import… ends on the column's edge with Help off as on. */}
+        {help.button}
         <Button
           size="sm"
           icon={ImagePlus}
@@ -304,7 +308,6 @@ export function WallpapersPanel({ fill = false }: { fill?: boolean } = {}) {
         >
           <span className="hidden @[14rem]/wallpapers:inline">Import…</span>
         </Button>
-        {help.button}
       </div>
       {chosenOne && <MissingNotice wallpaper={chosenOne} />}
       {wallpapers.length === 0 ? (
@@ -312,7 +315,9 @@ export function WallpapersPanel({ fill = false }: { fill?: boolean } = {}) {
           ref={emptyBox}
           role="group"
           aria-label="No wallpapers yet"
-          className="min-h-0 overflow-y-auto px-2 pb-2"
+          // Its focus ring inside its own edge (alpha.27, ui-top11's pass 2), as the playlists' empty note's: the
+          // column round it would cut a ring drawn 2 px out.
+          className="min-h-0 overflow-y-auto px-2 pb-2 focus-visible:-outline-offset-2"
           tabIndex={emptyScrolls ? 0 : undefined}
         >
           <EmptyState icon={WallpaperIcon} title="No wallpapers yet" compact data-testid="wallpapers-empty">
@@ -320,9 +325,13 @@ export function WallpapersPanel({ fill = false }: { fill?: boolean } = {}) {
           </EmptyState>
         </div>
       ) : (
+        // The ring's room above the first row (alpha.27, ui-flows12): the list scrolls, so its top cut the first row's
+        // ring away by its 4 px (2 px ring, 2 px apart); its sides and foot had theirs. Three to a row at every width:
+        // two in the least column (ui-flows12, e553cb036) gave 3 wallpapers two rows, and in CI's Windows window the
+        // playlists kept 176 of their 180 px (wallpapers.spec); the names there stay short, whole in their tooltips.
         <ul
           aria-label="Wallpapers"
-          className="grid min-h-0 grid-cols-3 content-start gap-1 overflow-y-auto px-2 pb-2"
+          className="grid min-h-0 grid-cols-3 content-start gap-1 overflow-y-auto px-2 pt-1 pb-2"
         >
           {wallpapers.map((w) => (
             <WallpaperTile key={w.id} wallpaper={w} chosen={w.id === view?.chosenId} />

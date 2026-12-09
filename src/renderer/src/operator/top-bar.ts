@@ -26,15 +26,18 @@ export type IconAloneButton = (typeof MAY_SHOW_ICON_ALONE)[number];
  * on Windows (top-bar.test.ts); its affected words wait one more 16 px step, keeping at least 48 px of the live line.
  * Crowded widths were worked out again by top-bar.test.ts's own budget when Announcements' button left the bar
  * (before: 1648, 1552, 1488 and 1312), and both again in alpha.27 when Ready? left it and Picture in Picture (its words
- * wider) came into its place (before: Simple Mode 1280 and 1472, Ready? 1184 and 1376, Phones and Stream as now).
+ * wider) came into its place (before: Simple Mode 1280 and 1472, Ready? 1184 and 1376, Phones and Stream as then), and
+ * again in alpha.27 (ui-top11, the lead's call A) when the ? beside Stream and Phones went to their panels' headers,
+ * 44 px narrower, so each comes back sooner (before: Simple Mode 1360 and 1552, Picture in Picture 1248 and 1440,
+ * Phones 1120 and 1312, Stream 1056).
  */
 export const WORDS_FROM: Readonly<
   Record<IconAloneButton, { readonly quiet: number; readonly crowded: number }>
 > = {
-  simple: { quiet: 1360, crowded: 1552 },
-  pip: { quiet: 1248, crowded: 1440 },
-  phones: { quiet: 1120, crowded: 1312 },
-  stream: { quiet: 1056, crowded: 1056 },
+  simple: { quiet: 1312, crowded: 1504 },
+  pip: { quiet: 1200, crowded: 1408 },
+  phones: { quiet: 1072, crowded: 1120 },
+  stream: { quiet: 1024, crowded: 1056 },
 };
 
 /** Each button's class names below its width: its words for screen readers only, and itself square (32 px). */
@@ -42,19 +45,19 @@ const BELOW: Readonly<
   Record<IconAloneButton, Readonly<Record<'quiet' | 'crowded', { words: string; icon: string }>>>
 > = {
   simple: {
-    quiet: { words: 'max-[1360px]:sr-only', icon: 'max-[1360px]:w-8 max-[1360px]:px-0' },
-    crowded: { words: 'max-[1552px]:sr-only', icon: 'max-[1552px]:w-8 max-[1552px]:px-0' },
+    quiet: { words: 'max-[1312px]:sr-only', icon: 'max-[1312px]:w-8 max-[1312px]:px-0' },
+    crowded: { words: 'max-[1504px]:sr-only', icon: 'max-[1504px]:w-8 max-[1504px]:px-0' },
   },
   pip: {
-    quiet: { words: 'max-[1248px]:sr-only', icon: 'max-[1248px]:w-8 max-[1248px]:px-0' },
-    crowded: { words: 'max-[1440px]:sr-only', icon: 'max-[1440px]:w-8 max-[1440px]:px-0' },
+    quiet: { words: 'max-[1200px]:sr-only', icon: 'max-[1200px]:w-8 max-[1200px]:px-0' },
+    crowded: { words: 'max-[1408px]:sr-only', icon: 'max-[1408px]:w-8 max-[1408px]:px-0' },
   },
   phones: {
-    quiet: { words: 'max-[1120px]:sr-only', icon: 'max-[1120px]:w-8 max-[1120px]:px-0' },
-    crowded: { words: 'max-[1312px]:sr-only', icon: 'max-[1312px]:w-8 max-[1312px]:px-0' },
+    quiet: { words: 'max-[1072px]:sr-only', icon: 'max-[1072px]:w-8 max-[1072px]:px-0' },
+    crowded: { words: 'max-[1120px]:sr-only', icon: 'max-[1120px]:w-8 max-[1120px]:px-0' },
   },
   stream: {
-    quiet: { words: 'max-[1056px]:sr-only', icon: 'max-[1056px]:w-8 max-[1056px]:px-0' },
+    quiet: { words: 'max-[1024px]:sr-only', icon: 'max-[1024px]:w-8 max-[1024px]:px-0' },
     crowded: { words: 'max-[1056px]:sr-only', icon: 'max-[1056px]:w-8 max-[1056px]:px-0' },
   },
 };
@@ -69,21 +72,13 @@ export const iconClass = (button: IconAloneButton, crowded: boolean): string =>
 
 /**
  * Narrower still, below 1280 px with Phones on (Session 51, S2-3's review, kept): the network's badge says its count
- * alone beside its icon, and the ? beside Stream and Phones go (each panel has its own ?).
+ * alone beside its icon. (The ? beside Stream and Phones went too until alpha.27, when they left the top bar for their
+ * panels' headers at every width.)
  */
 export const WORDS_IF_NARROWER = 'max-[1280px]:sr-only';
-/** A ? beside a top bar button, gone below 1280 px while Phones is on. */
-export const HIDDEN_IF_NARROWER = 'max-[1280px]:hidden';
 
 /**
  * Phones on below 1280 px: the header's two outer gaps are 12 px instead of 16, giving the live states 8 px more.
  * The button group's sizes, spacing and right anchor stay as they were; Help and LIVE/Off still move no control.
  */
 export const COMPACT_HEADER_GAP = 'max-[1280px]:gap-3';
-
-/**
- * The ? beside Stream and Phones (help/WhatIsThis.tsx): the header's compact room, held while Help is off
- * (alpha.24, topbar; the a25 list's item 6), so turning Help on or off moves nothing in the bar. The widths above count
- * that room whether Help is on or off; before, with Help off, Stream moved 40 px and Phones 20 px as Help came on.
- */
-export const HELP_ROOM = { compact: true, keepRoom: true } as const;

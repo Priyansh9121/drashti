@@ -1,4 +1,4 @@
-import { openToolWindow, toolWindow } from './tool-window';
+import { openToolWindow, sizeToolWindow, toolWindow } from './tool-window';
 import type { ElectronApplication, Locator, Page } from '@playwright/test';
 import { expect, test } from '@playwright/test';
 import { spawnSync } from 'node:child_process';
@@ -19,7 +19,8 @@ import { DEFAULT_LOWER_THIRD_LOOK } from '../../src/shared/lower-thirds';
 import type { PageGlobals } from './helpers';
 import { helpOn } from './help';
 import { logLines } from './log-lines';
-import { device, networkOn, NETWORK_ENV, pairByQr, pairingCode, TABLET } from './devices';
+import { apiCall, device, networkOn, NETWORK_ENV, pairByQr, pairingCode, pairToken, TABLET } from './devices';
+import { CHAT_API } from '../../src/shared/chat';
 import {
   chooseMenuItem,
   closeLibrary,
@@ -83,6 +84,8 @@ import { PDF_ENV, phoneAsks, placeholderPdf, playlistOf } from './pro-phone';
 import { linkFinished, linkView, pasteLink } from './paste-link';
 import { importItem } from './import-details';
 import { cutOff, liveColumnToTop, sizeOperatorWindow } from './window-size';
+import { choosePreviewSize, chooseView } from './playlist-view';
+import { chooseInPanel, ENGLISH, openPanel, rowAction, writeFlows } from './sabha-flow';
 
 /*
  * The screenshots in docs/screenshots/, with placeholder content only. Taken
@@ -3490,9 +3493,18 @@ test('the Drashti Manual’s pictures: the manual, the guides, the levels, a tim
   await part(win, 'manual-more-tools', [dock]);
   await win.setViewportSize({ width: 1280, height: 720 });
 
-  await openSection(win, 'picture-in-picture');
-  await win.getByTestId('pip-open').click();
-  await dialogShot('pip-dialog', 'manual-pip');
+  // Picture in Picture's panel beside LIVE (alpha.27, pipux10), as a newcomer meets it: opened along the bottom, with
+  // a picture chosen under What to show small, Show on the screens and its line, then Where and Size. Nothing is put
+  // up, so the hall is never touched and the first-time hint shows.
+  await win.setViewportSize({ width: 1280, height: 1100 });
+  await win.getByTestId('bar-pip').click();
+  const pipPanel = win.getByTestId('pip-panel');
+  await expect(pipPanel).toBeVisible();
+  await pipPanel.getByTestId('pip-panel-kind-media').click();
+  await expect(pipPanel.getByTestId('pip-panel-show')).toBeEnabled();
+  await toTop();
+  await part(win, 'manual-pip', [live]);
+  await win.setViewportSize({ width: 1280, height: 720 });
   await openSection(win, 'qr-code');
   await win.getByTestId('qr-code-open').click();
   const qr = win.getByTestId('qr-dialog');
@@ -3925,5 +3937,223 @@ test('From a Link: explicit MP3 format and quality in an ordinary playlist (alph
   } finally {
     await app.close();
     rmSync(work, { recursive: true, force: true });
+  }
+});
+
+/*
+ * alpha.27's new layout for the manual (shots10, 9 Dec 2026; the release gate's "fresh screenshots"). The existing cases
+ * retake the operator window whole, so its new top bar and bottom strip come with them; these show close up what the
+ * manual names but no picture shows yet. In the placeholder sabha running (`running`), at 1280 x 720:
+ *   - bottom-strip: the clears, then Picture in Picture and Lower Thirds (Pro Mode's), the status bar under them;
+ *   - playlist-view-menu: View, the small icon beside the open playlist's name, its menu open on a thumbnail grid (the
+ *     views, then the preview sizes, which only the grid and cards have);
+ *   - playlist-view-grid: the open playlist as a thumbnail grid at Medium;
+ *   - add-video-dialog: Add a video…, from the end of the playlist, a Library video ticked;
+ *   - messages-window and timers-window: each its own window since 6 Dec, a message up and a timer going, at the sizes
+ *     they open at (operator-tool-windows.ts).
+ * Nothing is added, saved or taken off for a picture: View goes back to List, and Add a video… is cancelled.
+ */
+test('alpha.27’s layout: the bottom strip, the playlist’s View menu and grid, Add a video…, and the Messages and Timers windows (shots10)', async () => {
+  test.setTimeout(240_000);
+  const dir = mkdtempSync(join(tmpdir(), 'drashti-shots-a27-layout-'));
+  const { app } = await launchApp();
+  try {
+    const win = await operatorPage(app);
+    await operatorReady(win);
+    await win.setViewportSize({ width: 1280, height: 720 });
+    // A video in the Library only, for Add a video… to offer (the Library's own import: no playlist takes it).
+    const clip = await makeTestVideo(win, join(dir, 'Placeholder opening video.mp4'), {
+      seconds: 2,
+      hue: 200,
+      h264: true,
+    });
+    const [clipId = ''] = await importAndGetIds(win, [clip]);
+    expect(clipId).not.toBe('');
+    await running(app, win);
+    await liveColumnToTop(win.getByRole('complementary', { name: 'Live' }));
+
+    // The bottom strip, Pro Mode's: the clears, then Picture in Picture and Lower Thirds beside them.
+    await expect(win.getByTestId('layer-bar')).toBeVisible();
+    await expect(win.getByTestId('bar-pip')).toBeVisible();
+    await expect(win.getByTestId('bar-lower-thirds')).toBeVisible();
+    await barAndStatus(win, 'bottom-strip');
+
+    // View beside the open playlist's name: a thumbnail grid at Medium, its menu open (views and sizes), then the grid.
+    const open = win.getByTestId('open-playlist');
+    await expect(win.getByTestId('playlist-title')).toHaveText(PLAYLIST);
+    await chooseView(open, 'grid');
+    await choosePreviewSize(open, 208);
+    await expect(open).toHaveAttribute('data-playlist-layout', 'grid');
+    const view = open.getByTestId('playlist-view');
+    await view.click();
+    const menu = win.getByRole('menu', { name: 'View', exact: true });
+    await expect(menu).toBeVisible();
+    await expect(menu.getByRole('menuitemradio', { name: 'Thumbnail grid', exact: true })).toHaveAttribute(
+      'aria-checked',
+      'true',
+    );
+    await expect(
+      menu.getByRole('menuitemradio', { name: 'Preview size: Medium', exact: true }),
+    ).toHaveAttribute('aria-checked', 'true');
+    await part(win, 'playlist-view-menu', [win.getByTestId('playlist-title'), view, menu]);
+    await win.keyboard.press('Escape');
+    await expect(menu).toHaveCount(0);
+    await part(win, 'playlist-view-grid', [win.getByTestId('centre-playlist')]);
+    await chooseView(open, 'list');
+    await expect(open).toHaveAttribute('data-playlist-layout', 'list');
+
+    // Add a video… at the end of the playlist: its two choices, the Library's video ticked; then Cancel.
+    const addVideo = open.getByTestId('playlist-add-video');
+    await addVideo.scrollIntoViewIfNeeded();
+    await addVideo.click();
+    const dialog = win.getByTestId('add-video-dialog');
+    await expect(dialog).toContainText(`Add a video to “${PLAYLIST}”`);
+    await expect(dialog.getByTestId('add-video-import')).toBeVisible();
+    const tick = dialog
+      .getByTestId('add-video-list')
+      .getByRole('checkbox', { name: /Placeholder opening video\.mp4/u });
+    await tick.click();
+    await expect(tick).toBeChecked();
+    await expect(dialog.getByTestId('add-video-add')).toBeEnabled();
+    await shot(win, 'add-video-dialog');
+    await dialog.getByRole('button', { name: 'Cancel', exact: true }).click();
+    await expect(dialog).toHaveCount(0);
+
+    // The Messages and Timers windows as they open: the message up from `running`, and its timer going.
+    await openToolWindow(app, win, 'messages');
+    await sizeToolWindow(app, 'messages', { width: 720, height: 680 });
+    const messages = toolWindow(app, 'messages');
+    await expect(messages.getByTestId('messages')).toContainText('Car parking');
+    await shot(messages, 'messages-window');
+    await openToolWindow(app, win, 'timers');
+    await sizeToolWindow(app, 'timers', { width: 600, height: 680 });
+    const timers = toolWindow(app, 'timers');
+    await expect(timers.getByTestId('timers').getByTestId('timer-row').first()).toBeVisible();
+    await shot(timers, 'timers-window');
+  } finally {
+    await app.close();
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+/*
+ * The operator's Chat (alpha.27, chatdel10 6a7d5cdc9, the owner's "we can delete chat in the chat option (for both)" and
+ * "but save the logs"), for the manual's "The chat" (phones.md):
+ *   - chat-section: the Chat section open under LIVE, a phone's two messages and the operator's reply, with Chat logs
+ *     beside Clear chat in its heading (Pro Mode's);
+ *   - chat-delete: a phone's message's Delete (the bin beside its time, shown as the pointer comes), asked first:
+ *     "Delete this message for everyone?".
+ * The phone is a placeholder remote paired at run time (its token never printed); Cancel keeps the message.
+ */
+test('Chat: the section with Chat logs beside Clear chat, and a message’s Delete asked first (alpha.27, chatdel10)', async () => {
+  test.setTimeout(180_000);
+  const { app } = await launchApp(NETWORK_ENV);
+  try {
+    const win = await operatorPage(app);
+    await operatorReady(win);
+    // Tall enough for the open section whole under the LIVE block (the messages box is 30vh, at most 20rem).
+    await win.setViewportSize({ width: 1280, height: 1400 });
+    const { port } = await networkOn(win);
+    const token = await pairToken(win, port, 'remote', 'Placeholder phone');
+    const named = await apiCall(port, CHAT_API.name, {
+      method: 'POST',
+      token,
+      body: { name: 'Placeholder Volunteer' },
+    });
+    expect(named.status).toBe(200);
+    for (const text of ['Placeholder car 12 is at the gate', 'Placeholder second microphone is ready'])
+      expect((await apiCall(port, CHAT_API.send, { method: 'POST', token, body: { text } })).status).toBe(
+        200,
+      );
+    await liveColumnToTop(win.getByRole('complementary', { name: 'Live' }));
+    await openSection(win, 'chat');
+    const chat = win.getByRole('complementary', { name: 'Live', exact: true }).getByTestId('section-chat');
+    const box = chat.getByTestId('chat-text-box');
+    await box.fill('Placeholder thank you, on it');
+    await box.press('Enter');
+    const messages = chat.getByTestId('chat-message');
+    await expect(messages).toHaveCount(3);
+    await expect(box).toHaveValue('');
+    await expect(chat.getByTestId('chat-open-logs')).toHaveText('Chat logs');
+    await expect(chat.getByTestId('chat-clear')).toBeEnabled();
+    await chat.scrollIntoViewIfNeeded();
+    await expect(chat, 'the open Chat section whole in its picture').toBeInViewport({ ratio: 1 });
+    await part(win, 'chat-section', [chat]);
+
+    // A phone's message: the bin beside its time as the pointer comes, then the question (in a 1280 x 720 window).
+    await win.setViewportSize({ width: 1280, height: 720 });
+    const first = messages.filter({ hasText: 'Placeholder car 12' });
+    await first.hover();
+    await first.getByTestId('chat-delete').click();
+    const confirm = win.getByTestId('chat-delete-confirm');
+    await expect(confirm).toContainText('Delete this message for everyone?');
+    await expect(confirm).toContainText('It stays in today’s chat log.');
+    await shot(win, 'chat-delete');
+    await confirm.getByRole('button', { name: 'Cancel' }).click();
+    await expect(confirm).toHaveCount(0);
+    await expect(messages).toHaveCount(3);
+  } finally {
+    await app.close();
+  }
+});
+
+/*
+ * Changing the Sabha flow's list (alpha.27, flowedit10 a24336fdf, the owner's "in sabha flow, i can edit, remove or add
+ * new stuff in the list (not in pdf off course)"), for the manual's Sabha flow steps (playlists.md):
+ *   - sabha-flow-menu: the read list with Now on item 2, item 3's right-click menu open (Edit…, Add item above…, Add
+ *     item below…, Remove);
+ *   - sabha-flow-item: item 3's Edit: its No. and the PDF's own columns (Program, Details, Duration, Presenter).
+ * The placeholder PDF is the flow specs' English one; Escape and Cancel change nothing.
+ */
+test('Sabha flow: a row’s right-click menu, and its item dialog (alpha.27, flowedit10)', async () => {
+  test.setTimeout(180_000);
+  const { english } = await writeFlows({ english: ENGLISH });
+  const { app } = await launchApp();
+  try {
+    const win = await operatorPage(app);
+    await operatorReady(win);
+    // Room for the space's five rows, its title and total, under Library.
+    await win.setViewportSize({ width: 1280, height: 900 });
+    const panel = await openPanel(win);
+    await chooseInPanel(app, panel, english, ENGLISH.fileName);
+    const rows = panel.getByTestId('flow-row');
+    await expect(rows).toHaveCount(5, { timeout: 30_000 });
+    await rows.nth(1).click();
+    await expect(panel.getByTestId('flow-now')).toContainText('Flowcheck clip');
+    // B's rows (a14291ad0, 3a587b5a3, 7dbee2226) are taller than at the early run (16e6dc5d3, where 900 was room), so at
+    // 900 the read list scrolled its total out of sight (run 48252893067). The window grows by what the space's scrolls
+    // still hide, so the picture shows every row, Add item and the total with nothing scrolled.
+    const hidden = await panel.getByTestId('flow-total').evaluate((el) => {
+      let more = 0;
+      for (let n = el.parentElement; n; n = n.parentElement) {
+        const y = getComputedStyle(n).overflowY;
+        if (y === 'auto' || y === 'scroll') more += n.scrollHeight - n.clientHeight;
+      }
+      return more;
+    });
+    if (hidden > 0) await win.setViewportSize({ width: 1280, height: 900 + Math.ceil(hidden) + 8 });
+
+    await rows.nth(2).click({ button: 'right' });
+    const menu = win.getByRole('menu', { name: 'Item 3', exact: true });
+    for (const name of ['Edit…', 'Add item above…', 'Add item below…', 'Remove'])
+      await expect(menu.getByRole('menuitem', { name })).toBeVisible();
+    await expect(panel.getByTestId('flow-total')).toBeInViewport();
+    await part(win, 'sabha-flow-menu', [panel, menu]);
+    await win.keyboard.press('Escape');
+    await expect(menu).toHaveCount(0);
+
+    // Its pencil (its ⋯'s Edit… where the list is narrow).
+    await rowAction(win, panel, 2, 'edit');
+    const dialog = win.getByTestId('flow-item-dialog');
+    await expect(dialog).toContainText('Only Drashti’s list changes: the PDF stays as it is.');
+    await expect(dialog.getByTestId('flow-item-no')).toHaveValue('3');
+    await expect(dialog.getByTestId('flow-item-cell')).toHaveCount(4);
+    await expect(dialog.getByTestId('flow-item-cell').nth(1)).toHaveValue('Flowcheck words three');
+    await part(win, 'sabha-flow-item', [dialog]);
+    await dialog.getByTestId('flow-item-cancel').click();
+    await expect(dialog).toHaveCount(0);
+    await expect(rows).toHaveCount(5);
+  } finally {
+    await app.close();
   }
 });

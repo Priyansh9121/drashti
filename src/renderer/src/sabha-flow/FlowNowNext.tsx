@@ -36,6 +36,7 @@ import { ChevronLeft, ChevronRight, Film } from '../ui/icons';
 
 /**
  * A line's number and parts, with a middle dot between them that a screen reader skips, reading a comma instead.
+ * The dot holds to the word before it (a no-break space), so a line that wraps never starts with "·".
  * `lang`: the PDF's, giving each part its own lang attribute (by its script in a mixed PDF); none: the lang around it.
  * The PDF's own words, never offered for a browser's translation.
  */
@@ -46,7 +47,7 @@ export function FlowLineWords({ line, lang }: { line: FlowLine; lang?: SabhaFlow
       <span lang={of(line.no)}>{line.no}</span>
       {line.parts.map((part, i) => (
         <span key={i}>
-          <span aria-hidden="true"> · </span>
+          <span aria-hidden="true">{'\u00a0· '}</span>
           <span className="sr-only">, </span>
           <span lang={of(part)}>{part}</span>
         </span>
@@ -188,11 +189,13 @@ function NowNextLines({
   children?: ReactNode;
 }) {
   const [measure, setMeasure] = useState<HTMLDivElement | null>(null);
-  // The flow as first met, kept while its id stays (each Now marked brings a new copy of the same flow): the copies and
-  // the room are this one's, never measured again for a Now.
+  // The flow as first met, kept while its id and its list stay (each Now marked brings a new copy of the same flow): the
+  // copies and the room are this one's, never measured again for a Now. A change to the list (alpha.27, flowedit10:
+  // `edits`) measures again, the room as it was meanwhile (the same id), so nothing hides or moves while it does.
   const [kept, setKept] = useState(flow);
-  if (kept.id !== flow.id) setKept(flow);
-  const current = kept.id === flow.id ? kept : flow;
+  const same = kept.id === flow.id && (kept.edits ?? 0) === (flow.edits ?? 0);
+  if (!same) setKept(flow);
+  const current = same ? kept : flow;
   // The room, set once for this flow: after its faces have loaded and the layout has taken them (or by the bound, once
   // its own faces are in), before Now and Next can be used; again only on a new panel width (steady-reserve.ts).
   const [reserve, setReserve] = useState<{ id: string; px: number; by: ReserveBy } | null>(null);

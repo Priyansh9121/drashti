@@ -107,7 +107,6 @@ test('Black-out, the slide clear and the live border change in the same frame, i
     'borderTopColor',
     'border border-layer-edge',
     () => win.keyboard.press('F2'),
-    '[data-compact-clear]',
   );
 
   // Simple Mode: the same Black-out, at once, in words.

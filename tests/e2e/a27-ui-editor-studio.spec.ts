@@ -1,0 +1,349 @@
+import type { ElectronApplication, Page } from '@playwright/test';
+import { expect, test } from '@playwright/test';
+import { writeFileSync } from 'node:fs';
+import { join } from 'node:path';
+import {
+  importAndGetIds,
+  launchApp,
+  onEditorSlide,
+  openSection,
+  operatorPage,
+  operatorReady,
+  sizeSlideEditor,
+  slideEditorWindow,
+  windowShowing,
+  type PageGlobals,
+} from './helpers';
+import { CI_WINDOW } from './window-size';
+
+/*
+ * alpha.27's UI pass on the slide editor's window and the Lower Thirds studio (ui-editor12): a control's focus ring
+ * whole inside what scrolls it, the studio's preview the screens' shape at any size of its window, a name or a
+ * select's words whole where there is room. Placeholder words only.
+ */
+
+/**
+ * How much of the focused control's ring (its outline, width and offset, as drawn now) is cut: by anything between it
+ * and the window that hides what overflows it, or by the window. 0 when the whole ring shows.
+ */
+function ringCut(): { name: string; ring: number; cut: number; by: string } {
+  const a = document.activeElement as HTMLElement | null;
+  if (!a || a === document.body) return { name: 'nothing', ring: 0, cut: Infinity, by: 'no focus' };
+  const cs = getComputedStyle(a);
+  const ring = cs.outlineStyle === 'none' ? 0 : parseFloat(cs.outlineWidth) + parseFloat(cs.outlineOffset);
+  const r = a.getBoundingClientRect();
+  const ringBox = { l: r.left - ring, t: r.top - ring, r: r.right + ring, b: r.bottom + ring };
+  let cut = Math.max(-ringBox.l, -ringBox.t, ringBox.r - innerWidth, ringBox.b - innerHeight, 0);
+  let by = cut > 0 ? 'the window' : '';
+  for (let up = a.parentElement; up; up = up.parentElement) {
+    const ucs = getComputedStyle(up);
+    if (ucs.overflowX === 'visible' && ucs.overflowY === 'visible') continue;
+    const ur = up.getBoundingClientRect();
+    const l = ur.left + up.clientLeft;
+    const t = ur.top + up.clientTop;
+    const most = Math.max(
+      l - ringBox.l,
+      t - ringBox.t,
+      ringBox.r - (l + up.clientWidth),
+      ringBox.b - (t + up.clientHeight),
+    );
+    if (most > cut) {
+      cut = most;
+      by = `${up.tagName.toLowerCase()} ${up.getAttribute('role') ?? up.getAttribute('data-testid') ?? ''}`;
+    }
+  }
+  const name = a.getAttribute('aria-label') ?? a.getAttribute('data-testid') ?? a.textContent;
+  return { name: name.trim().slice(0, 60), ring, cut, by };
+}
+
+/** Tab on until `matches` has the keyboard (as a person would get there: its ring then shown). */
+async function tabTo(page: Page, matches: (el: Element) => boolean, what: string): Promise<void> {
+  for (let i = 0; i < 80; i++) {
+    await page.keyboard.press('Tab');
+    if (await page.evaluate(`(${matches.toString()})(document.activeElement)`)) return;
+  }
+  throw new Error(`Tab never reached ${what}`);
+}
+
+async function expectWholeRing(page: Page, what: string): Promise<void> {
+  // The keyboard's place is brought into view a frame after it moves.
+  await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
+  const read = await page.evaluate(ringCut);
+  expect(read.ring, `${what}: a ring is drawn (${JSON.stringify(read)})`).toBeGreaterThanOrEqual(3);
+  expect(read.cut, `${what}: the ring whole (${JSON.stringify(read)})`).toBeLessThanOrEqual(0.5);
+}
+
+/**
+ * A select's choices whose words don't fit inside it (the select draws them, so scrollWidth says nothing): each
+ * choice's width in the select's own font against its width less its padding. `first`: only the choice it shows
+ * first.
+ */
+function cutChoices(el: Element, first: boolean): { choice: string; needs: number; has: number }[] {
+  const s = el as HTMLSelectElement;
+  const ctx = document.createElement('canvas').getContext('2d');
+  if (!ctx) return [{ choice: 'no canvas to measure with', needs: 1, has: 0 }];
+  const cs = getComputedStyle(s);
+  ctx.font = `${cs.fontStyle} ${cs.fontWeight} ${cs.fontSize} ${cs.fontFamily}`;
+  const has = s.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight);
+  return Array.from(s.options)
+    .slice(0, first ? 1 : undefined)
+    .map((o) => ({ choice: o.text, needs: Math.round(ctx.measureText(o.text).width * 10) / 10, has }))
+    .filter((c) => c.needs > c.has);
+}
+
+/** The tops of a ribbon group's clusters: all one when they stand on one row. */
+function clusterTops(row: Element): number[] {
+  return Array.from(row.querySelectorAll(':scope > [role="group"]')).map((c) =>
+    Math.round(c.getBoundingClientRect().top),
+  );
+}
+
+const isStudio = (p: Page) => p.url().includes('lower-thirds.html');
+
+async function openStudio(): Promise<{ app: ElectronApplication; studio: Page }> {
+  const { app } = await launchApp();
+  try {
+    const win = await operatorPage(app);
+    await operatorReady(win);
+    await win.setViewportSize({ width: 1440, height: 900 });
+    await openSection(win, 'lower-thirds');
+    const panel = win.getByTestId('lower-thirds-panel');
+    await panel.scrollIntoViewIfNeeded();
+    await panel.getByTestId('lower-third-studio').click();
+    const studio = await windowShowing(app, isStudio, 'the Lower Thirds studio');
+    await expect(studio.getByTestId('lt-studio')).toBeVisible({ timeout: 30_000 });
+    return { app, studio };
+  } catch (error) {
+    await app.close();
+    throw error;
+  }
+}
+
+async function sizeStudio(app: ElectronApplication, studio: Page, size: { width: number; height: number }) {
+  await app.evaluate(({ BrowserWindow }, want) => {
+    BrowserWindow.getAllWindows()
+      .find((w) => w.webContents.getURL().includes('lower-thirds.html'))
+      ?.setContentSize(want.width, want.height);
+  }, size);
+  await studio.setViewportSize(size);
+  await expect
+    .poll(() => studio.evaluate(() => [innerWidth, innerHeight]))
+    .toEqual([size.width, size.height]);
+}
+
+async function studioTab(studio: Page, name: string): Promise<void> {
+  const tab = studio.getByRole('tab', { name, exact: true });
+  await tab.click();
+  await expect(tab).toHaveAttribute('aria-selected', 'true');
+}
+
+test('the studio’s settings: a field’s and a choice’s focus ring whole inside the tab’s scroll, at its left and at the end of the scroll', async () => {
+  test.setTimeout(120_000);
+  const { app, studio } = await openStudio();
+  try {
+    await sizeStudio(app, studio, CI_WINDOW);
+    // The first line's field, at the panel's left edge (its ring's left 4 px were cut).
+    await studioTab(studio, 'Words');
+    await tabTo(studio, (el) => el.getAttribute('data-testid') === 'lower-third-line', 'the first line');
+    await expectWholeRing(studio, 'Words: the first line');
+    // The Background tab's last choice, at the end of its long list's scroll (its ring's foot was cut).
+    await studioTab(studio, 'Background');
+    await tabTo(
+      studio,
+      (el) => el.getAttribute('role') === 'radio' && !!el.closest('[data-testid="lower-third-motion"]'),
+      'the backgrounds',
+    );
+    await studio.keyboard.press('End');
+    const last = studio.getByTestId('lower-third-motion').locator('[data-choice]').last();
+    await expect(last).toBeFocused();
+    const panel = studio.getByRole('tabpanel');
+    expect(
+      await panel.evaluate((p) => p.scrollHeight > p.clientHeight + 1),
+      'the list scrolls at 1024 × 645',
+    ).toBe(true);
+    await expect
+      .poll(() => panel.evaluate((p) => Math.abs(p.scrollTop + p.clientHeight - p.scrollHeight) < 1))
+      .toBe(true);
+    await expectWholeRing(studio, 'Background: the last choice');
+  } finally {
+    await app.close();
+  }
+});
+
+test('the slide editor’s Objects list: a row’s and its Hide’s focus rings whole inside the list’s scroll', async () => {
+  test.setTimeout(120_000);
+  const { app, userData } = await launchApp();
+  try {
+    const win = await operatorPage(app);
+    await operatorReady(win);
+    const file = join(userData, 'Placeholder Objects Rings.txt');
+    writeFileSync(file, '[Verse]\nPlaceholder objects words\n');
+    const [id] = await importAndGetIds(win, [file]);
+    if (!id) throw new Error('Placeholder presentation did not import');
+    const opened = await win.evaluate(
+      (pid) => (globalThis as PageGlobals).drashti.slideEditor.open(pid, null),
+      id,
+    );
+    expect(opened.ok).toBe(true);
+    const { ed, editor } = await slideEditorWindow(app);
+    await sizeSlideEditor(app, ed, CI_WINDOW);
+    const p = await onEditorSlide(ed, 960, 540);
+    await ed.mouse.click(p.x, p.y);
+    await expect(editor.getByTestId('editor-status')).toContainText('Text box');
+    const objects = editor.getByTestId('editor-objects');
+    await expect(objects.getByTestId('editor-object')).toHaveCount(1);
+    await tabTo(ed, (el) => el.getAttribute('data-testid') === 'object-select', 'the object’s row');
+    await expectWholeRing(ed, 'the object’s row');
+    await ed.keyboard.press('Tab');
+    await expect(objects.getByRole('button', { name: /^Hide / })).toBeFocused();
+    await expectWholeRing(ed, 'its Hide');
+  } finally {
+    await app.close();
+  }
+});
+
+test('the slide editor’s selects show their words whole: Design’s every choice at any size, still on one row at 1024 × 645; Font’s first choice from 1280 wide, Words still on one row', async () => {
+  test.setTimeout(120_000);
+  const { app, userData } = await launchApp();
+  try {
+    const win = await operatorPage(app);
+    await operatorReady(win);
+    const file = join(userData, 'Placeholder Select Words.txt');
+    writeFileSync(file, '[Verse]\nPlaceholder select words\n');
+    const [id] = await importAndGetIds(win, [file]);
+    if (!id) throw new Error('Placeholder presentation did not import');
+    const opened = await win.evaluate(
+      (pid) => (globalThis as PageGlobals).drashti.slideEditor.open(pid, null),
+      id,
+    );
+    expect(opened.ok).toBe(true);
+    const { ed } = await slideEditorWindow(app);
+    await ed.evaluate(() => document.fonts.ready.then(() => undefined));
+    for (const size of [CI_WINDOW, { width: 1280, height: 720 }, { width: 1920, height: 1080 }]) {
+      const at = `at ${String(size.width)} × ${String(size.height)}`;
+      await sizeSlideEditor(app, ed, size);
+      const design = ed.getByRole('tab', { name: 'Design', exact: true });
+      await design.click();
+      await expect(design).toHaveAttribute('aria-selected', 'true');
+      // "Transparent / master" and "Keep placements" (what they show first) and "A band behind the words" were cut.
+      for (const select of ['design-darken', 'design-background-kind', 'design-layout'])
+        expect(
+          await ed.getByTestId(select).evaluate(cutChoices, false),
+          `${at}: ${select}’s choices`,
+        ).toEqual([]);
+      if (size === CI_WINDOW) {
+        // The wider selects keep Design's tools on one row in the least window.
+        const tops = await ed.getByTestId('design-group').evaluate(clusterTops);
+        expect(tops.length, `${at}: Design's tools`).toBeGreaterThanOrEqual(4);
+        expect(new Set(tops).size, `${at}: Design's tools on one row (${JSON.stringify(tops)})`).toBe(1);
+        continue;
+      }
+      // "The language’s own", what the Font shows first, was cut at every size.
+      await ed.getByRole('tab', { name: 'Words', exact: true }).click();
+      expect(
+        await ed.getByTestId('field-font').evaluate(cutChoices, true),
+        `${at}: the Font’s first choice`,
+      ).toEqual([]);
+      // The wider Font keeps the Words group's tools on one row (review12 E2).
+      const tops = await ed.getByTestId('words-group').evaluate(clusterTops);
+      expect(tops.length, `${at}: the Words group's tools`).toBeGreaterThanOrEqual(4);
+      expect(new Set(tops).size, `${at}: the Words group's tools on one row (${JSON.stringify(tops)})`).toBe(
+        1,
+      );
+    }
+  } finally {
+    await app.close();
+  }
+});
+
+test('the studio’s preview keeps the screens’ 16:9 at any size of its window, its row and words under it, above the footer: as wide as its area where that fits', async () => {
+  test.setTimeout(120_000);
+  const { app, studio } = await openStudio();
+  try {
+    // Wide and short (it was squeezed to 2.15:1 and 1.90:1), the least window, and sizes where its width rules.
+    for (const size of [
+      { width: 1920, height: 800 },
+      { width: 1280, height: 560 },
+      { width: 900, height: 560 },
+      CI_WINDOW,
+      { width: 1280, height: 720 },
+      { width: 1920, height: 1080 },
+    ]) {
+      const what = `the studio at ${String(size.width)} × ${String(size.height)}`;
+      await sizeStudio(app, studio, size);
+      // Laid out with the window's new size (CSS alone places it: no frame to wait for).
+      const read = await studio.evaluate(() => {
+        const box = (sel: string) => document.querySelector(sel)?.getBoundingClientRect() ?? null;
+        const preview = box('[data-testid="lower-third-preview"]');
+        const area = box('section[aria-label="Preview"]');
+        const row = document.querySelector('[aria-label="Behind the preview"]')?.parentElement;
+        const words = row?.nextElementSibling?.getBoundingClientRect() ?? null;
+        const footer = box('[data-testid="lt-studio"] footer');
+        if (!preview || !area || !words || !footer) return null;
+        return {
+          shape: preview.width / preview.height,
+          width: preview.width,
+          area: { width: area.width, height: area.height },
+          // What goes under the preview: the gaps, the row and the words.
+          under: words.bottom - preview.bottom,
+          leftRoom: preview.left - area.left,
+          rightRoom: area.right - preview.right,
+          top: preview.top - area.top,
+          wordsBottom: words.bottom,
+          areaBottom: area.bottom,
+          footerTop: footer.top,
+        };
+      });
+      expect(read, `${what}: the preview, its area, its row and words, the footer`).not.toBeNull();
+      if (!read) continue;
+      const said = `${what}: ${JSON.stringify(read)}`;
+      expect(Math.abs(read.shape - 16 / 9), `${said}: 16:9`).toBeLessThan(0.02);
+      expect(Math.abs(read.top), `${said}: at its area's top`).toBeLessThan(0.5);
+      expect(read.leftRoom, `${said}: inside its area`).toBeGreaterThanOrEqual(-0.5);
+      expect(Math.abs(read.leftRoom - read.rightRoom), `${said}: in the middle`).toBeLessThan(1);
+      expect(read.wordsBottom, `${said}: its words inside its area`).toBeLessThanOrEqual(
+        read.areaBottom + 0.5,
+      );
+      expect(read.wordsBottom, `${said}: its words above the footer`).toBeLessThanOrEqual(
+        read.footerTop + 0.5,
+      );
+      // As wide as its area wherever its area has the height for that and what goes under it, as before.
+      if ((read.area.width * 9) / 16 + read.under <= read.area.height)
+        expect(Math.abs(read.width - read.area.width), `${said}: as wide as its area`).toBeLessThan(1);
+    }
+  } finally {
+    await app.close();
+  }
+});
+
+test('the studio’s list shows a lower third’s whole name in a large window; at 1024 × 645 the preview keeps its width', async () => {
+  test.setTimeout(120_000);
+  const { app, studio } = await openStudio();
+  try {
+    await studio.getByTestId('studio-new').click();
+    await studioTab(studio, 'Words');
+    await studio.getByTestId('lower-third-line').first().fill('Placeholder Speaker Name');
+    await studio.getByTestId('lower-third-save').click();
+    const row = studio.getByTestId('studio-row');
+    await expect(row).toHaveCount(1, { timeout: 15_000 });
+    const name = row.locator('[title="Placeholder Speaker Name"]');
+    for (const size of [
+      { width: 1920, height: 1080 },
+      { width: 1280, height: 720 },
+    ]) {
+      await sizeStudio(app, studio, size);
+      const fit = await name.evaluate((el) => ({ needs: el.scrollWidth, has: el.clientWidth }));
+      expect(
+        fit.needs,
+        `at ${String(size.width)} × ${String(size.height)}: the whole name (${JSON.stringify(fit)})`,
+      ).toBeLessThanOrEqual(fit.has);
+    }
+    await sizeStudio(app, studio, CI_WINDOW);
+    const list = await studio.getByRole('complementary', { name: 'Lower thirds' }).boundingBox();
+    const preview = await studio.getByTestId('lower-third-preview').boundingBox();
+    expect(list?.width, 'the list at 1024 × 645 as before').toBe(208);
+    expect(preview?.width ?? 0, 'the preview at 1024 × 645 as before').toBeGreaterThanOrEqual(431.5);
+  } finally {
+    await app.close();
+  }
+});

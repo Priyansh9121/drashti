@@ -86,7 +86,7 @@ test('Pro Mode’s window with only what a one-projector sabha needs: the playli
   await expect(right.getByTestId('show-back')).toBeVisible();
   await expect(right.getByTestId('audio-group')).toBeVisible();
   // Along the bottom: Clear all, Slide, Background and Audio beside it (Session 56), the Wallpaper and Black-out, and
-  // no other clear; by their names, as the clears with nothing up show their icons alone (alpha.24).
+  // no other clear; by their names (the clears with nothing up show their icons and words since alpha.27).
   const bar = simple.getByTestId('simple-buttons');
   const buttons = bar.getByRole('button');
   const names = [

@@ -115,7 +115,33 @@ function useToolStatusSaid(now: ToolStatusReading, read: boolean): (ToolStatusSa
   return heard.said;
 }
 
-/** Fixed rooms keep one tool's status changes from moving any other status target. Selection only opens its body. */
+/** "Nothing running": over the line's empty rooms, out of the flow, so the line's height is its rooms' alone. */
+export const IDLE_LINE =
+  'pointer-events-none absolute inset-0 flex items-center justify-center text-2xs text-muted';
+
+/**
+ * The tool's icon beside a count only where both fit (icon 12, gap 2, edges 2): a two-figure count from 30 px, Chat's
+ * 99+ from 38 px. A one-figure count and a tone's icon fit in the least room.
+ */
+export function iconFits(badge: string | undefined): string {
+  if (badge === undefined || badge.length < 2) return '';
+  return badge.length === 2 ? '@max-[1.875rem]/status-room:hidden' : '@max-[2.375rem]/status-room:hidden';
+}
+
+/**
+ * Fixed rooms keep one tool's status changes from moving any other status target. Selection only opens its body.
+ * On one line at every width of the live column (alpha.27, the owner's review of 8 Dec, item 1: an empty box under the
+ * Audio and Video sliders): each room is an even share of the line, 40 px at most, so Pro Mode's ten fit the column at
+ * its least (about 26 px each in its 275 to 300 px). Until then each was 40 px, and the ten wrapped to a second line of
+ * empty rooms (26 px more) in the column at its first width and less. A room's width follows the column's only, never
+ * a status, so a status coming or going still moves no other. A count drops the tool's icon in a room too narrow for
+ * both (iconFits); the button's name says both.
+ *
+ * While no tool runs, the line says so, quietly (alpha.27, the lead on ui-live11's audit, item 7: a blank 24 px line
+ * above the Tools box): "Nothing running", muted, in the middle of the line, over its empty rooms and out of the flow,
+ * so the line is exactly as tall with it as with a running tool's status, and nothing moves as a tool starts or stops.
+ * Outside the live region: nothing is said as it comes and goes.
+ */
 export function ToolDockStatus({
   statuses,
   eligible,
@@ -143,7 +169,7 @@ export function ToolDockStatus({
       aria-label="Running tools"
       data-testid="tool-dock-status"
       data-space-next=""
-      className="flex shrink-0 flex-wrap content-start gap-0.5"
+      className="relative flex shrink-0 gap-0.5"
     >
       {rooms.map((id) => {
         const status = byTool.get(id);
@@ -156,24 +182,25 @@ export function ToolDockStatus({
             key={id}
             data-tool-status-room={id}
             data-testid={`tool-status-room-${id}`}
-            className="inline-flex h-[24px] w-[40px] shrink-0 items-center justify-center"
+            className="@container/status-room inline-flex h-[24px] max-w-[40px] min-w-0 flex-1 items-center justify-center"
             {...privatePart}
           >
             {status ? (
               <Tooltip content={<span {...privatePart}>{status.label}</span>} describes={false}>
+                {/* The room's whole width (100cqw: the room is its container), through the tooltip's own box. */}
                 <button
                   type="button"
                   aria-label={status.label}
                   data-testid={`tool-status-${id}`}
                   data-tool-status={status.tone}
                   className={cx(
-                    'inline-flex h-[24px] w-[40px] shrink-0 items-center justify-center gap-0.5 rounded-sm border text-[11px] font-medium tabular-nums hover:brightness-110',
+                    'inline-flex h-[24px] w-[100cqw] items-center justify-center gap-0.5 rounded-sm border text-[11px] font-medium tabular-nums hover:brightness-110',
                     TONE_CLASS[status.tone],
                   )}
                   onClick={() => onSelect(id)}
                   {...privatePart}
                 >
-                  <Icon size={12} aria-hidden="true" className="shrink-0" />
+                  <Icon size={12} aria-hidden="true" className={cx('shrink-0', iconFits(status.badge))} />
                   {status.badge !== undefined ? (
                     <span aria-hidden="true" className="shrink-0 leading-none">
                       {status.badge}
@@ -184,11 +211,16 @@ export function ToolDockStatus({
                 </button>
               </Tooltip>
             ) : (
-              <span aria-hidden="true" inert className="block h-[24px] w-[40px]" />
+              <span aria-hidden="true" inert className="block h-[24px] w-full" />
             )}
           </span>
         );
       })}
+      {!rooms.some((id) => byTool.has(id)) && (
+        <p data-testid="tool-dock-idle" className={IDLE_LINE}>
+          Nothing running
+        </p>
+      )}
       <span
         role="status"
         aria-live="polite"

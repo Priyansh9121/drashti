@@ -1,6 +1,8 @@
+import { readdirSync, readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import type { Locator, Page } from '@playwright/test';
 import { expect, test } from '@playwright/test';
-import { CHAT_API, CHAT_TEXT_MAX } from '../../src/shared/chat';
+import { CHAT_API, CHAT_TEXT_MAX, chatDeletePath } from '../../src/shared/chat';
 import { expectNoSeriousA11yIssues } from './a11y';
 import { apiCall, NETWORK_ENV, networkOn, pairToken } from './devices';
 import { expectFits, fitFaults } from './fit';
@@ -8,6 +10,7 @@ import type { PageGlobals } from './helpers';
 import { chooseMenuItem, launchApp, openSection, operatorPage, operatorReady } from './helpers';
 import { CI_WINDOW, sizeOperatorWindow } from './window-size';
 import { showChatQr } from './chat-people';
+import { logLines } from './log-lines';
 
 /*
  * The operator window's Chat section (alpha.23, QA23-CHAT-1; the owner: "a few people scan and a group is created, with
@@ -458,4 +461,77 @@ test('Remove all chat phones (O4 NET-10 C): asked first in the owner’s words, 
   expect(refused.ok).toBe(false);
   expect((await say(back, 'Placeholder still in')).status).toBe(200);
   await app.close();
+});
+
+test('a message deleted for everyone (alpha.27): the operator deletes any, asked first; a phone deletes its own; gone from the window and the phone’s read; the day’s chat log keeps both', async () => {
+  test.setTimeout(120_000);
+  // Chat logs opens its folder in Finder or File Explorer: in a test, said in the log instead.
+  const { app, userData } = await launchApp({ ...NETWORK_ENV, DRASHTI_TEST_REPORT_SHOW: 'log' });
+  const win = await operatorPage(app);
+  await operatorReady(win);
+  await sizeOperatorWindow(app, win, CI_WINDOW);
+  const { port } = await networkOn(win);
+  const token = await pairToken(win, port, 'remote', 'Placeholder phone');
+  expect(
+    (await apiCall(port, CHAT_API.name, { method: 'POST', token, body: { name: 'Placeholder Sender' } }))
+      .status,
+  ).toBe(200);
+  const sent: string[] = [];
+  for (const text of ['Placeholder first', 'Placeholder second']) {
+    const answer = await apiCall(port, CHAT_API.send, { method: 'POST', token, body: { text } });
+    expect(answer.status).toBe(200);
+    sent.push((answer.json['message'] as { id: string }).id);
+  }
+  const chat = await openChat(win);
+  const messages = chat.getByTestId('chat-message');
+  await expect(messages).toHaveCount(2);
+
+  // The operator: Delete on a phone's message asks first; Cancel keeps it; Delete takes it off everywhere.
+  const first = messages.filter({ hasText: 'Placeholder first' });
+  await first.hover();
+  await first.getByRole('button', { name: /^Delete Placeholder Sender’s message of / }).click();
+  const confirm = win.getByTestId('chat-delete-confirm');
+  await expect(confirm).toContainText('It stays in today’s chat log.');
+  await confirm.getByRole('button', { name: 'Cancel' }).click();
+  await expect(messages).toHaveCount(2);
+  await first.hover();
+  await first.getByTestId('chat-delete').click();
+  await win.getByTestId('chat-delete-confirm').getByRole('button', { name: 'Delete', exact: true }).click();
+  await expect(messages).toHaveCount(1);
+  await expect(messages.getByTestId('chat-text')).toHaveText('Placeholder second');
+  const read = await apiCall(port, CHAT_API.read, { token });
+  const phoneChat = read.json['chat'] as { messages: { text: string }[]; deleted: string[] };
+  expect(phoneChat.messages.map((m) => m.text)).toEqual(['Placeholder second']);
+  expect(phoneChat.deleted).toEqual([sent[0]]);
+
+  // The phone deletes its own: gone from the window too; another time, it is no longer there.
+  const own = chatDeletePath(sent[1] ?? '');
+  expect((await apiCall(port, own, { method: 'POST', token, body: {} })).status).toBe(200);
+  await expect(messages).toHaveCount(0);
+  expect((await apiCall(port, own, { method: 'POST', token, body: {} })).status).toBe(404);
+
+  // Chat logs (Pro Mode): opens the logs' folder.
+  await section(win).getByTestId('chat-open-logs').click();
+  await expect
+    .poll(() => logLines(userData).some((l) => l.includes('Chat: would open the chat logs’ folder')))
+    .toBe(true);
+  await app.close();
+
+  // The day's chat log keeps both messages, and who deleted each; Drashti's own log has no word or name of them.
+  const folder = join(userData, 'chat', 'logs');
+  const days = readdirSync(folder).filter((n) => n.endsWith('.txt'));
+  expect(days).toHaveLength(1);
+  const text = readFileSync(join(folder, days[0] ?? ''), 'utf8');
+  expect(text).toMatch(/^Drashti chat log, /u);
+  expect(text).toContain('  Placeholder Sender: Placeholder first\n');
+  expect(text).toContain('  Placeholder Sender: Placeholder second\n');
+  expect(text).toMatch(
+    / {2}Operator deleted Placeholder Sender’s message of [\d:]+ \(“Placeholder first”\)\n/u,
+  );
+  expect(text).toMatch(/ {2}Placeholder Sender deleted their message of [\d:]+ \(“Placeholder second”\)\n/u);
+  for (const line of logLines(userData)) {
+    expect(line).not.toContain('Placeholder first');
+    expect(line).not.toContain('Placeholder second');
+    expect(line).not.toContain('Placeholder Sender');
+  }
 });

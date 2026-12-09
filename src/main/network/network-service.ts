@@ -402,6 +402,7 @@ export const OP_CHANNEL: Record<DeviceOp, InvokeChannel | null> = {
   chat: null,
   'chat.name': null,
   'chat.send': null,
+  'chat.delete': null,
   // Sabha flow (alpha.23): the window's own reads, so Simple Mode's lock says to a phone what it says to the window.
   flow: IPC.flow.get,
   'flow.page': IPC.flow.page,
@@ -1596,6 +1597,7 @@ export class NetworkService implements EngineTransport {
       case 'chat':
       case 'chat.name':
       case 'chat.send':
+      case 'chat.delete':
         return this.chatAnswer(device, request.op, args);
       // Session 54: the playlists shared with phones, read-only.
       case 'shared':
@@ -1696,10 +1698,18 @@ export class NetworkService implements EngineTransport {
     return this.deps.chatNow?.() ?? this.deps.now();
   }
 
-  private chatAnswer(device: DeviceRow, op: 'chat' | 'chat.name' | 'chat.send', args: unknown): DeviceAnswer {
+  private chatAnswer(
+    device: DeviceRow,
+    op: 'chat' | 'chat.name' | 'chat.send' | 'chat.delete',
+    args: unknown,
+  ): DeviceAnswer {
     const chat = this.deps.chat;
     if (!chat) return deny(404, 'Drashti has no chat here.');
     const who = { id: device.id, kind: device.kind };
+    if (op === 'chat.delete') {
+      const deleted = chat.deleteOwn(who, args);
+      return deleted.ok ? ok({}) : deny(deleted.status, deleted.message);
+    }
     const answer =
       op === 'chat'
         ? chat.read(who, args)

@@ -1,0 +1,150 @@
+import type { Page } from '@playwright/test';
+import { expect, test } from '@playwright/test';
+import { DEFAULT_MESSAGE_LOOK, type MessageLook } from '../../src/shared/message-look';
+import {
+  launchApp,
+  operatorPage,
+  operatorReady,
+  outputPage,
+  outputReady,
+  setUpScreen,
+  type PageGlobals,
+} from './helpers';
+
+/*
+ * alpha.27 (ui-output12): what the hall and the stream see keeps its words inside title-safe and never draws one
+ * message over another. Measured on the output at 1920 x 1080, 1280 x 720 and a 4:3 canvas (1024 x 768), in canvas
+ * pixels (each box's laid-out place, which no entrance's transform changes):
+ * - the standard messages' band keeps its words 5% in from each side;
+ * - a band of two lines or more: the messages with a look of their own along the bottom sit above all of it (they
+ *   were placed above one line's guess), and a box in a row with a band sits clear of that band too.
+ * Placeholder words only.
+ */
+
+const SCREENS = [
+  { width: 1920, height: 1080 },
+  { width: 1280, height: 720 },
+  { width: 1024, height: 768 },
+] as const;
+
+const LONG =
+  'Placeholder message long enough to take two lines of the band along the bottom on every screen size, ' +
+  'the widest one too, so that what sits above it must clear all of it';
+
+const look = (place: MessageLook['place'], behind: MessageLook['behind']): MessageLook => ({
+  ...DEFAULT_MESSAGE_LOOK,
+  place,
+  behind,
+});
+
+interface Box {
+  top: number;
+  bottom: number;
+  left: number;
+  right: number;
+}
+
+/** Each element's laid-out box in canvas pixels (its offsets up to the scene), by selector; the words' ink too. */
+function placesOn(output: Page, selectors: Record<string, string>) {
+  return output.evaluate((selectors) => {
+    const scene = document.querySelector('[data-testid="scene"]');
+    const place = (el: HTMLElement): Box => {
+      let top = 0;
+      let left = 0;
+      let at: HTMLElement | null = el;
+      while (at && at !== scene) {
+        top += at.offsetTop;
+        left += at.offsetLeft;
+        at = at.offsetParent as HTMLElement | null;
+      }
+      return { top, left, bottom: top + el.offsetHeight, right: left + el.offsetWidth };
+    };
+    const found: Record<string, Box | null> = {};
+    for (const [name, selector] of Object.entries(selectors)) {
+      const el = document.querySelector<HTMLElement>(selector);
+      found[name] = el ? place(el) : null;
+    }
+    // The standard band's words: where its lines start and end, as a share of the scene's drawn width.
+    const band = document.querySelector('[data-layer="messages"]');
+    const rect = scene?.getBoundingClientRect();
+    let words: { left: number; right: number; lines: number } | null = null;
+    if (band && rect) {
+      const range = document.createRange();
+      range.selectNodeContents(band);
+      const lines = [...range.getClientRects()].filter((r) => r.width > 0);
+      words = {
+        left: (Math.min(...lines.map((r) => r.left)) - rect.left) / rect.width,
+        right: (Math.max(...lines.map((r) => r.right)) - rect.left) / rect.width,
+        lines: new Set(lines.map((r) => Math.round(r.top))).size,
+      };
+    }
+    return { found, words };
+  }, selectors);
+}
+
+test('message bands keep their words inside title-safe, and nothing sits over a band of two lines or more', async () => {
+  test.setTimeout(150_000);
+  const { app } = await launchApp({ DRASHTI_WINDOWED_OUTPUTS: '1' });
+  const win = await operatorPage(app);
+  await operatorReady(win);
+  const screenId = await setUpScreen(win);
+  const output = await outputPage(app);
+  await outputReady(output);
+  const messages = [
+    { id: 'standard', text: LONG },
+    { id: 'band', text: 'Placeholder band', look: look({ row: 'bottom', column: 'left' }, 'band') },
+    { id: 'box', text: 'Placeholder box', look: look({ row: 'bottom', column: 'centre' }, 'box') },
+    { id: 'corner', text: 'Placeholder corner', look: look({ row: 'bottom', column: 'right' }, 'none') },
+  ];
+  await win.evaluate(async (messages) => {
+    const d = (globalThis as PageGlobals).drashti;
+    for (const message of messages) await d.engine.dispatch({ type: 'showMessage', message });
+  }, messages);
+
+  for (const size of SCREENS) {
+    const at = `at ${String(size.width)} x ${String(size.height)}`;
+    await win.evaluate(
+      ({ id, size }) =>
+        (globalThis as PageGlobals).drashti.screens.updateScreen(id, {
+          canvasWidth: size.width,
+          canvasHeight: size.height,
+        }),
+      { id: screenId, size },
+    );
+    await expect(output.getByTestId('scene')).toHaveAttribute(
+      'data-canvas',
+      `${String(size.width)}x${String(size.height)}`,
+    );
+    await expect(output.locator('[data-message-group]')).toHaveCount(3);
+    const read = () =>
+      placesOn(output, {
+        standard: '[data-layer="messages"]',
+        band: '[data-message-group="bottom-band"]',
+        box: '[data-message-group="bottom-centre-box"]',
+        corner: '[data-message-group="bottom-right-box"]',
+      });
+    // Settled: the places as the band's last measure left them (a font arriving re-measures it).
+    let places = await read();
+    await expect
+      .poll(async () => {
+        const next = await read();
+        const same = JSON.stringify(next) === JSON.stringify(places);
+        places = next;
+        return same;
+      }, at)
+      .toBe(true);
+    const { found, words } = places;
+    const { standard, band, box, corner } = found;
+    if (!standard || !band || !box || !corner || !words) throw new Error(`not all drawn ${at}`);
+    // Two lines or more, its words 5% in from each side.
+    expect(words.lines, at).toBeGreaterThanOrEqual(2);
+    expect(words.left, at).toBeGreaterThanOrEqual(0.05 - 0.002);
+    expect(words.right, at).toBeLessThanOrEqual(0.95 + 0.002);
+    // The row's band on the standard band, the boxes above both: nothing drawn over another.
+    expect(standard.bottom, at).toBe(size.height);
+    expect(band.bottom, at).toBeLessThanOrEqual(standard.top + 0.5);
+    expect(box.bottom, at).toBeLessThanOrEqual(band.top + 0.5);
+    expect(corner.bottom, at).toBeLessThanOrEqual(band.top + 0.5);
+  }
+  await app.close();
+});

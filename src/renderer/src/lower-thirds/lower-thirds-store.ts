@@ -1,9 +1,9 @@
 import { create } from 'zustand';
 import type { LowerThird, StudioOpen } from '../../../shared/lower-thirds';
-import { lowerThirdName } from '../../../shared/lower-thirds';
+import { lowerThirdName, STUDIO_CLOSED_PRACTICE, STUDIO_KEPT_PRACTICE } from '../../../shared/lower-thirds';
 import { describeSome, pushRemoval } from '../library/undo';
 import { dispatch, useNotice } from '../operator/actions';
-import { usePractice } from '../practice/practice-store';
+import { stopPractice, usePractice } from '../practice/practice-store';
 
 /*
  * The Lower Thirds panel's state (Session 44): the library's lower thirds, and those chosen together to delete at
@@ -60,7 +60,17 @@ export async function openStudio(open: StudioOpen): Promise<void> {
  */
 export function closeStudioAsPracticeBegins(): () => void {
   return usePractice.subscribe((now, was) => {
-    if (now.on && !was.on) void window.drashti.lowerThirds.closeStudio().catch(() => null);
+    if (!now.on || was.on) return;
+    // Review 10: with changes not saved, the studio asks first; kept open, practice stops. One line says which.
+    void window.drashti.lowerThirds.closeStudio('practice').then(
+      (how) => {
+        if (how === 'closed') useNotice.setState({ text: STUDIO_CLOSED_PRACTICE });
+        if (how !== 'kept' || !usePractice.getState().on) return;
+        stopPractice();
+        useNotice.setState({ text: STUDIO_KEPT_PRACTICE });
+      },
+      () => null,
+    );
   });
 }
 

@@ -40,6 +40,8 @@ const AUTO = {
   DRASHTI_TEST_AUTO_SCREENS: 'pretend',
   DRASHTI_WINDOWED_OUTPUTS: '1',
   DRASHTI_TEST_DISPLAY_CHANGES: '1',
+  // No identity, as the real reading gives a pretend display, and no start waits on it (hall-looks.ts SCREENS).
+  DRASHTI_TEST_DISPLAY_SERIALS: ',',
 };
 
 /** Plug in this many of Drashti's pretend displays (they set themselves: the audience, then the stage). */

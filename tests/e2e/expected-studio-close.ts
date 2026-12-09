@@ -1,4 +1,7 @@
-/** Only the Studio's observed, intended discard closure may end its own click. */
+/**
+ * Only the Studio's observed, intended closure may end its own click: Throw them away (its own close), or Save
+ * changes where that closes it too (review 10: asked as the practice show or Simple Mode begins).
+ */
 export interface StudioDiscardState {
   studioClosed: boolean;
   studioCrashed: boolean;
@@ -20,10 +23,11 @@ const COLOUR = new RegExp(`${String.fromCharCode(27)}\\[[0-9;]*m`, 'gu');
 export function isExpectedStudioDiscardClose(
   error: unknown,
   state: Readonly<Record<keyof StudioDiscardState, unknown>>,
+  button: 'Throw them away' | 'Save changes' = 'Throw them away',
 ): boolean {
   if (!(error instanceof Error)) return false;
   const message = error.message.replace(/\r\n/gu, '\n').replace(COLOUR, '');
-  const discard = "getByTestId('keep-changes').getByRole('button', { name: 'Throw them away' })";
+  const discard = `getByTestId('keep-changes').getByRole('button', { name: '${button}' })`;
   return (
     message.split('\n')[0] === 'locator.click: Target page, context or browser has been closed' &&
     message.includes(`waiting for ${discard}`) &&

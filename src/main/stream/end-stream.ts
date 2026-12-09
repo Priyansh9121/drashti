@@ -10,6 +10,11 @@ export interface EndStreamParts {
   streamEnded: (profileId: string) => void;
   /** A line for the log, at warn. */
   warn: (line: string) => void;
+  /**
+   * endtail27: resolves once the places on air at End have taken what was encoded before it (the stream service's
+   * drained()). YouTube's end of the broadcast waits for it; without it, it is asked at once.
+   */
+  drained?: () => Promise<void>;
 }
 
 /** A name or a code as code gives it (SqliteError, SQLITE_BUSY, ENOENT): one word, so never a path or a profile's name. */
@@ -37,10 +42,26 @@ function kindOf(error: unknown): string {
 export function endStream(p: EndStreamParts): StreamResult {
   const ended = p.end();
   if (!ended.ok) return ended;
-  try {
-    p.streamEnded(p.profileInUse());
-  } catch (error) {
+  const notEnded = (error: unknown) => {
     p.warn(`The stream ended; any YouTube broadcast of its profile was not ended with it (${kindOf(error)})`);
+  };
+  // The profile on air is read right after end(): the one ended, even if the operator switches profile meanwhile.
+  let profileId: string;
+  try {
+    profileId = p.profileInUse();
+  } catch (error) {
+    notEnded(error);
+    return ended;
   }
+  const youtube = () => {
+    try {
+      p.streamEnded(profileId);
+    } catch (error) {
+      notEnded(error);
+    }
+  };
+  // After the places' drain (endtail27): End still answers at once, never waiting on the drain or on YouTube.
+  if (p.drained) void p.drained().then(youtube, notEnded);
+  else youtube();
   return ended;
 }

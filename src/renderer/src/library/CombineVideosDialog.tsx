@@ -139,6 +139,8 @@ function Combine({
       testId="combine-videos"
       footer={
         <>
+          {/* Close before Combine, the main action last, as in every dialog (alpha.27, ui-dialogs11). */}
+          <Button onClick={closeCombineVideos}>Close</Button>
           <Button
             variant="primary"
             disabled={busy || going || destination === null}
@@ -146,7 +148,6 @@ function Combine({
           >
             Combine
           </Button>
-          <Button onClick={closeCombineVideos}>Close</Button>
         </>
       }
     >

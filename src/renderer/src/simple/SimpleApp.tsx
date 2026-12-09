@@ -112,6 +112,9 @@ import { useFlowPanel } from '../sabha-flow/flow-store';
  * one line says so in its place, and the main process refuses it whatever asks.
  */
 
+/** The header's Simple Mode badge's line: the header's states' (stream/OnAirBadges.tsx, network/NetworkBadge.tsx). */
+const HEADER_BADGE_LINE = 'leading-5!';
+
 /** What Next says when it has nothing to start because the playlist could not be read (Session 39). */
 const NEXT_UNREAD =
   'Next has nothing to start: Drashti couldn’t read the playlist. Press Try again beside it.';
@@ -300,7 +303,12 @@ export function SimpleApp({ info }: { info: AppInfo | null }) {
           <WordMark />
         </h1>
         <HeaderStates>
-          <Badge tone="info">Simple Mode</Badge>
+          {/* As tall as the states beside it (ON AIR, REC, No sound and the network's badge: 20 px lines, 22 px with
+              their border), not a row's 18 px badge (alpha.27, ui-top11's pass 2, ui-live11's finding). Important, as
+              it is the same property as the badge's own. */}
+          <Badge tone="info" className={HEADER_BADGE_LINE}>
+            Simple Mode
+          </Badge>
           <OnAirBadges />
           <NetworkBadge />
           <OscBadge />
@@ -427,8 +435,9 @@ export function SimpleApp({ info }: { info: AppInfo | null }) {
                 <div className="px-3 pt-2">
                   <RecordButton />
                 </div>
-                {/* The sound's Audio and Video levels and mutes (X33), as in Pro Mode: the block's last. */}
-                <div className="mt-3 border-t border-line">
+                {/* The sound's Audio and Video levels and mutes (X33), as in Pro Mode: the block's last, 6 px over its line
+                (alpha.27, item 1). */}
+                <div className="mt-1.5 border-t border-line">
                   <SoundLevels />
                 </div>
               </>

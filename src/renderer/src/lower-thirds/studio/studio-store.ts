@@ -3,6 +3,7 @@ import type {
   LowerThird,
   LowerThirdInput,
   LowerThirdLook,
+  StudioCloseReason,
   StudioOpen,
 } from '../../../../shared/lower-thirds';
 import { lowerThirdName, NEW_LOWER_THIRD } from '../../../../shared/lower-thirds';
@@ -27,8 +28,11 @@ interface StudioState {
   saving: boolean;
   problem: string | null;
   tab: StudioTab;
-  /** Asked before changes are thrown away: what to do once they may be. */
-  asking: { then: () => void } | null;
+  /**
+   * Asked before changes are thrown away: what to do once they may be, and (the operator window closing it for the
+   * practice show or Simple Mode) why.
+   */
+  asking: { then: () => void; why?: StudioCloseReason } | null;
   /** Just deleted, with Undo. */
   deleted: { ids: string[]; name: string } | null;
   /** Changed to play the preview again. */
@@ -82,6 +86,63 @@ export function whenFree(then: () => void): void {
   const s = useStudio.getState();
   if (isDirty(s)) useStudio.setState({ asking: { then } });
   else then();
+}
+
+/**
+ * Its window was asked to close with changes not saved: by its own close (null), or by the operator window as the
+ * practice show or Simple Mode begins (review 10). Ask first; answered, it closes.
+ */
+export function askedToClose(why: StudioCloseReason | null): void {
+  useStudio.setState({
+    asking: {
+      then: () => {
+        void window.drashti.lowerThirds.close();
+      },
+      ...(why === null ? {} : { why }),
+    },
+  });
+}
+
+/** What the question adds, and its keep button, when the operator window closes it (review 10). */
+export function askWords(why: StudioCloseReason | undefined): { keepLabel?: string; note?: string } {
+  if (why === 'practice')
+    return {
+      keepLabel: 'Stop practising',
+      note: 'The practice show is starting: the studio closes, as its Show and Hide work the hall’s screens.',
+    };
+  if (why === 'simple')
+    return { keepLabel: 'Stay in Pro Mode', note: 'Simple Mode is starting: the studio closes.' };
+  return {};
+}
+
+/** Kept open: the operator window hears of it when it asked (practice stops; Pro Mode stays). */
+function keptOpen(asking: StudioState['asking']): void {
+  if (asking?.why !== undefined) void window.drashti.lowerThirds.keepOpen();
+}
+
+/** The question's Keep editing (or Stop practising, or Stay in Pro Mode). */
+export function keepEditing(): void {
+  const asking = useStudio.getState().asking;
+  useStudio.setState({ asking: null });
+  keptOpen(asking);
+}
+
+/** The question's Save changes: saved, then on; not saved (its problem shown), kept open. */
+export function saveThenGo(): void {
+  const asking = useStudio.getState().asking;
+  if (!asking) return;
+  useStudio.setState({ asking: null });
+  void save().then((kept) => {
+    if (kept) asking.then();
+    else keptOpen(asking);
+  });
+}
+
+/** The question's Throw them away. */
+export function throwAway(): void {
+  const asking = useStudio.getState().asking;
+  useStudio.setState({ asking: null });
+  asking?.then();
 }
 
 function load(lt: LowerThird | null): void {

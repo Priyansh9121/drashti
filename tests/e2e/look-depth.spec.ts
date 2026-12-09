@@ -173,7 +173,8 @@ const depthOf = (a: Appearance, ground: string) => {
     right: panel(a.zones.right['panel-2']),
     // The control edge's line at rest (the a11y follow-up to A11Y-01; it was clear).
     splitter: rgb(a.colours.field),
-    sections: ['0px 0px 8px 4px'],
+    // Each section under LIVE (the Tools box) at the picture's edges: px-3 less the 4 px inset (alpha.27, ui-live11).
+    sections: ['0px 0px 8px 8px'],
     playlistsAt: 4,
     popDirect: true,
   };
@@ -239,8 +240,8 @@ function newWaysToDraw(win: Page) {
 }
 
 /**
- * Back's and Oops's left edges and the next picture's right edge, each against the live picture's own (0: in line with
- * it), and the picture's box. a24-lookgap put Depth's picture back at the width and place it has in a flat look (356 x
+ * Back's and Oops's left edges and Next's right edge, each against the live picture's own (0: in line with it), the
+ * next picture's middle against the picture's middle, and the picture's box. a24-lookgap put Depth's picture back at the width and place it has in a flat look (356 x
  * 202 in CI's 380 px live column), 4 px past the row under it on each side (lead 2's lookcheck); the row and Oops's
  * line reach the inner viewport's room back too, so they line up with the picture again, as in a flat look.
  */
@@ -258,7 +259,46 @@ function liveEdges(win: Page) {
         : null,
       back: step(box('show-back')?.left, picture?.left),
       oops: step(box('show-oops')?.left, picture?.left),
-      nextUp: step(picture?.right, box('next-up')?.right),
+      next: step(picture?.right, box('show-next')?.right),
+      // The next picture in the row's middle, between Back and Next: its middle against the picture's (alpha.27,
+      // the owner's review of 8 Dec, item 2; it ended at the picture's right edge, after Next, until then).
+      nextUp: (() => {
+        const up = box('next-up');
+        if (!picture || !up) return null;
+        return Math.round(((up.left + up.right) / 2 - (picture.left + picture.right) / 2) * 10) / 10 || 0;
+      })(),
+      // Oops's icon and word in its middle, its see-through key's room given back before them (alpha.27, ui-live11:
+      // 15 px left of its middle until then), to the whole pixel.
+      oopsWords: (() => {
+        const oops = document.querySelector('[data-testid="column-right"] [data-testid="show-oops"]');
+        const key = oops?.querySelector('kbd');
+        if (!oops?.firstChild || !key) return null;
+        const seen = document.createRange();
+        seen.setStartBefore(oops.firstChild);
+        seen.setEndBefore(key);
+        const words = seen.getBoundingClientRect();
+        const own = oops.getBoundingClientRect();
+        return Math.round(words.left + words.width / 2 - (own.left + own.width / 2)) || 0;
+      })(),
+      // The LIVE word's line, the Audio and Video lines (each name's left edge, each Sound on switch's right edge) and
+      // the Tools box under them at the picture's edges too (alpha.27, ui-live11's audit: 4 px inside them, and the
+      // Tools box 4 px outside, on each side, until then).
+      liveWord: step(
+        document.querySelector('[data-testid="column-right"] #live-preview-title')?.getBoundingClientRect()
+          .left,
+        picture?.left,
+      ),
+      levels: ['audio', 'video'].map((kind) => [
+        step(box(`sound-level-${kind}`)?.left, picture?.left),
+        step(picture?.right, box(`sound-mute-${kind}`)?.right),
+      ]),
+      tools: (() => {
+        const sections = document.querySelectorAll(
+          '[data-testid="column-right"] [data-testid="live-rest"] > div > *',
+        );
+        const tools = sections[sections.length - 1]?.getBoundingClientRect();
+        return [step(tools?.left, picture?.left), step(picture?.right, tools?.right)];
+      })(),
       // Nothing reaches past the live column's room: it never scrolls sideways (a scrolling LIVE column would).
       sideways: (() => {
         const scroller = document.querySelector('[data-testid="live-scroll"]');
@@ -515,12 +555,23 @@ test('B · Depth while the window follows the computer, in Pro Mode and Simple M
     );
     expect(await newWaysToDraw(win), `${a.name}: in a show`).toEqual([]);
     expect(await overCorners(win), `${a.name}: the columns' corners in a show`).toEqual([]);
-    // Back, Oops and the next picture in line with the live picture's edges.
+    // Back, Oops and Next in line with the live picture's edges, the next picture in its middle.
     const edges = await liveEdges(win);
-    expect(edges, `${a.name}: Back, Oops and Next up at the picture's edges`).toMatchObject({
+    expect(
+      edges,
+      `${a.name}: Back, Oops and Next at the picture's edges, Next up in its middle`,
+    ).toMatchObject({
       back: 0,
       oops: 0,
+      oopsWords: 0,
+      next: 0,
       nextUp: 0,
+      liveWord: 0,
+      levels: [
+        [0, 0],
+        [0, 0],
+      ],
+      tools: [0, 0],
       sideways: 0,
     });
     pictures.push(edges.picture);
@@ -528,7 +579,20 @@ test('B · Depth while the window follows the computer, in Pro Mode and Simple M
     await win.setViewportSize({ width: 1024, height: 645 });
     await expect
       .poll(() => liveEdges(win), { message: `${a.name}: the scrolling LIVE column at 1024 × 645` })
-      .toMatchObject({ back: 0, oops: 0, nextUp: 0, sideways: 0 });
+      .toMatchObject({
+        back: 0,
+        oops: 0,
+        oopsWords: 0,
+        next: 0,
+        nextUp: 0,
+        liveWord: 0,
+        levels: [
+          [0, 0],
+          [0, 0],
+        ],
+        tools: [0, 0],
+        sideways: 0,
+      });
     expect(await overCorners(win), `${a.name}: the columns' corners at 1024 × 645`).toEqual([]);
     await win.setViewportSize({ width: 1280, height: 720 });
     await win.evaluate(() =>
@@ -557,11 +621,22 @@ test('B · Depth while the window follows the computer, in Pro Mode and Simple M
   });
   expect(await newWaysToDraw(win), 'Simple Mode').toEqual([]);
   expect(await overCorners(win), "Simple Mode: the columns' corners").toEqual([]);
-  // Simple Mode's Back and next picture in line with its live picture (it has no Oops).
-  expect(await liveEdges(win), "Simple Mode: Back and Next up at the picture's edges").toMatchObject({
+  // Simple Mode's Back and Next in line with its live picture, the next picture in its middle (it has no Oops).
+  expect(
+    await liveEdges(win),
+    "Simple Mode: Back and Next at the picture's edges, Next up in its middle",
+  ).toMatchObject({
     back: 0,
     oops: null,
+    oopsWords: null,
+    next: 0,
     nextUp: 0,
+    liveWord: 0,
+    levels: [
+      [0, 0],
+      [0, 0],
+    ],
+    tools: [0, 0],
     sideways: 0,
   });
   await chooseMenuItem(app, 'switch-mode');
@@ -587,10 +662,21 @@ test('B · Depth while the window follows the computer, in Pro Mode and Simple M
   expect(named, 'named Black: native palette and full Depth structure').toEqual(depthOf(BLACK, named.ground));
   expect(await overCorners(win), 'named Black: protected corners').toEqual([]);
   const namedEdges = await liveEdges(win);
-  expect(namedEdges, 'named Black: Back, Oops and Next up retain the picture edges').toMatchObject({
+  expect(
+    namedEdges,
+    'named Black: Back, Oops and Next retain the picture edges, Next up its middle',
+  ).toMatchObject({
     back: 0,
     oops: 0,
+    oopsWords: 0,
+    next: 0,
     nextUp: 0,
+    liveWord: 0,
+    levels: [
+      [0, 0],
+      [0, 0],
+    ],
+    tools: [0, 0],
     sideways: 0,
   });
   expect(pictures, 'the exact live-picture box is unchanged between Follow and named Black').toEqual([

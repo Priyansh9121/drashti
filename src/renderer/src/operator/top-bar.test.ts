@@ -1,8 +1,10 @@
-import { describe, expect, it } from 'vitest';
+import { createElement } from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import type { NetworkStatus } from '../../../shared/network';
+import { endWindow, freshWindow } from '../help/fresh-window';
 import {
   COMPACT_HEADER_GAP,
-  HELP_ROOM,
-  HIDDEN_IF_NARROWER,
   iconClass,
   MAY_SHOW_ICON_ALONE,
   type IconAloneButton,
@@ -50,8 +52,6 @@ const PX = {
    */
   words: { simple: 134, pip: 164, phones: 98, stream: 96 } as Record<IconAloneButton, number>,
   icon: 32,
-  /** A ? beside Stream and Phones, and the gap before it. */
-  help: 20 + 2,
   screens: 100,
   /** Audience On and Stage On, each with its dot, and the gap between them. */
   switches: 103 + 2 + 82,
@@ -70,10 +70,10 @@ const shows = (b: IconAloneButton, width: number, crowded: boolean) =>
 /** How wide the group is at this width (`force`: that button with its words whatever the rule says). */
 function groupWidth(width: number, crowded: boolean, force?: IconAloneButton): number {
   const button = (b: IconAloneButton) => (b === force || shows(b, width, crowded) ? PX.words[b] : PX.icon);
-  const help = crowded && width < 1280 ? 0 : PX.help;
+  // No ? beside Stream and Phones since alpha.27 (ui-top11, the lead's call A): they are in their panels' headers.
   const parts = [
-    button('stream') + help,
-    button('phones') + help,
+    button('stream'),
+    button('phones'),
     PX.divider,
     button('pip'),
     PX.divider,
@@ -135,8 +135,7 @@ describe('the top bar’s words', () => {
         expect(wordsClass(b, crowded)).toBe(`max-[${from}px]:sr-only`);
         expect(iconClass(b, crowded)).toBe(`max-[${from}px]:w-8 max-[${from}px]:px-0`);
       }
-    // Below 1280 px with Phones on, the ? go and the network's badge says its count alone, as before.
-    expect(HIDDEN_IF_NARROWER).toBe('max-[1280px]:hidden');
+    // Below 1280 px with Phones on, the network's badge says its count alone, as before.
     expect(WORDS_IF_NARROWER).toBe('max-[1280px]:sr-only');
   });
 
@@ -160,13 +159,80 @@ describe('the top bar’s words', () => {
   });
 });
 
+/**
+ * The top bar as a new start of the operator window draws it in Pro Mode, Help on or off, Phones off or on (a network
+ * on, three devices): the whole bar, and its group of buttons (Stream to Simple Mode) alone. Drawn to markup: unit
+ * tests run without a page, so the group's room is read as what it is drawn from. A server drawing reads each store
+ * as it began, so the network's begins on or off (help/fresh-window.ts does the same for the mode).
+ */
+async function topBar(helpOn: boolean, crowded: boolean): Promise<{ bar: string; group: string }> {
+  freshWindow('pro', helpOn);
+  const status: NetworkStatus = {
+    on: true,
+    state: 'listening',
+    port: 8787,
+    message: null,
+    addresses: [],
+    localName: null,
+    connected: 3,
+    devices: [],
+    pairing: null,
+  };
+  vi.doMock('../network/network-store', async (original) => {
+    const { create } = await import('zustand');
+    return {
+      ...(await original<object>()),
+      useNetwork: create(() => ({ status: crowded ? status : null, open: false, error: null })),
+    };
+  });
+  const { Header } = await import('./Header');
+  const bar = renderToStaticMarkup(
+    createElement(Header, { platform: 'win32', onOpenScreens: () => undefined }),
+  );
+  // From the group's opening tag to its own closing one, counting the divs inside it.
+  const start = bar.lastIndexOf('<div', bar.indexOf('data-top-group=""'));
+  let depth = 0;
+  let end = start;
+  for (const tag of bar.slice(start).matchAll(/<div\b|<\/div>/gu)) {
+    depth += tag[0] === '</div>' ? -1 : 1;
+    if (depth === 0) {
+      end = start + tag.index + tag[0].length;
+      break;
+    }
+  }
+  return { bar, group: bar.slice(start, end) };
+}
+
 describe('the top bar holding still (topbar, alpha.24)', () => {
+  afterEach(() => {
+    vi.doUnmock('../network/network-store');
+    endWindow();
+  });
+
   it('Phones on below 1280 px gives the live states 8 px more with two 12 px outer gaps; the button group’s target sizes and spacing stay as they were', () => {
     expect(COMPACT_HEADER_GAP).toBe('max-[1280px]:gap-3');
     expect(PX.frame - PX.compactFrame).toBe(8);
   });
 
-  it('the ? beside Stream and Phones keep their room while Help is off, so turning Help on or off moves nothing in the bar (a25 list item 6), in the compact room the bar’s widths above count', () => {
-    expect(HELP_ROOM).toEqual({ compact: true, keepRoom: true });
+  it('nothing in the bar moves as Help comes and goes: no ? and no ?’s room beside Stream or Phones (theirs are in their panels’ headers since alpha.27, ui-top11, the lead’s call A), and the group drawn the same with Help on as off, Phones off and on, so its width is the same (a25 list item 6)', async () => {
+    for (const { crowded, words } of MODES) {
+      const off = await topBar(false, crowded);
+      const on = await topBar(true, crowded);
+      for (const [help, drawn] of [
+        ['off', off],
+        ['on', on],
+      ] as const) {
+        const at = `${words}, Help ${help}`;
+        expect(drawn.group, `${at}: the group, Stream and Phones in it`).toMatch(
+          /^<div\b[^>]*data-top-group=""[\s\S]*data-testid="open-stream"[\s\S]*data-testid="open-network"[\s\S]*<\/div>$/u,
+        );
+        expect(drawn.group.includes('data-crowded="true"'), `${at}: the group's Phones`).toBe(crowded);
+        expect(drawn.bar, `${at}: a ? or a ?'s room in the bar`).not.toMatch(
+          /data-what-is-this|what-is-this-(stream|network|phones)/u,
+        );
+      }
+      expect(on.group, `${words}: the group, Help on against off`).toBe(off.group);
+      expect(on.bar, `${words}: the bar, Help on against off`).toBe(off.bar);
+    }
   });
 });

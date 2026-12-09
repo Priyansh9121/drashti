@@ -186,6 +186,7 @@ const bridge: DrashtiBridge = {
     choose: (file) => invoke(IPC.flow.choose, file),
     remove: () => invoke(IPC.flow.remove),
     setNow: (flowId, now) => invoke(IPC.flow.setNow, flowId, now),
+    edit: (flowId, edit) => invoke(IPC.flow.edit, flowId, edit),
     page: (flowId, page) => invoke(IPC.flow.page, flowId, page),
     onChanged: (listener) => on(IPC.flow.changed, listener),
   },
@@ -499,6 +500,7 @@ const bridge: DrashtiBridge = {
     onCalendar: (listener) => on(IPC.tools.openCalendar, () => listener()),
     open: (kind) => invoke(IPC.tools.open, kind),
     command: (command) => invoke(IPC.tools.command, command, engineSeen.current),
+    close: () => invoke(IPC.tools.close),
   },
   messages: {
     list: () => invoke(IPC.messages.list),
@@ -661,6 +663,8 @@ const bridge: DrashtiBridge = {
     view: () => invoke(IPC.chat.view),
     onChanged: (listener) => on(IPC.chat.changed, listener),
     send: (text) => invoke(IPC.chat.send, text),
+    delete: (messageId) => invoke(IPC.chat.delete, messageId),
+    openLogs: () => invoke(IPC.chat.openLogs),
     clear: () => invoke(IPC.chat.clear),
     remove: (personId) => invoke(IPC.chat.remove, personId),
     removeChatPhones: () => invoke(IPC.chat.removeChatPhones),
@@ -799,16 +803,17 @@ const bridge: DrashtiBridge = {
     remove: (ids) => invoke(IPC.lowerThirds.remove, ids),
     restore: (ids) => invoke(IPC.lowerThirds.restore, ids),
     studio: (open) => invoke(IPC.lowerThirds.studio, open),
-    closeStudio: () => invoke(IPC.lowerThirds.closeStudio),
+    closeStudio: (why) => invoke(IPC.lowerThirds.closeStudio, why),
     show: (id) => invoke(IPC.lowerThirds.show, id),
     hide: () => invoke(IPC.lowerThirds.hide),
     onEdit: (listener) => on(IPC.lowerThirds.edit, listener),
     dirty: (dirty) => invoke(IPC.lowerThirds.dirty, dirty),
     close: () => invoke(IPC.lowerThirds.close),
     onAskClose: (listener) =>
-      on(IPC.lowerThirds.askClose, () => {
-        listener();
+      on(IPC.lowerThirds.askClose, (why) => {
+        listener(why === 'practice' || why === 'simple' ? why : null);
       }),
+    keepOpen: () => invoke(IPC.lowerThirds.keepOpen),
     watchLive: (on) => invoke(IPC.lowerThirds.watchLive, on),
     onLive: (listener) => on(IPC.lowerThirds.live, listener),
   },

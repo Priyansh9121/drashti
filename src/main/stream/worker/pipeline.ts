@@ -10,7 +10,13 @@ import { audioArgs, type EncoderChoice, encoderCandidates, pickEncoder, videoArg
 import type { MkvCluster } from './mkv';
 import { AUDIO_TRACK, MkvSplitter, MkvWriter, retimeCluster, VIDEO_TRACK } from './mkv';
 import { type Progress, ProgressReader } from './progress';
-import type { FromProgram, WorkerLive, WorkerRecording, WorkerStatus } from './protocol';
+import {
+  DRAIN_MS,
+  type FromProgram,
+  type WorkerLive,
+  type WorkerRecording,
+  type WorkerStatus,
+} from './protocol';
 import { ffmpegEnv } from './ffmpeg-env';
 import { SoundMeter } from './sound-meter';
 import { StallWatch } from './stall-watch';
@@ -53,6 +59,11 @@ export interface PipelineHooks {
    * when not given, for the other units' stand-in encoders give one cluster and then nothing while they test the rest.
    */
   encoderWatch?: { now: () => number };
+  /**
+   * endtail27: End's drain is over (each place on air at End has taken what was encoded before it, or was let go at
+   * DRAIN_MS, or the drain was cut by a quit, Go live or the encoder starting again), told with End's own number.
+   */
+  drained?(id: number): void;
 }
 
 /**
@@ -325,6 +336,17 @@ export class StreamPipeline {
 
   // ---- going live: each place's own connection, the profile's own first (none: not live)
   private connections: Connection[] = [];
+  /** The time of the newest cluster the encoder in use has given (ms on its timeline; endtail27's End mark is read on it). */
+  private lastOut = -Infinity;
+  /**
+   * endtail27: End's drain. The places on air at End, still taking what the encoder had been given before End: every
+   * cluster that starts at or before the End mark is sent whole (the sound given until End, so its pictures too), and
+   * at the first that starts after it each is let go as at End (the lead's ruling 2: at most one cluster past End). At
+   * most DRAIN_MS; End's number is told when it is over (hooks.drained). The mark is in ms on the encoder's own
+   * timeline: its output clusters' times as the splitter reads them (lastOut's), before consumerTake counts them
+   * from a place's own start (Consumer.offset). An encoder started again starts a new timeline: the drain ends.
+   */
+  private drain: { id: number; mark: number; places: Connection[]; bound: NodeJS.Timeout } | null = null;
 
   // ---- recording
   private recordFile: WriteStream | null = null;
@@ -527,6 +549,7 @@ export class StreamPipeline {
     this.samples = 0;
     this.frames = 0;
     this.timeline.reset();
+    this.lastOut = -Infinity;
     this.header = null;
     this.programSinceStart = false;
     this.pictureSinceStart = false;
@@ -701,6 +724,8 @@ export class StreamPipeline {
    * again too, at once, and YouTube sees a short reconnection.
    */
   private reconnectForNewEncoder(planned = false): void {
+    // What End's drain was waiting for was the old encoder's: it gives nothing more (endtail27).
+    this.drainOver();
     for (const c of this.connections) {
       const child = c.pusher;
       if (!child) continue;
@@ -785,6 +810,7 @@ export class StreamPipeline {
   // ---- out ------------------------------------------------------------------------------
 
   private toConsumers(cluster: MkvCluster): void {
+    this.lastOut = Math.max(this.lastOut, cluster.timestamp);
     this.encoderWatch?.cluster();
     this.hooks.cluster?.(cluster);
     this.watching((w) => {
@@ -842,6 +868,22 @@ export class StreamPipeline {
           });
       }
     }
+    // End's drain (endtail27): each place takes what was encoded before End, a cluster that starts at or before the
+    // End mark whole; at the first that starts after it, it is let go. Both times are the encoder's (not the place's
+    // own, from its offset). One too far behind to take more is let go at once: what it has not taken could not reach
+    // it in time.
+    const drain = this.drain;
+    if (drain)
+      for (const c of [...drain.places]) {
+        const consumer = c.consumer;
+        const stdin = c.pusher?.stdin;
+        if (!consumer || !stdin || cluster.timestamp > drain.mark || backlog(stdin) > PUSH_BACKLOG) {
+          this.drained(c);
+          continue;
+        }
+        const out = consumerTake(consumer, cluster, this.header);
+        if (out) for (const part of out) stdin.write(part);
+      }
   }
 
   // ---- recording -----------------------------------------------------------------------
@@ -1055,6 +1097,7 @@ export class StreamPipeline {
   goLive(url: string, key: string, more: readonly { id: string; url: string; key: string }[] = []): void {
     // Asked again (the worker started again): each place starts afresh, keeping when it first went on air.
     const before = new Map(this.connections.map((c) => [c.id, c.live.since]));
+    this.drainOver();
     for (const c of this.connections) this.drop(c);
     // One place is YouTube's, as ever; with several, each is called by its address (Session 28).
     const several = more.length > 0;
@@ -1167,6 +1210,8 @@ export class StreamPipeline {
       if (c.pusher !== child) return;
       c.pusher = null;
       c.consumer = null;
+      // A place in End's drain whose connection ends: its drain ends too, and it is never tried again (endtail27).
+      this.drained(c);
       // Why it stopped is read from what FFmpeg said last, so the reconnect waits until all it said has been read
       // ('close'): at its exit alone, a busy computer may not have read its last words yet, and the reason would be
       // lost (a22-exitreaders, after x58). Nothing should hold its output open once it has exited, but the stream
@@ -1277,14 +1322,58 @@ export class StreamPipeline {
     if (child) this.letGo(child, FINISH_MS);
   }
 
-  endLive(): void {
-    if (this.connections.length === 0) return;
+  /**
+   * End (endtail27): each place on air takes what the encoder had been given before End (the End mark: the sound given
+   * until now, and so its pictures), then is let go as before; one the encoder has already given all that to, or not
+   * on air, is let go at once. `id` is End's own number, told when the drain is over (hooks.drained).
+   */
+  endLive(id = 0): void {
+    this.drainOver();
     const all = this.connections;
     this.connections = [];
-    for (const c of all) this.drop(c);
-    this.log('info', 'The stream ended');
-    this.quietIfIdle();
-    this.report();
+    const mark = Math.round((this.samples * 1000) / SAMPLE_RATE);
+    const behind = this.encodeProcess !== null && !this.stopping && this.lastOut < mark;
+    const places: Connection[] = [];
+    for (const c of all) {
+      if (behind && c.live.state === 'live' && c.consumer?.started && c.pusher) {
+        if (c.retryTimer) clearTimeout(c.retryTimer);
+        c.retryTimer = null;
+        places.push(c);
+      } else this.drop(c);
+    }
+    if (all.length > 0) this.log('info', 'The stream ended');
+    const bound = setTimeout(() => {
+      // Past its bound: what was not sent is lost (the lead's ruling: today's words, no new ones).
+      this.log('info', 'The stream ended');
+      this.drainOver();
+    }, DRAIN_MS);
+    bound.unref();
+    this.drain = { id, mark, places, bound };
+    if (places.length === 0) this.drainOver();
+    if (all.length > 0) {
+      this.quietIfIdle();
+      this.report();
+    }
+  }
+
+  /** A place's part of End's drain is over: it is let go as at End; the drain is over once none is left. */
+  private drained(c: Connection): void {
+    const drain = this.drain;
+    const at = drain?.places.indexOf(c) ?? -1;
+    if (!drain || at < 0) return;
+    drain.places.splice(at, 1);
+    this.drop(c);
+    if (drain.places.length === 0) this.drainOver();
+  }
+
+  /** End's drain is over (or cut: a quit, Go live, the encoder starting again): each place left is let go, End's number told. */
+  private drainOver(): void {
+    const drain = this.drain;
+    if (!drain) return;
+    this.drain = null;
+    clearTimeout(drain.bound);
+    for (const c of drain.places.splice(0)) this.drop(c);
+    this.hooks.drained?.(drain.id);
   }
 
   /** Neither on air nor recording: the sound's quiet count starts afresh next time (No sound). */
@@ -1434,6 +1523,8 @@ export class StreamPipeline {
   stop(): void {
     if (this.stopped) return;
     this.stopping = true;
+    // A quit cuts End's drain at once (endtail27): its places are let go with the rest.
+    this.drainOver();
     this.endLive();
     this.stopRecording();
     if (this.silenceTimer) clearInterval(this.silenceTimer);

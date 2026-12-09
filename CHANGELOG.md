@@ -2,35 +2,31 @@
 
 Each version, newest first. A version's section is what Help › Check for Updates… and its release page show, so it is written for the people who run Drashti, in plain words: only "- " lists, no other formatting, and at most 4,000 characters. Changes not released yet wait under Unreleased, at the top; a release gives them their version's heading.
 
-## 1.0.0-alpha.27 (12 Dec 2026)
+## 1.0.0-alpha.27 (10 Dec 2026)
 
-- A View icon shows playlists as a list, grid or cards, remembered with their size.
-- Pro Mode: ⋯ › Crossfade… blends a playlist's video set to Next item into the next one; deleting a video's row also removes it from the Library if unused elsewhere, with one Undo; your own file stays.
-- Add a video…, last in an open playlist, adds a Library video or imports a new one.
-- Dropped files go to the open playlist or the selected folder; a playlist made with + New takes the next drop.
-- Audio rows trim into their own 192 kbps M4A copy, with Undo, Stop, Reset to original and Export; Pro Mode adds Save as M4A.
-- From a Link offers MP4 or MP3 (Best, 192 or 128 kbps) for YouTube; Dropbox keeps the file's type.
-- Combine videos can save into a chosen playlist.
-- LIVE: time bars share one row, so Go, Cancel, Back and Next stay put; Pro Mode's zoom buttons sit on Oops's line; Back and Next centre their words.
-- Pro Mode: Cmd/Ctrl+Enter starts the ready manual video cue, not while practising, typing or in a dialog.
-- Back 15 s and Forward 15 s take a queued jump once the previous seek ends; a slow-decoding 4K video catches up by changing speed.
-- Under LIVE, a button strip opens one tool at a time. The Undo line goes after 10 s, held while pointed at.
-- Picture in Picture has a button in the top bar, where Ready? was (now in Tools), and along the bottom; its tool, window and lit button take off only the box. While practising, it and Lower Thirds leave the screens alone.
-- Messages and Timers have their own windows, which close without clearing the screens.
-- Stage layouts have their own background (colour, picture or silent looping video) and timers; Show for the audience picks the audience timer.
-- Phones and tablets pair as browser-camera video inputs (Pro Mode setup: HTTPS and a certificate they trust); a Sony FS700 connects via a wireless transmitter, receiver and USB capture.
-- Phones join the hall's Wi-Fi from a QR code in the Phones panel.
-- Appearances draw rounded panels on their own ground, White is pure white, and moving ones add a slow light. Interface motion: Calm fades the Library in; Lively slides it in.
-- The Library starts hidden; column dividers are wider, easier to grab.
-- The operator window does far less work with long playlists, large libraries and imports.
-- A stream whose FFmpeg cannot start is retried, not left stuck; on a busy computer its sound stays in step.
-- Removed: phone announcements (queue, ticker, poster links, F7; Remote and Stage phones stay paired), Show a Window, Show a Stream Link and A window in Picture in Picture; a Mac no longer asks for Screen Recording.
-- Restores exclude links; folder imports refuse links leading outside; pairing requests are bounded; stream addresses and imported deck or playlist paths have stricter checks.
-- Known issue: 15-second video jumps can still respond slowly, even at 1080p. Some 4K and HEVC playback can stutter or drift from its sound; sound timing during video crossfades is still unsettled.
-- Known issue: on a Mac, a window opened just after startup can appear late, and a moving appearance can run briefly after the operator window hides. Gujarati live captions remain Trial and can start late or miss speech. On a slow computer, two screens showing the same 4K video can be a moment apart after a jump, until the slower one catches up.
-- Known issue: Remote and Stage phones still use plain HTTP on the local network; pair them only on private Wi-Fi. Programs you run yourself can read Drashti’s private files, and can see the stream key while a stream runs. Keep the show computer for the show, and don’t install programs you don’t trust on it.
-- Known issue: links in .ppt and .key decks, .pptx hyperlinks and some web add-ins or linked objects are not removed. Conversions, edits and stills still read local file formats.
-- A database backup made while updating from alpha.25 may still hold a stream key once saved in an address; the existing drashti.sqlite.v94.bak is unchanged.
+- Not yet tried on real show hardware; please test before a live event.
+- Playlists: View shows a list, grid or cards; Add a video… adds from the Library or imports; drops go to the open playlist or folder (a new one takes the next).
+- Pro Mode: ⋯ › Crossfade… blends a video into the next; Cmd/Ctrl+Enter starts the ready manual video cue; deleting a video's row drops it from the Library if unused, with Undo (your file stays).
+- Audio rows trim into an M4A copy, with Undo, Reset and Export.
+- LIVE: Back and Next centred under the picture, next-up between them; time bars in one row; zoom buttons on Oops's line; icons under it open one tool at a time.
+- Along the bottom, every button shows its name at every width. Put it back and the Undo line go after 10 s, held while pointed at.
+- Back and Forward 15 s wait for the last jump to end; then a video ahead waits or eases, never in slow motion, and one of 1080p or less behind catches up faster (4K by changing speed). A looping 4K video no longer stands still each time it starts again.
+- Picture in Picture is one panel under LIVE: pick what to show small, press Show on the screens, then move, resize, swap or take off the box. Its button is in the top bar (Ready? moved to Tools) and along the bottom; while practising, it and Lower Thirds leave the screens alone.
+- Practice and Simple Mode ask before closing a Lower Thirds studio with unsaved changes, and say why it closed. Messages and Timers have their own windows; closing them clears nothing.
+- Chat: delete a message for everyone (the operator any, a person their own); every message, deleted or cleared, stays in a daily text log on this computer (Chat logs).
+- Sabha flow (Pro Mode): edit, add and remove list items with Undo, kept over a restart, shown on phones; the PDF stays.
+- Stage layouts have their own background (colour, picture or video) and timers.
+- Phones and tablets pair as cameras (Pro Mode, over HTTPS) and join the hall's Wi-Fi by QR code; a Sony FS700 joins by wireless link and USB capture.
+- Appearances: rounded panels, a pure White, a slow light on moving ones. The Library starts hidden; dividers are wider.
+- The operator window is far lighter with long lists, big libraries and imports, and first drawings no longer stutter; silent videos (most motion backgrounds) use far less of the computer.
+- A stream that fails to start is retried; its sound stays in step on a busy computer; End stream lets the places get its last seconds first.
+- UI fixes: buttons and empty pages line up; Stream's and Phones' ? are in their panels.
+- Removed: phone announcements and the ticker (F7 does nothing; their phones and printed posters stop working, Remote and Stage stay paired), Show a Window, Show a Stream Link, A window in Picture in Picture; a Mac no longer asks for Screen Recording.
+- Safer: restores, folder imports, pairing, stream addresses and imported paths are checked more strictly.
+- Known issue: on a slower computer a video can stand still about a second after a 15-second jump, then play a little fast until back in step. Some 4K and HEVC videos can stutter or drift from their sound; crossfade sound is still unsettled.
+- Known issue: on a Mac, a window opened just after startup can appear late, and a moving appearance can run on briefly once hidden; with one display, if a show screen covers Drashti's window at start, the opening's sound can stay silent. Gujarati captions (Trial) can start late or miss speech. On a slow computer, two screens showing the same 4K video can be a moment apart after a jump, until the slower one catches up.
+- Known issue: Remote and Stage phones use plain HTTP: private Wi-Fi only. Programs you run can read Drashti’s private files and a live stream's key: keep the show computer for the show. Some links in .ppt, .key and .pptx decks stay; conversions still read local files.
+- The alpha.25 backup (drashti.sqlite.v94.bak, unchanged) may still hold a stream key once saved in an address.
 
 ## 1.0.0-alpha.25 (2 Dec 2026)
 

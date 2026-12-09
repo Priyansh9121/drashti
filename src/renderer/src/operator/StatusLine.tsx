@@ -273,8 +273,10 @@ export function ScreensSummary({ onOpen }: { onOpen: (() => void) | null }) {
   const { slotRef, wordsRef, compact } = useStatusPriority(text);
   const showing = status.filter((s) => s.state === 'showing' && s.restarts === undefined).length;
   const IconShape = tone === 'muted' ? Monitor : MonitorOff;
+  // Its icon and words centred in the held slot (alpha.27, ui-top11): left in it until then, so a warning's box, or the
+  // pointer's, showed them off to one side (6 px before, 18.7 after "No screens set up" in its 144 px).
   const look = cx(
-    'status-summary flex h-6 shrink-0 items-center gap-1.5 rounded-sm px-1.5 tabular-nums',
+    'status-summary flex h-6 shrink-0 items-center justify-center gap-1.5 rounded-sm px-1.5 tabular-nums',
     tone === 'danger'
       ? 'bg-danger-bg text-danger-fg'
       : tone === 'warning'

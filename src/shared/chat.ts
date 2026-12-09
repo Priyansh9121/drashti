@@ -12,10 +12,15 @@ import { cleanNameSchema } from './rename-name';
  * section.
  *
  * Each person gives their name once on their phone (the phone remembers it and sends it again when the page opens).
- * The chat is kept on the Drashti computer for the day only: in memory and a small file in the data folder (never
- * the library, so never a backup or a Report a Problem), emptied by the operator's Clear chat and at the day's
- * change. Its words and names are NEVER written to a log. The operator can remove a person: their device is
- * unpaired and cut off at once.
+ * The chat is shown for the day only: in memory and a small file in the data folder (never the library, so never a
+ * backup or a Report a Problem), emptied by the operator's Clear chat and at the day's change. A message can be
+ * deleted for everyone (alpha.27, the owner: "we can delete chat in the chat option (for both)"): the operator any,
+ * a person their own. The operator can remove a person: their device is unpaired and cut off at once.
+ *
+ * The chat logs (alpha.27, the owner: "but save the logs"): every message is also kept in a plain-text file a day in
+ * the data folder's chat/logs (main/chat/chat-logs.ts), deleted and cleared ones too (a deletion and a Clear chat are
+ * lines of their own), for the operator to open (the Chat section's Open chat logs). Never in the library (so never a
+ * backup or a Report a Problem), and never in Drashti's own log: that hears only what happened, never a word or name.
  *
  * Text is plain text everywhere: kept as typed (cleaned of control and direction characters below), never HTML,
  * and shown by every page as text (React's own escaping; never innerHTML or dangerouslySetInnerHTML).
@@ -49,6 +54,10 @@ export const CHAT_JOINS_PER_ADDRESS = 2;
 export const CHAT_JOIN_RATE = { perSecond: 1, burst: 10 } as const;
 /** Feeds that follow only the chat (chat phones'), at most: the show's devices keep the rest. */
 export const CHAT_FEEDS_MAX = 60;
+/** One person's deletions of their own messages: a few at once, then one every 2 seconds, as messages. */
+export const CHAT_DELETE_RATE = CHAT_RATE;
+/** One chat log file, at most (bytes): past it, the day goes on in the next ("-2", "-3"…), so nothing goes unkept. */
+export const CHAT_LOG_MAX = 4_000_000;
 
 // ---- who ---------------------------------------------------------------------------------------------------------
 
@@ -91,6 +100,11 @@ export interface ChatState {
 export interface ChatPhoneView extends ChatState {
   you: { id: string; name: string | null };
   since: string | null;
+  /**
+   * The day's messages deleted for everyone (their ids, the newest CHAT_HISTORY_MAX): a phone that missed a deletion
+   * while away (reading only what came after `since`) takes them out of what it has.
+   */
+  deleted: string[];
 }
 
 /**
@@ -130,11 +144,13 @@ export type ChatResult = { ok: true; view: ChatOperatorView } | { ok: false; mes
 
 /**
  * What the feed tells a phone in the chat (ToDevice { type: 'chat'; event }), each as it happens: a new message (the
- * sender's own too); the people changed (a name given or changed, someone removed); the chat emptied (Clear chat, or
- * a new day). A removed phone's own feed ends with { type: 'bye', reason: 'revoked' } as any removed device's does.
+ * sender's own too); a message deleted for everyone (by its sender or the operator); the people changed (a name given
+ * or changed, someone removed); the chat emptied (Clear chat, or a new day). A removed phone's own feed ends with
+ * { type: 'bye', reason: 'revoked' } as any removed device's does.
  */
 export type ChatEvent =
   | { kind: 'message'; message: ChatMessage }
+  | { kind: 'deleted'; id: string }
   | { kind: 'people'; people: ChatPerson[] }
   | { kind: 'cleared'; day: string };
 
@@ -148,7 +164,15 @@ export const CHAT_API = {
   name: '/api/v1/chat/name',
   /** POST { text }: { ok: true, message: ChatMessage } (the feed brings it to everyone, this phone included). */
   send: '/api/v1/chat/messages',
+  /**
+   * POST (no body): this phone's own message deleted for everyone, { ok: true } (the feed tells everyone, this phone
+   * included). chatDeletePath(id) makes it.
+   */
+  delete: '/api/v1/chat/messages/:id/delete',
 } as const;
+
+/** The request that deletes one of this phone's own messages (CHAT_API.delete). */
+export const chatDeletePath = (id: string): string => CHAT_API.delete.replace(':id', encodeURIComponent(id));
 
 /** A chat-only device's page (the pairing page opens it after a "Chat" QR). */
 export const CHAT_PAGE = '/chat';
@@ -173,6 +197,9 @@ export const CHAT_REFUSAL = {
   full: `The chat is full: at most ${CHAT_PEOPLE_MAX} people a day. Ask the operator.`,
   notIn: 'This device is not in the chat.',
   gone: 'That person is no longer in the chat.',
+  notYours: 'You can delete only your own messages.',
+  noMessage: 'That message is no longer in the chat.',
+  deleteTooFast: 'Too many deletions at once: wait a moment, then try again.',
 } as const;
 
 // ---- plain text ----------------------------------------------------------------------------------------------
@@ -228,6 +255,8 @@ export const chatTextSchema = z
 export const chatNameSchema = cleanNameSchema(CHAT_NAME_MAX);
 
 export const chatSendSchema = z.object({ text: z.string() }).strict();
+/** A message's id as a request names it (the store's are UUIDs). */
+export const chatMessageIdSchema = z.string().min(1).max(128);
 /** A phone's read: what it has already (the last message id), if anything. */
 export const chatReadSchema = z.object({ after: z.string().min(1).max(128).optional() }).strict();
 

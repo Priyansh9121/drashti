@@ -40,31 +40,31 @@ describe('the layer bar’s clears', () => {
 
 /*
  * What is up, at a glance (alpha.24, the owner's calmer window): a layer's clear is lit, its words and key with LIVE's
- * edge and dot, while its layer has something on the screens, and compact, its icon alone, while it has nothing (or
- * before the show's state is known). Its place along the bar is kept either way (LayerBar.tsx), so the clears never
+ * edge and dot, while its layer has something on the screens, and dimmed, its icon and its word (alpha.27: its icon
+ * alone before), while it has nothing (or before the show's state is known). Its place along the bar is kept either way (LayerBar.tsx), so the clears never
  * move. It changes at once, in the same frame as the screens, and nothing moves with it (bottom-bar.spec.ts).
  */
 
-describe('a layer’s clear, lit or compact', () => {
-  it('is lit while its layer has something on the screens, compact while it has nothing', () => {
+describe('a layer’s clear, lit or dimmed', () => {
+  it('is lit while its layer has something on the screens, dimmed while it has nothing', () => {
     const empty = emptyLayers();
-    for (const { layer } of LAYER_CLEARS) expect(clearLook(empty, layer), layer).toBe('compact');
+    for (const { layer } of LAYER_CLEARS) expect(clearLook(empty, layer), layer).toBe('dimmed');
     expect(clearLook({ ...empty, slide: {} as never }, 'slide')).toBe('lit');
     expect(clearLook({ ...empty, background: {} as never }, 'background')).toBe('lit');
     expect(clearLook({ ...empty, audio: {} as never }, 'audio')).toBe('lit');
     expect(clearLook({ ...empty, messages: [{ id: 'm', text: 'Placeholder' }] }, 'messages')).toBe('lit');
     // Only its own layer lights it.
-    expect(clearLook({ ...empty, slide: {} as never }, 'background')).toBe('compact');
+    expect(clearLook({ ...empty, slide: {} as never }, 'background')).toBe('dimmed');
   });
 
-  it('is compact before the show’s state is known', () => {
-    expect(clearLook(undefined, 'slide')).toBe('compact');
-    expect(clearLook(null, 'messages')).toBe('compact');
+  it('is dimmed before the show’s state is known', () => {
+    expect(clearLook(undefined, 'slide')).toBe('dimmed');
+    expect(clearLook(null, 'messages')).toBe('dimmed');
   });
 });
 
 /*
- * Each button along the bar says its keys to a screen reader (aria-keyshortcuts), as they act now: a compact clear
+ * Each button along the bar says its keys to a screen reader (aria-keyshortcuts), as they act now: a dimmed clear
  * shows no key, and with Help off (uihelp) the lit ones' keys are unseen too, so the name alone would not say them.
  */
 describe('the bar’s buttons’ keys for a screen reader', () => {

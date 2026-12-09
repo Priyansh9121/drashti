@@ -53,7 +53,9 @@ export function PlaylistTiming({
       : null;
   const endsAt = chain !== null && chain > 0 ? now + chain : null;
   return (
-    <div className="flex shrink-0 flex-wrap gap-x-3 gap-y-0.5 border-b border-line px-3 py-1 text-xs text-muted">
+    // Under the playlist's name, not its icon (alpha.27, ui-centre11): 12 px of the header's edge, the 16 px icon and its
+    // 6 px gap.
+    <div className="flex shrink-0 flex-wrap gap-x-3 gap-y-0.5 border-b border-line py-1 pr-3 pl-8.5 text-xs text-muted">
       <span data-testid="playlist-totals">
         {plural(totals.rows, 'row')} · videos and sounds {formatDuration(totals.durationMs)}
         {totals.unknown

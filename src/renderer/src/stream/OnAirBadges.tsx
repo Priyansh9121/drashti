@@ -14,7 +14,8 @@ export function OnAirBadges({ size = 'md', className }: { size?: 'md' | 'lg'; cl
   const status = useStream((s) => s.status);
   const live = status?.live.state ?? 'off';
   const rec = status?.recording.state === 'recording';
-  const onAir = live === 'live' || live === 'reconnecting';
+  // Still on air while End lets each place take its last seconds (endtail27): the places still send them.
+  const onAir = live === 'live' || live === 'reconnecting' || live === 'ending';
   // Several places (Session 28): ON AIR while any is, with how many of them.
   const places = status?.live.destinations ?? [];
   const onCount = places.filter((d) => d.state === 'live').length;
@@ -33,9 +34,11 @@ export function OnAirBadges({ size = 'md', className }: { size?: 'md' | 'lg'; cl
         >
           {live === 'reconnecting'
             ? 'On air · reconnecting'
-            : places.length > 1
-              ? `On air · ${String(onCount)} of ${String(places.length)}`
-              : 'On air'}
+            : live === 'ending'
+              ? 'On air · ending'
+              : places.length > 1
+                ? `On air · ${String(onCount)} of ${String(places.length)}`
+                : 'On air'}
         </span>
       )}
       {rec && (

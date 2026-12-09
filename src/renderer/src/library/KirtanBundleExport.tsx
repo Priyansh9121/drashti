@@ -145,9 +145,7 @@ function KirtanBundleForm() {
       size="md"
       footer={
         <>
-          <Button variant="ghost" onClick={close}>
-            Close
-          </Button>
+          <Button onClick={close}>Close</Button>
           <Button
             variant="primary"
             disabled={busy || selected.size === 0 || selected.size > KIRTAN_BUNDLE_LIMIT}

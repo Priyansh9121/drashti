@@ -346,3 +346,44 @@ export function useWhatIsThis(
   );
   return { button };
 }
+
+/**
+ * A panel dialog's ? (alpha.27, ui-top11; the lead's call A): Stream's and Phones and tablets', whose ? left the top
+ * bar, where its room after each button left a hole the size of a button between them with Help off. A card is drawn
+ * under dialogs and outside their keyboard trap, so this ? opens the manual at its topic's passage, as a card's Open the
+ * manual does: one click once the panel is open. With Help on in Pro Mode, as every ?; with Help off its room held in
+ * the dialog's header, so turning Help on or off moves nothing there either.
+ */
+export function DialogAsk({ topic }: { topic: PanelHelpId }): ReactNode {
+  const simple = useMode((s) => s.mode === 'simple');
+  const on = useHelp((s) => s.on);
+  if (simple) return null;
+  if (!on)
+    return (
+      <span
+        aria-hidden="true"
+        data-what-is-this-room=""
+        className={cx('inline-block shrink-0', askSize(false))}
+      />
+    );
+  const help = PANEL_HELP[topic];
+  return (
+    <Tooltip content={`What is this? ${help.title}`} describes={false}>
+      <button
+        type="button"
+        aria-label={`What is this? ${help.title}`}
+        data-testid={`what-is-this-${topic}`}
+        data-what-is-this=""
+        onClick={() => {
+          void openManual(help);
+        }}
+        className={cx(
+          'inline-flex shrink-0 items-center justify-center rounded-full border border-field text-xs font-bold text-muted hover:border-muted hover:text-fg',
+          targetSize(false),
+        )}
+      >
+        ?
+      </button>
+    </Tooltip>
+  );
+}

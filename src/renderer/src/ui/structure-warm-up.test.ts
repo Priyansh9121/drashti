@@ -1,10 +1,14 @@
+import * as React from 'react';
+import * as structure from './structure-warm-up';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { drawBeforeFrames, framesOnTime, STEADY_FRAMES } from '../render/frames-on-time';
 import type { FrameSource } from '../render/frames-on-time';
+import { rowClass } from './ListRow';
 import {
   followPlace,
+  makeStructurePicture,
   nativeWindowBox,
   paintStructuralCurves,
   paintStructuralWarmUp,
@@ -13,6 +17,11 @@ import {
   structuralWarmSlot,
   structuralWarmTurns,
 } from './structure-warm-up';
+
+vi.mock('react', async (original) => {
+  const actual = await original<typeof React>();
+  return { ...actual, useRef: vi.fn(actual.useRef), useLayoutEffect: vi.fn(actual.useLayoutEffect) };
+});
 
 describe('the structural warm-up is the graphics chip’s own, as the Stream panel’s is', () => {
   // Marked data-chip-warm-up, which tests/e2e/appearance-drawing.spec.ts (chipWarmUps) requires to be none at all where
@@ -75,6 +84,40 @@ describe('structural warm-up exercises a repaint as well as its first raster', (
     const { root, pen } = drawing();
     for (let frame = 0; frame < 12; frame++) paintStructuralWarmUp(root, frame);
     expect(pen.fillRect).not.toHaveBeenCalled();
+  });
+});
+
+// alpha.27 warmread: the picture is read from a canvas of its own, which WarmUp makes before the warm-up is marked
+// (src/main/warm-up-readback.test.ts pins where), drawn as the shown canvas is drawn and at its size.
+describe('the generated picture is made apart from the shown canvas (alpha.27 warmread)', () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  it('reads it from a canvas of its own, the shown canvas’s size, with the same drawing', () => {
+    const pen = { fillStyle: '', beginPath: vi.fn(), ellipse: vi.fn(), fill: vi.fn() };
+    const canvas = {
+      width: 0,
+      height: 0,
+      getContext: vi.fn(() => pen),
+      toDataURL: vi.fn(() => 'data:image/png;stand-in'),
+    };
+    const make = vi.fn(() => canvas);
+    vi.stubGlobal('document', { createElement: make });
+    expect(makeStructurePicture()).toBe('data:image/png;stand-in');
+    expect(make).toHaveBeenCalledWith('canvas');
+    expect([canvas.width, canvas.height]).toEqual([320, 180]);
+    expect(renderToStaticMarkup(createElement(StructuralWarmUp))).toContain(
+      `<canvas width="${String(canvas.width)}" height="${String(canvas.height)}"`,
+    );
+    expect(canvas.getContext).toHaveBeenCalledWith('2d', { alpha: true, willReadFrequently: false });
+    expect(pen.fillStyle).toBe('rgba(60,74,90,0.72)');
+    expect(pen.ellipse).toHaveBeenCalledWith(160, 90, 152, 82, 0, 0, Math.PI * 2);
+    expect(pen.fill).toHaveBeenCalledTimes(1);
+    expect(canvas.toDataURL).toHaveBeenCalledWith('image/png');
+  });
+
+  it('is none where the page gives no 2D drawing, so its tiles are left out', () => {
+    vi.stubGlobal('document', { createElement: () => ({ getContext: () => null }) });
+    expect(makeStructurePicture()).toBe('');
   });
 });
 
@@ -289,6 +332,58 @@ describe('every native Cover and drawing has its turns once the pictures are dec
   );
 });
 
+it('gives the decoded rounded image four visible turns before the existing top-up can be cut', async () => {
+  const turns = structuralWarmTurns();
+  // The slow first cycle can end before the late image turn. Decode attempts then settle, as in WarmUp.
+  for (let frame = 0; frame < 18; frame++) turns.next();
+  await Promise.resolve();
+  const count = turns.decoded(2 * (STEADY_FRAMES + 1));
+  expect(count, 'the existing top-up budget').toBe(8);
+  const copies = Array.from({ length: 4 }, () => ({
+    style: { visibility: '' },
+    querySelectorAll: () => [],
+  }));
+  const root = {
+    querySelectorAll: (selector: string) => (selector === '[data-warm-structure-copy]' ? copies : []),
+  } as unknown as HTMLElement;
+  const queued: (() => void)[] = [];
+  const visible: boolean[] = [];
+  let live = true;
+  const each = () => {
+    paintStructuralWarmUp(root, turns.next());
+    visible.push(copies[3]?.style.visibility === 'visible');
+  };
+  const ready = vi.fn();
+  const frame: FrameSource = (tick) => {
+    queued.push(() => tick(0));
+    return queued.length;
+  };
+  drawBeforeFrames({ count, each, live: () => live, keep: () => undefined, ready, frame });
+  while (queued.length > 0) queued.shift()?.();
+  live = false; // The independent overall cap can fire here, before either remaining steady pass.
+  expect(ready).toHaveBeenCalledOnce();
+  expect(visible).toHaveLength(8);
+  expect(visible.slice(0, 4), 'upload and resumed rounded-image opportunities precede the cap').toEqual([
+    true,
+    true,
+    true,
+    true,
+  ]);
+  const beforeCut = visible.length;
+  drawBeforeFrames({ count: 2, each, live: () => live, keep: () => undefined, ready, frame });
+  expect(visible).toHaveLength(beforeCut);
+  expect(queued).toHaveLength(0);
+});
+
+it('preserves every native slot count across the complete post-decode cycle', () => {
+  const turns = structuralWarmTurns();
+  turns.decoded(14);
+  const after = Array.from({ length: STRUCTURAL_WARM_TURNS }, () => structuralWarmSlot(turns.next()));
+  const before = Array.from({ length: STRUCTURAL_WARM_TURNS }, (_, turn) => structuralWarmSlot(turn));
+  for (let slot = 0; slot <= 6; slot++)
+    expect(after.filter((seen) => seen === slot)).toHaveLength(before.filter((seen) => seen === slot).length);
+});
+
 it('keeps the native rounded image drawn through its upload and a resumed compositor pass', () => {
   const turns = Array.from({ length: 22 }, (_, frame) => structuralWarmSlot(frame));
   expect(turns.filter((slot) => slot === 6).length).toBeGreaterThanOrEqual(4);
@@ -317,6 +412,7 @@ it('draws the clipped native stroke on both sides of a real canvas read dependen
         'fill',
         'beginPath',
         'roundRect',
+        'rect',
         'clip',
         'moveTo',
         'bezierCurveTo',
@@ -337,6 +433,21 @@ it('draws the clipped native stroke on both sides of a real canvas read dependen
   const ring = {} as Path2D;
   paintStructuralCurves(pen as unknown as CanvasRenderingContext2D, target, ring, 18);
   expect(calls[0]).toEqual({ name: 'fill', args: [ring, 'evenodd'], depth: 0 });
+  const rectangles = calls.filter((call) => call.name === 'rect').map((call) => call.args);
+  expect(rectangles).toHaveLength(2);
+  expect(rectangles[0]).toEqual([0, 0, target.width, target.height]);
+  const [ix = 0, iy = 0, iw = 0, ih = 0] = (rectangles[1] ?? []).map(Number);
+  const insets = [ix, iy, target.width - ix - iw, target.height - iy - ih];
+  expect(insets.every((inset) => inset > 0)).toBe(true);
+  expect(new Set(insets).size).toBeGreaterThan(1);
+  expect(iw).toBeGreaterThan(0);
+  expect(ih).toBeGreaterThan(0);
+  const inverseFill = calls.findIndex(
+    (call) => call.name === 'fill' && call.args.length === 1 && call.args[0] === 'evenodd',
+  );
+  const firstStroke = calls.findIndex((call) => call.name === 'stroke');
+  expect(inverseFill).toBeGreaterThan(calls.findLastIndex((call) => call.name === 'rect'));
+  expect(inverseFill).toBeLessThan(firstStroke);
   const read = calls.findIndex((call) => call.name === 'drawImage');
   const strokes = calls.flatMap((call, index) => (call.name === 'stroke' ? [index] : []));
   expect(strokes).toHaveLength(2);
@@ -359,6 +470,16 @@ it('draws the clipped native stroke on both sides of a real canvas read dependen
   expect(depth).toBe(0);
   const [source, sx, sy, sw, sh, dx, dy, dw, dh] = calls[read]?.args ?? [];
   expect(source).toBe(target);
+  // The copied patch overlaps the curve's midpoint: a pixel dependency across the self-read.
+  const curve = calls.find((call) => call.name === 'bezierCurveTo')?.args.map(Number);
+  expect(curve).toHaveLength(6);
+  const [cx1 = 0, cy1 = 0, cx2 = 0, cy2 = 0, ex = 0, ey = 0] = curve ?? [];
+  const midpoint = [0.375 * cx1 + 0.375 * cx2 + 0.125 * ex, 0.375 * cy1 + 0.375 * cy2 + 0.125 * ey];
+  expect(Number(dx)).toBeLessThan(midpoint[0] ?? 0);
+  expect(Number(dx) + Number(dw)).toBeGreaterThan(midpoint[0] ?? 0);
+  expect(Number(dy)).toBeLessThan(midpoint[1] ?? 0);
+  expect(Number(dy) + Number(dh)).toBeGreaterThan(midpoint[1] ?? 0);
+
   for (const [x, y, w, h] of [
     [sx, sy, sw, sh],
     [dx, dy, dw, dh],
@@ -430,4 +551,379 @@ it('keeps the native window the drawing’s own 224 × 128 shape when the LIVE p
     width: 0,
     height: 0,
   });
+});
+
+describe('the first structural frames warm the clipped native stroke before the image turns', () => {
+  it('paints at mount and the first two during turns, with a real read between clipped strokes and glyphs', async () => {
+    const actual = await vi.importActual<typeof React>('react');
+    const early = Reflect.get(structure, 'EarlyStructuralCanvas') as (() => unknown) | undefined;
+    expect(typeof early, 'the production early canvas is wired').toBe('function');
+    if (!early) return;
+    // `boxed`: under a clip of a shape of its own, the analytically clipped drawing's box (warm11, below).
+    const calls: { name: string; args: unknown[]; clipped: boolean; boxed: boolean }[] = [];
+    const clips: [boolean, boolean][] = [];
+    let clipped = false;
+    let boxed = false;
+    const pen = {
+      fillStyle: '',
+      strokeStyle: '',
+      lineWidth: 0,
+      font: '',
+      ...Object.fromEntries(
+        [
+          'fill',
+          'beginPath',
+          'roundRect',
+          'rect',
+          'clip',
+          'moveTo',
+          'bezierCurveTo',
+          'stroke',
+          'fillText',
+          'drawImage',
+          'clearRect',
+        ].map((name) => [
+          name,
+          (...args: unknown[]) => {
+            if (name === 'clip' && args.length > 0) boxed = true;
+            else if (name === 'clip') clipped = true;
+            calls.push({ name, args, clipped, boxed });
+          },
+        ]),
+      ),
+      save: () => clips.push([clipped, boxed]),
+      restore: () => {
+        [clipped, boxed] = clips.pop() ?? [false, false];
+      },
+    };
+    const target = { width: 512, height: 512, getContext: () => pen };
+    vi.stubGlobal(
+      'Path2D',
+      class {
+        moveTo = vi.fn();
+        lineTo = vi.fn();
+        quadraticCurveTo = vi.fn();
+        bezierCurveTo = vi.fn();
+        rect = vi.fn();
+        closePath = vi.fn();
+      },
+    );
+    const cleanups: (() => void)[] = [];
+    vi.mocked(React.useRef).mockReturnValue({ current: target });
+    vi.mocked(React.useLayoutEffect).mockImplementation((effect) => {
+      const cleanup = effect();
+      if (cleanup) cleanups.push(cleanup);
+    });
+    const root = {
+      querySelectorAll: (selector: string) => (selector === 'canvas' ? [target] : []),
+    } as unknown as HTMLElement;
+    const check = () => {
+      const rounded = (name: string) =>
+        calls.flatMap((call, index) => (call.name === name && !call.boxed ? [index] : []));
+      const strokes = rounded('stroke');
+      const glyphs = rounded('fillText');
+      const read = calls.findIndex((call) => call.name === 'drawImage');
+      expect(strokes).toHaveLength(2);
+      expect(glyphs).toHaveLength(2);
+      for (const indices of [strokes, glyphs]) {
+        expect(indices[0]).toBeLessThan(read);
+        expect(indices[1]).toBeGreaterThan(read);
+        expect(indices.map((index) => calls[index]?.clipped)).toEqual([true, true]);
+      }
+      expect(calls.filter((call) => call.name === 'roundRect').map((call) => call.args)).toEqual([
+        [0.5, 0.5, 223, 127, 6],
+        [0.5, 0.5, 223, 127, 6],
+      ]);
+      const [source, sx, sy, sw, sh, dx, dy, dw, dh] = calls[read]?.args ?? [];
+      expect(source).toBe(target);
+      for (const [x, y, w, h] of [
+        [sx, sy, sw, sh],
+        [dx, dy, dw, dh],
+      ]) {
+        expect(x).toBeGreaterThanOrEqual(0);
+        expect(y).toBeGreaterThanOrEqual(0);
+        expect(Number(x) + Number(w)).toBeLessThanOrEqual(target.width);
+        expect(Number(y) + Number(h)).toBeLessThanOrEqual(target.height);
+      }
+      expect(
+        Number(dx) + Number(dw) <= Number(sx) ||
+          Number(sx) + Number(sw) <= Number(dx) ||
+          Number(dy) + Number(dh) <= Number(sy) ||
+          Number(sy) + Number(sh) <= Number(dy),
+      ).toBe(true);
+      expect(clips).toEqual([]);
+      expect(clipped).toBe(false);
+      expect(boxed).toBe(false);
+      calls.length = 0;
+    };
+    try {
+      early();
+      check();
+      paintStructuralWarmUp(root, 0);
+      check();
+      paintStructuralWarmUp(root, 1);
+      check();
+    } finally {
+      cleanups.forEach((cleanup) => cleanup());
+      vi.unstubAllGlobals();
+      vi.mocked(React.useRef).mockImplementation(actual.useRef);
+      vi.mocked(React.useLayoutEffect).mockImplementation(actual.useLayoutEffect);
+    }
+  });
+});
+
+// warm11 (alpha.27): CI's cold Mac (run 48192297563, job 147934192130, motionpanels-warm-pipelines.spec.ts:121) once
+// made "RP((BGRA8+D24_S8 x4->1).rgba w/ msaa load) + TessellateStrokesRenderStep + SolidColor SrcOver AnalyticClip "
+// at the Library's first use, not in the warm-up. Traced (here and in CI's own traces): a canvas's rounded clip is a
+// path clip drawn through depth, never analytic, so the canvas strokes above never make it; only the native window's
+// SVG did, at its tile's third re-raster, which a cold start reaches after the cap, with its clipped glyphs and opaque
+// concave and convex fills. A canvas clips analytically only to a box on half pixels (on whole pixels, a scissor), and
+// every pass of a canvas loads its picture: so the early canvas draws these four under such a box from its first paint.
+describe('the early canvas warms the Library’s analytically clipped drawing from its first paint (warm11)', () => {
+  /** A Path2D stand-in that keeps its commands. */
+  class Shape {
+    readonly steps: { verb: string; at: number[] }[] = [];
+    moveTo(...at: number[]) {
+      this.steps.push({ verb: 'moveTo', at });
+    }
+    lineTo(...at: number[]) {
+      this.steps.push({ verb: 'lineTo', at });
+    }
+    quadraticCurveTo(...at: number[]) {
+      this.steps.push({ verb: 'quadraticCurveTo', at });
+    }
+    bezierCurveTo(...at: number[]) {
+      this.steps.push({ verb: 'bezierCurveTo', at });
+    }
+    rect(...at: number[]) {
+      this.steps.push({ verb: 'rect', at });
+    }
+    roundRect(...at: number[]) {
+      this.steps.push({ verb: 'roundRect', at });
+    }
+    closePath() {
+      this.steps.push({ verb: 'closePath', at: [] });
+    }
+  }
+  interface Drawn {
+    name: string;
+    args: unknown[];
+    /** The shape drawn: its own, or the pen's current path. */
+    shape: Shape;
+    /** The clips in force, each its shape. */
+    clips: Shape[];
+    style: string;
+  }
+
+  /** A 2D pen keeping its current path, its clips (saved and restored) and every draw with what clipped it. */
+  function pen() {
+    const drawn: Drawn[] = [];
+    let path = new Shape();
+    let clips: Shape[] = [];
+    const saved: Shape[][] = [];
+    const draw = (name: string, args: unknown[], style: string) => {
+      const own = args[0] instanceof Shape ? args[0] : name === 'fillText' ? new Shape() : path;
+      drawn.push({ name, args, shape: own, clips: [...clips], style });
+    };
+    const context = {
+      fillStyle: '',
+      strokeStyle: '',
+      lineWidth: 0,
+      font: '',
+      save: () => saved.push([...clips]),
+      restore: () => {
+        clips = saved.pop() ?? [];
+      },
+      beginPath: () => {
+        path = new Shape();
+      },
+      moveTo: (...at: number[]) => path.moveTo(...at),
+      lineTo: (...at: number[]) => path.lineTo(...at),
+      bezierCurveTo: (...at: number[]) => path.bezierCurveTo(...at),
+      quadraticCurveTo: (...at: number[]) => path.quadraticCurveTo(...at),
+      rect: (...at: number[]) => path.rect(...at),
+      roundRect: (...at: number[]) => path.roundRect(...at),
+      closePath: () => path.closePath(),
+      clip: (...args: unknown[]) => {
+        clips.push(args[0] instanceof Shape ? args[0] : path);
+      },
+      stroke: (...args: unknown[]) => draw('stroke', args, context.strokeStyle),
+      fill: (...args: unknown[]) => draw('fill', args, context.fillStyle),
+      fillText: (...args: unknown[]) => draw('fillText', args, context.fillStyle),
+      drawImage: (...args: unknown[]) => draw('drawImage', args, ''),
+    };
+    return { context, drawn, depth: () => saved.length, clips: () => clips };
+  }
+
+  /** A box Graphite can clip analytically: one rect, no edge on a whole pixel. */
+  const halfPixelBox = (clip: Shape) => {
+    const [step, ...more] = clip.steps;
+    if (step?.verb !== 'rect' || more.length > 0) return null;
+    const [x = 0, y = 0, w = 0, h = 0] = step.at;
+    if (w <= 0 || h <= 0 || ![x, y, x + w, y + h].every((edge) => !Number.isInteger(edge))) return null;
+    return { x, y, w, h };
+  };
+  const opaque = (style: string) => /^#[0-9a-f]{6}$/iu.test(style);
+  /** The turns of a closed polygon's corners: all one way for a convex one. */
+  const turns = (points: number[][]) =>
+    points.map((point, index) => {
+      const [ax = 0, ay = 0] = point;
+      const [bx = 0, by = 0] = points[(index + 1) % points.length] ?? [];
+      const [cx = 0, cy = 0] = points[(index + 2) % points.length] ?? [];
+      return Math.sign((bx - ax) * (cy - by) - (by - ay) * (cx - bx));
+    });
+  const corners = (shape: Shape) =>
+    shape.steps.flatMap((step) => {
+      const points: number[][] = [];
+      for (let at = 0; at + 1 < step.at.length; at += 2) points.push(step.at.slice(at, at + 2));
+      return points;
+    });
+
+  function expectAnalyticDrawing(drawn: Drawn[], target: unknown) {
+    const read = drawn.findIndex((d) => d.name === 'drawImage' && d.args[0] === target);
+    expect(read, 'the paint reads its own canvas').toBeGreaterThan(-1);
+    const boxed = (d: Drawn) => (d.clips.length === 1 && d.clips[0] ? halfPixelBox(d.clips[0]) : null);
+    // The clipped native stroke: a curve from outside the box, across its edge, under it alone.
+    const stroke = drawn.findIndex((d) => {
+      const box = boxed(d);
+      const [start] = d.shape.steps;
+      const [x = 0, y = 0] = start?.at ?? [];
+      return d.name === 'stroke' && box !== null && start?.verb === 'moveTo' && (x < box.x || y < box.y);
+    });
+    expect(stroke, 'a stroke crossing the edge of a half-pixel box clip').toBeGreaterThan(-1);
+    expect(drawn[stroke]?.shape.steps.some((step) => step.verb === 'bezierCurveTo')).toBe(true);
+    // The clipped glyphs, begun left of the box so its edge cuts them.
+    const glyphs = drawn.findIndex((d) => {
+      const box = boxed(d);
+      return d.name === 'fillText' && box !== null && Number(d.args[1]) < box.x;
+    });
+    expect(glyphs, 'glyphs crossing the edge of a half-pixel box clip').toBeGreaterThan(-1);
+    // The opaque concave fill: straight edges, unclipped, its corners turning both ways.
+    const concave = drawn.findIndex(
+      (d) =>
+        d.name === 'fill' &&
+        d.clips.length === 0 &&
+        opaque(d.style) &&
+        d.shape.steps.every((step) => ['moveTo', 'lineTo', 'closePath'].includes(step.verb)) &&
+        new Set(turns(corners(d.shape)).filter((turn) => turn !== 0)).size === 2,
+    );
+    expect(concave, 'an opaque, unclipped concave fill').toBeGreaterThan(-1);
+    // The opaque convex fill: curved, unclipped, its control corners all turning one way.
+    const convex = drawn.findIndex(
+      (d) =>
+        d.name === 'fill' &&
+        d.clips.length === 0 &&
+        opaque(d.style) &&
+        d.shape.steps.some((step) => step.verb === 'quadraticCurveTo') &&
+        new Set(turns(corners(d.shape)).filter((turn) => turn !== 0)).size === 1,
+    );
+    expect(convex, 'an opaque, unclipped, curved convex fill').toBeGreaterThan(-1);
+    // All in the paint's first pass, before its own read.
+    for (const at of [stroke, glyphs, concave, convex]) expect(at).toBeLessThan(read);
+  }
+
+  it('draws a stroke and glyphs under a half-pixel box clip, and opaque concave and convex fills, in every paint', async () => {
+    const actual = await vi.importActual<typeof React>('react');
+    const early = Reflect.get(structure, 'EarlyStructuralCanvas') as (() => unknown) | undefined;
+    expect(typeof early, 'the production early canvas is wired').toBe('function');
+    if (!early) return;
+    const { context, drawn, depth, clips } = pen();
+    const target = { width: 512, height: 512, getContext: () => context };
+    vi.stubGlobal('Path2D', Shape);
+    const cleanups: (() => void)[] = [];
+    vi.mocked(React.useRef).mockReturnValue({ current: target });
+    vi.mocked(React.useLayoutEffect).mockImplementation((effect) => {
+      const cleanup = effect();
+      if (cleanup) cleanups.push(cleanup);
+    });
+    const root = {
+      querySelectorAll: (selector: string) => (selector === 'canvas' ? [target] : []),
+    } as unknown as HTMLElement;
+    try {
+      // At mount, then the first cold turns (structuralWarmTurns starts at 18) and a later one.
+      early();
+      for (const turn of [undefined, 18, 19, 3]) {
+        if (turn !== undefined) paintStructuralWarmUp(root, turn);
+        expectAnalyticDrawing(drawn, target);
+        expect(depth()).toBe(0);
+        expect(clips()).toEqual([]);
+        drawn.length = 0;
+      }
+    } finally {
+      cleanups.forEach((cleanup) => cleanup());
+      vi.unstubAllGlobals();
+      vi.mocked(React.useRef).mockImplementation(actual.useRef);
+      vi.mocked(React.useLayoutEffect).mockImplementation(actual.useLayoutEffect);
+    }
+  });
+});
+
+// warm11: the same cold starts' next miss, "RP((BGRA8+D24_S8 x4->1).rgba) + CoverBoundsRenderStep[InverseCover] +
+// SolidColor SrcOver ", which a translucent rounded 1 px border (the selected row's) makes at its tile's first raster
+// (traced). Only the copy with the selected row drew it, shown at turns 16 and 17 of the cycle (a cold one begins at 18): after the cap on a cold
+// CI Mac (motionpanels-warm-pipelines.spec.ts:121, 6 Dec: missing in one run, made at first use in another).
+it('draws the selected row’s translucent rounded border from mount, outside the turn-gated copies (warm11)', () => {
+  const html = renderToStaticMarkup(createElement(StructuralWarmUp));
+  const early = /<span[^>]*data-warm-early-border=""[^>]*>/u.exec(html)?.[0] ?? '';
+  expect(early, 'an early border').not.toBe('');
+  expect(html.indexOf(early)).toBeLessThan(html.indexOf('data-warm-structure-copy'));
+  const classes = /class="([^"]*)"/u.exec(early)?.[1]?.split(' ') ?? [];
+  for (const name of rowClass({ selected: true }).split(' ')) expect(classes).toContain(name);
+  expect(early).not.toContain('visibility');
+  expect(early).not.toContain('opacity');
+});
+
+it('offers the structural picture in the four cold callbacks before a cap can cut the first steady pass', () => {
+  const turns = structuralWarmTurns();
+  const copies = Array.from({ length: 4 }, () => ({ style: { visibility: '' }, querySelectorAll: () => [] }));
+  const root = {
+    querySelectorAll: (selector: string) => (selector === '[data-warm-structure-copy]' ? copies : []),
+  } as unknown as HTMLElement;
+  const queued: ((t: number) => void)[] = [];
+  const visible: boolean[] = [];
+  let live = true;
+  let firstSteadyComplete = false;
+  const frame: FrameSource = (tick) => {
+    queued.push(tick);
+    return queued.length;
+  };
+  const each = () => {
+    paintStructuralWarmUp(root, turns.next());
+    visible.push(copies[3]?.style.visibility === 'visible');
+  };
+  // The original two bounded callbacks and then the original first steady pass. Synthetic delivery gaps
+  // model four opportunities before an independent cap, not measured native rAF timestamps or GPU completion.
+  drawBeforeFrames({
+    count: 2,
+    each,
+    live: () => live,
+    keep: () => undefined,
+    frame,
+    ready: () => {
+      void framesOnTime({ maxMs: 5000, each, live: () => live, keep: () => undefined, frame }).then(() => {
+        firstSteadyComplete = true;
+      });
+    },
+  });
+  for (const at of [0, 16, 4208, 4707]) queued.shift()?.(at);
+  live = false;
+  queued.shift()?.(4723);
+  expect(visible, 'all four offered cold turns expose the late structural drawing').toEqual([
+    true,
+    true,
+    true,
+    true,
+  ]);
+  expect(firstSteadyComplete, 'the cap did not complete the first steady barrier').toBe(false);
+  expect(queued).toHaveLength(0);
+});
+
+it('preserves every native slot count in the complete initial cycle after prioritizing the structural picture', () => {
+  const turns = structuralWarmTurns();
+  const initial = Array.from({ length: STRUCTURAL_WARM_TURNS }, () => structuralWarmSlot(turns.next()));
+  const canonical = Array.from({ length: STRUCTURAL_WARM_TURNS }, (_, turn) => structuralWarmSlot(turn));
+  for (let slot = 0; slot <= 6; slot++)
+    expect(initial.filter((seen) => seen === slot)).toHaveLength(
+      canonical.filter((seen) => seen === slot).length,
+    );
 });

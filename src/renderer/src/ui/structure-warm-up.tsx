@@ -1,4 +1,4 @@
-import { useId, useLayoutEffect, useRef, useState } from 'react';
+import { useId, useLayoutEffect, useRef } from 'react';
 import type { RefObject } from 'react';
 import { createPortal } from 'react-dom';
 import { TextInput } from './Field';
@@ -19,6 +19,19 @@ export function paintStructuralCurves(
   pen.fill(ring, 'evenodd');
   // Preserve the original early native image raster before introducing the late resolve dependency.
   if (structuralWarmSlot(frame) !== 6) return;
+  paintClippedStructuralCurves(pen, target);
+}
+
+/** The stroke must straddle a resolve even when the later native image turn is never reached. */
+function paintClippedStructuralCurves(pen: CanvasRenderingContext2D, target: HTMLCanvasElement): void {
+  // INVCOVER6 BEGIN paint
+  // Unequal insets cannot collapse to a uniform rect stroke. Fill before the self-read so the
+  // inverse-cover variant is offered in the initial render pass as well as resumed passes.
+  pen.beginPath();
+  pen.rect(0, 0, target.width, target.height);
+  pen.rect(17.5, 13.5, target.width - 64, target.height - 92);
+  pen.fill('evenodd');
+  // INVCOVER6 END paint
   const clippedPaint = () => {
     pen.save();
     pen.beginPath();
@@ -37,9 +50,113 @@ export function paintStructuralCurves(
     pen.restore();
   };
   clippedPaint();
-  // This non-overlapping read of the freshly drawn ring resolves the current pass. An identity copy may vanish.
-  pen.drawImage(target, 252, 24, 8, 8, 8, 96, 8, 8);
+  // Read a separate patch of the ring into the curve at (102.5, 44). The second translucent stroke
+  // must blend over that copy; a disjoint destination permits native draw reordering.
+  pen.drawImage(target, 252, 24, 8, 8, 99, 40, 8, 8);
   clippedPaint();
+}
+
+// WARM11 BEGIN analytic
+/**
+ * The Library's first focus and drag draw, in a resumed (loaded) MSAA pass, a translucent stroke and glyphs under a
+ * rounded clip applied analytically, and opaque concave and convex fills ("…w/ msaa load) + TessellateStrokesRenderStep
+ * + SolidColor SrcOver AnalyticClip" and its three neighbours). Only the native window's SVG drew them so, at its tile's
+ * third re-raster: on a cold start, after the warm-up's cap (CI's Mac, run 48192297563). Every pass of a canvas loads its
+ * picture, so drawn here, before the read, they are made by the early canvas's first paint.
+ */
+function paintAnalyticClips(pen: CanvasRenderingContext2D): void {
+  // A box on half pixels is the one canvas clip that Graphite applies analytically: a rounded, round or other curved
+  // clip goes into depth as a path, and a box on whole pixels becomes a scissor (both traced, warm11).
+  const box = new Path2D();
+  box.rect(0.5, 0.5, 223, 127);
+  // The native window's clipped curve, from outside the box across its edge.
+  const curve = new Path2D();
+  curve.moveTo(0, 0);
+  curve.bezierCurveTo(220, 0, 0, 88, 160, 88);
+  pen.save();
+  pen.clip(box);
+  pen.lineWidth = 2;
+  pen.strokeStyle = 'rgba(60,74,90,0.99)';
+  pen.stroke(curve);
+  pen.font = '500 14px sans-serif';
+  pen.fillStyle = '#3c4a5a';
+  pen.fillText('Aa', -4, 14);
+  pen.restore();
+  // The native window's opaque concave and convex fills.
+  const concave = new Path2D();
+  concave.moveTo(8, 24);
+  concave.lineTo(88, 24);
+  concave.lineTo(88, 40);
+  concave.lineTo(24, 40);
+  concave.lineTo(24, 72);
+  concave.lineTo(8, 72);
+  concave.closePath();
+  const convex = new Path2D();
+  convex.moveTo(16, 24);
+  convex.quadraticCurveTo(64, 0, 96, 24);
+  convex.quadraticCurveTo(112, 64, 64, 80);
+  convex.quadraticCurveTo(16, 64, 16, 24);
+  convex.closePath();
+  pen.fillStyle = '#3c4a5a';
+  pen.fill(concave);
+  pen.fill(convex);
+}
+
+// WARM11 END analytic
+/** A small on-screen tile with the same stencil-backed raster as the late curves canvas, drawn from mount. */
+export function EarlyStructuralCanvas() {
+  const canvas = useRef<HTMLCanvasElement>(null);
+  useLayoutEffect(() => {
+    const target = canvas.current;
+    const pen = target?.getContext('2d', { alpha: true, willReadFrequently: false });
+    if (!target || !pen) return;
+    const ring = new Path2D();
+    for (const radius of [232, 220]) {
+      ring.moveTo(256 + radius, 256);
+      for (let step = 1; step <= 48; step++) {
+        const angle = (step * Math.PI) / 24;
+        const middle = ((step - 0.5) * Math.PI) / 24;
+        const arm = radius / Math.cos(Math.PI / 48);
+        ring.quadraticCurveTo(
+          256 + arm * Math.cos(middle),
+          256 + arm * Math.sin(middle),
+          256 + radius * Math.cos(angle),
+          256 + radius * Math.sin(angle),
+        );
+      }
+      ring.closePath();
+    }
+    const paint = (frame: number) => {
+      // WARM11 BEGIN paint
+      paintAnalyticClips(pen);
+      // WARM11 END paint
+      pen.fillStyle = frame % 2 === 0 ? 'rgba(60,74,90,0.35)' : 'rgba(61,74,90,0.35)';
+      pen.fill(ring, 'evenodd');
+      paintClippedStructuralCurves(pen, target);
+    };
+    paint(0);
+    nativePictures.set(target, paint);
+    return () => {
+      nativePictures.delete(target);
+    };
+  }, []);
+  return (
+    <canvas
+      ref={canvas}
+      width={512}
+      height={512}
+      data-warm-early-curves=""
+      style={{
+        position: 'absolute',
+        left: 8,
+        top: 80,
+        width: 128,
+        height: 32,
+        zIndex: 1,
+        willChange: 'transform',
+      }}
+    />
+  );
 }
 
 /** Native operator pixels inside the LIVE picture's scaled paper, as the Cover copies use. */
@@ -110,11 +227,14 @@ export function structuralWarmSlot(frame: number): number {
  * steady pass, however many frames the first pass took (review S1 of s60-motion).
  */
 export function structuralWarmTurns(): { next: () => number; decoded: (after: number) => number } {
-  let turn = 0;
+  // Offer the late drawing in the first cold callbacks too: a slow page can meet the cap before its first steady pass.
+  // Rotating the cycle preserves every Cover and drawing turn, without adding frames or waiting longer.
+  let turn = STRUCTURAL_WARM_TURNS - 4;
   return {
     next: () => turn++,
     decoded: (after) => {
-      turn = 0;
+      // Give the decoded picture its upload and resumed draws before a slow cycle can meet the overall cap.
+      turn = STRUCTURAL_WARM_TURNS - 4;
       return Math.max(0, STRUCTURAL_WARM_TURNS - after);
     },
   };
@@ -166,22 +286,41 @@ export function paintStructuralWarmUp(root: HTMLElement, frame: number): void {
   });
 }
 
+/** The generated RGBA drawing, the same on the shown canvas and on the one its picture is read from. */
+function drawPicture(pen: CanvasRenderingContext2D): void {
+  pen.fillStyle = 'rgba(60,74,90,0.72)';
+  pen.beginPath();
+  pen.ellipse(160, 90, 152, 82, 0, 0, Math.PI * 2);
+  pen.fill();
+}
+
+/**
+ * The generated drawing's picture (a PNG with see-through parts), made by WarmUp at its first render, before the
+ * warm-up is marked, as its own placeholder pictures are (alpha.27 warmread). Read back from the shown canvas inside
+ * the warm-up, it waited for every GPU job queued before it: 2.3–6.3 s with the operator page frozen, on CI's Mac
+ * (run 47037921660).
+ */
+export function makeStructurePicture(): string {
+  const c = document.createElement('canvas');
+  c.width = 320;
+  c.height = 180;
+  const pen = c.getContext('2d', { alpha: true, willReadFrequently: false });
+  if (!pen) return '';
+  drawPicture(pen);
+  return c.toDataURL('image/png');
+}
+
 /** Generated RGBA drawing, plus a separately covered window tile that exercises partial raster and resolve-load. */
-function Picture() {
+function Picture({ picture }: { picture: string }) {
   const canvas = useRef<HTMLCanvasElement>(null);
   const curves = useRef<HTMLCanvasElement>(null);
   const id = useId();
-  const [picture, setPicture] = useState('');
   const native = useRef<HTMLDivElement>(null);
   const emptyNative = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => {
     const pen = canvas.current?.getContext('2d', { alpha: true, willReadFrequently: false });
     if (!pen) return;
-    pen.fillStyle = 'rgba(60,74,90,0.72)';
-    pen.beginPath();
-    pen.ellipse(160, 90, 152, 82, 0, 0, Math.PI * 2);
-    pen.fill();
-    if (canvas.current) setPicture(canvas.current.toDataURL('image/png'));
+    drawPicture(pen);
   }, []);
   useLayoutEffect(() => {
     const target = curves.current;
@@ -525,15 +664,24 @@ function Sheet({ surface }: { surface: boolean }) {
 export function StructuralWarmUp({
   rootRef,
   chipless = false,
+  picture = '',
 }: {
   rootRef?: RefObject<HTMLDivElement | null>;
   /** Chromium draws without a graphics chip here, as Main told the page: nothing is drawn. */
   chipless?: boolean;
+  /** The drawing's picture, made before the warm-up (makeStructurePicture); without one, its tiles are left out. */
+  picture?: string;
 }) {
-  return chipless ? null : <StructuralDrawing rootRef={rootRef} />;
+  return chipless ? null : <StructuralDrawing rootRef={rootRef} picture={picture} />;
 }
 
-function StructuralDrawing({ rootRef }: { rootRef?: RefObject<HTMLDivElement | null> }) {
+function StructuralDrawing({
+  rootRef,
+  picture,
+}: {
+  rootRef?: RefObject<HTMLDivElement | null>;
+  picture: string;
+}) {
   const ownRoot = useRef<HTMLDivElement>(null);
   const root = rootRef ?? ownRoot;
   const grid = useRef<HTMLDivElement>(null);
@@ -590,6 +738,18 @@ function StructuralDrawing({ rootRef }: { rootRef?: RefObject<HTMLDivElement | n
         className="overflow-hidden rounded-xl"
         style={{ position: 'absolute', width: 320, height: 180, transformOrigin: '0 0' }}
       >
+        <EarlyStructuralCanvas />
+        {/* WARM11 BEGIN border */}
+        {/* The selected row's translucent rounded border makes "RP((BGRA8+D24_S8 x4->1).rgba) + CoverBoundsRenderStep
+            [InverseCover] + SolidColor SrcOver " at its tile's first raster (traced, warm11). The copy below holds one
+            too, but it is shown only at turns 16 and 17 of the 22-turn cycle, which a cold start (beginning at 18)
+            reaches after the cap: so one more, on its own tile and drawn from mount, beside the early canvas. */}
+        <span
+          data-warm-early-border=""
+          className={rowClass({ selected: true }) + ' absolute'}
+          style={{ left: 144, top: 80, width: 128, height: 32, zIndex: 1, willChange: 'transform' }}
+        />
+        {/* WARM11 END border */}
         <div data-warm-structure-copy="" className="absolute inset-0">
           <Sheet surface={false} />
         </div>
@@ -648,7 +808,7 @@ function StructuralDrawing({ rootRef }: { rootRef?: RefObject<HTMLDivElement | n
             style={{ width: 224, height: 128 }}
           >
             <BookOpen size={28} aria-hidden="true" className="absolute top-0 -left-2" />
-            <Picture />
+            <Picture picture={picture} />
             <Search size={28} aria-hidden="true" className="absolute -right-2 bottom-0" />
           </div>
           <span

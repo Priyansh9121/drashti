@@ -89,7 +89,8 @@ function TryTheKeys({ platform }: { platform: string }) {
       <h2 id="practice-keys" className="text-2xs font-bold tracking-wider text-heading uppercase">
         Try the keys
       </h2>
-      <p className="text-muted">They work here as in a show. Press a slide to put it up.</p>
+      {/* No word alone on its last line (alpha.27, ui-flows12: "up." alone in the 1024 px window's column). */}
+      <p className="text-pretty text-muted">They work here as in a show. Press a slide to put it up.</p>
       <ul className="space-y-2" data-testid="practice-keys">
         {keys.map((k) => (
           <li key={k.what} className="flex items-center justify-between gap-2 border-b border-line pb-2">
@@ -110,7 +111,10 @@ function PracticeSlides() {
   const live = usePractice((s) => s.practice.index);
   return (
     <section aria-labelledby="practice-slides" className="flex min-h-0 flex-1 flex-col">
-      <h2 id="practice-slides" className="border-b border-line px-4 py-3 text-lg font-bold">
+      {/* On the show's heading line (alpha.27, ui-flows12): the size of the middle's own heading in a show, its words'
+          middle 24 px down with Try the keys and LIVE beside it (it was 26, in text-lg), its line where the show's
+          middle has its own (49 px down). Its words start over the slides' (16 px in). */}
+      <h2 id="practice-slides" className="border-b border-line px-4 py-2 text-base leading-8 font-bold">
         {playlist === null ? 'Practice slides' : `Practising “${playlist}”`}
       </h2>
       <ol

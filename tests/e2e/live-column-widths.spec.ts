@@ -93,6 +93,25 @@ const measure = (win: Page, buttons: string) =>
           `the button ${box.width.toFixed(1)} px`;
       }
     }
+    // The running tools on one line, inside it, each room a 24 px target at least (alpha.27, the owner's review of 8
+    // Dec, item 1: a second line of empty rooms was an empty box under the sliders).
+    const status = document.querySelector('[data-testid="live-column"] [data-testid="tool-dock-status"]');
+    if (status) {
+      const rooms = [...status.querySelectorAll('[data-tool-status-room]')].map((room) =>
+        room.getBoundingClientRect(),
+      );
+      const line = status.getBoundingClientRect();
+      if (rooms.some((room) => Math.abs(room.top - line.top) > 0.5))
+        faults.push('the running tools wrap to a second line');
+      if (rooms.some((room) => room.right > line.right + 0.5))
+        faults.push('the running tools run past their line');
+      const least = Math.min(...rooms.map((room) => room.width));
+      if (least < 24) {
+        const fault = "a running tool's room is under 24 px";
+        faults.push(fault);
+        sizes[fault] = `${least.toFixed(1)} px in a ${line.width.toFixed(1)} px line`;
+      }
+    }
     // Back, Next and the next picture: side by side, none over another, Back and Next the same width.
     const row = ['show-back', 'show-next', 'next-up']
       .map((id) => document.querySelector(`[data-testid="live-column"] [data-testid="${id}"]`))

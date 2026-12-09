@@ -44,6 +44,8 @@ describe('the phone rule (QA23-PHONE-1)', () => {
         'chat',
         'chat.name',
         'chat.send',
+        // alpha.27: a person deletes their own message, in both modes.
+        'chat.delete',
         'flow',
         'flow.page',
       ].sort((a, b) => a.localeCompare(b)),
@@ -55,6 +57,7 @@ describe('the phone rule (QA23-PHONE-1)', () => {
       'chat',
       'chat.name',
       'chat.send',
+      'chat.delete',
       'flow',
       'flow.page',
     ] as const satisfies readonly DeviceOp[];
@@ -68,6 +71,7 @@ describe('the phone rule (QA23-PHONE-1)', () => {
     expect(DEVICE_OPS.chat).toEqual(['remote', 'chat']);
     expect(DEVICE_OPS['chat.name']).toEqual(['remote', 'chat']);
     expect(DEVICE_OPS['chat.send']).toEqual(['remote', 'chat']);
+    expect(DEVICE_OPS['chat.delete']).toEqual(['remote', 'chat']);
     expect(DEVICE_OPS.flow).toEqual(['remote']);
     expect(DEVICE_OPS['flow.page']).toEqual(['remote']);
   });

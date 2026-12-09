@@ -606,6 +606,8 @@ const run = (action) => { void runAction(action, { openScreens: unsupported, sho
 const platform = ${JSON.stringify(process.platform)};
 // The middle's stand-in is a main, as the operator window's is (operator/Middle.tsx): in Depth a middle whose main is
 // its inner viewport keeps no pr-1 (styles/look-depth.css, depthbudget U03), so a div there kept 4 px the window does not.
+// The LIVE block as operator/App.tsx draws it, so its rectangles match the window's exactly: the levels 6 px under
+// their line (alpha.27, the owner's review of 8 Dec, item 1; 12 px until then).
 const tree = <div data-legacy-columns-slot="" style={{position:'absolute',display:'flex',flexDirection:'column',
   top:inset.top-borders.top, right:inset.right-borders.right, bottom:inset.bottom-borders.bottom, left:inset.left-borders.left}}>
   <Columns left={<div className="flex min-h-0 flex-1"/>} middle={<main className="flex min-h-0 flex-1"/>}
@@ -613,7 +615,7 @@ const tree = <div data-legacy-columns-slot="" style={{position:'absolute',displa
       <LivePreview/><NextBack platform={platform} run={run} tools={<LiveZoomControls/>}/>
       <PlayingBars className="px-3 pt-2" under={<VideoCueStrip/>}/>
       <LiveLines/><ResumeOffers/><MarkerJumps/><InputOnAudience/>
-      <div className="mt-3 border-t border-line"><SoundLevels/></div>
+      <div className="mt-1.5 border-t border-line"><SoundLevels/></div>
     </>} rest={<div className="divide-y divide-line">
       <AudioGroup platform={platform} section/><StageMessageControl/><MessagesPanel/><ChatSection/>
       <TimersPanel/><LowerThirdsPanel platform={platform}/>

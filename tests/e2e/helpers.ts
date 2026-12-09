@@ -103,6 +103,9 @@ export async function launchApp(
       DRASHTI_USER_DATA_DIR: userData,
       DRASHTI_NO_QUIT_CONFIRM: '1',
       DRASHTI_TEST_NO_WIZARD: '1',
+      // Put it back's 10 s after Clear all on a clock the test moves on (alpha.27, item 7): no test races its end.
+      // launch.spec.ts opens without it, as an installed Drashti does; put-back-offer.spec.ts runs the real clock too.
+      DRASHTI_TEST_PUT_BACK: 'held',
       DRASHTI_TEST_KEEP_SCREENS: '0',
       DRASHTI_TEST_AUTO_SCREENS: '0',
       DRASHTI_TEST_QUIET: QUIET ? '1' : '0',

@@ -9,6 +9,8 @@ import { openPipDialog, usePipOn } from './pip-store';
 import { PipSectionNow } from './PipLive';
 import { openReady } from './ready-store';
 import { PipSectionPreview } from './PipPreview';
+import { openPip } from './pip-open';
+import { PipPanel } from './PipPanel';
 import { Badge } from '../ui/Badge';
 import { openStudio } from '../lower-thirds/lower-thirds-store';
 import { openMidiDialog } from '../midi/MidiTool';
@@ -51,6 +53,8 @@ export function openTool(item: ToolsMenuItem): void {
   else if (item === 'lower-thirds-studio') void openStudio(null);
   else if (item === 'midi') openMidiDialog();
   else if (item === 'osc') openOsc();
+  // Its panel beside LIVE (alpha.27, pipux10: the lead's answer 3), not the dialog.
+  else if (item === 'picture-in-picture') openPip();
   else TOOL_PARTS[item].open();
 }
 
@@ -171,6 +175,35 @@ export function PictureInPictureSection() {
       <PipSectionNow />
       <SetupToolLine id="picture-in-picture" />
       <PipSectionPreview />
+    </Panel>
+  );
+}
+
+/**
+ * Picture in Picture in Pro Mode (alpha.27, pipux10; the owner, 9 Dec: "it was hard for users to figure out how to use
+ * it, even with the guide"): its panel, the whole job beside LIVE (PipPanel.tsx), the dialog as its More choices….
+ * Simple Mode's chosen Picture in Picture keeps its section as it was (PictureInPictureSection, above).
+ */
+export function PipPanelSection() {
+  const on = usePipOn();
+  return (
+    <Panel
+      {...LIVE_SECTION}
+      help="pip"
+      title="Picture in Picture"
+      icon={PictureInPicture2}
+      remember="picture-in-picture"
+      badge={
+        on ? (
+          <Badge tone="live" data-testid="pip-on-badge">
+            On
+          </Badge>
+        ) : undefined
+      }
+      bodyClassName="px-3 pb-3"
+      data-testid="section-picture-in-picture"
+    >
+      <PipPanel />
     </Panel>
   );
 }

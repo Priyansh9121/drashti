@@ -1,5 +1,6 @@
 import type { Ref, UIEventHandler } from 'react';
 import { cx } from '../ui/cx';
+import { Trash2 } from '../ui/icons';
 import type { ChatRow } from './chat-view';
 
 /*
@@ -7,7 +8,8 @@ import type { ChatRow } from './chat-view';
  * operator's own on the right, others' on the left with the sender's name above the first of each run, the time under
  * each. Every word from a phone is shown as words (React's text, never HTML), and wraps rather than being cut short.
  * A log for a screen reader: each message says who sent it and when, and a new one is read out as it comes while the
- * section is open.
+ * section is open. Each has a Delete (alpha.27: for everyone, asked first by the section), shown as the pointer or the
+ * keyboard comes to it.
  */
 
 const WRAP = 'break-words whitespace-pre-wrap [overflow-wrap:anywhere]';
@@ -18,8 +20,11 @@ export function ChatList({
   className,
   tabIndex,
   onScroll,
+  onDelete,
 }: {
   rows: readonly ChatRow[];
+  /** Delete a message for everyone (asked first). Left out: no Delete. */
+  onDelete?: (row: ChatRow) => void;
   ref?: Ref<HTMLDivElement>;
   /** Its box's own (the section makes it scroll). */
   className?: string;
@@ -45,7 +50,7 @@ export function ChatList({
             data-testid="chat-message"
             data-mine={r.mine ? 'true' : 'false'}
             className={cx(
-              'relative flex max-w-[85%] min-w-0 flex-col rounded-lg border bg-panel-2 px-2.5 py-1.5 text-sm',
+              'group relative flex max-w-[85%] min-w-0 flex-col rounded-lg border bg-panel-2 px-2.5 py-1.5 text-sm',
               r.mine ? 'self-end border-accent/60' : 'self-start border-line',
             )}
           >
@@ -62,8 +67,24 @@ export function ChatList({
             <span className={cx('text-fg', WRAP)} data-testid="chat-text">
               {r.text}
             </span>
-            <span aria-hidden="true" className="self-end text-2xs text-muted">
-              {r.time}
+            <span className="flex items-center justify-end gap-1.5">
+              {onDelete && (
+                <button
+                  type="button"
+                  aria-label={`Delete ${r.mine ? 'your' : `${r.sender}’s`} message of ${r.time}`}
+                  title="Delete for everyone"
+                  className="flex h-6 w-6 items-center justify-center rounded text-muted opacity-0 group-focus-within:opacity-100 group-hover:opacity-100 hover:bg-panel-3 hover:text-fg focus-visible:opacity-100"
+                  onClick={() => {
+                    onDelete(r);
+                  }}
+                  data-testid="chat-delete"
+                >
+                  <Trash2 size={14} aria-hidden="true" />
+                </button>
+              )}
+              <span aria-hidden="true" className="text-2xs text-muted">
+                {r.time}
+              </span>
             </span>
           </li>
         ))}

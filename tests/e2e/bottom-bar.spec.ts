@@ -29,8 +29,9 @@ import { makeTestTone } from './test-media';
  * Mode's too. Audio lists its audio playlists directly, with no Music heading and no ? of its own; with none it
  * asks for one: Create playlist, Import sounds…, From a Link…, or sounds dropped there. Placeholder slides only.
  *
- * What is up, at a glance (alpha.24, the owner's calmer window): a layer's clear with nothing up is compact, its icon
- * alone, its words and key in its tooltip; lit, its words and key as before, at once, nothing moving with it. No
+ * What is up, at a glance (alpha.24, the owner's calmer window): a layer's clear with nothing up is dimmed, its icon
+ * and its word (alpha.27, the owner on 9 Dec: "full name rather than just symbols"; its icon alone before), its key in
+ * its tooltip; lit, its words and key as before, at once, nothing moving with it. No
  * button along the bar moves, by so much as a pixel (clearroom): each clear keeps its place, Clear all and Put it back
  * share one, and the Wallpaper and Black-out keep the room their words take while on.
  */
@@ -38,7 +39,7 @@ import { makeTestTone } from './test-media';
 /**
  * Every button lit or on (Clear all, the clears, the Wallpaper and Black-out), each as its words and key; Picture in
  * Picture and Lower Thirds between the clears and the covers (alpha.27, the owner's review of 8 Dec, items 11 and 12),
- * their words read out below 1440 px where they show their icons alone, so read here at every width.
+ * their words in sight at every width (two lines below 1440 px, read here as one; their icons alone before).
  */
 const BAR = [
   'Clear all F1',
@@ -52,13 +53,13 @@ const BAR = [
   'Black-out B',
 ];
 
-/** The bar with nothing up: the clears compact, their icons alone (alpha.24). */
+/** The bar with nothing up: the clears dimmed, each its icon and its word, no key (alpha.27; icons alone before). */
 const AT_REST = [
   'Clear all F1',
-  '',
-  '',
-  '',
-  '',
+  'Slide',
+  'Background',
+  'Audio',
+  'Messages',
   'Picture in Picture',
   'Lower Thirds',
   'Wallpaper F12',
@@ -141,6 +142,52 @@ const barStarted = (win: Page) =>
       }),
   );
 
+interface TipWatch {
+  tipLog?: string[];
+}
+
+/**
+ * From now on, what the pointer meets along the bar (its enter and leave events, and over and out, by the room or
+ * button they reach) and each tooltip shown or gone, with the time in ms: said when a tooltip never comes, so a failed
+ * run names how (the pointer never in, out again at once, or in with no tooltip).
+ */
+async function watchTips(win: Page): Promise<void> {
+  await win.evaluate(() => {
+    const log: string[] = [];
+    const start = performance.now();
+    const at = () => String(Math.round(performance.now() - start));
+    const name = (target: EventTarget | null) =>
+      target instanceof Element
+        ? (target.getAttribute('data-clear-room') ??
+          target.getAttribute('aria-label') ??
+          target.getAttribute('data-testid') ??
+          target.tagName.toLowerCase())
+        : 'not an element';
+    for (const type of ['pointerover', 'pointerout', 'pointerenter', 'pointerleave'])
+      document.addEventListener(
+        type,
+        (e) => {
+          if (e.target instanceof Element && e.target.closest('[data-zone="bar"]'))
+            log.push(`${at()} ${type} ${name(e.target)}`);
+        },
+        true,
+      );
+    new MutationObserver((records) => {
+      for (const r of records) {
+        for (const n of r.addedNodes)
+          if (n instanceof Element && n.getAttribute('role') === 'tooltip')
+            log.push(`${at()} tooltip shown: ${n.textContent}`);
+        for (const n of r.removedNodes)
+          if (n instanceof Element && n.getAttribute('role') === 'tooltip')
+            log.push(`${at()} tooltip gone: ${n.textContent}`);
+      }
+    }).observe(document.body, { childList: true });
+    (globalThis as TipWatch).tipLog = log;
+  });
+}
+
+const tipsSeen = (win: Page) => win.evaluate(() => ((globalThis as TipWatch).tipLog ?? []).join('; '));
+
 /** Where one of the bar's buttons is along it: its place's edges (a layer's clear's room) and its own middle. */
 interface Place {
   name: string;
@@ -151,7 +198,7 @@ interface Place {
 
 /**
  * Where each of the bar's buttons is along it, every one (the ? too), left to right: the edges of its place (a layer's
- * clear's room, which its lit look fills and its icon sits in the middle of; any other button's own box) and the
+ * clear's room, which its button fills lit or dimmed; any other button's own box) and the
  * middle of the button itself, as laid out (not rounded).
  */
 const barPlaces = (bar: Locator) =>
@@ -165,7 +212,7 @@ const barPlaces = (bar: Locator) =>
     }),
   );
 
-/** Layout's own rounding (a 64th of a pixel, as a compact clear is centred in its room): under it is 0 px. */
+/** Layout's own rounding (a 64th of a pixel, as a clear's insides are centred in its room): under it is 0 px. */
 const HAIR = 0.05;
 
 /** The bar's places at each of SIZES (the window left at the last of them). */
@@ -250,17 +297,15 @@ async function oneRow(win: Page, where: string): Promise<number> {
   return (await bar.boundingBox())?.height ?? 0;
 }
 
-test('the bar of clears: one row at 1024 × 645 and 1280 × 720, smaller; its buttons with their keys; F4, F7 and F8 do nothing; a button with nothing up dimmed, a clear compact, its words in its tooltip; every layer up, their words and keys whole in one row from 1008 px; no button along the bar moves, from nothing up, the first thing up and the last off, F1 and Put it back, the Wallpaper or Black-out on and off again', async () => {
+test('the bar of clears: one row at 1024 × 645 and 1280 × 720, smaller; its buttons with their keys; F4, F7 and F8 do nothing; a button with nothing up dimmed, a clear its icon and its word, its key in its tooltip; every layer up, their words and keys whole in one row from 1008 px; no button along the bar moves, from nothing up, the first thing up and the last off, F1 and Put it back, the Wallpaper or Black-out on and off again', async () => {
   test.setTimeout(150_000);
   const { app } = await launchApp();
   const win = await operatorPage(app);
   await operatorReady(win);
   await helpOn(win);
   const bar = win.getByTestId('layer-bar');
-  for (const [width, height] of [
-    [1024, 645],
-    [1280, 720],
-  ] as const) {
+  // Nothing up, each clear's word whole in one row from 1008 px too (alpha.27: its icon and its word).
+  for (const [width, height] of SIZES) {
     await win.setViewportSize({ width, height });
     await expect.poll(() => barWords(bar)).toEqual(AT_REST);
     const tall = await oneRow(win, `${width} × ${height}`);
@@ -282,16 +327,29 @@ test('the bar of clears: one row at 1024 × 645 and 1280 × 720, smaller; its bu
   // Each button says its keys to a screen reader once, as they act now (the single-letter keys on, as they are to
   // begin with): in its name, or in aria-keyshortcuts (a25 item 36).
   await keysSaidOnce(button, 'nothing up');
-  // Each layer's clear compact (alpha.24): its icon in sight, no words or key on it; its words and key in its tooltip,
-  // the mouse resting on it.
+  // Each layer's clear dimmed: its icon and its word in sight (alpha.27, the owner: "T for slide then full Slide, and
+  // for all"; its icon alone before), no key on it; its words and key in its tooltip, the mouse resting on it. Its
+  // name holds the word it shows (label in name).
   const tip = win.locator('[role="tooltip"]');
-  for (const [words, key] of CLEARS) {
+  await watchTips(win);
+  for (const [[words, key], shown] of CLEARS.map((c, i) => [c, AT_REST[i + 1] ?? ''] as const)) {
     const clear = button(words);
     await expect(clear, words).toHaveAttribute('data-dimmed', 'true');
     await expect(clear.locator('svg'), words).toBeVisible();
+    await expect(clear.getByText(shown, { exact: true }), words).toBeVisible();
+    expect(words.toLowerCase(), words).toContain(shown.toLowerCase());
     await expect(clear.locator('kbd'), words).toHaveCount(0);
     await clear.hover();
-    await expect(tip, words).toContainText(words);
+    try {
+      await expect(tip, words).toContainText(words);
+    } catch (error) {
+      throw new Error(
+        `${words}: no tooltip; the pointer and tooltips along the bar: ${await tipsSeen(win)}`,
+        {
+          cause: error,
+        },
+      );
+    }
     await expect(tip.locator('kbd'), words).toHaveText(key);
     await win.mouse.move(0, 0);
     await expect(tip, words).toHaveCount(0);
@@ -377,13 +435,13 @@ test('the bar of clears: one row at 1024 × 645 and 1280 × 720, smaller; its bu
   await button('Black-out is on').click();
   await expect(button('Black-out')).toHaveAttribute('data-dimmed', 'true');
   await stayPut(win, bar, atRest, 'every layer up, Black-out off again');
-  // The slide taken off again: its clear back to its icon at once, nothing moving on it or beside it, and still no
+  // The slide taken off again: its clear back to its icon and its word at once, nothing moving on it or beside it, and still no
   // button moves.
   await watchBar(win);
   await button('Clear slide').click();
   await expect(button('Clear slide')).toHaveAttribute('data-dimmed', 'true');
   expect(await barStarted(win), 'the slide off: nothing moves on or beside its clear').toEqual([]);
-  await expect.poll(() => barWords(bar)).toEqual(['Clear all F1', '', ...lit.slice(2)]);
+  await expect.poll(() => barWords(bar)).toEqual(['Clear all F1', 'Slide', ...lit.slice(2)]);
   await stayPut(win, bar, atRest, 'the slide taken off, every other layer up');
   // F1: everything off, Put it back in Clear all's place, and no button moved; Put it back: all of it back, Clear all
   // in its place again, and still no button moved.
@@ -428,6 +486,22 @@ test('Simple Mode’s buttons too: its Clear all dimmed with nothing up; the Wal
   const clearAll = win.getByTestId('simple-clear-all');
   await expect(clearAll).toBeDisabled();
   await expect(clearAll).toHaveAttribute('data-dimmed', 'true');
+  // Its three clears dimmed with nothing up, each its icon and its word in sight, whole (alpha.27, the owner: "full
+  // name rather than just symbols"), its key in its tooltip.
+  for (const [id, word] of [
+    ['simple-clear-slide', 'Slide'],
+    ['simple-clear-background', 'Background'],
+    ['simple-clear-audio', 'Audio'],
+  ] as const) {
+    const clear = win.getByTestId(id);
+    await expect(clear, id).toHaveAttribute('data-dimmed', 'true');
+    await expect(clear.locator('svg'), id).toBeVisible();
+    await expect(clear.getByText(word, { exact: true }), id).toBeVisible();
+    await expect(clear.locator('kbd'), id).toHaveCount(0);
+    expect(await clear.evaluate((b) => b.scrollWidth <= b.clientWidth + 1), `${id}: its word whole`).toBe(
+      true,
+    );
+  }
   // Where each of its buttons is with nothing up, at each size: none moves from here on, as along Pro Mode's bar
   // (alpha.24, clearroom).
   const bar = win.getByTestId('simple-buttons');

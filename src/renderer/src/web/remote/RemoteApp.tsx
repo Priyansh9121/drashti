@@ -53,6 +53,7 @@ import { networkPreviews } from '../previews';
 import { tap, useTapNotice } from '../taps';
 import { DeviceViewer } from '../viewer/DeviceViewer';
 import { LookCloser, LookOverlay, LookThrough } from '../viewer/LookCloser';
+import { slideTitle } from '../viewer/pages';
 import { type RemoteTab, setNotesOpen, startRemote, useRemote, type Viewing } from './remote-store';
 import { ClockStyleContext } from '../../render/clock-style';
 import { namedBackground } from '../../render/named-background';
@@ -192,9 +193,12 @@ function useSwipes(enabled: boolean): {
 
 /**
  * On a phone held sideways (alpha.21, the fit pass): the live picture no wider than lets it, with its heading, stand
- * whole in the middle under the header (about 9.5rem of the screen's height), centred.
+ * whole in the middle under the header (about 9.5rem of the screen's height), centred. The screen's height is less a
+ * notch's and a home bar's room (alpha.27, ui-phones12), as the page's own is.
  */
-const SIDEWAYS_PICTURE = { maxWidth: 'calc((100dvh - 9.5rem) * 16 / 9)' } as const;
+const SIDEWAYS_PICTURE = {
+  maxWidth: 'calc((100dvh - 9.5rem - env(safe-area-inset-top) - env(safe-area-inset-bottom)) * 16 / 9)',
+} as const;
 
 /** A line under the live picture saying what else is up (a video input, a box, a timer, Repeat Slides): said, never changed. */
 function UpLine({
@@ -277,10 +281,11 @@ function LivePicture({
           )}
         </PlacedInParent>
         <LookOverlay ignore={justSwiped} />
-        {/* The page turned: said for a moment over the picture (the buttons say it to a screen reader). */}
+        {/* The page turned: said for a moment over the picture (the buttons say it to a screen reader), on its middle
+            (alpha.27, ui-phones12: its top was, so it sat half its height low). */}
         {swiped && (
           <span
-            className="pointer-events-none absolute top-1/2 rounded-full bg-black/70 px-4 py-2 text-base font-bold text-white"
+            className="pointer-events-none absolute top-1/2 -translate-y-1/2 rounded-full bg-black/70 px-4 py-2 text-base font-bold text-white"
             style={swiped === 'next' ? { right: '0.75rem' } : { left: '0.75rem' }}
             data-testid="remote-swiped"
             data-way={swiped}
@@ -537,8 +542,8 @@ function SlideThumb({
             style={{ background: s.group.color ?? '#4b5563' }}
           />
           {/* Whole, on two lines where it must (alpha.21, the fit pass: beside LIVE a phone's tile cut "1 · Verse 1"). */}
-          <span className="min-w-0 flex-1 break-words text-fg">
-            {s.position + 1} · {s.slide.label || s.group.name}
+          <span className="min-w-0 flex-1 break-words text-fg" data-testid="remote-slide-caption">
+            {slideTitle(s)}
           </span>
           {live && <LiveBadge />}
         </span>
@@ -745,7 +750,7 @@ function SidePanel({ controls }: { controls: PhoneControls }) {
             >
               <TabIcon size={18} aria-hidden="true" />
               {TAB[id].label}
-              {id === 'chat' && <UnreadCount count={unread} />}
+              {id === 'chat' && <UnreadCount count={unread} inline />}
             </button>
           );
         })}
@@ -800,14 +805,21 @@ function next(): Promise<void> {
   });
 }
 
-/** How many chat messages are not seen yet, beside the Chat tab's word (said in words for a screen reader). */
-function UnreadCount({ count }: { count: number }) {
+/**
+ * How many chat messages are not seen yet (said in words for a screen reader): at the Chat icon's top right corner on a
+ * tab with its word under its icon, or after the word on one with its icon beside it (alpha.27, ui-phones12: at the
+ * tab's own corner it stood 20-40 px off the icon on a phone, and a tablet's side tab, alone).
+ */
+function UnreadCount({ count, inline = false }: { count: number; inline?: boolean }) {
   if (count === 0) return null;
   return (
     <span
       data-badge
       data-testid="chat-unread"
-      className="absolute top-0.5 right-1 min-w-5 rounded-full bg-accent px-1 text-center text-xs leading-5 font-bold text-ink"
+      className={cx(
+        'min-w-5 rounded-full bg-accent px-1 text-center text-xs leading-5 font-bold text-ink',
+        inline ? 'inline-block' : 'absolute top-0.5 left-[calc(50%+0.25rem)]',
+      )}
     >
       {count > 99 ? '99+' : count}
       <span className="sr-only"> not read</span>
@@ -833,7 +845,10 @@ function TabRow({
   label: string;
   /** Beside the live picture on a tablet held sideways: 'show' is its slides there. */
   panel?: boolean;
-  /** Two by two (a phone held sideways, beside the middle), not in one row. */
+  /**
+   * A phone held sideways, beside the middle: two by two only with more tabs than fit in a row of its narrow column (the
+   * four before alpha.23); its three or two in one row (alpha.27, ui-phones12: Chat sat alone under Show).
+   */
   square?: boolean;
 }) {
   const unread = useUnread();
@@ -842,7 +857,7 @@ function TabRow({
       role="tablist"
       aria-label={label}
       // In one row under the middle, or (a phone held sideways, beside it) two by two, as before alpha.23's fewer tabs.
-      className={cx('grid gap-2', square ? 'grid-cols-2' : (COLUMNS[tabs.length] ?? 'grid-cols-3'))}
+      className={cx('grid gap-2', COLUMNS[tabs.length] ?? (square ? 'grid-cols-2' : 'grid-cols-3'))}
     >
       {tabs.map((id) => {
         const TabIcon = TAB[id].icon;
@@ -889,9 +904,11 @@ export function BackNext({ layout, controls }: { layout: RemoteLayout; controls:
   return (
     <div
       className={
+        // The page itself keeps clear of a notch and a home bar (body.web's padding): no room of their own again here
+        // (alpha.27, ui-phones12: a phone held sideways lost 47 px more at its side, and the bar sat 34 px higher).
         sideways
-          ? 'flex w-52 shrink-0 flex-col gap-3 overflow-y-auto border-l border-line bg-panel py-3 pr-[max(0.75rem,env(safe-area-inset-right))] pb-[max(0.75rem,env(safe-area-inset-bottom))] pl-3'
-          : 'shrink-0 border-t border-line bg-panel px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]'
+          ? 'flex w-52 shrink-0 flex-col gap-3 overflow-y-auto border-l border-line bg-panel p-3'
+          : 'shrink-0 border-t border-line bg-panel px-4 py-3'
       }
       data-testid="remote-back-next"
     >
@@ -1062,8 +1079,13 @@ function Layout() {
   );
   return (
     // One screen: the header, a middle that scrolls, and Back and Next below it (nothing scrolls under them); on a
-    // phone held sideways, beside it.
-    <div className="flex h-dvh flex-col bg-ink" data-testid="remote" data-layout={layout}>
+    // phone held sideways, beside it. The screen's height less the room body.web keeps for a notch and a home bar
+    // (alpha.27, ui-phones12): the whole height, inside that room, made the page itself scroll by it.
+    <div
+      className="flex h-[calc(100dvh_-_env(safe-area-inset-top)_-_env(safe-area-inset-bottom))] flex-col bg-ink"
+      data-testid="remote"
+      data-layout={layout}
+    >
       <header
         className={cx(
           'relative flex shrink-0 items-center gap-3 border-b border-line bg-panel px-4',

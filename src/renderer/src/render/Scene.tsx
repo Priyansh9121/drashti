@@ -30,8 +30,10 @@ import { BackgroundBox, ScreenPictures } from './picture-looks';
 import { TimerText } from './TimerText';
 import { useLiveHere } from './live-here';
 import { pipMainPlaces, type PipPicture, type PipRun, pipShownFor, pipShowsHere, type PipSlot } from './pip';
-import { PipBox, PipSourcePicture, usePipMainDissolve, usePipRun } from './PipLayerView';
+import { PipBox, type PipHolder, PipSourcePicture, usePipMainDissolve, usePipRun } from './PipLayerView';
 import { MESSAGE_BAND, MESSAGE_TEXT } from '../../../shared/safe-areas';
+import { bandSidePx } from './title-safe';
+import { useHeightOf } from './height-of';
 import { AudienceTimerView } from './AudienceTimer';
 import { HallMessages } from './HallMessages';
 import { CaptionsView } from './CaptionsView';
@@ -105,7 +107,7 @@ export function MessageBanner({
         left: 0,
         right: 0,
         [at]: 0,
-        padding: `${size * 0.5}px ${size}px`,
+        padding: `${String(size * 0.5)}px ${String(bandSidePx(canvas, size))}px`,
         background: 'rgba(0, 0, 0, 0.72)',
         color: '#ffffff',
         fontFamily: LANG_FONT_STACK.default,
@@ -128,6 +130,9 @@ export function MessageBanner({
 }
 
 const FULL = { position: 'absolute', inset: 0 } as const;
+
+/** Room between the standard messages' band and a lower third above it: a share of the picture's height. */
+const BAND_GAP = 0.02;
 /** The Wallpaper's picture coming, after a clear: drawn already, out of sight until it has come (Q60-31 (3)). */
 const FULL_UNSEEN = { position: 'absolute', inset: 0, visibility: 'hidden' } as const;
 
@@ -219,12 +224,15 @@ function MainSlot({
   children,
 }: {
   slot: PipSlot | undefined;
-  /** The box up's run (null when this screen draws none) and the screen's canvas. */
-  swap: { run: PipRun | null; canvas: Size };
+  /**
+   * The box up's run (null when this screen draws none), the screen's canvas, and its hold of a swap for its new
+   * pictures (pip10).
+   */
+  swap: { run: PipRun | null; canvas: Size; holder: PipHolder };
   children: ReactNode;
 }) {
   const ref = useRef<HTMLDivElement>(null);
-  usePipMainDissolve(ref, swap.run, slot?.dissolve, swap.canvas);
+  usePipMainDissolve(ref, swap.run, slot?.dissolve, swap.canvas, swap.holder);
   if (!slot) return null;
   return (
     <div
@@ -362,7 +370,8 @@ const SceneBody = memo(function SceneBody({
     pipShowsHere(box.source, live) &&
     (box.source.kind !== 'slides' || (layers.slide !== null && shown('slide')));
   // Worked out at every drawing from the engine's time, kept while it draws the same (Session 51).
-  const [run, refreshRun] = usePipRun(layers.pip, state.pipOff, look.movement, canvas);
+  // A swap held for its new pictures on this screen (pip10): the box and the main picture's dissolve wait together.
+  const [run, refreshRun, holder] = usePipRun(layers.pip, state.pipOff, look.movement, canvas);
   const up = boxHere(layers.pip) ? layers.pip : null;
   // Nothing on the main picture: no background drawn (none, or its first frame not come) and no slide.
   const mainEmpty = (background === null || nothingDrawnYet) && (layers.slide === null || !shown('slide'));
@@ -414,6 +423,16 @@ const SceneBody = memo(function SceneBody({
   const wallpaperDrawn = useCallback(() => {
     endHold(holdN);
   }, [endHold, holdN]);
+  // The band of standard messages as tall as it is drawn (alpha.27, ui-output12): a long message takes two lines, and a
+  // message with its own look in the same row keeps clear of all of it. One line's guess until it is measured.
+  const standard = shown('messages') ? layers.messages.filter((m) => !m.look) : [];
+  const standardDrawn = useHeightOf(
+    captionRoot,
+    '[data-layer="messages"]',
+    standard.map((m) => `${m.id}:${m.text}`).join('|'),
+  );
+  const standardBand =
+    standard.length === 0 ? 0 : standardDrawn > 0 ? standardDrawn : Math.round(canvas.height * MESSAGE_BAND);
   const content: CSSProperties = matte === 'key' ? { ...FULL, filter: 'brightness(0) invert(1)' } : FULL;
   // The pictures' looks and the live zoom, as the state carries them (Session 26e): every screen alike.
   // Which can draw no see-through pixel too (X11): a deck's moving slide over one is backed without a chip.
@@ -434,7 +453,7 @@ const SceneBody = memo(function SceneBody({
   // render/pip.ts pipMainPlaces).
   const upRun = up !== null && run.layer === up ? run : null;
   const main = pipMainPlaces(up?.source.kind ?? null, upRun, up?.swapped ?? false);
-  const swap = { run: upRun, canvas };
+  const swap = { run: upRun, canvas, holder };
   // While it dissolves, the main picture's pictures blend with each other only, in a group of their own, then go
   // over the screen's black as one, as a slide's dissolve does.
   const dissolving = main.some((s) => s.adds === true);
@@ -559,12 +578,18 @@ const SceneBody = memo(function SceneBody({
                     />
                   )}
                 </MainSlot>
-                {boxRun && <PipBox run={boxRun} onRun={refreshRun} canvas={canvas} draw={inBox} />}
+                {boxRun && (
+                  <PipBox run={boxRun} onRun={refreshRun} canvas={canvas} draw={inBox} holder={holder} />
+                )}
                 <LowerThirdView
                   layer={layers.lowerThird}
                   off={state.lowerThirdOff}
                   canvas={canvas}
                   place={matte === null ? place : 'stream'}
+                  // Clear of the band of standard messages along the bottom, a little above it.
+                  lift={
+                    !lowerThirds && standardBand > 0 ? standardBand + Math.round(canvas.height * BAND_GAP) : 0
+                  }
                 />
                 {/* A timer for the audience (Session 55, Part 15): over what is up, or over the wallpaper. */}
                 <AudienceTimerView
@@ -573,11 +598,14 @@ const SceneBody = memo(function SceneBody({
                   off={state.timerOff}
                   timers={state.timers}
                   canvas={canvas}
+                  // In a corner, clear of the band of standard messages along its edge.
+                  lift={lowerThirds ? 0 : standardBand}
+                  drop={lowerThirds ? standardBand : 0}
                 />
                 {/* The band along the bottom: messages with the standard look, as every message was before. */}
-                {shown('messages') && layers.messages.some((m) => !m.look) && (
+                {standard.length > 0 && (
                   <MessageBanner
-                    messages={layers.messages.filter((m) => !m.look)}
+                    messages={standard}
                     timers={state.timers}
                     calendar={state.calendar}
                     canvas={canvas}
@@ -593,12 +621,9 @@ const SceneBody = memo(function SceneBody({
                     timers={state.timers}
                     calendar={state.calendar}
                     canvas={canvas}
-                    // Above the band of standard messages while it is along the bottom.
-                    lift={
-                      !lowerThirds && layers.messages.some((m) => !m.look)
-                        ? Math.round(canvas.height * MESSAGE_BAND)
-                        : 0
-                    }
+                    // Clear of the band of standard messages: above it along the bottom, below it along the top.
+                    lift={lowerThirds ? 0 : standardBand}
+                    drop={lowerThirds ? standardBand : 0}
                   />
                 )}
                 {/* Live captions (Session 55, Part 10). */}

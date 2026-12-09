@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react';
+import { useEffect, useState } from 'react';
 import { useWhatIsThis } from '../help/WhatIsThis';
 import { isLayerEmpty } from '../../../shared/engine/state';
 import type { OperatorAction } from '../../../shared/keymap';
@@ -7,7 +8,10 @@ import { practiceKey, usePractice, useShowState } from '../practice/practice-sto
 import { openStudio } from '../lower-thirds/lower-thirds-store';
 import { useKeymapNow } from './single-keys-store';
 import { dispatch } from './actions';
-import { openPipDialog, takeOffPip, usePipBox } from './pip-store';
+import { openPip } from './pip-open';
+import { takeOffPip, usePipBox } from './pip-store';
+import type { OfferClock } from './put-back-offer';
+import { offerClock, offerShown, windowTimers } from './put-back-offer';
 import type { ClearedLayer, ClearLook } from './layer-clears';
 import { ariaKeys, clearLook, LAYER_CLEARS, pipTakesOff, putBackKeys } from './layer-clears';
 import { cx } from '../ui/cx';
@@ -39,7 +43,8 @@ import { Tooltip } from '../ui/Tooltip';
  * on the screens (LIVE's red edge and a dot, and "on screen" read out) and dimmed, not pressable, while it has nothing;
  * the Wallpaper and Black-out turn LIVE's red while on, saying so in words ("Black-out is on", read out once, no
  * aria-pressed besides), and are dimmed while off, pressable all the same. Right after Clear all, Put it back takes
- * Clear all's place (nothing is left to clear then). Every one changes in the same frame as the screens, with no colour
+ * Clear all's place (nothing is left to clear then), for 10 s (alpha.27, the owner's item 7: it lingered; its time
+ * held while the pointer or keyboard is on it, usePutBackOffer), and Clear all comes back, nothing undone. Every one changes in the same frame as the screens, with no colour
  * fade (Session 25).
  *
  * Simple Mode's (Session 55, Part 18: Pro Mode's window with only what a one-projector sabha needs) is the same bar
@@ -47,12 +52,14 @@ import { Tooltip } from '../ui/Tooltip';
  * Background and Audio buttons at the bottom, beside Clear all"), the Wallpaper and Black-out; its dimmed Clear all and
  * clears stay stops of the Tab key's (Part 13's answer: a volunteer's Tab order never changes).
  *
- * What is up, at a glance (alpha.24, the owner's calmer window): a layer's clear with nothing up is compact, its icon
- * alone in a 32 px square, its words and key in its tooltip (the mouse resting on it, or Simple Mode's keyboard on
- * it), the same name read out and the same test id; lit, it is as before. Each keeps the room its lit look takes (an
- * unseen copy of its words and key holds it). The button fills that target in either state; only the centred
- * 32 px dimmed frame is painted while compact. A clear turns lit or compact at once, in the same frame as the
- * screens, and neither its button box nor its room moves (a show control's state).
+ * What is up, at a glance (alpha.24, the owner's calmer window): a layer's clear with nothing up is dimmed, its key in
+ * its tooltip (the mouse resting on it, or Simple Mode's keyboard on it), the same name read out and the same test id;
+ * lit, it is as before. Dimmed, it shows its icon and its word, whole, at every width (alpha.27, the owner on 9 Dec:
+ * "give full name rather than just symbols. T for slide then full Slide, and for all"; alpha.24 to rc5 had shown its
+ * icon alone in a 32 px square). Each keeps the wider of the room its lit look takes and its dimmed one's (unseen
+ * copies of each hold it); the lit is the wider, so the bar is as wide as before. The button fills that room in either
+ * state, its own edge painted. A clear turns lit or dimmed at once, in the same frame as the screens, and neither its
+ * button box nor its room moves (a show control's state).
  *
  * No button along the bar moves (alpha.24, clearroom), by so much as a pixel, whatever goes up or comes off: each
  * clear keeps its room; Clear all and Put it back share one, held by unseen copies of Clear all as it can be pressed
@@ -62,22 +69,27 @@ import { Tooltip } from '../ui/Tooltip';
  *
  * Picture in Picture and Lower Thirds beside the clears (alpha.27, the owner's review of 8 Dec, items 11 and 12: "Put
  * Picture in Picture" and Lower Thirds in the bottom strip with Text, Background, Audio and Messages), Pro Mode's
- * only: Simple Mode has neither. Picture in Picture opens its window (PipDialog), where the operator chooses what goes
- * in the box and puts it up: it never picks a source by itself. While the box is up it is lit as a clear is, and
+ * only: Simple Mode has neither. Picture in Picture opens its panel beside LIVE (alpha.27, pipux10: PipPanel.tsx, the
+ * dialog before), where the operator chooses what goes in the box and puts it up: it never picks a source by itself. While the box is up it is lit as a clear is, and
  * takes the box off (hidePip: the box alone, never the picture, the background or the sound), its name saying so.
  * Lower Thirds opens their studio, its one window (Session 55, Part 16), where they are made, shown and hidden. Each
- * shows its icon alone, a 32 px square, below 1440 px (the bar's words would not fit from 1008 px with theirs), its
- * words beside it from 1440 px; Picture in Picture's room holds the wider of its two looks, so going up or coming off
- * moves nothing (clearroom). The practice show leaves the real box alone: there it only opens the window, as the Tools
- * menu does, where nothing that reaches the hall can be pressed (PipDialog); Lower Thirds there opens no studio and
- * says why (lower-thirds-store openStudio): the studio's Show and Hide work the hall's screens.
+ * shows its words at every width (alpha.27, the owner on 9 Dec: "give full name rather than just symbols"): below
+ * 1440 px on two lines in small type, with no icon ("Picture in / Picture", "Lower / Thirds"; one line in a row would
+ * not fit from 1008 px), and its icon and words in one line from 1440 px (its icon alone below 1440 px before).
+ * Picture in Picture's room holds the wider of its two looks, so going up or coming off moves nothing (clearroom). The
+ * practice show leaves the real box alone: there it only opens the window, as the Tools menu does, where nothing that
+ * reaches the hall can be pressed (PipDialog); Lower Thirds there opens no studio and says why (lower-thirds-store
+ * openStudio): the studio's Show and Hide work the hall's screens.
  */
 
-/** The openers' words: for screen readers only below 1440 px, where each is its icon alone. */
-const OPENER_WORDS = 'max-[1440px]:sr-only';
-/** An opener's one shape: the bar's 32 px, square below 1440 px, its icon and words from 1440 px. */
+/** The openers' words: two lines in small type below 1440 px (each line its own, OpenerLook), one line from 1440 px. */
+const OPENER_WORDS = 'text-center max-[1440px]:text-xs max-[1440px]:leading-3.5';
+/**
+ * An opener's one shape: the bar's 32 px tall, its words on two lines below 1440 px, 4 px inside its edge there (the
+ * bar with Help on, its ? too, fits from 1008 px), its icon and words from 1440.
+ */
 const OPENER =
-  'relative inline-flex h-8 shrink-0 items-center justify-center gap-1.5 rounded-md border px-2.5 text-sm font-medium whitespace-nowrap max-[1440px]:w-8 max-[1440px]:px-0';
+  'relative inline-flex h-8 shrink-0 items-center justify-center gap-1.5 rounded-md border px-2.5 text-sm font-medium whitespace-nowrap max-[1440px]:px-1';
 
 /** Simple Mode's clears beside its Clear all (Session 56), in the order of their keys (F2, F3, F5). */
 const SIMPLE_CLEARS: readonly ClearedLayer[] = ['slide', 'background', 'audio'];
@@ -118,8 +130,6 @@ const DIMMED = 'border-layer-edge bg-transparent text-faint';
 const COVER_OFF = 'border-field bg-transparent text-faint';
 /** Its layer up: lit, as LIVE's edge. */
 const LIT = 'border-live-edge bg-layer text-fg';
-/** A layer's clear with nothing up (alpha.24): its icon alone, a square as tall as the bar's buttons. */
-const COMPACT = 'relative inline-flex size-8 shrink-0 items-center justify-center rounded-md border';
 /** A cover on (the Wallpaper, Black-out): LIVE's red fill and its contrasting edge against the bar. */
 const ON = 'border-live-edge bg-live text-white';
 
@@ -144,10 +154,23 @@ function BarIcon({ shape }: { shape: Icon }) {
   return <IconShape size={15} aria-hidden="true" className="hidden shrink-0 min-[1280px]:block" />;
 }
 
+/** A dimmed clear's insides (alpha.27, the owner's "full name rather than just symbols"): its icon and its word. */
+function DimmedClearLook({ layer, label }: { layer: ClearedLayer; label: string }) {
+  const IconShape = icons[layer];
+  return (
+    <>
+      <IconShape size={15} aria-hidden="true" className="shrink-0" />
+      <span>{label}</span>
+    </>
+  );
+}
+
 /**
- * A layer's clear in its room: lit, its words and key; compact, its 32 px icon frame (alpha.24). The button fills
- * the held room in both states. Omitting decorative lit icons saves 21 px per room from 1280 px (approved B),
- * while the unseen words/key copy holds its width and every actual button box stays fixed.
+ * A layer's clear in its room: lit, its words and key; dimmed, its icon and its word (alpha.27; its key in its
+ * tooltip). Lit, its words stand in the middle at rest (alpha.27, the lead's (b) on ui-live11's audit: help/help.css
+ * takes the hidden key out of the flow and evens the padding); with Help on or Alt held the key is back in the flow
+ * and the words make room for it inside the button, whose box stays the room's. The button fills the held room in both states. Omitting decorative lit icons saves 21 px per room from
+ * 1280 px (approved B), while the unseen words/key copy holds its width and every actual button box stays fixed.
  */
 function LayerClear({
   layer,
@@ -168,13 +191,16 @@ function LayerClear({
   onClear: () => void;
 }) {
   const on = look === 'lit';
-  const IconShape = icons[layer];
   return (
     <Tooltip content={`Clear ${label.toLowerCase()}`} kbd={keyText} describes={false}>
       <span className="inline-grid shrink-0 place-items-center" data-clear-room={layer}>
-        {/* The room its lit look takes, kept while it is compact. */}
+        {/* The room its lit look takes, kept while it is dimmed (first: approved B's measure reads it). */}
         <span aria-hidden="true" className={cx(BAR_BUTTON, 'invisible col-start-1 row-start-1 pr-3.5')}>
           <WordsAndKey words={label} keyText={keyText} />
+        </span>
+        {/* And its dimmed look's, should that ever be the wider (larger text). */}
+        <span aria-hidden="true" className={cx(BAR_BUTTON, 'invisible col-start-1 row-start-1')}>
+          <DimmedClearLook layer={layer} label={label} />
         </span>
         <button
           type="button"
@@ -191,14 +217,9 @@ function LayerClear({
           }}
           aria-label={`Clear ${label.toLowerCase()}${on ? ' (on screen)' : ''}`}
           aria-keyshortcuts={keys}
-          // Lit: wide enough that the dot keeps clear of its key. Compact: no outer border, since forced
-          // colours would paint even a transparent one around the full target instead of just the inner square.
-          className={cx(
-            ROOM_FILL,
-            on
-              ? cx(BAR_BUTTON, 'pr-3.5', LIT)
-              : 'relative inline-flex h-8 w-full shrink-0 cursor-not-allowed items-center justify-center rounded-md border-0 p-0',
-          )}
+          // Lit: wide enough that the dot keeps clear of its key. Dimmed: as a dimmed Clear all, its own edge
+          // the whole room's (forced colours draw it there too).
+          className={cx(BAR_BUTTON, ROOM_FILL, on ? cx('pr-3.5', LIT) : cx(DIMMED, 'cursor-not-allowed'))}
         >
           {on ? (
             <>
@@ -210,9 +231,7 @@ function LayerClear({
               />
             </>
           ) : (
-            <span aria-hidden="true" data-compact-clear="" className={cx(COMPACT, DIMMED)}>
-              <IconShape size={15} aria-hidden="true" className="shrink-0" />
-            </span>
+            <DimmedClearLook layer={layer} label={label} />
           )}
         </button>
       </span>
@@ -220,7 +239,14 @@ function LayerClear({
   );
 }
 
-/** Clear all's insides: its icon (from 1280 px), its words and key. */
+/**
+ * Clear all's insides: its icon (from 1280 px), its words and its key. At rest its words stand in the middle of the
+ * button, and with Help on or Alt held they make room for the key, as a lit clear's (alpha.27, the owner's "i still see
+ * a lot of UI mis-center in the app", 9 Dec; ui-live11's audit: its see-through key kept its room after the words,
+ * which sat 13 to 14 px left of the middle). help/help.css takes the hidden key out of the flow; the room is the look
+ * with its key (ui-live11's pass 2: a room holding the key on both sides of the words took the 10 px the bar's ? needs
+ * at 1008 px with Help on, and Wallpaper and Black-out went past the window's edge).
+ */
 function ClearAllLook({ keyText }: { keyText: string }) {
   return (
     <>
@@ -244,6 +270,12 @@ function PutBackLook() {
  * The Wallpaper or Black-out: on in LIVE's red, saying so in words; off, dimmed and pressable. Its room is its on
  * look's (an unseen copy of its on words and key), off as on, so turning it on or off moves nothing beside it
  * (clearroom).
+ *
+ * Off, its icon and word in the middle (alpha.27, the owner's "i still see a lot of UI mis-center in the app", 9 Dec;
+ * ui-live11's audit: its see-through key kept its room after the word, which sat 12 to 17 px left of the middle). The
+ * key stands at the end of the room instead (OFF_KEY), where the on look's ends: the room is the on look's, so beside
+ * the shorter off word there is more than the key and a gap on each side (" is on" is wider than any key it has), the
+ * key never meets the word, and the room's least width can only be less, so no box changes.
  */
 function CoverButton({
   on,
@@ -282,22 +314,62 @@ function CoverButton({
         className={cx(BAR_BUTTON, ROOM_FILL, on ? ON : COVER_OFF)}
       >
         <BarIcon shape={icon} />
-        <WordsAndKey words={on ? onWords : words} keyText={keyText} />
+        {on ? (
+          <WordsAndKey words={onWords} keyText={keyText} />
+        ) : (
+          <>
+            <span>{words}</span>
+            {keyText !== '' && <Kbd className={OFF_KEY}>{keyText}</Kbd>}
+          </>
+        )}
       </button>
     </span>
   );
 }
 
-/** An opener's insides: its icon, and its words beside it from 1440 px. */
-function OpenerLook({ icon, words }: { icon: Icon; words: string }) {
+/**
+ * A cover's key while it is off: out of the flow, at the end of the room inside the bar button's
+ * padding (px-2, px-2.5 from 1280 px), centred up and down, where a key in the flow ends (a cover's on look's), so a
+ * cover's key does not move as it goes on or off. No transform (nothing promoted: help.css).
+ */
+export const OFF_KEY = 'absolute inset-y-0 right-2 my-auto h-fit min-[1280px]:right-2.5';
+
+/**
+ * An opener's insides: its words, each of `lines` a line of its own below 1440 px (read and copied as one line, a
+ * space between them); its icon before them from 1440 px, the words in one line.
+ */
+function OpenerLook({ icon, lines }: { icon: Icon; lines: readonly string[] }) {
   const IconShape = icon;
   return (
     <>
-      <IconShape size={15} aria-hidden="true" className="shrink-0" />
-      <span className={OPENER_WORDS}>{words}</span>
+      <IconShape size={15} aria-hidden="true" className="shrink-0 max-[1440px]:hidden" />
+      <span className={OPENER_WORDS}>
+        {lines.map((line, i) => (
+          <span key={line} className="max-[1440px]:block">
+            {i === 0 ? line : ` ${line}`}
+          </span>
+        ))}
+      </span>
     </>
   );
 }
+
+/** Picture in Picture's words, Take off's, and Lower Thirds': the lines each takes below 1440 px. */
+const PIP_LINES = ['Picture in', 'Picture'] as const;
+const TAKE_OFF_LINES = ['Take off'] as const;
+const LOWER_THIRDS_LINES = ['Lower', 'Thirds'] as const;
+/**
+ * Take off's room for its dot, beside its words at every width: 14 px from 1440 px, 12 px below it (its words in
+ * small type there; a width's rule, as the opener's own px-1 there is one and would win over a plain pr).
+ */
+const DOT_ROOM = 'pr-3.5 max-[1440px]:pr-3';
+/**
+ * Take off lit, its icon and words in the middle from 1440 px (alpha.27, ui-live11's pass 2: 2 px left of the middle at
+ * 1920, padded 10 at the start and 14 at the dot's end): its start padding the dot's room too, on the shown button
+ * alone, so the room's unseen copies keep theirs and nothing beside it moves. Below 1440 px it keeps 4 at the start:
+ * there its words centred would meet the dot (at 1008 px they would end where it begins), so they stand beside it.
+ */
+const LIT_EVEN = 'pl-3.5 max-[1440px]:pl-1';
 
 /**
  * Picture in Picture (alpha.27, items 11 and 4): with no box up, opens its window to choose and put one up; with the
@@ -325,10 +397,10 @@ export function PipOpenerButton({ takeOff }: { takeOff: boolean }) {
     >
       <span className={ROOM} data-bar-room="pip">
         <span aria-hidden="true" className={cx(OPENER, 'invisible col-start-1 row-start-1')}>
-          <OpenerLook icon={PictureInPicture2} words="Picture in Picture" />
+          <OpenerLook icon={PictureInPicture2} lines={PIP_LINES} />
         </span>
-        <span aria-hidden="true" className={cx(OPENER, 'invisible col-start-1 row-start-1 pr-3.5')}>
-          <OpenerLook icon={PictureInPicture2} words="Take off" />
+        <span aria-hidden="true" className={cx(OPENER, 'invisible col-start-1 row-start-1', DOT_ROOM)}>
+          <OpenerLook icon={PictureInPicture2} lines={TAKE_OFF_LINES} />
         </span>
         <button
           type="button"
@@ -336,14 +408,14 @@ export function PipOpenerButton({ takeOff }: { takeOff: boolean }) {
           data-lit={takeOff ? 'true' : undefined}
           aria-label={name}
           onClick={() => {
-            // The window chooses and puts up; this never picks a source (the owner's item 11).
+            // Its panel beside LIVE chooses and puts up (alpha.27, pipux10); this never picks a source (the owner's item 11).
             // The one Take off (pip-store takeOffPip: the engine's hidePip alone), as the tool, its window and LIVE's line.
             if (takeOff) void takeOffPip();
-            else openPipDialog();
+            else openPip();
           }}
-          className={cx(OPENER, ROOM_FILL, takeOff ? cx(LIT, 'min-[1440px]:pr-3.5') : COVER_OFF)}
+          className={cx(OPENER, ROOM_FILL, takeOff ? cx(LIT, DOT_ROOM, LIT_EVEN) : COVER_OFF)}
         >
-          <OpenerLook icon={PictureInPicture2} words={takeOff ? 'Take off' : 'Picture in Picture'} />
+          <OpenerLook icon={PictureInPicture2} lines={takeOff ? TAKE_OFF_LINES : PIP_LINES} />
           {takeOff && (
             <span
               aria-hidden="true"
@@ -367,10 +439,33 @@ function LowerThirdsOpener() {
         onClick={() => void openStudio(null)}
         className={cx(OPENER, COVER_OFF)}
       >
-        <OpenerLook icon={Captions} words="Lower Thirds" />
+        <OpenerLook icon={Captions} lines={LOWER_THIRDS_LINES} />
       </button>
     </Tooltip>
   );
+}
+
+/**
+ * Put it back's offer, 10 s from Clear all (alpha.27, the owner's review of 8 Dec, item 7; put-back-offer.ts), then
+ * dropped, in the show or the practice show, whichever the bar shows: Clear all is back and nothing is put back or
+ * taken down. Its time stands still while the pointer or the keyboard is on Put it back.
+ */
+function usePutBackOffer(offered: boolean): OfferClock {
+  const [clock] = useState(() =>
+    offerClock(() => {
+      if (!practiceKey('dropPutBack')) void dispatch({ type: 'dropPutBack' });
+    }, windowTimers),
+  );
+  useEffect(() => {
+    if (!offered) return;
+    offerShown(clock, true);
+    clock.start();
+    return () => {
+      clock.stop();
+      offerShown(clock, false);
+    };
+  }, [offered, clock]);
+  return clock;
 }
 
 export function LayerBar({
@@ -402,6 +497,7 @@ export function LayerBar({
   const blackout = state?.blackout ?? false;
   const wallpaper = state?.wallpaper ?? false;
   const canPutBack = state?.canPutBack ?? false;
+  const offer = usePutBackOffer(canPutBack);
   // A lower third up counts too (Session 44), and the picture-in-picture box (Session 50), and a timer for the
   // audience (Session 55): Clear all takes them off with the rest.
   const anything = layers
@@ -423,6 +519,20 @@ export function LayerBar({
       aria-keyshortcuts={putBackKeys(simple, platform, keymap)}
       onClick={() => {
         if (!practiceKey('putBack')) void dispatch({ type: 'putBack' });
+      }}
+      // Its 10 s stand still while the pointer rests on it or the keyboard is on it (only the keyboard's ring: a click
+      // focuses it too), as the Undo line's do.
+      onPointerEnter={() => {
+        offer.hold('pointer', true);
+      }}
+      onPointerLeave={() => {
+        offer.hold('pointer', false);
+      }}
+      onFocus={(e) => {
+        if (e.currentTarget.matches(':focus-visible')) offer.hold('keyboard', true);
+      }}
+      onBlur={() => {
+        offer.hold('keyboard', false);
       }}
       className={cx(BAR_BUTTON, ROOM_FILL, 'border-warning bg-warning-bg text-warning-fg')}
     >
@@ -457,7 +567,7 @@ export function LayerBar({
       {/* It scrolls sideways only in a window narrower than Drashti allows (larger text): a last guard. */}
       <section
         aria-label="Show controls"
-        className="flex shrink-0 items-center gap-1 overflow-x-auto border-t border-line bg-panel px-3 py-1 min-[1280px]:gap-1.5"
+        className="flex shrink-0 items-center gap-1 overflow-x-auto border-t border-line bg-panel px-1.5 py-1 min-[1280px]:gap-1.5"
         data-testid={simple ? 'simple-buttons' : 'layer-bar'}
         data-zone="bar"
       >

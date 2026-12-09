@@ -35,6 +35,8 @@ import type {
   LowerThirdInput,
   LowerThirdResult,
   LowerThirdsResult,
+  StudioCloseReason,
+  StudioClosing,
   StudioOpen,
 } from './lower-thirds';
 import type { StudioLiveMessage } from './studio-live';
@@ -113,7 +115,13 @@ import type { DisplayCopyBlob, PictureAssetKind, SharpenJobView } from './pictur
 import type { BackupSchedule, BackupsResult, PickFolderResult, ScheduledBackupsView } from './backups';
 import type { EventAddressPatch, EventsOutResult, EventsOutView } from './events-out';
 import type { DropFolderResult, DropFolderView } from './drop-folder';
-import type { SabhaFlowChoice, SabhaFlowNowResult, SabhaFlowSnapshot } from './sabha-flow';
+import type {
+  SabhaFlowChoice,
+  SabhaFlowEdit,
+  SabhaFlowEditResult,
+  SabhaFlowNowResult,
+  SabhaFlowSnapshot,
+} from './sabha-flow';
 import type {
   OpeningChoice,
   OpeningEnd,
@@ -396,6 +404,11 @@ export interface DrashtiBridge {
     remove(): Promise<null>;
     /** Mark Now: an index into the flow's items, or null (refused for a flow that is no longer the current one). */
     setNow(flowId: string, now: number | null): Promise<SabhaFlowNowResult>;
+    /**
+     * A change to the list (alpha.27, flowedit10): an item edited, removed or added (refused for a flow replaced since,
+     * or a list changed since); Pro Mode's. The PDF never changes.
+     */
+    edit(flowId: string, edit: SabhaFlowEdit): Promise<SabhaFlowEditResult>;
     /** A page (from 0) as a PNG, or null. */
     page(flowId: string, page: number): Promise<Uint8Array | null>;
     onChanged(listener: (snapshot: SabhaFlowSnapshot) => void): () => void;
@@ -848,6 +861,8 @@ export interface DrashtiBridge {
     onCalendar(listener: () => void): () => void;
     open(kind: 'messages' | 'timers'): Promise<{ ok: true } | { ok: false; message: string }>;
     command(command: EngineCommand): Promise<CommandResult>;
+    /** Close the Messages and Timers windows at once (the operator window, as the practice show begins). */
+    close(): Promise<null>;
   };
   messages: {
     list(): Promise<MessageTemplate[]>;
@@ -1220,12 +1235,17 @@ export interface DrashtiBridge {
   };
   /**
    * The chat with paired phones (alpha.23, shared/chat.ts; operator window only): the day's messages and people, a
-   * message as the operator, Clear chat, a person removed (unpaired), and the pairing dialog's "Chat" QR.
+   * message as the operator, a message deleted for everyone and the chat logs' folder (alpha.27), Clear chat, a person
+   * removed (unpaired), and the pairing dialog's "Chat" QR.
    */
   chat: {
     view(): Promise<ChatOperatorView>;
     onChanged(listener: (view: ChatOperatorView) => void): () => void;
     send(text: string): Promise<ChatResult>;
+    /** Any message deleted for everyone (alpha.27). */
+    delete(messageId: string): Promise<ChatResult>;
+    /** Open the chat logs' folder (alpha.27): Pro Mode's. */
+    openLogs(): Promise<ChatResult>;
     clear(): Promise<ChatResult>;
     remove(personId: string): Promise<ChatResult>;
     /** Every chat phone out at once (O4 NET-10 C): Pro Mode's, as Clear chat. */
@@ -1323,8 +1343,11 @@ export interface DrashtiBridge {
     restore(ids: string[]): Promise<LowerThirdsResult>;
     /** The Lower Thirds studio (Session 55, Part 16): open it (the operator window), on one or a new one. */
     studio(open: StudioOpen): Promise<LowerThirdDone>;
-    /** Close the studio at once (the operator window, as the practice show begins: its Show and Hide work the hall). */
-    closeStudio(): Promise<null>;
+    /**
+     * Close the studio (the operator window, as the practice show or Simple Mode begins: its Show and Hide work the
+     * hall): at once, or with changes not saved once its page has asked (review 10). How it went.
+     */
+    closeStudio(why: StudioCloseReason): Promise<StudioClosing>;
     /** Show one as the library has it, or hide the one up (the operator window or the studio). */
     show(id: string): Promise<LowerThirdDone>;
     hide(): Promise<LowerThirdDone>;
@@ -1333,7 +1356,10 @@ export interface DrashtiBridge {
     /** The studio says whether it has changes not saved; asked to close with some, it asks first, then closes. */
     dirty(dirty: boolean): Promise<null>;
     close(): Promise<null>;
-    onAskClose(listener: () => void): () => void;
+    /** Asked to close: by its own window (null), or by the operator window for the practice show or Simple Mode. */
+    onAskClose(listener: (why: StudioCloseReason | null) => void): () => void;
+    /** Asked for the practice show or Simple Mode, it stays open (its keep button). */
+    keepOpen(): Promise<null>;
     /** The studio shows Live behind its preview (true) or another backdrop (alpha.22): stills only while it does. */
     watchLive(on: boolean): Promise<null>;
     /** Live's still, about once a second while it is watched (null: nothing on this computer to take it from). */

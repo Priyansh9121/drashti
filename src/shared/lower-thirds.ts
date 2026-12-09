@@ -155,6 +155,19 @@ export type LowerThirdDone = { ok: true } | { ok: false; message: string };
 export const STUDIO_TITLE = 'Drashti Lower Thirds';
 /** Which lower third the studio opens on: one by its id, a new one, or as it is (null). */
 export type StudioOpen = { id: string } | { make: true } | null;
+
+/** Why the operator window has the studio close (review 10): the practice show begins, or Simple Mode. */
+export type StudioCloseReason = 'practice' | 'simple';
+/**
+ * How it went: closed (at once, or once its page was answered), kept open (its page's keep), or none to answer for:
+ * none was open, or it was closed at once another way that says so itself (quitting; Simple Mode by the access).
+ */
+export type StudioClosing = 'none' | 'closed' | 'kept';
+/** The operator window's one line as the studio closes, or stays, for the practice show or Simple Mode. */
+export const STUDIO_CLOSED_PRACTICE = 'The Lower Thirds studio closed: practice is on.';
+export const STUDIO_KEPT_PRACTICE = 'Practice stopped: the Lower Thirds studio has changes not saved.';
+export const STUDIO_CLOSED_SIMPLE = 'The Lower Thirds studio closed: Simple Mode is on.';
+export const STUDIO_KEPT_SIMPLE = 'Still in Pro Mode: the Lower Thirds studio has changes not saved.';
 export type LowerThirdsResult = { ok: true; ids: string[] } | { ok: false; message: string };
 
 /** Its lines with words, trimmed (blank lines take no room). */

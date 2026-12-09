@@ -1,6 +1,7 @@
 // First, before any other module's own code: a packaged Drashti refuses unsafe Chromium switches.
 import './launch-guard';
 import { OperatorToolWindows } from './windows/operator-tool-windows';
+import { handleToolWindowsClose } from './windows/tool-windows-close';
 import { isToolWindowKind, messagePinChange } from '../shared/tool-windows';
 import { droppedPdf } from './sabha-flow/dropped-pdf';
 import { ONLY_A_PDF } from '../shared/sabha-flow-drop';
@@ -157,7 +158,7 @@ import type { WallpaperService } from './wallpapers/wallpaper-service';
 import { calendarIdSchema } from '../shared/calendar';
 import { AudioPlaylistRepo } from './db/audio-playlists';
 import { LowerThirdRepo } from './db/lower-thirds';
-import { handleStudio, LowerThirdsStudio } from './lower-thirds/studio-window';
+import { handleStudio, LowerThirdsStudio, studioLetsSimpleMode } from './lower-thirds/studio-window';
 import { hallScreenOf, livePictureOf, StudioLive } from './lower-thirds/studio-live';
 import { LiveCopy, liveCopyContext, stoppedHallHere, unseenInCopy, WAITING } from './lower-thirds/live-copy';
 import { createLiveCopyWindow } from './lower-thirds/live-copy-window';
@@ -172,7 +173,7 @@ import { UpdateService } from './update/update-service';
 import { electronUpdateFetch } from './update/electron-fetch';
 import { defaultInstaller } from './update/installer';
 import { UPDATE_BASE } from '../shared/updates';
-import { lowerThirdInputSchema } from '../shared/lower-thirds';
+import { lowerThirdInputSchema, STUDIO_CLOSED_SIMPLE, STUDIO_KEPT_SIMPLE } from '../shared/lower-thirds';
 import {
   type MidiLearnable,
   type MidiSeen,
@@ -581,6 +582,7 @@ import { registerWifiJoinIpc } from './network/wifi-join';
 import { OscService } from './osc/service';
 import { captureWithShowAbort } from './network/slide-picture';
 import { PhoneFiles } from './network/phone-files';
+import { ChatLogs } from './chat/chat-logs';
 import { ChatService } from './chat/chat-service';
 import { ChatStore } from './chat/chat-store';
 import { inProcessNetworkWorker, spawnNetworkWorker } from './network/network-worker';
@@ -5093,8 +5095,11 @@ function start(): void {
   let mode: OperatorMode = 'pro';
   let rebuildMenu: () => void = () => undefined;
   // The Lower Thirds studio closes in Simple Mode (Session 55, Part 16): set once it is made, below. (The slide
-  // editor's window stays: Simple Mode edits the slides of what its playlists hold since Session 56.)
-  let closeStudio: () => void = () => undefined;
+  // editor's window stays: Simple Mode edits the slides of what its playlists hold since Session 56.) Switched by the
+  // operator window or the menu, its page asks first with changes not saved (letSimpleMode, review 10); put in
+  // Simple Mode by the access, it closes at once (closeStudio: whether one was open).
+  let closeStudio: () => boolean = () => false;
+  let letSimpleMode: () => Promise<boolean> = () => Promise.resolve(true);
   let cancelSourceEdits: () => void = () => undefined;
   let drainSourceEdits: () => Promise<void> = () => Promise.resolve();
   let cancelPdfCopies: () => void = () => undefined;
@@ -5154,7 +5159,7 @@ function start(): void {
       if (next === 'simple') {
         revokeCameraSetup();
         cameras.cancelPairings();
-        closeStudio();
+        if (closeStudio()) sendToOperator(IPC.app.notice, { text: STUDIO_CLOSED_SIMPLE });
         closeStagePreview();
       }
       sendToOperator(IPC.app.modeChanged, { mode: next });
@@ -5239,14 +5244,24 @@ function start(): void {
       return { ok: false as const, message: 'Only the operator window can choose Simple Mode’s tools.' };
     return simpleFeatures.set(feature, on);
   });
-  handle(IPC.app.setMode, (e, wanted): ModeResult => {
+  handle(IPC.app.setMode, async (e, wanted): Promise<ModeResult> => {
     if (!fromOperator(e) || !isOperatorMode(wanted))
       return { ok: false, message: 'Only the operator window can switch the mode.' };
+    // The Lower Thirds studio first: kept open (its changes not saved), Pro Mode stays (its line says so).
+    if (wanted === 'simple' && mode === 'pro' && !(await letSimpleMode()))
+      return { ok: false, message: STUDIO_KEPT_SIMPLE };
     return modes.request(wanted);
   });
   const switchMode = () => {
-    // Either way at once (nothing to type since Session 55, Part 18); Pro Mode never with Simple access.
-    modes.menuSwitch();
+    // Either way at once (nothing to type since Session 55, Part 18); Pro Mode never with Simple access. To Simple
+    // Mode, the Lower Thirds studio first (as the operator window's switch).
+    if (mode !== 'pro') {
+      modes.menuSwitch();
+      return;
+    }
+    void letSimpleMode().then((go) => {
+      if (go && mode === 'pro') modes.menuSwitch();
+    });
   };
 
   // The operator's library list refreshes at most every 2 s during an import, and at once afterwards.
@@ -5441,6 +5456,11 @@ function start(): void {
     if (!fromOperator(e)) return notFlowOperator;
     await flowLoaded;
     return flowStore.setNow(flowId, now);
+  });
+  handle(IPC.flow.edit, async (e, flowId, edit) => {
+    if (!fromOperator(e)) return notFlowOperator;
+    await flowLoaded;
+    return flowStore.edit(flowId, edit);
   });
   handle(IPC.flow.page, async (e, flowId, page) => {
     if (!fromOperator(e)) return null;
@@ -6677,6 +6697,7 @@ function start(): void {
     toolWindows?.open(kind);
     return { ok: true as const };
   });
+  handleToolWindowsClose({ fromOperator, windows: () => toolWindows });
   handle(IPC.tools.calendar, (event) => {
     if (!toolWindows?.isPage(event.sender, 'timers') || !pageAlive(operatorWindow)) return false;
     sendToPage(operatorWindow, IPC.tools.openCalendar, null);
@@ -7792,9 +7813,11 @@ function start(): void {
       log.info(line);
     },
   });
-  closeStudio = () => {
-    studio.close();
-  };
+  closeStudio = () => studio.close();
+  letSimpleMode = () =>
+    studioLetsSimpleMode(studio, (text) => {
+      sendToOperator(IPC.app.notice, { text });
+    });
   stops.add('Lower Thirds studio', () => {
     studio.close();
     // Closing the studio stops Live, which closes its copy; said again here, so nothing keeps the quit waiting.
@@ -8010,7 +8033,8 @@ function start(): void {
   let presentationChanges: Pick<DesktopLibrary, 'removePresentations' | 'restorePresentations'> | null = null;
   // The chat with paired phones (alpha.23, QA23-CHAT-1, main/chat/): the day's chat in one file of the data folder
   // (never the library, so never a backup or a Report a Problem), its rules, and the phones from the Chat QR, paired
-  // for the day. Nothing of a message or a name is ever logged.
+  // for the day. Every message is kept in the chat logs, a file a day in the data folder's chat/logs (alpha.27, the
+  // owner's "save the logs"; deleted and cleared ones too); nothing of a message or a name is ever in Drashti's log.
   const chatLog = (level: 'info' | 'warn', message: string) => {
     if (level === 'warn') log.warn(message);
     else log.info(message);
@@ -8023,6 +8047,11 @@ function start(): void {
     log: chatLog,
   });
   chatStore.load();
+  const chatLogs = new ChatLogs({
+    folder: join(userDataDir, 'chat', 'logs'),
+    now: scheduleNow,
+    log: chatLog,
+  });
   // The operator's Chat section reads the chat again a moment after a change: one view for a burst of messages, at
   // most twice a second (review S2).
   let chatViewWaiting = false;
@@ -8045,6 +8074,7 @@ function start(): void {
       net.chatDevicesChanged();
     },
     log: chatLog,
+    keep: chatLogs,
   });
   const net = new NetworkService({
     // Phones and tablets work only while Drashti is let in (Session 54): every request, pairing and file refused.
@@ -8328,6 +8358,7 @@ function start(): void {
   stops.add('chat', () => {
     clearInterval(chatDayCheck);
     chatStore.flush();
+    chatLogs.flush();
   });
   const osc = new OscService({
     settings: { get: (key) => settings.get(key), set: laterSetting },
@@ -8895,6 +8926,34 @@ function start(): void {
     if (!fromOperator(e)) return notChatOperator;
     chat.clear();
     return chatViewNow();
+  });
+  // A message deleted for everyone (alpha.27): the operator may delete any (Simple Mode's while Chat is chosen, as Send).
+  handle(IPC.chat.delete, (e, messageId) => {
+    if (!fromOperator(e)) return notChatOperator;
+    const deleted = chat.deleteAsOperator(messageId);
+    return deleted.ok ? chatViewNow() : deleted;
+  });
+  // The chat logs' folder (alpha.27), made if need be and opened in Finder or File Explorer: Pro Mode's. Tests: said
+  // in the log, never opened in another app (as Report a Problem's Show file).
+  const chatLogsShow = !packaged() && sw('DRASHTI_TEST_REPORT_SHOW') === 'log';
+  handle(IPC.chat.openLogs, async (e) => {
+    if (!fromOperator(e)) return notChatOperator;
+    const cannot = {
+      ok: false as const,
+      message:
+        'Drashti could not open the chat logs’ folder: try again, or open chat/logs in its data folder.',
+    };
+    let folder: string;
+    try {
+      folder = chatLogs.makeFolder();
+    } catch {
+      return cannot;
+    }
+    if (chatLogsShow) {
+      log.info('Chat: would open the chat logs’ folder');
+      return chatViewNow();
+    }
+    return (await shell.openPath(folder)) === '' ? chatViewNow() : cannot;
   });
   handle(IPC.chat.remove, (e, personId) =>
     fromOperator(e) ? net.removeChatPerson(personId) : notChatOperator,
@@ -10048,6 +10107,7 @@ function start(): void {
       end: () => streaming.end(),
       profileInUse: () => streaming.activeProfile().id,
       streamEnded: (profileId) => youtube.streamEnded(profileId),
+      drained: () => streaming.drained(),
       warn: (line) => log.warn(line),
     });
   });

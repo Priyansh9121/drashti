@@ -8,11 +8,21 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { MEDIA_LINK_MS } from '../../shared/device-pictures';
 import { MediaLinks, sendFile } from './media-serving';
 
-// The files sendFile opens, seen by the test (a device gone before its file is sent); otherwise as they are.
+// The files sendFile opens, seen by the test (a device gone before its file is sent, each one shut when its answer
+// ends); otherwise as they are.
 vi.mock('node:fs', async (original) => {
   const fs = await original<typeof NodeFs>();
   return { ...fs, createReadStream: vi.fn(fs.createReadStream) };
 });
+
+/** Every file sendFile has opened for reading so far in this test (at `path` alone when given), in order. */
+function readings(path?: string): ReadStream[] {
+  const reads = vi.mocked(createReadStream).mock;
+  return reads.calls.flatMap(([at], i) => {
+    const made = reads.results[i];
+    return made?.type === 'return' && (path === undefined || at === path) ? [made.value] : [];
+  });
+}
 
 /*
  * A media file sent to a phone in pieces as it plays (Session 54, D1): HTTP Range as a <video> asks for it, an
@@ -25,17 +35,31 @@ let server: Server | null = null;
 beforeEach(() => {
   dir = mkdtempSync(join(tmpdir(), 'drashti-media-serving-'));
 });
+// 15 s for this hook, longer than its 10 s wait for open files (a hook's own default is 10 s too): a file left open
+// fails with "files sendFile left open", not "Hook timed out" (review11 M1).
 afterEach(async () => {
   await new Promise<void>((resolve) => {
     if (server) server.close(() => resolve());
     else resolve();
   });
   server = null;
-  rmSync(dir, { recursive: true, force: true });
-});
+  // A file sent is shut a moment after its answer ends (the close is a step of its own on the disk), and the
+  // server's close does not wait for it. On Windows a file still open keeps its folder from going (ENOTEMPTY,
+  // shake-out 48194268409): each one is waited for here, and one never shut fails the test.
+  const open = readings();
+  await vi.waitFor(
+    () => {
+      expect(open.filter((stream) => !stream.closed).length, 'files sendFile left open').toBe(0);
+    },
+    { timeout: 10_000 },
+  );
+  vi.mocked(createReadStream).mockClear();
+  // A cleanup safety only, beside the wait above: tried again briefly if Windows still holds the folder.
+  rmSync(dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
+}, 15_000);
 
-/** A server sending `file` (or saying it is not there), and a request to it with these headers. */
-async function serve(file: string, tag?: string) {
+/** A server sending `file` (or saying it is not there), on a port of its own. */
+async function listen(file: string, tag?: string): Promise<number> {
   server = createServer((req, res) => {
     void sendFile(
       req,
@@ -51,7 +75,12 @@ async function serve(file: string, tag?: string) {
   });
   await new Promise<void>((resolve) => server?.listen(0, '127.0.0.1', resolve));
   const address = server.address();
-  const port = typeof address === 'object' && address ? address.port : 0;
+  return typeof address === 'object' && address ? address.port : 0;
+}
+
+/** A server sending `file` (or saying it is not there), and a request to it with these headers. */
+async function serve(file: string, tag?: string) {
+  const port = await listen(file, tag);
   return (headers: Record<string, string> = {}, method = 'GET') =>
     new Promise<{ status: number; body: Buffer; headers: Record<string, string | string[] | undefined> }>(
       (resolve, reject) => {
@@ -172,6 +201,58 @@ describe('a file for a device that has gone (alpha.27 pipeclose)', () => {
         if (path === file) (reads.results[i]?.value as ReadStream | undefined)?.destroy();
       }
     }
+  });
+});
+
+// A file sent to a device is shut once its answer is over, sent whole or cut short: while it is open, Windows keeps it
+// from being moved or deleted, and its folder with it (alpha.27 mediaserve11, shake-out 48194268409).
+describe('a file sent is shut when its answer ends (alpha.27 mediaserve11)', () => {
+  /** The reading sendFile opened for `file`, once it has. */
+  const opened = (file: string) =>
+    vi.waitFor(
+      () => {
+        const [stream] = readings(file);
+        if (!stream) throw new Error(`${file} is not opened yet`);
+        return stream;
+      },
+      { timeout: 10_000, interval: 5 },
+    );
+
+  it('is shut after the whole file, or a piece of it, is sent', async () => {
+    const file = join(dir, 'clip.mp4');
+    writeFileSync(file, Buffer.alloc(1000, 4));
+    const get = await serve(file);
+    expect((await get()).status).toBe(200);
+    expect((await get({ Range: 'bytes=10-19' })).status).toBe(206);
+    const sent = readings(file);
+    expect(sent).toHaveLength(2);
+    await vi.waitFor(
+      () => {
+        expect(sent.map((stream) => stream.closed)).toEqual([true, true]);
+      },
+      { timeout: 10_000 },
+    );
+  });
+
+  it('is shut at once when the device goes away part way through a piece', async () => {
+    // Far more than a connection holds while the device reads none of it: the reading is still under way.
+    const file = join(dir, 'long.mp4');
+    writeFileSync(file, Buffer.alloc(16 * 1024 * 1024, 5));
+    const port = await listen(file);
+    // A <video> asks for the rest of the file from a place, then goes (closed, or a seek elsewhere) unread.
+    const req = request({ host: '127.0.0.1', port, path: '/', headers: { Range: 'bytes=1000-' } });
+    req.on('response', () => undefined);
+    req.on('error', () => undefined);
+    req.end();
+    const stream = await opened(file);
+    req.destroy();
+    await vi.waitFor(
+      () => {
+        expect(stream.destroyed).toBe(true);
+        expect(stream.closed).toBe(true);
+      },
+      { timeout: 10_000 },
+    );
   });
 });
 

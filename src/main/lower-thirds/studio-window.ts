@@ -3,7 +3,15 @@ import { z } from 'zod';
 import type { CommandResult, EngineCommand } from '../../shared/engine/commands';
 import type { EngineState } from '../../shared/engine/state';
 import { IPC } from '../../shared/ipc';
-import { type LowerThird, type StudioOpen, STUDIO_TITLE } from '../../shared/lower-thirds';
+import {
+  type LowerThird,
+  STUDIO_CLOSED_SIMPLE,
+  STUDIO_KEPT_SIMPLE,
+  type StudioCloseReason,
+  type StudioClosing,
+  type StudioOpen,
+  STUDIO_TITLE,
+} from '../../shared/lower-thirds';
 import { idSchema } from '../../shared/model-schema';
 import type { StudioLiveMessage } from '../../shared/studio-live';
 import { ownWindowKey } from '../access/access-list-window';
@@ -23,8 +31,10 @@ import { secureWebPreferences } from '../windows/web-preferences';
  *
  * Keys, as the Access List's window has them (access-list-window.ts): ⌘Z and ⌘⇧Z undo and redo the typing here,
  * ⌘1 and ⌘2 stop here, and ⌘W closes it on a Mac. Closing it while its page says it has changes not saved, the
- * window stays and its page asks first (then closes it); as Drashti quits, and in Simple Mode, it closes without
- * asking.
+ * window stays and its page asks first (then closes it); as Drashti quits it closes without asking. As the practice
+ * show begins, and as the operator window or the menu switches to Simple Mode, it closes too (its Show and Hide work
+ * the hall), its page asking first with changes not saved (review 10: before, they went without a word); kept open,
+ * the practice show stops or Pro Mode stays. Simple Mode the access puts this computer in closes it without asking.
  */
 
 /** The window's size and place: up to 1280 × 800, in the middle of the work area it opens in. */
@@ -61,6 +71,8 @@ export class LowerThirdsStudio {
   private dirty = false;
   /** Its page answered its question: close. */
   private mayClose = false;
+  /** Its page asked, for the practice show or Simple Mode: answered as it closes, or is kept open. */
+  private asked: { answer: Promise<StudioClosing>; settle: (how: StudioClosing) => void } | null = null;
 
   constructor(private readonly deps: StudioDeps) {}
 
@@ -110,12 +122,16 @@ export class LowerThirdsStudio {
       this.win = null;
       this.dirty = false;
       this.mayClose = false;
+      this.asked?.settle('closed');
       this.deps.closed?.();
       this.deps.log('The Lower Thirds studio closed');
     });
-    // Its page gone (a crash): Live's stills stop until a new page asks again.
+    // Its page gone (a crash): Live's stills stop until a new page asks again. Gone while it asked for the practice
+    // show or Simple Mode, nothing is left to save: it closes.
     win.webContents.on('render-process-gone', () => {
-      if (this.win === win) this.deps.closed?.();
+      if (this.win !== win) return;
+      this.deps.closed?.();
+      if (this.asked) win.destroy();
     });
     // Out of sight in the Dock or the taskbar: Live's stills pause until it is back.
     win.on('minimize', () => {
@@ -167,11 +183,69 @@ export class LowerThirdsStudio {
     this.goingAway = false;
   }
 
-  /** Closed at once, without asking (Simple Mode, and quitting). */
-  close(): void {
+  /**
+   * Closed for the practice show or Simple Mode (review 10): at once with nothing unsaved; with changes not saved,
+   * brought forward and its page asks first (Save changes, Throw them away, or keep it), and the answer waits for it.
+   * 'none': it was not open. Asked again while it asks: the same answer.
+   */
+  closeFor(why: StudioCloseReason): Promise<StudioClosing> {
     const win = this.win;
-    if (win && !win.isDestroyed()) win.destroy();
+    if (!win || win.isDestroyed()) return Promise.resolve('none');
+    if (this.asked) return this.asked.answer;
+    if (!this.dirty) {
+      win.destroy();
+      return Promise.resolve('closed');
+    }
+    let settle: (how: StudioClosing) => void = () => undefined;
+    const answer = new Promise<StudioClosing>((resolve) => {
+      settle = resolve;
+    });
+    const asked = {
+      answer,
+      settle: (how: StudioClosing) => {
+        if (this.asked === asked) this.asked = null;
+        settle(how);
+      },
+    };
+    this.asked = asked;
+    if (win.isMinimized()) win.restore();
+    win.focus();
+    sendToPage(win, IPC.lowerThirds.askClose, why);
+    return answer;
   }
+
+  /** Its page, asked for the practice show or Simple Mode, kept it open. */
+  keptOpen(): void {
+    this.asked?.settle('kept');
+  }
+
+  /**
+   * Closed at once, without asking (Simple Mode by the access, and quitting): whether one was open. A question it
+   * was asking for the practice show or Simple Mode is answered 'none': this close says why itself (review 11, L1:
+   * Simple Mode by the access while it asked for the operator's switch said "closed" twice).
+   */
+  close(): boolean {
+    const win = this.win;
+    if (!win || win.isDestroyed()) return false;
+    this.asked?.settle('none');
+    win.destroy();
+    return true;
+  }
+}
+
+/**
+ * Before Simple Mode (the operator window's switch or the menu's): the studio closes, its page asking first with
+ * changes not saved (Simple Mode refuses saving them). Whether Simple Mode may go ahead; one line says why it closed
+ * or why Pro Mode stays.
+ */
+export async function studioLetsSimpleMode(
+  studio: Pick<LowerThirdsStudio, 'closeFor'>,
+  notice: (text: string) => void,
+): Promise<boolean> {
+  const how = await studio.closeFor('simple');
+  if (how === 'closed') notice(STUDIO_CLOSED_SIMPLE);
+  if (how === 'kept') notice(STUDIO_KEPT_SIMPLE);
+  return how !== 'kept';
 }
 
 const openSchema = z.union([
@@ -206,10 +280,10 @@ export function handleStudio(o: {
     return { ok: true as const };
   });
   // The practice show begins (rc4 review 9): the studio's Show and Hide work the hall's screens and it never hears of
-  // the practice show, so the operator window has it closed, at once, as Simple Mode does.
-  handle(IPC.lowerThirds.closeStudio, (e) => {
-    if (o.fromOperator(e)) o.studio.close();
-    return null;
+  // the practice show, so the operator window has it closed; with changes not saved, its page asks first (review 10).
+  handle(IPC.lowerThirds.closeStudio, (e, raw) => {
+    if (!o.fromOperator(e)) return 'none' as const;
+    return o.studio.closeFor(raw === 'simple' ? 'simple' : 'practice');
   });
   handle(IPC.lowerThirds.show, (e, raw) => {
     if (!mayShow(e)) return notHere;
@@ -228,6 +302,10 @@ export function handleStudio(o: {
   });
   handle(IPC.lowerThirds.close, (e) => {
     if (o.studio.isPage(e.sender)) o.studio.closeAsked();
+    return null;
+  });
+  handle(IPC.lowerThirds.keepOpen, (e) => {
+    if (o.studio.isPage(e.sender)) o.studio.keptOpen();
     return null;
   });
   // Live behind the preview: only the studio's own page asks (it changes nothing on the screens).

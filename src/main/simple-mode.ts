@@ -226,8 +226,9 @@ export const SIMPLE_MODE_LOCKED: readonly InvokeChannel[] = [
   IPC.network.setAddFiles,
   // The chat (alpha.23): Clear chat and showing the Chat QR are Pro Mode's. Stopping the Chat QR is never refused, and
   // removing a chat phone is bounded below (review S5: neither touches the screens). Remove all chat phones (O4 NET-10
-  // C) is Pro Mode's, as Clear chat.
+  // C) is Pro Mode's, as Clear chat, and so is opening the chat logs' folder (alpha.27).
   IPC.chat.clear,
+  IPC.chat.openLogs,
   IPC.chat.invite,
   IPC.chat.removeChatPhones,
   IPC.playlists.share,
@@ -318,8 +319,10 @@ export const SIMPLE_MODE_LOCKED: readonly InvokeChannel[] = [
   IPC.updates.setInstallOnQuit,
   IPC.updates.setAutoCheck,
   IPC.updates.showFile,
-  // The chat (alpha.23): a message as the operator, Simple Mode's while Chat is chosen (SIMPLE_FEATURE_CHANNELS).
+  // The chat (alpha.23): a message as the operator, and one deleted for everyone (alpha.27), Simple Mode's while Chat is
+  // chosen (SIMPLE_FEATURE_CHANNELS).
   IPC.chat.send,
+  IPC.chat.delete,
   // The window for Zoom (Session 48) is Pro Mode's.
   IPC.zoom.open,
   // The Access List's edits (Session 54, E4): Pro Mode's, as every change; reading it and saving its CSV are not.
@@ -352,6 +355,8 @@ export const SIMPLE_MODE_LOCKED: readonly InvokeChannel[] = [
   IPC.flow.choose,
   IPC.flow.remove,
   IPC.flow.setNow,
+  // A change to the Sabha flow's list (alpha.27, flowedit10): Pro Mode's, as choosing its PDF is.
+  IPC.flow.edit,
 ];
 
 /** What an id names among the playlists (Session 56), as the lock reads it: a template is Pro Mode's. */
@@ -599,9 +604,10 @@ export function simpleModeRefusesWhole(channel: InvokeChannel): boolean {
 export const SIMPLE_FEATURE_CHANNELS: Readonly<Record<SimpleFeature, readonly InvokeChannel[]>> = {
   stage: [],
   messages: [],
-  // The chat (alpha.23, QA23-CHAT-1): reading it is no request Simple Mode locks; a message as the operator is Simple
-  // Mode's while Chat is chosen. Clear chat, removing a person and the Chat QR stay Pro Mode's (locked above).
-  chat: [IPC.chat.send],
+  // The chat (alpha.23, QA23-CHAT-1): reading it is no request Simple Mode locks; a message as the operator, and
+  // deleting one for everyone (alpha.27), are Simple Mode's while Chat is chosen. Clear chat, removing a person, the
+  // Chat QR and the chat logs' folder stay Pro Mode's (locked above).
+  chat: [IPC.chat.send, IPC.chat.delete],
   // Countdown to the start: the sabha's time over the wallpaper, its one timer made or changed to that time, shown (the
   // lead's one-minute answer for the owner, 24 Nov 2026: allowed while Timers is chosen, Pro Mode's otherwise).
   timers: [IPC.timers.startCountdown],

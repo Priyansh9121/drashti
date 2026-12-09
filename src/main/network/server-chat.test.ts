@@ -5,7 +5,7 @@ import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import WebSocket from 'ws';
 import type { ChatEvent } from '../../shared/chat';
-import { CHAT_API } from '../../shared/chat';
+import { CHAT_API, chatDeletePath } from '../../shared/chat';
 import { ENGINE_STATE_VERSION, initialEngineState } from '../../shared/engine/state';
 import type { ToDevice } from '../../shared/network';
 import type { DeviceAuth, DeviceRequest } from '../../shared/network-api';
@@ -147,10 +147,32 @@ const message: ChatEvent = {
 };
 
 describe('the chat through the phone server', () => {
-  it('has its three requests, as docs/api.md writes them', () => {
+  it('has its four requests, as docs/api.md writes them', () => {
     expect(API_ROUTES).toEqual(
-      expect.arrayContaining([`GET ${CHAT_API.read}`, `POST ${CHAT_API.name}`, `POST ${CHAT_API.send}`]),
+      expect.arrayContaining([
+        `GET ${CHAT_API.read}`,
+        `POST ${CHAT_API.name}`,
+        `POST ${CHAT_API.send}`,
+        `POST ${CHAT_API.delete}`,
+      ]),
     );
+  });
+
+  it('hands a phone’s delete to the main process as chat.delete, with the message’s id (alpha.27)', async () => {
+    const { port, requests } = await start();
+    for (const token of [T.remote, T.chat])
+      expect((await call(port, chatDeletePath('m-1'), { method: 'POST', token, body: '{}' })).status).toBe(
+        200,
+      );
+    expect(requests.map((r) => [r.deviceId, r.op, r.args])).toEqual([
+      ['d-remote', 'chat.delete', { id: 'm-1' }],
+      ['d-chat', 'chat.delete', { id: 'm-1' }],
+    ]);
+    // A Stage device is never in the chat.
+    expect(
+      (await call(port, chatDeletePath('m-1'), { method: 'POST', token: T.stage, body: '{}' })).status,
+    ).toBe(403);
+    expect(requests).toHaveLength(2);
   });
 
   it('hands each request to the main process as an op, for the devices in the chat; others are refused here', async () => {

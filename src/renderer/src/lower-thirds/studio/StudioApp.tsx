@@ -22,15 +22,20 @@ import { StudioPreview } from './StudioPreview';
 import { AnimationTab, BackgroundTab, StyleTab, TimingTab, WordsTab } from './StudioTabs';
 import { TemplatePicker } from './TemplatePicker';
 import {
+  askedToClose,
+  askWords,
   choose,
   connectStudio,
   isDirty,
+  keepEditing,
   makeNew,
   playAgain,
   remove,
   save,
+  saveThenGo,
   showOrHide,
   type StudioTab,
+  throwAway,
   undoDelete,
   useStudio,
 } from './studio-store';
@@ -53,7 +58,8 @@ const TABS: readonly { id: StudioTab; name: string }[] = [
 
 /**
  * Closing the window with changes not saved: the main process keeps it open and says so (it knows from here whether
- * there are any), and this asks first; answered, the window closes.
+ * there are any), and this asks first; answered, the window closes. The operator window closing it for the practice
+ * show or Simple Mode asks the same way, saying why (review 10).
  */
 function useCloseGuard(): void {
   const dirty = useStudio((s) => isDirty(s));
@@ -62,14 +68,8 @@ function useCloseGuard(): void {
   }, [dirty]);
   useEffect(
     () =>
-      window.drashti.lowerThirds.onAskClose(() => {
-        useStudio.setState({
-          asking: {
-            then: () => {
-              void window.drashti.lowerThirds.close();
-            },
-          },
-        });
+      window.drashti.lowerThirds.onAskClose((why) => {
+        askedToClose(why);
       }),
     [],
   );
@@ -80,7 +80,9 @@ function StudioList({ upId }: { upId: string | null }) {
   const id = useStudio((s) => s.id);
   const dirty = useStudio((s) => isDirty(s));
   return (
-    <aside aria-label="Lower thirds" className="flex w-52 shrink-0 flex-col border-r border-line">
+    // Wider from xl (alpha.27, ui-editor12): a name such as "Placeholder Speaker Name" was cut at every size, at
+    // 1920 × 1080 too, with the room there; below xl the preview keeps its width, a long name its … and tooltip.
+    <aside aria-label="Lower thirds" className="flex w-52 shrink-0 flex-col border-r border-line xl:w-64">
       <ul data-testid="studio-list" className="min-h-0 flex-1 space-y-0.5 overflow-y-auto p-2">
         {list === null ? null : list.length === 0 ? (
           <li className="px-2 py-1.5 text-xs text-muted">
@@ -226,56 +228,63 @@ export function StudioApp() {
         <StudioList upId={upId} />
         <main className="flex min-w-0 flex-1 flex-col">
           <div className="flex min-h-0 flex-1 gap-4 p-4">
-            <section aria-label="Preview" className="flex min-w-0 flex-1 flex-col gap-2">
-              <StudioPreview
-                input={draft}
-                play={play}
-                backdrop={behind}
-                backdropName={backdrop}
-                paused={templatesOpen}
-              />
-              <div className="flex flex-wrap items-center gap-2">
-                <Button variant="secondary" size="sm" icon={Play} onClick={playAgain}>
-                  Play again
-                </Button>
-                {behindWords !== undefined && (
-                  <span id="studio-backdrop-said" className="sr-only">
-                    {behindWords}
-                  </span>
-                )}
-                <div
-                  role="radiogroup"
-                  aria-label="Behind the preview"
-                  aria-describedby={behindWords === undefined ? undefined : 'studio-backdrop-said'}
-                  className="ml-auto flex gap-1"
-                  onKeyDown={radioKeys(BACKDROPS, backdrop, setBackdrop)}
-                >
-                  {BACKDROPS.map((b, i) => (
-                    <button
-                      key={b}
-                      type="button"
-                      role="radio"
-                      aria-checked={b === backdrop}
-                      tabIndex={radioTabIndex(b === backdrop, i, true)}
-                      className={cx(
-                        'h-7 rounded-md border px-2 text-xs',
-                        b === backdrop
-                          ? 'border-accent bg-panel-3 text-fg'
-                          : 'border-field bg-panel-2 text-muted hover:text-fg',
-                      )}
-                      onClick={() => {
-                        setBackdrop(b);
-                      }}
-                    >
-                      {BACKDROP_NAMES[b]}
-                    </button>
-                  ))}
+            {/* The preview the screens' shape at any size of the window (alpha.27, ui-editor12: in a wide, short window
+                its height ran out first and it was squeezed, 2.15:1 at 1920 × 800, the lower third drawn too high).
+                The section is the size it is given; the preview with its row and words under it is as wide as the
+                section, or as wide as 16:9 allows in its height less theirs, in the middle (4.75rem: two 0.5rem
+                gaps, the 1.75rem row, two 1rem lines of words; it is three lines only where the width rules). */}
+            <section aria-label="Preview" className="min-w-0 flex-1 [container-type:size]">
+              <div className="mx-auto flex w-[min(100%,calc((100cqh-4.75rem)*16/9))] flex-col gap-2">
+                <StudioPreview
+                  input={draft}
+                  play={play}
+                  backdrop={behind}
+                  backdropName={backdrop}
+                  paused={templatesOpen}
+                />
+                <div className="flex flex-wrap items-center gap-2">
+                  <Button variant="secondary" size="sm" icon={Play} onClick={playAgain}>
+                    Play again
+                  </Button>
+                  {behindWords !== undefined && (
+                    <span id="studio-backdrop-said" className="sr-only">
+                      {behindWords}
+                    </span>
+                  )}
+                  <div
+                    role="radiogroup"
+                    aria-label="Behind the preview"
+                    aria-describedby={behindWords === undefined ? undefined : 'studio-backdrop-said'}
+                    className="ml-auto flex gap-1"
+                    onKeyDown={radioKeys(BACKDROPS, backdrop, setBackdrop)}
+                  >
+                    {BACKDROPS.map((b, i) => (
+                      <button
+                        key={b}
+                        type="button"
+                        role="radio"
+                        aria-checked={b === backdrop}
+                        tabIndex={radioTabIndex(b === backdrop, i, true)}
+                        className={cx(
+                          'h-7 rounded-md border px-2 text-xs',
+                          b === backdrop
+                            ? 'border-accent bg-panel-3 text-fg'
+                            : 'border-field bg-panel-2 text-muted hover:text-fg',
+                        )}
+                        onClick={() => {
+                          setBackdrop(b);
+                        }}
+                      >
+                        {BACKDROP_NAMES[b]}
+                      </button>
+                    ))}
+                  </div>
                 </div>
+                <p className="text-xs text-muted">
+                  The preview plays it as the screens will: in, held, then out. Changes show at once; Save
+                  keeps them, and changes it on the screens at once if it is up.
+                </p>
               </div>
-              <p className="text-xs text-muted">
-                The preview plays it as the screens will: in, held, then out. Changes show at once; Save keeps
-                them, and changes it on the screens at once if it is up.
-              </p>
             </section>
             <section aria-label="Its settings" className="flex w-84 shrink-0 flex-col">
               <div
@@ -315,7 +324,10 @@ export function StudioApp() {
                 role="tabpanel"
                 aria-labelledby={`studio-tab-${tab}`}
                 tabIndex={0}
-                className="min-h-0 flex-1 overflow-y-auto pt-3 pr-1"
+                // Room for a control's focus ring (4 px out) on every side inside the scroll (alpha.27, ui-editor12:
+                // the left 4 px of every field's and choice's ring was cut, and the last one's foot at the scroll's
+                // end): its left edge 4 px out and padded back, so the controls stand where they stood.
+                className="-ml-1 min-h-0 flex-1 overflow-y-auto pt-3 pr-1 pb-1 pl-1"
               >
                 <TabPanel tab={tab} />
               </div>
@@ -388,21 +400,10 @@ export function StudioApp() {
               : `You changed ${String(Math.max(1, settingsChanged(saved, draft)))} setting${settingsChanged(saved, draft) === 1 ? '' : 's'}.`
           }
           {...(up ? { live: 'Saving changes it at once on the screens.' } : {})}
-          onKeepEditing={() => {
-            useStudio.setState({ asking: null });
-          }}
-          onSave={() => {
-            const then = asking.then;
-            useStudio.setState({ asking: null });
-            void save().then((kept) => {
-              if (kept) then();
-            });
-          }}
-          onThrowAway={() => {
-            const then = asking.then;
-            useStudio.setState({ asking: null });
-            then();
-          }}
+          {...askWords(asking.why)}
+          onKeepEditing={keepEditing}
+          onSave={saveThenGo}
+          onThrowAway={throwAway}
           saving={saving}
         />
       )}

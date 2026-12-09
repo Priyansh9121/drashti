@@ -7,6 +7,7 @@ import {
   type DeviceKind,
   type NetworkStatus,
 } from '../../../shared/network';
+import { DialogAsk } from '../help/WhatIsThis';
 import { Badge } from '../ui/Badge';
 import { Button } from '../ui/Button';
 import { cx } from '../ui/cx';
@@ -103,24 +104,27 @@ export function OnOff({ status }: { status: NetworkStatus }) {
         <span id={notEncryptedId}>{NOT_ENCRYPTED}</span>
       </Notice>
       <form
-        className="flex items-end gap-2"
         onSubmit={(e) => {
           e.preventDefault();
           void networkAction(() => window.drashti.network.setPort(Number(port)));
         }}
       >
         <Field label="Port" hint="1024 to 65535; paired phones need pairing again after a change.">
-          <NumberInput
-            min={1024}
-            max={65535}
-            value={port}
-            onChange={(e) => setPort(e.target.value)}
-            data-testid="network-port"
-          />
+          {/* Use this port beside its field, centred on it (alpha.27, ui-dialogs11: on the form's foot it sat beside the
+              hint, 20 px below the field). */}
+          <div className="flex items-center gap-2">
+            <NumberInput
+              min={1024}
+              max={65535}
+              value={port}
+              onChange={(e) => setPort(e.target.value)}
+              data-testid="network-port"
+            />
+            <Button type="submit" disabled={Number(port) === status.port}>
+              Use this port
+            </Button>
+          </div>
         </Field>
-        <Button type="submit" disabled={Number(port) === status.port}>
-          Use this port
-        </Button>
       </form>
     </section>
   );
@@ -393,6 +397,8 @@ export function NetworkPanel() {
       closeLabel="Close phones and tablets"
       bodyClassName="space-y-6"
       testId="network-panel"
+      // Its ? (alpha.27, ui-top11: from beside the top bar's Phones), with Help on: the manual at phones and tablets.
+      headerActions={<DialogAsk topic="phones" />}
     >
       {error && (
         <Notice tone="danger" onDismiss={() => useNetwork.setState({ error: null })}>

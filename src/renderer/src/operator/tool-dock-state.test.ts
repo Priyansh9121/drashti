@@ -8,7 +8,7 @@ import {
   useToolDisclosure,
 } from '../ui/tool-disclosure';
 import { beforeChosenChange, commitChosen, useSimpleFeatures } from '../simple/simple-features-store';
-import { ToolDock } from './ToolDock';
+import { EMPTY_LINE, ToolDock } from './ToolDock';
 import { toolForMenu, TOOL_BY_ID } from './live-tools';
 import type { SimpleFeature } from '../../../shared/simple-features';
 import {
@@ -342,6 +342,51 @@ describe('root-owned navigation and foundation rendering', () => {
     expect(open.match(/data-fixture-body=/gu)).toHaveLength(1);
     expect(open).toContain('data-fixture-body="chat"');
     expect(open).toContain('data-space-next=""');
+    detach();
+  });
+
+  it("says where the tools are while none is open, not an empty drawer (alpha.27, the owner's review of 8 Dec, item 1)", () => {
+    const controller = createToolDockStore();
+    const draw = () =>
+      renderToStaticMarkup(
+        createElement(ToolDock, {
+          controller,
+          modalBoundary: { hasModal: () => false, afterModalFocusReturn: () => () => undefined },
+          renderTool: (id) => createElement('p', {}, TOOL_BY_ID[id].name),
+        }),
+      );
+    const line =
+      /<p[^>]*data-testid="tool-drawer-empty"[^>]*>Choose a tool from the icons on the left\.<\/p>/u;
+    // Pro Mode starts with no tool open: the line, in the drawer.
+    const closed = draw();
+    expect(closed).toMatch(line);
+    // Level with the rail's first row (alpha.27, ui-live11): its first tool's, or its up step's while the steps show;
+    // a27-drawer-line.spec.ts measures it.
+    expect(closed).toContain(`class="${EMPTY_LINE}" data-testid="tool-drawer-empty"`);
+    expect(closed).toMatch(/data-testid="tool-dock" class="group\/dock /u);
+    expect(EMPTY_LINE.split(' ')).toEqual(
+      expect.arrayContaining([
+        'mt-1',
+        'min-h-8',
+        'items-center',
+        'group-has-[[data-testid=tool-steps-up]]/dock:mt-0',
+        'group-has-[[data-testid=tool-steps-up]]/dock:min-h-7',
+      ]),
+    );
+    expect(closed.indexOf('tool-drawer-empty')).toBeGreaterThan(
+      closed.indexOf('data-testid="tool-drawer-scroll"'),
+    );
+    const detach = controller.attach({
+      hasModal: () => false,
+      afterModalFocusReturn: () => () => undefined,
+      beforeChange: () => undefined,
+    });
+    // A tool open: no line. Pressed again it closes, and the line is back; no tool opens by itself.
+    controller.request('timers', 'rail', true);
+    expect(draw()).not.toContain('tool-drawer-empty');
+    controller.request('timers', 'rail', true);
+    expect(controller.getSnapshot().state.selected.pro).toBeNull();
+    expect(draw()).toMatch(line);
     detach();
   });
 });

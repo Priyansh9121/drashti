@@ -77,6 +77,47 @@ describe('Put it back after Clear all', () => {
     expect(engine.current.canPutBack).toBe(false);
     expect(engine.dispatch({ type: 'putBack' })).toMatchObject({ ok: false });
   });
+
+  /*
+   * The offer's end (alpha.27, the owner's review of 8 Dec, item 7: Put it back lingered): the operator window drops it
+   * 10 s after Clear all (operator/put-back-offer.ts), and Clear all is back in its place. Dropping it only ends the
+   * offer: nothing is put back, nothing taken down, and Oops still has what it had.
+   */
+  it('drops the offer when told, undoing and redoing nothing', () => {
+    const { engine } = sabha();
+    engine.dispatch({ type: 'playItem', playlistId: 'ravi', itemId: 'i-kirtan' });
+    engine.dispatch({ type: 'clearAll' });
+    expect(engine.current.canPutBack).toBe(true);
+    const cleared = engine.current.layers;
+    const live = engine.current.live;
+    const canOops = engine.current.canOops;
+    expect(engine.dispatch({ type: 'dropPutBack' })).toMatchObject({ ok: true, changed: true });
+    expect(engine.current.canPutBack).toBe(false);
+    // The very same layers and place: nothing came back, nothing went.
+    expect(engine.current.layers).toBe(cleared);
+    expect(engine.current.live).toBe(live);
+    expect(engine.current.canOops).toBe(canOops);
+    // Put it back has nothing now; Oops still puts back what Clear all took down.
+    expect(engine.dispatch({ type: 'putBack' })).toMatchObject({ ok: false, error: 'nothing-to-put-back' });
+    expect(engine.current.layers.slide).toBeNull();
+    engine.dispatch({ type: 'oops' });
+    expect(words(engine)).toBe('Chorus');
+  });
+
+  it('dropping an offer that is not there changes nothing', () => {
+    const { engine } = sabha();
+    engine.dispatch({ type: 'playItem', playlistId: 'ravi', itemId: 'i-kirtan' });
+    const before = engine.current;
+    expect(engine.dispatch({ type: 'dropPutBack' })).toMatchObject({ ok: true, changed: false });
+    expect(engine.current).toBe(before);
+    // Nor after Put it back has been pressed.
+    engine.dispatch({ type: 'clearAll' });
+    engine.dispatch({ type: 'putBack' });
+    const back = engine.current;
+    expect(engine.dispatch({ type: 'dropPutBack' })).toMatchObject({ ok: true, changed: false });
+    expect(engine.current).toBe(back);
+    expect(words(engine)).toBe('Chorus');
+  });
 });
 
 describe('Back undoes the last Next', () => {

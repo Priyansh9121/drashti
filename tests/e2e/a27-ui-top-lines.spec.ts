@@ -1,0 +1,521 @@
+import type { Locator, Page } from '@playwright/test';
+import { expect, test } from '@playwright/test';
+import { mkdtempSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { manualChapter } from '../../src/shared/manual';
+import { PANEL_HELP } from '../../src/shared/panel-help';
+import { NETWORK_ENV, networkOn } from './devices';
+import { importAndGetIds, launchApp, operatorPage, operatorReady, type PageGlobals } from './helpers';
+import { settledRead } from './help';
+import { makeTestImage } from './test-media';
+import { CI_WINDOW, sizeOperatorWindow } from './window-size';
+
+/*
+ * The operator window's edges line up (alpha.27, ui-top11; the owner, 9 Dec: "i still see a lot of UI mis-center in the
+ * app. please fix all UI issues"). In the left column: the Library and Sabha flow pills start and end where the playlist
+ * rows and the wallpapers' tiles do, their icons on the Playlists and Wallpapers headings' icon line; each strip's last
+ * part ends on that same right edge and is New or Import… itself, its ? (or the ?'s held room) before it (call C); each
+ * strip's heading and button share a centre. In the top bar and the status bar every part shares the bar's centre, the
+ * screens' summary and Sound are centred in their held slots, and the calendar's held slot is after Help (call B); the
+ * top bar's group's buttons all as tall, Audience and Stage too. In
+ * Pro (Help off and on) and Simple Mode, with a playlist and a wallpaper, at CI's 1024 × 645 and at 1280 × 720; the
+ * status bar again where its words show (from 1536 px), drawn at half size.
+ * Placeholder content only.
+ */
+
+const SIZES = [CI_WINDOW, { width: 1280, height: 720 }] as const;
+
+/** Every box this test lines up, as numbers (CSS px). */
+const lines = (win: Page) =>
+  win.evaluate(() => {
+    const seen = (el: Element) => el.getClientRects().length > 0;
+    const box = (el: Element | null) => {
+      if (!el) return null;
+      const r = el.getBoundingClientRect();
+      return { left: r.left, right: r.right, middle: r.top + r.height / 2 };
+    };
+    const name = (el: Element) =>
+      el.getAttribute('data-testid') ?? el.getAttribute('aria-label') ?? el.textContent.trim().slice(0, 24);
+    const column = document.querySelector('[data-left-column]');
+    const pills = ['library-button', 'sabha-flow-button'].map((id) =>
+      column?.querySelector(`[data-testid="${id}"]`),
+    );
+    const strips = [...(column?.querySelectorAll('[data-strip]') ?? [])].filter(seen);
+    const header = document.querySelector('[data-header]');
+    const footer = document.querySelector('footer[aria-label="Status"]');
+    const headerParts = header
+      ? [
+          ...header.querySelectorAll(
+            'h1, [data-badge], [data-testid="live-text"], [data-top-group], span.w-px, button:not([data-what-is-this])',
+          ),
+        ].filter(seen)
+      : [];
+    const footerParts = footer ? [...footer.querySelectorAll('button')].filter(seen) : [];
+    // The calendar's held slot after Help (call B), so its empty room is never a gap between Sound and Help.
+    const slot = footer?.querySelector('.status-calendar-slot')?.getBoundingClientRect();
+    const help = footer?.querySelector('[data-testid="help-toggle"]')?.getBoundingClientRect();
+    const calendarAfterHelp = slot !== undefined && help !== undefined && slot.left >= help.right;
+    // The screens' summary and Sound: their icon and words centred in their held slots (the slot's centre against
+    // the middle of what is drawn in it: the icon and the words' own runs).
+    const slotted = footer
+      ? [
+          ...footer.querySelectorAll(
+            '[data-testid="screens-summary"], [data-testid="sound-status"], [data-testid="sound-warning"]',
+          ),
+        ]
+          .filter(seen)
+          .map((el) => {
+            const own = el.getBoundingClientRect();
+            const drawn = [...el.querySelectorAll('svg')].map((svg) => svg.getBoundingClientRect());
+            const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+            for (let n = walker.nextNode(); n; n = walker.nextNode()) {
+              if (!n.textContent?.trim() || n.parentElement?.closest('.sr-only')) continue;
+              const range = document.createRange();
+              range.selectNodeContents(n);
+              drawn.push(...[...range.getClientRects()].filter((r) => r.width > 0.5));
+            }
+            const from = Math.min(...drawn.map((r) => r.left));
+            const to = Math.max(...drawn.map((r) => r.right));
+            return { name: name(el), off: (from + to) / 2 - (own.left + own.width / 2) };
+          })
+      : [];
+    // The top bar's group (Pro Mode): each of its buttons' heights.
+    const groupHeights = [
+      ...(header?.querySelectorAll('[data-top-group] button:not([data-what-is-this])') ?? []),
+    ]
+      .filter(seen)
+      .map((b) => ({ name: name(b), height: b.getBoundingClientRect().height }));
+    return {
+      groupHeights,
+      pills: pills.flatMap((p) =>
+        p && seen(p) ? [{ ...box(p), icon: box(p.querySelector('svg'))?.left ?? null }] : [],
+      ),
+      rows: [...(column?.querySelectorAll('[data-testid="playlist-node"]') ?? [])].filter(seen).map(box),
+      tiles: [...(column?.querySelectorAll('[data-testid="wallpaper-tile"]') ?? [])].filter(seen).map(box),
+      headingIcons: [...(column?.querySelectorAll('[data-strip] h2 svg') ?? [])]
+        .filter(seen)
+        .map((s) => box(s)?.left),
+      strips: strips.map((s) => {
+        const parts = [...s.children].filter(seen);
+        // A strip's own control (New, Import…), not a ?: the last part since the ? went before it (ui-top11, call C).
+        const control = (el: Element | undefined) =>
+          el !== undefined &&
+          (el.matches('button:not([data-what-is-this])') ||
+            el.querySelector('button:not([data-what-is-this])') !== null);
+        return {
+          name: name(s),
+          last: box(parts.at(-1) ?? null)?.right ?? null,
+          controlLast: !parts.some((p) => control(p)) || control(parts.at(-1)),
+          middles: parts.map((p) => ({ name: name(p), middle: box(p)?.middle ?? null })),
+        };
+      }),
+      header: {
+        middle: box(header)?.middle ?? 0,
+        border: header ? parseFloat(getComputedStyle(header).borderBottomWidth) : 0,
+        parts: headerParts.map((p) => ({ name: name(p), middle: box(p)?.middle ?? 0 })),
+      },
+      calendarAfterHelp,
+      slotted,
+      footer: {
+        middle: box(footer)?.middle ?? 0,
+        border: footer ? parseFloat(getComputedStyle(footer).borderTopWidth) : 0,
+        parts: footerParts.map((p) => ({ name: name(p), middle: box(p)?.middle ?? 0 })),
+      },
+    };
+  });
+
+/** Within half a pixel. */
+const near = (a: number | null | undefined, b: number | null | undefined) =>
+  a !== null && a !== undefined && b !== null && b !== undefined && Math.abs(a - b) <= 0.5;
+
+test('the left column’s pills, headings, rows, tiles and strip buttons share their edges, and every part of the top bar, the strips and the status bar shares its centre, the top bar’s buttons as tall as each other, in Pro (Help off and on) and Simple Mode at 1024 × 645 and 1280 × 720, the status bar’s words too at 2048 wide (ui-top11)', async () => {
+  test.setTimeout(150_000);
+  const { app } = await launchApp();
+  const win = await operatorPage(app);
+  await operatorReady(win);
+  // A playlist of the placeholder presentations, and a wallpaper of a generated picture, chosen.
+  const picture = await makeTestImage(
+    win,
+    join(mkdtempSync(join(tmpdir(), 'drashti-lines-')), 'Placeholder backdrop.png'),
+    {
+      width: 320,
+      height: 180,
+      color: '#1d4e89',
+    },
+  );
+  await importAndGetIds(win, [picture]);
+  await win.evaluate(async () => {
+    const d = (globalThis as PageGlobals).drashti;
+    const listed = await d.library.listPresentations();
+    const made = await d.playlists.create('Placeholder Ravi Sabha', null, false);
+    if (!made.ok) throw new Error(made.message);
+    const added = await d.playlists.addItems(
+      made.ids[0] ?? '',
+      null,
+      listed.map((p) => ({ kind: 'presentation' as const, presentationId: p.id })),
+    );
+    if (!added.ok) throw new Error(added.message);
+    const media = await d.library.listMedia();
+    const walls = await d.wallpapers.add(
+      [media.find((m) => m.name.startsWith('Placeholder backdrop'))?.id ?? ''],
+      null,
+    );
+    if (!walls.ok) throw new Error(walls.message);
+    const chose = await d.wallpapers.choose(walls.ids[0] ?? null);
+    if (!chose.ok) throw new Error(chose.message);
+  });
+  await expect(win.getByTestId('wallpaper-tile')).toHaveCount(1);
+
+  // Pro with Help off and on (each ? in its held room), then Simple Mode (no ?).
+  for (const [mode, help] of [
+    ['pro', false],
+    ['pro', true],
+    ['simple', false],
+  ] as const) {
+    await win.evaluate((m) => (globalThis as PageGlobals).drashti.app.setMode(m), mode);
+    await expect(win.getByTestId('simple-mode')).toHaveCount(mode === 'simple' ? 1 : 0);
+    const toggle = win.getByTestId('help-toggle');
+    if ((await toggle.getAttribute('aria-pressed')) !== String(help)) await toggle.dispatchEvent('click');
+    await expect(toggle).toHaveAttribute('aria-pressed', String(help));
+    for (const size of SIZES) {
+      const at = `${mode}${help ? ', Help on,' : ''} ${String(size.width)} × ${String(size.height)}`;
+      await sizeOperatorWindow(app, win, size);
+      const got = await settledRead(win, size, () => lines(win), `${at}: the window settled`);
+      expect(got.rows.length, `${at}: playlist rows`).toBeGreaterThan(0);
+      expect(got.tiles.length, `${at}: wallpaper tiles`).toBe(1);
+      expect(got.headingIcons.length, `${at}: Playlists and Wallpapers headings`).toBe(2);
+      const [row] = got.rows;
+      const [tile] = got.tiles;
+      const left = row?.left ?? NaN;
+      const right = row?.right ?? NaN;
+      const faults: string[] = [];
+      if (!near(tile?.left, left))
+        faults.push(`the tile starts at ${String(tile?.left)}, the rows at ${String(left)}`);
+      // Pro Mode's Library and Sabha flow pills (Simple Mode shows Sabha flow only when chosen there).
+      if (mode === 'pro') expect(got.pills.length, `${at}: the pills`).toBe(2);
+      const headingIcon = got.headingIcons[0];
+      for (const icon of got.headingIcons)
+        if (!near(icon, headingIcon)) faults.push(`the headings' icons at ${String(got.headingIcons)}`);
+      // The pills side by side, or one under the other where the column is narrow: each line of them starts where the
+      // rows start, its first pill's icon on the headings' icon line, and ends where the rows end.
+      const pillLines = [...new Set(got.pills.map((p) => Math.round(p.middle ?? 0)))].map((middle) =>
+        got.pills.filter((p) => Math.round(p.middle ?? 0) === middle),
+      );
+      for (const line of pillLines) {
+        const first = line.reduce((a, b) => ((a.left ?? 0) <= (b.left ?? 0) ? a : b));
+        const last = line.reduce((a, b) => ((a.right ?? 0) >= (b.right ?? 0) ? a : b));
+        if (!near(first.left, left))
+          faults.push(`a line of pills starts at ${String(first.left)}, the rows at ${String(left)}`);
+        if (!near(first.icon, headingIcon))
+          faults.push(`a pill's icon at ${String(first.icon)}, the headings' at ${String(headingIcon)}`);
+        if (!near(last.right, right))
+          faults.push(`a line of pills ends at ${String(last.right)}, the rows at ${String(right)}`);
+      }
+      for (const strip of got.strips) {
+        if (!near(strip.last, right))
+          faults.push(`${strip.name} ends at ${String(strip.last)}, the rows at ${String(right)}`);
+        if (!strip.controlLast)
+          faults.push(`${strip.name}: its ? (or the ?'s held room) is after its button`);
+        const first = strip.middles[0]?.middle;
+        for (const part of strip.middles)
+          if (!near(part.middle, first))
+            faults.push(
+              `${strip.name}: ${part.name} centred at ${String(part.middle)}, not ${String(first)}`,
+            );
+      }
+      // The bars: every part on the bar's centre (inside its 1 px line: the header's under it, the footer's over it).
+      const headerMiddle = got.header.middle - got.header.border / 2;
+      for (const part of got.header.parts)
+        if (!near(part.middle, headerMiddle))
+          faults.push(`top bar: ${part.name} centred at ${String(part.middle)}, not ${String(headerMiddle)}`);
+      // The top bar's group (Pro Mode): every button as tall as the others, Audience and Stage too.
+      if (mode === 'pro') {
+        expect(got.groupHeights.length, `${at}: the top bar's group`).toBeGreaterThanOrEqual(7);
+        const tall = got.groupHeights[0]?.height;
+        for (const b of got.groupHeights)
+          if (!near(b.height, tall))
+            faults.push(`top bar: ${b.name} is ${String(b.height)} px tall, not ${String(tall)}`);
+      }
+      const footerMiddle = got.footer.middle + got.footer.border / 2;
+      for (const part of got.footer.parts)
+        if (!near(part.middle, footerMiddle))
+          faults.push(
+            `status bar: ${part.name} centred at ${String(part.middle)}, not ${String(footerMiddle)}`,
+          );
+      if (!got.calendarAfterHelp) faults.push('status bar: the calendar’s held slot is not after Help');
+      expect(got.slotted.length, `${at}: the screens' summary and Sound`).toBe(2);
+      for (const part of got.slotted)
+        if (Math.abs(part.off) > 0.5)
+          faults.push(`status bar: ${part.name} is ${part.off.toFixed(1)} px off its slot's centre`);
+      expect(faults, at).toEqual([]);
+    }
+  }
+
+  // Wider than CI's screens allow: the status bar's words come from 1536 px ("No screens set up" in the summary's
+  // 144 px slot, Sound's in its 176: 33 px off its middle in Simple Mode before, as ui-centre11 and ui-live11 saw), so
+  // the page is drawn at half size and CI's 1024 × 645 lays out as 2048 × 1290.
+  await sizeOperatorWindow(app, win, CI_WINDOW);
+  await app.evaluate(({ BrowserWindow }) => {
+    for (const w of BrowserWindow.getAllWindows())
+      if (w.webContents.getURL().includes('index.html')) w.webContents.setZoomFactor(0.5);
+  });
+  const wide = { width: CI_WINDOW.width * 2, height: CI_WINDOW.height * 2 };
+  for (const mode of ['simple', 'pro'] as const) {
+    const at = `${mode}, ${String(wide.width)} × ${String(wide.height)} (drawn at half size)`;
+    await win.evaluate((m) => (globalThis as PageGlobals).drashti.app.setMode(m), mode);
+    await expect(win.getByTestId('simple-mode')).toHaveCount(mode === 'simple' ? 1 : 0);
+    const got = await settledRead(win, wide, () => lines(win), `${at}: the window settled`);
+    // The summary's words drawn, not for screen readers only.
+    const said = await win.getByTestId('screens-summary').evaluate((el) => {
+      const runs: string[] = [];
+      const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+      for (let n = walker.nextNode(); n; n = walker.nextNode())
+        if (n.textContent?.trim() && !n.parentElement?.closest('.sr-only')) runs.push(n.textContent.trim());
+      return runs.join(' ');
+    });
+    expect(said, `${at}: the summary's words`).toBe('No screens set up');
+    // Each against its own slot only: at half size a 1 px line may be drawn as a whole screen pixel, so the bar's
+    // centre is checked at full size above.
+    const faults: string[] = [];
+    if (!got.calendarAfterHelp) faults.push('status bar: the calendar’s held slot is not after Help');
+    expect(got.slotted.length, `${at}: the screens' summary and Sound`).toBe(2);
+    for (const part of got.slotted)
+      if (Math.abs(part.off) > 0.5)
+        faults.push(`status bar: ${part.name} is ${part.off.toFixed(1)} px off its slot's centre`);
+    expect(faults, at).toEqual([]);
+  }
+  await app.close();
+});
+
+/** The page's room, for a failure's message: the window, and the root's view of what it scrolls (CSS px). */
+const pageRoom = (win: Page) =>
+  win.evaluate(() => {
+    const root = document.scrollingElement ?? document.documentElement;
+    return `window ${String(innerWidth)} × ${String(innerHeight)}, root ${String(root.clientWidth)} × ${String(root.clientHeight)} of ${String(root.scrollWidth)} × ${String(root.scrollHeight)}`;
+  });
+
+/**
+ * A dialog's header: where each of its controls is, the ? or its held room among them (CSS px), with the dialog at
+ * rest. A side panel arrives sliding in from 8 px to the right (transient-motion.css), so the read waits for its own
+ * arrival to finish, and fails if it never does: on CI's Mac the compositor can stall while the stream's page warms
+ * up, holding the arrival at its first frame for longer than a still read waits, and every place was read 8 px to the
+ * right with Help off (a27 fallback run 48242112638).
+ */
+const headerPlaces = async (dialog: Locator) => {
+  const arriving = await dialog.evaluate(async (panel) => {
+    const arrivals = panel.getAnimations();
+    const ended = Promise.all(arrivals.map((a) => a.finished.catch(() => undefined))).then(() => true);
+    const late = new Promise<false>((resolve) => setTimeout(() => resolve(false), 15_000));
+    if (await Promise.race([ended, late])) return [];
+    return arrivals
+      .filter((a) => a.playState !== 'finished')
+      .map(
+        (a) =>
+          `${a instanceof CSSAnimation ? a.animationName : 'an animation'} ${a.playState} at ${String(a.currentTime)}`,
+      );
+  });
+  expect(arriving, 'the panel has arrived (its slide in finished) within 15 s').toEqual([]);
+  return dialog
+    .locator('header')
+    .first()
+    .locator('button, [data-what-is-this-room]')
+    .evaluateAll((els) =>
+      els.map((el) => {
+        const r = el.getBoundingClientRect();
+        return [r.x, r.y, r.width, r.height];
+      }),
+    );
+};
+
+test('Stream’s and Phones’ ? are in their panels’ headers, not the top bar: with Help on one click opens the manual over the panel at their passage and Esc gives the keyboard back to the ?, and with Help off their room is held, so nothing in the header moves as Help comes and goes (ui-top11, the lead’s call A)', async () => {
+  test.setTimeout(120_000);
+  const { app } = await launchApp(NETWORK_ENV);
+  const win = await operatorPage(app);
+  await operatorReady(win);
+  const toggle = win.getByTestId('help-toggle');
+  const size = await win.evaluate(() => ({ width: innerWidth, height: innerHeight }));
+  for (const [topic, opener, panel, close] of [
+    ['stream', 'open-stream', 'stream-panel', 'Close stream'],
+    ['phones', 'open-network', 'network-panel', 'Close phones and tablets'],
+  ] as const) {
+    const help = PANEL_HELP[topic];
+    const dialog = win.getByTestId(panel);
+    const ask = dialog.getByTestId(`what-is-this-${topic}`);
+    // Help off: no ?, its room held.
+    await expect(toggle).toHaveAttribute('aria-pressed', 'false');
+    await win.getByTestId(opener).click();
+    await expect(dialog).toBeVisible();
+    await expect(ask).toHaveCount(0);
+    await expect(dialog.locator('header [data-what-is-this-room]')).toHaveCount(1);
+    const off = await settledRead(
+      win,
+      size,
+      () => headerPlaces(dialog),
+      `${topic}: its panel settled, Help off`,
+    );
+    const roomOff = await pageRoom(win);
+    await dialog.getByRole('button', { name: close }).click();
+    await expect(dialog).toHaveCount(0);
+    // Help on: its ? where its room was, nothing else in the header moved, and none in the top bar.
+    await toggle.dispatchEvent('click');
+    await expect(toggle).toHaveAttribute('aria-pressed', 'true');
+    await win.getByTestId(opener).click();
+    await expect(ask).toBeVisible();
+    await expect(ask).toHaveAccessibleName(`What is this? ${help.title}`);
+    const on = await settledRead(
+      win,
+      size,
+      () => headerPlaces(dialog),
+      `${topic}: its panel settled, Help on`,
+    );
+    expect(
+      on,
+      `${topic}: Help on, nothing in its panel's header moved (Help off: ${roomOff}; on: ${await pageRoom(win)})`,
+    ).toEqual(off);
+    await expect(win.getByTestId('app-header').locator('[data-what-is-this]')).toHaveCount(0);
+    // One click: the manual over the panel (a dialog over a dialog), the keyboard in it, at its chapter, its feature
+    // marked and in view (review11's T1).
+    await ask.click();
+    const manual = win.getByTestId('manual');
+    await expect(manual).toBeVisible();
+    await expect
+      .poll(() => manual.evaluate((el) => el.contains(document.activeElement)), {
+        message: `${topic}: the keyboard in the manual`,
+      })
+      .toBe(true);
+    await expect(manual.getByRole('heading', { level: 1 })).toHaveText(manualChapter(help.chapter).title);
+    const passage = manual.locator('[data-passage][data-current="true"]');
+    await expect(passage).toHaveText(help.feature);
+    await expect(passage).toBeInViewport();
+    // Esc closes the manual only: its panel still open under it, the keyboard back on the panel's ?. Then the panel
+    // closes and Help goes off again.
+    await win.keyboard.press('Escape');
+    await expect(manual).toBeHidden();
+    await expect(dialog).toBeVisible();
+    await expect(ask, `${topic}: the keyboard back on its ?`).toBeFocused();
+    await dialog.getByRole('button', { name: close }).click();
+    await expect(dialog).toHaveCount(0);
+    await toggle.dispatchEvent('click');
+    await expect(toggle).toHaveAttribute('aria-pressed', 'false');
+  }
+  await app.close();
+});
+
+test('Simple Mode’s header states are one height: its Simple Mode badge as tall as the network’s badge beside it, both on the header’s middle (ui-top11’s pass 2, ui-live11’s finding: 18 px among 22 px)', async () => {
+  const { app } = await launchApp(NETWORK_ENV);
+  const win = await operatorPage(app);
+  await operatorReady(win);
+  await networkOn(win);
+  await win.evaluate(() => (globalThis as PageGlobals).drashti.app.setMode('simple'));
+  const header = win.getByTestId('simple-mode').locator('[data-header]');
+  const simple = header.locator('[data-badge]', { hasText: 'Simple Mode' });
+  const network = header.getByTestId('network-badge');
+  await expect(simple).toBeVisible();
+  await expect(network).toBeVisible();
+  const size = await win.evaluate(() => ({ width: innerWidth, height: innerHeight }));
+  const got = await settledRead(
+    win,
+    size,
+    () =>
+      header.evaluate((h) => {
+        const box = (el: Element | null) => {
+          const b = el?.getBoundingClientRect();
+          return b ? { height: b.height, middle: b.top + b.height / 2 } : null;
+        };
+        const hb = h.getBoundingClientRect();
+        const s = getComputedStyle(h);
+        return {
+          simple: box(
+            [...h.querySelectorAll('[data-badge]')].find((b) => b.textContent === 'Simple Mode') ?? null,
+          ),
+          network: box(h.querySelector('[data-testid="network-badge"]')),
+          middle: (hb.top + hb.bottom - parseFloat(s.borderBottomWidth)) / 2,
+        };
+      }),
+    'Simple Mode’s header settled, the network on',
+  );
+  expect(got.simple, 'the Simple Mode badge').not.toBeNull();
+  expect(got.network, 'the network’s badge').not.toBeNull();
+  expect(
+    Math.abs((got.simple?.height ?? 0) - (got.network?.height ?? 0)),
+    'their heights',
+  ).toBeLessThanOrEqual(0.5);
+  expect(
+    Math.abs((got.simple?.middle ?? 0) - got.middle),
+    'the Simple Mode badge on the header’s middle',
+  ).toBeLessThanOrEqual(0.5);
+  expect(
+    Math.abs((got.network?.middle ?? 0) - got.middle),
+    'the network’s badge on the header’s middle',
+  ).toBeLessThanOrEqual(0.5);
+  await app.close();
+});
+
+/** Focus a control as the keyboard does: whether it has the keyboard, draws a ring, and how much of it what holds it cuts. */
+const ringCut = (target: Locator) =>
+  target.evaluate((el) => {
+    (el as HTMLElement).focus({ focusVisible: true });
+    const s = getComputedStyle(el);
+    const b = el.getBoundingClientRect();
+    const out = Math.max(0, parseFloat(s.outlineOffset) + parseFloat(s.outlineWidth));
+    const ring = { l: b.left - out, t: b.top - out, r: b.right + out, b: b.bottom + out };
+    let worst = 0;
+    for (let x = el.parentElement; x; x = x.parentElement) {
+      const xs = getComputedStyle(x);
+      if (xs.overflowX === 'visible' && xs.overflowY === 'visible') continue;
+      const xb = x.getBoundingClientRect();
+      const l = xb.left + parseFloat(xs.borderLeftWidth);
+      const t = xb.top + parseFloat(xs.borderTopWidth);
+      worst = Math.max(
+        worst,
+        l - ring.l,
+        ring.r - (l + x.clientWidth),
+        t - ring.t,
+        ring.b - (t + x.clientHeight),
+      );
+    }
+    return {
+      focused: document.activeElement === el && el.matches(':focus-visible'),
+      ring: s.outlineStyle !== 'none' && parseFloat(s.outlineWidth) >= 2,
+      worst,
+    };
+  });
+
+test('the left column’s focus rings are whole: the empty playlists note where it scrolls and so takes the keyboard (1024 × 645, Help off), and the first wallpaper tile (ui-top11’s pass 2: 4 px of each cut before)', async () => {
+  const { app } = await launchApp();
+  const win = await operatorPage(app);
+  await operatorReady(win);
+  await sizeOperatorWindow(app, win, CI_WINDOW);
+  const note = win.locator('[data-left-column] [data-testid="playlist-tree"][aria-label="No playlists yet"]');
+  await expect(note).toBeVisible();
+  // It scrolls at this size, so it is a Tab stop (ui/scrolls.ts).
+  await expect(note).toHaveAttribute('tabindex', '0');
+  const onNote = await ringCut(note);
+  expect(onNote.focused, 'the note has the keyboard').toBe(true);
+  expect(onNote.ring, 'its ring is drawn').toBe(true);
+  expect(onNote.worst, 'px of its ring cut by what holds it').toBeLessThanOrEqual(0.5);
+  // A wallpaper: its tile, the first row's, at the list's top edge.
+  const picture = await makeTestImage(
+    win,
+    join(mkdtempSync(join(tmpdir(), 'drashti-rings-')), 'Placeholder backdrop.png'),
+    { width: 320, height: 180, color: '#1d4e89' },
+  );
+  await importAndGetIds(win, [picture]);
+  await win.evaluate(async () => {
+    const d = (globalThis as PageGlobals).drashti;
+    const media = await d.library.listMedia();
+    const walls = await d.wallpapers.add(
+      [media.find((m) => m.name.startsWith('Placeholder backdrop'))?.id ?? ''],
+      null,
+    );
+    if (!walls.ok) throw new Error(walls.message);
+  });
+  const tile = win.locator('[data-left-column]').getByTestId('wallpaper-tile');
+  await expect(tile).toHaveCount(1);
+  const onTile = await ringCut(tile);
+  expect(onTile.focused, 'the tile has the keyboard').toBe(true);
+  expect(onTile.ring, 'its ring is drawn').toBe(true);
+  expect(onTile.worst, 'px of its ring cut by what holds it').toBeLessThanOrEqual(0.5);
+  await app.close();
+});

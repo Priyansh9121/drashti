@@ -99,3 +99,80 @@ describe("Back's and Next's words in the middle of their buttons", () => {
     expect(has(key, 'w-5')).toBe(true);
   });
 });
+
+/*
+ * Oops's words centred too (alpha.27, the owner's "i still see a lot of UI mis-center in the app", 9 Dec; ui-live11's
+ * audit: its see-through F9 kept its room after the words, "Oops" 15 px left of its middle). As Back's and Next's: the
+ * key in a fixed room, no margin before it but the button's gap, and the same room again before the icon.
+ */
+describe("Oops's words in the middle of its button", () => {
+  it("gives the key's room back at the start, so its icon and word are centred", () => {
+    const { own, key } = button(markup(), 'show-oops');
+    const start = size(own, '', 'pl');
+    const end = size(own, '', 'pr');
+    const gap = size(own, '', 'gap');
+    const keyWidth = size(key, '', 'w');
+    expect(
+      [start, end, gap, keyWidth].every((n) => n !== null),
+      `${own} / ${key}`,
+    ).toBe(true);
+    expect(
+      key.split(/\s+/u).some((n) => /(^|:)m[lrx]?-/u.test(n)),
+      key,
+    ).toBe(false);
+    expect(start).toBe((end ?? 0) + (gap ?? 0) + (keyWidth ?? 0));
+  });
+});
+
+/*
+ * The row in line with LIVE's picture (alpha.27, the owner's review of 8 Dec, item 2: "align both buttons/next-preview/
+ * Oops with the LIVE preview"). The row was Back, Next, then the next picture (1fr, 1fr, auto): the pair's middle sat
+ * the picture's 56 px and a gap, halved, left of LIVE's middle (32 px). Now Back, the next picture, Next in even tracks
+ * (1fr, auto, 1fr), so Back starts at the picture's left edge, Next ends at its right, the next picture is the middle,
+ * and the buttons keep the widths they had. Oops starts its line under Back. LIVE's picture and both lines have the
+ * same side padding (px-3), so their edges meet (the e2e specs measure them: look-depth, video-cue-still).
+ */
+describe("Back, the next picture and Next in line with LIVE's picture", () => {
+  /** The opening tag of the element whose test id this is, and where it is in the markup. */
+  const at = (html: string, testId: string): number => {
+    const i = html.indexOf(`data-testid="${testId}"`);
+    if (i < 0) throw new Error(`Not drawn: ${testId}`);
+    return i;
+  };
+  const rowOf = (html: string): string => {
+    const start = html.lastIndexOf('<div', at(html, 'show-back'));
+    return /^<div[^>]*>/u.exec(html.slice(start))?.[0] ?? '';
+  };
+
+  it('is Back, the next picture, Next, in even tracks either side of the picture (Pro, Simple and practice alike)', () => {
+    for (const html of [markup(), markup(false)]) {
+      const row = classOf(rowOf(html));
+      expect(has(row, 'grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)]'), row).toBe(true);
+      expect(has(row, 'px-3'), row).toBe(true);
+      expect(at(html, 'show-back')).toBeLessThan(at(html, 'next-up'));
+      expect(at(html, 'next-up')).toBeLessThan(at(html, 'show-next'));
+      // All three in the one row: the next picture is the row's own child, between the buttons.
+      const rowStart = html.indexOf(rowOf(html));
+      const rowEnd = html.includes('show-oops') ? at(html, 'show-oops') : html.length;
+      for (const id of ['show-back', 'next-up', 'show-next'])
+        expect(at(html, id) > rowStart && at(html, id) < rowEnd, id).toBe(true);
+    }
+  });
+
+  it("keeps the next picture's size and its words for screen readers", () => {
+    const html = markup();
+    const tag = /<span[^>]*data-testid="next-up"[^>]*>/u.exec(html)?.[0] ?? '';
+    const own = classOf(tag);
+    expect(has(own, 'w-14') && has(own, 'aspect-video') && has(own, 'shrink-0'), own).toBe(true);
+    expect(tag).toMatch(/role="img"/u);
+    expect(tag).toMatch(/aria-label="Next up: [^"]+"/u);
+  });
+
+  it("Oops's line starts at the same edge (px-3), Oops its first", () => {
+    const html = markup();
+    const start = html.lastIndexOf('<div', at(html, 'show-oops'));
+    const line = classOf(/^<div[^>]*>/u.exec(html.slice(start))?.[0] ?? '');
+    expect(has(line, 'px-3'), line).toBe(true);
+    expect(html.indexOf('<button', start)).toBe(html.lastIndexOf('<button', at(html, 'show-oops')));
+  });
+});

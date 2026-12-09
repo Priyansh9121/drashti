@@ -179,9 +179,7 @@ function DropNewForm({ asking }: { asking: Asking }) {
       size="sm"
       footer={
         <>
-          <Button variant="ghost" onClick={close}>
-            Cancel
-          </Button>
+          <Button onClick={close}>Cancel</Button>
           <Button variant="primary" type="submit" form={formId} disabled={named === '' || making}>
             Create
           </Button>

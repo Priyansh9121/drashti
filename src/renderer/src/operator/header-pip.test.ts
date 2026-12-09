@@ -4,7 +4,7 @@ import { MAY_SHOW_ICON_ALONE, WORDS_FROM } from './top-bar';
 /*
  * Picture in Picture in the top bar (alpha.27, the owner's review of 8 Dec, item 9: "add Picture in Picture to the TOP
  * header near Screens/Stream/Phones"), where Ready? was (item 10 took it to the Tools menu): it opens the Picture in
- * Picture window, as Tools › Picture in Picture… and its section's button do, and never picks a source itself.
+ * Picture panel beside LIVE (alpha.27, pipux10), as Tools › Picture in Picture… does, and never picks a source itself.
  */
 
 // Header.tsx's own text (the header draws only in a window: its states read the page). Vite hands it over.
@@ -14,7 +14,7 @@ const source =
   )[0] ?? '';
 
 describe('Picture in Picture in the top bar', () => {
-  it('sits after Stream and Phones, before Screens: opens the Picture in Picture window, its words for screen readers only where narrow', () => {
+  it('sits after Stream and Phones, before Screens: opens the Picture in Picture panel, its words for screen readers only where narrow', () => {
     const at = [
       'data-testid="open-stream"',
       'data-testid="open-network"',
@@ -28,7 +28,7 @@ describe('Picture in Picture in the top bar', () => {
     expect([...at].sort((a, b) => a - b)).toEqual(at);
     const pip = source.slice(source.lastIndexOf('<Button', at[2]), source.indexOf('</Button>', at[2]));
     expect(pip).toMatch(/icon=\{PictureInPicture2\}/u);
-    expect(pip).toMatch(/onClick=\{openPipDialog\}/u);
+    expect(pip).toMatch(/onClick=\{\(\) => \{\s*openPip\(\);\s*\}\}/u);
     expect(pip).toMatch(/className=\{iconClass\('pip', crowded\)\}/u);
     expect(pip).toMatch(/<Words button="pip" crowded=\{crowded\}>\s*Picture in Picture\s*<\/Words>/u);
     expect(source).not.toContain('open-ready');

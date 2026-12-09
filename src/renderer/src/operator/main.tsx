@@ -13,6 +13,7 @@ import { reportRenderError } from '../ui/render-errors';
 import { reportFitFailuresTo } from '../render/shrink-to-fit';
 import { installFitFailureTestIfAsked } from '../render/fit-failure-test';
 import { installUndoLineTestIfAsked } from '../library/undo-line-test';
+import { installPutBackTestIfAsked } from './put-back-offer-test';
 import { installRowPathTestIfAsked } from '../playlists/row-path-test';
 import { holdClock } from '../render/clock';
 import { OPERATOR_TRACKS, startMotionProbeIfAsked } from '../render/motion-probe';
@@ -48,6 +49,7 @@ reportFitFailuresTo((error) => {
 installFitFailureTestIfAsked();
 // Tests only (a test switch's, never an installed Drashti's): the Undo line's minute moved on by the test.
 installUndoLineTestIfAsked();
+installPutBackTestIfAsked();
 // Tests only (a test switch's, never an installed Drashti's): slide rows drawn as today's or alpha.25's, to time both.
 installRowPathTestIfAsked();
 createRoot(root, {

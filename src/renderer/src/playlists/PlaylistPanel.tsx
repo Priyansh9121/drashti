@@ -171,7 +171,8 @@ function PlaylistTree({ platform, simple }: { platform: string; simple: boolean 
   const many = markedNodes.length > 1;
   const [menu, setMenu] = useState<{ at: MenuPlace; node: PlaylistNode } | null>(null);
   const [dropOn, setDropOn] = useState<string | null>(null);
-  // Its ?'s room held while Help is off (alpha.24, middlehelp): Help coming or going never moves New.
+  // Its ?'s room held while Help is off (alpha.24, middlehelp): Help coming or going never moves New. Before New since
+  // alpha.27 (ui-top11), so the held room is never a gap at the column's edge.
   const help = useWhatIsThis('playlists', { keepRoom: true });
   // The empty list's words scroll in a short window (1024 × 645): the keyboard can scroll them then (ui/scrolls.ts).
   const [emptyBox, emptyScrolls] = useScrolls();
@@ -234,8 +235,13 @@ function PlaylistTree({ platform, simple }: { platform: string; simple: boolean 
 
   return (
     <>
-      <div className="flex h-11 shrink-0 items-center gap-1 px-3" data-strip="">
+      {/* On the left column's lines (alpha.27, ui-top11): its heading's icon 16 px in, under the Library and Sabha flow
+          pills' icons; New ending 8 px in, where the pills, the rows and the wallpapers' tiles end. */}
+      <div className="flex h-11 shrink-0 items-center gap-1 pr-2 pl-3" data-strip="">
         <ViewTabs simple={simple} />
+        {/* Its ? before New (alpha.27, ui-top11, the lead's call C): its room, held while Help is off, lies in the
+            heading's own free space, so New ends on the column's edge with Help off as on. */}
+        {help.button}
         {/* + New (Session 26a: words, not just an icon): a playlist, a folder, or a smart playlist
             following a folder on the computer (Session 26c), each with a line saying what it is (Session 56);
             Repeat Slides (Session 26d) is Pro Mode's. */}
@@ -275,7 +281,6 @@ function PlaylistTree({ platform, simple }: { platform: string; simple: boolean 
         >
           New
         </MenuButton>
-        {help.button}
       </div>
       <TabPanel group="playlist-view" id="playlists" className="flex min-h-0 flex-1 flex-col">
         {/* A read that failed is said, with Try again (Session 39): what was read before stays below. */}
@@ -288,7 +293,9 @@ function PlaylistTree({ platform, simple }: { platform: string; simple: boolean 
             role="group"
             aria-label="No playlists yet"
             tabIndex={emptyScrolls ? 0 : undefined}
-            className="min-h-0 flex-1 overflow-y-auto px-2 pb-2"
+            // Its focus ring inside its own edge (alpha.27, ui-top11's pass 2): the window's ring 2 px out lost 4 px
+            // to the column round it where the note scrolls (1024 × 645, Help off), as the Wallpapers' does.
+            className="min-h-0 flex-1 overflow-y-auto px-2 pb-2 focus-visible:-outline-offset-2"
             // The library's rows dropped here with no playlist open: a new playlist or folder (Session 60, x36).
             onDragOver={libraryRowsOver}
             onDrop={libraryRowsDropped}
@@ -467,11 +474,16 @@ function PlaylistTree({ platform, simple }: { platform: string; simple: boolean 
                     // as wide a name): the 28 px room and the row's 1 px border fill its min-h-8, so it has no
                     // padding of its own, and a wrapped room keeps a gap-y-0.5 from the name. Every other row
                     // keeps its end padding and its one line (the owner, 2 Dec 2026: Repeat rows only; a day
-                    // playlist's name may end in "…", QA23-STAGE8-5).
+                    // playlist's name may end in "…", QA23-STAGE8-5). That padding is exactly the buttons' room
+                    // since alpha.27 (ui-top11's pass 2, the lead's D2): Rename, Delete and ⋯ are 28 px each from
+                    // 4 px in, so they reach 88 px (pr-22) from the row's end; 96 before (pr-24), whose spare 8 px
+                    // left Simple Mode's "Sabha, 9 Dec 2026" ending in "…" 6 px short at every size.
                     node.kind === 'repeat'
                       ? 'flex min-h-8 min-w-0 flex-wrap items-center gap-x-1.5 gap-y-0.5 py-0 pr-2 text-sm'
                       : 'flex min-h-8 min-w-0 items-center gap-1.5 py-1 text-sm',
-                    node.kind !== 'repeat' && 'pr-24',
+                    // Not chosen, only the mouse's ⋯ shows at its end (the owner's 9 Dec answer, "Yes, show only
+                    // ⋯": at 1024 × 645 every name was cut to two or three letters), so only its room is kept.
+                    node.kind !== 'repeat' && (selectedNodeId === node.id ? ROW_END_ROOM : MORE_ROOM),
                   )}
                 >
                   <span aria-hidden="true" className="flex w-4 shrink-0 justify-center text-muted">
@@ -522,11 +534,13 @@ function PlaylistTree({ platform, simple }: { platform: string; simple: boolean 
                 </button>
                 {/* Repeat Slides: Start, or Stop while it goes round, always shown (Session 26d). */}
                 {node.kind === 'repeat' && <RepeatRowButton playlistId={node.id} name={node.name} />}
-                {/* Delete, as the Delete key does on the row: shown on the chosen row (a Tab stop) and
-                    under the mouse (Session 26a). */}
+                {/* Rename, and Delete as the Delete key does on the row: shown on the chosen row (Tab stops), and
+                    under the mouse there only since alpha.27 (the owner's 9 Dec answer, "Yes, show only ⋯"; Session
+                    26a's rows showed them under the mouse on every row). Both are in the ⋯ menu too. */}
                 <RowRename
                   label={`Rename ${node.isFolder ? 'folder' : 'playlist'} “${node.name}”`}
                   chosen={selectedNodeId === node.id}
+                  underMouse={false}
                   className={cx('absolute right-[3.75rem]', node.kind === 'repeat' && 'bottom-0.5')}
                   onRename={() => {
                     selectNode(node.id);
@@ -536,6 +550,7 @@ function PlaylistTree({ platform, simple }: { platform: string; simple: boolean 
                 <RowDelete
                   label={`Delete ${node.isFolder ? 'folder' : 'playlist'} “${node.name}”`}
                   chosen={selectedNodeId === node.id}
+                  underMouse={false}
                   className={cx('absolute right-8', node.kind === 'repeat' && 'bottom-0.5')}
                   onDelete={() => {
                     selectNode(node.id);
@@ -603,6 +618,19 @@ function PlaylistTree({ platform, simple }: { platform: string; simple: boolean 
  */
 const REPEAT_ROW_END = 'h-7 w-[7.125rem] shrink-0';
 
+/**
+ * Every other row's end padding: the room Rename (from 3.75rem), Delete (from 2rem) and the mouse's ⋯ (from 0.25rem)
+ * take at its end, each a small IconButton (28 px), so they reach 5.5rem: pr-22 (alpha.27, ui-top11's pass 2, the
+ * lead's D2; pr-24 before, 8 px more than they need).
+ */
+export const ROW_END_ROOM = 'pr-22';
+
+/**
+ * A row not chosen keeps only the mouse's ⋯'s room (from 0.25rem, 28 px: 2rem), as Rename and Delete show on the
+ * chosen row only (alpha.27, the owner's 9 Dec answer, "Yes, show only ⋯"; they are in the ⋯ menu too).
+ */
+export const MORE_ROOM = 'pr-8';
+
 /** A Repeat Slides playlist's Start, or its Stop while it goes round (Session 26d). */
 function RepeatRowButton({ playlistId, name }: { playlistId: string; name: string }) {
   const going = useEngine((s) => s.state?.repeat?.playlistId === playlistId);
@@ -664,7 +692,7 @@ function TemplateList() {
   const [menu, setMenu] = useState<{ at: MenuPlace; node: PlaylistNode } | null>(null);
   return (
     <>
-      <div className="flex h-11 shrink-0 items-center gap-1 px-3" data-strip="">
+      <div className="flex h-11 shrink-0 items-center gap-1 pr-2 pl-3" data-strip="">
         <ViewTabs simple={false} />
       </div>
       <TabPanel group="playlist-view" id="templates" className="min-h-0 flex-1 overflow-y-auto px-2 pb-2">

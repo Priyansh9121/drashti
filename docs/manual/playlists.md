@@ -25,7 +25,11 @@ Files dropped onto the window or the Library sheet go into the playlist already 
 
 Click **View**, the small icon beside the open playlist's name, and choose **List**, **Thumbnail grid** or **Large preview cards**. In the grid and cards, the same menu also sets **Preview size**: **Small**, **Medium**, **Large** or **Extra large**. The icon shows the view in use; point at it to see its name. Each playlist remembers its view, including when switching directly between playlists. Folder playlists keep the choice while moving into a subfolder and back.
 
+![View beside the open playlist's name, its menu open: the three views and the preview sizes](../screenshots/playlist-view-menu.png)
+
 Changing the view keeps the running order and what is on the screens. A click still puts a row up; drag to move it, and use **Undo** to put the order back. The chosen presentation in the Library has these view choices too.
+
+![The open playlist as a thumbnail grid](../screenshots/playlist-view-grid.png)
 
 ## The open playlist
 
@@ -66,6 +70,8 @@ In Pro Mode, the open playlist’s **⋯** has **Shuffle** and **Repeat all**, b
 6. Press **Cmd+Z** (Ctrl+Z) to undo the last change.
 
 **Add a video…** adds to the playlist open now, after the chosen item, else at the end. A smart playlist takes the video as a row of its own: it is not copied into the folder it follows. Repeat Slides and templates have no **Add a video…**.
+
+![Add a video…: a video from the Library ticked, beside Import a new video file…](../screenshots/add-video-dialog.png)
 
 A video taken out of the Library this way is only Drashti’s own copy: your file stays where it is, and one **Undo** brings back the row and the video. A video used anywhere else stays in the Library, and the Undo bar says where.
 
@@ -151,7 +157,7 @@ An audio row has the same **Trim** entry, with **Save trimmed audio**. It makes 
 3. Use **Next**, **Back** and the keys as in a sabha.
 4. Press **Stop practising** when done.
 
-Picture in Picture and Lower Thirds work the hall's screens, so they stay off while you practise. **Picture in Picture** (in the top bar or along the bottom) still opens its window to choose what goes in the box and see its preview, but the buttons that put up, place, swap or take off the box are off, with a line saying to end practice first. **Lower Thirds** opens nothing and says the same, and a Lower Thirds studio already open closes as practice begins.
+Picture in Picture and Lower Thirds work the hall's screens, so they stay off while you practise. **Picture in Picture** (in the top bar or along the bottom) opens Picture in Picture… instead of its panel, to choose what goes in the box and see its preview, but the buttons that put up, place, swap or take off the box are off, with a line saying to end practice first. **Lower Thirds** opens nothing and says the same. A Lower Thirds studio already open closes as practice begins (asking first when it has changes not saved), and so do the **Messages** and **Timers** windows, which work the hall's screens too: messages stay up and timers keep running, as when you close them yourself.
 
 ![The practice show: placeholder slides on this screen only, with its banner](../screenshots/practice-show.png)
 
@@ -202,7 +208,11 @@ A picture that says **Convert picture**, such as HEIC, needs converting in **Med
 2. Press **Choose PDF…** and pick the running order.
 3. **Read list** shows each item as "1 · Program · Details · Duration · Presenter", the total at the bottom; **PDF page** shows the page, with **Zoom in** and **Zoom out**.
 4. Click a row, or press **Next**, to mark where the sabha is. **Back** goes one item back.
-5. **Replace…** beside its name chooses another PDF; **Remove** takes Drashti's copy away, asking first.
+5. In Pro Mode, change the list, never the PDF: a row's pencil edits it, its **+** adds an item below it and its trash removes it (in a narrow column, its **⋯** has them); a right-click on it has **Add item above…** too.
+6. **Add item** under the list adds one at the end. On a row, **F2** edits it and **Delete** or **Backspace** removes it. **Undo** takes back each change.
+7. **Replace…** beside its name chooses another PDF; **Remove** takes Drashti's copy away, asking first.
+
+Changes to the list are kept with the PDF across restarts and show on a paired phone at once. **Now** stays on its item: when the item that is Now is removed, Now goes to the one before it (the first item removed, Now is not started and **Next up** is the new first item). The PDF and its page stay as they are, and **Replace…** reads the new PDF afresh, without the changes.
 
 In Pro Mode, drop a PDF on Sabha flow to use it as the running order; with one already loaded, confirm **Replace the running order?** or Cancel to keep it, and when several PDFs are dropped only the first is used. A drop with no PDF in it is imported as anywhere else on the window. Files dropped with a PDF are left out, and Sabha flow says so. In Simple Mode, files dropped on Sabha flow go into the playlist.
 
@@ -210,4 +220,6 @@ In the operator window, drag the PDF page with the mouse to move it both ways, o
 
 A scanned PDF, or one whose letters come out wrong, says so and shows only its page.
 
-![The operator window as it was before Sabha flow came: its left column with Library at the top](../screenshots/operator-1280x720.png)
+![The Sabha flow’s read list, Now on item 2, with item 3’s right-click menu: Edit…, Add item above…, Add item below…, Remove](../screenshots/sabha-flow-menu.png)
+
+![Editing a Sabha flow item: its No. and the PDF’s own columns, only Drashti’s list changing](../screenshots/sabha-flow-item.png)

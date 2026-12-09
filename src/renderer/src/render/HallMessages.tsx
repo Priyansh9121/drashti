@@ -28,6 +28,8 @@ import { engineNow, onClockJump } from './clock';
 import { fontFamilyFor } from './fonts';
 import { textLang } from './lang';
 import { TimerText } from './TimerText';
+import { useHeightOf } from './height-of';
+import { bandSidePx } from './title-safe';
 
 /*
  * The hall's messages with a look of their own (Session 55, Part 15, shared/message-look.ts): each where its look puts
@@ -215,7 +217,7 @@ function MessageView({
           background: withOpacity(look.behindColor, look.behindOpacity),
           padding:
             behind === 'band'
-              ? `${String(size * 0.5)}px ${String(size)}px`
+              ? `${String(size * 0.5)}px ${String(bandSidePx(canvas, size))}px`
               : `${String(size * 0.3)}px ${String(size * 0.6)}px`,
           ...(behind === 'box' ? { borderRadius: size * 0.2 } : {}),
         }),
@@ -259,15 +261,43 @@ interface Shown {
   off: number | null;
 }
 
-/** Messages in one place go one above another: from the edge inwards at the top and bottom, a column in the middle. */
-const groupKey = (look: MessageLook): string =>
+/**
+ * Messages in one place go one above another: from the edge inwards at the top and bottom, a column in the middle.
+ * A band runs the whole width whatever its words' column, so the bands in one row are one place (alpha.27,
+ * ui-output12: a left band and a centre band along the bottom were drawn one over the other).
+ */
+export const messageGroupKey = (look: Pick<MessageLook, 'place' | 'behind'>): string =>
   isDragged(look.place)
     ? `dragged:${String(look.place.x)},${String(look.place.y)}`
-    : `${look.place.row}-${look.place.column}-${look.behind === 'band' ? 'band' : 'box'}`;
+    : look.behind === 'band'
+      ? `${look.place.row}-band`
+      : `${look.place.row}-${look.place.column}-box`;
 
 /**
- * Every message with a look of its own, up or going out, in its place. `lift`: canvas pixels kept clear at the bottom
- * (the standard messages' band).
+ * Where a group of messages goes: as its look says (shared/message-look.ts messageBoxStyle), past what the screen
+ * keeps clear at the bottom (`lift`) and the top (`drop`): the standard messages' band, as tall as it is drawn. A box
+ * (or words with nothing behind) in the top or bottom row also stays clear of that row's bands, as it does of the
+ * standard band (alpha.27, ui-output12: they were drawn over the band).
+ */
+export function messageGroupStyle(
+  look: Pick<MessageLook, 'place' | 'behind'>,
+  canvas: Size,
+  clear: { lift: number; drop: number; bands: { top: number; bottom: number } },
+): Record<string, string | number> {
+  const band = look.behind === 'band';
+  const row = isDragged(look.place) ? null : look.place.row;
+  const lift = clear.lift + (row === 'bottom' && !band ? clear.bands.bottom : 0);
+  const style = messageBoxStyle(look, canvas, lift);
+  if (row === 'top') {
+    const drop = clear.drop + (band ? 0 : clear.bands.top);
+    if (drop > 0) return { ...style, top: Number(style['top'] ?? 0) + drop };
+  }
+  return style;
+}
+
+/**
+ * Every message with a look of its own, up or going out, in its place. `lift` and `drop`: canvas pixels kept clear at
+ * the bottom and the top (the standard messages' band, along the bottom, or along the top over a lower third).
  */
 export function HallMessages({
   messages,
@@ -276,6 +306,7 @@ export function HallMessages({
   calendar = null,
   canvas,
   lift = 0,
+  drop = 0,
 }: {
   messages: readonly MessageItem[];
   /** The engine's messagesOff: the ones just taken off, whose outs play from then. */
@@ -284,20 +315,28 @@ export function HallMessages({
   calendar?: CalendarDay | null;
   canvas: Size;
   lift?: number;
+  drop?: number;
 }) {
+  const root = useRef<HTMLDivElement>(null);
   const shown: Shown[] = [];
   for (const m of messages) if (m.look) shown.push({ message: m, look: m.look, off: null });
   for (const o of leaving ?? [])
     if (o.message.look && !messages.some((m) => m.id === o.message.id))
       shown.push({ message: o.message, look: o.message.look, off: o.at });
-  if (shown.length === 0) return null;
   const groups = new Map<string, Shown[]>();
   for (const s of shown) {
-    const key = groupKey(s.look);
+    const key = messageGroupKey(s.look);
     groups.set(key, [...(groups.get(key) ?? []), s]);
   }
+  // The bands along the top and the bottom as drawn, which the boxes in their rows keep clear of.
+  const drawn = [...groups.keys()].join('|');
+  const bands = {
+    top: useHeightOf(root, '[data-message-group="top-band"]', drawn),
+    bottom: useHeightOf(root, '[data-message-group="bottom-band"]', drawn),
+  };
+  if (shown.length === 0) return null;
   return (
-    <div data-messages-canvas="" style={{ position: 'absolute', inset: 0, pointerEvents: 'none' }}>
+    <div ref={root} data-messages-canvas="" style={{ position: 'absolute', inset: 0, pointerEvents: 'none' }}>
       {[...groups.entries()].map(([key, group]) => {
         const first = group[0];
         if (!first) return null;
@@ -308,7 +347,7 @@ export function HallMessages({
             key={key}
             data-message-group={key}
             style={{
-              ...messageBoxStyle(first.look, canvas, lift),
+              ...messageGroupStyle(first.look, canvas, { lift, drop, bands }),
               display: 'flex',
               flexDirection: bottom ? 'column-reverse' : 'column',
               alignItems:

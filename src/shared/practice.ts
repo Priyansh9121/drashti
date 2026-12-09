@@ -110,6 +110,7 @@ export type PracticeAction =
   | 'clearAll'
   | 'clearSlide'
   | 'putBack'
+  | 'dropPutBack'
   | 'toggleBlackout'
   | 'toggleWallpaper'
   | { goTo: number };
@@ -143,6 +144,9 @@ export function practiceStep(p: Practice, action: PracticeAction, count = LINES.
       const at = p.clearedCovers ?? coversOf(p);
       return { ...show(p.cleared), ...coversPutBack(at, at, coversOf(p), true) };
     }
+    // Its offer over, 10 s after Clear all, as a show's (alpha.27, item 7): Clear all is back; nothing comes back.
+    case 'dropPutBack':
+      return p.cleared === null ? p : next({ cleared: null, clearedCovers: null });
     // One cover at a time, as in a show (Session 57, one-at-a-time.ts): the one put on takes the other off.
     case 'toggleBlackout':
       return next(p.blackout ? { blackout: false } : { blackout: true, wallpaper: false });

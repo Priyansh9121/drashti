@@ -1,4 +1,5 @@
 import {
+  CHAT_DELETE_RATE,
   CHAT_DEVICE_KINDS,
   CHAT_NAME_RATE,
   CHAT_OPERATOR_ID,
@@ -14,6 +15,7 @@ import {
   type ChatMessage,
   type ChatPhoneView,
   type ChatState,
+  chatMessageIdSchema,
   chatNameInputSchema,
   chatNameKey,
   chatNameSchema,
@@ -24,13 +26,16 @@ import {
 import type { DeviceKind } from '../../shared/network';
 import { parsePlain } from '../../shared/plain-parse';
 import { RateLimiter } from '../network/limits';
+import type { ChatKeep } from './chat-logs';
 import type { ChatDevice, ChatStore } from './chat-store';
 
 /*
  * The chat's rules in Main (alpha.23, QA23-CHAT-1, shared/chat.ts), the same for every way in (a phone's request,
  * the operator window's): who is in it, the sizes and rates (refused in plain words here, whatever a page does), the
- * names, Clear chat, a person removed, and the day's change. What changed goes to the phones in the chat (the
- * network's feed) and to the operator window. The log hears only what happened, never a word of a message or a name.
+ * names, a message deleted for everyone (alpha.27: the operator any, a person their own), Clear chat, a person
+ * removed, and the day's change. What changed goes to the phones in the chat (the network's feed) and to the operator
+ * window, and every message, deletion and Clear chat to the day's chat log (chat-logs.ts, alpha.27: the owner's "save
+ * the logs"). Drashti's own log hears only what happened, never a word of a message or a name.
  */
 
 /** A paired device as the network knows it, enough to say whether it is in the chat. */
@@ -55,6 +60,8 @@ export interface ChatServiceDeps {
   /** The chat-only phones changed (one removed, a new day): the network's list of devices is sent again. */
   devicesChanged(): void;
   log(level: 'info' | 'warn', message: string): void;
+  /** The chat logs (alpha.27): every message, deletion and Clear chat, as it happens. Left out: none kept (tests). */
+  keep?: ChatKeep;
 }
 
 const refuse = (status: number, message: string): ChatRefusal => ({ ok: false, status, message });
@@ -70,6 +77,7 @@ export class ChatService {
   private readonly allPhones: RateLimiter;
   private readonly names: RateLimiter;
   private readonly reads: RateLimiter;
+  private readonly deletions: RateLimiter;
 
   constructor(private readonly deps: ChatServiceDeps) {
     const now = () => deps.now();
@@ -77,6 +85,7 @@ export class ChatService {
     this.allPhones = new RateLimiter(CHAT_RATE_ALL.perSecond, CHAT_RATE_ALL.burst, now);
     this.names = new RateLimiter(CHAT_NAME_RATE.perSecond, CHAT_NAME_RATE.burst, now);
     this.reads = new RateLimiter(CHAT_READ_RATE.perSecond, CHAT_READ_RATE.burst, now);
+    this.deletions = new RateLimiter(CHAT_DELETE_RATE.perSecond, CHAT_DELETE_RATE.burst, now);
   }
 
   /** In the chat: an individually paired Remote, or a chat phone. */
@@ -109,6 +118,7 @@ export class ChatService {
       messages: at < 0 ? state.messages : state.messages.slice(at + 1),
       you: { id, name: this.deps.store.person(id)?.name ?? null },
       since: at < 0 ? null : (after ?? null),
+      deleted: this.deps.store.deletedIds(),
     };
   }
 
@@ -176,15 +186,64 @@ export class ChatService {
 
   private post(from: { id: string; name: string }, text: string): ChatMessage {
     const message = this.deps.store.add(from, text);
+    this.deps.keep?.message(message);
     this.deps.toPhones({ kind: 'message', message });
     this.deps.changed();
     return message;
   }
 
-  /** The operator's Clear chat: the messages go, on every phone too; the people and their pairings stay. */
+  /**
+   * A phone's own message deleted for everyone (alpha.27): only its own (by who sent it), a few at once, then one every
+   * 2 seconds. Gone from every phone and the operator window; kept in the day's chat log, with who deleted it and when.
+   */
+  deleteOwn(device: ChatDeviceLike, raw: unknown): { ok: true } | ChatRefusal {
+    if (!this.inChat(device)) return refuse(403, CHAT_REFUSAL.notIn);
+    this.tick();
+    const id = chatMessageIdSchema.safeParse(
+      typeof raw === 'object' && raw !== null ? (raw as { id?: unknown }).id : undefined,
+    );
+    if (!id.success) return refuse(404, CHAT_REFUSAL.noMessage);
+    const message = this.deps.store.message(id.data);
+    if (!message) return refuse(404, CHAT_REFUSAL.noMessage);
+    if (message.from.id !== device.id) return refuse(403, CHAT_REFUSAL.notYours);
+    if (!this.deletions.take(device.id)) return refuse(429, CHAT_REFUSAL.deleteTooFast);
+    // Who deleted it as the chat knows them now (a changed name), else as the message has them.
+    const by = this.deps.store.person(device.id) ?? message.from;
+    this.remove(message.id, by, 'Chat: a person deleted their message');
+    return { ok: true };
+  }
+
+  /** The operator deletes any message for everyone (alpha.27), from the window's Chat section. */
+  deleteAsOperator(raw: unknown): { ok: true } | { ok: false; message: string } {
+    this.tick();
+    const id = chatMessageIdSchema.safeParse(raw);
+    if (!id.success || !this.deps.store.message(id.data))
+      return { ok: false, message: CHAT_REFUSAL.noMessage };
+    this.remove(
+      id.data,
+      { id: CHAT_OPERATOR_ID, name: CHAT_OPERATOR_NAME },
+      'Chat: the operator deleted a message',
+    );
+    return { ok: true };
+  }
+
+  private remove(id: string, by: { id: string; name: string }, said: string): void {
+    const gone = this.deps.store.deleteMessage(id);
+    if (!gone) return;
+    this.deps.keep?.deleted(gone, by);
+    this.deps.log('info', said);
+    this.deps.toPhones({ kind: 'deleted', id });
+    this.deps.changed();
+  }
+
+  /**
+   * The operator's Clear chat: the messages go, on every phone too; the people and their pairings stay. The day's
+   * chat log keeps them, and says they were cleared.
+   */
   clear(): void {
     this.tick();
-    this.deps.store.clearMessages();
+    const count = this.deps.store.clearMessages();
+    this.deps.keep?.cleared(count);
     this.deps.log('info', 'Chat: the operator cleared the chat');
     this.deps.toPhones({ kind: 'cleared', day: this.deps.store.state().day });
     this.deps.changed();

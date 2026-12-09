@@ -383,7 +383,8 @@ const CLEARS = [
 
 /**
  * The layer bar's buttons left to right (single-letter keys on): the clears in the order of their keys, each lit one
- * with its key, each with nothing up compact, its icon alone (alpha.24: its key in its tooltip).
+ * with its key, each with nothing up dimmed, its icon and its word (alpha.27; its icon alone before; its key in its
+ * tooltip).
  */
 const proBar = (first: string, lit: string[], wallpaper: string, blackout: string): string[] => [
   first,
@@ -605,8 +606,8 @@ test('Simple Mode’s bar fits from 1008 px wide, its Slide, Background and Audi
   await chooseMenuItem(app, 'switch-mode');
   await expect(win.getByTestId('simple-mode')).toBeVisible();
   // Pro Mode's bar since Session 55 (Part 18), with Clear all, Slide, Background and Audio beside it (Session 56), the
-  // Wallpaper and Black-out, each with its key (a clear with nothing up compact, its icon alone: alpha.24); Put it
-  // back in Clear all's place after it. Next and Back are under LIVE, as in Pro Mode.
+  // Wallpaper and Black-out, each with its key (a clear with nothing up dimmed, its icon and its word: alpha.27); Put
+  // it back in Clear all's place after it. Next and Back are under LIVE, as in Pro Mode.
   const simpleBar = (clear: string, lit: readonly string[], wallpaper: string, blackout: string) => [
     clear,
     ...SIMPLE_CLEARS.map(([layer, key]) => {

@@ -156,6 +156,8 @@ export function OnAirControls({ status }: { status: StreamStatus }) {
             size="lg"
             icon={Square}
             data-testid="end-stream"
+            // While End lets the places take their last seconds (endtail27), it cannot be pressed again.
+            disabled={live.state === 'ending'}
             onClick={() => setAsking('end')}
           >
             End the stream…
@@ -179,7 +181,10 @@ export function OnAirControls({ status }: { status: StreamStatus }) {
               ? 'Starting…'
               : live.state === 'reconnecting'
                 ? 'Reconnecting…'
-                : 'Not on air'}
+                : live.state === 'ending'
+                  ? // End lets each place take what was encoded before it (endtail27): up to about 33 s.
+                    'Ending: letting each place finish its last seconds…'
+                  : 'Not on air'}
         </span>
       </div>
       {noKey && !on && (

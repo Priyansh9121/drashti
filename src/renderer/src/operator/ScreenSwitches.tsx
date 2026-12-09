@@ -90,6 +90,14 @@ export function switchLook(on: boolean): { variant: ButtonVariant; dot: string; 
  */
 export const SWITCH_STILL = 'translate-none! transform-none! transition-none! active:opacity-100!';
 
+/**
+ * Audience and Stage as tall as the group's other buttons (32 px; alpha.27, ui-top11), so the warning's box while off
+ * and the pointer's are the others' height; 28 px before. Height only: their padding, and so their widths and the top
+ * bar's word widths (top-bar.ts), stay as they were (the lead's review: no word gives way for it). Marked important, as
+ * it is the same property as the small size's own.
+ */
+export const SWITCH_SIZE = 'h-8!';
+
 function SwitchButton({ which, platform }: { which: ScreenSwitch; platform: string }) {
   const switches = useScreenSwitches((s) => s.switches);
   const known = useScreenSwitches((s) => s.known);
@@ -109,7 +117,7 @@ function SwitchButton({ which, platform }: { which: ScreenSwitch; platform: stri
         disabled={disabled}
         data-testid={`switch-${which}`}
         data-on={on ? 'true' : 'false'}
-        className={SWITCH_STILL}
+        className={cx(SWITCH_STILL, SWITCH_SIZE)}
         onClick={() => void toggleSwitch(which).then(say)}
       >
         <span aria-hidden="true" className={cx('h-1.5 w-1.5 shrink-0 rounded-full', look.dot)} />

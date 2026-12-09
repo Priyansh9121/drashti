@@ -19,6 +19,7 @@ export function KeepChangesDialog({
   lost,
   live,
   note,
+  keepLabel = 'Keep editing',
   onKeepEditing,
   onSave,
   onThrowAway,
@@ -32,6 +33,8 @@ export function KeepChangesDialog({
   live?: ReactNode;
   /** Anything else worth knowing before choosing (what saving does when not live). */
   note?: ReactNode;
+  /** Keep editing said as what keeping it open does (the Lower Thirds studio's Stop practising, review 10). */
+  keepLabel?: ReactNode;
   onKeepEditing: () => void;
   /** Save, then close. Left out: there is nothing to save from here. */
   onSave?: () => void;
@@ -56,7 +59,7 @@ export function KeepChangesDialog({
             data-autofocus={onSave && !live ? undefined : ''}
             onClick={onKeepEditing}
           >
-            Keep editing
+            {keepLabel}
           </Button>
           <Button variant="danger" onClick={onThrowAway}>
             Throw them away
