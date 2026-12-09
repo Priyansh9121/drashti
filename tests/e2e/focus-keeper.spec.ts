@@ -292,6 +292,7 @@ const TOOL_TAB_CONTROLS: Record<ExpectedLiveTool, readonly LiveTabFixtureControl
     { key: 'message-edit', selector: '[data-testid="message-row"] button:text-is("Edit")' },
   ],
   chat: [
+    { key: 'chat-open-logs', selector: '[data-testid="chat-open-logs"]' },
     { key: 'chat-clear', selector: '[data-testid="chat-clear"]', disabled: true },
     { key: 'chat-text-box', selector: '[data-testid="chat-text-box"]' },
     { key: 'chat-send', selector: '[data-testid="chat-send"]', disabled: true },
