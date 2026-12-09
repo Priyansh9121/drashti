@@ -1,6 +1,6 @@
 import { expect, it } from 'vitest';
 import type { StepTiming } from '../../../shared/deck-show';
-import { playbackPosition } from '../../../shared/media';
+import { playbackAtMs, playbackPosition } from '../../../shared/media';
 import { chooseAhead, firstClipStart, playingFrom, stepPhase } from './DeckStep';
 import { caughtUpMs } from './playback';
 
@@ -83,6 +83,23 @@ it('a slide’s first clip loaded ahead at its frame is found there by its playb
         Math.abs(at - fromMs / 1000),
         `${String(lateMs)} ms late, ${String(setUpMs)} ms of set-up`,
       ).toBeLessThanOrEqual(0.05);
+    }
+  }
+});
+
+it('a slide’s first clip loaded ahead, its step mounted before the slide’s showing (a node’s clock a moment behind the engine’s): held at its frame until the showing, then on the engine’s time, never ahead (review11 §42; a28-into-a item 11)', () => {
+  const shownAt = 1000;
+  const fromMs = 400;
+  for (const earlyMs of [1, 5, 10, 30]) {
+    const mountedAt = shownAt - earlyMs;
+    const start = firstClipStart({ deadline: 4000, warmed: true, shownAt, mountedAt, fromMs });
+    // From its frame at the showing, nothing to catch up: before, its clock ran from the mounting, earlyMs ahead.
+    expect(start, `${String(earlyMs)} ms early`).toEqual({ seek: { at: shownAt, toMs: fromMs } });
+    const clock = { startedAt: shownAt - fromMs, loop: false, ...(start.seek ? { seek: start.seek } : {}) };
+    for (const now of [mountedAt, shownAt, shownAt + 100]) {
+      expect(playbackAtMs(clock, 10_000, now), `${String(earlyMs)} ms early, at ${String(now)}`).toBe(
+        fromMs + Math.max(0, now - shownAt),
+      );
     }
   }
 });
