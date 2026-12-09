@@ -4,6 +4,7 @@ import { join } from 'node:path';
 import { type ElectronApplication, expect, type Locator, type Page, test } from '@playwright/test';
 import type { PipPlace } from '../../src/shared/engine/state';
 import { pipRect } from '../../src/renderer/src/render/pip';
+import { pipSwapMs } from '../../src/shared/pip';
 import { expectNoSeriousA11yIssues, settled } from './a11y';
 import {
   chooseMenuItem,
@@ -463,6 +464,10 @@ test('the newcomer: the bottom strip opens the panel beside LIVE on the camera; 
   await expect(p.nowLine).toHaveText(
     'Placeholder camera, swapped: it is big, the background is small · top left, Large',
   );
+  // Back once the first swap is over by the engine's clock: one pressed while a swap still runs changes nothing
+  // (Session 51, as pip.spec.ts waits).
+  const swappedAt = (await pipNow(win))?.changed?.at ?? 0;
+  await expect.poll(() => Date.now() - swappedAt).toBeGreaterThanOrEqual(pipSwapMs([]));
   await p.swap.click();
   await expect.poll(async () => (await pipNow(win))?.swapped ?? null).toBe(false);
 
@@ -516,9 +521,12 @@ test('Put this in instead: a new tile chosen while a box is up changes nothing o
   await expect(p.status).toHaveText(WORDS.waits);
   await expect(p.nowLine).toHaveText('Placeholder camera · bottom right, Medium');
   await holdStill(
-    async () =>
-      JSON.stringify((await pipNow(win))?.source ?? null) === JSON.stringify({ kind: 'input', inputId }) &&
-      (await hallBox(hall))?.source === 'input',
+    async () => {
+      const source = (await pipNow(win))?.source;
+      return (
+        source?.kind === 'input' && source.inputId === inputId && (await hallBox(hall))?.source === 'input'
+      );
+    },
     800,
     'a tile alone never changes what is on the hall',
   );
