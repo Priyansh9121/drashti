@@ -169,6 +169,10 @@ jobs:
       # job's life (the runner ends it with the job), and the screen saver never starts, so nothing starts the screen
       # lock. The lock setting itself needs the runner user's password (sysadminctl -screenLock) and stays as the image
       # has it. One line says what pmset holds. Windows skips this step; it never fails the job.
+      # alpha.27 (macawake): trial5's and trial6's part 1 still stalled from about 130 min into its tests with all of
+      # this held (WebKit's pages drew once each ~15.4 s, and every test after took 16 s or more). So the user is also
+      # counted active for the job's longest life (caffeinate -u lasts 5 s without -t), and every 10 min a note says
+      # what holds the Mac awake and how its display is, to a file the job's last step prints.
       - name: Keep the Mac awake for the whole job (reports, never fails)
         if: runner.os == 'macOS'
         continue-on-error: true
@@ -177,6 +181,19 @@ jobs:
           sudo pmset -a displaysleep 0 sleep 0 disksleep 0 || echo "keep awake: pmset not set"
           defaults -currentHost write com.apple.screensaver idleTime -int 0 || echo "keep awake: screen saver not set"
           nohup caffeinate -dims > /dev/null 2>&1 &
+          nohup caffeinate -dimsu -t 21600 > /dev/null 2>&1 &
+          nohup bash -c 'while true; do
+            {
+              echo "== keep awake at $(date -u +%Y-%m-%dT%H:%M:%SZ):$(uptime)"
+              pmset -g assertions
+              pmset -g | grep -E "^[[:space:]]*(displaysleep|disksleep|sleep)[[:space:]]"
+              ioreg -r -d 1 -c IODisplayWrangler | grep -iE "CurrentPowerState|DevicePowerState" || echo "no IODisplayWrangler"
+              system_profiler SPDisplaysDataType | grep -iE "display type|resolution|main display|online|asleep|mirror"
+              pgrep -lf "caffeinate|ScreenSaverEngine" || echo "no caffeinate or screen saver"
+            } >> "$RUNNER_TEMP/keep-awake.log" 2>&1
+            caffeinate -u -t 1
+            sleep 600
+          done' > /dev/null 2>&1 &
           sleep 1
           echo "keep awake: $(pmset -g | grep -E '^[[:space:]]*(displaysleep|disksleep|sleep)[[:space:]]' | tr -s ' \t' ' ' | paste -sd ';' -)"
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -707,6 +724,18 @@ jobs:
             test-results
           if-no-files-found: ignore
           retention-days: 7
+      # alpha.27 (macawake): the keep-awake step's notes every 10 min, and one more now, at the job's end.
+      - name: What kept the Mac awake, every 10 min (reports, never fails)
+        if: always() && runner.os == 'macOS'
+        continue-on-error: true
+        shell: bash
+        run: |
+          {
+            echo "== keep awake at the end, $(date -u +%Y-%m-%dT%H:%M:%SZ):$(uptime)"
+            pmset -g assertions
+            pgrep -lf "caffeinate|ScreenSaverEngine" || echo "no caffeinate or screen saver"
+          } >> "$RUNNER_TEMP/keep-awake.log" 2>&1
+          cat "$RUNNER_TEMP/keep-awake.log" 2>/dev/null || echo "keep awake: no notes"
 
   # Session 58: parts 2 and 3 of the end-to-end suite on macOS and Windows (and the Mac's part 4, alpha.27), beside
   # part 1 in the job above (Session 55 split the Mac in two first: from about 1 h 50 min into a job CI's Mac stalled
@@ -745,6 +774,10 @@ jobs:
       # job's life (the runner ends it with the job), and the screen saver never starts, so nothing starts the screen
       # lock. The lock setting itself needs the runner user's password (sysadminctl -screenLock) and stays as the image
       # has it. One line says what pmset holds. Windows skips this step; it never fails the job.
+      # alpha.27 (macawake): trial5's and trial6's part 1 still stalled from about 130 min into its tests with all of
+      # this held (WebKit's pages drew once each ~15.4 s, and every test after took 16 s or more). So the user is also
+      # counted active for the job's longest life (caffeinate -u lasts 5 s without -t), and every 10 min a note says
+      # what holds the Mac awake and how its display is, to a file the job's last step prints.
       - name: Keep the Mac awake for the whole job (reports, never fails)
         if: runner.os == 'macOS'
         continue-on-error: true
@@ -753,6 +786,19 @@ jobs:
           sudo pmset -a displaysleep 0 sleep 0 disksleep 0 || echo "keep awake: pmset not set"
           defaults -currentHost write com.apple.screensaver idleTime -int 0 || echo "keep awake: screen saver not set"
           nohup caffeinate -dims > /dev/null 2>&1 &
+          nohup caffeinate -dimsu -t 21600 > /dev/null 2>&1 &
+          nohup bash -c 'while true; do
+            {
+              echo "== keep awake at $(date -u +%Y-%m-%dT%H:%M:%SZ):$(uptime)"
+              pmset -g assertions
+              pmset -g | grep -E "^[[:space:]]*(displaysleep|disksleep|sleep)[[:space:]]"
+              ioreg -r -d 1 -c IODisplayWrangler | grep -iE "CurrentPowerState|DevicePowerState" || echo "no IODisplayWrangler"
+              system_profiler SPDisplaysDataType | grep -iE "display type|resolution|main display|online|asleep|mirror"
+              pgrep -lf "caffeinate|ScreenSaverEngine" || echo "no caffeinate or screen saver"
+            } >> "$RUNNER_TEMP/keep-awake.log" 2>&1
+            caffeinate -u -t 1
+            sleep 600
+          done' > /dev/null 2>&1 &
           sleep 1
           echo "keep awake: $(pmset -g | grep -E '^[[:space:]]*(displaysleep|disksleep|sleep)[[:space:]]' | tr -s ' \t' ' ' | paste -sd ';' -)"
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -854,6 +900,18 @@ jobs:
             test-results
           if-no-files-found: ignore
           retention-days: 7
+      # alpha.27 (macawake): the keep-awake step's notes every 10 min, and one more now, at the job's end.
+      - name: What kept the Mac awake, every 10 min (reports, never fails)
+        if: always() && runner.os == 'macOS'
+        continue-on-error: true
+        shell: bash
+        run: |
+          {
+            echo "== keep awake at the end, $(date -u +%Y-%m-%dT%H:%M:%SZ):$(uptime)"
+            pmset -g assertions
+            pgrep -lf "caffeinate|ScreenSaverEngine" || echo "no caffeinate or screen saver"
+          } >> "$RUNNER_TEMP/keep-awake.log" 2>&1
+          cat "$RUNNER_TEMP/keep-awake.log" 2>/dev/null || echo "keep awake: no notes"
 
   # Session 41: the same end-to-end suite in Black, on Windows. CI's computers are set light, so the two jobs
   # above run it in White (Follow the computer), as a dark computer runs it in Black. Here every Drashti a test
