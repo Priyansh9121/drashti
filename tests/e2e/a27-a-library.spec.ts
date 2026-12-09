@@ -23,8 +23,9 @@ import { CI_WINDOW, sizeOperatorWindow } from './window-size';
  * "The library is empty" is centred in the same sheet, so the lamp jumped as the tabs changed; the Books tab's "No books
  * loaded" was meant to be centred too (flex-1) but its scroller was no flex box, so it sat at the top; and a media
  * row's trash and Picture editor buttons sat 1 px below its middle, a step down from the markers button beside them;
- * and a search's "More presentations match" began 3 px left of the results' words. Each is pinned here, at the CI
- * window and the sizes the owner uses where a size can move it.
+ * a search's "More presentations match" began 3 px left of the results' words; and Import…, first in its row, had its
+ * menu (ui/Menu.tsx's MenuButton: lined up with the button's right end) kept 4 px inside the window, under neither of
+ * its edges. Each is pinned here, at the CI window and the sizes the owner uses where a size can move it.
  */
 
 const SIZES = [
@@ -230,5 +231,68 @@ test('a search’s “More presentations match” starts under the results’ wo
   expect(Math.abs(moreAt - hitAt), `“More presentations match” under the results' words`).toBeLessThanOrEqual(
     0.5,
   );
+  await app.close();
+});
+
+test('the Library’s Import… opens its menu from the button’s left edge; a menu that fits (the playlists’ New) still ends under its button', async () => {
+  const { app } = await launchApp(NO_PLACEHOLDERS);
+  const win = await operatorPage(app);
+  await operatorReady(win);
+  /** The button's edges and its open menu's, once the menu has arrived (Esc shuts it after). */
+  const opened = async (button: Locator, menuName: string) => {
+    await button.click();
+    const menu = win.getByRole('menu', { name: menuName, exact: true });
+    await expect(menu).toBeVisible();
+    await laidOut(win);
+    const [b, m] = await Promise.all([
+      button.evaluate((el) => {
+        const r = el.getBoundingClientRect();
+        return { left: r.left, right: r.right, top: r.top, bottom: r.bottom };
+      }),
+      menu.evaluate((el) => {
+        const r = el.getBoundingClientRect();
+        return { left: r.left, right: r.right, top: r.top, bottom: r.bottom };
+      }),
+    ]);
+    await win.keyboard.press('Escape');
+    await expect(menu).toHaveCount(0);
+    return { b, m };
+  };
+  // A menu's left edge 192 px before its button's right end (as before), unless that is past the window's left edge
+  // (4 px in): then at the button's left edge.
+  const ruled = (b: { left: number; right: number }) => (b.right - 192 >= 4 ? b.right - 192 : b.left);
+  let newFits = false;
+  for (const size of SIZES) {
+    await sizeOperatorWindow(app, win, size);
+    await laidOut(win);
+    // At the playlists' row's end: where it was wherever its menu fits.
+    const fits = await opened(win.getByRole('button', { name: 'New playlist or folder' }), 'New');
+    if (fits.b.right - 192 >= 4) newFits = true;
+    expect
+      .soft(
+        Math.abs(fits.m.left - ruled(fits.b)),
+        `${at(size)}: the playlists' New menu where the rule puts it`,
+      )
+      .toBeLessThanOrEqual(0.5);
+    const sheet = await openLibrary(win);
+    const left = await opened(sheet.getByRole('button', { name: 'Import…', exact: true }), 'Import');
+    expect
+      .soft(
+        left.b.right - 192,
+        `${at(size)}: Import… first in its row, its menu lined up with its end would cross`,
+      )
+      .toBeLessThan(4);
+    // F3834b247: at x 4, kept inside the window, 8 px left of the button (12 px into its row).
+    expect
+      .soft(Math.abs(left.m.left - left.b.left), `${at(size)}: Import…'s menu from the button's left edge`)
+      .toBeLessThanOrEqual(0.5);
+    expect
+      .soft(left.m.top - left.b.bottom, `${at(size)}: Import…'s menu under the button`)
+      .toBeGreaterThanOrEqual(0);
+    await sheet.getByTestId('library-close').click();
+    await expect(sheet).toHaveCount(0);
+  }
+  // At one size at least, the New menu fits, and so is unchanged.
+  expect(newFits, 'the playlists’ New menu fits at one of the sizes').toBe(true);
   await app.close();
 });
