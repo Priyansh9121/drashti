@@ -13,9 +13,9 @@ import { CI_WINDOW, sizeOperatorWindow } from './window-size';
  * app. please fix all UI issues"). In the left column: the Library and Sabha flow pills start and end where the playlist
  * rows and the wallpapers' tiles do, their icons on the Playlists and Wallpapers headings' icon line; each strip's last
  * part ends on that same right edge and is New or Import… itself, its ? (or the ?'s held room) before it (call C); each
- * strip's heading and button share a centre. In the top bar and the status bar every part shares the bar's centre. In
- * Pro (Help off and on) and Simple Mode, with a playlist and a wallpaper, at CI's 1024 × 645 and at 1280 × 720.
- * Placeholder content only.
+ * strip's heading and button share a centre. In the top bar and the status bar every part shares the bar's centre, and
+ * the calendar's held slot is after Help (call B). In Pro (Help off and on) and Simple Mode, with a playlist and a
+ * wallpaper, at CI's 1024 × 645 and at 1280 × 720. Placeholder content only.
  */
 
 const SIZES = [CI_WINDOW, { width: 1280, height: 720 }] as const;
@@ -44,6 +44,10 @@ const lines = (win: Page) =>
         ].filter(seen)
       : [];
     const footerParts = footer ? [...footer.querySelectorAll('button')].filter(seen) : [];
+    // The calendar's held slot after Help (call B), so its empty room is never a gap between Sound and Help.
+    const slot = footer?.querySelector('.status-calendar-slot')?.getBoundingClientRect();
+    const help = footer?.querySelector('[data-testid="help-toggle"]')?.getBoundingClientRect();
+    const calendarAfterHelp = slot !== undefined && help !== undefined && slot.left >= help.right;
     const name = (el: Element) =>
       el.getAttribute('data-testid') ?? el.getAttribute('aria-label') ?? el.textContent.trim().slice(0, 24);
     return {
@@ -74,6 +78,7 @@ const lines = (win: Page) =>
         border: header ? parseFloat(getComputedStyle(header).borderBottomWidth) : 0,
         parts: headerParts.map((p) => ({ name: name(p), middle: box(p)?.middle ?? 0 })),
       },
+      calendarAfterHelp,
       footer: {
         middle: box(footer)?.middle ?? 0,
         border: footer ? parseFloat(getComputedStyle(footer).borderTopWidth) : 0,
@@ -192,6 +197,7 @@ test('the left column’s pills, headings, rows, tiles and strip buttons share t
           faults.push(
             `status bar: ${part.name} centred at ${String(part.middle)}, not ${String(footerMiddle)}`,
           );
+      if (!got.calendarAfterHelp) faults.push('status bar: the calendar’s held slot is not after Help');
       expect(faults, at).toEqual([]);
     }
   }
