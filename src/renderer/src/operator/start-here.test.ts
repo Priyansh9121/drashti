@@ -14,8 +14,9 @@ describe('Start here', () => {
     const steps = html.split('data-testid="start-step"').slice(1);
     expect(steps).toHaveLength(3);
     expect(steps[2]).toContain('The screens set themselves');
+    // Like steps 1 and 2, no full stop (the lead, 9 Dec).
     expect(steps[2]).toContain(
-      'The first extra screen shows the audience picture; the next shows the stage.',
+      '>The first extra screen shows the audience picture; the next shows the stage</span>',
     );
     expect(html).not.toContain('the next the stage');
   });
