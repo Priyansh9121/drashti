@@ -62,7 +62,7 @@ import { ScreensSaidNotice } from '../screens/ScreensSaid';
  */
 
 /** Where the sound goes, with the two effective levels when its held slot needs the compact form. */
-function SoundStatus({ onOpen }: { onOpen: (() => void) | null }) {
+export function SoundStatus({ onOpen }: { onOpen: (() => void) | null }) {
   const status = useSound((s) => s.status);
   const audio = useEngine((s) => Math.round(kindLevel(s.state, 'audio') * 100));
   const video = useEngine((s) => Math.round(kindLevel(s.state, 'video') * 100));
