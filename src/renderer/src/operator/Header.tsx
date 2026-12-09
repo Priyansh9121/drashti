@@ -14,7 +14,7 @@ import { OnAirBadges } from '../stream/OnAirBadges';
 import { openStreamPanel } from '../stream/stream-store';
 import { enterSimpleMode } from './mode-store';
 import { useDoubleClickSwitch } from './mode-switch';
-import { openPipDialog } from './pip-store';
+import { openPip } from './pip-open';
 import { Tooltip } from '../ui/Tooltip';
 import { cx } from '../ui/cx';
 import { LiveStatus } from './StatusLine';
@@ -145,8 +145,8 @@ export function Header({
           <Divider />
           {/* Picture in Picture (alpha.27, the owner's review of 8 Dec, item 9: "add Picture in Picture to the TOP
               header near Screens/Stream/Phones"), where Ready? was until then (item 10: its checks are in the Tools
-              menu, Ready? Check Before the Sabha…). It opens the Picture in Picture window, as Tools › Picture in
-              Picture… and its section's button do: the source is chosen there, never here. Its tooltip names it, as
+              menu, Ready? Check Before the Sabha…). It opens Picture in Picture's panel beside LIVE (alpha.27,
+              pipux10), as Tools › Picture in Picture… does: the source is chosen there, never here. Its tooltip names it, as
               it may show its icon alone (top-bar.ts). */}
           <Tooltip
             content="Picture in Picture: something small in a corner of the screens while the main picture carries on"
@@ -155,7 +155,9 @@ export function Header({
             <Button
               variant="ghost"
               icon={PictureInPicture2}
-              onClick={openPipDialog}
+              onClick={() => {
+                openPip();
+              }}
               data-testid="open-pip"
               className={iconClass('pip', crowded)}
             >
