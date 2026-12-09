@@ -268,7 +268,7 @@ describe('giving them their jobs', () => {
    * there, so before it, a display plugged in is given its job at once when that reading could not change it: no
    * display remembered holds an identity, or every display not given a job is read already and each one given a job
    * is read already or is one never remembered (a name, none other with it, no saved screen or Not used display with
-   * it). Otherwise it waits for the reading, as before.
+   * it), and every identity remembered is on a display read now. Otherwise it waits for the reading, as before.
    */
   const fresh = display(8, 'PLACEHOLDER NEW PJ', 7680);
   const saved = (d: DisplayInfo, hardwareId: string | null = d.key.hardwareId ?? null): DisplayKey => ({
@@ -332,6 +332,22 @@ describe('giving them their jobs', () => {
     });
     t.a.checkAtOnce([saved(pjA)]);
     expect(t.given).toEqual([]);
+  });
+
+  it('waits while an identity remembered is on no display read now: one not read yet may be it, renamed (N63)', () => {
+    // pjA's own projector, giving another name now and not read yet: given at once, it would get a new screen, and
+    // the reading would then hand it back to pjA's screen, leaving that new screen behind (review11 N63).
+    const renamed = display(8, 'PLACEHOLDER PJ RENAMED', 1920);
+    const t = auto({ displays: [laptop, renamed], uses: [unused(laptop), unused(renamed)] });
+    t.a.checkAtOnce([saved(pjA)]);
+    expect(t.given).toEqual([]);
+    expect(t.said).toEqual([]);
+    // A Not used display's identity, on no display now: the same.
+    const n = auto({ displays: [laptop, renamed], uses: [unused(laptop), unused(renamed)] });
+    n.notUsed.remember(saved(pjB));
+    n.a.checkAtOnce([]);
+    expect(n.given).toEqual([]);
+    // Every identity remembered on a display read now (pjA beside it): at once, as the first case here shows.
   });
 
   it('no display remembered holds an identity (never read here): the reading changes nothing, so at once', () => {
