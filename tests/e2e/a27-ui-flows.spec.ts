@@ -456,3 +456,74 @@ test('the Sabha flow: a row’s Edit, Add item below and Remove, and a video’s
     await app.close();
   }
 });
+
+/** How many lines `text`'s words take inside `el` (the lines their glyph boxes sit on). */
+function linesOf(el: Element, text: string): number {
+  const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+  for (let n = walker.nextNode(); n; n = walker.nextNode()) {
+    const at = n.textContent?.indexOf(text) ?? -1;
+    if (at < 0) continue;
+    const range = document.createRange();
+    range.setStart(n, at);
+    range.setEnd(n, at + text.length);
+    return new Set([...range.getClientRects()].filter((r) => r.width > 0.5).map((r) => Math.round(r.top)))
+      .size;
+  }
+  return 0;
+}
+
+test('the first start: the welcome never splits Set Up Screens… over two lines; Try the keys leaves no word alone', async () => {
+  const { app } = await launchApp({ DRASHTI_TEST_NO_WIZARD: '0', DRASHTI_TEST_SEED_PLACEHOLDERS: '' });
+  try {
+    const win = await operatorPage(app);
+    const welcome = win.getByTestId('welcome');
+    await expect(welcome).toBeVisible();
+    // 1280 × 720 split it too.
+    for (const s of [...SIZES, { width: 1280, height: 720 }]) {
+      await sizeTo(app, win, s);
+      const lines = await welcome.evaluate((el, fn) => {
+        // eslint-disable-next-line @typescript-eslint/no-implied-eval -- the page's own copy of linesOf
+        const count = new Function(`return ${fn}`)() as typeof linesOf;
+        return [...el.querySelectorAll('p')].map((p) => count(p, 'Set Up Screens…'));
+      }, linesOf.toString());
+      // Said in the first words and in the note under the buttons, each on one line.
+      expect(
+        lines.filter((n) => n > 0),
+        `at ${String(s.width)}`,
+      ).toEqual([1, 1]);
+    }
+    await win.getByTestId('welcome-practice').click();
+    const intro = win.locator('section[aria-labelledby="practice-keys"] p').first();
+    await expect(intro).toHaveText('They work here as in a show. Press a slide to put it up.');
+    for (const s of SIZES) {
+      await sizeTo(app, win, s);
+      const last = await intro.evaluate((p) => {
+        const range = document.createRange();
+        range.selectNodeContents(p);
+        const rects = [...range.getClientRects()].filter((r) => r.width > 0.5);
+        const bottom = Math.max(...rects.map((r) => r.top));
+        // The last line's words, from where it starts.
+        const lastLine = rects.filter((r) => Math.abs(r.top - bottom) < 1);
+        const words = p.textContent.trim().split(/\s+/u);
+        // Measure each word's line: how many words sit on the last one.
+        let onLast = 0;
+        let from = 0;
+        const text = p.textContent;
+        for (const w of words) {
+          const at = text.indexOf(w, from);
+          from = at + w.length;
+          const r = document.createRange();
+          r.setStart(p.firstChild!, at);
+          r.setEnd(p.firstChild!, at + w.length);
+          const box = [...r.getClientRects()].find((q) => q.width > 0.5);
+          if (box && Math.abs(box.top - bottom) < 1) onLast += 1;
+        }
+        return { onLast, lines: new Set(rects.map((r) => Math.round(r.top))).size, width: lastLine.length };
+      });
+      if (last.lines > 1)
+        expect(last.onLast, `the last line's words at ${String(s.width)}`).toBeGreaterThanOrEqual(2);
+    }
+  } finally {
+    await app.close();
+  }
+});
