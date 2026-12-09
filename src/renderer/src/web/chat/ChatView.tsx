@@ -61,7 +61,8 @@ function OperatorMark() {
 
 /**
  * Under this phone's own message (alpha.27): Delete, then "Delete for everyone?", that it stays in the computer's chat
- * log, and Delete and Keep.
+ * log, and Delete and Keep. Each the phone pages' own size (docs/design.md §5, §16; phone-fit.spec.ts): 16 px words and
+ * a 44 px tap, as Change name, on a line of their own under the words, the time beside.
  */
 export function DeleteOwn({
   busy,
@@ -80,12 +81,12 @@ export function DeleteOwn({
     return (
       <Button
         variant="ghost"
-        size="sm"
+        size="lg"
         icon={Trash2}
         // Which one, for a screen reader: every own message has a Delete.
         aria-label={`Delete your message of ${when}`}
         onClick={() => setAsking(true)}
-        className="mr-auto"
+        className="mr-auto min-h-11"
         data-testid="chat-delete"
       >
         Delete
@@ -97,10 +98,11 @@ export function DeleteOwn({
       <span className="text-base text-muted" data-testid="chat-delete-kept">
         {KEPT_WORDS.deleteKept}
       </span>
-      <span className="flex flex-wrap items-center gap-1.5">
+      <span className="flex flex-wrap items-center gap-2">
         <Button
           variant="danger"
-          size="sm"
+          size="lg"
+          className="min-h-11"
           disabled={busy}
           onClick={() => {
             setAsking(false);
@@ -110,7 +112,13 @@ export function DeleteOwn({
         >
           Delete
         </Button>
-        <Button variant="ghost" size="sm" onClick={() => setAsking(false)} data-testid="chat-delete-no">
+        <Button
+          variant="ghost"
+          size="lg"
+          className="min-h-11"
+          onClick={() => setAsking(false)}
+          data-testid="chat-delete-no"
+        >
           Keep
         </Button>
       </span>
