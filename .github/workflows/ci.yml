@@ -533,6 +533,8 @@ jobs:
           REPEAT: ${{ inputs.repeat }}
           QUIET: ${{ inputs.quiet }}
           SCREENSHOTS: ${{ inputs.screenshots }}
+          # SCRATCH ONLY (s60-a27-pipgroups-black, never picked): the named specs in Black, as the app-black job runs them.
+          DRASHTI_TEST_APPEARANCE: black
           TEMP: ${{ runner.temp }}
           TMP: ${{ runner.temp }}
         run: |
