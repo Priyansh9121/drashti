@@ -253,29 +253,33 @@ export function MotionTools() {
                   </option>
                 ))}
               </Select>
-              <div className="flex items-center gap-1">
-                <Seconds
-                  label={`${NAMES[phase]} starts after (seconds)`}
-                  testId={`motion-${phase}-delay`}
-                  value={step?.delayMs ?? DEFAULT_START[phase]}
-                  min={0}
-                  max={3_600_000}
-                  disabled={disabled || kind === 'none'}
-                  onChange={(n) => update(phase, 'delayMs', n)}
-                />
-                <Seconds
-                  label={`${NAMES[phase]} lasts (seconds)`}
-                  testId={`motion-${phase}-duration`}
-                  value={step?.durationMs ?? 600}
-                  min={50}
-                  max={60_000}
-                  disabled={disabled || kind === 'none'}
-                  onChange={(n) => update(phase, 'durationMs', n)}
-                />
-              </div>
-              <div className="flex justify-around text-2xs text-faint">
-                <span>Starts at</span>
-                <span>Lasts</span>
+              {/* Each field's word under the middle of its box (alpha.27 A, ui-editor12: spread around under both,
+                  2-6 px off them): the box and its "s" in a column, the word as wide as the box. */}
+              <div className="flex items-start gap-1">
+                <div className="flex flex-col gap-1">
+                  <Seconds
+                    label={`${NAMES[phase]} starts after (seconds)`}
+                    testId={`motion-${phase}-delay`}
+                    value={step?.delayMs ?? DEFAULT_START[phase]}
+                    min={0}
+                    max={3_600_000}
+                    disabled={disabled || kind === 'none'}
+                    onChange={(n) => update(phase, 'delayMs', n)}
+                  />
+                  <span className="w-14 text-center text-2xs text-faint">Starts at</span>
+                </div>
+                <div className="flex flex-col gap-1">
+                  <Seconds
+                    label={`${NAMES[phase]} lasts (seconds)`}
+                    testId={`motion-${phase}-duration`}
+                    value={step?.durationMs ?? 600}
+                    min={50}
+                    max={60_000}
+                    disabled={disabled || kind === 'none'}
+                    onChange={(n) => update(phase, 'durationMs', n)}
+                  />
+                  <span className="w-14 text-center text-2xs text-faint">Lasts</span>
+                </div>
               </div>
             </div>
           </Cluster>
