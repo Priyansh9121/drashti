@@ -402,3 +402,57 @@ test('the Sabha flow: the read list’s rows, the PDF’s title, Add item and th
     await app.close();
   }
 });
+
+test('the Sabha flow: a row’s Edit, Add item below and Remove, and a video’s mark, on the middle of its first line', async () => {
+  const { english } = await writeFlows({ english: ENGLISH });
+  const { app } = await launchApp();
+  try {
+    const win = await operatorPage(app);
+    await operatorReady(win);
+    const panel = await openPanel(win);
+    await chooseInPanel(app, panel, english, ENGLISH.fileName);
+    await expect(panel.getByTestId('flow-row')).toHaveCount(5, { timeout: 30_000 });
+    for (const s of SIZES) {
+      await sizeTo(app, win, s);
+      const rows = await panel.getByTestId('flow-read-list').evaluate((list) =>
+        [...list.querySelectorAll('li')].map((li) => {
+          const row = li.querySelector('[data-testid="flow-row"]')!;
+          // The first line of the row's words: its glyph box sits in the line's middle.
+          const words = row.querySelector('span.min-w-0') ?? row;
+          const walker = document.createTreeWalker(words, NodeFilter.SHOW_TEXT);
+          let first: DOMRect | null = null;
+          for (let n = walker.nextNode(); n && !first; n = walker.nextNode()) {
+            if (!n.textContent?.trim() || n.parentElement?.closest('.sr-only')) continue;
+            const range = document.createRange();
+            range.selectNodeContents(n);
+            first = [...range.getClientRects()].find((r) => r.height > 0.5) ?? null;
+          }
+          const line = first ? first.top + first.height / 2 : NaN;
+          const off = (el: Element | null) => {
+            if (!el) return null;
+            const r = el.getBoundingClientRect();
+            return r.top + r.height / 2 - line;
+          };
+          return {
+            buttons: ['flow-row-edit', 'flow-row-add', 'flow-row-remove'].map((id) =>
+              off(li.querySelector(`[data-testid="${id}"]`)),
+            ),
+            video: off(row.querySelector('svg')),
+          };
+        }),
+      );
+      const at = `at ${String(s.width)}`;
+      expect(rows).toHaveLength(5);
+      for (const [i, row] of rows.entries()) {
+        for (const b of row.buttons)
+          expect(Math.abs(b ?? 99), `row ${String(i)}'s button ${at}`).toBeLessThanOrEqual(0.5);
+        if (row.video !== null)
+          expect(Math.abs(row.video), `row ${String(i)}'s video mark ${at}`).toBeLessThanOrEqual(0.5);
+      }
+      // ENGLISH's second item is a video.
+      expect(rows[1]?.video).not.toBeNull();
+    }
+  } finally {
+    await app.close();
+  }
+});
