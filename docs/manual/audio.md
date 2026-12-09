@@ -68,7 +68,7 @@ This does not crop a new copy. For framing and blurred fill saved for the next s
 
 ## How loud: Audio and Video
 
-**What it is.** Two lines just above **Audio** that set how loud the hall hears Drashti: **Audio** for the audio playlists and every sound, **Video** for the sound of the videos. Each goes from 0 to 100 %, heard at once and smoothly, without stopping what plays.
+**What it is.** Two lines just above **Audio** that set how loud the hall hears Drashti: **Audio** for the audio playlists and every sound, **Video** for the sound of the videos. Each goes from 0 to 100%, heard at once and smoothly, without stopping what plays.
 
 **When you would use it.** When the music is too loud under the speaker, or a video is too quiet.
 
