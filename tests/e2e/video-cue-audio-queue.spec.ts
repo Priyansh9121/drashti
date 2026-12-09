@@ -3,6 +3,7 @@ import type { ElectronApplication, Worker as BrowserWorker } from '@playwright/t
 import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { IPC } from '../../src/shared/ipc';
+import { STREAM_SOUND_QUIET_MS } from '../../src/shared/stream';
 import { longestPcmWait, type PcmDelivery } from '../../src/main/testing/pcm-gaps';
 import { PCM_QUEUE_OBSERVER } from '../../src/main/testing/pcm-queue-observer';
 import {
@@ -142,29 +143,47 @@ test('The stream forwards continuous PCM while its drawing page handles a half-s
     // The worker is listed as soon as the sound page makes it, before its module has loaded and its forwarder has
     // started (program/encoder-audio.ts). The long frame is judged only over sound already on its way, so the frame
     // waits for proof of that: without it the first post once came 4 ms into the frame (B's rehearsal run 48226821880,
-    // Windows Black: the check below that posts began before the frame). Proof of a steady flow, not only a first
-    // packet (review11 §46): the probe's latest STEADY_POSTS stage-3 rows (the worker's audio packets into its port),
-    // none more than the verdict's own bar after the one before, so a start-up gap is never put on the frame. The
-    // start-up is kept in the log (A27_AQ_STEADY): its longest gap shows any start-up wait the frame no longer meets.
-    const STEADY_POSTS = 10;
-    const STEADY_GAP_MS = 1000 / 30;
+    // Windows Black: the check below that posts began before the frame). First the worker's first audio packet into its
+    // port (a stage-3 row), however long its module takes to load.
     const sending = reader;
-    let startUp = { posts: 0, longestGap: 0 };
+    const stagedPosts = () =>
+      sending.evaluate(() => {
+        const probe = (globalThis as { a25PcmNativeProbe?: PcmNativeProbe }).a25PcmNativeProbe;
+        return (probe?.snapshot().rows ?? []).filter((row) => row.stage === 3).map((row) => row.mono);
+      });
+    await expect
+      .poll(async () => (await stagedPosts()).length > 0, {
+        message: 'the sound page’s PCM worker sends its first audio packet before the long frame',
+      })
+      .toBe(true);
+    // Then a steady flow (review11 §46, review10 §A2): the latest STEADY_POSTS posts, none more than the verdict's own
+    // bar after the one before, so a start-up gap is never put on the frame. More posts than the capture holds
+    // (PCM_QUEUE_CHUNKS: STREAM_SOUND_QUIET_MS in 10 ms chunks), so a held-up backlog posted at once can't fill the
+    // window: it ends in a packet posted live. Within 4 s of sound from the first packet: the probe keeps 4096 rows
+    // (up to six a packet, about 6.8 s), so a start that is slow to steady fails here as itself, never later as dropped
+    // rows. The log keeps the start-up (A27_AQ_STEADY): a longestGap over the bar is a start-up wait the frame no longer
+    // meets, and msToSteady is how long the flow took to steady from its first packet.
+    const POST_GAP_MS = 1000 / 30;
+    const STEADY_POSTS = Math.ceil(STREAM_SOUND_QUIET_MS / 10) + 1;
+    let startUp = { posts: 0, longestGap: 0, msToSteady: 0 };
     await expect
       .poll(
         async () => {
-          const sent = await sending.evaluate(() => {
-            const probe = (globalThis as { a25PcmNativeProbe?: PcmNativeProbe }).a25PcmNativeProbe;
-            return (probe?.snapshot().rows ?? []).filter((row) => row.stage === 3).map((row) => row.mono);
-          });
+          const sent = await stagedPosts();
           const gaps = sent.slice(1).map((mono, i) => mono - (sent[i] ?? mono));
-          const latest = gaps.slice(-(STEADY_POSTS - 1));
-          startUp = { posts: sent.length, longestGap: Math.max(0, ...gaps) };
-          return sent.length >= STEADY_POSTS && latest.every((gap) => gap <= STEADY_GAP_MS);
+          startUp = {
+            posts: sent.length,
+            longestGap: Math.max(0, ...gaps),
+            msToSteady: (sent.at(-1) ?? 0) - (sent[0] ?? 0),
+          };
+          return (
+            sent.length >= STEADY_POSTS && gaps.slice(-(STEADY_POSTS - 1)).every((gap) => gap <= POST_GAP_MS)
+          );
         },
         {
-          message: `the sound page’s PCM worker sends steadily before the long frame (${String(STEADY_POSTS)} audio packets in a row, none more than ${STEADY_GAP_MS.toFixed(1)} ms after the one before)`,
+          message: `the sound page’s PCM worker sends steadily before the long frame (${String(STEADY_POSTS)} audio packets in a row, none more than ${POST_GAP_MS.toFixed(1)} ms after the one before)`,
           intervals: [20],
+          timeout: 4_000,
         },
       )
       .toBe(true);
@@ -241,7 +260,7 @@ test('The stream forwards continuous PCM while its drawing page handles a half-s
     expect(
       longestPcmWait(posts, longFrame.from, longFrame.to),
       'the sound page sends its sound through the long drawing frame',
-    ).toBeLessThanOrEqual(1000 / 30);
+    ).toBeLessThanOrEqual(POST_GAP_MS);
   } finally {
     if (reader && !sender) {
       try {
