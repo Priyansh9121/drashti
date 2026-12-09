@@ -153,6 +153,25 @@ describe('the chat log on the computer, said plainly on the phone (alpha.27, sec
     expect(html).toContain('aria-label="Delete your message of 8:06"');
   });
 
+  it('Delete, and the question’s Delete and Keep, are the phone pages’ size: 16 px words, a 44 px tap (phone-fit)', () => {
+    const buttons = (html: string) => [
+      ...html.matchAll(/<button[^>]*data-testid="(chat-delete[a-z-]*)"[^>]*>/gu),
+    ];
+    const shut = buttons(list([message('1', { id: ME, name: 'Placeholder Me' }, 'Placeholder mine')]));
+    const open = buttons(
+      renderToStaticMarkup(
+        createElement(DeleteOwn, { busy: false, when: '8:05', onDelete: () => undefined, asked: true }),
+      ),
+    );
+    expect([...shut, ...open].map((m) => m[1])).toEqual(['chat-delete', 'chat-delete-yes', 'chat-delete-no']);
+    for (const [button] of [...shut, ...open]) {
+      // text-base is 16 px; min-h-11 is 44 px (lg's padding and words make each wider than that).
+      expect(button).toMatch(/\btext-base\b/u);
+      expect(button).toMatch(/\bmin-h-11\b/u);
+      expect(button).not.toMatch(/\btext-(xs|sm)\b/u);
+    }
+  });
+
   it('asks before deleting, and says the message stays in the computer’s chat log', () => {
     const html = renderToStaticMarkup(
       createElement(DeleteOwn, { busy: false, when: '08:05', onDelete: () => undefined, asked: true }),
