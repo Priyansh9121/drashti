@@ -154,6 +154,8 @@ test('The stream forwards continuous PCM while its drawing page handles a half-s
     await expect
       .poll(async () => (await stagedPosts()).length > 0, {
         message: 'the sound page’s PCM worker sends its first audio packet before the long frame',
+        // Seen within 20 ms of it, so the 4 s below are counted from that packet, not up to a second after it.
+        intervals: [20],
       })
       .toBe(true);
     // Then a steady flow (review11 §46, review10 §A2): the latest STEADY_POSTS posts, none more than the verdict's own
