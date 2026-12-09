@@ -57,6 +57,7 @@ import {
 } from './music-store';
 import { isRemoveKey } from '../playlists/playlist-shared';
 import { BoxOverlay, boxChoice, ChosenBar, isSelectAll, rowsTouching, useBoxSelect } from '../ui/select-many';
+import { SteadyRoom, useSteadyRoom } from '../library/steady-room';
 import { createAudioPlaylist, dropSounds, importSounds, takesSounds } from './audio-actions';
 import { TrackDelete } from './TrackDelete';
 import { trackRowClass } from './track-row';
@@ -382,11 +383,14 @@ function AudioPlaylists({
   const marked = useMusic((s) => s.markedLists);
   const listRef = useRef<HTMLUListElement>(null);
   const boxBase = useRef<string[]>([]);
+  // The chosen bar's room held while a box is dragged, so the list never moves under it (library/steady-room.tsx).
+  const [barRoom, barHeight, holdBar] = useSteadyRoom();
   const box = useBoxSelect({
     list: listRef,
     hits: (b) => (listRef.current ? rowsTouching(listRef.current, b) : []),
     begin: () => {
       boxBase.current = useMusic.getState().markedLists;
+      holdBar();
     },
     onBox: (ids, adding) => {
       const chosen = boxChoice(boxBase.current, ids, adding);
@@ -401,16 +405,18 @@ function AudioPlaylists({
   const deleting = (id: string) => (many && marked.includes(id) ? marked : [id]);
   return (
     <>
-      <ChosenBar
-        count={marked.length}
-        noun="audio playlists"
-        onDelete={() => {
-          onDelete(marked);
-        }}
-        onClear={() => {
-          useMusic.setState({ markedLists: [], listAnchor: null });
-        }}
-      />
+      <SteadyRoom roomRef={barRoom} height={barHeight} held={box.box !== null} shown={marked.length > 1}>
+        <ChosenBar
+          count={marked.length}
+          noun="audio playlists"
+          onDelete={() => {
+            onDelete(marked);
+          }}
+          onClear={() => {
+            useMusic.setState({ markedLists: [], listAnchor: null });
+          }}
+        />
+      </SteadyRoom>
       <ul
         ref={listRef}
         tabIndex={-1}
@@ -611,11 +617,14 @@ function Tracks({
   const marked = all.filter((id) => ids.includes(id));
   const many = marked.length > 1;
   const boxBase = useRef<string[]>([]);
+  // The chosen bar's room held while a box is dragged, so the list never moves under it (library/steady-room.tsx).
+  const [barRoom, barHeight, holdBar] = useSteadyRoom();
   const box = useBoxSelect({
     list: listRef,
     hits: (b) => (listRef.current ? rowsTouching(listRef.current, b) : []),
     begin: () => {
       boxBase.current = useMusic.getState().markedTracks;
+      holdBar();
     },
     onBox: (touched, adding) => {
       const chosen = boxChoice(boxBase.current, touched, adding);
@@ -644,17 +653,19 @@ function Tracks({
   return (
     <>
       {pro && <PlaylistFind label="Find in audio playlist" countTestId="music-find-count" find={find} />}
-      <ChosenBar
-        count={marked.length}
-        noun="sounds"
-        deleteLabel="Remove"
-        onDelete={() => {
-          takeOut();
-        }}
-        onClear={() => {
-          useMusic.setState({ markedTracks: [], trackAnchor: null });
-        }}
-      />
+      <SteadyRoom roomRef={barRoom} height={barHeight} held={box.box !== null}>
+        <ChosenBar
+          count={marked.length}
+          noun="sounds"
+          deleteLabel="Remove"
+          onDelete={() => {
+            takeOut();
+          }}
+          onClear={() => {
+            useMusic.setState({ markedTracks: [], trackAnchor: null });
+          }}
+        />
+      </SteadyRoom>
       <ol
         ref={listRef}
         tabIndex={-1}
