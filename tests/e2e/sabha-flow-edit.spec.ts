@@ -14,6 +14,7 @@ import {
   nowOf,
   openPanel,
   phoneOnShow,
+  rowAction,
   seen,
   seenAll,
   writeFlows,
@@ -22,7 +23,8 @@ import {
 /*
  * Changing the Sabha flow's list in the operator window (alpha.27, flowedit10; the owner, 9 Dec: "in sabha flow, i can
  * edit, remove or add new stuff in the list (not in pdf off course)"): a row's Edit (its pencil), Add item below (+)
- * and Remove (its trash), its right-click menu's Add item above…, Delete on a row from the keyboard, and Undo; Now
+ * and Remove (its trash; in a narrow list, as on CI's 1024 × 645, the same from its ⋯ menu), its right-click menu's
+ * Add item above…, Delete on a row from the keyboard, and Undo; Now
  * staying on its item; Now and Next up showing an edited item's new words on the panel and a paired phone together;
  * the PDF's page as it was; all of it kept across a restart; Replace… reading the new PDF afresh. Main's store is
  * unit-tested (sabha-flow-edit.test.ts). Placeholder PDFs only.
@@ -78,9 +80,9 @@ test('Sabha flow: the operator edits, adds and removes items in the list (with U
     await rows.nth(1).click();
     await expectNowNext(panel, onPhone, nowOf(itemOf(ENGLISH, 1)), nextOf(itemOf(ENGLISH, 2)));
 
-    // Edit item 3 (Next up) with its pencil: its new words in Next up on the panel and the phone together.
-    await rows.nth(2).hover();
-    await panel.getByTestId('flow-row-edit').nth(2).click();
+    // Edit item 3 (Next up) with its pencil (or its ⋯'s Edit…): its new words in Next up on the panel and the phone
+    // together.
+    await rowAction(win, panel, 2, 'edit');
     const dialog = win.getByTestId('flow-item-dialog');
     await expect(dialog.getByTestId('flow-item-no')).toHaveValue('3');
     await expect(dialog.getByTestId('flow-item-cell')).toHaveCount(4);
@@ -98,9 +100,9 @@ test('Sabha flow: the operator edits, adds and removes items in the list (with U
     await fillItem(win, null, [null, 'Flowcheck clip changed']);
     await expectNowNext(panel, onPhone, nowOf(nowEdited), nextOf(edited));
 
-    // Add an item below item 1 with its +: numbered "1a" to begin with; Now stays on item 2.
-    await rows.nth(0).hover();
-    await panel.getByTestId('flow-row-add').nth(0).click();
+    // Add an item below item 1 with its + (or its ⋯'s Add item below…): numbered "1a" to begin with; Now stays on
+    // item 2.
+    await rowAction(win, panel, 0, 'add');
     await expect(dialog.getByTestId('flow-item-no')).toHaveValue('1a');
     await fillItem(win, null, ['Welcome', 'Flowcheck words added', '2 min', 'Presenter A']);
     const added = ['1a', 'Welcome', 'Flowcheck words added', '2 min', 'Presenter A'];
@@ -129,9 +131,9 @@ test('Sabha flow: the operator edits, adds and removes items in the list (with U
     await expect(rows).toHaveCount(6);
     await expect.poll(() => seen(rows.nth(4))).toBe(lineOf(itemOf(ENGLISH, 3)));
 
-    // Remove the Now item with its trash: Now goes to the item before it, Next up to the one after it.
-    await rows.nth(2).hover();
-    await panel.getByTestId('flow-row-remove').nth(2).click();
+    // Remove the Now item with its trash (or its ⋯'s Remove): Now goes to the item before it, Next up to the one
+    // after it.
+    await rowAction(win, panel, 2, 'remove');
     await expect(rows).toHaveCount(5);
     await expectNowNext(panel, onPhone, nowOf(added), nextOf(edited));
 

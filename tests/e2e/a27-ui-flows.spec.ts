@@ -73,6 +73,9 @@ function wordsBox(el: Element): { left: number; right: number; top: number; bott
   };
 }
 
+/** wordsBox of what `loc` finds, worked out in its page. */
+const boxOf = (loc: Locator) => loc.evaluate(wordsBox);
+
 /** This computer's date `days` from today, "YYYY-MM-DD". */
 function dateIn(days: number): string {
   const pad = (n: number) => String(n).padStart(2, '0');
@@ -112,17 +115,15 @@ test('the Calendar: each column’s heading stands on its words (Days over its n
     await expect(dialog.getByTestId('calendar-row')).toHaveCount(1);
     for (const s of SIZES) {
       await sizeTo(app, win, s);
-      const edges = await dialog.getByTestId('calendar-table').evaluate((table, box) => {
-        // eslint-disable-next-line @typescript-eslint/no-implied-eval -- the page's own copy of wordsBox
-        const words = new Function(`return ${box}`)() as typeof wordsBox;
-        const heads = [...table.querySelectorAll('thead th')].slice(0, 3);
-        const cells = [...table.querySelectorAll('tbody tr:first-child td')].slice(0, 3);
-        return heads.map((th, i) => {
-          const h = words(th);
-          const c = cells[i] ? words(cells[i]) : null;
-          return h && c ? { left: h.left - c.left, right: h.right - c.right } : null;
-        });
-      }, wordsBox.toString());
+      const table = dialog.getByTestId('calendar-table');
+      const heads = table.locator('thead th');
+      const cells = table.locator('tbody tr').first().locator('td');
+      const edges: ({ left: number; right: number } | null)[] = [];
+      for (const i of [0, 1, 2]) {
+        const h = await boxOf(heads.nth(i));
+        const c = await boxOf(cells.nth(i));
+        edges.push(h && c ? { left: h.left - c.left, right: h.right - c.right } : null);
+      }
       // Name and Dates start where their words start; Days ends where its numbers end.
       expect(Math.abs(edges[0]?.left ?? 99), `Name at ${String(s.width)}`).toBeLessThanOrEqual(0.5);
       expect(Math.abs(edges[1]?.left ?? 99), `Dates at ${String(s.width)}`).toBeLessThanOrEqual(0.5);
@@ -137,16 +138,15 @@ test('the Calendar: each column’s heading stands on its words (Days over its n
 const radioRows = (rows: Locator) =>
   rows.evaluateAll((labels) =>
     labels.map((label) => {
-      const radio = label.querySelector('input')!.getBoundingClientRect();
+      const radio = label.querySelector('input')?.getBoundingClientRect();
+      const words = [...label.childNodes].find((n) => n.nodeType === Node.TEXT_NODE && n.textContent?.trim());
       const range = document.createRange();
-      const words = [...label.childNodes].find((n) => n.nodeType === Node.TEXT_NODE && n.textContent.trim());
-      range.selectNodeContents(words!);
+      if (words) range.selectNodeContents(words);
       // The first line's glyph box: it sits in the middle of its line (the half-leading even above and below).
-      const first = [...range.getClientRects()].find((r) => r.height > 0.5)!;
-      const lineMid = first.top + first.height / 2;
+      const first = words ? [...range.getClientRects()].find((r) => r.height > 0.5) : undefined;
       return {
         height: label.getBoundingClientRect().height,
-        off: radio.top + radio.height / 2 - lineMid,
+        off: radio && first ? radio.top + radio.height / 2 - (first.top + first.height / 2) : NaN,
       };
     }),
   );
@@ -158,6 +158,9 @@ test('the setup wizard’s Sound step: each output a row at least 24 px tall, it
     await operatorReady(win);
     await chooseMenuItem(app, 'set-up-screens');
     const wizard = win.getByTestId('setup-wizard');
+    // The menu opens it at Screens; Back shows its Welcome.
+    await expect(wizard.getByTestId('setup-step')).toHaveText('Screens');
+    await wizard.getByRole('button', { name: 'Back', exact: true }).click();
     await expect(wizard.getByTestId('setup-step')).toHaveText('Welcome');
     // View › Set Up Screens…, as the app writes a menu's path everywhere else.
     await expect(wizard).toContainText('run again from View › Set Up Screens…');
@@ -173,7 +176,7 @@ test('the setup wizard’s Sound step: each output a row at least 24 px tall, it
       // A name long enough to wrap, as some sound cards' are.
       await rows.last().evaluate((label) => {
         const words = [...label.childNodes].find(
-          (n) => n.nodeType === Node.TEXT_NODE && n.textContent.trim(),
+          (n) => n.nodeType === Node.TEXT_NODE && n.textContent?.trim(),
         );
         if (words)
           words.textContent = `${'Placeholder output with a long name '.repeat(6)}(2- USB Audio Device)`;
@@ -221,7 +224,7 @@ const ringCut = (win: Page) =>
       const worst = Math.max(...sides);
       if (worst > cut) {
         cut = worst;
-        by = `${up.tagName.toLowerCase()}.${String(up.className).slice(0, 60)}`;
+        by = `${up.tagName.toLowerCase()}.${(up.getAttribute('class') ?? '').slice(0, 60)}`;
       }
     }
     return { visible: a.matches(':focus-visible') && cs.outlineStyle !== 'none', cut, by };
@@ -312,22 +315,19 @@ test('the practice show: its slides’ heading on one line with Try the keys and
     await expect(win.getByTestId('practice-banner')).toBeVisible();
     for (const s of SIZES) {
       await sizeTo(app, win, s);
-      const got = await win.evaluate((box) => {
-        // eslint-disable-next-line @typescript-eslint/no-implied-eval -- the page's own copy of wordsBox
-        const words = new Function(`return ${box}`)() as typeof wordsBox;
-        const middle = (id: string) => {
-          const el = document.getElementById(id);
-          const b = el ? words(el) : null;
-          return b ? (b.top + b.bottom) / 2 : NaN;
-        };
-        const heading = document.getElementById('practice-slides');
-        return {
-          slides: middle('practice-slides'),
-          keys: middle('practice-keys'),
-          live: middle('live-preview-title'),
-          size: heading ? getComputedStyle(heading).fontSize : '',
-        };
-      }, wordsBox.toString());
+      const middle = async (id: string) => {
+        const b = await boxOf(win.locator(`#${id}`).first());
+        return b ? (b.top + b.bottom) / 2 : NaN;
+      };
+      const got = {
+        slides: await middle('practice-slides'),
+        keys: await middle('practice-keys'),
+        live: await middle('live-preview-title'),
+        size: await win
+          .locator('#practice-slides')
+          .first()
+          .evaluate((el) => getComputedStyle(el).fontSize),
+      };
       expect(
         Math.abs(got.slides - got.keys),
         `Practice slides vs Try the keys at ${String(s.width)}`,
@@ -356,16 +356,18 @@ test('the Sabha flow: the read list’s rows, the PDF’s title, Add item and th
     await expect(panel.getByTestId('flow-total')).toBeVisible();
     for (const s of SIZES) {
       await sizeTo(app, win, s);
-      const got = await panel.evaluate((space, box) => {
-        // eslint-disable-next-line @typescript-eslint/no-implied-eval -- the page's own copy of wordsBox
-        const words = new Function(`return ${box}`)() as typeof wordsBox;
+      const got = await panel.evaluate((space) => {
         const at = space.getBoundingClientRect().left;
         const left = (el: Element | null | undefined) => (el ? el.getBoundingClientRect().left - at : NaN);
-        const wordsLeft = (el: Element | null | undefined) => (el ? (words(el)?.left ?? NaN) - at : NaN);
         const list = space.querySelector('[data-testid="flow-read-list"]');
         const scroller = list?.parentElement;
         const right = (sel: string) => space.querySelector(sel)?.getBoundingClientRect().right ?? NaN;
+        // The first row's last button laid out: Remove, or the ⋯ that folds the three in a narrow list.
+        const ends = [...(list?.querySelector('li')?.querySelectorAll('button') ?? [])].filter(
+          (b) => b.getAttribute('data-testid') !== 'flow-row' && b.getClientRects().length > 0,
+        );
         return {
+          at,
           line: {
             heading: left(space.querySelector('header svg')),
             file: left(space.querySelector('[data-testid="flow-file"]')?.parentElement?.querySelector('svg')),
@@ -373,16 +375,16 @@ test('the Sabha flow: the read list’s rows, the PDF’s title, Add item and th
             tab: left(space.querySelector('[role="tab"]')),
           },
           rows: [...space.querySelectorAll('[data-testid="flow-row"]')].map((r) => left(r)),
-          title: wordsLeft(list?.querySelector('p')),
           add: left(space.querySelector('[data-testid="flow-add-item"]')),
-          total: wordsLeft(space.querySelector('[data-testid="flow-total"]')),
           // The rows' last button ends under Remove (the list's own scrollbar, where it shows, taken in).
           rowEnd:
-            right('[data-testid="flow-row-remove"]') +
+            (ends.at(-1)?.getBoundingClientRect().right ?? NaN) +
             (scroller ? scroller.offsetWidth - scroller.clientWidth : 0),
           removeEnd: right('[data-testid="flow-remove"]'),
         };
-      }, wordsBox.toString());
+      });
+      const title = (await boxOf(panel.getByTestId('flow-read-list').locator('p').first()))?.left ?? NaN;
+      const total = (await boxOf(panel.getByTestId('flow-total')))?.left ?? NaN;
       const at = `at ${String(s.width)}`;
       const line = got.line.heading;
       expect(Math.abs(line - 12), `the heading's icon ${at}`).toBeLessThanOrEqual(0.5);
@@ -390,9 +392,9 @@ test('the Sabha flow: the read list’s rows, the PDF’s title, Add item and th
         expect(Math.abs(x - line), `${name} ${at}`).toBeLessThanOrEqual(0.5);
       expect(got.rows).toHaveLength(5);
       for (const x of got.rows) expect(Math.abs(x - line), `a row's box ${at}`).toBeLessThanOrEqual(0.5);
-      expect(Math.abs(got.title - line), `the PDF's title ${at}`).toBeLessThanOrEqual(0.5);
+      expect(Math.abs(title - got.at - line), `the PDF's title ${at}`).toBeLessThanOrEqual(0.5);
       expect(Math.abs(got.add - line), `Add item ${at}`).toBeLessThanOrEqual(0.5);
-      expect(Math.abs(got.total - line), `the total ${at}`).toBeLessThanOrEqual(0.5);
+      expect(Math.abs(total - got.at - line), `the total ${at}`).toBeLessThanOrEqual(0.5);
       expect(
         Math.abs(got.rowEnd - got.removeEnd),
         `a row's Remove under the flow's Remove ${at}`,
@@ -403,7 +405,7 @@ test('the Sabha flow: the read list’s rows, the PDF’s title, Add item and th
   }
 });
 
-test('the Sabha flow: a row’s Edit, Add item below and Remove, and a video’s mark, on the middle of its first line', async () => {
+test('the Sabha flow: a row’s Edit, Add item below and Remove (or its ⋯), and a video’s mark, on the middle of its first line', async () => {
   const { english } = await writeFlows({ english: ENGLISH });
   const { app } = await launchApp();
   try {
@@ -416,7 +418,8 @@ test('the Sabha flow: a row’s Edit, Add item below and Remove, and a video’s
       await sizeTo(app, win, s);
       const rows = await panel.getByTestId('flow-read-list').evaluate((list) =>
         [...list.querySelectorAll('li')].map((li) => {
-          const row = li.querySelector('[data-testid="flow-row"]')!;
+          const row = li.querySelector('[data-testid="flow-row"]');
+          if (!row) return { buttons: [], names: [], video: null };
           // The first line of the row's words: its glyph box sits in the line's middle.
           const words = row.querySelector('span.min-w-0') ?? row;
           const walker = document.createTreeWalker(words, NodeFilter.SHOW_TEXT);
@@ -433,10 +436,13 @@ test('the Sabha flow: a row’s Edit, Add item below and Remove, and a video’s
             const r = el.getBoundingClientRect();
             return r.top + r.height / 2 - line;
           };
+          // The buttons laid out: the three where the list is wide, the ⋯ alone where it is narrow.
+          const shown = ['flow-row-edit', 'flow-row-add', 'flow-row-remove', 'flow-row-more']
+            .map((id) => li.querySelector(`[data-testid="${id}"]`))
+            .filter((b) => b !== null && b.getClientRects().length > 0);
           return {
-            buttons: ['flow-row-edit', 'flow-row-add', 'flow-row-remove'].map((id) =>
-              off(li.querySelector(`[data-testid="${id}"]`)),
-            ),
+            buttons: shown.map((b) => off(b)),
+            names: shown.map((b) => b?.getAttribute('data-testid')),
             video: off(row.querySelector('svg')),
           };
         }),
@@ -444,6 +450,9 @@ test('the Sabha flow: a row’s Edit, Add item below and Remove, and a video’s
       const at = `at ${String(s.width)}`;
       expect(rows).toHaveLength(5);
       for (const [i, row] of rows.entries()) {
+        expect(row.names, `row ${String(i)}'s buttons ${at}`).toEqual(
+          s.width === 1024 ? ['flow-row-more'] : ['flow-row-edit', 'flow-row-add', 'flow-row-remove'],
+        );
         for (const b of row.buttons)
           expect(Math.abs(b ?? 99), `row ${String(i)}'s button ${at}`).toBeLessThanOrEqual(0.5);
         if (row.video !== null)
@@ -452,6 +461,114 @@ test('the Sabha flow: a row’s Edit, Add item below and Remove, and a video’s
       // ENGLISH's second item is a video.
       expect(rows[1]?.video).not.toBeNull();
     }
+  } finally {
+    await app.close();
+  }
+});
+
+/** Each word of these rows that breaks inside itself (one word on two lines: break-words' last resort). */
+function wordsBroken(rows: Element[]): string[] {
+  const broken: string[] = [];
+  for (const row of rows) {
+    const walker = document.createTreeWalker(row, NodeFilter.SHOW_TEXT);
+    for (let n = walker.nextNode(); n; n = walker.nextNode()) {
+      const text = n.textContent ?? '';
+      if (!text.trim() || n.parentElement?.closest('.sr-only')) continue;
+      for (const m of text.matchAll(/\S+/gu)) {
+        const range = document.createRange();
+        range.setStart(n, m.index);
+        range.setEnd(n, m.index + m[0].length);
+        const tops = new Set(
+          [...range.getClientRects()].filter((r) => r.width > 0.5).map((r) => Math.round(r.top)),
+        );
+        if (tops.size > 1) broken.push(m[0]);
+      }
+    }
+  }
+  return broken;
+}
+
+test('the Sabha flow: in a narrow list a row’s Edit, Add item below and Remove fold into one ⋯, so its words break only between words; its menu, F2, Delete and Shift+F10 as before; wide, the three', async () => {
+  const { english } = await writeFlows({ english: ENGLISH });
+  const { app } = await launchApp();
+  try {
+    const win = await operatorPage(app);
+    await operatorReady(win);
+    const panel = await openPanel(win);
+    await chooseInPanel(app, panel, english, ENGLISH.fileName);
+    const rows = panel.getByTestId('flow-row');
+    await expect(rows).toHaveCount(5, { timeout: 30_000 });
+    const laidOut = (id: string) =>
+      panel.getByTestId(id).evaluateAll((all) => all.filter((b) => b.getClientRects().length > 0).length);
+    const dialog = win.getByTestId('flow-item-dialog');
+    const cancel = async () => {
+      await dialog.getByTestId('flow-item-cancel').click();
+      await expect(dialog).toHaveCount(0);
+    };
+    const THREE = ['flow-row-edit', 'flow-row-add', 'flow-row-remove'];
+
+    // Wide (1920 × 1080: the playlists' first width, 300 px): the three on each row, no ⋯; the pencil edits.
+    await sizeTo(app, win, SIZES[1]);
+    for (const id of THREE) expect(await laidOut(id), `${id} at 1920`).toBe(5);
+    expect(await laidOut('flow-row-more'), 'the ⋯ at 1920').toBe(0);
+    expect(await rows.evaluateAll(wordsBroken), 'words broken at 1920').toEqual([]);
+    await rows.nth(2).hover();
+    await panel.getByTestId('flow-row-edit').nth(2).click();
+    await expect(dialog.getByTestId('flow-item-no')).toHaveValue('3');
+    await cancel();
+
+    // 1024 × 645 (the playlists' least, 220 px): the ⋯ alone on each row, and every word whole on its line.
+    await sizeTo(app, win, SIZES[0]);
+    expect(await laidOut('flow-row-more'), 'the ⋯ at 1024').toBe(5);
+    for (const id of THREE) expect(await laidOut(id), `${id} at 1024`).toBe(0);
+    expect(await rows.evaluateAll(wordsBroken), 'words broken at 1024').toEqual([]);
+    const more = panel.getByTestId('flow-row-more');
+    // Named for its item, saying it opens a menu; a 28 px target, as the three are.
+    await expect(more.nth(2)).toHaveAccessibleName('Actions for item 3');
+    await expect(more.nth(2)).toHaveAttribute('aria-haspopup', 'menu');
+    const box = await more.nth(2).boundingBox();
+    expect(Math.abs((box?.width ?? 0) - 28), 'the ⋯ is 28 px wide').toBeLessThanOrEqual(0.5);
+    expect(Math.abs((box?.height ?? 0) - 28), 'the ⋯ is 28 px tall').toBeLessThanOrEqual(0.5);
+    // The three's Tab rules: a Tab stop on the row with the keyboard only, straight after the row.
+    await rows.nth(2).focus();
+    await expect(more.nth(2)).toHaveAttribute('tabindex', '0');
+    await expect(more.nth(1)).toHaveAttribute('tabindex', '-1');
+    await win.keyboard.press('Tab');
+    await expect(more.nth(2)).toBeFocused();
+    await expect(more.nth(2)).toBeVisible();
+    // Its menu: the row's four, as a right-click's; Escape gives the keyboard back to the ⋯.
+    await win.keyboard.press('Enter');
+    const menu = win.getByRole('menu', { name: 'Item 3', exact: true });
+    const items = menu.getByRole('menuitem');
+    await expect(items).toHaveCount(4);
+    for (const [k, name] of ['Edit…', 'Add item above…', 'Add item below…', 'Remove'].entries())
+      await expect(items.nth(k)).toContainText(name);
+    await win.keyboard.press('Escape');
+    await expect(menu).toHaveCount(0);
+    await expect(more.nth(2)).toBeFocused();
+    // By the mouse: its Edit… edits that item.
+    await more.nth(2).click();
+    await menu.getByRole('menuitem', { name: 'Edit…' }).click();
+    await expect(dialog.getByTestId('flow-item-no')).toHaveValue('3');
+    await cancel();
+
+    // The row's own keys, as before: F2 edits it, Shift+F10 opens the same menu, Delete removes it (Undo puts it back).
+    await rows.nth(1).focus();
+    await win.keyboard.press('F2');
+    await expect(dialog.getByTestId('flow-item-no')).toHaveValue('2');
+    await cancel();
+    await rows.nth(1).focus();
+    await win.keyboard.press('Shift+F10');
+    const menu2 = win.getByRole('menu', { name: 'Item 2', exact: true });
+    await expect(menu2.getByRole('menuitem')).toHaveCount(4);
+    await win.keyboard.press('Escape');
+    await expect(menu2).toHaveCount(0);
+    await expect(rows.nth(1)).toBeFocused();
+    await rows.nth(4).focus();
+    await win.keyboard.press('Delete');
+    await expect(rows).toHaveCount(4);
+    await win.getByTestId('undo-removal').getByRole('button').click();
+    await expect(rows).toHaveCount(5);
   } finally {
     await app.close();
   }
@@ -491,9 +608,9 @@ function dotsStartingLines(roots: Element[]): { dots: number; wrapped: number; a
       const end = before?.textContent?.trimEnd().length ?? 0;
       const dot = rectAt(n, at);
       const last = before && end > 0 ? rectAt(before, end - 1) : null;
-      if (!dot || !last) alone.push(`a dot in "${root.textContent ?? ''}" has no box`);
+      if (!dot || !last) alone.push(`a dot in "${root.textContent}" has no box`);
       else if (dot.top - last.top > dot.height / 2)
-        alone.push(`"${root.textContent?.replace(/\s+/gu, ' ') ?? ''}" starts a line with its dot`);
+        alone.push(`"${root.textContent.replace(/\s+/gu, ' ')}" starts a line with its dot`);
     }
   }
   return { dots, wrapped, alone };
@@ -508,25 +625,24 @@ test('the Sabha flow: a wrapped line never starts with its middle dot (Now, Next
     const panel = await openPanel(win);
     await chooseInPanel(app, panel, english, ENGLISH.fileName);
     await expect(panel.getByTestId('flow-row')).toHaveCount(5, { timeout: 30_000 });
-    // Now on the first item, so Now has a line of its own as well as Next up.
-    await panel.getByTestId('flow-next-button').click();
-    await expect(panel.getByTestId('flow-now')).toContainText('·');
-    for (const s of SIZES) {
-      await sizeTo(app, win, s);
-      const got = await panel.evaluate((space, fn) => {
-        // eslint-disable-next-line @typescript-eslint/no-implied-eval -- the page's own copy of dotsStartingLines
-        const check = new Function(`return ${fn}`)() as typeof dotsStartingLines;
-        return check([
-          ...space.querySelectorAll(
-            '[data-testid="flow-now"], [data-testid="flow-next"], [data-testid="flow-row"]',
-          ),
-        ]);
-      }, dotsStartingLines.toString());
-      const at = `at ${String(s.width)}`;
-      expect(got.dots, `the dots found ${at}`).toBeGreaterThanOrEqual(10);
-      // At the least width the narrow rows wrap, the case this pins.
-      if (s.width === 1024) expect(got.wrapped, `lines that wrap ${at}`).toBeGreaterThan(0);
-      expect(got.alone, at).toEqual([]);
+    // Now on item 2, so Next up is item 3 ("3 · Talk · Flowcheck words three · 10 min · Presenter B"), which wrapped
+    // as "· 10 min · Presenter B" in a 1024-wide window.
+    await panel.getByTestId('flow-row').nth(1).click();
+    await expect(panel.getByTestId('flow-next')).toContainText('Talk');
+    const lines = panel.locator(
+      '[data-testid="flow-now"], [data-testid="flow-next"], [data-testid="flow-row"]',
+    );
+    for (const tab of ['Read list', 'PDF page']) {
+      await panel.getByRole('tab', { name: tab }).click();
+      for (const s of SIZES) {
+        await sizeTo(app, win, s);
+        const got = await lines.evaluateAll(dotsStartingLines);
+        const at = `in ${tab} at ${String(s.width)}`;
+        expect(got.dots, `the dots found ${at}`).toBeGreaterThanOrEqual(8);
+        // At the least width lines wrap, the case this pins.
+        if (s.width === 1024) expect(got.wrapped, `lines that wrap ${at}`).toBeGreaterThan(0);
+        expect(got.alone, at).toEqual([]);
+      }
     }
   } finally {
     await app.close();
@@ -557,11 +673,10 @@ test('the first start: the welcome never splits Set Up Screens… over two lines
     // 1280 × 720 split it too.
     for (const s of [...SIZES, { width: 1280, height: 720 }]) {
       await sizeTo(app, win, s);
-      const lines = await welcome.evaluate((el, fn) => {
-        // eslint-disable-next-line @typescript-eslint/no-implied-eval -- the page's own copy of linesOf
-        const count = new Function(`return ${fn}`)() as typeof linesOf;
-        return [...el.querySelectorAll('p')].map((p) => count(p, 'Set Up Screens…'));
-      }, linesOf.toString());
+      const ps = welcome.locator('p');
+      const lines: number[] = [];
+      for (let i = 0; i < (await ps.count()); i++)
+        lines.push(await ps.nth(i).evaluate(linesOf, 'Set Up Screens…'));
       // Said in the first words and in the note under the buttons, each on one line.
       expect(
         lines.filter((n) => n > 0),
@@ -581,16 +696,18 @@ test('the first start: the welcome never splits Set Up Screens… over two lines
         // The last line's words, from where it starts.
         const lastLine = rects.filter((r) => Math.abs(r.top - bottom) < 1);
         const words = p.textContent.trim().split(/\s+/u);
-        // Measure each word's line: how many words sit on the last one.
+        // Measure each word's line: how many words sit on the last one (the paragraph is one text).
         let onLast = 0;
         let from = 0;
         const text = p.textContent;
+        const node = p.firstChild;
         for (const w of words) {
+          if (!node) break;
           const at = text.indexOf(w, from);
           from = at + w.length;
           const r = document.createRange();
-          r.setStart(p.firstChild!, at);
-          r.setEnd(p.firstChild!, at + w.length);
+          r.setStart(node, at);
+          r.setEnd(node, at + w.length);
           const box = [...r.getClientRects()].find((q) => q.width > 0.5);
           if (box && Math.abs(box.top - bottom) < 1) onLast += 1;
         }

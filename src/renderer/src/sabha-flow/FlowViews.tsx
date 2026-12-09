@@ -3,7 +3,7 @@ import type { SabhaFlow, SabhaFlowStatus } from '../../../shared/sabha-flow';
 import { flowLine, statusWords, textLang } from '../../../shared/sabha-flow-lines';
 import { Button } from '../ui/Button';
 import { cx } from '../ui/cx';
-import { Film, Pencil, Plus, Trash2 } from '../ui/icons';
+import { Film, MoreHorizontal, Pencil, Plus, Trash2 } from '../ui/icons';
 import { isMenuKey, Menu, menuBelow, menuPlace, type MenuEntry, type MenuPlace } from '../ui/Menu';
 import { Notice } from '../ui/Notice';
 import { RowAction } from '../ui/RowDelete';
@@ -22,6 +22,10 @@ import { keepInSight } from './keep-in-sight';
  * and on the row with the keyboard (where they are Tab stops); its right-click menu has Edit…, Add item above…, Add item
  * below… and Remove. From the keyboard, on a row: F2 edits it, Delete or Backspace removes it (Undo puts it back),
  * Shift+F10 or the Menu key opens its menu. Add item, under the list, adds one at the end.
+ *
+ * In a narrow column (the list under 15rem: the playlists' least width, as in a 1024-wide window) the three fold into
+ * one ⋯, "Actions for item 3", opening that same menu (alpha.27, ui-flows12; the owner's choice for playlist rows):
+ * beside three buttons a row's words had ~100 px and broke inside words. It is shown and reached as they are.
  */
 
 export type { FlowView } from '../../../shared/sabha-flow-lines';
@@ -102,7 +106,7 @@ export function FlowReadList({
     const scroller = box.current?.parentElement;
     if (row && scroller) keepInSight(scroller, row);
   }, [now]);
-  // The row with the keyboard: its Edit and More are Tab stops (a playlist row's chosen one).
+  // The row with the keyboard: its buttons (or its ⋯) are Tab stops (a playlist row's chosen one).
   const [focused, setFocused] = useState<number | null>(null);
   const [menu, setMenu] = useState<{ label: string; at: MenuPlace; entries: MenuEntry[] } | null>(null);
   // A row removed from the keyboard or its menu: the keyboard goes to the row now in its place (or the last, or Add
@@ -172,7 +176,9 @@ export function FlowReadList({
           )}
         </div>
       )}
-      <ol aria-label="Sabha flow items" className="flex flex-col gap-0.5">
+      {/* Its width, for the rows' buttons: three from 15rem, else one ⋯ (the list is ~192 px in a 1024-wide window, the
+          playlists' least column, and ~272 px in their first one, 300). */}
+      <ol aria-label="Sabha flow items" className="@container/flow-rows flex flex-col gap-0.5">
         {flow.items.map((item, i) => {
           const line = flowLine(flow, i, 'full');
           if (!line) return null;
@@ -234,43 +240,54 @@ export function FlowReadList({
                 </span>
               </button>
               {/* Each 28 px button on the row's first line's middle (alpha.27, ui-flows12): the line's middle is 15 px down
-                  the row (its border and py-1, then half its 20 px), so 1 px down (mt-0.5 had them 1 px low). */}
+                  the row (its border and py-1, then half its 20 px), so 1 px down (mt-0.5 had them 1 px low). From
+                  15rem the three; under it, the ⋯ alone (display none takes the others out of the Tab order too). */}
               {edits && (
                 <>
+                  <span className="mt-px hidden shrink-0 gap-0.5 @[15rem]/flow-rows:flex">
+                    <RowAction
+                      icon={Pencil}
+                      label={`Edit item ${item.no}…`}
+                      chosen={focused === i}
+                      onPress={() => {
+                        edits.onEdit(i);
+                      }}
+                      testId="flow-row-edit"
+                    />
+                    <RowAction
+                      icon={Plus}
+                      label={
+                        edits.canAdd
+                          ? `Add an item after item ${item.no}…`
+                          : 'The Sabha flow is full: remove an item first'
+                      }
+                      chosen={focused === i}
+                      onPress={() => {
+                        if (edits.canAdd) edits.onAdd(i + 1);
+                      }}
+                      testId="flow-row-add"
+                    />
+                    <RowAction
+                      icon={Trash2}
+                      label={`Remove item ${item.no}`}
+                      chosen={focused === i}
+                      onPress={() => {
+                        removeHere(i);
+                      }}
+                      testId="flow-row-remove"
+                      danger
+                    />
+                  </span>
                   <RowAction
-                    icon={Pencil}
-                    label={`Edit item ${item.no}…`}
+                    icon={MoreHorizontal}
+                    label={`Actions for item ${item.no}`}
                     chosen={focused === i}
-                    onPress={() => {
-                      edits.onEdit(i);
+                    onPress={(button) => {
+                      openMenu(i, menuBelow(button));
                     }}
-                    testId="flow-row-edit"
-                    className="mt-px"
-                  />
-                  <RowAction
-                    icon={Plus}
-                    label={
-                      edits.canAdd
-                        ? `Add an item after item ${item.no}…`
-                        : 'The Sabha flow is full: remove an item first'
-                    }
-                    chosen={focused === i}
-                    onPress={() => {
-                      if (edits.canAdd) edits.onAdd(i + 1);
-                    }}
-                    testId="flow-row-add"
-                    className="mt-px"
-                  />
-                  <RowAction
-                    icon={Trash2}
-                    label={`Remove item ${item.no}`}
-                    chosen={focused === i}
-                    onPress={() => {
-                      removeHere(i);
-                    }}
-                    testId="flow-row-remove"
-                    className="mt-px"
-                    danger
+                    testId="flow-row-more"
+                    className="mt-px @[15rem]/flow-rows:hidden"
+                    menu
                   />
                 </>
               )}
