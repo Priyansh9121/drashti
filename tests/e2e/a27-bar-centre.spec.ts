@@ -1,7 +1,11 @@
 import type { Page } from '@playwright/test';
 import { expect, test } from '@playwright/test';
+import { mkdtempSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import type { PageGlobals } from './helpers';
-import { launchApp, operatorPage, operatorReady } from './helpers';
+import { importAndGetIds, launchApp, operatorPage, operatorReady } from './helpers';
+import { makeTestImage } from './test-media';
 
 /*
  * Clear all's and the Wallpaper's and Black-out's icon and words in the middle of their buttons while they are off
@@ -265,3 +269,80 @@ for (const simple of [false, true])
       await app.close();
     }
   });
+
+/*
+ * Picture in Picture lit (Take off): its icon and words in the middle from 1440 px (ui-live11's pass 2: 2 px left of the
+ * middle at 1920, padded 10 at the start and 14 at its dot's end), beside its dot below 1440 px (centred there they
+ * would meet it); its box Picture in Picture's at every width. A placeholder picture goes in the box, nothing else.
+ */
+test("Pro Mode: Take off lit has its icon and words centred from 1440 px, its box the same as Picture in Picture's", async () => {
+  const { app } = await launchApp();
+  try {
+    const win = await operatorPage(app);
+    await operatorReady(win);
+    await win.evaluate(() => document.fonts.ready.then(() => undefined));
+    const dir = mkdtempSync(join(tmpdir(), 'drashti-a27-pip-centre-'));
+    const [pictureId = ''] = await importAndGetIds(win, [
+      await makeTestImage(win, join(dir, 'Placeholder box.png'), { color: '#2d6a4f' }),
+    ]);
+    expect(pictureId).not.toBe('');
+    const pip = win.getByTestId('bar-pip');
+    // Its icon and words (never its dot): their middle against the box's.
+    const look = () =>
+      pip.evaluate((b) => {
+        const round = (n: number) => Math.round(n * 10) / 10;
+        const own = b.getBoundingClientRect();
+        const parts: DOMRect[] = [];
+        const walk = document.createTreeWalker(b, NodeFilter.SHOW_TEXT | NodeFilter.SHOW_ELEMENT);
+        for (let n = walk.nextNode(); n; n = walk.nextNode()) {
+          if (n instanceof SVGSVGElement) parts.push(n.getBoundingClientRect());
+          else if (n.nodeType === Node.TEXT_NODE && (n.textContent ?? '').trim() !== '') {
+            const range = document.createRange();
+            range.selectNodeContents(n);
+            parts.push(...[...range.getClientRects()].filter((r) => r.width > 0));
+          }
+        }
+        const left = Math.min(...parts.map((r) => r.left));
+        const right = Math.max(...parts.map((r) => r.right));
+        return {
+          box: [round(own.x), round(own.width)],
+          off: round((left + right) / 2 - (own.left + own.width / 2)),
+        };
+      });
+    const soft = expect.configure({ soft: true });
+    const unlit = new Map<number, number[]>();
+    for (const width of WIDTHS) {
+      await win.setViewportSize({ width, height: 720 });
+      unlit.set(width, (await look()).box);
+    }
+    expect(
+      await win.evaluate(
+        (id) =>
+          (globalThis as PageGlobals).drashti.engine.dispatch({
+            type: 'showPip',
+            source: { kind: 'media', mediaId: id },
+          } as never),
+        pictureId,
+      ),
+    ).toMatchObject({ ok: true });
+    await expect(pip).toHaveAttribute('data-lit', 'true');
+    const records = [];
+    for (const width of WIDTHS) {
+      await win.setViewportSize({ width, height: 720 });
+      const lit = await look();
+      records.push({ width, lit });
+      soft(lit.box, `${String(width)}: Take off's box Picture in Picture's`).toEqual(unlit.get(width));
+      if (width >= 1440)
+        soft(
+          Math.abs(lit.off),
+          `${String(width)}: Take off's icon and words ${String(lit.off)} px from the middle`,
+        ).toBeLessThanOrEqual(0.5);
+    }
+    await test.info().attach('pip-lit-centre.json', {
+      body: JSON.stringify(records, null, 2),
+      contentType: 'application/json',
+    });
+  } finally {
+    await app.close();
+  }
+});
