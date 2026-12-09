@@ -67,6 +67,42 @@ const stillParts = (win: Page, selector: string) =>
     return out;
   }, selector);
 
+/**
+ * LIVE's column at the window's own width (the one just set), and its picture at rest. Columns (operator/Layout.tsx)
+ * sizes the right column from the window's resize event, which a slow Mac can deliver well after innerWidth has
+ * changed: CI's Mac (alpha.27, pend-250) met it during the watch at 1008 × 681, every LIVE control's left edge 16 px
+ * on (the column from 1024's 364 px to 1008's 348) and its right edge still. The width a fresh profile gives it, as
+ * Columns works it out: RIGHT 380 (300 to 620), MIDDLE_MIN 400, LEFT.min 220, two COLUMN_SPLITTER_SPACE of 20. Here
+ * only for 27; sizeOperatorWindow itself waits so in alpha.28.
+ */
+async function liveColumnAtWindowWidth(win: Page, width: number, where: string): Promise<void> {
+  await expect
+    .poll(
+      () =>
+        win.evaluate((width) => {
+          const right = document.querySelector('[data-testid="column-right"]');
+          const want = Math.min(380, Math.max(300, Math.min(620, width - 2 * 20 - 400 - 220)));
+          return right === null ? null : Math.round(right.getBoundingClientRect().width) - want;
+        }, width),
+      { message: `${where}: LIVE’s column at the window’s own width (px over it)` },
+    )
+    .toBe(0);
+  // Its picture where it stays: the same x over two frames.
+  await expect
+    .poll(
+      () =>
+        win.evaluate(async () => {
+          const x = () =>
+            document.querySelector('[data-testid="live-preview"]')?.getBoundingClientRect().x ?? NaN;
+          const first = x();
+          await new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)));
+          return first === x();
+        }),
+      { message: `${where}: LIVE’s picture at rest` },
+    )
+    .toBe(true);
+}
+
 /** The still parts once the window has settled at its size and mode: the same at two looks a second apart. */
 async function settledStill(win: Page, selector: string, where: string): Promise<string[]> {
   let last: string[] = [];
@@ -1209,6 +1245,7 @@ for (const mode of ['pro', 'simple'] as const)
         await expect(win.getByTestId('simple-mode')).toBeVisible();
       }
       await sizeOperatorWindow(app, win, { width: 1008, height: 681 });
+      await liveColumnAtWindowWidth(win, 1008, `${mode} at 1008 × 681`);
       await win.evaluate(async () => {
         const d = (globalThis as PageGlobals).drashti;
         for (let i = 1; i <= 12; i++) {
