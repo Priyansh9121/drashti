@@ -22,6 +22,7 @@ import { setUpPlaceholderShow } from './placeholder-show';
  * - The phone's one clear read "Slide", alone with no row of clears around it to say what it does.
  * - The Chat tab's unread count stood at the tab's own corner, 20-40 px off its icon (on a tablet's side tab, far
  *   from its word). Someone else's message, not read yet.
+ * - In the Playlist, a PowerPoint's row and its page's row had their LIVE 4 px apart.
  */
 
 test.use({ actionTimeout: 20_000 });
@@ -33,7 +34,7 @@ const box = (p: Page, selector: string) =>
   }, selector);
 
 for (const engine of ['webkit', 'chromium'] as const satisfies readonly Engine[])
-  test(`the phone remote’s look (${engine === 'webkit' ? 'Safari’s' : 'Chrome’s'} engine): a PDF’s page tiles numbered alone, Clear slide in words, the unread count at the Chat icon or word`, async () => {
+  test(`the phone remote’s look (${engine === 'webkit' ? 'Safari’s' : 'Chrome’s'} engine): a PDF’s page tiles numbered alone, Clear slide in words, the unread count at the Chat icon or word, LIVE lined up in the Playlist`, async () => {
     test.setTimeout(180_000);
     const { app } = await launchApp(NETWORK_ENV);
     const phone = await device(engine);
@@ -96,6 +97,24 @@ for (const engine of ['webkit', 'chromium'] as const satisfies readonly Engine[]
       );
       expect(count.left, 'the count starts at the icon, not off it').toBeLessThanOrEqual(icon.right + 0.5);
       expect(count.top, 'the count at the icon’s top').toBeLessThanOrEqual(icon.top + 0.5);
+
+      // The Playlist: the PowerPoint's row and its live page's row have their LIVE at one place.
+      await p.getByTestId('remote-tab-playlist').click();
+      await p.getByTestId('remote-playlist').selectOption(show.playlistId);
+      const liveRight = (testId: string) =>
+        p.evaluate((id) => {
+          const badge = document.querySelector(`[data-testid="${id}"][data-live="true"]`)?.lastElementChild;
+          return badge?.textContent.includes('Live') ? badge.getBoundingClientRect().right : null;
+        }, testId);
+      await expect.poll(() => liveRight('remote-item')).not.toBeNull();
+      await expect.poll(() => liveRight('remote-row')).not.toBeNull();
+      const group = await liveRight('remote-item');
+      const page = await liveRight('remote-row');
+      expect(
+        Math.abs((group ?? 0) - (page ?? 0)),
+        'LIVE on the PowerPoint’s row and on its page’s',
+      ).toBeLessThanOrEqual(0.5);
+      await p.getByTestId('remote-tab-show').click();
 
       // A tablet upright: the count after the side tab's word, on its line.
       await p.setViewportSize({ width: 768, height: 1024 });
