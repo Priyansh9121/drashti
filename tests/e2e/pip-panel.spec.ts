@@ -1151,6 +1151,56 @@ test('one width whether LIVE stands or the whole column scrolls, so the column n
   await app.close();
 });
 
+test('in a tall window where LIVE gives way for another reason (long notices), the panel keeps no empty room at its right (review12 E1)', async () => {
+  // The room the panel keeps at its right while LIVE does not stand (pip-panel.ts gutterWhileScrolling: the drawer's
+  // thin scrollbar's, about 11 px on Windows, none where scrollbars float) is there so that LIVE's verdict, which in a
+  // short window is judged by the panel's first part, cannot change with itself. In a window that is not short
+  // (live-stand.ts SHORT_WINDOW) the verdict never depends on the panel, so where LIVE gives way there for another
+  // reason, here a long notice taking the room under it, that room was only empty: about 11 px at the panel's right on
+  // Windows, which the panel is narrower by than while LIVE stands, with the drawer's scrollbar beside it.
+  test.setTimeout(150_000);
+  const { app } = await launchApp(CAMERA);
+  const win = await operatorPage(app);
+  await operatorReady(win);
+  await wordsUp(win);
+  await addCamera(win);
+  const live = win.getByTestId('live-column');
+  /** From the first part's right edge (its tiles span it) to the drawer's own right edge, inside its scrollbar if any. */
+  const room = () =>
+    win.evaluate(() => {
+      const tiles = document.querySelector('[data-testid="pip-panel"] [data-testid="pip-panel-kind"]');
+      const drawer = document.querySelector<HTMLElement>('[data-testid="tool-drawer-scroll"]');
+      if (!tiles || !drawer) return -1;
+      const box = drawer.getBoundingClientRect();
+      return box.left + drawer.clientLeft + drawer.clientWidth - tiles.getBoundingClientRect().right;
+    });
+
+  // 1024 × 900, not a short window: LIVE stands (as in the test above).
+  await sizeOperatorWindow(app, win, { width: 1024, height: 900 });
+  await closePanel(win);
+  await openFromStrip(win);
+  await expect(live, '1024 × 900: LIVE stands').toHaveAttribute('data-still', 'true');
+  const standing = await room();
+  expect(standing, 'the panel is in the drawer').toBeGreaterThanOrEqual(0);
+
+  // A notice long enough to take all the room under LIVE (LiveColumn.tsx noticesMaxHeight): LIVE gives way, in a
+  // window still not short, and the whole column scrolls.
+  await app.evaluate(({ BrowserWindow }) => {
+    const w = BrowserWindow.getAllWindows().find((b) => b.webContents.getURL().includes('index.html'));
+    w?.webContents.send('app:notice', {
+      text: 'Placeholder notice with a deliberately long explanation for the operator. '.repeat(30),
+    });
+  });
+  await expect(win.getByTestId('operator-notice')).toBeVisible();
+  await expect(live, '1024 × 900, a long notice: LIVE gives way').toHaveAttribute('data-still', 'false');
+  await expect
+    .poll(room, {
+      message: `1024 × 900, LIVE given way to a notice: the same room at the panel's right as while LIVE stands (${String(standing)} px)`,
+    })
+    .toBeLessThanOrEqual(standing + 0.5);
+  await app.close();
+});
+
 test('where LIVE first stands in a short window with the panel open, its first part is seen whole in the drawer, the line under Show too', async () => {
   // In a short window LIVE stands only while the panel's first part fits the rail's drawer, judged by the part's own
   // height (live-stand.ts wholeNeeds). At the lowest such window height it has a pixel or two to spare there. A scroll
