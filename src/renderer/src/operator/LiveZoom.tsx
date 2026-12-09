@@ -220,7 +220,8 @@ export function ZoomablePreview({
  * preview before, so they moved Next and Back), they opened the bars' kept room (68 px) with no bar in it, the gap the
  * owner circled. Each is 24 px, as the ? on that line, under Oops's 28 px, so the line never grows and nothing moves as
  * they come and go; no bar ever moves them. The level shows where the line has room for it with Oops, the ? and Keep
- * this zoom (an 18rem line); Keep this zoom is its icon (its name its tooltip), as the whole fits a 300 px column.
+ * this zoom (an 18.75rem line: 18rem until Oops took its key's room before its words too, 10 px, alpha.27); Keep this
+ * zoom is its icon (its name its tooltip), as the whole fits a 300 px column.
  */
 export function LiveZoomControls({ className }: { className?: string } = {}) {
   const state = useEngine((s) => s.state);
@@ -252,7 +253,7 @@ export function LiveZoomControls({ className }: { className?: string } = {}) {
         onClick={() => by(1 / 1.25)}
       />
       <span
-        className="min-w-9 text-center text-xs text-muted tabular-nums @max-[18rem]/oops:hidden"
+        className="min-w-9 text-center text-xs text-muted tabular-nums @max-[18.75rem]/oops:hidden"
         data-testid="live-zoom-level"
       >
         {Math.round(shown.zoom * 100)}%

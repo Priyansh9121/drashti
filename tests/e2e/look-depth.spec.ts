@@ -173,7 +173,8 @@ const depthOf = (a: Appearance, ground: string) => {
     right: panel(a.zones.right['panel-2']),
     // The control edge's line at rest (the a11y follow-up to A11Y-01; it was clear).
     splitter: rgb(a.colours.field),
-    sections: ['0px 0px 8px 4px'],
+    // Each section under LIVE (the Tools box) at the picture's edges: px-3 less the 4 px inset (alpha.27, ui-live11).
+    sections: ['0px 0px 8px 8px'],
     playlistsAt: 4,
     popDirect: true,
   };
@@ -265,6 +266,25 @@ function liveEdges(win: Page) {
         const up = box('next-up');
         if (!picture || !up) return null;
         return Math.round(((up.left + up.right) / 2 - (picture.left + picture.right) / 2) * 10) / 10 || 0;
+      })(),
+      // The LIVE word's line, the Audio and Video lines (each name's left edge, each Sound on switch's right edge) and
+      // the Tools box under them at the picture's edges too (alpha.27, ui-live11's audit: 4 px inside them, and the
+      // Tools box 4 px outside, on each side, until then).
+      liveWord: step(
+        document.querySelector('[data-testid="column-right"] #live-preview-title')?.getBoundingClientRect()
+          .left,
+        picture?.left,
+      ),
+      levels: ['audio', 'video'].map((kind) => [
+        step(box(`sound-level-${kind}`)?.left, picture?.left),
+        step(picture?.right, box(`sound-mute-${kind}`)?.right),
+      ]),
+      tools: (() => {
+        const sections = document.querySelectorAll(
+          '[data-testid="column-right"] [data-testid="live-rest"] > div > *',
+        );
+        const tools = sections[sections.length - 1]?.getBoundingClientRect();
+        return [step(tools?.left, picture?.left), step(picture?.right, tools?.right)];
       })(),
       // Nothing reaches past the live column's room: it never scrolls sideways (a scrolling LIVE column would).
       sideways: (() => {
@@ -532,6 +552,12 @@ test('B · Depth while the window follows the computer, in Pro Mode and Simple M
       oops: 0,
       next: 0,
       nextUp: 0,
+      liveWord: 0,
+      levels: [
+        [0, 0],
+        [0, 0],
+      ],
+      tools: [0, 0],
       sideways: 0,
     });
     pictures.push(edges.picture);
@@ -539,7 +565,19 @@ test('B · Depth while the window follows the computer, in Pro Mode and Simple M
     await win.setViewportSize({ width: 1024, height: 645 });
     await expect
       .poll(() => liveEdges(win), { message: `${a.name}: the scrolling LIVE column at 1024 × 645` })
-      .toMatchObject({ back: 0, oops: 0, next: 0, nextUp: 0, sideways: 0 });
+      .toMatchObject({
+        back: 0,
+        oops: 0,
+        next: 0,
+        nextUp: 0,
+        liveWord: 0,
+        levels: [
+          [0, 0],
+          [0, 0],
+        ],
+        tools: [0, 0],
+        sideways: 0,
+      });
     expect(await overCorners(win), `${a.name}: the columns' corners at 1024 × 645`).toEqual([]);
     await win.setViewportSize({ width: 1280, height: 720 });
     await win.evaluate(() =>
@@ -577,6 +615,12 @@ test('B · Depth while the window follows the computer, in Pro Mode and Simple M
     oops: null,
     next: 0,
     nextUp: 0,
+    liveWord: 0,
+    levels: [
+      [0, 0],
+      [0, 0],
+    ],
+    tools: [0, 0],
     sideways: 0,
   });
   await chooseMenuItem(app, 'switch-mode');
@@ -610,6 +654,12 @@ test('B · Depth while the window follows the computer, in Pro Mode and Simple M
     oops: 0,
     next: 0,
     nextUp: 0,
+    liveWord: 0,
+    levels: [
+      [0, 0],
+      [0, 0],
+    ],
+    tools: [0, 0],
     sideways: 0,
   });
   expect(pictures, 'the exact live-picture box is unchanged between Follow and named Black').toEqual([

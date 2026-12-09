@@ -42,7 +42,9 @@ describe('Depth’s sections under LIVE (look-depth.css)', () => {
     // First that the rule is there at all: a rule renamed away would otherwise leave nothing to check.
     expect(own, `look-depth.css has no rule for ${SECTIONS}`).not.toBeNull();
     expect(own).toMatchObject({
-      'margin-inline': 'var(--depth-gap)',
+      // At the LIVE picture's edges, as Back, Next and Oops: the block's px-3 less the inset (alpha.27, ui-live11's
+      // audit: at the inset alone the Tools box stood 4 px outside the picture on each side).
+      'margin-inline': 'calc(var(--spacing) * 3 - var(--depth-gap))',
       'margin-bottom': 'var(--depth-gap)',
       'border-width': '0',
       'border-radius': 'var(--radius-row)',
