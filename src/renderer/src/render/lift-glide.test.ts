@@ -12,7 +12,8 @@ import { Scene } from './Scene';
 /*
  * alpha.27 (ui-output12): a lower third on air moves up out of the way of the standard messages' band in a quarter of
  * a second as the band comes in, by the engine's clock, where it jumped before; laid out at its place from the start,
- * only a transform moving. None with reduced motion, under Black-out, or for one that went up after the band.
+ * only a transform moving. None under Black-out, or for one that went up after the band. Reduced motion on the show
+ * computer never touches it, as it touches no motion on the audience screens (docs/design.md, section 40).
  */
 
 const CANVAS = { width: 1920, height: 1080 };
@@ -79,11 +80,15 @@ describe('a lower third on air as the standard messages’ band comes in', () =>
     expect(drawnAt(up(), BAND_UP + 60_000)).toEqual({ bottom: LIFT, transform: null });
   });
 
-  it('goes there at once with reduced motion', () => {
+  it('moves with reduced motion on the show computer too: the audience screens’ motion is the show’s own', () => {
     vi.stubGlobal('matchMedia', (query: string) => ({
       matches: query === '(prefers-reduced-motion: reduce)',
     }));
-    expect(drawnAt(up(), BAND_UP)).toEqual({ bottom: LIFT, transform: null });
+    expect(drawnAt(up(), BAND_UP)).toEqual({
+      bottom: LIFT,
+      transform: `translateY(${String(Math.round((LIFT - OWN) * 100) / 100)}px)`,
+    });
+    expect(drawnAt(up(), BAND_UP + LIFT_GLIDE_MS)).toEqual({ bottom: LIFT, transform: null });
   });
 
   it('does not move under Black-out, nor when it went up after the band (it comes in at its place)', () => {
@@ -92,11 +97,11 @@ describe('a lower third on air as the standard messages’ band comes in', () =>
   });
 
   it('moves only when the band reaches higher than its own height, and from when the band went up', () => {
-    const at = { own: 86.4, bottom: 137, bandSince: 5_000, shownAt: 1_000, reduced: false };
+    const at = { own: 86.4, bottom: 137, bandSince: 5_000, shownAt: 1_000 };
     expect(liftGlideFor(at)).toEqual({ distance: 137 - 86.4, start: 5_000 });
     expect(liftGlideFor({ ...at, bottom: 86.4 })).toBeNull();
     expect(liftGlideFor({ ...at, bandSince: undefined })).toBeNull();
-    expect(liftGlideFor({ ...at, reduced: true })).toBeNull();
+    expect(liftGlideFor({ ...at, shownAt: 5_000 })).toBeNull();
     const glide = { distance: 50, start: 5_000 };
     expect(liftGlideOffset(glide, 5_000)).toBe(50);
     expect(liftGlideOffset(glide, 5_000 + LIFT_GLIDE_MS)).toBe(0);
