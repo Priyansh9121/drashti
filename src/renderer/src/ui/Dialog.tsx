@@ -193,6 +193,9 @@ const widths: Record<DialogSize, string> = {
   full: 'h-[min(56rem,100%)] w-[min(96rem,100%)]',
 };
 
+/** One line of the title (text-lg, leading-snug) tall, what is in it centred on that line. */
+const titleLine = 'flex h-[calc(var(--text-lg)*var(--leading-snug))] shrink-0 items-center';
+
 export function Dialog({
   title,
   subtitle,
@@ -292,9 +295,14 @@ export function Dialog({
               </h2>
               {subtitle && <div className="mt-0.5 text-xs text-muted">{subtitle}</div>}
             </div>
-            {headerActions && <div className="flex shrink-0 items-center gap-2">{headerActions}</div>}
+            {/* The header's buttons centred on the title's first line (alpha.27, the owner's "a lot of UI mis-center":
+                at the top of a 32 px button they sat 3.75 px below the title's middle): each box is one title line
+                tall, and a taller button spills over it evenly above and below, into the header's padding. */}
+            {headerActions && <div className={cx(titleLine, 'gap-2')}>{headerActions}</div>}
             {onClose && closeButton && (
-              <IconButton icon={X} label={closeLabel} onClick={onClose} tooltipSide="bottom" />
+              <div className={titleLine}>
+                <IconButton icon={X} label={closeLabel} onClick={onClose} tooltipSide="bottom" />
+              </div>
             )}
           </header>
           <div
