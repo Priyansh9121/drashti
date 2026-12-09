@@ -85,66 +85,69 @@ function placesOn(output: Page, selectors: Record<string, string>) {
 test('message bands keep their words inside title-safe, and nothing sits over a band of two lines or more', async () => {
   test.setTimeout(150_000);
   const { app } = await launchApp({ DRASHTI_WINDOWED_OUTPUTS: '1' });
-  const win = await operatorPage(app);
-  await operatorReady(win);
-  const screenId = await setUpScreen(win);
-  const output = await outputPage(app);
-  await outputReady(output);
-  const messages = [
-    { id: 'standard', text: LONG },
-    { id: 'band', text: 'Placeholder band', look: look({ row: 'bottom', column: 'left' }, 'band') },
-    { id: 'box', text: 'Placeholder box', look: look({ row: 'bottom', column: 'centre' }, 'box') },
-    { id: 'corner', text: 'Placeholder corner', look: look({ row: 'bottom', column: 'right' }, 'none') },
-  ];
-  await win.evaluate(async (messages) => {
-    const d = (globalThis as PageGlobals).drashti;
-    for (const message of messages) await d.engine.dispatch({ type: 'showMessage', message });
-  }, messages);
+  try {
+    const win = await operatorPage(app);
+    await operatorReady(win);
+    const screenId = await setUpScreen(win);
+    const output = await outputPage(app);
+    await outputReady(output);
+    const messages = [
+      { id: 'standard', text: LONG },
+      { id: 'band', text: 'Placeholder band', look: look({ row: 'bottom', column: 'left' }, 'band') },
+      { id: 'box', text: 'Placeholder box', look: look({ row: 'bottom', column: 'centre' }, 'box') },
+      { id: 'corner', text: 'Placeholder corner', look: look({ row: 'bottom', column: 'right' }, 'none') },
+    ];
+    await win.evaluate(async (messages) => {
+      const d = (globalThis as PageGlobals).drashti;
+      for (const message of messages) await d.engine.dispatch({ type: 'showMessage', message });
+    }, messages);
 
-  for (const size of SCREENS) {
-    const at = `at ${String(size.width)} x ${String(size.height)}`;
-    await win.evaluate(
-      ({ id, size }) =>
-        (globalThis as PageGlobals).drashti.screens.updateScreen(id, {
-          canvasWidth: size.width,
-          canvasHeight: size.height,
-        }),
-      { id: screenId, size },
-    );
-    await expect(output.getByTestId('scene')).toHaveAttribute(
-      'data-canvas',
-      `${String(size.width)}x${String(size.height)}`,
-    );
-    await expect(output.locator('[data-message-group]')).toHaveCount(3);
-    const read = () =>
-      placesOn(output, {
-        standard: '[data-layer="messages"]',
-        band: '[data-message-group="bottom-band"]',
-        box: '[data-message-group="bottom-centre-box"]',
-        corner: '[data-message-group="bottom-right-box"]',
-      });
-    // Settled: the places as the band's last measure left them (a font arriving re-measures it).
-    let places = await read();
-    await expect
-      .poll(async () => {
-        const next = await read();
-        const same = JSON.stringify(next) === JSON.stringify(places);
-        places = next;
-        return same;
-      }, at)
-      .toBe(true);
-    const { found, words } = places;
-    const { standard, band, box, corner } = found;
-    if (!standard || !band || !box || !corner || !words) throw new Error(`not all drawn ${at}`);
-    // Two lines or more, its words 5% in from each side.
-    expect(words.lines, at).toBeGreaterThanOrEqual(2);
-    expect(words.left, at).toBeGreaterThanOrEqual(0.05 - 0.002);
-    expect(words.right, at).toBeLessThanOrEqual(0.95 + 0.002);
-    // The row's band on the standard band, the boxes above both: nothing drawn over another.
-    expect(standard.bottom, at).toBe(size.height);
-    expect(band.bottom, at).toBeLessThanOrEqual(standard.top + 0.5);
-    expect(box.bottom, at).toBeLessThanOrEqual(band.top + 0.5);
-    expect(corner.bottom, at).toBeLessThanOrEqual(band.top + 0.5);
+    for (const size of SCREENS) {
+      const at = `at ${String(size.width)} x ${String(size.height)}`;
+      await win.evaluate(
+        ({ id, size }) =>
+          (globalThis as PageGlobals).drashti.screens.updateScreen(id, {
+            canvasWidth: size.width,
+            canvasHeight: size.height,
+          }),
+        { id: screenId, size },
+      );
+      await expect(output.getByTestId('scene')).toHaveAttribute(
+        'data-canvas',
+        `${String(size.width)}x${String(size.height)}`,
+      );
+      await expect(output.locator('[data-message-group]')).toHaveCount(3);
+      const read = () =>
+        placesOn(output, {
+          standard: '[data-layer="messages"]',
+          band: '[data-message-group="bottom-band"]',
+          box: '[data-message-group="bottom-centre-box"]',
+          corner: '[data-message-group="bottom-right-box"]',
+        });
+      // Settled: the places as the band's last measure left them (a font arriving re-measures it).
+      let places = await read();
+      await expect
+        .poll(async () => {
+          const next = await read();
+          const same = JSON.stringify(next) === JSON.stringify(places);
+          places = next;
+          return same;
+        }, at)
+        .toBe(true);
+      const { found, words } = places;
+      const { standard, band, box, corner } = found;
+      if (!standard || !band || !box || !corner || !words) throw new Error(`not all drawn ${at}`);
+      // Two lines or more, its words 5% in from each side.
+      expect(words.lines, at).toBeGreaterThanOrEqual(2);
+      expect(words.left, at).toBeGreaterThanOrEqual(0.05 - 0.002);
+      expect(words.right, at).toBeLessThanOrEqual(0.95 + 0.002);
+      // The row's band on the standard band, the boxes above both: nothing drawn over another.
+      expect(standard.bottom, at).toBe(size.height);
+      expect(band.bottom, at).toBeLessThanOrEqual(standard.top + 0.5);
+      expect(box.bottom, at).toBeLessThanOrEqual(band.top + 0.5);
+      expect(corner.bottom, at).toBeLessThanOrEqual(band.top + 0.5);
+    }
+  } finally {
+    await app.close();
   }
-  await app.close();
 });
