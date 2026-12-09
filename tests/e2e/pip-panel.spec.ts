@@ -1254,13 +1254,15 @@ test('compact first part (alpha.27 A): in a laptop’s short window, 1280 × 680
   await app.close();
 });
 
-test('compact first part with a box up (alpha.27 A, short words): at 1280 × 740, a 1366 × 768 laptop’s window, LIVE still stands, and On the screens now is one row with Swap and Take off', async () => {
+test('compact first part with a box up (alpha.27 A, short words): at 1280 × 740 LIVE stands, and On the screens now is one row with Swap and Take off', async () => {
   // A box up and nothing new chosen, the first part was On the screens now in three rows (about 100 px) over the
   // tiles, which camera and its line: about 230 px on CI's Windows, so the whole column scrolled on a laptop while a
   // box was up. In one row, with short words (the owner's yes) and no line under the list, about 124. While a box is
   // up, LIVE's own block also holds its Picture in Picture line (live-pip, about 40 px with its gap), so the room under
   // LIVE is that much less than with nothing up: about 100 at 680, too little (run 48240370926; nothing up stands
-  // there, :1221), and about 148 at 740, the inside of a 1366 × 768 laptop's window. A box up stands from about 715.
+  // there, :1221), and about 148 at 740. So a box up stands from about 715 px of window inside: not in a maximised
+  // 1366 × 768 laptop's window (about 680, :1221), where the whole column still scrolls while a box is up, as before A
+  // (its first part then about 248), and LIVE stands only while nothing is up.
   test.setTimeout(150_000);
   const { app } = await launchApp(CAMERA);
   const win = await operatorPage(app);
