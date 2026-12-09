@@ -292,7 +292,7 @@ Section 8 of `docs/parallel-run.md` has the steps: on the second computer choose
 
 **Paired devices always keep their places.** Pair the operator’s phones, stage tablets and nodes before the show. Drashti keeps places for them when new devices are waiting. If a new device says **Drashti is busy**, wait before pairing it, and check with the operator. Main shows a notice too. The hall’s screens carry on. This works the same on Mac and Windows; the usual connection limits still apply.
 
-Section 7 of `docs/parallel-run.md` has the steps: **Phones** in the header, **Let paired phones and tablets connect**, then **Pair a Remote / Stage device** for each phone or tablet. While they may connect, the header has less room: **Simple Mode** shows its icon alone below 1552 pixels wide, **Picture in Picture** below 1440, **Phones** (a phone) below 1312 and **Stream** below 1056 (since alpha.27; before, Simple Mode below 1472 and **Ready?**, then in the header, below 1376), their tooltips saying what each is, while **Screens**, **Audience** and **Stage** keep their words.
+Section 7 of `docs/parallel-run.md` has the steps: **Phones** in the header, **Let paired phones and tablets connect**, then **Pair a Remote / Stage device** for each phone or tablet. While they may connect, the header has less room: **Simple Mode** shows its icon alone below 1568 pixels wide, **Picture in Picture** below 1472, **Phones** (a phone) below 1328 and **Stream** below 1072 (since alpha.27; before, Simple Mode below 1472 and **Ready?**, then in the header, below 1376), their tooltips saying what each is, while **Screens**, **Audience** and **Stage** keep their words.
 
 ![The Phones panel](screenshots/phones-panel.png)
 
