@@ -268,6 +268,75 @@ describe('the position sweep read back from a recording', () => {
     expect('error' in extra ? extra.error : '').toMatch(/2 crossfades .* 1 fades asked and 2 passed over/u);
   });
 
+  it('passes over a crossfade the stream’s encoder stalled in, held whole or lost, never guessing which (S5, a-s5cue)', () => {
+    // CI's Windows (run 48356645230, try 1): the encoder gave nothing for 5.3 s as round 2's fade began, and the
+    // recording lost that fade. S5 now does such a round again, so its recording holds the stalled fade whole, in
+    // part, or not at all, then the round's fade again. Here a stalled fade at 4.5 s, the round done again at 10 s.
+    const stalledAt = 4500,
+      resetAt = 7000;
+    const stalled = (at: number) => Math.min(1, Math.max(0, (at - stalledAt) / DURATION));
+    const outgoing = (at: number) => (at < resetAt ? (at - 1000) / 1000 : (at - resetAt) / 1000);
+    const voices: Voice[] = [
+      {
+        tone: 440,
+        sweep: A,
+        position: outgoing,
+        gain: (at) => (at < resetAt ? 1 - stalled(at) : 1 - progress(at)),
+      },
+      {
+        tone: 880,
+        sweep: B,
+        position: (at) =>
+          at >= stalledAt && at < resetAt ? (at - stalledAt) / 1000 : at >= FADE_AT ? inClock(at) : null,
+        gain: (at) => (at < resetAt ? stalled(at) : progress(at)),
+      },
+    ];
+    const input: FadeInput = {
+      ...fade(),
+      steadyFrom: resetAt,
+      sounds: [
+        { role: 'out', key: 'out', band: 0, sweep: A, offset: (heard, at) => (heard - outgoing(at)) * 1000 },
+        { role: 'in', key: 'in', band: 1, sweep: B, offset: (heard, at) => (heard - inClock(at)) * 1000 },
+      ],
+    };
+    const lost = [{ at: stalledAt, durationMs: DURATION, bands: [0, 1] }];
+    const readAsked = (result: ReturnType<typeof heardFades>) => {
+      expect('error' in result ? result.error : '').toBe('');
+      const [only] = 'fades' in result ? result.fades : [];
+      if (!only) throw new Error('no fade');
+      expect(Math.abs(only.anchor.firstSampleAt - 3217)).toBeLessThanOrEqual(3);
+      for (const role of ['out', 'in'] as const) {
+        const s = sound(only, role);
+        expect(s.readings.length, role).toBeGreaterThanOrEqual(80);
+        for (const r of s.readings)
+          expect(Math.abs(r.ms), `${role} at ${String(r.t)} ms`).toBeLessThanOrEqual(3);
+      }
+    };
+    // Held whole: passed over in its order, the round's fade read as before.
+    const whole = record(10, 3217, voices);
+    readAsked(heardFades(readSweeps(whole, RATE, BANDS), [input], { lost }));
+    // Lost, as in the recorded try (nothing of it in the recording): nothing to pass over, the round's fade read.
+    const gone = Float32Array.from(whole);
+    gone.fill(
+      0,
+      Math.round(((stalledAt - 200 - 3217) / 1000) * RATE),
+      Math.round(((resetAt - 3217) / 1000) * RATE),
+    );
+    readAsked(heardFades(readSweeps(gone, RATE, BANDS), [input], { lost }));
+    // Two stalled, the recording holding one: which one can't be told, so it says so and matches nothing.
+    const one = heardFades(readSweeps(whole, RATE, BANDS), [input], {
+      lost: [{ at: 3500, durationMs: DURATION, bands: [0, 1] }, ...lost],
+    });
+    expect('error' in one ? one.error : '').toMatch(
+      /2 crossfades of sounds 0\+1, for 1 fades asked and 2 the stream’s encoder stalled in/u,
+    );
+    // No stall said: a crossfade more than asked is still said, as before.
+    const unsaid = heardFades(readSweeps(whole, RATE, BANDS), [input]);
+    expect('error' in unsaid ? unsaid.error : '').toBe(
+      'the recording shows 2 crossfades of sounds 0+1, for 1 fades asked',
+    );
+  });
+
   it('counts a crossfade only where both sounds are heard window after window, never a few clicks (QFP-6)', () => {
     // CI's Windows (a22-fadeprep-1125-105151-7516): a sound's start or stop is a click that lifts both bands over their
     // floor for 1-4 windows; three such clicks within 3 s were taken for a crossfade (8 counted for 3 fades).
