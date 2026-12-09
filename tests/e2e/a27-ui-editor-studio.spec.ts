@@ -342,26 +342,30 @@ test('A: the Motion group on one row at 1024 × 645, its words on seconds told b
 });
 
 /**
- * A group's thin lines between clusters seen where a row breaks beside them (at the end of a row or the start of the
- * next), and how many rows its clusters take.
+ * A group's thin lines between clusters that are wrong: seen where a row breaks beside them (at the end of a row or the
+ * start of the next), or unseen between two clusters on their row (review12); and how many rows its clusters take.
  */
-function breakLines(row: Element): { rows: number; seen: string[] } {
+function breakLines(row: Element): { rows: number; wrong: string[] } {
   const top = (el: Element) => Math.round(el.getBoundingClientRect().top);
+  const name = (el: Element | null) => el?.getAttribute('aria-label') ?? 'nothing';
   const rows = new Set(Array.from(row.querySelectorAll(':scope > [role="group"]')).map(top)).size;
-  const seen: string[] = [];
+  const wrong: string[] = [];
   for (const line of Array.from(row.querySelectorAll(':scope > span[aria-hidden="true"]'))) {
-    if (getComputedStyle(line).visibility === 'hidden') continue;
     const prev = line.previousElementSibling;
     const next = line.nextElementSibling;
-    if (!prev || top(prev) !== top(line))
-      seen.push(`at a row's start, before ${next?.getAttribute('aria-label') ?? 'nothing'}`);
-    if (!next || top(next) !== top(line))
-      seen.push(`at a row's end, after ${prev?.getAttribute('aria-label') ?? 'nothing'}`);
+    const startsRow = !prev || top(prev) !== top(line);
+    const endsRow = !next || top(next) !== top(line);
+    if (getComputedStyle(line).visibility === 'hidden') {
+      if (!startsRow && !endsRow) wrong.push(`unseen between ${name(prev)} and ${name(next)} on their row`);
+      continue;
+    }
+    if (startsRow) wrong.push(`seen at a row's start, before ${name(next)}`);
+    if (endsRow) wrong.push(`seen at a row's end, after ${name(prev)}`);
   }
-  return { rows, seen };
+  return { rows, wrong };
 }
 
-test('A: no thin line left at the end or start of a row where a group goes onto two, in the editor’s least window', async () => {
+test('A: no thin line left at the end or start of a row where a group goes onto two, and none hidden between two tools on a row, in the editor’s least window', async () => {
   test.setTimeout(120_000);
   const { app, ed } = await openSlideEditor('Placeholder A Lines');
   try {
@@ -381,7 +385,7 @@ test('A: no thin line left at the end or start of a row where a group goes onto 
       await ed.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
       const read = await ed.getByTestId(id).evaluate(breakLines);
       if (read.rows > 1) broken++;
-      expect(read.seen, `${name} at 900 × 645 (${String(read.rows)} rows)`).toEqual([]);
+      expect(read.wrong, `${name} at 900 × 645 (${String(read.rows)} rows)`).toEqual([]);
     }
     // The least window breaks some group onto two rows (Words, ~990 px of tools): else this checks nothing.
     expect(broken, 'groups on two rows at 900 × 645').toBeGreaterThanOrEqual(1);
