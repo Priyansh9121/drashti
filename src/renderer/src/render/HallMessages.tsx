@@ -260,11 +260,17 @@ interface Shown {
   off: number | null;
 }
 
-/** Messages in one place go one above another: from the edge inwards at the top and bottom, a column in the middle. */
-const groupKey = (look: MessageLook): string =>
+/**
+ * Messages in one place go one above another: from the edge inwards at the top and bottom, a column in the middle.
+ * A band runs the whole width whatever its words' column, so the bands in one row are one place (alpha.27,
+ * ui-output12: a left band and a centre band along the bottom were drawn one over the other).
+ */
+export const messageGroupKey = (look: Pick<MessageLook, 'place' | 'behind'>): string =>
   isDragged(look.place)
     ? `dragged:${String(look.place.x)},${String(look.place.y)}`
-    : `${look.place.row}-${look.place.column}-${look.behind === 'band' ? 'band' : 'box'}`;
+    : look.behind === 'band'
+      ? `${look.place.row}-band`
+      : `${look.place.row}-${look.place.column}-box`;
 
 /**
  * Every message with a look of its own, up or going out, in its place. `lift`: canvas pixels kept clear at the bottom
@@ -294,7 +300,7 @@ export function HallMessages({
   if (shown.length === 0) return null;
   const groups = new Map<string, Shown[]>();
   for (const s of shown) {
-    const key = groupKey(s.look);
+    const key = messageGroupKey(s.look);
     groups.set(key, [...(groups.get(key) ?? []), s]);
   }
   return (
