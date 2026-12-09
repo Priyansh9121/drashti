@@ -1182,6 +1182,15 @@ test('on a Mac with one display, a show screen restored over the whole operator 
   await expect.poll(async () => Math.max(0, ...(await endTimes(win)))).toBe(TWO_SECONDS);
   // Underneath, the window has started: its controls are there and listening.
   await operatorReady(win);
+  // Never on a hall screen, while it is there (on the Mac, checked while it held: Uncover the controls turned that
+  // screen off).
+  if (process.platform !== 'darwin') {
+    const output = await outputPage(app);
+    await expect(output.locator('#root')).toBeAttached();
+    await expect(output.getByTestId('opening')).toHaveCount(0);
+    await expect(output.getByTestId('opening-start')).toHaveCount(0);
+    await expect(output.locator('audio[data-opening-sound]')).toHaveCount(0);
+  }
   // Gone by itself once its two seconds are.
   await expect(opening(win)).toHaveCount(0, { timeout: 10_000 });
   await expect.poll(() => openingLog(userData).join(' | ')).toContain('Opening: ended by itself after');
@@ -1202,14 +1211,6 @@ test('on a Mac with one display, a show screen restored over the whole operator 
   const { heard } = heardGently(await notes());
   expect(Math.max(...heard.map((n) => n.at)), 'played well into its file').toBeGreaterThan(1);
   expect(Math.max(...heard.map((n) => n.at)), 'stopped as the two seconds ended').toBeLessThan(2.6);
-  // Never on a hall screen (on the Mac, checked while it held: Uncover the controls turned that screen off).
-  if (process.platform !== 'darwin') {
-    const output = await outputPage(app);
-    await expect(output.locator('#root')).toBeAttached();
-    await expect(output.getByTestId('opening')).toHaveCount(0);
-    await expect(output.getByTestId('opening-start')).toHaveCount(0);
-    await expect(output.locator('audio[data-opening-sound]')).toHaveCount(0);
-  }
   await app.close();
 });
 
