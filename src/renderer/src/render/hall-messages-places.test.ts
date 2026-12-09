@@ -3,7 +3,7 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 import type { MessageItem } from '../../../shared/engine/state';
 import { DEFAULT_MESSAGE_LOOK, type MessageLook } from '../../../shared/message-look';
-import { HallMessages, messageGroupKey } from './HallMessages';
+import { HallMessages, messageGroupKey, messageGroupStyle } from './HallMessages';
 
 /*
  * alpha.27 (ui-output12): messages with a look of their own never sit one over another. A band runs the whole width
@@ -52,5 +52,45 @@ describe('messages with a look of their own, each in its place', () => {
         message('right', look({ row: 'bottom', column: 'right' }, 'box')),
       ]),
     ).toEqual(['bottom-band', 'bottom-centre-box', 'bottom-right-box']);
+  });
+});
+
+describe('where a group of messages goes, clear of the bands', () => {
+  const clear = (lift: number, drop: number, top: number, bottom: number) => ({
+    lift,
+    drop,
+    bands: { top, bottom },
+  });
+
+  it('puts a box along the bottom above the standard band and its row’s bands, as tall as they are drawn', () => {
+    // A two-line standard band (182 px) and a bottom band of messages (110 px): the box 5% above both.
+    expect(
+      messageGroupStyle(look({ row: 'bottom', column: 'right' }, 'box'), CANVAS, clear(182, 0, 0, 110)),
+    ).toMatchObject({ bottom: 54 + 182 + 110, right: 96 });
+    // The row's band itself sits on the standard band.
+    expect(
+      messageGroupStyle(look({ row: 'bottom', column: 'left' }, 'band'), CANVAS, clear(182, 0, 0, 110)),
+    ).toMatchObject({ bottom: 182, left: 0, right: 0 });
+  });
+
+  it('puts a box along the top below the standard band there (over a lower third) and its row’s bands', () => {
+    expect(
+      messageGroupStyle(look({ row: 'top', column: 'left' }, 'none'), CANVAS, clear(0, 116, 90, 0)),
+    ).toMatchObject({ top: 54 + 116 + 90, left: 96 });
+    expect(
+      messageGroupStyle(look({ row: 'top', column: 'centre' }, 'band'), CANVAS, clear(0, 116, 90, 0)),
+    ).toMatchObject({ top: 116 });
+  });
+
+  it('leaves the middle row and a dragged place as their look puts them', () => {
+    const middle = look({ row: 'middle', column: 'centre' }, 'box');
+    expect(messageGroupStyle(middle, CANVAS, clear(182, 116, 90, 110))).toEqual(
+      messageGroupStyle(middle, CANVAS, clear(0, 0, 0, 0)),
+    );
+    const dragged = look({ x: 0.3, y: 0.6 }, 'box');
+    expect(messageGroupStyle(dragged, CANVAS, clear(182, 116, 90, 110))).toMatchObject({
+      left: 576,
+      top: 648,
+    });
   });
 });
