@@ -536,15 +536,20 @@ for (const mode of ['pro', 'simple'] as const)
         if (mode === 'simple') await statusMode(win, 'simple');
         const neighbours = async () =>
           (await steady(win)).filter((line) => !line.startsWith('[data-testid="today-calendar"]'));
+        // Every control from Help on but the calendar itself, which is after Help since alpha.27 (ui-top11, call B)
+        // and is checked on its own (its 24 px, its words); what follows it must not move as it comes and goes.
         const afterHelp = () =>
           bar(win)
             .locator('button')
             .evaluateAll((buttons) => {
               const help = buttons.findIndex((b) => b.getAttribute('data-testid') === 'help-toggle');
-              return buttons.slice(help).map((b) => {
-                const r = b.getBoundingClientRect();
-                return `${b.getAttribute('data-testid') ?? b.textContent}: ${r.x.toFixed(2)},${r.y.toFixed(2)} ${r.width.toFixed(2)}×${r.height.toFixed(2)}`;
-              });
+              return buttons
+                .slice(help)
+                .filter((b) => b.getAttribute('data-testid') !== 'today-calendar')
+                .map((b) => {
+                  const r = b.getBoundingClientRect();
+                  return `${b.getAttribute('data-testid') ?? b.textContent}: ${r.x.toFixed(2)},${r.y.toFixed(2)} ${r.width.toFixed(2)}×${r.height.toFixed(2)}`;
+                });
             });
         const before = (await settledSteady(win)).filter(
           (line) => !line.startsWith('[data-testid="today-calendar"]'),

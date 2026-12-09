@@ -53,7 +53,7 @@ import { ScreensSaidNotice } from '../screens/ScreensSaid';
  * saying so). Notices pop up just above it (NoticeArea).
  *
  * Its own controls hold still (alpha.24, lead 2's statusbar; alpha.25 item 17): what is always there comes first, in
- * its order (the screens' summary and Sound in fixed slots; the calendar; Help, with its ?'s room held), and
+ * its order (the screens' summary and Sound in fixed slots; Help, with its ?'s room held; the calendar), and
  * what comes and goes after it (Audience off and Stage off with Turn on, the warnings, what is muted, the captions'
  * warning), then the passing news, which gives up its room, the screens' line and the version's place. So nothing
  * that is always there moves as anything comes or goes (until then Sound and Help moved some 163 px as Stage off came
@@ -341,10 +341,14 @@ export function StatusBar({
             slots, so neither a disconnected output nor a failed screen can move the next control. */}
         <ScreensSummary onOpen={openDashboard} />
         <SoundStatus onOpen={onOpenScreens} />
-        <TodayStatus onOpen={onOpenCalendar} />
         {/* Help (alpha.24): the one switch for every ? and the buttons' keys, where the bar's ? was, in both modes; the
             bar's own ? after it while Help is on (Pro Mode's), from 1280 px wide, its room held while Help is off. */}
         <HelpSwitch platform={info?.platform ?? 'darwin'} ask={help.button} />
+        {/* The calendar after Help (alpha.27, ui-top11, the lead's call B; before it until then): its slot is held empty
+            until a calendar gives today's date (24 px below 1536 wide, up to 200 px from it), which left a gap between
+            Sound and Help of 77 px at 1280 and 256 at 1920. After Help the held room joins the free space before the
+            passing news, and a date arriving still moves nothing: Help is before it, and its room is the same. */}
+        <TodayStatus onOpen={onOpenCalendar} />
         {/* What comes and goes, after it, its room taken from the passing news'. Audience or Stage off (Session 50),
             with Turn on: in both modes. */}
         <SwitchedOffStatus />
