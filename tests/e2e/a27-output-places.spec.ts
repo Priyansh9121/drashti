@@ -175,7 +175,7 @@ const lowerThirdOn = (output: Page) =>
     return { bottom: scene.offsetHeight - (top + third.offsetHeight), transform: third.style.transform };
   });
 
-test('a lower third on air moves up out of the standard band’s way as the band comes in, by the engine’s clock, with reduced motion on the show computer too', async () => {
+test('a lower third on air moves up out of the standard band’s way as the band comes in and back down as it goes, by the engine’s clock, with reduced motion on the show computer too', async () => {
   test.setTimeout(150_000);
   const { app } = await launchApp({ DRASHTI_WINDOWED_OUTPUTS: '1', DRASHTI_TEST_CLOCK_HOLD: '1' });
   try {
@@ -221,11 +221,25 @@ test('a lower third on air moves up out of the standard band’s way as the band
       // At its place a quarter of a second after the band went up, nothing left moved.
       await holdClock(app, shownAt + 250);
       await expect.poll(async () => (await lowerThirdOn(output))?.transform).toBe('');
-      await holdClock(app, null);
+      // The band goes (the screens' clock held just before): laid out at its own height at once, drawn where the band
+      // had it, and back down by a quarter of a second after the engine says the band went.
+      const lifted = await lowerThirdOn(output);
+      if (!lifted) throw new Error('no lower third');
+      await holdClock(app, Date.now());
       await run(win, { type: 'hideMessage', messageId: id });
       await expect(output.locator('[data-layer="messages"]')).toHaveCount(0);
-      // Down at once with the band.
+      const bandOff = (await engineState(win)).standardBandOff;
+      if (bandOff === undefined) throw new Error('no time the band went');
       await expect.poll(async () => (await lowerThirdOn(output))?.bottom).toBe(own.bottom);
+      const going = await lowerThirdOn(output);
+      const above = Number(/^translateY\(-([\d.]+)px\)$/.exec(going?.transform ?? '')?.[1]);
+      expect(
+        Math.abs(above - (lifted.bottom - own.bottom)),
+        reduced ? 'reduced motion' : 'motion',
+      ).toBeLessThanOrEqual(1.5);
+      await holdClock(app, bandOff + 250);
+      await expect.poll(async () => (await lowerThirdOn(output))?.transform).toBe('');
+      await holdClock(app, null);
     }
   } finally {
     await app.close();
