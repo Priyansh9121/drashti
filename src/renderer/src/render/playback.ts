@@ -165,6 +165,11 @@ const SLOW_PICTURE_RATE_CHANGE = 0.25;
 const SLOW_SMALL_PICTURE_RATE_CHANGE = 0.5;
 /** The most pixels (width times height) a picture has for SLOW_SMALL_PICTURE_RATE_CHANGE: 1920 × 1080, either way up. */
 const SMALL_PICTURE_PIXELS = 1920 * 1080;
+/**
+ * A slow picture held ahead of its clock (HOLD_AHEAD, check()) is let go once its clock is within this much of it (s):
+ * half a check, so it plays on from at most that far either side, eased by at most a quarter, not at half its speed.
+ */
+const HOLD_AHEAD_UNTIL = CHECK_MS / 2 / 1000;
 /** How many of a picture's latest landings say how long its jumps take (the slowest of them). */
 const LANDINGS_KEPT = 3;
 /**
@@ -353,6 +358,14 @@ export function startPlayback(v: HTMLMediaElement, options: PlaybackOptions): Pl
   let framed = false;
   // Held still by its last check (s60-video4k2, options.still).
   let heldStill = false;
+  // Held where it landed, ahead of its clock, at rate 0 by its last check (HOLD_AHEAD, alpha.27).
+  let heldAhead = false;
+  /** Held ahead no longer, paused or held still instead: at its own speed for when it plays on (a cue's Go, S5, too). */
+  const letGoAhead = () => {
+    if (!heldAhead) return;
+    heldAhead = false;
+    if (v.playbackRate === 0) v.playbackRate = 1;
+  };
   const expected = () => playbackPosition(clock(), v.duration, engineNow());
   const frame = () => {
     if (framed) return;
@@ -450,7 +463,8 @@ export function startPlayback(v: HTMLMediaElement, options: PlaybackOptions): Pl
    * little early, so a timer that comes late still stops it within two frames.
    */
   const armHold = () => {
-    if (hold || v.paused || v.seeking) return;
+    // Held ahead of its clock (heldAhead) it does not move: its stop is timed once it plays on (its ratechange).
+    if (hold || heldAhead || v.paused || v.seeking) return;
     const end = endPoint(clock());
     if (end === null) return;
     const left = (end - v.currentTime) / (v.playbackRate || 1);
@@ -495,6 +509,7 @@ export function startPlayback(v: HTMLMediaElement, options: PlaybackOptions): Pl
     // Paused by the time bar (Session 54): held where it waits, exactly, as at an end point, every screen and the
     // audio player alike, until Play sends it on from there (a jump, landing as every jump does).
     if (c.seek?.paused) {
+      letGoAhead();
       if (wrap) clearTimeout(wrap);
       wrap = null;
       const intended = options.timing?.().seek;
@@ -522,6 +537,7 @@ export function startPlayback(v: HTMLMediaElement, options: PlaybackOptions): Pl
     // its decoder idle, no loop going round; put once where the engine sends it. Played on, and brought back by a
     // jump below, once it is held no longer.
     if (options.still?.() === true) {
+      letGoAhead();
       heldStill = true;
       if (wrap) clearTimeout(wrap);
       wrap = null;
@@ -574,14 +590,26 @@ export function startPlayback(v: HTMLMediaElement, options: PlaybackOptions): Pl
               maxRateChange: Math.max(limits.maxRateChange, slowRateChange()),
             }),
     );
+    // A slow picture further ahead of its clock than its jump point, not to be jumped (alpha.27): held where it is,
+    // its frame shown, until its clock comes within that point (HOLD_AHEAD below). A crossfade's easing goes first.
+    // Within a check of its loop's end it is not held: its way round (wrap, below) is armed there and puts it where
+    // its clock is; held, it would stand on a frame at, or past, that end until its clock came round to it.
+    const nearLoopEnd = c.loop && span > 0 && end - v.currentTime < CHECK_MS / 1000 + 0.05;
+    const holdAhead =
+      ease === null &&
+      slow !== null &&
+      !correction.seek &&
+      !nearLoopEnd &&
+      offset > (heldAhead ? HOLD_AHEAD_UNTIL : limits.jumpOver);
     // eslint-disable-next-line no-restricted-properties -- a length of time: how long it has played on since it landed or began
     const now = performance.now();
-    // Once it has played on a moment after landing (or before it jumps again): where it plays says how much
-    // further (or less far) to aim next time; after its start, whether it began in step. Still out of step
+    // Once it has played on a moment after landing (or before it jumps again, or is held ahead): where it plays says
+    // how much further (or less far) to aim next time; after its start, whether it began in step. Still out of step
     // then, it is aimed again at once (Sessions 31–36): catching up at 2% a second, a sound 0.3 s behind
-    // took 12 s, and a busy computer's never did.
+    // took 12 s, and a busy computer's never did. Held ahead, it is measured as it is held: measured later, the hold
+    // would have taken some of how far ahead it landed, and its next jump would be aimed that much too far.
     let measured: number | null = null;
-    if (settleFrom > 0 && (correction.seek || now - settleFrom >= SETTLE_MS)) {
+    if (settleFrom > 0 && (correction.seek || holdAhead || now - settleFrom >= SETTLE_MS)) {
       settleFrom = 0;
       // The lead that jump needed: what it was aimed with, less how far off it played on. The seek's own time is
       // learned as it lands; the rest is how long it takes to play on. Worked out from the lead it had before, as
@@ -614,8 +642,25 @@ export function startPlayback(v: HTMLMediaElement, options: PlaybackOptions): Pl
     if (correction.seek || reaim) {
       // A slow picture's catching-up speed (s60-video4k, up to SLOW_PICTURE_RATE_CHANGE) is not carried across its
       // jump: it lands at its own speed, as a picture whose speed changes by its own few percent does near enough.
-      if (slow !== null && Math.abs(v.playbackRate - 1) > limits.maxRateChange) v.playbackRate = 1;
+      // Held ahead (rate 0) alike.
+      if ((slow !== null || heldAhead) && Math.abs(v.playbackRate - 1) > limits.maxRateChange)
+        v.playbackRate = 1;
+      heldAhead = false;
       jump(c.loop && span > 0 ? start + ((at - start + lead()) % span) - lead() : at);
+    } else if (holdAhead) {
+      // HOLD_AHEAD (alpha.27): a slow picture that landed further ahead than its jump point (its jump aimed by a slower
+      // landing before it) was brought back at down to half its speed for a second or more, slow motion on every
+      // screen. Now it stays on the frame it landed on, at rate 0, not paused (no pause, no play: its decoder and
+      // every listener of `paused` as they were), until its clock comes within HOLD_AHEAD_UNTIL of it, at a check, then
+      // eased as before. A new jump lets it go at once (its own speed, above). Its stop at an end point (armHold) and its
+      // loop's way round (wrap) are timed by its speed, so neither is set while it is held; a prepared cue's rate 0
+      // (S5) is told apart from it (preparedStart).
+      heldAhead = true;
+      if (hold) clearTimeout(hold);
+      hold = null;
+      if (wrap) clearTimeout(wrap);
+      wrap = null;
+      if (v.playbackRate !== 0) v.playbackRate = 0;
     } else {
       // Faster or slower by up to its limits while easing, at the pitch it has (Chromium's default, asked to be sure).
       if (ease !== null && !v.preservesPitch) v.preservesPitch = true;
@@ -624,7 +669,8 @@ export function startPlayback(v: HTMLMediaElement, options: PlaybackOptions): Pl
       // A prepared cue (S5) starts at its own speed at Go, however late this check: a first rate of 1.02-1.03 started
       // its clock about 24 ms after it on CI (Chromium's time-stretch fills first), against 2 ms at 1 (a22-cue, 57
       // starts). Brought into step, as every picture is, from its next check.
-      const preparedStart = options.prepareScheduledStart === true && v.playbackRate === 0;
+      const preparedStart = options.prepareScheduledStart === true && v.playbackRate === 0 && !heldAhead;
+      heldAhead = false;
       const paced = up ? Math.min(up.maxRate, correction.rate + up.extra) : correction.rate;
       const rate = preparedStart ? 1 : paced;
       if (v.playbackRate !== rate) v.playbackRate = rate;
@@ -637,7 +683,7 @@ export function startPlayback(v: HTMLMediaElement, options: PlaybackOptions): Pl
     // A loop goes round by a jump, aimed as every jump is, from where the clock is, a moment before its end
     // (Sessions 31–36): left to the element's own loop, a whole file came round late, a picture 0.08 s and a
     // sound 0.2 to 0.3 s on a Mac, so a looping video's sound fell further behind each time round.
-    if (c.loop && span > 0 && !wrap) {
+    if (c.loop && span > 0 && !wrap && !heldAhead) {
       const left = end - v.currentTime;
       if (left < CHECK_MS / 1000 + 0.05)
         // eslint-disable-next-line no-restricted-syntax -- sends a loop round when its own position reaches its end; check() keeps it in step by the engine's time too
