@@ -301,7 +301,7 @@ const headerPlaces = (dialog: Locator) =>
       }),
     );
 
-test('Stream’s and Phones’ ? are in their panels’ headers, not the top bar: with Help on one click opens the manual at their passage, and with Help off their room is held, so nothing in the header moves as Help comes and goes (ui-top11, the lead’s call A)', async () => {
+test('Stream’s and Phones’ ? are in their panels’ headers, not the top bar: with Help on one click opens the manual over the panel at their passage and Esc gives the keyboard back to the ?, and with Help off their room is held, so nothing in the header moves as Help comes and goes (ui-top11, the lead’s call A)', async () => {
   test.setTimeout(120_000);
   const { app } = await launchApp(NETWORK_ENV);
   const win = await operatorPage(app);
@@ -340,16 +340,26 @@ test('Stream’s and Phones’ ? are in their panels’ headers, not the top bar
       `${topic}: Help on, nothing in its panel's header moved`,
     ).toEqual(off);
     await expect(win.getByTestId('app-header').locator('[data-what-is-this]')).toHaveCount(0);
-    // One click: the manual at its chapter, its feature marked.
+    // One click: the manual over the panel (a dialog over a dialog), the keyboard in it, at its chapter, its feature
+    // marked and in view (review11's T1).
     await ask.click();
     const manual = win.getByTestId('manual');
     await expect(manual).toBeVisible();
+    await expect
+      .poll(() => manual.evaluate((el) => el.contains(document.activeElement)), {
+        message: `${topic}: the keyboard in the manual`,
+      })
+      .toBe(true);
     await expect(manual.getByRole('heading', { level: 1 })).toHaveText(manualChapter(help.chapter).title);
-    await expect(manual.locator('[data-passage][data-current="true"]')).toHaveText(help.feature);
-    // Esc closes the manual, its panel still open under it; then the panel closes and Help goes off again.
+    const passage = manual.locator('[data-passage][data-current="true"]');
+    await expect(passage).toHaveText(help.feature);
+    await expect(passage).toBeInViewport();
+    // Esc closes the manual only: its panel still open under it, the keyboard back on the panel's ?. Then the panel
+    // closes and Help goes off again.
     await win.keyboard.press('Escape');
     await expect(manual).toBeHidden();
     await expect(dialog).toBeVisible();
+    await expect(ask, `${topic}: the keyboard back on its ?`).toBeFocused();
     await dialog.getByRole('button', { name: close }).click();
     await expect(dialog).toHaveCount(0);
     await toggle.dispatchEvent('click');
