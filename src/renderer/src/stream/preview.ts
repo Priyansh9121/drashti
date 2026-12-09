@@ -60,7 +60,9 @@ const PREVIEW_WAITS_MS = 400;
  * Ask for the Program (`watch`) once the panel `place` sits in has arrived (alpha.27, ui-top11; the a28 list's item 5).
  * Opening the stream's page starts its graphics warm-up when no hall screen has made what it draws with
  * (main/stream/stream-warm.ts), and on CI's Mac the Stream panel's first slide stayed on its first frame for over half
- * a second as it opened. So the page opens once the slide is over: as soon as the panel's own arrival (a CSS animation
+ * a second as it opened (fallback run 48242112638). That warm-up is the likely cause, not a proven one: no trace caught
+ * it, and the panel's own first drawing may hold the slide as well, which this leaves as it was. So the page opens out
+ * of the slide's way, once it is over: as soon as the panel's own arrival (a CSS animation
  * on it) ends or is stopped, at once when none plays (motion Off, reduced motion, the window still opening, no panel
  * arriving), and at the latest after PREVIEW_WAITS_MS (a hidden window draws no frames). Going live and recording
  * open the page themselves and never wait for this. Returns the let-go: it stops the wait, or lets go of the watch.
