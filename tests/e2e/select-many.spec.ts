@@ -241,3 +241,58 @@ test('playlists, the library’s presentations and Audio’s lists and sounds: m
   await expectNoSeriousA11yIssues(win, 'Audio with sounds chosen', '[data-testid="audio-group"]');
   await app.close();
 });
+
+test('a box held over the library’s second presentation keeps it chosen: the list never moves under the box as two are chosen, and the bar shows once it is let go', async () => {
+  const { app } = await launchApp();
+  const win = await operatorPage(app);
+  await operatorReady(win);
+  await win.setViewportSize({ width: 1280, height: 800 });
+  await win.evaluate(async () => {
+    const d = (globalThis as PageGlobals).drashti;
+    for (const name of ['Placeholder held one', 'Placeholder held two', 'Placeholder held three']) {
+      const made = await d.library.newFromWords(name, `${name} line\n`);
+      if (!made.ok) throw new Error(made.message);
+    }
+  });
+  const sheet = await openLibrary(win);
+  const library = sheet.getByTestId('presentation-list');
+  const rows = sheet.getByTestId('presentation-row');
+  await expect(rows.nth(2)).toBeVisible();
+  const [listBox, second] = await Promise.all([library.boundingBox(), rows.nth(1).boundingBox()]);
+  if (!listBox || !second) throw new Error('the library list or its second row is not drawn');
+  const chosen = () => marked(rows);
+  const frames = () =>
+    win.evaluate(
+      () =>
+        new Promise<void>((resolve) => {
+          requestAnimationFrame(() => requestAnimationFrame(() => resolve()));
+        }),
+    );
+  // From the list's left edge to the second row's middle, held there, the pointer then stirring a pixel at a time,
+  // each move drawn, as a hand's does. Rc6: the chosen bar showed above the list as the box reached the second row
+  // and moved the list 36 px down under the pointer, so the box went back off that row, the bar went, and so on.
+  const x = listBox.x + 60;
+  const y = second.y + second.height / 2;
+  await win.mouse.move(listBox.x + 3, listBox.y + 4);
+  await win.mouse.down();
+  await win.mouse.move(x, y, { steps: 10 });
+  await expect(win.getByTestId('select-box')).toHaveCount(1);
+  for (let i = 1; i <= 4; i++) {
+    await frames();
+    await win.mouse.move(x + i, y);
+    await frames();
+    const top = (await library.boundingBox())?.y ?? Number.NaN;
+    expect(
+      Math.abs(top - listBox.y),
+      `the list where it was under the held box (move ${String(i)})`,
+    ).toBeLessThanOrEqual(0.5);
+    expect(await chosen(), `two chosen under the held box (move ${String(i)})`).toBe(2);
+  }
+  // What is chosen is said while the box is held; the bar itself waits for the box to be let go.
+  await expect(sheet.getByTestId('chosen-said')).toHaveText('2 presentations chosen');
+  await win.mouse.up();
+  await expect(win.getByTestId('select-box')).toHaveCount(0);
+  await expect(sheet.getByTestId('chosen-bar')).toContainText('2 presentations chosen');
+  expect(await chosen()).toBe(2);
+  await app.close();
+});
