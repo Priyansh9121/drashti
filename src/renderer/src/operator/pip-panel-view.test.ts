@@ -182,3 +182,42 @@ describe('Picture in Picture’s panel: where the keyboard goes after Show on th
     );
   });
 });
+
+describe('Picture in Picture’s panel in a short window (CI’s Windows at 1024 × 645, run 48200991210)', () => {
+  const src = panelSource ?? '';
+
+  it('its first part, and only that, must be seen whole under LIVE, or the whole column scrolls (live-stand.ts)', () => {
+    const page = html();
+    expect(page.match(/data-live-whole=""/gu), 'one part').toHaveLength(1);
+    const whole = page.indexOf('data-live-whole=""');
+    // The tiles, Show on the screens and its line inside it; the corners after it.
+    expect(whole).toBeLessThan(page.indexOf('data-testid="pip-panel-kind"'));
+    expect(page.indexOf('data-testid="pip-panel-line"')).toBeGreaterThan(whole);
+    expect(page.indexOf('data-testid="pip-panel-corner"')).toBeGreaterThan(
+      page.indexOf('data-testid="pip-panel-line"'),
+    );
+  });
+
+  it('brings that part into view as it is asked for, after a box goes up from here, and as LIVE’s column flips', () => {
+    expect(src).toMatch(
+      /top\.current\?\.scrollIntoView\(\{ block: 'nearest' \}\);\s*\}\);\s*return \(\) => \{\s*cancelAnimationFrame\(frame\);\s*\};\s*\}, \[asked, shownAt, standing\]\);/u,
+    );
+    const at = src.indexOf('const show = async');
+    const show = src.slice(at, src.indexOf('\n  };', at));
+    expect(show.indexOf('setShownAt(Date.now());')).toBeGreaterThan(show.indexOf('if (!result.ok)'));
+  });
+
+  it('a corner’s name takes two lines where the column is narrow, never cut short with “…”', () => {
+    expect(src).toMatch(
+      /testId="pip-panel-corner"\s*\/\/[^\n]*\n\s*className="grid-cols-2 \[&>button\]:min-h-9 \[&>button\]:py-0\.5 \[&>button>span\]:whitespace-normal"/u,
+    );
+  });
+});
+
+describe('Picture in Picture’s panel: the keyboard’s next place, when the box comes up late', () => {
+  it('goes on from the panel, from nowhere, or from what holds the panel (where the focus keeper puts it)', () => {
+    expect(panelSource).toMatch(
+      /if \(at === null \|\| at === document\.body \|\| \(panel !== null && \(panel\.contains\(at\) \|\| at\.contains\(panel\)\)\)\)\s*next\.focus\(\);/u,
+    );
+  });
+});
