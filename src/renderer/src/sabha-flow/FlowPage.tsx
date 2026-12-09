@@ -283,13 +283,15 @@ export function FlowPage({ flow }: { flow: SabhaFlow }) {
           </span>
         )}
       </div>
-      {/* It scrolls, so it takes the keyboard (its arrows then go to the show, as everywhere in the window). */}
+      {/* It scrolls, so it takes the keyboard (its arrows then go to the show, as everywhere in the window). Its ring
+          inside its own edges (alpha.27, ui-flows12): it reaches the panel's sides and foot, whose scrolling cut the
+          ring's left, right and bottom away (as LIVE's scroller keeps its ring inside). */}
       <div
         ref={box}
         role="region"
         aria-label={`PDF page of ${flow.fileName}, ${percent}`}
         tabIndex={0}
-        className={`min-h-0 flex-1 select-none overflow-auto [scrollbar-gutter:stable] bg-panel-2 p-2 ${dragging ? 'cursor-grabbing' : movable ? 'cursor-grab' : ''}`}
+        className={`min-h-0 flex-1 select-none overflow-auto [scrollbar-gutter:stable] bg-panel-2 p-2 focus-visible:outline-offset-[-2px] ${dragging ? 'cursor-grabbing' : movable ? 'cursor-grab' : ''}`}
         onPointerDown={(e) => {
           if (e.button !== 0 || !e.isPrimary) return;
           const el = e.currentTarget;

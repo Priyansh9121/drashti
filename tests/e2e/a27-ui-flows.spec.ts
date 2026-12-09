@@ -5,6 +5,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { chooseMenuItem, dropFiles, launchApp, openLibrary, operatorPage, operatorReady } from './helpers';
 import { importItem } from './import-details';
+import { chooseInPanel, ENGLISH, openPanel, writeFlows } from './sabha-flow';
 
 /*
  * The first start, the setup wizard, Practice, the Sabha flow, the calendar and the wallpapers, lined up (alpha.27,
@@ -176,6 +177,74 @@ test('the setup wizard’s Sound step: each output a row at least 24 px tall, it
       }
       // The long one did wrap, and its radio stayed on the first line.
       expect(got.at(-1)?.height ?? 0).toBeGreaterThan(40);
+    }
+  } finally {
+    await app.close();
+  }
+});
+
+/**
+ * Where the keyboard is: whether its ring shows (:focus-visible) and how far it goes past each box around it that cuts
+ * what overflows it (a scroller), the most on any side (0: whole).
+ */
+const ringCut = (win: Page) =>
+  win.evaluate(() => {
+    const a = document.activeElement as HTMLElement | null;
+    if (!a) return { visible: false, cut: 99, by: 'nothing focused' };
+    const cs = getComputedStyle(a);
+    const ring = parseFloat(cs.outlineWidth) + parseFloat(cs.outlineOffset);
+    const r = a.getBoundingClientRect();
+    let cut = 0;
+    let by = '';
+    for (let up = a.parentElement; up && up !== document.body; up = up.parentElement) {
+      const ucs = getComputedStyle(up);
+      if (ucs.overflowX === 'visible' && ucs.overflowY === 'visible') continue;
+      const u = up.getBoundingClientRect();
+      const l = u.left + up.clientLeft;
+      const t = u.top + up.clientTop;
+      const sides = [
+        l - (r.left - ring),
+        t - (r.top - ring),
+        r.right + ring - (l + up.clientWidth),
+        r.bottom + ring - (t + up.clientHeight),
+      ];
+      const worst = Math.max(...sides);
+      if (worst > cut) {
+        cut = worst;
+        by = `${up.tagName.toLowerCase()}.${String(up.className).slice(0, 60)}`;
+      }
+    }
+    return { visible: a.matches(':focus-visible') && cs.outlineStyle !== 'none', cut, by };
+  });
+
+/** Tab until `target` has the keyboard (at most `max` presses). */
+async function tabTo(win: Page, target: Locator, max = 8): Promise<void> {
+  for (let i = 0; i < max; i++) {
+    if (await target.evaluate((el) => el === document.activeElement)) return;
+    await win.keyboard.press('Tab');
+  }
+  await expect(target).toBeFocused();
+}
+
+test('the Sabha flow’s PDF page: its ring, reached by the keyboard, shows whole inside the panel', async () => {
+  const { english } = await writeFlows({ english: ENGLISH });
+  const { app } = await launchApp();
+  try {
+    const win = await operatorPage(app);
+    await operatorReady(win);
+    const panel = await openPanel(win);
+    await chooseInPanel(app, panel, english, ENGLISH.fileName);
+    await panel.getByRole('tab', { name: 'PDF page' }).click();
+    const page = panel.getByTestId('flow-page-view').getByRole('region');
+    await expect(page).toBeVisible();
+    for (const s of SIZES) {
+      await sizeTo(app, win, s);
+      // From the zoom box, by the keyboard, as an operator reaches it.
+      await panel.getByTestId('flow-zoom').focus();
+      await tabTo(win, page);
+      const got = await ringCut(win);
+      expect(got.visible, `the ring shows at ${String(s.width)}`).toBe(true);
+      expect(got.cut, `cut by ${got.by} at ${String(s.width)}`).toBeLessThanOrEqual(0.5);
     }
   } finally {
     await app.close();
