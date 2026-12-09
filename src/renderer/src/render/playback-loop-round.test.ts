@@ -238,9 +238,10 @@ describe('a large looping picture goes round to its first frame (R13: the 4K sta
     expect(Math.abs(s.offset()), 'in step 4 s after its first turn').toBeLessThan(IN_STEP);
     const before = v.seekLog.length;
     runTo(s.when(2, 0.1), s.offset);
-    expect(Math.abs(s.offset()), 'its second turn, started early by its jump point, lands in step').toBeLessThan(
-      IN_STEP,
-    );
+    expect(
+      Math.abs(s.offset()),
+      'its second turn, started early by its jump point, lands in step',
+    ).toBeLessThan(IN_STEP);
     const worst = runTo(s.when(2, 2), s.offset);
     expect(v.seekLog.length - before, `second turn: its one landing (${said()})`).toBe(1);
     expect(v.seekLog.at(-1)?.to, 'second turn: at its first frame').toBe(0);
