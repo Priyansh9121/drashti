@@ -71,13 +71,17 @@ function buttonsIn(footer: string): FooterButton[] {
   return out;
 }
 
+/** A file's place under src/renderer/src: the glob names this test's own folder's files ./X, the others ../folder/X. */
+const place = (file: string): string =>
+  file.startsWith('./') ? `ui/${file.slice(2)}` : file.replace(/^\.\.\//u, '');
+
 const footers: Footer[] = Object.entries(sources).flatMap(([file, text]) => {
   const found: Footer[] = [];
   const at = /\bfooter=\{/gu;
   for (let m = at.exec(text); m; m = at.exec(text)) {
     const line = text.slice(0, m.index).split('\n').length;
     found.push({
-      at: `${file.replace('../', '')}:${line}`,
+      at: `${place(file)}:${line}`,
       buttons: buttonsIn(block(text, m.index + m[0].length)),
     });
   }
@@ -107,8 +111,9 @@ describe('dialog footers: one order and one look', () => {
     const odd = footers.flatMap((f) => {
       const primaries = f.buttons.filter((b) => b.variant === 'primary');
       // One main action (a wizard draws a different footer at each step: several, each alone in its step).
-      if (primaries.length !== 1) return [];
-      const main = f.buttons.indexOf(primaries[0] as FooterButton);
+      const [only] = primaries;
+      if (primaries.length !== 1 || !only) return [];
+      const main = f.buttons.indexOf(only);
       const wrong: string[] = [];
       if (main !== f.buttons.length - 1)
         wrong.push(`${f.at}: ${f.buttons.map((b) => b.words || '?').join(' | ')} (the main action not last)`);
