@@ -14,9 +14,8 @@ import { CI_WINDOW, sizeOperatorWindow } from './window-size';
  * rows and the wallpapers' tiles do, their icons on the Playlists and Wallpapers headings' icon line; each strip's last
  * part ends on that same right edge and is New or Import… itself, its ? (or the ?'s held room) before it (call C); each
  * strip's heading and button share a centre. In the top bar and the status bar every part shares the bar's centre, the
- * screens' summary and Sound are centred in their held slots, and the calendar's held slot is after Help (call B). The
- * top bar's group: Audience and Stage as tall as its other buttons with the same room inside each end (item 5), and its
- * first icon as far inside it as its last (item 6). In
+ * screens' summary and Sound are centred in their held slots, and the calendar's held slot is after Help (call B); the
+ * top bar's group's buttons all as tall, Audience and Stage too. In
  * Pro (Help off and on) and Simple Mode, with a playlist and a wallpaper, at CI's 1024 × 645 and at 1280 × 720; the
  * status bar again where its words show (from 1536 px), drawn at half size.
  * Placeholder content only.
@@ -78,53 +77,14 @@ const lines = (win: Page) =>
             return { name: name(el), off: (from + to) / 2 - (own.left + own.width / 2) };
           })
       : [];
-    // The top bar's group (Pro Mode): its buttons' heights, the padding of those that show their words, and how far in
-    // its first and last drawn part stand (an icon, or words: what is drawn, not words for screen readers only, whose
-    // box is 1 px, whatever class put them there).
-    const wordsOf = (el: Element) => {
-      const rects: DOMRect[] = [];
-      const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
-      for (let n = walker.nextNode(); n; n = walker.nextNode()) {
-        if (!n.textContent?.trim() || (n.parentElement?.getBoundingClientRect().width ?? 0) <= 1.5) continue;
-        const range = document.createRange();
-        range.selectNodeContents(n);
-        rects.push(...[...range.getClientRects()].filter((r) => r.width > 0.5));
-      }
-      return rects;
-    };
-    const drawnOf = (el: Element) => [
-      ...[...el.querySelectorAll('svg')].map((svg) => svg.getBoundingClientRect()),
-      ...wordsOf(el),
-    ];
-    const groupEl = header?.querySelector('[data-top-group]');
-    const groupButtons = groupEl
-      ? [...groupEl.querySelectorAll('button:not([data-what-is-this])')].filter(seen)
-      : [];
-    const groupBox = groupEl?.getBoundingClientRect();
-    const firstButton = groupButtons.at(0);
-    const lastButton = groupButtons.at(-1);
-    const firstDrawn = firstButton ? drawnOf(firstButton) : [];
-    const lastDrawn = lastButton ? drawnOf(lastButton) : [];
-    const group =
-      groupBox && firstDrawn.length > 0 && lastDrawn.length > 0
-        ? {
-            firstIn: Math.min(...firstDrawn.map((r) => r.left)) - groupBox.left,
-            lastIn: groupBox.right - Math.max(...lastDrawn.map((r) => r.right)),
-            heights: groupButtons.map((b) => ({ name: name(b), height: b.getBoundingClientRect().height })),
-            pads: groupButtons
-              .filter((b) => wordsOf(b).length > 0)
-              .map((b) => {
-                const style = getComputedStyle(b);
-                return {
-                  name: name(b),
-                  left: parseFloat(style.paddingLeft),
-                  right: parseFloat(style.paddingRight),
-                };
-              }),
-          }
-        : null;
+    // The top bar's group (Pro Mode): each of its buttons' heights.
+    const groupHeights = [
+      ...(header?.querySelectorAll('[data-top-group] button:not([data-what-is-this])') ?? []),
+    ]
+      .filter(seen)
+      .map((b) => ({ name: name(b), height: b.getBoundingClientRect().height }));
     return {
-      group,
+      groupHeights,
       pills: pills.flatMap((p) =>
         p && seen(p) ? [{ ...box(p), icon: box(p.querySelector('svg'))?.left ?? null }] : [],
       ),
@@ -166,7 +126,7 @@ const lines = (win: Page) =>
 const near = (a: number | null | undefined, b: number | null | undefined) =>
   a !== null && a !== undefined && b !== null && b !== undefined && Math.abs(a - b) <= 0.5;
 
-test('the left column’s pills, headings, rows, tiles and strip buttons share their edges, and every part of the top bar, the strips and the status bar shares its centre, the top bar’s group even at its ends, in Pro (Help off and on) and Simple Mode at 1024 × 645 and 1280 × 720, the status bar’s words too at 2048 wide (ui-top11)', async () => {
+test('the left column’s pills, headings, rows, tiles and strip buttons share their edges, and every part of the top bar, the strips and the status bar shares its centre, the top bar’s buttons as tall as each other, in Pro (Help off and on) and Simple Mode at 1024 × 645 and 1280 × 720, the status bar’s words too at 2048 wide (ui-top11)', async () => {
   test.setTimeout(150_000);
   const { app } = await launchApp();
   const win = await operatorPage(app);
@@ -266,29 +226,13 @@ test('the left column’s pills, headings, rows, tiles and strip buttons share t
       for (const part of got.header.parts)
         if (!near(part.middle, headerMiddle))
           faults.push(`top bar: ${part.name} centred at ${String(part.middle)}, not ${String(headerMiddle)}`);
-      // The top bar's group (Pro Mode): every button as tall as the others, Audience and Stage too; every one that shows
-      // its words with the same room inside each end as the others; its first icon as far inside its left edge as its
-      // last icon (or words) inside its right edge.
+      // The top bar's group (Pro Mode): every button as tall as the others, Audience and Stage too.
       if (mode === 'pro') {
-        const group = got.group;
-        expect(group, `${at}: the top bar's group`).not.toBeNull();
-        if (group) {
-          const tall = group.heights[0]?.height;
-          for (const b of group.heights)
-            if (!near(b.height, tall))
-              faults.push(`top bar: ${b.name} is ${String(b.height)} px tall, not ${String(tall)}`);
-          expect(group.pads.length, `${at}: buttons with their words`).toBeGreaterThanOrEqual(3);
-          const pad = group.pads[0]?.left;
-          for (const b of group.pads)
-            if (!near(b.left, pad) || !near(b.right, pad))
-              faults.push(
-                `top bar: ${b.name} has ${String(b.left)} and ${String(b.right)} px inside, not ${String(pad)}`,
-              );
-          if (!near(group.firstIn, group.lastIn))
-            faults.push(
-              `top bar: the group's first part ${group.firstIn.toFixed(1)} px inside it, its last ${group.lastIn.toFixed(1)}`,
-            );
-        }
+        expect(got.groupHeights.length, `${at}: the top bar's group`).toBeGreaterThanOrEqual(7);
+        const tall = got.groupHeights[0]?.height;
+        for (const b of got.groupHeights)
+          if (!near(b.height, tall))
+            faults.push(`top bar: ${b.name} is ${String(b.height)} px tall, not ${String(tall)}`);
       }
       const footerMiddle = got.footer.middle + got.footer.border / 2;
       for (const part of got.footer.parts)

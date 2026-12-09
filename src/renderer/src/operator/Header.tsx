@@ -21,7 +21,6 @@ import { LiveStatus } from './StatusLine';
 import { ScreenSwitchButtons } from './ScreenSwitches';
 import {
   COMPACT_HEADER_GAP,
-  groupEndClass,
   HELP_ROOM,
   HIDDEN_IF_NARROWER,
   iconClass,
@@ -105,13 +104,8 @@ export function Header({
             <LiveStatus />
           </div>
         </HeaderStates>
-        {/* Its right end's room where Stream shows its words and Simple Mode its icon alone (top-bar.ts), so the first
-            icon and the last stand as far in (alpha.27, ui-top11). */}
         <div
-          className={cx(
-            'flex shrink-0 items-center gap-0.5 rounded-lg border border-header-field/40 p-0.5',
-            groupEndClass(crowded),
-          )}
+          className="flex shrink-0 items-center gap-0.5 rounded-lg border border-header-field/40 p-0.5"
           data-top-group=""
           data-crowded={crowded ? 'true' : undefined}
         >

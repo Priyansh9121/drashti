@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
   COMPACT_HEADER_GAP,
-  groupEndClass,
   HELP_ROOM,
   HIDDEN_IF_NARROWER,
   iconClass,
@@ -54,19 +53,14 @@ const PX = {
   /** A ? beside Stream and Phones, and the gap before it. */
   help: 20 + 2,
   screens: 100,
-  /**
-   * Audience On and Stage On, each with its dot, and the gap between them: 8 px wider each since alpha.27 (ui-top11),
-   * with the group's 12 px inside each end (ScreenSwitches.tsx, SWITCH_SIZE) where the small size had 8.
-   */
-  switches: 111 + 2 + 90,
+  /** Audience On and Stage On, each with its dot, and the gap between them. */
+  switches: 103 + 2 + 82,
   /** A hairline between the group's parts. */
   divider: 1,
   /** The gap between the group's parts. */
   gap: 2,
   /** The group's edge and the room inside it. */
   edge: 2 + 4,
-  /** More room inside its right edge where Stream shows its words and Simple Mode its icon alone (alpha.27, ui-top11). */
-  endRoom: 5,
 };
 
 /** Whether a button shows its words at this width. */
@@ -88,8 +82,7 @@ function groupWidth(width: number, crowded: boolean, force?: IconAloneButton): n
     PX.divider,
     button('simple'),
   ];
-  const endRoom = button('stream') !== PX.icon && button('simple') === PX.icon ? PX.endRoom : 0;
-  return parts.reduce((a, b) => a + b, 0) + PX.gap * (parts.length - 1) + PX.edge + endRoom;
+  return parts.reduce((a, b) => a + b, 0) + PX.gap * (parts.length - 1) + PX.edge;
 }
 
 /** How wide the whole bar must be at this width, on air (the longest), with LIVE and at least PX.line of its line. */
@@ -142,13 +135,6 @@ describe('the top bar’s words', () => {
         expect(wordsClass(b, crowded)).toBe(`max-[${from}px]:sr-only`);
         expect(iconClass(b, crowded)).toBe(`max-[${from}px]:w-8 max-[${from}px]:px-0`);
       }
-    // The group's right end: its room from where Stream shows its words to where Simple Mode shows its own.
-    for (const { crowded } of MODES) {
-      const at = crowded ? 'crowded' : 'quiet';
-      expect(groupEndClass(crowded)).toBe(
-        `min-[${String(WORDS_FROM.stream[at])}px]:max-[${String(WORDS_FROM.simple[at])}px]:pr-[7px]`,
-      );
-    }
     // Below 1280 px with Phones on, the ? go and the network's badge says its count alone, as before.
     expect(HIDDEN_IF_NARROWER).toBe('max-[1280px]:hidden');
     expect(WORDS_IF_NARROWER).toBe('max-[1280px]:sr-only');

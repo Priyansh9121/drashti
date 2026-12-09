@@ -26,18 +26,15 @@ export type IconAloneButton = (typeof MAY_SHOW_ICON_ALONE)[number];
  * on Windows (top-bar.test.ts); its affected words wait one more 16 px step, keeping at least 48 px of the live line.
  * Crowded widths were worked out again by top-bar.test.ts's own budget when Announcements' button left the bar
  * (before: 1648, 1552, 1488 and 1312), and both again in alpha.27 when Ready? left it and Picture in Picture (its words
- * wider) came into its place (before: Simple Mode 1280 and 1472, Ready? 1184 and 1376, Phones and Stream as then), and
- * again in alpha.27 (ui-top11) when Audience and Stage took the group's button height and padding, 16 px wider in all,
- * and the group's right end its room (GROUP_END_ROOM); before: Simple Mode 1360 and 1552, Picture in Picture 1248 and
- * 1440, Phones 1120 and 1312, Stream 1056.
+ * wider) came into its place (before: Simple Mode 1280 and 1472, Ready? 1184 and 1376, Phones and Stream as now).
  */
 export const WORDS_FROM: Readonly<
   Record<IconAloneButton, { readonly quiet: number; readonly crowded: number }>
 > = {
-  simple: { quiet: 1376, crowded: 1568 },
-  pip: { quiet: 1264, crowded: 1472 },
-  phones: { quiet: 1136, crowded: 1328 },
-  stream: { quiet: 1072, crowded: 1072 },
+  simple: { quiet: 1360, crowded: 1552 },
+  pip: { quiet: 1248, crowded: 1440 },
+  phones: { quiet: 1120, crowded: 1312 },
+  stream: { quiet: 1056, crowded: 1056 },
 };
 
 /** Each button's class names below its width: its words for screen readers only, and itself square (32 px). */
@@ -45,36 +42,22 @@ const BELOW: Readonly<
   Record<IconAloneButton, Readonly<Record<'quiet' | 'crowded', { words: string; icon: string }>>>
 > = {
   simple: {
-    quiet: { words: 'max-[1376px]:sr-only', icon: 'max-[1376px]:w-8 max-[1376px]:px-0' },
-    crowded: { words: 'max-[1568px]:sr-only', icon: 'max-[1568px]:w-8 max-[1568px]:px-0' },
+    quiet: { words: 'max-[1360px]:sr-only', icon: 'max-[1360px]:w-8 max-[1360px]:px-0' },
+    crowded: { words: 'max-[1552px]:sr-only', icon: 'max-[1552px]:w-8 max-[1552px]:px-0' },
   },
   pip: {
-    quiet: { words: 'max-[1264px]:sr-only', icon: 'max-[1264px]:w-8 max-[1264px]:px-0' },
-    crowded: { words: 'max-[1472px]:sr-only', icon: 'max-[1472px]:w-8 max-[1472px]:px-0' },
+    quiet: { words: 'max-[1248px]:sr-only', icon: 'max-[1248px]:w-8 max-[1248px]:px-0' },
+    crowded: { words: 'max-[1440px]:sr-only', icon: 'max-[1440px]:w-8 max-[1440px]:px-0' },
   },
   phones: {
-    quiet: { words: 'max-[1136px]:sr-only', icon: 'max-[1136px]:w-8 max-[1136px]:px-0' },
-    crowded: { words: 'max-[1328px]:sr-only', icon: 'max-[1328px]:w-8 max-[1328px]:px-0' },
+    quiet: { words: 'max-[1120px]:sr-only', icon: 'max-[1120px]:w-8 max-[1120px]:px-0' },
+    crowded: { words: 'max-[1312px]:sr-only', icon: 'max-[1312px]:w-8 max-[1312px]:px-0' },
   },
   stream: {
-    quiet: { words: 'max-[1072px]:sr-only', icon: 'max-[1072px]:w-8 max-[1072px]:px-0' },
-    crowded: { words: 'max-[1072px]:sr-only', icon: 'max-[1072px]:w-8 max-[1072px]:px-0' },
+    quiet: { words: 'max-[1056px]:sr-only', icon: 'max-[1056px]:w-8 max-[1056px]:px-0' },
+    crowded: { words: 'max-[1056px]:sr-only', icon: 'max-[1056px]:w-8 max-[1056px]:px-0' },
   },
 };
-
-/**
- * The group's right end (alpha.27, ui-top11): where Stream shows its words (its icon 16 px inside the group's left edge)
- * and Simple Mode its icon alone (8 px inside its square, so 11 px inside the group's right edge), 5 px more room inside
- * the right edge, so the first icon and the last stand as far in. Where both show their words, or both their icon
- * alone, the ends match already. Whole class names, so Tailwind finds them.
- */
-const GROUP_END_ROOM: Readonly<Record<'quiet' | 'crowded', string>> = {
-  quiet: 'min-[1072px]:max-[1376px]:pr-[7px]',
-  crowded: 'min-[1072px]:max-[1568px]:pr-[7px]',
-};
-
-/** The group's right end, with or without the network's badge in the bar. */
-export const groupEndClass = (crowded: boolean): string => GROUP_END_ROOM[crowded ? 'crowded' : 'quiet'];
 
 /** A button's words: for screen readers only below its width. */
 export const wordsClass = (button: IconAloneButton, crowded: boolean): string =>
