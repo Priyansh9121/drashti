@@ -208,6 +208,66 @@ describe('the position sweep read back from a recording', () => {
     expect('error' in result ? result.error : '').toMatch(/settled/u);
   });
 
+  it('passes over, in order, a crossfade the recording holds that no fade asks for (S5 redone after the playlist’s own)', () => {
+    // CI's Windows (rc6, S5's round 2): LIVE answered the playItem 9.8 s late, after its playlist had crossfaded by
+    // itself; S5 lets that crossfade end and does the round again, so its recording holds one more crossfade of the
+    // same two sounds than it asks about (counted, it was "2 crossfades … for 1 fades asked").
+    const ownAt = 4500,
+      resetAt = 7000;
+    const own = (at: number) => Math.min(1, Math.max(0, (at - ownAt) / DURATION));
+    // The outgoing video plays from 1 s, crossfades out by itself, and is put back at 0 by the round's reset.
+    const outgoing = (at: number) => (at < resetAt ? (at - 1000) / 1000 : (at - resetAt) / 1000);
+    const voices: Voice[] = [
+      {
+        tone: 440,
+        sweep: A,
+        position: outgoing,
+        gain: (at) => (at < resetAt ? 1 - own(at) : 1 - progress(at)),
+      },
+      {
+        tone: 880,
+        sweep: B,
+        position: (at) =>
+          at >= ownAt && at < resetAt ? (at - ownAt) / 1000 : at >= FADE_AT ? inClock(at) : null,
+        gain: (at) => (at < resetAt ? own(at) : progress(at)),
+      },
+    ];
+    const input: FadeInput = {
+      ...fade(),
+      steadyFrom: resetAt,
+      sounds: [
+        { role: 'out', key: 'out', band: 0, sweep: A, offset: (heard, at) => (heard - outgoing(at)) * 1000 },
+        { role: 'in', key: 'in', band: 1, sweep: B, offset: (heard, at) => (heard - inClock(at)) * 1000 },
+      ],
+    };
+    const readings = readSweeps(record(10, 3217, voices), RATE, BANDS);
+    // Not told of it: the count still says so.
+    const counted = heardFades(readings, [input]);
+    expect('error' in counted ? counted.error : '').toMatch(/2 crossfades .* 1 fades asked/u);
+    // Told of it: passed over, and the asked fade read as before.
+    const result = heardFades(readings, [input], {
+      unasked: [{ at: ownAt, durationMs: DURATION, bands: [0, 1] }],
+    });
+    expect('error' in result ? result.error : '').toBe('');
+    const [only] = 'fades' in result ? result.fades : [];
+    if (!only) throw new Error('no fade');
+    expect(Math.abs(only.anchor.firstSampleAt - 3217)).toBeLessThanOrEqual(3);
+    for (const role of ['out', 'in'] as const) {
+      const s = sound(only, role);
+      expect(s.readings.length, role).toBeGreaterThanOrEqual(80);
+      for (const r of s.readings)
+        expect(Math.abs(r.ms), `${role} at ${String(r.t)} ms`).toBeLessThanOrEqual(3);
+    }
+    // Told of one more than the recording holds: said so, never a fade matched to the wrong stretch.
+    const extra = heardFades(readings, [input], {
+      unasked: [
+        { at: 3500, durationMs: DURATION, bands: [0, 1] },
+        { at: ownAt, durationMs: DURATION, bands: [0, 1] },
+      ],
+    });
+    expect('error' in extra ? extra.error : '').toMatch(/2 crossfades .* 1 fades asked and 2 passed over/u);
+  });
+
   it('counts a crossfade only where both sounds are heard window after window, never a few clicks (QFP-6)', () => {
     // CI's Windows (a22-fadeprep-1125-105151-7516): a sound's start or stop is a click that lifts both bands over their
     // floor for 1-4 windows; three such clicks within 3 s were taken for a crossfade (8 counted for 3 fades).
