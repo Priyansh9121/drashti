@@ -1209,3 +1209,39 @@ test('where LIVE first stands in a short window with the panel open, its first p
   await seenWhole(p.status, `${at}: the line under it`);
   await app.close();
 });
+
+test('compact first part (alpha.27 A): in a laptop’s short window, 1280 × 680, with a camera chosen and nothing up, LIVE stands over the panel and all of its first part is seen', async () => {
+  // A 1366 × 768 laptop's window maximised gives about 680 px of content (1920 × 1080 at 150 %: about 670). There the
+  // first part (the tiles, which camera, Show on the screens, the line under it) was about 180 px on CI's Windows
+  // against about 143 under a standing LIVE, so the whole column scrolled and LIVE's picture went out of sight while
+  // Picture in Picture was open (pip-panel:1146, run 48222345694). Compact: the tiles one short row and Show beside the
+  // camera's list, about 122 px (S/drafts/a28-pip-compact.md).
+  test.setTimeout(150_000);
+  const { app } = await launchApp(CAMERA);
+  const win = await operatorPage(app);
+  await operatorReady(win);
+  await wordsUp(win);
+  await addCamera(win);
+  const p = parts(win);
+  const live = win.getByTestId('live-column');
+  const where = '1280 × 680, a camera chosen, nothing up';
+  await sizeOperatorWindow(app, win, { width: 1280, height: 680 });
+  await closePanel(win);
+  await openFromStrip(win);
+  // The hint put away, as after a first box.
+  if ((await p.hint.count()) > 0) await p.gotIt.click();
+  await expect(p.hint).toHaveCount(0);
+  await expect(p.tile('Camera')).toHaveAttribute('aria-checked', 'true');
+  await expect(p.show).toHaveText(WORDS.show);
+  await expect(live, `${where}: LIVE stands`).toHaveAttribute('data-still', 'true');
+  await seenWhole(p.tiles, `${where}: the tiles`);
+  await seenWhole(p.camera, `${where}: which camera`);
+  await seenWhole(p.show, `${where}: Show on the screens`);
+  await seenWhole(p.status, `${where}: the line under it`);
+  // Opened afresh, the same: LIVE stands from the start.
+  await closePanel(win);
+  await openFromStrip(win);
+  await expect(live, `${where}, opened again: LIVE stands`).toHaveAttribute('data-still', 'true');
+  await seenWhole(p.show, `${where}, opened again: Show on the screens`);
+  await app.close();
+});
