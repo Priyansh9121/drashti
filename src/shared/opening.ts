@@ -39,6 +39,13 @@ export const OPENING_HOLD_MS = 2000;
  * with it (Session 59: at 9 s, outlasting the cap alone, the opening moved for 17 frames while the last step ran).
  */
 export const OPENING_START_HOLD_MS = 15_000;
+/**
+ * The longest it waits, black, for an operator window covered from its start to be on screen (alpha.27, a-openshown):
+ * a Mac with one display, a show screen restored over the whole window before that window was ever on screen. A Mac
+ * never counts such a window as shown, and the opening's sound made in it stayed silent (CI's Mac, P10). Uncover the
+ * controls, or that screen turned off, brings the window on screen; past this limit it plays as before, unseen.
+ */
+export const OPENING_UNSEEN_HOLD_MS = 60_000;
 /** The opening's own copy of its photo is at most this big (it fills the operator window). */
 export const OPENING_COPY_WIDTH = 1920;
 export const OPENING_COPY_HEIGHT = 1200;
@@ -147,6 +154,11 @@ export interface OpeningPlan {
   sound?: string;
   /** The hall's screens are still getting ready: it waits for them (OPENING_HOLD_MS at most) before it moves. */
   hold?: boolean;
+  /**
+   * The operator window is covered from its start (a Mac: a show screen over it before it was ever on screen): it waits
+   * for the window to be on screen (opening:shown), OPENING_UNSEEN_HOLD_MS at most, before it prepares and moves.
+   */
+  unseen?: boolean;
   /** Drashti's default photo, nothing being chosen: shown whole, and never with a sound. */
   defaultPhoto?: boolean;
 }

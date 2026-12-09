@@ -1,3 +1,5 @@
+import { OPENING_MS, OPENING_START_HOLD_MS, OPENING_UNSEEN_HOLD_MS } from '../../shared/opening';
+
 /*
  * Whether the opening plays as Drashti starts (Session 55, the owner's brief of 3 Nov 2026, shared/opening.ts): once,
  * when a person starts Drashti, on Main's operator window. Never when Drashti starts again by itself or for a reason
@@ -120,4 +122,32 @@ export class OpeningKeys {
     if (input.type === 'keyUp') this.held.delete(code);
     return true;
   }
+}
+
+/**
+ * Whether the opening waits for the operator window to be on screen (alpha.27, a-openshown): on a Mac, a show screen
+ * restored over the operator window's display before that window was ever on screen. A Mac never counts such a window
+ * as shown (Electron's 'show' follows its occlusion), and the opening's sound made in it stayed silent (CI's Mac, P10).
+ * Never otherwise: nothing over it, a window already on screen (covered later, its sound plays), or Windows.
+ */
+export function openingWaitsToBeSeen(f: { mac: boolean; seen: boolean; covering: number }): boolean {
+  return f.mac && !f.seen && f.covering > 0;
+}
+
+/**
+ * How long Main keeps the opening's keys if its page never says it ended (ms): its longest hold (the window's,
+ * OPENING_START_HOLD_MS), its photo's wait and its two seconds, with room to spare (Session 58); waiting for the
+ * window to be on screen, that wait's limit first.
+ */
+export function openingKeysLimitMs(unseen: boolean): number {
+  return (unseen ? OPENING_UNSEEN_HOLD_MS : 0) + OPENING_MS + OPENING_START_HOLD_MS + 3000;
+}
+
+/**
+ * Whether the end-to-end test shows the operator window itself, given DRASHTI_TEST_SHOW_OPERATOR as switches.ts reads
+ * it (operator-window.ts): only 'test', so it can put a show screen over the window first, as a restored show does at a
+ * Mac's start. Off unless a test asks for it; a packaged Drashti never honours it (switches.ts).
+ */
+export function operatorShownByTest(value: string | undefined): boolean {
+  return value === 'test';
 }

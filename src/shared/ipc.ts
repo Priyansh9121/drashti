@@ -457,6 +457,8 @@ export const IPC = {
     key: 'opening:key',
     /** main -> operator: every hall screen has drawn its first frame: it may move. */
     screens: 'opening:screens',
+    /** main -> operator: the operator window, covered from its start, is on screen: it may prepare and move. */
+    shown: 'opening:shown',
     /** main -> operator: File › Opening… was chosen. */
     open: 'opening:open',
   },
@@ -2410,6 +2412,7 @@ export interface EventContract {
   [IPC.drop.open]: { at: number };
   [IPC.opening.key]: { at: number };
   [IPC.opening.screens]: { at: number };
+  [IPC.opening.shown]: { at: number };
   [IPC.opening.open]: { at: number };
   [IPC.videoCaptions.changed]: { mediaId: string; view: VideoCaptionChoice };
   [IPC.captions.prototypeChanged]: CaptionReview;
