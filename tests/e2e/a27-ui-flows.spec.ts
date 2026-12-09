@@ -241,6 +241,113 @@ async function tabTo(win: Page, target: Locator, max = 8): Promise<void> {
   await expect(target).toBeFocused();
 }
 
+interface Edges {
+  top: number;
+  bottom: number;
+  left: number;
+  right: number;
+}
+
+test('Set Up Screens keeps one height from step to step: its Back and its Start, Done, Next or Finish stay put, and a long step scrolls inside it with nothing cut (1024 × 645 and 1920 × 1080)', async () => {
+  // alpha.27 A (ui-flows12): centred at each step's own height, its buttons moved up to 116 px from one step to the next
+  // at 1024 × 645 (Next at 449, 500, 492, 563, then Finish at 447), so a second click of Next landed on the step.
+  const { app } = await launchApp();
+  try {
+    const win = await operatorPage(app);
+    await operatorReady(win);
+    await chooseMenuItem(app, 'set-up-screens');
+    const wizard = win.getByTestId('setup-wizard');
+    const step = wizard.getByTestId('setup-step');
+    await expect(step).toHaveText('Screens');
+    const STEPS = ['Welcome', 'Screens', 'Sound', 'Stream', 'Finish'];
+    let at = 1;
+    const measure = () =>
+      wizard.evaluate((w) => {
+        const edges = (el: Element | null | undefined): Edges | null => {
+          const b = el?.getBoundingClientRect();
+          return b ? { top: b.top, bottom: b.bottom, left: b.left, right: b.right } : null;
+        };
+        const footer = w.querySelector('footer');
+        const buttons = [...(footer?.querySelectorAll('button') ?? [])];
+        const body = footer?.previousElementSibling ?? null;
+        return {
+          window: window.innerHeight,
+          dialog: edges(w),
+          footer: edges(footer),
+          last: edges(buttons.at(-1)),
+          back: edges(buttons.find((b) => b.textContent.trim() === 'Back')),
+          body: edges(body),
+          scrolls: body ? getComputedStyle(body).overflowY : '',
+          // Its last line, with the body scrolled to its end: inside the body, not under the footer.
+          end: body
+            ? (() => {
+                body.scrollTop = body.scrollHeight;
+                const last = [...body.querySelectorAll('*')]
+                  .filter((e) => e.getClientRects().length > 0)
+                  .at(-1);
+                return last ? last.getBoundingClientRect().bottom : NaN;
+              })()
+            : NaN,
+        };
+      });
+    const off = (a: Edges | null, b: Edges | null) =>
+      a && b
+        ? Math.max(
+            Math.abs(a.top - b.top),
+            Math.abs(a.bottom - b.bottom),
+            Math.abs(a.left - b.left),
+            Math.abs(a.right - b.right),
+          )
+        : 99;
+    for (const s of SIZES) {
+      await sizeTo(app, win, s);
+      // From its Welcome.
+      for (; at > 0; at--) {
+        await wizard.getByRole('button', { name: 'Back', exact: true }).click();
+        await expect(step).toHaveText(STEPS[at - 1] ?? '');
+      }
+      let first: Awaited<ReturnType<typeof measure>> | null = null;
+      let back: Edges | null = null;
+      for (const [i, name] of STEPS.entries()) {
+        const where = `${name} at ${String(s.width)}`;
+        await expect(step).toHaveText(name);
+        if (!first) {
+          // Arrived (its rise over): two reads alike.
+          await expect
+            .poll(async () => off((await measure()).dialog, (await measure()).dialog))
+            .toBeLessThanOrEqual(0.5);
+          first = await measure();
+        }
+        const ref = first;
+        await expect
+          .poll(async () => off((await measure()).dialog, ref.dialog), `the dialog, ${where}`)
+          .toBeLessThanOrEqual(0.5);
+        const got = await measure();
+        expect(off(got.footer, ref.footer), `its footer, ${where}`).toBeLessThanOrEqual(0.5);
+        expect(off(got.last, ref.last), `its Start, Done, Next or Finish, ${where}`).toBeLessThanOrEqual(0.5);
+        if (i > 0) {
+          back ??= got.back;
+          expect(off(got.back, back), `its Back, ${where}`).toBeLessThanOrEqual(0.5);
+        }
+        // All of it in the window; a long step scrolls in its body, its last line above the footer.
+        expect(got.dialog?.top ?? -1, `its top in the window, ${where}`).toBeGreaterThanOrEqual(0);
+        expect(got.dialog?.bottom ?? 1e9, `its foot in the window, ${where}`).toBeLessThanOrEqual(got.window);
+        expect(got.scrolls, `its body scrolls, ${where}`).toBe('auto');
+        expect(got.end, `its last line inside its body, ${where}`).toBeLessThanOrEqual(
+          (got.body?.bottom ?? 0) + 0.5,
+        );
+        await expectFits(wizard, `Set Up Screens, ${where}`);
+        if (i < STEPS.length - 1) {
+          await wizard.getByTestId('setup-next').click();
+          at = i + 1;
+        }
+      }
+    }
+  } finally {
+    await app.close();
+  }
+});
+
 test('the Sabha flow’s PDF page: its ring, reached by the keyboard, shows whole inside the panel', async () => {
   const { english } = await writeFlows({ english: ENGLISH });
   const { app } = await launchApp();
