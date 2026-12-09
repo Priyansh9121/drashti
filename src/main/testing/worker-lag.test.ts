@@ -85,16 +85,22 @@ describe('watching the worker', () => {
       const c = process.cpuUsage(cpuFrom);
       return (c.user + c.system) / 1000;
     };
+    // A second watch around the hold only, read before anything waits: its worst step is the hold, whatever the
+    // system does to this process before or after it (review10, A6 follow-up 2).
+    const held = watchWorker(100);
     while ((Date.now() < until || spent() < 300) && Date.now() < cap) {
       // Held.
     }
+    const h = held();
     await new Promise((resolve) => setTimeout(resolve, 80));
     const r = stop();
     expect(r.maxMs).toBeGreaterThanOrEqual(250);
     expect(r.elu).toBeGreaterThan(0.3);
-    // The step the hold fell in: its tick (due at 100 ms) came after the hold, and that step was busy.
+    // Over the life: some step's tick came late by most of the hold.
     expect(r.worstMs).toBeGreaterThanOrEqual(150);
-    expect(r.worstElu).toBeGreaterThan(0.6);
+    // Around the hold: its one step, its tick (due at 100 ms) late by the rest of the hold, and that step busy.
+    expect(h.worstMs).toBeGreaterThanOrEqual(150);
+    expect(h.worstElu).toBeGreaterThan(0.6);
     expect(r.workerCpuMs).toBeGreaterThanOrEqual(300);
     expect(r.wallMs).toBeGreaterThanOrEqual(400);
     // Read once: a second read is the same reading.
