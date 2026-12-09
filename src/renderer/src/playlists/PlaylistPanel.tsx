@@ -474,11 +474,14 @@ function PlaylistTree({ platform, simple }: { platform: string; simple: boolean 
                     // as wide a name): the 28 px room and the row's 1 px border fill its min-h-8, so it has no
                     // padding of its own, and a wrapped room keeps a gap-y-0.5 from the name. Every other row
                     // keeps its end padding and its one line (the owner, 2 Dec 2026: Repeat rows only; a day
-                    // playlist's name may end in "…", QA23-STAGE8-5).
+                    // playlist's name may end in "…", QA23-STAGE8-5). That padding is exactly the buttons' room
+                    // since alpha.27 (ui-top11's pass 2, the lead's D2): Rename, Delete and ⋯ are 28 px each from
+                    // 4 px in, so they reach 88 px (pr-22) from the row's end; 96 before (pr-24), whose spare 8 px
+                    // left Simple Mode's "Sabha, 9 Dec 2026" ending in "…" 6 px short at every size.
                     node.kind === 'repeat'
                       ? 'flex min-h-8 min-w-0 flex-wrap items-center gap-x-1.5 gap-y-0.5 py-0 pr-2 text-sm'
                       : 'flex min-h-8 min-w-0 items-center gap-1.5 py-1 text-sm',
-                    node.kind !== 'repeat' && 'pr-24',
+                    node.kind !== 'repeat' && ROW_END_ROOM,
                   )}
                 >
                   <span aria-hidden="true" className="flex w-4 shrink-0 justify-center text-muted">
@@ -609,6 +612,13 @@ function PlaylistTree({ platform, simple }: { platform: string; simple: boolean 
  * 3rem, and the buttons (at the row's foot) go with it.
  */
 const REPEAT_ROW_END = 'h-7 w-[7.125rem] shrink-0';
+
+/**
+ * Every other row's end padding: the room Rename (from 3.75rem), Delete (from 2rem) and the mouse's ⋯ (from 0.25rem)
+ * take at its end, each a small IconButton (28 px), so they reach 5.5rem: pr-22 (alpha.27, ui-top11's pass 2, the
+ * lead's D2; pr-24 before, 8 px more than they need).
+ */
+export const ROW_END_ROOM = 'pr-22';
 
 /** A Repeat Slides playlist's Start, or its Stop while it goes round (Session 26d). */
 function RepeatRowButton({ playlistId, name }: { playlistId: string; name: string }) {
