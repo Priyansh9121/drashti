@@ -416,8 +416,16 @@ test('the Sabha flow: a row’s Edit, Add item below and Remove (or its ⋯), an
     const panel = await openPanel(win);
     await chooseInPanel(app, panel, english, ENGLISH.fileName);
     await expect(panel.getByTestId('flow-row')).toHaveCount(5, { timeout: 30_000 });
-    for (const s of SIZES) {
+    // The ⋯ under 20rem (a-flowrows): at 1024 and at 1920 as it opens (the playlists' first width, 300 px: the list
+    // ~272 px); the three with the playlists' column at its most (520 px: the list ~490 px), last, as it is kept.
+    const CASES = [
+      { s: SIZES[0], most: false },
+      { s: SIZES[1], most: false },
+      { s: SIZES[1], most: true },
+    ] as const;
+    for (const { s, most } of CASES) {
       await sizeTo(app, win, s);
+      if (most) await playlistsColumn(win, 'End');
       const rows = await panel.getByTestId('flow-read-list').evaluate((list) =>
         [...list.querySelectorAll('li')].map((li) => {
           const row = li.querySelector('[data-testid="flow-row"]');
@@ -449,11 +457,11 @@ test('the Sabha flow: a row’s Edit, Add item below and Remove (or its ⋯), an
           };
         }),
       );
-      const at = `at ${String(s.width)}`;
+      const at = `at ${String(s.width)}${most ? ', the playlists’ column at its most' : ''}`;
       expect(rows).toHaveLength(5);
       for (const [i, row] of rows.entries()) {
         expect(row.names, `row ${String(i)}'s buttons ${at}`).toEqual(
-          s.width === 1024 ? ['flow-row-more'] : ['flow-row-edit', 'flow-row-add', 'flow-row-remove'],
+          most ? ['flow-row-edit', 'flow-row-add', 'flow-row-remove'] : ['flow-row-more'],
         );
         for (const b of row.buttons)
           expect(Math.abs(b ?? 99), `row ${String(i)}'s button ${at}`).toBeLessThanOrEqual(0.5);
@@ -467,6 +475,29 @@ test('the Sabha flow: a row’s Edit, Add item below and Remove (or its ⋯), an
     await app.close();
   }
 });
+
+/**
+ * The playlists' column (with the Sabha flow's space over it) at its least or its most, by its splitter's keys (as
+ * sabha-flow-now-next.spec.ts's); the keyboard then leaves it.
+ */
+async function playlistsColumn(win: Page, key: 'Home' | 'End'): Promise<void> {
+  const splitter = win.getByRole('separator', { name: 'Resize the playlists', exact: true });
+  await splitter.focus();
+  await splitter.press(key);
+  await win.evaluate(() => {
+    (document.activeElement as HTMLElement | null)?.blur();
+  });
+  await win.evaluate(
+    () =>
+      new Promise<void>((resolve) => {
+        requestAnimationFrame(() => {
+          requestAnimationFrame(() => {
+            resolve();
+          });
+        });
+      }),
+  );
+}
 
 /** Each word of these rows that breaks inside itself (one word on two lines: break-words' last resort). */
 function wordsBroken(rows: Element[]): string[] {
@@ -490,7 +521,7 @@ function wordsBroken(rows: Element[]): string[] {
   return broken;
 }
 
-test('the Sabha flow: in a narrow list a row’s Edit, Add item below and Remove fold into one ⋯, so its words break only between words; its menu, F2, Delete and Shift+F10 as before; wide, the three', async () => {
+test('the Sabha flow: in a narrow list a row’s Edit, Add item below and Remove fold into one ⋯, so its words break only between words; its menu, F2, Delete and Shift+F10 as before; at 1920 as it opens (under 20rem) the ⋯ and its menu; with the playlists’ column at its most, the three', async () => {
   const { english } = await writeFlows({ english: ENGLISH });
   const { app } = await launchApp();
   try {
@@ -509,23 +540,32 @@ test('the Sabha flow: in a narrow list a row’s Edit, Add item below and Remove
     };
     const THREE = ['flow-row-edit', 'flow-row-add', 'flow-row-remove'];
 
-    // Wide (1920 × 1080: the playlists' first width, 300 px): the three on each row, no ⋯; the pencil edits.
+    // 1920 × 1080 as it opens (the playlists' first width, 300 px: the list ~272 px, under 20rem, a-flowrows): the ⋯
+    // alone on each row, its words whole; its menu's Edit…, Add item below… and Remove do as the three did.
     await sizeTo(app, win, SIZES[1]);
-    for (const id of THREE) expect(await laidOut(id), `${id} at 1920`).toBe(5);
-    expect(await laidOut('flow-row-more'), 'the ⋯ at 1920').toBe(0);
+    expect(await laidOut('flow-row-more'), 'the ⋯ at 1920').toBe(5);
+    for (const id of THREE) expect(await laidOut(id), `${id} at 1920`).toBe(0);
     expect(await rows.evaluateAll(wordsBroken), 'words broken at 1920').toEqual([]);
+    const moreButtons = panel.getByTestId('flow-row-more');
+    const menuOf = (no: string) => win.getByRole('menu', { name: `Item ${no}`, exact: true });
     await rows.nth(2).hover();
-    await panel.getByTestId('flow-row-edit').nth(2).click();
+    await moreButtons.nth(2).click();
+    const items1920 = menuOf('3').getByRole('menuitem');
+    await expect(items1920).toHaveCount(4);
+    for (const [k, name] of ['Edit…', 'Add item above…', 'Add item below…', 'Remove'].entries())
+      await expect(items1920.nth(k)).toContainText(name);
+    await menuOf('3').getByRole('menuitem', { name: 'Edit…' }).click();
     await expect(dialog.getByTestId('flow-item-no')).toHaveValue('3');
     await cancel();
-    // Its + adds below it (numbered "2a" to begin with; Cancel adds nothing), its trash removes it (Undo puts it back).
     await rows.nth(1).hover();
-    await panel.getByTestId('flow-row-add').nth(1).click();
+    await moreButtons.nth(1).click();
+    await menuOf('2').getByRole('menuitem', { name: 'Add item below…' }).click();
     await expect(dialog.getByTestId('flow-item-no')).toHaveValue('2a');
     await cancel();
     await expect(rows).toHaveCount(5);
     await rows.nth(4).hover();
-    await panel.getByTestId('flow-row-remove').nth(4).click();
+    await moreButtons.nth(4).click();
+    await menuOf('5').getByRole('menuitem', { name: 'Remove' }).click();
     await expect(rows).toHaveCount(4);
     await win.getByTestId('undo-removal').getByRole('button').click();
     await expect(rows).toHaveCount(5);
@@ -580,6 +620,29 @@ test('the Sabha flow: in a narrow list a row’s Edit, Add item below and Remove
     await expect(rows.nth(1)).toBeFocused();
     await rows.nth(4).focus();
     await win.keyboard.press('Delete');
+    await expect(rows).toHaveCount(4);
+    await win.getByTestId('undo-removal').getByRole('button').click();
+    await expect(rows).toHaveCount(5);
+
+    // Wide (1920 × 1080, the playlists' column at its most, 520 px: the list ~490 px, from 20rem): the three on each
+    // row, no ⋯; the pencil edits.
+    await sizeTo(app, win, SIZES[1]);
+    await playlistsColumn(win, 'End');
+    for (const id of THREE) expect(await laidOut(id), `${id} at 1920, the column at its most`).toBe(5);
+    expect(await laidOut('flow-row-more'), 'the ⋯ at 1920, the column at its most').toBe(0);
+    expect(await rows.evaluateAll(wordsBroken), 'words broken at 1920, the column at its most').toEqual([]);
+    await rows.nth(2).hover();
+    await panel.getByTestId('flow-row-edit').nth(2).click();
+    await expect(dialog.getByTestId('flow-item-no')).toHaveValue('3');
+    await cancel();
+    // Its + adds below it (numbered "2a" to begin with; Cancel adds nothing), its trash removes it (Undo puts it back).
+    await rows.nth(1).hover();
+    await panel.getByTestId('flow-row-add').nth(1).click();
+    await expect(dialog.getByTestId('flow-item-no')).toHaveValue('2a');
+    await cancel();
+    await expect(rows).toHaveCount(5);
+    await rows.nth(4).hover();
+    await panel.getByTestId('flow-row-remove').nth(4).click();
     await expect(rows).toHaveCount(4);
     await win.getByTestId('undo-removal').getByRole('button').click();
     await expect(rows).toHaveCount(5);
