@@ -227,11 +227,14 @@ export function FlowReadList({
                     : 'border-transparent text-fg hover:bg-panel-2',
                 )}
               >
-                {line.video && <Film size={14} aria-hidden="true" className="mt-0.5 shrink-0 text-muted" />}
+                {/* On the first line's middle (alpha.27, ui-flows12): 3 px down its 20 px (was 2, 1 px high). */}
+                {line.video && <Film size={14} aria-hidden="true" className="mt-[3px] shrink-0 text-muted" />}
                 <span className="min-w-0 flex-1">
                   <FlowLineWords line={line} lang={partsLang} />
                 </span>
               </button>
+              {/* Each 28 px button on the row's first line's middle (alpha.27, ui-flows12): the line's middle is 15 px down
+                  the row (its border and py-1, then half its 20 px), so 1 px down (mt-0.5 had them 1 px low). */}
               {edits && (
                 <>
                   <RowAction
@@ -242,7 +245,7 @@ export function FlowReadList({
                       edits.onEdit(i);
                     }}
                     testId="flow-row-edit"
-                    className="mt-0.5"
+                    className="mt-px"
                   />
                   <RowAction
                     icon={Plus}
@@ -256,7 +259,7 @@ export function FlowReadList({
                       if (edits.canAdd) edits.onAdd(i + 1);
                     }}
                     testId="flow-row-add"
-                    className="mt-0.5"
+                    className="mt-px"
                   />
                   <RowAction
                     icon={Trash2}
@@ -266,7 +269,7 @@ export function FlowReadList({
                       removeHere(i);
                     }}
                     testId="flow-row-remove"
-                    className="mt-0.5"
+                    className="mt-px"
                     danger
                   />
                 </>
