@@ -217,4 +217,34 @@ describe('a large looping picture goes round to its first frame (R13: the 4K sta
     expect(worst, `${worst.toFixed(3)} s off at worst around the second turn`).toBeLessThan(IN_STEP);
     s.stop();
   });
+
+  /**
+   * review11 H1: a first time round is timed by nothing (no turn measured yet), so it lands as far behind as its first
+   * frame took. A busier decoder than CI's, whose first frame alone takes longer than its jump point to land, and a
+   * picture that started in step, so it never jumped before (no slow landing known): a jump to bring it back would land
+   * mid-GOP, R13's own stall, on that first turn.
+   */
+  const SLOW_FIRST_FRAME = { ...HEVC_4K_CI_MAC, baseMs: 300 };
+
+  it('a first time round timed by nothing yet, landing later than its jump point, is brought back by speed, never jumped mid-GOP; its next turn lands in step (H1)', () => {
+    const v = new LoopMedia(LENGTH, SLOW_FIRST_FRAME, 3840, 2160);
+    const s = looping(v, 0);
+    runTo(s.when(1, -1), s.offset);
+    expect(v.seekLog.length, 'started in step: never jumped before its first turn').toBe(0);
+    runTo(s.when(1, 4), s.offset);
+    const said = () => v.seekLog.map((k) => `${k.to.toFixed(3)} s in ${String(k.tookMs)} ms`).join(', ');
+    expect(v.seekLog.length, `first turn: its one landing (${said()})`).toBe(1);
+    expect(v.seekLog[0]?.to, `first turn: at its first frame (${said()})`).toBe(0);
+    expect(Math.abs(s.offset()), 'in step 4 s after its first turn').toBeLessThan(IN_STEP);
+    const before = v.seekLog.length;
+    runTo(s.when(2, 0.1), s.offset);
+    expect(Math.abs(s.offset()), 'its second turn, started early by its jump point, lands in step').toBeLessThan(
+      IN_STEP,
+    );
+    const worst = runTo(s.when(2, 2), s.offset);
+    expect(v.seekLog.length - before, `second turn: its one landing (${said()})`).toBe(1);
+    expect(v.seekLog.at(-1)?.to, 'second turn: at its first frame').toBe(0);
+    expect(worst, `${worst.toFixed(3)} s off at worst after its second turn`).toBeLessThan(IN_STEP);
+    s.stop();
+  });
 });
