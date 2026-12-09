@@ -440,10 +440,11 @@ export function DesignGroup() {
       </Cluster>
       <Divider />
       <Cluster name="Darken behind the words">
+        {/* Wide enough for its longest choice (alpha.27, ui-editor12: "A band behind the words" was cut). */}
         <Select
           aria-label="Darken behind the words"
           data-testid="design-darken"
-          className="w-44"
+          className="w-54"
           disabled={off || master}
           value={slide?.darken?.kind ?? 'none'}
           onChange={(e) => {
