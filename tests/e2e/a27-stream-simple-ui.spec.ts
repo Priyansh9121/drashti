@@ -135,3 +135,19 @@ test('in a contrast theme (forced colours) the Stream panel shows which layout i
     expect(chosen?.at?.[i] ?? -1, 'its words where the other’s are').toBeCloseTo(other?.at?.[i] ?? -2, 1);
   await app.close();
 });
+
+test('the Stream panel’s Record menu: each entry has its icon, Record video too (ui-top11’s A pass: the one without)', async () => {
+  const { app } = await launchApp();
+  const win = await operatorPage(app);
+  const panel = await openStream(app, win);
+  await panel.getByTestId('start-recording').click();
+  const menu = win.getByRole('menu', { name: 'Record' });
+  await expect(menu).toBeVisible();
+  const entries = menu.getByRole('menuitem');
+  await expect(entries).toHaveText(['Record sound', 'Record video', 'Choose recording folder…']);
+  for (const entry of await entries.all())
+    await expect(entry.locator('svg'), `${await entry.innerText()}: its icon`).toHaveCount(1);
+  await win.keyboard.press('Escape');
+  await expect(menu).toHaveCount(0);
+  await app.close();
+});
