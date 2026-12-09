@@ -981,13 +981,16 @@ describe('measuring only (a-heartlog; macp9: an output stopped drawing as its vi
     );
   });
 
-  it('the restarts come exactly as without measuring, report for report (the same made-up pages, measured and not)', () => {
+  it('the restarts, and what the operator is told, come exactly as without measuring, report for report (the same made-up pages, measured and not; review12 nit)', () => {
     const pages = (measures: boolean) => {
       now = 0;
       rev = 0;
       stuck = [];
+      told = [];
+      kept = [];
+      back = [];
       said = [];
-      make(false, false, undefined, measures);
+      make(false, true, undefined, measures);
       let seed = 7;
       const random = () => {
         seed = (seed * 1103515245 + 12345) % 2147483648;
@@ -1012,14 +1015,18 @@ describe('measuring only (a-heartlog; macp9: an output stopped drawing as its vi
           beat.opened('hall');
         }
       }
-      return { stuck: [...stuck], said: said.length };
+      return { stuck: [...stuck], told: [...told], kept: [...kept], back: [...back], said: said.length };
     };
     const measured = pages(true);
     const not = pages(false);
     expect(measured.stuck.length).toBeGreaterThan(0);
+    expect(measured.told.length).toBeGreaterThan(0);
     expect(measured.said).toBeGreaterThan(0);
     expect(not.said).toBe(0);
     expect(measured.stuck).toEqual(not.stuck);
+    expect(measured.told).toEqual(not.told);
+    expect(measured.kept).toEqual(not.kept);
+    expect(measured.back).toEqual(not.back);
   });
 
   it('behind within its grace and drawing again by itself: never restarted, one line saying so at its next report, however many reports it was behind', () => {
