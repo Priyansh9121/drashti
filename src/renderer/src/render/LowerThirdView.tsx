@@ -234,7 +234,10 @@ export function LowerThirdView({
   canvas: Size;
   /** Which picture this is: a hall screen, or the stream (a key and fill pair is the stream's). */
   place: 'hall' | 'stream';
-  /** Canvas pixels to keep clear at the bottom. */
+  /**
+   * Canvas pixels kept clear at the bottom: the lower third sits at its own height, or just on them when they reach
+   * higher (alpha.27, ui-output12: the standard messages' band was drawn over its lower part).
+   */
   lift?: number;
   /** A template thumbnail paints one frame at this clock time. */
   frozenAt?: number | undefined;
@@ -326,7 +329,7 @@ export function LowerThirdView({
         position: 'absolute',
         left: 0,
         right: 0,
-        bottom: (canvas.height * look.bottom) / 100 + lift,
+        bottom: Math.max((canvas.height * look.bottom) / 100, lift),
         display: 'flex',
         justifyContent: justify,
         padding: style.fullWidth ? 0 : `0 ${String(side)}px`,
