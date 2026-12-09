@@ -35,6 +35,8 @@ let server: Server | null = null;
 beforeEach(() => {
   dir = mkdtempSync(join(tmpdir(), 'drashti-media-serving-'));
 });
+// 15 s for this hook, longer than its 10 s wait for open files (a hook's own default is 10 s too): a file left open
+// fails with "files sendFile left open", not "Hook timed out" (review11 M1).
 afterEach(async () => {
   await new Promise<void>((resolve) => {
     if (server) server.close(() => resolve());
@@ -54,7 +56,7 @@ afterEach(async () => {
   vi.mocked(createReadStream).mockClear();
   // A cleanup safety only, beside the wait above: tried again briefly if Windows still holds the folder.
   rmSync(dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
-});
+}, 15_000);
 
 /** A server sending `file` (or saying it is not there), on a port of its own. */
 async function listen(file: string, tag?: string): Promise<number> {
