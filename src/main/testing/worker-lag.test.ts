@@ -56,15 +56,24 @@ describe('watching the worker', () => {
   it('sees its own loop held: late by about as long, and busy', async () => {
     const stop = watchWorker();
     await new Promise((resolve) => setTimeout(resolve, 60));
+    // The worker's own loop held, as a spawnSync of PowerShell holds it: 300 ms of the clock AND of the processor, so a
+    // test process the system sets aside meanwhile (a busy CI runner) holds it longer, never less (review10 SHOULD), up
+    // to 20 s of the clock at most.
     const until = Date.now() + 300;
-    while (Date.now() < until) {
-      // The worker's own loop held, as a spawnSync of PowerShell holds it.
+    const cap = Date.now() + 20_000;
+    const cpuFrom = process.cpuUsage();
+    const spent = () => {
+      const c = process.cpuUsage(cpuFrom);
+      return (c.user + c.system) / 1000;
+    };
+    while ((Date.now() < until || spent() < 300) && Date.now() < cap) {
+      // Held.
     }
     await new Promise((resolve) => setTimeout(resolve, 80));
     const r = stop();
     expect(r.maxMs).toBeGreaterThanOrEqual(250);
     expect(r.elu).toBeGreaterThan(0.3);
-    expect(r.workerCpuMs).toBeGreaterThanOrEqual(200);
+    expect(r.workerCpuMs).toBeGreaterThanOrEqual(300);
     expect(r.wallMs).toBeGreaterThanOrEqual(400);
     // Read once: a second read is the same reading.
     expect(stop()).toEqual(r);
