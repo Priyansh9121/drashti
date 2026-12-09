@@ -8,7 +8,7 @@ import { renderEditedSlide } from '../../../../shared/slide-design';
 import type { EditDoc, EditSlide } from '../../../../shared/slide-edit';
 import { findSlide, newSlide } from '../../editor/ops';
 import { turnPdfPageRight } from '../../editor/pdf-page-ops';
-import { picturePage, presentationPages, screensPage, slidePage, slidePages } from './pages';
+import { picturePage, presentationPages, screensPage, slidePage, slidePages, slideTitle } from './pages';
 
 /*
  * A deck looked through on a phone (Session 54, D1/D2 review): one page for each of a deck slide's steps, in order,
@@ -75,6 +75,24 @@ function up(step: number): EngineState {
     },
   };
 }
+
+describe('a slide’s name on a phone (alpha.27, ui-phones12)', () => {
+  it('is its number and its label or group’s name, or its number alone for a PowerPoint’s or a PDF’s page (never "1 ·")', () => {
+    const named = ordered(0, false);
+    expect(slideTitle(named)).toBe('1 · Placeholder group');
+    expect(slideTitle({ ...named, slide: { ...named.slide, label: 'Placeholder label' } })).toBe(
+      '1 · Placeholder label',
+    );
+    const page = ordered(0, true);
+    const bare = { ...page, group: { ...page.group, name: '' }, slide: { ...page.slide, label: '' } };
+    expect(slideTitle(bare)).toBe('1');
+    expect(slidePages('deck', bare).map((p) => p.title)).toEqual([
+      '1',
+      '1 · click 1 of 2',
+      '1 · click 2 of 2',
+    ]);
+  });
+});
 
 describe('a deck looked through on a phone (Session 54, D1/D2 review)', () => {
   it('is a page for each of a deck slide’s steps, click by click, and one for any other slide', () => {

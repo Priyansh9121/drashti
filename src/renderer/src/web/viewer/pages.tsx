@@ -109,9 +109,14 @@ const slideUp = (state: EngineState | null, presentationId: string, s: OrderedSl
   );
 };
 
-/** A slide's name, as its thumbnail on the remote says it. */
-export const slideTitle = (s: OrderedSlide): string =>
-  `${String(s.position + 1)} · ${s.slide.label || s.group.name}`;
+/**
+ * A slide's name, as its thumbnail on the remote says it: its number and its label or group's name, or its number alone
+ * where it has neither, as a PowerPoint's or a PDF's pages (alpha.27, ui-phones12: "1 ·").
+ */
+export const slideTitle = (s: OrderedSlide): string => {
+  const name = s.slide.label || s.group.name;
+  return name ? `${String(s.position + 1)} · ${name}` : String(s.position + 1);
+};
 
 /** One slide of a presentation, to look through on this device (a deck's or a PDF's page is one too). */
 export function slidePage(presentationId: string, s: OrderedSlide): ViewerPage {
