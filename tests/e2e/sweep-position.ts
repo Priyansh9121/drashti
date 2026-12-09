@@ -209,6 +209,12 @@ export interface HeardOptions {
   /** The outgoing sound's settled seconds: this long before the ask, until this long before it (ms). */
   settledFromMs?: number;
   settledToMs?: number;
+  /**
+   * Crossfades the recording holds that no fade asks about, each with its two sounds' bands: passed over in their
+   * order. S5 redoes a round whose playlist crossfaded by itself before the test could read its cue (rc6, CI's Windows:
+   * LIVE answered 9.8 s late); that crossfade is still heard in the recording.
+   */
+  unasked?: readonly { at: number; durationMs: number; bands: readonly number[] }[];
 }
 
 /** A window is read only at this share of the level its sound's gain gives, or more: none of it silent to speak of. */
@@ -283,12 +289,19 @@ export function heardFades(
     const pair = pairOf(f);
     const all = stretches.get(pair) ?? [];
     const asked = fades.filter((x) => pairOf(x) === pair).length;
-    if (all.length !== asked)
+    const passed = (options.unasked ?? []).filter(
+      (u) => [...u.bands].sort((a, b) => a - b).join('+') === pair,
+    );
+    if (all.length !== asked + passed.length)
       return {
-        error: `the recording shows ${String(all.length)} crossfades of sounds ${pair}, for ${String(asked)} fades asked`,
+        error:
+          `the recording shows ${String(all.length)} crossfades of sounds ${pair}, for ${String(asked)} fades asked` +
+          (passed.length > 0 ? ` and ${String(passed.length)} passed over` : ''),
       };
-    const index = used.get(pair) ?? 0;
-    used.set(pair, index + 1);
+    // Its stretch: after the asked fades of these sounds before it, and the passed-over ones that began before it.
+    const before = used.get(pair) ?? 0;
+    used.set(pair, before + 1);
+    const index = before + passed.filter((u) => u.at < f.at).length;
     const stretch = all[index];
     const outgoing = f.sounds.find((s) => s.role === 'out');
     if (!stretch || !outgoing) return { error: 'a fade without its outgoing sound' };
