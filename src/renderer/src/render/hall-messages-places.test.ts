@@ -43,6 +43,16 @@ describe('messages with a look of their own, each in its place', () => {
     ).toEqual(['bottom-band']);
   });
 
+  it('puts the bands let go at one height in one place, wherever across; boxes stay where each was let go', () => {
+    const dragged = (x: number, behind: MessageLook['behind']) => look({ x, y: 0.3 }, behind);
+    expect(messageGroupKey(dragged(0.2, 'band'))).toBe(messageGroupKey(dragged(0.7, 'band')));
+    expect(messageGroupKey(dragged(0.2, 'box'))).not.toBe(messageGroupKey(dragged(0.7, 'box')));
+    expect(messageGroupKey(dragged(0.2, 'band'))).not.toBe(messageGroupKey(dragged(0.2, 'box')));
+    expect(groups([message('one', dragged(0.2, 'band')), message('two', dragged(0.7, 'band'))])).toHaveLength(
+      1,
+    );
+  });
+
   it('keeps boxes in their own column, and a box apart from a band', () => {
     expect(
       groups([
