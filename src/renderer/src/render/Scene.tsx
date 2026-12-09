@@ -512,6 +512,23 @@ const SceneBody = memo(function SceneBody({
             <>
               <div style={{ ...FULL, isolation: dissolving ? 'isolate' : undefined }}>
                 <MainSlot slot={slotOf('background')} swap={swap}>
+                  {/* What shows with nothing up, in the background's place (above), while a background comes (Q60-51):
+                      UNDER it (alpha.27, a-noblack), the new picture unseen until drawn and coming in over it, as over
+                      the picture before. Drawn over it, the new video was hidden while its first frames came, and CI's
+                      Windows showed one black frame as the Wallpaper went (Main's read: 31 of 31 tries). */}
+                  {nothingDrawn && (
+                    <div
+                      data-wallpaper-coming={holding ? 'true' : undefined}
+                      style={holding ? FULL_UNSEEN : FULL}
+                    >
+                      <NothingUp
+                        shows={nothingDrawn}
+                        state={state}
+                        canvas={canvas}
+                        onDrawn={wallpaperDrawn}
+                      />
+                    </div>
+                  )}
                   {/* The canvas, for a turned or cropped picture placed from the first frame (Session 55, Part 5). */}
                   <BackgroundBox.Provider value={canvas}>
                     <BackgroundPicture
@@ -526,20 +543,6 @@ const SceneBody = memo(function SceneBody({
                       cueStartTeller={cueStartTeller}
                     />
                   </BackgroundBox.Provider>
-                  {/* What shows with nothing up, over a background still coming (Q60-51) and in its place (above). */}
-                  {nothingDrawn && (
-                    <div
-                      data-wallpaper-coming={holding ? 'true' : undefined}
-                      style={holding ? FULL_UNSEEN : FULL}
-                    >
-                      <NothingUp
-                        shows={nothingDrawn}
-                        state={state}
-                        canvas={canvas}
-                        onDrawn={wallpaperDrawn}
-                      />
-                    </div>
-                  )}
                 </MainSlot>
                 {/* The box's own picture in the background's place, once swapped (Session 50), a video between its
                     file's start and end points as in the box (Session 53). */}
