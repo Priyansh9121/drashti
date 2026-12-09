@@ -1105,7 +1105,8 @@ test('one width whether LIVE stands or the whole column scrolls, so the column n
       ms,
     );
 
-  // The whole column scrolls: CI's 1024 × 645, the first part (the hint up) far taller than the room under LIVE.
+  // The whole column scrolls: CI's 1024 × 645, the first part (the hint up, in the line under Show since alpha.27 A)
+  // taller than the room under LIVE.
   await sizeOperatorWindow(app, win, { width: 1024, height: 645 });
   await closePanel(win);
   await openFromStrip(win);
