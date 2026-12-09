@@ -11,10 +11,11 @@ import { CI_WINDOW, sizeOperatorWindow } from './window-size';
 /*
  * The operator window's edges line up (alpha.27, ui-top11; the owner, 9 Dec: "i still see a lot of UI mis-center in the
  * app. please fix all UI issues"). In the left column: the Library and Sabha flow pills start and end where the playlist
- * rows and the wallpapers' tiles do, their icons on the Playlists and Wallpapers headings' icon line, and each strip's
- * last part (New or Import…, or the ? beside it) ends on that same right edge; each strip's heading and button share a
- * centre. In the top bar and the status bar every part shares the bar's centre. In Pro and Simple Mode, with a playlist
- * and a wallpaper, at CI's 1024 × 645 and at 1280 × 720. Placeholder content only.
+ * rows and the wallpapers' tiles do, their icons on the Playlists and Wallpapers headings' icon line; each strip's last
+ * part ends on that same right edge and is New or Import… itself, its ? (or the ?'s held room) before it (call C); each
+ * strip's heading and button share a centre. In the top bar and the status bar every part shares the bar's centre. In
+ * Pro (Help off and on) and Simple Mode, with a playlist and a wallpaper, at CI's 1024 × 645 and at 1280 × 720.
+ * Placeholder content only.
  */
 
 const SIZES = [CI_WINDOW, { width: 1280, height: 720 }] as const;
@@ -56,9 +57,15 @@ const lines = (win: Page) =>
         .map((s) => box(s)?.left),
       strips: strips.map((s) => {
         const parts = [...s.children].filter(seen);
+        // A strip's own control (New, Import…), not a ?: the last part since the ? went before it (ui-top11, call C).
+        const control = (el: Element | undefined) =>
+          el !== undefined &&
+          (el.matches('button:not([data-what-is-this])') ||
+            el.querySelector('button:not([data-what-is-this])') !== null);
         return {
           name: name(s),
           last: box(parts.at(-1) ?? null)?.right ?? null,
+          controlLast: !parts.some((p) => control(p)) || control(parts.at(-1)),
           middles: parts.map((p) => ({ name: name(p), middle: box(p)?.middle ?? null })),
         };
       }),
@@ -79,7 +86,7 @@ const lines = (win: Page) =>
 const near = (a: number | null | undefined, b: number | null | undefined) =>
   a !== null && a !== undefined && b !== null && b !== undefined && Math.abs(a - b) <= 0.5;
 
-test('the left column’s pills, headings, rows, tiles and strip buttons share their edges, and every part of the top bar, the strips and the status bar shares its centre, in Pro and Simple Mode at 1024 × 645 and 1280 × 720 (ui-top11)', async () => {
+test('the left column’s pills, headings, rows, tiles and strip buttons share their edges, and every part of the top bar, the strips and the status bar shares its centre, in Pro (Help off and on) and Simple Mode at 1024 × 645 and 1280 × 720 (ui-top11)', async () => {
   test.setTimeout(150_000);
   const { app } = await launchApp();
   const win = await operatorPage(app);
@@ -117,11 +124,19 @@ test('the left column’s pills, headings, rows, tiles and strip buttons share t
   });
   await expect(win.getByTestId('wallpaper-tile')).toHaveCount(1);
 
-  for (const mode of ['pro', 'simple'] as const) {
+  // Pro with Help off and on (each ? in its held room), then Simple Mode (no ?).
+  for (const [mode, help] of [
+    ['pro', false],
+    ['pro', true],
+    ['simple', false],
+  ] as const) {
     await win.evaluate((m) => (globalThis as PageGlobals).drashti.app.setMode(m), mode);
     await expect(win.getByTestId('simple-mode')).toHaveCount(mode === 'simple' ? 1 : 0);
+    const toggle = win.getByTestId('help-toggle');
+    if ((await toggle.getAttribute('aria-pressed')) !== String(help)) await toggle.dispatchEvent('click');
+    await expect(toggle).toHaveAttribute('aria-pressed', String(help));
     for (const size of SIZES) {
-      const at = `${mode} ${String(size.width)} × ${String(size.height)}`;
+      const at = `${mode}${help ? ', Help on,' : ''} ${String(size.width)} × ${String(size.height)}`;
       await sizeOperatorWindow(app, win, size);
       const got = await settledRead(win, size, () => lines(win), `${at}: the window settled`);
       expect(got.rows.length, `${at}: playlist rows`).toBeGreaterThan(0);
@@ -157,6 +172,8 @@ test('the left column’s pills, headings, rows, tiles and strip buttons share t
       for (const strip of got.strips) {
         if (!near(strip.last, right))
           faults.push(`${strip.name} ends at ${String(strip.last)}, the rows at ${String(right)}`);
+        if (!strip.controlLast)
+          faults.push(`${strip.name}: its ? (or the ?'s held room) is after its button`);
         const first = strip.middles[0]?.middle;
         for (const part of strip.middles)
           if (!near(part.middle, first))
