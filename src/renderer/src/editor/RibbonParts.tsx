@@ -56,8 +56,11 @@ export function Divider() {
         sameRow(line.previousElementSibling) && sameRow(line.nextElementSibling) ? '' : 'hidden';
     };
     look();
+    // The row and its tools: a tool that grows (Preview to Stop preview) can move a break while the row keeps its size
+    // (review12's nit).
     const watch = new ResizeObserver(look);
     watch.observe(row);
+    for (const tool of Array.from(row.children)) watch.observe(tool);
     return () => {
       watch.disconnect();
     };
