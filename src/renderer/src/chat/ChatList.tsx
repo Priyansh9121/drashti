@@ -47,8 +47,9 @@ export function ChatList({
         {rows.map((r) => (
           // A message with a Delete takes the focus (not a Tab stop) as a screen reader's cursor comes to it (VoiceOver's
           // and Narrator's move the focus with them), so its Delete shows, as for the keyboard (focus anywhere in it),
-          // before the reader meets it: never read out while it cannot be seen (alpha.27, a-hidden23). Its ring inside
-          // it, clear of the log's scrolling edge.
+          // before the reader meets it (alpha.27, a-hidden23). NVDA's and JAWS's browse mode move no focus: there it is
+          // still read out see-through. Its ring (the keyboard's only, never a click's) inside it, clear of the log's
+          // scrolling edge.
           <li
             key={r.id}
             tabIndex={onDelete ? -1 : undefined}
