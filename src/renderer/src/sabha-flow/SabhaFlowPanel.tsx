@@ -4,6 +4,7 @@ import { panelTakes } from '../../../shared/sabha-flow-drop';
 import { NO_FLOW } from '../../../shared/sabha-flow-lines';
 import { useWhatIsThis } from '../help/WhatIsThis';
 import { useOperateOnly } from '../simple/simple-features-store';
+import { SPACE_PILL } from '../operator/space-pill';
 import { Button, IconButton } from '../ui/Button';
 import { ConfirmDialog } from '../ui/Dialog';
 import { cx } from '../ui/cx';
@@ -92,7 +93,7 @@ export function SabhaFlowButton() {
       data-dragging={dragging ? 'true' : undefined}
       aria-expanded={false}
       aria-controls="sabha-flow-space"
-      className={cx('min-w-max flex-1 justify-start', dragging && 'ring-2 ring-heading')}
+      className={cx('min-w-max flex-1 justify-start', SPACE_PILL, dragging && 'ring-2 ring-heading')}
       onClick={() => {
         setFlowPanelOpen(true);
       }}
