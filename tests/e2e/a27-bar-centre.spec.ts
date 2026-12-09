@@ -7,9 +7,11 @@ import { launchApp, operatorPage, operatorReady } from './helpers';
  * Clear all's and the Wallpaper's and Black-out's icon and words in the middle of their buttons while they are off
  * (alpha.27, the owner's "i still see a lot of UI mis-center in the app", 9 Dec; ui-live11's audit of rc6: their
  * see-through key kept its room after the words, which sat 12 to 17 px left of the middle). With Help off the seen icon
- * and words are centred to half a pixel; with Help on the key shows at the end of the room, inside the button's
- * padding, clear of the words, and nothing in the button or the bar moves between the two. Pro and Simple Mode, from
- * Drashti's least width (1008) to full HD. Placeholder content only; nothing goes up.
+ * and words are centred to half a pixel; with Help on a cover's key shows at the end of the room, inside the button's
+ * padding, clear of the words, and nothing in the button or the bar moves between the two. Clear all's words make room
+ * for its key with Help on instead, as a lit clear's (ui-live11's pass 2: its room held the key on both sides, and the
+ * bar's ? at 1008 px pushed Wallpaper and Black-out past the window's edge): its box the same, its icon, words and key
+ * centred together. Pro and Simple Mode, from Drashti's least width (1008) to full HD. Placeholder content only.
  */
 
 const WIDTHS = [1008, 1024, 1280, 1440, 1920] as const;
@@ -41,6 +43,7 @@ const covers = (win: Page, ids: readonly string[]) =>
       const left = Math.min(...words.map((r) => r.left));
       const right = Math.max(...words.map((r) => r.right));
       const k = key?.getBoundingClientRect();
+      const shownKey = k !== undefined && key !== null && getComputedStyle(key).position !== 'absolute';
       const inner =
         own.right - Number.parseFloat(style.borderRightWidth) - Number.parseFloat(style.paddingRight);
       return {
@@ -53,6 +56,8 @@ const covers = (win: Page, ids: readonly string[]) =>
               gap: round(k.left - right),
               end: round(inner - k.right),
               mid: round(k.top + k.height / 2 - (own.top + own.height / 2)),
+              // The icon, words and key together, when the key is in the flow (Clear all's with Help on).
+              whole: shownKey ? round((left + k.right) / 2 - (own.left + own.width / 2)) : null,
             }
           : null,
       };
@@ -60,7 +65,7 @@ const covers = (win: Page, ids: readonly string[]) =>
   }, ids);
 
 for (const simple of [false, true])
-  test(`${simple ? 'Simple' : 'Pro'} Mode: Clear all and the Wallpaper and Black-out off have their icon and words centred, Help off; their key at the room's end, clear of the words, Help on; nothing moves between`, async () => {
+  test(`${simple ? 'Simple' : 'Pro'} Mode: Clear all and the Wallpaper and Black-out off have their icon and words centred, Help off; a cover's key at the room's end, clear of the words, Help on, Clear all's beside its words; no box moves between`, async () => {
     const { app } = await launchApp();
     try {
       const win = await operatorPage(app);
@@ -74,13 +79,10 @@ for (const simple of [false, true])
         await expect(win.getByTestId('simple-buttons')).toBeVisible();
       }
       await win.evaluate(() => document.fonts.ready.then(() => undefined));
-      const ids = (
-        simple
-          ? ['simple-clear-all', 'simple-wallpaper', 'simple-blackout']
-          : ['wallpaper-button', 'blackout-button']
-      )
+      const clearAll = simple ? '[data-testid="simple-clear-all"]' : '[data-bar-room="clear-all"] > button';
+      const ids = (simple ? ['simple-wallpaper', 'simple-blackout'] : ['wallpaper-button', 'blackout-button'])
         .map((id) => `[data-testid="${id}"]`)
-        .concat(simple ? [] : ['[data-bar-room="clear-all"] > button']);
+        .concat([clearAll]);
       const soft = expect.configure({ soft: true });
       const records = [];
       for (const width of WIDTHS) {
@@ -98,6 +100,26 @@ for (const simple of [false, true])
             `${String(width)} ${c.id}: icon and word ${String(c.off)} px from the middle, Help off`,
           ).toBeLessThanOrEqual(0.5);
           soft(shown?.box, `${String(width)} ${c.id}: its box the same with Help on`).toEqual(c.box);
+          if (c.id === clearAll) {
+            // Its words make room for its key with Help on: the key beside them, the three centred together.
+            soft(
+              shown?.key?.whole ?? null,
+              `${String(width)} ${c.id}: its key in the flow with Help on`,
+            ).not.toBe(null);
+            soft(
+              shown?.key?.gap ?? 0,
+              `${String(width)} ${c.id}: the key clear of the words`,
+            ).toBeGreaterThanOrEqual(3.5);
+            soft(
+              Math.abs(shown?.key?.whole ?? 99),
+              `${String(width)} ${c.id}: icon, words and key centred together`,
+            ).toBeLessThanOrEqual(0.5);
+            soft(
+              Math.abs(shown?.key?.mid ?? 99),
+              `${String(width)} ${c.id}: the key centred up and down`,
+            ).toBeLessThanOrEqual(0.5);
+            continue;
+          }
           soft(shown?.off, `${String(width)} ${c.id}: the word does not move as the key shows`).toBe(c.off);
           if (shown?.key) {
             soft(shown.key.gap, `${String(width)} ${c.id}: the key clear of the word`).toBeGreaterThanOrEqual(
@@ -122,6 +144,9 @@ for (const simple of [false, true])
       // starts in) its first and last buttons at the outer edges of the panels above it (ui-live11's audit: 2 px
       // inside them), its ends never under the 4 px a focus ring needs.
       await expect(win.locator('html')).toHaveAttribute('data-window-look', 'depth');
+      // With Help on: the bar's ? in it too (ui-live11's pass 2: at 1008 px it pushed Wallpaper and Black-out 8 px past
+      // the window's edge while Clear all's room held its key on both sides).
+      await help(win, true);
       const spares: { width: number; spare: number }[] = [];
       for (const width of WIDTHS) {
         await win.setViewportSize({ width, height: 720 });

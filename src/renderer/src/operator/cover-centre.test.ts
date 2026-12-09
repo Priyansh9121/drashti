@@ -54,11 +54,12 @@ describe("the covers' off look: icon and word centred, the key at the room's end
 });
 
 /*
- * Clear all the same (alpha.27, ui-live11's audit: its words 13 to 14 px left of the middle): its icon and words in the
- * flow and in the middle, its key out of it at the room's end (OFF_KEY); the room's unseen copy holds the key's room on
- * both sides of the words, so the key and a gap stay clear of them whatever the key's width.
+ * Clear all (alpha.27, ui-live11's audit: its words 13 to 14 px left of the middle; pass 2: its room held the key on
+ * both sides of the words, 10 px the bar's ? needs at 1008 px with Help on): its icon, words and key in the flow, as
+ * the room's copy has them, once; help.css takes the hidden key out of the flow at rest (lit-clear-keys.test.ts), so
+ * the words stand in the middle then and make room for the key with Help on.
  */
-describe("Clear all: icon and words centred, the key at the room's end, its room held on both sides", () => {
+describe('Clear all: its key in the flow after its words, its room the look with the key once', () => {
   for (const simple of [false, true])
     it(`${simple ? 'Simple' : 'Pro'} Mode`, () => {
       const markup = bar(simple);
@@ -68,20 +69,19 @@ describe("Clear all: icon and words centred, the key at the room's end, its room
       const button = /<button[^>]*>.*?<\/button>/su.exec(room)?.[0] ?? '';
       expect(button).toContain('Clear all');
       expect(classOf(button.slice(0, button.indexOf('>') + 1))).toEqual(
-        expect.arrayContaining(['relative', 'px-2', 'min-[1280px]:px-2.5']),
+        expect.arrayContaining(['px-2', 'min-[1280px]:px-2.5']),
       );
       const keys = [...button.matchAll(/<kbd[^>]*>([^<]*)<\/kbd>/gu)];
       expect(keys).toHaveLength(1);
       const placed = classOf(keys[0]?.[0] ?? '');
-      expect(placed).toEqual(expect.arrayContaining(OFF_KEY.split(' ')));
+      // In the flow: none of a cover's off key's placing, nothing moved by a transform or a margin.
+      for (const name of OFF_KEY.split(' ')) expect(placed).not.toContain(name);
       expect(placed.some((n) => /translate|^m[lrx]?-/u.test(n))).toBe(false);
       expect(button.indexOf('<span>Clear all</span>')).toBeLessThan(button.indexOf('<kbd'));
-      // The room's copy of Clear all as it can be pressed (bolder, first): the same key before and after its words.
+      // The room's copy of Clear all as it can be pressed (bolder, first): the key once, after its words.
       const copy = room.slice(0, room.indexOf('<button'));
       const copyKeys = [...copy.matchAll(/<kbd[^>]*>([^<]*)<\/kbd>/gu)];
-      expect(copyKeys.map((k) => k[1])).toEqual([keys[0]?.[1], keys[0]?.[1]]);
-      const words = copy.indexOf('<span>Clear all</span>');
-      expect(copyKeys[0]?.index).toBeLessThan(words);
-      expect(copyKeys[1]?.index).toBeGreaterThan(words);
+      expect(copyKeys.map((k) => k[1])).toEqual([keys[0]?.[1]]);
+      expect(copyKeys[0]?.index).toBeGreaterThan(copy.indexOf('<span>Clear all</span>'));
     });
 });
