@@ -9,7 +9,11 @@ export const CI_WINDOW = { width: 1024, height: 645 } as const;
 
 /**
  * The operator window at `size` (CSS pixels): its content made that size where the display has room for it, and
- * its page laid out at exactly that size either way, as on CI. Waits until the page has taken the size.
+ * its page laid out at exactly that size either way, as on CI. Waits until the page has taken the size, and (alpha.28)
+ * until the operator's columns are laid out for it: they take the width from the window's resize event, which a slow
+ * Mac can bring well after innerWidth has changed (alpha.27's CI Mac: sabha-flow-space:50 measured the left column
+ * still 1024's 220 px at 1280, and video-cue-still:1200 met the event during its watch). Where no columns show, there
+ * is nothing more to wait for.
  */
 export async function sizeOperatorWindow(
   app: ElectronApplication,
@@ -24,6 +28,18 @@ export async function sizeOperatorWindow(
   await expect
     .poll(() => win.evaluate(() => [window.innerWidth, window.innerHeight]))
     .toEqual([size.width, size.height]);
+  await expect
+    .poll(
+      () =>
+        win.evaluate((width) => {
+          const columns = [...document.querySelectorAll('[data-window-width]')];
+          return columns.map((el) => Number(el.getAttribute('data-window-width'))).filter((w) => w !== width);
+        }, size.width),
+      {
+        message: `the operator's columns laid out for ${size.width} px (the widths any are still laid out for)`,
+      },
+    )
+    .toEqual([]);
 }
 
 /**

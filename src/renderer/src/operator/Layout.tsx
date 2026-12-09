@@ -22,6 +22,11 @@ const RIGHT = { initial: 380, min: 300, max: 620 };
 const MIDDLE_MIN = 400;
 const PLAYLISTS = { initial: 0.42, min: 0.15, max: 0.8 };
 
+/**
+ * The window's width, from its resize event. A slow Mac can bring that event well after the window has its new width
+ * (alpha.27's CI Mac); the columns say the width they are laid out for (data-window-width), which
+ * sizeOperatorWindow (tests/e2e/window-size.ts) waits for.
+ */
 function useWindowWidth(): number {
   const [width, setWidth] = useState(window.innerWidth);
   useEffect(() => {
@@ -48,7 +53,7 @@ export function Columns({ left, middle, right }: { left: ReactNode; middle: Reac
   const leftMax = Math.min(LEFT.max, room - MIDDLE_MIN - rightWidth);
   const leftWidth = clamp(leftWant, LEFT.min, leftMax);
   return (
-    <div className="flex min-h-0 min-w-0 flex-1">
+    <div className="flex min-h-0 min-w-0 flex-1" data-window-width={width}>
       {/* Nothing in it draws outside it, over the layer bar (Session 44): its parts scroll their own, and
           the column clips whatever is left as a last guard. */}
       <div
