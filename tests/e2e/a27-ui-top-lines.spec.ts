@@ -13,9 +13,10 @@ import { CI_WINDOW, sizeOperatorWindow } from './window-size';
  * app. please fix all UI issues"). In the left column: the Library and Sabha flow pills start and end where the playlist
  * rows and the wallpapers' tiles do, their icons on the Playlists and Wallpapers headings' icon line; each strip's last
  * part ends on that same right edge and is New or Import… itself, its ? (or the ?'s held room) before it (call C); each
- * strip's heading and button share a centre. In the top bar and the status bar every part shares the bar's centre, and
- * the calendar's held slot is after Help (call B). In Pro (Help off and on) and Simple Mode, with a playlist and a
- * wallpaper, at CI's 1024 × 645 and at 1280 × 720. Placeholder content only.
+ * strip's heading and button share a centre. In the top bar and the status bar every part shares the bar's centre, the
+ * screens' summary and Sound are centred in their held slots, and the calendar's held slot is after Help (call B). In
+ * Pro (Help off and on) and Simple Mode, with a playlist and a wallpaper, at CI's 1024 × 645 and at 1280 × 720.
+ * Placeholder content only.
  */
 
 const SIZES = [CI_WINDOW, { width: 1280, height: 720 }] as const;
@@ -29,6 +30,8 @@ const lines = (win: Page) =>
       const r = el.getBoundingClientRect();
       return { left: r.left, right: r.right, middle: r.top + r.height / 2 };
     };
+    const name = (el: Element) =>
+      el.getAttribute('data-testid') ?? el.getAttribute('aria-label') ?? el.textContent.trim().slice(0, 24);
     const column = document.querySelector('[data-left-column]');
     const pills = ['library-button', 'sabha-flow-button'].map((id) =>
       column?.querySelector(`[data-testid="${id}"]`),
@@ -48,8 +51,30 @@ const lines = (win: Page) =>
     const slot = footer?.querySelector('.status-calendar-slot')?.getBoundingClientRect();
     const help = footer?.querySelector('[data-testid="help-toggle"]')?.getBoundingClientRect();
     const calendarAfterHelp = slot !== undefined && help !== undefined && slot.left >= help.right;
-    const name = (el: Element) =>
-      el.getAttribute('data-testid') ?? el.getAttribute('aria-label') ?? el.textContent.trim().slice(0, 24);
+    // The screens' summary and Sound: their icon and words centred in their held slots (the slot's centre against
+    // the middle of what is drawn in it: the icon and the words' own runs).
+    const slotted = footer
+      ? [
+          ...footer.querySelectorAll(
+            '[data-testid="screens-summary"], [data-testid="sound-status"], [data-testid="sound-warning"]',
+          ),
+        ]
+          .filter(seen)
+          .map((el) => {
+            const own = el.getBoundingClientRect();
+            const drawn = [...el.querySelectorAll('svg')].map((svg) => svg.getBoundingClientRect());
+            const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+            for (let n = walker.nextNode(); n; n = walker.nextNode()) {
+              if (!n.textContent?.trim() || n.parentElement?.closest('.sr-only')) continue;
+              const range = document.createRange();
+              range.selectNodeContents(n);
+              drawn.push(...[...range.getClientRects()].filter((r) => r.width > 0.5));
+            }
+            const from = Math.min(...drawn.map((r) => r.left));
+            const to = Math.max(...drawn.map((r) => r.right));
+            return { name: name(el), off: (from + to) / 2 - (own.left + own.width / 2) };
+          })
+      : [];
     return {
       pills: pills.flatMap((p) =>
         p && seen(p) ? [{ ...box(p), icon: box(p.querySelector('svg'))?.left ?? null }] : [],
@@ -79,6 +104,7 @@ const lines = (win: Page) =>
         parts: headerParts.map((p) => ({ name: name(p), middle: box(p)?.middle ?? 0 })),
       },
       calendarAfterHelp,
+      slotted,
       footer: {
         middle: box(footer)?.middle ?? 0,
         border: footer ? parseFloat(getComputedStyle(footer).borderTopWidth) : 0,
@@ -198,6 +224,10 @@ test('the left column’s pills, headings, rows, tiles and strip buttons share t
             `status bar: ${part.name} centred at ${String(part.middle)}, not ${String(footerMiddle)}`,
           );
       if (!got.calendarAfterHelp) faults.push('status bar: the calendar’s held slot is not after Help');
+      expect(got.slotted.length, `${at}: the screens' summary and Sound`).toBe(2);
+      for (const part of got.slotted)
+        if (Math.abs(part.off) > 0.5)
+          faults.push(`status bar: ${part.name} is ${part.off.toFixed(1)} px off its slot's centre`);
       expect(faults, at).toEqual([]);
     }
   }

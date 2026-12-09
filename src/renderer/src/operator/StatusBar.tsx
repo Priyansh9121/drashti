@@ -87,8 +87,9 @@ function SoundStatus({ onOpen }: { onOpen: (() => void) | null }) {
       aria-label={words}
       aria-description={`${levels}${onOpen ? ' · Choose the sound output in Screens' : ''}`}
       title={`${words} · ${levels}${onOpen ? ' · Choose the sound output in Screens' : ''}`}
+      // Centred in its held slot, as the screens' summary is (alpha.27, ui-top11).
       className={cx(
-        'status-sound flex h-6 shrink-0 items-center gap-1.5 rounded-sm px-1.5 tabular-nums',
+        'status-sound flex h-6 shrink-0 items-center justify-center gap-1.5 rounded-sm px-1.5 tabular-nums',
         missing ? 'bg-warning-bg text-warning-fg' : 'text-muted hover:text-fg',
       )}
       data-testid={missing ? 'sound-warning' : 'sound-status'}
