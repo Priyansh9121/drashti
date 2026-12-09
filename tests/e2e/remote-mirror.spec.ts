@@ -146,16 +146,16 @@ for (const engine of ['webkit', 'chromium'] as Engine[])
         bar.getByRole('button', { name: `Clear ${layer}${on ? ' (on screen)' : ''}`, exact: true });
       const clearAll = bar.getByRole('button', { name: /^Clear all/u });
       // In the desktop's order, left to right (LayerBar.tsx), each with the key the window answers: the window's own
-      // bar (the phone's copy of it went with the phone rule). With nothing up a layer's clear is compact, its icon
-      // alone (alpha.24); lit, its words and key, below.
+      // bar (the phone's copy of it went with the phone rule). With nothing up a layer's clear is dimmed, its icon and
+      // words with no key (alpha.27, the owner's review of 8 Dec); lit, its words and key, below.
       await expect
         .poll(() => windowClearWords(win))
         .toEqual([
           'Clear all F1',
-          '',
-          '',
-          '',
-          '',
+          'Slide',
+          'Background',
+          'Audio',
+          'Messages',
           // Pro Mode's since alpha.27 (the owner's review of 8 Dec, items 11 and 12), their words read out below 1440 px.
           'Picture in Picture',
           'Lower Thirds',
@@ -200,7 +200,7 @@ for (const engine of ['webkit', 'chromium'] as Engine[])
           'Clear all F1',
           'Slide F2',
           'Background F3',
-          '',
+          'Audio',
           'Messages F6',
           'Picture in Picture',
           'Lower Thirds',
