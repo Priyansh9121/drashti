@@ -793,10 +793,15 @@ test('keyboard rail navigation removes an outgoing Help portal before another to
     await expect(card).toContainText(PANEL_HELP.midi.text);
     await expect(midi).toHaveAttribute('aria-expanded', 'true');
     await expect(card.getByRole('button', { name: 'Got it' })).toBeFocused();
+    // While LIVE stands the tool drawer is a Tab stop of its own between the rail and the open tool (ToolDock,
+    // alpha.27's a-drawerfocus); its own tabindex says whether it is one here.
+    const drawer = win.getByTestId('tool-drawer-scroll');
+    const drawerStop = async () => ((await drawer.getAttribute('tabindex')) === '0' ? [drawer] : []);
     for (const target of [
       card.getByRole('button', { name: 'Open the manual' }),
       midi,
       win.getByTestId('group-midi-toggle'),
+      ...(await drawerStop()),
       win.getByTestId('tool-rail-midi'),
     ]) {
       await win.keyboard.press('Shift+Tab');
@@ -812,6 +817,10 @@ test('keyboard rail navigation removes an outgoing Help portal before another to
     await expect(midi).toHaveCount(0);
     const oscToggle = win.getByTestId('group-osc-toggle');
     const osc = win.getByTestId('what-is-this-osc');
+    for (const stop of await drawerStop()) {
+      await win.keyboard.press('Tab');
+      await expect(stop).toBeFocused();
+    }
     await win.keyboard.press('Tab');
     await expect(oscToggle).toBeFocused();
     await win.keyboard.press('Tab');
@@ -821,9 +830,12 @@ test('keyboard rail navigation removes an outgoing Help portal before another to
     await expect(card).toContainText(PANEL_HELP.osc.text);
     await expect(osc).toHaveAttribute('aria-expanded', 'true');
     await expect(card.getByRole('button', { name: 'Got it' })).toBeFocused();
-    for (const target of [card.getByRole('button', { name: 'Open the manual' }), osc, oscToggle, oscRail]) {
+    const backward = [card.getByRole('button', { name: 'Open the manual' }), osc, oscToggle];
+    for (const target of [...backward, ...(await drawerStop()), oscRail]) {
       await win.keyboard.press('Shift+Tab');
       await expect(target).toBeFocused();
+      // The drawer is a box round the tool, not an action: the card may stand over its middle.
+      if (target === drawer) continue;
       expect(
         await target.evaluate((el) => {
           const r = el.getBoundingClientRect();

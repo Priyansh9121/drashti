@@ -378,8 +378,16 @@ async function liveTabIdentities(
       el.setAttribute('data-focus-keeper-key', key);
     }, control.key);
   }
-  const ordered = await live.evaluate((column) =>
-    [
+  // While LIVE stands the tool drawer is the box that scrolls, and always a Tab stop of its own, named by the open tool
+  // or "No tool open" (ToolDock, alpha.27's a-drawerfocus: what it holds may have no stop, and axe's
+  // scrollable-region-focusable asks one then); not standing, none. LIVE's own verdict (data-still) is read in the same
+  // moment as the stops, so a verdict that settles late cannot split them, and a stop missing or one too many fails.
+  await live
+    .getByTestId('tool-drawer-scroll')
+    .evaluate((el) => el.setAttribute('data-focus-keeper-key', 'tool-drawer-scroll'));
+  const { ordered, standing } = await live.evaluate((column) => ({
+    standing: column.dataset['still'] === 'true',
+    ordered: [
       ...column.querySelectorAll<HTMLElement>(
         'button, a[href], input, select, textarea, [tabindex], [contenteditable="true"]',
       ),
@@ -393,8 +401,11 @@ async function liveTabIdentities(
           getComputedStyle(el).visibility === 'visible',
       )
       .map((el) => el.dataset['focusKeeperKey'] ?? `UNEXPECTED:${el.outerHTML.slice(0, 250)}`),
-  );
-  const expected = manifest.filter((control) => !control.disabled).map((control) => control.key);
+  }));
+  const expected = [
+    ...manifest.filter((control) => !control.disabled).map((control) => control.key),
+    ...(standing ? ['tool-drawer-scroll'] : []),
+  ];
   expect([...ordered].sort(), `${tool.name}: complete independently literal LIVE + body union`).toEqual(
     [...expected].sort(),
   );

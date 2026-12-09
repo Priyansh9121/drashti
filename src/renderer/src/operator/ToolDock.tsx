@@ -2,7 +2,6 @@ import { useCallback, useId, useLayoutEffect, useMemo, useRef, useState, useSync
 import type { ReactNode } from 'react';
 import { beforeChosenChange, useSimpleFeatures } from '../simple/simple-features-store';
 import { dialogModalBoundary } from '../ui/Dialog';
-import { useKeysWhileScrolls } from '../ui/scrolls';
 import type { ToolDisclosure, ToolNavigationBoundary, ToolRootRegistration } from '../ui/tool-disclosure';
 import {
   createToolNavigationRegistry,
@@ -38,9 +37,8 @@ export const EMPTY_LINE =
   'mt-1 flex min-h-8 items-center px-3 text-xs text-muted group-has-[[data-testid=tool-steps-up]]/dock:mt-0 group-has-[[data-testid=tool-steps-up]]/dock:min-h-7';
 
 /**
- * The tool drawer's own Tab stop's name, while LIVE stands (it scrolls on its own then): the open tool's, or "No tool
- * open" with its line alone in it. It is a stop only while it scrolls holding nothing that takes focus
- * (useKeysWhileScrolls, axe's own rule); null, not standing, wants none.
+ * The tool drawer's name as a Tab stop of its own, while LIVE stands (it is the box that scrolls then): the open
+ * tool's, or "No tool open" with its line alone in it; null, not standing (it does not scroll), it is no stop.
  */
 export function drawerStopName(standing: boolean, selected: ToolId | null): string | null {
   if (!standing) return null;
@@ -84,13 +82,12 @@ export function ToolDock({
   const lastHeaderClosedRoot = useRef<ToolId | null>(null);
   // LiveColumn's verdict, in the render that makes it, so the dock never lays out for the other one (live-standing.ts).
   const standing = useLiveStanding();
-  // Standing, the drawer scrolls on its own. While it scrolls holding nothing that takes focus (no tool open, its line
-  // alone; or a tool whose part holds no stop) no key could reach it (axe's scrollable-region-focusable, B's gate and
-  // A's trial5 on the Mac at 1024 × 645): then it is a Tab stop of its own, named. While what it holds has stops (an
-  // open tool's header button and the rest), those reach it and scroll it, and a stop of its own was one Tab too many
-  // (focus-keeper.spec). Written on the element at once, from a layout effect and the observers' own callbacks
-  // (ui/scrolls.ts), never a render later.
-  const watchDrawer = useKeysWhileScrolls(drawerStopName(standing, selected));
+  // Standing, the drawer is the box that scrolls, and always a Tab stop of its own, named, from the render that makes
+  // it so: what it holds may have no stop of its own (no tool open, its line alone, or a part with none), and a box
+  // that scrolls with nothing to focus is one no key can reach (axe's scrollable-region-focusable, B's gate and A's
+  // trials on the Mac at 1024 × 645). Measuring whether it scrolls and what it holds lost a race on CI's Mac (alpha.27,
+  // a-drawerfocus): this asks nothing of the page, so the stop is there whenever it can scroll.
+  const drawerName = drawerStopName(standing, selected);
   const chosen = useSimpleFeatures((s) => s.chosen);
   const prefix = useId();
   const bodyId = (id: ToolId) => `${prefix}-${id}`;
@@ -239,9 +236,11 @@ export function ToolDock({
         />
         {/* The box Chat's messages scroll in while LIVE stands (live-stand.ts, wholeNeeds: what stands around it counts). */}
         <div
-          ref={watchDrawer}
           data-testid="tool-drawer-scroll"
           data-live-whole-box=""
+          role={drawerName === null ? undefined : 'group'}
+          aria-label={drawerName ?? undefined}
+          tabIndex={drawerName === null ? undefined : 0}
           // Its focus ring inside its own edge, as the empty panels' boxes: the column round it would cut one drawn out.
           className={`min-w-0 flex-1 ${standing ? 'min-h-0 overflow-y-auto focus-visible:-outline-offset-2' : ''}`}
         >
