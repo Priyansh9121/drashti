@@ -207,6 +207,11 @@ describe('Tab through the time bars', () => {
     expect(html).toMatch(
       /<div class="flex col-start-5 row-start-1"><span class="inline-flex"><button[^>]*data-testid="time-bar-more"/,
     );
+    // CC at the end of its stretching cell, beside ⋯, never mid-row (alpha.27, ui-live11 on ui-centre11's audit);
+    // Simple Mode, with no ⋯, gives it that cell too (col-span-2), at the row's end.
+    expect(html).toMatch(
+      /<div class="flex col-start-4 row-start-1 justify-self-end">(?:<[^>]*>)*?<button[^>]*data-testid="video-cc"/,
+    );
     expect(html).toContain(
       'grid h-17 grid-cols-[1.75rem_4.5rem_2rem_minmax(0,1fr)_auto] grid-rows-[1.75rem_1.75rem]',
     );

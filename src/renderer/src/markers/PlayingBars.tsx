@@ -357,8 +357,17 @@ function Row({
           A-B
         </Badge>
       )}
+      {/* CC at the head's right end, beside ⋯ in Pro Mode, at the row's end in Simple Mode (no ⋯: it takes that cell
+          too), so it lines up with the slider's end under it (alpha.27, ui-live11 on ui-centre11's audit: it stood
+          at the start of its stretching cell, mid-row, a wide gap after it). Its row is 28 px, as it is. */}
       {playing.ref.layer !== 'audio' && !playing.sound && (
-        <div className={cx('flex', fixed && 'col-start-4 row-start-1')}>
+        <div
+          className={cx(
+            'flex',
+            fixed && 'col-start-4 row-start-1 justify-self-end',
+            fixed && !pro && 'col-span-2',
+          )}
+        >
           <VideoCaptionButton mediaId={playing.mediaId} />
         </div>
       )}

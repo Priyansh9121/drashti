@@ -115,6 +115,10 @@ function useToolStatusSaid(now: ToolStatusReading, read: boolean): (ToolStatusSa
   return heard.said;
 }
 
+/** "Nothing running": over the line's empty rooms, out of the flow, so the line's height is its rooms' alone. */
+export const IDLE_LINE =
+  'pointer-events-none absolute inset-0 flex items-center justify-center text-2xs text-muted';
+
 /**
  * The tool's icon beside a count only where both fit (icon 12, gap 2, edges 2): a two-figure count from 30 px, Chat's
  * 99+ from 38 px. A one-figure count and a tone's icon fit in the least room.
@@ -132,6 +136,11 @@ export function iconFits(badge: string | undefined): string {
  * empty rooms (26 px more) in the column at its first width and less. A room's width follows the column's only, never
  * a status, so a status coming or going still moves no other. A count drops the tool's icon in a room too narrow for
  * both (iconFits); the button's name says both.
+ *
+ * While no tool runs, the line says so, quietly (alpha.27, the lead on ui-live11's audit, item 7: a blank 24 px line
+ * above the Tools box): "Nothing running", muted, in the middle of the line, over its empty rooms and out of the flow,
+ * so the line is exactly as tall with it as with a running tool's status, and nothing moves as a tool starts or stops.
+ * Outside the live region: nothing is said as it comes and goes.
  */
 export function ToolDockStatus({
   statuses,
@@ -160,7 +169,7 @@ export function ToolDockStatus({
       aria-label="Running tools"
       data-testid="tool-dock-status"
       data-space-next=""
-      className="flex shrink-0 gap-0.5"
+      className="relative flex shrink-0 gap-0.5"
     >
       {rooms.map((id) => {
         const status = byTool.get(id);
@@ -207,6 +216,11 @@ export function ToolDockStatus({
           </span>
         );
       })}
+      {!rooms.some((id) => byTool.has(id)) && (
+        <p data-testid="tool-dock-idle" className={IDLE_LINE}>
+          Nothing running
+        </p>
+      )}
       <span
         role="status"
         aria-live="polite"

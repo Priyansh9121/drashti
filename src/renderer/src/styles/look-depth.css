@@ -97,6 +97,14 @@
     --depth-current-row: var(--depth-bar-state-row);
     --depth-current-live-base: var(--depth-bar-state-live-base);
   }
+  /*
+   * The bar's first and last buttons at the panels' outer edges above them (alpha.27, ui-live11's audit: 2 px inside
+   * them at the bar's px-1.5): its ends at --depth-gap, 4 px, the least a focus ring needs (a 2 px outline 2 px out,
+   * as py-1 above and below). The row gains 4 px; nothing in it gets narrower. The Pro bar and Simple's alike.
+   */
+  :root[data-window-look='depth'] section[data-zone='bar'] {
+    padding-inline: var(--depth-gap);
+  }
 
   /*
    * Elevation, one scale: 0 the ground (--depth-ground: the palette's own ink, in the gaps), 1 the middle (the
