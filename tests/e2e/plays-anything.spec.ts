@@ -6,6 +6,7 @@ import { availableParallelism, tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { PageGlobals } from './helpers';
 import { importAndGetIds, launchApp, operatorPage, operatorReady, outputPages, outputReady } from './helpers';
+import { lighterCopySettled } from './lighter-copy';
 import { testFfmpeg } from './stream-helpers';
 
 /*
@@ -133,7 +134,8 @@ async function slowComputer(app: ElectronApplication): Promise<boolean> {
  * The file up as the background, drawn on the audience screen: its picture there, decoded, not 0 × 0. `lighter` is the
  * size of the lighter playing copy this computer must show it as, or null where the file itself goes up. Drashti's word
  * on that copy comes first: proxyStatus checks the file at once (not at the idle scan 10 s after start and each minute,
- * which a put could beat or meet), and a showing waits until the copy is ready (plays-anything:138, run 48239693846).
+ * which a put could beat or meet), and a showing waits until the copy is ready (plays-anything:138, run 48239693846);
+ * a copy that failed or was stopped fails the test at once (lighter-copy.ts lighterCopySettled, review11 §51).
  */
 async function drawsOnTheHall(
   win: Page,
@@ -141,28 +143,7 @@ async function drawsOnTheHall(
   mediaId: string,
   lighter: { width: number; height: number } | null,
 ): Promise<void> {
-  const status = async () => {
-    const result = await win.evaluate(
-      (id) => (globalThis as PageGlobals).drashti.media.proxyStatus(id),
-      mediaId,
-    );
-    if (!result.ok) throw new Error(result.message);
-    if (result.proxy.state === 'failed' || result.proxy.state === 'stopped')
-      throw new Error(
-        `Its lighter playing copy: ${result.proxy.state}, ${result.proxy.message ?? 'no message'}`,
-      );
-    return result.proxy;
-  };
-  let proxy = await status();
-  await expect
-    .poll(
-      async () => {
-        proxy = await status();
-        return proxy.state;
-      },
-      { timeout: 180_000, message: 'its lighter playing copy checked, then ready or not needed' },
-    )
-    .toMatch(/^(?:ready|not-needed)$/u);
+  const proxy = await lighterCopySettled(win, mediaId);
   let shown = mediaId;
   if (lighter) {
     expect(proxy).toMatchObject({ state: 'ready', required: true, ...lighter });
