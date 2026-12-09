@@ -1,12 +1,13 @@
 import type { ElectronApplication, Locator, Page } from '@playwright/test';
 import { expect, test } from '@playwright/test';
-import { launchApp, operatorPage, operatorReady } from './helpers';
+import { launchApp, operatorPage, operatorReady, type PageGlobals } from './helpers';
 import { streamPage } from './stream-helpers';
 import { CI_WINDOW, sizeOperatorWindow } from './window-size';
 
 /*
- * The Stream panel, alpha.27's A pass (ui-top11, 9 Dec 2026, for the owner's "please fix all UI issues"): what a sweep
- * of it found at 1024 × 645 to 1920 × 1080 in White, Black and a contrast theme (forced colours), each fix pinned here.
+ * The Stream panel and Simple Mode, alpha.27's A pass (ui-top11, 9 Dec 2026, for the owner's "please fix all UI
+ * issues"): what a sweep of them found at 1024 × 645 to 1920 × 1080 in White, Black and a contrast theme (forced
+ * colours), each fix pinned here.
  */
 
 /** The Stream panel open at CI's window, its On air controls in. */
@@ -149,5 +150,45 @@ test('the Stream panel’s Record menu: each entry has its icon, Record video to
     await expect(entry.locator('svg'), `${await entry.innerText()}: its icon`).toHaveCount(1);
   await win.keyboard.press('Escape');
   await expect(menu).toHaveCount(0);
+  await app.close();
+});
+
+test('in a contrast theme (forced colours) a playlist row’s count keeps 4 px from the edges of the buttons at its end: Rename’s on the chosen row, ⋯’s under the mouse on another (ui-top11’s A pass: the chosen row’s count touched Rename’s edge)', async () => {
+  const { app } = await launchApp();
+  const win = await operatorPage(app);
+  await operatorReady(win);
+  await sizeOperatorWindow(app, win, CI_WINDOW);
+  await win.evaluate(async () => {
+    const d = (globalThis as PageGlobals).drashti;
+    for (const name of ['Placeholder Ravi Sabha', 'Placeholder evening sabha']) {
+      const made = await d.playlists.create(name, null, false);
+      if (!made.ok) throw new Error(made.message);
+    }
+  });
+  const row = (name: string) =>
+    win
+      .locator('[data-left-column] li')
+      .filter({ has: win.getByTestId('playlist-node').filter({ hasText: name }) });
+  const chosen = row('Placeholder Ravi Sabha');
+  const other = row('Placeholder evening sabha');
+  await chosen.getByTestId('playlist-node').click();
+  await expect(chosen.getByTestId('row-rename')).toBeVisible();
+  await win.emulateMedia({ forcedColors: 'active' });
+  /** From the row's count to the button after it (px). */
+  const gap = (li: Locator, button: string) =>
+    li.evaluate((el, sel) => {
+      const count = el.querySelector('[data-testid="playlist-node"] span.tabular-nums');
+      const next = el.querySelector(sel);
+      return count && next ? next.getBoundingClientRect().left - count.getBoundingClientRect().right : null;
+    }, button);
+  expect(
+    await gap(chosen, '[data-testid="row-rename"]'),
+    'the chosen row: its count to Rename',
+  ).toBeGreaterThanOrEqual(3.5);
+  await other.getByTestId('playlist-node').hover();
+  expect(
+    await gap(other, 'button[aria-label^="More for"]'),
+    'another row, under the mouse: its count to ⋯',
+  ).toBeGreaterThanOrEqual(3.5);
   await app.close();
 });
