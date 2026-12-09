@@ -4,6 +4,7 @@ import type { EngineCommand } from '../../src/shared/engine/commands';
 import { LIFT_GLIDE_MS, liftGlideHeight } from '../../src/renderer/src/render/lift-glide';
 import { NEW_LOWER_THIRD } from '../../src/shared/lower-thirds';
 import { DEFAULT_MESSAGE_LOOK, type MessageLook } from '../../src/shared/message-look';
+import { DEFAULT_TIMER_LOOK } from '../../src/shared/timer-look';
 import {
   launchApp,
   operatorPage,
@@ -329,6 +330,138 @@ test('a lower third on air moves up out of the standard band’s way as the band
     await holdClock(app, quickOff + 250);
     await expect.poll(async () => (await lowerThirdOn(output))?.transform).toBe('');
     await holdClock(app, null);
+  } finally {
+    await app.close();
+  }
+});
+
+/** The audience timer's block in a corner and the lower third's band, laid out (canvas px from the scene's top). */
+const timerAndThird = (output: Page) =>
+  output.evaluate(() => {
+    const scene = document.querySelector<HTMLElement>('[data-testid="scene"]');
+    const corner = document.querySelector<HTMLElement>('[data-layer="timer"] > div');
+    const band = document.querySelector<HTMLElement>('[data-testid="lower-third-layer"] [data-lt-band]');
+    if (!scene || !corner) return null;
+    const box = (element: HTMLElement) => {
+      let left = 0;
+      let top = 0;
+      let at: HTMLElement | null = element;
+      while (at && at !== scene) {
+        left += at.offsetLeft;
+        top += at.offsetTop;
+        at = at.offsetParent as HTMLElement | null;
+      }
+      return { left, top, right: left + element.offsetWidth, bottom: top + element.offsetHeight };
+    };
+    return { height: scene.offsetHeight, timer: box(corner), third: band ? box(band) : null };
+  });
+
+test('an audience timer in a bottom corner sits just above a lower third on air on its side, at 1080 lines and on a 4:3 screen; in the other corner, or once the lower third goes, where it was', async () => {
+  test.setTimeout(150_000);
+  const { app } = await launchApp({ DRASHTI_WINDOWED_OUTPUTS: '1' });
+  try {
+    const win = await operatorPage(app);
+    await operatorReady(win);
+    const screenId = await setUpScreen(win);
+    const output = await outputPage(app);
+    await outputReady(output);
+    const timerId = await win.evaluate(async () => {
+      const d = (globalThis as PageGlobals).drashti;
+      const made = await d.timers.create({
+        name: 'Placeholder corner timer',
+        kind: 'countdown',
+        durationMs: 300_000,
+        targetTime: null,
+        allowsOverrun: false,
+      });
+      if (!made.ok) throw new Error(made.message);
+      const timer = (await d.engine.snapshot()).state.timers.find(
+        (t) => t.name === 'Placeholder corner timer',
+      );
+      if (!timer) throw new Error('no timer');
+      return timer.id;
+    });
+    const placeTimer = (place: 'bottom-left' | 'bottom-right') =>
+      win.evaluate(
+        async ({ timerId, place, base }) => {
+          const d = (globalThis as PageGlobals).drashti;
+          const t = (await d.engine.snapshot()).state.timers.find((x) => x.id === timerId);
+          if (!t) throw new Error('no timer');
+          const saved = await d.timers.update(timerId, {
+            name: t.name,
+            kind: t.kind,
+            durationMs: t.durationMs,
+            targetTime: t.targetTime,
+            allowsOverrun: t.allowsOverrun,
+            look: { ...base, ...t.look, place },
+          });
+          if (!saved.ok) throw new Error(saved.message);
+        },
+        { timerId, place, base: DEFAULT_TIMER_LOOK },
+      );
+    await placeTimer('bottom-left');
+    await win.evaluate(async (timerId) => {
+      const d = (globalThis as PageGlobals).drashti;
+      await d.engine.dispatch({ type: 'startTimer', timerId });
+      await d.engine.dispatch({ type: 'showAudienceTimer', timerId });
+    }, timerId);
+    await expect(output.locator('[data-layer="timer"]')).toHaveAttribute('data-place', 'bottom-left');
+    await run(win, {
+      type: 'showLowerThird',
+      lowerThird: {
+        ...NEW_LOWER_THIRD,
+        id: 'corner-third',
+        lines: ['Placeholder name', 'Placeholder title', ''],
+      },
+    });
+    await expect(output.getByTestId('lower-third-layer')).toHaveAttribute('data-lt-phase', 'still');
+
+    for (const size of [
+      { width: 1920, height: 1080 },
+      { width: 1024, height: 768 },
+    ]) {
+      const at = `at ${String(size.width)} x ${String(size.height)}`;
+      await win.evaluate(
+        ({ id, size }) =>
+          (globalThis as PageGlobals).drashti.screens.updateScreen(id, {
+            canvasWidth: size.width,
+            canvasHeight: size.height,
+          }),
+        { id: screenId, size },
+      );
+      await expect(output.getByTestId('scene')).toHaveAttribute(
+        'data-canvas',
+        `${String(size.width)}x${String(size.height)}`,
+      );
+      // On the lower third's side (it is on the left): just above its band, a 2% gap between, none over the other.
+      const gap = Math.round(size.height * 0.02);
+      await expect
+        .poll(async () => {
+          const on = await timerAndThird(output);
+          return on?.third ? on.third.top - on.timer.bottom : null;
+        }, at)
+        .toBeGreaterThanOrEqual(gap - 1);
+      const on = await timerAndThird(output);
+      if (!on?.third) throw new Error('no lower third');
+      expect(on.timer.left, at).toBeLessThan(on.third.right);
+      expect(on.third.top - on.timer.bottom, at).toBeLessThanOrEqual(gap + 1);
+    }
+
+    // In the other corner, which the lower third does not reach: where it was, 5% up.
+    await placeTimer('bottom-right');
+    await expect(output.locator('[data-layer="timer"]')).toHaveAttribute('data-place', 'bottom-right');
+    const fivePercent = async () => {
+      const on = await timerAndThird(output);
+      return on ? Math.abs(on.height - on.timer.bottom - on.height * 0.05) : null;
+    };
+    await expect.poll(fivePercent).toBeLessThanOrEqual(1);
+    // Back on the lower third's side, and the lower third taken off: where it was again.
+    await placeTimer('bottom-left');
+    await expect(output.locator('[data-layer="timer"]')).toHaveAttribute('data-place', 'bottom-left');
+    await expect.poll(fivePercent).toBeGreaterThan(1);
+    await run(win, { type: 'hideLowerThird' });
+    await expect(output.getByTestId('lower-third-layer')).toHaveCount(0, { timeout: 10_000 });
+    await expect.poll(fivePercent).toBeLessThanOrEqual(1);
   } finally {
     await app.close();
   }
