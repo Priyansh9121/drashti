@@ -135,7 +135,9 @@ export function draggedTo(x: number, y: number): { x: number; y: number } {
  * Where a message's box goes on a picture (canvas pixels), for the screens and the editor's small picture alike:
  * a band runs across the whole width at its row (its words left, centred or right inside it); a box and words with
  * nothing behind sit at their place, 5% in from the sides (the title-safe edge) and from the top and bottom, or with
- * their middle where they were dragged. `lift`: pixels kept clear at the bottom (the standard messages' band).
+ * their middle where they were dragged. A band dragged keeps the whole width, its middle at the height it was let go
+ * (alpha.27, ui-output12: it went sideways with the pointer, off one side of the picture, its words with it). `lift`:
+ * pixels kept clear at the bottom (the standard messages' band).
  */
 export function messageBoxStyle(
   look: Pick<MessageLook, 'place' | 'behind'>,
@@ -146,13 +148,20 @@ export function messageBoxStyle(
   const band = look.behind === 'band';
   const place = look.place;
   if (isDragged(place)) {
+    if (band)
+      return {
+        position: 'absolute',
+        left: 0,
+        right: 0,
+        top: canvas.height * place.y,
+        transform: 'translateY(-50%)',
+      };
     return {
       position: 'absolute',
       left: canvas.width * place.x,
       top: canvas.height * place.y,
       transform: 'translate(-50%, -50%)',
-      maxWidth: band ? canvas.width : canvas.width * 0.9,
-      ...(band ? { width: canvas.width } : {}),
+      maxWidth: canvas.width * 0.9,
     };
   }
   const vertical: Record<string, string | number> =
