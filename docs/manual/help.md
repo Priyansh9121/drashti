@@ -106,6 +106,8 @@ It works in both modes and on a node. A node hands its report to the Main it is 
 2. If **Keep these screens?** asks in the middle, press **Esc** to go back.
 3. Then give that display the right job in **Screens**.
 
+On a Mac with one display, if a screen's picture covers the controls as Drashti starts, the opening, when it plays, waits until you uncover them (a minute at most), so you still see it.
+
 ![Screens: the displays, each with its job](../screenshots/screens.png)
 
 ## A mistake on the screens

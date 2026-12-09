@@ -96,6 +96,8 @@ The camera address, certificate and phone trust must be supplied before setup; D
 
 **While a box is up.** A red-edged row with a red dot heads the panel and names what is in the box and where ("Stage camera · bottom right, Medium"; point at it to read it whole), and the tool's heading says **On**. Its **Swap** changes the box and the main picture over; press it again to change them back. Its **Take off** takes only the box off: the main picture, the background and the sound stay as they are. The line under **LIVE** has **Swap**, **Take off** and **Change…**, which brings back this panel, and while a box is up **Picture in Picture** along the bottom is lit: pressing it takes off the box. You can also drag the box in **LIVE** to put it anywhere on the screen.
 
+**Out of a message's way.** A box in a bottom corner moves up clear of a message across the bottom of the screens while one is up, and back down as it goes, as a lower third does. With a lower third up, messages run along the top, and a box in a top corner moves down clear of them. A box you dragged stays where you put it.
+
 **More choices.** **More choices…**, at the foot of the panel, opens Picture in Picture… for the border, the rounded corners and how it comes on and goes off. **Tools › Picture in Picture…** in the menu bar opens the panel.
 
 **In a short window.** On a short screen, such as 1024 × 645 (the window's inside about 660 px tall or less, or about 715 px while a box is up), the panel's first part, from **What to show small** to **Show on the screens**, may not fit under **LIVE**. Then the whole right column scrolls so the panel is seen whole: **LIVE** may scroll out of sight, but the show's keys still work, and when the panel closes **LIVE** stands still again.
