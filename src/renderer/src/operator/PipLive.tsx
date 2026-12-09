@@ -9,6 +9,8 @@ import { cx } from '../ui/cx';
 import { ArrowLeftRight, PictureInPicture2, Settings, X } from '../ui/icons';
 import { dispatch, useNotice } from './actions';
 import { useToolHere } from '../simple/simple-features-store';
+import { useMode } from './mode-store';
+import { openPip } from './pip-open';
 import { openPipDialog, placeBox, takeOffPip, useBoxName, usePipBox } from './pip-store';
 
 /*
@@ -50,12 +52,17 @@ export function PipSectionNow() {
   );
 }
 
-/** What is in the box, with Swap and Take off, while one is up. */
+/**
+ * What is in the box, with Swap and Take off, while one is up. In Pro Mode, Change… (alpha.27, pipux10: an icon-only
+ * gear opening the dialog before) opens Picture in Picture's panel beside LIVE, where the corner, the size and what is
+ * in the box change; Simple Mode's keeps its gear, opening the dialog, as before.
+ */
 export function PipLiveStrip() {
   const box = usePipBox();
   const name = useBoxName(box);
   const practising = usePractice((s) => s.on);
   const boxLocked = !useToolHere('picture-in-picture');
+  const pro = useMode((s) => s.mode !== 'simple');
   if (!box || practising) return null;
   return (
     <div
@@ -90,14 +97,27 @@ export function PipLiveStrip() {
       >
         Take off
       </Button>
-      {!boxLocked && (
-        <IconButton
-          icon={Settings}
+      {pro ? (
+        <Button
           size="sm"
-          label="Picture in Picture settings"
-          data-testid="live-pip-settings"
-          onClick={openPipDialog}
-        />
+          data-testid="live-pip-change"
+          title="Change Picture in Picture: its corner, its size or what is in it, in its panel beside LIVE"
+          onClick={() => {
+            openPip();
+          }}
+        >
+          Change…
+        </Button>
+      ) : (
+        !boxLocked && (
+          <IconButton
+            icon={Settings}
+            size="sm"
+            label="Picture in Picture settings"
+            data-testid="live-pip-settings"
+            onClick={openPipDialog}
+          />
+        )
       )}
     </div>
   );
