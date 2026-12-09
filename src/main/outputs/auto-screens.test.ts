@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { DisplayInfo, DisplayUse, ScreensSaid } from '../../shared/screens';
+import type { DisplayInfo, DisplayKey, DisplayUse, ScreensSaid } from '../../shared/screens';
 import type { JobFor } from './auto-screens';
 import {
   AutoScreens,
@@ -261,5 +261,86 @@ describe('giving them their jobs', () => {
     t.mirror(['PLACEHOLDER PJ']);
     t.a.check();
     expect(t.said.map((s) => s.kind)).toEqual(['mirroring', 'mirroring']);
+  });
+
+  /*
+   * Windows (a-displayfast, after lower-thirds-studio-backdrop:145): the displays' own reading can take up to 30 s
+   * there, so before it, a display plugged in is given its job at once when that reading could not change it: no
+   * display remembered holds an identity, or every display not given a job is read already and each one given a job
+   * is read already or is one never remembered (a name, none other with it, no saved screen or Not used display with
+   * it). Otherwise it waits for the reading, as before.
+   */
+  const fresh = display(8, 'PLACEHOLDER NEW PJ', 7680);
+  const saved = (d: DisplayInfo, hardwareId: string | null = d.key.hardwareId ?? null): DisplayKey => ({
+    ...d.key,
+    hardwareId,
+  });
+
+  it('at once: a display never remembered, beside displays already read', () => {
+    const t = auto({ displays: [laptop, pjA, fresh], uses: [unused(laptop), used(pjA, 'audience'), unused(fresh)] });
+    t.a.checkAtOnce([saved(pjA)]);
+    expect(t.given.map(jobs)).toEqual([[[8, 'stage']]]);
+    expect(t.said.map((s) => [s.kind, s.displayIds])).toEqual([['set', [8]]]);
+    // The reading, once it ends: nothing more to give, nothing said again.
+    t.a.check();
+    expect(t.given).toHaveLength(1);
+    expect(t.said).toHaveLength(1);
+  });
+
+  it('a display read already: at once, whatever its name', () => {
+    const t = auto({ displays: [laptop, pjA, pjB], uses: [unused(laptop), used(pjA, 'audience'), unused(pjB)] });
+    t.a.checkAtOnce([saved(pjA)]);
+    expect(t.given.map(jobs)).toEqual([[[6, 'stage']]]);
+  });
+
+  it('waits: no name, a name another display has, or a name a saved screen or a Not used display had', () => {
+    const nameless = display(8, '', 7680);
+    const twin = display(8, 'PLACEHOLDER PJ', 7680);
+    for (const d of [nameless, twin]) {
+      const t = auto({ displays: [laptop, pjA, d], uses: [unused(laptop), used(pjA, 'audience'), unused(d)] });
+      t.a.checkAtOnce([saved(pjA)]);
+      expect(t.given).toEqual([]);
+      expect(t.said).toEqual([]);
+    }
+    const elsewhere = { ...saved(fresh, 'edid:4183:77:n9'), id: 40, x: 9000 };
+    const bySaved = auto({ displays: [laptop, fresh], uses: [unused(laptop), unused(fresh)] });
+    bySaved.a.checkAtOnce([saved(pjA), elsewhere]);
+    expect(bySaved.given).toEqual([]);
+    const byNotUsed = auto({ displays: [laptop, fresh], uses: [unused(laptop), unused(fresh)] });
+    byNotUsed.notUsed.remember(elsewhere);
+    byNotUsed.a.checkAtOnce([saved(pjA)]);
+    expect(byNotUsed.given).toEqual([]);
+    // The reading ends, and it has nothing to say against it: given then, as before.
+    bySaved.a.check();
+    expect(bySaved.given.map(jobs)).toEqual([[[8, 'audience']]]);
+  });
+
+  it('waits while a display in use is not read yet: its reading could move its screen', () => {
+    const unread = display(5, 'PLACEHOLDER PJ', 1920);
+    const t = auto({ displays: [laptop, unread, fresh], uses: [unused(laptop), used(unread, 'audience'), unused(fresh)] });
+    t.a.checkAtOnce([saved(pjA)]);
+    expect(t.given).toEqual([]);
+  });
+
+  it('no display remembered holds an identity (never read here): the reading changes nothing, so at once', () => {
+    const nameless = display(8, '', 7680);
+    const unread = display(5, 'PLACEHOLDER PJ', 1920);
+    const t = auto({
+      displays: [laptop, unread, nameless],
+      uses: [unused(laptop), used(unread, 'audience'), unused(nameless)],
+    });
+    t.a.checkAtOnce([saved(unread, null)]);
+    expect(t.given.map(jobs)).toEqual([[[8, 'stage']]]);
+  });
+
+  it('off: nothing; and mirroring is said only once the displays are read', () => {
+    const off = auto({ on: false, displays: [laptop, fresh] });
+    off.a.checkAtOnce([]);
+    expect(off.given).toEqual([]);
+    const t = auto({ displays: [laptop, fresh], mirrored: ['PLACEHOLDER PJ'] });
+    t.a.checkAtOnce([]);
+    expect(t.said.map((s) => s.kind)).toEqual(['set']);
+    t.a.check();
+    expect(t.said.map((s) => s.kind)).toEqual(['set', 'mirroring']);
   });
 });
