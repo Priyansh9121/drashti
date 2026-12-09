@@ -315,7 +315,10 @@ export function StudioApp() {
                 role="tabpanel"
                 aria-labelledby={`studio-tab-${tab}`}
                 tabIndex={0}
-                className="min-h-0 flex-1 overflow-y-auto pt-3 pr-1"
+                // Room for a control's focus ring (4 px out) on every side inside the scroll (alpha.27, ui-editor12:
+                // the left 4 px of every field's and choice's ring was cut, and the last one's foot at the scroll's
+                // end): its left edge 4 px out and padded back, so the controls stand where they stood.
+                className="-ml-1 min-h-0 flex-1 overflow-y-auto pt-3 pr-1 pb-1 pl-1"
               >
                 <TabPanel tab={tab} />
               </div>
