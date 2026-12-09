@@ -66,6 +66,11 @@ const MARGIN = 600;
 export const rowHeight = (p: AccessPerson): number => PAD + LINE * Math.max(2, p.computers.length);
 
 const cell = 'border-b border-line px-3 py-2 align-top';
+/**
+ * The Gmail column's cell: its 2 px mark at the left (the chosen row's) and 10 px inside it, so its words start 12 px
+ * in, as every column's do under their heading's (alpha.27, a-settings: they were 2 px further in).
+ */
+const gmailCell = 'border-b border-line py-2 pr-3 pl-2.5 align-top';
 
 /** One line of a cell: cut off with "…" when it does not fit, whole on hover. */
 function Line({
@@ -130,7 +135,7 @@ const Row = memo(function Row({
       <th
         scope="row"
         className={cx(
-          cell,
+          gmailCell,
           'sticky left-0 z-[1] border-l-2 text-left font-normal',
           chosen ? 'border-l-second/70 bg-panel-3' : 'border-l-transparent bg-panel group-hover:bg-panel-2',
         )}
