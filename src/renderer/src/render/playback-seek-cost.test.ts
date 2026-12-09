@@ -531,7 +531,7 @@ describe('a slow picture that lands ahead of its clock (HOLD_AHEAD, alpha.27): h
      * Forward 15 s mid-GOP (a 1.12 s landing: it learns its half-second lead), in step again 6 s later, then sent to
      * `toMs`, 0.45 s before a keyframe: aimed half a second ahead, past the keyframe, it lands in 0.15 s, ahead.
      */
-    const landAhead = (firstMs: number, toMs: number) => {
+    const landAhead = (firstMs: number, toMs: number, pastJumpPoint = true) => {
       sendTo(firstMs);
       vi.advanceTimersByTime(6000);
       expect(Math.abs(offset()), 'in step again before the second jump').toBeLessThan(FRAME);
@@ -541,9 +541,10 @@ describe('a slow picture that lands ahead of its clock (HOLD_AHEAD, alpha.27): h
       vi.advanceTimersByTime(v.landingMs(toMs / 1000 + 0.5));
       expect(v.seeking, 'landed').toBe(false);
       const ahead = offset();
-      expect(ahead, 'landed ahead of its clock, past its jump point').toBeGreaterThan(
-        PICTURE_LIMITS.jumpOver,
-      );
+      if (pastJumpPoint)
+        expect(ahead, 'landed ahead of its clock, past its jump point').toBeGreaterThan(
+          PICTURE_LIMITS.jumpOver,
+        );
       return { ahead, seeks: v.seeks, rates: rates.length };
     };
     /**
@@ -620,6 +621,26 @@ describe('a slow picture that lands ahead of its clock (HOLD_AHEAD, alpha.27): h
     expect(Math.min(...moving), `speeds once let go: ${what}`).toBeGreaterThanOrEqual(0.75 - 1e-9);
     expect(Math.max(...moving), `speeds once let go: ${what}`).toBeLessThanOrEqual(1.25 + 1e-9);
     vi.advanceTimersByTime(3000);
+    expect(Math.abs(s.offset()), 'in step').toBeLessThan(FRAME);
+    expect(s.v.playbackRate, 'at its own speed').toBe(1);
+    expect(s.v.seeks - seeks, 'no jump after its landing').toBe(0);
+    s.stop();
+  });
+
+  it('landed just ahead, within its jump point (not held): eased no slower than 0.75x, as before S2 (S2’s 1.5x is for catching up)', () => {
+    const s = played(undefined, false);
+    vi.advanceTimersByTime(19_500);
+    // Aimed half a second ahead to 51.08 s, 1.08 s past a keyframe: it lands in 0.3 s, about 0.2 s ahead.
+    const { ahead, seeks, rates } = s.landAhead(34_500, 50_580, false);
+    expect(ahead, 'landed ahead').toBeGreaterThan(0.15);
+    expect(ahead, 'within its jump point: eased, not held').toBeLessThanOrEqual(PICTURE_LIMITS.jumpOver);
+    vi.advanceTimersByTime(3000);
+    const after = s.rates.slice(rates);
+    expect(after, `speeds ${after.join(', ')}`).not.toContain(0);
+    expect(
+      Math.min(...after),
+      `landed ${ahead.toFixed(3)} s ahead: speeds ${after.join(', ')}`,
+    ).toBeGreaterThanOrEqual(0.75 - 1e-9);
     expect(Math.abs(s.offset()), 'in step').toBeLessThan(FRAME);
     expect(s.v.playbackRate, 'at its own speed').toBe(1);
     expect(s.v.seeks - seeks, 'no jump after its landing').toBe(0);

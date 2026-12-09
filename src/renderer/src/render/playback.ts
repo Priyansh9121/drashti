@@ -156,11 +156,12 @@ const REAIMS = 2;
  */
 const SLOW_PICTURE_RATE_CHANGE = 0.25;
 /**
- * The same for a picture of 1080p or less (S2, alpha.27, the owner's choice): up to half as fast again or half as
- * slow. On CI a 1080p Forward 15 s landed 0.5-0.8 s behind its 1 s seek and took 2.5-3.9 s to come within the quarter
- * of a second; closing half a second a second takes half that. A picture is muted (its sound is the audio player's,
- * and the stream's own sound page's): nothing is heard faster. Larger pictures keep SLOW_PICTURE_RATE_CHANGE: a 4K
- * decoder that only just keeps up at its own speed could not show half as many frames again.
+ * The same for a picture of 1080p or less (S2, alpha.27, the owner's choice), faster only: up to half as fast again.
+ * Slower, it stays within SLOW_PICTURE_RATE_CHANGE (check()): no slow motion. On CI a 1080p Forward 15 s landed
+ * 0.5-0.8 s behind its 1 s seek and took 2.5-3.9 s to come within the quarter of a second; closing half a second a
+ * second takes half that. A picture is muted (its sound is the audio player's, and the stream's own sound page's):
+ * nothing is heard faster. Larger pictures keep SLOW_PICTURE_RATE_CHANGE: a 4K decoder that only just keeps up at its
+ * own speed could not show half as many frames again.
  */
 const SLOW_SMALL_PICTURE_RATE_CHANGE = 0.5;
 /** The most pixels (width times height) a picture has for SLOW_SMALL_PICTURE_RATE_CHANGE: 1920 × 1080, either way up. */
@@ -671,7 +672,14 @@ export function startPlayback(v: HTMLMediaElement, options: PlaybackOptions): Pl
       // starts). Brought into step, as every picture is, from its next check.
       const preparedStart = options.prepareScheduledStart === true && v.playbackRate === 0 && !heldAhead;
       heldAhead = false;
-      const paced = up ? Math.min(up.maxRate, correction.rate + up.extra) : correction.rate;
+      // A slow picture is slowed by SLOW_PICTURE_RATE_CHANGE at most, whatever its size: S2's half as fast again is for
+      // catching up. Landed a little ahead, within its jump point (not held), it played at 0.57-0.62x on CI (run
+      // 48192974532), slow motion where it had been 0.75x before.
+      const eased =
+        slow !== null && ease === null
+          ? Math.max(1 - SLOW_PICTURE_RATE_CHANGE, correction.rate)
+          : correction.rate;
+      const paced = up ? Math.min(up.maxRate, eased + up.extra) : eased;
       const rate = preparedStart ? 1 : paced;
       if (v.playbackRate !== rate) v.playbackRate = rate;
     }
