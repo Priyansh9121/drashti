@@ -2208,6 +2208,9 @@ function start(): void {
     mediaId: id,
     message: null,
   });
+  // A video landed (an import finished, a conversion's copy was published): its lighter copy is checked now, not at the
+  // idle scan's next minute (the lead's scannow, alpha.27; plays-anything:138). Set once the video copies exist.
+  let proxiesNoticed = (): void => undefined;
   const videoEdits = new VideoEditsRepo(db, (id) => proxySourceOf(id));
   // Every playback metadata consumer follows the repo's shared identity callback (S4 supplies proxy parents).
   const editedPlaying = {
@@ -5767,6 +5770,9 @@ function start(): void {
       // What it found Drashti's player cannot play is converted by itself (Session 50): one file at a time,
       // a moment after the import, never while the stream is on air or recording.
       if (run) conversions.convertImported(importRepo.report(run.id));
+      // The media it brought in are checked for a lighter playing copy now, not at the idle scan's next minute.
+      if (run && (importRepo.report(run.id)?.items ?? []).some((item) => item.target?.kind === 'media'))
+        proxiesNoticed();
       // The photos it brought in have their blurred copies made now, one at a time (Session 55, D).
       if (run)
         blurred.want(
@@ -5919,6 +5925,8 @@ function start(): void {
       libraryChanged(true);
       sendToOperator(IPC.playlists.changed, { at: Date.now() });
       network?.hint('playlists');
+      // A copy published (or an original back from an undo) is checked for a lighter playing copy now.
+      proxiesNoticed();
     },
     log: (level, message) => {
       if (level === 'warn') log.warn(message);
@@ -6014,6 +6022,9 @@ function start(): void {
   });
   proxySourceOf = (id) => videoCopies.proxies.sourceOf(id);
   proxyReadyFor = (id) => videoCopies.proxies.readyFor(id);
+  proxiesNoticed = () => {
+    videoCopies.proxies.noticed();
+  };
   stops.add('video copies', () => videoCopies.close());
   const editedCopies = new EditService({
     repo: videoEdits,
