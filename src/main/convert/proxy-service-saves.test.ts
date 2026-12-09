@@ -248,3 +248,66 @@ describe('a rule change re-checks videos with the list written together (streamd
     expect(lastSaved(lib.saves).every((entry) => entry.readyId === entry.mediaId)).toBe(true);
   });
 });
+
+/*
+ * The lead's scannow (alpha.27, plays-anything:138): a video that lands mid-session (an import finished, a conversion's
+ * copy published) waited for the idle scan's minute (SCAN_AGAIN_MS), and on a slow computer it went up as it was until
+ * then, then met "preparing". Now Main tells the service (noticed()), and the scan reads the list at once, with the
+ * minute's scan kept as the backstop.
+ */
+describe('a video that lands mid-session is read at once, not at the next minute (scannow)', () => {
+  /** The 40 videos read, one a second, and one pass more that finds nothing new: the scan rests for a minute. */
+  const scanned = async () => {
+    vi.useFakeTimers();
+    const lib = library(CODEC_RUN);
+    lib.service.resume();
+    for (let second = 0; second < VIDEOS + 2; second += 1) await vi.advanceTimersByTimeAsync(1000);
+    expect(lib.reads()).toBe(VIDEOS);
+    return lib;
+  };
+  it('read within 2 s of noticed(), with no wait for the minute', async () => {
+    const lib = await scanned();
+    lib.add(VIDEOS);
+    lib.service.noticed();
+    await vi.advanceTimersByTimeAsync(2000);
+    // Before: VIDEOS, until the minute's scan.
+    expect(lib.reads()).toBe(VIDEOS + 1);
+  });
+  it('many notices at once read the new video once, and ask for the list at most twice', async () => {
+    const lib = await scanned();
+    const asked = lib.asks();
+    lib.add(VIDEOS);
+    for (let notice = 0; notice < 10; notice += 1) lib.service.noticed();
+    await vi.advanceTimersByTimeAsync(2000);
+    expect(lib.reads()).toBe(VIDEOS + 1);
+    expect(lib.asks() - asked).toBeGreaterThan(0);
+    expect(lib.asks() - asked).toBeLessThanOrEqual(2);
+    // And the scan rests again: nothing more read or asked in the next minute but the minute's own pass.
+    const after = lib.asks();
+    await vi.advanceTimersByTimeAsync(59_000);
+    expect(lib.reads()).toBe(VIDEOS + 1);
+    expect(lib.asks() - after).toBeLessThanOrEqual(1);
+  });
+  it('while the computer is busy (a show up), a notice reads nothing; once idle, the video is read within 2 s', async () => {
+    const lib = await scanned();
+    lib.busy(true);
+    lib.add(VIDEOS);
+    lib.service.noticed();
+    await vi.advanceTimersByTimeAsync(5000);
+    expect(lib.reads()).toBe(VIDEOS);
+    lib.busy(false);
+    await vi.advanceTimersByTimeAsync(2000);
+    expect(lib.reads()).toBe(VIDEOS + 1);
+  });
+  it('before the scan has begun (Drashti’s first seconds), a notice does no work: the first step reads the list', async () => {
+    vi.useFakeTimers();
+    const lib = library(CODEC_RUN);
+    lib.service.noticed();
+    await vi.advanceTimersByTimeAsync(5000);
+    expect(lib.asks()).toBe(0);
+    expect(lib.reads()).toBe(0);
+    lib.service.resume();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(lib.reads()).toBe(1);
+  });
+});
