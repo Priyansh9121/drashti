@@ -207,7 +207,9 @@ const MediaRow = memo(function MediaRow({
       onPointerLeave={() => setHovered(false)}
     >
       {/* Room at the end for the Picture editor and the trash buttons (below, after Add to playlist in the
-          Tab order). */}
+          Tab order). They sit 7 px down inside the row's 1 px edge, their 28 px on the row's middle, as the kind
+          icon and the markers and Convert buttons are (alpha.27, ui-centre11 a-library: 8 px down, they were 1 px
+          lower than the markers button beside them). */}
       <div className={`flex min-h-0 flex-1 items-center gap-1.5 ${pictureTool ? 'pr-[4.5rem]' : 'pr-10'}`}>
         {m.kind === 'video' && !m.missing && m.unplayable === null && (
           <VideoHover mediaId={m.id} name={m.name} active={hovered} />
@@ -258,7 +260,7 @@ const MediaRow = memo(function MediaRow({
       </div>
       {chosen && <AddToPlaylistButton pick={pick} className="px-1.5 pb-1.5" />}
       {pictureTool && (
-        <span className="absolute top-2 right-9 flex">
+        <span className="absolute top-1.75 right-9 flex">
           <IconButton
             icon={SlidersHorizontal}
             label={`Picture editor: ${m.name}`}
@@ -274,7 +276,7 @@ const MediaRow = memo(function MediaRow({
         label={`Delete “${m.name}”`}
         chosen={chosen}
         onDelete={remove}
-        className="absolute top-2 right-1.5"
+        className="absolute top-1.75 right-1.5"
       />
     </div>
   );
