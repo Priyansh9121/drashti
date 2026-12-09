@@ -92,7 +92,9 @@ export function Clears({ state, only }: { state: EngineState | null; only?: read
               look(c),
             )}
           >
-            <span>{c.words}</span>
+            {/* A phone's one clear, alone with no row of clears around it to say what it does: "Clear slide", as the
+                guides name it, not "Slide" (alpha.27, ui-phones12). */}
+            <span>{only !== undefined && c.layer ? `Clear ${c.words.toLowerCase()}` : c.words}</span>
             {/* Read out "Clear all F1", its words and key apart, as the desktop's button is. */}
             {c.key !== '' && ' '}
             {c.key !== '' && (
