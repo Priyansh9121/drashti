@@ -325,7 +325,7 @@ describe('the read list’s Edit, More and Add item (Pro Mode)', () => {
     ).toBe(true);
     // The list is the container its rows ask: the three from 15rem, the ⋯ under it (the e2e spec sees each width).
     expect(pro).toMatch(/<ol[^>]*class="[^"]*@container\/flow-rows/u);
-    expect(pro).toContain('hidden shrink-0 gap-0.5 @[15rem]/flow-rows:flex');
+    expect(pro).toContain('hidden gap-0.5 rounded-sm bg-panel-2 pl-1 @[15rem]/flow-rows:flex');
     expect(pro).toMatch(
       /class="[^"]*@\[15rem\]\/flow-rows:hidden[^"]*"[^>]*>\s*(?:<[^>]+>\s*)*<button[^>]*data-testid="flow-row-more"/u,
     );
