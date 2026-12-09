@@ -1,6 +1,10 @@
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
+import { contrastRatio } from '../../../shared/contrast';
+import { BUILT_IN } from '../../../shared/appearance/appearances';
+import { inZone } from '../../../shared/appearance/rules';
+import { ZONES } from '../../../shared/appearance/zones';
 import { ChatList } from './ChatList';
 import type { ChatRow } from './chat-view';
 
@@ -58,5 +62,57 @@ describe('the operator’s chat list', () => {
     expect(html).toContain('x'.repeat(500));
     expect(html).toContain('[overflow-wrap:anywhere]');
     expect(html).not.toContain('truncate');
+  });
+});
+
+/*
+ * A message's Delete (the bin beside its time) always there, faint, and fully shown under the pointer and with the
+ * focus in its message (alpha.28, a28-ui-hidden item 3, option B). It was see-through until then: NVDA's and JAWS's
+ * browse mode, which move no focus, read out a button nobody could see. Faint is a colour, never a fade: the quietest
+ * words' colour (faint), which every appearance keeps at 4.5:1 on every surface (appearance/rules.ts), above the 3:1 a
+ * control needs (WCAG 1.4.11); in a contrast theme (forced colours) the system's own colour draws it whole.
+ */
+describe('a message’s Delete: always there, faint, fully shown under the pointer or with the focus', () => {
+  const deleteClasses = () => {
+    const html = renderToStaticMarkup(
+      createElement(ChatList, { rows: [row({})], onDelete: () => undefined }),
+    );
+    const button = /<button\b[^>]*data-testid="chat-delete"[^>]*>/u.exec(html)?.[0];
+    expect(button, 'the message’s Delete').toBeDefined();
+    return (/\bclass="([^"]*)"/u.exec(button ?? '')?.[1] ?? '').split(/\s+/u);
+  };
+
+  it('is never see-through: no fade at rest or when shown, so a screen reader never reads out an unseen button', () => {
+    expect(deleteClasses().filter((c) => /(^|:)(opacity|invisible|sr-only)/u.test(c))).toEqual([]);
+  });
+
+  it('rests in the faint colour, and comes up to muted under the pointer or with the focus in its message', () => {
+    const classes = deleteClasses();
+    expect(
+      classes.filter((c) => /^text-(?!\[|xs|sm|base)/u.test(c)),
+      'its one colour at rest',
+    ).toEqual(['text-faint']);
+    expect(classes).toEqual(
+      expect.arrayContaining(['group-hover:text-muted', 'group-focus-within:text-muted']),
+    );
+    // Under the pointer itself, as before: the words' own colour on the pressed surface.
+    expect(classes).toEqual(expect.arrayContaining(['hover:text-fg', 'hover:bg-panel-3']));
+    // A contrast theme's own colours draw it: nothing keeps it out of forced colours.
+    expect(classes.filter((c) => c.includes('forced-color-adjust'))).toEqual([]);
+  });
+
+  it('keeps 3:1 or more at rest on a message, in every built-in appearance and every zone, light and dark', () => {
+    const short: string[] = [];
+    for (const a of BUILT_IN) {
+      for (const drawn of [a, ...ZONES.map((z) => inZone(a, z))]) {
+        // A message is panel-2; Follow the computer's Depth draws its cards on the zone's panel or panel-3.
+        for (const surface of ['panel', 'panel-2', 'panel-3'] as const) {
+          const ratio = contrastRatio(drawn.colours.faint, drawn.colours[surface]);
+          if (ratio < 3) short.push(`${a.id} ${surface}: ${ratio.toFixed(2)}`);
+        }
+      }
+    }
+    expect(BUILT_IN.some((a) => a.base === 'light')).toBe(true);
+    expect(short).toEqual([]);
   });
 });
