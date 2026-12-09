@@ -64,7 +64,8 @@ beforeEach(() => {
   });
 });
 
-const markup = () => renderToStaticMarkup(createElement(PlaylistPanel, { platform: 'win32', simple: false }));
+const markup = (simple = false) =>
+  renderToStaticMarkup(createElement(PlaylistPanel, { platform: 'win32', simple }));
 
 /** A row's whole list item (its button and the buttons over its end). */
 function itemOf(html: string, id: string): string {
@@ -170,36 +171,60 @@ describe('a Repeat Slides row’s end room (a25 narrow Repeat name)', () => {
     }
   });
 
-  it('shows Rename and Delete on the chosen row only, never under the mouse on another, and keeps a row not chosen to ⋯’s room (alpha.27, the owner’s 9 Dec answer, “Yes, show only ⋯”)', () => {
+  it('shows Rename and Delete on the chosen row only, never under the mouse on another, where they are not drawn (hidden), and keeps a row not chosen to ⋯’s room (alpha.27, the owner’s 9 Dec answer, “Yes, show only ⋯”; a11y-display: drawn unseen there, they were controls covered by the row)', () => {
     // ⋯ from 0.25rem, a small IconButton (28 px): 2rem, pr-8.
     expect(MORE_ROOM).toBe('pr-8');
-    const html = markup();
-    for (const { id } of [ordinary, repeat, folder, inFolder]) {
-      const item = itemOf(html, id);
-      const chosen = id === ordinary.id;
-      for (const which of ['row-rename', 'row-delete']) {
-        const button = new RegExp(`<button\\b[^>]*data-testid="${which}"[^>]*>`, 'u').exec(item)?.[0] ?? '';
-        expect(button, `${id}: ${which}`).not.toBe('');
-        const classes = classesOf(button);
-        expect(classes, `${id}: ${which}`).toContain(chosen ? 'visible' : 'invisible');
-        expect(classes, `${id}: ${which} never under the mouse alone`).not.toContain('group-hover:visible');
-        // Its room takes no pointer where it never shows: a name run under it is the row's to choose.
-        const room = new RegExp(
-          `<span class="([^"]*)">(?:<span\\b[^>]*>)?<button\\b[^>]*data-testid="${which}"`,
-          'u',
-        ).exec(item)?.[1];
-        expect(room, `${id}: ${which}'s room`).toBeDefined();
-        if (chosen)
-          expect(classesOf(`class="${room ?? ''}"`), `${id}: ${which}'s room`).not.toContain(
-            'pointer-events-none',
+    // Pro Mode's playlists, and Simple Mode's: the same tree (a11y-display checks both at 200%).
+    for (const simple of [false, true]) {
+      const html = markup(simple);
+      const shown = [ordinary, repeat, folder, inFolder].filter(({ id }) =>
+        html.includes(`data-select-id="${id}"`),
+      );
+      expect(
+        shown.map(({ id }) => id),
+        `simple ${String(simple)}: the chosen row and others`,
+      ).toEqual(expect.arrayContaining([ordinary.id, folder.id]));
+      for (const { id: row } of shown) {
+        const item = itemOf(html, row);
+        const id = `${simple ? 'Simple Mode' : 'Pro Mode'}, ${row}`;
+        const chosen = row === ordinary.id;
+        for (const which of ['row-rename', 'row-delete']) {
+          const button = new RegExp(`<button\\b[^>]*data-testid="${which}"[^>]*>`, 'u').exec(item)?.[0] ?? '';
+          expect(button, `${id}: ${which}`).not.toBe('');
+          const classes = classesOf(button);
+          expect(classes, `${id}: ${which}`).toContain(chosen ? 'visible' : 'invisible');
+          expect(classes, `${id}: ${which} never under the mouse alone`).not.toContain('group-hover:visible');
+          // Its room takes no pointer where it never shows: a name run under it is the row's to choose. Nor is it drawn
+          // there (hidden), so nothing unseen lies over the row.
+          const room = new RegExp(
+            `<span class="([^"]*)"( hidden="")?>(?:<span\\b[^>]*>)?<button\\b[^>]*data-testid="${which}"`,
+            'u',
+          ).exec(item);
+          expect(room, `${id}: ${which}'s room`).not.toBeNull();
+          // Placed over the row's end (absolute), out of its flow and after its button: shown or hidden as the row is
+          // chosen, it moves nothing in the row.
+          expect(classesOf(`class="${room?.[1] ?? ''}"`), `${id}: ${which}'s room out of the flow`).toContain(
+            'absolute',
           );
-        else
-          expect(classesOf(`class="${room ?? ''}"`), `${id}: ${which}'s room takes no pointer`).toContain(
-            'pointer-events-none',
+          expect(buttonOf(item), `${id}: ${which} not in the row's button`).not.toContain(
+            `data-testid="${which}"`,
           );
+          if (chosen) {
+            expect(classesOf(`class="${room?.[1] ?? ''}"`), `${id}: ${which}'s room`).not.toContain(
+              'pointer-events-none',
+            );
+            expect(room?.[2], `${id}: ${which}'s room drawn`).toBeUndefined();
+          } else {
+            expect(
+              classesOf(`class="${room?.[1] ?? ''}"`),
+              `${id}: ${which}'s room takes no pointer`,
+            ).toContain('pointer-events-none');
+            expect(room?.[2], `${id}: ${which}'s room not drawn`).toBe(' hidden=""');
+          }
+        }
+        // The mouse's ⋯ still shows under the mouse on every row.
+        expect(item, `${id}: ⋯`).toMatch(/opacity-0 group-hover:opacity-100/u);
       }
-      // The mouse's ⋯ still shows under the mouse on every row.
-      expect(item, `${id}: ⋯`).toMatch(/opacity-0 group-hover:opacity-100/u);
     }
   });
 });

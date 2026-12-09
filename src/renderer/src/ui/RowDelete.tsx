@@ -43,8 +43,12 @@ export function RowAction({
   return (
     // The place goes on a span of its own: IconButton's tooltip wraps the button in one that is in the flow. Kept to
     // the chosen row, a row not chosen never shows it, so its room takes no pointer either: there the row's name may
-    // run under it (the playlists' since alpha.27), and the pointer on the name is the row's, to choose it.
-    <span className={cx('flex shrink-0', !chosen && !underMouse && 'pointer-events-none', className)}>
+    // run under it (the playlists' since alpha.27), and the pointer on the name is the row's, to choose it. It is not
+    // drawn there at all (hidden): drawn unseen, it was a control covered by the row's name (a11y-display, 200%).
+    <span
+      className={cx('flex shrink-0', !chosen && !underMouse && 'pointer-events-none', className)}
+      hidden={!chosen && !underMouse}
+    >
       <IconButton
         icon={icon}
         label={label}
