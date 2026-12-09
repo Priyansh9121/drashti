@@ -315,6 +315,32 @@ test('A: the studio’s Font and the Inspector’s Darken show every choice whol
   }
 });
 
+test('A: the Motion group on one row at 1024 × 645, its words on seconds told by Preview there and shown from 1280', async () => {
+  test.setTimeout(120_000);
+  const { app, ed } = await openSlideEditor('Placeholder A Motion');
+  try {
+    const hint = 'Seconds from the slide going up. Animated slides stay whole, including on the stream.';
+    for (const size of [CI_WINDOW, { width: 1280, height: 720 }]) {
+      const at = `at ${String(size.width)} × ${String(size.height)}`;
+      await sizeSlideEditor(app, ed, size);
+      const motion = ed.getByRole('tab', { name: 'Motion', exact: true });
+      await motion.click();
+      await expect(motion).toHaveAttribute('aria-selected', 'true');
+      // Its four lines of words put "From the slide going up" alone on a second row at 1024 × 645.
+      const tops = await ed.getByTestId('motion-group').evaluate(clusterTops);
+      expect(tops.length, `${at}: the Motion group's tools`).toBeGreaterThanOrEqual(5);
+      expect(new Set(tops).size, `${at}: the Motion group's tools on one row (${JSON.stringify(tops)})`).toBe(
+        1,
+      );
+      await expect(ed.getByTestId('motion-preview')).toHaveAccessibleDescription(hint);
+      if (size === CI_WINDOW) await expect(ed.getByTestId('motion-preview')).toHaveAttribute('title', hint);
+      else await expect(ed.getByText(hint, { exact: true })).toBeVisible();
+    }
+  } finally {
+    await app.close();
+  }
+});
+
 test('the studio’s preview keeps the screens’ 16:9 at any size of its window, its row and words under it, above the footer: as wide as its area where that fits', async () => {
   test.setTimeout(120_000);
   const { app, studio } = await openStudio();
