@@ -398,9 +398,16 @@ export class SabhaFlowStore {
     const record = { version: 1, flow: current.flow, now: current.now, pages: current.pages };
     const temp = join(this.deps.dir, `${RECORD}.${randomUUID()}.tmp`);
     // On the disk before the move: a power cut leaves the old file or the whole new one (pairsafe27 S5b).
-    await writeFile(temp, JSON.stringify(record), { flush: true });
-    await this.deps.whileWriting?.();
-    await rename(temp, join(this.deps.dir, RECORD));
+    try {
+      await writeFile(temp, JSON.stringify(record), { flush: true });
+      await this.deps.whileWriting?.();
+      await rename(temp, join(this.deps.dir, RECORD));
+    } catch (error) {
+      // Not kept: its part-written file goes at once (flowedit10 security review), not at the next start, choice or
+      // Remove; the record on disk is the old one, whole.
+      await rm(temp, { force: true }).catch(() => undefined);
+      throw error;
+    }
   }
 
   /** Everything in the folder but the kept flow and its record (what a stopped choice or an old flow left). */

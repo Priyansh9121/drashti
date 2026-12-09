@@ -1,4 +1,4 @@
-import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
@@ -372,12 +372,38 @@ describe('Sabha flow edits: the store', () => {
     });
     expect(store.snapshot()).toEqual(before);
     expect(s.changes.length).toBe(told);
+    // Its part-written file is gone at once, before any restart, choice or Remove (security review).
+    expect(readdirSync(s.dir).sort()).toEqual(['current.json', 'flow-0001']);
     const again = s.make();
     await again.load();
     expect(again.snapshot()).toEqual(before);
     // The next one goes.
     expect(await store.edit('flow-0001', { kind: 'remove', at: 1, was: at(1) })).toMatchObject({ ok: true });
     expect(items(store)).toEqual(['1', '3', '4']);
+  });
+
+  it('a record that cannot be written leaves no part-written file behind, whatever was being kept (an edit, Now, a choice)', async () => {
+    const { s, store } = await chosen(1);
+    const tmp = () => readdirSync(s.dir).filter((name) => name.endsWith('.tmp'));
+    s.failNextWrite();
+    expect(await store.edit('flow-0001', { kind: 'add', at: 0, item: item('0', 'Added') })).toMatchObject({
+      ok: false,
+    });
+    expect(tmp()).toEqual([]);
+    // Now's own record not kept: Now still moves in the window (as before), and nothing part-written stays.
+    s.failNextWrite();
+    expect(await store.setNow('flow-0001', 2)).toMatchObject({ ok: true });
+    expect(tmp()).toEqual([]);
+    expect(s.log).toContain('Sabha flow: Now could not be kept for the next start');
+    // Another PDF whose record cannot be kept: refused, its copy and any part-written record gone, the old flow kept.
+    s.failNextWrite();
+    expect(await store.choose(s.pdf('Other.pdf'))).toEqual({
+      ok: false,
+      message: 'Drashti could not keep the Sabha flow: check there is room on the disk.',
+    });
+    expect(tmp()).toEqual([]);
+    expect(readdirSync(s.dir).sort()).toEqual(['current.json', 'flow-0001']);
+    expect(store.snapshot().flow?.id).toBe('flow-0001');
   });
 
   it('is written whole: while its record is being written, the one on disk is the old one; Now waits its turn', async () => {
