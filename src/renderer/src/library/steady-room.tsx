@@ -25,6 +25,7 @@ export function SteadyRoom({
   roomRef,
   height,
   held,
+  shown,
   children,
 }: {
   roomRef: RefObject<HTMLDivElement | null>;
@@ -32,12 +33,21 @@ export function SteadyRoom({
   height: number;
   /** A box is being dragged in the list. */
   held: boolean;
+  /**
+   * Given only where the column spaces its children with margins (space-y): whether the bar is shown. While it is,
+   * the room is the column's child in the bar's place, so it takes the margin the bar took (alpha.27, steady2: Audio's
+   * playlists and the Lower Thirds).
+   */
+  shown?: boolean;
   children: ReactNode;
 }) {
-  // Not held: no box of its own (the bar is the column's own row, as before). Held with the bar shown: a row of the
-  // bar's height, whatever it now holds. Held with none: out of the column's flow, so a bar shown now waits.
+  // Not held: no box of its own (the bar is the column's own row, as before), or, in a column spaced with margins, a
+  // plain row while the bar is shown. Held with the bar shown: a row of the bar's height, whatever it now holds. Held
+  // with none: out of the column's flow, so a bar shown now waits.
   const className = !held
-    ? 'contents'
+    ? shown
+      ? undefined
+      : 'contents'
     : height > 0
       ? 'shrink-0 overflow-hidden'
       : 'absolute h-0 overflow-hidden';
