@@ -1,5 +1,16 @@
+import type { Page } from '@playwright/test';
 import { expect, test } from '@playwright/test';
-import { device, type Engine, NETWORK_ENV, networkOn, pairByQr, pairingCode } from './devices';
+import { CHAT_API } from '../../src/shared/chat';
+import {
+  apiCall,
+  device,
+  type Engine,
+  NETWORK_ENV,
+  networkOn,
+  pairByQr,
+  pairingCode,
+  pairToken,
+} from './devices';
 import { launchApp, operatorPage, operatorReady } from './helpers';
 import { addPhoneDeck, putUpFromComputer } from './phone-deck';
 import { setUpPlaceholderShow } from './placeholder-show';
@@ -9,12 +20,20 @@ import { setUpPlaceholderShow } from './placeholder-show';
  * sweep (nothing cut, over another, or too small) cannot see. A PDF up from the computer; Safari's engine and Chrome's.
  * - A PowerPoint's or a PDF's page tiles read "1 ·": their pages have no label, their group no name.
  * - The phone's one clear read "Slide", alone with no row of clears around it to say what it does.
+ * - The Chat tab's unread count stood at the tab's own corner, 20-40 px off its icon (on a tablet's side tab, far
+ *   from its word). Someone else's message, not read yet.
  */
 
 test.use({ actionTimeout: 20_000 });
 
+const box = (p: Page, selector: string) =>
+  p.evaluate((s) => {
+    const r = document.querySelector(s)?.getBoundingClientRect();
+    return r ? { left: r.left, top: r.top, right: r.right, bottom: r.bottom } : null;
+  }, selector);
+
 for (const engine of ['webkit', 'chromium'] as const satisfies readonly Engine[])
-  test(`the phone remote’s look (${engine === 'webkit' ? 'Safari’s' : 'Chrome’s'} engine): a PDF’s page tiles numbered alone, Clear slide in words`, async () => {
+  test(`the phone remote’s look (${engine === 'webkit' ? 'Safari’s' : 'Chrome’s'} engine): a PDF’s page tiles numbered alone, Clear slide in words, the unread count at the Chat icon or word`, async () => {
     test.setTimeout(180_000);
     const { app } = await launchApp(NETWORK_ENV);
     const phone = await device(engine);
@@ -24,7 +43,7 @@ for (const engine of ['webkit', 'chromium'] as const satisfies readonly Engine[]
       const show = await setUpPlaceholderShow(win);
       const deck = await addPhoneDeck(win, show.playlistId);
       await putUpFromComputer(win, show.playlistId, deck.itemId);
-      const { base } = await networkOn(win);
+      const { port, base } = await networkOn(win);
       const p = phone.page;
       await p.setViewportSize({ width: 390, height: 844 });
       await pairByQr(p, base, await pairingCode(win, 'remote', 'Placeholder phone'), '/remote');
@@ -39,6 +58,64 @@ for (const engine of ['webkit', 'chromium'] as const satisfies readonly Engine[]
       expect(captions).toEqual(Array.from({ length: deck.pages }, (_, i) => String(i + 1)));
       // The phone's one clear, in words.
       await expect(p.getByTestId('remote-clear-slide')).toHaveText('Clear slide');
+
+      // In the chat with a name of its own; then, back on Show, someone else's message, not read yet: the Chat tab's
+      // count at its icon's top right corner.
+      await p.getByTestId('remote-tab-chat').click();
+      await p.getByTestId('chat-name').fill('Placeholder phone');
+      await p.getByTestId('chat-name-save').click();
+      await expect(p.getByTestId('chat-text-box')).toBeVisible();
+      await p.getByTestId('remote-tab-show').click();
+      const chatter = await pairToken(win, port, 'remote', 'Placeholder chat script');
+      expect(
+        (
+          await apiCall(port, CHAT_API.name, {
+            method: 'POST',
+            token: chatter,
+            body: { name: 'Placeholder' },
+          })
+        ).status,
+      ).toBe(200);
+      expect(
+        (
+          await apiCall(port, CHAT_API.send, {
+            method: 'POST',
+            token: chatter,
+            body: { text: 'Placeholder message' },
+          })
+        ).status,
+      ).toBe(200);
+      const unread = p.getByTestId('remote-tab-chat').getByTestId('chat-unread');
+      await expect(unread).toHaveText(/^1/u);
+      const icon = await box(p, '[data-testid="remote-tab-chat"] svg');
+      const count = await box(p, '[data-testid="remote-tab-chat"] [data-testid="chat-unread"]');
+      if (!icon || !count) throw new Error('No Chat icon or count');
+      const iconMiddle = (icon.left + icon.right) / 2;
+      expect(count.left, 'the count starts right of the icon’s middle').toBeGreaterThanOrEqual(
+        iconMiddle - 0.5,
+      );
+      expect(count.left, 'the count starts at the icon, not off it').toBeLessThanOrEqual(icon.right + 0.5);
+      expect(count.top, 'the count at the icon’s top').toBeLessThanOrEqual(icon.top + 0.5);
+
+      // A tablet upright: the count after the side tab's word, on its line.
+      await p.setViewportSize({ width: 768, height: 1024 });
+      await expect(p.getByTestId('remote')).toHaveAttribute('data-layout', 'wide');
+      const side = await p.getByTestId('remote-side-chat').evaluate((tab) => {
+        const word = [...tab.childNodes].find((n) => n.nodeType === Node.TEXT_NODE && n.textContent?.trim());
+        const count = tab.querySelector('[data-testid="chat-unread"]')?.getBoundingClientRect();
+        if (!word || !count) return null;
+        const range = document.createRange();
+        range.selectNodeContents(word);
+        const w = range.getBoundingClientRect();
+        return {
+          gap: count.left - w.right,
+          off: (count.top + count.bottom) / 2 - (w.top + w.bottom) / 2,
+        };
+      });
+      expect(side, 'the side tab’s word and count').not.toBeNull();
+      expect(side?.gap ?? -1, 'the count just after the word').toBeGreaterThanOrEqual(0);
+      expect(side?.gap ?? 99, 'the count just after the word').toBeLessThanOrEqual(12);
+      expect(Math.abs(side?.off ?? 99), 'the count on the word’s line').toBeLessThanOrEqual(2);
     } finally {
       await phone.close();
       await app.close();
