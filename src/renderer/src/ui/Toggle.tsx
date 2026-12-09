@@ -27,6 +27,13 @@ export function Toggle({
   describedBy?: string;
 } & DataAttributes) {
   const track = size === 'lg' ? 'h-7 w-12' : 'h-5 w-9';
+  // The track on the middle of the words' first line, the words from its left (alpha.27, ui-dialogs11, as the tick box
+  // below): words that wrap kept it between their lines, centred like a button's. The shorter of the two (the track,
+  // or a line of words) comes down to the other's middle, so one line of words sits as it always did.
+  const trackDown =
+    size === 'lg' ? 'mt-[max(0px,calc((1lh-1.75rem)/2))]' : 'mt-[max(0px,calc((1lh-1.25rem)/2))]';
+  const wordsDown =
+    size === 'lg' ? 'mt-[max(0px,calc((1.75rem-1lh)/2))]' : 'mt-[max(0px,calc((1.25rem-1lh)/2))]';
   const knob = size === 'lg' ? 'h-5 w-5' : 'h-3.5 w-3.5';
   const travel = size === 'lg' ? 'translate-x-5' : 'translate-x-4';
   return (
@@ -39,7 +46,7 @@ export function Toggle({
       disabled={disabled}
       onClick={() => onChange(!checked)}
       className={cx(
-        'inline-flex items-center gap-2 rounded-md text-sm text-fg disabled:cursor-not-allowed disabled:opacity-40',
+        'inline-flex items-start gap-2 rounded-md text-left text-sm text-fg disabled:cursor-not-allowed disabled:opacity-40',
         className,
       )}
       {...data}
@@ -50,6 +57,7 @@ export function Toggle({
         className={cx(
           'relative inline-flex shrink-0 items-center rounded-full border p-0.5 transition-colors',
           track,
+          trackDown,
           checked ? 'border-primary-hi bg-primary' : 'border-field bg-panel-3',
         )}
       >
@@ -63,7 +71,7 @@ export function Toggle({
           )}
         />
       </span>
-      {!hideLabel && <span>{label}</span>}
+      {!hideLabel && <span className={wordsDown}>{label}</span>}
     </button>
   );
 }
