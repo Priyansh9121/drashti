@@ -157,9 +157,7 @@ function QrSlideForm() {
       size="md"
       footer={
         <>
-          <Button variant="ghost" onClick={close}>
-            Cancel
-          </Button>
+          <Button onClick={close}>Cancel</Button>
           <Button icon={Download} disabled={!fits || busy !== null} onClick={() => void download()}>
             Download…
           </Button>

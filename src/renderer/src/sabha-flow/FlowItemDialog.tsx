@@ -106,7 +106,7 @@ export function FlowItemDialog({
       testId="flow-item-dialog"
       footer={
         <>
-          <Button variant="ghost" onClick={onClose} data-testid="flow-item-cancel">
+          <Button onClick={onClose} data-testid="flow-item-cancel">
             Cancel
           </Button>
           <Button
