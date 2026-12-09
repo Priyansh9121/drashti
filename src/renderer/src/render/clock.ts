@@ -22,6 +22,8 @@ let held: number | null = null;
 /** The warm-up's pause: the moment it draws, or null. */
 let paused: number | null = null;
 const listeners = new Set<() => void>();
+/** How many times the clock has jumped on this page (pip10: a swap held for its new pictures holds no more after one). */
+let jumps = 0;
 
 /** The engine's time now (ms since the epoch). */
 // eslint-disable-next-line no-restricted-properties -- the engine's clock itself: this computer's, plus how far Main's is from it
@@ -44,13 +46,16 @@ export function engineFrameNow(): number {
 }
 
 export function setClockOffset(ms: number): void {
-  offset = Number.isFinite(ms) ? ms : 0;
+  const next = Number.isFinite(ms) ? ms : 0;
+  if (next !== offset) jumps += 1;
+  offset = next;
   for (const listener of listeners) listener();
 }
 
 /** Tests only: hold the clock at `ms` (the engine's time), or let it run again (null). */
 export function holdClock(ms: number | null): void {
   held = ms !== null && Number.isFinite(ms) ? ms : null;
+  jumps += 1;
   for (const listener of listeners) listener();
 }
 
@@ -59,11 +64,15 @@ export function pauseClock(ms: number | null): void {
   const next = ms !== null && Number.isFinite(ms) ? ms : null;
   if (next === paused) return;
   paused = next;
+  jumps += 1;
   for (const listener of listeners) listener();
 }
 
 /** Whether the clock is held (a test) or paused (the warm-up): the page's own animations stand still. */
 export const clockHeld = (): boolean => held !== null || paused !== null;
+
+/** How many times the clock has jumped on this page so far: its offset changed, or it was held, paused or let go. */
+export const clockJumps = (): number => jumps;
 
 /** Hear when the clock jumps (its offset set, or held or let go). */
 export function onClockJump(listener: () => void): () => void {

@@ -5,7 +5,12 @@ import { pipSwapMs } from '../../../shared/pip';
 import {
   droppedPlace,
   keptPipRun,
+  NO_PIP_HOLD,
+  PIP_HOLD_MS,
   PIP_REST,
+  type PipHold,
+  pipHoldJumped,
+  pipHoldNext,
   pipDraw,
   pipLength,
   pipMainDissolve,
@@ -21,6 +26,7 @@ import {
   pipShownFor,
   pipShowsHere,
   type PipSlot,
+  pipTime,
   samePipRun,
 } from './pip';
 import { transitionFrame } from './transition-frame';
@@ -309,6 +315,107 @@ describe('a screen’s run of the box, worked out at every drawing (Session 51)'
     // Worked out as the screen would from the engine's state at that moment.
     for (const t of [30_100, 30_249, 30_250, 30_499, 30_500, 31_000])
       expect(samePipRun(pipRunLater(first, t, HD), pipRunAt(swapped, null, 'calm', t, HD))).toBe(true);
+  });
+});
+
+describe('a swap waits for its new pictures on each screen (pip10, alpha.27)', () => {
+  // Swapped at 30 000 (Calm: 500 ms, its middle at 30 250); a video in the box, so the main picture's new picture
+  // (the box's own) dissolves in over the second half.
+  const layer = box({
+    source: { kind: 'media', mediaId: 'm1', media: 'video' },
+    swapped: true,
+    changed: { at: 30_000, place: place(), swapped: false },
+  });
+  const runAt = (hold: PipHold, now: number) => pipRunAt(layer, null, 'calm', pipTime(hold, layer, now), HD);
+  /** The page's frames, each at the engine's time `t`, its new pictures drawn (`ready`) or not. */
+  function frames(steps: [number, boolean][], from: PipHold = NO_PIP_HOLD): PipHold {
+    let hold = from;
+    for (const [t, ready] of steps) hold = pipHoldNext(hold, runAt(hold, t), t, () => ready);
+    return hold;
+  }
+
+  it('goes by the engine’s time while nothing holds it', () => {
+    expect(pipTime(NO_PIP_HOLD, layer, 30_400)).toBe(30_400);
+    // Its new pictures drawn by the middle: never held, the swap as before.
+    const hold = frames([
+      [30_100, false],
+      [30_240, false],
+      [30_260, true],
+      [30_400, true],
+    ]);
+    expect(hold).toEqual({ at: 30_000, lag: 0, done: true });
+    expect(runAt(hold, 30_400)).toMatchObject({ phase: 'swap', swapped: true });
+    expect(runAt(hold, 30_500)).toMatchObject({ phase: 'still' });
+  });
+
+  it('holds just before its middle, the box out and the main picture as it was, until its new pictures are drawn', () => {
+    const held = frames([
+      [30_100, false],
+      [30_260, false],
+      [30_700, false],
+    ]);
+    expect(held.done).toBe(false);
+    expect(pipTime(held, layer, 30_700)).toBe(30_249.5);
+    const run = runAt(held, 30_700);
+    // Still its first half: the old pictures, the box all but out, the main picture's dissolve not begun.
+    expect(run).toMatchObject({ phase: 'swap', swapped: false, start: 30_000 });
+    expect(pipPose(run, pipTime(held, layer, 30_700), HD).opacity).toBeLessThan(0.01);
+    expect(pipMainOpacity(run, 'in', pipTime(held, layer, 30_700))).toBe(0);
+    expect(pipMainOpacity(run, 'out', pipTime(held, layer, 30_700))).toBe(1);
+    // Drawn at 30 800: the second half runs whole from there, 550.5 ms later on this page, then it is still.
+    const going = pipHoldNext(held, runAt(held, 30_800), 30_800, () => true);
+    expect(going).toEqual({ at: 30_000, lag: 550.5, done: true });
+    expect(pipTime(going, layer, 30_800)).toBe(30_249.5);
+    expect(runAt(going, 30_801)).toMatchObject({ phase: 'swap', swapped: true });
+    expect(pipMainOpacity(runAt(going, 30_925.5), 'in', pipTime(going, layer, 30_925.5))).toBeCloseTo(0.5, 5);
+    expect(runAt(going, 31_049)).toMatchObject({ phase: 'swap' });
+    expect(runAt(going, 31_051)).toMatchObject({ phase: 'still', swapped: true });
+    // Done: nothing holds it again.
+    expect(frames([[31_200, false]], going)).toBe(going);
+  });
+
+  it('holds at most PIP_HOLD_MS, then goes on as before', () => {
+    expect(PIP_HOLD_MS).toBe(1500);
+    const late = frames([
+      [30_260, false],
+      [31_000, false],
+      [31_749.5, false],
+    ]);
+    expect(late).toEqual({ at: 30_000, lag: 1500, done: true });
+    expect(runAt(late, 31_760)).toMatchObject({ phase: 'swap', swapped: true });
+    expect(frames([[32_000, false]], late)).toBe(late);
+  });
+
+  it('holds only a swap, and only its own: the box coming in, going out and a move go by the engine’s time', () => {
+    const held = frames([
+      [30_260, false],
+      [30_700, false],
+    ]);
+    // A later change (here a move) is not held, and the box as it next goes up comes in by the engine's time.
+    const moved = box({
+      ...layer,
+      changed: { at: 40_000, place: place({ corner: 'top-left' }), swapped: true },
+    });
+    expect(pipTime(held, moved, 40_100)).toBe(40_100);
+    expect(pipHoldNext(held, pipRunAt(moved, null, 'calm', 40_300, HD), 40_300, () => false)).toBe(held);
+    const again = box({ ...layer, shownAt: 50_000 });
+    expect(pipTime(held, again, 50_100)).toBe(50_100);
+    expect(pipTime(held, null, 30_700)).toBe(30_700);
+    // A still box is never held.
+    const still = pipRunAt(layer, null, 'calm', 35_000, HD);
+    expect(pipHoldNext(NO_PIP_HOLD, still, 35_000, () => false)).toBe(NO_PIP_HOLD);
+  });
+
+  it('a clock held or set meanwhile (a test, the warm-up, a node’s offset) draws where the time puts it, held no more', () => {
+    const held = frames([
+      [30_260, false],
+      [30_700, false],
+    ]);
+    const jumped = pipHoldJumped(held);
+    expect(jumped).toEqual({ at: 30_000, lag: 0, done: true });
+    expect(pipTime(jumped, layer, 30_300)).toBe(30_300);
+    expect(frames([[30_400, false]], jumped)).toBe(jumped);
+    expect(pipHoldJumped(NO_PIP_HOLD)).toBe(NO_PIP_HOLD);
   });
 });
 
