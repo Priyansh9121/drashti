@@ -28,9 +28,27 @@ import { keepInSight } from './keep-in-sight';
  * beside three buttons a row's words had ~100 px and broke inside words. It is shown and reached as they are.
  *
  * The three (or the ⋯) keep no room on a row: shown, they go over its end on a backdrop, so a row never changes size
- * as it is chosen or hovered, and its words have the list's whole width (alpha.27, a-flowrows; docs10: in the left
- * column, ~265 px, beside the three's kept room a row's words had ~150 px and ran to 3 or 4 lines).
+ * under the mouse, and its words have the list's whole width (alpha.27, a-flowrows; docs10: in the left column,
+ * ~265 px, beside the three's kept room a row's words had ~150 px and ran to 3 or 4 lines). The chosen row, whose
+ * buttons stay shown, keeps their room on its first line only, so none of its words is under them.
  */
+
+/**
+ * The chosen row's first line: room for its buttons, which stay shown there (a-flowrows), so none of its words is under
+ * them. A float one line tall at the start of its words: only that line is shortened. Their backdrop ends at the row's
+ * end (its last button under the flow's Remove: a27-ui-flows) and is 92 px wide beside the three, 32 beside the ⋯; the
+ * row's words end 9 px in (its border and px-2), so 88 and 28 px keep them 5 px clear. None on another row: a row under
+ * the mouse alone is not moved.
+ */
+export function ChosenRowRoom({ chosen }: { chosen: boolean }) {
+  return chosen ? (
+    <span
+      aria-hidden="true"
+      data-testid="flow-row-room"
+      className="float-right h-5 w-7 @[15rem]/flow-rows:w-[5.5rem]"
+    />
+  ) : null;
+}
 
 export type { FlowView } from '../../../shared/sabha-flow-lines';
 export { flowViews, statusWords } from '../../../shared/sabha-flow-lines';
@@ -249,6 +267,7 @@ export function FlowReadList({
                 {/* On the first line's middle (alpha.27, ui-flows12): 3 px down its 20 px (was 2, 1 px high). */}
                 {line.video && <Film size={14} aria-hidden="true" className="mt-[3px] shrink-0 text-muted" />}
                 <span className="min-w-0 flex-1">
+                  {edits && <ChosenRowRoom chosen={focused === i} />}
                   <FlowLineWords line={line} lang={partsLang} />
                 </span>
               </button>
@@ -261,7 +280,7 @@ export function FlowReadList({
                 <>
                   <span
                     className={cx(
-                      'absolute top-px right-px hidden gap-0.5 rounded-sm bg-panel-2 pl-1 @[15rem]/flow-rows:flex',
+                      'absolute top-px right-0 hidden gap-0.5 rounded-sm bg-panel-2 pl-1 @[15rem]/flow-rows:flex',
                       focused === i ? 'visible' : 'invisible group-hover:visible',
                     )}
                   >
@@ -307,7 +326,7 @@ export function FlowReadList({
                     }}
                     testId="flow-row-more"
                     className={cx(
-                      'absolute top-px right-px rounded-sm bg-panel-2 pl-1 @[15rem]/flow-rows:hidden',
+                      'absolute top-px right-0 rounded-sm bg-panel-2 pl-1 @[15rem]/flow-rows:hidden',
                       focused === i ? 'visible' : 'invisible group-hover:visible',
                     )}
                     menu
