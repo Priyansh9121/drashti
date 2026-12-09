@@ -92,7 +92,8 @@ function WelcomeDialog() {
           className="max-w-lg text-base"
         >
           The screens set themselves: a display plugged in shows the audience picture, and the next one the
-          stage. Each display remembers its job. Set Up Screens… changes them, with the sound and the stream.
+          stage. Each display remembers its job. <span className="whitespace-nowrap">Set Up Screens…</span>{' '}
+          changes them, with the sound and the stream.
         </p>
         <div
           data-motion="words"
@@ -109,9 +110,11 @@ function WelcomeDialog() {
             Skip for now
           </Button>
         </div>
+        {/* A menu's name never split over two lines (alpha.27, ui-flows12: "Set Up" ended one line at 1024 and 1280 wide,
+            "Screens…" began the next). */}
         <p data-motion="words" style={{ ['--i' as string]: 3 }} className="max-w-lg text-sm text-muted">
           A practice show uses placeholder slides on this screen only. Later,{' '}
-          <b className="text-fg">Set Up Screens…</b> (in <b className="text-fg">View</b>) or{' '}
+          <b className="whitespace-nowrap text-fg">Set Up Screens…</b> (in <b className="text-fg">View</b>) or{' '}
           <b className="text-fg">Screens</b> changes what each display shows.
         </p>
       </div>
