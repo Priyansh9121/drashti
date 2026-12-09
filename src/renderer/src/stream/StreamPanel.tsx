@@ -31,6 +31,14 @@ import { closeStreamPanel, loadProfiles, useStream } from './stream-store';
  */
 const PROGRAM_MAX_HEIGHT = 'max-h-[calc(100vh_-_17rem)]';
 
+/**
+ * The level's fill in Windows' contrast themes (forced colours): a background alone, which the system paints in the
+ * theme's Canvas, so the meter stood empty while its words said "Too loud" (alpha.27, ui-top11's A pass). Kept out of
+ * that and filled with the theme's highlight, as a progress bar's is (ui/progress-forced-colors.css); its edge is
+ * already the theme's (a border).
+ */
+const FORCED_FILL = 'forced-colors:bg-[Highlight] forced-colors:forced-color-adjust-none';
+
 /** The level in words: above 0 dB the sound is clipped (too loud from the mixer). */
 const levelWords = (db: number) => (db <= -60 ? 'Silent' : db > 0 ? 'Too loud' : `${Math.round(db)} dB`);
 
@@ -40,7 +48,7 @@ function meterLook(db: number) {
   return {
     shown,
     fill: `${String(((shown + 60) / 60) * 100)}%`,
-    bar: cx('h-full', db > -3 ? 'bg-danger' : db > -12 ? 'bg-warning' : 'bg-success'),
+    bar: cx('h-full', db > -3 ? 'bg-danger' : db > -12 ? 'bg-warning' : 'bg-success', FORCED_FILL),
     words: levelWords(db),
     wordsClass: cx('w-16 text-right text-xs tabular-nums', db > 0 ? 'text-danger-fg' : 'text-muted'),
   };
