@@ -390,6 +390,43 @@ test('A: no thin line left at the end or start of a row where a group goes onto 
   }
 });
 
+test('A: Motion’s “Starts at” and “Lasts” each under the middle of its box', async () => {
+  test.setTimeout(120_000);
+  const { app, ed } = await openSlideEditor('Placeholder A Words Under');
+  try {
+    await sizeSlideEditor(app, ed, CI_WINDOW);
+    const motion = ed.getByRole('tab', { name: 'Motion', exact: true });
+    await motion.click();
+    await expect(motion).toHaveAttribute('aria-selected', 'true');
+    const middle = async (l: Locator) => {
+      const box = await l.boundingBox();
+      if (!box) throw new Error('not drawn');
+      return box.x + box.width / 2;
+    };
+    for (const [phase, name] of [
+      ['in', 'Comes in'],
+      ['emphasis', 'Draws attention'],
+      ['out', 'Goes out'],
+    ] as const) {
+      const cluster = ed.getByRole('group', { name, exact: true });
+      // They were spread around under both boxes, 2-6 px off their middles.
+      for (const [word, field] of [
+        ['Starts at', `motion-${phase}-delay`],
+        ['Lasts', `motion-${phase}-duration`],
+      ] as const) {
+        const off =
+          (await middle(cluster.getByText(word, { exact: true }))) - (await middle(ed.getByTestId(field)));
+        expect(
+          Math.abs(off),
+          `${name}: “${word}” under the middle of its box (${off.toFixed(1)} px off)`,
+        ).toBeLessThan(0.75);
+      }
+    }
+  } finally {
+    await app.close();
+  }
+});
+
 test('the studio’s preview keeps the screens’ 16:9 at any size of its window, its row and words under it, above the footer: as wide as its area where that fits', async () => {
   test.setTimeout(120_000);
   const { app, studio } = await openStudio();
