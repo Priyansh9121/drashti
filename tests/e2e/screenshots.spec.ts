@@ -19,7 +19,8 @@ import { DEFAULT_LOWER_THIRD_LOOK } from '../../src/shared/lower-thirds';
 import type { PageGlobals } from './helpers';
 import { helpOn } from './help';
 import { logLines } from './log-lines';
-import { device, networkOn, NETWORK_ENV, pairByQr, pairingCode, TABLET } from './devices';
+import { apiCall, device, networkOn, NETWORK_ENV, pairByQr, pairingCode, pairToken, TABLET } from './devices';
+import { CHAT_API } from '../../src/shared/chat';
 import {
   chooseMenuItem,
   closeLibrary,
@@ -4022,5 +4023,66 @@ test('alpha.27’s layout: the bottom strip, the playlist’s View menu and grid
   } finally {
     await app.close();
     rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+/*
+ * The operator's Chat (alpha.27, chatdel10 6a7d5cdc9, the owner's "we can delete chat in the chat option (for both)" and
+ * "but save the logs"), for the manual's "The chat" (phones.md):
+ *   - chat-section: the Chat section open under LIVE, a phone's two messages and the operator's reply, with Chat logs
+ *     beside Clear chat in its heading (Pro Mode's);
+ *   - chat-delete: a phone's message's Delete (the bin beside its time, shown as the pointer comes), asked first:
+ *     "Delete this message for everyone?".
+ * The phone is a placeholder remote paired at run time (its token never printed); Cancel keeps the message.
+ */
+test('Chat: the section with Chat logs beside Clear chat, and a message’s Delete asked first (alpha.27, chatdel10)', async () => {
+  test.setTimeout(180_000);
+  const { app } = await launchApp(NETWORK_ENV);
+  try {
+    const win = await operatorPage(app);
+    await operatorReady(win);
+    // Tall enough for the open section whole under the LIVE block (the messages box is 30vh, at most 20rem).
+    await win.setViewportSize({ width: 1280, height: 1400 });
+    const { port } = await networkOn(win);
+    const token = await pairToken(win, port, 'remote', 'Placeholder phone');
+    const named = await apiCall(port, CHAT_API.name, {
+      method: 'POST',
+      token,
+      body: { name: 'Placeholder Volunteer' },
+    });
+    expect(named.status).toBe(200);
+    for (const text of ['Placeholder car 12 is at the gate', 'Placeholder second microphone is ready'])
+      expect((await apiCall(port, CHAT_API.send, { method: 'POST', token, body: { text } })).status).toBe(
+        200,
+      );
+    await liveColumnToTop(win.getByRole('complementary', { name: 'Live' }));
+    await openSection(win, 'chat');
+    const chat = win.getByRole('complementary', { name: 'Live', exact: true }).getByTestId('section-chat');
+    const box = chat.getByTestId('chat-text-box');
+    await box.fill('Placeholder thank you, on it');
+    await box.press('Enter');
+    const messages = chat.getByTestId('chat-message');
+    await expect(messages).toHaveCount(3);
+    await expect(box).toHaveValue('');
+    await expect(chat.getByTestId('chat-open-logs')).toHaveText('Chat logs');
+    await expect(chat.getByTestId('chat-clear')).toBeEnabled();
+    await chat.scrollIntoViewIfNeeded();
+    await expect(chat, 'the open Chat section whole in its picture').toBeInViewport({ ratio: 1 });
+    await part(win, 'chat-section', [chat]);
+
+    // A phone's message: the bin beside its time as the pointer comes, then the question (in a 1280 x 720 window).
+    await win.setViewportSize({ width: 1280, height: 720 });
+    const first = messages.filter({ hasText: 'Placeholder car 12' });
+    await first.hover();
+    await first.getByTestId('chat-delete').click();
+    const confirm = win.getByTestId('chat-delete-confirm');
+    await expect(confirm).toContainText('Delete this message for everyone?');
+    await expect(confirm).toContainText('It stays in today’s chat log.');
+    await shot(win, 'chat-delete');
+    await confirm.getByRole('button', { name: 'Cancel' }).click();
+    await expect(confirm).toHaveCount(0);
+    await expect(messages).toHaveCount(3);
+  } finally {
+    await app.close();
   }
 });
