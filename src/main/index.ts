@@ -9761,13 +9761,15 @@ function start(): void {
     nameOf: nameOfScreen,
   });
   // A screen with no first frame of a showing 2 s after it went up (the owner's QA23-HALLDROP-1 (a), "Words during the
-  // wait (Rec.)"): LIVE says it is starting there until it draws or the verdict comes. Nothing on the screens changes.
+  // wait (Rec.)"): LIVE says it is starting there until it draws or the verdict comes. Nothing on the screens changes;
+  // the heartbeat gives that page 15 s, not 3 s, to paint a change for the next 20 s (a-watchdog).
   handle(IPC.media.noFrameYet, (e, mediaId, startedAt) => {
     const screenId = manager.screenIdFor(e.sender.id);
     if (screenId === undefined || typeof mediaId !== 'string' || !MEDIA_ID_PATTERN.test(mediaId)) return null;
     if (typeof startedAt !== 'number' || !Number.isFinite(startedAt)) return null;
     const file = media.kindAndName(mediaId);
     if (file?.kind !== 'video' || !stillUp(engine.current, mediaId, startedAt)) return null;
+    heartbeat.starting(screenId);
     const screenName = nameOfScreen(screenId) ?? screenId;
     if (liveLines.starting(mediaId, startedAt, screenId, screenName, file.name))
       log.info(`A video had no first frame on the screen “${screenName}” 2 s after it went up: ${mediaId}`);
