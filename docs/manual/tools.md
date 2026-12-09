@@ -4,7 +4,7 @@ The tools a sabha needs now and then each have a button of their own in the righ
 
 ## The tool buttons and the Tools menu
 
-**What it is.** A button for each tool under **LIVE**, after **Timers**. Press it and the tool opens beside the buttons, with a line saying what it does and the button that opens its window. One tool is open at a time, and none when Drashti starts. It scrolls beside the buttons while LIVE stays still; in a short window, if **Chat** is open and its messages would not fit whole there, the whole column scrolls instead. **Tools** in the menu bar has the same, and choosing one there opens its tool too: Add a Video Input…, Picture in Picture…, QR code…, then Lower Thirds Studio…, MIDI Controller… and OSC Control…, and last, apart, **Ready? Check Before the Sabha…**, the check before the sabha (it was in the top bar until alpha.27).
+**What it is.** A button for each tool under **LIVE**, after **Timers**. Press it and the tool opens beside the buttons, with a line saying what it does and the button that opens its window. One tool is open at a time, and none when Drashti starts. It scrolls beside the buttons while LIVE stays still; in a short window, if **Chat** is open and its messages would not fit whole there, the whole column scrolls instead. **Tools** in the menu bar has the same, and choosing one there opens its tool too (**Picture in Picture…** opens its panel alone, with no window): Add a Video Input…, Picture in Picture…, QR code…, then Lower Thirds Studio…, MIDI Controller… and OSC Control…, and last, apart, **Ready? Check Before the Sabha…**, the check before the sabha (it was in the top bar until alpha.27).
 
 **When you would use it.** Whenever you need one of these tools.
 
@@ -80,23 +80,27 @@ The camera address, certificate and phone trust must be supplied before setup; D
 
 ## Picture in Picture
 
-**What it is.** Something small in a corner of the hall's screens while the main picture carries on: the slides, a video input, or a picture or video.
+**What it is.** Something small in a corner of the hall's screens while the main picture carries on: a camera, a picture or video, or the slides. It has one panel under **LIVE**, so you see the hall's picture while you choose, and **Next** and **Back** keep working.
 
-**When you would use it.** To keep the slides in view while a video plays, or to show the camera small.
+**When you would use it.** To show the camera small beside the words, or to keep the slides in view while a video plays.
 
 **How:**
 
-1. Under **LIVE**, press **Picture in Picture**, then **Picture in Picture…**.
-2. Under **What goes in the box**, choose what goes in it.
-3. Choose **Where it sits**, the **Size** and how it comes on.
-4. Press **Show in the box**. Under **LIVE**, **Swap** and **Take off** work on it.
-5. **Picture in Picture** in the top bar (beside **Phones**) and along the bottom opens this window too. While the box is up the one along the bottom is lit: press it to take off the box alone.
+1. Press **Picture in Picture** in the top bar or along the bottom. Its panel opens under **LIVE**.
+2. Under **What to show small**, press **Camera**, **Picture or video** or **The slides**. With more than one camera or file, choose it in the list under them.
+3. Press **Show on the screens**. Nothing reaches the hall before that: until then the line under it says **Not on the screens yet**, and the picture below is a preview.
+4. To move it, press a corner under **Where: press a corner**. To change its size, press **Small**, **Medium** or **Large**. While the box is up, both change it on the screens at once.
+5. To show something else in the box, press it under **What to show small**, then **Put this in instead**.
 
-**Taking it off.** While a box is up, the **Picture in Picture** tool says **On**, and its first line names what is in the box with **Take off Picture in Picture**; **Picture in Picture…** has the same button at its foot, the line under **LIVE** has **Take off**, and so does the lit **Picture in Picture** along the bottom. Each takes only the box off: the main picture, the background and the sound stay as they are. While you practise a playlist, this window only chooses and previews: see **Playlists and wallpapers › Practise this playlist**.
+**On the screens now.** While a box is up, a red-edged block at the top of the panel says **On the screens now** and names it ("Stage camera · bottom right, Medium"), and the tool's heading says **On**. Its **Swap big and small** changes the box and the main picture over; press it again to change them back. Its **Take off** takes only the box off: the main picture, the background and the sound stay as they are. The line under **LIVE** has **Swap** and **Take off** too, and while a box is up **Picture in Picture** along the bottom is lit: pressing it takes off the box. You can also drag the box in **LIVE** to put it anywhere on the screen.
 
-If a video in the box cannot play, the box closes and a notice names it: see **LIVE, Back and Next › When a video cannot play**.
+**More choices.** **More choices…**, at the foot of the panel, opens Picture in Picture… for the border, the rounded corners and how it comes on and goes off. **Tools › Picture in Picture…** in the menu bar opens the panel.
 
-![Picture in Picture…: what goes in the box, where it sits and its size](../screenshots/manual-pip.png)
+**No camera yet.** With no camera named, **Camera** says **No camera yet.** and offers **Add a camera…**, which opens **Add a Video Input…** (see **Video inputs** above). With no pictures or videos, import them in the **Library** first.
+
+While you practise a playlist, **Picture in Picture** opens Picture in Picture… to choose and preview only: see **Playlists and wallpapers › Practise this playlist**. If a video in the box cannot play, the box closes and a notice names it: see **LIVE, Back and Next › When a video cannot play**.
+
+![The Picture in Picture panel under LIVE: what to show small, Show on the screens, the corners and the sizes](../screenshots/manual-pip.png)
 
 ## QR code
 
