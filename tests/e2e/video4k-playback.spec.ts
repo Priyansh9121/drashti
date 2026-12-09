@@ -17,6 +17,9 @@ import {
 import { testFfmpeg } from './stream-helpers';
 import { audioPage, backgroundTiming, dispatch, snapshot, type Timing } from './time-bar-helpers';
 import { cueReady } from './video-cue-helpers';
+// A28-STALL NEVERMERGE BEGIN import
+import { startBeats, stopBeats } from './video4k-stall-beats';
+// A28-STALL NEVERMERGE END import
 
 /*
  * Owner item 6 (successor scope, video4k): a downloaded 4K or larger-than-1080p video lags in Drashti. This spec
@@ -758,6 +761,12 @@ test('4K and larger-than-1080p video: decoders, frames and the operator window, 
         const screenPlays = screen ? await playing(screen, SCREEN_VIDEO(id)) : null;
         await letTimePass(win, SETTLE_MS, 'it plays this long before the measured window');
         const timing = await backgroundTiming(win);
+        // A28-STALL NEVERMERGE BEGIN start
+        const beats = await startBeats(app, [
+          ['operator', win],
+          ...(screen ? [['output', screen] as [string, Page]] : []),
+        ]);
+        // A28-STALL NEVERMERGE END start
         const cpu0 = await cpuNow(app);
         const t0 = Date.now();
         const [live, onScreen, heard] = await Promise.all([
@@ -770,6 +779,9 @@ test('4K and larger-than-1080p video: decoders, frames and the operator window, 
         ]);
         const cpu1 = await cpuNow(app);
         const wall = Date.now() - t0;
+        // A28-STALL NEVERMERGE BEGIN stop
+        console.log(`VIDEO4K_A28 ${JSON.stringify({ ...row, ...(await stopBeats(beats)) })}`);
+        // A28-STALL NEVERMERGE END stop
         console.log(
           `VIDEO4K ${JSON.stringify({
             ...row,
