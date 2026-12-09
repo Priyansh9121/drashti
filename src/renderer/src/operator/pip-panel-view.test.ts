@@ -198,6 +198,14 @@ describe('Picture in Picture’s panel in a short window (CI’s Windows at 1024
     );
   });
 
+  it('that part has no scroll margin: LIVE judges its own height only, so a margin would cut its line where it stands', () => {
+    const page = html();
+    const whole = page.indexOf('data-live-whole=""');
+    const own = page.slice(page.lastIndexOf('<', whole), page.indexOf('>', whole) + 1);
+    expect(own).toMatch(/^<div /u);
+    expect(own).not.toMatch(/scroll-m|scroll-p/u);
+  });
+
   it('brings that part into view as it is asked for, after a box goes up from here, and as LIVE’s column flips', () => {
     expect(src).toMatch(
       /top\.current\?\.scrollIntoView\(\{ block: 'nearest' \}\);\s*\}\);\s*return \(\) => \{\s*cancelAnimationFrame\(frame\);\s*\};\s*\}, \[asked, shownAt, standing\]\);/u,

@@ -367,7 +367,10 @@ export function PipPanel() {
     >
       <div
         ref={top}
-        className="space-y-2 scroll-mt-2"
+        // No scroll margin: LIVE's judgement counts this part's own height only (live-stand.ts wholeNeeds), and the
+        // scrollIntoView above would count a margin too: with less than it to spare, the line under Show was cut (CI's
+        // Windows at 1280 × 720, 5 px of an 8 px scroll-mt-2, runs 48214209560 and 48216644383).
+        className="space-y-2"
         // Seen whole under a still LIVE block, or the whole column scrolls (operator/live-stand.ts), as Chat's messages.
         data-live-whole=""
       >
