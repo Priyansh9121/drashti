@@ -1105,15 +1105,29 @@ test('review 10: an open studio with changes not saved asks before the practice 
       await win.getByRole('menuitem', { name: 'Practise this playlist' }).click();
     };
     const notice = win.getByTestId('notice-area');
+    // Typed, and main told it has changes not saved: its page says so from an effect after the change, and one more
+    // of its own requests two frames later reaches main after it (a renderer's requests arrive in order).
     const typed = async (studio: Page, words: string) => {
       await studio.getByTestId('lower-third-line').first().fill(words);
+      await expect(studio.getByTestId('lower-third-save')).toBeEnabled();
+      await studio.evaluate(async () => {
+        // Two frames: the change's effects have run (React runs them after the frame that shows it).
+        await new Promise<void>((resolve) => {
+          requestAnimationFrame(() => {
+            requestAnimationFrame(() => {
+              resolve();
+            });
+          });
+        });
+        await (globalThis as PageGlobals).drashti.lowerThirds.list();
+      });
     };
 
     // Practice with changes not saved: the studio asks, saying why; Stop practising keeps it, and practice stops.
     let studio = await openStudio(app, win);
     await typed(studio, 'Placeholder unsaved name');
     await practise();
-    const ask = studio.getByTestId('keep-changes');
+    let ask = studio.getByTestId('keep-changes');
     await expect(ask).toBeVisible();
     await expect(ask).toContainText('The practice show is starting');
     await expectNoSeriousA11yIssues(studio, 'the studio asking as the practice show begins');
@@ -1141,8 +1155,16 @@ test('review 10: an open studio with changes not saved asks before the practice 
 
     // Simple Mode with changes not saved: Stay in Pro Mode keeps the studio and Pro Mode.
     studio = await openStudio(app, win);
+    // The studio's question in this new window (run 48191672383: the first window's, closed, was still asked).
+    ask = studio.getByTestId('keep-changes');
     await typed(studio, 'Placeholder kept name');
-    const toSimple = () => win.evaluate(() => (globalThis as PageGlobals).drashti.app.setMode('simple'));
+    // Its answer waits for the studio's question; a check failing first leaves it to end as the app closes (handled
+    // here, so that ending never hides the check's own error; awaited below, it still gives its answer).
+    const toSimple = () => {
+      const asked = win.evaluate(() => (globalThis as PageGlobals).drashti.app.setMode('simple'));
+      void asked.catch(() => undefined);
+      return asked;
+    };
     const staying = toSimple();
     await expect(ask).toBeVisible();
     await expect(ask).toContainText('Simple Mode is starting');
