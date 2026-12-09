@@ -1,0 +1,105 @@
+import { createElement } from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { type EngineState, initialEngineState, type LowerThirdLayer } from '../../../shared/engine/state';
+import { DEFAULT_LIVE_GROUP_LOOK } from '../../../shared/looks';
+import { DEFAULT_LOWER_THIRD_LOOK, NEW_LOWER_THIRD } from '../../../shared/lower-thirds';
+import { MESSAGE_BAND } from '../../../shared/safe-areas';
+import { holdClock } from './clock';
+import { LIFT_GLIDE_MS, liftGlideFor, liftGlideOffset } from './lift-glide';
+import { Scene } from './Scene';
+
+/*
+ * alpha.27 (ui-output12): a lower third on air moves up out of the way of the standard messages' band in a quarter of
+ * a second as the band comes in, by the engine's clock, where it jumped before; laid out at its place from the start,
+ * only a transform moving. None with reduced motion, under Black-out, or for one that went up after the band.
+ */
+
+const CANVAS = { width: 1920, height: 1080 };
+const OWN = 86.4; // 8% of 1080: the standard lower third's own height.
+const LIFT = Math.round(CANVAS.height * MESSAGE_BAND) + Math.round(CANVAS.height * 0.02);
+const THIRD_UP = 1_000;
+const BAND_UP = 5_000;
+
+function up({ thirdAt = THIRD_UP, blackout = false } = {}): EngineState {
+  const state = initialEngineState();
+  const lowerThird: LowerThirdLayer = {
+    ...NEW_LOWER_THIRD,
+    id: 'lt1',
+    lines: ['Placeholder name', 'Placeholder title', ''],
+    look: { ...DEFAULT_LOWER_THIRD_LOOK, bottom: 8 },
+    shownAt: thirdAt,
+  };
+  return {
+    ...state,
+    blackout,
+    layers: {
+      ...state.layers,
+      lowerThird,
+      messages: [{ id: 'm1', text: 'Placeholder message', shownAt: BAND_UP }],
+    },
+  };
+}
+
+/** The lower third's place as drawn at `now` by the engine's clock: its bottom and its transform. */
+function drawnAt(state: EngineState, now: number): { bottom: number; transform: string | null } {
+  holdClock(now);
+  const html = renderToStaticMarkup(
+    createElement(Scene, { state, canvas: CANVAS, scaling: 'fit', look: DEFAULT_LIVE_GROUP_LOOK }),
+  );
+  const from = html.indexOf('data-testid="lower-third-layer"');
+  expect(from, 'the lower third drawn').toBeGreaterThanOrEqual(0);
+  const tag = html.slice(from, html.indexOf('>', from));
+  return {
+    bottom: Number(/bottom:([\d.]+)px/.exec(tag)?.[1]),
+    transform: /transform:([^;"]+)/.exec(tag)?.[1] ?? null,
+  };
+}
+
+afterEach(() => {
+  holdClock(null);
+  vi.unstubAllGlobals();
+});
+
+describe('a lower third on air as the standard messages’ band comes in', () => {
+  it('is laid out at its place at once and moves up to it from its own height in a quarter of a second', () => {
+    expect(drawnAt(up(), BAND_UP)).toEqual({
+      bottom: LIFT,
+      transform: `translateY(${String(Math.round((LIFT - OWN) * 100) / 100)}px)`,
+    });
+    const half = drawnAt(up(), BAND_UP + LIFT_GLIDE_MS / 2);
+    expect(half.bottom).toBe(LIFT);
+    const offset = Number(/translateY\(([\d.]+)px\)/.exec(half.transform ?? '')?.[1]);
+    expect(offset).toBeGreaterThan(0);
+    expect(offset).toBeLessThan(LIFT - OWN);
+  });
+
+  it('ends at its place, just above the band, with nothing left moved', () => {
+    expect(drawnAt(up(), BAND_UP + LIFT_GLIDE_MS)).toEqual({ bottom: LIFT, transform: null });
+    expect(drawnAt(up(), BAND_UP + 60_000)).toEqual({ bottom: LIFT, transform: null });
+  });
+
+  it('goes there at once with reduced motion', () => {
+    vi.stubGlobal('matchMedia', (query: string) => ({
+      matches: query === '(prefers-reduced-motion: reduce)',
+    }));
+    expect(drawnAt(up(), BAND_UP)).toEqual({ bottom: LIFT, transform: null });
+  });
+
+  it('does not move under Black-out, nor when it went up after the band (it comes in at its place)', () => {
+    expect(drawnAt(up({ blackout: true }), BAND_UP)).toEqual({ bottom: LIFT, transform: null });
+    expect(drawnAt(up({ thirdAt: BAND_UP + 10 }), BAND_UP + 20)).toEqual({ bottom: LIFT, transform: null });
+  });
+
+  it('moves only when the band reaches higher than its own height, and from when the band went up', () => {
+    const at = { own: 86.4, bottom: 137, bandSince: 5_000, shownAt: 1_000, reduced: false };
+    expect(liftGlideFor(at)).toEqual({ distance: 137 - 86.4, start: 5_000 });
+    expect(liftGlideFor({ ...at, bottom: 86.4 })).toBeNull();
+    expect(liftGlideFor({ ...at, bandSince: undefined })).toBeNull();
+    expect(liftGlideFor({ ...at, reduced: true })).toBeNull();
+    const glide = { distance: 50, start: 5_000 };
+    expect(liftGlideOffset(glide, 5_000)).toBe(50);
+    expect(liftGlideOffset(glide, 5_000 + LIFT_GLIDE_MS)).toBe(0);
+    expect(liftGlideOffset(null, 5_000)).toBe(0);
+  });
+});

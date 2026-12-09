@@ -1,5 +1,7 @@
 import type { Page } from '@playwright/test';
 import { expect, test } from '@playwright/test';
+import type { EngineCommand } from '../../src/shared/engine/commands';
+import { NEW_LOWER_THIRD } from '../../src/shared/lower-thirds';
 import { DEFAULT_MESSAGE_LOOK, type MessageLook } from '../../src/shared/message-look';
 import {
   launchApp,
@@ -10,6 +12,7 @@ import {
   setUpScreen,
   type PageGlobals,
 } from './helpers';
+import { engineState, holdClock } from './placeholder-slides';
 
 /*
  * alpha.27 (ui-output12): what the hall and the stream see keeps its words inside title-safe and never draws one
@@ -146,6 +149,84 @@ test('message bands keep their words inside title-safe, and nothing sits over a 
       expect(band.bottom, at).toBeLessThanOrEqual(standard.top + 0.5);
       expect(box.bottom, at).toBeLessThanOrEqual(band.top + 0.5);
       expect(corner.bottom, at).toBeLessThanOrEqual(band.top + 0.5);
+    }
+  } finally {
+    await app.close();
+  }
+});
+
+const run = async (win: Page, command: EngineCommand) => {
+  const result = await win.evaluate((c) => (globalThis as PageGlobals).drashti.engine.dispatch(c), command);
+  expect(result.ok).toBe(true);
+};
+
+/** The lower third's place: laid out (canvas px from the scene's bottom, by its offsets) and its transform as drawn. */
+const lowerThirdOn = (output: Page) =>
+  output.evaluate(() => {
+    const scene = document.querySelector<HTMLElement>('[data-testid="scene"]');
+    const third = document.querySelector<HTMLElement>('[data-testid="lower-third-layer"]');
+    if (!scene || !third) return null;
+    let top = 0;
+    let at: HTMLElement | null = third;
+    while (at && at !== scene) {
+      top += at.offsetTop;
+      at = at.offsetParent as HTMLElement | null;
+    }
+    return { bottom: scene.offsetHeight - (top + third.offsetHeight), transform: third.style.transform };
+  });
+
+test('a lower third on air moves up out of the standard band’s way as the band comes in, by the engine’s clock; at once with reduced motion', async () => {
+  test.setTimeout(150_000);
+  const { app } = await launchApp({ DRASHTI_WINDOWED_OUTPUTS: '1', DRASHTI_TEST_CLOCK_HOLD: '1' });
+  try {
+    const win = await operatorPage(app);
+    await operatorReady(win);
+    await setUpScreen(win);
+    const output = await outputPage(app);
+    await outputReady(output);
+    await run(win, {
+      type: 'showLowerThird',
+      lowerThird: {
+        ...NEW_LOWER_THIRD,
+        id: 'glide-third',
+        lines: ['Placeholder name', 'Placeholder title', ''],
+      },
+    });
+    const third = output.getByTestId('lower-third-layer');
+    await expect(third).toHaveAttribute('data-lt-phase', 'still');
+    const own = await lowerThirdOn(output);
+    if (!own) throw new Error('no lower third');
+    expect(own.transform).toBe('');
+
+    for (const reduced of [false, true]) {
+      const id = reduced ? 'glide-reduced' : 'glide-message';
+      await output.emulateMedia({ reducedMotion: reduced ? 'reduce' : 'no-preference' });
+      // The screens' clock held just before the band goes up: the move waits at its start.
+      await holdClock(app, Date.now());
+      await run(win, { type: 'showMessage', message: { id, text: 'Placeholder message' } });
+      await expect(output.locator('[data-layer="messages"]')).toHaveCount(1);
+      const shownAt = (await engineState(win)).layers.messages.find((m) => m.id === id)?.shownAt;
+      if (shownAt === undefined) throw new Error('no time up');
+      // Laid out at its place above the band from the start.
+      await expect.poll(async () => (await lowerThirdOn(output))?.bottom ?? 0).toBeGreaterThan(own.bottom);
+      const start = await lowerThirdOn(output);
+      if (!start) throw new Error('no lower third');
+      if (reduced) {
+        // Reduced motion: there at once.
+        expect(start.transform).toBe('');
+      } else {
+        // Drawn at its own height at the start: moved down by just the difference.
+        const offset = Number(/^translateY\(([\d.]+)px\)$/.exec(start.transform)?.[1]);
+        expect(Math.abs(offset - (start.bottom - own.bottom))).toBeLessThanOrEqual(1.5);
+        // At its place a quarter of a second after the band went up, nothing left moved.
+        await holdClock(app, shownAt + 250);
+        await expect.poll(async () => (await lowerThirdOn(output))?.transform).toBe('');
+      }
+      await holdClock(app, null);
+      await run(win, { type: 'hideMessage', messageId: id });
+      await expect(output.locator('[data-layer="messages"]')).toHaveCount(0);
+      // Down at once with the band.
+      await expect.poll(async () => (await lowerThirdOn(output))?.bottom).toBe(own.bottom);
     }
   } finally {
     await app.close();
