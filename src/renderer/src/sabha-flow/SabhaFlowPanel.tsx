@@ -44,7 +44,7 @@ import {
  * click marks it Now) and the PDF page (zoomable). A PDF Drashti could not read says so, and shows its page only. Never
  * on an audience or stage screen. In Simple Mode (when chosen in Simple Mode Features…) it leaves out Choose PDF…,
  * Replace… and Remove: the PDF is chosen in Pro Mode. In Pro Mode the read list is the operator's to change (alpha.27,
- * flowedit10): a row's Edit, and its menu's Add item above…, Add item below… and Remove, and Add item under the list;
+ * flowedit10): a row's Edit, Add item below and Remove, its right-click menu's Add item above… too, and Add item;
  * the PDF and its page stay as they are (FlowViews.tsx, FlowItemDialog.tsx). A PDF dropped on it, or on its button, in
  * Pro Mode is the running order (alpha.24, QA24-FLOWDROP-1); any other drop, and every drop in Simple Mode, goes by to
  * the window's import of files dropped anywhere (shared/sabha-flow-drop.ts panelTakes).

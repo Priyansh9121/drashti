@@ -202,7 +202,7 @@ A picture that says **Convert picture**, such as HEIC, needs converting in **Med
 2. Press **Choose PDF…** and pick the running order.
 3. **Read list** shows each item as "1 · Program · Details · Duration · Presenter", the total at the bottom; **PDF page** shows the page, with **Zoom in** and **Zoom out**.
 4. Click a row, or press **Next**, to mark where the sabha is. **Back** goes one item back.
-5. In Pro Mode, change the list, never the PDF: a row's pencil edits it; its **⋯** (or a right-click) has **Add item above…**, **Add item below…** and **Remove**; **Add item** under the list adds one at the end.
+5. In Pro Mode, change the list, never the PDF: a row's pencil edits it, its **+** adds an item below it and its trash removes it; a right-click on it has **Add item above…** too; **Add item** under the list adds one at the end.
 6. On a row, **F2** edits it and **Delete** or **Backspace** removes it. **Undo** takes back each change.
 7. **Replace…** beside its name chooses another PDF; **Remove** takes Drashti's copy away, asking first.
 

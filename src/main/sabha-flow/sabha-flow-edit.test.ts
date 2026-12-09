@@ -5,6 +5,7 @@ import { describe, expect, it } from 'vitest';
 import type { PicturesResult } from '../../shared/pictures';
 import type { SabhaFlowEdit, SabhaFlowItem, SabhaFlowSnapshot } from '../../shared/sabha-flow';
 import { SABHA_FLOW_LIMITS } from '../../shared/sabha-flow';
+import { nextText, nowNext, nowText } from '../../shared/sabha-flow-lines';
 import type { FlowReading } from '../../shared/sabha-flow-reader';
 import { flowAnswer } from '../network/flow-answers';
 import { editItems, SabhaFlowStore } from './sabha-flow-store';
@@ -38,6 +39,8 @@ function setup() {
   const root = mkdtempSync(join(tmpdir(), 'drashti-sabha-flow-edit-'));
   const dir = join(root, 'data', 'sabha-flow');
   const changes: SabhaFlowSnapshot[] = [];
+  /** Called as each change is told (index.ts: to the operator window and, the same moment, the phones' hint). */
+  const told: ((snapshot: SabhaFlowSnapshot) => void)[] = [];
   const log: string[] = [];
   let next: FlowReading = reading(4);
   let ids = 0;
@@ -63,7 +66,10 @@ function setup() {
           flowReading: next,
         };
       },
-      changed: (snapshot) => changes.push(snapshot),
+      changed: (snapshot) => {
+        changes.push(snapshot);
+        for (const t of told) t(snapshot);
+      },
       log: (m) => log.push(m),
       newId: () => `flow-${String(++ids).padStart(4, '0')}`,
       whileWriting: async () => {
@@ -87,6 +93,7 @@ function setup() {
   return {
     dir,
     changes,
+    told,
     log,
     make,
     pdf,
@@ -241,6 +248,44 @@ describe('Sabha flow edits: the store', () => {
     ]);
     // Nothing of the words in the log.
     expect(s.log.join('\n')).not.toContain('Placeholder');
+  });
+
+  it('the operator window and a phone get the same Now and Next up, in the edited item’s new words, the moment it is told', async () => {
+    const { s, store } = await chosen(1);
+    const seen: { operator: string[]; phone: string[] }[] = [];
+    const lines = (snapshot: SabhaFlowSnapshot) => {
+      if (!snapshot.flow) return [];
+      const nn = nowNext(snapshot.flow, snapshot.state?.now ?? null);
+      return [nowText(nn), nextText(nn)];
+    };
+    // As each change is told, what the operator window is sent and what a phone reads (GET /api/v1/flow) at that moment.
+    s.told.push((snapshot) => {
+      const phone = flowAnswer({ snapshot: () => store.snapshot(), page: () => Promise.resolve(null) }).body;
+      seen.push({ operator: lines(snapshot), phone: lines(phone as SabhaFlowSnapshot) });
+    });
+    // Next up (item 3) edited, then Now (item 2).
+    await store.edit('flow-0001', {
+      kind: 'edit',
+      at: 2,
+      was: at(2),
+      item: item('3', 'Changed next', '7 min'),
+    });
+    await store.edit('flow-0001', {
+      kind: 'edit',
+      at: 1,
+      was: at(1),
+      item: item('2', 'Changed now', '8 min'),
+    });
+    expect(seen).toEqual([
+      {
+        operator: ['Now: 2 · Item 2 · 5 min', 'Next up: 3 · Changed next · 7 min'],
+        phone: ['Now: 2 · Item 2 · 5 min', 'Next up: 3 · Changed next · 7 min'],
+      },
+      {
+        operator: ['Now: 2 · Changed now · 8 min', 'Next up: 3 · Changed next · 7 min'],
+        phone: ['Now: 2 · Changed now · 8 min', 'Next up: 3 · Changed next · 7 min'],
+      },
+    ]);
   });
 
   it('keeps the edited list and Now across a restart', async () => {

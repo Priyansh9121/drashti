@@ -9,6 +9,7 @@ import type {
   SabhaFlowSnapshot,
 } from '../../../shared/sabha-flow';
 import { undoRemoval, useUndo } from '../library/undo';
+import { FlowNowNext } from './FlowNowNext';
 import { itemChange, itemColumns, NEEDS_NUMBER } from './FlowItemDialog';
 import { type FlowListEdits, FlowReadList, rowMenu } from './FlowViews';
 import {
@@ -175,6 +176,50 @@ describe('a change to the list, asked of Main', () => {
   });
 });
 
+describe('Now and Next up after an edit: the panel and a phone, in the same words', () => {
+  const lineIn = (html: string, testId: string) =>
+    (new RegExp(`data-testid="${testId}"[^>]*>(.*?)</p>`, 'u').exec(html)?.[1] ?? '')
+      .replace(/<span class="sr-only">[^<]*<\/span>/gu, '')
+      .replace(/<[^>]+>/gu, '')
+      .replace(/\s+/gu, ' ')
+      .trim();
+
+  it('shows the edited Now and Next up items’ new words in the panel as Main tells it, as a phone shows them', async () => {
+    // Main's answer: item 2 (Now) and item 3 (Next up) edited; the very snapshot a phone reads.
+    const after = flow({
+      items: [nth(0), item('2', 'Talk', 'New words two', '15 min'), item('3', 'Video', 'New clip', '5 min')],
+      edits: 2,
+    });
+    const told = snapshotOf(after, 1);
+    answer = async () => Promise.resolve({ ok: true, snapshot: told });
+    await editFlow({ kind: 'edit', at: 1, was: nth(1), item: item('2', 'Talk', 'New words two', '15 min') });
+    const { flow: shown, now } = useFlow.getState();
+    if (!shown) throw new Error('no flow shown');
+    const panel = renderToStaticMarkup(
+      createElement(FlowNowNext, {
+        flow: shown,
+        now,
+        size: 'panel',
+        onBack: () => undefined,
+        onNext: () => undefined,
+      }),
+    );
+    const phone = renderToStaticMarkup(
+      createElement(FlowNowNext, {
+        flow: after,
+        now: told.state?.now ?? null,
+        size: 'phone',
+      }),
+    );
+    expect(lineIn(panel, 'flow-now')).toBe('Now: 2 · Talk · New words two');
+    expect(lineIn(panel, 'flow-next')).toBe('Next up: 3 · Video · New clip · 5 min');
+    expect([lineIn(phone, 'remote-flow-now'), lineIn(phone, 'remote-flow-next')]).toEqual([
+      lineIn(panel, 'flow-now'),
+      lineIn(panel, 'flow-next'),
+    ]);
+  });
+});
+
 describe('an added item’s number', () => {
   const list = (...nos: string[]) => nos.map((no) => item(no));
   it('is the number after the one above when that is free, else the one above with a letter', () => {
@@ -253,17 +298,18 @@ describe('the read list’s Edit, More and Add item (Pro Mode)', () => {
     );
   const count = (h: string, id: string) => h.split(`data-testid="${id}"`).length - 1;
 
-  it('shows each row’s Edit and More, and Add item under the list; none without them (Simple Mode)', () => {
+  it('shows each row’s Edit, Add item below and Remove, and Add item under the list; none without them (Simple Mode)', () => {
     const pro = html(edits());
-    expect(count(pro, 'flow-row-edit')).toBe(3);
-    expect(count(pro, 'flow-row-more')).toBe(3);
+    for (const id of ['flow-row-edit', 'flow-row-add', 'flow-row-remove']) expect(count(pro, id)).toBe(3);
     expect(count(pro, 'flow-add-item')).toBe(1);
     expect(pro).toContain('aria-label="Edit item 2…"');
-    expect(pro).toContain('aria-label="More for item 3"');
+    expect(pro).toContain('aria-label="Add an item after item 1…"');
+    expect(pro).toContain('aria-label="Remove item 3"');
+    const full = html(edits({ canAdd: false }));
+    expect(full).toContain('aria-label="The Sabha flow is full: remove an item first"');
     const simple = html();
-    expect(count(simple, 'flow-row-edit')).toBe(0);
-    expect(count(simple, 'flow-row-more')).toBe(0);
-    expect(count(simple, 'flow-add-item')).toBe(0);
+    for (const id of ['flow-row-edit', 'flow-row-add', 'flow-row-remove', 'flow-add-item'])
+      expect(count(simple, id)).toBe(0);
     // The rows themselves are as they were: a click marks Now.
     expect(count(pro, 'flow-row')).toBe(3);
   });

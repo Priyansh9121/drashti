@@ -3,7 +3,7 @@ import type { SabhaFlow, SabhaFlowStatus } from '../../../shared/sabha-flow';
 import { flowLine, statusWords, textLang } from '../../../shared/sabha-flow-lines';
 import { Button } from '../ui/Button';
 import { cx } from '../ui/cx';
-import { Film, MoreHorizontal, Pencil, Plus } from '../ui/icons';
+import { Film, Pencil, Plus, Trash2 } from '../ui/icons';
 import { isMenuKey, Menu, menuBelow, menuPlace, type MenuEntry, type MenuPlace } from '../ui/Menu';
 import { Notice } from '../ui/Notice';
 import { RowAction } from '../ui/RowDelete';
@@ -18,10 +18,10 @@ import { keepInSight } from './keep-in-sight';
  * nothing here reaches a screen or the stream. Shown as text, never spoken.
  *
  * In Pro Mode the list is the operator's to change (alpha.27, flowedit10; never the PDF): each row has Edit (its
- * pencil) and More (⋯: Edit…, Add item above…, Add item below…, Remove), as a playlist row's buttons are, shown on the
- * row under the mouse and on the row with the keyboard (where they are Tab stops); the same menu on a right-click. From
- * the keyboard, on a row: F2 edits it, Delete or Backspace removes it (Undo puts it back), Shift+F10 or the Menu key
- * opens its menu. Add item, under the list, adds one at the end.
+ * pencil), Add item below (+) and Remove (its trash), as a playlist row's buttons are, shown on the row under the mouse
+ * and on the row with the keyboard (where they are Tab stops); its right-click menu has Edit…, Add item above…, Add item
+ * below… and Remove. From the keyboard, on a row: F2 edits it, Delete or Backspace removes it (Undo puts it back),
+ * Shift+F10 or the Menu key opens its menu. Add item, under the list, adds one at the end.
  */
 
 export type { FlowView } from '../../../shared/sabha-flow-lines';
@@ -117,13 +117,15 @@ export function FlowReadList({
     if (rows && rows.length > 0) rows[Math.min(asked.at, rows.length - 1)]?.focus();
     else box.current?.querySelector<HTMLElement>('[data-testid="flow-add-item"]')?.focus();
   }, [flow]);
-  // A row's menu, opened by its More, a right-click or its key: its Remove gives the keyboard to the row in its place.
+  // A removal from a row (its trash, its key, its menu): the keyboard then goes to the row in its place.
+  const removeHere = (i: number) => {
+    if (!edits) return;
+    refocus.current = { at: i, count: flow.items.length };
+    edits.onRemove(i);
+  };
+  // A row's menu, opened by a right-click or its key.
   const openMenu = (index: number, at: MenuPlace) => {
     if (!edits) return;
-    const removeHere = (i: number) => {
-      refocus.current = { at: i, count: flow.items.length };
-      edits.onRemove(i);
-    };
     setMenu({
       label: `Item ${flow.items[index]?.no ?? ''}`,
       at,
@@ -143,8 +145,7 @@ export function FlowReadList({
     } else if ((e.key === 'Delete' || e.key === 'Backspace') && plainKey(e)) {
       e.preventDefault();
       e.stopPropagation();
-      refocus.current = { at: index, count: flow.items.length };
-      edits.onRemove(index);
+      removeHere(index);
     }
   };
   return (
@@ -241,17 +242,29 @@ export function FlowReadList({
                     className="mt-0.5"
                   />
                   <RowAction
-                    icon={MoreHorizontal}
-                    label={`More for item ${item.no}`}
+                    icon={Plus}
+                    label={
+                      edits.canAdd
+                        ? `Add an item after item ${item.no}…`
+                        : 'The Sabha flow is full: remove an item first'
+                    }
                     chosen={focused === i}
                     onPress={() => {
-                      const more = box.current?.querySelector(
-                        `li[data-index="${String(i)}"] [data-testid="flow-row-more"]`,
-                      );
-                      if (more) openMenu(i, menuBelow(more));
+                      if (edits.canAdd) edits.onAdd(i + 1);
                     }}
-                    testId="flow-row-more"
+                    testId="flow-row-add"
                     className="mt-0.5"
+                  />
+                  <RowAction
+                    icon={Trash2}
+                    label={`Remove item ${item.no}`}
+                    chosen={focused === i}
+                    onPress={() => {
+                      removeHere(i);
+                    }}
+                    testId="flow-row-remove"
+                    className="mt-0.5"
+                    danger
                   />
                 </>
               )}
