@@ -750,7 +750,7 @@ function SidePanel({ controls }: { controls: PhoneControls }) {
             >
               <TabIcon size={18} aria-hidden="true" />
               {TAB[id].label}
-              {id === 'chat' && <UnreadCount count={unread} />}
+              {id === 'chat' && <UnreadCount count={unread} inline />}
             </button>
           );
         })}
@@ -805,14 +805,21 @@ function next(): Promise<void> {
   });
 }
 
-/** How many chat messages are not seen yet, beside the Chat tab's word (said in words for a screen reader). */
-function UnreadCount({ count }: { count: number }) {
+/**
+ * How many chat messages are not seen yet (said in words for a screen reader): at the Chat icon's top right corner on a
+ * tab with its word under its icon, or after the word on one with its icon beside it (alpha.27, ui-phones12: at the
+ * tab's own corner it stood 20-40 px off the icon on a phone, and a tablet's side tab, alone).
+ */
+function UnreadCount({ count, inline = false }: { count: number; inline?: boolean }) {
   if (count === 0) return null;
   return (
     <span
       data-badge
       data-testid="chat-unread"
-      className="absolute top-0.5 right-1 min-w-5 rounded-full bg-accent px-1 text-center text-xs leading-5 font-bold text-ink"
+      className={cx(
+        'min-w-5 rounded-full bg-accent px-1 text-center text-xs leading-5 font-bold text-ink',
+        inline ? 'inline-block' : 'absolute top-0.5 left-[calc(50%+0.25rem)]',
+      )}
     >
       {count > 99 ? '99+' : count}
       <span className="sr-only"> not read</span>
