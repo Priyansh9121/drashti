@@ -224,6 +224,22 @@ const CORNER: Record<Exclude<AudienceTimerLook['place'], 'full'>, CSSProperties>
   'bottom-right': { bottom: '5%', right: '5%' },
 };
 
+/**
+ * A timer in a corner: 5% in from its edges, and past the standard messages' band where that runs along its edge
+ * (`lift` at the bottom, `drop` at the top, canvas pixels as drawn): alpha.27 (ui-output12), the band was drawn over
+ * the lower half of a timer in a bottom corner.
+ */
+export function timerCorner(
+  place: Exclude<AudienceTimerLook['place'], 'full'>,
+  lift: number,
+  drop: number,
+): CSSProperties {
+  const corner = CORNER[place];
+  if (place.startsWith('bottom') && lift > 0) return { ...corner, bottom: `calc(5% + ${String(lift)}px)` };
+  if (place.startsWith('top') && drop > 0) return { ...corner, top: `calc(5% + ${String(drop)}px)` };
+  return corner;
+}
+
 /** One timer up (or fading out), in its look. */
 function TimerUp({
   state,
@@ -231,12 +247,16 @@ function TimerUp({
   off,
   timer,
   canvas,
+  lift,
+  drop,
 }: {
   state: EngineState | undefined;
   layer: AudienceTimerLayer;
   off: number | null;
   timer: TimerState;
   canvas: Size;
+  lift: number;
+  drop: number;
 }) {
   const ref = useRef<HTMLDivElement>(null);
   useFade(ref, off ?? layer.shownAt, off !== null);
@@ -293,7 +313,7 @@ function TimerUp({
             position: 'absolute',
             ...(full
               ? { inset: 0, display: 'grid', placeItems: 'center' }
-              : CORNER[look.place as keyof typeof CORNER]),
+              : timerCorner(look.place as keyof typeof CORNER, lift, drop)),
             ...(!full && look.over === 'content'
               ? { background: 'rgba(0, 0, 0, 0.55)', padding: size * 0.25, borderRadius: size * 0.15 }
               : {}),
@@ -317,6 +337,8 @@ export function AudienceTimerView({
   off,
   timers,
   canvas,
+  lift = 0,
+  drop = 0,
 }: {
   /** The show, for the wallpaper behind it (left out in a small picture: black). */
   state?: EngineState;
@@ -324,6 +346,9 @@ export function AudienceTimerView({
   off: { layer: AudienceTimerLayer; at: number } | null | undefined;
   timers: readonly TimerState[];
   canvas: Size;
+  /** Canvas pixels kept clear at the bottom and the top for a corner: the standard messages' band (render/Scene.tsx). */
+  lift?: number;
+  drop?: number;
 }) {
   const now = engineNow();
   const shown = layer ?? (off && now - off.at < AUDIENCE_TIMER_FADE_MS ? off.layer : null);
@@ -337,6 +362,8 @@ export function AudienceTimerView({
       off={layer ? null : (off?.at ?? null)}
       timer={timer}
       canvas={canvas}
+      lift={lift}
+      drop={drop}
     />
   );
 }
