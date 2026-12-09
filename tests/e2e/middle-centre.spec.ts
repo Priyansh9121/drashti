@@ -347,32 +347,36 @@ test('a presentation’s slides’ heading with an Arrangement: its name whole w
 });
 
 /**
- * A list's first row's first button, focused from the keyboard with the list at its top: whether its ring is drawn,
- * how far the ring reaches, and how much of it the list cuts off (the list's client box clips what overflows it).
+ * A list's first drawn row's first button, focused from the keyboard with the list at its top (or where it is, with
+ * `atTop` false): whether its ring is drawn, how far the ring reaches, and how much of it the list cuts off (the
+ * list's client box clips what overflows it).
  */
-const firstRingCut = (win: Page, listId: string) =>
-  win.evaluate((id) => {
-    const list = document.querySelector(`[data-testid="${id}"]`);
-    const button = list?.querySelector('li button');
-    if (!list || !(button instanceof HTMLElement)) throw new Error(`no ${id}, or no row in it`);
-    list.scrollTop = 0;
-    button.focus({ preventScroll: true, focusVisible: true });
-    const cs = getComputedStyle(button);
-    const reach = Number.parseFloat(cs.outlineOffset) + Number.parseFloat(cs.outlineWidth);
-    const r = button.getBoundingClientRect();
-    const l = list.getBoundingClientRect();
-    const left = l.left + list.clientLeft;
-    const top = l.top + list.clientTop;
-    const cut = Math.max(
-      0,
-      top - (r.top - reach),
-      left - (r.left - reach),
-      r.right + reach - (left + list.clientWidth),
-    );
-    const ring = button.matches(':focus-visible') && cs.outlineStyle !== 'none';
-    button.blur();
-    return { ring, reach, cut };
-  }, listId);
+const firstRingCut = (win: Page, listId: string, atTop = true) =>
+  win.evaluate(
+    ([id, toTop]) => {
+      const list = document.querySelector(`[data-testid="${id}"]`);
+      const button = list?.querySelector('li button');
+      if (!list || !(button instanceof HTMLElement)) throw new Error(`no ${id}, or no row in it`);
+      if (toTop) list.scrollTop = 0;
+      button.focus({ preventScroll: true, focusVisible: true });
+      const cs = getComputedStyle(button);
+      const reach = Number.parseFloat(cs.outlineOffset) + Number.parseFloat(cs.outlineWidth);
+      const r = button.getBoundingClientRect();
+      const l = list.getBoundingClientRect();
+      const left = l.left + list.clientLeft;
+      const top = l.top + list.clientTop;
+      const cut = Math.max(
+        0,
+        top - (r.top - reach),
+        left - (r.left - reach),
+        r.right + reach - (left + list.clientWidth),
+      );
+      const ring = button.matches(':focus-visible') && cs.outlineStyle !== 'none';
+      button.blur();
+      return { ring, reach, cut };
+    },
+    [listId, atTop] as const,
+  );
 
 test('the Library’s first rows, presentations and media, show their whole focus ring at the list’s top', async () => {
   const { app } = await launchApp({ DRASHTI_TEST_APPEARANCE: 'black' });
@@ -401,6 +405,52 @@ test('the Library’s first rows, presentations and media, show their whole focu
         .toBeLessThanOrEqual(0.5);
     }
   }
+  await app.close();
+});
+
+test('the first presentation, chosen again with the list scrolled to its end, comes back with its whole focus ring', async () => {
+  const { app } = await launchApp({ DRASHTI_TEST_APPEARANCE: 'black' });
+  const win = await operatorPage(app);
+  await operatorReady(win);
+  await setUpPlaceholderShow(win);
+  await sizeOperatorWindow(app, win, CI_WINDOW);
+  const sheet = await openLibrary(win);
+  const list = sheet.getByTestId('presentation-list');
+  const rows = list.getByTestId('presentation-row');
+  await expect(rows.first()).toBeVisible();
+  const before = Number(await list.getAttribute('data-count'));
+  // Enough presentations for the list to scroll in the CI window.
+  await win.evaluate(async () => {
+    const { library } = (globalThis as PageGlobals).drashti;
+    for (let i = 1; i <= 16; i++) {
+      const made = await library.newFromWords(
+        `Placeholder scrolled ${String(i)}`,
+        'Placeholder scrolled line',
+      );
+      if (!made.ok) throw new Error(made.message);
+    }
+  });
+  await expect(list).toHaveAttribute('data-count', String(before + 16));
+  await laidOut(win);
+  expect(await list.evaluate((ul) => ul.scrollHeight - ul.clientHeight)).toBeGreaterThan(200);
+  // The first one chosen, the list scrolled to its end, a lower one added and taken away again (Cmd/Ctrl-click):
+  // the first is the chosen one again, and the list brings it back into view.
+  await rows.first().click();
+  await list.evaluate((ul) => {
+    ul.scrollTop = ul.scrollHeight;
+  });
+  await expect.poll(() => list.evaluate((ul) => ul.scrollTop)).toBeGreaterThan(200);
+  await laidOut(win);
+  await rows.last().click({ modifiers: ['ControlOrMeta'] });
+  await expect(sheet.getByTestId('chosen-bar')).toContainText('2 presentations chosen');
+  await rows.last().click({ modifiers: ['ControlOrMeta'] });
+  await expect.poll(() => list.evaluate((ul) => ul.scrollTop)).toBeLessThan(60);
+  await laidOut(win);
+  await win.keyboard.press('Shift');
+  // Rc6 with pass 2's room above the first row: scrolled to 4, past that room, the ring cut 3 px.
+  const ring = await firstRingCut(win, 'presentation-list', false);
+  expect(ring.ring, 'the first row’s ring drawn').toBe(true);
+  expect(ring.cut, `the first row’s ring whole (${ring.cut.toFixed(1)} px cut)`).toBeLessThanOrEqual(0.5);
   await app.close();
 });
 
