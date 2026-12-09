@@ -73,7 +73,7 @@ export function StartHere() {
             n={3}
             arriving={arriving}
             title="The screens set themselves"
-            text="The first extra screen shows the audience picture; the next shows the stage."
+            text="The first extra screen shows the audience picture; the next shows the stage"
           >
             <Button size="sm" icon={Monitor} onClick={() => void openSetup(1)}>
               Set Up Screens…
