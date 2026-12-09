@@ -415,8 +415,9 @@ export function SetupWizard({ platform }: { platform: string }) {
         subtitle={<StepList step={step} />}
         size="xl"
         // One height at every step (alpha.27 A, ui-flows12): centred at each step's own height, its Back and Next moved
-        // by up to 116 px from step to step in a 1024 × 645 window. A step longer than it scrolls in its body.
-        className="h-[min(36rem,100%)]"
+        // by up to 116 px from step to step in a 1024 × 645 window. At least 36rem (or the window's height less its
+        // margin), which holds every step today; a rare taller one (many displays) grows to the window, then scrolls.
+        className="min-h-[min(36rem,100%)]"
         onClose={closeSetup}
         closeLabel="Close the setup"
         testId="setup-wizard"
