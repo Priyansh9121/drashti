@@ -4,8 +4,14 @@ import { expect, it } from 'vitest';
 import ts from 'typescript';
 
 const hash = (s: string) => createHash('sha256').update(s).digest('hex');
+// warm11 (alpha.27) adds three marked blocks: the early canvas's analytically clipped drawing, its one call in the paint,
+// and an early selected-row border. Outside them (and the four-command paint) the old source is unchanged, as pinned.
+const warm11 =
+  /^[\t ]*(?:\/\/|\{\/\*) WARM11 BEGIN (\w+)(?: \*\/\})?\n[\s\S]*?^[\t ]*(?:\/\/|\{\/\*) WARM11 END \1(?: \*\/\})?\n/gmu;
 it('preserves the entire old warm-up source outside the single four-command border paint', () => {
-  const source = readFileSync('src/renderer/src/ui/structure-warm-up.tsx', 'utf8');
+  const marked = readFileSync('src/renderer/src/ui/structure-warm-up.tsx', 'utf8');
+  expect([...marked.matchAll(warm11)].map((block) => block[1])).toEqual(['analytic', 'paint', 'border']);
+  const source = marked.replace(warm11, '');
   const pattern = /^[\t ]*\/\/ INVCOVER6 BEGIN paint\n([\s\S]*?)^[\t ]*\/\/ INVCOVER6 END paint\n/gmu;
   const blocks = [...source.matchAll(pattern)];
   expect(blocks).toHaveLength(1);
