@@ -100,9 +100,10 @@
   /*
    * The bar's first and last buttons at the panels' outer edges above them (alpha.27, ui-live11's audit: 2 px inside
    * them at the bar's px-1.5): its ends at --depth-gap, 4 px, the least a focus ring needs (a 2 px outline 2 px out,
-   * as py-1 above and below). The row gains 4 px; nothing in it gets narrower. The Pro bar and Simple's alike.
+   * as py-1 above and below). The row gains 4 px; nothing in it gets narrower. The Pro bar and Simple's alike, by
+   * their test ids (never by the section's tag: depth-column-budget.test reads a main or a section as a column's).
    */
-  :root[data-window-look='depth'] section[data-zone='bar'] {
+  :root[data-window-look='depth'] :is([data-testid='layer-bar'], [data-testid='simple-buttons']) {
     padding-inline: var(--depth-gap);
   }
 
