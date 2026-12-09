@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import {
   priorityWords,
   watchWorker,
+  worseStep,
   WORKER_LAG_FROM_MS,
   workerLagLine,
   workerPriorityLine,
@@ -11,13 +12,17 @@ import {
 /*
  * The test worker's own lateness, said in the log (a-liveans, A item 19, a28-windows-timing.md §1): S5 failed by 9.8 s
  * while the app answered in 20 ms, because the worker was starved. A WORKER_LAG line tells that case (late, its loop
- * idle: elu low) from a worker that blocked itself (elu high) and from a late app (no line at all).
+ * idle: elu low) from a worker that blocked itself (elu high) and from a late app (no line at all). The whole-life
+ * `elu` cannot class one spike in a long life (rc 48264552106: S5's 2 s spike read 0.19 over 59 s), so the line also
+ * gives the worst 500 ms step: how late its tick came (worstMs) and its own busy share (worstElu).
  */
 
 const reading = {
   maxMs: 9800.4,
   p99Ms: 1200.2,
   elu: 0.0812,
+  worstMs: 9750.2,
+  worstElu: 0.0412,
   workerCpuMs: 310.4,
   wallMs: 65_000.3,
 };
@@ -31,8 +36,8 @@ describe('the WORKER_LAG line', () => {
 
   it('says how late, how busy its own loop was, its processor time, its priority and the processors', () => {
     expect(workerLagLine('video-cue-cost.spec.ts:293', reading, 'below normal', 4)).toBe(
-      'WORKER_LAG {"test":"video-cue-cost.spec.ts:293","maxMs":9800,"p99Ms":1200,"elu":0.08,' +
-        '"workerCpuMs":310,"wallMs":65000,"priority":"below normal","cpus":4}',
+      'WORKER_LAG {"test":"video-cue-cost.spec.ts:293","maxMs":9800,"p99Ms":1200,"elu":0.08,"worstMs":9750,' +
+        '"worstElu":0.04,"workerCpuMs":310,"wallMs":65000,"priority":"below normal","cpus":4}',
     );
     expect(workerLagLine('b.spec.ts:9', { ...reading, maxMs: 1000 }, 'normal', 2)).toContain('"maxMs":1000');
   });
@@ -53,8 +58,22 @@ describe('the WORKER_LAG line', () => {
 });
 
 describe('watching the worker', () => {
-  it('sees its own loop held: late by about as long, and busy', async () => {
-    const stop = watchWorker();
+  it('keeps the step whose tick came latest, with its own busy share: a starved step stays starved', () => {
+    let worst = null;
+    for (const step of [
+      { lateMs: 3, elu: 0.9 },
+      { lateMs: 2000, elu: 0.05 },
+      { lateMs: 300, elu: 0.99 },
+      { lateMs: 2000, elu: 0.97 },
+    ]) {
+      worst = worseStep(worst, step);
+    }
+    // The first of two equally late steps is kept.
+    expect(worst).toEqual({ lateMs: 2000, elu: 0.05 });
+  });
+
+  it('sees its own loop held: late by about as long, and busy, over its life and in its worst step', async () => {
+    const stop = watchWorker(100);
     await new Promise((resolve) => setTimeout(resolve, 60));
     // The worker's own loop held, as a spawnSync of PowerShell holds it: 300 ms of the clock AND of the processor, so a
     // test process the system sets aside meanwhile (a busy CI runner) holds it longer, never less (review10 SHOULD), up
@@ -73,6 +92,9 @@ describe('watching the worker', () => {
     const r = stop();
     expect(r.maxMs).toBeGreaterThanOrEqual(250);
     expect(r.elu).toBeGreaterThan(0.3);
+    // The step the hold fell in: its tick (due at 100 ms) came after the hold, and that step was busy.
+    expect(r.worstMs).toBeGreaterThanOrEqual(150);
+    expect(r.worstElu).toBeGreaterThan(0.6);
     expect(r.workerCpuMs).toBeGreaterThanOrEqual(300);
     expect(r.wallMs).toBeGreaterThanOrEqual(400);
     // Read once: a second read is the same reading.
