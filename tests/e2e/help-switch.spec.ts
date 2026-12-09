@@ -71,9 +71,48 @@ const keyedButtons = (win: Page) =>
       .filter((el) => el.getClientRects().length > 0 && !el.matches('[data-what-is-this]'))
       .map((el) => {
         const name = el.getAttribute('data-testid') ?? el.getAttribute('aria-label') ?? el.textContent.trim();
-        return `${name}: ${at(el.getBoundingClientRect())}; first ${first(el)}`;
+        // Pro Mode's Clear all: its box here, exactly; its first part by clearAllFirst, as it moves on purpose.
+        const inside = el.matches('[data-bar-room="clear-all"] > button') ? 'by clearAllFirst' : first(el);
+        return `${name}: ${at(el.getBoundingClientRect())}; first ${inside}`;
       });
   });
+
+/**
+ * Pro Mode's Clear all since alpha.27 (ui-live11's pass 2, the lead's ruling b), as a lit clear: its key out of the
+ * flow while the keys are hidden, so its icon and words are centred in it, and in the flow once they show, so they step
+ * aside for it, the whole still centred (a27-bar-centre.spec.ts). Where its first part (its icon from 1280 px, its
+ * words below) sits, whether its key is in the flow, and the key's room: half its width and the gap before it, how far
+ * the first part moves as the key comes into the flow. null where there is none (Simple Mode's bar).
+ */
+const clearAllFirst = (win: Page) =>
+  win.evaluate(() => {
+    const button = document.querySelector('[data-bar-room="clear-all"] > button');
+    const key = button?.querySelector(':scope > kbd');
+    const part = [...(button?.children ?? [])].find(
+      (c) => !c.matches('kbd, [data-keys]') && c.getBoundingClientRect().width > 1,
+    );
+    if (!button || !key || !part || button.getClientRects().length === 0) return null;
+    const r = part.getBoundingClientRect();
+    const gap = parseFloat(getComputedStyle(button).columnGap);
+    return {
+      left: r.left,
+      top: r.top,
+      inFlow: getComputedStyle(key).position !== 'absolute',
+      room: (key.getBoundingClientRect().width + (Number.isNaN(gap) ? 0 : gap)) / 2,
+    };
+  });
+
+type ClearAllFirst = Awaited<ReturnType<typeof clearAllFirst>>;
+
+/**
+ * How far Clear all's first part is from where it belongs, in px (Infinity with its key in the flow, or out of it,
+ * when it should not be): where it was at rest, or that less its key's room with the keys shown. 0 with no Clear all.
+ */
+const clearAllOff = (now: ClearAllFirst, rest: ClearAllFirst, shown: boolean): number => {
+  if (rest === null) return now === null ? 0 : Number.POSITIVE_INFINITY;
+  if (now?.inFlow !== shown) return Number.POSITIVE_INFINITY;
+  return Math.max(Math.abs(now.left - (rest.left - (shown ? now.room : 0))), Math.abs(now.top - rest.top));
+};
 
 /**
  * The window laid out at `size` after a resize, then what keyedButtons reads, once every box has held still for half a
@@ -341,18 +380,36 @@ test('nothing moves as the keys come and go: Help off, Alt held and Help on draw
           atRest.map((b) => b.slice(0, b.indexOf(': '))).filter((name) => /^Clear (?!all)/u.test(name)),
           `${where}: the bar's one-layer clears`,
         ).toEqual(['Clear slide', 'Clear background', 'Clear audio', 'Clear messages']);
-      // Alt held for a look: the keys come, and nothing moves all the while it is held.
+      // Pro Mode's Clear all's first part at rest, its key out of the flow; with the keys shown it steps aside by
+      // exactly its key's room, within a27-bar-centre.spec.ts's 0.5 px, and comes back.
+      const firstAtRest = await clearAllFirst(win);
+      if (mode === 'pro') {
+        expect(firstAtRest, `${where}: Clear all's first part`).not.toBeNull();
+        expect(firstAtRest?.inFlow, `${where}: Clear all's key out of the flow at rest`).toBe(false);
+      }
+      const clearAllWhere = async (shown: boolean, why: string) => {
+        const now = await clearAllFirst(win);
+        expect(
+          clearAllOff(now, firstAtRest, shown),
+          `${why}: Clear all's first part ${JSON.stringify(now)}, at rest ${JSON.stringify(firstAtRest)}`,
+        ).toBeLessThanOrEqual(0.5);
+      };
+      // Alt held for a look: the keys come, and nothing moves all the while it is held (Clear all's insides as above).
       await win.keyboard.down('Alt');
       await expect.poll(() => seen(nextKey), { message: `${where}: Next's key shown with Alt` }).toBe(true);
       await holdStill(
-        async () => JSON.stringify(await keyedButtons(win)) === JSON.stringify(atRest),
+        async () =>
+          JSON.stringify(await keyedButtons(win)) === JSON.stringify(atRest) &&
+          clearAllOff(await clearAllFirst(win), firstAtRest, true) <= 0.5,
         600,
         `${where}: Alt held, every one where it was`,
       );
       expect(await keyedButtons(win), `${where}: Alt held`).toEqual(atRest);
+      await clearAllWhere(true, `${where}: Alt held`);
       await win.keyboard.up('Alt');
       await expect.poll(() => seen(nextKey), { message: `${where}: Next's key hidden again` }).toBe(false);
       expect(await keyedButtons(win), `${where}: Alt let go`).toEqual(atRest);
+      await clearAllWhere(false, `${where}: Alt let go`);
       // Help on: the keys come, and nothing moves; Help off again.
       await help.dispatchEvent('click');
       await expect(help).toHaveAttribute('aria-pressed', 'true');
@@ -360,10 +417,12 @@ test('nothing moves as the keys come and go: Help off, Alt held and Help on draw
         .poll(() => seen(nextKey), { message: `${where}: Next's key shown with Help on` })
         .toBe(true);
       expect(await keyedButtons(win), `${where}: Help on`).toEqual(atRest);
+      await clearAllWhere(true, `${where}: Help on`);
       await help.dispatchEvent('click');
       await expect(help).toHaveAttribute('aria-pressed', 'false');
       await expect.poll(() => seen(nextKey)).toBe(false);
       expect(await keyedButtons(win), `${where}: Help off again`).toEqual(atRest);
+      await clearAllWhere(false, `${where}: Help off again`);
     }
   }
   await app.close();
