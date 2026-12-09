@@ -40,8 +40,18 @@ function block(text: string, open: number): string {
   return text.slice(open, i - 1);
 }
 
+/**
+ * A prop's string default in its file's destructured props (`keepLabel = 'Keep editing',`), or null: a button whose
+ * words are only that prop ({keepLabel}) says those words unless it is given others (ui/KeepChanges.tsx, rc6).
+ */
+function stringDefault(file: string, prop: string): string | null {
+  const name = prop.replace(/\$/gu, '\\$');
+  const m = new RegExp(`[{,]\\s*${name}\\s*=\\s*(['"])([^'"\\n]*)\\1\\s*[,}]`, 'u').exec(file);
+  return m?.[2] ?? null;
+}
+
 /** Each <Button …>…</Button> in a footer: its words (when plain), its variant and whether it is pushed left. */
-function buttonsIn(footer: string): FooterButton[] {
+function buttonsIn(footer: string, file: string): FooterButton[] {
   const out: FooterButton[] = [];
   const start = /<Button\b/gu;
   for (let m = start.exec(footer); m; m = start.exec(footer)) {
@@ -57,12 +67,14 @@ function buttonsIn(footer: string): FooterButton[] {
     const attrs = footer.slice(m.index, i);
     const selfClosing = attrs.endsWith('/');
     const close = selfClosing ? i : footer.indexOf('</Button>', i);
-    const words = selfClosing
+    const written = selfClosing
       ? ''
       : footer
           .slice(i + 1, close)
           .replace(/\s+/gu, ' ')
           .trim();
+    const prop = /^\{([A-Za-z_$][\w$]*)\}$/u.exec(written)?.[1];
+    const words = (prop === undefined ? null : stringDefault(file, prop)) ?? written;
     const variant =
       /\bvariant="([a-z]+)"/u.exec(attrs)?.[1] ?? (/\bvariant=\{/u.test(attrs) ? '(chosen)' : 'secondary');
     out.push({ words, variant, mrAuto: /\bmr-auto\b/u.test(attrs) });
@@ -82,7 +94,7 @@ const footers: Footer[] = Object.entries(sources).flatMap(([file, text]) => {
     const line = text.slice(0, m.index).split('\n').length;
     found.push({
       at: `${place(file)}:${line}`,
-      buttons: buttonsIn(block(text, m.index + m[0].length)),
+      buttons: buttonsIn(block(text, m.index + m[0].length), text),
     });
   }
   return found;
