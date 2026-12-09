@@ -337,8 +337,10 @@ export function AddGmailDialog() {
         label="Gmail"
         error={tried && !shaped ? 'That does not look like an email address: check it.' : null}
       >
+        {/* Taken by the dialog once it has heard where the keyboard came from (ui/Dialog.tsx), not by autoFocus before
+            it: autoFocus left it nothing to give the keyboard back to but itself, gone with it (alpha.27, a-settings). */}
         <TextInput
-          autoFocus
+          data-autofocus=""
           value={gmail}
           inputMode="email"
           autoComplete="off"
@@ -427,8 +429,9 @@ export function NoteDialog({ gmail }: { gmail: string }) {
       }
     >
       <Field label="Note" hint="Only you see it: here, and in the Sheet. Leave it empty to clear it.">
+        {/* Taken by the dialog, as Add a Gmail…'s field is: the keyboard then goes back to where it came from. */}
         <Textarea
-          autoFocus
+          data-autofocus=""
           rows={4}
           value={text}
           maxLength={ACCESS_NOTE_MAX}
