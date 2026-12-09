@@ -343,3 +343,62 @@ test('the practice show: its slides’ heading on one line with Try the keys and
     await app.close();
   }
 });
+
+test('the Sabha flow: the read list’s rows, the PDF’s title, Add item and the total on the space’s 12 px line', async () => {
+  const { english } = await writeFlows({ english: ENGLISH });
+  const { app } = await launchApp();
+  try {
+    const win = await operatorPage(app);
+    await operatorReady(win);
+    const panel = await openPanel(win);
+    await chooseInPanel(app, panel, english, ENGLISH.fileName);
+    await expect(panel.getByTestId('flow-row')).toHaveCount(5, { timeout: 30_000 });
+    await expect(panel.getByTestId('flow-total')).toBeVisible();
+    for (const s of SIZES) {
+      await sizeTo(app, win, s);
+      const got = await panel.evaluate((space, box) => {
+        // eslint-disable-next-line @typescript-eslint/no-implied-eval -- the page's own copy of wordsBox
+        const words = new Function(`return ${box}`)() as typeof wordsBox;
+        const at = space.getBoundingClientRect().left;
+        const left = (el: Element | null | undefined) => (el ? el.getBoundingClientRect().left - at : NaN);
+        const wordsLeft = (el: Element | null | undefined) => (el ? (words(el)?.left ?? NaN) - at : NaN);
+        const list = space.querySelector('[data-testid="flow-read-list"]');
+        const scroller = list?.parentElement;
+        const right = (sel: string) => space.querySelector(sel)?.getBoundingClientRect().right ?? NaN;
+        return {
+          line: {
+            heading: left(space.querySelector('header svg')),
+            file: left(space.querySelector('[data-testid="flow-file"]')?.parentElement?.querySelector('svg')),
+            back: left(space.querySelector('[data-testid="flow-back-button"]')),
+            tab: left(space.querySelector('[role="tab"]')),
+          },
+          rows: [...space.querySelectorAll('[data-testid="flow-row"]')].map((r) => left(r)),
+          title: wordsLeft(list?.querySelector('p')),
+          add: left(space.querySelector('[data-testid="flow-add-item"]')),
+          total: wordsLeft(space.querySelector('[data-testid="flow-total"]')),
+          // The rows' last button ends under Remove (the list's own scrollbar, where it shows, taken in).
+          rowEnd:
+            right('[data-testid="flow-row-remove"]') +
+            (scroller ? scroller.offsetWidth - scroller.clientWidth : 0),
+          removeEnd: right('[data-testid="flow-remove"]'),
+        };
+      }, wordsBox.toString());
+      const at = `at ${String(s.width)}`;
+      const line = got.line.heading;
+      expect(Math.abs(line - 12), `the heading's icon ${at}`).toBeLessThanOrEqual(0.5);
+      for (const [name, x] of Object.entries(got.line))
+        expect(Math.abs(x - line), `${name} ${at}`).toBeLessThanOrEqual(0.5);
+      expect(got.rows).toHaveLength(5);
+      for (const x of got.rows) expect(Math.abs(x - line), `a row's box ${at}`).toBeLessThanOrEqual(0.5);
+      expect(Math.abs(got.title - line), `the PDF's title ${at}`).toBeLessThanOrEqual(0.5);
+      expect(Math.abs(got.add - line), `Add item ${at}`).toBeLessThanOrEqual(0.5);
+      expect(Math.abs(got.total - line), `the total ${at}`).toBeLessThanOrEqual(0.5);
+      expect(
+        Math.abs(got.rowEnd - got.removeEnd),
+        `a row's Remove under the flow's Remove ${at}`,
+      ).toBeLessThanOrEqual(0.5);
+    }
+  } finally {
+    await app.close();
+  }
+});
