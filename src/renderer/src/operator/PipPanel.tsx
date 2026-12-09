@@ -25,6 +25,7 @@ import { radioKeys, radioTabIndex } from '../ui/radio';
 import { openAddInput, useVideoInputs } from '../video-inputs/video-inputs-store';
 import { dispatch } from './actions';
 import { isKeyboardFocused } from './focus-origin';
+import { useLiveStanding } from './live-standing';
 import {
   boxLine,
   keyboardOnly,
@@ -252,6 +253,9 @@ export function PipPanel() {
   const [problem, setProblem] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [hintDone, setHintDone] = usePersistentState('pip.panelHint', false, isBoolean);
+  // When a box went up from here (its first part, with On the screens now, brought into view).
+  const [shownAt, setShownAt] = useState(0);
+  const standing = useLiveStanding();
   const top = useRef<HTMLDivElement>(null);
   // A button the keyboard goes to once it is drawn, as the one pressed goes (Show on the screens, Take off).
   const focusNext = useRef<string | null>(null);
@@ -268,21 +272,37 @@ export function PipPanel() {
     const next = want ? top.current?.querySelector<HTMLElement>(want) : null;
     if (!next) return;
     focusNext.current = null;
-    // Only where the focus was left: in the panel, or nowhere (the button pressed gone).
+    // Only where the focus was left: in the panel, or nowhere (the button pressed gone), or on what holds the panel,
+    // where the focus keeper (ui/focus-keeper.ts) put it two frames after the button went, when the box came up later
+    // than that (CI's Windows, run 48200991210: Swap never focused, once).
     const at = document.activeElement;
-    if (at === null || at === document.body || top.current?.contains(at)) next.focus();
+    const panel = top.current;
+    if (at === null || at === document.body || (panel !== null && (panel.contains(at) || at.contains(panel))))
+      next.focus();
   });
-  // Asked for just now (openPip): its first part into view, the focus on its first choice.
+  // Asked for just now (openPip): the focus on its first choice.
   useEffect(() => {
     if (Date.now() - asked > 2000) return;
     const frame = requestAnimationFrame(() => {
-      top.current?.scrollIntoView({ block: 'nearest' });
       top.current?.querySelector<HTMLElement>('[data-pip-first]')?.focus({ preventScroll: true });
     });
     return () => {
       cancelAnimationFrame(frame);
     };
   }, [asked]);
+  // Its first part into view, asked for or put up from here just now, and again as LIVE's column lays itself out afresh
+  // around it: in a short window, a first part taller than the room under a standing LIVE block makes the whole column
+  // scroll instead (data-live-whole, live-stand.ts), and the scroll it carries over would leave it out of sight (CI's
+  // Windows at 1024 × 645: a room of about 190 px, the tiles cut, run 48200991210).
+  useEffect(() => {
+    if (Date.now() - Math.max(asked, shownAt) > 2000) return;
+    const frame = requestAnimationFrame(() => {
+      top.current?.scrollIntoView({ block: 'nearest' });
+    });
+    return () => {
+      cancelAnimationFrame(frame);
+    };
+  }, [asked, shownAt, standing]);
 
   const media = allMedia.filter(
     (m) => (m.kind === 'image' || m.kind === 'video') && !m.missing && m.unplayable === null,
@@ -331,11 +351,17 @@ export function PipPanel() {
     setProblem(null);
     usePipLast.setState({ kind });
     setHintDone(true);
+    setShownAt(Date.now());
   };
 
   return (
     <div className="space-y-3" data-testid="pip-panel">
-      <div ref={top} className="space-y-2 scroll-mt-2">
+      <div
+        ref={top}
+        className="space-y-2 scroll-mt-2"
+        // Seen whole under a still LIVE block, or the whole column scrolls (operator/live-stand.ts), as Chat's messages.
+        data-live-whole=""
+      >
         <OnTheScreens
           practising={practising}
           alone={action.button === null}
@@ -478,7 +504,8 @@ export function PipPanel() {
             change({ corner });
           }}
           testId="pip-panel-corner"
-          className="grid-cols-2 [&>button]:h-9"
+          // Two lines where the column is narrow ("Bottom right" in 61 px at 1024 wide, fit-sweep), never cut short.
+          className="grid-cols-2 [&>button]:min-h-9 [&>button]:py-0.5 [&>button>span]:whitespace-normal"
           disabled={practising}
         />
       </section>
