@@ -74,7 +74,7 @@ function ScreensStep() {
     <div className="space-y-3">
       <p className="text-sm">
         Each display plugged in sets itself: the first (not the one with the controls) shows the audience
-        picture, the next the stage, and each remembers its job. Change any here, one click each: Audience
+        picture; the next shows the stage. Each remembers its job. Change any here, one click each: Audience
         (what the hall sees), Stage (the performers’ view) or Not used. Audience and Stage can show a kirtan
         in their own languages.
       </p>
