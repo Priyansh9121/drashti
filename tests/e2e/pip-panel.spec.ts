@@ -594,6 +594,13 @@ test('by the keyboard alone: the panel’s controls in order, each with its ring
   await win.keyboard.press('Enter');
   await expectPanelOpen(win, 'the bottom strip, by Enter');
   await expect(p.tile('Camera'), 'the focus goes to the first choice').toBeFocused();
+  // Opened by the keyboard, the tiles take the arrows: → chooses Picture or video, ← the camera again; no slide moves.
+  await win.keyboard.press('ArrowRight');
+  await expect(p.tile('Picture or video')).toHaveAttribute('aria-checked', 'true');
+  await expect(p.tile('Picture or video')).toBeFocused();
+  await win.keyboard.press('ArrowLeft');
+  await expect(p.tile('Camera')).toHaveAttribute('aria-checked', 'true');
+  expect(await slideNow(win), 'the arrows chose a tile; the slide stayed').toBe(0);
 
   // Nothing up: Got it, the chosen tile (one stop for three), which camera, Show on the screens, the chosen corner
   // (one stop for four), the chosen size (one for three), More choices….
@@ -764,6 +771,8 @@ test('the first-time hint says what to do, with Got it, and is shown once: gone 
   await expect(p.hint).toBeVisible();
   await expect(p.hint).toContainText('Show on the screens');
   await expect(p.gotIt).toBeVisible();
+  await expect(p.gotIt).toHaveAccessibleName(WORDS.gotIt);
+  expect((await p.gotIt.boundingBox())?.height ?? 0, 'Got it: a 24 px target').toBeGreaterThanOrEqual(24);
   await p.gotIt.click();
   await expect(p.hint).toHaveCount(0);
   await closePanel(win);
@@ -867,6 +876,10 @@ test('the ways in: the top bar, the bottom strip and Tools › Picture in Pictur
   // Each opens the panel and puts the focus on its first choice (the camera, chosen by itself).
   await openFromStrip(win);
   await expect(p.tile('Camera'), 'the bottom strip: the focus on the first choice').toBeFocused();
+  // Opened by the mouse, that focus is not the keyboard's: → is Next, and the tile stays as it was.
+  await win.keyboard.press('ArrowRight');
+  await expect.poll(() => slideNow(win), { message: '→ after opening by the mouse is Next' }).toBe(1);
+  await expect(p.tile('Camera')).toHaveAttribute('aria-checked', 'true');
   await closePanel(win);
   await win.getByTestId('open-pip').click();
   await expectPanelOpen(win, 'the top bar');
