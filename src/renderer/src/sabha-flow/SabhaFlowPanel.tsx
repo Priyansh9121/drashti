@@ -295,30 +295,34 @@ function FlowBody() {
     return (
       <>
         {problemNotice}
-        <EmptyState
-          icon={ListOrdered}
-          title={NO_FLOW}
-          compact
-          data-testid="flow-empty"
-          action={
-            setup ? (
-              <Button
-                size="sm"
-                icon={FileText}
-                data-testid="flow-choose"
-                disabled={choosing}
-                onClick={() => void chooseFlow()}
-              >
-                Choose PDF…
-              </Button>
-            ) : undefined
-          }
-        >
-          {setup
-            ? 'Choose the sabha’s running order as a PDF: Drashti reads its numbered items and shows them here, with Now and Next up. Only this window and a paired phone show it, never the screens.'
-            : 'The sabha’s running order is chosen in Pro Mode, with Choose PDF… in its Sabha flow.'}
-        </EmptyState>
-        {choosing && <Loading label="Reading the PDF…" immediate />}
+        {/* Centred in the panel while it fits, from its top when it does not (alpha.27, ui-centre11: it sat at the
+            panel's top, the Library's and the playlists' empty places centred in theirs). */}
+        <div className="my-auto">
+          <EmptyState
+            icon={ListOrdered}
+            title={NO_FLOW}
+            compact
+            data-testid="flow-empty"
+            action={
+              setup ? (
+                <Button
+                  size="sm"
+                  icon={FileText}
+                  data-testid="flow-choose"
+                  disabled={choosing}
+                  onClick={() => void chooseFlow()}
+                >
+                  Choose PDF…
+                </Button>
+              ) : undefined
+            }
+          >
+            {setup
+              ? 'Choose the sabha’s running order as a PDF: Drashti reads its numbered items and shows them here, with Now and Next up. Only this window and a paired phone show it, never the screens.'
+              : 'The sabha’s running order is chosen in Pro Mode, with Choose PDF… in its Sabha flow.'}
+          </EmptyState>
+          {choosing && <Loading label="Reading the PDF…" immediate />}
+        </div>
       </>
     );
 
