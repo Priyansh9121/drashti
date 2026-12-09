@@ -362,6 +362,13 @@ const LOWER_THIRDS_LINES = ['Lower', 'Thirds'] as const;
  * small type there; a width's rule, as the opener's own px-1 there is one and would win over a plain pr).
  */
 const DOT_ROOM = 'pr-3.5 max-[1440px]:pr-3';
+/**
+ * Take off lit, its icon and words in the middle from 1440 px (alpha.27, ui-live11's pass 2: 2 px left of the middle at
+ * 1920, padded 10 at the start and 14 at the dot's end): its start padding the dot's room too, on the shown button
+ * alone, so the room's unseen copies keep theirs and nothing beside it moves. Below 1440 px it keeps 4 at the start:
+ * there its words centred would meet the dot (at 1008 px they would end where it begins), so they stand beside it.
+ */
+const LIT_EVEN = 'pl-3.5 max-[1440px]:pl-1';
 
 /**
  * Picture in Picture (alpha.27, items 11 and 4): with no box up, opens its window to choose and put one up; with the
@@ -405,7 +412,7 @@ export function PipOpenerButton({ takeOff }: { takeOff: boolean }) {
             if (takeOff) void takeOffPip();
             else openPipDialog();
           }}
-          className={cx(OPENER, ROOM_FILL, takeOff ? cx(LIT, DOT_ROOM) : COVER_OFF)}
+          className={cx(OPENER, ROOM_FILL, takeOff ? cx(LIT, DOT_ROOM, LIT_EVEN) : COVER_OFF)}
         >
           <OpenerLook icon={PictureInPicture2} lines={takeOff ? TAKE_OFF_LINES : PIP_LINES} />
           {takeOff && (

@@ -1,7 +1,7 @@
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
-import { LayerBar, OFF_KEY } from './LayerBar';
+import { LayerBar, OFF_KEY, PipOpenerButton } from './LayerBar';
 
 /*
  * The Wallpaper's and Black-out's icon and word in the middle while they are off (alpha.27, the owner's "i still see a
@@ -84,4 +84,28 @@ describe('Clear all: its key in the flow after its words, its room the look with
       expect(copyKeys.map((k) => k[1])).toEqual([keys[0]?.[1]]);
       expect(copyKeys[0]?.index).toBeGreaterThan(copy.indexOf('<span>Clear all</span>'));
     });
+});
+
+/*
+ * Picture in Picture lit (Take off), its icon and words in the middle from 1440 px (ui-live11's pass 2: 2 px left of the
+ * middle at 1920): the shown button's start padding is its dot's end padding there; below 1440 px it keeps 4 (the dot
+ * would meet centred words). The room's unseen copies keep theirs, so no box changes (a27-bar-centre.spec.ts).
+ */
+describe('Picture in Picture lit: even padding from 1440 px, on the shown button alone', () => {
+  it('pads the lit button 14 px at both ends from 1440 px, 4 and 12 below', () => {
+    const markup = renderToStaticMarkup(createElement(PipOpenerButton, { takeOff: true }));
+    const button = /<button[^>]*data-testid="bar-pip"[^>]*>/u.exec(markup)?.[0] ?? '';
+    expect(classOf(button)).toEqual(
+      expect.arrayContaining(['pl-3.5', 'pr-3.5', 'max-[1440px]:pl-1', 'max-[1440px]:pr-3']),
+    );
+    // The room's two unseen looks keep their own padding: the room, and so the bar, the same.
+    const room = /<span[^>]*data-bar-room="pip"[^>]*>([\s\S]*?)<button/u.exec(markup)?.[1] ?? '';
+    expect(room).not.toContain('pl-3.5');
+    expect(room.match(/aria-hidden="true" class="[^"]*invisible/gu)).toHaveLength(2);
+  });
+  it('leaves the unlit button as it was', () => {
+    const markup = renderToStaticMarkup(createElement(PipOpenerButton, { takeOff: false }));
+    const button = /<button[^>]*data-testid="bar-pip"[^>]*>/u.exec(markup)?.[0] ?? '';
+    expect(classOf(button)).not.toContain('pl-3.5');
+  });
 });
