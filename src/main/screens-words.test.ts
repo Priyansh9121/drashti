@@ -19,7 +19,7 @@ describe('the screens that set themselves, told in whole sentences', () => {
     'docs/manual/screens.md',
   ])('%s: the next shows the stage, its verb said', (file) => {
     const text = words(file);
-    expect(text).toContain('shows the audience picture; the next shows the stage.');
+    expect(text).toContain('the first extra screen shows the audience picture; the next shows the stage.');
     expect(text).not.toMatch(/the next (one )?the stage/u);
   });
 });
