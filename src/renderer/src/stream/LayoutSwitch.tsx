@@ -21,6 +21,16 @@ const LAYOUTS: { id: StreamLayout; label: string; hint: string; icon: typeof Cam
   { id: 'slides', label: 'Slides', hint: 'The slides as the hall sees them', icon: Presentation },
 ];
 
+/*
+ * Which is chosen, in Windows' contrast themes (forced colours) too: there the system draws every edge in one colour and
+ * every background in the theme's Canvas, so the chosen one's accent edge and fill went and the two looked the same
+ * (alpha.27, ui-top11's A pass). The chosen one's edge is the theme's highlight, 2 px, its padding 1 px less so nothing
+ * in it moves; the other's is the button text's colour, as Picture in Picture's choices are (operator/PipPanel.tsx).
+ */
+const CHOSEN =
+  'border-accent bg-panel-3 forced-colors:border-2 forced-colors:border-[Highlight] forced-colors:px-[11px] forced-colors:py-[7px]';
+const UNCHOSEN = 'border-field bg-panel-2 hover:border-muted forced-colors:border-[ButtonText]';
+
 /** Camera or Slides: switchable at any time, also on air. */
 export function LayoutSwitch({
   layout,
@@ -64,7 +74,7 @@ export function LayoutSwitch({
             }}
             className={cx(
               'flex items-start gap-2 rounded-lg border px-3 py-2 text-left',
-              on ? 'border-accent bg-panel-3' : 'border-field bg-panel-2 hover:border-muted',
+              on ? CHOSEN : UNCHOSEN,
             )}
           >
             <Icon size={16} aria-hidden="true" className="mt-0.5 shrink-0 text-muted" />
