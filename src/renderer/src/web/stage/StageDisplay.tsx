@@ -79,7 +79,7 @@ export function StageDisplay() {
   return (
     <div className="relative h-dvh w-full bg-black" data-testid="stage-display" data-connection={feed}>
       {state && fonts && !stop.black ? (
-        <PlacedInParent content={CANVAS} mode="fit" className="absolute inset-0">
+        <PlacedInParent content={CANVAS} mode="fit" wholePixels className="absolute inset-0">
           {/* Drashti's way of writing the time (Sessions 31–36, I18N-8), its timers' clocks too. */}
           <ClockStyleContext.Provider value={clockStyle}>
             <PreviewsContext.Provider value={previews}>
