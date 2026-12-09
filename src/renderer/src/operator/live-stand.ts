@@ -35,7 +35,8 @@ export const REST_EDGES_PX = 13;
 
 /**
  * Whether what is open under a still LIVE block can be seen there (alpha.25, live rows2 with the Chat section). In a
- * short window a part that scrolls on its own and must be seen whole (the Chat section's messages, `data-live-whole`)
+ * short window a part that scrolls on its own and must be seen whole (the Chat section's messages; since alpha.27 also
+ * Picture in Picture's first part, its tiles, Show on the screens and its line, PipPanel.tsx; each `data-live-whole`)
  * never goes into a room shorter than itself: the whole column scrolls instead, as in alpha.25 C, so the chat's
  * messages, its box for writing and its people can be brought into sight together (chat-operator.spec.ts,
  * chat-safety.spec.ts). From 741 px up the block stands as it always has (the owner's alpha.20.2 rule;
