@@ -539,9 +539,10 @@ export async function readMac(
 
 /**
  * Windows PowerShell running the script given whole as -EncodedCommand (its text in UTF-16, in base64), so no quote
- * or backslash in it is ever read another way on the command line; what it printed, or null.
+ * or backslash in it is ever read another way on the command line; what it printed, or null. Stopped by `signal` (a
+ * reading cut short, a-displayfast): none.
  */
-const runEncoded = (script: string): Promise<string | null> =>
+const runEncoded = (script: string, signal?: AbortSignal): Promise<string | null> =>
   new Promise((resolve) => {
     execFile(
       powershellPath(),
@@ -553,7 +554,7 @@ const runEncoded = (script: string): Promise<string | null> =>
         '-EncodedCommand',
         Buffer.from(script, 'utf16le').toString('base64'),
       ],
-      { timeout: 30_000, windowsHide: true, env: powershellEnv(), maxBuffer: 1024 * 1024 },
+      { timeout: 30_000, windowsHide: true, env: powershellEnv(), maxBuffer: 1024 * 1024, signal },
       (error, stdout) => {
         resolve(error ? null : stdout);
       },
@@ -563,9 +564,10 @@ const runEncoded = (script: string): Promise<string | null> =>
 /** Read Windows' displays: the script (a few seconds: PowerShell starts and builds its part), or null. */
 export async function readWindows(
   displays: readonly TieDisplay[],
-  run: (script: string) => Promise<string | null> = runEncoded,
+  run: (script: string, signal?: AbortSignal) => Promise<string | null> = runEncoded,
+  signal?: AbortSignal,
 ): Promise<DisplayReading | null> {
-  const said = await run(WINDOWS_SCRIPT);
+  const said = await run(WINDOWS_SCRIPT, signal);
   const outputs = said === null ? null : parseWindowsOutputs(said);
   return outputs === null ? null : windowsReading(outputs, displays);
 }
@@ -573,9 +575,9 @@ export async function readWindows(
 /** This system's reader, or none (Linux: the tests' CI checks; nothing to read there). */
 export function systemReader(
   platform: NodeJS.Platform = process.platform,
-): ((displays: readonly TieDisplay[]) => Promise<DisplayReading | null>) | null {
+): ((displays: readonly TieDisplay[], signal?: AbortSignal) => Promise<DisplayReading | null>) | null {
   if (platform === 'darwin') return (displays) => readMac(displays);
-  if (platform === 'win32') return (displays) => readWindows(displays);
+  if (platform === 'win32') return (displays, signal) => readWindows(displays, runEncoded, signal);
   return null;
 }
 
@@ -603,11 +605,34 @@ export function standInReader(
 // ---- the identities as Drashti keeps them -----------------------------------------------------------------------
 
 export interface DisplayIdsDeps {
-  /** Read every display (off the main thread); null when it could not be read. Never throws (a throw is none). */
-  read(displays: readonly TieDisplay[]): Promise<DisplayReading | null>;
+  /**
+   * Read every display (off the main thread); null when it could not be read. Never throws (a throw is none).
+   * Stopped by `signal` when the reading is cut short (only with `timing`).
+   */
+  read(displays: readonly TieDisplay[], signal?: AbortSignal): Promise<DisplayReading | null>;
   /** The displays now, as Electron has them. */
   displays(): TieDisplay[];
   log?(message: string): void;
+  /**
+   * Windows (a-displayfast): each reading timed in the log, and one that has run CUT_AFTER_MS cut short by a later
+   * change of the displays. A Mac has none: as before.
+   */
+  timing?: { now(): number };
+}
+
+/**
+ * A reading that has run this long is cut short by a change of the displays, and they are read again (a-displayfast).
+ * PowerShell's reading takes a few seconds; one that hangs runs to its 30 s limit, and a display plugged in meanwhile
+ * waited for the rest of it and then its own reading.
+ */
+export const CUT_AFTER_MS = 10_000;
+
+/** A reading under way: when it began, what stops it, when it is done, and the one begun in its place if cut. */
+interface Reading {
+  began: number;
+  stop: AbortController;
+  done: Promise<void>;
+  next: Reading | null;
 }
 
 /** One display's identity as read, with what Electron said of that display then. */
@@ -622,31 +647,60 @@ interface Known {
  * Each display's identity, as last read: read at the start and again after every change of the displays, one
  * reading at a time (a change during one reads once more after it). A display is given its identity only while it
  * is still as it was read (its id, name and size): one plugged in since is not known until it has been read. Two
- * displays read with the same identity (units that all give one serial number) are given none.
+ * displays read with the same identity (units that all give one serial number) are given none. With `timing`
+ * (Windows), a change once a reading has run CUT_AFTER_MS cuts it short and reads again at once.
  */
 export class DisplayIds {
   private known = new Map<number, Known>();
   private mirrored: string[] = [];
   private reads = 0;
-  private current: Promise<void> | null = null;
-  private queued: Promise<void> | null = null;
+  private current: Reading | null = null;
+  private queued: { done: Promise<void> } | null = null;
   private saidNone = false;
 
   constructor(private readonly deps: DisplayIdsDeps) {}
 
-  /** Read again; settles once a reading begun after this call has ended. */
+  /** Read again; settles once a reading begun after this call has ended (not one cut short). */
   refresh(): Promise<void> {
-    if (!this.current) {
-      this.current = this.read().finally(() => {
-        this.current = null;
-      });
-      return this.current;
-    }
-    this.queued ??= this.current.then(() => {
+    const now = this.current;
+    if (!now) return this.begin().done;
+    const timing = this.deps.timing;
+    if (timing && timing.now() - now.began >= CUT_AFTER_MS) {
+      // Cut short (a-displayfast): everyone waiting on it, or queued behind it, waits for this new reading, which
+      // began after they asked.
+      const next = this.begin();
+      now.next = next;
       this.queued = null;
-      return this.refresh();
+      now.stop.abort();
+      return next.done;
+    }
+    if (!this.queued) {
+      const queued = { done: Promise.resolve() };
+      queued.done = now.done.then(() => {
+        // Answered meanwhile by a reading begun in place of one cut short: nothing more to read.
+        if (this.queued !== queued) return undefined;
+        this.queued = null;
+        return this.refresh();
+      });
+      this.queued = queued;
+    }
+    return this.queued.done;
+  }
+
+  private begin(): Reading {
+    const reading: Reading = {
+      began: this.deps.timing?.now() ?? 0,
+      stop: new AbortController(),
+      done: Promise.resolve(),
+      next: null,
+    };
+    this.current = reading;
+    reading.done = this.read(reading).then(() => {
+      if (this.current === reading) this.current = null;
+      // A reading cut short is done once the one begun in its place is.
+      return reading.next?.done;
     });
-    return this.queued;
+    return reading;
   }
 
   /** At least one reading has ended (with an answer or none). */
@@ -667,15 +721,23 @@ export class DisplayIds {
     return this.mirrored;
   }
 
-  private async read(): Promise<void> {
+  private async read(under: Reading): Promise<void> {
     const displays = this.deps.displays();
     let reading: DisplayReading | null;
     try {
-      reading = await this.deps.read(displays);
+      reading = await this.deps.read(displays, under.stop.signal);
     } catch {
       reading = null;
     }
+    const timing = this.deps.timing;
+    const took = timing ? String(Math.round(timing.now() - under.began)) : '';
+    if (under.stop.signal.aborted) {
+      // Not counted, and nothing kept from it: those waiting have the reading begun in its place.
+      this.deps.log?.(`Displays: a reading cut after ${took} ms, the displays having changed again`);
+      return;
+    }
     this.reads++;
+    if (timing) this.deps.log?.(`Displays: ${reading ? 'read' : 'no answer'} in ${took} ms`);
     if (!reading) {
       // Kept as they were: a reading that fails now and then never loses what was read.
       if (!this.saidNone)
