@@ -52,7 +52,7 @@ export class SoundLevelsKeeper {
   setLevel(kind: unknown, level: unknown): SoundLevelsResult {
     if (!isKind(kind)) return { ok: false, message: 'Only Audio’s and Video’s levels can be set.' };
     if (typeof level !== 'number' || !Number.isFinite(level) || level < 0 || level > 1)
-      return { ok: false, message: 'A level is from 0 to 100 %.' };
+      return { ok: false, message: 'A level is from 0 to 100%.' };
     this.now = { ...this.now, [kind]: { ...this.now[kind], level: cleanLevel(level) } };
     this.deps.write(SOUND_LEVELS_SETTING, { audio: this.now.audio.level, video: this.now.video.level });
     return { ok: true, levels: this.now };

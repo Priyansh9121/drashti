@@ -18,7 +18,7 @@ const pointSchema = z.object({ x: shareSchema, y: shareSchema });
 
 /** What a screen's geometry's words say when it is refused (x27). */
 export const GEOMETRY_REFUSED =
-  'A picture zooms from 50 % to 200 % and moves, and each corner moves, at most half the display; an overlap is at most half the screen’s part, gamma 1 to 3 and curve 1 to 4.';
+  'A picture zooms from 50% to 200% and moves, and each corner moves, at most half the display; an overlap is at most half the screen’s part, gamma 1 to 3 and curve 1 to 4.';
 
 /**
  * A screen's geometry (x27, shared/screen-geometry.ts), as it arrives over IPC, the API or the node link: every number
