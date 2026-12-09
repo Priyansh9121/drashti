@@ -302,3 +302,44 @@ test('the wallpapers: the first row’s tile, reached by the keyboard, shows its
     await app.close();
   }
 });
+
+test('the practice show: its slides’ heading on one line with Try the keys and LIVE, the size of a show’s own', async () => {
+  // A first start as a person meets it (first-start.spec.ts): the welcome, then Try a practice show first.
+  const { app } = await launchApp({ DRASHTI_TEST_NO_WIZARD: '0', DRASHTI_TEST_SEED_PLACEHOLDERS: '' });
+  try {
+    const win = await operatorPage(app);
+    await win.getByTestId('welcome-practice').click();
+    await expect(win.getByTestId('practice-banner')).toBeVisible();
+    for (const s of SIZES) {
+      await sizeTo(app, win, s);
+      const got = await win.evaluate((box) => {
+        // eslint-disable-next-line @typescript-eslint/no-implied-eval -- the page's own copy of wordsBox
+        const words = new Function(`return ${box}`)() as typeof wordsBox;
+        const middle = (id: string) => {
+          const el = document.getElementById(id);
+          const b = el ? words(el) : null;
+          return b ? (b.top + b.bottom) / 2 : NaN;
+        };
+        const heading = document.getElementById('practice-slides');
+        return {
+          slides: middle('practice-slides'),
+          keys: middle('practice-keys'),
+          live: middle('live-preview-title'),
+          size: heading ? getComputedStyle(heading).fontSize : '',
+        };
+      }, wordsBox.toString());
+      expect(
+        Math.abs(got.slides - got.keys),
+        `Practice slides vs Try the keys at ${String(s.width)}`,
+      ).toBeLessThanOrEqual(0.5);
+      expect(
+        Math.abs(got.slides - got.live),
+        `Practice slides vs LIVE at ${String(s.width)}`,
+      ).toBeLessThanOrEqual(0.5);
+      // text-base, as the middle's heading in a show (OpenPlaylist's and the slides' headings).
+      expect(got.size).toBe('16px');
+    }
+  } finally {
+    await app.close();
+  }
+});
