@@ -313,7 +313,18 @@ const TOOL_TAB_CONTROLS: Record<ExpectedLiveTool, readonly LiveTabFixtureControl
     { key: 'lower-third-new', selector: '[data-testid="lower-third-new"]' },
   ],
   'video-inputs': [{ key: 'add-video-input', selector: '[data-testid="add-video-input"]' }],
-  'picture-in-picture': [{ key: 'pip-open', selector: '[data-testid="pip-open"]' }],
+  // Its panel (alpha.27, pipux10), as a fresh profile opens it with the fixture's one picture: the first-time hint's
+  // Got it, the chosen kind (Picture or video, no camera here), which picture, Show on the screens, the chosen corner
+  // and size (one Tab stop each), and More choices….
+  'picture-in-picture': [
+    { key: 'pip-panel-hint-ok', selector: '[data-testid="pip-panel-hint-ok"]' },
+    { key: 'pip-panel-kind', selector: '[data-testid="pip-panel-kind-media"]' },
+    { key: 'pip-panel-media', selector: '[data-testid="pip-panel-media"]' },
+    { key: 'pip-panel-show', selector: '[data-testid="pip-panel-show"]' },
+    { key: 'pip-panel-corner', selector: '[data-testid="pip-panel-corner-bottom-right"]' },
+    { key: 'pip-panel-size', selector: '[data-testid="pip-panel-size-medium"]' },
+    { key: 'pip-open', selector: '[data-testid="pip-open"]' },
+  ],
   'qr-code': [{ key: 'qr-code-open', selector: '[data-testid="qr-code-open"]' }],
   midi: [{ key: 'open-midi', selector: '[data-testid="open-midi"]' }],
   osc: [{ key: 'open-osc', selector: '[data-testid="open-osc"]' }],

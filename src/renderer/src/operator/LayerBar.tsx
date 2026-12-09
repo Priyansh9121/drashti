@@ -8,7 +8,8 @@ import { practiceKey, usePractice, useShowState } from '../practice/practice-sto
 import { openStudio } from '../lower-thirds/lower-thirds-store';
 import { useKeymapNow } from './single-keys-store';
 import { dispatch } from './actions';
-import { openPipDialog, takeOffPip, usePipBox } from './pip-store';
+import { openPip } from './pip-open';
+import { takeOffPip, usePipBox } from './pip-store';
 import type { OfferClock } from './put-back-offer';
 import { offerClock, offerShown, windowTimers } from './put-back-offer';
 import type { ClearedLayer, ClearLook } from './layer-clears';
@@ -68,8 +69,8 @@ import { Tooltip } from '../ui/Tooltip';
  *
  * Picture in Picture and Lower Thirds beside the clears (alpha.27, the owner's review of 8 Dec, items 11 and 12: "Put
  * Picture in Picture" and Lower Thirds in the bottom strip with Text, Background, Audio and Messages), Pro Mode's
- * only: Simple Mode has neither. Picture in Picture opens its window (PipDialog), where the operator chooses what goes
- * in the box and puts it up: it never picks a source by itself. While the box is up it is lit as a clear is, and
+ * only: Simple Mode has neither. Picture in Picture opens its panel beside LIVE (alpha.27, pipux10: PipPanel.tsx, the
+ * dialog before), where the operator chooses what goes in the box and puts it up: it never picks a source by itself. While the box is up it is lit as a clear is, and
  * takes the box off (hidePip: the box alone, never the picture, the background or the sound), its name saying so.
  * Lower Thirds opens their studio, its one window (Session 55, Part 16), where they are made, shown and hidden. Each
  * shows its words at every width (alpha.27, the owner on 9 Dec: "give full name rather than just symbols"): below
@@ -407,10 +408,10 @@ export function PipOpenerButton({ takeOff }: { takeOff: boolean }) {
           data-lit={takeOff ? 'true' : undefined}
           aria-label={name}
           onClick={() => {
-            // The window chooses and puts up; this never picks a source (the owner's item 11).
+            // Its panel beside LIVE chooses and puts up (alpha.27, pipux10); this never picks a source (the owner's item 11).
             // The one Take off (pip-store takeOffPip: the engine's hidePip alone), as the tool, its window and LIVE's line.
             if (takeOff) void takeOffPip();
-            else openPipDialog();
+            else openPip();
           }}
           className={cx(OPENER, ROOM_FILL, takeOff ? cx(LIT, DOT_ROOM, LIT_EVEN) : COVER_OFF)}
         >

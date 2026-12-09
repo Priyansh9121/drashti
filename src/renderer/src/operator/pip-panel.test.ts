@@ -1,0 +1,126 @@
+import { describe, expect, it } from 'vitest';
+import { DEFAULT_PIP_PLACE } from '../../../shared/pip';
+import { boxLine, PANEL_KINDS, panelAction, PRACTICE_LINE, startKind } from './pip-panel';
+
+/*
+ * Picture in Picture's panel beside LIVE (alpha.27, pipux10; the owner, 9 Dec: "it was hard for users to figure out how
+ * to use it, even with the guide"): what it starts on, its one button's words and when it can be pressed, the line
+ * under it, and the "On the screens now" line.
+ */
+
+const facts = {
+  up: false,
+  same: false,
+  practising: false,
+  kind: 'input' as const,
+  inputs: 1,
+  media: 3,
+};
+
+describe('what the panel starts on', () => {
+  it('the last thing put in the box this run, while there is one of it', () => {
+    expect(startKind({ last: 'slides', inputs: 2, media: 4 })).toBe('slides');
+    expect(startKind({ last: 'media', inputs: 2, media: 4 })).toBe('media');
+    expect(startKind({ last: 'input', inputs: 2, media: 4 })).toBe('input');
+  });
+
+  it('else a camera, else a picture or video: never the slides by itself', () => {
+    expect(startKind({ last: null, inputs: 1, media: 4 })).toBe('input');
+    expect(startKind({ last: null, inputs: 0, media: 4 })).toBe('media');
+    expect(startKind({ last: null, inputs: null, media: 4 })).toBe('media');
+    expect(startKind({ last: null, inputs: 0, media: 0 })).toBeNull();
+    expect(startKind({ last: null, inputs: null, media: null })).toBeNull();
+    // A camera taken out since: the next there is, not a camera that is not there.
+    expect(startKind({ last: 'input', inputs: 0, media: 4 })).toBe('media');
+    expect(startKind({ last: 'media', inputs: 1, media: 0 })).toBe('input');
+  });
+
+  it('names the three in plain words, the camera first', () => {
+    expect(PANEL_KINDS.map((k) => k.label)).toEqual(['Camera', 'Picture or video', 'The slides']);
+    for (const kind of PANEL_KINDS) expect(kind.line).toMatch(/^[A-Z].*\.$/u);
+  });
+});
+
+describe('the one button and the line under it', () => {
+  it('nothing up: Show on the screens, saying nothing reaches the hall before it', () => {
+    expect(panelAction(facts)).toEqual({
+      button: 'Show on the screens',
+      enabled: true,
+      line: 'Not on the screens yet: nothing reaches the hall until you press Show on the screens.',
+    });
+  });
+
+  it('a box up with this in it: no button, and the corner and size move it at once', () => {
+    expect(panelAction({ ...facts, up: true, same: true })).toEqual({
+      button: null,
+      enabled: false,
+      line: 'On the screens now. A corner or a size moves it at once.',
+    });
+  });
+
+  it('a box up and another thing chosen: Put this in instead, the box staying until then', () => {
+    expect(panelAction({ ...facts, up: true })).toEqual({
+      button: 'Put this in instead',
+      enabled: true,
+      line: 'What is on the screens stays until you press Put this in instead.',
+    });
+  });
+
+  it('says why it cannot be pressed: nothing chosen, none there, still looking', () => {
+    expect(panelAction({ ...facts, kind: null })).toMatchObject({
+      button: 'Show on the screens',
+      enabled: false,
+      line: 'Choose what to show small first.',
+    });
+    expect(panelAction({ ...facts, inputs: 0 })).toMatchObject({
+      enabled: false,
+      line: 'No camera yet: add one, or choose a picture or video.',
+    });
+    expect(panelAction({ ...facts, inputs: null })).toMatchObject({
+      enabled: false,
+      line: 'Looking for cameras…',
+    });
+    expect(panelAction({ ...facts, kind: 'media', media: 0 })).toMatchObject({
+      enabled: false,
+      line: 'No pictures or videos yet: import some in the Library first.',
+    });
+    expect(panelAction({ ...facts, kind: 'media', media: null })).toMatchObject({
+      enabled: false,
+      line: 'Looking for pictures and videos…',
+    });
+    // The slides are always there to show.
+    expect(panelAction({ ...facts, kind: 'slides', inputs: 0, media: 0 }).enabled).toBe(true);
+  });
+
+  it('practising: nothing that reaches the hall can be pressed, one line saying why (rc4 review 9)', () => {
+    expect(panelAction({ ...facts, practising: true })).toEqual({
+      button: 'Show on the screens',
+      enabled: false,
+      line: PRACTICE_LINE,
+    });
+    expect(panelAction({ ...facts, practising: true, up: true, same: true }).line).toBe(PRACTICE_LINE);
+    expect(PRACTICE_LINE).toBe(
+      'Practice is on: Picture in Picture works the hall’s screens. Stop practising first.',
+    );
+  });
+});
+
+describe('the "On the screens now" line', () => {
+  it('names what is in the box, its corner and its size', () => {
+    expect(boxLine('Stage camera', DEFAULT_PIP_PLACE, false)).toBe('Stage camera · bottom right, Medium');
+    expect(boxLine('Aarti', { ...DEFAULT_PIP_PLACE, corner: 'top-left', size: 'large' }, false)).toBe(
+      'Aarti · top left, Large',
+    );
+    expect(boxLine('Aarti', { ...DEFAULT_PIP_PLACE, corner: null, x: 0.4, y: 0.2 }, false)).toBe(
+      'Aarti · where it was dragged, Medium',
+    );
+    // What the box holds as the window names it ("the slides"), as the line's start.
+    expect(boxLine('the slides', DEFAULT_PIP_PLACE, false)).toBe('The slides · bottom right, Medium');
+  });
+
+  it('swapped: says it is big and the background small', () => {
+    expect(boxLine('Stage camera', DEFAULT_PIP_PLACE, true)).toBe(
+      'Stage camera, swapped: it is big, the background is small · bottom right, Medium',
+    );
+  });
+});

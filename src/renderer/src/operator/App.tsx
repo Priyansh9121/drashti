@@ -96,7 +96,7 @@ import {
   MidiSection,
   OscSection,
   openTool,
-  PictureInPictureSection,
+  PipPanelSection,
   QrCodeSection,
   VideoInputsSection,
 } from './SetupTools';
@@ -506,7 +506,7 @@ function ProApp({ info }: { info: AppInfo | null }) {
                       case 'video-inputs':
                         return <VideoInputsSection />;
                       case 'picture-in-picture':
-                        return <PictureInPictureSection />;
+                        return <PipPanelSection />;
                       case 'qr-code':
                         return <QrCodeSection />;
                       case 'midi':
