@@ -845,7 +845,10 @@ function TabRow({
   label: string;
   /** Beside the live picture on a tablet held sideways: 'show' is its slides there. */
   panel?: boolean;
-  /** Two by two (a phone held sideways, beside the middle), not in one row. */
+  /**
+   * A phone held sideways, beside the middle: two by two only with more tabs than fit in a row of its narrow column (the
+   * four before alpha.23); its three or two in one row (alpha.27, ui-phones12: Chat sat alone under Show).
+   */
   square?: boolean;
 }) {
   const unread = useUnread();
@@ -854,7 +857,7 @@ function TabRow({
       role="tablist"
       aria-label={label}
       // In one row under the middle, or (a phone held sideways, beside it) two by two, as before alpha.23's fewer tabs.
-      className={cx('grid gap-2', square ? 'grid-cols-2' : (COLUMNS[tabs.length] ?? 'grid-cols-3'))}
+      className={cx('grid gap-2', COLUMNS[tabs.length] ?? (square ? 'grid-cols-2' : 'grid-cols-3'))}
     >
       {tabs.map((id) => {
         const TabIcon = TAB[id].icon;
