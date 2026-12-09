@@ -298,6 +298,11 @@ describe('ShowEngine', () => {
         expect(off?.layer).toBe(before.layers.pip);
         expect(typeof off?.at).toBe('number');
         expect(patch.ops).toEqual([emptied, { path: ['pipOff'], value: off }]);
+      } else if (layer === 'messages') {
+        // The standard messages' band taken off (alpha.27): when, so a lower third on air moves back down from then.
+        const off = engine.current.standardBandOff;
+        expect(typeof off).toBe('number');
+        expect(patch.ops).toEqual([emptied, { path: ['standardBandOff'], value: off }]);
       } else expect(patch.ops).toEqual([emptied]);
     });
 
