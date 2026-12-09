@@ -320,9 +320,11 @@ export function WallpapersPanel({ fill = false }: { fill?: boolean } = {}) {
           </EmptyState>
         </div>
       ) : (
+        // The ring's room above the first row (alpha.27, ui-flows12): the list scrolls, so its top cut the first row's
+        // ring away by its 4 px (2 px ring, 2 px apart); its sides and foot had theirs.
         <ul
           aria-label="Wallpapers"
-          className="grid min-h-0 grid-cols-3 content-start gap-1 overflow-y-auto px-2 pb-2"
+          className="grid min-h-0 grid-cols-3 content-start gap-1 overflow-y-auto px-2 pt-1 pb-2"
         >
           {wallpapers.map((w) => (
             <WallpaperTile key={w.id} wallpaper={w} chosen={w.id === view?.chosenId} />

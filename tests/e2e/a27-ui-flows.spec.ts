@@ -3,9 +3,19 @@ import { expect, test } from '@playwright/test';
 import { mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { chooseMenuItem, dropFiles, launchApp, openLibrary, operatorPage, operatorReady } from './helpers';
+import {
+  chooseMenuItem,
+  dropFiles,
+  importAndGetIds,
+  launchApp,
+  openLibrary,
+  operatorPage,
+  operatorReady,
+  type PageGlobals,
+} from './helpers';
 import { importItem } from './import-details';
 import { chooseInPanel, ENGLISH, openPanel, writeFlows } from './sabha-flow';
+import { makeTestImage } from './test-media';
 
 /*
  * The first start, the setup wizard, Practice, the Sabha flow, the calendar and the wallpapers, lined up (alpha.27,
@@ -242,6 +252,48 @@ test('the Sabha flow’s PDF page: its ring, reached by the keyboard, shows whol
       // From the zoom box, by the keyboard, as an operator reaches it.
       await panel.getByTestId('flow-zoom').focus();
       await tabTo(win, page);
+      const got = await ringCut(win);
+      expect(got.visible, `the ring shows at ${String(s.width)}`).toBe(true);
+      expect(got.cut, `cut by ${got.by} at ${String(s.width)}`).toBeLessThanOrEqual(0.5);
+    }
+  } finally {
+    await app.close();
+  }
+});
+
+test('the wallpapers: the first row’s tile, reached by the keyboard, shows its ring whole', async () => {
+  const { app } = await launchApp();
+  try {
+    const win = await operatorPage(app);
+    await operatorReady(win);
+    const dir = mkdtempSync(join(tmpdir(), 'drashti-ui-flows-'));
+    const ids = await importAndGetIds(win, [
+      await makeTestImage(win, join(dir, 'Placeholder dusk.png'), {
+        width: 320,
+        height: 180,
+        color: '#5b2a86',
+      }),
+      await makeTestImage(win, join(dir, 'Placeholder dawn.png'), {
+        width: 320,
+        height: 180,
+        color: '#225588',
+      }),
+    ]);
+    await win.evaluate(async (list) => {
+      const d = (globalThis as PageGlobals).drashti;
+      for (const id of list) {
+        const added = await d.wallpapers.add([id], null);
+        if (!added.ok) throw new Error(added.message);
+      }
+    }, ids);
+    const wallpapers = win.getByTestId('wallpapers');
+    const tile = wallpapers.getByTestId('wallpaper-tile').first();
+    await expect(wallpapers.getByTestId('wallpaper-tile')).toHaveCount(2);
+    for (const s of SIZES) {
+      await sizeTo(app, win, s);
+      // From Import…, by the keyboard.
+      await wallpapers.getByTestId('wallpapers-import').focus();
+      await tabTo(win, tile);
       const got = await ringCut(win);
       expect(got.visible, `the ring shows at ${String(s.width)}`).toBe(true);
       expect(got.cut, `cut by ${got.by} at ${String(s.width)}`).toBeLessThanOrEqual(0.5);
