@@ -849,6 +849,18 @@ test('no camera: nothing chosen by itself and the line says to choose; Camera sa
   await expect(p.show).toHaveText(WORDS.show);
   expect(await pipNow(win)).toBeNull();
 
+  // More choices… (the dialog) starts as the panel does, never on The slides: with nothing to put in and nothing put
+  // in yet, nothing is chosen, and it says so.
+  await p.more.click();
+  const more = win.getByTestId('pip-dialog');
+  await expect(more).toBeVisible();
+  for (const kind of ['input', 'media', 'slides'])
+    await expect(more.getByTestId(`pip-kind-${kind}`), kind).toHaveAttribute('aria-checked', 'false');
+  await expect(more.getByTestId('pip-choose-first')).toHaveText('Choose what goes in the box first.');
+  await expect(more.getByTestId('pip-show')).toBeDisabled();
+  await more.getByRole('button', { name: 'Close', exact: true }).click();
+  await expect(more).toHaveCount(0);
+
   // A picture imported, still no camera: opened afresh, Picture or video comes first, not The slides.
   const dir = mkdtempSync(join(tmpdir(), 'drashti-pip-panel-'));
   const [pictureId = ''] = await importAndGetIds(win, [
@@ -899,12 +911,24 @@ test('the ways in: the top bar, the bottom strip and Tools › Picture in Pictur
   const dialog = win.getByTestId('pip-dialog');
   await expect(dialog).toBeVisible();
   await expect(dialog.getByTestId('pip-border')).toBeVisible();
+  // It starts as the panel does (nothing put in yet: the camera), never on The slides.
+  await expect(dialog.getByTestId('pip-kind-input')).toHaveAttribute('aria-checked', 'true');
+  await expect(dialog.getByTestId('pip-kind-slides')).toHaveAttribute('aria-checked', 'false');
   await dialog.getByTestId('pip-kind-slides').click();
   await dialog.getByTestId('pip-show').click();
   await expect(dialog).toHaveCount(0);
   await expect.poll(async () => (await pipNow(win))?.source ?? null).toEqual({ kind: 'slides' });
   // The panel shows what the dialog put up.
   await expect(p.now).toContainText(WORDS.onNow);
+
+  // LIVE's line while it is up: Change… (no gear) opens the panel, never the dialog, the keyboard on its first control.
+  await closePanel(win);
+  const change = win.getByTestId('live-pip-change');
+  await expect(change).toHaveText('Change…');
+  await expect(win.getByTestId('live-pip-settings')).toHaveCount(0);
+  await change.click();
+  await expectPanelOpen(win, 'LIVE’s Change…');
+  await expect(p.swap, 'Change…: the focus on the panel’s first control').toBeFocused();
   await p.takeOff.click();
   await expect.poll(() => pipNow(win)).toBeNull();
   await app.close();
@@ -991,6 +1015,14 @@ test('Simple Mode is unchanged: its Picture in Picture section opens the dialog,
   await expect(pip).toHaveCount(0);
   await expect.poll(async () => (await pipNow(win))?.source ?? null).toEqual({ kind: 'slides' });
   await expect(win.getByTestId('pip-panel')).toHaveCount(0);
+  // LIVE's line keeps its gear here (Pro Mode's is Change…), and it opens the dialog.
+  await expect(win.getByTestId('live-pip-change')).toHaveCount(0);
+  await expect(win.getByTestId('live-pip-settings')).toHaveAccessibleName('Picture in Picture settings');
+  await win.getByTestId('live-pip-settings').click();
+  await expect(pip).toBeVisible();
+  await expect(win.getByTestId('pip-panel')).toHaveCount(0);
+  await pip.getByRole('button', { name: 'Close', exact: true }).click();
+  await expect(pip).toHaveCount(0);
   await win.getByTestId('live-pip-swap').click();
   await expect.poll(async () => (await pipNow(win))?.swapped ?? null).toBe(true);
   await win.getByTestId('live-pip-take-off').click();
