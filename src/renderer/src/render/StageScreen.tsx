@@ -12,7 +12,7 @@ import { AudienceBox } from './AudienceBox';
 import { Placed } from './Placed';
 import { StageLayoutView } from './StageLayoutView';
 import { StageView } from './StageView';
-import { StageEndsIn } from './StageEndsIn';
+import { endsInHeight, StageEndsIn, useEndsIn } from './StageEndsIn';
 import type { ClockStyle } from '../../../shared/format';
 import { lookOf } from '../../../shared/audience-timer';
 import { stageBanner } from '../../../shared/stage-message';
@@ -25,7 +25,18 @@ import { CaptionsView } from './CaptionsView';
  * no message box of its own (and over the audience picture with Stage off), and a timer for the audience whose look
  * says the stage screens show it too (with Stage off the audience picture has it already).
  */
-function StageOver({ state, canvas, banner }: { state: EngineState; canvas: Size; banner: boolean }) {
+function StageOver({
+  state,
+  canvas,
+  banner,
+  below,
+}: {
+  state: EngineState;
+  canvas: Size;
+  banner: boolean;
+  /** Canvas pixels along the top taken by a video's last seconds (StageEndsIn): the banner goes below them. */
+  below: number;
+}) {
   const up = state.layers.timer ?? state.timerOff?.layer ?? null;
   const timer = up ? state.timers.find((t) => t.id === up.timerId) : undefined;
   return (
@@ -39,7 +50,7 @@ function StageOver({ state, canvas, banner }: { state: EngineState; canvas: Size
           canvas={canvas}
         />
       )}
-      {banner && <StageMessageBanner state={state} canvas={canvas} />}
+      {banner && <StageMessageBanner state={state} canvas={canvas} below={below} />}
     </>
   );
 }
@@ -91,6 +102,9 @@ export function StageScreen({
       'stage',
     ),
   });
+  // A video's last seconds, counted once for the strip and for what goes below it.
+  const endsLeft = useEndsIn(state);
+  const below = endsLeft === null ? 0 : endsInHeight(canvas);
   const shows = stageShows(state.stage);
   if (shows === 'audience')
     return (
@@ -125,8 +139,8 @@ export function StageScreen({
           {...(clockStyle ? { clockStyle } : {})}
         />
         {/* A video's last 10 seconds (Part 6): the time left across the top. */}
-        <StageEndsIn state={state} canvas={canvas} />
-        <StageOver state={state} canvas={canvas} banner={false} />
+        <StageEndsIn left={endsLeft} canvas={canvas} />
+        <StageOver state={state} canvas={canvas} banner={false} below={below} />
         <CaptionsView state={state} canvas={canvas} screen="stage" />
       </>
     );
@@ -142,8 +156,8 @@ export function StageScreen({
           {...(clockStyle ? { clockStyle } : {})}
         />
       </Placed>
-      <StageEndsIn state={state} canvas={canvas} />
-      <StageOver state={state} canvas={canvas} banner={stageBanner(layout)} />
+      <StageEndsIn left={endsLeft} canvas={canvas} />
+      <StageOver state={state} canvas={canvas} banner={stageBanner(layout)} below={below} />
       <CaptionsView state={state} canvas={canvas} screen="stage" />
     </>
   );
