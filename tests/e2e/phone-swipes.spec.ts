@@ -444,9 +444,30 @@ for (const engine of ['chromium', 'webkit'] as const satisfies readonly Engine[]
       const m = await middle(p);
       const reach = Math.round(m.width * 0.4);
 
+      // The pill that says so, on the picture's middle the moment it shows (alpha.27, ui-phones12: it sat half its height
+      // low). Measured as it comes: it goes again after 450 ms.
+      await p.evaluate(() => {
+        const at = globalThis as { swipedOff?: number };
+        const seen = new MutationObserver(() => {
+          const pill = document.querySelector('[data-testid="remote-swiped"]');
+          const live = document.querySelector('[data-testid="remote-live"]');
+          if (!pill || !live) return;
+          seen.disconnect();
+          const a = pill.getBoundingClientRect();
+          const b = live.getBoundingClientRect();
+          at.swipedOff = (a.top + a.bottom) / 2 - (b.top + b.bottom) / 2;
+        });
+        seen.observe(document.body, { childList: true, subtree: true });
+      });
       // The finger moving left: Next.
       await fingers(p, engine, [{ x: m.x + reach / 2, y: m.y }], [-reach], [0]);
       await expect.poll(() => slideNow(win)).toBe(2);
+      const pillOff = await p.evaluate(() => (globalThis as { swipedOff?: number }).swipedOff ?? null);
+      expect(pillOff, 'the swipe’s pill was measured as it showed').not.toBeNull();
+      expect(
+        Math.abs(pillOff ?? 0),
+        'the swipe’s pill, off the live picture’s middle (px)',
+      ).toBeLessThanOrEqual(1);
       // Moving right: Back.
       await fingers(p, engine, [{ x: m.x - reach / 2, y: m.y }], [reach], [0]);
       await expect.poll(() => slideNow(win)).toBe(1);
