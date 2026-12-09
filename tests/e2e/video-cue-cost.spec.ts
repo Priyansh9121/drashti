@@ -373,7 +373,7 @@ test('S5 drawing and sound cost: actual 1080p cues and two-decoder crossfades wh
     // under the app's Normal decoders, it read each answer 1-10 s late (rc6 48194268409: a playItem the engine answered
     // in 20 ms came back to the test 9.8 s later). The app, all it starts and the receiver just started stay as they are.
     if (process.platform === 'win32' && previousAffinity !== null) {
-      // Imported here so S5 stays at :293 (the release manifest's line).
+      // Imported here so S5 stays at :301 (the release manifest's line).
       const { harnessAffinity } = await import('../../src/main/testing/harness-affinity');
       const own = harnessAffinity(previousAffinity, '3');
       const me = String(process.pid);
