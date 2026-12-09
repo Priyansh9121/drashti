@@ -132,7 +132,11 @@ function GuidesWindow() {
       </div>
       <div className="flex min-h-0 flex-1">
         {query === '' && sections.length > 0 && (
-          <nav aria-label="Sections" className="w-56 shrink-0 overflow-y-auto border-r border-line px-3 pb-3">
+          // 4 px above the first section: its focus ring whole, where the scroller cut its top (alpha.27, ui-dialogs11).
+          <nav
+            aria-label="Sections"
+            className="w-56 shrink-0 overflow-y-auto border-r border-line px-3 pt-1 pb-3"
+          >
             <ul className="space-y-0.5 text-sm">
               {sections.map((h) => (
                 <li key={h.pid}>

@@ -190,7 +190,11 @@ function ManualWindow({ allowExport }: { allowExport: boolean }) {
         )}
       </div>
       <div className="flex min-h-0 flex-1">
-        <nav aria-label="Chapters" className="w-56 shrink-0 overflow-y-auto border-r border-line px-3 pb-3">
+        {/* 4 px above the first chapter: its focus ring whole, where the scroller cut its top (alpha.27, ui-dialogs11). */}
+        <nav
+          aria-label="Chapters"
+          className="w-56 shrink-0 overflow-y-auto border-r border-line px-3 pt-1 pb-3"
+        >
           <ul className="space-y-0.5 text-sm">
             {MANUAL_CHAPTERS.map((c) => (
               <li key={c.id}>
