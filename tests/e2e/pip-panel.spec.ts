@@ -1142,3 +1142,70 @@ test('one width whether LIVE stands or the whole column scrolls, so the column n
   await expect.poll(() => pipNow(win)).toBeNull();
   await app.close();
 });
+
+test('where LIVE first stands in a short window with the panel open, its first part is seen whole in the drawer, the line under Show too', async () => {
+  // In a short window LIVE stands only while the panel's first part fits the rail's drawer, judged by the part's own
+  // height (live-stand.ts wholeNeeds). At the lowest such window height it has a pixel or two to spare there. A scroll
+  // margin on it (scroll-mt-2, 8 px, until pipux10's fix) made the scrollIntoView that brings it into sight (PipPanel.tsx)
+  // cut its line under Show: CI's Windows at 1280 × 720, 5 px, runs 48214209560 and 48216644383. That height is found by
+  // halving, so this holds wherever the fonts and scrollbars put it.
+  test.setTimeout(180_000);
+  const { app } = await launchApp(CAMERA);
+  const win = await operatorPage(app);
+  await operatorReady(win);
+  await wordsUp(win);
+  await addCamera(win);
+  const p = parts(win);
+  const live = win.getByTestId('live-column');
+  const width = 1280;
+  await sizeOperatorWindow(app, win, { width, height: 740 });
+  await closePanel(win);
+  await openFromStrip(win);
+  // The hint put away, as after a first box: the first part as it is seen from then on.
+  if ((await p.hint.count()) > 0) await p.gotIt.click();
+  await expect(p.hint).toHaveCount(0);
+
+  /** LIVE's verdict at `height`, once settled: the same twice, 300 ms apart. */
+  const standsAt = async (height: number): Promise<boolean> => {
+    await sizeOperatorWindow(app, win, { width, height });
+    let was: string | null = '';
+    await expect
+      .poll(
+        async () => {
+          const now = await live.getAttribute('data-still');
+          const same = now === was;
+          was = now;
+          return same;
+        },
+        { intervals: [300], message: `${String(width)} × ${String(height)}: LIVE's verdict settles` },
+      )
+      .toBe(true);
+    return was === 'true';
+  };
+  let [low, high] = [645, 740];
+  expect(await standsAt(high), `${String(width)} × ${String(high)}: LIVE stands, the panel open`).toBe(true);
+  expect(await standsAt(low), `${String(width)} × ${String(low)}: the whole column scrolls`).toBe(false);
+  while (high - low > 1) {
+    const mid = Math.floor((low + high) / 2);
+    if (await standsAt(mid)) high = mid;
+    else low = mid;
+  }
+
+  const at = `${String(width)} × ${String(high)}, where LIVE first stands`;
+  await sizeOperatorWindow(app, win, { width, height: high });
+  await closePanel(win);
+  await openFromStrip(win);
+  await expect(live, `${at}: LIVE stands with the panel open`).toHaveAttribute('data-still', 'true');
+  // Only just fitting the drawer, as where CI's line was cut: less than the old margin to spare.
+  const spare = await win.evaluate(() => {
+    const part = document.querySelector<HTMLElement>('[data-testid="pip-panel"] [data-live-whole]');
+    const drawer = document.querySelector<HTMLElement>('[data-testid="tool-drawer-scroll"]');
+    return part && drawer ? drawer.clientHeight - part.offsetHeight : -1;
+  });
+  expect(spare, `${at}: the first part fits the drawer`).toBeGreaterThanOrEqual(0);
+  expect(spare, `${at}: with less than 8 px to spare`).toBeLessThan(8);
+  await seenWhole(p.tiles, `${at}: the tiles`);
+  await seenWhole(p.show, `${at}: Show on the screens`);
+  await seenWhole(p.status, `${at}: the line under it`);
+  await app.close();
+});
