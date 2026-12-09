@@ -72,7 +72,8 @@ describe("the live zoom's buttons on Oops's line", () => {
     expect(zoom.match(/<IconButton\b[^>]*?size="xs"/gu)?.length).toBe(4);
     expect(zoom).not.toMatch(/size="sm"/u);
     expect(zoom).toMatch(/data-testid="live-zoom-level"/u);
-    expect(zoom).toMatch(/@max-\[18rem\]\/oops:hidden/u);
+    // 18.75rem since Oops centred its words (alpha.27, ui-live11): Oops 106 px, the ?, Keep this zoom and the level.
+    expect(zoom).toMatch(/@max-\[18\.75rem\]\/oops:hidden/u);
     const icon = renderToStaticMarkup(
       createElement(IconButton, { icon: ZoomIn, label: 'Zoom in', size: 'xs' }),
     );
