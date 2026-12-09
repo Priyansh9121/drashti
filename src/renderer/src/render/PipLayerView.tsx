@@ -1,6 +1,6 @@
 import type { CSSProperties, ReactNode, RefObject } from 'react';
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { flushSync } from 'react-dom';
+import { createPortal, flushSync } from 'react-dom';
 import type { PipLayer, PipSource, VideoClips, VideoSeeks } from '../../../shared/engine/state';
 import type { Movement } from '../../../shared/looks';
 import type { MediaElement } from '../../../shared/model';
@@ -16,6 +16,7 @@ import {
   pipMainOpacity,
   type PipPicture,
   pipPlaces,
+  pipPlayerHome,
   pipPose,
   pipRect,
   type PipRun,
@@ -146,8 +147,11 @@ export function PipBox({
    */
   onRun: () => void;
   canvas: Size;
-  /** One of the screen's pictures (the background, the box's own, the slide), drawn at the box's size. */
-  draw: (picture: PipPicture, size: Size) => ReactNode;
+  /**
+   * One of the screen's pictures (the background, the box's own, the slide), drawn at the box's size: seen now
+   * (`shown`), or ready unseen for after a swap's middle.
+   */
+  draw: (picture: PipPicture, size: Size, shown: boolean) => ReactNode;
 }) {
   const ref = useRef<HTMLDivElement>(null);
   const { width, height } = canvas;
@@ -245,7 +249,7 @@ export function PipBox({
             data-pip-ready={slot.shown ? undefined : ''}
             style={{ ...FULL, visibility: slot.shown ? undefined : 'hidden' }}
           >
-            {draw(slot.picture, size)}
+            {draw(slot.picture, size, slot.shown)}
           </div>
         ))}
       </div>
@@ -324,6 +328,181 @@ export function usePipMainDissolve(
       if (samePipRun(pipRunLater(dissolving, now, { width, height }), dissolving)) paint(now);
     });
   }, [dissolving, paint, width, height, holder]);
+}
+
+/*
+ * One player for the box's video on each screen (pip10, alpha.27, A wave; render/pip.ts pipOnePlayer). A Swap drew
+ * the box's video in the main picture's place with a new player, which found its place in the file from the keyframe
+ * before it while the swap stood still at its middle (pipHolder): a 4K with a keyframe every 5 s, 1.2 s on the dev
+ * Mac. Now one player draws it, and goes to the place that shows it, at that place's size (the box's, the screen's:
+ * a box is always 16:9, a screen not always), moved at the swap's middle so it plays on (Element.moveBefore), nothing
+ * loaded again (a new size moves the same video's box: render/SlideView.tsx SlideVideo plays on).
+ */
+
+/** A place's offer of a home to the player (PipPlayerSpot): shown now or not, its size; taken back as it goes. */
+export interface PipPlayerOffer {
+  set: (shown: boolean, size: Size) => void;
+  withdraw: () => void;
+}
+
+export interface PipPlayer {
+  /** The player's own element: the box's video drawn into it (PipPlayerView), put in the place that shows it. */
+  readonly home: HTMLDivElement;
+  /** A place for it on the page (a box's slot, the main picture's): not showing it until set. */
+  offer: (spot: HTMLElement) => PipPlayerOffer;
+  /** Where it waits out of sight while no place shows it (PipPlayerView's own); null as that goes. */
+  park: (at: HTMLElement | null) => void;
+  /** The size of the place it is in (null before its first), told to `listener` as it changes. */
+  size: () => Size | null;
+  subscribe: (listener: () => void) => () => void;
+}
+
+/** Puts `node` in `parent`, a playing video playing on (Element.moveBefore, Chromium 133) where the page can. */
+function moveInto(parent: HTMLElement, node: HTMLElement): void {
+  if (node.parentNode === parent) return;
+  const target = parent as HTMLElement & { moveBefore?: (node: Node, child: Node | null) => void };
+  if (typeof target.moveBefore === 'function' && node.isConnected && parent.isConnected) {
+    try {
+      target.moveBefore(node, null);
+      return;
+    } catch {
+      // Not movable so (another root): put the plain way below.
+    }
+  }
+  parent.append(node);
+}
+
+/** A screen's one player for the box's video: made once for its Scene, its places offered as the box draws. */
+export function pipPlayer(): PipPlayer {
+  const home = document.createElement('div');
+  home.dataset['pipPlayer'] = '';
+  Object.assign(home.style, { position: 'absolute', left: '0', top: '0' });
+  const offers: { spot: HTMLElement; shown: boolean; size: Size | null }[] = [];
+  const listeners = new Set<() => void>();
+  let parking: HTMLElement | null = null;
+  let size: Size | null = null;
+  let sizeKey = '';
+  const place = () => {
+    const offer =
+      offers[pipPlayerHome(offers.map((o) => ({ shown: o.shown, connected: o.spot.isConnected })))];
+    const into = offer?.spot ?? parking;
+    if (!into) return;
+    // Out of sight it keeps its last size: it draws nothing new for nothing.
+    const next = offer?.size ?? null;
+    const key = next ? `${String(next.width)}x${String(next.height)}` : sizeKey;
+    if (next && key !== sizeKey) {
+      size = next;
+      sizeKey = key;
+      home.style.width = `${String(next.width)}px`;
+      home.style.height = `${String(next.height)}px`;
+      for (const listener of listeners) listener();
+    }
+    moveInto(into, home);
+  };
+  return {
+    home,
+    offer: (spot) => {
+      const o: { spot: HTMLElement; shown: boolean; size: Size | null } = { spot, shown: false, size: null };
+      offers.push(o);
+      return {
+        set: (shown, next) => {
+          const same = o.size?.width === next.width && o.size.height === next.height;
+          if (o.shown === shown && same) return;
+          o.shown = shown;
+          if (!same) o.size = { width: next.width, height: next.height };
+          place();
+        },
+        withdraw: () => {
+          const i = offers.indexOf(o);
+          if (i >= 0) offers.splice(i, 1);
+          // Out of a place going from the page before it goes (React takes the place off after this), never with it.
+          if (home.parentNode === spot) place();
+        },
+      };
+    },
+    park: (at) => {
+      parking = at;
+      if (at) place();
+      else home.remove();
+    },
+    size: () => size,
+    subscribe: (listener) => {
+      listeners.add(listener);
+      return () => {
+        listeners.delete(listener);
+      };
+    },
+  };
+}
+
+/**
+ * The player for the box up (or going out): its video drawn into the player's own element, wherever that is put (a
+ * portal), at the size of the place it is in (the screen's until it has one), and the place it waits out of sight.
+ * Keyed by its box (render/pip.ts pipPlayerKey): a file put up anew is a new player.
+ */
+export function PipPlayerView({
+  player,
+  layer,
+  canvas,
+}: {
+  player: PipPlayer;
+  layer: PipLayer;
+  canvas: Size;
+}) {
+  const park = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    player.park(park.current);
+    return () => {
+      player.park(null);
+    };
+  }, [player]);
+  // The size of the place it is in, followed in layout effects so the frame that shows it in a new place is drawn at
+  // that place's size (a store hook would learn of its first place only after that frame).
+  const [placed, setPlaced] = useState(player.size);
+  useLayoutEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- its first place was given after this drawing began
+    setPlaced(player.size());
+    return player.subscribe(() => {
+      setPlaced(player.size());
+    });
+  }, [player]);
+  const size = placed ?? canvas;
+  return (
+    <>
+      <div ref={park} data-pip-player-park="" style={{ ...FULL, visibility: 'hidden' }} />
+      {createPortal(
+        <PipSourcePicture
+          source={layer.source}
+          shownAt={layer.shownAt}
+          clips={layer.clips}
+          seeks={layer.seeks}
+          size={size}
+        />,
+        player.home,
+      )}
+    </>
+  );
+}
+
+/** A place for the one player (a box's slot, the main picture's): it goes there while the place shows it (`shown`). */
+export function PipPlayerSpot({ player, shown, size }: { player: PipPlayer; shown: boolean; size: Size }) {
+  const ref = useRef<HTMLDivElement>(null);
+  const offer = useRef<PipPlayerOffer | null>(null);
+  useLayoutEffect(() => {
+    const spot = ref.current;
+    if (!spot) return;
+    const o = player.offer(spot);
+    offer.current = o;
+    return () => {
+      offer.current = null;
+      o.withdraw();
+    };
+  }, [player]);
+  const { width, height } = size;
+  useLayoutEffect(() => {
+    offer.current?.set(shown, { width, height });
+  }, [shown, width, height, player]);
+  return <div ref={ref} data-pip-player-spot="" style={FULL} />;
 }
 
 /**
