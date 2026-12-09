@@ -323,7 +323,9 @@ test('Set Up Screens keeps one height from step to step: its Back and its Start,
           .toBeLessThanOrEqual(0.5);
         const got = await measure();
         expect(off(got.footer, ref.footer), `its footer, ${where}`).toBeLessThanOrEqual(0.5);
-        expect(off(got.last, ref.last), `its Start, Done, Next or Finish, ${where}`).toBeLessThanOrEqual(0.5);
+        // Its last button (Start, Done, Next, Finish: their words' widths differ) on one line, ending at one place.
+        const last = got.last && ref.last ? { ...got.last, left: ref.last.left } : null;
+        expect(off(last, ref.last), `its Start, Done, Next or Finish, ${where}`).toBeLessThanOrEqual(0.5);
         if (i > 0) {
           back ??= got.back;
           expect(off(got.back, back), `its Back, ${where}`).toBeLessThanOrEqual(0.5);
