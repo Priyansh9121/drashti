@@ -8,8 +8,9 @@ import { EASE, seg } from './easing';
  * comes in, in a quarter of a second, where before it jumped there while the band faded in. Timed by the engine's clock
  * from when the band went up (its first message's time up), so every screen, a key and fill pair and the stream draw
  * the same frame. Only a transform moves (it is laid out at its place from the start: nothing else moves for it). It
- * goes down at once when the band goes, as the band goes at once. None with reduced motion, under Black-out or the
- * Logo, for one that went up after the band (it comes in at its place), or for a band put back after a restart.
+ * goes down at once when the band goes, as the band goes at once. None under Black-out or the Logo, for one that went
+ * up after the band (it comes in at its place), or for a band put back after a restart. Reduced motion on the show
+ * computer never touches it: the audience screens' motion is the show's own (docs/design.md, section 40).
  */
 
 export const LIFT_GLIDE_MS = 250;
@@ -20,12 +21,6 @@ export interface LiftGlide {
   start: number;
 }
 
-/** Whether this window's computer asks for reduced motion. */
-export const reducedMotion = (): boolean =>
-  (globalThis as { matchMedia?: (query: string) => { matches: boolean } }).matchMedia?.(
-    '(prefers-reduced-motion: reduce)',
-  ).matches === true;
-
 /**
  * The move a lower third makes, if any: `own` its own distance from the bottom, `bottom` where it is laid out (clear of
  * the band), `bandSince` when the band went up (left out: none up, or put back with no time), `shownAt` when it went up.
@@ -35,9 +30,8 @@ export function liftGlideFor(o: {
   bottom: number;
   bandSince: number | undefined;
   shownAt: number;
-  reduced: boolean;
 }): LiftGlide | null {
-  if (o.reduced || o.bandSince === undefined || o.bottom <= o.own || o.shownAt >= o.bandSince) return null;
+  if (o.bandSince === undefined || o.bottom <= o.own || o.shownAt >= o.bandSince) return null;
   return { distance: o.bottom - o.own, start: o.bandSince };
 }
 
