@@ -20,7 +20,11 @@ import { watchStart } from './no-picture';
  * had presented any frame of the red, and the stream had one pure black frame between them. Now the timer lets a video
  * that holds still go only once a frame of its load has been presented (watchFirstFrame, watched from its file's
  * setting, so a frame presented before the wait began counts too); until then it waits for that frame like one that
- * plays, the no-first-frame watch still its end.
+ * plays, the no-first-frame watch still its end. On a page that draws, a video held still goes 300 ms on as before. On
+ * a page that draws nothing (hidden, minimised, covered: Chromium calls no frame callback there), one with no frame of
+ * its load presented now waits as one that plays does, until the page draws again (it goes then) or the watch's end;
+ * it went at 300 ms before, unseen either way. A later seek of a load that has presented a frame is let go 300 ms on
+ * as before, its new frame perhaps not presented yet: the frame before it shows meanwhile, never black.
  */
 
 /** How long a video that holds still, drawn over the picture before, is waited on before it is taken as ready. */
