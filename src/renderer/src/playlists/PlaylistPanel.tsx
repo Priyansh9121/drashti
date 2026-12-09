@@ -39,7 +39,7 @@ import { importWithDialog } from '../library/import-store';
 import { useWhatIsThis } from '../help/WhatIsThis';
 import { plural } from '../ui/text';
 import { BoxOverlay, boxChoice, ChosenBar, isSelectAll, rowsTouching, useBoxSelect } from '../ui/select-many';
-import { SteadyRoom, useSteadyRoom } from '../library/steady-room';
+import { SteadyRoom, useSteadyRoom } from '../ui/steady-room';
 import { droppedPaths, hasFiles } from './drag';
 import { libraryRowsDropped, libraryRowsOver } from './DropNewDialog';
 import { startRepeat, stopRepeat } from './repeat-actions';
@@ -181,7 +181,7 @@ function PlaylistTree({ platform, simple }: { platform: string; simple: boolean 
   // Lively (Session 40): the chosen row's highlight glides from the row chosen before.
   const listRef = useRef<HTMLUListElement>(null);
   const boxBase = useRef<string[]>([]);
-  // The chosen bar's room held while a box is dragged, so the list never moves under it (library/steady-room.tsx).
+  // The chosen bar's room held while a box is dragged, so the list never moves under it (ui/steady-room.tsx).
   const [barRoom, barHeight, holdBar] = useSteadyRoom();
   const box = useBoxSelect({
     list: listRef,

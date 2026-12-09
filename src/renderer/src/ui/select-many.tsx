@@ -223,6 +223,14 @@ export function isSelectAll(e: KeyboardEvent, platform: string): boolean {
 }
 
 /**
+ * Whether ChosenBar draws its bar for this many chosen: from two. ChosenBar's own rule, shared with a SteadyRoom told
+ * whether the bar is shown (ui/steady-room.tsx), so the two never drift apart (alpha.28, review12's §8av nit).
+ */
+export function chosenBarShown(count: number): boolean {
+  return count > 1;
+}
+
+/**
  * Over a list with more than one chosen: how many, Delete for them all (one Undo) and Clear. Its status line
  * says the count to a screen reader as it changes.
  */
@@ -239,13 +247,14 @@ export function ChosenBar({
   onClear: () => void;
   deleteLabel?: string;
 }) {
-  const said = count > 1 ? `${String(count)} ${noun} chosen` : '';
+  const shown = chosenBarShown(count);
+  const said = shown ? `${String(count)} ${noun} chosen` : '';
   return (
     <>
       <p role="status" className="sr-only" data-testid="chosen-said">
         {said}
       </p>
-      {count > 1 && (
+      {shown && (
         <div data-testid="chosen-bar" className="flex shrink-0 items-center gap-1.5 px-3 py-1 text-xs">
           <span className="min-w-0 flex-1 truncate font-medium">{said}</span>
           <Button size="sm" variant="danger" icon={Trash2} data-testid="chosen-delete" onClick={onDelete}>

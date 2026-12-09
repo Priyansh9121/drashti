@@ -8,8 +8,16 @@ import { cx } from '../ui/cx';
 import { Captions, Palette, Pencil, Plus } from '../ui/icons';
 import { rowClass } from '../ui/ListRow';
 import { LIVE_SECTION, Panel } from '../ui/Panel';
-import { BoxOverlay, boxChoice, ChosenBar, isSelectAll, rowsTouching, useBoxSelect } from '../ui/select-many';
-import { SteadyRoom, useSteadyRoom } from '../library/steady-room';
+import {
+  BoxOverlay,
+  boxChoice,
+  ChosenBar,
+  chosenBarShown,
+  isSelectAll,
+  rowsTouching,
+  useBoxSelect,
+} from '../ui/select-many';
+import { SteadyRoom, useSteadyRoom } from '../ui/steady-room';
 import { TrashButton } from '../ui/TrashButton';
 import { Truncate } from '../ui/Truncate';
 import { useOperateOnly } from '../simple/simple-features-store';
@@ -40,7 +48,7 @@ export function LowerThirdsPanel({ platform }: { platform: string }) {
   }, []);
   const listRef = useRef<HTMLUListElement>(null);
   const boxBase = useRef<string[]>([]);
-  // The chosen bar's room held while a box is dragged, so the list never moves under it (library/steady-room.tsx).
+  // The chosen bar's room held while a box is dragged, so the list never moves under it (ui/steady-room.tsx).
   const [barRoom, barHeight, holdBar] = useSteadyRoom();
   const box = useBoxSelect({
     list: listRef,
@@ -113,7 +121,7 @@ export function LowerThirdsPanel({ platform }: { platform: string }) {
               roomRef={barRoom}
               height={barHeight}
               held={box.box !== null}
-              shown={marked.length > 1}
+              shown={chosenBarShown(marked.length)}
             >
               <ChosenBar
                 count={marked.length}

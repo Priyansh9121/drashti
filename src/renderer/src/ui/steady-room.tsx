@@ -1,8 +1,9 @@
 import { useRef, useState, type ReactNode, type RefObject } from 'react';
 
 /**
- * The room a library list's chosen bar (ui/select-many's ChosenBar) takes above the list, kept as it was while a box
- * is being dragged (alpha.27, ui-centre11, for the lead). The bar showing or going as the box grew moved the list
+ * The room a list's chosen bar (select-many's ChosenBar) takes above the list, kept as it was while a box is being
+ * dragged (alpha.27, ui-centre11, for the lead: first the library's two lists, then the playlists, an open playlist's
+ * items, Audio's playlists and sounds, and the Lower Thirds; ui's since alpha.28, beside ChosenBar). The bar showing or going as the box grew moved the list
  * under the held pointer by its height, and the box, which goes by where the pointer is in the list, went back off
  * the row it had just reached: that row came and went while the box was held. Now, while the box is held, the room
  * stays as it was when the box began (the bar in it or not), and what is chosen is still said to a screen reader;
@@ -34,9 +35,9 @@ export function SteadyRoom({
   /** A box is being dragged in the list. */
   held: boolean;
   /**
-   * Given only where the column spaces its children with margins (space-y): whether the bar is shown. While it is,
-   * the room is the column's child in the bar's place, so it takes the margin the bar took (alpha.27, steady2: Audio's
-   * playlists and the Lower Thirds).
+   * Given only where the column spaces its children with margins (space-y): whether the bar is shown, by ChosenBar's
+   * own rule (`chosenBarShown(count)`, never a copy of it). While it is, the room is the column's child in the bar's
+   * place, so it takes the margin the bar took (alpha.27, steady2: Audio's playlists and the Lower Thirds).
    */
   shown?: boolean;
   children: ReactNode;

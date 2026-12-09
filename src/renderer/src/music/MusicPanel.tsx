@@ -56,8 +56,16 @@ import {
   useMusic,
 } from './music-store';
 import { isRemoveKey } from '../playlists/playlist-shared';
-import { BoxOverlay, boxChoice, ChosenBar, isSelectAll, rowsTouching, useBoxSelect } from '../ui/select-many';
-import { SteadyRoom, useSteadyRoom } from '../library/steady-room';
+import {
+  BoxOverlay,
+  boxChoice,
+  ChosenBar,
+  chosenBarShown,
+  isSelectAll,
+  rowsTouching,
+  useBoxSelect,
+} from '../ui/select-many';
+import { SteadyRoom, useSteadyRoom } from '../ui/steady-room';
 import { createAudioPlaylist, dropSounds, importSounds, takesSounds } from './audio-actions';
 import { TrackDelete } from './TrackDelete';
 import { trackRowClass } from './track-row';
@@ -383,7 +391,7 @@ function AudioPlaylists({
   const marked = useMusic((s) => s.markedLists);
   const listRef = useRef<HTMLUListElement>(null);
   const boxBase = useRef<string[]>([]);
-  // The chosen bar's room held while a box is dragged, so the list never moves under it (library/steady-room.tsx).
+  // The chosen bar's room held while a box is dragged, so the list never moves under it (ui/steady-room.tsx).
   const [barRoom, barHeight, holdBar] = useSteadyRoom();
   const box = useBoxSelect({
     list: listRef,
@@ -405,7 +413,12 @@ function AudioPlaylists({
   const deleting = (id: string) => (many && marked.includes(id) ? marked : [id]);
   return (
     <>
-      <SteadyRoom roomRef={barRoom} height={barHeight} held={box.box !== null} shown={marked.length > 1}>
+      <SteadyRoom
+        roomRef={barRoom}
+        height={barHeight}
+        held={box.box !== null}
+        shown={chosenBarShown(marked.length)}
+      >
         <ChosenBar
           count={marked.length}
           noun="audio playlists"
@@ -617,7 +630,7 @@ function Tracks({
   const marked = all.filter((id) => ids.includes(id));
   const many = marked.length > 1;
   const boxBase = useRef<string[]>([]);
-  // The chosen bar's room held while a box is dragged, so the list never moves under it (library/steady-room.tsx).
+  // The chosen bar's room held while a box is dragged, so the list never moves under it (ui/steady-room.tsx).
   const [barRoom, barHeight, holdBar] = useSteadyRoom();
   const box = useBoxSelect({
     list: listRef,

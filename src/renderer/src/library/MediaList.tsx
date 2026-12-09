@@ -40,7 +40,7 @@ import {
 } from '../ui/select-many';
 import { clickMedia, loadMedia, setDropOnly, shownMedia, useMedia } from './library-store';
 import { mediaView } from './list-views';
-import { SteadyRoom, useSteadyRoom } from './steady-room';
+import { SteadyRoom, useSteadyRoom } from '../ui/steady-room';
 import { VideoInputsSection } from '../video-inputs/VideoInputsSection';
 import { dayWords } from '../../../shared/play-history';
 
@@ -348,7 +348,7 @@ function MediaFiles({ platform }: { platform: string }) {
   const markedSet = new Set(marked);
   // Many chosen at once (Session 44): a box dragged from an empty place (rows by their places), Cmd-A.
   const boxBase = useRef<string[]>([]);
-  // The chosen bar's room held while a box is dragged, so the list never moves under it (steady-room.tsx).
+  // The chosen bar's room held while a box is dragged, so the list never moves under it (ui/steady-room.tsx).
   const [barRoom, barHeight, holdBar] = useSteadyRoom();
   const box = useBoxSelect({
     list: listRef,

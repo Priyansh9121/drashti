@@ -48,7 +48,7 @@ import {
   useBoxSelect,
 } from '../ui/select-many';
 import { useWhatIsThis } from '../help/WhatIsThis';
-import { SteadyRoom, useSteadyRoom } from '../library/steady-room';
+import { SteadyRoom, useSteadyRoom } from '../ui/steady-room';
 
 /** Rows in the list: a presentation, or a heading where a library starts. Fixed heights, so only rows in view are drawn. */
 type Row = { kind: 'heading'; library: string } | { kind: 'item'; p: PresentationSummary; index: number };
@@ -288,7 +288,7 @@ export function PresentationList({ platform }: { platform: string }) {
   // Many chosen at once (Session 44): a box dragged from an empty place in the list (rows drawn or not, by
   // their places), Cmd-A, and Shift and Cmd clicks as before.
   const boxBase = useRef<string[]>([]);
-  // The chosen bar's room held while a box is dragged, so the list never moves under it (library/steady-room.tsx).
+  // The chosen bar's room held while a box is dragged, so the list never moves under it (ui/steady-room.tsx).
   const [barRoom, barHeight, holdBar] = useSteadyRoom();
   const box = useBoxSelect({
     list: listRef,
