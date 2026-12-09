@@ -21,6 +21,11 @@ import { CI_WINDOW, sizeOperatorWindow } from './window-size';
  * its count, each is inside the column and its row and takes the pointer, and the row never changes size as it is
  * chosen or hovered (that would cancel a drag). In a wide column every row is as it was: one 32 px line, its name and
  * its buttons centred on it. Placeholder names only.
+ *
+ * Since alpha.27 (the owner's 9 Dec 2026 answer, "Yes, show only ⋯"; ui-centre11 found every name cut to two or three
+ * letters at 1024 × 645): a row not chosen shows only the mouse's ⋯ under the pointer (and a Repeat Slides row its
+ * Start), and keeps only ⋯'s room at its end; Rename and Delete are the chosen row's, and in the ⋯ menu. So each row is
+ * also seen not chosen and under the pointer, its controls just those.
  */
 
 const OWNERS_WINDOW = { width: 1410, height: 900 } as const;
@@ -225,6 +230,15 @@ async function everyRow(win: Page, ids: Ids, where: string, pro: boolean): Promi
     );
     check(idle, where, kind, 'idle');
     widths[`${kind.key} (scrollbar ${String(idle.scrollbar)})`] = Math.round(idle.name.width);
+    // Not chosen, under the pointer: ⋯ alone (and a Repeat Slides row's Start), Rename and Delete not (the owner's
+    // 9 Dec answer, "Yes, show only ⋯").
+    await name.hover();
+    const idleHovered = await seen(win, id);
+    check(idleHovered, where, kind, 'not chosen, under the pointer');
+    expect(
+      idleHovered.controls.map((c) => c.label.split(' ')[0]),
+      `${where}, ${kind.what}, not chosen, under the pointer: only ⋯${kind.start ? ' and Start' : ''} shown`,
+    ).toEqual(kind.start ? ['Start', 'More'] : ['More']);
     // Chosen with the pointer on its visible name (repeat-slides.spec.ts:171's own step), then the pointer away.
     await name.click();
     await expect(row).toHaveAttribute('aria-current', 'true');
@@ -247,7 +261,7 @@ async function everyRow(win: Page, ids: Ids, where: string, pro: boolean): Promi
       `${where}, ${kind.what}, under the pointer: ⋯ shown`,
     ).toBe(true);
     // The same size, idle, chosen and hovered.
-    for (const other of [chosen, hovered]) {
+    for (const other of [idleHovered, chosen, hovered]) {
       expect(other.row.height, `${where}, ${kind.what}: the row keeps its height`).toBeCloseTo(
         idle.row.height,
         1,

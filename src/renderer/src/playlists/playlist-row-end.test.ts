@@ -2,7 +2,7 @@ import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { PlaylistNode } from '../../../shared/playlists';
-import { PlaylistPanel, ROW_END_ROOM } from './PlaylistPanel';
+import { MORE_ROOM, PlaylistPanel, ROW_END_ROOM } from './PlaylistPanel';
 import { usePlaylists } from './playlist-store';
 import type * as PlaylistStore from './playlist-store';
 
@@ -154,8 +154,10 @@ describe('a Repeat Slides row’s end room (a25 narrow Repeat name)', () => {
       expect(classesOf(opening), id).toEqual(
         expect.arrayContaining(['flex', 'min-h-8', 'min-w-0', 'items-center', 'gap-1.5', 'py-1']),
       );
-      // Rename's, Delete's and ⋯'s room at its end, exactly (alpha.27, the lead's D2).
-      expect(classesOf(opening), id).toContain(ROW_END_ROOM);
+      // The chosen row keeps Rename's, Delete's and ⋯'s room; one not chosen only ⋯'s (the owner's 9 Dec answer).
+      const chosen = id === ordinary.id;
+      expect(classesOf(opening), id).toContain(chosen ? ROW_END_ROOM : MORE_ROOM);
+      expect(classesOf(opening), id).not.toContain(chosen ? MORE_ROOM : ROW_END_ROOM);
       expect(classesOf(opening), id).not.toContain('flex-wrap');
       const name = /<span\b[^>]*data-testid="playlist-node-name"[^>]*>/u.exec(row)?.[0] ?? '';
       expect(classesOf(name), id).toEqual(expect.arrayContaining(['min-w-0', 'truncate', 'flex-1']));
@@ -165,6 +167,39 @@ describe('a Repeat Slides row’s end room (a25 narrow Repeat name)', () => {
       // Rename, Delete and the mouse's ⋯.
       expect(places, id).toHaveLength(3);
       for (const place of places) expect(place.split(' '), `${id}: ${place}`).not.toContain('bottom-0.5');
+    }
+  });
+
+  it('shows Rename and Delete on the chosen row only, never under the mouse on another, and keeps a row not chosen to ⋯’s room (alpha.27, the owner’s 9 Dec answer, “Yes, show only ⋯”)', () => {
+    // ⋯ from 0.25rem, a small IconButton (28 px): 2rem, pr-8.
+    expect(MORE_ROOM).toBe('pr-8');
+    const html = markup();
+    for (const { id } of [ordinary, repeat, folder, inFolder]) {
+      const item = itemOf(html, id);
+      const chosen = id === ordinary.id;
+      for (const which of ['row-rename', 'row-delete']) {
+        const button = new RegExp(`<button\\b[^>]*data-testid="${which}"[^>]*>`, 'u').exec(item)?.[0] ?? '';
+        expect(button, `${id}: ${which}`).not.toBe('');
+        const classes = classesOf(button);
+        expect(classes, `${id}: ${which}`).toContain(chosen ? 'visible' : 'invisible');
+        expect(classes, `${id}: ${which} never under the mouse alone`).not.toContain('group-hover:visible');
+        // Its room takes no pointer where it never shows: a name run under it is the row's to choose.
+        const room = new RegExp(
+          `<span class="([^"]*)">(?:<span\\b[^>]*>)?<button\\b[^>]*data-testid="${which}"`,
+          'u',
+        ).exec(item)?.[1];
+        expect(room, `${id}: ${which}'s room`).toBeDefined();
+        if (chosen)
+          expect(classesOf(`class="${room ?? ''}"`), `${id}: ${which}'s room`).not.toContain(
+            'pointer-events-none',
+          );
+        else
+          expect(classesOf(`class="${room ?? ''}"`), `${id}: ${which}'s room takes no pointer`).toContain(
+            'pointer-events-none',
+          );
+      }
+      // The mouse's ⋯ still shows under the mouse on every row.
+      expect(item, `${id}: ⋯`).toMatch(/opacity-0 group-hover:opacity-100/u);
     }
   });
 });

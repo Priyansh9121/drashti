@@ -8,7 +8,9 @@ import { Pencil, Trash2 } from './icons';
  * They show on the chosen row (where they are Tab stops, so the keyboard
  * reaches them) and on the row under the mouse, and always keep their room,
  * so a row never changes size as it is chosen or hovered (a row that changes
- * under the pointer cancels a drag: drag.ts).
+ * under the pointer cancels a drag: drag.ts). A list can keep them to its
+ * chosen row (`underMouse` false: the playlists' since alpha.27, the owner's
+ * 9 Dec answer, "Yes, show only ⋯", where a row not chosen shows its ⋯ alone).
  *
  * The row needs Tailwind's `group` class for the hover.
  */
@@ -20,6 +22,7 @@ export function RowAction({
   className,
   testId,
   danger = false,
+  underMouse = true,
 }: {
   icon: Icon;
   label: string;
@@ -30,10 +33,14 @@ export function RowAction({
   testId: string;
   /** It deletes: red under the mouse. */
   danger?: boolean;
+  /** Shown on a row not chosen while the mouse is over it too (the default); false: on the chosen row only. */
+  underMouse?: boolean;
 }) {
   return (
-    // The place goes on a span of its own: IconButton's tooltip wraps the button in one that is in the flow.
-    <span className={cx('flex shrink-0', className)}>
+    // The place goes on a span of its own: IconButton's tooltip wraps the button in one that is in the flow. Kept to
+    // the chosen row, a row not chosen never shows it, so its room takes no pointer either: there the row's name may
+    // run under it (the playlists' since alpha.27), and the pointer on the name is the row's, to choose it.
+    <span className={cx('flex shrink-0', !chosen && !underMouse && 'pointer-events-none', className)}>
       <IconButton
         icon={icon}
         label={label}
@@ -44,7 +51,7 @@ export function RowAction({
         className={cx(
           'text-muted focus-visible:visible',
           danger ? 'hover:text-danger-fg' : 'hover:text-fg',
-          chosen ? 'visible' : 'invisible group-hover:visible',
+          chosen ? 'visible' : underMouse ? 'invisible group-hover:visible' : 'invisible',
         )}
         onClick={(e) => {
           // The row's own click (choose, open) must not run too.
@@ -65,12 +72,15 @@ export function RowDelete({
   chosen,
   onDelete,
   className,
+  underMouse = true,
 }: {
   /** "Delete “Sunday Sabha”", or "Remove “…” from the playlist". */
   label: string;
   chosen: boolean;
   onDelete: () => void;
   className?: string;
+  /** As RowAction's. */
+  underMouse?: boolean;
 }) {
   return (
     <RowAction
@@ -81,6 +91,7 @@ export function RowDelete({
       className={className}
       testId="row-delete"
       danger
+      underMouse={underMouse}
     />
   );
 }
@@ -91,11 +102,14 @@ export function RowRename({
   chosen,
   onRename,
   className,
+  underMouse = true,
 }: {
   label: string;
   chosen: boolean;
   onRename: () => void;
   className?: string;
+  /** As RowAction's. */
+  underMouse?: boolean;
 }) {
   return (
     <RowAction
@@ -105,6 +119,7 @@ export function RowRename({
       onPress={onRename}
       className={className}
       testId="row-rename"
+      underMouse={underMouse}
     />
   );
 }
