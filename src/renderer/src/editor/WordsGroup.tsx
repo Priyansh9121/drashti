@@ -354,10 +354,12 @@ export function WordsGroup({
   return (
     <div className={GROUP_ROW} data-testid="words-group">
       <Cluster name="Font">
+        {/* Wider from xl (alpha.27, ui-editor12: "The language’s own", what it shows first, was cut at every size, at
+            1920 × 1080 too); below xl the group has no room to spare. A long font's name may still be cut. */}
         <Select
           aria-label="Font"
           title="Font"
-          className="w-32"
+          className="w-32 xl:w-46"
           data-testid="field-font"
           disabled={none}
           value={shown.font ?? ''}
