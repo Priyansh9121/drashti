@@ -331,6 +331,33 @@ describe('the read list’s Edit, More and Add item (Pro Mode)', () => {
     );
   });
 
+  // docs10 (9 Dec): in the left column (~265 px) each row kept ~90 px for its hidden three, so its words ran to 3 or 4
+  // lines (tests/e2e/sabha-flow-edit.spec.ts pins the lines at 1280 × 900).
+  it('keeps no room on a row for its hidden buttons: they go over its end, on a backdrop, under the mouse or the keyboard', () => {
+    const pro = html(edits());
+    // The row spans its item: its words take the list's width.
+    const rows = pro.match(/<button[^>]*data-testid="flow-row"[^>]*>/gu) ?? [];
+    expect(rows).toHaveLength(3);
+    for (const row of rows) {
+      expect(row).toMatch(/class="[^"]*\bw-full\b/u);
+      expect(row).not.toMatch(/class="[^"]*\bflex-1\b/u);
+    }
+    // Each item holds its buttons' place: the three's (from 15rem) and the ⋯'s (under it).
+    const items = pro.match(/<li[^>]*data-index="\d+"[^>]*>/gu) ?? [];
+    expect(items).toHaveLength(3);
+    for (const li of items) expect(li).toMatch(/class="[^"]*\brelative\b/u);
+    const places = [
+      ...pro.matchAll(/<span[^>]*class="([^"]*@\[15rem\]\/flow-rows:(?:flex|hidden)[^"]*)"/gu),
+    ].map((m) => (m[1] ?? '').split(' '));
+    expect(places).toHaveLength(6);
+    for (const place of places) {
+      // Out of the row's flow, inside its end's border, 1 px down as before (on its first line's middle: a27-ui-flows).
+      for (const name of ['absolute', 'right-px', 'top-px']) expect(place).toContain(name);
+      // On a backdrop over the words it covers, drawn only with its buttons: under the mouse, or on the chosen row.
+      for (const name of ['bg-panel-2', 'invisible', 'group-hover:visible']) expect(place).toContain(name);
+    }
+  });
+
   it('a row’s menu: Edit…, Add item above…, Add item below… (at the row, after it) and Remove', () => {
     const calls: string[] = [];
     const menu = rowMenu(
