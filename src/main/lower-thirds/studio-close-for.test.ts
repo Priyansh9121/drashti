@@ -2,8 +2,8 @@ import { EventEmitter } from 'node:events';
 import { BrowserWindow } from 'electron';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { IPC } from '../../shared/ipc';
-import type { StudioClosing } from '../../shared/lower-thirds';
-import { LowerThirdsStudio } from './studio-window';
+import { STUDIO_CLOSED_SIMPLE, type StudioClosing } from '../../shared/lower-thirds';
+import { LowerThirdsStudio, studioLetsSimpleMode } from './studio-window';
 
 vi.mock('electron', () => ({ BrowserWindow: vi.fn() }));
 vi.mock('../windows/app-icon', () => ({ windowIcon: () => ({}) }));
@@ -149,14 +149,32 @@ describe('the Lower Thirds studio closed for practice or Simple Mode', () => {
     expect(win.destroyed).toBe(true);
   });
 
-  it('closed some other way while it asks (quitting, Simple Mode by the access): closed', async () => {
+  it('closed at once while it asks (quitting, Simple Mode by the access): none to answer for, that close says so itself', async () => {
     studio.open(null);
     studio.setDirty(true);
     const answer = watched(studio.closeFor('practice'));
     expect(studio.close(), 'one was open').toBe(true);
     await turn();
-    expect(answer()).toBe('closed');
+    expect(answer()).toBe('none');
+    expect(win.destroyed).toBe(true);
     expect(studio.close(), 'none open now').toBe(false);
+  });
+
+  it('review 11, L1: Simple Mode by the access while the studio asks for the operator’s switch: the line shows once', async () => {
+    studio.open(null);
+    studio.setDirty(true);
+    const lines: string[] = [];
+    const notice = (text: string) => {
+      lines.push(text);
+    };
+    // The operator window's switch: the studio asks.
+    const going = studioLetsSimpleMode(studio, notice);
+    await turn();
+    expect(sent).toEqual([[IPC.lowerThirds.askClose, 'simple']]);
+    // Meanwhile the access puts this computer in Simple Mode: closed at once, with its line (index.ts's mode change).
+    if (studio.close()) notice(STUDIO_CLOSED_SIMPLE);
+    await expect(going, 'the switch may go on (Simple Mode already)').resolves.toBe(true);
+    expect(lines).toEqual([STUDIO_CLOSED_SIMPLE]);
   });
 
   it('its page gone while it asks: closed (nothing left to save)', async () => {

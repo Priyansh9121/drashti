@@ -158,7 +158,10 @@ export type StudioOpen = { id: string } | { make: true } | null;
 
 /** Why the operator window has the studio close (review 10): the practice show begins, or Simple Mode. */
 export type StudioCloseReason = 'practice' | 'simple';
-/** How it went: closed (at once, or once its page was answered), kept open (its page's keep), or none was open. */
+/**
+ * How it went: closed (at once, or once its page was answered), kept open (its page's keep), or none to answer for:
+ * none was open, or it was closed at once another way that says so itself (quitting; Simple Mode by the access).
+ */
 export type StudioClosing = 'none' | 'closed' | 'kept';
 /** The operator window's one line as the studio closes, or stays, for the practice show or Simple Mode. */
 export const STUDIO_CLOSED_PRACTICE = 'The Lower Thirds studio closed: practice is on.';

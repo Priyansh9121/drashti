@@ -219,10 +219,15 @@ export class LowerThirdsStudio {
     this.asked?.settle('kept');
   }
 
-  /** Closed at once, without asking (Simple Mode by the access, and quitting): whether one was open. */
+  /**
+   * Closed at once, without asking (Simple Mode by the access, and quitting): whether one was open. A question it
+   * was asking for the practice show or Simple Mode is answered 'none': this close says why itself (review 11, L1:
+   * Simple Mode by the access while it asked for the operator's switch said "closed" twice).
+   */
   close(): boolean {
     const win = this.win;
     if (!win || win.isDestroyed()) return false;
+    this.asked?.settle('none');
     win.destroy();
     return true;
   }

@@ -50,6 +50,20 @@ describe('the expected Studio discard click boundary', () => {
     ).toBe(false);
   });
 
+  it('recognizes Save changes only when that is the button named (review 10’s test saves and closes it too)', () => {
+    const save = message.replace(
+      selector,
+      "getByTestId('keep-changes').getByRole('button', { name: 'Save changes' })",
+    );
+    expect(isExpectedStudioDiscardClose(new Error(save), closed, 'Save changes')).toBe(true);
+    expect(isExpectedStudioDiscardClose(new Error(onCi(save)), closed, 'Save changes')).toBe(true);
+    expect(isExpectedStudioDiscardClose(new Error(save), closed)).toBe(false);
+    expect(isExpectedStudioDiscardClose(new Error(message), closed, 'Save changes')).toBe(false);
+    expect(
+      isExpectedStudioDiscardClose(new Error(save), { ...closed, operatorClosed: true }, 'Save changes'),
+    ).toBe(false);
+  });
+
   it('rejects a different target, even if the Studio happens to close', () => {
     expect(
       isExpectedStudioDiscardClose(
