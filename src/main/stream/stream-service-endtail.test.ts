@@ -3,6 +3,7 @@ import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { IPC } from '../../shared/ipc';
 import type { StreamProfile, StreamStatus } from '../../shared/stream';
 import { streamEvents } from '../events/sources';
 import { endStream } from './end-stream';
@@ -302,6 +303,23 @@ describe('End’s drain never holds the stream or a quit (endtail27 guards)', ()
     await new Promise((r) => setTimeout(r, 1100));
     expect(workers).toHaveLength(1);
     expect(stream.status().live.state).toBe('off');
+    stream.close();
+  });
+
+  it('a worker that goes while the places drain lets the stream’s page go: it no longer captures for the stream, and closes (review11)', async () => {
+    const { stream, worker, program } = await onAir();
+    program.webContents.emit('did-finish-load');
+    const capturing = () =>
+      program.webContents.send.mock.calls
+        .filter(([channel]) => channel === IPC.stream.context)
+        .map(([, context]) => (context as { capturing?: boolean }).capturing);
+    stream.end();
+    expect(capturing().at(-1), 'the page still feeds the encoder while the places drain').toBe(true);
+    expect(program.destroy).not.toHaveBeenCalled();
+    worker.exit();
+    expect(stream.status().live.state).toBe('off');
+    expect(capturing().at(-1), 'told it no longer captures for the stream').toBe(false);
+    expect(program.destroy, 'nothing needs the page once its worker is gone').toHaveBeenCalledOnce();
     stream.close();
   });
 
