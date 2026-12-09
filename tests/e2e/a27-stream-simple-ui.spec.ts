@@ -20,6 +20,18 @@ async function openStream(app: ElectronApplication, win: Page): Promise<Locator>
   return panel;
 }
 
+/** A contrast theme's own colour, as the system has it (read where the theme leaves it be). */
+const systemColour = (win: Page, colour: string) =>
+  win.evaluate((c) => {
+    const probe = document.createElement('span');
+    probe.style.forcedColorAdjust = 'none';
+    probe.style.backgroundColor = c;
+    document.body.append(probe);
+    const read = getComputedStyle(probe).backgroundColor;
+    probe.remove();
+    return read;
+  }, colour);
+
 const NO_KEY = 'Paste the stream key in Stream settings to go live.';
 
 test('the Stream panel opens at CI’s 1024 × 645 with On air in view: Go live…, what it says beside it and the line under it, the Program picture no taller than leaves them room and still the panel’s width (ui-top11’s A pass: all three under the picture before)', async () => {
@@ -69,5 +81,23 @@ test('the Stream panel opens at CI’s 1024 × 645 with On air in view: Go live�
   // Still a picture to judge the stream by: the panel's whole width, at least 300 px tall.
   expect(s?.pictureWidth ?? 0).toBeCloseTo(s?.bodyWidth ?? -1, 0);
   expect(s?.picture ?? 0).toBeGreaterThanOrEqual(300);
+  await app.close();
+});
+
+test('in a contrast theme (forced colours) the Stream panel’s sound meter still draws its level: its fill in the theme’s highlight, not painted over in its Canvas (ui-top11’s A pass: an empty meter beside “Too loud” before)', async () => {
+  const { app } = await launchApp();
+  const win = await operatorPage(app);
+  const panel = await openStream(app, win);
+  const meter = panel.getByTestId('stream-level');
+  await win.emulateMedia({ forcedColors: 'active' });
+  const canvas = await systemColour(win, 'Canvas');
+  const highlight = await systemColour(win, 'Highlight');
+  expect(highlight, 'the theme’s highlight is not its Canvas').not.toBe(canvas);
+  const paint = await meter.evaluate((m) => ({
+    track: getComputedStyle(m).backgroundColor,
+    fill: m.firstElementChild ? getComputedStyle(m.firstElementChild).backgroundColor : null,
+  }));
+  expect(paint.track, 'the track, in the theme’s Canvas as forced colours paint it').toBe(canvas);
+  expect(paint.fill, 'the level, in the theme’s highlight').toBe(highlight);
   await app.close();
 });
