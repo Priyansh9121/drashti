@@ -33,6 +33,7 @@ import { pipMainPlaces, type PipPicture, type PipRun, pipShownFor, pipShowsHere,
 import { PipBox, type PipHolder, PipSourcePicture, usePipMainDissolve, usePipRun } from './PipLayerView';
 import { MESSAGE_BAND, MESSAGE_TEXT } from '../../../shared/safe-areas';
 import { bandSidePx } from './title-safe';
+import { useHeightOf } from './height-of';
 import { AudienceTimerView } from './AudienceTimer';
 import { HallMessages } from './HallMessages';
 import { CaptionsView } from './CaptionsView';
@@ -419,6 +420,16 @@ const SceneBody = memo(function SceneBody({
   const wallpaperDrawn = useCallback(() => {
     endHold(holdN);
   }, [endHold, holdN]);
+  // The band of standard messages as tall as it is drawn (alpha.27, ui-output12): a long message takes two lines, and a
+  // message with its own look in the same row keeps clear of all of it. One line's guess until it is measured.
+  const standard = shown('messages') ? layers.messages.filter((m) => !m.look) : [];
+  const standardDrawn = useHeightOf(
+    captionRoot,
+    '[data-layer="messages"]',
+    standard.map((m) => `${m.id}:${m.text}`).join('|'),
+  );
+  const standardBand =
+    standard.length === 0 ? 0 : standardDrawn > 0 ? standardDrawn : Math.round(canvas.height * MESSAGE_BAND);
   const content: CSSProperties = matte === 'key' ? { ...FULL, filter: 'brightness(0) invert(1)' } : FULL;
   // The pictures' looks and the live zoom, as the state carries them (Session 26e): every screen alike.
   // Which can draw no see-through pixel too (X11): a deck's moving slide over one is backed without a chip.
@@ -582,9 +593,9 @@ const SceneBody = memo(function SceneBody({
                   canvas={canvas}
                 />
                 {/* The band along the bottom: messages with the standard look, as every message was before. */}
-                {shown('messages') && layers.messages.some((m) => !m.look) && (
+                {standard.length > 0 && (
                   <MessageBanner
-                    messages={layers.messages.filter((m) => !m.look)}
+                    messages={standard}
                     timers={state.timers}
                     calendar={state.calendar}
                     canvas={canvas}
@@ -600,12 +611,9 @@ const SceneBody = memo(function SceneBody({
                     timers={state.timers}
                     calendar={state.calendar}
                     canvas={canvas}
-                    // Above the band of standard messages while it is along the bottom.
-                    lift={
-                      !lowerThirds && layers.messages.some((m) => !m.look)
-                        ? Math.round(canvas.height * MESSAGE_BAND)
-                        : 0
-                    }
+                    // Clear of the band of standard messages: above it along the bottom, below it along the top.
+                    lift={lowerThirds ? 0 : standardBand}
+                    drop={lowerThirds ? standardBand : 0}
                   />
                 )}
                 {/* Live captions (Session 55, Part 10). */}
