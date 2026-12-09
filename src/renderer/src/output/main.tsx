@@ -35,6 +35,7 @@ import { CanvasClip, OwnLayers } from '../render/canvas-clip';
 import { BlendRamps } from './BlendRamps';
 import { GeometryGrid } from './GeometryGrid';
 import { PictureFrame } from './PictureFrame';
+import { reportedVideos } from './report-videos';
 
 function IdentifyOverlay() {
   const identify = useOutput((s) => s.identify);
@@ -163,6 +164,8 @@ function useFrameReports(refreshHz: number, drawing: boolean) {
           firstPaint: firstPaintNow,
           warmUp: warmUpNow,
           slowVideo: slowVideoNow,
+          // Measuring only (a-heartlog): Main logs them once for a page found behind its show.
+          videos: reportedVideos(document.querySelectorAll('video')),
         })
         .catch(() => undefined);
     };
