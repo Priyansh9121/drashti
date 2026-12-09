@@ -124,7 +124,8 @@ function Rows({
                   go(row);
                 }}
                 className={cx(
-                  'flex min-h-14 w-full items-center gap-2 rounded-lg border bg-panel-2 py-1 pr-2 pl-3 text-left text-base select-none disabled:opacity-50',
+                  // Its LIVE where its PowerPoint's row has it, 12 px in (alpha.27, ui-phones12: 4 px apart).
+                  'flex min-h-14 w-full items-center gap-2 rounded-lg border bg-panel-2 px-3 py-1 text-left text-base select-none disabled:opacity-50',
                   up ? 'border-live' : 'border-line',
                 )}
               >
