@@ -23,18 +23,22 @@ export function RowAction({
   testId,
   danger = false,
   underMouse = true,
+  menu = false,
 }: {
   icon: Icon;
   label: string;
   /** The row is the chosen one: shown, and in the Tab order. */
   chosen: boolean;
-  onPress: () => void;
+  /** Given the button pressed (where a menu it opens goes). */
+  onPress: (button: HTMLButtonElement) => void;
   className?: string;
   testId: string;
   /** It deletes: red under the mouse. */
   danger?: boolean;
   /** Shown on a row not chosen while the mouse is over it too (the default); false: on the chosen row only. */
   underMouse?: boolean;
+  /** It opens a menu (a row's ⋯): said so to a screen reader. */
+  menu?: boolean;
 }) {
   return (
     // The place goes on a span of its own: IconButton's tooltip wraps the button in one that is in the flow. Kept to
@@ -46,6 +50,7 @@ export function RowAction({
         label={label}
         size="sm"
         data-testid={testId}
+        aria-haspopup={menu ? 'menu' : undefined}
         // Hover reveals pointer actions; only the chosen row contributes actions to the keyboard circuit.
         tabIndex={chosen ? 0 : -1}
         className={cx(
@@ -59,7 +64,7 @@ export function RowAction({
           // A double click's second click (or a third) does nothing (QA23-ROWDEL-1): its first took the row out,
           // and the row under it, moved up under the pointer, would go too. Enter and Space have no count (0).
           if (e.detail > 1) return;
-          onPress();
+          onPress(e.currentTarget);
         }}
       />
     </span>
