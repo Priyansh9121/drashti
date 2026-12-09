@@ -14,6 +14,7 @@ import {
   type PageGlobals,
   setUpScreen,
 } from './helpers';
+import { lighterCopySettled } from './lighter-copy';
 import { drawPicture, engineState, plain } from './placeholder-slides';
 import { testFfmpeg } from './stream-helpers';
 
@@ -95,6 +96,10 @@ test('a Swap waits on each screen for the box’s video in the main picture’s 
     backdrop,
     longGop4k(join(dir, 'Placeholder hold 4k.mp4')),
   ]);
+  // Drashti's word on the 4K's lighter playing copy before it goes up, while nothing is up to keep a copy waiting: on a
+  // slow computer (CI's Windows) the box shows that copy once ready, never the 4K; elsewhere the 4K itself
+  // (lighter-copy.ts: the idle scan or a check as the video lands could otherwise come before the showing, or after).
+  await lighterCopySettled(win, clipId, 120_000);
   await setUpScreen(win);
   const hall = await outputPage(app);
   await outputReady(hall);
