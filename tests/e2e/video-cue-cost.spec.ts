@@ -8,7 +8,15 @@ import { join } from 'node:path';
 import { letTimePass, windowShowing, type PageGlobals } from './helpers';
 import { pEvidencePrint, pEvidenceWanted, pHostLine } from './p-evidence';
 import { dispatch, snapshot } from './time-bar-helpers';
-import { COST_BANDS, COST_SWEEPS, cueFacts, cueReady, setupVideoCue } from './video-cue-helpers';
+import {
+  COST_BANDS,
+  COST_SWEEPS,
+  cueFacts,
+  cueReady,
+  recordEngineCrossfades,
+  setupVideoCue,
+  type EngineFadeSeen,
+} from './video-cue-helpers';
 import { heardFades, readSweeps, type FadeInput, type FadeSound } from './sweep-position';
 import { freePort, readFlv, rtmpListener, setUpStream, testFfmpeg } from './stream-helpers';
 import { type PlaybackClock, playbackBounds, playbackOffset, playbackPosition } from '../../src/shared/media';
@@ -260,9 +268,14 @@ test.afterEach(() => {
   p1Progress = null;
   if (!progress || !pEvidenceWanted()) return;
   const code = (action: string) =>
-    ({ 'reset to red': 'r', 'outgoing settled': 's', 'outgoing not settled': 'n', Go: 'g', crossfade: 'x' })[
-      action
-    ] ?? (action.startsWith('whole') ? 'w' : '?');
+    ({
+      'reset to red': 'r',
+      'outgoing settled': 's',
+      'outgoing not settled': 'n',
+      Go: 'g',
+      crossfade: 'x',
+      overtaken: 'o',
+    })[action] ?? (action.startsWith('whole') ? 'w' : '?');
   pEvidencePrint('P1', {
     kind: 'progress',
     status: test.info().status ?? null,
@@ -612,6 +625,11 @@ test('S5 drawing and sound cost: actual 1080p cues and two-decoder crossfades wh
     await Promise.all([hall, win, stream].map((page) => page.evaluate(watchPictureJumps, undefined)));
     await Promise.all([hall, win, stream].map((page) => page.evaluate(installPictureSeekProbe, undefined)));
     await Promise.all([hall, win, stream].map(pictureJumpWatch));
+    // Every crossfade the engine begins, kept by LIVE as they come, however late the test reads it (rc6, below).
+    await recordEngineCrossfades(win);
+    // A playlist's own crossfades that went before the test could read their cue: heard, but not asked about. Near the
+    // start of the S5_COST line, and each one in its own S5_OVERTAKEN line as it happens, for the gate's reader.
+    const overtakenFades: (EngineFadeSeen & { round: number })[] = [];
     const fadeClocks: {
       askedAt: number;
       /** From when the outgoing sound played in step on its clock before Next: where its settled seconds may begin. */
@@ -655,36 +673,100 @@ test('S5 drawing and sound cost: actual 1080p cues and two-decoder crossfades wh
     for (let round = 0; round < 3; round++) {
       for (let n = 0; n < 3; n++) {
         const mode = modes[(round + n) % 3] ?? 'plain';
-        if (round === 0 && mode === 'crossfade') {
-          // Only 'media' (lead 2, 24 Nov): what the sound renderer's no-picture-decoding check reads (vpx_codec_decode).
-          // The wider trace ('cc', 'blink', 'devtools.timeline') starved the stream sound page's 50 ms sampler on CI's
-          // two-core Windows: 6 samples in this fade (a22-fade-1124-145657-55108) against the 20 its checks need.
-          // Started before this crossfade's reset (CI 48192643898): its start took 3.5-3.9 s on CI's Windows, and
-          // between the outgoing sound's settle wait and Next it let the playlist's own crossfade start 2.7 s first.
-          await app.evaluate(async ({ contentTracing }) => {
-            await contentTracing.startRecording({ included_categories: ['media'] });
+        const resetToRed = async () => {
+          actions.push({ at: Date.now(), round, mode, action: 'reset to red' });
+          await dispatch(win, { type: 'cancelVideoCue' });
+          await dispatch(win, {
+            type: 'setBackground',
+            background: { kind: 'media', mediaId: ids[0], media: 'video', fit: 'fit', loop: true },
           });
-          tracing = true;
-        }
-        actions.push({ at: Date.now(), round, mode, action: 'reset to red' });
-        await dispatch(win, { type: 'cancelVideoCue' });
-        await dispatch(win, {
-          type: 'setBackground',
-          background: { kind: 'media', mediaId: ids[0], media: 'video', fit: 'fit', loop: true },
-        });
-        await dispatch(win, { type: 'moveTo', playing: { layer: 'background' }, toMs: 0 });
-        await expect(hall.locator(`video[data-media-id="${ids[0] ?? ''}"]`).first()).toHaveAttribute(
-          'data-state',
-          'ready',
-        );
+          await dispatch(win, { type: 'moveTo', playing: { layer: 'background' }, toMs: 0 });
+          await expect(hall.locator(`video[data-media-id="${ids[0] ?? ''}"]`).first()).toHaveAttribute(
+            'data-state',
+            'ready',
+          );
+        };
+        await resetToRed();
         // The outgoing sound's clock and the fade's length before the crossfade (QA22-FADE-1's offsets).
         let fadeBefore: Awaited<ReturnType<typeof snapshot>> | null = null;
         let crossfadeFacts: Record<string, unknown> = {};
         // From when the outgoing sound played in step on its clock, unbroken, before Next: its settled seconds' start.
         let steadyFrom: number | null = null;
         if (mode === 'crossfade') {
-          await dispatch(win, { type: 'playItem', playlistId: playlist.id, itemId: playlist.first });
-          await cueReady(win);
+          // The playlist crossfades by itself 6 s after its 8 s item starts: the test has those seconds to read the cue
+          // ready. On CI's Windows (rc6 48194268409, round 2) LIVE answered the playItem 9.8 s late, every page having
+          // acknowledged the cue within 2 s and the playlist crossfaded by itself at its moment, so no cue was left to
+          // read. The engine crossfades by itself only once every page acknowledged its cue (videoCueReady): ready,
+          // with no Next of the test's left to measure. So that crossfade is let end whole (the recording hears it, and
+          // heardFades passes over it) and the round done again, at most twice.
+          for (let tries = 1; ; tries++) {
+            const since = Date.now();
+            await dispatch(win, { type: 'playItem', playlistId: playlist.id, itemId: playlist.first });
+            const overtaken = await cueReady(win, { overtakenSince: since });
+            if (!overtaken) break;
+            overtakenFades.push({ round, ...overtaken });
+            console.log('S5_OVERTAKEN ' + JSON.stringify({ round, tries, ...overtaken }));
+            actions.push({ at: Date.now(), round, mode, action: 'overtaken', engineAt: overtaken.at });
+            expect(
+              tries,
+              'the test reads a ready cue before its playlist crossfades by itself, in 3 tries',
+            ).toBeLessThan(3);
+            await letTimePass(
+              stream,
+              Math.max(0, overtaken.at + overtaken.durationMs + 500 - Date.now()),
+              'the playlist’s own crossfade ends whole before the round is done again',
+            );
+            await resetToRed();
+          }
+          if (round === 0) {
+            // Only 'media' (lead 2, 24 Nov): what the sound renderer's no-picture-decoding check reads
+            // (vpx_codec_decode). The wider trace ('cc', 'blink', 'devtools.timeline') starved the stream sound page's
+            // 50 ms sampler on CI's two-core Windows: 6 samples in this fade (a22-fade-1124-145657-55108) against the 20
+            // its checks need. Started before the outgoing sound's settle wait, not between it and Next: there its start
+            // took 3.5-3.9 s on CI's Windows (48192643898) and let the playlist's own crossfade begin 2.7 s before Next.
+            // And only once every sound player has let go of its file's pictures (playback's audioOnlyTracks, at its
+            // loadedmetadata): a player decodes a picture or two while it loads, and a trace started at the reset read
+            // 2-5 of them (48200206801).
+            await expect
+              .poll(
+                async () =>
+                  (
+                    await Promise.all(
+                      [audio, streamSound].map((page) =>
+                        page.evaluate(() =>
+                          [...document.querySelectorAll<HTMLAudioElement>('audio[data-kind="video"]')].every(
+                            (el) => {
+                              const tracks = (
+                                el as HTMLAudioElement & {
+                                  videoTracks?: { length: number; [index: number]: { selected: boolean } };
+                                }
+                              ).videoTracks;
+                              return (
+                                el.readyState >= 1 &&
+                                (!tracks ||
+                                  Array.from(
+                                    { length: tracks.length },
+                                    (_, index) => tracks[index]?.selected,
+                                  ).every((selected) => selected !== true))
+                              );
+                            },
+                          ),
+                        ),
+                      ),
+                    )
+                  ).every(Boolean),
+                {
+                  message:
+                    'every sound player has its file’s details and no pictures selected before the trace',
+                  timeout: 10_000,
+                },
+              )
+              .toBe(true);
+            await app.evaluate(async ({ contentTracing }) => {
+              await contentTracing.startRecording({ included_categories: ['media'] });
+            });
+            tracing = true;
+          }
           fadeBefore = await snapshot(win);
           // The outgoing sound given its chance to settle first, as a video that has played a while has when it
           // crossfades: playing, not jumping, within 0.05 s of its clock (the fade's own strict bound is 0.1 s). It
@@ -1133,9 +1215,13 @@ test('S5 drawing and sound cost: actual 1080p cues and two-decoder crossfades wh
         ...(Number.isFinite(steadyFrom) ? { steadyFrom } : {}),
       };
     });
-    const heard = heardFades(readSweeps(recording, 48_000, COST_BANDS), heardInputs);
+    // A playlist's own crossfade before a round done again: from its first video (band 0) to its second (band 1).
+    const heard = heardFades(readSweeps(recording, 48_000, COST_BANDS), heardInputs, {
+      unasked: overtakenFades.map((fade) => ({ at: fade.at, durationMs: fade.durationMs, bands: [0, 1] })),
+    });
     const report = {
       runner,
+      overtakenFades,
       system:
         process.platform === 'win32'
           ? 'two-core Windows, software drawing and decode'

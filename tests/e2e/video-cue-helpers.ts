@@ -72,28 +72,152 @@ export async function setupVideoCue(software = false, sweeps = false) {
   }
 }
 
-export async function cueReady(win: Page) {
-  let last: Awaited<ReturnType<typeof snapshot>>['videoCue'] = null;
+/** A crossfade the engine began (its videoCrossfade with a length), as a page's engine messages told it. */
+export interface EngineFadeSeen {
+  id: string;
+  at: number;
+  durationMs: number;
+}
+
+type FadeGlobals = PageGlobals & { s5EngineFades?: EngineFadeSeen[] };
+
+/**
+ * From now on `page` keeps every crossfade with a length the engine begins, from its engine messages in their order,
+ * so a test that reads that page seconds late still learns that a playlist crossfaded by itself (rc6, CI's Windows:
+ * LIVE answered a playItem 9.8 s late, after its playlist's own crossfade had used the cue). Once per page.
+ */
+export async function recordEngineCrossfades(page: Page): Promise<void> {
+  await page.evaluate(async () => {
+    const g = globalThis as FadeGlobals;
+    if (g.s5EngineFades) return;
+    const fades: EngineFadeSeen[] = [];
+    g.s5EngineFades = fades;
+    let current: unknown = null;
+    // Set by the listener: the snapshot below is older than any message it has heard.
+    const messages = { heard: false };
+    const keep = () => {
+      if (typeof current !== 'object' || current === null) return;
+      const { id, at, durationMs } = current as Record<string, unknown>;
+      if (
+        typeof id !== 'string' ||
+        typeof at !== 'number' ||
+        typeof durationMs !== 'number' ||
+        durationMs <= 0
+      )
+        return;
+      if (!fades.some((f) => f.id === id && f.at === at)) fades.push({ id, at, durationMs });
+    };
+    g.drashti.engine.onMessage((message) => {
+      messages.heard = true;
+      if (message.kind === 'snapshot') current = message.state.videoCrossfade ?? null;
+      else
+        for (const op of message.ops) {
+          if (op.path[0] !== 'videoCrossfade') continue;
+          if (op.path.length === 1) {
+            current = op.value ?? null;
+            continue;
+          }
+          if (typeof current !== 'object' || current === null) continue;
+          // A change inside the pair (paths address plain objects only): on a copy, so a kept one never changes.
+          const copy: Record<string, unknown> = { ...(current as Record<string, unknown>) };
+          let node = copy;
+          for (const key of op.path.slice(1, -1)) {
+            const inner: Record<string, unknown> = { ...((node[key] ?? {}) as Record<string, unknown>) };
+            node[key] = inner;
+            node = inner;
+          }
+          node[op.path[op.path.length - 1] ?? ''] = op.value;
+          current = copy;
+        }
+      keep();
+    });
+    const state = (await g.drashti.engine.snapshot()).state;
+    if (!messages.heard) current = state.videoCrossfade ?? null;
+    keep();
+  });
+}
+
+/**
+ * Until every page the prepared cue needs has acknowledged its exact first frame; null then. With `overtakenSince`
+ * (recordEngineCrossfades on `win` first), also until the engine began a crossfade with a length at or after that
+ * moment, which it then returns: a playlist's own crossfade, which the engine begins only once every page acknowledged
+ * the cue (show-engine's videoCueReady), so the cue was ready, but used before the test could read it.
+ */
+export async function cueReady(
+  win: Page,
+  options: { overtakenSince?: number } = {},
+): Promise<EngineFadeSeen | null> {
+  const since = options.overtakenSince;
+  let overtaken: EngineFadeSeen | null = null;
+  type Cue = Awaited<ReturnType<typeof snapshot>>['videoCue'];
+  let last: Cue = null;
+  // P_EVIDENCE_V1 (P1, rc6 48194268409): the last read had no cue by then (a playlist's video ends 8 s on, and its
+  // prepared cue with it), so also the last cue seen and when, and the engine's background and playlist at the end.
+  const read: {
+    polls: number;
+    seen: { atMs: number; cue: NonNullable<Cue> } | null;
+    state: Awaited<ReturnType<typeof snapshot>> | null;
+  } = { polls: 0, seen: null, state: null };
+  const began = Date.now();
   try {
     await expect
       .poll(
         async () => {
-          const cue = (await snapshot(win)).videoCue;
+          const { state, fades } =
+            since === undefined
+              ? { state: await snapshot(win), fades: null }
+              : await win.evaluate(async () => ({
+                  state: (await (globalThis as FadeGlobals).drashti.engine.snapshot()).state,
+                  fades: (globalThis as FadeGlobals).s5EngineFades ?? null,
+                }));
+          const cue = state.videoCue;
           last = cue;
-          return !!cue && !cue.error && cue.required.every((id) => cue.ready.includes(id));
+          read.polls++;
+          read.state = state;
+          if (cue) read.seen = { atMs: Date.now() - began, cue };
+          if (since !== undefined && fades === null) throw new Error('recordEngineCrossfades(win) first');
+          overtaken = fades?.find((fade) => fade.at >= (since ?? Infinity)) ?? null;
+          return (
+            overtaken !== null || (!!cue && !cue.error && cue.required.every((id) => cue.ready.includes(id)))
+          );
         },
         { message: 'Every required playing page must acknowledge this exact first frame' },
       )
       .toBe(true);
   } catch (error) {
     // P_EVIDENCE_V1 (P1, video-cue-cost:222): the cue as last read, as values (its readiness attachment is not read).
-    if (pEvidenceWanted(P1_FILES)) pEvidencePrint('P1', { kind: 'cue-ready', ...cueFacts(last) });
+    if (pEvidenceWanted(P1_FILES)) {
+      const bg = read.state?.layers.background;
+      const now = Date.now();
+      pEvidencePrint('P1', {
+        kind: 'cue-ready',
+        ...cueFacts(last),
+        polls: read.polls,
+        waitedMs: now - began,
+        lastSeen: read.seen ? { atMs: read.seen.atMs, ...cueFacts(read.seen.cue) } : null,
+        background:
+          bg?.kind === 'media'
+            ? {
+                media: bg.media,
+                loop: bg.loop,
+                item: typeof bg.sourceItemId === 'string',
+                startedAgoMs: now - bg.startedAt,
+                seekAgoMs: bg.seek ? now - bg.seek.at : null,
+                paused: bg.seek?.paused === true,
+              }
+            : (bg?.kind ?? null),
+        playlist: read.state ? read.state.live.playlist !== null : null,
+        start: read.state ? read.state.videoStart !== null : null,
+        crossfade: read.state ? read.state.videoCrossfade !== null : null,
+      });
+    }
     await test.info().attach('s5-cue-readiness.json', {
       body: Buffer.from(JSON.stringify(last)),
       contentType: 'application/json',
     });
     throw error;
   }
+  return overtaken;
 }
 
 /**
