@@ -28,6 +28,7 @@ import { engineNow, onClockJump } from './clock';
 import { fontFamilyFor } from './fonts';
 import { textLang } from './lang';
 import { TimerText } from './TimerText';
+import { bandSidePx } from './title-safe';
 
 /*
  * The hall's messages with a look of their own (Session 55, Part 15, shared/message-look.ts): each where its look puts
@@ -215,7 +216,7 @@ function MessageView({
           background: withOpacity(look.behindColor, look.behindOpacity),
           padding:
             behind === 'band'
-              ? `${String(size * 0.5)}px ${String(size)}px`
+              ? `${String(size * 0.5)}px ${String(bandSidePx(canvas, size))}px`
               : `${String(size * 0.3)}px ${String(size * 0.6)}px`,
           ...(behind === 'box' ? { borderRadius: size * 0.2 } : {}),
         }),
