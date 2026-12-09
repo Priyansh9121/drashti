@@ -83,6 +83,7 @@ import { EmptyState } from '../ui/States';
 import { Truncate } from '../ui/Truncate';
 import { plural } from '../ui/text';
 import { BoxOverlay, boxChoice, ChosenBar, isSelectAll, rowsTouching, useBoxSelect } from '../ui/select-many';
+import { SteadyRoom, useSteadyRoom } from '../library/steady-room';
 import {
   afterDrag,
   draggedSlide,
@@ -746,11 +747,14 @@ function PlaylistItems({ platform, openId, simple }: { platform: string; openId:
   const dragging = useDragging((s) => s.on);
   // Many chosen at once (Session 44): a box dragged from an empty place in the list, Cmd-A, Shift and Cmd.
   const boxBase = useRef<string[]>([]);
+  // The chosen bar's room held while a box is dragged, so the list never moves under it (library/steady-room.tsx).
+  const [barRoom, barHeight, holdBar] = useSteadyRoom();
   const box = useBoxSelect({
     list: listRef,
     hits: (b) => (listRef.current ? rowsTouching(listRef.current, b) : []),
     begin: () => {
       boxBase.current = usePlaylists.getState().marked;
+      holdBar();
     },
     onBox: (ids, adding) => {
       const chosen = boxChoice(boxBase.current, ids, adding);
@@ -1305,15 +1309,17 @@ function PlaylistItems({ platform, openId, simple }: { platform: string; openId:
       )}
       {/* Simple Mode's Delete is in a row's right-click menu (and its Delete key): no bar of chosen items. */}
       {!simple && (
-        <ChosenBar
-          count={marked.length}
-          noun="items"
-          deleteLabel="Remove"
-          onDelete={requestRemoveMarkedItems}
-          onClear={() => {
-            usePlaylists.setState({ marked: [], anchorId: null });
-          }}
-        />
+        <SteadyRoom roomRef={barRoom} height={barHeight} held={box.box !== null}>
+          <ChosenBar
+            count={marked.length}
+            noun="items"
+            deleteLabel="Remove"
+            onDelete={requestRemoveMarkedItems}
+            onClear={() => {
+              usePlaylists.setState({ marked: [], anchorId: null });
+            }}
+          />
+        </SteadyRoom>
       )}
       <ul
         ref={listRef}
