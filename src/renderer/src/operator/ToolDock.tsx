@@ -2,6 +2,7 @@ import { useCallback, useId, useLayoutEffect, useMemo, useRef, useState, useSync
 import type { ReactNode } from 'react';
 import { beforeChosenChange, useSimpleFeatures } from '../simple/simple-features-store';
 import { dialogModalBoundary } from '../ui/Dialog';
+import { useScrolls } from '../ui/scrolls';
 import type { ToolDisclosure, ToolNavigationBoundary, ToolRootRegistration } from '../ui/tool-disclosure';
 import {
   createToolNavigationRegistry,
@@ -73,6 +74,11 @@ export function ToolDock({
   const lastHeaderClosedRoot = useRef<ToolId | null>(null);
   // LiveColumn's verdict, in the render that makes it, so the dock never lays out for the other one (live-standing.ts).
   const standing = useLiveStanding();
+  // Whether the drawer scrolls now (ui/scrolls.ts): standing, it scrolls on its own, and with nothing focusable in it
+  // (no tool open, its line alone) no key could reach it (axe's scrollable-region-focusable, B's gate on the Mac at
+  // 1024 × 645, alpha.27). So it takes the keyboard, with a name, only while it scrolls, as the chat's box does.
+  const [watchDrawer, drawerScrolls] = useScrolls();
+  const drawerKeys = standing && drawerScrolls;
   const chosen = useSimpleFeatures((s) => s.chosen);
   const prefix = useId();
   const bodyId = (id: ToolId) => `${prefix}-${id}`;
@@ -221,9 +227,16 @@ export function ToolDock({
         />
         {/* The box Chat's messages scroll in while LIVE stands (live-stand.ts, wholeNeeds: what stands around it counts). */}
         <div
+          ref={watchDrawer}
           data-testid="tool-drawer-scroll"
           data-live-whole-box=""
-          className={`min-w-0 flex-1 ${standing ? 'min-h-0 overflow-y-auto' : ''}`}
+          role={drawerKeys ? 'group' : undefined}
+          aria-label={
+            drawerKeys ? (selected === null ? 'No tool open' : TOOL_BY_ID[selected].name) : undefined
+          }
+          tabIndex={drawerKeys ? 0 : undefined}
+          // Its focus ring inside its own edge, as the empty panels' boxes: the column round it would cut one drawn out.
+          className={`min-w-0 flex-1 ${standing ? 'min-h-0 overflow-y-auto focus-visible:-outline-offset-2' : ''}`}
         >
           {(renderSlots ?? ((slot) => eligible.map((id) => slot(id, renderTool?.(id)))))((id, child) =>
             eligible.includes(id) ? (
