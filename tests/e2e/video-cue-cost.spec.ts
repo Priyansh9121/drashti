@@ -655,6 +655,17 @@ test('S5 drawing and sound cost: actual 1080p cues and two-decoder crossfades wh
     for (let round = 0; round < 3; round++) {
       for (let n = 0; n < 3; n++) {
         const mode = modes[(round + n) % 3] ?? 'plain';
+        if (round === 0 && mode === 'crossfade') {
+          // Only 'media' (lead 2, 24 Nov): what the sound renderer's no-picture-decoding check reads (vpx_codec_decode).
+          // The wider trace ('cc', 'blink', 'devtools.timeline') starved the stream sound page's 50 ms sampler on CI's
+          // two-core Windows: 6 samples in this fade (a22-fade-1124-145657-55108) against the 20 its checks need.
+          // Started before this crossfade's reset (CI 48192643898): its start took 3.5-3.9 s on CI's Windows, and
+          // between the outgoing sound's settle wait and Next it let the playlist's own crossfade start 2.7 s first.
+          await app.evaluate(async ({ contentTracing }) => {
+            await contentTracing.startRecording({ included_categories: ['media'] });
+          });
+          tracing = true;
+        }
         actions.push({ at: Date.now(), round, mode, action: 'reset to red' });
         await dispatch(win, { type: 'cancelVideoCue' });
         await dispatch(win, {
@@ -760,15 +771,6 @@ test('S5 drawing and sound cost: actual 1080p cues and two-decoder crossfades wh
             encoderFps: state.live.fps,
             dropped: state.live.droppedFrames,
           });
-        }
-        if (round === 0 && mode === 'crossfade') {
-          // Only 'media' (lead 2, 24 Nov): what the sound renderer's no-picture-decoding check reads (vpx_codec_decode).
-          // The wider trace ('cc', 'blink', 'devtools.timeline') starved the stream sound page's 50 ms sampler on CI's
-          // two-core Windows: 6 samples in this fade (a22-fade-1124-145657-55108) against the 20 its checks need.
-          await app.evaluate(async ({ contentTracing }) => {
-            await contentTracing.startRecording({ included_categories: ['media'] });
-          });
-          tracing = true;
         }
         // Start a fresh window after readiness, so slow preparation cannot consume the Go measurement.
         const sampling = Promise.all([hall, win, stream].map((p) => frames(p, 2300)));
