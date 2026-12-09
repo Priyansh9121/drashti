@@ -177,12 +177,8 @@ async function sweep(
 ): Promise<{ faults: string[]; keysAt: number[] }> {
   await win.evaluate(() => document.fonts.ready.then(() => undefined));
   const splitter = win.getByRole('separator', { name: 'Resize the live column', exact: true });
-  // The columns laid out for the page's width first. On CI's Mac the window's own resize (to its 1024-wide display)
-  // can reach the columns after the page took WINDOW's size, leaving them at the display's width: a resize event
-  // makes them read the page's width again, as any resize does.
-  await win.evaluate(() => {
-    window.dispatchEvent(new Event('resize'));
-  });
+  // The columns are laid out for the page's width already: sizeOperatorWindow waits for that (alpha.28; CI's Mac can
+  // bring the window's resize event to the columns late).
   await expect(splitter, 'the live column can be widened to its most').toHaveAttribute(
     'aria-valuemax',
     String(MOST),

@@ -127,9 +127,8 @@ test('Sabha flow at the top of the left column: its toggle, Choose PDF…, the r
   await expect(button).toHaveAttribute('data-testid', 'sabha-flow-button');
   const library = left.getByTestId('library-button');
   // Check the side-by-side premise where both full names fit.
+  // sizeOperatorWindow returns once the columns are laid out for 1280 (alpha.28), the left column its fresh 300 px.
   await sizeOperatorWindow(app, win, { width: 1280, height: 720 });
-  // Viewport metrics can precede Columns' committed resize. Check the row only once its fresh 300 px column is ready.
-  await expect.poll(() => left.evaluate((column) => (column as HTMLElement).style.width)).toBe('300px');
   const libraryBox = await library.boundingBox();
   const buttonBox = await button.boundingBox();
   // The playlists' head: a heading "Playlists" in a fresh data folder (the Playlists or templates tabs come only with
