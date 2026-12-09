@@ -118,7 +118,11 @@ export function registerVideoCopies(deps: VideoCopyIpcDeps) {
   const publishImport = (id: string): Promise<boolean> => {
     try {
       const result = deps.db.prepare('UPDATE media SET listed=1 WHERE id=? AND deleted_at IS NULL').run(id);
-      if (result.changes > 0) deps.libraryChanged();
+      if (result.changes > 0) {
+        deps.libraryChanged();
+        // It landed: checked for a lighter playing copy now, not at the idle scan's next minute (scannow, alpha.27).
+        proxies.noticed();
+      }
       return Promise.resolve(result.changes > 0);
     } catch {
       return Promise.resolve(false);
