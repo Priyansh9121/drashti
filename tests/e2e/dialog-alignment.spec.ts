@@ -195,3 +195,81 @@ for (const which of LOOKS)
       await app.close();
     }
   });
+
+/** The middle of `el`'s box, down the window. */
+const middleOf = (el: Locator) =>
+  el.evaluate((node) => {
+    const r = node.getBoundingClientRect();
+    return r.top + r.height / 2;
+  });
+
+/** A tick box and the first and last lines of its words: their middles, down the window. */
+const tickLines = (label: Locator) =>
+  label.evaluate((node) => {
+    const box = node.querySelector('input')?.getBoundingClientRect();
+    const words = node.querySelector('span');
+    if (!box || !words) throw new Error('A tick box with its words is missing');
+    const range = document.createRange();
+    range.selectNodeContents(words);
+    const lines = [...range.getClientRects()].filter((r) => r.width > 0.5).sort((a, b) => a.top - b.top);
+    const first = lines[0];
+    if (!first) throw new Error('Its words have no lines');
+    return {
+      box: box.top + box.height / 2,
+      firstLine: first.top + first.height / 2,
+      lines: new Set(lines.map((r) => Math.round(r.top))).size,
+    };
+  });
+
+// Phones › Port (alpha.27, ui-dialogs11): Use this port beside its field, centred on it, where until rc6 it sat 20 px
+// lower, beside the hint under the field. And a tick box (ui/Toggle.tsx's Checkbox) on the middle of its words' first
+// line, whether they take one line or wrap onto more: Report a Problem's picture one wrapped and had its box between
+// its two lines, 10 px low.
+test('Phones: Use this port centred on its field; a tick box on its words’ first line, one line or two (Report a Problem)', async () => {
+  test.setTimeout(120_000);
+  const { app } = await launchApp(OWN_APPEARANCE);
+  try {
+    const win = await operatorPage(app);
+    await operatorReady(win);
+    for (const size of SIZES) {
+      await sizeOperatorWindow(app, win, size);
+      const at = `${String(size.width)} × ${String(size.height)}`;
+      await OPEN[1]?.open(app, win);
+      const phones = win.getByRole('dialog', { name: 'Phones and tablets' });
+      await expect(phones).toBeVisible();
+      await settle(win);
+      const field = phones.getByTestId('network-port');
+      const use = phones.getByRole('button', { name: 'Use this port', exact: true });
+      await field.scrollIntoViewIfNeeded();
+      expect(
+        Math.abs((await middleOf(use)) - (await middleOf(field))),
+        `${at}: Use this port centred on the Port field`,
+      ).toBeLessThanOrEqual(0.5);
+      await win.keyboard.press('Escape');
+      await expect(phones).toHaveCount(0);
+
+      await chooseMenuItem(app, 'report-problem');
+      const report = win.getByRole('dialog', { name: 'Report a Problem' });
+      await expect(report).toBeVisible();
+      await settle(win);
+      const diagnostics = report.locator('label').filter({ hasText: /^Diagnostics: / });
+      const picture = report.locator('label').filter({ hasText: /^A picture of this window/u });
+      await picture.scrollIntoViewIfNeeded();
+      const one = await tickLines(diagnostics);
+      const two = await tickLines(picture);
+      expect(two.lines, `${at}: the picture's words take more than one line here`).toBeGreaterThan(1);
+      for (const [what, t] of [
+        ['Diagnostics', one],
+        ['A picture of this window', two],
+      ] as const)
+        expect(
+          Math.abs(t.box - t.firstLine),
+          `${at}: ${what}'s box on its words' first line (${String(t.lines)} line(s))`,
+        ).toBeLessThanOrEqual(0.5);
+      await win.keyboard.press('Escape');
+      await expect(report).toHaveCount(0);
+    }
+  } finally {
+    await app.close();
+  }
+});

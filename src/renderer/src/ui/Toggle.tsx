@@ -75,8 +75,14 @@ export function Checkbox({
   ...props
 }: Omit<InputHTMLAttributes<HTMLInputElement>, 'type'> & { label: ReactNode }) {
   return (
-    <label className={cx('inline-flex items-center gap-2 text-sm text-fg', className)}>
-      <input type="checkbox" className="h-4 w-4 shrink-0 rounded-sm border-field accent-primary" {...props} />
+    // The box on the middle of the words' first line (alpha.27, ui-dialogs11): words that wrap kept it there, not
+    // between their lines. One line of words: the very same place as before.
+    <label className={cx('inline-flex items-start gap-2 text-sm text-fg', className)}>
+      <input
+        type="checkbox"
+        className="mt-[calc((1lh-1rem)/2)] h-4 w-4 shrink-0 rounded-sm border-field accent-primary"
+        {...props}
+      />
       <span>{label}</span>
     </label>
   );
