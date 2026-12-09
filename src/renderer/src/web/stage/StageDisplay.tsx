@@ -14,6 +14,7 @@ import { type ClockStyle, validClockStyle } from '../../../../shared/format';
 import { useStopFade } from '../../render/StopFade';
 import { PhoneStopped } from '../Stopped';
 import { cx } from '../../ui/cx';
+import { enterFullScreen } from './full-screen';
 
 /*
  * The stage display in a browser (a Stage device: a tablet on the stage, a
@@ -155,7 +156,9 @@ export function StageDisplay() {
       {canFullscreen && !fullscreen && (
         <button
           type="button"
-          onClick={() => void document.documentElement.requestFullscreen().catch(() => undefined)}
+          onClick={(e) => {
+            void enterFullScreen(e.currentTarget, document.documentElement);
+          }}
           data-testid="stage-full-screen"
           data-shown={buttonShown ? 'true' : 'false'}
           className={cx(
