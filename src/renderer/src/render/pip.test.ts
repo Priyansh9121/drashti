@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { PipLayer, PipPlace } from '../../../shared/engine/state';
-import { GROUP_LAYERS } from '../../../shared/looks';
+import { PIP_MOTIONS } from '../../../shared/engine/state';
+import { GROUP_LAYERS, MOVEMENTS } from '../../../shared/looks';
 import { pipSwapMs } from '../../../shared/pip';
 import {
   droppedPlace,
@@ -17,7 +18,10 @@ import {
   pipMainOpacity,
   pipMainPlaces,
   pipName,
+  pipOnePlayer,
   pipPlaces,
+  pipPlayerHome,
+  pipPlayerKey,
   pipPose,
   pipRect,
   type PipRun,
@@ -703,5 +707,86 @@ describe('what goes where', () => {
     expect(pipName({ kind: 'input', inputId: 'i', name: 'Input 1', device: 'Placeholder camera' })).toBe(
       'Input 1',
     );
+  });
+});
+
+describe('one player for the box’s video, moved between the box and the main picture (pip10, A wave)', () => {
+  const video = box({ source: { kind: 'media', mediaId: 'm1', media: 'video' } });
+  /** Whether the box's own picture shows (seen, not ready unseen) in the box and in the main picture at `now`. */
+  const showing = (layer: PipLayer, now: number, movement: (typeof MOVEMENTS)[number]) => {
+    // As a screen draws them: the box by its run (PipBox), the main picture by the box up's run (Scene).
+    const run = pipRunAt(layer, null, movement, now, HD);
+    const inBox = run.layer ? pipPlaces(run.layer.source.kind, run.swapped, run.layer.swapped).box : [];
+    const main = pipMainPlaces(layer.source.kind, run.layer === layer ? run : null, layer.swapped);
+    return {
+      box: inBox.some((s) => s.picture === 'source' && s.shown),
+      main: main.some((s) => s.picture === 'source' && s.shown),
+    };
+  };
+
+  it('shows the box’s own picture in exactly one place at every moment of a swap and a swap back, every motion and Movement', () => {
+    for (const movement of MOVEMENTS)
+      for (const motion of PIP_MOTIONS)
+        for (const [from, to] of [
+          [false, true],
+          [true, false],
+        ] as const) {
+          const p = place({ motion });
+          const layer = box({
+            ...video,
+            place: p,
+            swapped: to,
+            changed: { at: 30_000, place: p, swapped: from },
+          });
+          const length = pipLength('swap', motion, movement);
+          for (let now = 29_990; now <= 30_000 + length + 10; now += 1) {
+            const where = showing(layer, now, movement);
+            expect(
+              Number(where.box) + Number(where.main),
+              `${movement} ${motion} swap ${String(from)} to ${String(to)} at +${String(now - 30_000)} ms`,
+            ).toBe(1);
+          }
+        }
+  });
+
+  it('and in the box alone as it comes in and while it is up', () => {
+    for (let now = 10_000; now <= 12_000; now += 5)
+      expect(showing(video, now, 'calm')).toEqual({ box: true, main: false });
+  });
+
+  it('goes to the newest place on the page that shows it; with none, out of sight in its own place', () => {
+    expect(pipPlayerHome([])).toBe(-1);
+    expect(pipPlayerHome([{ shown: false, connected: true }])).toBe(-1);
+    expect(
+      pipPlayerHome([
+        { shown: true, connected: true },
+        { shown: false, connected: true },
+      ]),
+    ).toBe(0);
+    expect(
+      pipPlayerHome([
+        { shown: true, connected: true },
+        { shown: true, connected: true },
+      ]),
+    ).toBe(1);
+    // A place taken off the page (its slot gone at the swap's middle) is never a home.
+    expect(
+      pipPlayerHome([
+        { shown: true, connected: true },
+        { shown: true, connected: false },
+      ]),
+    ).toBe(0);
+  });
+
+  it('is for a video from Media only, one player for each time it is put up', () => {
+    expect(pipOnePlayer(video)).toBe(true);
+    expect(pipOnePlayer(box({ source: { kind: 'media', mediaId: 'p', media: 'image' } }))).toBe(false);
+    expect(pipOnePlayer(box())).toBe(false);
+    expect(
+      pipOnePlayer(box({ source: { kind: 'input', inputId: 'i', name: 'Input 1', device: 'Placeholder' } })),
+    ).toBe(false);
+    expect(pipPlayerKey(video)).toBe('m1@10000');
+    expect(pipPlayerKey({ ...video, shownAt: 20_000 })).toBe('m1@20000');
+    expect(pipPlayerKey(box())).toBeNull();
   });
 });
