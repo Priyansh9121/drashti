@@ -244,7 +244,7 @@ test('Pro Mode: Help off at a first start: no ?, the keys hidden but read out, A
   await expect(win.getByTestId('what-is-this-statusbar')).toBeVisible();
   await expect(win.getByTestId('what-is-this-controls')).toBeVisible();
   // In CI's 1024 × 645 the switch is its round ? alone, in the ?'s own 24 px, and the bar's own ? goes (as the
-  // header's do below 1280 px), so the bar holds no more than before: nothing runs past the window.
+  // header's did below 1280 px until alpha.27), so the bar holds no more than before: nothing runs past the window.
   await win.setViewportSize({ width: 1024, height: 645 });
   await expect(win.getByTestId('what-is-this-statusbar')).toBeHidden();
   await expect.poll(async () => (await help.boundingBox())?.width).toBe(24);

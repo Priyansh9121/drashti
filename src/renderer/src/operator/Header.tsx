@@ -1,4 +1,3 @@
-import { useWhatIsThis } from '../help/WhatIsThis';
 import type { ReactNode } from 'react';
 import { shortcutText } from '../../../shared/keymap';
 import { LookMotion } from '../appearance/LookMotion';
@@ -19,14 +18,7 @@ import { Tooltip } from '../ui/Tooltip';
 import { cx } from '../ui/cx';
 import { LiveStatus } from './StatusLine';
 import { ScreenSwitchButtons } from './ScreenSwitches';
-import {
-  COMPACT_HEADER_GAP,
-  HELP_ROOM,
-  HIDDEN_IF_NARROWER,
-  iconClass,
-  type IconAloneButton,
-  wordsClass,
-} from './top-bar';
+import { COMPACT_HEADER_GAP, iconClass, type IconAloneButton, wordsClass } from './top-bar';
 
 /** A button's words: for screen readers only below the width where the top bar has room for them (top-bar.ts). */
 function Words({
@@ -47,14 +39,6 @@ function Divider() {
 }
 
 /**
- * A ? beside a button, or its room while Help is off (top-bar.ts, HELP_ROOM): gone below 1280 px while the top bar is
- * crowded, as each panel has its own (top-bar.ts), with Help on or off alike.
- */
-function Help({ crowded, children }: { crowded: boolean; children: ReactNode }) {
-  return <span className={cx('flex', crowded && HIDDEN_IF_NARROWER)}>{children}</span>;
-}
-
-/**
  * Across the top: the name, what is on the screens, and the settings the operator opens; in the appearance's
  * header colour (Session 42), with its band under it. Since alpha.24 (uitop, the owner's "too congested") the
  * settings are one quiet group: a hairline round them and between their parts, every button without a box of its own
@@ -71,10 +55,9 @@ export function Header({
   /** More on the right (the Simple Mode switch). */
   extra?: ReactNode;
 }) {
-  // What is this? (Sessions 31–36) for Stream and Phones: each ? beside its button, its words under the header, in the
-  // window's flow; its room held while Help is off, so Help moves nothing in the bar (topbar).
-  const stream = useWhatIsThis('stream', HELP_ROOM);
-  const phones = useWhatIsThis('phones', HELP_ROOM);
+  // No ? in the top bar since alpha.27 (ui-top11, the lead's call A): Stream's and Phones' are in their panels'
+  // headers (help/WhatIsThis.tsx, DialogAsk), as the room each held beside its button with Help off was a hole the size
+  // of a button in the group (50 and 37 px between what was drawn, 15 elsewhere).
   // Phones on (Session 51, S2-3): the network's badge too, so the others give up their words at wider windows than
   // with Phones off (top-bar.ts).
   const crowded = useNetwork((s) => s.status?.on ?? false);
@@ -109,39 +92,33 @@ export function Header({
           data-top-group=""
           data-crowded={crowded ? 'true' : undefined}
         >
-          <span className="flex items-center gap-0.5">
-            {/* Its tooltip names it, as it may show its icon alone (top-bar.ts). */}
-            <Tooltip content="Stream: to YouTube, and recording" side="bottom">
-              <Button
-                variant="ghost"
-                icon={Radio}
-                onClick={openStreamPanel}
-                data-testid="open-stream"
-                className={iconClass('stream', crowded)}
-              >
-                <Words button="stream" crowded={crowded}>
-                  Stream
-                </Words>
-              </Button>
-            </Tooltip>
-            <Help crowded={crowded}>{stream.button}</Help>
-          </span>
-          <span className="flex items-center gap-0.5">
-            <Tooltip content="Phones and tablets on this Wi-Fi: a remote, a stage screen" side="bottom">
-              <Button
-                variant="ghost"
-                icon={Smartphone}
-                onClick={openNetwork}
-                data-testid="open-network"
-                className={iconClass('phones', crowded)}
-              >
-                <Words button="phones" crowded={crowded}>
-                  Phones
-                </Words>
-              </Button>
-            </Tooltip>
-            <Help crowded={crowded}>{phones.button}</Help>
-          </span>
+          {/* Its tooltip names it, as it may show its icon alone (top-bar.ts). */}
+          <Tooltip content="Stream: to YouTube, and recording" side="bottom">
+            <Button
+              variant="ghost"
+              icon={Radio}
+              onClick={openStreamPanel}
+              data-testid="open-stream"
+              className={iconClass('stream', crowded)}
+            >
+              <Words button="stream" crowded={crowded}>
+                Stream
+              </Words>
+            </Button>
+          </Tooltip>
+          <Tooltip content="Phones and tablets on this Wi-Fi: a remote, a stage screen" side="bottom">
+            <Button
+              variant="ghost"
+              icon={Smartphone}
+              onClick={openNetwork}
+              data-testid="open-network"
+              className={iconClass('phones', crowded)}
+            >
+              <Words button="phones" crowded={crowded}>
+                Phones
+              </Words>
+            </Button>
+          </Tooltip>
           <Divider />
           {/* Picture in Picture (alpha.27, the owner's review of 8 Dec, item 9: "add Picture in Picture to the TOP
               header near Screens/Stream/Phones"), where Ready? was until then (item 10: its checks are in the Tools
