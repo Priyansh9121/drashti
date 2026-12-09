@@ -203,18 +203,20 @@ function SoundStep() {
         Where the sound goes: usually the mixer. Play a test tone to hear which output is which.
       </p>
       {sound === 'skip' && <Notice tone="info">Skipped: the sound output stays as it is.</Notice>}
-      <fieldset className="space-y-1.5">
+      {/* Each output a 28 px row to press (alpha.27, ui-flows12: 20 px, under the 24 px target), its radio on the
+          words' first line when a long name wraps (the shared Checkbox's way); the rows as far apart as before. */}
+      <fieldset className="space-y-0.5">
         <legend className="sr-only">Sound output</legend>
         {options.map((d) => (
           <label
             key={d.id || 'default'}
-            className="flex items-center gap-2 text-sm"
+            className="flex min-h-7 items-start gap-2 py-1 text-sm"
             data-testid="setup-sound"
           >
             <input
               type="radio"
               name={name}
-              className="h-4 w-4 accent-primary"
+              className="mt-0.5 h-4 w-4 shrink-0 accent-primary"
               checked={chosenId === d.id}
               onChange={() => {
                 useSetup.setState({ sound: d.id === '' ? null : { id: d.id, label: d.label } });
@@ -492,7 +494,7 @@ export function SetupWizard({ platform }: { platform: string }) {
               The screens set themselves as displays are plugged in; here they can be changed. Done on the
               displays sets the screens at once; the other steps change nothing until you press Finish at the
               end. Each step can be skipped to keep things as they are, and the setup can be run again from
-              View, Set Up Screens… Drashti never changes a display’s resolution.
+              View › Set Up Screens…. Drashti never changes a display’s resolution.
             </p>
           </div>
         ) : name === 'Screens' ? (
