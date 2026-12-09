@@ -48,6 +48,7 @@ import {
   useBoxSelect,
 } from '../ui/select-many';
 import { useWhatIsThis } from '../help/WhatIsThis';
+import { SteadyRoom, useSteadyRoom } from '../library/steady-room';
 
 /** Rows in the list: a presentation, or a heading where a library starts. Fixed heights, so only rows in view are drawn. */
 type Row = { kind: 'heading'; library: string } | { kind: 'item'; p: PresentationSummary; index: number };
@@ -287,6 +288,8 @@ export function PresentationList({ platform }: { platform: string }) {
   // Many chosen at once (Session 44): a box dragged from an empty place in the list (rows drawn or not, by
   // their places), Cmd-A, and Shift and Cmd clicks as before.
   const boxBase = useRef<string[]>([]);
+  // The chosen bar's room held while a box is dragged, so the list never moves under it (library/steady-room.tsx).
+  const [barRoom, barHeight, holdBar] = useSteadyRoom();
   const box = useBoxSelect({
     list: listRef,
     hits: (b) =>
@@ -298,6 +301,7 @@ export function PresentationList({ platform }: { platform: string }) {
       ),
     begin: () => {
       boxBase.current = useLibrary.getState().marked;
+      holdBar();
     },
     onBox: (ids, adding) => {
       const chosen = boxChoice(boxBase.current, ids, adding);
@@ -374,16 +378,18 @@ export function PresentationList({ platform }: { platform: string }) {
       {tab !== 'shastra' && <SearchBox help={help.button} />}
       {tab !== 'shastra' && <LibraryTools />}
       {tab === 'presentations' && !searching && (
-        <ChosenBar
-          count={marked.length}
-          noun="presentations"
-          onDelete={() => {
-            void requestRemoval();
-          }}
-          onClear={() => {
-            useLibrary.setState({ marked: [], anchorId: null });
-          }}
-        />
+        <SteadyRoom roomRef={barRoom} height={barHeight} held={box.box !== null}>
+          <ChosenBar
+            count={marked.length}
+            noun="presentations"
+            onDelete={() => {
+              void requestRemoval();
+            }}
+            onClear={() => {
+              useLibrary.setState({ marked: [], anchorId: null });
+            }}
+          />
+        </SteadyRoom>
       )}
       {tab === 'presentations' && extras && <KirtanFilters />}
       {/* Its own scrolling (Session 44): an empty place or a short list never draws out of the column,
