@@ -360,7 +360,16 @@ export function reduce(state: EngineState, action: EngineAction): EngineState {
         ...(until === undefined ? {} : { until }),
       };
       const messages = upsert(state.layers.messages, message);
-      const up = messages ? withLayers(state, { messages }) : state;
+      const shown = messages ? withLayers(state, { messages }) : state;
+      // The band's last standard message given a look of its own (alpha.27, the A wave): the band has gone, as when it
+      // is taken off, so a lower third on air moves back down from then.
+      const bandGone =
+        action.at !== undefined &&
+        was !== undefined &&
+        was.look === undefined &&
+        message.look !== undefined &&
+        !shown.layers.messages.some((m) => m.look === undefined);
+      const up = bandGone ? { ...shown, standardBandOff: action.at } : shown;
       // Up again: no longer leaving.
       const off = up.messagesOff ?? [];
       return off.some((m) => m.message.id === message.id)
