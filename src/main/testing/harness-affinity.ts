@@ -11,7 +11,20 @@
  * gives them (Process.ProcessorAffinity.ToInt64(), decimal), and the answer is too.
  */
 export function harnessAffinity(previous: string, app: string): string | null {
-  void previous;
-  void app;
-  return null;
+  const had = mask(previous);
+  const held = mask(app);
+  if (held === 0n) throw new Error(`The app's processor mask holds no processor: ${app}`);
+  const kept = had & ~held;
+  return kept === 0n ? null : BigInt.asIntN(64, kept).toString();
+}
+
+const MIN = -(1n << 63n);
+const MAX = (1n << 64n) - 1n;
+
+/** A mask as unsigned 64 bits, from Windows' signed decimal (or an unsigned one). */
+function mask(text: string): bigint {
+  if (!/^-?\d+$/u.test(text)) throw new Error(`Not a processor mask: ${JSON.stringify(text)}`);
+  const value = BigInt(text);
+  if (value < MIN || value > MAX) throw new Error(`Not a 64-bit processor mask: ${text}`);
+  return BigInt.asUintN(64, value);
 }
