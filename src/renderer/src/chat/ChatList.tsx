@@ -8,8 +8,8 @@ import type { ChatRow } from './chat-view';
  * operator's own on the right, others' on the left with the sender's name above the first of each run, the time under
  * each. Every word from a phone is shown as words (React's text, never HTML), and wraps rather than being cut short.
  * A log for a screen reader: each message says who sent it and when, and a new one is read out as it comes while the
- * section is open. Each has a Delete (alpha.27: for everyone, asked first by the section), shown as the pointer or the
- * keyboard comes to it.
+ * section is open. Each has a Delete (alpha.27: for everyone, asked first by the section), shown as the pointer, the
+ * keyboard or a screen reader's cursor comes to its message.
  */
 
 const WRAP = 'break-words whitespace-pre-wrap [overflow-wrap:anywhere]';
@@ -45,12 +45,17 @@ export function ChatList({
     >
       <ol className="flex flex-col gap-1.5">
         {rows.map((r) => (
+          // A message with a Delete takes the focus (not a Tab stop) as a screen reader's cursor comes to it (VoiceOver's
+          // and Narrator's move the focus with them), so its Delete shows, as for the keyboard (focus anywhere in it),
+          // before the reader meets it: never read out while it cannot be seen (alpha.27, a-hidden23). Its ring inside
+          // it, clear of the log's scrolling edge.
           <li
             key={r.id}
+            tabIndex={onDelete ? -1 : undefined}
             data-testid="chat-message"
             data-mine={r.mine ? 'true' : 'false'}
             className={cx(
-              'group relative flex max-w-[85%] min-w-0 flex-col rounded-lg border bg-panel-2 px-2.5 py-1.5 text-sm',
+              'group relative flex max-w-[85%] min-w-0 flex-col rounded-lg border bg-panel-2 px-2.5 py-1.5 text-sm focus-visible:-outline-offset-2',
               r.mine ? 'self-end border-accent/60' : 'self-start border-line',
             )}
           >
