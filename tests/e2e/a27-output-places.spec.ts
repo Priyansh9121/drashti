@@ -1,6 +1,7 @@
 import type { Page } from '@playwright/test';
 import { expect, test } from '@playwright/test';
 import type { EngineCommand } from '../../src/shared/engine/commands';
+import { LIFT_GLIDE_MS, liftGlideHeight } from '../../src/renderer/src/render/lift-glide';
 import { NEW_LOWER_THIRD } from '../../src/shared/lower-thirds';
 import { DEFAULT_MESSAGE_LOOK, type MessageLook } from '../../src/shared/message-look';
 import {
@@ -281,6 +282,51 @@ test('a lower third on air moves up out of the standard band’s way as the band
     const lookAbove = Number(/^translateY\(-([\d.]+)px\)$/.exec(lookGoing?.transform ?? '')?.[1]);
     expect(Math.abs(lookAbove - (clear.bottom - own.bottom))).toBeLessThanOrEqual(1.5);
     await holdClock(app, lookOff + 250);
+    await expect.poll(async () => (await lowerThirdOn(output))?.transform).toBe('');
+    await holdClock(app, null);
+
+    // The band gone before the lower third is up (the A wave): it moves back down from where it is drawn then, not from
+    // where the band has it. A message shown, drawn once, and taken off at once. The start is checked against the
+    // engine's two times, not frames: part way up when the band went inside a quarter of a second, else from the top.
+    await run(win, { type: 'hideMessage', messageId: 'glide-look' });
+    await moveOver(lookOff);
+    await holdClock(app, Date.now());
+    await run(win, { type: 'showMessage', message: { id: 'glide-quick', text: 'Placeholder message' } });
+    const quickUp = (await engineState(win)).layers.messages.find((m) => m.id === 'glide-quick')?.shownAt;
+    if (quickUp === undefined) throw new Error('no time up');
+    // Drawn with the band up (laid out above it) before it goes, so the screen saw it come.
+    let quickLifted = 0;
+    await expect
+      .poll(
+        async () => {
+          quickLifted = (await lowerThirdOn(output))?.bottom ?? 0;
+          return quickLifted;
+        },
+        { intervals: [10] },
+      )
+      .toBeGreaterThan(own.bottom);
+    await run(win, { type: 'hideMessage', messageId: 'glide-quick' });
+    await expect.poll(async () => (await engineState(win)).standardBandOff).not.toBe(lookOff);
+    const quickOff = (await engineState(win)).standardBandOff;
+    if (quickOff === undefined) throw new Error('no time the band went');
+    const gap = quickOff - quickUp;
+    const way = gap < LIFT_GLIDE_MS ? 'part way up' : 'all the way up';
+    test
+      .info()
+      .annotations.push({ type: 'band gone', description: `${String(gap)} ms after it came (${way})` });
+    // Where the move up had it when the band went, by the engine's clock: the move down starts there.
+    const from = liftGlideHeight(
+      quickLifted,
+      { distance: quickLifted - own.bottom, start: quickUp },
+      quickOff,
+    );
+    await expect.poll(async () => (await lowerThirdOn(output))?.bottom).toBe(own.bottom);
+    const quick = await lowerThirdOn(output);
+    if (!quick) throw new Error('no lower third');
+    const quickAbove =
+      quick.transform === '' ? 0 : Number(/^translateY\(-([\d.]+)px\)$/.exec(quick.transform)?.[1]);
+    expect(Math.abs(quickAbove - (from - own.bottom))).toBeLessThanOrEqual(1.5);
+    await holdClock(app, quickOff + 250);
     await expect.poll(async () => (await lowerThirdOn(output))?.transform).toBe('');
     await holdClock(app, null);
   } finally {
