@@ -5,6 +5,7 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { drawBeforeFrames, framesOnTime, STEADY_FRAMES } from '../render/frames-on-time';
 import type { FrameSource } from '../render/frames-on-time';
+import { rowClass } from './ListRow';
 import {
   followPlace,
   makeStructurePicture,
@@ -558,9 +559,11 @@ describe('the first structural frames warm the clipped native stroke before the 
     const early = Reflect.get(structure, 'EarlyStructuralCanvas') as (() => unknown) | undefined;
     expect(typeof early, 'the production early canvas is wired').toBe('function');
     if (!early) return;
-    const calls: { name: string; args: unknown[]; clipped: boolean }[] = [];
-    const clips: boolean[] = [];
+    // `boxed`: under a clip of a shape of its own, the analytically clipped drawing's box (warm11, below).
+    const calls: { name: string; args: unknown[]; clipped: boolean; boxed: boolean }[] = [];
+    const clips: [boolean, boolean][] = [];
     let clipped = false;
+    let boxed = false;
     const pen = {
       fillStyle: '',
       strokeStyle: '',
@@ -582,14 +585,15 @@ describe('the first structural frames warm the clipped native stroke before the 
         ].map((name) => [
           name,
           (...args: unknown[]) => {
-            if (name === 'clip') clipped = true;
-            calls.push({ name, args, clipped });
+            if (name === 'clip' && args.length > 0) boxed = true;
+            else if (name === 'clip') clipped = true;
+            calls.push({ name, args, clipped, boxed });
           },
         ]),
       ),
-      save: () => clips.push(clipped),
+      save: () => clips.push([clipped, boxed]),
       restore: () => {
-        clipped = clips.pop() ?? false;
+        [clipped, boxed] = clips.pop() ?? [false, false];
       },
     };
     const target = { width: 512, height: 512, getContext: () => pen };
@@ -597,7 +601,10 @@ describe('the first structural frames warm the clipped native stroke before the 
       'Path2D',
       class {
         moveTo = vi.fn();
+        lineTo = vi.fn();
         quadraticCurveTo = vi.fn();
+        bezierCurveTo = vi.fn();
+        rect = vi.fn();
         closePath = vi.fn();
       },
     );
@@ -611,8 +618,10 @@ describe('the first structural frames warm the clipped native stroke before the 
       querySelectorAll: (selector: string) => (selector === 'canvas' ? [target] : []),
     } as unknown as HTMLElement;
     const check = () => {
-      const strokes = calls.flatMap((call, index) => (call.name === 'stroke' ? [index] : []));
-      const glyphs = calls.flatMap((call, index) => (call.name === 'fillText' ? [index] : []));
+      const rounded = (name: string) =>
+        calls.flatMap((call, index) => (call.name === name && !call.boxed ? [index] : []));
+      const strokes = rounded('stroke');
+      const glyphs = rounded('fillText');
       const read = calls.findIndex((call) => call.name === 'drawImage');
       expect(strokes).toHaveLength(2);
       expect(glyphs).toHaveLength(2);
@@ -644,6 +653,7 @@ describe('the first structural frames warm the clipped native stroke before the 
       ).toBe(true);
       expect(clips).toEqual([]);
       expect(clipped).toBe(false);
+      expect(boxed).toBe(false);
       calls.length = 0;
     };
     try {
@@ -660,6 +670,207 @@ describe('the first structural frames warm the clipped native stroke before the 
       vi.mocked(React.useLayoutEffect).mockImplementation(actual.useLayoutEffect);
     }
   });
+});
+
+// warm11 (alpha.27): CI's cold Mac (run 48192297563, job 147934192130, motionpanels-warm-pipelines.spec.ts:121) once
+// made "RP((BGRA8+D24_S8 x4->1).rgba w/ msaa load) + TessellateStrokesRenderStep + SolidColor SrcOver AnalyticClip "
+// at the Library's first use, not in the warm-up. Traced (here and in CI's own traces): a canvas's rounded clip is a
+// path clip drawn through depth, never analytic, so the canvas strokes above never make it; only the native window's
+// SVG did, at its tile's third re-raster, which a cold start reaches after the cap, with its clipped glyphs and opaque
+// concave and convex fills. A canvas clips analytically only to a box on half pixels (on whole pixels, a scissor), and
+// every pass of a canvas loads its picture: so the early canvas draws these four under such a box from its first paint.
+describe('the early canvas warms the Library’s analytically clipped drawing from its first paint (warm11)', () => {
+  /** A Path2D stand-in that keeps its commands. */
+  class Shape {
+    readonly steps: { verb: string; at: number[] }[] = [];
+    moveTo(...at: number[]) {
+      this.steps.push({ verb: 'moveTo', at });
+    }
+    lineTo(...at: number[]) {
+      this.steps.push({ verb: 'lineTo', at });
+    }
+    quadraticCurveTo(...at: number[]) {
+      this.steps.push({ verb: 'quadraticCurveTo', at });
+    }
+    bezierCurveTo(...at: number[]) {
+      this.steps.push({ verb: 'bezierCurveTo', at });
+    }
+    rect(...at: number[]) {
+      this.steps.push({ verb: 'rect', at });
+    }
+    roundRect(...at: number[]) {
+      this.steps.push({ verb: 'roundRect', at });
+    }
+    closePath() {
+      this.steps.push({ verb: 'closePath', at: [] });
+    }
+  }
+  interface Drawn {
+    name: string;
+    args: unknown[];
+    /** The shape drawn: its own, or the pen's current path. */
+    shape: Shape;
+    /** The clips in force, each its shape. */
+    clips: Shape[];
+    style: string;
+  }
+
+  /** A 2D pen keeping its current path, its clips (saved and restored) and every draw with what clipped it. */
+  function pen() {
+    const drawn: Drawn[] = [];
+    let path = new Shape();
+    let clips: Shape[] = [];
+    const saved: Shape[][] = [];
+    const draw = (name: string, args: unknown[], style: string) => {
+      const own = args[0] instanceof Shape ? args[0] : name === 'fillText' ? new Shape() : path;
+      drawn.push({ name, args, shape: own, clips: [...clips], style });
+    };
+    const context = {
+      fillStyle: '',
+      strokeStyle: '',
+      lineWidth: 0,
+      font: '',
+      save: () => saved.push([...clips]),
+      restore: () => {
+        clips = saved.pop() ?? [];
+      },
+      beginPath: () => {
+        path = new Shape();
+      },
+      moveTo: (...at: number[]) => path.moveTo(...at),
+      lineTo: (...at: number[]) => path.lineTo(...at),
+      bezierCurveTo: (...at: number[]) => path.bezierCurveTo(...at),
+      quadraticCurveTo: (...at: number[]) => path.quadraticCurveTo(...at),
+      rect: (...at: number[]) => path.rect(...at),
+      roundRect: (...at: number[]) => path.roundRect(...at),
+      closePath: () => path.closePath(),
+      clip: (...args: unknown[]) => {
+        clips.push(args[0] instanceof Shape ? args[0] : path);
+      },
+      stroke: (...args: unknown[]) => draw('stroke', args, context.strokeStyle),
+      fill: (...args: unknown[]) => draw('fill', args, context.fillStyle),
+      fillText: (...args: unknown[]) => draw('fillText', args, context.fillStyle),
+      drawImage: (...args: unknown[]) => draw('drawImage', args, ''),
+    };
+    return { context, drawn, depth: () => saved.length, clips: () => clips };
+  }
+
+  /** A box Graphite can clip analytically: one rect, no edge on a whole pixel. */
+  const halfPixelBox = (clip: Shape) => {
+    const [step, ...more] = clip.steps;
+    if (step?.verb !== 'rect' || more.length > 0) return null;
+    const [x = 0, y = 0, w = 0, h = 0] = step.at;
+    if (w <= 0 || h <= 0 || ![x, y, x + w, y + h].every((edge) => !Number.isInteger(edge))) return null;
+    return { x, y, w, h };
+  };
+  const opaque = (style: string) => /^#[0-9a-f]{6}$/iu.test(style);
+  /** The turns of a closed polygon's corners: all one way for a convex one. */
+  const turns = (points: number[][]) =>
+    points.map((point, index) => {
+      const [ax = 0, ay = 0] = point;
+      const [bx = 0, by = 0] = points[(index + 1) % points.length] ?? [];
+      const [cx = 0, cy = 0] = points[(index + 2) % points.length] ?? [];
+      return Math.sign((bx - ax) * (cy - by) - (by - ay) * (cx - bx));
+    });
+  const corners = (shape: Shape) =>
+    shape.steps.flatMap((step) => {
+      const points: number[][] = [];
+      for (let at = 0; at + 1 < step.at.length; at += 2) points.push(step.at.slice(at, at + 2));
+      return points;
+    });
+
+  function expectAnalyticDrawing(drawn: Drawn[], target: unknown) {
+    const read = drawn.findIndex((d) => d.name === 'drawImage' && d.args[0] === target);
+    expect(read, 'the paint reads its own canvas').toBeGreaterThan(-1);
+    const boxed = (d: Drawn) => (d.clips.length === 1 && d.clips[0] ? halfPixelBox(d.clips[0]) : null);
+    // The clipped native stroke: a curve from outside the box, across its edge, under it alone.
+    const stroke = drawn.findIndex((d) => {
+      const box = boxed(d);
+      const [start] = d.shape.steps;
+      const [x = 0, y = 0] = start?.at ?? [];
+      return d.name === 'stroke' && box !== null && start?.verb === 'moveTo' && (x < box.x || y < box.y);
+    });
+    expect(stroke, 'a stroke crossing the edge of a half-pixel box clip').toBeGreaterThan(-1);
+    expect(drawn[stroke]?.shape.steps.some((step) => step.verb === 'bezierCurveTo')).toBe(true);
+    // The clipped glyphs, begun left of the box so its edge cuts them.
+    const glyphs = drawn.findIndex((d) => {
+      const box = boxed(d);
+      return d.name === 'fillText' && box !== null && Number(d.args[1]) < box.x;
+    });
+    expect(glyphs, 'glyphs crossing the edge of a half-pixel box clip').toBeGreaterThan(-1);
+    // The opaque concave fill: straight edges, unclipped, its corners turning both ways.
+    const concave = drawn.findIndex(
+      (d) =>
+        d.name === 'fill' &&
+        d.clips.length === 0 &&
+        opaque(d.style) &&
+        d.shape.steps.every((step) => ['moveTo', 'lineTo', 'closePath'].includes(step.verb)) &&
+        new Set(turns(corners(d.shape)).filter((turn) => turn !== 0)).size === 2,
+    );
+    expect(concave, 'an opaque, unclipped concave fill').toBeGreaterThan(-1);
+    // The opaque convex fill: curved, unclipped, its control corners all turning one way.
+    const convex = drawn.findIndex(
+      (d) =>
+        d.name === 'fill' &&
+        d.clips.length === 0 &&
+        opaque(d.style) &&
+        d.shape.steps.some((step) => step.verb === 'quadraticCurveTo') &&
+        new Set(turns(corners(d.shape)).filter((turn) => turn !== 0)).size === 1,
+    );
+    expect(convex, 'an opaque, unclipped, curved convex fill').toBeGreaterThan(-1);
+    // All in the paint's first pass, before its own read.
+    for (const at of [stroke, glyphs, concave, convex]) expect(at).toBeLessThan(read);
+  }
+
+  it('draws a stroke and glyphs under a half-pixel box clip, and opaque concave and convex fills, in every paint', async () => {
+    const actual = await vi.importActual<typeof React>('react');
+    const early = Reflect.get(structure, 'EarlyStructuralCanvas') as (() => unknown) | undefined;
+    expect(typeof early, 'the production early canvas is wired').toBe('function');
+    if (!early) return;
+    const { context, drawn, depth, clips } = pen();
+    const target = { width: 512, height: 512, getContext: () => context };
+    vi.stubGlobal('Path2D', Shape);
+    const cleanups: (() => void)[] = [];
+    vi.mocked(React.useRef).mockReturnValue({ current: target });
+    vi.mocked(React.useLayoutEffect).mockImplementation((effect) => {
+      const cleanup = effect();
+      if (cleanup) cleanups.push(cleanup);
+    });
+    const root = {
+      querySelectorAll: (selector: string) => (selector === 'canvas' ? [target] : []),
+    } as unknown as HTMLElement;
+    try {
+      // At mount, then the first cold turns (structuralWarmTurns starts at 18) and a later one.
+      early();
+      for (const turn of [undefined, 18, 19, 3]) {
+        if (turn !== undefined) paintStructuralWarmUp(root, turn);
+        expectAnalyticDrawing(drawn, target);
+        expect(depth()).toBe(0);
+        expect(clips()).toEqual([]);
+        drawn.length = 0;
+      }
+    } finally {
+      cleanups.forEach((cleanup) => cleanup());
+      vi.unstubAllGlobals();
+      vi.mocked(React.useRef).mockImplementation(actual.useRef);
+      vi.mocked(React.useLayoutEffect).mockImplementation(actual.useLayoutEffect);
+    }
+  });
+});
+
+// warm11: the same cold starts' next miss, "RP((BGRA8+D24_S8 x4->1).rgba) + CoverBoundsRenderStep[InverseCover] +
+// SolidColor SrcOver ", which a translucent rounded 1 px border (the selected row's) makes at its tile's first raster
+// (traced). Only the copy with the selected row drew it, shown at turns 16 and 17 of the cycle (a cold one begins at 18): after the cap on a cold
+// CI Mac (motionpanels-warm-pipelines.spec.ts:121, 6 Dec: missing in one run, made at first use in another).
+it('draws the selected row’s translucent rounded border from mount, outside the turn-gated copies (warm11)', () => {
+  const html = renderToStaticMarkup(createElement(StructuralWarmUp));
+  const early = /<span[^>]*data-warm-early-border=""[^>]*>/u.exec(html)?.[0] ?? '';
+  expect(early, 'an early border').not.toBe('');
+  expect(html.indexOf(early)).toBeLessThan(html.indexOf('data-warm-structure-copy'));
+  const classes = /class="([^"]*)"/u.exec(early)?.[1]?.split(' ') ?? [];
+  for (const name of rowClass({ selected: true }).split(' ')) expect(classes).toContain(name);
+  expect(early).not.toContain('visibility');
+  expect(early).not.toContain('opacity');
 });
 
 it('offers the structural picture in the four cold callbacks before a cap can cut the first steady pass', () => {
