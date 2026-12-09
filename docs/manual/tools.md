@@ -4,7 +4,7 @@ The tools a sabha needs now and then each have a button of their own in the righ
 
 ## The tool buttons and the Tools menu
 
-**What it is.** A button for each tool under **LIVE**, after **Timers**. Press it and the tool opens beside the buttons, with a line saying what it does and the button that opens its window. One tool is open at a time, and none when Drashti starts. It scrolls beside the buttons while LIVE stays still; in a short window, if **Chat** is open and its messages would not fit whole there, the whole column scrolls instead. **Tools** in the menu bar has the same, and choosing one there opens its tool too (**Picture in Picture…** opens its panel alone, with no window): Add a Video Input…, Picture in Picture…, QR code…, then Lower Thirds Studio…, MIDI Controller… and OSC Control…, and last, apart, **Ready? Check Before the Sabha…**, the check before the sabha (it was in the top bar until alpha.27).
+**What it is.** A button for each tool under **LIVE**, after **Timers**. Press it and the tool opens beside the buttons, with a line saying what it does and the button that opens its window. One tool is open at a time, and none when Drashti starts. It scrolls beside the buttons while LIVE stays still; in a short window, if **Chat** is open and its messages would not fit whole there, or the **Picture in Picture** panel's first part would not, the whole column scrolls instead. **Tools** in the menu bar has the same, and choosing one there opens its tool too (**Picture in Picture…** opens its panel alone, with no window): Add a Video Input…, Picture in Picture…, QR code…, then Lower Thirds Studio…, MIDI Controller… and OSC Control…, and last, apart, **Ready? Check Before the Sabha…**, the check before the sabha (it was in the top bar until alpha.27).
 
 **When you would use it.** Whenever you need one of these tools.
 
@@ -95,6 +95,8 @@ The camera address, certificate and phone trust must be supplied before setup; D
 **On the screens now.** While a box is up, a red-edged block at the top of the panel says **On the screens now** and names it ("Stage camera · bottom right, Medium"), and the tool's heading says **On**. Its **Swap big and small** changes the box and the main picture over; press it again to change them back. Its **Take off** takes only the box off: the main picture, the background and the sound stay as they are. The line under **LIVE** has **Swap**, **Take off** and **Change…**, which brings back this panel, and while a box is up **Picture in Picture** along the bottom is lit: pressing it takes off the box. You can also drag the box in **LIVE** to put it anywhere on the screen.
 
 **More choices.** **More choices…**, at the foot of the panel, opens Picture in Picture… for the border, the rounded corners and how it comes on and goes off. **Tools › Picture in Picture…** in the menu bar opens the panel.
+
+**In a short window.** On a short screen, such as a 1366 × 768 laptop (the window's inside 740 px tall or less), the panel's first part, from **What to show small** to **Show on the screens**, may not fit under **LIVE**. Then the whole right column scrolls so the panel is seen whole: **LIVE** may scroll out of sight, but the show's keys still work, and when the panel closes **LIVE** stands still again.
 
 **No camera yet.** With no camera named, **Camera** says **No camera yet.** and offers **Add a camera…**, which opens **Add a Video Input…** (see **Video inputs** above). With no pictures or videos, import them in the **Library** first.
 
