@@ -144,3 +144,35 @@ test('the studio’s settings: a field’s and a choice’s focus ring whole ins
     await app.close();
   }
 });
+
+test('the slide editor’s Objects list: a row’s and its Hide’s focus rings whole inside the list’s scroll', async () => {
+  test.setTimeout(120_000);
+  const { app, userData } = await launchApp();
+  try {
+    const win = await operatorPage(app);
+    await operatorReady(win);
+    const file = join(userData, 'Placeholder Objects Rings.txt');
+    writeFileSync(file, '[Verse]\nPlaceholder objects words\n');
+    const [id] = await importAndGetIds(win, [file]);
+    if (!id) throw new Error('Placeholder presentation did not import');
+    const opened = await win.evaluate(
+      (pid) => (globalThis as PageGlobals).drashti.slideEditor.open(pid, null),
+      id,
+    );
+    expect(opened.ok).toBe(true);
+    const { ed, editor } = await slideEditorWindow(app);
+    await sizeSlideEditor(app, ed, CI_WINDOW);
+    const p = await onEditorSlide(ed, 960, 540);
+    await ed.mouse.click(p.x, p.y);
+    await expect(editor.getByTestId('editor-status')).toContainText('Text box');
+    const objects = editor.getByTestId('editor-objects');
+    await expect(objects.getByTestId('editor-object')).toHaveCount(1);
+    await tabTo(ed, (el) => el.getAttribute('data-testid') === 'object-select', 'the object’s row');
+    await expectWholeRing(ed, 'the object’s row');
+    await ed.keyboard.press('Tab');
+    await expect(objects.getByRole('button', { name: /^Hide / })).toBeFocused();
+    await expectWholeRing(ed, 'its Hide');
+  } finally {
+    await app.close();
+  }
+});
