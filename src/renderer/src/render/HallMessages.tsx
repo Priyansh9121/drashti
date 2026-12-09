@@ -264,11 +264,14 @@ interface Shown {
 /**
  * Messages in one place go one above another: from the edge inwards at the top and bottom, a column in the middle.
  * A band runs the whole width whatever its words' column, so the bands in one row are one place (alpha.27,
- * ui-output12: a left band and a centre band along the bottom were drawn one over the other).
+ * ui-output12: a left band and a centre band along the bottom were drawn one over the other), and so are the bands
+ * let go at one height, wherever across (a dragged band keeps only its height).
  */
 export const messageGroupKey = (look: Pick<MessageLook, 'place' | 'behind'>): string =>
   isDragged(look.place)
-    ? `dragged:${String(look.place.x)},${String(look.place.y)}`
+    ? look.behind === 'band'
+      ? `dragged-band:${String(look.place.y)}`
+      : `dragged:${String(look.place.x)},${String(look.place.y)}`
     : look.behind === 'band'
       ? `${look.place.row}-band`
       : `${look.place.row}-${look.place.column}-box`;
