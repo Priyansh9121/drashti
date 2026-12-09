@@ -330,7 +330,13 @@ describe('root-owned navigation and foundation rendering', () => {
       );
     const closed = draw();
     expect(closed.match(/data-tool-slot=/gu)).toHaveLength(11);
-    expect(closed.match(/tabindex="0"/gu)).toHaveLength(1);
+    // One Tab stop in the toolbar (its roving tools). Standing (the default verdict) the drawer is one of its own too,
+    // named, outside the toolbar (alpha.27's a-drawerfocus; tool-drawer-focus.test).
+    expect(closed.match(/<button[^>]*tabindex="0"/gu)).toHaveLength(1);
+    expect(closed.match(/tabindex="0"/gu)).toHaveLength(2);
+    expect(closed).toMatch(
+      /data-testid="tool-drawer-scroll"[^>]*role="group" aria-label="No tool open" tabindex="0"/u,
+    );
     expect(closed).not.toContain('data-fixture-body=');
     const detach = controller.attach({
       hasModal: () => false,
