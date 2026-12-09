@@ -1,7 +1,13 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { FIRST_FRAME_MS, SLOW_START_MS } from '../../../shared/no-picture';
 import { watchStart } from './no-picture';
-import { type EndOfWait, PRESENT_WAIT_MS, quietEndOfWait, untilPresented } from './present-wait';
+import {
+  type EndOfWait,
+  PRESENT_WAIT_MS,
+  quietEndOfWait,
+  untilPresented,
+  watchFirstFrame,
+} from './present-wait';
 
 /*
  * A background video drawn over the picture before (another background, the Wallpaper, black-out's cover) takes it
@@ -15,6 +21,7 @@ import { type EndOfWait, PRESENT_WAIT_MS, quietEndOfWait, untilPresented } from 
 
 /** HTMLMediaElement's readiness values (no DOM here). */
 const HAVE_METADATA = 1;
+const HAVE_CURRENT_DATA = 2;
 const HAVE_ENOUGH_DATA = 4;
 
 class FakeVideo extends EventTarget {
@@ -76,9 +83,23 @@ class FakeWatch {
   }
 }
 
-/** The wait, as BackgroundMedia.tsx's slot starts it once the video is drawn over the picture before. */
-const wait = (video: FakeVideo, presented: () => void, watch = new FakeWatch()): (() => void) =>
-  untilPresented(video, presented, watch.start);
+/**
+ * The wait, as BackgroundMedia.tsx's slot starts it once the video is drawn over the picture before, its first frame
+ * watched from its load (watchFirstFrame). A video with a frame where it is, not seeking, had that frame presented
+ * before the wait began (as Chromium presents a decoded frame on a page that draws), unless `starved` (its page drawing
+ * nothing yet: CI 48221775238); `before`: a frame of its load was presented before the wait, whatever it has now.
+ */
+const wait = (
+  video: FakeVideo,
+  presented: () => void,
+  watch = new FakeWatch(),
+  shown: { starved?: boolean; before?: boolean } = {},
+): (() => void) => {
+  const first = watchFirstFrame(video);
+  if (shown.before ?? (shown.starved !== true && video.readyState >= HAVE_CURRENT_DATA && !video.seeking))
+    video.present();
+  return untilPresented(video, presented, watch.start, first.presented);
+};
 
 describe('a background video drawn over the picture before (render/present-wait.ts)', () => {
   beforeEach(() => {
@@ -86,6 +107,45 @@ describe('a background video drawn over the picture before (render/present-wait.
   });
   afterEach(() => {
     vi.useRealTimers();
+  });
+
+  it('keeps the picture before while a video held still has its frame decoded but not yet presented (CI 48221775238: its page starved of drawing)', () => {
+    // CI's Windows, S5's reset cut from blue to red during a 7 s trace flush: the red held still with its frame decoded
+    // (readyState 4), the timer let the blue go 300 ms on before Chromium had presented any frame of the red, and the
+    // stream had one pure black frame between them (frame 1678, 0.38 s after the cut).
+    const video = new FakeVideo();
+    video.paused = true;
+    const presented = vi.fn();
+    wait(video, presented, undefined, { starved: true });
+    vi.advanceTimersByTime(PRESENT_WAIT_MS * 10);
+    expect(
+      presented,
+      'decoded, no frame of it presented yet: the picture before stays',
+    ).not.toHaveBeenCalled();
+    video.present();
+    expect(presented).toHaveBeenCalledTimes(1);
+  });
+
+  it('keeps the picture before after its seek lands, held there at rate 0, until a frame of it is presented', () => {
+    // The same cut: sent to 0 by the reset's move as it loaded, its seek landed ahead and it was held there at rate 0
+    // (render/playback.ts HOLD_AHEAD), its frame decoded, nothing of it presented yet.
+    const video = new FakeVideo();
+    video.seeking = true;
+    video.readyState = HAVE_METADATA;
+    const presented = vi.fn();
+    wait(video, presented, undefined, { starved: true });
+    video.seeking = false;
+    video.readyState = HAVE_ENOUGH_DATA;
+    video.playbackRate = 0;
+    video.dispatchEvent(new Event('seeked'));
+    video.dispatchEvent(new Event('ratechange'));
+    vi.advanceTimersByTime(PRESENT_WAIT_MS * 10);
+    expect(
+      presented,
+      'landed and held, no frame of it presented yet: the picture before stays',
+    ).not.toHaveBeenCalled();
+    video.present();
+    expect(presented).toHaveBeenCalledTimes(1);
   });
 
   it('lets the picture before go at its first presented frame, once', () => {
@@ -248,13 +308,15 @@ describe('a background video drawn over the picture before (render/present-wait.
     expect(goingDone).toHaveBeenCalledTimes(1);
   });
 
-  it('lets a paused video go PRESENT_WAIT_MS after its seek lands, should no frame callback come for it', () => {
+  it('lets a paused video go PRESENT_WAIT_MS after its seek lands, should no frame callback come for it, a frame of its load presented before', () => {
+    // Chromium presents no new frame for a seek to where a paused video is. With no frame of its load presented at all,
+    // its seek's landing is not enough (CI 48221775238; above).
     const video = new FakeVideo();
     video.paused = true;
     video.seeking = true;
     video.readyState = HAVE_METADATA;
     const presented = vi.fn();
-    wait(video, presented);
+    wait(video, presented, undefined, { before: true });
     vi.advanceTimersByTime(PRESENT_WAIT_MS * 3);
     video.seeking = false;
     video.readyState = HAVE_ENOUGH_DATA;
@@ -272,8 +334,11 @@ describe('a background video drawn over the picture before (render/present-wait.
       webkitDecodedFrameCount: 1,
     });
     const presented = vi.fn();
-    untilPresented(video, presented, (end) =>
-      watchStart(video as unknown as HTMLVideoElement, 'placeholder-media', () => end()),
+    untilPresented(
+      video,
+      presented,
+      (end) => watchStart(video as unknown as HTMLVideoElement, 'placeholder-media', () => end()),
+      watchFirstFrame(video).presented,
     );
     vi.advanceTimersByTime(FIRST_FRAME_MS - 1);
     expect(presented).not.toHaveBeenCalled();
@@ -293,23 +358,48 @@ describe('a background video drawn over the picture before (render/present-wait.
     expect(presented).toHaveBeenCalledTimes(1);
   });
 
-  it('keeps the picture before while a paused video has no frame where it is (not seeking); its data in, let go PRESENT_WAIT_MS after', () => {
+  it('keeps the picture before while a paused video has no frame where it is (not seeking); its data in, let go PRESENT_WAIT_MS after with a frame of its load presented, else at its frame', () => {
     // a24-review-bgblack SHOULD-1: the frame guard alone; its data coming in arms the timer ('loadeddata' or 'canplay').
+    // Its data in with no frame of its load presented yet is decoded alone: its frame is waited for (CI 48221775238).
     for (const event of ['loadeddata', 'canplay'] as const) {
-      const video = new FakeVideo();
-      video.paused = true;
-      video.readyState = HAVE_METADATA;
-      const presented = vi.fn();
-      wait(video, presented);
-      vi.advanceTimersByTime(PRESENT_WAIT_MS * 10);
-      expect(presented, `${event}: no frame where it is`).not.toHaveBeenCalled();
-      video.readyState = HAVE_ENOUGH_DATA;
-      video.dispatchEvent(new Event(event));
-      vi.advanceTimersByTime(PRESENT_WAIT_MS - 1);
-      expect(presented, event).not.toHaveBeenCalled();
-      vi.advanceTimersByTime(1);
-      expect(presented, event).toHaveBeenCalledTimes(1);
+      for (const before of [true, false]) {
+        const what = `${event}, a frame presented before: ${String(before)}`;
+        const video = new FakeVideo();
+        video.paused = true;
+        video.readyState = HAVE_METADATA;
+        const presented = vi.fn();
+        wait(video, presented, undefined, { before });
+        vi.advanceTimersByTime(PRESENT_WAIT_MS * 10);
+        expect(presented, `${what}: no frame where it is`).not.toHaveBeenCalled();
+        video.readyState = HAVE_ENOUGH_DATA;
+        video.dispatchEvent(new Event(event));
+        vi.advanceTimersByTime(PRESENT_WAIT_MS - 1);
+        expect(presented, what).not.toHaveBeenCalled();
+        vi.advanceTimersByTime(1);
+        if (!before) {
+          vi.advanceTimersByTime(PRESENT_WAIT_MS * 10);
+          expect(presented, `${what}: decoded, not presented`).not.toHaveBeenCalled();
+          video.present();
+        }
+        expect(presented, what).toHaveBeenCalledTimes(1);
+      }
     }
+  });
+
+  it('watches the first frame of a load: presented only once Chromium presents one, asking nothing more once stopped', () => {
+    const video = new FakeVideo();
+    const first = watchFirstFrame(video);
+    expect(first.presented()).toBe(false);
+    expect(video.asked).toBe(1);
+    video.present();
+    expect(first.presented()).toBe(true);
+    expect(video.asked).toBe(0);
+    const stopped = new FakeVideo();
+    const before = watchFirstFrame(stopped);
+    before.stop();
+    expect(stopped.asked).toBe(0);
+    stopped.present();
+    expect(before.presented(), 'stopped with its load: nothing more read').toBe(false);
   });
 });
 
@@ -350,6 +440,7 @@ describe('the quiet end of a background video’s wait (render/present-wait.ts q
       video,
       presented,
       quietEndOfWait(video as unknown as HTMLVideoElement, 'placeholder-media'),
+      watchFirstFrame(video).presented,
     );
     const step = (ms: number) => {
       for (let t = 0; t < ms; t += 500) {
