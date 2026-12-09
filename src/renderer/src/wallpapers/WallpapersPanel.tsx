@@ -108,8 +108,12 @@ export function WallpaperTile({ wallpaper, chosen }: { wallpaper: Wallpaper; cho
         aria-pressed={chosen}
         aria-label={`${wallpaper.name}${count > 1 ? `, ${String(count)} pictures in turn` : ''}${missing ? `, ${missing.label}` : ''}`}
         title={chosen ? `${wallpaper.name}: in use (click for none)` : `${wallpaper.name}: click to use it`}
+        // Under 15rem (the list's own width: the left column in a 1024-wide window) a row, its picture beside its name;
+        // a tile from 15rem, its picture over its name (alpha.27 A, ui-flows12: three tiles to a row there left each name
+        // about 53 px, "Placeh…", and two to a row took the playlists' room).
         className={cx(
-          'group flex w-full min-w-0 flex-col rounded-md border p-1 text-left transition-colors',
+          'group flex w-full min-w-0 items-center gap-1.5 rounded-md border p-1 text-left transition-colors',
+          '@[15rem]/wallpaper-list:flex-col @[15rem]/wallpaper-list:items-stretch @[15rem]/wallpaper-list:gap-0',
           over
             ? 'border-accent bg-panel-3'
             : chosen
@@ -134,8 +138,11 @@ export function WallpaperTile({ wallpaper, chosen }: { wallpaper: Wallpaper; cho
       >
         <span
           className={cx(
-            'relative block w-full overflow-hidden rounded',
-            shown ? 'aspect-video bg-black' : 'min-h-16 bg-warning-bg px-1 py-5',
+            'relative block shrink-0 overflow-hidden rounded @[15rem]/wallpaper-list:w-full',
+            shown
+              ? 'aspect-video w-12 bg-black'
+              : // Its warning on one line beside the name (up to about half the row), as tall as a picture there.
+                'max-w-[55%] bg-warning-bg px-1 py-1 @[15rem]/wallpaper-list:max-w-none @[15rem]/wallpaper-list:min-h-16 @[15rem]/wallpaper-list:py-5',
           )}
         >
           {shown ? (
@@ -178,7 +185,10 @@ export function WallpaperTile({ wallpaper, chosen }: { wallpaper: Wallpaper; cho
             </span>
           )}
         </span>
-        <Truncate text={wallpaper.name} className="mt-0.5 block w-full text-xs" />
+        <Truncate
+          text={wallpaper.name}
+          className="flex-1 text-xs @[15rem]/wallpaper-list:mt-0.5 @[15rem]/wallpaper-list:w-full @[15rem]/wallpaper-list:flex-none"
+        />
       </button>
     </li>
   );
@@ -268,7 +278,7 @@ export function WallpapersPanel({ fill = false }: { fill?: boolean } = {}) {
       aria-labelledby={headingId}
       data-testid="wallpapers"
       className={cx(
-        'flex min-h-0 flex-col',
+        '@container/wallpaper-list flex min-h-0 flex-col',
         fill ? 'flex-1' : 'max-h-[45%] shrink-0 border-t border-line',
         over && 'bg-panel-2',
       )}
@@ -321,12 +331,12 @@ export function WallpapersPanel({ fill = false }: { fill?: boolean } = {}) {
         </div>
       ) : (
         // The ring's room above the first row (alpha.27, ui-flows12): the list scrolls, so its top cut the first row's
-        // ring away by its 4 px (2 px ring, 2 px apart); its sides and foot had theirs. Three to a row at every width:
-        // two in the least column (ui-flows12, e553cb036) gave 3 wallpapers two rows, and in CI's Windows window the
-        // playlists kept 176 of their 180 px (wallpapers.spec); the names there stay short, whole in their tooltips.
+        // ring away by its 4 px (2 px ring, 2 px apart); its sides and foot had theirs. One to a row under 15rem, each a
+        // row with its name beside its picture (three wallpapers ~60 px taller than one row of three tiles; two tiles to
+        // a row took ~100 px, and on CI's Windows the playlists kept 176 of wallpapers.spec's 180); three from 15rem.
         <ul
           aria-label="Wallpapers"
-          className="grid min-h-0 grid-cols-3 content-start gap-1 overflow-y-auto px-2 pt-1 pb-2"
+          className="grid min-h-0 grid-cols-1 content-start gap-1 overflow-y-auto px-2 pt-1 pb-2 @[15rem]/wallpaper-list:grid-cols-3"
         >
           {wallpapers.map((w) => (
             <WallpaperTile key={w.id} wallpaper={w} chosen={w.id === view?.chosenId} />
