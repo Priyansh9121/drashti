@@ -327,6 +327,7 @@ function Output() {
           part={part}
           style={warpStyle}
           clip={clip}
+          wholePixels={clip}
           className="absolute inset-0"
         >
           <WarmUp
@@ -355,6 +356,9 @@ function Output() {
                   part={part}
                   style={warpStyle}
                   clip={clip}
+                  // The picture fills the screen on whole pixels: no line at its edges (render/whole-pixels.ts).
+                  // Not warped out of square: PictureFrame covers round the quad worked out as before.
+                  wholePixels={clip}
                   className="absolute inset-0"
                 >
                   <CanvasClip.Provider value={clip}>
