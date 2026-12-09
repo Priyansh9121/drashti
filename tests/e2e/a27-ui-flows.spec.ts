@@ -516,6 +516,17 @@ test('the Sabha flow: in a narrow list a row’s Edit, Add item below and Remove
     await panel.getByTestId('flow-row-edit').nth(2).click();
     await expect(dialog.getByTestId('flow-item-no')).toHaveValue('3');
     await cancel();
+    // Its + adds below it (numbered "2a" to begin with; Cancel adds nothing), its trash removes it (Undo puts it back).
+    await rows.nth(1).hover();
+    await panel.getByTestId('flow-row-add').nth(1).click();
+    await expect(dialog.getByTestId('flow-item-no')).toHaveValue('2a');
+    await cancel();
+    await expect(rows).toHaveCount(5);
+    await rows.nth(4).hover();
+    await panel.getByTestId('flow-row-remove').nth(4).click();
+    await expect(rows).toHaveCount(4);
+    await win.getByTestId('undo-removal').getByRole('button').click();
+    await expect(rows).toHaveCount(5);
 
     // 1024 × 645 (the playlists' least, 220 px): the ⋯ alone on each row, and every word whole on its line.
     await sizeTo(app, win, SIZES[0]);
@@ -523,14 +534,15 @@ test('the Sabha flow: in a narrow list a row’s Edit, Add item below and Remove
     for (const id of THREE) expect(await laidOut(id), `${id} at 1024`).toBe(0);
     expect(await rows.evaluateAll(wordsBroken), 'words broken at 1024').toEqual([]);
     const more = panel.getByTestId('flow-row-more');
+    // The three's Tab rules: shown and a Tab stop on the row with the keyboard only, straight after the row.
+    await rows.nth(2).focus();
+    await expect(more.nth(2)).toBeVisible();
     // Named for its item, saying it opens a menu; a 28 px target, as the three are.
     await expect(more.nth(2)).toHaveAccessibleName('Actions for item 3');
     await expect(more.nth(2)).toHaveAttribute('aria-haspopup', 'menu');
     const box = await more.nth(2).boundingBox();
     expect(Math.abs((box?.width ?? 0) - 28), 'the ⋯ is 28 px wide').toBeLessThanOrEqual(0.5);
     expect(Math.abs((box?.height ?? 0) - 28), 'the ⋯ is 28 px tall').toBeLessThanOrEqual(0.5);
-    // The three's Tab rules: a Tab stop on the row with the keyboard only, straight after the row.
-    await rows.nth(2).focus();
     await expect(more.nth(2)).toHaveAttribute('tabindex', '0');
     await expect(more.nth(1)).toHaveAttribute('tabindex', '-1');
     await win.keyboard.press('Tab');
@@ -632,13 +644,18 @@ test('the Sabha flow: a wrapped line never starts with its middle dot (Now, Next
     const lines = panel.locator(
       '[data-testid="flow-now"], [data-testid="flow-next"], [data-testid="flow-row"]',
     );
-    for (const tab of ['Read list', 'PDF page']) {
+    // The read list: Now's 2 dots (its number, program and details), Next up's 4 and the rows' 20; the PDF page: Now's
+    // and Next up's.
+    for (const [tab, least] of [
+      ['Read list', 26],
+      ['PDF page', 6],
+    ] as const) {
       await panel.getByRole('tab', { name: tab }).click();
       for (const s of SIZES) {
         await sizeTo(app, win, s);
         const got = await lines.evaluateAll(dotsStartingLines);
         const at = `in ${tab} at ${String(s.width)}`;
-        expect(got.dots, `the dots found ${at}`).toBeGreaterThanOrEqual(8);
+        expect(got.dots, `the dots found ${at}`).toBeGreaterThanOrEqual(least);
         // At the least width lines wrap, the case this pins.
         if (s.width === 1024) expect(got.wrapped, `lines that wrap ${at}`).toBeGreaterThan(0);
         expect(got.alone, at).toEqual([]);
