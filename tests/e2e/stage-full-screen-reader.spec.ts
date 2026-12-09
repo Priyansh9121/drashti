@@ -30,12 +30,9 @@ test('the stage display’s Full screen button, out of the way of the stage’s 
     const button = p.getByTestId('stage-full-screen');
     await expect(p.getByRole('button', { name: 'Full screen' })).toBeVisible();
 
-    // A few seconds on, out of the way: faded and taking no tap.
+    // A few seconds on, out of the way: faded.
     await expect(button).toHaveAttribute('data-shown', 'false', { timeout: 15_000 });
     await expect(button).toHaveCSS('opacity', '0');
-    await expect(button).toHaveCSS('pointer-events', 'none');
-    // Above the picture: nothing of it inside the page's picture.
-    await expect.poll(() => button.evaluate((b) => b.getBoundingClientRect().bottom)).toBeLessThanOrEqual(0);
     // Still a button a screen reader finds, by its name, and not hidden from it.
     await expect(p.getByRole('button', { name: 'Full screen' })).toHaveCount(1);
     const exposed = await button.evaluate((b) => ({
@@ -50,6 +47,9 @@ test('the stage display’s Full screen button, out of the way of the stage’s 
       ariaHidden: false,
       inert: false,
     });
+    // Above the picture, nothing of it inside the page's picture, and taking no tap.
+    await expect.poll(() => button.evaluate((b) => b.getBoundingClientRect().bottom)).toBeLessThanOrEqual(0);
+    await expect(button).toHaveCSS('pointer-events', 'none');
     await context.close();
   } finally {
     await browser.close();
