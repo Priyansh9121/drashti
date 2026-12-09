@@ -176,3 +176,63 @@ test('the slide editor’s Objects list: a row’s and its Hide’s focus rings 
     await app.close();
   }
 });
+
+test('the studio’s preview keeps the screens’ 16:9 at any size of its window, its row and words under it, above the footer: as wide as its area where that fits', async () => {
+  test.setTimeout(120_000);
+  const { app, studio } = await openStudio();
+  try {
+    // Wide and short (it was squeezed to 2.15:1 and 1.90:1), the least window, and sizes where its width rules.
+    for (const size of [
+      { width: 1920, height: 800 },
+      { width: 1280, height: 560 },
+      { width: 900, height: 560 },
+      CI_WINDOW,
+      { width: 1280, height: 720 },
+      { width: 1920, height: 1080 },
+    ]) {
+      const what = `the studio at ${String(size.width)} × ${String(size.height)}`;
+      await sizeStudio(app, studio, size);
+      // Laid out with the window's new size (CSS alone places it: no frame to wait for).
+      const read = await studio.evaluate(() => {
+        const box = (sel: string) => document.querySelector(sel)?.getBoundingClientRect() ?? null;
+        const preview = box('[data-testid="lower-third-preview"]');
+        const area = box('section[aria-label="Preview"]');
+        const row = document.querySelector('[aria-label="Behind the preview"]')?.parentElement;
+        const words = row?.nextElementSibling?.getBoundingClientRect() ?? null;
+        const footer = box('[data-testid="lt-studio"] footer');
+        if (!preview || !area || !words || !footer) return null;
+        return {
+          shape: preview.width / preview.height,
+          width: preview.width,
+          area: { width: area.width, height: area.height },
+          // What goes under the preview: the gaps, the row and the words.
+          under: words.bottom - preview.bottom,
+          leftRoom: preview.left - area.left,
+          rightRoom: area.right - preview.right,
+          top: preview.top - area.top,
+          wordsBottom: words.bottom,
+          areaBottom: area.bottom,
+          footerTop: footer.top,
+        };
+      });
+      expect(read, `${what}: the preview, its area, its row and words, the footer`).not.toBeNull();
+      if (!read) continue;
+      const said = `${what}: ${JSON.stringify(read)}`;
+      expect(Math.abs(read.shape - 16 / 9), `${said}: 16:9`).toBeLessThan(0.02);
+      expect(Math.abs(read.top), `${said}: at its area's top`).toBeLessThan(0.5);
+      expect(read.leftRoom, `${said}: inside its area`).toBeGreaterThanOrEqual(-0.5);
+      expect(Math.abs(read.leftRoom - read.rightRoom), `${said}: in the middle`).toBeLessThan(1);
+      expect(read.wordsBottom, `${said}: its words inside its area`).toBeLessThanOrEqual(
+        read.areaBottom + 0.5,
+      );
+      expect(read.wordsBottom, `${said}: its words above the footer`).toBeLessThanOrEqual(
+        read.footerTop + 0.5,
+      );
+      // As wide as its area wherever its area has the height for that and what goes under it, as before.
+      if ((read.area.width * 9) / 16 + read.under <= read.area.height)
+        expect(Math.abs(read.width - read.area.width), `${said}: as wide as its area`).toBeLessThan(1);
+    }
+  } finally {
+    await app.close();
+  }
+});
