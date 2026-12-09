@@ -175,7 +175,7 @@ const lowerThirdOn = (output: Page) =>
     return { bottom: scene.offsetHeight - (top + third.offsetHeight), transform: third.style.transform };
   });
 
-test('a lower third on air moves up out of the standard band’s way as the band comes in, by the engine’s clock; at once with reduced motion', async () => {
+test('a lower third on air moves up out of the standard band’s way as the band comes in, by the engine’s clock, with reduced motion on the show computer too', async () => {
   test.setTimeout(150_000);
   const { app } = await launchApp({ DRASHTI_WINDOWED_OUTPUTS: '1', DRASHTI_TEST_CLOCK_HOLD: '1' });
   try {
@@ -211,17 +211,16 @@ test('a lower third on air moves up out of the standard band’s way as the band
       await expect.poll(async () => (await lowerThirdOn(output))?.bottom ?? 0).toBeGreaterThan(own.bottom);
       const start = await lowerThirdOn(output);
       if (!start) throw new Error('no lower third');
-      if (reduced) {
-        // Reduced motion: there at once.
-        expect(start.transform).toBe('');
-      } else {
-        // Drawn at its own height at the start: moved down by just the difference.
-        const offset = Number(/^translateY\(([\d.]+)px\)$/.exec(start.transform)?.[1]);
-        expect(Math.abs(offset - (start.bottom - own.bottom))).toBeLessThanOrEqual(1.5);
-        // At its place a quarter of a second after the band went up, nothing left moved.
-        await holdClock(app, shownAt + 250);
-        await expect.poll(async () => (await lowerThirdOn(output))?.transform).toBe('');
-      }
+      // Drawn at its own height at the start: moved down by just the difference. Reduced motion on the show computer
+      // changes nothing the audience screens draw (docs/design.md, section 40).
+      const offset = Number(/^translateY\(([\d.]+)px\)$/.exec(start.transform)?.[1]);
+      expect(
+        Math.abs(offset - (start.bottom - own.bottom)),
+        reduced ? 'reduced motion' : 'motion',
+      ).toBeLessThanOrEqual(1.5);
+      // At its place a quarter of a second after the band went up, nothing left moved.
+      await holdClock(app, shownAt + 250);
+      await expect.poll(async () => (await lowerThirdOn(output))?.transform).toBe('');
       await holdClock(app, null);
       await run(win, { type: 'hideMessage', messageId: id });
       await expect(output.locator('[data-layer="messages"]')).toHaveCount(0);
