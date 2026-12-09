@@ -1,4 +1,4 @@
-import type { ElectronApplication, Page } from '@playwright/test';
+import type { ElectronApplication, Locator, Page } from '@playwright/test';
 import { expect, test } from '@playwright/test';
 import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -253,6 +253,65 @@ test('the slide editor’s selects show their words whole: Design’s every choi
     }
   } finally {
     await app.close();
+  }
+});
+
+/** The slide editor open on a placeholder presentation of one slide. */
+async function openSlideEditor(
+  name: string,
+): Promise<{ app: ElectronApplication; ed: Page; editor: Locator }> {
+  const { app, userData } = await launchApp();
+  try {
+    const win = await operatorPage(app);
+    await operatorReady(win);
+    const file = join(userData, `${name}.txt`);
+    writeFileSync(file, `[Verse]\n${name} words\n`);
+    const [id] = await importAndGetIds(win, [file]);
+    if (!id) throw new Error('Placeholder presentation did not import');
+    const opened = await win.evaluate(
+      (pid) => (globalThis as PageGlobals).drashti.slideEditor.open(pid, null),
+      id,
+    );
+    expect(opened.ok).toBe(true);
+    const { ed, editor } = await slideEditorWindow(app);
+    await ed.evaluate(() => document.fonts.ready.then(() => undefined));
+    return { app, ed, editor };
+  } catch (error) {
+    await app.close();
+    throw error;
+  }
+}
+
+test('A: the studio’s Font and the Inspector’s Darken show every choice whole; the Words Font names its whole choice to the pointer', async () => {
+  test.setTimeout(120_000);
+  const { app, ed, editor } = await openSlideEditor('Placeholder A Selects');
+  try {
+    await sizeSlideEditor(app, ed, CI_WINDOW);
+    // The Inspector's Darken had 72 px beside its name: "A band behind the words" and "The whole picture" were cut.
+    const darken = editor.getByTestId('slide-darken');
+    await expect(darken).toBeVisible();
+    expect(
+      await darken.evaluate(cutChoices, false),
+      'the Inspector’s Darken’s choices at 1024 × 645',
+    ).toEqual([]);
+    // Below xl the Words group has no room for "The language’s own": the pointer over it shows the whole choice.
+    await expect(ed.getByTestId('field-font')).toHaveAttribute('title', 'Font: The language’s own');
+  } finally {
+    await app.close();
+  }
+  const { app: app2, studio } = await openStudio();
+  try {
+    for (const size of [CI_WINDOW, { width: 1920, height: 1080 }]) {
+      await sizeStudio(app2, studio, size);
+      await studioTab(studio, 'Style');
+      // Beside the Weight every font's languages were cut, "Noto Sans (English, ગુજરાતી, …", at every size.
+      expect(
+        await studio.getByTestId('lower-third-font').evaluate(cutChoices, false),
+        `the studio’s Font’s choices at ${String(size.width)} × ${String(size.height)}`,
+      ).toEqual([]);
+    }
+  } finally {
+    await app2.close();
   }
 });
 
