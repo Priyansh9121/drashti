@@ -80,4 +80,34 @@ describe('a wallpaper in a narrow column (alpha.27 A, ui-flows12: its name whole
       expect.arrayContaining(['@[15rem]/wallpaper-list:mt-0.5', '@[15rem]/wallpaper-list:w-full']),
     );
   });
+
+  it('with some of its pictures missing, a row shows that mark alone in the count’s corner; a tile shows both, as before', () => {
+    const someMissing: Wallpaper = {
+      ...wallpaper,
+      pictures: [
+        { mediaId: 'picture', name: 'Placeholder.png', missing: false },
+        { mediaId: 'second', name: 'Placeholder 2.png', missing: false },
+        { mediaId: 'third', name: 'Placeholder 3.png', missing: true },
+      ],
+    };
+    const its = renderToStaticMarkup(createElement(WallpaperTile, { wallpaper: someMissing, chosen: false }));
+    const tag = (testId: string) =>
+      new RegExp(`<span[^>]*data-testid="${testId}"[^>]*>`, 'u').exec(its)?.[0] ?? '';
+    // Every word of it still in the row's name for a screen reader.
+    expect(its).toContain('aria-label="Placeholder wallpaper, 3 pictures in turn, 1 of them missing"');
+    expect(classes(tag('wallpaper-some-missing'))).toEqual(
+      expect.arrayContaining([
+        'absolute',
+        'right-px',
+        'bottom-px',
+        '@[15rem]/wallpaper-list:top-0.5',
+        '@[15rem]/wallpaper-list:right-0.5',
+        '@[15rem]/wallpaper-list:bottom-auto',
+      ]),
+    );
+    expect(its).toContain('<span class="hidden @[15rem]/wallpaper-list:inline">1</span>');
+    const count = classes(tag('wallpaper-count'));
+    expect(count).toEqual(expect.arrayContaining(['hidden', '@[15rem]/wallpaper-list:flex']));
+    expect(count).not.toContain('flex');
+  });
 });
