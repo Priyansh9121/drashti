@@ -55,8 +55,9 @@ function Seconds({
 }) {
   const [draft, setDraft] = useState<string | null>(null);
   return (
+    // As wide as NumberInput makes it (w-20): the w-14 asked here never won, Tailwind writing w-20 after it.
     <NumberInput
-      className="h-7 w-14"
+      className="h-7"
       unit="s"
       aria-label={label}
       data-testid={testId}
@@ -254,7 +255,7 @@ export function MotionTools() {
                 ))}
               </Select>
               {/* Each field's word under the middle of its box (alpha.27 A, ui-editor12: spread around under both,
-                  2-6 px off them): the box and its "s" in a column, the word as wide as the box. */}
+                  2-6 px off them): the box and its "s" in a column, the word as wide as the box (NumberInput's w-20). */}
               <div className="flex items-start gap-1">
                 <div className="flex flex-col gap-1">
                   <Seconds
@@ -266,7 +267,7 @@ export function MotionTools() {
                     disabled={disabled || kind === 'none'}
                     onChange={(n) => update(phase, 'delayMs', n)}
                   />
-                  <span className="w-14 text-center text-2xs text-faint">Starts at</span>
+                  <span className="w-20 text-center text-2xs text-faint">Starts at</span>
                 </div>
                 <div className="flex flex-col gap-1">
                   <Seconds
@@ -278,7 +279,7 @@ export function MotionTools() {
                     disabled={disabled || kind === 'none'}
                     onChange={(n) => update(phase, 'durationMs', n)}
                   />
-                  <span className="w-14 text-center text-2xs text-faint">Lasts</span>
+                  <span className="w-20 text-center text-2xs text-faint">Lasts</span>
                 </div>
               </div>
             </div>
