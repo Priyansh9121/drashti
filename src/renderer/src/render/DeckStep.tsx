@@ -122,11 +122,6 @@ const FIRST_FRAME_WAIT_MS = 3000;
  * tenth faster, which nobody sees, so every screen, the slide's sounds and the engine's next step meet again.
  */
 const CATCH_UP_RATE = 1.1;
-/**
- * How late a clip loaded ahead at its start frame may come and still play from where it waits (ms), as playback.ts
- * plays a file already where its clock is within that (Next's clip came so before C3, Session 58).
- */
-const FROM_WHERE_IT_IS_MS = 50;
 
 /** Why the Preloader holds a deck slide's first clip: the slide Next shows, or the one the operator points at. */
 export type AheadFor = 'next' | 'pointed';
@@ -161,10 +156,12 @@ export function chooseAhead<T extends { url: string; fromMs: number }>(
  * How a slide's first clip starts (C3, Session 57; C3, Session 58), as its step mounts it `mountedAt` (the engine's
  * time) for a slide shown `shownAt`, `fromMs` into the clip. A screen joining a slide already up (`deadline` null)
  * plays it by the engine's time, as any clip. Fresh and cold, it is sought, paused, to that frame from the slide's
- * showing (and plays once the frame is in, catching up then). Loaded ahead at that frame (`warmed`) and mounted within
- * a moment of the slide's showing, it plays from there by the engine's time at once; more than a moment late, from
- * there at once all the same, catching up a tenth faster at most: a seek to where the clock is would be a wait for a
- * frame, the slide going away held meanwhile.
+ * showing (and plays once the frame is in, catching up then). Loaded ahead at that frame (`warmed`), it plays from
+ * there at once, its clock from the moment its step mounts, catching up a tenth faster at most for however late that
+ * was: a seek to where the engine's time is would be a wait for a frame, the slide going away held meanwhile. Never by
+ * the engine's time from the slide's showing, even a moment late (macp9, 9 Dec 2026, deck-show Q57-26): playback reads
+ * the engine's time again after this, and a step mounted just under 50 ms late was by then past the 0.05 s it plays
+ * from where it is within (playback.ts onMetadata), so sought: one frame of the slide going away on CI's Mac.
  */
 export function firstClipStart(o: {
   deadline: number | null;
@@ -175,7 +172,6 @@ export function firstClipStart(o: {
 }): { seek?: PlaybackSeek; catchUp?: PlaybackCatchUp } {
   if (o.deadline === null) return {};
   if (!o.warmed) return { seek: { at: o.shownAt, toMs: o.fromMs, paused: true } };
-  if (o.mountedAt - o.shownAt <= FROM_WHERE_IT_IS_MS) return {};
   return playingFrom(o.shownAt, o.fromMs, o.mountedAt);
 }
 
