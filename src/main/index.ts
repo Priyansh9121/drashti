@@ -258,7 +258,7 @@ import {
 import { openingPhotoPlace, openingPhotoThere } from './opening/opening-photo';
 import { OpeningService } from './opening/opening-service';
 import { OpeningSoundSeen, type SoundAsksRead } from './opening/opening-sound-seen';
-import { OpeningKeys } from './opening/opening-start';
+import { OpeningKeys, openingKeysLimitMs, openingWaitsToBeSeen } from './opening/opening-start';
 import { MediaDetailsService } from './media/media-details';
 import { PlayHistory } from './media/play-history';
 import { editedPlayHistory } from './media/edit-play-history';
@@ -442,7 +442,6 @@ import { spawnEventsWorker } from './events/spawn-worker';
 import { DropFolder } from './import/drop-folder';
 import { DROP_SETTLE_MS } from '../shared/drop-folder';
 import { SABHA_FLOW_LIMITS } from '../shared/sabha-flow';
-import { OPENING_MS, OPENING_START_HOLD_MS } from '../shared/opening';
 import { applyStreamSessionSecurity, createProgramWindow, STREAM_PARTITION } from './stream/program-window';
 import { createStreamSoundWindow } from './stream/stream-sound-window';
 import { StreamPageWarmUp } from './stream/stream-warm';
@@ -10417,6 +10416,10 @@ function start(): void {
     sendToOperator(IPC.opening.screens, { at: Date.now() });
   };
   let openingLimit: NodeJS.Timeout | null = null;
+  /** The operator window has been on screen since it was made: its first 'show' (a Mac's comes as it is uncovered). */
+  let operatorSeen = false;
+  /** It waits for the operator window to be on screen: covered from its start (alpha.27, a-openshown). */
+  let openingUnseen = false;
   // Any key ends it, and the main process keeps that key from the page and the menu (Space never moves the show on).
   const openingKeys = new OpeningKeys(() => {
     sendToOperator(IPC.opening.key, { at: Date.now() });
@@ -10425,6 +10428,7 @@ function start(): void {
     // The start has settled: the stream's page may now draw without a warm-up of its own (Session 60, X21).
     streamPageWarmUp.openingOver();
     openingWaits = false;
+    openingUnseen = false;
     openingKeys.stop();
     if (openingLimit) clearTimeout(openingLimit);
     openingLimit = null;
@@ -10441,14 +10445,35 @@ function start(): void {
     streamPageWarmUp.openingPlays();
     openingSince = Date.now();
     openingKeys.start();
+    // A Mac with one display, a show screen restored over the operator window before that window was ever on screen:
+    // a Mac never counts it as shown, and the opening's sound made in it stayed silent (CI's Mac, P10). It waits for
+    // the window to be on screen, told here (openingWindowSeen). Never otherwise: the start is as before (a-openshown).
+    openingUnseen = openingWaitsToBeSeen({
+      mac: process.platform === 'darwin',
+      seen: operatorSeen,
+      covering: coveringScreens(manager.status(), operatorDisplayId()).length,
+    });
+    if (openingUnseen)
+      log.info('Opening: waits for the operator window to be on screen (a screen covers it)');
     // A page that never says it ended (it stopped, say) leaves the keys to the show soon after its two seconds.
     // Its longest hold (the window's, longer than the screens': OPENING_START_HOLD_MS), its photo's wait and its two
-    // seconds, with room to spare (Session 58).
-    openingLimit = setTimeout(openingOver, OPENING_MS + OPENING_START_HOLD_MS + 3000);
+    // seconds, with room to spare (Session 58); covered from its start, its wait for the window first.
+    openingLimit = setTimeout(openingOver, openingKeysLimitMs(openingUnseen));
     // It never moves while the hall's screens are getting ready: told here once they all have drawn.
     openingWaits = screensWarming();
-    return { ...plan, hold: openingWaits };
+    return openingUnseen ? { ...plan, hold: openingWaits, unseen: true } : { ...plan, hold: openingWaits };
   });
+  /** The operator window is on screen (its first 'show'): an opening covered from its start may prepare and move. */
+  const openingWindowSeen = () => {
+    operatorSeen = true;
+    if (!openingUnseen) return;
+    openingUnseen = false;
+    log.info('Opening: the operator window is on screen');
+    sendToOperator(IPC.opening.shown, { at: Date.now() });
+    // From here its limit is that of a start never covered.
+    if (openingLimit) clearTimeout(openingLimit);
+    openingLimit = setTimeout(openingOver, openingKeysLimitMs(false));
+  };
   handle(IPC.opening.ended, (e, how, figures) => {
     if (!fromOperator(e) || openingSince === null) return null;
     openingOver();
@@ -10751,6 +10776,7 @@ function start(): void {
   }
   operatorWindow.once('show', () => {
     log.info(phaseLine('operator window shown'));
+    openingWindowSeen();
   });
   operatorWindow.webContents.once('did-finish-load', () => {
     log.info(phaseLine('operator window loaded'));
