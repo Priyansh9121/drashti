@@ -35,9 +35,12 @@ import { throughLockLater } from '../state-file';
  *
  * Kept as the chat's own file is (chat-store.ts): in the data folder, never the library (so never a backup, nor the
  * library a Report a Problem sends), in the chat's folder, this user's only (0600, a link in its place never
- * followed); added to a moment after a change, off Main's thread, each addition on the disk before the next, and what
- * waits as Drashti quits. Drashti's own log never hears a word or a name of it: only what happened, with an error's
- * code. Nothing here deletes a log: they are the operator's, kept until the operator deletes them.
+ * followed); added to a moment after a change, and what waits as Drashti quits. One queue, in order (review11 C1):
+ * each addition opens its file off Main's thread (where a Windows scanner can hold it), puts its lines in at once on
+ * Main's, then puts them on the disk off the thread again, before the next addition begins; at the quit, an addition
+ * still opening is taken over, its lines first, so the log's last lines never land out of order. Drashti's own log
+ * never hears a word or a name of it: only what happened, with an error's code. Nothing here deletes a log: they are
+ * the operator's, kept until the operator deletes them.
  */
 
 export interface ChatLogsDeps {
@@ -146,6 +149,8 @@ export class ChatLogs implements ChatKeep {
   private readonly unwritten = new Set<LogDay>();
   private writeWaiting = false;
   private writing: Promise<void> = Promise.resolve();
+  /** The addition under way whose lines are not in its file yet (its file still opening): the quit takes it over. */
+  private opening: { day: LogDay; text: string } | null = null;
   private closed = false;
   /** The day nothing more could be kept for (every file of it full or refused): said once. */
   private lostDay: string | null = null;
@@ -201,12 +206,19 @@ export class ChatLogs implements ChatKeep {
   }
 
   /**
-   * Add what waits now, on Main's thread (Drashti quitting); nothing is taken after it. An addition already under way
-   * off the thread holds its own lines (never these), and lands as Drashti quits.
+   * Add what waits now, on Main's thread (Drashti quitting); nothing is taken after it. After the addition under way,
+   * in one queue (review11 C1): one whose lines are in its file already is before these; one still opening its file is
+   * taken over, its lines first (it stands down once open).
    */
   flush(): void {
     this.writeWaiting = false;
     this.closed = true;
+    const opening = this.opening;
+    this.opening = null;
+    if (opening) {
+      opening.day.waiting = opening.text + opening.day.waiting;
+      this.unwritten.add(opening.day);
+    }
     for (const day of this.unwritten) {
       if (day.waiting === '') continue;
       try {
@@ -353,15 +365,24 @@ export class ChatLogs implements ChatKeep {
       if (day !== this.current) this.unwritten.delete(day);
       return;
     }
-    // Taken now: lines added meanwhile wait for the next addition (never added twice).
+    // Taken now: lines added meanwhile wait for the next addition (never added twice). Until they are in the file, the
+    // quit can take them over (flush).
     day.waiting = '';
+    const mine = { day, text };
+    this.opening = mine;
+    let put = false;
     try {
       await mkdir(this.deps.folder, { recursive: true, mode: 0o700 });
-      // The addition itself is tried once here, never twice (it would add the lines twice).
       const opened = await openToAdd(day.file);
       try {
         if (process.platform !== 'win32') await opened.chmod(0o600);
-        await opened.write(text);
+        // Drashti quit meanwhile: its flush added these lines, in their place, before its own.
+        if (this.opening !== mine) return;
+        // In at once, on Main's thread, so nothing can come before them (review11 C1); tried once here, never twice
+        // (it would add the lines twice).
+        writeSync(opened.fd, text);
+        put = true;
+        this.opening = null;
         await opened.datasync();
       } finally {
         await opened.close();
@@ -372,8 +393,11 @@ export class ChatLogs implements ChatKeep {
         await syncFolderOfLater(day.file);
       }
     } catch (error) {
-      // Tried again with the next change, or as Drashti quits.
-      day.waiting = text + day.waiting;
+      // The quit took these lines over (flush): what it could not do, it says itself.
+      if (!put && this.opening !== mine) return;
+      this.opening = null;
+      // Not in the file: tried again with the next change, or as Drashti quits.
+      if (!put) day.waiting = text + day.waiting;
       this.deps.log('warn', `Chat: the day’s chat log could not be kept on disk (${codeOf(error)})`);
       return;
     }

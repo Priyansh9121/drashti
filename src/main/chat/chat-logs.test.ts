@@ -186,6 +186,31 @@ describe('the chat logs', () => {
     expect(read('2026-11-26.txt')).not.toContain('Placeholder after quit');
   });
 
+  it('review11 C1: an addition under way, then the quit: the last lines stay in order, each once', async () => {
+    // The quit at every step of the addition under way: opening its file, putting its lines in, on the disk.
+    for (let steps = 0; steps <= 40; steps++) {
+      const { make, written, read, clock, logs: said } = setup();
+      const logs = make();
+      logs.message(message(clock.t, ONE, 'Placeholder first'));
+      const underWay = written(logs);
+      for (let i = 0; i < steps; i++) await new Promise((resolve) => setImmediate(resolve));
+      clock.t += 1000;
+      logs.message(message(clock.t, ONE, 'Placeholder second'));
+      logs.flush();
+      await underWay;
+      expect(read(), `the quit ${String(steps)} steps in`).toBe(
+        [
+          'Drashti chat log, Wednesday 25 November 2026 (this computer’s time)',
+          '',
+          '10:00:00  Person 1: Placeholder first',
+          '10:00:01  Person 1: Placeholder second',
+          '',
+        ].join('\n'),
+      );
+      expect(said).toEqual([]);
+    }
+  });
+
   it('a file of the day it cannot read is left alone, and the day’s lines go to the next name', async () => {
     const { make, written, read, folder, clock, logs: said } = setup();
     mkdirSync(join(folder, '2026-11-25.txt'), { recursive: true });
