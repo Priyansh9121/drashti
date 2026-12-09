@@ -301,6 +301,25 @@ export interface OutputReport {
   warmUp?: OutputWarmUpEnd | null;
   /** A large background losing frames on its page (s60-video4k3); null or left out: none (checked: slowVideoIn). */
   slowVideo?: SlowVideoReport | null;
+  /**
+   * The videos on its page (a-heartlog, measuring only): Main logs them once for a page found behind its show
+   * (main/outputs/heartbeat.ts, checked by videosIn). Null or left out: not known.
+   */
+  videos?: ReportedVideo[] | null;
+}
+
+/** The most videos a report names (a-heartlog): a page shows a few at once (a background, a deck's, a slide's, the box). */
+export const REPORTED_VIDEOS_MAX = 4;
+
+/** A video on an output's page as it reports (a-heartlog): numbers only, never a path or words. */
+export interface ReportedVideo {
+  /** Its element's readyState, 0 to 4: 2 or more, its first frame is there. */
+  readyState: number;
+  paused: boolean;
+  /** Where it is, in seconds (to a tenth). */
+  at: number;
+  /** Frames it has decoded (Chromium's count; 0 where the page cannot tell). */
+  decoded: number;
 }
 
 /**

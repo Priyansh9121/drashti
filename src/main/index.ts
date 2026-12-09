@@ -411,6 +411,7 @@ import {
   OutputHeartbeat,
   REPORT_STALE_MS,
   TEST_GRACES,
+  videosIn,
 } from './outputs/heartbeat';
 import { judgedOutputs } from './outputs/judged-outputs';
 import { HEARTBEAT_KEEPS_A_PAGE } from '../shared/screens-summary';
@@ -3269,6 +3270,10 @@ function start(): void {
     },
     // Translated, a page's reports may come 30 s apart (a23-heartbeat: alpha.22's Intel build under Rosetta on CI).
     translated: app.runningUnderARM64Translation,
+    // Measuring only (a-heartlog; macp9: CI's late Mac): a page found behind its show, said once as that ends.
+    behind: (screenId, words) => {
+      log.info(`Output ${outputNames.get(screenId) ?? 'an output'} ${words}`);
+    },
   });
   const heartbeatTimer = setInterval(() => {
     heartbeat.check();
@@ -8737,6 +8742,7 @@ function start(): void {
       missingFonts?: unknown;
       firstPaint?: { rev?: unknown; wallAt?: unknown } | null;
       warmUp?: unknown;
+      videos?: unknown;
     } | null;
     // How its page's warm-up ended and how long it took, once per page (Session 58, WU-2).
     const warmUpEnd = warmUpEndOf(r?.warmUp);
@@ -8769,7 +8775,7 @@ function start(): void {
       localReports.set(screenId, { droppedFrames: r.droppedFrames, paintedRev: r.paintedRev, missingFonts });
       // A font found missing (or there now): the dashboard says so.
       if (missingFonts.join('|') !== before) nodes.localOutputsChanged();
-      heartbeat.report(screenId, r.paintedRev, r.warming === true);
+      heartbeat.report(screenId, r.paintedRev, r.warming === true, videosIn(r.videos));
       // A large background losing frames there (s60-video4k3): checked by the manager, told on only as it changes.
       manager.reportSlowVideo(screenId, (raw as { slowVideo?: unknown } | null)?.slowVideo);
       // Reporting from a page loaded since it was given up on: it draws again.
