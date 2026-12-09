@@ -317,14 +317,14 @@ export function PipPanel() {
     void placeBox({ ...place, ...next }).then(setProblem);
   };
   const show = async () => {
-    if (!source || !action.enabled || kind === null) return;
+    if (!source || !action.enabled || kind === null || busy) return;
     setBusy(true);
-    // The button pressed goes as the box comes up: the keyboard goes on to Swap, first in On the screens now.
-    focusNext.current = '[data-testid="pip-panel-swap"]';
     const result = await window.drashti.engine.dispatch({ type: 'showPip', source, place });
+    // Up: the button pressed has gone, so the keyboard goes on to Swap, first in On the screens now. Refused: the
+    // focus stays on the button, beside the problem (review11 PX4).
+    if (result.ok) focusNext.current = '[data-testid="pip-panel-swap"]';
     setBusy(false);
     if (!result.ok) {
-      focusNext.current = null;
       setProblem(result.message);
       return;
     }
@@ -444,7 +444,9 @@ export function PipPanel() {
             className="w-full"
             data-testid="pip-panel-show"
             aria-describedby={lineId}
-            disabled={!action.enabled || busy}
+            disabled={!action.enabled}
+            // Busy (sending): pressed once only, and kept focused, so a refusal leaves the keyboard where it was.
+            aria-disabled={busy || undefined}
             onClick={() => void show()}
           >
             {action.button}
