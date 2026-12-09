@@ -746,6 +746,12 @@ export interface EngineState {
    * plays from then, the same on every screen. Left out or empty: none leaving. Clear all takes them off at once.
    */
   messagesOff?: { message: MessageItem; at: number }[];
+  /**
+   * When the standard messages' band last went, by the engine's clock (alpha.27): its last message with the standard
+   * look taken off. A lower third on air moves back down from then, the same on every screen. Left out: not since the
+   * start (or only by Clear all, which takes everything off at once).
+   */
+  standardBandOff?: number;
   /** The timer for the audience just hidden (Session 55), and when: it fades out from then. Null once another is up. */
   timerOff?: { layer: AudienceTimerLayer; at: number } | null;
   /** Every timer, with when it was started: windows work out the time themselves. */
